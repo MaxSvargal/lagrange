@@ -33,6 +33,7 @@ defmodule Axonn.Umbrella.MixProject do
   # and cannot be accessed from applications inside the apps/ folder.
   defp deps do
     [
+      {:ecto, "~> 3.0"},
       {:ash_postgres, "~> 2.0"},
       {:ash, "~> 3.0"},
       {:usage_rules, "~> 1.0", only: [:dev]},
@@ -67,6 +68,8 @@ defmodule Axonn.Umbrella.MixProject do
         {:ash, link: :at},
         # inlined by default
         {:phoenix, link: :at},
+        :elixir,
+        :otp,
         "usage_rules:all"
       ],
       skills: [
