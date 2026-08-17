@@ -24,3 +24,5 @@ erl_crash.dump
 
 .specstory
 .elixir_ls
+# Suite output from the isolation container (see compose.isolation.yml).
+docker/results/
