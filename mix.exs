@@ -68,6 +68,16 @@ defmodule Axonn.Umbrella.MixProject do
         {:ash, link: :at},
         # inlined by default
         {:phoenix, link: :at},
+        # 017 T007. Identity and the membership audit trail.
+        #
+        # `ash_authentication_phoenix` is deliberately absent: it ships no
+        # `usage-rules.md` (checked in `deps/` at 2.17.2), and this list is the
+        # source of truth -- naming a package that publishes nothing puts an
+        # empty section in CLAUDE.md and hides that there is nothing to read.
+        # Its DSL is still covered, through the `ash-framework` skill's
+        # `~r/^ash_/` below.
+        {:ash_authentication, link: :at},
+        {:ash_events, link: :at},
         :elixir,
         :otp,
         "usage_rules:all"

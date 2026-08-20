@@ -81,6 +81,18 @@ _A declarative, extensible framework for building Elixir applications._
 ## phoenix:phoenix usage
 @deps/phoenix/usage-rules/phoenix.md
 <!-- phoenix:phoenix-end -->
+<!-- ash_authentication-start -->
+## ash_authentication usage
+_Authentication extension for the Ash Framework._
+
+@deps/ash_authentication/usage-rules.md
+<!-- ash_authentication-end -->
+<!-- ash_events-start -->
+## ash_events usage
+_The extension for tracking changes to your resources via a centralized event log, with replay functionality._
+
+@deps/ash_events/usage-rules.md
+<!-- ash_events-end -->
 <!-- usage_rules-start -->
 ## usage_rules usage
 _A config-driven dev tool for Elixir projects to manage AGENTS.md files and agent skills from dependencies_
