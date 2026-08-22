@@ -1,0 +1,373 @@
+# model-access
+
+Capability directory for the `Axonn.ModelAccess` domain.
+
+## Purpose
+
+`Axonn.ModelAccess` answers two questions: **how the platform reaches a model provider,
+and on whose credential.**
+
+Most of it is not a resource, and that ratio is the point. One resource
+(`Axonn.ModelAccess.Credential`) covers the part that needs durable, queryable,
+policy-guarded storage. Everything else is behaviour over external processes and HTTP —
+two backends and three domain-module functions that introspection cannot see at all.
+
+So the derived contract below is short and this prose is long. That is the expected shape
+for a capability whose substance is a seam rather than a schema.
+
+## Non-Goals
+
+- **Metering and attribution.** What a call cost and who is billed is `Axonn.Metering`'s.
+  This domain answers *who funds it*; it does not write a consumption record.
+- **Run durability and provenance.** Which model produced what, on which run, is run
+  state — `007-agent-runtime` owns it.
+- **Sandbox execution.** The delegated CLI runs as a supervised OS process; confinement,
+  placement and teardown of sandboxes belong to `Axonn.Sandbox`.
+- **The prompt itself.** Composing a request is `ash_ai`'s job. `DirectApi` is a seam that
+  contributes attribution and credential resolution, and otherwise leaves the action alone.
+
+## Requirements
+
+Two ID namespaces appear below, and the difference is not cosmetic.
+
+A `015-` prefix means `specs/015-model-access/spec.md` stated that requirement and this
+file carries it forward unchanged. A `model-access/` prefix means the requirement has **no
+Spec Kit predecessor** — it was found while building, and this file is where it is first
+stated. Attaching a `015-` number to one of those would credit `015` with a decision it
+never made, which is how a requirement corpus starts lying about its own history.
+
+Residue only. Anything the DSL declares — the credential's attributes, its
+`unique_tenant_provider` identity, the `status == :active` filter on `funding_for`, the
+tenant-scoping policy — lives in the derived contract below and is not restated here.
+
+### `015-FR-005` — a credential value has nowhere to travel
+
+No caller outside this domain may obtain a credential's secret.
+
+The three public domain-module functions each **project the one field they need out of the
+record and discard the rest**; the record itself is never returned and never inspected
+whole. This is a stronger guarantee than "callers should not read it", and it is why
+`credential_problem/2` returns a purpose-built struct carrying three facts — provider,
+status, and a sentence — rather than the credential.
+
+`CredentialProblem` carries no secret **and no credential id**, because it crosses into
+operator-facing messages, which is precisely the surface this requirement exists to keep a
+credential value off.
+
+#### Scenario: no public function returns a credential record {#model-access/015-FR-005/S1}
+
+- **WHEN** any of the three `Axonn.ModelAccess` domain-module functions is called
+- **THEN** the returned value contains no secret, no encrypted secret, and no credential id
+- **AND** the credential record is not returned and not inspected whole
+
+### `015-FR-024` — the funder is answered, or not answered
+
+`credential_funding_source/2` MUST return `{:ok, :platform | :tenant}` or `:error`.
+
+A caller MUST NOT read `:error` as `:platform`. An unestablished funder becomes an
+accounting gap, never a defaulted row — the same rule `Axonn.Metering.Handler` states for
+its own writes.
+
+#### Scenario: an unestablished funder is an error, not a default {#model-access/015-FR-024/S1}
+
+- **WHEN** `credential_funding_source/2` is called for a pair with no active credential
+- **THEN** it returns `:error`
+- **AND** the caller records an accounting gap rather than writing a row funded `:platform`
+
+### `015-FR-003` — unavailability is reported before capacity is consumed
+
+A backend that cannot be used MUST be reported by name **before** a run consumes execution
+capacity. It therefore cannot be an execution error: by the time an action raises, the
+capacity is already spent.
+
+`Backend.available/1` and `Backend.unavailable/3` return an `Availability` struct whose
+`reason` is `nil` exactly when `available?` is true, mirroring `ExSandbox.Capability`'s
+`{name, available?, detail}` shape rather than inventing a second idiom for the same job.
+
+A **revoked or expired tenant credential MUST be reported here**, as an `Availability` with
+reason `:unauthenticated` — not as a `Refusal` and not as a run failure. Both halves are
+load-bearing: a refusal is retriable by construction, and retrying a revoked key can never
+succeed; a run failure arrives after capacity has already been spent.
+
+#### Scenario: a revoked credential is unavailability, not refusal or failure {#model-access/015-FR-003/S1}
+
+- **WHEN** a run is started for a tenant whose credential at a provider is revoked or expired
+- **THEN** an `Availability` with `available?: false` and reason `:unauthenticated` is
+  returned before execution capacity is consumed
+- **AND** it is not a `Refusal`, so nothing marks it retriable
+- **AND** it is not reported as a run failure
+
+### `015-FR-001`, `015-FR-002` — named backends, never interchangeable
+
+Every model interaction MUST run through a **named** backend. There are two kinds, and they
+MUST NOT be presented as interchangeable at the points where they differ.
+
+#### Scenario: every interaction records the backend that executed it {#model-access/015-FR-001/S1}
+
+- **WHEN** a model interaction completes through either backend kind
+- **THEN** the recorded interaction names which backend executed it
+
+### `015-FR-014` — an unprovided guarantee is an explicit property
+
+A guarantee a backend does not provide MUST be recorded as `:not_provided`, rather than
+left absent.
+
+`Backend.guarantee/2` is **total over `kinds/0` × `guarantees/0`**, so there is no way to
+omit a guarantee. The table is data rather than prose for exactly this reason: a table in
+a moduledoc cannot be read at runtime and written onto a run, so the absence it describes
+would be as invisible as this requirement forbids. *(This file does not restate the table
+— `Axonn.ModelAccess.Backend` holds it.)*
+
+#### Scenario: guarantee/2 is total over kinds and guarantees {#model-access/015-FR-014/S1}
+
+- **WHEN** `guarantee/2` is called for every pair in `kinds/0` x `guarantees/0`
+- **THEN** every pair returns a value
+- **AND** an unprovided guarantee returns `:not_provided` rather than raising or returning nil
+
+### `model-access/FR-001` — outcomes map onto the existing closed set
+
+`Backend.map_outcome/1` MUST map execution outcomes onto the failure reasons the operation
+record already enforces, and MUST NOT extend that set.
+
+The set is an Ash `one_of` constraint enforced by the data layer at write time.
+`backend_test.exs` reads it **from the resource** rather than restating it, because a list
+copied into a test keeps passing after the resource's list changes — and the write then
+fails in production instead.
+
+#### Scenario: an unmappable outcome does not widen the set {#model-access/FR-001/S1}
+
+- **WHEN** `map_outcome/1` is given an execution outcome
+- **THEN** the result is a member of the operation record's declared `one_of` set
+- **AND** the test reads that set from the resource rather than restating it
+
+### `015-FR-010`, `015-FR-016`, `model-access/FR-002` — the delegated CLI owns its own buffer
+
+The delegated-CLI backend MUST run as a supervised external process (`015-FR-010`) and MUST
+capture its progress as run state as it arrives (`015-FR-016`), which together require a
+streaming, cancellable invocation rather than a synchronous one.
+
+`model-access/FR-002`: it MUST NOT lose or corrupt bytes from the event stream it observes.
+Neither `015` requirement implies byte integrity, and the failure below is silent, so it is
+stated as a requirement in its own right rather than assumed to follow.
+
+`MuonTrap.Daemon` is the obvious implementation and MUST NOT be used. MEASURED: its
+256-byte inter-chunk buffer means a line split across two reads loses bytes from its
+middle — 500 + 500 bytes forming one line emit **756**. The truncated head is concatenated
+with the next chunk, so the line is corrupt while still looking well-formed, and whether it
+happens at all depends on where the OS split the pipe read. Streamed JSON events are far
+longer than 256 bytes, so this is the normal path, not an edge case.
+
+The alternatives do not exist: `:into` is `MuonTrap.cmd/3`-only, `cmd/3` is synchronous so
+it can neither stream nor be cancelled, and `:logger_fun` runs after the splitter and
+cannot recover what was already dropped.
+
+#### Scenario: a line split across two reads survives intact {#model-access/FR-002/S1}
+
+- **WHEN** the child emits a single line whose bytes span more than one pipe read, longer
+  than 256 bytes
+- **THEN** the observed line equals the emitted line exactly
+- **AND** the assertion covers the split point as a property, not one chosen offset, because
+  the corruption depends on where the OS split the read
+
+### `015-FR-011` — what the bypass keeps, and what it cannot
+
+Opening the muontrap wrapper directly MUST NOT give up orphan prevention. It does not:
+that lives in the **C wrapper**, not the GenServer — stdin EOF, then SIGTERM → 500 ms →
+SIGKILL. MEASURED through this exact bypass: closing the port on a running child reaps it.
+
+⚠️ **Descendant reaping requires cgroups, and macOS has none.** MEASURED on macOS: the
+immediate child is always reaped, but `sh -c "A & B"` leaks **both**. This is a stated
+limit of the host, not a defect to be fixed here, and anything relying on descendant
+cleanup MUST NOT assume it on macOS.
+
+#### Scenario: closing the port reaps the immediate child {#model-access/015-FR-011/S1}
+
+- **WHEN** a delegated backend's run is cancelled while its child is running
+- **THEN** the child process is gone after the port closes
+
+#### Scenario: descendant leakage on macOS is asserted, not assumed away {#model-access/015-FR-011/S2}
+
+- **WHEN** the child is `sh -c "A & B"` on a host without cgroups
+- **THEN** the test records that descendants survive
+- **AND** no code path treats descendant cleanup as guaranteed on such a host
+
+### `model-access/FR-003` — consumption is observed, never wrapped
+
+Model consumption MUST be measured by telemetry, never by inspecting a return value.
+
+Wrapping cannot work: `ash_ai` discards usage before returning, and one prompt action makes
+**N+1 model calls** across two code paths — N tool-loop iterations plus one
+`generate_object/4`. A return-value inspection sees none of them.
+
+Attribution MUST ride inside the `telemetry:` option rather than as free-standing request
+options. MEASURED: `req_llm` reads request options through a fixed 17-key allowlist and
+**silently ignores everything else**, so a free-standing key would be dropped without error.
+
+#### Scenario: usage is captured across every model call {#model-access/FR-003/S1}
+
+- **WHEN** one prompt action makes N tool-loop iterations plus one `generate_object/4`
+- **THEN** consumption is observed for the calls via telemetry
+- **AND** no code path derives consumption from the action's return value
+
+#### Scenario: attribution rides inside the telemetry option {#model-access/FR-003/S2}
+
+- **WHEN** attribution is injected for a request
+- **THEN** it is packed under the `telemetry:` option
+- **AND** a test asserts it arrives at the provider boundary, since a free-standing option
+  key would be dropped silently by the fixed allowlist
+
+### `model-access/FR-004` — placement is public schema, held by a test
+
+`Credential` declares no multitenancy strategy, and that is the requirement rather than an
+oversight.
+
+Tenancy is schema-per-tenant and offboarding runs `DROP SCHEMA … CASCADE`, which would
+delete the record of a tenant-supplied credential while the credential itself keeps working
+at the provider. **Deleting the evidence is not revocation.** Because these rows are not
+schema-isolated, the resource's policies are load-bearing rather than defensive.
+
+This is not an exception carved out for one resource: **no resource in this codebase
+declares a multitenancy strategy**, each for a recorded reason of its own. `Axonn.Metering`
+and `Axonn.Sandbox` document the identical trade-off.
+
+`test/axonn/model_access/credential_placement_test.exs` holds the decision in place,
+because nothing else would fail if it were reversed — a tenant offboarded with no
+credentials passes either way, and one offboarded with credentials loses them silently,
+since `CASCADE` reports success.
+
+#### Scenario: offboarding a tenant does not delete its credential rows {#model-access/FR-004/S1}
+
+- **WHEN** a tenant holding a registered credential is offboarded and its schema is dropped
+- **THEN** the credential row still exists
+- **AND** the test is written for a tenant that HAS credentials, because one without them
+  passes whether or not the decision was reversed
+
+### `model-access/FR-005` — attribution is stored, never traversed
+
+`tenant_ref` is an opaque string, not a relationship. A foreign key into tenant data would
+make the row unreadable exactly when it is most needed: after the thing it points at is
+gone.
+
+#### Scenario: a credential remains readable after its tenant is gone {#model-access/FR-005/S1}
+
+- **WHEN** the tenant a `tenant_ref` names no longer exists
+- **THEN** the credential row is still readable
+- **AND** no foreign key prevents the read
+
+### `model-access/FR-006` — reads that run unauthorized, and why that is safe
+
+`credential_funding_source/2` and `credential_problem/2` read with `authorize?: false`.
+
+The tenant being asked about is the tenant the call is already being made for, so there is
+no scope to borrow — the resolution happens on the control plane before any actor context
+exists, the same position as `Axonn.Metering`'s writes. Neither function returns anything
+from which a credential could be reconstructed (`015-FR-005`).
+
+#### Scenario: the unauthorized reads leak nothing {#model-access/FR-006/S1}
+
+- **WHEN** `credential_funding_source/2` or `credential_problem/2` runs with
+  `authorize?: false`
+- **THEN** the returned value carries no credential value and no credential id
+- **AND** the tenant asked about is the tenant the call was made for
+
+### `model-access/FR-007` — three situations, three answers
+
+`credential_problem/2` MUST distinguish an active credential, no credential, and a
+credential that exists and cannot be used — and in the third case MUST name the provider
+and the cause.
+
+MEASURED: `funding_for` cannot answer this. Its declared filter admits only active
+credentials, so it answers `:error` for **all three** of revoked, expired, and never
+registered. Their remedies differ — replace the key, renew it, or supply one for the first
+time — and a tenant holding keys at three providers otherwise learns one is broken without
+learning which.
+
+Relaxing that filter is NOT the fix: it would report a revoked credential as the funder of
+a run it could not have paid for.
+
+#### Scenario: revoked, expired and absent are three distinguishable answers {#model-access/FR-007/S1}
+
+- **WHEN** `credential_problem/2` is called for a pair whose credential is revoked, then
+  expired, then absent
+- **THEN** the three calls return distinguishable results
+- **AND** the two problem results name the provider and the cause
+- **AND** the same three inputs through `funding_for` all yield `:error`, which is why this
+  function exists
+
+
+## Where the reasoning lives
+
+| Question | Read |
+|---|---|
+| Why the credential is the only resource here | `Axonn.ModelAccess` moduledoc |
+| Why the guarantee table is data rather than prose | `Axonn.ModelAccess.Backend` |
+| Why `MuonTrap.Daemon` corrupts the stream | `Axonn.ModelAccess.Backend.DelegatedCli` |
+| Why usage is read from telemetry, not return values | `Axonn.ModelAccess.Backend.DirectApi` |
+| Why the placement test exists at all | `credential_placement_test.exs` |
+
+## Declared contract
+
+Generated from the Ash DSL. Never hand-edited — change the resource and run
+`mix openspec.ash.sync`.
+
+<!-- ash-derived:start domain=Axonn.ModelAccess -->
+
+_Generated by `mix openspec.ash.sync` from the Ash DSL. Do not edit._
+
+**Domain:** `Axonn.ModelAccess`
+
+### `Axonn.ModelAccess.Credential`
+
+**Multitenancy:** none declared. Isolation for this resource is by placement or policy, not by strategy -- see the resource moduledoc for which, and why.
+
+#### Attributes
+
+| Name | Type | Nullable | Public | Default |
+|---|---|---|---|---|
+| `funding_source` | `Atom` | no | yes | -- |
+| `id` | `UUIDv7` | no | yes | _opaque (function)_ |
+| `inserted_at` | `UtcDatetimeUsec` | no | no | _opaque (function)_ |
+| `provider` | `String` | no | yes | -- |
+| `secret` | `AshSandbox.EncryptedSecret` | no | yes | -- |
+| `status` | `Atom` | no | yes | `:active` |
+| `tenant_deidentified` | `Boolean` | no | yes | `false` |
+| `tenant_ref` | `String` | no | yes | -- |
+| `updated_at` | `UtcDatetimeUsec` | no | no | _opaque (function)_ |
+
+#### Identities
+
+- `unique_tenant_provider`: `tenant_ref`, `provider`
+
+#### Actions
+
+- **`register`** (`create`)
+- **`any_status_for`** (`read`)
+  - arg `provider`: `String`, nullable no
+  - arg `tenant_ref`: `String`, nullable no
+  - filter `(tenant_ref == {:_arg, :tenant_ref}) and (provider == {:_arg, :provider})`
+- **`funding_for`** (`read`)
+  - arg `provider`: `String`, nullable no
+  - arg `tenant_ref`: `String`, nullable no
+  - filter `(tenant_ref == {:_arg, :tenant_ref}) and (provider == {:_arg, :provider}) and (status == :active)`
+- **`read`** (`read`, primary)
+- **`expire`** (`update`)
+  - change set_attribute(attribute: `:status`, value: `:expired`)
+- **`revoke`** (`update`)
+  - change set_attribute(attribute: `:status`, value: `:revoked`)
+- **`rotate`** (`update`)
+
+#### Policies
+
+```
+When:
+  actor.platform_admin? == true
+Then:
+  authorize_if: always true
+  
+When:
+  always true
+Then:
+  authorize_if: tenant_ref == {:_context, :tenant_id}
+```
+
+<!-- ash-derived:end -->
