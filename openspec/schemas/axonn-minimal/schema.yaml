@@ -1,0 +1,54 @@
+name: axonn-minimal
+version: 1
+description: Lightweight flow for contained changes that touch no Ash resource.
+artifacts:
+  - id: proposal
+    generates: proposal.md
+    description: Why the change is needed, what changes, and what explicitly does not
+    template: proposal.md
+    instruction: |
+      Establish WHY this change is needed and what it does.
+
+      Sections: **Why** (the problem, in 1-2 sentences), **What Changes**
+      (specific bullets), **Non-Goals**, and **Impact**.
+
+      Non-Goals are load-bearing here, not decoration. An agent given no stated
+      non-goals will helpfully build the thing you deliberately left out, and
+      the runner's scope check will then halt a change that was going fine.
+
+      This schema is for changes that touch NO Ash resource - tooling, docs,
+      CLI flags, build scripts. If the change adds or alters a resource,
+      attribute, action or policy, stop and use the `axonn` schema instead: the
+      contract artifact is what makes convergence deterministic, and a
+      resource change without one can only be graded by eye.
+
+      Set `skip_specs: true` in the change's `.openspec.yaml`. This schema
+      declares no specs artifact, and `openspec validate` rejects a zero-delta
+      change without that marker.
+    requires: []
+  - id: tasks
+    generates: tasks.md
+    description: Implementation checklist with trackable tasks
+    template: tasks.md
+    instruction: |
+      Break the work into dependency-ordered, independently verifiable tasks.
+
+      **Follow the template format exactly.** The apply phase parses checkboxes
+      to track progress; a task not written as `- [ ] X.Y ...` is not tracked,
+      and the loop runner will never select it.
+
+      Guidelines:
+      - Group under `## N. Heading`; each task is `- [ ] N.M Description`
+      - Order by dependency - what must be true before this task can start
+      - Each task MUST state how to verify it is done: a command, a test, or an
+        observable artifact. The loop runner feeds one task at a time to a
+        fresh agent context, so a task whose completion cannot be checked from
+        its own text will stall the loop.
+      - Size each task to one session. Tasks that sprawl produce oversized
+        diffs, which the runner rejects on the diff ceiling.
+    requires:
+      - proposal
+apply:
+  requires:
+    - tasks
+  tracks: tasks.md

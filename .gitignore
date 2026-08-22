@@ -34,3 +34,10 @@ docker/results/
 __pycache__/
 *.pyc
 .DS_Store
+
+# Agent-loop runtime state. `.loop/` itself is committed -- run.sh, the
+# quarantine ceiling, prompts and role settings are all reviewable inputs.
+# These two subdirectories are per-run output: ledgers grow unbounded and
+# control files are operator signals that must not survive a checkout.
+.loop/runs/
+.loop/control/
