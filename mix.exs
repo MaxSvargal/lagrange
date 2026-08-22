@@ -15,7 +15,7 @@ defmodule Axonn.Umbrella.MixProject do
 
   def cli do
     [
-      preferred_envs: [precommit: :test]
+      preferred_envs: [precommit: :test, verify: :test]
     ]
   end
 
@@ -65,7 +65,40 @@ defmodule Axonn.Umbrella.MixProject do
     [
       # run `mix setup` in all child apps
       setup: ["cmd mix setup"],
-      precommit: ["compile --warnings-as-errors", "deps.unlock --unused", "format", "test"]
+      precommit: [
+        "compile --warnings-as-errors",
+        "deps.unlock --unused",
+        "format",
+        # Closes TODO(SYNC_CHECK_III) in openspec/constitution.md. Principle
+        # III's exclusivity clause -- the DSL is the source of truth for
+        # structure, prose carries only the residue -- was review-enforced
+        # until this line existed, which the constitution's own Mechanism Rule
+        # rates as the weaker form.
+        "openspec.ash.sync --check",
+        "test"
+      ],
+
+      # T0: the deterministic floor the agent loop gates on every iteration.
+      #
+      # Two deliberate differences from `precommit`, both because this is a
+      # GATE rather than a convenience:
+      #
+      #   * `format --check-formatted`, not bare `format`. `format` REWRITES
+      #     files rather than failing, so as a loop gate it would silently
+      #     correct unformatted agent output and then report a pass it did not
+      #     earn.
+      #   * `deps.unlock --check-unused`, not `--unused`. Same reason: the
+      #     latter mutates mix.lock, the former fails on it.
+      #
+      # Deliberately NOT here: credo. There is no `.credo.exs` in this repo, so
+      # `mix credo` would run against defaults and emit noise the loop would
+      # treat as signal. Adding credo is its own change, starting with a config.
+      verify: [
+        "compile --warnings-as-errors",
+        "format --check-formatted",
+        "deps.unlock --check-unused",
+        "openspec.ash.sync --check"
+      ]
     ]
   end
 
