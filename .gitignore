@@ -41,3 +41,8 @@ __pycache__/
 # control files are operator signals that must not survive a checkout.
 .loop/runs/
 .loop/control/
+
+# Local environment overrides. Nothing here today; the entry exists so a
+# future .env cannot be added by a `git add -A`.
+.env
+.env.*
