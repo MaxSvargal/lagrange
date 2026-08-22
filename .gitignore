@@ -33,3 +33,4 @@ docker/results/
 # runs and shows up dirty in every `git status` that follows.
 __pycache__/
 *.pyc
+.DS_Store
