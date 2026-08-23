@@ -65,7 +65,24 @@ defmodule Axonn.Umbrella.MixProject do
     [
       # run `mix setup` in all child apps
       setup: ["cmd mix setup"],
-      precommit: ["compile --warnings-as-errors", "deps.unlock --unused", "format", "test"]
+      # ⚠️ Every step here is a CHECK, and two of them did not used to be.
+      #
+      # `mix format` and `mix deps.unlock --unused` are MUTATIONS: they rewrite
+      # the tree and exit 0. As gate steps they cannot fail, which is why the
+      # `--check-formatted` and `--check-unused` variants exist at all. CI runs
+      # this alias on a fresh checkout and throws the working tree away, so with
+      # the mutating forms it silently reformatted, silently pruned `mix.lock`,
+      # and reported a pass -- unformatted code and unused deps could merge with
+      # a green gate and no symptom.
+      #
+      # `apps/ex_sandbox` and `apps/ash_sandbox` already used
+      # `format --check-formatted`; the umbrella root was the only holdout.
+      precommit: [
+        "compile --warnings-as-errors",
+        "deps.unlock --check-unused",
+        "format --check-formatted",
+        "test"
+      ]
     ]
   end
 
