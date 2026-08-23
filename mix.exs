@@ -15,7 +15,7 @@ defmodule Axonn.Umbrella.MixProject do
 
   def cli do
     [
-      preferred_envs: [precommit: :test]
+      preferred_envs: [precommit: :test, prepush: :test]
     ]
   end
 
@@ -64,7 +64,7 @@ defmodule Axonn.Umbrella.MixProject do
   defp aliases do
     [
       # run `mix setup` in all child apps
-      setup: ["cmd mix setup"],
+      setup: [&install_git_hooks/1, "cmd mix setup"],
       # ⚠️ Every step here is a CHECK, and two of them did not used to be.
       #
       # `mix format` and `mix deps.unlock --unused` are MUTATIONS: they rewrite
@@ -77,13 +77,61 @@ defmodule Axonn.Umbrella.MixProject do
       #
       # `apps/ex_sandbox` and `apps/ash_sandbox` already used
       # `format --check-formatted`; the umbrella root was the only holdout.
+      #
+      # ⚠️ `test` is NOT here, and its absence is the whole point of the split.
+      #
+      # This alias is what the `elixir` Claude Code plugin runs on EVERY
+      # `git commit` (its `scripts/pre-commit.sh` greps the command and, if a
+      # `precommit` alias exists, defers the entire gate to it). With `test` in
+      # the list that was a ~3-minute wait per commit, measured, which pushes a
+      # developer or an agent toward fewer and larger commits -- the opposite of
+      # what a per-commit gate is for. The three checks left here are the ones
+      # that are cheap on a warm `_build` and that nothing downstream can
+      # recover from: a warning-as-error, an unused lock entry, an unformatted
+      # file.
       precommit: [
+        "compile --warnings-as-errors",
+        "deps.unlock --check-unused",
+        "format --check-formatted"
+      ],
+      # Where `test` went. `.githooks/pre-push` runs this, so the suite gates
+      # the branch rather than each commit on it: a red commit can exist
+      # locally, a red *push* cannot. `git config core.hooksPath .githooks` is
+      # what installs it -- `mix setup` does that, and a clone that skips it
+      # simply has no gate, which is why CI runs the same steps independently
+      # (`.github/workflows/ci.yml`) rather than trusting the hook.
+      #
+      # Not a superset spelled `["precommit", "test"]`: Mix would need
+      # `precommit` and `prepush` to agree on an env, and `preferred_envs`
+      # already has to name both.
+      prepush: [
         "compile --warnings-as-errors",
         "deps.unlock --check-unused",
         "format --check-formatted",
         "test"
       ]
     ]
+  end
+
+  # `.githooks/pre-push` runs `mix prepush`, but git only looks there once
+  # `core.hooksPath` says so, and that is per-clone configuration rather than
+  # anything a checkout carries. Putting it in `setup` means the gate arrives
+  # with the dependencies instead of with a paragraph in a README that a new
+  # clone -- or an agent in a fresh worktree -- has no reason to read.
+  defp install_git_hooks(_args) do
+    case System.cmd("git", ["config", "core.hooksPath", ".githooks"], stderr_to_stdout: true) do
+      {_, 0} ->
+        Mix.shell().info("git core.hooksPath -> .githooks (pre-push runs `mix prepush`)")
+
+      {output, status} ->
+        # Not a raise. A source tarball or a vendored copy is not a git
+        # checkout, and `mix setup` there should still install dependencies.
+        Mix.shell().info([
+          :yellow,
+          "could not set core.hooksPath (git exited #{status}); pre-push gate not installed\n",
+          output
+        ])
+    end
   end
 
   defp usage_rules do
