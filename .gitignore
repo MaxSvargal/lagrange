@@ -34,3 +34,8 @@ docker/results/
 __pycache__/
 *.pyc
 .DS_Store
+
+# Local environment. `.env.example` is the tracked template; `.env` holds real
+# values (including secrets in a deployment) and must never be committed.
+.env
+!.env.example
