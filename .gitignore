@@ -42,7 +42,19 @@ __pycache__/
 .loop/runs/
 .loop/control/
 
+# `test/loop_body_test.sh` builds this worktree per case and removes it in its
+# EXIT trap. An interrupted sweep leaves it behind, and an untracked worktree
+# root is then staged as a GITLINK by `add -A` -- a revision pointing at a
+# throwaway detached HEAD that no other checkout can resolve. MEASURED after a
+# sweep was killed mid-run.
+.loop-test-stage/
+.loop-e2e-stage/
+
 # Local environment overrides. Nothing here today; the entry exists so a
 # future .env cannot be added by a `git add -A`.
 .env
 .env.*
+
+# The hook suite mktemps its derived-zone fixture inside the project, because
+# the guard is project-scoped and a fixture outside it would prove nothing.
+.hooktest.*
