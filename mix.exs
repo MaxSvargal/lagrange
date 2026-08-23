@@ -15,7 +15,7 @@ defmodule Axonn.Umbrella.MixProject do
 
   def cli do
     [
-      preferred_envs: [precommit: :test, verify: :test]
+      preferred_envs: [precommit: :test, prepush: :test, verify: :test]
     ]
   end
 
@@ -64,31 +64,70 @@ defmodule Axonn.Umbrella.MixProject do
   defp aliases do
     [
       # run `mix setup` in all child apps
-      setup: ["cmd mix setup"],
+      setup: [&install_git_hooks/1, "cmd mix setup"],
+      # ⚠️ Every step here is a CHECK, and two of them did not used to be.
+      #
+      # `mix format` and `mix deps.unlock --unused` are MUTATIONS: they rewrite
+      # the tree and exit 0. As gate steps they cannot fail, which is why the
+      # `--check-formatted` and `--check-unused` variants exist at all. CI runs
+      # this alias on a fresh checkout and throws the working tree away, so with
+      # the mutating forms it silently reformatted, silently pruned `mix.lock`,
+      # and reported a pass -- unformatted code and unused deps could merge with
+      # a green gate and no symptom.
+      #
+      # `apps/ex_sandbox` and `apps/ash_sandbox` already used
+      # `format --check-formatted`; the umbrella root was the only holdout.
+      #
+      # ⚠️ `test` is NOT here, and its absence is the whole point of the split.
+      #
+      # This alias is what the `elixir` Claude Code plugin runs on EVERY commit
+      # (its `scripts/pre-commit.sh` greps the command and, if a `precommit`
+      # alias exists, defers the entire gate to it). With `test` in the list
+      # that was a ~3-minute wait per commit, measured, which pushes a developer
+      # or an agent toward fewer and larger commits -- the opposite of what a
+      # per-commit gate is for. The checks left here are the ones that are cheap
+      # on a warm `_build` and that nothing downstream can recover from: a
+      # warning-as-error, an unused lock entry, an unformatted file.
+      #
+      # `openspec.ash.sync --check` is the fourth, and it belongs with those
+      # three rather than with the suite. It closes TODO(SYNC_CHECK_III) in
+      # openspec/constitution.md: Principle III's exclusivity clause -- the DSL
+      # is the source of truth for structure, prose carries only the residue --
+      # was review-enforced until this line existed, which the constitution's
+      # own Mechanism Rule rates as the weaker form. Derived-zone drift is not
+      # something a later step recovers from, because the next `sync` overwrites
+      # the hand edit silently and leaves no trace that it did.
       precommit: [
         "compile --warnings-as-errors",
-        "deps.unlock --unused",
-        "format",
-        # Closes TODO(SYNC_CHECK_III) in openspec/constitution.md. Principle
-        # III's exclusivity clause -- the DSL is the source of truth for
-        # structure, prose carries only the residue -- was review-enforced
-        # until this line existed, which the constitution's own Mechanism Rule
-        # rates as the weaker form.
+        "deps.unlock --check-unused",
+        "format --check-formatted",
+        "openspec.ash.sync --check"
+      ],
+      # Where `test` went. `.githooks/pre-push` runs this, so the suite gates
+      # the branch rather than each commit on it: a red commit can exist
+      # locally, a red *push* cannot. `git config core.hooksPath .githooks` is
+      # what installs it -- `mix setup` does that, and a clone that skips it
+      # simply has no gate, which is why CI runs the same steps independently
+      # (`.github/workflows/ci.yml`) rather than trusting the hook.
+      #
+      # Not a superset spelled `["precommit", "test"]`: Mix would need
+      # `precommit` and `prepush` to agree on an env, and `preferred_envs`
+      # already has to name both.
+      prepush: [
+        "compile --warnings-as-errors",
+        "deps.unlock --check-unused",
+        "format --check-formatted",
         "openspec.ash.sync --check",
         "test"
       ],
 
       # T0: the deterministic floor the agent loop gates on every iteration.
       #
-      # Two deliberate differences from `precommit`, both because this is a
-      # GATE rather than a convenience:
-      #
-      #   * `format --check-formatted`, not bare `format`. `format` REWRITES
-      #     files rather than failing, so as a loop gate it would silently
-      #     correct unformatted agent output and then report a pass it did not
-      #     earn.
-      #   * `deps.unlock --check-unused`, not `--unused`. Same reason: the
-      #     latter mutates mix.lock, the former fails on it.
+      # It is `prepush` minus `test`, and the difference is deliberate rather
+      # than an oversight. The loop runs `verify` as gate 1 and `verify.change`
+      # -- a test run SCOPED to the apps the diff touches -- as gate 3, because
+      # a full suite on every iteration is the most expensive thing the loop
+      # could do and most of it cannot be affected by the change in hand.
       #
       # Deliberately NOT here: credo. There is no `.credo.exs` in this repo, so
       # `mix credo` would run against defaults and emit noise the loop would
@@ -100,6 +139,27 @@ defmodule Axonn.Umbrella.MixProject do
         "openspec.ash.sync --check"
       ]
     ]
+  end
+
+  # `.githooks/pre-push` runs `mix prepush`, but git only looks there once
+  # `core.hooksPath` says so, and that is per-clone configuration rather than
+  # anything a checkout carries. Putting it in `setup` means the gate arrives
+  # with the dependencies instead of with a paragraph in a README that a new
+  # clone -- or an agent in a fresh worktree -- has no reason to read.
+  defp install_git_hooks(_args) do
+    case System.cmd("git", ["config", "core.hooksPath", ".githooks"], stderr_to_stdout: true) do
+      {_, 0} ->
+        Mix.shell().info("git core.hooksPath -> .githooks (pre-push runs `mix prepush`)")
+
+      {output, status} ->
+        # Not a raise. A source tarball or a vendored copy is not a git
+        # checkout, and `mix setup` there should still install dependencies.
+        Mix.shell().info([
+          :yellow,
+          "could not set core.hooksPath (git exited #{status}); pre-push gate not installed\n",
+          output
+        ])
+    end
   end
 
   defp usage_rules do

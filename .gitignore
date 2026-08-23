@@ -49,11 +49,15 @@ __pycache__/
 # sweep was killed mid-run.
 .loop-test-stage/
 .loop-e2e-stage/
+.loop-conv-stage/
 
-# Local environment overrides. Nothing here today; the entry exists so a
-# future .env cannot be added by a `git add -A`.
+# Local environment. `.env.example` is the tracked template; `.env` holds real
+# values (including secrets in a deployment) and must never be committed. The
+# `.env.*` line came from the loop branch and the negation from main: both are
+# kept, and the negation must stay AFTER the patterns it re-includes.
 .env
 .env.*
+!.env.example
 
 # The hook suite mktemps its derived-zone fixture inside the project, because
 # the guard is project-scoped and a fixture outside it would prove nothing.

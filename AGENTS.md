@@ -2,7 +2,8 @@ This is a web application written using the Phoenix web framework.
 
 ## Project guidelines
 
-- Use `mix precommit` alias when you are done with all changes and fix any pending issues
+- Use `mix precommit` when you are done with all changes and fix any pending issues. It is the fast gate -- compile with warnings as errors, unused-dependency check, format check -- and runs on every `git commit`.
+- Use `mix prepush` for the same three checks plus the full test suite. `.githooks/pre-push` runs it, so a red commit can exist locally but a red push cannot. `mix setup` installs the hook by setting `core.hooksPath`.
 - Use the already included and available `:req` (`Req`) library for HTTP requests, **avoid** `:httpoison`, `:tesla`, and `:httpc`. Req is included by default and is the preferred HTTP client for Phoenix apps
 
 ### Phoenix v1.8 guidelines
