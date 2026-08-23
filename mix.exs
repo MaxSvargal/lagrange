@@ -104,6 +104,32 @@ defmodule Axonn.Umbrella.MixProject do
       # Not a superset spelled `["precommit", "test"]`: Mix would need
       # `precommit` and `prepush` to agree on an env, and `preferred_envs`
       # already has to name both.
+      #
+      # ⚠️ `test` here is the SERIAL run, and that is a measured choice rather
+      # than the one nobody got round to changing. CI parallelises with
+      # `--partitions`, one shard per runner, and the obvious next step is to do
+      # the same locally. MEASURED 2026-08-23 on a 14-core host, and it does not
+      # pay:
+      #
+      #   * Four `apps/axonn` partitions concurrently: 40s wall against 132s
+      #     serial, green on both attempts. That part works.
+      #   * The `:machine_global` remainder cannot join them. It is 83 tests in
+      #     67s -- 808ms each, the densest cost in the umbrella -- and
+      #     `test_helper.exs` holds it back under partitioning precisely because
+      #     it sweeps the whole Postgres CLUSTER. Run alongside, it deleted the
+      #     partitions' live sandboxes: 17 failures across four suites.
+      #     Overlapping it needs a second cluster, which needs its own role
+      #     provisioning, inside a git hook.
+      #   * Everything else concurrent (partitions plus all four sibling apps)
+      #     is 52s, but `ExSandbox.Egress.SupervisionTest` failed on
+      #     `:econnrefused` under eight BEAMs and passes alone. A gate that
+      #     flakes under its own load is worse than a slow one, because the
+      #     response to it is `--no-verify`.
+      #
+      # Serialised behind `machine_global` the whole thing lands at ~120-150s
+      # against 175s, for a new concurrency bug surface in the one place a
+      # developer cannot debug it. CI gets the parallelism because a shard there
+      # gets a whole runner and shares a cluster with nothing.
       prepush: [
         "compile --warnings-as-errors",
         "deps.unlock --check-unused",
