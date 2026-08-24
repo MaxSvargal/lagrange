@@ -35,7 +35,30 @@ __pycache__/
 *.pyc
 .DS_Store
 
+# Agent-loop runtime state. `.loop/` itself is committed -- run.sh, the
+# quarantine ceiling, prompts and role settings are all reviewable inputs.
+# These two subdirectories are per-run output: ledgers grow unbounded and
+# control files are operator signals that must not survive a checkout.
+.loop/runs/
+.loop/control/
+
+# `test/loop_body_test.sh` builds this worktree per case and removes it in its
+# EXIT trap. An interrupted sweep leaves it behind, and an untracked worktree
+# root is then staged as a GITLINK by `add -A` -- a revision pointing at a
+# throwaway detached HEAD that no other checkout can resolve. MEASURED after a
+# sweep was killed mid-run.
+.loop-test-stage/
+.loop-e2e-stage/
+.loop-conv-stage/
+
 # Local environment. `.env.example` is the tracked template; `.env` holds real
-# values (including secrets in a deployment) and must never be committed.
+# values (including secrets in a deployment) and must never be committed. The
+# `.env.*` line came from the loop branch and the negation from main: both are
+# kept, and the negation must stay AFTER the patterns it re-includes.
 .env
+.env.*
 !.env.example
+
+# The hook suite mktemps its derived-zone fixture inside the project, because
+# the guard is project-scoped and a fixture outside it would prove nothing.
+.hooktest.*

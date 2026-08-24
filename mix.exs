@@ -15,7 +15,7 @@ defmodule Axonn.Umbrella.MixProject do
 
   def cli do
     [
-      preferred_envs: [precommit: :test, prepush: :test]
+      preferred_envs: [precommit: :test, prepush: :test, verify: :test]
     ]
   end
 
@@ -99,13 +99,17 @@ defmodule Axonn.Umbrella.MixProject do
       #
       # `openspec.ash.sync --check` is the fifth, and it closes
       # `TODO(SYNC_CHECK_III)`: Constitution Principle III's exclusivity clause
-      # was review-enforced from 2.0.0, which the Mechanism Rule rates as the
-      # weaker form. It costs an introspection pass over the domains that have a
-      # seeded capability, on an already-compiled tree, and today that is a
-      # no-op because `openspec/specs/` is empty. It belongs at commit time for
-      # the same reason as the one above: a derived region goes stale in the
-      # commit that changes the resource, and by push time the diff that would
-      # have explained it is several commits back.
+      # -- the DSL is the source of truth for structure, prose carries only the
+      # residue -- was review-enforced from 2.0.0, which the Mechanism Rule
+      # rates as the weaker form. It costs an introspection pass over the
+      # domains that have a seeded capability, on an already-compiled tree.
+      #
+      # Derived-zone drift is not something a later step recovers from, because
+      # the next `sync` overwrites the hand edit silently and leaves no trace
+      # that it did. That is also why it sits at commit time rather than in
+      # `prepush`: a derived region goes stale in the commit that changes the
+      # resource, and by push time the diff that would have explained it is
+      # several commits back.
       precommit: [
         "compile --warnings-as-errors",
         "deps.unlock --check-unused",
@@ -156,6 +160,24 @@ defmodule Axonn.Umbrella.MixProject do
         &check_frozen_corpus/1,
         "openspec.ash.sync --check",
         "test"
+      ],
+
+      # T0: the deterministic floor the agent loop gates on every iteration.
+      #
+      # It is `prepush` minus `test`, and the difference is deliberate rather
+      # than an oversight. The loop runs `verify` as gate 1 and `verify.change`
+      # -- a test run SCOPED to the apps the diff touches -- as gate 3, because
+      # a full suite on every iteration is the most expensive thing the loop
+      # could do and most of it cannot be affected by the change in hand.
+      #
+      # Deliberately NOT here: credo. There is no `.credo.exs` in this repo, so
+      # `mix credo` would run against defaults and emit noise the loop would
+      # treat as signal. Adding credo is its own change, starting with a config.
+      verify: [
+        "compile --warnings-as-errors",
+        "format --check-formatted",
+        "deps.unlock --check-unused",
+        "openspec.ash.sync --check"
       ]
     ]
   end
