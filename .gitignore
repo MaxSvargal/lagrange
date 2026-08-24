@@ -67,3 +67,7 @@ __pycache__/
 # `docker/loop-egress-measure.sh` on demand; the parsed host list is the
 # artifact worth reviewing, and it is committed.
 .loop/measured-egress.log
+
+# Fleet run logs (`.loop/fleet.sh`). The ledgers under `.loop/runs/` are the
+# evidence; these are the console output next to them.
+.loop/fleet/
