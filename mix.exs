@@ -190,7 +190,9 @@ defmodule Axonn.Umbrella.MixProject do
   defp install_git_hooks(_args) do
     case System.cmd("git", ["config", "core.hooksPath", ".githooks"], stderr_to_stdout: true) do
       {_, 0} ->
-        Mix.shell().info("git core.hooksPath -> .githooks (pre-push runs `mix prepush`)")
+        Mix.shell().info(
+          "git core.hooksPath -> .githooks (commit-msg checks the message, pre-push runs `mix prepush`)"
+        )
 
       {output, status} ->
         # Not a raise. A source tarball or a vendored copy is not a git
