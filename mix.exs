@@ -89,10 +89,18 @@ defmodule Axonn.Umbrella.MixProject do
       # that are cheap on a warm `_build` and that nothing downstream can
       # recover from: a warning-as-error, an unused lock entry, an unformatted
       # file.
+      #
+      # `check_frozen_corpus` is the fourth, and it is cheap for the same
+      # reason: it compares `git ls-files -s` against a committed manifest, so
+      # it costs an index read rather than a tree walk. It is here rather than
+      # in `prepush` because the edit it guards against -- one more paragraph
+      # appended to the frozen Spec Kit corpus -- is made at commit time and is
+      # invisible by the time a branch is pushed.
       precommit: [
         "compile --warnings-as-errors",
         "deps.unlock --check-unused",
-        "format --check-formatted"
+        "format --check-formatted",
+        &check_frozen_corpus/1
       ],
       # Where `test` went. `.githooks/pre-push` runs this, so the suite gates
       # the branch rather than each commit on it: a red commit can exist
@@ -134,6 +142,7 @@ defmodule Axonn.Umbrella.MixProject do
         "compile --warnings-as-errors",
         "deps.unlock --check-unused",
         "format --check-formatted",
+        &check_frozen_corpus/1,
         "test"
       ]
     ]
@@ -157,6 +166,28 @@ defmodule Axonn.Umbrella.MixProject do
           "could not set core.hooksPath (git exited #{status}); pre-push gate not installed\n",
           output
         ])
+    end
+  end
+
+  # Constitution Principle VIII keeps two spaces and never one: `openspec/specs/`
+  # is how the system behaves, `openspec/changes/` is what someone proposes.
+  # `docs/legacy/specify/` is neither -- it is the retired Spec Kit corpus, kept
+  # for the audit trail. A tree that can still be edited is a second source of
+  # truth within a week, and the Mechanism Rule rates an unenforced rule as a
+  # proposal to add one, so the freeze is a check rather than a convention.
+  defp check_frozen_corpus(_args) do
+    script = "ops/scripts/check-frozen-corpus.sh"
+
+    if File.exists?(script) do
+      case System.cmd(Path.expand(script), [], stderr_to_stdout: true) do
+        {_, 0} -> :ok
+        {output, _} -> Mix.raise(output)
+      end
+    else
+      # A source tarball is not a git checkout. `install_git_hooks/1` already
+      # treats that case as a missing gate rather than an error, and this one
+      # has the same shape.
+      Mix.shell().info([:yellow, "#{script} not found; frozen corpus check skipped"])
     end
   end
 

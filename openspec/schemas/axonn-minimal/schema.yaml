@@ -1,0 +1,23 @@
+# For contained changes that touch no Ash resource — docs, tooling, CLI flags,
+# template gallery content. Full ceremony on a typo fix teaches people to skim
+# the process, which is how a spec system dies. Resource-shaped work uses the
+# `axonn` schema, which adds contract.yaml.
+
+name: axonn-minimal
+version: 1
+description: Lightweight flow for contained changes that touch no Ash resource.
+artifacts:
+  - id: proposal
+    generates: proposal.md
+    description: High-level description of the change, its motivation, and scope
+    template: proposal.md
+    requires: []
+  - id: tasks
+    generates: tasks.md
+    description: Implementation checklist with trackable tasks
+    template: tasks.md
+    requires: []
+apply:
+  requires:
+    - tasks
+  tracks: tasks.md

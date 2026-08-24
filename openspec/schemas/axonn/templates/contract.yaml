@@ -1,0 +1,30 @@
+# Resource-level delta for this change. Only what changes.
+# Every line must be mechanically decidable — `mix openspec.ash.verify` grades
+# the implementation against this file. Read-only to the implementing agent
+# (Constitution Principle X).
+
+capability: # <capability directory under openspec/specs/>
+
+resources:
+  - module: # Axonn.<Domain>.<Resource>
+    attributes:
+      added: []
+      modified: []
+      removed: []
+    actions:
+      added: []
+      modified: []
+      removed: []
+    relationships:
+      added: []
+      removed: []
+    policies:
+      added: []
+      modified: []
+      removed: []
+    multitenancy: # unchanged | <strategy and attribute>
+
+invariants:
+  # Cross-resource facts that must hold once this change lands, each stated so
+  # a program can decide it.
+  - []
