@@ -1,0 +1,109 @@
+#!/usr/bin/env sh
+#
+# Mechanical checks on a commit message. Everything here is decidable by
+# reading the text; nothing here judges whether the message is any GOOD.
+#
+# That split is the point. This repository already had a commit convention --
+# imperative subject, a `because` clause carrying the why, a wrapped body,
+# measurements, the cases that cover the change. It lived entirely in whoever
+# happened to be writing the commit. MEASURED on the 15 commits of
+# `claude/add-agent-loop-9f8bbb`: six were missing the `Co-Authored-By`
+# trailer, two subjects ran past 72 columns, and body wrapping drifted between
+# 72 and 80. None of those is hard to remember. They were forgotten anyway,
+# because a convention nothing checks is a convention that decays.
+#
+# `docs/commit-conventions.md` is the half that needs a person. A hook cannot
+# tell you your subject is vague. It can tell you it is 84 characters.
+#
+# Installed by `git config core.hooksPath .githooks`, which `mix setup` runs.
+# Deliberate bypass: `git commit --no-verify`.
+set -eu
+
+MSG_FILE=$1
+[ -f "$MSG_FILE" ] || exit 0
+
+# Merges, reverts and the autosquash forms are written by git itself or eaten
+# by `git rebase --autosquash` before a human reads them. Holding them to a
+# style they cannot meet teaches people to reach for --no-verify, which turns
+# the gate off for the commits that do need it.
+first_line=$(sed -n '1p' "$MSG_FILE")
+case $first_line in
+  "Merge "*|"Revert "*|fixup!*|squash!*|amend!*) exit 0 ;;
+esac
+
+fail=0
+say() { printf '  commit-msg  %s\n' "$1" >&2; fail=1; }
+
+# Strip comments and the diff that `commit --verbose` appends, so a long line
+# in someone else's code is never what fails the commit.
+body_file=$(mktemp)
+trap 'rm -f "$body_file"' EXIT
+sed '/^# ------------------------ >8 ------------------------$/,$d' "$MSG_FILE" \
+  | grep -v '^#' >"$body_file"
+
+subject=$(sed -n '1p' "$body_file")
+
+if [ -z "$(printf '%s' "$subject" | tr -d '[:space:]')" ]; then
+  say "the subject line is empty"
+  exit 1
+fi
+
+len=$(printf '%s' "$subject" | wc -c | tr -d ' ')
+[ "$len" -gt 72 ] && say "subject is $len characters; the limit is 72, the target 50"
+
+case $subject in
+  *.) say "subject ends in a period; it is a title, not a sentence" ;;
+esac
+
+case $subject in
+  [a-z]*) say "subject starts lowercase; capitalise it" ;;
+esac
+
+# Imperative mood, checked the only way a script can: by catching the openers
+# people actually slip into. Git's own SubmittingPatches asks for "Fix bug"
+# over "Fixed bug", so that the subject completes "this commit will ...".
+case $subject in
+  Added\ *|Adds\ *|Adding\ *|Fixed\ *|Fixes\ *|Fixing\ *|Updated\ *|Updates\ *|Updating\ *|Changed\ *|Changes\ *|Changing\ *|Removed\ *|Removes\ *|Removing\ *|Refactored\ *|Implemented\ *|Created\ *)
+    say "subject opens with \"${subject%% *}\"; use the imperative, so it completes \"this commit will ...\""
+    ;;
+esac
+
+case $subject in
+  WIP*|wip*|TODO*|Temp*|temp*) say "subject is a placeholder; say what the commit does" ;;
+esac
+
+lines=$(wc -l <"$body_file" | tr -d ' ')
+if [ "$lines" -gt 1 ]; then
+  [ -n "$(sed -n '2p' "$body_file")" ] \
+    && say "line 2 must be blank; git reads line 1 as the subject and the rest as the body"
+fi
+
+# Body width, excluding what cannot honestly be wrapped: trailers, indented
+# blocks (code, quotes, tables) and any line whose overflow is a single
+# unbroken token, which is what a URL or a long path is.
+over=$(awk '
+  NR <= 2          { next }
+  /^[A-Za-z-]+: /  { next }
+  /^[ \t]/         { next }
+  length($0) <= 72 { next }
+  {
+    for (i = 1; i <= NF; i++) if (length($i) > 72) next
+    print NR ": " length($0)
+  }
+' "$body_file")
+if [ -n "$over" ]; then
+  say "body lines past 72 columns (git log indents its output by 4):"
+  printf '%s\n' "$over" | sed 's/^/                /' >&2
+fi
+
+grep -qi '^Co-Authored-By: ' "$body_file" \
+  || say "no Co-Authored-By trailer; every agent-assisted commit carries one"
+
+if [ "$fail" -ne 0 ]; then
+  printf '\n  the message is at %s\n' "$MSG_FILE" >&2
+  printf '  conventions: docs/commit-conventions.md\n' >&2
+  printf '  deliberate bypass: git commit --no-verify\n\n' >&2
+  exit 1
+fi
+
+exit 0
