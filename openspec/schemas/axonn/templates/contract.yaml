@@ -55,9 +55,6 @@ resources: []
 #         operation: added          # added | modified | removed
 #         type: :string
 #         allow_nil?: false
-#         # `default:` is only checkable when it is static. A function or MFA
-#         # default is opaque to introspection -- declare `default: opaque` and
-#         # put the behavior in a prose requirement.
 #
 #     actions:
 #       - name: open
@@ -67,21 +64,37 @@ resources: []
 #           - name: seed
 #             type: :string
 #             allow_nil?: true
-#         # Escape hatches must be declared, not discovered. verify flags any
-#         # manual action, modify_query, or inline anonymous change/validation
-#         # that the contract did not declare.
-#         escape_hatch: none        # none | manual | modify_query | generic_fn
-#
-#     policies:
-#       - description: "actor is a member of the owning tenant"
-#         operation: added
 
-# Structural claims that span resources. Each becomes one graded criterion.
-invariants: []
-#   - rule: every_resource_declares_multitenancy
-#     except:
-#       - module: Axonn.ModelAccess.Credential
-#         reason: >
-#           Schema-per-tenant offboarding would DROP SCHEMA CASCADE the record
-#           of a credential that still works at the provider. Documented at
-#           length in the resource's moduledoc.
+# ---------------------------------------------------------------------------
+# WHAT THIS FILE CANNOT SAY
+#
+# The keys above are the whole vocabulary. `mix openspec.ash.verify` exits 3 on
+# any other key that carries content, rather than accepting it and grading
+# nothing -- an author who writes a criterion the grader silently drops is in a
+# worse position than one who wrote no criterion at all.
+#
+# Four keys used to appear here as examples and were never graded. They are
+# gone rather than commented, because a commented example is something a reader
+# uncomments:
+#
+#   invariants:    a rule spanning resources. Belongs in a compile-time
+#                  Spark.Dsl.Verifier, not here. A contract line fires only for
+#                  changes that bother to declare it; a verifier fires for every
+#                  resource on every compile, including the ones nobody is
+#                  touching. `every_resource_declares_multitenancy` and the
+#                  Axonn.ModelAccess.Credential exception to it are argued in
+#                  that resource's own moduledoc.
+#   policies:      authorization is the one area where "wrong" means
+#                  unauthorized access, and this task can only count policies,
+#                  which nets a swapped-for-laxer policy to zero. Write a
+#                  scenario instead: a test that asserts the actor is refused.
+#   escape_hatch:  a manual action, modify_query or inline anonymous
+#                  change/validation. Not introspected. Prose requirement.
+#   default:       static defaults are introspectable and this task does not
+#                  read them; function and MFA defaults are opaque to
+#                  introspection entirely. Prose requirement or a scenario.
+#
+# The general rule is unchanged from the top of this file. A statement that
+# cannot be settled by introspecting the DSL is a prose requirement and belongs
+# in specs/. A statement about BEHAVIOUR that must be graded belongs in
+# `scenarios:`, as a test under the frozen `contract/` directory.
