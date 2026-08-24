@@ -96,11 +96,22 @@ defmodule Axonn.Umbrella.MixProject do
       # in `prepush` because the edit it guards against -- one more paragraph
       # appended to the frozen Spec Kit corpus -- is made at commit time and is
       # invisible by the time a branch is pushed.
+      #
+      # `openspec.ash.sync --check` is the fifth, and it closes
+      # `TODO(SYNC_CHECK_III)`: Constitution Principle III's exclusivity clause
+      # was review-enforced from 2.0.0, which the Mechanism Rule rates as the
+      # weaker form. It costs an introspection pass over the domains that have a
+      # seeded capability, on an already-compiled tree, and today that is a
+      # no-op because `openspec/specs/` is empty. It belongs at commit time for
+      # the same reason as the one above: a derived region goes stale in the
+      # commit that changes the resource, and by push time the diff that would
+      # have explained it is several commits back.
       precommit: [
         "compile --warnings-as-errors",
         "deps.unlock --check-unused",
         "format --check-formatted",
-        &check_frozen_corpus/1
+        &check_frozen_corpus/1,
+        "openspec.ash.sync --check"
       ],
       # Where `test` went. `.githooks/pre-push` runs this, so the suite gates
       # the branch rather than each commit on it: a red commit can exist
@@ -143,6 +154,7 @@ defmodule Axonn.Umbrella.MixProject do
         "deps.unlock --check-unused",
         "format --check-formatted",
         &check_frozen_corpus/1,
+        "openspec.ash.sync --check",
         "test"
       ]
     ]
