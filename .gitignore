@@ -59,6 +59,14 @@ __pycache__/
 .env.*
 !.env.example
 
+# The contained loop's credential, which belongs at ~/.config/axonn-loop.env and
+# not here. Listed anyway: the default path is outside every checkout, so this
+# rule only ever fires for a copy someone made inside one, which is exactly the
+# copy worth refusing. `.loop/axonn-loop.env.example` is the tracked template.
+axonn-loop.env
+axonn-loop.rotations
+!.loop/axonn-loop.env.example
+
 # The hook suite mktemps its derived-zone fixture inside the project, because
 # the guard is project-scoped and a fixture outside it would prove nothing.
 .hooktest.*
