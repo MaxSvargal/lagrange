@@ -15,7 +15,7 @@ defmodule Axonn.Umbrella.MixProject do
 
   def cli do
     [
-      preferred_envs: [precommit: :test, prepush: :test]
+      preferred_envs: [precommit: :test, prepush: :test, verify: :test]
     ]
   end
 
@@ -89,10 +89,33 @@ defmodule Axonn.Umbrella.MixProject do
       # that are cheap on a warm `_build` and that nothing downstream can
       # recover from: a warning-as-error, an unused lock entry, an unformatted
       # file.
+      #
+      # `check_frozen_corpus` is the fourth, and it is cheap for the same
+      # reason: it compares `git ls-files -s` against a committed manifest, so
+      # it costs an index read rather than a tree walk. It is here rather than
+      # in `prepush` because the edit it guards against -- one more paragraph
+      # appended to the frozen Spec Kit corpus -- is made at commit time and is
+      # invisible by the time a branch is pushed.
+      #
+      # `openspec.ash.sync --check` is the fifth, and it closes
+      # `TODO(SYNC_CHECK_III)`: Constitution Principle III's exclusivity clause
+      # -- the DSL is the source of truth for structure, prose carries only the
+      # residue -- was review-enforced from 2.0.0, which the Mechanism Rule
+      # rates as the weaker form. It costs an introspection pass over the
+      # domains that have a seeded capability, on an already-compiled tree.
+      #
+      # Derived-zone drift is not something a later step recovers from, because
+      # the next `sync` overwrites the hand edit silently and leaves no trace
+      # that it did. That is also why it sits at commit time rather than in
+      # `prepush`: a derived region goes stale in the commit that changes the
+      # resource, and by push time the diff that would have explained it is
+      # several commits back.
       precommit: [
         "compile --warnings-as-errors",
         "deps.unlock --check-unused",
-        "format --check-formatted"
+        "format --check-formatted",
+        &check_frozen_corpus/1,
+        "openspec.ash.sync --check"
       ],
       # Where `test` went. `.githooks/pre-push` runs this, so the suite gates
       # the branch rather than each commit on it: a red commit can exist
@@ -134,7 +157,27 @@ defmodule Axonn.Umbrella.MixProject do
         "compile --warnings-as-errors",
         "deps.unlock --check-unused",
         "format --check-formatted",
+        &check_frozen_corpus/1,
+        "openspec.ash.sync --check",
         "test"
+      ],
+
+      # T0: the deterministic floor the agent loop gates on every iteration.
+      #
+      # It is `prepush` minus `test`, and the difference is deliberate rather
+      # than an oversight. The loop runs `verify` as gate 1 and `verify.change`
+      # -- a test run SCOPED to the apps the diff touches -- as gate 3, because
+      # a full suite on every iteration is the most expensive thing the loop
+      # could do and most of it cannot be affected by the change in hand.
+      #
+      # Deliberately NOT here: credo. There is no `.credo.exs` in this repo, so
+      # `mix credo` would run against defaults and emit noise the loop would
+      # treat as signal. Adding credo is its own change, starting with a config.
+      verify: [
+        "compile --warnings-as-errors",
+        "format --check-formatted",
+        "deps.unlock --check-unused",
+        "openspec.ash.sync --check"
       ]
     ]
   end
@@ -147,7 +190,9 @@ defmodule Axonn.Umbrella.MixProject do
   defp install_git_hooks(_args) do
     case System.cmd("git", ["config", "core.hooksPath", ".githooks"], stderr_to_stdout: true) do
       {_, 0} ->
-        Mix.shell().info("git core.hooksPath -> .githooks (pre-push runs `mix prepush`)")
+        Mix.shell().info(
+          "git core.hooksPath -> .githooks (commit-msg checks the message, pre-push runs `mix prepush`)"
+        )
 
       {output, status} ->
         # Not a raise. A source tarball or a vendored copy is not a git
@@ -157,6 +202,28 @@ defmodule Axonn.Umbrella.MixProject do
           "could not set core.hooksPath (git exited #{status}); pre-push gate not installed\n",
           output
         ])
+    end
+  end
+
+  # Constitution Principle VIII keeps two spaces and never one: `openspec/specs/`
+  # is how the system behaves, `openspec/changes/` is what someone proposes.
+  # `docs/legacy/specify/` is neither -- it is the retired Spec Kit corpus, kept
+  # for the audit trail. A tree that can still be edited is a second source of
+  # truth within a week, and the Mechanism Rule rates an unenforced rule as a
+  # proposal to add one, so the freeze is a check rather than a convention.
+  defp check_frozen_corpus(_args) do
+    script = "ops/scripts/check-frozen-corpus.sh"
+
+    if File.exists?(script) do
+      case System.cmd(Path.expand(script), [], stderr_to_stdout: true) do
+        {_, 0} -> :ok
+        {output, _} -> Mix.raise(output)
+      end
+    else
+      # A source tarball is not a git checkout. `install_git_hooks/1` already
+      # treats that case as a missing gate rather than an error, and this one
+      # has the same shape.
+      Mix.shell().info([:yellow, "#{script} not found; frozen corpus check skipped"])
     end
   end
 
