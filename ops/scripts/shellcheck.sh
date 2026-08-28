@@ -1,7 +1,10 @@
 #!/usr/bin/env bash
 #
-# shellcheck over every tracked shell script, at one severity, from one
-# definition.
+# Lint every tracked shell script, at one severity, from one definition.
+#
+# (That first line does not open with the linter's own name on purpose. Any
+# comment whose first word is `shellcheck` is parsed as a DIRECTIVE, so a prose
+# one fails to parse and this file reports two errors against itself.)
 #
 # ## Why a script rather than a CI step
 #
@@ -30,8 +33,9 @@
 # `cmd | grep -q PAT` under `pipefail` reporting a match as a non-match via
 # SIGPIPE at 141, and `stat -f '%...'` probed before `stat -c`, which on GNU
 # coreutils prints a filesystem paragraph and then has the real mode appended by
-# the fallback. Shellcheck found neither. The bespoke lint found nothing
-# shellcheck also found. They are complementary, which is the argument for both.
+# the fallback. Neither was flagged by the linter this script runs, and that
+# linter found nothing the bespoke one did. They are complementary, which is the
+# argument for both.
 #
 # Usage:
 #   ops/scripts/shellcheck.sh              every tracked .sh, at $SEVERITY
