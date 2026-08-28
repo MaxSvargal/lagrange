@@ -18,5 +18,24 @@ set -e
 # answer that is right in both.
 cd "$(git rev-parse --show-toplevel)"
 
+# ⚠️ BEFORE `mix prepush`, and it is the one check here that CI cannot make for
+# itself. A workflow file GitHub refuses runs NO jobs, so every gate in it goes
+# quiet -- and the run still appears in `gh run list` as an ordinary red X.
+#
+# MEASURED 2026-08-28: two `env:` blocks in one job of `.github/workflows/ci.yml`
+# took every job in the file off, on every branch, for six days. `jobs.total_count`
+# was zero and `check-runs` was empty, while the list of runs looked like a
+# failing test suite. A gate that is OFF and a gate that is FAILING look the same
+# from a distance.
+#
+# `test/repo_drift_test.sh` holds the detector and its planted fault; this is the
+# last point before the file leaves the machine at which finding it still helps.
+# Two cases, so it costs a fraction of a second.
+echo "pre-push: workflow files"
+bash test/repo_drift_test.sh workflows workflows_detect || {
+  echo "pre-push: a workflow file would be REFUSED by GitHub -- every job in it would stop running" >&2
+  exit 1
+}
+
 echo "pre-push: mix prepush"
 exec mix prepush
