@@ -79,3 +79,20 @@ axonn-loop.rotations
 # Fleet run logs (`.loop/fleet.sh`). The ledgers under `.loop/runs/` are the
 # evidence; these are the console output next to them.
 .loop/fleet/
+
+# Claude Code's PER-USER local settings, which must never be committed.
+#
+# ⚠️ Listed here rather than left to `~/.config/git/ignore`, and the difference
+# is a harness fault rather than tidiness. `.loop/run.sh --container` re-execs
+# inside a Linux container that mounts this checkout and then runs
+# `git status --porcelain` as a containment control: a change the loop did not
+# make is a change its diff cannot be held responsible for.
+#
+# That container has NO global git config. MEASURED 2026-08-28: this file was
+# ignored on the host by `~/.config/git/ignore`, was NOT ignored inside the
+# container, and every contained run died in preflight with
+# `working tree is dirty; commit or stash first` -- naming a file the operator's
+# own `git status` reports as clean. A control evaluated against a different
+# ignore set on each side of the re-exec is not the same control, so the rules
+# it depends on belong in the repository where both sides read them.
+.claude/settings.local.json
