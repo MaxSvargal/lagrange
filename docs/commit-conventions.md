@@ -117,7 +117,7 @@ has to be correlated by hand eventually will not be.
     chore/commit-conventions
 
 Two prefixes are reserved and neither is yours to use. `loop/` is created by
-`.loop/run.sh`, one per run, as `loop/<change-id>/<run-id>`. The change comes
+pawl, one per run, as `loop/<change-id>/<run-id>`. The change comes
 first so that a listing of a week's runs sorts by what the runs were for; the
 run id is last because two runs of one change must not collide.
 
