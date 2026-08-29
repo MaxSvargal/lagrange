@@ -9,6 +9,20 @@
 # by `openspec update`, so an edit there is lost on the next CLI upgrade and has
 # to be maintained in two places until it is.
 
+# MEASURED against openspec 1.10.0: `openspec init` scaffolds this file,
+# `changes/`, `changes/archive/` and `specs/`. That is the whole set. Neither
+# `constitution.md` nor `project.md` is an OpenSpec artifact -- both are axonn's
+# own, `openspec update` does not touch them, and the upstream docs have nothing
+# to say about either. Recorded because the opposite was assumed twice: once
+# when the migration inherited the constitution's filename from Spec Kit, and
+# once when a reader went looking for `project.md` in a vanilla install.
+#
+# They stay as files, and `context:` below points at them rather than inlining
+# them. The seam OpenSpec supplies is a prompt injected into every artifact
+# generation, and 900 lines of governance is the wrong shape for that: the limit
+# that binds is attention, not the 50 KB ceiling. What belongs here is the
+# pointer and the rules an artifact author must not get wrong.
+
 schema: axonn
 
 # Injected into EVERY artifact prompt. Hard limit is 50 KB, but the real budget
