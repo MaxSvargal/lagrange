@@ -48,7 +48,14 @@ defmodule Axonn.Umbrella.MixProject do
       # already records, so a warm cache passes. Any edit to a Spark DSL file, or
       # a fresh checkout, made `mix precommit` fail on `format` **before running a
       # single test** -- measured 5/5, and not intermittent.
-      {:sourceror, ">= 0.0.0", only: [:dev, :test]}
+      #
+      # ⚠️ No `only:`, and it cannot have one: `rewrite` is a runtime dependency
+      # of `apps/axonn` (materialization stages its file set with it) and
+      # depends on `sourceror` unrestricted. An `only:` here narrower than a
+      # dependency's own is a hard `mix` error -- "does not match the :only
+      # option calculated for deps/rewrite" -- in every environment, not just
+      # the one it excludes.
+      {:sourceror, ">= 0.0.0"}
     ]
   end
 
