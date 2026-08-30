@@ -79,3 +79,11 @@ axonn-loop.rotations
 # Fleet run logs (`.loop/fleet.sh`). The ledgers under `.loop/runs/` are the
 # evidence; these are the console output next to them.
 .loop/fleet/
+
+# Screenshot matrices written by `AxonnWeb.TestSupport.StudioMatrix` and by
+# `screenshot/3`. They are a change's own evidence -- the appearance matrix
+# reads its phase from `STUDIO_MATRIX_PHASE` and rewrites the whole set on
+# every run -- and this repository has never tracked a `.png`. Regenerate with
+# the command the change's tasks name rather than diffing binaries.
+openspec/changes/*/screenshots/
+apps/*/screenshots/
