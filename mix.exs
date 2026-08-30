@@ -115,6 +115,15 @@ defmodule Axonn.Umbrella.MixProject do
         "deps.unlock --check-unused",
         "format --check-formatted",
         &check_frozen_corpus/1,
+        # The design-system rules, which used to be 81 tests in
+        # `apps/axonn_web/test` and are now a scan over the same source. They
+        # belong at commit time and not in `prepush` for the reason
+        # `openspec.ash.sync` does: the violation is in the diff being written,
+        # and by push time the change that explains it is several commits back.
+        #
+        # ⚠️ It runs its own recogniser self-test first, so a rule whose pattern
+        # has rotted fails loudly instead of passing everything for ever.
+        "design.lint",
         "openspec.ash.sync --check"
       ],
       # Where `test` went. `.githooks/pre-push` runs this, so the suite gates
