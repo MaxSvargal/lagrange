@@ -409,3 +409,17 @@ mix usage_rules.search_docs "Enum.zip" --query-by title
 
 <!-- usage_rules:otp-end -->
 <!-- usage-rules-end -->
+
+## Agent skills
+
+### Issue tracker
+
+OpenSpec, not GitHub Issues. Work is tracked as changes under `openspec/changes/<change-id>/`, open decisions as questions under `openspec/questions/`. See `docs/agents/issue-tracker.md`.
+
+### Triage states
+
+No labels — a change's state lives in its `.openspec.yaml` (`status` + `autonomy`, with `autonomy` derived from `blast_radius`). See `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+`openspec/constitution.md` → `openspec/project.md` → the Ash DSL → `openspec/specs/<capability>/` → `openspec/adr/`. No `CONTEXT.md` or `docs/adr/`; do not create them. See `docs/agents/domain.md`.
