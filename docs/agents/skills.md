@@ -57,7 +57,7 @@ wrong at `blast_radius: critical`. The stoppers table above is the tiebreak.
 | Situation | Use | Why this one |
 |:---|:---|:---|
 | Implement an approved change | `openspec-apply-change` | One task per iteration, gates in the runner. |
-| A bug you cannot yet reproduce | `mattpocock:diagnosing-bugs` | Phase 1 is "build a feedback loop", completion criterion "a tight loop that goes red". The strongest single primitive in the whole corpus, and nothing in this repo provides it. Both TDD skills assume you already have the test. |
+| A bug you cannot yet reproduce | the **Diagnosis** route in [`METHODOLOGY.md`](../METHODOLOGY.md#when-it-is-stuck), then `mattpocock:diagnosing-bugs` for the long form | Its Phase 1 -- "build a feedback loop", done when one command goes red on *this* bug -- was the strongest single primitive in the corpus and the one thing this repo did not have. It is now a fourth stuck-route, so the rule survives the plugin being uninstalled; the skill keeps what a route cannot carry, the ten ways to construct a loop and the redaction rule. Both TDD skills assume you already have the test. |
 | A bug you can reproduce, want it pinned | `pstack:tdd` | Its trigger is honest: only when explicitly asked, or when the local test target is obviously cheap. `mattpocock:tdd` defaults TDD on for all work, which is a claim this repo does not make. |
 | Restructure, behavior preserved | `refactor-generic` | The catalogue, plus the abstraction gate and risk tiers. Fires on phrasings you will not think to name ("this file is too big"). |
 | A debt programme across many changes | `agentic-refactoring` | Different layer: loop shape and the behavioral lock, not the restructuring itself. Complementary to the row above, not a duplicate. |
@@ -171,13 +171,15 @@ tested for correct triggering. Every table in this file is reasoning, not measur
 
 ## Cleanup
 
-Ordered by confidence. Nothing below has been executed.
+All five are done. Kept rather than deleted because the reasoning is the audit
+trail -- row 1 in particular was executed outside git, where a wrong delete is
+unrecoverable, so what was verified before acting is recorded rather than assumed.
 
-| # | Action | Confidence |
+| # | Action | Outcome |
 |:--|:---|:---|
-| 1 | Delete `~/.claude/plugins/cache/temp_local_1787211285201_ooyigo/` — an orphaned pstack 0.9.x install, 48 duplicate skills, every directory carrying `.orphaned_at`, absent from `enabledPlugins` | certain |
+| 1 | Remove `~/.claude/plugins/cache/temp_local_1787211285201_ooyigo/` -- an orphaned pstack 0.9.x install | done. Verified first, because the target is outside git and a delete there is unrecoverable: 736K, all 48 skill dirs carrying `.orphaned_at`, no reference in any settings JSON, and `diff -rq` against the live install differing *only* by those markers. Live is `pstack-claude/pstack/0.9.10/`, which carries `.in_use` and is the `pstack@pstack-claude` entry in `enabledPlugins`. Moved to the session scratchpad rather than `rm -rf`d. |
 | 2 | Delete `spec-kit-orchestration` and `spec-kit-artifacts`, strip their citations from `axonn`, `agent-loop-safety` and `agentic-refactoring`, and absorb the surviving corpus control above | done |
-| 3 | Add the feedback-loop-first phase from `diagnosing-bugs` into the repo's bug route, with "a loop that goes red" as its completion criterion | high — it is a real gap |
+| 3 | Add the feedback-loop-first phase from `diagnosing-bugs` into the repo's bug route, with "a loop that goes red" as its completion criterion | done. Landed as the fourth **Diagnosis** route in `METHODOLOGY.md` -- the other three end at a person, this one ends at a criterion -- plus the first bullet of `axonn`'s "When something is wrong". Still a prompt-layer rule, not a gate: no runner check refuses a fix that arrives without a red loop. |
 | 4 | Add a `### Skill routing` pointer to this file in the `CLAUDE.md` `## Agent skills` block | done |
 | 5 | Fold `MAINTENANCE.md` into this file so one control covers the whole skill surface | done — see Corpus control |
 
