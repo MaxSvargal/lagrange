@@ -254,16 +254,25 @@ defmodule Axonn.Umbrella.MixProject do
         {:phoenix, link: :at},
         # 017 T007. Identity and the membership audit trail.
         #
-        # `ash_authentication_phoenix` is deliberately absent: it ships no
-        # `usage-rules.md` (checked in `deps/` at 2.17.2), and this list is the
-        # source of truth -- naming a package that publishes nothing puts an
-        # empty section in CLAUDE.md and hides that there is nothing to read.
-        # Its DSL is still covered, through the `ash-framework` skill's
-        # `~r/^ash_/` below.
-        {:ash_authentication, link: :at},
-        {:ash_events, link: :at},
-        :elixir,
-        :otp,
+        # `ash_authentication` and `ash_events` are deliberately NOT listed
+        # here, though both are live (`ash_events` in three Accounts
+        # resources). MEASURED 2026-09-01: as `link: :at` entries they put
+        # 35,778 bytes -- about 9k tokens -- into every session before any
+        # work began, and the `ash-framework` skill below already carries both
+        # under `~r/^ash_/` as on-demand references. Paid twice, read once.
+        # What keeps them reachable is a rule, not a hope:
+        # `openspec/project.md` requires consulting usage rules before using a
+        # dependency's API, and the skill's own description says to always
+        # consult it for domain changes.
+        #
+        # `ash_authentication_phoenix` is absent for a different reason: it
+        # ships no `usage-rules.md` (checked in `deps/` at 2.17.2), so naming
+        # it would put an empty section in CLAUDE.md and hide that there is
+        # nothing to read. Its DSL is covered by the same `~r/^ash_/`.
+        # `usage_rules:all` already expands to the parent blurb plus `:elixir`
+        # and `:otp`. Listing those two again put the same three sections in
+        # CLAUDE.md three, two and two times over -- 7KB of an auto-loaded
+        # 16KB file, restating itself to the agent before any work began.
         "usage_rules:all"
       ],
       skills: [
