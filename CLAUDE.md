@@ -1,86 +1,4 @@
 <!-- usage-rules-start -->
-<!-- ash-start -->
-## ash usage
-_A declarative, extensible framework for building Elixir applications._
-
-@deps/ash/usage-rules.md
-<!-- ash-end -->
-<!-- ash:actions-start -->
-## ash:actions usage
-@deps/ash/usage-rules/actions.md
-<!-- ash:actions-end -->
-<!-- ash:aggregates-start -->
-## ash:aggregates usage
-@deps/ash/usage-rules/aggregates.md
-<!-- ash:aggregates-end -->
-<!-- ash:authorization-start -->
-## ash:authorization usage
-@deps/ash/usage-rules/authorization.md
-<!-- ash:authorization-end -->
-<!-- ash:calculations-start -->
-## ash:calculations usage
-@deps/ash/usage-rules/calculations.md
-<!-- ash:calculations-end -->
-<!-- ash:code_interfaces-start -->
-## ash:code_interfaces usage
-@deps/ash/usage-rules/code_interfaces.md
-<!-- ash:code_interfaces-end -->
-<!-- ash:code_structure-start -->
-## ash:code_structure usage
-@deps/ash/usage-rules/code_structure.md
-<!-- ash:code_structure-end -->
-<!-- ash:data_layers-start -->
-## ash:data_layers usage
-@deps/ash/usage-rules/data_layers.md
-<!-- ash:data_layers-end -->
-<!-- ash:exist_expressions-start -->
-## ash:exist_expressions usage
-@deps/ash/usage-rules/exist_expressions.md
-<!-- ash:exist_expressions-end -->
-<!-- ash:generating_code-start -->
-## ash:generating_code usage
-@deps/ash/usage-rules/generating_code.md
-<!-- ash:generating_code-end -->
-<!-- ash:migrations-start -->
-## ash:migrations usage
-@deps/ash/usage-rules/migrations.md
-<!-- ash:migrations-end -->
-<!-- ash:query_filter-start -->
-## ash:query_filter usage
-@deps/ash/usage-rules/query_filter.md
-<!-- ash:query_filter-end -->
-<!-- ash:querying_data-start -->
-## ash:querying_data usage
-@deps/ash/usage-rules/querying_data.md
-<!-- ash:querying_data-end -->
-<!-- ash:relationships-start -->
-## ash:relationships usage
-@deps/ash/usage-rules/relationships.md
-<!-- ash:relationships-end -->
-<!-- ash:testing-start -->
-## ash:testing usage
-@deps/ash/usage-rules/testing.md
-<!-- ash:testing-end -->
-<!-- phoenix:ecto-start -->
-## phoenix:ecto usage
-@deps/phoenix/usage-rules/ecto.md
-<!-- phoenix:ecto-end -->
-<!-- phoenix:elixir-start -->
-## phoenix:elixir usage
-@deps/phoenix/usage-rules/elixir.md
-<!-- phoenix:elixir-end -->
-<!-- phoenix:html-start -->
-## phoenix:html usage
-@deps/phoenix/usage-rules/html.md
-<!-- phoenix:html-end -->
-<!-- phoenix:liveview-start -->
-## phoenix:liveview usage
-@deps/phoenix/usage-rules/liveview.md
-<!-- phoenix:liveview-end -->
-<!-- phoenix:phoenix-start -->
-## phoenix:phoenix usage
-@deps/phoenix/usage-rules/phoenix.md
-<!-- phoenix:phoenix-end -->
 <!-- usage_rules-start -->
 ## usage_rules usage
 _A config-driven dev tool for Elixir projects to manage AGENTS.md files and agent skills from dependencies_
@@ -218,6 +136,7 @@ mix usage_rules.search_docs "Enum.zip" --query-by title
 
 ## Project guidelines
 
+- The framework rules are not in this file. Touching a resource, action, policy, calculation, aggregate or migration: load the `ash-framework` skill first. Touching the web layer -- LiveView, HEEx, components, controllers, forms: load `phoenix-framework`. Both carry the full `usage-rules` trees on demand. MEASURED 2026-09-01: as `@`-imports they were 63,702 bytes -- 15.9k tokens -- in every session, against a skill body read only by the sessions that need it, and the two copies are byte-identical apart from a six-line SPDX header. The saving is real only if you load the skill; guessing Ash or Phoenix behaviour from memory is what `mix usage_rules.search_docs` and these two skills exist to stop.
 - Specs live in `openspec/`. `openspec/specs/<capability>/spec.md` is how the system behaves today, one capability per `Ash.Domain` (run `mix run --no-start ops/scripts/domain_inventory.exs` for the list); `openspec/changes/<change-id>/` is what someone proposes. The source of truth is amended only by archiving a completed change, never by direct edit. The Spec Kit corpus that preceded it is frozen at `docs/legacy/specify/` and `mix precommit` fails on any edit to it -- it is the audit trail, and where it and the code disagree the code wins. `openspec/BOOTSTRAP.md` is the migration state; `openspec/constitution.md` is what a change is checked against; `openspec/MIGRATION-LEDGER.md` classifies each frozen bundle on code evidence rather than on its own checkboxes.
 - The `<!-- ash-derived:start -->` regions of a capability spec are generated. Never hand-edit one: run `mix openspec.ash.sync`, which also prints the public actions still missing a `description`. Principle III makes that description the reason no prose has to restate a declared fact, so write it on the action rather than in the spec. `--check` gates only the capabilities already under `openspec/specs/`, so seeding one opts its whole domain into the rule.
 - Use `mix precommit` when you are done with all changes and fix any pending issues. It is the fast gate -- compile with warnings as errors, unused-dependency check, format check, frozen-corpus check, `openspec.ash.sync --check` -- and runs on every `git commit`.

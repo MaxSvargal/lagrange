@@ -249,21 +249,25 @@ defmodule Axonn.Umbrella.MixProject do
       file: "CLAUDE.md",
       # rules to include directly in CLAUDE.md
       usage_rules: [
-        {:ash, link: :at},
-        # inlined by default
-        {:phoenix, link: :at},
+        # `:ash` and `:phoenix` are deliberately NOT listed. As `link: :at`
+        # entries they put 63,702 bytes -- about 15.9k tokens -- into every
+        # session, and MEASURED 2026-09-01 the `references/` trees of the two
+        # skills below hold the same files byte-for-byte apart from a 6-line
+        # SPDX header, so the whole stack was paid for on every session and
+        # read on the few that touched a resource or a LiveView.
+        #
+        # The skills carry them on demand instead. Three things keep them
+        # reachable, and none is a hope: each skill's description says to
+        # consult it for domain and web-layer work, `openspec/project.md`
+        # requires consulting usage rules before using a dependency's API, and
+        # `CLAUDE.md`'s Project guidelines name the two skills by name below
+        # the sync marker.
+        #
         # 017 T007. Identity and the membership audit trail.
         #
-        # `ash_authentication` and `ash_events` are deliberately NOT listed
-        # here, though both are live (`ash_events` in three Accounts
-        # resources). MEASURED 2026-09-01: as `link: :at` entries they put
-        # 35,778 bytes -- about 9k tokens -- into every session before any
-        # work began, and the `ash-framework` skill below already carries both
-        # under `~r/^ash_/` as on-demand references. Paid twice, read once.
-        # What keeps them reachable is a rule, not a hope:
-        # `openspec/project.md` requires consulting usage rules before using a
-        # dependency's API, and the skill's own description says to always
-        # consult it for domain changes.
+        # `ash_authentication` and `ash_events` went the same way first, for
+        # the same reason and 35,778 bytes of it, though both are live
+        # (`ash_events` in three Accounts resources). Paid twice, read once.
         #
         # `ash_authentication_phoenix` is absent for a different reason: it
         # ships no `usage-rules.md` (checked in `deps/` at 2.17.2), so naming

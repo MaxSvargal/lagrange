@@ -98,6 +98,15 @@ wrong at `blast_radius: critical`. The stoppers table above is the tiebreak.
 
 ## Do not use in this repo
 
+MEASURED 2026-09-01, because "prune the plugin" is the obvious reaction and it is
+the wrong one: 14 of the 16 skills below come from `mattpocock-skills`, one from
+`pstack` (`typescript-best-practices`) and one from `caveman`. Disabling `pstack`
+would shed a single banned skill and take about half the recommended set with it.
+Disabling `mattpocock-skills` sheds 14 for the price of 5 in use, and nine of
+those 14 are already `disable-model-invocation: true` and so cannot fire on their
+own. Enablement is per-plugin and all-or-nothing, which is why the control landed
+as a path guard instead.
+
 **They stand up a second tracker.** `mattpocock:to-tickets`, `to-spec`,
 `wayfinder`, `triage`, `loop-me`, `to-questionnaire`. OpenSpec owns proposals,
 tickets, states and open decisions. See [`issue-tracker.md`](issue-tracker.md)
@@ -106,7 +115,18 @@ already the `@fog` task state.
 
 **They write the forbidden structures.** `mattpocock:domain-modeling` and
 `grill-with-docs` author `CONTEXT.md` and `docs/adr/`. See
-[`domain.md`](domain.md).
+[`domain.md`](domain.md). Note what is *not* banned here: `grill-me` is a
+157-byte typed alias for `grilling`, the recommended skill, and `grill-with-docs`
+is the same interview with the doc-writing bolted on. Ban the third, keep the
+first two.
+
+This pair is also the reason the ban is now a hook.
+`.claude/hooks/guard-forbidden-docs.py` refuses a write to `CONTEXT.md`,
+`CONTEXT-MAP.md` or `docs/adr/` and names this file in the refusal. Six of the
+skills listed in this section ship without `disable-model-invocation`, and
+`domain-modeling` is one of them, so it can fire without anyone having read a
+word of the routing above. By this file's own opening rule a paragraph forbidding
+it was a request; the hook is the control.
 
 **Wrong stack.** `migrate-to-shoehorn`, `setup-ts-deep-modules`,
 `typescript-best-practices`, `setup-pre-commit`, `scaffold-exercises`,
@@ -185,9 +205,13 @@ unrecoverable, so what was verified before acting is recorded rather than assume
 
 Two frictions worth naming rather than fixing:
 
-`poteto-mode` requires reading roughly 25 `principle-*` skills in full before any
-multi-step task. That is a real context cost charged against
-`principle-guard-the-context-window`, from the same skill.
+`poteto-mode` charges a context cost against `principle-guard-the-context-window`,
+from the same skill. This file used to put that at "roughly 25 `principle-*` skills
+in full", which overstated it by about 3x. MEASURED 2026-09-01: the mandate is to
+read the Principles *index*, which is inline in poteto-mode's own 16.4KB SKILL.md;
+a leaf is read only for a principle you actually apply, and the 21 leaves are
+34.8KB in total, so roughly 1.7KB marginal each. Base 16.4KB, not 51KB. Real, and
+smaller than the number that was here.
 
 Two routers now exist: `axonn` for the delivery flow, this file for the skill
 surface. The third went with `MAINTENANCE.md`. They stay separate because `axonn`
