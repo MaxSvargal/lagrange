@@ -87,3 +87,11 @@ axonn-loop.rotations
 # the command the change's tasks name rather than diffing binaries.
 openspec/changes/*/screenshots/
 apps/*/screenshots/
+
+# Agent worktrees. `.loop/run.sh` puts one per change here, and they hold a
+# full checkout each -- MEASURED 2026-09-01 at 11G across fourteen of them.
+# This lived in `.git/info/exclude`, which is per-clone, so a fresh clone got
+# no protection and the first recursive search paid for all of it. Ripgrep and
+# `git grep` honour this file; plain `grep -r` does not, which is why the
+# guidance is to search with `git grep`.
+**/.claude/worktrees/

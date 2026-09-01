@@ -249,21 +249,34 @@ defmodule Axonn.Umbrella.MixProject do
       file: "CLAUDE.md",
       # rules to include directly in CLAUDE.md
       usage_rules: [
-        {:ash, link: :at},
-        # inlined by default
-        {:phoenix, link: :at},
+        # `:ash` and `:phoenix` are deliberately NOT listed. As `link: :at`
+        # entries they put 63,702 bytes -- about 15.9k tokens -- into every
+        # session, and MEASURED 2026-09-01 the `references/` trees of the two
+        # skills below hold the same files byte-for-byte apart from a 6-line
+        # SPDX header, so the whole stack was paid for on every session and
+        # read on the few that touched a resource or a LiveView.
+        #
+        # The skills carry them on demand instead. Three things keep them
+        # reachable, and none is a hope: each skill's description says to
+        # consult it for domain and web-layer work, `openspec/project.md`
+        # requires consulting usage rules before using a dependency's API, and
+        # `CLAUDE.md`'s Project guidelines name the two skills by name below
+        # the sync marker.
+        #
         # 017 T007. Identity and the membership audit trail.
         #
-        # `ash_authentication_phoenix` is deliberately absent: it ships no
-        # `usage-rules.md` (checked in `deps/` at 2.17.2), and this list is the
-        # source of truth -- naming a package that publishes nothing puts an
-        # empty section in CLAUDE.md and hides that there is nothing to read.
-        # Its DSL is still covered, through the `ash-framework` skill's
-        # `~r/^ash_/` below.
-        {:ash_authentication, link: :at},
-        {:ash_events, link: :at},
-        :elixir,
-        :otp,
+        # `ash_authentication` and `ash_events` went the same way first, for
+        # the same reason and 35,778 bytes of it, though both are live
+        # (`ash_events` in three Accounts resources). Paid twice, read once.
+        #
+        # `ash_authentication_phoenix` is absent for a different reason: it
+        # ships no `usage-rules.md` (checked in `deps/` at 2.17.2), so naming
+        # it would put an empty section in CLAUDE.md and hide that there is
+        # nothing to read. Its DSL is covered by the same `~r/^ash_/`.
+        # `usage_rules:all` already expands to the parent blurb plus `:elixir`
+        # and `:otp`. Listing those two again put the same three sections in
+        # CLAUDE.md three, two and two times over -- 7KB of an auto-loaded
+        # 16KB file, restating itself to the agent before any work began.
         "usage_rules:all"
       ],
       skills: [
