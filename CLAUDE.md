@@ -196,6 +196,10 @@ custom classes must fully style the input
 
 OpenSpec, not GitHub Issues. Work is tracked as changes under `openspec/changes/<change-id>/`, open decisions as questions under `openspec/questions/`. See `docs/agents/issue-tracker.md`.
 
+### Baselines and collisions
+
+Baseline against `main`, never your merge-base — `git fetch && git log --oneline HEAD..main` before starting and before calling any failure pre-existing. A failure outside your change's scope belongs to the change that owns it: report it, do not fix it. Both rules are injected through `openspec/config.yaml`'s `operations.apply.guidance`. See `docs/agents/baseline-and-collisions.md`.
+
 ### Triage states
 
 No labels — a change's state lives in its `.openspec.yaml` (`status` + `autonomy`, with `autonomy` derived from `blast_radius`). See `docs/agents/triage-labels.md`.

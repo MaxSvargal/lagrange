@@ -12,6 +12,11 @@ vocabulary — work is tracked as OpenSpec changes, and a change's state lives i
 | `ready-for-human`         | `status: approved` **and** `autonomy: attended` or `human-authored`         | Requires a human in the loop                        |
 | `wontfix`                 | Draft deleted; rejection recorded as an answered question                   | Decided against                                     |
 
+`status: in-progress` is also how another session finds out you are in these
+files. Set it when you start, not when you finish —
+[baseline-and-collisions.md](baseline-and-collisions.md) explains what a missing
+one costs.
+
 ## Applying a state
 
 There are no labels to add or remove. Edit `.openspec.yaml`:
