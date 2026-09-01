@@ -86,6 +86,7 @@ axonn-loop.rotations
 # every run -- and this repository has never tracked a `.png`. Regenerate with
 # the command the change's tasks name rather than diffing binaries.
 openspec/changes/*/screenshots/
+openspec/changes/archive/*/screenshots/
 apps/*/screenshots/
 
 # Agent worktrees. `.loop/run.sh` puts one per change here, and they hold a
