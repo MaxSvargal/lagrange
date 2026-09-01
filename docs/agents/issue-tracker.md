@@ -2,8 +2,8 @@
 
 This repo does not use GitHub Issues. Work is tracked as **OpenSpec changes** under
 `openspec/changes/<change-id>/`, and open decisions as **questions** under
-`openspec/questions/`. `openspec/project.md` describes the layout; this file maps the
-skills' vocabulary onto it.
+`openspec/questions/`. `docs/agents/conventions.md` describes the layout; this file maps
+the skills' vocabulary onto it.
 
 ## The unit of work
 

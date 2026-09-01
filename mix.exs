@@ -258,7 +258,7 @@ defmodule Axonn.Umbrella.MixProject do
         #
         # The skills carry them on demand instead. Three things keep them
         # reachable, and none is a hope: each skill's description says to
-        # consult it for domain and web-layer work, `openspec/project.md`
+        # consult it for domain and web-layer work, `docs/agents/conventions.md`
         # requires consulting usage rules before using a dependency's API, and
         # `CLAUDE.md`'s Project guidelines name the two skills by name below
         # the sync marker.

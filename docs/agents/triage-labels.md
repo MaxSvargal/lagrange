@@ -24,7 +24,7 @@ blast_radius: contained | coupled | critical
 
 ## `autonomy` is derived, not chosen
 
-`openspec/project.md` maps blast radius to autonomy, and the mapping is **not advisory**:
+`openspec/config.yaml` maps blast radius to autonomy, and the mapping is **not advisory**:
 
 | Radius     | Examples                                                        | Autonomy       |
 | ---------- | --------------------------------------------------------------- | -------------- |

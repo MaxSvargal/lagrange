@@ -5,10 +5,13 @@ documentation already exists, under `openspec/`. Do not build a second copy of i
 
 ## Before exploring, read these — in this order
 
-1. **`openspec/constitution.md`** — binding. Twelve principles. Where anything else
+1. **`openspec/principles.md`** — binding. Twelve principles. Where anything else
    conflicts with it, it wins.
-2. **`openspec/project.md`** — the operational companion: stack, layout, the
-   capability↔domain table, naming and ID rules, gate tiers.
+2. **`openspec/config.yaml`** — the injected seam. Its `context:` block is delivered
+   into every artifact prompt, so it carries the rules an agent must not miss: the
+   read-only set, blast radius to autonomy, the capability list, the ID namespaces.
+   `docs/agents/conventions.md` elaborates the rest: stack, layout, naming and ID
+   detail in full, Elixir conventions, gate tiers.
 3. **The Ash resources themselves**, under `apps/axonn/lib/axonn/<Domain>/`. **The DSL is
    the specification.** Attributes, types, constraints, identities, relationships, actions,
    policies, multitenancy and state machines are declared, never described. Read the
@@ -30,19 +33,21 @@ should be created. Where a skill reaches for one:
 
 | Skill reaches for | Write to instead                        |
 | ----------------- | --------------------------------------- |
-| `CONTEXT.md`      | `openspec/project.md`                   |
-| `CONTEXT-MAP.md`  | the capability table in `openspec/project.md` |
+| `CONTEXT.md`      | `docs/agents/conventions.md`            |
+| `CONTEXT-MAP.md`  | the capability table in `docs/agents/conventions.md` |
 | `docs/adr/`       | `openspec/adr/`                         |
 
 `/domain-modeling` applies here unchanged in spirit — only its destinations move.
 
 ## Use the capability vocabulary
 
-There are exactly eight capabilities, and `config/config.exs`'s `ash_domains` is the
-authoritative list: `accounts`, `agents`, `sandbox`, `tenancy`, `metering`, `routing`,
+There are nine capabilities. Eight are declarative, and `config/config.exs`'s
+`ash_domains` is the authoritative list for those: `accounts`, `agents`, `sandbox`, `tenancy`, `metering`, `routing`,
 `model-access`, `design`. `Project` lives inside `sandbox`; there is no `projects`
 capability. There is no `deploy`, `preview`, `billing`, `storage`, `adapters`,
-`observability` or `verification` domain. `Axonn.Studio` is deliberately not a domain.
+`observability` or `verification` domain. The ninth is `studio`, which has no domain:
+`Axonn.Studio` is deliberately the composition module `axonn_web` calls and owns no
+resource, so `studio` is prose-primary and graded by its scenarios alone.
 
 Naming a capability that does not exist is a defect, not a proposal. If the concept you
 need has no home in the table, that is the finding — say so rather than inventing one.

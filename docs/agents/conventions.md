@@ -1,6 +1,7 @@
 # Axonn — project conventions
 
-What `openspec/project.md` carried that is neither a principle nor injected.
+The detail behind the rules `openspec/config.yaml` injects: stack, layout, naming,
+Elixir conventions and the gate tiers.
 `openspec/principles.md` states what must be complied with; this file elaborates
 how. `openspec/config.yaml`'s `context:` and `rules:` carry the subset an agent
 must have without going looking, and that subset is delivered into every artifact

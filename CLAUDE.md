@@ -206,4 +206,4 @@ No labels — a change's state lives in its `.openspec.yaml` (`status` + `autono
 
 ### Domain docs
 
-`openspec/constitution.md` → `openspec/project.md` → the Ash DSL → `openspec/specs/<capability>/` → `openspec/adr/`. No `CONTEXT.md` or `docs/adr/`; do not create them. See `docs/agents/domain.md`.
+`openspec/principles.md` → `openspec/config.yaml` → `docs/agents/conventions.md` → the Ash DSL → `openspec/specs/<capability>/` → `openspec/adr/`. No `CONTEXT.md` or `docs/adr/`; do not create them. See `docs/agents/domain.md`.

@@ -160,7 +160,7 @@ Owner: **@______** · Last reviewed: **2026-09-01**
 
 Process and artifacts are no longer skill-owned. "How should this run?" is
 `docs/METHODOLOGY.md` and `.loop/`. "What goes in this file?" is
-`openspec/project.md` and the templates.
+`docs/agents/conventions.md` and the templates.
 
 When two still apply: **the layer being changed wins, not the layer being discussed.**
 A conversation about spec quality *in service of* fixing a stuck loop is still a spec
