@@ -8,16 +8,26 @@
 # Do not edit the generated skills to inject project rules. They are regenerated
 # by `openspec update`, so an edit there is lost on the next CLI upgrade and has
 # to be maintained in two places until it is.
+#
+# `context:` below is the ONLY project text OpenSpec delivers. MEASURED
+# 2026-09-01: a proposal prompt is 4,262 bytes -- instruction 915, context 1,588,
+# rules 325, template 331, the rest paths and ids. A rule that lives only in a
+# file this block points at is hoped for, not delivered. So anything an agent can
+# violate silently belongs here; everything else is a pointer.
 
 schema: axonn
 
 # Injected into EVERY artifact prompt. Hard limit is 50 KB, but the real budget
 # is attention, not bytes: this competes with the artifact instruction and the
-# change itself. Keep it a set of pointers, not a manual.
+# change itself. Keep it a set of pointers plus the rules that must not be
+# missed -- not a manual.
 context: |
   Axonn is an Elixir umbrella (apps/: axonn, axonn_web, ash_sandbox, ex_sandbox)
-  built on Ash Framework 3.x with AshPostgres. Read openspec/project.md for the
-  stack and conventions, and openspec/constitution.md for the invariants.
+  built on Ash Framework 3.x with AshPostgres.
+
+  Read openspec/principles.md for the twelve principles and the reasoning behind
+  them, and docs/agents/conventions.md for the gates, the naming rules and the
+  capability-to-domain table. Neither is injected; the rules below are.
 
   THE DSL WINS. The Ash resource DSL is the source of truth for structure:
   attributes, constraints, identities, actions, arguments, relationships,
@@ -35,9 +45,38 @@ context: |
   that is domain-module functions (e.g. Axonn.ModelAccess.credential_problem/2),
   escape hatches, cross-resource behavior, and the reasons behind declarations.
 
-  The eight production domains are Accounts, Agents, Sandbox, Tenancy, Metering,
-  Routing, ModelAccess and Design -- all under apps/axonn/lib/axonn/. Note that
-  Project lives inside Sandbox, and Axonn.Studio is deliberately NOT a domain.
+  READ-ONLY TO AN IMPLEMENTING AGENT: openspec/specs/**,
+  openspec/changes/*/contract.yaml, and openspec/principles.md. These state what
+  you are graded against (Principle X). If a task cannot be satisfied as written,
+  write a Spec Change Request from openspec/templates/scr.md and STOP. Never
+  weaken a check to pass it: no deleted tests, no loosened assertions, no widened
+  policies, no regenerated snapshots, no `--no-verify`.
+
+  BLAST RADIUS DRIVES AUTONOMY, and the mapping is not advisory -- .loop/run.sh
+  enforces it:
+
+    - contained (template gallery, editor UI, docs, CLI flags)  -> unattended
+    - coupled   (generation pipeline, preview, deploy, API shape) -> attended
+    - critical  (tenant context, sandbox boundaries, credentials,
+                 billing, offboarding)                          -> human-authored
+
+  CAPABILITIES. Eight are declarative, one per Ash.Domain, all under
+  apps/axonn/lib/axonn/: accounts, agents, sandbox, tenancy, metering, routing,
+  model-access, design. Note that Project lives inside Sandbox -- there is no
+  projects capability. The ninth is studio, which has NO domain: Axonn.Studio is
+  deliberately the composition module axonn_web calls and owns no resource, so
+  studio is prose-primary, graded by scenarios alone, and invisible to
+  `mix openspec.ash.sync`. There is no deploy, preview, billing, storage,
+  adapters, observability or verification capability. Seeding one is a change,
+  not a directory.
+
+  REQUIREMENT IDS ARE PERMANENT AND THE NAMESPACE MATTERS. `NNN-FR-xxx` means a
+  Spec Kit spec stated it and the OpenSpec spec carries it forward unchanged;
+  `<capability>/FR-xxx` means no Spec Kit predecessor -- found while building,
+  first stated here. Attaching an `NNN-` number to a requirement that spec never
+  made credits it with a decision it did not take. Never renumber either form.
+  Scenario ids are addressable as {#capability/requirement/S2} and tests tag
+  `@tag criterion: "..."` so coverage is computable.
 
   This codebase already writes reasoning next to code: moduledocs cite
   requirement IDs, record what was MEASURED, and mark load-bearing decisions
@@ -50,6 +89,10 @@ rules:
       runner will halt it as scope creep.
     - Name the affected domains from the real eight. Do not invent a capability
       (there is no deploy, billing, storage or observability domain).
+    - Ask about anything that would materially change scope, observable
+      behavior, compatibility or acceptance criteria; assume the rest and record
+      the assumption. The clarification budget is 3. Material ambiguity left at
+      the budget means the change is not ready to run.
 
   contract:
     - Every line must be decidable by introspecting the Ash DSL. If it cannot be
@@ -83,12 +126,15 @@ rules:
 operations:
   apply:
     guidance:
+      - One task per iteration. Finish it and stop.
       - Never edit inside ash-derived markers. Change the resource and run
         `mix openspec.ash.sync`.
       - contract.yaml is read-only during implementation. If the contract is
         wrong or cannot be satisfied as written, write a Spec Change Request
         from openspec/templates/scr.md and STOP. Do not amend the contract to
         match what you built - that is self-grading.
+      - Guessing produces plausible wrong work that costs more to unwind than
+        escalation costs to resolve.
   archive:
     guidance:
       - Archive is the commit point of the spec, and is a human act. Never
