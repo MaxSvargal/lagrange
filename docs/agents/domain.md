@@ -69,6 +69,6 @@ If your output contradicts an ADR, surface it explicitly rather than silently ov
 
 > _Contradicts ADR-0001 (bound the stage dispatch), but worth reopening because…_
 
-If your output contradicts `openspec/constitution.md`, do not proceed. The constitution is
-binding, and a change that needs it relaxed is a change to the constitution — raised as
-such, by a human.
+If your output contradicts `openspec/principles.md`, do not proceed. The principles are
+binding, and a change that needs one relaxed is a change to that document — raised as such,
+by a human.
