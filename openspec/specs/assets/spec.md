@@ -1,0 +1,436 @@
+# assets Specification
+
+## Purpose
+What a project holds that is not code — files a person put there and files the
+platform produced — how they are identified, who may read them, what the
+platform will accept, and how the bytes reach a reader. The structure lives in
+`Axonn.Assets` and is derived by `mix openspec.ash.sync`; this prose carries
+only what the DSL cannot say.
+
+## Requirements
+
+### Requirement: `assets/FR-001` — an object key is derived, never supplied
+
+The location of an asset's bytes MUST be derived from the tenant that owns them
+and the asset's own identity. A caller MUST NOT be able to supply, influence or
+observe-then-reuse a key, and a derived key MUST NOT be able to name a location
+outside its tenant's prefix.
+
+Derivation MUST refuse rather than sanitise. A component that cannot be made
+into a safe path segment is an error, and the error MUST name the **field**
+that was unsafe and never the value — the discipline
+`Axonn.Storage.Filesystem` already states for `{:error, {:unsafe_storage_segment,
+:tenant_ref}}`, for the same reason: the value is attacker-controlled and the
+error is read by an operator.
+
+⚠️ This is the whole of tenant isolation for bytes. The rows are policy-isolated
+(`Axonn.Sandbox.Project`'s trade), and the objects are prefix-isolated. There is
+no third mechanism underneath these two.
+
+#### Scenario: a key is confined to its tenant {#assets/FR-001/S1}
+- **WHEN** an asset's storage location is derived
+- **THEN** it falls under that tenant's prefix, and no input to the derivation
+  can produce a location under another tenant's prefix or above the bucket root
+
+#### Scenario: an unsafe component is refused, not repaired {#assets/FR-001/S2}
+- **WHEN** a component of the derivation cannot be a safe path segment
+- **THEN** derivation returns an error naming the field, no key is produced, and
+  the offending value does not appear in the error
+
+### Requirement: `assets/FR-002` — what may be stored is decided from the bytes
+
+Whether the platform accepts a file MUST be decided by inspecting the bytes.
+The filename, its extension, and any content type the client declared MUST NOT
+reach that decision. A file whose bytes are not one of the accepted kinds MUST
+be refused by name, and nothing MUST be written — neither a row nor an object.
+
+SVG MUST be refused whatever its bytes and whatever it is called. An SVG is a
+script-bearing document; the change records the reasoning, and the refusal is a
+named outcome a person sees rather than a silent drop.
+
+⚠️ **Stated limitation: metadata is retained.** An accepted image keeps whatever
+it arrived with, EXIF and GPS included, and anyone permitted to read the asset
+can read that. Stripping it needs an image library this change deliberately does
+not adopt. This sentence exists so the limitation is a recorded decision rather
+than something found later.
+
+#### Scenario: the name does not decide {#assets/FR-002/S1}
+- **WHEN** a file whose bytes are an accepted image arrives under a name and
+  declared content type that say otherwise
+- **THEN** it is accepted, and what is recorded as its media type is what the
+  bytes are
+
+#### Scenario: a disguised file is refused {#assets/FR-002/S2}
+- **WHEN** a file whose bytes are not an accepted kind arrives under a name that
+  claims it is
+- **THEN** it is refused by name, and no row and no object exist afterwards
+
+#### Scenario: SVG is refused {#assets/FR-002/S3}
+- **WHEN** an SVG document is offered
+- **THEN** it is refused as a named outcome, distinguishable by the caller from
+  a storage failure
+
+### Requirement: `assets/FR-003` — provenance is the platform's word, not the caller's
+
+How an asset came to exist MUST be decided by the action that creates it and
+MUST NOT be accepted from a caller in any form — not as an attribute, not as an
+argument, not as a default a request can override.
+
+The reason is that provenance is read as a fact about the platform: "a person
+put this here" and "the platform generated this" are the two claims a builder,
+an operator and a later audit rely on, and a request that can state either can
+state the wrong one. A second creating action is how a later change adds a
+second provenance; adding an argument to an existing one is not.
+
+#### Scenario: a caller cannot state provenance {#assets/FR-003/S1}
+- **WHEN** a request supplies a provenance value by any route the create action
+  exposes
+- **THEN** it is ignored or refused, and the stored value is the one the action
+  itself sets
+
+### Requirement: `assets/FR-004` — an asset is available only when its bytes are
+
+Recording an asset and writing its bytes are two operations that can fail
+independently, and the platform MUST NOT present an asset whose bytes did not
+land as though they had. A record whose bytes are not known to be written MUST
+NOT appear in a project's assets, MUST NOT be served, and MUST remain
+identifiable so that its orphaned or missing object can be found later.
+
+⚠️ The failure this forbids is the interesting one: a crash between the two
+writes. Both outcomes — a record with no object, an object with no record — MUST
+be recoverable by inspection rather than by comparing the two stores by hand.
+
+#### Scenario: a half-written asset is not available {#assets/FR-004/S1}
+- **WHEN** the record exists but the bytes were never confirmed written
+- **THEN** the asset is absent from the project's assets and a request for its
+  bytes is refused
+
+#### Scenario: the incomplete record remains findable {#assets/FR-004/S2}
+- **WHEN** a record whose bytes were never confirmed is looked for by an
+  operator
+- **THEN** it is found and readable as incomplete, rather than being silently
+  removed or indistinguishable from a complete one
+
+### Requirement: `assets/FR-005` — every read of bytes is authorised at the moment of the read
+
+Bytes MUST reach a reader only through a path that checks, on that request, that
+this reader may read this asset. The platform MUST NOT hand out a reference to
+an asset's bytes that continues to work after the reader's permission to read it
+would have been withdrawn.
+
+There are exactly two byte paths, and they are different mechanisms rather than
+two configurations of one:
+
+- **A person reading through the Studio.** The request is resolved against the
+  asset's policies and the bytes are streamed in the response. The bucket is not
+  reachable by the browser.
+- **An agent reading during a run.** The assets the run is entitled to are
+  written as files into that run's own directory before it starts, over the path
+  derivation the platform already owns. The agent receives no credential, no URL
+  and no second authorisation path — an agent that cannot reach the store cannot
+  be tricked into reaching another tenant's part of it.
+
+⚠️ A URL that a *generated application* serves to its own visitors is neither of
+these. That is the generated app's asset path, it is that application's decision
+to publish, and it MUST NOT be how the Studio or an agent reads.
+
+#### Scenario: another tenant's asset is refused {#assets/FR-005/S1}
+- **WHEN** a reader requests the bytes of an asset belonging to a tenant other
+  than the one they are acting for
+- **THEN** the request is refused, and the response does not distinguish "exists
+  but is not yours" from "does not exist"
+
+#### Scenario: an agent reads files, not the store {#assets/FR-005/S2}
+- **WHEN** a run is prepared with assets it is entitled to
+- **THEN** those assets are present as files under that run's own directory, and
+  the run holds no credential for the object store
+
+### Requirement: `assets/FR-006` — removing an asset removes its bytes
+
+Removing an asset MUST remove both the record and the object. Removal MUST NOT
+leave the record gone and the object present, because an object whose record is
+gone is unreachable by every interface and is invisible to every later count.
+
+If the two cannot both be completed, the record MUST be the one that survives,
+so that the remaining work is discoverable.
+
+This change removes **one** asset at a time. Removing everything a tenant holds
+when that tenant is offboarded is not built here and is not implied by this
+requirement.
+
+#### Scenario: the object goes with the record {#assets/FR-006/S1}
+- **WHEN** an asset is removed
+- **THEN** its bytes are no longer retrievable and its record is gone
+
+#### Scenario: a failed object removal does not orphan {#assets/FR-006/S2}
+- **WHEN** the record can be removed but the object cannot
+- **THEN** the record remains and the failure is reported, rather than the
+  record being removed and the object left behind
+
+### Requirement: `assets/FR-007` — tags are the person's vocabulary and carry no system meaning
+
+Tags MUST be created, renamed and removed by the people who use them, and the
+platform MUST NOT read a tag to decide anything: not what may be stored, not who
+may read it, not what an agent is given, not how anything is billed. A tag whose
+name collides with a provenance value means nothing.
+
+A tag's scope is the tenant, not the project, so one word can be applied across a
+tenant's projects.
+
+Attaching a tag to an asset MUST require that **both** the tag and the asset
+belong to the acting tenant. Checking one side is the hole: another tenant's tag
+id attached to this tenant's asset publishes that tenant's vocabulary here.
+
+#### Scenario: a cross-tenant attachment is refused {#assets/FR-007/S1}
+- **WHEN** an attachment names a tag belonging to one tenant and an asset
+  belonging to another
+- **THEN** it is refused, whichever of the two the actor owns
+
+#### Scenario: a tag decides nothing {#assets/FR-007/S2}
+- **WHEN** an asset carries a tag whose name matches a provenance value
+- **THEN** the asset's recorded provenance is unchanged and no decision the
+  platform makes about the asset differs from the untagged case
+
+### Requirement: `assets/FR-008` — served bytes cannot become platform code
+
+Bytes a person supplied are served from the platform's own origin, and the
+platform MUST NOT let them act as though they were part of it. A response
+carrying an asset MUST:
+
+- declare the media type the platform derived from the bytes, and never one
+  taken from the request or from the filename;
+- instruct the reader not to re-sniff the type;
+- be presented as a file rather than as a document to render, unless the derived
+  type is one the platform has decided is safe to render inline;
+- carry no ambient authority — a response body that a reader's browser executes
+  MUST NOT be able to act as the signed-in person.
+
+⚠️ The accepted set and the render-inline set are two decisions, not one. A
+format may be safe to store and unsafe to render, and conflating them is how a
+store becomes an execution surface.
+
+#### Scenario: the derived type is what is declared {#assets/FR-008/S1}
+- **WHEN** an asset is served whose filename claims a different type from its
+  bytes
+- **THEN** the response declares the derived type, and the reader is instructed
+  not to sniff a different one
+
+#### Scenario: an asset is not a page {#assets/FR-008/S2}
+- **WHEN** an asset whose derived type is not in the render-inline set is
+  requested
+- **THEN** it is delivered as a file rather than rendered in place
+
+## Declared contract
+
+Generated from the Ash DSL. Never hand-edited — change the resource and run
+`mix openspec.ash.sync`.
+
+<!-- ash-derived:start domain=Axonn.Assets -->
+
+_Generated by `mix openspec.ash.sync` from the Ash DSL. Do not edit._
+
+**Domain:** `Axonn.Assets`
+
+### `Axonn.Assets.Asset`
+
+**Multitenancy:** `:attribute`, attribute `:tenant_id`.
+
+#### Attributes
+
+| Name | Type | Nullable | Public | Default |
+|---|---|---|---|---|
+| `byte_size` | `Integer` | yes | yes | -- |
+| `checksum` | `String` | yes | yes | -- |
+| `filename` | `String` | no | yes | -- |
+| `id` | `UUID` | no | yes | _opaque (function)_ |
+| `inserted_at` | `UtcDatetimeUsec` | no | no | _opaque (function)_ |
+| `key` | `String` | no | yes | -- |
+| `media_type` | `String` | no | yes | -- |
+| `origin` | `Atom` | no | yes | -- |
+| `project_id` | `UUID` | no | yes | -- |
+| `state` | `Atom` | no | yes | `:reserved` |
+| `stored_at` | `UtcDatetimeUsec` | yes | yes | -- |
+| `tenant_id` | `UUID` | no | yes | -- |
+| `updated_at` | `UtcDatetimeUsec` | no | no | _opaque (function)_ |
+
+#### Relationships
+
+- `project` (`belongs_to`) -> `Axonn.Sandbox.Project`
+
+#### Actions
+
+- **`reserve`** (`create`)
+  - Records an asset a person uploaded, before its bytes are written. The row is `:reserved` until `:store` confirms what landed (`assets/FR-004`), and its provenance is set here rather than accepted (`assets/FR-003`). 
+  - arg `filename`: `String`, nullable no
+  - arg `media_type`: `String`, nullable no
+  - change set_attribute(attribute: `:filename`, value: arg(filename))
+  - change set_attribute(attribute: `:media_type`, value: arg(media_type))
+  - change set_attribute(attribute: `:origin`, value: `:uploaded`)
+  - change set_attribute(attribute: `:state`, value: `:reserved`)
+  - change `Axonn.Assets.Changes.DeriveKey`
+- **`discard`** (`destroy`, primary)
+  - Removes the record. ⚠️ The object is removed first and the record last (`assets/FR-006`), and that ordering lives in the domain function rather than here -- a destroy that also deleted bytes would make the record the thing that vanishes when the object store is the thing that failed. 
+- **`for_project`** (`read`)
+  - The assets of one project that are actually available -- `:stored` only. A row whose bytes were never confirmed written is absent from this read rather than filtered out by its caller (`assets/FR-004`). 
+  - arg `project_id`: `UUID`, nullable no
+  - filter `(project_id == {:_arg, :project_id}) and (state == :stored)`
+  - prepare build(options: `[sort: [inserted_at: :asc]]`)
+- **`read`** (`read`, primary)
+  - Every asset the caller's tenant can see, complete or not.
+- **`store`** (`update`)
+  - The second half of the two-phase write: the bytes landed, and this is what landed. Moves the row to `:stored`, at which point `:for_project` will return it (`assets/FR-004`). 
+  - arg `byte_size`: `Integer`, nullable no
+  - arg `checksum`: `String`, nullable no
+  - change set_attribute(attribute: `:byte_size`, value: arg(byte_size))
+  - change set_attribute(attribute: `:checksum`, value: arg(checksum))
+  - change set_attribute(attribute: `:state`, value: `:stored`)
+  - change set_attribute(attribute: `:stored_at`, value: _opaque (function)_)
+
+#### Policies
+
+```
+When:
+  actor.platform_admin? == true
+Then:
+  authorize_if: always true
+  
+When:
+  action.type == :read
+Then:
+  authorize_if: tenant_id == {:_context, :tenant_id}
+  
+When:
+  action.type == :create
+Then:
+  authorize_if: the scope's tenant owns the target project
+  
+When:
+  action.type == :update
+Then:
+  authorize_if: tenant_id == {:_context, :tenant_id}
+  
+When:
+  action.type == :destroy
+Then:
+  authorize_if: tenant_id == {:_context, :tenant_id}
+```
+
+### `Axonn.Assets.AssetTag`
+
+**Multitenancy:** `:attribute`, attribute `:tenant_id`.
+
+#### Attributes
+
+| Name | Type | Nullable | Public | Default |
+|---|---|---|---|---|
+| `asset_id` | `UUID` | no | yes | -- |
+| `id` | `UUID` | no | yes | _opaque (function)_ |
+| `inserted_at` | `UtcDatetimeUsec` | no | no | _opaque (function)_ |
+| `tag_id` | `UUID` | no | yes | -- |
+| `tenant_id` | `UUID` | no | yes | -- |
+
+#### Identities
+
+- `one_attachment_per_pair`: `asset_id`, `tag_id`
+
+#### Relationships
+
+- `asset` (`belongs_to`) -> `Axonn.Assets.Asset`
+- `tag` (`belongs_to`) -> `Axonn.Assets.Tag`
+
+#### Actions
+
+- **`attach`** (`create`)
+  - Applies one of the tenant's words to one of its assets. Both sides are checked against the acting tenant (`assets/FR-007`). 
+- **`detach`** (`destroy`, primary)
+  - Removes the word from the asset, leaving both in place.
+- **`read`** (`read`, primary)
+  - Every attachment the caller's tenant can see.
+
+#### Policies
+
+```
+When:
+  actor.platform_admin? == true
+Then:
+  authorize_if: always true
+  
+When:
+  action.type == :read
+Then:
+  authorize_if: tenant_id == {:_context, :tenant_id}
+  
+When:
+  action.type == :create
+Then:
+  authorize_if: the scope's tenant owns both the asset and the tag
+  
+When:
+  action.type == :destroy
+Then:
+  authorize_if: tenant_id == {:_context, :tenant_id}
+```
+
+### `Axonn.Assets.Tag`
+
+**Multitenancy:** `:attribute`, attribute `:tenant_id`.
+
+#### Attributes
+
+| Name | Type | Nullable | Public | Default |
+|---|---|---|---|---|
+| `id` | `UUID` | no | yes | _opaque (function)_ |
+| `inserted_at` | `UtcDatetimeUsec` | no | no | _opaque (function)_ |
+| `name` | `String` | no | yes | -- |
+| `tenant_id` | `UUID` | no | yes | -- |
+| `updated_at` | `UtcDatetimeUsec` | no | no | _opaque (function)_ |
+
+#### Identities
+
+- `one_row_per_word`: `tenant_id`, `name`
+
+#### Actions
+
+- **`create_tag`** (`create`)
+  - Defines a word for this tenant's own use (`assets/FR-007`).
+  - arg `name`: `String`, nullable no
+  - change set_attribute(attribute: `:name`, value: arg(name))
+- **`delete_tag`** (`destroy`, primary)
+  - Removes the word. ⚠️ Its attachments go with it, by the join's foreign key -- a tag row and its `Axonn.Assets.AssetTag` rows are one fact, and a surviving attachment naming a tag that no longer exists is a row nothing can render. 
+- **`read`** (`read`, primary)
+  - Every tag the caller's tenant has defined.
+- **`rename`** (`update`)
+  - Changes what the word is, leaving every attachment intact.
+  - arg `name`: `String`, nullable no
+  - change set_attribute(attribute: `:name`, value: arg(name))
+
+#### Policies
+
+```
+When:
+  actor.platform_admin? == true
+Then:
+  authorize_if: always true
+  
+When:
+  action.type == :read
+Then:
+  authorize_if: tenant_id == {:_context, :tenant_id}
+  
+When:
+  action.type == :create
+Then:
+  authorize_if: the tenant_id written is the scope's own
+  
+When:
+  action.type == :update
+Then:
+  authorize_if: tenant_id == {:_context, :tenant_id}
+  
+When:
+  action.type == :destroy
+Then:
+  authorize_if: tenant_id == {:_context, :tenant_id}
+```
+
+<!-- ash-derived:end -->
