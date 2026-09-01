@@ -408,6 +408,46 @@ sub-agent output was never arriving on that path to be filtered.
   arguments, or a hook announcement
 - **THEN** the backend yields nothing for any of them
 
+### Requirement: `model-access/FR-016` — the child's scratch is relocated inside its boundary, never granted outside it
+
+The delegated backend SHALL place every directory the child derives from its
+own temporary-directory setting inside the boundary the child is confined to,
+and SHALL NOT grant any path outside that boundary in order to make a tool call
+succeed.
+
+A per-tenant `HOME` is not sufficient on its own. The child writes outside
+`HOME`: the shell tool records each invocation's working directory in a scratch
+file, and the child keeps a per-user scratchpad, a plugin cache, a control
+socket and download staging beside it. All of them hang off one setting. If the
+platform does not name that setting, the child writes them where its own default
+points — outside the profile — and the shell tool fails on every call while the
+invocation itself launches, authenticates and streams normally. That failure
+mode is the worst available: the run looks healthy and does no work.
+
+⚠️ The remedy is relocation, never widening. Granting the child's default
+location back would hand a run every other tenant's — and every other project's
+— scratch on the same host, which is precisely what confining it to a per-tenant
+`HOME` was for. A scratch path that cannot be relocated is a finding to record
+and stop on.
+
+#### Scenario: the child's scratch sits inside its own storage {#model-access/FR-016/S1}
+
+- **WHEN** a delegated invocation is launched
+- **THEN** the child's environment names a temporary directory inside the
+  storage path the invocation confined it to
+- **AND** the scratch directories the child creates from it are reachable under
+  the confinement profile
+
+#### Scenario: a tool call that needs scratch succeeds {#model-access/FR-016/S2}
+
+- **WHEN** a confined invocation runs a shell tool call
+- **THEN** the call completes rather than failing on a path the profile denies
+
+#### Scenario: no path outside the boundary is granted for it {#model-access/FR-016/S3}
+
+- **WHEN** the build's confinement profile is generated
+- **THEN** it grants no directory under the child's default temporary location
+
 ## Where the reasoning lives
 
 | Question | Read |
