@@ -294,6 +294,159 @@ a run it could not have paid for.
 - **AND** the same three inputs through `funding_for` all yield `:error`, which is why this
   function exists
 
+### Requirement: `model-access/FR-013` — the platform decides what the child streams and how far it may fan out
+
+The delegated backend SHALL pin every flag that determines what the child
+reports, and SHALL NOT leave any of them to the host's configuration, the
+operator's environment, or a caller's options.
+
+A backend that reads only part of what it asked for is a bug; a backend that
+reads part of what it did **not** ask for is impossible. Every requirement in
+`agents` about reasoning, harness lifecycle and sub-agent turns depends on the
+child having been told to send them, and the flag that forwards a sub-agent's
+text is off unless asked for.
+
+The same applies to how far an invocation may delegate. The child will spawn
+sub-agents nested and in parallel, and its own defaults are generous — a depth of
+three and twenty at once. A run whose fan-out is bounded by the model's
+disposition is a run whose cost and transcript volume are unbounded, and current
+models delegate more readily than the ones this pipeline was measured against.
+The platform SHALL pin both bounds into the child's environment rather than ask
+for restraint in a prompt.
+
+⚠️ These bounds are a budget, not a safety boundary. Confinement is what stops an
+agent reaching outside its workspace; this stops one run from spending a tenant's
+capacity on a tree of delegates.
+
+#### Scenario: an invocation asks for every stream it intends to read {#model-access/FR-013/S1}
+
+- **WHEN** any delegated invocation is launched
+- **THEN** its arguments request incremental output, the verbose stream that
+  carries it, partial messages, and forwarded sub-agent text
+- **AND** none of those depend on the host's configuration
+
+#### Scenario: fan-out is bounded by the platform, not by the prompt {#model-access/FR-013/S2}
+
+- **WHEN** a delegated invocation is launched
+- **THEN** the child's environment carries the platform's own limits on how
+  deeply and how widely it may delegate
+
+#### Scenario: a caller cannot widen the bounds {#model-access/FR-013/S3}
+
+- **WHEN** a caller supplies its own values for those limits
+- **THEN** the platform's values are what the child receives
+
+### Requirement: `model-access/FR-014` — a child too old to be read is refused, not quietly reduced
+
+The delegated backend SHALL refuse to launch a child older than the minimum
+version whose output it knows how to read, and SHALL name the version it needs.
+
+Today no floor exists. The version is read only to cross-check against the host's,
+so an older child launches, silently sends less, and the platform records a run
+with no sub-agent output and no indication that any was missing. The failure mode
+of a missing floor is not an error; it is a quieter transcript that looks
+complete.
+
+⚠️ A child that does not report its version SHALL be treated as below the floor.
+This is not conservatism for its own sake: the version field was MEASURED absent
+on the older releases, so "did not say" and "too old" are the same population.
+
+#### Scenario: an old child is refused before it spends anything {#model-access/FR-014/S1}
+
+- **WHEN** an invocation is launched against a child below the required version
+- **THEN** the invocation is refused, the refusal names the required version, and
+  no model tokens are spent
+
+#### Scenario: a child that will not say its version is refused {#model-access/FR-014/S2}
+
+- **WHEN** the child's opening report carries no version
+- **THEN** the invocation is refused on the same grounds as an old one
+
+### Requirement: `model-access/FR-015` — the decoder's coverage is a closed list, and its exclusions are deliberate
+
+The delegated backend SHALL decode the harness's incremental output for text,
+reasoning, the announcement of a tool call, and the harness's own lifecycle
+announcements — and SHALL ignore, rather than fail on, anything it does not
+recognise. A future harness release adding an envelope MUST NOT end a run.
+
+Three exclusions are deliberate and MUST be recorded as such, because each is
+something an implementer will otherwise add for symmetry:
+
+- **Reasoning signatures** are a verification blob, not prose.
+- **Fragments of a tool call's arguments** re-stream bytes that arrive complete in
+  the message closing the call. `028` MEASURED that accumulated fragments and the
+  whole message match exactly; storing both creates two versions of one input.
+- **Hook announcements** describe the host operator's configuration, not the run.
+
+One belief this backend currently encodes is wrong and SHALL be corrected rather
+than preserved. It discards any incremental event carrying a parent call id,
+treating that as a sub-agent's output. The harness's published contract states
+that field is always absent on incremental events and that a sub-agent's
+incremental output is never forwarded at all — so the clause has never fired, and
+sub-agent output was never arriving on that path to be filtered.
+
+#### Scenario: an unknown envelope is ignored, not fatal {#model-access/FR-015/S1}
+
+- **WHEN** the child emits an envelope this backend does not recognise
+- **THEN** it is ignored, the invocation continues, and the run's outcome is
+  unaffected
+
+#### Scenario: reasoning is decoded where it used to be dropped {#model-access/FR-015/S2}
+
+- **WHEN** the child streams reasoning
+- **THEN** the backend yields it to its caller, distinguished from prose
+
+#### Scenario: a tool call is yielded when announced {#model-access/FR-015/S3}
+
+- **WHEN** the child announces a tool call
+- **THEN** the backend yields its identity and name at that moment, without
+  waiting for the message that closes it
+
+#### Scenario: the excluded three stay excluded {#model-access/FR-015/S4}
+
+- **WHEN** the child streams a reasoning signature, fragments of a call's
+  arguments, or a hook announcement
+- **THEN** the backend yields nothing for any of them
+
+### Requirement: `model-access/FR-016` — the child's scratch is relocated inside its boundary, never granted outside it
+
+The delegated backend SHALL place every directory the child derives from its
+own temporary-directory setting inside the boundary the child is confined to,
+and SHALL NOT grant any path outside that boundary in order to make a tool call
+succeed.
+
+A per-tenant `HOME` is not sufficient on its own. The child writes outside
+`HOME`: the shell tool records each invocation's working directory in a scratch
+file, and the child keeps a per-user scratchpad, a plugin cache, a control
+socket and download staging beside it. All of them hang off one setting. If the
+platform does not name that setting, the child writes them where its own default
+points — outside the profile — and the shell tool fails on every call while the
+invocation itself launches, authenticates and streams normally. That failure
+mode is the worst available: the run looks healthy and does no work.
+
+⚠️ The remedy is relocation, never widening. Granting the child's default
+location back would hand a run every other tenant's — and every other project's
+— scratch on the same host, which is precisely what confining it to a per-tenant
+`HOME` was for. A scratch path that cannot be relocated is a finding to record
+and stop on.
+
+#### Scenario: the child's scratch sits inside its own storage {#model-access/FR-016/S1}
+
+- **WHEN** a delegated invocation is launched
+- **THEN** the child's environment names a temporary directory inside the
+  storage path the invocation confined it to
+- **AND** the scratch directories the child creates from it are reachable under
+  the confinement profile
+
+#### Scenario: a tool call that needs scratch succeeds {#model-access/FR-016/S2}
+
+- **WHEN** a confined invocation runs a shell tool call
+- **THEN** the call completes rather than failing on a path the profile denies
+
+#### Scenario: no path outside the boundary is granted for it {#model-access/FR-016/S3}
+
+- **WHEN** the build's confinement profile is generated
+- **THEN** it grants no directory under the child's default temporary location
 
 ## Where the reasoning lives
 

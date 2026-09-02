@@ -135,6 +135,17 @@ operations:
         match what you built - that is self-grading.
       - Guessing produces plausible wrong work that costs more to unwind than
         escalation costs to resolve.
+      - Baseline against `main`, never against your merge-base. Run
+        `git fetch && git log --oneline HEAD..main` before you start and again
+        before calling any failure pre-existing; non-empty means merge first. A
+        merge-base answers "did I break this?" and cannot answer "has this
+        already been fixed?" -- MEASURED 2026-09-01, that mistake reproduced a
+        ten-test fix another change had already landed.
+      - A failure outside this change's scope belongs to the change that owns
+        it. Report it and move on; do not fold a fix in. Another worktree is
+        very likely fixing it right now, and two patches for one defect surface
+        as a merge conflict rather than as a decision. See
+        docs/agents/baseline-and-collisions.md.
   archive:
     guidance:
       - Archive is the commit point of the spec, and is a human act. Never
