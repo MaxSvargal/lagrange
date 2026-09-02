@@ -103,8 +103,8 @@ enforced by `.loop/run.sh`, not by this file.
   | `accounts` | `Axonn.Accounts` | Token, User, Membership, Invitation, Event |
   | `agents` | `Axonn.Agents` | Thread, AgentRun, TenantAdmission, RunEvent, DecisionGate, RunStage |
   | `sandbox` | `Axonn.Sandbox` | includes `Project` — there is no `projects` capability |
-  | `tenancy` | `Axonn.Tenancy` | Tenant, SchemaRollout, TenantRolloutState |
-  | `metering` | `Axonn.Metering` | ConsumptionRecord, AccountingGap, GatingCounter |
+  | `tenancy` | `Axonn.Tenancy` | Tenant |
+  | `metering` | `Axonn.Metering` | ConsumptionRecord, AccountingGap |
   | `routing` | `Axonn.Routing` | DomainRegistration, AuthorizationRecord |
   | `model-access` | `Axonn.ModelAccess` | Credential, plus domain-module escape hatches |
   | `design` | `Axonn.Design` | Variant |

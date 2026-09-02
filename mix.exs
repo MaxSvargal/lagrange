@@ -7,6 +7,7 @@ defmodule Axonn.Umbrella.MixProject do
       version: "0.1.0",
       start_permanent: Mix.env() == :prod,
       deps: deps(),
+      releases: releases(),
       aliases: aliases(),
       usage_rules: usage_rules(),
       listeners: [Phoenix.CodeReloader]
@@ -56,6 +57,29 @@ defmodule Axonn.Umbrella.MixProject do
       # option calculated for deps/rewrite" -- in every environment, not just
       # the one it excludes.
       {:sourceror, ">= 0.0.0"}
+    ]
+  end
+
+  # ⚠️ An umbrella has no default release, and the failure is at the wrong end
+  # of the process: `mix release` in an umbrella raises "Umbrella projects
+  # require releases to be explicitly defined" -- so the first person to try
+  # assembling one discovers the project was never releasable, having already
+  # built the image around the assumption that it was.
+  #
+  # `axonn_web` is named rather than `axonn` because the web app depends on the
+  # domain app: naming the leaf pulls the whole graph, and naming the root
+  # would ship a release with no endpoint. `ash_sandbox` arrives the same way,
+  # through `axonn`.
+  #
+  # `sandbox_gateway` is deliberately absent -- there is no separate gateway
+  # release (the owner confirmed none is planned) and its live half moves under
+  # `Axonn.Routing`.
+  defp releases do
+    [
+      axonn: [
+        applications: [axonn: :permanent, axonn_web: :permanent],
+        include_executables_for: [:unix]
+      ]
     ]
   end
 
