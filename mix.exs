@@ -193,13 +193,46 @@ defmodule Axonn.Umbrella.MixProject do
       # against 175s, for a new concurrency bug surface in the one place a
       # developer cannot debug it. CI gets the parallelism because a shard there
       # gets a whole runner and shares a cluster with nothing.
+      #
+      # ⚠️ RE-MEASURED 2026-09-02, and the conclusion above flipped -- not
+      # because it was wrong, but because the tier it measured grew 14x. On
+      # 2026-08-23 `:machine_global` was 83 tests in 67s against a 175s suite.
+      # It is now 136 tests in ~927s against a 1063s suite, and TEN tests are
+      # 705s of it: `Axonn.Design.Backend.{Operations,MigrationFailure,Seed,
+      # Completion,Generation}DockerTest` each materialize a Phoenix app, boot a
+      # container, migrate and compile it, at 64-77s per test. That is honest
+      # end-to-end work and none of it is waste -- but it had quietly become 87%
+      # of what a developer waits for on every push.
+      #
+      #   * `apps/axonn` whole:                  2306 tests, 1063s
+      #   * `apps/axonn` less `:machine_global`: 2179 tests,  135.6s
+      #
+      # So the tier is excluded here and `prepush` lands at ~280s against
+      # ~1200s. Nothing is dropped: `.github/workflows/ci.yml` already runs
+      # `--only machine_global:true` as its own unpartitioned shard, and this
+      # exclusion is that shard's exact complement. Run them locally on purpose
+      # with `mix test --only machine_global:true` -- expect ~15 minutes.
+      #
+      # ⚠️ The VALUE form, matching the CI shard. A bare `--exclude
+      # machine_global` matches on tag PRESENCE, so a test that ever opts out
+      # with `machine_global: false` would be excluded here AND skipped by that
+      # shard's `:true`, and would run nowhere at all.
+      #
+      # Still NOT partitioned, and still for this note's own reason. The
+      # remaining 280s is `apps/axonn` (135.6s) then `apps/axonn_web` (144.4s),
+      # and overlapping those two is the only parallelism left worth having.
+      # They no longer share a database -- `apps/axonn` runs in its own
+      # ephemeral container -- so it is the CPU that stops it: the web failures
+      # under load are load-SENSITIVE ones (`StudioPreviewCanvasTest`'s SC-010
+      # drives 36 concurrent streams and asserts a frame budget), so buying the
+      # last 45s costs exactly the flake this note already refuses to buy.
       prepush: [
         "compile --warnings-as-errors",
         "deps.unlock --check-unused",
         "format --check-formatted",
         &check_frozen_corpus/1,
         "openspec.ash.sync --check",
-        "test"
+        "test --exclude machine_global:true"
       ],
 
       # T0: the deterministic floor the agent loop gates on every iteration.
