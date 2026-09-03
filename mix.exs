@@ -260,7 +260,14 @@ defmodule Axonn.Umbrella.MixProject do
         # commits tick nothing: in `precommit` the check would run hundreds of
         # times against an unchanged answer. `verify` is the loop's per-
         # iteration gate, which is exactly where a task transitions to done.
-        "mutants.check"
+        "mutants.check",
+        # Cheap and adjacent: no mutation, no test run, just a refusal to carry a
+        # target list naming something that is no longer there. It belongs beside
+        # `mutants.check` because both answer "is the fault-injection mechanism
+        # still pointed at anything", and a renamed module would otherwise shrink
+        # the sweep's denominator in silence -- a survivor rate that improves
+        # because a target vanished is the worst reading this gate could give.
+        "mutants.sweep --check-targets"
       ]
     ]
   end
