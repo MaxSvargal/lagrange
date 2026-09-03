@@ -52,7 +52,7 @@ context: |
   weaken a check to pass it: no deleted tests, no loosened assertions, no widened
   policies, no regenerated snapshots, no `--no-verify`.
 
-  BLAST RADIUS DRIVES AUTONOMY, and the mapping is not advisory -- .loop/run.sh
+  BLAST RADIUS DRIVES AUTONOMY, and the mapping is not advisory -- `pawl run`
   enforces it:
 
     - contained (template gallery, editor UI, docs, CLI flags)  -> unattended
