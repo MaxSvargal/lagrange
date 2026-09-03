@@ -68,7 +68,11 @@ context: |
   studio is prose-primary, graded by scenarios alone, and invisible to
   `mix openspec.ash.sync`. There is no deploy, preview, billing, storage,
   adapters, observability or verification capability. Seeding one is a change,
-  not a directory.
+  not a directory. All eight declarative capabilities ARE seeded and graded
+  as of 2026-09-03 (`seed-every-capability-spec`, answering OPEN-003): the
+  gate's granularity is deliberately the domain, and it costs nothing now
+  that no domain is unseeded. Do not scope a change around avoiding a
+  seeding cost -- there is none left to avoid.
 
   REQUIREMENT IDS ARE PERMANENT AND THE NAMESPACE MATTERS. `NNN-FR-xxx` means a
   Spec Kit spec stated it and the OpenSpec spec carries it forward unchanged;
