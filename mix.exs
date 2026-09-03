@@ -56,7 +56,18 @@ defmodule Axonn.Umbrella.MixProject do
       # dependency's own is a hard `mix` error -- "does not match the :only
       # option calculated for deps/rewrite" -- in every environment, not just
       # the one it excludes.
-      {:sourceror, ">= 0.0.0"}
+      {:sourceror, ">= 0.0.0"},
+
+      # Foundry Studio reads this project by running `mix
+      # foundry.project.context` inside it, so the task has to be a task this
+      # project can run -- which is what the dependency buys, and all it buys.
+      # No Axonn code calls into it.
+      #
+      # ⚠️ `runtime: false` and `only: [:dev]`. It brings `spark_meta`,
+      # `spark_lint`, `ex_tracer` and `scenario_tracer`, none of which belong in
+      # a release, and a dev tool that boots with the application is a dev tool
+      # that can take production down.
+      {:foundry, "~> 0.4.0", hex: :foundry_stack, only: [:dev], runtime: false}
     ]
   end
 
@@ -129,7 +140,7 @@ defmodule Axonn.Umbrella.MixProject do
       # invisible by the time a branch is pushed.
       #
       # `openspec.ash.sync --check` is the fifth, and it closes
-      # `TODO(SYNC_CHECK_III)`: Constitution Principle III's exclusivity clause
+      # `TODO(SYNC_CHECK_III)`: Principle III's exclusivity clause
       # -- the DSL is the source of truth for structure, prose carries only the
       # residue -- was review-enforced from 2.0.0, which the Mechanism Rule
       # rates as the weaker form. It costs an introspection pass over the
@@ -299,7 +310,7 @@ defmodule Axonn.Umbrella.MixProject do
     end
   end
 
-  # Constitution Principle VIII keeps two spaces and never one: `openspec/specs/`
+  # Principle VIII keeps two spaces and never one: `openspec/specs/`
   # is how the system behaves, `openspec/changes/` is what someone proposes.
   # `docs/legacy/specify/` is neither -- it is the retired Spec Kit corpus, kept
   # for the audit trail. A tree that can still be edited is a second source of
