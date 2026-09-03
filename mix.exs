@@ -204,14 +204,18 @@ defmodule Axonn.Umbrella.MixProject do
       # end-to-end work and none of it is waste -- but it had quietly become 87%
       # of what a developer waits for on every push.
       #
-      #   * `apps/axonn` whole:                  2306 tests, 1063s
-      #   * `apps/axonn` less `:machine_global`: 2179 tests,  135.6s
+      #   * `apps/axonn` less `:machine_global`: 2202 tests, 109.0s
+      #   * the `:machine_global` tier alone:      117 tests, ~251s
       #
-      # So the tier is excluded here and `prepush` lands at ~280s against
-      # ~1200s. Nothing is dropped: `.github/workflows/ci.yml` already runs
-      # `--only machine_global:true` as its own unpartitioned shard, and this
-      # exclusion is that shard's exact complement. Run them locally on purpose
-      # with `mix test --only machine_global:true` -- expect ~15 minutes.
+      # MEASURED 2026-09-03, after `pre-bake-the-sandbox-image` moved the cold
+      # `deps.get` into an image layer: those same ten tests no longer pay
+      # 64-77s each, and the tier fell from ~941s to ~251s. It is still more
+      # than twice the rest of the app, so it stays excluded. Nothing is
+      # dropped: `.github/workflows/ci.yml`
+      # already runs `--only machine_global:true` as its own unpartitioned
+      # shard, and this exclusion is that shard's exact complement. Run them
+      # locally on purpose with `mix test --only machine_global:true` -- it
+      # needs a working Docker daemon and takes minutes, not seconds.
       #
       # ⚠️ The VALUE form, matching the CI shard. A bare `--exclude
       # machine_global` matches on tag PRESENCE, so a test that ever opts out
