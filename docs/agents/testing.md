@@ -1,0 +1,193 @@
+# Writing tests here
+
+The rules that decide whether a test is *right* live next to the machinery that
+enforces them — `apps/axonn/test/support/data_case.ex` for the sandbox tag, the
+two `test_helper.exs` for the tiers, `mix.exs`'s aliases for the gates. This
+page is the short form and the index. Where it and one of those disagree, they
+win: they are executed, this is prose.
+
+Everything below was written down because it was paid for once.
+
+## Pick the run, not the suite
+
+| While you are | Run | Costs |
+| --- | --- | --- |
+| iterating on one module | `mix test path/to/thing_test.exs` | seconds |
+| iterating inside one app | `mix test --exclude machine_global:true` from that app | 109.0s / 2192 tests in `apps/axonn`, MEASURED 2026-09-03 |
+| about to commit | `mix precommit` | compile, unused deps, format, frozen corpus, `design.lint`, `openspec.ash.sync --check` |
+| about to push | `mix prepush` | the five checks plus `test --exclude machine_global:true` |
+| touching the sandbox or generation | `mix test --only machine_global:true` | ~250s, needs Docker |
+
+`.githooks/pre-push` runs `prepush`, so a red commit can exist locally and a red
+push cannot. `mix setup` installs the hook.
+
+⚠️ `--exclude machine_global:true`, with the value. A bare `--exclude
+machine_global` matches on tag *presence*, so a test that ever opted out with
+`machine_global: false` would be excluded here and skipped by CI's
+`--only machine_global:true` shard, and would run nowhere at all.
+
+## Tiers
+
+A test that needs something this machine may not have is a TIER: excluded by
+default, turned on by ONE documented switch.
+
+| Tag | Needs | Turned on by | Modules | Runs in |
+| --- | --- | --- | --- | --- |
+| `:machine_global` | the whole Postgres cluster to itself | on by default; excluded under `MIX_TEST_PARTITION` and by `prepush` | 22 | `ci.yml` own shard, `nightly.yml` unsharded |
+| `:integration_docker` | a Docker daemon | probed — `docker info` answers 0 | 10 | both `ci.yml` suites, `nightly.yml` |
+| `:integration_cli` | the real agent CLI | `AXONN_INTEGRATION_CLI=1` | 5 | `nightly.yml`, dispatch only |
+| `:integration_caddy` | a real Caddy admin socket | probed, after `docker compose --profile routing up -d` | 2 | `nightly.yml` routing job |
+| `:integration_reference` | the public internet | `AXONN_INTEGRATION_REFERENCE=1` | 1 | `nightly.yml`, `continue-on-error` |
+| `:playwright` | a browser driver | probed / `AXONN_REQUIRE_BROWSER` | 3 | `ci.yml` web job |
+| `:a11y` | a browser driver | `AXONN_A11Y=1` | 11 | `nightly.yml` WCAG job |
+| `:screenshot_only` | a browser driver | `AXONN_SCREENSHOT_MATRIX=1` | 1 | nowhere, deliberately — it asserts nothing |
+
+**A tier that runs nowhere is not a tier, it is a deleted test with a comment
+attached.** The right-hand column exists so that stops being invisible. Two of
+these rows were empty until 2026-09-03 and neither absence had a symptom:
+`:integration_reference` was the only check that notices a curated site
+redesigning into an unusable page, and `:a11y` had `test_helper.exs` saying "CI
+must run that" beside nothing that did. Adding a tier means adding its row here
+and the job that fills it, in the same change.
+
+⚠️ `:a11y` is scheduled rather than required, and the reason is the ten
+pre-existing defects it found the first time anything ran it — see the job's own
+comment in `nightly.yml`. Its destination is `ci.yml`'s web job, which already
+builds the assets and installs the browser: one line, `AXONN_A11Y: "1"`, the day
+those ten are zero.
+
+Four rules, each from a run that died:
+
+* **Probe, do not assume.** A test that proves a sandbox is reachable is worth
+  running on a developer machine, which is where an unreachable sandbox should
+  be found. Probe and exclude, so a run without the dependency reports honestly
+  instead of failing on an absence it never claimed to test.
+* **`System.find_executable/1` FIRST.** `System.cmd/3` does not answer
+  `{_, non_zero}` for a missing binary — it raises `ErlangError :enoent`, from
+  inside `test_helper.exs`, *before* `ExUnit.start/1`. Every test in the app
+  then fails to run. MEASURED: the routing container has no `docker` CLI and
+  needs none; the whole proxy-boundary suite died there reporting nothing.
+* **A missing dependency must not take down runs that never use it.** Same
+  failure class as the agent-CLI boot guard in `config/test.exs`.
+* **One switch, not two.** `AXONN_INTEGRATION_CLI=1` un-excludes the tier *and*
+  turns the model guard back on, so the tier and the guard cannot disagree about
+  whether a run launches the real binary.
+
+⚠️ Export a credential (`export CLAUDE_CODE_OAUTH_TOKEN=...`), never inline on
+the command line. An inline assignment is part of the command string, `sh` is
+run with that whole string as argv, and argv is world-readable — `ps -Ao args=`
+prints it to any process on the host. An operator's full OAuth token reached a
+session transcript exactly that way.
+
+## `async:` and the sandbox
+
+Default to `async: true`. `Axonn.DataCase.setup_sandbox/1` starts the owner with
+`shared: not tags[:async]`, so an `async: false` test already lends its one
+connection to every process that asks the pool for one: a `Task`, a `GenServer`
+or an Oban job it starts reaches the database, inside the same transaction,
+rolling back with it.
+
+**Spawning is not contention.** Two processes needing to be *at the database at
+the same instant* is. That distinction is the whole of the `:real_schemas`
+criterion, which is stated in full in `data_case.ex` and summarised here:
+
+* A module earns `@moduletag :real_schemas` only when it asserts on behaviour
+  needing **two or more simultaneous distinct connections** — advisory locking,
+  transaction isolation, a write conflict one connection would serialise away.
+* It costs a ~20ms committed-state teardown sweep per test, and it forces
+  `async: false`. `DataCase` raises on `:real_schemas` + `async: true`, because
+  the mode and the truncate are repo-**global**: every concurrently running test
+  loses its isolation and its rows, and fails somewhere else.
+* Name and shape do not decide it. `AdmissionConcurrencyTest` reads exactly like
+  `EventSeqConcurrencyTest` and does not need the tag: its read-to-write window
+  is a `Process.sleep/1` *outside* the connection, so every claimant reads before
+  any writes however many connections there are.
+
+MEASURED 2026-09-03: 107 modules carried the tag; 85 contained no `Task`,
+`spawn` or `Sandbox.allow` anywhere in the file. 104 were removed.
+
+Because the suite runs concurrently, identity attributes in tests need globally
+unique values — not `"test@example.com"`.
+
+## A guard is only a guard once you have watched it fail
+
+Green proves nothing. Before you keep a test that exists to catch something:
+
+* **Run it against a deliberately wrong implementation.** That is how the three
+  surviving `:real_schemas` modules were kept and the other 104 released —
+  naive read-then-write allocation, `ArbitrateSingleUse` rewritten to re-read,
+  `skip locked` dropped from `FairEngine`. Prose could not decide any of them.
+* **Perturb every input, not the first.** A digest guard that mutates input 1 of
+  3 passes while inputs 2 and 3 can move freely.
+* **Grade the artifact, not the source that produced it.** Read what a generator
+  *generates* (`Scaffold.file_set/3`), never a regex over the generator's module
+  attributes: the second one passes when generation is broken.
+* **Put the guard in the fast tier.** A guard that only runs under
+  `:machine_global` fires after the mistake has shipped.
+* Derive a fixture's identity from a digest of its inputs rather than writing a
+  version by hand — and then remember that *every byte* of a digested file is
+  load-bearing. A comment edit in a digested Dockerfile renames the image and
+  orphans every measurement recorded against the old tag.
+
+## Clean up what escapes the transaction
+
+`on_exit` covers every ending ExUnit controls and none of the endings a
+developer produces. `System.cmd/3` runs `docker` as a client of a daemon that
+outlives it, so a beam killed at the shell leaves the container: `on_exit` is
+not skipped so much as never reached. MEASURED: four sandbox containers up 18-19
+hours, and 177 dangling Postgres volumes at 11.40 GB, because
+`container_delete/2` is `docker rm`, not `docker rm -v`.
+
+So anything a test creates outside the transaction needs a **sweep at suite
+start** as well as an `on_exit` — and the sweep has two rules:
+
+* **Narrower than the label.** `ex_sandbox.mechanism=docker` also matches a
+  developer's own running sandboxes. The discriminator is a workspace mount
+  under `System.tmp_dir!/0` plus an age floor, so a concurrent `mix test` on the
+  same host stays outside it. A blanket `docker volume prune` on the host that
+  measured this would have destroyed three other projects' data directories.
+* **It must not fail the run.** A green suite reported as a failure because a
+  volume could not be removed is worse than the leak it closes.
+
+## Measure; never assert a speed
+
+* Record numbers as `MEASURED <date>` with the host, next to the code they
+  justify. A comment saying something is slow is worth nothing next year.
+* Baseline in a **detached worktree at the commit you are comparing to** when
+  your own branch already touches the thing being measured.
+* **Never lower a timeout to lock in a speedup.** `@timeout 900_000` is a
+  ceiling for a pathological run, not a target; tightening it converts every
+  future slow run into a failed one.
+* Concurrency is not free speed and is measured like everything else: browser
+  cases are capped at `max_cases: 6` because 28 of them queue behind one
+  Playwright driver — 11 failures at 28, none at 6, for 90.7s against 85.1s.
+  `--partitions` locally cost a cross-partition data-destruction bug.
+
+## Two things that are never the answer
+
+* **A failure outside your change's scope belongs to the change that owns it.**
+  Baseline against `main`, prove the failure pre-exists (a detached worktree at
+  HEAD with none of your work applied), report it, do not fix it. See
+  `baseline-and-collisions.md`.
+* **Never weaken a test to make a gate pass.** No deleted tests, loosened
+  assertions, regenerated snapshots or `--no-verify`. When a guard fails after
+  you widened what it guards, widen the *guard* — the tag test grew to follow
+  `bake_inputs/0` rather than shrinking to accept the new digest.
+
+## Traps
+
+* `Code.eval_file` on a `mix.lock` gives **atom** keys and one deprecation
+  warning per entry (37 of them). Scan it with
+  `~r/\{:hex,\s*:([a-z_0-9]+),\s*"([^"]+)"/` instead.
+* `test/support/` is compiled only under `MIX_ENV=test`. Nothing in `lib/` may
+  reference it.
+* `mix prepush` recurses the umbrella and `apps/axonn`'s helper ends by putting
+  the pool in `:manual`. A later app's helper seeding on a connection it does not
+  own raises `DBConnection.OwnershipError` *before* `ExUnit.start/1` — so that
+  app's tests never ran under the gate while passing when run alone. Set `:auto`
+  around a seed and put the mode back.
+* Test support that stands in for a pipeline step must do what the step does.
+  `ReferenceReady` opening a designer stage the real worker opens *create-or-
+  resume* is why two tests stopped racing a unique index to create it.
+* A production tag, image name or route is not an arbitrary string to reach for
+  when a test needs one: it makes `git grep` report a pin that nothing pins.
