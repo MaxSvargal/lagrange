@@ -31,14 +31,30 @@ machine_global` matches on tag *presence*, so a test that ever opted out with
 A test that needs something this machine may not have is a TIER: excluded by
 default, turned on by ONE documented switch.
 
-| Tag | Needs | Turned on by | Modules |
-| --- | --- | --- | --- |
-| `:machine_global` | the whole Postgres cluster to itself | on by default; excluded under `MIX_TEST_PARTITION` and by `prepush` | 22 |
-| `:integration_docker` | a Docker daemon | probed — `docker info` answers 0 | 10 |
-| `:integration_cli` | the real agent CLI | `AXONN_INTEGRATION_CLI=1` | 5 |
-| `:integration_caddy` | a real Caddy admin socket | probed, after `docker compose --profile routing up -d` | 2 |
-| `:integration_reference` | the public internet | `AXONN_INTEGRATION_REFERENCE=1` | 1 |
-| `:playwright` / `:a11y` | a browser driver | probed / `AXONN_REQUIRE_BROWSER` | 3 / 11 |
+| Tag | Needs | Turned on by | Modules | Runs in |
+| --- | --- | --- | --- | --- |
+| `:machine_global` | the whole Postgres cluster to itself | on by default; excluded under `MIX_TEST_PARTITION` and by `prepush` | 22 | `ci.yml` own shard, `nightly.yml` unsharded |
+| `:integration_docker` | a Docker daemon | probed — `docker info` answers 0 | 10 | both `ci.yml` suites, `nightly.yml` |
+| `:integration_cli` | the real agent CLI | `AXONN_INTEGRATION_CLI=1` | 5 | `nightly.yml`, dispatch only |
+| `:integration_caddy` | a real Caddy admin socket | probed, after `docker compose --profile routing up -d` | 2 | `nightly.yml` routing job |
+| `:integration_reference` | the public internet | `AXONN_INTEGRATION_REFERENCE=1` | 1 | `nightly.yml`, `continue-on-error` |
+| `:playwright` | a browser driver | probed / `AXONN_REQUIRE_BROWSER` | 3 | `ci.yml` web job |
+| `:a11y` | a browser driver | `AXONN_A11Y=1` | 11 | `nightly.yml` WCAG job |
+| `:screenshot_only` | a browser driver | `AXONN_SCREENSHOT_MATRIX=1` | 1 | nowhere, deliberately — it asserts nothing |
+
+**A tier that runs nowhere is not a tier, it is a deleted test with a comment
+attached.** The right-hand column exists so that stops being invisible. Two of
+these rows were empty until 2026-09-03 and neither absence had a symptom:
+`:integration_reference` was the only check that notices a curated site
+redesigning into an unusable page, and `:a11y` had `test_helper.exs` saying "CI
+must run that" beside nothing that did. Adding a tier means adding its row here
+and the job that fills it, in the same change.
+
+⚠️ `:a11y` is scheduled rather than required, and the reason is the ten
+pre-existing defects it found the first time anything ran it — see the job's own
+comment in `nightly.yml`. Its destination is `ci.yml`'s web job, which already
+builds the assets and installs the browser: one line, `AXONN_A11Y: "1"`, the day
+those ten are zero.
 
 Four rules, each from a run that died:
 
