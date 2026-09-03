@@ -56,7 +56,18 @@ defmodule Axonn.Umbrella.MixProject do
       # dependency's own is a hard `mix` error -- "does not match the :only
       # option calculated for deps/rewrite" -- in every environment, not just
       # the one it excludes.
-      {:sourceror, ">= 0.0.0"}
+      {:sourceror, ">= 0.0.0"},
+
+      # Foundry Studio reads this project by running `mix
+      # foundry.project.context` inside it, so the task has to be a task this
+      # project can run -- which is what the dependency buys, and all it buys.
+      # No Axonn code calls into it.
+      #
+      # ⚠️ `runtime: false` and `only: [:dev]`. It brings `spark_meta`,
+      # `spark_lint`, `ex_tracer` and `scenario_tracer`, none of which belong in
+      # a release, and a dev tool that boots with the application is a dev tool
+      # that can take production down.
+      {:foundry, "~> 0.3.0", hex: :foundry_stack, only: [:dev], runtime: false}
     ]
   end
 
