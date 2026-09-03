@@ -157,13 +157,129 @@ enforced by `.loop/run.sh`, not by this file.
 - Consult usage rules before using a dependency's API. Never assume framework
   behavior from memory — `mix usage_rules.search_docs` exists for this.
 
+## Testing
+
+Principle IX in one line: a test is evidence only when its expected result comes
+from somewhere other than the implementation it judges. Three consequences the
+`config.yaml` rules state and this section details.
+
+**Properties over examples.** No dependency work is needed — `stream_data`
+arrives transitively with `ash` in every app and is declared directly in
+`axonn_web` — so `use ExUnitProperties` is available wherever you are already
+writing tests. Behavior you can phrase as "for all
+X, Y holds" — normalization, ordering, idempotence, round-trips, quota
+arithmetic, hostname and slug handling — is a `property`, not a table of
+examples. An example table is satisfiable by an implementation that memorized the
+table; a generator is not. `apps/axonn/test/axonn/routing/hostname_normalization_test.exs`
+is the counter-case and says why in its own moduledoc: where the interesting
+inputs are a small hostile alphabet, a seeded loop beats a generator. Say that in
+the test when you choose it.
+
+**Fault injection is per change, not only per week.** Before a task is done,
+break the logic the task authored — invert a comparison, drop a guard, return
+the wrong branch — run the scoped test file, and confirm it goes red. Restore,
+and record in `tasks.md` what you broke and which test caught it. A mutant that
+survives means the suite is asserting your implementation rather than the
+requirement, and the fix is a better oracle, not more coverage. The weekly
+mechanical sweep in the table below stays what it is: a trend on the whole
+suite, off the critical path. Both now have a tool. `mix mutants.check` fails
+`mix verify` when a behavior-changing task is ticked with no record, and
+`mix mutants.sweep` measures the suite independently of anyone claiming it
+works. Read what the first one catches precisely: a missing *record*, not a
+missing injection. No parser can tell those apart, which is the whole reason
+the sweep exists beside it.
+
+**The record grammar.** The injection happens in a working tree nobody keeps, so
+the record in `tasks.md` is the only trace it left, and it has a fixed shape a
+parser reads rather than prose a reader judges. Two lines, indented under the
+task they belong to, written when the box is ticked:
+
+```
+- [x] 3.2 Reject a hostname label longer than 63 characters
+  Fault-injection: apps/axonn/lib/axonn/routing/hostname.ex -- flipped `<=` to `<` in label_ok?/1
+  Caught-by: apps/axonn/test/axonn/routing/hostname_test.exs:41 -- "rejects a 64-character label"
+```
+
+`Fault-injection:` names a path in the tree and, after ` -- `, the edit you made
+to it — the mutant, specific enough that a reader could reproduce it. `Caught-by:`
+names the test file, optionally `:line`, and after ` -- ` the test's name. Both
+keys are hyphenated so the key itself holds no space, and both use ` -- ` rather
+than a colon as the separator: the one-line form of this grammar also lives in
+`openspec/config.yaml`'s `rules.tasks`, and a plain YAML scalar cannot contain
+`": "` — a lesson this repo learned by breaking the file on 2026-09-03.
+
+Record the fault that the test actually caught. If the first mutant you tried
+survived, that is the finding, not a false start: fix the oracle, then record the
+fault against the strengthened test. A record for a mutant no test ever ran
+against is the ritual this grammar is most exposed to, and the sweep is what
+independently checks it.
+
+**Behavior-changing is the default; the marker is an opt-out.** A task that
+needs no record says so, with a reason, anywhere in its own block:
+
+```
+- [x] 2.1 Define the record grammar in one place and point at it from the
+  other {no-behavior: prose and one config rule; no logic to inject a fault into}
+```
+
+`mix mutants.check` reads that marker and nothing else about intent. The
+direction is the whole decision, so it is worth stating why: an opt-IN marker
+(`{behavior}` on the tasks that change behavior) is forgettable **in silence** —
+forget it and the task needs no record, which is exactly the hole the gate
+exists to close. Forgetting an opt-out costs a red gate instead. The reason is
+mandatory, and an empty one is its own finding, so the opt-out cannot decay into
+a reflex suffix.
+
+Three alternatives were rejected:
+
+- *Infer it from the diff.* `mix mutants.check` reads `tasks.md` and nothing
+  else — no git, no compilation — because a gate on the critical path that
+  shells out to git is a gate that behaves differently in a worktree, in CI and
+  in a fresh clone. A diff also answers the wrong question: touching `lib/` is
+  not the same as changing behavior, and a config edit can change plenty.
+- *A flag on the `## N.` section heading.* Cheaper to write and too coarse to be
+  true: a section that mixes a doc task with an implementation task gets the
+  wrong answer for half of it. It is also invisible at the line where the tick
+  happens, which is the moment the author is deciding.
+- *A separate file listing the behavior-changing task ids.* A second source of
+  truth for something `tasks.md` already states, and it drifts the first time
+  someone renumbers.
+
+⚠️ Note the direction inverts what task 2.3 of `prove-the-suite-catches-faults`
+literally asked to verify — that clause was drafted assuming an opt-in marker,
+which its own instruction ("a marker an author cannot forget silently") rules
+out. The instruction won.
+
+**Browser tests assert business process, not appearance.** The suite in
+`apps/axonn_web/test/axonn_web/browser/` runs `phoenix_test_playwright` against
+the real product. What it asserts is the journey a user actually runs — sign in,
+create the organization, send the brief, watch the frame arrive, edit the element
+— stated as acts and the state the product must claim after each act. What it
+must not assert is a picture. Golden screenshots and pixel diffs were ruled out
+by the `studio-surface-system` proposal and stay ruled out: they go red on a font
+rendering shift and stay green on a flow that no longer works, so they cost
+attention where there is no defect and spend none where there is. The replacement
+is conformance against a published value — the token snapshot, a computed style,
+measured geometry, a WCAG threshold — which is exactly what
+`AxonnWeb.Browser.HitTarget` and `ContrastTest` do, and it is why a 12 px button
+is caught by a number rather than by an eye.
+
+**Flake is a defect in the test.** A browser test that fails intermittently is
+not a slow machine, it is a missing predicate. Wait on the state the product will
+be in, never on a sleep, a retry-to-green or a raised timeout — those convert a
+real signal into a slower green. Where the predicate genuinely cannot be stated,
+delete the assertion and say so, rather than leaving a test the team learns to
+re-run. `apps/axonn_web/test/axonn_web/browser/agent_chat_preview_journey_test.exs`
+and `apps/axonn/test/axonn/design/variant_selectability_test.exs` carry the
+worked examples in their moduledocs.
+
 ## Gates
 
 | Tier | Runs | What |
 |---|---|---|
 | T0 | every iteration | `mix precommit`, `mix openspec.ash.sync --check` |
-| T1 | every iteration | tests scoped to touched domains, properties at low `max_runs` |
-| T2 | per change | tenancy + policy matrices, `mix ash.codegen --check`, contract snapshots |
+| T1 | every iteration | tests scoped to touched domains, properties at low `max_runs`, fault injection on the logic the iteration authored |
+| T2 | per change | tenancy + policy matrices, `mix ash.codegen --check`, contract snapshots, browser journeys for the user-visible flows the change touches |
 | T3 | per change | `mix openspec.ash.verify --strict`; LLM evaluator on prose residue only |
 | T4 | pre-merge | trial merge with main, re-run T2 |
 | — | nightly | full properties, fuzzing, chaos, soak |
