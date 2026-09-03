@@ -146,6 +146,7 @@ defmodule Axonn.Umbrella.MixProject do
         "deps.unlock --check-unused",
         "format --check-formatted",
         &check_frozen_corpus/1,
+        &check_openspec_changes/1,
         # The design-system rules, which used to be 81 tests in
         # `apps/axonn_web/test` and are now a scan over the same source. They
         # belong at commit time and not in `prepush` for the reason
@@ -250,6 +251,7 @@ defmodule Axonn.Umbrella.MixProject do
         "compile --warnings-as-errors",
         "format --check-formatted",
         "deps.unlock --check-unused",
+        &check_openspec_changes/1,
         "openspec.ash.sync --check"
       ]
     ]
@@ -297,6 +299,88 @@ defmodule Axonn.Umbrella.MixProject do
       # treats that case as a missing gate rather than an error, and this one
       # has the same shape.
       Mix.shell().info([:yellow, "#{script} not found; frozen corpus check skipped"])
+    end
+  end
+
+  # A directory under `openspec/changes/` is an active change, or it is a
+  # defect: `openspec list` reads that listing, so a directory with no
+  # `.openspec.yaml` behind it reports as work in flight that nobody proposed.
+  # Every planning session after that one is reading a phantom.
+  #
+  # ⚠️ Here rather than only in the suite, and the reason is that a stray is
+  # UNTRACKED. `AxonnWeb.OpenspecArchiveDisciplineTest` asserts the same thing
+  # and says more about why, but it runs in `prepush` and in CI -- and CI works
+  # from a fresh checkout, where a stray cannot exist by construction. The one
+  # environment that can hold one is a developer's own tree, which is also the
+  # only one this check runs in. MEASURED 2026-09-03: two of them
+  # (`studio-visual-language`, `studio-chat-first-surface`) sat in a worktree
+  # for days, misreporting as active, and surfaced only when someone ran the
+  # whole web suite.
+  #
+  # Costs one `File.ls!` and one `File.exists?` per entry, so it belongs beside
+  # `check_frozen_corpus/1` at commit time rather than in `prepush`: the
+  # directory appears during a run, and by push time nothing in the diff
+  # explains where it came from.
+  defp check_openspec_changes(_args) do
+    changes = "openspec/changes"
+
+    strays =
+      case File.ls(changes) do
+        # Not every checkout has a planning tree, and one that does not is not
+        # a failing gate -- the same tolerance `check_frozen_corpus/1` extends
+        # to a source tarball.
+        {:error, _} ->
+          []
+
+        {:ok, entries} ->
+          entries
+          |> Enum.reject(&(&1 == "archive"))
+          |> Enum.filter(&stray?(changes, &1))
+          |> Enum.sort()
+      end
+
+    if strays != [], do: Mix.raise(strays_message(changes, strays))
+  end
+
+  defp stray?(changes, entry) do
+    dir = Path.join(changes, entry)
+    File.dir?(dir) and not File.exists?(Path.join(dir, ".openspec.yaml"))
+  end
+
+  defp strays_message(changes, strays) do
+    headline =
+      case strays do
+        [_] ->
+          "1 directory under #{changes}/ holds no .openspec.yaml, so `openspec list`\nreports it as an active change with nothing behind it:"
+
+        many ->
+          "#{length(many)} directories under #{changes}/ hold no .openspec.yaml, so `openspec list`\nreports them as active changes with nothing behind them:"
+      end
+
+    """
+    #{headline}
+
+        #{Enum.map_join(strays, "\n    ", &describe_stray(changes, &1))}
+
+    A directory holding nothing but screenshots is a test artifact: a browser
+    test wrote a picture into a change by a constant path after that change was
+    archived, and `File.mkdir_p!/1` recreated it. Delete it, and resolve the
+    destination with `AxonnWeb.TestSupport.ChangeArtifacts.change_dir/1` in
+    whichever test wrote it.
+
+    A directory holding anything else is a change someone started and did not
+    finish. Look before deleting it -- `openspec new change` writes the
+    `.openspec.yaml` that would make it real.
+    """
+  end
+
+  defp describe_stray(changes, stray) do
+    contents = changes |> Path.join(stray) |> File.ls!() |> Enum.sort()
+
+    case contents do
+      ["screenshots"] -> "#{stray}/ (screenshots only -- rm -rf #{changes}/#{stray})"
+      [] -> "#{stray}/ (empty -- rmdir #{changes}/#{stray})"
+      _ -> "#{stray}/ (holds #{Enum.join(contents, ", ")})"
     end
   end
 
