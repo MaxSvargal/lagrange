@@ -40,7 +40,6 @@ default, turned on by ONE documented switch.
 | `:integration_reference` | the public internet | `AXONN_INTEGRATION_REFERENCE=1` | 1 | `nightly.yml`, `continue-on-error` |
 | `:playwright` | a browser driver | probed / `AXONN_REQUIRE_BROWSER` | 3 | `ci.yml` web job |
 | `:a11y` | a browser driver | `AXONN_A11Y=1` | 11 | `nightly.yml` WCAG job |
-| `:screenshot_only` | a browser driver | `AXONN_SCREENSHOT_MATRIX=1` | 1 | nowhere, deliberately — it asserts nothing |
 
 **A tier that runs nowhere is not a tier, it is a deleted test with a comment
 attached.** The right-hand column exists so that stops being invisible. Two of
@@ -49,6 +48,15 @@ these rows were empty until 2026-09-03 and neither absence had a symptom:
 redesigning into an unusable page, and `:a11y` had `test_helper.exs` saying "CI
 must run that" beside nothing that did. Adding a tier means adding its row here
 and the job that fills it, in the same change.
+
+⚠️ `:screenshot_only` used to hold the last row, at "nowhere, deliberately —
+it asserts nothing". The exemption did not survive its own Modules column: that
+column said 1 and the true count was 0, because the tag named no module at all
+once `220b1c93` deleted the appearance matrix. A tier with a switch and no tests
+is the same thing this section refuses, reached from the other side, so it was
+retired rather than exempted (`retire-the-screenshot-only-tier`). Screenshots
+taken by tests that DO assert are not tiered: they go where
+`AxonnWeb.TestSupport.ChangeArtifacts` sends them.
 
 ⚠️ `:a11y` is scheduled rather than required, and the reason is the ten
 pre-existing defects it found the first time anything ran it — see the job's own
