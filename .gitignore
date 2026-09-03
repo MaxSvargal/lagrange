@@ -80,11 +80,28 @@ axonn-loop.rotations
 # evidence; these are the console output next to them.
 .loop/fleet/
 
-# Screenshot matrices written by `AxonnWeb.TestSupport.StudioMatrix` and by
-# `screenshot/3`. They are a change's own evidence -- the appearance matrix
-# reads its phase from `STUDIO_MATRIX_PHASE` and rewrites the whole set on
-# every run -- and this repository has never tracked a `.png`. Regenerate with
-# the command the change's tasks name rather than diffing binaries.
+# Screenshots a test run writes for the change it is evidence for. The one
+# writer left is `AxonnWeb.Browser.StudioChatFirstWalkthroughTest`, and it names
+# its frames through `AxonnWeb.TestSupport.ChangeArtifacts.frame/3` rather than
+# joining a path of its own -- see that module for the two ways a constant path
+# went wrong. An ACTIVE change's frames land beside it and are rewritten on
+# every run, so tracking them would be diffing binaries that mean nothing;
+# regenerate with the command the change's tasks name.
+#
+# `apps/*/screenshots/` is where an ARCHIVED change's frames go instead, and
+# that is the whole reason the third line is here.
+#
+# ⚠️ This is not a rule against tracking a `.png`. MEASURED 2026-09-03: 126
+# are tracked and every one of them is an archived column under
+# `openspec/changes/archive/*/screenshots/` -- committed on the day their
+# change was archived, one of them cited from
+# `apps/axonn_web/lib/axonn_web/components/studio/canvas_item.ex` as the
+# measurement behind a design decision, and frozen from that point. The
+# ignore rule below covers the path a NEW run would write to; it does not
+# untrack what is already committed there, which is what keeps the
+# after-column a record rather than a rerun. An earlier version of this
+# comment claimed the repository "has never tracked a `.png`", which was
+# false when written.
 openspec/changes/*/screenshots/
 openspec/changes/archive/*/screenshots/
 apps/*/screenshots/

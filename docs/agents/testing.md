@@ -38,8 +38,16 @@ default, turned on by ONE documented switch.
 | `:integration_cli` | the real agent CLI | `AXONN_INTEGRATION_CLI=1` | 5 | `nightly.yml`, dispatch only |
 | `:integration_caddy` | a real Caddy admin socket | probed, after `docker compose --profile routing up -d` | 2 | `nightly.yml` routing job |
 | `:integration_reference` | the public internet | `AXONN_INTEGRATION_REFERENCE=1` | 1 | `nightly.yml`, `continue-on-error` |
-| `:playwright` | a browser driver | probed / `AXONN_REQUIRE_BROWSER` | 3 | `ci.yml` web job |
+| `:playwright` | a browser driver | probed / `AXONN_REQUIRE_BROWSER` | 45 | `ci.yml` web job |
 | `:a11y` | a browser driver | `AXONN_A11Y=1` | 11 | `nightly.yml` WCAG job |
+
+⚠️ **Modules counts what carries the tag, not what writes it.**
+`AxonnWeb.BrowserCase` puts `@moduletag :playwright` on every module that
+`use`s it, so two literal tags become 45 tagged modules. This column said 3 for
+as long as it was maintained by eye: the two literals plus a sentence in
+`browser_case.ex` explaining the tag, which a `git grep -l` cannot tell apart
+from a tag. `AxonnWeb.TierTableDisciplineTest` computes the column now, and
+resolves one level of `use` to get it.
 
 **A tier that runs nowhere is not a tier, it is a deleted test with a comment
 attached.** The right-hand column exists so that stops being invisible. Two of
