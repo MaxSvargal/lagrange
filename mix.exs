@@ -252,7 +252,15 @@ defmodule Axonn.Umbrella.MixProject do
         "format --check-formatted",
         "deps.unlock --check-unused",
         &check_openspec_changes/1,
-        "openspec.ash.sync --check"
+        "openspec.ash.sync --check",
+        # Here and NOT in `precommit`/`prepush`, which is a statement about when
+        # the record is due rather than about cost -- `mutants.check` reads
+        # `tasks.md` and nothing else, so it is a file read either way. A
+        # fault-injection record is due at the moment a box is ticked, and most
+        # commits tick nothing: in `precommit` the check would run hundreds of
+        # times against an unchanged answer. `verify` is the loop's per-
+        # iteration gate, which is exactly where a task transitions to done.
+        "mutants.check"
       ]
     ]
   end
