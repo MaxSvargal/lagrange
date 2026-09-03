@@ -89,7 +89,8 @@ context: |
       done: break it deliberately, confirm the scoped suite goes red, restore,
       and record in tasks.md what you broke and which test caught it. A mutant
       the suite survives means the test asserts your implementation, not the
-      requirement. Nothing enforces this yet -- TODO(MUTATION_GATE).
+      requirement. `mix mutants.check` fails `mix verify` when you tick a
+      behavior-changing task without a record, so write it at the tick.
     - Browser tests assert BUSINESS PROCESS, never appearance. Golden
       screenshots and pixel diffs are not oracles: they go red on a font
       shift and stay green on a broken flow. Assert the journey a user runs,

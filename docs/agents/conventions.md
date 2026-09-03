@@ -182,9 +182,12 @@ and record in `tasks.md` what you broke and which test caught it. A mutant that
 survives means the suite is asserting your implementation rather than the
 requirement, and the fix is a better oracle, not more coverage. The weekly
 mechanical sweep in the table below stays what it is: a trend on the whole
-suite, off the critical path. Neither is enforced by a tool yet —
-`TODO(MUTATION_GATE)` — so per the Mechanism Rule this is discipline that is
-performed and recorded, not a gate that catches you.
+suite, off the critical path. Both now have a tool. `mix mutants.check` fails
+`mix verify` when a behavior-changing task is ticked with no record, and
+`mix mutants.sweep` measures the suite independently of anyone claiming it
+works. Read what the first one catches precisely: a missing *record*, not a
+missing injection. No parser can tell those apart, which is the whole reason
+the sweep exists beside it.
 
 **The record grammar.** The injection happens in a working tree nobody keeps, so
 the record in `tasks.md` is the only trace it left, and it has a fixed shape a
