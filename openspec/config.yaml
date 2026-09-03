@@ -78,6 +78,28 @@ context: |
   Scenario ids are addressable as {#capability/requirement/S2} and tests tag
   `@tag criterion: "..."` so coverage is computable.
 
+  TESTS ARE ORACLES, NOT COMPANY FOR THE CODE (Principle IX). Three rules bind
+  every change:
+
+    - Invariant-shaped behavior is a PROPERTY over generated inputs
+      (`stream_data`, already a dependency), not a table of examples the
+      implementation was shown. If you can say "for all X, Y holds", write it
+      that way; if the invariant does not exist, say so in tasks.md.
+    - Logic you authored carries a FAULT-INJECTION check before the task is
+      done: break it deliberately, confirm the scoped suite goes red, restore,
+      and record in tasks.md what you broke and which test caught it. A mutant
+      the suite survives means the test asserts your implementation, not the
+      requirement. `mix mutants.check` fails `mix verify` when you tick a
+      behavior-changing task without a record, so write it at the tick.
+    - Browser tests assert BUSINESS PROCESS, never appearance. Golden
+      screenshots and pixel diffs are not oracles: they go red on a font
+      shift and stay green on a broken flow. Assert the journey a user runs,
+      and conformance against a published value -- token snapshot, computed
+      style, geometry, WCAG threshold. Flake is a defect in the test, not
+      weather: wait on a state predicate, never on a sleep, a retry-to-green or
+      a longer timeout. A visual assertion whose predicate cannot be stated is
+      deleted, not tolerated.
+
   This codebase already writes reasoning next to code: moduledocs cite
   requirement IDs, record what was MEASURED, and mark load-bearing decisions
   with a warning sign. Point at those moduledocs rather than restating them.
@@ -122,6 +144,19 @@ rules:
       text will stall the loop.
     - Size tasks to one session. Sprawling tasks produce diffs that exceed the
       runner's per-iteration ceiling and get rejected wholesale.
+    - A task that changes behavior names its oracle, not its test count -- the
+      property and the invariant it generates over, the fault it injects and
+      the test that must catch it, or the published value it conforms against.
+      "Add tests" is not an oracle.
+    - A task whose subject is a user-visible flow verifies it as a browser
+      journey through the product, not as a look. Name the acts and the state
+      the product must claim after each one.
+    - "A ticked task that changed behavior carries its fault-injection record,
+      two lines indented under it, in exactly this shape --
+      `Fault-injection: <path> -- <the edit you made>` then
+      `Caught-by: <test path>[:line] -- <test name>`. The injection happens in a
+      tree nobody keeps; this record is the only trace it left. Long form and a
+      worked example are in docs/agents/conventions.md."
 
 operations:
   apply:
@@ -133,6 +168,13 @@ operations:
         wrong or cannot be satisfied as written, write a Spec Change Request
         from openspec/templates/scr.md and STOP. Do not amend the contract to
         match what you built - that is self-grading.
+      - A test that fails intermittently is not done. Never buy green with a
+        sleep, a retry, a longer timeout or a loosened selector -- find the
+        state predicate the test should have waited on, or delete the assertion
+        and say why in tasks.md.
+      - Before calling a task done, break the logic you just wrote and confirm
+        the scoped suite goes red. Record the mutant and its catcher. A suite
+        that survives your fault is measuring nothing.
       - Guessing produces plausible wrong work that costs more to unwind than
         escalation costs to resolve.
       - Baseline against `main`, never against your merge-base. Run
