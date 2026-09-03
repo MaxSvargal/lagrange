@@ -67,7 +67,7 @@ defmodule Axonn.Umbrella.MixProject do
       # `spark_lint`, `ex_tracer` and `scenario_tracer`, none of which belong in
       # a release, and a dev tool that boots with the application is a dev tool
       # that can take production down.
-      {:foundry, "~> 0.3.0", hex: :foundry_stack, only: [:dev], runtime: false}
+      {:foundry, "~> 0.4.0", hex: :foundry_stack, only: [:dev], runtime: false}
     ]
   end
 
