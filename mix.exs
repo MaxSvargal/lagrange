@@ -158,6 +158,7 @@ defmodule Axonn.Umbrella.MixProject do
         "format --check-formatted",
         &check_frozen_corpus/1,
         &check_openspec_changes/1,
+        &check_contract_test_location/1,
         # The design-system rules, which used to be 81 tests in
         # `apps/axonn_web/test` and are now a scan over the same source. They
         # belong at commit time and not in `prepush` for the reason
@@ -370,6 +371,108 @@ defmodule Axonn.Umbrella.MixProject do
       end
 
     if strays != [], do: Mix.raise(strays_message(changes, strays))
+  end
+
+  # A contract test that a change's implementing agent could edit is a grader
+  # the graded party owns. `openspec.ash.verify`'s `scenario_file/2` already
+  # confines a scenario's `test:` path to
+  # `openspec/changes/<change>/contract/` for exactly that reason -- but it
+  # only says so at grading time, by refusing to grade (exit 3), long after
+  # the agent that misfiled the test has finished and gone.
+  #
+  # MEASURED 2026-09-04: three separate lanes independently wrote their
+  # contract tests to `apps/axonn/test/contract/`, and each was caught only by
+  # a human reading that lane's output. The oracle is the wrong place to learn
+  # this, because by then the diff that explains it is someone else's. Here it
+  # fails in the commit that writes the file, in the lane that wrote it.
+  #
+  # This checks LOCATION only. Whether a scenario's test exists, carries its
+  # `@moduletag scenario:` and passes stays the oracle's question -- that needs
+  # a compiled tree and a test run, which is not what a per-commit gate is.
+  # ⚠️ The eight below are the ones that already existed when this check was
+  # written, and the list is a RATCHET: it may only ever shrink. It is here
+  # rather than absent because the alternative was a gate that is red for
+  # everyone on the day it lands, over files belonging to changes that are
+  # still in flight -- and a gate whose first act is to block unrelated work is
+  # one people learn to pass with `--no-verify`.
+  #
+  # Seven belong to `move-what-is-not-the-cli-out-of-the-cli` and one to the
+  # change that wrote `design_with_no_tokens_is_noted_not_refused_test.exs`.
+  # Each is that change's to move, under the standing rule that a failure
+  # outside a change's scope is reported rather than fixed by whoever finds it.
+  # Deleting a line here is the only permitted edit. NEVER add one to make a
+  # commit pass: a new entry is the exact regression this check exists to
+  # catch, and the file it names has handed an agent its own grader back.
+  @tolerated_contract_tests [
+    "apps/axonn/test/contract/both_ports_read_the_same_event_stream_test.exs",
+    "apps/axonn/test/contract/design_with_no_tokens_is_noted_not_refused_test.exs",
+    "apps/axonn/test/contract/dropping_a_kind_is_not_a_silent_edit_test.exs",
+    "apps/axonn/test/contract/funding_and_usage_records_do_not_move_test.exs",
+    "apps/axonn/test/contract/only_the_driver_names_the_adapter_test.exs",
+    "apps/axonn/test/contract/the_guarantee_ledger_stays_total_test.exs",
+    "apps/axonn/test/contract/the_no_output_bound_has_one_source_test.exs",
+    "apps/axonn/test/contract/the_old_deadline_key_still_wins_and_says_so_test.exs"
+  ]
+
+  defp check_contract_test_location(_args) do
+    present =
+      "apps/*/test/contract/**/*_test.exs"
+      |> Path.wildcard()
+      |> Enum.sort()
+
+    misfiled = present -- @tolerated_contract_tests
+
+    # The ratchet's other half, and the reason it cannot quietly stop biting: a
+    # tolerated entry that no longer names a file has been fixed, and leaving
+    # it listed would silently re-tolerate a file of that name reappearing.
+    stale = @tolerated_contract_tests -- present
+
+    cond do
+      misfiled != [] -> Mix.raise(misfiled_contract_tests_message(misfiled))
+      stale != [] -> Mix.raise(stale_tolerations_message(stale))
+      true -> :ok
+    end
+  end
+
+  defp stale_tolerations_message(stale) do
+    """
+    #{length(stale)} entry/entries in @tolerated_contract_tests (mix.exs) name a file
+    that is no longer there, so the ratchet is holding a slot open for nothing:
+
+        #{Enum.join(stale, "\n    ")}
+
+    Delete those lines. That is the ratchet tightening, which is the only
+    direction it moves.
+    """
+  end
+
+  defp misfiled_contract_tests_message(misfiled) do
+    headline =
+      case misfiled do
+        [_] -> "1 contract test sits where the change it grades could edit it:"
+        many -> "#{length(many)} contract tests sit where the changes they grade could edit them:"
+      end
+
+    """
+    #{headline}
+
+        #{Enum.join(misfiled, "\n    ")}
+
+    Move each one to `openspec/changes/<change-id>/contract/`, which is the
+    only path `openspec.ash.verify` will resolve a scenario's `test:` against,
+    and which is read-only to that change's implementing agent:
+
+        git mv apps/<app>/test/contract/<file> openspec/changes/<change>/contract/<file>
+
+    Then rename the module `Axonn.Contract.X` -> `Contract.X` and give it the
+    `@moduletag scenario: "<full scenario id>"` line the oracle selects on --
+    a scenario with no verdict is `ungradeable`, which takes the whole change
+    to exit 3 rather than to a failure you can read.
+
+    If a test under `test/contract/` is NOT a scenario's grader, it is in the
+    wrong directory for a second reason: name it for what it checks and move
+    it beside the code it covers.
+    """
   end
 
   defp stray?(changes, entry) do
