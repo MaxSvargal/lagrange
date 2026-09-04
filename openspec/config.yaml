@@ -192,6 +192,27 @@ operations:
         very likely fixing it right now, and two patches for one defect surface
         as a merge conflict rather than as a decision. See
         docs/agents/baseline-and-collisions.md.
+      - A scenario's test lives at openspec/changes/<change-id>/contract/,
+        never under apps/<app>/test/contract/. That is the only path
+        `openspec.ash.verify` resolves a scenario's test path against, and it
+        is deliberately read-only to you -- a contract that could point at a
+        test you can edit hands you your own grader. Name the module
+        `Contract.X` (not `Axonn.Contract.X`) and give it a moduletag naming
+        the full scenario id, which is what the oracle selects on. A scenario
+        with no verdict is `ungradeable` and takes the WHOLE change to exit 3,
+        so one misfiled test makes every other scenario's result unreadable
+        too. MEASURED 2026-09-04, three lanes made this mistake independently,
+        each caught only by a human reading their output. `mix precommit` now
+        refuses a new one.
+      - Do not run `mix prepush` or a full `mix test`. Agents share one
+        Postgres, and a full suite under a concurrent one produces failures
+        that are contention, not regressions -- MEASURED 2026-09-04, five
+        `apps/axonn_web` Studio failures that vanished on a solo re-run, at
+        the cost of a 163s run to disprove. Your gates are
+        `mix compile --warnings-as-errors`, `mix format --check-formatted`,
+        `mix openspec.ash.sync --check`, and test runs SCOPED to the module or
+        scenario you are working on. The full suite is the coordinator's, run
+        serially.
   archive:
     guidance:
       - Archive is the commit point of the spec, and is a human act. Never
