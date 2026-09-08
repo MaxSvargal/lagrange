@@ -159,6 +159,14 @@ defmodule Axonn.Umbrella.MixProject do
         &check_frozen_corpus/1,
         &check_openspec_changes/1,
         &check_contract_test_location/1,
+        # Built assets against the sources they are built from. Here and not in
+        # the suite, because `apps/axonn_web/mix.exs` runs `assets.build` as a
+        # step of its `:test` alias -- a freshness assertion inside the suite
+        # grades a build it just caused and can never fail. This step runs no
+        # build, so a bundle that is behind its sources is still behind them.
+        # A stat sweep over four entry points; see the task for the oracle and
+        # for why tailwind is not in it.
+        "axonn_web.assets.stale",
         # The design-system rules, which used to be 81 tests in
         # `apps/axonn_web/test` and are now a scan over the same source. They
         # belong at commit time and not in `prepush` for the reason
