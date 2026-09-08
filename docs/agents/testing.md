@@ -38,8 +38,8 @@ default, turned on by ONE documented switch.
 | `:integration_cli` | the real agent CLI | `AXONN_INTEGRATION_CLI=1` | 7 | `nightly.yml`, dispatch only |
 | `:integration_caddy` | a real Caddy admin socket | probed, after `docker compose --profile routing up -d` | 3 | `nightly.yml` routing job |
 | `:integration_reference` | the public internet | `AXONN_INTEGRATION_REFERENCE=1` | 1 | `nightly.yml`, `continue-on-error` |
-| `:playwright` | a browser driver | probed / `AXONN_REQUIRE_BROWSER` | 48 | `ci.yml` web job |
-| `:a11y` | a browser driver | `AXONN_A11Y=1` | 11 | `nightly.yml` WCAG job |
+| `:playwright` | a browser driver | probed / `AXONN_REQUIRE_BROWSER` | 54 | `ci.yml` web job |
+| `:a11y` | a browser driver | `AXONN_A11Y=1` | 12 | `nightly.yml` WCAG job |
 
 ⚠️ **Modules counts what carries the tag, not what writes it.**
 `AxonnWeb.BrowserCase` puts `@moduletag :playwright` on every module that
