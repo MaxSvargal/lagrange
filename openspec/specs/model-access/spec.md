@@ -448,6 +448,48 @@ and stop on.
 - **WHEN** the build's confinement profile is generated
 - **THEN** it grants no directory under the child's default temporary location
 
+### Requirement: `model-access/FR-019` — a credential the platform holds is proven absent from every launched child, by name
+
+A child process launched by this platform receives an environment the platform
+states in full. Every variable the parent holds and the launch does not state
+MUST be cleared in the child.
+
+That property exists today by construction: the environment builder enumerates
+the parent's variables, rejects the stated ones, and passes the rest as `nil`.
+An emergent property is not a guarded one, and a refactor that replaced
+enumeration with a merge would remove it without failing anything.
+
+So for each credential the platform holds and no child is meant to see, there
+MUST be a test that asserts, by that credential's own name, that it is absent
+from a composed child environment. The assertion MUST be made against the
+composed environment a launch would actually use, not against the builder's
+intent.
+
+⚠️ **The reason this is stated as a requirement and not left to the
+construction:** a child holding `Bash` — or any tool granted later — reads its
+own environment. The boundary is not that the child has no reason to look; it is
+that there is nothing there to find. That is worth a named test per credential,
+because the cost of the test is one line and the cost of its absence is a
+credential in a transcript.
+
+#### Scenario: the research credential is not in a child environment {#model-access/FR-019/S1}
+
+- **WHEN** a child environment is composed for any launch
+- **AND** the parent holds the research credential
+- **THEN** that credential's variable is absent from the composed environment
+
+#### Scenario: an unstated parent variable is cleared, generally {#model-access/FR-019/S2}
+
+- **WHEN** a child environment is composed and the parent holds a variable the
+  launch does not state
+- **THEN** that variable is cleared in the child
+
+#### Scenario: the credential is redacted wherever it could surface {#model-access/FR-019/S3}
+
+- **WHEN** a provider call fails and its error is logged, reported or returned
+- **THEN** the credential does not appear in the logged, reported or returned
+  value
+
 ## Where the reasoning lives
 
 | Question | Read |
