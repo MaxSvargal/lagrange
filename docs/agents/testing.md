@@ -15,11 +15,40 @@ Everything below was written down because it was paid for once.
 | iterating on one module | `mix test path/to/thing_test.exs` | seconds |
 | iterating inside one app | `mix test --exclude machine_global:true` from that app | 109.0s / 2192 tests in `apps/axonn`, MEASURED 2026-09-03 |
 | about to commit | `mix precommit` | compile, unused deps, format, frozen corpus, `design.lint`, `openspec.ash.sync --check` |
-| about to push | `mix prepush` | the five checks plus `test --exclude machine_global:true` |
+| about to push to `main` | `mix prepush` | the five checks plus `test --exclude machine_global:true` |
 | touching the sandbox or generation | `mix test --only machine_global:true` | ~250s, needs Docker |
 
-`.githooks/pre-push` runs `prepush`, so a red commit can exist locally and a red
-push cannot. `mix setup` installs the hook.
+`.githooks/pre-push` runs `prepush` **only for a push whose destination is
+`refs/heads/main`** (or `master`); every other destination gets `precommit`, so
+a push that would not compile is still refused while a feature branch is not
+taxed with the umbrella suite. `mix setup` installs the hook. Nothing runs the
+suite at commit time or on a merge — `commit-msg` is the only commit-time hook
+and it checks the message. *(Changed 2026-09-09; it used to run on every push.)*
+
+**Concurrent runs do not collide.** `mix test` goes through
+`mix axonn.test.container`, which gives every invocation its own PostgreSQL
+container, so two worktrees testing at once are independent. ⚠️ Setting
+`AXONN_DB_HOST` — to any value — opts out of that and points the run at one
+named server, where two runs share a database and `Axonn.DataCase`'s
+`:real_schemas` sweep truncates the other's tables. That is what made "agents
+share one Postgres" true through 2026-09-04, when five `apps/axonn_web` Studio
+failures turned out to be contention and vanished on a solo re-run. It is unset
+in `.env` as of 2026-09-09; set it only to point a run at a server on purpose,
+and own the scheduling when you do. Prefer a scoped run while iterating because
+it takes seconds, not because a full one is unsafe.
+
+⚠️ **The database is not the only shared resource, and `apps/axonn_web` is the
+exception to the paragraph above.** MEASURED 2026-09-09: its endpoint binds a
+*fixed* port (4879), which no container isolates. A second web suite started
+while the first still holds it dies before its first test with `port 4879
+already in use` → `:eaddrinuse` → `** (Mix) Could not start application
+axonn_web`; worse, a run that merely *races* one fails in modules that have
+nothing to do with the change under test — eight `OrganizationSettings*`
+failures on 2026-09-09 were exactly that, and the same modules passed 25/25
+alone. Two of three `apps/axonn_web` failures investigated that day were
+manufactured this way. Serialise the web suite against itself; `apps/axonn` is
+free to parallelise. A concurrent web run does not fail honestly, it fails
+somewhere else.
 
 ⚠️ `--exclude machine_global:true`, with the value. A bare `--exclude
 machine_global` matches on tag *presence*, so a test that ever opted out with

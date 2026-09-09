@@ -176,6 +176,15 @@ defmodule Axonn.Umbrella.MixProject do
         # ⚠️ It runs its own recogniser self-test first, so a rule whose pattern
         # has rotted fails loudly instead of passing everything for ever.
         "design.lint",
+        # Doc references that no longer resolve. Here rather than in `prepush`
+        # for the reason `openspec.ash.sync` is: a citation rots in the commit
+        # that deletes the function it names, and by push time the diff that
+        # would explain it is several commits back. A sweep over every doc in
+        # the umbrella, and it grades a reference only when it is backticked,
+        # fully shaped, and in a paragraph that does not mark itself as history
+        # -- see the task's moduledoc for why each of those three is a
+        # condition.
+        "docs.refs",
         "openspec.ash.sync --check"
       ],
       # Where `test` went. `.githooks/pre-push` runs this, so the suite gates
