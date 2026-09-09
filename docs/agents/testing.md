@@ -67,7 +67,7 @@ default, turned on by ONE documented switch.
 | `:integration_cli` | the real agent CLI | `AXONN_INTEGRATION_CLI=1` | 7 | `nightly.yml`, dispatch only |
 | `:integration_caddy` | a real Caddy admin socket | probed, after `docker compose --profile routing up -d` | 3 | `nightly.yml` routing job |
 | `:integration_reference` | the public internet | `AXONN_INTEGRATION_REFERENCE=1` | 1 | `nightly.yml`, `continue-on-error` |
-| `:playwright` | a browser driver | probed / `AXONN_REQUIRE_BROWSER` | 60 | `ci.yml` web job |
+| `:playwright` | a browser driver | probed / `AXONN_REQUIRE_BROWSER` | 61 | `ci.yml` web job |
 | `:a11y` | a browser driver | `AXONN_A11Y=1` | 12 | `nightly.yml` WCAG job |
 
 ⚠️ **Modules counts what carries the tag, not what writes it.**
@@ -236,3 +236,17 @@ start** as well as an `on_exit` — and the sweep has two rules:
   resume* is why two tests stopped racing a unique index to create it.
 * A production tag, image name or route is not an arbitrary string to reach for
   when a test needs one: it makes `git grep` report a pin that nothing pins.
+* An `apps/axonn_web` failure that names a different module every run is the
+  host's load, not the page. MEASURED 2026-09-10 over four full runs on one
+  Mac: three failures, then five, then four, then two, with **no module in
+  common between any two of them**, and every module green when run alone --
+  five times in a row for the last pair. Six Chromium contexts (`max_cases: 6`)
+  driving a real endpoint, and a concurrent `apps/axonn` run makes it worse.
+  So before believing a red `apps/axonn_web` module, run that module alone; and
+  before fixing it, check whether the previous run blamed a different one.
+  Raising `await_page/4`'s patience is not the fix -- it was tried at 20 s and
+  the failure count did not move, because `whenTrue` re-tests at every settle
+  point and a predicate that is false at 10 s is still false at 20 s. The two
+  shapes it takes are a `whenTrue` timeout reading `probe mutations: 0` on a
+  page that mutated freely elsewhere, and a submit refused for
+  `:no_conversation` that leaves `list_runs_for_thread` answering `[]`.
