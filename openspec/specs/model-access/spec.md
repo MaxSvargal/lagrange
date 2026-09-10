@@ -490,6 +490,58 @@ credential in a transcript.
 - **THEN** the credential does not appear in the logged, reported or returned
   value
 
+### Requirement: `model-access/FR-011` — a credential surface shows that a secret is set, never what it is
+
+A surface that lets an organization manage its own model credentials SHALL show,
+for each credential, the provider it is for, who supplied it, and its status. It
+SHALL show that a secret is stored. It MUST NOT render the stored value, any
+prefix or suffix of it, its length, or any other function of it, at any point
+after it is submitted.
+
+`015-FR-005` already establishes that no public function returns a credential
+record, and this requirement does not restate it. What it adds is the rule for
+the one path that legitimately handles the value — the form the person types it
+into. MEASURED, and recorded in `Axonn.ModelAccess.Credential`'s own moduledoc:
+the resource's redaction does not cover a changeset in flight. A form that
+re-renders itself after a validation failure is holding that changeset, and it
+is the place a secret gets echoed back onto a page.
+
+Rotation replaces a value the person supplies with another value they supply. It
+MUST NOT require, or offer, sight of the value being replaced.
+
+#### Scenario: a stored credential is listed {#model-access/FR-011/S1}
+- **WHEN** an organization's credentials are listed after one has been registered
+- **THEN** the provider, the funder and the status are shown
+- **AND** the fact that a secret is set is shown
+- **AND** nothing derived from the stored value appears anywhere in the response
+
+#### Scenario: a rejected submission {#model-access/FR-011/S2}
+- **WHEN** a credential submission is rejected and the form is re-rendered
+- **THEN** the secret field is empty
+- **AND** the rejected value does not appear in the re-rendered page
+
+### Requirement: `model-access/FR-012` — revoking is stated as what it does to work in flight
+
+A surface that offers revocation SHALL state that revoking takes effect for
+subsequent work, and SHALL NOT imply that it cancels work already running under
+the credential.
+
+`015-FR-003` makes a revoked credential report unavailability before capacity is
+consumed. That is a statement about what starts next, not about what is already
+started, and a control labelled as though it stops everything makes a promise
+the platform does not keep.
+
+Revocation and expiry are different facts and MUST remain distinguishable on the
+surface: one was a decision someone made, the other is time passing.
+
+#### Scenario: revoking is offered {#model-access/FR-012/S1}
+- **WHEN** a member views a credential that can be revoked
+- **THEN** the control states that revocation applies to subsequent work
+
+#### Scenario: revoked and expired read differently {#model-access/FR-012/S2}
+- **WHEN** one credential has been revoked and another has expired
+- **THEN** the surface distinguishes them rather than showing one unusable state
+
 ## Where the reasoning lives
 
 | Question | Read |

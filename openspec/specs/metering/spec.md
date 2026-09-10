@@ -17,6 +17,48 @@ carries only what the DSL cannot say.
      Principle III rather than coverage. Requirements arrive with the changes
      that need them. -->
 
+### Requirement: `metering/FR-001` — a tenant reads its own consumption and no one else's
+
+A tenant scope SHALL be able to read the consumption records referencing it, and
+SHALL read no record referencing another tenant.
+
+The isolation already exists and this requirement does not restate it; what is
+new is that a builder-facing surface is the first thing to depend on it.
+`Axonn.Metering.ConsumptionRecord`'s moduledoc notes that a defect here exposes
+every other tenant's spend, which is why the assertion is written as a frozen
+test rather than left to the policy being present.
+
+#### Scenario: two tenants, two answers {#metering/FR-001/S1}
+- **WHEN** consumption has been recorded for two tenants and one of them reads
+  its consumption
+- **THEN** only its own records are returned
+- **AND** the other tenant's records are absent, not merely unlabelled
+
+### Requirement: `metering/FR-002` — a usage figure states what it counts, and does not state a price
+
+Consumption shown to a builder SHALL name the unit it is counted in and the
+period it covers. It MUST NOT be presented as an amount owed, a cost, a
+remaining balance, or a share of any allowance.
+
+The platform has no billing domain and no price list. A number rendered beside a
+currency symbol, a progress bar against a limit, or the words "included" or
+"remaining" would each assert a commercial fact that nothing in the platform
+decides.
+
+Records for which consumption was funded by a tenant-supplied credential and
+records funded by the platform are different facts about who paid; where both
+are shown, they MUST be distinguishable.
+
+#### Scenario: usage is shown {#metering/FR-002/S1}
+- **WHEN** a builder opens the usage region
+- **THEN** each figure names its unit and the period it covers
+- **AND** nothing on the region states a price, a balance or an allowance
+
+#### Scenario: who paid is not collapsed {#metering/FR-002/S2}
+- **WHEN** consumption funded by the organization's own credential and
+  consumption funded by the platform both exist in the period
+- **THEN** the region distinguishes them
+
 ## Declared contract
 
 Generated from the Ash DSL. Never hand-edited — change the resource and run
