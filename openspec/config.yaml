@@ -22,8 +22,10 @@ schema: axonn
 # change itself. Keep it a set of pointers plus the rules that must not be
 # missed -- not a manual.
 context: |
-  Axonn is an Elixir umbrella (apps/: axonn, axonn_web, ash_sandbox, ex_sandbox)
-  built on Ash Framework 3.x with AshPostgres.
+  Axonn is an Elixir umbrella (apps/: axonn, axonn_web) built on Ash Framework
+  3.x with AshPostgres. Confinement is two libraries outside the platform:
+  ex_sandbox (published) and ash_sandbox (extracted, still compiled from
+  apps/ash_sandbox until its package lands). Neither may reference Axonn.
 
   Read openspec/principles.md for the twelve principles and the reasoning behind
   them, and docs/agents/conventions.md for the gates, the naming rules and the
