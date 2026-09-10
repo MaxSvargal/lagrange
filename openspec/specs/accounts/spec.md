@@ -16,6 +16,157 @@ by `mix openspec.ash.sync`; this prose carries only what the DSL cannot say.
      Principle III rather than coverage. Requirements arrive with the changes
      that need them. -->
 
+### Requirement: `accounts/FR-001` — a member sees their organization's members, and admitting them to that does not admit them to anything else
+
+A member of an organization SHALL be able to read the grants referencing that
+organization. Someone who is not a member SHALL learn nothing from the same
+request — not the organization's size, not whether it exists, and not whether
+any particular person belongs to it.
+
+Admitting members to this question MUST NOT admit anyone to any other read of
+the same records. Every read that is authorized today MUST remain authorized to
+exactly the actors it is authorized to today.
+
+⚠️ **This is a widening, and the narrow version already had a reason.**
+`Axonn.Accounts.Membership`'s moduledoc records that its read policy is what
+stops `read :for_tenant` — which exists for offboarding, not for people —
+becoming a member roster, and that no create or destroy policy was written
+because "writing a permissive policy now, ahead of the action it is meant to
+authorize, would be guessing at a check nothing performs". The check now exists.
+The widening is therefore scoped to the question that needed it and to nothing
+else, which is what the second scenario asserts.
+
+Every member of an organization is admitted equally. There is no role, and this
+requirement MUST NOT be read as establishing one.
+
+#### Scenario: a member reads the roster {#accounts/FR-001/S1}
+- **WHEN** a member of an organization asks for that organization's members
+- **THEN** every grant referencing the organization is returned
+
+#### Scenario: the widening reaches one question only {#accounts/FR-001/S2}
+- **WHEN** someone who is not a member of the organization asks the same
+  question, or asks it with no actor at all
+- **THEN** they learn nothing about the organization
+- **AND** every other read of these records admits exactly the actors it
+  admitted before this change, which MUST be asserted rather than assumed
+
+### Requirement: `accounts/FR-002` — a membership is ended by a member of the same organization, and the ending is recorded
+
+A member of an organization SHALL be able to withdraw a grant referencing that
+organization. Anyone who is not a member of *that* organization SHALL be
+refused, including a member of a different one.
+
+The withdrawal MUST leave a durable record of who withdrew it, from which
+organization, and when — including when the withdrawal removes the last trace of
+the grant itself. `017/FR-017` is the standing requirement; what is new is that
+a person rather than the offboarding path is now performing the act.
+
+The organization a withdrawal concerns MUST NOT be recovered from the withdrawn
+row. A hard destroy carries no attributes and no parameters, so anything read
+back from the row is read back from a row that no longer exists.
+
+#### Scenario: a member withdraws another member's grant {#accounts/FR-002/S1}
+- **WHEN** a member of an organization withdraws a grant referencing it
+- **THEN** the grant is gone
+- **AND** an audit record identifies who withdrew it, which organization it
+  concerned, and when
+
+#### Scenario: a member of another organization is refused {#accounts/FR-002/S2}
+- **WHEN** a member of a different organization attempts the same withdrawal
+- **THEN** it is refused and the grant remains
+
+### Requirement: `accounts/FR-003` — the acts recorded against one organization are readable by its members, one organization at a time
+
+A member of an organization SHALL be able to read the identity acts recorded
+against that organization — memberships granted and withdrawn, invitations
+issued and accepted — most recent first. The read SHALL return the acts of that
+organization and of no other.
+
+The organization an act concerns is not a column on the log; it is written into
+the recorded event's metadata when the act happens, because a hard destroy
+carries nothing else that could identify it. A read scoped by anything derived
+from the subject row is therefore wrong for exactly the acts that matter most,
+and MUST NOT be used.
+
+An act whose subject has since been destroyed MUST still be returned. That is
+the whole reason the log exists rather than a version table.
+
+#### Scenario: a member reads the organization's acts {#accounts/FR-003/S1}
+- **WHEN** a member asks for their organization's recorded acts
+- **THEN** the acts are returned most recent first
+
+#### Scenario: one organization's acts, including ended ones {#accounts/FR-003/S2}
+- **WHEN** acts have been recorded against two organizations, and one of the
+  subjects in each has since been withdrawn
+- **THEN** the read returns every act of the asked-for organization, the
+  withdrawals included
+- **AND** returns nothing recorded against the other organization
+
+### Requirement: `accounts/FR-004` — an invitation an organization issued is visible to that organization
+
+A member SHALL be able to see the invitations outstanding for their
+organization, whoever issued them, so that two members do not invite the same
+person twice and an unanswered invitation is visible to someone who can act on
+it.
+
+Today an invitation is readable only by the address it names or the member who
+issued it. That is correct for the acceptance path and insufficient for a
+roster: an invitation issued by a member who has since left is otherwise visible
+to nobody.
+
+An invitation's existence MUST NOT be disclosed to anyone outside the
+organization it was issued for.
+
+#### Scenario: a member sees an invitation another member issued {#accounts/FR-004/S1}
+- **WHEN** one member issues an invitation and a second member of the same
+  organization asks what is outstanding
+- **THEN** the invitation is listed
+
+#### Scenario: outside the organization, nothing {#accounts/FR-004/S2}
+- **WHEN** someone who is not a member of the organization asks the same
+  question
+- **THEN** nothing is returned, and the invited address is not disclosed
+
+### Requirement: `accounts/FR-005` — a member may put a name to the other members, and to nothing else
+
+A member of an organization SHALL be able to read the accounts behind the grants
+referencing that organization. Someone who is not a member of that organization
+SHALL learn nothing from the same request.
+
+⚠️ **This requirement is the accepted half of a trade**, recorded in SCR-001 and
+decided by the owner rather than by the implementer. `accounts/FR-001` gives a
+member the organization's grants; a grant carries a `user_id` and nothing else a
+person recognises, and `Axonn.Accounts.User`'s read policy admits an account to
+itself alone — so the roster it authorises cannot say who is on it. Closing that
+gap means a member can read a fellow member's email address. The narrower
+alternatives were considered and rejected in the SCR: an anonymous roster cannot
+answer "did I already invite this person", and reconstructing identities from
+the invitation trail discloses the same address by a longer route while missing
+every member who did not arrive by invitation.
+
+`Axonn.Accounts.User` is the resource authentication itself reads. Admitting
+members to this question MUST NOT admit anyone to any other read of it — not to
+the subject lookup performed on every request, not to the email lookup, and not
+to sign-in. This is asserted directly rather than argued, because a widening
+here is a widening of the account store.
+
+Nothing beyond what identifies a person on a roster is disclosed by satisfying
+this requirement. Credentials, tokens and confirmation state are not part of the
+answer and MUST NOT become part of it.
+
+#### Scenario: a member names the other members {#accounts/FR-005/S1}
+- **WHEN** a member of an organization asks for the accounts belonging to that
+  organization
+- **THEN** every member of it is returned, identified
+- **AND** someone who is not a member of it, and a request with no actor at all,
+  are told nothing — neither the members nor whether the organization exists
+
+#### Scenario: authentication is widened by nothing {#accounts/FR-005/S2}
+- **WHEN** the reads authentication depends on are performed after this change
+- **THEN** each admits exactly the actors it admitted before it, which MUST be
+  asserted against the actual actions rather than assumed from the placement of
+  a policy
+
 ## Declared contract
 
 Generated from the Ash DSL. Never hand-edited — change the resource and run
