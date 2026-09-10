@@ -10,7 +10,7 @@
 # a reviewer sees which edges moved. Regenerating it to make a red test
 # green is the failure `enforce-the-domain-graph` exists to catch.
 #
-# 220 references over 47 edges, 10 mutually-referencing pairs.
+# 222 references over 47 edges, 10 mutually-referencing pairs.
 Accounts	Tenancy	10
 Agents	Assets	1
 Agents	Design	5
@@ -22,7 +22,7 @@ Agents	Workers	4
 Assets	Agents	3
 Assets	Sandbox	2
 Assets	Storage	5
-Design	Agents	26
+Design	Agents	27
 Design	ModelAccess	2
 Design	Sandbox	7
 Design	Storage	2
@@ -39,7 +39,7 @@ Sandbox	Studio	4
 Sandbox	Tenancy	1
 Studio	Accounts	1
 Studio	Agents	10
-Studio	Design	20
+Studio	Design	21
 Studio	Metering	1
 Studio	ModelAccess	1
 Studio	Routing	1
