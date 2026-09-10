@@ -90,13 +90,14 @@ axonn-loop.rotations
 # these are the console output next to them.
 .loop/fleet/
 
-# Screenshots a test run writes for the change it is evidence for. The one
-# writer left is `AxonnWeb.Browser.StudioChatFirstWalkthroughTest`, and it names
-# its frames through `AxonnWeb.TestSupport.ChangeArtifacts.frame/3` rather than
-# joining a path of its own -- see that module for the two ways a constant path
-# went wrong. An ACTIVE change's frames land beside it and are rewritten on
-# every run, so tracking them would be diffing binaries that mean nothing;
-# regenerate with the command the change's tasks name.
+# Screenshots a test run writes for the change it is evidence for. No suite
+# writes one today -- the walkthrough that did went with the appearance tests --
+# but the rule stands for the next one: name frames through
+# `AxonnWeb.TestSupport.ChangeArtifacts.frame/3` rather than joining a path of
+# your own, and see that module for the two ways a constant path went wrong. An
+# ACTIVE change's frames land beside it and are rewritten on every run, so
+# tracking them would be diffing binaries that mean nothing; regenerate with the
+# command the change's tasks name.
 #
 # `apps/*/screenshots/` is where an ARCHIVED change's frames go instead, and
 # that is the whole reason the third line is here.

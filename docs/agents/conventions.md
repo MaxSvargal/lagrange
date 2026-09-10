@@ -258,11 +258,16 @@ create the organization, send the brief, watch the frame arrive, edit the elemen
 must not assert is a picture. Golden screenshots and pixel diffs were ruled out
 by the `studio-surface-system` proposal and stay ruled out: they go red on a font
 rendering shift and stay green on a flow that no longer works, so they cost
-attention where there is no defect and spend none where there is. The replacement
-is conformance against a published value — the token snapshot, a computed style,
-measured geometry, a WCAG threshold — which is exactly what
-`AxonnWeb.Browser.HitTarget` and `ContrastTest` do, and it is why a 12 px button
-is caught by a number rather than by an eye.
+attention where there is no defect and spend none where there is.
+
+⚠️ The replacement WAS conformance against a published value — the token
+snapshot, a computed style, measured geometry, a WCAG threshold — and a suite of
+modules read rendered appearance that way. That whole class has been withdrawn:
+a browser test here now asserts what the system DOES (state, data flow, keyboard
+operability, focus order, ARIA exposure, persistence, streaming, timing) and
+never how it is drawn. A rendered-appearance question belongs in `mix
+design.lint` and in the source of the tokens, not in a test that measures a
+pixel.
 
 **Flake is a defect in the test.** A browser test that fails intermittently is
 not a slow machine, it is a missing predicate. Wait on the state the product will
