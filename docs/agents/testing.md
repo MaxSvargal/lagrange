@@ -62,12 +62,13 @@ default, turned on by ONE documented switch.
 
 | Tag | Needs | Turned on by | Modules | Runs in |
 | --- | --- | --- | --- | --- |
-| `:machine_global` | the whole Postgres cluster to itself | on by default; excluded under `MIX_TEST_PARTITION` and by `prepush` | 23 | `ci.yml` own shard, `nightly.yml` unsharded |
-| `:integration_docker` | a Docker daemon | probed — `docker info` answers 0 | 11 | both `ci.yml` suites, `nightly.yml` |
+| `:machine_global` | the whole Postgres cluster to itself | on by default; excluded under `MIX_TEST_PARTITION` and by `prepush` | 25 | `ci.yml` own shard, `nightly.yml` unsharded |
+| `:integration_docker` | a Docker daemon | probed — `docker info` answers 0 | 13 | both `ci.yml` suites, `nightly.yml` |
 | `:integration_cli` | the real agent CLI | `AXONN_INTEGRATION_CLI=1` | 7 | `nightly.yml`, dispatch only |
 | `:integration_caddy` | a real Caddy admin socket | probed, after `docker compose --profile routing up -d` | 3 | `nightly.yml` routing job |
 | `:integration_reference` | the public internet | `AXONN_INTEGRATION_REFERENCE=1` | 1 | `nightly.yml`, `continue-on-error` |
-| `:playwright` | a browser driver | probed / `AXONN_REQUIRE_BROWSER` | 47 | `ci.yml` web job |
+| `:linux_bind_mount` | a bind mount that does not remap uids — Linux, not Docker Desktop's VM | probed — `:os.type()` is `{:unix, :linux}` | 1 | `ci.yml` machine-global shard, `nightly.yml` unsharded |
+| `:playwright` | a browser driver | probed / `AXONN_REQUIRE_BROWSER` | 54 | `ci.yml` web job |
 | `:a11y` | a browser driver | `AXONN_A11Y=1` | 2 | `ci.yml` web job |
 
 ⚠️ **Modules counts what carries the tag, not what writes it.**
