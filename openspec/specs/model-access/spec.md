@@ -448,6 +448,100 @@ and stop on.
 - **WHEN** the build's confinement profile is generated
 - **THEN** it grants no directory under the child's default temporary location
 
+### Requirement: `model-access/FR-019` — a credential the platform holds is proven absent from every launched child, by name
+
+A child process launched by this platform receives an environment the platform
+states in full. Every variable the parent holds and the launch does not state
+MUST be cleared in the child.
+
+That property exists today by construction: the environment builder enumerates
+the parent's variables, rejects the stated ones, and passes the rest as `nil`.
+An emergent property is not a guarded one, and a refactor that replaced
+enumeration with a merge would remove it without failing anything.
+
+So for each credential the platform holds and no child is meant to see, there
+MUST be a test that asserts, by that credential's own name, that it is absent
+from a composed child environment. The assertion MUST be made against the
+composed environment a launch would actually use, not against the builder's
+intent.
+
+⚠️ **The reason this is stated as a requirement and not left to the
+construction:** a child holding `Bash` — or any tool granted later — reads its
+own environment. The boundary is not that the child has no reason to look; it is
+that there is nothing there to find. That is worth a named test per credential,
+because the cost of the test is one line and the cost of its absence is a
+credential in a transcript.
+
+#### Scenario: the research credential is not in a child environment {#model-access/FR-019/S1}
+
+- **WHEN** a child environment is composed for any launch
+- **AND** the parent holds the research credential
+- **THEN** that credential's variable is absent from the composed environment
+
+#### Scenario: an unstated parent variable is cleared, generally {#model-access/FR-019/S2}
+
+- **WHEN** a child environment is composed and the parent holds a variable the
+  launch does not state
+- **THEN** that variable is cleared in the child
+
+#### Scenario: the credential is redacted wherever it could surface {#model-access/FR-019/S3}
+
+- **WHEN** a provider call fails and its error is logged, reported or returned
+- **THEN** the credential does not appear in the logged, reported or returned
+  value
+
+### Requirement: `model-access/FR-011` — a credential surface shows that a secret is set, never what it is
+
+A surface that lets an organization manage its own model credentials SHALL show,
+for each credential, the provider it is for, who supplied it, and its status. It
+SHALL show that a secret is stored. It MUST NOT render the stored value, any
+prefix or suffix of it, its length, or any other function of it, at any point
+after it is submitted.
+
+`015-FR-005` already establishes that no public function returns a credential
+record, and this requirement does not restate it. What it adds is the rule for
+the one path that legitimately handles the value — the form the person types it
+into. MEASURED, and recorded in `Axonn.ModelAccess.Credential`'s own moduledoc:
+the resource's redaction does not cover a changeset in flight. A form that
+re-renders itself after a validation failure is holding that changeset, and it
+is the place a secret gets echoed back onto a page.
+
+Rotation replaces a value the person supplies with another value they supply. It
+MUST NOT require, or offer, sight of the value being replaced.
+
+#### Scenario: a stored credential is listed {#model-access/FR-011/S1}
+- **WHEN** an organization's credentials are listed after one has been registered
+- **THEN** the provider, the funder and the status are shown
+- **AND** the fact that a secret is set is shown
+- **AND** nothing derived from the stored value appears anywhere in the response
+
+#### Scenario: a rejected submission {#model-access/FR-011/S2}
+- **WHEN** a credential submission is rejected and the form is re-rendered
+- **THEN** the secret field is empty
+- **AND** the rejected value does not appear in the re-rendered page
+
+### Requirement: `model-access/FR-012` — revoking is stated as what it does to work in flight
+
+A surface that offers revocation SHALL state that revoking takes effect for
+subsequent work, and SHALL NOT imply that it cancels work already running under
+the credential.
+
+`015-FR-003` makes a revoked credential report unavailability before capacity is
+consumed. That is a statement about what starts next, not about what is already
+started, and a control labelled as though it stops everything makes a promise
+the platform does not keep.
+
+Revocation and expiry are different facts and MUST remain distinguishable on the
+surface: one was a decision someone made, the other is time passing.
+
+#### Scenario: revoking is offered {#model-access/FR-012/S1}
+- **WHEN** a member views a credential that can be revoked
+- **THEN** the control states that revocation applies to subsequent work
+
+#### Scenario: revoked and expired read differently {#model-access/FR-012/S2}
+- **WHEN** one credential has been revoked and another has expired
+- **THEN** the surface distinguishes them rather than showing one unusable state
+
 ## Where the reasoning lives
 
 | Question | Read |
@@ -468,5 +562,72 @@ Generated from the Ash DSL. Never hand-edited — change the resource and run
 _Generated by `mix openspec.ash.sync` from the Ash DSL. Do not edit._
 
 **Domain:** `Axonn.ModelAccess`
+
+### `Axonn.ModelAccess.Credential`
+
+**Multitenancy:** none declared. Isolation for this resource is by placement or policy, not by strategy -- see the resource moduledoc for which, and why.
+
+#### Attributes
+
+| Name | Type | Nullable | Public | Default |
+|---|---|---|---|---|
+| `funding_source` | `Atom` | no | yes | -- |
+| `id` | `UUIDv7` | no | yes | _opaque (function)_ |
+| `inserted_at` | `UtcDatetimeUsec` | no | no | _opaque (function)_ |
+| `provider` | `String` | no | yes | -- |
+| `secret` | `AshSandbox.EncryptedSecret` | no | yes | -- |
+| `status` | `Atom` | no | yes | `:active` |
+| `tenant_deidentified` | `Boolean` | no | yes | `false` |
+| `tenant_ref` | `String` | no | yes | -- |
+| `updated_at` | `UtcDatetimeUsec` | no | no | _opaque (function)_ |
+
+#### Identities
+
+- `unique_tenant_provider`: `tenant_ref`, `provider`
+
+#### Actions
+
+- **`register`** (`create`)
+  - Records the credential a tenant supplies for one provider.
+- **`any_status_for`** (`read`)
+  - Any credential held for one tenant/provider pair, revoked and expired ones included.
+  - arg `provider`: `String`, nullable no
+  - arg `tenant_ref`: `String`, nullable no
+  - filter `(tenant_ref == {:_arg, :tenant_ref}) and (provider == {:_arg, :provider})`
+- **`funding_for`** (`read`)
+  - The active credential funding one tenant's use of one provider.
+  - arg `provider`: `String`, nullable no
+  - arg `tenant_ref`: `String`, nullable no
+  - filter `(tenant_ref == {:_arg, :tenant_ref}) and (provider == {:_arg, :provider}) and (status == :active)`
+- **`read`** (`read`, primary)
+  - Every credential the actor's scope may see.
+- **`expire`** (`update`)
+  - Retires a credential the provider itself ended; it funds nothing afterwards.
+  - change `AshStateMachine.BuiltinChanges.TransitionState`(target: `:expired`)
+- **`revoke`** (`update`)
+  - Retires a credential deliberately; it funds nothing afterwards.
+  - change `AshStateMachine.BuiltinChanges.TransitionState`(target: `:revoked`)
+- **`rotate`** (`update`)
+  - Replaces the secret in place, keeping the row and its identity.
+
+#### Resource-level changes
+
+Applied to every action of the matching type, not to one action.
+
+- prepare build(ensure_selected: `[ok: :status]`)
+
+#### Policies
+
+```
+When:
+  actor.platform_admin? == true
+Then:
+  authorize_if: always true
+  
+When:
+  always true
+Then:
+  authorize_if: tenant_ref == {:_context, :tenant_id}
+```
 
 <!-- ash-derived:end -->

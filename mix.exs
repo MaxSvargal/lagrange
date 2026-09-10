@@ -56,7 +56,18 @@ defmodule Axonn.Umbrella.MixProject do
       # dependency's own is a hard `mix` error -- "does not match the :only
       # option calculated for deps/rewrite" -- in every environment, not just
       # the one it excludes.
-      {:sourceror, ">= 0.0.0"}
+      {:sourceror, ">= 0.0.0"},
+
+      # Foundry Studio reads this project by running `mix
+      # foundry.project.context` inside it, so the task has to be a task this
+      # project can run -- which is what the dependency buys, and all it buys.
+      # No Axonn code calls into it.
+      #
+      # ⚠️ `runtime: false` and `only: [:dev]`. It brings `spark_meta`,
+      # `spark_lint`, `ex_tracer` and `scenario_tracer`, none of which belong in
+      # a release, and a dev tool that boots with the application is a dev tool
+      # that can take production down.
+      {:foundry, "~> 0.4.0", hex: :foundry_stack, only: [:dev], runtime: false}
     ]
   end
 
@@ -129,7 +140,7 @@ defmodule Axonn.Umbrella.MixProject do
       # invisible by the time a branch is pushed.
       #
       # `openspec.ash.sync --check` is the fifth, and it closes
-      # `TODO(SYNC_CHECK_III)`: Constitution Principle III's exclusivity clause
+      # `TODO(SYNC_CHECK_III)`: Principle III's exclusivity clause
       # -- the DSL is the source of truth for structure, prose carries only the
       # residue -- was review-enforced from 2.0.0, which the Mechanism Rule
       # rates as the weaker form. It costs an introspection pass over the
@@ -146,6 +157,16 @@ defmodule Axonn.Umbrella.MixProject do
         "deps.unlock --check-unused",
         "format --check-formatted",
         &check_frozen_corpus/1,
+        &check_openspec_changes/1,
+        &check_contract_test_location/1,
+        # Built assets against the sources they are built from. Here and not in
+        # the suite, because `apps/axonn_web/mix.exs` runs `assets.build` as a
+        # step of its `:test` alias -- a freshness assertion inside the suite
+        # grades a build it just caused and can never fail. This step runs no
+        # build, so a bundle that is behind its sources is still behind them.
+        # A stat sweep over four entry points; see the task for the oracle and
+        # for why tailwind is not in it.
+        "axonn_web.assets.stale",
         # The design-system rules, which used to be 81 tests in
         # `apps/axonn_web/test` and are now a scan over the same source. They
         # belong at commit time and not in `prepush` for the reason
@@ -155,6 +176,15 @@ defmodule Axonn.Umbrella.MixProject do
         # ⚠️ It runs its own recogniser self-test first, so a rule whose pattern
         # has rotted fails loudly instead of passing everything for ever.
         "design.lint",
+        # Doc references that no longer resolve. Here rather than in `prepush`
+        # for the reason `openspec.ash.sync` is: a citation rots in the commit
+        # that deletes the function it names, and by push time the diff that
+        # would explain it is several commits back. A sweep over every doc in
+        # the umbrella, and it grades a reference only when it is backticked,
+        # fully shaped, and in a paragraph that does not mark itself as history
+        # -- see the task's moduledoc for why each of those three is a
+        # condition.
+        "docs.refs",
         "openspec.ash.sync --check"
       ],
       # Where `test` went. `.githooks/pre-push` runs this, so the suite gates
@@ -193,13 +223,50 @@ defmodule Axonn.Umbrella.MixProject do
       # against 175s, for a new concurrency bug surface in the one place a
       # developer cannot debug it. CI gets the parallelism because a shard there
       # gets a whole runner and shares a cluster with nothing.
+      #
+      # ⚠️ RE-MEASURED 2026-09-02, and the conclusion above flipped -- not
+      # because it was wrong, but because the tier it measured grew 14x. On
+      # 2026-08-23 `:machine_global` was 83 tests in 67s against a 175s suite.
+      # It is now 136 tests in ~927s against a 1063s suite, and TEN tests are
+      # 705s of it: `Axonn.Design.Backend.{Operations,MigrationFailure,Seed,
+      # Completion,Generation}DockerTest` each materialize a Phoenix app, boot a
+      # container, migrate and compile it, at 64-77s per test. That is honest
+      # end-to-end work and none of it is waste -- but it had quietly become 87%
+      # of what a developer waits for on every push.
+      #
+      #   * `apps/axonn` less `:machine_global`: 2202 tests, 109.0s
+      #   * the `:machine_global` tier alone:      117 tests, ~251s
+      #
+      # MEASURED 2026-09-03, after `pre-bake-the-sandbox-image` moved the cold
+      # `deps.get` into an image layer: those same ten tests no longer pay
+      # 64-77s each, and the tier fell from ~941s to ~251s. It is still more
+      # than twice the rest of the app, so it stays excluded. Nothing is
+      # dropped: `.github/workflows/ci.yml`
+      # already runs `--only machine_global:true` as its own unpartitioned
+      # shard, and this exclusion is that shard's exact complement. Run them
+      # locally on purpose with `mix test --only machine_global:true` -- it
+      # needs a working Docker daemon and takes minutes, not seconds.
+      #
+      # ⚠️ The VALUE form, matching the CI shard. A bare `--exclude
+      # machine_global` matches on tag PRESENCE, so a test that ever opts out
+      # with `machine_global: false` would be excluded here AND skipped by that
+      # shard's `:true`, and would run nowhere at all.
+      #
+      # Still NOT partitioned, and still for this note's own reason. The
+      # remaining 280s is `apps/axonn` (135.6s) then `apps/axonn_web` (144.4s),
+      # and overlapping those two is the only parallelism left worth having.
+      # They no longer share a database -- `apps/axonn` runs in its own
+      # ephemeral container -- so it is the CPU that stops it: the web failures
+      # under load are load-SENSITIVE ones (`StudioPreviewCanvasTest`'s SC-010
+      # drives 36 concurrent streams and asserts a frame budget), so buying the
+      # last 45s costs exactly the flake this note already refuses to buy.
       prepush: [
         "compile --warnings-as-errors",
         "deps.unlock --check-unused",
         "format --check-formatted",
         &check_frozen_corpus/1,
         "openspec.ash.sync --check",
-        "test"
+        "test --exclude machine_global:true"
       ],
 
       # T0: the deterministic floor the agent loop gates on every iteration.
@@ -217,7 +284,23 @@ defmodule Axonn.Umbrella.MixProject do
         "compile --warnings-as-errors",
         "format --check-formatted",
         "deps.unlock --check-unused",
-        "openspec.ash.sync --check"
+        &check_openspec_changes/1,
+        "openspec.ash.sync --check",
+        # Here and NOT in `precommit`/`prepush`, which is a statement about when
+        # the record is due rather than about cost -- `mutants.check` reads
+        # `tasks.md` and nothing else, so it is a file read either way. A
+        # fault-injection record is due at the moment a box is ticked, and most
+        # commits tick nothing: in `precommit` the check would run hundreds of
+        # times against an unchanged answer. `verify` is the loop's per-
+        # iteration gate, which is exactly where a task transitions to done.
+        "mutants.check",
+        # Cheap and adjacent: no mutation, no test run, just a refusal to carry a
+        # target list naming something that is no longer there. It belongs beside
+        # `mutants.check` because both answer "is the fault-injection mechanism
+        # still pointed at anything", and a renamed module would otherwise shrink
+        # the sweep's denominator in silence -- a survivor rate that improves
+        # because a target vanished is the worst reading this gate could give.
+        "mutants.sweep --check-targets"
       ]
     ]
   end
@@ -245,7 +328,7 @@ defmodule Axonn.Umbrella.MixProject do
     end
   end
 
-  # Constitution Principle VIII keeps two spaces and never one: `openspec/specs/`
+  # Principle VIII keeps two spaces and never one: `openspec/specs/`
   # is how the system behaves, `openspec/changes/` is what someone proposes.
   # `docs/legacy/specify/` is neither -- it is the retired Spec Kit corpus, kept
   # for the audit trail. A tree that can still be edited is a second source of
@@ -264,6 +347,190 @@ defmodule Axonn.Umbrella.MixProject do
       # treats that case as a missing gate rather than an error, and this one
       # has the same shape.
       Mix.shell().info([:yellow, "#{script} not found; frozen corpus check skipped"])
+    end
+  end
+
+  # A directory under `openspec/changes/` is an active change, or it is a
+  # defect: `openspec list` reads that listing, so a directory with no
+  # `.openspec.yaml` behind it reports as work in flight that nobody proposed.
+  # Every planning session after that one is reading a phantom.
+  #
+  # ⚠️ Here rather than only in the suite, and the reason is that a stray is
+  # UNTRACKED. `AxonnWeb.OpenspecArchiveDisciplineTest` asserts the same thing
+  # and says more about why, but it runs in `prepush` and in CI -- and CI works
+  # from a fresh checkout, where a stray cannot exist by construction. The one
+  # environment that can hold one is a developer's own tree, which is also the
+  # only one this check runs in. MEASURED 2026-09-03: two of them
+  # (`studio-visual-language`, `studio-chat-first-surface`) sat in a worktree
+  # for days, misreporting as active, and surfaced only when someone ran the
+  # whole web suite.
+  #
+  # Costs one `File.ls!` and one `File.exists?` per entry, so it belongs beside
+  # `check_frozen_corpus/1` at commit time rather than in `prepush`: the
+  # directory appears during a run, and by push time nothing in the diff
+  # explains where it came from.
+  defp check_openspec_changes(_args) do
+    changes = "openspec/changes"
+
+    strays =
+      case File.ls(changes) do
+        # Not every checkout has a planning tree, and one that does not is not
+        # a failing gate -- the same tolerance `check_frozen_corpus/1` extends
+        # to a source tarball.
+        {:error, _} ->
+          []
+
+        {:ok, entries} ->
+          entries
+          |> Enum.reject(&(&1 == "archive"))
+          |> Enum.filter(&stray?(changes, &1))
+          |> Enum.sort()
+      end
+
+    if strays != [], do: Mix.raise(strays_message(changes, strays))
+  end
+
+  # A contract test that a change's implementing agent could edit is a grader
+  # the graded party owns. `openspec.ash.verify`'s `scenario_file/2` already
+  # confines a scenario's `test:` path to
+  # `openspec/changes/<change>/contract/` for exactly that reason -- but it
+  # only says so at grading time, by refusing to grade (exit 3), long after
+  # the agent that misfiled the test has finished and gone.
+  #
+  # MEASURED 2026-09-04: three separate lanes independently wrote their
+  # contract tests to `apps/axonn/test/contract/`, and each was caught only by
+  # a human reading that lane's output. The oracle is the wrong place to learn
+  # this, because by then the diff that explains it is someone else's. Here it
+  # fails in the commit that writes the file, in the lane that wrote it.
+  #
+  # This checks LOCATION only. Whether a scenario's test exists, carries its
+  # `@moduletag scenario:` and passes stays the oracle's question -- that needs
+  # a compiled tree and a test run, which is not what a per-commit gate is.
+  # ⚠️ The eight below are the ones that already existed when this check was
+  # written, and the list is a RATCHET: it may only ever shrink. It is here
+  # rather than absent because the alternative was a gate that is red for
+  # everyone on the day it lands, over files belonging to changes that are
+  # still in flight -- and a gate whose first act is to block unrelated work is
+  # one people learn to pass with `--no-verify`.
+  #
+  # Seven belong to `move-what-is-not-the-cli-out-of-the-cli` and one to the
+  # change that wrote `design_with_no_tokens_is_noted_not_refused_test.exs`.
+  # Each is that change's to move, under the standing rule that a failure
+  # outside a change's scope is reported rather than fixed by whoever finds it.
+  # Deleting a line here is the only permitted edit. NEVER add one to make a
+  # commit pass: a new entry is the exact regression this check exists to
+  # catch, and the file it names has handed an agent its own grader back.
+  @tolerated_contract_tests [
+    "apps/axonn/test/contract/both_ports_read_the_same_event_stream_test.exs",
+    "apps/axonn/test/contract/design_with_no_tokens_is_noted_not_refused_test.exs",
+    "apps/axonn/test/contract/dropping_a_kind_is_not_a_silent_edit_test.exs",
+    "apps/axonn/test/contract/funding_and_usage_records_do_not_move_test.exs",
+    "apps/axonn/test/contract/only_the_driver_names_the_adapter_test.exs",
+    "apps/axonn/test/contract/the_guarantee_ledger_stays_total_test.exs",
+    "apps/axonn/test/contract/the_no_output_bound_has_one_source_test.exs",
+    "apps/axonn/test/contract/the_old_deadline_key_still_wins_and_says_so_test.exs"
+  ]
+
+  defp check_contract_test_location(_args) do
+    present =
+      "apps/*/test/contract/**/*_test.exs"
+      |> Path.wildcard()
+      |> Enum.sort()
+
+    misfiled = present -- @tolerated_contract_tests
+
+    # The ratchet's other half, and the reason it cannot quietly stop biting: a
+    # tolerated entry that no longer names a file has been fixed, and leaving
+    # it listed would silently re-tolerate a file of that name reappearing.
+    stale = @tolerated_contract_tests -- present
+
+    cond do
+      misfiled != [] -> Mix.raise(misfiled_contract_tests_message(misfiled))
+      stale != [] -> Mix.raise(stale_tolerations_message(stale))
+      true -> :ok
+    end
+  end
+
+  defp stale_tolerations_message(stale) do
+    """
+    #{length(stale)} entry/entries in @tolerated_contract_tests (mix.exs) name a file
+    that is no longer there, so the ratchet is holding a slot open for nothing:
+
+        #{Enum.join(stale, "\n    ")}
+
+    Delete those lines. That is the ratchet tightening, which is the only
+    direction it moves.
+    """
+  end
+
+  defp misfiled_contract_tests_message(misfiled) do
+    headline =
+      case misfiled do
+        [_] -> "1 contract test sits where the change it grades could edit it:"
+        many -> "#{length(many)} contract tests sit where the changes they grade could edit them:"
+      end
+
+    """
+    #{headline}
+
+        #{Enum.join(misfiled, "\n    ")}
+
+    Move each one to `openspec/changes/<change-id>/contract/`, which is the
+    only path `openspec.ash.verify` will resolve a scenario's `test:` against,
+    and which is read-only to that change's implementing agent:
+
+        git mv apps/<app>/test/contract/<file> openspec/changes/<change>/contract/<file>
+
+    Then rename the module `Axonn.Contract.X` -> `Contract.X` and give it the
+    `@moduletag scenario: "<full scenario id>"` line the oracle selects on --
+    a scenario with no verdict is `ungradeable`, which takes the whole change
+    to exit 3 rather than to a failure you can read.
+
+    If a test under `test/contract/` is NOT a scenario's grader, it is in the
+    wrong directory for a second reason: name it for what it checks and move
+    it beside the code it covers.
+    """
+  end
+
+  defp stray?(changes, entry) do
+    dir = Path.join(changes, entry)
+    File.dir?(dir) and not File.exists?(Path.join(dir, ".openspec.yaml"))
+  end
+
+  defp strays_message(changes, strays) do
+    headline =
+      case strays do
+        [_] ->
+          "1 directory under #{changes}/ holds no .openspec.yaml, so `openspec list`\nreports it as an active change with nothing behind it:"
+
+        many ->
+          "#{length(many)} directories under #{changes}/ hold no .openspec.yaml, so `openspec list`\nreports them as active changes with nothing behind them:"
+      end
+
+    """
+    #{headline}
+
+        #{Enum.map_join(strays, "\n    ", &describe_stray(changes, &1))}
+
+    A directory holding nothing but screenshots is a test artifact: a browser
+    test wrote a picture into a change by a constant path after that change was
+    archived, and `File.mkdir_p!/1` recreated it. Delete it, and resolve the
+    destination with `AxonnWeb.TestSupport.ChangeArtifacts.change_dir/1` in
+    whichever test wrote it.
+
+    A directory holding anything else is a change someone started and did not
+    finish. Look before deleting it -- `openspec new change` writes the
+    `.openspec.yaml` that would make it real.
+    """
+  end
+
+  defp describe_stray(changes, stray) do
+    contents = changes |> Path.join(stray) |> File.ls!() |> Enum.sort()
+
+    case contents do
+      ["screenshots"] -> "#{stray}/ (screenshots only -- rm -rf #{changes}/#{stray})"
+      [] -> "#{stray}/ (empty -- rmdir #{changes}/#{stray})"
+      _ -> "#{stray}/ (holds #{Enum.join(contents, ", ")})"
     end
   end
 

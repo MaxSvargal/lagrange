@@ -237,7 +237,7 @@ artifacts:
       proposing new code, search for existing packages, mix tasks and modules
       that already do the job, and record what you found and why you did or did
       not adopt each. A reuse record naming zero candidates fails the
-      Constitution Check; it reads as "I did not look".
+      invariant check; it reads as "I did not look".
     requires:
       - proposal
       - contract

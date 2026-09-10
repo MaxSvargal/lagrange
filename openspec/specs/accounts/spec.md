@@ -1,0 +1,591 @@
+# accounts Specification
+
+## Purpose
+Who a person is, which organizations they belong to, and how they come to
+belong — identity, membership, invitation, and the append-only record of what
+happened to an account. The structure lives in `Axonn.Accounts` and is derived
+by `mix openspec.ash.sync`; this prose carries only what the DSL cannot say.
+
+## Requirements
+
+<!-- Deliberately empty. This capability was seeded by
+     `seed-every-capability-spec` so that `mix openspec.ash.sync --check`
+     grades it, not because a requirement was waiting to be written. Prose here
+     carries only what the DSL cannot express; anything restating a declared
+     attribute, constraint, identity, action, policy or state is a defect under
+     Principle III rather than coverage. Requirements arrive with the changes
+     that need them. -->
+
+### Requirement: `accounts/FR-001` — a member sees their organization's members, and admitting them to that does not admit them to anything else
+
+A member of an organization SHALL be able to read the grants referencing that
+organization. Someone who is not a member SHALL learn nothing from the same
+request — not the organization's size, not whether it exists, and not whether
+any particular person belongs to it.
+
+Admitting members to this question MUST NOT admit anyone to any other read of
+the same records. Every read that is authorized today MUST remain authorized to
+exactly the actors it is authorized to today.
+
+⚠️ **This is a widening, and the narrow version already had a reason.**
+`Axonn.Accounts.Membership`'s moduledoc records that its read policy is what
+stops `read :for_tenant` — which exists for offboarding, not for people —
+becoming a member roster, and that no create or destroy policy was written
+because "writing a permissive policy now, ahead of the action it is meant to
+authorize, would be guessing at a check nothing performs". The check now exists.
+The widening is therefore scoped to the question that needed it and to nothing
+else, which is what the second scenario asserts.
+
+Every member of an organization is admitted equally. There is no role, and this
+requirement MUST NOT be read as establishing one.
+
+#### Scenario: a member reads the roster {#accounts/FR-001/S1}
+- **WHEN** a member of an organization asks for that organization's members
+- **THEN** every grant referencing the organization is returned
+
+#### Scenario: the widening reaches one question only {#accounts/FR-001/S2}
+- **WHEN** someone who is not a member of the organization asks the same
+  question, or asks it with no actor at all
+- **THEN** they learn nothing about the organization
+- **AND** every other read of these records admits exactly the actors it
+  admitted before this change, which MUST be asserted rather than assumed
+
+### Requirement: `accounts/FR-002` — a membership is ended by a member of the same organization, and the ending is recorded
+
+A member of an organization SHALL be able to withdraw a grant referencing that
+organization. Anyone who is not a member of *that* organization SHALL be
+refused, including a member of a different one.
+
+The withdrawal MUST leave a durable record of who withdrew it, from which
+organization, and when — including when the withdrawal removes the last trace of
+the grant itself. `017/FR-017` is the standing requirement; what is new is that
+a person rather than the offboarding path is now performing the act.
+
+The organization a withdrawal concerns MUST NOT be recovered from the withdrawn
+row. A hard destroy carries no attributes and no parameters, so anything read
+back from the row is read back from a row that no longer exists.
+
+#### Scenario: a member withdraws another member's grant {#accounts/FR-002/S1}
+- **WHEN** a member of an organization withdraws a grant referencing it
+- **THEN** the grant is gone
+- **AND** an audit record identifies who withdrew it, which organization it
+  concerned, and when
+
+#### Scenario: a member of another organization is refused {#accounts/FR-002/S2}
+- **WHEN** a member of a different organization attempts the same withdrawal
+- **THEN** it is refused and the grant remains
+
+### Requirement: `accounts/FR-003` — the acts recorded against one organization are readable by its members, one organization at a time
+
+A member of an organization SHALL be able to read the identity acts recorded
+against that organization — memberships granted and withdrawn, invitations
+issued and accepted — most recent first. The read SHALL return the acts of that
+organization and of no other.
+
+The organization an act concerns is not a column on the log; it is written into
+the recorded event's metadata when the act happens, because a hard destroy
+carries nothing else that could identify it. A read scoped by anything derived
+from the subject row is therefore wrong for exactly the acts that matter most,
+and MUST NOT be used.
+
+An act whose subject has since been destroyed MUST still be returned. That is
+the whole reason the log exists rather than a version table.
+
+#### Scenario: a member reads the organization's acts {#accounts/FR-003/S1}
+- **WHEN** a member asks for their organization's recorded acts
+- **THEN** the acts are returned most recent first
+
+#### Scenario: one organization's acts, including ended ones {#accounts/FR-003/S2}
+- **WHEN** acts have been recorded against two organizations, and one of the
+  subjects in each has since been withdrawn
+- **THEN** the read returns every act of the asked-for organization, the
+  withdrawals included
+- **AND** returns nothing recorded against the other organization
+
+### Requirement: `accounts/FR-004` — an invitation an organization issued is visible to that organization
+
+A member SHALL be able to see the invitations outstanding for their
+organization, whoever issued them, so that two members do not invite the same
+person twice and an unanswered invitation is visible to someone who can act on
+it.
+
+Today an invitation is readable only by the address it names or the member who
+issued it. That is correct for the acceptance path and insufficient for a
+roster: an invitation issued by a member who has since left is otherwise visible
+to nobody.
+
+An invitation's existence MUST NOT be disclosed to anyone outside the
+organization it was issued for.
+
+#### Scenario: a member sees an invitation another member issued {#accounts/FR-004/S1}
+- **WHEN** one member issues an invitation and a second member of the same
+  organization asks what is outstanding
+- **THEN** the invitation is listed
+
+#### Scenario: outside the organization, nothing {#accounts/FR-004/S2}
+- **WHEN** someone who is not a member of the organization asks the same
+  question
+- **THEN** nothing is returned, and the invited address is not disclosed
+
+### Requirement: `accounts/FR-005` — a member may put a name to the other members, and to nothing else
+
+A member of an organization SHALL be able to read the accounts behind the grants
+referencing that organization. Someone who is not a member of that organization
+SHALL learn nothing from the same request.
+
+⚠️ **This requirement is the accepted half of a trade**, recorded in SCR-001 and
+decided by the owner rather than by the implementer. `accounts/FR-001` gives a
+member the organization's grants; a grant carries a `user_id` and nothing else a
+person recognises, and `Axonn.Accounts.User`'s read policy admits an account to
+itself alone — so the roster it authorises cannot say who is on it. Closing that
+gap means a member can read a fellow member's email address. The narrower
+alternatives were considered and rejected in the SCR: an anonymous roster cannot
+answer "did I already invite this person", and reconstructing identities from
+the invitation trail discloses the same address by a longer route while missing
+every member who did not arrive by invitation.
+
+`Axonn.Accounts.User` is the resource authentication itself reads. Admitting
+members to this question MUST NOT admit anyone to any other read of it — not to
+the subject lookup performed on every request, not to the email lookup, and not
+to sign-in. This is asserted directly rather than argued, because a widening
+here is a widening of the account store.
+
+Nothing beyond what identifies a person on a roster is disclosed by satisfying
+this requirement. Credentials, tokens and confirmation state are not part of the
+answer and MUST NOT become part of it.
+
+#### Scenario: a member names the other members {#accounts/FR-005/S1}
+- **WHEN** a member of an organization asks for the accounts belonging to that
+  organization
+- **THEN** every member of it is returned, identified
+- **AND** someone who is not a member of it, and a request with no actor at all,
+  are told nothing — neither the members nor whether the organization exists
+
+#### Scenario: authentication is widened by nothing {#accounts/FR-005/S2}
+- **WHEN** the reads authentication depends on are performed after this change
+- **THEN** each admits exactly the actors it admitted before it, which MUST be
+  asserted against the actual actions rather than assumed from the placement of
+  a policy
+
+## Declared contract
+
+Generated from the Ash DSL. Never hand-edited — change the resource and run
+`mix openspec.ash.sync`.
+
+<!-- ash-derived:start domain=Axonn.Accounts -->
+
+_Generated by `mix openspec.ash.sync` from the Ash DSL. Do not edit._
+
+**Domain:** `Axonn.Accounts`
+
+### `Axonn.Accounts.Event`
+
+**Multitenancy:** none declared. Isolation for this resource is by placement or policy, not by strategy -- see the resource moduledoc for which, and why.
+
+#### Attributes
+
+| Name | Type | Nullable | Public | Default |
+|---|---|---|---|---|
+| `action` | `Atom` | no | no | -- |
+| `action_type` | `Atom` | no | no | -- |
+| `actor_user_id` | `UUID` | yes | no | -- |
+| `changed_attributes` | `Map` | no | no | `%{}` |
+| `data` | `Map` | no | no | `%{}` |
+| `id` | `UUIDv7` | no | no | _opaque (function)_ |
+| `metadata` | `Map` | no | no | `%{}` |
+| `occurred_at` | `UtcDatetimeUsec` | no | no | _opaque (function)_ |
+| `record_id` | `UUID` | no | no | -- |
+| `resource` | `Atom` | no | no | -- |
+| `version` | `Integer` | no | no | `1` |
+
+#### Actions
+
+- **`replay`** (`action`) -- **escape hatch:** generic (`AshEvents.EventLog.Actions.Replay`)
+  - arg `last_event_id`: `UUIDv7`, nullable yes
+  - arg `point_in_time`: `UtcDatetimeUsec`, nullable yes
+- **`create`** (`create`)
+- **`for_tenant`** (`read`)
+  - Every recorded act concerning one organization, newest first.
+  - arg `tenant_id`: `UUID`, nullable no
+  - filter `fragment("? ->> 'tenant_id'",  metadata) == type({:_arg, :tenant_id},  :string)`
+  - prepare build(options: `[sort: [occurred_at: :desc, id: :desc]]`)
+- **`read`** (`read`, primary)
+
+#### Policies
+
+```
+When:
+  actor.platform_admin? == true
+Then:
+  authorize_if: always true
+  
+When:
+  action == :for_tenant
+Then:
+  authorize_if: actor is a member of the organization the request names
+```
+
+### `Axonn.Accounts.Invitation`
+
+**Multitenancy:** none declared. Isolation for this resource is by placement or policy, not by strategy -- see the resource moduledoc for which, and why.
+
+#### Attributes
+
+| Name | Type | Nullable | Public | Default |
+|---|---|---|---|---|
+| `accepted_at` | `UtcDatetimeUsec` | yes | yes | -- |
+| `email` | `CiString` | no | yes | -- |
+| `expires_at` | `UtcDatetimeUsec` | no | yes | _opaque (function)_ |
+| `id` | `UUID` | no | yes | _opaque (function)_ |
+| `inserted_at` | `UtcDatetimeUsec` | no | no | _opaque (function)_ |
+| `invited_by_id` | `UUID` | yes | yes | -- |
+| `tenant_id` | `UUID` | no | yes | -- |
+
+#### Relationships
+
+- `invited_by` (`belongs_to`) -> `Axonn.Accounts.User`
+
+#### Actions
+
+- **`invite`** (`create`) -- **escape hatch:** manual
+  - Invites an email address to one organization (FR-012).
+  - change `AshEvents.Events.Changes.StoreChangesetParams`
+  - change `AshEvents.Events.Changes.ApplyReplayPrimaryKey`
+  - change `AshEvents.Events.ReplayChangeWrapper`(change: `%Ash.Resource.Change{change: {Axonn.Accounts.Invitation.Changes.AttributeIssueToActor, []}, on: nil, only_when_valid?: false, description: nil, always_atomic?: false, where: [], __spark_metadata__: :_elided}`)
+  - change `AshEvents.Events.ReplayChangeWrapper`(change: `%Ash.Resource.Change{change: {Axonn.Accounts.Invitation.Changes.RecordAuditSubject, []}, on: nil, only_when_valid?: false, description: nil, always_atomic?: false, where: [], __spark_metadata__: :_elided}`)
+  - change `AshEvents.Events.ReplayChangeWrapper`(change: `%Ash.Resource.Change{change: {Axonn.Accounts.Invitation.Changes.SendInvitation, []}, on: nil, only_when_valid?: false, description: nil, always_atomic?: false, where: [], __spark_metadata__: :_elided}`)
+  - change `AshEvents.Events.Changes.ApplyChangedAttributes`(replay_config: `[]`)
+- **`pending_for_email`** (`read`)
+  - Unaccepted, unexpired invitations addressed to one address.
+  - arg `email`: `CiString`, nullable no
+  - filter `(email == {:_arg, :email}) and is_nil(accepted_at) and (expires_at > now())`
+  - prepare build(options: `[sort: [inserted_at: :asc]]`)
+- **`pending_for_tenant`** (`read`)
+  - Unaccepted, unexpired invitations issued for one organization.
+  - arg `tenant_id`: `UUID`, nullable no
+  - filter `(tenant_id == {:_arg, :tenant_id}) and is_nil(accepted_at) and (expires_at > now())`
+  - prepare build(options: `[sort: [inserted_at: :asc]]`)
+- **`read`** (`read`, primary)
+- **`accept`** (`update`) -- **escape hatch:** manual
+  - Accepts an invitation, granting the actor membership (FR-013, FR-014).
+  - change `AshEvents.Events.Changes.StoreChangesetParams`
+  - change `AshEvents.Events.Changes.ApplyReplayPrimaryKey`
+  - change `AshEvents.Events.ReplayValidationWrapper`(message: `nil`, validation: `%Ash.Resource.Validation{validation: {Axonn.Accounts.Invitation.Validations.Acceptable, []}, module: Axonn.Accounts.Invitation.Validations.Acceptable, opts: [], only_when_valid?: false, description: nil, message: nil, before_action?: false, always_atomic?: false, where: [], on: [], __spark_metadata__: :_elided}`)
+  - change `AshEvents.Events.ReplayChangeWrapper`(change: `%Ash.Resource.Change{change: {Axonn.Accounts.Invitation.Changes.ArbitrateSingleUse, []}, on: nil, only_when_valid?: false, description: nil, always_atomic?: false, where: [], __spark_metadata__: :_elided}`)
+  - change `AshEvents.Events.ReplayChangeWrapper`(change: `%Ash.Resource.Change{change: {Ash.Resource.Change.SetAttribute, [value: &DateTime.utc_now/0, attribute: :accepted_at]}, on: nil, only_when_valid?: false, description: nil, always_atomic?: false, where: [], __spark_metadata__: :_elided}`)
+  - change `AshEvents.Events.ReplayChangeWrapper`(change: `%Ash.Resource.Change{change: {Axonn.Accounts.Invitation.Changes.RecordAuditSubject, []}, on: nil, only_when_valid?: false, description: nil, always_atomic?: false, where: [], __spark_metadata__: :_elided}`)
+  - change `AshEvents.Events.ReplayChangeWrapper`(change: `%Ash.Resource.Change{change: {Axonn.Accounts.Invitation.Changes.GrantMembership, []}, on: nil, only_when_valid?: false, description: nil, always_atomic?: false, where: [], __spark_metadata__: :_elided}`)
+  - change `AshEvents.Events.Changes.ApplyChangedAttributes`(replay_config: `[]`)
+
+#### Policies
+
+```
+When:
+  actor.platform_admin? == true
+Then:
+  authorize_if: always true
+  
+When:
+  action == :pending_for_tenant
+Then:
+  authorize_if: actor is a member of the organization the request names
+  
+When:
+  action.type == :read
+Then:
+  authorize_if: email == {:_actor, :email}
+  authorize_if: not is_nil(invited_by_id) and (invited_by_id == {:_actor, :id})
+  
+When:
+  action == :invite
+Then:
+  authorize_if: actor is a member of the organization the request names
+  
+When:
+  action == :accept
+Then:
+  authorize_if: email == {:_actor, :email}
+```
+
+### `Axonn.Accounts.Membership`
+
+**Multitenancy:** none declared. Isolation for this resource is by placement or policy, not by strategy -- see the resource moduledoc for which, and why.
+
+#### Attributes
+
+| Name | Type | Nullable | Public | Default |
+|---|---|---|---|---|
+| `granted_at` | `UtcDatetimeUsec` | no | yes | _opaque (function)_ |
+| `granted_by_id` | `UUID` | yes | yes | -- |
+| `id` | `UUID` | no | yes | _opaque (function)_ |
+| `tenant_id` | `UUID` | no | yes | -- |
+| `user_id` | `UUID` | no | yes | -- |
+
+#### Identities
+
+- `unique_user_tenant`: `user_id`, `tenant_id`
+
+#### Relationships
+
+- `granted_by` (`belongs_to`) -> `Axonn.Accounts.User`
+- `user` (`belongs_to`) -> `Axonn.Accounts.User`
+
+#### Actions
+
+- **`grant`** (`create`) -- **escape hatch:** manual
+  - Grants a user membership in an organization.
+  - change `AshEvents.Events.Changes.StoreChangesetParams`
+  - change `AshEvents.Events.Changes.ApplyReplayPrimaryKey`
+  - change `AshEvents.Events.ReplayChangeWrapper`(change: `%Ash.Resource.Change{change: {Axonn.Accounts.Membership.Changes.AttributeGrantToActor, []}, on: nil, only_when_valid?: false, description: nil, always_atomic?: false, where: [], __spark_metadata__: :_elided}`)
+  - change `AshEvents.Events.ReplayChangeWrapper`(change: `%Ash.Resource.Change{change: {Axonn.Accounts.Membership.Changes.RecordAuditSubject, []}, on: nil, only_when_valid?: false, description: nil, always_atomic?: false, where: [], __spark_metadata__: :_elided}`)
+  - change `AshEvents.Events.ReplayChangeWrapper`(change: `%Ash.Resource.Change{change: {Axonn.Accounts.Membership.Changes.BroadcastMembershipChange, [message: :membership_granted]}, on: nil, only_when_valid?: false, description: nil, always_atomic?: false, where: [], __spark_metadata__: :_elided}`)
+  - change `AshEvents.Events.Changes.ApplyChangedAttributes`(replay_config: `[]`)
+- **`withdraw`** (`destroy`) -- **escape hatch:** manual
+  - Ends a grant. Emits the audit event that names the organization it ended in.
+  - change `AshEvents.Events.Changes.StoreChangesetParams`
+  - change `AshEvents.Events.Changes.ApplyReplayPrimaryKey`
+  - change `AshEvents.Events.ReplayChangeWrapper`(change: `%Ash.Resource.Change{change: {Axonn.Accounts.Membership.Changes.RecordAuditSubject, []}, on: nil, only_when_valid?: false, description: nil, always_atomic?: false, where: [], __spark_metadata__: :_elided}`)
+  - change `AshEvents.Events.ReplayChangeWrapper`(change: `%Ash.Resource.Change{change: {Axonn.Accounts.Membership.Changes.BroadcastMembershipChange, [message: :membership_withdrawn]}, on: nil, only_when_valid?: false, description: nil, always_atomic?: false, where: [], __spark_metadata__: :_elided}`)
+  - change `AshEvents.Events.Changes.ApplyChangedAttributes`(replay_config: `[]`)
+- **`for_tenant`** (`read`)
+  - Every grant referencing one organization.
+  - arg `tenant_id`: `UUID`, nullable no
+  - filter `tenant_id == {:_arg, :tenant_id}`
+  - prepare build(options: `[sort: [granted_at: :asc]]`)
+- **`for_user`** (`read`)
+  - Every organization one user is a member of.
+  - arg `user_id`: `UUID`, nullable no
+  - filter `user_id == {:_arg, :user_id}`
+  - prepare build(options: `[sort: [granted_at: :asc]]`)
+- **`for_user_in_tenant`** (`read`)
+  - The one membership binding a user to an organization, if it exists.
+  - arg `tenant_id`: `UUID`, nullable no
+  - arg `user_id`: `UUID`, nullable no
+  - filter `(user_id == {:_arg, :user_id}) and (tenant_id == {:_arg, :tenant_id})`
+- **`read`** (`read`, primary)
+- **`roster_for_tenant`** (`read`)
+  - Every grant referencing one organization, read by a member of it.
+  - arg `tenant_id`: `UUID`, nullable no
+  - filter `tenant_id == {:_arg, :tenant_id}`
+  - prepare build(options: `[sort: [granted_at: :asc]]`)
+- **`ash_events_replay_grant_update`** (`update`)
+  - Auto-generated update action for replaying grant upsert events
+
+#### Policies
+
+```
+When:
+  actor.platform_admin? == true
+Then:
+  authorize_if: always true
+  
+When:
+  action == :roster_for_tenant
+Then:
+  authorize_if: actor is a member of the organization the request names
+  
+When:
+  action.type == :read
+Then:
+  authorize_if: user_id == {:_actor, :id}
+  
+When:
+  action == :withdraw
+Then:
+  authorize_if: actor is a member of the organization this membership belongs to
+```
+
+### `Axonn.Accounts.Token`
+
+**Multitenancy:** none declared. Isolation for this resource is by placement or policy, not by strategy -- see the resource moduledoc for which, and why.
+
+#### Attributes
+
+| Name | Type | Nullable | Public | Default |
+|---|---|---|---|---|
+| `created_at` | `UtcDatetimeUsec` | no | no | _opaque (function)_ |
+| `expires_at` | `UtcDatetime` | no | yes | -- |
+| `extra_data` | `Map` | yes | yes | -- |
+| `jti` | `String` | no | yes | -- |
+| `purpose` | `String` | no | yes | -- |
+| `subject` | `String` | no | yes | -- |
+| `updated_at` | `UtcDatetimeUsec` | no | no | _opaque (function)_ |
+
+#### Actions
+
+- **`revoked?`** (`action`) -- **escape hatch:** generic (`AshAuthentication.TokenResource.IsRevoked`)
+  - Returns true if a revocation token is found for the provided token
+  - arg `jti`: `String`, nullable yes
+  - arg `token`: `String`, nullable yes
+- **`revoke_jti`** (`create`)
+  - Revoke a token by JTI. Creates a revocation token corresponding to the provided jti.
+  - arg `jti`: `String`, nullable no
+  - arg `subject`: `String`, nullable no
+  - change `AshAuthentication.TokenResource.RevokeJtiChange`
+- **`revoke_token`** (`create`)
+  - Revoke a token. Creates a revocation token corresponding to the provided token.
+  - arg `token`: `String`, nullable no
+  - change `AshAuthentication.TokenResource.RevokeTokenChange`
+- **`store_confirmation_changes`** (`create`)
+  - arg `token`: `String`, nullable no
+  - change `AshAuthentication.TokenResource.StoreConfirmationChangesChange`
+- **`store_token`** (`create`)
+  - Stores a token used for the provided purpose.
+  - arg `token`: `String`, nullable no
+  - change `AshAuthentication.TokenResource.StoreTokenChange`
+- **`expunge_expired`** (`destroy`)
+  - Deletes expired tokens.
+  - change filter(filter: `expires_at < now()`)
+- **`expired`** (`read`)
+  - Look up all expired tokens.
+  - filter `expires_at < now()`
+- **`get_confirmation_changes`** (`read`)
+  - arg `jti`: `String`, nullable no
+  - prepare `AshAuthentication.TokenResource.GetConfirmationChangesPreparation`
+- **`get_token`** (`read`)
+  - Look up a token by JTI or token, and an optional purpose.
+  - arg `jti`: `String`, nullable yes
+  - arg `purpose`: `String`, nullable yes
+  - arg `token`: `String`, nullable yes
+  - prepare `AshAuthentication.TokenResource.GetTokenPreparation`
+- **`read`** (`read`, primary)
+- **`read_expired`** (`read`)
+  - filter `expires_at < now()`
+- **`revoke_all_stored_for_subject`** (`update`)
+  - Revokes all stored tokens for a specific subject.
+  - arg `subject`: `String`, nullable no
+  - change `AshAuthentication.TokenResource.RevokeAllStoredForSubjectChange`
+
+#### Policies
+
+```
+When:
+  AshAuthentication is performing this interaction
+Then:
+  authorize_if: always true
+```
+
+### `Axonn.Accounts.User`
+
+**Multitenancy:** none declared. Isolation for this resource is by placement or policy, not by strategy -- see the resource moduledoc for which, and why.
+
+#### Attributes
+
+| Name | Type | Nullable | Public | Default |
+|---|---|---|---|---|
+| `confirmed_at` | `UtcDatetimeUsec` | yes | no | -- |
+| `email` | `CiString` | no | yes | -- |
+| `hashed_password` | `String` | no | no | -- |
+| `id` | `UUID` | no | yes | _opaque (function)_ |
+
+#### Identities
+
+- `unique_email`: `email`
+
+#### Relationships
+
+- `memberships` (`has_many`) -> `Axonn.Accounts.Membership`
+
+#### Actions
+
+- **`log_out_everywhere`** (`action`) -- **escape hatch:** generic (`AshAuthentication.AddOn.LogOutEverywhere.Action`)
+  - arg `user`: `Struct`, nullable no
+- **`request_password_reset_token`** (`action`) -- **escape hatch:** generic (`AshAuthentication.Strategy.Password.RequestPasswordReset`)
+  - Send password reset instructions to a user if they exist.
+  - arg `email`: `CiString`, nullable no
+- **`establish_local_identity`** (`create`)
+  - Create the single local user of a self-contained deployment.
+  - arg `email`: `CiString`, nullable no
+  - arg `password`: `String`, nullable no
+  - change set_attribute(attribute: `:email`, value: arg(email))
+  - change `AshAuthentication.Strategy.Password.HashPasswordChange`(strategy_name: `:password`)
+- **`register_with_password`** (`create`)
+  - Register a new user with a email and password.
+  - arg `email`: `CiString`, nullable no
+  - arg `password`: `String`, nullable no
+  - arg `password_confirmation`: `String`, nullable no
+  - change set_attribute(attribute: `:email`, value: arg(email))
+  - change `AshAuthentication.Strategy.Password.HashPasswordChange`
+  - change `AshAuthentication.GenerateTokenChange`
+  - validate `AshAuthentication.Strategy.Password.PasswordConfirmationValidation`
+- **`for_shared_organization`** (`read`)
+  - The accounts holding a grant in one organization.
+  - arg `tenant_id`: `UUID`, nullable no
+  - filter `exists(memberships, tenant_id == {:_arg, :tenant_id})`
+  - prepare build(options: `[sort: [email: :asc]]`)
+- **`get_by_email`** (`read`)
+  - Looks up a user by their email
+  - arg `email`: `CiString`, nullable no
+  - filter `{:_ref, [], :email} == {:_arg, :email}`
+- **`get_by_subject`** (`read`)
+  - Get a user by the subject claim in a JWT
+  - arg `subject`: `String`, nullable no
+  - prepare `AshAuthentication.Preparations.FilterBySubject`
+- **`read`** (`read`, primary)
+- **`sign_in_with_password`** (`read`)
+  - Attempt to sign in using a email and password.
+  - arg `email`: `CiString`, nullable no
+  - arg `password`: `String`, nullable no
+  - prepare `AshAuthentication.Strategy.Password.SignInPreparation`
+- **`sign_in_with_remember_me`** (`read`)
+  - Attempt to sign in using a remember me token.
+  - arg `token`: `String`, nullable no
+  - prepare `AshAuthentication.Strategy.RememberMe.SignInPreparation`
+- **`sign_in_with_token`** (`read`)
+  - Attempt to sign in using a short-lived sign in token.
+  - arg `token`: `String`, nullable no
+  - prepare `AshAuthentication.Strategy.Password.SignInWithTokenPreparation`
+- **`change_password`** (`update`)
+  - Replaces a signed-in account's password, proving possession of the old one first. Accepts no attribute: the current password, the new one and its confirmation are all arguments, the confirmation must match, the current password is checked against the stored hash, and only the hash of the new one is written. Mints no token — the session that called this stays the session it was. 
+  - arg `current_password`: `String`, nullable no
+  - arg `password`: `String`, nullable no
+  - arg `password_confirmation`: `String`, nullable no
+  - validate confirm(field: `:password`, confirmation: `:password_confirmation`)
+  - validate `AshAuthentication.Strategy.Password.PasswordValidation`(password_argument: `:current_password`, strategy_name: `:password`)
+  - change `AshAuthentication.Strategy.Password.HashPasswordChange`(strategy_name: `:password`)
+- **`confirm`** (`update`)
+  - arg `confirm`: `String`, nullable no
+  - change `AshAuthentication.AddOn.Confirmation.ConfirmChange`
+  - change `AshAuthentication.GenerateTokenChange`
+- **`reset_password_with_token`** (`update`)
+  - Sets a new password on the strength of a reset token instead of the old password, for the account that can no longer supply one. The token is validated first, the new password must match its confirmation, only its hash is written, and an authentication token is generated — so a successful reset also signs the account in. 
+  - arg `password`: `String`, nullable no
+  - arg `password_confirmation`: `String`, nullable no
+  - arg `reset_token`: `String`, nullable no
+  - validate `AshAuthentication.Strategy.Password.ResetTokenValidation`
+  - validate `AshAuthentication.Strategy.Password.PasswordConfirmationValidation`
+  - change `AshAuthentication.Strategy.Password.HashPasswordChange`
+  - change `AshAuthentication.GenerateTokenChange`
+
+#### Resource-level changes
+
+Applied to every action of the matching type, not to one action.
+
+- change `AshAuthentication.AddOn.Confirmation.ConfirmationHookChange`(strategy_name: `:confirm_new_user`)
+- change `AshAuthentication.AddOn.LogOutEverywhere.OnPasswordChange` when changing(field: `:hashed_password`, touching?: `true`)
+
+#### Policies
+
+```
+When:
+  AshAuthentication is performing this interaction
+Then:
+  authorize_if: always true
+  
+When:
+  actor.platform_admin? == true
+Then:
+  authorize_if: always true
+  
+When:
+  action == :for_shared_organization
+Then:
+  authorize_if: actor is a member of the organization the request names
+  
+When:
+  action.type == :read
+Then:
+  authorize_if: id == {:_actor, :id}
+```
+
+<!-- ash-derived:end -->

@@ -35,15 +35,19 @@ __pycache__/
 *.pyc
 .DS_Store
 
-# Agent-loop runtime state. `.loop/` itself is committed -- run.sh, the
-# quarantine ceiling, prompts and role settings are all reviewable inputs.
-# These two subdirectories are per-run output: ledgers grow unbounded and
-# control files are operator signals that must not survive a checkout.
+# Agent-loop runtime state. `.loop/` itself is committed -- the quarantine
+# ceiling, the allow-list and the role overlay are all reviewable inputs that
+# pawl reads out of this repository.
+#
+# `.loop/control/` is operator signals that must not survive a checkout.
+# `.loop/runs/` no longer receives anything: pawl writes evidence under the git
+# COMMON dir, so it survives the run worktrees rather than living inside one.
+# The rule stays for the ledgers an operator already has on disk.
 .loop/runs/
 .loop/control/
 
-# `test/loop_body_test.sh` builds this worktree per case and removes it in its
-# EXIT trap. An interrupted sweep leaves it behind, and an untracked worktree
+# pawl's own `test/loop_body_test.sh` builds this worktree per case and removes
+# it in its EXIT trap. An interrupted sweep leaves it behind, and an untracked worktree
 # root is then staged as a GITLINK by `add -A` -- a revision pointing at a
 # throwaway detached HEAD that no other checkout can resolve. MEASURED after a
 # sweep was killed mid-run.
@@ -59,13 +63,19 @@ __pycache__/
 .env.*
 !.env.example
 
-# The contained loop's credential, which belongs at ~/.config/axonn-loop.env and
-# not here. Listed anyway: the default path is outside every checkout, so this
-# rule only ever fires for a copy someone made inside one, which is exactly the
-# copy worth refusing. `.loop/axonn-loop.env.example` is the tracked template.
+# The contained loop's credential, which belongs at ~/.config/pawl.env and not
+# here. Listed anyway: the default path is outside every checkout, so these
+# rules only ever fire for a copy someone made inside one, which is exactly the
+# copy worth refusing. The annotated template is `templates/pawl.env.example` in
+# pawl, which is where the rotation tooling lives now.
+#
+# The axonn-loop.* names are kept beside the pawl ones because an operator who
+# set this up before the split still has files under the old name, and an
+# ignore rule that stops matching them is how one gets committed.
+pawl.env
+pawl.rotations
 axonn-loop.env
 axonn-loop.rotations
-!.loop/axonn-loop.env.example
 
 # The hook suite mktemps its derived-zone fixture inside the project, because
 # the guard is project-scoped and a fixture outside it would prove nothing.
@@ -76,23 +86,65 @@ axonn-loop.rotations
 # artifact worth reviewing, and it is committed.
 .loop/measured-egress.log
 
-# Fleet run logs (`.loop/fleet.sh`). The ledgers under `.loop/runs/` are the
-# evidence; these are the console output next to them.
+# Fleet run logs (`pawl fleet`). The ledgers pawl writes are the evidence;
+# these are the console output next to them.
 .loop/fleet/
 
-# Screenshot matrices written by `AxonnWeb.TestSupport.StudioMatrix` and by
-# `screenshot/3`. They are a change's own evidence -- the appearance matrix
-# reads its phase from `STUDIO_MATRIX_PHASE` and rewrites the whole set on
-# every run -- and this repository has never tracked a `.png`. Regenerate with
-# the command the change's tasks name rather than diffing binaries.
+# Screenshots a test run writes for the change it is evidence for. No suite
+# writes one today -- the walkthrough that did went with the appearance tests --
+# but the rule stands for the next one: name frames through
+# `AxonnWeb.TestSupport.ChangeArtifacts.frame/3` rather than joining a path of
+# your own, and see that module for the two ways a constant path went wrong. An
+# ACTIVE change's frames land beside it and are rewritten on every run, so
+# tracking them would be diffing binaries that mean nothing; regenerate with the
+# command the change's tasks name.
+#
+# `apps/*/screenshots/` is where an ARCHIVED change's frames go instead, and
+# that is the whole reason the third line is here.
+#
+# ⚠️ This is not a rule against tracking a `.png`. MEASURED 2026-09-03: 126
+# are tracked and every one of them is an archived column under
+# `openspec/changes/archive/*/screenshots/` -- committed on the day their
+# change was archived, one of them cited from
+# `apps/axonn_web/lib/axonn_web/components/studio/canvas_item.ex` as the
+# measurement behind a design decision, and frozen from that point. The
+# ignore rule below covers the path a NEW run would write to; it does not
+# untrack what is already committed there, which is what keeps the
+# after-column a record rather than a rerun. An earlier version of this
+# comment claimed the repository "has never tracked a `.png`", which was
+# false when written.
 openspec/changes/*/screenshots/
 openspec/changes/archive/*/screenshots/
 apps/*/screenshots/
 
-# Agent worktrees. `.loop/run.sh` puts one per change here, and they hold a
+# Agent worktrees. `pawl run` puts one per change here, and they hold a
 # full checkout each -- MEASURED 2026-09-01 at 11G across fourteen of them.
 # This lived in `.git/info/exclude`, which is per-clone, so a fresh clone got
 # no protection and the first recursive search paid for all of it. Ripgrep and
 # `git grep` honour this file; plain `grep -r` does not, which is why the
 # guidance is to search with `git grep`.
 **/.claude/worktrees/
+
+# Claude Code's PER-USER local settings, which must never be committed.
+#
+# ⚠️ Listed here rather than left to `~/.config/git/ignore`, and the difference
+# is a harness fault rather than tidiness. `pawl run --container` re-execs
+# inside a Linux container that mounts this checkout and then runs
+# `git status --porcelain` as a containment control: a change the loop did not
+# make is a change its diff cannot be held responsible for.
+#
+# That container has NO global git config. MEASURED 2026-08-28: this file was
+# ignored on the host by `~/.config/git/ignore`, was NOT ignored inside the
+# container, and every contained run died in preflight with
+# `working tree is dirty; commit or stash first` -- naming a file the operator's
+# own `git status` reports as clean. A control evaluated against a different
+# ignore set on each side of the re-exec is not the same control, so the rules
+# it depends on belong in the repository where both sides read them.
+.claude/settings.local.json
+
+# Foundry Studio reads `.foundry/manifest.exs`, which is checked in. Everything
+# else under `.foundry/` is generated by the Studio against a working tree --
+# a content hash, chat sessions, captured test traces -- and is per-machine.
+/.foundry/context.lock
+/.foundry/local/
+/.foundry/scenario_traces/
