@@ -76,7 +76,7 @@ wrong at `blast_radius: critical`. The stoppers table above is the tiebreak.
 
 | Situation | Use | Why this one |
 |:---|:---|:---|
-| Before any unattended run | `agent-loop-safety` | Repo-specific: budgets, kill switches, credential rotation, runaway detection. |
+| Before any unattended run | `pawl-loop-safety` | Containment: budgets, kill switches, credential rotation, runaway detection. Ships with pawl, not with this repository. |
 | Stop destructive git outright | `mattpocock:git-guardrails-claude-code` | It installs hooks. By this repo's own control-not-request rule a hook beats a paragraph. One-time setup, then it is infrastructure, not a skill. |
 
 ### Writing
@@ -145,18 +145,25 @@ caveman mode already governs output.
 
 ## Corpus control
 
-Three reference skills remain: `agentic-refactoring`, `agent-loop-safety`,
-`ai-delivery-management`. They overlap in subject matter, so without an owner and a
-review trigger they rot the way `AGENTS.md` files rot — drifting from reality while
-being followed confidently.
+Two reference skills remain in this repository's own corpus, plus the three pawl
+ships. They overlap in subject matter, so without an owner and a review trigger
+they rot the way `AGENTS.md` files rot — drifting from reality while being
+followed confidently.
 
-Owner: **@______** · Last reviewed: **2026-09-01**
+Owner: **@______** · Last reviewed: **2026-09-11**
 
 | Skill | Owns | Trigger |
 |:---|:---|:---|
-| `agentic-refactoring` | **Behavior-preserving change** — debt, legacy, migrations | "Change structure, keep behavior" |
-| `agent-loop-safety` | **Containment** — permissions, budgets, incidents | "What can it reach, what if it goes wrong?" |
+| `pawl-loop-safety` | **Containment** — permissions, budgets, incidents | "What can it reach, what if it goes wrong?" |
 | `ai-delivery-management` | **Governance** — blast radius, evidence tiers, flow metrics, adoption | "How do we manage this as a team?" |
+
+`agentic-refactoring` and `refactor-generic` are gone. They shipped in the pawl
+plugin, were general craft advice with nothing loop-specific in them, and
+Anthropic ships equivalents — two copies of the same advice drift apart while
+both look authoritative. Behaviour-preserving change is now covered by whatever
+refactoring skill the session already has; the one control that was pawl's to
+state, *pin behaviour before refactoring*, is stated in `pawl-loop-orchestration`
+itself.
 
 Process and artifacts are no longer skill-owned. "How should this run?" is
 `docs/METHODOLOGY.md` and `.loop/`. "What goes in this file?" is
@@ -176,9 +183,9 @@ Review is tied to events, not the calendar, because nobody does calendar review:
 
 | Event | Review |
 |:---|:---|
-| A loop incident | `agent-loop-safety` — did a control exist and fail, or not exist? |
+| A loop incident | `pawl-loop-safety` — did a control exist and fail, or not exist? |
 | A loop stalls repeatedly | `.loop/docs/reference/exit-codes.md`, and the SCR route in `METHODOLOGY.md` |
-| Model or agent-tool upgrade | `agent-loop-safety` cost and runaway thresholds |
+| Model or agent-tool upgrade | `pawl-loop-safety` cost and runaway thresholds |
 | Provider pricing change | `.loop/docs/explanation/economics.md` |
 | Quarterly | `ai-delivery-management/references/evidence-base.md` — newer editions of annual reports |
 
