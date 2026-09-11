@@ -168,6 +168,14 @@ operations:
   apply:
     guidance:
       - One task per iteration. Finish it and stop.
+      - At most TWO sub-agents at once. Need a third, wait for the first two to
+        report. What a wide fan-out spends is this session's attention -- every
+        lane reports back into one context window -- and MEASURED 2026-09-11, a
+        third of the sub-agent-spawning turns in this repo's history went over
+        two, one of them to 40. For a fact one `git grep` would find, no
+        sub-agent at all is cheaper still. Only the user asking for parallel
+        work lifts this; a skill that fans out by design is not its own
+        permission.
       - Never edit inside ash-derived markers. Change the resource and run
         `mix openspec.ash.sync`.
       - contract.yaml is read-only during implementation. If the contract is
