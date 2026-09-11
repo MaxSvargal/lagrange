@@ -158,6 +158,39 @@ defmodule Axonn.Umbrella.MixProject do
         "format --check-formatted",
         &check_frozen_corpus/1,
         &check_openspec_changes/1,
+        # The other half of the same question: `check_openspec_changes/1` asks
+        # whether every directory under `openspec/changes/` is a change at all,
+        # this asks whether every change and every capability spec in the tree
+        # still parses. It is here rather than in `prepush` for the reason the
+        # two around it are -- a delta that names a requirement the spec does
+        # not hold, or a scenario heading that lost its `#### Scenario:` prefix,
+        # is a defect in the diff being written, and by push time the commit
+        # that would explain it is several commits back.
+        #
+        # ⚠️ ERROR level only: no `--strict`. MEASURED 2026-09-11 across the
+        # whole tree, `--strict` turns eleven RFC-2119 WARNINGs into failures,
+        # every one of them a requirement whose obligation is carried by a
+        # declared Ash fact rather than by a SHALL in its prose -- which is
+        # Principle III working, not eleven defects. A gate that is red on the
+        # day it lands over changes that are still in flight is one people
+        # learn to pass with `--no-verify`.
+        &check_openspec_validity/1,
+        # The half of requirement identity `openspec validate` cannot see: it
+        # grades ONE change at a time and matches requirements by TITLE, so two
+        # changes ADDing `studio/FR-058` under two different titles both
+        # validate clean and the spec ends up holding the id twice. MEASURED
+        # 2026-09-11: 29 ids are claimed that way today, none of them failing
+        # validation. A ceiling rather than a wall, for the reason above -- the
+        # claimants are in-flight changes belonging to other people.
+        "openspec.ids.check",
+        # And the half of a change's state that no validator reads at all.
+        # MEASURED 2026-09-11 across 92 unarchived changes: 61 said `draft`
+        # while 49 of them had every task ticked, 3 said `proposed` and 1
+        # `complete` -- words the vocabulary in `docs/agents/triage-labels.md`
+        # does not contain. `--fix` repaired 56 of those mechanically; the 12
+        # that say nothing at all are somebody's to write and sit under
+        # `openspec/missing-status.ceiling`.
+        "openspec.status.check",
         &check_contract_test_location/1,
         # Built assets against the sources they are built from. Here and not in
         # the suite, because `apps/axonn_web/mix.exs` runs `assets.build` as a
@@ -375,6 +408,106 @@ defmodule Axonn.Umbrella.MixProject do
   # `check_frozen_corpus/1` at commit time rather than in `prepush`: the
   # directory appears during a run, and by push time nothing in the diff
   # explains where it came from.
+  # `spec/tenancy` fails `openspec validate` by design and is expected to keep
+  # failing: the capability is derived-region-only, so it holds no prose
+  # requirement, and the validator's `Spec must have at least one requirement`
+  # assumes prose is where a capability is described. In this repo the
+  # `ash-derived` region is, and Principle III forbids restating it. The
+  # comment at the top of `openspec/specs/tenancy/spec.md` is the long form and
+  # is the reason this line exists; clearing the ERROR by inventing a
+  # placeholder requirement is the exact defect that file names.
+  #
+  # Like `@tolerated_contract_tests`, this is a RATCHET: it may only ever
+  # shrink. NEVER add an entry to make a commit pass -- a change or spec that
+  # stopped parsing is precisely what this gate is for.
+  @tolerated_openspec_failures ["spec/tenancy"]
+
+  defp check_openspec_validity(_args) do
+    cond do
+      not File.dir?("openspec") ->
+        # Same tolerance `check_frozen_corpus/1` and `check_openspec_changes/1`
+        # extend to a checkout with no planning tree.
+        :ok
+
+      System.find_executable("openspec") == nil ->
+        # The CLI is an npm package, not a mix dependency, so a checkout that
+        # has not installed it cannot be gated by it. Loud, because a gate that
+        # silently stops running is worse than one that is absent.
+        Mix.shell().info([
+          :yellow,
+          "note: `openspec` is not on PATH, so `openspec validate --all` did not run.\n",
+          "      Install it (`pnpm add -g openspec`) to get this gate back.",
+          :reset
+        ])
+
+      true ->
+        run_openspec_validate()
+    end
+  end
+
+  defp run_openspec_validate do
+    {output, _status} =
+      System.cmd("openspec", ["validate", "--all", "--no-interactive"], stderr_to_stdout: true)
+
+    failed =
+      output
+      |> String.split("\n")
+      |> Enum.flat_map(fn line ->
+        case Regex.run(~r/^\s*\x{2717}\s+(\S+)$/u, String.trim_trailing(line)) do
+          [_, id] -> [id]
+          nil -> []
+        end
+      end)
+
+    unexpected = failed -- @tolerated_openspec_failures
+    fixed = @tolerated_openspec_failures -- failed
+
+    cond do
+      unexpected != [] -> Mix.raise(openspec_invalid_message(unexpected))
+      fixed != [] -> Mix.raise(stale_openspec_tolerations_message(fixed))
+      true -> :ok
+    end
+  end
+
+  defp openspec_invalid_message(ids) do
+    headline =
+      case ids do
+        [_] -> "1 item under openspec/ no longer validates:"
+        many -> "#{length(many)} items under openspec/ no longer validate:"
+      end
+
+    """
+    #{headline}
+
+        #{Enum.join(ids, "\n    ")}
+
+    Read the reason with the command the validator itself prints:
+
+        openspec validate <name> --type change    # or --type spec
+
+    The usual causes are a delta that names a requirement under a title the
+    target spec does not hold, a `### Requirement: ` heading that lost its
+    prefix (the parser recognises no other form, and an unparsed requirement is
+    an unvalidated one), or a `#### Scenario:` heading with no body.
+
+    Do NOT add the name to @tolerated_openspec_failures in mix.exs. That list is
+    for `spec/tenancy`, which fails by design; anything else is this gate
+    working.
+    """
+  end
+
+  defp stale_openspec_tolerations_message(fixed) do
+    """
+    #{length(fixed)} entry/entries in @tolerated_openspec_failures (mix.exs) now
+    validate cleanly:
+
+        #{Enum.join(fixed, "\n    ")}
+
+    Delete those lines. That is the ratchet tightening, which is the only
+    direction it moves.
+    """
+  end
+
   defp check_openspec_changes(_args) do
     changes = "openspec/changes"
 
