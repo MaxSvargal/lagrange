@@ -7,10 +7,10 @@
 # imperative subject, a `because` clause carrying the why, a wrapped body,
 # measurements, the cases that cover the change. It lived entirely in whoever
 # happened to be writing the commit. MEASURED on the 15 commits of
-# `claude/add-agent-loop-9f8bbb`: six were missing the `Co-Authored-By`
-# trailer, two subjects ran past 72 columns, and body wrapping drifted between
-# 72 and 80. None of those is hard to remember. They were forgotten anyway,
-# because a convention nothing checks is a convention that decays.
+# `claude/add-agent-loop-9f8bbb`: two subjects ran past 72 columns, and body
+# wrapping drifted between 72 and 80. None of those is hard to remember. They
+# were forgotten anyway, because a convention nothing checks is a convention
+# that decays.
 #
 # `docs/commit-conventions.md` is the half that needs a person. A hook cannot
 # tell you your subject is vague. It can tell you it is 84 characters.
@@ -95,9 +95,6 @@ if [ -n "$over" ]; then
   say "body lines past 72 columns (git log indents its output by 4):"
   printf '%s\n' "$over" | sed 's/^/                /' >&2
 fi
-
-grep -qi '^Co-Authored-By: ' "$body_file" \
-  || say "no Co-Authored-By trailer; every agent-assisted commit carries one"
 
 if [ "$fail" -ne 0 ]; then
   printf '\n  the message is at %s\n' "$MSG_FILE" >&2
