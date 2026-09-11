@@ -40,7 +40,7 @@ Residue only. Anything the DSL declares — the credential's attributes, its
 `unique_tenant_provider` identity, the `status == :active` filter on `funding_for`, the
 tenant-scoping policy — lives in the derived contract below and is not restated here.
 
-### `015-FR-005` — a credential value has nowhere to travel
+### Requirement: `015-FR-005` — a credential value has nowhere to travel
 
 No caller outside this domain may obtain a credential's secret.
 
@@ -60,7 +60,7 @@ credential value off.
 - **THEN** the returned value contains no secret, no encrypted secret, and no credential id
 - **AND** the credential record is not returned and not inspected whole
 
-### `015-FR-024` — the funder is answered, or not answered
+### Requirement: `015-FR-024` — the funder is answered, or not answered
 
 `credential_funding_source/2` MUST return `{:ok, :platform | :tenant}` or `:error`.
 
@@ -74,7 +74,7 @@ its own writes.
 - **THEN** it returns `:error`
 - **AND** the caller records an accounting gap rather than writing a row funded `:platform`
 
-### `015-FR-003` — unavailability is reported before capacity is consumed
+### Requirement: `015-FR-003` — unavailability is reported before capacity is consumed
 
 A backend that cannot be used MUST be reported by name **before** a run consumes execution
 capacity. It therefore cannot be an execution error: by the time an action raises, the
@@ -97,7 +97,7 @@ succeed; a run failure arrives after capacity has already been spent.
 - **AND** it is not a `Refusal`, so nothing marks it retriable
 - **AND** it is not reported as a run failure
 
-### `015-FR-001`, `015-FR-002` — named backends, never interchangeable
+### Requirement: `015-FR-001`, `015-FR-002` — named backends, never interchangeable
 
 Every model interaction MUST run through a **named** backend. There are two kinds, and they
 MUST NOT be presented as interchangeable at the points where they differ.
@@ -107,7 +107,7 @@ MUST NOT be presented as interchangeable at the points where they differ.
 - **WHEN** a model interaction completes through either backend kind
 - **THEN** the recorded interaction names which backend executed it
 
-### `015-FR-014` — an unprovided guarantee is an explicit property
+### Requirement: `015-FR-014` — an unprovided guarantee is an explicit property
 
 A guarantee a backend does not provide MUST be recorded as `:not_provided`, rather than
 left absent.
@@ -124,7 +124,7 @@ would be as invisible as this requirement forbids. *(This file does not restate 
 - **THEN** every pair returns a value
 - **AND** an unprovided guarantee returns `:not_provided` rather than raising or returning nil
 
-### `model-access/FR-001` — outcomes map onto the existing closed set
+### Requirement: `model-access/FR-001` — outcomes map onto the existing closed set
 
 `Backend.map_outcome/1` MUST map execution outcomes onto the failure reasons the operation
 record already enforces, and MUST NOT extend that set.
@@ -140,7 +140,7 @@ fails in production instead.
 - **THEN** the result is a member of the operation record's declared `one_of` set
 - **AND** the test reads that set from the resource rather than restating it
 
-### `015-FR-010`, `015-FR-016`, `model-access/FR-002` — the delegated CLI owns its own buffer
+### Requirement: `015-FR-010`, `015-FR-016`, `model-access/FR-002` — the delegated CLI owns its own buffer
 
 The delegated-CLI backend MUST run as a supervised external process (`015-FR-010`) and MUST
 capture its progress as run state as it arrives (`015-FR-016`), which together require a
@@ -169,7 +169,7 @@ cannot recover what was already dropped.
 - **AND** the assertion covers the split point as a property, not one chosen offset, because
   the corruption depends on where the OS split the read
 
-### `015-FR-011` — what the bypass keeps, and what it cannot
+### Requirement: `015-FR-011` — what the bypass keeps, and what it cannot
 
 Opening the muontrap wrapper directly MUST NOT give up orphan prevention. It does not:
 that lives in the **C wrapper**, not the GenServer — stdin EOF, then SIGTERM → 500 ms →
@@ -191,7 +191,7 @@ cleanup MUST NOT assume it on macOS.
 - **THEN** the test records that descendants survive
 - **AND** no code path treats descendant cleanup as guaranteed on such a host
 
-### `model-access/FR-003` — consumption is observed, never wrapped
+### Requirement: `model-access/FR-003` — consumption is observed, never wrapped
 
 Model consumption MUST be measured by telemetry, never by inspecting a return value.
 
@@ -216,7 +216,7 @@ options. MEASURED: `req_llm` reads request options through a fixed 17-key allowl
 - **AND** a test asserts it arrives at the provider boundary, since a free-standing option
   key would be dropped silently by the fixed allowlist
 
-### `model-access/FR-004` — placement is public schema, held by a test
+### Requirement: `model-access/FR-004` — placement is public schema, held by a test
 
 `Credential` declares no multitenancy strategy, and that is the requirement rather than an
 oversight.
@@ -242,7 +242,7 @@ since `CASCADE` reports success.
 - **AND** the test is written for a tenant that HAS credentials, because one without them
   passes whether or not the decision was reversed
 
-### `model-access/FR-005` — attribution is stored, never traversed
+### Requirement: `model-access/FR-005` — attribution is stored, never traversed
 
 `tenant_ref` is an opaque string, not a relationship. A foreign key into tenant data would
 make the row unreadable exactly when it is most needed: after the thing it points at is
@@ -254,7 +254,7 @@ gone.
 - **THEN** the credential row is still readable
 - **AND** no foreign key prevents the read
 
-### `model-access/FR-006` — reads that run unauthorized, and why that is safe
+### Requirement: `model-access/FR-006` — reads that run unauthorized, and why that is safe
 
 `credential_funding_source/2` and `credential_problem/2` read with `authorize?: false`.
 
@@ -270,7 +270,7 @@ from which a credential could be reconstructed (`015-FR-005`).
 - **THEN** the returned value carries no credential value and no credential id
 - **AND** the tenant asked about is the tenant the call was made for
 
-### `model-access/FR-007` — three situations, three answers
+### Requirement: `model-access/FR-007` — three situations, three answers
 
 `credential_problem/2` MUST distinguish an active credential, no credential, and a
 credential that exists and cannot be used — and in the third case MUST name the provider

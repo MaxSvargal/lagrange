@@ -14,7 +14,22 @@ The structure lives in `Axonn.Tenancy` and is derived by
      carries only what the DSL cannot express; anything restating a declared
      attribute, constraint, identity, action, policy or state is a defect under
      Principle III rather than coverage. Requirements arrive with the changes
-     that need them. -->
+     that need them.
+
+     ⚠️ This costs a validator ERROR, and the ERROR is accepted rather than
+     answered. `openspec validate tenancy --type spec` reports
+     `[ERROR] requirements: Spec must have at least one requirement`, on every
+     run, and will keep reporting it until a change has an actual requirement to
+     put here. The validator's rule assumes prose is where a capability is
+     described; in this repo the `ash-derived` region below is, and Principle
+     III forbids restating it. Writing a placeholder requirement to clear the
+     ERROR would be exactly the defect the paragraph above names.
+
+     So: do not "fix" this by inventing a requirement, and do not delete the
+     capability -- `mix openspec.ash.sync --check` gates `Axonn.Tenancy` only
+     because this file exists. Any repo-wide `openspec validate` gate must
+     exempt `spec/tenancy` by name, with this comment as the reason. Recorded
+     2026-09-11 by `drain-the-unarchived-backlog` task 2.5. -->
 
 ## Declared contract
 

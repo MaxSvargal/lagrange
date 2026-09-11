@@ -73,6 +73,47 @@ The clarification budget and the Non-Goals rule are in `config.yaml`'s
 `rules.proposal`, because an agent that never opens this file still has to obey
 them.
 
+### Write the SHALL in the body, not only in the header
+
+`openspec validate --strict` warns when a requirement's RFC-2119 keyword appears
+only in its `### Requirement:` header. Put a `SHALL` or `MUST` sentence in the
+body too. The header names the rule; the body is what a reader is held to, and a
+body that only narrates leaves the obligation in a title nobody quotes.
+
+⚠️ **Eleven requirements carry no RFC-2119 keyword at all — seven in
+`openspec/specs/agents/spec.md`, four in `openspec/specs/model-access/spec.md` —
+and they are not being fixed.** A capability spec is amended only by archiving a
+change, never by direct edit, so those eleven stand until a change amends the
+requirements themselves. (The model-access four were invisible until 2026-09-11,
+when the heading repair below made the parser see them.) They are WARNING-level,
+not ERROR,
+and a repo-wide `openspec validate` gate is therefore scoped to **ERROR** — it
+would otherwise demand an edit the project forbids. This applies to the
+already-archived corpus only: a *new* delta that trips the warning is a defect,
+and every change in flight as of 2026-09-11 validates clean under `--strict`.
+Recorded by `drain-the-unarchived-backlog` task 2.6.
+
+### A requirement's heading is `### Requirement: ` — the prefix is load-bearing
+
+`openspec` parses a requirement only from a `### Requirement: ` heading. A
+heading written as ``### `studio/FR-012` — the rule`` is prose to the parser:
+it is not validated, not counted, and a MODIFIED delta naming it looks like a
+delta against a requirement that does not exist. Archive drops such a block
+silently, so the modification is lost with no error anywhere.
+
+⚠️ **MEASURED 2026-09-11: 33 requirements were in that state** — 20 in
+`openspec/specs/design/spec.md`, 13 in `openspec/specs/model-access/spec.md`,
+all of them Spec Kit ids carried across by the migration and never re-headed.
+Five in-flight MODIFIED blocks were pointing at them and reading as orphans.
+The prefix was added to all 33 by `drain-the-unarchived-backlog` task 3.4; no
+requirement text, id, or scenario changed, which is why it was done as a direct
+edit to the source of truth rather than through a change. Repairing a heading so
+the parser can see a requirement is **not** an amendment; changing what a
+requirement says still is, and still goes through archiving.
+
+Making them visible immediately surfaced three real defects in
+`remediate-architecture-review` that the parser had been unable to report.
+
 ## Change metadata
 
 ```yaml
