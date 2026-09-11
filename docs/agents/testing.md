@@ -70,6 +70,7 @@ default, turned on by ONE documented switch.
 | `:linux_bind_mount` | a bind mount that does not remap uids — Linux, not Docker Desktop's VM | probed — `:os.type()` is `{:unix, :linux}` | 1 | `ci.yml` machine-global shard, `nightly.yml` unsharded |
 | `:playwright` | a browser driver | probed / `AXONN_REQUIRE_BROWSER` | 55 | `ci.yml` web job |
 | `:a11y` | a browser driver | `AXONN_A11Y=1` | 2 | `ci.yml` web job |
+| `:soak` | nothing — time | `AXONN_SOAK=1` | 1 | `ci.yml` web job |
 
 ⚠️ **Modules counts what carries the tag, not what writes it.**
 `AxonnWeb.BrowserCase` puts `@moduletag :playwright` on every module that
@@ -95,6 +96,39 @@ is the same thing this section refuses, reached from the other side, so it was
 retired rather than exempted (`retire-the-screenshot-only-tier`). Screenshots
 taken by tests that DO assert are not tiered: they go where
 `AxonnWeb.TestSupport.ChangeArtifacts` sends them.
+
+⚠️ `:soak` is the ONE row where "Needs" is not a fact about the host, and it
+is listed under the same rules rather than beside them because the rules are
+what keep it honest. Every other tier answers *can this machine do it at all*;
+this one answers *is a developer waiting for it on every push*. Its single
+member is `AxonnWeb.Browser.StudioPreviewCanvasTest`'s two 36-stream cases
+(`SC-010`, `FR-021`), 25.1s of a 285.2s `apps/axonn_web` run.
+
+**The tag is earned by a workload with no shorter equivalent, not by slowness.**
+A slow test that can make the same claim faster gets made faster; moving it here
+instead is a discount, and the next slow test takes the discount too. ⚠️ The
+worked example is a test that did NOT earn it. MEASURED 2026-09-11,
+`Axonn.Storage.Workspace.RepositoryGrowthTest` was 68.7s of a 360.5s
+`apps/axonn` run — 19% of the suite in one test — priming a thousand checkpoint
+commits against a total disk bound, and tagging it looked obvious because its
+own docstring refused to measure 250 and report on 1000. Measuring what git
+actually did was what settled it: four loose objects and 16.23 KiB per
+checkpoint, dead linear, and zero packs at any sample, because a thousand
+checkpoints write 4000 loose objects against `gc.auto`'s default threshold of
+6700. The total was the per-commit rate times the count and nothing else. The
+module now reads that rate twice — an early window and a late one with a gap
+between — which asserts what the total was only a proxy for (a checkpoint cost
+that grows with the history behind it) and costs 10.3s. **Before reaching for
+this tag, measure what the long run is actually buying; a constant does not need
+a marathon to state it.**
+
+⚠️ The canvas pair goes to `ci.yml`'s web job, not to a nightly, so a pull
+request still gates on it: it is tiered because it is load-*sensitive* —
+`mix.exs` names these two by name as the reason `prepush` refuses to overlap
+`apps/axonn` with `apps/axonn_web` — and a busy developer machine fails them for
+the machine's reasons, not the code's. The runs-nowhere rule binds hardest in
+this row, because nothing about a missing soak run looks broken; that one job is
+the tag's whole justification.
 
 ⚠️ `:a11y` WAS scheduled rather than required, on the strength of the ten
 pre-existing defects it found the first time anything ran it. It is required
