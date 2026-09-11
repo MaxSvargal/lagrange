@@ -208,6 +208,10 @@ No labels — a change's state lives in its `.openspec.yaml` (`status` + `autono
 
 A tier is excluded by default and turned on by ONE documented switch; `@moduletag :real_schemas` is earned only by a module needing two simultaneous connections, and a guard nobody has watched fail is not a guard. See `docs/agents/testing.md`.
 
+### Sub-agents
+
+**At most two at once.** Need a third, wait for the first two to report. MEASURED 2026-09-11 across the 605 transcripts under `~/.claude/projects/*axonn-elixir*`: 86 of the 254 turns that spawned a sub-agent (33.9%) spawned more than two, with a tail at 10, 14, 26, 27 and one turn at **40**. What a wide fan-out spends is the delegating session's attention — every lane reports back into one context window, and a turn that dispatched forty of them cannot read forty answers. Cheaper still is no sub-agent: for a fact you could find with one `git grep`, searching here beats a full context, a prompt and a report you then have to read. The only exception is the user asking for it in this turn — "orchestrate", "run these in parallel". Skills that fan out by design (`pstack:how`, `pstack:arena`) are not their own permission, and neither is your own plan; do not claim a grant the user did not give.
+
 ### Skill routing
 
 107 skills installed, one named per situation. Never `to-tickets`/`to-spec`/`wayfinder`/`triage` (OpenSpec owns those) or `domain-modeling`/`grill-with-docs` (they write the forbidden `CONTEXT.md` and `docs/adr/`). See `docs/agents/skills.md`.
