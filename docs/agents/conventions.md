@@ -93,8 +93,8 @@ enforced by `.loop/run.sh`, not by this file.
 ## Naming
 
 - Change ids: kebab-case, verb-led — `add-custom-domains`, not `domains` or `wip`.
-- Capability directories are named for what they cover. Eight are declarative and
-  match a domain kebab-cased; one is not. For the declarative eight,
+- Capability directories are named for what they cover. Nine are declarative and
+  match a domain kebab-cased; one is not. For the declarative nine,
   `config/config.exs`'s `ash_domains` is the authoritative list — do not invent
   one:
 
@@ -108,16 +108,20 @@ enforced by `.loop/run.sh`, not by this file.
   | `routing` | `Axonn.Routing` | DomainRegistration, AuthorizationRecord |
   | `model-access` | `Axonn.ModelAccess` | Credential, plus domain-module escape hatches |
   | `design` | `Axonn.Design` | Variant |
+  | `assets` | `Axonn.Assets` | Asset, Tag, AssetTag (`store-project-assets` 3.1) |
 
-  The ninth is `studio`, and it has no domain. `Axonn.Studio` is deliberately not
+  The tenth is `studio`, and it has no domain. `Axonn.Studio` is deliberately not
   one — it is the composition module `axonn_web` calls and owns no resource — but
   the surface a person looks at still makes promises, so the capability is seeded
   and holds them. Per Principle VIII that guarantee is the weaker one, carried by
   tests rather than by the DSL. It is also unreachable by the derived-region
   gate: `mix openspec.ash.sync` iterates `ash_domains` and derives each capability
   name from a domain, so a domain-less capability is invisible to it. MEASURED
-  2026-09-01, the sync report names eight capabilities and `studio` is not among
-  them. A prose-primary capability is graded by its scenarios alone.
+  2026-09-10, the sync report names nine capabilities -- accounts, agents,
+  assets, design, metering, model-access, routing, sandbox, tenancy -- and
+  `studio` is not among them. ⚠️ It said eight until `Axonn.Assets` was added to
+  `ash_domains` and this table was not, which is the drift the count is here to
+  make visible: the sync report is derived and this page is not. A prose-primary capability is graded by its scenarios alone.
 
   There is no `deploy`, `preview`, `billing`, `storage`, `adapters`,
   `observability` or `verification` capability. Those are prose-primary or do not

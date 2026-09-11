@@ -185,6 +185,12 @@ defmodule Axonn.Umbrella.MixProject do
         # -- see the task's moduledoc for why each of those three is a
         # condition.
         "docs.refs",
+        # The same argument one layer out: `docs.refs` reads `@moduledoc` and
+        # `@doc`, and a `[text](path)` in a markdown file is invisible to it.
+        # Its first run found six links that had pointed at nothing since the
+        # commit that wrote them -- see the task's moduledoc, including why a
+        # link resolving *outside* the repository root is treated as broken.
+        "docs.links",
         "openspec.ash.sync --check"
       ],
       # Where `test` went. `.githooks/pre-push` runs this, so the suite gates
