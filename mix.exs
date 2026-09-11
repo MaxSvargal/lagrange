@@ -191,6 +191,24 @@ defmodule Axonn.Umbrella.MixProject do
         # that say nothing at all are somebody's to write and sit under
         # `openspec/missing-status.ceiling`.
         "openspec.status.check",
+        # OPEN-020, answer C amended. This used to be in `verify` alone, on the
+        # argument that a fault-injection record is due at the moment a box is
+        # ticked and most commits tick nothing -- so in `precommit` the check
+        # would run hundreds of times against an unchanged answer.
+        #
+        # That argument was right about the cost and wrong about the
+        # consequence. MEASURED 2026-09-11: `mix verify` is run by nothing --
+        # `precommit` and `prepush` both omitted this step, and
+        # `.githooks/pre-push` runs `prepush` only for pushes to `main` -- so
+        # the count grew from 440 to 1109 with nobody watching, and the first
+        # person to look had 669 unrecorded ticks across 90-odd changes to
+        # answer for. A gate that is cheap and runs against an unchanged answer
+        # costs a file read. A gate that runs nowhere costs that.
+        #
+        # It reads `tasks.md` and nothing else: no compilation, no database, no
+        # network. It stays in `verify` as well, which is the agent loop's
+        # per-iteration gate and the place a task actually transitions to done.
+        "mutants.check",
         &check_contract_test_location/1,
         # Built assets against the sources they are built from. Here and not in
         # the suite, because `apps/axonn_web/mix.exs` runs `assets.build` as a
@@ -325,13 +343,12 @@ defmodule Axonn.Umbrella.MixProject do
         "deps.unlock --check-unused",
         &check_openspec_changes/1,
         "openspec.ash.sync --check",
-        # Here and NOT in `precommit`/`prepush`, which is a statement about when
-        # the record is due rather than about cost -- `mutants.check` reads
-        # `tasks.md` and nothing else, so it is a file read either way. A
-        # fault-injection record is due at the moment a box is ticked, and most
-        # commits tick nothing: in `precommit` the check would run hundreds of
-        # times against an unchanged answer. `verify` is the loop's per-
-        # iteration gate, which is exactly where a task transitions to done.
+        # Here AND in `precommit` since OPEN-020. `verify` is the loop's
+        # per-iteration gate, which is exactly where a task transitions to done
+        # -- that is why this step was written here. What it could not do from
+        # here is run: nothing invokes `mix verify` outside the loop, and the
+        # unrecorded count reached 1109 against a ceiling of 440 unobserved.
+        # See the copy in `precommit` for the full reading.
         "mutants.check",
         # Cheap and adjacent: no mutation, no test run, just a refusal to carry a
         # target list naming something that is no longer there. It belongs beside
