@@ -87,8 +87,43 @@ artifacts:
       stay stable across rewording; the runner fingerprints repeat failures by
       them, and hand-authored ids that drift defeat stall detection.
 
-      A change that touches no Ash resource should use the `axonn-minimal`
-      schema instead of writing an empty contract here.
+      A change that touches no Ash resource AND states no spec requirement
+      should use the `axonn-minimal` schema instead of writing an empty
+      contract here.
+
+      A change that touches no Ash resource but DOES state requirements stays
+      on this schema and writes `resources: []` with a `scenarios:` block.
+      `axonn-minimal` declares no specs artifact and requires
+      `skip_specs: true`, so sending such a change there would make it discard
+      the requirements it exists to state -- choosing the grader over the
+      behaviour.
+
+      ⚠️ `resources: []` ALONE is not a declaration the oracle can read.
+      MEASURED 2026-09-11: a contract with no resource claim and no scenario
+      grades `states_nothing` -> exit 3, "every criterion it has is met by
+      doing nothing", and seventeen changes sat there -- twelve of them having
+      argued in a comment that the empty list was deliberate. A comment is not
+      a claim a grader can settle. The `scenarios:` block is what makes the
+      change gradeable:
+
+          resources: []
+
+          scenarios:
+            - id: studio/FR-157/S1      # the id from the delta's {#...} anchor
+              test: contract/parked_run_test.exs
+              app: axonn_web
+
+      Each `test:` MUST resolve inside `openspec/changes/<change>/contract/`,
+      which is frozen against this change's implementing agent; a contract
+      pointing into `apps/*/test/**` would hand the agent its own grader back.
+      Tag the graders with `@describetag scenario: "<id>"` (or `@moduletag`
+      for a one-scenario file) -- the oracle selects on that tag, and a
+      scenario no test carries is `ungradeable`, which takes the whole change
+      to exit 3 rather than to a failure you can read. One file may grade
+      several scenarios; repeat it under each id.
+
+      Worked example: `tell-a-parked-run-from-a-running-one`, five scenarios
+      over one LiveView test, exit 0.
     requires:
       - proposal
 
