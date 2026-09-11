@@ -72,16 +72,6 @@ Blank line between subject and body, always. Git treats line one as the
 subject and everything after as the body, and a message with no blank line has
 no body at all as far as every tool is concerned.
 
-## Trailers
-
-Every agent-assisted commit carries:
-
-    Co-Authored-By: Claude Opus 5 <noreply@anthropic.com>
-
-Trailers go last, in their own block after a blank line, one per line, in
-`Key: value` form so `git interpret-trailers` and GitHub can parse them. Use
-`Refs:` for an openspec change id and `Fixes:` for an issue.
-
 ## Why not Conventional Commits
 
 `feat(scope):` and `fix(scope):` exist to drive automated changelogs and
