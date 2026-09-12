@@ -542,6 +542,60 @@ surface: one was a decision someone made, the other is time passing.
 - **WHEN** one credential has been revoked and another has expired
 - **THEN** the surface distinguishes them rather than showing one unusable state
 
+### Requirement: `model-access/FR-020` — an invocation states its permission posture, and a child refused its own tools is not a success
+
+Every launched child SHALL be told what it is permitted to do, in the argument
+list, rather than inheriting a posture from the host or from the CLI's own
+default. The flag SHALL be one of the pins that make an invocation identical on
+every host, not something an individual call site adds on top.
+
+⚠️ **The default posture is not a neutral one.** MEASURED 2026-09-11 against
+`claude` 2.1.258, under exactly the argv this platform builds, from an empty
+environment with an empty per-run `HOME`: with no posture stated, a headless
+invocation denies `Write` and every multi-operation `Bash` call, because there
+is no operator at the other end to approve them and it answers itself *no*.
+Read, Glob, Grep and a small read-only shell list still pass — enough for a
+stage to look busy. **The terminal line reports `subtype: "success"`,
+`is_error: false` in every arm**, so nothing downstream can distinguish a stage
+that did the work from one that was refused every tool it reached for.
+
+A permissive posture is sound here only because the isolation boundary is
+elsewhere: the confinement, which refuses to launch rather than launching
+unconfined. A launch path that has no confinement SHALL NOT carry this posture.
+
+Where the harness reports that it refused tool calls, the platform SHALL read
+that report and SHALL NOT return the invocation as a success. The refusal SHALL
+name the tools that were denied. It SHALL be raised **after** the invocation is
+metered and never in place of metering it: the invocation spent provider
+capacity reaching its refusals.
+
+Absence of a refusal report is not a refusal. An invocation with no terminal
+line, or a terminal line that reports none, SHALL be read as having had none.
+
+#### Scenario: the posture is stated on every launch {#model-access/FR-020/S1}
+
+- **WHEN** the platform composes the argument list for any invocation
+- **THEN** the list states the permission posture
+- **AND** it does so among the flags that pin the invocation against the host
+
+#### Scenario: a refused invocation is refused onward {#model-access/FR-020/S2}
+
+- **WHEN** an invocation's terminal line reports that tool calls were denied,
+  and the same line reports the invocation succeeded
+- **THEN** the model call reports a refusal naming the denied tools
+- **AND** it does not return the text the child produced as the call's answer
+
+#### Scenario: a refused invocation is still on the ledger {#model-access/FR-020/S3}
+
+- **WHEN** that same invocation is refused onward
+- **THEN** its consumption is recorded exactly as a completed invocation's is
+
+#### Scenario: no report of refusals is not a report of refusals {#model-access/FR-020/S4}
+
+- **WHEN** an invocation ends with no terminal line, or with one that reports no
+  denied tool calls
+- **THEN** the call is not refused for a permission failure
+
 ## Where the reasoning lives
 
 | Question | Read |
