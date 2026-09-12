@@ -134,6 +134,17 @@ two configurations of one:
 these. That is the generated app's asset path, it is that application's decision
 to publish, and it MUST NOT be how the Studio or an agent reads.
 
+The write that puts those files there MUST happen as part of preparing a run,
+before the run's first role can read anything. A run that starts and then
+discovers its assets has a window in which the same brief behaves two different
+ways depending on timing, which is worse than not having the files at all.
+
+⚠️ What a run is entitled to is the **project's** stored assets, not the ones
+attached to the brief that started it. A file a builder attached three briefs
+ago is still a file the project holds. Entitlement is a permission question and
+attachment is an authorship one, and keeping them the same question is how a
+second, quieter permission model gets built by accident.
+
 #### Scenario: another tenant's asset is refused {#assets/FR-005/S1}
 - **WHEN** a reader requests the bytes of an asset belonging to a tenant other
   than the one they are acting for
@@ -144,6 +155,12 @@ to publish, and it MUST NOT be how the Studio or an agent reads.
 - **WHEN** a run is prepared with assets it is entitled to
 - **THEN** those assets are present as files under that run's own directory, and
   the run holds no credential for the object store
+
+#### Scenario: the files are there before the run is {#assets/FR-005/S3}
+- **WHEN** a run is started for a project that holds stored assets
+- **THEN** those assets are already files in the run's own directory by the time
+  the run's first role begins, and a run started for a project holding none
+  begins just the same
 
 ### Requirement: `assets/FR-006` — removing an asset removes its bytes
 
