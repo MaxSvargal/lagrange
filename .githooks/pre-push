@@ -61,6 +61,29 @@ bash test/repo_drift_test.sh workflows workflows_detect || {
   exit 1
 }
 
+# ⚠️ UNSET GIT'S HOOK ENVIRONMENT BEFORE RUNNING ANYTHING THAT SHELLS OUT TO
+# `git`. Git exports `GIT_DIR`, `GIT_INDEX_FILE`, `GIT_WORK_TREE` and friends
+# into every hook, and they are inherited by every process the hook starts --
+# including `mix test`, and including the temporary repositories
+# `Axonn.Storage.Repository`'s suite builds in `tmp/`.
+#
+# MEASURED 2026-09-12 on a push to main: 30 tests and 1 property failed here
+# that pass under a bare `mix prepush` seconds earlier, because each one's
+# `git` call resolved against THIS repository instead of its own workspace --
+# `git rev-parse --verify <generated ref>` returned a real sha where the test
+# asserted "". Worse than the red: `GIT_INDEX_FILE` made those calls WRITE the
+# repository's index, which came out of the run with 3004 staged deletions and
+# had to be repaired with `git reset`.
+#
+# So this is not a test-isolation nicety. A gate that corrupts the tree it is
+# gating, and reports a suite failure while doing it, is worse than no gate.
+# The two variables that actually did the damage are `GIT_DIR` and
+# `GIT_INDEX_FILE`; the rest are unset with them because any one of them is
+# enough to point a child at the wrong repository.
+unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR
+unset GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES
+unset GIT_QUARANTINE_PATH GIT_REFLOG_ACTION GIT_AUTHOR_DATE GIT_EDITOR
+
 if [ "$targets_trunk" -eq 1 ]; then
   echo "pre-push: mix prepush (pushing to trunk)"
   exec mix prepush
