@@ -22,6 +22,24 @@
 # checks on the pushed branch and is the one that actually blocks a merge.
 #
 # Skipping it deliberately: `git push --no-verify`.
+#
+# ⚠️ A GATE THIS LONG OUTLIVES THE CONNECTION IT IS GATING. Git dials the
+# remote and reads its ref list BEFORE running this hook, then holds that
+# connection idle for however long the suite takes. MEASURED 2026-09-14: three
+# consecutive pushes to `main` passed the whole gate -- both apps green, 3494
+# and 1396 -- and then died with exit 141, SIGPIPE, at the transport, having
+# transferred nothing. The failure looks nothing like a timeout: `git push`
+# prints no error at all, and a `| cat` on the end swallows the 141 so the
+# shell reports success while `origin/main` has not moved.
+#
+# The fix is on the caller, not here:
+#
+#   GIT_SSH_COMMAND="ssh -o ServerAliveInterval=20 -o ServerAliveCountMax=200" \
+#     git push origin HEAD:main
+#
+# Keepalives cost nothing and the same push then landed first try. Check
+# `git rev-list --count origin/main..HEAD` after any push whose gate passed;
+# a green suite is not evidence that anything was pushed.
 set -e
 
 # `cd` to the repository this hook was invoked for. Git runs hooks with the cwd
