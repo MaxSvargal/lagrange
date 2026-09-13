@@ -288,3 +288,43 @@ start** as well as an `on_exit` — and the sweep has two rules:
   shapes it takes are a `whenTrue` timeout reading `probe mutations: 0` on a
   page that mutated freely elsewhere, and a submit refused for
   `:no_conversation` that leaves `list_runs_for_thread` answering `[]`.
+
+  ⚠️ AMENDED 2026-09-13. Load is why those failures *move*; it was never why
+  they happen. Both shapes above, and an `Ash.Error.Forbidden` saying the
+  scope's tenant does not own a run it does own, were one mechanism: a process
+  that outlives its test is mid-query when the test's sandbox owner exits,
+  Postgrex retires the connection (`owner #PID<...> exited`), and every later
+  read on it fails. The outliving process was `Studio.Workspace.Watcher`,
+  whose debounce flush shells out to git for hundreds of milliseconds and then
+  reads the occupying run. The six ownership checks turned that failed read
+  into `nil` and `nil` into a policy denial, which is why three instrumented
+  full runs found nothing. Fixed by `Axonn.DataCase.drain_long_lived_readers/0`
+  and `Axonn.Agents.Checks.owner_of/3`; the full `apps/axonn_web` suite has run
+  1397/1397 twice since. **Run the module alone before believing it, still —
+  but a repeatable red module is now evidence of a real defect, not of load.**
+* A long-lived process that reads the database is a teardown obligation, and
+  the list of them has been wrong at every length it has had. Add one and it
+  must go in `Axonn.DataCase.drain_long_lived_readers/0`, which is public for
+  exactly one reason: `AxonnWeb.BrowserCase` runs its own `start_owner!/2` and
+  never passes through `DataCase.setup_sandbox/1`, so a reader drained in the
+  non-browser teardown alone keeps leaking in the tier most likely to have
+  started it. MEASURED twice — 2026-09-02 for the design recorder, 2026-09-13
+  for the workspace watcher.
+* Terminating those children is scoped to **orphans**, read from outside with
+  `Process.info(pid, :monitors)`. The supervisors are node-global and `async:
+  true` modules run side by side, so an unconditional per-test terminate
+  reaches into a concurrently running test — the same defect class as the
+  repo-global `:real_schemas` mode. Reading monitors from outside is also the
+  only way that survives a git-wedged watcher, which would never answer a
+  `GenServer.call`. The unconditional stop lives in `sweep!/0` alone, where
+  `refuse_async!/1` has already forced `async: false`.
+* `Axonn.Design.Variant.Recorder` is a boot singleton, so it can hold at most
+  one sandbox allowance at a time and under `async: true` it holds none. It
+  logs `cannot find ownership process for #PID<...> (Axonn.Design.Variant.
+  Recorder) ... using mode :manual`, surfacing as *"variant ... is streaming
+  without a durable row"*. Non-fatal today — the tests that see it do not
+  assert on the durable row — but it is noise in every full run and a real
+  hole for any test that would. OPEN.
+* `mix test --only playwright` **un-excludes `:integration_cli`** along with it
+  and spends real agent-CLI budget. `--only` replaces the exclude list rather
+  than narrowing it. Pass `--exclude integration_cli` alongside, always.
