@@ -437,7 +437,7 @@ defmodule Axonn.Umbrella.MixProject do
   # Like `@tolerated_contract_tests`, this is a RATCHET: it may only ever
   # shrink. NEVER add an entry to make a commit pass -- a change or spec that
   # stopped parsing is precisely what this gate is for.
-  @tolerated_openspec_failures ["spec/tenancy"]
+  @tolerated_openspec_failures []
 
   defp check_openspec_validity(_args) do
     cond do

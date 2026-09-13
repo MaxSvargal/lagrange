@@ -31,6 +31,74 @@ The structure lives in `Axonn.Tenancy` and is derived by
      exempt `spec/tenancy` by name, with this comment as the reason. Recorded
      2026-09-11 by `drain-the-unarchived-backlog` task 2.5. -->
 
+### Requirement: A tenant's rollout row SHALL only retry from failure
+
+A tenant's rollout state is `:pending`, `:applied` or `:failed`. Returning a row
+to `:pending` for another attempt SHALL be legal only from `:failed`.
+
+The action already says so, in its description. Nothing enforces it, and the
+consequence is specific: a row reset from `:applied` queues a tenant whose
+migration already committed to migrate again.
+
+#### Scenario: An applied row cannot be reset for retry
+
+- **WHEN** a rollout row in `:applied` is reset for retry
+- **THEN** the write is refused
+- **AND** the tenant is not re-enqueued
+
+#### Scenario: A failed row still resets for retry
+
+- **WHEN** a rollout row in `:failed` is reset for retry
+- **THEN** the write succeeds
+- **AND** the row returns to `:pending` with its attempt count intact
+
+#### Scenario: Recording an outcome is legal only before one is recorded
+
+- **WHEN** a row that already carries an outcome is marked applied or failed
+- **THEN** the write is refused
+- **AND** the recorded failure reason is not overwritten
+
+### Requirement: A schema rollout's progression SHALL be declared
+
+A rollout SHALL be `:pending`, `:in_progress`, `:completed` or
+`:completed_with_failures`. It SHALL move forward only.
+
+`:pending` is declared and has no transition out of it, for the same reason and
+in the same shape as a domain registration's — see the requirement below.
+
+#### Scenario: A completed rollout does not return to in-progress
+
+- **WHEN** a rollout in either completed state is started
+- **THEN** the write is refused
+
+#### Scenario: A rollout reaches exactly one completed state
+
+- **WHEN** a rollout finishes
+- **THEN** it settles in `:completed` or `:completed_with_failures`
+- **AND** neither is reachable from the other
+
+### Requirement: A rollout's pending state SHALL be declared even though nothing produces it
+
+`:pending` SHALL be the declared initial state of a schema rollout, and no
+rollout is ever observed in it: starting a rollout writes `:in_progress` and a start
+timestamp in the same operation, before any per-tenant row exists.
+
+The state is not surplus. Beginning a rollout is two steps — create the rollout,
+then enumerate the tenants it applies to — and `:pending` names the interval
+between them. This change declares the state and does not build the producer.
+
+#### Scenario: A rollout is never observed pending
+
+- **WHEN** a rollout is started
+- **THEN** it is `:in_progress`
+- **AND** no sequence of actions produces a rollout in `:pending`
+
+#### Scenario: The producerless state is declared, not removed
+
+- **WHEN** the rollout's lifecycle is inspected
+- **THEN** `:pending` is among its states
+- **AND** no transition names it as a source or a target
+
 ## Declared contract
 
 Generated from the Ash DSL. Never hand-edited — change the resource and run
