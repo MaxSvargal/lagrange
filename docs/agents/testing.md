@@ -319,12 +319,15 @@ start** as well as an `on_exit` — and the sweep has two rules:
   `GenServer.call`. The unconditional stop lives in `sweep!/0` alone, where
   `refuse_async!/1` has already forced `async: false`.
 * `Axonn.Design.Variant.Recorder` is a boot singleton, so it can hold at most
-  one sandbox allowance at a time and under `async: true` it holds none. It
-  logs `cannot find ownership process for #PID<...> (Axonn.Design.Variant.
-  Recorder) ... using mode :manual`, surfacing as *"variant ... is streaming
-  without a durable row"*. Non-fatal today — the tests that see it do not
-  assert on the durable row — but it is noise in every full run and a real
-  hole for any test that would. OPEN.
+  one sandbox allowance at a time and under `async: true` it held none. FIXED
+  2026-09-14: the caller's `$callers` chain travels with `record/2`,
+  `record_revision/2` and `resume/2` and is reinstated around the write, and a
+  chunk — which arrives with no caller at all — uses the chain kept on its
+  entry at subscribe time. An `allow/3` from the test could not have done it:
+  one singleton holds one allowance and `async: true` asks for several at
+  once. MEASURED over one umbrella run, before and after: `cannot find
+  ownership process` 14 → 8 (the 8 that remain name `(:erlang)`, not this
+  module) and `variant ... is streaming without a durable row` 6 → 0.
 * `mix test --only playwright` **un-excludes `:integration_cli`** along with it
   and spends real agent-CLI budget. `--only` replaces the exclude list rather
   than narrowing it. Pass `--exclude integration_cli` alongside, always.
