@@ -626,6 +626,50 @@ of the first, which is the fact an operator investigating a leaked key needs.
   `:active`
 - **THEN** no such transition exists to attempt
 
+### Requirement: `model-access/FR-017` — an invocation too large to launch is refused before launch, and named if it escapes
+
+A delegated child is launched with its instruction as one argument, and the
+operating system imposes a hard ceiling on the size of an argument list. When
+that ceiling is exceeded the launch fails before the child's first instruction
+runs: no output, no events, no exit reason of the child's own. Every fault
+symptom is absent, which is exactly the shape of a producer that went quiet.
+
+The platform MUST measure an invocation against the host's argument limit
+before attempting to launch it, and MUST refuse an oversized invocation with a
+reason naming its size and the limit it exceeded. The refusal MUST be
+attributable to the caller's request rather than to the child.
+
+An oversized launch that reaches the operating system anyway MUST still be
+named. When a launch fails with the host's argument-list-too-long condition,
+the failure MUST be classified as an oversized invocation and MUST NOT fall
+through to the no-terminal-event residue — a child that never started and a
+child that stopped talking call for opposite operator responses, and the residue
+asserts the second.
+
+⚠️ Moving the instruction off the argument list is NOT what this requires and
+MUST NOT be substituted for it. MEASURED: delivered by another route the same
+bytes are accepted by the host and refused by the model. The size has to be
+refused, not relocated.
+
+#### Scenario: an oversized invocation never reaches the operating system {#model-access/FR-017/S1}
+
+- **WHEN** an invocation is composed whose arguments exceed the host's argument
+  limit
+- **THEN** the invocation is refused before a process is spawned
+- **AND** the refusal names the size of the invocation and the host limit
+
+#### Scenario: an argument-list failure from the host is named {#model-access/FR-017/S2}
+
+- **WHEN** a launch fails with the host's argument-list-too-long condition
+- **THEN** the failure is reported as an oversized invocation
+- **AND** it is not reported as a producer that produced no terminal event
+
+#### Scenario: an invocation within the limit is unaffected {#model-access/FR-017/S3}
+
+- **WHEN** an invocation's arguments are within the host's argument limit
+- **THEN** it is spawned exactly as before, with no added refusal and no change
+  to its reported outcome
+
 ## Where the reasoning lives
 
 | Question | Read |
