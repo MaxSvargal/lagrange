@@ -235,6 +235,103 @@ back to binding some other organization, and the brief MUST NOT be lost by it
 - **THEN** no organization is created, and the session is bound by the same
   resolution that binds a session holding no brief
 
+### Requirement: `accounts/FR-011` — a person decides for themselves what they are told about, and silence is the answer until they do
+
+A member of an organization SHALL be able to record, for each subject the
+platform can notify about, whether they want to be told. The record belongs to
+the person who holds it: nobody SHALL read another person's records and nobody
+SHALL write them, including another member of the same organization and
+including the member who granted them their membership. `accounts/FR-005` widened
+one question and asserted that it widened no other; this requirement is not that
+widening's second half.
+
+**Absence MUST mean silence.** A person who holds no record for a subject MUST
+NOT be mailed about it. A platform that mails somebody because a row has not yet
+been written has taken a decision nobody took, and the person it mailed has no
+control to point at when they ask why. This is stated as a requirement rather
+than left to a declared default because it is a claim about the *read*, not
+about the write: the three notifying paths MUST treat a missing record and a
+record that is off as the same answer, and neither may fall back to a platform
+default, an organization default, or the preference of whoever created the
+project.
+
+The subjects a person may express a preference about MUST be exactly those the
+platform holds an event for. A subject with no event behind it is a switch that
+cannot fire, and offering one is worse than the marked control it would replace:
+a marked control says it is not connected.
+
+A preference MUST be one record per person, per organization, per subject, per
+project — and MUST remain one when the subject is not about a project and no
+project is named. ⚠️ This is called out because the obvious declaration does not
+hold it: a uniqueness rule over a nullable column admits unlimited rows whose
+null makes each pair distinct, so a person could accumulate one duplicate record
+per act of setting exactly the subject that has no project. The observable rule
+is what this requirement fixes; the declaration that delivers it is the
+implementer's problem.
+
+A preference MUST NOT carry a foreign key to the project it names.
+`Axonn.Sandbox.Project` records why an owner is referenced by value rather than
+by key, and the same reasoning governs here in the other direction: the
+reference is a value this domain stores, not an edge this domain takes on.
+
+#### Scenario: nothing asked for, nothing sent {#accounts/FR-011/S1}
+- **WHEN** an event occurs for a subject a person holds no record for
+- **THEN** that person is mailed nothing
+- **AND** this holds for every subject the platform can notify about, asserted
+  over the whole set rather than one member of it
+
+#### Scenario: a preference is the holder's own {#accounts/FR-011/S2}
+- **WHEN** a member of an organization reads or writes notification preferences
+- **THEN** only their own records are returned and only their own are changed
+- **AND** a second member of the same organization can neither read nor change
+  them
+
+#### Scenario: a subject the platform cannot notify about {#accounts/FR-011/S3}
+- **WHEN** a preference is set for a subject outside the set the platform holds
+  an event for
+- **THEN** it is refused, naming the subject
+- **AND** it is not accepted and silently ignored, which would leave a person
+  believing they had asked to be told
+
+#### Scenario: setting the same preference twice {#accounts/FR-011/S4}
+- **WHEN** a person sets the same preference a second time
+- **THEN** they hold one record for it, not two
+- **AND** this holds for a subject that names no project as well as for one that
+  does
+
+### Requirement: `accounts/FR-012` — an invitation that is accepted tells the members who asked to be told
+
+When an invitation is accepted and the membership it grants comes into
+existence, every member of that organization holding an enabled preference for
+the subject SHALL be mailed, and nobody else SHALL be. The person who just
+joined is not mailed about their own arrival.
+
+The mail MUST be sent once per accepted invitation. Acceptance is already
+single-use, and this requirement takes that guarantee rather than adding one of
+its own: a second acceptance attempt on the same invitation is refused, and a
+refused acceptance MUST send nothing.
+
+Sending MUST NOT be able to undo the membership. If the mail cannot be enqueued
+the grant still stands, because a person who cannot be told about a membership
+is a smaller failure than a person who was told they had joined and had not.
+The converse is also required: a membership that does not commit MUST NOT
+produce a mail.
+
+Every notification mail MUST name the preference that produced it and MUST lead
+to the surface holding that preference. A mail a person cannot trace back to a
+control they set is a mail they can only stop by leaving the organization.
+
+#### Scenario: the members who asked are told {#accounts/FR-012/S1}
+- **WHEN** an invitation is accepted
+- **THEN** each member of that organization holding an enabled preference for
+  the subject is mailed
+- **AND** members holding no preference, members holding a disabled one, and
+  members of other organizations are mailed nothing
+
+#### Scenario: a refused second acceptance {#accounts/FR-012/S2}
+- **WHEN** the same invitation is accepted a second time and refused
+- **THEN** no second mail is sent
+
 ## Declared contract
 
 Generated from the Ash DSL. Never hand-edited — change the resource and run
