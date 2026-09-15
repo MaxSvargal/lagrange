@@ -291,6 +291,36 @@ start** as well as an `on_exit` — and the sweep has two rules:
   you widened what it guards, widen the *guard* — the tag test grew to follow
   `bake_inputs/0` rather than shrinking to accept the new digest.
 
+## What actually bounds a hung test
+
+MEASURED 2026-09-15 on a developer host, because none of this is written in
+ExUnit's docs where you would look for it.
+
+* **The default ceiling is 60 000 ms and nothing here changes it.** Neither
+  `test_helper.exs` passes `timeout:` to `ExUnit.start/1`. The only
+  `@tag timeout:` in the tree is `900_000` on six `:integration_docker`
+  modules. That default is not tight, and it does not need to be: the slowest
+  test in `apps/axonn` outside a tier is **8.7s**, and the slowest in
+  `apps/axonn_web` is **14.9s**. Six times the headroom is a ceiling working
+  as intended — see "Measure; never assert a speed".
+* **`setup_all` is not bounded by the tag at all.** A module with
+  `@moduletag timeout: 300` whose `setup_all` slept 1 000 ms **passed**. The
+  tag bounds the test body; a hang in `setup_all` has no ExUnit ceiling, which
+  makes it the one place in a suite where "it eventually came back" is the only
+  mechanism there is.
+* **`trace: true` sets the timeout to `:infinity`** — and `--slowest N` implies
+  `--trace`. So every profiling run, and anything that turns trace on, runs
+  with no ceiling whatever the tags say. Profile with an external wall clock,
+  not with faith.
+* **CI carries its own ceiling now.** All nine jobs across `ci.yml` and
+  `nightly.yml` declare `timeout-minutes`; before 2026-09-15 none did, so a
+  hang held a runner for GitHub's 360 minute default. Those numbers are
+  ceilings set several times above the measurement, not targets, and the rule
+  against tightening a ceiling to lock in a speedup applies to them too.
+
+The consequence worth remembering: **inside `setup_all`, and under `--trace`,
+the only thing that will ever stop a hung run is the CI job timeout.**
+
 ## Traps
 
 * `Code.eval_file` on a `mix.lock` gives **atom** keys and one deprecation
