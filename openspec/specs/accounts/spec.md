@@ -395,6 +395,59 @@ Then:
   authorize_if: actor is a member of the organization this membership belongs to
 ```
 
+### `Axonn.Accounts.NotificationPreference`
+
+**Multitenancy:** none declared. Isolation for this resource is by placement or policy, not by strategy -- see the resource moduledoc for which, and why.
+
+#### Attributes
+
+| Name | Type | Nullable | Public | Default |
+|---|---|---|---|---|
+| `enabled` | `Boolean` | no | yes | `false` |
+| `id` | `UUID` | no | yes | _opaque (function)_ |
+| `project_ref` | `UUID` | yes | yes | -- |
+| `subject` | `Atom` | no | yes | -- |
+| `tenant_id` | `UUID` | no | yes | -- |
+| `user_id` | `UUID` | no | yes | -- |
+
+#### Identities
+
+- `unique_preference`: `user_id`, `tenant_id`, `subject`, `project_ref`
+
+#### Relationships
+
+- `user` (`belongs_to`) -> `Axonn.Accounts.User`
+
+#### Actions
+
+- **`set`** (`create`)
+  - Records one person's answer for one subject in one organization. Setting the same preference again updates that record rather than adding one.
+- **`enabled_for`** (`read`)
+  - Everyone who asked to be told about one subject in one organization. Read by the notification path, which has no actor.
+  - arg `project_ref`: `UUID`, nullable yes
+  - arg `subject`: `Atom`, nullable no
+  - arg `tenant_id`: `UUID`, nullable no
+  - filter `(tenant_id == {:_arg, :tenant_id}) and (subject == {:_arg, :subject}) and (enabled == true) and ((is_nil({:_arg, :project_ref}) and is_nil(project_ref)) or (project_ref == {:_arg, :project_ref}))`
+- **`for_actor`** (`read`)
+  - Every notification preference the acting person holds for one organization.
+  - arg `tenant_id`: `UUID`, nullable no
+  - filter `tenant_id == {:_arg, :tenant_id}`
+  - prepare build(options: `[sort: [subject: :asc]]`)
+
+#### Policies
+
+```
+When:
+  action.type == :read
+Then:
+  authorize_if: user_id == {:_actor, :id}
+  
+When:
+  action.type == :create
+Then:
+  authorize_if: relating this.user to the actor
+```
+
 ### `Axonn.Accounts.Token`
 
 **Multitenancy:** none declared. Isolation for this resource is by placement or policy, not by strategy -- see the resource moduledoc for which, and why.
