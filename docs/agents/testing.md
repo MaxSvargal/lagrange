@@ -318,8 +318,19 @@ ExUnit's docs where you would look for it.
   ceilings set several times above the measurement, not targets, and the rule
   against tightening a ceiling to lock in a speedup applies to them too.
 
+* **A wall clock covers both holes now.** `Axonn.TestSupport.Watchdog` is
+  registered as an ExUnit formatter in both `test_helper.exs` files, so it sees
+  the suite's events and neither hole is in its way: a run still making
+  progress resets its timer, a run that has stopped prints what last started
+  and halts. Its ceiling is the longest per-test ceiling the run can
+  legitimately reach — 900 000 ms, or 1 800 000 ms under
+  `AXONN_INTEGRATION_CLI=1`, which is the same switch that un-excludes the
+  tier holding the 1 800 000 tag. `AXONN_TEST_SILENCE_MS` overrides it for one
+  run; `0` turns it off.
+
 The consequence worth remembering: **inside `setup_all`, and under `--trace`,
-the only thing that will ever stop a hung run is the CI job timeout.**
+ExUnit will not stop a hung run — only the watchdog and the CI job timeout
+will.**
 
 ## Traps
 
