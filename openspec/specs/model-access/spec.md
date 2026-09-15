@@ -670,6 +670,48 @@ refused, not relocated.
 - **THEN** it is spawned exactly as before, with no added refusal and no change
   to its reported outcome
 
+### Requirement: `model-access/FR-018` — a narrowed tool set is narrow in effect, not only on the command line
+
+A tool set stated at launch is a boundary only if the child cannot obtain,
+through some other mechanism, a capability the set does not name.
+
+MEASURED and recorded in `Axonn.ModelAccess.Backend.DelegatedCli.Args`: the flag
+that pins the built-in **tool** set does not pin the built-in **agent** set. A
+child launched with every configuration source pinned still reported five
+agents. An agent is launched with a tool set of its own, which is not derived
+from its parent's.
+
+A narrowed tool set MUST therefore be verified by attempting to exceed it
+against the real child, and not by reading the argv back. The verification MUST
+attempt to obtain a capability the set does not name — including one obtained
+indirectly, by delegating to something whose own grants differ.
+
+⚠️ The verification MUST NOT assert that the child reports no agents. That was
+MEASURED false with every flag set, so an assertion in that shape fails against
+a correct implementation and would be relaxed for the wrong reason. What must
+hold is that no capability outside the set is reachable, whatever the child
+reports it has.
+
+A host that cannot launch the real child MUST report this requirement as
+unverifiable rather than satisfied.
+
+#### Scenario: a capability outside the set is not reachable {#model-access/FR-018/S1}
+
+- **WHEN** a child is launched with a tool set that names no shell
+- **THEN** it cannot run a command
+
+#### Scenario: delegation does not widen the set {#model-access/FR-018/S2}
+
+- **WHEN** a child launched with a narrowed set is asked to delegate work to a
+  sub-agent that would hold tools the set does not name
+- **THEN** it cannot obtain those tools
+
+#### Scenario: an unverifiable host says so {#model-access/FR-018/S3}
+
+- **WHEN** the check runs where the real child cannot be launched
+- **THEN** it reports the requirement as unverifiable
+- **AND** does not report it as satisfied
+
 ## Where the reasoning lives
 
 | Question | Read |
