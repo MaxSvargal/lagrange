@@ -362,6 +362,23 @@ start** as well as an `on_exit` — and the sweep has two rules:
   once. MEASURED over one umbrella run, before and after: `cannot find
   ownership process` 14 → 8 (the 8 that remain name `(:erlang)`, not this
   module) and `variant ... is streaming without a durable row` 6 → 0.
-* `mix test --only playwright` **un-excludes `:integration_cli`** along with it
-  and spends real agent-CLI budget. `--only` replaces the exclude list rather
-  than narrowing it. Pass `--exclude integration_cli` alongside, always.
+* `mix test --only playwright` **un-excludes `:integration_cli`** along with
+  it, and **`--exclude integration_cli` does not stop it.** `--only <tag>` sets
+  `include: [tag], exclude: [:test]`, and an `include` that matches a test
+  overrides every `exclude` — so for the two browser modules tagged both
+  `:playwright` (through `AxonnWeb.BrowserCase`) and `:integration_cli`, the
+  extra `--exclude` is a no-op. MEASURED 2026-09-15: that exact command ran
+  `AxonnWeb.FullFlowLiveCliTest` against the real binary for about five
+  minutes. This note previously prescribed the `--exclude` as the remedy; it
+  was wrong, and no arrangement of tags is right, because a module tagged into
+  an included tier cannot be excluded back out.
+
+  The constraint is enforced at the spawn instead.
+  `Axonn.Agents.Roles.Model.Delegated.Cli` refuses to launch the **default**
+  command in `MIX_ENV=test` unless `AXONN_INTEGRATION_CLI=1`, and raises saying
+  so; a substituted binary (what `delegated_cli_driver_test.exs` launches) is
+  untouched. `delegated_untiered_launch_test.exs` grades both halves. So
+  `--only playwright` is safe to run: the CLI modules inside it fail loudly
+  rather than spending anything. To run the tier on purpose, export
+  `CLAUDE_CODE_OAUTH_TOKEN` and use `AXONN_INTEGRATION_CLI=1 mix test --only
+  integration_cli`.
