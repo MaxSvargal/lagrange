@@ -563,29 +563,29 @@ defmodule Axonn.Umbrella.MixProject do
   # This checks LOCATION only. Whether a scenario's test exists, carries its
   # `@moduletag scenario:` and passes stays the oracle's question -- that needs
   # a compiled tree and a test run, which is not what a per-commit gate is.
-  # ⚠️ The eight below are the ones that already existed when this check was
-  # written, and the list is a RATCHET: it may only ever shrink. It is here
-  # rather than absent because the alternative was a gate that is red for
-  # everyone on the day it lands, over files belonging to changes that are
-  # still in flight -- and a gate whose first act is to block unrelated work is
-  # one people learn to pass with `--no-verify`.
+  # ⚠️ This list is a RATCHET: it may only ever shrink. It started at eight --
+  # the files that already existed when this check was written -- because the
+  # alternative was a gate that is red for everyone on the day it lands, over
+  # files belonging to changes that are still in flight, and a gate whose first
+  # act is to block unrelated work is one people learn to pass with
+  # `--no-verify`.
   #
-  # Seven belong to `move-what-is-not-the-cli-out-of-the-cli` and one to the
-  # change that wrote `design_with_no_tokens_is_noted_not_refused_test.exs`.
-  # Each is that change's to move, under the standing rule that a failure
-  # outside a change's scope is reported rather than fixed by whoever finds it.
+  # Seven of those eight belonged to `move-what-is-not-the-cli-out-of-the-cli`
+  # and were moved into its `contract/` directory on 2026-09-15, which is what
+  # this message has told every reader to do since it was written. What the move
+  # bought is not tidiness: all seven scenarios had been `ungradeable` for as
+  # long as they sat here, because `openspec.ash.verify` resolves a scenario's
+  # `test:` only against the change directory, so the change had never been
+  # graded once. The eighth belongs to the change that wrote
+  # `design_with_no_tokens_is_noted_not_refused_test.exs` and is that change's
+  # to move, under the standing rule that a failure outside a change's scope is
+  # reported rather than fixed by whoever finds it.
+  #
   # Deleting a line here is the only permitted edit. NEVER add one to make a
   # commit pass: a new entry is the exact regression this check exists to
   # catch, and the file it names has handed an agent its own grader back.
   @tolerated_contract_tests [
-    "apps/axonn/test/contract/both_ports_read_the_same_event_stream_test.exs",
-    "apps/axonn/test/contract/design_with_no_tokens_is_noted_not_refused_test.exs",
-    "apps/axonn/test/contract/dropping_a_kind_is_not_a_silent_edit_test.exs",
-    "apps/axonn/test/contract/funding_and_usage_records_do_not_move_test.exs",
-    "apps/axonn/test/contract/only_the_driver_names_the_adapter_test.exs",
-    "apps/axonn/test/contract/the_guarantee_ledger_stays_total_test.exs",
-    "apps/axonn/test/contract/the_no_output_bound_has_one_source_test.exs",
-    "apps/axonn/test/contract/the_old_deadline_key_still_wins_and_says_so_test.exs"
+    "apps/axonn/test/contract/design_with_no_tokens_is_noted_not_refused_test.exs"
   ]
 
   defp check_contract_test_location(_args) do

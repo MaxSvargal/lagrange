@@ -99,13 +99,51 @@ succeed; a run failure arrives after capacity has already been spent.
 
 ### Requirement: `015-FR-001`, `015-FR-002` — named backends, never interchangeable
 
-Every model interaction MUST run through a **named** backend. There are two kinds, and they
-MUST NOT be presented as interchangeable at the points where they differ.
+Every model interaction MUST run through a **named** backend, and the kinds MUST
+NOT be presented as interchangeable at the points where they differ.
+
+The system SHALL declare its backend kinds and, for each kind, which platform
+guarantees that kind provides. `guarantee/2` SHALL be total over `kinds/0` ×
+`guarantees/0`. Where a guarantee level was recorded against a kind that has
+since been removed from the vocabulary, the system SHALL keep that record as
+asserted values outside the table, rather than as prose.
+
+⚠️ This replaces the earlier text that there are **two** kinds. Kinds are
+*declared* with their guarantees, and the platform records which declared
+guarantees the running configuration does not provide. Two *implemented* kinds
+was a proxy for that ledger; the HTTP-API ban falsified the proxy, not the goal,
+and `015-FR-014` reads the ledger rather than the count. `6871d717` had already
+removed `:direct_api` from `@kinds`, from all eight `@guarantee_table` rows and
+from `Guard.verify!/1`, so the kind is gone rather than declared-and-unbuilt.
+What that collapse could have cost — the four guarantee levels lost with the
+direct-API column shortening unnoticed — is held by the third scenario below,
+which keeps those levels as values instead of as a comment.
 
 #### Scenario: every interaction records the backend that executed it {#model-access/015-FR-001/S1}
 
 - **WHEN** a model interaction completes through either backend kind
 - **THEN** the recorded interaction names which backend executed it
+
+#### Scenario: the ledger answers for every kind it declares {#model-access/015-FR-002/S1}
+
+- **WHEN** `guarantee/2` is called for every pair in `kinds/0` × `guarantees/0`
+- **THEN** every pair returns a level
+- **AND** the answer is not an error, an empty result, or a missing key
+- **AND** an unprovided guarantee returns `:not_provided` rather than nil
+- **AND** every level carries a stated reason, not a bare level
+- **AND** the assertion fails rather than passes vacuously if either vocabulary
+  is empty
+
+#### Scenario: dropping a kind does not shorten the record of what it cost {#model-access/015-FR-002/S2}
+
+- **WHEN** a kind is removed from the declared vocabulary
+- **THEN** the guarantee levels that changed with its removal remain recorded
+  as values a test asserts, not as a comment beside the table
+- **AND** an edit restoring one of those levels to `:provided` SHALL fail a
+  test, rather than silently reporting a shorter list of losses
+- **AND** the recorded levels are transcribed from the change that dropped
+  them, not derived from the table, since a derived list can only prove the
+  table equals itself
 
 ### Requirement: `015-FR-014` — an unprovided guarantee is an explicit property
 
@@ -711,6 +749,41 @@ unverifiable rather than satisfied.
 - **WHEN** the check runs where the real child cannot be launched
 - **THEN** it reports the requirement as unverifiable
 - **AND** does not report it as satisfied
+
+### Requirement: `model-access/FR-021` — a backend is not where a platform concept is defined
+
+A backend adapter observes what a provider does. The system SHALL define
+platform concepts — operational bounds, funding attribution, usage
+accounting — outside any backend adapter, and adapters SHALL read them on the
+same terms as every other caller.
+
+⚠️ `openspec/adr/0004-a-backend-adapter-is-read-not-inhabited.md` is the
+decision this follows from, and it draws the line the other way round too: an
+adapter MAY be read for what it observes about the provider — a binary's hash,
+its version, the environment variable names it forwards. What it must not be is
+the place a platform concept lives.
+
+#### Scenario: the no-output bound is read, not owned {#model-access/FR-021/S1}
+
+- **WHEN** a module needs the no-output deadline
+- **THEN** it reads it from `model-access`
+- **AND** `Axonn.ModelAccess.Backend.DelegatedCli` reads it the same way
+- **AND** no module outside the delegated-CLI driver names the adapter to get it
+
+#### Scenario: funding and usage are model-access vocabulary {#model-access/FR-021/S2}
+
+- **WHEN** metering attributes a run to a funding source, or records what it
+  consumed
+- **THEN** the terms it uses are defined in `model-access`
+- **AND** the adapter supplies the observation that populates them
+- **AND** the same terms are available with no adapter configured
+
+#### Scenario: the bound is the same value it was before the move {#model-access/FR-021/S3}
+
+- **WHEN** the configuration is unchanged
+- **THEN** every one of the five call sites resolves to the value the adapter
+  resolved before `move-what-is-not-the-cli-out-of-the-cli`
+- **AND** overriding the setting changes all five together
 
 ## Where the reasoning lives
 
