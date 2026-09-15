@@ -59,6 +59,52 @@ are shown, they MUST be distinguishable.
   consumption funded by the platform both exist in the period
 - **THEN** the region distinguishes them
 
+### Requirement: `metering/FR-006` — the funding and usage vocabulary is defined outside any backend adapter
+
+The terms metering uses to say **on whose behalf** a model call was funded and
+**what it consumed** SHALL be defined in `model-access`. A backend adapter
+supplies the observation that populates them; it SHALL NOT be the place they are
+defined, and metering SHALL NOT reach through an adapter to obtain them.
+
+⚠️ This is prose because the DSL cannot say it. `ConsumptionRecord`'s columns and
+their closed sets are declared and generated below; what is *not* declarable is
+**where the vocabulary those columns speak comes from**. Before
+`move-what-is-not-the-cli-out-of-the-cli`, `Axonn.Metering.Handler` asked a
+delegated-CLI adapter what a funding source is and how to read a usage figure — a
+domain reaching through a provider adapter for a platform concept. See
+`openspec/adr/0004-a-backend-adapter-is-read-not-inhabited.md`.
+
+#### Scenario: attribution and usage terms come from model-access {#metering/FR-006/S1}
+
+- **WHEN** metering attributes a model call to a funding source, or records what
+  that call consumed
+- **THEN** the vocabulary it uses is defined in `model-access`
+- **AND** the delegated-CLI adapter supplies only the observation that populates
+  it
+- **AND** no metering module names a backend adapter to obtain either term
+
+#### Scenario: the vocabulary resolves with no adapter configured {#metering/FR-006/S2}
+
+- **WHEN** the funding, usage and invocation-identity terms are used with no
+  backend adapter configured
+- **THEN** they resolve
+- **AND** they read no application configuration to do so
+
+#### Scenario: the ledger's closed set is not the observation's vocabulary {#metering/FR-006/S3}
+
+- **WHEN** an observed funding source is written to a consumption record
+- **THEN** the caller SHALL map the observation onto the column's declared set
+  rather than assume the two sets match
+- **AND** an observation the ledger has no column value for SHALL be recorded as
+  an accounting gap rather than defaulted to a column value
+
+⚠️ The third scenario exists because the two sets are *deliberately different*
+and look interchangeable. The observation vocabulary carries a term for "the
+event did not say", which the ledger's column has no value for — a ledger row
+asserting a funding source it does not know would be a false record, and the
+platform records a gap instead of guessing. Nothing in either declaration says
+the other exists, which is exactly why this is prose.
+
 ## Declared contract
 
 Generated from the Ash DSL. Never hand-edited — change the resource and run
