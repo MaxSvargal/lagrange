@@ -99,6 +99,47 @@ between them. This change declares the state and does not build the producer.
 - **THEN** `:pending` is among its states
 - **AND** no transition names it as a source or a target
 
+### Requirement: An account SHALL carry a plan, set by the platform and never by the tenant
+
+A tenant SHALL carry a plan drawn from a closed set. It SHALL be writable only
+through a platform action; no tenant-facing path SHALL set or change it.
+
+An account whose plan has never been set SHALL be on the free plan. There is no
+unclassified state: a plan the platform cannot determine is one it must be safe
+to be wrong about, and free is the value whose consequences are bounded.
+
+#### Scenario: A new account is on the free plan
+- **WHEN** a tenant is created
+- **THEN** its plan is free
+
+#### Scenario: A tenant cannot change its own plan
+- **WHEN** a tenant actor attempts to set a plan through any action available to it
+- **THEN** the attempt is refused
+
+### Requirement: Changing an account's plan SHALL take effect on its environments
+
+A plan change that leaves the account's environments running on the old terms
+has changed nothing that matters. Every environment belonging to the account
+SHALL have its availability re-derived as part of the change.
+
+#### Scenario: An upgrade stops production environments being stopped
+- **WHEN** an account with a production environment moves from the free plan to a paid one
+- **THEN** that environment's availability mode is always-running
+
+#### Scenario: A downgrade makes production environments stoppable
+- **WHEN** an account with a production environment moves from a paid plan to the free one
+- **THEN** that environment's availability mode is on-demand
+- **AND** it becomes eligible for the idle sweep
+
+#### Scenario: A plan change leaves non-production environments alone
+- **WHEN** an account's plan changes in either direction
+- **THEN** the availability mode of its development and staging environments is unchanged
+
+#### Scenario: A plan change does not disturb a running sandbox directly
+- **WHEN** an account's plan changes
+- **THEN** no sandbox is stopped as part of the plan change itself
+- **AND** any stop that follows is the idle sweep's, on the ordinary terms
+
 ## Declared contract
 
 Generated from the Ash DSL. Never hand-edited — change the resource and run

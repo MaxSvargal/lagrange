@@ -167,6 +167,74 @@ answer and MUST NOT become part of it.
   asserted against the actual actions rather than assumed from the placement of
   a policy
 
+### Requirement: `accounts/FR-015` — the front door renders the product for a visitor, and still resolves from session state alone
+
+The product's root address MUST answer a request with no session by rendering
+the product's opening screen, and MUST NOT refuse it, redirect it to an
+identity screen, or answer it with a page about the product.
+
+For a session that carries a user, the address MUST resolve from session state
+alone: the organization the session is bound to, the brief it holds, and
+nothing else. It MUST NOT read a referer, a return path, a "last visited" key
+or any query parameter, and it MUST NOT depend on which surface the session
+arrived from.
+
+A signed-in session that holds no brief MUST reach the destination it reaches
+today: the organization surface when the session is bound to none, the
+workspace when it is bound to one. This change adds a case; it removes none.
+
+⚠️ **The refusals below the front door are unchanged and are not this
+address's to pre-empt.** A session naming an organization it no longer belongs
+to is still refused where it is refused now. The front door decides which door
+to knock on, not whether it opens.
+
+#### Scenario: a visitor is served, not redirected {#accounts/FR-015/S1}
+- **WHEN** a request with no session reaches the root address, with or without
+  query parameters
+- **THEN** the opening screen is rendered at that address, no redirect is
+  issued, and no query parameter changes what is rendered
+
+#### Scenario: a signed-in session holding no brief goes where it went before {#accounts/FR-015/S2}
+- **WHEN** a signed-in session that holds no brief reaches the root address
+- **THEN** a session bound to no organization reaches the organization
+  surface, and a session bound to one reaches the workspace
+
+### Requirement: `accounts/FR-016` — an arrival holding a brief is given an organization rather than asked for one
+
+When a session that holds a brief arrives signed-in and the account has no
+membership, the platform MUST create an organization for that account, grant
+the membership, and bind the session to it — the same act the organization
+surface performs when a person fills its creation form in — and MUST then
+carry the session on to the workspace.
+
+The reason it is created rather than asked for: the person's next act is
+already written down. A form asking what to call an organization is a question
+whose answer nobody has before the first project exists, put in front of
+someone who has already said what they want to build.
+
+An account that **has** memberships MUST resolve exactly as it does today —
+one membership binds without being asked, several present the choice. Nothing
+here creates a second organization for somebody who already has one, and
+nothing here binds a session to an organization the account is not a member
+of.
+
+A creation that is refused MUST be answered as a refusal. It MUST NOT fall
+back to binding some other organization, and the brief MUST NOT be lost by it
+(`studio/FR-207`).
+
+#### Scenario: an arrival with a brief and no membership {#accounts/FR-016/S1}
+- **WHEN** a session holding a brief arrives signed-in for an account with no
+  membership
+- **THEN** an organization is created for that account, the account is a
+  member of it, the session is bound to it, and the session reaches the
+  workspace
+
+#### Scenario: an arrival with a brief and existing memberships {#accounts/FR-016/S2}
+- **WHEN** a session holding a brief arrives signed-in for an account that
+  already has one or more memberships
+- **THEN** no organization is created, and the session is bound by the same
+  resolution that binds a session holding no brief
+
 ## Declared contract
 
 Generated from the Ash DSL. Never hand-edited — change the resource and run
@@ -394,6 +462,59 @@ When:
   action == :withdraw
 Then:
   authorize_if: actor is a member of the organization this membership belongs to
+```
+
+### `Axonn.Accounts.NotificationPreference`
+
+**Multitenancy:** none declared. Isolation for this resource is by placement or policy, not by strategy -- see the resource moduledoc for which, and why.
+
+#### Attributes
+
+| Name | Type | Nullable | Public | Default |
+|---|---|---|---|---|
+| `enabled` | `Boolean` | no | yes | `false` |
+| `id` | `UUID` | no | yes | _opaque (function)_ |
+| `project_ref` | `UUID` | yes | yes | -- |
+| `subject` | `Atom` | no | yes | -- |
+| `tenant_id` | `UUID` | no | yes | -- |
+| `user_id` | `UUID` | no | yes | -- |
+
+#### Identities
+
+- `unique_preference`: `user_id`, `tenant_id`, `subject`, `project_ref`
+
+#### Relationships
+
+- `user` (`belongs_to`) -> `Axonn.Accounts.User`
+
+#### Actions
+
+- **`set`** (`create`)
+  - Records one person's answer for one subject in one organization. Setting the same preference again updates that record rather than adding one.
+- **`enabled_for`** (`read`)
+  - Everyone who asked to be told about one subject in one organization. Read by the notification path, which has no actor.
+  - arg `project_ref`: `UUID`, nullable yes
+  - arg `subject`: `Atom`, nullable no
+  - arg `tenant_id`: `UUID`, nullable no
+  - filter `(tenant_id == {:_arg, :tenant_id}) and (subject == {:_arg, :subject}) and (enabled == true) and ((is_nil({:_arg, :project_ref}) and is_nil(project_ref)) or (project_ref == {:_arg, :project_ref}))`
+- **`for_actor`** (`read`)
+  - Every notification preference the acting person holds for one organization.
+  - arg `tenant_id`: `UUID`, nullable no
+  - filter `tenant_id == {:_arg, :tenant_id}`
+  - prepare build(options: `[sort: [subject: :asc]]`)
+
+#### Policies
+
+```
+When:
+  action.type == :read
+Then:
+  authorize_if: user_id == {:_actor, :id}
+  
+When:
+  action.type == :create
+Then:
+  authorize_if: relating this.user to the actor
 ```
 
 ### `Axonn.Accounts.Token`

@@ -62,13 +62,13 @@ default, turned on by ONE documented switch.
 
 | Tag | Needs | Turned on by | Modules | Runs in |
 | --- | --- | --- | --- | --- |
-| `:machine_global` | the whole Postgres cluster to itself | on by default; excluded under `MIX_TEST_PARTITION` and by `prepush` | 25 | `ci.yml` own shard, `nightly.yml` unsharded |
+| `:machine_global` | the whole Postgres cluster to itself | on by default; excluded under `MIX_TEST_PARTITION` and by `prepush` | 26 | `ci.yml` own shard, `nightly.yml` unsharded |
 | `:integration_docker` | a Docker daemon | probed — `docker info` answers 0 | 13 | both `ci.yml` suites, `nightly.yml` |
 | `:integration_cli` | the real agent CLI | `AXONN_INTEGRATION_CLI=1` | 7 | `nightly.yml`, dispatch only |
 | `:integration_caddy` | a real Caddy admin socket | probed, after `docker compose --profile routing up -d` | 3 | `nightly.yml` routing job |
 | `:integration_reference` | the public internet | `AXONN_INTEGRATION_REFERENCE=1` | 1 | `nightly.yml`, `continue-on-error` |
 | `:linux_bind_mount` | a bind mount that does not remap uids — Linux, not Docker Desktop's VM | probed — `:os.type()` is `{:unix, :linux}` | 1 | `ci.yml` machine-global shard, `nightly.yml` unsharded |
-| `:playwright` | a browser driver | probed / `AXONN_REQUIRE_BROWSER` | 73 | `ci.yml` web job |
+| `:playwright` | a browser driver AND the Chromium build that driver pins | probed (driver, then `browsers.json` against the registry) / `AXONN_REQUIRE_BROWSER` | 74 | `ci.yml` web job |
 | `:a11y` | a browser driver | `AXONN_A11Y=1` | 2 | `ci.yml` web job |
 | `:soak` | nothing — time | `AXONN_SOAK=1` | 1 | `ci.yml` web job |
 
@@ -139,7 +139,36 @@ that whole class of test has been withdrawn. What the tier still holds is tab
 order and keyboard/ARIA exposure, which are claims about what the surface
 exposes rather than about how it is drawn.
 
-Four rules, each from a run that died:
+⚠️ **`:playwright` needs TWO things, and for a long time probed one.** The
+driver comes from `npm ci` against `package-lock.json`; the browser comes from
+`playwright install` into a machine-wide registry
+(`~/Library/Caches/ms-playwright`, `~/.cache/ms-playwright`, or wherever
+`PLAYWRIGHT_BROWSERS_PATH` points), and `playwright-core/browsers.json` is the
+only place that says which revision of the second the first was built against.
+They are pinned in different files, by different commands, at different times.
+
+MEASURED 2026-09-15, during `move-onto-elixir-1-20`: bumping the npm pin to
+`playwright 1.63.0` moved the required Chromium to revision `1243` while this
+machine's registry held `1228` and `1234`. The driver-only probe passed, the
+browser suite ran, and what the operator was shown was
+`AxonnWeb.Browser.StudioInspectionElementTest` failing a product assertion about
+canvas pan and zoom (`016-FR-066`) — a day spent instrumenting a viewport that
+was never wrong, because the only honest diagnosis, `Executable doesn't exist at
+.../chromium_headless_shell-1243/...`, was two layers below the failure being
+reported. Note the spelling: `browsers.json` says `chromium-headless-shell` and
+the registry directory is `chromium_headless_shell-1243`, and headless Chromium
+is a different download from headed Chromium, not a flag on it.
+
+Both halves are closed now (`install-the-browser-the-driver-asks-for`).
+`mix assets.setup` runs `npx playwright install chromium --only-shell` after
+`npm ci`, so `mix setup` installs what the pin asks for; and
+`AxonnWeb.PlaywrightBrowsers` reads `browsers.json`, lists the registry, and
+names the mismatch — wanted revision, revisions present, registry path, and the
+one install command — in the exclusion banner. With `AXONN_REQUIRE_BROWSER` set
+the same cause raises instead of excluding, because a skip CI can also take is
+not a skip, it is a hole.
+
+Five rules, each from a run that died:
 
 * **Probe, do not assume.** A test that proves a sandbox is reachable is worth
   running on a developer machine, which is where an unreachable sandbox should
@@ -155,6 +184,11 @@ Four rules, each from a run that died:
 * **One switch, not two.** `AXONN_INTEGRATION_CLI=1` un-excludes the tier *and*
   turns the model guard back on, so the tier and the guard cannot disagree about
   whether a run launches the real binary.
+* **Probe what RUNS, not what launches it.** A tier's switch is only as honest
+  as the narrowest thing it checks. `:playwright` probed `cli.js` and reported
+  "a Playwright driver and a Chromium build" — the driver existed, the build did
+  not, and the tier ran anyway. When a dependency is pinned in two files, probe
+  both.
 
 ⚠️ Export a credential (`export CLAUDE_CODE_OAUTH_TOKEN=...`), never inline on
 the command line. An inline assignment is part of the command string, `sh` is
@@ -328,6 +362,23 @@ start** as well as an `on_exit` — and the sweep has two rules:
   once. MEASURED over one umbrella run, before and after: `cannot find
   ownership process` 14 → 8 (the 8 that remain name `(:erlang)`, not this
   module) and `variant ... is streaming without a durable row` 6 → 0.
-* `mix test --only playwright` **un-excludes `:integration_cli`** along with it
-  and spends real agent-CLI budget. `--only` replaces the exclude list rather
-  than narrowing it. Pass `--exclude integration_cli` alongside, always.
+* `mix test --only playwright` **un-excludes `:integration_cli`** along with
+  it, and **`--exclude integration_cli` does not stop it.** `--only <tag>` sets
+  `include: [tag], exclude: [:test]`, and an `include` that matches a test
+  overrides every `exclude` — so for the two browser modules tagged both
+  `:playwright` (through `AxonnWeb.BrowserCase`) and `:integration_cli`, the
+  extra `--exclude` is a no-op. MEASURED 2026-09-15: that exact command ran
+  `AxonnWeb.FullFlowLiveCliTest` against the real binary for about five
+  minutes. This note previously prescribed the `--exclude` as the remedy; it
+  was wrong, and no arrangement of tags is right, because a module tagged into
+  an included tier cannot be excluded back out.
+
+  The constraint is enforced at the spawn instead.
+  `Axonn.Agents.Roles.Model.Delegated.Cli` refuses to launch the **default**
+  command in `MIX_ENV=test` unless `AXONN_INTEGRATION_CLI=1`, and raises saying
+  so; a substituted binary (what `delegated_cli_driver_test.exs` launches) is
+  untouched. `delegated_untiered_launch_test.exs` grades both halves. So
+  `--only playwright` is safe to run: the CLI modules inside it fail loudly
+  rather than spending anything. To run the tier on purpose, export
+  `CLAUDE_CODE_OAUTH_TOKEN` and use `AXONN_INTEGRATION_CLI=1 mix test --only
+  integration_cli`.
