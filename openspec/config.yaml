@@ -214,20 +214,28 @@ operations:
         too. MEASURED 2026-09-04, three lanes made this mistake independently,
         each caught only by a human reading their output. `mix precommit` now
         refuses a new one.
-      - Run the full suite when a task asks for it. Concurrent runs no longer
-        collide -- `mix test` goes through `mix axonn.test.container`, which
-        gives every invocation its own PostgreSQL container, so two worktrees
-        running at once are independent. The old rule here said the opposite
-        and was right at the time -- MEASURED 2026-09-04, five
-        `apps/axonn_web` Studio failures that were contention and vanished on
-        a solo re-run. What made that true was `AXONN_DB_HOST` being set in
-        `.env`, which opts every run out of the container and onto one shared
-        server; it is unset as of 2026-09-09. ⚠️ If you set it, you own the
-        scheduling again and the old advice returns with it. Prefer scoped
-        runs while iterating because they are seconds rather than minutes, not
-        because a full one is unsafe. `mix prepush` is now the trunk gate --
-        `.githooks/pre-push` runs it only for a push to `main` -- so running
-        it locally is a choice, not an obligation.
+      - Run only the tests related to the task(s) at hand
+        (`mix test path/to/thing_test.exs`, a line number, or a tag) while
+        iterating and before calling a task done. The full suite is
+        unnecessary in most cases and costs minutes, not seconds -- run it
+        only when a task explicitly asks for it, never as a default habit.
+        Concurrent full runs no longer collide if you do need one -- `mix
+        test` goes through `mix axonn.test.container`, which gives every
+        invocation its own PostgreSQL container, so two worktrees running at
+        once are independent. The old rule here said the opposite and was
+        right at the time -- MEASURED 2026-09-04, five `apps/axonn_web`
+        Studio failures that were contention and vanished on a solo re-run.
+        What made that true was `AXONN_DB_HOST` being set in `.env`, which
+        opts every run out of the container and onto one shared server; it is
+        unset as of 2026-09-09. ⚠️ If you set it, you own the scheduling
+        again and the old advice returns with it. `mix prepush` is now the
+        trunk gate -- `.githooks/pre-push` runs it only for a push to `main`
+        -- so running it locally is a choice, not an obligation.
+      - Never push to the remote origin unless the user explicitly asks in
+        that turn. This holds even right after archiving a change and
+        merging it to `main` -- landing the merge locally is not the same
+        act as publishing it, and a prior push approval does not carry
+        forward to the next one.
       - Escalate without stopping. When something blocks ONE task -- a
         contract that cannot be satisfied, a read-only artifact that has to
         change, a question only a human can answer -- write the Spec Change
@@ -247,3 +255,6 @@ operations:
     guidance:
       - Archive is the commit point of the spec, and is a human act. Never
         archive a change whose verify has not passed.
+      - Merging the archived change to `main` does not authorize pushing it
+        to the remote origin. Never push unless the user explicitly asks in
+        that turn, archive-and-merge included.
