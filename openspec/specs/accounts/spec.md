@@ -332,6 +332,160 @@ control they set is a mail they can only stop by leaving the organization.
 - **WHEN** the same invitation is accepted a second time and refused
 - **THEN** no second mail is sent
 
+### Requirement: `accounts/FR-006` — identity mail leaves under the platform's own sending identity
+
+Every email this domain produces — the new-user confirmation, the password
+reset, and the organization invitation — MUST be sent from one configured
+sending identity, and the address MUST NOT be a literal inside the module that
+composes the message.
+
+The configured value is read at send time, not captured at compile time, so a
+release can change it without a rebuild. This is the rule
+`Axonn.Accounts.IdentityUrl` already applies to the host these emails link to,
+for the same reason: the two are halves of one identity, and a deployment that
+could configure the link but not the sender would mail working links from a
+domain it does not own.
+
+⚠️ **A sending identity is not decoration.** Receiving mail servers judge the
+`From` domain against its published SPF, DKIM and DMARC records, and a message
+claiming a domain whose records do not authorize the sender is the definition of
+the thing spam filters exist to reject. So an unconfigured sending identity is a
+misconfiguration to be refused, not a default to be guessed — there is no address
+this platform may silently claim.
+
+The three senders exist because the copy differs, not because the identity does.
+Nothing in this requirement gives a sender its own address; a future one that
+needs to be answerable — a support address a reply should reach — states that as
+its own requirement rather than by hardcoding a second literal.
+
+#### Scenario: an identity email carries the configured sender {#accounts/FR-006/S1}
+
+- **WHEN** any of the three identity emails is sent on a node with a configured
+  sending identity
+- **THEN** the delivered message's `From` is that identity, address and display
+  name, and is the same for all three
+
+#### Scenario: no module names an address of its own {#accounts/FR-006/S2}
+
+- **WHEN** the modules that compose identity mail are read as source
+- **THEN** none of them contains an email-address literal
+
+### Requirement: `accounts/FR-007` — an unavailable mail provider costs an email, never an account
+
+Registering an account and delivering the email that confirms it MUST be
+separable outcomes. The account's creation MUST commit whatever the mail
+provider is doing — unreachable, rate-limiting, refusing the credential, or
+simply slow — and the delivery MUST be retried afterwards rather than abandoned
+at the first failure.
+
+This restates in the specification a failure the platform already suffered and
+recorded. `config/runtime.exs` carries the account of it (D73, MEASURED
+2026-08-22): identity mail is sent from an after-action hook that runs inside the
+action's transaction, so a transport that exited rather than returning an error
+rolled the transaction back, and the observable outcome of a broken mail provider
+was **no account at all**, with no error the user or the platform could read.
+
+⚠️ **The refusal to boot is not the fix and MUST NOT be removed by this
+requirement's satisfaction.** That check catches one shape of the fault — a
+release that never configured a provider — and is silent about every other: an
+expired key, an exhausted quota, a provider outage, a DNS record that lapsed. The
+fix is that the transaction no longer depends on the provider at all.
+
+The converse MUST be acknowledged rather than hidden: once these are separable,
+*registered* stops implying *emailed*, and a person can hold an account whose
+confirmation never arrived. Whether the product offers them a way to ask again is
+a separate requirement and is deliberately not stated here.
+
+#### Scenario: the account survives a transport that cannot deliver {#accounts/FR-007/S1}
+
+- **WHEN** an account is registered while the mail transport fails every attempt
+- **THEN** the account exists and is readable afterwards, and a delivery attempt
+  for its confirmation email remains outstanding rather than being discarded
+
+### Requirement: `accounts/FR-008` — the mail provider's credential has one reader and reaches no record
+
+Exactly one module MAY read the mail provider's credential from the environment,
+and the name of that environment variable MUST appear in that module and nowhere
+else in `apps/`. A node that was given no credential MUST refuse to send,
+naming *not configured* as the reason, and MUST NOT open a connection to the
+provider to discover that.
+
+The credential MUST NOT be recoverable from anything the platform writes down. A
+failed send is recorded — as a job failure, a log line, or both — and the natural
+representation of an HTTP failure carries the request that produced it, request
+headers included. Every value that reaches such a record MUST therefore have the
+credential removed from it first.
+
+This is the rule `design/FR-058` already states for the research provider's
+token, applied to the second credential of the same shape, for the two reasons
+that module's own documentation gives: one reader is what makes *nothing else
+reads it* a claim a source assertion can grade, and `model-access/FR-019` is why
+it matters — a launched child inherits only what its launch states, and the
+boundary holds only while nothing re-reads the variable somewhere that composes
+an environment.
+
+#### Scenario: an unconfigured node refuses without dialling {#accounts/FR-008/S1}
+
+- **WHEN** a send is attempted on a node with no configured credential
+- **THEN** it is refused with *not configured* as the reason, and no request is
+  made to the provider
+
+#### Scenario: one module names the variable {#accounts/FR-008/S2}
+
+- **WHEN** the sources under `apps/` are searched for the credential's
+  environment-variable name
+- **THEN** it occurs in exactly one module
+
+#### Scenario: a provider failure carries no credential {#accounts/FR-008/S3}
+
+- **WHEN** a send fails with a provider error that carries the request it made,
+  credential included
+- **THEN** the value recorded for that failure does not contain the credential
+
+### Requirement: `accounts/FR-009` — a rejected recipient, a refused request and an unreachable provider stay three answers
+
+The outcome of an attempted send MUST distinguish at least three cases, because
+the remedy for each belongs to a different person and the retry decision differs:
+
+- **The recipient was rejected.** The provider accepted the request and declined
+  that address — invalid, unsubscribed, previously bounced, or complained. The
+  request was well-formed and the credential was good. Retrying sends the same
+  address to the same verdict, so it MUST NOT be retried, and the reason the
+  provider gave MUST be preserved.
+- **The request was refused.** The provider rejected the request itself — a bad
+  credential, a sending domain it does not recognize, a malformed body. Nothing
+  about waiting changes the answer; it MUST NOT be retried, and it is an
+  operator's problem, not a user's.
+- **The provider was unreachable.** A rate limit, a server error, a timeout, a
+  connection that never opened. This one MUST be retried.
+
+⚠️ **A provider can reject a recipient inside an otherwise successful
+response.** A request that carries one address and succeeds at the transport
+level may still have delivered to nobody. An implementation that treats a
+successful response as a delivery MUST NOT be considered to satisfy this
+requirement: the per-recipient verdict, not the response's status, decides
+whether that person was mailed.
+
+#### Scenario: a rejected recipient is not a transport failure {#accounts/FR-009/S1}
+
+- **WHEN** the provider accepts the request but declines its only recipient
+- **THEN** the outcome names the rejected recipient and the provider's reason,
+  and no further attempt is made for that message
+
+#### Scenario: a refused request is not retried {#accounts/FR-009/S2}
+
+- **WHEN** the provider rejects the request itself, such as for a credential it
+  does not accept
+- **THEN** the outcome is a refusal, distinguishable from a rejected recipient,
+  and no further attempt is made
+
+#### Scenario: an unreachable provider is retried {#accounts/FR-009/S3}
+
+- **WHEN** the provider answers with a rate limit, a server error, or does not
+  answer at all
+- **THEN** the outcome is distinguishable from both a refusal and a rejected
+  recipient, and the message remains due for another attempt
+
 ## Declared contract
 
 Generated from the Ash DSL. Never hand-edited — change the resource and run
