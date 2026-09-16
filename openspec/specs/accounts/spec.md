@@ -486,6 +486,153 @@ whether that person was mailed.
 - **THEN** the outcome is distinguishable from both a refusal and a rejected
   recipient, and the message remains due for another attempt
 
+### Requirement: `accounts/FR-017` — registering creates an account and admits nobody until the address is confirmed
+
+Registering MUST create the account and MUST NOT start a session. An address
+the confirmation add-on has not confirmed MUST NOT be admitted by the password
+strategy, whether it presents itself at registration or at a later sign-in, and
+the refusal MUST say that the address is unconfirmed rather than that the
+credentials are wrong.
+
+⚠️ **BREAKING, and it is not a side effect of the surface work.** Registration
+currently stores a session for the new account in the same act that creates it.
+That makes "we sent you an email, this panel is waiting" a lie told to somebody
+who is already signed in — the wait `studio/FR-211` describes would have no end
+because the visit was admitted before it began. The gate is what makes the
+waiting state a real state.
+
+⚠️ **Why this is prose rather than a contract line.** The gate is an option on
+the password strategy. The contract's vocabulary reaches attributes, actions
+and action arguments; it has no key for a strategy, and `mix
+openspec.ash.verify` refuses a key it cannot grade rather than accepting one it
+would grade as nothing. So the claim is stated here and graded by scenario. It
+is a residue of introspection, not a restatement of it.
+
+A confirmed address MUST be admitted exactly as before. The gate refuses one
+state, not everybody: an account created before this change, whose address is
+already confirmed, signs in unchanged.
+
+The first-run local identity path MUST be unaffected. It is how a fresh install
+gets its first operator, it is confirmed as it is created, and there is no mail
+behind it to confirm it with.
+
+#### Scenario: registering starts no session {#accounts/FR-017/S1}
+- **WHEN** a visitor registers with an address nobody holds
+- **THEN** the account exists and the request is left with no session
+
+#### Scenario: an unconfirmed address is refused, and told why {#accounts/FR-017/S2}
+- **WHEN** an account whose address has not been confirmed presents its correct
+  password
+- **THEN** it is not admitted, and what comes back says the address is
+  unconfirmed rather than that the credentials are wrong
+
+#### Scenario: a confirmed address is admitted {#accounts/FR-017/S3}
+- **WHEN** an account whose address has been confirmed presents its correct
+  password
+- **THEN** it is admitted
+
+#### Scenario: the first-run identity is unaffected {#accounts/FR-017/S4}
+- **WHEN** a fresh installation establishes its local identity
+- **THEN** that account is usable immediately and is never held behind a
+  confirmation it has no way to receive
+
+### Requirement: `accounts/FR-018` — the arrival that admits a visit announces it, carrying a destination and no credential
+
+A request that admits a visit by completing an email step — confirming a new
+address, or finishing a password reset — MUST announce that the visit was
+admitted, on a channel a surface elsewhere can be listening to. The
+announcement is what lets a tab that cannot see this request find out that its
+wait is over (`studio/FR-211`).
+
+The announcement MUST carry **where to go and nothing else**. It MUST NOT carry
+the token that was redeemed, the address it belonged to, the session that was
+created, or any part of a credential. The tab that receives it is, by
+construction, a tab this request cannot authenticate: it was waiting before
+anyone was admitted. Anything in the payload is available to whoever is
+listening, so the payload is a destination.
+
+An announcement nobody is listening for MUST be a no-op. Most confirmations are
+not opened beside a waiting tab, and a person completing one MUST NOT be shown
+an error because of what some other tab was or was not doing.
+
+#### Scenario: confirming an address announces it {#accounts/FR-018/S1}
+- **WHEN** a request confirms a new address and admits the account
+- **THEN** an announcement is raised that the visit was admitted, carrying
+  where the waiting surface should go
+
+#### Scenario: completing a reset announces it {#accounts/FR-018/S2}
+- **WHEN** a request completes a password reset and admits the account
+- **THEN** the same announcement is raised
+
+#### Scenario: nobody listening is not an error {#accounts/FR-018/S3}
+- **WHEN** such a request completes with no surface listening
+- **THEN** it succeeds and the person is admitted as normal
+
+#### Scenario: the announcement names no credential {#accounts/FR-018/S4}
+- **WHEN** an announcement of an admitted visit is received
+- **THEN** it carries a destination, and carries no token, no address and no
+  session identifier
+
+### Requirement: `accounts/FR-019` — one flag decides whether a confirmation link is shown on screen, and it reaches only the surface that registered
+
+A single runtime flag MUST decide whether a registration's confirmation link is
+handed to the surface that submitted it. It MUST be read at the moment it is
+used rather than compiled in, so that turning it off is a restart and not a
+rebuild.
+
+Its default is **on in every environment, production included**. That is a
+deliberate, temporary decision taken by the operator on 2026-09-16, recorded
+here so the next reader finds it stated rather than inferred: the platform has
+no mail service it can rely on yet, and an account nobody can confirm is an
+account nobody can use.
+
+⚠️ **On, this flag removes the proof that the person holds the address.**
+`accounts/FR-017` gates sign-in behind a confirmed address. The proof behind
+that gate is possession of the mailbox — only somebody reading that inbox has
+the link. Handing the link to whoever submitted the form replaces that proof
+with "completed a second step in the same browser", which anybody can do for
+any address, including an address belonging to someone else. Anything the
+platform decides from a confirmed address inherits that weakening; a
+membership granted by matching an address domain would be grantable by anybody
+who can type that domain. This is the cost of the default above, and it is
+recorded rather than mitigated because it is the operator's decision, to be
+reversed by hand.
+
+The token MUST reach the surface that submitted the registration and nothing
+else. It MUST NOT travel on `accounts/FR-018`'s announcement channel, which
+stays a destination and no credential — the announcement is readable by
+whoever is listening on that topic, and a token there would be a disclosure to
+strangers rather than a convenience for the registrant.
+
+With the flag on, confirming MUST NOT depend on mail being delivered at all.
+Mail is still attempted, and `accounts/FR-007` already makes a failed send cost
+an email rather than an account, so a provider that is unreachable — or absent
+— MUST leave the account creatable and confirmable from the link on screen.
+
+With the flag off, registration MUST behave exactly as it does without this
+change: the link exists only in the mail.
+
+#### Scenario: the flag is on and the registering surface is given the link {#accounts/FR-019/S1}
+- **WHEN** an address registers while the flag is on
+- **THEN** the response to that registration carries the confirmation link for
+  that account
+
+#### Scenario: the flag is off and nothing carries the link {#accounts/FR-019/S2}
+- **WHEN** an address registers while the flag is off
+- **THEN** the response carries no confirmation token, and the link exists only
+  in the mail that was sent
+
+#### Scenario: the announcement carries no token under either setting {#accounts/FR-019/S3}
+- **WHEN** a visit is admitted while the flag is on
+- **THEN** the announcement of it carries a destination and no token, exactly
+  as `accounts/FR-018/S4` requires with the flag off
+
+#### Scenario: no mail provider is needed to confirm {#accounts/FR-019/S4}
+- **WHEN** an address registers while the flag is on and the mail provider
+  cannot be reached
+- **THEN** the account exists, the link on screen confirms it, and the failed
+  send costs an email rather than an account
+
 ## Declared contract
 
 Generated from the Ash DSL. Never hand-edited — change the resource and run
