@@ -37,18 +37,30 @@ in `.env` as of 2026-09-09; set it only to point a run at a server on purpose,
 and own the scheduling when you do. Prefer a scoped run while iterating because
 it takes seconds, not because a full one is unsafe.
 
-⚠️ **The database is not the only shared resource, and `apps/axonn_web` is the
-exception to the paragraph above.** MEASURED 2026-09-09: its endpoint binds a
-*fixed* port (4879), which no container isolates. A second web suite started
-while the first still holds it dies before its first test with `port 4879
-already in use` → `:eaddrinuse` → `** (Mix) Could not start application
-axonn_web`; worse, a run that merely *races* one fails in modules that have
-nothing to do with the change under test — eight `OrganizationSettings*`
-failures on 2026-09-09 were exactly that, and the same modules passed 25/25
-alone. Two of three `apps/axonn_web` failures investigated that day were
-manufactured this way. Serialise the web suite against itself; `apps/axonn` is
-free to parallelise. A concurrent web run does not fail honestly, it fails
-somewhere else.
+⚠️ **The database is not the only shared resource.** `apps/axonn_web`'s
+endpoint port is hashed from the checkout directory and `MIX_TEST_PARTITION`
+(`config/test.exs`) -- 4879 was one checkout's hash, not a constant. Two web
+suites of the SAME checkout and partition share it: MEASURED 2026-09-09, the
+second dies before its first test with `:eaddrinuse` → `** (Mix) Could not
+start application axonn_web`, and one that merely *races* the first fails in
+modules that have nothing to do with the change -- eight `OrganizationSettings*`
+failures that day, 25/25 alone. Web suites in different checkouts, or in
+different partitions of one, get different ports and do not collide.
+
+`apps/axonn` and `apps/axonn_web` run in parallel with each other. MEASURED
+2026-09-17: 4036/4036 (294s) and 1682/1682 (354s) side by side, about six
+minutes against eleven serial.
+
+⚠️ **A worktree needs its own `_build`, not a symlink to the main checkout's.**
+Mix's build lock is keyed on the MD5 of the build path *string*, symlinks
+unresolved, so checkouts sharing one physical `_build` each hold a different
+lock and write the same beams. MEASURED 2026-09-17: another checkout's
+recompile rewrote all 514 `axonn` beams in the middle of a run, which failed 5
+tests with `{:error, :beam_lib, {:file_error, ..., :enoent}}`; the same run on
+a cloned `_build` was green. Clone it: `mkdir _build && cp -Rc
+<main>/_build/test _build/test` is copy-on-write on APFS (about a second,
+almost no disk). A symlinked `_build` also serves the main checkout's `priv`,
+so asset and browser tests see its JS instead of yours.
 
 ⚠️ `--exclude machine_global:true`, with the value. A bare `--exclude
 machine_global` matches on tag *presence*, so a test that ever opted out with
