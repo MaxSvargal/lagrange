@@ -214,6 +214,42 @@ enforced by `.loop/run.sh`, not by this file.
 - Consult usage rules before using a dependency's API. Never assume framework
   behavior from memory — `mix usage_rules.search_docs` exists for this.
 
+## Web layer
+
+The studio surface in `apps/axonn_web` is layered, and dependencies point down
+only. The reasons are in
+[ADR 0005](../../openspec/adr/0005-the-studio-web-surface-is-layered.md).
+
+| Layer | Where | Owns | Must not |
+|---|---|---|---|
+| L4 shell | `live/studio_live.ex` | mount, params, routing to slices, root render | re-implement a slice |
+| L3 slice | `live/studio/<feature>.ex`, `@behaviour AxonnWeb.Live.Studio.Slice` | one assign prefix, its subscriptions and domain calls | render |
+| L2b presenter | beside its slice or component | pure domain-to-view mapping | hold a socket or a process |
+| L2 component | `components/studio/**` | typed `attr`/`slot` in, HEEx out | take a socket, `assign`, call `Axonn.*` at runtime, reference `AxonnWeb.Live.*` |
+| L1 kit | `components/ui/*`, `core_components.ex` | styling primitives | know the studio |
+
+- A LiveComponent is allowed only for measured diff isolation with no state of
+  its own (`TranscriptRow`) or a self-contained form whose events never leave
+  it. Anything that subscribes, calls the domain or shares state is a slice.
+- Comments: the moduledoc states the job, the contract and the FR ids.
+  Reasoning is linked by change and decision id, never restated. ⚠️ traps stay
+  at 3 lines or fewer. History and dated MEASURED blocks belong to the change
+  that measured them.
+
+Gates:
+
+- `boundary` compiler: components call no `Axonn.*` at runtime and reference no
+  `AxonnWeb.Live.Studio`.
+- `design.lint` `component_has_no_socket`: components take no socket.
+- `design.lint` `component_declares_attrs`: components read only declared
+  assigns.
+- `design.lint` `live_component`: LiveComponents under `components/studio` are
+  allowlisted.
+- `apps/axonn_web/studio-surface.ceiling`: per-file lines, comment lines and
+  counted hits never grow without an edit to the row. A new file needs a row.
+- `AxonnWeb.Live.Studio.Slice`: two slices claiming one event is a
+  `CompileError`.
+
 ## Testing
 
 Principle IX in one line: a test is evidence only when its expected result comes
