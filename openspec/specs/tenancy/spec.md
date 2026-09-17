@@ -8,96 +8,16 @@ The structure lives in `Axonn.Tenancy` and is derived by
 
 ## Requirements
 
-<!-- Deliberately empty. This capability was seeded by
-     `seed-every-capability-spec` so that `mix openspec.ash.sync --check`
-     grades it, not because a requirement was waiting to be written. Prose here
-     carries only what the DSL cannot express; anything restating a declared
-     attribute, constraint, identity, action, policy or state is a defect under
-     Principle III rather than coverage. Requirements arrive with the changes
-     that need them.
+<!-- Prose here carries only what the DSL cannot express; anything restating a
+     declared attribute, constraint, identity, action, policy or state is a
+     defect under Principle III rather than coverage. Requirements arrive with
+     the changes that need them.
 
-     ⚠️ This costs a validator ERROR, and the ERROR is accepted rather than
-     answered. `openspec validate tenancy --type spec` reports
-     `[ERROR] requirements: Spec must have at least one requirement`, on every
-     run, and will keep reporting it until a change has an actual requirement to
-     put here. The validator's rule assumes prose is where a capability is
-     described; in this repo the `ash-derived` region below is, and Principle
-     III forbids restating it. Writing a placeholder requirement to clear the
-     ERROR would be exactly the defect the paragraph above names.
-
-     So: do not "fix" this by inventing a requirement, and do not delete the
-     capability -- `mix openspec.ash.sync --check` gates `Axonn.Tenancy` only
-     because this file exists. Any repo-wide `openspec validate` gate must
-     exempt `spec/tenancy` by name, with this comment as the reason. Recorded
-     2026-09-11 by `drain-the-unarchived-backlog` task 2.5. -->
-
-### Requirement: A tenant's rollout row SHALL only retry from failure
-
-A tenant's rollout state is `:pending`, `:applied` or `:failed`. Returning a row
-to `:pending` for another attempt SHALL be legal only from `:failed`.
-
-The action already says so, in its description. Nothing enforces it, and the
-consequence is specific: a row reset from `:applied` queues a tenant whose
-migration already committed to migrate again.
-
-#### Scenario: An applied row cannot be reset for retry
-
-- **WHEN** a rollout row in `:applied` is reset for retry
-- **THEN** the write is refused
-- **AND** the tenant is not re-enqueued
-
-#### Scenario: A failed row still resets for retry
-
-- **WHEN** a rollout row in `:failed` is reset for retry
-- **THEN** the write succeeds
-- **AND** the row returns to `:pending` with its attempt count intact
-
-#### Scenario: Recording an outcome is legal only before one is recorded
-
-- **WHEN** a row that already carries an outcome is marked applied or failed
-- **THEN** the write is refused
-- **AND** the recorded failure reason is not overwritten
-
-### Requirement: A schema rollout's progression SHALL be declared
-
-A rollout SHALL be `:pending`, `:in_progress`, `:completed` or
-`:completed_with_failures`. It SHALL move forward only.
-
-`:pending` is declared and has no transition out of it, for the same reason and
-in the same shape as a domain registration's — see the requirement below.
-
-#### Scenario: A completed rollout does not return to in-progress
-
-- **WHEN** a rollout in either completed state is started
-- **THEN** the write is refused
-
-#### Scenario: A rollout reaches exactly one completed state
-
-- **WHEN** a rollout finishes
-- **THEN** it settles in `:completed` or `:completed_with_failures`
-- **AND** neither is reachable from the other
-
-### Requirement: A rollout's pending state SHALL be declared even though nothing produces it
-
-`:pending` SHALL be the declared initial state of a schema rollout, and no
-rollout is ever observed in it: starting a rollout writes `:in_progress` and a start
-timestamp in the same operation, before any per-tenant row exists.
-
-The state is not surplus. Beginning a rollout is two steps — create the rollout,
-then enumerate the tenants it applies to — and `:pending` names the interval
-between them. This change declares the state and does not build the producer.
-
-#### Scenario: A rollout is never observed pending
-
-- **WHEN** a rollout is started
-- **THEN** it is `:in_progress`
-- **AND** no sequence of actions produces a rollout in `:pending`
-
-#### Scenario: The producerless state is declared, not removed
-
-- **WHEN** the rollout's lifecycle is inspected
-- **THEN** `:pending` is among its states
-- **AND** no transition names it as a source or a target
+     This comment used to say the section was deliberately empty and that
+     `openspec validate` would fail on it by design. Neither is true since
+     requirements arrived here, and `@tolerated_openspec_failures` in `mix.exs`
+     is empty. Updated 2026-09-17 when `remediate-architecture-review` was
+     archived. -->
 
 ### Requirement: An account SHALL carry a plan, set by the platform and never by the tenant
 
@@ -139,6 +59,49 @@ SHALL have its availability re-derived as part of the change.
 - **WHEN** an account's plan changes
 - **THEN** no sandbox is stopped as part of the plan change itself
 - **AND** any stop that follows is the idle sweep's, on the ordinary terms
+
+### Requirement: `tenancy/FR-001` — two planes, two logical databases, no tenant schemas
+
+Platform data (tenants, runs, metering, identity, routing — every `Axonn.*` resource)
+lives in the platform's own logical database, isolated per tenant by attribute scoping
+and policies. Tenant application data lives in separate logical databases provisioned
+per sandbox through the sandbox data store. The platform database SHALL NOT contain
+per-tenant schemas, and no platform resource may adopt schema-based (context)
+multitenancy.
+
+This retires the schema-per-tenant machinery (schema rollouts, per-tenant migration
+fan-out, schema reconciliation, the drop-schema offboarding path). The reasons already
+recorded in resource moduledocs — that `DROP SCHEMA … CASCADE` destroys billing and
+audit evidence — become the rule rather than per-resource exceptions. The decision, the
+two-stage retirement it prescribes and the trade it accepts are recorded in
+`openspec/adr/0003-two-planes-two-logical-databases.md`.
+
+#### Scenario: provisioning a tenant creates no schema {#tenancy/FR-001/S1}
+
+- **WHEN** a tenant is provisioned
+- **THEN** no `tenant_*` schema is created in the platform database
+- **AND** the tenant is usable with attribute-scoped platform resources alone
+
+#### Scenario: offboarding destroys no evidence {#tenancy/FR-001/S2}
+
+- **WHEN** a tenant is offboarded
+- **THEN** no `DROP SCHEMA` runs against the platform database
+- **AND** metering, identity and authorization records for the tenant remain readable
+  (deidentified where the offboarding requirements already say so)
+
+### Requirement: `tenancy/FR-002` — the reconciler watches lifecycle state, not schemas
+
+The periodic tenancy reconciler's job is lifecycle-state convergence (stranded tenants,
+expired provision claims). It SHALL NOT enumerate or reconcile database schemas. Any
+enumeration of tenants for maintenance work MUST filter to states where the work
+applies — a stranded or offboarding tenant must not be able to fail a maintenance pass
+for every other tenant.
+
+#### Scenario: one broken tenant does not fail the fleet's pass {#tenancy/FR-002/S1}
+
+- **WHEN** the reconciler runs while one tenant row is in a stranded or offboarding state
+- **THEN** maintenance for the remaining tenants completes
+- **AND** the broken tenant is reported, not silently skipped
 
 ## Declared contract
 

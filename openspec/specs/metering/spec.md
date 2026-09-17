@@ -105,6 +105,63 @@ asserting a funding source it does not know would be a false record, and the
 platform records a gap instead of guessing. Nothing in either declaration says
 the other exists, which is exactly why this is prose.
 
+### Requirement: `metering/FR-004` — a consumption record that fails to enqueue leaves a gap
+
+The metering handler already promises that a write it cannot attribute becomes an
+`AccountingGap`, never a silent drop. The same rule SHALL apply one layer down: when
+enqueueing the durable write itself fails, the failure MUST produce an accounting gap
+(or, if even that write fails, a logged error naming the run) — the enqueue result is
+never discarded.
+
+#### Scenario: a failed enqueue is visible {#metering/FR-004/S1}
+
+- **WHEN** the background-job insert for a consumption record returns an error
+- **THEN** an accounting gap records the run and the reason
+- **AND** the handler still does not raise into the instrumented call path
+
+### Requirement: `metering/FR-005` — an unenforced cap is an explicit absence
+
+Per-run consumption capping is **not provided**, and the platform MUST NOT carry
+a surface implying otherwise. The half-built gating subsystem (counters,
+admission checks that no write path ever consulted) SHALL be removed rather than
+left looking operational: a cap that is structurally unreachable misleads an operator
+into believing spend is bounded when it is not. If capping is wanted later, it arrives
+as its own change wired into the write path it gates, with a test proving a capped run
+is actually stopped.
+
+#### Scenario: no dormant gating surface remains {#metering/FR-005/S1}
+
+- **WHEN** the metering domain is inspected
+- **THEN** no gating counter resource or admission check exists without a write path
+  that consults it
+
+### Requirement: `metering/FR-003` — the funder is observed, never assumed
+
+`015-FR-024` states this rule about `credential_funding_source/2`'s return value. This
+requirement states it about the column: the funding source is read from what the harness
+reported about the call it actually made, and there is no default for it.
+
+A consumption record's `funding_source` MUST come from an observation of the invocation
+— the harness's own report of which credential it authenticated with. Where no funding
+source was established, the write MUST become an `AccountingGap`, never a row defaulted
+to `:platform_supplied`. A caller MUST NOT be able to declare its own: billing that the
+caller can assert is billing the platform cannot audit.
+
+⚠️ `015-FR-024` describes one function's return value; this one describes the column,
+which is where the consequence lands.
+
+#### Scenario: an unestablished funder is a gap, not a default {#metering/FR-003/S1}
+
+- **WHEN** a model call carries attribution but no funding source was established
+- **THEN** an accounting gap records the run and the reason
+- **AND** no consumption record is written with a defaulted `funding_source`
+
+#### Scenario: the caller cannot declare who pays {#metering/FR-003/S2}
+
+- **WHEN** a caller supplies a funding source alongside a consumption event
+- **THEN** the supplied value is not what is recorded
+- **AND** the recorded value is the one observed from the invocation, or a gap
+
 ## Declared contract
 
 Generated from the Ash DSL. Never hand-edited — change the resource and run

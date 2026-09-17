@@ -89,9 +89,20 @@ reason `:unauthenticated` — not as a `Refusal` and not as a run failure. Both 
 load-bearing: a refusal is retriable by construction, and retrying a revoked key can never
 succeed; a run failure arrives after capacity has already been spent.
 
+A delegated CLI that cannot authenticate MUST be reported here the same way, as an
+`Availability` with reason `:unauthenticated`, before execution capacity is consumed.
+
 #### Scenario: a revoked credential is unavailability, not refusal or failure {#model-access/015-FR-003/S1}
 
 - **WHEN** a run is started for a tenant whose credential at a provider is revoked or expired
+- **THEN** an `Availability` with `available?: false` and reason `:unauthenticated` is
+  returned before execution capacity is consumed
+- **AND** it is not a `Refusal`, so nothing marks it retriable
+- **AND** it is not reported as a run failure
+
+#### Scenario: an unauthenticated harness is unavailability, not refusal or failure {#model-access/015-FR-003/S2}
+
+- **WHEN** a run is started while the delegated CLI cannot authenticate
 - **THEN** an `Availability` with `available?: false` and reason `:unauthenticated` is
   returned before execution capacity is consumed
 - **AND** it is not a `Refusal`, so nothing marks it retriable
