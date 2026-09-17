@@ -10,11 +10,11 @@
 # a reviewer sees which edges moved. Regenerating it to make a red test
 # green is the failure `enforce-the-domain-graph` exists to catch.
 #
-# 288 references over 52 edges, 14 mutually-referencing pairs.
+# 287 references over 52 edges, 14 mutually-referencing pairs.
 Accounts	Tenancy	11
 Accounts	Workers	1
 Agents	Assets	1
-Agents	Design	7
+Agents	Design	6
 Agents	ModelAccess	12
 Agents	Sandbox	4
 Agents	Storage	5
