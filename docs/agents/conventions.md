@@ -192,6 +192,18 @@ enforced by `.loop/run.sh`, not by this file.
 ## Elixir conventions
 
 - Domain behavior through code interfaces, never hand-built queries at call sites.
+- The database filters, sorts, counts and limits, never Elixir. `Ash.read!` or
+  a `list_*` interface piped into `Enum.filter`/`sort_by`/`count`/`take` on the
+  rows' fields is the anti-pattern Ash's
+  [Working with LLMs](https://hexdocs.pm/ash/working-with-llms.html) guide
+  names. Use a read action's filter, a preparation, an aggregate, a calculation
+  or `exists/2` instead. Load relationships with `load:`, never `Ash.get` in a
+  loop.
+- No raw `Repo`/`Ecto.Query` against a table an Ash resource owns. It bypasses
+  policies and tenancy, and it decays silently when the resource changes.
+  `Oban.Job` is fine. A counted bulk delete compiles its `WHERE` from a read
+  action with `Ash.Query.data_layer_query/1`. The `ash-framework` skill's
+  preamble has the details.
 - Authorization is Ash policies only. No layer reimplements an authorization
   decision.
 - Reusable changes, validations, preparations, checks live in named modules.

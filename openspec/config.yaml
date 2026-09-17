@@ -47,6 +47,17 @@ context: |
   that is domain-module functions (e.g. Axonn.ModelAccess.credential_problem/2),
   escape hatches, cross-resource behavior, and the reasons behind declarations.
 
+  THE ASH WAY, NOT THE ECTO WAY. Load the `ash-framework` skill before touching
+  a resource or a read. Two failures recur in model-written Ash code, and both
+  have been found here:
+
+    - Reading rows and then filtering, sorting, counting or limiting them in
+      Elixir (`Ash.read!` |> `Enum.filter`/`sort_by`/`count`). Put it in the
+      query: an action filter, a preparation, an aggregate, a calculation or
+      `exists/2`.
+    - Raw `Repo`/`Ecto.Query` against a table a resource owns. It skips policies
+      and tenancy. The escape hatches are narrow, and the skill lists them.
+
   READ-ONLY TO AN IMPLEMENTING AGENT: openspec/specs/**,
   openspec/changes/*/contract.yaml, and openspec/principles.md. These state what
   you are graded against (Principle X). If a task cannot be satisfied as written,
