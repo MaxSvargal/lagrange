@@ -31,6 +31,15 @@ context: |
   them, and docs/agents/conventions.md for the gates, the naming rules and the
   capability-to-domain table. Neither is injected; the rules below are.
 
+  THE USER'S EXPERIENCE COMES FIRST, in every proposal, design, option list
+  and fix. Rank alternatives by what the person using the product experiences,
+  ahead of implementation convenience or strictness. Never refuse, block or
+  fail a person's action over a defect the platform can tolerate, record or
+  repair: accept it, log the issue as context for the next stage (planner,
+  coder), and let that stage fix it. Refuse only when going ahead would harm the
+  person: lost data, broken isolation, a wrong charge, a security hole. A design
+  is a prototype, and if a browser renders it, it is valid input.
+
   THE DSL WINS. The Ash resource DSL is the source of truth for structure:
   attributes, constraints, identities, actions, arguments, relationships,
   policies and multitenancy. Two consequences:
