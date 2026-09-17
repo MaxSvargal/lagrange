@@ -666,8 +666,9 @@ of the first, which is the fact an operator investigating a leaked key needs.
 
 ### Requirement: `model-access/FR-017` — an invocation too large to launch is refused before launch, and named if it escapes
 
-A delegated child is launched with its instruction as one argument, and the
-operating system imposes a hard ceiling on the size of an argument list. When
+The operating system imposes two hard ceilings on a launch's argument list: one
+on its total size, and one on the size of any single argument (MEASURED on Linux
+6.8: 131072 bytes per string, independent of a 2 MB total; darwin has none). When
 that ceiling is exceeded the launch fails before the child's first instruction
 runs: no output, no events, no exit reason of the child's own. Every fault
 symptom is absent, which is exactly the shape of a producer that went quiet.
@@ -684,10 +685,17 @@ through to the no-terminal-event residue — a child that never started and a
 child that stopped talking call for opposite operator responses, and the residue
 asserts the second.
 
-⚠️ Moving the instruction off the argument list is NOT what this requires and
-MUST NOT be substituted for it. MEASURED: delivered by another route the same
-bytes are accepted by the host and refused by the model. The size has to be
-refused, not relocated.
+The instruction MUST NOT travel as an argument. MEASURED 2026-09-16 in
+production: a ~300 KB instruction as the one argument after `-p` was under the
+total this platform refuses above and was refused by the kernel as a single
+string, so a total-size check alone passes invocations the host will not start.
+It MUST be delivered on the child's standard input, and any single argument that
+remains MUST be refused before launch when it reaches the per-string ceiling.
+
+⚠️ Moving the instruction off the argument list MUST NOT be substituted for
+refusing size. MEASURED: delivered by another route the same bytes are accepted
+by the host and refused by the model. The instruction's bytes MUST still count
+toward the total that is refused.
 
 #### Scenario: an oversized invocation never reaches the operating system {#model-access/FR-017/S1}
 
@@ -707,6 +715,15 @@ refused, not relocated.
 - **WHEN** an invocation's arguments are within the host's argument limit
 - **THEN** it is spawned exactly as before, with no added refusal and no change
   to its reported outcome
+
+#### Scenario: an instruction over the per-argument ceiling still launches {#model-access/FR-017/S4}
+
+- **WHEN** an invocation is composed whose instruction alone exceeds the host's
+  per-argument ceiling but whose total is within the platform's limit
+- **THEN** no argument of the launched child carries the instruction
+- **AND** the child reads the whole instruction, byte for byte, on its standard
+  input
+- **AND** nothing that carried the instruction remains on disk after launch
 
 ### Requirement: `model-access/FR-018` — a narrowed tool set is narrow in effect, not only on the command line
 
