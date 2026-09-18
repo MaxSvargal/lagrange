@@ -271,7 +271,7 @@ defmodule Axonn.Umbrella.MixProject do
       #     partitions' live sandboxes: 17 failures across four suites.
       #     Overlapping it needs a second cluster, which needs its own role
       #     provisioning, inside a git hook.
-      #   * Everything else concurrent (partitions plus all four sibling apps)
+      #   * Everything else concurrent (partitions plus both sibling apps)
       #     is 52s, but `ExSandbox.Egress.SupervisionTest` failed on
       #     `:econnrefused` under eight BEAMs and passes alone. A gate that
       #     flakes under its own load is worse than a slow one, because the
@@ -310,21 +310,32 @@ defmodule Axonn.Umbrella.MixProject do
       # with `machine_global: false` would be excluded here AND skipped by that
       # shard's `:true`, and would run nowhere at all.
       #
-      # Still NOT partitioned, and still for this note's own reason. The
-      # remaining 280s is `apps/axonn` (135.6s) then `apps/axonn_web` (144.4s),
-      # and overlapping those two is the only parallelism left worth having.
-      # They no longer share a database -- `apps/axonn` runs in its own
-      # ephemeral container -- so it is the CPU that stops it: the web failures
-      # under load are load-SENSITIVE ones (`StudioPreviewCanvasTest`'s SC-010
-      # drives 36 concurrent streams and asserts a frame budget), so buying the
-      # last 45s costs exactly the flake this note already refuses to buy.
+      # Still NOT partitioned, and still for this note's own reason. But the two
+      # apps DO overlap now, which is the one piece of parallelism this note
+      # used to refuse. The refusal was that the web suite held load-SENSITIVE
+      # graders -- `StudioPreviewCanvasTest`'s SC-010 drives 36 concurrent
+      # streams and asserts a frame budget -- so a second BEAM beside it bought
+      # 45s and a flake. Those two describes carry `@describetag :soak` as of
+      # `test_helper.exs`, excluded unless `AXONN_SOAK=1`, so they do not run in
+      # the gate this note was protecting and the cost it priced is no longer
+      # on the table. MEASURED 2026-09-17: 4036/4036 and 1682/1682 side by
+      # side, about six minutes against eleven serial.
+      #
+      # Nothing else is shared. `apps/axonn` gets its own Postgres container per
+      # invocation (`axonn.test.container`) and `apps/axonn_web` connects to the
+      # compose server it did not create (`axonn.db.preflight`), so they are not
+      # two clients of one cluster. They do share one `_build`, where Mix's
+      # build lock is keyed on the path and therefore correct: the two compiles
+      # serialise and the two runs then diverge. ⚠️ That lock is keyed on the
+      # path STRING, so worktrees symlinking one `_build` never exclude each
+      # other -- give a worktree its own, cloned with `cp -Rc`.
       prepush: [
         "compile --warnings-as-errors",
         "deps.unlock --check-unused",
         "format --check-formatted",
         &check_frozen_corpus/1,
         "openspec.ash.sync --check",
-        "test --exclude machine_global:true"
+        &test_side_by_side/1
       ],
 
       # T0: the deterministic floor the agent loop gates on every iteration.
@@ -391,6 +402,132 @@ defmodule Axonn.Umbrella.MixProject do
   # for the audit trail. A tree that can still be edited is a second source of
   # truth within a week, and the Mechanism Rule rates an unenforced rule as a
   # proposal to add one, so the freeze is a check rather than a convention.
+  # `prepush`'s suite step: `apps/axonn` and `apps/axonn_web` at the same time.
+  #
+  # A private function and not a `mix` task, because this project has
+  # `apps_path` and therefore no root `lib/` for a task module to live in.
+  #
+  # Each app is run through its OWN `test` alias -- `axonn.test.container` for
+  # one, the preflight-plus-asset chain for the other -- by shelling out in that
+  # app's directory. Running them in-process is not available: `Mix.Task.run/2`
+  # consumes a task key once per project, and both apps would want the same
+  # `test` key in the same VM.
+  #
+  # Output goes to a file per app rather than to the terminal. Two suites
+  # writing progress dots to one tty interleave into a transcript where neither
+  # app's failure can be read, and the failure is the only part anyone needs.
+  # A green app gets its one-line result; a red one gets its log from the first
+  # failure onward, plus the path to the whole thing.
+  defp test_side_by_side(args) do
+    args = if args == [], do: ["--exclude", "machine_global:true"], else: args
+
+    dir = Path.join(System.tmp_dir!(), "axonn-prepush-#{System.system_time(:second)}")
+    File.mkdir_p!(dir)
+
+    started = System.monotonic_time(:second)
+    Mix.shell().info("Running apps/axonn and apps/axonn_web side by side (#{dir})")
+
+    runs =
+      for app <- ~w(axonn axonn_web) do
+        log = Path.join(dir, "#{app}.log")
+
+        task =
+          Task.async(fn ->
+            {_stream, status} =
+              System.cmd("mix", ["test" | args],
+                cd: Path.join("apps", app),
+                env: [{"MIX_ENV", "test"}],
+                stderr_to_stdout: true,
+                into: File.stream!(log)
+              )
+
+            status
+          end)
+
+        {app, log, task}
+      end
+
+    statuses =
+      runs
+      |> Enum.map(fn {app, _log, task} -> {app, task} end)
+      |> await_side_by_side(started, [])
+      |> Map.new()
+
+    Enum.each(runs, fn {app, log, _task} -> report_side_by_side(app, log, statuses[app]) end)
+
+    failed = for {app, status} <- statuses, status != 0, do: app
+
+    unless failed == [] do
+      Mix.raise("the suite failed in: #{Enum.join(failed, ", ")}")
+    end
+  end
+
+  # One heartbeat a minute, naming what is still going. Without it a six-minute
+  # step with no output reads as a hang, and the response to a hang is ^C.
+  defp await_side_by_side([], _started, done), do: done
+
+  defp await_side_by_side(pending, started, done) do
+    results =
+      pending
+      |> Enum.map(fn {_app, task} -> task end)
+      |> Task.yield_many(60_000)
+      |> Map.new()
+
+    {finished, running} = Enum.split_with(pending, fn {_app, task} -> results[task] != nil end)
+
+    done =
+      done ++
+        Enum.map(finished, fn {app, task} ->
+          case results[task] do
+            {:ok, status} -> {app, status}
+            {:exit, reason} -> {app, reason}
+          end
+        end)
+
+    unless running == [] do
+      elapsed = System.monotonic_time(:second) - started
+
+      Mix.shell().info(
+        "  [#{elapsed}s] still running: #{Enum.map_join(running, ", ", &elem(&1, 0))}"
+      )
+    end
+
+    await_side_by_side(running, started, done)
+  end
+
+  defp report_side_by_side(app, log, 0) do
+    Mix.shell().info("  apps/#{app}: #{result_line(log)}")
+  end
+
+  defp report_side_by_side(app, log, status) do
+    Mix.shell().error("  apps/#{app} FAILED (#{inspect(status)}), full log at #{log}\n")
+    Mix.shell().error(failure_excerpt(log))
+  end
+
+  @result_line ~r/^(Result:|Finished in |\d+ (doctests?, )?(propert(y|ies), )?tests?, \d+ failures?)/
+
+  defp result_line(log) do
+    log
+    |> File.stream!()
+    |> Enum.filter(&Regex.match?(@result_line, &1))
+    |> List.last()
+    |> case do
+      nil -> "green, but printed no result line -- see #{log}"
+      line -> String.trim(line)
+    end
+  end
+
+  # From the first numbered failure onward. Everything above it is progress
+  # output, and everything below is what a person has to read.
+  defp failure_excerpt(log) do
+    lines = log |> File.stream!() |> Enum.to_list()
+
+    case Enum.find_index(lines, &Regex.match?(~r/^\s+1\) (test|property|doctest)/, &1)) do
+      nil -> Enum.join(Enum.take(lines, -60))
+      index -> Enum.join(Enum.slice(lines, index, 200))
+    end
+  end
+
   defp check_frozen_corpus(_args) do
     script = "ops/scripts/check-frozen-corpus.sh"
 

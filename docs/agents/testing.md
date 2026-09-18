@@ -15,7 +15,7 @@ Everything below was written down because it was paid for once.
 | iterating on one module | `mix test path/to/thing_test.exs` | seconds |
 | iterating inside one app | `mix test --exclude machine_global:true` from that app | 109.0s / 2192 tests in `apps/axonn`, MEASURED 2026-09-03 |
 | about to commit | `mix precommit` | compile, unused deps, format, frozen corpus, `design.lint`, `openspec.ash.sync --check` |
-| about to push to `main` | `mix prepush` | the five checks plus `test --exclude machine_global:true` |
+| about to push to `main` | `mix prepush` | the `precommit` checks plus both apps' suites, run side by side, less `machine_global:true` |
 | touching the sandbox or generation | `mix test --only machine_global:true` | ~250s, needs Docker |
 
 `.githooks/pre-push` runs `prepush` **only for a push whose destination is
@@ -49,7 +49,10 @@ different partitions of one, get different ports and do not collide.
 
 `apps/axonn` and `apps/axonn_web` run in parallel with each other. MEASURED
 2026-09-17: 4036/4036 (294s) and 1682/1682 (354s) side by side, about six
-minutes against eleven serial.
+minutes against eleven serial. `mix prepush` does this for you as of
+2026-09-18 -- its suite step is `test_side_by_side/1` in the umbrella
+`mix.exs`, one `mix test` per app, each writing to its own log so the two
+progress streams do not interleave into an unreadable transcript.
 
 ⚠️ **A worktree needs its own `_build`, not a symlink to the main checkout's.**
 Mix's build lock is keyed on the MD5 of the build path *string*, symlinks
@@ -135,10 +138,11 @@ this tag, measure what the long run is actually buying; a constant does not need
 a marathon to state it.**
 
 ⚠️ The canvas pair goes to `ci.yml`'s web job, not to a nightly, so a pull
-request still gates on it: it is tiered because it is load-*sensitive* —
-`mix.exs` names these two by name as the reason `prepush` refuses to overlap
-`apps/axonn` with `apps/axonn_web` — and a busy developer machine fails them for
-the machine's reasons, not the code's. The runs-nowhere rule binds hardest in
+request still gates on it: it is tiered because it is load-*sensitive* — and a
+busy developer machine fails them for the machine's reasons, not the code's.
+`mix.exs` used to name these two as the reason `prepush` refused to overlap
+`apps/axonn` with `apps/axonn_web`. Tiering them is what removed that reason:
+they no longer run in the gate, so the gate overlaps the two apps. The runs-nowhere rule binds hardest in
 this row, because nothing about a missing soak run looks broken; that one job is
 the tag's whole justification.
 
