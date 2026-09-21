@@ -90,9 +90,53 @@ defmodule Axonn.Umbrella.MixProject do
     [
       axonn: [
         applications: [axonn: :permanent, axonn_web: :permanent],
-        include_executables_for: [:unix]
+        include_executables_for: [:unix],
+        steps: [:assemble, &write_sandbox_boot/1]
       ]
     ]
+  end
+
+  # ⚠️ Without this no sandbox boots from a release. MEASURED 2026-09-21 on the
+  # production host, first fullstack handoff:
+  #
+  #     Runtime terminating during boot ({'cannot get bootfile',
+  #       '/opt/axonn/releases/20260921T083826Z/bin/start.boot'})
+  #     sandbox node failed to boot: {:boot_failed, {:exit_status, 1}}
+  #
+  # `ex_sandbox` launches the sandbox as a bare `erlexec` with `BINDIR` pointed
+  # at the release's ERTS and no `-boot`, so the runtime takes its default,
+  # `$ROOTDIR/bin/start.boot`. An OTP install has that file; a Mix release keeps
+  # its boot files under `releases/<vsn>/` and has none there. Every test passed
+  # because tests launch from an OTP install.
+  #
+  # Mix's own `start_clean` is not a substitute. It resolves paths through
+  # `$RELEASE_LIB`, which needs a `-boot_var` the launcher never passes, and it
+  # puts every release application -- the platform's own code included -- on
+  # the sandbox's code path. This one boots kernel and stdlib only, which is
+  # what the default boot of a plain `erl` does, and `ex_sandbox` adds Elixir
+  # with `-pa` itself. `$ROOT` is the release root inside the sandbox too,
+  # because `BINDIR` sits under it and the launcher binds it read-only.
+  defp write_sandbox_boot(release) do
+    base = Path.join([release.path, "bin", "start"])
+
+    :ok = Mix.Release.make_boot_script(release, base, kernel: :permanent, stdlib: :permanent)
+
+    {:ok, [{:script, id, instructions}]} = :file.consult(~c"#{base}.script")
+
+    instructions =
+      Enum.map(instructions, fn
+        {:path, paths} -> {:path, Enum.map(paths, &root_relative/1)}
+        other -> other
+      end)
+
+    File.write!(base <> ".boot", :erlang.term_to_binary({:script, id, instructions}))
+    File.rm!(base <> ".script")
+    File.rm!(base <> ".rel")
+    release
+  end
+
+  defp root_relative(path) do
+    path |> to_string() |> String.replace_prefix("$RELEASE_LIB/", "$ROOT/lib/") |> to_charlist()
   end
 
   # Aliases are shortcuts or tasks specific to the current project.
