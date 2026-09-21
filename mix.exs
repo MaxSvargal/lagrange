@@ -321,10 +321,10 @@ defmodule Axonn.Umbrella.MixProject do
       # on the table. MEASURED 2026-09-17: 4036/4036 and 1682/1682 side by
       # side, about six minutes against eleven serial.
       #
-      # Nothing else is shared. `apps/axonn` gets its own Postgres container per
-      # invocation (`axonn.test.container`) and `apps/axonn_web` connects to the
-      # compose server it did not create (`axonn.db.preflight`), so they are not
-      # two clients of one cluster. They do share one `_build`, where Mix's
+      # Nothing else is shared. Each app gets its own Postgres container per
+      # invocation (`axonn.test.container`; `apps/axonn_web` too as of
+      # 2026-09-21, before which it connected to the compose server), so they
+      # are not two clients of one cluster. They do share one `_build`, where Mix's
       # build lock is keyed on the path and therefore correct: the two compiles
       # serialise and the two runs then diverge. ⚠️ That lock is keyed on the
       # path STRING, so worktrees symlinking one `_build` never exclude each
