@@ -633,6 +633,169 @@ change: the link exists only in the mail.
 - **THEN** the account exists, the link on screen confirms it, and the failed
   send costs an email rather than an account
 
+### Requirement: `accounts/FR-013` — an organization's claim on an email domain admits nobody until the platform has proved control of it, and a member may claim only the domain of their own address
+
+An organization MAY claim an email domain. The claim MUST NOT admit anybody
+until the platform has observed evidence that somebody controlling that
+domain's DNS arranged it *for this claim*, and MUST NOT admit anybody then
+either unless the organization has separately decided to admit people.
+
+**Proving control and admitting people are two decisions and MUST be recorded
+apart.** The platform MUST NOT treat the proof as the decision. A single stored
+fact for both would mean that publishing a DNS record opened an organization's
+door, and nobody would have decided to open it — the record was published to
+answer a challenge, which is not the same act as admitting colleagues. The
+reverse ordering MUST also hold: a claim the organization has decided to admit
+people through, but which is unproven, admits nobody.
+
+**The evidence MUST be specific to the claim.** A record carrying some other
+claim's token, or a record placed for some other purpose by the same
+organization, MUST NOT verify a claim. This is the rule the platform already
+holds for hostnames — evidence offered for one registration does not verify
+another — and it is what makes the proof mean "the person who arranged this
+knew this claim's secret" rather than "somebody once put a record in this
+zone".
+
+**The label the platform reads MUST be distinct from the one it reads for
+hostname verification.** The two proofs have different subjects and different
+consequences: one authorizes a publicly-trusted certificate, the other admits
+people into an organization. A zone whose records cannot be told apart is a
+zone whose owner cannot revoke one without guessing about the other.
+
+**A member MAY claim only the domain their own confirmed address is at.**
+⚠️ This is the constraint that makes the feature safe to give to every member,
+and it exists because `studio/FR-026` establishes that there is no role: every
+member of an organization sees the same controls, so the claim control is
+reachable by all of them. Without this constraint a member who controls any
+domain at all could verify it and admit people of their own choosing into an
+organization they merely belong to. With it, the widest available act is
+admitting other people who already hold an address at the domain the acting
+member's own address is at.
+
+The refusal MUST name the domain rather than accept the claim and ignore it. A
+claim that is stored but can never verify is a row that will be waited on.
+
+**A claim that is never proved MUST NOT hold its domain indefinitely.** After a
+bounded window the platform MUST remove it, and the domain MUST be immediately
+claimable again — by the same organization or by another. A verified claim MUST
+NOT be disturbed by that removal.
+
+**An observation that fails and an observation that could not be made MUST have
+the same effect: nothing.** A resolver error MUST leave every claim exactly as
+it was. No branch may exist that turns a broken resolver into a proof, because
+the cheap direction is a claim that verifies a minute later and the expensive
+one is an organization admitting people on evidence nobody produced.
+
+Whether the platform re-checks a verified claim is settled here as **no**: the
+organization revokes a claim by removing it. A sweep that re-read DNS would let
+a flapping resolver open and close an organization's door with nobody deciding
+anything, which is a worse failure than a stale claim the organization can see
+and remove.
+
+#### Scenario: a fresh claim admits nobody {#accounts/FR-013/S1}
+- **WHEN** a member claims their own email domain
+- **THEN** the claim is unproven and admits nobody
+- **AND** the secret it carries is not the secret any other claim carries
+
+#### Scenario: the claim's own evidence proves it {#accounts/FR-013/S2}
+- **WHEN** the claim's own secret is published where the platform reads for it
+- **THEN** the claim records that control was proved, and when
+- **AND** no decision to admit anybody has been taken by that proof
+
+#### Scenario: somebody else's evidence proves nothing {#accounts/FR-013/S3}
+- **WHEN** the published record carries a different claim's secret, or sits at
+  the label the platform reads for hostname verification instead
+- **THEN** the claim stays unproven
+
+#### Scenario: a domain that is not the member's own {#accounts/FR-013/S4}
+- **WHEN** a member claims a domain their own confirmed address is not at
+- **THEN** the claim is refused
+- **AND** the refusal names the domain
+
+#### Scenario: an unproven claim does not hold its domain {#accounts/FR-013/S5}
+- **WHEN** the window for proving a claim passes without a proof
+- **THEN** the claim is removed and its domain can be claimed again at once
+- **AND** a claim that was proved is left alone
+
+#### Scenario: a resolver that cannot answer {#accounts/FR-013/S6}
+- **WHEN** the platform's attempts to observe evidence fail, repeatedly
+- **THEN** every claim is exactly as it was
+- **AND** none of them has been proved
+
+### Requirement: `accounts/FR-014` — joining by a verified domain is the joiner's own act, needs a confirmed address, and does not re-admit somebody who was withdrawn
+
+A person holding a confirmed address at a domain an active organization has
+proved control of, and decided to admit people through, MUST be offered that
+organization where the platform already asks them which organization they are
+working in. Joining MUST be an act of theirs.
+
+**Signing in MUST NOT grant a membership.** A membership that appeared because
+somebody authenticated has no act to attribute it to and no moment at which the
+person could be shown what happened; and the platform's own record of
+membership changes becomes a record of things nobody did. The offer changes
+nothing about what a person is a member of until they take it.
+
+**The address MUST be confirmed.** An unconfirmed address is a string somebody
+typed, so a domain rule that honoured one would admit anybody willing to type
+`@company.example` — which is the entire protection the domain proof was
+bought for. This MUST hold across every way the platform lets somebody
+authenticate, including any that confirms an address as a side effect of its
+own mechanism.
+
+**A membership MUST NOT be granted into an organization that cannot be
+entered.** The platform already refuses to bind a session to an organization
+that is provisioning, suspended or offboarding, so a grant into one produces a
+membership whose only observable effect is a refusal. Such an organization MUST
+NOT be offered.
+
+**A withdrawal MUST outlast the withdrawn person's next sign-in.** ⚠️ Removing
+somebody from an organization and having a domain rule offer it back to them is
+a removal that does not remove; and because it re-appears on *their* next
+sign-in rather than on any act of the organization's, nobody in the
+organization would see it happen. The platform MUST therefore remember that a
+person was withdrawn from an organization and MUST NOT offer that organization
+to them again on the strength of a domain rule.
+
+That memory MUST be liftable by a deliberate re-admission: accepting an
+invitation to the organization MUST clear it. An exclusion nothing can lift is
+a permanent ban the surface never mentions, created as a side effect of an
+ordinary removal.
+
+⚠️ **The memory MUST NOT be derived from the audit log.** The platform's
+membership events are append-only and nothing in the system prunes them today;
+deriving a live admission decision from them would make the decision depend on
+the audit format, and a future prune — the ordinary fate of an unbounded log —
+would silently re-open every organization to everybody it had ever removed.
+
+#### Scenario: a colleague joins the organization that is already here {#accounts/FR-014/S1}
+- **WHEN** a person with no membership, holding a confirmed address at a domain
+  an active organization has proved and opened, is asked which organization
+  they are working in
+- **THEN** that organization is offered
+- **AND** one act of theirs makes them a member of it
+
+#### Scenario: an address nobody has confirmed {#accounts/FR-014/S2}
+- **WHEN** the same person's address has not been confirmed
+- **THEN** nothing is offered
+- **AND** a join attempted anyway is refused, on every way of signing in the
+  platform has
+
+#### Scenario: proved but closed, opened but unproved, and not enterable {#accounts/FR-014/S3}
+- **WHEN** the domain's claim is proved and joining is off, or joining is on
+  and the claim is unproved, or the organization is not active
+- **THEN** nothing is offered
+- **AND** a join attempted anyway is refused
+
+#### Scenario: somebody who was removed {#accounts/FR-014/S4}
+- **WHEN** a person who was withdrawn from an organization signs in again, with
+  the domain rule still in force
+- **THEN** that organization is not offered to them
+- **AND** after they accept an invitation to it, it is offered again
+
+#### Scenario: signing in is not joining {#accounts/FR-014/S5}
+- **WHEN** a person the rule would admit signs in and takes no further action
+- **THEN** they are a member of nothing
+
 ## Declared contract
 
 Generated from the Ash DSL. Never hand-edited — change the resource and run
@@ -643,6 +806,89 @@ Generated from the Ash DSL. Never hand-edited — change the resource and run
 _Generated by `mix openspec.ash.sync` from the Ash DSL. Do not edit._
 
 **Domain:** `Axonn.Accounts`
+
+### `Axonn.Accounts.EmailDomainClaim`
+
+**Multitenancy:** none declared. Isolation for this resource is by placement or policy, not by strategy -- see the resource moduledoc for which, and why.
+
+#### Attributes
+
+| Name | Type | Nullable | Public | Default |
+|---|---|---|---|---|
+| `claimed_by_id` | `UUID` | no | yes | -- |
+| `domain` | `CiString` | no | yes | -- |
+| `id` | `UUID` | no | yes | _opaque (function)_ |
+| `inserted_at` | `UtcDatetimeUsec` | no | no | _opaque (function)_ |
+| `joining_enabled` | `Boolean` | no | yes | `false` |
+| `tenant_id` | `UUID` | no | yes | -- |
+| `verification_token` | `String` | no | yes | -- |
+| `verified_at` | `UtcDatetimeUsec` | yes | yes | -- |
+
+#### Identities
+
+- `unique_claim`: `tenant_id`, `domain`
+
+#### Relationships
+
+- `claimed_by` (`belongs_to`) -> `Axonn.Accounts.User`
+
+#### Actions
+
+- **`claim`** (`create`)
+  - Claims an email domain for an organization. The domain must be the tail of the acting member's own confirmed address. The claim starts unverified, with joining off and a fresh token to publish. 
+  - change `Axonn.Accounts.EmailDomainClaim.Changes.NormalizeJoinDomain`
+  - change `Axonn.Accounts.EmailDomainClaim.Changes.SetClaimant`
+  - change `Axonn.Accounts.EmailDomainClaim.Changes.MintJoinToken`
+  - validate `Axonn.Accounts.EmailDomainClaim.Validations.OwnConfirmedDomain`
+- **`release`** (`destroy`)
+  - Removes a claim. Nobody is admitted through it afterwards; the members it admitted stay members. 
+- **`for_tenant`** (`read`)
+  - One organization's claims, by domain, with each one's token and state.
+  - arg `tenant_id`: `UUID`, nullable no
+  - filter `tenant_id == {:_arg, :tenant_id}`
+  - prepare build(options: `[sort: [domain: :asc]]`)
+- **`joinable_for_domain`** (`read`)
+  - The claims on one domain that are both verified and joining-enabled: the organizations a person holding a confirmed address there may be offered. 
+  - arg `domain`: `CiString`, nullable no
+  - filter `(domain == {:_arg, :domain}) and not is_nil(verified_at) and (joining_enabled == true)`
+- **`read`** (`read`, primary)
+  - Every claim. Platform-side only; a member reads `for_tenant`.
+- **`unverified_before`** (`read`)
+  - Claims still unproven that were made before `cutoff`. Read by both sweeps: with a cutoff of now it is every pending claim, with a cutoff of now minus the window it is every expired one. 
+  - arg `cutoff`: `UtcDatetimeUsec`, nullable no
+  - filter `is_nil(verified_at) and (inserted_at < {:_arg, :cutoff})`
+  - prepare build(options: `[sort: [inserted_at: :asc]]`)
+- **`mark_verified`** (`update`)
+  - Records that the claim's own token was found at its label. Sets `verified_at` and nothing else: it does not turn joining on. 
+  - change set_attribute(attribute: `:verified_at`, value: _opaque (function)_)
+- **`set_joining`** (`update`)
+  - Turns automatic joining on or off. On an unverified claim this is stored and admits nobody until the claim is proved. 
+  - arg `enabled`: `Boolean`, nullable no
+  - change set_attribute(attribute: `:joining_enabled`, value: arg(enabled))
+
+#### Policies
+
+```
+When:
+  actor.platform_admin? == true
+Then:
+  authorize_if: always true
+  
+When:
+  action in [:claim, :for_tenant]
+Then:
+  authorize_if: actor is a member of the organization the request names
+  
+When:
+  action in [:set_joining, :release]
+Then:
+  authorize_if: actor is a member of the organization this claim belongs to
+  
+When:
+  action in [:read, :mark_verified, :unverified_before, :joinable_for_domain]
+Then:
+  forbid_if: always true
+```
 
 ### `Axonn.Accounts.Event`
 
@@ -743,6 +989,7 @@ Then:
   - change `AshEvents.Events.ReplayChangeWrapper`(change: `%Ash.Resource.Change{change: {Ash.Resource.Change.SetAttribute, [value: &DateTime.utc_now/0, attribute: :accepted_at]}, on: nil, only_when_valid?: false, description: nil, always_atomic?: false, where: [], __spark_metadata__: :_elided}`)
   - change `AshEvents.Events.ReplayChangeWrapper`(change: `%Ash.Resource.Change{change: {Axonn.Accounts.Invitation.Changes.RecordAuditSubject, []}, on: nil, only_when_valid?: false, description: nil, always_atomic?: false, where: [], __spark_metadata__: :_elided}`)
   - change `AshEvents.Events.ReplayChangeWrapper`(change: `%Ash.Resource.Change{change: {Axonn.Accounts.Invitation.Changes.GrantMembership, []}, on: nil, only_when_valid?: false, description: nil, always_atomic?: false, where: [], __spark_metadata__: :_elided}`)
+  - change `AshEvents.Events.ReplayChangeWrapper`(change: `%Ash.Resource.Change{change: {Axonn.Accounts.Invitation.Changes.ClearJoinExclusion, []}, on: nil, only_when_valid?: false, description: nil, always_atomic?: false, where: [], __spark_metadata__: :_elided}`)
   - change `AshEvents.Events.Changes.ApplyChangedAttributes`(replay_config: `[]`)
 
 #### Policies
@@ -773,6 +1020,52 @@ When:
   action == :accept
 Then:
   authorize_if: email == {:_actor, :email}
+```
+
+### `Axonn.Accounts.JoinExclusion`
+
+**Multitenancy:** none declared. Isolation for this resource is by placement or policy, not by strategy -- see the resource moduledoc for which, and why.
+
+#### Attributes
+
+| Name | Type | Nullable | Public | Default |
+|---|---|---|---|---|
+| `excluded_at` | `UtcDatetimeUsec` | no | yes | -- |
+| `id` | `UUID` | no | yes | _opaque (function)_ |
+| `tenant_id` | `UUID` | no | yes | -- |
+| `user_id` | `UUID` | no | yes | -- |
+
+#### Identities
+
+- `unique_exclusion`: `user_id`, `tenant_id`
+
+#### Actions
+
+- **`record`** (`create`)
+  - Remembers that a person was withdrawn from an organization. A second withdrawal refreshes the time rather than adding a row. 
+  - change set_attribute(attribute: `:excluded_at`, value: _opaque (function)_)
+- **`clear`** (`destroy`)
+  - Lifts an exclusion. What accepting an invitation to the organization does.
+- **`for_user_in_tenant`** (`read`)
+  - The exclusion keeping one person from being offered one organization, if any.
+  - arg `tenant_id`: `UUID`, nullable no
+  - arg `user_id`: `UUID`, nullable no
+  - filter `(user_id == {:_arg, :user_id}) and (tenant_id == {:_arg, :tenant_id})`
+- **`read`** (`read`, primary)
+  - Every exclusion. Platform-side only.
+
+#### Policies
+
+```
+When:
+  actor.platform_admin? == true
+Then:
+  authorize_if: always true
+  
+When:
+  always true
+Then:
+  forbid_if: always true
 ```
 
 ### `Axonn.Accounts.Membership`
@@ -813,6 +1106,7 @@ Then:
   - change `AshEvents.Events.Changes.StoreChangesetParams`
   - change `AshEvents.Events.Changes.ApplyReplayPrimaryKey`
   - change `AshEvents.Events.ReplayChangeWrapper`(change: `%Ash.Resource.Change{change: {Axonn.Accounts.Membership.Changes.RecordAuditSubject, []}, on: nil, only_when_valid?: false, description: nil, always_atomic?: false, where: [], __spark_metadata__: :_elided}`)
+  - change `AshEvents.Events.ReplayChangeWrapper`(change: `%Ash.Resource.Change{change: {Axonn.Accounts.Membership.Changes.RecordJoinExclusion, []}, on: nil, only_when_valid?: false, description: nil, always_atomic?: false, where: [], __spark_metadata__: :_elided}`)
   - change `AshEvents.Events.ReplayChangeWrapper`(change: `%Ash.Resource.Change{change: {Axonn.Accounts.Membership.Changes.BroadcastMembershipChange, [message: :membership_withdrawn]}, on: nil, only_when_valid?: false, description: nil, always_atomic?: false, where: [], __spark_metadata__: :_elided}`)
   - change `AshEvents.Events.Changes.ApplyChangedAttributes`(replay_config: `[]`)
 - **`for_tenant`** (`read`)
