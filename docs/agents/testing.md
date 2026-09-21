@@ -212,6 +212,24 @@ run with that whole string as argv, and argv is world-readable — `ps -Ao args=
 prints it to any process on the host. An operator's full OAuth token reached a
 session transcript exactly that way.
 
+## Tracing is a switch, not a tier
+
+`AXONN_TRACING=1` turns OpenTelemetry on (`trace-through-ash`, D45): the Ash
+tracer, the Ecto and Oban handlers, and the context carried across the stage
+job and the stage task. It is read once, in `config/runtime.exs`, and
+`Axonn.Tracing.setup/0` attaches everything or nothing -- the same shape as
+`AXONN_INTEGRATION_CLI`, so what the config says and what the node does cannot
+disagree. Unset means off outside `:prod`.
+
+It is not a tier: no test is excluded without it. The tracing tests
+(`Axonn.TracingTest`, `Axonn.Tracing.RunTraceTest`) attach tracing for their
+own module, receive spans through `Axonn.Tracing.Egress` wrapping
+`:otel_exporter_pid`, and on exit put back whatever state the run started
+with -- so `AXONN_TRACING=1 mix test` stays traced from the first module to
+the last. `Axonn.TracingWiredTest` is the guard that fails if the wiring is
+removed. All three are `async: false`: the tracer is application env and the
+handlers are global.
+
 ## `async:` and the sandbox
 
 Default to `async: true`. `Axonn.DataCase.setup_sandbox/1` starts the owner with
