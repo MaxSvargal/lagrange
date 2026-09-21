@@ -90,9 +90,23 @@ defmodule Axonn.Umbrella.MixProject do
     [
       axonn: [
         applications: [axonn: :permanent, axonn_web: :permanent],
-        include_executables_for: [:unix]
+        include_executables_for: [:unix],
+        steps: [:assemble, &strip_dev_seeds/1]
       ]
     ]
+  end
+
+  # `deployment/FR-005/S2`: `priv/repo/seeds.exs` creates a development account
+  # with a known password, and `:assemble` copies an application's `priv`
+  # verbatim -- so without this step every production release carried it, one
+  # `bin/axonn eval` away from running. It is removed from the assembled tree
+  # rather than moved out of `priv`, because `mix ecto.setup` finds it there.
+  defp strip_dev_seeds(release) do
+    for seeds <- Path.wildcard(Path.join(release.path, "lib/*/priv/repo/seeds.exs")) do
+      File.rm!(seeds)
+    end
+
+    release
   end
 
   # Aliases are shortcuts or tasks specific to the current project.
