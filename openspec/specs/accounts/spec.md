@@ -1295,6 +1295,7 @@ Then:
 | `email` | `CiString` | no | yes | -- |
 | `hashed_password` | `String` | no | no | -- |
 | `id` | `UUID` | no | yes | _opaque (function)_ |
+| `locale` | `Axonn.Accounts.Locale` | no | yes | `:en` |
 
 #### Identities
 
@@ -1354,6 +1355,10 @@ Then:
   - Attempt to sign in using a short-lived sign in token.
   - arg `token`: `String`, nullable no
   - prepare `AshAuthentication.Strategy.Password.SignInWithTokenPreparation`
+- **`change_locale`** (`update`)
+  - Sets the language a person reads the product in (`accounts/FR-010`). The person's own choice when they make one in the product, and the browser's request on their first confirmed sign-in; an explicit choice is never overwritten by a later request's header. 
+  - arg `locale`: `Axonn.Accounts.Locale`, nullable no
+  - change set_attribute(attribute: `:locale`, value: arg(locale))
 - **`change_password`** (`update`)
   - Replaces a signed-in account's password, proving possession of the old one first. Accepts no attribute: the current password, the new one and its confirmation are all arguments, the confirmation must match, the current password is checked against the stored hash, and only the hash of the new one is written. Mints no token — the session that called this stays the session it was. 
   - arg `current_password`: `String`, nullable no
@@ -1400,6 +1405,11 @@ When:
   action == :for_shared_organization
 Then:
   authorize_if: actor is a member of the organization the request names
+  
+When:
+  action == :change_locale
+Then:
+  authorize_if: id == {:_actor, :id}
   
 When:
   action.type == :read

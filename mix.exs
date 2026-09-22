@@ -285,6 +285,11 @@ defmodule Axonn.Umbrella.MixProject do
         # ⚠️ It runs its own recogniser self-test first, so a rule whose pattern
         # has rotted fails loudly instead of passing everything for ever.
         "design.lint",
+        # `studio/FR-189`: a sentence reworded in `axonn_web` but not re-extracted
+        # keeps its old msgid in the catalogue, so every reader but an English
+        # one reads the new English. Checked at commit time because the reword
+        # is in the diff being written. `speak-the-readers-language` 3.2.
+        &check_gettext_extracted/1,
         # Doc references that no longer resolve. Here rather than in `prepush`
         # for the reason `openspec.ash.sync` is: a citation rots in the commit
         # that deletes the function it names, and by push time the diff that
@@ -582,6 +587,25 @@ defmodule Axonn.Umbrella.MixProject do
     case Enum.find_index(lines, &Regex.match?(~r/^\s+1\) (test|property|doctest)/, &1)) do
       nil -> Enum.join(Enum.take(lines, -60))
       index -> Enum.join(Enum.slice(lines, index, 200))
+    end
+  end
+
+  # In the app, not from here: at the umbrella root the task resolves
+  # `priv/gettext` against the root and reports every catalogue missing.
+  defp check_gettext_extracted(_args) do
+    case System.cmd("mix", ["gettext.extract", "--check-up-to-date"],
+           cd: "apps/axonn_web",
+           stderr_to_stdout: true
+         ) do
+      {_, 0} ->
+        :ok
+
+      {output, _} ->
+        Mix.raise("""
+        #{output}
+        Run `mix gettext.extract --merge` in apps/axonn_web, then translate
+        the new msgids in priv/gettext/ru/LC_MESSAGES.
+        """)
     end
   end
 
