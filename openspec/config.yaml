@@ -90,11 +90,8 @@ context: |
   studio is prose-primary, graded by scenarios alone, and invisible to
   `mix openspec.ash.sync`. There is no deploy, preview, billing, storage,
   adapters, observability or verification capability. Seeding one is a change,
-  not a directory. All eight declarative capabilities ARE seeded and graded
-  as of 2026-09-03 (`seed-every-capability-spec`, answering OPEN-003): the
-  gate's granularity is deliberately the domain, and it costs nothing now
-  that no domain is unseeded. Do not scope a change around avoiding a
-  seeding cost -- there is none left to avoid.
+  not a directory. All eight declarative capabilities are seeded and graded by
+  `mix openspec.ash.sync --check`, so no change needs scoping around one.
 
   REQUIREMENT IDS ARE PERMANENT AND THE NAMESPACE MATTERS. `NNN-FR-xxx` means a
   Spec Kit spec stated it and the OpenSpec spec carries it forward unchanged;
@@ -115,7 +112,7 @@ context: |
       done: break it deliberately, confirm the scoped suite goes red, restore,
       and record in tasks.md what you broke and which test caught it. A mutant
       the suite survives means the test asserts your implementation, not the
-      requirement. `mix mutants.check` fails `mix verify` when you tick a
+      requirement. `mix mutants.check` fails `mix precommit` when you tick a
       behavior-changing task without a record, so write it at the tick.
     - Browser tests assert BUSINESS PROCESS, never appearance. Golden
       screenshots and pixel diffs are not oracles: they go red on a font
@@ -188,89 +185,59 @@ operations:
   apply:
     guidance:
       - One task per iteration. Finish it and stop.
-      - At most TWO sub-agents at once. Need a third, wait for the first two to
-        report. What a wide fan-out spends is this session's attention -- every
-        lane reports back into one context window -- and MEASURED 2026-09-11, a
-        third of the sub-agent-spawning turns in this repo's history went over
-        two, one of them to 40. For a fact one `git grep` would find, no
-        sub-agent at all is cheaper still. Only the user asking for parallel
-        work lifts this; a skill that fans out by design is not its own
-        permission.
-      - Never edit inside ash-derived markers. Change the resource and run
-        `mix openspec.ash.sync`.
+      - At most TWO sub-agents at once; wait for two to report before a third.
+        Every lane reports into this one context window. For a fact one
+        `git grep` finds, use none. Only the user asking for parallel work
+        lifts this; a skill that fans out by design is not its own permission.
+      - Never edit inside ash-derived markers. Change the resource; the zone is
+        regenerated from it (inside a pawl run the runner does this after your
+        turn, so do not run `mix openspec.ash.sync` there).
       - contract.yaml is read-only during implementation. If the contract is
         wrong or cannot be satisfied as written, write a Spec Change Request
-        from openspec/templates/scr.md and STOP. Do not amend the contract to
-        match what you built - that is self-grading.
+        from openspec/templates/scr.md. Never amend the contract to match what
+        you built; that is self-grading.
       - A test that fails intermittently is not done. Never buy green with a
-        sleep, a retry, a longer timeout or a loosened selector -- find the
-        state predicate the test should have waited on, or delete the assertion
-        and say why in tasks.md.
-      - Before calling a task done, break the logic you just wrote and confirm
-        the scoped suite goes red. Record the mutant and its catcher. A suite
+        sleep, a retry, a longer timeout or a loosened selector. Wait on the
+        state predicate, or delete the assertion and say why in tasks.md.
+      - Before calling a task done, break the logic you just wrote, confirm the
+        scoped suite goes red, and record the mutant and its catcher. A suite
         that survives your fault is measuring nothing.
-      - Guessing produces plausible wrong work that costs more to unwind than
-        escalation costs to resolve.
-      - Baseline against `main`, never against your merge-base. Run
-        `git fetch && git log --oneline HEAD..main` before you start and again
-        before calling any failure pre-existing; non-empty means merge first. A
-        merge-base answers "did I break this?" and cannot answer "has this
-        already been fixed?" -- MEASURED 2026-09-01, that mistake reproduced a
-        ten-test fix another change had already landed.
+      - Baseline against `main`, never your merge-base. Run
+        `git fetch && git log --oneline HEAD..main` before you start and before
+        calling any failure pre-existing; non-empty means merge first. A
+        merge-base cannot tell you a failure was already fixed on `main`.
       - A failure outside this change's scope belongs to the change that owns
-        it. Report it and move on; do not fold a fix in. Another worktree is
-        very likely fixing it right now, and two patches for one defect surface
-        as a merge conflict rather than as a decision. See
+        it. Report it and move on; another worktree is likely fixing it, and two
+        patches for one defect become a merge conflict. See
         docs/agents/baseline-and-collisions.md.
-      - A scenario's test lives at openspec/changes/<change-id>/contract/,
-        never under apps/<app>/test/contract/. That is the only path
-        `openspec.ash.verify` resolves a scenario's test path against, and it
-        is deliberately read-only to you -- a contract that could point at a
-        test you can edit hands you your own grader. Name the module
-        `Contract.X` (not `Axonn.Contract.X`) and give it a moduletag naming
-        the full scenario id, which is what the oracle selects on. A scenario
-        with no verdict is `ungradeable` and takes the WHOLE change to exit 3,
-        so one misfiled test makes every other scenario's result unreadable
-        too. MEASURED 2026-09-04, three lanes made this mistake independently,
-        each caught only by a human reading their output. `mix precommit` now
-        refuses a new one.
-      - Run only the tests related to the task(s) at hand
-        (`mix test path/to/thing_test.exs`, a line number, or a tag) while
-        iterating and before calling a task done. The full suite is
-        unnecessary in most cases and costs minutes, not seconds -- run it
-        only when a task explicitly asks for it, never as a default habit.
-        Concurrent full runs no longer collide if you do need one -- `mix
-        test` goes through `mix axonn.test.container`, which gives every
-        invocation its own PostgreSQL container, so two worktrees running at
-        once are independent. The old rule here said the opposite and was
-        right at the time -- MEASURED 2026-09-04, five `apps/axonn_web`
-        Studio failures that were contention and vanished on a solo re-run.
-        What made that true was `AXONN_DB_HOST` being set in `.env`, which
-        opts every run out of the container and onto one shared server; it is
-        unset as of 2026-09-09. ⚠️ If you set it, you own the scheduling
-        again and the old advice returns with it. `mix prepush` is now the
-        trunk gate -- `.githooks/pre-push` runs it only for a push to `main`
-        -- so running it locally is a choice, not an obligation.
-      - Never push to the remote origin unless the user explicitly asks in
-        that turn. This holds even right after archiving a change and
-        merging it to `main` -- landing the merge locally is not the same
-        act as publishing it, and a prior push approval does not carry
-        forward to the next one.
-      - Escalate without stopping. When something blocks ONE task -- a
-        contract that cannot be satisfied, a read-only artifact that has to
-        change, a question only a human can answer -- write the Spec Change
+      - A scenario's test lives at openspec/changes/<change-id>/contract/, never
+        under apps/<app>/test/contract/. It is the only path
+        `openspec.ash.verify` resolves, and it is read-only to you so you cannot
+        edit your own grader. Name the module `Contract.X` (not
+        `Axonn.Contract.X`) with a moduletag naming the full scenario id. One
+        misfiled test makes the scenario `ungradeable`, and that takes the whole
+        change to exit 3.
+      - Run only the tests related to the task (`mix test path/to/thing_test.exs`,
+        a line number, or a tag), while iterating and before calling it done.
+        Run a full suite only when a task asks for one. Parallel full runs are
+        safe; each `mix test` gets its own PostgreSQL container unless
+        `AXONN_DB_HOST` is set.
+      - Never push to the remote origin unless the user explicitly asks in that
+        turn, even right after archiving and merging to `main`. A prior push
+        approval does not carry forward.
+      - Escalate without stopping. Guessing produces plausible wrong work that
+        costs more to unwind than escalation costs to resolve. When something
+        blocks ONE task (an unsatisfiable contract, a read-only artifact that
+        must change, a question only a human can answer), write the Spec Change
         Request, note it on that task, and carry on with every task that does
-        not depend on the answer. Stop the whole run only when proceeding
-        under any assumption would be unsafe, or would make the work useless
-        if the answer came back the other way. A blocked task is not a blocked
-        change, and a run that halts on its first open question wastes the
-        other twenty tasks it could have finished.
-      - A task marked human-authored is a task whose ARTIFACT a human must
-        author, not a barrier to the rest of the change. Draft the amendment
-        the task describes, put it where the task says it goes, tick the task,
-        and say plainly in your report that a human has to ratify it. Do not
-        leave it unticked as a silent block -- an unticked task that is
-        actually done reads as work remaining, which is its own kind of drift.
+        not depend on the answer. Stop the whole run only when proceeding under
+        any assumption would be unsafe or would make the work useless if the
+        answer came back the other way.
+      - A human-authored task means a human must ratify the ARTIFACT, not that
+        the rest of the change waits. Draft the amendment where the task says it
+        goes, tick the task, and say plainly in your report that a human has to
+        ratify it. An unticked task that is actually done reads as work
+        remaining.
   archive:
     guidance:
       - Archive is the commit point of the spec, and is a human act. Never

@@ -939,11 +939,14 @@ defmodule Axonn.Umbrella.MixProject do
         # ships no `usage-rules.md` (checked in `deps/` at 2.17.2), so naming
         # it would put an empty section in CLAUDE.md and hide that there is
         # nothing to read. Its DSL is covered by the same `~r/^ash_/`.
-        # `usage_rules:all` already expands to the parent blurb plus `:elixir`
-        # and `:otp`. Listing those two again put the same three sections in
-        # CLAUDE.md three, two and two times over -- 7KB of an auto-loaded
-        # 16KB file, restating itself to the agent before any work began.
-        "usage_rules:all"
+        # The parent blurb only: how to run `mix usage_rules.docs` and
+        # `search_docs`, which is specific to this toolchain. `sub_rules: []`
+        # drops `:elixir` and `:otp`, which `usage_rules:all` adds. They are
+        # generic language conventions the model already follows, and Anthropic's
+        # CLAUDE.md guidance names exactly that as content to leave out
+        # (code.claude.com/docs/en/best-practices). They cost 3.9KB of every
+        # session.
+        {:usage_rules, sub_rules: []}
       ],
       skills: [
         location: ".claude/skills",
