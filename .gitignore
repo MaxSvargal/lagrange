@@ -102,17 +102,10 @@ axonn-loop.rotations
 # `apps/*/screenshots/` is where an ARCHIVED change's frames go instead, and
 # that is the whole reason the third line is here.
 #
-# ⚠️ This is not a rule against tracking a `.png`. MEASURED 2026-09-03: 126
-# are tracked and every one of them is an archived column under
-# `openspec/changes/archive/*/screenshots/` -- committed on the day their
-# change was archived, one of them cited from
-# `apps/axonn_web/lib/axonn_web/components/studio/canvas_item.ex` as the
-# measurement behind a design decision, and frozen from that point. The
-# ignore rule below covers the path a NEW run would write to; it does not
-# untrack what is already committed there, which is what keeps the
-# after-column a record rather than a rerun. An earlier version of this
-# comment claimed the repository "has never tracked a `.png`", which was
-# false when written.
+# The 126 archived frames that used to be tracked under
+# `openspec/changes/archive/*/screenshots/` were dropped from the tree with the
+# other derived archive blobs (`.baseline.json`, spike captures). Git history
+# is their record: `git checkout 16f37a4a4f -- <path>` restores any of them.
 openspec/changes/*/screenshots/
 openspec/changes/archive/*/screenshots/
 apps/*/screenshots/
