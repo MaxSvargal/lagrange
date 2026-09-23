@@ -86,9 +86,15 @@ context: |
   docs/agents/conventions.md maps each to its domain. Nine are declarative, one
   per Ash.Domain: accounts, agents, assets, design, metering, model-access,
   routing, sandbox, tenancy. Project lives inside sandbox; there is no projects
-  capability. Two have NO domain and are graded by scenarios alone, invisible to
-  `mix openspec.ash.sync`: studio (Axonn.Studio composes, owns no resource) and
-  deployment (the release and its install steps). There is no preview, billing,
+  capability. The rest have NO domain and are graded by scenarios alone,
+  invisible to `mix openspec.ash.sync`: the seven studio-* siblings
+  (studio-shell, studio-transcript, studio-composer, studio-canvas,
+  studio-editing, studio-application, studio-settings; Axonn.Studio composes
+  and owns no resource) and deployment (the release and its install steps).
+  The siblings share the `studio/FR-NNN` namespace: the id prefix names the
+  namespace, not the directory (OPEN-031), so a new studio requirement takes
+  `mix openspec.id.next studio` and goes to the sibling whose code owns its
+  state. There is no preview, billing,
   storage, adapters, observability or verification capability; seeding one is
   a change, not a directory.
 
