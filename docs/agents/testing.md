@@ -196,7 +196,14 @@ Five rules, each from a run that died:
   then fails to run. MEASURED: the routing container has no `docker` CLI and
   needs none; the whole proxy-boundary suite died there reporting nothing.
 * **A missing dependency must not take down runs that never use it.** Same
-  failure class as the agent-CLI boot guard in `config/test.exs`.
+  failure class as the agent-CLI boot guard in `config/test.exs`. MEASURED
+  2026-08-23: that guard ran at boot on every node, so
+  `docker/compose.isolation.yml` died in `mix ecto.setup` for want of `claude`,
+  and a container whose whole subject is containment reported no census, no
+  gates and no isolation checks. `ubuntu-latest` has no `claude` either. The
+  check now defaults on and is turned off only in `config/test.exs`, only when
+  the run has not asked for the tier; tests that need the binary still call
+  `System.find_executable/1` themselves.
 * **One switch, not two.** `AXONN_INTEGRATION_CLI=1` un-excludes the tier *and*
   turns the model guard back on, so the tier and the guard cannot disagree about
   whether a run launches the real binary.
@@ -256,6 +263,12 @@ criterion, which is stated in full in `data_case.ex` and summarised here:
 
 MEASURED 2026-09-03: 107 modules carried the tag; 85 contained no `Task`,
 `spawn` or `Sandbox.allow` anywhere in the file. 104 were removed.
+
+The cost of a `:real_schemas` test is the test, not the harness, so do not
+optimise the harness. MEASURED at the same time: provisioning a tenant is 18ms,
+`CREATE SCHEMA` 1ms, the whole per-test sweep 20ms -- 10.4s across 509 sweeps,
+9% of the run. `synchronous_commit = off` on the test database changed nothing
+(118.8s to 119.8s), and pooling tenant schemas would recover about 9s of 116s.
 
 Because the suite runs concurrently, identity attributes in tests need globally
 unique values — not `"test@example.com"`.

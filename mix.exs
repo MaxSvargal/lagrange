@@ -276,6 +276,10 @@ defmodule Axonn.Umbrella.MixProject do
         # A stat sweep over four entry points; see the task for the oracle and
         # for why tailwind is not in it.
         "axonn_web.assets.stale",
+        # The other stale asset: the Tailwind browser build a generated app
+        # serves, vendored at the version `config :tailwind` pins
+        # (`free-the-designer` D4). A bump without a re-vendor fails here.
+        "design.vendor_tailwind --check",
         # The design-system rules, which used to be 81 tests in
         # `apps/axonn_web/test` and are now a scan over the same source. They
         # belong at commit time and not in `prepush` for the reason
@@ -939,11 +943,14 @@ defmodule Axonn.Umbrella.MixProject do
         # ships no `usage-rules.md` (checked in `deps/` at 2.17.2), so naming
         # it would put an empty section in CLAUDE.md and hide that there is
         # nothing to read. Its DSL is covered by the same `~r/^ash_/`.
-        # `usage_rules:all` already expands to the parent blurb plus `:elixir`
-        # and `:otp`. Listing those two again put the same three sections in
-        # CLAUDE.md three, two and two times over -- 7KB of an auto-loaded
-        # 16KB file, restating itself to the agent before any work began.
-        "usage_rules:all"
+        # The parent blurb only: how to run `mix usage_rules.docs` and
+        # `search_docs`, which is specific to this toolchain. `sub_rules: []`
+        # drops `:elixir` and `:otp`, which `usage_rules:all` adds. They are
+        # generic language conventions the model already follows, and Anthropic's
+        # CLAUDE.md guidance names exactly that as content to leave out
+        # (code.claude.com/docs/en/best-practices). They cost 3.9KB of every
+        # session.
+        {:usage_rules, sub_rules: []}
       ],
       skills: [
         location: ".claude/skills",
