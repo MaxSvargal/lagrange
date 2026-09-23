@@ -1,7 +1,11 @@
 # deployment Specification
 
 ## Purpose
-TBD - created by archiving change migrate-from-a-release-not-a-mix-task. Update Purpose after archive.
+How a production install is built, migrated and hardened. An install is an
+extracted release and nothing else, so every deployment step runs from the
+release, hardening is read back rather than assumed, and a deployment ships no
+credential of its own. There is no `Ash.Domain` here; the requirements below
+are graded by their scenarios alone.
 
 ## Requirements
 
