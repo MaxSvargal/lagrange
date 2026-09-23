@@ -9,11 +9,12 @@
 # by `openspec update`, so an edit there is lost on the next CLI upgrade and has
 # to be maintained in two places until it is.
 #
-# `context:` below is the ONLY project text OpenSpec delivers. MEASURED
-# 2026-09-01: a proposal prompt is 4,262 bytes -- instruction 915, context 1,588,
-# rules 325, template 331, the rest paths and ids. A rule that lives only in a
-# file this block points at is hoped for, not delivered. So anything an agent can
-# violate silently belongs here; everything else is a pointer.
+# `context:` below is the ONLY project text OpenSpec delivers, and it goes into
+# every artifact prompt (`openspec instructions proposal --json | jq -r .context
+# | wc -c` measures it). A rule that lives only in a file this block points at is
+# hoped for, not delivered. So anything an agent can violate silently belongs
+# here; everything else is a pointer, and a rule already stated for one artifact
+# under `rules:` is not repeated here.
 
 schema: axonn
 
@@ -23,9 +24,8 @@ schema: axonn
 # missed -- not a manual.
 context: |
   Axonn is an Elixir umbrella (apps/: axonn, axonn_web) built on Ash Framework
-  3.x with AshPostgres. Confinement is two libraries outside the platform:
-  ex_sandbox (published) and ash_sandbox (extracted, still compiled from
-  apps/ash_sandbox until its package lands). Neither may reference Axonn.
+  3.x with AshPostgres. Confinement is two libraries outside the platform,
+  ex_sandbox and ash_sandbox, both from hex. Neither may reference Axonn.
 
   Read openspec/principles.md for the twelve principles and the reasoning behind
   them, and docs/agents/conventions.md for the gates, the naming rules and the
@@ -82,16 +82,21 @@ context: |
     - critical  (tenant context, sandbox boundaries, credentials,
                  billing, offboarding)                          -> human-authored
 
-  CAPABILITIES. Eight are declarative, one per Ash.Domain, all under
-  apps/axonn/lib/axonn/: accounts, agents, sandbox, tenancy, metering, routing,
-  model-access, design. Note that Project lives inside Sandbox -- there is no
-  projects capability. The ninth is studio, which has NO domain: Axonn.Studio is
-  deliberately the composition module axonn_web calls and owns no resource, so
-  studio is prose-primary, graded by scenarios alone, and invisible to
-  `mix openspec.ash.sync`. There is no deploy, preview, billing, storage,
-  adapters, observability or verification capability. Seeding one is a change,
-  not a directory. All eight declarative capabilities are seeded and graded by
-  `mix openspec.ash.sync --check`, so no change needs scoping around one.
+  CAPABILITIES are the directories under openspec/specs/; the table in
+  docs/agents/conventions.md maps each to its domain. Nine are declarative, one
+  per Ash.Domain: accounts, agents, assets, design, metering, model-access,
+  routing, sandbox, tenancy. Project lives inside sandbox; there is no projects
+  capability. The rest have NO domain and are graded by scenarios alone,
+  invisible to `mix openspec.ash.sync`: the seven studio-* siblings
+  (studio-shell, studio-transcript, studio-composer, studio-canvas,
+  studio-editing, studio-application, studio-settings; Axonn.Studio composes
+  and owns no resource) and deployment (the release and its install steps).
+  The siblings share the `studio/FR-NNN` namespace: the id prefix names the
+  namespace, not the directory (OPEN-031), so a new studio requirement takes
+  `mix openspec.id.next studio` and goes to the sibling whose code owns its
+  state. There is no preview, billing,
+  storage, adapters, observability or verification capability; seeding one is
+  a change, not a directory.
 
   REQUIREMENT IDS ARE PERMANENT AND THE NAMESPACE MATTERS. `NNN-FR-xxx` means a
   Spec Kit spec stated it and the OpenSpec spec carries it forward unchanged;
@@ -110,10 +115,9 @@ context: |
       that way; if the invariant does not exist, say so in tasks.md.
     - Logic you authored carries a FAULT-INJECTION check before the task is
       done: break it deliberately, confirm the scoped suite goes red, restore,
-      and record in tasks.md what you broke and which test caught it. A mutant
+      and record it under the task in the shape the tasks rules give. A mutant
       the suite survives means the test asserts your implementation, not the
-      requirement. `mix mutants.check` fails `mix precommit` when you tick a
-      behavior-changing task without a record, so write it at the tick.
+      requirement. `mix mutants.check` fails `precommit` on a missing record.
     - Browser tests assert BUSINESS PROCESS, never appearance. Golden
       screenshots and pixel diffs are not oracles: they go red on a font
       shift and stay green on a broken flow. Assert the journey a user runs,
@@ -132,8 +136,8 @@ rules:
     - Non-Goals are mandatory and load-bearing. An implementing agent with no
       stated non-goals will build the thing you deliberately excluded, and the
       runner will halt it as scope creep.
-    - Name the affected domains from the real eight. Do not invent a capability
-      (there is no deploy, billing, storage or observability domain).
+    - Name affected capabilities from openspec/specs/. Do not invent one
+      (there is no billing, storage or observability capability).
     - Ask about anything that would materially change scope, observable
       behavior, compatibility or acceptance criteria; assume the rest and record
       the assumption. The clarification budget is 3. Material ambiguity left at
@@ -242,6 +246,9 @@ operations:
     guidance:
       - Archive is the commit point of the spec, and is a human act. Never
         archive a change whose verify has not passed.
+      - After `openspec archive`, run `mix openspec.evidence`. It replaces
+        dated incident narrative the archive copied into the living spec with
+        a pointer to the archived change; `precommit` fails until it has run.
       - Merging the archived change to `main` does not authorize pushing it
         to the remote origin. Never push unless the user explicitly asks in
         that turn, archive-and-merge included.

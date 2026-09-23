@@ -80,7 +80,7 @@ The long forms of these rules, and the measurements behind them, are in `docs/ag
 
 ### Specs
 
-- `openspec/specs/<capability>/spec.md` is how the system behaves today: one capability per `Ash.Domain`, plus `studio`, which has no domain and is graded by its scenarios alone. `openspec/changes/<change-id>/` is a proposal. Specs change only by archiving a completed change, never by direct edit.
+- `openspec/specs/<capability>/spec.md` is how the system behaves today: one capability per `Ash.Domain`, plus the seven `studio-*` siblings and `deployment`, which have no domain and are graded by their scenarios alone. The siblings share the `studio/FR-NNN` namespace; `mix openspec.id.next studio` mints one. `openspec/changes/<change-id>/` is a proposal. Specs change only by archiving a completed change, never by direct edit.
 - Never hand-edit a `<!-- ash-derived:start -->` region. Change the resource and run `mix openspec.ash.sync` (inside a pawl run the runner does it for you), which also lists public actions missing a `description`. Write that description on the action, not as prose in the spec (Principle III).
 - `openspec/principles.md` is what a change is checked against. `openspec/config.yaml`'s `context:` block is the part of it injected into every OpenSpec prompt.
 - `docs/legacy/` is the frozen Spec Kit corpus and `precommit` fails on any edit to it. Where it disagrees with the code, the code wins.
