@@ -249,6 +249,10 @@ defmodule Axonn.Umbrella.MixProject do
         # that say nothing at all are somebody's to write and sit under
         # `openspec/missing-status.ceiling`.
         "openspec.status.check",
+        # `openspec archive` copies a delta's incident narrative into the living
+        # spec verbatim; this keeps the spec to rules and a pointer to the change
+        # that holds the story.
+        "openspec.evidence --check",
         # OPEN-020, answer C amended. This used to be in `verify` alone, on the
         # argument that a fault-injection record is due at the moment a box is
         # ticked and most commits tick nothing -- so in `precommit` the check

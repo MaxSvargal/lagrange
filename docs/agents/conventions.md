@@ -151,20 +151,27 @@ enforced by `.loop/run.sh`, not by this file.
   | `design` | `Axonn.Design` | Variant |
   | `assets` | `Axonn.Assets` | Asset, Tag, AssetTag (`store-project-assets` 3.1) |
 
-  The tenth is `studio`, and it has no domain. `Axonn.Studio` is deliberately not
+  The studio surface has no domain. `Axonn.Studio` is deliberately not
   one — it is the composition module `axonn_web` calls and owns no resource — but
-  the surface a person looks at still makes promises, so the capability is seeded
-  and holds them. Per Principle VIII that guarantee is the weaker one, carried by
+  the surface a person looks at still makes promises, so it is seeded as seven
+  sibling capabilities that hold them: `studio-shell`, `studio-transcript`,
+  `studio-composer`, `studio-canvas`, `studio-editing`, `studio-application`
+  and `studio-settings` (split by `split-the-studio-spec`, OPEN-031). They share
+  the `studio/FR-NNN` namespace: the prefix names the namespace, not the
+  directory. Per Principle VIII that guarantee is the weaker one, carried by
   tests rather than by the DSL. It is also unreachable by the derived-region
   gate: `mix openspec.ash.sync` iterates `ash_domains` and derives each capability
   name from a domain, so a domain-less capability is invisible to it. MEASURED
   2026-09-10, the sync report names nine capabilities -- accounts, agents,
   assets, design, metering, model-access, routing, sandbox, tenancy -- and
-  `studio` is not among them. ⚠️ It said eight until `Axonn.Assets` was added to
+  no `studio-*` sibling is among them. ⚠️ It said eight until `Axonn.Assets` was added to
   `ash_domains` and this table was not, which is the drift the count is here to
   make visible: the sync report is derived and this page is not. A prose-primary capability is graded by its scenarios alone.
 
-  There is no `deploy`, `preview`, `billing`, `storage`, `adapters`,
+  The eleventh is `deployment`, also domain-less: what a production install is
+  and the steps it runs from the release. It is prose-primary for the same reason.
+
+  There is no `preview`, `billing`, `storage`, `adapters`,
   `observability` or `verification` capability. Those are prose-primary or do not
   exist yet; seeding one is a change, not a directory.
 - Requirement and scenario IDs are namespaced and **permanent**: `008-FR-013a`
