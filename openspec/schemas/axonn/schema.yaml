@@ -147,6 +147,9 @@ artifacts:
       - Library or framework choices
       - Step-by-step implementation details
       - Detailed execution plans (those belong in design.md or tasks.md)
+      - Dated incident narrative ("MEASURED 2026-09-07: …"). Put the evidence
+        in design.md; a requirement states the rule. What slips into a delta
+        is cut to a pointer by `mix openspec.evidence` after archive.
 
       Quick test: if the implementation can change without changing externally
       visible behavior, it likely does not belong in the spec.

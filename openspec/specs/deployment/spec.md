@@ -125,9 +125,7 @@ property of the artifact. A version restated in a second place can disagree with
 the first, and the disagreement is invisible until the artifact refuses to start
 on the target.
 
-MEASURED 2026-09-14: `elixir-version: "1.20"` and `otp-version: "29"` appear as
-literal strings at three separate points in `.github/workflows/ci.yml`, and the
-repository contains no `.tool-versions` and no `mise.toml`.
+Evidence: [2026-09-21-migrate-from-a-release-not-a-mix-task](../../changes/archive/2026-09-21-migrate-from-a-release-not-a-mix-task/specs/deployment/spec.md).
 
 #### Scenario: no second statement of a pinned version exists {#deployment/FR-004/S1}
 

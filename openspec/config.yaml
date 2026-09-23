@@ -242,6 +242,9 @@ operations:
     guidance:
       - Archive is the commit point of the spec, and is a human act. Never
         archive a change whose verify has not passed.
+      - After `openspec archive`, run `mix openspec.evidence`. It replaces
+        dated incident narrative the archive copied into the living spec with
+        a pointer to the archived change; `precommit` fails until it has run.
       - Merging the archived change to `main` does not authorize pushing it
         to the remote origin. Never push unless the user explicitly asks in
         that turn, archive-and-merge included.
