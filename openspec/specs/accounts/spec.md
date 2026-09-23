@@ -1296,6 +1296,7 @@ Then:
 | `hashed_password` | `String` | no | no | -- |
 | `id` | `UUID` | no | yes | _opaque (function)_ |
 | `locale` | `Axonn.Accounts.Locale` | no | yes | `:en` |
+| `platform_role` | `Atom` | yes | yes | -- |
 
 #### Identities
 
@@ -1371,6 +1372,14 @@ Then:
   - arg `confirm`: `String`, nullable no
   - change `AshAuthentication.AddOn.Confirmation.ConfirmChange`
   - change `AshAuthentication.GenerateTokenChange`
+- **`grant_platform_role`** (`update`) -- **escape hatch:** manual
+  - Gives a user a platform role (`accounts/FR-020`). Reachable only from the operator command `mix axonn.accounts.grant_role` and its release counterpart; recorded in `Axonn.Accounts.Event` with the previous role. 
+  - arg `role`: `Atom`, nullable no
+  - change `AshEvents.Events.Changes.StoreChangesetParams`
+  - change `AshEvents.Events.Changes.ApplyReplayPrimaryKey`
+  - change `AshEvents.Events.ReplayChangeWrapper`(change: `%Ash.Resource.Change{change: {Axonn.Accounts.User.Changes.RecordPreviousRole, []}, on: nil, only_when_valid?: false, description: nil, always_atomic?: false, where: [], __spark_metadata__: :_elided}`)
+  - change `AshEvents.Events.ReplayChangeWrapper`(change: `%Ash.Resource.Change{change: {Ash.Resource.Change.SetAttribute, [value: {:_arg, :role}, attribute: :platform_role]}, on: nil, only_when_valid?: false, description: nil, always_atomic?: false, where: [], __spark_metadata__: :_elided}`)
+  - change `AshEvents.Events.Changes.ApplyChangedAttributes`(replay_config: `[]`)
 - **`reset_password_with_token`** (`update`)
   - Sets a new password on the strength of a reset token instead of the old password, for the account that can no longer supply one. The token is validated first, the new password must match its confirmation, only its hash is written, and an authentication token is generated — so a successful reset also signs the account in. 
   - arg `password`: `String`, nullable no
@@ -1380,6 +1389,13 @@ Then:
   - validate `AshAuthentication.Strategy.Password.PasswordConfirmationValidation`
   - change `AshAuthentication.Strategy.Password.HashPasswordChange`
   - change `AshAuthentication.GenerateTokenChange`
+- **`revoke_platform_role`** (`update`) -- **escape hatch:** manual
+  - Takes a user's platform role away (`accounts/FR-020`). Takes effect on the person's next request without signing them out (`accounts/FR-021`). 
+  - change `AshEvents.Events.Changes.StoreChangesetParams`
+  - change `AshEvents.Events.Changes.ApplyReplayPrimaryKey`
+  - change `AshEvents.Events.ReplayChangeWrapper`(change: `%Ash.Resource.Change{change: {Axonn.Accounts.User.Changes.RecordPreviousRole, []}, on: nil, only_when_valid?: false, description: nil, always_atomic?: false, where: [], __spark_metadata__: :_elided}`)
+  - change `AshEvents.Events.ReplayChangeWrapper`(change: `%Ash.Resource.Change{change: {Ash.Resource.Change.SetAttribute, [value: nil, attribute: :platform_role]}, on: nil, only_when_valid?: false, description: nil, always_atomic?: false, where: [], __spark_metadata__: :_elided}`)
+  - change `AshEvents.Events.Changes.ApplyChangedAttributes`(replay_config: `[]`)
 
 #### Resource-level changes
 
@@ -1395,6 +1411,11 @@ When:
   AshAuthentication is performing this interaction
 Then:
   authorize_if: always true
+  
+When:
+  action in [:grant_platform_role, :revoke_platform_role]
+Then:
+  authorize_if: actor.platform_role_grant? == true
   
 When:
   actor.platform_admin? == true
