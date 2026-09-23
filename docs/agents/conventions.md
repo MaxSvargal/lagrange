@@ -164,7 +164,10 @@ enforced by `.loop/run.sh`, not by this file.
   `ash_domains` and this table was not, which is the drift the count is here to
   make visible: the sync report is derived and this page is not. A prose-primary capability is graded by its scenarios alone.
 
-  There is no `deploy`, `preview`, `billing`, `storage`, `adapters`,
+  The eleventh is `deployment`, also domain-less: what a production install is
+  and the steps it runs from the release. It is prose-primary for the same reason.
+
+  There is no `preview`, `billing`, `storage`, `adapters`,
   `observability` or `verification` capability. Those are prose-primary or do not
   exist yet; seeding one is a change, not a directory.
 - Requirement and scenario IDs are namespaced and **permanent**: `008-FR-013a`
