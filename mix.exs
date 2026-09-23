@@ -276,6 +276,10 @@ defmodule Axonn.Umbrella.MixProject do
         # A stat sweep over four entry points; see the task for the oracle and
         # for why tailwind is not in it.
         "axonn_web.assets.stale",
+        # The other stale asset: the Tailwind browser build a generated app
+        # serves, vendored at the version `config :tailwind` pins
+        # (`free-the-designer` D4). A bump without a re-vendor fails here.
+        "design.vendor_tailwind --check",
         # The design-system rules, which used to be 81 tests in
         # `apps/axonn_web/test` and are now a scan over the same source. They
         # belong at commit time and not in `prepush` for the reason
