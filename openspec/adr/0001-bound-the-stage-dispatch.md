@@ -1,7 +1,15 @@
 # ADR 0001: stage dispatch stays synchronous, and is bounded rather than made asynchronous
 
-- **Status:** accepted
+- **Status:** accepted, amended twice (below)
 - **Date:** 2026-08-24
+- **Amended:** 2026-09-14 by `make-adding-an-agent-a-declaration`. The stage
+  now runs under `Task.Supervisor` on `Axonn.Agents.StageSupervisor` and is
+  bounded with `Task.yield/2`. `Jido.AgentServer.call/3` is gone.
+- **Amended:** 2026-09-15 by `let-the-build-run-long-and-hear-you`
+  (`agents/FR-090`). "The bound is derived, not chosen" no longer holds.
+  `Axonn.Agents.StageClock` asks two separate questions: the silence deadline,
+  which resets on output, and a stage ceiling, which does not. Dispatch is
+  still synchronous, and that half of this decision stands.
 - **Produced by:** `fix-stage-dispatch-and-terminal-honesty`, design decision D1
 - **Applies to:** `Axonn.Workers.RunStageWorker`, `Axonn.Agents.Roles.Model`,
   `Axonn.Agents.Runtime`

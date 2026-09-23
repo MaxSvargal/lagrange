@@ -1,7 +1,11 @@
 # deployment Specification
 
 ## Purpose
-TBD - created by archiving change migrate-from-a-release-not-a-mix-task. Update Purpose after archive.
+How a production install is built, migrated and hardened. An install is an
+extracted release and nothing else, so every deployment step runs from the
+release, hardening is read back rather than assumed, and a deployment ships no
+credential of its own. There is no `Ash.Domain` here; the requirements below
+are graded by their scenarios alone.
 
 ## Requirements
 
@@ -125,9 +129,7 @@ property of the artifact. A version restated in a second place can disagree with
 the first, and the disagreement is invisible until the artifact refuses to start
 on the target.
 
-MEASURED 2026-09-14: `elixir-version: "1.20"` and `otp-version: "29"` appear as
-literal strings at three separate points in `.github/workflows/ci.yml`, and the
-repository contains no `.tool-versions` and no `mise.toml`.
+Evidence: [2026-09-21-migrate-from-a-release-not-a-mix-task](../../changes/archive/2026-09-21-migrate-from-a-release-not-a-mix-task/specs/deployment/spec.md).
 
 #### Scenario: no second statement of a pinned version exists {#deployment/FR-004/S1}
 
