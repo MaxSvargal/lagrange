@@ -796,6 +796,37 @@ would silently re-open every organization to everybody it had ever removed.
 - **WHEN** a person the rule would admit signs in and takes no further action
 - **THEN** they are a member of nothing
 
+### Requirement: `accounts/FR-020` — a platform role is granted only by an audited operator command, and the curator role reaches no tenant
+
+A user SHALL carry a platform role, either none or `:curator`. It SHALL be granted and revoked only by an operator command run against the deployment, never by any action reachable from the web. Each grant and revocation SHALL write an audit event naming the user, the role, the previous role and the time.
+
+The curator role SHALL authorize exactly the curation actions of `design/FR-211` and nothing else. In particular it SHALL NOT satisfy the platform-admin bypass (`tenancy/FR-006`), and a curator SHALL read and write another tenant's data exactly as any other user does: not at all.
+
+#### Scenario: a grant is audited {#accounts/FR-020/S1}
+
+- **WHEN** the operator grants `:curator` to a user by email
+- **THEN** the user's platform role is `:curator`
+- **AND** an audit event records the user, `:curator`, the previous role `nil`, and the time
+
+#### Scenario: a curator cannot read another tenant {#accounts/FR-020/S2}
+
+- **WHEN** a curator reads a variant belonging to a tenant they are not a member of
+- **THEN** the read returns nothing, as it would for any user
+
+#### Scenario: the web cannot grant a role {#accounts/FR-020/S3}
+
+- **WHEN** any web-reachable action is called with a `platform_role` input
+- **THEN** it is refused
+
+### Requirement: `accounts/FR-021` — a revoked role stops working on the next request
+
+A platform role SHALL be read from the user's stored row whenever an action checks it, not carried in a session or token. Revoking it SHALL take effect on the person's next request, without signing them out.
+
+#### Scenario: revocation takes effect without a sign-out {#accounts/FR-021/S1}
+
+- **WHEN** a signed-in curator's role is revoked and they then press promote
+- **THEN** it is refused, and their session is still signed in
+
 ## Declared contract
 
 Generated from the Ash DSL. Never hand-edited — change the resource and run
@@ -1296,6 +1327,7 @@ Then:
 | `hashed_password` | `String` | no | no | -- |
 | `id` | `UUID` | no | yes | _opaque (function)_ |
 | `locale` | `Axonn.Accounts.Locale` | no | yes | `:en` |
+| `platform_role` | `Atom` | yes | yes | -- |
 
 #### Identities
 
@@ -1371,6 +1403,14 @@ Then:
   - arg `confirm`: `String`, nullable no
   - change `AshAuthentication.AddOn.Confirmation.ConfirmChange`
   - change `AshAuthentication.GenerateTokenChange`
+- **`grant_platform_role`** (`update`) -- **escape hatch:** manual
+  - Gives a user a platform role (`accounts/FR-020`). Reachable only from the operator command `mix axonn.accounts.grant_role` and its release counterpart; recorded in `Axonn.Accounts.Event` with the previous role. 
+  - arg `role`: `Atom`, nullable no
+  - change `AshEvents.Events.Changes.StoreChangesetParams`
+  - change `AshEvents.Events.Changes.ApplyReplayPrimaryKey`
+  - change `AshEvents.Events.ReplayChangeWrapper`(change: `%Ash.Resource.Change{change: {Axonn.Accounts.User.Changes.RecordPreviousRole, []}, on: nil, only_when_valid?: false, description: nil, always_atomic?: false, where: [], __spark_metadata__: :_elided}`)
+  - change `AshEvents.Events.ReplayChangeWrapper`(change: `%Ash.Resource.Change{change: {Ash.Resource.Change.SetAttribute, [value: {:_arg, :role}, attribute: :platform_role]}, on: nil, only_when_valid?: false, description: nil, always_atomic?: false, where: [], __spark_metadata__: :_elided}`)
+  - change `AshEvents.Events.Changes.ApplyChangedAttributes`(replay_config: `[]`)
 - **`reset_password_with_token`** (`update`)
   - Sets a new password on the strength of a reset token instead of the old password, for the account that can no longer supply one. The token is validated first, the new password must match its confirmation, only its hash is written, and an authentication token is generated — so a successful reset also signs the account in. 
   - arg `password`: `String`, nullable no
@@ -1380,6 +1420,13 @@ Then:
   - validate `AshAuthentication.Strategy.Password.PasswordConfirmationValidation`
   - change `AshAuthentication.Strategy.Password.HashPasswordChange`
   - change `AshAuthentication.GenerateTokenChange`
+- **`revoke_platform_role`** (`update`) -- **escape hatch:** manual
+  - Takes a user's platform role away (`accounts/FR-020`). Takes effect on the person's next request without signing them out (`accounts/FR-021`). 
+  - change `AshEvents.Events.Changes.StoreChangesetParams`
+  - change `AshEvents.Events.Changes.ApplyReplayPrimaryKey`
+  - change `AshEvents.Events.ReplayChangeWrapper`(change: `%Ash.Resource.Change{change: {Axonn.Accounts.User.Changes.RecordPreviousRole, []}, on: nil, only_when_valid?: false, description: nil, always_atomic?: false, where: [], __spark_metadata__: :_elided}`)
+  - change `AshEvents.Events.ReplayChangeWrapper`(change: `%Ash.Resource.Change{change: {Ash.Resource.Change.SetAttribute, [value: nil, attribute: :platform_role]}, on: nil, only_when_valid?: false, description: nil, always_atomic?: false, where: [], __spark_metadata__: :_elided}`)
+  - change `AshEvents.Events.Changes.ApplyChangedAttributes`(replay_config: `[]`)
 
 #### Resource-level changes
 
@@ -1395,6 +1442,11 @@ When:
   AshAuthentication is performing this interaction
 Then:
   authorize_if: always true
+  
+When:
+  action in [:grant_platform_role, :revoke_platform_role]
+Then:
+  authorize_if: actor.platform_role_grant? == true
   
 When:
   actor.platform_admin? == true
