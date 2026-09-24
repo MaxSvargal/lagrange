@@ -92,6 +92,8 @@ The long forms of these rules, and the measurements behind them, are in `docs/ag
 
 ### Tests
 
+Do not run all tests if possible, it is too long. Instead, run only own tests. In the end of work git hooks will force to run them anyway.
+
 `docs/agents/testing.md` is the long form: which run to pick, the tier table, what earns `:real_schemas`, the traps.
 
 - While iterating, run only the module you are editing (`mix test path/to/thing_test.exs`). Before a commit, run `mix test --exclude machine_global:true` in the app you changed (about 2 minutes for `apps/axonn`, 3 for `apps/axonn_web`).
