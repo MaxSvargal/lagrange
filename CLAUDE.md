@@ -92,6 +92,8 @@ The long forms of these rules, and the measurements behind them, are in `docs/ag
 
 ### Tests
 
+Do not run all tests if possible, it is too long. Instead, run only own tests. In the end of work git hooks will force to run them anyway.
+
 `docs/agents/testing.md` is the long form: which run to pick, the tier table, what earns `:real_schemas`, the traps.
 
 - While iterating, run only the module you are editing (`mix test path/to/thing_test.exs`). Before a commit, run `mix test --exclude machine_global:true` in the app you changed (about 2 minutes for `apps/axonn`, 3 for `apps/axonn_web`).
@@ -105,7 +107,7 @@ The long forms of these rules, and the measurements behind them, are in `docs/ag
 
 - Search with `git grep` or the Grep tool. `grep -r` and `find` descend into the ignored `.claude/worktrees/` (gigabytes of other checkouts) and `.specstory/`.
 - Baseline against `main`, never your merge-base: `git fetch && git log --oneline HEAD..main` before starting and before calling any failure pre-existing. A failure outside your change's scope belongs to the change that owns it; report it, do not fix it. See `docs/agents/baseline-and-collisions.md`.
-- **At most two sub-agents at once.** Need a third, wait for the first two to report; every lane reports into your one context window. For a fact one `git grep` finds, use no sub-agent. Only the user asking for parallel work in the current turn lifts this. A skill that fans out by design is not its own permission, and neither is your own plan.
+- Assess whether or not it is worth assigning sub-agents to the task; if it is more optimal to continue working within the current session, there is no need to spawn additional agents, but if you see that using sub-agents would be faster and more efficient - try to use not a lot sub-agents at once. For a fact one `git grep` finds, use no sub-agent. A skill that fans out by design is not its own permission, and neither is your own plan.
 - Work is tracked as OpenSpec changes under `openspec/changes/`, and open decisions under `openspec/questions/`, not GitHub Issues. A change's state is `status` and `autonomy` in its `.openspec.yaml`; there are no labels. See `docs/agents/issue-tracker.md` and `docs/agents/triage-labels.md`.
 - Skills: `docs/agents/skills.md` names one per situation. Never use `to-tickets`, `to-spec`, `wayfinder` or `triage` (OpenSpec owns that work), or `domain-modeling` and `grill-with-docs`.
 - Domain knowledge, in order of authority: `openspec/principles.md`, `openspec/config.yaml`, `docs/agents/conventions.md`, the Ash DSL, `openspec/specs/<capability>/`, `openspec/adr/`. There is no `CONTEXT.md` and no `docs/adr/`; do not create them (a hook refuses the write). See `docs/agents/domain.md`.
