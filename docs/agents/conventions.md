@@ -81,7 +81,8 @@ body too. The header names the rule; the body is what a reader is held to, and a
 body that only narrates leaves the obligation in a title nobody quotes.
 
 ⚠️ **Eleven requirements carry no RFC-2119 keyword at all — seven in
-`openspec/specs/agents/spec.md`, four in `openspec/specs/model-access/spec.md` —
+`agents` (six now in `openspec/specs/agents-runs/spec.md`, one in
+`openspec/specs/agents-transcript/spec.md`), four in `openspec/specs/model-access/spec.md` —
 and they are not being fixed.** A capability spec is amended only by archiving a
 change, never by direct edit, so those eleven stand until a change amends the
 requirements themselves. (The model-access four were invisible until 2026-09-11,
@@ -167,6 +168,16 @@ enforced by `.loop/run.sh`, not by this file.
   no `studio-*` sibling is among them. ⚠️ It said eight until `Axonn.Assets` was added to
   `ash_domains` and this table was not, which is the drift the count is here to
   make visible: the sync report is derived and this page is not. A prose-primary capability is graded by its scenarios alone.
+
+  `design` and `agents` have siblings too, split by
+  `split-the-design-and-agents-specs`: `design-gallery`, `design-pages`,
+  `design-materialization`, `design-research`, `design-catalog`,
+  `design-lanes`, and `agents-briefing`, `agents-transcript`, `agents-roles`,
+  `agents-runs`. They share the parent's namespace (`design/FR-NNN`,
+  `agents/FR-NNN`). The parent keeps its Purpose, Non-Goals, the derived
+  region and the requirements about the domain's resources, because
+  `mix openspec.ash.sync` writes only `specs/<domain>/spec.md`; a new
+  requirement goes to the sibling whose code owns its behaviour.
 
   The eleventh is `deployment`, also domain-less: what a production install is
   and the steps it runs from the release. It is prose-primary for the same reason.

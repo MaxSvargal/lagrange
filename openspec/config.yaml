@@ -94,7 +94,11 @@ context: |
   The siblings share the `studio/FR-NNN` namespace: the id prefix names the
   namespace, not the directory (OPEN-031), so a new studio requirement takes
   `mix openspec.id.next studio` and goes to the sibling whose code owns its
-  state. There is no preview, billing,
+  state. design and agents keep their derived region and resource rules in
+  the parent and file behaviour in siblings sharing the parent's namespace:
+  design-gallery, design-pages, design-materialization, design-research,
+  design-catalog, design-lanes; agents-briefing, agents-transcript,
+  agents-roles, agents-runs. There is no preview, billing,
   storage, adapters, observability or verification capability; seeding one is
   a change, not a directory.
 
