@@ -8,13 +8,12 @@
 # was merging yet. The suite belongs at the point the work actually reaches the
 # trunk, so `mix prepush` now runs only when a pushed ref lands on
 # `refs/heads/main` (or `refs/heads/master`, for a remote that still uses that
-# name). Every other destination gets `mix precommit`, so a push that would not
-# compile is still refused.
-#
-# Every push, whatever its destination, first runs `mix openspec.check`: the
-# process half of the gate (OpenSpec tree, ids, status, fault records, docs
-# references), which `precommit` no longer carries. See docs/agents/conventions.md,
-# "Gates".
+# name). Every other destination gets `mix openspec.check`: the process half
+# (OpenSpec tree, ids, status, fault records, docs references), which no commit
+# runs. The product half already ran on each commit (`mix precommit`, through
+# the `elixir` plugin), so it is not run again here; `prepush` runs it whole
+# for trunk, and `prepush` includes `openspec.check`. Each step runs once per
+# push. See docs/agents/conventions.md, "Which gate runs what".
 #
 # ⚠️ It runs on PUSH, never on commit and never on merge. A local merge of
 # `main` into a branch, and a merge commit itself, run no suite: `commit-msg` is
@@ -107,16 +106,12 @@ unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR
 unset GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES
 unset GIT_QUARANTINE_PATH GIT_REFLOG_ACTION GIT_AUTHOR_DATE GIT_EDITOR
 
-# Every push: a change `openspec list` misreads, or an id two changes claim,
-# is wrong on a feature branch as much as on trunk. `prepush` runs it again for
-# trunk; the second run costs seconds.
-echo "pre-push: mix openspec.check"
-mix openspec.check
-
 if [ "$targets_trunk" -eq 1 ]; then
   echo "pre-push: mix prepush (pushing to trunk)"
   exec mix prepush
 else
-  echo "pre-push: mix precommit (not trunk -- the suite runs when this lands on main)"
-  exec mix precommit
+  # A change `openspec list` misreads, or an id two changes claim, is wrong on
+  # a feature branch as much as on trunk.
+  echo "pre-push: mix openspec.check (not trunk -- the suite runs when this lands on main)"
+  exec mix openspec.check
 fi

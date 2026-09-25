@@ -193,22 +193,21 @@ defmodule Axonn.Umbrella.MixProject do
         "openspec.ash.sync --check",
         # Every OpenSpec and docs process check, over one read of openspec/.
         "openspec.check",
+        # A fault-injection target list naming nothing any more fails here.
+        "mutants.sweep --check-targets",
         # Medium confidence or above; reviewed false positives live in .sobelow-skips.
         "cmd --app axonn mix sobelow --skip --exit medium",
         # Both apps at once, less the :machine_global tier.
         &test_side_by_side/1
       ],
-      # T0: the loop's per-iteration gate. `prepush` minus the suites, which
-      # the loop runs scoped as `verify.change`.
+      # T0: the loop's gate 30. Gate 10 has just run the compiler, and the
+      # loop runs the suites scoped as `verify.change` (gate 50).
       verify: [
-        "compile --warnings-as-errors",
         "format --check-formatted",
         "deps.unlock --check-unused",
         "openspec.ash.sync --check",
         # Every OpenSpec and docs process check, mutants.check included.
-        "openspec.check",
-        # A fault-injection target list naming nothing any more fails here.
-        "mutants.sweep --check-targets"
+        "openspec.check"
       ]
     ]
   end
@@ -222,7 +221,7 @@ defmodule Axonn.Umbrella.MixProject do
     case System.cmd("git", ["config", "core.hooksPath", ".githooks"], stderr_to_stdout: true) do
       {_, 0} ->
         Mix.shell().info(
-          "git core.hooksPath -> .githooks (commit-msg checks the message, pre-push runs `mix openspec.check`, then `mix prepush` for main or `mix precommit`)"
+          "git core.hooksPath -> .githooks (commit-msg checks the message, pre-push runs `mix prepush` for main or `mix openspec.check`)"
         )
 
       {output, status} ->
