@@ -17,7 +17,13 @@ defmodule Axonn.Umbrella.MixProject do
 
   def cli do
     [
-      preferred_envs: [precommit: :test, prepush: :test, verify: :test, "openspec.check": :test]
+      preferred_envs: [
+        precommit: :test,
+        prepush: :test,
+        verify: :test,
+        "openspec.check": :test,
+        "axonn.test.db": :test
+      ]
     ]
   end
 
