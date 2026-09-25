@@ -309,9 +309,9 @@ violation, not a routine regeneration.
 
 - **`precommit` checks the product, on every commit.** Compile with warnings as
   errors, unused lock entries, formatting, the frozen `docs/legacy/` corpus,
-  stale built assets, the vendored Tailwind build, `design.lint`, gettext
-  extraction and `openspec.ash.sync --check`. Each is cheap on a warm `_build`,
-  and each guards a defect in the diff being written: by push time the commit
+  stale built assets, the vendored Tailwind build, `design.lint`, the history
+  lint `lint.comments`, gettext extraction and `openspec.ash.sync --check`.
+  Each is cheap on a warm `_build`, and each guards a defect in the diff being written: by push time the commit
   that explains it is several commits back.
 - **Every step is a check, never a mutation.** `mix format` and `mix
   deps.unlock --unused` rewrite the tree and exit 0, so as gate steps they

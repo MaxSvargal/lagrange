@@ -177,6 +177,8 @@ defmodule Axonn.Umbrella.MixProject do
         "design.vendor_tailwind --check",
         # Spectrum 2 token rules; runs its own recogniser self-test first.
         "design.lint",
+        # Comments state what is true now; history lives in git and archives.
+        "lint.comments",
         # studio/FR-189: a reworded msgid must be re-extracted.
         &check_gettext_extracted/1,
         # Derived-zone drift; the next sync would overwrite a hand edit without trace.

@@ -14,7 +14,7 @@ Everything below was written down because it was paid for once.
 | --- | --- | --- |
 | iterating on one module | `mix test path/to/thing_test.exs` | seconds |
 | iterating inside one app | `mix test --exclude machine_global:true` from that app | 109.0s / 2192 tests in `apps/axonn`, MEASURED 2026-09-03 |
-| about to commit | `mix precommit` | compile, unused deps, format, frozen corpus, `design.lint`, `openspec.ash.sync --check` |
+| about to commit | `mix precommit` | compile, unused deps, format, frozen corpus, `design.lint`, `lint.comments`, `openspec.ash.sync --check` |
 | about to push to `main` | `mix prepush` | the `precommit` checks plus both apps' suites, run side by side, less `machine_global:true` |
 | touching the sandbox or generation | `mix test --only machine_global:true` | ~250s, needs Docker |
 
