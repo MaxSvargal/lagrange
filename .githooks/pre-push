@@ -11,6 +11,11 @@
 # name). Every other destination gets `mix precommit`, so a push that would not
 # compile is still refused.
 #
+# Every push, whatever its destination, first runs `mix openspec.check`: the
+# process half of the gate (OpenSpec tree, ids, status, fault records, docs
+# references), which `precommit` no longer carries. See docs/agents/conventions.md,
+# "Gates".
+#
 # ⚠️ It runs on PUSH, never on commit and never on merge. A local merge of
 # `main` into a branch, and a merge commit itself, run no suite: `commit-msg` is
 # the only commit-time hook here and it checks the message. Landing on `main`
@@ -101,6 +106,12 @@ bash test/repo_drift_test.sh workflows workflows_detect || {
 unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR
 unset GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES
 unset GIT_QUARANTINE_PATH GIT_REFLOG_ACTION GIT_AUTHOR_DATE GIT_EDITOR
+
+# Every push: a change `openspec list` misreads, or an id two changes claim,
+# is wrong on a feature branch as much as on trunk. `prepush` runs it again for
+# trunk; the second run costs seconds.
+echo "pre-push: mix openspec.check"
+mix openspec.check
 
 if [ "$targets_trunk" -eq 1 ]; then
   echo "pre-push: mix prepush (pushing to trunk)"

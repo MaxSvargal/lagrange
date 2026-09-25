@@ -297,6 +297,61 @@ no-behavior marker, browser journeys, flake.
 Compiler warnings are failures. An unexpected migration is a specification
 violation, not a routine regeneration.
 
+### Which gate runs what
+
+`mix.exs` names the steps; this is why they sit where they do
+(`check-the-product-at-commit-and-the-process-at-push`).
+
+- **`precommit` checks the product, on every commit.** Compile with warnings as
+  errors, unused lock entries, formatting, the frozen `docs/legacy/` corpus,
+  stale built assets, the vendored Tailwind build, `design.lint`, gettext
+  extraction and `openspec.ash.sync --check`. Each is cheap on a warm `_build`,
+  and each guards a defect in the diff being written: by push time the commit
+  that explains it is several commits back.
+- **Every step is a check, never a mutation.** `mix format` and `mix
+  deps.unlock --unused` rewrite the tree and exit 0, so as gate steps they
+  cannot fail. CI throws the working tree away, so with those forms it
+  silently reformatted, pruned `mix.lock` and reported a pass.
+- **`test` is not in `precommit`.** The `elixir` Claude Code plugin runs
+  `precommit` on every `git commit`; with the suite in it, each commit waited
+  about three minutes (measured), which pushes towards fewer, larger commits.
+- **`mix openspec.check` checks the process, once per push.** OpenSpec shape
+  and validity, requirement ids, `status:`, spec evidence, fault-injection
+  records, contract-test location, `docs.refs`, `docs.links`, archived scenario
+  promotion, the tier table in `testing.md` and `debugging.md`. It reads
+  `openspec/` once and reports every failing check together.
+  `.githooks/pre-push` runs it for every push, and `prepush` and `verify` run
+  it too. Before this, nine of `precommit`'s eighteen steps graded the
+  process and each commit paid for all of them.
+- **`prepush` adds the suites, and only a push to `main` runs it.** Until
+  2026-09-09 every push ran the full suite, taxing feature branches that
+  nobody was merging yet. Other pushes get `openspec.check` and `precommit`.
+- **Sobelow runs in `prepush`, not on commit** (operator, 2026-09-25). A
+  commit-time scan held every commit on one pre-existing finding. It fails at
+  medium confidence or above. A reviewed false positive is a row in
+  `apps/axonn/SOBELOW-SKIPS.md` and a fingerprint in `.sobelow-skips`.
+- **The suites run side by side, not partitioned.** Measured 2026-08-23:
+  four `apps/axonn` partitions took 40s against 132s serial. The
+  `:machine_global` tier sweeps the whole Postgres cluster, though, and run
+  beside the partitions it deleted their sandboxes (17 failures).
+  `ExSandbox.Egress.SupervisionTest` also flaked under eight BEAMs, and a gate
+  that flakes under its own load gets `--no-verify`. The two apps do overlap:
+  each gets its own Postgres container, and the load-sensitive graders carry
+  `:soak`. Measured 2026-09-17: 4036/4036 and 1682/1682 side by side, about
+  six minutes against eleven serial.
+- **`:machine_global` is excluded from `prepush`.** Measured 2026-09-03: 117
+  tests in about 251s, against 109s for the other 2202 tests in `apps/axonn`.
+  CI runs `--only machine_global:true` as its own shard, the exact complement.
+  Use the value form `machine_global:true`: a bare tag would also exclude a
+  test marked `machine_global: false` and run it nowhere.
+- **The build lock is keyed on the path string.** The two apps share one
+  `_build` safely. Worktrees that symlink one `_build` do not, so clone it
+  with `cp -Rc`.
+- **`verify` is the agent loop's per-iteration gate.** It is `prepush` minus
+  Sobelow and the suites, which the loop runs scoped as `verify.change`, plus
+  `mutants.sweep --check-targets`. There is no credo: the repo has no
+  `.credo.exs`, and credo's defaults are noise.
+
 ## Measurements
 
 The counts and incidents behind the rules above, kept apart so that a reader
