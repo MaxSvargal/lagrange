@@ -109,18 +109,15 @@ defmodule Axonn.Umbrella.MixProject do
     release
   end
 
-  # ⚠️ Without this no sandbox boots from a release. MEASURED 2026-09-21 on the
-  # production host, first fullstack handoff:
-  #
-  #     Runtime terminating during boot ({'cannot get bootfile',
-  #       '/opt/axonn/releases/20260921T083826Z/bin/start.boot'})
-  #     sandbox node failed to boot: {:boot_failed, {:exit_status, 1}}
+  # ⚠️ Without this no sandbox boots from a release. The sandbox node dies with
+  # `{'cannot get bootfile', '<release>/bin/start.boot'}` and the handoff
+  # reports `{:boot_failed, {:exit_status, 1}}`.
   #
   # `ex_sandbox` launches the sandbox as a bare `erlexec` with `BINDIR` pointed
   # at the release's ERTS and no `-boot`, so the runtime takes its default,
   # `$ROOTDIR/bin/start.boot`. An OTP install has that file; a Mix release keeps
-  # its boot files under `releases/<vsn>/` and has none there. Every test passed
-  # because tests launch from an OTP install.
+  # its boot files under `releases/<vsn>/` and has none there. Tests launch from
+  # an OTP install, so no test sees this.
   #
   # Mix's own `start_clean` is not a substitute. It resolves paths through
   # `$RELEASE_LIB`, which needs a `-boot_var` the launcher never passes, and it
@@ -411,11 +408,11 @@ defmodule Axonn.Umbrella.MixProject do
       # rules to include directly in CLAUDE.md
       usage_rules: [
         # `:ash` and `:phoenix` are deliberately NOT listed. As `link: :at`
-        # entries they put 63,702 bytes -- about 15.9k tokens -- into every
-        # session, and MEASURED 2026-09-01 the `references/` trees of the two
-        # skills below hold the same files byte-for-byte apart from a 6-line
-        # SPDX header, so the whole stack was paid for on every session and
-        # read on the few that touched a resource or a LiveView.
+        # entries they put about 64KB -- some 16k tokens -- into every session,
+        # and the `references/` trees of the two skills below hold the same
+        # files byte-for-byte apart from a 6-line SPDX header. Listed, they are
+        # paid for on every session and read on the few that touch a resource
+        # or a LiveView.
         #
         # The skills carry them on demand instead. Three things keep them
         # reachable, and none is a hope: each skill's description says to
@@ -424,11 +421,9 @@ defmodule Axonn.Umbrella.MixProject do
         # `CLAUDE.md`'s Project guidelines name the two skills by name below
         # the sync marker.
         #
-        # 017 T007. Identity and the membership audit trail.
-        #
-        # `ash_authentication` and `ash_events` went the same way first, for
-        # the same reason and 35,778 bytes of it, though both are live
-        # (`ash_events` in three Accounts resources). Paid twice, read once.
+        # `ash_authentication` and `ash_events` are left out for the same
+        # reason and about 36KB of it, though both are live (`ash_events` in
+        # three Accounts resources).
         #
         # `ash_authentication_phoenix` is absent for a different reason: it
         # ships no `usage-rules.md` (checked in `deps/` at 2.17.2), so naming
