@@ -41,15 +41,15 @@ defmodule Axonn.Umbrella.MixProject do
       {:usage_rules, "~> 1.0", only: [:dev]},
       # Required to run "mix format" on ~H/.heex files from the umbrella root
       {:phoenix_live_view, ">= 0.0.0"},
-      # Same reason, for Spark DSL files. `017` T001 switched `apps/axonn` to
+      # Same reason, for Spark DSL files. `apps/axonn` formats with
       # `Spark.Formatter`, which raises without `sourceror` -- and `mix precommit`
-      # declares `preferred_envs: [precommit: :test]`, where the root had none
-      # (`usage_rules` is `:dev` only; `igniter` lives in `apps/axonn`).
+      # declares `preferred_envs: [precommit: :test]`, where the root would have
+      # none (`usage_rules` is `:dev` only; `igniter` lives in `apps/axonn`).
       #
-      # ⚠️ It stayed hidden because plain `mix format` skips files its manifest
-      # already records, so a warm cache passes. Any edit to a Spark DSL file, or
-      # a fresh checkout, made `mix precommit` fail on `format` **before running a
-      # single test** -- measured 5/5, and not intermittent.
+      # ⚠️ A missing `sourceror` hides behind a warm cache: plain `mix format`
+      # skips files its manifest already records. Any edit to a Spark DSL file,
+      # or a fresh checkout, makes `mix precommit` fail on `format` **before
+      # running a single test**, every time.
       #
       # ⚠️ No `only:`, and it cannot have one: `rewrite` is a runtime dependency
       # of `apps/axonn` (materialization stages its file set with it) and
