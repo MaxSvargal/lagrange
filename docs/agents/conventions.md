@@ -101,18 +101,9 @@ it is not validated, not counted, and a MODIFIED delta naming it looks like a
 delta against a requirement that does not exist. Archive drops such a block
 silently, so the modification is lost with no error anywhere.
 
-⚠️ **MEASURED 2026-09-11: 33 requirements were in that state** — 20 in
-`openspec/specs/design/spec.md`, 13 in `openspec/specs/model-access/spec.md`,
-all of them Spec Kit ids carried across by the migration and never re-headed.
-Five in-flight MODIFIED blocks were pointing at them and reading as orphans.
-The prefix was added to all 33 by `drain-the-unarchived-backlog` task 3.4; no
-requirement text, id, or scenario changed, which is why it was done as a direct
-edit to the source of truth rather than through a change. Repairing a heading so
-the parser can see a requirement is **not** an amendment; changing what a
-requirement says still is, and still goes through archiving.
-
-Making them visible immediately surfaced three real defects in
-`remediate-architecture-review` that the parser had been unable to report.
+Repairing a heading so the parser can see a requirement is **not** an
+amendment; changing what a requirement says still is, and still goes through
+archiving.
 
 ## Change metadata
 
@@ -158,15 +149,10 @@ enforced by `.loop/run.sh`, not by this file.
   `studio-composer`, `studio-canvas`, `studio-editing`, `studio-application`
   and `studio-settings` (split by `split-the-studio-spec`, OPEN-031). They share
   the `studio/FR-NNN` namespace: the prefix names the namespace, not the
-  directory. Per Principle VIII that guarantee is the weaker one, carried by
+  directory; `mix openspec.id.next studio` mints the next one. Per Principle VIII that guarantee is the weaker one, carried by
   tests rather than by the DSL. It is also unreachable by the derived-region
   gate: `mix openspec.ash.sync` iterates `ash_domains` and derives each capability
-  name from a domain, so a domain-less capability is invisible to it. MEASURED
-  2026-09-10, the sync report names nine capabilities -- accounts, agents,
-  assets, design, metering, model-access, routing, sandbox, tenancy -- and
-  no `studio-*` sibling is among them. ⚠️ It said eight until `Axonn.Assets` was added to
-  `ash_domains` and this table was not, which is the drift the count is here to
-  make visible: the sync report is derived and this page is not. A prose-primary capability is graded by its scenarios alone.
+  name from a domain, so a domain-less capability is invisible to it. A prose-primary capability is graded by its scenarios alone.
 
   The eleventh is `deployment`, also domain-less: what a production install is
   and the steps it runs from the release. It is prose-primary for the same reason.
@@ -215,11 +201,17 @@ enforced by `.loop/run.sh`, not by this file.
   decision.
 - Reusable changes, validations, preparations, checks live in named modules.
 - Every public action carries a `description` — it is introspectable, so it is how
-  the DSL carries its own prose.
-- Globally unique values for identity attributes in tests; the suite runs
-  concurrently.
+  the DSL carries its own prose. `mix openspec.ash.sync` lists the public
+  actions missing one (inside a pawl run the runner does it for you). Write
+  it on the action, not as prose in the spec (Principle III). Never hand-edit
+  an `<!-- ash-derived:start -->` region: change the resource and re-sync.
 - Consult usage rules before using a dependency's API. Never assume framework
   behavior from memory — `mix usage_rules.search_docs` exists for this.
+- Touching a resource, action, policy, calculation, aggregate or migration:
+  load the `ash-framework` skill first. Touching LiveView, HEEx, components,
+  controllers or forms: load `phoenix-framework`. They hold the upstream usage
+  rules, kept out of `CLAUDE.md` because they cost ~16k tokens in every session.
+- HTTP goes through `Req`. Never add `:httpoison`, `:tesla` or `:httpc`.
 
 ## Web layer
 
@@ -243,6 +235,22 @@ only. The reasons are in
   at 3 lines or fewer. History and dated MEASURED blocks belong to the change
   that measured them.
 
+Styling and assets:
+
+- Style with the Spectrum 2 token roles in `assets/css/tokens/snapshot.css`: no
+  raw colours, no daisyUI classes, no `@apply`. `mix design.lint` enforces this
+  in `precommit`.
+- Tailwind v4 has no `tailwind.config.js`; keep the `@import`/`@source` lines at
+  the top of `assets/css/app.css`.
+- Only the `app.js` and `app.css` bundles exist. Import vendor code into them.
+  Page JavaScript is a colocated hook
+  (`<script :type={Phoenix.LiveView.ColocatedHook}>`), never a plain inline
+  `<script>`.
+- Use `<.icon name="hero-...">` and `<.input>` from `core_components.ex`. Passing
+  `class` to `<.input>` replaces its default classes, so style it fully.
+- `flash_group/1` lives in `AxonnWeb.Layouts`. Studio renders its own shell and
+  does not use `Layouts.app/1`.
+
 Gates:
 
 - `boundary` compiler: components call no `Axonn.*` at runtime and reference no
@@ -259,124 +267,9 @@ Gates:
 
 ## Testing
 
-Principle IX in one line: a test is evidence only when its expected result comes
-from somewhere other than the implementation it judges. Three consequences the
-`config.yaml` rules state and this section details.
-
-**Properties over examples.** No dependency work is needed — `stream_data`
-arrives transitively with `ash` in every app and is declared directly in
-`axonn_web` — so `use ExUnitProperties` is available wherever you are already
-writing tests. Behavior you can phrase as "for all
-X, Y holds" — normalization, ordering, idempotence, round-trips, quota
-arithmetic, hostname and slug handling — is a `property`, not a table of
-examples. An example table is satisfiable by an implementation that memorized the
-table; a generator is not. `apps/axonn/test/axonn/routing/hostname_normalization_test.exs`
-is the counter-case and says why in its own moduledoc: where the interesting
-inputs are a small hostile alphabet, a seeded loop beats a generator. Say that in
-the test when you choose it.
-
-**Fault injection is per change, not only per week.** Before a task is done,
-break the logic the task authored — invert a comparison, drop a guard, return
-the wrong branch — run the scoped test file, and confirm it goes red. Restore,
-and record in `tasks.md` what you broke and which test caught it. A mutant that
-survives means the suite is asserting your implementation rather than the
-requirement, and the fix is a better oracle, not more coverage. The weekly
-mechanical sweep in the table below stays what it is: a trend on the whole
-suite, off the critical path. Both now have a tool. `mix mutants.check` fails
-`mix verify` when a behavior-changing task is ticked with no record, and
-`mix mutants.sweep` measures the suite independently of anyone claiming it
-works. Read what the first one catches precisely: a missing *record*, not a
-missing injection. No parser can tell those apart, which is the whole reason
-the sweep exists beside it.
-
-**The record grammar.** The injection happens in a working tree nobody keeps, so
-the record in `tasks.md` is the only trace it left, and it has a fixed shape a
-parser reads rather than prose a reader judges. Two lines, indented under the
-task they belong to, written when the box is ticked:
-
-```
-- [x] 3.2 Reject a hostname label longer than 63 characters
-  Fault-injection: apps/axonn/lib/axonn/routing/hostname.ex -- flipped `<=` to `<` in label_ok?/1
-  Caught-by: apps/axonn/test/axonn/routing/hostname_test.exs:41 -- "rejects a 64-character label"
-```
-
-`Fault-injection:` names a path in the tree and, after ` -- `, the edit you made
-to it — the mutant, specific enough that a reader could reproduce it. `Caught-by:`
-names the test file, optionally `:line`, and after ` -- ` the test's name. Both
-keys are hyphenated so the key itself holds no space, and both use ` -- ` rather
-than a colon as the separator: the one-line form of this grammar also lives in
-`openspec/config.yaml`'s `rules.tasks`, and a plain YAML scalar cannot contain
-`": "` — a lesson this repo learned by breaking the file on 2026-09-03.
-
-Record the fault that the test actually caught. If the first mutant you tried
-survived, that is the finding, not a false start: fix the oracle, then record the
-fault against the strengthened test. A record for a mutant no test ever ran
-against is the ritual this grammar is most exposed to, and the sweep is what
-independently checks it.
-
-**Behavior-changing is the default; the marker is an opt-out.** A task that
-needs no record says so, with a reason, anywhere in its own block:
-
-```
-- [x] 2.1 Define the record grammar in one place and point at it from the
-  other {no-behavior: prose and one config rule; no logic to inject a fault into}
-```
-
-`mix mutants.check` reads that marker and nothing else about intent. The
-direction is the whole decision, so it is worth stating why: an opt-IN marker
-(`{behavior}` on the tasks that change behavior) is forgettable **in silence** —
-forget it and the task needs no record, which is exactly the hole the gate
-exists to close. Forgetting an opt-out costs a red gate instead. The reason is
-mandatory, and an empty one is its own finding, so the opt-out cannot decay into
-a reflex suffix.
-
-Three alternatives were rejected:
-
-- *Infer it from the diff.* `mix mutants.check` reads `tasks.md` and nothing
-  else — no git, no compilation — because a gate on the critical path that
-  shells out to git is a gate that behaves differently in a worktree, in CI and
-  in a fresh clone. A diff also answers the wrong question: touching `lib/` is
-  not the same as changing behavior, and a config edit can change plenty.
-- *A flag on the `## N.` section heading.* Cheaper to write and too coarse to be
-  true: a section that mixes a doc task with an implementation task gets the
-  wrong answer for half of it. It is also invisible at the line where the tick
-  happens, which is the moment the author is deciding.
-- *A separate file listing the behavior-changing task ids.* A second source of
-  truth for something `tasks.md` already states, and it drifts the first time
-  someone renumbers.
-
-⚠️ Note the direction inverts what task 2.3 of `prove-the-suite-catches-faults`
-literally asked to verify — that clause was drafted assuming an opt-in marker,
-which its own instruction ("a marker an author cannot forget silently") rules
-out. The instruction won.
-
-**Browser tests assert business process, not appearance.** The suite in
-`apps/axonn_web/test/axonn_web/browser/` runs `phoenix_test_playwright` against
-the real product. What it asserts is the journey a user actually runs — sign in,
-create the organization, send the brief, watch the frame arrive, edit the element
-— stated as acts and the state the product must claim after each act. What it
-must not assert is a picture. Golden screenshots and pixel diffs were ruled out
-by the `studio-surface-system` proposal and stay ruled out: they go red on a font
-rendering shift and stay green on a flow that no longer works, so they cost
-attention where there is no defect and spend none where there is.
-
-⚠️ The replacement WAS conformance against a published value — the token
-snapshot, a computed style, measured geometry, a WCAG threshold — and a suite of
-modules read rendered appearance that way. That whole class has been withdrawn:
-a browser test here now asserts what the system DOES (state, data flow, keyboard
-operability, focus order, ARIA exposure, persistence, streaming, timing) and
-never how it is drawn. A rendered-appearance question belongs in `mix
-design.lint` and in the source of the tokens, not in a test that measures a
-pixel.
-
-**Flake is a defect in the test.** A browser test that fails intermittently is
-not a slow machine, it is a missing predicate. Wait on the state the product will
-be in, never on a sleep, a retry-to-green or a raised timeout — those convert a
-real signal into a slower green. Where the predicate genuinely cannot be stated,
-delete the assertion and say so, rather than leaving a test the team learns to
-re-run. `apps/axonn_web/test/axonn_web/browser/agent_chat_preview_journey_test.exs`
-and `apps/axonn/test/axonn/design/variant_selectability_test.exs` carry the
-worked examples in their moduledocs.
+Moved to [`testing.md`](testing.md), "What makes a test evidence": Principle IX,
+properties over examples, fault injection and its record grammar, the
+no-behavior marker, browser journeys, flake.
 
 ## Gates
 
@@ -392,3 +285,18 @@ worked examples in their moduledocs.
 
 Compiler warnings are failures. An unexpected migration is a specification
 violation, not a routine regeneration.
+
+## Measurements
+
+The counts and incidents behind the rules above, kept apart so that a reader
+who wants the rule reads the rule first.
+
+### Unheaded requirements ("A requirement's heading is `### Requirement: `")
+
+⚠️ **MEASURED 2026-09-11: 33 requirements were in that state** — 20 in `openspec/specs/design/spec.md`, 13 in `openspec/specs/model-access/spec.md`, all of them Spec Kit ids carried across by the migration and never re-headed. Five in-flight MODIFIED blocks were pointing at them and reading as orphans. The prefix was added to all 33 by `drain-the-unarchived-backlog` task 3.4; no requirement text, id, or scenario changed, which is why it was done as a direct edit to the source of truth rather than through a change.
+
+Making them visible immediately surfaced three real defects in `remediate-architecture-review` that the parser had been unable to report.
+
+### The sync report cannot see a domain-less capability ("Naming")
+
+MEASURED 2026-09-10, the sync report names nine capabilities -- accounts, agents, assets, design, metering, model-access, routing, sandbox, tenancy -- and no `studio-*` sibling is among them. ⚠️ It said eight until `Axonn.Assets` was added to `ash_domains` and this table was not, which is the drift the count is here to make visible: the sync report is derived and this page is not.

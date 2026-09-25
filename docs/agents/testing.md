@@ -18,6 +18,11 @@ Everything below was written down because it was paid for once.
 | about to push to `main` | `mix prepush` | the `precommit` checks plus both apps' suites, run side by side, less `machine_global:true` |
 | touching the sandbox or generation | `mix test --only machine_global:true` | ~250s, needs Docker |
 
+Do not run all tests while you iterate: the suite is too long. Run only your
+own, and let the git hooks run the rest at the end of the work. Before a
+commit, run `mix test --exclude machine_global:true` in the app you changed
+(about 2 minutes for `apps/axonn`, 3 for `apps/axonn_web`).
+
 `.githooks/pre-push` runs `prepush` **only for a push whose destination is
 `refs/heads/main`** (or `master`); every other destination gets `precommit`, so
 a push that would not compile is still refused while a feature branch is not
@@ -47,20 +52,12 @@ modules that have nothing to do with the change -- eight `OrganizationSettings*`
 failures that day, 25/25 alone. Web suites in different checkouts, or in
 different partitions of one, get different ports and do not collide.
 
-`apps/axonn` and `apps/axonn_web` run in parallel with each other. MEASURED
-2026-09-17: 4036/4036 (294s) and 1682/1682 (354s) side by side, about six
-minutes against eleven serial. `mix prepush` does this for you as of
-2026-09-18 -- its suite step is `test_side_by_side/1` in the umbrella
-`mix.exs`, one `mix test` per app, each writing to its own log so the two
-progress streams do not interleave into an unreadable transcript.
+`apps/axonn` and `apps/axonn_web` run in parallel with each other.
 
 ⚠️ **A worktree needs its own `_build`, not a symlink to the main checkout's.**
 Mix's build lock is keyed on the MD5 of the build path *string*, symlinks
 unresolved, so checkouts sharing one physical `_build` each hold a different
-lock and write the same beams. MEASURED 2026-09-17: another checkout's
-recompile rewrote all 514 `axonn` beams in the middle of a run, which failed 5
-tests with `{:error, :beam_lib, {:file_error, ..., :enoent}}`; the same run on
-a cloned `_build` was green. Clone it: `mkdir _build && cp -Rc
+lock and write the same beams. Clone it: `mkdir _build && cp -Rc
 <main>/_build/test _build/test` is copy-on-write on APFS (about a second,
 almost no disk). A symlinked `_build` also serves the main checkout's `priv`,
 so asset and browser tests see its JS instead of yours.
@@ -103,15 +100,6 @@ redesigning into an unusable page, and `:a11y` had `test_helper.exs` saying "CI
 must run that" beside nothing that did. Adding a tier means adding its row here
 and the job that fills it, in the same change.
 
-⚠️ `:screenshot_only` used to hold the last row, at "nowhere, deliberately —
-it asserts nothing". The exemption did not survive its own Modules column: that
-column said 1 and the true count was 0, because the tag named no module at all
-once `220b1c93` deleted the appearance matrix. A tier with a switch and no tests
-is the same thing this section refuses, reached from the other side, so it was
-retired rather than exempted (`retire-the-screenshot-only-tier`). Screenshots
-taken by tests that DO assert are not tiered: they go where
-`AxonnWeb.TestSupport.ChangeArtifacts` sends them.
-
 ⚠️ `:soak` is the ONE row where "Needs" is not a fact about the host, and it
 is listed under the same rules rather than beside them because the rules are
 what keep it honest. Every other tier answers *can this machine do it at all*;
@@ -121,21 +109,9 @@ member is `AxonnWeb.Browser.StudioPreviewCanvasTest`'s two 36-stream cases
 
 **The tag is earned by a workload with no shorter equivalent, not by slowness.**
 A slow test that can make the same claim faster gets made faster; moving it here
-instead is a discount, and the next slow test takes the discount too. ⚠️ The
-worked example is a test that did NOT earn it. MEASURED 2026-09-11,
-`Axonn.Storage.Workspace.RepositoryGrowthTest` was 68.7s of a 360.5s
-`apps/axonn` run — 19% of the suite in one test — priming a thousand checkpoint
-commits against a total disk bound, and tagging it looked obvious because its
-own docstring refused to measure 250 and report on 1000. Measuring what git
-actually did was what settled it: four loose objects and 16.23 KiB per
-checkpoint, dead linear, and zero packs at any sample, because a thousand
-checkpoints write 4000 loose objects against `gc.auto`'s default threshold of
-6700. The total was the per-commit rate times the count and nothing else. The
-module now reads that rate twice — an early window and a late one with a gap
-between — which asserts what the total was only a proxy for (a checkpoint cost
-that grows with the history behind it) and costs 10.3s. **Before reaching for
-this tag, measure what the long run is actually buying; a constant does not need
-a marathon to state it.**
+instead is a discount, and the next slow test takes the discount too.
+**Before reaching for this tag, measure what the long run is actually buying; a
+constant does not need a marathon to state it.**
 
 ⚠️ The canvas pair goes to `ci.yml`'s web job, not to a nightly, so a pull
 request still gates on it: it is tiered because it is load-*sensitive* — and a
@@ -162,18 +138,6 @@ driver comes from `npm ci` against `package-lock.json`; the browser comes from
 `PLAYWRIGHT_BROWSERS_PATH` points), and `playwright-core/browsers.json` is the
 only place that says which revision of the second the first was built against.
 They are pinned in different files, by different commands, at different times.
-
-MEASURED 2026-09-15, during `move-onto-elixir-1-20`: bumping the npm pin to
-`playwright 1.63.0` moved the required Chromium to revision `1243` while this
-machine's registry held `1228` and `1234`. The driver-only probe passed, the
-browser suite ran, and what the operator was shown was
-`AxonnWeb.Browser.StudioInspectionElementTest` failing a product assertion about
-canvas pan and zoom (`016-FR-066`) — a day spent instrumenting a viewport that
-was never wrong, because the only honest diagnosis, `Executable doesn't exist at
-.../chromium_headless_shell-1243/...`, was two layers below the failure being
-reported. Note the spelling: `browsers.json` says `chromium-headless-shell` and
-the registry directory is `chromium_headless_shell-1243`, and headless Chromium
-is a different download from headed Chromium, not a flag on it.
 
 Both halves are closed now (`install-the-browser-the-driver-asks-for`).
 `mix assets.setup` runs `npx playwright install chromium --only-shell` after
@@ -214,9 +178,10 @@ Five rules, each from a run that died:
   both.
 
 ⚠️ Export a credential (`export CLAUDE_CODE_OAUTH_TOKEN=...`), never inline on
-the command line. An inline assignment is part of the command string, `sh` is
-run with that whole string as argv, and argv is world-readable — `ps -Ao args=`
-prints it to any process on the host. An operator's full OAuth token reached a
+the command line. `CLAUDE_CODE_OAUTH_TOKEN` is the only name the platform
+reads; `ANTHROPIC_API_KEY` is deliberately not one. An inline assignment is
+part of the command string, `sh` is run with that whole string as argv, and
+argv is world-readable — `ps -Ao args=` prints it to any process on the host. An operator's full OAuth token reached a
 session transcript exactly that way.
 
 ## Tracing is a switch, not a tier
@@ -261,17 +226,110 @@ criterion, which is stated in full in `data_case.ex` and summarised here:
   is a `Process.sleep/1` *outside* the connection, so every claimant reads before
   any writes however many connections there are.
 
-MEASURED 2026-09-03: 107 modules carried the tag; 85 contained no `Task`,
-`spawn` or `Sandbox.allow` anywhere in the file. 104 were removed.
-
-The cost of a `:real_schemas` test is the test, not the harness, so do not
-optimise the harness. MEASURED at the same time: provisioning a tenant is 18ms,
-`CREATE SCHEMA` 1ms, the whole per-test sweep 20ms -- 10.4s across 509 sweeps,
-9% of the run. `synchronous_commit = off` on the test database changed nothing
-(118.8s to 119.8s), and pooling tenant schemas would recover about 9s of 116s.
-
 Because the suite runs concurrently, identity attributes in tests need globally
 unique values — not `"test@example.com"`.
+
+## What makes a test evidence
+
+Principle IX in one line: a test is evidence only when its expected result comes
+from somewhere other than the implementation it judges. Three consequences the
+`config.yaml` rules state and this section details.
+
+**Properties over examples.** No dependency work is needed — `stream_data`
+arrives transitively with `ash` in every app and is declared directly in
+`axonn_web` — so `use ExUnitProperties` is available wherever you are already
+writing tests. Behavior you can phrase as "for all
+X, Y holds" — normalization, ordering, idempotence, round-trips, quota
+arithmetic, hostname and slug handling — is a `property`, not a table of
+examples. An example table is satisfiable by an implementation that memorized the
+table; a generator is not. `apps/axonn/test/axonn/routing/hostname_normalization_test.exs`
+is the counter-case and says why in its own moduledoc: where the interesting
+inputs are a small hostile alphabet, a seeded loop beats a generator. Say that in
+the test when you choose it.
+
+**Fault injection is per change, not only per week.** Before a task is done,
+break the logic the task authored — invert a comparison, drop a guard, return
+the wrong branch — run the scoped test file, and confirm it goes red. Restore,
+and record in `tasks.md` what you broke and which test caught it. A mutant that
+survives means the suite is asserting your implementation rather than the
+requirement, and the fix is a better oracle, not more coverage. The weekly
+mechanical sweep in `conventions.md`'s gate-tier table stays what it is: a
+trend on the whole suite, off the critical path. Both now have a tool.
+`mix mutants.check` fails `mix verify` when a behavior-changing task is ticked with no record, and
+`mix mutants.sweep` measures the suite independently of anyone claiming it
+works. Read what the first one catches precisely: a missing *record*, not a
+missing injection. No parser can tell those apart, which is the whole reason
+the sweep exists beside it.
+
+**The record grammar.** The injection happens in a working tree nobody keeps, so
+the record in `tasks.md` is the only trace it left, and it has a fixed shape a
+parser reads rather than prose a reader judges. Two lines, indented under the
+task they belong to, written when the box is ticked:
+
+```
+- [x] 3.2 Reject a hostname label longer than 63 characters
+  Fault-injection: apps/axonn/lib/axonn/routing/hostname.ex -- flipped `<=` to `<` in label_ok?/1
+  Caught-by: apps/axonn/test/axonn/routing/hostname_test.exs:41 -- "rejects a 64-character label"
+```
+
+`Fault-injection:` names a path in the tree and, after ` -- `, the edit you made
+to it — the mutant, specific enough that a reader could reproduce it. `Caught-by:`
+names the test file, optionally `:line`, and after ` -- ` the test's name. Both
+keys are hyphenated so the key itself holds no space, and both use ` -- ` rather
+than a colon as the separator: the one-line form of this grammar also lives in
+`openspec/config.yaml`'s `rules.tasks`, and a plain YAML scalar cannot contain
+`": "` — a lesson this repo learned by breaking the file on 2026-09-03.
+
+Record the fault that the test actually caught. If the first mutant you tried
+survived, that is the finding, not a false start: fix the oracle, then record the
+fault against the strengthened test. A record for a mutant no test ever ran
+against is the ritual this grammar is most exposed to, and the sweep is what
+independently checks it.
+
+**Behavior-changing is the default; the marker is an opt-out.** A task that
+needs no record says so, with a reason, anywhere in its own block:
+
+```
+- [x] 2.1 Define the record grammar in one place and point at it from the
+  other {no-behavior: prose and one config rule; no logic to inject a fault into}
+```
+
+`mix mutants.check` reads that marker and nothing else about intent. The
+direction is the whole decision, so it is worth stating why: an opt-IN marker
+(`{behavior}` on the tasks that change behavior) is forgettable **in silence** —
+forget it and the task needs no record, which is exactly the hole the gate
+exists to close. Forgetting an opt-out costs a red gate instead. The reason is
+mandatory, and an empty one is its own finding, so the opt-out cannot decay into
+a reflex suffix. The alternatives it was chosen over are under
+Measurements, at the end of this page.
+
+**Browser tests assert business process, not appearance.** The suite in
+`apps/axonn_web/test/axonn_web/browser/` runs `phoenix_test_playwright` against
+the real product. What it asserts is the journey a user actually runs — sign in,
+create the organization, send the brief, watch the frame arrive, edit the element
+— stated as acts and the state the product must claim after each act. What it
+must not assert is a picture. Golden screenshots and pixel diffs were ruled out
+by the `studio-surface-system` proposal and stay ruled out: they go red on a font
+rendering shift and stay green on a flow that no longer works, so they cost
+attention where there is no defect and spend none where there is.
+
+⚠️ The replacement WAS conformance against a published value — the token
+snapshot, a computed style, measured geometry, a WCAG threshold — and a suite of
+modules read rendered appearance that way. That whole class has been withdrawn:
+a browser test here now asserts what the system DOES (state, data flow, keyboard
+operability, focus order, ARIA exposure, persistence, streaming, timing) and
+never how it is drawn. A rendered-appearance question belongs in `mix
+design.lint` and in the source of the tokens, not in a test that measures a
+pixel.
+
+**Flake is a defect in the test.** A browser test that fails intermittently is
+not a slow machine, it is a missing predicate. Wait on the state the product will
+be in, never on a sleep, a retry-to-green or a raised timeout — those convert a
+real signal into a slower green. Where the predicate genuinely cannot be stated,
+delete the assertion and say so, rather than leaving a test the team learns to
+re-run. `apps/axonn_web/test/axonn_web/browser/agent_chat_preview_journey_test.exs`
+and `apps/axonn/test/axonn/design/variant_selectability_test.exs` carry the
+worked examples in their moduledocs.
 
 ## A guard is only a guard once you have watched it fail
 
@@ -298,9 +356,7 @@ Green proves nothing. Before you keep a test that exists to catch something:
 `on_exit` covers every ending ExUnit controls and none of the endings a
 developer produces. `System.cmd/3` runs `docker` as a client of a daemon that
 outlives it, so a beam killed at the shell leaves the container: `on_exit` is
-not skipped so much as never reached. MEASURED: four sandbox containers up 18-19
-hours, and 177 dangling Postgres volumes at 11.40 GB, because
-`container_delete/2` is `docker rm`, not `docker rm -v`.
+not skipped so much as never reached.
 
 So anything a test creates outside the transaction needs a **sweep at suite
 start** as well as an `on_exit` — and the sweep has two rules:
@@ -470,3 +526,58 @@ will.**
   rather than spending anything. To run the tier on purpose, export
   `CLAUDE_CODE_OAUTH_TOKEN` and use `AXONN_INTEGRATION_CLI=1 mix test --only
   integration_cli`.
+
+## Measurements
+
+The runs and incidents behind the rules above, kept apart so that a reader who
+wants the rule reads the rule first. Each names the section it backs.
+
+### Both apps side by side ("Pick the run, not the suite")
+
+MEASURED 2026-09-17: 4036/4036 (294s) and 1682/1682 (354s) side by side, about six minutes against eleven serial. `mix prepush` does this for you as of 2026-09-18 -- its suite step is `test_side_by_side/1` in the umbrella `mix.exs`, one `mix test` per app, each writing to its own log so the two progress streams do not interleave into an unreadable transcript.
+
+### A shared `_build` ("Pick the run, not the suite")
+
+MEASURED 2026-09-17: another checkout's recompile rewrote all 514 `axonn` beams in the middle of a run, which failed 5 tests with `{:error, :beam_lib, {:file_error, ..., :enoent}}`; the same run on a cloned `_build` was green.
+
+### The retired `:screenshot_only` tier ("Tiers")
+
+⚠️ `:screenshot_only` used to hold the last row, at "nowhere, deliberately — it asserts nothing". The exemption did not survive its own Modules column: that column said 1 and the true count was 0, because the tag named no module at all once `220b1c93` deleted the appearance matrix. A tier with a switch and no tests is the same thing this section refuses, reached from the other side, so it was retired rather than exempted (`retire-the-screenshot-only-tier`). Screenshots taken by tests that DO assert are not tiered: they go where `AxonnWeb.TestSupport.ChangeArtifacts` sends them.
+
+### A test that did not earn `:soak` ("Tiers")
+
+⚠️ The worked example is a test that did NOT earn it. MEASURED 2026-09-11, `Axonn.Storage.Workspace.RepositoryGrowthTest` was 68.7s of a 360.5s `apps/axonn` run — 19% of the suite in one test — priming a thousand checkpoint commits against a total disk bound, and tagging it looked obvious because its own docstring refused to measure 250 and report on 1000. Measuring what git actually did was what settled it: four loose objects and 16.23 KiB per checkpoint, dead linear, and zero packs at any sample, because a thousand checkpoints write 4000 loose objects against `gc.auto`'s default threshold of 6700. The total was the per-commit rate times the count and nothing else. The module now reads that rate twice — an early window and a late one with a gap between — which asserts what the total was only a proxy for (a checkpoint cost that grows with the history behind it) and costs 10.3s.
+
+### The browser the driver asked for ("Tiers")
+
+MEASURED 2026-09-15, during `move-onto-elixir-1-20`: bumping the npm pin to `playwright 1.63.0` moved the required Chromium to revision `1243` while this machine's registry held `1228` and `1234`. The driver-only probe passed, the browser suite ran, and what the operator was shown was `AxonnWeb.Browser.StudioInspectionElementTest` failing a product assertion about canvas pan and zoom (`016-FR-066`) — a day spent instrumenting a viewport that was never wrong, because the only honest diagnosis, `Executable doesn't exist at .../chromium_headless_shell-1243/...`, was two layers below the failure being reported. Note the spelling: `browsers.json` says `chromium-headless-shell` and the registry directory is `chromium_headless_shell-1243`, and headless Chromium is a different download from headed Chromium, not a flag on it.
+
+### The `:real_schemas` sweep ("`async:` and the sandbox")
+
+MEASURED 2026-09-03: 107 modules carried the tag; 85 contained no `Task`, `spawn` or `Sandbox.allow` anywhere in the file. 104 were removed. The cost of a `:real_schemas` test is the test, not the harness, so do not optimise the harness. MEASURED at the same time: provisioning a tenant is 18ms, `CREATE SCHEMA` 1ms, the whole per-test sweep 20ms -- 10.4s across 509 sweeps, 9% of the run. `synchronous_commit = off` on the test database changed nothing (118.8s to 119.8s), and pooling tenant schemas would recover about 9s of 116s.
+
+### Leaked containers and volumes ("Clean up what escapes the transaction")
+
+MEASURED: four sandbox containers up 18-19 hours, and 177 dangling Postgres volumes at 11.40 GB, because `container_delete/2` is `docker rm`, not `docker rm -v`.
+
+### Why the no-behavior marker is an opt-out ("What makes a test evidence")
+
+Three alternatives were rejected:
+
+- *Infer it from the diff.* `mix mutants.check` reads `tasks.md` and nothing
+  else — no git, no compilation — because a gate on the critical path that
+  shells out to git is a gate that behaves differently in a worktree, in CI and
+  in a fresh clone. A diff also answers the wrong question: touching `lib/` is
+  not the same as changing behavior, and a config edit can change plenty.
+- *A flag on the `## N.` section heading.* Cheaper to write and too coarse to be
+  true: a section that mixes a doc task with an implementation task gets the
+  wrong answer for half of it. It is also invisible at the line where the tick
+  happens, which is the moment the author is deciding.
+- *A separate file listing the behavior-changing task ids.* A second source of
+  truth for something `tasks.md` already states, and it drifts the first time
+  someone renumbers.
+
+⚠️ Note the direction inverts what task 2.3 of `prove-the-suite-catches-faults`
+literally asked to verify — that clause was drafted assuming an opt-in marker,
+which its own instruction ("a marker an author cannot forget silently") rules
+out. The instruction won.

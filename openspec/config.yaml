@@ -183,7 +183,7 @@ rules:
       `Fault-injection: <path> -- <the edit you made>` then
       `Caught-by: <test path>[:line] -- <test name>`. The injection happens in a
       tree nobody keeps; this record is the only trace it left. Long form and a
-      worked example are in docs/agents/conventions.md."
+      worked example are in docs/agents/testing.md."
 
 operations:
   apply:

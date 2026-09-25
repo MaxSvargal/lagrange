@@ -29,7 +29,8 @@ load-bearing decisions. Point at them rather than restating them.
 ## Do not create parallel structures
 
 There is no `CONTEXT.md`, no `CONTEXT-MAP.md`, and no `docs/adr/` in this repo, and none
-should be created. Where a skill reaches for one:
+should be created; `.claude/hooks/guard-forbidden-docs.py` refuses the write.
+Where a skill reaches for one:
 
 | Skill reaches for | Write to instead                        |
 | ----------------- | --------------------------------------- |

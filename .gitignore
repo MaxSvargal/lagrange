@@ -45,6 +45,9 @@ __pycache__/
 # The rule stays for the ledgers an operator already has on disk.
 .loop/runs/
 .loop/control/
+# `.claude/hooks/inject-change-context.sh` memoises its verify answer here,
+# keyed by change, HEAD and working tree.
+.loop/cache/
 
 # pawl's own `test/loop_body_test.sh` builds this worktree per case and removes
 # it in its EXIT trap. An interrupted sweep leaves it behind, and an untracked worktree
