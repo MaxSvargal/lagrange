@@ -10,7 +10,7 @@
 # a reviewer sees which edges moved. Regenerating it to make a red test
 # green is the failure `enforce-the-domain-graph` exists to catch.
 #
-# 380 references over 48 edges, 12 mutually-referencing pairs.
+# 382 references over 48 edges, 12 mutually-referencing pairs.
 Accounts	Agents	1
 Accounts	Sandbox	4
 Accounts	Tenancy	12
@@ -41,7 +41,7 @@ Routing	Sandbox	6
 Routing	Tenancy	2
 Sandbox	Accounts	1
 Sandbox	Design	6
-Sandbox	Routing	10
+Sandbox	Routing	12
 Sandbox	Storage	7
 Sandbox	Studio	6
 Sandbox	Tenancy	1
