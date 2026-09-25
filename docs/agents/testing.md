@@ -12,7 +12,7 @@ Everything below was written down because it was paid for once.
 
 | While you are | Run | Costs |
 | --- | --- | --- |
-| iterating on one module | `mix test path/to/thing_test.exs` | seconds |
+| iterating on one module | `mix test path/to/thing_test.exs` | 4.37s in `apps/axonn` on a reused server, MEASURED 2026-09-26 |
 | iterating inside one app | `mix test --exclude machine_global:true` from that app | 109.0s / 2192 tests in `apps/axonn`, MEASURED 2026-09-03 |
 | about to commit | `mix precommit` | compile, unused deps, format, frozen corpus, `design.lint`, `lint.comments`, `openspec.ash.sync --check` |
 | about to push to `main` | `mix prepush` | the `precommit` checks plus both apps' suites, run side by side, less `machine_global:true` |
@@ -30,9 +30,25 @@ taxed with the umbrella suite. `mix setup` installs the hook. Nothing runs the
 suite at commit time or on a merge — `commit-msg` is the only commit-time hook
 and it checks the message. *(Changed 2026-09-09; it used to run on every push.)*
 
-**Concurrent runs do not collide.** `mix test` goes through
-`mix axonn.test.container`, which gives every invocation its own PostgreSQL
-container, so two worktrees testing at once are independent. ⚠️ Setting
+**Scoped runs reuse a server; full runs get a fresh one.** A run with at
+least one path and no `--only machine_global:true` is *scoped*: it reuses one
+PostgreSQL container per worktree, labelled with the worktree and a digest of
+the migrations, and provisions it only when a migration is missing. Anything
+else -- no paths, `--only machine_global:true`, or `mix prepush`, which sets
+`AXONN_TEST_FRESH_DB=1` -- is *full* and gets a container of its own, removed
+when the run ends. `run_mode/2` in
+`apps/axonn/test/mix_tasks/axonn.test.container.ex` is the rule. Changing a
+migration starts a new reused server and removes the old one.
+`mix axonn.test.db --status` shows the worktree's server and
+`mix axonn.test.db --stop` removes it; every run also removes servers whose
+worktree directory is gone.
+
+**Concurrent runs do not collide.** A scoped run holds
+`_build/test/axonn_test_db.lock` while it uses the reused server. A second
+scoped run in the same worktree does not wait: it prints that the lock is held
+and takes a fresh container, as a full run does. A lock left by a dead run is
+retaken. So two runs never share a database, and two worktrees testing at once
+are independent. ⚠️ Setting
 `AXONN_DB_HOST` — to any value — opts out of that and points the run at one
 named server, where two runs share a database and `Axonn.DataCase`'s
 `:real_schemas` sweep truncates the other's tables. That is what made "agents
