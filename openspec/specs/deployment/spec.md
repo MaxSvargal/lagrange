@@ -174,3 +174,21 @@ different answer than this one.
 
 - **WHEN** a built release is inspected
 - **THEN** it contains no file that creates an account
+
+### Requirement: `deployment/FR-027` — the production host carries a browser that starts inside a sandbox
+
+A production host registers only the Beam mechanism and runs no Docker, so the designer's render (`design/FR-214`) and the template recorder (`design/FR-204`) SHALL run there in a Beam sandbox over a browser the provisioner installs: the Playwright client the recorder image pins, and its headless Chromium, with the system libraries it needs under `/usr`. The provisioner SHALL install it only after Chromium has started and taken a screenshot under the confinement a Beam sandbox has (the runtime read-only, no network, no `/tmp`), and SHALL name it to the release only once it has. A release on such a host SHALL run the scripts it was built with, from the run's own directory, never scripts left on the host.
+
+#### Scenario: a browser that does not start confined is never handed to the release {#deployment/FR-027/S1}
+
+- **WHEN** the provisioner installs the browser
+- **THEN** it starts Chromium under bwrap with the runtime bound read-only, no network namespace interface and no `/tmp`, before the install replaces the current one
+- **AND** a failed start leaves the current browser in place and fails the module
+- **AND** the release environment names the browser only when its stamp exists
+
+#### Scenario: a release on a browser host renders in a Beam sandbox with its own scripts {#deployment/FR-027/S2}
+
+- **WHEN** the release runs with `AXONN_BROWSER_ROOT` set and opens a render
+- **THEN** it provisions a Beam sandbox, not a Docker one
+- **AND** the run's directory holds this release's `render.mjs` and `record.mjs`, a link to the root's client, and a writable temporary directory
+- **AND** the command names the root's Chromium and that temporary directory

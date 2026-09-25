@@ -904,6 +904,37 @@ ran next.
 - **AND** every path it grants outside the child's own storage is a toolchain
   directory admitted by this requirement
 
+### Requirement: `model-access/FR-023` — the reset keeps the conversation, and nothing else the child wrote
+
+The per-tenant home a delegated child is launched with is emptied before every
+launch, so that no file one child writes configures a later invocation. **That
+reset MUST preserve the harness's own session transcripts, and MUST preserve
+nothing else the child left behind.**
+
+A transcript is the conversation itself: it is what the harness reads when it is
+asked to resume a session, and it is the only copy. Deleting it and then asking
+the harness to resume that session asks for a conversation the platform removed
+milliseconds earlier. The refusal that comes back is a failed invocation with no
+assistant text, which reaches the person as the agent failing to finish its
+step — so a platform that deletes it has no continuations at all, whatever its
+rows and its command lines say.
+
+Evidence: [2026-09-26-resume-the-session-the-harness-named](../../changes/archive/2026-09-26-resume-the-session-the-harness-named/specs/model-access/spec.md).
+
+A transcript is not configuration, which is what makes this carve-out narrow
+rather than a hole: it is the child's own words replayed to the child that
+continues them, and nothing resumes a session the harness did not announce for
+the stage being continued. Configuration a child writes — settings, hooks,
+stored credentials, remembered memories — MUST still be discarded, including
+files a child places alongside a transcript.
+
+#### Scenario: a continuation finds the conversation it was told to resume {#model-access/FR-023/S1}
+
+- **WHEN** a child is launched for a tenant whose previous invocation left a
+  session transcript in that tenant's home
+- **THEN** the transcript is still there when the child starts, and a file the
+  previous child wrote beside it is not
+
 ## Where the reasoning lives
 
 | Question | Read |

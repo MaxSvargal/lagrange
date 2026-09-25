@@ -827,6 +827,49 @@ A platform role SHALL be read from the user's stored row whenever an action chec
 - **WHEN** a signed-in curator's role is revoked and they then load another page
 - **THEN** their avatar has no Admin badge (`studio/FR-241`), and their session is still signed in
 
+### Requirement: `accounts/FR-010` — a person has a language
+
+A person MUST have a language, and the product MUST know it before they have
+typed anything.
+
+It MUST be defaulted from what the browser asked for on first contact, and MUST
+be changeable explicitly by the person. An explicit choice MUST outrank the
+browser's request from then on, including on a later visit from a browser
+asking for something else — a person who chose a language chose it, and a
+header is a preference someone else's software expressed on their behalf.
+
+The set of languages MUST be closed. A request for a language the product does
+not have MUST resolve to one it does, rather than producing a screen where some
+sentences are translated and the rest are not.
+
+The language belongs to the person, not to an organization, a workspace or a
+conversation. A person who is a member of several organizations reads one
+language across all of them.
+
+#### Scenario: the browser's request is the default {#accounts/FR-010/S1}
+
+- **WHEN** a person is first seen and the browser asks for a supported language
+- **THEN** that becomes their language
+- **AND** nothing asked them to choose
+
+#### Scenario: a choice outranks the header {#accounts/FR-010/S2}
+
+- **WHEN** a person chooses a language explicitly
+- **THEN** it is their language from then on
+- **AND** a later request whose browser asks for a different language does not
+change it
+
+#### Scenario: the language survives the session {#accounts/FR-010/S3}
+
+- **WHEN** a person returns after their session has ended
+- **THEN** they are still reading the language they were reading before
+
+#### Scenario: an unsupported language is decided, not discovered {#accounts/FR-010/S4}
+
+- **WHEN** a browser asks for a language the product does not have
+- **THEN** the person is given a supported language
+- **AND** no screen mixes a translated sentence with an untranslated one
+
 ## Declared contract
 
 Generated from the Ash DSL. Never hand-edited — change the resource and run
