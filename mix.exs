@@ -399,12 +399,18 @@ defmodule Axonn.Umbrella.MixProject do
       # serialise and the two runs then diverge. ⚠️ That lock is keyed on the
       # path STRING, so worktrees symlinking one `_build` never exclude each
       # other -- give a worktree its own, cloned with `cp -Rc`.
+      #
+      # Sobelow runs here and not on commit (operator, 2026-09-25): a
+      # commit-time scan held every commit on one pre-existing finding. It
+      # fails on medium confidence or above; a reviewed false positive carries
+      # `# sobelow_skip [...]` at its function, which `--skip` honours.
       prepush: [
         "compile --warnings-as-errors",
         "deps.unlock --check-unused",
         "format --check-formatted",
         &check_frozen_corpus/1,
         "openspec.ash.sync --check",
+        "cmd --app axonn mix sobelow --skip --exit medium",
         &test_side_by_side/1
       ],
 
