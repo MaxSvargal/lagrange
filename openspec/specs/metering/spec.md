@@ -162,6 +162,43 @@ which is where the consequence lands.
 - **THEN** the supplied value is not what is recorded
 - **AND** the recorded value is the one observed from the invocation, or a gap
 
+### Requirement: `metering/FR-022` — a delegated call refused before it launched records nothing
+
+A delegated model call that the platform refused before any process was
+launched SHALL record neither a consumption record nor an accounting gap.
+This holds on every path that launches one: an agent stage, a design variant
+or a research pass, and a conversation read.
+
+A call is refused before launch when either:
+
+- the driver classifies its reason as a pre-launch refusal; or
+- there is no driver configured, or no workspace for the call to run in.
+
+In every other failure the call may have consumed something. The platform
+SHALL record a gap for it as it does today.
+
+A refused call SHALL still answer its caller with a refusal the caller can
+act on. It SHALL NOT raise into the person's request.
+
+⚠️ This exists because an accounting gap is a statement that consumption
+happened and is unknown. Written for a call that never launched, it is false,
+and the operator reconciling gaps pursues nothing.
+
+#### Scenario: a design variant refused before launch leaves no gap {#metering/FR-022/S1}
+
+- **WHEN** a design variant's delegated call is refused by the driver with a reason it classifies as pre-launch
+- **THEN** no consumption record and no accounting gap exists for that variant's attribution, and the variant ends failed with that reason
+
+#### Scenario: a conversation read with no driver configured is refused, not crashed {#metering/FR-022/S2}
+
+- **WHEN** a conversation message is read and no delegated driver is configured
+- **THEN** the reader answers with a refusal, no accounting gap is recorded, and the message handling does not raise
+
+#### Scenario: a call interrupted after launch still leaves a gap {#metering/FR-022/S3}
+
+- **WHEN** a delegated call on any of the three paths is interrupted after its process started, and no terminal accounting line arrived
+- **THEN** an accounting gap is recorded for its attribution, as before this requirement
+
 ## Declared contract
 
 Generated from the Ash DSL. Never hand-edited — change the resource and run

@@ -103,30 +103,6 @@ for every other tenant.
 - **THEN** maintenance for the remaining tenants completes
 - **AND** the broken tenant is reported, not silently skipped
 
-### Requirement: `tenancy/FR-007` — a tenant shares its chosen designs by default, and any member can stop it
-
-A tenant SHALL carry a gallery-sharing switch that is on for every tenant, including tenants that existed before it. Any member of the tenant SHALL be able to turn it on or off, and the change SHALL record which member made it and when.
-
-This is the only write to the tenant row that a non-admin may make (`tenancy/FR-006`). It SHALL change nothing but the switch and its record: the action accepts no other input, and a member of one tenant SHALL NOT be able to change another tenant's switch.
-
-⚠️ **Why on by default.** The owner decided it on 2026-09-23: the gallery is fed by what people choose unless they say no. `studio/FR-238` is what makes the default honest. The switch and what it shares are shown on the settings page and on every design it shares.
-
-#### Scenario: a member turns sharing off {#tenancy/FR-007/S1}
-
-- **WHEN** a member of a tenant turns gallery sharing off
-- **THEN** the switch is off, and the tenant records that member and the time
-- **AND** no other column of the tenant row changed
-
-#### Scenario: a member of another tenant cannot {#tenancy/FR-007/S2}
-
-- **WHEN** a member of tenant A calls the sharing action on tenant B
-- **THEN** it is refused and tenant B is unchanged
-
-#### Scenario: existing tenants start sharing {#tenancy/FR-007/S3}
-
-- **WHEN** the migration runs over existing tenants
-- **THEN** every tenant's switch is on
-
 ## Declared contract
 
 Generated from the Ash DSL. Never hand-edited — change the resource and run

@@ -800,7 +800,7 @@ would silently re-open every organization to everybody it had ever removed.
 
 A user SHALL carry a platform role, either none or `:curator`. It SHALL be granted and revoked only by an operator command run against the deployment, never by any action reachable from the web. Each grant and revocation SHALL write an audit event naming the user, the role, the previous role and the time.
 
-The curator role SHALL authorize exactly the curation actions of `design/FR-211` and nothing else. In particular it SHALL NOT satisfy the platform-admin bypass (`tenancy/FR-006`), and a curator SHALL read and write another tenant's data exactly as any other user does: not at all.
+The curator role SHALL authorize exactly what a requirement grants it by name, and nothing else. In particular it SHALL NOT satisfy the platform-admin bypass (`tenancy/FR-006`), and a curator SHALL read and write another tenant's data exactly as any other user does: not at all.
 
 #### Scenario: a grant is audited {#accounts/FR-020/S1}
 
@@ -824,8 +824,8 @@ A platform role SHALL be read from the user's stored row whenever an action chec
 
 #### Scenario: revocation takes effect without a sign-out {#accounts/FR-021/S1}
 
-- **WHEN** a signed-in curator's role is revoked and they then press promote
-- **THEN** it is refused, and their session is still signed in
+- **WHEN** a signed-in curator's role is revoked and they then load another page
+- **THEN** their avatar has no Admin badge (`studio/FR-241`), and their session is still signed in
 
 ## Declared contract
 
