@@ -131,9 +131,8 @@ context: |
       a longer timeout. A visual assertion whose predicate cannot be stated is
       deleted, not tolerated.
 
-  This codebase already writes reasoning next to code: moduledocs cite
-  requirement IDs, record what was MEASURED, and mark load-bearing decisions
-  with a warning sign. Point at those moduledocs rather than restating them.
+  Moduledocs state the invariant, the requirement id and today's traps.
+  History lives in git and in archived changes; do not add it to code.
 
 rules:
   proposal:
