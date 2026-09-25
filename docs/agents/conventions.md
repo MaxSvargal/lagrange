@@ -238,6 +238,11 @@ only. The reasons are in
 - A LiveComponent is allowed only for measured diff isolation with no state of
   its own (`TranscriptRow`) or a self-contained form whose events never leave
   it. Anything that subscribes, calls the domain or shares state is a slice.
+- A colocated hook over 60 lines keeps its `<script :type={Phoenix.LiveView.ColocatedHook}>`
+  block in the component, but its body is two lines,
+  `import hook from "@/js/studio/<component>/<hook>.js"; export default hook`
+  (`@` is the esbuild alias for `assets/`). Pure helpers go in a sibling module
+  with a `*.test.js` beside it, run by `npm test` in `assets/`.
 - Comments: the moduledoc states the job, the contract and the FR ids.
   Reasoning is linked by change and decision id, never restated. ⚠️ traps stay
   at 3 lines or fewer. History and dated MEASURED blocks belong to the change
