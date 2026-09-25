@@ -276,7 +276,9 @@ defmodule Axonn.Umbrella.MixProject do
             {_stream, status} =
               System.cmd("mix", ["test" | args],
                 cd: Path.join("apps", app),
-                env: [{"MIX_ENV", "test"}],
+                # `AXONN_TEST_FRESH_DB`: a full run never shares the reused
+                # per-worktree database (`Mix.Tasks.Axonn.Test.Container`).
+                env: [{"MIX_ENV", "test"}, {"AXONN_TEST_FRESH_DB", "1"}],
                 stderr_to_stdout: true,
                 into: File.stream!(log)
               )
