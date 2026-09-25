@@ -228,19 +228,21 @@ enforced by `.loop/run.sh`, not by this file.
 
 The studio surface in `apps/axonn_web` is layered, and dependencies point down
 only. The reasons are in
-[ADR 0005](../../openspec/adr/0005-the-studio-web-surface-is-layered.md).
+[ADR 0005](../../openspec/adr/0005-the-studio-web-surface-is-layered.md) and
+[ADR 0006](../../openspec/adr/0006-a-self-contained-pane-is-a-component.md).
 
 | Layer | Where | Owns | Must not |
 |---|---|---|---|
-| L4 shell | `live/studio_live.ex` | mount, params, routing to slices, root render | re-implement a slice |
-| L3 slice | `live/studio/<feature>.ex`, `@behaviour AxonnWeb.Live.Studio.Slice` | one assign prefix, its subscriptions and domain calls | render |
+| L4 shell | `live/studio_live.ex` | mount, params, routing through `AxonnWeb.Live.Studio.Routes`, root render | re-implement a pane |
+| L3 pane | `live/studio/<feature>.ex`: a LiveComponent when no sibling reads its assigns, else a parent module | its assigns, its domain calls; the parent keeps every subscription | reach into another pane's assigns |
 | L2b presenter | beside its slice or component | pure domain-to-view mapping | hold a socket or a process |
 | L2 component | `components/studio/**` | typed `attr`/`slot` in, HEEx out | take a socket, `assign`, call `Axonn.*` at runtime, reference `AxonnWeb.Live.*` |
 | L1 kit | `components/ui/*`, `core_components.ex` | styling primitives | know the studio |
 
-- A LiveComponent is allowed only for measured diff isolation with no state of
-  its own (`TranscriptRow`) or a self-contained form whose events never leave
-  it. Anything that subscribes, calls the domain or shares state is a slice.
+- A pane whose assigns no sibling reads is a LiveComponent in `live/studio/`;
+  the parent forwards its messages with `send_update/3`. A pane that shares
+  the run or the canvas stays a parent module. Under `components/studio/` the
+  only LiveComponent is `TranscriptRow`'s measured diff isolation.
 - A colocated hook over 60 lines keeps its `<script :type={Phoenix.LiveView.ColocatedHook}>`
   block in the component, but its body is two lines,
   `import hook from "@/js/studio/<component>/<hook>.js"; export default hook`
@@ -274,12 +276,12 @@ Gates:
 - `design.lint` `component_has_no_socket`: components take no socket.
 - `design.lint` `component_declares_attrs`: components read only declared
   assigns.
-- `design.lint` `live_component`: LiveComponents under `components/studio` are
-  allowlisted.
+- `design.lint` `live_component`: no LiveComponent under `components/studio`
+  but the allowlisted `transcript_row.ex`; `live/studio/` is not scanned.
 - `apps/axonn_web/studio-surface.ceiling`: per-file lines, comment lines and
   counted hits never grow without an edit to the row. A new file needs a row.
-- `AxonnWeb.Live.Studio.Slice`: two slices claiming one event is a
-  `CompileError`.
+- `AxonnWeb.Live.Studio.Routes`: two panes claiming one event is a duplicate
+  key in a map literal, a warning that `--warnings-as-errors` fails.
 
 ## Testing
 
