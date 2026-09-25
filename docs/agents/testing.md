@@ -77,7 +77,7 @@ default, turned on by ONE documented switch.
 
 | Tag | Needs | Turned on by | Modules | Runs in |
 | --- | --- | --- | --- | --- |
-| `:machine_global` | the whole Postgres cluster to itself | on by default; excluded under `MIX_TEST_PARTITION` and by `prepush` | 37 | `ci.yml` own shard, `nightly.yml` unsharded |
+| `:machine_global` | the whole Postgres cluster to itself | on by default; excluded under `MIX_TEST_PARTITION` and by `prepush` | 39 | `ci.yml` own shard, `nightly.yml` unsharded |
 | `:integration_docker` | a Docker daemon | probed — `docker info` answers 0 | 17 | both `ci.yml` suites, `nightly.yml` |
 | `:integration_cli` | the real agent CLI | `AXONN_INTEGRATION_CLI=1` | 9 | `nightly.yml`, dispatch only |
 | `:integration_caddy` | a real Caddy admin socket | probed, after `docker compose --profile routing up -d` | 4 | `nightly.yml` routing job |

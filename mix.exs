@@ -402,8 +402,9 @@ defmodule Axonn.Umbrella.MixProject do
       #
       # Sobelow runs here and not on commit (operator, 2026-09-25): a
       # commit-time scan held every commit on one pre-existing finding. It
-      # fails on medium confidence or above; a reviewed false positive carries
-      # `# sobelow_skip [...]` at its function, which `--skip` honours.
+      # fails on medium confidence or above; a reviewed false positive is a
+      # row in `apps/axonn/SOBELOW-SKIPS.md` and a fingerprint in
+      # `.sobelow-skips`, which `--skip` honours.
       prepush: [
         "compile --warnings-as-errors",
         "deps.unlock --check-unused",
