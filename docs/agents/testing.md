@@ -229,6 +229,17 @@ criterion, which is stated in full in `data_case.ex` and summarised here:
 Because the suite runs concurrently, identity attributes in tests need globally
 unique values — not `"test@example.com"`.
 
+## Build fixtures through `Generators`
+
+Build a test's rows through `Axonn.TestSupport.Generators` (`project/1`,
+`environment/1`, `thread/1`, `artifact/1`, `deployment/1`,
+`domain_registration/1`, `studio_scope/1`). Each goes through the resource's
+real create action, takes overrides, and draws unique identities, so a new
+required attribute is fixed once there instead of in every file. When no
+builder fits, add one to `Generators`, not a `defp` in the test. Call
+`Axonn.Studio.create_project/2` or `create_environment/3` directly only when
+that call, or its telemetry and rail broadcast, is what the test is about.
+
 ## What makes a test evidence
 
 Principle IX in one line: a test is evidence only when its expected result comes
