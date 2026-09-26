@@ -14,8 +14,8 @@ Everything below was written down because it was paid for once.
 | --- | --- | --- |
 | iterating on one module | `mix test path/to/thing_test.exs` | 4.37s in `apps/axonn` on a reused server, MEASURED 2026-09-26 |
 | iterating inside one app | `mix test --exclude machine_global:true` from that app | 109.0s / 2192 tests in `apps/axonn`, MEASURED 2026-09-03 |
-| about to commit | `mix precommit` | compile, unused deps, format, frozen corpus, `design.lint`, `lint.comments`, `openspec.ash.sync --check` |
-| about to push to `main` | `mix prepush` | the `precommit` checks plus both apps' suites, run side by side, less `machine_global:true` |
+| about to commit | `mix precommit` | 2.07s on a clean tree, 10.07s before its diff-scoped steps skipped, MEASURED 2026-09-26 |
+| about to push to `main` | `mix prepush` | the `precommit` checks over the whole tree, `openspec.check`, Sobelow, and both apps' suites side by side, less `machine_global:true` |
 | touching the sandbox or generation | `mix test --only machine_global:true` | ~250s, needs Docker |
 
 Do not run all tests while you iterate: the suite is too long. Run only your

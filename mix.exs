@@ -174,19 +174,21 @@ defmodule Axonn.Umbrella.MixProject do
         # Check forms only: `format` and `deps.unlock --unused` mutate and exit 0.
         "compile --warnings-as-errors",
         "deps.unlock --check-unused",
-        "format --check-formatted",
+        # `scoped/2` runs a step on the changed files, or skips it when the diff
+        # cannot affect it; `prepush` runs each of these whole.
+        &scoped(&1, "format"),
         # An index read; an append to docs/legacy/ is invisible once folded into later commits.
         &check_frozen_corpus/1,
         # Built bundles against their sources; runs no build, so it can fail.
-        "axonn_web.assets.stale",
+        &scoped(&1, "assets.stale"),
         # The vendored Tailwind browser build matches `config :tailwind`.
-        "design.vendor_tailwind --check",
+        &scoped(&1, "vendor_tailwind"),
         # Spectrum 2 token rules; runs its own recogniser self-test first.
-        "design.lint",
+        &scoped(&1, "design.lint"),
         # Comments state what is true now; history lives in git and archives.
-        "lint.comments",
+        &scoped(&1, "lint.comments"),
         # studio/FR-189: a reworded msgid must be re-extracted.
-        &check_gettext_extracted/1,
+        &scoped(&1, "gettext"),
         # Derived-zone drift; the next sync would overwrite a hand edit without trace.
         "openspec.ash.sync --check"
       ],
@@ -196,25 +198,30 @@ defmodule Axonn.Umbrella.MixProject do
         "deps.unlock --check-unused",
         "format --check-formatted",
         &check_frozen_corpus/1,
+        # precommit's diff-scoped steps, over the whole tree.
+        "axonn_web.assets.stale",
+        "design.vendor_tailwind --check",
+        "design.lint",
+        "lint.comments",
+        &check_gettext_extracted/1,
         "openspec.ash.sync --check",
         # Every OpenSpec and docs process check, over one read of openspec/.
         "openspec.check",
+        # A fault-injection target list naming nothing any more fails here.
+        "mutants.sweep --check-targets",
         # Medium confidence or above; reviewed false positives live in .sobelow-skips.
         "cmd --app axonn mix sobelow --skip --exit medium",
         # Both apps at once, less the :machine_global tier.
         &test_side_by_side/1
       ],
-      # T0: the loop's per-iteration gate. `prepush` minus the suites, which
-      # the loop runs scoped as `verify.change`.
+      # T0: the loop's gate 30. Gate 10 has just run the compiler, and the
+      # loop runs the suites scoped as `verify.change` (gate 50).
       verify: [
-        "compile --warnings-as-errors",
         "format --check-formatted",
         "deps.unlock --check-unused",
         "openspec.ash.sync --check",
         # Every OpenSpec and docs process check, mutants.check included.
-        "openspec.check",
-        # A fault-injection target list naming nothing any more fails here.
-        "mutants.sweep --check-targets"
+        "openspec.check"
       ]
     ]
   end
@@ -228,7 +235,7 @@ defmodule Axonn.Umbrella.MixProject do
     case System.cmd("git", ["config", "core.hooksPath", ".githooks"], stderr_to_stdout: true) do
       {_, 0} ->
         Mix.shell().info(
-          "git core.hooksPath -> .githooks (commit-msg checks the message, pre-push runs `mix openspec.check`, then `mix prepush` for main or `mix precommit`)"
+          "git core.hooksPath -> .githooks (commit-msg checks the message, pre-push runs `mix prepush` for main or `mix openspec.check`)"
         )
 
       {output, status} ->
@@ -375,6 +382,33 @@ defmodule Axonn.Umbrella.MixProject do
       index -> Enum.join(Enum.slice(lines, index, 200))
     end
   end
+
+  # `precommit`'s diff-scoped steps. `Axonn.DiffScope` (apps/axonn/dev) reads
+  # the changed files from `Axonn.ChangedFiles`, the list `verify.change`
+  # scopes by, and says whether the step can be affected and on which files.
+  # Both modules are loaded: `compile` ran earlier in the same alias. When the
+  # diff cannot be read, the step runs whole rather than not at all.
+  defp scoped(_args, step) do
+    plan =
+      case Axonn.ChangedFiles.list("HEAD") do
+        {:ok, paths} -> Axonn.DiffScope.plan(step, paths)
+        {:error, _} -> {:run, []}
+      end
+
+    case plan do
+      :skip -> Mix.shell().info("#{step}: skipped, the diff touches nothing it reads")
+      {:run, argv} -> run_scoped(step, argv)
+    end
+  end
+
+  defp run_scoped("gettext", _argv), do: check_gettext_extracted([])
+  defp run_scoped("format", argv), do: Mix.Task.run("format", ["--check-formatted" | argv])
+  defp run_scoped("assets.stale", _argv), do: Mix.Task.run("axonn_web.assets.stale", [])
+
+  defp run_scoped("vendor_tailwind", _argv),
+    do: Mix.Task.run("design.vendor_tailwind", ["--check"])
+
+  defp run_scoped(task, argv), do: Mix.Task.run(task, argv)
 
   # In the app, not from here: at the umbrella root the task resolves
   # `priv/gettext` against the root and reports every catalogue missing.

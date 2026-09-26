@@ -69,9 +69,9 @@ fits one line. Each long form, with its measurements, lives once in docs/agents/
 
 ### Gates
 
-- Run `mix precommit` when you are done and fix everything it reports. It also runs on every `git commit`. Its steps are the `precommit:` alias in `mix.exs`; read them there, not from a list in prose.
+- Run `mix precommit` when you are done and fix everything it reports. It also runs on every `git commit` a Claude Code session makes (the `elixir` plugin's hook). Steps the diff cannot affect skip, so a clean tree takes about 2 s. Its steps are the `precommit:` alias in `mix.exs`; read them there, not from a list in prose.
 - `precommit` checks the product; `mix openspec.check` checks the process (OpenSpec tree, ids, status, fault records, doc references) and `.githooks/pre-push` runs it on every push. Run it yourself before pushing a change to `openspec/`.
-- `mix prepush` adds `openspec.check`, Sobelow and both apps' suites, run side by side. `.githooks/pre-push` runs it only for a push to `main`; other pushes get `precommit`. Why each step sits where it does: `docs/agents/conventions.md`, "Which gate runs what".
+- `mix prepush` runs `precommit`'s steps over the whole tree and adds `openspec.check`, Sobelow and both apps' suites, run side by side. `.githooks/pre-push` runs it only for a push to `main`; other pushes get `openspec.check` alone. Why each step sits where it does: `docs/agents/conventions.md`, "Which gate runs what".
 
 ### Long forms, in `docs/agents/`
 
