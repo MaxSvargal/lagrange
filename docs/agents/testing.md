@@ -15,7 +15,7 @@ Everything below was written down because it was paid for once.
 | iterating on one module | `mix test path/to/thing_test.exs` | 4.37s in `apps/axonn` on a reused server, MEASURED 2026-09-26 |
 | iterating inside one app | `mix test --exclude machine_global:true` from that app | 109.0s / 2192 tests in `apps/axonn`, MEASURED 2026-09-03 |
 | about to commit | `mix precommit` | 2.07s on a clean tree, 10.07s before its diff-scoped steps skipped, MEASURED 2026-09-26 |
-| about to push to `main` | `mix prepush` | the `precommit` checks over the whole tree, `openspec.check`, Sobelow, and both apps' suites side by side, less `machine_global:true` |
+| about to push to `main` | `mix prepush` | the `precommit` checks over the whole tree, `openspec.check`, Sobelow, and three suite lanes side by side: `apps/axonn` less `machine_global:true`, `machine_global:true` alone, and `apps/axonn_web` with the browser tier required and `:a11y` and `:soak` on. Lane totals not yet measured; the machine_global lane alone was ~251s and the two apps side by side about six minutes |
 | touching the sandbox or generation | `mix test --only machine_global:true` | ~250s, needs Docker |
 
 Do not run all tests while you iterate: the suite is too long. Run only your
@@ -90,15 +90,15 @@ default, turned on by ONE documented switch.
 
 | Tag | Needs | Turned on by | Modules | Runs in |
 | --- | --- | --- | --- | --- |
-| `:machine_global` | the whole Postgres cluster to itself | on by default; excluded under `MIX_TEST_PARTITION` and by `prepush` | 40 | `ci.yml` own shard, `nightly.yml` unsharded |
+| `:machine_global` | the whole Postgres cluster to itself | on by default; excluded under `MIX_TEST_PARTITION` | 40 | `prepush` own lane, `ci.yml` own shard, `nightly.yml` unsharded |
 | `:integration_docker` | a Docker daemon | probed — `docker info` answers 0 | 17 | both `ci.yml` suites, `nightly.yml` |
 | `:integration_cli` | the real agent CLI | `AXONN_INTEGRATION_CLI=1` | 10 | `nightly.yml`, dispatch only |
 | `:integration_caddy` | a real Caddy admin socket | probed, after `docker compose --profile routing up -d` | 4 | `nightly.yml` routing job |
 | `:integration_reference` | the public internet | `AXONN_INTEGRATION_REFERENCE=1` | 1 | `nightly.yml`, `continue-on-error` |
 | `:linux_bind_mount` | a bind mount that does not remap uids — Linux, not Docker Desktop's VM | probed — `:os.type()` is `{:unix, :linux}` | 1 | `ci.yml` machine-global shard, `nightly.yml` unsharded |
-| `:playwright` | a browser driver AND the Chromium build that driver pins | probed (driver, then `browsers.json` against the registry) / `AXONN_REQUIRE_BROWSER` | 114 | `ci.yml` web job |
-| `:a11y` | a browser driver | `AXONN_A11Y=1` | 2 | `ci.yml` web job |
-| `:soak` | nothing — time | `AXONN_SOAK=1` | 1 | `ci.yml` web job |
+| `:playwright` | a browser driver AND the Chromium build that driver pins | probed (driver, then `browsers.json` against the registry) / `AXONN_REQUIRE_BROWSER` | 114 | `prepush` web lane (required), `ci.yml` web job |
+| `:a11y` | a browser driver | `AXONN_A11Y=1` | 2 | `prepush` web lane, `ci.yml` web job |
+| `:soak` | nothing — time | `AXONN_SOAK=1` | 1 | `prepush` web lane, `ci.yml` web job |
 
 ⚠️ **Modules counts what carries the tag, not what writes it.**
 `AxonnWeb.BrowserCase` puts `@moduletag :playwright` on every module that
@@ -129,14 +129,14 @@ instead is a discount, and the next slow test takes the discount too.
 **Before reaching for this tag, measure what the long run is actually buying; a
 constant does not need a marathon to state it.**
 
-⚠️ The canvas pair goes to `ci.yml`'s web job, not to a nightly, so a pull
-request still gates on it: it is tiered because it is load-*sensitive* — and a
-busy developer machine fails them for the machine's reasons, not the code's.
-`mix.exs` used to name these two as the reason `prepush` refused to overlap
-`apps/axonn` with `apps/axonn_web`. Tiering them is what removed that reason:
-they no longer run in the gate, so the gate overlaps the two apps. The runs-nowhere rule binds hardest in
-this row, because nothing about a missing soak run looks broken; that one job is
-the tag's whole justification.
+⚠️ The canvas pair runs in `prepush`'s web lane and `ci.yml`'s web job, not in
+a nightly: it is tiered because it is load-*sensitive*, and a busy developer
+machine can fail it for the machine's reasons, not the code's. The operator
+chose to run it on every push to `main` anyway, beside the other lanes, because
+CI cannot start a job and a tier that runs nowhere is no coverage. A soak test
+that fails only under the gate's own load is recorded as a finding, not
+skipped. The runs-nowhere rule binds hardest in this row, because nothing about
+a missing soak run looks broken.
 
 ⚠️ `:a11y` WAS scheduled rather than required, on the strength of the ten
 pre-existing defects it found the first time anything ran it. It is required
@@ -561,7 +561,7 @@ wants the rule reads the rule first. Each names the section it backs.
 
 ### Both apps side by side ("Pick the run, not the suite")
 
-MEASURED 2026-09-17: 4036/4036 (294s) and 1682/1682 (354s) side by side, about six minutes against eleven serial. `mix prepush` does this for you as of 2026-09-18 -- its suite step is `test_side_by_side/1` in the umbrella `mix.exs`, one `mix test` per app, each writing to its own log so the two progress streams do not interleave into an unreadable transcript.
+MEASURED 2026-09-17: 4036/4036 (294s) and 1682/1682 (354s) side by side, about six minutes against eleven serial. `mix prepush` does this for you as of 2026-09-18 -- its suite step is `test_side_by_side/1` in the umbrella `mix.exs`, one `mix test` per lane (the lanes are `side_by_side_lanes/1`), each writing to its own log so the two progress streams do not interleave into an unreadable transcript.
 
 ### A shared `_build` ("Pick the run, not the suite")
 
