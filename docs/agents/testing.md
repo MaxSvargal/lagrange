@@ -15,7 +15,7 @@ Everything below was written down because it was paid for once.
 | iterating on one module | `mix test path/to/thing_test.exs` | 4.37s in `apps/axonn` on a reused server, MEASURED 2026-09-26 |
 | iterating inside one app | `mix test --exclude machine_global:true` from that app | 109.0s / 2192 tests in `apps/axonn`, MEASURED 2026-09-03 |
 | about to commit | `mix precommit` | 2.07s on a clean tree, 10.07s before its diff-scoped steps skipped, MEASURED 2026-09-26 |
-| about to push to `main` | `mix prepush` | the `precommit` checks over the whole tree, `openspec.check`, Sobelow, and three suite lanes side by side: `apps/axonn` less `machine_global:true`, `machine_global:true` alone, and `apps/axonn_web` with the browser tier required and `:a11y` and `:soak` on. Lane totals not yet measured; the machine_global lane alone was ~251s and the two apps side by side about six minutes |
+| about to push to `main` | `mix prepush` | the `precommit` checks over the whole tree, `openspec.check`, Sobelow, and three suite lanes side by side: `apps/axonn` less `machine_global:true`, `machine_global:true` alone, and `apps/axonn_web` with the browser tier required and `:a11y` and `:soak` on. 1678s for the gate, MEASURED 2026-09-26 at load average 8.6: `machine_global` 1530s sets the wall clock, `apps/axonn` 639s and `apps/axonn_web` 763s run beside it |
 | touching the sandbox or generation | `mix test --only machine_global:true` | ~250s, needs Docker |
 
 Do not run all tests while you iterate: the suite is too long. Run only your
