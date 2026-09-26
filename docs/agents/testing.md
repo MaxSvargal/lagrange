@@ -262,6 +262,20 @@ Principle IX in one line: a test is evidence only when its expected result comes
 from somewhere other than the implementation it judges. Three consequences the
 `config.yaml` rules state and this section details.
 
+**A test file names what it defends.** Each `*_test.exs` is in one of three
+states. *Pinned*: its `describe` or test names carry the id of the live
+requirement or scenario it grades (`accounts/FR-004/S1`), or it carries a
+`scenario:` tag. *Guarded*: no requirement id is the right home, so the line
+after its `use` says in one line what it defends: `# guards: <sha>, <the
+defect>` for a regression guard, `# guards: <the tool's contract>` for
+tooling, `# guards: <cap> requirement: <title>` for a requirement with no id,
+and `# guards: unstated -- <rule>` for behavior no requirement states yet, which
+waits for a change that adds one. *Deleted*: a pinned sibling catches the same
+fault, proven by one injection that turns both red; a security, tenancy or data
+test is never deleted this way. `mix lint.comments` fails a test file in none of
+the three, on the files a commit touches and over the whole tree before a push
+to `main`.
+
 **Properties over examples.** No dependency work is needed — `stream_data`
 arrives transitively with `ash` in every app and is declared directly in
 `axonn_web` — so `use ExUnitProperties` is available wherever you are already
