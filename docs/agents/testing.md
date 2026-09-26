@@ -349,6 +349,17 @@ never how it is drawn. A rendered-appearance question belongs in `mix
 design.lint` and in the source of the tokens, not in a test that measures a
 pixel.
 
+**A browser test reads the document and the accessibility tree.** It finds a
+control by its role, label or id, and asserts text, attributes, `data-state`
+and focus. A file that must read style anyway (`getComputedStyle(`,
+`getAnimations(`, `.styleSheets`, `transitionDuration`) carries a
+`# reads-style: <reason>` line under its `defmodule` saying why: fidelity to a
+value the design publishes, focus visibility, a control shown or hidden, or a
+wait that grades nothing. "It looks right" is not a reason.
+`apps/axonn_web/test/axonn_web/browser/appearance_discipline_test.exs` scans
+the browser, promoted and support trees, and fails naming any file that reads
+style without that line.
+
 **Flake is a defect in the test.** A browser test that fails intermittently is
 not a slow machine, it is a missing predicate. Wait on the state the product will
 be in, never on a sleep, a retry-to-green or a raised timeout — those convert a
