@@ -248,10 +248,13 @@ only. The reasons are in
   `import hook from "@/js/studio/<component>/<hook>.js"; export default hook`
   (`@` is the esbuild alias for `assets/`). Pure helpers go in a sibling module
   with a `*.test.js` beside it, run by `npm test` in `assets/`.
-- Comments: the moduledoc states the job, the contract and the FR ids.
-  Reasoning is linked by change and decision id, never restated. ⚠️ traps stay
-  at 3 lines or fewer. History and dated MEASURED blocks belong to the change
-  that measured them.
+- Comments: the moduledoc states the job, the contract and the requirement
+  id; the id is the link to the rule, and history is in git. Budget: a
+  moduledoc of 40 lines in `lib` and 25 in `test`, a comment block of 12
+  lines, and one `⚠️` of at most 3 lines per block, before a present trap
+  only. `mix lint.comments` enforces it; `apps/*/prose.ceiling` only goes
+  down. A block that must stay long (a state table) carries
+  `lint.comments:long`.
 
 Styling and assets:
 
@@ -364,6 +367,33 @@ violation, not a routine regeneration.
   CI runs `--only machine_global:true` as its own shard, the exact complement.
   Use the value form `machine_global:true`: a bare tag would also exclude a
   test marked `machine_global: false` and run it nowhere.
+- **Each app runs its own `test` alias, in its own directory.** A task runs
+  once per Mix project, and a root `mix test` runs both apps' aliases in the
+  umbrella's context, so each alias reruns its task with `--suite-dir`, and
+  `prepush` shells out once per app, with a log per app.
+- **Every suite run gets its own Postgres.** `:real_schemas` truncates every
+  public table and commits, so two runs sharing one database delete each
+  other's rows.
+- **`apps/axonn_web`'s `test` builds assets only when the run needs them.**
+  The browser suite asserts on the bundle, not on compiled code: colocated
+  hooks are extracted at compile time and bundled into `app.js`. So `mix
+  axonn_web.test.assets` builds when a bundle is stale or the run selects a
+  browser test. `mix setup` fetches the npm tree and Playwright's
+  `chromium-headless-shell`; `mix test` never downloads.
+- **`pre-push` checks the workflow files first, on every push.** GitHub runs
+  no job from a workflow file it refuses, and the run still lists as an
+  ordinary red X: a gate that is off looks like one that fails.
+  `test/repo_drift_test.sh` holds the detector.
+- **`pre-push` unsets git's hook environment before any step.** Git exports
+  `GIT_DIR`, `GIT_INDEX_FILE` and the rest into every hook. Inherited by `mix
+  test`, they point the suites' temporary repositories at this repository and
+  let a test write its index.
+- **A push to `main` needs ssh keepalives.** Git reads the remote's refs and
+  then holds the connection idle through `prepush`; without keepalives the push
+  dies with exit 141 (SIGPIPE), prints no error and transfers nothing. Push
+  with `GIT_SSH_COMMAND="ssh -o ServerAliveInterval=20 -o
+  ServerAliveCountMax=200"`, then check that `git rev-list --count
+  origin/main..HEAD` is 0.
 - **The build lock is keyed on the path string.** The two apps share one
   `_build` safely. Worktrees that symlink one `_build` do not, so clone it
   with `cp -Rc`.
