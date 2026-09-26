@@ -1,31 +1,12 @@
 #!/usr/bin/env sh
-#
-# Mechanical checks on a commit message. Everything here is decidable by
-# reading the text; nothing here judges whether the message is any GOOD.
-#
-# That split is the point. This repository already had a commit convention --
-# imperative subject, a `because` clause carrying the why, a wrapped body,
-# measurements, the cases that cover the change. It lived entirely in whoever
-# happened to be writing the commit. MEASURED on the 15 commits of
-# `claude/add-agent-loop-9f8bbb`: two subjects ran past 72 columns, and body
-# wrapping drifted between 72 and 80. None of those is hard to remember. They
-# were forgotten anyway, because a convention nothing checks is a convention
-# that decays.
-#
-# `docs/commit-conventions.md` is the half that needs a person. A hook cannot
-# tell you your subject is vague. It can tell you it is 84 characters.
-#
-# Installed by `git config core.hooksPath .githooks`, which `mix setup` runs.
-# Deliberate bypass: `git commit --no-verify`.
+# Mechanical checks on a commit message; the judgment half is docs/commit-conventions.md.
+# Installed by `mix setup` (`core.hooksPath`). Deliberate bypass: `git commit --no-verify`.
 set -eu
 
 MSG_FILE=$1
 [ -f "$MSG_FILE" ] || exit 0
 
-# Merges, reverts and the autosquash forms are written by git itself or eaten
-# by `git rebase --autosquash` before a human reads them. Holding them to a
-# style they cannot meet teaches people to reach for --no-verify, which turns
-# the gate off for the commits that do need it.
+# Git-written and autosquash subjects are exempt: holding them to style teaches --no-verify.
 first_line=$(sed -n '1p' "$MSG_FILE")
 case $first_line in
   "Merge "*|"Revert "*|fixup!*|squash!*|amend!*) exit 0 ;;
@@ -34,8 +15,7 @@ esac
 fail=0
 say() { printf '  commit-msg  %s\n' "$1" >&2; fail=1; }
 
-# Strip comments and the diff that `commit --verbose` appends, so a long line
-# in someone else's code is never what fails the commit.
+# Strip comments and the `commit --verbose` diff, so others' code never fails the commit.
 body_file=$(mktemp)
 trap 'rm -f "$body_file"' EXIT
 sed '/^# ------------------------ >8 ------------------------$/,$d' "$MSG_FILE" \
@@ -59,9 +39,7 @@ case $subject in
   [a-z]*) say "subject starts lowercase; capitalise it" ;;
 esac
 
-# Imperative mood, checked the only way a script can: by catching the openers
-# people actually slip into. Git's own SubmittingPatches asks for "Fix bug"
-# over "Fixed bug", so that the subject completes "this commit will ...".
+# Imperative mood: the subject completes "this commit will ...".
 case $subject in
   Added\ *|Adds\ *|Adding\ *|Fixed\ *|Fixes\ *|Fixing\ *|Updated\ *|Updates\ *|Updating\ *|Changed\ *|Changes\ *|Changing\ *|Removed\ *|Removes\ *|Removing\ *|Refactored\ *|Implemented\ *|Created\ *)
     say "subject opens with \"${subject%% *}\"; use the imperative, so it completes \"this commit will ...\""
@@ -78,9 +56,7 @@ if [ "$lines" -gt 1 ]; then
     && say "line 2 must be blank; git reads line 1 as the subject and the rest as the body"
 fi
 
-# Body width, excluding what cannot honestly be wrapped: trailers, indented
-# blocks (code, quotes, tables) and any line whose overflow is a single
-# unbroken token, which is what a URL or a long path is.
+# Body width, less trailers, indented blocks and lines whose overflow is one token (a URL).
 over=$(awk '
   NR <= 2          { next }
   /^[A-Za-z-]+: /  { next }

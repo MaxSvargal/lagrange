@@ -1,60 +1,12 @@
 #!/usr/bin/env sh
-#
-# The full gate, and it runs for exactly one destination: `main`.
-#
-# `mix precommit` is the cheap per-commit half (compile, deps, format); this is
-# where `test` lives. Until 2026-09-09 it ran on EVERY push, which taxed every
-# feature-branch push with the full umbrella suite to protect a branch nobody
-# was merging yet. The suite belongs at the point the work actually reaches the
-# trunk, so `mix prepush` now runs only when a pushed ref lands on
-# `refs/heads/main` (or `refs/heads/master`, for a remote that still uses that
-# name). Every other destination gets `mix openspec.check`: the process half
-# (OpenSpec tree, ids, status, fault records, docs references), which no commit
-# runs. The product half already ran on each commit (`mix precommit`, through
-# the `elixir` plugin), so it is not run again here; `prepush` runs it whole
-# for trunk, and `prepush` includes `openspec.check`. Each step runs once per
-# push. See docs/agents/conventions.md, "Which gate runs what".
-#
-# ⚠️ It runs on PUSH, never on commit and never on merge. A local merge of
-# `main` into a branch, and a merge commit itself, run no suite: `commit-msg` is
-# the only commit-time hook here and it checks the message. Landing on `main`
-# is the moment the suite is worth its wall-clock.
-#
-# Installed by `git config core.hooksPath .githooks`, which `mix setup` runs.
-# A clone that never runs setup has no hook at all, so this is a convenience
-# gate rather than an authority: `.github/workflows/ci.yml` re-runs the same
-# checks on the pushed branch and is the one that actually blocks a merge.
-#
-# Skipping it deliberately: `git push --no-verify`.
-#
-# ⚠️ A GATE THIS LONG OUTLIVES THE CONNECTION IT IS GATING. Git dials the
-# remote and reads its ref list BEFORE running this hook, then holds that
-# connection idle for however long the suite takes. MEASURED 2026-09-14: three
-# consecutive pushes to `main` passed the whole gate -- both apps green, 3494
-# and 1396 -- and then died with exit 141, SIGPIPE, at the transport, having
-# transferred nothing. The failure looks nothing like a timeout: `git push`
-# prints no error at all, and a `| cat` on the end swallows the 141 so the
-# shell reports success while `origin/main` has not moved.
-#
-# The fix is on the caller, not here:
-#
-#   GIT_SSH_COMMAND="ssh -o ServerAliveInterval=20 -o ServerAliveCountMax=200" \
-#     git push origin HEAD:main
-#
-# Keepalives cost nothing and the same push then landed first try. Check
-# `git rev-list --count origin/main..HEAD` after any push whose gate passed;
-# a green suite is not evidence that anything was pushed.
+# `mix prepush` for a push to `main`, `mix openspec.check` otherwise: docs/agents/conventions.md,
+# "Which gate runs what". ⚠️ Push to `main` with ssh keepalives (see there). Bypass: --no-verify.
 set -e
 
-# `cd` to the repository this hook was invoked for. Git runs hooks with the cwd
-# at the top of the working tree already, but a worktree push runs from the
-# worktree while `--git-dir` points elsewhere, so `--show-toplevel` is the
-# answer that is right in both.
+# `--show-toplevel` is right for a worktree push too, where `--git-dir` points elsewhere.
 cd "$(git rev-parse --show-toplevel)"
 
-# Git feeds `<local ref> <local sha> <remote ref> <remote sha>` per updated ref
-# on stdin. Read it all before anything else: an unread stdin is a broken pipe
-# for git, and the loop below is the only reader.
+# Read all of stdin (one line per pushed ref) first: an unread stdin is a broken pipe for git.
 targets_trunk=0
 while read -r _local_ref _local_sha remote_ref _remote_sha; do
   case "$remote_ref" in
@@ -62,46 +14,14 @@ while read -r _local_ref _local_sha remote_ref _remote_sha; do
   esac
 done
 
-# ⚠️ BEFORE the suite, and it is the one check here that CI cannot make for
-# itself. A workflow file GitHub refuses runs NO jobs, so every gate in it goes
-# quiet -- and the run still appears in `gh run list` as an ordinary red X.
-#
-# MEASURED 2026-08-28: two `env:` blocks in one job of `.github/workflows/ci.yml`
-# took every job in the file off, on every branch, for six days. `jobs.total_count`
-# was zero and `check-runs` was empty, while the list of runs looked like a
-# failing test suite. A gate that is OFF and a gate that is FAILING look the same
-# from a distance.
-#
-# Unconditional, unlike the suite below: a broken workflow file silences CI for
-# every branch, so the destination of this particular push is irrelevant.
-# `test/repo_drift_test.sh` holds the detector and its planted fault; this is the
-# last point before the file leaves the machine at which finding it still helps.
-# Two cases, so it costs a fraction of a second.
+# ⚠️ Every push: GitHub runs no job from a workflow file it refuses, and CI cannot see that.
 echo "pre-push: workflow files"
 bash test/repo_drift_test.sh workflows workflows_detect || {
   echo "pre-push: a workflow file would be REFUSED by GitHub -- every job in it would stop running" >&2
   exit 1
 }
 
-# ⚠️ UNSET GIT'S HOOK ENVIRONMENT BEFORE RUNNING ANYTHING THAT SHELLS OUT TO
-# `git`. Git exports `GIT_DIR`, `GIT_INDEX_FILE`, `GIT_WORK_TREE` and friends
-# into every hook, and they are inherited by every process the hook starts --
-# including `mix test`, and including the temporary repositories
-# `Axonn.Storage.Repository`'s suite builds in `tmp/`.
-#
-# MEASURED 2026-09-12 on a push to main: 30 tests and 1 property failed here
-# that pass under a bare `mix prepush` seconds earlier, because each one's
-# `git` call resolved against THIS repository instead of its own workspace --
-# `git rev-parse --verify <generated ref>` returned a real sha where the test
-# asserted "". Worse than the red: `GIT_INDEX_FILE` made those calls WRITE the
-# repository's index, which came out of the run with 3004 staged deletions and
-# had to be repaired with `git reset`.
-#
-# So this is not a test-isolation nicety. A gate that corrupts the tree it is
-# gating, and reports a suite failure while doing it, is worse than no gate.
-# The two variables that actually did the damage are `GIT_DIR` and
-# `GIT_INDEX_FILE`; the rest are unset with them because any one of them is
-# enough to point a child at the wrong repository.
+# ⚠️ Inherited, git's hook variables point every child `git` (tests' repos) at this index.
 unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR
 unset GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES
 unset GIT_QUARANTINE_PATH GIT_REFLOG_ACTION GIT_AUTHOR_DATE GIT_EDITOR
@@ -110,8 +30,7 @@ if [ "$targets_trunk" -eq 1 ]; then
   echo "pre-push: mix prepush (pushing to trunk)"
   exec mix prepush
 else
-  # A change `openspec list` misreads, or an id two changes claim, is wrong on
-  # a feature branch as much as on trunk.
+  # The process check holds on a feature branch as much as on trunk.
   echo "pre-push: mix openspec.check (not trunk -- the suite runs when this lands on main)"
   exec mix openspec.check
 fi
