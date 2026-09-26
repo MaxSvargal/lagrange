@@ -17,7 +17,13 @@ defmodule Axonn.Umbrella.MixProject do
 
   def cli do
     [
-      preferred_envs: [precommit: :test, prepush: :test, verify: :test, "openspec.check": :test]
+      preferred_envs: [
+        precommit: :test,
+        prepush: :test,
+        verify: :test,
+        "openspec.check": :test,
+        "axonn.test.db": :test
+      ]
     ]
   end
 
@@ -283,7 +289,9 @@ defmodule Axonn.Umbrella.MixProject do
             {_stream, status} =
               System.cmd("mix", ["test" | args],
                 cd: Path.join("apps", app),
-                env: [{"MIX_ENV", "test"}],
+                # `AXONN_TEST_FRESH_DB`: a full run never shares the reused
+                # per-worktree database (`Mix.Tasks.Axonn.Test.Container`).
+                env: [{"MIX_ENV", "test"}, {"AXONN_TEST_FRESH_DB", "1"}],
                 stderr_to_stdout: true,
                 into: File.stream!(log)
               )
