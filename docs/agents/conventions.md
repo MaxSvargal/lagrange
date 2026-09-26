@@ -248,10 +248,13 @@ only. The reasons are in
   `import hook from "@/js/studio/<component>/<hook>.js"; export default hook`
   (`@` is the esbuild alias for `assets/`). Pure helpers go in a sibling module
   with a `*.test.js` beside it, run by `npm test` in `assets/`.
-- Comments: the moduledoc states the job, the contract and the FR ids.
-  Reasoning is linked by change and decision id, never restated. ⚠️ traps stay
-  at 3 lines or fewer. History and dated MEASURED blocks belong to the change
-  that measured them.
+- Comments: the moduledoc states the job, the contract and the requirement
+  id; the id is the link to the rule, and history is in git. Budget: a
+  moduledoc of 40 lines in `lib` and 25 in `test`, a comment block of 12
+  lines, and one `⚠️` of at most 3 lines per block, before a present trap
+  only. `mix lint.comments` enforces it; `apps/*/prose.ceiling` only goes
+  down. A block that must stay long (a state table) carries
+  `lint.comments:long`.
 
 Styling and assets:
 
