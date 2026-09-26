@@ -358,19 +358,26 @@ violation, not a routine regeneration.
   `:machine_global` tier sweeps the whole Postgres cluster, though, and run
   beside the partitions it deleted their sandboxes (17 failures).
   `ExSandbox.Egress.SupervisionTest` also flaked under eight BEAMs, and a gate
-  that flakes under its own load gets `--no-verify`. The two apps do overlap:
+  that flakes under its own load gets `--no-verify`. The lanes do overlap:
   each gets its own Postgres container, and the load-sensitive graders carry
   `:soak`. Measured 2026-09-17: 4036/4036 and 1682/1682 side by side, about
   six minutes against eleven serial.
-- **`:machine_global` is excluded from `prepush`.** Measured 2026-09-03: 117
-  tests in about 251s, against 109s for the other 2202 tests in `apps/axonn`.
-  CI runs `--only machine_global:true` as its own shard, the exact complement.
-  Use the value form `machine_global:true`: a bare tag would also exclude a
-  test marked `machine_global: false` and run it nowhere.
+- **`:machine_global` is its own `prepush` lane.** The tier sweeps the whole
+  Postgres cluster, but a lane is its own `mix test` invocation and so gets
+  its own container, so the sweep cannot reach another lane's sandboxes.
+  `prepush` runs three lanes side by side: `apps/axonn` with `--exclude
+  machine_global:true`, `apps/axonn` with `--only machine_global:true`, and
+  `apps/axonn_web` with `AXONN_REQUIRE_BROWSER`, `AXONN_A11Y` and
+  `AXONN_SOAK` set (`side_by_side_lanes/1` in `mix.exs`). Measured
+  2026-09-03, alone: 117 tests in about 251s, against 109s for the other
+  2202 tests in `apps/axonn`; the three lanes together are not measured yet.
+  CI runs `--only machine_global:true` as its own shard too. Use the value
+  form `machine_global:true`: a bare tag would also exclude a test marked
+  `machine_global: false` and run it nowhere.
 - **Each app runs its own `test` alias, in its own directory.** A task runs
   once per Mix project, and a root `mix test` runs both apps' aliases in the
   umbrella's context, so each alias reruns its task with `--suite-dir`, and
-  `prepush` shells out once per app, with a log per app.
+  `prepush` shells out once per lane, with a log per lane.
 - **Every suite run gets its own Postgres.** `:real_schemas` truncates every
   public table and commits, so two runs sharing one database delete each
   other's rows.
