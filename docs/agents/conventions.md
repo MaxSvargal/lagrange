@@ -315,6 +315,14 @@ violation, not a routine regeneration.
   lint `lint.comments`, gettext extraction and `openspec.ash.sync --check`.
   Each is cheap on a warm `_build`, and each guards a defect in the diff being written: by push time the commit
   that explains it is several commits back.
+- **Six `precommit` steps are scoped to the diff.** `format`, `assets.stale`,
+  `vendor_tailwind`, `design.lint`, `lint.comments` and `gettext` run on the
+  changed files, or skip when no changed file can affect them
+  (`Axonn.DiffScope`, fed by `Axonn.ChangedFiles`). When the diff cannot be
+  read, a step runs whole. `prepush` runs all six over the whole tree.
+- **Only a Claude Code session's commit runs `precommit`.** The `elixir`
+  plugin's hook runs it; `.githooks/` has only `commit-msg` and `pre-push`. A
+  commit made outside a session is first checked at the push to `main`.
 - **Every step is a check, never a mutation.** `mix format` and `mix
   deps.unlock --unused` rewrite the tree and exit 0, so as gate steps they
   cannot fail. CI throws the working tree away, so with those forms it
@@ -327,12 +335,17 @@ violation, not a routine regeneration.
   records, contract-test location, `docs.refs`, `docs.links`, archived scenario
   promotion, the tier table in `testing.md` and `debugging.md`. It reads
   `openspec/` once and reports every failing check together.
-  `.githooks/pre-push` runs it for every push, and `prepush` and `verify` run
-  it too. Before this, nine of `precommit`'s eighteen steps graded the
+  It runs once per push: `.githooks/pre-push` runs it for a push to any other
+  branch, and `prepush` runs it for a push to `main`. `verify` runs it too.
+  Before this, nine of `precommit`'s eighteen steps graded the
   process and each commit paid for all of them.
+- **No step runs twice on one path** (commit, non-trunk push, trunk push,
+  loop). `openspec_check_wiring_test.exs` expands each path to its flat step
+  list and fails on a repeat.
 - **`prepush` adds the suites, and only a push to `main` runs it.** Until
   2026-09-09 every push ran the full suite, taxing feature branches that
-  nobody was merging yet. Other pushes get `openspec.check` and `precommit`.
+  nobody was merging yet. Other pushes get `openspec.check` alone: the product
+  half already ran on each commit.
 - **Sobelow runs in `prepush`, not on commit** (operator, 2026-09-25). A
   commit-time scan held every commit on one pre-existing finding. It fails at
   medium confidence or above. A reviewed false positive is a row in
@@ -354,10 +367,27 @@ violation, not a routine regeneration.
 - **The build lock is keyed on the path string.** The two apps share one
   `_build` safely. Worktrees that symlink one `_build` do not, so clone it
   with `cp -Rc`.
-- **`verify` is the agent loop's per-iteration gate.** It is `prepush` minus
-  Sobelow and the suites, which the loop runs scoped as `verify.change`, plus
-  `mutants.sweep --check-targets`. There is no credo: the repo has no
-  `.credo.exs`, and credo's defaults are noise.
+- **`verify` is the agent loop's gate 30.** It is `format --check-formatted`,
+  `deps.unlock --check-unused`, `openspec.ash.sync --check` and
+  `openspec.check`. It does not compile, because gate 10 has just run
+  `compile --warnings-as-errors`, and the loop runs the suites scoped as
+  `verify.change` (gate 50). `mutants.sweep --check-targets` runs in
+  `prepush`. There is no credo: the repo has no `.credo.exs`, and credo's
+  defaults are noise.
+- **Each path's median, MEASURED 2026-09-26** before and after
+  `keep-only-the-process-checks-that-catch-defects` (its `research.md`, 1.1
+  and 7.3). The after run was taken at load average 16, so it is an upper
+  bound.
+
+  | path | before | after |
+  | --- | --- | --- |
+  | `precommit`, clean tree | 10.07s | 2.07s |
+  | pre-push, other branch | 13.42s | 5.18s |
+  | pre-push to `main`, before `prepush` | 6.49s | 5.38s |
+  | loop 10, compile | 1.53s | 2.00s |
+  | loop 20, derived write | 2.22s | 1.55s |
+  | loop 30, `verify` | 5.77s | 8.19s (6.61s of it `openspec.check` under load) |
+  | loop 50, `verify.change`, no app touched | 1.55s | 1.40s |
 
 ## Measurements
 
