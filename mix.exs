@@ -134,7 +134,8 @@ defmodule Axonn.Umbrella.MixProject do
         "mutants.sweep --check-targets",
         # Medium confidence or above; reviewed false positives live in .sobelow-skips.
         "cmd --app axonn mix sobelow --skip --exit medium",
-        # Both apps at once, less the :machine_global tier.
+        # Three lanes at once: apps/axonn less :machine_global, :machine_global alone, and
+        # apps/axonn_web with the browser tier required and :a11y and :soak on.
         &test_side_by_side/1
       ],
       # T0, the agent loop's gate 30.
@@ -166,28 +167,29 @@ defmodule Axonn.Umbrella.MixProject do
     end
   end
 
-  # `prepush`'s suite step: each app's own `test` alias, side by side, a log per app;
-  # a green app prints its result line, a red one its log from the first failure.
+  # `prepush`'s suite step: lanes side by side, each its own `mix test` and so its own
+  # Postgres container, a log per lane; a green lane prints its result line, a red one
+  # its log from the first failure.
   defp test_side_by_side(args) do
-    args = if args == [], do: ["--exclude", "machine_global:true"], else: args
+    lanes = side_by_side_lanes(args)
 
     dir = Path.join(System.tmp_dir!(), "axonn-prepush-#{System.system_time(:second)}")
     File.mkdir_p!(dir)
 
     started = System.monotonic_time(:second)
-    Mix.shell().info("Running apps/axonn and apps/axonn_web side by side (#{dir})")
+    Mix.shell().info("Running #{Enum.map_join(lanes, ", ", &elem(&1, 0))} side by side")
 
     runs =
-      for app <- ~w(axonn axonn_web) do
-        log = Path.join(dir, "#{app}.log")
+      for {name, app_dir, lane_args, env} <- lanes do
+        log = Path.join(dir, "#{name}.log")
+        Mix.shell().info("  #{name}: mix test #{Enum.join(lane_args, " ")} in #{app_dir}, #{log}")
 
         task =
           Task.async(fn ->
             {_stream, status} =
-              System.cmd("mix", ["test" | args],
-                cd: Path.join("apps", app),
-                # A full run never reuses the per-worktree database.
-                env: [{"MIX_ENV", "test"}, {"AXONN_TEST_FRESH_DB", "1"}],
+              System.cmd("mix", ["test" | lane_args],
+                cd: app_dir,
+                env: env,
                 stderr_to_stdout: true,
                 into: File.stream!(log)
               )
@@ -195,21 +197,44 @@ defmodule Axonn.Umbrella.MixProject do
             status
           end)
 
-        {app, log, task}
+        {name, log, task}
       end
 
     statuses =
       runs
-      |> Enum.map(fn {app, _log, task} -> {app, task} end)
+      |> Enum.map(fn {name, _log, task} -> {name, task} end)
       |> await_side_by_side(started, [])
       |> Map.new()
 
-    Enum.each(runs, fn {app, log, _task} -> report_side_by_side(app, log, statuses[app]) end)
+    Enum.each(runs, fn {name, log, _task} -> report_side_by_side(name, log, statuses[name]) end)
 
-    failed = for {app, status} <- statuses, status != 0, do: app
+    failed = for {name, _log, _task} <- runs, statuses[name] != 0, do: name
 
     unless failed == [] do
       Mix.raise("the suite failed in: #{Enum.join(failed, ", ")}")
+    end
+  end
+
+  # `{name, app_dir, args, env}`. A full run never reuses the per-worktree database.
+  # `apps/axonn_web` binds a fixed port, so it is one lane: the whole browser tier, a
+  # missing driver a failure, and :a11y and :soak on. Args given to `prepush` replace
+  # every lane's args, and a lane left identical to an earlier one is dropped.
+  defp side_by_side_lanes(args) do
+    env = [{"MIX_ENV", "test"}, {"AXONN_TEST_FRESH_DB", "1"}]
+    web_env = env ++ [{"AXONN_REQUIRE_BROWSER", "1"}, {"AXONN_A11Y", "1"}, {"AXONN_SOAK", "1"}]
+
+    lanes = [
+      {"axonn", "apps/axonn", ["--exclude", "machine_global:true"], env},
+      {"axonn-machine-global", "apps/axonn", ["--only", "machine_global:true"], env},
+      {"axonn_web", "apps/axonn_web", [], web_env}
+    ]
+
+    if args == [] do
+      lanes
+    else
+      lanes
+      |> Enum.map(fn {name, app_dir, _args, env} -> {name, app_dir, args, env} end)
+      |> Enum.uniq_by(fn {_name, app_dir, _args, _env} -> app_dir end)
     end
   end
 
@@ -245,12 +270,12 @@ defmodule Axonn.Umbrella.MixProject do
     await_side_by_side(running, started, done)
   end
 
-  defp report_side_by_side(app, log, 0) do
-    Mix.shell().info("  apps/#{app}: #{result_line(log)}")
+  defp report_side_by_side(lane, log, 0) do
+    Mix.shell().info("  #{lane}: #{result_line(log)}")
   end
 
-  defp report_side_by_side(app, log, status) do
-    Mix.shell().error("  apps/#{app} FAILED (#{inspect(status)}), full log at #{log}\n")
+  defp report_side_by_side(lane, log, status) do
+    Mix.shell().error("  #{lane} FAILED (#{inspect(status)}), full log at #{log}\n")
     Mix.shell().error(failure_excerpt(log))
   end
 
