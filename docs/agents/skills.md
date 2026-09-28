@@ -99,7 +99,7 @@ wrong at `blast_radius: critical`. The stoppers table above is the tiebreak.
 **Sub-agents.** Assess whether assigning sub-agents to the task is worth it.
 If continuing in the current session is more optimal, spawn none; if
 sub-agents would be faster and more efficient, use them, but not many at
-once. For a fact one `git grep` finds, use no sub-agent. A skill that fans
+once (2-3 max at once). For a fact one `git grep` finds, use no sub-agent. A skill that fans
 out by design is not its own permission, and neither is your own plan.
 
 ## Do not use in this repo
