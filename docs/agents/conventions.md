@@ -259,8 +259,8 @@ only. The reasons are in
 Styling and assets:
 
 - `assets/css/tokens/theme.css` is the one hand-authored token source. Every
-  colour is written there once per appearance: light on `:root`, dark on
-  `:root[data-appearance="dark"]`. Components use the role classes that
+  colour is written there once per appearance: light on `:root`, dark in
+  its `@variant dark` block (the choice, or the system when there is none). Components use the role classes that
   `app.css` maps onto it: no raw colours, no daisyUI classes, no `@apply`.
   `mix design.lint` enforces this in `precommit`, and the FR-262/S4 browser
   check holds every text role to 4.5:1 on every ground.
