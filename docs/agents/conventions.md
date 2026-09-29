@@ -279,8 +279,9 @@ Styling and assets:
   `<script>`.
 - Use `<.icon name="lucide-...">` and `<.input>` from `core_components.ex`.
   `icon/1` refuses a name outside the pinned Lucide set, takes its colour from
-  its container, and is `aria-hidden`. Rename glyphs through the table in
-  `dev/icon_map.exs` (`mix run --no-start apps/axonn_web/dev/icon_map.exs`).
+  its container, and is `aria-hidden`.
+  `icon_glyphs_test.exs` checks every `lucide-<name>` in `lib` and
+  `assets/js` against the pinned set.
   Passing `class` to `<.input>` replaces its default classes, so style it
   fully.
 - `flash_group/1` lives in `AxonnWeb.Layouts`. Studio renders its own shell and
