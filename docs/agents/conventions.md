@@ -258,17 +258,31 @@ only. The reasons are in
 
 Styling and assets:
 
-- Style with the Spectrum 2 token roles in `assets/css/tokens/snapshot.css`: no
-  raw colours, no daisyUI classes, no `@apply`. `mix design.lint` enforces this
-  in `precommit`.
+- `assets/css/tokens/theme.css` is the one hand-authored token source. Every
+  colour is written there once per appearance: light on `:root`, dark on
+  `:root[data-appearance="dark"]`. Components use the role classes that
+  `app.css` maps onto it: no raw colours, no daisyUI classes, no `@apply`.
+  `mix design.lint` enforces this in `precommit`, and the FR-262/S4 browser
+  check holds every text role to 4.5:1 on every ground.
+- Buttons take a `variant`: `default`, `secondary`, `special`, `destructive`,
+  `positive`, `attention`, `outline`, `inverse`, `ghost` or `link`. The face
+  is `ax-control` and its layers; a call site never composes its own
+  (`design.lint` `bespoke_button_layer`).
+- A selectable list row is `ax-row`, selected through `aria-current` or
+  `aria-selected`. A floating surface or role border is drawn with
+  `ax-hairline`.
 - Tailwind v4 has no `tailwind.config.js`; keep the `@import`/`@source` lines at
   the top of `assets/css/app.css`.
 - Only the `app.js` and `app.css` bundles exist. Import vendor code into them.
   Page JavaScript is a colocated hook
   (`<script :type={Phoenix.LiveView.ColocatedHook}>`), never a plain inline
   `<script>`.
-- Use `<.icon name="hero-...">` and `<.input>` from `core_components.ex`. Passing
-  `class` to `<.input>` replaces its default classes, so style it fully.
+- Use `<.icon name="lucide-...">` and `<.input>` from `core_components.ex`.
+  `icon/1` refuses a name outside the pinned Lucide set, takes its colour from
+  its container, and is `aria-hidden`. Rename glyphs through the table in
+  `dev/icon_map.exs` (`mix run --no-start apps/axonn_web/dev/icon_map.exs`).
+  Passing `class` to `<.input>` replaces its default classes, so style it
+  fully.
 - `flash_group/1` lives in `AxonnWeb.Layouts`. Studio renders its own shell and
   does not use `Layouts.app/1`.
 
