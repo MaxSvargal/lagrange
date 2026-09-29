@@ -96,11 +96,21 @@ wrong at `blast_radius: critical`. The stoppers table above is the tiebreak.
 | Watching an open PR to green | `pstack:babysit` (with `fix-ci`, `get-pr-comments`) | Nothing in-repo covers post-PR. |
 | What did I ship | `pstack:what-did-i-get-done` | — |
 
-**Sub-agents.** Assess whether assigning sub-agents to the task is worth it.
-If continuing in the current session is more optimal, spawn none; if
-sub-agents would be faster and more efficient, use them, but not many at
-once (2-3 max at once). For a fact one `git grep` finds, use no sub-agent. A skill that fans
-out by design is not its own permission, and neither is your own plan.
+**Sub-agents.** Split work by concurrency, not by the task list. Before
+dispatching, ask: does this agent run *at the same time* as another?
+
+- Work that must run in order on shared files (one change's task groups,
+  anything editing `app.css` or the kit) goes to ONE implementer, first
+  group to last, with one commit per group so review stays granular.
+  Never one agent per `tasks.md` group.
+- Spawn a separate agent only for real parallelism (disjoint files, or
+  its own worktree, e.g. graders that must be red on HEAD), or when
+  independence is the point (the verifier is not the author).
+- If the next piece of work only starts after the current agent finishes,
+  extend that agent's scope instead of starting a new one.
+- At most 2-3 agents at once. For a fact one `git grep` finds, none. A
+  skill that fans out by design is not its own permission, and neither
+  is your own plan.
 
 ## Do not use in this repo
 
@@ -135,8 +145,7 @@ word of the routing above. By this file's own opening rule a paragraph forbiddin
 it was a request; the hook is the control.
 
 **Wrong stack.** `migrate-to-shoehorn`, `setup-ts-deep-modules`,
-`typescript-best-practices`, `setup-pre-commit`, `scaffold-exercises`,
-`spectrum2-design-system` (until there is UI work that needs S2).
+`typescript-best-practices`, `setup-pre-commit`, `scaffold-exercises`.
 
 **The runner replaced them.** `spec-kit-orchestration` and `spec-kit-artifacts`, both
 deleted. They described loop mechanics and the `spec.md` / `plan.md` / `tasks.md` chain

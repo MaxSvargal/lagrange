@@ -66,6 +66,7 @@ fits one line. Each long form, with its measurements, lives once in docs/agents/
 - Specs change only by archiving a completed change, never by direct edit. Never hand-edit an `<!-- ash-derived:start -->` region: change the resource, run `mix openspec.ash.sync`.
 - Never edit `docs/legacy/`, the frozen corpus; `precommit` fails on it. Where it disagrees with the code, the code wins.
 - Credentials: `export CLAUDE_CODE_OAUTH_TOKEN=...` first. Never inline on a command line: argv is world-readable.
+- Delegate by concurrency: sequential work on shared files is one agent end to end, never one agent per task group (`docs/agents/skills.md`, "Sub-agents").
 
 ### Gates
 
