@@ -144,3 +144,5 @@ apps/*/screenshots/
 /.foundry/context.lock
 /.foundry/local/
 /.foundry/scenario_traces/
+
+/reference
