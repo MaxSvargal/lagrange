@@ -1048,6 +1048,7 @@ Then:
 | `id` | `UUID` | no | yes | _opaque (function)_ |
 | `inserted_at` | `UtcDatetimeUsec` | no | no | _opaque (function)_ |
 | `invited_by_id` | `UUID` | yes | yes | -- |
+| `superseded_by_id` | `UUID` | yes | yes | -- |
 | `tenant_id` | `UUID` | no | yes | -- |
 
 #### Relationships
@@ -1063,6 +1064,12 @@ Then:
   - change `AshEvents.Events.ReplayChangeWrapper`(change: `%Ash.Resource.Change{change: {Axonn.Accounts.Invitation.Changes.AttributeIssueToActor, []}, on: nil, only_when_valid?: false, description: nil, always_atomic?: false, where: [], __spark_metadata__: :_elided}`)
   - change `AshEvents.Events.ReplayChangeWrapper`(change: `%Ash.Resource.Change{change: {Axonn.Accounts.Invitation.Changes.RecordAuditSubject, []}, on: nil, only_when_valid?: false, description: nil, always_atomic?: false, where: [], __spark_metadata__: :_elided}`)
   - change `AshEvents.Events.ReplayChangeWrapper`(change: `%Ash.Resource.Change{change: {Axonn.Accounts.Invitation.Changes.SendInvitation, []}, on: nil, only_when_valid?: false, description: nil, always_atomic?: false, where: [], __spark_metadata__: :_elided}`)
+  - change `AshEvents.Events.Changes.ApplyChangedAttributes`(replay_config: `[]`)
+- **`reissue`** (`create`) -- **escape hatch:** manual
+  - The replacement row a resend creates (`accounts/FR-023`). Called only by `Changes.Supersede`, inside the resend's transaction; issued by the platform, so no member is recorded, and mailed by the resend after commit. 
+  - change `AshEvents.Events.Changes.StoreChangesetParams`
+  - change `AshEvents.Events.Changes.ApplyReplayPrimaryKey`
+  - change `AshEvents.Events.ReplayChangeWrapper`(change: `%Ash.Resource.Change{change: {Axonn.Accounts.Invitation.Changes.RecordAuditSubject, []}, on: nil, only_when_valid?: false, description: nil, always_atomic?: false, where: [], __spark_metadata__: :_elided}`)
   - change `AshEvents.Events.Changes.ApplyChangedAttributes`(replay_config: `[]`)
 - **`pending_for_email`** (`read`)
   - Unaccepted, unexpired invitations addressed to one address.
@@ -1086,6 +1093,14 @@ Then:
   - change `AshEvents.Events.ReplayChangeWrapper`(change: `%Ash.Resource.Change{change: {Axonn.Accounts.Invitation.Changes.RecordAuditSubject, []}, on: nil, only_when_valid?: false, description: nil, always_atomic?: false, where: [], __spark_metadata__: :_elided}`)
   - change `AshEvents.Events.ReplayChangeWrapper`(change: `%Ash.Resource.Change{change: {Axonn.Accounts.Invitation.Changes.GrantMembership, []}, on: nil, only_when_valid?: false, description: nil, always_atomic?: false, where: [], __spark_metadata__: :_elided}`)
   - change `AshEvents.Events.ReplayChangeWrapper`(change: `%Ash.Resource.Change{change: {Axonn.Accounts.Invitation.Changes.ClearJoinExclusion, []}, on: nil, only_when_valid?: false, description: nil, always_atomic?: false, where: [], __spark_metadata__: :_elided}`)
+  - change `AshEvents.Events.Changes.ApplyChangedAttributes`(replay_config: `[]`)
+- **`resend`** (`update`) -- **escape hatch:** manual
+  - Replaces a pending invitation's link (`accounts/FR-023`, design D3): a new invitation for the same address and organization with a fresh expiry, this one expired now and pointed at it, and the new one mailed after commit. Refused unless pending. An operator's act, with a reason, audited. 
+  - change `AshEvents.Events.Changes.StoreChangesetParams`
+  - change `AshEvents.Events.Changes.ApplyReplayPrimaryKey`
+  - change `AshEvents.Events.ReplayValidationWrapper`(message: `nil`, validation: `%Ash.Resource.Validation{validation: {Axonn.Accounts.Invitation.Validations.Resendable, []}, module: Axonn.Accounts.Invitation.Validations.Resendable, opts: [], only_when_valid?: false, description: nil, message: nil, before_action?: false, always_atomic?: false, where: [], on: [], __spark_metadata__: :_elided}`)
+  - change `AshEvents.Events.ReplayChangeWrapper`(change: `%Ash.Resource.Change{change: {Axonn.Accounts.Invitation.Changes.Supersede, []}, on: nil, only_when_valid?: false, description: nil, always_atomic?: false, where: [], __spark_metadata__: :_elided}`)
+  - change `AshEvents.Events.ReplayChangeWrapper`(change: `%Ash.Resource.Change{change: {Axonn.Accounts.Invitation.Changes.RecordAuditSubject, []}, on: nil, only_when_valid?: false, description: nil, always_atomic?: false, where: [], __spark_metadata__: :_elided}`)
   - change `AshEvents.Events.Changes.ApplyChangedAttributes`(replay_config: `[]`)
 
 #### Resource-level changes
@@ -1207,6 +1222,7 @@ Then:
 #### Relationships
 
 - `granted_by` (`belongs_to`) -> `Axonn.Accounts.User`
+- `tenant` (`has_one`) -> `Axonn.Tenancy.Tenant`
 - `user` (`belongs_to`) -> `Axonn.Accounts.User`
 
 #### Actions
@@ -1436,6 +1452,7 @@ Then:
 #### Relationships
 
 - `memberships` (`has_many`) -> `Axonn.Accounts.Membership`
+- `session_tokens` (`has_many`) -> `Axonn.Accounts.Token`
 
 #### Actions
 
