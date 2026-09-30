@@ -159,6 +159,12 @@ read from the environment — a second path to a state the product already
 reaches, differing only in that its credential passes through an environment
 file, a deploy log and a process listing.
 
+A platform operator (`operators/FR-002`) is not a user, and creating one is not
+a database step. The release MAY expose a command that creates an operator, but
+only as an email with no credential: the credential is set in the browser
+through a single-use enrollment link the command prints. The rule holds for
+operators as for users: no release entry point accepts a password.
+
 This requirement says nothing about whether public registration stays open.
 That is an `accounts` decision, and if it closes, the first account needs a
 different answer than this one.
@@ -174,6 +180,12 @@ different answer than this one.
 
 - **WHEN** a built release is inspected
 - **THEN** it contains no file that creates an account
+
+#### Scenario: creating an operator accepts no credential {#deployment/FR-005/S3}
+
+- **WHEN** the release's operator-create command is inspected and run
+- **THEN** it accepts an email and no password, token or secret
+- **AND** the operator it creates holds no credential until enrollment
 
 ### Requirement: `deployment/FR-027` — the production host carries a browser that starts inside a sandbox
 
@@ -192,3 +204,22 @@ A production host registers only the Beam mechanism and runs no Docker, so the d
 - **THEN** it provisions a Beam sandbox, not a Docker one
 - **AND** the run's directory holds this release's `render.mjs` and `record.mjs`, a link to the root's client, and a writable temporary directory
 - **AND** the command names the root's Chromium and that temporary directory
+
+### Requirement: `deployment/FR-028` — the release serves the admin app on its own host
+
+The release SHALL serve the admin app from the same node as the customer app, on the admin host only (`admin.axonn.io`). The admin host SHALL be configured apart from the customer hosts, with its own TLS certificate entry, its own session keys and its own allowed origin. A deployment without admin configuration SHALL start the customer app normally and leave the admin app off, stating why in its log.
+
+#### Scenario: a deployment with no admin configuration still serves customers {#deployment/FR-028/S1}
+
+- **WHEN** a release starts with no admin host or admin keys configured
+- **THEN** the customer endpoints serve normally
+- **AND** the log states the admin app is off and names the missing setting
+
+### Requirement: `deployment/FR-029` — operator commands are reachable from the release
+
+Creating, disabling and re-enabling an operator, and ensuring the house tenant, SHALL be callable from the release without Mix. Each SHALL be idempotent where repeating it is meaningful: ensuring the house tenant, disabling a disabled operator, and re-enabling an enabled one.
+
+#### Scenario: the operator command runs from the release {#deployment/FR-029/S1}
+
+- **WHEN** the release's operator-create command is run against a migrated database
+- **THEN** an operator exists for that email and an enrollment link is printed

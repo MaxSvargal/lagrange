@@ -870,6 +870,31 @@ change it
 - **THEN** the person is given a supported language
 - **AND** no screen mixes a translated sentence with an untranslated one
 
+### Requirement: `accounts/FR-022` — an operator can lock a user's sign-in without touching their data
+
+An operator SHALL be able to lock and unlock a user's sign-in, with a reason. A locked user SHALL be signed out of every session at once and SHALL NOT sign in by any strategy (password, magic link, remember-me) until unlocked. Their memberships, projects and designs SHALL be unchanged, and the tenants they belong to SHALL keep working for their other members.
+
+The lock and the unlock SHALL each write an audit event naming the operator and the reason.
+
+#### Scenario: a locked user's live session ends {#accounts/FR-022/S1}
+
+- **WHEN** an operator locks a user who has an open studio session
+- **THEN** that session's next request is treated as signed out
+
+#### Scenario: a locked user cannot use a magic link {#accounts/FR-022/S2}
+
+- **WHEN** a locked user follows a magic link issued before or after the lock
+- **THEN** no session is created
+
+### Requirement: `accounts/FR-023` — an operator can resend a pending invitation, and only a pending one
+
+An operator SHALL be able to resend an invitation that is still pending. Resending SHALL issue a new link and SHALL invalidate the previous one. An accepted, revoked or expired invitation SHALL NOT be resendable.
+
+#### Scenario: resending invalidates the old link {#accounts/FR-023/S1}
+
+- **WHEN** an operator resends a pending invitation and the invitee then opens the original link
+- **THEN** the original link is refused and the new one is accepted
+
 ## Declared contract
 
 Generated from the Ash DSL. Never hand-edited — change the resource and run
