@@ -45,10 +45,12 @@ defmodule Axonn.Umbrella.MixProject do
   end
 
   # An umbrella needs an explicit release; `axonn_web` pulls in `axonn` and `ash_sandbox`.
+  # `axonn_admin` rides in the same release and starts its endpoint only when
+  # `AXONN_ADMIN_HOST` is set.
   defp releases do
     [
       axonn: [
-        applications: [axonn: :permanent, axonn_web: :permanent],
+        applications: [axonn: :permanent, axonn_web: :permanent, axonn_admin: :permanent],
         include_executables_for: [:unix],
         steps: [:assemble, &strip_dev_seeds/1, &write_sandbox_boot/1]
       ]
@@ -134,8 +136,8 @@ defmodule Axonn.Umbrella.MixProject do
         "mutants.sweep --check-targets",
         # Medium confidence or above; reviewed false positives live in .sobelow-skips.
         "cmd --app axonn mix sobelow --skip --exit medium",
-        # Three lanes at once: apps/axonn less :machine_global, :machine_global alone, and
-        # apps/axonn_web with the browser tier required and :a11y and :soak on.
+        # Four lanes at once: apps/axonn less :machine_global, :machine_global alone,
+        # apps/axonn_web with the browser tier required and :a11y and :soak on, and apps/axonn_admin.
         &test_side_by_side/1
       ],
       # T0, the agent loop's gate 30.
@@ -217,8 +219,10 @@ defmodule Axonn.Umbrella.MixProject do
 
   # `{name, app_dir, args, env}`. A full run never reuses the per-worktree database.
   # `apps/axonn_web` binds a fixed port, so it is one lane: the whole browser tier, a
-  # missing driver a failure, and :a11y and :soak on. Args given to `prepush` replace
-  # every lane's args, and a lane left identical to an earlier one is dropped.
+  # missing driver a failure, and :a11y and :soak on. The admin lane's journey needs the
+  # same driver, and its customer ports hash apart (`config/test.exs`). Args given to
+  # `prepush` replace every lane's args, and a lane left identical to an earlier one is
+  # dropped.
   defp side_by_side_lanes(args) do
     env = [{"MIX_ENV", "test"}, {"AXONN_TEST_FRESH_DB", "1"}]
     web_env = env ++ [{"AXONN_REQUIRE_BROWSER", "1"}, {"AXONN_A11Y", "1"}, {"AXONN_SOAK", "1"}]
@@ -226,7 +230,8 @@ defmodule Axonn.Umbrella.MixProject do
     lanes = [
       {"axonn", "apps/axonn", ["--exclude", "machine_global:true"], env},
       {"axonn-machine-global", "apps/axonn", ["--only", "machine_global:true"], env},
-      {"axonn_web", "apps/axonn_web", [], web_env}
+      {"axonn_web", "apps/axonn_web", [], web_env},
+      {"axonn_admin", "apps/axonn_admin", [], env ++ [{"AXONN_REQUIRE_BROWSER", "1"}]}
     ]
 
     if args == [] do

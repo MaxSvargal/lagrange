@@ -126,8 +126,8 @@ enforced by `.loop/run.sh`, not by this file.
 ## Naming
 
 - Change ids: kebab-case, verb-led — `add-custom-domains`, not `domains` or `wip`.
-- Capability directories are named for what they cover. Nine are declarative and
-  match a domain kebab-cased; one is not. For the declarative nine,
+- Capability directories are named for what they cover. Eleven are declarative and
+  match a domain kebab-cased; one is not. For the declarative eleven,
   `config/config.exs`'s `ash_domains` is the authoritative list — do not invent
   one:
 
@@ -137,11 +137,13 @@ enforced by `.loop/run.sh`, not by this file.
   | `agents` | `Axonn.Agents` | Thread, AgentRun, TenantAdmission, RunEvent, DecisionGate, RunStage |
   | `sandbox` | `Axonn.Sandbox` | includes `Project` — there is no `projects` capability |
   | `tenancy` | `Axonn.Tenancy` | Tenant |
-  | `metering` | `Axonn.Metering` | ConsumptionRecord, AccountingGap |
+  | `metering` | `Axonn.Metering` | ConsumptionRecord, AccountingGap; `period_totals` is what billing's overage and the settings usage read (`bill-tenants-for-plans-and-tokens`) |
   | `routing` | `Axonn.Routing` | DomainRegistration, AuthorizationRecord |
   | `model-access` | `Axonn.ModelAccess` | Credential, plus domain-module escape hatches |
   | `design` | `Axonn.Design` | Variant |
   | `assets` | `Axonn.Assets` | Asset, Tag, AssetTag (`store-project-assets` 3.1) |
+  | `billing` | `Axonn.Billing` | Plan, BillingAccount, Subscription, ProviderEvent, UsageReport: the provider's mirror; money moves only at the provider (`bill-tenants-for-plans-and-tokens`) |
+  | `operators` | `Axonn.Operators` | Operator, Token, AuditEvent: the platform's own staff, not customers (`stand-up-the-admin-app`) |
 
   The studio surface has no domain. `Axonn.Studio` is deliberately not
   one — it is the composition module `axonn_web` calls and owns no resource — but
@@ -165,8 +167,13 @@ enforced by `.loop/run.sh`, not by this file.
   `mix openspec.ash.sync` writes only `specs/<domain>/spec.md`; a new
   requirement goes to the sibling whose code owns its behaviour.
 
-  The eleventh is `deployment`, also domain-less: what a production install is
+  The twelfth is `deployment`, also domain-less: what a production install is
   and the steps it runs from the release. It is prose-primary for the same reason.
+
+  `admin-console` is domain-less too: the admin app (`apps/axonn_admin`), its
+  origin, its session and the rules every admin screen follows. It owns no
+  resource; its screens act on other domains' resources as an operator, so
+  its scenarios are graded by tests, not by a derived region.
 
   There is no `preview`, `billing`, `storage`, `adapters`,
   `observability` or `verification` capability. Those are prose-primary or do not
