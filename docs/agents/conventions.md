@@ -170,6 +170,16 @@ enforced by `.loop/run.sh`, not by this file.
   `mix openspec.ash.sync` writes only `specs/<domain>/spec.md`; a new
   requirement goes to the sibling whose code owns its behaviour.
 
+  Two of them changed owner with `curate-the-template-catalog`.
+  `design-catalog` now says the database is the template catalog: the seed
+  only adds a missing slug and reports a changed shipped document as drift,
+  and operators curate, list, unlist and retire from the admin. A template is
+  one or more pages, and its digest is derived from them. `design-gallery`
+  says every page of a template is previewed from the gallery origin only,
+  never inline on Studio's or the admin's, because a captured page runs its
+  scripts. A blueprint listing overlays the compiled catalog and never edits a
+  blueprint.
+
   The twelfth is `deployment`, also domain-less: what a production install is
   and the steps it runs from the release. It is prose-primary for the same reason.
 
