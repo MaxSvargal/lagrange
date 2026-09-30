@@ -162,10 +162,23 @@ enforced by `.loop/run.sh`, not by this file.
   `design-materialization`, `design-research`, `design-catalog`,
   `design-lanes`, and `agents-briefing`, `agents-transcript`, `agents-roles`,
   `agents-runs`. They share the parent's namespace (`design/FR-NNN`,
-  `agents/FR-NNN`). The parent keeps its Purpose, Non-Goals, the derived
+  `agents/FR-NNN`). `design-capture` (`capture-a-site-as-a-template`) is one
+  more `design` sibling: an operator's capture of a live site as a draft
+  template, `TemplateCapture` and `CapturePage`, in `design/FR-263` to
+  `design/FR-270`. The parent keeps its Purpose, Non-Goals, the derived
   region and the requirements about the domain's resources, because
   `mix openspec.ash.sync` writes only `specs/<domain>/spec.md`; a new
   requirement goes to the sibling whose code owns its behaviour.
+
+  Two of them changed owner with `curate-the-template-catalog`.
+  `design-catalog` now says the database is the template catalog: the seed
+  only adds a missing slug and reports a changed shipped document as drift,
+  and operators curate, list, unlist and retire from the admin. A template is
+  one or more pages, and its digest is derived from them. `design-gallery`
+  says every page of a template is previewed from the gallery origin only,
+  never inline on Studio's or the admin's, because a captured page runs its
+  scripts. A blueprint listing overlays the compiled catalog and never edits a
+  blueprint.
 
   The twelfth is `deployment`, also domain-less: what a production install is
   and the steps it runs from the release. It is prose-primary for the same reason.
@@ -307,6 +320,24 @@ Gates:
   counted hits never grow without an edit to the row. A new file needs a row.
 - `AxonnWeb.Live.Studio.Routes`: two panes claiming one event is a duplicate
   key in a map literal, a warning that `--warnings-as-errors` fails.
+
+Browser errors and the frame origin:
+
+- The frame origin (`AxonnWeb.FrameEndpoint`) stays write-free: no session,
+  no parsers, no route that accepts a report (`studio/FR-152`). A preview's
+  errors leave by `postMessage` to the Studio page that frames it, and Studio
+  sends them over its own LiveView socket as `client_error`
+  (`AxonnWeb.Live.Studio.ErrorPane`). Never add an intake route to the frame
+  origin: agent-authored script runs there.
+- The reporters: `assets/js/inspector/frame.js` in a design's frame (`fault`,
+  `console_error`); `priv/scaffold/inspector.js` in a materialized
+  application, inlined only behind the dev-only `:studio_inspector` flag, so
+  nothing published runs it; `assets/js/studio/error_reporter.js` for Studio
+  itself, which `app.js` wraps every hook in. None changes the page it
+  watches, and none is written into a design's document.
+- The server decides whose an error is: the tenant from the socket, the
+  variant and run from the canvas item it placed. A report's own ids are
+  ignored, and an item the socket did not place is dropped.
 
 ## Testing
 

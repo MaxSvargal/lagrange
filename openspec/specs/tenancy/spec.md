@@ -24,6 +24,13 @@ The structure lives in `Axonn.Tenancy` and is derived by
 A tenant SHALL carry a plan drawn from a closed set. It SHALL be writable only
 through a platform action; no tenant-facing path SHALL set or change it.
 
+The platform action that sets it SHALL be one of two: applying the tenant's
+subscription as the payment provider reports it (`billing/FR-003`), where an
+active subscription to a paid plan means paid and anything else means free; or
+an operator's recorded override (`tenancy/FR-010`). A tenant's checkout at the
+provider is not a tenant-facing path that sets the plan: the plan changes only
+when the provider's confirmation is applied.
+
 An account whose plan has never been set SHALL be on the free plan. There is no
 unclassified state: a plan the platform cannot determine is one it must be safe
 to be wrong about, and free is the value whose consequences are bounded.
@@ -35,6 +42,10 @@ to be wrong about, and free is the value whose consequences are bounded.
 #### Scenario: A tenant cannot change its own plan
 - **WHEN** a tenant actor attempts to set a plan through any action available to it
 - **THEN** the attempt is refused
+
+#### Scenario: A confirmed subscription sets the plan
+- **WHEN** the provider's confirmation of an active subscription to a paid plan is applied for a tenant with no override
+- **THEN** the tenant's plan is paid
 
 ### Requirement: Changing an account's plan SHALL take effect on its environments
 
@@ -103,6 +114,56 @@ for every other tenant.
 - **THEN** maintenance for the remaining tenants completes
 - **AND** the broken tenant is reported, not silently skipped
 
+### Requirement: `tenancy/FR-008` — the operator bypass sits beside the platform-admin bypass and does not replace it
+
+A resource that adopts operator access SHALL authorize both the system platform-admin actor (`tenancy/FR-006`) and an enabled operator (`operators/FR-003`). Adding the operator bypass SHALL NOT change what any system actor, curator or customer user may do.
+
+Tenant isolation for customer users SHALL be unchanged: a customer user SHALL still read and write only their own tenant's records.
+
+#### Scenario: a curator is still not an operator {#tenancy/FR-008/S1}
+
+- **WHEN** a user with the curator role reads another tenant's record on a resource that adopts operator access
+- **THEN** the read is refused, as before
+
+### Requirement: `tenancy/FR-009` — there is exactly one house tenant, and it exists before any operator work
+
+The platform SHALL hold at most one house tenant. It SHALL be created by the first operator command that needs it, and creating it again SHALL return the existing one rather than create a second. No database migration or deploy step SHALL create it, so a freshly migrated database still holds no organization (`deployment/FR-005`).
+
+#### Scenario: a second creation returns the first {#tenancy/FR-009/S1}
+
+- **WHEN** the house tenant is ensured twice
+- **THEN** exactly one house tenant exists
+
+### Requirement: `tenancy/FR-010` — an operator's plan override is recorded as an override and wins until cleared
+
+An operator MAY set a tenant's plan by hand as an override, with a reason. While an override stands, subscription changes SHALL NOT move the tenant's plan. The override SHALL be shown wherever the tenant's plan is shown, and clearing it SHALL return the tenant to the plan its subscription implies.
+
+#### Scenario: an override survives a subscription event {#tenancy/FR-010/S1}
+
+- **WHEN** a tenant with an operator override to paid receives a subscription cancellation
+- **THEN** the tenant's plan stays paid and the override is still shown
+
+#### Scenario: clearing an override follows the subscription {#tenancy/FR-010/S2}
+
+- **WHEN** an operator clears the override of a tenant with no active subscription
+- **THEN** the tenant's plan is free
+
+### Requirement: `tenancy/FR-011` — an operator's suspend, resume or offboard carries its reason into the tenant's history
+
+When an operator suspends, resumes or begins offboarding a tenant, the reason SHALL be recorded with the transition and SHALL appear in the tenant's audit events, naming the operator. The same transitions made by a system actor SHALL keep working without a reason.
+
+Members of a suspended tenant SHALL be told the organization is suspended when they sign in. The operator's reason SHALL NOT be shown to them.
+
+#### Scenario: the reason is in the tenant's history {#tenancy/FR-011/S1}
+
+- **WHEN** an operator suspends a tenant with the reason "chargeback"
+- **THEN** the tenant's audit events show the suspension, the operator and "chargeback"
+
+#### Scenario: members do not see the operator's reason {#tenancy/FR-011/S2}
+
+- **WHEN** a member of a suspended tenant signs in
+- **THEN** they are told the organization is suspended, and the reason is not shown
+
 ## Declared contract
 
 Generated from the Ash DSL. Never hand-edited — change the resource and run
@@ -141,6 +202,10 @@ _Generated by `mix openspec.ash.sync` from the Ash DSL. Do not edit._
 
 - `unique_house`: `house?`
 - `unique_name`: `name`
+
+#### Relationships
+
+- `memberships` (`has_many`) -> `Axonn.Accounts.Membership`
 
 #### Actions
 
@@ -191,8 +256,12 @@ _Generated by `mix openspec.ash.sync` from the Ash DSL. Do not edit._
   - change `Axonn.Tenancy.Changes.DerivePlan`
   - change `Axonn.Tenancy.Changes.RederiveEnvironmentAvailability`
 - **`offboard`** (`update`)
-  - Begins teardown. The store still exists until `finalize_offboarding`.
+  - Begins teardown. The store still exists until `finalize_offboarding`. An operator gives a reason and types the tenant's name; the system actor needs neither (`admin-console/FR-008`). 
+  - arg `confirm_name`: `String`, nullable yes
+  - arg `reason`: `String`, nullable yes
   - validate `Axonn.Tenancy.Validations.NotHouse`
+  - validate `Axonn.Tenancy.Validations.OperatorReason`
+  - validate `Axonn.Tenancy.Validations.ConfirmsName`
   - change `AshStateMachine.BuiltinChanges.TransitionState`(target: `:offboarding`)
   - change `Axonn.Tenancy.Changes.SetStateChangedAt`
   - change `Axonn.Tenancy.Changes.EmitLifecycleTelemetry`(event: `:offboarding`)
@@ -207,7 +276,10 @@ _Generated by `mix openspec.ash.sync` from the Ash DSL. Do not edit._
   - change `Axonn.Tenancy.Changes.DerivePlan`
   - change `Axonn.Tenancy.Changes.RederiveEnvironmentAvailability`
 - **`resume`** (`update`)
-  - Returns a suspended tenant to service.
+  - Returns a suspended tenant to service. An operator gives a reason, which the audit records; the system actor needs none (`tenancy/FR-011`). 
+  - arg `reason`: `String`, nullable yes
+  - validate `Axonn.Tenancy.Validations.NotHouse`
+  - validate `Axonn.Tenancy.Validations.OperatorReason`
   - change `AshStateMachine.BuiltinChanges.TransitionState`(target: `:active`)
   - change set_attribute(attribute: `:suspended_reason`, value: `nil`)
   - change `Axonn.Tenancy.Changes.SetStateChangedAt`
@@ -247,7 +319,7 @@ Then:
   authorize_if: always true
   
 When:
-  action in [:override_plan, :clear_plan_override] and actor is an enabled operator
+  action in [:override_plan, :clear_plan_override, :suspend, :offboard] and actor is an enabled operator
 Then:
   forbid_unless: actor confirmed a second factor in the last 10 minutes
   authorize_if: always true
