@@ -162,7 +162,10 @@ enforced by `.loop/run.sh`, not by this file.
   `design-materialization`, `design-research`, `design-catalog`,
   `design-lanes`, and `agents-briefing`, `agents-transcript`, `agents-roles`,
   `agents-runs`. They share the parent's namespace (`design/FR-NNN`,
-  `agents/FR-NNN`). The parent keeps its Purpose, Non-Goals, the derived
+  `agents/FR-NNN`). `design-capture` (`capture-a-site-as-a-template`) is one
+  more `design` sibling: an operator's capture of a live site as a draft
+  template, `TemplateCapture` and `CapturePage`, in `design/FR-263` to
+  `design/FR-270`. The parent keeps its Purpose, Non-Goals, the derived
   region and the requirements about the domain's resources, because
   `mix openspec.ash.sync` writes only `specs/<domain>/spec.md`; a new
   requirement goes to the sibling whose code owns its behaviour.
