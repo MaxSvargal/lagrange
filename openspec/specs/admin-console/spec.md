@@ -175,3 +175,12 @@ The admin app SHALL list every blueprint the release ships, with its listing's e
 
 - **WHEN** an operator disables `landing` from the blueprint list
 - **THEN** its listing shows it disabled, and blueprint choice no longer offers it
+
+### Requirement: `admin-console/FR-012` — operators start, follow and review captures from the admin
+
+The admin app SHALL offer a capture form taking up to ten URLs of one site, and SHALL show each capture's stages and pages advancing live, without a reload. It SHALL list captures with their state, and offer retry on a failed one and abandon on any before saving. Review, comparison, fixes and saving SHALL be done from a capture's own page (`design/FR-268`).
+
+#### Scenario: progress appears without a reload {#admin-console/FR-012/S1}
+
+- **WHEN** an operator watches a capture while its second page finishes capturing
+- **THEN** that page shows as captured without the operator reloading

@@ -237,6 +237,22 @@ store becomes an execution surface.
   requested
 - **THEN** it is delivered as a file rather than rendered in place
 
+### Requirement: `assets/FR-009` — an asset a template links is readable by every tenant that can start from the template
+
+An asset the house tenant owns and a published or retired template links SHALL be readable by any signed-in person and any run that can start from that template, through the same two byte paths as every other asset (`assets/FR-005`): the Studio path, authorised at the moment of the read by the link from the template, and the run's own directory, written before the run starts. No other house-tenant asset SHALL be readable outside the house tenant.
+
+A template's document SHALL link its assets by the platform's asset path, never by an object store address. When a design built from a template is materialized, the application SHALL carry its own copies, served as that application's assets.
+
+#### Scenario: another tenant's preview loads a template image {#assets/FR-009/S1}
+
+- **WHEN** a person in tenant A previews a design started from a captured template
+- **THEN** the template's images load, and tenant A gains no read of any other house-tenant asset
+
+#### Scenario: an unsaved capture's asset is not readable {#assets/FR-009/S2}
+
+- **WHEN** a person outside the house tenant requests an asset kept by a capture that was never saved
+- **THEN** the read is refused
+
 ## Declared contract
 
 Generated from the Ash DSL. Never hand-edited — change the resource and run
