@@ -159,3 +159,25 @@ An action marked sensitive (one that moves money, or ends or restricts a tenant'
 
 - **WHEN** an operator's last confirmed code is older than 10 minutes, or there is none, and they call a sensitive action
 - **THEN** it is refused; after confirming a current code, it is allowed
+
+### Requirement: `operators/FR-009` — a step-up code is guessed no more often than a sign-in code, and belongs to the operator who entered it
+
+A wrong step-up code SHALL count as a failed attempt toward the same lock as a failed sign-in (`operators/FR-007`): five failures in a row, of either kind, SHALL lock the operator for 15 minutes. While the operator is locked, a step-up SHALL be refused even with a current code, and the operator SHALL be told to wait rather than that the code is wrong. Each refused step-up code SHALL write an audit entry naming the operator, and the lock SHALL write one when it is set.
+
+A confirmed step-up SHALL count only for the operator who confirmed it. Signing in SHALL start with no step-up, and a session whose operator no longer authenticates SHALL keep none.
+
+#### Scenario: five wrong step-up codes lock the operator {#operators/FR-009/S1}
+
+- **WHEN** a signed-in operator enters five wrong step-up codes in a row
+- **THEN** a current code is refused at step-up and at sign-in until 15 minutes have passed
+- **AND** the audit log holds five refused step-ups and one lock for that operator
+
+#### Scenario: sign-in and step-up failures count together {#operators/FR-009/S2}
+
+- **WHEN** an operator fails sign-in three times and then enters two wrong step-up codes
+- **THEN** the operator is locked
+
+#### Scenario: a step-up does not pass to the next operator in the browser {#operators/FR-009/S3}
+
+- **WHEN** a session carries one operator's fresh step-up and another operator signs in with it
+- **THEN** the second operator is asked for a code before a sensitive action
