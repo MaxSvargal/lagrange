@@ -1120,7 +1120,7 @@ Then:
   - change `AshEvents.Events.ReplayChangeWrapper`(change: `%Ash.Resource.Change{change: {Axonn.Accounts.Invitation.Changes.ClearJoinExclusion, []}, on: nil, only_when_valid?: false, description: nil, always_atomic?: false, where: [], __spark_metadata__: :_elided}`)
   - change `AshEvents.Events.Changes.ApplyChangedAttributes`(replay_config: `[]`)
 - **`resend`** (`update`) -- **escape hatch:** manual
-  - Replaces a pending invitation's link (`accounts/FR-023`, design D3): a new invitation for the same address and organization with a fresh expiry, this one expired now and pointed at it, and the new one mailed after commit. Refused unless pending. An operator's act, with a reason, audited. 
+  - Replaces a pending invitation's link (`accounts/FR-023`): a new invitation for the same address and organization with a fresh expiry, this one expired now and pointed at it, and the new one mailed after commit. Refused unless pending. An operator's act, with a reason, audited. 
   - change `AshEvents.Events.Changes.StoreChangesetParams`
   - change `AshEvents.Events.Changes.ApplyReplayPrimaryKey`
   - change `AshEvents.Events.ReplayValidationWrapper`(message: `nil`, validation: `%Ash.Resource.Validation{validation: {Axonn.Accounts.Invitation.Validations.Resendable, []}, module: Axonn.Accounts.Invitation.Validations.Resendable, opts: [], only_when_valid?: false, description: nil, message: nil, before_action?: false, always_atomic?: false, where: [], on: [], __spark_metadata__: :_elided}`)
