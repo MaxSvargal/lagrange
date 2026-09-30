@@ -199,6 +199,22 @@ and the operator reconciling gaps pursues nothing.
 - **WHEN** a delegated call on any of the three paths is interrupted after its process started, and no terminal accounting line arrived
 - **THEN** an accounting gap is recorded for its attribution, as before this requirement
 
+### Requirement: `metering/FR-023` — consumption can be totalled per tenant, billing period and funding source
+
+The platform SHALL be able to total a tenant's recorded token consumption over any half-open time range, split by funding source. The total for a range SHALL equal the sum of the records whose recorded time falls in it. A record SHALL fall in exactly one of two adjacent ranges, never both and never neither.
+
+The total SHALL be computed in the database, not by loading records into memory.
+
+#### Scenario: adjacent periods do not double count {#metering/FR-023/S1}
+
+- **WHEN** a consumption record's time equals the boundary between two periods
+- **THEN** it is counted in the later period only
+
+#### Scenario: funding sources are separated {#metering/FR-023/S2}
+
+- **WHEN** a tenant has platform-funded and own-credential consumption in one period
+- **THEN** the period's totals report them separately
+
 ## Declared contract
 
 Generated from the Ash DSL. Never hand-edited — change the resource and run
