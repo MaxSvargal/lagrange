@@ -93,8 +93,9 @@ defmodule Axonn.Umbrella.MixProject do
 
   defp aliases do
     [
-      # Installs the git hooks, then runs `mix setup` in each app.
-      setup: [&install_git_hooks/1, "cmd mix setup"],
+      # Installs the git hooks, fetches the root's own deps (`usage_rules`, `foundry`),
+      # which no app's `deps.get` reaches, then runs `mix setup` in each app.
+      setup: [&install_git_hooks/1, "deps.get", "cmd mix setup"],
       # The product, on every commit: docs/agents/conventions.md, "Which gate runs what".
       precommit: [
         # Check forms only: `format` and `deps.unlock --unused` mutate and exit 0.
