@@ -144,12 +144,24 @@ The admin app SHALL list threads across tenants, filterable by tenant, date and 
 - its tokens and cost;
 - the browser errors recorded for its variants.
 
+A run's events SHALL be read a page at a time, in sequence, with the rest a click away, so a long run's page opens without reading its whole history.
+
 These screens SHALL be read-only: none SHALL retry, cancel or edit a run or a message. Opening a thread or run SHALL be recorded as an operator read of its tenant (`operators/FR-004`).
 
 #### Scenario: a failed run shows where it failed {#admin-console/FR-010/S1}
 
 - **WHEN** an operator opens a run that failed at its verifier stage
 - **THEN** the timeline shows every stage up to the verifier, the verifier's outcome, and the run's terminal cause
+
+#### Scenario: a run shows the browser errors recorded for it {#admin-console/FR-010/S2}
+
+- **WHEN** an operator opens a run whose preview reported a browser error
+- **THEN** the run's page lists that error, linking to its entry in the browser error list
+
+#### Scenario: a long run's events come a page at a time {#admin-console/FR-010/S3}
+
+- **WHEN** an operator opens a run with more events than one page holds, and asks for more
+- **THEN** the first page shows the earliest events in sequence, and the next page continues from the last one shown, with none repeated or skipped
 
 ### Requirement: `admin-console/FR-011` — operators see agent performance for a period, and browser errors grouped by cause
 
@@ -176,6 +188,11 @@ The admin app SHALL list every blueprint the release ships, with its listing's e
 - **WHEN** an operator disables `landing` from the blueprint list
 - **THEN** its listing shows it disabled, and blueprint choice no longer offers it
 
+#### Scenario: the template list shows a published template's poster {#admin-console/FR-009/S3}
+
+- **WHEN** an operator lists templates, one published and one draft
+- **THEN** the published one shows its recorded poster, loaded from Studio's origin, and the draft shows none
+
 ### Requirement: `admin-console/FR-012` — operators start, follow and review captures from the admin
 
 The admin app SHALL offer a capture form taking up to ten URLs of one site, and SHALL show each capture's stages and pages advancing live, without a reload. It SHALL list captures with their state, and offer retry on a failed one and abandon on any before saving. Review, comparison, fixes and saving SHALL be done from a capture's own page (`design/FR-268`).
@@ -184,3 +201,36 @@ The admin app SHALL offer a capture form taking up to ten URLs of one site, and 
 
 - **WHEN** an operator watches a capture while its second page finishes capturing
 - **THEN** that page shows as captured without the operator reloading
+
+### Requirement: `admin-console/FR-014` — a crafted or stale event never takes an admin page down
+
+An admin page SHALL stay up when it receives an event it cannot act on: an unknown event, an event naming a row, section or target the page does not hold, or one missing a field it needs. It SHALL keep what the operator had on screen, change nothing, and record the event where the platform's logs will show it. When the operator's own action is what failed, the page SHALL say so.
+
+#### Scenario: a crafted event leaves the page as it was {#admin-console/FR-014/S1}
+
+- **WHEN** a signed-in admin page receives an event with an unknown name or with fields it does not expect
+- **THEN** the page is still connected and shows what it showed before
+- **AND** no record has changed
+
+### Requirement: `admin-console/FR-015` — a row offers only the actions that can apply to it
+
+An admin list SHALL NOT offer a row an item action that its state rules out. A provider event SHALL offer a retry only when its processing failed. A canceled subscription SHALL offer neither a plan change nor a cancellation. Where a row action is not offered, a crafted request for it SHALL change nothing (`admin-console/FR-003`).
+
+#### Scenario: retry is offered on a failed event only {#admin-console/FR-015/S1}
+
+- **WHEN** an operator lists provider events, one failed and one processed
+- **THEN** only the failed one offers a retry, and a crafted retry of the processed one leaves it processed
+
+#### Scenario: a canceled subscription offers no plan change or cancellation {#admin-console/FR-015/S2}
+
+- **WHEN** an operator lists subscriptions, one active and one canceled
+- **THEN** the canceled one offers neither a plan change nor a cancellation, and the active one offers both
+
+### Requirement: `admin-console/FR-016` — a tenant named on an admin screen links to its page
+
+Wherever an admin list or page shows the tenant a record belongs to, it SHALL link to that tenant's page (`admin-console/FR-007`), so the operator never copies an id to find the tenant.
+
+#### Scenario: a thread links to its tenant {#admin-console/FR-016/S1}
+
+- **WHEN** an operator opens the thread list, a thread's page or one of its runs
+- **THEN** each shows the thread's tenant as a link to `/tenants/<id>`
