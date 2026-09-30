@@ -311,6 +311,24 @@ Gates:
 - `AxonnWeb.Live.Studio.Routes`: two panes claiming one event is a duplicate
   key in a map literal, a warning that `--warnings-as-errors` fails.
 
+Browser errors and the frame origin:
+
+- The frame origin (`AxonnWeb.FrameEndpoint`) stays write-free: no session,
+  no parsers, no route that accepts a report (`studio/FR-152`). A preview's
+  errors leave by `postMessage` to the Studio page that frames it, and Studio
+  sends them over its own LiveView socket as `client_error`
+  (`AxonnWeb.Live.Studio.ErrorPane`). Never add an intake route to the frame
+  origin: agent-authored script runs there.
+- The reporters: `assets/js/inspector/frame.js` in a design's frame (`fault`,
+  `console_error`); `priv/scaffold/inspector.js` in a materialized
+  application, inlined only behind the dev-only `:studio_inspector` flag, so
+  nothing published runs it; `assets/js/studio/error_reporter.js` for Studio
+  itself, which `app.js` wraps every hook in. None changes the page it
+  watches, and none is written into a design's document.
+- The server decides whose an error is: the tenant from the socket, the
+  variant and run from the canvas item it placed. A report's own ids are
+  ignored, and an item the socket did not place is dropped.
+
 ## Testing
 
 Moved to [`testing.md`](testing.md), "What makes a test evidence": Principle IX,
