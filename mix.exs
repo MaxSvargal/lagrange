@@ -220,8 +220,8 @@ defmodule Axonn.Umbrella.MixProject do
 
   # `{name, app_dir, args, env}`. A full run never reuses the per-worktree database.
   # `apps/axonn_web` binds a fixed port, so it is one lane: the whole browser tier, a
-  # missing driver a failure, and :a11y and :soak on. The admin lane's journey needs the
-  # same driver, and its customer ports hash apart (`config/test.exs`). Args given to
+  # missing driver a failure, and :a11y and :soak on. The admin lane needs no browser; the
+  # customer endpoints it starts hash their ports apart (`config/test.exs`). Args given to
   # `prepush` replace every lane's args, and a lane left identical to an earlier one is
   # dropped.
   defp side_by_side_lanes(args) do
@@ -232,7 +232,7 @@ defmodule Axonn.Umbrella.MixProject do
       {"axonn", "apps/axonn", ["--exclude", "machine_global:true"], env},
       {"axonn-machine-global", "apps/axonn", ["--only", "machine_global:true"], env},
       {"axonn_web", "apps/axonn_web", [], web_env},
-      {"axonn_admin", "apps/axonn_admin", [], env ++ [{"AXONN_REQUIRE_BROWSER", "1"}]}
+      {"axonn_admin", "apps/axonn_admin", [], env}
     ]
 
     if args == [] do
