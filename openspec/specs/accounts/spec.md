@@ -1426,6 +1426,8 @@ Then:
 | `id` | `UUID` | no | yes | _opaque (function)_ |
 | `locale` | `Axonn.Accounts.Locale` | no | yes | `:en` |
 | `platform_role` | `Atom` | yes | yes | -- |
+| `sign_in_locked_at` | `UtcDatetimeUsec` | yes | yes | -- |
+| `sign_in_locked_reason` | `String` | yes | yes | -- |
 
 #### Identities
 
@@ -1469,6 +1471,7 @@ Then:
 - **`get_by_subject`** (`read`)
   - Get a user by the subject claim in a JWT
   - arg `subject`: `String`, nullable no
+  - prepare `Axonn.Accounts.User.Preparations.RefuseLocked`
   - prepare `AshAuthentication.Preparations.FilterBySubject`
 - **`read`** (`read`, primary)
   - The actor's own user row, plus the reads AshAuthentication performs while it signs someone in. Users who share an organization with the actor are `:for_shared_organization`. 
@@ -1476,14 +1479,17 @@ Then:
   - Attempt to sign in using a email and password.
   - arg `email`: `CiString`, nullable no
   - arg `password`: `String`, nullable no
+  - prepare `Axonn.Accounts.User.Preparations.RefuseLocked`
   - prepare `AshAuthentication.Strategy.Password.SignInPreparation`
 - **`sign_in_with_remember_me`** (`read`)
   - Attempt to sign in using a remember me token.
   - arg `token`: `String`, nullable no
+  - prepare `Axonn.Accounts.User.Preparations.RefuseLocked`
   - prepare `AshAuthentication.Strategy.RememberMe.SignInPreparation`
 - **`sign_in_with_token`** (`read`)
   - Attempt to sign in using a short-lived sign in token.
   - arg `token`: `String`, nullable no
+  - prepare `Axonn.Accounts.User.Preparations.RefuseLocked`
   - prepare `AshAuthentication.Strategy.Password.SignInWithTokenPreparation`
 - **`change_locale`** (`update`)
   - Sets the language a person reads the product in (`accounts/FR-010`). The person's own choice when they make one in the product, and the browser's request on their first confirmed sign-in; an explicit choice is never overwritten by a later request's header. 
@@ -1498,7 +1504,9 @@ Then:
   - validate `AshAuthentication.Strategy.Password.PasswordValidation`(password_argument: `:current_password`, strategy_name: `:password`)
   - change `AshAuthentication.Strategy.Password.HashPasswordChange`(strategy_name: `:password`)
 - **`confirm`** (`update`)
+  - Confirms the address the mailed link was sent to, and signs in.
   - arg `confirm`: `String`, nullable no
+  - validate `Axonn.Accounts.User.Validations.NotLocked`
   - change `AshAuthentication.AddOn.Confirmation.ConfirmChange`
   - change `AshAuthentication.GenerateTokenChange`
 - **`grant_platform_role`** (`update`) -- **escape hatch:** manual
@@ -1509,12 +1517,20 @@ Then:
   - change `AshEvents.Events.ReplayChangeWrapper`(change: `%Ash.Resource.Change{change: {Axonn.Accounts.User.Changes.RecordPreviousRole, []}, on: nil, only_when_valid?: false, description: nil, always_atomic?: false, where: [], __spark_metadata__: :_elided}`)
   - change `AshEvents.Events.ReplayChangeWrapper`(change: `%Ash.Resource.Change{change: {Ash.Resource.Change.SetAttribute, [value: {:_arg, :role}, attribute: :platform_role]}, on: nil, only_when_valid?: false, description: nil, always_atomic?: false, where: [], __spark_metadata__: :_elided}`)
   - change `AshEvents.Events.Changes.ApplyChangedAttributes`(replay_config: `[]`)
+- **`lock_sign_in`** (`update`)
+  - Stops a person signing in (`accounts/FR-022`). Sets the lock, revokes every token stored for them in the same transaction so each open session's next request is signed out, and after commit sends their open LiveViews to sign-in. Memberships, projects and designs are untouched. An operator's act, with a reason, audited. 
+  - arg `reason`: `String`, nullable no
+  - change set_attribute(attribute: `:sign_in_locked_at`, value: _opaque (function)_)
+  - change set_attribute(attribute: `:sign_in_locked_reason`, value: arg(reason))
+  - change `Axonn.Accounts.User.Changes.EndSessions`
+  - change `Axonn.Operators.Changes.Audit`
 - **`reset_password_with_token`** (`update`)
   - Sets a new password on the strength of a reset token instead of the old password, for the account that can no longer supply one. The token is validated first, the new password must match its confirmation, only its hash is written, and an authentication token is generated — so a successful reset also signs the account in. 
   - arg `password`: `String`, nullable no
   - arg `password_confirmation`: `String`, nullable no
   - arg `reset_token`: `String`, nullable no
   - validate `AshAuthentication.Strategy.Password.ResetTokenValidation`
+  - validate `Axonn.Accounts.User.Validations.NotLocked`
   - validate `AshAuthentication.Strategy.Password.PasswordConfirmationValidation`
   - change `AshAuthentication.Strategy.Password.HashPasswordChange`
   - change `AshAuthentication.GenerateTokenChange`
@@ -1525,6 +1541,12 @@ Then:
   - change `AshEvents.Events.ReplayChangeWrapper`(change: `%Ash.Resource.Change{change: {Axonn.Accounts.User.Changes.RecordPreviousRole, []}, on: nil, only_when_valid?: false, description: nil, always_atomic?: false, where: [], __spark_metadata__: :_elided}`)
   - change `AshEvents.Events.ReplayChangeWrapper`(change: `%Ash.Resource.Change{change: {Ash.Resource.Change.SetAttribute, [value: nil, attribute: :platform_role]}, on: nil, only_when_valid?: false, description: nil, always_atomic?: false, where: [], __spark_metadata__: :_elided}`)
   - change `AshEvents.Events.Changes.ApplyChangedAttributes`(replay_config: `[]`)
+- **`unlock_sign_in`** (`update`)
+  - Lets a locked person sign in again (`accounts/FR-022`). Sessions the lock ended stay ended. An operator's act, with a reason, audited. 
+  - arg `reason`: `String`, nullable no
+  - change atomic(attribute: `:sign_in_locked_at`, expr: `nil`, cast_atomic?: `true`)
+  - change atomic(attribute: `:sign_in_locked_reason`, expr: `nil`, cast_atomic?: `true`)
+  - change `Axonn.Operators.Changes.Audit`
 
 #### Resource-level changes
 
@@ -1550,6 +1572,22 @@ When:
   actor.platform_admin? == true
 Then:
   authorize_if: always true
+  
+When:
+  action.type == :read
+Then:
+  authorize_if: actor is an enabled operator
+  
+When:
+  action == :lock_sign_in
+Then:
+  forbid_unless: actor confirmed a second factor in the last 10 minutes
+  authorize_if: actor is an enabled operator
+  
+When:
+  action == :unlock_sign_in
+Then:
+  authorize_if: actor is an enabled operator
   
 When:
   action == :for_shared_organization
