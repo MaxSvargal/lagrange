@@ -25,7 +25,7 @@ Its session cookie SHALL be host-only on the admin origin, `Secure`, `HttpOnly` 
 
 The admin app SHALL offer password sign-in only when the deployment enables it by flag. With the flag off, the sign-in page SHALL NOT offer a password form, and a password sign-in request SHALL be refused even if crafted by hand.
 
-Every admin page except sign-in and enrollment SHALL require a signed-in, enabled operator; any other request SHALL be sent to sign-in. An admin session SHALL end after 12 hours, and after 30 minutes without a request. Signing in SHALL start a new session rather than reuse the one the request carried, and signing out SHALL revoke the session's token.
+Every admin page except sign-in and enrollment SHALL require a signed-in, enabled operator; any other request SHALL be sent to sign-in. An admin session SHALL end 12 hours after sign-in, whether or not it made requests in between. Signing in SHALL start a new session rather than reuse the one the request carried, and signing out SHALL revoke the session's token.
 
 #### Scenario: a crafted password sign-in is refused when the flag is off {#admin-console/FR-002/S1}
 
@@ -34,7 +34,9 @@ Every admin page except sign-in and enrollment SHALL require a signed-in, enable
 
 #### Scenario: an idle session ends {#admin-console/FR-002/S2}
 
-- **WHEN** an operator's session has made no request for more than 30 minutes
+- **WHEN** an operator's session has made no request for 11 hours
+- **THEN** the next request reaches the page
+- **AND WHEN** it has made no request for more than 12 hours
 - **THEN** the next request is sent to sign-in
 
 ### Requirement: `admin-console/FR-003` — nothing in the admin app hard-deletes
