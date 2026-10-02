@@ -895,6 +895,30 @@ An operator SHALL be able to resend an invitation that is still pending. Resendi
 - **WHEN** an operator resends a pending invitation and the invitee then opens the original link
 - **THEN** the original link is refused and the new one is accepted
 
+### Requirement: `accounts/FR-024` — the house tenant admits only operators' studio accounts, and no customer path reaches one
+
+A membership in the house tenant SHALL be granted only to an operator's studio account (`operators/FR-010`). The platform SHALL refuse every other way into the house tenant:
+
+- an invitation into it;
+- a grant naming it for any other user;
+- an email-domain claim by it;
+- a domain join into it.
+
+Each refusal SHALL change nothing.
+
+A studio account SHALL be refused by every customer sign-in and recovery path: password sign-in, remember-me, password reset and confirmation, and any strategy added later. Registration SHALL refuse the reserved address domain studio accounts use. A request naming a studio account's address SHALL send no mail, issue no token and change no record. It SHALL answer as the same request answers for an address that has no account, so the request does not reveal that the account exists.
+
+#### Scenario: an invitation into the house tenant is refused {#accounts/FR-024/S1}
+
+- **WHEN** an operator's studio account invites a customer's address into the house tenant
+- **THEN** the invitation is refused, and no invitation or membership exists
+
+#### Scenario: a customer path does not reach a studio account {#accounts/FR-024/S2}
+
+- **WHEN** a password reset and a password sign-in are each requested for a studio account's address
+- **THEN** no token is issued and no mail is sent for that account
+- **AND** each answer is the one an unknown address gets
+
 ## Declared contract
 
 Generated from the Ash DSL. Never hand-edited — change the resource and run

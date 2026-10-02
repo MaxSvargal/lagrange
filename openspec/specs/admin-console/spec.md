@@ -39,9 +39,9 @@ Every admin page except sign-in and enrollment SHALL require a signed-in, enable
 - **AND WHEN** it has made no request for more than 12 hours
 - **THEN** the next request is sent to sign-in
 
-### Requirement: `admin-console/FR-003` — nothing in the admin app hard-deletes
+### Requirement: `admin-console/FR-003` — nothing in the admin app hard-deletes, except a template an operator deletes on purpose
 
-No admin screen, item action, resource action, bulk action or crafted event SHALL destroy a record. Removal SHALL be a named state change on the record (retire, disable, offboard, archive), and the record SHALL remain readable afterwards.
+No admin screen, item action, resource action, bulk action or crafted event SHALL destroy a record, with one exception: a template's Delete (`admin-console/FR-019`), a named action on the template's own page that asks for a fresh code and a reason, says what it removes before it runs, and leaves an audit entry. Every other removal SHALL be a named state change on the record (retire, disable, offboard, archive), and the record SHALL remain readable afterwards.
 
 #### Scenario: a crafted delete event does nothing {#admin-console/FR-003/S1}
 
@@ -176,14 +176,16 @@ The admin app SHALL show the agent performance figures (`agents/FR-250`) for a p
 
 ### Requirement: `admin-console/FR-009` — operators curate templates and blueprints from their own screens
 
-The admin app SHALL list templates with their state, listed flag, category, position and first-page poster, filterable by state, listed and category. A template's page SHALL show every page's preview and offer list, unlist, retire and edit of its title, summary, category, style tags and position. It SHALL NOT offer to edit a page's document. Retiring SHALL say that it cannot be undone before it is confirmed.
+The admin app SHALL list templates with their state, listed flag, site types, industries, style tags, position and first-page poster, filterable by state, listed, site types, industries and style tags. Each facet filter SHALL take several values and SHALL match a template holding any of them. A template's page SHALL show every page's preview and its facets, and offer list, unlist, retire and edit of its title, summary, site types, industries, style tags and position, each facet chosen from its closed list (`design/FR-216`), as controls on the page itself, each asking for a reason. The page's header SHALL also offer **Edit in studio**, beside those controls, which hands the operator's browser to the studio for that template (`operators/FR-011`) in a new tab, and **Delete** (`admin-console/FR-019`). The page SHALL say what the template's state means, link the capture and source URLs it came from, say that its pages are edited in the studio, and show its version history (`admin-console/FR-018`).
+
+No admin screen SHALL hold a page's document or a field that edits one; documents change only by a save from the studio (`design/FR-275`). Retiring SHALL say that it cannot be undone before it is confirmed.
 
 The admin app SHALL list every blueprint the release ships, with its listing's enabled flag, title, summary and tags, and SHALL show its manifest read-only. It SHALL offer enable, disable and edit of the listing.
 
 #### Scenario: a template's document is not editable {#admin-console/FR-009/S1}
 
 - **WHEN** an operator opens a published template in the admin
-- **THEN** its pages are shown as previews, and no control edits their documents
+- **THEN** its pages are shown as previews, no control on the page edits their documents, and the header offers Edit in studio
 
 #### Scenario: disabling a blueprint from the admin {#admin-console/FR-009/S2}
 
@@ -195,14 +197,57 @@ The admin app SHALL list every blueprint the release ships, with its listing's e
 - **WHEN** an operator lists templates, one published and one draft
 - **THEN** the published one shows its recorded poster, loaded from Studio's origin, and the draft shows none
 
+#### Scenario: a template is managed from its own page {#admin-console/FR-009/S4}
+
+- **WHEN** an operator opens a published, listed template's page and unlists it with a reason
+- **THEN** the template is unlisted, the page shows it unlisted and now offers to list it, and retiring asks for a fresh code before it runs
+
+#### Scenario: an operator gives a template a second site type {#admin-console/FR-009/S5}
+
+- **WHEN** an operator checks `ecommerce` beside `landing` on a template's page and saves with a reason
+- **THEN** the template holds both site types, and the list filtered by `ecommerce` shows it
+
+#### Scenario: Edit in studio hands off to the studio for that template {#admin-console/FR-009/S6}
+
+- **WHEN** an operator presses Edit in studio in a template page's header
+- **THEN** the admin answers with a redirect to the studio origin's handoff address
+- **AND** an audit entry names the operator and the template
+
 ### Requirement: `admin-console/FR-012` — operators start, follow and review captures from the admin
 
-The admin app SHALL offer a capture form taking up to ten URLs of one site, and SHALL show each capture's stages and pages advancing live, without a reload. It SHALL list captures with their state, and offer retry on a failed one and abandon on any before saving. Review, comparison, fixes and saving SHALL be done from a capture's own page (`design/FR-268`).
+The admin app SHALL offer a capture form taking up to ten URLs of one site, and SHALL show each capture's stages and pages advancing live, without a reload. It SHALL list captures with their state, and offer retry on a failed one and abandon on any before saving. Review, comparison, fixes, saving and Edit in studio SHALL be done from a capture's own page (`design/FR-268`). A saved capture whose pages made several templates, one per site, SHALL list an Edit in studio link for each of them, each opening its own tab (`design/FR-268`).
+
+A capture's page SHALL show its stages in order, each marked done, current, failed, abandoned or still to come, with the time it took or has taken where the platform still knows it; each page's state within the stage at hand, naming the page being worked on as "page n of m" and, for a page still waiting, what it waits for; and one sentence on what is happening now. Comparison and fix rounds SHALL be counted on the stage and on each page, with the last comparison's mismatch per width. A page paused at its turn limit SHALL say so and offer to continue it.
 
 #### Scenario: progress appears without a reload {#admin-console/FR-012/S1}
 
 - **WHEN** an operator watches a capture while its second page finishes capturing
 - **THEN** that page shows as captured without the operator reloading
+
+#### Scenario: the stages read done, current and to come, with their times {#admin-console/FR-012/S2}
+
+- **WHEN** an operator opens a capture analysing the first of its two captured pages, after capturing ran for three minutes
+- **THEN** capturing shows done in 3 min, analysing shows current, adapting and review show still to come, and the page says the analyst is reading page 1 of 2
+
+#### Scenario: a waiting page says what it waits for {#admin-console/FR-012/S3}
+
+- **WHEN** an operator opens a capture loading the first of its three pages
+- **THEN** the first page shows as loading now, and the other two say they start after page 1
+
+#### Scenario: a page paused at its turn limit offers Continue {#admin-console/FR-012/S4}
+
+- **WHEN** a page's role pass stopped at its turn limit
+- **THEN** the page's progress line says it paused and offers Continue, and the sentence says which page paused
+
+#### Scenario: comparison and fix rounds are counted {#admin-console/FR-012/S5}
+
+- **WHEN** a page in review was compared twice and fixed once
+- **THEN** its progress line counts the rounds and gives its last mismatch per width, and the comparing stage counts every page's rounds
+
+#### Scenario: review offers Edit in studio beside Save {#admin-console/FR-012/S6}
+
+- **WHEN** an operator opens a capture ready for review
+- **THEN** the page offers Save, Edit in studio and Abandon, and still offers Compare and a fix note
 
 ### Requirement: `admin-console/FR-014` — a crafted or stale event never takes an admin page down
 
@@ -236,3 +281,39 @@ Wherever an admin list or page shows the tenant a record belongs to, it SHALL li
 
 - **WHEN** an operator opens the thread list, a thread's page or one of its runs
 - **THEN** each shows the thread's tenant as a link to `/tenants/<id>`
+
+### Requirement: `admin-console/FR-018` — a template's page shows its version history, and an operator can restore a version as the latest
+
+A template's page SHALL list its versions, newest first: the current pages as the latest, then each revision (`design/FR-278`). Each version SHALL show its number, when it was saved, by which operator and from which editing conversation (the first version: when it was drafted, by the platform), and how many pages it holds. An operator SHALL be able to open a version and see its pages read-only: each page's path, title and document as text, never rendered on the admin origin (`admin-console/FR-009/S1`).
+
+An operator SHALL be able to restore an earlier version as the latest, with a reason. A restore SHALL save that version's pages into the template as a new save does (`design/FR-275`): the current pages become the next revision, and the restored pages get the digest of their documents. History SHALL never be rewritten: no revision is changed or removed by a restore.
+
+#### Scenario: the history lists every version with who and when {#admin-console/FR-018/S1}
+
+- **WHEN** an operator opens a template saved twice from the studio
+- **THEN** the page lists three versions, the latest first, each with its number, time, operator and page count
+- **AND** opening revision 1 shows its pages' documents read-only
+
+#### Scenario: restoring a version saves it as the latest and keeps history {#admin-console/FR-018/S2}
+
+- **WHEN** an operator restores revision 1 of a template saved twice, with a reason
+- **THEN** the template holds revision 1's pages under their digest, revision 3 holds the pages it replaced, and revisions 1 and 2 are unchanged
+- **AND** an audit entry names the operator, the template and the restored revision
+
+### Requirement: `admin-console/FR-019` — an operator deletes a template from its page, after seeing what goes
+
+A template's page SHALL offer **Delete**. Pressing it SHALL open a confirmation that lists what will be removed before anything is: the template, its number of pages, revisions and editing conversations' bindings, its asset links, the files that will be removed and the files that will be kept because something else uses them, and how many designs were started from it, which keep working (`design/FR-277`). The confirmation SHALL say that deleting cannot be undone, and SHALL ask for a reason and a fresh code (`operators/FR-008`), as Retire does. A refused code or a missing reason SHALL delete nothing and say why.
+
+After a delete, the operator SHALL land on the template list, which no longer holds the template, and an audit entry SHALL name the operator, the template, its slug and digest, and the reason.
+
+#### Scenario: Delete shows what goes and needs a fresh code {#admin-console/FR-019/S1}
+
+- **WHEN** an operator presses Delete on a template with two pages and one revision, then confirms with a wrong code
+- **THEN** the confirmation listed two pages and one revision before the code was asked for
+- **AND** the template is unchanged and the page says the code was refused
+
+#### Scenario: a confirmed delete removes the template and is audited {#admin-console/FR-019/S2}
+
+- **WHEN** the operator confirms with a current code and a reason
+- **THEN** the operator is on the template list, which does not hold the template
+- **AND** an audit entry names the operator, the template and the reason

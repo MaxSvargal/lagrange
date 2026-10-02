@@ -11,6 +11,8 @@ An operator SHALL be an identity of its own, unrelated to any customer user. The
 
 No customer-facing flow SHALL create, sign in, recover or change an operator: not registration, password reset, magic link, invitation, email-domain claim nor remember-me. An operator's session SHALL be accepted only by the admin app, and a customer session SHALL NOT be accepted there.
 
+An operator's studio account (`operators/FR-010`) SHALL NOT be the operator. It is a separate studio identity that the platform creates and links to the operator, and it SHALL carry no credential of the operator's. An admin session SHALL NOT be accepted by the studio, and the studio account's session SHALL NOT be accepted by the admin app.
+
 #### Scenario: a customer reset does not touch the operator with the same email {#operators/FR-001/S1}
 
 - **WHEN** a customer user and an operator share an email, and a password reset is requested from the customer app for that email
@@ -26,9 +28,9 @@ No customer-facing flow SHALL create, sign in, recover or change an operator: no
 
 An operator SHALL be created, disabled and re-enabled only by an operator command run against the deployment (a release command, or a mix task in dev). No web route SHALL create or re-enable one.
 
-Creating an operator SHALL take an email and nothing else. It SHALL print a single-use enrollment link that expires within 24 hours; the operator sets their own credential through that link in the browser. No credential SHALL pass through the command's arguments, its environment or its output.
+Creating an operator SHALL take an email and nothing else. It SHALL print a single-use enrollment link that expires within 24 hours; the operator sets their own credential through that link in the browser. No credential SHALL pass through the command's arguments, its environment or its output. In the same transaction, creating an operator SHALL link its house tenant and create its studio account (`operators/FR-010`). If either cannot be made, no operator SHALL exist.
 
-A disabled operator SHALL be signed out of every session at once and SHALL NOT sign in until re-enabled. Each create, disable, re-enable and enrollment SHALL write an audit entry.
+A disabled operator SHALL be signed out of every session at once and SHALL NOT sign in until re-enabled. Disabling an operator SHALL also sign its studio account out of every studio session, and SHALL make every handoff link for it unusable (`operators/FR-011`). Re-enabling SHALL let a new handoff sign the studio account in again. Each create, disable, re-enable and enrollment SHALL write an audit entry.
 
 #### Scenario: creating an operator prints a link, not a password {#operators/FR-002/S1}
 
@@ -45,6 +47,12 @@ A disabled operator SHALL be signed out of every session at once and SHALL NOT s
 
 - **WHEN** an operator with an open admin session is disabled
 - **THEN** that session's next request is treated as signed out
+
+#### Scenario: disabling ends the studio account's sessions too {#operators/FR-002/S4}
+
+- **WHEN** an operator whose studio account holds a studio session is disabled
+- **THEN** every token stored for the studio account is revoked
+- **AND** a handoff minted for the operator before the disable signs nobody in
 
 ### Requirement: `operators/FR-003` — the operator bypass matches the kind of actor, never a key on it
 
@@ -181,3 +189,48 @@ A confirmed step-up SHALL count only for the operator who confirmed it. Signing 
 
 - **WHEN** a session carries one operator's fresh step-up and another operator signs in with it
 - **THEN** the second operator is asked for a code before a sensitive action
+
+### Requirement: `operators/FR-010` — an operator has one studio account, a member of its house tenant and of nothing else
+
+Every operator SHALL have exactly one studio account: a studio user linked to that operator, created by the platform together with the operator. Operators that already exist SHALL get theirs from an idempotent backfill command.
+
+The studio account SHALL be a member of the operator's house tenant (the tenant its `house_tenant_id` names) and of no other organization. It SHALL have no password. Its address SHALL be a reserved address that cannot receive mail, so that it never collides with a customer who shares the operator's email.
+
+The studio account SHALL be entered only through a handoff from the admin app (`operators/FR-011`). Templates the operator edits SHALL live in that house tenant: their projects, conversations, runs, assets and metering are the house tenant's (`operators/FR-005`).
+
+#### Scenario: creating an operator creates its studio account {#operators/FR-010/S1}
+
+- **WHEN** an operator is created for an email that a customer user already holds
+- **THEN** the operator has a studio account linked to it, with no password and an address other than that email
+- **AND** the account's only membership is in the operator's house tenant
+- **AND** the customer user with that email is unchanged
+
+#### Scenario: the backfill gives each existing operator one account {#operators/FR-010/S2}
+
+- **WHEN** the backfill runs twice over operators that have no studio account
+- **THEN** each operator has exactly one studio account, a member of its house tenant
+
+### Requirement: `operators/FR-011` — "Edit in studio" signs the browser into the operator's studio account with a one-time token
+
+An enabled, signed-in operator SHALL be able to ask the admin app for a handoff to a template. The handoff SHALL be a studio-origin address carrying a signed token. The token SHALL be bound to the operator's studio account and to that template. It SHALL expire within 60 seconds and SHALL be accepted at most once. Minting a handoff SHALL write an audit entry naming the operator and the template.
+
+When the studio origin accepts the token, it SHALL:
+
+- replace whatever studio session the browser held, so the browser is signed in as the studio account and no one else;
+- bind the session to the operator's house tenant;
+- open the template for editing (`studio/FR-276`).
+
+The address with the token SHALL leave no referrer.
+
+A token that is spent, expired, forged, or minted for an operator who has since been disabled SHALL sign no one in and SHALL leave any existing session untouched. The page it shows SHALL tell the operator to start again from the admin.
+
+#### Scenario: a handoff signs in as the studio account and opens the template {#operators/FR-011/S1}
+
+- **WHEN** a browser signed into the studio as a customer follows a fresh handoff for a template
+- **THEN** the browser's session is the operator's studio account, bound to the house tenant
+- **AND** it lands on the studio conversation that edits that template
+
+#### Scenario: a handoff works once {#operators/FR-011/S2}
+
+- **WHEN** a handoff that was already used, or one older than 60 seconds, is followed
+- **THEN** no one is signed in by it, and the page says to start again from the admin

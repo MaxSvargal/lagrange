@@ -239,7 +239,7 @@ store becomes an execution surface.
 
 ### Requirement: `assets/FR-009` — an asset a template links is readable by every tenant that can start from the template
 
-An asset the house tenant owns and a published or retired template links SHALL be readable by any signed-in person and any run that can start from that template, through the same two byte paths as every other asset (`assets/FR-005`): the Studio path, authorised at the moment of the read by the link from the template, and the run's own directory, written before the run starts. No other house-tenant asset SHALL be readable outside the house tenant.
+An asset the house tenant owns and a published or retired template links SHALL be readable by any signed-in person and any run that can start from that template, through the same two byte paths as every other asset (`assets/FR-005`): the Studio path, authorised at the moment of the read by the link from the template, and the run's own directory, written before the run starts. A link that a deleted template left detached, because designs had been started from it (`design/FR-277`), SHALL authorise the same read, so those designs keep showing their images. No other house-tenant asset SHALL be readable outside the house tenant.
 
 A template's document SHALL link its assets by the platform's asset path, never by an object store address. When a design built from a template is materialized, the application SHALL carry its own copies, served as that application's assets.
 
