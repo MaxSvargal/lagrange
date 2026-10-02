@@ -176,16 +176,14 @@ The admin app SHALL show the agent performance figures (`agents/FR-250`) for a p
 
 ### Requirement: `admin-console/FR-009` — operators curate templates and blueprints from their own screens
 
-The admin app SHALL list templates with their state, listed flag, site types, industries, style tags, position and first-page poster, filterable by state, listed, site types, industries and style tags. Each facet filter SHALL take several values and SHALL match a template holding any of them. A template's page SHALL show every page's preview and its facets, and offer list, unlist, retire and edit of its title, summary, site types, industries, style tags and position, each facet chosen from its closed list (`design/FR-216`), as controls on the page itself, each asking for a reason. The page's header SHALL also offer **Edit in studio**, beside those controls, which hands the operator's browser to the studio for that template (`operators/FR-011`) in a new tab, and **Delete** (`admin-console/FR-019`). The page SHALL say what the template's state means, link the capture and source URLs it came from, say that its pages are edited in the studio, and show its version history (`admin-console/FR-018`).
-
-No admin screen SHALL hold a page's document or a field that edits one; documents change only by a save from the studio (`design/FR-275`). Retiring SHALL say that it cannot be undone before it is confirmed.
+The admin app SHALL list templates with their state, listed flag, category, position and first-page poster, filterable by state, listed and category. A template's page SHALL show every page's preview and offer list, unlist, retire and edit of its title, summary, category, style tags and position, as controls on the page itself, each asking for a reason. It SHALL say what the template's state means, link the capture and source URLs it came from, and say that its pages are not edited there. It SHALL NOT offer to edit a page's document. Retiring SHALL say that it cannot be undone before it is confirmed.
 
 The admin app SHALL list every blueprint the release ships, with its listing's enabled flag, title, summary and tags, and SHALL show its manifest read-only. It SHALL offer enable, disable and edit of the listing.
 
 #### Scenario: a template's document is not editable {#admin-console/FR-009/S1}
 
 - **WHEN** an operator opens a published template in the admin
-- **THEN** its pages are shown as previews, no control on the page edits their documents, and the header offers Edit in studio
+- **THEN** its pages are shown as previews, and no control edits their documents
 
 #### Scenario: disabling a blueprint from the admin {#admin-console/FR-009/S2}
 
@@ -215,7 +213,7 @@ The admin app SHALL list every blueprint the release ships, with its listing's e
 
 ### Requirement: `admin-console/FR-012` — operators start, follow and review captures from the admin
 
-The admin app SHALL offer a capture form taking up to ten URLs of one site, and SHALL show each capture's stages and pages advancing live, without a reload. It SHALL list captures with their state, and offer retry on a failed one and abandon on any before saving. Review, comparison, fixes, saving and Edit in studio SHALL be done from a capture's own page (`design/FR-268`). A saved capture whose pages made several templates, one per site, SHALL list an Edit in studio link for each of them, each opening its own tab (`design/FR-268`).
+The admin app SHALL offer a capture form taking up to ten URLs of one site, and SHALL show each capture's stages and pages advancing live, without a reload. It SHALL list captures with their state, and offer retry on a failed one and abandon on any before saving. Review, comparison, fixes and saving SHALL be done from a capture's own page (`design/FR-268`).
 
 A capture's page SHALL show its stages in order, each marked done, current, failed, abandoned or still to come, with the time it took or has taken where the platform still knows it; each page's state within the stage at hand, naming the page being worked on as "page n of m" and, for a page still waiting, what it waits for; and one sentence on what is happening now. Comparison and fix rounds SHALL be counted on the stage and on each page, with the last comparison's mismatch per width. A page paused at its turn limit SHALL say so and offer to continue it.
 
@@ -317,3 +315,17 @@ After a delete, the operator SHALL land on the template list, which no longer ho
 - **WHEN** the operator confirms with a current code and a reason
 - **THEN** the operator is on the template list, which does not hold the template
 - **AND** an audit entry names the operator, the template and the reason
+
+### Requirement: `admin-console/FR-017` — operators watch a capture's agents work
+
+A capture's page SHALL show what its analyst and adapter say and do while they work: their prose, each tool call with short arguments and its details folded, each tool result summarised, errors, and how each call ended, each line naming its role and page. Lines SHALL appear as they are produced, without a reload, newest last, and the list SHALL follow new lines while the reader is at its bottom. The page SHALL keep a bounded number of lines. A page opened while a role is working SHALL show what it said before, as far as the platform still holds it.
+
+#### Scenario: the adapter's work appears as it happens {#admin-console/FR-017/S1}
+
+- **WHEN** an operator watches a capture while its adapter says something, reads a file and has a tool refused
+- **THEN** the prose, the call with its file and the refused result appear on the page without a reload, marked as the adapter's on page 1, and the list never holds more than its bound
+
+#### Scenario: a page opened mid-run shows what came before {#admin-console/FR-017/S2}
+
+- **WHEN** an operator opens a capture after its analyst has already spoken
+- **THEN** what the analyst said is on the page
