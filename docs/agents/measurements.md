@@ -1,0 +1,74 @@
+# Measurements
+
+The runs and incidents behind the rules in the other pages, kept apart so a
+reader who wants the rule reads the rule first. Each names the section it backs.
+
+## From [`testing.md`](testing.md)
+
+The runs and incidents behind the rules above, kept apart so that a reader who
+wants the rule reads the rule first. Each names the section it backs.
+
+### Both apps side by side ("Pick the run, not the suite")
+
+MEASURED 2026-09-17: 4036/4036 (294s) and 1682/1682 (354s) side by side, about six minutes against eleven serial. `mix prepush` does this for you as of 2026-09-18 -- its suite step is `test_side_by_side/1` in the umbrella `mix.exs`, one `mix test` per lane (the lanes are `side_by_side_lanes/1`), each writing to its own log so the two progress streams do not interleave into an unreadable transcript.
+
+### A shared `_build` ("Pick the run, not the suite")
+
+MEASURED 2026-09-17: another checkout's recompile rewrote all 514 `axonn` beams in the middle of a run, which failed 5 tests with `{:error, :beam_lib, {:file_error, ..., :enoent}}`; the same run on a cloned `_build` was green.
+
+### The retired `:screenshot_only` tier ("Tiers")
+
+⚠️ `:screenshot_only` used to hold the last row, at "nowhere, deliberately — it asserts nothing". The exemption did not survive its own Modules column: that column said 1 and the true count was 0, because the tag named no module at all once `220b1c93` deleted the appearance matrix. A tier with a switch and no tests is the same thing this section refuses, reached from the other side, so it was retired rather than exempted (`retire-the-screenshot-only-tier`). Screenshots taken by tests that DO assert are not tiered: they go where `AxonnWeb.TestSupport.ChangeArtifacts` sends them.
+
+### A test that did not earn `:soak` ("Tiers")
+
+⚠️ The worked example is a test that did NOT earn it. MEASURED 2026-09-11, `Axonn.Storage.Workspace.RepositoryGrowthTest` was 68.7s of a 360.5s `apps/axonn` run — 19% of the suite in one test — priming a thousand checkpoint commits against a total disk bound, and tagging it looked obvious because its own docstring refused to measure 250 and report on 1000. Measuring what git actually did was what settled it: four loose objects and 16.23 KiB per checkpoint, dead linear, and zero packs at any sample, because a thousand checkpoints write 4000 loose objects against `gc.auto`'s default threshold of 6700. The total was the per-commit rate times the count and nothing else. The module now reads that rate twice — an early window and a late one with a gap between — which asserts what the total was only a proxy for (a checkpoint cost that grows with the history behind it) and costs 10.3s.
+
+### The browser the driver asked for ("Tiers")
+
+MEASURED 2026-09-15, during `move-onto-elixir-1-20`: bumping the npm pin to `playwright 1.63.0` moved the required Chromium to revision `1243` while this machine's registry held `1228` and `1234`. The driver-only probe passed, the browser suite ran, and what the operator was shown was `AxonnWeb.Browser.StudioInspectionElementTest` failing a product assertion about canvas pan and zoom (`016-FR-066`) — a day spent instrumenting a viewport that was never wrong, because the only honest diagnosis, `Executable doesn't exist at .../chromium_headless_shell-1243/...`, was two layers below the failure being reported. Note the spelling: `browsers.json` says `chromium-headless-shell` and the registry directory is `chromium_headless_shell-1243`, and headless Chromium is a different download from headed Chromium, not a flag on it.
+
+### The `:real_schemas` sweep ("`async:` and the sandbox")
+
+MEASURED 2026-09-03: 107 modules carried the tag; 85 contained no `Task`, `spawn` or `Sandbox.allow` anywhere in the file. 104 were removed. The cost of a `:real_schemas` test is the test, not the harness, so do not optimise the harness. MEASURED at the same time: provisioning a tenant is 18ms, `CREATE SCHEMA` 1ms, the whole per-test sweep 20ms -- 10.4s across 509 sweeps, 9% of the run. `synchronous_commit = off` on the test database changed nothing (118.8s to 119.8s), and pooling tenant schemas would recover about 9s of 116s.
+
+### Leaked containers and volumes ("Clean up what escapes the transaction")
+
+MEASURED: four sandbox containers up 18-19 hours, and 177 dangling Postgres volumes at 11.40 GB, because `container_delete/2` is `docker rm`, not `docker rm -v`.
+
+### Why the no-behavior marker is an opt-out ("What makes a test evidence")
+
+Three alternatives were rejected:
+
+- *Infer it from the diff.* `mix mutants.check` reads `tasks.md` and nothing
+  else — no git, no compilation — because a gate on the critical path that
+  shells out to git is a gate that behaves differently in a worktree, in CI and
+  in a fresh clone. A diff also answers the wrong question: touching `lib/` is
+  not the same as changing behavior, and a config edit can change plenty.
+- *A flag on the `## N.` section heading.* Cheaper to write and too coarse to be
+  true: a section that mixes a doc task with an implementation task gets the
+  wrong answer for half of it. It is also invisible at the line where the tick
+  happens, which is the moment the author is deciding.
+- *A separate file listing the behavior-changing task ids.* A second source of
+  truth for something `tasks.md` already states, and it drifts the first time
+  someone renumbers.
+
+⚠️ Note the direction inverts what task 2.3 of `prove-the-suite-catches-faults`
+literally asked to verify — that clause was drafted assuming an opt-in marker,
+which its own instruction ("a marker an author cannot forget silently") rules
+out. The instruction won.
+
+## From [`conventions.md`](conventions.md)
+
+The counts and incidents behind the rules above, kept apart so that a reader
+who wants the rule reads the rule first.
+
+### Unheaded requirements ("A requirement's heading is `### Requirement: `")
+
+⚠️ **MEASURED 2026-09-11: 33 requirements were in that state** — 20 in `openspec/specs/design/spec.md`, 13 in `openspec/specs/model-access/spec.md`, all of them Spec Kit ids carried across by the migration and never re-headed. Five in-flight MODIFIED blocks were pointing at them and reading as orphans. The prefix was added to all 33 by `drain-the-unarchived-backlog` task 3.4; no requirement text, id, or scenario changed, which is why it was done as a direct edit to the source of truth rather than through a change.
+
+Making them visible immediately surfaced three real defects in `remediate-architecture-review` that the parser had been unable to report.
+
+### The sync report cannot see a domain-less capability ("Naming")
+
+MEASURED 2026-09-10, the sync report names nine capabilities -- accounts, agents, assets, design, metering, model-access, routing, sandbox, tenancy -- and no `studio-*` sibling is among them. ⚠️ It said eight until `Axonn.Assets` was added to `ash_domains` and this table was not, which is the drift the count is here to make visible: the sync report is derived and this page is not.

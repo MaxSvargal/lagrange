@@ -23,7 +23,7 @@ schema: axonn
 # change itself. Keep it a set of pointers plus the rules that must not be
 # missed -- not a manual.
 context: |
-  Axonn is an Elixir umbrella (apps/: axonn, axonn_web) built on Ash Framework
+  Axonn is an Elixir umbrella (apps/: axonn, axonn_web, axonn_admin) built on Ash Framework
   3.x with AshPostgres. Confinement is two libraries outside the platform,
   ex_sandbox and ash_sandbox, both from hex. Neither may reference Axonn.
 
@@ -74,25 +74,15 @@ context: |
     - critical  (tenant context, sandbox boundaries, credentials,
                  billing, offboarding)                          -> human-authored
 
-  CAPABILITIES are the directories under openspec/specs/; the table in
-  docs/agents/conventions.md maps each to its domain. Nine are declarative, one
-  per Ash.Domain: accounts, agents, assets, design, metering, model-access,
-  routing, sandbox, tenancy. Project lives inside sandbox; there is no projects
-  capability. The rest have NO domain and are graded by scenarios alone,
-  invisible to `mix openspec.ash.sync`: the seven studio-* siblings
-  (studio-shell, studio-transcript, studio-composer, studio-canvas,
-  studio-editing, studio-application, studio-settings; Axonn.Studio composes
-  and owns no resource) and deployment (the release and its install steps).
-  The siblings share the `studio/FR-NNN` namespace: the id prefix names the
-  namespace, not the directory (OPEN-031), so a new studio requirement takes
-  `mix openspec.id.next studio` and goes to the sibling whose code owns its
-  state. design and agents keep their derived region and resource rules in
-  the parent and file behaviour in siblings sharing the parent's namespace:
-  design-gallery, design-pages, design-materialization, design-research,
-  design-catalog, design-lanes; agents-briefing, agents-transcript,
-  agents-roles, agents-runs. There is no preview, billing,
-  storage, adapters, observability or verification capability; seeding one is
-  a change, not a directory.
+  CAPABILITIES are the directories under openspec/specs/. Eleven are
+  declarative, one per Ash.Domain in config/config.exs `ash_domains`; the
+  rest (studio-*, deployment, admin-console) own no resource and are graded by
+  their scenarios alone, invisible to `mix openspec.ash.sync`. The table in
+  docs/agents/conventions.md, "Naming", maps each one. Siblings share their
+  parent's id namespace (`studio/FR-NNN`, `design/FR-NNN`, `agents/FR-NNN`):
+  a new requirement takes `mix openspec.id.next <namespace>` and goes to the
+  sibling whose code owns its state. Seeding a capability is a change, not a
+  directory.
 
   REQUIREMENT IDS ARE PERMANENT AND THE NAMESPACE MATTERS. `NNN-FR-xxx` means a
   Spec Kit spec stated it and the OpenSpec spec carries it forward unchanged;
@@ -129,7 +119,7 @@ rules:
       stated non-goals will build the thing you deliberately excluded, and the
       runner will halt it as scope creep.
     - Name affected capabilities from openspec/specs/. Do not invent one
-      (there is no billing, storage or observability capability).
+      (there is no storage or observability capability).
     - Ask about anything that would materially change scope, observable
       behavior, compatibility or acceptance criteria; assume the rest and record
       the assumption. The clarification budget is 3. Material ambiguity left at
@@ -240,7 +230,8 @@ operations:
         archive a change whose verify has not passed.
       - After `openspec archive`, run `mix openspec.evidence`. It replaces
         dated incident narrative the archive copied into the living spec with
-        a pointer to the archived change; `precommit` fails until it has run.
+        a pointer to the archived change; `mix openspec.check` fails until it
+        has run.
       - Merging the archived change to `main` does not authorize pushing it
         to the remote origin. Never push unless the user explicitly asks in
         that turn, archive-and-merge included.
