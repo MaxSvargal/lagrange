@@ -28,11 +28,6 @@ many tenants. v1 targets Elixir; additional stacks arrive behind adapters
 | Property testing | `stream_data` |
 | Feature testing | `phoenix_test`, `phoenix_test_playwright` driver |
 
-`ash_ai` is gone, not omitted: D106 removed it, and the tombstone at
-`apps/axonn/mix.exs:124` says why — it was the only route to `req_llm`, the
-direct-API backend that used `req_llm` was deleted, and nothing here uses
-`vectorize`, an MCP server, `ash_ai` tools or a prompt-backed action.
-
 Pin exact versions in `mix.lock` and re-verify compatibility before bumping
 anything the project has flagged as fragile.
 
@@ -121,13 +116,13 @@ autonomy: unattended | attended | human-authored
 ```
 
 The blast-radius-to-autonomy mapping is in `config.yaml`'s `context:` and is
-enforced by `.loop/run.sh`, not by this file.
+enforced by `pawl run`, not by this file.
 
 ## Naming
 
 - Change ids: kebab-case, verb-led — `add-custom-domains`, not `domains` or `wip`.
 - Capability directories are named for what they cover. Eleven are declarative and
-  match a domain kebab-cased; one is not. For the declarative eleven,
+  match a domain kebab-cased; the rest own no resource. For the declarative eleven,
   `config/config.exs`'s `ash_domains` is the authoritative list — do not invent
   one:
 
@@ -180,7 +175,7 @@ enforced by `.loop/run.sh`, not by this file.
   scripts. A blueprint listing overlays the compiled catalog and never edits a
   blueprint.
 
-  The twelfth is `deployment`, also domain-less: what a production install is
+  `deployment` is domain-less too: what a production install is
   and the steps it runs from the release. It is prose-primary for the same reason.
 
   `admin-console` is domain-less too: the admin app (`apps/axonn_admin`), its
@@ -188,7 +183,7 @@ enforced by `.loop/run.sh`, not by this file.
   resource; its screens act on other domains' resources as an operator, so
   its scenarios are graded by tests, not by a derived region.
 
-  There is no `preview`, `billing`, `storage`, `adapters`,
+  There is no `preview`, `storage`, `adapters`,
   `observability` or `verification` capability. Those are prose-primary or do not
   exist yet; seeding one is a change, not a directory.
 - Requirement and scenario IDs are namespaced and **permanent**: `008-FR-013a`
@@ -339,157 +334,14 @@ Browser errors and the frame origin:
   variant and run from the canvas item it placed. A report's own ids are
   ignored, and an item the socket did not place is dropped.
 
+## Gates
+
+The tiers and why each gate step sits where it does: [`gates.md`](gates.md).
+The steps themselves are the aliases in `mix.exs`.
+
 ## Testing
 
 Moved to [`testing.md`](testing.md), "What makes a test evidence": Principle IX,
 properties over examples, fault injection and its record grammar, the
 no-behavior marker, browser journeys, flake.
 
-## Gates
-
-| Tier | Runs | What |
-|---|---|---|
-| T0 | every iteration | `mix precommit`, `mix openspec.ash.sync --check` |
-| T1 | every iteration | tests scoped to touched domains, properties at low `max_runs`, fault injection on the logic the iteration authored |
-| T2 | per change | tenancy + policy matrices, `mix ash.codegen --check`, contract snapshots, browser journeys for the user-visible flows the change touches |
-| T3 | per change | `mix openspec.ash.verify --strict`; LLM evaluator on prose residue only |
-| T4 | pre-merge | trial merge with main, re-run T2 |
-| — | nightly | full properties, fuzzing, chaos, soak |
-| — | weekly | fault-injection audit, escape rate, judge calibration |
-
-Compiler warnings are failures. An unexpected migration is a specification
-violation, not a routine regeneration.
-
-### Which gate runs what
-
-`mix.exs` names the steps; this is why they sit where they do
-(`check-the-product-at-commit-and-the-process-at-push`).
-
-- **`precommit` checks the product, on every commit.** Compile with warnings as
-  errors, unused lock entries, formatting, the frozen `docs/legacy/` corpus,
-  stale built assets, the vendored Tailwind build, `design.lint`, the history
-  lint `lint.comments`, gettext extraction and `openspec.ash.sync --check`.
-  Each is cheap on a warm `_build`, and each guards a defect in the diff being written: by push time the commit
-  that explains it is several commits back.
-- **Six `precommit` steps are scoped to the diff.** `format`, `assets.stale`,
-  `vendor_tailwind`, `design.lint`, `lint.comments` and `gettext` run on the
-  changed files, or skip when no changed file can affect them
-  (`Axonn.DiffScope`, fed by `Axonn.ChangedFiles`). When the diff cannot be
-  read, a step runs whole. `prepush` runs all six over the whole tree.
-- **Only a Claude Code session's commit runs `precommit`.** The `elixir`
-  plugin's hook runs it; `.githooks/` has only `commit-msg` and `pre-push`. A
-  commit made outside a session is first checked at the push to `main`.
-- **Every step is a check, never a mutation.** `mix format` and `mix
-  deps.unlock --unused` rewrite the tree and exit 0, so as gate steps they
-  cannot fail. CI throws the working tree away, so with those forms it
-  silently reformatted, pruned `mix.lock` and reported a pass.
-- **`test` is not in `precommit`.** The `elixir` Claude Code plugin runs
-  `precommit` on every `git commit`; with the suite in it, each commit waited
-  about three minutes (measured), which pushes towards fewer, larger commits.
-- **`mix openspec.check` checks the process, once per push.** OpenSpec shape
-  and validity, requirement ids, `status:`, spec evidence, fault-injection
-  records, contract-test location, `docs.refs`, `docs.links`, archived scenario
-  promotion, the tier table in `testing.md` and `debugging.md`. It reads
-  `openspec/` once and reports every failing check together.
-  It runs once per push: `.githooks/pre-push` runs it for a push to any other
-  branch, and `prepush` runs it for a push to `main`. `verify` runs it too.
-  Before this, nine of `precommit`'s eighteen steps graded the
-  process and each commit paid for all of them.
-- **No step runs twice on one path** (commit, non-trunk push, trunk push,
-  loop). `openspec_check_wiring_test.exs` expands each path to its flat step
-  list and fails on a repeat.
-- **`prepush` adds the suites, and only a push to `main` runs it.** Until
-  2026-09-09 every push ran the full suite, taxing feature branches that
-  nobody was merging yet. Other pushes get `openspec.check` alone: the product
-  half already ran on each commit.
-- **Sobelow runs in `prepush`, not on commit** (operator, 2026-09-25). A
-  commit-time scan held every commit on one pre-existing finding. It fails at
-  medium confidence or above. A reviewed false positive is a row in
-  `apps/axonn/SOBELOW-SKIPS.md` and a fingerprint in `.sobelow-skips`.
-- **The suites run side by side, not partitioned.** Measured 2026-08-23:
-  four `apps/axonn` partitions took 40s against 132s serial. The
-  `:machine_global` tier sweeps the whole Postgres cluster, though, and run
-  beside the partitions it deleted their sandboxes (17 failures).
-  `ExSandbox.Egress.SupervisionTest` also flaked under eight BEAMs, and a gate
-  that flakes under its own load gets `--no-verify`. The lanes do overlap:
-  each gets its own Postgres container, and the load-sensitive graders carry
-  `:soak`. Measured 2026-09-17: 4036/4036 and 1682/1682 side by side, about
-  six minutes against eleven serial.
-- **`:machine_global` is its own `prepush` lane.** The tier sweeps the whole
-  Postgres cluster, but a lane is its own `mix test` invocation and so gets
-  its own container, so the sweep cannot reach another lane's sandboxes.
-  `prepush` runs three lanes side by side: `apps/axonn` with `--exclude
-  machine_global:true`, `apps/axonn` with `--only machine_global:true`, and
-  `apps/axonn_web` with `AXONN_REQUIRE_BROWSER`, `AXONN_A11Y` and
-  `AXONN_SOAK` set (`side_by_side_lanes/1` in `mix.exs`). Measured
-  2026-09-03, alone: 117 tests in about 251s, against 109s for the other
-  2202 tests in `apps/axonn`; the three lanes together are not measured yet.
-  CI runs `--only machine_global:true` as its own shard too. Use the value
-  form `machine_global:true`: a bare tag would also exclude a test marked
-  `machine_global: false` and run it nowhere.
-- **Each app runs its own `test` alias, in its own directory.** A task runs
-  once per Mix project, and a root `mix test` runs both apps' aliases in the
-  umbrella's context, so each alias reruns its task with `--suite-dir`, and
-  `prepush` shells out once per lane, with a log per lane.
-- **Every suite run gets its own Postgres.** `:real_schemas` truncates every
-  public table and commits, so two runs sharing one database delete each
-  other's rows.
-- **`apps/axonn_web`'s `test` builds assets only when the run needs them.**
-  The browser suite asserts on the bundle, not on compiled code: colocated
-  hooks are extracted at compile time and bundled into `app.js`. So `mix
-  axonn_web.test.assets` builds when a bundle is stale or the run selects a
-  browser test. `mix setup` fetches the npm tree and Playwright's
-  `chromium-headless-shell`; `mix test` never downloads.
-- **`pre-push` checks the workflow files first, on every push.** GitHub runs
-  no job from a workflow file it refuses, and the run still lists as an
-  ordinary red X: a gate that is off looks like one that fails.
-  `test/repo_drift_test.sh` holds the detector.
-- **`pre-push` unsets git's hook environment before any step.** Git exports
-  `GIT_DIR`, `GIT_INDEX_FILE` and the rest into every hook. Inherited by `mix
-  test`, they point the suites' temporary repositories at this repository and
-  let a test write its index.
-- **A push to `main` needs ssh keepalives.** Git reads the remote's refs and
-  then holds the connection idle through `prepush`; without keepalives the push
-  dies with exit 141 (SIGPIPE), prints no error and transfers nothing. Push
-  with `GIT_SSH_COMMAND="ssh -o ServerAliveInterval=20 -o
-  ServerAliveCountMax=200"`, then check that `git rev-list --count
-  origin/main..HEAD` is 0.
-- **The build lock is keyed on the path string.** The two apps share one
-  `_build` safely. Worktrees that symlink one `_build` do not, so clone it
-  with `cp -Rc`.
-- **`verify` is the agent loop's gate 30.** It is `format --check-formatted`,
-  `deps.unlock --check-unused`, `openspec.ash.sync --check` and
-  `openspec.check`. It does not compile, because gate 10 has just run
-  `compile --warnings-as-errors`, and the loop runs the suites scoped as
-  `verify.change` (gate 50). `mutants.sweep --check-targets` runs in
-  `prepush`. There is no credo: the repo has no `.credo.exs`, and credo's
-  defaults are noise.
-- **Each path's median, MEASURED 2026-09-26** before and after
-  `keep-only-the-process-checks-that-catch-defects` (its `research.md`, 1.1
-  and 7.3). The after run was taken at load average 16, so it is an upper
-  bound.
-
-  | path | before | after |
-  | --- | --- | --- |
-  | `precommit`, clean tree | 10.07s | 2.07s |
-  | pre-push, other branch | 13.42s | 5.18s |
-  | pre-push to `main`, before `prepush` | 6.49s | 5.38s |
-  | loop 10, compile | 1.53s | 2.00s |
-  | loop 20, derived write | 2.22s | 1.55s |
-  | loop 30, `verify` | 5.77s | 8.19s (6.61s of it `openspec.check` under load) |
-  | loop 50, `verify.change`, no app touched | 1.55s | 1.40s |
-
-## Measurements
-
-The counts and incidents behind the rules above, kept apart so that a reader
-who wants the rule reads the rule first.
-
-### Unheaded requirements ("A requirement's heading is `### Requirement: `")
-
-⚠️ **MEASURED 2026-09-11: 33 requirements were in that state** — 20 in `openspec/specs/design/spec.md`, 13 in `openspec/specs/model-access/spec.md`, all of them Spec Kit ids carried across by the migration and never re-headed. Five in-flight MODIFIED blocks were pointing at them and reading as orphans. The prefix was added to all 33 by `drain-the-unarchived-backlog` task 3.4; no requirement text, id, or scenario changed, which is why it was done as a direct edit to the source of truth rather than through a change.
-
-Making them visible immediately surfaced three real defects in `remediate-architecture-review` that the parser had been unable to report.
-
-### The sync report cannot see a domain-less capability ("Naming")
-
-MEASURED 2026-09-10, the sync report names nine capabilities -- accounts, agents, assets, design, metering, model-access, routing, sandbox, tenancy -- and no `studio-*` sibling is among them. ⚠️ It said eight until `Axonn.Assets` was added to `ash_domains` and this table was not, which is the drift the count is here to make visible: the sync report is derived and this page is not.

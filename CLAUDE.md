@@ -62,7 +62,7 @@ fits one line. Each long form, with its measurements, lives once in docs/agents/
 
 ### Never miss these
 
-- Search with `git grep`: `grep -r` and `find` descend into `.claude/worktrees/` and `.specstory/`.
+- Search with the Grep tool or `git grep`: `grep -r` and `find` descend into `.claude/worktrees/` and `.specstory/`.
 - Specs change only by archiving a completed change, never by direct edit. Never hand-edit an `<!-- ash-derived:start -->` region: change the resource, run `mix openspec.ash.sync`.
 - Never edit `docs/legacy/`, the frozen corpus; `precommit` fails on it. Where it disagrees with the code, the code wins.
 - Credentials: `export CLAUDE_CODE_OAUTH_TOKEN=...` first. Never inline on a command line: argv is world-readable.
@@ -72,10 +72,11 @@ fits one line. Each long form, with its measurements, lives once in docs/agents/
 
 - Run `mix precommit` when you are done and fix everything it reports. It also runs on every `git commit` a Claude Code session makes (the `elixir` plugin's hook). Steps the diff cannot affect skip, so a clean tree takes about 2 s. Its steps are the `precommit:` alias in `mix.exs`; read them there, not from a list in prose.
 - `precommit` checks the product; `mix openspec.check` checks the process (OpenSpec tree, ids, status, fault records, doc references) and `.githooks/pre-push` runs it on every push. Run it yourself before pushing a change to `openspec/`.
-- `mix prepush` runs `precommit`'s steps over the whole tree and adds `openspec.check`, Sobelow and both apps' suites, run side by side. `.githooks/pre-push` runs it only for a push to `main`; other pushes get `openspec.check` alone. Why each step sits where it does: `docs/agents/conventions.md`, "Which gate runs what".
+- `mix prepush` runs `precommit`'s steps over the whole tree and adds `openspec.check`, Sobelow and both apps' suites, run side by side. `.githooks/pre-push` runs it only for a push to `main`; other pushes get `openspec.check` alone. Why each step sits where it does: `docs/agents/gates.md`.
 
 ### Long forms, in `docs/agents/`
 
+- Where code lives: `codemap.md`. Read it before searching.
 - Ash or Phoenix work: load the `ash-framework` or `phoenix-framework` skill first. Stack, specs, naming, Elixir and web rules: `conventions.md`.
 - Tests: `testing.md`. While iterating, run only the module you are editing.
 - Baseline against `main`; out-of-scope failures: `baseline-and-collisions.md`.

@@ -1,7 +1,7 @@
 # Skills: which one, when, and what we retired
 
-107 skills are installed across five sources. They are not 109 methods. They are
-about seven method atoms re-instantiated, because three of the sources are
+Over a hundred skills are installed across five sources. They are not that many
+methods. They are about seven method atoms re-instantiated, because three of the sources are
 complete delivery systems that each assume they own the whole pipeline.
 
 This file resolves the collisions: **one skill per situation, named**, and it carries
@@ -24,8 +24,8 @@ source and the skill's paragraph is redundant text.
 | Frame | `openspec-explore`, `architect`, `grilling` | `contract.yaml`, which the agent cannot write; `blast_radius` → `autonomy` |
 | Diverge | `arena`, `interrogate`, `why`, `how` | nothing — divergence has no gate, by design |
 | Converge | the "lead judgment" step inside those skills | the **named arbiter** in `openspec/questions/`, never a vote average |
-| Execute | `openspec-apply-change`, `refactor-generic` | write-permission layers, frozen-path regex, one task per iteration |
-| Grade | `review`, `interrogate`, `thermo-nuclear` | T0–T4 in the runner; a read-only verifier that may answer `UNVERIFIABLE` |
+| Execute | `openspec-apply-change` | write-permission layers, frozen-path regex, one task per iteration |
+| Grade | `code-review`, `interrogate`, `thermo-nuclear` | T0–T4 in the runner; a read-only verifier that may answer `UNVERIFIABLE` |
 
 ## Pick one
 
@@ -59,16 +59,15 @@ wrong at `blast_radius: critical`. The stoppers table above is the tiebreak.
 | Implement an approved change | `openspec-apply-change` | One task per iteration, gates in the runner. |
 | A bug you cannot yet reproduce | the **Diagnosis** route in [`METHODOLOGY.md`](../METHODOLOGY.md#when-it-is-stuck), then `mattpocock:diagnosing-bugs` for the long form | Its Phase 1 -- "build a feedback loop", done when one command goes red on *this* bug -- was the strongest single primitive in the corpus and the one thing this repo did not have. It is now a fourth stuck-route, so the rule survives the plugin being uninstalled; the skill keeps what a route cannot carry, the ten ways to construct a loop and the redaction rule. Both TDD skills assume you already have the test. |
 | A bug you can reproduce, want it pinned | `pstack:tdd` | Its trigger is honest: only when explicitly asked, or when the local test target is obviously cheap. `mattpocock:tdd` defaults TDD on for all work, which is a claim this repo does not make. |
-| Restructure, behavior preserved | `refactor-generic` | The catalogue, plus the abstraction gate and risk tiers. Fires on phrasings you will not think to name ("this file is too big"). |
-| A debt programme across many changes | `agentic-refactoring` | Different layer: loop shape and the behavioral lock, not the restructuring itself. Complementary to the row above, not a duplicate. |
+| Restructure, behavior preserved | `simplify`, then `code-review` | Built into Claude Code. Pin behaviour with the existing tests first; make mechanical edits with a one-shot script. |
 | Designing a module's interface | `mattpocock:codebase-design` | Vocabulary only (deep vs shallow, seams, testability). Nothing else in the corpus has it. Read it, do not run it. |
 
 ### Grading
 
 | Situation | Use | Why this one |
 |:---|:---|:---|
-| Grade a diff before it becomes a PR | `review` | Step 4 of the `axonn` flow. Evidence-based, severity-ranked, reports before it edits. |
-| High blast radius, or two reviewers disagree | `pstack:interrogate`, after `review` | Model diversity is the one thing `review` cannot supply to itself. Run it second; it is not a replacement. |
+| Grade a diff before it becomes a PR | `code-review` | Step 4 of the `axonn` flow. Built into Claude Code; severity-ranked, reports before it edits. |
+| High blast radius, or two reviewers disagree | `pstack:interrogate`, after `code-review` | Model diversity is the one thing `code-review` cannot supply to itself. Run it second; it is not a replacement. |
 | Suspect abstraction rot specifically | `pstack:thermo-nuclear-code-quality-review` | A narrow taste oracle with a stated approval bar. Type it deliberately; never let it fire automatically, because taste in the execution path stops the pipeline on a coin flip. |
 | Prove a change is safe beyond its diff | `pstack:blast-radius` | Runs real code to prove the one fact, rather than writing up why it is probably fine. |
 
@@ -108,7 +107,9 @@ dispatching, ask: does this agent run *at the same time* as another?
   independence is the point (the verifier is not the author).
 - If the next piece of work only starts after the current agent finishes,
   extend that agent's scope instead of starting a new one.
-- At most 2-3 agents at once. For a fact one `git grep` finds, none. A
+- At most two agents at once, the limit `openspec/config.yaml` gives
+  `apply`; only the user asking for parallel work lifts it. For a fact one
+  `git grep` finds, none. A
   skill that fans out by design is not its own permission, and neither
   is your own plan.
 
@@ -155,13 +156,13 @@ surface — and by this file's own rule, a paragraph restating a gate is redunda
 
 **Superseded here.** `mattpocock:code-review` — its spec axis is what
 `mix openspec.ash.verify --strict` already does mechanically at T3, and its
-standards axis is a subset of `review`. `caveman-review` — an output format, and
+standards axis is a subset of the built-in `code-review`. `caveman-review` — an output format, and
 caveman mode already governs output.
 
 ## Corpus control
 
-Two reference skills remain in this repository's own corpus, plus the three pawl
-ships. They overlap in subject matter, so without an owner and a review trigger
+Two reference skills remain in this repository's own corpus, plus the ones pawl
+ships (`pawl-loop-safety` and the `pawl:loop-*` skills). They overlap in subject matter, so without an owner and a review trigger
 they rot the way `AGENTS.md` files rot — drifting from reality while being
 followed confidently.
 
@@ -172,21 +173,13 @@ Owner: **@______** · Last reviewed: **2026-09-11**
 | `pawl-loop-safety` | **Containment** — permissions, budgets, incidents | "What can it reach, what if it goes wrong?" |
 | `ai-delivery-management` | **Governance** — blast radius, evidence tiers, flow metrics, adoption | "How do we manage this as a team?" |
 
-`agentic-refactoring` and `refactor-generic` are gone. They shipped in the pawl
-plugin, were general craft advice with nothing loop-specific in them, and
-Anthropic ships equivalents — two copies of the same advice drift apart while
-both look authoritative. Behaviour-preserving change is now covered by whatever
-refactoring skill the session already has; the one control that was pawl's to
-state, *pin behaviour before refactoring*, is stated in `pawl-loop-orchestration`
-itself.
-
 Process and artifacts are no longer skill-owned. "How should this run?" is
 `docs/METHODOLOGY.md` and `.loop/`. "What goes in this file?" is
 `docs/agents/conventions.md` and the templates.
 
 When two still apply: **the layer being changed wins, not the layer being discussed.**
 A conversation about spec quality *in service of* fixing a stuck loop is still a spec
-question. And "review my code" is none of the three — that is `review`, from the
+question. And "review my code" is none of them — that is `code-review`, from the
 Grading table above.
 
 Each topic lives in one file; everywhere else links. A duplicated paragraph disagrees
@@ -199,9 +192,9 @@ Review is tied to events, not the calendar, because nobody does calendar review:
 | Event | Review |
 |:---|:---|
 | A loop incident | `pawl-loop-safety` — did a control exist and fail, or not exist? |
-| A loop stalls repeatedly | `.loop/docs/reference/exit-codes.md`, and the SCR route in `METHODOLOGY.md` |
+| A loop stalls repeatedly | `pawl:docs/reference/exit-codes.md`, and the SCR route in `METHODOLOGY.md` |
 | Model or agent-tool upgrade | `pawl-loop-safety` cost and runaway thresholds |
-| Provider pricing change | `.loop/docs/explanation/economics.md` |
+| Provider pricing change | `pawl:docs/explanation/economics.md` |
 | Quarterly | `ai-delivery-management/references/evidence-base.md` — newer editions of annual reports |
 
 Structural principles — author ≠ evaluator, machine-checkable exits, spec
@@ -211,31 +204,3 @@ every release, the principles are wrong, not stale.
 **Known debt:** the skills have no evals. Descriptions were written and validated, never
 tested for correct triggering. Every table in this file is reasoning, not measurement.
 
-## Cleanup
-
-All five are done. Kept rather than deleted because the reasoning is the audit
-trail -- row 1 in particular was executed outside git, where a wrong delete is
-unrecoverable, so what was verified before acting is recorded rather than assumed.
-
-| # | Action | Outcome |
-|:--|:---|:---|
-| 1 | Remove `~/.claude/plugins/cache/temp_local_1787211285201_ooyigo/` -- an orphaned pstack 0.9.x install | done. Verified first, because the target is outside git and a delete there is unrecoverable: 736K, all 48 skill dirs carrying `.orphaned_at`, no reference in any settings JSON, and `diff -rq` against the live install differing *only* by those markers. Live is `pstack-claude/pstack/0.9.10/`, which carries `.in_use` and is the `pstack@pstack-claude` entry in `enabledPlugins`. Moved to the session scratchpad rather than `rm -rf`d. |
-| 2 | Delete `spec-kit-orchestration` and `spec-kit-artifacts`, strip their citations from `axonn`, `agent-loop-safety` and `agentic-refactoring`, and absorb the surviving corpus control above | done |
-| 3 | Add the feedback-loop-first phase from `diagnosing-bugs` into the repo's bug route, with "a loop that goes red" as its completion criterion | done. Landed as the fourth **Diagnosis** route in `METHODOLOGY.md` -- the other three end at a person, this one ends at a criterion -- plus the first bullet of `axonn`'s "When something is wrong". Still a prompt-layer rule, not a gate: no runner check refuses a fix that arrives without a red loop. |
-| 4 | Add a `### Skill routing` pointer to this file in the `CLAUDE.md` `## Agent skills` block | done |
-| 5 | Fold `MAINTENANCE.md` into this file so one control covers the whole skill surface | done — see Corpus control |
-
-Two frictions worth naming rather than fixing:
-
-`poteto-mode` charges a context cost against `principle-guard-the-context-window`,
-from the same skill. This file used to put that at "roughly 25 `principle-*` skills
-in full", which overstated it by about 3x. MEASURED 2026-09-01: the mandate is to
-read the Principles *index*, which is inline in poteto-mode's own 16.4KB SKILL.md;
-a leaf is read only for a principle you actually apply, and the 21 leaves are
-34.8KB in total, so roughly 1.7KB marginal each. Base 16.4KB, not 51KB. Real, and
-smaller than the number that was here.
-
-Two routers now exist: `axonn` for the delivery flow, this file for the skill
-surface. The third went with `MAINTENANCE.md`. They stay separate because `axonn`
-is user-invoked and cheap by design, and pulling this file's tables into it would
-charge every `/axonn` for a question most sessions never ask.

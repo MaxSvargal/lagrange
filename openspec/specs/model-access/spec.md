@@ -935,6 +935,62 @@ files a child places alongside a transcript.
 - **THEN** the transcript is still there when the child starts, and a file the
   previous child wrote beside it is not
 
+### Requirement: `model-access/FR-025` — an invocation's input is a live channel the platform holds until the turn ends
+
+Every agent CLI child MUST be launched to read its input as a stream of messages on its standard input, and to write its output as a stream of events. The instruction MUST be the first user message on that channel. It MUST NOT travel as an argument (`model-access/FR-017` still holds, size refusal included).
+
+The platform MUST hold the channel open while the turn runs, so it can still speak to the child after launch. Once the turn's terminal event has arrived, the platform MUST close the channel, so the child ends instead of waiting for a next message.
+
+Holding the channel MUST NOT take away the confinement wrapper's own use of its standard input, or its reaping of the child when the platform goes away.
+
+#### Scenario: the instruction arrives as the first message, never as an argument {#model-access/FR-025/S1}
+
+- **WHEN** an invocation is launched
+- **THEN** the child is told to read stream input and write stream output
+- **AND** the instruction reaches the child whole, as a user message on its standard input
+- **AND** no argument of the child carries the instruction
+
+#### Scenario: the channel closes after the terminal event, and the child ends {#model-access/FR-025/S2}
+
+- **WHEN** a child writes its terminal event and then waits for more input
+- **THEN** the invocation answers with the whole turn
+- **AND** the child has exited, and nothing it started is still running
+
+### Requirement: `model-access/FR-026` — an invocation can be interrupted, ends with the harness's own account, and is forced within a bound
+
+The platform MUST be able to interrupt an invocation in flight by sending the harness its interrupt request on the input channel. The harness then aborts the turn, tool calls included, and writes its terminal event.
+
+After an interrupt the platform MUST wait at most the interrupt grace for that terminal event. It then closes the input channel and waits at most the exit grace for the child to end, and then ends the child and everything it started by force. Each step is skipped once the child has ended.
+
+An interrupted turn MUST be reported to the caller as interrupted, carrying every event the harness wrote, the terminal event included. It MUST NOT be reported as a completed turn, and the harness's interrupted terminal event MUST NOT be read as the role failing.
+
+An interrupted turn whose harness wrote its terminal event MUST be metered from that event: its usage and cost are recorded as the turn's consumption, and no accounting gap is written for it. Only a turn whose child had to be ended by force, with no terminal event, leaves a gap (`metering/FR-022/S3`).
+
+#### Scenario: an interrupt during a tool call ends the turn at once, with the harness's account {#model-access/FR-026/S1}
+
+- **WHEN** an invocation with a tool call open is interrupted
+- **THEN** the invocation answers as interrupted well within the interrupt grace
+- **AND** its events end with the harness's terminal event for the interrupted turn, carrying usage
+- **AND** the child has exited
+
+#### Scenario: a child that does not answer the interrupt is ended by force {#model-access/FR-026/S2}
+
+- **WHEN** an interrupted child writes no terminal event and does not exit
+- **THEN** the invocation answers as interrupted within the interrupt grace plus the exit grace, plus a small margin
+- **AND** nothing the child started is still running
+
+#### Scenario: an interrupted turn is on the ledger, not in a gap {#model-access/FR-026/S3}
+
+- **WHEN** an invocation is interrupted and the harness writes its terminal event with usage
+- **THEN** the turn's consumption is recorded with that usage
+- **AND** no accounting gap is written for it
+
+#### Scenario: the real harness aborts a running command and keeps the conversation {#model-access/FR-026/S4}
+
+- **WHEN** the real agent CLI is interrupted while it runs a long shell command, and its session is then resumed with a new message
+- **THEN** the interrupted turn ends with the harness's terminal event within the interrupt grace, and the command it was running is no longer running
+- **AND** the resumed turn answers from what was said before the interrupt
+
 ## Where the reasoning lives
 
 | Question | Read |

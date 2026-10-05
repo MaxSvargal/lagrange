@@ -49,7 +49,7 @@ __pycache__/
 # keyed by change, HEAD and working tree.
 .loop/cache/
 
-# pawl's own `test/loop_body_test.sh` builds this worktree per case and removes
+# `pawl:test/loop_body_test.sh` builds this worktree per case and removes
 # it in its EXIT trap. An interrupted sweep leaves it behind, and an untracked worktree
 # root is then staged as a GITLINK by `add -A` -- a revision pointing at a
 # throwaway detached HEAD that no other checkout can resolve. MEASURED after a

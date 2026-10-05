@@ -42,13 +42,9 @@ Where a skill reaches for one:
 
 ## Use the capability vocabulary
 
-The capability table is `conventions.md`, "Naming", and `config/config.exs`'s
-`ash_domains` is the authoritative list of the declarative ones: `accounts`, `agents`,
-`sandbox`, `tenancy`, `metering`, `routing`, `model-access`, `design`, `assets`,
-`operators`. `Project` lives inside `sandbox`; there is no `projects` capability. There
-is no `deploy`, `preview`, `billing`, `storage`, `adapters`, `observability` or
-`verification` domain. The domain-less ones (`studio-*`, `deployment`, `admin-console`)
-own no resource, so they are prose-primary and graded by their scenarios alone.
+The capability table is `conventions.md`, "Naming"; `config/config.exs`'s
+`ash_domains` is the authoritative list of the declarative ones. Where code for a
+capability lives: [`codemap.md`](codemap.md).
 
 Naming a capability that does not exist is a defect, not a proposal. If the concept you
 need has no home in the table, that is the finding — say so rather than inventing one.

@@ -1,6 +1,5 @@
 #!/usr/bin/env sh
-# `mix prepush` for a push to `main`, `mix openspec.check` otherwise: docs/agents/conventions.md,
-# "Which gate runs what". ⚠️ Push to `main` with ssh keepalives (see there). Bypass: --no-verify.
+# `mix prepush` for a push to `main`, `mix openspec.check` otherwise: docs/agents/gates.md. ⚠️ Push to `main` with ssh keepalives (see there). Bypass: --no-verify.
 set -e
 
 # `--show-toplevel` is right for a worktree push too, where `--git-dir` points elsewhere.
