@@ -297,6 +297,7 @@ Then:
 | `amount` | `Decimal` | yes | yes | -- |
 | `backend_kind` | `Atom` | no | yes | -- |
 | `backend_ref` | `String` | yes | yes | -- |
+| `call` | `String` | yes | yes | -- |
 | `currency` | `String` | yes | yes | -- |
 | `funding_source` | `Atom` | no | yes | -- |
 | `id` | `UUIDv7` | no | yes | _opaque (function)_ |
@@ -313,6 +314,7 @@ Then:
 | `run_ref` | `String` | yes | yes | -- |
 | `source` | `String` | no | yes | -- |
 | `source_event_id` | `String` | no | yes | -- |
+| `stage_ref` | `String` | yes | yes | -- |
 | `tenant_deidentified` | `Boolean` | no | yes | `false` |
 | `tenant_ref` | `String` | no | yes | -- |
 | `unit` | `Atom` | no | yes | -- |
