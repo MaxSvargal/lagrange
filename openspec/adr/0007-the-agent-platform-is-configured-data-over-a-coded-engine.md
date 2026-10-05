@@ -54,7 +54,7 @@ closes a gate, or spawns lanes.
 **3. Configuration resolves in one fixed order, and plan caps clamp last.**
 `code default < global < route < plan < tenant < experiment arm < attempt
 ladder`, merged field by field, then clamped by the tenant's plan (maximum
-tier, maximum effort, budget). The resolved result is stamped on the run as
+tier, maximum effort, budget). The resolved result is stamped on each stage as
 its manifest, together with the layer that won each field. Roles name tier
 aliases, never model ids.
 
@@ -98,8 +98,7 @@ stages only propose changes to it, which the engine applies by rule:
 - the briefer authors the product plan (what the person gets);
 - the planner, or the coder when the planner is off, authors the build steps
   (how to change the code);
-- the design lanes author designs, not plans; the designer role stage is
-  removed, and the briefer's second pass takes its place.
+- the design lanes author designs, not plans.
 
 A role's own earlier session may be resumed within its job. Another role's
 session never is.
