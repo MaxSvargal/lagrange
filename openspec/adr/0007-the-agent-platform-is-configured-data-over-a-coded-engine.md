@@ -6,7 +6,9 @@
   `own-the-design-phase-in-one-place`, `plan-the-project-in-the-brief`,
   `show-a-live-plan`, `map-the-agent-system-in-the-admin`,
   `configure-agents-from-the-admin`, `version-agent-prompts`,
-  `enforce-reply-shapes-at-the-harness`, `route-and-experiment`
+  `enforce-reply-shapes-at-the-harness`, `route-and-experiment`,
+  `answer-progress-questions-from-the-plan`,
+  `let-the-briefer-read-links-and-shape-the-run` and `suggest-next-messages`
 - **Applies to:** `Axonn.Agents.*`, `Axonn.Design` (lanes, selection),
   `Axonn.ModelAccess.Cli.Args`, `apps/axonn_admin`
 
@@ -41,7 +43,9 @@ stages run, and metrics from real runs. As of 2026-10-05:
 hooks, output contracts, tool implementations, the template variables a pass
 exposes, hard ceilings, and everything in the sandbox, credential and tenancy
 boundaries stay in code. Role profiles (model tier, effort ladder, turns,
-tools), prompt text, routes and experiments are versioned rows. Every row has
+tools), prompt text, route- and arm-scoped settings and experiments are
+versioned rows. The route table itself, each route's name and starting stage,
+is code. Every row has
 a shipped default in code, so an empty or unreadable registry runs the
 pipeline as it ships.
 
@@ -52,9 +56,12 @@ a person's sentence or word a reply. It never decides progress, opens or
 closes a gate, or spawns lanes.
 
 **3. Configuration resolves in one fixed order, and plan caps clamp last.**
-`code default < global < route < plan < tenant < experiment arm < attempt
-ladder`, merged field by field, then clamped by the tenant's plan (maximum
-tier, maximum effort, budget). The resolved result is stamped on each stage as
+`code default < global < briefer < route < plan < tenant < escalated <
+experiment arm < person`, then the attempt ladder, merged field by field, then
+clamped by the tenant's plan (maximum tier, maximum effort, budget).
+`briefer`, `escalated` and `person` are run-scoped layers the engine writes
+for one run. Stage switches, escalation bounds and the `WebFetch` grant are
+profile fields resolved in this same order. The resolved result is stamped on each stage as
 its manifest, together with the layer that won each field. Roles name tier
 aliases, never model ids.
 
@@ -62,7 +69,11 @@ aliases, never model ids.
 (`solid`) with strict variables, in the registry and in the release alike:
 shipped templates are parsed at compile time, so a broken one still fails the
 build, and a shipped version can be exported to the registry without being
-translated. EEx is not used for prompts.
+translated. EEx is not used for prompts. Every string a model reads is a
+prompt subject with a shipped default, except a locked list kept in code: the
+boundary note, the reply's keys and JSON schema, and the variables a template
+may use. Locked text is shown read-only wherever the prompt is shown, so
+nothing the model reads is hidden.
 
 **5. Status comes from the engine; words come from the model.** A plan item
 the person sees is bound to an engine node (stage, lane, gate, coder step);
@@ -130,6 +141,11 @@ session never is.
   with no problem to solve.
 - **A hosted flag or experiment service.** Rejected at this volume; a
   Postgres assignment table and replay evaluation cover it.
+- **LaunchDarkly AI Configs.** The closest analogue: a versioned prompt with
+  model and parameters per variation, targeted by context, with metrics per
+  variation. The shape is adopted as profile layers and the manifest; the
+  service is rejected, because it is hosted outside our audit log and
+  tenancy.
 - **Non-Claude models behind a gateway under the CLI.** Deferred: effort is
   rejected on non-Anthropic routes and OAuth bypasses the gateway URL
   (LiteLLM issues 22963, 39528).
