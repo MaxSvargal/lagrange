@@ -6,7 +6,7 @@
   `own-the-design-phase-in-one-place`, `plan-the-project-in-the-brief`,
   `show-a-live-plan`, `map-the-agent-system-in-the-admin`,
   `configure-agents-from-the-admin`, `version-agent-prompts`,
-  `route-and-experiment`
+  `enforce-reply-shapes-at-the-harness`, `route-and-experiment`
 - **Applies to:** `Axonn.Agents.*`, `Axonn.Design` (lanes, selection),
   `Axonn.ModelAccess.Cli.Args`, `apps/axonn_admin`
 
