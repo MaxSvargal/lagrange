@@ -98,7 +98,8 @@ stages only propose changes to it, which the engine applies by rule:
 - the briefer authors the product plan (what the person gets);
 - the planner, or the coder when the planner is off, authors the build steps
   (how to change the code);
-- the designer stage authors nothing in either plan.
+- the design lanes author designs, not plans; the designer role stage is
+  removed, and the briefer's second pass takes its place.
 
 A role's own earlier session may be resumed within its job. Another role's
 session never is.
@@ -138,11 +139,12 @@ session never is.
 
 - Each change in the list above cites this record instead of re-arguing it.
 - A registry outage degrades to shipped defaults rather than failing a run.
-- The designer role stage, whose `surfaces` output no consumer reads, stops
-  planning (`plan-the-project-in-the-brief`). It keeps its gate, guard and
-  salvage. Every product-plan revision a model writes comes from the briefer,
-  including the one after the person's answers and the one on a template
-  start.
+- The designer role stage, whose `surfaces` output no consumer reads, is
+  removed (`plan-the-project-in-the-brief`). The briefer's `settle` pass
+  takes its place and its gate, guard and salvage, so a run has as many
+  stages as before. Every product-plan revision a model writes comes from
+  the briefer, including the one after the person's answers. Template
+  starts are briefed too: the template settles the look, not the product.
 - `ModelAccess.Credential`'s tenant-held keys are outside the resolver; their
   removal is a separate cleanup.
 - Spark DSL for the pipeline is deferred until a second pipeline (the
