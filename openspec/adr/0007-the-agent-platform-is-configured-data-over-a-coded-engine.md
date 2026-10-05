@@ -143,8 +143,9 @@ session never is.
   removed (`plan-the-project-in-the-brief`). The briefer's `settle` pass
   takes its place and its gate, guard and salvage, so a run has as many
   stages as before. Every product-plan revision a model writes comes from
-  the briefer, including the one after the person's answers. Template
-  starts are briefed too: the template settles the look, not the product.
+  the briefer, including the one after the person's answers. A person
+  never starts from a template: the platform picks one per lane, and only an
+  operator's template edit opens one as it is.
 - `ModelAccess.Credential`'s tenant-held keys are outside the resolver; their
   removal is a separate cleanup.
 - Spark DSL for the pipeline is deferred until a second pipeline (the
