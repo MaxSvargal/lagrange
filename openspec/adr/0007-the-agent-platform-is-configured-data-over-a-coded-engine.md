@@ -89,6 +89,20 @@ about a run, a prompt or a resolution is available as a `mix axonn.*` task
 with text and JSON output, so a Claude Code agent can inspect, replay and
 explain without a browser.
 
+**9. Stages are specialists around shared artifacts.** Each role does one
+job, with its own tools, model profile and measures, and starts from a fresh
+context: the artifacts it is given plus its own inputs. Nothing another role
+said or read is passed on. Each artifact has one author role, and other
+stages only propose changes to it, which the engine applies by rule:
+
+- the briefer authors the product plan (what the person gets);
+- the planner, or the coder when the planner is off, authors the build steps
+  (how to change the code);
+- the designer stage authors nothing in either plan.
+
+A role's own earlier session may be resumed within its job. Another role's
+session never is.
+
 ## Alternatives considered
 
 - **A graph editor or YAML topology in the database.** Rejected: with one
@@ -97,6 +111,14 @@ explain without a browser.
 - **A lead model that spawns designer subagents in one CLI session.**
   Rejected: one crash loses every lane, per-lane stop, edit and metering
   disappear, and progress becomes whatever the model reports.
+- **One planner role for product and build planning.** Rejected. The two
+  jobs share an artifact, not a context. Product planning reads the person's
+  words while they wait. Build planning reads the code made from the chosen
+  design, which does not exist at briefing time. One role would blend two
+  prompt families, tool sets and cost profiles under one name, so its numbers
+  and experiments would say nothing about either job. The merge the evidence
+  can justify is build planning into the coder, which reads the same files
+  (the planner replay in `route-and-experiment`).
 - **An external prompt and trace platform (Langfuse).** Its data model is
   adopted in part (immutable versions, configuration bundled with the
   prompt), with selection through the profile resolver in place of movable
@@ -116,9 +138,11 @@ explain without a browser.
 
 - Each change in the list above cites this record instead of re-arguing it.
 - A registry outage degrades to shipped defaults rather than failing a run.
-- The designer role stage, whose `surfaces` output no consumer reads, is
-  repurposed by `plan-the-project-in-the-brief` as the stage that makes,
-  revises or keeps the project plan, keeping its gate, guard and salvage.
+- The designer role stage, whose `surfaces` output no consumer reads, stops
+  planning (`plan-the-project-in-the-brief`). It keeps its gate, guard and
+  salvage. Every product-plan revision a model writes comes from the briefer,
+  including the one after the person's answers and the one on a template
+  start.
 - `ModelAccess.Credential`'s tenant-held keys are outside the resolver; their
   removal is a separate cleanup.
 - Spark DSL for the pipeline is deferred until a second pipeline (the
