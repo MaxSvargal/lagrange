@@ -919,6 +919,66 @@ A studio account SHALL be refused by every customer sign-in and recovery path: p
 - **THEN** no token is issued and no mail is sent for that account
 - **AND** each answer is the one an unknown address gets
 
+### Requirement: `accounts/FR-025` — an identity form says what it refused, under the field it is about
+
+A refused registration, sign-in or reset MUST say what was wrong, in words a
+person can act on, next to the field it is about. It MUST NOT answer every
+refusal with one sentence: a person told "Incorrect email or password" after
+typing two passwords that differ has been told nothing they can fix.
+
+The wording MUST be the same whether the form was checked over the socket or
+posted without JavaScript.
+
+A sign-in whose address or password is wrong MUST NOT say which of the two it
+was, so that the refusal does not reveal whether an address has an account.
+
+An address that is not an email address MUST be refused at registration
+before an account is created or any mail is sent.
+
+The right password for an address that has not been confirmed MUST NOT end at
+a refusal. A fresh confirmation link MUST be mailed to that address, and the
+surface MUST wait for it as it does after registering (`studio/FR-211`). Only
+the owner of the password can cause that mail.
+
+#### Scenario: passwords that differ are said to differ {#accounts/FR-025/S1}
+- **WHEN** a visitor registers with a confirmation that differs from the password
+- **THEN** the form says, under the confirmation field, that the passwords do not match
+
+#### Scenario: a short password is said to be short {#accounts/FR-025/S2}
+- **WHEN** a visitor registers with a password shorter than the minimum length
+- **THEN** the form says, under the password field, how long a password must be
+
+#### Scenario: an address that is not one is refused before any mail {#accounts/FR-025/S3}
+- **WHEN** a visitor registers with an address that has no `@`
+- **THEN** the form says, under the address field, that it is not an email
+  address, no account exists for it, and no mail is sent to it
+
+#### Scenario: a taken address says to sign in {#accounts/FR-025/S4}
+- **WHEN** a visitor registers with an address that already has an account
+- **THEN** the form says, under the address field, that an account exists and to sign in
+
+#### Scenario: without JavaScript the same words come back {#accounts/FR-025/S5}
+- **WHEN** a visitor's register form is posted without JavaScript and refused
+- **THEN** the visitor is returned to that form, which shows the same words and
+  the address they typed
+
+#### Scenario: an unconfirmed address is sent a fresh link and waits {#accounts/FR-025/S6}
+- **WHEN** an account whose address has not been confirmed signs in with its
+  correct password
+- **THEN** no session is started, a new confirmation link is mailed to the
+  address, and the surface waits for that address
+
+### Requirement: `accounts/FR-026` — a completed password reset signs the person in
+
+Setting a new password through a reset link MUST start a session for that
+person, and that session MUST be accepted by the next protected request. Every
+session the account held before the reset MUST still be ended by it.
+
+#### Scenario: the reset's session reaches a protected page {#accounts/FR-026/S1}
+- **WHEN** a person sets a new password through a valid reset link
+- **THEN** the response carries a valid session, and the next protected page is
+  served rather than redirected to sign in
+
 ## Declared contract
 
 Generated from the Ash DSL. Never hand-edited — change the resource and run
