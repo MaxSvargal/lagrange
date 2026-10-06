@@ -1085,4 +1085,115 @@ Then:
   authorize_if: tenant_ref == {:_context, :tenant_id}
 ```
 
+### `Axonn.ModelAccess.PlanCap`
+
+**Multitenancy:** none declared. Isolation for this resource is by placement or policy, not by strategy -- see the resource moduledoc for which, and why.
+
+#### Attributes
+
+| Name | Type | Nullable | Public | Default |
+|---|---|---|---|---|
+| `author_id` | `UUID` | no | yes | -- |
+| `digest` | `String` | no | yes | -- |
+| `id` | `UUIDv7` | no | yes | _opaque (function)_ |
+| `inserted_at` | `UtcDatetimeUsec` | no | no | _opaque (function)_ |
+| `max_effort` | `String` | no | yes | -- |
+| `max_tier` | `Atom` | no | yes | -- |
+| `note` | `String` | no | yes | -- |
+| `plan` | `Atom` | no | yes | -- |
+| `rolled_back_from` | `Integer` | yes | yes | -- |
+| `stage_budget_usd` | `Decimal` | yes | yes | -- |
+| `version` | `Integer` | no | yes | -- |
+
+#### Identities
+
+- `one_version_per_plan`: `plan`, `version`
+
+#### Actions
+
+- **`publish`** (`create`)
+  - Sets a plan's caps, as its next version.
+  - change `Axonn.Agents.Profiles.Changes.Validate`
+  - change `Axonn.Agents.Profiles.Changes.Version`(content: `[:max_tier, :max_effort, :stage_budget_usd]`, key: `[:plan]`)
+  - change `Axonn.Operators.Changes.Audit`
+- **`current`** (`read`)
+  - The newest caps of every plan that has them.
+  - filter `not exists(Axonn.ModelAccess.PlanCap, ((plan == parent(plan)) and (version > parent(version))))`
+  - prepare build(options: `[sort: [plan: :asc]]`)
+- **`history`** (`read`)
+  - Every version of every plan's caps, newest first.
+  - prepare build(options: `[sort: [plan: :asc, version: :desc]]`)
+- **`read`** (`read`, primary)
+  - Every version of every row, for operators.
+
+#### Policies
+
+```
+When:
+  action.type == :read
+Then:
+  authorize_if: actor is an enabled operator
+  
+When:
+  action.type == :create
+Then:
+  forbid_unless: actor is an enabled operator
+  authorize_if: actor.configures_agents? == true
+```
+
+### `Axonn.ModelAccess.Tier`
+
+**Multitenancy:** none declared. Isolation for this resource is by placement or policy, not by strategy -- see the resource moduledoc for which, and why.
+
+#### Attributes
+
+| Name | Type | Nullable | Public | Default |
+|---|---|---|---|---|
+| `author_id` | `UUID` | no | yes | -- |
+| `digest` | `String` | no | yes | -- |
+| `id` | `UUIDv7` | no | yes | _opaque (function)_ |
+| `inserted_at` | `UtcDatetimeUsec` | no | no | _opaque (function)_ |
+| `model` | `String` | no | yes | -- |
+| `name` | `Atom` | no | yes | -- |
+| `note` | `String` | no | yes | -- |
+| `provider` | `Atom` | no | yes | -- |
+| `rolled_back_from` | `Integer` | yes | yes | -- |
+| `version` | `Integer` | no | yes | -- |
+
+#### Identities
+
+- `one_version_per_tier`: `name`, `version`
+
+#### Actions
+
+- **`publish`** (`create`)
+  - Binds a tier to a model on a provider, as its next version, if the catalog accepts it.
+  - change `Axonn.Agents.Profiles.Changes.Validate`
+  - change `Axonn.Agents.Profiles.Changes.Version`(content: `[:model, :provider]`, key: `[:name]`)
+  - change `Axonn.Operators.Changes.Audit`
+- **`current`** (`read`)
+  - The newest binding of every tier that has one.
+  - filter `not exists(Axonn.ModelAccess.Tier, ((name == parent(name)) and (version > parent(version))))`
+  - prepare build(options: `[sort: [name: :asc]]`)
+- **`history`** (`read`)
+  - Every version of every tier's binding, newest first.
+  - prepare build(options: `[sort: [name: :asc, version: :desc]]`)
+- **`read`** (`read`, primary)
+  - Every version of every row, for operators.
+
+#### Policies
+
+```
+When:
+  action.type == :read
+Then:
+  authorize_if: actor is an enabled operator
+  
+When:
+  action.type == :create
+Then:
+  forbid_unless: actor is an enabled operator
+  authorize_if: actor.configures_agents? == true
+```
+
 <!-- ash-derived:end -->
