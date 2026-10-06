@@ -1593,6 +1593,7 @@ Then:
   - arg `password`: `String`, nullable no
   - arg `password_confirmation`: `String`, nullable no
   - change set_attribute(attribute: `:email`, value: arg(email))
+  - validate match(attribute: `:email`, message: `"must match ~r/^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$/"`, match: _opaque (Spark.Regex.cache/2)_)
   - validate `Axonn.Accounts.User.Validations.NotOperatorAccount`(check: `:address`)
   - change `AshAuthentication.Strategy.Password.HashPasswordChange`
   - change `AshAuthentication.GenerateTokenChange`
@@ -1685,6 +1686,7 @@ Then:
   - validate `AshAuthentication.Strategy.Password.PasswordConfirmationValidation`
   - change `AshAuthentication.Strategy.Password.HashPasswordChange`
   - change `AshAuthentication.GenerateTokenChange`
+  - change `Axonn.Accounts.User.Changes.SignInAfterCommit`
 - **`revoke_platform_role`** (`update`) -- **escape hatch:** manual
   - Takes a user's platform role away (`accounts/FR-020`). Takes effect on the person's next request without signing them out (`accounts/FR-021`). 
   - change `AshEvents.Events.Changes.StoreChangesetParams`
