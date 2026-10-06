@@ -37,10 +37,13 @@ else -- no paths, `--only machine_global:true`, or `mix prepush`, which sets
 `AXONN_TEST_FRESH_DB=1` -- is *full* and gets a container of its own, removed
 when the run ends. `run_mode/2` in
 `apps/axonn/test/mix_tasks/axonn.test.container.ex` is the rule. Changing a
-migration starts a new reused server and removes the old one.
+migration starts a new reused server and removes the old one. The reused
+server runs only during a scoped run: the run starts it, stops it when it
+ends, and keeps its data for the next one.
 `mix axonn.test.db --status` shows the worktree's server and
 `mix axonn.test.db --stop` removes it; every run also removes servers whose
-worktree directory is gone.
+worktree directory is gone or that have been stopped for over three days, and
+stops any left running with no run holding its lock.
 
 **Concurrent runs do not collide.** A scoped run holds
 `_build/test/axonn_test_db.lock` while it uses the reused server. A second
