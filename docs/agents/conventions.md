@@ -264,7 +264,12 @@ only. The reasons are in
   (`@` is the esbuild alias for `assets/`). Pure helpers go in a sibling module
   with a `*.test.js` beside it, run by `npm test` in `assets/`.
 - Comments: the moduledoc states the job, the contract and the requirement
-  id; the id is the link to the rule, and history is in git. Budget: a
+  id; the id is the link to the rule, and history is in git. Write the
+  fewest words that keep the code usable: no restating what the code, the
+  spec or tasks.md already say, no decision records, no "we tried X",
+  no step-by-step narration of the change. A comment earns its place only
+  for a present trap the code cannot show. Delete such prose when you
+  touch it. Budget: a
   moduledoc of 40 lines in `lib` and 25 in `test`, a comment block of 12
   lines, and one `⚠️` of at most 3 lines per block, before a present trap
   only. `mix lint.comments` enforces it; `apps/*/prose.ceiling` only goes
