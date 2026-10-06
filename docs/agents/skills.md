@@ -112,6 +112,13 @@ dispatching, ask: does this agent run *at the same time* as another?
   `git grep` finds, none. A
   skill that fans out by design is not its own permission, and neither
   is your own plan.
+- Default to doing the work yourself. A lane costs about 200k tokens and an
+  hour (measured 2026-10-06): it re-reads the change, this file and the
+  code, sets up its worktree and compiles before it writes a line, then
+  waits on tests. On a loaded machine (`uptime` load above the core count)
+  parallel lanes add test load rather than overlap it, so they buy tokens,
+  not time. A change of tens of tasks fits one context; lanes pay off only
+  for large, disjoint work on an idle machine.
 
 ## Do not use in this repo
 
