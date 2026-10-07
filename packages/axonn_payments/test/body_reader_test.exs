@@ -1,0 +1,25 @@
+# guards: design/FR-322, the webhook's raw body kept for its signature
+defmodule AxonnPayments.BodyReaderTest do
+  use ExUnit.Case, async: true
+
+  import Plug.Test
+
+  alias AxonnPayments.BodyReader
+
+  @body ~s({"id":"evt_1"})
+
+  defp read(path) do
+    {:ok, @body, conn} = BodyReader.read_body(conn(:post, path, @body), [], "/webhooks/stripe")
+    conn.assigns[:raw_body]
+  end
+
+  test "the webhook path keeps the raw body, with or without a trailing slash" do
+    assert read("/webhooks/stripe") == @body
+    assert read("/webhooks/stripe/") == @body
+  end
+
+  test "any other path keeps nothing" do
+    assert read("/checkout") == nil
+    assert read("/webhooks/stripe/other") == nil
+  end
+end
