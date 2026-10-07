@@ -24,7 +24,6 @@ defmodule Mix.Tasks.AxonnCart.Install do
     prefix = AxonnKit.prefix(igniter)
     web_module = AxonnKit.web(igniter)
     web = inspect(web_module)
-    dir = AxonnKit.web_dir(igniter)
     domain = AxonnKit.domain(igniter)
     resource = AxonnKit.resource(igniter, Product)
     cart = inspect(Module.concat(prefix, Cart))
@@ -54,18 +53,11 @@ defmodule Mix.Tasks.AxonnCart.Install do
       controller(web, domain, cart)
     )
     |> AxonnKit.create_module(Module.concat(web_module, CartLive), live(web, cart))
-    |> AxonnKit.insert(
-      dir <> "/router.ex",
-      "CartController, :add",
-      "    pipe_through :browser\n",
-      """
-          pipe_through :browser
-
-          live "/cart", CartLive
-          post "/cart", CartController, :add
-          post "/cart/remove", CartController, :remove
-      """
-    )
+    |> AxonnKit.browser_routes("CartController, :add", [
+      ~s(live "/cart", CartLive),
+      ~s(post "/cart", CartController, :add),
+      ~s(post "/cart/remove", CartController, :remove)
+    ])
     |> AxonnKit.create_module(
       Module.concat(web_module, CartTest),
       test(web, domain, AxonnKit.repo(igniter)),

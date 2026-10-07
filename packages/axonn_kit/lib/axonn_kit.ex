@@ -99,6 +99,20 @@ defmodule AxonnKit do
     end
   end
 
+  @doc """
+  Adds `routes`, one per line, under the router's first `pipe_through
+  :browser`, unless the router already contains `present`.
+  """
+  def browser_routes(igniter, present, routes) do
+    insert(
+      igniter,
+      web_dir(igniter) <> "/router.ex",
+      present,
+      "    pipe_through :browser\n",
+      "    pipe_through :browser\n\n" <> Enum.map_join(List.wrap(routes), &("    " <> &1 <> "\n"))
+    )
+  end
+
   @doc "Adds `addition` to the end of `path` unless it already contains `present`."
   def append(igniter, path, present, addition) do
     cond do

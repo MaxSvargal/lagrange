@@ -78,7 +78,7 @@ defmodule Mix.Tasks.AxonnKit.Gen.Page do
     end
     """)
     |> path(dir <> "/live.ex", path, slug)
-    |> route(dir, ~s(live "#{path}", #{live}))
+    |> route(~s(live "#{path}", #{live}))
   end
 
   defp serve(igniter, :site, _web, dir, path, slug) do
@@ -92,7 +92,7 @@ defmodule Mix.Tasks.AxonnKit.Gen.Page do
       "  def #{slug}(conn, _params), do: conn |> page(#{inspect(slug)}) |> render(:#{slug})\n\n  defp page(conn, page)"
     )
     |> path(controller, path, slug)
-    |> route(dir, ~s(get "#{path}", PageController, :#{slug}))
+    |> route(~s(get "#{path}", PageController, :#{slug}))
   end
 
   defp path(igniter, file, path, slug) do
@@ -105,13 +105,5 @@ defmodule Mix.Tasks.AxonnKit.Gen.Page do
     )
   end
 
-  defp route(igniter, dir, route) do
-    AxonnKit.insert(
-      igniter,
-      dir <> "/router.ex",
-      route,
-      "    pipe_through :browser\n",
-      "    pipe_through :browser\n\n    #{route}\n"
-    )
-  end
+  defp route(igniter, route), do: AxonnKit.browser_routes(igniter, route, route)
 end

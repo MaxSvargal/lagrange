@@ -32,7 +32,9 @@ if Code.ensure_loaded?(Igniter) do
       order = AxonnKit.resource(igniter, Order)
       line = AxonnKit.resource(igniter, OrderLine)
       payments = Module.concat(prefix, Payments)
-      {cart?, igniter} = Igniter.Project.Module.module_exists(igniter, Module.concat(prefix, Cart))
+
+      {cart?, igniter} =
+        Igniter.Project.Module.module_exists(igniter, Module.concat(prefix, Cart))
 
       igniter
       |> Igniter.compose_task("axonn_kit.gen.backend", [])
@@ -61,7 +63,10 @@ if Code.ensure_loaded?(Igniter) do
         Module.concat(web_module, CheckoutController),
         checkout_controller(web, payments, domain)
       )
-      |> AxonnKit.create_module(Module.concat(web_module, CheckoutLive), checkout_live(web, payments))
+      |> AxonnKit.create_module(
+        Module.concat(web_module, CheckoutLive),
+        checkout_live(web, payments)
+      )
       |> AxonnKit.create_module(
         Module.concat(web_module, OrderConfirmationController),
         confirmation_controller(web, domain, payments)
@@ -74,7 +79,10 @@ if Code.ensure_loaded?(Igniter) do
         Module.concat(web_module, StripeWebhookController),
         webhook_controller(web, payments)
       )
-      |> AxonnKit.create_module(Module.concat(web_module, OrdersController), orders_controller(web, domain))
+      |> AxonnKit.create_module(
+        Module.concat(web_module, OrdersController),
+        orders_controller(web, domain)
+      )
       |> AxonnKit.create_module(Module.concat(web_module, OrdersHTML), orders_html(web))
       |> routes(web, dir)
       |> AxonnKit.insert(
@@ -129,18 +137,11 @@ if Code.ensure_loaded?(Igniter) do
           scope "/", #{web} do
         """
       )
-      |> AxonnKit.insert(
-        dir <> "/router.ex",
-        "CheckoutController, :create",
-        "    pipe_through :browser\n",
-        """
-            pipe_through :browser
-
-            live "/checkout", CheckoutLive
-            post "/checkout", CheckoutController, :create
-            get "/order-confirmation", OrderConfirmationController, :show
-        """
-      )
+      |> AxonnKit.browser_routes("CheckoutController, :create", [
+        ~s(live "/checkout", CheckoutLive),
+        ~s(post "/checkout", CheckoutController, :create),
+        ~s(get "/order-confirmation", OrderConfirmationController, :show)
+      ])
       |> AxonnKit.insert(
         dir <> "/router.ex",
         "OrdersController, :index",

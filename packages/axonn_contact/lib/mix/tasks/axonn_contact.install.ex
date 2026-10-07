@@ -69,11 +69,9 @@ defmodule Mix.Tasks.AxonnContact.Install do
       "</h1>\n",
       "</h1>\n  <#{web}.Contact.contact_form flash={@flash} return_to=\"/contact\" />\n"
     )
-    |> AxonnKit.insert(
-      dir <> "/router.ex",
+    |> AxonnKit.browser_routes(
       "ContactController, :create",
-      "    pipe_through :browser\n",
-      "    pipe_through :browser\n\n    post \"/contact\", ContactController, :create\n"
+      ~s(post "/contact", ContactController, :create)
     )
     |> AxonnKit.insert(
       dir <> "/router.ex",

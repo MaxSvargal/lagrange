@@ -111,6 +111,28 @@ defmodule AxonnKitTest do
              "def run(:rename_task, params, visitor)"
   end
 
+  test "routes go under the first pipe_through :browser, once" do
+    routes = [~s(live "/cart", CartLive), ~s(post "/cart", CartController, :add)]
+
+    igniter =
+      project(:site)
+      |> AxonnKit.browser_routes("CartController, :add", routes)
+
+    assert content(igniter, "lib/test_web/router.ex") =~ """
+               pipe_through :browser
+
+               live "/cart", CartLive
+               post "/cart", CartController, :add
+
+               get "/", PageController, :home
+           """
+
+    igniter
+    |> apply_igniter!()
+    |> AxonnKit.browser_routes("CartController, :add", routes)
+    |> assert_unchanged()
+  end
+
   describe "a page" do
     test "on a site, the controller serves it under its route, with a test that a visitor reaches it" do
       igniter = project(:site) |> gen("page", ["/notes"])

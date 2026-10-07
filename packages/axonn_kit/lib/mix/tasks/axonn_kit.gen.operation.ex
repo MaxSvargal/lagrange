@@ -85,11 +85,9 @@ defmodule Mix.Tasks.AxonnKit.Gen.Operation do
       ~r/^  defp page\(conn, page\)/m,
       "  def #{slug}(conn, params), do: submitted(conn, :#{slug}, params)\n\n  defp page(conn, page)"
     )
-    |> AxonnKit.insert(
-      dir <> "/router.ex",
+    |> AxonnKit.browser_routes(
       ~s(post "/actions/#{slug}"),
-      "    pipe_through :browser\n",
-      ~s(    pipe_through :browser\n\n    post "/actions/#{slug}", PageController, :#{slug}\n)
+      ~s(post "/actions/#{slug}", PageController, :#{slug})
     )
   end
 end
