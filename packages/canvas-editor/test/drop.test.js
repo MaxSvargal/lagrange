@@ -40,6 +40,12 @@ test("a row's line is vertical, between the two children", () => {
   assert.equal(drop.line.x1, drop.line.x2)
 })
 
+test("a row's line spans its content box, not its padding", () => {
+  const box = { ...laidOut(3, true), content: rect(120, 120, 360, 360) }
+  const drop = resolveDrop({ x: 200, y: 140 }, box)
+  assert.deepEqual([drop.line.y1, drop.line.y2], [120, 480])
+})
+
 test("a column's line is horizontal", () => {
   const drop = resolveDrop({ x: 140, y: 260 }, laidOut(3, false))
   assert.equal(drop.index, 2)

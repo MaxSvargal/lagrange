@@ -35,14 +35,24 @@ export function createDrag({ doc, overlay, address, editable, onMove, onOffset, 
     return { display: cs.display, direction: cs.flexDirection, wrap: cs.flexWrap, rtl: cs.direction === "rtl", flow: cs.gridAutoFlow }
   }
 
+  const inset = (el, rect) => {
+    const cs = view.getComputedStyle(el)
+    const side = (name) => (parseFloat(cs[`padding${name}`]) || 0) + (parseFloat(cs[`border${name}Width`]) || 0)
+    const left = rect.left + side("Left")
+    const top = rect.top + side("Top")
+    return { left, top, width: Math.max(0, rect.right - side("Right") - left), height: Math.max(0, rect.bottom - side("Bottom") - top) }
+  }
+
   const siblings = (el, dragged) => Array.from(el.children).filter((c) => c !== dragged && c !== overlay.host)
 
   const geometry = (el, dragged, deep) => {
     const kids = siblings(el, dragged)
     const parentEl = el === doc.body ? null : el.parentElement
+    const rect = el.getBoundingClientRect()
     return {
       el,
-      rect: el.getBoundingClientRect(),
+      rect,
+      content: inset(el, rect),
       layout: layout(el),
       children: deep ? kids.map((c, index) => ({ el: c, index, rect: c.getBoundingClientRect(), positioned: positioned(c) })) : [],
       parent: deep && parentEl && (parentEl === doc.body || editable(parentEl)) ? geometry(parentEl, dragged, false) : null,

@@ -1,7 +1,8 @@
 // Where a dragged element lands, from geometry alone.
 //
-// A box is `{rect: {left, top, width, height}, layout, children, parent,
-// index}`: `layout` is `{display, direction, wrap, rtl, flow}` as computed
+// A box is `{rect: {left, top, width, height}, content, layout, children,
+// parent, index}`: `content` is the rect inside padding and border (the rect
+// when absent), `layout` is `{display, direction, wrap, rtl, flow}` as computed
 // styles report them, `children` are the candidate siblings (the dragged
 // element left out) as `{rect, index, positioned, inline}`, `parent` is the
 // enclosing box or null, and `index` is this box's own element index there.
@@ -37,10 +38,12 @@ const flexAxis = (layout) => {
   return { horizontal, reversed }
 }
 
-const lineBetween = (box, horizontal, at) =>
-  horizontal
-    ? { x1: at, y1: box.rect.top, x2: at, y2: bottom(box.rect) }
-    : { x1: box.rect.left, y1: at, x2: right(box.rect), y2: at }
+const lineBetween = (box, horizontal, at) => {
+  const r = box.content || box.rect
+  return horizontal
+    ? { x1: at, y1: r.top, x2: at, y2: bottom(r) }
+    : { x1: r.left, y1: at, x2: right(r), y2: at }
+}
 
 // Children grouped into lines by their cross-axis extent, in visual order.
 const lines = (children, horizontal) => {
@@ -77,7 +80,8 @@ const along = (box, pointer, children, horizontal, reversed) => {
 
   const last = ordered[ordered.length - 1]
   if (!last) {
-    const start = horizontal ? (reversed ? right(box.rect) : box.rect.left) : (reversed ? bottom(box.rect) : box.rect.top)
+    const r = box.content || box.rect
+    const start = horizontal ? (reversed ? right(r) : r.left) : (reversed ? bottom(r) : r.top)
     return { index: 0, at: start }
   }
   const edge = horizontal

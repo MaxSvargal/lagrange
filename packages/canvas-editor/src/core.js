@@ -243,12 +243,20 @@ export function createEditor({ document: doc, adapter }) {
     onCommit: (el, after, before) => {
       perform(ops.content(adapter.address(el), after), { before: { segments: before }, applied: true, element: el })
     },
-    onEnd: () => schedule()
+    onEnd: () => { rooted(attached); schedule() }
   })
+
+  // The root takes focus, so keys reach the editor after a reload, except
+  // while text is edited: then the focus is the text's.
+  const rooted = (on) => {
+    if (!focusable) { return }
+    if (on) { doc.documentElement.tabIndex = -1 } else { doc.documentElement.removeAttribute("tabindex") }
+  }
 
   const editText = (el) => {
     if (!el || !textBearing(el) || !allowed(adapter.canEditText, el)) { return false }
     if (selected !== el) { select(el) }
+    rooted(false)
     text.start(el)
     schedule()
     return true
@@ -286,11 +294,12 @@ export function createEditor({ document: doc, adapter }) {
     if (ours(target) || inEditing(target)) { return }
     event.preventDefault()
     event.stopImmediatePropagation()
-    if (event.type === "dblclick") {
-      let el = target
-      while (el && !editable(el)) { el = el.parentElement }
-      if (el) { editText(el) }
-    }
+    let el = target
+    while (el && !editable(el)) { el = el.parentElement }
+    if (!el) { return }
+    if (event.type === "dblclick") { editText(el) }
+    // A click no pointer made (keyboard activation, assistive technology).
+    if (event.type === "click" && event.detail === 0 && el !== selected) { select(el) }
   }
 
   const pointermove = (event) => {
@@ -366,7 +375,7 @@ export function createEditor({ document: doc, adapter }) {
       if (attached) { return }
       attached = true
       focusable = !doc.documentElement.hasAttribute("tabindex")
-      if (focusable) { doc.documentElement.tabIndex = -1 }
+      rooted(true)
       overlay.mount()
       for (const [target, type, fn, capture] of listeners) { target.addEventListener(type, fn, capture) }
       mutated.observe(doc.documentElement, { subtree: true, childList: true, attributes: true, characterData: true })
@@ -382,7 +391,7 @@ export function createEditor({ document: doc, adapter }) {
       for (const [target, type, fn, capture] of listeners) { target.removeEventListener(type, fn, capture) }
       mutated.disconnect()
       resized.disconnect()
-      if (focusable) { doc.documentElement.removeAttribute("tabindex") }
+      rooted(false)
       if (frame !== null) { view.cancelAnimationFrame(frame); frame = null }
       overlay.unmount()
       hovered = null
