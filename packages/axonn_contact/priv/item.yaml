@@ -1,2 +1,3 @@
 kind: feature
+base: site
 requires: [owner_area]
