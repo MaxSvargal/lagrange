@@ -16,7 +16,12 @@ defmodule AxonnPayments.Stripe do
   @version "2024-06-20"
 
   @type mode :: :not_set_up | :test | :live
-  @type line :: %{name: String.t(), unit_cents: non_neg_integer(), quantity: pos_integer()}
+  @type line :: %{
+          required(:name) => String.t(),
+          required(:unit_cents) => non_neg_integer(),
+          required(:quantity) => pos_integer(),
+          optional(:currency) => String.t()
+        }
   @type order :: %{id: String.t(), currency: String.t(), lines: [line()]}
 
   @doc "What the configured key lets a checkout do."
@@ -39,24 +44,26 @@ defmodule AxonnPayments.Stripe do
   A Checkout Session for `order`. Stripe returns the shopper to `success_url`
   with `{CHECKOUT_SESSION_ID}` filled in. The order's id is the session's
   `client_reference_id` and its idempotency key, so a retried request never
-  opens a second session for one order.
+  opens a second session for one order. A line whose `currency` differs
+  from the order's is refused as `:mixed_currency`: one session charges
+  one currency.
   """
   @spec create_session(order(), String.t(), String.t()) ::
-          {:ok, %{id: String.t(), url: String.t()}} | {:error, :not_set_up | term()}
+          {:ok, %{id: String.t(), url: String.t()}}
+          | {:error, :not_set_up | :mixed_currency | term()}
   def create_session(order, success_url, cancel_url) do
-    form =
-      [
-        {"mode", "payment"},
-        {"client_reference_id", order.id},
-        {"success_url", success_url},
-        {"cancel_url", cancel_url}
-      ] ++ line_items(order)
-
-    with {:ok, request} <- request() do
+    with :ok <- one_currency(order),
+         {:ok, request} <- request() do
       request
       |> Req.post(
         url: "/v1/checkout/sessions",
-        form: form,
+        form:
+          [
+            {"mode", "payment"},
+            {"client_reference_id", order.id},
+            {"success_url", success_url},
+            {"cancel_url", cancel_url}
+          ] ++ line_items(order),
         headers: [{"idempotency-key", "checkout-" <> order.id}]
       )
       |> answer()
@@ -69,7 +76,8 @@ defmodule AxonnPayments.Stripe do
   end
 
   @doc "The Checkout Session `id`, as Stripe has it now."
-  @spec retrieve_session(String.t()) :: {:ok, map()} | {:error, :not_set_up | term()}
+  @spec retrieve_session(String.t()) ::
+          {:ok, map()} | {:error, :not_set_up | :mixed_currency | term()}
   def retrieve_session(id) when is_binary(id) do
     with {:ok, request} <- request() do
       request
@@ -81,6 +89,12 @@ defmodule AxonnPayments.Stripe do
   defp answer({:ok, %Req.Response{status: 200, body: %{} = body}}), do: {:ok, body}
   defp answer({:ok, response}), do: {:error, {:stripe, response.status, response.body}}
   defp answer({:error, reason}), do: {:error, reason}
+
+  defp one_currency(order) do
+    if Enum.all?(order.lines, &(Map.get(&1, :currency, order.currency) == order.currency)),
+      do: :ok,
+      else: {:error, :mixed_currency}
+  end
 
   defp line_items(order) do
     order.lines

@@ -89,6 +89,19 @@ defmodule AxonnPayments.ConfirmTest do
     assert {:error, :not_set_up} = Confirm.confirm("cs_x", recorder())
   end
 
+  test "an order mixing currencies opens no session" do
+    teapot = %{name: "Teapot", unit_cents: 4000, quantity: 1, currency: "eur"}
+    mixed = %{@order | id: "order-mixed", lines: [teapot | @order.lines]}
+
+    assert {:error, :mixed_currency} =
+             Stripe.create_session(mixed, "https://a.test", "https://a.test")
+
+    assert Fake.sessions() == []
+
+    same = %{mixed | currency: "eur", lines: [teapot]}
+    assert {:ok, _session} = Stripe.create_session(same, "https://a.test", "https://a.test")
+  end
+
   test "one idempotency key opens one session" do
     assert session!() == session!()
   end

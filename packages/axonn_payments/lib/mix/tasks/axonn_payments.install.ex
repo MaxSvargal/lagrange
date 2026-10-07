@@ -314,15 +314,22 @@ if Code.ensure_loaded?(Igniter) do
         @doc "What `lines` cost together, in the smallest unit of their currency."
         def total_cents(lines), do: lines |> Enum.map(&(&1.unit_cents * &1.quantity)) |> Enum.sum()
 
-        @doc "Places a pending order for `lines`."
+        @doc "Whether `lines` are priced in more than one currency, which one payment cannot take."
+        def mixed_currency?(lines), do: lines |> Enum.uniq_by(& &1.currency) |> length() > 1
+
+        @doc "Places a pending order for `lines`, all priced in one currency."
         def place([]), do: {:error, :empty}
 
         def place([first | _] = lines) do
-          #{domain}.place_order(%{
-            lines: Enum.map(lines, &Map.take(&1, [:name, :unit_cents, :quantity])),
-            total_cents: total_cents(lines),
-            currency: first.currency
-          })
+          if mixed_currency?(lines) do
+            {:error, :mixed_currency}
+          else
+            #{domain}.place_order(%{
+              lines: Enum.map(lines, &Map.take(&1, [:name, :unit_cents, :quantity])),
+              total_cents: total_cents(lines),
+              currency: first.currency
+            })
+          end
         end
 
         @doc "Confirms the Checkout Session `session_id` with Stripe."
@@ -395,9 +402,10 @@ if Code.ensure_loaded?(Igniter) do
           \"\"\"
         end
 
-        @doc "Lines with their prices and the total."
+        @doc "Lines with their prices and, unless `total` is false, the total."
         attr :lines, :list, required: true
         attr :currency, :string, default: "usd"
+        attr :total, :boolean, default: true
 
         def lines(assigns) do
           ~H\"\"\"
@@ -407,10 +415,10 @@ if Code.ensure_loaded?(Igniter) do
               <li :for={line <- @lines}>
                 <span class="name">{line.name}</span>
                 <span class="quantity">× {line.quantity}</span>
-                <span class="price">{price(line.unit_cents * line.quantity, @currency)}</span>
+                <span class="price">{price(line.unit_cents * line.quantity, Map.get(line, :currency, @currency))}</span>
               </li>
             </ul>
-            <p class="total">
+            <p :if={@total} class="total">
               Total <strong>{price(Enum.sum(Enum.map(@lines, &(&1.unit_cents * &1.quantity))), @currency)}</strong>
             </p>
           </div>
@@ -465,6 +473,7 @@ if Code.ensure_loaded?(Igniter) do
            assign(socket,
              lines: lines,
              currency: lines |> List.first(%{}) |> Map.get(:currency, "usd"),
+             mixed_currency: Payments.mixed_currency?(lines),
              mode: Payments.mode()
            )}
         end
@@ -478,8 +487,12 @@ if Code.ensure_loaded?(Igniter) do
               {Phoenix.Flash.get(@flash, :error)}
             </p>
             <#{web}.Checkout.notice mode={@mode} />
-            <#{web}.Checkout.lines lines={@lines} currency={@currency} />
-            <#{web}.Checkout.pay_button mode={@mode} lines={@lines} />
+            <p :if={@mixed_currency} class="checkout-mixed-currency" role="alert">
+              Your cart holds prices in more than one currency, and one payment takes only one.
+              Remove the items in one currency to pay for the rest.
+            </p>
+            <#{web}.Checkout.lines lines={@lines} currency={@currency} total={not @mixed_currency} />
+            <#{web}.Checkout.pay_button :if={not @mixed_currency} mode={@mode} lines={@lines} />
           </main>
           \"\"\"
         end
@@ -513,7 +526,7 @@ if Code.ensure_loaded?(Igniter) do
                {:ok, _order} <- #{inspect(domain)}.attach_order_session(order, session.id) do
             redirect(conn, external: session.url)
           else
-            {:error, :empty} ->
+            {:error, reason} when reason in [:empty, :mixed_currency] ->
               redirect(conn, to: "/checkout")
 
             {:error, :not_set_up} ->
@@ -806,6 +819,20 @@ if Code.ensure_loaded?(Igniter) do
 
           assert webhook(body, forged) |> response(400)
           assert {"pending", nil} = order(session["id"])
+        end
+
+        test "a cart mixing currencies is not charged, and the checkout says why" do
+          lines = [hd(@lines), %{"name" => "Teapot", "unit_cents" => 4000, "quantity" => 1, "currency" => "eur"}]
+
+          html = build_conn() |> init_test_session(checkout_lines: lines) |> get("/checkout") |> html_response(200)
+          assert html =~ "more than one currency"
+          refute html =~ ~s(action="/checkout")
+
+          sessions = length(Fake.sessions())
+          conn = build_conn() |> init_test_session(checkout_lines: lines) |> post("/checkout")
+          assert redirected_to(conn, 302) == "/checkout"
+          assert length(Fake.sessions()) == sessions
+          assert %{rows: [[0]]} = #{repo}.query!("select count(*) from orders")
         end
 
         test "a paid session for another application's order is answered 200 and changes nothing" do
