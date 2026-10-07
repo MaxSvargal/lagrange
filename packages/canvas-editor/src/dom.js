@@ -1,8 +1,6 @@
 // The ops host over a live document, through the adapter's addressing.
 import { read, write } from "./segments.js"
 
-const PX = /^-?\d+(\.\d+)?px$/
-
 export function createDomHost(adapter) {
   const elements = (el) => Array.from(el.children)
 
@@ -43,4 +41,3 @@ export function createDomHost(adapter) {
 }
 
 export const px = (n) => `${Math.round(n)}px`
-export const isPx = (value) => PX.test(String(value))

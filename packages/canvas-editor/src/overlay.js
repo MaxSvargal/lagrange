@@ -3,6 +3,7 @@
 // a closed shadow root, so the page's styles cannot reach it and nothing is
 // written onto the page's own elements. The state is mirrored onto the host's
 // `data-*` attributes.
+import { FORMATS } from "./gestures/text.js"
 
 const CSS = `
 :host { all: initial; }
@@ -70,8 +71,7 @@ export function createOverlay(doc, { onHandle } = {}) {
   const notice = part("notice")
   const formatBar = part("formats")
   let formatHandler = null
-  const FORMAT_NAMES = [["strong", "B"], ["em", "I"], ["u", "U"], ["s", "S"], ["code", "</>"], ["a", "Link"], ["clear", "Clear"]]
-  const formatButtons = FORMAT_NAMES.map(([name, text]) => {
+  const formatButtons = FORMATS.map(([name, text]) => {
     const button = doc.createElement("button")
     button.type = "button"
     button.dataset.format = name
@@ -134,11 +134,6 @@ export function createOverlay(doc, { onHandle } = {}) {
         try { host.hidePopover() } catch (_closed) {}
       }
       host.remove()
-    },
-
-    raise() {
-      if (typeof host.showPopover !== "function") { return }
-      try { host.hidePopover(); host.showPopover() } catch (_closed) {}
     },
 
     hover(rect, text, address) {

@@ -10,6 +10,23 @@ export const FORMATS = [
   ["strong", "B"], ["em", "I"], ["u", "U"], ["s", "S"], ["code", "</>"], ["a", "Link"], ["clear", "Clear"]
 ]
 
+const LEAVES = new Set(["img", "input", "textarea", "select", "video", "audio", "iframe", "canvas", "svg", "br", "hr", "embed", "object", "picture", "script", "style", "template"])
+const INLINE = new Set(["strong", "em", "b", "i", "u", "s", "code", "a", "br", "span", "small", "mark", "sup", "sub"])
+
+const locked = (el) => el.hasAttribute("data-locked")
+
+const flattens = (el) =>
+  Array.from(el.children).every((child) => locked(child) ||
+    (INLINE.has(child.localName) && Array.from(child.attributes).every((a) => a.name === "href") && flattens(child)))
+
+// Whether `el` holds text that editing can rebuild without losing any markup:
+// its inline children are formats or locked parts, and carry no attributes
+// beyond a link's address.
+export const bearsText = (el) =>
+  !LEAVES.has(el.localName) &&
+  Array.from(el.childNodes).some((n) => n.nodeType === 3 && n.data.trim() !== "") &&
+  flattens(el)
+
 const length = (node) => (node.nodeType === 3 ? node.data.length : 1)
 
 export function createText({ doc, overlay, segments, onCommit, onEnd, ask }) {
@@ -248,9 +265,15 @@ export function createText({ doc, overlay, segments, onCommit, onEnd, ask }) {
     if (onEnd) { onEnd(el) }
   }
 
+  const restore = () => {
+    const { el, original } = session
+    while (el.firstChild) { el.removeChild(el.firstChild) }
+    for (const node of original) { el.appendChild(node) }
+  }
+
   const discard = () => {
     if (!session) { return }
-    write(session.el, session.before)
+    restore()
     end()
   }
 
@@ -258,9 +281,10 @@ export function createText({ doc, overlay, segments, onCommit, onEnd, ask }) {
     if (!session) { return }
     const { el, before } = session
     const after = normalize(read(el.childNodes))
-    write(el, after)
+    const changed = JSON.stringify(after) !== JSON.stringify(normalize(before))
+    if (changed) { write(el, after) } else { restore() }
     end()
-    if (JSON.stringify(after) !== JSON.stringify(normalize(before))) { onCommit(el, after, before) }
+    if (changed) { onCommit(el, after, before) }
   }
 
   return {
@@ -271,7 +295,8 @@ export function createText({ doc, overlay, segments, onCommit, onEnd, ask }) {
     start(el) {
       if (session) { commit() }
       const before = segments(el)
-      session = { el, before, editable: el.getAttribute("contenteditable") }
+      const original = Array.from(el.childNodes).map((node) => node.cloneNode(true))
+      session = { el, before, original, editable: el.getAttribute("contenteditable") }
       write(el, before)
       el.setAttribute("contenteditable", "true")
       el.addEventListener("beforeinput", beforeinput, true)

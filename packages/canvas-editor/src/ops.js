@@ -18,8 +18,6 @@
 //
 // An op is plain data, so it can be compared, sent and recorded.
 
-export const KINDS = ["move", "resize", "content", "remove", "restore", "duplicate", "style"]
-
 export const move = (address, to, index) => ({ kind: "move", address, to, index })
 export const SIZE = ["width", "height", "left", "top"]
 

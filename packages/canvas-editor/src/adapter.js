@@ -24,7 +24,6 @@
  * @property {(entry: object) => Promise<Answer>|Answer} revert
  * @property {(entry: object) => Promise<Answer>|Answer} [reapply]
  * @property {(el: Element|null) => void} [selected]
- * @property {(text: string) => void} [notice]
  */
 
 export {}

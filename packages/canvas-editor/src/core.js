@@ -7,10 +7,9 @@ import * as ops from "./ops.js"
 import { read } from "./segments.js"
 import { createDrag } from "./gestures/drag.js"
 import { createResize } from "./gestures/resize.js"
-import { createText } from "./gestures/text.js"
+import { createText, bearsText } from "./gestures/text.js"
 
 const BLOCKED = ["mousedown", "mouseup", "click", "auxclick", "dblclick", "contextmenu", "touchstart", "touchend", "submit"]
-const TEXT_LEAVES = new Set(["img", "input", "textarea", "select", "video", "audio", "iframe", "canvas", "svg", "br", "hr", "embed", "object", "picture", "script", "style", "template"])
 
 export const OP_EVENT = "canvas-editor:op"
 
@@ -21,6 +20,7 @@ export function createEditor({ document: doc, adapter }) {
   let attached = false
   let focusable = false
   let hovered = null
+  let pointed = null
   let selected = null
   let selectedAddress = null
   let frame = null
@@ -87,12 +87,12 @@ export function createEditor({ document: doc, adapter }) {
 
   // ── selection ──────────────────────────────────────────────────────────────
 
-  function select(el) {
+  function select(el, { silent = false } = {}) {
     if (el && !editable(el)) { return }
     if (text.active() && text.element() !== el) { text.commit() }
     follow(el)
     selectedAddress = el ? adapter.address(el) : null
-    if (adapter.selected) { adapter.selected(el) }
+    if (adapter.selected && !silent) { adapter.selected(el) }
     schedule()
   }
 
@@ -108,10 +108,7 @@ export function createEditor({ document: doc, adapter }) {
   const nextOf = (el) => el.nextElementSibling
   const previousOf = (el) => el.previousElementSibling
 
-  const textBearing = (el) =>
-    !TEXT_LEAVES.has(el.localName) && el !== doc.body &&
-    Array.from(el.childNodes).some((n) => n.nodeType === 3 && n.data.trim() !== "") &&
-    Array.from(el.children).every((c) => ["strong", "em", "b", "i", "u", "s", "code", "a", "br", "span", "small", "mark", "sup", "sub"].includes(c.localName) || c.hasAttribute("data-locked"))
+  const textBearing = (el) => el !== doc.body && bearsText(el)
 
   // ── performing ops ─────────────────────────────────────────────────────────
 
@@ -166,7 +163,7 @@ export function createEditor({ document: doc, adapter }) {
     if (entry.before) { ops.apply(ops.invert(entry.op, entry.before, entry.made), host) }
     emit({ kind: "undo", of: entry.op.kind })
     schedule()
-    return after(entry, () => adapter.revert(entry))
+    return after(entry, () => (entry.head === undefined ? null : adapter.revert(entry)))
   }
 
   const redo = () => {
@@ -307,6 +304,8 @@ export function createEditor({ document: doc, adapter }) {
   const pointermove = (event) => {
     if (drag.active() || resize.active()) { return }
     const target = targetOf(event)
+    if (target === pointed) { return }
+    pointed = target
     if (ours(target)) { return }
     let el = target
     while (el && !editable(el)) { el = el.parentElement }
@@ -317,6 +316,7 @@ export function createEditor({ document: doc, adapter }) {
   }
 
   const pointerleave = () => {
+    pointed = null
     hovered = null
     schedule()
   }
@@ -396,13 +396,14 @@ export function createEditor({ document: doc, adapter }) {
       rooted(false)
       if (frame !== null) { view.cancelAnimationFrame(frame); frame = null }
       overlay.unmount()
+      pointed = null
       hovered = null
       selected = null
       selectedAddress = null
     },
 
     attached: () => attached,
-    select: (el) => select(el),
+    select: (el, options) => select(el, options),
     selectAddress: (address) => select(adapter.resolve(address)[0] || null),
     selected: () => selected,
     clear: () => select(null),
