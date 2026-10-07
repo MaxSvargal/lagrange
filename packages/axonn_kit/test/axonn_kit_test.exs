@@ -221,6 +221,36 @@ defmodule AxonnKitTest do
       refute test =~ "defp filled"
     end
 
+    test "rows that cannot be read leave the page empty and say why in the log" do
+      igniter =
+        project(:app)
+        |> gen("operation", [
+          "rename_task",
+          "--entity",
+          "Task",
+          "--kind",
+          "update",
+          "--inputs",
+          "title"
+        ])
+
+      source =
+        igniter
+        |> content("lib/test_web/page_data.ex")
+        |> String.replace("TestWeb.PageData", "AxonnKitTest.UnreadPageData")
+
+      ExUnit.CaptureIO.capture_io(:stderr, fn -> send(self(), Code.compile_string(source)) end)
+      assert_received [{page_data, _bytecode}]
+
+      log =
+        ExUnit.CaptureLog.capture_log(fn ->
+          assert %{tasks: []} = page_data.load("home", "visitor")
+        end)
+
+      assert log =~ "page rows could not be read"
+      assert log =~ "UndefinedFunctionError"
+    end
+
     test "every generated file parses" do
       for {project, kind} <- [
             site: "create",

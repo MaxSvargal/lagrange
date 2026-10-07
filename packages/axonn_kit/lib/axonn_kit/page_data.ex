@@ -28,10 +28,16 @@ defmodule AxonnKit.PageData do
       defp records(read) do
         case read.(query: [sort: [inserted_at: :asc]]) do
           {:ok, records} -> records
-          {:error, _no_backend_yet} -> []
+          {:error, error} -> unread(error)
         end
       rescue
-        _no_backend_yet -> []
+        error -> unread(error)
+      end
+
+      defp unread(error) do
+        require Logger
+        Logger.warning("page rows could not be read: " <> Exception.format_banner(:error, error))
+        []
       end
     end
     """)
