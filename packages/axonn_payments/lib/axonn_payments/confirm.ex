@@ -7,15 +7,19 @@ defmodule AxonnPayments.Confirm do
   `mark_paid` is the application's: `(order_id, session) -> {:ok, order} |
   {:error, reason}`. An update refused because the order is no longer
   pending (Ash's `StaleRecord`) counts as paid, so the webhook and the
-  return page confirming one order both succeed.
+  return page confirming one order both succeed. An order the application
+  does not have (Ash's `NotFound`, or `:not_found`) is `:ignored`: another
+  application on the same Stripe account placed it.
   """
+
+  require Logger
 
   alias AxonnPayments.Stripe
 
   @events ~w(checkout.session.completed checkout.session.async_payment_succeeded)
 
   @type mark_paid :: (String.t(), map() -> {:ok, term()} | :ok | {:error, term()})
-  @type outcome :: {:ok, :paid | :unpaid, map()} | {:error, term()}
+  @type outcome :: {:ok, :paid | :unpaid | :ignored, map()} | {:error, term()}
 
   @doc "Confirms the Checkout Session `session_id`."
   @spec confirm(String.t(), mark_paid()) :: outcome()
@@ -51,12 +55,33 @@ defmodule AxonnPayments.Confirm do
     case mark_paid.(order_id, session) do
       :ok -> {:ok, :paid, session}
       {:ok, _order} -> {:ok, :paid, session}
-      {:error, reason} -> if stale?(reason), do: {:ok, :paid, session}, else: {:error, reason}
+      {:error, reason} -> refused(reason, order_id, session)
     end
   end
 
-  defp stale?(%{__struct__: Ash.Error.Changes.StaleRecord}), do: true
-  defp stale?(%{errors: errors}) when is_list(errors), do: Enum.any?(errors, &stale?/1)
-  defp stale?(:stale), do: true
-  defp stale?(_other), do: false
+  defp refused(reason, order_id, session) do
+    cond do
+      any?(reason, [Ash.Error.Changes.StaleRecord, :stale]) ->
+        {:ok, :paid, session}
+
+      any?(reason, [Ash.Error.Query.NotFound, :not_found]) ->
+        Logger.info(
+          "Stripe session #{session["id"]} names order #{inspect(order_id)}, " <>
+            "which this application does not have; ignored"
+        )
+
+        {:ok, :ignored, session}
+
+      true ->
+        {:error, reason}
+    end
+  end
+
+  defp any?(%{errors: errors}, kinds) when is_list(errors),
+    do: Enum.any?(errors, &any?(&1, kinds))
+
+  defp any?(%{__struct__: struct}, kinds), do: struct in kinds
+
+  defp any?(reason, kinds) when is_atom(reason), do: reason in kinds
+  defp any?(_other, _kinds), do: false
 end

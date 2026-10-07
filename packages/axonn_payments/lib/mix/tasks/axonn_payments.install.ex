@@ -332,8 +332,13 @@ if Code.ensure_loaded?(Igniter) do
         def confirm_event(event), do: Confirm.event(event, &mark_paid/2)
 
         defp mark_paid(order_id, _session) do
-          with {:ok, order} <- #{domain}.get_order(order_id),
-               do: #{domain}.mark_order_paid(order)
+          with {:ok, id} <- Ecto.UUID.cast(order_id),
+               {:ok, order} <- #{domain}.get_order(id) do
+            #{domain}.mark_order_paid(order)
+          else
+            :error -> {:error, :not_found}
+            {:error, reason} -> {:error, reason}
+          end
         end
 
         defp given_lines(lines) when is_list(lines), do: Enum.flat_map(lines, &given_line/1)
@@ -801,6 +806,24 @@ if Code.ensure_loaded?(Igniter) do
 
           assert webhook(body, forged) |> response(400)
           assert {"pending", nil} = order(session["id"])
+        end
+
+        test "a paid session for another application's order is answered 200 and changes nothing" do
+          for order_id <- [Ecto.UUID.generate(), "another-app-order-7"] do
+            {:ok, %{id: id}} =
+              AxonnPayments.Stripe.create_session(
+                %{id: order_id, currency: "usd", lines: [%{name: "Elsewhere", unit_cents: 500, quantity: 1}]},
+                "https://elsewhere.test/done",
+                "https://elsewhere.test/checkout"
+              )
+
+            Fake.pay(id)
+            {body, signature} = Fake.event(id)
+
+            assert webhook(body, signature) |> response(200)
+          end
+
+          assert %{rows: [[0]]} = #{repo}.query!("select count(*) from orders")
         end
 
         test "the owner reads orders and their state" do

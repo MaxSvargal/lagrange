@@ -60,6 +60,25 @@ defmodule AxonnPayments.ConfirmTest do
     assert {:ok, :paid, _session} = Confirm.confirm(id, fn _id, _s -> {:error, stale} end)
   end
 
+  test "a paid session naming an order this application does not have is ignored" do
+    id = session!()
+    Fake.pay(id)
+    not_found = %{errors: [%{__struct__: Ash.Error.Query.NotFound}]}
+
+    log =
+      ExUnit.CaptureLog.capture_log([level: :info], fn ->
+        assert {:ok, :ignored, _session} =
+                 Confirm.confirm(id, fn _id, _s -> {:error, not_found} end)
+
+        assert {:ok, :ignored, _session} =
+                 Confirm.confirm(id, fn _id, _s -> {:error, :not_found} end)
+      end)
+
+    assert log =~ ~s(order "order-1", which this application does not have)
+
+    assert {:error, :boom} = Confirm.confirm(id, fn _id, _s -> {:error, :boom} end)
+  end
+
   test "an event the integration does not handle is ignored" do
     assert {:ok, :ignored} = Confirm.event(%{"type" => "invoice.paid"}, recorder())
   end
