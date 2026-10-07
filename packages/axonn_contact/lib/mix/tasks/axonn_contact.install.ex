@@ -230,8 +230,8 @@ defmodule Mix.Tasks.AxonnContact.Install do
 
       def index(conn, _params), do: render(conn, :index)
 
-      defp return_to(%{"return_to" => "/" <> rest = path}) do
-        if String.starts_with?(rest, ["/", "\\\\"]), do: "/", else: path
+      defp return_to(%{"return_to" => path}) when is_binary(path) do
+        if path =~ ~r{\\A/(?!/)[A-Za-z0-9_./-]*\\z}, do: path, else: "/"
       end
 
       defp return_to(_params), do: "/"
@@ -277,14 +277,24 @@ defmodule Mix.Tasks.AxonnContact.Install do
         assert #{domain}.list_contact_messages!() == []
       end
 
-      test "the redirect after sending never leaves the site", %{conn: conn} do
-        conn =
-          post(conn, "/contact", %{
-            "message" => %{"name" => "Ada", "email" => "ada@example.com", "message" => "Hi"},
-            "return_to" => "//elsewhere.example"
-          })
+      test "the redirect after sending never leaves the site, and the message is kept" do
+        for return_to <- [
+              "//elsewhere.example",
+              "/%09/elsewhere.example",
+              "/\\t/elsewhere.example",
+              "/\\\\elsewhere.example",
+              "https://elsewhere.example"
+            ] do
+          conn =
+            post(build_conn(), "/contact", %{
+              "message" => %{"name" => "Ada", "email" => "ada@example.com", "message" => "Hi"},
+              "return_to" => return_to
+            })
 
-        assert redirected_to(conn) == "/"
+          assert redirected_to(conn) == "/", return_to
+        end
+
+        assert length(#{domain}.list_contact_messages!()) == 5
       end
 
       test "the owner reads every message", %{conn: conn} do
