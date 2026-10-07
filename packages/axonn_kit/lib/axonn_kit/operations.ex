@@ -41,7 +41,7 @@ defmodule AxonnKit.Operations do
     igniter
     |> AxonnKit.insert(
       path,
-      "@not_yours",
+      ~r/^  @not_yours /m,
       "  require Logger\n",
       ~s(  require Logger\n\n  @not_yours "That record is not yours to change."\n)
     )

@@ -184,7 +184,7 @@ defmodule AxonnKitTest do
         ])
 
       assert content(igniter, "lib/test_web/page_data.ex") =~ "list_tasks_for_visitor(visitor_id"
-      assert content(igniter, "lib/test_web/operations.ex") =~ "@not_yours"
+      assert content(igniter, "lib/test_web/operations.ex") =~ ~s(@not_yours "That record)
 
       form = located(igniter, TestWeb.Forms.RenameTask)
       assert form =~ ~s(phx-submit="rename_task")
