@@ -1,0 +1,156 @@
+// Operations the editor performs, their inverses, and how each is applied to a
+// tree through a host. A host is the only thing that touches nodes:
+//
+//   resolve(address) -> node | null
+//   address(node) -> string | null
+//   parent(node) -> node | null
+//   elements(node) -> node[]            element children, in order
+//   insert(parent, node, index)         index counts element children
+//   detach(node)
+//   clone(node) -> node
+//   size(node) -> {width, height, left, top}   values as strings, "" when unset
+//   resize(node, {width, height, left, top})
+//   content(node) -> segment[]
+//   setContent(node, segment[])
+//   style(node, property) -> string
+//   setStyle(node, property, value)
+//
+// An op is plain data, so it can be compared, sent and recorded.
+
+export const KINDS = ["move", "resize", "content", "remove", "restore", "duplicate", "style"]
+
+export const move = (address, to, index) => ({ kind: "move", address, to, index })
+export const SIZE = ["width", "height", "left", "top"]
+
+export const resize = (address, size) => ({ kind: "resize", address, ...pick(size, SIZE) })
+export const content = (address, segments) => ({ kind: "content", address, segments })
+export const remove = (address) => ({ kind: "remove", address })
+export const duplicate = (address) => ({ kind: "duplicate", address })
+export const style = (address, property, value) => ({ kind: "style", address, property, value })
+
+const pick = (source, keys) => {
+  const out = {}
+  for (const key of keys) {
+    if (source && source[key] !== undefined) { out[key] = source[key] }
+  }
+  return out
+}
+
+const elementIndex = (host, node) => {
+  const parent = host.parent(node)
+  return parent ? host.elements(parent).indexOf(node) : -1
+}
+
+// What `invert` needs, read before `op` is applied.
+export function capture(op, host) {
+  const node = host.resolve(op.address)
+  if (!node) { return null }
+  switch (op.kind) {
+    case "move":
+    case "remove": {
+      const parent = host.parent(node)
+      return { parent: parent && host.address(parent), index: elementIndex(host, node), node }
+    }
+    case "resize":
+      return { size: host.size(node) }
+    case "content":
+      return { segments: host.content(node) }
+    case "style":
+      return { value: host.style(node, op.property) }
+    case "duplicate":
+    case "restore":
+      return {}
+    default:
+      return null
+  }
+}
+
+// The op that undoes `op`, given what `capture` read before it. `made` is the
+// address `apply` gave a duplicate's copy.
+export function invert(op, before, made) {
+  switch (op.kind) {
+    case "move":
+      return move(op.address, before.parent, before.index)
+    case "remove":
+      return { kind: "restore", address: op.address, to: before.parent, index: before.index, node: before.node }
+    case "restore":
+      return remove(op.address)
+    case "duplicate":
+      return remove(made)
+    case "resize": {
+      const back = {}
+      for (const key of SIZE) {
+        if (op[key] !== undefined) { back[key] = before.size[key] ?? "" }
+      }
+      return resize(op.address, back)
+    }
+    case "content":
+      return content(op.address, before.segments)
+    case "style":
+      return style(op.address, op.property, before.value)
+    default:
+      throw new Error(`no inverse for ${op.kind}`)
+  }
+}
+
+const contains = (host, ancestor, node) => {
+  for (let at = node; at; at = host.parent(at)) {
+    if (at === ancestor) { return true }
+  }
+  return false
+}
+
+const clamp = (index, count) => Math.max(0, Math.min(Number.isInteger(index) ? index : count, count))
+
+// Applies `op`. Returns `{ok: true, made?}`, or `{ok: false, reason}` when the
+// tree cannot take it; a refused op leaves the tree unchanged.
+export function apply(op, host) {
+  const node = op.kind === "restore" ? null : host.resolve(op.address)
+  if (op.kind !== "restore" && !node) { return { ok: false, reason: "missing" } }
+
+  switch (op.kind) {
+    case "move": {
+      const target = host.resolve(op.to)
+      if (!target) { return { ok: false, reason: "missing container" } }
+      if (contains(host, node, target)) { return { ok: false, reason: "into itself" } }
+      host.detach(node)
+      host.insert(target, node, clamp(op.index, host.elements(target).length))
+      return { ok: true }
+    }
+    case "remove":
+      if (!host.parent(node)) { return { ok: false, reason: "root" } }
+      host.detach(node)
+      return { ok: true }
+    case "restore": {
+      const target = host.resolve(op.to)
+      if (!target || !op.node) { return { ok: false, reason: "missing container" } }
+      host.insert(target, op.node, clamp(op.index, host.elements(target).length))
+      return { ok: true }
+    }
+    case "duplicate": {
+      const parent = host.parent(node)
+      if (!parent) { return { ok: false, reason: "root" } }
+      const copy = host.clone(node)
+      host.insert(parent, copy, elementIndex(host, node) + 1)
+      return { ok: true, made: host.address(copy), node: copy }
+    }
+    case "resize":
+      host.resize(node, pick(op, SIZE))
+      return { ok: true }
+    case "content":
+      host.setContent(node, op.segments)
+      return { ok: true }
+    case "style":
+      host.setStyle(node, op.property, op.value)
+      return { ok: true }
+    default:
+      return { ok: false, reason: "unknown" }
+  }
+}
+
+// `op` without the live node a `restore` carries, for reporting.
+export function plain(op) {
+  if (!op || op.node === undefined) { return op }
+  const { node: _node, ...rest } = op
+  return rest
+}
