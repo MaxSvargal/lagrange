@@ -138,6 +138,14 @@ defmodule AxonnKit do
         )
   end
 
+  @doc "The file that defines `module`, or where Igniter would put it."
+  def module_path(igniter, module) do
+    case Igniter.Project.Module.find_module(igniter, module) do
+      {:ok, {_igniter, source, _zipper}} -> Rewrite.Source.get(source, :path)
+      {:error, _igniter} -> Igniter.Project.Module.proper_location(igniter, module)
+    end
+  end
+
   @doc "Queues `mix ash.codegen` so the change has its migration."
   def codegen(igniter, name), do: Igniter.add_task(igniter, "ash.codegen", [name])
 

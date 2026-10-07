@@ -8,6 +8,7 @@ arguments changes nothing.
 
 | Task | Writes |
 | --- | --- |
+| `mix axonn_kit.gen.backend` | the repo, the `<App>.Content` domain, their configuration and the test sandbox |
 | `mix axonn_kit.gen.entity Note body:string title:string:required` | the resource with visitor scoping, its domain entries, a migration, a test |
 | `mix axonn_kit.gen.field Task priority:integer` | the attribute, a migration, a test |
 | `mix axonn_kit.gen.relation Task note --belongs-to Note` | the relationship, a migration, a test |

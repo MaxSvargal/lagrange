@@ -1,0 +1,3 @@
+next_steps:
+  - id: contact_messages
+    say: "Messages visitors send from /contact are listed at /owner/messages."
