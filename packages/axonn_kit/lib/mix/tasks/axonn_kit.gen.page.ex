@@ -27,7 +27,7 @@ defmodule Mix.Tasks.AxonnKit.Gen.Page do
   @impl Igniter.Mix.Task
   def igniter(igniter) do
     path = "/" <> String.trim(igniter.args.positional.path, "/")
-    slug = AxonnKit.slug(path)
+    slug = AxonnKit.identifier!(AxonnKit.slug(path))
     title = igniter.args.options[:title] || AxonnKit.humanize(slug)
     web = AxonnKit.web(igniter)
     dir = AxonnKit.web_dir(igniter)

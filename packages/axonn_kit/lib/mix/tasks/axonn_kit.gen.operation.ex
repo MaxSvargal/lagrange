@@ -37,7 +37,7 @@ defmodule Mix.Tasks.AxonnKit.Gen.Operation do
     entity = AxonnKit.camelize(options[:entity])
 
     operation = %{
-      slug: Macro.underscore(igniter.args.positional.operation),
+      slug: AxonnKit.identifier!(Macro.underscore(igniter.args.positional.operation)),
       kind: kind(options[:kind]),
       entity: entity,
       resource: AxonnKit.resource(igniter, entity),

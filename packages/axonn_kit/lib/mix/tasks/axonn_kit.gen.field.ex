@@ -25,8 +25,8 @@ defmodule Mix.Tasks.AxonnKit.Gen.Field do
 
     {field, type, required?} =
       case String.split(igniter.args.positional.field, ":") do
-        [field, type] -> {field, type, false}
-        [field, type, "required"] -> {field, type, true}
+        [field, type] -> {AxonnKit.identifier!(field), type, false}
+        [field, type, "required"] -> {AxonnKit.identifier!(field), type, true}
         _other -> Mix.raise("A field is name:type or name:type:required")
       end
 

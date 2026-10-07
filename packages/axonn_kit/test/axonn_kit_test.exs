@@ -86,6 +86,31 @@ defmodule AxonnKitTest do
     assert AxonnKit.humanize("rename_task") == "Rename task"
   end
 
+  test "a name in code reads hyphens as underscores and refuses what would not compile" do
+    assert AxonnKit.identifier!("rename-task") == "rename_task"
+    assert AxonnKit.identifier!("priority2") == "priority2"
+
+    for name <- ["2fa", "Priority", "rename task", "end", ""] do
+      assert_raise Mix.Error, ~r/cannot be a name in code/, fn -> AxonnKit.identifier!(name) end
+    end
+  end
+
+  test "each generator stops on a name that would not compile" do
+    assert_raise Mix.Error, ~r/"2fa" cannot be a name/, fn ->
+      project(:site) |> gen("page", ["/2fa"])
+    end
+
+    assert_raise Mix.Error, ~r/"9lives" cannot be a name/, fn ->
+      project(:site) |> gen("field", ["Task", "9lives:integer"])
+    end
+
+    igniter =
+      project(:site) |> gen("operation", ["rename-task", "--entity", "Task", "--inputs", "title"])
+
+    assert content(igniter, "lib/test_web/operations.ex") =~
+             "def run(:rename_task, params, visitor)"
+  end
+
   describe "a page" do
     test "on a site, the controller serves it under its route, with a test that a visitor reaches it" do
       igniter = project(:site) |> gen("page", ["/notes"])

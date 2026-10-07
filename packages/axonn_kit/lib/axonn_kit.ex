@@ -39,6 +39,26 @@ defmodule AxonnKit do
     end
   end
 
+  @reserved ~w(do end fn true false nil when and or not in catch rescue after else)
+
+  @doc """
+  `name` as a function or field name, hyphens read as underscores. Anything
+  else that is not a lowercase letter followed by lowercase letters, digits
+  and underscores stops the generator with a message saying so.
+  """
+  def identifier!(name) do
+    identifier = name |> to_string() |> String.replace("-", "_")
+
+    if identifier =~ ~r/\A[a-z][a-z0-9_]*\z/ and identifier not in @reserved do
+      identifier
+    else
+      Mix.raise(
+        "#{inspect(to_string(name))} cannot be a name in code: use a lowercase letter " <>
+          "followed by lowercase letters, digits and underscores, and no Elixir keyword."
+      )
+    end
+  end
+
   def table(entity), do: entity |> Macro.underscore() |> String.replace("/", "_") |> plural()
 
   defp plural(word) do
