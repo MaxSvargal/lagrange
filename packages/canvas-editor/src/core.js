@@ -19,11 +19,11 @@ export function createEditor({ document: doc, adapter }) {
   const host = createDomHost(adapter)
   const history = createHistory()
   let attached = false
+  let focusable = false
   let hovered = null
   let selected = null
   let selectedAddress = null
   let frame = null
-  let busy = false
 
   const overlay = createOverlay(doc, { onHandle: (name, event) => resize.start(name, event) })
 
@@ -146,39 +146,38 @@ export function createEditor({ document: doc, adapter }) {
     const plainOp = ops.plain(op)
     emit(plainOp)
     schedule()
-    settle(entry, adapter.commit(plainOp, { element, node, entry }))
+    entry.pending = settle(entry, adapter.commit(plainOp, { element, node, entry }))
     return { entry, node }
   }
 
-  const undo = async () => {
-    if (busy) { return }
-    const entry = history.undo()
-    if (!entry) { return }
-    busy = true
-    try {
-      if (entry.before) { ops.apply(ops.invert(entry.op, entry.before, entry.made), host) }
-      emit({ kind: "undo", of: entry.op.kind })
-      schedule()
-      await settle(entry, adapter.revert(entry), { undoable: false })
-    } finally { busy = false }
+  // A step's writes go out in order: its reversal waits for the seq the write
+  // before it was answered with.
+  const after = (entry, send) => {
+    const prior = entry.pending
+    entry.pending = Promise.resolve(prior).then(() => settle(entry, send(), { undoable: false }))
+    return entry.pending
   }
 
-  const redo = async () => {
-    if (busy) { return }
+  const undo = () => {
+    const entry = history.undo()
+    if (!entry) { return null }
+    if (entry.before) { ops.apply(ops.invert(entry.op, entry.before, entry.made), host) }
+    emit({ kind: "undo", of: entry.op.kind })
+    schedule()
+    return after(entry, () => adapter.revert(entry))
+  }
+
+  const redo = () => {
     const entry = history.redo()
-    if (!entry) { return }
-    busy = true
-    try {
-      entry.before = ops.capture(entry.op, host) || entry.before
-      const result = ops.apply(entry.op, host)
-      if (entry.op.kind === "duplicate" && result.node && adapter.copied) {
-        adapter.copied(result.node, entry.made)
-      }
-      emit({ kind: "redo", of: entry.op.kind })
-      schedule()
-      const answer = adapter.reapply ? adapter.reapply(entry) : adapter.commit(entry.op, { entry })
-      await settle(entry, answer, { undoable: false })
-    } finally { busy = false }
+    if (!entry) { return null }
+    entry.before = ops.capture(entry.op, host) || entry.before
+    const result = ops.apply(entry.op, host)
+    if (entry.op.kind === "duplicate" && result.node && adapter.copied) {
+      adapter.copied(result.node, entry.made)
+    }
+    emit({ kind: "redo", of: entry.op.kind })
+    schedule()
+    return after(entry, () => adapter.reapply ? adapter.reapply(entry) : adapter.commit(entry.op, { entry }))
   }
 
   const removeSelected = () => {
@@ -272,6 +271,7 @@ export function createEditor({ document: doc, adapter }) {
     event.preventDefault()
     event.stopImmediatePropagation()
     if (text.active()) { text.commit() }
+    if (typeof view.focus === "function") { view.focus() }
     if (event.button !== 0) { return }
     let el = target
     while (el && !editable(el)) { el = el.parentElement }
@@ -365,6 +365,8 @@ export function createEditor({ document: doc, adapter }) {
     attach() {
       if (attached) { return }
       attached = true
+      focusable = !doc.documentElement.hasAttribute("tabindex")
+      if (focusable) { doc.documentElement.tabIndex = -1 }
       overlay.mount()
       for (const [target, type, fn, capture] of listeners) { target.addEventListener(type, fn, capture) }
       mutated.observe(doc.documentElement, { subtree: true, childList: true, attributes: true, characterData: true })
@@ -380,6 +382,7 @@ export function createEditor({ document: doc, adapter }) {
       for (const [target, type, fn, capture] of listeners) { target.removeEventListener(type, fn, capture) }
       mutated.disconnect()
       resized.disconnect()
+      if (focusable) { doc.documentElement.removeAttribute("tabindex") }
       if (frame !== null) { view.cancelAnimationFrame(frame); frame = null }
       overlay.unmount()
       hovered = null
