@@ -14,18 +14,10 @@ defmodule AxonnKit.Operations do
     path = AxonnKit.web_dir(igniter) <> "/operations.ex"
 
     igniter
-    |> AxonnKit.insert(
-      path,
-      ~s("#{slug}" =>),
-      ~r/@operations %\{\s*\}/,
-      ~s(@operations %{"#{slug}" => :#{slug}})
-    )
-    |> AxonnKit.insert(
-      path,
-      ~s("#{slug}" =>),
-      "@operations %{",
-      ~s(@operations %{"#{slug}" => :#{slug}, )
-    )
+    |> AxonnKit.insert(path, ~s("#{slug}" =>), ~r/@operations %\{(\s*\})?/, fn
+      _match, "" -> ~s(@operations %{"#{slug}" => :#{slug}, )
+      _match, _empty -> ~s(@operations %{"#{slug}" => :#{slug}})
+    end)
     |> AxonnKit.insert(
       path,
       "def run(:#{slug},",

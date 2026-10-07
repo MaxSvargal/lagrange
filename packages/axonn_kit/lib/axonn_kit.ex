@@ -57,7 +57,8 @@ defmodule AxonnKit do
   @doc """
   Replaces the first match of `pattern` in `path` with `replacement`, unless
   the file already contains `present`. A file that lacks `pattern` is left
-  as it is and named in a notice.
+  as it is and named in a notice. With a regex `pattern`, `replacement` may
+  be a function of the match and its captures, as `Regex.replace/4` takes.
   """
   def insert(igniter, path, present, pattern, replacement) do
     if contains?(igniter, path, present) do
@@ -95,6 +96,9 @@ defmodule AxonnKit do
         Igniter.add_notice(igniter, "#{path} does not exist; add #{present} where it belongs.")
     end
   end
+
+  defp replace(content, %Regex{} = pattern, replacement) when is_function(replacement),
+    do: Regex.replace(pattern, content, replacement, global: false)
 
   defp replace(content, %Regex{} = pattern, replacement),
     do: Regex.replace(pattern, content, fn _match -> replacement end, global: false)

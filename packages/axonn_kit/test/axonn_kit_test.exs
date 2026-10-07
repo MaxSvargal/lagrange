@@ -227,6 +227,19 @@ defmodule AxonnKitTest do
       end
     end
 
+    test "a second one joins the first in the operations map, with no gap named" do
+      igniter =
+        project(:site)
+        |> gen("operation", ["create_task", "--entity", "Task", "--inputs", "title"])
+        |> apply_igniter!()
+        |> gen("operation", ["create_note", "--entity", "Note", "--inputs", "title"])
+
+      assert content(igniter, "lib/test_web/operations.ex") =~
+               ~s(@operations %{"create_note" => :create_note, "create_task" => :create_task})
+
+      refute Enum.any?(igniter.notices, &(&1 =~ "operations.ex has no place"))
+    end
+
     test "generated again, changes nothing" do
       argv = ["rename_task", "--entity", "Task", "--kind", "update", "--inputs", "title"]
 
