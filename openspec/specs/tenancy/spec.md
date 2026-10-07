@@ -164,6 +164,44 @@ Members of a suspended tenant SHALL be told the organization is suspended when t
 - **WHEN** a member of a suspended tenant signs in
 - **THEN** they are told the organization is suspended, and the reason is not shown
 
+### Requirement: `tenancy/FR-013` — an organization's name is unique to the account that founded it, not across the platform
+
+Two organizations founded by different accounts MAY have the same name. Two
+organizations founded by the same account MUST NOT.
+
+The reason: a name is how a member tells their own organizations apart. It is
+not an address. Nothing routes, bills or authorizes by an organization's name.
+A platform-wide uniqueness rule therefore makes every account compete for
+"Default" and "Acme", and it forces the platform to found organizations under
+invented names (`accounts/FR-016`). It also tells an outsider which names are
+already taken, which is information about other tenants.
+
+Entering an existing organization by submitting its name MUST still be limited
+to that organization's members and its founder. Scoping uniqueness to the
+founder makes this structural: a name can collide only with an organization
+the submitting account founded.
+
+The house organization (`tenancy/FR-009`) has no founding account. It MUST
+remain unique by its own identity. An ordinary organization named "Axonn" MUST
+NOT be refused on its account.
+
+#### Scenario: two accounts each found "Default" {#tenancy/FR-013/S1}
+- **WHEN** two different accounts each create an organization named Default
+- **THEN** both creations succeed, and each account is a member of its own
+  organization only
+
+#### Scenario: one account cannot found the same name twice {#tenancy/FR-013/S2}
+- **WHEN** an account that founded an organization named Default submits the
+  name Default again
+- **THEN** no second organization is created, and the submission enters the
+  organization it already founded
+
+#### Scenario: another account's name reveals nothing {#tenancy/FR-013/S3}
+- **WHEN** an account submits a name that only another account's organization
+  holds
+- **THEN** a new organization is created for the submitting account
+- **AND** the submitting account gains no membership in the other organization
+
 ## Declared contract
 
 Generated from the Ash DSL. Never hand-edited — change the resource and run

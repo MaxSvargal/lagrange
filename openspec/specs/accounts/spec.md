@@ -201,39 +201,72 @@ to knock on, not whether it opens.
 
 ### Requirement: `accounts/FR-016` — an arrival holding a brief is given an organization rather than asked for one
 
-When a session that holds a brief arrives signed-in and the account has no
-membership, the platform MUST create an organization for that account, grant
-the membership, and bind the session to it — the same act the organization
-surface performs when a person fills its creation form in — and MUST then
-carry the session on to the workspace.
+When a session arrives signed-in and the account has no membership, the
+platform MUST create an organization named **Default** for that account, grant
+the membership, and bind the session to it. This is the same act the
+organizations surface performs when a person fills in its creation form. The
+platform MUST then carry the session on to the workspace. This holds whether or
+not the session holds a brief.
 
-The reason it is created rather than asked for: the person's next act is
-already written down. A form asking what to call an organization is a question
-whose answer nobody has before the first project exists, put in front of
-someone who has already said what they want to build.
+The organization is created rather than asked for because a form asking what
+to call an organization is a question nobody can answer before the first
+project exists. Asking it of someone who has just signed up puts a naming
+decision ahead of the thing they came to do. The name is changed later in the
+organization's settings (`studio/FR-026`).
 
-An account that **has** memberships MUST resolve exactly as it does today —
-one membership binds without being asked, several present the choice. Nothing
+**One exception: an account with a pending domain-join offer.** If an
+organization admits the account's email domain (`accounts/FR-013`), the
+organizations surface MUST still be presented. It shows the offer beside the
+choice to create one, and nothing is created automatically. Creating a
+Default organization there would hide the person's colleagues' organization
+behind an empty one of their own.
+
+An account that **has** memberships MUST resolve exactly as it does today.
+One membership binds without being asked; several present the choice. Nothing
 here creates a second organization for somebody who already has one, and
 nothing here binds a session to an organization the account is not a member
 of.
 
 A creation that is refused MUST be answered as a refusal. It MUST NOT fall
-back to binding some other organization, and the brief MUST NOT be lost by it
-(`studio/FR-207`).
+back to binding some other organization, and a held brief MUST NOT be lost by
+it (`studio/FR-207`).
+
+A repeated arrival MUST NOT found a second organization. Creation is
+idempotent for the same account and name (`tenancy/FR-013`), so a second
+arrival before the first binding sticks enters the organization the first one
+founded.
 
 #### Scenario: an arrival with a brief and no membership {#accounts/FR-016/S1}
 - **WHEN** a session holding a brief arrives signed-in for an account with no
   membership
-- **THEN** an organization is created for that account, the account is a
-  member of it, the session is bound to it, and the session reaches the
-  workspace
+- **THEN** an organization named Default is created for that account, the
+  account is a member of it, the session is bound to it, and the session
+  reaches the workspace
 
 #### Scenario: an arrival with a brief and existing memberships {#accounts/FR-016/S2}
 - **WHEN** a session holding a brief arrives signed-in for an account that
   already has one or more memberships
 - **THEN** no organization is created, and the session is bound by the same
   resolution that binds a session holding no brief
+
+#### Scenario: an arrival with no brief and no membership {#accounts/FR-016/S3}
+- **WHEN** a session holding no brief arrives signed-in for an account with no
+  membership and no pending domain-join offer
+- **THEN** an organization named Default is created, the session is bound to
+  it, and the session reaches the workspace without being shown the
+  organization-creation form
+
+#### Scenario: an account with a domain-join offer is asked {#accounts/FR-016/S4}
+- **WHEN** a session arrives signed-in for an account with no membership whose
+  email domain an organization admits
+- **THEN** no organization is created
+- **AND** the organizations surface shows the offer to join
+
+#### Scenario: two arrivals found one organization {#accounts/FR-016/S5}
+- **WHEN** two requests from the same account with no membership arrive
+  concurrently
+- **THEN** exactly one organization is created for that account, and both
+  sessions are bound to it
 
 ### Requirement: `accounts/FR-011` — a person decides for themselves what they are told about, and silence is the answer until they do
 
