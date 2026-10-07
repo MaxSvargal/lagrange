@@ -1,0 +1,50 @@
+defmodule AxonnKit.Samples do
+  @moduledoc """
+  Writes `test/support/samples.exs` once: the `<App>Web.Samples` module the
+  generated tests seed rows with, filling every attribute a row cannot be
+  saved without.
+  """
+
+  @path "test/support/samples.exs"
+
+  def ensure(igniter) do
+    module = inspect(Module.concat(AxonnKit.web(igniter), Samples))
+
+    AxonnKit.create_once(igniter, @path, """
+    defmodule #{module} do
+      @moduledoc "Rows for tests: every attribute a row needs, then the test's own values."
+
+      def seed!(resource, attrs) do
+        Ash.Seed.seed!(resource, Map.merge(required(resource), attrs))
+      end
+
+      def required(resource) do
+        for attribute <- Ash.Resource.Info.public_attributes(resource),
+            required?(resource, attribute.name),
+            into: %{},
+            do: {attribute.name, value(attribute.type)}
+      end
+
+      def required?(resource, name) do
+        case Ash.Resource.Info.attribute(resource, name) do
+          %{allow_nil?: false, default: nil, generated?: false, primary_key?: false} -> true
+          _optional -> false
+        end
+      end
+
+      def form_value(resource, name) do
+        resource |> Ash.Resource.Info.attribute(name) |> Map.fetch!(:type) |> value() |> to_string()
+      end
+
+      def value(Ash.Type.Integer), do: 1
+      def value(Ash.Type.Float), do: 1.5
+      def value(Ash.Type.Decimal), do: Decimal.new("1.5")
+      def value(Ash.Type.Boolean), do: true
+      def value(Ash.Type.Date), do: ~D[2026-01-01]
+      def value(Ash.Type.UtcDatetime), do: ~U[2026-01-01 00:00:00Z]
+      def value(Ash.Type.UtcDatetimeUsec), do: ~U[2026-01-01 00:00:00.000000Z]
+      def value(_text), do: "Sample"
+    end
+    """)
+  end
+end
