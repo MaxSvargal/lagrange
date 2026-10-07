@@ -339,6 +339,17 @@ Browser errors and the frame origin:
   variant and run from the canvas item it placed. A report's own ids are
   ignored, and an item the socket did not place is dropped.
 
+
+Components in the admin app (`apps/axonn_admin`):
+
+- An admin page is built from `<.page_header>`, `<.card>`, `<.table>`,
+  `<.status_badge>` and `<.modal>` in `AxonnAdminWeb.CoreComponents`. A
+  state's colour comes from `Format.tone/1` through `<.status_badge>` or
+  `tone_text/2`, and every money, duration, percent, time or empty value is
+  formatted by `AxonnAdminWeb.Format`. A page adds no formatter or tone map
+  of its own; a missing case goes into `Format`.
+- A page that changes agent configuration mounts `AxonnAdminWeb.AgentWriter`
+  rather than guarding its own events.
 ## Gates
 
 The tiers and why each gate step sits where it does: [`gates.md`](gates.md).
