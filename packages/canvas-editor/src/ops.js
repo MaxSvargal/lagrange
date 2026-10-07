@@ -2,6 +2,7 @@
 // tree through a host. A host is the only thing that touches nodes:
 //
 //   resolve(address) -> node | null
+//   rendered(address) -> node[]         optional: every node the address renders
 //   address(node) -> string | null
 //   parent(node) -> node | null
 //   elements(node) -> node[]            element children, in order
@@ -100,6 +101,15 @@ const contains = (host, ancestor, node) => {
   return false
 }
 
+// A write reaches every node its address renders: one template line in a loop
+// is many elements.
+const every = (host, op, node) => {
+  const nodes = host.rendered ? host.rendered(op.address) : []
+  return nodes.includes(node) ? nodes : [node, ...nodes]
+}
+
+export const SHARED = ["resize", "content", "style"]
+
 const clamp = (index, count) => Math.max(0, Math.min(Number.isInteger(index) ? index : count, count))
 
 // Applies `op`. Returns `{ok: true, made?}`, or `{ok: false, reason}` when the
@@ -135,13 +145,13 @@ export function apply(op, host) {
       return { ok: true, made: host.address(copy), node: copy }
     }
     case "resize":
-      host.resize(node, pick(op, SIZE))
+      for (const each of every(host, op, node)) { host.resize(each, pick(op, SIZE)) }
       return { ok: true }
     case "content":
-      host.setContent(node, op.segments)
+      for (const each of every(host, op, node)) { host.setContent(each, op.segments) }
       return { ok: true }
     case "style":
-      host.setStyle(node, op.property, op.value)
+      for (const each of every(host, op, node)) { host.setStyle(each, op.property, op.value) }
       return { ok: true }
     default:
       return { ok: false, reason: "unknown" }

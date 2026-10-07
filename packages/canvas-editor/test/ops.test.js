@@ -78,3 +78,13 @@ test("a resize carries a positioned element's offsets and undoes them", () => {
   ops.apply(ops.invert(op, before), tree)
   assert.deepEqual(snapshot(root), snapshot(host(node("root", [node("pin")])).resolve("root")))
 })
+
+test("a write reaches every node its address renders", () => {
+  const items = [node("a"), node("b"), node("c")]
+  const root = node("list", items)
+  const tree = { ...host(root), rendered: (address) => (address === "a" ? items : []) }
+  ops.apply(ops.resize("a", { width: "160px" }), tree)
+  ops.apply(ops.style("a", "color", "red"), tree)
+  assert.deepEqual(items.map((el) => el.width), ["160px", "160px", "160px"])
+  assert.deepEqual(items.map((el) => el.styles.color), ["red", "red", "red"])
+})

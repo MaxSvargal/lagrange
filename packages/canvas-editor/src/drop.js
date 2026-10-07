@@ -22,6 +22,9 @@ const near = (pointer, rect, edge) =>
   pointer.x - rect.left < edge || right(rect) - pointer.x < edge ||
   pointer.y - rect.top < edge || bottom(rect) - pointer.y < edge
 
+const over = (pointer, rect) =>
+  pointer.x >= rect.left && pointer.x <= right(rect) && pointer.y >= rect.top && pointer.y <= bottom(rect)
+
 const kind = (layout = {}) => {
   const display = String(layout.display || "block")
   if (display.includes("flex")) { return "flex" }
@@ -153,10 +156,14 @@ const beside = (box, pointer, edge) => {
   return { box: parent, index: box.index + (after ? 1 : 0), line, axis: horizontal ? "x" : "y", edge }
 }
 
+// The edge zone is the container's own margin of `edge` pixels: a point over
+// a child flush with that edge is aimed at the child's slot.
 export function resolveDrop(pointer, box, { edge = EDGE } = {}) {
-  if (box.parent && near(pointer, box.rect, edge)) { return beside(box, pointer, true) }
-
   const children = (box.children || []).filter((c) => !c.positioned)
+  if (box.parent && near(pointer, box.rect, edge) && !children.some((c) => over(pointer, c.rect))) {
+    return beside(box, pointer, true)
+  }
+
   const layout = box.layout || {}
   const resolve = { flex, grid, inline, block }[kind(layout)]
   const slot = resolve({ ...box, layout }, pointer, children)

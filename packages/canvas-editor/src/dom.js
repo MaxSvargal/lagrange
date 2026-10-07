@@ -8,6 +8,7 @@ export function createDomHost(adapter) {
 
   return {
     resolve: (address) => (address == null ? null : adapter.resolve(address)[0] || null),
+    rendered: (address) => (address == null ? [] : adapter.resolve(address)),
     address: (el) => adapter.address(el),
     parent: (el) => {
       const parent = el.parentElement

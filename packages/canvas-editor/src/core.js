@@ -140,6 +140,8 @@ export function createEditor({ document: doc, adapter }) {
       if (!result.ok) { overlay.notice(`Cannot ${op.kind} this element`); return null }
       made = result.made
       node = result.node
+    } else if (ops.SHARED.includes(op.kind)) {
+      ops.apply(op, host)
     }
     const entry = { op: ops.plain(op), before: captured, made }
     history.record(entry)

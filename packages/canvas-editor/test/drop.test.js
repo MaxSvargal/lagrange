@@ -115,6 +115,15 @@ test("the edge zone places the element beside the container, in its parent", () 
   assert.equal(resolveDrop({ x: 300, y: 497 }, box).index, 4)
 })
 
+test("a point in the edge zone but over a child flush with it stays inside", () => {
+  const parent = { rect: rect(0, 0, 600, 600), layout: { display: "block" }, children: [], parent: null }
+  const box = { rect: rect(100, 100, 400, 400), layout: { display: "block" }, parent, index: 3,
+    children: [{ index: 0, rect: rect(100, 100, 400, 40) }, { index: 1, rect: rect(100, 160, 400, 40) }] }
+  const drop = resolveDrop({ x: 300, y: 104 }, box)
+  assert.equal(drop.box, box)
+  assert.equal(drop.index, 0)
+})
+
 test("positioned children do not count", () => {
   const box = laidOut(3, true)
   box.children[0].positioned = true
