@@ -277,12 +277,12 @@ export function createEditor({ document: doc, adapter }) {
   const pointerdown = (event) => {
     const target = targetOf(event)
     if (ours(target)) { return }
+    if (event.button !== 0) { return }
     if (inEditing(target)) { return }
     event.preventDefault()
     event.stopImmediatePropagation()
     if (text.active()) { text.commit() }
     if (typeof view.focus === "function") { view.focus() }
-    if (event.button !== 0) { return }
     let el = target
     while (el && !editable(el)) { el = el.parentElement }
     if (!el) { return }
