@@ -329,3 +329,25 @@ A capture's page SHALL show what its analyst and adapter say and do while they w
 
 - **WHEN** an operator opens a capture after its analyst has already spoken
 - **THEN** what the analyst said is on the page
+
+### Requirement: `admin-console/FR-051` — a lane method's page shows what the lane is sent
+
+The prompt page of a lane method MUST show every part a lane of it is sent,
+as the draft on the page would send it (`agents/FR-306`). Each part MUST
+show its owner, a token estimate, and where it is edited: on this page, as
+another prompt subject linked from the part, or nowhere. The page MUST show
+the research rounds' method and the workspace files. A lane method that
+researches first MUST offer its research method in the draft.
+
+#### Scenario: every part and where it is edited {#admin-console/FR-051/S1}
+
+- **WHEN** an operator opens `/agents/prompts/lane.refero`
+- **THEN** the page shows the system prompt, the run's frame, the environment,
+  the studio router, the craft skill and the method
+- **AND** the environment links to `partial.lane.environment`, the research
+  rounds and the workspace files are listed, and the draft offers `research`
+
+#### Scenario: the draft shows at once {#admin-console/FR-051/S2}
+
+- **WHEN** the operator edits the method in the draft
+- **THEN** the method part shows the edited text
