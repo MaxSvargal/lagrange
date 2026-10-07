@@ -1,0 +1,21 @@
+secrets:
+  - name: STRIPE_SECRET_KEY
+    needed_for: >
+      Taking payment at checkout. Until the project sets its own, the
+      platform's Stripe test key is used and the checkout says no real
+      payment is taken. Without any key the application keeps the shopper's
+      order and the checkout says payments are not set up yet.
+    works_without: true
+    default: STRIPE_SECRET_KEY
+  - name: STRIPE_WEBHOOK_SECRET
+    needed_for: >
+      Confirming a payment Stripe reports after the shopper has closed the
+      tab. The platform sets it when it registers the application's webhook;
+      until then the return page confirms orders.
+    works_without: true
+hosts:
+  - host: api.stripe.com
+    port: 443
+next_steps:
+  - id: payments_live
+    say: "Connect Stripe in settings to take real payments."

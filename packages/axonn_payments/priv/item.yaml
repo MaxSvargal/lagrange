@@ -1,0 +1,4 @@
+kind: integration
+base: app
+runtime: true
+requires: [owner_area]
