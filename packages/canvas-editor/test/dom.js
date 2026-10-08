@@ -87,6 +87,7 @@ export function createDocument() {
   const doc = new Listeners()
   doc.defaultView = view
   doc.createElement = (name) => new Element(doc, name)
+  doc.createElementNS = (_namespace, name) => new Element(doc, name)
   doc.createTextNode = (data) => new Text(doc, data)
   doc.createRange = () => ({ setStart() {}, setEnd() {}, cloneContents: () => doc.createElement("#fragment") })
   doc.getSelection = () => ({ rangeCount: 0, removeAllRanges() {}, addRange() {} })
