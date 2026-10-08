@@ -236,7 +236,7 @@ export function createEditor({ document: doc, adapter }) {
     if (!entry) { return null }
     entry.before = ops.capture(entry.op, host) || entry.before
     const result = ops.apply(entry.op, host)
-    if (entry.op.kind === "duplicate" && result.node && adapter.copied) {
+    if ((entry.op.kind === "duplicate" || entry.op.kind === "image") && result.node && adapter.copied) {
       adapter.copied(result.node, entry.made)
     }
     emit({ kind: "redo", of: entry.op.kind })

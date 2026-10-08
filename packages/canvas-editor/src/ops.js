@@ -17,6 +17,7 @@
 //   setStyle(node, property, value)
 //   attribute(node, name) -> string | null
 //   setAttribute(node, name, value)       null removes it
+//   create(parent, tag, attributes) -> node   a new element, not yet inserted
 //
 // An op is plain data, so it can be compared, sent and recorded.
 
@@ -29,6 +30,7 @@ export const remove = (address) => ({ kind: "remove", address })
 export const duplicate = (address) => ({ kind: "duplicate", address })
 export const style = (address, property, value) => ({ kind: "style", address, property, value })
 export const attribute = (address, name, value) => ({ kind: "attribute", address, name, value })
+export const image = (to, index, src, alt) => ({ kind: "image", address: to, to, index, src, alt })
 
 const pick = (source, keys) => {
   const out = {}
@@ -62,6 +64,7 @@ export function capture(op, host) {
     case "attribute":
       return { value: host.attribute(node, op.name) }
     case "duplicate":
+    case "image":
     case "restore":
       return {}
     default:
@@ -70,7 +73,7 @@ export function capture(op, host) {
 }
 
 // The op that undoes `op`, given what `capture` read before it. `made` is the
-// address `apply` gave a duplicate's copy.
+// address `apply` gave a duplicate's copy or a new image.
 export function invert(op, before, made) {
   switch (op.kind) {
     case "move":
@@ -80,6 +83,7 @@ export function invert(op, before, made) {
     case "restore":
       return remove(op.address)
     case "duplicate":
+    case "image":
       return remove(made)
     case "resize": {
       const back = {}
@@ -148,6 +152,11 @@ export function apply(op, host) {
       const copy = host.clone(node)
       host.insert(parent, copy, elementIndex(host, node) + 1)
       return { ok: true, made: host.address(copy), node: copy }
+    }
+    case "image": {
+      const made = host.create(node, "img", { src: op.src, alt: op.alt || "" })
+      host.insert(node, made, clamp(op.index, host.elements(node).length))
+      return { ok: true, made: host.address(made), node: made }
     }
     case "resize":
       for (const each of every(host, op, node)) { host.resize(each, pick(op, SIZE)) }

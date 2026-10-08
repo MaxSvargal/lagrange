@@ -67,6 +67,7 @@ export const host = (root) => {
     style: (el, property) => el.styles[property] || "",
     setStyle: (el, property, value) => { el.styles[property] = value },
     attribute: (el, name) => (name in el.attrs ? el.attrs[name] : null),
+    create: (_parent, tag, attributes) => node(`${tag}~${++made}`, [], { attrs: { ...attributes } }),
     setAttribute: (el, name, value) => {
       if (value == null) { delete el.attrs[name] } else { el.attrs[name] = value }
     }
