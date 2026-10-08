@@ -54,12 +54,12 @@ defmodule AxonnPayments.Provider do
   @callback secrets() :: [String.t()]
   @callback hosts() :: [String.t()]
 
-  @real [AxonnPayments.Providers.Stripe, AxonnPayments.Providers.YooKassa]
-  @fake AxonnPayments.Providers.Fake
+  @real [AxonnPayments.Providers.Stripe]
+  @fakes []
 
   @doc "Every provider the package has."
   @spec all() :: [module()]
-  def all, do: @real ++ [@fake]
+  def all, do: @real ++ @fakes
 
   @doc "The provider whose id is `id`."
   @spec fetch(String.t() | nil) :: {:ok, module()} | :error
@@ -99,8 +99,8 @@ defmodule AxonnPayments.Provider do
   def offered(currency) do
     case Enum.filter(listed(), &(&1.configured?() and takes?(&1, currency))) do
       [] ->
-        if @fake.configured?() and Enum.all?(listed(), &(not &1.configured?())),
-          do: [@fake],
+        if Enum.all?(listed(), &(not &1.configured?())),
+          do: Enum.filter(@fakes, & &1.configured?()),
           else: []
 
       offered ->

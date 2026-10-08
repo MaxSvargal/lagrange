@@ -2,16 +2,22 @@ if Code.ensure_loaded?(Igniter) do
   defmodule Mix.Tasks.AxonnPayments.Install do
     @example "mix igniter.install axonn_payments"
     @moduledoc """
-    Adds one-off payments through Stripe Checkout: the `Order` resource in
-    `<App>.Content` with an atomic `mark_paid`, `<App>.Payments`, the checkout,
-    the confirmation page, the webhook at `/webhooks/stripe` with its raw-body
+    Adds one-off payments through the providers `AxonnPayments.Provider`
+    offers: the `Order` resource in `<App>.Content` with an atomic
+    `mark_paid`, `<App>.Payments`, the checkout with a choice of provider,
+    the confirmation page, the notification route
+    `/payments/:provider/webhook` (and `/webhooks/stripe`) with its raw-body
     reader, the owner's orders page and their tests on `AxonnPayments.Fake`.
+
+    An application whose `<App>.Payments` predates the providers keeps its
+    checkout; its orders gain the provider fields, backfilled from
+    `stripe_session_id`.
 
     ```bash
     #{@example}
     ```
     """
-    @shortdoc "Adds Stripe Checkout payments confirmed by Stripe"
+    @shortdoc "Adds payments confirmed by the provider that took them"
 
     use Igniter.Mix.Task
 
@@ -22,81 +28,90 @@ if Code.ensure_loaded?(Igniter) do
 
     @impl Igniter.Mix.Task
     def igniter(igniter) do
-      app = AxonnKit.app(igniter)
+      names = names(igniter)
+      {exists?, igniter} = Igniter.Project.Module.module_exists(igniter, names.payments)
+
+      legacy? =
+        exists? and
+          not AxonnKit.contains?(
+            igniter,
+            AxonnKit.module_path(igniter, names.payments),
+            "AxonnPayments.Notification"
+          )
+
+      igniter = Igniter.compose_task(igniter, "axonn_kit.gen.backend", [])
+
+      if legacy?, do: upgrade(igniter, names), else: install(igniter, names)
+    end
+
+    defp names(igniter) do
       prefix = AxonnKit.prefix(igniter)
       web_module = AxonnKit.web(igniter)
-      web = inspect(web_module)
-      dir = AxonnKit.web_dir(igniter)
-      domain = AxonnKit.domain(igniter)
-      repo = AxonnKit.repo(igniter)
-      order = AxonnKit.resource(igniter, Order)
-      line = AxonnKit.resource(igniter, OrderLine)
-      payments = Module.concat(prefix, Payments)
 
-      {cart?, igniter} =
-        Igniter.Project.Module.module_exists(igniter, Module.concat(prefix, Cart))
+      %{
+        app: AxonnKit.app(igniter),
+        prefix: prefix,
+        web_module: web_module,
+        web: inspect(web_module),
+        dir: AxonnKit.web_dir(igniter),
+        domain: AxonnKit.domain(igniter),
+        repo: AxonnKit.repo(igniter),
+        order: AxonnKit.resource(igniter, Order),
+        line: AxonnKit.resource(igniter, OrderLine),
+        payments: Module.concat(prefix, Payments)
+      }
+    end
+
+    defp install(igniter, n) do
+      {cart?, igniter} = Igniter.Project.Module.module_exists(igniter, Module.concat(n.prefix, Cart))
+      web = n.web
 
       igniter
-      |> Igniter.compose_task("axonn_kit.gen.backend", [])
-      |> AxonnKit.create_module(line, order_line(line))
-      |> AxonnKit.create_module(order, order(app, order, line, domain, repo))
-      |> Ash.Domain.Igniter.add_resource_reference(domain, order)
-      |> interface(domain, order, :place_order, "define :place_order, action: :place")
-      |> interface(
-        domain,
-        order,
-        :attach_order_session,
-        "define :attach_order_session, action: :attach_session, args: [:stripe_session_id]"
-      )
-      |> interface(domain, order, :mark_order_paid, "define :mark_order_paid, action: :mark_paid")
-      |> interface(domain, order, :get_order, "define :get_order, action: :read, get_by: [:id]")
-      |> interface(
-        domain,
-        order,
-        :get_order_by_session,
-        "define :get_order_by_session, action: :by_session, args: [:session_id]"
-      )
-      |> interface(domain, order, :list_orders, "define :list_orders, action: :newest_first")
-      |> AxonnKit.create_module(payments, payments(payments, domain, prefix, cart?))
-      |> AxonnKit.create_module(Module.concat(web_module, Checkout), component(web))
+      |> AxonnKit.create_module(n.line, order_line(n.line))
+      |> AxonnKit.create_module(n.order, order(n))
+      |> Ash.Domain.Igniter.add_resource_reference(n.domain, n.order)
+      |> interfaces(n)
+      |> AxonnKit.create_module(n.payments, payments(n, cart?))
+      |> AxonnKit.create_module(Module.concat(n.web_module, Checkout), component(web))
       |> AxonnKit.create_module(
-        Module.concat(web_module, CheckoutController),
-        checkout_controller(web, payments, domain)
+        Module.concat(n.web_module, CheckoutController),
+        checkout_controller(web, n.payments)
       )
       |> AxonnKit.create_module(
-        Module.concat(web_module, CheckoutLive),
-        checkout_live(web, payments)
+        Module.concat(n.web_module, CheckoutLive),
+        checkout_live(web, n.payments)
       )
       |> AxonnKit.create_module(
-        Module.concat(web_module, OrderConfirmationController),
-        confirmation_controller(web, domain, payments)
+        Module.concat(n.web_module, OrderConfirmationController),
+        confirmation_controller(web, n.payments)
       )
       |> AxonnKit.create_module(
-        Module.concat(web_module, OrderConfirmationHTML),
+        Module.concat(n.web_module, OrderConfirmationHTML),
         confirmation_html(web)
       )
       |> AxonnKit.create_module(
-        Module.concat(web_module, StripeWebhookController),
-        webhook_controller(web, payments)
+        Module.concat(n.web_module, PaymentNotificationController),
+        notification_controller(web, n.payments)
       )
       |> AxonnKit.create_module(
-        Module.concat(web_module, OrdersController),
-        orders_controller(web, domain)
+        Module.concat(n.web_module, OrdersController),
+        orders_controller(web, n.domain)
       )
-      |> AxonnKit.create_module(Module.concat(web_module, OrdersHTML), orders_html(web))
-      |> routes(web, dir)
+      |> AxonnKit.create_module(Module.concat(n.web_module, OrdersHTML), orders_html(web))
+      |> routes(web, n.dir)
       |> AxonnKit.insert(
-        AxonnKit.module_path(igniter, Module.concat(web_module, OwnerHTML)),
+        AxonnKit.module_path(igniter, Module.concat(n.web_module, OwnerHTML)),
         "/owner/orders",
         "<ul class=\"owner-pages\">\n",
         "<ul class=\"owner-pages\">\n    <li><a href=\"/owner/orders\">Orders</a></li>\n"
       )
       |> AxonnKit.insert(
-        dir <> "/endpoint.ex",
+        n.dir <> "/endpoint.ex",
         "AxonnPayments.BodyReader",
         "    parsers: [:urlencoded, :multipart, :json],\n",
         "    parsers: [:urlencoded, :multipart, :json],\n" <>
-          "    body_reader: {AxonnPayments.BodyReader, :read_body, [\"/webhooks/stripe\"]},\n"
+          "    body_reader:\n" <>
+          "      {AxonnPayments.BodyReader, :read_body, [[\"/webhooks/stripe\", \"/payments/*/webhook\"]]},\n"
       )
       |> AxonnKit.create_once("config/runtime.exs", "import Config\n")
       |> AxonnKit.append("config/runtime.exs", "STRIPE_SECRET_KEY", """
@@ -107,6 +122,12 @@ if Code.ensure_loaded?(Igniter) do
           webhook_secret: System.get_env("STRIPE_WEBHOOK_SECRET")
       end
       """)
+      |> AxonnKit.append("config/runtime.exs", "PAYMENT_PROVIDERS", """
+
+      if config_env() != :test do
+        config :axonn_payments, providers: System.get_env("PAYMENT_PROVIDERS")
+      end
+      """)
       |> AxonnKit.append("config/test.exs", "AxonnPayments.Fake", """
 
       config :axonn_payments,
@@ -114,24 +135,91 @@ if Code.ensure_loaded?(Igniter) do
         webhook_secret: "whsec_test_application"
       """)
       |> AxonnKit.create_module(
-        Module.concat(web_module, CheckoutTest),
-        test(app, web, inspect(repo)),
+        Module.concat(n.web_module, CheckoutTest),
+        test(n.app, web, inspect(n.repo)),
         :test
       )
     end
 
-    defp interface(igniter, domain, resource, name, definition),
-      do: Ash.Domain.Igniter.add_new_code_interface(igniter, domain, resource, name, definition)
+    defp upgrade(igniter, n) do
+      igniter
+      |> Ash.Resource.Igniter.add_new_attribute(
+        n.order,
+        :provider,
+        "attribute :provider, :string, public?: true"
+      )
+      |> Ash.Resource.Igniter.add_new_attribute(
+        n.order,
+        :provider_ref,
+        "attribute :provider_ref, :string, public?: true"
+      )
+      |> Ash.Resource.Igniter.add_new_attribute(n.order, :attempt, """
+      attribute :attempt, :integer do
+        allow_nil? false
+        public? true
+        default 1
+        constraints min: 1
+      end
+      """)
+      |> Ash.Resource.Igniter.add_new_attribute(
+        n.order,
+        :email,
+        "attribute :email, :string, public?: true"
+      )
+      |> AxonnKit.insert(
+        AxonnKit.module_path(igniter, n.order),
+        "provider_from_stripe_session",
+        "    repo #{inspect(n.repo)}\n",
+        "    repo #{inspect(n.repo)}\n\n" <> backfill()
+      )
+      |> Igniter.add_notice(
+        "#{inspect(n.payments)} predates payment providers: its orders now record " <>
+          "their provider, and its checkout stays on Stripe until it is rebuilt on " <>
+          "AxonnPayments.Notification."
+      )
+    end
+
+    defp backfill do
+      """
+          custom_statements do
+            statement :provider_from_stripe_session do
+              up "UPDATE orders SET provider = 'stripe', provider_ref = stripe_session_id WHERE stripe_session_id IS NOT NULL AND provider IS NULL"
+              down "SELECT 1"
+            end
+          end
+      """
+    end
+
+    defp interfaces(igniter, n) do
+      [
+        place_order: "define :place_order, action: :place",
+        start_order_payment: "define :start_order_payment, action: :start_payment",
+        mark_order_paid:
+          "define :mark_order_paid, action: :mark_paid, args: [:provider, :provider_ref]",
+        get_order: "define :get_order, action: :read, get_by: [:id]",
+        get_order_by_session:
+          "define :get_order_by_session, action: :by_session, args: [:session_id]",
+        get_order_by_payment:
+          "define :get_order_by_payment, action: :by_payment, args: [:provider, :ref]",
+        get_order_by_checkout:
+          "define :get_order_by_checkout, action: :by_checkout, args: [:token]",
+        list_orders: "define :list_orders, action: :newest_first"
+      ]
+      |> Enum.reduce(igniter, fn {name, definition}, igniter ->
+        Ash.Domain.Igniter.add_new_code_interface(igniter, n.domain, n.order, name, definition)
+      end)
+    end
 
     defp routes(igniter, web, dir) do
       igniter
       |> AxonnKit.insert(
         dir <> "/router.ex",
-        "StripeWebhookController",
+        "PaymentNotificationController",
         ~s(  scope "/", #{web} do\n),
         """
-          scope "/webhooks", #{web} do
-            post "/stripe", StripeWebhookController, :create
+          scope "/", #{web} do
+            post "/payments/:provider/webhook", PaymentNotificationController, :create
+            post "/webhooks/stripe", PaymentNotificationController, :stripe
           end
 
           scope "/", #{web} do
@@ -166,51 +254,88 @@ if Code.ensure_loaded?(Igniter) do
       """
     end
 
-    defp order(app, order, line, domain, repo) do
+    defp order(n) do
       """
-      defmodule #{inspect(order)} do
+      defmodule #{inspect(n.order)} do
         @moduledoc \"\"\"
-        What a shopper checked out. `:pending` until Stripe confirms its
-        Checkout Session is paid; nothing the browser sends makes it `:paid`.
-        `mark_paid` writes `paid_at` only on a pending order, in the one
-        `UPDATE`, so two confirmations of one payment write one `paid_at`.
+        What a shopper checked out. `:pending` until its provider reports a
+        payment that succeeded for the order's total; nothing the browser
+        sends makes it `:paid`. `mark_paid` writes `paid_at` only on a pending
+        order, in the one `UPDATE`, so two confirmations of one payment write
+        one `paid_at`. `checkout_token` is the checkout form that placed it, so
+        a form submitted twice pays one order.
         \"\"\"
 
         use Ash.Resource,
-          otp_app: :#{app},
-          domain: #{inspect(domain)},
+          otp_app: :#{n.app},
+          domain: #{inspect(n.domain)},
           data_layer: AshPostgres.DataLayer
 
         postgres do
           table "orders"
-          repo #{inspect(repo)}
+          repo #{inspect(n.repo)}
+
+      #{backfill()}
         end
 
         actions do
           defaults [:read]
 
           create :place do
-            accept [:lines, :total_cents, :currency]
+            description "Places a pending order for the lines a checkout form submitted."
+            accept [:lines, :total_cents, :currency, :email, :checkout_token]
           end
 
-          update :attach_session do
-            accept [:stripe_session_id]
+          update :start_payment do
+            description "Records the payment a provider opened for the order."
+            accept [:provider, :provider_ref, :payment_url, :attempt, :stripe_session_id]
           end
 
           update :mark_paid do
+            description "Marks a pending order paid by the payment that paid it."
             accept []
+            argument :provider, :string, allow_nil?: false
+            argument :provider_ref, :string, allow_nil?: false
             change atomic_update(:paid_at, expr(if state == :pending, do: now(), else: paid_at))
+            change atomic_update(:provider, expr(if state == :pending, do: ^arg(:provider), else: provider))
+
+            change atomic_update(
+                     :provider_ref,
+                     expr(if state == :pending, do: ^arg(:provider_ref), else: provider_ref)
+                   )
+
             change set_attribute(:state, :paid)
           end
 
           read :newest_first do
+            description "Every order, the newest first."
             prepare build(sort: [inserted_at: :desc])
           end
 
           read :by_session do
+            description "The order a Stripe Checkout Session was opened for."
             get? true
             argument :session_id, :string, allow_nil?: false
             filter expr(stripe_session_id == ^arg(:session_id))
+          end
+
+          read :by_payment do
+            description "The order whose current payment is the provider's `ref`."
+            get? true
+            argument :provider, :string, allow_nil?: false
+            argument :ref, :string, allow_nil?: false
+
+            filter expr(
+                     (provider == ^arg(:provider) and provider_ref == ^arg(:ref)) or
+                       (^arg(:provider) == "stripe" and stripe_session_id == ^arg(:ref))
+                   )
+          end
+
+          read :by_checkout do
+            description "The order a checkout form placed."
+            get? true
+            argument :token, :string, allow_nil?: false
+            filter expr(checkout_token == ^arg(:token))
           end
         end
 
@@ -224,7 +349,7 @@ if Code.ensure_loaded?(Igniter) do
             constraints one_of: [:pending, :paid]
           end
 
-          attribute :lines, {:array, #{inspect(line)}} do
+          attribute :lines, {:array, #{inspect(n.line)}} do
             allow_nil? false
             public? true
           end
@@ -241,6 +366,19 @@ if Code.ensure_loaded?(Igniter) do
             default "usd"
           end
 
+          attribute :email, :string, public?: true
+          attribute :provider, :string, public?: true
+          attribute :provider_ref, :string, public?: true
+
+          attribute :attempt, :integer do
+            allow_nil? false
+            public? true
+            default 1
+            constraints min: 1
+          end
+
+          attribute :payment_url, :string
+          attribute :checkout_token, :string
           attribute :stripe_session_id, :string, public?: true
           attribute :paid_at, :utc_datetime_usec, public?: true
 
@@ -249,13 +387,15 @@ if Code.ensure_loaded?(Igniter) do
 
         identities do
           identity :unique_stripe_session, [:stripe_session_id]
+          identity :unique_payment, [:provider, :provider_ref]
+          identity :unique_checkout, [:checkout_token]
         end
       end
       """
     end
 
-    defp payments(payments, domain, prefix, cart?) do
-      domain = inspect(domain)
+    defp payments(n, cart?) do
+      domain = inspect(n.domain)
 
       lines =
         if cart? do
@@ -268,7 +408,7 @@ if Code.ensure_loaded?(Igniter) do
             end
 
             defp cart_lines(cart) when is_map(cart) and map_size(cart) > 0 do
-              for %{product: product, quantity: quantity} <- #{inspect(prefix)}.Cart.lines(cart) do
+              for %{product: product, quantity: quantity} <- #{inspect(n.prefix)}.Cart.lines(cart) do
                 %{
                   name: product.name,
                   unit_cents: product.price_cents,
@@ -287,15 +427,20 @@ if Code.ensure_loaded?(Igniter) do
         end
 
       """
-      defmodule #{inspect(payments)} do
+      defmodule #{inspect(n.payments)} do
         @moduledoc \"\"\"
         What the checkout charges and how an order becomes paid. Lines come
         from the visitor's session, which the server signs: the cart when
         there is one, or `:checkout_lines` a page of this application put
-        there. Prices are never read from what the browser posts.
+        there. Prices are never read from what the browser posts. An order
+        is paid only through `AxonnPayments.Notification`, from the payment
+        its provider reports.
         \"\"\"
 
-        alias AxonnPayments.Confirm
+        require Logger
+
+        alias AxonnPayments.Notification
+        alias AxonnPayments.Provider
 
         @type line :: %{
                 name: String.t(),
@@ -304,8 +449,11 @@ if Code.ensure_loaded?(Igniter) do
                 currency: String.t()
               }
 
-        @doc "Whether checkout takes payment: `:not_set_up`, `:test` or `:live`."
-        defdelegate mode(), to: AxonnPayments.Stripe
+        @doc "The providers a checkout in `currency` offers, in order."
+        def offered(currency), do: Provider.offered(currency)
+
+        @doc "Whether a checkout in `currency` takes payment: `:not_set_up`, `:test` or `:live`."
+        def mode(currency \\\\ "usd"), do: Provider.mode(currency)
 
         @doc "The lines the visitor's session holds."
         @spec lines(map()) :: [line()]
@@ -315,38 +463,196 @@ if Code.ensure_loaded?(Igniter) do
         def total_cents(lines), do: lines |> Enum.map(&(&1.unit_cents * &1.quantity)) |> Enum.sum()
 
         @doc "Whether `lines` are priced in more than one currency, which one payment cannot take."
-        def mixed_currency?(lines), do: lines |> Enum.uniq_by(& &1.currency) |> length() > 1
+        def mixed_currency?(lines), do: lines |> Enum.uniq_by(&String.downcase(&1.currency)) |> length() > 1
 
-        @doc "Places a pending order for `lines`, all priced in one currency."
-        def place([]), do: {:error, :empty}
+        @doc \"\"\"
+        The pending order for `lines`, all priced in one currency. A checkout
+        form `opts[:token]` submitted again finds the order it placed.
+        \"\"\"
+        def place(lines, opts \\\\ [])
+        def place([], _opts), do: {:error, :empty}
 
-        def place([first | _] = lines) do
+        def place([first | _] = lines, opts) do
           if mixed_currency?(lines) do
             {:error, :mixed_currency}
           else
-            #{domain}.place_order(%{
+            attrs = %{
               lines: Enum.map(lines, &Map.take(&1, [:name, :unit_cents, :quantity])),
               total_cents: total_cents(lines),
-              currency: first.currency
-            })
+              currency: first.currency,
+              email: present(opts[:email]),
+              checkout_token: present(opts[:token])
+            }
+
+            case placed(attrs) do
+              {:ok, order} -> {:ok, order}
+              :changed -> create(%{attrs | checkout_token: nil})
+              :none -> create(attrs)
+            end
           end
         end
 
-        @doc "Confirms the Checkout Session `session_id` with Stripe."
-        def confirm(session_id), do: Confirm.confirm(session_id, &mark_paid/2)
+        defp placed(%{checkout_token: nil}), do: :none
 
-        @doc "Confirms the session a verified webhook event names."
-        def confirm_event(event), do: Confirm.event(event, &mark_paid/2)
+        defp placed(%{checkout_token: token} = attrs) do
+          case #{domain}.get_order_by_checkout(token) do
+            {:ok, order} -> if same?(order, attrs), do: {:ok, order}, else: :changed
+            {:error, _none} -> :none
+          end
+        end
 
-        defp mark_paid(order_id, _session) do
-          with {:ok, id} <- Ecto.UUID.cast(order_id),
-               {:ok, order} <- #{domain}.get_order(id) do
-            #{domain}.mark_order_paid(order)
+        defp same?(order, attrs) do
+          order.total_cents == attrs.total_cents and
+            String.downcase(order.currency) == String.downcase(attrs.currency) and
+            Enum.map(order.lines, &Map.take(&1, [:name, :unit_cents, :quantity])) == attrs.lines
+        end
+
+        defp create(attrs) do
+          case #{domain}.place_order(attrs) do
+            {:ok, order} ->
+              {:ok, order}
+
+            {:error, reason} ->
+              case placed(attrs) do
+                {:ok, order} -> {:ok, order}
+                _none -> {:error, reason}
+              end
+          end
+        end
+
+        @doc \"\"\"
+        Sends `order` to `provider` for payment: `{:ok, url}` is where the
+        visitor pays, and `{:done, order}` means there is nothing left to pay
+        there. A submit repeated for the same provider resumes the payment it
+        opened; a canceled payment or another provider opens a new attempt.
+        \"\"\"
+        def pay(%{state: :paid} = order, _provider, _return_url), do: {:done, order}
+
+        def pay(order, provider, return_url) do
+          if order.provider == provider.id() and is_binary(order.payment_url),
+            do: resume(order, provider, return_url),
+            else: start(order, provider, return_url, attempt(order))
+        end
+
+        defp resume(order, provider, return_url) do
+          case provider.payment(order.provider_ref) do
+            {:ok, %{status: :canceled}} ->
+              start(order, provider, return_url, order.attempt + 1)
+
+            {:ok, %{status: :succeeded}} ->
+              Notification.confirm(provider, order.provider_ref, orders())
+              {:done, order}
+
+            _pending_or_unreachable ->
+              {:ok, order.payment_url}
+          end
+        end
+
+        defp attempt(%{provider_ref: nil} = order), do: order.attempt
+        defp attempt(order), do: order.attempt + 1
+
+        defp start(order, provider, return_url, attempt) do
+          payment = %{
+            id: order.id,
+            attempt: attempt,
+            currency: order.currency,
+            total_cents: order.total_cents,
+            email: order.email,
+            lines: Enum.map(order.lines, &Map.take(&1, [:name, :unit_cents, :quantity]))
+          }
+
+          with {:ok, %{ref: ref, redirect: url}} <-
+                 provider.start(payment, return_url, Provider.key(payment)),
+               {:ok, _order} <-
+                 #{domain}.start_order_payment(order, %{
+                   provider: provider.id(),
+                   provider_ref: ref,
+                   payment_url: url,
+                   attempt: attempt,
+                   stripe_session_id: if(provider.id() == "stripe", do: ref)
+                 }) do
+            {:ok, url}
+          end
+        end
+
+        @doc "Asks the provider of order `id` whether it is paid: `{:paid | :unpaid, order}`."
+        def confirm_order(id) do
+          case get(id) do
+            {:ok, order} -> {status(confirm(order)), order}
+            :error -> {:unpaid, nil}
+          end
+        end
+
+        @doc "Asks Stripe whether the order of Checkout Session `session_id` is paid."
+        def confirm_session(session_id) do
+          case #{domain}.get_order_by_session(session_id) do
+            {:ok, order} -> confirm_order(order.id)
+            {:error, _not_found} -> {:unpaid, nil}
+          end
+        end
+
+        defp confirm(%{state: :pending, provider: id, provider_ref: ref} = order)
+             when is_binary(ref) do
+          with {:ok, provider} <- Provider.fetch(id),
+               {:ok, _outcome} <- Notification.confirm(provider, ref, orders()),
+               {:ok, order} <- get(order.id) do
+            order
           else
-            :error -> {:error, :not_found}
-            {:error, reason} -> {:error, reason}
+            {:error, reason} ->
+              Logger.warning("order \#{order.id} could not be confirmed: \#{inspect(reason)}")
+              order
+
+            _unknown ->
+              order
           end
         end
+
+        defp confirm(order), do: order
+
+        defp status(%{state: :paid}), do: :paid
+        defp status(_order), do: :unpaid
+
+        @doc "Handles provider `id`'s notification request: `{http_status, outcome}`."
+        def notify(id, conn) do
+          case Provider.fetch(id) do
+            {:ok, provider} -> Notification.handle(provider, conn, orders())
+            :error -> {404, :unknown_provider}
+          end
+        end
+
+        @doc "This application's orders, as `AxonnPayments.Notification` reads and pays them."
+        def orders do
+          %{
+            find: fn provider, ref ->
+              case #{domain}.get_order_by_payment(provider, ref) do
+                {:ok, order} -> {:ok, order}
+                {:error, _not_found} -> :error
+              end
+            end,
+            get: &get/1,
+            mark_paid: fn order, payment ->
+              #{domain}.mark_order_paid(order, payment.provider, payment.ref)
+            end
+          }
+        end
+
+        defp get(id) do
+          with {:ok, id} <- Ecto.UUID.cast(id),
+               {:ok, order} <- #{domain}.get_order(id) do
+            {:ok, order}
+          else
+            _not_found -> :error
+          end
+        end
+
+        defp present(value) when is_binary(value) do
+          case String.trim(value) do
+            "" -> nil
+            value -> value
+          end
+        end
+
+        defp present(_none), do: nil
 
         defp given_lines(lines) when is_list(lines), do: Enum.flat_map(lines, &given_line/1)
         defp given_lines(_none), do: []
@@ -371,7 +677,7 @@ if Code.ensure_loaded?(Igniter) do
     defp component(web) do
       """
       defmodule #{web}.Checkout do
-        @moduledoc "The checkout's parts: the payment notice, the lines, the pay button and an order's status."
+        @moduledoc "The checkout's parts: the payment notice, the lines, the pay buttons and an order's status."
 
         use #{web}, :html
 
@@ -379,10 +685,9 @@ if Code.ensure_loaded?(Igniter) do
 
         @doc ~S'A price in the smallest unit of `currency`, as a shopper reads it: `"$129.50"`.'
         def price(cents, currency) do
-          amount =
-            "\#{div(cents, 100)}.\#{cents |> rem(100) |> Integer.to_string() |> String.pad_leading(2, "0")}"
+          amount = AxonnPayments.Money.to_decimal_string(cents, currency)
 
-          case Map.fetch(@symbols, currency) do
+          case Map.fetch(@symbols, String.downcase(to_string(currency))) do
             {:ok, symbol} -> symbol <> amount
             :error -> String.upcase(to_string(currency)) <> " " <> amount
           end
@@ -425,15 +730,29 @@ if Code.ensure_loaded?(Igniter) do
           \"\"\"
         end
 
-        @doc "The button that sends the shopper to Stripe's payment page. It posts to `/checkout`."
+        @doc \"\"\"
+        The form that sends the shopper to a provider's payment page: one
+        button per provider. `token` names this form, so submitting it twice
+        pays one order.
+        \"\"\"
         attr :mode, :atom, required: true
         attr :lines, :list, required: true
+        attr :providers, :list, default: []
+        attr :token, :string, required: true
 
         def pay_button(assigns) do
           ~H\"\"\"
           <form :if={@mode != :not_set_up and @lines != []} action="/checkout" method="post" class="pay">
             <input type="hidden" name="_csrf_token" value={get_csrf_token()} />
-            <button type="submit">Pay</button>
+            <input type="hidden" name="checkout" value={@token} />
+            <button
+              :for={provider <- @providers}
+              type="submit"
+              name="provider"
+              value={provider.id}
+            >
+              {if length(@providers) == 1, do: "Pay", else: "Pay with \#{provider.name}"}
+            </button>
           </form>
           \"\"\"
         end
@@ -468,13 +787,16 @@ if Code.ensure_loaded?(Igniter) do
         @impl true
         def mount(_params, session, socket) do
           lines = Payments.lines(session)
+          currency = lines |> List.first(%{}) |> Map.get(:currency, "usd")
 
           {:ok,
            assign(socket,
              lines: lines,
-             currency: lines |> List.first(%{}) |> Map.get(:currency, "usd"),
+             currency: currency,
              mixed_currency: Payments.mixed_currency?(lines),
-             mode: Payments.mode()
+             mode: Payments.mode(currency),
+             providers: Enum.map(Payments.offered(currency), &%{id: &1.id(), name: &1.name()}),
+             token: Base.url_encode64(:crypto.strong_rand_bytes(18), padding: false)
            )}
         end
 
@@ -492,7 +814,13 @@ if Code.ensure_loaded?(Igniter) do
               Remove the items in one currency to pay for the rest.
             </p>
             <#{web}.Checkout.lines lines={@lines} currency={@currency} total={not @mixed_currency} />
-            <#{web}.Checkout.pay_button :if={not @mixed_currency} mode={@mode} lines={@lines} />
+            <#{web}.Checkout.pay_button
+              :if={not @mixed_currency}
+              mode={@mode}
+              lines={@lines}
+              providers={@providers}
+              token={@token}
+            />
           </main>
           \"\"\"
         end
@@ -500,13 +828,13 @@ if Code.ensure_loaded?(Igniter) do
       """
     end
 
-    defp checkout_controller(web, payments, domain) do
+    defp checkout_controller(web, payments) do
       """
       defmodule #{web}.CheckoutController do
         @moduledoc \"\"\"
-        Sends the shopper to Stripe Checkout for the lines their session holds.
-        The order is placed `:pending` first, so its id is the session's
-        `client_reference_id`.
+        Sends the shopper to the payment page of the provider they chose for
+        the lines their session holds. The order is placed `:pending` first,
+        so its id names the payment.
         \"\"\"
 
         use #{web}, :controller
@@ -515,17 +843,19 @@ if Code.ensure_loaded?(Igniter) do
 
         alias #{inspect(payments)}
 
-        def create(conn, _params) do
-          with {:ok, order} <- Payments.place(Payments.lines(get_session(conn))),
-               {:ok, session} <-
-                 AxonnPayments.Stripe.create_session(
-                   order,
-                   origin(conn) <> "/order-confirmation?session_id={CHECKOUT_SESSION_ID}",
-                   origin(conn) <> "/checkout"
+        def create(conn, params) do
+          with {:ok, order} <-
+                 Payments.place(Payments.lines(get_session(conn)),
+                   token: params["checkout"],
+                   email: params["email"]
                  ),
-               {:ok, _order} <- #{inspect(domain)}.attach_order_session(order, session.id) do
-            redirect(conn, external: session.url)
+               {:ok, provider} <- chosen(order, params["provider"]),
+               {:ok, url} <- Payments.pay(order, provider, return_url(conn, order)) do
+            redirect(conn, external: url)
           else
+            {:done, order} ->
+              redirect(conn, to: "/order-confirmation?order=" <> order.id)
+
             {:error, reason} when reason in [:empty, :mixed_currency] ->
               redirect(conn, to: "/checkout")
 
@@ -534,14 +864,37 @@ if Code.ensure_loaded?(Igniter) do
               |> put_flash(:error, "Payments are not set up yet. Your order is kept.")
               |> redirect(to: "/checkout")
 
+            {:error, :unavailable} ->
+              conn
+              |> put_flash(:error, "That way to pay is not available. Please choose another.")
+              |> redirect(to: "/checkout")
+
             {:error, reason} ->
-              Logger.warning("checkout could not open a Stripe session: \#{inspect(reason)}")
+              Logger.warning("checkout could not open a payment: \#{inspect(reason)}")
 
               conn
               |> put_flash(:error, "The payment page could not be opened. Please try again.")
               |> redirect(to: "/checkout")
           end
         end
+
+        defp chosen(order, id) do
+          case {Payments.offered(order.currency), id} do
+            {[], _id} ->
+              {:error, :not_set_up}
+
+            {[first | _], blank} when blank in [nil, ""] ->
+              {:ok, first}
+
+            {offered, id} ->
+              case Enum.find(offered, &(&1.id() == id)) do
+                nil -> {:error, :unavailable}
+                provider -> {:ok, provider}
+              end
+          end
+        end
+
+        defp return_url(conn, order), do: origin(conn) <> "/order-confirmation?order=" <> order.id
 
         defp origin(conn) do
           scheme = forwarded(conn, "x-forwarded-proto") || Atom.to_string(conn.scheme)
@@ -566,44 +919,32 @@ if Code.ensure_loaded?(Igniter) do
       """
     end
 
-    defp confirmation_controller(web, domain, payments) do
+    defp confirmation_controller(web, payments) do
       """
       defmodule #{web}.OrderConfirmationController do
-        @moduledoc "Where Stripe returns the shopper: asks Stripe whether the order is paid, then says so."
+        @moduledoc "Where a provider returns the shopper: asks the provider whether the order is paid, then says so."
 
         use #{web}, :controller
 
-        require Logger
-
         alias #{inspect(payments)}
 
-        def show(conn, %{"session_id" => session_id}) when is_binary(session_id) do
-          status =
-            case Payments.confirm(session_id) do
-              {:ok, status, _session} ->
-                status
+        def show(conn, %{"order" => id}) when is_binary(id),
+          do: answer(conn, Payments.confirm_order(id))
 
-              {:error, reason} ->
-                Logger.warning("the return page could not confirm \#{session_id}: \#{inspect(reason)}")
-                :unknown
-            end
+        def show(conn, %{"session_id" => session_id}) when is_binary(session_id),
+          do: answer(conn, Payments.confirm_session(session_id))
 
-          order =
-            case #{inspect(domain)}.get_order_by_session(session_id) do
-              {:ok, order} -> order
-              {:error, _not_found} -> nil
-            end
+        def show(conn, _params), do: answer(conn, {:unpaid, nil})
 
+        defp answer(conn, {status, order}) do
           conn =
             if status == :paid,
               do: conn |> delete_session(:cart) |> delete_session(:checkout_lines),
               else: conn
 
-          render(conn, :show, status: status, order: order, mode: Payments.mode())
+          mode = Payments.mode(if(order, do: order.currency, else: "usd"))
+          render(conn, :show, status: status, order: order, mode: mode)
         end
-
-        def show(conn, _params),
-          do: render(conn, :show, status: :unpaid, order: nil, mode: Payments.mode())
       end
       """
     end
@@ -626,42 +967,26 @@ if Code.ensure_loaded?(Igniter) do
       """
     end
 
-    defp webhook_controller(web, payments) do
+    defp notification_controller(web, payments) do
       """
-      defmodule #{web}.StripeWebhookController do
+      defmodule #{web}.PaymentNotificationController do
         @moduledoc \"\"\"
-        Stripe's webhook: a request whose signature does not verify against
-        `STRIPE_WEBHOOK_SECRET` is answered 400 and changes nothing; a verified
-        event's session is confirmed with Stripe.
+        A payment provider's notifications. A notification only names a
+        payment: the order is paid once the provider, asked again, says that
+        payment succeeded for its total. One that does not verify changes
+        nothing.
         \"\"\"
 
         use #{web}, :controller
 
-        require Logger
-
         alias #{inspect(payments)}
 
-        def create(conn, _params) do
-          body = conn.assigns[:raw_body] || ""
-          signature = conn |> get_req_header("stripe-signature") |> List.first()
-          secret = Application.get_env(:axonn_payments, :webhook_secret)
-
-          case AxonnPayments.Webhook.verify(body, signature, secret) do
-            {:ok, event} ->
-              case Payments.confirm_event(event) do
-                {:error, reason} ->
-                  Logger.warning("a Stripe event could not be confirmed: \#{inspect(reason)}")
-                  send_resp(conn, 500, "")
-
-                _confirmed_or_ignored ->
-                  send_resp(conn, 200, "")
-              end
-
-            {:error, reason} ->
-              Logger.warning("a Stripe webhook request was refused: \#{inspect(reason)}")
-              send_resp(conn, 400, "")
-          end
+        def create(conn, %{"provider" => provider}) do
+          {status, _outcome} = Payments.notify(provider, conn)
+          send_resp(conn, status, "")
         end
+
+        def stripe(conn, params), do: create(conn, Map.put(params, "provider", "stripe"))
       end
       """
     end
@@ -689,13 +1014,14 @@ if Code.ensure_loaded?(Igniter) do
             <p :if={@orders == []} class="orders-empty">No order yet.</p>
             <table :if={@orders != []} class="orders">
               <thead>
-                <tr><th>Placed</th><th>Items</th><th>Total</th><th>State</th></tr>
+                <tr><th>Placed</th><th>Items</th><th>Total</th><th>Paid with</th><th>State</th></tr>
               </thead>
               <tbody>
                 <tr :for={order <- @orders} data-state={order.state}>
                   <td>{Calendar.strftime(order.inserted_at, "%Y-%m-%d %H:%M")}</td>
                   <td>{Enum.map_join(order.lines, ", ", &"\#{&1.name} × \#{&1.quantity}")}</td>
                   <td>{#{web}.Checkout.price(order.total_cents, order.currency)}</td>
+                  <td class="provider">{order.provider}</td>
                   <td class="state">{order.state}</td>
                 </tr>
               </tbody>
@@ -728,13 +1054,21 @@ if Code.ensure_loaded?(Igniter) do
           :ok
         end
 
-        defp checkout! do
-          conn =
-            build_conn()
-            |> init_test_session(checkout_lines: @lines)
-            |> post("/checkout")
+        defp token(lines \\\\ @lines) do
+          html = build_conn() |> init_test_session(checkout_lines: lines) |> get("/checkout") |> html_response(200)
+          [input] = Regex.run(~r/<input[^>]*name="checkout"[^>]*>/, html)
+          [_, token] = Regex.run(~r/value="([^"]+)"/, input)
+          token
+        end
 
-          assert "https://checkout.stripe.com/" <> _ = redirected_to(conn, 302)
+        defp submit(token, params \\\\ %{}) do
+          build_conn()
+          |> init_test_session(checkout_lines: @lines)
+          |> post("/checkout", Map.merge(%{"checkout" => token}, params))
+        end
+
+        defp checkout! do
+          assert "https://checkout.stripe.com/" <> _ = token() |> submit() |> redirected_to(302)
           List.last(Fake.sessions())
         end
 
@@ -748,11 +1082,18 @@ if Code.ensure_loaded?(Igniter) do
           {state, paid_at}
         end
 
-        defp webhook(body, signature) do
+        defp order_id(session_id) do
+          %{rows: [[id]]} =
+            #{repo}.query!("select id::text from orders where provider_ref = $1", [session_id])
+
+          id
+        end
+
+        defp webhook(body, signature, path \\\\ "/webhooks/stripe") do
           build_conn()
           |> put_req_header("content-type", "application/json")
           |> put_req_header("stripe-signature", signature)
-          |> post("/webhooks/stripe", body)
+          |> post(path, body)
         end
 
         test "the checkout says a test key takes no real payment" do
@@ -761,6 +1102,7 @@ if Code.ensure_loaded?(Igniter) do
 
           assert html =~ "no real payment is taken"
           assert html =~ "$36.00"
+          assert html =~ ~s(name="provider")
         end
 
         test "without a key the checkout says payments are not set up and keeps the order" do
@@ -772,7 +1114,51 @@ if Code.ensure_loaded?(Igniter) do
           assert %{rows: [[1]]} = #{repo}.query!("select count(*) from orders")
         end
 
+        test "the order records the provider and the payment it opened" do
+          session = checkout!()
+
+          ref = session["id"]
+
+          assert %{rows: [["stripe", ^ref, ^ref]]} =
+                   #{repo}.query!("select provider, provider_ref, stripe_session_id from orders")
+        end
+
+        test "a checkout form submitted twice opens one payment for one order" do
+          token = token()
+          first = token |> submit() |> redirected_to(302)
+          second = token |> submit() |> redirected_to(302)
+
+          assert first == second
+          assert %{rows: [[id]]} = #{repo}.query!("select id::text from orders")
+          assert Enum.count(Fake.sessions(), &(&1["client_reference_id"] == id)) == 1
+        end
+
         test "a paid session's return page marks the order paid" do
+          session = checkout!()
+          Fake.pay(session["id"])
+
+          html =
+            build_conn()
+            |> get("/order-confirmation?order=" <> order_id(session["id"]))
+            |> html_response(200)
+
+          assert html =~ "Your order is paid"
+          assert {"paid", %NaiveDateTime{}} = order(session["id"])
+        end
+
+        test "an unpaid session's return page leaves the order pending" do
+          session = checkout!()
+
+          html =
+            build_conn()
+            |> get("/order-confirmation?order=" <> order_id(session["id"]))
+            |> html_response(200)
+
+          assert html =~ "did not complete"
+          assert {"pending", nil} = order(session["id"])
+        end
+
+        test "a return page that names the session still confirms the order" do
           session = checkout!()
           Fake.pay(session["id"])
 
@@ -782,21 +1168,15 @@ if Code.ensure_loaded?(Igniter) do
           assert {"paid", %NaiveDateTime{}} = order(session["id"])
         end
 
-        test "an unpaid session's return page leaves the order pending" do
-          session = checkout!()
-          html = build_conn() |> get("/order-confirmation?session_id=\#{session["id"]}") |> html_response(200)
+        test "a signed webhook event pays the order after the shopper left, on either path" do
+          for path <- ["/webhooks/stripe", "/payments/stripe/webhook"] do
+            session = checkout!()
+            Fake.pay(session["id"])
+            {body, signature} = Fake.event(session["id"])
 
-          assert html =~ "did not complete"
-          assert {"pending", nil} = order(session["id"])
-        end
-
-        test "a signed webhook event pays the order after the shopper left" do
-          session = checkout!()
-          Fake.pay(session["id"])
-          {body, signature} = Fake.event(session["id"])
-
-          assert webhook(body, signature) |> response(200)
-          assert {"paid", %NaiveDateTime{}} = order(session["id"])
+            assert webhook(body, signature, path) |> response(200)
+            assert {"paid", %NaiveDateTime{}} = order(session["id"])
+          end
         end
 
         test "the webhook and the return page confirming one order write one paid_at" do
@@ -853,7 +1233,16 @@ if Code.ensure_loaded?(Igniter) do
           assert %{rows: [[0]]} = #{repo}.query!("select count(*) from orders")
         end
 
-        test "the owner reads orders and their state" do
+        test "a notification for a provider the application does not have is answered 404" do
+          conn =
+            build_conn()
+            |> put_req_header("content-type", "application/json")
+            |> post("/payments/nobody/webhook", "{}")
+
+          assert conn.status == 404
+        end
+
+        test "the owner reads orders, their provider and their state" do
           checkout!()
           password = Application.fetch_env!(:#{app}, :owner_password)
 
@@ -865,6 +1254,7 @@ if Code.ensure_loaded?(Igniter) do
 
           assert html =~ "Enamel Mug × 2"
           assert html =~ "pending"
+          assert html =~ "stripe"
         end
       end
       """
