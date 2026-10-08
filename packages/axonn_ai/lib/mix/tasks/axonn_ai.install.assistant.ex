@@ -4,7 +4,9 @@ if Code.ensure_loaded?(Igniter) do
     @moduledoc """
     Gives the chat tools that act as the person asking (`design/FR-343`):
     `<App>.Assistant` reads what the person may read and proposes the
-    application's operations, which run only when the person confirms.
+    application's operations, which run only when the person confirms. A
+    plan field marked `"searchable": true` gets an embedding, and the
+    closest rows the person may read are handed to the model as passages.
 
     ```bash
     #{@example}
@@ -26,12 +28,70 @@ if Code.ensure_loaded?(Igniter) do
       prefix = AxonnKit.prefix(igniter)
       web_module = AxonnKit.web(igniter)
       spell = &Chat.spell(&1, inspect(prefix), to_string(AxonnKit.app(igniter)))
+      searchable = searchable(igniter)
 
       igniter
       |> Igniter.compose_task("axonn_ai.install.chat", [])
-      |> AxonnKit.create_module(Module.concat(prefix, Assistant), spell.(assistant()))
+      |> AxonnKit.create_module(
+        Module.concat(prefix, Assistant),
+        spell.(assistant()) |> String.replace("@searchable []", "@searchable #{inspect(searchable)}")
+      )
+      |> AxonnKit.create_module(Module.concat([prefix, Assistant, Nearest]), spell.(nearest()))
+      |> AxonnKit.create_module(Module.concat([prefix, Assistant, Stale]), spell.(stale()))
+      |> then(&Enum.reduce(searchable, &1, fn entry, igniter -> embeddable(igniter, entry, spell) end))
       |> AxonnKit.append("AGENTS.md", "\n## Assistant\n", spell.(guide()))
       |> AxonnKit.create_module(Module.concat(web_module, AssistantTest), spell.(test()), :test)
+    end
+
+    defp searchable(igniter) do
+      with {:ok, json} <- File.read(AxonnKit.Plan.path()),
+           %AxonnKit.Plan{entities: entities} <- AxonnKit.Plan.decode!(json) do
+        for entity <- entities,
+            fields = for(%{"searchable" => true, "name" => name} <- entity["fields"] || [], do: String.to_atom(name)),
+            fields != [],
+            resource = AxonnKit.resource(igniter, AxonnKit.camelize(entity["name"])),
+            elem(Igniter.Project.Module.module_exists(igniter, resource), 0),
+            do: {resource, fields}
+      else
+        _no_plan -> []
+      end
+    end
+
+    defp embeddable(igniter, {resource, fields}, spell) do
+      path = AxonnKit.module_path(igniter, resource)
+
+      igniter
+      |> AxonnKit.insert(path, "MyApp.Assistant.Nearest" |> spell.(), ~r/  actions do\n/, fn match ->
+        match <>
+          spell.("""
+              read :nearest do
+                description "The rows closest in meaning to the query, as the person may read them."
+                argument :query, {:array, :float}, allow_nil?: false
+                prepare MyApp.Assistant.Nearest
+              end
+
+              update :embed do
+                description "Stores the embedding of the row's searchable text."
+                accept [:embedding]
+              end
+
+          """)
+      end)
+      |> AxonnKit.insert(path, "attribute :embedding", ~r/  attributes do\n/, fn match ->
+        spell.("""
+          changes do
+            change {MyApp.Assistant.Stale, fields: #{inspect(fields)}}, on: [:update]
+          end
+
+        """) <>
+          match <>
+          """
+              attribute :embedding, {:array, :float} do
+                public? false
+              end
+
+          """
+      end)
     end
 
     defp guide do
@@ -44,6 +104,13 @@ if Code.ensure_loaded?(Igniter) do
       organization. Each operation of `Operations.operations/0` is a tool
       that only proposes: the person confirms it in the chat and it runs as
       them. A resource without policies is never offered.
+
+      A plan field marked `"searchable": true` has an `embedding` column.
+      Each question embeds the rows the person may read that have none yet,
+      then hands the model the closest eight as passages. A change to the
+      field clears the embedding. Without the database's `vector` extension
+      the chat answers without passages and logs that retrieval is
+      unavailable.
       """
     end
 
@@ -56,9 +123,14 @@ if Code.ensure_loaded?(Igniter) do
         that run only when the person confirms them.
         """
 
+        require Ash.Query
+        require Logger
+
         @domain MyApp.Content
         @operations MyAppWeb.Operations
         @rows 50
+        @pending 64
+        @searchable []
 
         @doc "The tools offered to the model for `person`."
         def tools(person) do
@@ -99,10 +171,79 @@ if Code.ensure_loaded?(Igniter) do
 
         def confirm(_person, _proposal), do: {:refused, ["Nothing to confirm."]}
 
+        @doc """
+        The rows closest to `question` that `person` may read, as passages
+        for the model. Without embeddings or the `vector` extension, none.
+        """
+        def passages(_person, question) when question in [nil, ""], do: []
+
+        def passages(person, question) do
+          if Enum.empty?(@searchable) do
+            []
+          else
+            case AxonnAi.Gateway.embed([question]) do
+              {:ok, [vector]} ->
+                Enum.flat_map(@searchable, &nearest(&1, person, vector))
+
+              {:error, reason} ->
+                Logger.warning("the question was not embedded: #{inspect(reason)}")
+                []
+            end
+          end
+        end
+
+        defp nearest({resource, fields}, person, vector) do
+          scope = scope(person)
+          embed_pending(resource, fields, scope)
+
+          resource
+          |> Ash.Query.for_read(:nearest, %{query: vector}, scope)
+          |> Ash.read()
+          |> case do
+            {:ok, rows} ->
+              Enum.map(rows, &"#{entity(resource)}: #{text(&1, fields)}")
+
+            {:error, error} ->
+              unavailable(resource, error)
+          end
+        rescue
+          error -> unavailable(resource, error)
+        end
+
+        defp embed_pending(resource, fields, scope) do
+          with {:ok, [_ | _] = rows} <-
+                 resource
+                 |> Ash.Query.filter(is_nil(embedding))
+                 |> Ash.Query.limit(@pending)
+                 |> Ash.read(scope),
+               {:ok, vectors} <- AxonnAi.Gateway.embed(Enum.map(rows, &text(&1, fields))) do
+            for {row, vector} <- Enum.zip(rows, vectors) do
+              Ash.update(row, %{embedding: Enum.map(vector, &(&1 * 1.0))},
+                action: :embed,
+                authorize?: false,
+                tenant: scope[:tenant]
+              )
+            end
+          end
+        end
+
+        defp unavailable(resource, error) do
+          Logger.warning(
+            "retrieval over #{entity(resource)} is unavailable, so the chat answers without passages: " <>
+              if(is_exception(error), do: Exception.message(error), else: inspect(error))
+          )
+
+          []
+        end
+
+        defp text(row, fields), do: Enum.map_join(fields, "\n", &to_string(Map.get(row, &1) || ""))
+
+        defp scope(person), do: [actor: Map.get(person, :user), tenant: Map.get(person, :organization_id)]
+
         defp read(resource, person) do
           resource
           |> Ash.Query.limit(@rows)
-          |> Ash.read(actor: Map.get(person, :user), tenant: Map.get(person, :organization_id))
+          |> Ash.read(scope(person))
           |> case do
             {:ok, rows} -> {:result, Enum.map(rows, &row(resource, &1))}
             {:error, _refused} -> {:error, "You may not read these."}
@@ -182,6 +323,57 @@ if Code.ensure_loaded?(Igniter) do
       '''
     end
 
+    defp nearest do
+      ~S'''
+      defmodule MyApp.Assistant.Nearest do
+        @moduledoc """
+        Orders a read by closeness in meaning to its `query` argument, the
+        closest eight first, among the rows the read's policies allow
+        (`design/FR-343`).
+        """
+        use Ash.Resource.Preparation
+
+        require Ash.Query
+        require Ash.Sort
+
+        @impl true
+        def prepare(query, _opts, _context) do
+          vector = Enum.map(Ash.Query.get_argument(query, :query), &(&1 * 1.0))
+
+          query
+          |> Ash.Query.filter(not is_nil(embedding))
+          |> Ash.Query.sort([
+            {Ash.Sort.expr_sort(fragment("(?::vector) <=> (?::float8[]::vector)", embedding, ^vector), :float),
+             :asc}
+          ])
+          |> Ash.Query.limit(8)
+        end
+      end
+      '''
+    end
+
+    defp stale do
+      ~S'''
+      defmodule MyApp.Assistant.Stale do
+        @moduledoc """
+        Clears a row's embedding when one of its searchable `fields` changes,
+        so the next question embeds it again (`design/FR-343`).
+        """
+        use Ash.Resource.Change
+
+        @impl true
+        def change(changeset, opts, _context) do
+          if Enum.any?(opts[:fields], &Ash.Changeset.changing_attribute?(changeset, &1)),
+            do: Ash.Changeset.force_change_attribute(changeset, :embedding, nil),
+            else: changeset
+        end
+
+        @impl true
+        def atomic(changeset, opts, context), do: {:ok, change(changeset, opts, context)}
+      end
+      '''
+    end
+
     defp test do
       ~S'''
       defmodule MyAppWeb.AssistantTest do
@@ -191,6 +383,10 @@ if Code.ensure_loaded?(Igniter) do
           names = Enum.map(MyApp.Assistant.tools(%{user: %{id: "someone"}, visitor_id: "v"}), & &1["name"])
           refute "list_chat_conversations" in names
           refute "list_chat_messages" in names
+        end
+
+        test "a question with nothing searchable gets no passages" do
+          assert MyApp.Assistant.passages(%{user: nil}, nil) == []
         end
 
         test "a tool the application does not have is an error the model reads" do
