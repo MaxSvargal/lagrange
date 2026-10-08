@@ -2,7 +2,9 @@ defmodule AxonnPayments.Providers.YooKassa do
   @moduledoc """
   YooKassa's payments API v3 as a provider (`design/FR-335`). A payment's
   ref is YooKassa's payment id. Requests carry Basic auth `shopId:secretKey`
-  and an `Idempotence-Key`; amounts are decimal strings in rubles.
+  and an `Idempotence-Key`; amounts are decimal strings in rubles. Its
+  notifications are unsigned, so one counts only from YooKassa's published
+  addresses, as `AxonnPayments.RemoteIp` reads the client (design D5).
 
   Config: `config :axonn_payments, :yookassa, shop_id: ..., secret_key: ...,
   vat_code: ...`; `:yookassa_req_options` is merged into every request.
@@ -13,6 +15,15 @@ defmodule AxonnPayments.Providers.YooKassa do
   alias AxonnPayments.Money
 
   @events ["payment.succeeded", "payment.canceled", "payment.waiting_for_capture"]
+  @ranges [
+    "185.71.76.0/27",
+    "185.71.77.0/27",
+    "77.75.153.0/25",
+    "77.75.156.11",
+    "77.75.156.35",
+    "77.75.154.128/25",
+    "2a02:5180::/32"
+  ]
 
   @impl true
   def id, do: "yookassa"
@@ -67,16 +78,24 @@ defmodule AxonnPayments.Providers.YooKassa do
   end
 
   @impl true
-  def notification(raw_body, _headers, _ip) do
-    case Jason.decode(raw_body) do
-      {:ok, %{"event" => event, "object" => %{"id" => ref}}}
-      when event in @events and is_binary(ref) ->
-        {:ok, ref}
+  def notification(raw_body, _headers, ip) do
+    if from_yookassa?(ip) do
+      case Jason.decode(raw_body) do
+        {:ok, %{"event" => event, "object" => %{"id" => ref}}}
+        when event in @events and is_binary(ref) ->
+          {:ok, ref}
 
-      _other ->
-        :ignore
+        _other ->
+          :ignore
+      end
+    else
+      {:error, :unverified}
     end
   end
+
+  @doc "Whether `ip` is one of the addresses YooKassa sends notifications from."
+  @spec from_yookassa?(:inet.ip_address()) :: boolean()
+  def from_yookassa?(ip), do: AxonnPayments.RemoteIp.in_any?(ip, @ranges)
 
   @impl true
   def payment(ref) do

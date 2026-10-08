@@ -119,6 +119,26 @@ defmodule AxonnPayments.Providers.YooKassaTest do
     assert YooKassa.notification("not json", [], {185, 71, 76, 10}) == :ignore
   end
 
+  test "a notification from outside YooKassa's addresses is unverified" do
+    body = Jason.encode!(%{"event" => "payment.succeeded", "object" => %{"id" => "pay-1"}})
+
+    for ip <- [{77, 75, 156, 11}, {77, 75, 154, 200}, {0x2A02, 0x5180, 0, 0, 0, 0, 0, 1}] do
+      assert YooKassa.notification(body, [], ip) == {:ok, "pay-1"}
+    end
+
+    for ip <- [
+          {8, 8, 8, 8},
+          {185, 71, 76, 32},
+          {77, 75, 156, 12},
+          {127, 0, 0, 1},
+          {0x2A02, 0x5181, 0, 0, 0, 0, 0, 1}
+        ] do
+      assert YooKassa.notification(body, [], ip) == {:error, :unverified}
+    end
+
+    assert YooKassa.refused_status() == 200
+  end
+
   test "a refund posts the amount with its key and its status is read back" do
     assert YooKassa.refund("pay-1", %{amount: 500, currency: "RUB"}, "refund-order-5-0") ==
              {:ok, "refund-1"}
