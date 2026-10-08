@@ -156,7 +156,7 @@ version SHALL keep the previous one readable.
 - **THEN** the next report sends 50,000 tokens of overage, and a re-run sends
   nothing more
 
-### Requirement: `billing/FR-010` — one rule says whether a Stripe key moves real money
+### Requirement: `billing/FR-012` — one rule says whether a Stripe key moves real money
 
 Every place the platform or a generated application decides whether a Stripe
 secret key is live MUST reach the same answer, from one function. A key
@@ -168,14 +168,14 @@ NOT be used to call Stripe. Payments MUST read as not set up, and the settings
 MUST say what the value looks like (a publishable key, a webhook secret, or
 neither) and what to paste instead.
 
-#### Scenario: a pasted publishable key is named, not used {#billing/FR-010/S1}
+#### Scenario: a pasted publishable key is named, not used {#billing/FR-012/S1}
 
 - **WHEN** a person saves `pk_live_…` as the Stripe secret key
 - **THEN** the value is kept
 - **AND** checkout says payments are not set up and calls no Stripe API
 - **AND** the settings say it is a publishable key and ask for the secret key
 
-#### Scenario: every caller agrees {#billing/FR-010/S2}
+#### Scenario: every caller agrees {#billing/FR-012/S2}
 
 - **WHEN** any string is classified by the platform's settings, its webhook
   registration and a generated application's checkout

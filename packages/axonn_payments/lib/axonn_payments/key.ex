@@ -1,7 +1,7 @@
 defmodule AxonnPayments.Key do
   @moduledoc """
   The one rule for whether a Stripe secret key moves real money
-  (`billing/FR-010`). `sk_live_` and `rk_live_` are live, `sk_test_` and
+  (`billing/FR-012`). `sk_live_` and `rk_live_` are live, `sk_test_` and
   `rk_test_` are test, and anything else is not a secret key: never used to
   call Stripe, and never shown as live or as test.
   """

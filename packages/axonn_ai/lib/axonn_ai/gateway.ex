@@ -2,7 +2,7 @@ defmodule AxonnAi.Gateway do
   @moduledoc """
   The application's one door to a model: the platform's AI gateway at
   `AXONN_AI_GATEWAY`, reached with the application's own `AXONN_AI_TOKEN`
-  (`metering/FR-027`). The application never holds a provider's key.
+  (`metering/FR-028`). The application never holds a provider's key.
 
   `config :axonn_ai, req_options: [plug: AxonnAi.Fake]` answers from the
   fake instead, as an application's tests do.
