@@ -317,7 +317,7 @@ defmodule AxonnKit.Accounts.TeamSources do
       def switch(user, organization_id) do
         case membership(user.id, organization_id) do
           nil -> {:error, @not_allowed}
-          membership -> use(membership)
+          membership -> mark_used(membership)
         end
       end
 
@@ -400,7 +400,7 @@ defmodule AxonnKit.Accounts.TeamSources do
       defp joined(user, invitation) do
         case membership(user.id, invitation.organization_id) do
           nil -> join(user.id, invitation.organization_id, invitation.role)
-          membership -> use(membership)
+          membership -> mark_used(membership)
         end
       end
 
@@ -421,7 +421,7 @@ defmodule AxonnKit.Accounts.TeamSources do
         |> Ash.create(authorize?: false)
       end
 
-      defp use(membership) do
+      defp mark_used(membership) do
         membership
         |> Ash.Changeset.for_update(:use, %{used_at: DateTime.utc_now()})
         |> Ash.update(authorize?: false)
