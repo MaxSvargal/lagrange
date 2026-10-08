@@ -151,6 +151,16 @@ defmodule AxonnPayments.RecurringTest do
       refute Renewal.paid_in_full?(%{amount: nil, currency: nil}, charge("m"))
     end
 
+    @tag :capture_log
+    test "a payment taken for another amount is held, neither paid nor declined" do
+      method = saved_method()
+      assert {:paid, paid} = Renewal.step(Fake, charge(method), recorder())
+      other = %{paid | amount: 1000}
+
+      assert {:mismatch, ^other, %{amount: 900}} = Renewal.step(Fake, other, recorder())
+      assert length(Fake.charges()) == 1
+    end
+
     test "without a payment method nothing is charged" do
       assert {:declined, _charge, "no payment method"} = Renewal.step(Fake, charge(nil), recorder())
       assert Fake.charges() == []

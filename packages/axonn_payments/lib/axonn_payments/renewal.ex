@@ -11,6 +11,9 @@ defmodule AxonnPayments.Renewal do
     * `{:paid, charge}` when the payment succeeded for its amount;
     * `{:pending, charge}` while the provider has no answer yet;
     * `{:declined, charge, reason}`;
+    * `{:mismatch, charge, payment}` when the provider took a payment that
+      is not for the charge's amount and currency: logged, never paid and
+      never charged again, so a person settles it;
     * `{:requires_action, charge, url}` when the customer must confirm it;
     * `{:error, reason}` when the provider could not be reached, which
       changes nothing, so the next run asks again with the same key.
@@ -18,6 +21,8 @@ defmodule AxonnPayments.Renewal do
   A charge whose answer was lost is charged again with the same key, and the
   provider answers with the payment it already took.
   """
+
+  require Logger
 
   alias AxonnPayments.Money
 
@@ -39,6 +44,7 @@ defmodule AxonnPayments.Renewal do
           {:paid, charge()}
           | {:pending, charge()}
           | {:declined, charge(), String.t()}
+          | {:mismatch, charge(), map()}
           | {:requires_action, charge(), String.t() | nil}
           | {:error, term()}
 
@@ -89,9 +95,16 @@ defmodule AxonnPayments.Renewal do
   def confirm(provider, %{ref: ref} = charge) when is_binary(ref) do
     case provider.payment(ref) do
       {:ok, %{status: :succeeded} = payment} ->
-        if paid_in_full?(payment, charge),
-          do: {:paid, charge},
-          else: {:declined, charge, "paid a different amount"}
+        if paid_in_full?(payment, charge) do
+          {:paid, charge}
+        else
+          Logger.error(
+            "charge #{charge.id} (#{ref}) was paid #{inspect(payment[:amount])} #{inspect(payment[:currency])}, " <>
+              "not #{charge.amount} #{charge.currency}; it is kept pending and not charged again"
+          )
+
+          {:mismatch, charge, payment}
+        end
 
       {:ok, %{status: :canceled}} ->
         {:declined, charge, "declined"}

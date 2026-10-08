@@ -679,6 +679,9 @@ defmodule AxonnKit.Subscriptions.Sources do
             record_by_id(charge.id, %{status: :declined})
             {:error, "Your card was declined, so the plan did not change."}
 
+          {:mismatch, _charge, _payment} ->
+            {:error, "The payment was for a different amount, so it was not counted."}
+
           {:pending, _charge} ->
             {:ok, :pending}
 
@@ -744,6 +747,7 @@ defmodule AxonnKit.Subscriptions.Sources do
               |> outcome(Renewal.step(provider, step(charge, method_ref(subscription), plan), &record_step/2), plan, now)
               |> then(fn
                 {:paid, _charge} -> {:ok, subscription}
+                {:held, held} -> {:ok, held}
                 _unpaid when lapsing? -> lapse(subscription)
                 result -> result
               end)
@@ -779,6 +783,11 @@ defmodule AxonnKit.Subscriptions.Sources do
       end
 
       defp outcome(subscription, {:pending, _charge}, _plan, _now), do: {:ok, subscription}
+
+      defp outcome(subscription, {:mismatch, _charge, _payment}, _plan, now) do
+        {:ok, held} = advance(subscription, nil, %{due_at: DateTime.add(now, @day, :second)})
+        {:held, held}
+      end
 
       defp outcome(subscription, {:error, reason}, _plan, _now) do
         Logger.warning("renewal of subscription #{subscription.id} waits: #{inspect(reason)}")
