@@ -1,0 +1,50 @@
+if Code.ensure_loaded?(Igniter) do
+  defmodule AxonnKit.Accounts.Igniter do
+    @moduledoc "Applies `AxonnKit.Accounts` to an existing application's files (`design/FR-336`)."
+
+    @files ["mix.exs", ".formatter.exs", ".axonn/plan.json", "AGENTS.md", "test/test_helper.exs"]
+    @globs ["config/*.exs", "lib/**/*.{ex,heex}", "priv/repo/seeds/*.exs", "test/*_web/operations/*_test.exs"]
+
+    @doc """
+    `igniter`, wired for its plan with `items` added and then by `extra`,
+    another item's `wire(files, app, plan)`. With `extra` the migrations are
+    left to `mix ash.codegen`, run once its dependencies are fetched.
+    """
+    def wire(igniter, items, extra \\ nil) do
+      app = to_string(AxonnKit.app(igniter))
+
+      igniter =
+        Enum.reduce(@files, igniter, &Igniter.include_existing_file(&2, &1))
+        |> then(fn igniter -> Enum.reduce(@globs, igniter, &Igniter.include_glob(&2, &1)) end)
+
+      files =
+        for source <- Rewrite.sources(igniter.rewrite),
+            into: %{},
+            do: {Rewrite.Source.get(source, :path), Rewrite.Source.get(source, :content)}
+
+      plan =
+        case files do
+          %{".axonn/plan.json" => json} -> AxonnKit.Plan.decode!(json)
+          _none -> AxonnKit.Plan.new(%{})
+        end
+
+      plan = %{plan | items: Enum.uniq(plan.items ++ items)}
+
+      files
+      |> AxonnKit.Accounts.wire(app, plan)
+      |> then(&if(extra, do: extra.(&1, app, plan), else: &1))
+      |> Enum.reduce(igniter, fn {path, content}, igniter ->
+        case Map.fetch(files, path) do
+          {:ok, ^content} -> igniter
+          {:ok, _before} -> Igniter.update_file(igniter, path, &Rewrite.Source.update(&1, :content, content))
+          :error -> Igniter.create_new_file(igniter, path, content, on_exists: :skip)
+        end
+      end)
+      |> then(fn igniter ->
+        if extra,
+          do: Igniter.add_notice(igniter, "Run `mix deps.get` and `mix ash.codegen #{List.last(items)}` to add its tables."),
+          else: AxonnKit.codegen(igniter, List.last(items))
+      end)
+    end
+  end
+end

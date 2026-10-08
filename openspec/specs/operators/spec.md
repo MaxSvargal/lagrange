@@ -234,3 +234,56 @@ A token that is spent, expired, forged, or minted for an operator who has since 
 
 - **WHEN** a handoff that was already used, or one older than 60 seconds, is followed
 - **THEN** no one is signed in by it, and the page says to start again from the admin
+
+### Requirement: `operators/FR-012` — an operator grants and revokes operator permissions from the admin
+
+The admin SHALL show, to every operator, each operator's email and every
+permission flag the operator record carries, with whether that operator holds
+it. An operator who holds a permission SHALL be able to grant it to, or revoke
+it from, any operator from that panel; an operator who does not hold it SHALL
+see the panel read only, and a grant or revoke it sends anyway SHALL be
+refused and change nothing. A grant or revoke SHALL require a second factor
+confirmed in the last 10 minutes, asking for a code first instead of failing,
+and SHALL ask why. Each grant or revoke SHALL leave one audit entry naming the
+acting operator, the operator acted on, the permission and the reason. The
+deployment's commands SHALL keep granting and revoking as before.
+
+#### Scenario: a permitted operator grants a permission {#operators/FR-012/S1}
+
+- **WHEN** an operator holding the agent-configuration permission, with a
+  fresh second factor, grants it to another operator with a reason
+- **THEN** the other operator holds the permission
+- **AND** one audit entry names the acting operator, the other operator as
+  target, the action and the reason
+
+#### Scenario: an operator without the permission cannot change it {#operators/FR-012/S2}
+
+- **WHEN** an operator who does not hold the agent-configuration permission
+  opens the panel and sends a grant for another operator
+- **THEN** the panel shows every operator's permissions with no grant or
+  revoke control
+- **AND** the other operator's permission is unchanged
+
+#### Scenario: a stale second factor asks for a code first {#operators/FR-012/S3}
+
+- **WHEN** a permitted operator whose last code is older than 10 minutes
+  revokes a permission
+- **THEN** the admin asks for a code and changes nothing until a valid code
+  is given
+- **AND** after a valid code the revoke runs
+
+### Requirement: `operators/FR-013` — a mix task that starts the application runs headless
+
+A mix task that starts the application to do its work SHALL open no
+endpoint listener and SHALL run no background job queue or plugin, so it runs
+while the application's server is running on the same host. A task whose job
+is to serve SHALL be unaffected.
+
+#### Scenario: the headless requirement turns listeners and queues off {#operators/FR-013/S1}
+
+- **WHEN** the headless requirement runs over a configuration that sets an
+  endpoint's `server` to true and an Oban instance with queues and plugins
+- **THEN** that endpoint's `server` is false and Oban's queues and plugins
+  are off
+- **AND** every mix task that starts the application lists the headless
+  requirement before starting it

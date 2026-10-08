@@ -1,0 +1,10 @@
+catalog:
+  summary: "A password-protected owner area at /owner."
+  requires: []
+secrets:
+  - name: ADMIN_PASSWORD
+    needed_for: "Opening the owner area at /owner. Without it the area stays locked."
+    works_without: true
+next_steps:
+  - id: owner_password
+    say: "Set ADMIN_PASSWORD to open the owner area at /owner."
