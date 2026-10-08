@@ -8,8 +8,10 @@ defmodule AxonnPayments.MoneyTest do
   @currencies ~w(RUB USD EUR GBP JPY KRW CLP BHD KWD TND rub usd jpy)
 
   property "every integer round-trips through a decimal string in each currency" do
-    check all currency <- member_of(@currencies),
-              amount <- one_of([integer(), integer(-1_000_000_000_000..1_000_000_000_000)]) do
+    check all(
+            currency <- member_of(@currencies),
+            amount <- one_of([integer(), integer(-1_000_000_000_000..1_000_000_000_000)])
+          ) do
       assert Money.from_decimal_string(Money.to_decimal_string(amount, currency), currency) ==
                {:ok, amount}
     end

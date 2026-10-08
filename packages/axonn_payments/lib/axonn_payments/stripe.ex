@@ -1,7 +1,7 @@
 defmodule AxonnPayments.Stripe do
   @moduledoc """
-  The two Stripe calls a checkout makes, over `Req`: create a Checkout
-  Session for an order, and retrieve it.
+  The Stripe calls a checkout makes, over `Req`: create a Checkout Session
+  for an order and retrieve it, and refund its payment.
 
   The key is `config :axonn_payments, :secret_key`, classified by
   `AxonnPayments.Key`. Without one, or with a value that is not a secret key
@@ -40,15 +40,18 @@ defmodule AxonnPayments.Stripe do
   @doc """
   A Checkout Session for `order`. Stripe returns the shopper to `success_url`
   with `{CHECKOUT_SESSION_ID}` filled in. The order's id is the session's
-  `client_reference_id` and its idempotency key, so a retried request never
-  opens a second session for one order. A line whose `currency` differs
+  `client_reference_id`, and `opts[:key]` (`"checkout-<id>"` unset) its
+  idempotency key, so a retried request never opens a second session for
+  one attempt. `opts[:email]` prefills the payment page. A line whose `currency` differs
   from the order's is refused as `:mixed_currency`: one session charges
   one currency.
   """
-  @spec create_session(order(), String.t(), String.t()) ::
+  @spec create_session(order(), String.t(), String.t(), keyword()) ::
           {:ok, %{id: String.t(), url: String.t()}}
           | {:error, :not_set_up | :mixed_currency | term()}
-  def create_session(order, success_url, cancel_url) do
+  def create_session(order, success_url, cancel_url, opts \\ []) do
+    key = Keyword.get(opts, :key) || "checkout-" <> order.id
+
     with :ok <- one_currency(order),
          {:ok, request} <- request() do
       request
@@ -60,8 +63,8 @@ defmodule AxonnPayments.Stripe do
             {"client_reference_id", order.id},
             {"success_url", success_url},
             {"cancel_url", cancel_url}
-          ] ++ line_items(order),
-        headers: [{"idempotency-key", "checkout-" <> order.id}]
+          ] ++ email(opts[:email]) ++ line_items(order),
+        headers: [{"idempotency-key", key}]
       )
       |> answer()
       |> case do
@@ -82,6 +85,43 @@ defmodule AxonnPayments.Stripe do
       |> answer()
     end
   end
+
+  @doc """
+  Refunds `amount` minor units of the payment behind Checkout Session
+  `session_id`, once per `key`. Returns the refund's id.
+  """
+  @spec refund(String.t(), pos_integer(), String.t()) :: {:ok, String.t()} | {:error, term()}
+  def refund(session_id, amount, key) when is_integer(amount) and amount > 0 do
+    with {:ok, %{"payment_intent" => intent}} when is_binary(intent) <-
+           retrieve_session(session_id),
+         {:ok, request} <- request(),
+         {:ok, %{"id" => id}} <-
+           request
+           |> Req.post(
+             url: "/v1/refunds",
+             form: [{"payment_intent", intent}, {"amount", Integer.to_string(amount)}],
+             headers: [{"idempotency-key", key}]
+           )
+           |> answer() do
+      {:ok, id}
+    else
+      {:ok, other} -> {:error, {:unexpected, other}}
+      {:error, reason} -> {:error, reason}
+    end
+  end
+
+  @doc "The refund `id`, as Stripe has it now."
+  @spec retrieve_refund(String.t()) :: {:ok, map()} | {:error, term()}
+  def retrieve_refund(id) when is_binary(id) do
+    with {:ok, request} <- request() do
+      request
+      |> Req.get(url: "/v1/refunds/" <> URI.encode(id, &URI.char_unreserved?/1))
+      |> answer()
+    end
+  end
+
+  defp email(email) when is_binary(email) and email != "", do: [{"customer_email", email}]
+  defp email(_none), do: []
 
   defp answer({:ok, %Req.Response{status: 200, body: %{} = body}}), do: {:ok, body}
   defp answer({:ok, response}), do: {:error, {:stripe, response.status, response.body}}

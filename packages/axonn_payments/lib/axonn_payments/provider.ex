@@ -39,7 +39,11 @@ defmodule AxonnPayments.Provider do
   @callback currencies() :: [String.t()] | :any
   @callback start(order(), return_url :: String.t(), key :: String.t()) ::
               {:ok, %{ref: String.t(), redirect: String.t()}} | {:error, term()}
-  @callback notification(raw_body :: binary(), headers :: [{String.t(), String.t()}], :inet.ip_address()) ::
+  @callback notification(
+              raw_body :: binary(),
+              headers :: [{String.t(), String.t()}],
+              :inet.ip_address()
+            ) ::
               {:ok, String.t()} | :ignore | {:error, :unverified}
   @callback refused_status() :: 200 | 400
   @callback payment(ref :: String.t()) :: {:ok, payment()} | {:error, term()}
@@ -94,8 +98,13 @@ defmodule AxonnPayments.Provider do
   @spec offered(String.t()) :: [module()]
   def offered(currency) do
     case Enum.filter(listed(), &(&1.configured?() and takes?(&1, currency))) do
-      [] -> if @fake.configured?() and Enum.all?(listed(), &(not &1.configured?())), do: [@fake], else: []
-      offered -> offered
+      [] ->
+        if @fake.configured?() and Enum.all?(listed(), &(not &1.configured?())),
+          do: [@fake],
+          else: []
+
+      offered ->
+        offered
     end
   end
 

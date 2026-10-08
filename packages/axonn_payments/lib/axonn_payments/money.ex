@@ -74,7 +74,9 @@ defmodule AxonnPayments.Money do
         trimmed = String.trim_trailing(minor, "0")
 
         if String.length(trimmed) <= places do
-          minor_units = String.to_integer(String.pad_trailing(trimmed, places, "0") <> "0") |> div(10)
+          minor_units =
+            String.to_integer(String.pad_trailing(trimmed, places, "0") <> "0") |> div(10)
+
           {:ok, signed(sign, String.to_integer(major) * pow10(places) + minor_units)}
         else
           :error

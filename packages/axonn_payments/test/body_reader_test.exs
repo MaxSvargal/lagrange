@@ -22,4 +22,18 @@ defmodule AxonnPayments.BodyReaderTest do
     assert read("/checkout") == nil
     assert read("/webhooks/stripe/other") == nil
   end
+
+  test "a provider's notification path keeps the raw body" do
+    paths = ["/webhooks/stripe", "/payments/*/webhook"]
+
+    for path <- ["/payments/yookassa/webhook", "/payments/stripe/webhook", "/webhooks/stripe"] do
+      {:ok, @body, conn} = BodyReader.read_body(conn(:post, path, @body), [], paths)
+      assert conn.assigns[:raw_body] == @body
+    end
+
+    for path <- ["/payments/fake/abc", "/payments/webhook", "/payments/a/b/webhook"] do
+      {:ok, @body, conn} = BodyReader.read_body(conn(:post, path, @body), [], paths)
+      assert conn.assigns[:raw_body] == nil
+    end
+  end
 end
