@@ -1,4 +1,8 @@
 kind: integration
+name: Stripe
+summary: >
+  Takes card payments at checkout and confirms each order when Stripe
+  reports the payment.
 base: app
 runtime: true
 requires: [owner_area]
