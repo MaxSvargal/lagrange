@@ -11,12 +11,12 @@ defmodule AxonnPayments.MixProject do
       start_permanent: false,
       deps: deps(),
       description:
-        "One-off payments through Stripe Checkout: an order counts as paid only once " <>
-          "Stripe confirms it, by a signed webhook or the shopper's return.",
+        "Orders and subscription charges paid through Stripe or YooKassa: a payment " <>
+          "counts only once the payment fetched from its provider confirms it.",
       package: [
         licenses: ["MIT"],
         links: %{},
-        files: ~w(lib priv mix.exs README.md LICENSE)
+        files: ~w(lib priv mix.exs README.md usage-rules.md LICENSE)
       ],
       docs: [main: "readme", extras: ["README.md"]]
     ]
