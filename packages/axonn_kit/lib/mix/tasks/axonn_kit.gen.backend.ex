@@ -27,13 +27,7 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
       domain = inspect(AxonnKit.domain(igniter))
 
       igniter
-      |> AxonnKit.insert(
-        "mix.exs",
-        "{:ash_postgres,",
-        AxonnKit.dependency(),
-        AxonnKit.dependency() <>
-          ~s(,\n      {:ash, "~> 3.31"},\n      {:ash_postgres, "~> 2.12"},\n      {:ash_phoenix, "~> 2.3"})
-      )
+      |> wire(AxonnKit.Backend.edits(app, repo, domain))
       |> AxonnKit.create_module(AxonnKit.repo(igniter), """
       defmodule #{repo} do
         @moduledoc "This application's connection to the database its sandbox owns."
@@ -57,68 +51,19 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
         end
       end
       """)
-      |> AxonnKit.insert(
-        "config/config.exs",
-        "ecto_repos:",
-        ~S|import_config "#{config_env()}.exs"|,
-        """
-        config :#{app}, ecto_repos: [#{repo}]
-        config :#{app}, ash_domains: [#{domain}]
-        config :ash, default_string_length_count: :codepoints
-
-        import_config "\#{config_env()}.exs"\
-        """
-      )
-      |> runtime(app, repo)
-      |> AxonnKit.insert(
-        "config/test.exs",
-        "Ecto.Adapters.SQL.Sandbox",
-        ~r/^config :phoenix_test/m,
-        "config :#{app}, #{repo}, pool: Ecto.Adapters.SQL.Sandbox\n\nconfig :phoenix_test"
-      )
-      |> AxonnKit.insert(
-        "lib/#{app}/application.ex",
-        "#{repo},",
-        "{Phoenix.PubSub,",
-        "#{repo},\n      {Phoenix.PubSub,"
-      )
-      |> AxonnKit.insert(
-        "test/test_helper.exs",
-        "Ecto.Migrator",
-        ~r/\A/,
-        """
-        Ecto.Migrator.run(#{repo}, :up, all: true, log: false)
-        Ecto.Adapters.SQL.Sandbox.mode(#{repo}, :manual)
-
-        """
-      )
-      |> AxonnKit.create_once("priv/repo/migrations/.gitkeep", "")
     end
 
-    defp runtime(igniter, app, repo) do
-      block = """
+    defp wire(igniter, edits) do
+      Enum.reduce(edits, igniter, fn
+        {:insert, path, present, pattern, replacement}, igniter ->
+          AxonnKit.insert(igniter, path, present, pattern, replacement)
 
-      db_host = System.fetch_env!("AXONN_DB_HOST")
+        {:create, path, contents}, igniter ->
+          AxonnKit.create_once(igniter, path, contents)
 
-      db_address =
-        if String.starts_with?(db_host, "/"),
-          do: [socket_dir: db_host],
-          else: [hostname: db_host]
-
-      config :#{app}, #{repo},
-        db_address ++
-          [
-            port: String.to_integer(System.fetch_env!("AXONN_DB_PORT")),
-            database: System.fetch_env!("AXONN_DB_NAME"),
-            username: System.fetch_env!("AXONN_DB_USER"),
-            password: System.fetch_env!("AXONN_DB_PASSWORD"),
-            pool_size: 5
-          ]
-      """
-
-      igniter
-      |> AxonnKit.create_once("config/runtime.exs", "import Config\n")
-      |> AxonnKit.append("config/runtime.exs", "#{repo},", block)
+        {:append, path, present, addition}, igniter ->
+          AxonnKit.append(igniter, path, present, addition)
+      end)
     end
   end
 end
