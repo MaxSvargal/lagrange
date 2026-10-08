@@ -774,7 +774,8 @@ unverifiable rather than satisfied.
 
 A backend adapter observes what a provider does. The system SHALL define
 platform concepts — operational bounds, funding attribution, usage
-accounting — outside any backend adapter, and adapters SHALL read them on the
+accounting, the model a launch is pinned to, the confinement note a confined
+prompt ends with — outside any backend adapter, and adapters SHALL read them on the
 same terms as every other caller.
 
 ⚠️ `openspec/adr/0004-a-backend-adapter-is-read-not-inhabited.md` is the
@@ -804,6 +805,14 @@ the place a platform concept lives.
 - **THEN** every one of the five call sites resolves to the value the adapter
   resolved before `move-what-is-not-the-cli-out-of-the-cli`
 - **AND** overriding the setting changes all five together
+
+#### Scenario: the model pins and the confinement note are read, not owned {#model-access/FR-021/S4}
+
+- **WHEN** a module needs the model, effort or fallback a launch names, or the
+  confinement note a confined system prompt ends with
+- **THEN** it reads them outside the adapter
+- **AND** the adapter reads them the same way
+- **AND** every launch's argv and system prompt are the same as before the move
 
 ### Requirement: `model-access/FR-022` — the host's own toolchain is reachable to a confined child, and a denied path says so
 
