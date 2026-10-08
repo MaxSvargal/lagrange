@@ -169,3 +169,14 @@ export function resolveDrop(pointer, box, { edge = EDGE } = {}) {
   const slot = resolve({ ...box, layout }, pointer, children)
   return { box, ...slot, edge: false }
 }
+
+// Where a dropped file goes: over an image it replaces it (`{replace: true,
+// box}`), elsewhere it is inserted before or after the element under the
+// pointer within that element's parent, whichever side is nearer. `box` is the
+// element under the pointer, with `image` set when it is one; a box with no
+// parent is the page, where the file goes into the flow.
+export function resolveFileDrop(pointer, box) {
+  if (box.image) { return { replace: true, box } }
+  if (!box.parent) { return resolveDrop(pointer, box, { edge: 0 }) }
+  return beside(box, pointer, false)
+}

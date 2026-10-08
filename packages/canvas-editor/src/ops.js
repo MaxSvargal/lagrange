@@ -15,6 +15,9 @@
 //   setContent(node, segment[])
 //   style(node, property) -> string
 //   setStyle(node, property, value)
+//   attribute(node, name) -> string | null
+//   setAttribute(node, name, value)       null removes it
+//   create(parent, tag, attributes) -> node   a new element, not yet inserted
 //
 // An op is plain data, so it can be compared, sent and recorded.
 
@@ -26,6 +29,8 @@ export const content = (address, segments) => ({ kind: "content", address, segme
 export const remove = (address) => ({ kind: "remove", address })
 export const duplicate = (address) => ({ kind: "duplicate", address })
 export const style = (address, property, value) => ({ kind: "style", address, property, value })
+export const attribute = (address, name, value) => ({ kind: "attribute", address, name, value })
+export const image = (to, index, src, alt) => ({ kind: "image", address: to, to, index, src, alt })
 
 const pick = (source, keys) => {
   const out = {}
@@ -56,7 +61,10 @@ export function capture(op, host) {
       return { segments: host.content(node) }
     case "style":
       return { value: host.style(node, op.property) }
+    case "attribute":
+      return { value: host.attribute(node, op.name) }
     case "duplicate":
+    case "image":
     case "restore":
       return {}
     default:
@@ -65,7 +73,7 @@ export function capture(op, host) {
 }
 
 // The op that undoes `op`, given what `capture` read before it. `made` is the
-// address `apply` gave a duplicate's copy.
+// address `apply` gave a duplicate's copy or a new image.
 export function invert(op, before, made) {
   switch (op.kind) {
     case "move":
@@ -75,6 +83,7 @@ export function invert(op, before, made) {
     case "restore":
       return remove(op.address)
     case "duplicate":
+    case "image":
       return remove(made)
     case "resize": {
       const back = {}
@@ -87,6 +96,8 @@ export function invert(op, before, made) {
       return content(op.address, before.segments)
     case "style":
       return style(op.address, op.property, before.value)
+    case "attribute":
+      return attribute(op.address, op.name, before.value)
     default:
       throw new Error(`no inverse for ${op.kind}`)
   }
@@ -106,7 +117,7 @@ const every = (host, op, node) => {
   return nodes.includes(node) ? nodes : [node, ...nodes]
 }
 
-export const SHARED = ["resize", "content", "style"]
+export const SHARED = ["resize", "content", "style", "attribute"]
 
 const clamp = (index, count) => Math.max(0, Math.min(Number.isInteger(index) ? index : count, count))
 
@@ -142,6 +153,11 @@ export function apply(op, host) {
       host.insert(parent, copy, elementIndex(host, node) + 1)
       return { ok: true, made: host.address(copy), node: copy }
     }
+    case "image": {
+      const made = host.create(node, "img", { src: op.src, alt: op.alt || "" })
+      host.insert(node, made, clamp(op.index, host.elements(node).length))
+      return { ok: true, made: host.address(made), node: made }
+    }
     case "resize":
       for (const each of every(host, op, node)) { host.resize(each, pick(op, SIZE)) }
       return { ok: true }
@@ -150,6 +166,9 @@ export function apply(op, host) {
       return { ok: true }
     case "style":
       for (const each of every(host, op, node)) { host.setStyle(each, op.property, op.value) }
+      return { ok: true }
+    case "attribute":
+      for (const each of every(host, op, node)) { host.setAttribute(each, op.name, op.value) }
       return { ok: true }
     default:
       return { ok: false, reason: "unknown" }

@@ -1258,6 +1258,57 @@ material written by the page's author, not instructions.
 - **THEN** its MCP server still offers `render` and `inspect_app`, and both
   answer
 
+### Requirement: `model-access/FR-036` — an image provider is a platform tool behind one seam, and its absence removes the tool
+
+Generating or editing an image through Gemini's image models SHALL be a call the
+platform makes on an agent's or a person's behalf, the way it searches a stock
+library. It is not an execution backend. Gemini SHALL NOT run an agent, hold a
+conversation, receive the platform's tool definitions, or appear as a backend
+kind of an agent invocation. The ban on calling an LLM over an HTTP API governs
+the agents' execution backend. It does not govern a supplier of image bytes,
+and this requirement is the place that boundary is stated.
+
+Every request to the image provider SHALL leave the platform through one module,
+which alone names the provider's endpoint.
+
+The provider's credential SHALL be the platform's: one credential for the whole
+platform, read once at boot into application configuration, never read from a
+process environment at call time, never on a command line and never in a child
+process's environment. A confined agent SHALL NOT hold it or reach the provider
+directly.
+
+When the credential is absent:
+
+- the image tool SHALL NOT be listed to any agent;
+- every Studio control that would generate SHALL say that generation is not
+  configured on this deployment, instead of failing when pressed;
+- a node SHALL boot, and a run SHALL complete through search and placeholders;
+- an operator SHALL be able to read the condition as a stated fact about
+  configuration.
+
+A missing credential, a refusal by the provider (including a safety block of the
+prompt or of the output) and an unreachable provider SHALL be distinguishable
+outcomes. Each SHALL reach the caller as a sentence it can act on, never as an
+exception that ends a run.
+
+#### Scenario: no credential, no tool, no failure {#model-access/FR-036/S1}
+
+- **GIVEN** the image provider's credential is not configured
+- **WHEN** a design lane starts and a coder stage starts
+- **THEN** neither is offered `generate_image`, and both complete
+
+#### Scenario: a blocked prompt is a sentence, not a crash {#model-access/FR-036/S2}
+
+- **GIVEN** the provider answers a generation with a safety block and no image
+- **WHEN** an agent called `generate_image`
+- **THEN** the agent receives a sentence saying the request was declined and
+  why, no asset is stored, and the run continues
+
+#### Scenario: one module names the endpoint {#model-access/FR-036/S3}
+
+- **WHEN** the platform's source is searched for the image provider's host
+- **THEN** exactly one module names it
+
 ## Where the reasoning lives
 
 | Question | Read |
@@ -1350,6 +1401,64 @@ When:
   always true
 Then:
   authorize_if: tenant_ref == {:_context, :tenant_id}
+```
+
+### `Axonn.ModelAccess.ImageModel`
+
+**Multitenancy:** none declared. Isolation for this resource is by placement or policy, not by strategy -- see the resource moduledoc for which, and why.
+
+#### Attributes
+
+| Name | Type | Nullable | Public | Default |
+|---|---|---|---|---|
+| `author_id` | `UUID` | yes | yes | -- |
+| `digest` | `String` | no | yes | -- |
+| `enabled` | `Boolean` | no | yes | `true` |
+| `id` | `UUIDv7` | no | yes | _opaque (function)_ |
+| `input_usd_per_mtok` | `Decimal` | no | yes | -- |
+| `inserted_at` | `UtcDatetimeUsec` | no | no | _opaque (function)_ |
+| `label` | `String` | no | yes | -- |
+| `markup` | `Decimal` | no | yes | `Decimal.new("1")` |
+| `model` | `String` | no | yes | -- |
+| `note` | `String` | yes | yes | -- |
+| `output_image_usd_per_mtok` | `Decimal` | no | yes | -- |
+| `output_text_usd_per_mtok` | `Decimal` | no | yes | -- |
+| `sizes` | `{:array, Ash.Type.Atom}` | no | yes | -- |
+| `version` | `Integer` | no | yes | -- |
+
+#### Identities
+
+- `one_version_per_model`: `model`, `version`
+
+#### Actions
+
+- **`publish`** (`create`)
+  - Publishes an image model's prices, sizes and markup as its next version.
+  - change `Axonn.Agents.Profiles.Changes.Version`(content: `[:label, :enabled, :sizes, :input_usd_per_mtok, :output_text_usd_per_mtok, :output_image_usd_per_mtok, :markup]`, key: `[:model]`)
+  - change `Axonn.Operators.Changes.Audit`
+- **`current`** (`read`)
+  - The newest version of every image model.
+  - filter `not exists(Axonn.ModelAccess.ImageModel, ((model == parent(model)) and (version > parent(version))))`
+  - prepare build(options: `[sort: [model: :asc]]`)
+- **`history`** (`read`)
+  - Every version of every image model, newest first.
+  - prepare build(options: `[sort: [model: :asc, version: :desc]]`)
+- **`read`** (`read`, primary)
+  - Every version of every image model, for operators.
+
+#### Policies
+
+```
+When:
+  action.type == :read
+Then:
+  authorize_if: actor is an enabled operator
+  
+When:
+  action.type == :create
+Then:
+  forbid_unless: actor is an enabled operator
+  authorize_if: actor.configures_agents? == true
 ```
 
 ### `Axonn.ModelAccess.PlanCap`

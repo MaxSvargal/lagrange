@@ -6,13 +6,15 @@ import { random, generate, host, node, snapshot } from "./tree.js"
 const anyOp = (rand, tree) => {
   const ids = tree.all().map((el) => el.id)
   const address = rand.pick(ids)
-  switch (rand.int(0, 5)) {
+  switch (rand.int(0, 7)) {
     case 0: return ops.move(address, rand.pick(ids), rand.int(-1, 4))
     case 1: return ops.remove(address)
     case 2: return ops.duplicate(address)
     case 3: return ops.resize(address, rand.pick([{ width: "20px" }, { height: "3rem" }, { width: "", height: "1px" }, { left: "4px", top: "9px" }]))
     case 4: return ops.content(address, [{ text: "new " }, { text: rand.pick(["a", "b"]), format: "strong" }])
-    default: return ops.style(address, "color", rand.pick(["", "red"]))
+    case 5: return ops.style(address, "color", rand.pick(["", "red"]))
+    case 6: return ops.attribute(address, "src", rand.pick([null, "/assets/a", "/assets/b"]))
+    default: return ops.image(address, rand.int(-1, 4), "/assets/c", "A loaf")
   }
 }
 

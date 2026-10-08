@@ -282,6 +282,105 @@ refused as a first read is refused. A validator is never a permission.
   an asset that is not theirs
 - **THEN** the request is refused as `assets/FR-005/S1` refuses it
 
+### Requirement: `assets/FR-011` — every generated image is kept as the tenant's asset, with what produced it
+
+Every image the platform generates or edits for a tenant SHALL be stored as an
+asset of the project it was made for, whatever asked for it: a designer, a
+coder, or a person in Studio. An image that was generated and then not used
+SHALL still be kept. Nothing generated SHALL exist only in an agent's workspace
+or a response.
+
+A generated asset's provenance SHALL be `generated`, set by its own creating
+action (`assets/FR-003`). It SHALL record the prompt it was made from and the
+image model that made it. When it is an edit of another asset, it SHALL record
+that asset. These are the platform's record of the call and SHALL NOT be
+accepted from a caller as anything other than the request itself.
+
+What may be stored is still decided from the bytes (`assets/FR-002`). A
+provider reply whose bytes are not an accepted image SHALL be refused like any
+other file, and the caller told so.
+
+#### Scenario: an agent's unused generation is still in the project {#assets/FR-011/S1}
+
+- **WHEN** a designer generates three images and its design uses one
+- **THEN** the project's assets hold all three, each with provenance
+  `generated`, its prompt and its model
+
+#### Scenario: an edit names its source {#assets/FR-011/S2}
+
+- **WHEN** an image asset is edited by prompt
+- **THEN** a new asset is stored that names the edited asset as its source,
+  and the source asset is unchanged
+
+### Requirement: `assets/FR-012` — every completed design document is kept as an asset of its project
+
+When a design variant completes, the platform SHALL store its document as an
+asset of the variant's project, with provenance `generated`, naming the variant.
+A regeneration produces a new variant and therefore a new asset. Earlier ones
+are kept. A person's edits on the canvas (`design/FR-313`) do not create new
+assets. The asset holds the document as the designer produced it.
+
+The document's media type SHALL be HTML, set by the action that stores it,
+because the platform produced the bytes. It SHALL NOT be accepted from a caller.
+HTML SHALL NOT join the kinds a person may upload (`assets/FR-002`). It SHALL
+NOT be in the render-inline set (`assets/FR-008`). A design document asset is
+delivered as a file when its bytes are requested, and shown as a design only
+through the design frame.
+
+Failing to store the asset SHALL NOT fail the variant. The failure SHALL be
+logged against the variant, and the next completion pass SHALL retry it.
+
+#### Scenario: a design and its regeneration are both kept {#assets/FR-012/S1}
+
+- **WHEN** a design variant completes, and the builder regenerates it and that
+  variant completes
+- **THEN** the project holds two HTML assets, each naming its own variant
+
+#### Scenario: a design document is a file, not a page {#assets/FR-012/S2}
+
+- **WHEN** a design document asset's bytes are requested from the platform's
+  origin
+- **THEN** the response is an attachment that declares HTML, instructs the
+  reader not to sniff, and is not rendered
+
+### Requirement: `assets/FR-013` — the design frame reads a project asset only by a path the platform signed for the document it is showing
+
+The design frame's origin SHALL serve a project's asset only on a path that
+carries a signature the platform made over that asset and its tenant. The read
+SHALL be refused, unless all of the following hold:
+
+- the signature verifies;
+- the asset is stored;
+- the asset belongs to the tenant the frame's host names.
+
+The platform SHALL make these signatures only when it hands a document to the
+frame, and only for the assets that document references by the platform's
+asset path, or for an asset a person has just chosen to place on the canvas.
+The signature for the document that is shown SHALL be the only means script in
+the frame has to address an asset. Knowing an asset's id SHALL NOT be enough to
+read it.
+
+Removing an asset SHALL make its signed paths fail. The frame's other routes
+keep their rule: nothing on that origin reads a variant, a project or a user.
+
+#### Scenario: a generated image shows on the canvas {#assets/FR-013/S1}
+
+- **WHEN** a design whose document references a project asset by its platform
+  path is opened in Studio
+- **THEN** the frame loads the image from a signed frame path
+
+#### Scenario: an id alone reads nothing {#assets/FR-013/S2}
+
+- **WHEN** the frame origin is asked for a project asset by id with no
+  signature, or with a signature made for another asset
+- **THEN** the read is refused
+
+#### Scenario: another tenant's frame cannot use a leaked path {#assets/FR-013/S3}
+
+- **WHEN** a signed path minted for tenant A's asset is requested on a frame
+  host that names tenant B
+- **THEN** the read is refused
+
 ## Declared contract
 
 Generated from the Ash DSL. Never hand-edited — change the resource and run
@@ -303,17 +402,26 @@ _Generated by `mix openspec.ash.sync` from the Ash DSL. Do not edit._
 |---|---|---|---|---|
 | `byte_size` | `Integer` | yes | yes | -- |
 | `checksum` | `String` | yes | yes | -- |
+| `derived_from_id` | `UUID` | yes | yes | -- |
 | `filename` | `String` | no | yes | -- |
 | `id` | `UUID` | no | yes | _opaque (function)_ |
 | `inserted_at` | `UtcDatetimeUsec` | no | no | _opaque (function)_ |
 | `key` | `String` | no | yes | -- |
 | `media_type` | `String` | no | yes | -- |
+| `model_ref` | `String` | yes | yes | -- |
 | `origin` | `Atom` | no | yes | -- |
+| `poster_key` | `String` | yes | yes | -- |
 | `project_id` | `UUID` | no | yes | -- |
+| `prompt` | `String` | yes | yes | -- |
 | `state` | `Atom` | no | yes | `:reserved` |
 | `stored_at` | `UtcDatetimeUsec` | yes | yes | -- |
 | `tenant_id` | `UUID` | no | yes | -- |
 | `updated_at` | `UtcDatetimeUsec` | no | no | _opaque (function)_ |
+| `variant_id` | `UUID` | yes | yes | -- |
+
+#### Identities
+
+- `one_per_variant`: `variant_id`
 
 #### Relationships
 
@@ -329,6 +437,31 @@ _Generated by `mix openspec.ash.sync` from the Ash DSL. Do not edit._
   - change set_attribute(attribute: `:filename`, value: arg(filename))
   - change set_attribute(attribute: `:media_type`, value: arg(media_type))
   - change set_attribute(attribute: `:origin`, value: `:uploaded`)
+  - change set_attribute(attribute: `:state`, value: `:reserved`)
+  - change `Axonn.Assets.Changes.DeriveKey`
+- **`reserve_design`** (`create`)
+  - Records a completed design variant's document before its bytes are written (`assets/FR-012`). The platform produced the bytes, so the action sets the media type and the provenance; neither is accepted. 
+  - arg `filename`: `String`, nullable no
+  - arg `variant_id`: `UUID`, nullable no
+  - change set_attribute(attribute: `:variant_id`, value: arg(variant_id))
+  - change set_attribute(attribute: `:filename`, value: arg(filename))
+  - change set_attribute(attribute: `:media_type`, value: `"text/html"`)
+  - change set_attribute(attribute: `:origin`, value: `:generated`)
+  - change set_attribute(attribute: `:state`, value: `:reserved`)
+  - change `Axonn.Assets.Changes.DeriveKey`
+- **`reserve_generated`** (`create`)
+  - Records an image the platform generated, before its bytes are written, with the prompt, the model and the asset it was made from (`assets/FR-011`). The provenance is set here rather than accepted (`assets/FR-003`). 
+  - arg `derived_from_id`: `UUID`, nullable yes
+  - arg `filename`: `String`, nullable no
+  - arg `media_type`: `String`, nullable no
+  - arg `model_ref`: `String`, nullable no
+  - arg `prompt`: `String`, nullable no
+  - change set_attribute(attribute: `:filename`, value: arg(filename))
+  - change set_attribute(attribute: `:media_type`, value: arg(media_type))
+  - change set_attribute(attribute: `:prompt`, value: arg(prompt))
+  - change set_attribute(attribute: `:model_ref`, value: arg(model_ref))
+  - change set_attribute(attribute: `:derived_from_id`, value: arg(derived_from_id))
+  - change set_attribute(attribute: `:origin`, value: `:generated`)
   - change set_attribute(attribute: `:state`, value: `:reserved`)
   - change `Axonn.Assets.Changes.DeriveKey`
 - **`reserve_referenced`** (`create`)
@@ -347,12 +480,27 @@ _Generated by `mix openspec.ash.sync` from the Ash DSL. Do not edit._
   - arg `project_id`: `UUID`, nullable no
   - filter `(project_id == {:_arg, :project_id}) and (state == :stored)`
   - prepare build(options: `[sort: [inserted_at: :asc]]`)
+- **`for_variant`** (`read`)
+  - The asset holding one design variant's document, in any state.
+  - arg `variant_id`: `UUID`, nullable no
+  - filter `variant_id == {:_arg, :variant_id}`
+- **`library`** (`read`)
+  - The open project's stored assets as the library shows them (`studio/FR-326`): newest first, narrowed to one kind and to a search over filenames and generation prompts, a page at a time. 
+  - arg `kind`: `Atom`, nullable no
+  - arg `project_id`: `UUID`, nullable no
+  - arg `q`: `String`, nullable yes
+  - filter `(project_id == {:_arg, :project_id}) and (state == :stored)`
+  - prepare `Axonn.Assets.Preparations.Library`
+  - prepare build(options: `[sort: [inserted_at: :desc, id: :desc]]`)
 - **`linked_from_template`** (`read`)
   - One stored asset by id, for any tenant, when a published or retired template links it (`assets/FR-009`, D6). A draft's links authorise only the house tenant's own read, so its Studio frame shows the draft's images (`assets/FR-009/S3`); a capture that was never saved has none, so its assets stay the house tenant's alone (`assets/FR-009/S2`).  ⚠️ The tenant filter is bypassed on purpose: the asset is the house tenant's and the reader is not. The link, not the tenant, is the authorisation, and it is the filter here rather than a check beside it. 
   - arg `id`: `UUID`, nullable no
   - filter `(id == {:_arg, :id}) and (state == :stored) and (exists(template_links, is_nil(template_id) or (template.state in [:published, :retired])) or ((tenant_id == {:_context, :tenant_id}) and exists(template_links, true)))`
 - **`read`** (`read`, primary)
   - Every asset the caller's tenant can see, complete or not.
+- **`record_poster`** (`update`) -- **escape hatch:** 1 inline change/validation
+  - Notes that a design document's poster is stored beside its bytes, under a key derived from the asset's own (`studio/FR-326`). 
+  - change function(fun: _opaque (function)_)
 - **`store`** (`update`)
   - The second half of the two-phase write: the bytes landed, and this is what landed. Moves the row to `:stored`, at which point `:for_project` will return it (`assets/FR-004`). 
   - arg `byte_size`: `Integer`, nullable no

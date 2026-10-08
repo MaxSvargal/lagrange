@@ -36,6 +36,15 @@ export function createDomHost(adapter) {
     setStyle(el, property, value) {
       if (value === "" || value == null) { el.style.removeProperty(property) } else { el.style.setProperty(property, value) }
       if (el.getAttribute("style") === "") { el.removeAttribute("style") }
+    },
+    attribute: (el, name) => el.getAttribute(name),
+    create(parent, tag, attributes) {
+      const el = parent.ownerDocument.createElement(tag)
+      for (const [name, value] of Object.entries(attributes)) { el.setAttribute(name, value) }
+      return el
+    },
+    setAttribute(el, name, value) {
+      if (value == null) { el.removeAttribute(name) } else { el.setAttribute(name, value) }
     }
   }
 }
