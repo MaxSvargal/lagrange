@@ -106,3 +106,38 @@ test("an element whose inline parts carry attributes refuses text editing", () =
   const { editor, doc } = editorOver(["p", { id: "p" }, "Only ", ["span", { class: "text-red-600" }, "$9"]])
   assert.equal(editor.editText(doc.body.firstElementChild), false)
 })
+
+const press = (doc, target, shiftKey = false) =>
+  doc.defaultView.fire("pointerdown", {
+    type: "pointerdown",
+    target,
+    button: 0,
+    shiftKey,
+    composedPath: () => [target],
+    preventDefault() {},
+    stopImmediatePropagation() {}
+  })
+
+test("shift adds elements to the selection and takes them out again", () => {
+  const members = []
+  const { doc, editor, find } = editorOver(
+    ["div", {}, ["p", { id: "a" }, "a"], ["p", { id: "b" }, "b"], ["p", { id: "c" }, "c"]],
+    { selected: (_el, all) => members.push((all || []).map((el) => el.getAttribute("id"))) }
+  )
+  press(doc, find("a"))
+  press(doc, find("b"), true)
+  press(doc, find("c"), true)
+  assert.deepEqual(editor.selection().map((el) => el.getAttribute("id")), ["a", "b", "c"])
+  assert.equal(editor.selected(), find("c"))
+  press(doc, find("a"), true)
+  assert.deepEqual(members.at(-1), ["b", "c"])
+  press(doc, find("b"))
+  assert.deepEqual(members.at(-1), ["b"])
+})
+
+test("shift never holds an element beside its own ancestor", () => {
+  const { doc, editor, find } = editorOver(["div", { id: "outer" }, ["p", { id: "inner" }, "x"]])
+  press(doc, find("outer"))
+  press(doc, find("inner"), true)
+  assert.deepEqual(editor.selection().map((el) => el.getAttribute("id")), ["inner"])
+})
