@@ -212,6 +212,13 @@ defmodule AxonnKit.Subscriptions.Sources do
           def subscribers(_actor), do: []
 
           defp seats(subscriber), do: max(length(MyApp.Accounts.Teams.members(subscriber)), 1)
+
+          defp email(subscriber) do
+            case Enum.find(MyApp.Accounts.Teams.members(subscriber), &(&1.role == "owner")) do
+              %{user: %{email: email}} -> to_string(email)
+              _none -> nil
+            end
+          end
         '''
       else
         ~S'''
@@ -228,6 +235,13 @@ defmodule AxonnKit.Subscriptions.Sources do
           def subscribers(_actor), do: []
 
           defp seats(_subscriber), do: 1
+
+          defp email(subscriber) do
+            case Ash.get(MyApp.Accounts.User, subscriber, authorize?: false) do
+              {:ok, %{email: email}} -> to_string(email)
+              _none -> nil
+            end
+          end
         '''
       end
 
@@ -840,7 +854,8 @@ defmodule AxonnKit.Subscriptions.Sources do
           amount: charge.amount,
           currency: charge.currency,
           ref: charge.ref,
-          description: Plans.title(plan) <> " plan"
+          description: Plans.title(plan) <> " plan",
+          email: email(charge.subscriber_id)
         }
       end
 

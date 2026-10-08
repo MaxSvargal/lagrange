@@ -218,6 +218,33 @@ defmodule AxonnPayments.Providers.YooKassaTest do
       assert body["metadata"] == %{"order_id" => "charge-1"}
     end
 
+    @tag :capture_log
+    test "with a VAT code a charge carries a one-line receipt to the subscriber" do
+      Application.put_env(:axonn_payments, :yookassa, shop_id: "524301", secret_key: "test_secret", vat_code: "4")
+      charge = %{amount: 99_000, currency: "RUB", description: "Pro plan", reference: "charge-1", email: "payer@example.com"}
+
+      assert YooKassa.charge("pm-1", charge, "sub-1-2") == {:ok, "pay-2"}
+      assert_received {:yookassa, "POST", "/v3/payments", body, "sub-1-2", _auth}
+
+      assert body["receipt"] == %{
+               "customer" => %{"email" => "payer@example.com"},
+               "items" => [
+                 %{
+                   "description" => "Pro plan",
+                   "quantity" => "1.00",
+                   "amount" => %{"value" => "990.00", "currency" => "RUB"},
+                   "vat_code" => 4,
+                   "payment_subject" => "commodity",
+                   "payment_mode" => "full_payment"
+                 }
+               ]
+             }
+
+      assert YooKassa.charge("pm-1", Map.delete(charge, :email), "sub-1-3") == {:ok, "pay-2"}
+      assert_received {:yookassa, "POST", "/v3/payments", body, "sub-1-3", _auth}
+      refute Map.has_key?(body, "receipt")
+    end
+
     test "a refused charge is declined with its reason and one needing the customer says where" do
       charge = %{amount: 99_000, currency: "RUB", description: "Pro"}
       assert YooKassa.charge("pm-refused", charge, "a") == {:declined, "insufficient_funds"}

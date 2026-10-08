@@ -134,7 +134,8 @@ defmodule AxonnPayments.Providers.YooKassa do
 
   @doc """
   Charges the saved payment method `method` without the customer, once per
-  `key`. A payment YooKassa cancels is declined with its reason; one that
+  `key`, with a one-line receipt to the charge's `email` when receipts are
+  on. A payment YooKassa cancels is declined with its reason; one that
   needs the customer answers its confirmation page.
   """
   @impl true
@@ -146,6 +147,12 @@ defmodule AxonnPayments.Providers.YooKassa do
       description: String.slice(Map.get(charge, :description) || "Subscription", 0, 128),
       metadata: %{order_id: to_string(Map.get(charge, :reference))}
     }
+
+    body =
+      case receipt(charge_order(charge)) do
+        nil -> body
+        receipt -> Map.put(body, :receipt, receipt)
+      end
 
     with {:ok, req} <- request(),
          {:ok, payment} <- answer(Req.post(req, url: "/v3/payments", json: body, headers: key(key))) do
@@ -224,6 +231,15 @@ defmodule AxonnPayments.Providers.YooKassa do
             end)
         }
     end
+  end
+
+  defp charge_order(charge) do
+    %{
+      id: to_string(Map.get(charge, :reference)),
+      currency: charge.currency,
+      email: Map.get(charge, :email),
+      lines: [%{name: Map.get(charge, :description) || "Subscription", unit_cents: charge.amount, quantity: 1}]
+    }
   end
 
   defp vat_code do

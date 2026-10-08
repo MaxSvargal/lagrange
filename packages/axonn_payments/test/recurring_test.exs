@@ -161,6 +161,12 @@ defmodule AxonnPayments.RecurringTest do
       assert length(Fake.charges()) == 1
     end
 
+    test "the subscriber's email reaches the provider, for its receipt" do
+      provider = __MODULE__.Asking
+      assert {:declined, _charge, "asked"} = Renewal.step(provider, Map.put(charge("m"), :email, "payer@example.com"), recorder())
+      assert_received {:charged, %{email: "payer@example.com", amount: 900}}
+    end
+
     test "without a payment method nothing is charged" do
       assert {:declined, _charge, "no payment method"} = Renewal.step(Fake, charge(nil), recorder())
       assert Fake.charges() == []
@@ -181,6 +187,13 @@ defmodule AxonnPayments.RecurringTest do
       assert Renewal.key("s", start, 1) != Renewal.key("s", start, 2)
       assert Renewal.key("s", start, 1) != Renewal.key("s", at("2026-03-01T00:00:00Z"), 1)
       assert Renewal.key("s", start, 1) == Renewal.key("s", start, 1)
+    end
+  end
+
+  defmodule Asking do
+    def charge(_method, request, _key) do
+      send(self(), {:charged, request})
+      {:declined, "asked"}
     end
   end
 end
