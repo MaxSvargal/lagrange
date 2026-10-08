@@ -258,8 +258,15 @@ defmodule AxonnKit.Operations.Scoped do
 
       defp outcome(:ok), do: :ok
       defp outcome({:ok, _record}), do: :ok
-      defp outcome({:error, %Ash.Error.Forbidden{}}), do: {:refused, [@not_allowed]}
+      defp outcome({:error, %Ash.Error.Forbidden{errors: errors}}), do: {:refused, explained(errors)}
       defp outcome({:error, error}), do: {:refused, messages(error)}
+
+      defp explained(errors) do
+        case for(%{explain: said} when is_binary(said) <- List.wrap(errors), do: said) do
+          [] -> [@not_allowed]
+          said -> Enum.uniq(said)
+        end
+      end
 
       defp messages(%{errors: errors} = error) when is_list(errors) and errors != [] do
         Logger.warning("operation refused: " <> Exception.message(error))

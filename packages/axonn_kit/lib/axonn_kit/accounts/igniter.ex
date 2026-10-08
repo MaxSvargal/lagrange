@@ -2,11 +2,15 @@ if Code.ensure_loaded?(Igniter) do
   defmodule AxonnKit.Accounts.Igniter do
     @moduledoc "Applies `AxonnKit.Accounts` to an existing application's files (`design/FR-336`)."
 
-    @files ["mix.exs", ".formatter.exs", ".axonn/plan.json", "AGENTS.md"]
-    @globs ["config/*.exs", "lib/**/*.{ex,heex}", "priv/repo/seeds/*.exs"]
+    @files ["mix.exs", ".formatter.exs", ".axonn/plan.json", "AGENTS.md", "test/test_helper.exs"]
+    @globs ["config/*.exs", "lib/**/*.{ex,heex}", "priv/repo/seeds/*.exs", "test/*_web/operations/*_test.exs"]
 
-    @doc "`igniter`, wired for its plan with `items` added."
-    def wire(igniter, items) do
+    @doc """
+    `igniter`, wired for its plan with `items` added and then by `extra`,
+    another item's `wire(files, app, plan)`. With `extra` the migrations are
+    left to `mix ash.codegen`, run once its dependencies are fetched.
+    """
+    def wire(igniter, items, extra \\ nil) do
       app = to_string(AxonnKit.app(igniter))
 
       igniter =
@@ -24,8 +28,11 @@ if Code.ensure_loaded?(Igniter) do
           _none -> AxonnKit.Plan.new(%{})
         end
 
+      plan = %{plan | items: Enum.uniq(plan.items ++ items)}
+
       files
-      |> AxonnKit.Accounts.wire(app, %{plan | items: Enum.uniq(plan.items ++ items)})
+      |> AxonnKit.Accounts.wire(app, plan)
+      |> then(&if(extra, do: extra.(&1, app, plan), else: &1))
       |> Enum.reduce(igniter, fn {path, content}, igniter ->
         case Map.fetch(files, path) do
           {:ok, ^content} -> igniter
@@ -33,7 +40,11 @@ if Code.ensure_loaded?(Igniter) do
           :error -> Igniter.create_new_file(igniter, path, content, on_exists: :skip)
         end
       end)
-      |> AxonnKit.codegen(List.last(items))
+      |> then(fn igniter ->
+        if extra,
+          do: Igniter.add_notice(igniter, "Run `mix deps.get` and `mix ash.codegen #{List.last(items)}` to add its tables."),
+          else: AxonnKit.codegen(igniter, List.last(items))
+      end)
     end
   end
 end

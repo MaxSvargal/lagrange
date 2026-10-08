@@ -57,7 +57,10 @@ defmodule AxonnPayments.Providers.YooKassa do
   def refused_status, do: 200
 
   @impl true
-  def start(order, return_url, key) do
+  def start(order, return_url, key), do: start(order, return_url, key, [])
+
+  @impl true
+  def start(order, return_url, key, opts) do
     body = %{
       amount: amount(order.total_cents, order.currency),
       capture: true,
@@ -71,6 +74,8 @@ defmodule AxonnPayments.Providers.YooKassa do
         nil -> body
         receipt -> Map.put(body, :receipt, receipt)
       end
+
+    body = if opts[:save_method], do: Map.put(body, :save_payment_method, true), else: body
 
     with {:ok, req} <- request(),
          {:ok, payment} <-
@@ -117,7 +122,46 @@ defmodule AxonnPayments.Providers.YooKassa do
          amount: cents(get_in(payment, ["amount", "value"]), currency),
          currency: currency && Money.normalize(currency),
          order_id: get_in(payment, ["metadata", "order_id"])
-       }}
+       }
+       |> saved(payment)}
+    end
+  end
+
+  defp saved(fetched, %{"payment_method" => %{"saved" => true, "id" => method}}) when is_binary(method),
+    do: Map.put(fetched, :method, method)
+
+  defp saved(fetched, _payment), do: fetched
+
+  @doc """
+  Charges the saved payment method `method` without the customer, once per
+  `key`. A payment YooKassa cancels is declined with its reason; one that
+  needs the customer answers its confirmation page.
+  """
+  @impl true
+  def charge(method, %{amount: cents, currency: currency} = charge, key) do
+    body = %{
+      amount: amount(cents, currency),
+      capture: true,
+      payment_method_id: method,
+      description: String.slice(Map.get(charge, :description) || "Subscription", 0, 128),
+      metadata: %{order_id: to_string(Map.get(charge, :reference))}
+    }
+
+    with {:ok, req} <- request(),
+         {:ok, payment} <- answer(Req.post(req, url: "/v3/payments", json: body, headers: key(key))) do
+      case payment do
+        %{"status" => "canceled"} = payment ->
+          {:declined, get_in(payment, ["cancellation_details", "reason"]) || "declined"}
+
+        %{"id" => ref, "confirmation" => %{"confirmation_url" => url}} ->
+          {:requires_action, ref, url}
+
+        %{"id" => ref} ->
+          {:ok, ref}
+
+        other ->
+          {:error, {:yookassa, :no_payment, other}}
+      end
     end
   end
 

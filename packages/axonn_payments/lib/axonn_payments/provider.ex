@@ -28,9 +28,16 @@ defmodule AxonnPayments.Provider do
           required(:status) => status(),
           required(:amount) => integer() | nil,
           required(:currency) => String.t() | nil,
-          optional(:order_id) => String.t() | nil
+          optional(:order_id) => String.t() | nil,
+          optional(:method) => String.t() | nil
         }
   @type money :: %{amount: pos_integer(), currency: String.t()}
+  @type charge :: %{
+          required(:amount) => pos_integer(),
+          required(:currency) => String.t(),
+          required(:description) => String.t(),
+          optional(:reference) => String.t()
+        }
 
   @callback id() :: String.t()
   @callback name() :: String.t()
@@ -53,6 +60,29 @@ defmodule AxonnPayments.Provider do
               {:ok, :pending | :succeeded | :canceled} | {:error, term()}
   @callback secrets() :: [String.t()]
   @callback hosts() :: [String.t()]
+  @callback start(order(), return_url :: String.t(), key :: String.t(), [{:save_method, boolean()}]) ::
+              {:ok, %{ref: String.t(), redirect: String.t()}} | {:error, term()}
+  @callback charge(method :: String.t(), charge(), key :: String.t()) ::
+              {:ok, String.t()}
+              | {:requires_action, String.t() | nil, String.t() | nil}
+              | {:declined, String.t()}
+              | {:error, term()}
+
+  @optional_callbacks start: 4, charge: 3
+
+  @doc """
+  Whether `provider` saves a payment method at a first payment and charges
+  it later (design D2): `start/4` and `charge/3`.
+  """
+  @spec recurring?(module()) :: boolean()
+  def recurring?(provider) do
+    Code.ensure_loaded?(provider) and function_exported?(provider, :charge, 3) and
+      function_exported?(provider, :start, 4)
+  end
+
+  @doc "The providers a subscription in `currency` offers: those `offered/1` names that recur."
+  @spec recurring(String.t()) :: [module()]
+  def recurring(currency), do: Enum.filter(offered(currency), &recurring?/1)
 
   @real [AxonnPayments.Providers.Stripe, AxonnPayments.Providers.YooKassa]
   @fakes [AxonnPayments.Providers.Fake]

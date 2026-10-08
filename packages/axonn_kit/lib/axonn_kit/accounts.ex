@@ -25,6 +25,7 @@ defmodule AxonnKit.Accounts do
       |> replace_all(app)
       |> without_scoped_seeds(app, plan)
       |> gated(app, plan, organizations?)
+      |> AxonnKit.Entitlements.wire(app, plan)
     else
       files
     end
@@ -160,19 +161,20 @@ defmodule AxonnKit.Accounts do
         else: []
   end
 
-  defp spelled({:insert, path, present, pattern, replacement}, spell),
+  @doc "An edit for `my_app`, spelled by `spell` for the application."
+  def spelled({:insert, path, present, pattern, replacement}, spell),
     do: {:insert, spell.(path), spelled(present, spell), spelled(pattern, spell), spelled(replacement, spell)}
 
-  defp spelled({:create, path, contents}, spell), do: {:create, spell.(path), spell.(contents)}
+  def spelled({:create, path, contents}, spell), do: {:create, spell.(path), spell.(contents)}
 
-  defp spelled({:append, path, present, addition}, spell),
+  def spelled({:append, path, present, addition}, spell),
     do: {:append, spell.(path), spell.(present), spell.(addition)}
 
-  defp spelled(%Regex{} = regex, spell),
+  def spelled(%Regex{} = regex, spell),
     do: Regex.compile!(spell.(Regex.source(regex)), Regex.opts(regex))
 
-  defp spelled(fun, spell) when is_function(fun, 1), do: &spell.(fun.(&1))
-  defp spelled(text, spell) when is_binary(text), do: spell.(text)
+  def spelled(fun, spell) when is_function(fun, 1), do: &spell.(fun.(&1))
+  def spelled(text, spell) when is_binary(text), do: spell.(text)
 
   defp replace_all(files, app) do
     path = "lib/#{app}_web/controllers/page_controller.ex"

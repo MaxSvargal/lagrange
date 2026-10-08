@@ -16,6 +16,7 @@ defmodule AxonnPayments.Providers.StripeTest do
 
   setup do
     Fake.reset()
+    Application.put_env(:axonn_payments, :req_options, plug: AxonnPayments.Fake)
     Application.put_env(:axonn_payments, :secret_key, "sk_test_providers")
     Application.put_env(:axonn_payments, :webhook_secret, "whsec_test_providers")
 
@@ -83,6 +84,59 @@ defmodule AxonnPayments.Providers.StripeTest do
     {:ok, %{ref: ref}} = Stripe.start(@order, "https://shop.test/r", "k")
     assert {:error, _reason} = Stripe.refund(ref, %{amount: 500, currency: "USD"}, "r")
     assert Fake.refunds() == []
+  end
+
+  describe "recurring (design/FR-340)" do
+    setup do
+      {:ok, %{ref: ref}} = Stripe.start(@order, "https://shop.test/r", "first", save_method: true)
+      assert [%{"customer_creation" => "always"}] = Fake.sessions()
+      Fake.pay(ref)
+      %{ref: ref}
+    end
+
+    test "a first payment saves the customer's card", %{ref: ref} do
+      assert {:ok, %{status: :succeeded, method: "cus_" <> _ = method}} = Stripe.payment(ref)
+      assert [_customer, "pm_" <> _] = String.split(method, "/")
+    end
+
+    test "a saved card is charged off-session once per key", %{ref: ref} do
+      {:ok, %{method: method}} = Stripe.payment(ref)
+      charge = %{amount: 900, currency: "USD", description: "Pro", reference: "charge-1"}
+
+      assert {:ok, "pi_" <> _ = intent} = Stripe.charge(method, charge, "sub-1-1")
+      assert {:ok, ^intent} = Stripe.charge(method, charge, "sub-1-1")
+
+      assert {:ok, %{status: :succeeded, amount: 900, currency: "USD", order_id: "charge-1"}} =
+               Stripe.payment(intent)
+
+      assert length(Fake.intents()) == 2
+    end
+
+    test "a refused card is declined and one the bank holds needs the customer", %{ref: ref} do
+      {:ok, %{method: method}} = Stripe.payment(ref)
+      charge = %{amount: 900, currency: "USD", description: "Pro"}
+
+      Fake.decline_next("card_declined")
+      assert Stripe.charge(method, charge, "a") == {:declined, "card_declined"}
+      assert Stripe.charge(method, charge, "a") == {:declined, "card_declined"}
+
+      Fake.decline_next("authentication_required")
+      assert {:requires_action, "pi_" <> _, nil} = Stripe.charge(method, charge, "b")
+    end
+
+    test "an unknown card is never charged" do
+      charge = %{amount: 900, currency: "USD", description: "Pro"}
+      assert {:declined, _reason} = Stripe.charge("pm_alone", charge, "c")
+      assert {:declined, "resource_missing"} = Stripe.charge("cus_x/pm_x", charge, "d")
+      assert [%{"setup_future_usage" => "off_session"}] = Fake.intents()
+    end
+  end
+
+  test "a payment without saving keeps no card" do
+    {:ok, %{ref: ref}} = Stripe.start(@order, "https://shop.test/r", "k")
+    Fake.pay(ref)
+    assert {:ok, payment} = Stripe.payment(ref)
+    refute Map.has_key?(payment, :method)
   end
 
   test "without a key it is not configured" do
