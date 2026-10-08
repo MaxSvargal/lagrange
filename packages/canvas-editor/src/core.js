@@ -7,7 +7,7 @@ import * as ops from "./ops.js"
 import { read } from "./segments.js"
 import { createDrag } from "./gestures/drag.js"
 import { createResize } from "./gestures/resize.js"
-import { createText, bearsText } from "./gestures/text.js"
+import { createText, bearsText, mixed, inline } from "./gestures/text.js"
 
 const BLOCKED = ["mousedown", "mouseup", "click", "auxclick", "dblclick", "contextmenu", "touchstart", "touchend", "submit"]
 
@@ -40,6 +40,12 @@ export function createEditor({ document: doc, adapter }) {
     if (answer === true || answer == null) { return true }
     overlay.notice(answer.instruction || String(answer))
     return false
+  }
+
+  const quiet = (check, el) => {
+    if (typeof check !== "function") { return true }
+    const answer = check(el)
+    return answer === true || answer == null
   }
 
   const label = (el) => (adapter.label ? adapter.label(el) : el.localName)
@@ -77,6 +83,17 @@ export function createEditor({ document: doc, adapter }) {
     if (hovered && (!hovered.isConnected || hovered === selected)) { hovered = hovered.isConnected ? hovered : null }
     const showHover = hovered && hovered !== selected && !drag.active() && !resize.active()
     overlay.hover(showHover ? rectOf(hovered) : null, showHover ? label(hovered) : null, showHover ? adapter.address(hovered) : null)
+    overlay.toolbar(selected && group.length === 0 && !drag.active() && !resize.active() ? {
+      rect: rectOf(selected),
+      label: label(selected),
+      editing: text.active(),
+      can: {
+        text: textBearing(selected) && quiet(adapter.canEditText, selected),
+        parent: Boolean(parentOf(selected)) && editable(parentOf(selected)),
+        duplicate: selected !== doc.body && quiet(adapter.canMove, selected),
+        remove: selected !== doc.body && quiet(adapter.canRemove, selected)
+      }
+    } : null)
     overlay.select(selected ? rectOf(selected) : null, selected ? label(selected) : null, selectedAddress,
       { resizable: Boolean(selected) && group.length === 0 && selected !== doc.body && !text.active() })
     overlay.group(group.map(rectOf))
@@ -137,6 +154,15 @@ export function createEditor({ document: doc, adapter }) {
   const previousOf = (el) => el.previousElementSibling
 
   const textBearing = (el) => el !== doc.body && bearsText(el)
+
+  // The sentence an element sits in: a press on a styled word means the
+  // heading around it.
+  const sentence = (el) => {
+    let at = el
+    while (at && inline(at) && at.parentElement && editable(at.parentElement) &&
+      textBearing(at.parentElement) && mixed(at.parentElement)) { at = at.parentElement }
+    return at
+  }
 
   // ── performing ops ─────────────────────────────────────────────────────────
 
@@ -278,7 +304,7 @@ export function createEditor({ document: doc, adapter }) {
     doc,
     overlay,
     segments: (el) => (adapter.segments ? adapter.segments(el) : read(el.childNodes)),
-    ask: (prompt) => (typeof view.prompt === "function" ? view.prompt(prompt, "https://") : ""),
+    ask: (_prompt, done) => overlay.link(done),
     onCommit: (el, after, before) => {
       perform(ops.content(adapter.address(el), after), { before: { segments: before }, applied: true, element: el })
     },
@@ -300,6 +326,27 @@ export function createEditor({ document: doc, adapter }) {
     schedule()
     return true
   }
+
+  // A format chosen with no text selected applies to all of the element's text.
+  const formatWhole = (mark) => {
+    if (!editText(selected)) { return }
+    text.selectAll()
+    text.format(mark, () => text.commit())
+  }
+
+  const act = (name) => {
+    if (!selected) { return }
+    switch (name) {
+      case "edit": editText(selected); return
+      case "done": text.commit(); return
+      case "parent": walk(parentOf); return
+      case "duplicate": duplicateSelected(); return
+      case "remove": removeSelected(); return
+      default: if (text.active()) { text.format(name) } else { formatWhole(name) }
+    }
+  }
+
+  overlay.onAction(act)
 
   // ── listeners ──────────────────────────────────────────────────────────────
 
@@ -337,7 +384,7 @@ export function createEditor({ document: doc, adapter }) {
     let el = target
     while (el && !editable(el)) { el = el.parentElement }
     if (!el) { return }
-    if (event.type === "dblclick") { editText(el) }
+    if (event.type === "dblclick") { editText(sentence(el)) }
     // A click no pointer made (keyboard activation, assistive technology).
     if (event.type === "click" && event.detail === 0 && el !== selected) { select(el) }
   }
@@ -383,7 +430,7 @@ export function createEditor({ document: doc, adapter }) {
     switch (key) {
       case "Enter":
         handled()
-        if (event.shiftKey) { walk(parentOf) } else if (selected.firstElementChild && Array.from(selected.children).some(editable)) { walk(firstChild) } else { editText(selected) }
+        if (event.shiftKey) { walk(parentOf) } else if (textBearing(selected) || !Array.from(selected.children).some(editable)) { editText(selected) } else { walk(firstChild) }
         return
       case "Tab":
         handled()

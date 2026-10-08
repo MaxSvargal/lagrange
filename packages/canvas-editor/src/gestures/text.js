@@ -7,30 +7,37 @@ import * as units from "../units.js"
 const KEYS = { b: "strong", i: "em", u: "u", e: "code", k: "a" }
 
 export const FORMATS = [
-  ["strong", "B"], ["em", "I"], ["u", "U"], ["s", "S"], ["code", "</>"], ["a", "Link"], ["clear", "Clear"]
+  ["strong", "Bold"], ["em", "Italic"], ["u", "Underline"], ["s", "Strikethrough"], ["code", "Code"], ["a", "Link"], ["clear", "Clear formatting"]
 ]
 
 const LEAVES = new Set(["img", "input", "textarea", "select", "video", "audio", "iframe", "canvas", "svg", "br", "hr", "embed", "object", "picture", "script", "style", "template"])
-const INLINE = new Set(["strong", "em", "b", "i", "u", "s", "code", "a", "br", "span", "small", "mark", "sup", "sub"])
+const INLINE = new Set([
+  "strong", "em", "b", "i", "u", "s", "strike", "del", "ins", "code", "kbd", "samp", "var", "a", "br", "span", "small",
+  "mark", "sup", "sub", "abbr", "cite", "q", "dfn", "time", "data", "bdi", "bdo", "label", "font"
+])
 
 const locked = (el) => el.hasAttribute("data-locked")
 
 const flattens = (el) =>
   Array.from(el.children).every((child) => locked(child) ||
-    (INLINE.has(child.localName) && Array.from(child.attributes).every((a) => a.name === "href") && flattens(child)))
+    (INLINE.has(child.localName) && flattens(child)))
 
 // Whether `el` holds text that editing can rebuild without losing any markup:
-// its inline children are formats or locked parts, and carry no attributes
-// beyond a link's address.
+// every element inside it is an inline one (kept whole, attributes and all)
+// or a locked part.
 export const bearsText = (el) =>
-  !LEAVES.has(el.localName) &&
-  Array.from(el.childNodes).some((n) => n.nodeType === 3 && n.data.trim() !== "") &&
-  flattens(el)
+  !LEAVES.has(el.localName) && (el.textContent || "").trim() !== "" && flattens(el)
+
+// Whether `el` has text of its own beside its inline children, so a press on
+// one of them means the sentence they sit in.
+export const mixed = (el) =>
+  Array.from(el.childNodes).some((n) => n.nodeType === 3 && n.data.trim() !== "") && el.children.length > 0
+
+export const inline = (el) => INLINE.has(el.localName)
 
 const length = (node) => (node.nodeType === 3 ? node.data.length : 1)
 
 export function createText({ doc, overlay, segments, onCommit, onEnd, ask }) {
-  overlay.onFormat((mark) => { if (session) { format(mark) } })
   const view = doc.defaultView
   let session = null
 
@@ -127,24 +134,32 @@ export function createText({ doc, overlay, segments, onCommit, onEnd, ask }) {
     render(units.insert(current, start, end, []), start)
   }
 
-  const format = (mark) => {
+  // `ask(prompt, done)` answers with a link address, or null to back out.
+  const format = (mark, after) => {
     const sel = range()
-    if (!sel || sel.start === sel.end) { return }
+    const finish = () => { if (after) { after() } }
+    if (!sel || sel.start === sel.end) { finish(); return }
     const current = model()
-    if (mark === "clear") { render(units.clear(current, sel.start, sel.end), sel.start, sel.end); return }
-    let href
+    if (mark === "clear") { render(units.clear(current, sel.start, sel.end), sel.start, sel.end); finish(); return }
     if (mark === "a" && !current.slice(sel.start, sel.end).every((u) => u.ch === undefined || u.marks.includes("a"))) {
-      href = ask ? ask("Link address") : ""
-      if (href === null || href === undefined) { return }
+      if (!ask) { finish(); return }
+      ask("Link address", (href) => {
+        if (!session) { return }
+        session.el.focus()
+        if (href) { render(units.toggle(model(), sel.start, sel.end, "a", href), sel.start, sel.end) } else { place(sel.start, sel.end) }
+        finish()
+      })
+      return
     }
-    render(units.toggle(current, sel.start, sel.end, mark, href), sel.start, sel.end)
+    render(units.toggle(current, sel.start, sel.end, mark), sel.start, sel.end)
+    finish()
   }
 
   const pasted = (data) => {
     const html = data && data.getData("text/html")
     if (html) {
       const parsed = new view.DOMParser().parseFromString(html, "text/html")
-      return units.fromSegments(read(parsed.body.childNodes))
+      return units.fromSegments(read(parsed.body.childNodes, [], null, [], { wraps: false }))
     }
     const plain = (data && data.getData("text/plain")) || ""
     return units.typed(plain.replace(/\r\n?/g, "\n"), { marks: [], href: undefined })
@@ -290,7 +305,8 @@ export function createText({ doc, overlay, segments, onCommit, onEnd, ask }) {
   return {
     active: () => Boolean(session),
     element: () => (session ? session.el : null),
-    format: (mark) => { if (session) { format(mark) } },
+    format: (mark, after) => { if (session) { format(mark, after) } },
+    selectAll: () => { if (session) { place(0, measure(session.el)); bar() } },
 
     start(el) {
       if (session) { commit() }

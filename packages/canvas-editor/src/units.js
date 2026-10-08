@@ -1,6 +1,6 @@
 // Inline content as one unit per character, line break or locked part, so
 // every edit is an array splice and the markup is rebuilt from the result.
-import { normalize } from "./segments.js"
+import { normalize, isWrap } from "./segments.js"
 
 export function fromSegments(segments) {
   const units = []
@@ -28,7 +28,7 @@ export function toSegments(units) {
 }
 
 const ORDER = ["a", "strong", "em", "u", "s", "code"]
-const sorted = (marks) => ORDER.filter((m) => marks.includes(m))
+const sorted = (marks) => [...marks.filter(isWrap), ...ORDER.filter((m) => marks.includes(m))]
 
 // Adds `mark` over [start, end) unless every character there carries it,
 // in which case it is removed.
@@ -44,7 +44,7 @@ export function toggle(units, start, end, mark, href) {
 }
 
 export function clear(units, start, end) {
-  return units.map((u, i) => (i >= start && i < end && u.ch !== undefined ? { ch: u.ch, marks: [] } : u))
+  return units.map((u, i) => (i >= start && i < end && u.ch !== undefined ? { ch: u.ch, marks: u.marks.filter(isWrap) } : u))
 }
 
 export function insert(units, start, end, inserted) {

@@ -6,7 +6,7 @@ import { createEditor } from "../src/core.js"
 import * as ops from "../src/ops.js"
 import { read } from "../src/segments.js"
 
-const overlay = { host: {}, onFormat() {}, formats() {}, state() {} }
+const overlay = { host: {}, link() {}, formats() {}, state() {} }
 
 const editing = (tree) => {
   const doc = createDocument()
@@ -45,12 +45,23 @@ test("committing a typed change writes and records it", () => {
   assert.equal(markup(el), "<p>!Hi</p>")
 })
 
-test("text whose inline parts carry attributes is not text-editable", () => {
+test("text whose inline parts carry attributes is text-editable, and a block inside is not", () => {
   const doc = createDocument()
-  assert.equal(bearsText(build(doc, PRICE)), false)
-  assert.equal(bearsText(build(doc, ["p", {}, "a ", ["strong", {}, ["em", { class: "x" }, "b"]]])), false)
-  assert.equal(bearsText(build(doc, ["p", {}, "a ", ["a", { href: "/x" }, ["strong", {}, "b"]]])), true)
-  assert.equal(bearsText(build(doc, ["p", {}, "a ", ["span", { "data-locked": "<x/>", class: "chip" }, "x"]])), true)
+  assert.equal(bearsText(build(doc, PRICE)), true)
+  assert.equal(bearsText(build(doc, ["h1", {}, ["span", { class: "x" }, "Only"]])), true)
+  assert.equal(bearsText(build(doc, ["p", {}, "a ", ["strong", {}, ["em", { class: "x" }, "b"]]])), true)
+  assert.equal(bearsText(build(doc, ["p", {}, "a ", ["div", {}, "b"]])), false)
+  assert.equal(bearsText(build(doc, ["p", {}, "a ", ["img", { src: "/x.png" }]])), false)
+})
+
+test("typing beside a styled word keeps the word's own element, without its handlers", () => {
+  const { el, text, commits } = editing(["h1", {}, "Build ", ["span", { class: "text-primary", onclick: "x()" }, "fast"]])
+  text.start(el)
+  const input = el.listeners.find((l) => l.type === "beforeinput")
+  input.fn({ inputType: "insertText", data: "!", preventDefault() {} })
+  text.commit()
+  assert.equal(commits.length, 1)
+  assert.equal(markup(el), '<h1>!Build <span class="text-primary">fast</span></h1>')
 })
 
 const editorOver = (tree, overrides = {}) => {
@@ -102,9 +113,9 @@ test("a pointer resting on the same target does no work", () => {
   assert.equal(calls.address, counted)
 })
 
-test("an element whose inline parts carry attributes refuses text editing", () => {
+test("an element whose inline parts carry attributes is edited as one sentence", () => {
   const { editor, doc } = editorOver(["p", { id: "p" }, "Only ", ["span", { class: "text-red-600" }, "$9"]])
-  assert.equal(editor.editText(doc.body.firstElementChild), false)
+  assert.equal(editor.editText(doc.body.firstElementChild), true)
 })
 
 const press = (doc, target, shiftKey = false) =>
