@@ -102,17 +102,34 @@ defmodule AxonnKit.Entitlements do
          "      accept [:user_id, :organization_id, :role, :used_at]\n" <>
            "      change {MyApp.Accounts.Changes.Within, key: \"members\", subscriber: :organization_id}\n"
        )},
-      {:insert, "#{web}/controllers/invitation_controller.ex", "Refusal.find",
+      {:insert, "#{web}/controllers/invitation_controller.ex", "Entitlements.room",
        """
-                 {:error, _error} ->
-                   render(conn, :show, state: :invalid, invitation: nil)
+             {{:ok, invitation}, %{user: %{}}} ->
+               render(conn, :show, state: :join, invitation: invitation, token: token)
        """,
        spell.("""
-                 {:error, error} ->
-                   case MyApp.Accounts.Refusal.find(error) do
-                     nil -> render(conn, :show, state: :invalid, invitation: nil)
-                     refusal -> render(conn, :show, state: :refused, refusal: refusal, invitation: nil)
-                   end
+             {{:ok, invitation}, %{user: %{} = user}} ->
+               organization = invitation.organization_id
+
+               with nil <- Teams.role(user.id, organization),
+                    {:refused, refusal} <-
+                      MyApp.Billing.Entitlements.room(organization, "members", length(Teams.members(organization))) do
+                 render(conn, :show, state: :refused, refusal: refusal, invitation: nil, token: token)
+               else
+                 _room -> render(conn, :show, state: :join, invitation: invitation, token: token)
+               end
+       """)},
+      {:insert, "#{web}/controllers/invitation_controller.ex", "Refusal.find",
+       """
+             {:error, _error} ->
+               render(conn, :show, state: :invalid, invitation: nil, token: token)
+       """,
+       spell.("""
+             {:error, error} ->
+               case MyApp.Accounts.Refusal.find(error) do
+                 nil -> render(conn, :show, state: :invalid, invitation: nil, token: token)
+                 refusal -> render(conn, :show, state: :refused, refusal: refusal, invitation: nil, token: token)
+               end
        """)},
       {:insert, "#{web}/controllers/invitation_html.ex", "<% :refused -> %>", "        <% _invalid -> %>\n",
        """
