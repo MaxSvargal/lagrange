@@ -59,3 +59,64 @@ export function marksAt(units, at) {
 
 export const typed = (text, { marks, href }) => Array.from(text).map((ch) =>
   ch === "\n" ? { br: true } : { ch, marks, href })
+
+const shown = (u) => (u.br ? "\n" : u.locked !== undefined ? u.label : u.ch)
+
+const LIMIT = 4_000_000
+
+// The edit script from `a` to `b` by longest common subsequence: `true` keeps
+// the next of `a`, `false` drops it, a string inserts it.
+function script(a, b) {
+  if (a.length * b.length > LIMIT) { return [...a.map(() => false), ...b] }
+  const width = b.length + 1
+  const table = new Uint32Array((a.length + 1) * width)
+  for (let i = a.length - 1; i >= 0; i--) {
+    for (let j = b.length - 1; j >= 0; j--) {
+      table[i * width + j] = a[i] === b[j] ? table[(i + 1) * width + j + 1] + 1
+        : Math.max(table[(i + 1) * width + j], table[i * width + j + 1])
+    }
+  }
+  const out = []
+  let i = 0
+  let j = 0
+  while (i < a.length || j < b.length) {
+    if (i < a.length && j < b.length && a[i] === b[j]) { out.push(true); i++; j++ } else if (j < b.length && (i === a.length || table[i * width + j + 1] >= table[(i + 1) * width + j])) {
+      out.push(b[j]); j++
+    } else { out.push(false); i++ }
+  }
+  return out
+}
+
+const styleOf = (u) => (u && u.ch !== undefined ? { marks: u.marks, href: u.href } : null)
+
+// `units` rewritten to read `text`. Characters the edit keeps stay as they
+// were; typed text takes the marks of the characters it replaces, else of
+// those before it, else of those after it.
+export function retext(units, text) {
+  const owners = []
+  for (const [index, u] of units.entries()) { for (const c of Array.from(shown(u))) { owners.push({ c, index }) } }
+  const steps = script(owners.map((o) => o.c), Array.from(text))
+  const out = []
+  let typing = ""
+  let replaced = null
+  let at = 0
+  const flush = (next) => {
+    if (!typing) { return }
+    const before = out[out.length - 1]
+    const style = replaced || (before && before.ch !== undefined ? { marks: before.marks.filter((m) => m !== "a"), href: undefined } : null) ||
+      styleOf(next) || { marks: [], href: undefined }
+    out.push(...typed(typing, style))
+    typing = ""
+    replaced = null
+  }
+  for (const step of steps) {
+    if (typeof step === "string") { typing += step; continue }
+    const { index } = owners[at++]
+    const u = units[index]
+    if (step === false) { replaced = replaced || styleOf(u); continue }
+    flush(u)
+    if (u.locked === undefined) { out.push(u) } else if (out[out.length - 1] !== u) { out.push(u) }
+  }
+  flush(null)
+  return out
+}

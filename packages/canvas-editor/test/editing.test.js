@@ -152,3 +152,32 @@ test("shift never holds an element beside its own ancestor", () => {
   press(doc, find("inner"), true)
   assert.deepEqual(editor.selection().map((el) => el.getAttribute("id")), ["inner"])
 })
+
+test("a selection opens its toolbar, and the toolbar's remove takes the element out", async () => {
+  const doc = createDocument()
+  doc.defaultView.requestAnimationFrame = (fn) => { queueMicrotask(fn); return 1 }
+  const made = []
+  const create = doc.createElement.bind(doc)
+  doc.createElement = (name) => { const el = create(name); made.push(el); return el }
+  doc.body.appendChild(build(doc, ["div", { id: "a" }, ["p", { id: "b" }, "x"]]))
+  const all = (node) => [node, ...node.children.flatMap(all)]
+  const editor = createEditor({
+    document: doc,
+    adapter: {
+      address: (el) => el.getAttribute("id"),
+      resolve: (id) => all(doc.documentElement).filter((el) => el.getAttribute("id") === id),
+      selected() {},
+      commit: () => ({ ok: true, head: 1 }),
+      revert: () => ({ ok: true, head: 2 })
+    }
+  })
+  editor.attach()
+  const host = editor.overlay.host
+  const target = all(doc.body).find((el) => el.getAttribute("id") === "b")
+  editor.select(target)
+  await null
+  assert.equal(host.getAttribute("data-toolbar"), "element")
+  const remove = made.find((el) => el.dataset.action === "remove")
+  remove.fire("click", { preventDefault() {}, stopPropagation() {} })
+  assert.equal(all(doc.body).some((el) => el.getAttribute("id") === "b"), false)
+})
