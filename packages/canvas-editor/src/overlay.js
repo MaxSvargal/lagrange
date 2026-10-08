@@ -62,6 +62,7 @@ export function createOverlay(doc, { onHandle } = {}) {
     return el
   }
 
+  const groupBoxes = []
   const hover = part("box hover")
   const hoverLabel = part("label hovering")
   const selection = part("box selection")
@@ -164,6 +165,12 @@ export function createOverlay(doc, { onHandle } = {}) {
         handle.style.top = `${y}px`
       })
       mirror("handles", points ? HANDLES.length : null)
+    },
+
+    group(rects) {
+      while (groupBoxes.length < rects.length) { groupBoxes.push(part("box selection")) }
+      groupBoxes.forEach((el, i) => place(el, rects[i] || null))
+      mirror("group", rects.length > 0 ? rects.length : null)
     },
 
     drop(rect, lineRect, slot) {

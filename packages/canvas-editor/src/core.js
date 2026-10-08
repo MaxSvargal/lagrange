@@ -23,6 +23,7 @@ export function createEditor({ document: doc, adapter }) {
   let pointed = null
   let selected = null
   let selectedAddress = null
+  let group = []
   let frame = null
 
   const overlay = createOverlay(doc, { onHandle: (name, event) => resize.start(name, event) })
@@ -72,11 +73,13 @@ export function createEditor({ document: doc, adapter }) {
       const again = selectedAddress != null ? adapter.resolve(selectedAddress)[0] : null
       if (again) { follow(again) } else { select(null) }
     }
+    if (group.some((el) => !el.isConnected)) { group = group.filter((el) => el.isConnected); report() }
     if (hovered && (!hovered.isConnected || hovered === selected)) { hovered = hovered.isConnected ? hovered : null }
     const showHover = hovered && hovered !== selected && !drag.active() && !resize.active()
     overlay.hover(showHover ? rectOf(hovered) : null, showHover ? label(hovered) : null, showHover ? adapter.address(hovered) : null)
     overlay.select(selected ? rectOf(selected) : null, selected ? label(selected) : null, selectedAddress,
-      { resizable: Boolean(selected) && selected !== doc.body && !text.active() })
+      { resizable: Boolean(selected) && group.length === 0 && selected !== doc.body && !text.active() })
+    overlay.group(group.map(rectOf))
   }
 
   const follow = (el) => {
@@ -87,13 +90,38 @@ export function createEditor({ document: doc, adapter }) {
 
   // ── selection ──────────────────────────────────────────────────────────────
 
-  function select(el, { silent = false } = {}) {
+  const members = () => (selected ? [...group, selected] : [])
+
+  const report = () => { if (adapter.selected) { adapter.selected(selected, members()) } }
+
+  function select(el, { silent = false, keep = false } = {}) {
     if (el && !editable(el)) { return }
     if (text.active() && text.element() !== el) { text.commit() }
+    if (!keep) { group = [] }
     follow(el)
     selectedAddress = el ? adapter.address(el) : null
-    if (adapter.selected && !silent) { adapter.selected(el) }
+    if (!silent) { report() }
     schedule()
+  }
+
+  // Shift adds an element to the selection, or takes one out of it.
+  const toggle = (el) => {
+    if (!selected) { select(el); return }
+    if (el === selected) {
+      if (group.length === 0) { return }
+      const next = group.pop()
+      select(next, { keep: true })
+      return
+    }
+    if (group.includes(el)) {
+      group = group.filter((each) => each !== el)
+      report()
+      schedule()
+      return
+    }
+    if (el === doc.body || selected === doc.body) { select(el); return }
+    group = [...group, selected].filter((each) => !each.contains(el) && !el.contains(each))
+    select(el, { keep: true })
   }
 
   const walk = (step) => {
@@ -180,12 +208,24 @@ export function createEditor({ document: doc, adapter }) {
   }
 
   const removeSelected = () => {
+    if (group.length > 0) { removeGroup(); return }
     const el = selected
     if (!el || el === doc.body || !allowed(adapter.canRemove, el)) { return }
     const next = [nextOf(el), previousOf(el), parentOf(el)].find((candidate) => candidate && editable(candidate))
     const address = adapter.address(el)
     select(null)
     if (perform(ops.remove(address), { element: el })) { select(next || null) } else { select(el) }
+  }
+
+  const removeGroup = () => {
+    const doomed = members().filter((el) => el !== doc.body && allowed(adapter.canRemove, el))
+    if (doomed.length === 0) { return }
+    const parent = doomed[doomed.length - 1].parentElement
+    select(null)
+    doomed.forEach((el) => perform(ops.remove(adapter.address(el)), { element: el }))
+    let next = parent
+    while (next && !editable(next)) { next = next.parentElement }
+    select(next && next.isConnected ? next : null)
   }
 
   const duplicateSelected = () => {
@@ -284,7 +324,8 @@ export function createEditor({ document: doc, adapter }) {
     while (el && !editable(el)) { el = el.parentElement }
     if (!el) { return }
     hovered = el
-    if (el !== selected) { select(el) }
+    if (event.shiftKey) { toggle(el); return }
+    if (el !== selected || group.length > 0) { select(el) }
     if (el !== doc.body && allowed(adapter.canMove, el)) { drag.arm(el, event) }
   }
 
@@ -400,12 +441,14 @@ export function createEditor({ document: doc, adapter }) {
       hovered = null
       selected = null
       selectedAddress = null
+      group = []
     },
 
     attached: () => attached,
     select: (el, options) => select(el, options),
     selectAddress: (address) => select(adapter.resolve(address)[0] || null),
     selected: () => selected,
+    selection: () => members(),
     clear: () => select(null),
     refresh: () => schedule(),
     undo,

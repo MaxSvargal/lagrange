@@ -23,7 +23,7 @@
  * @property {(op: object, context: object) => Promise<Answer>|Answer} commit
  * @property {(entry: object) => Promise<Answer>|Answer} revert
  * @property {(entry: object) => Promise<Answer>|Answer} [reapply]
- * @property {(el: Element|null) => void} [selected]
+ * @property {(el: Element|null, members: Element[]) => void} [selected]  `members` holds every selected element, `el` last
  */
 
 export {}
