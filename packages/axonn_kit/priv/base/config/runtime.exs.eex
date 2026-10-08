@@ -1,0 +1,14 @@
+import Config
+
+# Each deployment signs its sessions with its own key; a production boot
+# without one generates a key, so its sessions end at a restart.
+case System.get_env("AXONN_SECRET_KEY_BASE") do
+  nil ->
+    if config_env() == :prod do
+      config :<%= @app %>, <%= @web %>.Endpoint,
+        secret_key_base: Base.encode64(:crypto.strong_rand_bytes(48))
+    end
+
+  secret ->
+    config :<%= @app %>, <%= @web %>.Endpoint, secret_key_base: secret
+end
