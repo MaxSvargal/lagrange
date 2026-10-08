@@ -3,9 +3,10 @@ defmodule AxonnPayments.Clock do
   The time renewals are scheduled by (`design/FR-340/S3`): the system's
   UTC time, which only a preview with the fake provider configured may move
   ahead, so a month of renewals can be seen in minutes. With a real provider
-  the offset is ignored and cannot be set.
+  configured the offset is ignored and cannot be set.
   """
 
+  alias AxonnPayments.Provider
   alias AxonnPayments.Providers.Fake
 
   @doc "Now, as renewals see it."
@@ -15,13 +16,17 @@ defmodule AxonnPayments.Clock do
   @doc "How far ahead of the system the clock is, in seconds."
   @spec offset() :: integer()
   def offset do
-    if Fake.configured?(), do: Application.get_env(:axonn_payments, :clock_offset, 0), else: 0
+    if movable?(), do: Application.get_env(:axonn_payments, :clock_offset, 0), else: 0
   end
 
-  @doc "Moves the clock `seconds` ahead, while the fake provider is configured."
+  @doc "Whether the clock may move: the fake provider is configured and no real one is."
+  @spec movable?() :: boolean()
+  def movable?, do: Fake.configured?() and not Enum.any?(Provider.listed(), & &1.configured?())
+
+  @doc "Moves the clock `seconds` ahead, while `movable?/0`."
   @spec travel(pos_integer()) :: {:ok, DateTime.t()} | {:error, :not_fake}
   def travel(seconds) when is_integer(seconds) and seconds > 0 do
-    if Fake.configured?() do
+    if movable?() do
       Application.put_env(:axonn_payments, :clock_offset, offset() + seconds)
       {:ok, now()}
     else

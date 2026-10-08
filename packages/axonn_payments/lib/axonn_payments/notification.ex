@@ -126,13 +126,15 @@ defmodule AxonnPayments.Notification do
        when is_binary(order_id) do
     case orders.get.(order_id) do
       {:ok, %{state: state} = order} when state in [:paid, "paid"] ->
-        if matches?(payment, order) do
-          Logger.error(
-            "#{provider.name()} payment #{payment.ref} also paid order #{order.id}, which " <>
-              "is paid through #{Map.get(order, :provider)} #{Map.get(order, :provider_ref)}; " <>
-              "refund one of them"
-          )
-        end
+        also =
+          if matches?(payment, order),
+            do: "also paid order #{order.id}",
+            else: "took #{inspect(payment.amount)} #{payment.currency} for order #{order.id}, not its total"
+
+        Logger.error(
+          "#{provider.name()} payment #{payment.ref} #{also}, which is paid through " <>
+            "#{Map.get(order, :provider)} #{Map.get(order, :provider_ref)}; refund one of them"
+        )
 
         {:ok, :ignored}
 

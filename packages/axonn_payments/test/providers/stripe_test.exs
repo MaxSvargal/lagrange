@@ -132,6 +132,47 @@ defmodule AxonnPayments.Providers.StripeTest do
     end
   end
 
+  test "a charge the bank holds sends the customer to the page Stripe offers for it" do
+    url = "https://hooks.stripe.com/3d_secure_2/hosted?pi=pi_held"
+
+    intent = %{
+      "id" => "pi_held",
+      "status" => "requires_action",
+      "next_action" => %{"type" => "redirect_to_url", "redirect_to_url" => %{"url" => url}}
+    }
+
+    charge = %{amount: 900, currency: "USD", description: "Pro"}
+
+    for {status, body} <- [
+          {200, intent},
+          {402, %{"error" => %{"code" => "authentication_required", "payment_intent" => intent}}}
+        ] do
+      plug = fn conn -> conn |> Plug.Conn.put_status(status) |> Req.Test.json(body) end
+      Application.put_env(:axonn_payments, :req_options, plug: plug)
+
+      assert Stripe.charge("cus_x/pm_x", charge, "held-#{status}") == {:requires_action, "pi_held", url}
+    end
+  end
+
+  test "ISK and UGX go to Stripe as hundredths and come back as whole units" do
+    order = %{@order | currency: "ISK", total_cents: 3600, lines: [%{name: "Mug", unit_cents: 1800, quantity: 2}]}
+    {:ok, %{ref: ref}} = Stripe.start(order, "https://shop.test/r", "isk", save_method: true)
+
+    assert [%{"amount_total" => 360_000}] = Fake.sessions()
+    Fake.pay(ref)
+    assert {:ok, %{status: :succeeded, amount: 3600, currency: "ISK", method: method}} = Stripe.payment(ref)
+
+    assert {:ok, _refund} = Stripe.refund(ref, %{amount: 500, currency: "ISK"}, "refund-isk-0")
+    assert [%{"amount" => 50_000}] = Fake.refunds()
+
+    assert {:ok, intent} = Stripe.charge(method, %{amount: 900, currency: "UGX", description: "Pro"}, "ugx-1")
+    assert %{"amount" => 90_000} = List.last(Fake.intents())
+    assert {:ok, %{amount: 900, currency: "UGX"}} = Stripe.payment(intent)
+
+    assert AxonnPayments.Stripe.from_stripe(90_050, "ugx") == nil
+    assert AxonnPayments.Stripe.from_stripe(90_050, "usd") == 90_050
+  end
+
   test "a payment without saving keeps no card" do
     {:ok, %{ref: ref}} = Stripe.start(@order, "https://shop.test/r", "k")
     Fake.pay(ref)

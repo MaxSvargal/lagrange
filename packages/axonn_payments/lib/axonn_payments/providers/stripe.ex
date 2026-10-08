@@ -9,9 +9,10 @@ defmodule AxonnPayments.Providers.Stripe do
 
   @behaviour AxonnPayments.Provider
 
-  alias AxonnPayments.Confirm
   alias AxonnPayments.Money
   alias AxonnPayments.Stripe
+
+  @events ~w(checkout.session.completed checkout.session.async_payment_succeeded)
 
   @impl true
   def id, do: "stripe"
@@ -54,6 +55,10 @@ defmodule AxonnPayments.Providers.Stripe do
     end
   end
 
+  @doc "The webhook event types that name a payment to confirm."
+  @spec events() :: [String.t()]
+  def events, do: @events
+
   @impl true
   def notification(raw_body, headers, _ip) do
     signature = header(headers, "stripe-signature")
@@ -62,7 +67,7 @@ defmodule AxonnPayments.Providers.Stripe do
     case AxonnPayments.Webhook.verify(raw_body, signature, secret) do
       {:ok, %{"type" => type, "data" => %{"object" => %{"id" => id}}}}
       when is_binary(id) ->
-        if type in Confirm.events(), do: {:ok, id}, else: :ignore
+        if type in @events, do: {:ok, id}, else: :ignore
 
       {:ok, _other} ->
         :ignore
@@ -78,7 +83,7 @@ defmodule AxonnPayments.Providers.Stripe do
       {:ok,
        %{
          status: intent_status(intent["status"]),
-         amount: intent["amount"],
+         amount: Stripe.from_stripe(intent["amount"], intent["currency"]),
          currency: intent["currency"] && Money.normalize(intent["currency"]),
          order_id: get_in(intent, ["metadata", "reference"])
        }}
@@ -89,7 +94,7 @@ defmodule AxonnPayments.Providers.Stripe do
     with {:ok, session} <- Stripe.retrieve_session(ref) do
       %{
         status: status(session),
-        amount: session["amount_total"],
+        amount: Stripe.from_stripe(session["amount_total"], session["currency"]),
         currency: session["currency"] && Money.normalize(session["currency"]),
         order_id: session["client_reference_id"]
       }
@@ -116,7 +121,8 @@ defmodule AxonnPayments.Providers.Stripe do
   @doc """
   Charges the saved card `method`, `"<customer>/<payment method>"`, off-session
   once per `key`. A card the bank wants the customer to confirm answers
-  `:requires_action`; a refused one is declined with Stripe's reason.
+  `:requires_action`, with the page Stripe offers for it or `nil`; a
+  refused one is declined with Stripe's reason.
   """
   @impl true
   def charge(method, %{amount: amount, currency: currency} = charge, key) do
@@ -124,7 +130,7 @@ defmodule AxonnPayments.Providers.Stripe do
          {:ok, intent} <-
            Stripe.charge_intent(customer, card, amount, currency, Map.get(charge, :reference), key) do
       case intent do
-        %{"id" => id, "status" => "requires_action"} -> {:requires_action, id, nil}
+        %{"id" => id, "status" => "requires_action"} -> {:requires_action, id, action_url(intent)}
         %{"status" => "requires_payment_method"} -> {:declined, declined(intent)}
         %{"id" => id} -> {:ok, id}
       end
@@ -133,7 +139,7 @@ defmodule AxonnPayments.Providers.Stripe do
         {:declined, "unknown payment method"}
 
       {:error, {:stripe, 402, %{"error" => %{"code" => "authentication_required"} = error}}} ->
-        {:requires_action, get_in(error, ["payment_intent", "id"]), nil}
+        {:requires_action, get_in(error, ["payment_intent", "id"]), action_url(error["payment_intent"])}
 
       {:error, {:stripe, 400, %{"error" => %{"code" => "resource_missing"}}}} ->
         {:declined, "resource_missing"}
@@ -145,6 +151,9 @@ defmodule AxonnPayments.Providers.Stripe do
         {:error, reason}
     end
   end
+
+  defp action_url(%{"next_action" => %{"redirect_to_url" => %{"url" => url}}}) when is_binary(url), do: url
+  defp action_url(_intent), do: nil
 
   defp declined(intent),
     do: get_in(intent, ["last_payment_error", "decline_code"]) || "card_declined"

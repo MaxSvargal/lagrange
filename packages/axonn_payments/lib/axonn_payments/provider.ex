@@ -36,7 +36,8 @@ defmodule AxonnPayments.Provider do
           required(:amount) => pos_integer(),
           required(:currency) => String.t(),
           required(:description) => String.t(),
-          optional(:reference) => String.t()
+          optional(:reference) => String.t(),
+          optional(:email) => String.t() | nil
         }
 
   @callback id() :: String.t()

@@ -862,7 +862,7 @@ if Code.ensure_loaded?(Igniter) do
           #{domain}.record_refund(refund, %{provider_ref: ref, state: state})
         end
 
-        defp refused?({_provider, status, _body}) when status in 400..499, do: true
+        defp refused?({_provider, status, _body}) when status in 400..499 and status not in [409, 429], do: true
         defp refused?(:not_paid), do: true
         defp refused?(_unreachable), do: false
 
@@ -1775,6 +1775,27 @@ if Code.ensure_loaded?(Igniter) do
                    #{repo}.query!("select amount_cents, state from order_refunds where order_id::text = $1", [id])
 
           assert owner.() |> get("/owner/orders") |> html_response(200) =~ ~r/class="refunded"[^>]*>\\s*Refunded \\$5\\.00/
+        end
+
+        test "a refund Stripe answers 409 or 429 to stays pending and is counted once made" do
+          session = checkout!()
+          Fake.pay(session["id"])
+          id = order_id(session["id"])
+          build_conn() |> get("/order-confirmation?order=" <> id) |> html_response(200)
+          password = Application.fetch_env!(:#{app}, :owner_password)
+          owner = fn -> put_req_header(build_conn(), "authorization", Plug.BasicAuth.encode_basic_auth("owner", password)) end
+
+          for {status, n} <- [{409, 0}, {429, 1}] do
+            Fake.answer_next_refund(status)
+            assert owner.() |> post("/owner/orders/\#{id}/refund", %{"amount" => "5,00", "n" => "\#{n}"}) |> redirected_to(302)
+            assert owner.() |> get("/owner/orders") |> html_response(200)
+          end
+
+          intent = Fake.session(session["id"])["payment_intent"]
+          assert [%{"amount" => 500}, %{"amount" => 500}] = Enum.filter(Fake.refunds(), &(&1["payment_intent"] == intent))
+
+          assert %{rows: [["succeeded"], ["succeeded"]]} =
+                   #{repo}.query!("select state from order_refunds where order_id::text = $1 order by n", [id])
         end
 
         test "the payments page names each provider's secrets and exact notification address" do

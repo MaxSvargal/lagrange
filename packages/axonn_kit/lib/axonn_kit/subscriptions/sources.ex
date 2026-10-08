@@ -212,6 +212,13 @@ defmodule AxonnKit.Subscriptions.Sources do
           def subscribers(_actor), do: []
 
           defp seats(subscriber), do: max(length(MyApp.Accounts.Teams.members(subscriber)), 1)
+
+          defp email(subscriber) do
+            case Enum.find(MyApp.Accounts.Teams.members(subscriber), &(&1.role == "owner")) do
+              %{user: %{email: email}} -> to_string(email)
+              _none -> nil
+            end
+          end
         '''
       else
         ~S'''
@@ -228,6 +235,13 @@ defmodule AxonnKit.Subscriptions.Sources do
           def subscribers(_actor), do: []
 
           defp seats(_subscriber), do: 1
+
+          defp email(subscriber) do
+            case Ash.get(MyApp.Accounts.User, subscriber, authorize?: false) do
+              {:ok, %{email: email}} -> to_string(email)
+              _none -> nil
+            end
+          end
         '''
       end
 
@@ -453,10 +467,14 @@ defmodule AxonnKit.Subscriptions.Sources do
 
       defp charge(_subscriber, _id), do: nil
 
-      @doc "Where the customer confirms charge `id`, when its provider asks them to."
+      @doc """
+      Where the customer confirms charge `id`, when its provider asks them
+      to: its page, `:no_page` when the provider gave none, or `nil`.
+      """
       def pay_url(subscriber, id) do
         case charge(subscriber, id) do
           %Charge{status: :requires_action, action_url: url} when is_binary(url) -> url
+          %Charge{status: :requires_action} -> :no_page
           _nothing -> nil
         end
       end
@@ -635,18 +653,54 @@ defmodule AxonnKit.Subscriptions.Sources do
         with {:ok, provider} <- Provider.fetch(subscription.provider),
              false <- amount == 0,
              method when is_binary(method) <- method_ref(subscription),
-             {:ok, charge} <- open_charge(subscription, :upgrade, target, provider.id(), now, amount) do
-          case Renewal.step(provider, step(charge, method, target), &record_step/2) do
-            {:paid, _charge} -> settle(charge.id, nil)
-            {:requires_action, _charge, url} -> {:redirect, url}
-            {:declined, _charge, _reason} -> {:error, "Your card was declined, so the plan did not change."}
-            {:pending, _charge} -> {:ok, :pending}
-            {:error, reason} -> failed("upgrade", reason)
-          end
+             {:ok, charge} <- upgrade_charge(subscription, target, provider, now, amount) do
+          upgrade_step(provider, charge, method, target)
         else
           true -> advance(subscription, nil, %{plan: target["name"], next_plan: nil})
           nil -> {:error, "Add a payment method first: subscribe again from the pricing page."}
           other -> failed("upgrade", other)
+        end
+      end
+
+      defp upgrade_charge(subscription, target, provider, now, amount) do
+        open =
+          Charge
+          |> Ash.Query.filter(
+            subscription_id == ^subscription.id and kind == :upgrade and plan == ^target["name"] and
+              provider == ^provider.id() and status in [:pending, :requires_action] and
+              period_start >= ^subscription.current_period_start
+          )
+          |> Ash.Query.sort(inserted_at: :desc)
+          |> Ash.Query.limit(1)
+          |> Ash.read_one!(authorize?: false)
+
+        if open, do: {:ok, open}, else: open_charge(subscription, :upgrade, target, provider.id(), now, amount)
+      end
+
+      defp upgrade_step(_provider, %Charge{status: :requires_action} = charge, _method, _target),
+        do: {:redirect, "/billing/pay/" <> charge.id}
+
+      defp upgrade_step(provider, charge, method, target) do
+        case Renewal.step(provider, step(charge, method, target), &record_step/2) do
+          {:paid, _charge} ->
+            settle(charge.id, nil)
+
+          {:requires_action, _charge, url} ->
+            record_by_id(charge.id, %{action_url: url})
+            {:redirect, "/billing/pay/" <> charge.id}
+
+          {:declined, _charge, _reason} ->
+            record_by_id(charge.id, %{status: :declined})
+            {:error, "Your card was declined, so the plan did not change."}
+
+          {:mismatch, _charge, _payment} ->
+            {:error, "The payment was for a different amount, so it was not counted."}
+
+          {:pending, _charge} ->
+            {:ok, :pending}
+
+          {:error, reason} ->
+            failed("upgrade", reason)
         end
       end
 
@@ -707,6 +761,7 @@ defmodule AxonnKit.Subscriptions.Sources do
               |> outcome(Renewal.step(provider, step(charge, method_ref(subscription), plan), &record_step/2), plan, now)
               |> then(fn
                 {:paid, _charge} -> {:ok, subscription}
+                {:held, held} -> {:ok, held}
                 _unpaid when lapsing? -> lapse(subscription)
                 result -> result
               end)
@@ -742,6 +797,11 @@ defmodule AxonnKit.Subscriptions.Sources do
       end
 
       defp outcome(subscription, {:pending, _charge}, _plan, _now), do: {:ok, subscription}
+
+      defp outcome(subscription, {:mismatch, _charge, _payment}, _plan, now) do
+        {:ok, held} = advance(subscription, nil, %{due_at: DateTime.add(now, @day, :second)})
+        {:held, held}
+      end
 
       defp outcome(subscription, {:error, reason}, _plan, _now) do
         Logger.warning("renewal of subscription #{subscription.id} waits: #{inspect(reason)}")
@@ -794,7 +854,8 @@ defmodule AxonnKit.Subscriptions.Sources do
           amount: charge.amount,
           currency: charge.currency,
           ref: charge.ref,
-          description: Plans.title(plan) <> " plan"
+          description: Plans.title(plan) <> " plan",
+          email: email(charge.subscriber_id)
         }
       end
 

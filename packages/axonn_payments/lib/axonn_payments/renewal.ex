@@ -3,7 +3,8 @@ defmodule AxonnPayments.Renewal do
   One charge per period, by construction (`design/FR-340`, design D3).
 
   A charge is a map with `id`, `subscription_id`, `period_start`,
-  `attempt`, `method`, `amount`, `currency` and `ref`. `step/3` charges it
+  `attempt`, `method`, `amount`, `currency`, `ref` and, optionally,
+  `description` and the subscriber's `email` for a receipt. `step/3` charges it
   with a key derived from its period and attempt, unless it already has a
   provider `ref`, records the `ref` through `record` before asking the
   provider how it went, and answers what the provider says:
@@ -11,6 +12,9 @@ defmodule AxonnPayments.Renewal do
     * `{:paid, charge}` when the payment succeeded for its amount;
     * `{:pending, charge}` while the provider has no answer yet;
     * `{:declined, charge, reason}`;
+    * `{:mismatch, charge, payment}` when the provider took a payment that
+      is not for the charge's amount and currency: logged, never paid and
+      never charged again, so a person settles it;
     * `{:requires_action, charge, url}` when the customer must confirm it;
     * `{:error, reason}` when the provider could not be reached, which
       changes nothing, so the next run asks again with the same key.
@@ -18,6 +22,8 @@ defmodule AxonnPayments.Renewal do
   A charge whose answer was lost is charged again with the same key, and the
   provider answers with the payment it already took.
   """
+
+  require Logger
 
   alias AxonnPayments.Money
 
@@ -33,12 +39,14 @@ defmodule AxonnPayments.Renewal do
           required(:amount) => pos_integer(),
           required(:currency) => String.t(),
           required(:ref) => String.t() | nil,
-          optional(:description) => String.t()
+          optional(:description) => String.t(),
+          optional(:email) => String.t() | nil
         }
   @type outcome ::
           {:paid, charge()}
           | {:pending, charge()}
           | {:declined, charge(), String.t()}
+          | {:mismatch, charge(), map()}
           | {:requires_action, charge(), String.t() | nil}
           | {:error, term()}
 
@@ -63,7 +71,8 @@ defmodule AxonnPayments.Renewal do
       amount: charge.amount,
       currency: charge.currency,
       description: Map.get(charge, :description) || "Subscription",
-      reference: to_string(charge.id)
+      reference: to_string(charge.id),
+      email: Map.get(charge, :email)
     }
 
     case provider.charge(method, request, key(charge.subscription_id, charge.period_start, charge.attempt)) do
@@ -89,9 +98,16 @@ defmodule AxonnPayments.Renewal do
   def confirm(provider, %{ref: ref} = charge) when is_binary(ref) do
     case provider.payment(ref) do
       {:ok, %{status: :succeeded} = payment} ->
-        if paid_in_full?(payment, charge),
-          do: {:paid, charge},
-          else: {:declined, charge, "paid a different amount"}
+        if paid_in_full?(payment, charge) do
+          {:paid, charge}
+        else
+          Logger.error(
+            "charge #{charge.id} (#{ref}) was paid #{inspect(payment[:amount])} #{inspect(payment[:currency])}, " <>
+              "not #{charge.amount} #{charge.currency}; it is kept pending and not charged again"
+          )
+
+          {:mismatch, charge, payment}
+        end
 
       {:ok, %{status: :canceled}} ->
         {:declined, charge, "declined"}

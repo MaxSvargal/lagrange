@@ -8,6 +8,10 @@ defmodule AxonnPayments.Stripe do
   (a pasted publishable key, say), `mode/0` is `:not_set_up` and nothing here
   reaches Stripe.
 
+  Amounts are minor units as `AxonnPayments.Money` counts them. ISK and
+  UGX, zero-decimal there, still go to Stripe as two-decimal values;
+  `to_stripe/2` and `from_stripe/2` convert at this edge.
+
   Requests pin `Stripe-Version`, so a change to Stripe's API reaches an
   application only through a new version of this library.
   `config :axonn_payments, :req_options` is merged into every request; tests
@@ -15,6 +19,8 @@ defmodule AxonnPayments.Stripe do
   """
 
   @version "2024-06-20"
+
+  @hundredfold ~w(ISK UGX)
 
   @type mode :: :not_set_up | :test | :live
   @type line :: %{
@@ -42,18 +48,16 @@ defmodule AxonnPayments.Stripe do
   with `{CHECKOUT_SESSION_ID}` filled in. The order's id is the session's
   `client_reference_id`, and `opts[:key]` (`"checkout-<id>"` unset) its
   idempotency key, so a retried request never opens a second session for
-  one attempt. `opts[:email]` prefills the payment page. A line whose `currency` differs
-  from the order's is refused as `:mixed_currency`: one session charges
-  one currency.
+  one attempt. `opts[:email]` prefills the payment page. Every line is
+  charged in the order's currency.
   """
   @spec create_session(order(), String.t(), String.t(), keyword()) ::
           {:ok, %{id: String.t(), url: String.t()}}
-          | {:error, :not_set_up | :mixed_currency | term()}
+          | {:error, :not_set_up | term()}
   def create_session(order, success_url, cancel_url, opts \\ []) do
     key = Keyword.get(opts, :key) || "checkout-" <> order.id
 
-    with :ok <- one_currency(order),
-         {:ok, request} <- request() do
+    with {:ok, request} <- request() do
       request
       |> Req.post(
         url: "/v1/checkout/sessions",
@@ -77,7 +81,7 @@ defmodule AxonnPayments.Stripe do
 
   @doc "The Checkout Session `id`, as Stripe has it now."
   @spec retrieve_session(String.t()) ::
-          {:ok, map()} | {:error, :not_set_up | :mixed_currency | term()}
+          {:ok, map()} | {:error, :not_set_up | term()}
   def retrieve_session(id) when is_binary(id) do
     with {:ok, request} <- request() do
       request
@@ -92,14 +96,14 @@ defmodule AxonnPayments.Stripe do
   """
   @spec refund(String.t(), pos_integer(), String.t()) :: {:ok, String.t()} | {:error, term()}
   def refund(session_id, amount, key) when is_integer(amount) and amount > 0 do
-    with {:ok, %{"payment_intent" => intent}} when is_binary(intent) <-
+    with {:ok, %{"payment_intent" => intent} = session} when is_binary(intent) <-
            retrieve_session(session_id),
          {:ok, request} <- request(),
          {:ok, %{"id" => id}} <-
            request
            |> Req.post(
              url: "/v1/refunds",
-             form: [{"payment_intent", intent}, {"amount", Integer.to_string(amount)}],
+             form: [{"payment_intent", intent}, {"amount", stripe_amount(amount, session["currency"] || "")}],
              headers: [{"idempotency-key", key}]
            )
            |> answer() do
@@ -134,7 +138,7 @@ defmodule AxonnPayments.Stripe do
       |> Req.post(
         url: "/v1/payment_intents",
         form: [
-          {"amount", Integer.to_string(amount)},
+          {"amount", stripe_amount(amount, currency)},
           {"currency", String.downcase(currency)},
           {"customer", customer},
           {"payment_method", method},
@@ -158,6 +162,30 @@ defmodule AxonnPayments.Stripe do
     end
   end
 
+  @doc "`amount` minor units of `currency` as Stripe's API takes them."
+  @spec to_stripe(integer(), String.t()) :: integer()
+  def to_stripe(amount, currency) when is_integer(amount),
+    do: if(hundredfold?(currency), do: amount * 100, else: amount)
+
+  @doc """
+  An `amount` Stripe gives in `currency`, as minor units; `nil` for one
+  that is not a whole unit of a currency Stripe counts in hundredths.
+  """
+  @spec from_stripe(integer() | nil, String.t() | nil) :: integer() | nil
+  def from_stripe(amount, currency) when is_integer(amount) and is_binary(currency) do
+    cond do
+      not hundredfold?(currency) -> amount
+      rem(amount, 100) == 0 -> div(amount, 100)
+      true -> nil
+    end
+  end
+
+  def from_stripe(amount, _currency), do: amount
+
+  defp hundredfold?(currency), do: AxonnPayments.Money.normalize(currency) in @hundredfold
+
+  defp stripe_amount(amount, currency), do: amount |> to_stripe(currency) |> Integer.to_string()
+
   defp save_method(true),
     do: [{"customer_creation", "always"}, {"payment_intent_data[setup_future_usage]", "off_session"}]
 
@@ -170,12 +198,6 @@ defmodule AxonnPayments.Stripe do
   defp answer({:ok, response}), do: {:error, {:stripe, response.status, response.body}}
   defp answer({:error, reason}), do: {:error, reason}
 
-  defp one_currency(order) do
-    if Enum.all?(order.lines, &(Map.get(&1, :currency, order.currency) == order.currency)),
-      do: :ok,
-      else: {:error, :mixed_currency}
-  end
-
   defp line_items(order) do
     order.lines
     |> Enum.with_index()
@@ -185,7 +207,7 @@ defmodule AxonnPayments.Stripe do
       [
         {"#{prefix}[quantity]", Integer.to_string(line.quantity)},
         {"#{prefix}[price_data][currency]", order.currency},
-        {"#{prefix}[price_data][unit_amount]", Integer.to_string(line.unit_cents)},
+        {"#{prefix}[price_data][unit_amount]", stripe_amount(line.unit_cents, order.currency)},
         {"#{prefix}[price_data][product_data][name]", line.name}
       ]
     end)

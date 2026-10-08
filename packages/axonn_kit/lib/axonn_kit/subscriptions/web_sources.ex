@@ -83,6 +83,9 @@ defmodule AxonnKit.Subscriptions.WebSources do
 
       alias MyApp.Billing.Subscriptions
 
+      @no_page "Your bank asks you to confirm this payment, but gave no page to do it here. " <>
+                 "Approve it in your bank's app if it asked you to, then come back to this page."
+
       def show(conn, _params), do: subscriber(conn, &page(&1, &2, []))
 
       def subscribe(conn, %{"plan" => plan}) do
@@ -113,13 +116,16 @@ defmodule AxonnKit.Subscriptions.WebSources do
         subscriber(conn, fn conn, subscriber ->
           case Subscriptions.pay_url(subscriber, id) do
             nil -> redirect(conn, to: "/billing")
+            :no_page -> page(conn, subscriber, [@no_page])
+            "/" <> _path = url -> redirect(conn, to: url)
             url -> redirect(conn, external: url)
           end
         end)
       end
 
       defp go(conn, {:redirect, "/" <> _path = url}, _subscriber), do: redirect(conn, to: url)
-      defp go(conn, {:redirect, url}, _subscriber), do: redirect(conn, external: url)
+      defp go(conn, {:redirect, url}, _subscriber) when is_binary(url), do: redirect(conn, external: url)
+      defp go(conn, {:redirect, _none}, subscriber), do: page(conn, subscriber, [@no_page])
       defp go(conn, {:error, message}, subscriber) when is_binary(message), do: page(conn, subscriber, [message])
       defp go(conn, {:error, _error}, subscriber), do: page(conn, subscriber, ["This could not be done. Please try again."])
       defp go(conn, _done, _subscriber), do: redirect(conn, to: "/billing")
@@ -321,23 +327,22 @@ defmodule AxonnKit.Subscriptions.WebSources do
   def clock_controller do
     ~S'''
     defmodule MyAppWeb.FakeClockController do
-      @moduledoc "Moves the fake provider's clock, so renewals can be tried without waiting. Only while the fake provider is on."
+      @moduledoc "Moves the fake provider's clock, so renewals can be tried without waiting. Only while the fake provider alone is on (`AxonnPayments.Clock.movable?/0`)."
 
       use MyAppWeb, :controller
 
       alias AxonnPayments.Clock
-      alias AxonnPayments.Providers.Fake
 
       @day 86_400
 
       def show(conn, _params) do
-        if Fake.configured?(),
+        if Clock.movable?(),
           do: render(conn, :show, now: Clock.now()),
           else: send_resp(conn, 404, "")
       end
 
       def create(conn, params) do
-        if Fake.configured?() do
+        if Clock.movable?() do
           days = if params["by"] == "month", do: 31, else: 1
           Clock.travel(days * @day)
           redirect(conn, to: "/payments/fake/clock")
