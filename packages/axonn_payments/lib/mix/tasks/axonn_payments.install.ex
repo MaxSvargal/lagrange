@@ -58,6 +58,7 @@ if Code.ensure_loaded?(Igniter) do
         repo: AxonnKit.repo(igniter),
         order: AxonnKit.resource(igniter, Order),
         line: AxonnKit.resource(igniter, OrderLine),
+        refund: AxonnKit.resource(igniter, OrderRefund),
         payments: Module.concat(prefix, Payments)
       }
     end
@@ -71,7 +72,9 @@ if Code.ensure_loaded?(Igniter) do
       igniter
       |> AxonnKit.create_module(n.line, order_line(n.line))
       |> AxonnKit.create_module(n.order, order(n))
+      |> AxonnKit.create_module(n.refund, order_refund(n))
       |> Ash.Domain.Igniter.add_resource_reference(n.domain, n.order)
+      |> Ash.Domain.Igniter.add_resource_reference(n.domain, n.refund)
       |> interfaces(n)
       |> AxonnKit.create_module(n.payments, payments(n, cart?))
       |> AxonnKit.create_module(Module.concat(n.web_module, Checkout), component(web))
@@ -102,7 +105,7 @@ if Code.ensure_loaded?(Igniter) do
       |> AxonnKit.create_module(Module.concat(n.web_module, FakePaymentHTML), fake_html(web))
       |> AxonnKit.create_module(
         Module.concat(n.web_module, OrdersController),
-        orders_controller(web, n.domain)
+        orders_controller(web, n.domain, n.payments)
       )
       |> AxonnKit.create_module(Module.concat(n.web_module, OrdersHTML), orders_html(web))
       |> routes(web, n.dir)
@@ -228,6 +231,17 @@ if Code.ensure_loaded?(Igniter) do
       |> Enum.reduce(igniter, fn {name, definition}, igniter ->
         Ash.Domain.Igniter.add_new_code_interface(igniter, n.domain, n.order, name, definition)
       end)
+      |> then(fn igniter ->
+        [
+          request_refund: "define :request_refund, action: :request",
+          record_refund: "define :record_refund, action: :record",
+          get_refund: "define :get_refund, action: :numbered, args: [:order_id, :n]",
+          list_pending_refunds: "define :list_pending_refunds, action: :pending"
+        ]
+        |> Enum.reduce(igniter, fn {name, definition}, igniter ->
+          Ash.Domain.Igniter.add_new_code_interface(igniter, n.domain, n.refund, name, definition)
+        end)
+      end)
     end
 
     defp routes(igniter, web, dir) do
@@ -256,7 +270,9 @@ if Code.ensure_loaded?(Igniter) do
         dir <> "/router.ex",
         "OrdersController, :index",
         "    get \"/\", OwnerController, :index\n",
-        "    get \"/\", OwnerController, :index\n    get \"/orders\", OrdersController, :index\n"
+        "    get \"/\", OwnerController, :index\n" <>
+          "    get \"/orders\", OrdersController, :index\n" <>
+          "    post \"/orders/:id/refund\", OrdersController, :refund\n"
       )
     end
 
@@ -407,10 +423,114 @@ if Code.ensure_loaded?(Igniter) do
           create_timestamp :inserted_at, public?: true
         end
 
+        relationships do
+          has_many :refunds, #{inspect(n.refund)}
+        end
+
+        aggregates do
+          sum :refunded_cents, :refunds, :amount_cents do
+            filter expr(state != :canceled)
+            default 0
+          end
+
+          count :refund_count, :refunds
+        end
+
         identities do
           identity :unique_stripe_session, [:stripe_session_id]
           identity :unique_payment, [:provider, :provider_ref]
           identity :unique_checkout, [:checkout_token]
+        end
+      end
+      """
+    end
+
+    defp order_refund(n) do
+      """
+      defmodule #{inspect(n.refund)} do
+        @moduledoc \"\"\"
+        Money the owner gave back on a paid order. `n` numbers an order's
+        refunds from 0, and one `n` is one refund however often its form is
+        sent; `:pending` until the provider reports it `:succeeded` or
+        `:canceled`.
+        \"\"\"
+
+        use Ash.Resource,
+          otp_app: :#{n.app},
+          domain: #{inspect(n.domain)},
+          data_layer: AshPostgres.DataLayer
+
+        postgres do
+          table "order_refunds"
+          repo #{inspect(n.repo)}
+        end
+
+        actions do
+          defaults [:read]
+
+          create :request do
+            description "Records a refund the owner asked for, before the provider is asked."
+            accept [:order_id, :n, :amount_cents, :currency]
+          end
+
+          update :record do
+            description "Records what the provider says of the refund."
+            accept [:provider_ref, :state]
+          end
+
+          read :numbered do
+            description "Refund `n` of an order."
+            get? true
+            argument :order_id, :uuid, allow_nil?: false
+            argument :n, :integer, allow_nil?: false
+            filter expr(order_id == ^arg(:order_id) and n == ^arg(:n))
+          end
+
+          read :pending do
+            description "Refunds the provider has not settled yet, with their orders."
+            filter expr(state == :pending)
+            prepare build(load: [:order])
+          end
+        end
+
+        attributes do
+          uuid_primary_key :id
+
+          attribute :n, :integer do
+            allow_nil? false
+            public? true
+            constraints min: 0
+          end
+
+          attribute :amount_cents, :integer do
+            allow_nil? false
+            public? true
+            constraints min: 1
+          end
+
+          attribute :currency, :string, allow_nil?: false, public?: true
+
+          attribute :state, :atom do
+            allow_nil? false
+            public? true
+            default :pending
+            constraints one_of: [:pending, :succeeded, :canceled]
+          end
+
+          attribute :provider_ref, :string, public?: true
+
+          create_timestamp :inserted_at, public?: true
+        end
+
+        relationships do
+          belongs_to :order, #{inspect(n.order)} do
+            allow_nil? false
+            attribute_writable? true
+          end
+        end
+
+        identities do
+          identity :unique_number, [:order_id, :n]
         end
       end
       """
@@ -633,6 +753,108 @@ if Code.ensure_loaded?(Igniter) do
 
         defp status(%{state: :paid}), do: :paid
         defp status(_order), do: :unpaid
+
+        @doc \"\"\"
+        Refunds `amount` (in the currency's major unit) of paid order `id` as
+        its refund number `n`, the count of refunds the owner's form saw. The
+        same `n` sent again is the same refund, so the provider is asked
+        once; a refund is never more than what is left of the order.
+        \"\"\"
+        def refund(id, amount, n) do
+          with {:ok, id} <- Ecto.UUID.cast(id),
+               {:ok, order} <- #{domain}.get_order(id, load: [:refunded_cents, :refund_count]),
+               :paid <- order.state,
+               {:ok, provider} <- Provider.fetch(order.provider),
+               {n, ""} <- Integer.parse(to_string(n)),
+               {:ok, refund} <- numbered(order, n, amount) do
+            settle_refund(provider, order, refund)
+          else
+            {:error, reason} -> {:error, reason}
+            _invalid -> {:error, :not_refundable}
+          end
+        end
+
+        defp numbered(order, n, amount) do
+          case #{domain}.get_refund(order.id, n) do
+            {:ok, refund} ->
+              {:ok, refund}
+
+            {:error, _none} when n != order.refund_count ->
+              {:error, :stale}
+
+            {:error, _none} ->
+              with {:ok, cents} <- refundable(order, amount) do
+                attrs = %{order_id: order.id, n: n, amount_cents: cents, currency: order.currency}
+
+                case #{domain}.request_refund(attrs) do
+                  {:ok, refund} ->
+                    {:ok, refund}
+
+                  {:error, reason} ->
+                    case #{domain}.get_refund(order.id, n) do
+                      {:ok, refund} -> {:ok, refund}
+                      {:error, _none} -> {:error, reason}
+                    end
+                end
+              end
+          end
+        end
+
+        defp refundable(order, amount) do
+          amount = amount |> to_string() |> String.trim() |> String.replace(",", ".")
+
+          case AxonnPayments.Money.from_decimal_string(amount, order.currency) do
+            {:ok, cents} when cents > 0 and cents <= order.total_cents - order.refunded_cents ->
+              {:ok, cents}
+
+            _beyond ->
+              {:error, :amount}
+          end
+        end
+
+        @doc "Asks the providers about every refund still pending."
+        def refresh_refunds do
+          for refund <- #{domain}.list_pending_refunds!(),
+              {:ok, provider} <- [Provider.fetch(refund.order.provider)] do
+            settle_refund(provider, refund.order, refund)
+          end
+
+          :ok
+        end
+
+        defp settle_refund(_provider, _order, %{state: state} = refund) when state != :pending,
+          do: {:ok, refund}
+
+        defp settle_refund(provider, order, %{provider_ref: nil} = refund) do
+          money = %{amount: refund.amount_cents, currency: order.currency}
+
+          case provider.refund(order.provider_ref, money, Provider.refund_key(order, refund.n)) do
+            {:ok, ref} ->
+              settle_refund(provider, order, refund, ref)
+
+            {:error, reason} ->
+              Logger.warning("refund \#{refund.n} of order \#{order.id} was not made: \#{inspect(reason)}")
+              if refused?(reason), do: #{domain}.record_refund(refund, %{state: :canceled})
+              {:error, reason}
+          end
+        end
+
+        defp settle_refund(provider, _order, refund),
+          do: settle_refund(provider, nil, refund, refund.provider_ref)
+
+        defp settle_refund(provider, _order, refund, ref) do
+          state =
+            case provider.refund_status(ref) do
+              {:ok, state} -> state
+              {:error, _unreachable} -> :pending
+            end
+
+          #{domain}.record_refund(refund, %{provider_ref: ref, state: state})
+        end
+
+        defp refused?({_provider, status, _body}) when status in 400..499, do: true
+        defp refused?(:not_paid), do: true
+        defp refused?(_unreachable), do: false
 
         @doc "Handles provider `id`'s notification request: `{http_status, outcome}`."
         def notify(id, conn) do
@@ -1077,13 +1299,37 @@ if Code.ensure_loaded?(Igniter) do
       """
     end
 
-    defp orders_controller(web, domain) do
+    defp orders_controller(web, domain, payments) do
       """
       defmodule #{web}.OrdersController do
         use #{web}, :controller
 
-        def index(conn, _params),
-          do: render(conn, :index, orders: #{inspect(domain)}.list_orders!())
+        alias #{inspect(payments)}
+
+        def index(conn, _params) do
+          Payments.refresh_refunds()
+          orders = #{inspect(domain)}.list_orders!(load: [:refunded_cents, :refund_count])
+          render(conn, :index, orders: orders)
+        end
+
+        def refund(conn, %{"id" => id} = params) do
+          conn =
+            case Payments.refund(id, params["amount"], params["n"]) do
+              {:ok, _refund} ->
+                put_flash(conn, :info, "The refund is on its way.")
+
+              {:error, :amount} ->
+                put_flash(conn, :error, "Enter an amount up to what is left to refund.")
+
+              {:error, :stale} ->
+                put_flash(conn, :error, "This order was refunded meanwhile. Check it and try again.")
+
+              {:error, _reason} ->
+                put_flash(conn, :error, "The refund could not be made. Please try again later.")
+            end
+
+          redirect(conn, to: "/owner/orders")
+        end
       end
       """
     end
@@ -1097,10 +1343,12 @@ if Code.ensure_loaded?(Igniter) do
           ~H\"\"\"
           <main>
             <h1>Orders</h1>
+            <p :if={Phoenix.Flash.get(@flash, :info)} role="status">{Phoenix.Flash.get(@flash, :info)}</p>
+            <p :if={Phoenix.Flash.get(@flash, :error)} role="alert">{Phoenix.Flash.get(@flash, :error)}</p>
             <p :if={@orders == []} class="orders-empty">No order yet.</p>
             <table :if={@orders != []} class="orders">
               <thead>
-                <tr><th>Placed</th><th>Items</th><th>Total</th><th>Paid with</th><th>State</th></tr>
+                <tr><th>Placed</th><th>Items</th><th>Total</th><th>Paid with</th><th>State</th><th>Refunds</th></tr>
               </thead>
               <tbody>
                 <tr :for={order <- @orders} data-state={order.state}>
@@ -1109,6 +1357,28 @@ if Code.ensure_loaded?(Igniter) do
                   <td>{#{web}.Checkout.price(order.total_cents, order.currency)}</td>
                   <td class="provider">{order.provider}</td>
                   <td class="state">{order.state}</td>
+                  <td>
+                    <span :if={order.refunded_cents > 0} class="refunded">
+                      Refunded {#{web}.Checkout.price(order.refunded_cents, order.currency)}
+                    </span>
+                    <form
+                      :if={order.state == :paid and order.refunded_cents < order.total_cents}
+                      action={"/owner/orders/\#{order.id}/refund"}
+                      method="post"
+                      class="refund"
+                    >
+                      <input type="hidden" name="_csrf_token" value={get_csrf_token()} />
+                      <input type="hidden" name="n" value={order.refund_count} />
+                      <input
+                        type="text"
+                        name="amount"
+                        inputmode="decimal"
+                        aria-label="Amount to refund"
+                        placeholder={#{web}.Checkout.price(order.total_cents - order.refunded_cents, order.currency)}
+                      />
+                      <button type="submit">Refund</button>
+                    </form>
+                  </td>
                 </tr>
               </tbody>
             </table>
@@ -1343,6 +1613,30 @@ if Code.ensure_loaded?(Igniter) do
             |> post("/payments/nobody/webhook", "{}")
 
           assert conn.status == 404
+        end
+
+        test "the owner refunds part of a paid order once, and never more than is left" do
+          session = checkout!()
+          Fake.pay(session["id"])
+          id = order_id(session["id"])
+          build_conn() |> get("/order-confirmation?order=" <> id) |> html_response(200)
+          password = Application.fetch_env!(:#{app}, :owner_password)
+          owner = fn -> put_req_header(build_conn(), "authorization", Plug.BasicAuth.encode_basic_auth("owner", password)) end
+
+          for _press <- 1..2 do
+            assert owner.() |> post("/owner/orders/\#{id}/refund", %{"amount" => "5,00", "n" => "0"}) |> redirected_to(302)
+          end
+
+          intent = Fake.session(session["id"])["payment_intent"]
+          assert [%{"amount" => 500}] = Enum.filter(Fake.refunds(), &(&1["payment_intent"] == intent))
+
+          conn = owner.() |> post("/owner/orders/\#{id}/refund", %{"amount" => "31.01", "n" => "1"})
+          assert Phoenix.Flash.get(conn.assigns.flash, :error) =~ "left to refund"
+
+          assert %{rows: [[500, "succeeded"]]} =
+                   #{repo}.query!("select amount_cents, state from order_refunds where order_id::text = $1", [id])
+
+          assert owner.() |> get("/owner/orders") |> html_response(200) =~ ~r/class="refunded"[^>]*>\\s*Refunded \\$5\\.00/
         end
 
         test "the owner reads orders, their provider and their state" do
