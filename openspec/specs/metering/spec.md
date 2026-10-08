@@ -321,6 +321,7 @@ Then:
 | `backend_kind` | `Atom` | no | yes | -- |
 | `backend_ref` | `String` | yes | yes | -- |
 | `call` | `String` | yes | yes | -- |
+| `credits` | `Decimal` | yes | yes | -- |
 | `currency` | `String` | yes | yes | -- |
 | `funding_source` | `Atom` | no | yes | -- |
 | `id` | `UUIDv7` | no | yes | _opaque (function)_ |
@@ -368,7 +369,7 @@ Applied to every action of the matching type, not to one action.
 - change `Axonn.Operators.Changes.Audit`
 - validate present(attributes: `[:quantity]`, exactly: `1`) when attribute_does_not_equal(attribute: `:measurement`, value: `:unmeterable`)
 - validate present(attributes: `[:quantity]`, exactly: `0`) when attribute_equals(attribute: `:measurement`, value: `:unmeterable`)
-- validate present(attributes: `[:amount, :currency]`, exactly: `0`) when one_of(attribute: `:unit`, values: `[:input_tokens, :output_tokens, :cached_input_tokens, :cache_creation_tokens, :reasoning_tokens]`)
+- validate present(attributes: `[:amount, :currency, :credits]`, exactly: `0`) when one_of(attribute: `:unit`, values: `[:input_tokens, :output_tokens, :cached_input_tokens, :cache_creation_tokens, :reasoning_tokens, :image_output_tokens]`)
 
 #### Policies
 

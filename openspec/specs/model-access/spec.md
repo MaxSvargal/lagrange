@@ -1343,6 +1343,64 @@ Then:
   authorize_if: tenant_ref == {:_context, :tenant_id}
 ```
 
+### `Axonn.ModelAccess.ImageModel`
+
+**Multitenancy:** none declared. Isolation for this resource is by placement or policy, not by strategy -- see the resource moduledoc for which, and why.
+
+#### Attributes
+
+| Name | Type | Nullable | Public | Default |
+|---|---|---|---|---|
+| `author_id` | `UUID` | yes | yes | -- |
+| `digest` | `String` | no | yes | -- |
+| `enabled` | `Boolean` | no | yes | `true` |
+| `id` | `UUIDv7` | no | yes | _opaque (function)_ |
+| `input_usd_per_mtok` | `Decimal` | no | yes | -- |
+| `inserted_at` | `UtcDatetimeUsec` | no | no | _opaque (function)_ |
+| `label` | `String` | no | yes | -- |
+| `markup` | `Decimal` | no | yes | `Decimal.new("1")` |
+| `model` | `String` | no | yes | -- |
+| `note` | `String` | yes | yes | -- |
+| `output_image_usd_per_mtok` | `Decimal` | no | yes | -- |
+| `output_text_usd_per_mtok` | `Decimal` | no | yes | -- |
+| `sizes` | `{:array, Ash.Type.Atom}` | no | yes | -- |
+| `version` | `Integer` | no | yes | -- |
+
+#### Identities
+
+- `one_version_per_model`: `model`, `version`
+
+#### Actions
+
+- **`publish`** (`create`)
+  - Publishes an image model's prices, sizes and markup as its next version.
+  - change `Axonn.Agents.Profiles.Changes.Version`(content: `[:label, :enabled, :sizes, :input_usd_per_mtok, :output_text_usd_per_mtok, :output_image_usd_per_mtok, :markup]`, key: `[:model]`)
+  - change `Axonn.Operators.Changes.Audit`
+- **`current`** (`read`)
+  - The newest version of every image model.
+  - filter `not exists(Axonn.ModelAccess.ImageModel, ((model == parent(model)) and (version > parent(version))))`
+  - prepare build(options: `[sort: [model: :asc]]`)
+- **`history`** (`read`)
+  - Every version of every image model, newest first.
+  - prepare build(options: `[sort: [model: :asc, version: :desc]]`)
+- **`read`** (`read`, primary)
+  - Every version of every image model, for operators.
+
+#### Policies
+
+```
+When:
+  action.type == :read
+Then:
+  authorize_if: actor is an enabled operator
+  
+When:
+  action.type == :create
+Then:
+  forbid_unless: actor is an enabled operator
+  authorize_if: actor.configures_agents? == true
+```
+
 ### `Axonn.ModelAccess.PlanCap`
 
 **Multitenancy:** none declared. Isolation for this resource is by placement or policy, not by strategy -- see the resource moduledoc for which, and why.
