@@ -1,0 +1,43 @@
+defmodule AxonnAi.MixProject do
+  use Mix.Project
+
+  @version "0.1.0"
+
+  def project do
+    [
+      app: :axonn_ai,
+      version: @version,
+      elixir: "~> 1.17",
+      start_permanent: false,
+      deps: deps(),
+      description:
+        "A chat and an assistant for an Axonn application, answering through the " <>
+          "platform's AI gateway on the owner's credits.",
+      package: [
+        licenses: ["MIT"],
+        links: %{},
+        files: ~w(lib priv mix.exs README.md LICENSE)
+      ],
+      docs: [main: "readme", extras: ["README.md"]]
+    ]
+  end
+
+  def application, do: [extra_applications: [:logger]]
+
+  defp deps do
+    [
+      {:req, "~> 0.5"},
+      {:plug, "~> 1.15"},
+      {:jason, "~> 1.4"},
+      {:igniter, "~> 0.6", optional: true},
+      kit(),
+      {:ex_doc, "~> 0.34", only: :dev, runtime: false}
+    ]
+  end
+
+  defp kit do
+    if File.exists?(Path.expand("../axonn_kit/mix.exs", __DIR__)),
+      do: {:axonn_kit, path: "../axonn_kit", runtime: false, optional: true},
+      else: {:axonn_kit, "~> 0.1", runtime: false, optional: true}
+  end
+end
