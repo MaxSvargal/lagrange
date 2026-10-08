@@ -1,0 +1,177 @@
+defmodule AxonnPayments.Providers.YooKassa do
+  @moduledoc """
+  YooKassa's payments API v3 as a provider (`design/FR-335`). A payment's
+  ref is YooKassa's payment id. Requests carry Basic auth `shopId:secretKey`
+  and an `Idempotence-Key`; amounts are decimal strings in rubles.
+
+  Config: `config :axonn_payments, :yookassa, shop_id: ..., secret_key: ...,
+  vat_code: ...`; `:yookassa_req_options` is merged into every request.
+  """
+
+  @behaviour AxonnPayments.Provider
+
+  alias AxonnPayments.Money
+
+  @events ["payment.succeeded", "payment.canceled", "payment.waiting_for_capture"]
+
+  @impl true
+  def id, do: "yookassa"
+
+  @impl true
+  def name, do: "YooKassa"
+
+  @impl true
+  def configured?, do: credentials() != nil
+
+  @impl true
+  def mode do
+    case credentials() do
+      {_shop, "test_" <> _rest} -> :test
+      _live -> :live
+    end
+  end
+
+  @impl true
+  def currencies, do: ["RUB"]
+
+  @impl true
+  def secrets, do: ["YOOKASSA_SHOP_ID", "YOOKASSA_SECRET_KEY"]
+
+  @impl true
+  def hosts, do: ["api.yookassa.ru:443"]
+
+  @impl true
+  def refused_status, do: 200
+
+  @impl true
+  def start(order, return_url, key) do
+    body = %{
+      amount: amount(order.total_cents, order.currency),
+      capture: true,
+      confirmation: %{type: "redirect", return_url: return_url},
+      description: String.slice("Order #{order.id}", 0, 128),
+      metadata: %{order_id: to_string(order.id), attempt: Map.get(order, :attempt) || 1}
+    }
+
+    with {:ok, req} <- request(),
+         {:ok, payment} <-
+           answer(Req.post(req, url: "/v3/payments", json: body, headers: key(key))) do
+      case payment do
+        %{"id" => ref, "confirmation" => %{"confirmation_url" => url}} ->
+          {:ok, %{ref: ref, redirect: url}}
+
+        other ->
+          {:error, {:yookassa, :no_confirmation, other}}
+      end
+    end
+  end
+
+  @impl true
+  def notification(raw_body, _headers, _ip) do
+    case Jason.decode(raw_body) do
+      {:ok, %{"event" => event, "object" => %{"id" => ref}}}
+      when event in @events and is_binary(ref) ->
+        {:ok, ref}
+
+      _other ->
+        :ignore
+    end
+  end
+
+  @impl true
+  def payment(ref) do
+    with {:ok, req} <- request(),
+         {:ok, payment} <- answer(Req.get(req, url: "/v3/payments/" <> segment(ref))) do
+      currency = get_in(payment, ["amount", "currency"])
+
+      {:ok,
+       %{
+         status: status(payment["status"]),
+         amount: cents(get_in(payment, ["amount", "value"]), currency),
+         currency: currency && Money.normalize(currency),
+         order_id: get_in(payment, ["metadata", "order_id"])
+       }}
+    end
+  end
+
+  @impl true
+  def refund(ref, %{amount: cents, currency: currency}, key) do
+    body = %{payment_id: ref, amount: amount(cents, currency)}
+
+    with {:ok, req} <- request(),
+         {:ok, %{"id" => id}} <-
+           answer(Req.post(req, url: "/v3/refunds", json: body, headers: key(key))) do
+      {:ok, id}
+    end
+  end
+
+  @impl true
+  def refund_status(refund_ref) do
+    with {:ok, req} <- request(),
+         {:ok, refund} <- answer(Req.get(req, url: "/v3/refunds/" <> segment(refund_ref))) do
+      {:ok,
+       case refund["status"] do
+         "succeeded" -> :succeeded
+         "canceled" -> :canceled
+         _pending -> :pending
+       end}
+    end
+  end
+
+  defp amount(cents, currency) do
+    %{value: Money.to_decimal_string(cents, currency), currency: Money.normalize(currency)}
+  end
+
+  defp cents(value, currency) when is_binary(value) and is_binary(currency) do
+    case Money.from_decimal_string(value, currency) do
+      {:ok, cents} -> cents
+      :error -> nil
+    end
+  end
+
+  defp cents(_value, _currency), do: nil
+
+  defp status("succeeded"), do: :succeeded
+  defp status("canceled"), do: :canceled
+  defp status("waiting_for_capture"), do: :waiting_for_capture
+  defp status(_pending), do: :pending
+
+  defp key(key), do: [{"idempotence-key", key}]
+
+  defp segment(id), do: URI.encode(id, &URI.char_unreserved?/1)
+
+  defp answer({:ok, %Req.Response{status: 200, body: %{} = body}}), do: {:ok, body}
+  defp answer({:ok, response}), do: {:error, {:yookassa, response.status, response.body}}
+  defp answer({:error, reason}), do: {:error, reason}
+
+  defp request do
+    case credentials() do
+      nil ->
+        {:error, :not_set_up}
+
+      {shop_id, secret_key} ->
+        {:ok,
+         [
+           base_url: "https://api.yookassa.ru",
+           auth: {:basic, shop_id <> ":" <> secret_key},
+           retry: false,
+           receive_timeout: 15_000
+         ]
+         |> Keyword.merge(Application.get_env(:axonn_payments, :yookassa_req_options, []))
+         |> Req.new()}
+    end
+  end
+
+  defp credentials do
+    config = Application.get_env(:axonn_payments, :yookassa, [])
+
+    case {present(config[:shop_id]), present(config[:secret_key])} do
+      {shop, secret} when is_binary(shop) and is_binary(secret) -> {shop, secret}
+      _unset -> nil
+    end
+  end
+
+  defp present(value) when is_integer(value), do: Integer.to_string(value)
+  defp present(value) when is_binary(value) and value != "", do: value
+  defp present(_none), do: nil
+end

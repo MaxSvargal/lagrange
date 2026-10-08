@@ -63,7 +63,9 @@ if Code.ensure_loaded?(Igniter) do
     end
 
     defp install(igniter, n) do
-      {cart?, igniter} = Igniter.Project.Module.module_exists(igniter, Module.concat(n.prefix, Cart))
+      {cart?, igniter} =
+        Igniter.Project.Module.module_exists(igniter, Module.concat(n.prefix, Cart))
+
       web = n.web
 
       igniter
@@ -125,6 +127,17 @@ if Code.ensure_loaded?(Igniter) do
         config :axonn_payments,
           secret_key: System.get_env("STRIPE_SECRET_KEY"),
           webhook_secret: System.get_env("STRIPE_WEBHOOK_SECRET")
+      end
+      """)
+      |> AxonnKit.append("config/runtime.exs", "YOOKASSA_SHOP_ID", """
+
+      if config_env() != :test do
+        config :axonn_payments,
+          yookassa: [
+            shop_id: System.get_env("YOOKASSA_SHOP_ID"),
+            secret_key: System.get_env("YOOKASSA_SECRET_KEY"),
+            vat_code: System.get_env("YOOKASSA_VAT_CODE")
+          ]
       end
       """)
       |> AxonnKit.append("config/runtime.exs", "PAYMENT_PROVIDERS", """

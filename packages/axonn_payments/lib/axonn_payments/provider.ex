@@ -54,7 +54,7 @@ defmodule AxonnPayments.Provider do
   @callback secrets() :: [String.t()]
   @callback hosts() :: [String.t()]
 
-  @real [AxonnPayments.Providers.Stripe]
+  @real [AxonnPayments.Providers.Stripe, AxonnPayments.Providers.YooKassa]
   @fakes [AxonnPayments.Providers.Fake]
 
   @doc "Every provider the package has."
