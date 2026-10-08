@@ -11,7 +11,7 @@ beside it, with `changes/`, `checks/`, `validations/` and `workers/` subdirector
 
 | Dir | Files | What lives there | Capability |
 |---|---|---|---|
-| `design/` | 234 | Design runs: lanes and variants (`variant.ex`, `lanes/`), the design CLI port (`port/cli.ex`, `port/fake.ex`), site capture (`capture/`, `template_capture.ex`), references and Refero (`reference/`, `refero/`), templates and the catalog (`template/`, `template_page/`, `templates/`, `blueprints/`), materializing a design into code (`materializer/`, `materialization.ex`), rendering (`render/`), skills (`skills/`) | `design`, `design-*` |
+| `design/` | 234 | Design runs: lanes and variants (`variant.ex`, `lanes/`), the design CLI port (`port/cli.ex`, `port/fake.ex`), site capture (`capture/`, `template_capture.ex`), references and Refero (`reference/`, `refero/`), templates (`template/`, `template_page/`, `templates/`), the item catalog and its operator listings (`catalog.ex`, `items.ex`, `item_listing.ex`), materializing a design into code (`materializer/`, `materialization.ex`), rendering (`render/`), skills (`skills/`) | `design`, `design-*` |
 | `agents/` | 130 | Threads, `AgentRun` and its stages, leases, gates and pause (`agent_run.ex`, `pipeline/`, `gates.ex`, `pause.ex`), the role prompts (`roles/`), briefing, the AgentRuns port (`port/`), Oban workers | `agents`, `agents-*` |
 | `sandbox/` | 75 | Projects and their sandboxes: provisioning, BEAM sandboxes (`beam/`), publishing (`publish/`), the data store, network grants, the status watcher | `sandbox` |
 | `accounts/` | 65 | Users, auth, invitations, memberships, organizations, notifications | `accounts` |
