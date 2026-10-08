@@ -155,3 +155,51 @@ version SHALL keep the previous one readable.
 - **WHEN** it records image generation worth 2 credits
 - **THEN** the next report sends 50,000 tokens of overage, and a re-run sends
   nothing more
+
+### Requirement: `billing/FR-010` — one rule says whether a Stripe key moves real money
+
+Every place the platform or a generated application decides whether a Stripe
+secret key is live MUST reach the same answer, from one function. A key
+beginning `sk_live_` or `rk_live_` is live; one beginning `sk_test_` or
+`rk_test_` is test; any other value is not a secret key.
+
+A value that is not a secret key MUST be kept as the person entered it and MUST
+NOT be used to call Stripe. Payments MUST read as not set up, and the settings
+MUST say what the value looks like (a publishable key, a webhook secret, or
+neither) and what to paste instead.
+
+#### Scenario: a pasted publishable key is named, not used {#billing/FR-010/S1}
+
+- **WHEN** a person saves `pk_live_…` as the Stripe secret key
+- **THEN** the value is kept
+- **AND** checkout says payments are not set up and calls no Stripe API
+- **AND** the settings say it is a publishable key and ask for the secret key
+
+#### Scenario: every caller agrees {#billing/FR-010/S2}
+
+- **WHEN** any string is classified by the platform's settings, its webhook
+  registration and a generated application's checkout
+- **THEN** all three give the same answer
+
+### Requirement: `billing/FR-011` — a Stripe signature is verified one way, everywhere
+
+The platform's billing webhook and every generated application's payments
+webhook MUST verify Stripe's signature with the same function. A signature
+MUST be refused when no `v1` value matches the HMAC-SHA256 of the timestamp and
+the raw body, or when its timestamp is more than 300 seconds old. A timestamp
+ahead of the receiver's clock MUST NOT by itself refuse the event.
+
+A refused event MUST change nothing, and the reason (missing header, malformed
+header, stale, mismatched) MUST be logged without the body or the secret.
+
+#### Scenario: a replayed event is refused in both places {#billing/FR-011/S1}
+
+- **WHEN** an event signed 301 seconds ago reaches the platform's billing
+  webhook or an application's payments webhook
+- **THEN** both refuse it and change nothing
+
+#### Scenario: clock skew does not drop a real event {#billing/FR-011/S2}
+
+- **WHEN** a correctly signed event carries a timestamp 60 seconds ahead of the
+  receiver's clock
+- **THEN** it is accepted
