@@ -42,7 +42,7 @@ defmodule Mix.Tasks.AxonnKit.Gen.Backend do
       use AshPostgres.Repo, otp_app: :#{app}
 
       @impl true
-      def installed_extensions, do: ["ash-functions"]
+      def installed_extensions, do: #{inspect(AxonnKit.Extensions.installed())}
 
       @impl true
       def min_pg_version, do: %Version{major: 14, minor: 0, patch: 0}
