@@ -13,7 +13,9 @@ defmodule AxonnKit.AccountsTest do
     "lib/tasks/application.ex" => "    children = [\n      Tasks.Repo,\n      TasksWeb.Endpoint\n    ]\n",
     "lib/tasks_web.ex" => "  def live_view do\n    quote do\n      use Phoenix.LiveView\n    end\n  end\n",
     "lib/tasks_web/router.ex" => """
+    defmodule TasksWeb.Router do
       pipeline :browser do
+        plug :frame_headers
         plug :visitor
       end
 
@@ -25,6 +27,7 @@ defmodule AxonnKit.AccountsTest do
       defp visitor(conn, _opts) do
         conn
       end
+    end
     """,
     "lib/tasks_web/live.ex" => """
         visitor = session["visitor_id"]
@@ -70,6 +73,28 @@ defmodule AxonnKit.AccountsTest do
     refute files["AGENTS.md"] =~ "## Organizations"
 
     assert Accounts.wire(files, "tasks", plan(["accounts"], "account")) == files
+  end
+
+  test "an app with no operations still reads the signed-in person on every request" do
+    router = """
+    defmodule TasksWeb.Router do
+      pipeline :browser do
+        plug :frame_headers
+      end
+
+      scope "/", TasksWeb do
+        pipe_through :browser
+      end
+    end
+    """
+
+    plan = Plan.new(%{"items" => ["accounts"], "entities" => [], "operations" => []})
+    files = Accounts.wire(Map.put(@base, "lib/tasks_web/router.ex", router), "tasks", plan)
+    wired = files["lib/tasks_web/router.ex"]
+
+    assert wired =~ "    plug :frame_headers\n    plug :who\n"
+    assert wired =~ "defp who(conn, _opts)"
+    assert Code.string_to_quoted(wired) |> elem(0) == :ok
   end
 
   test "organizations hide a form from a role the matrix refuses it to" do
