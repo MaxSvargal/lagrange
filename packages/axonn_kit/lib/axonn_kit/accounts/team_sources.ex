@@ -195,7 +195,6 @@ defmodule AxonnKit.Accounts.TeamSources do
         end
 
         attribute :accepted_at, :utc_datetime_usec, public?: true
-        attribute :revoked_at, :utc_datetime_usec, public?: true
 
         create_timestamp :inserted_at
       end
@@ -322,25 +321,33 @@ defmodule AxonnKit.Accounts.TeamSources do
       end
 
       def change_role(user, organization_id, membership_id, role) do
-        with {:ok, mine} <- manager(user, organization_id),
-             {:ok, target} <- in_organization(membership_id, organization_id),
-             :ok <- grantable(mine, target, role),
-             :ok <- keeps_owner(target, role) do
-          target
-          |> Ash.Changeset.for_update(:change_role, %{role: role})
-          |> Ash.update(authorize?: false)
-        end
+        owners_locked(organization_id, fn ->
+          with {:ok, mine} <- manager(user, organization_id),
+               {:ok, target} <- in_organization(membership_id, organization_id),
+               :ok <- grantable(mine, target, role),
+               :ok <- keeps_owner(target, role) do
+            target
+            |> Ash.Changeset.for_update(:change_role, %{role: role})
+            |> Ash.update(authorize?: false)
+          end
+        end)
       end
 
       def leave(%{id: user_id} = user, organization_id, membership_id) do
-        with {:ok, %{user_id: ^user_id} = target} <- in_organization(membership_id, organization_id),
-             :ok <- keeps_owner(target, nil),
-             :ok <- Ash.destroy(target, authorize?: false) do
+        left =
+          owners_locked(organization_id, fn ->
+            with {:ok, %{user_id: ^user_id} = target} <- in_organization(membership_id, organization_id),
+                 :ok <- keeps_owner(target, nil) do
+              Ash.destroy(target, authorize?: false)
+            else
+              {:ok, _someone_else} -> {:error, @not_allowed}
+              {:error, _reason} = error -> error
+            end
+          end)
+
+        with :ok <- left do
           if current(user, nil) == nil, do: personal(user)
           :ok
-        else
-          {:ok, _someone_else} -> {:error, @not_allowed}
-          {:error, _reason} = error -> error
         end
       end
 
@@ -378,7 +385,6 @@ defmodule AxonnKit.Accounts.TeamSources do
         |> case do
           {:ok, nil} -> {:error, :invalid}
           {:ok, %{accepted_at: %DateTime{}}} -> {:error, :used}
-          {:ok, %{revoked_at: %DateTime{}}} -> {:error, :expired}
           {:ok, invitation} -> open(invitation)
           {:error, _error} -> {:error, :invalid}
         end
@@ -387,13 +393,32 @@ defmodule AxonnKit.Accounts.TeamSources do
       def invitation(_token), do: {:error, :invalid}
 
       def accept(token, user) do
-        with {:ok, invitation} <- invitation(token),
-             {:ok, membership} <- joined(user, invitation),
-             {:ok, _accepted} <-
-               invitation
-               |> Ash.Changeset.for_update(:accept, %{accepted_at: DateTime.utc_now(), accepted_by_id: user.id})
-               |> Ash.update(authorize?: false) do
-          {:ok, membership}
+        with {:ok, invitation} <- invitation(token) do
+          MyApp.Repo.transaction(fn ->
+            with :ok <- claim(invitation, user),
+                 {:ok, membership} <- joined(user, invitation) do
+              membership
+            else
+              {:error, reason} -> MyApp.Repo.rollback(reason)
+            end
+          end)
+        end
+      end
+
+      defp claim(invitation, user) do
+        now = DateTime.utc_now()
+
+        Invitation
+        |> Ash.Query.filter(id == ^invitation.id and is_nil(accepted_at) and expires_at > ^now)
+        |> Ash.bulk_update(:accept, %{accepted_at: now, accepted_by_id: user.id},
+          strategy: :atomic,
+          authorize?: false,
+          return_records?: true,
+          return_errors?: true
+        )
+        |> case do
+          %Ash.BulkResult{status: :success, records: [_claimed]} -> :ok
+          _taken -> {:error, :used}
         end
       end
 
@@ -465,6 +490,24 @@ defmodule AxonnKit.Accounts.TeamSources do
       end
 
       defp keeps_owner(_target, _role), do: :ok
+
+      defp owners_locked(organization_id, fun) do
+        MyApp.Repo.transaction(fn ->
+          MyApp.Repo.query!(
+            "select id from memberships where organization_id = $1 and role = 'owner' for update",
+            [Ecto.UUID.dump!(organization_id)]
+          )
+
+          case fun.() do
+            {:error, reason} -> MyApp.Repo.rollback(reason)
+            result -> result
+          end
+        end)
+        |> case do
+          {:ok, result} -> result
+          {:error, _reason} = error -> error
+        end
+      end
 
       defp hash(token), do: :crypto.hash(:sha256, token) |> Base.encode16(case: :lower)
     end
@@ -757,7 +800,6 @@ defmodule AxonnKit.Accounts.TeamSources do
 
       defp state(%{accepted_by: %{email: email}}), do: "accepted by #{email}"
       defp state(%{accepted_at: %DateTime{}}), do: "accepted"
-      defp state(%{revoked_at: %DateTime{}}), do: "revoked"
 
       defp state(invitation) do
         if DateTime.compare(invitation.expires_at, DateTime.utc_now()) == :gt,
@@ -777,20 +819,32 @@ defmodule AxonnKit.Accounts.TeamSources do
 
       def show(conn, %{"token" => token}) do
         case {Teams.invitation(token), conn.assigns.who} do
-          {{:ok, _invitation}, %{user: %{} = user}} ->
-            case Teams.accept(token, user) do
-              {:ok, membership} ->
-                conn |> put_session(:organization_id, membership.organization_id) |> redirect(to: "/")
-
-              {:error, _error} ->
-                render(conn, :show, state: :invalid, invitation: nil)
-            end
+          {{:ok, invitation}, %{user: %{}}} ->
+            render(conn, :show, state: :join, invitation: invitation, token: token)
 
           {{:ok, invitation}, _visitor} ->
-            conn |> put_session(:invitation, token) |> render(:show, state: :open, invitation: invitation)
+            conn
+            |> put_session(:invitation, token)
+            |> render(:show, state: :open, invitation: invitation, token: token)
 
           {{:error, state}, _who} ->
-            render(conn, :show, state: state, invitation: nil)
+            render(conn, :show, state: state, invitation: nil, token: token)
+        end
+      end
+
+      def accept(conn, %{"token" => token} = params) do
+        with %{user: %{} = user} <- conn.assigns.who,
+             {:ok, membership} <- Teams.accept(token, user) do
+          conn |> put_session(:organization_id, membership.organization_id) |> redirect(to: "/")
+        else
+          {:error, state} when state in [:expired, :used] ->
+            render(conn, :show, state: state, invitation: nil, token: token)
+
+          {:error, _error} ->
+            render(conn, :show, state: :invalid, invitation: nil, token: token)
+
+          _visitor ->
+            show(conn, params)
         end
       end
     end
@@ -806,6 +860,12 @@ defmodule AxonnKit.Accounts.TeamSources do
         ~H"""
         <main data-generated="invitation" style="max-width:32rem;margin:3rem auto;padding:0 1rem">
           <%= case @state do %>
+            <% :join -> %>
+              <h1>Join {@invitation.organization.name}</h1>
+              <form id="join" method="post" action={"/invitations/#{@token}"}>
+                <input type="hidden" name="_csrf_token" value={get_csrf_token()} />
+                <button type="submit">Join</button>
+              </form>
             <% :open -> %>
               <h1>Join {@invitation.organization.name}</h1>
               <p>Create an account or sign in to accept the invitation.</p>
@@ -837,7 +897,8 @@ defmodule AxonnKit.Accounts.TeamSources do
         post "/members/invite", MemberController, :invite
         post "/members/:id/role", MemberController, :role
         post "/members/:id/leave", MemberController, :leave
-        get "/invitations/:token", InvitationController, :show\
+        get "/invitations/:token", InvitationController, :show
+        post "/invitations/:token", InvitationController, :accept\
     """
   end
 end
