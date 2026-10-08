@@ -10,29 +10,32 @@ defmodule AxonnKit.Extensions do
   @spec postgres() :: [String.t()]
   def postgres, do: @postgres
 
-  @doc "The value of a generated Repo's `installed_extensions/0`, which `mix ash.codegen` migrates."
+  @doc """
+  The value of a generated Repo's `installed_extensions/0`. AshPostgres reads
+  the six names at runtime to offer their functions; `snapshot/0` keeps
+  `mix ash.codegen` from creating them other than through
+  `AxonnKit.Extensions.Migration`.
+  """
   @spec installed() :: [String.t() | module()]
-  def installed, do: ["ash-functions", AxonnKit.Extensions.Migration]
+  def installed, do: ["ash-functions", AxonnKit.Extensions.Migration | @postgres]
 
-  @doc "The extensions a generated Repo reports at runtime, so AshPostgres offers their functions."
-  @spec available() :: [String.t()]
-  def available, do: ["ash-functions" | @postgres]
+  @doc "Where a generated Repo's extension snapshot lives."
+  @spec snapshot_path() :: String.t()
+  def snapshot_path, do: "priv/resource_snapshots/repo/extensions.json"
 
-  @doc "The extension callbacks of a generated Repo, indented for its module body."
+  @doc "The extension snapshot that records the six as created by the migration."
+  @spec snapshot() :: String.t()
+  def snapshot do
+    names = Enum.map_join(@postgres, ",\n    ", &~s("#{&1}"))
+    "{\n  \"installed\": [\n    #{names}\n  ]\n}\n"
+  end
+
+  @doc "The extension callback of a generated Repo, indented for its module body."
   @spec repo_callbacks() :: String.t()
   def repo_callbacks do
     """
-      @available ~w(#{Enum.join(available(), " ")})
-
       @impl true
       def installed_extensions, do: #{inspect(installed())}
-
-      @impl true
-      def init(type, config) do
-        with {:ok, config} <- super(type, config) do
-          {:ok, Keyword.put(config, :installed_extensions, @available)}
-        end
-      end
     """
   end
 end

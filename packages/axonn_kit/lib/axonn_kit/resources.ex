@@ -23,6 +23,7 @@ defmodule AxonnKit.Resources do
     |> Map.new(&{resource_path(app, &1["name"]), resource(app, &1, operations)})
     |> Map.put(domain_path(app), domain(app, entities, operations))
     |> Map.put(repo_path(app), repo(app))
+    |> Map.put(AxonnKit.Extensions.snapshot_path(), AxonnKit.Extensions.snapshot())
   end
 
   def resource_path(app, name), do: "lib/#{app}/content/#{Naming.slug(name)}.ex"

@@ -39,6 +39,7 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
         def min_pg_version, do: %Version{major: 14, minor: 0, patch: 0}
       end
       """)
+      |> AxonnKit.create_once(AxonnKit.Extensions.snapshot_path(), AxonnKit.Extensions.snapshot())
       |> AxonnKit.create_module(AxonnKit.domain(igniter), """
       defmodule #{domain} do
         @moduledoc "What this application stores."

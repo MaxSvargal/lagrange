@@ -3,11 +3,13 @@ defmodule AxonnKit.ExtensionsTest do
 
   import Igniter.Test
 
-  test "a generated Repo migrates ash-functions and the platform's six through one tolerant extension" do
-    assert AxonnKit.Extensions.installed() == ["ash-functions", AxonnKit.Extensions.Migration]
+  @six ~w(vector pg_trgm citext btree_gist unaccent ltree)
 
-    assert AxonnKit.Extensions.available() ==
-             ~w(ash-functions vector pg_trgm citext btree_gist unaccent ltree)
+  test "a generated Repo names the six at runtime and migrates them through one tolerant extension" do
+    assert AxonnKit.Extensions.installed() ==
+             ["ash-functions", AxonnKit.Extensions.Migration | @six]
+
+    assert Jason.decode!(AxonnKit.Extensions.snapshot()) == %{"installed" => @six}
 
     {"axonn_extensions", 1, install, _uninstall} = AxonnKit.Extensions.Migration.extension()
     assert install.(0) =~ "EXCEPTION WHEN insufficient_privilege OR feature_not_supported"
@@ -19,9 +21,9 @@ defmodule AxonnKit.ExtensionsTest do
     {:ok, {_igniter, source, _zipper}} = Igniter.Project.Module.find_module(igniter, Test.Repo)
     content = Rewrite.Source.get(source, :content)
 
-    assert content =~
-             ~r/def installed_extensions,\s+do: #{Regex.escape(inspect(AxonnKit.Extensions.installed()))}/
+    [_, list] = Regex.run(~r/def installed_extensions,\s+do: (\[.*?\])/s, content)
+    assert Code.eval_string(list) |> elem(0) == AxonnKit.Extensions.installed()
 
-    assert content =~ "Keyword.put(config, :installed_extensions, @available)"
+    assert Igniter.exists?(igniter, AxonnKit.Extensions.snapshot_path())
   end
 end
