@@ -1,11 +1,13 @@
 defmodule AxonnKit.Resources do
   @moduledoc """
   The content domain, its repo and one Ash resource per plan entity
-  (`design/FR-330`). The repo carries no credentials: `config/runtime.exs`
-  reads them from the environment.
+  (`design/FR-330`), scoped as the entity's plan scope says
+  (`design/FR-336`, `design/FR-337`). The repo carries no credentials:
+  `config/runtime.exs` reads them from the environment.
   """
 
   alias AxonnKit.Naming
+  alias AxonnKit.Plan
 
   @write_defines [
     {"create", "create", :create},
@@ -18,7 +20,7 @@ defmodule AxonnKit.Resources do
 
   def files(app, entities, operations) do
     entities
-    |> Map.new(&{resource_path(app, &1["name"]), resource(app, &1)})
+    |> Map.new(&{resource_path(app, &1["name"]), resource(app, &1, operations)})
     |> Map.put(domain_path(app), domain(app, entities, operations))
     |> Map.put(repo_path(app), repo(app))
   end
@@ -73,6 +75,21 @@ defmodule AxonnKit.Resources do
   end
 
   def defines(entity, operations) do
+    case Plan.scope(entity) do
+      scope when scope in ["account", "organization"] -> scoped_defines(entity, operations)
+      _visitor -> visitor_defines(entity, operations)
+    end
+  end
+
+  defp scoped_defines(entity, operations) do
+    name = entity["name"]
+    writes = for %{"entity" => ^name, "slug" => slug} <- operations, do: slug
+
+    "      define :list_#{table(entity)}, action: :read\n" <>
+      Enum.map_join(writes, &"      define :#{&1}, action: :#{&1}\n")
+  end
+
+  defp visitor_defines(entity, operations) do
     name = entity["name"]
     table = table(entity)
     named = for %{"entity" => ^name, "kind" => kind} <- operations, into: MapSet.new(), do: kind
@@ -82,14 +99,32 @@ defmodule AxonnKit.Resources do
         "      define :#{verb}_#{Naming.slug(name)}, action: :#{action}\n"
       end
 
-    Enum.join([
-      "      define :list_#{table}, action: :read\n",
-      "      define :list_#{table}_for_visitor, action: :for_visitor, args: [:visitor_id]\n"
-      | writes
-    ])
+    person =
+      if entity["follows"] == "account",
+        do: [
+          "      define :list_#{table}_for_person, action: :for_person, args: [:visitor_id, :user_id]\n"
+        ],
+        else: []
+
+    Enum.join(
+      [
+        "      define :list_#{table}, action: :read\n",
+        "      define :list_#{table}_for_visitor, action: :for_visitor, args: [:visitor_id]\n"
+        | person
+      ] ++ writes
+    )
   end
 
-  def resource(app, entity) do
+  @doc "The resource of `entity`; a person's scope gives it one action per operation of `operations`."
+  def resource(app, entity, operations \\ []) do
+    case Plan.scope(entity) do
+      "organization" -> AxonnKit.Resources.Scoped.resource(app, entity, operations, :organization)
+      "account" -> AxonnKit.Resources.Scoped.resource(app, entity, operations, :account)
+      _visitor -> visitor_resource(app, entity)
+    end
+  end
+
+  defp visitor_resource(app, entity) do
     """
     defmodule #{Naming.module(app, entity["name"])} do
       @moduledoc \"\"\"
@@ -118,7 +153,7 @@ defmodule AxonnKit.Resources do
           argument :visitor_id, :string, allow_nil?: false
           filter expr(is_nil(visitor_id) or visitor_id == ^arg(:visitor_id))
         end
-      end
+    #{for_person(entity)}  end
 
       attributes do
         uuid_primary_key :id
@@ -132,7 +167,7 @@ defmodule AxonnKit.Resources do
           allow_nil? true
           public? false
         end
-
+    #{person_attribute(entity)}
         create_timestamp :inserted_at
         update_timestamp :updated_at
       end
@@ -140,9 +175,40 @@ defmodule AxonnKit.Resources do
     """
   end
 
-  defp table(entity), do: entity["table"] || Naming.table(entity["name"])
+  defp for_person(%{"follows" => "account"}) do
+    """
 
-  defp attributes(fields) do
+        read :for_person do
+          argument :visitor_id, :string, allow_nil?: true
+          argument :user_id, :uuid, allow_nil?: true
+
+          filter expr(
+                   (is_nil(user_id) and (is_nil(visitor_id) or visitor_id == ^arg(:visitor_id))) or
+                     (not is_nil(^arg(:user_id)) and user_id == ^arg(:user_id))
+                 )
+        end
+    """
+  end
+
+  defp for_person(_entity), do: ""
+
+  defp person_attribute(%{"follows" => "account"}) do
+    """
+
+        attribute :user_id, :uuid do
+          allow_nil? true
+          public? false
+        end
+    """
+  end
+
+  defp person_attribute(_entity), do: ""
+
+  @doc false
+  def table(entity), do: entity["table"] || Naming.table(entity["name"])
+
+  @doc false
+  def attributes(fields) do
     Enum.map_join(fields, "\n", fn field ->
       "    attribute :#{field["name"]}, :#{field["type"] || "string"} do\n" <>
         "      allow_nil? #{field["required"] != true}\n" <>
@@ -155,9 +221,10 @@ defmodule AxonnKit.Resources do
   defp default(nil), do: ""
   defp default(value), do: "      default #{inspect(value)}\n"
 
-  defp relationships(_app, []), do: "\n"
+  @doc false
+  def relationships(_app, []), do: "\n"
 
-  defp relationships(app, relations) do
+  def relationships(app, relations) do
     declared =
       Enum.map_join(relations, "\n", fn relation ->
         target = Naming.module(app, relation["target"])
