@@ -4,7 +4,10 @@ defmodule AxonnKit.Probe do
   socket (`agents/FR-315`). Every operation `<App>Web.Operations.operations/0`
   lists is submitted filled from a seeded row, with each required input blank,
   and, for an update or a delete, aimed at another visitor's row; every page
-  the router serves is looked for by following links from `/`. Prints one
+  the router serves is looked for by following links from `/`. With accounts
+  (`agents/FR-319`) it signs two people up, aims each operation and read
+  action at the second person's or organization's row, and submits each
+  operation the role matrix denies as a person holding that role. Prints one
   JSON object per finding and a last
   `{"probed": slugs, "required": %{slug => inputs}, "pages": paths}` line.
   Every write runs in a sandboxed transaction that is rolled back.
@@ -19,6 +22,8 @@ defmodule AxonnKit.Probe do
               Phoenix.Router,
               Plug.Conn
             ]}
+
+  @leaves ["/sign-out"]
 
   @doc "The shell command that probes the application from its root."
   def command, do: ~s{mix run --no-start -e "AxonnKit.Probe.main()"}
@@ -54,7 +59,13 @@ defmodule AxonnKit.Probe do
     app = Mix.Project.config()[:app]
     names = AxonnKit.Naming.names(to_string(app))
     repo = if Code.ensure_loaded?(names.repo), do: names.repo
-    %{app: app, web: names.web, endpoint: Module.concat(names.web, Endpoint), repo: repo}
+    %{
+      app: app,
+      web: names.web,
+      endpoint: Module.concat(names.web, Endpoint),
+      repo: repo,
+      accounts: Module.concat([Macro.camelize(to_string(app)), "Accounts"])
+    }
   end
 
   defp start(plan) do
@@ -97,8 +108,12 @@ defmodule AxonnKit.Probe do
 
     {pages, live?} = pages(Module.concat(plan.web, Router))
     operations = operations(plan.web)
-    probe = %{endpoint: plan.endpoint, live?: live?, pages: pages}
-    findings = navigation(probe) ++ Enum.flat_map(operations, &operation(probe, &1))
+    probe = people(%{endpoint: plan.endpoint, live?: live?, pages: pages, accounts: nil}, plan)
+
+    findings =
+      navigation(probe) ++
+        Enum.flat_map(operations, &operation(probe, &1)) ++
+        reads(probe, operations) ++ roles(probe, operations)
 
     Enum.each(findings, &IO.puts(JSON.encode!(&1)))
 
@@ -152,7 +167,13 @@ defmodule AxonnKit.Probe do
   # --- navigation ----------------------------------------------------------
 
   defp navigation(probe) do
-    {reached, links} = walk(probe, ["/"], MapSet.new(), %{})
+    starts = if probe.accounts, do: [conn(probe), Phoenix.ConnTest.build_conn()], else: [conn(probe)]
+
+    {reached, links} =
+      Enum.reduce(starts, {MapSet.new(), %{}}, fn start, {reached, links} ->
+        {seen, found} = walk(probe, start, ["/"], MapSet.new(), %{})
+        {MapSet.union(reached, seen), Map.merge(links, found, fn _path, a, b -> Enum.uniq(a ++ b) end)}
+      end)
 
     for path <- probe.pages, not MapSet.member?(reached, path) do
       missed_by = for {from, hrefs} <- links, path not in hrefs, do: from
@@ -160,21 +181,26 @@ defmodule AxonnKit.Probe do
     end
   end
 
-  defp walk(_probe, [], reached, links), do: {reached, links}
+  defp walk(_probe, _start, [], reached, links), do: {reached, links}
 
-  defp walk(probe, [path | queue], reached, links) do
-    if MapSet.member?(reached, path) do
-      walk(probe, queue, reached, links)
-    else
-      reached = MapSet.put(reached, path)
+  defp walk(probe, start, [path | queue], reached, links) do
+    cond do
+      MapSet.member?(reached, path) ->
+        walk(probe, start, queue, reached, links)
 
-      hrefs =
-        case visit(probe, conn(probe), path) do
-          {:ok, conn} -> hrefs(conn.resp_body)
-          _unreachable -> []
-        end
+      path in @leaves ->
+        walk(probe, start, queue, MapSet.put(reached, path), links)
 
-      walk(probe, queue ++ hrefs, reached, Map.put(links, path, hrefs))
+      true ->
+        reached = MapSet.put(reached, path)
+
+        hrefs =
+          case visit(probe, start, path) do
+            {:ok, conn} -> hrefs(conn.resp_body)
+            _unreachable -> []
+          end
+
+        walk(probe, start, queue ++ hrefs, reached, Map.put(links, path, hrefs))
     end
   end
 
@@ -202,6 +228,8 @@ defmodule AxonnKit.Probe do
     op = %{"slug" => slug, "kind" => kind, "inputs" => inputs}
     selector = selector(probe, slug)
 
+    if kind in ["update", "delete"], do: own_row(probe, resource)
+
     case form_page(probe, selector) do
       nil ->
         [
@@ -223,9 +251,12 @@ defmodule AxonnKit.Probe do
               do: finding
 
         others =
-          if kind in ["update", "delete"],
-            do: List.wrap(other_visitor(probe, op, resource, page, selector, seeded)),
-            else: []
+          if kind in ["update", "delete"] do
+            own_row(probe, resource)
+            List.wrap(other_visitor(probe, op, resource, page, selector, seeded))
+          else
+            []
+          end
 
         List.wrap(filled) ++ blanks ++ others
     end
@@ -304,13 +335,14 @@ defmodule AxonnKit.Probe do
   end
 
   defp other_visitor(probe, op, resource, page, selector, values) do
-    base = %{"check" => "other_visitor", "operation" => op["slug"], "page" => page}
+    {check, whose} = other(probe, resource)
+    base = %{"check" => check, "operation" => op["slug"], "page" => page}
 
-    case foreign_row(resource) do
-      {:ok, row} ->
+    case foreign_row(probe, resource) do
+      {:ok, row, opts} ->
         changed = Map.new(values, fn {name, value} -> {name, changed(value)} end)
         outcome = submit(probe, page, selector, changed, %{"id" => to_string(row.id)})
-        now = Ash.get(resource, row.id, authorize?: false)
+        now = Ash.get(resource, row.id, opts)
 
         untouched? =
           case {op["kind"], now} do
@@ -331,7 +363,7 @@ defmodule AxonnKit.Probe do
             Map.merge(base, %{
               "values" => changed,
               "response" => "changed",
-              "said" => "another visitor's #{inspect(resource)} #{row.id} was #{op["kind"]}d"
+              "said" => "#{whose} #{inspect(resource)} #{row.id} was #{op["kind"]}d"
             })
         end
 
@@ -351,10 +383,10 @@ defmodule AxonnKit.Probe do
 
   defp submit(%{live?: true} = probe, page, selector, values, extra) do
     with {:ok, conn} <- visit(probe, conn(probe), page),
-         {:ok, view, _html} <- Phoenix.LiveViewTest.__live__(conn, nil, []) do
+         {:ok, view, _html} <- Phoenix.LiveViewTest.__live__(conn, nil, on_error: :ignore) do
       result =
         view
-        |> Phoenix.LiveViewTest.form(selector, values)
+        |> Phoenix.LiveViewTest.form(first_form(conn.resp_body, selector), values)
         |> Phoenix.LiveViewTest.render_submit(extra)
 
       case result do
@@ -448,7 +480,7 @@ defmodule AxonnKit.Probe do
   end
 
   defp form_page(probe, selector) do
-    Enum.find_value(probe.pages, fn path ->
+    Enum.find_value(probe.pages -- @leaves, fn path ->
       with {:ok, conn} <- visit(probe, conn(probe), path),
            found when found != [] <-
              conn.resp_body
@@ -460,6 +492,19 @@ defmodule AxonnKit.Probe do
         _absent -> nil
       end
     end)
+  end
+
+  defp first_form(html, selector) do
+    case html |> LazyHTML.from_document() |> LazyHTML.query(selector) |> Enum.to_list() do
+      [first, _second | _more] ->
+        case attribute(first, "id") do
+          "" -> selector
+          id -> ~s(form[id="#{id}"])
+        end
+
+      _one_or_none ->
+        selector
+    end
   end
 
   defp selector(%{live?: true}, slug), do: ~s(form[phx-submit="#{slug}"])
@@ -489,7 +534,7 @@ defmodule AxonnKit.Probe do
 
   defp seeded(resource, inputs) do
     row =
-      case Ash.read_first(resource, authorize?: false) do
+      case Ash.read_first(resource, opts(resource)) do
         {:ok, row} -> row
         _none -> nil
       end
@@ -521,13 +566,32 @@ defmodule AxonnKit.Probe do
   end
 
   defp count(resource) do
-    case Ash.count(resource, authorize?: false) do
+    case Ash.count(resource, opts(resource)) do
       {:ok, count} -> count
       _unreadable -> 0
     end
   end
 
-  defp foreign_row(resource) do
+  defp foreign_row(%{accounts: %{other: other}}, resource) do
+    case {scope(resource), Ash.read_first(resource, opts(resource))} do
+      {:organization, {:ok, %{} = row}} when is_binary(other.organization_id) ->
+        tenant = [tenant: other.organization_id]
+        row = Ash.Seed.seed!(resource, copied(resource, row, [:organization_id]), tenant)
+        {:ok, row, [authorize?: false] ++ tenant}
+
+      {:account, {:ok, %{} = row}} ->
+        attributes = Map.put(copied(resource, row, [:user_id]), :user_id, other.user.id)
+        {:ok, Ash.Seed.seed!(resource, attributes), [authorize?: false]}
+
+      {scope, _row} when scope in [:visitor, :public] ->
+        foreign_row(nil, resource)
+
+      _no_row ->
+        :no_row
+    end
+  end
+
+  defp foreign_row(_probe, resource) do
     with %{} <- Ash.Resource.Info.attribute(resource, :visitor_id),
          {:ok, %{} = row} <- Ash.read_first(resource, authorize?: false) do
       attributes =
@@ -538,11 +602,19 @@ defmodule AxonnKit.Probe do
             do: {attribute.name, Map.get(row, attribute.name)}
 
       other = Base.url_encode64(:crypto.strong_rand_bytes(16), padding: false)
-      {:ok, Ash.Seed.seed!(resource, Map.put(attributes, :visitor_id, other))}
+      {:ok, Ash.Seed.seed!(resource, Map.put(attributes, :visitor_id, other)), [authorize?: false]}
     else
       nil -> :unscoped
       _no_row -> :no_row
     end
+  end
+
+  defp copied(resource, row, owner) do
+    for attribute <- Ash.Resource.Info.attributes(resource),
+        not attribute.primary_key?,
+        attribute.name not in [:inserted_at, :updated_at | owner],
+        into: %{},
+        do: {attribute.name, Map.get(row, attribute.name)}
   end
 
   defp same?(row, now, inputs) do
@@ -550,6 +622,252 @@ defmodule AxonnKit.Probe do
       name = String.to_atom(input)
       Map.get(row, name) == Map.get(now, name)
     end)
+  end
+
+  # --- people --------------------------------------------------------------
+
+  defp people(probe, plan) do
+    who = Module.concat(plan.web, Who)
+
+    if "/sign-up" in probe.pages and Code.ensure_loaded?(who) do
+      probe = %{probe | accounts: %{who: who, module: plan.accounts}}
+      {owner_conn, owner} = person(probe, Phoenix.ConnTest.build_conn())
+      {_other_conn, other} = person(probe, Phoenix.ConnTest.build_conn())
+      Process.put(:visitor, owner_conn)
+      Process.put({__MODULE__, :owner}, owner)
+      %{probe | accounts: Map.merge(probe.accounts, %{owner: owner, other: other})}
+    else
+      probe
+    end
+  end
+
+  defp person(probe, start) do
+    email = "probe-#{System.unique_integer([:positive])}@example.com"
+    password = Base.url_encode64(:crypto.strong_rand_bytes(18), padding: false)
+    {:ok, page} = visit(probe, start, "/sign-up")
+
+    token =
+      page.resp_body
+      |> LazyHTML.from_document()
+      |> LazyHTML.query(~s(form#sign-up input[name="_csrf_token"]))
+      |> LazyHTML.attribute("value")
+      |> List.first()
+
+    posted =
+      page
+      |> Phoenix.ConnTest.recycle()
+      |> Phoenix.ConnTest.dispatch(probe.endpoint, :post, "/sign-up", %{
+        "_csrf_token" => token,
+        "email" => email,
+        "password" => password
+      })
+
+    {:ok, landed} = visit(probe, posted, location(posted))
+    who = probe.accounts.who
+    {landed, who.from_session(Plug.Conn.get_session(landed))}
+  end
+
+  defp scope(resource) do
+    cond do
+      Ash.Resource.Info.multitenancy_strategy(resource) == :attribute -> :organization
+      Ash.Resource.Info.attribute(resource, :visitor_id) -> :visitor
+      Ash.Resource.Info.attribute(resource, :user_id) -> :account
+      true -> :public
+    end
+  end
+
+  defp other(%{accounts: %{}}, resource) do
+    case scope(resource) do
+      :organization -> {"other_organization", "another organization's"}
+      :account -> {"other_account", "another person's"}
+      _visitor -> {"other_visitor", "another visitor's"}
+    end
+  end
+
+  defp other(_probe, _resource), do: {"other_visitor", "another visitor's"}
+
+  defp opts(resource) do
+    case {scope(resource), Process.get({__MODULE__, :owner})} do
+      {:organization, %{organization_id: organization}} -> [authorize?: false, tenant: organization]
+      _unscoped -> [authorize?: false]
+    end
+  end
+
+  defp own_row(%{accounts: %{owner: owner}}, resource) do
+    with scope when scope in [:organization, :account] <- scope(resource),
+         0 <- count(resource) do
+      seed_own(owner, resource, scope)
+    end
+  rescue
+    _unseedable -> nil
+  end
+
+  defp own_row(_probe, _resource), do: nil
+
+  defp seed_own(owner, resource, scope) do
+    filled =
+      for attribute <- Ash.Resource.Info.attributes(resource),
+          required?(resource, attribute.name),
+          attribute.name not in [:organization_id, :user_id],
+          into: %{},
+          do: {attribute.name, form_value(nil, attribute.type)}
+
+    case scope do
+      :organization -> Ash.Seed.seed!(resource, filled, tenant: owner.organization_id)
+      :account -> Ash.Seed.seed!(resource, Map.put(filled, :user_id, owner.user.id))
+    end
+  end
+
+  # --- reads ---------------------------------------------------------------
+
+  defp reads(%{accounts: %{owner: owner}} = probe, operations) do
+    operations
+    |> Enum.map(& &1.entity)
+    |> Enum.uniq()
+    |> Enum.filter(&(scope(&1) in [:organization, :account]))
+    |> Enum.flat_map(fn resource ->
+      own_row(probe, resource)
+      foreign_row(probe, resource)
+      {check, whose} = other(probe, resource)
+
+      for action <- Ash.Resource.Info.actions(resource),
+          action.type == :read,
+          Enum.all?(action.arguments, &(&1.allow_nil? or not is_nil(&1.default))),
+          row <- leaked(resource, action.name, owner) do
+        %{
+          "check" => check,
+          "read" => to_string(action.name),
+          "said" => "#{inspect(resource)} #{row.id}, #{whose}, was returned"
+        }
+      end
+    end)
+  end
+
+  defp reads(_probe, _operations), do: []
+
+  defp leaked(resource, action, owner) do
+    organization? = scope(resource) == :organization
+    tenant = if organization?, do: [tenant: owner.organization_id], else: []
+
+    case Ash.read(resource, [action: action, actor: owner.user] ++ tenant) do
+      {:ok, rows} ->
+        rows
+        |> Enum.reject(fn row ->
+          if organization?,
+            do: row.organization_id == owner.organization_id,
+            else: row.user_id == owner.user.id
+        end)
+        |> Enum.take(1)
+
+      _refused ->
+        []
+    end
+  rescue
+    _error -> []
+  end
+
+  # --- roles ---------------------------------------------------------------
+
+  defp roles(%{accounts: %{owner: %{organization_id: organization}, module: accounts}} = probe, operations)
+       when is_binary(organization) do
+    roles = Module.concat(accounts, Roles)
+    teams = Module.concat(accounts, Teams)
+
+    if Code.ensure_loaded?(roles) and Code.ensure_loaded?(teams) do
+      for operation <- operations,
+          scope(operation.entity) == :organization,
+          role <- roles.names(),
+          not roles.allowed?(role, operation.slug),
+          finding = denied(probe, teams, operation, role),
+          do: finding
+    else
+      []
+    end
+  end
+
+  defp roles(_probe, _operations), do: []
+
+  defp denied(probe, teams, operation, role) do
+    resource = operation.entity
+    slug = to_string(operation.slug)
+    kind = to_string(operation.kind)
+
+    with {:ok, start} <- holder(probe, teams, role) do
+      target = if kind in ["update", "delete"], do: seed_own(probe.accounts.owner, resource, :organization)
+      values = Map.new(seeded(resource, inputs(operation)), fn {name, value} -> {name, changed(value)} end)
+      params = if target, do: Map.put(values, "id", to_string(target.id)), else: values
+      before = count(resource)
+      send_event(probe, start, form_page(probe, selector(probe, slug)) || "/", slug, params)
+
+      ran? =
+        case {kind, target && Ash.get(resource, target.id, opts(resource))} do
+          {"create", _none} -> count(resource) > before
+          {"delete", {:ok, _kept}} -> false
+          {"delete", _gone} -> true
+          {"update", {:ok, now}} -> not same?(target, now, inputs(operation))
+          _other -> false
+        end
+
+      if ran? do
+        %{
+          "check" => "role",
+          "operation" => slug,
+          "role" => role,
+          "said" => "a #{role} ran #{slug}, which the role matrix does not allow a #{role}"
+        }
+      end
+    else
+      _none -> nil
+    end
+  rescue
+    _error -> nil
+  end
+
+  defp holder(probe, teams, role) do
+    case Process.get({__MODULE__, :holder, role}) do
+      nil ->
+        owner = probe.accounts.owner
+        email = "probe-#{role}-#{System.unique_integer([:positive])}@example.com"
+
+        with {:ok, token} <- teams.invite(owner.user, owner.organization_id, email, role),
+             {:ok, invited} <- visit(probe, Phoenix.ConnTest.build_conn(), "/invitations/" <> token) do
+          {start, _who} = person(probe, invited)
+          Process.put({__MODULE__, :holder, role}, start)
+          {:ok, start}
+        end
+
+      start ->
+        {:ok, start}
+    end
+  end
+
+  defp send_event(%{live?: true} = probe, start, page, slug, params) do
+    with {:ok, conn} <- visit(probe, start, page),
+         {:ok, view, _html} <- Phoenix.LiveViewTest.__live__(conn, nil, on_error: :ignore) do
+      Phoenix.LiveViewTest.render_submit(view, slug, params)
+    end
+  catch
+    :exit, _reason -> nil
+  end
+
+  defp send_event(probe, start, page, slug, params) do
+    with {:ok, conn} <- visit(probe, start, page) do
+      token =
+        conn.resp_body
+        |> LazyHTML.from_document()
+        |> LazyHTML.query(~s(meta[name="csrf-token"]))
+        |> LazyHTML.attribute("content")
+        |> List.first()
+
+      conn
+      |> Phoenix.ConnTest.recycle()
+      |> Phoenix.ConnTest.dispatch(
+        probe.endpoint,
+        :post,
+        AxonnKit.Naming.operation_path(slug),
+        Map.put(params, "_csrf_token", token)
+      )
+    end
   end
 
   # --- the rest ------------------------------------------------------------
