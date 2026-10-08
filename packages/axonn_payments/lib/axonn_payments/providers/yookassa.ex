@@ -12,6 +12,8 @@ defmodule AxonnPayments.Providers.YooKassa do
 
   @behaviour AxonnPayments.Provider
 
+  require Logger
+
   alias AxonnPayments.Money
 
   @events ["payment.succeeded", "payment.canceled", "payment.waiting_for_capture"]
@@ -63,6 +65,12 @@ defmodule AxonnPayments.Providers.YooKassa do
       description: String.slice("Order #{order.id}", 0, 128),
       metadata: %{order_id: to_string(order.id), attempt: Map.get(order, :attempt) || 1}
     }
+
+    body =
+      case receipt(order) do
+        nil -> body
+        receipt -> Map.put(body, :receipt, receipt)
+      end
 
     with {:ok, req} <- request(),
          {:ok, payment} <-
@@ -134,6 +142,59 @@ defmodule AxonnPayments.Providers.YooKassa do
          "canceled" -> :canceled
          _pending -> :pending
        end}
+    end
+  end
+
+  @doc "Whether payments carry a receipt (design D6), which needs the buyer's email."
+  @spec receipts?() :: boolean()
+  def receipts?, do: vat_code() != nil
+
+  @doc """
+  The receipt YooKassa sends the buyer for `order`: one item per line at
+  its unit price, under the configured VAT code. `nil` when receipts are
+  off, or when the order has no email to send it to.
+  """
+  @spec receipt(map()) :: map() | nil
+  def receipt(order) do
+    case {vat_code(), present(Map.get(order, :email))} do
+      {nil, _email} ->
+        nil
+
+      {_vat, nil} ->
+        Logger.warning("YooKassa order #{order.id} has no email, so it is sent without a receipt")
+        nil
+
+      {vat, email} ->
+        %{
+          customer: %{email: email},
+          items:
+            Enum.map(order.lines, fn line ->
+              %{
+                description: String.slice(line.name, 0, 128),
+                quantity: "#{line.quantity}.00",
+                amount: amount(line.unit_cents, order.currency),
+                vat_code: vat,
+                payment_subject: "commodity",
+                payment_mode: "full_payment"
+              }
+            end)
+        }
+    end
+  end
+
+  defp vat_code do
+    case Application.get_env(:axonn_payments, :yookassa, [])[:vat_code] do
+      code when is_integer(code) and code in 1..12 ->
+        code
+
+      code when is_binary(code) ->
+        case Integer.parse(String.trim(code)) do
+          {code, ""} when code in 1..12 -> code
+          _invalid -> nil
+        end
+
+      _unset ->
+        nil
     end
   end
 

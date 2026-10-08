@@ -761,12 +761,16 @@ if Code.ensure_loaded?(Igniter) do
         attr :lines, :list, required: true
         attr :providers, :list, default: []
         attr :token, :string, required: true
+        attr :email, :boolean, default: false
 
         def pay_button(assigns) do
           ~H\"\"\"
           <form :if={@mode != :not_set_up and @lines != []} action="/checkout" method="post" class="pay">
             <input type="hidden" name="_csrf_token" value={get_csrf_token()} />
             <input type="hidden" name="checkout" value={@token} />
+            <label :if={@email} class="receipt-email">
+              Email for your receipt <input type="email" name="email" autocomplete="email" />
+            </label>
             <button
               :for={provider <- @providers}
               type="submit"
@@ -810,6 +814,7 @@ if Code.ensure_loaded?(Igniter) do
         def mount(_params, session, socket) do
           lines = Payments.lines(session)
           currency = lines |> List.first(%{}) |> Map.get(:currency, "usd")
+          offered = Payments.offered(currency)
 
           {:ok,
            assign(socket,
@@ -817,7 +822,8 @@ if Code.ensure_loaded?(Igniter) do
              currency: currency,
              mixed_currency: Payments.mixed_currency?(lines),
              mode: Payments.mode(currency),
-             providers: Enum.map(Payments.offered(currency), &%{id: &1.id(), name: &1.name()}),
+             providers: Enum.map(offered, &%{id: &1.id(), name: &1.name()}),
+             email: AxonnPayments.Provider.asks_email?(offered),
              token: Base.url_encode64(:crypto.strong_rand_bytes(18), padding: false)
            )}
         end
@@ -842,6 +848,7 @@ if Code.ensure_loaded?(Igniter) do
               lines={@lines}
               providers={@providers}
               token={@token}
+              email={@email}
             />
           </main>
           \"\"\"

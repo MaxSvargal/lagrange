@@ -91,6 +91,64 @@ defmodule AxonnPayments.Providers.YooKassaTest do
     assert body["metadata"] == %{"order_id" => "order-5", "attempt" => 2}
   end
 
+  test "with a VAT code a start carries a receipt of each line at its unit price" do
+    Application.put_env(:axonn_payments, :yookassa,
+      shop_id: "524301",
+      secret_key: "test_secret",
+      vat_code: "4"
+    )
+
+    assert YooKassa.receipts?()
+    assert AxonnPayments.Provider.asks_email?([AxonnPayments.Providers.Stripe, YooKassa])
+    assert {:ok, _payment} = YooKassa.start(@order, "https://shop.test/back", "k")
+    assert_received {:yookassa, "POST", "/v3/payments", %{"receipt" => receipt}, "k", _auth}
+
+    assert receipt["customer"] == %{"email" => "buyer@example.com"}
+
+    assert receipt["items"] == [
+             %{
+               "description" => "Vase",
+               "quantity" => "1.00",
+               "amount" => %{"value" => "10.50", "currency" => "RUB"},
+               "vat_code" => 4,
+               "payment_subject" => "commodity",
+               "payment_mode" => "full_payment"
+             },
+             %{
+               "description" => "Cup",
+               "quantity" => "2.00",
+               "amount" => %{"value" => "3.00", "currency" => "RUB"},
+               "vat_code" => 4,
+               "payment_subject" => "commodity",
+               "payment_mode" => "full_payment"
+             }
+           ]
+  end
+
+  test "without a VAT code, or without an email, a start carries no receipt" do
+    refute YooKassa.receipts?()
+    refute AxonnPayments.Provider.asks_email?([AxonnPayments.Providers.Stripe, YooKassa])
+    assert {:ok, _payment} = YooKassa.start(@order, "https://shop.test/back", "k")
+    assert_received {:yookassa, "POST", "/v3/payments", body, "k", _auth}
+    refute Map.has_key?(body, "receipt")
+
+    Application.put_env(:axonn_payments, :yookassa,
+      shop_id: "524301",
+      secret_key: "test_secret",
+      vat_code: 4
+    )
+
+    log =
+      ExUnit.CaptureLog.capture_log(fn ->
+        assert {:ok, _payment} =
+                 YooKassa.start(%{@order | email: nil}, "https://shop.test/b", "k2")
+      end)
+
+    assert_received {:yookassa, "POST", "/v3/payments", body, "k2", _auth}
+    refute Map.has_key?(body, "receipt")
+    assert log =~ "without a receipt"
+  end
+
   test "a fetched payment gives its status and exact amount in kopecks" do
     assert YooKassa.payment("pay-1") ==
              {:ok, %{status: :succeeded, amount: 1650, currency: "RUB", order_id: "order-5"}}

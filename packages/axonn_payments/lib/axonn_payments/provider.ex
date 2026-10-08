@@ -117,6 +117,15 @@ defmodule AxonnPayments.Provider do
     end
   end
 
+  @doc "Whether one of `providers` sends a receipt, so the checkout asks for the buyer's email."
+  @spec asks_email?([module()]) :: boolean()
+  def asks_email?(providers) do
+    Enum.any?(providers, fn provider ->
+      Code.ensure_loaded?(provider) and function_exported?(provider, :receipts?, 0) and
+        provider.receipts?()
+    end)
+  end
+
   @doc """
   Whether a checkout in `currency` takes payment: `:not_set_up` when no
   provider is offered, `:test` when every offered one is in test mode,
