@@ -282,6 +282,105 @@ refused as a first read is refused. A validator is never a permission.
   an asset that is not theirs
 - **THEN** the request is refused as `assets/FR-005/S1` refuses it
 
+### Requirement: `assets/FR-011` — every generated image is kept as the tenant's asset, with what produced it
+
+Every image the platform generates or edits for a tenant SHALL be stored as an
+asset of the project it was made for, whatever asked for it: a designer, a
+coder, or a person in Studio. An image that was generated and then not used
+SHALL still be kept. Nothing generated SHALL exist only in an agent's workspace
+or a response.
+
+A generated asset's provenance SHALL be `generated`, set by its own creating
+action (`assets/FR-003`). It SHALL record the prompt it was made from and the
+image model that made it. When it is an edit of another asset, it SHALL record
+that asset. These are the platform's record of the call and SHALL NOT be
+accepted from a caller as anything other than the request itself.
+
+What may be stored is still decided from the bytes (`assets/FR-002`). A
+provider reply whose bytes are not an accepted image SHALL be refused like any
+other file, and the caller told so.
+
+#### Scenario: an agent's unused generation is still in the project {#assets/FR-011/S1}
+
+- **WHEN** a designer generates three images and its design uses one
+- **THEN** the project's assets hold all three, each with provenance
+  `generated`, its prompt and its model
+
+#### Scenario: an edit names its source {#assets/FR-011/S2}
+
+- **WHEN** an image asset is edited by prompt
+- **THEN** a new asset is stored that names the edited asset as its source,
+  and the source asset is unchanged
+
+### Requirement: `assets/FR-012` — every completed design document is kept as an asset of its project
+
+When a design variant completes, the platform SHALL store its document as an
+asset of the variant's project, with provenance `generated`, naming the variant.
+A regeneration produces a new variant and therefore a new asset. Earlier ones
+are kept. A person's edits on the canvas (`design/FR-313`) do not create new
+assets. The asset holds the document as the designer produced it.
+
+The document's media type SHALL be HTML, set by the action that stores it,
+because the platform produced the bytes. It SHALL NOT be accepted from a caller.
+HTML SHALL NOT join the kinds a person may upload (`assets/FR-002`). It SHALL
+NOT be in the render-inline set (`assets/FR-008`). A design document asset is
+delivered as a file when its bytes are requested, and shown as a design only
+through the design frame.
+
+Failing to store the asset SHALL NOT fail the variant. The failure SHALL be
+logged against the variant, and the next completion pass SHALL retry it.
+
+#### Scenario: a design and its regeneration are both kept {#assets/FR-012/S1}
+
+- **WHEN** a design variant completes, and the builder regenerates it and that
+  variant completes
+- **THEN** the project holds two HTML assets, each naming its own variant
+
+#### Scenario: a design document is a file, not a page {#assets/FR-012/S2}
+
+- **WHEN** a design document asset's bytes are requested from the platform's
+  origin
+- **THEN** the response is an attachment that declares HTML, instructs the
+  reader not to sniff, and is not rendered
+
+### Requirement: `assets/FR-013` — the design frame reads a project asset only by a path the platform signed for the document it is showing
+
+The design frame's origin SHALL serve a project's asset only on a path that
+carries a signature the platform made over that asset and its tenant. The read
+SHALL be refused, unless all of the following hold:
+
+- the signature verifies;
+- the asset is stored;
+- the asset belongs to the tenant the frame's host names.
+
+The platform SHALL make these signatures only when it hands a document to the
+frame, and only for the assets that document references by the platform's
+asset path, or for an asset a person has just chosen to place on the canvas.
+The signature for the document that is shown SHALL be the only means script in
+the frame has to address an asset. Knowing an asset's id SHALL NOT be enough to
+read it.
+
+Removing an asset SHALL make its signed paths fail. The frame's other routes
+keep their rule: nothing on that origin reads a variant, a project or a user.
+
+#### Scenario: a generated image shows on the canvas {#assets/FR-013/S1}
+
+- **WHEN** a design whose document references a project asset by its platform
+  path is opened in Studio
+- **THEN** the frame loads the image from a signed frame path
+
+#### Scenario: an id alone reads nothing {#assets/FR-013/S2}
+
+- **WHEN** the frame origin is asked for a project asset by id with no
+  signature, or with a signature made for another asset
+- **THEN** the read is refused
+
+#### Scenario: another tenant's frame cannot use a leaked path {#assets/FR-013/S3}
+
+- **WHEN** a signed path minted for tenant A's asset is requested on a frame
+  host that names tenant B
+- **THEN** the read is refused
+
 ## Declared contract
 
 Generated from the Ash DSL. Never hand-edited — change the resource and run

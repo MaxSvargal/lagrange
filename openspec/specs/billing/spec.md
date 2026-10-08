@@ -134,3 +134,24 @@ credits. Enterprise SHALL be offered as "contact us", not as a checkout.
 - **WHEN** an owner of a free tenant opens the organization settings
 - **THEN** Pro and Business are offered with their monthly price and credits
 - **AND** Enterprise is offered as "contact us"
+
+### Requirement: `billing/FR-010` — image credits draw on the same allowance and the same overage as agent tokens
+
+A tenant SHALL have one allowance per period and one overage. Image generation's
+credits (`metering/FR-027`) SHALL be converted to tokens at the plan's tokens
+per credit and counted with platform-funded agent tokens against the plan's
+included tokens. Usage past the allowance SHALL be reported through the same
+overage meter, under the same once-only rule (`billing/FR-004`).
+
+The platform SHALL state the dollar value of one credit beside the plans
+themselves, as data an operator changes by deploying it. Each image model's
+prices and markup SHALL be operator-edited, versioned rows. Publishing a new
+version SHALL keep the previous one readable.
+
+#### Scenario: images push a tenant into overage {#billing/FR-010/S1}
+
+- **GIVEN** a Pro tenant whose agent tokens in the period are 50,000 short of
+  the allowance
+- **WHEN** it records image generation worth 2 credits
+- **THEN** the next report sends 50,000 tokens of overage, and a re-run sends
+  nothing more

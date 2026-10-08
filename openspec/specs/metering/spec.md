@@ -37,22 +37,26 @@ test rather than left to the policy being present.
 ### Requirement: `metering/FR-002` — a usage figure states what it counts, and does not state a price
 
 Consumption shown to a builder SHALL name the unit it is counted in and the
-period it covers. It MUST NOT be presented as an amount owed, a cost, a
-remaining balance, or a share of any allowance.
+period it covers. It SHALL be shown in credits against the plan's included
+credits for the period, split into one line for agents and one line for image
+generation, with the number of images generated beside the image line. It
+MUST NOT be presented as an amount of money: no currency figure appears on it.
 
-The platform has no billing domain and no price list. A number rendered beside a
-currency symbol, a progress bar against a limit, or the words "included" or
-"remaining" would each assert a commercial fact that nothing in the platform
-decides.
+The credits shown are the same credits the plan's allowance and overage are
+counted in (`billing/FR-004`, `billing/FR-010`), so the region and the invoice
+cannot disagree about what was used.
 
 Records for which consumption was funded by a tenant-supplied credential and
 records funded by the platform are different facts about who paid; where both
-are shown, they MUST be distinguishable.
+are shown, they MUST be distinguishable, and consumption funded by the tenant's
+own credential MUST NOT be shown as drawing on the plan's credits.
 
 #### Scenario: usage is shown {#metering/FR-002/S1}
 - **WHEN** a builder opens the usage region
 - **THEN** each figure names its unit and the period it covers
-- **AND** nothing on the region states a price, a balance or an allowance
+- **AND** the region shows credits used of the plan's included credits, with
+  an Agents line and an Images line
+- **AND** nothing on the region states an amount of money
 
 #### Scenario: who paid is not collapsed {#metering/FR-002/S2}
 - **WHEN** consumption funded by the organization's own credential and
@@ -237,6 +241,46 @@ the same unit reported twice is still one record.
 - **WHEN** per-stage figures are read over records that carry no stage
 - **THEN** those records appear as unattributed and are still in the run's
   total
+
+### Requirement: `metering/FR-027` — an image call is recorded from the provider's own counts and priced into credits by the platform
+
+Every call to the image provider that the provider answered SHALL be recorded as
+consumption attributed to the tenant, the project and, when an agent made it,
+the run and stage (`metering/FR-026`). The record SHALL carry the provider's own
+token counts, split into input, text and thinking output, and image output.
+Its measurement SHALL be `platform_observed`. Its funding SHALL be the
+platform's.
+
+Because the provider reports no price, the platform SHALL price the call. The
+price is the token counts multiplied by the image model's per-modality prices,
+multiplied by the image model's markup, all as they stood when the call was
+made. The price SHALL be converted into credits at the platform's stated dollar
+value of one credit. The amount and the credits SHALL be stored on the call's
+single request row. Token rows carry counts only, as for every other record.
+
+A later change to a price, a markup or the value of a credit SHALL NOT change a
+call already recorded.
+
+A call the provider refused before producing anything SHALL be recorded with the
+counts it reported, which may be zero. A call that never reached the provider
+SHALL record nothing (`metering/FR-022`).
+
+Image consumption SHALL NOT be counted in the agents' token totals. The two are
+told apart by backend kind.
+
+#### Scenario: a generation is priced from the provider's counts {#metering/FR-027/S1}
+
+- **GIVEN** an image model priced at $1.50, $7.50 and $30.00 per million input,
+  text-output and image-output tokens, with markup 2.0, and one credit worth
+  $0.25
+- **WHEN** a call reports 400 input, 200 text-output and 1,120 image-output
+  tokens
+- **THEN** its request row carries $0.0714 and 0.2856 credits
+
+#### Scenario: a repriced model does not reprice the past {#metering/FR-027/S2}
+
+- **WHEN** an operator raises an image model's markup after a call was recorded
+- **THEN** that call's amount and credits are unchanged
 
 ## Declared contract
 
