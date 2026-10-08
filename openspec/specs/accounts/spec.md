@@ -1012,6 +1012,24 @@ session the account held before the reset MUST still be ended by it.
 - **THEN** the response carries a valid session, and the next protected page is
   served rather than redirected to sign in
 
+### Requirement: `accounts/FR-027` — an organization's acts are read a page at a time
+
+The read of one organization's recorded acts (`accounts/FR-003`) SHALL return
+them a page at a time, most recent first, and SHALL let the reader continue
+from where a page ended. Following pages from the first to the last SHALL
+return every act of the organization exactly once, in the order
+`accounts/FR-003` states, including acts whose subject has been destroyed.
+
+An organization's history grows for as long as the organization exists, so a
+read that returns all of it at once grows with it.
+
+#### Scenario: pages cover every act once {#accounts/FR-027/S1}
+
+- **WHEN** an organization has any number of recorded acts, and acts are
+  recorded against another organization
+- **THEN** following the pages of the first organization's acts returns each
+  of its acts exactly once, most recent first, and none of the other's
+
 ## Declared contract
 
 Generated from the Ash DSL. Never hand-edited — change the resource and run
