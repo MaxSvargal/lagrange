@@ -20,6 +20,9 @@ defmodule AxonnKit.OperationTest do
     |> String.replace("__PAGE__", operation.page)
     |> String.replace("__TABLE__", operation.table)
     |> String.replace("__SLUG__", operation.slug)
+    |> Code.format_string!()
+    |> IO.iodata_to_binary()
+    |> Kernel.<>("\n")
   end
 
   defp header do
