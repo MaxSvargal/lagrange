@@ -55,7 +55,7 @@ defmodule AxonnPayments.Provider do
   @callback hosts() :: [String.t()]
 
   @real [AxonnPayments.Providers.Stripe]
-  @fakes []
+  @fakes [AxonnPayments.Providers.Fake]
 
   @doc "Every provider the package has."
   @spec all() :: [module()]

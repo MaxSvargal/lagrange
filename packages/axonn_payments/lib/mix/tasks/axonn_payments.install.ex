@@ -94,6 +94,11 @@ if Code.ensure_loaded?(Igniter) do
         notification_controller(web, n.payments)
       )
       |> AxonnKit.create_module(
+        Module.concat(n.web_module, FakePaymentController),
+        fake_controller(web, n.payments)
+      )
+      |> AxonnKit.create_module(Module.concat(n.web_module, FakePaymentHTML), fake_html(web))
+      |> AxonnKit.create_module(
         Module.concat(n.web_module, OrdersController),
         orders_controller(web, n.domain)
       )
@@ -125,7 +130,9 @@ if Code.ensure_loaded?(Igniter) do
       |> AxonnKit.append("config/runtime.exs", "PAYMENT_PROVIDERS", """
 
       if config_env() != :test do
-        config :axonn_payments, providers: System.get_env("PAYMENT_PROVIDERS")
+        config :axonn_payments,
+          providers: System.get_env("PAYMENT_PROVIDERS"),
+          fake: config_env() == :dev or System.get_env("PAYMENTS_FAKE") == "true"
       end
       """)
       |> AxonnKit.append("config/test.exs", "AxonnPayments.Fake", """
@@ -228,7 +235,9 @@ if Code.ensure_loaded?(Igniter) do
       |> AxonnKit.browser_routes("CheckoutController, :create", [
         ~s(live "/checkout", CheckoutLive),
         ~s(post "/checkout", CheckoutController, :create),
-        ~s(get "/order-confirmation", OrderConfirmationController, :show)
+        ~s(get "/order-confirmation", OrderConfirmationController, :show),
+        ~s(get "/payments/fake/:ref", FakePaymentController, :show),
+        ~s(post "/payments/fake/:ref", FakePaymentController, :create)
       ])
       |> AxonnKit.insert(
         dir <> "/router.ex",
@@ -991,6 +1000,63 @@ if Code.ensure_loaded?(Igniter) do
       """
     end
 
+    defp fake_controller(web, payments) do
+      """
+      defmodule #{web}.FakePaymentController do
+        @moduledoc "The fake provider's payment page: pays or cancels a test payment, then returns."
+
+        use #{web}, :controller
+
+        alias AxonnPayments.Notification
+        alias AxonnPayments.Providers.Fake
+
+        def show(conn, %{"ref" => ref}) do
+          case Fake.get(ref) do
+            {:ok, payment} -> render(conn, :show, payment: payment)
+            :error -> send_resp(conn, 404, "")
+          end
+        end
+
+        def create(conn, %{"ref" => ref} = params) do
+          settled = if params["outcome"] == "pay", do: Fake.pay(ref), else: Fake.cancel(ref)
+
+          case settled do
+            {:ok, payment} ->
+              Notification.confirm(Fake, ref, #{inspect(payments)}.orders())
+              redirect(conn, external: payment.return_url)
+
+            :error ->
+              send_resp(conn, 404, "")
+          end
+        end
+      end
+      """
+    end
+
+    defp fake_html(web) do
+      """
+      defmodule #{web}.FakePaymentHTML do
+        use #{web}, :html
+
+        def show(assigns) do
+          ~H\"\"\"
+          <main class="fake-payment">
+            <h1>Test payment</h1>
+            <p class="payment-notice test-mode" role="note">Test mode: no real payment is taken.</p>
+            <p class="amount">{#{web}.Checkout.price(@payment.amount, @payment.currency)}</p>
+            <form :if={@payment.status == :pending} action={"/payments/fake/" <> @payment.ref} method="post">
+              <input type="hidden" name="_csrf_token" value={get_csrf_token()} />
+              <button type="submit" name="outcome" value="pay">Pay</button>
+              <button type="submit" name="outcome" value="cancel">Cancel</button>
+            </form>
+            <p :if={@payment.status != :pending}>This payment is {@payment.status}.</p>
+          </main>
+          \"\"\"
+        end
+      end
+      """
+    end
+
     defp orders_controller(web, domain) do
       """
       defmodule #{web}.OrdersController do
@@ -1231,6 +1297,23 @@ if Code.ensure_loaded?(Igniter) do
           end
 
           assert %{rows: [[0]]} = #{repo}.query!("select count(*) from orders")
+        end
+
+        test "without keys the fake provider's page pays the order, and a canceled one is not paid" do
+          Application.delete_env(:axonn_payments, :secret_key)
+          Application.put_env(:axonn_payments, :fake, true)
+          on_exit(fn -> Application.delete_env(:axonn_payments, :fake) end)
+
+          for {outcome, state, says} <- [{"cancel", "pending", "did not complete"}, {"pay", "paid", "Your order is paid"}] do
+            "/payments/fake/" <> ref = token() |> submit() |> redirected_to(302)
+            assert build_conn() |> get("/payments/fake/" <> ref) |> html_response(200) =~ "Pay"
+
+            back = build_conn() |> post("/payments/fake/" <> ref, %{"outcome" => outcome}) |> redirected_to(302)
+            assert build_conn() |> get(back) |> html_response(200) =~ says
+
+            assert %{rows: [[^state]]} =
+                     #{repo}.query!("select state from orders where provider_ref = $1", [ref])
+          end
         end
 
         test "a notification for a provider the application does not have is answered 404" do
