@@ -499,7 +499,7 @@ defmodule AxonnKit.Accounts.TeamSources do
       def allowed?(%{role: role}, operation), do: allowed?(role, operation)
 
       def allowed?(role, operation) do
-        operation not in @scoped or
+        not Enum.member?(@scoped, operation) or
           case Map.get(@matrix, role) do
             :all -> true
             nil -> false

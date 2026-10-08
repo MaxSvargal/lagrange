@@ -145,10 +145,12 @@ defmodule AxonnKit.Accounts do
       {:insert, "#{web}/components/layouts/app.html.heex", ~s(data-generated="account"),
        "{@inner_content}", Sources.nav(organizations?) <> "\n{@inner_content}"},
       {:insert, "lib/my_app_web.ex", "layout: {MyAppWeb.Layouts, :app}", "use Phoenix.LiveView\n",
-       "use Phoenix.LiveView, layout: {MyAppWeb.Layouts, :app}\n"}
+       "use Phoenix.LiveView, layout: {MyAppWeb.Layouts, :app}\n"},
+      {:append, "AGENTS.md", "\n## Accounts\n", Sources.guide(:accounts)}
     ] ++
       if organizations?,
         do: [
+          {:append, "AGENTS.md", "\n## Organizations\n", Sources.guide(:organizations)},
           {:insert, router, "OrganizationController", ~s(get "/sign-out", AuthController, :sign_out),
            ~s(get "/sign-out", AuthController, :sign_out) <> TeamSources.routes()},
           {:insert, "lib/my_app/accounts.ex", "Accounts.Organization", "    resource MyApp.Accounts.Token",

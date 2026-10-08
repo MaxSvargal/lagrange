@@ -532,6 +532,39 @@ defmodule AxonnKit.Accounts.Sources do
     '''
   end
 
+  def guide(:accounts) do
+    """
+
+    ## Accounts
+
+    People sign up, in and out at `/sign-up`, `/sign-in` and `/sign-out`
+    (`MyAppWeb.AuthController`). Who sent a request is `MyAppWeb.Who`: the
+    router assigns it as `conn.assigns.who` and each LiveView as
+    `socket.assigns.who`, with `who.user` set once someone is signed in. An
+    entity scoped to an account carries a `user_id` and its policies read
+    only the actor's rows: pass `actor: who.user` to every read and write,
+    and never take a user id from a parameter or an event.
+    """
+  end
+
+  def guide(:organizations) do
+    """
+
+    ## Organizations
+
+    An entity scoped to an organization is multitenant on `organization_id`.
+    Every read and write of it passes
+    `actor: who.user, tenant: who.organization_id`; the policies check the
+    actor belongs to that organization and that their role may run the
+    operation (`MyApp.Accounts.Roles`). Never pass `authorize?: false`, read
+    without a tenant, or query its table with Ecto. The probe signs in as a
+    second organization and names any read that returns another
+    organization's rows, but it cannot reach a custom page loader, so keep
+    every loader on the same scoped reads. Members, invitations and roles
+    live at `/organizations` and `/members`.
+    """
+  end
+
   def nav(organizations?) do
     links =
       if organizations?,

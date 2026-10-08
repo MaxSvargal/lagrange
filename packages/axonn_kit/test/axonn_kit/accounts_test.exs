@@ -31,6 +31,7 @@ defmodule AxonnKit.AccountsTest do
         socket |> assign(visitor_id: visitor) |> assign(PageData.load(page, visitor))
         Operations.run(operation, params, socket.assigns.visitor_id)
     """,
+    "AGENTS.md" => "# tasks\n\n## Adding an entity\n",
     "lib/tasks_web/components/layouts/app.html.heex" => "{@inner_content}\n",
     "lib/tasks_web/components/design/home.html.heex" =>
       ~s|<form id="delete_deal" phx-submit="delete_deal"><button>Delete</button></form>\n|,
@@ -64,6 +65,9 @@ defmodule AxonnKit.AccountsTest do
     assert files["lib/tasks/accounts/user.ex"] =~ "defmodule Tasks.Accounts.User"
     refute files["priv/repo/seeds/design.exs"] =~ "Tasks.Content.Deal"
     refute Map.has_key?(files, "lib/tasks/accounts/organization.ex")
+    assert files["AGENTS.md"] =~ "## Accounts"
+    assert files["AGENTS.md"] =~ "actor: who.user"
+    refute files["AGENTS.md"] =~ "## Organizations"
 
     assert Accounts.wire(files, "tasks", plan(["accounts"], "account")) == files
   end
@@ -76,6 +80,7 @@ defmodule AxonnKit.AccountsTest do
 
     assert files["lib/tasks/accounts/roles.ex"] =~ "defmodule Tasks.Accounts.Roles"
     assert files["lib/tasks/accounts.ex"] =~ "resource Tasks.Accounts.Membership"
+    assert files["AGENTS.md"] =~ "tenant: who.organization_id"
     assert Accounts.wire(files, "tasks", plan(["accounts", "organizations"], "organization")) == files
   end
 

@@ -21,6 +21,10 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
     end
 
     @impl Igniter.Mix.Task
-    def igniter(igniter), do: AxonnKit.Accounts.Igniter.wire(igniter, ["accounts", "organizations"])
+    def igniter(igniter) do
+      igniter
+      |> Igniter.compose_task("axonn_kit.gen.backend", [])
+      |> AxonnKit.Accounts.Igniter.wire(["accounts", "organizations"])
+    end
   end
 end

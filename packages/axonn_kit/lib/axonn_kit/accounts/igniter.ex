@@ -2,7 +2,7 @@ if Code.ensure_loaded?(Igniter) do
   defmodule AxonnKit.Accounts.Igniter do
     @moduledoc "Applies `AxonnKit.Accounts` to an existing application's files (`design/FR-336`)."
 
-    @files ["mix.exs", ".formatter.exs", ".axonn/plan.json"]
+    @files ["mix.exs", ".formatter.exs", ".axonn/plan.json", "AGENTS.md"]
     @globs ["config/*.exs", "lib/**/*.{ex,heex}", "priv/repo/seeds/*.exs"]
 
     @doc "`igniter`, wired for its plan with `items` added."
@@ -33,7 +33,7 @@ if Code.ensure_loaded?(Igniter) do
           :error -> Igniter.create_new_file(igniter, path, content, on_exists: :skip)
         end
       end)
-      |> AxonnKit.codegen("accounts")
+      |> AxonnKit.codegen(List.last(items))
     end
   end
 end
