@@ -117,6 +117,8 @@ defmodule Axonn.Umbrella.MixProject do
         &scoped(&1, "lint.blueprint_comments"),
         # studio/FR-189: a reworded msgid must be re-extracted.
         &scoped(&1, "gettext"),
+        # The editor engine's own `node --test` suite.
+        &scoped(&1, "canvas_editor"),
         # Derived-zone drift; the next sync would overwrite a hand edit without trace.
         "openspec.ash.sync --check"
       ],
@@ -133,6 +135,7 @@ defmodule Axonn.Umbrella.MixProject do
         "lint.comments",
         "lint.blueprint_comments",
         &check_gettext_extracted/1,
+        &canvas_editor_tests/1,
         "openspec.ash.sync --check",
         # Every OpenSpec and docs process check, over one read of openspec/.
         "openspec.check",
@@ -332,7 +335,18 @@ defmodule Axonn.Umbrella.MixProject do
   defp run_scoped("vendor_tailwind", _argv),
     do: Mix.Task.run("design.vendor_tailwind", ["--check"])
 
+  defp run_scoped("canvas_editor", _argv), do: canvas_editor_tests([])
   defp run_scoped(task, argv), do: Mix.Task.run(task, argv)
+
+  defp canvas_editor_tests(_args) do
+    package = Path.expand("packages/canvas-editor", __DIR__)
+    tests = Path.wildcard(Path.join(package, "test/*.test.js"))
+
+    case System.cmd("node", ["--test" | tests], cd: package, stderr_to_stdout: true) do
+      {_output, 0} -> Mix.shell().info("canvas_editor: #{length(tests)} test files green")
+      {output, _status} -> Mix.raise("canvas_editor: node --test failed\n" <> output)
+    end
+  end
 
   # In the app: from the umbrella root, `priv/gettext` resolves against the root.
   defp check_gettext_extracted(_args) do

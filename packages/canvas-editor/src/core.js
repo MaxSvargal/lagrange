@@ -1,0 +1,418 @@
+// The editor: hover and selection, keyboard traversal, and the gestures, all
+// turned into ops that go through the adapter and into one history.
+import { createOverlay } from "./overlay.js"
+import { createDomHost } from "./dom.js"
+import { createHistory } from "./history.js"
+import * as ops from "./ops.js"
+import { read } from "./segments.js"
+import { createDrag } from "./gestures/drag.js"
+import { createResize } from "./gestures/resize.js"
+import { createText, bearsText } from "./gestures/text.js"
+
+const BLOCKED = ["mousedown", "mouseup", "click", "auxclick", "dblclick", "contextmenu", "touchstart", "touchend", "submit"]
+
+export const OP_EVENT = "canvas-editor:op"
+
+export function createEditor({ document: doc, adapter }) {
+  const view = doc.defaultView
+  const host = createDomHost(adapter)
+  const history = createHistory()
+  let attached = false
+  let focusable = false
+  let hovered = null
+  let pointed = null
+  let selected = null
+  let selectedAddress = null
+  let frame = null
+
+  const overlay = createOverlay(doc, { onHandle: (name, event) => resize.start(name, event) })
+
+  const ours = (node) => node === overlay.host || (node && overlay.host.contains(node))
+
+  const editable = (el) =>
+    Boolean(el) && el.nodeType === 1 && !ours(el) && el !== doc.documentElement &&
+    el.localName !== "head" && !(doc.head && doc.head.contains(el)) && adapter.address(el) != null
+
+  const allowed = (check, el) => {
+    if (typeof check !== "function") { return true }
+    const answer = check(el)
+    if (answer === true || answer == null) { return true }
+    overlay.notice(answer.instruction || String(answer))
+    return false
+  }
+
+  const label = (el) => (adapter.label ? adapter.label(el) : el.localName)
+
+  const emit = (detail) => {
+    try { doc.dispatchEvent(new view.CustomEvent(OP_EVENT, { detail })) } catch (_closed) {}
+  }
+
+  // ── drawing ────────────────────────────────────────────────────────────────
+
+  const resized = new view.ResizeObserver(() => schedule())
+  const mutated = new view.MutationObserver((records) => {
+    if (records.every((r) => ours(r.target))) { return }
+    schedule()
+  })
+
+  const schedule = () => {
+    if (frame !== null || !attached) { return }
+    frame = view.requestAnimationFrame(draw)
+  }
+
+  const rectOf = (el) => {
+    const r = el.getBoundingClientRect()
+    return { left: r.left, top: r.top, width: r.width, height: r.height }
+  }
+
+  const draw = () => {
+    frame = null
+    if (!attached) { return }
+    if (selected && !selected.isConnected) {
+      const again = selectedAddress != null ? adapter.resolve(selectedAddress)[0] : null
+      if (again) { follow(again) } else { select(null) }
+    }
+    if (hovered && (!hovered.isConnected || hovered === selected)) { hovered = hovered.isConnected ? hovered : null }
+    const showHover = hovered && hovered !== selected && !drag.active() && !resize.active()
+    overlay.hover(showHover ? rectOf(hovered) : null, showHover ? label(hovered) : null, showHover ? adapter.address(hovered) : null)
+    overlay.select(selected ? rectOf(selected) : null, selected ? label(selected) : null, selectedAddress,
+      { resizable: Boolean(selected) && selected !== doc.body && !text.active() })
+  }
+
+  const follow = (el) => {
+    resized.disconnect()
+    selected = el
+    if (el) { resized.observe(el) }
+  }
+
+  // ── selection ──────────────────────────────────────────────────────────────
+
+  function select(el, { silent = false } = {}) {
+    if (el && !editable(el)) { return }
+    if (text.active() && text.element() !== el) { text.commit() }
+    follow(el)
+    selectedAddress = el ? adapter.address(el) : null
+    if (adapter.selected && !silent) { adapter.selected(el) }
+    schedule()
+  }
+
+  const walk = (step) => {
+    if (!selected) { return }
+    let next = step(selected)
+    while (next && !editable(next)) { next = step(next) }
+    if (next) { select(next) }
+  }
+
+  const firstChild = (el) => el.firstElementChild
+  const parentOf = (el) => (el === doc.body ? null : el.parentElement)
+  const nextOf = (el) => el.nextElementSibling
+  const previousOf = (el) => el.previousElementSibling
+
+  const textBearing = (el) => el !== doc.body && bearsText(el)
+
+  // ── performing ops ─────────────────────────────────────────────────────────
+
+  const settle = async (entry, promise, { undoable = true } = {}) => {
+    let answer
+    try { answer = await promise } catch (error) { answer = { instruction: String(error && error.message ? error.message : error) } }
+    if (answer && answer.instruction) {
+      overlay.notice(answer.instruction)
+      if (undoable) { history.discard(entry) }
+      return answer
+    }
+    if (answer && answer.head !== undefined) { entry.head = answer.head }
+    if (answer && answer.made !== undefined && entry.made !== undefined) {
+      entry.made = answer.made
+    }
+    return answer
+  }
+
+  // Applies `op` (unless `applied`), records it as one step and sends it.
+  const perform = (op, { before, applied = false, element } = {}) => {
+    const captured = before !== undefined ? before : ops.capture(op, host)
+    let made
+    let node
+    if (!applied) {
+      const result = ops.apply(op, host)
+      if (!result.ok) { overlay.notice(`Cannot ${op.kind} this element`); return null }
+      made = result.made
+      node = result.node
+    } else if (ops.SHARED.includes(op.kind)) {
+      ops.apply(op, host)
+    }
+    const entry = { op: ops.plain(op), before: captured, made }
+    history.record(entry)
+    const plainOp = ops.plain(op)
+    emit(plainOp)
+    schedule()
+    entry.pending = settle(entry, adapter.commit(plainOp, { element, node, entry }))
+    return { entry, node }
+  }
+
+  // A step's writes go out in order: its reversal waits for the seq the write
+  // before it was answered with.
+  const after = (entry, send) => {
+    const prior = entry.pending
+    entry.pending = Promise.resolve(prior).then(() => settle(entry, send(), { undoable: false }))
+    return entry.pending
+  }
+
+  const undo = () => {
+    const entry = history.undo()
+    if (!entry) { return null }
+    if (entry.before) { ops.apply(ops.invert(entry.op, entry.before, entry.made), host) }
+    emit({ kind: "undo", of: entry.op.kind })
+    schedule()
+    return after(entry, () => (entry.head === undefined ? null : adapter.revert(entry)))
+  }
+
+  const redo = () => {
+    const entry = history.redo()
+    if (!entry) { return null }
+    entry.before = ops.capture(entry.op, host) || entry.before
+    const result = ops.apply(entry.op, host)
+    if (entry.op.kind === "duplicate" && result.node && adapter.copied) {
+      adapter.copied(result.node, entry.made)
+    }
+    emit({ kind: "redo", of: entry.op.kind })
+    schedule()
+    return after(entry, () => adapter.reapply ? adapter.reapply(entry) : adapter.commit(entry.op, { entry }))
+  }
+
+  const removeSelected = () => {
+    const el = selected
+    if (!el || el === doc.body || !allowed(adapter.canRemove, el)) { return }
+    const next = [nextOf(el), previousOf(el), parentOf(el)].find((candidate) => candidate && editable(candidate))
+    const address = adapter.address(el)
+    select(null)
+    if (perform(ops.remove(address), { element: el })) { select(next || null) } else { select(el) }
+  }
+
+  const duplicateSelected = () => {
+    const el = selected
+    if (!el || el === doc.body || !allowed(adapter.canMove, el)) { return }
+    const done = perform(ops.duplicate(adapter.address(el)), { element: el })
+    if (done && done.node) { select(done.node) }
+  }
+
+  const moved = (el, slot) => {
+    const address = adapter.address(el)
+    if (address == null) { return }
+    perform(ops.move(address, slot.address, slot.index), { element: el })
+  }
+
+  const offset = (el, position, before) => {
+    perform(ops.resize(adapter.address(el), position), { before: { size: before }, applied: true, element: el })
+  }
+
+  const resizedBy = (el, size, before) => {
+    perform(ops.resize(adapter.address(el), size), { before: { size: before }, applied: true, element: el })
+  }
+
+  const counting = (el) => {
+    const count = adapter.count ? adapter.count(el) : 1
+    if (count > 1) { overlay.notice(`This changes ${count} elements`, { hold: true }) }
+  }
+
+  const drag = createDrag({
+    doc,
+    overlay,
+    address: (el) => adapter.address(el),
+    editable,
+    onMove: moved,
+    onOffset: offset,
+    onStart: counting,
+    onEnd: () => { overlay.notice(null); schedule() }
+  })
+
+  const resize = createResize({
+    doc,
+    overlay,
+    selected: () => selected,
+    onResize: resizedBy,
+    onStart: counting,
+    onEnd: () => { overlay.notice(null); schedule() }
+  })
+
+  const text = createText({
+    doc,
+    overlay,
+    segments: (el) => (adapter.segments ? adapter.segments(el) : read(el.childNodes)),
+    ask: (prompt) => (typeof view.prompt === "function" ? view.prompt(prompt, "https://") : ""),
+    onCommit: (el, after, before) => {
+      perform(ops.content(adapter.address(el), after), { before: { segments: before }, applied: true, element: el })
+    },
+    onEnd: () => { rooted(attached); schedule() }
+  })
+
+  // The root takes focus, so keys reach the editor after a reload, except
+  // while text is edited: then the focus is the text's.
+  const rooted = (on) => {
+    if (!focusable) { return }
+    if (on) { doc.documentElement.tabIndex = -1 } else { doc.documentElement.removeAttribute("tabindex") }
+  }
+
+  const editText = (el) => {
+    if (!el || !textBearing(el) || !allowed(adapter.canEditText, el)) { return false }
+    if (selected !== el) { select(el) }
+    rooted(false)
+    text.start(el)
+    schedule()
+    return true
+  }
+
+  // ── listeners ──────────────────────────────────────────────────────────────
+
+  const targetOf = (event) => {
+    const path = typeof event.composedPath === "function" ? event.composedPath() : [event.target]
+    const first = path.find((n) => n && n.nodeType === 1)
+    return first || null
+  }
+
+  const inEditing = (node) => text.active() && node && text.element().contains(node)
+
+  const pointerdown = (event) => {
+    const target = targetOf(event)
+    if (ours(target)) { return }
+    if (event.button !== 0) { return }
+    if (inEditing(target)) { return }
+    event.preventDefault()
+    event.stopImmediatePropagation()
+    if (text.active()) { text.commit() }
+    if (typeof view.focus === "function") { view.focus() }
+    let el = target
+    while (el && !editable(el)) { el = el.parentElement }
+    if (!el) { return }
+    hovered = el
+    if (el !== selected) { select(el) }
+    if (el !== doc.body && allowed(adapter.canMove, el)) { drag.arm(el, event) }
+  }
+
+  const blocked = (event) => {
+    const target = targetOf(event)
+    if (ours(target) || inEditing(target)) { return }
+    event.preventDefault()
+    event.stopImmediatePropagation()
+    let el = target
+    while (el && !editable(el)) { el = el.parentElement }
+    if (!el) { return }
+    if (event.type === "dblclick") { editText(el) }
+    // A click no pointer made (keyboard activation, assistive technology).
+    if (event.type === "click" && event.detail === 0 && el !== selected) { select(el) }
+  }
+
+  const pointermove = (event) => {
+    if (drag.active() || resize.active()) { return }
+    const target = targetOf(event)
+    if (target === pointed) { return }
+    pointed = target
+    if (ours(target)) { return }
+    let el = target
+    while (el && !editable(el)) { el = el.parentElement }
+    if (el !== hovered) {
+      hovered = el
+      schedule()
+    }
+  }
+
+  const pointerleave = () => {
+    pointed = null
+    hovered = null
+    schedule()
+  }
+
+  const keydown = (event) => {
+    if (text.active()) { return }
+    const mod = event.metaKey || event.ctrlKey
+    const key = event.key
+    const handled = () => { event.preventDefault(); event.stopImmediatePropagation() }
+
+    if (key === "Escape") {
+      if (drag.active()) { drag.cancel(); handled(); schedule(); return }
+      if (resize.active()) { resize.cancel(); handled(); return }
+      if (selected) { select(null); handled() }
+      return
+    }
+    if (mod && key.toLowerCase() === "z") { handled(); event.shiftKey ? redo() : undo(); return }
+    if (mod && key.toLowerCase() === "y") { handled(); redo(); return }
+    if (!selected) { return }
+    if (mod && key.toLowerCase() === "d") { handled(); duplicateSelected(); return }
+    if (mod || event.altKey) { return }
+
+    switch (key) {
+      case "Enter":
+        handled()
+        if (event.shiftKey) { walk(parentOf) } else if (selected.firstElementChild && Array.from(selected.children).some(editable)) { walk(firstChild) } else { editText(selected) }
+        return
+      case "Tab":
+        handled()
+        walk(event.shiftKey ? previousOf : nextOf)
+        return
+      case "Delete":
+      case "Backspace":
+        handled()
+        removeSelected()
+        return
+      default:
+    }
+  }
+
+  const scrolled = () => schedule()
+
+  const listeners = [
+    [view, "pointerdown", pointerdown, true],
+    [view, "pointermove", pointermove, true],
+    [doc.documentElement, "pointerleave", pointerleave, false],
+    [view, "keydown", keydown, true],
+    [view, "scroll", scrolled, true],
+    [view, "resize", scrolled, false],
+    ...BLOCKED.map((type) => [view, type, blocked, true])
+  ]
+
+  return {
+    overlay,
+    history,
+
+    attach() {
+      if (attached) { return }
+      attached = true
+      focusable = !doc.documentElement.hasAttribute("tabindex")
+      rooted(true)
+      overlay.mount()
+      for (const [target, type, fn, capture] of listeners) { target.addEventListener(type, fn, capture) }
+      mutated.observe(doc.documentElement, { subtree: true, childList: true, attributes: true, characterData: true })
+      schedule()
+    },
+
+    detach() {
+      if (!attached) { return }
+      if (text.active()) { text.discard() }
+      drag.cancel()
+      resize.cancel()
+      attached = false
+      for (const [target, type, fn, capture] of listeners) { target.removeEventListener(type, fn, capture) }
+      mutated.disconnect()
+      resized.disconnect()
+      rooted(false)
+      if (frame !== null) { view.cancelAnimationFrame(frame); frame = null }
+      overlay.unmount()
+      pointed = null
+      hovered = null
+      selected = null
+      selectedAddress = null
+    },
+
+    attached: () => attached,
+    select: (el, options) => select(el, options),
+    selectAddress: (address) => select(adapter.resolve(address)[0] || null),
+    selected: () => selected,
+    clear: () => select(null),
+    refresh: () => schedule(),
+    undo,
+    redo,
+    // Applies an already recorded op to the page, with no write and no step.
+    replay: (op) => ops.apply(op, host),
+    perform: (op) => perform(op, { element: host.resolve(op.address) }),
+    editText
+  }
+}
