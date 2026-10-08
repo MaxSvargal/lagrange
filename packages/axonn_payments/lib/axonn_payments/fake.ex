@@ -8,10 +8,10 @@ defmodule AxonnPayments.Fake do
   `pay/1`; `event/2` is the signed webhook request Stripe would then send.
   `POST /v1/refunds` refunds a paid session's payment intent once per
   idempotency key, `"succeeded"` at once, and `GET /v1/refunds/:id` reads
-  it; `refunds/0` lists them. A session created with
-  `customer_creation=always` saves a customer and card when paid, which
-  `POST /v1/payment_intents` charges off-session once per idempotency key;
-  `decline_next/1` makes the next such charge fail.
+  it; `refunds/0` lists them and `answer_next_refund/1` fails the next. A
+  session created with `customer_creation=always` saves a customer and card
+  when paid, which `POST /v1/payment_intents` charges off-session once per
+  idempotency key; `decline_next/1` makes the next such charge fail.
   Sessions are shared by every process of the test run; `reset/0` forgets
   them.
   """
@@ -52,13 +52,17 @@ defmodule AxonnPayments.Fake do
     form = Plug.Conn.Query.decode(body)
     key = conn |> get_req_header("idempotency-key") |> List.first()
 
-    refund =
-      case key && lookup({:refund_key, key}) do
-        id when is_binary(id) -> lookup({:refund, id})
-        _new -> create_refund(form, key)
-      end
+    case take(:refund_answer) do
+      nil ->
+        json(conn, 200, refund(form, key))
 
-    json(conn, 200, refund)
+      409 ->
+        refund(form, key)
+        json(conn, 409, %{"error" => %{"type" => "idempotency_error"}})
+
+      status ->
+        json(conn, status, %{"error" => %{"type" => "api_error"}})
+    end
   end
 
   def call(%Plug.Conn{method: "GET", path_info: ["v1", "refunds", id]} = conn, _opts) do
@@ -152,6 +156,24 @@ defmodule AxonnPayments.Fake do
     case :ets.take(table(), key) do
       [{^key, value}] -> value
       [] -> nil
+    end
+  end
+
+  @doc """
+  Makes the next `POST /v1/refunds` answer `status`. A 409, a concurrent
+  request under the same key, still makes the refund; any other status
+  makes none.
+  """
+  @spec answer_next_refund(400..599) :: :ok
+  def answer_next_refund(status) when status in 400..599 do
+    :ets.insert(table(), {:refund_answer, status})
+    :ok
+  end
+
+  defp refund(form, key) do
+    case key && lookup({:refund_key, key}) do
+      id when is_binary(id) -> lookup({:refund, id})
+      _new -> create_refund(form, key)
     end
   end
 
