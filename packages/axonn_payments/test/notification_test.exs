@@ -145,6 +145,23 @@ defmodule AxonnPayments.NotificationTest do
     refute_received {:marked, _, _}
   end
 
+  test "an earlier attempt's payment of another amount for a paid order is logged too" do
+    paid = %{@order | state: :paid} |> Map.merge(%{provider: "test", provider_ref: "pay-1"})
+    payments(%{"old" => %{status: :succeeded, amount: 900, currency: "RUB", order_id: "o-1"}})
+
+    log =
+      capture_log(fn ->
+        conn = Plug.Test.conn(:post, "/", "old") |> Plug.Conn.assign(:raw_body, "old")
+
+        assert Notification.handle(Provider, conn, orders(%{}, %{"o-1" => paid})) ==
+                 {200, :ignored}
+      end)
+
+    assert log =~ "payment old took 900 RUB for order o-1"
+    assert log =~ "refund one of them"
+    refute_received {:marked, _, _}
+  end
+
   test "an order another confirmation already paid counts as paid" do
     payments(%{"pay-1" => %{status: :succeeded, amount: 1050, currency: "RUB"}})
     stale = %{orders() | mark_paid: fn _order, _payment -> {:error, :stale} end}
