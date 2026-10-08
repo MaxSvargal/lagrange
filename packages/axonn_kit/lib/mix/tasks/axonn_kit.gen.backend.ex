@@ -15,8 +15,6 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
 
     use Igniter.Mix.Task
 
-    @kit_dep ~s({:axonn_kit, path: "vendor/axonn_kit", only: [:dev, :test], runtime: false})
-
     @impl Igniter.Mix.Task
     def info(_argv, _composing_task) do
       %Igniter.Mix.Task.Info{group: :axonn_kit, example: @example}
@@ -32,8 +30,8 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
       |> AxonnKit.insert(
         "mix.exs",
         "{:ash_postgres,",
-        @kit_dep,
-        @kit_dep <>
+        AxonnKit.dependency(),
+        AxonnKit.dependency() <>
           ~s(,\n      {:ash, "~> 3.31"},\n      {:ash_postgres, "~> 2.12"},\n      {:ash_phoenix, "~> 2.3"})
       )
       |> AxonnKit.create_module(AxonnKit.repo(igniter), """

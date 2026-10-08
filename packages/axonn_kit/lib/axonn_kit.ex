@@ -27,6 +27,10 @@ defmodule AxonnKit do
 
   def names(igniter), do: %{web: web(igniter), domain: domain(igniter), repo: repo(igniter)}
 
+  @doc "The `mix.exs` entry of an application that vendors the kit."
+  def dependency,
+    do: ~s({:axonn_kit, path: "vendor/axonn_kit", only: [:dev, :test], runtime: false})
+
   @reserved ~w(do end fn true false nil when and or not in catch rescue after else)
 
   @doc """

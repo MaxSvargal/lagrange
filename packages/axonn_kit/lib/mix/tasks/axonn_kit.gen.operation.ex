@@ -87,8 +87,8 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
         "  def #{slug}(conn, params), do: submitted(conn, :#{slug}, params)\n\n  defp page(conn, page)"
       )
       |> AxonnKit.browser_routes(
-        ~s(post "/actions/#{slug}"),
-        ~s(post "/actions/#{slug}", PageController, :#{slug})
+        ~s(post "#{AxonnKit.Naming.operation_path(slug)}"),
+        ~s(post "#{AxonnKit.Naming.operation_path(slug)}", PageController, :#{slug})
       )
     end
   end
