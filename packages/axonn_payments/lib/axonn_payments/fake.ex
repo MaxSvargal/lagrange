@@ -8,7 +8,10 @@ defmodule AxonnPayments.Fake do
   `pay/1`; `event/2` is the signed webhook request Stripe would then send.
   `POST /v1/refunds` refunds a paid session's payment intent once per
   idempotency key, `"succeeded"` at once, and `GET /v1/refunds/:id` reads
-  it; `refunds/0` lists them.
+  it; `refunds/0` lists them. A session created with
+  `customer_creation=always` saves a customer and card when paid, which
+  `POST /v1/payment_intents` charges off-session once per idempotency key;
+  `decline_next/1` makes the next such charge fail.
   Sessions are shared by every process of the test run; `reset/0` forgets
   them.
   """
@@ -65,7 +68,92 @@ defmodule AxonnPayments.Fake do
     end
   end
 
+  def call(%Plug.Conn{method: "POST", path_info: ["v1", "payment_intents"]} = conn, _opts) do
+    {:ok, body, conn} = read_body(conn)
+    form = Plug.Conn.Query.decode(body)
+    key = conn |> get_req_header("idempotency-key") |> List.first()
+
+    {status, answer} =
+      case key && lookup({:intent_key, key}) do
+        {_status, _answer} = remembered -> remembered
+        _new -> create_intent(form, key)
+      end
+
+    json(conn, status, answer)
+  end
+
+  def call(%Plug.Conn{method: "GET", path_info: ["v1", "payment_intents", id]} = conn, _opts) do
+    case lookup({:intent, id}) do
+      nil -> json(conn, 404, %{"error" => %{"type" => "invalid_request_error"}})
+      intent -> json(conn, 200, intent)
+    end
+  end
+
   def call(conn, _opts), do: json(conn, 404, %{"error" => %{"type" => "invalid_request_error"}})
+
+  @doc """
+  Makes the next off-session PaymentIntent fail with Stripe's 402 `code`:
+  `"card_declined"`, or `"authentication_required"` when the bank wants
+  the customer.
+  """
+  @spec decline_next(String.t()) :: :ok
+  def decline_next(code) when is_binary(code) do
+    :ets.insert(table(), {:decline, code})
+    :ok
+  end
+
+  @doc "Every PaymentIntent, oldest first."
+  @spec intents() :: [map()]
+  def intents do
+    table()
+    |> :ets.match({{:intent, :_}, :"$1"})
+    |> List.flatten()
+    |> Enum.sort_by(& &1["created"])
+  end
+
+  defp create_intent(form, key) do
+    id = "pi_test_fake_" <> unique()
+
+    intent = %{
+      "id" => id,
+      "object" => "payment_intent",
+      "amount" => String.to_integer(form["amount"] || "0"),
+      "currency" => form["currency"],
+      "customer" => form["customer"],
+      "payment_method" => form["payment_method"],
+      "metadata" => form["metadata"] || %{},
+      "status" => "succeeded",
+      "created" => System.unique_integer([:monotonic])
+    }
+
+    answer =
+      cond do
+        lookup({:card, form["customer"], form["payment_method"]}) == nil ->
+          {400, %{"error" => %{"type" => "invalid_request_error", "code" => "resource_missing"}}}
+
+        code = take(:decline) ->
+          status = if code == "authentication_required", do: "requires_action", else: "requires_payment_method"
+          intent = %{intent | "status" => status}
+          :ets.insert(table(), {{:intent, id}, intent})
+
+          {402,
+           %{"error" => %{"type" => "card_error", "code" => code, "decline_code" => code, "payment_intent" => intent}}}
+
+        true ->
+          :ets.insert(table(), {{:intent, id}, intent})
+          {200, intent}
+      end
+
+    if key, do: :ets.insert(table(), {{:intent_key, key}, answer})
+    answer
+  end
+
+  defp take(key) do
+    case :ets.take(table(), key) do
+      [{^key, value}] -> value
+      [] -> nil
+    end
+  end
 
   @doc "Every refund made, oldest first."
   @spec refunds() :: [map()]
@@ -92,12 +180,41 @@ defmodule AxonnPayments.Fake do
   @doc "Marks session `id` paid, as Stripe does once the shopper pays."
   @spec pay(String.t()) :: map()
   def pay(id) do
+    suffix = String.replace_prefix(id, "cs_test_fake_", "")
+    intent = "pi_test_fake_" <> suffix
+
     session =
       Map.merge(session(id), %{
         "payment_status" => "paid",
         "status" => "complete",
-        "payment_intent" => "pi_test_fake_" <> String.replace_prefix(id, "cs_test_fake_", "")
+        "payment_intent" => intent
       })
+
+    session =
+      if session["customer_creation"] == "always" do
+        customer = "cus_test_fake_" <> suffix
+        card = "pm_test_fake_" <> suffix
+
+        :ets.insert(table(), [
+          {{:card, customer, card}, true},
+          {{:intent, intent},
+           %{
+             "id" => intent,
+             "object" => "payment_intent",
+             "amount" => session["amount_total"],
+             "currency" => session["currency"],
+             "customer" => customer,
+             "payment_method" => card,
+             "setup_future_usage" => "off_session",
+             "status" => "succeeded",
+             "created" => System.unique_integer([:monotonic])
+           }}
+        ])
+
+        Map.put(session, "customer", customer)
+      else
+        session
+      end
 
     :ets.insert(table(), {{:session, id}, session})
     session
@@ -159,6 +276,7 @@ defmodule AxonnPayments.Fake do
       "success_url" => String.replace(form["success_url"] || "", "{CHECKOUT_SESSION_ID}", id),
       "cancel_url" => form["cancel_url"],
       "mode" => form["mode"],
+      "customer_creation" => form["customer_creation"],
       "currency" => lines |> List.first(%{}) |> get_in(["price_data", "currency"]),
       "amount_total" => total,
       "payment_status" => "unpaid",

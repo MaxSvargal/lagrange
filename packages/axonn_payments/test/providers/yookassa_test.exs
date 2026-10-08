@@ -40,6 +40,26 @@ defmodule AxonnPayments.Providers.YooKassaTest do
     :ok
   end
 
+  defp answer(conn, "POST", "/v3/payments", %{"payment_method_id" => "pm-refused"}) do
+    Req.Test.json(conn, %{
+      "id" => "pay-3",
+      "status" => "canceled",
+      "cancellation_details" => %{"party" => "payment_network", "reason" => "insufficient_funds"}
+    })
+  end
+
+  defp answer(conn, "POST", "/v3/payments", %{"payment_method_id" => "pm-3ds"}) do
+    Req.Test.json(conn, %{
+      "id" => "pay-4",
+      "status" => "pending",
+      "confirmation" => %{"type" => "redirect", "confirmation_url" => "https://yoomoney.ru/3ds/pay-4"}
+    })
+  end
+
+  defp answer(conn, "POST", "/v3/payments", %{"payment_method_id" => _method} = body) do
+    Req.Test.json(conn, %{"id" => "pay-2", "status" => "succeeded", "amount" => body["amount"]})
+  end
+
   defp answer(conn, "POST", "/v3/payments", body) do
     Req.Test.json(conn, %{
       "id" => "pay-1",
@@ -161,6 +181,50 @@ defmodule AxonnPayments.Providers.YooKassaTest do
     })
 
     assert {:ok, %{amount: nil}} = YooKassa.payment("pay-1")
+  end
+
+  describe "recurring (design/FR-340)" do
+    test "a first payment asks YooKassa to save the method, and a saved one is read back" do
+      assert {:ok, _started} = YooKassa.start(@order, "https://shop.test/back", "k", save_method: true)
+      assert_received {:yookassa, "POST", "/v3/payments", %{"save_payment_method" => true}, "k", _auth}
+
+      Application.put_env(:axonn_payments, :yookassa_answer, %{
+        "status" => "succeeded",
+        "amount" => %{"value" => "16.50", "currency" => "RUB"},
+        "payment_method" => %{"id" => "pm-1", "saved" => true}
+      })
+
+      assert {:ok, %{method: "pm-1"}} = YooKassa.payment("pay-1")
+    end
+
+    test "a method that is not saved is no method" do
+      Application.put_env(:axonn_payments, :yookassa_answer, %{
+        "status" => "succeeded",
+        "amount" => %{"value" => "16.50", "currency" => "RUB"},
+        "payment_method" => %{"id" => "pm-1", "saved" => false}
+      })
+
+      assert {:ok, payment} = YooKassa.payment("pay-1")
+      refute Map.has_key?(payment, :method)
+    end
+
+    test "a saved method is charged its exact amount under the period's key" do
+      charge = %{amount: 99_000, currency: "RUB", description: "Pro", reference: "charge-1"}
+      assert YooKassa.charge("pm-1", charge, "sub-1-1") == {:ok, "pay-2"}
+
+      assert_received {:yookassa, "POST", "/v3/payments", body, "sub-1-1", _auth}
+      assert body["payment_method_id"] == "pm-1"
+      assert body["amount"] == %{"value" => "990.00", "currency" => "RUB"}
+      assert body["metadata"] == %{"order_id" => "charge-1"}
+    end
+
+    test "a refused charge is declined with its reason and one needing the customer says where" do
+      charge = %{amount: 99_000, currency: "RUB", description: "Pro"}
+      assert YooKassa.charge("pm-refused", charge, "a") == {:declined, "insufficient_funds"}
+
+      assert YooKassa.charge("pm-3ds", charge, "b") ==
+               {:requires_action, "pay-4", "https://yoomoney.ru/3ds/pay-4"}
+    end
   end
 
   test "a payment that cannot be fetched is an error" do

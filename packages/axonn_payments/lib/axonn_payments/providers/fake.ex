@@ -6,13 +6,21 @@ defmodule AxonnPayments.Providers.Fake do
   `config :axonn_payments, fake: true` and no real provider is configured;
   unconfigured, it reports no payment, so nothing is paid through it.
   Payments live in memory for the life of the node.
+
+  A payment started with `save_method: true` saves a payment method when
+  paid, which `charge/3` charges off-session (`design/FR-340`). An
+  idempotency key is remembered for 24 hours of `AxonnPayments.Clock`, as
+  Stripe remembers one. `fail_next/1` and `next_charges/2` make the next
+  charges fail the ways real ones do.
   """
 
   @behaviour AxonnPayments.Provider
 
+  alias AxonnPayments.Clock
   alias AxonnPayments.Money
 
   @table __MODULE__
+  @key_seconds 24 * 3600
 
   @impl true
   def id, do: "fake"
@@ -39,7 +47,10 @@ defmodule AxonnPayments.Providers.Fake do
   def hosts, do: []
 
   @impl true
-  def start(order, return_url, key) do
+  def start(order, return_url, key), do: start(order, return_url, key, [])
+
+  @impl true
+  def start(order, return_url, key, opts) do
     if configured?() do
       payment =
         case lookup({:key, key}) do
@@ -55,7 +66,8 @@ defmodule AxonnPayments.Providers.Fake do
               amount: order.total_cents,
               currency: Money.normalize(order.currency),
               status: :pending,
-              return_url: return_url
+              return_url: return_url,
+              save_method: Keyword.get(opts, :save_method, false)
             }
 
             :ets.insert(table(), [{{:payment, ref}, payment}, {{:key, key}, ref}])
@@ -74,11 +86,114 @@ defmodule AxonnPayments.Providers.Fake do
   @impl true
   def payment(ref) do
     with true <- configured?(),
+         false <- take_failure(:payment),
          %{} = payment <- lookup({:payment, ref}) do
-      {:ok, Map.take(payment, [:status, :amount, :currency, :order_id])}
+      {:ok,
+       payment
+       |> Map.take([:status, :amount, :currency, :order_id, :method])
+       |> Map.reject(fn {key, value} -> key == :method and is_nil(value) end)}
     else
+      true -> {:error, :timeout}
       false -> {:error, :not_set_up}
       nil -> {:error, :not_found}
+    end
+  end
+
+  @impl true
+  def charge(method, %{amount: amount, currency: currency} = charge, key) do
+    cond do
+      not configured?() ->
+        {:error, :not_set_up}
+
+      remembered = remembered(key) ->
+        answer(remembered)
+
+      lookup({:method, method}) == nil ->
+        {:declined, "unknown payment method"}
+
+      true ->
+        ref = "fake_ch_" <> unique()
+        status = take_outcome()
+
+        payment = %{
+          ref: ref,
+          order_id: Map.get(charge, :reference),
+          amount: amount,
+          currency: Money.normalize(currency),
+          status: payment_status(status),
+          return_url: "/billing",
+          method: method,
+          save_method: false
+        }
+
+        result =
+          case status do
+            :succeeded -> {:ok, ref}
+            :declined -> {:declined, "card_declined"}
+            :requires_action -> {:requires_action, ref, "/payments/fake/" <> ref}
+          end
+
+        taken = %{ref: ref, method: method, amount: amount, currency: payment.currency, status: status, key: key, at: Clock.now()}
+
+        :ets.insert(table(), [
+          {{:payment, ref}, payment},
+          {{:charge_key, key}, {result, Clock.now()}},
+          {:charges, charges() ++ [taken]}
+        ])
+
+        answer(result)
+    end
+  end
+
+  defp remembered(key) do
+    case lookup({:charge_key, key}) do
+      {result, at} -> if DateTime.diff(Clock.now(), at) < @key_seconds, do: result
+      nil -> nil
+    end
+  end
+
+  defp answer(result), do: if(take_failure(:charge), do: {:error, :timeout}, else: result)
+
+  defp payment_status(:succeeded), do: :succeeded
+  defp payment_status(:declined), do: :canceled
+  defp payment_status(:requires_action), do: :pending
+
+  @doc "Every off-session charge taken, oldest first."
+  @spec charges() :: [map()]
+  def charges, do: lookup(:charges) || []
+
+  @doc """
+  Makes the next `:charge` go through with its answer lost, or the next
+  `:payment` lookup fail, as a timeout does.
+  """
+  @spec fail_next(:charge | :payment) :: :ok
+  def fail_next(what) when what in [:charge, :payment] do
+    :ets.insert(table(), {{:fail, what}, true})
+    :ok
+  end
+
+  @doc "Makes the next `n` charges come back `:declined` or `:requires_action`."
+  @spec next_charges(:declined | :requires_action, pos_integer()) :: :ok
+  def next_charges(outcome, n) when outcome in [:declined, :requires_action] and n > 0 do
+    :ets.insert(table(), {:outcomes, (lookup(:outcomes) || []) ++ List.duplicate(outcome, n)})
+    :ok
+  end
+
+  defp take_failure(what) do
+    case :ets.take(table(), {:fail, what}) do
+      [{_key, true}] -> true
+      [] -> false
+    end
+  end
+
+  defp take_outcome do
+    case lookup(:outcomes) do
+      [outcome | rest] ->
+        :ets.insert(table(), {:outcomes, rest})
+        outcome
+
+      _none ->
+        :succeeded
     end
   end
 
@@ -102,14 +217,24 @@ defmodule AxonnPayments.Providers.Fake do
   defp settle(ref, status) do
     case get(ref) do
       {:ok, %{status: :pending} = payment} ->
-        payment = %{payment | status: status}
-        :ets.insert(table(), {{:payment, ref}, payment})
+        payment = %{payment | status: status} |> with_method(status)
+        :ets.insert(table(), [{{:payment, ref}, payment}] ++ method_row(payment))
         {:ok, payment}
 
       other ->
         other
     end
   end
+
+  defp with_method(%{save_method: true} = payment, :succeeded),
+    do: Map.put(payment, :method, "fake_pm_" <> unique())
+
+  defp with_method(payment, _status), do: payment
+
+  defp method_row(%{save_method: true, method: method}) when is_binary(method),
+    do: [{{:method, method}, true}]
+
+  defp method_row(_payment), do: []
 
   @impl true
   def refund(ref, %{amount: amount}, key) do

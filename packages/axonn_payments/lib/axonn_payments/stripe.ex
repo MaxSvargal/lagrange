@@ -63,7 +63,7 @@ defmodule AxonnPayments.Stripe do
             {"client_reference_id", order.id},
             {"success_url", success_url},
             {"cancel_url", cancel_url}
-          ] ++ email(opts[:email]) ++ line_items(order),
+          ] ++ email(opts[:email]) ++ save_method(opts[:save_method]) ++ line_items(order),
         headers: [{"idempotency-key", key}]
       )
       |> answer()
@@ -119,6 +119,49 @@ defmodule AxonnPayments.Stripe do
       |> answer()
     end
   end
+
+  @doc """
+  Charges `amount` minor units of `currency` to the saved card `method` of
+  `customer`, off-session and once per `key`: a PaymentIntent confirmed at
+  once, its `metadata[reference]` set to `reference`.
+  """
+  @spec charge_intent(String.t(), String.t(), pos_integer(), String.t(), String.t() | nil, String.t()) ::
+          {:ok, map()} | {:error, term()}
+  def charge_intent(customer, method, amount, currency, reference, key)
+      when is_integer(amount) and amount > 0 do
+    with {:ok, request} <- request() do
+      request
+      |> Req.post(
+        url: "/v1/payment_intents",
+        form: [
+          {"amount", Integer.to_string(amount)},
+          {"currency", String.downcase(currency)},
+          {"customer", customer},
+          {"payment_method", method},
+          {"off_session", "true"},
+          {"confirm", "true"},
+          {"metadata[reference]", to_string(reference)}
+        ],
+        headers: [{"idempotency-key", key}]
+      )
+      |> answer()
+    end
+  end
+
+  @doc "The PaymentIntent `id`, as Stripe has it now."
+  @spec retrieve_intent(String.t()) :: {:ok, map()} | {:error, term()}
+  def retrieve_intent(id) when is_binary(id) do
+    with {:ok, request} <- request() do
+      request
+      |> Req.get(url: "/v1/payment_intents/" <> URI.encode(id, &URI.char_unreserved?/1))
+      |> answer()
+    end
+  end
+
+  defp save_method(true),
+    do: [{"customer_creation", "always"}, {"payment_intent_data[setup_future_usage]", "off_session"}]
+
+  defp save_method(_no), do: []
 
   defp email(email) when is_binary(email) and email != "", do: [{"customer_email", email}]
   defp email(_none), do: []

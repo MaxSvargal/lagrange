@@ -12,6 +12,7 @@ defmodule AxonnPayments.Providers.FakeTest do
     Fake.reset()
 
     on_exit(fn ->
+      AxonnPayments.Clock.reset()
       Application.delete_env(:axonn_payments, :fake)
       Application.delete_env(:axonn_payments, :secret_key)
     end)
@@ -66,6 +67,46 @@ defmodule AxonnPayments.Providers.FakeTest do
     assert {:ok, refund} = Fake.refund(ref, %{amount: 500, currency: "USD"}, "r-0")
     assert {:ok, ^refund} = Fake.refund(ref, %{amount: 500, currency: "USD"}, "r-0")
     assert Fake.refund_status(refund) == {:ok, :succeeded}
+  end
+
+  describe "recurring (design/FR-340)" do
+    setup do
+      {:ok, %{ref: ref}} = Fake.start(@order, "https://shop.test/back", "first", save_method: true)
+      Fake.pay(ref)
+      {:ok, %{method: "fake_pm_" <> _ = method}} = Fake.payment(ref)
+      %{method: method}
+    end
+
+    test "a saved method is charged once per key, and a key is forgotten after a day", %{method: method} do
+      charge = %{amount: 900, currency: "usd", description: "Pro", reference: "c-1"}
+      assert {:ok, ref} = Fake.charge(method, charge, "sub-1")
+      assert {:ok, ^ref} = Fake.charge(method, charge, "sub-1")
+      assert [%{amount: 900, currency: "USD"}] = Fake.charges()
+
+      AxonnPayments.Clock.travel(25 * 3600)
+      assert {:ok, other} = Fake.charge(method, charge, "sub-1")
+      assert other != ref
+    end
+
+    test "an answer lost on the way still took the payment once", %{method: method} do
+      charge = %{amount: 900, currency: "usd", description: "Pro"}
+      Fake.fail_next(:charge)
+      assert Fake.charge(method, charge, "k") == {:error, :timeout}
+      assert {:ok, _ref} = Fake.charge(method, charge, "k")
+      assert length(Fake.charges()) == 1
+    end
+
+    test "an unknown method is declined and never charged" do
+      assert {:declined, _reason} = Fake.charge("fake_pm_none", %{amount: 900, currency: "usd"}, "k")
+      assert Fake.charges() == []
+    end
+
+    test "a payment without saving keeps no method" do
+      {:ok, %{ref: ref}} = Fake.start(@order, "https://shop.test/back", "plain")
+      Fake.pay(ref)
+      assert {:ok, payment} = Fake.payment(ref)
+      refute Map.has_key?(payment, :method)
+    end
   end
 
   test "the fake is offered only while no real provider is configured" do
