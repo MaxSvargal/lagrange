@@ -131,4 +131,11 @@ defmodule AxonnKit.Naming do
   def render(:app), do: "live"
   def render(:site), do: "plain"
   def render(_blank), do: "static"
+
+  @doc "`source`, written for `MyApp` and `my_app`, spelled for the module `prefix` and `app`."
+  def spell(source, prefix, app) do
+    source
+    |> String.replace("MyApp", prefix)
+    |> String.replace("my_app", app)
+  end
 end

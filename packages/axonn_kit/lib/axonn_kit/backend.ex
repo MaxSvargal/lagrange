@@ -54,6 +54,21 @@ defmodule AxonnKit.Backend do
     ]
   end
 
+  @doc "`edit`, written for `my_app`, with every path and text spelled by `spell`."
+  def spelled({:insert, path, present, pattern, replacement}, spell),
+    do: {:insert, spell.(path), spelled(present, spell), spelled(pattern, spell), spelled(replacement, spell)}
+
+  def spelled({:create, path, contents}, spell), do: {:create, spell.(path), spell.(contents)}
+
+  def spelled({:append, path, present, addition}, spell),
+    do: {:append, spell.(path), spell.(present), spell.(addition)}
+
+  def spelled(%Regex{} = regex, spell),
+    do: Regex.compile!(spell.(Regex.source(regex)), Regex.opts(regex))
+
+  def spelled(fun, spell) when is_function(fun, 1), do: &spell.(fun.(&1))
+  def spelled(text, spell) when is_binary(text), do: spell.(text)
+
   @doc "`files`, as `path => contents`, with `edits` applied."
   @spec wire(%{Path.t() => String.t()}, [edit()]) :: %{Path.t() => String.t()}
   def wire(files, edits), do: Enum.reduce(edits, files, &edit/2)

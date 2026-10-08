@@ -4,6 +4,7 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
     @moduledoc """
     Adds the owner area: `/owner` behind `ADMIN_PASSWORD`, the `:owner`
     pipeline other items route their owner pages through, and its test.
+    With accounts, also the page where the owner sets a person's password.
 
     ```bash
     #{@example}
@@ -66,6 +67,7 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
         test(app, web),
         :test
       )
+      |> AxonnKit.Accounts.Igniter.rewrite(&AxonnKit.Accounts.owner_area/2)
     end
 
     defp router(igniter, app, web, dir) do
