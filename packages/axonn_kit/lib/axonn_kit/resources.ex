@@ -145,10 +145,6 @@ defmodule AxonnKit.Resources do
         defaults [:read, :destroy, create: :*, update: :*]
         default_accept :*
 
-        # A visitor's own rows and the design's seeded ones, filtered in the
-        # query rather than after it. A seeded row has no
-        # visitor, and keeping it is what leaves the page the design drew
-        # populated for someone who has written nothing yet.
         read :for_visitor do
           argument :visitor_id, :string, allow_nil?: false
           filter expr(is_nil(visitor_id) or visitor_id == ^arg(:visitor_id))
@@ -159,10 +155,6 @@ defmodule AxonnKit.Resources do
         uuid_primary_key :id
 
     #{attributes(entity["fields"] || [])}
-        # Who this row belongs to, for the operations to scope themselves by.
-        # `public? false` is the guarantee: `create: :*`
-        # and `update: :*` accept public attributes, so no parameter a client
-        # sends can ever set it -- the controller writes it from the session.
         attribute :visitor_id, :string do
           allow_nil? true
           public? false

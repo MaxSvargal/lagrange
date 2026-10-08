@@ -84,6 +84,24 @@ defmodule AxonnKit.AccountsTest do
     assert Accounts.wire(files, "tasks", plan(["accounts", "organizations"], "organization")) == files
   end
 
+  test "with the owner area, accounts add the owner's accounts page, its link and routes, once" do
+    owner = %{
+      "lib/tasks_web/controllers/owner_html.ex" =>
+        "defmodule TasksWeb.OwnerHTML do\n  <ul class=\"owner-pages\">\n  </ul>\nend\n",
+      "lib/tasks_web/router.ex" =>
+        @base["lib/tasks_web/router.ex"] <> "  scope \"/owner\", TasksWeb do\n    get \"/\", OwnerController, :index\n  end\n"
+    }
+
+    files = Accounts.wire(Map.merge(@base, owner), "tasks", plan(["accounts"], "account"))
+
+    assert files["lib/tasks_web/controllers/owner_html.ex"] =~ ~s|<li><a href="/owner/accounts">Accounts</a></li>|
+    assert files["lib/tasks_web/router.ex"] =~ ~s|post "/accounts/:id/password", OwnerAccountsController, :password|
+    assert files["lib/tasks_web/controllers/owner_accounts_controller.ex"] =~ "Passwords.set("
+    assert files["test/tasks_web/owner_accounts_test.exs"] =~ "defmodule TasksWeb.OwnerAccountsTest"
+    assert Accounts.wire(files, "tasks", plan(["accounts"], "account")) == files
+    refute Map.has_key?(Accounts.wire(@base, "tasks", plan(["accounts"], "account")), "test/tasks_web/owner_accounts_test.exs")
+  end
+
   test "every module accounts and organizations add is Elixir that parses" do
     files = Accounts.wire(@base, "tasks", plan(["accounts", "organizations"], "organization"))
 

@@ -16,8 +16,6 @@ if Code.ensure_loaded?(Igniter) do
 
     use Igniter.Mix.Task
 
-    alias Mix.Tasks.AxonnAi.Install.Chat
-
     @impl Igniter.Mix.Task
     def info(_argv, _composing_task) do
       %Igniter.Mix.Task.Info{group: :axonn, example: @example, composes: ["axonn_ai.install.chat"]}
@@ -27,7 +25,7 @@ if Code.ensure_loaded?(Igniter) do
     def igniter(igniter) do
       prefix = AxonnKit.prefix(igniter)
       web_module = AxonnKit.web(igniter)
-      spell = &Chat.spell(&1, inspect(prefix), to_string(AxonnKit.app(igniter)))
+      spell = &AxonnKit.Naming.spell(&1, inspect(prefix), to_string(AxonnKit.app(igniter)))
       searchable = searchable(igniter)
 
       igniter
@@ -47,6 +45,7 @@ if Code.ensure_loaded?(Igniter) do
       with {:ok, json} <- File.read(AxonnKit.Plan.path()),
            %AxonnKit.Plan{entities: entities} <- AxonnKit.Plan.decode!(json) do
         for entity <- entities,
+            AxonnKit.Plan.scope(entity) in ["account", "organization"],
             fields = for(%{"searchable" => true, "name" => name} <- entity["fields"] || [], do: String.to_atom(name)),
             fields != [],
             resource = AxonnKit.resource(igniter, AxonnKit.camelize(entity["name"])),
@@ -178,17 +177,23 @@ if Code.ensure_loaded?(Igniter) do
         def passages(_person, question) when question in [nil, ""], do: []
 
         def passages(person, question) do
-          if Enum.empty?(@searchable) do
-            []
-          else
-            case AxonnAi.Gateway.embed([question]) do
-              {:ok, [vector]} ->
-                Enum.flat_map(@searchable, &nearest(&1, person, vector))
+          case Enum.filter(@searchable, fn {resource, _fields} -> resource in readable() end) do
+            [] ->
+              []
 
-              {:error, reason} ->
-                Logger.warning("the question was not embedded: #{inspect(reason)}")
-                []
-            end
+            searchable ->
+              passages(searchable, person, question)
+          end
+        end
+
+        defp passages(searchable, person, question) do
+          case AxonnAi.Gateway.embed([question]) do
+            {:ok, [vector]} ->
+              Enum.flat_map(searchable, &nearest(&1, person, vector))
+
+            {:error, reason} ->
+              Logger.warning("the question was not embedded: #{inspect(reason)}")
+              []
           end
         end
 

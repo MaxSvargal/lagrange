@@ -124,7 +124,7 @@ defmodule AxonnKit.Accounts.Sources do
             sensitive? true
           end
 
-          change AshAuthentication.Strategy.Password.HashPasswordChange
+          change {AshAuthentication.Strategy.Password.HashPasswordChange, strategy_name: :password}
         end
       end
 
@@ -134,7 +134,12 @@ defmodule AxonnKit.Accounts.Sources do
         end
 
         policy action_type(:read) do
+          authorize_if context_equals(:owner_area, true)
           authorize_if expr(id == ^actor(:id))
+        end
+
+        policy action(:set_password) do
+          authorize_if context_equals(:owner_area, true)
         end
       end
 
@@ -220,9 +225,9 @@ defmodule AxonnKit.Accounts.Sources do
     ~S'''
     defmodule MyApp.Accounts.Limiter do
       @moduledoc """
-      Slows password guessing: past 5 failed attempts for one email, or 20
-      from one address, in a window, the next attempt says how long to wait.
-      Nothing is locked (`design/FR-336`).
+      Slows password guessing: past 5 attempts for one email, or 20 from one
+      address, in a window, the next attempt says how long to wait. Nothing
+      is locked (`design/FR-336`).
       """
 
       use GenServer
@@ -232,30 +237,26 @@ defmodule AxonnKit.Accounts.Sources do
 
       def start_link(_opts), do: GenServer.start_link(__MODULE__, nil, name: __MODULE__)
 
-      @doc "`:ok`, or `{:wait, seconds}` when any of `keys` is past its limit."
-      def check(keys) do
+      @doc "Counts an attempt against each of `keys`: `:ok`, or `{:wait, seconds}` and nothing counted."
+      def hit(keys) do
         now = now()
+        counted = Enum.map(keys, &count(&1, now))
 
-        keys
-        |> Enum.map(fn {kind, _value} = key ->
-          case :ets.lookup(@table, key) do
-            [{^key, count, started}] when count >= :erlang.map_get(kind, @limits) ->
-              left = started + window() - now
-              if left > 0, do: div(left + 999, 1000), else: 0
+        case counted |> Enum.map(&wait(&1, now)) |> Enum.max(fn -> 0 end) do
+          0 ->
+            :ok
 
-            _under ->
-              0
-          end
-        end)
-        |> Enum.max(fn -> 0 end)
-        |> case do
-          0 -> :ok
-          seconds -> {:wait, seconds}
+          seconds ->
+            refund(keys)
+            {:wait, seconds}
         end
       end
 
-      @doc "Counts a failed attempt against each of `keys`."
-      def fail(keys), do: GenServer.call(__MODULE__, {:fail, keys})
+      @doc "Takes back the attempt `hit/1` counted against each of `keys`."
+      def refund(keys) do
+        for key <- keys, do: :ets.update_counter(@table, key, {2, -1, 0, 0}, {key, 0, now()})
+        :ok
+      end
 
       @doc "Forgets the attempts counted against `key`."
       def forget(key), do: :ets.delete(@table, key)
@@ -267,27 +268,20 @@ defmodule AxonnKit.Accounts.Sources do
 
       @impl true
       def init(nil) do
-        :ets.new(@table, [:named_table, :public, :set, read_concurrency: true])
+        :ets.new(@table, [:named_table, :public, :set, write_concurrency: true])
         {:ok, nil}
       end
 
-      @impl true
-      def handle_call({:fail, keys}, _from, state) do
-        now = now()
+      defp count({kind, _value} = key, now) do
         since = now - window()
-
-        for key <- keys do
-          case :ets.lookup(@table, key) do
-            [{^key, count, started}] when started > since ->
-              :ets.insert(@table, {key, count + 1, started})
-
-            _expired_or_new ->
-              :ets.insert(@table, {key, 1, now})
-          end
-        end
-
-        {:reply, :ok, state}
+        :ets.select_replace(@table, [{{key, :_, :"$1"}, [{:"=<", :"$1", since}], [{{{:const, key}, 0, now}}]}])
+        count = :ets.update_counter(@table, key, {2, 1}, {key, 0, now})
+        [{^key, _count, started}] = :ets.lookup(@table, key)
+        {count > :erlang.map_get(kind, @limits), started}
       end
+
+      defp wait({false, _started}, _now), do: 0
+      defp wait({true, started}, now), do: max(div(started + window() - now + 999, 1000), 1)
 
       defp window, do: Keyword.get(Application.get_env(:my_app, __MODULE__, []), :window_ms, 60_000)
 
@@ -384,6 +378,68 @@ defmodule AxonnKit.Accounts.Sources do
     '''
   end
 
+  def client_address do
+    ~S'''
+    defmodule MyAppWeb.ClientAddress do
+      @moduledoc """
+      The address a request came from (`design/FR-336`): the connection's
+      peer, or, when that peer is a trusted proxy, the last address of its
+      `X-Forwarded-For`. Trusted proxies are
+      `config :my_app, :trusted_proxies`, CIDR strings; unset, loopback and
+      the private networks.
+      """
+
+      import Bitwise
+
+      @private ~w(127.0.0.0/8 10.0.0.0/8 172.16.0.0/12 192.168.0.0/16 ::1/128 fc00::/7)
+
+      def client(%Plug.Conn{remote_ip: peer} = conn) do
+        with true <- Enum.any?(trusted(), &in_range?(peer, &1)),
+             [_ | _] = forwarded <- forwarded(conn),
+             {:ok, address} <- forwarded |> List.last() |> parse() do
+          address
+        else
+          _peer_is_the_client -> peer
+        end
+      end
+
+      defp in_range?(address, range) do
+        {base, bits} =
+          case String.split(range, "/", parts: 2) do
+            [base, bits] -> {base, String.to_integer(bits)}
+            [base] -> {base, nil}
+          end
+
+        with {:ok, base} <- parse(base),
+             true <- tuple_size(base) == tuple_size(address) do
+          width = tuple_size(address) * if(tuple_size(address) == 4, do: 8, else: 16)
+          shift = width - (bits || width)
+          bsr(to_integer(address), shift) == bsr(to_integer(base), shift)
+        else
+          _other -> false
+        end
+      end
+
+      defp forwarded(conn) do
+        conn
+        |> Plug.Conn.get_req_header("x-forwarded-for")
+        |> Enum.flat_map(&String.split(&1, ","))
+        |> Enum.map(&String.trim/1)
+        |> Enum.reject(&(&1 == ""))
+      end
+
+      defp parse(text), do: text |> String.to_charlist() |> :inet.parse_strict_address()
+
+      defp to_integer({a, b, c, d}), do: (a <<< 24) + (b <<< 16) + (c <<< 8) + d
+
+      defp to_integer(address) when tuple_size(address) == 8,
+        do: address |> Tuple.to_list() |> Enum.reduce(0, &((&2 <<< 16) + &1))
+
+      defp trusted, do: Application.get_env(:my_app, :trusted_proxies, @private)
+    end
+    '''
+  end
+
   def auth_controller do
     ~S'''
     defmodule MyAppWeb.AuthController do
@@ -404,15 +460,15 @@ defmodule AxonnKit.Accounts.Sources do
         {email, password} = credentials(params)
         keys = keys(conn, email)
 
-        with :ok <- Limiter.check(keys),
+        with :ok <- Limiter.hit(keys),
              {:ok, user} <- Strategy.action(strategy(), :register, %{"email" => email, "password" => password}) do
+          Limiter.refund(keys)
           signed_in(conn, user, true)
         else
           {:wait, seconds} ->
             render(conn, :sign_up, email: email, errors: [Limiter.message(seconds)])
 
           {:error, error} ->
-            Limiter.fail(keys)
             render(conn, :sign_up, email: email, errors: sentences(error))
         end
       end
@@ -421,8 +477,9 @@ defmodule AxonnKit.Accounts.Sources do
         {email, password} = credentials(params)
         keys = keys(conn, email)
 
-        with :ok <- Limiter.check(keys),
+        with :ok <- Limiter.hit(keys),
              {:ok, user} <- Strategy.action(strategy(), :sign_in, %{"email" => email, "password" => password}) do
+          Limiter.refund(keys)
           Limiter.forget({:email, normal(email)})
           signed_in(conn, user, false)
         else
@@ -430,17 +487,29 @@ defmodule AxonnKit.Accounts.Sources do
             render(conn, :sign_in, email: email, errors: [Limiter.message(seconds)])
 
           {:error, _error} ->
-            Limiter.fail(keys)
             render(conn, :sign_in, email: email, errors: [@mismatch])
         end
       end
 
-      def sign_out(conn, _params) do
+      def sign_out(%{method: "POST"} = conn, _params) do
+        if user = conn.assigns.who.user, do: disconnect(user)
+
         conn
         |> Helpers.revoke_session_tokens(:my_app)
         |> configure_session(drop: true)
         |> redirect(to: "/")
       end
+
+      def sign_out(conn, _params) do
+        if conn.assigns.who.user,
+          do: render(conn, :sign_out),
+          else: redirect(conn, to: "/")
+      end
+
+      @doc "Closes every open page `user` has, so each reconnects as who its session now says."
+      def disconnect(user), do: MyAppWeb.Endpoint.broadcast(live_socket_id(user), "disconnect", %{})
+
+      defp live_socket_id(user), do: "users_sessions:#{user.id}"
 
       defp signed_in(conn, user, new?) do
         :ok = Claim.claim(get_session(conn, :visitor_id), user)
@@ -448,6 +517,7 @@ defmodule AxonnKit.Accounts.Sources do
 
         conn
         |> Helpers.store_in_session(user)
+        |> put_session(:live_socket_id, live_socket_id(user))
         |> delete_session(:invitation)
         |> put_session(:organization_id, organization)
         |> redirect(to: "/")
@@ -459,7 +529,7 @@ defmodule AxonnKit.Accounts.Sources do
         do: {String.trim(to_string(params["email"])), to_string(params["password"])}
 
       defp keys(conn, email),
-        do: [{:email, normal(email)}, {:address, conn.remote_ip |> :inet.ntoa() |> to_string()}]
+        do: [{:email, normal(email)}, {:address, conn |> MyAppWeb.ClientAddress.client() |> :inet.ntoa() |> to_string()}]
 
       defp normal(email), do: String.downcase(email)
 
@@ -528,6 +598,18 @@ defmodule AxonnKit.Accounts.Sources do
         </main>
         """
       end
+
+      def sign_out(assigns) do
+        ~H"""
+        <main data-generated="auth" style="max-width:24rem;margin:3rem auto;padding:0 1rem">
+          <h1>Sign out</h1>
+          <form id="sign-out" method="post" action="/sign-out">
+            <input type="hidden" name="_csrf_token" value={get_csrf_token()} />
+            <button type="submit">Sign out</button>
+          </form>
+        </main>
+        """
+      end
     end
     '''
   end
@@ -574,7 +656,10 @@ defmodule AxonnKit.Accounts.Sources do
     """
     <nav data-generated="account" :if={assigns[:who] && @who.user} style="display:flex;gap:1rem;justify-content:flex-end;padding:.5rem 1rem;font-size:.875rem">
       <span>{@who.user.email}</span>#{links}
-      <a href="/sign-out">Sign out</a>
+      <form data-generated="sign-out" method="post" action="/sign-out" style="margin:0">
+        <input type="hidden" name="_csrf_token" value={get_csrf_token()} />
+        <button type="submit">Sign out</button>
+      </form>
     </nav>
     <nav data-generated="sign-in" :if={!(assigns[:who] && @who.user)} style="display:flex;gap:1rem;justify-content:flex-end;padding:.5rem 1rem;font-size:.875rem">
       <a href="/sign-in">Sign in</a>
@@ -592,6 +677,7 @@ defmodule AxonnKit.Accounts.Sources do
         post "/sign-up", AuthController, :sign_up
         get "/sign-in", AuthController, :new_session
         post "/sign-in", AuthController, :sign_in
+        post "/sign-out", AuthController, :sign_out
         get "/sign-out", AuthController, :sign_out
       end
 

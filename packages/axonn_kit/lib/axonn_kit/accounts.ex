@@ -8,7 +8,7 @@ defmodule AxonnKit.Accounts do
   changes nothing.
   """
 
-  alias AxonnKit.Accounts.{Sources, TeamSources}
+  alias AxonnKit.Accounts.{OwnerSources, Sources, TeamSources}
   alias AxonnKit.{Backend, Plan}
 
   @doc "`files`, as `path => contents`, wired for the accounts and organizations `plan` needs."
@@ -26,8 +26,40 @@ defmodule AxonnKit.Accounts do
       |> without_scoped_seeds(app, plan)
       |> gated(app, plan, organizations?)
       |> AxonnKit.Entitlements.wire(app, plan)
+      |> owner_area(app)
     else
       files
+    end
+  end
+
+  @doc "`files` with the owner's accounts page added, once they have the owner area and accounts."
+  @spec owner_area(%{Path.t() => String.t()}, String.t()) :: %{Path.t() => String.t()}
+  def owner_area(files, app) do
+    lib = "lib/#{app}"
+    web = "lib/#{app}_web"
+    owner_html = spell("defmodule MyAppWeb.OwnerHTML do", app)
+    user = "#{lib}/accounts/user.ex"
+
+    case Enum.find(files, fn {path, source} -> String.starts_with?(path, web <> "/") and source =~ owner_html end) do
+      {owner_path, _source} when is_map_key(files, user) ->
+        %{
+          "#{lib}/accounts/passwords.ex" => OwnerSources.passwords(),
+          "#{lib}/accounts/notices.ex" => OwnerSources.notices(),
+          "#{web}/controllers/owner_accounts_controller.ex" => OwnerSources.controller(),
+          "#{web}/controllers/owner_accounts_html.ex" => OwnerSources.html(),
+          "test/#{app}_web/owner_accounts_test.exs" => OwnerSources.test()
+        }
+        |> Map.new(fn {path, source} -> {path, spell(source, app)} end)
+        |> Map.merge(files)
+        |> Backend.wire([
+          {:insert, owner_path, "/owner/accounts", "<ul class=\"owner-pages\">\n",
+           "<ul class=\"owner-pages\">\n" <> OwnerSources.link()},
+          {:insert, "#{web}/router.ex", "OwnerAccountsController", ~s(    get "/", OwnerController, :index\n),
+           ~s(    get "/", OwnerController, :index\n) <> OwnerSources.routes()}
+        ])
+
+      _no_owner_area ->
+        files
     end
   end
 
@@ -45,6 +77,7 @@ defmodule AxonnKit.Accounts do
       "#{lib}/accounts/teams.ex" =>
         if(organizations?, do: TeamSources.teams(), else: Sources.teams_alone()),
       "#{web}/who.ex" => Sources.who(),
+      "#{web}/client_address.ex" => Sources.client_address(),
       "#{web}/controllers/auth_controller.ex" => Sources.auth_controller(),
       "#{web}/controllers/auth_html.ex" => Sources.auth_html()
     }
@@ -161,20 +194,7 @@ defmodule AxonnKit.Accounts do
         else: []
   end
 
-  @doc "An edit for `my_app`, spelled by `spell` for the application."
-  def spelled({:insert, path, present, pattern, replacement}, spell),
-    do: {:insert, spell.(path), spelled(present, spell), spelled(pattern, spell), spelled(replacement, spell)}
-
-  def spelled({:create, path, contents}, spell), do: {:create, spell.(path), spell.(contents)}
-
-  def spelled({:append, path, present, addition}, spell),
-    do: {:append, spell.(path), spell.(present), spell.(addition)}
-
-  def spelled(%Regex{} = regex, spell),
-    do: Regex.compile!(spell.(Regex.source(regex)), Regex.opts(regex))
-
-  def spelled(fun, spell) when is_function(fun, 1), do: &spell.(fun.(&1))
-  def spelled(text, spell) when is_binary(text), do: spell.(text)
+  defdelegate spelled(edit, spell), to: Backend
 
   defp replace_all(files, app) do
     path = "lib/#{app}_web/controllers/page_controller.ex"
@@ -248,12 +268,5 @@ defmodule AxonnKit.Accounts do
   end
 
   @doc "`source`, written for `my_app`, spelled for `app`."
-  def spell(source, app) do
-    otp = Macro.camelize(app)
-
-    source
-    |> String.replace("MyAppWeb", otp <> "Web")
-    |> String.replace("MyApp", otp)
-    |> String.replace("my_app", app)
-  end
+  def spell(source, app), do: AxonnKit.Naming.spell(source, Macro.camelize(app), app)
 end

@@ -52,6 +52,11 @@ defmodule AxonnAi.Fake do
     for index <- 0..(@dimensions - 1), do: Map.get(counts, index, 0) / norm
   end
 
+  @doc false
+  def child_spec(_opts) do
+    %{id: __MODULE__, start: {Agent, :start_link, [fn -> :ets.new(@table, [:named_table, :public, :set]) end]}}
+  end
+
   @impl Plug
   def init(opts), do: opts
 
@@ -125,28 +130,5 @@ defmodule AxonnAi.Fake do
     end
   end
 
-  defp table do
-    if :ets.whereis(@table) == :undefined do
-      parent = self()
-
-      spawn(fn ->
-        try do
-          :ets.new(@table, [:named_table, :public, :set])
-        rescue
-          ArgumentError -> :already_there
-        end
-
-        send(parent, {@table, :ready})
-        Process.sleep(:infinity)
-      end)
-
-      receive do
-        {@table, :ready} -> :ok
-      after
-        1_000 -> :ok
-      end
-    end
-
-    @table
-  end
+  defp table, do: @table
 end
