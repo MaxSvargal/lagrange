@@ -3,9 +3,10 @@ defmodule AxonnPayments.Stripe do
   The two Stripe calls a checkout makes, over `Req`: create a Checkout
   Session for an order, and retrieve it.
 
-  The key is `config :axonn_payments, :secret_key`. Without one `mode/0` is
-  `:not_set_up` and nothing here reaches Stripe. A key starting `sk_test_` or
-  `rk_test_` is Stripe's test mode, where no real money moves.
+  The key is `config :axonn_payments, :secret_key`, classified by
+  `AxonnPayments.Key`. Without one, or with a value that is not a secret key
+  (a pasted publishable key, say), `mode/0` is `:not_set_up` and nothing here
+  reaches Stripe.
 
   Requests pin `Stripe-Version`, so a change to Stripe's API reaches an
   application only through a new version of this library.
@@ -29,16 +30,12 @@ defmodule AxonnPayments.Stripe do
   def mode do
     case key() do
       nil -> :not_set_up
-      key -> if live?(key), do: :live, else: :test
+      key -> key |> AxonnPayments.Key.mode() |> usable()
     end
   end
 
-  @doc """
-  Whether `key` moves real money. Anything that is not a test key counts as
-  live, so an unfamiliar prefix never shows a test-mode notice by mistake.
-  """
-  @spec live?(String.t()) :: boolean()
-  def live?(key) when is_binary(key), do: not String.starts_with?(key, ["sk_test_", "rk_test_"])
+  defp usable(:not_a_secret_key), do: :not_set_up
+  defp usable(mode), do: mode
 
   @doc """
   A Checkout Session for `order`. Stripe returns the shopper to `success_url`
@@ -112,11 +109,11 @@ defmodule AxonnPayments.Stripe do
   end
 
   defp request do
-    case key() do
-      nil ->
+    case {mode(), key()} do
+      {:not_set_up, _key} ->
         {:error, :not_set_up}
 
-      key ->
+      {_mode, key} ->
         {:ok,
          [
            base_url: "https://api.stripe.com",
