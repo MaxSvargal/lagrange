@@ -5,21 +5,21 @@ defmodule AxonnKit.OperationTest do
   another visitor's row is beyond its reach.
   """
 
-  def source(igniter, base, operation) do
-    web = AxonnKit.web(igniter)
-
+  @doc "The test of `operation` in the application `names` (`web`, `domain`, `repo`) names."
+  def source(names, base, operation) do
     [header(), tests(operation), helpers(base, operation)]
     |> Enum.join("\n")
-    |> String.replace("__WEB__", inspect(web))
+    |> String.replace("__WEB__", inspect(names.web))
     |> String.replace("__CAMEL__", AxonnKit.camelize(operation.slug))
     |> String.replace("__RESOURCE__", inspect(operation.resource))
-    |> String.replace("__DOMAIN__", inspect(AxonnKit.domain(igniter)))
-    |> String.replace("__REPO__", inspect(AxonnKit.repo(igniter)))
+    |> String.replace("__DOMAIN__", inspect(names.domain))
+    |> String.replace("__REPO__", inspect(names.repo))
+    |> String.replace("__ACTION__", AxonnKit.Naming.operation_path(operation.slug))
     |> String.replace("__INPUTS__", inspect(operation.inputs))
-    |> String.replace("__PAGESLUG__", AxonnKit.slug(operation.page))
+    |> String.replace("__PAGESLUG__", AxonnKit.Naming.page_slug(operation.page))
     |> String.replace("__PAGE__", operation.page)
     |> String.replace("__TABLE__", operation.table)
-    |> String.replace("__BUTTON__", AxonnKit.humanize(operation.slug))
+    |> String.replace("__BUTTON__", AxonnKit.Forms.button(operation))
     |> String.replace("__SLUG__", operation.slug)
   end
 
@@ -229,7 +229,7 @@ defmodule AxonnKit.OperationTest do
         session.conn
         |> Phoenix.ConnTest.recycle()
         |> Plug.Conn.put_private(:plug_skip_csrf_protection, true)
-        |> Phoenix.ConnTest.dispatch(__WEB__.Endpoint, :post, "/actions/__SLUG__", Map.put(params, "_page", "__PAGESLUG__"))
+        |> Phoenix.ConnTest.dispatch(__WEB__.Endpoint, :post, "__ACTION__", Map.put(params, "_page", "__PAGESLUG__"))
       end
     '''
   end

@@ -157,7 +157,7 @@ defmodule AxonnKit.Plan do
 
     lines
     |> Enum.drop(start)
-    |> Enum.find_index(&(String.trim(&1, " ,") == JSON.encode!(item)))
+    |> Enum.find_index(&(&1 |> String.trim() |> String.trim_trailing(",") == JSON.encode!(item)))
     |> case do
       nil -> start + 1
       offset -> start + offset + 1

@@ -44,6 +44,9 @@ defmodule AxonnKit.Forms do
 
   def module(web, operation), do: Module.concat([web, Forms, AxonnKit.camelize(operation.slug)])
 
+  @doc "The label of an operation's submit button."
+  def button(operation), do: Map.get(operation, :button) || AxonnKit.humanize(operation.slug)
+
   defp records_attr(%{kind: :create}), do: ""
   defp records_attr(_operation), do: "  attr :records, :list, default: []\n"
 
@@ -58,7 +61,7 @@ defmodule AxonnKit.Forms do
 
     ~s'''
           <form id="__SLUG__" #{submit(base, operation)}>
-    #{hidden(base)}#{inputs}        <button type="submit">#{AxonnKit.humanize(operation.slug)}</button>
+    #{hidden(base)}#{inputs}        <button type="submit">#{button(operation)}</button>
           </form>
     '''
   end
@@ -75,13 +78,15 @@ defmodule AxonnKit.Forms do
     ~s'''
           <form :for={record <- @records} id={"__SLUG__-\#{record.id}"} #{submit(base, operation)}>
     #{hidden(base)}        <input type="hidden" name="id" value={record.id} />
-    #{inputs}        <button type="submit">#{AxonnKit.humanize(operation.slug)}</button>
+    #{inputs}        <button type="submit">#{button(operation)}</button>
           </form>
     '''
   end
 
   defp submit(:app, operation), do: ~s(phx-submit="#{operation.slug}")
-  defp submit(:site, operation), do: ~s(method="post" action="/actions/#{operation.slug}")
+
+  defp submit(:site, operation),
+    do: ~s(method="post" action="#{AxonnKit.Naming.operation_path(operation.slug)}")
 
   defp hidden(:app), do: ""
 

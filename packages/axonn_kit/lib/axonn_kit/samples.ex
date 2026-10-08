@@ -7,11 +7,16 @@ defmodule AxonnKit.Samples do
 
   @path "test/support/samples.exs"
 
-  def ensure(igniter) do
-    module = inspect(Module.concat(AxonnKit.web(igniter), Samples))
+  def path, do: @path
 
-    AxonnKit.create_once(igniter, @path, """
-    defmodule #{module} do
+  if Code.ensure_loaded?(Igniter) do
+    def ensure(igniter), do: AxonnKit.create_once(igniter, @path, source(AxonnKit.web(igniter)))
+  end
+
+  @doc "The samples module of the web module `web`."
+  def source(web) do
+    """
+    defmodule #{inspect(Module.concat(web, Samples))} do
       @moduledoc "Rows for tests: every attribute a row needs, then the test's own values."
 
       def seed!(resource, attrs) do
@@ -45,6 +50,6 @@ defmodule AxonnKit.Samples do
       def value(Ash.Type.UtcDatetimeUsec), do: ~U[2026-01-01 00:00:00.000000Z]
       def value(_text), do: "Sample"
     end
-    """)
+    """
   end
 end
