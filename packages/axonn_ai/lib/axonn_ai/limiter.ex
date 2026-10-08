@@ -1,39 +1,23 @@
 defmodule AxonnAi.Limiter do
   @moduledoc """
   How many messages a person may send in a sliding window
-  (`design/FR-342`): each key's send times, kept in memory on this node.
+  (`design/FR-342`): each key's send times, held by one process on this
+  node, which counts each message in turn.
   """
 
-  @table __MODULE__
+  use GenServer
+
+  def start_link(_opts), do: GenServer.start_link(__MODULE__, %{}, name: __MODULE__)
 
   @doc """
   Counts one message for `key` unless `limit` were already sent in the last
   `window` seconds; then answers when the next one may be sent.
   """
   @spec hit(term(), non_neg_integer(), pos_integer()) :: :ok | {:error, DateTime.t()}
-  def hit(key, limit, window) do
-    now = System.system_time(:second)
-
-    recent =
-      case :ets.lookup(table(), key) do
-        [{^key, times}] -> Enum.filter(times, &(&1 > now - window))
-        [] -> []
-      end
-
-    if length(recent) >= limit do
-      oldest = Enum.min(recent, fn -> now end)
-      {:error, DateTime.from_unix!(oldest + window)}
-    else
-      :ets.insert(table(), {key, [now | recent]})
-      :ok
-    end
-  end
+  def hit(key, limit, window), do: GenServer.call(__MODULE__, {:hit, key, limit, window})
 
   @doc "Forgets every count."
-  def clear do
-    :ets.delete_all_objects(table())
-    :ok
-  end
+  def clear, do: GenServer.call(__MODULE__, :clear)
 
   @doc "A whole number read from the environment variable `name`, or `default`."
   @spec setting(String.t(), non_neg_integer()) :: non_neg_integer()
@@ -44,28 +28,21 @@ defmodule AxonnAi.Limiter do
     end
   end
 
-  defp table do
-    if :ets.whereis(@table) == :undefined do
-      parent = self()
+  @impl true
+  def init(times), do: {:ok, times}
 
-      spawn(fn ->
-        try do
-          :ets.new(@table, [:named_table, :public, :set])
-        rescue
-          ArgumentError -> :already_there
-        end
+  @impl true
+  def handle_call({:hit, key, limit, window}, _from, times) do
+    now = System.system_time(:second)
+    recent = times |> Map.get(key, []) |> Enum.filter(&(&1 > now - window))
 
-        send(parent, {@table, :ready})
-        Process.sleep(:infinity)
-      end)
-
-      receive do
-        {@table, :ready} -> :ok
-      after
-        1_000 -> :ok
-      end
+    if length(recent) >= limit do
+      oldest = Enum.min(recent, fn -> now end)
+      {:reply, {:error, DateTime.from_unix!(oldest + window)}, Map.put(times, key, recent)}
+    else
+      {:reply, :ok, Map.put(times, key, [now | recent])}
     end
-
-    @table
   end
+
+  def handle_call(:clear, _from, _times), do: {:reply, :ok, %{}}
 end

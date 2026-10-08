@@ -27,7 +27,7 @@ if Code.ensure_loaded?(Igniter) do
       web_module = AxonnKit.web(igniter)
       dir = AxonnKit.web_dir(igniter)
       {who?, igniter} = Igniter.Project.Module.module_exists(igniter, Module.concat(web_module, Who))
-      spell = &spell(&1, inspect(prefix), to_string(AxonnKit.app(igniter)))
+      spell = &AxonnKit.Naming.spell(&1, inspect(prefix), to_string(AxonnKit.app(igniter)))
       conversation = AxonnKit.resource(igniter, ChatConversation)
       message = AxonnKit.resource(igniter, ChatMessage)
 
@@ -56,13 +56,6 @@ if Code.ensure_loaded?(Igniter) do
       |> AxonnKit.create_module(Module.concat(web_module, ChatTest), spell.(test()), :test)
     end
 
-    @doc false
-    def spell(source, prefix, app) do
-      source
-      |> String.replace("MyApp", prefix)
-      |> String.replace("my_app", app)
-    end
-
     defp routes(igniter, dir, spell) do
       router = dir <> "/router.ex"
 
@@ -74,24 +67,8 @@ if Code.ensure_loaded?(Igniter) do
         "    get \"/\", OwnerController, :index\n",
         "    get \"/\", OwnerController, :index\n    get \"/chats\", ChatsController, :index\n"
       )
-      |> AxonnKit.insert(router, "plug :visitor", "    plug :preview_headers\n", "    plug :preview_headers\n    plug :visitor\n")
-      |> AxonnKit.insert(router, "defp visitor(conn", ~r/\nend\s*\z/, spell.(visitor_plug()))
-    end
-
-    defp visitor_plug do
-      ~S'''
-
-        defp visitor(conn, _opts) do
-          case get_session(conn, :visitor_id) do
-            nil ->
-              put_session(conn, :visitor_id, Base.url_encode64(:crypto.strong_rand_bytes(16), padding: false))
-
-            _already_issued ->
-              conn
-          end
-        end
-      end
-      '''
+      |> AxonnKit.insert(router, "plug :visitor", "    plug :frame_headers\n", "    plug :frame_headers\n    plug :visitor\n")
+      |> AxonnKit.insert(router, "defp visitor(conn", ~r/\nend\s*\z/, "\n\n" <> AxonnKit.Base.visitor_plug() <> "end\n")
     end
 
     defp conversation do
@@ -464,7 +441,7 @@ if Code.ensure_loaded?(Igniter) do
                     {:noreply,
                      assign(socket,
                        pending: [%{role: :user, content: text}],
-                       notice: "You have sent the most messages an hour allows. " <> again(at),
+                       notice: limited(at),
                        retry?: false
                      )}
                 end
@@ -473,11 +450,14 @@ if Code.ensure_loaded?(Igniter) do
 
           def handle_event("send", _params, socket), do: {:noreply, socket}
 
-          def handle_event("retry", _params, socket) do
-            if socket.assigns.conversation && socket.assigns.streaming == nil,
-              do: answer(socket),
-              else: {:noreply, socket}
+          def handle_event("retry", _params, %{assigns: %{retry?: true, streaming: nil, conversation: %{}}} = socket) do
+            case Chat.admit(socket.assigns.person) do
+              :ok -> answer(socket)
+              {:error, at} -> {:noreply, assign(socket, notice: limited(at), retry?: false)}
+            end
           end
+
+          def handle_event("retry", _params, socket), do: {:noreply, socket}
 
           def handle_event(decision, %{"id" => id}, socket) when decision in ["confirm", "cancel"] do
             outcome =
@@ -539,6 +519,8 @@ if Code.ensure_loaded?(Igniter) do
                Chat.answer(conversation, person, &send(live, {:chat_text, &1}))
              end)}
           end
+
+          defp limited(at), do: "You have sent the most messages an hour allows. " <> again(at)
 
           defp again(at), do: "You can write again at " <> Calendar.strftime(at, "%H:%M UTC") <> "."
 

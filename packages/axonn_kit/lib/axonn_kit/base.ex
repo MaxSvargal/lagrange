@@ -54,6 +54,25 @@ defmodule AxonnKit.Base do
     |> Enum.sort() != @listing
   end
 
+  @doc "The router plug that gives each visit an id in the session."
+  def visitor_plug do
+    """
+      defp visitor(conn, _opts) do
+        case get_session(conn, :visitor_id) do
+          nil ->
+            put_session(
+              conn,
+              :visitor_id,
+              Base.url_encode64(:crypto.strong_rand_bytes(16), padding: false)
+            )
+
+          _already_issued ->
+            conn
+        end
+      end
+    """
+  end
+
   @doc "The template's directory."
   def root, do: @root
 
