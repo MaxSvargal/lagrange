@@ -1,0 +1,10 @@
+catalog:
+  summary: "People sign up and in with an email and a password, and keep their own rows across devices."
+  requires: []
+secrets:
+  - name: TOKEN_SIGNING_SECRET
+    needed_for: "Signing session tokens with a key of their own. Without it they are signed with a key derived from the app's secret_key_base."
+    works_without: true
+next_steps:
+  - id: accounts_ready
+    say: "Accounts are ready at /sign-up and /sign-in. Rows a person makes are kept to their account."

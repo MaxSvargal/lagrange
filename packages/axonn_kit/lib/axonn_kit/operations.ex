@@ -1,0 +1,216 @@
+defmodule AxonnKit.Operations do
+  @moduledoc """
+  `<App>Web.Operations`: one `run/3` clause per operation, each acting for
+  the visitor whose session sent it and answering `:ok` or
+  `{:refused, sentences}`, and `operations/0`, the list they are dispatched
+  from (`design/FR-330`, `agents/FR-315`).
+  """
+
+  @doc "The whole module for `operations`."
+  def source(web, operations) do
+    scoped? = Enum.any?(operations, &(&1.kind in [:update, :delete]))
+
+    [
+      header(web, scoped?),
+      "  @operations " <> list(operations) <> "\n",
+      body(),
+      Enum.map_join(operations, &(clause(&1) <> "\n")),
+      unknown(),
+      if(scoped?, do: scoped(), else: ""),
+      footer()
+    ]
+    |> Enum.join()
+  end
+
+  @doc "One operation as an entry of `operations/0`, as source."
+  def entry(operation) do
+    "%{slug: :#{operation.slug}, entity: #{inspect(operation.resource)}, " <>
+      "kind: :#{operation.kind}, inputs: #{inspect(operation.inputs)}}"
+  end
+
+  defp list([]), do: "[]"
+
+  defp list(operations),
+    do: "[\n" <> Enum.map_join(operations, ",\n", &("    " <> entry(&1))) <> "\n  ]"
+
+  @doc "The `run/3` clause of one operation."
+  def clause(%{kind: :create} = operation) do
+    """
+      def run(:#{operation.slug}, params, visitor) do
+        #{inspect(operation.resource)}
+        |> Ash.Changeset.for_create(:create, Map.take(params, #{inspect(operation.inputs)}))
+        |> Ash.Changeset.force_change_attribute(:visitor_id, visitor)
+        |> Ash.create()
+        |> outcome()
+      end
+    """
+  end
+
+  def clause(%{kind: :update} = operation) do
+    """
+      def run(:#{operation.slug}, params, visitor) do
+        case scoped(#{inspect(operation.resource)}, params["id"], visitor) do
+          nil ->
+            {:refused, [@not_yours]}
+
+          record ->
+            record
+            |> Ash.Changeset.for_update(:update, Map.take(params, #{inspect(operation.inputs)}))
+            |> Ash.update()
+            |> outcome()
+        end
+      end
+    """
+  end
+
+  def clause(%{kind: :delete} = operation) do
+    """
+      def run(:#{operation.slug}, params, visitor) do
+        case scoped(#{inspect(operation.resource)}, params["id"], visitor) do
+          nil -> {:refused, [@not_yours]}
+          record -> record |> Ash.destroy() |> outcome()
+        end
+      end
+    """
+  end
+
+  if Code.ensure_loaded?(Igniter) do
+    def ensure(igniter) do
+      path = AxonnKit.web_dir(igniter) <> "/operations.ex"
+      AxonnKit.create_once(igniter, path, source(AxonnKit.web(igniter), []))
+    end
+
+    def add(igniter, %{slug: slug} = operation) do
+      path = AxonnKit.web_dir(igniter) <> "/operations.ex"
+
+      igniter
+      |> AxonnKit.insert(path, "slug: :#{slug},", ~r/@operations \[(\n?)/, fn
+        _match, "" -> "@operations [\n    #{entry(operation)}\n  "
+        _match, _newline -> "@operations [\n    #{entry(operation)},\n"
+      end)
+      |> AxonnKit.insert(
+        path,
+        "def run(:#{slug},",
+        ~r/^  def run\(_unknown, |^  defp outcome\(:ok\)/m,
+        &(clause(operation) <> "\n" <> &1)
+      )
+      |> scoped(path, operation)
+    end
+
+    defp scoped(igniter, _path, %{kind: :create}), do: igniter
+
+    defp scoped(igniter, path, _operation) do
+      igniter
+      |> AxonnKit.insert(
+        path,
+        ~r/^  @not_yours /m,
+        "  require Logger\n",
+        "  require Logger\n" <> not_yours()
+      )
+      |> AxonnKit.insert(
+        path,
+        "defp scoped(",
+        "  defp outcome(:ok)",
+        String.trim_leading(scoped(), "\n") <> "\n  defp outcome(:ok)"
+      )
+    end
+  end
+
+  defp unknown,
+    do: "  def run(_unknown, _params, _visitor), do: outcome({:error, :unknown_operation})\n"
+
+  defp not_yours, do: ~s|\n  @not_yours "That record is not yours to change."\n|
+
+  defp header(web, scoped?) do
+    """
+    defmodule #{inspect(web)}.Operations do
+      @moduledoc \"\"\"
+      The operations a visitor submits, each acting for the visitor whose
+      session sent it. A refusal is a list of sentences naming the fields; the
+      framework's own text goes to the log.
+      \"\"\"
+
+      require Logger
+    #{if scoped?, do: String.trim_trailing(not_yours(), "\n"), else: ""}
+      @failed "This could not be saved. Please try again."
+    """
+  end
+
+  defp body do
+    """
+      @kept 500
+
+      def operations, do: @operations
+
+      def operation(name) do
+        case Enum.find(@operations, &(Atom.to_string(&1.slug) == name)) do
+          %{slug: slug} -> {:ok, slug}
+          nil -> :error
+        end
+      end
+
+      def values(params) do
+        for {name, value} <- Map.drop(params, ["_csrf_token", "_page", "id"]),
+            is_binary(value),
+            into: %{},
+            do: {name, String.slice(value, 0, @kept)}
+      end
+
+    """
+  end
+
+  defp scoped do
+    """
+
+      defp scoped(resource, id, visitor) when is_binary(id) and is_binary(visitor) do
+        case Ash.get(resource, id) do
+          {:ok, %{visitor_id: ^visitor} = record} -> record
+          _not_this_visitors -> nil
+        end
+      end
+
+      defp scoped(_resource, _id, _visitor), do: nil
+    """
+  end
+
+  defp footer do
+    """
+
+      defp outcome(:ok), do: :ok
+      defp outcome({:ok, _record}), do: :ok
+      defp outcome({:error, error}), do: {:refused, messages(error)}
+
+      defp messages(%{errors: errors} = error) when is_list(errors) and errors != [] do
+        Logger.warning("operation refused: " <> Exception.message(error))
+        errors |> Enum.map(&sentence/1) |> Enum.uniq()
+      end
+
+      defp messages(error) do
+        Logger.warning("operation refused: " <> inspect(error))
+        [@failed]
+      end
+
+      defp sentence(%{field: field} = error) when is_atom(field) and not is_nil(field),
+        do: label(field) <> " " <> problem(error)
+
+      defp sentence(_error), do: @failed
+
+      defp problem(%Ash.Error.Changes.Required{}), do: "is required."
+
+      defp problem(%{message: message, vars: vars}) when is_binary(message) do
+        Enum.reduce(List.wrap(vars), message, fn
+          {key, value}, text when is_binary(value) or is_number(value) or is_atom(value) ->
+            String.replace(text, "%{\#{key}}", to_string(value))
+
+          _var, text ->
+            text
+        end) <> "."
+      end
+
+      defp problem(_error), do: "is not valid."
+
+      defp label(field), do: field |> to_string() |> String.replace("_", " ") |> String.capitalize()
+    end
+    """
+  end
+end

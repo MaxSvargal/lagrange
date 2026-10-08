@@ -1,0 +1,3 @@
+next_steps:
+  - id: assistant_try
+    say: "Sign in and ask the chat about your records, or to change one; it asks you to confirm first."

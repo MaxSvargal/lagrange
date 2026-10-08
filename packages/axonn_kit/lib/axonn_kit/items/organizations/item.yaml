@@ -1,0 +1,6 @@
+catalog:
+  summary: "Teams: each person works in an organization, invites others by link, and roles decide who may change what."
+  requires: [accounts]
+next_steps:
+  - id: organizations_ready
+    say: "Organizations are ready. A person gets one at sign-up and invites others from /members."

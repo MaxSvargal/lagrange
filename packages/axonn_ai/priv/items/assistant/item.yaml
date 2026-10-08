@@ -1,0 +1,9 @@
+kind: feature
+name: AI assistant
+summary: >
+  Lets the chat read and change the application's records as the person
+  asking may: it reads what they can read, and a change waits for them
+  to confirm it in the chat.
+base: app
+runtime: true
+requires: [chat]

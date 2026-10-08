@@ -1,0 +1,6 @@
+catalog:
+  summary: "Plans people subscribe to: a pricing page, trials without a card, renewals each period with retries, and what each plan grants enforced on the server."
+  requires: [payments, accounts]
+next_steps:
+  - id: subscriptions_ready
+    say: "Plans are on sale at /pricing, and each subscriber manages theirs at /billing. With the fake provider, /payments/fake/clock moves renewals a month ahead."

@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Canvas editor demo</title>
+<style>
+  body { font: 15px/1.5 system-ui, sans-serif; margin: 0; padding: 24px; }
+  .row { display: flex; gap: 12px; padding: 12px; border: 1px solid #ddd; margin-bottom: 12px; }
+  .col { display: flex; flex-direction: column; gap: 8px; padding: 12px; border: 1px solid #ddd; margin-bottom: 12px; }
+  .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; padding: 12px; border: 1px solid #ddd; margin-bottom: 12px; }
+  .card { padding: 12px; background: #f3f4f6; border-radius: 6px; }
+  .stage { position: relative; height: 160px; border: 1px solid #ddd; }
+  .pin { position: absolute; left: 20px; top: 20px; padding: 8px; background: #fde68a; }
+</style>
+</head>
+<body>
+  <main id="main">
+    <h1 id="title">Canvas <span class="accent" style="color:#2563eb">editor</span></h1>
+    <p id="intro">Double-press this <strong id="intro-strong">paragraph</strong> to edit it.</p>
+    <a id="link" href="https://example.com">A link that must not navigate</a>
+    <button id="button" onclick="window.fired = (window.fired || 0) + 1">A button</button>
+    <section id="row" class="row">
+      <div id="r1" class="card">One</div><div id="r2" class="card">Two</div><div id="r3" class="card">Three</div>
+    </section>
+    <section id="col" class="col">
+      <div id="c1" class="card">Alpha</div><div id="c2" class="card">Beta</div><div id="c3" class="card">Gamma</div>
+    </section>
+    <section id="grid" class="grid">
+      <div id="g1" class="card">1</div><div id="g2" class="card">2</div><div id="g3" class="card">3</div>
+      <div id="g4" class="card">4</div><div id="g5" class="card">5</div><div id="g6" class="card">6</div>
+    </section>
+    <section id="stage" class="stage"><div id="pin" class="pin">Pinned</div></section>
+  </main>
+  <script type="module">
+    import { createEditor, OP_EVENT } from "../src/index.js"
+    let next = 0
+    const adapter = {
+      address: (el) => {
+        if (el === document.body) { return "body" }
+        if (!el.id) { el.id = `x${next++}` }
+        return el.id
+      },
+      resolve: (address) => [address === "body" ? document.body : document.getElementById(address)].filter(Boolean),
+      copied: (copy, made) => {
+        copy.removeAttribute("id")
+        for (const el of copy.querySelectorAll("[id]")) { el.removeAttribute("id") }
+        if (made) { copy.id = made }
+      },
+      commit: (op) => ({ ok: true }),
+      revert: () => ({ ok: true })
+    }
+    window.ops = []
+    document.addEventListener(OP_EVENT, (event) => window.ops.push(event.detail))
+    window.editor = createEditor({ document, adapter })
+    window.editor.attach()
+  </script>
+</body>
+</html>

@@ -1,0 +1,8 @@
+kind: integration
+name: AI chat
+summary: >
+  A chat on the site that answers from the owner's instructions, on the
+  platform's AI credits, within the limits the owner sets.
+base: app
+runtime: true
+requires: [owner_area]

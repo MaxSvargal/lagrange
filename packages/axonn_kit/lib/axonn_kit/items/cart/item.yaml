@@ -1,0 +1,6 @@
+catalog:
+  summary: "Products and a cart kept across visits."
+  requires: []
+next_steps:
+  - id: cart_products
+    say: "The cart is ready. Add the products the shop sells and they can be put in it."
