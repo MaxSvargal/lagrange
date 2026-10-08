@@ -59,6 +59,7 @@ defmodule AxonnKit.Probe do
     app = Mix.Project.config()[:app]
     names = AxonnKit.Naming.names(to_string(app))
     repo = if Code.ensure_loaded?(names.repo), do: names.repo
+
     %{
       app: app,
       web: names.web,
@@ -168,15 +169,18 @@ defmodule AxonnKit.Probe do
   # --- navigation ----------------------------------------------------------
 
   defp navigation(probe) do
-    starts = if probe.accounts, do: [conn(probe), Phoenix.ConnTest.build_conn()], else: [conn(probe)]
+    starts =
+      if probe.accounts, do: [conn(probe), Phoenix.ConnTest.build_conn()], else: [conn(probe)]
 
     {reached, links} =
       Enum.reduce(starts, {MapSet.new(), %{}}, fn start, {reached, links} ->
         {seen, found} = walk(probe, start, ["/"], MapSet.new(), %{})
-        {MapSet.union(reached, seen), Map.merge(links, found, fn _path, a, b -> Enum.uniq(a ++ b) end)}
+
+        {MapSet.union(reached, seen),
+         Map.merge(links, found, fn _path, a, b -> Enum.uniq(a ++ b) end)}
       end)
 
-    for path <- probe.pages, not MapSet.member?(reached, path) do
+    for path <- probe.pages -- @leaves, not MapSet.member?(reached, path) do
       missed_by = for {from, hrefs} <- links, path not in hrefs, do: from
       %{"check" => "navigation", "page" => path, "missed_by" => Enum.sort(missed_by)}
     end
@@ -611,7 +615,9 @@ defmodule AxonnKit.Probe do
             do: {attribute.name, Map.get(row, attribute.name)}
 
       other = Base.url_encode64(:crypto.strong_rand_bytes(16), padding: false)
-      {:ok, Ash.Seed.seed!(resource, Map.put(attributes, :visitor_id, other)), [authorize?: false]}
+
+      {:ok, Ash.Seed.seed!(resource, Map.put(attributes, :visitor_id, other)),
+       [authorize?: false]}
     else
       nil -> :unscoped
       _no_row -> :no_row
@@ -697,8 +703,11 @@ defmodule AxonnKit.Probe do
 
   defp opts(resource) do
     case {scope(resource), Process.get({__MODULE__, :owner})} do
-      {:organization, %{organization_id: organization}} -> [authorize?: false, tenant: organization]
-      _unscoped -> [authorize?: false]
+      {:organization, %{organization_id: organization}} ->
+        [authorize?: false, tenant: organization]
+
+      _unscoped ->
+        [authorize?: false]
     end
   end
 
@@ -777,7 +786,10 @@ defmodule AxonnKit.Probe do
 
   # --- roles ---------------------------------------------------------------
 
-  defp roles(%{accounts: %{owner: %{organization_id: organization}, module: accounts}} = probe, operations)
+  defp roles(
+         %{accounts: %{owner: %{organization_id: organization}, module: accounts}} = probe,
+         operations
+       )
        when is_binary(organization) do
     roles = Module.concat(accounts, Roles)
     teams = Module.concat(accounts, Teams)
@@ -802,8 +814,15 @@ defmodule AxonnKit.Probe do
     kind = to_string(operation.kind)
 
     with {:ok, start} <- holder(probe, teams, role) do
-      target = if kind in ["update", "delete"], do: seed_own(probe.accounts.owner, resource, :organization)
-      values = Map.new(seeded(resource, inputs(operation)), fn {name, value} -> {name, changed(value)} end)
+      target =
+        if kind in ["update", "delete"],
+          do: seed_own(probe.accounts.owner, resource, :organization)
+
+      values =
+        Map.new(seeded(resource, inputs(operation)), fn {name, value} ->
+          {name, changed(value)}
+        end)
+
       params = if target, do: Map.put(values, "id", to_string(target.id)), else: values
       before = count(resource)
       send_event(probe, start, form_page(probe, selector(probe, slug)) || "/", slug, params)
@@ -842,8 +861,21 @@ defmodule AxonnKit.Probe do
     if Code.ensure_loaded?(subscriptions) and Code.ensure_loaded?(plans) and
          is_binary(subscriptions.subscriber(owner)) do
       slugs = Enum.map(operations, & &1.slug)
-      widest = Enum.max_by(plans.all(), fn named -> Enum.count(slugs, &plans.grants?(named, &1)) end, fn -> nil end)
-      billing = %{subscriptions: subscriptions, plans: plans, subscriber: subscriptions.subscriber(owner), widest: widest}
+
+      widest =
+        Enum.max_by(
+          plans.all(),
+          fn named -> Enum.count(slugs, &plans.grants?(named, &1)) end,
+          fn -> nil end
+        )
+
+      billing = %{
+        subscriptions: subscriptions,
+        plans: plans,
+        subscriber: subscriptions.subscriber(owner),
+        widest: widest
+      }
+
       if widest, do: put_plan(billing, widest)
       billing
     end
@@ -870,7 +902,8 @@ defmodule AxonnKit.Probe do
     |> Ash.update!(authorize?: false)
   end
 
-  defp plans(%{billing: %{plans: plans, widest: widest} = billing} = probe, operations) when is_map(widest) do
+  defp plans(%{billing: %{plans: plans, widest: widest} = billing} = probe, operations)
+       when is_map(widest) do
     findings =
       for operation <- operations,
           plans.grants?(widest, operation.slug),
@@ -889,12 +922,26 @@ defmodule AxonnKit.Probe do
     slug = to_string(operation.slug)
     kind = to_string(operation.kind)
     put_plan(billing, billing.widest)
-    target = if kind in ["update", "delete"], do: seed_own(probe.accounts.owner, resource, scope(resource))
+
+    target =
+      if kind in ["update", "delete"],
+        do: seed_own(probe.accounts.owner, resource, scope(resource))
+
     put_plan(billing, named)
-    values = Map.new(seeded(resource, inputs(operation)), fn {name, value} -> {name, changed(value)} end)
+
+    values =
+      Map.new(seeded(resource, inputs(operation)), fn {name, value} -> {name, changed(value)} end)
+
     params = if target, do: Map.put(values, "id", to_string(target.id)), else: values
     before = count(resource)
-    send_event(probe, Process.get(:visitor), form_page(probe, selector(probe, slug)) || "/", slug, params)
+
+    send_event(
+      probe,
+      Process.get(:visitor),
+      form_page(probe, selector(probe, slug)) || "/",
+      slug,
+      params
+    )
 
     ran? =
       case {kind, target && Ash.get(resource, target.id, opts(resource))} do
@@ -924,7 +971,8 @@ defmodule AxonnKit.Probe do
         email = "probe-#{role}-#{System.unique_integer([:positive])}@example.com"
 
         with {:ok, token} <- teams.invite(owner.user, owner.organization_id, email, role),
-             {:ok, invited} <- visit(probe, Phoenix.ConnTest.build_conn(), "/invitations/" <> token) do
+             {:ok, invited} <-
+               visit(probe, Phoenix.ConnTest.build_conn(), "/invitations/" <> token) do
           {start, _who} = person(probe, invited)
           Process.put({__MODULE__, :holder, role}, start)
           {:ok, start}
