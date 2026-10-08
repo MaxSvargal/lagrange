@@ -48,18 +48,16 @@ defmodule AxonnPayments.Stripe do
   with `{CHECKOUT_SESSION_ID}` filled in. The order's id is the session's
   `client_reference_id`, and `opts[:key]` (`"checkout-<id>"` unset) its
   idempotency key, so a retried request never opens a second session for
-  one attempt. `opts[:email]` prefills the payment page. A line whose `currency` differs
-  from the order's is refused as `:mixed_currency`: one session charges
-  one currency.
+  one attempt. `opts[:email]` prefills the payment page. Every line is
+  charged in the order's currency.
   """
   @spec create_session(order(), String.t(), String.t(), keyword()) ::
           {:ok, %{id: String.t(), url: String.t()}}
-          | {:error, :not_set_up | :mixed_currency | term()}
+          | {:error, :not_set_up | term()}
   def create_session(order, success_url, cancel_url, opts \\ []) do
     key = Keyword.get(opts, :key) || "checkout-" <> order.id
 
-    with :ok <- one_currency(order),
-         {:ok, request} <- request() do
+    with {:ok, request} <- request() do
       request
       |> Req.post(
         url: "/v1/checkout/sessions",
@@ -83,7 +81,7 @@ defmodule AxonnPayments.Stripe do
 
   @doc "The Checkout Session `id`, as Stripe has it now."
   @spec retrieve_session(String.t()) ::
-          {:ok, map()} | {:error, :not_set_up | :mixed_currency | term()}
+          {:ok, map()} | {:error, :not_set_up | term()}
   def retrieve_session(id) when is_binary(id) do
     with {:ok, request} <- request() do
       request
@@ -199,12 +197,6 @@ defmodule AxonnPayments.Stripe do
   defp answer({:ok, %Req.Response{status: 200, body: %{} = body}}), do: {:ok, body}
   defp answer({:ok, response}), do: {:error, {:stripe, response.status, response.body}}
   defp answer({:error, reason}), do: {:error, reason}
-
-  defp one_currency(order) do
-    if Enum.all?(order.lines, &(Map.get(&1, :currency, order.currency) == order.currency)),
-      do: :ok,
-      else: {:error, :mixed_currency}
-  end
 
   defp line_items(order) do
     order.lines
