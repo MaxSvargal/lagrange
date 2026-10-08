@@ -239,7 +239,7 @@ store becomes an execution surface.
 
 ### Requirement: `assets/FR-009` — an asset a template links is readable by every tenant that can start from the template
 
-An asset the house tenant owns and a published or retired template links SHALL be readable by any signed-in person and any run that can start from that template, through the same two byte paths as every other asset (`assets/FR-005`): the Studio path, authorised at the moment of the read by the link from the template, and the run's own directory, written before the run starts. A link that a deleted template left detached, because designs had been started from it (`design/FR-277`), SHALL authorise the same read, so those designs keep showing their images. No other house-tenant asset SHALL be readable outside the house tenant.
+An asset the house tenant owns and a published or retired template links SHALL be readable by any signed-in person and any run that can start from that template, through the same two byte paths as every other asset (`assets/FR-005`): the Studio path, authorised at the moment of the read by the link from the template, and the run's own directory, written before the run starts. A link that a deleted template left detached, because designs had been started from it (`design/FR-277`), SHALL authorise the same read, so those designs keep showing their images. An asset a draft template links SHALL be readable through the design frame's origin by the tenant that owns it, so a draft opened in Studio shows its images, and by no other tenant. No other house-tenant asset SHALL be readable outside the house tenant.
 
 A template's document SHALL link its assets by the platform's asset path, never by an object store address. When a design built from a template is materialized, the application SHALL carry its own copies, served as that application's assets.
 
@@ -252,6 +252,35 @@ A template's document SHALL link its assets by the platform's asset path, never 
 
 - **WHEN** a person outside the house tenant requests an asset kept by a capture that was never saved
 - **THEN** the read is refused
+
+#### Scenario: a draft's images show in its own Studio {#assets/FR-009/S3}
+
+- **WHEN** the house tenant opens a draft template in Studio, and another tenant asks the frame origin for the same asset
+- **THEN** the house tenant's frame loads the draft's images, and the other tenant's read is refused
+
+### Requirement: `assets/FR-010` — a re-read of bytes the reader holds is authorised, and transfers none
+
+A response carrying an asset's bytes SHALL carry a validator that identifies
+those bytes. A request that presents a matching validator SHALL be authorised
+exactly as a first read is (`assets/FR-005`), and when it is admitted SHALL be
+answered as unchanged, without the bytes and without reading them from the
+store.
+
+A request that presents a matching validator and is not admitted SHALL be
+refused as a first read is refused. A validator is never a permission.
+
+#### Scenario: a held asset is not sent again {#assets/FR-010/S1}
+
+- **WHEN** a member has read an asset, and requests it again presenting the
+  validator from that response
+- **THEN** the response says the asset is unchanged, carries no bytes, and the
+  object store is not read
+
+#### Scenario: a validator does not outlive the permission {#assets/FR-010/S2}
+
+- **WHEN** a reader of another organization presents a matching validator for
+  an asset that is not theirs
+- **THEN** the request is refused as `assets/FR-005/S1` refuses it
 
 ## Declared contract
 

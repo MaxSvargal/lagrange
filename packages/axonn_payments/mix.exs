@@ -1,0 +1,43 @@
+defmodule AxonnPayments.MixProject do
+  use Mix.Project
+
+  @version "0.1.0"
+
+  def project do
+    [
+      app: :axonn_payments,
+      version: @version,
+      elixir: "~> 1.17",
+      start_permanent: false,
+      deps: deps(),
+      description:
+        "One-off payments through Stripe Checkout: an order counts as paid only once " <>
+          "Stripe confirms it, by a signed webhook or the shopper's return.",
+      package: [
+        licenses: ["MIT"],
+        links: %{},
+        files: ~w(lib priv mix.exs README.md LICENSE)
+      ],
+      docs: [main: "readme", extras: ["README.md"]]
+    ]
+  end
+
+  def application, do: [extra_applications: [:logger, :crypto]]
+
+  defp deps do
+    [
+      {:req, "~> 0.5"},
+      {:plug, "~> 1.15"},
+      {:jason, "~> 1.4"},
+      {:igniter, "~> 0.6", optional: true},
+      kit(),
+      {:ex_doc, "~> 0.34", only: :dev, runtime: false}
+    ]
+  end
+
+  defp kit do
+    if File.exists?(Path.expand("../axonn_kit/mix.exs", __DIR__)),
+      do: {:axonn_kit, path: "../axonn_kit", runtime: false, optional: true},
+      else: {:axonn_kit, "~> 0.1", runtime: false, optional: true}
+  end
+end

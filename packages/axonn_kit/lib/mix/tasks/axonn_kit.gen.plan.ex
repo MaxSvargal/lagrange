@@ -1,0 +1,112 @@
+if Code.ensure_loaded?(Igniter.Mix.Task) do
+  defmodule Mix.Tasks.AxonnKit.Gen.Plan do
+    @example "mix axonn_kit.gen.plan .axonn/plan.json"
+    @moduledoc """
+    Applies every entity and operation of a plan file the application does not
+    have yet, then generates one migration for all of them (`design/FR-330`).
+    An entity the application already has gets the plan's missing fields as
+    optional ones, so its rows and forms keep saving.
+
+    ```bash
+    #{@example}
+    ```
+    """
+    @shortdoc "Applies a whole plan: its entities, operations and one migration"
+
+    use Igniter.Mix.Task
+
+    @impl Igniter.Mix.Task
+    def info(_argv, _composing_task) do
+      %Igniter.Mix.Task.Info{group: :axonn_kit, example: @example, positional: [:plan]}
+    end
+
+    @impl Igniter.Mix.Task
+    def igniter(igniter) do
+      path = igniter.args.positional.plan
+
+      plan =
+        case File.read(path) do
+          {:ok, json} -> AxonnKit.Plan.decode!(json)
+          {:error, reason} -> Mix.raise("Cannot read #{path}: #{:file.format_error(reason)}")
+        end
+
+      igniter
+      |> backend(plan)
+      |> then(&Enum.reduce(plan.entities, &1, fn entity, igniter -> entity(igniter, entity) end))
+      |> then(&Enum.reduce(plan.operations, &1, fn op, igniter -> operation(igniter, op) end))
+      |> one_codegen(Path.basename(path, ".json"))
+    end
+
+    defp backend(igniter, %{entities: []}), do: igniter
+
+    defp backend(igniter, _plan) do
+      {exists?, igniter} = Igniter.Project.Module.module_exists(igniter, AxonnKit.repo(igniter))
+
+      if exists?,
+        do: igniter,
+        else: igniter |> data_layer() |> Igniter.compose_task("axonn_kit.gen.backend", [])
+    end
+
+    defp data_layer(igniter) do
+      if Code.ensure_loaded?(AshPostgres.DataLayer) do
+        igniter
+      else
+        igniter
+        |> Igniter.Project.Deps.add_dep({:ash, "~> 3.31"})
+        |> Igniter.Project.Deps.add_dep({:ash_postgres, "~> 2.12"})
+        |> Igniter.Project.Deps.add_dep({:ash_phoenix, "~> 2.3"})
+        |> Igniter.apply_and_fetch_dependencies(yes: true)
+      end
+    end
+
+    defp new_operation?(igniter, op) do
+      path = AxonnKit.web_dir(igniter) <> "/operations.ex"
+
+      case File.read(path) do
+        {:ok, source} -> not String.contains?(source, "def run(:#{op["slug"]},")
+        {:error, _absent} -> true
+      end
+    end
+
+    defp entity(igniter, entity) do
+      name = AxonnKit.camelize(entity["name"])
+      fields = entity["fields"] || []
+
+      {exists?, igniter} =
+        Igniter.Project.Module.module_exists(igniter, AxonnKit.resource(igniter, name))
+
+      if exists? do
+        Enum.reduce(fields, igniter, fn field, igniter ->
+          Igniter.compose_task(igniter, "axonn_kit.gen.field", [name, field(field, false)])
+        end)
+      else
+        argv = [name | Enum.map(fields, &field(&1, &1["required"]))]
+        Igniter.compose_task(igniter, "axonn_kit.gen.entity", argv)
+      end
+    end
+
+    defp field(field, required?) do
+      "#{field["name"]}:#{field["type"] || "string"}" <> if(required?, do: ":required", else: "")
+    end
+
+    defp operation(igniter, op) do
+      if new_operation?(igniter, op), do: compose_operation(igniter, op), else: igniter
+    end
+
+    defp compose_operation(igniter, op) do
+      argv =
+        [op["slug"], "--entity", op["entity"], "--kind", op["kind"] || "create"] ++
+          inputs(op["inputs"] || []) ++ ["--page", op["page"] || "/"]
+
+      Igniter.compose_task(igniter, "axonn_kit.gen.operation", argv)
+    end
+
+    defp inputs([]), do: []
+    defp inputs(inputs), do: ["--inputs", Enum.join(inputs, ",")]
+
+    defp one_codegen(igniter, name) do
+      tasks = Enum.reject(igniter.tasks, &(elem(&1, 0) == "ash.codegen"))
+      AxonnKit.codegen(%{igniter | tasks: tasks}, name)
+    end
+  end
+end

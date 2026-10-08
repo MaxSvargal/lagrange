@@ -1,0 +1,29 @@
+settings:
+  - name: AI_INSTRUCTIONS
+    describes: >
+      What the chat knows and how it answers: the business, its hours,
+      prices and tone. Unset, it answers briefly and kindly as the site's
+      assistant.
+  - name: AI_MODEL
+    describes: >
+      The model that writes the replies: claude-haiku-4-5, fast and the
+      cheapest, or claude-sonnet-5-5 for harder questions. Any other name
+      uses claude-haiku-4-5.
+    default: claude-haiku-4-5
+  - name: AI_VISITOR_MESSAGES_PER_HOUR
+    describes: >
+      How many messages one visitor may send in an hour. Past it the chat
+      says when they can write again, and nothing is spent.
+    default: "20"
+  - name: AI_ACCOUNT_MESSAGES_PER_HOUR
+    describes: >
+      How many messages one signed-in person may send in an hour.
+    default: "100"
+  - name: AI_MONTHLY_TOKENS
+    describes: >
+      The most AI tokens the chat may use in a calendar month. Past it the
+      chat says when it is available again, and nothing more is spent.
+    default: "2000000"
+next_steps:
+  - id: chat_instructions
+    say: "Write the chat's instructions in settings so it answers about your business."
