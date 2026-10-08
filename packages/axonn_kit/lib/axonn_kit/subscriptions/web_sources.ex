@@ -327,23 +327,22 @@ defmodule AxonnKit.Subscriptions.WebSources do
   def clock_controller do
     ~S'''
     defmodule MyAppWeb.FakeClockController do
-      @moduledoc "Moves the fake provider's clock, so renewals can be tried without waiting. Only while the fake provider is on."
+      @moduledoc "Moves the fake provider's clock, so renewals can be tried without waiting. Only while the fake provider alone is on (`AxonnPayments.Clock.movable?/0`)."
 
       use MyAppWeb, :controller
 
       alias AxonnPayments.Clock
-      alias AxonnPayments.Providers.Fake
 
       @day 86_400
 
       def show(conn, _params) do
-        if Fake.configured?(),
+        if Clock.movable?(),
           do: render(conn, :show, now: Clock.now()),
           else: send_resp(conn, 404, "")
       end
 
       def create(conn, params) do
-        if Fake.configured?() do
+        if Clock.movable?() do
           days = if params["by"] == "month", do: 31, else: 1
           Clock.travel(days * @day)
           redirect(conn, to: "/payments/fake/clock")

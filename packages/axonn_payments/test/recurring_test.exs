@@ -85,6 +85,25 @@ defmodule AxonnPayments.RecurringTest do
       assert Clock.travel(60) == {:error, :not_fake}
       assert Clock.offset() == 0
     end
+
+    test "stays at the system's time while a real provider is configured" do
+      on_exit(fn ->
+        Application.delete_env(:axonn_payments, :secret_key)
+        Application.delete_env(:axonn_payments, :yookassa)
+      end)
+
+      for {key, value} <- [secret_key: "sk_test_x", yookassa: [shop_id: "1", secret_key: "test_x"]] do
+        Clock.reset()
+        assert {:ok, _later} = Clock.travel(86_400)
+        Application.put_env(:axonn_payments, key, value)
+
+        assert Clock.offset() == 0
+        assert DateTime.diff(Clock.now(), DateTime.utc_now()) < 60
+        assert Clock.travel(60) == {:error, :not_fake}
+
+        Application.delete_env(:axonn_payments, key)
+      end
+    end
   end
 
   describe "renewal" do
