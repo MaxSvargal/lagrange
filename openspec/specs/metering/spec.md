@@ -215,6 +215,29 @@ The total SHALL be computed in the database, not by loading records into memory.
 - **WHEN** a tenant has platform-funded and own-credential consumption in one period
 - **THEN** the period's totals report them separately
 
+### Requirement: `metering/FR-026` — consumption from a run names the stage and call that spent it
+
+Every consumption record written for a launch that belongs to a run's stage
+SHALL carry that stage and call (`plan`, `execute` or `repair`). A record with no stage, such as one written
+outside a run or before this rule, SHALL be counted in its run's totals exactly
+as before, and SHALL be reported as unattributed in any per-stage figure, never
+dropped and never guessed.
+
+Adding the stage SHALL NOT change how a record is identified or deduplicated:
+the same unit reported twice is still one record.
+
+#### Scenario: a stage's tokens are its own {#metering/FR-026/S1}
+
+- **WHEN** a run's planner and coder stages each consume tokens
+- **THEN** each consumption record names the stage and call that consumed it
+- **AND** the run's total is the sum of both, as before
+
+#### Scenario: an older record is unattributed, not lost {#metering/FR-026/S2}
+
+- **WHEN** per-stage figures are read over records that carry no stage
+- **THEN** those records appear as unattributed and are still in the run's
+  total
+
 ## Declared contract
 
 Generated from the Ash DSL. Never hand-edited — change the resource and run

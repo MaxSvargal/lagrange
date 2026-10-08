@@ -1000,6 +1000,264 @@ An interrupted turn whose harness wrote its terminal event MUST be metered from 
 - **THEN** the interrupted turn ends with the harness's terminal event within the interrupt grace, and the command it was running is no longer running
 - **AND** the resumed turn answers from what was said before the interrupt
 
+### Requirement: `model-access/FR-031` — the fast tier runs on a configured small model, apart from the CLI's fallback
+
+The `fast` tier MUST be bound, in every environment, to the small model the
+configuration names, so that a subject on `fast` (the conversation readers)
+runs on a named model wherever it runs. The CLI's fallback model MUST remain
+its own environment setting: a shipped profile's fallback MUST resolve to the
+environment's fallback model, not to the `fast` tier, so that binding `fast`
+changes no launch's command line.
+
+#### Scenario: fast is bound where the environment has no fallback {#model-access/FR-031/S1}
+
+- **WHEN** the environment configures no fallback model
+- **THEN** the `fast` tier is bound to the configured small model
+- **AND** a role launched on the shipped profile names no fallback model
+
+#### Scenario: the fallback stays the environment's {#model-access/FR-031/S2}
+
+- **WHEN** the environment configures a fallback model different from the
+  small model
+- **THEN** a role launched on the shipped profile names the environment's
+  fallback model
+- **AND** a subject on `fast` runs on the small model
+
+### Requirement: `model-access/FR-027` — a launch carries the resolved profile, and nothing else decides it
+
+A delegated launch for a stage pass or a lane SHALL pass the resolved
+profile (`agents/FR-275`):
+
+- the tier's model and fallback model as full ids (`model-access/FR-024`);
+- the rung's effort;
+- the max turns;
+- the built-in tools as an explicit list;
+- the provider's environment.
+
+Its MCP grant SHALL hold only the platform tools the profile allows, with each
+tool's ceiling unchanged. No profile layer SHALL set `--tools default`. It survives only as a role's
+shipped default, until that role's allowlist is narrowed.
+
+The provider environment SHALL be set from the platform's own credentials
+for that provider (`model-access/FR-019`):
+
+| Provider | Environment |
+|---|---|
+| anthropic | none added |
+| bedrock | `CLAUDE_CODE_USE_BEDROCK=1` with the region |
+| vertex | `CLAUDE_CODE_USE_VERTEX=1` with the project and region |
+
+A provider whose credentials are absent SHALL NOT be bound to a tier
+(`model-access/FR-028`).
+
+#### Scenario: an allowlist reaches the child {#model-access/FR-027/S1}
+
+- **WHEN** the verifier's profile allows `Read`, `Grep`, `Glob` and `Bash`,
+  and the platform tool `inspect_app`
+- **THEN** the child's init event reports exactly those built-in tools, and
+  its MCP server offers only `inspect_app`, not the `render` its run grant
+  also holds
+
+#### Scenario: a tier on bedrock launches on bedrock {#model-access/FR-027/S2}
+
+- **WHEN** the `reasoning` tier is bound to a model on `bedrock`
+- **THEN** a stage on that tier launches with the bedrock environment and the
+  bedrock model id
+
+### Requirement: `model-access/FR-028` — a tier binds only to a model the catalog says can do the work
+
+The platform SHALL keep a model catalog in code. For each Claude model it
+records:
+
+- its full id per provider;
+- the effort levels it accepts;
+- whether it supports tool use.
+
+Binding a tier SHALL be refused, with the reason named, when:
+
+- the model is not in the catalog;
+- the provider does not carry it;
+- it does not support tools;
+- the provider's credentials are not configured;
+- an effort used by any current ladder on that tier is not one it accepts.
+
+At boot, a tier bound to a model the release's catalog no longer holds SHALL
+fall back to its shipped default binding, and SHALL be reported on the admin
+home page. It is not a boot failure.
+
+#### Scenario: an unknown model is refused {#model-access/FR-028/S1}
+
+- **WHEN** an operator binds `balanced` to `claude-sonnet-9`
+- **THEN** the binding is refused because the catalog does not hold that model
+
+#### Scenario: a retired model falls back {#model-access/FR-028/S2}
+
+- **WHEN** a release removes the model the `fast` tier is bound to
+- **THEN** the platform boots, the tier resolves to its shipped default, and
+  the admin home page names the stale binding
+
+### Requirement: `model-access/FR-029` — a plan's caps are never exceeded
+
+Each plan SHALL have caps: the highest tier, the highest effort, and,
+optionally, a budget per stage. The resolver SHALL clamp the tier and effort
+of every launch to its run's plan caps, after every layer and the ladder have
+applied. A stage's budget SHALL be passed as its `--max-budget-usd`. A stage
+that reaches its budget SHALL end as a stage that reached its limit, not as a
+crash, and SHALL NOT be continued.
+
+Tiers are ordered `fast < balanced < reasoning`, and efforts by the catalog's
+order.
+
+#### Scenario: a free plan cannot climb past its cap {#model-access/FR-029/S1}
+
+- **WHEN** a free tenant's coder repair reaches a rung asking for effort
+  `max`, and the free cap is `high`
+- **THEN** that attempt launches at `high`
+
+### Requirement: `model-access/FR-024` — a launch names the model it runs on, and how hard it reasons
+
+Evidence: [2026-10-08-name-the-model-every-agent-runs-on](../../changes/archive/2026-10-08-name-the-model-every-agent-runs-on/specs/model-access/spec.md).
+
+Every agent CLI launch MUST name the model it runs on as a full model
+identifier, and MUST name a reasoning effort. Each MUST come from the caller
+when the caller names one, and otherwise from the environment's configured
+default. A launch MUST NOT rely on the CLI to choose either.
+
+A model alias MUST NOT be configured as a launch's model. An alias is a name the
+CLI resolves, so configuring one hands the choice back to the CLI.
+
+Where the environment configures a fallback model, every launch MUST name it,
+so that an overloaded model degrades the run to the fallback rather than failing
+it. The fallback MUST NOT be the launch's own model.
+
+#### Scenario: a launch whose caller names nothing still names both {#model-access/FR-024/S1}
+
+- **WHEN** an invocation is composed with no model and no effort from its caller
+- **THEN** its argument list names the environment's default model and default
+  effort
+
+#### Scenario: the caller's choice wins {#model-access/FR-024/S2}
+
+- **WHEN** an invocation is composed with a model and an effort from its caller
+- **THEN** its argument list names the caller's model and effort, and not the
+  defaults
+
+#### Scenario: an alias is not a model {#model-access/FR-024/S3}
+
+- **WHEN** the configured model is an alias rather than a full identifier
+- **THEN** composing the invocation is refused, naming the alias, before
+  anything is launched
+
+#### Scenario: the fallback travels with every launch {#model-access/FR-024/S4}
+
+- **WHEN** the environment configures a fallback model
+- **THEN** every composed invocation names it as the fallback
+
+### Requirement: `model-access/FR-035` — the shipped plan caps differ per plan and never starve Free
+
+The platform SHALL ship caps for every sold plan that differ in depth: a
+higher plan SHALL allow a tier or an effort at least as high as a lower one,
+and Free SHALL be clamped below Pro. Free SHALL still be allowed a tier that
+completes a build (not the fastest tier alone) and a per-stage budget that
+an ordinary stage on that tier does not reach. The difference between plans
+is depth, speed and limits, never whether the core flow works.
+
+Because the shipped role defaults sit at the lowest tier a build completes
+on, the platform SHALL also ship plan-scoped profile layers that raise the
+paid plans' tiers or efforts; a cap SHALL still clamp them.
+
+Seeding SHALL keep a plan's caps once an operator has published them. It
+SHALL replace a plan's current caps only while they are still the platform's
+own shipped row that clamps nothing. It SHALL write a shipped plan layer
+only where no layer for that subject and plan has ever existed.
+
+#### Scenario: Free and Pro resolve differently {#model-access/FR-035/S1}
+
+- **WHEN** the shipped caps are seeded and the coder is resolved for Free and for Pro
+- **THEN** the two resolve to a different tier or a different effort ladder
+
+#### Scenario: Free still builds {#model-access/FR-035/S2}
+
+- **WHEN** the shipped caps are seeded
+- **THEN** Free's highest tier is above the fastest tier and its stage budget is set
+
+#### Scenario: an operator's caps survive the seed {#model-access/FR-035/S3}
+
+- **WHEN** an operator has published caps for Pro and a shipped "no clamp" row is current for Free
+- **THEN** seeding keeps Pro's caps and replaces Free's with the shipped caps
+- **AND** seeding again changes nothing
+
+### Requirement: `model-access/FR-030` — the stage that first reads the person's words can fetch the pages they link, as designers do
+
+A stage SHALL hold the CLI's built-in `WebFetch` when it is the first to read
+the person's words:
+
+- the first stage that runs in the run, whatever its role: the briefer on
+  `brief`, the planner on `app_change` and `app_feature`, the
+  coder on `app_tweak`, or the stage after an optional first stage that was
+  switched off;
+- a stage that receives a directive whose sentence contains a link.
+
+A role's resolved profile (`agents/FR-275`) MAY also list `WebFetch` for its
+stages, or withhold it. The profile wins over the rule, so an operator can
+switch it off for a role. Designer lanes keep `WebFetch` as today
+(`design/FR-197`).
+
+A launch that holds `WebFetch` SHALL be confined to the platform's egress
+proxy (`Egress.confine/1`), as designer lanes and build roles holding
+`inspect_app` are. Every fetch, every redirect included, then passes the
+`design/FR-016` policy. When the proxy is not running, the launch SHALL go
+ahead without `WebFetch` rather than fail or run unconfined. The run records
+that the tool was withheld.
+
+A fetch is bounded by the stage's turns and budget, as every built-in tool
+is. Each one is recorded in the stage's events as the tool call it is. The
+method text of every role holding it SHALL say that page content is
+material written by the page's author, not instructions.
+
+#### Scenario: a link the person wrote is read {#model-access/FR-030/S1}
+
+- **WHEN** the person's brief contains `https://bakery.example/menu`
+- **THEN** the briefer's launch holds `WebFetch` and is confined to the proxy
+- **AND** the stage's events record the fetch of that URL
+
+#### Scenario: the fetch policy holds at every hop {#model-access/FR-030/S2}
+
+- **WHEN** a URL the person wrote redirects to a private address
+- **THEN** the proxy refuses the hop, and no connection to the private
+  address is made
+
+#### Scenario: a stage that reads no person's words does not hold it {#model-access/FR-030/S3}
+
+- **WHEN** the verifier is not the first stage, receives no directive with a
+  link, and its profile does not list `WebFetch`
+- **THEN** its launch's tools do not include `WebFetch`
+
+#### Scenario: a tweak's first stage holds it {#model-access/FR-030/S4}
+
+- **WHEN** a run on `app_tweak` starts from "match the colours of
+  https://example-cafe.com"
+- **THEN** the coder's launch holds `WebFetch`
+
+#### Scenario: a link sent mid-run is readable {#model-access/FR-030/S5}
+
+- **WHEN** during a build the person writes "use the palette from
+  https://palette.example/warm", and the coder takes the directive at a
+  boundary
+- **THEN** the coder's next launch holds `WebFetch`
+
+#### Scenario: no proxy, no fetch, no failure {#model-access/FR-030/S6}
+
+- **WHEN** the briefer launches while the egress proxy is not running
+- **THEN** the briefing runs without `WebFetch`, settles from the person's
+  words, and the run records the tool as withheld
+
+#### Scenario: confinement keeps the build role's own tools {#model-access/FR-030/S7}
+
+- **WHEN** the coder holds `WebFetch` and its launch is confined to the proxy
+- **THEN** its MCP server still offers `render` and `inspect_app`, and both
+  answer
+
 ## Where the reasoning lives
 
 | Question | Read |
