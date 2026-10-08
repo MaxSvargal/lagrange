@@ -345,7 +345,7 @@ Applied to every action of the matching type, not to one action.
 - change `Axonn.Operators.Changes.Audit`
 - validate present(attributes: `[:quantity]`, exactly: `1`) when attribute_does_not_equal(attribute: `:measurement`, value: `:unmeterable`)
 - validate present(attributes: `[:quantity]`, exactly: `0`) when attribute_equals(attribute: `:measurement`, value: `:unmeterable`)
-- validate present(attributes: `[:amount, :currency]`, exactly: `0`) when one_of(attribute: `:unit`, values: `[:input_tokens, :output_tokens, :cached_input_tokens, :cache_creation_tokens, :reasoning_tokens]`)
+- validate present(attributes: `[:amount, :currency]`, exactly: `0`) when one_of(attribute: `:unit`, values: `[:embedding_tokens, :input_tokens, :output_tokens, :cached_input_tokens, :cache_creation_tokens, :reasoning_tokens]`)
 
 #### Policies
 
