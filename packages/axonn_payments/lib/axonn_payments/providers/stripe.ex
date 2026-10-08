@@ -78,7 +78,7 @@ defmodule AxonnPayments.Providers.Stripe do
       {:ok,
        %{
          status: intent_status(intent["status"]),
-         amount: intent["amount"],
+         amount: Stripe.from_stripe(intent["amount"], intent["currency"]),
          currency: intent["currency"] && Money.normalize(intent["currency"]),
          order_id: get_in(intent, ["metadata", "reference"])
        }}
@@ -89,7 +89,7 @@ defmodule AxonnPayments.Providers.Stripe do
     with {:ok, session} <- Stripe.retrieve_session(ref) do
       %{
         status: status(session),
-        amount: session["amount_total"],
+        amount: Stripe.from_stripe(session["amount_total"], session["currency"]),
         currency: session["currency"] && Money.normalize(session["currency"]),
         order_id: session["client_reference_id"]
       }
