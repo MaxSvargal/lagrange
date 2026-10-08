@@ -15,7 +15,7 @@ export const random = (seed) => {
 }
 
 export const node = (id, children = [], extra = {}) => {
-  const el = { id, parent: null, children: [], width: "", height: "", left: "", top: "", segments: [{ text: id }], styles: {}, ...extra }
+  const el = { id, parent: null, children: [], width: "", height: "", left: "", top: "", segments: [{ text: id }], styles: {}, attrs: {}, ...extra }
   for (const child of children) { child.parent = el; el.children.push(child) }
   return el
 }
@@ -39,7 +39,7 @@ export const host = (root) => {
   }
   const copy = (el) => {
     const twin = node(`${el.id}~${++made}`, el.children.map(copy), {
-      width: el.width, height: el.height, left: el.left, top: el.top, segments: el.segments.map((s) => ({ ...s })), styles: { ...el.styles }
+      width: el.width, height: el.height, left: el.left, top: el.top, segments: el.segments.map((s) => ({ ...s })), styles: { ...el.styles }, attrs: { ...el.attrs }
     })
     return twin
   }
@@ -65,11 +65,15 @@ export const host = (root) => {
     content: (el) => el.segments.map((s) => ({ ...s })),
     setContent: (el, segments) => { el.segments = segments.map((s) => ({ ...s })) },
     style: (el, property) => el.styles[property] || "",
-    setStyle: (el, property, value) => { el.styles[property] = value }
+    setStyle: (el, property, value) => { el.styles[property] = value },
+    attribute: (el, name) => (name in el.attrs ? el.attrs[name] : null),
+    setAttribute: (el, name, value) => {
+      if (value == null) { delete el.attrs[name] } else { el.attrs[name] = value }
+    }
   }
 }
 
 export const snapshot = (el) => ({
-  id: el.id, width: el.width, height: el.height, left: el.left, top: el.top, segments: el.segments, styles: el.styles,
+  id: el.id, width: el.width, height: el.height, left: el.left, top: el.top, segments: el.segments, styles: el.styles, attrs: el.attrs,
   children: el.children.map(snapshot)
 })

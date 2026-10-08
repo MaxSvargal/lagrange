@@ -15,6 +15,8 @@
 //   setContent(node, segment[])
 //   style(node, property) -> string
 //   setStyle(node, property, value)
+//   attribute(node, name) -> string | null
+//   setAttribute(node, name, value)       null removes it
 //
 // An op is plain data, so it can be compared, sent and recorded.
 
@@ -26,6 +28,7 @@ export const content = (address, segments) => ({ kind: "content", address, segme
 export const remove = (address) => ({ kind: "remove", address })
 export const duplicate = (address) => ({ kind: "duplicate", address })
 export const style = (address, property, value) => ({ kind: "style", address, property, value })
+export const attribute = (address, name, value) => ({ kind: "attribute", address, name, value })
 
 const pick = (source, keys) => {
   const out = {}
@@ -56,6 +59,8 @@ export function capture(op, host) {
       return { segments: host.content(node) }
     case "style":
       return { value: host.style(node, op.property) }
+    case "attribute":
+      return { value: host.attribute(node, op.name) }
     case "duplicate":
     case "restore":
       return {}
@@ -87,6 +92,8 @@ export function invert(op, before, made) {
       return content(op.address, before.segments)
     case "style":
       return style(op.address, op.property, before.value)
+    case "attribute":
+      return attribute(op.address, op.name, before.value)
     default:
       throw new Error(`no inverse for ${op.kind}`)
   }
@@ -106,7 +113,7 @@ const every = (host, op, node) => {
   return nodes.includes(node) ? nodes : [node, ...nodes]
 }
 
-export const SHARED = ["resize", "content", "style"]
+export const SHARED = ["resize", "content", "style", "attribute"]
 
 const clamp = (index, count) => Math.max(0, Math.min(Number.isInteger(index) ? index : count, count))
 
@@ -150,6 +157,9 @@ export function apply(op, host) {
       return { ok: true }
     case "style":
       for (const each of every(host, op, node)) { host.setStyle(each, op.property, op.value) }
+      return { ok: true }
+    case "attribute":
+      for (const each of every(host, op, node)) { host.setAttribute(each, op.name, op.value) }
       return { ok: true }
     default:
       return { ok: false, reason: "unknown" }
