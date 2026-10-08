@@ -19,7 +19,6 @@ defmodule AxonnKit.OperationTest do
     |> String.replace("__PAGESLUG__", AxonnKit.Naming.page_slug(operation.page))
     |> String.replace("__PAGE__", operation.page)
     |> String.replace("__TABLE__", operation.table)
-    |> String.replace("__BUTTON__", AxonnKit.Forms.button(operation))
     |> String.replace("__SLUG__", operation.slug)
   end
 
@@ -49,7 +48,7 @@ defmodule AxonnKit.OperationTest do
         session = visit(Phoenix.ConnTest.build_conn(), @page)
 
         session
-        |> within("#__SLUG__", &(&1 |> fill(filled()) |> click_button("__BUTTON__")))
+        |> within("#__SLUG__", &(&1 |> fill(filled()) |> submit_form()))
         |> refute_has("[data-generated=errors]")
 
         {:ok, rows} = __DOMAIN__.list___TABLE___for_visitor(visitor(session))
@@ -61,7 +60,7 @@ defmodule AxonnKit.OperationTest do
           before = Ash.count!(Entity)
 
           visit(Phoenix.ConnTest.build_conn(), @page)
-          |> within("#__SLUG__", &(&1 |> fill(Map.put(filled(), input, "")) |> click_button("__BUTTON__")))
+          |> within("#__SLUG__", &(&1 |> fill(Map.put(filled(), input, "")) |> submit_form()))
           |> assert_path(@page)
           |> assert_has("[data-generated=errors]")
 
@@ -71,7 +70,7 @@ defmodule AxonnKit.OperationTest do
 
       test "a row one visitor saves is not shown to another visitor" do
         session = visit(Phoenix.ConnTest.build_conn(), @page)
-        within(session, "#__SLUG__", &(&1 |> fill(filled()) |> click_button("__BUTTON__")))
+        within(session, "#__SLUG__", &(&1 |> fill(filled()) |> submit_form()))
 
         other = visit(Phoenix.ConnTest.build_conn(), @page)
         {:ok, rows} = __DOMAIN__.list___TABLE___for_visitor(visitor(other))
@@ -87,7 +86,7 @@ defmodule AxonnKit.OperationTest do
         {session, own} = with_own_row()
 
         session
-        |> within("#__SLUG__-#{own.id}", &(&1 |> fill(changed()) |> click_button("__BUTTON__")))
+        |> within("#__SLUG__-#{own.id}", &(&1 |> fill(changed()) |> submit_form()))
         |> refute_has("[data-generated=errors]")
 
         assert has?(Ash.get!(Entity, own.id), changed())
@@ -98,7 +97,7 @@ defmodule AxonnKit.OperationTest do
           {session, own} = with_own_row()
 
           session
-          |> within("#__SLUG__-#{own.id}", &(&1 |> fill(Map.put(changed(), input, "")) |> click_button("__BUTTON__")))
+          |> within("#__SLUG__-#{own.id}", &(&1 |> fill(Map.put(changed(), input, "")) |> submit_form()))
           |> assert_path(@page)
           |> assert_has("[data-generated=errors]")
 
@@ -123,7 +122,7 @@ defmodule AxonnKit.OperationTest do
       test "submitted, it removes the visitor's row" do
         {session, own} = with_own_row()
 
-        within(session, "#__SLUG__-#{own.id}", &click_button(&1, "__BUTTON__"))
+        within(session, "#__SLUG__-#{own.id}", &submit_form/1)
 
         assert {:error, _gone} = Ash.get(Entity, own.id)
       end
@@ -155,6 +154,8 @@ defmodule AxonnKit.OperationTest do
     ~S'''
 
       defp visitor(session), do: Plug.Conn.get_session(session.conn, :visitor_id)
+
+      defp submit_form(session), do: click_button(session, "button", "")
     '''
   end
 

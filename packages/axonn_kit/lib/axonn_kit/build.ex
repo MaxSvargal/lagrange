@@ -32,8 +32,7 @@ defmodule AxonnKit.Build do
       resource: Module.concat([Naming.module(app, entry["entity"])]),
       table: entity["table"] || Naming.table(entry["entity"]),
       inputs: if(entry["kind"] == "delete", do: [], else: entry["inputs"] || []),
-      page: entry["page"] || "/",
-      button: entry["button"] || AxonnKit.humanize(entry["slug"])
+      page: entry["page"] || "/"
     }
   end
 
