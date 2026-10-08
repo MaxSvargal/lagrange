@@ -25,19 +25,7 @@ defmodule AxonnKit do
 
   def router(igniter), do: Module.concat(web(igniter), Router)
 
-  @doc "The page name a path is served under: `/` is `home`, `/team/new` is `team_new`."
-  def slug("/"), do: "home"
-
-  def slug(path) do
-    path
-    |> String.downcase()
-    |> String.replace(~r/[^a-z0-9]+/, "_")
-    |> String.trim("_")
-    |> case do
-      "" -> "home"
-      slug -> slug
-    end
-  end
+  def names(igniter), do: %{web: web(igniter), domain: domain(igniter), repo: repo(igniter)}
 
   @reserved ~w(do end fn true false nil when and or not in catch rescue after else)
 
@@ -49,23 +37,13 @@ defmodule AxonnKit do
   def identifier!(name) do
     identifier = name |> to_string() |> String.replace("-", "_")
 
-    if identifier =~ ~r/\A[a-z][a-z0-9_]*\z/ and identifier not in @reserved do
+    if AxonnKit.Naming.identifier(identifier) == {:ok, identifier} and identifier not in @reserved do
       identifier
     else
       Mix.raise(
         "#{inspect(to_string(name))} cannot be a name in code: use a lowercase letter " <>
           "followed by lowercase letters, digits and underscores, and no Elixir keyword."
       )
-    end
-  end
-
-  def table(entity), do: entity |> Macro.underscore() |> String.replace("/", "_") |> plural()
-
-  defp plural(word) do
-    cond do
-      String.ends_with?(word, ~w(s x z ch sh)) -> word <> "es"
-      String.match?(word, ~r/[^aeiou]y$/) -> String.slice(word, 0..-2//1) <> "ies"
-      true -> word <> "s"
     end
   end
 
