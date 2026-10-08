@@ -8,6 +8,7 @@ import { read } from "./segments.js"
 import { createDrag } from "./gestures/drag.js"
 import { createResize } from "./gestures/resize.js"
 import { createText, bearsText, mixed, inline } from "./gestures/text.js"
+import { createFiles } from "./gestures/files.js"
 
 const BLOCKED = ["mousedown", "mouseup", "click", "auxclick", "dblclick", "contextmenu", "touchstart", "touchend", "submit"]
 
@@ -25,6 +26,9 @@ export function createEditor({ document: doc, adapter }) {
   let selectedAddress = null
   let group = []
   let frame = null
+  const pendings = new Set()
+  const drafts = new Map()
+  let prompting = null
 
   const overlay = createOverlay(doc, { onHandle: (name, event) => resize.start(name, event) })
 
@@ -83,10 +87,13 @@ export function createEditor({ document: doc, adapter }) {
     if (hovered && (!hovered.isConnected || hovered === selected)) { hovered = hovered.isConnected ? hovered : null }
     const showHover = hovered && hovered !== selected && !drag.active() && !resize.active()
     overlay.hover(showHover ? rectOf(hovered) : null, showHover ? label(hovered) : null, showHover ? adapter.address(hovered) : null)
-    overlay.toolbar(selected && group.length === 0 && !drag.active() && !resize.active() ? {
+    const barred = selected && group.length === 0 && !drag.active() && !resize.active()
+    if (prompting && (!barred || prompting.el !== selected || text.active())) { overlay.prompt(null) }
+    overlay.toolbar(barred ? {
       rect: rectOf(selected),
       label: label(selected),
       editing: text.active(),
+      actions: text.active() ? [] : offered(selected),
       can: {
         text: textBearing(selected) && quiet(adapter.canEditText, selected),
         parent: Boolean(parentOf(selected)) && editable(parentOf(selected)),
@@ -97,6 +104,10 @@ export function createEditor({ document: doc, adapter }) {
     overlay.select(selected ? rectOf(selected) : null, selected ? label(selected) : null, selectedAddress,
       { resizable: Boolean(selected) && group.length === 0 && selected !== doc.body && !text.active() })
     overlay.group(group.map(rectOf))
+    overlay.pending([...pendings].flatMap((address) => {
+      const el = adapter.resolve(address)[0]
+      return el && el.isConnected ? [{ address, rect: rectOf(el) }] : []
+    }))
   }
 
   const follow = (el) => {
@@ -348,6 +359,105 @@ export function createEditor({ document: doc, adapter }) {
 
   overlay.onAction(act)
 
+  // ── the host's own actions ─────────────────────────────────────────────────
+
+  const offered = (el) => {
+    if (!adapter.actions) { return [] }
+    try { return adapter.actions(el) || [] } catch (_refused) { return [] }
+  }
+
+  const draftKey = (id, el) => `${id} ${adapter.address(el)}`
+
+  const hostAct = (id) => {
+    const el = selected
+    if (!el || !adapter.act) { return }
+    const action = offered(el).find((each) => each.id === id)
+    if (!action) { return }
+    if (!action.prompt) { send(action, el, {}); return }
+    if (prompting && prompting.id === id && prompting.el === el) { overlay.prompt(null); return }
+    openPrompt(action, el)
+  }
+
+  const openPrompt = (action, el) => {
+    const { prompt } = action
+    const key = draftKey(action.id, el)
+    const choices = prompt.choices || []
+    const draft = drafts.get(key) || { text: "", choice: prompt.initial || (choices[0] && choices[0].id) || null, notice: null }
+    drafts.set(key, draft)
+    prompting = { id: action.id, el }
+    overlay.prompt({
+      id: action.id,
+      placeholder: prompt.placeholder,
+      choices,
+      choice: draft.choice,
+      text: draft.text,
+      notice: draft.notice,
+      unavailable: prompt.unavailable,
+      input: (value, choice) => { draft.text = value; draft.choice = choice },
+      close: (value, choice) => {
+        draft.text = value
+        draft.choice = choice
+        if (prompting && prompting.el === el && prompting.id === action.id) { prompting = null }
+      },
+      submit: (value, choice) => {
+        draft.text = value
+        draft.choice = choice
+        draft.notice = null
+        prompting = null
+        send(action, el, { text: value, choice }, key)
+      }
+    })
+  }
+
+  const send = (action, el, input, key) => {
+    let answer
+    try { answer = adapter.act(action.id, el, input) } catch (error) { answer = { instruction: String(error && error.message ? error.message : error) } }
+    Promise.resolve(answer).then((said) => {
+      if (said && said.instruction) {
+        const draft = key && drafts.get(key)
+        if (draft) { draft.notice = said.instruction }
+        if (draft && attached && selected === el && !prompting && action.prompt) { openPrompt(action, el) } else { overlay.notice(said.instruction) }
+        return
+      }
+      if (key) { drafts.delete(key) }
+    }, (error) => overlay.notice(String(error && error.message ? error.message : error)))
+  }
+
+  // Veils `target` (an element or an address) as pending until cleared; it
+  // stays selectable.
+  const setPending = (target, on) => {
+    const address = typeof target === "string" ? target : target ? adapter.address(target) : null
+    if (address == null) { return }
+    if (on) { pendings.add(address) } else { pendings.delete(address) }
+    schedule()
+  }
+
+  overlay.onHostAction(hostAct)
+
+  // Files go to the host one after another, in the order given; an inserted
+  // image the host names becomes the selection.
+  const placeFiles = (list, target) => {
+    let answer
+    try { answer = adapter.files(list, target) } catch (error) { answer = { instruction: String(error && error.message ? error.message : error) } }
+    Promise.resolve(answer).then((said) => {
+      if (said && said.instruction) { overlay.notice(said.instruction); return }
+      if (said && said.made && attached) {
+        const made = adapter.resolve(said.made)[0]
+        if (made) { select(made) }
+      }
+    }, (error) => overlay.notice(String(error && error.message ? error.message : error)))
+  }
+
+  const files = adapter.files ? createFiles({
+    doc,
+    overlay,
+    address: (el) => adapter.address(el),
+    editable,
+    editing: () => text.active(),
+    selected: () => selected,
+    onFiles: placeFiles
+  }) : null
+
   // ── listeners ──────────────────────────────────────────────────────────────
 
   const targetOf = (event) => {
@@ -410,7 +520,7 @@ export function createEditor({ document: doc, adapter }) {
   }
 
   const keydown = (event) => {
-    if (text.active()) { return }
+    if (text.active() || ours(targetOf(event))) { return }
     const mod = event.metaKey || event.ctrlKey
     const key = event.key
     const handled = () => { event.preventDefault(); event.stopImmediatePropagation() }
@@ -469,6 +579,7 @@ export function createEditor({ document: doc, adapter }) {
       overlay.mount()
       for (const [target, type, fn, capture] of listeners) { target.addEventListener(type, fn, capture) }
       mutated.observe(doc.documentElement, { subtree: true, childList: true, attributes: true, characterData: true })
+      if (files) { files.attach() }
       schedule()
     },
 
@@ -478,11 +589,13 @@ export function createEditor({ document: doc, adapter }) {
       drag.cancel()
       resize.cancel()
       attached = false
+      if (files) { files.detach() }
       for (const [target, type, fn, capture] of listeners) { target.removeEventListener(type, fn, capture) }
       mutated.disconnect()
       resized.disconnect()
       rooted(false)
       if (frame !== null) { view.cancelAnimationFrame(frame); frame = null }
+      if (prompting) { overlay.prompt(null) }
       overlay.unmount()
       pointed = null
       hovered = null
@@ -503,6 +616,8 @@ export function createEditor({ document: doc, adapter }) {
     // Applies an already recorded op to the page, with no write and no step.
     replay: (op) => ops.apply(op, host),
     perform: (op) => perform(op, { element: host.resolve(op.address) }),
-    editText
+    editText,
+    setPending,
+    pending: () => [...pendings]
   }
 }

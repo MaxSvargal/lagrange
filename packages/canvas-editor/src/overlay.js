@@ -1,5 +1,6 @@
 // What the editor draws: hover and selection outlines, eight handles, the drop
-// container and line, a label, the selection's toolbar and a notice. Drawn in a
+// container and line, a label, the selection's toolbar with the host's own
+// actions and their dropdown, veils over pending elements, and a notice. Drawn in a
 // top-layer popover with
 // a closed shadow root, so the page's styles cannot reach it and nothing is
 // written onto the page's own elements. The state is mirrored onto the host's
@@ -18,6 +19,8 @@ const ICONS = {
   clear: '<path d="M4 7V4h16v3"/><path d="M5 20h6"/><path d="M13 4 8 20"/><path d="m15 15 5 5"/><path d="m20 15-5 5"/>',
   parent: '<path d="M7 17V7h10"/><path d="M17 17 7 7"/>',
   duplicate: '<rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>',
+  sparkle: '<path d="M9.94 14.06 4 20"/><path d="m12 3 1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/>',
+  image: '<rect width="18" height="18" x="3" y="3" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.09-3.09a2 2 0 0 0-2.82 0L6 21"/>',
   remove: '<path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2"/><line x1="10" x2="10" y1="11" y2="17"/><line x1="14" x2="14" y1="11" y2="17"/>'
 }
 
@@ -69,10 +72,30 @@ const CSS = `
 .bar input { all: unset; box-sizing: border-box; height: 32px; width: 240px; padding: 0 8px; border-radius: 6px;
   background: rgba(55,53,47,.06); color: inherit; font: 400 13px/20px system-ui, sans-serif; }
 .bar input:focus { outline: 2px solid #2383e2; outline-offset: -2px; }
+.menu { position: fixed; display: none; flex-direction: column; gap: 8px; width: 320px; max-width: calc(100vw - 8px);
+  padding: 8px; box-sizing: border-box; background: #fff; color: #37352f; border-radius: 8px; pointer-events: auto;
+  font: 400 13px/20px system-ui, sans-serif;
+  box-shadow: 0 0 0 1px rgba(15,15,15,.06), 0 3px 6px rgba(15,15,15,.1), 0 9px 24px rgba(15,15,15,.18); }
+.menu textarea { all: unset; box-sizing: border-box; width: 100%; min-height: 64px; padding: 6px 8px; border-radius: 6px;
+  background: rgba(55,53,47,.06); white-space: pre-wrap; font: inherit; }
+.menu textarea:focus { outline: 2px solid #2383e2; outline-offset: -2px; }
+.menu .choices { display: flex; gap: 4px; }
+.menu .choices button { all: unset; box-sizing: border-box; height: 28px; padding: 0 10px; border-radius: 6px; cursor: pointer; }
+.menu .choices button:hover { background: rgba(55,53,47,.08); }
+.menu .choices button[aria-pressed="true"] { color: #2383e2; background: rgba(35,131,226,.12); }
+.menu .said { color: #eb5757; }
+.menu .hint { color: rgba(55,53,47,.5); font-size: 12px; }
+.menu [hidden] { display: none !important; }
+.veil { background: rgba(255,255,255,.45); outline: 2px dashed #2383e2; outline-offset: -2px;
+  background-image: linear-gradient(90deg, transparent, rgba(35,131,226,.18), transparent);
+  background-size: 200% 100%; animation: veil 1.2s linear infinite; }
+@keyframes veil { from { background-position: 200% 0 } to { background-position: -200% 0 } }
 .notice { position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); display: none;
   font: 500 12px/18px system-ui, sans-serif; color: #fff; background: #111827; padding: 6px 10px;
   border-radius: 6px; max-width: 80vw; pointer-events: none; }
 `
+
+const escape = (text) => String(text).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c])
 
 export const HANDLES = ["nw", "n", "ne", "e", "se", "s", "sw", "w"]
 
@@ -125,6 +148,12 @@ export function createOverlay(doc, { onHandle } = {}) {
   const tools = doc.createElement("span")
   tools.style.cssText = "display:contents"
   bar.appendChild(tools)
+  const extrasSep = doc.createElement("span")
+  extrasSep.className = "sep"
+  bar.appendChild(extrasSep)
+  const extras = doc.createElement("span")
+  extras.style.cssText = "display:contents"
+  bar.appendChild(extras)
   const linkForm = doc.createElement("form")
   linkForm.hidden = true
   const linkInput = doc.createElement("input")
@@ -134,6 +163,9 @@ export function createOverlay(doc, { onHandle } = {}) {
   linkForm.appendChild(linkInput)
   bar.appendChild(linkForm)
   let actionHandler = null
+  let hostHandler = null
+  const hostButtons = new Map()
+  let mirroredActions = []
   let linkDone = null
   const keep = (event) => { if (event.target !== linkInput) { event.preventDefault() } event.stopPropagation() }
   bar.addEventListener("pointerdown", keep)
@@ -194,6 +226,93 @@ export function createOverlay(doc, { onHandle } = {}) {
     return handle
   })
 
+  const veils = []
+  const menu = part("menu")
+  menu.setAttribute("role", "dialog")
+  const said = doc.createElement("div")
+  said.className = "said"
+  said.setAttribute("role", "status")
+  menu.appendChild(said)
+  const field = doc.createElement("textarea")
+  menu.appendChild(field)
+  const choiceRow = doc.createElement("div")
+  choiceRow.className = "choices"
+  menu.appendChild(choiceRow)
+  const hint = doc.createElement("div")
+  hint.className = "hint"
+  hint.textContent = "⌘↵ to send · Esc to close"
+  menu.appendChild(hint)
+  let promptState = null
+  const shield = (event) => { event.stopPropagation() }
+  menu.addEventListener("pointerdown", shield)
+  menu.addEventListener("mousedown", shield)
+  menu.addEventListener("click", shield)
+
+  const promptValue = () => [field.value, promptState ? promptState.choice : null]
+
+  const closePrompt = (how) => {
+    const state = promptState
+    if (!state) { return }
+    promptState = null
+    menu.style.display = "none"
+    mirror("prompt", null)
+    mirror("prompt-text", null)
+    mirror("prompt-choice", null)
+    mirror("prompt-notice", null)
+    if (how === "submit") { state.submit(field.value, state.choice) } else if (state.close) { state.close(field.value, state.choice) }
+  }
+
+  const drawChoices = () => {
+    choiceRow.textContent = ""
+    const choices = (promptState && !promptState.unavailable && promptState.choices) || []
+    choiceRow.hidden = choices.length === 0
+    for (const choice of choices) {
+      const button = doc.createElement("button")
+      button.type = "button"
+      button.dataset.choice = choice.id
+      button.textContent = choice.label
+      button.setAttribute("aria-pressed", String(choice.id === promptState.choice))
+      button.addEventListener("mousedown", (event) => { event.preventDefault(); event.stopPropagation() })
+      button.addEventListener("click", (event) => {
+        event.preventDefault()
+        event.stopPropagation()
+        if (!promptState) { return }
+        promptState.choice = choice.id
+        mirror("prompt-choice", choice.id)
+        if (promptState.input) { promptState.input(...promptValue()) }
+        drawChoices()
+        field.focus()
+      })
+      choiceRow.appendChild(button)
+    }
+  }
+
+  field.addEventListener("input", () => {
+    mirror("prompt-text", field.value)
+    if (promptState && promptState.input) { promptState.input(...promptValue()) }
+  })
+  field.addEventListener("keydown", (event) => {
+    event.stopPropagation()
+    if (event.key === "Escape") { event.preventDefault(); closePrompt("close"); return }
+    if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) {
+      event.preventDefault()
+      if (field.value.trim() !== "") { closePrompt("submit") }
+    }
+  })
+
+  const placeMenu = () => {
+    if (!promptState) { return }
+    const button = hostButtons.get(promptState.id)
+    const anchor = button && typeof button.getBoundingClientRect === "function" ? button.getBoundingClientRect() : null
+    const barBox = typeof bar.getBoundingClientRect === "function" ? bar.getBoundingClientRect() : null
+    const viewWidth = view.innerWidth || doc.documentElement.clientWidth || 0
+    const left = anchor ? anchor.left : barBox ? barBox.left : 4
+    const top = barBox ? barBox.top + (barBox.height || BAR_HEIGHT) + 4 : 4
+    menu.style.display = "flex"
+    menu.style.left = `${Math.max(4, Math.min(left, viewWidth - 324))}px`
+    menu.style.top = `${top}px`
+  }
+
   const place = (el, rect) => {
     if (!rect) { el.style.display = "none"; return }
     el.style.display = "block"
@@ -224,9 +343,12 @@ export function createOverlay(doc, { onHandle } = {}) {
       bar.style.display = "none"
       mirror("toolbar", null)
       mirror("formats", null)
+      mirrorActions([])
       return
     }
     const { rect, label: name, editing, can } = toolbarState
+    const offered = editing ? [] : toolbarState.actions || []
+    drawActions(offered)
     tag.textContent = name || ""
     const show = (key, on) => { const b = buttons.get(key); if (b) { b.hidden = !on } }
     show("edit", can.text && !editing)
@@ -252,6 +374,45 @@ export function createOverlay(doc, { onHandle } = {}) {
     bar.style.top = `${top}px`
     mirror("toolbar", editing ? "text" : "element")
     mirror("formats", editing && textRect ? textActive.join(" ") : null)
+    mirrorActions(offered)
+    placeMenu()
+  }
+
+  const drawActions = (offered) => {
+    extras.textContent = ""
+    extrasSep.hidden = offered.length === 0
+    for (const action of offered) {
+      let button = hostButtons.get(action.id)
+      if (!button) {
+        button = doc.createElement("button")
+        button.type = "button"
+        button.dataset.hostAction = action.id
+        button.addEventListener("click", (event) => {
+          event.preventDefault()
+          event.stopPropagation()
+          if (hostHandler) { hostHandler(action.id) }
+        })
+        hostButtons.set(action.id, button)
+      }
+      if (button.dataset.label !== action.label) {
+        button.dataset.label = action.label
+        button.setAttribute("aria-label", action.label)
+        button.title = action.label
+        button.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[action.icon] || ICONS.sparkle}</svg><span>${escape(action.label)}</span>`
+      }
+      extras.appendChild(button)
+    }
+  }
+
+  const mirrorActions = (offered) => {
+    for (const id of mirroredActions) { mirror(`action-${id}`, null) }
+    mirroredActions = offered.map((action) => action.id)
+    mirror("actions", mirroredActions.length > 0 ? mirroredActions.join(" ") : null)
+    for (const action of offered) {
+      const button = hostButtons.get(action.id)
+      const r = button && typeof button.getBoundingClientRect === "function" ? button.getBoundingClientRect() : null
+      mirror(`action-${action.id}`, box(r))
+    }
   }
 
   return {
@@ -326,8 +487,43 @@ export function createOverlay(doc, { onHandle } = {}) {
 
     onAction(handler) { actionHandler = handler },
 
+    onHostAction(handler) { hostHandler = handler },
+
+    // Opens the dropdown of host action `spec.id` under its button: `{id,
+    // placeholder, choices, choice, text, notice, unavailable, input, submit,
+    // close}`. `submit` and `close` get the text and the choice; null closes
+    // it as Escape does.
+    prompt(spec) {
+      if (!spec) { closePrompt("close"); return }
+      if (promptState) { closePrompt("close") }
+      promptState = { ...spec }
+      said.textContent = spec.unavailable || spec.notice || ""
+      said.hidden = !(spec.unavailable || spec.notice)
+      field.hidden = Boolean(spec.unavailable)
+      hint.hidden = Boolean(spec.unavailable)
+      field.placeholder = spec.placeholder || ""
+      field.setAttribute("aria-label", spec.placeholder || spec.id)
+      field.value = spec.text || ""
+      drawChoices()
+      mirror("prompt", spec.id)
+      mirror("prompt-text", field.value)
+      mirror("prompt-choice", spec.unavailable ? null : spec.choice)
+      mirror("prompt-notice", spec.unavailable || spec.notice || null)
+      placeMenu()
+      if (!spec.unavailable) { field.focus() }
+    },
+
+    prompting: () => (promptState ? promptState.id : null),
+
+    // `entries` are `{address, rect}` of the elements the host marked pending.
+    pending(entries) {
+      while (veils.length < entries.length) { veils.push(part("box veil")) }
+      veils.forEach((el, i) => place(el, entries[i] ? entries[i].rect : null))
+      mirror("pending", entries.length > 0 ? entries.map((e) => e.address).join(" ") : null)
+    },
+
     // `state` is `{rect, label, editing, can: {text, parent, duplicate,
-    // remove}}`, or null to put the toolbar away.
+    // remove}, actions}`, or null to put the toolbar away.
     toolbar(state) {
       toolbarState = state
       if (!state) { textRect = null; textActive = []; if (linkDone) { closeLink(null) } }
