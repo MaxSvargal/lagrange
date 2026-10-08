@@ -108,12 +108,21 @@ if Code.ensure_loaded?(Igniter) do
         orders_controller(web, n.domain, n.payments)
       )
       |> AxonnKit.create_module(Module.concat(n.web_module, OrdersHTML), orders_html(web))
+      |> AxonnKit.create_module(
+        Module.concat(n.web_module, PaymentSettingsController),
+        settings_controller(web)
+      )
+      |> AxonnKit.create_module(
+        Module.concat(n.web_module, PaymentSettingsHTML),
+        settings_html(web)
+      )
       |> routes(web, n.dir)
       |> AxonnKit.insert(
         AxonnKit.module_path(igniter, Module.concat(n.web_module, OwnerHTML)),
         "/owner/orders",
         "<ul class=\"owner-pages\">\n",
-        "<ul class=\"owner-pages\">\n    <li><a href=\"/owner/orders\">Orders</a></li>\n"
+        "<ul class=\"owner-pages\">\n    <li><a href=\"/owner/orders\">Orders</a></li>\n" <>
+          "    <li><a href=\"/owner/payments\">Payments</a></li>\n"
       )
       |> AxonnKit.insert(
         n.dir <> "/endpoint.ex",
@@ -272,7 +281,8 @@ if Code.ensure_loaded?(Igniter) do
         "    get \"/\", OwnerController, :index\n",
         "    get \"/\", OwnerController, :index\n" <>
           "    get \"/orders\", OrdersController, :index\n" <>
-          "    post \"/orders/:id/refund\", OrdersController, :refund\n"
+          "    post \"/orders/:id/refund\", OrdersController, :refund\n" <>
+          "    get \"/payments\", PaymentSettingsController, :show\n"
       )
     end
 
@@ -977,15 +987,28 @@ if Code.ensure_loaded?(Igniter) do
         @doc \"\"\"
         The form that sends the shopper to a provider's payment page: one
         button per provider. `token` names this form, so submitting it twice
-        pays one order.
+        pays one order. Left out, the providers are those offered for the
+        lines' currency and the token is a fresh one.
         \"\"\"
         attr :mode, :atom, required: true
         attr :lines, :list, required: true
-        attr :providers, :list, default: []
-        attr :token, :string, required: true
-        attr :email, :boolean, default: false
+        attr :providers, :list, default: nil
+        attr :token, :string, default: nil
+        attr :email, :boolean, default: nil
 
         def pay_button(assigns) do
+          offered =
+            assigns.lines
+            |> List.first(%{})
+            |> Map.get(:currency, "usd")
+            |> AxonnPayments.Provider.offered()
+
+          assigns =
+            assigns
+            |> assign(:providers, assigns.providers || Enum.map(offered, &%{id: &1.id(), name: &1.name()}))
+            |> assign(:token, assigns.token || Base.url_encode64(:crypto.strong_rand_bytes(18), padding: false))
+            |> assign(:email, if(is_nil(assigns.email), do: AxonnPayments.Provider.asks_email?(offered), else: assigns.email))
+
           ~H\"\"\"
           <form :if={@mode != :not_set_up and @lines != []} action="/checkout" method="post" class="pay">
             <input type="hidden" name="_csrf_token" value={get_csrf_token()} />
@@ -1292,6 +1315,121 @@ if Code.ensure_loaded?(Igniter) do
               <button type="submit" name="outcome" value="cancel">Cancel</button>
             </form>
             <p :if={@payment.status != :pending}>This payment is {@payment.status}.</p>
+          </main>
+          \"\"\"
+        end
+      end
+      """
+    end
+
+    defp settings_controller(web) do
+      """
+      defmodule #{web}.PaymentSettingsController do
+        @moduledoc \"\"\"
+        The owner's view of payments: which providers take payment, in which
+        mode and currencies, which secrets are set (never their values), and
+        the exact address each provider sends notifications to.
+        \"\"\"
+
+        use #{web}, :controller
+
+        alias AxonnPayments.Provider
+
+        def show(conn, _params) do
+          origin = origin(conn)
+
+          providers =
+            for provider <- Provider.listed() do
+              %{
+                id: provider.id(),
+                name: provider.name(),
+                configured: provider.configured?(),
+                mode: provider.configured?() && provider.mode(),
+                currencies: currencies(provider),
+                secrets: Enum.map(provider.secrets(), &{&1, set?(&1)}),
+                notification_url: origin <> "/payments/\#{provider.id()}/webhook"
+              }
+            end
+
+          render(conn, :show,
+            providers: providers,
+            vat_code: System.get_env("YOOKASSA_VAT_CODE"),
+            fake: AxonnPayments.Providers.Fake.configured?()
+          )
+        end
+
+        defp currencies(provider) do
+          case provider.currencies() do
+            :any -> "any"
+            list -> Enum.join(list, ", ")
+          end
+        end
+
+        defp set?(name), do: System.get_env(name) not in [nil, ""]
+
+        defp origin(conn) do
+          scheme = forwarded(conn, "x-forwarded-proto") || Atom.to_string(conn.scheme)
+
+          case forwarded(conn, "x-forwarded-host") do
+            nil -> "\#{scheme}://\#{conn.host}\#{port(scheme, conn.port)}"
+            host -> "\#{scheme}://\#{host}"
+          end
+        end
+
+        defp forwarded(conn, header) do
+          case get_req_header(conn, header) do
+            [value | _] -> value |> String.split(",") |> hd() |> String.trim()
+            [] -> nil
+          end
+        end
+
+        defp port("http", 80), do: ""
+        defp port("https", 443), do: ""
+        defp port(_scheme, port), do: ":\#{port}"
+      end
+      """
+    end
+
+    defp settings_html(web) do
+      """
+      defmodule #{web}.PaymentSettingsHTML do
+        use #{web}, :html
+
+        def show(assigns) do
+          ~H\"\"\"
+          <main class="payment-settings">
+            <h1>Payments</h1>
+            <p :if={@fake} class="payment-notice test-mode" role="note">
+              While no provider is set up, the checkout takes test payments on this site's own page.
+            </p>
+            <section :for={provider <- @providers} class="provider" id={"provider-\#{provider.id}"}>
+              <h2>{provider.name}</h2>
+              <p :if={not provider.configured} class="not-set-up">
+                Not set up: the checkout does not offer {provider.name} until its secrets are set.
+              </p>
+              <p :if={provider.mode == :test} class="test-mode">Test mode: no real payment is taken.</p>
+              <p :if={provider.mode == :live} class="live">Taking real payments.</p>
+              <p>Currencies: {provider.currencies}</p>
+              <ul class="secrets">
+                <li :for={{name, set} <- provider.secrets}>
+                  <code>{name}</code>: {if set, do: "set", else: "not set"}
+                </li>
+              </ul>
+              <p>
+                Notifications go to <code class="notification-url">{provider.notification_url}</code>.
+              </p>
+              <p :if={provider.id == "yookassa"} class="notification-hint">
+                Enter this address under HTTP notifications in your YooKassa account. Until it
+                is set there, an order is confirmed only when the buyer returns to this site.
+              </p>
+              <p :if={provider.id == "stripe"} class="notification-hint">
+                Until <code>STRIPE_WEBHOOK_SECRET</code> is set, an order is confirmed only when
+                the buyer returns to this site.
+              </p>
+              <p :if={provider.id == "yookassa"}>
+                Receipt VAT code: {@vat_code || "not set, so no receipt is sent"}
+              </p>
+            </section>
           </main>
           \"\"\"
         end
@@ -1637,6 +1775,24 @@ if Code.ensure_loaded?(Igniter) do
                    #{repo}.query!("select amount_cents, state from order_refunds where order_id::text = $1", [id])
 
           assert owner.() |> get("/owner/orders") |> html_response(200) =~ ~r/class="refunded"[^>]*>\\s*Refunded \\$5\\.00/
+        end
+
+        test "the payments page names each provider's secrets and exact notification address" do
+          password = Application.fetch_env!(:#{app}, :owner_password)
+
+          html =
+            build_conn()
+            |> put_req_header("authorization", Plug.BasicAuth.encode_basic_auth("owner", password))
+            |> put_req_header("x-forwarded-proto", "https")
+            |> put_req_header("x-forwarded-host", "shop.example.com")
+            |> get("/owner/payments")
+            |> html_response(200)
+
+          assert html =~ "https://shop.example.com/payments/yookassa/webhook"
+          assert html =~ "https://shop.example.com/payments/stripe/webhook"
+          assert html =~ "YOOKASSA_SECRET_KEY"
+          assert html =~ "confirmed only when the buyer returns"
+          refute html =~ "sk_test_application"
         end
 
         test "the owner reads orders, their provider and their state" do
