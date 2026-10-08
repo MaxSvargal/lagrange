@@ -1,0 +1,29 @@
+import Config
+
+config :<%= @app %>, <%= @web %>.Endpoint,
+  url: [host: "localhost"],
+  adapter: Bandit.PhoenixAdapter,
+  pubsub_server: <%= @otp %>.PubSub,
+  render_errors: [formats: [html: <%= @web %>.ErrorHTML], layout: false]<%= if @live? do %>,
+  live_view: [signing_salt: "<%= @app %>-live"]<% end %>
+
+config :phoenix, :json_library, Jason
+<%= if @live? do %>
+config :esbuild,
+  version: "0.25.4",
+  path: System.get_env("MIX_ESBUILD_PATH"),
+  <%= @app %>: [
+    args: ~w(js/app.js --bundle --target=es2022 --outdir=../priv/static/assets/js),
+    cd: Path.expand("../assets", __DIR__),
+    env: %{"NODE_PATH" => System.get_env("MIX_DEPS_PATH", Path.expand("../deps", __DIR__))}
+  ]
+
+config :tailwind,
+  version: "4.1.12",
+  path: System.get_env("MIX_TAILWIND_PATH"),
+  <%= @app %>: [
+    args: ~w(--input=assets/css/app.css --output=priv/static/assets/css/app.css),
+    cd: Path.expand("..", __DIR__)
+  ]
+<% end %>
+import_config "#{config_env()}.exs"

@@ -44,8 +44,10 @@ defmodule AxonnKit.NamingTest do
 
   test "the base a plan's render builds" do
     assert Naming.base("live") == :app
+    assert Naming.base("plain") == :site
     assert Naming.base("controller") == :site
     assert Naming.base("static") == :blank
     assert Naming.base(Naming.render(:app)) == :app
+    assert Naming.base(Naming.render(:site)) == :site
   end
 end

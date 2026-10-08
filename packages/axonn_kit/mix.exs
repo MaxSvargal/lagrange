@@ -16,7 +16,7 @@ defmodule AxonnKit.MixProject do
       package: [
         licenses: ["MIT"],
         links: %{},
-        files: ~w(lib mix.exs README.md LICENSE)
+        files: ~w(lib priv mix.exs README.md LICENSE)
       ],
       docs: [main: "readme", extras: ["README.md"]]
     ]
