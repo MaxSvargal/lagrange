@@ -179,6 +179,7 @@ defmodule AxonnKit.Resources do
     """
 
         read :for_person do
+          description "The person's rows, and the visitor's not yet claimed."
           argument :visitor_id, :string, allow_nil?: true
           argument :user_id, :uuid, allow_nil?: true
 
@@ -186,6 +187,12 @@ defmodule AxonnKit.Resources do
                    (is_nil(user_id) and (is_nil(visitor_id) or visitor_id == ^arg(:visitor_id))) or
                      (not is_nil(^arg(:user_id)) and user_id == ^arg(:user_id))
                  )
+        end
+
+        update :claim do
+          description "Gives a visitor's row to the person who signed in."
+          argument :user_id, :uuid, allow_nil?: false
+          change set_attribute(:user_id, arg(:user_id))
         end
     """
   end
