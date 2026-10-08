@@ -282,6 +282,35 @@ told apart by backend kind.
 - **WHEN** an operator raises an image model's markup after a call was recorded
 - **THEN** that call's amount and credits are unchanged
 
+### Requirement: `metering/FR-027` — an application's model calls are the tenant's metered consumption, bounded per application
+
+An application MUST reach models only through the platform's model gateway,
+with a per-project token, and MUST NOT hold a model provider's key. Every call
+MUST be recorded as consumption of the project's tenant, with
+`source: application`, the project, and whether it was chat or embedding.
+
+Chat tokens MUST count as platform-funded consumption toward the plan's
+allowance and overage (`billing/FR-004`). Embedding tokens MUST be recorded
+and MUST NOT count toward either.
+
+Each application MUST have a monthly chat token cap the owner can change.
+A call that would pass the cap MUST be refused by the gateway before it reaches
+a provider. A revoked or unknown token MUST be refused.
+
+#### Scenario: a chat reply is metered to the tenant {#metering/FR-027/S1}
+
+- **WHEN** an application's chat gets a reply of 300 output tokens for 1200
+  input tokens
+- **THEN** one consumption record of 1500 tokens names the tenant, the project
+  and `chat`, and counts toward the allowance
+
+#### Scenario: the cap is enforced at the gateway {#metering/FR-027/S2}
+
+- **WHEN** an application at its monthly cap sends a chat request with a
+  valid token
+- **THEN** the gateway refuses it with the cap reason, and no provider call is
+  made
+
 ## Declared contract
 
 Generated from the Ash DSL. Never hand-edited — change the resource and run
