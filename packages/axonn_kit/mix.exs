@@ -7,7 +7,7 @@ defmodule AxonnKit.MixProject do
     [
       app: :axonn_kit,
       version: @version,
-      elixir: "~> 1.17",
+      elixir: "~> 1.18",
       start_permanent: false,
       deps: deps(),
       description:
@@ -26,7 +26,7 @@ defmodule AxonnKit.MixProject do
 
   defp deps do
     [
-      {:igniter, "~> 0.6"},
+      {:igniter, "~> 0.6", optional: true},
       {:ash, "~> 3.0"},
       {:ex_doc, "~> 0.34", only: :dev, runtime: false}
     ]

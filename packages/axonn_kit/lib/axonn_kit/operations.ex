@@ -2,56 +2,39 @@ defmodule AxonnKit.Operations do
   @moduledoc """
   `<App>Web.Operations`: one `run/3` clause per operation, each acting for
   the visitor whose session sent it and answering `:ok` or
-  `{:refused, sentences}`.
+  `{:refused, sentences}`, and `operations/0`, the list they are dispatched
+  from (`design/FR-330`, `agents/FR-315`).
   """
 
-  def ensure(igniter) do
-    path = AxonnKit.web_dir(igniter) <> "/operations.ex"
-    AxonnKit.create_once(igniter, path, module(AxonnKit.web(igniter)))
+  @doc "The whole module for `operations`."
+  def source(web, operations) do
+    scoped? = Enum.any?(operations, &(&1.kind in [:update, :delete]))
+
+    [
+      header(web, scoped?),
+      "  @operations " <> list(operations) <> "\n",
+      body(),
+      Enum.map_join(operations, &(clause(&1) <> "\n")),
+      unknown(),
+      if(scoped?, do: scoped(), else: ""),
+      footer()
+    ]
+    |> Enum.join()
   end
 
-  def add(igniter, %{slug: slug} = operation) do
-    path = AxonnKit.web_dir(igniter) <> "/operations.ex"
-
-    igniter
-    |> AxonnKit.insert(path, ~s("#{slug}" =>), ~r/@operations %\{(\s*\})?/, fn
-      _match, "" -> ~s(@operations %{"#{slug}" => :#{slug}, )
-      _match, _empty -> ~s(@operations %{"#{slug}" => :#{slug}})
-    end)
-    |> AxonnKit.insert(
-      path,
-      "def run(:#{slug},",
-      "  defp outcome(:ok)",
-      run(operation) <> "\n  defp outcome(:ok)"
-    )
-    |> scoped(path, operation)
+  @doc "One operation as an entry of `operations/0`, as source."
+  def entry(operation) do
+    "%{slug: :#{operation.slug}, entity: #{inspect(operation.resource)}, " <>
+      "kind: :#{operation.kind}, inputs: #{inspect(operation.inputs)}}"
   end
 
-  defp scoped(igniter, _path, %{kind: :create}), do: igniter
+  defp list([]), do: "[]"
 
-  defp scoped(igniter, path, _operation) do
-    igniter
-    |> AxonnKit.insert(
-      path,
-      ~r/^  @not_yours /m,
-      "  require Logger\n",
-      ~s(  require Logger\n\n  @not_yours "That record is not yours to change."\n)
-    )
-    |> AxonnKit.insert(path, "defp scoped(", "  defp outcome(:ok)", """
-      defp scoped(resource, id, visitor) when is_binary(id) and is_binary(visitor) do
-        case Ash.get(resource, id) do
-          {:ok, %{visitor_id: ^visitor} = record} -> record
-          _not_this_visitors -> nil
-        end
-      end
+  defp list(operations),
+    do: "[\n" <> Enum.map_join(operations, ",\n", &("    " <> entry(&1))) <> "\n  ]"
 
-      defp scoped(_resource, _id, _visitor), do: nil
-
-      defp outcome(:ok)\
-    """)
-  end
-
-  defp run(%{kind: :create} = operation) do
+  @doc "The `run/3` clause of one operation."
+  def clause(%{kind: :create} = operation) do
     """
       def run(:#{operation.slug}, params, visitor) do
         #{inspect(operation.resource)}
@@ -63,7 +46,7 @@ defmodule AxonnKit.Operations do
     """
   end
 
-  defp run(%{kind: :update} = operation) do
+  def clause(%{kind: :update} = operation) do
     """
       def run(:#{operation.slug}, params, visitor) do
         case scoped(#{inspect(operation.resource)}, params["id"], visitor) do
@@ -80,7 +63,7 @@ defmodule AxonnKit.Operations do
     """
   end
 
-  defp run(%{kind: :delete} = operation) do
+  def clause(%{kind: :delete} = operation) do
     """
       def run(:#{operation.slug}, params, visitor) do
         case scoped(#{inspect(operation.resource)}, params["id"], visitor) do
@@ -91,7 +74,54 @@ defmodule AxonnKit.Operations do
     """
   end
 
-  defp module(web) do
+  if Code.ensure_loaded?(Igniter) do
+    def ensure(igniter) do
+      path = AxonnKit.web_dir(igniter) <> "/operations.ex"
+      AxonnKit.create_once(igniter, path, source(AxonnKit.web(igniter), []))
+    end
+
+    def add(igniter, %{slug: slug} = operation) do
+      path = AxonnKit.web_dir(igniter) <> "/operations.ex"
+
+      igniter
+      |> AxonnKit.insert(path, "slug: :#{slug},", ~r/@operations \[(\n?)/, fn
+        _match, "" -> "@operations [\n    #{entry(operation)}\n  "
+        _match, _newline -> "@operations [\n    #{entry(operation)},\n"
+      end)
+      |> AxonnKit.insert(
+        path,
+        "def run(:#{slug},",
+        ~r/^  def run\(_unknown, |^  defp outcome\(:ok\)/m,
+        &(clause(operation) <> "\n" <> &1)
+      )
+      |> scoped(path, operation)
+    end
+
+    defp scoped(igniter, _path, %{kind: :create}), do: igniter
+
+    defp scoped(igniter, path, _operation) do
+      igniter
+      |> AxonnKit.insert(
+        path,
+        ~r/^  @not_yours /m,
+        "  require Logger\n",
+        "  require Logger\n" <> not_yours()
+      )
+      |> AxonnKit.insert(
+        path,
+        "defp scoped(",
+        "  defp outcome(:ok)",
+        String.trim_leading(scoped(), "\n") <> "\n  defp outcome(:ok)"
+      )
+    end
+  end
+
+  defp unknown,
+    do: "  def run(_unknown, _params, _visitor), do: outcome({:error, :unknown_operation})\n"
+
+  defp not_yours, do: ~s|\n  @not_yours "That record is not yours to change."\n|
+
+  defp header(web, scoped?) do
     """
     defmodule #{inspect(web)}.Operations do
       @moduledoc \"\"\"
@@ -101,12 +131,23 @@ defmodule AxonnKit.Operations do
       \"\"\"
 
       require Logger
-
+    #{if scoped?, do: String.trim_trailing(not_yours(), "\n"), else: ""}
       @failed "This could not be saved. Please try again."
-      @operations %{}
+    """
+  end
+
+  defp body do
+    """
       @kept 500
 
-      def operation(name), do: Map.fetch(@operations, name)
+      def operations, do: @operations
+
+      def operation(name) do
+        case Enum.find(@operations, &(Atom.to_string(&1.slug) == name)) do
+          %{slug: slug} -> {:ok, slug}
+          nil -> :error
+        end
+      end
 
       def values(params) do
         for {name, value} <- Map.drop(params, ["_csrf_token", "_page", "id"]),
@@ -114,6 +155,26 @@ defmodule AxonnKit.Operations do
             into: %{},
             do: {name, String.slice(value, 0, @kept)}
       end
+
+    """
+  end
+
+  defp scoped do
+    """
+
+      defp scoped(resource, id, visitor) when is_binary(id) and is_binary(visitor) do
+        case Ash.get(resource, id) do
+          {:ok, %{visitor_id: ^visitor} = record} -> record
+          _not_this_visitors -> nil
+        end
+      end
+
+      defp scoped(_resource, _id, _visitor), do: nil
+    """
+  end
+
+  defp footer do
+    """
 
       defp outcome(:ok), do: :ok
       defp outcome({:ok, _record}), do: :ok

@@ -1,0 +1,74 @@
+defmodule AxonnKit.Build do
+  @moduledoc """
+  The pure builders a plan is rendered through: resources, the operations
+  dispatcher, page assigns, one form and one test per operation, and the
+  test samples (`design/FR-330`).
+  """
+
+  alias AxonnKit.Naming
+
+  @doc "The files `plan` builds for `opts[:app]`."
+  def files(plan, opts) do
+    app = Keyword.fetch!(opts, :app)
+    names = Naming.names(app)
+    base = Naming.base(plan.render)
+    operations = Enum.map(plan.operations, &operation(app, plan.entities, &1))
+
+    [
+      AxonnKit.Resources.files(app, plan.entities, plan.operations),
+      web(app, names, base, plan, operations)
+    ]
+    |> Enum.reduce(%{}, &Map.merge(&2, &1))
+  end
+
+  @doc "A plan operation in the shape the builders take."
+  def operation(app, entities, entry) do
+    entity = Enum.find(entities, %{}, &(&1["name"] == entry["entity"]))
+
+    %{
+      slug: entry["slug"],
+      kind: String.to_existing_atom(entry["kind"]),
+      entity: entry["entity"],
+      resource: Module.concat([Naming.module(app, entry["entity"])]),
+      table: entity["table"] || Naming.table(entry["entity"]),
+      inputs: if(entry["kind"] == "delete", do: [], else: entry["inputs"] || []),
+      page: entry["page"] || "/"
+    }
+  end
+
+  defp web(_app, _names, :blank, _plan, _operations), do: %{}
+
+  defp web(app, names, _base, %{entities: []} = plan, _operations) do
+    %{
+      "lib/#{app}_web/page_data.ex" =>
+        AxonnKit.PageData.source(names.web, names.domain, [], plan.operations)
+    }
+  end
+
+  defp web(app, names, base, plan, operations) do
+    dir = "lib/#{app}_web"
+
+    %{
+      "#{dir}/operations.ex" => AxonnKit.Operations.source(names.web, operations),
+      "#{dir}/page_data.ex" =>
+        AxonnKit.PageData.source(names.web, names.domain, plan.entities, plan.operations),
+      AxonnKit.Samples.path() => AxonnKit.Samples.source(names.web)
+    }
+    |> Map.merge(Map.new(operations, &form(dir, names, base, &1)))
+    |> Map.merge(Map.new(operations, &test(app, names, base, &1)))
+  end
+
+  @doc "Where an operation's form component goes."
+  def form_path(app, slug), do: "lib/#{app}_web/forms/#{slug}.ex"
+
+  @doc "Where an operation's test goes."
+  def test_path(app, slug), do: "test/#{app}_web/operations/#{slug}_test.exs"
+
+  defp form(dir, names, base, operation) do
+    {"#{dir}/forms/#{operation.slug}.ex", AxonnKit.Forms.component(names.web, base, operation)}
+  end
+
+  defp test(app, names, base, operation) do
+    {test_path(app, operation.slug), AxonnKit.OperationTest.source(names, base, operation)}
+  end
+end

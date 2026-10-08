@@ -78,11 +78,11 @@ defmodule AxonnKitTest do
   end
 
   test "names a path, a table and a label the way the pages and the domain do" do
-    assert AxonnKit.slug("/") == "home"
-    assert AxonnKit.slug("/team/new") == "team_new"
-    assert AxonnKit.table("Task") == "tasks"
-    assert AxonnKit.table("Category") == "categories"
-    assert AxonnKit.table("Box") == "boxes"
+    assert AxonnKit.Naming.page_slug("/") == "home"
+    assert AxonnKit.Naming.page_slug("/team/new") == "team_new"
+    assert AxonnKit.Naming.table("Task") == "tasks"
+    assert AxonnKit.Naming.table("Category") == "categories"
+    assert AxonnKit.Naming.table("Box") == "boxes"
     assert AxonnKit.humanize("rename_task") == "Rename task"
   end
 
@@ -199,7 +199,7 @@ defmodule AxonnKitTest do
                "def create_task(conn, params), do: submitted(conn, :create_task, params)"
 
       operations = content(igniter, "lib/test_web/operations.ex")
-      assert operations =~ ~s(@operations %{"create_task" => :create_task})
+      assert operations =~ "%{slug: :create_task, entity: Test.Content.Task, kind: :create"
       assert operations =~ "def run(:create_task, params, visitor)"
 
       form = located(igniter, TestWeb.Forms.CreateTask)
@@ -311,8 +311,9 @@ defmodule AxonnKitTest do
         |> apply_igniter!()
         |> gen("operation", ["create_note", "--entity", "Note", "--inputs", "title"])
 
-      assert content(igniter, "lib/test_web/operations.ex") =~
-               ~s(@operations %{"create_note" => :create_note, "create_task" => :create_task})
+      operations = content(igniter, "lib/test_web/operations.ex")
+      assert operations =~ "%{slug: :create_note,"
+      assert operations =~ "%{slug: :create_task,"
 
       refute Enum.any?(igniter.notices, &(&1 =~ "operations.ex has no place"))
     end

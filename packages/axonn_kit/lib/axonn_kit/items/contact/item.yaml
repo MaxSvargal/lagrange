@@ -1,3 +1,6 @@
+catalog:
+  summary: "A contact form whose messages the owner reads at /owner/messages."
+  requires: [owner_area]
 next_steps:
   - id: contact_messages
     say: "Messages visitors send from /contact are listed at /owner/messages."

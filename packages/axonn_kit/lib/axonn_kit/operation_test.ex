@@ -5,22 +5,24 @@ defmodule AxonnKit.OperationTest do
   another visitor's row is beyond its reach.
   """
 
-  def source(igniter, base, operation) do
-    web = AxonnKit.web(igniter)
-
+  @doc "The test of `operation` in the application `names` (`web`, `domain`, `repo`) names."
+  def source(names, base, operation) do
     [header(), tests(operation), helpers(base, operation)]
     |> Enum.join("\n")
-    |> String.replace("__WEB__", inspect(web))
+    |> String.replace("__WEB__", inspect(names.web))
     |> String.replace("__CAMEL__", AxonnKit.camelize(operation.slug))
     |> String.replace("__RESOURCE__", inspect(operation.resource))
-    |> String.replace("__DOMAIN__", inspect(AxonnKit.domain(igniter)))
-    |> String.replace("__REPO__", inspect(AxonnKit.repo(igniter)))
+    |> String.replace("__DOMAIN__", inspect(names.domain))
+    |> String.replace("__REPO__", inspect(names.repo))
+    |> String.replace("__ACTION__", AxonnKit.Naming.operation_path(operation.slug))
     |> String.replace("__INPUTS__", inspect(operation.inputs))
-    |> String.replace("__PAGESLUG__", AxonnKit.slug(operation.page))
+    |> String.replace("__PAGESLUG__", AxonnKit.Naming.page_slug(operation.page))
     |> String.replace("__PAGE__", operation.page)
     |> String.replace("__TABLE__", operation.table)
-    |> String.replace("__BUTTON__", AxonnKit.humanize(operation.slug))
     |> String.replace("__SLUG__", operation.slug)
+    |> Code.format_string!()
+    |> IO.iodata_to_binary()
+    |> Kernel.<>("\n")
   end
 
   defp header do
@@ -49,7 +51,7 @@ defmodule AxonnKit.OperationTest do
         session = visit(Phoenix.ConnTest.build_conn(), @page)
 
         session
-        |> within("#__SLUG__", &(&1 |> fill(filled()) |> click_button("__BUTTON__")))
+        |> within("#__SLUG__", &(&1 |> fill(filled()) |> submit_form()))
         |> refute_has("[data-generated=errors]")
 
         {:ok, rows} = __DOMAIN__.list___TABLE___for_visitor(visitor(session))
@@ -61,7 +63,7 @@ defmodule AxonnKit.OperationTest do
           before = Ash.count!(Entity)
 
           visit(Phoenix.ConnTest.build_conn(), @page)
-          |> within("#__SLUG__", &(&1 |> fill(Map.put(filled(), input, "")) |> click_button("__BUTTON__")))
+          |> within("#__SLUG__", &(&1 |> fill(Map.put(filled(), input, "")) |> submit_form()))
           |> assert_path(@page)
           |> assert_has("[data-generated=errors]")
 
@@ -71,7 +73,7 @@ defmodule AxonnKit.OperationTest do
 
       test "a row one visitor saves is not shown to another visitor" do
         session = visit(Phoenix.ConnTest.build_conn(), @page)
-        within(session, "#__SLUG__", &(&1 |> fill(filled()) |> click_button("__BUTTON__")))
+        within(session, "#__SLUG__", &(&1 |> fill(filled()) |> submit_form()))
 
         other = visit(Phoenix.ConnTest.build_conn(), @page)
         {:ok, rows} = __DOMAIN__.list___TABLE___for_visitor(visitor(other))
@@ -87,7 +89,7 @@ defmodule AxonnKit.OperationTest do
         {session, own} = with_own_row()
 
         session
-        |> within("#__SLUG__-#{own.id}", &(&1 |> fill(changed()) |> click_button("__BUTTON__")))
+        |> within("#__SLUG__-#{own.id}", &(&1 |> fill(changed()) |> submit_form()))
         |> refute_has("[data-generated=errors]")
 
         assert has?(Ash.get!(Entity, own.id), changed())
@@ -98,7 +100,7 @@ defmodule AxonnKit.OperationTest do
           {session, own} = with_own_row()
 
           session
-          |> within("#__SLUG__-#{own.id}", &(&1 |> fill(Map.put(changed(), input, "")) |> click_button("__BUTTON__")))
+          |> within("#__SLUG__-#{own.id}", &(&1 |> fill(Map.put(changed(), input, "")) |> submit_form()))
           |> assert_path(@page)
           |> assert_has("[data-generated=errors]")
 
@@ -123,7 +125,7 @@ defmodule AxonnKit.OperationTest do
       test "submitted, it removes the visitor's row" do
         {session, own} = with_own_row()
 
-        within(session, "#__SLUG__-#{own.id}", &click_button(&1, "__BUTTON__"))
+        within(session, "#__SLUG__-#{own.id}", &submit_form/1)
 
         assert {:error, _gone} = Ash.get(Entity, own.id)
       end
@@ -155,6 +157,8 @@ defmodule AxonnKit.OperationTest do
     ~S'''
 
       defp visitor(session), do: Plug.Conn.get_session(session.conn, :visitor_id)
+
+      defp submit_form(session), do: click_button(session, "button", "")
     '''
   end
 
@@ -229,7 +233,7 @@ defmodule AxonnKit.OperationTest do
         session.conn
         |> Phoenix.ConnTest.recycle()
         |> Plug.Conn.put_private(:plug_skip_csrf_protection, true)
-        |> Phoenix.ConnTest.dispatch(__WEB__.Endpoint, :post, "/actions/__SLUG__", Map.put(params, "_page", "__PAGESLUG__"))
+        |> Phoenix.ConnTest.dispatch(__WEB__.Endpoint, :post, "__ACTION__", Map.put(params, "_page", "__PAGESLUG__"))
       end
     '''
   end

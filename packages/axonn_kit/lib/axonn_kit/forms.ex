@@ -81,7 +81,9 @@ defmodule AxonnKit.Forms do
   end
 
   defp submit(:app, operation), do: ~s(phx-submit="#{operation.slug}")
-  defp submit(:site, operation), do: ~s(method="post" action="/actions/#{operation.slug}")
+
+  defp submit(:site, operation),
+    do: ~s(method="post" action="#{AxonnKit.Naming.operation_path(operation.slug)}")
 
   defp hidden(:app), do: ""
 
