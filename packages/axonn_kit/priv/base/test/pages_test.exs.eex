@@ -1,0 +1,15 @@
+defmodule <%= @web %>.PagesTest do
+  use ExUnit.Case, async: false
+
+  import PhoenixTest
+
+  @paths <%= @paths %>
+
+  test "every page of the design is served at its own address" do
+    for path <- @paths do
+      Phoenix.ConnTest.build_conn()
+      |> visit(path)
+      |> assert_path(path)
+    end
+  end
+end

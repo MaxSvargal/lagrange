@@ -121,13 +121,14 @@ defmodule AxonnKit.Naming do
   @doc "The path a site-base form posts an operation to."
   def operation_path(slug), do: "/actions/" <> to_string(slug)
 
-  @doc "The base a plan's `render` builds: `live` is `:app`, `controller` is `:site`."
+  @doc "The base a plan's `render` builds: `live` is `:app`, `plain` is `:site`."
   def base("live"), do: :app
+  def base("plain"), do: :site
   def base("controller"), do: :site
   def base(_static), do: :blank
 
   @doc "The `render` a base is recorded as in a plan."
   def render(:app), do: "live"
-  def render(:site), do: "controller"
+  def render(:site), do: "plain"
   def render(_blank), do: "static"
 end

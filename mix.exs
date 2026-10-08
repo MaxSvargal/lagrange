@@ -113,8 +113,8 @@ defmodule Axonn.Umbrella.MixProject do
         &scoped(&1, "design.lint"),
         # Comments state what is true now; history lives in git and archives.
         &scoped(&1, "lint.comments"),
-        # A blueprint comment states a rule for the generated app, never the platform.
-        &scoped(&1, "lint.blueprint_comments"),
+        # A base-template comment states a rule for the generated app, never the platform.
+        &scoped(&1, "lint.template_comments"),
         # studio/FR-189: a reworded msgid must be re-extracted.
         &scoped(&1, "gettext"),
         # The editor engine's own `node --test` suite.
@@ -133,7 +133,7 @@ defmodule Axonn.Umbrella.MixProject do
         "design.vendor_tailwind --check",
         "design.lint",
         "lint.comments",
-        "lint.blueprint_comments",
+        "lint.template_comments",
         &check_gettext_extracted/1,
         &canvas_editor_tests/1,
         "openspec.ash.sync --check",
