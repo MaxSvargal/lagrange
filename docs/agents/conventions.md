@@ -172,8 +172,8 @@ enforced by `pawl run`, not by this file.
   one or more pages, and its digest is derived from them. `design-gallery`
   says every page of a template is previewed from the gallery origin only,
   never inline on Studio's or the admin's, because a captured page runs its
-  scripts. A blueprint listing overlays the compiled catalog and never edits a
-  blueprint.
+  scripts. An item listing overlays the compiled item catalog and never edits
+  an item: `Axonn.Design.Items` answers what a run may be given.
 
   `deployment` is domain-less too: what a production install is
   and the steps it runs from the release. It is prose-primary for the same reason.
