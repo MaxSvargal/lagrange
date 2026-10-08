@@ -1,0 +1,55 @@
+secrets:
+  - name: STRIPE_SECRET_KEY
+    needed_for: >
+      Taking payment at checkout. Until the project sets its own, the
+      platform's Stripe test key is used and the checkout says no real
+      payment is taken. Without any key the application keeps the shopper's
+      order and the checkout says payments are not set up yet.
+    works_without: true
+    default: STRIPE_SECRET_KEY
+    pattern: '\b(?:sk|rk)_(?:test|live|prod)_(?=[A-Za-z]*[0-9])[A-Za-z0-9]{20,255}\b'
+  - name: STRIPE_WEBHOOK_SECRET
+    needed_for: >
+      Confirming a payment Stripe reports after the shopper has closed the
+      tab. The platform sets it when it registers the application's webhook;
+      until then the return page confirms orders.
+    works_without: true
+    pattern: '\bwhsec_[A-Za-z0-9+/=]{24,}'
+  - name: YOOKASSA_SHOP_ID
+    needed_for: >
+      Taking payment in rubles through YooKassa: the shop's id from the
+      YooKassa account. Without it and the secret key, checkout offers the
+      other providers.
+    works_without: true
+  - name: YOOKASSA_SECRET_KEY
+    needed_for: >
+      Taking payment through YooKassa. A test_ key takes no real payment and
+      the checkout says so.
+    works_without: true
+    pattern: '\b(?:test|live)_[A-Za-z0-9_-]{20,}\b'
+settings:
+  - name: YOOKASSA_VAT_CODE
+    describes: >
+      The VAT code (1 to 12) on the receipts YooKassa sends buyers. Set, the
+      checkout asks for the buyer's email; unset, no receipt is sent.
+  - name: PAYMENT_PROVIDERS
+    describes: >
+      Which providers the checkout offers and in what order, as a comma list
+      of stripe and yookassa. Unset, every configured one is offered.
+  - name: PAYMENTS_FAKE
+    describes: >
+      true lets the deployed application take test payments on its own page
+      while no provider is configured. Development always can.
+hosts:
+  - host: api.stripe.com
+    port: 443
+  - host: api.yookassa.ru
+    port: 443
+webhooks:
+  - path: /webhooks/stripe
+    secret: STRIPE_WEBHOOK_SECRET
+next_steps:
+  - id: payments_live
+    say: "Connect Stripe in settings to take real payments."
+  - id: payments_yookassa
+    say: "Add your YooKassa shop id and secret key in settings to take payments in rubles."

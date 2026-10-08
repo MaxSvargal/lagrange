@@ -1,0 +1,44 @@
+defmodule <%= @web %> do
+  @moduledoc """
+  What a controller<%= if @live? do %>, a LiveView<% end %> and a template in this application are.
+  """
+
+  def controller do
+    quote do
+      use Phoenix.Controller, formats: [:html], layouts: [html: <%= @web %>.Layouts]
+
+      import Plug.Conn
+      unquote(verified_routes())
+    end
+  end
+<%= if @live? do %>
+  def live_view do
+    quote do
+      use Phoenix.LiveView
+
+      unquote(verified_routes())
+    end
+  end
+<% end %>
+  def html do
+    quote do
+      use Phoenix.Component
+
+      import Phoenix.Controller, only: [get_csrf_token: 0]
+      unquote(verified_routes())
+    end
+  end
+
+  def verified_routes do
+    quote do
+      use Phoenix.VerifiedRoutes,
+        endpoint: <%= @web %>.Endpoint,
+        router: <%= @web %>.Router,
+        statics: ~w(assets)
+    end
+  end
+
+  defmacro __using__(which) when is_atom(which) do
+    apply(__MODULE__, which, [])
+  end
+end

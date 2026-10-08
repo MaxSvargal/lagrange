@@ -96,3 +96,41 @@ Provider API keys and webhook secrets SHALL be read from the environment at runt
 
 - **WHEN** the platform starts with no provider configured
 - **THEN** it serves normally, no usage is reported, and studio settings says billing is not available
+
+### Requirement: `billing/FR-008` — the price list is four named plans with a price, an allowance and features
+
+The platform SHALL sell four plans, named in one place and in this order:
+Free, Pro, Business and Enterprise. Every list of plans the platform shows or
+validates SHALL be that list.
+
+Seeding the price list SHALL write each of the four plans with its monthly
+price, its allowance and its features. Enterprise SHALL carry no list price;
+it is sold by contact. The allowance SHALL be stated in credits, and a credit
+SHALL be a fixed number of metered tokens, so the allowance a person reads
+and the tokens the meter counts are the same quantity. Provider references
+SHALL be left for the operator to fill, and a value the operator filled
+SHALL survive a later seed that leaves it empty.
+
+#### Scenario: seeding twice leaves the four plans once {#billing/FR-008/S1}
+
+- **WHEN** the price list is seeded twice
+- **THEN** there is one row for each of Free, Pro, Business and Enterprise
+- **AND** each carries the seed file's price, allowance and features
+
+#### Scenario: Enterprise has no list price {#billing/FR-008/S2}
+
+- **WHEN** the price list is seeded
+- **THEN** Free costs nothing, Pro and Business carry a monthly price
+- **AND** Enterprise carries none
+
+### Requirement: `billing/FR-009` — a free tenant is offered the paid plans with their price, and Enterprise by contact
+
+The organization settings page SHALL show a free tenant every paid plan of
+the price list in order, each with its monthly price and its allowance in
+credits. Enterprise SHALL be offered as "contact us", not as a checkout.
+
+#### Scenario: the settings page lists the plans {#billing/FR-009/S1}
+
+- **WHEN** an owner of a free tenant opens the organization settings
+- **THEN** Pro and Business are offered with their monthly price and credits
+- **AND** Enterprise is offered as "contact us"

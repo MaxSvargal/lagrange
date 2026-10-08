@@ -223,3 +223,444 @@ Creating, disabling and re-enabling an operator, and ensuring the house tenant, 
 
 - **WHEN** the release's operator-create command is run against a migrated database
 - **THEN** an operator exists for that email and an enrollment link is printed
+
+### Requirement: `deployment/FR-006` — the host's capabilities are read from the running kernel, never assumed by the installer
+
+Provisioning MUST verify each kernel facility it arranged by probing for it
+afterwards, and MUST refuse to report a provisioned host when a probe fails.
+Re-running MUST change nothing.
+
+The facilities are cgroup v2 delegation, unprivileged user namespaces, and a
+lingering session for `systemd-run --user`. `ExSandbox.Mechanism.Beam` asks the
+kernel for all three and refuses to run rather than confining partially — which
+means a half-provisioned host produces a platform that starts, serves Studio,
+accepts a build, and refuses every sandbox. The installer is the only component
+positioned to catch that, because it is the only one that knows what it just
+tried to do.
+
+⚠️ **A configuration file saying a facility is enabled is not a probe.** CI
+already carries the shape of this bug: `.github/workflows/ci.yml` runs
+`sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0` because the
+runner image sets it the other way, and a `sysctl.d` drop-in that is written but
+never reloaded produces a file that reads correct and a kernel that is not.
+
+#### Scenario: a host that cannot confine is not a provisioned host {#deployment/FR-006/S1}
+
+- **WHEN** provisioning completes on a host where any of cgroup v2 delegation,
+  unprivileged user namespaces, or the lingering user session is unavailable
+- **THEN** it reports failure naming the facility
+- **AND** it MUST NOT leave the platform's serving unit enabled
+
+#### Scenario: provisioning twice leaves the same host {#deployment/FR-006/S2}
+
+- **WHEN** the provisioning run is executed a second time against a host it
+  already provisioned
+- **THEN** it makes no change and reports success
+
+---
+
+### Requirement: `deployment/FR-007` — what differs between the build and the run is resolved at run time
+
+No credential and no host-dependent setting may be compiled into a release.
+Anything whose correct value depends on *where the artifact runs* MUST be read
+in `config/runtime.exs`, and a required one MUST make the node refuse to boot
+when absent rather than fall back to a default.
+
+Evidence: [2026-10-08-stand-up-the-production-host](../../changes/archive/2026-10-08-stand-up-the-production-host/specs/deployment/spec.md).
+
+| Key | Site | Baked value |
+|---|---|---|
+| `config :axonn, :sandbox_database` | `config/config.exs:133` | `username: "axonn_provisioner"`, `password: "provisioner"` |
+| `AXONN_SANDBOX_MECHANISMS` | `config/config.exs:197` | whatever the build shell held |
+
+⚠️ The second is the one that hides. An unset mechanism registry is `%{}`, and
+a platform with an empty registry refuses every sandbox — which is
+`ex_sandbox`'s designed behaviour, correct on a host that genuinely cannot
+confine, and indistinguishable from a host that can. A node built in the wrong
+shell is inert in a way that reads as a kernel problem.
+
+The first is not subtle, only quiet: a literal password in a compiled artifact
+is the same password on every host that runs it.
+
+#### Scenario: the release carries no credential literal {#deployment/FR-007/S1}
+
+- **WHEN** a built release's compiled configuration is inspected
+- **THEN** no PostgreSQL password appears in it
+
+#### Scenario: a missing required credential stops the boot {#deployment/FR-007/S2}
+
+- **WHEN** the node starts in production with the sandbox provisioner's password
+  absent from the environment
+- **THEN** it refuses to boot and names the variable
+- **AND** it MUST NOT start with a default
+
+#### Scenario: the mechanism registry is a fact about the host, not the build {#deployment/FR-007/S3}
+
+- **WHEN** a release built with no mechanism named is started on a host whose
+  environment names one
+- **THEN** the registry holds that mechanism
+
+---
+
+### Requirement: `deployment/FR-008` — a sandbox reaches its database without a network path to the host
+
+A sandbox MUST be able to connect to its own database, and MUST NOT acquire a
+network route to any address belonging to the host in order to do it. On a
+single-box deployment the connection is a unix socket bind-mounted into the
+sandbox.
+
+⚠️ **The allowlist is not an option here, and this is the reasoning rather than
+a preference.** `ExSandbox.Egress.HostAliases` discovers, from the running
+kernel, every address that *is* this host, and classifies a match as
+`:host_alias` — which beats `:rfc1918_private` precisely so that "it is a
+private address" cannot be the argument for reaching it. pgbouncer co-located on
+this box is therefore refused by construction, and the only way to allowlist it
+is to widen `HostAliases` — removing the check that stops a sandbox dialing the
+platform's own listeners in order to let it dial one of them.
+
+The socket is also the seam the architecture already names.
+`Axonn.Sandbox.DataStore`'s moduledoc records that the sandbox database server
+"is a separate server in the deployment model, and it is only *coincidentally*
+the same host today." When the tenant cluster moves to its own host, the
+coincidence ends and pgbouncer becomes an ordinary allowlist entry — with no
+change to `HostAliases` needed, because none was made.
+
+#### Scenario: a sandbox reads and writes its own database {#deployment/FR-008/S1}
+
+- **WHEN** tenant code in a provisioned sandbox connects to its database and
+  writes a row
+- **THEN** the write succeeds
+
+#### Scenario: no host address became reachable to make that work {#deployment/FR-008/S2}
+
+- **WHEN** tenant code in that same sandbox attempts a TCP connection to any
+  address `HostAliases` reports for this host, on the database port or any other
+- **THEN** the attempt is refused
+- **AND** the refusal names `:host_alias`
+
+---
+
+### Requirement: `deployment/FR-009` — a sandbox reaches the internet, and only through the allowlist
+
+Tenant code MUST be able to reach external services, and every egress decision
+MUST be made by `ExSandbox.Egress.Policy` against a per-sandbox identity. A
+lookup that finds no entry MUST deny.
+
+The identity is the source /30 of the sandbox's network namespace, read with
+`:inet.peername/1`. `Policy`'s own documentation states what that buys: "there
+is no token to steal, no header to spoof, and no name to collide with." The
+requirement here is only that the deployment does not undo it — by granting a
+default route, by running the relay outside the namespace, or by configuring a
+fallback that makes a miss into a permit.
+
+#### Scenario: an allowed destination is reachable {#deployment/FR-009/S1}
+
+- **WHEN** tenant code in a sandbox requests a destination on that sandbox's
+  allowlist
+- **THEN** the request completes
+
+#### Scenario: a lookup miss denies {#deployment/FR-009/S2}
+
+- **WHEN** tenant code requests a destination with no entry for its /30
+- **THEN** the request is refused
+- **AND** no default route carried it out of the namespace
+
+---
+
+### Requirement: `deployment/FR-010` — the edge does not start before the gate can answer
+
+Caddy MUST NOT accept connections until the endpoint its `ask` directive queries
+is answering. The ordering MUST be enforced by the service manager, not by the
+order an operator types commands.
+
+⚠️ **The failure has no error page.** On-demand TLS asks before it issues, and a
+gate that does not answer means Caddy refuses the hostname *during the TLS
+handshake* — so a visitor gets a failed connection with no HTTP response at all,
+and an operator watching for a 502 sees nothing. `ops/caddy/Caddyfile` records
+this at the `ask` directive; this requirement is what makes the record
+operational.
+
+The gate is `AxonnWeb.InternalEndpoint`, bound to `127.0.0.1:4001` by
+`config/config.exs`, with `AxonnWeb.InternalEndpoint.Guard` refusing to boot on
+a routable address. The bind is the whole of its protection: Caddy has no
+credential to present mid-handshake.
+
+#### Scenario: a restart cannot reorder them {#deployment/FR-010/S1}
+
+- **WHEN** the host is rebooted
+- **THEN** the platform's serving unit is answering the ask endpoint before the
+  edge accepts its first connection
+
+#### Scenario: a platform that will not start does not produce a silent edge {#deployment/FR-010/S2}
+
+- **WHEN** the platform's serving unit fails to start
+- **THEN** the edge does not serve on `:443` with an unanswerable gate
+
+---
+
+### Requirement: `deployment/FR-011` — the edge's configuration API is reachable only from the host's filesystem
+
+Caddy's admin API MUST be bound to a unix socket with restricted ownership, and
+MUST NOT be bound to any TCP address.
+
+The admin API is a full configuration-rewrite capability: whatever can reach it
+can add a route, change an upstream, or issue a certificate for a name it does
+not control. `ops/caddy/Caddyfile:29` already declares
+`admin unix//run/caddy-admin/admin.sock` and
+`docs/explanation/kernel-boundaries.md` argues why. What this requirement adds
+is that the deployment does not undo it — a TCP bind on this host is reachable
+from tenant code, and that is a cross-tenant compromise path rather than a
+hardening preference.
+
+#### Scenario: no TCP listener carries the admin API {#deployment/FR-011/S1}
+
+- **WHEN** the host's listening sockets are enumerated
+- **THEN** no TCP socket serves the Caddy admin API
+
+#### Scenario: tenant code cannot reach it {#deployment/FR-011/S2}
+
+- **WHEN** tenant code in a sandbox attempts to reach the admin API by any route
+- **THEN** the attempt fails
+
+---
+
+### Requirement: `deployment/FR-012` — after the cutover, every listener on the host is accounted for
+
+When the cutover completes, the host MUST serve `:80` and `:443` from Caddy and
+from nothing else, nginx MUST be stopped and removed rather than merely
+disabled, and every remaining listening socket MUST be one this deployment
+placed.
+
+nginx is currently answering on both ports with HTTP 502, so "the site is up" is
+already true and already worthless as a check. A disabled-but-installed nginx is
+a package that returns on the next `apt` operation that pulls it in, competing
+for a port that Caddy holds only while it is running.
+
+#### Scenario: every listening socket is accounted for {#deployment/FR-012/S1}
+
+- **WHEN** the host's listening sockets are enumerated after provisioning
+- **THEN** `:80` and `:443` are held by Caddy
+- **AND** every other listening socket is one this deployment placed, named
+  with the unit that holds it
+- **AND** no web server package other than Caddy is installed
+
+#### Scenario: `axonn.io` serves the platform over TLS it issued {#deployment/FR-012/S2}
+
+- **WHEN** `https://axonn.io/` is requested from outside the host
+- **THEN** the platform responds
+- **AND** the certificate was issued through the on-demand path, not installed
+  by hand
+
+---
+
+### Requirement: `deployment/FR-013` — administrative access is by key, and the account that administers is not the account that serves
+
+The host MUST refuse password authentication and MUST refuse direct `root`
+login over SSH. Administration happens as a named account with `sudo`; the
+platform, the databases and the edge each run as their own unprivileged system
+account with no login shell.
+
+⚠️ **Order is the whole risk in this requirement.** Disabling `PermitRootLogin`
+before a second key-bearing account with working `sudo` exists locks the
+operator out of a host with no console. Provisioning MUST verify the
+replacement path works — as a real authentication, not as a line in a config
+file — before it removes the old one, and MUST leave root login enabled if that
+verification fails.
+
+Password authentication is refused rather than merely discouraged because this
+host publishes a service on the public internet and will be scanned within
+minutes of the reinstall. A key-only host makes the guessing attack a
+non-event, which is also why no log-scanning ban daemon appears in this change:
+it would be parsing logs of failures that cannot succeed.
+
+#### Scenario: a password is not a way in {#deployment/FR-013/S1}
+
+- **WHEN** an SSH connection offers password authentication for any account
+- **THEN** the server refuses it
+- **AND** `root` is refused even with a correct key, unless the change window
+  explicitly re-enabled it
+
+#### Scenario: the serving accounts cannot be logged into {#deployment/FR-013/S2}
+
+- **WHEN** the accounts running the platform, the databases and the edge are
+  inspected
+- **THEN** none has a login shell, a password hash, or an authorized key
+- **AND** none is a member of a group granting `sudo`
+
+---
+
+### Requirement: `deployment/FR-014` — the inbound surface is default-deny, and the egress path is proven after the firewall exists
+
+Every inbound packet to the host MUST be dropped unless it matches a named
+rule, and the named rules MUST be exactly SSH, `:80` and `:443`. The firewall
+MUST be in place *before* the egress graders run, and those graders' passing
+after it is the evidence that it did not break confinement.
+
+⚠️ **This is the ordering that catches the defect, and it is easy to get
+backwards.** `FR-009`'s graders passing on an unfirewalled host say nothing
+about the host that will exist tomorrow. Sandbox egress is a userspace path —
+`pasta` attaches the namespace, the redirect is installed *inside* the
+sandbox's own netns with `nsenter -t <holder> -n nft`, and the relay accepts on
+the host — so a host ruleset and a sandbox ruleset are separate namespaces and
+a host `flush ruleset` does not touch a running sandbox. That separation makes
+the firewall *probably* harmless, which is precisely the kind of claim that has
+to be measured instead of reasoned about.
+
+#### Scenario: nothing unnamed is reachable {#deployment/FR-014/S1}
+
+- **WHEN** the host is port-scanned from outside
+- **THEN** only SSH, `:80` and `:443` answer
+- **AND** the ruleset's input policy is `drop`
+
+#### Scenario: the firewall did not close the sandbox's way out {#deployment/FR-014/S2}
+
+- **WHEN** `FR-009`'s scenarios are run against the host with the firewall
+  loaded
+- **THEN** an allowed destination is still reachable from a sandbox
+- **AND** a lookup miss is still denied
+
+---
+
+### Requirement: `deployment/FR-015` — hardening MUST NOT disable the facilities confinement is built from
+
+The host MUST keep an active LSM, a loaded seccomp filter, `pasta` on `PATH`
+and `/dev/net/tun` present, and MUST permit the unprivileged user namespace
+`bwrap --unshare-user` requires. The evidence is the sentence
+`ExSandbox.Hardening.tier/0` produces, which is recorded into each sandbox's
+own state.
+
+⚠️ **The obvious hardening move and the required one point in opposite
+directions, and both are one sysctl.** Ubuntu 24.04 ships
+`kernel.apparmor_restrict_unprivileged_userns=1`, which blocks
+`bwrap --unshare-user`; `.github/workflows/ci.yml` works around it by setting
+it to `0` on every run, MEASURED as 93 failed tests without it. Setting it to
+`0` host-wide lifts the restriction for every binary on the machine — including
+anything tenant code manages to execute. The narrow form is an AppArmor profile
+granting `userns create` to `bwrap` alone, keeping the restriction on for
+everything else. ⚠️ Disabling AppArmor entirely is the other direction of the
+same mistake: it makes `bwrap` work *and* makes `tier/0` report `no LSM`, so
+every sandbox launched afterwards records that this host enforces less than it
+does — or rather, records the truth, which is the problem.
+
+#### Scenario: the tier a sandbox records names real enforcement {#deployment/FR-015/S1}
+
+- **WHEN** a sandbox is launched on the provisioned host and its recorded state
+  is read
+- **THEN** the tier string names an active LSM, a seccomp mode other than `0`,
+  and the network layer as enforceable
+
+#### Scenario: the namespace permission is not host-wide {#deployment/FR-015/S2}
+
+- **WHEN** an unprivileged process that is not `bwrap` attempts to create a
+  user namespace
+- **THEN** the attempt is refused
+- **AND** `bwrap --unshare-user` still succeeds
+
+---
+
+### Requirement: `deployment/FR-016` — a secret reaches a process without passing through a file anything else can read
+
+Credentials MUST be delivered to the platform, the edge and the databases as
+systemd credentials or as files owned by the consuming account with mode `0600`,
+and MUST NOT appear in a unit file, in a world-readable `EnvironmentFile`, in
+a command line, or in the repository.
+
+The sandbox side of this is already solved and is not restated here:
+`ExSandbox.Hardening.Linux` launches tenant processes under `env -i` with an
+allowlist, and refuses a `granted_env` carrying any of `SECRET`, `PASSWORD`,
+`DATABASE_URL`, `API_KEY`, `TOKEN`, `CREDENTIAL`, `PRIVATE_KEY`,
+`RELEASE_COOKIE` or `ERLANG_COOKIE` as a substring. What this requirement
+covers is the other half — how the value reaches the platform in the first
+place — where nothing in the codebase is positioned to enforce anything.
+
+⚠️ A command line is not private. An inline `VAR=value cmd` lands in `sh`'s
+argv, which is world-readable through `/proc`; this is how an operator's OAuth
+token once reached a transcript, and the same mechanism applies to a database
+password typed into a provisioning run.
+
+#### Scenario: no secret is readable by an account that does not need it {#deployment/FR-016/S1}
+
+- **WHEN** every file the provisioning run placed is enumerated with its mode
+  and owner
+- **THEN** no file containing a credential is readable by any account other than
+  the one whose process consumes it
+
+#### Scenario: the release's cookie is not a constant {#deployment/FR-016/S2}
+
+- **WHEN** the running node's distribution cookie is compared with the one in
+  the built artifact's `releases/COOKIE`
+- **THEN** the running value came from the host, not from the build
+
+---
+
+### Requirement: `deployment/FR-017` — memory pressure kills the build or the sandbox, never the platform
+
+The host MUST have swap, and the kernel's out-of-memory killer MUST be biased
+so that the platform's serving unit is the last thing on the host to be killed.
+A sandbox exceeding its cgroup limit MUST be killed by that limit rather than
+by global pressure.
+
+Evidence: [2026-10-08-stand-up-the-production-host](../../changes/archive/2026-10-08-stand-up-the-production-host/specs/deployment/spec.md).
+
+#### Scenario: the platform outlives the thing that exhausted memory {#deployment/FR-017/S1}
+
+- **WHEN** a process outside the platform's unit allocates until the host is out
+  of memory
+- **THEN** that process is killed
+- **AND** the platform's serving unit is still answering afterwards
+
+#### Scenario: a sandbox hits its own limit first {#deployment/FR-017/S2}
+
+- **WHEN** tenant code in a sandbox allocates beyond the sandbox's memory limit
+- **THEN** it is killed by the cgroup limit
+- **AND** no other process on the host is killed
+
+---
+
+### Requirement: `deployment/FR-018` — security updates install themselves; restarts stay deliberate
+
+The host MUST apply security updates unattended, and MUST NOT reboot or restart
+the platform's serving unit as part of doing so. A pending restart MUST be
+visible to an operator rather than silent.
+
+Both halves matter and they pull against each other. An unpatched
+internet-facing host running tenant code is the larger risk, so the updates are
+not optional; an automatic restart of the platform mid-session is an outage
+nobody scheduled, and an automatic reboot re-runs `FR-010`'s ordering at a time
+nobody chose.
+
+#### Scenario: a security update lands without being asked {#deployment/FR-018/S1}
+
+- **WHEN** a security update is published for a package on the host
+- **THEN** it installs within a day
+- **AND** neither the host nor the platform's serving unit restarted
+
+#### Scenario: the operator can see what is waiting {#deployment/FR-018/S2}
+
+- **WHEN** an update has installed a package requiring a restart to take effect
+- **THEN** the host reports which services are running against deleted
+  binaries, and the reboot flag is readable
+
+---
+
+### Requirement: `deployment/FR-019` — the host's logs survive a reboot and cannot fill its disk
+
+The journal MUST be persistent and MUST be capped, and tenant-writable storage
+MUST NOT be able to consume the space the databases and the journal need.
+
+A host whose logs vanish on reboot cannot answer the one question asked after
+an unexplained restart. A host whose logs fill the disk causes the restart. The
+same is true of tenant scratch space, which is written by code this deployment
+does not control — and which by construction will eventually write until it is
+stopped.
+
+#### Scenario: yesterday's logs are still there {#deployment/FR-019/S1}
+
+- **WHEN** the host is rebooted and the journal is queried for the boot before
+- **THEN** the entries are returned
+
+#### Scenario: a runaway writer cannot take the host down {#deployment/FR-019/S2}
+
+- **WHEN** tenant code writes until its storage is exhausted
+- **THEN** its writes fail
+- **AND** the platform's and the databases' filesystems still have space
