@@ -9,9 +9,10 @@ defmodule AxonnPayments.Providers.Stripe do
 
   @behaviour AxonnPayments.Provider
 
-  alias AxonnPayments.Confirm
   alias AxonnPayments.Money
   alias AxonnPayments.Stripe
+
+  @events ~w(checkout.session.completed checkout.session.async_payment_succeeded)
 
   @impl true
   def id, do: "stripe"
@@ -54,6 +55,10 @@ defmodule AxonnPayments.Providers.Stripe do
     end
   end
 
+  @doc "The webhook event types that name a payment to confirm."
+  @spec events() :: [String.t()]
+  def events, do: @events
+
   @impl true
   def notification(raw_body, headers, _ip) do
     signature = header(headers, "stripe-signature")
@@ -62,7 +67,7 @@ defmodule AxonnPayments.Providers.Stripe do
     case AxonnPayments.Webhook.verify(raw_body, signature, secret) do
       {:ok, %{"type" => type, "data" => %{"object" => %{"id" => id}}}}
       when is_binary(id) ->
-        if type in Confirm.events(), do: {:ok, id}, else: :ignore
+        if type in @events, do: {:ok, id}, else: :ignore
 
       {:ok, _other} ->
         :ignore

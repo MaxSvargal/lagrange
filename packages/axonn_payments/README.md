@@ -1,9 +1,9 @@
 # AxonnPayments
 
-One-off payments through Stripe Checkout. An order counts as paid only once
-Stripe confirms it: by a signed `checkout.session.completed` webhook event or
-by the shopper's return page asking Stripe, whichever comes first. Confirming
-an order already paid changes nothing.
+Orders and subscription charges paid through Stripe or YooKassa. A payment
+counts only once its provider confirms it: a signed notification or the
+shopper's return page names the payment, and the payment fetched from the
+provider decides. Confirming one already paid changes nothing.
 
 ```bash
 mix igniter.install axonn_payments
@@ -11,9 +11,12 @@ mix igniter.install axonn_payments
 
 The library holds what every application shares and a version bump fixes:
 
-- `AxonnPayments.Stripe`: create and retrieve a Checkout Session.
+- `AxonnPayments.Provider` and `AxonnPayments.Providers.*`: Stripe,
+  YooKassa and a fake for tests and previews.
+- `AxonnPayments.Notification`: mark an order paid once its provider says
+  it is.
+- `AxonnPayments.Renewal`: charge a saved method for a subscription period.
 - `AxonnPayments.Webhook`: verify a webhook's signature over its raw body.
-- `AxonnPayments.Confirm`: mark an order paid once Stripe says it is.
 - `AxonnPayments.Fake`: Stripe for the application's tests, without the
   network.
 
