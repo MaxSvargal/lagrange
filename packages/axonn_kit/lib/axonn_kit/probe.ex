@@ -109,11 +109,12 @@ defmodule AxonnKit.Probe do
     {pages, live?} = pages(Module.concat(plan.web, Router))
     operations = operations(plan.web)
     probe = people(%{endpoint: plan.endpoint, live?: live?, pages: pages, accounts: nil}, plan)
+    probe = Map.put(probe, :billing, billing(probe, plan, operations))
 
     findings =
       navigation(probe) ++
         Enum.flat_map(operations, &operation(probe, &1)) ++
-        reads(probe, operations) ++ roles(probe, operations)
+        reads(probe, operations) ++ roles(probe, operations) ++ plans(probe, operations)
 
     Enum.each(findings, &IO.puts(JSON.encode!(&1)))
 
@@ -556,7 +557,15 @@ defmodule AxonnKit.Probe do
   defp form_value(value, _type), do: to_string(value)
 
   defp changed(""), do: ""
-  defp changed(value), do: "Changed " <> value
+  defp changed("true"), do: "true"
+
+  defp changed(value) do
+    case {Integer.parse(value), Date.from_iso8601(value)} do
+      {{number, ""}, _date} -> Integer.to_string(number + 1)
+      {_number, {:ok, date}} -> date |> Date.add(1) |> Date.to_iso8601()
+      _text -> "Changed " <> value
+    end
+  end
 
   defp attribute_type(resource, input) do
     case Ash.Resource.Info.attribute(resource, String.to_atom(input)) do
@@ -818,6 +827,91 @@ defmodule AxonnKit.Probe do
       end
     else
       _none -> nil
+    end
+  rescue
+    _error -> nil
+  end
+
+  # --- plans ---------------------------------------------------------------
+
+  defp billing(%{accounts: %{owner: owner}}, plan, operations) do
+    billing = Module.concat(Macro.camelize(to_string(plan.app)), Billing)
+    subscriptions = Module.concat(billing, Subscriptions)
+    plans = Module.concat(billing, Plans)
+
+    if Code.ensure_loaded?(subscriptions) and Code.ensure_loaded?(plans) and
+         is_binary(subscriptions.subscriber(owner)) do
+      slugs = Enum.map(operations, & &1.slug)
+      widest = Enum.max_by(plans.all(), fn named -> Enum.count(slugs, &plans.grants?(named, &1)) end, fn -> nil end)
+      billing = %{subscriptions: subscriptions, plans: plans, subscriber: subscriptions.subscriber(owner), widest: widest}
+      if widest, do: put_plan(billing, widest)
+      billing
+    end
+  rescue
+    _error -> nil
+  end
+
+  defp billing(_probe, _plan, _operations), do: nil
+
+  defp put_plan(billing, named) do
+    {:ok, subscription} = billing.subscriptions.open(billing.subscriber)
+    now = DateTime.utc_now()
+    ends = DateTime.add(now, 31 * 86_400, :second)
+
+    subscription
+    |> Ash.Changeset.for_update(:advance, %{
+      to: :active,
+      plan: named["name"],
+      anchor_at: now,
+      current_period_start: now,
+      current_period_end: ends,
+      due_at: ends
+    })
+    |> Ash.update!(authorize?: false)
+  end
+
+  defp plans(%{billing: %{plans: plans, widest: widest} = billing} = probe, operations) when is_map(widest) do
+    findings =
+      for operation <- operations,
+          plans.grants?(widest, operation.slug),
+          named = Enum.find(plans.all(), &(not plans.grants?(&1, operation.slug))),
+          finding = outside(probe, billing, operation, named),
+          do: finding
+
+    put_plan(billing, widest)
+    findings
+  end
+
+  defp plans(_probe, _operations), do: []
+
+  defp outside(probe, billing, operation, named) do
+    resource = operation.entity
+    slug = to_string(operation.slug)
+    kind = to_string(operation.kind)
+    put_plan(billing, billing.widest)
+    target = if kind in ["update", "delete"], do: seed_own(probe.accounts.owner, resource, scope(resource))
+    put_plan(billing, named)
+    values = Map.new(seeded(resource, inputs(operation)), fn {name, value} -> {name, changed(value)} end)
+    params = if target, do: Map.put(values, "id", to_string(target.id)), else: values
+    before = count(resource)
+    send_event(probe, Process.get(:visitor), form_page(probe, selector(probe, slug)) || "/", slug, params)
+
+    ran? =
+      case {kind, target && Ash.get(resource, target.id, opts(resource))} do
+        {"create", _none} -> count(resource) > before
+        {"delete", {:ok, _kept}} -> false
+        {"delete", _gone} -> true
+        {"update", {:ok, now}} -> not same?(target, now, inputs(operation))
+        _other -> false
+      end
+
+    if ran? do
+      %{
+        "check" => "plan",
+        "operation" => slug,
+        "plan" => named["name"],
+        "said" => "#{slug} ran on the #{named["name"]} plan, which does not grant it"
+      }
     end
   rescue
     _error -> nil
