@@ -132,6 +132,28 @@ defmodule AxonnPayments.Providers.StripeTest do
     end
   end
 
+  test "a charge the bank holds sends the customer to the page Stripe offers for it" do
+    url = "https://hooks.stripe.com/3d_secure_2/hosted?pi=pi_held"
+
+    intent = %{
+      "id" => "pi_held",
+      "status" => "requires_action",
+      "next_action" => %{"type" => "redirect_to_url", "redirect_to_url" => %{"url" => url}}
+    }
+
+    charge = %{amount: 900, currency: "USD", description: "Pro"}
+
+    for {status, body} <- [
+          {200, intent},
+          {402, %{"error" => %{"code" => "authentication_required", "payment_intent" => intent}}}
+        ] do
+      plug = fn conn -> conn |> Plug.Conn.put_status(status) |> Req.Test.json(body) end
+      Application.put_env(:axonn_payments, :req_options, plug: plug)
+
+      assert Stripe.charge("cus_x/pm_x", charge, "held-#{status}") == {:requires_action, "pi_held", url}
+    end
+  end
+
   test "a payment without saving keeps no card" do
     {:ok, %{ref: ref}} = Stripe.start(@order, "https://shop.test/r", "k")
     Fake.pay(ref)

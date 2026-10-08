@@ -116,7 +116,8 @@ defmodule AxonnPayments.Providers.Stripe do
   @doc """
   Charges the saved card `method`, `"<customer>/<payment method>"`, off-session
   once per `key`. A card the bank wants the customer to confirm answers
-  `:requires_action`; a refused one is declined with Stripe's reason.
+  `:requires_action`, with the page Stripe offers for it or `nil`; a
+  refused one is declined with Stripe's reason.
   """
   @impl true
   def charge(method, %{amount: amount, currency: currency} = charge, key) do
@@ -124,7 +125,7 @@ defmodule AxonnPayments.Providers.Stripe do
          {:ok, intent} <-
            Stripe.charge_intent(customer, card, amount, currency, Map.get(charge, :reference), key) do
       case intent do
-        %{"id" => id, "status" => "requires_action"} -> {:requires_action, id, nil}
+        %{"id" => id, "status" => "requires_action"} -> {:requires_action, id, action_url(intent)}
         %{"status" => "requires_payment_method"} -> {:declined, declined(intent)}
         %{"id" => id} -> {:ok, id}
       end
@@ -133,7 +134,7 @@ defmodule AxonnPayments.Providers.Stripe do
         {:declined, "unknown payment method"}
 
       {:error, {:stripe, 402, %{"error" => %{"code" => "authentication_required"} = error}}} ->
-        {:requires_action, get_in(error, ["payment_intent", "id"]), nil}
+        {:requires_action, get_in(error, ["payment_intent", "id"]), action_url(error["payment_intent"])}
 
       {:error, {:stripe, 400, %{"error" => %{"code" => "resource_missing"}}}} ->
         {:declined, "resource_missing"}
@@ -145,6 +146,9 @@ defmodule AxonnPayments.Providers.Stripe do
         {:error, reason}
     end
   end
+
+  defp action_url(%{"next_action" => %{"redirect_to_url" => %{"url" => url}}}) when is_binary(url), do: url
+  defp action_url(_intent), do: nil
 
   defp declined(intent),
     do: get_in(intent, ["last_payment_error", "decline_code"]) || "card_declined"
