@@ -4,13 +4,14 @@ defmodule AxonnKit.Plan do
   application is built from, merged by key (`design/FR-329`). An entity's
   `scope` is `public`, `visitor` (the default), `account` or `organization`
   (`design/FR-336`, `design/FR-337`); `roles` maps a role to `"*"` or the
-  operation slugs it may run (`design/FR-338`).
+  operation slugs it may run (`design/FR-338`); `plans` are what the
+  application sells, each granting operations and limits (`design/FR-339`).
   """
 
   @path ".axonn/plan.json"
   @keys %{entities: "name", pages: "path", operations: "slug"}
-  @order ~w(version render entities pages operations roles items skipped)
-  @first ~w(name slug path item entity kind table type source)
+  @order ~w(version render entities pages operations roles plans items skipped)
+  @first ~w(name slug path item entity kind table type source title price currency interval)
 
   defstruct version: 1,
             render: "static",
@@ -18,6 +19,7 @@ defmodule AxonnKit.Plan do
             pages: [],
             operations: [],
             roles: %{},
+            plans: [],
             items: [],
             skipped: []
 
@@ -29,6 +31,7 @@ defmodule AxonnKit.Plan do
           pages: [entry()],
           operations: [entry()],
           roles: %{String.t() => String.t() | [String.t()]},
+          plans: [entry()],
           items: [String.t()],
           skipped: [entry()]
         }
@@ -47,6 +50,7 @@ defmodule AxonnKit.Plan do
       pages: Map.get(map, "pages", []),
       operations: Map.get(map, "operations", []),
       roles: Map.get(map, "roles") || %{},
+      plans: Map.get(map, "plans") || [],
       items: Map.get(map, "items", []),
       skipped: Map.get(map, "skipped", [])
     }
@@ -82,6 +86,7 @@ defmodule AxonnKit.Plan do
       merged
       |> Map.put(:items, Enum.uniq(derived.items ++ recorded.items))
       |> Map.put(:roles, Map.merge(derived.roles, recorded.roles))
+      |> Map.put(:plans, upsert(derived.plans, recorded.plans, "name"))
     )
   end
 
@@ -128,7 +133,13 @@ defmodule AxonnKit.Plan do
     %{
       plan
       | items: Enum.uniq(plan.items ++ Map.get(patch, "items", [])),
-        roles: Map.merge(plan.roles, Map.get(patch, "roles") || %{})
+        roles: Map.merge(plan.roles, Map.get(patch, "roles") || %{}),
+        plans:
+          upsert(
+            plan.plans,
+            patch |> Map.get("plans", []) |> Enum.map(&Map.put(&1, "source", "agent")),
+            "name"
+          )
     }
   end
 
@@ -143,7 +154,7 @@ defmodule AxonnKit.Plan do
 
   @doc "Whether people sign in to the application `plan` builds."
   def accounts?(%__MODULE__{} = plan) do
-    organizations?(plan) or "accounts" in plan.items or
+    organizations?(plan) or "accounts" in plan.items or subscriptions?(plan) or
       Enum.any?(plan.entities, &(scope(&1) == "account" or &1["follows"] == "account"))
   end
 
@@ -169,7 +180,13 @@ defmodule AxonnKit.Plan do
     end)
   end
 
-  @doc "The plan with the items its scopes need."
+  @doc "Whether the application `plan` builds sells subscriptions."
+  def subscriptions?(%__MODULE__{} = plan), do: plan.plans != [] or "subscriptions" in plan.items
+
+  @doc """
+  The plan with the items its scopes and plans need: what it sells is
+  subscribed to by an organization or, without organizations, an account.
+  """
   def with_items(%__MODULE__{} = plan) do
     needed =
       cond do
@@ -178,7 +195,8 @@ defmodule AxonnKit.Plan do
         true -> []
       end
 
-    %{plan | items: Enum.uniq(plan.items ++ needed)}
+    sold = if subscriptions?(plan), do: ["subscriptions"], else: []
+    %{plan | items: Enum.uniq(plan.items ++ needed ++ sold)}
   end
 
   defp upsert(entries, [], _key), do: entries

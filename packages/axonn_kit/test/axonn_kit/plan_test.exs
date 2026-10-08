@@ -72,4 +72,41 @@ defmodule AxonnKit.PlanTest do
     plan = Plan.patch(Plan.new(%{"roles" => %{"a" => "*"}}), %{"roles" => %{"b" => ["x"]}})
     assert plan.roles == %{"a" => "*", "b" => ["x"]}
   end
+
+  @plans [
+    %{"name" => "free", "grants" => ["create_deal"], "limits" => %{"members" => 3, "Deal" => 10}},
+    %{
+      "name" => "pro",
+      "price" => 2900,
+      "currency" => "USD",
+      "interval" => "month",
+      "per" => "member",
+      "trial_days" => 14,
+      "grants" => "*",
+      "limits" => %{"members" => 50}
+    }
+  ]
+
+  test "plans survive encoding and bring in subscriptions and accounts" do
+    plan = Plan.new(%{"plans" => @plans})
+    decoded = plan |> Plan.encode() |> Plan.decode!()
+
+    assert decoded.plans == @plans
+    assert Plan.subscriptions?(decoded)
+    assert Plan.accounts?(decoded)
+    assert Plan.with_items(decoded).items == ["accounts", "subscriptions"]
+
+    teams = %{decoded | entities: [%{"name" => "Deal", "scope" => "organization"}]}
+    assert Plan.with_items(teams).items == ["accounts", "organizations", "subscriptions"]
+  end
+
+  test "recorded plans outlive a design that names none, and a patch replaces one by name" do
+    recorded = Plan.new(%{"plans" => @plans})
+    merged = Plan.merge(recorded, Plan.new(%{}))
+    assert merged.plans == @plans
+
+    patched = Plan.patch(merged, %{"plans" => [%{"name" => "pro", "price" => 3900}]})
+    assert [%{"name" => "free"}, %{"name" => "pro", "price" => 3900, "source" => "agent"}] = patched.plans
+    refute Plan.subscriptions?(Plan.new(%{}))
+  end
 end
