@@ -7,15 +7,20 @@ secrets:
       order and the checkout says payments are not set up yet.
     works_without: true
     default: STRIPE_SECRET_KEY
+    pattern: '\b(?:sk|rk)_(?:test|live|prod)_(?=[A-Za-z]*[0-9])[A-Za-z0-9]{20,255}\b'
   - name: STRIPE_WEBHOOK_SECRET
     needed_for: >
       Confirming a payment Stripe reports after the shopper has closed the
       tab. The platform sets it when it registers the application's webhook;
       until then the return page confirms orders.
     works_without: true
+    pattern: '\bwhsec_[A-Za-z0-9+/=]{24,}'
 hosts:
   - host: api.stripe.com
     port: 443
+webhooks:
+  - path: /webhooks/stripe
+    secret: STRIPE_WEBHOOK_SECRET
 next_steps:
   - id: payments_live
     say: "Connect Stripe in settings to take real payments."
