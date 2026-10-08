@@ -32,7 +32,9 @@ defmodule AxonnKit.Build do
       resource: Module.concat([Naming.module(app, entry["entity"])]),
       table: entity["table"] || Naming.table(entry["entity"]),
       inputs: if(entry["kind"] == "delete", do: [], else: entry["inputs"] || []),
-      page: entry["page"] || "/"
+      page: entry["page"] || "/",
+      scope: AxonnKit.Plan.scope(entity),
+      follows: entity["follows"]
     }
   end
 
@@ -49,13 +51,25 @@ defmodule AxonnKit.Build do
     dir = "lib/#{app}_web"
 
     %{
-      "#{dir}/operations.ex" => AxonnKit.Operations.source(names.web, operations),
-      "#{dir}/page_data.ex" =>
-        AxonnKit.PageData.source(names.web, names.domain, plan.entities, plan.operations),
+      "#{dir}/operations.ex" => operations_source(names, plan, operations),
+      "#{dir}/page_data.ex" => page_data_source(names, plan),
       AxonnKit.Samples.path() => AxonnKit.Samples.source(names.web)
     }
     |> Map.merge(Map.new(operations, &form(dir, names, base, &1)))
     |> Map.merge(Map.new(operations, &test(app, names, base, &1)))
+  end
+
+  defp operations_source(names, plan, operations) do
+    if AxonnKit.Plan.accounts?(plan),
+      do: AxonnKit.Operations.Scoped.source(names.web, operations),
+      else: AxonnKit.Operations.source(names.web, operations)
+  end
+
+  defp page_data_source(names, plan) do
+    if AxonnKit.Plan.accounts?(plan),
+      do:
+        AxonnKit.PageData.source(names.web, names.domain, plan.entities, plan.operations, :accounts),
+      else: AxonnKit.PageData.source(names.web, names.domain, plan.entities, plan.operations)
   end
 
   @doc "Where an operation's form component goes."
@@ -66,6 +80,11 @@ defmodule AxonnKit.Build do
 
   defp form(dir, names, base, operation) do
     {"#{dir}/forms/#{operation.slug}.ex", AxonnKit.Forms.component(names.web, base, operation)}
+  end
+
+  defp test(app, names, _base, %{scope: scope} = operation)
+       when scope in ["account", "organization"] do
+    {test_path(app, operation.slug), AxonnKit.OperationTest.Scoped.source(names, operation)}
   end
 
   defp test(app, names, base, operation) do

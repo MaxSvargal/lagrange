@@ -1,0 +1,94 @@
+defmodule AxonnKit.AccountsTest do
+  use ExUnit.Case, async: true
+
+  alias AxonnKit.{Accounts, Plan}
+
+  @fields [%{"name" => "title", "type" => "string", "required" => true}]
+
+  @base %{
+    "mix.exs" => ~s|  defp deps do\n    [\n      {:ash_phoenix, "~> 2.3"},\n      {:ash_postgres, "~> 2.6"}\n    ]\n  end\n|,
+    ".formatter.exs" => "[import_deps: [:phoenix, :ash, :ash_postgres]]\n",
+    "config/config.exs" => "config :tasks, ash_domains: [Tasks.Content]\n",
+    "config/test.exs" => "import Config\n",
+    "lib/tasks/application.ex" => "    children = [\n      Tasks.Repo,\n      TasksWeb.Endpoint\n    ]\n",
+    "lib/tasks_web.ex" => "  def live_view do\n    quote do\n      use Phoenix.LiveView\n    end\n  end\n",
+    "lib/tasks_web/router.ex" => """
+      pipeline :browser do
+        plug :visitor
+      end
+
+      scope "/", TasksWeb do
+        pipe_through :browser
+        live "/", HomeLive
+      end
+
+      defp visitor(conn, _opts) do
+        conn
+      end
+    """,
+    "lib/tasks_web/live.ex" => """
+        visitor = session["visitor_id"]
+        socket |> assign(visitor_id: visitor) |> assign(PageData.load(page, visitor))
+        Operations.run(operation, params, socket.assigns.visitor_id)
+    """,
+    "AGENTS.md" => "# tasks\n\n## Adding an entity\n",
+    "lib/tasks_web/components/layouts/app.html.heex" => "{@inner_content}\n",
+    "lib/tasks_web/components/design/home.html.heex" =>
+      ~s|<form id="delete_deal" phx-submit="delete_deal"><button>Delete</button></form>\n|,
+    "priv/repo/seeds/design.exs" =>
+      "\n_deal_seeds =\n  case Ash.read!(Tasks.Content.Deal) do\n    [] -> :seed\n  end\n\n:done\n"
+  }
+
+  defp plan(items, scope) do
+    Plan.new(%{
+      "items" => items,
+      "entities" => [%{"name" => "Deal", "scope" => scope, "fields" => @fields}],
+      "operations" => [%{"slug" => "delete_deal", "entity" => "Deal", "kind" => "delete"}]
+    })
+  end
+
+  test "a plan without accounts leaves the files as they are" do
+    assert Accounts.wire(@base, "tasks", plan([], "visitor")) == @base
+  end
+
+  test "accounts add people, their pages and the edits that serve them, once" do
+    files = Accounts.wire(@base, "tasks", plan(["accounts"], "account"))
+
+    assert files["mix.exs"] =~ ~s|{:ash_authentication, "~> 4.15"}|
+    assert files["config/config.exs"] =~ "ash_domains: [Tasks.Content, Tasks.Accounts]"
+    assert files["lib/tasks/application.ex"] =~ "{AshAuthentication.Supervisor, otp_app: :tasks}"
+    assert files["lib/tasks_web/router.ex"] =~ ~s|post "/sign-in", AuthController, :sign_in|
+    assert files["lib/tasks_web/router.ex"] =~ "plug :who"
+    assert files["lib/tasks_web/live.ex"] =~ "PageData.load(page, who)"
+    assert files["lib/tasks_web.ex"] =~ "use Phoenix.LiveView, layout: {TasksWeb.Layouts, :app}"
+    assert files["lib/tasks_web/components/layouts/app.html.heex"] =~ ~s|data-generated="account"|
+    assert files["lib/tasks/accounts/user.ex"] =~ "defmodule Tasks.Accounts.User"
+    refute files["priv/repo/seeds/design.exs"] =~ "Tasks.Content.Deal"
+    refute Map.has_key?(files, "lib/tasks/accounts/organization.ex")
+    assert files["AGENTS.md"] =~ "## Accounts"
+    assert files["AGENTS.md"] =~ "actor: who.user"
+    refute files["AGENTS.md"] =~ "## Organizations"
+
+    assert Accounts.wire(files, "tasks", plan(["accounts"], "account")) == files
+  end
+
+  test "organizations hide a form from a role the matrix refuses it to" do
+    files = Accounts.wire(@base, "tasks", plan(["accounts", "organizations"], "organization"))
+
+    assert files["lib/tasks_web/components/design/home.html.heex"] =~
+             ~s|:if={Tasks.Accounts.Roles.allowed?(@who, :delete_deal)} phx-submit="delete_deal"|
+
+    assert files["lib/tasks/accounts/roles.ex"] =~ "defmodule Tasks.Accounts.Roles"
+    assert files["lib/tasks/accounts.ex"] =~ "resource Tasks.Accounts.Membership"
+    assert files["AGENTS.md"] =~ "tenant: who.organization_id"
+    assert Accounts.wire(files, "tasks", plan(["accounts", "organizations"], "organization")) == files
+  end
+
+  test "every module accounts and organizations add is Elixir that parses" do
+    files = Accounts.wire(@base, "tasks", plan(["accounts", "organizations"], "organization"))
+
+    for {path, source} <- files, String.ends_with?(path, ".ex"), Map.get(@base, path) != source do
+      assert {:ok, _ast} = Code.string_to_quoted(source), path
+    end
+  end
+end

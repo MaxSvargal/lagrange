@@ -1,12 +1,15 @@
 defmodule AxonnKit.Plan do
   @moduledoc """
-  `.axonn/plan.json`: the entities, pages, operations and items an
-  application is built from, merged by key (`design/FR-329`).
+  `.axonn/plan.json`: the entities, pages, operations, roles and items an
+  application is built from, merged by key (`design/FR-329`). An entity's
+  `scope` is `public`, `visitor` (the default), `account` or `organization`
+  (`design/FR-336`, `design/FR-337`); `roles` maps a role to `"*"` or the
+  operation slugs it may run (`design/FR-338`).
   """
 
   @path ".axonn/plan.json"
   @keys %{entities: "name", pages: "path", operations: "slug"}
-  @order ~w(version render entities pages operations items skipped)
+  @order ~w(version render entities pages operations roles items skipped)
   @first ~w(name slug path item entity kind table type source)
 
   defstruct version: 1,
@@ -14,6 +17,7 @@ defmodule AxonnKit.Plan do
             entities: [],
             pages: [],
             operations: [],
+            roles: %{},
             items: [],
             skipped: []
 
@@ -24,6 +28,7 @@ defmodule AxonnKit.Plan do
           entities: [entry()],
           pages: [entry()],
           operations: [entry()],
+          roles: %{String.t() => String.t() | [String.t()]},
           items: [String.t()],
           skipped: [entry()]
         }
@@ -41,6 +46,7 @@ defmodule AxonnKit.Plan do
       entities: Map.get(map, "entities", []),
       pages: Map.get(map, "pages", []),
       operations: Map.get(map, "operations", []),
+      roles: Map.get(map, "roles") || %{},
       items: Map.get(map, "items", []),
       skipped: Map.get(map, "skipped", [])
     }
@@ -71,7 +77,12 @@ defmodule AxonnKit.Plan do
         {field, merge_entries(Map.fetch!(recorded, field), Map.fetch!(derived, field), key)}
       end
 
-    struct(derived, Map.put(merged, :items, Enum.uniq(derived.items ++ recorded.items)))
+    struct(
+      derived,
+      merged
+      |> Map.put(:items, Enum.uniq(derived.items ++ recorded.items))
+      |> Map.put(:roles, Map.merge(derived.roles, recorded.roles))
+    )
   end
 
   defp merge_entries(recorded, derived, key) do
@@ -91,10 +102,14 @@ defmodule AxonnKit.Plan do
     from_design ++ from_agent
   end
 
-  defp keep_table(entry, %{"table" => table}) when is_binary(table),
-    do: Map.put(entry, "table", table)
-
-  defp keep_table(entry, _old), do: entry
+  defp keep_table(entry, old) do
+    Enum.reduce(~w(table scope follows), entry, fn key, entry ->
+      case old do
+        %{^key => value} when is_binary(value) -> Map.put(entry, key, value)
+        _unset -> entry
+      end
+    end)
+  end
 
   @doc "Adds the Planner's entries, each marked `\"source\": \"agent\"`."
   def patch(%__MODULE__{} = plan, patch) when is_map(patch) do
@@ -110,7 +125,60 @@ defmodule AxonnKit.Plan do
         Map.update!(plan, field, &upsert(&1, entries, key))
       end)
 
-    %{plan | items: Enum.uniq(plan.items ++ Map.get(patch, "items", []))}
+    %{
+      plan
+      | items: Enum.uniq(plan.items ++ Map.get(patch, "items", [])),
+        roles: Map.merge(plan.roles, Map.get(patch, "roles") || %{})
+    }
+  end
+
+  @scopes ~w(public visitor account organization)
+
+  @doc "The scopes an entity may have."
+  def scopes, do: @scopes
+
+  @doc "An entity entry's scope, `visitor` when it names none it may have."
+  def scope(%{"scope" => scope}) when scope in @scopes, do: scope
+  def scope(_entity), do: "visitor"
+
+  @doc "Whether people sign in to the application `plan` builds."
+  def accounts?(%__MODULE__{} = plan) do
+    organizations?(plan) or "accounts" in plan.items or
+      Enum.any?(plan.entities, &(scope(&1) == "account" or &1["follows"] == "account"))
+  end
+
+  @doc "Whether people belong to organizations in the application `plan` builds."
+  def organizations?(%__MODULE__{} = plan) do
+    "organizations" in plan.items or Enum.any?(plan.entities, &(scope(&1) == "organization"))
+  end
+
+  @doc """
+  Every role and the operation slugs it may run: the plan's own, over
+  `owner` and `admin` allowed every operation and `member` every one but a
+  delete.
+  """
+  def roles(%__MODULE__{} = plan) do
+    all = Enum.map(plan.operations, & &1["slug"])
+    member = for %{"kind" => kind, "slug" => slug} <- plan.operations, kind != "delete", do: slug
+
+    %{"owner" => "*", "admin" => "*", "member" => member}
+    |> Map.merge(plan.roles)
+    |> Map.new(fn
+      {role, "*"} -> {role, all}
+      {role, slugs} -> {role, Enum.filter(List.wrap(slugs), &(&1 in all))}
+    end)
+  end
+
+  @doc "The plan with the items its scopes need."
+  def with_items(%__MODULE__{} = plan) do
+    needed =
+      cond do
+        organizations?(plan) -> ["accounts", "organizations"]
+        accounts?(plan) -> ["accounts"]
+        true -> []
+      end
+
+    %{plan | items: Enum.uniq(plan.items ++ needed)}
   end
 
   defp upsert(entries, [], _key), do: entries
