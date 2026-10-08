@@ -167,28 +167,38 @@ These screens SHALL be read-only: none SHALL retry, cancel or edit a run or a me
 
 ### Requirement: `admin-console/FR-011` — operators see agent performance for a period, and browser errors grouped by cause
 
-The admin app SHALL show the agent performance figures (`agents/FR-250`) for a period the operator chooses, split by run kind, blueprint and model. It SHALL list browser errors grouped by fingerprint, with count, first and last seen, source and tenant, filterable by source and tenant, each linking to its run or thread where known. Browser errors SHALL NOT be shown to tenants.
+The admin app SHALL show the agent performance figures (`agents/FR-250`) for a period the operator chooses, split by run kind, render, catalog item and model. It SHALL list browser errors grouped by fingerprint, with count, first and last seen, source and tenant, filterable by source and tenant, each linking to its run or thread where known. Browser errors SHALL NOT be shown to tenants.
 
 #### Scenario: an error links to its run {#admin-console/FR-011/S1}
 
 - **WHEN** an operator opens a browser error recorded from a preview
 - **THEN** it links to the variant's run page
 
-### Requirement: `admin-console/FR-009` — operators curate templates and blueprints from their own screens
+### Requirement: `admin-console/FR-009` — operators curate templates and catalog items from their own screens
 
-The admin app SHALL list templates with their state, listed flag, category, position and first-page poster, filterable by state, listed and category. A template's page SHALL show every page's preview and offer list, unlist, retire and edit of its title, summary, category, style tags and position, as controls on the page itself, each asking for a reason. It SHALL say what the template's state means, link the capture and source URLs it came from, and say that its pages are not edited there. It SHALL NOT offer to edit a page's document. Retiring SHALL say that it cannot be undone before it is confirmed.
+The admin app SHALL list templates with their state, listed flag, category,
+position and first-page poster, filterable by state, listed and category. A
+template's page SHALL show every page's preview and offer list, unlist, retire
+and edit of its title, summary, category, style tags and position, as controls
+on the page itself, each asking for a reason. It SHALL say what the template's
+state means, link the capture and source URLs it came from, and say that its
+pages are not edited there. It SHALL NOT offer to edit a page's document.
+Retiring SHALL say that it cannot be undone before it is confirmed.
 
-The admin app SHALL list every blueprint the release ships, with its listing's enabled flag, title, summary and tags, and SHALL show its manifest read-only. It SHALL offer enable, disable and edit of the listing.
+The admin app SHALL list every catalog item the release ships, with its
+listing's enabled flag, title, summary and tags, and SHALL show its
+description read-only: what it requires, its secrets, settings and hosts. It
+SHALL offer enable, disable and edit of the listing.
 
 #### Scenario: a template's document is not editable {#admin-console/FR-009/S1}
 
 - **WHEN** an operator opens a published template in the admin
 - **THEN** its pages are shown as previews, and no control edits their documents
 
-#### Scenario: disabling a blueprint from the admin {#admin-console/FR-009/S2}
+#### Scenario: disabling an item from the admin {#admin-console/FR-009/S2}
 
-- **WHEN** an operator disables `landing` from the blueprint list
-- **THEN** its listing shows it disabled, and blueprint choice no longer offers it
+- **WHEN** an operator disables `contact` from the item list
+- **THEN** its listing shows it disabled, and no new run is offered it
 
 #### Scenario: the template list shows a published template's poster {#admin-console/FR-009/S3}
 
