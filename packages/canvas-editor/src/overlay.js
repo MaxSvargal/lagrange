@@ -109,8 +109,6 @@ const CSS = `
   border-radius: 6px; max-width: 80vw; pointer-events: none; }
 `
 
-const escape = (text) => String(text).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c])
-
 export const HANDLES = ["nw", "n", "ne", "e", "se", "s", "sw", "w"]
 
 const CURSORS = { nw: "nwse-resize", se: "nwse-resize", ne: "nesw-resize", sw: "nesw-resize", n: "ns-resize", s: "ns-resize", e: "ew-resize", w: "ew-resize" }
@@ -417,7 +415,11 @@ export function createOverlay(doc, { onHandle } = {}) {
         button.dataset.label = action.label
         button.setAttribute("aria-label", action.label)
         button.title = action.label
-        button.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[action.icon] || ICONS.sparkle}</svg><span>${escape(action.label)}</span>`
+        const label = doc.createElement("span")
+        label.textContent = action.label
+        while (button.firstChild) { button.removeChild(button.firstChild) }
+        button.appendChild(icon(doc, ICONS[action.icon] ? action.icon : "sparkle"))
+        button.appendChild(label)
       }
       extras.appendChild(button)
     }
