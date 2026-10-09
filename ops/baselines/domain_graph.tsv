@@ -16,7 +16,7 @@ Accounts	Sandbox	4
 Accounts	Tenancy	14
 Agents	Accounts	1
 Agents	Assets	1
-Agents	Design	63
+Agents	Design	62
 Agents	Metering	5
 Agents	ModelAccess	46
 Agents	Sandbox	20
@@ -28,7 +28,7 @@ Assets	Design	1
 Assets	Sandbox	2
 Assets	Storage	5
 Design	Accounts	4
-Design	Agents	119
+Design	Agents	120
 Design	Assets	18
 Design	Metering	1
 Design	ModelAccess	19
