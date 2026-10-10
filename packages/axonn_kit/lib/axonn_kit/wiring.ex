@@ -68,8 +68,11 @@ defmodule AxonnKit.Wiring do
       end)
       |> Enum.split_with(&is_map/1)
 
-    flash = Enum.flat_map(sources, fn {path, text} -> flash(path, template(text, path), written) end)
-    seeds = Enum.flat_map(Keyword.get(opts, :seeds, []), &seed_findings(&1, Keyword.get(opts, :fields)))
+    flash =
+      Enum.flat_map(sources, fn {path, text} -> flash(path, template(text, path), written) end)
+
+    seeds =
+      Enum.flat_map(Keyword.get(opts, :seeds, []), &seed_findings(&1, Keyword.get(opts, :fields)))
 
     {findings ++ flash ++ seeds, Enum.map(unresolved, fn {:not_checked, place} -> place end)}
   end
@@ -274,10 +277,15 @@ defmodule AxonnKit.Wiring do
     end
   end
 
-  defp sibling(path), do: path |> String.replace(~r/\.html\.heex$|\.heex$/, "") |> Kernel.<>(".ex")
+  defp sibling(path),
+    do: path |> String.replace(~r/\.html\.heex$|\.heex$/, "") |> Kernel.<>(".ex")
 
   defp live?(text),
-    do: Regex.match?(~r/use\s+[\w.]+,\s*:live_(view|component)\b|use\s+Phoenix\.Live(View|Component)\b(?!\.)/, text)
+    do:
+      Regex.match?(
+        ~r/use\s+[\w.]+,\s*:live_(view|component)\b|use\s+Phoenix\.Live(View|Component)\b(?!\.)/,
+        text
+      )
 
   defp catch_all?(text), do: Regex.match?(~r/def handle_event\(\s*[a-z_]\w*\s*,/, text)
 
@@ -350,7 +358,12 @@ defmodule AxonnKit.Wiring do
   defp required_findings(_slug, _operation, [], _place, _body), do: []
 
   defp required_findings(slug, operation, controls, place, body) do
-    marked = for {name, true} <- controls, name not in operation.required, name in operation.inputs, do: name
+    marked =
+      for {name, true} <- controls,
+          name not in operation.required,
+          name in operation.inputs,
+          do: name
+
     sent = Enum.map(controls, &elem(&1, 0))
 
     missing =
@@ -385,7 +398,9 @@ defmodule AxonnKit.Wiring do
 
   defp flash(path, text, written) do
     for [{at, _length}, {key_at, key_length}] <-
-          Regex.scan(~r/(?:@flash\[|Phoenix\.Flash\.get\(@flash,\s*)[:"](\w+)/, text, return: :index),
+          Regex.scan(~r/(?:@flash\[|Phoenix\.Flash\.get\(@flash,\s*)[:"](\w+)/, text,
+            return: :index
+          ),
         key = binary_part(text, key_at, key_length),
         not MapSet.member?(written, key) do
       %{
@@ -408,8 +423,11 @@ defmodule AxonnKit.Wiring do
         |> seeded(aliases)
         |> Enum.flat_map(fn {module, keys} ->
           case fields.(module) do
-            nil -> []
-            known -> for {key, line} <- keys, key not in known, do: seed_finding(path, line, module, key)
+            nil ->
+              []
+
+            known ->
+              for {key, line} <- keys, key not in known, do: seed_finding(path, line, module, key)
           end
         end)
 
@@ -493,20 +511,25 @@ defmodule AxonnKit.Wiring do
       else: []
   end
 
-  defp static(web) do
-    if function_exported?(web, :static_paths, 0), do: web.static_paths(), else: []
+  @doc false
+  def static(web) do
+    if Code.ensure_loaded?(web) and function_exported?(web, :static_paths, 0),
+      do: web.static_paths(),
+      else: []
   end
 
   defp operations(module) do
     if Code.ensure_loaded?(module) and function_exported?(module, :operations, 0) do
       Map.new(module.operations(), fn operation ->
-        inputs = if operation.kind == :delete, do: [], else: Enum.map(operation.inputs, &to_string/1)
+        inputs =
+          if operation.kind == :delete, do: [], else: Enum.map(operation.inputs, &to_string/1)
 
         {to_string(operation.slug),
          %{
            kind: operation.kind,
            inputs: inputs,
-           required: Enum.filter(inputs, &AxonnKit.Probe.required?(operation.entity, String.to_atom(&1)))
+           required:
+             Enum.filter(inputs, &AxonnKit.Probe.required?(operation.entity, String.to_atom(&1)))
          }}
       end)
     else
