@@ -50,6 +50,7 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
       web = AxonnKit.web(igniter)
       dir = AxonnKit.web_dir(igniter)
       base = AxonnKit.base(igniter)
+      page = "#{dir}/controllers/page_html/#{AxonnKit.Naming.page_slug(operation.page)}.html.heex"
 
       igniter
       |> AxonnKit.Operations.ensure()
@@ -61,9 +62,9 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
         AxonnKit.Forms.component(web, base, operation)
       )
       |> AxonnKit.append(
-        "#{dir}/controllers/page_html/#{AxonnKit.Naming.page_slug(operation.page)}.html.heex",
+        page,
         "#{inspect(AxonnKit.Forms.module(web, operation))}.form",
-        "\n" <> AxonnKit.Forms.call(web, operation) <> "\n"
+        "\n" <> AxonnKit.Forms.call(web, operation, listed?(page, operation)) <> "\n"
       )
       |> AxonnKit.Samples.ensure()
       |> AxonnKit.create_module(
@@ -72,6 +73,9 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
         :test
       )
     end
+
+    defp listed?(page, operation),
+      do: File.regular?(page) and File.read!(page) =~ "<- @#{operation.table}"
 
     defp kind(kind) when kind in ~w(create update delete), do: String.to_atom(kind)
     defp kind(other), do: Mix.raise("--kind is create, update or delete, not #{inspect(other)}")

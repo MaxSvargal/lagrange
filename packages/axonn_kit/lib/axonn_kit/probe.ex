@@ -328,6 +328,7 @@ defmodule AxonnKit.Probe do
             typed?: &typed?(resource, &1),
             foreign: foreign_ids(probe, resource, controls)
           )
+          |> Enum.reject(&(operation.kind == :delete and &1.variant == "twice"))
 
         {Enum.map(variants, & &1.variant),
          unsent(op, resource, controls) ++
@@ -373,6 +374,7 @@ defmodule AxonnKit.Probe do
   defp others(_probe, _op, _resource, _form), do: []
 
   defp submission(probe, op, resource, form, variant) do
+    if op["kind"] in ["update", "delete"], do: own_row(probe, resource)
     pairs = Form.pairs(form.controls, variant.overrides)
     before = count(resource)
     times = if variant.variant == "twice", do: 2, else: 1

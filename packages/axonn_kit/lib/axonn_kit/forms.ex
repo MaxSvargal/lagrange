@@ -3,14 +3,21 @@ defmodule AxonnKit.Forms do
   The form component an operation is submitted from. A refusal shows above
   the form in `[data-generated="errors"]`, with the visitor's values kept.
   An update or a delete renders one form per row the visitor can see,
-  carrying the row's id.
+  carrying the row's id. A create on a page that lists none of its rows
+  lists them under the form, so what was saved is seen.
   """
 
-  def call(web, %{kind: :create} = operation) do
+  def call(web, operation, listed? \\ true)
+
+  def call(web, %{kind: :create} = operation, true) do
     ~s(<#{inspect(module(web, operation))}.form values={@values} errors={@errors} page={@page} />)
   end
 
-  def call(web, operation) do
+  def call(web, %{kind: :create} = operation, false) do
+    ~s(<#{inspect(module(web, operation))}.form values={@values} errors={@errors} page={@page} records={@#{operation.table}} />)
+  end
+
+  def call(web, operation, _listed?) do
     ~s(<#{inspect(module(web, operation))}.form values={@values} errors={@errors} page={@page} records={@#{operation.table}} />)
   end
 
@@ -44,7 +51,7 @@ defmodule AxonnKit.Forms do
 
   def module(web, operation), do: Module.concat([web, Forms, AxonnKit.camelize(operation.slug)])
 
-  defp records_attr(%{kind: :create}), do: ""
+  defp records_attr(%{kind: :create}), do: "  attr :records, :list, default: nil\n"
   defp records_attr(_operation), do: "  attr :records, :list, default: []\n"
 
   defp form(base, %{kind: :create} = operation) do
@@ -56,10 +63,15 @@ defmodule AxonnKit.Forms do
         '''
       end)
 
+    fields = Enum.map_join(operation.inputs, " ", &"{record.#{&1}}")
+
     ~s'''
           <form id="__SLUG__" #{submit(base, operation)}>
     #{hidden(base)}#{inputs}        <button type="submit">#{AxonnKit.humanize(operation.slug)}</button>
           </form>
+          <ul :if={@records} data-generated="rows">
+            <li :for={record <- @records} id={"__SLUG__-\#{record.id}"}>#{fields}</li>
+          </ul>
     '''
   end
 
