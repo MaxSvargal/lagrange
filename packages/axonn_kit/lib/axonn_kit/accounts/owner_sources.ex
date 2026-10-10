@@ -167,8 +167,8 @@ defmodule AxonnKit.Accounts.OwnerSources do
       @endpoint MyAppWeb.Endpoint
 
       setup do
-        :ok = Ecto.Adapters.SQL.Sandbox.checkout(MyApp.Repo)
-        Ecto.Adapters.SQL.Sandbox.mode(MyApp.Repo, {:shared, self()})
+        owner = Ecto.Adapters.SQL.Sandbox.start_owner!(MyApp.Repo, shared: true)
+        on_exit(fn -> Ecto.Adapters.SQL.Sandbox.stop_owner(owner) end)
         MyApp.Accounts.Limiter.clear()
         :ok
       end

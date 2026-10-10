@@ -401,8 +401,8 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
         @endpoint #{web}.Endpoint
 
         setup do
-          :ok = Ecto.Adapters.SQL.Sandbox.checkout(#{repo})
-          Ecto.Adapters.SQL.Sandbox.mode(#{repo}, {:shared, self()})
+          owner = Ecto.Adapters.SQL.Sandbox.start_owner!(#{repo}, shared: true)
+          on_exit(fn -> Ecto.Adapters.SQL.Sandbox.stop_owner(owner) end)
 
           {:ok, mug} =
             #{domain}.add_product(%{slug: "mug", name: "Enamel Mug", price_cents: 1800})

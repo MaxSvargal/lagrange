@@ -41,8 +41,8 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
           import PhoenixTest
 
           setup do
-            :ok = Ecto.Adapters.SQL.Sandbox.checkout(#{inspect(AxonnKit.repo(igniter))})
-            Ecto.Adapters.SQL.Sandbox.mode(#{inspect(AxonnKit.repo(igniter))}, {:shared, self()})
+            owner = Ecto.Adapters.SQL.Sandbox.start_owner!(#{inspect(AxonnKit.repo(igniter))}, shared: true)
+            on_exit(fn -> Ecto.Adapters.SQL.Sandbox.stop_owner(owner) end)
           end
 
           test #{inspect(AxonnKit.humanize(name))} do

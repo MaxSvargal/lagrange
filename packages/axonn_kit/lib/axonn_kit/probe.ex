@@ -657,6 +657,13 @@ defmodule AxonnKit.Probe do
     end
   end
 
+  defp event_page(probe, slug) do
+    case form_page(probe, selector(probe, slug)) do
+      {page, _form} -> page
+      nil -> "/"
+    end
+  end
+
   defp form_page(probe, selector) do
     Enum.find_value(probe.pages -- @leaves, fn path ->
       with {:ok, conn} <- visit(probe, conn(probe), path),
@@ -1078,7 +1085,7 @@ defmodule AxonnKit.Probe do
 
       params = if target, do: Map.put(values, "id", to_string(target.id)), else: values
       before = count(resource)
-      send_event(probe, start, form_page(probe, selector(probe, slug)) || "/", slug, params)
+      send_event(probe, start, event_page(probe, slug), slug, params)
 
       ran? =
         case {kind, target && Ash.get(resource, target.id, opts(resource))} do
@@ -1191,7 +1198,7 @@ defmodule AxonnKit.Probe do
     send_event(
       probe,
       Process.get(:visitor),
-      form_page(probe, selector(probe, slug)) || "/",
+      event_page(probe, slug),
       slug,
       params
     )

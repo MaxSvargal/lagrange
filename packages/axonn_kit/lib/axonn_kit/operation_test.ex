@@ -16,8 +16,8 @@ defmodule AxonnKit.OperationTest do
       @others ~w(other_visitor other_account other_organization role)
 
       setup do
-        :ok = Ecto.Adapters.SQL.Sandbox.checkout(__REPO__)
-        Ecto.Adapters.SQL.Sandbox.mode(__REPO__, {:shared, self()})
+        owner = Ecto.Adapters.SQL.Sandbox.start_owner!(__REPO__, shared: true)
+        on_exit(fn -> Ecto.Adapters.SQL.Sandbox.stop_owner(owner) end)
         {submitted, findings} = AxonnKit.Probe.findings(:__SLUG__)
         %{submitted: submitted, findings: findings}
       end
