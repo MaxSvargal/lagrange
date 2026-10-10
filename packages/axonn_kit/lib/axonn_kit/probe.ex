@@ -23,6 +23,8 @@ defmodule AxonnKit.Probe do
               Plug.Conn
             ]}
 
+  alias AxonnKit.Probe.Form
+
   @leaves ["/sign-out"]
 
   @doc "The shell command that probes the application from its root."
@@ -107,15 +109,13 @@ defmodule AxonnKit.Probe do
       Ecto.Adapters.SQL.Sandbox.mode(plan.repo, {:shared, self()})
     end
 
-    {pages, live?} = pages(Module.concat(plan.web, Router))
-    operations = operations(plan.web)
-    probe = people(%{endpoint: plan.endpoint, live?: live?, pages: pages, accounts: nil}, plan)
-    probe = Map.put(probe, :billing, billing(probe, plan, operations))
+    {probe, operations} = started(plan)
 
     findings =
       navigation(probe) ++
         Enum.flat_map(operations, &operation(probe, &1)) ++
-        reads(probe, operations) ++ roles(probe, operations) ++ plans(probe, operations)
+        reads(probe, operations) ++
+        roles(probe, operations) ++ plans(probe, operations) ++ empty(probe, operations)
 
     Enum.each(findings, &IO.puts(JSON.encode!(&1)))
 
@@ -123,9 +123,34 @@ defmodule AxonnKit.Probe do
       JSON.encode!(%{
         "probed" => Enum.map(operations, &to_string(&1.slug)),
         "required" => Map.new(operations, &{to_string(&1.slug), required(&1.entity, inputs(&1))}),
-        "pages" => pages
+        "pages" => probe.pages
       })
     )
+  end
+
+  @doc """
+  The findings of the operation `slug` in the started application, whose
+  repository the caller has checked out: what a generated operation test
+  asserts is empty.
+  """
+  def findings(slug) do
+    {probe, operations} = started(plan())
+    operations = Enum.filter(operations, &(to_string(&1.slug) == to_string(slug)))
+    driven = Enum.map(operations, &driven(probe, &1))
+
+    findings =
+      (Enum.flat_map(driven, &elem(&1, 1)) ++
+         reads(probe, operations) ++ roles(probe, operations))
+      |> Enum.reject(&(&1["check"] == "not_covered"))
+
+    {Enum.flat_map(driven, &elem(&1, 0)), findings}
+  end
+
+  defp started(plan) do
+    {pages, live?} = pages(Module.concat(plan.web, Router))
+    operations = operations(plan.web)
+    probe = people(%{endpoint: plan.endpoint, live?: live?, pages: pages, accounts: nil}, plan)
+    {Map.put(probe, :billing, billing(probe, plan, operations)), operations}
   end
 
   defp operations(web) do
@@ -172,41 +197,85 @@ defmodule AxonnKit.Probe do
     starts =
       if probe.accounts, do: [conn(probe), Phoenix.ConnTest.build_conn()], else: [conn(probe)]
 
-    {reached, links} =
-      Enum.reduce(starts, {MapSet.new(), %{}}, fn start, {reached, links} ->
-        {seen, found} = walk(probe, start, ["/"], MapSet.new(), %{})
+    {reached, links, broken} =
+      Enum.reduce(starts, {MapSet.new(), %{}, %{}}, fn start, {reached, links, broken} ->
+        {seen, found, failed} = walk(probe, start, ["/"], {MapSet.new(), %{}, %{}})
 
         {MapSet.union(reached, seen),
-         Map.merge(links, found, fn _path, a, b -> Enum.uniq(a ++ b) end)}
+         Map.merge(links, found, fn _path, a, b -> Enum.uniq(a ++ b) end),
+         Map.merge(broken, failed)}
       end)
 
-    for path <- probe.pages -- @leaves, not MapSet.member?(reached, path) do
-      missed_by = for {from, hrefs} <- links, path not in hrefs, do: from
-      %{"check" => "navigation", "page" => path, "missed_by" => Enum.sort(missed_by)}
-    end
+    missed =
+      for path <- probe.pages -- @leaves, not MapSet.member?(reached, path) do
+        missed_by = for {from, hrefs} <- links, path not in hrefs, do: from
+        %{"check" => "navigation", "page" => path, "missed_by" => Enum.sort(missed_by)}
+      end
+
+    dead =
+      for {from, hrefs} <- Enum.sort(links), href <- hrefs, said = broken[href] do
+        %{"check" => "link", "page" => from, "link" => href, "said" => said}
+      end
+
+    missed ++ dead
   end
 
-  defp walk(_probe, _start, [], reached, links), do: {reached, links}
+  defp walk(_probe, _start, [], found), do: found
 
-  defp walk(probe, start, [path | queue], reached, links) do
+  defp walk(probe, start, [path | queue], {reached, links, broken}) do
     cond do
       MapSet.member?(reached, path) ->
-        walk(probe, start, queue, reached, links)
+        walk(probe, start, queue, {reached, links, broken})
 
       path in @leaves ->
-        walk(probe, start, queue, MapSet.put(reached, path), links)
+        walk(probe, start, queue, {MapSet.put(reached, path), links, broken})
 
       true ->
         reached = MapSet.put(reached, path)
 
-        hrefs =
+        {hrefs, broken} =
           case visit(probe, start, path) do
-            {:ok, conn} -> hrefs(conn.resp_body)
-            _unreachable -> []
+            {:ok, %{status: status}} when status in [404, 405, 410] ->
+              {[], Map.put(broken, path, "answered #{status}")}
+
+            {:ok, conn} ->
+              {hrefs(conn.resp_body), broken}
+
+            {:raised, said} ->
+              {[], Map.put(broken, path, "answered: #{said}")}
           end
 
-        walk(probe, start, queue ++ hrefs, reached, Map.put(links, path, hrefs))
+        walk(probe, start, queue ++ hrefs, {reached, Map.put(links, path, hrefs), broken})
     end
+  end
+
+  defp empty(probe, operations) do
+    operations |> Enum.map(& &1.entity) |> Enum.uniq() |> Enum.each(&cleared/1)
+
+    for path <- probe.pages -- @leaves,
+        said = empty_page(probe, path),
+        do: %{"check" => "empty", "page" => path, "said" => said}
+  end
+
+  defp empty_page(probe, path) do
+    case visit(probe, conn(probe), path) do
+      {:raised, said} ->
+        "answered: #{said}"
+
+      {:ok, conn} ->
+        case Form.framework(conn.resp_body) do
+          nil -> nil
+          text -> "shows #{inspect(text)}"
+        end
+    end
+  end
+
+  defp cleared(resource) do
+    resource
+    |> Ash.read!(authorize?: false)
+    |> Enum.each(&Ash.destroy(&1, authorize?: false))
+  rescue
+    _undeletable -> :ok
   end
 
   defp hrefs(html) do
@@ -225,128 +294,220 @@ defmodule AxonnKit.Probe do
 
   # --- operations ----------------------------------------------------------
 
-  defp operation(probe, operation) do
+  defp operation(probe, operation), do: probe |> driven(operation) |> elem(1)
+
+  defp driven(probe, operation) do
     slug = to_string(operation.slug)
-    kind = to_string(operation.kind)
     resource = operation.entity
     inputs = inputs(operation)
-    op = %{"slug" => slug, "kind" => kind, "inputs" => inputs}
+    op = %{"slug" => slug, "kind" => to_string(operation.kind), "inputs" => inputs}
     selector = selector(probe, slug)
 
-    if kind in ["update", "delete"], do: own_row(probe, resource)
+    if operation.kind in [:update, :delete], do: own_row(probe, resource)
 
     case form_page(probe, selector) do
       nil ->
-        [
-          %{
-            "check" => "form",
-            "operation" => slug,
-            "said" => "no page of #{inspect(probe.pages)} has its form"
-          }
-        ]
+        {[],
+         [
+           %{
+             "check" => "form",
+             "operation" => slug,
+             "said" => "no page of #{inspect(probe.pages)} has its form"
+           }
+         ]}
 
-      page ->
+      {page, form} ->
+        controls = Form.controls(form)
         seeded = seeded(resource, inputs)
-        filled = filled(probe, op, resource, page, selector, seeded)
+        form = %{page: page, selector: selector, controls: controls}
 
-        blanks =
-          for input <- required(resource, inputs),
-              finding =
-                blank(probe, op, resource, page, selector, Map.put(seeded, input, ""), input),
-              do: finding
+        variants =
+          Form.variants(controls, &sample(resource, seeded, &1),
+            required?: &required_field?(resource, &1),
+            limit: &limit(resource, &1),
+            typed?: &typed?(resource, &1),
+            foreign: foreign_ids(probe, resource, controls)
+          )
 
-        others =
-          if kind in ["update", "delete"] do
-            own_row(probe, resource)
-            List.wrap(other_visitor(probe, op, resource, page, selector, seeded))
-          else
-            []
-          end
-
-        List.wrap(filled) ++ blanks ++ others
+        {Enum.map(variants, & &1.variant),
+         unsent(op, resource, controls) ++
+           not_covered(op, page, controls) ++
+           Enum.flat_map(variants, &submission(probe, op, resource, form, &1)) ++
+           others(probe, op, resource, form)}
     end
   end
 
-  defp filled(probe, op, resource, page, selector, values) do
-    before = count(resource)
-    outcome = submit(probe, page, selector, values, %{})
-    after_count = count(resource)
-    base = %{"check" => "submit", "operation" => op["slug"], "page" => page, "values" => values}
+  defp unsent(%{"kind" => "create"} = op, resource, controls) do
+    sent = MapSet.new(controls, & &1.field)
 
-    case outcome do
-      {:raised, said} ->
-        Map.merge(base, %{"response" => "server error", "said" => said})
-
-      {_where, html} ->
-        refusal = refusal(html)
-
-        cond do
-          refusal != "" ->
-            Map.merge(base, %{"response" => "refused", "said" => refusal})
-
-          op["kind"] == "create" and after_count <= before ->
-            Map.merge(base, %{"response" => "refused", "said" => "nothing was saved"})
-
-          op["kind"] == "create" and not shown?(html, values) ->
-            Map.merge(base, %{
-              "response" => "saved, not shown",
-              "said" => "the page it returned to shows none of #{inspect(Map.values(values))}"
-            })
-
-          true ->
-            nil
-        end
+    for input <- required(resource, op["inputs"]), not MapSet.member?(sent, input) do
+      %{
+        "check" => "form",
+        "operation" => op["slug"],
+        "field" => input,
+        "said" => "its form renders no control for the required #{input}"
+      }
     end
   end
 
-  defp blank(probe, op, resource, page, selector, values, input) do
+  defp unsent(_op, _resource, _controls), do: []
+
+  defp not_covered(op, page, controls) do
+    for %{labelled: false, name: name} <- controls do
+      %{"check" => "not_covered", "operation" => op["slug"], "page" => page, "control" => name}
+    end
+  end
+
+  defp others(probe, %{"kind" => kind} = op, resource, form) when kind in ["update", "delete"] do
+    own_row(probe, resource)
+
+    filled =
+      Form.pairs(
+        form.controls,
+        hd(Form.variants(form.controls, &sample(resource, %{}, &1))).overrides
+      )
+
+    List.wrap(other_visitor(probe, op, resource, form, Map.new(filled)))
+  end
+
+  defp others(_probe, _op, _resource, _form), do: []
+
+  defp submission(probe, op, resource, form, variant) do
+    pairs = Form.pairs(form.controls, variant.overrides)
     before = count(resource)
-    outcome = submit(probe, page, selector, values, %{})
-    after_count = count(resource)
+    times = if variant.variant == "twice", do: 2, else: 1
+    outcome = Enum.reduce(1..times, nil, fn _time, _last -> submit(probe, form, pairs, %{}) end)
+    saved? = op["kind"] == "create" and count(resource) > before
 
     base = %{
-      "check" => "blank",
+      "check" => "submit",
       "operation" => op["slug"],
-      "input" => input,
-      "page" => page,
-      "values" => values
+      "page" => form.page,
+      "variant" => variant.variant,
+      "control" => variant.control,
+      "values" => Map.new(pairs)
     }
 
     case outcome do
       {:raised, said} ->
-        Map.merge(base, %{"response" => "server error", "said" => said})
+        [Map.merge(base, %{"response" => "server error", "said" => said})]
 
-      {{:left, to}, _html} ->
-        Map.merge(base, %{
-          "response" => "left the page",
-          "said" => "the visitor was sent to #{to}"
-        })
+      {:answered, answer} ->
+        typed =
+          for {name, value} <- variant.overrides, is_binary(value), into: %{}, do: {name, value}
 
-      {:stayed, html} ->
+        for {response, said} <-
+              answered(answer, op, variant, typed, saved?) ++
+                reload(probe, answer, op, variant, typed),
+            do: Map.merge(base, %{"response" => response, "said" => said})
+    end
+  end
+
+  defp answered(answer, op, variant, typed, saved?) do
+    refusal = refusal(answer.html)
+    create? = op["kind"] == "create"
+
+    framework =
+      case Form.framework(answer.html) do
+        nil -> []
+        text -> [{"framework text", "the page it answered shows #{inspect(text)}"}]
+      end
+
+    framework ++
+      case variant.expect do
+        :saved ->
+          cond do
+            refusal != "" ->
+              [{"refused", refusal}]
+
+            create? and not saved? ->
+              [{"refused", "nothing was saved"}]
+
+            create? and variant.variant == "filled" and not shown?(answer.html, typed) ->
+              [
+                {"saved, not shown",
+                 "the page it returned to shows none of #{inspect(Map.values(typed))}"}
+              ]
+
+            true ->
+              []
+          end
+
+        :refused ->
+          cond do
+            saved? ->
+              [{"saved", "a row was saved with #{variant.control} #{variant.variant}"}]
+
+            match?({:left, _to}, answer.where) ->
+              {:left, to} = answer.where
+              [{"left the page", "the visitor was sent to #{to}"}]
+
+            refusal == "" ->
+              [{"silent", "the page shows no refusal"}]
+
+            true ->
+              kept(answer.html, typed, variant.control)
+          end
+
+        :either ->
+          cond do
+            refusal != "" ->
+              kept(answer.html, typed, variant.control)
+
+            create? and not saved? and variant.variant != "twice" ->
+              [{"silent", "nothing was saved and the page shows no refusal"}]
+
+            true ->
+              []
+          end
+      end
+  end
+
+  defp kept(html, typed, control) do
+    case Form.lost(html, typed, control) do
+      [] ->
+        []
+
+      lost ->
+        [{"lost what was typed", "the refused page no longer holds #{Enum.join(lost, ", ")}"}]
+    end
+  end
+
+  defp reload(probe, answer, op, variant, typed) do
+    case visit(probe, answer.conn, answer.address) do
+      {:raised, said} ->
+        [{"reload failed", "reloading #{answer.address} answered: #{said}"}]
+
+      {:ok, %{status: status}} when status in [404, 405] ->
+        [{"reload failed", "reloading #{answer.address} answered #{status}"}]
+
+      {:ok, landed} ->
         cond do
-          op["kind"] == "create" and after_count > before ->
-            Map.merge(base, %{
-              "response" => "saved",
-              "said" => "a row was saved with #{input} blank"
-            })
+          text = Form.framework(landed.resp_body) ->
+            [{"framework text", "reloading #{answer.address} shows #{inspect(text)}"}]
 
-          refusal(html) == "" ->
-            Map.merge(base, %{"response" => "silent", "said" => "the page shows no refusal"})
+          op["kind"] == "create" and variant.variant == "filled" and variant.expect == :saved and
+            refusal(answer.html) == "" and shown?(answer.html, typed) and
+              not shown?(landed.resp_body, typed) ->
+            [
+              {"gone on reload",
+               "#{answer.address} reloaded shows none of #{inspect(Map.values(typed))}"}
+            ]
 
           true ->
-            nil
+            []
         end
     end
   end
 
-  defp other_visitor(probe, op, resource, page, selector, values) do
+  defp other_visitor(probe, op, resource, form, values) do
     {check, whose} = other(probe, resource)
-    base = %{"check" => check, "operation" => op["slug"], "page" => page}
+    base = %{"check" => check, "operation" => op["slug"], "page" => form.page}
 
     case foreign_row(probe, resource) do
       {:ok, row, opts} ->
         changed = Map.new(values, fn {name, value} -> {name, changed(value)} end)
-        outcome = submit(probe, page, selector, changed, %{"id" => to_string(row.id)})
+        outcome = submit(probe, form, Enum.to_list(changed), %{"id" => to_string(row.id)})
         now = Ash.get(resource, row.id, opts)
 
         untouched? =
@@ -386,20 +547,22 @@ defmodule AxonnKit.Probe do
 
   # --- submitting ----------------------------------------------------------
 
-  defp submit(%{live?: true} = probe, page, selector, values, extra) do
-    with {:ok, conn} <- visit(probe, conn(probe), page),
+  defp submit(%{live?: true} = probe, form, pairs, extra) do
+    with {:ok, conn} <- visit(probe, conn(probe), form.page),
          {:ok, view, _html} <- Phoenix.LiveViewTest.__live__(conn, nil, on_error: :ignore) do
+      params = pairs |> Form.params() |> Map.merge(extra)
+
       result =
         view
-        |> Phoenix.LiveViewTest.form(first_form(conn.resp_body, selector), values)
-        |> Phoenix.LiveViewTest.render_submit(extra)
+        |> Phoenix.LiveViewTest.element(first_form(conn.resp_body, form.selector))
+        |> Phoenix.LiveViewTest.render_submit(params)
 
       case result do
         html when is_binary(html) ->
-          {:stayed, html}
+          {:answered, %{html: html, where: :stayed, address: form.page, conn: conn}}
 
         {:error, {kind, %{to: to}}} when kind in [:live_redirect, :redirect] ->
-          followed(probe, conn, page, to)
+          followed(probe, conn, form.page, to)
       end
     else
       {:error, reason} -> {:raised, inspect(reason)}
@@ -411,18 +574,16 @@ defmodule AxonnKit.Probe do
     :exit, reason -> {:raised, exit_message(reason)}
   end
 
-  defp submit(probe, page, selector, values, extra) do
-    with {:ok, conn} <- visit(probe, conn(probe), page) do
-      form = conn.resp_body |> LazyHTML.from_document() |> LazyHTML.query(selector)
-      [action] = form |> LazyHTML.attribute("action") |> Enum.take(1)
+  defp submit(probe, form, pairs, extra) do
+    with {:ok, conn} <- visit(probe, conn(probe), form.page) do
+      [action] =
+        conn.resp_body
+        |> LazyHTML.from_document()
+        |> LazyHTML.query(form.selector)
+        |> LazyHTML.attribute("action")
+        |> Enum.take(1)
 
-      hidden =
-        form
-        |> LazyHTML.query("input[type=hidden]")
-        |> Enum.map(&{attribute(&1, "name"), attribute(&1, "value")})
-        |> Map.new()
-
-      params = hidden |> Map.merge(values) |> Map.merge(extra)
+      params = pairs |> Form.params() |> Map.merge(extra)
 
       posted =
         conn
@@ -430,9 +591,17 @@ defmodule AxonnKit.Probe do
         |> Phoenix.ConnTest.dispatch(probe.endpoint, :post, action, params)
 
       cond do
-        posted.status >= 500 -> {:raised, "#{action} answered #{posted.status}"}
-        posted.status in 300..399 -> followed(probe, posted, page, location(posted))
-        true -> {:stayed, posted.resp_body}
+        posted.status >= 500 ->
+          {:raised, "#{action} answered #{posted.status}"}
+
+        posted.status in [404, 405] ->
+          {:raised, "#{action} answered #{posted.status}"}
+
+        posted.status in 300..399 ->
+          followed(probe, posted, form.page, location(posted))
+
+        true ->
+          {:answered, %{html: posted.resp_body, where: :stayed, address: action, conn: posted}}
       end
     end
   rescue
@@ -444,8 +613,10 @@ defmodule AxonnKit.Probe do
   defp followed(probe, conn, page, to) do
     case visit(probe, conn, to) do
       {:ok, landed} ->
-        where = if URI.parse(to).path == page, do: :stayed, else: {:left, to}
-        {where, landed.resp_body}
+        where = if landed.request_path == page, do: :stayed, else: {:left, to}
+
+        {:answered,
+         %{html: landed.resp_body, where: where, address: landed.request_path, conn: landed}}
 
       {:raised, said} ->
         {:raised, said}
@@ -487,12 +658,12 @@ defmodule AxonnKit.Probe do
   defp form_page(probe, selector) do
     Enum.find_value(probe.pages -- @leaves, fn path ->
       with {:ok, conn} <- visit(probe, conn(probe), path),
-           found when found != [] <-
+           [form | _more] <-
              conn.resp_body
              |> LazyHTML.from_document()
              |> LazyHTML.query(selector)
              |> Enum.to_list() do
-        path
+        {path, form}
       else
         _absent -> nil
       end
@@ -536,6 +707,75 @@ defmodule AxonnKit.Probe do
   defp attribute(node, name), do: node |> LazyHTML.attribute(name) |> List.first("")
 
   # --- the rows ------------------------------------------------------------
+
+  defp sample(resource, seeded, control) do
+    case field(resource, control.field) do
+      nil ->
+        nil
+
+      %{type: Ash.Type.Boolean} ->
+        nil
+
+      %{type: type} = attribute when type in [Ash.Type.String, Ash.Type.CiString] ->
+        text(attribute)
+
+      %{name: name} ->
+        seeded[to_string(name)] || form_value(nil, attribute_type(resource, to_string(name)))
+    end
+  end
+
+  defp text(%{name: name}) do
+    n = System.unique_integer([:positive])
+
+    cond do
+      String.contains?(to_string(name), "email") -> "probe#{n}@example.com"
+      String.contains?(to_string(name), ["url", "link", "website"]) -> "https://example.com/#{n}"
+      true -> "Probe #{n}"
+    end
+  end
+
+  defp field(resource, name),
+    do: Enum.find(Ash.Resource.Info.attributes(resource), &(to_string(&1.name) == name))
+
+  defp required_field?(resource, name) do
+    case field(resource, name) do
+      nil -> false
+      attribute -> required?(resource, attribute.name)
+    end
+  end
+
+  defp limit(resource, name) do
+    case field(resource, name) do
+      %{type: type, constraints: constraints} when type in [Ash.Type.String, Ash.Type.CiString] ->
+        constraints[:max_length]
+
+      _other ->
+        nil
+    end
+  end
+
+  @typed [Ash.Type.Integer, Ash.Type.Float, Ash.Type.Decimal, Ash.Type.Date] ++
+           [Ash.Type.UtcDatetime, Ash.Type.UtcDatetimeUsec, Ash.Type.NaiveDatetime]
+
+  defp typed?(resource, control) do
+    control.type in ~w(number date datetime-local) or
+      match?(%{type: type} when type in @typed, field(resource, control.field))
+  end
+
+  defp foreign_ids(probe, resource, controls) do
+    for %{source_attribute: source, destination: destination} <-
+          Ash.Resource.Info.relationships(resource),
+        Enum.any?(
+          controls,
+          &(&1.field in [to_string(source), String.trim_trailing(to_string(source), "_id")])
+        ),
+        {:ok, row, _opts} <- [foreign_row(probe, destination)],
+        name <- [to_string(source), String.trim_trailing(to_string(source), "_id")],
+        into: %{},
+        do: {name, to_string(row.id)}
+  rescue
+    _unreachable -> %{}
+  end
 
   defp seeded(resource, inputs) do
     row =
@@ -720,20 +960,31 @@ defmodule AxonnKit.Probe do
     _unseedable -> nil
   end
 
-  defp own_row(_probe, _resource), do: nil
+  defp own_row(probe, resource) do
+    with :visitor <- scope(resource),
+         visitor when is_binary(visitor) <- probe |> conn() |> Plug.Conn.get_session(:visitor_id),
+         [] <- Ash.read!(resource, authorize?: false) |> Enum.filter(&(&1.visitor_id == visitor)) do
+      Ash.Seed.seed!(resource, Map.put(defaults(resource), :visitor_id, visitor))
+    end
+  rescue
+    _unseedable -> nil
+  end
 
   defp seed_own(owner, resource, scope) do
-    filled =
-      for attribute <- Ash.Resource.Info.attributes(resource),
-          required?(resource, attribute.name),
-          attribute.name not in [:organization_id, :user_id],
-          into: %{},
-          do: {attribute.name, form_value(nil, attribute.type)}
+    filled = defaults(resource)
 
     case scope do
       :organization -> Ash.Seed.seed!(resource, filled, tenant: owner.organization_id)
       :account -> Ash.Seed.seed!(resource, Map.put(filled, :user_id, owner.user.id))
     end
+  end
+
+  defp defaults(resource) do
+    for attribute <- Ash.Resource.Info.attributes(resource),
+        required?(resource, attribute.name),
+        attribute.name not in [:organization_id, :user_id, :visitor_id],
+        into: %{},
+        do: {attribute.name, form_value(nil, attribute.type)}
   end
 
   # --- reads ---------------------------------------------------------------

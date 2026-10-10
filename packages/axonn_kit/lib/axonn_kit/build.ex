@@ -82,11 +82,6 @@ defmodule AxonnKit.Build do
     {"#{dir}/forms/#{operation.slug}.ex", AxonnKit.Forms.component(names.web, base, operation)}
   end
 
-  defp test(app, names, _base, %{scope: scope} = operation)
-       when scope in ["account", "organization"] do
-    {test_path(app, operation.slug), AxonnKit.OperationTest.Scoped.source(names, operation)}
-  end
-
   defp test(app, names, base, operation) do
     {test_path(app, operation.slug), AxonnKit.OperationTest.source(names, base, operation)}
   end
