@@ -139,6 +139,8 @@ defmodule Axonn.Umbrella.MixProject do
         "openspec.ash.sync --check",
         # Every OpenSpec and docs process check, over one read of openspec/.
         "openspec.check",
+        # The template lock every generated application starts from, against OSV.
+        "sandbox.prewarm_audit",
         # A fault-injection target list naming nothing any more fails here.
         "mutants.sweep --check-targets",
         # Medium confidence or above; reviewed false positives live in .sobelow-skips.
