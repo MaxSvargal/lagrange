@@ -133,8 +133,8 @@ defmodule AxonnKit.Probe do
   repository the caller has checked out: what a generated operation test
   asserts is empty.
   """
-  def findings(slug) do
-    {probe, operations} = started(plan())
+  def findings(slug, plan \\ plan()) do
+    {probe, operations} = started(plan)
     operations = Enum.filter(operations, &(to_string(&1.slug) == to_string(slug)))
     driven = Enum.map(operations, &driven(probe, &1))
 

@@ -238,7 +238,7 @@ defmodule AxonnKit.Probe.Form do
   @doc "The typed values of `overrides` the refused page no longer holds."
   def lost(html, overrides, except) do
     doc = LazyHTML.from_document(html)
-    held = doc |> LazyHTML.query("input, textarea") |> Enum.map(&held/1) |> MapSet.new()
+    held = doc |> LazyHTML.query("input, textarea, select") |> Enum.map(&held/1) |> MapSet.new()
 
     for {name, value} <- overrides,
         name != except,
@@ -252,6 +252,7 @@ defmodule AxonnKit.Probe.Form do
     value =
       case LazyHTML.tag(node) do
         ["textarea"] -> LazyHTML.text(node)
+        ["select"] -> node |> LazyHTML.query("option[selected]") |> attribute("value")
         _input -> attribute(node, "value")
       end
 
