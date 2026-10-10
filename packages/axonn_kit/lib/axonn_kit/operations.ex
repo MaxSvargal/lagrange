@@ -37,6 +37,8 @@ defmodule AxonnKit.Operations do
   def clause(%{kind: :create} = operation) do
     """
       def run(:#{operation.slug}, params, visitor) do
+        adopt(#{inspect(operation.resource)}, %{visitor_id: visitor})
+
         with {:ok, input} <-
                input(params, #{inspect(operation.resource)}, #{inspect(operation.inputs)}, :create, {:owners, [visitor]}) do
           #{inspect(operation.resource)}
@@ -52,7 +54,9 @@ defmodule AxonnKit.Operations do
   def clause(%{kind: :update} = operation) do
     """
       def run(:#{operation.slug}, params, visitor) do
-        case scoped(#{inspect(operation.resource)}, params["id"], visitor) do
+        id = adopted(#{inspect(operation.resource)}, params["id"], %{visitor_id: visitor})
+
+        case scoped(#{inspect(operation.resource)}, id, visitor) do
           nil ->
             {:refused, [@not_yours]}
 
@@ -72,7 +76,9 @@ defmodule AxonnKit.Operations do
   def clause(%{kind: :delete} = operation) do
     """
       def run(:#{operation.slug}, params, visitor) do
-        case scoped(#{inspect(operation.resource)}, params["id"], visitor) do
+        id = adopted(#{inspect(operation.resource)}, params["id"], %{visitor_id: visitor})
+
+        case scoped(#{inspect(operation.resource)}, id, visitor) do
           nil -> {:refused, [@not_yours]}
           record -> record |> Ash.destroy() |> outcome()
         end
@@ -95,6 +101,7 @@ defmodule AxonnKit.Operations do
         _match, _newline -> "@operations [\n    #{entry(operation)},\n"
       end)
       |> AxonnKit.insert(path, "defp input(", ~r/^  def run\(/m, &(reading() <> &1))
+      |> AxonnKit.insert(path, "defp adopt(", ~r/^  def run\(/m, &(samples() <> &1))
       |> AxonnKit.insert(
         path,
         "def run(:#{slug},",
@@ -144,7 +151,7 @@ defmodule AxonnKit.Operations do
   end
 
   @doc "What every `<App>Web.Operations` carries besides its clauses: the list, `submit/3`, and the reading of a browser's submission (`design/FR-350`)."
-  def body, do: listing() <> reading() <> kept()
+  def body, do: listing() <> reading() <> kept() <> samples()
 
   defp listing do
     """
@@ -254,6 +261,61 @@ defmodule AxonnKit.Operations do
 
           _missing ->
             false
+        end
+      end
+
+    """
+  end
+
+  # design/FR-352: an owner's first write copies the samples to them, and a
+  # write naming a sample applies to the owner's copy of it.
+  defp samples do
+    """
+      defp adopt(resource, owner) do
+        owner =
+          for {key, value} <- owner,
+              value != nil,
+              Ash.Resource.Info.attribute(resource, key),
+              into: %{},
+              do: {key, value}
+
+        if Ash.Resource.Info.attribute(resource, :sample_of) && owner != %{} &&
+             not owns?(resource, owner) do
+          for sample <- resource |> Ash.Query.new() |> Ash.Query.do_filter(visitor_id: [is_nil: true]) |> Ash.read!() do
+            Ash.Seed.seed!(resource, copied(resource, sample, owner))
+          end
+        end
+
+        :ok
+      end
+
+      defp owns?(resource, owner) do
+        Enum.any?(owner, fn {key, value} ->
+          resource |> Ash.Query.new() |> Ash.Query.do_filter([{key, value}]) |> Ash.exists?()
+        end)
+      end
+
+      defp copied(resource, sample, owner) do
+        for %{name: name, primary_key?: false} <- Ash.Resource.Info.attributes(resource),
+            name not in [:visitor_id, :user_id, :sample_of, :inserted_at, :updated_at],
+            into: Map.put(owner, :sample_of, sample.id),
+            do: {name, Map.get(sample, name)}
+      end
+
+      defp adopted(resource, id, %{visitor_id: visitor} = owner) do
+        adopt(resource, owner)
+
+        with true <- is_binary(id) and is_binary(visitor),
+             true <- Ash.Resource.Info.attribute(resource, :sample_of) != nil,
+             {:ok, %{visitor_id: nil}} <- Ash.get(resource, id),
+             [copy | _] <-
+               resource
+               |> Ash.Query.new()
+               |> Ash.Query.do_filter(sample_of: id, visitor_id: visitor)
+               |> Ash.read!() do
+          copy.id
+        else
+          _not_a_sample -> id
         end
       end
 

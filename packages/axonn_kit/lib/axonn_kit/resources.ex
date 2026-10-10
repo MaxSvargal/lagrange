@@ -144,11 +144,7 @@ defmodule AxonnKit.Resources do
         defaults [:read, :destroy, create: :*, update: :*]
         default_accept :*
 
-        read :for_visitor do
-          argument :visitor_id, :string, allow_nil?: false
-          filter expr(is_nil(visitor_id) or visitor_id == ^arg(:visitor_id))
-        end
-    #{for_person(entity)}  end
+    #{for_visitor(entity)}#{for_person(entity)}  end
 
       attributes do
         uuid_primary_key :id
@@ -158,7 +154,7 @@ defmodule AxonnKit.Resources do
           allow_nil? true
           public? false
         end
-    #{person_attribute(entity)}
+    #{sample_of(entity)}#{person_attribute(entity)}
         create_timestamp :inserted_at
         update_timestamp :updated_at
       end
@@ -166,19 +162,61 @@ defmodule AxonnKit.Resources do
     """
   end
 
-  defp for_person(%{"follows" => "account"}) do
+  @doc "Whether `entity`'s seeded rows are samples each owner copies on their first write (`design/FR-352`)."
+  def samples?(entity), do: Plan.scope(entity) == "visitor"
+
+  @doc "The `read :for_visitor` of `entity`, as source."
+  def for_visitor(entity) do
+    if samples?(entity) do
+      """
+          read :for_visitor do
+            description "The visitor's rows, or the samples while they have none."
+            argument :visitor_id, :string, allow_nil?: false
+
+            prepare fn query, _context ->
+              mine = [visitor_id: Ash.Query.get_argument(query, :visitor_id)]
+
+              if __MODULE__ |> Ash.Query.new() |> Ash.Query.do_filter(mine) |> Ash.exists?() do
+                Ash.Query.do_filter(query, mine)
+              else
+                Ash.Query.do_filter(query, visitor_id: [is_nil: true])
+              end
+            end
+          end
+      """
+    else
+      """
+          read :for_visitor do
+            argument :visitor_id, :string, allow_nil?: false
+            filter expr(is_nil(visitor_id) or visitor_id == ^arg(:visitor_id))
+          end
+      """
+    end
+  end
+
+  @doc "The `sample_of` attribute a sample's copy names it by, as source."
+  def sample_of(entity) do
+    if samples?(entity) do
+      """
+
+          attribute :sample_of, :uuid do
+            allow_nil? true
+            public? false
+          end
+      """
+    else
+      ""
+    end
+  end
+
+  defp for_person(%{"follows" => "account"} = entity) do
     """
 
         read :for_person do
           description "The person's rows, and the visitor's not yet claimed."
           argument :visitor_id, :string, allow_nil?: true
           argument :user_id, :uuid, allow_nil?: true
-
-          filter expr(
-                   (is_nil(user_id) and (is_nil(visitor_id) or visitor_id == ^arg(:visitor_id))) or
-                     (not is_nil(^arg(:user_id)) and user_id == ^arg(:user_id))
-                 )
-        end
+    #{person_rows(entity)}    end
 
         update :claim do
           description "Gives a visitor's row to the person who signed in."
@@ -189,6 +227,39 @@ defmodule AxonnKit.Resources do
   end
 
   defp for_person(_entity), do: ""
+
+  defp person_rows(entity) do
+    if samples?(entity) do
+      """
+
+            prepare fn query, _context ->
+              visitor = Ash.Query.get_argument(query, :visitor_id)
+              user = Ash.Query.get_argument(query, :user_id)
+
+              mine =
+                Enum.reject(
+                  [visitor && [user_id: [is_nil: true], visitor_id: visitor], user && [user_id: user]],
+                  &is_nil/1
+                )
+
+              if mine != [] and
+                   __MODULE__ |> Ash.Query.new() |> Ash.Query.do_filter(or: mine) |> Ash.exists?() do
+                Ash.Query.do_filter(query, or: mine)
+              else
+                Ash.Query.do_filter(query, visitor_id: [is_nil: true], user_id: [is_nil: true])
+              end
+            end
+      """
+    else
+      """
+
+            filter expr(
+                     (is_nil(user_id) and (is_nil(visitor_id) or visitor_id == ^arg(:visitor_id))) or
+                       (not is_nil(^arg(:user_id)) and user_id == ^arg(:user_id))
+                   )
+      """
+    end
+  end
 
   defp person_attribute(%{"follows" => "account"}) do
     """

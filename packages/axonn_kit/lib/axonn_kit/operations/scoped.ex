@@ -86,6 +86,8 @@ defmodule AxonnKit.Operations.Scoped do
   def clause(%{kind: :create} = operation) do
     """
       def run(:#{operation.slug}, params, who) do
+        adopt(#{inspect(operation.resource)}, %{visitor_id: who.visitor_id, user_id: user_id(who)})
+
         with {:ok, input} <-
                input(params, #{inspect(operation.resource)}, #{inspect(operation.inputs)}, :create, {:owners, owners(who)}) do
           #{inspect(operation.resource)}
@@ -101,7 +103,9 @@ defmodule AxonnKit.Operations.Scoped do
   def clause(%{kind: :update} = operation) do
     """
       def run(:#{operation.slug}, params, who) do
-        case visitors(#{inspect(operation.resource)}, params["id"], who) do
+        owner = %{visitor_id: who.visitor_id, user_id: user_id(who)}
+
+        case visitors(#{inspect(operation.resource)}, adopted(#{inspect(operation.resource)}, params["id"], owner), who) do
           nil ->
             {:refused, [@not_yours]}
 
@@ -121,7 +125,9 @@ defmodule AxonnKit.Operations.Scoped do
   def clause(%{kind: :delete} = operation) do
     """
       def run(:#{operation.slug}, params, who) do
-        case visitors(#{inspect(operation.resource)}, params["id"], who) do
+        owner = %{visitor_id: who.visitor_id, user_id: user_id(who)}
+
+        case visitors(#{inspect(operation.resource)}, adopted(#{inspect(operation.resource)}, params["id"], owner), who) do
           nil -> {:refused, [@not_yours]}
           record -> record |> Ash.destroy() |> outcome()
         end
