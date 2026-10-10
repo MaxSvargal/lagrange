@@ -205,9 +205,20 @@ defmodule AxonnKit.Plan do
     index = Enum.find_index(entries, &(&1[key] == entry[key]))
 
     entries
-    |> then(&if(index, do: List.replace_at(&1, index, entry), else: &1 ++ [entry]))
+    |> then(fn entries ->
+      if index,
+        do: List.update_at(entries, index, &restated(&1, entry)),
+        else: entries ++ [entry]
+    end)
     |> upsert(rest, key)
   end
+
+  defp restated(%{"fields" => [_ | _] = before}, %{"fields" => [_ | _] = fields} = entry) do
+    by_name = Map.new(before, &{&1["name"], &1})
+    %{entry | "fields" => Enum.map(fields, &Map.merge(Map.get(by_name, &1["name"], %{}), &1))}
+  end
+
+  defp restated(_before, entry), do: entry
 
   @doc "The entities each with its recorded or derived `table`."
   def with_tables(%__MODULE__{} = plan) do

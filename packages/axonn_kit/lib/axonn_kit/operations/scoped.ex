@@ -12,7 +12,7 @@ defmodule AxonnKit.Operations.Scoped do
     [
       header(web, operations),
       "  @operations " <> list(operations) <> "\n",
-      body(),
+      AxonnKit.Operations.body(),
       Enum.map_join(operations, &(clause(&1) <> "\n")),
       "  def run(_unknown, _params, _who), do: outcome({:error, :unknown_operation})\n",
       helpers(operations),
@@ -39,10 +39,12 @@ defmodule AxonnKit.Operations.Scoped do
         """
           def run(:#{operation.slug}, params, who) do
             #{as}(who, fn scope ->
-              #{resource}
-              |> Ash.Changeset.for_create(:#{operation.slug}, Map.take(params, #{inputs}), scope)
-              |> Ash.create()
-              |> outcome()
+              with {:ok, input} <- input(params, #{resource}, #{inputs}, :create, {:scope, scope}) do
+                #{resource}
+                |> Ash.Changeset.for_create(:#{operation.slug}, input, scope)
+                |> Ash.create()
+                |> outcome()
+              end
             end)
           end
         """
@@ -56,10 +58,12 @@ defmodule AxonnKit.Operations.Scoped do
                   {:refused, [@not_yours]}
 
                 record ->
-                  record
-                  |> Ash.Changeset.for_update(:#{operation.slug}, Map.take(params, #{inputs}), scope)
-                  |> Ash.update()
-                  |> outcome()
+                  with {:ok, input} <- input(params, #{resource}, #{inputs}, :update, {:scope, scope}) do
+                    record
+                    |> Ash.Changeset.for_update(:#{operation.slug}, input, scope)
+                    |> Ash.update()
+                    |> outcome()
+                  end
               end
             end)
           end
@@ -82,11 +86,14 @@ defmodule AxonnKit.Operations.Scoped do
   def clause(%{kind: :create} = operation) do
     """
       def run(:#{operation.slug}, params, who) do
-        #{inspect(operation.resource)}
-        |> Ash.Changeset.for_create(:create, Map.take(params, #{inspect(operation.inputs)}))
-        |> Ash.Changeset.force_change_attribute(:visitor_id, who.visitor_id)
-    #{follows(operation)}    |> Ash.create()
-        |> outcome()
+        with {:ok, input} <-
+               input(params, #{inspect(operation.resource)}, #{inspect(operation.inputs)}, :create, {:owners, owners(who)}) do
+          #{inspect(operation.resource)}
+          |> Ash.Changeset.for_create(:create, input)
+          |> Ash.Changeset.force_change_attribute(:visitor_id, who.visitor_id)
+    #{follows(operation)}      |> Ash.create()
+          |> outcome()
+        end
       end
     """
   end
@@ -99,10 +106,13 @@ defmodule AxonnKit.Operations.Scoped do
             {:refused, [@not_yours]}
 
           record ->
-            record
-            |> Ash.Changeset.for_update(:update, Map.take(params, #{inspect(operation.inputs)}))
-            |> Ash.update()
-            |> outcome()
+            with {:ok, input} <-
+                   input(params, #{inspect(operation.resource)}, #{inspect(operation.inputs)}, :update, {:owners, owners(who)}) do
+              record
+              |> Ash.Changeset.for_update(:update, input)
+              |> Ash.update()
+              |> outcome()
+            end
         end
       end
     """
@@ -120,7 +130,7 @@ defmodule AxonnKit.Operations.Scoped do
   end
 
   defp follows(%{follows: "account"}),
-    do: "    |> Ash.Changeset.force_change_attribute(:user_id, user_id(who))\n"
+    do: "      |> Ash.Changeset.force_change_attribute(:user_id, user_id(who))\n"
 
   defp follows(_operation), do: ""
 
@@ -145,35 +155,14 @@ defmodule AxonnKit.Operations.Scoped do
     """
   end
 
-  defp body do
-    """
-      @kept 500
-
-      def operations, do: @operations
-
-      def operation(name) do
-        case Enum.find(@operations, &(Atom.to_string(&1.slug) == name)) do
-          %{slug: slug} -> {:ok, slug}
-          nil -> :error
-        end
-      end
-
-      def values(params) do
-        for {name, value} <- Map.drop(params, ["_csrf_token", "_page", "id"]),
-            is_binary(value),
-            into: %{},
-            do: {name, String.slice(value, 0, @kept)}
-      end
-
-    """
-  end
-
   defp helpers(operations) do
     scopes = MapSet.new(operations, &{&1.scope, &1.kind})
     has? = fn scope -> Enum.any?(operations, &(&1.scope == scope)) end
 
     visitor? =
       Enum.any?(operations, &(&1.scope not in ["account", "organization"] and &1.kind != :create))
+
+    visitors? = Enum.any?(operations, &(&1.scope not in ["account", "organization"]))
 
     follows? = Enum.any?(operations, &(&1[:follows] == "account"))
 
@@ -187,7 +176,8 @@ defmodule AxonnKit.Operations.Scoped do
       if(has?.("organization"), do: as_member(), else: ""),
       if(owned?, do: owned(), else: ""),
       if(visitor?, do: visitors(), else: ""),
-      if(follows? or visitor?, do: user_id(), else: "")
+      if(visitors?, do: owners(), else: ""),
+      if(follows? or visitors?, do: user_id(), else: "")
     ]
     |> Enum.join()
   end
@@ -245,6 +235,13 @@ defmodule AxonnKit.Operations.Scoped do
     """
   end
 
+  defp owners do
+    """
+
+      defp owners(who), do: Enum.reject([who.visitor_id, user_id(who)], &is_nil/1)
+    """
+  end
+
   defp user_id do
     """
 
@@ -279,6 +276,9 @@ defmodule AxonnKit.Operations.Scoped do
       end
 
       defp sentence(%{field: field} = error) when is_atom(field) and not is_nil(field),
+        do: label(field) <> " " <> problem(error)
+
+      defp sentence(%{fields: [field | _]} = error) when is_atom(field),
         do: label(field) <> " " <> problem(error)
 
       defp sentence(_error), do: @failed

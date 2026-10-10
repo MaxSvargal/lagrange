@@ -37,11 +37,14 @@ defmodule AxonnKit.Operations do
   def clause(%{kind: :create} = operation) do
     """
       def run(:#{operation.slug}, params, visitor) do
-        #{inspect(operation.resource)}
-        |> Ash.Changeset.for_create(:create, Map.take(params, #{inspect(operation.inputs)}))
-        |> Ash.Changeset.force_change_attribute(:visitor_id, visitor)
-        |> Ash.create()
-        |> outcome()
+        with {:ok, input} <-
+               input(params, #{inspect(operation.resource)}, #{inspect(operation.inputs)}, :create, {:owners, [visitor]}) do
+          #{inspect(operation.resource)}
+          |> Ash.Changeset.for_create(:create, input)
+          |> Ash.Changeset.force_change_attribute(:visitor_id, visitor)
+          |> Ash.create()
+          |> outcome()
+        end
       end
     """
   end
@@ -54,10 +57,13 @@ defmodule AxonnKit.Operations do
             {:refused, [@not_yours]}
 
           record ->
-            record
-            |> Ash.Changeset.for_update(:update, Map.take(params, #{inspect(operation.inputs)}))
-            |> Ash.update()
-            |> outcome()
+            with {:ok, input} <-
+                   input(params, #{inspect(operation.resource)}, #{inspect(operation.inputs)}, :update, {:owners, [visitor]}) do
+              record
+              |> Ash.Changeset.for_update(:update, input)
+              |> Ash.update()
+              |> outcome()
+            end
         end
       end
     """
@@ -88,6 +94,7 @@ defmodule AxonnKit.Operations do
         _match, "" -> "@operations [\n    #{entry(operation)}\n  "
         _match, _newline -> "@operations [\n    #{entry(operation)},\n"
       end)
+      |> AxonnKit.insert(path, "defp input(", ~r/^  def run\(/m, &(reading() <> &1))
       |> AxonnKit.insert(
         path,
         "def run(:#{slug},",
@@ -136,7 +143,10 @@ defmodule AxonnKit.Operations do
     """
   end
 
-  defp body do
+  @doc "What every `<App>Web.Operations` carries besides its clauses: the list, `submit/3`, and the reading of a browser's submission (`design/FR-350`)."
+  def body, do: listing() <> reading() <> kept()
+
+  defp listing do
     """
       @kept 500
 
@@ -149,12 +159,120 @@ defmodule AxonnKit.Operations do
         end
       end
 
-      def values(params) do
-        for {name, value} <- Map.drop(params, ["_csrf_token", "_page", "id"]),
-            is_binary(value),
-            into: %{},
-            do: {name, String.slice(value, 0, @kept)}
+    """
+  end
+
+  defp reading do
+    """
+      @carried ~w(_csrf_token _page _method _target id)
+
+      def submit(operation, params, who) do
+        run(operation, params, who)
+      rescue
+        error ->
+          Logger.error("operation failed: " <> Exception.format(:error, error, __STACKTRACE__))
+          {:refused, [@failed]}
       end
+
+      defp input(params, resource, inputs, kind, reach) do
+        params = flat(params)
+        ignored(params, inputs)
+
+        input =
+          for name <- inputs, {:ok, value} <- [given(params, name, resource, kind)], into: %{} do
+            {name, value}
+          end
+
+        case unreachable(resource, input, reach) do
+          [] -> {:ok, input}
+          sentences -> {:refused, sentences}
+        end
+      end
+
+      defp flat(params) do
+        Enum.reduce(params, params, fn
+          {name, %{} = nested}, flat when not is_struct(nested) ->
+            flat |> Map.delete(name) |> then(&Map.merge(nested, &1))
+
+          _value, flat ->
+            flat
+        end)
+      end
+
+      defp ignored(params, inputs) do
+        case Enum.reject(Map.keys(params) -- (inputs ++ @carried), &String.starts_with?(&1, "_unused_")) do
+          [] -> :ok
+          names -> Logger.warning("operation ignored: " <> Enum.join(names, ", "))
+        end
+      end
+
+      defp given(params, name, resource, kind) do
+        related = String.replace_suffix(name, "_id", "")
+
+        value =
+          case params do
+            %{^name => value} -> value
+            %{^related => value} when related != name and is_binary(value) -> value
+            _absent -> :absent
+          end
+
+        case {value, boolean?(resource, name)} do
+          {:absent, true} when kind == :create -> {:ok, false}
+          {:absent, _boolean} -> :absent
+          {"", _boolean} -> {:ok, nil}
+          {"on", true} -> {:ok, true}
+          {[_ | _] = values, _boolean} -> {:ok, Enum.reject(values, &(&1 == ""))}
+          {value, _boolean} -> {:ok, value}
+        end
+      end
+
+      defp boolean?(resource, name) do
+        Enum.any?(
+          Ash.Resource.Info.attributes(resource),
+          &(Atom.to_string(&1.name) == name and &1.type == Ash.Type.Boolean)
+        )
+      end
+
+      defp unreachable(resource, input, reach) do
+        for %{type: :belongs_to, source_attribute: key, destination: destination, name: name} <-
+              Ash.Resource.Info.relationships(resource),
+            id <- [input[Atom.to_string(key)]],
+            is_binary(id),
+            not reach?(destination, id, reach),
+            do: label(name) <> " was not found."
+      end
+
+      defp reach?(resource, id, {:scope, scope}), do: match?({:ok, _}, Ash.get(resource, id, scope))
+
+      defp reach?(resource, id, {:owners, owners}) do
+        case Ash.get(resource, id) do
+          {:ok, record} ->
+            case for(key <- [:visitor_id, :user_id], owner <- [Map.get(record, key)], owner, do: owner) do
+              [] -> true
+              owned -> Enum.any?(owned, &(&1 in owners))
+            end
+
+          _missing ->
+            false
+        end
+      end
+
+    """
+  end
+
+  defp kept do
+    """
+      def values(params) do
+        for {name, value} <- Map.drop(flat(params), @carried),
+            kept <- [kept(value)],
+            kept != nil,
+            into: %{},
+            do: {name, kept}
+      end
+
+      defp kept(value) when is_binary(value), do: String.slice(value, 0, @kept)
+      defp kept([_ | _] = values), do: values |> Enum.filter(&is_binary/1) |> Enum.map(&kept/1)
+      defp kept(_value), do: nil
 
     """
   end
@@ -191,6 +309,9 @@ defmodule AxonnKit.Operations do
       end
 
       defp sentence(%{field: field} = error) when is_atom(field) and not is_nil(field),
+        do: label(field) <> " " <> problem(error)
+
+      defp sentence(%{fields: [field | _]} = error) when is_atom(field),
         do: label(field) <> " " <> problem(error)
 
       defp sentence(_error), do: @failed
