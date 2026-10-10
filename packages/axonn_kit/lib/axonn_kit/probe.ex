@@ -319,7 +319,7 @@ defmodule AxonnKit.Probe do
       {page, form} ->
         controls = Form.controls(form)
         seeded = seeded(resource, inputs)
-        form = %{page: page, selector: selector, controls: controls}
+        form = %{page: page, selector: selector, event: slug, controls: controls}
 
         variants =
           Form.variants(controls, &sample(resource, seeded, &1),
@@ -555,9 +555,15 @@ defmodule AxonnKit.Probe do
       params = pairs |> Form.params() |> Map.merge(extra)
 
       result =
-        view
-        |> Phoenix.LiveViewTest.element(first_form(conn.resp_body, form.selector))
-        |> Phoenix.LiveViewTest.render_submit(params)
+        case one_form(conn.resp_body, form.selector) do
+          nil ->
+            Phoenix.LiveViewTest.render_submit(view, form.event, params)
+
+          selector ->
+            view
+            |> Phoenix.LiveViewTest.element(selector)
+            |> Phoenix.LiveViewTest.render_submit(params)
+        end
 
       case result do
         html when is_binary(html) ->
@@ -679,11 +685,11 @@ defmodule AxonnKit.Probe do
     end)
   end
 
-  defp first_form(html, selector) do
+  defp one_form(html, selector) do
     case html |> LazyHTML.from_document() |> LazyHTML.query(selector) |> Enum.to_list() do
       [first, _second | _more] ->
         case attribute(first, "id") do
-          "" -> selector
+          "" -> nil
           id -> ~s(form[id="#{id}"])
         end
 
