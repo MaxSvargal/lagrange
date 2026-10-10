@@ -151,6 +151,10 @@ defmodule AxonnKit.Wiring do
         :not_checked ->
           {:not_checked, Map.put(place, "said", "#{name} #{attribute} is computed")}
 
+        {:not_loaded, module} ->
+          {:not_checked,
+           Map.put(place, "said", "#{name} #{attribute}: #{inspect(module)} could not be loaded")}
+
         {:missing, verb, path} ->
           Map.merge(place, %{
             "check" => "route",
@@ -199,11 +203,18 @@ defmodule AxonnKit.Wiring do
         if Map.has_key?(operations, slug), do: :ok, else: {:no_operation, slug, path}
 
       path ->
-        if static?(path, Keyword.get(opts, :static, [])) or routed?(verb, path, routes),
-          do: :ok,
-          else: {:missing, verb, path}
+        static = Keyword.get(opts, :static, [])
+
+        cond do
+          static?(path, static) or routed?(verb, path, routes) -> :ok
+          unloaded = not_loaded(routes) || not_loaded(static) -> {:not_loaded, unloaded}
+          true -> {:missing, verb, path}
+        end
     end
   end
+
+  defp not_loaded({:not_loaded, module}), do: module
+  defp not_loaded(_known), do: nil
 
   defp path({:literal, value}) do
     cond do
@@ -225,8 +236,12 @@ defmodule AxonnKit.Wiring do
 
   defp strip(path), do: path |> String.split(["?", "#"]) |> hd()
 
+  defp static?(_path, {:not_loaded, _web}), do: false
+
   defp static?(path, static),
     do: Enum.any?(static, &(path == "/" <> &1 or String.starts_with?(path, "/" <> &1 <> "/")))
+
+  defp routed?(_verb, _path, {:not_loaded, _router}), do: false
 
   defp routed?(verb, path, routes) do
     segments = segments(path)
@@ -505,17 +520,20 @@ defmodule AxonnKit.Wiring do
 
   defp module([head | tail], aliases), do: Module.concat(Map.get(aliases, head, [head]) ++ tail)
 
-  defp routes(router) do
+  @doc false
+  def routes(router) do
     if Code.ensure_loaded?(router),
       do: Enum.map(Phoenix.Router.routes(router), &%{verb: &1.verb, path: &1.path}),
-      else: []
+      else: {:not_loaded, router}
   end
 
   @doc false
   def static(web) do
-    if Code.ensure_loaded?(web) and function_exported?(web, :static_paths, 0),
-      do: web.static_paths(),
-      else: []
+    cond do
+      not Code.ensure_loaded?(web) -> {:not_loaded, web}
+      function_exported?(web, :static_paths, 0) -> web.static_paths()
+      true -> []
+    end
   end
 
   defp operations(module) do
