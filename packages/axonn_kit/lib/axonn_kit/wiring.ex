@@ -153,7 +153,7 @@ defmodule AxonnKit.Wiring do
 
         {:not_loaded, module} ->
           {:not_checked,
-           Map.put(place, "said", "#{name} #{attribute}: #{inspect(module)} could not be loaded")}
+           Map.put(place, "said", "#{name} #{attribute}: #{inspect(module)} could not be read")}
 
         {:missing, verb, path} ->
           Map.merge(place, %{
@@ -532,7 +532,26 @@ defmodule AxonnKit.Wiring do
     cond do
       not Code.ensure_loaded?(web) -> {:not_loaded, web}
       function_exported?(web, :static_paths, 0) -> web.static_paths()
-      true -> []
+      true -> endpoint_static(Module.concat(web, Endpoint))
+    end
+  end
+
+  defp endpoint_static(endpoint) do
+    with true <- Code.ensure_loaded?(endpoint),
+         source when is_list(source) <- endpoint.module_info(:compile)[:source],
+         {:ok, text} <- File.read(source) do
+      cond do
+        not String.contains?(text, "Plug.Static") ->
+          []
+
+        words = Regex.run(~r/Plug\.Static,.*?only:\s*~w[(\[{]([^)\]}]*)/s, text) ->
+          String.split(List.last(words))
+
+        true ->
+          {:not_loaded, endpoint}
+      end
+    else
+      _unreadable -> {:not_loaded, endpoint}
     end
   end
 
