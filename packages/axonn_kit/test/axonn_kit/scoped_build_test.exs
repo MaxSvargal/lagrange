@@ -50,7 +50,7 @@ defmodule AxonnKit.ScopedBuildTest do
     assert files["lib/tasks_web/operations.ex"] =~ "Ash.destroy([action: :delete_deal] ++ scope)"
 
     assert files["test/tasks_web/operations/delete_deal_test.exs"] =~
-             "aimed at another organization's row, it removes nothing"
+             "aimed at another organization's row, it changes nothing"
   end
 
   test "an account entity is related to its actor and read only through it" do

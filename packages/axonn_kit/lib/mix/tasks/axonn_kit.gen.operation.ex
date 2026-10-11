@@ -50,7 +50,6 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
       web = AxonnKit.web(igniter)
       dir = AxonnKit.web_dir(igniter)
       base = AxonnKit.base(igniter)
-      page = "#{dir}/controllers/page_html/#{AxonnKit.Naming.page_slug(operation.page)}.html.heex"
 
       igniter
       |> AxonnKit.Operations.ensure()
@@ -61,11 +60,7 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
         AxonnKit.Forms.module(web, operation),
         AxonnKit.Forms.component(web, base, operation)
       )
-      |> AxonnKit.append(
-        page,
-        "#{inspect(AxonnKit.Forms.module(web, operation))}.form",
-        "\n" <> AxonnKit.Forms.call(web, operation, listed?(page, operation)) <> "\n"
-      )
+      |> mount(dir, web, operation)
       |> AxonnKit.Samples.ensure()
       |> AxonnKit.create_module(
         Module.concat([web, Operations, AxonnKit.camelize(operation.slug) <> "Test"]),
@@ -74,8 +69,38 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
       )
     end
 
-    defp listed?(page, operation),
-      do: File.regular?(page) and File.read!(page) =~ "<- @#{operation.table}"
+    defp mount(igniter, dir, web, operation) do
+      igniter =
+        Enum.reduce(~w(ex heex), igniter, fn extension, igniter ->
+          Igniter.include_glob(igniter, glob(igniter, "#{dir}/**/*.#{extension}"))
+        end)
+
+      sources =
+        for source <- Rewrite.sources(igniter.rewrite),
+            String.starts_with?(source.path, dir <> "/"),
+            into: %{},
+            do: {source.path, Rewrite.Source.get(source, :content)}
+
+      case AxonnKit.Mounts.additions(sources, web, [operation]) do
+        {additions, []} ->
+          Enum.reduce(additions, igniter, fn {path, addition}, igniter ->
+            Igniter.update_file(igniter, path, fn source ->
+              Rewrite.Source.update(source, :content, &(String.trim_trailing(&1) <> "\n" <> addition))
+            end)
+          end)
+
+        {_none, _unmounted} ->
+          Igniter.add_notice(
+            igniter,
+            "#{AxonnKit.Mounts.template(dir, operation)} does not exist; add " <>
+              "#{inspect(AxonnKit.Forms.module(web, operation))}.form where it belongs."
+          )
+      end
+    end
+
+    # Igniter's test mode matches a glob against expanded paths.
+    defp glob(igniter, pattern),
+      do: if(igniter.assigns[:test_mode?], do: Path.expand(pattern), else: pattern)
 
     defp kind(kind) when kind in ~w(create update delete), do: String.to_atom(kind)
     defp kind(other), do: Mix.raise("--kind is create, update or delete, not #{inspect(other)}")

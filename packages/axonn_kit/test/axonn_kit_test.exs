@@ -212,9 +212,23 @@ defmodule AxonnKitTest do
 
       test = content(igniter, "test/test_web/operations/create_task_test.exs")
       assert test =~ ~s(@inputs ["title", "done"])
-      assert test =~ "each required input blank"
-      assert test =~ "not shown to another visitor"
+      assert test =~ "AxonnKit.Probe.findings(:create_task)"
+      assert test =~ "with each required input of"
+      assert test =~ "aimed at another visitor's row"
       assert_creates(igniter, "test/support/samples.exs")
+    end
+
+    test "a page that already submits it is left as it was (design/FR-360/S2)" do
+      bound = ~s(<main>\n  <form phx-submit="create_task"><input name="title" /></form>\n</main>\n)
+
+      igniter =
+        project(:app)
+        |> Igniter.update_file("lib/test_web/controllers/page_html/home.html.heex", fn source ->
+          Rewrite.Source.update(source, :content, fn _ -> bound end)
+        end)
+        |> gen("operation", ["create_task", "--entity", "Task", "--inputs", "title"])
+
+      assert content(igniter, "lib/test_web/controllers/page_html/home.html.heex") == bound
     end
 
     test "an update on an application reads the visitor's rows and forges another visitor's" do
@@ -239,7 +253,7 @@ defmodule AxonnKitTest do
 
       test = content(igniter, "test/test_web/operations/rename_task_test.exs")
       assert test =~ "aimed at another visitor's row"
-      assert test =~ "render_submit(params)"
+      assert test =~ "AxonnKit.Probe.findings(:rename_task)"
       refute test =~ "defp filled"
     end
 

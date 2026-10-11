@@ -145,8 +145,9 @@ defmodule Axonn.Umbrella.MixProject do
         "mutants.sweep --check-targets",
         # Medium confidence or above; reviewed false positives live in .sobelow-skips.
         "cmd --app axonn mix sobelow --skip --exit medium",
-        # Four lanes at once: apps/axonn less :machine_global, :machine_global alone,
-        # apps/axonn_web with the browser tier required and :a11y and :soak on, and apps/axonn_admin.
+        # Five lanes at once: apps/axonn less :machine_global, :machine_global alone,
+        # apps/axonn_web with the browser tier required and :a11y and :soak on, apps/axonn_admin,
+        # and packages/axonn_kit on the umbrella's deps.
         &test_side_by_side/1
       ],
       # T0, the agent loop's gate 30.
@@ -240,7 +241,8 @@ defmodule Axonn.Umbrella.MixProject do
       {"axonn", "apps/axonn", ["--exclude", "machine_global:true"], env},
       {"axonn-machine-global", "apps/axonn", ["--only", "machine_global:true"], env},
       {"axonn_web", "apps/axonn_web", [], web_env},
-      {"axonn_admin", "apps/axonn_admin", [], env}
+      {"axonn_admin", "apps/axonn_admin", [], env},
+      {"axonn_kit", "packages/axonn_kit", [], [{"MIX_DEPS_PATH", Path.expand("deps")} | env]}
     ]
 
     if args == [] do

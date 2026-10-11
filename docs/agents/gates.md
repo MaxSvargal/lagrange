@@ -75,10 +75,11 @@ violation, not a routine regeneration.
 - **`:machine_global` is its own `prepush` lane.** The tier sweeps the whole
   Postgres cluster, but a lane is its own `mix test` invocation and so gets
   its own container, so the sweep cannot reach another lane's sandboxes.
-  `prepush` runs four lanes side by side: `apps/axonn` with `--exclude
+  `prepush` runs five lanes side by side: `apps/axonn` with `--exclude
   machine_global:true`, `apps/axonn` with `--only machine_global:true`,
   `apps/axonn_web` with `AXONN_REQUIRE_BROWSER`, `AXONN_A11Y` and
-  `AXONN_SOAK` set, and `apps/axonn_admin` (`side_by_side_lanes/1` in
+  `AXONN_SOAK` set, `apps/axonn_admin`, and `packages/axonn_kit` with
+  `MIX_DEPS_PATH` at the umbrella's `deps/` (`side_by_side_lanes/1` in
   `mix.exs`). Measured 2026-09-03, alone: 117 tests in about 251s, against
   109s for the other 2202 tests in `apps/axonn`.
   CI runs `--only machine_global:true` as its own shard too. Use the value
