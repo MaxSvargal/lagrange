@@ -40,6 +40,34 @@ defmodule AxonnKit.PlanTest do
     assert Plan.with_items(following).items == ["accounts"]
   end
 
+  test "with sign-in, a visitor's rows follow the account; other scopes stay (design/FR-365/S2)" do
+    plan =
+      Plan.new(%{
+        "items" => ["accounts"],
+        "entities" => [
+          %{"name" => "Task"},
+          %{"name" => "Note", "scope" => "visitor"},
+          %{"name" => "Post", "scope" => "public"},
+          %{"name" => "Invoice", "scope" => "account"}
+        ]
+      })
+
+    assert [
+             %{"name" => "Task", "scope" => "visitor", "follows" => "account"},
+             %{"name" => "Note", "scope" => "visitor", "follows" => "account"},
+             %{"name" => "Post", "scope" => "public"} = post,
+             %{"name" => "Invoice", "scope" => "account"} = invoice
+           ] = Plan.with_owners(plan).entities
+
+    refute Map.has_key?(post, "follows")
+    refute Map.has_key?(invoice, "follows")
+  end
+
+  test "without sign-in, a visitor's rows stay the visitor's" do
+    plan = Plan.new(%{"entities" => [%{"name" => "Task"}]})
+    assert Plan.with_owners(plan) == plan
+  end
+
   test "owner and admin run everything and member all but deletes, unless the plan says" do
     plan = Plan.new(%{"operations" => @operations, "roles" => %{"member" => ["create_deal"], "viewer" => []}})
 

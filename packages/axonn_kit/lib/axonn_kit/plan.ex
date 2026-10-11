@@ -158,6 +158,25 @@ defmodule AxonnKit.Plan do
       Enum.any?(plan.entities, &(scope(&1) == "account" or &1["follows"] == "account"))
   end
 
+  @doc """
+  The plan with every visitor entity following the account when people
+  sign in, so what a visitor wrote is theirs after signing in
+  (`design/FR-365`).
+  """
+  def with_owners(%__MODULE__{} = plan) do
+    if accounts?(plan) do
+      %{plan | entities: Enum.map(plan.entities, &owned/1)}
+    else
+      plan
+    end
+  end
+
+  defp owned(entity) do
+    if scope(entity) == "visitor" and is_nil(entity["follows"]),
+      do: Map.merge(entity, %{"scope" => "visitor", "follows" => "account"}),
+      else: entity
+  end
+
   @doc "Whether people belong to organizations in the application `plan` builds."
   def organizations?(%__MODULE__{} = plan) do
     "organizations" in plan.items or Enum.any?(plan.entities, &(scope(&1) == "organization"))
