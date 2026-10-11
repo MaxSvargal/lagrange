@@ -81,12 +81,10 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
             into: %{},
             do: {source.path, Rewrite.Source.get(source, :content)}
 
-      case AxonnKit.Mounts.additions(sources, web, [operation]) do
-        {additions, []} ->
-          Enum.reduce(additions, igniter, fn {path, addition}, igniter ->
-            Igniter.update_file(igniter, path, fn source ->
-              Rewrite.Source.update(source, :content, &(String.trim_trailing(&1) <> "\n" <> addition))
-            end)
+      case AxonnKit.Mounts.placed(sources, web, [operation]) do
+        {placed, []} ->
+          Enum.reduce(placed, igniter, fn {path, content}, igniter ->
+            Igniter.update_file(igniter, path, &Rewrite.Source.update(&1, :content, content))
           end)
 
         {_none, _unmounted} ->

@@ -17,6 +17,10 @@ defmodule AxonnKit.Forms do
     ~s(<#{inspect(module(web, operation))}.form values={@values} errors={@errors} page={@page} records={@#{operation.table}}#{links(operation)} />)
   end
 
+  def call(web, operation, {:row, var}) do
+    ~s(<#{inspect(module(web, operation))}.form values={@values} errors={@errors} page={@page} records={[#{var}]}#{links(operation)} />)
+  end
+
   def call(web, operation, _listed?) do
     ~s(<#{inspect(module(web, operation))}.form values={@values} errors={@errors} page={@page} records={@#{operation.table}}#{links(operation)} />)
   end
