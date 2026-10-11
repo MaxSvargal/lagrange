@@ -27,7 +27,7 @@ defmodule AxonnKit.Samples do
         for attribute <- Ash.Resource.Info.public_attributes(resource),
             required?(resource, attribute.name),
             into: %{},
-            do: {attribute.name, value(attribute.type)}
+            do: {attribute.name, sample(attribute)}
       end
 
       def required?(resource, name) do
@@ -38,8 +38,13 @@ defmodule AxonnKit.Samples do
       end
 
       def form_value(resource, name) do
-        resource |> Ash.Resource.Info.attribute(name) |> Map.fetch!(:type) |> value() |> to_string()
+        resource |> Ash.Resource.Info.attribute(name) |> sample() |> to_string()
       end
+
+      def sample(%{type: Ash.Type.Atom, constraints: constraints}),
+        do: hd(constraints[:one_of] || [:sample])
+
+      def sample(%{type: type}), do: value(type)
 
       def value(Ash.Type.Integer), do: 1
       def value(Ash.Type.Float), do: 1.5

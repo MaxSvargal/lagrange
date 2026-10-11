@@ -45,6 +45,10 @@ defmodule AxonnKit.Probe do
           @tag timeout: :infinity
           test "probe" do
             AxonnKit.Probe.report(:persistent_term.get({AxonnKit.Probe, :plan}))
+          rescue
+            error ->
+              IO.puts(:stderr, "the probe crashed: " <> Exception.format(:error, error, __STACKTRACE__))
+              reraise error, __STACKTRACE__
           end
         end
       end
@@ -377,6 +381,8 @@ defmodule AxonnKit.Probe do
     if op["kind"] in ["update", "delete"], do: own_row(probe, resource)
     pairs = Form.pairs(form.controls, variant.overrides)
     before = count(resource)
+    unticked = unticked(op, form, variant)
+    falses = unticked && falses(resource, unticked)
     times = if variant.variant == "twice", do: 2, else: 1
     outcome = Enum.reduce(1..times, nil, fn _time, _last -> submit(probe, form, pairs, %{}) end)
     saved? = op["kind"] == "create" and count(resource) > before
@@ -398,10 +404,31 @@ defmodule AxonnKit.Probe do
         typed =
           for {name, value} <- variant.overrides, is_binary(value), into: %{}, do: {name, value}
 
+        ticked =
+          if saved? and is_binary(unticked) and falses(resource, unticked) == falses,
+            do: [{"saved ticked", "#{unticked} was left unticked and saved as true"}],
+            else: []
+
         for {response, said} <-
               answered(answer, op, variant, typed, saved?) ++
-                reload(probe, answer, op, variant, typed),
+                ticked ++ reload(probe, answer, op, variant, typed),
             do: Map.merge(base, %{"response" => response, "said" => said})
+    end
+  end
+
+  defp unticked(%{"kind" => "create"}, form, %{variant: "unchecked", control: name}) do
+    case Enum.find(form.controls, &(&1.name == name)) do
+      %{field: field} -> field
+      nil -> nil
+    end
+  end
+
+  defp unticked(_op, _form, _variant), do: nil
+
+  defp falses(resource, field) do
+    case Ash.read(resource, opts(resource)) do
+      {:ok, rows} -> Enum.count(rows, &(Map.get(&1, String.to_atom(field)) == false))
+      _unreadable -> 0
     end
   end
 
@@ -735,7 +762,7 @@ defmodule AxonnKit.Probe do
         text(attribute)
 
       %{name: name} ->
-        seeded[to_string(name)] || form_value(nil, attribute_type(resource, to_string(name)))
+        seeded[to_string(name)] || form_value(nil, field(resource, to_string(name)))
     end
   end
 
@@ -801,35 +828,61 @@ defmodule AxonnKit.Probe do
 
     Map.new(inputs, fn input ->
       value = row && Map.get(row, String.to_atom(input))
-      {input, form_value(value, attribute_type(resource, input))}
+      {input, form_value(value, field(resource, input))}
     end)
   end
 
-  defp form_value(_value, Ash.Type.Boolean), do: "true"
+  @moments [Ash.Type.UtcDatetime, Ash.Type.UtcDatetimeUsec, Ash.Type.NaiveDatetime]
 
-  defp form_value(nil, type) when type in [Ash.Type.Integer, Ash.Type.Float, Ash.Type.Decimal],
-    do: "1"
+  defp form_value(_value, %{type: Ash.Type.Boolean}), do: "true"
 
-  defp form_value(nil, Ash.Type.Date), do: Date.to_iso8601(Date.utc_today())
-  defp form_value(nil, _type), do: "Probe"
-  defp form_value(%Date{} = date, _type), do: Date.to_iso8601(date)
-  defp form_value(value, _type), do: to_string(value)
+  defp form_value(nil, %{type: type})
+       when type in [Ash.Type.Integer, Ash.Type.Float, Ash.Type.Decimal],
+       do: "1"
+
+  defp form_value(nil, %{type: Ash.Type.Date}), do: Date.to_iso8601(Date.utc_today())
+  defp form_value(nil, %{type: type}) when type in @moments, do: moment(DateTime.utc_now())
+
+  defp form_value(nil, %{type: Ash.Type.Atom, constraints: constraints}) do
+    case constraints[:one_of] do
+      [first | _] -> to_string(first)
+      _any -> "Probe"
+    end
+  end
+
+  defp form_value(nil, _attribute), do: "Probe"
+  defp form_value(%Date{} = date, _attribute), do: Date.to_iso8601(date)
+  defp form_value(%DateTime{} = at, _attribute), do: moment(at)
+  defp form_value(%NaiveDateTime{} = at, _attribute), do: moment(at)
+  defp form_value(value, _attribute), do: to_string(value)
+
+  defp moment(at), do: at |> NaiveDateTime.to_iso8601() |> String.slice(0, 16)
+
+  defp changed_values(resource, inputs) do
+    Map.new(seeded(resource, inputs), fn {name, value} ->
+      {name, changed(value, field(resource, name))}
+    end)
+  end
+
+  defp changed(value, %{type: Ash.Type.Atom, constraints: constraints}) do
+    case Enum.map(List.wrap(constraints[:one_of]), &to_string/1) -- [value] do
+      [other | _] -> other
+      [] -> value
+    end
+  end
+
+  defp changed(value, _attribute), do: changed(value)
 
   defp changed(""), do: ""
   defp changed("true"), do: "true"
 
   defp changed(value) do
-    case {Integer.parse(value), Date.from_iso8601(value)} do
-      {{number, ""}, _date} -> Integer.to_string(number + 1)
-      {_number, {:ok, date}} -> date |> Date.add(1) |> Date.to_iso8601()
+    case {Integer.parse(value), Date.from_iso8601(value),
+          NaiveDateTime.from_iso8601(value <> ":00")} do
+      {_number, _date, {:ok, at}} -> at |> NaiveDateTime.add(1, :day) |> moment()
+      {{number, ""}, _date, _at} -> Integer.to_string(number + 1)
+      {_number, {:ok, date}, _at} -> date |> Date.add(1) |> Date.to_iso8601()
       _text -> "Changed " <> value
-    end
-  end
-
-  defp attribute_type(resource, input) do
-    case Ash.Resource.Info.attribute(resource, String.to_atom(input)) do
-      %{type: type} -> type
-      nil -> nil
     end
   end
 
@@ -999,7 +1052,7 @@ defmodule AxonnKit.Probe do
         required?(resource, attribute.name),
         attribute.name not in [:organization_id, :user_id, :visitor_id],
         into: %{},
-        do: {attribute.name, form_value(nil, attribute.type)}
+        do: {attribute.name, form_value(nil, attribute)}
   end
 
   # --- reads ---------------------------------------------------------------
@@ -1084,10 +1137,7 @@ defmodule AxonnKit.Probe do
         if kind in ["update", "delete"],
           do: seed_own(probe.accounts.owner, resource, :organization)
 
-      values =
-        Map.new(seeded(resource, inputs(operation)), fn {name, value} ->
-          {name, changed(value)}
-        end)
+      values = changed_values(resource, inputs(operation))
 
       params = if target, do: Map.put(values, "id", to_string(target.id)), else: values
       before = count(resource)
@@ -1195,8 +1245,7 @@ defmodule AxonnKit.Probe do
 
     put_plan(billing, named)
 
-    values =
-      Map.new(seeded(resource, inputs(operation)), fn {name, value} -> {name, changed(value)} end)
+    values = changed_values(resource, inputs(operation))
 
     params = if target, do: Map.put(values, "id", to_string(target.id)), else: values
     before = count(resource)
