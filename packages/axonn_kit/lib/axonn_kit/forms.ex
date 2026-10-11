@@ -10,15 +10,24 @@ defmodule AxonnKit.Forms do
   def call(web, operation, listed? \\ true)
 
   def call(web, %{kind: :create} = operation, true) do
-    ~s(<#{inspect(module(web, operation))}.form values={@values} errors={@errors} page={@page} />)
+    ~s(<#{inspect(module(web, operation))}.form values={@values} errors={@errors} page={@page}#{links(operation)} />)
   end
 
   def call(web, %{kind: :create} = operation, false) do
-    ~s(<#{inspect(module(web, operation))}.form values={@values} errors={@errors} page={@page} records={@#{operation.table}} />)
+    ~s(<#{inspect(module(web, operation))}.form values={@values} errors={@errors} page={@page} records={@#{operation.table}}#{links(operation)} />)
   end
 
   def call(web, operation, _listed?) do
-    ~s(<#{inspect(module(web, operation))}.form values={@values} errors={@errors} page={@page} records={@#{operation.table}} />)
+    ~s(<#{inspect(module(web, operation))}.form values={@values} errors={@errors} page={@page} records={@#{operation.table}}#{links(operation)} />)
+  end
+
+  defp links(operation) do
+    case for {input, %{table: table}} <- Map.get(operation, :links, %{}),
+             input in operation.inputs,
+             do: ~s("#{input}" => @#{table}) do
+      [] -> ""
+      pairs -> " links={%{#{Enum.join(pairs, ", ")}}}"
+    end
   end
 
   def component(web, base, operation) do
@@ -29,6 +38,7 @@ defmodule AxonnKit.Forms do
       attr :values, :map, default: %{}
       attr :errors, :map, default: %{}
       attr :page, :string, required: true
+      attr :links, :map, default: %{}
     __RECORDS_ATTR__
       def form(assigns) do
         ~H"""
@@ -57,13 +67,10 @@ defmodule AxonnKit.Forms do
   defp form(base, %{kind: :create} = operation) do
     inputs =
       Enum.map_join(operation.inputs, "", fn input ->
-        ~s'''
-                <label for="__SLUG__-#{input}">#{AxonnKit.humanize(input)}</label>
-                <input id="__SLUG__-#{input}" name="#{input}" value={(@values[:__SLUG__] || %{})["#{input}"]} />
-        '''
+        control(operation, input, ~s("__SLUG__-#{input}"), ~s<(@values[:__SLUG__] || %{})["#{input}"]>)
       end)
 
-    fields = Enum.map_join(operation.inputs, " ", &"{record.#{&1}}")
+    fields = Enum.map_join(operation.inputs, " ", &shown(operation, &1))
 
     ~s'''
           <form id="__SLUG__" #{submit(base, operation)}>
@@ -78,10 +85,7 @@ defmodule AxonnKit.Forms do
   defp form(base, operation) do
     inputs =
       Enum.map_join(operation.inputs, "", fn input ->
-        ~s'''
-                <label for={"__SLUG__-\#{record.id}-#{input}"}>#{AxonnKit.humanize(input)}</label>
-                <input id={"__SLUG__-\#{record.id}-#{input}"} name="#{input}" value={value(@values, record, "#{input}")} />
-        '''
+        control(operation, input, ~s({"__SLUG__-\#{record.id}-#{input}"}), ~s[value(@values, record, "#{input}")])
       end)
 
     ~s'''
@@ -91,6 +95,60 @@ defmodule AxonnKit.Forms do
           </form>
     '''
   end
+
+  @input_types %{
+    "integer" => ~s(type="number" step="1"),
+    "decimal" => ~s(type="number" step="any"),
+    "date" => ~s(type="date"),
+    "datetime" => ~s(type="datetime-local")
+  }
+
+  defp control(operation, input, id, value) do
+    field = field(operation, input)
+    label = ~s(        <label for=#{id}>#{AxonnKit.humanize(input)}</label>\n)
+
+    label <>
+      case {Map.get(operation, :links, %{})[input], field["type"], field["values"]} do
+        {%{label: shown}, _type, _values} ->
+          ~s(        <select id=#{id} name="#{input}">\n) <>
+            ~s(          <option value="" selected={#{value} in [nil, ""]}></option>\n) <>
+            "          <option :for={link <- @links[\"#{input}\"] || []} value={link.id} " <>
+            "selected={#{value} == to_string(link.id)}>{link.#{shown}}</option>\n" <>
+            ~s(        </select>\n)
+
+        {nil, "boolean", _values} ->
+          ~s(        <input type="hidden" name="#{input}" value="false" />\n) <>
+            ~s(        <input type="checkbox" id=#{id} name="#{input}" value="true" checked={#{value} == "true"} />\n)
+
+        {nil, "text", _values} ->
+          ~s(        <textarea id=#{id} name="#{input}">{#{value}}</textarea>\n)
+
+        {nil, "choice", [_ | _] = values} ->
+          blank = if field["required"] == true, do: "", else: ~s(          <option value="" selected={#{value} in [nil, ""]}></option>\n)
+
+          options =
+            Enum.map_join(values, fn choice ->
+              ~s(          <option value="#{choice}" selected={#{value} == "#{choice}"}>#{AxonnKit.humanize(choice)}</option>\n)
+            end)
+
+          ~s(        <select id=#{id} name="#{input}">\n#{blank}#{options}        </select>\n)
+
+        {nil, type, _values} ->
+          ~s(        <input #{Map.get(@input_types, type, ~s(type="text"))} id=#{id} name="#{input}" value={#{value}} />\n)
+      end
+  end
+
+  defp shown(operation, input) do
+    case field(operation, input) do
+      %{"type" => "choice", "values" => [_ | _]} ->
+        "{record.#{input} && Phoenix.Naming.humanize(record.#{input})}"
+
+      _field ->
+        "{record.#{input}}"
+    end
+  end
+
+  defp field(operation, input), do: operation |> Map.get(:fields, %{}) |> Map.get(input, %{})
 
   defp submit(:app, operation), do: ~s(phx-submit="#{operation.slug}")
 
@@ -112,9 +170,13 @@ defmodule AxonnKit.Forms do
       defp value(values, record, input) do
         case values[:__SLUG__] do
           %{^input => value} -> value
-          _not_refused -> record |> Map.get(String.to_existing_atom(input)) |> to_string()
+          _not_refused -> record |> Map.get(String.to_existing_atom(input)) |> shown()
         end
       end
+
+      defp shown(%DateTime{} = at), do: at |> DateTime.to_naive() |> shown()
+      defp shown(%NaiveDateTime{} = at), do: at |> NaiveDateTime.to_iso8601() |> binary_part(0, 16)
+      defp shown(value), do: to_string(value)
     '''
   end
 

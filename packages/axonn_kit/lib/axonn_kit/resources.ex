@@ -279,13 +279,28 @@ defmodule AxonnKit.Resources do
   @doc false
   def attributes(fields) do
     Enum.map_join(fields, "\n", fn field ->
-      "    attribute :#{field["name"]}, :#{field["type"] || "string"} do\n" <>
+      "    attribute :#{field["name"]}, :#{type(field)} do\n" <>
         "      allow_nil? #{field["required"] != true}\n" <>
-        default(field["default"]) <>
+        constraints(field) <>
+        default(if type(field) == "atom", do: atom(field["default"]), else: field["default"]) <>
         "      public? true\n" <>
         "    end\n"
     end)
   end
+
+  @types %{"text" => "string", "datetime" => "utc_datetime"}
+
+  defp type(%{"type" => "choice", "values" => [_ | _]}), do: "atom"
+  defp type(%{"type" => "choice"}), do: "string"
+  defp type(field), do: Map.get(@types, field["type"], field["type"] || "string")
+
+  defp constraints(%{"type" => "choice", "values" => [_ | _] = values}),
+    do: "      constraints one_of: #{inspect(Enum.map(values, &String.to_atom/1))}\n"
+
+  defp constraints(_field), do: ""
+
+  defp atom(value) when is_binary(value), do: String.to_atom(value)
+  defp atom(value), do: value
 
   defp default(nil), do: ""
   defp default(value), do: "      default #{inspect(value)}\n"

@@ -31,11 +31,26 @@ defmodule AxonnKit.Build do
       entity: entry["entity"],
       resource: Module.concat([Naming.module(app, entry["entity"])]),
       table: entity["table"] || Naming.table(entry["entity"]),
-      inputs: if(entry["kind"] == "delete", do: [], else: entry["inputs"] || []),
+      inputs: if(entry["kind"] == "delete", do: [], else: AxonnKit.Plan.inputs(entity, entry)),
+      fields: Map.new(entity["fields"] || [], &{&1["name"], &1}),
+      links: links(entities, entity),
       page: entry["page"] || "/",
       scope: AxonnKit.Plan.scope(entity),
       follows: entity["follows"]
     }
+  end
+
+  defp links(entities, entity) do
+    for %{"kind" => "belongs_to", "name" => link, "target" => name} <- entity["relations"] || [],
+        target = Enum.find(entities, &(&1["name"] == name)),
+        into: %{} do
+      label =
+        Enum.find_value(target["fields"] || [], "id", fn field ->
+          if field["type"] in [nil, "string", "text"], do: field["name"]
+        end)
+
+      {link <> "_id", %{table: target["table"] || Naming.table(name), label: label}}
+    end
   end
 
   defp web(_app, _names, :blank, _plan, _operations), do: %{}

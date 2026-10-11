@@ -181,7 +181,7 @@ defmodule AxonnKit.Operations.Scoped do
       if(has?.("account"), do: as_person(), else: ""),
       if(has?.("organization"), do: as_member(), else: ""),
       if(owned?, do: owned(), else: ""),
-      if(visitor?, do: visitors(), else: ""),
+      if(visitor?, do: visitors() <> AxonnKit.Operations.adopted(), else: ""),
       if(visitors?, do: owners(), else: ""),
       if(follows? or visitors?, do: user_id(), else: "")
     ]

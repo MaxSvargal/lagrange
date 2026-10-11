@@ -11,7 +11,9 @@ defmodule AxonnKit.Resources.Scoped do
   @doc "The resource of `entity`, scoped to `scope`, with an action per operation of `operations`."
   def resource(app, entity, operations, scope) when scope in [:account, :organization] do
     name = entity["name"]
-    own = for %{"entity" => ^name} = operation <- operations, do: operation
+    own =
+      for %{"entity" => ^name} = operation <- operations,
+          do: Map.put(operation, "inputs", AxonnKit.Plan.inputs(entity, operation))
 
     """
     defmodule #{Naming.module(app, name)} do

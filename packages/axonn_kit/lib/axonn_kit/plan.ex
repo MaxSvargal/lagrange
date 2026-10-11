@@ -152,6 +152,12 @@ defmodule AxonnKit.Plan do
   def scope(%{"scope" => scope}) when scope in @scopes, do: scope
   def scope(_entity), do: "visitor"
 
+  @doc "The inputs of `operation`, a `belongs_to` relation named by its id column."
+  def inputs(entity, operation) do
+    links = for %{"kind" => "belongs_to", "name" => link} <- entity["relations"] || [], do: link
+    Enum.map(operation["inputs"] || [], &if(&1 in links, do: &1 <> "_id", else: &1))
+  end
+
   @doc "Whether people sign in to the application `plan` builds."
   def accounts?(%__MODULE__{} = plan) do
     organizations?(plan) or "accounts" in plan.items or subscriptions?(plan) or

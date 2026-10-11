@@ -16,7 +16,7 @@ defmodule AxonnKit.Operations do
       body(),
       Enum.map_join(operations, &(clause(&1) <> "\n")),
       unknown(),
-      if(scoped?, do: scoped(), else: ""),
+      if(scoped?, do: scoped() <> adopted(), else: ""),
       footer()
     ]
     |> Enum.join()
@@ -126,6 +126,12 @@ defmodule AxonnKit.Operations do
         "defp scoped(",
         "  defp outcome(:ok)",
         String.trim_leading(scoped(), "\n") <> "\n  defp outcome(:ok)"
+      )
+      |> AxonnKit.insert(
+        path,
+        "defp adopted(",
+        "  defp outcome(:ok)",
+        String.trim_leading(adopted(), "\n") <> "\n  defp outcome(:ok)"
       )
     end
   end
@@ -302,6 +308,13 @@ defmodule AxonnKit.Operations do
             do: {name, Map.get(sample, name)}
       end
 
+    """
+  end
+
+  @doc "The id a write naming a sample applies to: the visitor's copy of it, needed by an update or a delete."
+  def adopted do
+    """
+
       defp adopted(resource, id, %{visitor_id: visitor} = owner) do
         adopt(resource, owner)
 
@@ -318,7 +331,6 @@ defmodule AxonnKit.Operations do
           _not_a_sample -> id
         end
       end
-
     """
   end
 
