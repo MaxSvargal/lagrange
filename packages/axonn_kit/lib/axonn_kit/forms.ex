@@ -67,7 +67,12 @@ defmodule AxonnKit.Forms do
   defp form(base, %{kind: :create} = operation) do
     inputs =
       Enum.map_join(operation.inputs, "", fn input ->
-        control(operation, input, ~s("__SLUG__-#{input}"), ~s<(@values[:__SLUG__] || %{})["#{input}"]>)
+        control(
+          operation,
+          input,
+          ~s("__SLUG__-#{input}"),
+          ~s<(@values[:__SLUG__] || %{})["#{input}"]>
+        )
       end)
 
     fields = Enum.map_join(operation.inputs, " ", &shown(operation, &1))
@@ -82,10 +87,57 @@ defmodule AxonnKit.Forms do
     '''
   end
 
-  defp form(base, operation) do
+  defp form(base, %{kind: :update} = operation) when operation.inputs != [] do
+    if toggle?(operation), do: toggle(base, operation), else: rows(base, operation)
+  end
+
+  defp form(base, operation), do: rows(base, operation)
+
+  @doc "Whether `operation` is an update of true-or-false fields only, built as a toggle."
+  def toggle?(%{kind: :update, inputs: [_ | _] = inputs} = operation),
+    do: Enum.all?(inputs, &(field(operation, &1)["type"] == "boolean"))
+
+  def toggle?(_operation), do: false
+
+  defp toggle(:app, operation) do
+    boxes =
+      Enum.map_join(operation.inputs, "", fn input ->
+        id = ~s({"__SLUG__-\#{record.id}-#{input}"})
+
+        ~s[        <input type="checkbox" id=#{id} phx-click="__SLUG__" phx-value-id={record.id} ] <>
+          ~s[phx-value-#{input}={to_string(record.#{input} != true)} checked={record.#{input} == true} />\n] <>
+          ~s[        <label for=#{id}>#{AxonnKit.humanize(input)}</label>\n]
+      end)
+
+    ~s'''
+          <div :for={record <- @records} id={"__SLUG__-\#{record.id}"} data-generated="toggle">
+    #{boxes}      </div>
+    '''
+  end
+
+  defp toggle(:site, operation) do
+    buttons =
+      Enum.map_join(operation.inputs, "", fn input ->
+        ~s[        <button type="submit" name="#{input}" value={to_string(record.#{input} != true)} ] <>
+          ~s[aria-pressed={to_string(record.#{input} == true)}>#{AxonnKit.humanize(input)}</button>\n]
+      end)
+
+    ~s'''
+          <form :for={record <- @records} id={"__SLUG__-\#{record.id}"} data-generated="toggle" #{submit(:site, operation)}>
+    #{hidden(:site)}        <input type="hidden" name="id" value={record.id} />
+    #{buttons}      </form>
+    '''
+  end
+
+  defp rows(base, operation) do
     inputs =
       Enum.map_join(operation.inputs, "", fn input ->
-        control(operation, input, ~s({"__SLUG__-\#{record.id}-#{input}"}), ~s[value(@values, record, "#{input}")])
+        control(
+          operation,
+          input,
+          ~s({"__SLUG__-\#{record.id}-#{input}"}),
+          ~s[value(@values, record, "#{input}")]
+        )
       end)
 
     ~s'''
@@ -124,7 +176,10 @@ defmodule AxonnKit.Forms do
           ~s(        <textarea id=#{id} name="#{input}">{#{value}}</textarea>\n)
 
         {nil, "choice", [_ | _] = values} ->
-          blank = if field["required"] == true, do: "", else: ~s(          <option value="" selected={#{value} in [nil, ""]}></option>\n)
+          blank =
+            if field["required"] == true,
+              do: "",
+              else: ~s(          <option value="" selected={#{value} in [nil, ""]}></option>\n)
 
           options =
             Enum.map_join(values, fn choice ->

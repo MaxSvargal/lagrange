@@ -47,7 +47,11 @@ defmodule AxonnKit.Probe do
             AxonnKit.Probe.report(:persistent_term.get({AxonnKit.Probe, :plan}))
           rescue
             error ->
-              IO.puts(:stderr, "the probe crashed: " <> Exception.format(:error, error, __STACKTRACE__))
+              IO.puts(
+                :stderr,
+                "the probe crashed: " <> Exception.format(:error, error, __STACKTRACE__)
+              )
+
               reraise error, __STACKTRACE__
           end
         end
@@ -301,6 +305,165 @@ defmodule AxonnKit.Probe do
   defp operation(probe, operation), do: probe |> driven(operation) |> elem(1)
 
   defp driven(probe, operation) do
+    if toggle?(operation), do: toggled(probe, operation), else: formed(probe, operation)
+  end
+
+  defp toggle?(%{kind: :update, entity: resource} = operation) do
+    case inputs(operation) do
+      [] -> false
+      inputs -> Enum.all?(inputs, &match?(%{type: Ash.Type.Boolean}, field(resource, &1)))
+    end
+  end
+
+  defp toggle?(_operation), do: false
+
+  defp toggled(probe, operation) do
+    slug = to_string(operation.slug)
+    resource = operation.entity
+    [input | _more] = inputs(operation)
+    base = %{"check" => "toggle", "operation" => slug, "field" => input}
+    own_row(probe, resource)
+
+    case form_page(probe, toggle_selector(probe, slug, input)) do
+      nil ->
+        {[], [Map.put(base, "said", "no page of #{inspect(probe.pages)} has its toggle")]}
+
+      {page, node} ->
+        base = Map.put(base, "page", page)
+        id = toggle_id(probe, node)
+
+        {["toggle"],
+         List.wrap(flipped(probe, resource, base, node, id)) ++
+           List.wrap(toggle_other(probe, resource, base, input))}
+    end
+  end
+
+  defp flipped(probe, resource, base, node, id) do
+    input = base["field"]
+    name = String.to_atom(input)
+
+    with {:ok, row} <- Ash.get(resource, id, opts(resource)),
+         was = Map.get(row, name) == true,
+         {:answered, _answer} <- click(probe, base, node, id),
+         {:ok, now} <- Ash.get(resource, id, opts(resource)),
+         {:saved, true} <- {:saved, Map.get(now, name) == not was},
+         {:ok, landed} <- visit(probe, conn(probe), base["page"]),
+         {:shown, true} <- {:shown, toggled?(probe, landed.resp_body, base, id) == not was} do
+      nil
+    else
+      {:raised, said} ->
+        Map.merge(base, %{"response" => "server error", "said" => said})
+
+      {:saved, false} ->
+        Map.merge(base, %{
+          "response" => "not saved",
+          "said" => "clicking #{input} did not save it"
+        })
+
+      {:shown, false} ->
+        Map.merge(base, %{
+          "response" => "gone on reload",
+          "said" => "after a reload #{input} shows the value it had before the click"
+        })
+
+      _unreadable ->
+        nil
+    end
+  end
+
+  defp toggle_selector(%{live?: true}, slug, input),
+    do: ~s([phx-click="#{slug}"][phx-value-#{input}])
+
+  defp toggle_selector(_probe, slug, input),
+    do: ~s<form[action="#{AxonnKit.Naming.operation_path(slug)}"]:has(button[name="#{input}"])>
+
+  defp toggle_id(%{live?: true}, node), do: attribute(node, "phx-value-id")
+
+  defp toggle_id(_probe, node),
+    do: node |> LazyHTML.query(~s(input[name="id"])) |> attribute("value")
+
+  defp row_toggle(%{live?: true}, base, id),
+    do: ~s([phx-click="#{base["operation"]}"][phx-value-id="#{id}"][phx-value-#{base["field"]}])
+
+  defp row_toggle(_probe, base, id),
+    do:
+      ~s<form[action="#{AxonnKit.Naming.operation_path(base["operation"])}"]:has(input[name="id"][value="#{id}"]) button[name="#{base["field"]}"]>
+
+  defp click(%{live?: true} = probe, base, _node, id) do
+    with {:ok, conn} <- visit(probe, conn(probe), base["page"]),
+         {:ok, view, _html} <- Phoenix.LiveViewTest.__live__(conn, nil, on_error: :ignore) do
+      html =
+        view
+        |> Phoenix.LiveViewTest.element(row_toggle(probe, base, id))
+        |> Phoenix.LiveViewTest.render_click()
+
+      {:answered, %{html: html}}
+    end
+  rescue
+    error -> {:raised, Exception.message(error)}
+  catch
+    :exit, reason -> {:raised, exit_message(reason)}
+  end
+
+  defp click(probe, base, node, _id) do
+    button = LazyHTML.query(node, ~s(button[name="#{base["field"]}"]))
+    pairs = Form.pairs(Form.controls(node)) ++ [{base["field"], attribute(button, "value")}]
+    selector = toggle_selector(probe, base["operation"], base["field"])
+
+    selector =
+      case attribute(node, "id") do
+        "" -> selector
+        form -> ~s(form[id="#{form}"])
+      end
+
+    submit(probe, %{page: base["page"], selector: selector}, pairs, %{})
+  end
+
+  defp toggled?(probe, html, base, id) do
+    node = html |> LazyHTML.from_document() |> LazyHTML.query(row_toggle(probe, base, id))
+
+    if probe.live?,
+      do: LazyHTML.attribute(node, "checked") != [],
+      else: attribute(node, "aria-pressed") == "true"
+  end
+
+  defp toggle_other(probe, resource, base, input) do
+    {check, whose} = other(probe, resource)
+    name = String.to_atom(input)
+
+    case foreign_row(probe, resource) do
+      {:ok, row, opts} ->
+        params = %{"id" => to_string(row.id), input => to_string(Map.get(row, name) != true)}
+        send_event(probe, conn(probe), base["page"], base["operation"], params)
+
+        case Ash.get(resource, row.id, opts) do
+          {:ok, now} when now.__struct__ == row.__struct__ ->
+            if same?(row, now, [input]),
+              do: nil,
+              else:
+                Map.merge(base, %{
+                  "check" => check,
+                  "response" => "changed",
+                  "said" => "#{whose} #{inspect(resource)} #{row.id} was updated"
+                })
+
+          _gone ->
+            nil
+        end
+
+      :unscoped ->
+        Map.merge(base, %{
+          "check" => check,
+          "response" => "unscoped",
+          "said" => "#{inspect(resource)} has no visitor_id, so any visitor can update any row"
+        })
+
+      :no_row ->
+        nil
+    end
+  end
+
+  defp formed(probe, operation) do
     slug = to_string(operation.slug)
     resource = operation.entity
     inputs = inputs(operation)

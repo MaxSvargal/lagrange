@@ -177,7 +177,7 @@ defmodule AxonnKit.Operations do
 
   defp reading do
     """
-      @carried ~w(_csrf_token _page _method _target id)
+      @carried ~w(_csrf_token _page _method _target id value)
 
       def submit(operation, params, who) do
         run(operation, params, who)
