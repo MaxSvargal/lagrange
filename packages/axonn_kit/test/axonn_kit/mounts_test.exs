@@ -39,6 +39,34 @@ defmodule AxonnKit.MountsTest do
     end
   end
 
+  describe "design/FR-361: a row's own delete and toggle" do
+    @fields %{"title" => %{"type" => "string"}, "done" => %{"type" => "boolean"}}
+
+    defp update(inputs),
+      do: Map.merge(operation("update_task", :update), %{inputs: inputs, fields: @fields})
+
+    @clicked ~s(<li :for={task <- @tasks}><input type="checkbox" phx-click="update_task" data-generated="toggle" /><button phx-click="delete_task">x</button></li>)
+    @posted ~s(<li :for={task <- @tasks}><form method="post" action="/actions/update_task" data-generated="toggle"><input type="checkbox" /></form></li>)
+
+    test "a click on a live row mounts its delete and its toggle" do
+      assert Mounts.additions(%{@home => @clicked}, "app", [
+               operation("delete_task", :delete),
+               update(["done"])
+             ]) == {%{}, []}
+    end
+
+    test "a plain row's toggle form mounts the toggle" do
+      assert Mounts.additions(%{@home => @posted}, "app", [update(["done"])]) == {%{}, []}
+    end
+
+    test "a toggle does not stand in for an update with other inputs" do
+      for page <- [@clicked, @posted] do
+        assert {%{@home => added}, []} = Mounts.additions(%{@home => page}, "app", [update(["title", "done"])])
+        assert added =~ "AppWeb.Forms.UpdateTask.form"
+      end
+    end
+  end
+
   test "a form component already called, or a slug only named in prose, decide differently" do
     called = %{@home => "<AppWeb.Forms.UpdateTask.form values={@values} />"}
     assert Mounts.additions(called, "app", [operation("update_task", :update)]) == {%{}, []}

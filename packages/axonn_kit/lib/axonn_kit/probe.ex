@@ -374,8 +374,10 @@ defmodule AxonnKit.Probe do
   defp toggle_selector(%{live?: true}, slug, input),
     do: ~s([phx-click="#{slug}"][phx-value-#{input}])
 
-  defp toggle_selector(_probe, slug, input),
-    do: ~s<form[action="#{AxonnKit.Naming.operation_path(slug)}"]:has(button[name="#{input}"])>
+  defp toggle_selector(_probe, slug, input) do
+    form = ~s<form[action="#{AxonnKit.Naming.operation_path(slug)}"]>
+    ~s<#{form}:has(button[name="#{input}"]), #{form}:has(input[type="hidden"][name="#{input}"])>
+  end
 
   defp toggle_id(%{live?: true}, node), do: attribute(node, "phx-value-id")
 
@@ -387,7 +389,7 @@ defmodule AxonnKit.Probe do
 
   defp row_toggle(_probe, base, id),
     do:
-      ~s<form[action="#{AxonnKit.Naming.operation_path(base["operation"])}"]:has(input[name="id"][value="#{id}"]) button[name="#{base["field"]}"]>
+      ~s<form[action="#{AxonnKit.Naming.operation_path(base["operation"])}"]:has(input[name="id"][value="#{id}"])>
 
   defp click(%{live?: true} = probe, base, _node, id) do
     with {:ok, conn} <- visit(probe, conn(probe), base["page"]),
@@ -406,8 +408,11 @@ defmodule AxonnKit.Probe do
   end
 
   defp click(probe, base, node, _id) do
-    button = LazyHTML.query(node, ~s(button[name="#{base["field"]}"]))
-    pairs = Form.pairs(Form.controls(node)) ++ [{base["field"], attribute(button, "value")}]
+    pressed =
+      for value <- LazyHTML.attribute(LazyHTML.query(node, ~s(button[name="#{base["field"]}"])), "value"),
+          do: {base["field"], value}
+
+    pairs = Form.pairs(Form.controls(node)) ++ pressed
     selector = toggle_selector(probe, base["operation"], base["field"])
 
     selector =
@@ -424,7 +429,9 @@ defmodule AxonnKit.Probe do
 
     if probe.live?,
       do: LazyHTML.attribute(node, "checked") != [],
-      else: attribute(node, "aria-pressed") == "true"
+      else:
+        attribute(LazyHTML.query(node, ~s(button[name="#{base["field"]}"])), "aria-pressed") ==
+          "true" or LazyHTML.query(node, ~s(input[type="checkbox"][checked])) |> Enum.any?()
   end
 
   defp toggle_other(probe, resource, base, input) do
@@ -473,6 +480,9 @@ defmodule AxonnKit.Probe do
     if operation.kind in [:update, :delete], do: own_row(probe, resource)
 
     case form_page(probe, selector) do
+      nil when probe.live? and operation.kind == :delete ->
+        clicked(probe, operation)
+
       nil ->
         {[],
          [
@@ -502,6 +512,78 @@ defmodule AxonnKit.Probe do
            not_covered(op, page, controls) ++
            Enum.flat_map(variants, &submission(probe, op, resource, form, &1)) ++
            others(probe, op, resource, form)}
+    end
+  end
+
+  defp clicked(probe, operation) do
+    slug = to_string(operation.slug)
+    base = %{"check" => "delete", "operation" => slug}
+
+    case form_page(probe, ~s([phx-click="#{slug}"][phx-value-id])) do
+      nil ->
+        {[], [Map.put(base, "said", "no page of #{inspect(probe.pages)} has its form or button")]}
+
+      {page, node} ->
+        base = Map.put(base, "page", page)
+        id = attribute(node, "phx-value-id")
+
+        {["click"],
+         List.wrap(deleted(probe, operation.entity, base, id)) ++
+           List.wrap(delete_other(probe, operation.entity, base))}
+    end
+  end
+
+  defp deleted(probe, resource, base, id) do
+    with {:ok, conn} <- visit(probe, conn(probe), base["page"]),
+         {:ok, view, _html} <- Phoenix.LiveViewTest.__live__(conn, nil, on_error: :ignore) do
+      view
+      |> Phoenix.LiveViewTest.element(~s([phx-click="#{base["operation"]}"][phx-value-id="#{id}"]))
+      |> Phoenix.LiveViewTest.render_click()
+
+      case Ash.get(resource, id, opts(resource)) do
+        {:ok, _kept} ->
+          Map.merge(base, %{"response" => "not deleted", "said" => "clicking it left #{id} in place"})
+
+        _gone ->
+          nil
+      end
+    else
+      _unreadable -> nil
+    end
+  rescue
+    error -> Map.merge(base, %{"response" => "server error", "said" => Exception.message(error)})
+  catch
+    :exit, reason -> Map.merge(base, %{"response" => "server error", "said" => exit_message(reason)})
+  end
+
+  defp delete_other(probe, resource, base) do
+    {check, whose} = other(probe, resource)
+
+    case foreign_row(probe, resource) do
+      {:ok, row, opts} ->
+        send_event(probe, conn(probe), base["page"], base["operation"], %{"id" => to_string(row.id)})
+
+        case Ash.get(resource, row.id, opts) do
+          {:ok, _kept} ->
+            nil
+
+          _gone ->
+            Map.merge(base, %{
+              "check" => check,
+              "response" => "deleted",
+              "said" => "#{whose} #{inspect(resource)} #{row.id} was deleted"
+            })
+        end
+
+      :unscoped ->
+        Map.merge(base, %{
+          "check" => check,
+          "response" => "unscoped",
+          "said" => "#{inspect(resource)} has no visitor_id, so any visitor can delete any row"
+        })
+
+      :no_row ->
+        nil
     end
   end
 

@@ -7,6 +7,8 @@ defmodule AxonnKit.Mounts do
   alias AxonnKit.Forms
   alias AxonnKit.Naming
 
+  @toggle ~r/<(form|input)\b[^>]*data-generated="toggle"[^>]*>/
+
   @doc """
   The text to append to each page template, keyed by its path, and the
   operations whose page has no template in `sources`.
@@ -39,7 +41,11 @@ defmodule AxonnKit.Mounts do
   def template(dir, operation),
     do: "#{dir}/controllers/page_html/#{Naming.page_slug(operation.page)}.html.heex"
 
-  @doc "Whether a page source already submits `operation` or calls its form."
+  @doc """
+  Whether a page source already submits `operation` or calls its form. A
+  click submits a delete or a toggle; a toggle (`data-generated="toggle"`)
+  mounts no other update.
+  """
   def mounted?(pages, web, operation) do
     marks = [
       "#{inspect(Forms.module(web, operation))}.form",
@@ -47,7 +53,15 @@ defmodule AxonnKit.Mounts do
       ~s(action="#{Naming.operation_path(operation.slug)}")
     ]
 
-    Enum.any?(pages, fn {_path, source} -> String.contains?(source, marks) end)
+    Enum.any?(pages, fn {_path, source} ->
+      cond do
+        Forms.toggle?(operation) or operation.kind == :delete ->
+          String.contains?(source, [~s(phx-click="#{operation.slug}") | marks])
+
+        true ->
+          String.contains?(String.replace(source, @toggle, ""), marks)
+      end
+    end)
   end
 
   defp listed?(pages, operation),
