@@ -213,6 +213,7 @@ defmodule AxonnKitTest do
       test = content(igniter, "test/test_web/operations/create_task_test.exs")
       assert test =~ ~s(@inputs ["title", "done"])
       assert test =~ "AxonnKit.Probe.findings(:create_task)"
+      assert test =~ ~S"Enum.any?(submitted, &(&1 in ~w(filled toggle click)))"
       assert test =~ "with each required input of"
       assert test =~ "aimed at another visitor's row"
       assert_creates(igniter, "test/support/samples.exs")

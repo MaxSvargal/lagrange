@@ -23,7 +23,7 @@ defmodule AxonnKit.OperationTest do
       end
 
       test "submitted every way a person can fill it, it answers and keeps what it saved", %{submitted: submitted, findings: findings} do
-        assert "filled" in submitted, inspect(findings)
+        assert Enum.any?(submitted, &(&1 in ~w(filled toggle click))), inspect(findings)
         assert for(f <- findings, f["variant"] != "blank", f["check"] not in @others, do: f) == []
       end
 

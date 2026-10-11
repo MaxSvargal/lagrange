@@ -72,6 +72,14 @@ defmodule AxonnKit.Build do
     }
     |> Map.merge(Map.new(operations, &form(dir, names, base, &1)))
     |> Map.merge(Map.new(operations, &test(app, names, base, &1)))
+    |> Map.merge(view_tests(app, names, plan.entities))
+  end
+
+  defp view_tests(app, names, entities) do
+    for entity <- entities,
+        source = AxonnKit.ViewTest.source(names, app, entity),
+        into: %{},
+        do: {AxonnKit.ViewTest.path(app, entity["table"] || Naming.table(entity["name"])), source}
   end
 
   defp operations_source(names, plan, operations) do
@@ -83,7 +91,13 @@ defmodule AxonnKit.Build do
   defp page_data_source(names, plan) do
     if AxonnKit.Plan.accounts?(plan),
       do:
-        AxonnKit.PageData.source(names.web, names.domain, plan.entities, plan.operations, :accounts),
+        AxonnKit.PageData.source(
+          names.web,
+          names.domain,
+          plan.entities,
+          plan.operations,
+          :accounts
+        ),
       else: AxonnKit.PageData.source(names.web, names.domain, plan.entities, plan.operations)
   end
 

@@ -158,6 +158,55 @@ defmodule AxonnKit.Plan do
     Enum.map(operation["inputs"] || [], &if(&1 in links, do: &1 <> "_id", else: &1))
   end
 
+  @doc """
+  The views of an entity's list the scaffold can build (`design/FR-364`),
+  each with its address `slug`: the whole list when it names no field, else
+  the rows whose true-or-false or choice `field` holds `value`.
+  """
+  def views(entity) do
+    for view <- entity["views"] || [], usable = usable_view(entity, view), do: usable
+  end
+
+  @doc "The views of an entity the scaffold cannot build, by `views/1`'s rule."
+  def unusable_views(entity),
+    do: Enum.reject(entity["views"] || [], &usable_view(entity, &1))
+
+  defp usable_view(entity, %{"name" => name} = view) when is_binary(name) and name != "" do
+    named = %{"name" => name, "slug" => AxonnKit.Naming.slug(name)}
+
+    case {view["field"], view_field(entity, view["field"])} do
+      {nil, _none} ->
+        named
+
+      {_named, nil} ->
+        nil
+
+      {field, type} ->
+        with value when not is_nil(value) <- view_value(type, view["value"]),
+             do: Map.merge(named, %{"field" => field, "value" => value})
+    end
+  end
+
+  defp usable_view(_entity, _view), do: nil
+
+  defp view_field(entity, name) do
+    Enum.find_value(entity["fields"] || [], fn field ->
+      if field["name"] == name, do: {field["type"], field["values"]}
+    end)
+  end
+
+  defp view_value({"boolean", _values}, value) when is_boolean(value), do: value
+
+  defp view_value({"boolean", _values}, value) when value in ["true", "false"],
+    do: value == "true"
+
+  defp view_value({"choice", values}, value) when is_binary(value) or is_atom(value) do
+    value = to_string(value)
+    if values in [nil, []] or value in values, do: value
+  end
+
+  defp view_value(_type, _value), do: nil
+
   @doc "Whether people sign in to the application `plan` builds."
   def accounts?(%__MODULE__{} = plan) do
     organizations?(plan) or "accounts" in plan.items or subscriptions?(plan) or

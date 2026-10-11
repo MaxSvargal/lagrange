@@ -13,12 +13,15 @@ defmodule AxonnKit.PageData do
   def source(web, domain, entities, operations, :accounts) do
     written = MapSet.new(operations, & &1["entity"])
     domain = inspect(domain)
+    views = views(entities)
 
     {reads, needs} =
       Enum.map_reduce(entities, MapSet.new(), fn entity, needs ->
         table = entity["table"] || AxonnKit.Naming.table(entity["name"])
         {read, need} = scoped_read(domain, table, entity, MapSet.member?(written, entity["name"]))
-        {",\n      #{table}: " <> read, MapSet.union(needs, MapSet.new(need))}
+
+        {",\n      #{table}: " <> filtered(read, table, views),
+         MapSet.union(needs, MapSet.new(need))}
       end)
 
     reads = Enum.join(reads)
@@ -26,15 +29,15 @@ defmodule AxonnKit.PageData do
     """
     defmodule #{inspect(web)}.PageData do
       @moduledoc "The assigns every page renders from: its records, read for the person or visitor, and no refusal."
-
-      def load(page, #{if reads =~ "who", do: "who", else: "_who"}) do
+    #{views_attribute(views)}
+      def load(page, #{if reads =~ "who", do: "who", else: "_who"}#{view_param(views)}) do
         %{
           page: page,
           errors: %{},
-          values: %{}#{reads}
+          values: %{}#{view_assign(views)}#{reads}
         }
       end
-    #{if entities == [], do: "", else: scoped_helpers(needs) <> records()}end
+    #{reload(views, "who")}#{if entities == [], do: "", else: scoped_helpers(needs, views) <> records(views)}end
     """
   end
 
@@ -51,7 +54,8 @@ defmodule AxonnKit.PageData do
          [:user_id]}
 
       {_visitor, _follows, true} ->
-        {"records(fn query -> #{domain}.list_#{table}_for_visitor(who.visitor_id, query) end)", []}
+        {"records(fn query -> #{domain}.list_#{table}_for_visitor(who.visitor_id, query) end)",
+         []}
 
       {_visitor, _follows, false} ->
         {"records(fn query -> #{domain}.list_#{table}(query) end)", []}
@@ -83,13 +87,22 @@ defmodule AxonnKit.PageData do
     """
   ]
 
-  defp scoped_helpers(needs) do
-    for {need, source} <- @helpers, MapSet.member?(needs, need), into: "", do: source
+  defp scoped_helpers(needs, views) do
+    for {need, source} <- @helpers, MapSet.member?(needs, need), into: "" do
+      if views == %{} or need != :as,
+        do: source,
+        else: """
+
+          defp as(nil, _read, _filter), do: []
+          defp as(scope, read, filter), do: records(&read.(&1 ++ scope), filter)
+        """
+    end
   end
 
   @doc "The whole module, reading every entity's rows for the visitor its operations write for."
   def source(web, domain, entities, operations) do
     written = MapSet.new(operations, & &1["entity"])
+    views = views(entities)
 
     reads =
       Enum.map_join(entities, "", fn entity ->
@@ -100,7 +113,7 @@ defmodule AxonnKit.PageData do
             do: "#{inspect(domain)}.list_#{table}_for_visitor(visitor_id, query)",
             else: "#{inspect(domain)}.list_#{table}(query)"
 
-        ",\n      #{table}: records(fn query -> #{call} end)"
+        ",\n      #{table}: " <> filtered("records(fn query -> #{call} end)", table, views)
       end)
 
     visitor = if reads =~ "visitor_id,", do: "visitor_id", else: "_visitor_id"
@@ -108,19 +121,19 @@ defmodule AxonnKit.PageData do
     """
     defmodule #{inspect(web)}.PageData do
       @moduledoc "The assigns every page renders from: its records, read for the visitor, and no refusal."
-
-      def load(page, #{visitor}) do
+    #{views_attribute(views)}
+      def load(page, #{visitor}#{view_param(views)}) do
         %{
           page: page,
           errors: %{},
-          values: %{}#{reads}
+          values: %{}#{view_assign(views)}#{reads}
         }
       end
-    #{if entities == [], do: "", else: records()}end
+    #{reload(views, "visitor_id")}#{if entities == [], do: "", else: records(views)}end
     """
   end
 
-  defp records do
+  defp records(views) when views == %{} do
     """
 
       defp records(read) do
@@ -137,6 +150,81 @@ defmodule AxonnKit.PageData do
         Logger.warning("page rows could not be read: " <> Exception.format_banner(:error, error))
         []
       end
+    """
+  end
+
+  defp records(_views) do
+    """
+
+      defp records(read, []), do: records(read, nil)
+
+      defp records(read, filter) do
+        query = if filter, do: [filter: filter, sort: [inserted_at: :asc]], else: [sort: [inserted_at: :asc]]
+
+        case read.(query: query) do
+          {:ok, records} -> records
+          {:error, error} -> unread(error)
+        end
+      rescue
+        error -> unread(error)
+      end
+
+      defp filter(table, view), do: get_in(@views, [table, view]) || []
+
+      defp unread(error) do
+        require Logger
+        Logger.warning("page rows could not be read: " <> Exception.format_banner(:error, error))
+        []
+      end
+    """
+  end
+
+  defp views(entities) do
+    for entity <- entities,
+        views = Plan.views(entity),
+        views != [],
+        into: %{} do
+      {entity["table"] || AxonnKit.Naming.table(entity["name"]),
+       Map.new(views, &{&1["slug"], view_filter(entity, &1)})}
+    end
+  end
+
+  defp view_filter(_entity, %{"field" => field, "value" => value}) when is_boolean(value),
+    do: [{String.to_atom(field), value}]
+
+  defp view_filter(entity, %{"field" => field, "value" => value}) do
+    listed? =
+      Enum.any?(entity["fields"] || [], &(&1["name"] == field and &1["values"] not in [nil, []]))
+
+    [{String.to_atom(field), if(listed?, do: String.to_atom(value), else: value)}]
+  end
+
+  defp view_filter(_entity, _all), do: []
+
+  defp filtered(read, _table, views) when views == %{}, do: read
+
+  defp filtered(read, table, _views),
+    do: String.replace_suffix(read, ")", ~s|, filter("#{table}", view))|)
+
+  defp views_attribute(views) when views == %{}, do: ""
+  defp views_attribute(views), do: "\n  @views #{inspect(views)}\n"
+
+  defp view_param(views) when views == %{}, do: ""
+  defp view_param(_views), do: ", view \\\\ nil"
+
+  defp view_assign(views) when views == %{}, do: ""
+
+  defp view_assign(_views),
+    do:
+      ",\n      view: if(Enum.any?(@views, fn {_table, views} -> Map.has_key?(views, view) end), do: view)"
+
+  defp reload(views, _who) when views == %{}, do: ""
+
+  defp reload(_views, who) do
+    """
+
+      @doc "The page's assigns again, for `view`."
+      def reload(assigns, view), do: load(assigns.page, assigns.#{who}, view)
     """
   end
 
@@ -159,6 +247,6 @@ defmodule AxonnKit.PageData do
       "values: %{}",
       "values: %{},\n      #{table}: records(fn query -> #{read} end)"
     )
-    |> AxonnKit.insert(path, "defp records(", ~r/end\s*\z/, records() <> "end\n")
+    |> AxonnKit.insert(path, "defp records(", ~r/end\s*\z/, records(%{}) <> "end\n")
   end
 end
