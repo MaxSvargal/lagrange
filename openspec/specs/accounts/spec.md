@@ -1030,6 +1030,105 @@ read that returns all of it at once grows with it.
 - **THEN** following the pages of the first organization's acts returns each
   of its acts exactly once, most recent first, and none of the other's
 
+### Requirement: `accounts/FR-028` — a customer signs in with a passkey the browser offers from the email field
+
+The studio's sign-in form SHALL let a person who has a passkey for the studio sign in by choosing it from the browser's autofill on the email field (WebAuthn Conditional UI). They SHALL NOT have to press a separate button, type an address or type a password. The form SHALL start the passkey request when it mounts. A browser that does not support Conditional UI SHALL show the password form exactly as before, with no error and no notice.
+
+A passkey sign-in SHALL be accepted only when all of these hold:
+
+- the assertion answers a challenge the server issued to that browser, unused, and less than 5 minutes old;
+- its origin is the studio's origin and its relying-party id is the studio's host (`accounts/FR-030`);
+- its signature verifies against the public key stored for that credential;
+- the credential belongs to an account that may sign in today.
+
+A challenge SHALL be accepted at most once, whether the attempt succeeds or fails. A browser MAY hold several open challenges at once, one per sign-in tab, and each SHALL be accepted only from the browser session it was issued to.
+
+A passkey sign-in SHALL be refused on every path that refuses a password sign-in: a locked account (`accounts/FR-022`), a studio account (`accounts/FR-024`), an account whose address is not confirmed (`accounts/FR-017`). A refused passkey SHALL get the same answer as an unknown passkey, and that answer SHALL leave the password form usable with whatever the person typed. A passkey sign-in SHALL create a session the same way a password sign-in does, with the same lifetime and the same destination (`accounts/FR-015`, `accounts/FR-016`), and a brief held by the session SHALL survive it (`studio/FR-206`).
+
+A successful passkey sign-in SHALL record when the passkey was last used. A signature counter that goes backwards SHALL be logged and SHALL NOT refuse the sign-in, because synced passkeys report no counter.
+
+#### Scenario: picking a passkey signs the person in {#accounts/FR-028/S1}
+
+- **WHEN** a person with a confirmed account and a registered passkey opens sign-in, focuses the email field and picks that passkey
+- **THEN** they are signed in and reach the destination a password sign-in reaches
+- **AND** no password was entered
+
+#### Scenario: a replayed assertion signs nobody in {#accounts/FR-028/S2}
+
+- **WHEN** an assertion that already signed a person in is posted again, or an assertion is posted for a challenge older than 5 minutes or never issued
+- **THEN** no session is created
+
+#### Scenario: a locked account, a studio account and an unknown passkey look alike {#accounts/FR-028/S3}
+
+- **WHEN** a passkey sign-in is attempted by a locked account, by an operator's studio account and with a credential no account holds
+- **THEN** no session is created in any of the three
+- **AND** the three answers are identical
+
+#### Scenario: a passkey for another origin is refused {#accounts/FR-028/S4}
+
+- **WHEN** an assertion signed for a different origin or relying-party id is posted to the studio's sign-in
+- **THEN** no session is created
+
+#### Scenario: a browser without Conditional UI keeps the password form {#accounts/FR-028/S5}
+
+- **WHEN** sign-in is opened in a browser that reports no Conditional UI support
+- **THEN** the email and password form works as before and nothing reports an error
+
+#### Scenario: a brief survives a passkey sign-in {#accounts/FR-028/S6}
+
+- **WHEN** a visitor types a brief, is shown sign-in, and signs in with a passkey
+- **THEN** the brief is kept as it is after a password sign-in
+
+### Requirement: `accounts/FR-029` — a person manages their own passkeys, and nobody else's
+
+A signed-in person SHALL be able to add a passkey, rename one, list theirs and remove one. Each passkey SHALL have a name the person can change. It SHALL default to a name for the authenticator when one is known, and otherwise to "Passkey" with the date it was added. Adding a passkey SHALL use a discoverable credential (`residentKey: "required"`) so it can be offered from the email field, SHALL exclude the person's existing credentials so one authenticator is not registered twice, and SHALL ask for no attestation.
+
+A person SHALL read, rename and remove only their own passkeys. Removing a passkey SHALL take effect on the next sign-in and SHALL NOT end any session. Removing the last passkey SHALL be allowed, because every account keeps its password. A credential id SHALL belong to at most one account, and a registration that presents a credential id already held SHALL be refused. Adding a passkey SHALL email the account's address that a passkey was added, with a link to the person's passkeys, so a passkey added from a session that was not theirs is seen.
+
+An operator's studio account SHALL NOT be offered passkeys and SHALL be refused when it tries to add one, since it cannot sign in by any customer path (`accounts/FR-024`).
+
+#### Scenario: a person adds, renames and removes a passkey {#accounts/FR-029/S1}
+
+- **WHEN** a signed-in person adds a passkey, renames it and then removes it
+- **THEN** after the add their list shows it under its default name, after the rename under the new name, and after the removal not at all
+- **AND** after the removal that passkey no longer signs them in
+
+#### Scenario: another person's passkey is out of reach {#accounts/FR-029/S2}
+
+- **WHEN** a signed-in person reads, renames or removes a passkey that belongs to another account, by any id they can supply
+- **THEN** the read returns nothing and the rename and removal are refused, and the passkey is unchanged
+
+#### Scenario: a credential id is held once {#accounts/FR-029/S3}
+
+- **WHEN** a registration presents a credential id another account, or the same account, already holds
+- **THEN** it is refused and the existing passkey is unchanged
+
+#### Scenario: a studio account gets no passkey {#accounts/FR-029/S4}
+
+- **WHEN** an operator's studio account asks to add a passkey
+- **THEN** the request is refused and no passkey exists for it
+
+### Requirement: `accounts/FR-030` — a studio passkey is bound to the studio's own host, which no tenant application shares
+
+The relying-party id of every studio passkey SHALL be the studio's own host, never a parent domain of it. A registration or assertion SHALL be accepted only from the studio's own origin. A page served on any other host, including a tenant application or a preview on a sibling subdomain, SHALL NOT be able to ask the browser for a studio passkey.
+
+The relying-party id and origin SHALL come from the deployment's configured studio URL. A deployment without one SHALL refuse to start passkey ceremonies and SHALL keep password sign-in working, and it SHALL log once that passkeys are off and why.
+
+#### Scenario: the relying-party id is the host, not the domain {#accounts/FR-030/S1}
+
+- **WHEN** the studio is served at `app.example.com` and passkey options are requested
+- **THEN** the relying-party id in them is `app.example.com`, not `example.com`
+
+#### Scenario: a sibling host cannot use a studio passkey {#accounts/FR-030/S2}
+
+- **WHEN** an assertion produced with the origin of a tenant application's host is posted to the studio's sign-in
+- **THEN** no session is created
+
+#### Scenario: no configured URL turns passkeys off, not sign-in {#accounts/FR-030/S3}
+
+- **WHEN** the deployment has no studio URL configured
+- **THEN** the sign-in form starts no passkey request and password sign-in works
+
 ## Declared contract
 
 Generated from the Ash DSL. Never hand-edited — change the resource and run
