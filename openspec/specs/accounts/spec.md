@@ -1555,6 +1555,7 @@ Then:
   - arg `challenge_id`: `UUID`, nullable no
   - arg `response`: `Map`, nullable no
   - change `Axonn.Passkeys.Changes.Register`(challenges: `Axonn.Accounts.PasskeyChallenge`, owner: `:user_id`, relying_party: `:studio`, user_verification: `"preferred"`)
+  - change `Axonn.Accounts.Passkey.Changes.NotifyAdded`
 - **`remove`** (`destroy`)
   - Removes a passkey; it no longer signs anyone in.
 - **`mine`** (`read`)
