@@ -1018,3 +1018,101 @@ the share covered. The start form SHALL offer the capture's fidelity
 
 - **WHEN** an operator stops a page's steps after its first adaptation was paused and continued
 - **THEN** the paused first adaptation still reads paused, and only the step that was running reads stopped
+
+### Requirement: `admin-console/FR-056` — the tenant list states an operator's plan override
+
+The tenant list SHALL mark each tenant whose plan an operator set by hand (`tenancy/FR-010`) beside the plan it shows, with the words "Set by an operator" and the reason as the mark's title, as the tenant's page does (`admin-console/FR-052`). A tenant with no override SHALL show its plan alone.
+
+#### Scenario: an overridden tenant is marked in the list {#admin-console/FR-056/S1}
+
+- **WHEN** an operator opens the tenant list and one tenant has a plan override while another does not
+- **THEN** the overridden tenant's row shows its plan and "Set by an operator", with the reason as the mark's title
+- **AND** the other tenant's row shows its plan and no such mark
+
+#### Scenario: clearing the override removes the mark {#admin-console/FR-056/S2}
+
+- **WHEN** the override is cleared and the list is opened again
+- **THEN** the tenant's row shows its plan and no mark
+
+### Requirement: `admin-console/FR-054` — a list event with a value the list cannot use leaves the list as it was
+
+An admin list SHALL stay connected, unchanged, when it receives a page-size, filter-preset, filter or search event whose value it cannot use: a page size that is not a whole number, a preset index that is not one or names no preset, a filter field the list does not hold, or a missing or mistyped value. The operator SHALL see a short refusal, no record SHALL change, and the platform's logs SHALL show a warning that names the event and the operator and carries none of the event's values. An event with a usable value SHALL behave as before.
+
+#### Scenario: a page size that is not a number {#admin-console/FR-054/S1}
+
+- **WHEN** a signed-in admin list receives `select-page-size` with the value `oops`
+- **THEN** the page is still connected and shows the rows it showed
+- **AND** a warning in the logs names the event and the operator and does not contain `oops`
+
+#### Scenario: a preset or filter the list does not hold {#admin-console/FR-054/S2}
+
+- **WHEN** an admin list receives `filter-preset-selected` for a field it has no presets for, for a field it does not have, or with an index that is not a number, and `change-filter` with filters that are not a map
+- **THEN** the page is still connected and shows the rows it showed
+
+#### Scenario: a usable page size still applies {#admin-console/FR-054/S3}
+
+- **WHEN** an admin list receives `select-page-size` with one of its page-size options
+- **THEN** the list navigates to that page size
+
+### Requirement: `admin-console/FR-055` — a run's page reads its own consumption rows by index
+
+An operator's run page SHALL read the consumption rows of that run through an index on the run, so the cost of opening it grows with the run and not with the table of every tenant's usage.
+
+#### Scenario: the run page's reads use an index on the run {#admin-console/FR-055/S1}
+
+- **WHEN** an operator opens the page of a run that has consumption rows
+- **THEN** each read of the consumption table the page makes, planned with sequential scans off, is answered by an index and never by a scan of the table
+- **AND** the page shows the run's tokens per model as before
+
+### Requirement: `admin-console/FR-053` — an operator reads a whole chat, a page of messages at a time
+
+A thread's page in the admin SHALL open on the latest page of the conversation's messages, shown oldest first, and SHALL offer the page before the oldest message shown for as long as earlier messages exist. Each request SHALL add the next earlier page above the ones shown, back to the conversation's first message, so that no message of the conversation is out of the operator's reach.
+
+Every message SHALL appear once and in one fixed order: messages written at the same instant SHALL be ordered by a stable tiebreak, so that a page edge repeats none and skips none. A conversation with no more messages than one page holds SHALL offer nothing earlier and SHALL NOT say it shows only the latest.
+
+The screen remains read-only (`admin-console/FR-010`).
+
+#### Scenario: a long chat is read back to its first message {#admin-console/FR-053/S1}
+
+- **WHEN** an operator opens a conversation with more messages than one page holds, and asks for earlier messages until none remain
+- **THEN** the first view shows the latest page in order, each request adds the page before the oldest one shown, the first message of the conversation is shown at the end, and the control is gone
+
+#### Scenario: messages written at one instant are not repeated or skipped at a page edge {#admin-console/FR-053/S2}
+
+- **WHEN** a conversation holds more messages than one page, all written at the same instant, and an operator reads it back page by page
+- **THEN** every message appears exactly once
+
+#### Scenario: a chat of exactly one page claims no cut {#admin-console/FR-053/S3}
+
+- **WHEN** an operator opens a conversation holding exactly one page of messages
+- **THEN** all of them are shown, no control for earlier messages is offered, and the page does not say it shows only the latest
+
+### Requirement: `admin-console/FR-052` — an operator sets and clears a tenant's plan override from the admin
+
+An operator SHALL be able to set a tenant's plan by hand, as the override `tenancy/FR-010` describes, and to clear it, from the tenant's page and from a row of the tenant list. Each SHALL ask for a fresh second factor and for a reason, SHALL be recorded in the tenant's audit events with the operator and the reason, and SHALL NOT be offered for the house tenant.
+
+Setting SHALL be offered for a tenant that is active or suspended and SHALL require a plan. Clearing SHALL be offered only for a tenant on which an override stands. A tenant's page SHALL show an override beside the plan, with its reason.
+
+#### Scenario: the page sets the plan {#admin-console/FR-052/S1}
+
+- **WHEN** an operator sets a tenant's plan from its page, choosing a plan, giving a reason and confirming a code
+- **THEN** the tenant holds that plan as an override with that reason
+- **AND** the page shows the override and its reason beside the plan, and the reason is in the tenant's audit events
+
+#### Scenario: the page clears the override {#admin-console/FR-052/S2}
+
+- **WHEN** an operator clears a tenant's override from its page with a reason and a code
+- **THEN** the tenant holds no override and the page no longer shows one
+- **AND** the reason is in the tenant's audit events
+- **AND** a tenant with no override is offered no clear
+
+#### Scenario: a row offers what the tenant's standing allows {#admin-console/FR-052/S3}
+
+- **WHEN** an operator opens the tenant list
+- **THEN** an active or suspended tenant offers Set plan, a tenant with an override also offers Clear plan override, and the house tenant offers neither
+- **AND** the list's Set plan writes the override with the reason
+
+#### Scenario: a reason and a plan are required {#admin-console/FR-052/S4}
+
+- **WHEN** an operator confirms setting a plan with no reason, or with no plan chosen
+- **THEN** the dialog says what is missing, asks for no code and changes nothing

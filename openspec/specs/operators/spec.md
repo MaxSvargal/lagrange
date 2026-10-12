@@ -371,3 +371,116 @@ Disabling an operator (`operators/FR-002`) SHALL leave their passkeys stored but
 
 - **WHEN** a signed-in operator whose last step-up is older than 10 minutes asks to add a passkey
 - **THEN** they are asked to step up first, and no passkey is added until they do
+
+### Requirement: `operators/FR-018` — a password sign-in that arrives without its code is a failed sign-in
+
+A password sign-in whose second-factor code is absent, null or blank SHALL be refused as a wrong code is: it SHALL count toward the five failures that lock the operator (`operators/FR-007`), SHALL write a `sign_in_failed` audit entry naming the operator, and SHALL look the same to the person signing in as every other refusal. Such an attempt for an email no operator holds SHALL count against nobody.
+
+#### Scenario: five attempts without a code lock the operator {#operators/FR-018/S1}
+
+- **WHEN** five password sign-ins for one operator arrive with the code null, or with no code field at all
+- **THEN** the operator is locked for 15 minutes
+- **AND** the right password and a valid code are refused until the lock expires
+
+#### Scenario: each attempt is audited and refused as a wrong code is {#operators/FR-018/S2}
+
+- **WHEN** an operator's password sign-in arrives with a wrong code, with a null code and with no code field
+- **THEN** the log holds three `sign_in_failed` entries naming that operator
+- **AND** the three refusals have the same error and message
+- **AND** a sign-in for an unknown email with no code changes no operator's count
+
+### Requirement: `operators/FR-019` — an operator's work on a capture leaves an audit entry
+
+An operator starting a capture, retrying a failed one, abandoning one, saving a reviewed one, changing its proposed meta or removing its agent output SHALL leave one audit entry naming the operator, the action, the capture and its tenant, in the same transaction as the write (`operators/FR-004`). The stage workers' own transitions and the retention sweep act for no operator and SHALL NOT leave an entry.
+
+#### Scenario: a start leaves an entry {#operators/FR-019/S1}
+
+- **WHEN** an operator starts a capture
+- **THEN** exactly one entry names that operator, `start`, the capture and the operator's house tenant
+
+#### Scenario: an operator's later action on the capture leaves an entry {#operators/FR-019/S2}
+
+- **WHEN** an operator abandons a capture, retries a failed one, changes the proposed meta of one under review, or removes its agent output
+- **THEN** each of those leaves one entry naming that action and the capture
+- **AND** saving a capture is an audited write
+
+#### Scenario: a worker's transition leaves none {#operators/FR-019/S3}
+
+- **WHEN** the stage workers move a capture through its stages and the retention sweep removes its agent output
+- **THEN** the log holds the start entry and nothing else for that capture
+
+### Requirement: `operators/FR-020` — every admin page of one tenant's record records the read
+
+An operator opening an admin page that shows one record belonging to a tenant SHALL record the operator, the page and the tenant, once per operator, page and tenant per hour (`operators/FR-004`), whichever screen shows it: the record is recorded by the base every admin resource screen is built on, so a screen added later is recorded without asking. A page of a record no tenant owns, and a page of the audit log itself, SHALL NOT be recorded as a tenant read.
+
+#### Scenario: a subscription's page records the read {#operators/FR-020/S1}
+
+- **WHEN** an operator opens the page of a customer tenant's subscription
+- **THEN** one `read` entry names the operator, that page and the subscription's tenant
+
+#### Scenario: a reopened page records nothing more {#operators/FR-020/S2}
+
+- **WHEN** the operator opens the same page again within the hour, and then another tenant's subscription
+- **THEN** the first page has one entry, and the other subscription has its own
+
+#### Scenario: a record no tenant owns is not a tenant read {#operators/FR-020/S3}
+
+- **WHEN** an operator opens the page of a plan
+- **THEN** no `read` entry is written
+
+### Requirement: `operators/FR-017` — a disabled operator's open page stops working, whichever process disabled them
+
+An open admin page SHALL end when its operator is disabled or its token is revoked, and SHALL NOT depend on a message from the process that ran the command: the command runs in a process of its own, and the page may be served by another node. The page SHALL re-read the operator's standing on every event it receives and, with no event, within 30 seconds. A page that finds the operator disabled or its token revoked SHALL leave for sign-in without carrying out the event it was asked to.
+
+An actor check that admits an operator SHALL read that operator's row at the time it is asked, so an operator loaded before a disable passes no policy after it, in the admin or anywhere else.
+
+#### Scenario: the next event leaves for sign-in {#operators/FR-017/S1}
+
+- **WHEN** an operator has an admin page open, the operator is disabled from another process, and the page then receives an event
+- **THEN** the page leaves for sign-in and the event changes nothing
+- **AND** a new request with the same session is treated as signed out
+
+#### Scenario: an idle page leaves on its own {#operators/FR-017/S2}
+
+- **WHEN** an operator has an admin page open, the operator is disabled from another process, and the page receives no event
+- **THEN** the page leaves for sign-in within the re-check interval
+
+#### Scenario: an operator loaded before the disable passes no policy {#operators/FR-017/S3}
+
+- **WHEN** an operator is disabled after an actor was loaded for it
+- **THEN** that actor is refused where an operator is admitted
+- **AND** an actor that names no operator row is refused likewise
+
+### Requirement: `operators/FR-015` — re-enabling an operator issues an enrollment link that works, and retires the old credential
+
+Re-enabling an operator SHALL return it to the state of an operator that has not enrolled: no password, no second factor, no unspent code, no lock, no failed count. The link the command prints SHALL open the enrollment form (`operators/FR-002`), and enrolling through it SHALL sign the operator in as a new operator does. From the moment of re-enabling, the old password and the old authenticator SHALL sign nobody in, and a session or an earlier link that existed before it SHALL NOT work.
+
+This is the recovery for a lost authenticator that `operators/FR-006` names.
+
+#### Scenario: the printed link enrolls a new password and authenticator {#operators/FR-015/S1}
+
+- **WHEN** an enrolled operator is disabled and re-enabled, and the printed link is opened
+- **THEN** the enrollment form is shown, and a password with a code from the new secret enrolls the operator
+- **AND** the operator then signs in with that password and a code from the new secret
+
+#### Scenario: the old credential is dead from the re-enable {#operators/FR-015/S2}
+
+- **WHEN** an operator is re-enabled and signs in with the old password and a valid code from the old authenticator
+- **THEN** no session is created
+- **AND** after the new enrollment the old authenticator still signs nobody in
+
+### Requirement: `operators/FR-016` — an operator's studio account is a member of the house tenant whenever it is used
+
+An operator's studio account SHALL be a member of the operator's house tenant at the time a handoff is minted for it and when the backfill runs (`operators/FR-010`, `operators/FR-011`). A membership that is missing SHALL be put back there, without a person's action, and the backfill SHALL say how many it put back. Putting it back SHALL NOT admit any account that is not an operator's studio account to the house tenant.
+
+#### Scenario: a handoff restores the membership {#operators/FR-016/S1}
+
+- **WHEN** the studio account of an operator has been removed from the house tenant and a handoff is minted for that operator
+- **THEN** the studio account is a member of the house tenant again
+- **AND** an operator whose account never lost the membership is unchanged
+
+#### Scenario: the backfill restores it and counts it {#operators/FR-016/S2}
+
+- **WHEN** the studio backfill runs while an operator's studio account is outside the house tenant
+- **THEN** the account is a member again and the command's output names how many memberships it restored
+- **AND** a second run restores none and says nothing of it

@@ -326,3 +326,55 @@ A subscription event whose billing customer belongs to an organization that has 
 
 - **WHEN** a verified subscription event arrives for the customer of an organization that was finalized
 - **THEN** it is stored, settled as ignored, and the subscription rows are unchanged
+
+### Requirement: `billing/FR-018` — the last period of a canceled subscription is closed out like any ended period
+
+The usage of the last period of a subscription the provider has canceled SHALL be closed out as `billing/FR-015` closes out an ended period. The period is taken from its start to the earlier of its end and the moment of the cancellation. Platform-funded tokens in it above the plan's allowance that no report covered SHALL be recorded once as an accounting gap that names the tenant, the period and the tokens, and SHALL NOT be reported to the provider. Platform-funded consumption of that period that was recorded after the period ended SHALL be recorded once as an accounting gap, as for a renewed period. Running the reporter again SHALL record nothing further for the same period.
+
+Why: the reporter walked only subscriptions that were active or past due, so a canceled subscription's unreported tail left no report and no gap, and the platform could not say what it had not billed.
+
+#### Scenario: a canceled subscription's unreported tail is a gap, once {#billing/FR-018/S1}
+
+- **WHEN** the provider has canceled a subscription and the tenant had unreported platform-funded tokens in its last period beyond the plan's allowance
+- **THEN** one accounting gap names that period and those tokens, nothing is sent to the provider for them, and a second run records no second gap
+
+#### Scenario: consumption recorded after the cancellation is a gap too {#billing/FR-018/S2}
+
+- **WHEN** platform-funded consumption of that last period is recorded after the cancellation
+- **THEN** it is recorded once as an accounting gap and nothing is sent to the provider for it
+
+#### Scenario: what was reported before the cancellation is not recorded again {#billing/FR-018/S3}
+
+- **WHEN** the tokens above the allowance were all reported before the subscription was canceled
+- **THEN** the reporter records no gap for the period and sends nothing
+
+#### Scenario: consumption after the cancellation is not the canceled period's {#billing/FR-018/S4}
+
+- **WHEN** a subscription is canceled before its period's end and the tenant then consumes platform-funded tokens
+- **THEN** those tokens are not counted in the canceled period and no gap is recorded for them
+
+### Requirement: `billing/FR-019` — a usage report the provider's duplicate window has passed is never resent
+
+An unsent usage report SHALL be resent unchanged only while its period is open and the provider can still recognise its idempotency key as a repeat, which is 24 hours from when the report was written. A report that is older than that, or whose period has ended, and is still not confirmed sent SHALL NOT be resent. It SHALL be recorded once as an accounting gap that names the tenant, the period, the tokens and the report's key, and its tokens SHALL stay counted as covered, so a later report for the same period carries only what came after. Reports inside the window are resent as before.
+
+Why: after the window the provider no longer deduplicates the key, so a resend of a report the provider had already taken bills the same tokens twice. A double charge is a wrong charge; a gap that records the unconfirmed report lets the operator settle it against the provider.
+
+#### Scenario: a report inside the window is resent under its key {#billing/FR-019/S1}
+
+- **WHEN** a usage report written less than 24 hours ago is not confirmed sent and the reporter runs
+- **THEN** it is sent again unchanged under the same key, and no gap is recorded
+
+#### Scenario: a report past the window is a gap and is not resent {#billing/FR-019/S2}
+
+- **WHEN** a usage report written more than 24 hours ago is not confirmed sent and the reporter runs
+- **THEN** nothing is sent for it and one accounting gap names it, and a second run records no second gap
+
+#### Scenario: later usage is reported without the stale tokens {#billing/FR-019/S3}
+
+- **WHEN** a tenant consumes more after its stale report was recorded as a gap, inside the same open period
+- **THEN** the next report carries only the tokens consumed since, so no token is reported twice
+
+#### Scenario: a report of an ended period is a gap at any age {#billing/FR-019/S4}
+
+- **WHEN** a usage report written less than 24 hours ago is not confirmed sent and its period has ended
+- **THEN** nothing is sent for it and one accounting gap names it

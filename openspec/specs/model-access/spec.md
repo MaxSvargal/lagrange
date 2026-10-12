@@ -84,17 +84,21 @@ capacity is already spent.
 `reason` is `nil` exactly when `available?` is true, mirroring `ExSandbox.Capability`'s
 `{name, available?, detail}` shape rather than inventing a second idiom for the same job.
 
-A **revoked or expired tenant credential MUST be reported here**, as an `Availability` with
-reason `:unauthenticated` — not as a `Refusal` and not as a run failure. Both halves are
-load-bearing: a refusal is retriable by construction, and retrying a revoked key can never
-succeed; a run failure arrives after capacity has already been spent.
+A launch that has **no credential to authenticate from** MUST be reported here, as an
+`Availability` with reason `:unauthenticated` — not as a `Refusal` and not as a run failure.
+Both halves are load-bearing: a refusal is retriable by construction, and retrying a launch
+with no credential can never succeed; a run failure arrives after capacity has already been
+spent. A tenant credential that is revoked or expired is not by itself that case: it funds
+nothing, and the launch goes on the platform's credential (`model-access/FR-039`), so it is
+unavailability only when the platform holds none either.
 
 A delegated CLI that cannot authenticate MUST be reported here the same way, as an
 `Availability` with reason `:unauthenticated`, before execution capacity is consumed.
 
 #### Scenario: a revoked credential is unavailability, not refusal or failure {#model-access/015-FR-003/S1}
 
-- **WHEN** a run is started for a tenant whose credential at a provider is revoked or expired
+- **WHEN** a run is started for a tenant whose only credential at a provider is revoked or
+  expired, or that has none, while the platform holds no credential either
 - **THEN** an `Availability` with `available?: false` and reason `:unauthenticated` is
   returned before execution capacity is consumed
 - **AND** it is not a `Refusal`, so nothing marks it retriable
@@ -1308,6 +1312,155 @@ exception that ends a run.
 
 - **WHEN** the platform's source is searched for the image provider's host
 - **THEN** exactly one module names it
+
+### Requirement: `model-access/FR-039` — an organization's own key funds its runs
+
+A launch of an organization's work SHALL run on the active key that organization registered for the provider the platform runs on (`anthropic`), when it holds one, and only then. Such a launch SHALL carry that key as its one credential, with none of the platform's credentials beside it, and SHALL be recorded as the organization's own supply, never as platform spend.
+
+A launch SHALL run on the platform's credential, as before, when the organization holds no active key for the provider (none registered, or the key was revoked or expired), when the launch already names a credential of its own, when it runs on another provider, and when the key cannot be read. None of these SHALL refuse or delay the person's run. A key is used only for launches of the organization that registered it.
+
+A provider a person registers is stored trimmed and lower-cased, so that `Anthropic` and `anthropic` are one provider. A run of an organization that holds an active key SHALL NOT wait for the platform's credential (`model-access/FR-038`): the key is the credential its launches use.
+
+The secret SHALL reach the launched child's environment and no other place: not an attribution, a ledger row, a log line, an event or a page.
+
+#### Scenario: an active key funds the launch {#model-access/FR-039/S1}
+
+- **WHEN** an organization that registered an active `anthropic` key has work launched
+- **THEN** the child's credential is that key and no credential of the platform's is among its environment
+- **AND** the consumption is recorded as supplied by the organization and is not counted as platform spend
+- **AND** the secret appears in no ledger row, and a key registered as `Anthropic` funds the launch as `anthropic` does
+
+#### Scenario: no usable key runs on the platform's credential {#model-access/FR-039/S2}
+
+- **WHEN** an organization with no key, a revoked key or an expired key has work launched
+- **THEN** the launch runs on the platform's credential and is recorded as the platform's supply
+- **AND** the run is not refused
+
+#### Scenario: another organization's key is not used {#model-access/FR-039/S3}
+
+- **WHEN** an organization without a key has work launched while another organization holds an active key
+- **THEN** the launch carries no key of the other organization
+
+#### Scenario: a launch that names its own credential or runs elsewhere keeps it {#model-access/FR-039/S4}
+
+- **WHEN** a launch names a credential of its own, or selects another provider, for an organization that holds an active key
+- **THEN** the launch carries what it named, or the platform's credential, and not the key
+
+#### Scenario: a run with its own key does not wait for the platform {#model-access/FR-039/S5}
+
+- **WHEN** an admitted run's organization holds an active key and the platform's harness has no credential
+- **THEN** the run starts
+- **AND** an admitted run of an organization with no key still waits (`model-access/FR-038`)
+
+### Requirement: `model-access/FR-040` — a key the provider refuses is retired, and the run goes on
+
+When the provider refuses an organization's key (the harness reports it as not authenticated), the credential SHALL be retired as expired, and the launch SHALL be made once more on the platform's credential. The run SHALL complete as if the key had not been held, and the person SHALL NOT see the refusal as a failure of the run.
+
+The refused attempt consumed nothing and SHALL NOT be recorded as consumption. Its authentication-failure reply and error result SHALL NOT reach the run's record. A session id the refused attempt claimed SHALL NOT be asked for again. A credential whose secret was replaced since the refused attempt began SHALL stay active. Later launches SHALL NOT try a retired key.
+
+The organization's model access page SHALL say, of a credential that can no longer be used, that its work runs on the platform's own credential until another is registered, and SHALL name the provider whose key funds runs.
+
+#### Scenario: a refused key is retired and the run completes on the platform's credential {#model-access/FR-040/S1}
+
+- **WHEN** a launch on an organization's key is refused by the provider as not authenticated
+- **THEN** the credential is expired and the launch is made again on the platform's credential and completes
+- **AND** exactly one consumption is recorded for it, as the platform's supply
+- **AND** the next launch of the organization does not carry the retired key
+
+#### Scenario: the refused attempt leaves no trace in the run {#model-access/FR-040/S2}
+
+- **WHEN** a launch on an organization's key is refused and relaunched
+- **THEN** the authentication-failure reply and the error result of the refused attempt are not passed to the run's event consumer
+- **AND** the relaunch does not reuse a session id the refused attempt claimed
+
+#### Scenario: a key replaced meanwhile stays active {#model-access/FR-040/S3}
+
+- **WHEN** the organization replaces the secret of its credential while the old one is being refused
+- **THEN** the credential stays active
+
+#### Scenario: the page says whose credential the work runs on {#model-access/FR-040/S4}
+
+- **WHEN** a member opens Model access for an organization whose key was retired because the provider refused it
+- **THEN** the credential reads as expired and says the provider ended it, and the page says its work runs on the platform's own credential
+- **AND** the register form names `anthropic`, the provider whose key funds runs
+
+### Requirement: `model-access/FR-038` — a run admitted while the harness has no credential waits for one
+
+When the driver the host is wired with can say, without launching anything, that the next invocation has no credential to authenticate with (`015-FR-003`), a run that is admitted SHALL NOT claim a tenant slot, begin a stage or be settled as failed. Its job SHALL wait and look again, and the run SHALL start when the driver reports available. A driver that cannot say, and a driver that reports available, SHALL leave admission as it was.
+
+#### Scenario: a run waits while the harness has no credential {#model-access/FR-038/S1}
+- **WHEN** a run is admitted and its stage job runs while the driver reports `available?: false`
+- **THEN** the job is rescheduled and no stage row exists
+- **AND** the run's state is `admitted`, no agent is invoked, and no tenant slot is held
+
+#### Scenario: the run starts when the credential is there {#model-access/FR-038/S2}
+- **WHEN** the same job runs again and the driver reports `available?: true`
+- **THEN** the run starts and the stage's agent is invoked
+
+### Requirement: `model-access/FR-037` — an organization replaces a retired key with an active one
+
+An organization SHALL be able to connect its own key again after one was revoked or expired. A credential is unique among the **active** credentials of a tenant and provider: a retired credential SHALL NOT keep the provider from taking a new one, and SHALL stay as the record of what was retired.
+
+A retired credential SHALL NOT be rotated, and no write SHALL report a replacement that left the credential retired. Giving a retired credential a new secret through the organization's own surface SHALL leave an active credential for the provider carrying that secret: the active one that already stands, with its secret renewed, or a newly registered one. The retired credential SHALL remain retired.
+
+`credential_problem/2` SHALL read the active credential where one stands beside retired ones, and SHALL otherwise name the latest retired one.
+
+#### Scenario: a new key is registered after a retirement {#model-access/FR-037/S1}
+
+- **WHEN** an organization's credential for a provider is revoked or has expired and the organization registers another for that provider
+- **THEN** the registration succeeds and the new credential is active and funds the provider
+- **AND** the retired credential is still held, retired
+
+#### Scenario: one active key per provider, and no reviving {#model-access/FR-037/S2}
+
+- **WHEN** a second active credential is registered for a provider that has one, with or without retired ones beside it
+- **THEN** the registration is refused
+- **AND** rotating a retired credential is refused and leaves its status and secret as they were
+
+#### Scenario: giving a retired key a new secret leaves an active key {#model-access/FR-037/S3}
+
+- **WHEN** an organization gives a retired credential a new secret through the Studio
+- **THEN** an active credential for the provider carries that secret: the one already standing, renewed, or a new one when none stands
+- **AND** the retired credential stays retired, and rotating an active credential still keeps its row
+
+#### Scenario: the problem report follows the active key {#model-access/FR-037/S4}
+
+- **WHEN** `credential_problem/2` is asked about a provider with an active credential beside retired ones
+- **THEN** it answers that no problem exists
+- **AND** with only retired credentials it names the latest of them and its cause
+
+#### Scenario: the page replaces a revoked key {#model-access/FR-037/S5}
+
+- **WHEN** a member of the organization registers a key for a provider whose key was revoked, or gives the revoked key's row a new secret
+- **THEN** an active credential stands beside the revoked one and the notice says what happened
+- **AND** a retired key's row offers no replace form while an active key stands for its provider, and no secret appears on the page
+
+### Requirement: `model-access/FR-041` — an invocation its caller halts ends with the harness's own account, within the same bound
+
+A caller that has what it came for MAY halt an invocation from its event callback. The platform SHALL then end the child the way it ends an interrupted one (`model-access/FR-026`): send the harness its interrupt, wait at most the interrupt grace for the terminal event, then close the input channel and wait at most the exit grace, then end the child and everything it started by force. The halt SHALL NOT end the child before its terminal event could be read.
+
+The invocation SHALL answer as halted with the caller's reason and every event the harness wrote, the terminal event included, so that the turn is metered from that event (`model-access/FR-026`, `metering/FR-022`). The caller's callback SHALL NOT be called again after it halted: events that arrive while the child is ending are recorded in the turn and not delivered.
+
+A caller that halts SHALL be answered within the interrupt grace plus the exit grace, whatever the child does.
+
+Why: a halted turn ended by killing the port leaves an `:unmeterable` row for work the harness had accounted for by the time it was told to stop. The person's usage section then shows no tokens for a design that was built and delivered.
+
+#### Scenario: a halted turn is metered from the harness's terminal event {#model-access/FR-041/S1}
+
+- **WHEN** a caller halts an invocation at its goal and the harness answers the interrupt with its terminal event carrying usage
+- **THEN** the invocation answers as halted with that terminal event among its events
+- **AND** the turn's consumption is recorded from it, with no row marked as not measurable and no accounting gap
+
+#### Scenario: a child that does not answer a halt is ended within the graces {#model-access/FR-041/S2}
+
+- **WHEN** a caller halts an invocation and the child writes no terminal event and does not exit
+- **THEN** the invocation answers as halted within the interrupt grace plus the exit grace, plus a small margin
+- **AND** the turn is recorded as one consumption row marked as not measurable, with no accounting gap, and nothing the child started is still running
+
+#### Scenario: the caller is called once after it halts {#model-access/FR-041/S3}
+
+- **WHEN** a caller halts an invocation and the child writes further events before it ends
+- **THEN** the caller's callback is not called for any event after the one it halted on
 
 ## Where the reasoning lives
 

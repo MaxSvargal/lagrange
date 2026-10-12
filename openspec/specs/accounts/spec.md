@@ -1129,6 +1129,167 @@ The relying-party id and origin SHALL come from the deployment's configured stud
 - **WHEN** the deployment has no studio URL configured
 - **THEN** the sign-in form starts no passkey request and password sign-in works
 
+### Requirement: `accounts/FR-036` — a provider's daily limit defers a message instead of ending it
+
+When the mail provider answers that its daily sending limit has been reached, the message SHALL remain due. It SHALL NOT be treated as a refusal (`accounts/FR-009`) and SHALL NOT be lost, and it SHALL NOT be retried straight away, because waiting is what changes the answer: it is held for later, at least an hour apart, and not counted against the attempts that bound an ordinary retry. A message that is still limited when it is two days old SHALL end, and the end SHALL be logged with the recipient and the verdict as a refusal is. Any other refusal SHALL stay a refusal.
+
+A person who asked for a message and is waiting on it (a password-reset request) SHALL be told that the instructions are on their way, SHALL NOT be told that the message could not be sent, and the message SHALL be queued for later.
+
+Why: the provider's daily-limit answer was classified as a refusal, so the job was cancelled and the message lost; the five quick attempts of a retry end in minutes, so even a retry could not outlast a daily limit. The person who asked for a reset was then told to try again in a few minutes, and a retry in a few minutes meets the same limit.
+
+#### Scenario: the daily limit is held for later {#accounts/FR-036/S1}
+
+- **WHEN** the provider answers that its daily limit is reached for a queued identity message
+- **THEN** the job is held for at least an hour, not cancelled and not retried at once, and the adapter's answer is the unreachable one, not a refusal
+
+#### Scenario: a limit that outlasts two days ends the message, logged {#accounts/FR-036/S2}
+
+- **WHEN** the provider still answers its daily limit for a message more than two days old
+- **THEN** the message ends as cancelled and a warning names the recipient and the verdict; one younger than two days is still held
+
+#### Scenario: a person waiting on the mail is told it is queued {#accounts/FR-036/S3}
+
+- **WHEN** a password-reset request is made while the provider answers its daily limit
+- **THEN** the request is answered as deferred, not as failed, and the mail is queued to be sent at least an hour later
+
+#### Scenario: any other refusal is still a refusal {#accounts/FR-036/S4}
+
+- **WHEN** the provider refuses a message for any reason other than its daily limit, including a 403 with another code or none
+- **THEN** the job is cancelled, a synchronous send answers the refusal, and nothing is queued
+
+#### Scenario: the reset form says it is on its way {#accounts/FR-036/S5}
+
+- **WHEN** a person submits the reset form while the provider answers its daily limit, over the socket or without JavaScript
+- **THEN** the page says the instructions are on their way, does not say they could not be sent, and the mail waits in the queue
+
+### Requirement: `accounts/FR-032` — an identity mail stays due for as long as its link works
+
+An identity email (a confirmation, a password reset, an invitation) whose
+delivery failed because the provider could not be reached MUST remain due and
+be attempted again for as long as the link it carries works. The wait between
+attempts MUST NOT exceed thirty minutes, so that a provider that comes back is
+used within that. A message whose link has stopped working MUST NOT be sent.
+
+The last attempt to fail MUST be recorded naming the recipient who will not be
+mailed, as a refusal already is: that record is the only signal that a person
+registered and was never mailed.
+
+This sets the length of the retry that `accounts/FR-007` requires and
+`accounts/FR-009/S3` leaves open. It does not change which answers are retried:
+a refused request and a rejected recipient stay terminal
+(`accounts/FR-009/S1`, `accounts/FR-009/S2`).
+
+A provider outage of a few minutes is the ordinary case, and the person who
+registered during it is waiting on a panel that says mail was sent
+(`studio/FR-211`). Five attempts over about ninety seconds gave up before the
+outage ended and left that person with an account they could not confirm.
+
+#### Scenario: the schedule outlasts the link {#accounts/FR-032/S1}
+
+- **WHEN** an identity mail is queued and the provider stays unreachable
+- **THEN** the attempts the job is allowed, at the waits it takes, run for at
+  least as long as the shortest link an identity mail carries works, and a
+  message that has failed five times is still due
+
+#### Scenario: no wait between attempts passes half an hour {#accounts/FR-032/S2}
+
+- **WHEN** the wait after any attempt of an identity mail is read
+- **THEN** it is at most thirty minutes, and the first is at most one minute
+
+#### Scenario: a message whose link has died is not sent {#accounts/FR-032/S3}
+
+- **WHEN** an identity mail is attempted after the link it carries has stopped
+  working, and the provider would accept it
+- **THEN** it is cancelled unsent and logged with its recipient; the same mail
+  attempted while its link works is sent
+
+#### Scenario: the last failed attempt names its recipient {#accounts/FR-032/S4}
+
+- **WHEN** the last attempt an identity mail is allowed fails with the provider
+  unreachable
+- **THEN** a warning names the recipient and says the message will not be
+  retried; an earlier failed attempt writes no such line
+
+### Requirement: `accounts/FR-035` — a resend replaces an invitation once
+
+An invitation SHALL be replaced by a resend at most once (`accounts/FR-023`). A resend of an invitation that has already been replaced or accepted SHALL be refused with the reason it was replaced or accepted, SHALL create no invitation, SHALL send no mail and SHALL change nothing. This holds when the resend comes from a page that still showed the invitation as pending, and when two resends arrive at the same moment: the first replaces it and the second is refused. Exactly one invitation SHALL be pending for the address and organization afterwards.
+
+The operator who was refused SHALL be told that the invitation was already resent, and the page SHALL show the invitations as they now are.
+
+Why: the operator's page keeps the invitation as it read it, and a resend validated against that copy replaced the invitation a second time and left the first replacement valid. Two links worked and the operator could not tell which one the invitee held.
+
+#### Scenario: a second resend from a stale copy is refused {#accounts/FR-035/S1}
+
+- **WHEN** an invitation is resent and the same invitation, as it was read before the first resend, is resent again
+- **THEN** the second resend is refused as replaced, the first replacement is the only pending invitation for the address, and no second mail is queued
+
+#### Scenario: two resends at once make one replacement {#accounts/FR-035/S2}
+
+- **WHEN** two resends of one pending invitation are made at the same moment
+- **THEN** one succeeds and one is refused as replaced, and exactly one invitation is pending afterwards
+
+#### Scenario: the second tab is told, and its list is refreshed {#accounts/FR-035/S3}
+
+- **WHEN** an operator presses Resend, in a page opened before the invitation was resent elsewhere
+- **THEN** the dialog says the invitation was already resent, and the page lists the one pending invitation as it is now
+
+### Requirement: `accounts/FR-031` — notification mail leaves under the same sending identity as identity mail
+
+Every notification email this domain produces (a member joined, a run failed, an environment stopped) MUST be sent from the one configured sending identity of `accounts/FR-006`, read at send time, and no module that composes a notification mail MAY contain an email-address literal.
+
+A notification sent from an address the provider has not confirmed is refused by the provider and never reaches the person who asked for it; the identity is the one address whose domain is authorized to send.
+
+#### Scenario: a notification carries the configured sender {#accounts/FR-031/S1}
+
+- **WHEN** a member-joined, a run-failure or an environment-stopped notification is sent on a node with a configured sending identity
+- **THEN** each delivered message's `From` is that identity, address and display name
+
+#### Scenario: no notification module names an address of its own {#accounts/FR-031/S2}
+
+- **WHEN** the modules under `accounts/notification/` are read as source
+- **THEN** none of them contains an email-address literal
+
+### Requirement: `accounts/FR-033` — a password refused for its length is not also said to differ
+
+A registration or reset whose password is refused SHALL NOT also say the password and its confirmation differ, because the comparison was made against a password that was not accepted. The refusal that names the password SHALL be the one the person is told. A confirmation that is empty SHALL still be asked for, and passwords that differ SHALL still be said to differ once the password itself is acceptable.
+
+This is the case of the requirement that an identity form says what it refused (`accounts/FR-025`) in which two sentences were said and one was false.
+
+#### Scenario: identical short passwords are said to be short {#accounts/FR-033/S1}
+
+- **WHEN** a visitor registers with the same password shorter than the minimum length in both fields
+- **THEN** the form says, under the password field, how long a password must be
+- **AND** it does not say the passwords do not match
+
+#### Scenario: without JavaScript the same words come back {#accounts/FR-033/S2}
+
+- **WHEN** that form is posted without JavaScript and refused
+- **THEN** the words returned to the form name the length and not a mismatch
+
+#### Scenario: passwords that differ are still said to differ {#accounts/FR-033/S3}
+
+- **WHEN** a visitor registers with an acceptable password and a confirmation that differs
+- **THEN** the form says, under the confirmation field, that the passwords do not match
+
+### Requirement: `accounts/FR-034` — completing a reset that first confirms an address adopts the browser's language
+
+When completing a password reset is what first confirms an account's address, the language the browser asked for on that request SHALL become the person's language, as it does when the mailed confirmation link is followed (`accounts/FR-010`). A reset completed by an account whose address was already confirmed SHALL NOT change its language, so a language the person chose is never overwritten by a later request's header.
+
+#### Scenario: a reset that confirms the address adopts the browser's language {#accounts/FR-034/S1}
+
+- **WHEN** a person whose address was never confirmed completes a password reset from a browser asking for Russian
+- **THEN** their language is Russian and the address is confirmed
+
+#### Scenario: a person's language survives a later reset {#accounts/FR-034/S2}
+
+- **WHEN** a person whose address is confirmed and whose language is their own choice completes a reset from a browser asking for a different language
+- **THEN** their language is unchanged
+
+#### Scenario: the mailed link still adopts {#accounts/FR-034/S3}
+
+- **WHEN** a person follows the mailed confirmation link from a browser asking for Russian
+- **THEN** their language is Russian
+
 ## Declared contract
 
 Generated from the Ash DSL. Never hand-edited — change the resource and run

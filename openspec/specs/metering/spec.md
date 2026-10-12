@@ -178,8 +178,19 @@ A call is refused before launch when either:
 - the driver classifies its reason as a pre-launch refusal; or
 - there is no driver configured, or no workspace for the call to run in.
 
-In every other failure the call may have consumed something. The platform
-SHALL record a gap for it as it does today.
+In every other failure the call may have consumed something, and the platform
+SHALL account for it, never leaving it unrecorded. A call interrupted after
+its process started, with no terminal accounting line, is accounted for as one
+of two records:
+
+- when the harness had already reported which credential it ran on, a
+  consumption record that carries that funding source and the run and is
+  marked as not measurable, with no quantity; and
+- when nothing had established a funding source, an accounting gap that names
+  the run (`metering/FR-032`).
+
+Neither record states a figure nobody measured, and a call is not recorded as
+both.
 
 A refused call SHALL still answer its caller with a refusal the caller can
 act on. It SHALL NOT raise into the person's request.
@@ -200,8 +211,13 @@ and the operator reconciling gaps pursues nothing.
 
 #### Scenario: a call interrupted after launch still leaves a gap {#metering/FR-022/S3}
 
-- **WHEN** a delegated call on any of the three paths is interrupted after its process started, and no terminal accounting line arrived
-- **THEN** an accounting gap is recorded for its attribution, as before this requirement
+- **WHEN** a delegated call on any of the three paths is interrupted after its process started, no terminal accounting line arrived, and nothing had established its funding source
+- **THEN** an accounting gap names the run, and no consumption record exists for it
+
+#### Scenario: a call interrupted after its funder was named is a record that cannot be measured {#metering/FR-022/S4}
+
+- **WHEN** a delegated call is interrupted after its process started and after the harness reported its credential, and no terminal accounting line arrived
+- **THEN** one consumption record exists for its attribution, carrying the funding source and the run, marked as not measurable and with no quantity, and no accounting gap exists for it
 
 ### Requirement: `metering/FR-023` — consumption can be totalled per tenant, billing period and funding source
 
@@ -326,6 +342,116 @@ A new per-token record that carries a price SHALL still be refused when it is wr
 
 - **WHEN** a per-token record with an amount is written
 - **THEN** the write is refused with the per-call price rule's message
+
+### Requirement: `metering/FR-032` — a gap names the run whose consumption it records as lost
+
+An accounting gap written because a consumption unit could not be written SHALL carry the reference of the run that unit belonged to, on every path that writes one: a unit whose durable write was refused on its last attempt, a unit the queue refused, and a recording that failed while it was being made. A unit that names no run, or a run reference the gap cannot hold, SHALL still produce a gap, without the run.
+
+Consumption that was lost is found by the run that spent it. A gap with no run states that something was lost and cannot be reconciled with anything.
+
+#### Scenario: an exhausted write names its run {#metering/FR-032/S1}
+
+- **WHEN** a unit that carries a run reference is refused by every attempt of its durable write
+- **THEN** the gap recorded for it carries that run reference, the tenant and the reason
+
+#### Scenario: a refused enqueue names its run {#metering/FR-032/S2}
+
+- **WHEN** the queue refuses a unit that carries a run reference
+- **THEN** the gap recorded for it carries that run reference
+
+#### Scenario: a recording that failed names its run {#metering/FR-032/S3}
+
+- **WHEN** recording a delegated invocation raises for a call that carries a run reference
+- **THEN** the gap recorded for it carries that run reference and the tenant
+
+### Requirement: `metering/FR-031` — a metering write for an offboarded tenant is stored de-identified
+
+Once a tenant has been offboarded, every metering record written for it SHALL be stored under the tenant's surrogate, never under its own id. This holds for a consumption unit and for an accounting gap alike, and for a write that was queued before the offboarding finished and carried out after it. A consumption record stored this way SHALL be marked de-identified.
+
+The write SHALL be kept, not refused: the consumption happened, and its record stays resolvable to the surrogate. A replay of the same unit SHALL collapse into the one stored row. A record for a tenant that was not offboarded SHALL be stored unchanged.
+
+A record that reached the ledger under the tenant's own id while its offboarding was committing SHALL be rewritten to the surrogate once the offboarding has committed.
+
+De-identification is a property of the ledger from the moment of offboarding, not a sweep that ran once.
+
+#### Scenario: a unit written after offboarding is stored under the surrogate {#metering/FR-031/S1}
+
+- **WHEN** a consumption unit queued for a tenant before its offboarding finished is written after it finished
+- **THEN** the stored record carries the tenant's surrogate, is marked de-identified, and keeps its quantity
+- **AND** no record carries the tenant's own id
+
+#### Scenario: a gap recorded after offboarding carries the surrogate {#metering/FR-031/S2}
+
+- **WHEN** an accounting gap is recorded for an offboarded tenant after its offboarding finished
+- **THEN** the gap carries the surrogate and no gap carries the tenant's own id
+
+#### Scenario: a tenant that was not offboarded is untouched {#metering/FR-031/S3}
+
+- **WHEN** a consumption unit is written for a tenant that has not been offboarded
+- **THEN** the stored record carries the tenant's own reference and is not marked de-identified
+
+#### Scenario: a replay of a late unit is one record {#metering/FR-031/S4}
+
+- **WHEN** the same late unit is written twice
+- **THEN** one record is stored for it, under the surrogate
+
+#### Scenario: a record that landed during offboarding is rewritten when it commits {#metering/FR-031/S5}
+
+- **WHEN** a record carrying the tenant's own id is stored after the offboarding's first rewrite and before it commits
+- **THEN** once the offboarding has committed the record carries the surrogate and is marked de-identified
+
+### Requirement: `metering/FR-030` — a run on a credential the platform injected is attributed to the party it was injected for
+
+A delegated run on a credential the platform put into its launch SHALL be recorded as funded by the party that credential was injected for (`metering/FR-003`), whichever string the harness uses to name the credential it authenticated with. The harness's own report names the credential's channel and the platform's launch names what it supplied; the funder is established from both, never from the report alone.
+
+A run the harness reports as using no key, in a launch that carried none of the platform's credentials, SHALL still be recorded as supplied by a subscription.
+
+A funder that neither observation establishes remains an accounting gap and is never defaulted (`metering/FR-003`).
+
+⚠️ The harness reports `none` both for a host logged in by subscription and for a run on an OAuth token the platform supplied. Reading `none` as subscription alone recorded all of the platform's production spend as a subscription's, and no total that bills or reports platform spend saw it.
+
+#### Scenario: a run on the platform's OAuth token is platform spend {#metering/FR-030/S1}
+
+- **WHEN** a delegated run whose launch carried the platform's OAuth token ends with the harness reporting no key
+- **THEN** its consumption is recorded as platform-supplied and the tenant's platform-funded token total includes it
+
+#### Scenario: a run with no credential injected stays a subscription run {#metering/FR-030/S2}
+
+- **WHEN** a delegated run whose launch carried no platform credential ends with the harness reporting no key
+- **THEN** its consumption is recorded as subscription-supplied and the platform-funded token total does not include it
+
+#### Scenario: the injected credential is attributed to the party it was injected for {#metering/FR-030/S3}
+
+- **WHEN** the platform is configured to inject its credential on a tenant's behalf and a run on that credential ends
+- **THEN** its consumption is recorded as tenant-supplied and not as platform-funded
+
+### Requirement: `metering/FR-033` — a turn the platform interrupted for an ended run is that run's spend, recorded as the harness accounted for it
+
+A delegated turn that the platform interrupted because its run reached a terminal state (a cancelled run, a failed run, a deleted thread) SHALL be recorded the way an interrupted turn of a live run is (`metering/FR-022`, `model-access/FR-026`):
+
+- when the harness wrote its terminal event, a consumption record from that event, with the funding source and the run, and no accounting gap;
+- when the harness reported its credential and wrote no terminal event, one consumption record marked as not measurable, with no quantity, and no gap;
+- when nothing had established a funding source, an accounting gap that names the run (`metering/FR-032`).
+
+A turn that completed on its own after its run reached a terminal state is not billed: it SHALL be recorded as one accounting gap that names the run and carries the harness's identity, as before.
+
+Why: the interrupt is how the platform ends the turn on the run's behalf, and the harness's terminal event is the only measurement there is. Writing a gap with no figure for it loses a number the harness gave, and a gap names nothing the operator can settle without reading the harness's own line.
+
+#### Scenario: an interrupted turn of an ended run is recorded with its usage {#metering/FR-033/S1}
+
+- **WHEN** a run has reached a terminal state and a turn the platform interrupted for it ends with the harness's terminal event carrying usage
+- **THEN** the turn's consumption is recorded from that event, attributed to the run and its funding source
+- **AND** no accounting gap is written for it
+
+#### Scenario: an interrupted turn of an ended run with no terminal event is a row that cannot be measured {#metering/FR-033/S2}
+
+- **WHEN** a run has reached a terminal state and a turn interrupted for it ends with no terminal event, after the harness reported its credential
+- **THEN** one consumption record exists for it, marked as not measurable and with no quantity, and no accounting gap exists for it
+
+#### Scenario: a turn that completed after its run ended is a gap {#metering/FR-033/S3}
+
+- **WHEN** a run has reached a terminal state and a turn attributed to it completes on its own
+- **THEN** no consumption record is written for it and one accounting gap names the run with the reason `terminal_run_attribution`
 
 ## Declared contract
 
