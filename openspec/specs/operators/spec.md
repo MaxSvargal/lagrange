@@ -123,7 +123,14 @@ The house tenant SHALL NOT be offboarded, suspended or billed, and SHALL be show
 
 ### Requirement: `operators/FR-006` — an operator signs in with a password and a second factor, every time
 
-Enrollment SHALL set both a password of at least 12 characters and a time-based one-time code (TOTP, RFC 6238) secret, and SHALL succeed only when a code from that secret is confirmed. Every sign-in SHALL require the password and a current code together. A code SHALL be accepted at most once. The TOTP secret SHALL be stored encrypted and SHALL never be shown again after enrollment.
+An operator SHALL sign in in one of two ways, each a complete sign-in on its own:
+
+- a user-verified passkey (`operators/FR-014`), which proves possession of the authenticator and the person's verification on it together;
+- a password and a current time-based one-time code (TOTP, RFC 6238), sent together, while password sign-in is enabled (`admin-console/FR-002`).
+
+A password SHALL NOT sign an operator in without a current code, and a passkey whose assertion lacks user verification SHALL NOT sign an operator in at all.
+
+A password enrollment SHALL set both a password of at least 12 characters and a TOTP secret, and SHALL succeed only when a code from that secret is confirmed. A code SHALL be accepted at most once. The TOTP secret SHALL be stored encrypted and SHALL never be shown again after enrollment.
 
 A lost authenticator SHALL be recovered only from the deployment, by disabling and re-enabling the operator, which issues a new enrollment link.
 
@@ -142,11 +149,18 @@ A lost authenticator SHALL be recovered only from the deployment, by disabling a
 - **WHEN** an enrollment link is followed with a password but a wrong code for the new secret
 - **THEN** enrollment is refused, the operator still has no password, and the link still works
 
+#### Scenario: a verified passkey signs the operator in alone {#operators/FR-006/S4}
+
+- **WHEN** an enabled operator picks a registered passkey at admin sign-in and verifies on the authenticator
+- **THEN** a session is created without a password or a code
+
 ### Requirement: `operators/FR-007` — sign-in is throttled, and every attempt is audited
 
 Five failed sign-ins in a row for one operator SHALL lock that operator's sign-in for 15 minutes, during which even correct credentials SHALL be refused. A successful sign-in SHALL reset the count. A sign-in refused for a wrong password, a wrong code, a lock or an unknown email SHALL look the same to the person signing in.
 
-Every successful sign-in, failed sign-in and lock SHALL write an audit entry naming the operator.
+A passkey attempt SHALL count the same way when it names an operator: an assertion for a credential the operator holds that fails to verify, lacks user verification, or arrives while the operator is locked SHALL be a failed sign-in for that operator, and a passkey sign-in that succeeds SHALL reset the count. While the operator is locked, a valid passkey SHALL be refused too. An assertion for a credential no operator holds names nobody, SHALL count against no operator, and SHALL look the same as every other refusal. An assertion refused before its signature is checked names nobody either: one that is malformed, answers a challenge not issued to that browser or already used or expired, or whose user handle names another identity.
+
+Every successful sign-in, failed sign-in and lock SHALL write an audit entry naming the operator, and an entry for a passkey attempt SHALL say it was a passkey.
 
 #### Scenario: a locked operator is refused until the lock expires {#operators/FR-007/S1}
 
@@ -159,14 +173,37 @@ Every successful sign-in, failed sign-in and lock SHALL write an audit entry nam
 - **THEN** the log holds one failed and one successful sign-in for that operator
 - **AND** the unknown email and the wrong password are refused with the same error
 
+#### Scenario: passkey and password failures lock together {#operators/FR-007/S3}
+
+- **WHEN** an operator fails three password sign-ins and then two passkey assertions for their own credential, and then picks a valid passkey
+- **THEN** the valid passkey is refused until 15 minutes have passed
+- **AND** the audit log holds the passkey failures, marked as passkey attempts, and the lock
+
+#### Scenario: an unknown passkey locks nobody {#operators/FR-007/S4}
+
+- **WHEN** five assertions are posted for credentials no operator holds
+- **THEN** no operator's count changes and every answer matches a refused password sign-in
+
 ### Requirement: `operators/FR-008` — sensitive actions need a second factor entered in the last 10 minutes
 
-An action marked sensitive (one that moves money, or ends or restricts a tenant's or a person's service) SHALL be refused to an operator who has not confirmed a current code in the last 10 minutes. The requirement SHALL be enforced by the action's own policy, not by the page.
+An action marked sensitive (one that moves money, or ends or restricts a tenant's or a person's service) SHALL be refused to an operator who has not confirmed a second factor in the last 10 minutes. A second factor is a current TOTP code or a user-verified assertion from one of the operator's own passkeys, answering a challenge issued for that step-up. The requirement SHALL be enforced by the action's own policy, not by the page.
+
+The step-up prompt SHALL offer the operator's passkey when they have one, and a code field when they have a TOTP secret. A failed passkey step-up SHALL count toward the lock exactly as a wrong step-up code does (`operators/FR-009`).
 
 #### Scenario: a stale confirmation is refused {#operators/FR-008/S1}
 
 - **WHEN** an operator's last confirmed code is older than 10 minutes, or there is none, and they call a sensitive action
 - **THEN** it is refused; after confirming a current code, it is allowed
+
+#### Scenario: a passkey confirms a step-up {#operators/FR-008/S2}
+
+- **WHEN** an operator with no recent step-up verifies with their own passkey at the step-up prompt and then calls a sensitive action
+- **THEN** the action is allowed
+
+#### Scenario: another operator's passkey confirms nothing {#operators/FR-008/S3}
+
+- **WHEN** a step-up assertion is made with a passkey that belongs to a different operator than the one signed in
+- **THEN** the step-up is refused and the sensitive action stays refused
 
 ### Requirement: `operators/FR-009` — a step-up code is guessed no more often than a sign-in code, and belongs to the operator who entered it
 
@@ -287,3 +324,50 @@ is to serve SHALL be unaffected.
   are off
 - **AND** every mix task that starts the application lists the headless
   requirement before starting it
+
+### Requirement: `operators/FR-014` — an operator enrolls, signs in and steps up with a passkey bound to the admin host
+
+An operator SHALL be able to register a passkey in two places:
+
+- from an enrollment link (`operators/FR-002`), as the operator's first credential, in place of a password and TOTP secret;
+- from their own page while signed in, after a step-up in the last 10 minutes (`operators/FR-008`).
+
+Every operator passkey ceremony SHALL require user verification (`userVerification: "required"`), and an assertion or registration whose authenticator did not verify the person SHALL be refused. Registration SHALL use a discoverable credential, SHALL exclude the operator's existing credentials, and SHALL ask for no attestation. The relying-party id SHALL be the admin host, never a parent domain of it, and only the admin origin SHALL be accepted. A studio passkey SHALL NOT sign anyone into the admin, and an admin passkey SHALL NOT sign anyone into the studio (`operators/FR-001`).
+
+A challenge SHALL be accepted at most once and only within 5 minutes of being issued. An enrollment that registers a passkey SHALL use up the enrollment link, as a password enrollment does, and SHALL write the enrollment audit entry.
+
+An operator SHALL be able to list, rename and remove their own passkeys, and no other operator's. Removing a passkey SHALL require a step-up in the last 10 minutes and SHALL write an audit entry. Removing the operator's last credential SHALL be refused when password sign-in is off or the operator has no password, because it would leave the operator no way in. The refusal SHALL say so. Two removals for one operator made at once SHALL be decided one after the other, so together they cannot remove the last way in.
+
+A signature counter that goes backwards SHALL NOT refuse a sign-in or a step-up, because synced passkeys report no counter. It SHALL be logged and SHALL write an audit entry for the operator.
+
+Disabling an operator (`operators/FR-002`) SHALL leave their passkeys stored but SHALL refuse them until the operator is re-enabled. Re-enabling issues a new enrollment link, which MAY register a further passkey.
+
+#### Scenario: enrollment with a passkey admits the operator with the password flag off {#operators/FR-014/S1}
+
+- **WHEN** password sign-in is off, an operator follows their enrollment link and registers a user-verified passkey
+- **THEN** the link no longer works, an enrollment audit entry exists, and the operator signs in with that passkey
+
+#### Scenario: an unverified assertion is refused {#operators/FR-014/S2}
+
+- **WHEN** an operator's assertion arrives with the user-verified flag unset
+- **THEN** no session is created and the attempt counts as a failed sign-in (`operators/FR-007`)
+
+#### Scenario: a studio passkey does not reach the admin {#operators/FR-014/S3}
+
+- **WHEN** an assertion signed for the studio's relying-party id is posted to the admin sign-in
+- **THEN** no session is created
+
+#### Scenario: a disabled operator's passkey is refused {#operators/FR-014/S4}
+
+- **WHEN** a disabled operator picks their passkey at admin sign-in
+- **THEN** no session is created, and the answer is the one an unknown passkey gets
+
+#### Scenario: the last way in cannot be removed {#operators/FR-014/S5}
+
+- **WHEN** password sign-in is off and an operator with one passkey asks to remove it
+- **THEN** the removal is refused with a reason, and the passkey still signs them in
+
+#### Scenario: adding a passkey needs a fresh step-up {#operators/FR-014/S6}
+
+- **WHEN** a signed-in operator whose last step-up is older than 10 minutes asks to add a passkey
+- **THEN** they are asked to step up first, and no passkey is added until they do

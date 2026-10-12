@@ -25,7 +25,9 @@ Its session cookie SHALL be host-only on the admin origin, `Secure`, `HttpOnly` 
 
 The admin app SHALL offer password sign-in only when the deployment enables it by flag. With the flag off, the sign-in page SHALL NOT offer a password form, and a password sign-in request SHALL be refused even if crafted by hand.
 
-Every admin page except sign-in and enrollment SHALL require a signed-in, enabled operator; any other request SHALL be sent to sign-in. An admin session SHALL end 12 hours after sign-in, whether or not it made requests in between. Signing in SHALL start a new session rather than reuse the one the request carried, and signing out SHALL revoke the session's token.
+Passkey sign-in (`operators/FR-014`) SHALL be offered whatever the flag says. The sign-in page SHALL have an email field marked for passkey autofill and SHALL start a conditional passkey request when it loads, so an operator picks their passkey from that field without a separate button. With the flag off, the page SHALL show only that field and a line saying to pick a passkey, and it SHALL NOT tell an operator without a passkey to set the flag; it SHALL tell them to ask whoever runs the deployment for an enrollment link. A browser without Conditional UI SHALL be told that passkey sign-in needs a browser that offers passkeys from the email field.
+
+Every admin page except sign-in and enrollment SHALL require a signed-in, enabled operator; any other request SHALL be sent to sign-in. An admin session SHALL end 12 hours after sign-in, whether or not it made requests in between. Signing in, by either way, SHALL start a new session rather than reuse the one the request carried, and signing out SHALL revoke the session's token.
 
 #### Scenario: a crafted password sign-in is refused when the flag is off {#admin-console/FR-002/S1}
 
@@ -38,6 +40,16 @@ Every admin page except sign-in and enrollment SHALL require a signed-in, enable
 - **THEN** the next request reaches the page
 - **AND WHEN** it has made no request for more than 12 hours
 - **THEN** the next request is sent to sign-in
+
+#### Scenario: a passkey signs in with the flag off {#admin-console/FR-002/S3}
+
+- **WHEN** password sign-in is disabled and an operator picks their passkey from the sign-in page's email field
+- **THEN** a new session is created and the operator reaches the admin home
+
+#### Scenario: the sign-in page offers the passkey from the email field {#admin-console/FR-002/S4}
+
+- **WHEN** the sign-in page is loaded, with the flag on or off
+- **THEN** its email field carries `autocomplete="username webauthn"` and the page has requested passkey options with conditional mediation
 
 ### Requirement: `admin-console/FR-003` — nothing in the admin app hard-deletes, except a template an operator deletes on purpose
 
