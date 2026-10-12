@@ -72,12 +72,17 @@ Reporting SHALL be incremental and idempotent. A report SHALL carry an idempoten
 
 ### Requirement: `billing/FR-005` — a tenant pays and manages payment only at the provider
 
-The platform SHALL NOT collect, store or display card numbers or bank details. Starting a subscription and changing payment details SHALL send the tenant to the provider's hosted checkout or billing portal and bring them back to studio settings. A tenant returning from checkout before the provider's event arrives SHALL see the change as pending, not failed.
+The platform SHALL NOT collect, store or display card numbers or bank details. Starting a subscription and changing payment details SHALL send the tenant to the provider's hosted checkout or billing portal and bring them back to studio settings. A tenant who completes checkout and returns before the provider's event arrives SHALL see the change as pending, not failed. A tenant who leaves checkout without paying SHALL be brought back to studio settings showing the plan they had and the way to upgrade, with no pending notice, and reloading that page SHALL show the same.
 
 #### Scenario: returning from checkout before the webhook {#billing/FR-005/S1}
 
 - **WHEN** a tenant completes checkout and returns to studio settings before the provider's event is applied
 - **THEN** the billing section shows the upgrade as pending
+
+#### Scenario: leaving checkout without paying {#billing/FR-005/S2}
+
+- **WHEN** a tenant on a free plan leaves the provider's checkout without paying and lands back in studio settings
+- **THEN** the billing section shows the free plan and the way to upgrade, with no pending notice, and after a reload shows the same
 
 ### Requirement: `billing/FR-006` — a failed payment does not cut a tenant off
 
@@ -203,3 +208,121 @@ header, stale, mismatched) MUST be logged without the body or the secret.
 - **WHEN** a correctly signed event carries a timestamp 60 seconds ahead of the
   receiver's clock
 - **THEN** it is accepted
+
+### Requirement: `billing/FR-013` — events of one second are settled by the provider's current state, not by arrival order
+
+A provider event is stamped with the provider's time in whole seconds. When an event of a subscription carries the same time as the state already applied and names a different state, the platform SHALL NOT keep whichever arrived first and discard the other. It SHALL read the subscription's current state from the provider and apply that, and the mirror and the tenant's derived plan SHALL then show it. An event strictly older than the applied state SHALL still change nothing and SHALL NOT cause a call to the provider. An event of the same time that names the state already applied SHALL change nothing.
+
+When the provider's state cannot be read, the event SHALL be left failed and retried (`billing/FR-002`), and the mirror SHALL keep its state until a read succeeds. A tie SHALL NOT be settled by a guess.
+
+#### Scenario: a payment that arrives as two events of one second ends active {#billing/FR-013/S1}
+
+- **WHEN** a subscription's `incomplete` event and its `active` event carry the same second, in either arrival order, and the provider's current state is `active`
+- **THEN** the mirror is `active` and the tenant has the paid plan
+
+#### Scenario: a cancellation that ties with an earlier event is not lost {#billing/FR-013/S2}
+
+- **WHEN** an `active` event and a `canceled` event carry the same second, `canceled` arrives second, and the provider's current state is `canceled`
+- **THEN** the mirror is `canceled` and the tenant's plan no longer carries paid terms
+
+#### Scenario: an older event neither changes the mirror nor reaches the provider {#billing/FR-013/S3}
+
+- **WHEN** an event with an earlier time than the applied state arrives
+- **THEN** the mirror is unchanged and the provider receives no request for it
+
+#### Scenario: an unreadable provider leaves the event for a retry {#billing/FR-013/S4}
+
+- **WHEN** a tie is found and the provider's answer is an error
+- **THEN** the event is failed and retried, the mirror is unchanged, and the next successful retry settles it
+
+#### Scenario: a repeated state of one second changes nothing {#billing/FR-013/S5}
+
+- **WHEN** an event of the applied second names the state already applied
+- **THEN** the mirror is unchanged and the provider receives no request for it
+
+### Requirement: `billing/FR-014` — a plan change moves the fixed price and the overage price together
+
+When the platform asks the provider to change a subscription's plan, the request SHALL move every priced item of the subscription to the target plan's prices: the plan's fixed price and its overage price. The request SHALL be one request to the provider, so a subscription is never left with the new plan's fixed price and the old plan's overage price.
+
+A target plan with no overage price SHALL leave the subscription with no overage item. A target plan with an overage price SHALL give a subscription that had none one. A plan with no fixed price at the provider SHALL be refused before any request is made (`billing/FR-003`).
+
+#### Scenario: both prices move {#billing/FR-014/S1}
+
+- **WHEN** an operator moves a subscription that has a fixed item and an overage item to a plan with a different fixed price and a different overage price
+- **THEN** the provider receives one request that sets the fixed item to the new fixed price and the overage item to the new overage price
+
+#### Scenario: a plan without an overage price drops the overage item {#billing/FR-014/S2}
+
+- **WHEN** a subscription with an overage item is moved to a plan that has no overage price
+- **THEN** the request removes the overage item and sets the fixed price
+
+#### Scenario: a plan with an overage price adds it {#billing/FR-014/S3}
+
+- **WHEN** a subscription with only a fixed item is moved to a plan that has an overage price
+- **THEN** the request sets the fixed price and adds an overage item at the plan's overage price
+
+#### Scenario: a plan with no price at the provider is refused first {#billing/FR-014/S4}
+
+- **WHEN** an operator moves a subscription to a plan that has no fixed price at the provider
+- **THEN** the request is refused with the plan named, and the provider receives nothing
+
+### Requirement: `billing/FR-015` — a period's usage stays in its own period, whenever the renewal is applied
+
+The tokens counted for a subscription's current period SHALL be those recorded in the half-open range from the period's start to its end (`metering/FR-023`), never beyond the end, whether or not the provider's renewal has been applied. Consumption after the end SHALL count toward the next period against that period's allowance, exactly once.
+
+Platform-funded consumption of a period that was not reported before the period closed SHALL be recorded once as an accounting gap that names the tenant, the period and the tokens, and SHALL NOT be reported to the provider (`billing/FR-004`). This holds when the renewal was applied after the end and when it was applied before the reporter's next run. Running the reporter again SHALL record nothing further for the same period.
+
+#### Scenario: tokens after the end are not the old period's overage {#billing/FR-015/S1}
+
+- **WHEN** the reporter runs after a period's end and before the renewal is applied, and the tenant consumed tokens after that end
+- **THEN** nothing of those tokens is reported for the old period
+
+#### Scenario: they count once in the new period {#billing/FR-015/S2}
+
+- **WHEN** the renewal is then applied and the reporter runs again
+- **THEN** those tokens are counted in the new period against the new period's allowance, and reported only as far as they exceed it
+
+#### Scenario: an unreported tail is a gap, once {#billing/FR-015/S3}
+
+- **WHEN** the renewal is applied before the reporter's next run and the tenant had unreported platform-funded tokens in the old period beyond its allowance
+- **THEN** one accounting gap names the old period and those tokens, nothing is sent to the provider for them, and a second run records no second gap
+
+#### Scenario: a period still open is reported as before {#billing/FR-015/S4}
+
+- **WHEN** the reporter runs inside a period
+- **THEN** the overage so far is reported, incrementally and once, as `billing/FR-004` requires
+
+### Requirement: `billing/FR-016` — an organization has at most one live subscription and one open checkout
+
+The platform SHALL NOT open a checkout for an organization that holds a subscription at the provider in a live state (active, past due, trialing, or awaiting its first payment). The person who asked SHALL be told the organization already has a subscription and be given the way to the provider's billing portal, where a plan is changed. Nothing SHALL be created at the provider for the refused request.
+
+Opening a checkout for an organization that already has an unfinished checkout SHALL give the person that same checkout when it is for the same plan, and SHALL end the earlier checkout and open a new one when it is for another plan. Two requests at once SHALL NOT yield two open checkouts.
+
+#### Scenario: a subscribed organization is not sent to pay again {#billing/FR-016/S1}
+
+- **WHEN** a member presses Upgrade for an organization that has an active subscription (from a page opened before it was paid)
+- **THEN** no checkout is created at the provider, and the member is told the organization already has a subscription and shown the portal link
+
+#### Scenario: the same plan reuses the open checkout {#billing/FR-016/S2}
+
+- **WHEN** a second member presses Upgrade for the plan whose checkout the organization already has open
+- **THEN** the second member is sent to that same checkout and no second one is created
+
+#### Scenario: another plan replaces the open checkout {#billing/FR-016/S3}
+
+- **WHEN** a member presses Upgrade for a different plan while the organization has a checkout open for another
+- **THEN** the earlier checkout is ended at the provider and a new one is opened for the chosen plan
+
+#### Scenario: two presses at once open one checkout {#billing/FR-016/S4}
+
+- **WHEN** two members press Upgrade for the same plan at the same moment
+- **THEN** the provider holds one open checkout for the organization afterwards, and both members are sent to it
+
+### Requirement: `billing/FR-017` — a provider event for an organization that no longer exists is ignored
+
+A subscription event whose billing customer belongs to an organization that has been finalized SHALL be settled as ignored, with the organization named in the event's outcome. It SHALL NOT be applied to the subscription mirror, SHALL NOT derive a plan for the missing organization, and SHALL NOT be retried.
+
+#### Scenario: an event after finalizing changes nothing {#billing/FR-017/S1}
+
+- **WHEN** a verified subscription event arrives for the customer of an organization that was finalized
+- **THEN** it is stored, settled as ignored, and the subscription rows are unchanged
