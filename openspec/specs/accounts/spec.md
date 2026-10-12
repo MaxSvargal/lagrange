@@ -1520,6 +1520,109 @@ Then:
   authorize_if: relating this.user to the actor
 ```
 
+### `Axonn.Accounts.Passkey`
+
+**Multitenancy:** none declared. Isolation for this resource is by placement or policy, not by strategy -- see the resource moduledoc for which, and why.
+
+#### Attributes
+
+| Name | Type | Nullable | Public | Default |
+|---|---|---|---|---|
+| `aaguid` | `Binary` | yes | yes | -- |
+| `backed_up?` | `Boolean` | no | yes | `false` |
+| `credential_id` | `Binary` | no | yes | -- |
+| `id` | `UUID` | no | yes | _opaque (function)_ |
+| `inserted_at` | `UtcDatetimeUsec` | no | yes | _opaque (function)_ |
+| `last_used_at` | `UtcDatetimeUsec` | yes | yes | -- |
+| `name` | `String` | no | yes | -- |
+| `public_key` | `Binary` | no | no | -- |
+| `sign_count` | `Integer` | no | no | `0` |
+| `transports` | `{:array, Ash.Type.String}` | yes | yes | -- |
+| `user_id` | `UUID` | no | yes | -- |
+
+#### Identities
+
+- `unique_credential_id`: `credential_id`
+
+#### Relationships
+
+- `user` (`belongs_to`) -> `Axonn.Accounts.User`
+
+#### Actions
+
+- **`register`** (`create`)
+  - Adds a passkey from a verified registration response to a `:register` challenge.
+  - arg `challenge_id`: `UUID`, nullable no
+  - arg `response`: `Map`, nullable no
+  - change `Axonn.Passkeys.Changes.Register`(challenges: `Axonn.Accounts.PasskeyChallenge`, owner: `:user_id`, relying_party: `:studio`, user_verification: `"preferred"`)
+- **`remove`** (`destroy`)
+  - Removes a passkey; it no longer signs anyone in.
+- **`mine`** (`read`)
+  - The actor's own passkeys, oldest first.
+  - filter `user_id == {:_actor, :id}`
+  - prepare build(options: `[sort: [inserted_at: :asc]]`)
+- **`read`** (`read`, primary)
+  - Every passkey row; policies narrow it to the owner.
+- **`record_use`** (`update`)
+  - Records a verified sign-in: the signature counter, the backup state and the time.
+  - arg `sign_count`: `Integer`, nullable no
+  - change set_attribute(attribute: `:sign_count`, value: arg(sign_count))
+  - change set_attribute(attribute: `:last_used_at`, value: _opaque (function)_)
+- **`rename`** (`update`)
+  - Renames a passkey.
+
+#### Policies
+
+```
+When:
+  action == :register
+Then:
+  forbid_unless: actor is a customer account
+  authorize_if: always true
+  
+When:
+  action in [:read, :mine, :rename, :remove]
+Then:
+  authorize_if: record.user == actor
+```
+
+### `Axonn.Accounts.PasskeyChallenge`
+
+**Multitenancy:** none declared. Isolation for this resource is by placement or policy, not by strategy -- see the resource moduledoc for which, and why.
+
+#### Attributes
+
+| Name | Type | Nullable | Public | Default |
+|---|---|---|---|---|
+| `ceremony` | `Atom` | no | yes | -- |
+| `challenge` | `Binary` | no | no | -- |
+| `expires_at` | `UtcDatetimeUsec` | no | yes | -- |
+| `id` | `UUID` | no | yes | _opaque (function)_ |
+| `user_id` | `UUID` | yes | yes | -- |
+
+#### Actions
+
+- **`issue`** (`create`)
+  - Issues a single-use challenge for one ceremony.
+  - change `Axonn.Passkeys.Changes.IssueChallenge`
+- **`expunge_expired`** (`destroy`)
+  - Deletes the challenges past their lifetime.
+  - change filter(filter: `expires_at <= now()`)
+- **`spend`** (`destroy`)
+  - Spends an unexpired challenge, returning it to exactly one caller.
+  - change filter(filter: `expires_at > now()`)
+- **`read`** (`read`, primary)
+  - Every challenge row; never member-reachable.
+
+#### Policies
+
+```
+When:
+  always true
+Then:
+  forbid_if: always true
+```
+
 ### `Axonn.Accounts.Token`
 
 **Multitenancy:** none declared. Isolation for this resource is by placement or policy, not by strategy -- see the resource moduledoc for which, and why.
@@ -1605,6 +1708,7 @@ Then:
 | `id` | `UUID` | no | yes | _opaque (function)_ |
 | `locale` | `Axonn.Accounts.Locale` | no | yes | `:en` |
 | `operator_id` | `UUID` | yes | yes | -- |
+| `passkey_offer_declined_at` | `UtcDatetimeUsec` | yes | yes | -- |
 | `platform_role` | `Atom` | yes | yes | -- |
 | `sign_in_locked_at` | `UtcDatetimeUsec` | yes | yes | -- |
 | `sign_in_locked_reason` | `String` | yes | yes | -- |
@@ -1617,6 +1721,7 @@ Then:
 #### Relationships
 
 - `memberships` (`has_many`) -> `Axonn.Accounts.Membership`
+- `passkeys` (`has_many`) -> `Axonn.Accounts.Passkey`
 - `session_tokens` (`has_many`) -> `Axonn.Accounts.Token`
 
 #### Actions
@@ -1670,6 +1775,14 @@ Then:
   - prepare `AshAuthentication.Preparations.FilterBySubject`
 - **`read`** (`read`, primary)
   - The actor's own user row, plus the reads AshAuthentication performs while it signs someone in. Users who share an organization with the actor are `:for_shared_organization`. 
+- **`sign_in_with_passkey`** (`read`)
+  - Attempt to sign in with a passkey (`accounts/FR-028`).
+  - arg `challenge_id`: `UUID`, nullable no
+  - arg `response`: `Map`, nullable no
+  - filter `not is_nil(confirmed_at)`
+  - prepare `Axonn.Accounts.User.Preparations.RefuseLocked`
+  - prepare `Axonn.Accounts.User.Preparations.NotOperatorAccount`
+  - prepare `Axonn.Passkeys.Preparations.VerifyPasskey`(strategy: `:passkey`)
 - **`sign_in_with_password`** (`read`)
   - Attempt to sign in using a email and password.
   - arg `email`: `CiString`, nullable no
@@ -1707,6 +1820,9 @@ Then:
   - validate `Axonn.Accounts.User.Validations.NotLocked`
   - change `AshAuthentication.AddOn.Confirmation.ConfirmChange`
   - change `AshAuthentication.GenerateTokenChange`
+- **`decline_passkey_offer`** (`update`)
+  - Stops the passkey offer for 90 days, on every browser (`studio/FR-359`).
+  - change set_attribute(attribute: `:passkey_offer_declined_at`, value: _opaque (function)_)
 - **`end_operator_sessions`** (`update`)
   - Ends every session of an operator's studio account when the operator is disabled (`operators/FR-002/S4`): its stored tokens, the handoff tokens among them, are revoked and its open studio views leave. 
   - validate present(attributes: `[:operator_id]`, exactly: `1`)
@@ -1800,6 +1916,11 @@ Then:
   
 When:
   action == :change_locale
+Then:
+  authorize_if: id == {:_actor, :id}
+  
+When:
+  action == :decline_passkey_offer
 Then:
   authorize_if: id == {:_actor, :id}
   
