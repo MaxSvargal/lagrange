@@ -132,7 +132,7 @@ enforced by `pawl run`, not by this file.
   | `agents` | `Axonn.Agents` | Thread, AgentRun, TenantAdmission, RunEvent, DecisionGate, RunStage |
   | `sandbox` | `Axonn.Sandbox` | includes `Project` — there is no `projects` capability |
   | `tenancy` | `Axonn.Tenancy` | Tenant |
-  | `metering` | `Axonn.Metering` | ConsumptionRecord, AccountingGap; `period_totals` is what billing's overage and the settings usage read (`bill-tenants-for-plans-and-tokens`) |
+  | `metering` | `Axonn.Metering` | ConsumptionRecord, AccountingGap, OffboardedTenant; `period_totals` is what billing's overage and the settings usage read (`bill-tenants-for-plans-and-tokens`) |
   | `routing` | `Axonn.Routing` | DomainRegistration, AuthorizationRecord |
   | `model-access` | `Axonn.ModelAccess` | Credential, plus domain-module escape hatches |
   | `design` | `Axonn.Design` | Variant |
