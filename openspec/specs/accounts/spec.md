@@ -1953,6 +1953,7 @@ Then:
   - validate `AshAuthentication.Strategy.Password.PasswordConfirmationValidation`
   - change `AshAuthentication.Strategy.Password.HashPasswordChange`
   - change `AshAuthentication.GenerateTokenChange`
+  - change `Axonn.Accounts.User.Changes.NoteFirstConfirmation`
   - change `Axonn.Accounts.User.Changes.SignInAfterCommit`
 - **`revoke_platform_role`** (`update`) -- **escape hatch:** manual
   - Takes a user's platform role away (`accounts/FR-020`). Takes effect on the person's next request without signing them out (`accounts/FR-021`). 
