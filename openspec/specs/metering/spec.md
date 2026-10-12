@@ -311,6 +311,22 @@ a provider. A revoked or unknown token MUST be refused.
 - **THEN** the gateway refuses it with the cap reason, and no provider call is
   made
 
+### Requirement: `metering/FR-029` — de-identification reaches every record, including one written before the per-call price rule
+
+De-identifying a tenant's consumption records SHALL rewrite every one of them, and SHALL NOT refuse a record because of a rule that governs how records are written. A per-token record that carries a price, written before price was held on the per-call row alone, SHALL be de-identified like any other, with its amounts unchanged.
+
+A new per-token record that carries a price SHALL still be refused when it is written.
+
+#### Scenario: a priced legacy per-token row is de-identified {#metering/FR-029/S1}
+
+- **WHEN** a tenant that holds a per-token record with an amount and a currency is finalized
+- **THEN** every record of the tenant is de-identified, and that record's amount and currency are as they were
+
+#### Scenario: a new priced per-token row is still refused {#metering/FR-029/S2}
+
+- **WHEN** a per-token record with an amount is written
+- **THEN** the write is refused with the per-call price rule's message
+
 ## Declared contract
 
 Generated from the Ash DSL. Never hand-edited — change the resource and run
