@@ -1302,6 +1302,30 @@ When completing a password reset is what first confirms an account's address, th
 - **WHEN** a person follows the mailed confirmation link from a browser asking for Russian
 - **THEN** their language is Russian
 
+### Requirement: `accounts/FR-037` — a guidance preference is the person's own, and no record means guidance is on
+
+A person's answer to "open this kind of guide for me" is theirs alone. It SHALL
+be read and written only by that person, and it names no organization: the same
+answer holds in every organization they belong to.
+
+No record for a kind SHALL read as that kind being on. Nothing falls back to a
+platform or organization default, and a person who has never touched the
+setting is guided.
+
+Setting the same kind again SHALL update the one record, never add a second.
+
+#### Scenario: nobody reads or writes another person's preference {#accounts/FR-037/S1}
+- **WHEN** one person has switched a kind off
+- **AND** another person, in the same organization, reads guidance preferences and tries to set the first person's
+- **THEN** the read returns none of the first person's records
+- **AND** the write is refused
+
+#### Scenario: no record is on, and setting twice is one record {#accounts/FR-037/S2}
+- **WHEN** a person with no guidance record is asked which kinds are off
+- **THEN** none are
+- **AND WHEN** they switch one kind off twice
+- **THEN** exactly one record exists for that kind and it reads off
+
 ## Declared contract
 
 Generated from the Ash DSL. Never hand-edited — change the resource and run
