@@ -12,6 +12,8 @@ wants the rule reads the rule first. Each names the section it backs.
 
 MEASURED 2026-09-17: 4036/4036 (294s) and 1682/1682 (354s) side by side, about six minutes against eleven serial. `mix prepush` does this for you as of 2026-09-18 -- its suite step is `test_side_by_side/1` in the umbrella `mix.exs`, one `mix test` per lane (the lanes are `side_by_side_lanes/1`), each writing to its own log so the two progress streams do not interleave into an unreadable transcript.
 
+MEASURED 2026-10-14: the same two suites in four partitions each, eight `mix test` at once, every one on its own Postgres container. `apps/axonn` 1827 + 1986 + 1892 + 1794 = 7499 tests, the slowest partition done in 414s against 1138s for the suite in one invocation; `apps/axonn_web` 856 + 795 + 770 + 783 = 3204 tests in 361s against 720s. Against the unpartitioned run of the same tree, `apps/axonn` failed one test it had passed (a `query_canceled` under load) and `apps/axonn_web` five, all timing. `mix test.lanes` runs the lanes without the rest of `prepush`; `AXONN_TEST_PARTITIONS` sets the count.
+
 ### A shared `_build` ("Pick the run, not the suite")
 
 MEASURED 2026-09-17: another checkout's recompile rewrote all 514 `axonn` beams in the middle of a run, which failed 5 tests with `{:error, :beam_lib, {:file_error, ..., :enoent}}`; the same run on a cloned `_build` was green.

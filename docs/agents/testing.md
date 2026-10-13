@@ -92,7 +92,7 @@ default, turned on by ONE documented switch.
 
 | Tag | Needs | Turned on by | Modules | Runs in |
 | --- | --- | --- | --- | --- |
-| `:machine_global` | the whole Postgres cluster to itself | on by default; excluded under `MIX_TEST_PARTITION` | 40 | `prepush` own lane, `ci.yml` own shard, `nightly.yml` unsharded |
+| `:machine_global` | the whole Postgres cluster to itself | on by default; excluded under `MIX_TEST_PARTITION` unless `AXONN_MACHINE_GLOBAL=1` | 40 | `prepush` own lanes, `ci.yml` own shard, `nightly.yml` unsharded |
 | `:integration_docker` | a Docker daemon | probed — `docker info` answers 0 | 17 | both `ci.yml` suites, `nightly.yml` |
 | `:integration_cli` | the real agent CLI | `AXONN_INTEGRATION_CLI=1` | 10 | `nightly.yml`, dispatch only |
 | `:integration_caddy` | a real Caddy admin socket | probed, after `docker compose --profile routing up -d` | 4 | `nightly.yml` routing job |
@@ -437,7 +437,9 @@ start** as well as an `on_exit` — and the sweep has two rules:
 * Concurrency is not free speed and is measured like everything else: browser
   cases are capped at `max_cases: 6` because 28 of them queue behind one
   Playwright driver — 11 failures at 28, none at 6, for 90.7s against 85.1s.
-  `--partitions` locally cost a cross-partition data-destruction bug.
+  `--partitions` against one shared Postgres cost a cross-partition
+  data-destruction bug; a partition is safe only as its own `mix test`, which
+  takes its own container (`mix test.lanes`, `docs/agents/gates.md`).
 
 ## Two things that are never the answer
 

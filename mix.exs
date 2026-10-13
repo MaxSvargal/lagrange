@@ -20,6 +20,7 @@ defmodule Axonn.Umbrella.MixProject do
       preferred_envs: [
         precommit: :test,
         prepush: :test,
+        "test.lanes": :test,
         verify: :test,
         "openspec.check": :test,
         "axonn.test.db": :test
@@ -145,11 +146,13 @@ defmodule Axonn.Umbrella.MixProject do
         "mutants.sweep --check-targets",
         # Medium confidence or above; reviewed false positives live in .sobelow-skips.
         "cmd --app axonn mix sobelow --skip --exit medium",
-        # Five lanes at once: apps/axonn less :machine_global, :machine_global alone,
-        # apps/axonn_web with the browser tier required and :a11y and :soak on, apps/axonn_admin,
-        # and packages/axonn_kit on the umbrella's deps.
+        # Lanes at once, the first three in partitions: apps/axonn less :machine_global,
+        # :machine_global, apps/axonn_web with the browser tier required and :a11y and :soak on,
+        # apps/axonn_admin, and packages/axonn_kit on the umbrella's deps.
         &test_side_by_side/1
       ],
+      # `prepush`'s suite step alone: every suite, in the same lanes.
+      "test.lanes": [&test_side_by_side/1],
       # T0, the agent loop's gate 30.
       verify: [
         "format --check-formatted",
@@ -198,12 +201,12 @@ defmodule Axonn.Umbrella.MixProject do
 
         task =
           Task.async(fn ->
-            {_stream, status} =
-              System.cmd("mix", ["test" | lane_args],
+            # The shell writes the log itself: a process a test left behind then holds a
+            # file, not a pipe this task would wait on after `mix test` has exited.
+            {_out, status} =
+              System.cmd("/bin/sh", ["-c", ~S(exec mix test "$@" >"$0" 2>&1), log | lane_args],
                 cd: app_dir,
-                env: env,
-                stderr_to_stdout: true,
-                into: File.stream!(log)
+                env: env
               )
 
             status
@@ -228,29 +231,60 @@ defmodule Axonn.Umbrella.MixProject do
   end
 
   # `{name, app_dir, args, env}`. A full run never reuses the per-worktree database.
-  # `apps/axonn_web` binds a fixed port, so it is one lane: the whole browser tier, a
-  # missing driver a failure, and :a11y and :soak on. The admin lane needs no browser; the
-  # customer endpoints it starts hash their ports apart (`config/test.exs`). Args given to
-  # `prepush` replace every lane's args, and a lane left identical to an earlier one is
-  # dropped.
+  # The two `apps/axonn` lanes and the `apps/axonn_web` lane each split into
+  # `AXONN_TEST_PARTITIONS` partitions (`partitioned/2`). `AXONN_MACHINE_GLOBAL` keeps
+  # :machine_global in a partition of its own lane. The web lanes carry the whole browser
+  # tier, a missing driver a failure, and :a11y and :soak on. The admin lane needs no
+  # browser; the customer endpoints it starts hash their ports apart (`config/test.exs`).
+  # Args given to `prepush` replace every lane's args, and a lane left identical to an
+  # earlier one is dropped.
   defp side_by_side_lanes(args) do
     env = [{"MIX_ENV", "test"}, {"AXONN_TEST_FRESH_DB", "1"}]
     web_env = env ++ [{"AXONN_REQUIRE_BROWSER", "1"}, {"AXONN_A11Y", "1"}, {"AXONN_SOAK", "1"}]
+    machine_global_env = [{"AXONN_MACHINE_GLOBAL", "1"} | env]
+    partitions = test_partitions()
 
     lanes = [
       {"axonn", "apps/axonn", ["--exclude", "machine_global:true"], env},
-      {"axonn-machine-global", "apps/axonn", ["--only", "machine_global:true"], env},
+      {"axonn-machine-global", "apps/axonn", ["--only", "machine_global:true"],
+       machine_global_env},
       {"axonn_web", "apps/axonn_web", [], web_env},
       {"axonn_admin", "apps/axonn_admin", [], env},
       {"axonn_kit", "packages/axonn_kit", [], [{"MIX_DEPS_PATH", Path.expand("deps")} | env]}
     ]
 
     if args == [] do
-      lanes
+      Enum.flat_map(lanes, fn
+        {name, _app_dir, _args, _env} = lane
+        when name in ["axonn", "axonn-machine-global", "axonn_web"] ->
+          partitioned(lane, partitions)
+
+        lane ->
+          [lane]
+      end)
     else
       lanes
       |> Enum.map(fn {name, app_dir, _args, env} -> {name, app_dir, args, env} end)
       |> Enum.uniq_by(fn {_name, app_dir, _args, _env} -> app_dir end)
+    end
+  end
+
+  # One lane per ExUnit partition. Each is its own `mix test`, so its own Postgres
+  # container and, from `MIX_TEST_PARTITION` in `config/test.exs`, its own ports. A
+  # partition excludes :machine_global (`test_helper.exs`) unless its lane asks for it.
+  defp partitioned(lane, 1), do: [lane]
+
+  defp partitioned({name, app_dir, args, env}, count) do
+    for index <- 1..count do
+      {"#{name}-#{index}of#{count}", app_dir, args ++ ["--partitions", "#{count}"],
+       [{"MIX_TEST_PARTITION", "#{index}"} | env]}
+    end
+  end
+
+  defp test_partitions do
+    case Integer.parse(System.get_env("AXONN_TEST_PARTITIONS", "")) do
+      {count, ""} when count > 0 -> count
+      _unset -> 4
     end
   end
 

@@ -63,25 +63,30 @@ violation, not a routine regeneration.
   commit-time scan held every commit on one pre-existing finding. It fails at
   medium confidence or above. A reviewed false positive is a row in
   `apps/axonn/SOBELOW-SKIPS.md` and a fingerprint in `.sobelow-skips`.
-- **The suites run side by side, not partitioned.** Measured 2026-08-23:
-  four `apps/axonn` partitions took 40s against 132s serial. The
-  `:machine_global` tier sweeps the whole Postgres cluster, though, and run
-  beside the partitions it deleted their sandboxes (17 failures).
-  `ExSandbox.Egress.SupervisionTest` also flaked under eight BEAMs, and a gate
-  that flakes under its own load gets `--no-verify`. The lanes do overlap:
-  each gets its own Postgres container, and the load-sensitive graders carry
-  `:soak`. Measured 2026-09-17: 4036/4036 and 1682/1682 side by side, about
-  six minutes against eleven serial.
-- **`:machine_global` is its own `prepush` lane.** The tier sweeps the whole
+- **The suites run side by side, and the two app suites in partitions.**
+  Each lane is its own `mix test`, so it gets its own Postgres container, and
+  `config/test.exs` hashes its ports from `MIX_TEST_PARTITION`: a partition
+  cannot reach another's sandboxes. On 2026-08-23 the partitions shared one
+  cluster with the `:machine_global` sweep, which deleted their sandboxes (17
+  failures); the container per invocation removed that. Measured 2026-10-14,
+  four partitions of each app at once: `apps/axonn` 7499 tests in 414s
+  against 1138s in one invocation, `apps/axonn_web` 3204 tests in 361s
+  against 720s, the partitions' test counts summing to the unpartitioned
+  totals. `AXONN_TEST_PARTITIONS` sets the count (default 4, `1` for none).
+  `mix test.lanes` runs this step alone. A gate that flakes under its own
+  load gets `--no-verify`, so the load-sensitive graders carry `:soak`.
+- **`:machine_global` has its own `prepush` lanes.** The tier sweeps the whole
   Postgres cluster, but a lane is its own `mix test` invocation and so gets
   its own container, so the sweep cannot reach another lane's sandboxes.
-  `prepush` runs five lanes side by side: `apps/axonn` with `--exclude
-  machine_global:true`, `apps/axonn` with `--only machine_global:true`,
-  `apps/axonn_web` with `AXONN_REQUIRE_BROWSER`, `AXONN_A11Y` and
-  `AXONN_SOAK` set, `apps/axonn_admin`, and `packages/axonn_kit` with
-  `MIX_DEPS_PATH` at the umbrella's `deps/` (`side_by_side_lanes/1` in
-  `mix.exs`). Measured 2026-09-03, alone: 117 tests in about 251s, against
-  109s for the other 2202 tests in `apps/axonn`.
+  `prepush` runs its lanes side by side: `apps/axonn` with `--exclude
+  machine_global:true` in partitions, `apps/axonn` with `--only
+  machine_global:true` in partitions that set `AXONN_MACHINE_GLOBAL` to keep
+  the tier, `apps/axonn_web` in partitions with `AXONN_REQUIRE_BROWSER`,
+  `AXONN_A11Y` and `AXONN_SOAK` set, `apps/axonn_admin`, and
+  `packages/axonn_kit` with `MIX_DEPS_PATH` at the umbrella's `deps/`
+  (`side_by_side_lanes/1` and `partitioned/2` in `mix.exs`). The tier was the
+  gate's long pole. Measured 2026-10-14: its 392 tests took 2266s in one lane
+  and 902s in four partitions, 108 + 122 + 81 + 81 tests, none failing.
   CI runs `--only machine_global:true` as its own shard too. Use the value
   form `machine_global:true`: a bare tag would also exclude a test marked
   `machine_global: false` and run it nowhere.
