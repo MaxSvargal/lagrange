@@ -409,7 +409,8 @@ defmodule AxonnKit.Probe do
 
   defp click(probe, base, node, _id) do
     pressed =
-      for value <- LazyHTML.attribute(LazyHTML.query(node, ~s(button[name="#{base["field"]}"])), "value"),
+      for value <-
+            LazyHTML.attribute(LazyHTML.query(node, ~s(button[name="#{base["field"]}"])), "value"),
           do: {base["field"], value}
 
     pairs = Form.pairs(Form.controls(node)) ++ pressed
@@ -537,12 +538,17 @@ defmodule AxonnKit.Probe do
     with {:ok, conn} <- visit(probe, conn(probe), base["page"]),
          {:ok, view, _html} <- Phoenix.LiveViewTest.__live__(conn, nil, on_error: :ignore) do
       view
-      |> Phoenix.LiveViewTest.element(~s([phx-click="#{base["operation"]}"][phx-value-id="#{id}"]))
+      |> Phoenix.LiveViewTest.element(
+        ~s([phx-click="#{base["operation"]}"][phx-value-id="#{id}"])
+      )
       |> Phoenix.LiveViewTest.render_click()
 
       case Ash.get(resource, id, opts(resource)) do
         {:ok, _kept} ->
-          Map.merge(base, %{"response" => "not deleted", "said" => "clicking it left #{id} in place"})
+          Map.merge(base, %{
+            "response" => "not deleted",
+            "said" => "clicking it left #{id} in place"
+          })
 
         _gone ->
           nil
@@ -553,7 +559,8 @@ defmodule AxonnKit.Probe do
   rescue
     error -> Map.merge(base, %{"response" => "server error", "said" => Exception.message(error)})
   catch
-    :exit, reason -> Map.merge(base, %{"response" => "server error", "said" => exit_message(reason)})
+    :exit, reason ->
+      Map.merge(base, %{"response" => "server error", "said" => exit_message(reason)})
   end
 
   defp delete_other(probe, resource, base) do
@@ -561,7 +568,9 @@ defmodule AxonnKit.Probe do
 
     case foreign_row(probe, resource) do
       {:ok, row, opts} ->
-        send_event(probe, conn(probe), base["page"], base["operation"], %{"id" => to_string(row.id)})
+        send_event(probe, conn(probe), base["page"], base["operation"], %{
+          "id" => to_string(row.id)
+        })
 
         case Ash.get(resource, row.id, opts) do
           {:ok, _kept} ->
@@ -1127,8 +1136,13 @@ defmodule AxonnKit.Probe do
       {_number, _date, {:ok, at}} -> at |> NaiveDateTime.add(1, :day) |> moment()
       {{number, ""}, _date, _at} -> Integer.to_string(number + 1)
       {_number, {:ok, date}, _at} -> date |> Date.add(1) |> Date.to_iso8601()
-      _text -> "Changed " <> value
+      _text -> recased(value)
     end
+  end
+
+  # Same length as `value`, so the change passes any limit the value passed.
+  defp recased(value) do
+    Enum.find([String.upcase(value), String.downcase(value)], "Changed " <> value, &(&1 != value))
   end
 
   defp count(resource) do
