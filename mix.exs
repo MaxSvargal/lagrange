@@ -346,10 +346,13 @@ defmodule Axonn.Umbrella.MixProject do
   defp failure_excerpt(log) do
     lines = log |> File.stream!() |> Enum.to_list()
 
-    case Enum.find_index(lines, &Regex.match?(~r/^\s+1\) (test|property|doctest)/, &1)) do
-      nil -> Enum.join(Enum.take(lines, -60))
-      index -> Enum.join(Enum.slice(lines, index, 200))
-    end
+    excerpt =
+      case Enum.find_index(lines, &Regex.match?(~r/^\s+1\) (test|property|doctest)/, &1)) do
+        nil -> Enum.take(lines, -60)
+        index -> Enum.slice(lines, index, 200)
+      end
+
+    excerpt |> Enum.join() |> String.replace_invalid()
   end
 
   # `precommit`'s diff-scoped steps (`Axonn.DiffScope`); an unreadable diff runs a step whole.

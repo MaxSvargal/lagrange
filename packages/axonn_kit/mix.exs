@@ -10,6 +10,7 @@ defmodule AxonnKit.MixProject do
       elixir: "~> 1.18",
       start_permanent: false,
       deps: deps(),
+      lockfile: lockfile(),
       description:
         "Generators for an Ash and Phoenix application: entities, fields, relations, " <>
           "pages and operations, each with its test.",
@@ -23,6 +24,12 @@ defmodule AxonnKit.MixProject do
   end
 
   def application, do: [extra_applications: [:logger]]
+
+  # Inside the platform's repository the kit is tested against the versions the platform locks.
+  defp lockfile do
+    umbrella = Path.expand("../../mix.lock", __DIR__)
+    if File.regular?(umbrella), do: umbrella, else: "mix.lock"
+  end
 
   defp deps do
     [
