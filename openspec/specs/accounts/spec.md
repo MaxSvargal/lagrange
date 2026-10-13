@@ -1467,6 +1467,49 @@ Then:
   authorize_if: actor is a member of the organization the request names
 ```
 
+### `Axonn.Accounts.GuidancePreference`
+
+**Multitenancy:** none declared. Isolation for this resource is by placement or policy, not by strategy -- see the resource moduledoc for which, and why.
+
+#### Attributes
+
+| Name | Type | Nullable | Public | Default |
+|---|---|---|---|---|
+| `id` | `UUID` | no | yes | _opaque (function)_ |
+| `kind` | `Atom` | no | yes | -- |
+| `muted` | `Boolean` | no | yes | `false` |
+| `user_id` | `UUID` | no | yes | -- |
+
+#### Identities
+
+- `unique_kind`: `user_id`, `kind`
+
+#### Relationships
+
+- `user` (`belongs_to`) -> `Axonn.Accounts.User`
+
+#### Actions
+
+- **`set`** (`create`)
+  - Records one person's answer for one kind of guide. Setting the same kind again updates that record rather than adding one.
+- **`for_actor`** (`read`)
+  - Every guidance preference the acting person holds.
+  - prepare build(options: `[sort: [kind: :asc]]`)
+
+#### Policies
+
+```
+When:
+  action.type == :read
+Then:
+  authorize_if: user_id == {:_actor, :id}
+  
+When:
+  action.type == :create
+Then:
+  authorize_if: relating this.user to the actor
+```
+
 ### `Axonn.Accounts.Invitation`
 
 **Multitenancy:** none declared. Isolation for this resource is by placement or policy, not by strategy -- see the resource moduledoc for which, and why.
