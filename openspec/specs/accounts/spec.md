@@ -477,7 +477,7 @@ an environment.
 
 ### Requirement: `accounts/FR-009` — a rejected recipient, a refused request and an unreachable provider stay three answers
 
-The outcome of an attempted send MUST distinguish at least three cases, because
+The outcome of an attempted send MUST distinguish at least four cases, because
 the remedy for each belongs to a different person and the retry decision differs:
 
 - **The recipient was rejected.** The provider accepted the request and declined
@@ -485,10 +485,15 @@ the remedy for each belongs to a different person and the retry decision differs
   request was well-formed and the credential was good. Retrying sends the same
   address to the same verdict, so it MUST NOT be retried, and the reason the
   provider gave MUST be preserved.
-- **The request was refused.** The provider rejected the request itself — a bad
-  credential, a sending domain it does not recognize, a malformed body. Nothing
-  about waiting changes the answer; it MUST NOT be retried, and it is an
-  operator's problem, not a user's.
+- **The request was refused.** The provider rejected the request itself — a
+  malformed body or one too large. Nothing about waiting changes the answer; it
+  MUST NOT be retried, and it is an operator's problem, not a user's.
+- **The credential was refused.** The provider does not accept the key, the
+  sending domain, or there is no key configured. The message is well-formed and
+  the person did nothing wrong: the operator's correction (a rotated key) is
+  what changes the answer, so the message MUST remain due and be held for later
+  (`accounts/FR-036`) rather than ended, and every hold MUST be logged so the
+  operator sees it.
 - **The provider was unreachable.** A rate limit, a server error, a timeout, a
   connection that never opened. This one MUST be retried.
 
@@ -507,8 +512,8 @@ whether that person was mailed.
 
 #### Scenario: a refused request is not retried {#accounts/FR-009/S2}
 
-- **WHEN** the provider rejects the request itself, such as for a credential it
-  does not accept
+- **WHEN** the provider rejects the request itself, such as for a malformed
+  body
 - **THEN** the outcome is a refusal, distinguishable from a rejected recipient,
   and no further attempt is made
 
@@ -518,6 +523,13 @@ whether that person was mailed.
   answer at all
 - **THEN** the outcome is distinguishable from both a refusal and a rejected
   recipient, and the message remains due for another attempt
+
+#### Scenario: a refused credential is held, not ended {#accounts/FR-009/S4}
+
+- **WHEN** the provider refuses the credential, or none is configured
+- **THEN** the outcome is distinguishable from a refusal of the request, the
+  message remains due and is held for later, and a warning names the recipient
+  and the verdict
 
 ### Requirement: `accounts/FR-017` — registering creates an account and admits nobody until the address is confirmed
 
@@ -1131,7 +1143,7 @@ The relying-party id and origin SHALL come from the deployment's configured stud
 
 ### Requirement: `accounts/FR-036` — a provider's daily limit defers a message instead of ending it
 
-When the mail provider answers that its daily sending limit has been reached, the message SHALL remain due. It SHALL NOT be treated as a refusal (`accounts/FR-009`) and SHALL NOT be lost, and it SHALL NOT be retried straight away, because waiting is what changes the answer: it is held for later, at least an hour apart, and not counted against the attempts that bound an ordinary retry. A message that is still limited when it is two days old SHALL end, and the end SHALL be logged with the recipient and the verdict as a refusal is. Any other refusal SHALL stay a refusal.
+When the mail provider answers that its daily sending limit has been reached, the message SHALL remain due. It SHALL NOT be treated as a refusal (`accounts/FR-009`) and SHALL NOT be lost, and it SHALL NOT be retried straight away, because waiting is what changes the answer: it is held for later, at least an hour apart, and not counted against the attempts that bound an ordinary retry. A message that is still limited when it is two days old SHALL end, and the end SHALL be logged with the recipient and the verdict as a refusal is. A refused credential (`accounts/FR-009`) is held the same way, for the same two days. A refusal of the request itself SHALL stay a refusal.
 
 A person who asked for a message and is waiting on it (a password-reset request) SHALL be told that the instructions are on their way, SHALL NOT be told that the message could not be sent, and the message SHALL be queued for later.
 
@@ -1154,7 +1166,7 @@ Why: the provider's daily-limit answer was classified as a refusal, so the job w
 
 #### Scenario: any other refusal is still a refusal {#accounts/FR-036/S4}
 
-- **WHEN** the provider refuses a message for any reason other than its daily limit, including a 403 with another code or none
+- **WHEN** the provider refuses the request itself (a malformed body or one too large), which is neither its daily limit nor a refused credential
 - **THEN** the job is cancelled, a synchronous send answers the refusal, and nothing is queued
 
 #### Scenario: the reset form says it is on its way {#accounts/FR-036/S5}
