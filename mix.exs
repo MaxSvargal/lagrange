@@ -262,8 +262,10 @@ defmodule Axonn.Umbrella.MixProject do
 
     if args == [] do
       Enum.flat_map(lanes, fn
-        {name, _app_dir, _args, _env} = lane
-        when name in ["axonn", "axonn-machine-global", "axonn_web"] ->
+        {"axonn-machine-global", _app_dir, _args, _env} = lane ->
+          partitioned(lane, machine_global_partitions(partitions))
+
+        {name, _app_dir, _args, _env} = lane when name in ["axonn", "axonn_web"] ->
           partitioned(lane, partitions)
 
         lane ->
@@ -283,10 +285,20 @@ defmodule Axonn.Umbrella.MixProject do
 
   defp partitioned({name, app_dir, args, env}, count) do
     for index <- 1..count do
-      {"#{name}-#{index}of#{count}", app_dir, args ++ ["--partitions", "#{count}"],
+      {"#{name}-#{index}of#{count}", app_dir,
+       args ++ ["--partitions", "#{count}", "--max-cases", "#{lane_max_cases()}"],
        [{"MIX_TEST_PARTITION", "#{index}"} | env]}
     end
   end
+
+  # ExUnit's default is two cases a scheduler, which a dozen lanes at once multiply past
+  # what the host can run: budgets measured on an idle host then fail on load alone.
+  defp lane_max_cases, do: max(div(System.schedulers_online(), 2), 2)
+
+  # The :machine_global lanes are the run's longest and wait on containers more than
+  # they compute, so they split half again as far.
+  defp machine_global_partitions(1), do: 1
+  defp machine_global_partitions(partitions), do: div(partitions * 3, 2)
 
   defp test_partitions do
     case Integer.parse(System.get_env("AXONN_TEST_PARTITIONS", "")) do
