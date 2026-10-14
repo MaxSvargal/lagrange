@@ -215,7 +215,11 @@ one before it.
 
 After those changes:
 
-- product state moves off `agent_runs` into the products' own resources;
+- `run-rows-hold-only-engine-state` moves product and hosting state off
+  `engine_runs`, `engine_stages` and `engine_messages`: a product's facts
+  become its artifacts (durable types, `declare-artifact-types`), a stage's
+  account becomes the sum of its invocations (`run-a-stage-with-a-tool`),
+  and a run's sandbox becomes a hosting attachment released by hosting;
 - the engine and the model harness become their own apps, and then packages.
 
 Platform services (L1) are packaged the same way, in two changes of their
@@ -223,7 +227,10 @@ own. `make-the-platform-name-nothing-above` moves each upward reference to
 its owner and grades L1 at zero upward edges (`platform/FR-001`), with
 `release/` moved to L3 as the composition root. `name-the-platform-contexts`
 then gives `Sandbox`, `ImageGeneration` and `Workers` their names
-(`platform/FR-002`). Lifting L1 into its own app waits on both. That work has no product in it by definition: tenancy, accounts,
+(`platform/FR-002`). `every-tenant-row-carries-its-tenant` gives every
+tenant-owned table, engine and platform alike, a non-null `tenant_id` and
+one isolation declaration, so a package's tables carry their own tenancy.
+Lifting L1 into its own app waits on these. That work has no product in it by definition: tenancy, accounts,
 billing, metering, routing and operators. The shell (Studio, `axonn_web`,
 `axonn_admin`) is packaged after the products' panes have moved out of it.
 
