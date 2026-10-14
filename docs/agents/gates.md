@@ -78,6 +78,9 @@ violation, not a routine regeneration.
   `AXONN_TEST_LANES` lanes at once (default half the schedulers), each at
   half the schedulers' `max_cases` and the `:machine_global` lanes split
   half again as far and started first, failed 2 in 18 min.
+  Each lane also gets its own `TMPDIR`: `ExSandbox.Mechanism.Docker` names
+  its exec capture directory with a per-VM counter, so two lanes shared one
+  and a migration failed with its output emptied.
   `mix test.lanes` runs this step alone. A gate that flakes under its own
   load gets `--no-verify`, so the load-sensitive graders carry `:soak`.
 - **`:machine_global` has its own `prepush` lanes.** The tier sweeps the whole

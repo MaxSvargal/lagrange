@@ -197,8 +197,11 @@ defmodule Axonn.Umbrella.MixProject do
     slots = spawn_link(fn -> lane_slots(lanes_at_once(), :queue.new()) end)
 
     runs =
-      for {name, app_dir, lane_args, env} <- lanes do
+      for {{name, app_dir, lane_args, env}, index} <- Enum.with_index(lanes) do
         log = Path.join(dir, "#{name}.log")
+        # Libraries name scratch files with per-VM counters, which collide across lanes.
+        tmp = Path.join(dir, "t#{index}")
+        File.mkdir_p!(tmp)
         Mix.shell().info("  #{name}: mix test #{Enum.join(lane_args, " ")} in #{app_dir}, #{log}")
 
         task =
@@ -216,7 +219,7 @@ defmodule Axonn.Umbrella.MixProject do
                 "/bin/sh",
                 ["-c", ~S(exec mix test "$@" >"$0" 2>&1), log | lane_args ++ compiled(app_dir)],
                 cd: app_dir,
-                env: env
+                env: [{"TMPDIR", tmp <> "/"} | env]
               )
 
             send(slots, :give)
