@@ -152,7 +152,7 @@ defmodule Axonn.Umbrella.MixProject do
         &test_side_by_side/1
       ],
       # `prepush`'s suite step alone: every suite, in the same lanes.
-      "test.lanes": [&test_side_by_side/1],
+      "test.lanes": ["compile", &test_side_by_side/1],
       # T0, the agent loop's gate 30.
       verify: [
         "format --check-formatted",
@@ -204,7 +204,9 @@ defmodule Axonn.Umbrella.MixProject do
             # The shell writes the log itself: a process a test left behind then holds a
             # file, not a pipe this task would wait on after `mix test` has exited.
             {_out, status} =
-              System.cmd("/bin/sh", ["-c", ~S(exec mix test "$@" >"$0" 2>&1), log | lane_args],
+              System.cmd(
+                "/bin/sh",
+                ["-c", ~S(exec mix test "$@" >"$0" 2>&1), log | lane_args ++ compiled(app_dir)],
                 cd: app_dir,
                 env: env
               )
@@ -229,6 +231,11 @@ defmodule Axonn.Umbrella.MixProject do
       Mix.raise("the suite failed in: #{Enum.join(failed, ", ")}")
     end
   end
+
+  # The umbrella is compiled before the lanes start and they share its `_build`: a lane
+  # that compiled there would pull modules from under the lanes already running.
+  defp compiled("apps/" <> _app), do: ["--no-compile"]
+  defp compiled(_own_build), do: []
 
   # `{name, app_dir, args, env}`. A full run never reuses the per-worktree database.
   # The two `apps/axonn` lanes and the `apps/axonn_web` lane each split into
