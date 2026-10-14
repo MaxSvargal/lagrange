@@ -73,6 +73,11 @@ violation, not a routine regeneration.
   against 1138s in one invocation, `apps/axonn_web` 3204 tests in 361s
   against 720s, the partitions' test counts summing to the unpartitioned
   totals. `AXONN_TEST_PARTITIONS` sets the count (default 4, `1` for none).
+  Measured 2026-10-14 on 14 schedulers, every lane at once at ExUnit's
+  default `max_cases` failed 13 tests on load alone in 22 min; at most
+  `AXONN_TEST_LANES` lanes at once (default half the schedulers), each at
+  half the schedulers' `max_cases` and the `:machine_global` lanes split
+  half again as far and started first, failed 2 in 18 min.
   `mix test.lanes` runs this step alone. A gate that flakes under its own
   load gets `--no-verify`, so the load-sensitive graders carry `:soak`.
 - **`:machine_global` has its own `prepush` lanes.** The tier sweeps the whole

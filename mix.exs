@@ -194,6 +194,8 @@ defmodule Axonn.Umbrella.MixProject do
     started = System.monotonic_time(:second)
     Mix.shell().info("Running #{Enum.map_join(lanes, ", ", &elem(&1, 0))} side by side")
 
+    slots = spawn_link(fn -> lane_slots(lanes_at_once(), :queue.new()) end)
+
     runs =
       for {name, app_dir, lane_args, env} <- lanes do
         log = Path.join(dir, "#{name}.log")
@@ -201,6 +203,12 @@ defmodule Axonn.Umbrella.MixProject do
 
         task =
           Task.async(fn ->
+            send(slots, {:take, self()})
+
+            receive do
+              :slot -> :ok
+            end
+
             # The shell writes the log itself: a process a test left behind then holds a
             # file, not a pipe this task would wait on after `mix test` has exited.
             {_out, status} =
@@ -211,6 +219,7 @@ defmodule Axonn.Umbrella.MixProject do
                 env: env
               )
 
+            send(slots, :give)
             status
           end)
 
@@ -229,6 +238,38 @@ defmodule Axonn.Umbrella.MixProject do
 
     unless failed == [] do
       Mix.raise("the suite failed in: #{Enum.join(failed, ", ")}")
+    end
+  end
+
+  # Lanes past `lanes_at_once/0` wait their turn, first asked first started; the
+  # :machine_global lanes, the longest, are asked first.
+  defp lane_slots(free, waiting) do
+    receive do
+      {:take, lane} when free > 0 ->
+        send(lane, :slot)
+        lane_slots(free - 1, waiting)
+
+      {:take, lane} ->
+        lane_slots(free, :queue.in(lane, waiting))
+
+      :give ->
+        case :queue.out(waiting) do
+          {{:value, lane}, waiting} ->
+            send(lane, :slot)
+            lane_slots(free, waiting)
+
+          {:empty, waiting} ->
+            lane_slots(free + 1, waiting)
+        end
+    end
+  end
+
+  # Every lane at once runs the host past what it can carry, and the suite's time
+  # budgets fail on that alone. `AXONN_TEST_LANES` sets the count.
+  defp lanes_at_once do
+    case Integer.parse(System.get_env("AXONN_TEST_LANES", "")) do
+      {count, ""} when count > 0 -> count
+      _unset -> max(div(System.schedulers_online(), 2), 2)
     end
   end
 
@@ -270,6 +311,9 @@ defmodule Axonn.Umbrella.MixProject do
 
         lane ->
           [lane]
+      end)
+      |> Enum.sort_by(fn {name, _app_dir, _args, _env} ->
+        not String.starts_with?(name, "axonn-machine-global")
       end)
     else
       lanes
