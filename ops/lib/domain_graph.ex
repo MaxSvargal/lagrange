@@ -50,7 +50,7 @@ defmodule Ops.DomainGraph do
   # originally tabulated. `Axonn.Assets` is an `Ash.Domain` like the other
   # eight, and omitting it hid eleven references and four edges. A matrix that
   # leaves out a node cannot be the thing a build is held to.
-  @nodes ~w(Accounts Agents Assets Design Metering ModelAccess Routing Sandbox Studio Tenancy Workers Storage)
+  @nodes ~w(Accounts Agents Assets Build Design Metering ModelAccess Routing Sandbox Studio Tenancy Workers Storage)
 
   # Directory names, not `Macro.underscore/1`: `ModelAccess` lives in
   # `model_access/`, and that exception is the only reason a map beats a
@@ -59,6 +59,7 @@ defmodule Ops.DomainGraph do
     "Accounts" => "accounts",
     "Agents" => "agents",
     "Assets" => "assets",
+    "Build" => "build",
     "Design" => "design",
     "Metering" => "metering",
     "ModelAccess" => "model_access",

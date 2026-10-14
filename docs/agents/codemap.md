@@ -12,7 +12,8 @@ beside it, with `changes/`, `checks/`, `validations/` and `workers/` subdirector
 | Dir | Files | What lives there | Capability |
 |---|---|---|---|
 | `design/` | 234 | Design runs: lanes and variants (`variant.ex`, `lanes/`), the design CLI port (`port/cli.ex`, `port/fake.ex`), site capture (`capture/`, `template_capture.ex`), references and Refero (`reference/`, `refero/`), templates (`template/`, `template_page/`, `templates/`), the item catalog and its operator listings (`catalog.ex`, `items.ex`, `item_listing.ex`), materializing a design into code (`materializer/`, `materialization.ex`), rendering (`render/`), skills (`skills/`) | `design`, `design-*` |
-| `agents/` | 130 | Threads, `AgentRun` and its stages, leases, gates and pause (`agent_run.ex`, `pipeline/`, `gates.ex`, `pause.ex`), the role prompts (`roles/`), briefing, the AgentRuns port (`port/`), Oban workers | `agents`, `agents-*` |
+| `agents/` | 248 | The run engine, product-agnostic (`agents/FR-391`): threads, `AgentRun` and its stages, leases, gates and pause (`agent_run.ex`, `gates.ex`, `pause.ex`), the pipeline DSL and its reader (`pipeline/dsl.ex`, `pipeline.ex`, `pipelines.ex`), the seam behaviours a product implements (`lifecycle.ex`, `restorable.ex`, `prompt_source.ex`, `profile_source.ex`, `observer.ex`), the role contract and model harness (`roles/`), the AgentRuns port (`port/`), Oban workers | `agents`, `agents-*` |
+| `build/` | 28 | The build product: its pipeline declaration (`pipeline.ex`), the planner, coder and verifier roles (`roles/`), the run plan (`run_plan.ex`, `run_plan/`), briefing, proof, the fullstack handoff, and the seam modules the engine calls (`lifecycle.ex`, `prompts.ex`, `profiles.ex`, `observer.ex`, `restore.ex`) | `agents-*` |
 | `sandbox/` | 75 | Projects and their sandboxes: provisioning, BEAM sandboxes (`beam/`), publishing (`publish/`), the data store, network grants, the status watcher | `sandbox` |
 | `accounts/` | 65 | Users, auth, invitations, memberships, organizations, notifications | `accounts` |
 | `routing/` | 36 | Hostnames → environments, domain verification, certificate authorization | `routing` |
@@ -26,6 +27,13 @@ beside it, with `changes/`, `checks/`, `validations/` and `workers/` subdirector
 | `studio/` + `studio.ex` | 40 | The composition module `axonn_web` calls. It owns no resource: conversations, the design flow, environments, template editing | `studio-*` |
 | `workers/` | 4 | Cross-tenant Oban plumbing (`fair_engine.ex`) | none |
 | top-level `*.ex` | — | `scope.ex` (tenant context), `release.ex` (release entry points), `repo.ex`, `secrets.ex`, `tracing.ex`, `resource.ex` (a Spark extension), `advisory_lock.ex` | none |
+
+Layers (ADR 0008): a directory may name the layers below it, never above.
+L3 products and shell: `design/`, `build/`, `studio/`, `axonn_web`, `axonn_admin`.
+L2 framework: `agents/` (the engine), `model_access/`. L1 platform services:
+`accounts/`, `tenancy/`, `billing/`, `metering/`, `routing/`, `operators/`,
+`storage/`, `assets/`, `sandbox/`. The engine names no product:
+`apps/axonn/test/domain_graph_baseline_test.exs` holds `{"Agents", product}` at 0.
 
 Mix tasks: operator tasks are in `lib/mix/tasks/` (seeds, db roles, operators). Process
 tasks are in `dev/mix_tasks/` (`openspec.*`, `mutants.*`, `verify.change`, `axonn.run.trace`,
