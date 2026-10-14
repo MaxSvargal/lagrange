@@ -30,9 +30,9 @@ engine, the part that changes with every product.
 
 | Layer | What | Today's directories |
 |---|---|---|
-| **L3 products and shell** | What a person asks for and gets: the roles, prompts, hooks, artifacts and panes of one kind of generation; and the shell that hosts them | products: `design/`, `build/` (new; `proof/` joins it as `Axonn.Build.Checks.Proof`), later `video/`; shell: `studio/`, `axonn_web`, `axonn_admin` |
+| **L3 products and shell** | What a person asks for and gets: the roles, prompts, hooks, artifacts and panes of one kind of generation; and the shell that hosts them | products: `design/`, `build/` (new; `proof/` joins it as `Axonn.Build.Checks.Proof`), later `video/`; shell: `studio/`, `axonn_web`, `axonn_admin`; composition root: `release/` |
 | **L2 framework** | What every agent pipeline needs to run | `engine/` (`Axonn.Engine`; `agents/` until `name-the-engine`), `model_access/` (`image_generation/` joins it as `Axonn.ModelAccess.Images`, the image seam), `tracing/` |
-| **L1 platform services** | What every product and the engine need to be sold, hosted and operated, with no generation in it | `accounts/`, `tenancy/` (with `scope.ex`, `resource/`'s tenant-isolation extension and `workers/`' tenant workers), `billing/`, `metering/`, `routing/`, `operators/`, `passkeys/`, `release/`, `storage/`, `assets/`, `mailer/`, `sandbox/` |
+| **L1 platform services** | What every product and the engine need to be sold, hosted and operated, with no generation in it | `accounts/`, `tenancy/` (with `scope.ex`, `resource/`'s tenant-isolation extension and `workers/`' tenant workers), `billing/`, `metering/`, `routing/`, `operators/`, `passkeys/`, `storage/`, `assets/`, `mailer/`, `sandbox/` (`Axonn.Hosting` after `name-the-platform-contexts`) |
 | **L0 libraries** | Code with no platform vocabulary | `ex_sandbox`, `ash_sandbox`; the generated-app kit (`packages/axonn_kit`, `axonn_ai`, `axonn_payments`), which names what a generated app and the platform share and nothing else; candidates: the model harness (`agents/roles/model/**`), the workspace half of `storage/` |
 
 Every directory under `apps/axonn/lib/axonn` has a row. A new one gets a
@@ -52,8 +52,8 @@ kinds as atoms (`:design_selection`, `:page_collection`). Inside L2,
 lifting either alone. Two resources in the engine's domain are not engine:
 `ProjectPlan` belongs to the build product and `ClientError` to the shell;
 they wait in `Axonn.Engine`, under owner-neutral tables, until their owner
-has a domain. These are recorded debts, paid by the platform
-packaging proposal and by the change that lifts the engine; no change in
+has a domain. These are recorded debts, paid by
+`make-the-platform-name-nothing-above` (`platform/FR-001`) and by the change that lifts the engine; no change in
 the roadmap below adds one. When the framework lifts into a package, it
 reaches platform services through ports (tenant, meter, store) that Axonn
 implements. Until then, direct edges downward are allowed.
@@ -72,9 +72,9 @@ change:
 | `AgentRun`, `RunStage`, `DecisionGate` | `Run`, `Stage`, `Gate` | `name-the-engine` |
 | tables `agent_*`, queue `:agent_runs`, events `[:axonn, :agents, ...]` | `engine_*`, `:stages`, `[:axonn, :engine, ...]` | `name-the-engine` |
 | `Axonn.TestSupport.CassetteDriver`, `test/fixtures/cassettes/` | `RecordingDriver`, `test/fixtures/recordings/` | `replay-runs-from-recordings` |
-| `Axonn.Sandbox` | `Axonn.Hosting` | platform packaging proposal |
-| `Axonn.ImageGeneration` | `Axonn.ModelAccess.Images` | platform packaging proposal |
-| `Axonn.Workers` | the owning context (`Axonn.Tenancy`) | platform packaging proposal |
+| `Axonn.Sandbox` | `Axonn.Hosting` | `name-the-platform-contexts` |
+| `Axonn.ImageGeneration` | `Axonn.ModelAccess.Images` | `name-the-platform-contexts` |
+| `Axonn.Workers` | the owning context (`Axonn.Tenancy`) | `name-the-platform-contexts` |
 
 A stored name (a worker in `oban_jobs`, a table an old node queries) gets a
 transition name for one release: a stub, a view, a drained queue. Each
@@ -218,8 +218,12 @@ After those changes:
 - product state moves off `agent_runs` into the products' own resources;
 - the engine and the model harness become their own apps, and then packages.
 
-Platform services (L1) are packaged the same way, in a proposal of their
-own. That work has no product in it by definition: tenancy, accounts,
+Platform services (L1) are packaged the same way, in two changes of their
+own. `make-the-platform-name-nothing-above` moves each upward reference to
+its owner and grades L1 at zero upward edges (`platform/FR-001`), with
+`release/` moved to L3 as the composition root. `name-the-platform-contexts`
+then gives `Sandbox`, `ImageGeneration` and `Workers` their names
+(`platform/FR-002`). Lifting L1 into its own app waits on both. That work has no product in it by definition: tenancy, accounts,
 billing, metering, routing and operators. The shell (Studio, `axonn_web`,
 `axonn_admin`) is packaged after the products' panes have moved out of it.
 
