@@ -171,9 +171,9 @@ gone is unreachable by every interface and is invisible to every later count.
 If the two cannot both be completed, the record MUST be the one that survives,
 so that the remaining work is discoverable.
 
-This change removes **one** asset at a time. Removing everything a tenant holds
-when that tenant is offboarded is not built here and is not implied by this
-requirement.
+This requirement removes **one** asset at a time. Removing everything a tenant
+holds when its offboarding is finalized is `tenancy/FR-015`, which keeps the
+same order: objects first, records after.
 
 #### Scenario: the object goes with the record {#assets/FR-006/S1}
 - **WHEN** an asset is removed

@@ -664,3 +664,28 @@ stopped.
 - **WHEN** tenant code writes until its storage is exhausted
 - **THEN** its writes fail
 - **AND** the platform's and the databases' filesystems still have space
+
+### Requirement: `deployment/FR-030` — the database pool covers every holder of a connection
+
+The platform's database pool SHALL, unless a deployment sets its size, hold
+enough connections for the node's request handlers, every background job slot
+and every agent stage slot at once. A node SHALL warn at boot, and SHALL NOT
+refuse to boot, when the database server has no room for a second pool of the
+same size.
+
+#### Scenario: the derived pool counts requests, job slots and stage slots {#deployment/FR-030/S1}
+
+- **WHEN** a node with 8 schedulers runs job queues of 10 and 4 slots, a paused
+  queue, and 10 stage slots
+- **THEN** its pool holds 16 + 14 + 10 connections
+
+#### Scenario: a size the deployment sets is kept {#deployment/FR-030/S2}
+
+- **WHEN** a deployment sets the pool size to a number
+- **THEN** the pool holds that number, and an unset size takes the derived one
+
+#### Scenario: a server without room for a second pool is named {#deployment/FR-030/S3}
+
+- **WHEN** the server's free connections are fewer than the pool size
+- **THEN** the node logs a warning that names the pool size and the free count
+- **AND** a server with room produces no warning
