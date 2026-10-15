@@ -69,7 +69,7 @@ and it has its own daisyUI components. Capability: `admin-console`.
 |---|---|
 | `packages/axonn_engine_contract/` | What a product writes against: the pipeline DSL (`pipeline/dsl.ex`), the seam behaviours (`lifecycle.ex`, `restorable.ex`, `prompt_source.ex`, `profile_source.ex`, `observer.ex`), `check.ex`, `tool.ex`, `roles/role.ex`, `declaration.ex`. Depends on `spark` alone |
 | `packages/axonn_resource/lib/axonn/verification/`, `resource/verification/` | The check runtime (`Axonn.Verification.Runtime`, `Violated`, `Recorder`) and the `verification` section that attaches `ensures` to actions (`Axonn.Resource.Verification`) |
-| `apps/axonn/dev/test_kit/examples*` | The examples kit, test only: `Axonn.Examples` companions (`*_examples.exs`), the runner, built state, path verifier, coverage and report formatter |
+| `apps/axonn/dev/test_kit/examples*` | The examples kit, test only: `Axonn.Examples` companions (`*_examples.exs`), the runner, built state, path verifier, coverage and report formatter, the `lint.examples` and `lint.tautology` lints (`dev/test_kit/mix_tasks`) and the overlap registry (`apps/axonn/overlap.baseline`) |
 | `openspec/specs/<capability>/` | How the system behaves today |
 | `openspec/changes/` | Work in flight; `archive/` is frozen history, rarely worth reading |
 | `ops/scripts/` | `run_timeline.exs` (one run's timeline), `domain_inventory.exs`, `domain_graph.exs`, `context_exports.exs`, and the frozen-corpus checks |
