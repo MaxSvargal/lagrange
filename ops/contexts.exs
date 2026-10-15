@@ -70,6 +70,7 @@
       Axonn.Sandbox.Workers.RegisterPaymentWebhook,
       Axonn.Sandbox.Workers.RequestActivityScrapeWorker,
       Axonn.Secrets,
+      Axonn.Slug,
       Axonn.Workers.AllTenantsWorker
     ]
   ],
@@ -134,6 +135,7 @@
       Axonn.Design.DesignPhase,
       Axonn.Design.Designers,
       Axonn.Design.HostedFonts,
+      Axonn.Design.ImagePlacement,
       Axonn.Design.Invariants.DecisionOverNothing,
       Axonn.Design.Invariants.DesignsWithoutPhase,
       Axonn.Design.Invariants.LaneOutlivesRun,
@@ -188,7 +190,6 @@
       Axonn.Design.Skills.Seed,
       Axonn.Design.Skills.Skill,
       Axonn.Design.Skills.Template,
-      Axonn.Design.Slug,
       Axonn.Design.StageJobs,
       Axonn.Design.Template,
       Axonn.Design.TemplateAssets,
@@ -408,7 +409,6 @@
       Axonn.ModelAccess.ImageModel,
       Axonn.ModelAccess.Images,
       Axonn.ModelAccess.Images.Gemini,
-      Axonn.ModelAccess.Images.Placement,
       Axonn.ModelAccess.Pins,
       Axonn.ModelAccess.PlanCap,
       Axonn.ModelAccess.Providers,
