@@ -206,7 +206,7 @@ package only moves the cycle across a `mix.exs` boundary.
 
 The framework is built by these changes. The order is the order their specs
 build on each other, and the order they archive in; code landed out of it
-(5, 6 and 7 landed before 4), and no change on this list is archived yet.
+(5, 6 and 7 landed before 4). Changes 4, 9 and 10 are archived.
 
 | # | Change | What the framework gains |
 |---|---|---|
