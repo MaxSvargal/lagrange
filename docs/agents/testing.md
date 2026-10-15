@@ -535,7 +535,7 @@ will.**
   reads the occupying run. The six ownership checks turned that failed read
   into `nil` and `nil` into a policy denial, which is why three instrumented
   full runs found nothing. Fixed by `Axonn.DataCase.drain_long_lived_readers/0`
-  and `Axonn.Agents.Checks.owner_of/3`; the full `apps/axonn_web` suite has run
+  and `Axonn.Engine.Checks.owner_of/3`; the full `apps/axonn_web` suite has run
   1397/1397 twice since. **Run the module alone before believing it, still —
   but a repeatable red module is now evidence of a real defect, not of load.**
 * A long-lived process that reads the database is a teardown obligation, and
@@ -576,7 +576,7 @@ will.**
   an included tier cannot be excluded back out.
 
   The constraint is enforced at the spawn instead.
-  `Axonn.Agents.Roles.Model.Delegated.Cli` refuses to launch the **default**
+  `Axonn.Engine.Roles.Model.Delegated.Cli` refuses to launch the **default**
   command in `MIX_ENV=test` unless `AXONN_INTEGRATION_CLI=1`, and raises saying
   so; a substituted binary (what `delegated_cli_driver_test.exs` launches) is
   untouched. `delegated_untiered_launch_test.exs` grades both halves. So

@@ -22,7 +22,7 @@ many tenants. v1 targets Elixir; additional stacks arrive behind adapters
 | Platform runtime | Elixir umbrella |
 | Domain | Ash Framework + AshPostgres |
 | Web | Phoenix, Phoenix LiveView |
-| Agents | Jido (signals), `ash_jido` |
+| Engine | Jido (signals), `ash_jido` |
 | Database | PostgreSQL everywhere — cloud and desktop, one engine |
 | HTTP client | Req (`req_cassette` for recorded interactions) |
 | Property testing | `stream_data` |
@@ -129,7 +129,7 @@ enforced by `pawl run`, not by this file.
   | Capability | Domain | Notes |
   |---|---|---|
   | `accounts` | `Axonn.Accounts` | Token, User, Membership, Invitation, Event |
-  | `agents` | `Axonn.Agents` | Thread, AgentRun, TenantAdmission, RunEvent, DecisionGate, RunStage |
+  | `agents` | `Axonn.Engine` | Thread, Run, TenantAdmission, RunEvent, Gate, Stage |
   | `sandbox` | `Axonn.Sandbox` | includes `Project` — there is no `projects` capability |
   | `tenancy` | `Axonn.Tenancy` | Tenant |
   | `metering` | `Axonn.Metering` | ConsumptionRecord, AccountingGap, OffboardedTenant; `period_totals` is what billing's overage and the settings usage read (`bill-tenants-for-plans-and-tokens`) |

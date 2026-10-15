@@ -15,7 +15,7 @@ Axonn generates designs and then sites and applications from a brief. The
 next products in view also generate with agents: video, editors, and other
 pipelines of agents and tools. As of 2026-10-15, the code that runs any
 agent pipeline (runs, stages, gates, leases, retries, budgets, the model
-harness, profiles, evals) lives in `Axonn.Agents` together with one
+harness, profiles, evals) lives in the `Agents` context together with one
 product's roles and glue. The engine names `Axonn.Design` 74 times
 (`ops/baselines/domain_graph.tsv`), and its role vocabulary is that
 product's list of roles.
@@ -68,7 +68,7 @@ change:
 
 | Today | After | Owner |
 |---|---|---|
-| `Axonn.Agents` | `Axonn.Engine` | `name-the-engine` |
+| the `Agents` context | `Axonn.Engine` | `name-the-engine` |
 | `AgentRun`, `RunStage`, `DecisionGate` | `Run`, `Stage`, `Gate` | `name-the-engine` |
 | tables `agent_*`, queue `:agent_runs`, events `[:axonn, :agents, ...]` | `engine_*`, `:stages`, `[:axonn, :engine, ...]` | `name-the-engine` |
 | `Axonn.TestSupport.CassetteDriver`, `test/fixtures/cassettes/` | `RecordingDriver`, `test/fixtures/recordings/` | `replay-runs-from-recordings` |

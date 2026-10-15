@@ -31,7 +31,7 @@ defmodule Ops.DomainGraph do
   containing a nested delimiter -- a fenced code block inside a moduledoc,
   which this codebase writes often -- shifts every subsequent pair in the file
   and leaks prose into the count. It credited `Axonn.ModelAccess` with 9
-  outbound references to `Axonn.Agents`, every one of them a module name
+  outbound references to `Axonn.Engine`, every one of them a module name
   mentioned in a `@doc`. `ModelAccess` in fact calls nothing: it is one of the
   two leaves.
 
@@ -50,14 +50,14 @@ defmodule Ops.DomainGraph do
   # originally tabulated. `Axonn.Assets` is an `Ash.Domain` like the other
   # eight, and omitting it hid eleven references and four edges. A matrix that
   # leaves out a node cannot be the thing a build is held to.
-  @nodes ~w(Accounts Agents Assets Build Design Metering ModelAccess Routing Sandbox Studio Tenancy Workers Storage)
+  @nodes ~w(Accounts Assets Build Design Engine Metering ModelAccess Routing Sandbox Studio Tenancy Workers Storage)
 
   # Directory names, not `Macro.underscore/1`: `ModelAccess` lives in
   # `model_access/`, and that exception is the only reason a map beats a
   # function.
   @directories %{
     "Accounts" => "accounts",
-    "Agents" => "agents",
+    "Engine" => "engine",
     "Assets" => "assets",
     "Build" => "build",
     "Design" => "design",

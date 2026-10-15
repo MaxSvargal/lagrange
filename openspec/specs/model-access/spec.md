@@ -1587,7 +1587,7 @@ Then:
 
 - **`publish`** (`create`)
   - Publishes an image model's prices, sizes and markup as its next version.
-  - change `Axonn.Agents.Profiles.Changes.Version`(content: `[:label, :enabled, :sizes, :input_usd_per_mtok, :output_text_usd_per_mtok, :output_image_usd_per_mtok, :markup]`, key: `[:model]`)
+  - change `Axonn.Engine.Profiles.Changes.Version`(content: `[:label, :enabled, :sizes, :input_usd_per_mtok, :output_text_usd_per_mtok, :output_image_usd_per_mtok, :markup]`, key: `[:model]`)
   - change `Axonn.Operators.Changes.Audit`
 - **`current`** (`read`)
   - The newest version of every image model.
@@ -1642,8 +1642,8 @@ Then:
 
 - **`publish`** (`create`)
   - Sets a plan's caps, as its next version.
-  - change `Axonn.Agents.Profiles.Changes.Validate`
-  - change `Axonn.Agents.Profiles.Changes.Version`(content: `[:max_tier, :max_effort, :stage_budget_usd]`, key: `[:plan]`)
+  - change `Axonn.Engine.Profiles.Changes.Validate`
+  - change `Axonn.Engine.Profiles.Changes.Version`(content: `[:max_tier, :max_effort, :stage_budget_usd]`, key: `[:plan]`)
   - change `Axonn.Operators.Changes.Audit`
 - **`current`** (`read`)
   - The newest caps of every plan that has them.
@@ -1697,8 +1697,8 @@ Then:
 
 - **`publish`** (`create`)
   - Binds a tier to a model on a provider, as its next version, if the catalog accepts it.
-  - change `Axonn.Agents.Profiles.Changes.Validate`
-  - change `Axonn.Agents.Profiles.Changes.Version`(content: `[:model, :provider]`, key: `[:name]`)
+  - change `Axonn.Engine.Profiles.Changes.Validate`
+  - change `Axonn.Engine.Profiles.Changes.Version`(content: `[:model, :provider]`, key: `[:name]`)
   - change `Axonn.Operators.Changes.Audit`
 - **`current`** (`read`)
   - The newest binding of every tier that has one.
