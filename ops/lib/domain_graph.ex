@@ -56,7 +56,6 @@ defmodule Ops.DomainGraph do
     "Application" => :l3,
     "Engine" => :l2,
     "ModelAccess" => :l2,
-    "ImageGeneration" => :l2,
     "Tracing" => :l2,
     "Proof" => :l3,
     "Accounts" => :l1,
@@ -69,11 +68,10 @@ defmodule Ops.DomainGraph do
     "Repo" => :l1,
     "Resource" => :l1,
     "Routing" => :l1,
-    "Sandbox" => :l1,
+    "Hosting" => :l1,
     "Scope" => :l1,
     "Storage" => :l1,
     "Tenancy" => :l1,
-    "Workers" => :l1,
     "Axonn" => :l1
   }
 

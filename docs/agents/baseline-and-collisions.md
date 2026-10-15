@@ -19,7 +19,7 @@ Assertion failed, no matching message after 100ms
 
 The cause was real and had nothing to do with that change:
 `give-the-designer-a-reference` had made a submit park its brief and wait for
-`Axonn.Workers.ReferenceAssemblyWorker`, so a test that submitted and asserted
+the reference-assembly worker, so a test that submitted and asserted
 immediately was asserting on a request not yet made.
 
 To prove the failures predated the change, the session built a throwaway worktree

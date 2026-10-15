@@ -31,8 +31,8 @@ engine, the part that changes with every product.
 | Layer | What | Today's directories |
 |---|---|---|
 | **L3 products and shell** | What a person asks for and gets: the roles, prompts, hooks, artifacts and panes of one kind of generation; and the shell that hosts them | products: `design/`, `build/` (new; `proof/` joins it as `Axonn.Build.Checks.Proof`), later `video/`; shell: `studio/`, `axonn_web`, `axonn_admin`; composition root: `release/` |
-| **L2 framework** | What every agent pipeline needs to run | `engine/` (`Axonn.Engine`; `agents/` until `name-the-engine`), `model_access/` (`image_generation/` joins it as `Axonn.ModelAccess.Images`, the image seam), `tracing/` |
-| **L1 platform services** | What every product and the engine need to be sold, hosted and operated, with no generation in it | `accounts/`, `tenancy/` (with `scope.ex`, `resource/`'s tenant-isolation extension and `workers/`' tenant workers), `billing/`, `metering/`, `routing/`, `operators/`, `passkeys/`, `storage/`, `assets/`, `mailer/`, `sandbox/` (`Axonn.Hosting` after `name-the-platform-contexts`) |
+| **L2 framework** | What every agent pipeline needs to run | `engine/` (`Axonn.Engine`; `agents/` until `name-the-engine`), `model_access/` (with `images/`, `Axonn.ModelAccess.Images`, the image seam), `tracing/` |
+| **L1 platform services** | What every product and the engine need to be sold, hosted and operated, with no generation in it | `accounts/`, `tenancy/` (with `scope.ex`, `resource/`'s tenant-isolation extension, `fair_engine.ex` and the tenant workers in `workers/`), `billing/`, `metering/`, `routing/`, `operators/`, `passkeys/`, `storage/`, `assets/`, `mailer/`, `hosting/` (`Axonn.Hosting`) |
 | **L0 libraries** | Code with no platform vocabulary | `ex_sandbox`, `ash_sandbox`; the generated-app kit (`packages/axonn_kit`, `axonn_ai`, `axonn_payments`), which names what a generated app and the platform share and nothing else; candidates: the model harness (`agents/roles/model/**`), the workspace half of `storage/` |
 
 Every directory under `apps/axonn/lib/axonn` has a row. A new one gets a
@@ -56,9 +56,9 @@ below adds one. When the framework lifts into a package, it
 reaches platform services through ports (tenant, meter, store) that Axonn
 implements. Until then, direct edges downward are allowed.
 
-`Axonn.Sandbox` hosts generated applications and the workspaces stages run
-in; `ex_sandbox` isolates a process. One word names two layers, so
-`Axonn.Sandbox` becomes `Axonn.Hosting`.
+`Axonn.Hosting` hosts generated applications and the workspaces stages run
+in; `ex_sandbox` isolates a process. One word named two layers, so the
+`Sandbox` context became `Axonn.Hosting`.
 
 **Names follow the vocabulary, with no legacy names.** A name that a reader
 must translate is renamed, and each rename is decided here and owned by one
@@ -70,9 +70,9 @@ change:
 | `AgentRun`, `RunStage`, `DecisionGate` | `Run`, `Stage`, `Gate` | `name-the-engine` |
 | tables `agent_*`, queue `:agent_runs`, events `[:axonn, :agents, ...]` | `engine_*`, `:stages`, `[:axonn, :engine, ...]` | `name-the-engine` |
 | `Axonn.TestSupport.CassetteDriver`, `test/fixtures/cassettes/` | `RecordingDriver`, `test/fixtures/recordings/` | `replay-runs-from-recordings` |
-| `Axonn.Sandbox` | `Axonn.Hosting` | `name-the-platform-contexts` |
-| `Axonn.ImageGeneration` | `Axonn.ModelAccess.Images` | `name-the-platform-contexts` |
-| `Axonn.Workers` | the owning context (`Axonn.Tenancy`) | `name-the-platform-contexts` |
+| the `Sandbox` context | `Axonn.Hosting` | `name-the-platform-contexts` |
+| the `ImageGeneration` context | `Axonn.ModelAccess.Images` | `name-the-platform-contexts` |
+| the top-level `Workers` namespace | the owning context (`Axonn.Tenancy`) | `name-the-platform-contexts` |
 
 A stored name (a worker in `oban_jobs`, a table an old node queries) gets a
 transition name for one release: a stub, a view, a drained queue. Each
@@ -94,7 +94,8 @@ question.
   (`Axonn.Engine`, `Axonn.Billing`, `Axonn.Design`). Inside it, code is
   grouped by feature (a resource with its actions, changes and workers),
   never by technical kind. No top-level namespace holds one kind of module
-  for every context: `Axonn.Workers` moves into `Axonn.Tenancy`.
+  for every context: the top-level `Workers` namespace moved into
+  `Axonn.Tenancy`.
 - **A context's public API is its domain's code interface,** plus the few
   plain modules its moduledoc names. Another context calls that API and
   never a resource, change or worker inside.

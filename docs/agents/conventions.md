@@ -130,7 +130,7 @@ enforced by `pawl run`, not by this file.
   |---|---|---|
   | `accounts` | `Axonn.Accounts` | Token, User, Membership, Invitation, Event |
   | `agents` | `Axonn.Engine` | Thread, Run, TenantAdmission, RunEvent, Gate, Stage |
-  | `sandbox` | `Axonn.Sandbox` | includes `Project` — there is no `projects` capability |
+  | `sandbox` | `Axonn.Hosting` | includes `Project` — there is no `projects` capability |
   | `tenancy` | `Axonn.Tenancy` | Tenant |
   | `metering` | `Axonn.Metering` | ConsumptionRecord, AccountingGap, OffboardedTenant; `period_totals` is what billing's overage and the settings usage read (`bill-tenants-for-plans-and-tokens`) |
   | `routing` | `Axonn.Routing` | DomainRegistration, AuthorizationRecord |
