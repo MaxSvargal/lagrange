@@ -10,7 +10,7 @@
 # a reviewer sees which edges moved. Regenerating it to make a red test
 # green is the failure `enforce-the-domain-graph` exists to catch.
 #
-# 1165 references over 102 edges, 13 mutually-referencing pairs.
+# 1166 references over 102 edges, 13 mutually-referencing pairs.
 Accounts	Hosting	4
 Accounts	Mailer	4
 Accounts	Operators	6
@@ -37,7 +37,7 @@ Billing	Operators	2
 Billing	Tenancy	7
 Build	Assets	1
 Build	Design	67
-Build	Engine	147
+Build	Engine	146
 Build	Hosting	28
 Build	Metering	1
 Build	Storage	7
@@ -45,7 +45,7 @@ Build	Studio	1
 Design	Accounts	4
 Design	Assets	20
 Design	Build	16
-Design	Engine	175
+Design	Engine	177
 Design	Hosting	39
 Design	Metering	1
 Design	ModelAccess	21

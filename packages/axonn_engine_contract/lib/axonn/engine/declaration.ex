@@ -28,6 +28,13 @@ defmodule Axonn.Engine.Declaration do
       extract({Axonn.Engine.Artifacts.StageFields, :self_check_detail})
     end
 
+    artifact :size do
+      label("Stage size")
+      stored(:inline)
+      durable(true)
+      extract({Axonn.Engine.Artifacts.StageFields, :size})
+    end
+
     artifact :executor_recording do
       label("Executor recording")
       stored(:inline)

@@ -10,6 +10,9 @@ defmodule Axonn.Engine.Artifacts.StageFields do
   @spec self_check_detail(term(), map()) :: {:ok, map()} | :none
   def self_check_detail(_run, stage), do: field(stage, :self_check_detail)
 
+  @spec size(term(), map()) :: {:ok, map()} | :none
+  def size(_run, stage), do: field(stage, :size)
+
   @doc "Nothing: a type written by its own path, never from a stage's fields."
   @spec none(term(), map()) :: :none
   def none(_run, _stage), do: :none
