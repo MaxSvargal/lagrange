@@ -28,7 +28,7 @@ beside it, with `changes/`, `checks/`, `validations/` and `workers/` subdirector
 | top-level `*.ex` | — | `scope.ex` (tenant context), `release.ex` (release entry points), `repo.ex`, `secrets.ex`, `tracing.ex`, `resource.ex` (a Spark extension), `advisory_lock.ex` | none |
 
 Layers (ADR 0008): a directory may name the layers below it, never above.
-L3 products and shell: `design/`, `build/`, `proof/`, `studio/`, `release/`, `axonn_web`, `axonn_admin`.
+L3 products and shell: `design/`, `build/`, `studio/`, `release/`, `axonn_web`, `axonn_admin`.
 L2 framework: `engine/`, `model_access/`, `tracing/`. L1 platform services: the
 rest. `ops/contexts.exs` is the list. No L1 directory names an L2 or L3 module
 (`platform/FR-001`). `ops/contexts.exs` assigns every directory its layer and
