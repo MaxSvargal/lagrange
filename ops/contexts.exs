@@ -2,6 +2,9 @@
 # and the web apps may name (`platform/FR-003`). Read by `Ops.DomainGraph`
 # and `Ops.ContextExports`; nothing in a release reads it.
 #
+# Each `:l1` context has a rank (`platform/FR-012`): it may name only `:l1`
+# contexts of lower rank, so two of equal rank never name each other.
+#
 # A new reference into another context names one of its exports, or adds
 # the module to that context's `exports` in the same diff. An export covers
 # its own module only. `mix run --no-start ops/scripts/context_exports.exs`
@@ -9,6 +12,7 @@
 %{
   "Accounts" => [
     layer: :l1,
+    rank: 3,
     exports: [
       Axonn.Accounts,
       Axonn.Accounts.Binding,
@@ -36,10 +40,12 @@
   ],
   "Assets" => [
     layer: :l1,
+    rank: 6,
     exports: [Axonn.Assets, Axonn.Assets.Asset, Axonn.Assets.Materialization]
   ],
   "Axonn" => [
     layer: :l1,
+    rank: 8,
     exports: [
       Axonn.AdvisoryLock,
       Axonn.Agents.Experiments.GuardrailWorker,
@@ -76,6 +82,7 @@
   ],
   "Billing" => [
     layer: :l1,
+    rank: 5,
     exports: [
       Axonn.Billing,
       Axonn.Billing.Changes.EndTenantSubscriptions,
@@ -359,6 +366,7 @@
   ],
   "Hosting" => [
     layer: :l1,
+    rank: 7,
     exports: [
       Axonn.Hosting,
       Axonn.Hosting.Actor,
@@ -401,9 +409,10 @@
       Axonn.Hosting.Workers.DeploymentWorker
     ]
   ],
-  "Mailer" => [layer: :l1, exports: [Axonn.Mailer, Axonn.Mailer.Identity]],
+  "Mailer" => [layer: :l1, rank: 0, exports: [Axonn.Mailer, Axonn.Mailer.Identity]],
   "Metering" => [
     layer: :l1,
+    rank: 4,
     exports: [
       Axonn.Metering,
       Axonn.Metering.AccountingGap,
@@ -443,6 +452,7 @@
   ],
   "Operators" => [
     layer: :l1,
+    rank: 4,
     exports: [
       Axonn.Operators,
       Axonn.Operators.Audit,
@@ -463,6 +473,7 @@
   ],
   "Passkeys" => [
     layer: :l1,
+    rank: 2,
     exports: [
       Axonn.Passkeys,
       Axonn.Passkeys.Challenges,
@@ -483,9 +494,10 @@
       Axonn.Release.Ports.Workspace
     ]
   ],
-  "Repo" => [layer: :l1, exports: [Axonn.Repo, Axonn.Repo.PoolSize]],
+  "Repo" => [layer: :l1, rank: 0, exports: [Axonn.Repo, Axonn.Repo.PoolSize]],
   "Routing" => [
     layer: :l1,
+    rank: 6,
     exports: [
       Axonn.Routing,
       Axonn.Routing.Address,
@@ -505,6 +517,7 @@
   ],
   "Storage" => [
     layer: :l1,
+    rank: 2,
     exports: [
       Axonn.Storage.Author,
       Axonn.Storage.Confinement,
@@ -533,6 +546,7 @@
   ],
   "Tenancy" => [
     layer: :l1,
+    rank: 1,
     exports: [
       Axonn.Tenancy,
       Axonn.Tenancy.FoundingBound,
