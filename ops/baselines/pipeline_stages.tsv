@@ -16,3 +16,6 @@ reuse_probe	snap
 capture	capturer
 capture	analyst
 capture	adapter
+ask	draft
+ask	polish
+ask	publish
