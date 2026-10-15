@@ -13,3 +13,6 @@ reuse_probe	render
 reuse_probe	render_object
 reuse_probe	draft
 reuse_probe	snap
+capture	capturer
+capture	analyst
+capture	adapter
