@@ -74,3 +74,15 @@ Making them visible immediately surfaced three real defects in `remediate-archit
 ### The sync report cannot see a domain-less capability ("Naming")
 
 MEASURED 2026-09-10, the sync report names nine capabilities -- accounts, agents, assets, design, metering, model-access, routing, sandbox, tenancy -- and no `studio-*` sibling is among them. ⚠️ It said eight until `Axonn.Assets` was added to `ash_domains` and this table was not, which is the drift the count is here to make visible: the sync report is derived and this page is not.
+
+## From the engine (`agents/FR-469`)
+
+### Per-step overhead
+
+MEASURED 2026-10-16 with `ops/scripts/flow_overhead.exs` (from `apps/axonn`: `mix test ../../ops/scripts/flow_overhead.exs`), 200 runs per case, medians divided by five steps. Inserts and jobs count the admission too (thread, run row).
+
+| Case | Engine | ms per step | Inserts per step | Oban jobs per step |
+| --- | --- | --- | --- | --- |
+| Tool pipeline, five stages | before flows | 97-103 | 10.8 | 1.0 |
+
+⚠️ Wall time is load-bound. Four runs gave 77.81, 102.68, 96.96 and 179.27 ms per step while other agents ran suites on the same machine; only the middle two agree within 20%. The inserts and the jobs were identical in all four runs, so they are the comparable numbers; compare wall time only between runs taken back to back.
