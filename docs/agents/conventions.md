@@ -22,7 +22,7 @@ many tenants. v1 targets Elixir; additional stacks arrive behind adapters
 | Platform runtime | Elixir umbrella |
 | Domain | Ash Framework + AshPostgres |
 | Web | Phoenix, Phoenix LiveView |
-| Agents | Jido (signals), `ash_jido` |
+| Agents | Oban jobs; live run events over `Phoenix.PubSub` |
 | Database | PostgreSQL everywhere — cloud and desktop, one engine |
 | HTTP client | Req (`req_cassette` for recorded interactions) |
 | Property testing | `stream_data` |
