@@ -444,6 +444,36 @@ Green proves nothing. Before you keep a test that exists to catch something:
   load-bearing. A comment edit in a digested Dockerfile renames the image and
   orphans every measurement recorded against the old tag.
 
+## Test a pipeline with the engine's kit
+
+A test of what a pipeline does states the pipeline, the replies its roles
+give and what it expects; the kit (`apps/axonn/dev/test_kit/`,
+`agents/FR-445`–`FR-449`) builds the rest.
+
+* **Case.** `use Axonn.Engine.Test.Case, async: true` checks out the
+  sandbox, binds all six engine ports to their fakes for this test and its
+  tasks, and gives `scope`, `tenant` and `project`.
+* **Script.** `script(:planner, [reply, ...])` sets a role's model replies
+  in order. A map reply is the role's structured output; a turn past the
+  script raises naming the role and the turn. An unscripted role gets the
+  fake's fixed reply.
+* **Run.** `run(Axonn.Build.Pipeline, instruction, scope: ctx.scope,
+  route: :app_feature)` admits the run and drains it in the test's process
+  until it ends or parks. The `Report` holds `run`, `stages`, `verdicts`,
+  `gate`, `artifacts` and `events`. `answer(report, decision)` decides the
+  open gate and drains again; after a gate decided through the product's
+  own module (`AcceptanceAnswers.answer/3`, `Gates.expire/2`),
+  `resume(report)` drains and reads again.
+* **Adapters.** `config/test.exs` names the fakes. `Axonn.DataCase`,
+  `ConnCase` and `BrowserCase` bind the platform adapters by name; a plain
+  `ExUnit.Case` that drives one binds it with `Axonn.Engine.Test.bind/2`.
+* **Coverage.** `mix engine.test.coverage --pipeline Axonn.Build.Pipeline
+  [files]` lists the stages, gates, artifacts and checks no kit test
+  reached.
+
+`apps/axonn/test/axonn/build/acceptance_answers_test.exs` is the worked
+example.
+
 ## Recording and replaying a run
 
 A run's `executor_mode` (`agents/FR-419`–`FR-423`) is `:live` by default.
