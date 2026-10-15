@@ -21,6 +21,7 @@ defmodule Axonn.Umbrella.MixProject do
         precommit: :test,
         prepush: :test,
         "test.lanes": :test,
+        "test.affected": :test,
         verify: :test,
         "openspec.check": :test,
         "axonn.test.db": :test
@@ -148,13 +149,16 @@ defmodule Axonn.Umbrella.MixProject do
         "mutants.sweep --check-targets",
         # Medium confidence or above; reviewed false positives live in .sobelow-skips.
         "cmd --app axonn mix sobelow --skip --exit medium",
-        # Lanes at once, the first three in partitions: apps/axonn less :machine_global,
-        # :machine_global, apps/axonn_web with the browser tier required and :a11y and :soak on,
-        # apps/axonn_admin, and packages/axonn_kit on the umbrella's deps.
-        &test_side_by_side/1
+        # The test files with no recorded pass, in the lanes below (`testing/FR-003`).
+        &test_affected/1
       ],
-      # `prepush`'s suite step alone: every suite, in the same lanes.
-      "test.lanes": ["compile", &test_side_by_side/1],
+      # Every suite in lanes at once, the first three in partitions: apps/axonn less
+      # :machine_global, :machine_global, apps/axonn_web with the browser tier required and
+      # :a11y and :soak on, apps/axonn_admin, and packages/axonn_kit on the umbrella's deps.
+      # `--full` records passes and fails on a closure miss (`testing/FR-004`).
+      "test.lanes": ["compile", &test_lanes/1],
+      # The tests whose closure changed, in the same lanes (`testing/FR-002`).
+      "test.affected": [&test_affected/1],
       # T0, the agent loop's gate 30.
       verify: [
         "format --check-formatted",
@@ -184,11 +188,42 @@ defmodule Axonn.Umbrella.MixProject do
     end
   end
 
-  # `prepush`'s suite step: lanes side by side, each its own `mix test` and so its own
-  # Postgres container, a log per lane; a green lane prints its result line, a red one
-  # its log from the first failure.
-  defp test_side_by_side(args) do
-    lanes = side_by_side_lanes(args)
+  defp test_lanes(args) do
+    if "--full" in args do
+      selection = test_closure().full(File.cwd!())
+      test_side_by_side(side_by_side_lanes(args -- ["--full"]), selection)
+    else
+      test_side_by_side(side_by_side_lanes(args), nil)
+    end
+  end
+
+  defp test_affected(args) do
+    case test_closure().select(File.cwd!(), args) do
+      :none ->
+        :ok
+
+      {:run, selection} ->
+        Mix.Task.run("compile")
+        test_side_by_side(affected_lanes(selection), selection)
+    end
+  end
+
+  defp test_closure do
+    Code.require_file("ops/lib/test_closure/affected.ex")
+    Ops.TestClosure.Affected
+  end
+
+  # Lanes side by side, each its own `mix test` and so its own Postgres container, a log
+  # per lane; a green lane prints its result line, a red one its log from the first
+  # failure. A `selection` adds the recorder (`AXONN_TEST_PASSES`) to every lane.
+  defp test_side_by_side(lanes, selection) do
+    lanes =
+      if selection,
+        do:
+          Enum.map(lanes, fn {n, d, a, env} ->
+            {n, d, a, [{"AXONN_TEST_PASSES", selection.run} | env]}
+          end),
+        else: lanes
 
     dir = Path.join(System.tmp_dir!(), "axonn-prepush-#{System.system_time(:second)}")
     File.mkdir_p!(dir)
@@ -240,9 +275,17 @@ defmodule Axonn.Umbrella.MixProject do
     Enum.each(runs, fn {name, log, _task} -> report_side_by_side(name, log, statuses[name]) end)
 
     failed = for {name, _log, _task} <- runs, statuses[name] != 0, do: name
+    misses = if selection, do: test_closure().misses(selection), else: []
 
-    unless failed == [] do
-      Mix.raise("the suite failed in: #{Enum.join(failed, ", ")}")
+    Enum.each(
+      misses,
+      &Mix.shell().error("  closure miss: #{&1} failed under a key that had passed")
+    )
+
+    cond do
+      failed != [] -> Mix.raise("the suite failed in: #{Enum.join(failed, ", ")}")
+      misses != [] -> Mix.raise("#{length(misses)} closure miss(es); see testing/FR-004")
+      true -> :ok
     end
   end
 
@@ -291,13 +334,12 @@ defmodule Axonn.Umbrella.MixProject do
   # browser; the customer endpoints it starts hash their ports apart (`config/test.exs`).
   # Args given to `prepush` replace every lane's args, and a lane left identical to an
   # earlier one is dropped.
-  defp side_by_side_lanes(args) do
+  defp base_lanes do
     env = [{"MIX_ENV", "test"}, {"AXONN_TEST_FRESH_DB", "1"}]
     web_env = env ++ [{"AXONN_REQUIRE_BROWSER", "1"}, {"AXONN_A11Y", "1"}, {"AXONN_SOAK", "1"}]
     machine_global_env = [{"AXONN_MACHINE_GLOBAL", "1"} | env]
-    partitions = test_partitions()
 
-    lanes = [
+    [
       {"axonn", "apps/axonn", ["--exclude", "machine_global:true"], env},
       {"axonn-machine-global", "apps/axonn", ["--only", "machine_global:true"],
        machine_global_env},
@@ -305,6 +347,55 @@ defmodule Axonn.Umbrella.MixProject do
       {"axonn_admin", "apps/axonn_admin", [], env},
       {"axonn_kit", "packages/axonn_kit", [], [{"MIX_DEPS_PATH", Path.expand("deps")} | env]}
     ]
+  end
+
+  # The selected files of each lane's app, split across as many lanes as its partitions,
+  # each lane its own `MIX_TEST_PARTITION`. A lane with no file is dropped; the
+  # :machine_global lane takes only the files tagged so.
+  defp affected_lanes(selection) do
+    partitions = test_partitions()
+
+    Enum.flat_map(base_lanes(), fn {name, app_dir, args, env} ->
+      files =
+        for test <- selection.tests,
+            String.starts_with?(test, app_dir <> "/"),
+            name != "axonn-machine-global" or MapSet.member?(selection.machine_global, test),
+            do: Path.relative_to(test, app_dir)
+
+      count =
+        case name do
+          "axonn-machine-global" -> machine_global_partitions(partitions)
+          name when name in ["axonn", "axonn_web"] -> partitions
+          _ -> 1
+        end
+        |> min(length(files))
+
+      case count do
+        0 ->
+          []
+
+        1 ->
+          [{name, app_dir, args ++ files, env}]
+
+        count ->
+          files
+          |> Enum.with_index()
+          |> Enum.group_by(fn {_file, i} -> rem(i, count) end, &elem(&1, 0))
+          |> Enum.map(fn {index, files} ->
+            {"#{name}-#{index + 1}of#{count}", app_dir,
+             args ++ ["--max-cases", "#{lane_max_cases()}" | files],
+             [{"MIX_TEST_PARTITION", "#{index + 1}"} | env]}
+          end)
+      end
+    end)
+    |> Enum.sort_by(fn {name, _app_dir, _args, _env} ->
+      not String.starts_with?(name, "axonn-machine-global")
+    end)
+  end
+
+  defp side_by_side_lanes(args) do
+    partitions = test_partitions()
+    lanes = base_lanes()
 
     if args == [] do
       Enum.flat_map(lanes, fn

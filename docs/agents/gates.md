@@ -81,8 +81,14 @@ violation, not a routine regeneration.
   Each lane also gets its own `TMPDIR`: `ExSandbox.Mechanism.Docker` names
   its exec capture directory with a per-VM counter, so two lanes shared one
   and a migration failed with its output emptied.
-  `mix test.lanes` runs this step alone. A gate that flakes under its own
-  load gets `--no-verify`, so the load-sensitive graders carry `:soak`.
+  `mix test.lanes` runs every suite in these lanes. A gate that flakes under
+  its own load gets `--no-verify`, so the load-sensitive graders carry `:soak`.
+- **`prepush` runs the affected tests, not every suite** (`testing/FR-003`).
+  Its suite step is `mix test.affected`: each lane runs only its app's test
+  files whose closure key has no recorded pass, split across the lane's
+  partitions. `mix test.lanes --full` is the whole tree; it records passes
+  and fails on a closure miss (`testing/FR-004`), and is the run after a
+  change to `ops/ports.exs` or `Ops.TestClosure`.
 - **`:machine_global` has its own `prepush` lanes.** The tier sweeps the whole
   Postgres cluster, but a lane is its own `mix test` invocation and so gets
   its own container, so the sweep cannot reach another lane's sandboxes.
