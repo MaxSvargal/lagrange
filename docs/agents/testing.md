@@ -407,6 +407,35 @@ Green proves nothing. Before you keep a test that exists to catch something:
   load-bearing. A comment edit in a digested Dockerfile renames the image and
   orphans every measurement recorded against the old tag.
 
+## Recording and replaying a run
+
+A run's `executor_mode` (`agents/FR-419`–`FR-423`) is `:live` by default.
+`:record` keeps each executor call's reply and workspace effects as an
+`:executor_recording` artifact under the call's request key; `:replay`
+(admitted only with `origin: :replay`) serves those recordings and never
+calls the executor. A call whose key has no recording ends the run with
+`:recording_missing`; the terminal event's `detail` names the key, the
+nearest recorded key and the components that differ (`request` for a changed
+prompt). A replayed invocation has `origin: :replayed`, reports the recorded
+cost, never opens a budget call and is left out of `tenant_spend`.
+
+* **Record.** `mix axonn.experiment.replay --mode record` admits each pair's
+  runs in `:record`; `--mode recorded --from REPLAY_ID` replays one at zero
+  estimate. In a test, `Axonn.Engine.Test.RecordedRuns` drives a planner run
+  on `CountingExecutor` in either mode.
+* **Export.** `mix axonn.recordings.export REPLAY_ID --to DIR --reason WHY`
+  writes `DIR/<item>/<arm>/<operation>-<ordinal>-<digest>.json`. It refuses a
+  replay with a run outside the house tenant, and one whose recordings hold a
+  line on the `Recording.Secrets` deny-list, naming each, and writes nothing
+  then.
+* **Re-record.** A changed prompt, executor version or input changes the key,
+  so its replay ends `:recording_missing` with the components to blame. Record
+  the golden set again with a house-tenant `record` replay, export it over the
+  old fixtures, and review the diff for tenant content before committing.
+
+Committed single-stage fixtures live in `apps/axonn/test/fixtures/recordings/`
+and play through `Axonn.TestSupport.RecordingDriver`.
+
 ## Clean up what escapes the transaction
 
 `on_exit` covers every ending ExUnit controls and none of the endings a
