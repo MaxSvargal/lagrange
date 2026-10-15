@@ -30,10 +30,10 @@ engine, the part that changes with every product.
 
 | Layer | What | Today's directories |
 |---|---|---|
-| **L3 products and shell** | What a person asks for and gets: the roles, prompts, hooks, artifacts and panes of one kind of generation; and the shell that hosts them | products: `design/`, `build/` (new; `proof/` joins it as `Axonn.Build.Checks.Proof`), later `video/`; shell: `studio/`, `axonn_web`, `axonn_admin`; composition root: `release/` |
-| **L2 framework** | What every agent pipeline needs to run | `engine/` (`Axonn.Engine`; `agents/` until `name-the-engine`), `model_access/` (with `images/`, `Axonn.ModelAccess.Images`, the image seam), `tracing/` |
-| **L1 platform services** | What every product and the engine need to be sold, hosted and operated, with no generation in it | `accounts/`, `tenancy/` (with `scope.ex`, `resource/`'s tenant-isolation extension, `fair_engine.ex` and the tenant workers in `workers/`), `billing/`, `metering/`, `routing/`, `operators/`, `passkeys/`, `storage/`, `assets/`, `mailer/`, `hosting/` (`Axonn.Hosting`) |
-| **L0 libraries** | Code with no platform vocabulary | `ex_sandbox`, `ash_sandbox`; the generated-app kit (`packages/axonn_kit`, `axonn_ai`, `axonn_payments`), which names what a generated app and the platform share and nothing else; candidates: the model harness (`agents/roles/model/**`), the workspace half of `storage/` |
+| **L3 products and shell** | What a person asks for and gets: the roles, prompts, hooks, artifacts and panes of one kind of generation; and the shell that hosts them | products: `design/`, `build/`, `proof/` (`Axonn.Proof.Checks.*`, the build's proof steps; joins `build/`, see OPEN-037), later `video/`; shell: `studio/`, `axonn_web`, `axonn_admin`; composition root: `release/` |
+| **L2 framework** | What every agent pipeline needs to run | `engine/` (`Axonn.Engine`), `model_access/` (with `images/`, `Axonn.ModelAccess.Images`, the image seam), `tracing/` |
+| **L1 platform services** | What every product and the engine need to be sold, hosted and operated, with no generation in it | `accounts/`, `tenancy/` (with `fair_engine.ex` and the tenant workers in `tenancy/workers/`), `scope/` and `resource/` (the tenant-isolation extension), `repo/`, `billing/`, `metering/`, `routing/`, `operators/`, `passkeys/`, `storage/`, `assets/`, `mailer/`, `hosting/` (`Axonn.Hosting`) |
+| **L0 libraries** | Code with no platform vocabulary | `ex_sandbox`, `ash_sandbox`; the generated-app kit (`packages/axonn_kit`, `axonn_ai`, `axonn_payments`), which names what a generated app and the platform share and nothing else; candidates: the model harness (`engine/roles/model/**`), the workspace half of `storage/` |
 
 Every directory under `apps/axonn/lib/axonn` has a row. A new one gets a
 row in the diff that creates it.
@@ -44,17 +44,21 @@ shows runs, so it names the engine, and the engine never names Studio.
 
 No L1 directory references an L2 or L3 module: none, enforced by
 `platform/FR-001` and graded on every `mix test` by the domain graph
-(`ops/baselines/domain_graph.tsv`, which assigns every directory a layer).
+(`ops/baselines/domain_graph.tsv`; `ops/contexts.exs` assigns every directory a layer).
 `Axonn.Accounts.GuidancePreference` still lists product gate kinds as atoms
 (`:design_selection`, `:page_collection`). Inside L2, `ModelAccess` and the
-engine name each other, which blocks lifting either alone. Two resources in
+engine name each other, which blocks lifting either alone. `ModelAccess`
+names the design product twice, for image placement (`Design.Slug`,
+`Design.Reference.Fetch`): the one L2-to-L3 edge, with no test holding
+L2-to-L3 at zero yet (OPEN-038). Two resources in
 the engine's domain are not engine: `ProjectPlan` belongs to the build
 product and `ClientError` to the shell; they wait in `Axonn.Engine`, under
 owner-neutral tables, until their owner has a domain. These are recorded
 debts, paid by the change that lifts the engine; no change in the roadmap
 below adds one. When the framework lifts into a package, it
-reaches platform services through ports (tenant, meter, store) that Axonn
-implements. Until then, direct edges downward are allowed.
+reaches platform services through four ports (`Store`, `Workspace`,
+`Tenants`, `Meter`) and the resource kernel, and the model harness through
+two (`Harness`, `Models`); Axonn implements them (§4). Until then, direct edges downward are allowed.
 
 `Axonn.Hosting` hosts generated applications and the workspaces stages run
 in; `ex_sandbox` isolates a process. One word named two layers, so the
@@ -109,18 +113,22 @@ question.
   service (the model CLI's `Cli.Driver`, the image provider, payments,
   object storage), a test double, or the engine's reach into L1 once it
   lifts into a package. A port is a behaviour selected by configuration;
-  tests use Mox or a scripted driver.
+  tests use a fake under `apps/axonn/dev/fakes/` or a scripted driver.
 - **Processes are runtime structure, not code structure.** A context
   starts a process for concurrency, isolation or state, never to draw a
   boundary.
-- **Enforced** by the domain-graph test, which counts edges against a
-  ratcheting baseline. `boundary` already enforces `axonn_web`. It joins
-  `apps/axonn`'s compilers once a layer has no cycle, because it also checks
-  exports, which counting cannot.
+- **Enforced** by the domain-graph test, which requires the measured graph
+  to equal its baseline exactly (a new edge is accepted by regenerating the
+  baseline in the diff that adds it; L1-upward and engine-to-product edges
+  are held at zero), and by the context-exports test (`platform/FR-003`):
+  each context declares in `ops/contexts.exs` the modules others may name,
+  and a reference from another context, `axonn_web` or `axonn_admin` to
+  any other module of it fails the build. `boundary` already enforces
+  `axonn_web`.
 
 Rejected:
-- **Feature folders with no direction.** Today's shape: 17 mutually
-  referencing pairs, and an engine that names its product 74 times.
+- **Feature folders with no direction.** The shape this ADR was written
+  against: 17 mutually referencing pairs, and an engine that names its product 74 times.
 - **An onion inside every context.** It fights Ash, and it doubles the code
   for no second implementation.
 - **An OTP app per context.** It adds release boundaries and decouples
@@ -192,11 +200,13 @@ while profiles, prompts and experiments are versioned rows.
 ### 4. Extract in place, then lift
 
 A unit moves to its own OTP app or Hex package only after its edges to the
-layer above are zero in the measured graph. Before that point, a separate
+layer above are zero in the measured graph, and its export list in
+`ops/contexts.exs` is what its new app exposes. Before that point, a separate
 package only moves the cycle across a `mix.exs` boundary.
 
-The framework is built by these changes, in order. Each one lands on the
-one before it.
+The framework is built by these changes. The order is the order their specs
+build on each other, and the order they archive in; code landed out of it
+(5, 6 and 7 landed before 4), and no change on this list is archived yet.
 
 | # | Change | What the framework gains |
 |---|---|---|
@@ -219,7 +229,23 @@ After those changes:
   become its artifacts (durable types, `declare-artifact-types`), a stage's
   account becomes the sum of its invocations (`run-a-stage-with-a-tool`),
   and a run's sandbox becomes a hosting attachment released by hosting;
-- the engine and the model harness become their own apps, and then packages.
+- `run-history-stays-readable-and-small` compacts a finished run's events
+  to object storage, so the engine's tables stop growing with every run;
+- the engine lifts out of `apps/axonn`, as path-dependency packages under
+  `packages/` (OPEN-036), in this order:
+  - `package-the-engine-contract`: the pipeline DSL, the behaviours a
+    product implements, `Key` and `Digest`, depending on `spark` alone
+    (`agents/FR-440`);
+  - `extract-the-resource-kernel`: `Axonn.Resource` and `Axonn.Scope`,
+    below both the engine and the platform, with what they name supplied
+    by configuration (`platform/FR-004`);
+  - `run-the-model-through-a-port`: the engine declares `Harness` and
+    `Models`, and `ModelAccess` implements them (`agents/FR-441`);
+  - `reach-the-platform-through-ports`: `Store`, `Workspace`, `Tenants`
+    and `Meter`, implemented by the contexts that own them
+    (`agents/FR-442`);
+  - then, after 4 and those, the engine itself becomes a package. No
+    change owns that step until they land.
 
 Platform services (L1) are packaged the same way, in two changes of their
 own. `make-the-platform-name-nothing-above` moves each upward reference to
@@ -303,7 +329,7 @@ compiles. The framework keeps that true:
   name inside the engine.
 - **Compile-time coupling runs from the engine to the configured pipeline.**
   It is the price of the role vocabulary being declared once.
-- **One pipeline per release** until `let-a-run-carry-its-pipeline`, which
-  ends that limit.
+- **Several pipelines share a release.** A run records the pipeline it runs
+  (`let-a-run-carry-its-pipeline`); `config :axonn, :pipelines` lists them.
 - **ADR 0007 decision 7, the atlas derived from code,** gets cheaper: the
   atlas reads the DSL instead of re-deriving the stage list.
