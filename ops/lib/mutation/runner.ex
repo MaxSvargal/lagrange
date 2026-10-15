@@ -38,7 +38,10 @@ defmodule Ops.Mutation.Runner do
         tests = graph |> Ops.TestClosure.affected_in([file]) |> Enum.map(&elem(&1, 0))
         prepare(file, file_mutants, Enum.sort(Enum.uniq(tests)), root, work, opts)
       end)
-      |> Task.async_stream(&finish(&1, root, work), max_concurrency: jobs(opts), timeout: :infinity)
+      |> Task.async_stream(&finish(&1, root, work),
+        max_concurrency: jobs(opts),
+        timeout: :infinity
+      )
       |> Enum.map(fn {:ok, mutant} -> mutant end)
       |> Enum.sort_by(&{&1.file, &1.line, &1.id})
     after
@@ -53,7 +56,7 @@ defmodule Ops.Mutation.Runner do
 
   defp prepare(file, mutants, tests, root, work, opts) do
     groups = Enum.group_by(tests, &Ops.TestClosure.app_dir/1)
-    log = Path.join(work, "baseline-#{System.unique_integer([:positive])}.log")
+    log = Path.join([root, "_build", "mutation", "baseline-#{Path.basename(file, ".ex")}.log"])
     started = System.monotonic_time(:millisecond)
 
     baseline =
@@ -63,11 +66,11 @@ defmodule Ops.Mutation.Runner do
             {:cont, :ok}
 
           {:exit, status, out} ->
-            File.write!(log, out)
+            write_log(log, out)
             {:halt, {:red, "#{app} exited #{status}, log #{log}"}}
 
           {:timeout, out} ->
-            File.write!(log, out)
+            write_log(log, out)
             {:halt, {:red, "#{app} timed out, log #{log}"}}
         end
       end)
@@ -113,7 +116,8 @@ defmodule Ops.Mutation.Runner do
           {:halt, %{acc | outcome: :invalid, log: tail(out)}}
 
         {:exit, _status, out} ->
-          {:halt, %{acc | outcome: :killed, caught_by: caught(catch_path, mutant), log: tail(out)}}
+          {:halt,
+           %{acc | outcome: :killed, caught_by: caught(catch_path, mutant), log: tail(out)}}
 
         {:timeout, out} ->
           {:halt, %{acc | outcome: :timeout, log: tail(out)}}
@@ -243,6 +247,11 @@ defmodule Ops.Mutation.Runner do
          {pid, _} <- Integer.parse(String.trim(body)) do
       System.cmd("kill", ["-#{signal}", "-#{pid}"], stderr_to_stdout: true)
     end
+  end
+
+  defp write_log(log, out) do
+    File.mkdir_p!(Path.dirname(log))
+    File.write!(log, out)
   end
 
   defp tail(out) when byte_size(out) > @log_limit,
