@@ -9,3 +9,6 @@ echo	whisper
 artifact_probe	maker
 artifact_probe	taker
 durable_probe	keeper
+capture	capturer
+capture	analyst
+capture	adapter
