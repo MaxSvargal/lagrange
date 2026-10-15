@@ -9,3 +9,7 @@ echo	whisper
 artifact_probe	maker
 artifact_probe	taker
 durable_probe	keeper
+reuse_probe	render
+reuse_probe	render_object
+reuse_probe	draft
+reuse_probe	snap
