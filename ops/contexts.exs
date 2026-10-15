@@ -88,6 +88,7 @@
   "Build" => [
     layer: :l3,
     exports: [
+      Axonn.Build.AcceptanceAnswers,
       Axonn.Build.AppPlan,
       Axonn.Build.Atlas.Timeline,
       Axonn.Build.Briefing,
@@ -217,8 +218,6 @@
     layer: :l2,
     exports: [
       Axonn.Engine,
-      Axonn.Engine.Acceptance,
-      Axonn.Engine.AcceptanceAnswers,
       Axonn.Engine.Admission,
       Axonn.Engine.Artifacts,
       Axonn.Engine.Atlas,
@@ -262,7 +261,6 @@
       Axonn.Engine.Pipeline.Info,
       Axonn.Engine.Pipeline.Stage,
       Axonn.Engine.Pipelines,
-      Axonn.Engine.PlanChanges,
       Axonn.Engine.Port.AgentRuns,
       Axonn.Engine.Port.RunView,
       Axonn.Engine.ProfileSource,
@@ -280,7 +278,6 @@
       Axonn.Engine.Profiles.Subjects,
       Axonn.Engine.Profiles.ToolCatalog,
       Axonn.Engine.ProjectPlan,
-      Axonn.Engine.ProjectPlan.Kept,
       Axonn.Engine.ProjectPlan.Shape,
       Axonn.Engine.ProjectPlan.Steps,
       Axonn.Engine.Prompt,
