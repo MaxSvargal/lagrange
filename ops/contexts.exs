@@ -16,7 +16,6 @@
     exports: [
       Axonn.Accounts,
       Axonn.Accounts.Binding,
-      Axonn.Accounts.Changes.WithdrawTenantMemberships,
       Axonn.Accounts.ConfirmationLinkHandoff,
       Axonn.Accounts.ConfirmationResend,
       Axonn.Accounts.DomainJoining,
@@ -85,7 +84,6 @@
     rank: 5,
     exports: [
       Axonn.Billing,
-      Axonn.Billing.Changes.EndTenantSubscriptions,
       Axonn.Billing.Plan,
       Axonn.Billing.Plans,
       Axonn.Billing.ProviderEvent,
@@ -550,6 +548,7 @@
     exports: [
       Axonn.Tenancy,
       Axonn.Tenancy.FoundingBound,
+      Axonn.Tenancy.Lifecycle,
       Axonn.Tenancy.ListActiveTenants,
       Axonn.Tenancy.Stranded,
       Axonn.Tenancy.Tenant,
