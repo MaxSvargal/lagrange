@@ -126,6 +126,8 @@ defmodule Axonn.Umbrella.MixProject do
       # What `.githooks/pre-push` runs for trunk: precommit's cheap half, process, suites.
       prepush: [
         "compile --warnings-as-errors",
+        # The engine contract on spark alone, outside the umbrella (`agents/FR-440`).
+        &engine_contract_compile/1,
         "deps.unlock --check-unused",
         "format --check-formatted",
         &check_frozen_corpus/1,
@@ -452,6 +454,20 @@ defmodule Axonn.Umbrella.MixProject do
     case System.cmd("node", ["--test" | tests], cd: package, stderr_to_stdout: true) do
       {_output, 0} -> Mix.shell().info("canvas_editor: #{length(tests)} test files green")
       {output, _status} -> Mix.raise("canvas_editor: node --test failed\n" <> output)
+    end
+  end
+
+  defp engine_contract_compile(_args) do
+    package = Path.expand("packages/axonn_engine_contract", __DIR__)
+    env = [{"MIX_ENV", "test"}, {"MIX_DEPS_PATH", Path.expand("deps", __DIR__)}]
+
+    case System.cmd("mix", ["compile", "--warnings-as-errors"],
+           cd: package,
+           env: env,
+           stderr_to_stdout: true
+         ) do
+      {_output, 0} -> Mix.shell().info("axonn_engine_contract: compiles on spark alone")
+      {output, _status} -> Mix.raise("axonn_engine_contract: compile failed\n" <> output)
     end
   end
 

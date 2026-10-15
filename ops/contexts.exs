@@ -297,6 +297,7 @@
       Axonn.Engine.Restorable,
       Axonn.Engine.Restore,
       Axonn.Engine.Role,
+      Axonn.Engine.Roles.Base,
       Axonn.Engine.Roles.Context,
       Axonn.Engine.Roles.Method,
       Axonn.Engine.Roles.Model,
