@@ -261,6 +261,26 @@ builder fits, add one to `Generators`, not a `defp` in the test. Call
 `Axonn.Studio.create_project/2` or `create_environment/3` directly only when
 that call, or its telemetry and rail broadcast, is what the test is about.
 
+## Tenant isolation is generated
+
+Do not write a test that seeds a row for one tenant and reads, updates or
+destroys it as another. `Axonn.Resource.Test.Isolation`
+(`packages/axonn_resource/test/support/`, `platform/FR-005` to `FR-007`)
+derives those cases from each resource's tenant policy, and
+`apps/axonn/test/platform/isolation/` runs them for every configured
+domain, async. A new tenant-scoped resource is covered the moment its
+domain is configured; `CompletenessTest` fails when one is not, until it
+gets a case or an exception.
+
+Exceptions live in `Axonn.TestSupport.Isolation.exceptions/0`, each with a
+reason, keyed by resource or `{resource, kind}`. Add one only when the kit
+cannot judge the resource (a non-column check, a row it cannot seed); write
+the cross-tenant test by hand for that resource instead. A hand-written
+tenancy test that asserts more than the row (a count, an event, a refusal's
+shape, a Studio surface) stays.
+
+Run them: `cd apps/axonn && mix test test/platform/isolation`.
+
 ## What makes a test evidence
 
 Principle IX in one line: a test is evidence only when its expected result comes

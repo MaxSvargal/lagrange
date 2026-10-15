@@ -8,6 +8,7 @@ defmodule AxonnResource.MixProject do
       app: :axonn_resource,
       version: @version,
       elixir: "~> 1.18",
+      elixirc_paths: elixirc_paths(Mix.env()),
       start_permanent: false,
       deps: deps(),
       lockfile: lockfile(),
@@ -16,6 +17,9 @@ defmodule AxonnResource.MixProject do
       package: [licenses: ["MIT"], links: %{}, files: ~w(lib mix.exs)]
     ]
   end
+
+  defp elixirc_paths(:test), do: ["lib", "test/support"]
+  defp elixirc_paths(_), do: ["lib"]
 
   def application, do: [extra_applications: [:logger]]
 
