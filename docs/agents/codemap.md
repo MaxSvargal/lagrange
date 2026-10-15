@@ -22,6 +22,7 @@ beside it, with `changes/`, `checks/`, `validations/` and `workers/` subdirector
 | `model_access/` | 21 | Credentials, and launching and confining the agent CLI (`cli/launch.ex`, argv in `cli/args.ex`, env in `cli/env.ex`, stream parsing in `cli/events.ex`), and `consumption.ex` (delegated and image consumption, recorded through `Metering`) | `model-access` |
 | `billing/` | 16 | Plans, subscriptions and provider events (Stripe and a fake) | `billing` |
 | `storage/` | 12 | The only module that runs `git` (`repository.ex`), workspaces, object storage, content sniffing (`content.ex`) | none |
+| `verification/` | 3 | Recorded check violations (`Axonn.Verification.Violation`) and the platform recorder | `verification` |
 | `assets/` | 9 | Project assets and tags | `assets` |
 | `metering/` | 9 | The consumption ledger and bounds; delegated and image consumption is recorded by `model_access/consumption.ex` | `metering` |
 | `studio/` + `studio.ex` | 40 | The composition module `axonn_web` calls. It owns no resource: conversations, the design flow, environments, template editing | `studio-*` |
@@ -90,8 +91,11 @@ and it has its own daisyUI components. Capability: `admin-console`.
 | Path | What |
 |---|---|
 | `packages/axonn_engine_contract/` | What a product writes against: the pipeline DSL (`pipeline/dsl.ex`), the seam behaviours (`lifecycle.ex`, `restorable.ex`, `prompt_source.ex`, `profile_source.ex`, `observer.ex`), `check.ex`, `tool.ex`, `roles/role.ex`, `declaration.ex`. Depends on `spark` alone |
+| `packages/axonn_resource/lib/axonn/verification/`, `resource/verification/` | The check runtime (`Axonn.Verification.Runtime`, `Violated`, `Recorder`) and the `verification` section that attaches `ensures` to actions (`Axonn.Resource.Verification`) |
+| `apps/axonn/dev/test_kit/examples*` | The examples kit, test only: `Axonn.Examples` companions (`*_examples.exs`), the runner, built state, path verifier, coverage and report formatter, the `lint.examples` and `lint.tautology` lints (`dev/test_kit/mix_tasks`) and the overlap registry (`apps/axonn/overlap.baseline`) |
 | `openspec/specs/<capability>/` | How the system behaves today |
 | `openspec/changes/` | Work in flight; `archive/` is frozen history, rarely worth reading |
 | `ops/scripts/` | `run_timeline.exs` (one run's timeline), `domain_inventory.exs`, `domain_graph.exs`, `context_exports.exs`, and the frozen-corpus checks |
+| `ops/lib/mutation/` | `mix mutate` (`Ops.Mutation`): scope, operators, runner, records, report; loaded by the root alias, compiled into no app |
 | `.loop/` | What the pawl runner reads from this repo |
 | `docs/legacy/` | The frozen Spec Kit corpus. Never edit it |

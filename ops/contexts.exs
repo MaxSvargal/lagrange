@@ -564,5 +564,9 @@
       Axonn.Tenancy.Workers.TenantWorker
     ]
   ],
-  "Tracing" => [layer: :l2, exports: [Axonn.Tracing]]
+  "Tracing" => [layer: :l2, exports: [Axonn.Tracing]],
+  "Verification" => [
+    layer: :l1,
+    exports: [Axonn.Verification, Axonn.Verification.Recorders.Platform]
+  ]
 }

@@ -24,7 +24,9 @@ defmodule Axonn.Umbrella.MixProject do
         "test.affected": :test,
         verify: :test,
         "openspec.check": :test,
-        "axonn.test.db": :test
+        "axonn.test.db": :test,
+        "lint.examples": :test,
+        "lint.tautology": :test
       ]
     ]
   end
@@ -121,11 +123,17 @@ defmodule Axonn.Umbrella.MixProject do
         &scoped(&1, "gettext"),
         # The editor engine's own `node --test` suite.
         &scoped(&1, "canvas_editor"),
+        # verification/FR-009: a changed action has a companion or an untested reason.
+        &scoped(&1, "lint.examples"),
+        # verification/FR-006: no ensures or expect runs the action it checks.
+        &scoped(&1, "lint.tautology"),
         # Derived-zone drift; the next sync would overwrite a hand edit without trace.
         "openspec.ash.sync --check"
       ],
       # What `.githooks/pre-push` runs for trunk: precommit's cheap half, process, suites.
       prepush: [
+        # verification/FR-010: the examples formatter fails a duplicate test key here.
+        &prepush_env/1,
         "compile --warnings-as-errors",
         # Each kernel package compiles outside the umbrella (`agents/FR-440`, `platform/FR-004`).
         &packages_compile_alone/1,
@@ -140,13 +148,13 @@ defmodule Axonn.Umbrella.MixProject do
         "lint.template_comments",
         &check_gettext_extracted/1,
         &canvas_editor_tests/1,
+        "lint.examples",
+        "lint.tautology",
         "openspec.ash.sync --check",
         # Every OpenSpec and docs process check, over one read of openspec/.
         "openspec.check",
         # The template lock every generated application starts from, against OSV.
         "sandbox.prewarm_audit",
-        # A fault-injection target list naming nothing any more fails here.
-        "mutants.sweep --check-targets",
         # Medium confidence or above; reviewed false positives live in .sobelow-skips.
         "cmd --app axonn mix sobelow --skip --exit medium",
         # The test files with no recorded pass, in the lanes below (`testing/FR-003`).
@@ -159,6 +167,8 @@ defmodule Axonn.Umbrella.MixProject do
       "test.lanes": ["compile", &test_lanes/1],
       # The tests whose closure changed, in the same lanes (`testing/FR-002`).
       "test.affected": [&test_affected/1],
+      # On demand only, never a gate step (`verification/FR-020`).
+      mutate: [&mutate/1],
       # T0, the agent loop's gate 30.
       verify: [
         "format --check-formatted",
@@ -211,6 +221,11 @@ defmodule Axonn.Umbrella.MixProject do
   defp test_closure do
     Code.require_file("ops/lib/test_closure/affected.ex")
     Ops.TestClosure.Affected
+  end
+
+  defp mutate(args) do
+    Code.require_file("ops/lib/mutation.ex")
+    Ops.Mutation.CLI.main(args)
   end
 
   # Lanes side by side, each its own `mix test` and so its own Postgres container, a log
@@ -537,6 +552,8 @@ defmodule Axonn.Umbrella.MixProject do
 
   defp run_scoped("canvas_editor", _argv), do: canvas_editor_tests([])
   defp run_scoped(task, argv), do: Mix.Task.run(task, argv)
+
+  defp prepush_env(_args), do: System.put_env("AXONN_PREPUSH", "1")
 
   defp canvas_editor_tests(_args) do
     package = Path.expand("packages/canvas-editor", __DIR__)

@@ -60,6 +60,18 @@ literally asked to verify — that clause was drafted assuming an opt-in marker,
 which its own instruction ("a marker an author cannot forget silently") rules
 out. The instruction won.
 
+### The overlap registry's baseline ("Examples and contracts")
+
+MEASURED 2026-10-16, by requiring every `*_test.exs` under `apps/*/test` and `packages/axonn_kit/test` without running it: 2114 test modules, 12073 tests. 10951 tests carry no `subject` or `scenario` tag (unkeyed, counted only). 217 keys are held by more than one test; 208 of them by several tests of one module (a `@moduletag scenario:` or one scenario split across tests), 9 across modules (contract graders and promoted tests asserting the same scenario). The 217 keys are `apps/axonn/overlap.baseline`; the examples formatter fails `prepush` only on a duplicate key outside it, and a key leaves the file when its tests are merged or re-keyed.
+
+### Routing's suite before its companions ("Examples and contracts")
+
+| When | Files | Lines | Tests |
+|---|---|---|---|
+| Before, 2026-10-16 | 51 | 7,943 | 320 |
+
+Counted over `apps/axonn/test/axonn/routing/*.exs`: lines by `cat ... | wc -l`, tests as `test` and `property` definitions. The after row follows the domain-verification pilot.
+
 ## From [`conventions.md`](conventions.md)
 
 The counts and incidents behind the rules above, kept apart so that a reader
