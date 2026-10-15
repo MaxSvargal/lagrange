@@ -85,7 +85,6 @@
     exports: [
       Axonn.Billing,
       Axonn.Billing.Plan,
-      Axonn.Billing.Plans,
       Axonn.Billing.ProviderEvent,
       Axonn.Billing.Providers.Stripe.Request,
       Axonn.Billing.Subscription
@@ -549,6 +548,7 @@
       Axonn.Tenancy,
       Axonn.Tenancy.FoundingBound,
       Axonn.Tenancy.Lifecycle,
+      Axonn.Tenancy.Plans,
       Axonn.Tenancy.ListActiveTenants,
       Axonn.Tenancy.Stranded,
       Axonn.Tenancy.Tenant,
