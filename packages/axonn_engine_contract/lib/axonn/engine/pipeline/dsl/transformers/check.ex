@@ -20,7 +20,8 @@ defmodule Axonn.Engine.Pipeline.Dsl.Transformers.Check do
     Verifiers.OneProducer,
     Verifiers.ExecutorsDeclared,
     Verifiers.ReuseEligible,
-    Verifiers.CapabilitiesDeclared
+    Verifiers.CapabilitiesDeclared,
+    Verifiers.GateAsks
   ]
 
   @impl Spark.Dsl.Transformer
