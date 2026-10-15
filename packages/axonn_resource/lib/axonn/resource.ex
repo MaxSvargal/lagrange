@@ -162,4 +162,17 @@ defmodule Axonn.Resource do
       Axonn.Resource.Verifiers.TenantContent,
       Axonn.Resource.Verifiers.StateGuard
     ]
+
+  @doc "The repo `config :axonn_resource, :repo` names (`agents/FR-442`)."
+  @spec repo() :: module()
+  def repo, do: Application.fetch_env!(:axonn_resource, :repo)
+
+  @doc "Whether `actor` is the `operator` struct of `config :axonn_resource, :operator_access`."
+  @spec operator?(term()) :: boolean()
+  def operator?(actor), do: is_struct(actor, operator_access(:operator))
+
+  @doc "One module of `config :axonn_resource, :operator_access`, read at call time."
+  @spec operator_access(atom()) :: module()
+  def operator_access(key),
+    do: :axonn_resource |> Application.fetch_env!(:operator_access) |> Keyword.fetch!(key)
 end
