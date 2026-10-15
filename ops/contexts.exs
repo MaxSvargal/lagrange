@@ -273,6 +273,7 @@
       Axonn.Engine.Mcp,
       Axonn.Engine.Mcp.Scope,
       Axonn.Engine.Message,
+      Axonn.Engine.Meter,
       Axonn.Engine.Models,
       Axonn.Engine.Observer,
       Axonn.Engine.Pause,
@@ -341,7 +342,10 @@
       Axonn.Engine.Stage,
       Axonn.Engine.StageLeases,
       Axonn.Engine.StageRunner,
+      Axonn.Engine.Store,
       Axonn.Engine.Suggestions,
+      Axonn.Engine.Tenants,
+      Axonn.Engine.Tenants.ListActive,
       Axonn.Engine.TerminalCause,
       Axonn.Engine.Thread,
       Axonn.Engine.Tool,
@@ -349,7 +353,8 @@
       Axonn.Engine.Waiting,
       Axonn.Engine.Walls,
       Axonn.Engine.Workers.SendHeldBriefNowWorker,
-      Axonn.Engine.Workers.StageWorker
+      Axonn.Engine.Workers.StageWorker,
+      Axonn.Engine.Workspace
     ]
   ],
   "Hosting" => [
@@ -467,7 +472,17 @@
       Axonn.Passkeys.Strategy
     ]
   ],
-  "Release" => [layer: :l3, exports: [Axonn.Release, Axonn.Release.Database]],
+  "Release" => [
+    layer: :l3,
+    exports: [
+      Axonn.Release,
+      Axonn.Release.Database,
+      Axonn.Release.Ports.Meter,
+      Axonn.Release.Ports.Store,
+      Axonn.Release.Ports.Tenants,
+      Axonn.Release.Ports.Workspace
+    ]
+  ],
   "Repo" => [layer: :l1, exports: [Axonn.Repo, Axonn.Repo.PoolSize]],
   "Routing" => [
     layer: :l1,
