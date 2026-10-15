@@ -102,6 +102,7 @@ default, turned on by ONE documented switch.
 | `:production_host` | the provisioned production host | probed — `/etc/axonn/production-host`, the file `ops/host/provision.sh` places | 14 | `ops/host/graders.sh`, on the host |
 | `:playwright` | a browser driver AND the Chromium build that driver pins | probed (driver, then `browsers.json` against the registry) / `AXONN_REQUIRE_BROWSER` | 114 | `prepush` web lane (required), `ci.yml` web job |
 | `:a11y` | a browser driver | `AXONN_A11Y=1` | 2 | `prepush` web lane, `ci.yml` web job |
+| `:record_golden` | nothing outside the suite; it rewrites committed fixtures | `AXONN_RECORD_GOLDEN=1` | 1 | no job: run by hand to re-record the golden set, its output reviewed and committed |
 | `:soak` | nothing — time | `AXONN_SOAK=1` | 1 | `prepush` web lane, `ci.yml` web job |
 
 ⚠️ **Modules counts what carries the tag, not what writes it.**
@@ -424,7 +425,8 @@ cost, never opens a budget call and is left out of `tenant_spend`.
   estimate. In a test, `Axonn.Engine.Test.RecordedRuns` drives a planner run
   on `CountingExecutor` in either mode.
 * **Export.** `mix axonn.recordings.export REPLAY_ID --to DIR --reason WHY`
-  writes `DIR/<item>/<arm>/<operation>-<ordinal>-<digest>.json`. It refuses a
+  writes `DIR/<item>/<arm>/<operation>-<ordinal>-<digest>.json` and a
+  manifest beside them (each run's spec and recorded outcome). It refuses a
   replay with a run outside the house tenant, and one whose recordings hold a
   line on the `Recording.Secrets` deny-list, naming each, and writes nothing
   then.
@@ -432,6 +434,12 @@ cost, never opens a budget call and is left out of `tenant_spend`.
   so its replay ends `:recording_missing` with the components to blame. Record
   the golden set again with a house-tenant `record` replay, export it over the
   old fixtures, and review the diff for tenant content before committing.
+* **Golden set offline.** Sets live in
+  `apps/axonn/test/fixtures/recordings/golden/<set>/v<n>/`;
+  `Recording.replay_fixtures/2` replays the newest version with
+  `network: :deny`, and `apps/axonn/test/eval/golden_set_offline_test.exs` runs every set
+  with no credential. `AXONN_RECORD_GOLDEN=1 mix test
+  test/eval/record_golden_test.exs` (from `apps/axonn`) rewrites the `recorded-planner` set.
 
 Committed single-stage fixtures live in `apps/axonn/test/fixtures/recordings/`
 and play through `Axonn.TestSupport.RecordingDriver`.
