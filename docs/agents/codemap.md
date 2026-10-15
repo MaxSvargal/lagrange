@@ -36,6 +36,29 @@ lists the modules other contexts may name (`platform/FR-003`,
 `apps/axonn/test/context_exports_test.exs`). The engine names no product:
 `apps/axonn/test/domain_graph_baseline_test.exs` holds `{"Engine", product}` at 0.
 
+Ranks (`platform/FR-012`): each L1 directory has a `rank:` in `ops/contexts.exs`
+and names only L1 directories of lower rank, never one of equal rank.
+
+| Rank | Directories |
+|---|---|
+| 0 | `repo`, `mailer` |
+| 1 | `tenancy/` |
+| 2 | `passkeys/`, `storage/` |
+| 3 | `accounts/` |
+| 4 | `operators/`, `metering/` |
+| 5 | `billing/` |
+| 6 | `routing/`, `assets/` |
+| 7 | `hosting/` |
+| 8 | top-level `*.ex` (`Axonn`) |
+
+A lower context offers an extension point and a higher one fills it from
+`config/config.exs`: a tenant's lifecycle (`Axonn.Tenancy.Lifecycle`,
+participants per context), Routing's view of environments
+(`Axonn.Routing.Targets`, implemented by `Axonn.Hosting.RoutingTargets`), and
+the destinations of `belongs_to`s that point up (`environment_resource:`,
+`project_resource:`, `member_resource:`). `Ops.DomainGraph.upward/2` reports
+an upward edge and the baseline test fails on one outside its allowance.
+
 Mix tasks: operator tasks are in `lib/mix/tasks/` (seeds, db roles, operators). Process
 tasks are in `dev/mix_tasks/` (`openspec.*`, `mutants.*`, `verify.change`, `axonn.run.trace`,
 diff scoping for `precommit`). Test infrastructure tasks are in `test/mix_tasks/`
