@@ -1,6 +1,6 @@
 if !Code.ensure_loaded?(Ops.TestClosure), do: Code.require_file("test_closure.ex", __DIR__)
 
-for part <- ~w(mutant scope operators runner record report cli) do
+for part <- ~w(mutant scope operators runner report) do
   module = Module.concat(Ops.Mutation, Macro.camelize(part))
 
   if !Code.ensure_loaded?(module),
@@ -80,4 +80,11 @@ defmodule Ops.Mutation do
   def format(%Mutant{} = m) do
     "#{m.file}:#{m.line} #{m.operator} `#{m.from}` -> `#{m.to}` in #{Mutant.mfa(m)} (#{m.outcome || :planned})"
   end
+end
+
+for part <- ~w(record cli) do
+  module = Module.concat(Ops.Mutation, Macro.camelize(part))
+
+  if !Code.ensure_loaded?(module),
+    do: Code.require_file("mutation/#{part}.ex", __DIR__)
 end

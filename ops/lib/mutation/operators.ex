@@ -74,6 +74,7 @@ defmodule Ops.Mutation.Operators do
     do: ast |> Macro.to_string() |> String.replace(~r/\s+/, " ") |> String.trim()
 
   defp sites({:&, _, [{:/, _, [_, arity]}]}, _line, _chain) when is_integer(arity), do: []
+  defp sites({:&, _, [n]}, _line, _chain) when is_integer(n), do: []
   defp sites({:@, _, _}, _line, _chain), do: []
   defp sites({:quote, _, _}, _line, _chain), do: []
   defp sites({:__aliases__, _, _}, _line, _chain), do: []

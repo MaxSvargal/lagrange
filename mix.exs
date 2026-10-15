@@ -159,6 +159,8 @@ defmodule Axonn.Umbrella.MixProject do
       "test.lanes": ["compile", &test_lanes/1],
       # The tests whose closure changed, in the same lanes (`testing/FR-002`).
       "test.affected": [&test_affected/1],
+      # On demand only, never a gate step (`verification/FR-020`).
+      mutate: [&mutate/1],
       # T0, the agent loop's gate 30.
       verify: [
         "format --check-formatted",
@@ -211,6 +213,11 @@ defmodule Axonn.Umbrella.MixProject do
   defp test_closure do
     Code.require_file("ops/lib/test_closure/affected.ex")
     Ops.TestClosure.Affected
+  end
+
+  defp mutate(args) do
+    Code.require_file("ops/lib/mutation.ex")
+    Ops.Mutation.CLI.main(args)
   end
 
   # Lanes side by side, each its own `mix test` and so its own Postgres container, a log

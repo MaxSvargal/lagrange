@@ -59,6 +59,13 @@ defmodule Ops.Mutation.CLI do
     if parsed[:dry_run] do
       mutants = Ops.Mutation.plan(root, opts)
       Enum.each(mutants, &info(Ops.Mutation.format(&1)))
+      graph = if mutants != [], do: Ops.TestClosure.build(root)
+
+      for file <- mutants |> Enum.map(& &1.file) |> Enum.uniq() do
+        tests = Ops.TestClosure.affected_in(graph, [file])
+        info("#{file}: #{length(tests)} test files load it")
+      end
+
       info(if mutants == [], do: "nothing in scope", else: "#{length(mutants)} mutants planned")
     else
       mutants = Ops.Mutation.run(root, opts)
