@@ -1631,6 +1631,7 @@ Then:
 | `note` | `String` | no | yes | -- |
 | `plan` | `Atom` | no | yes | -- |
 | `rolled_back_from` | `Integer` | yes | yes | -- |
+| `run_budget_usd` | `Decimal` | yes | yes | -- |
 | `stage_budget_usd` | `Decimal` | yes | yes | -- |
 | `version` | `Integer` | no | yes | -- |
 
@@ -1643,7 +1644,7 @@ Then:
 - **`publish`** (`create`)
   - Sets a plan's caps, as its next version.
   - change `Axonn.Engine.Profiles.Changes.Validate`
-  - change `Axonn.Engine.Profiles.Changes.Version`(content: `[:max_tier, :max_effort, :stage_budget_usd]`, key: `[:plan]`)
+  - change `Axonn.Engine.Profiles.Changes.Version`(content: `[:max_tier, :max_effort, :stage_budget_usd, :run_budget_usd]`, key: `[:plan]`)
   - change `Axonn.Operators.Changes.Audit`
 - **`current`** (`read`)
   - The newest caps of every plan that has them.

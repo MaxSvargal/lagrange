@@ -666,4 +666,64 @@ Then:
   forbid_if: always true
 ```
 
+### `Axonn.Metering.SpendAuthorization`
+
+**Multitenancy:** none declared. Isolation for this resource is by placement or policy, not by strategy -- see the resource moduledoc for which, and why.
+
+#### Attributes
+
+| Name | Type | Nullable | Public | Default |
+|---|---|---|---|---|
+| `actor_ref` | `String` | yes | yes | -- |
+| `amount_usd` | `Decimal` | no | yes | -- |
+| `id` | `UUIDv7` | no | yes | _opaque (function)_ |
+| `inserted_at` | `UtcDatetimeUsec` | no | no | _opaque (function)_ |
+| `lifted_by` | `Atom` | no | yes | -- |
+| `occurred_at` | `UtcDatetimeUsec` | no | yes | -- |
+| `reason` | `String` | yes | yes | -- |
+| `run_ref` | `String` | no | yes | -- |
+| `tenant_ref` | `String` | no | yes | -- |
+
+#### Actions
+
+- **`record`** (`create`)
+  - Records one lift of a run's budget.
+  - change set_attribute(attribute: `:occurred_at`, value: _opaque (function)_, new?: `true`)
+  - change `Axonn.Metering.Changes.DeidentifyLateWrite`
+- **`read`** (`read`, primary)
+  - The caller's tenant's spend authorisations, one per lift.
+- **`deidentify`** (`update`)
+  - Rewrites the tenant reference at offboarding and forgets who lifted.
+
+#### Resource-level changes
+
+Applied to every action of the matching type, not to one action.
+
+- change `Axonn.Operators.Changes.Audit`
+
+#### Policies
+
+```
+When:
+  actor.platform_admin? == true
+Then:
+  authorize_if: always true
+  
+When:
+  actor is an enabled operator
+Then:
+  authorize_if: always true
+  
+When:
+  action.type == :read
+Then:
+  authorize_if: tenant_ref == {:_context, :tenant_id}
+  
+When:
+  action.type in [:create, :update, :destroy]
+Then:
+  forbid_unless: actor.platform_admin? == true
+  authorize_if: always true
+```
+
 <!-- ash-derived:end -->
