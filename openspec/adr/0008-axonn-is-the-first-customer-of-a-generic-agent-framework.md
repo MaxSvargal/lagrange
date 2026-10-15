@@ -42,19 +42,17 @@ The engine depends on tenancy, metering, storage and the sandbox, so
 platform services sit below the framework. The shell sits above it: Studio
 shows runs, so it names the engine, and the engine never names Studio.
 
-Measured on 2026-10-15 (`ops/baselines/domain_graph.tsv`), nine edges, 35
-references, point upward from L1: `Sandbox` to `Design` (14), `Studio` (6)
-and `Agents` (4); `Assets` to `Agents` (3) and `Design` (1); `Metering` to
-`Agents` (3) and `ModelAccess` (2); `Accounts` to `Agents` (1); `Storage` to
-`Agents` (1). `Axonn.Accounts.GuidancePreference` also lists product gate
-kinds as atoms (`:design_selection`, `:page_collection`). Inside L2,
-`ModelAccess` and the engine name each other (14 and 49), which blocks
-lifting either alone. Two resources in the engine's domain are not engine:
-`ProjectPlan` belongs to the build product and `ClientError` to the shell;
-they wait in `Axonn.Engine`, under owner-neutral tables, until their owner
-has a domain. These are recorded debts, paid by
-`make-the-platform-name-nothing-above` (`platform/FR-001`) and by the change that lifts the engine; no change in
-the roadmap below adds one. When the framework lifts into a package, it
+No L1 directory references an L2 or L3 module: none, enforced by
+`platform/FR-001` and graded on every `mix test` by the domain graph
+(`ops/baselines/domain_graph.tsv`, which assigns every directory a layer).
+`Axonn.Accounts.GuidancePreference` still lists product gate kinds as atoms
+(`:design_selection`, `:page_collection`). Inside L2, `ModelAccess` and the
+engine name each other, which blocks lifting either alone. Two resources in
+the engine's domain are not engine: `ProjectPlan` belongs to the build
+product and `ClientError` to the shell; they wait in `Axonn.Engine`, under
+owner-neutral tables, until their owner has a domain. These are recorded
+debts, paid by the change that lifts the engine; no change in the roadmap
+below adds one. When the framework lifts into a package, it
 reaches platform services through ports (tenant, meter, store) that Axonn
 implements. Until then, direct edges downward are allowed.
 

@@ -43,41 +43,68 @@ defmodule Ops.DomainGraph do
   What is counted: every `{:__aliases__, _, [:Axonn, Segment | _]}` node in a
   `.ex` file under `apps/axonn/lib/axonn`, attributed to the domain that owns
   the file's directory, excluding self-references. An `alias Axonn.Design`
-  counts -- it is a real compile-time reference.
+  counts -- it is a real compile-time reference. So does a module assembled
+  from its name (`Module.concat/1` over a literal `Axonn` list or `~w`, or an
+  `:"Elixir.Axonn.<Segment>"` atom): the edge is real at run time.
   """
 
-  # ⚠️ Twelve nodes, not the eleven `enforce-the-domain-graph`'s proposal
-  # originally tabulated. `Axonn.Assets` is an `Ash.Domain` like the other
-  # eight, and omitting it hid eleven references and four edges. A matrix that
-  # leaves out a node cannot be the thing a build is held to.
-  @nodes ~w(Accounts Assets Build Design Engine Metering ModelAccess Routing Sandbox Studio Tenancy Workers Storage)
-
-  # Directory names, not `Macro.underscore/1`: `ModelAccess` lives in
-  # `model_access/`, and that exception is the only reason a map beats a
-  # function.
-  @directories %{
-    "Accounts" => "accounts",
-    "Engine" => "engine",
-    "Assets" => "assets",
-    "Build" => "build",
-    "Design" => "design",
-    "Metering" => "metering",
-    "ModelAccess" => "model_access",
-    "Routing" => "routing",
-    "Sandbox" => "sandbox",
-    "Storage" => "storage",
-    "Studio" => "studio",
-    "Tenancy" => "tenancy",
-    "Workers" => "workers"
+  @layers %{
+    "Build" => :l3,
+    "Design" => :l3,
+    "Studio" => :l3,
+    "Release" => :l3,
+    "Application" => :l3,
+    "Engine" => :l2,
+    "ModelAccess" => :l2,
+    "ImageGeneration" => :l2,
+    "Tracing" => :l2,
+    "Proof" => :l3,
+    "Accounts" => :l1,
+    "Assets" => :l1,
+    "Billing" => :l1,
+    "Mailer" => :l1,
+    "Metering" => :l1,
+    "Operators" => :l1,
+    "Passkeys" => :l1,
+    "Repo" => :l1,
+    "Resource" => :l1,
+    "Routing" => :l1,
+    "Sandbox" => :l1,
+    "Scope" => :l1,
+    "Storage" => :l1,
+    "Tenancy" => :l1,
+    "Workers" => :l1,
+    "Axonn" => :l1
   }
 
   @source_root "apps/axonn/lib/axonn"
 
-  @doc "The domain names, in the order the matrix prints them."
-  def nodes, do: @nodes
+  @doc """
+  The node layer of ADR 0008: `:l1` platform services, `:l2` framework, `:l3`
+  products and shell. A directory with no entry fails the graph test.
+  """
+  def layers, do: @layers
+
+  @doc """
+  The nodes, in the order the matrix prints them: one per directory under
+  `#{@source_root}`, `Axonn` for the modules that sit beside the directories,
+  and `Application` for `application.ex`.
+  """
+  def nodes do
+    directories = directory_nodes()
+
+    Enum.sort(directories ++ ["Axonn", "Application"])
+    |> Enum.uniq()
+  end
 
   @doc "The path this measurement reads, relative to the repository root."
   def source_root, do: @source_root
+
+  defp directory_nodes do
+    root = Path.expand(Path.join("../..", @source_root), __DIR__)
+
+    for entry <- File.ls!(root), File.dir?(Path.join(root, entry)), do: Macro.camelize(entry)
+  end
 
   @doc """
   Measure the graph under `repo_root`, returning `%{{from, to} => count}` with
@@ -85,11 +112,11 @@ defmodule Ops.DomainGraph do
   """
   def measure(repo_root) do
     root = Path.join(repo_root, @source_root)
-    segments = Map.new(@nodes, &{String.to_atom(&1), &1})
+    directories = for entry <- File.ls!(root), File.dir?(Path.join(root, entry)), do: entry
+    segments = Map.new(directory_nodes(), &{String.to_atom(&1), &1})
 
     for path <- Path.wildcard(Path.join(root, "**/*.ex")),
-        from = owner(path, root),
-        from != nil,
+        from = owner(path, root, directories),
         reduce: %{} do
       acc ->
         Enum.reduce(references(path), acc, fn segment, acc ->
@@ -102,16 +129,30 @@ defmodule Ops.DomainGraph do
     end
   end
 
-  defp owner(path, root) do
+  defp owner(path, root, directories) do
     relative = Path.relative_to(path, root)
 
-    Enum.find(@nodes, fn node ->
-      directory = Map.fetch!(@directories, node)
-      relative == directory <> ".ex" or String.starts_with?(relative, directory <> "/")
-    end)
+    cond do
+      relative == "application.ex" ->
+        "Application"
+
+      String.contains?(relative, "/") ->
+        relative |> String.split("/") |> hd() |> Macro.camelize()
+
+      Path.rootname(relative) in directories ->
+        relative |> Path.rootname() |> Macro.camelize()
+
+      true ->
+        "Axonn"
+    end
   end
 
-  defp references(path) do
+  @doc """
+  The segments after `Axonn` of every module reference in `path`: an alias,
+  `Module.concat/1` over a literal list or `~w` sigil starting with `Axonn`,
+  and an atom `:"Elixir.Axonn.<Segment>..."`.
+  """
+  def references(path) do
     {_ast, found} =
       path
       |> File.read!()
@@ -120,6 +161,12 @@ defmodule Ops.DomainGraph do
         {:__aliases__, _meta, [:Axonn, segment | _rest]} = node, acc when is_atom(segment) ->
           {node, [segment | acc]}
 
+        {{:., _, [{:__aliases__, _, [:Module]}, :concat]}, _, [parts]} = node, acc ->
+          {node, concat_segment(parts) ++ acc}
+
+        atom, acc when is_atom(atom) and not is_nil(atom) and not is_boolean(atom) ->
+          {atom, elixir_atom_segment(atom) ++ acc}
+
         node, acc ->
           {node, acc}
       end)
@@ -127,11 +174,39 @@ defmodule Ops.DomainGraph do
     found
   end
 
+  defp concat_segment([{:__aliases__, _, [:Axonn, segment | _]} | _]) when is_atom(segment),
+    do: [segment]
+
+  defp concat_segment([{:__aliases__, _, [:Axonn]}, {:__aliases__, _, [segment | _]} | _])
+       when is_atom(segment),
+       do: [segment]
+
+  defp concat_segment([:Axonn, segment | _]) when is_atom(segment), do: [segment]
+
+  defp concat_segment({:sigil_w, _, [{:<<>>, _, [words]}, _]}) when is_binary(words) do
+    case String.split(words) do
+      ["Axonn", segment | _] -> [String.to_atom(segment)]
+      _ -> []
+    end
+  end
+
+  defp concat_segment(_), do: []
+
+  defp elixir_atom_segment(atom) do
+    case Atom.to_string(atom) do
+      "Elixir.Axonn." <> rest ->
+        [rest |> String.split(".") |> hd() |> String.to_atom()]
+
+      _ ->
+        []
+    end
+  end
+
   @doc "Total references, edge count, and the mutually-referencing pairs."
   def summary(counts) do
     mutual =
-      for a <- @nodes,
-          b <- @nodes,
+      for a <- nodes(),
+          b <- nodes(),
           a < b,
           Map.has_key?(counts, {a, b}),
           Map.has_key?(counts, {b, a}),
@@ -223,18 +298,16 @@ defmodule Ops.DomainGraph do
 
   @doc "The eighty-column matrix, as one string."
   def matrix(counts) do
-    # Four characters of header over a six-character column, so a twelve-node
-    # matrix fits inside eighty columns and can be pasted into a proposal.
-    width = 6
+    width = 4
 
     header =
       String.pad_leading("", width) <>
-        Enum.map_join(@nodes, "", &String.pad_leading(String.slice(&1, 0, 4), width))
+        Enum.map_join(nodes(), "", &String.pad_leading(String.slice(&1, 0, 3), width))
 
     rows =
-      Enum.map(@nodes, fn from ->
-        String.pad_trailing(String.slice(from, 0, 5), width) <>
-          Enum.map_join(@nodes, "", fn to ->
+      Enum.map(nodes(), fn from ->
+        String.pad_trailing(String.slice(from, 0, 3), width) <>
+          Enum.map_join(nodes(), "", fn to ->
             String.pad_leading(to_string(Map.get(counts, {from, to}, ".")), width)
           end)
       end)

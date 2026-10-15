@@ -14,25 +14,27 @@ beside it, with `changes/`, `checks/`, `validations/` and `workers/` subdirector
 | `design/` | 234 | Design runs: lanes and variants (`variant.ex`, `lanes/`), the design CLI port (`port/cli.ex`, `port/fake.ex`), site capture (`capture/`, `template_capture.ex`), references and Refero (`reference/`, `refero/`), templates (`template/`, `template_page/`, `templates/`), the item catalog and its operator listings (`catalog.ex`, `items.ex`, `item_listing.ex`), materializing a design into code (`materializer/`, `materialization.ex`), rendering (`render/`), skills (`skills/`) | `design`, `design-*` |
 | `engine/` | 248 | The run engine, product-agnostic (`agents/FR-391`): threads, `Run` and its stages, leases, gates and pause (`run.ex`, `gates.ex`, `pause.ex`), the pipeline DSL and its reader (`pipeline/dsl.ex`, `pipeline.ex`, `pipelines.ex`), the seam behaviours a product implements (`lifecycle.ex`, `restorable.ex`, `prompt_source.ex`, `profile_source.ex`, `observer.ex`), the role contract and model harness (`roles/`), the AgentRuns port (`port/`), Oban workers | `agents`, `agents-*` |
 | `build/` | 28 | The build product: its pipeline declaration (`pipeline.ex`), the planner, coder and verifier roles (`roles/`), the run plan (`run_plan.ex`, `run_plan/`), briefing, proof, the fullstack handoff, and the seam modules the engine calls (`lifecycle.ex`, `prompts.ex`, `profiles.ex`, `observer.ex`, `restore.ex`) | `agents-*` |
-| `sandbox/` | 75 | Projects and their sandboxes: provisioning, BEAM sandboxes (`beam/`), publishing (`publish/`), the data store, network grants, the status watcher | `sandbox` |
+| `sandbox/` | 75 | Projects and their sandboxes: provisioning, BEAM sandboxes (`beam/`), publishing (`publish/`, proving through the `publish/prover.ex` port), the sandbox actor (`actor.ex`), generated-app credentials (`credentials.ex`), schema and migrations (`schema.ex`), the compile and route probes (`probe.ex`), the data store, network grants, the status watcher | `sandbox` |
 | `accounts/` | 65 | Users, auth, invitations, memberships, organizations, notifications | `accounts` |
 | `routing/` | 36 | Hostnames → environments, domain verification, certificate authorization | `routing` |
 | `tenancy/` | 26 | Tenant identity and isolation | `tenancy` |
 | `operators/` | 25 | Platform staff who use the admin app | `operators` |
-| `model_access/` | 21 | Credentials, and launching and confining the agent CLI (`cli/launch.ex`, argv in `cli/args.ex`, env in `cli/env.ex`, stream parsing in `cli/events.ex`) | `model-access` |
+| `model_access/` | 21 | Credentials, and launching and confining the agent CLI (`cli/launch.ex`, argv in `cli/args.ex`, env in `cli/env.ex`, stream parsing in `cli/events.ex`), and `consumption.ex` (delegated and image consumption, recorded through `Metering`) | `model-access` |
 | `billing/` | 16 | Plans, subscriptions and provider events (Stripe and a fake) | `billing` |
 | `storage/` | 12 | The only module that runs `git` (`repository.ex`), workspaces, object storage, content sniffing (`content.ex`) | none |
 | `assets/` | 9 | Project assets and tags | `assets` |
-| `metering/` | 9 | Consumption records and bounds | `metering` |
+| `metering/` | 9 | The consumption ledger and bounds; delegated and image consumption is recorded by `model_access/consumption.ex` | `metering` |
 | `studio/` + `studio.ex` | 40 | The composition module `axonn_web` calls. It owns no resource: conversations, the design flow, environments, template editing | `studio-*` |
 | `workers/` | 4 | Cross-tenant Oban plumbing (`fair_engine.ex`) | none |
 | top-level `*.ex` | — | `scope.ex` (tenant context), `release.ex` (release entry points), `repo.ex`, `secrets.ex`, `tracing.ex`, `resource.ex` (a Spark extension), `advisory_lock.ex` | none |
 
 Layers (ADR 0008): a directory may name the layers below it, never above.
-L3 products and shell: `design/`, `build/`, `studio/`, `axonn_web`, `axonn_admin`.
+L3 products and shell: `design/`, `build/`, `studio/`, `release/`, `axonn_web`, `axonn_admin`.
 L2 framework: `agents/` (the engine), `model_access/`. L1 platform services:
 `accounts/`, `tenancy/`, `billing/`, `metering/`, `routing/`, `operators/`,
-`storage/`, `assets/`, `sandbox/`. The engine names no product:
+`storage/`, `assets/`, `sandbox/`. No L1 directory names an L2 or L3 module
+(`platform/FR-001`); `Ops.DomainGraph.layers/0` assigns every directory its
+layer. The engine names no product:
 `apps/axonn/test/domain_graph_baseline_test.exs` holds `{"Engine", product}` at 0.
 
 Mix tasks: operator tasks are in `lib/mix/tasks/` (seeds, db roles, operators). Process
