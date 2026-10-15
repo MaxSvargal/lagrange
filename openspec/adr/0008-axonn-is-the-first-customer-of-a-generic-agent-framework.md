@@ -1,6 +1,6 @@
 # ADR 0008: Axonn is the first customer of a generic agent framework
 
-- **Status:** proposed
+- **Status:** accepted
 - **Date:** 2026-10-15
 - **Produced by:** an explore session; first carried out by
   `make-the-run-engine-product-agnostic`

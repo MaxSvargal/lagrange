@@ -1,6 +1,7 @@
 # ADR 0007: the agent platform is configured data over a coded engine
 
 - **Status:** proposed
+- **Superseded in part by:** [ADR 0008](0008-axonn-is-the-first-customer-of-a-generic-agent-framework.md)
 - **Date:** 2026-10-05
 - **Produced by:** an explore session; carried out by `observe-agent-runs`,
   `own-the-design-phase-in-one-place`, `plan-the-project-in-the-brief`,

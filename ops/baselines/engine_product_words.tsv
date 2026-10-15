@@ -2,37 +2,20 @@ acceptance.ex	planner
 acceptance_answers.ex	acceptance_answers
 agent_run.ex	coder
 atlas.ex	design_selection verifier
-briefing.ex	briefing_answers
 changes/settle_route.ex	briefer planner
-changes/tell_phase_of_expiry.ex	design_selection
 conversation.ex	briefing_answers
 escalation.ex	coder planner verifier
 experiments/results.ex	verifier
-fullstack_stage.ex	materialized_application
-gate_kind.ex	acceptance_answers briefing_answers design_selection fullstack_handoff page_collection
-gate_text.ex	acceptance_answers briefing_answers coder design_selection fullstack_handoff page_collection planner
-pipeline.ex	briefer briefing_answers coder design_selection materialized_application planner settled_briefing verifier
+pipeline.ex	coder design_selection planner verifier
 plan_changes.ex	planner
-port/live.ex	design_selection
 profile_layer.ex	briefer
 profiles.ex	briefer
 profiles/defaults.ex	coder planner verifier
 project_plan/kept.ex	page_collection
-project_plan/reconcile.ex	page_collection
-prompt.ex	coder planner verifier
-restore.ex	coder
-role.ex	briefer coder planner verifier
-roles/coder.ex	coder
 roles/model.ex	coder
-roles/planner.ex	planner
 roles/prompt_sections.ex	coder planner
-roles/role.ex	briefer coder materialized_application planner settled_briefing verifier
-roles/verifier.ex	verifier
+roles/role.ex	coder
 routes.ex	briefer coder planner
-run_plan.ex	acceptance_answers briefing_answers coder design_selection fullstack_handoff page_collection planner
-run_plan/phases.ex	acceptance_answers briefing_answers coder design_selection fullstack_handoff page_collection planner verifier
-run_report.ex	coder planner verifier
-settled_items.ex	page_collection
 stage_execution.ex	coder
 stage_tools.ex	coder
 walls/at_stage_finish.ex	verifier
