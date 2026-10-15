@@ -1,13 +1,18 @@
 defmodule Axonn.Engine.Pipeline.Dsl.Verifiers.ChecksDeclared do
   @moduledoc """
-  Every check a stage names is declared, every declared check is a check, and
-  what a failure does names a harm, a cause and a gate that exist
-  (`agents/FR-409`).
+  Every check a stage names is declared, every declared check is a check, what
+  it judges is there when it is judged, and what a failure does names a harm,
+  a cause and a gate that exist (`agents/FR-409`).
+
+  A cause is known when the engine, this pipeline or a pipeline registered
+  under `config :axonn, :pipelines` declares it: those are the causes a run
+  can end with.
   """
   use Spark.Dsl.Verifier
 
   alias Axonn.Engine.Pipeline.Dsl.Cause
   alias Axonn.Engine.Pipeline.Dsl.CheckEntity
+  alias Axonn.Engine.Pipeline.Dsl.Artifact
   alias Axonn.Engine.Pipeline.Dsl.Gate
   alias Axonn.Engine.Pipeline.Dsl.StageEntity
   alias Axonn.Engine.Pipeline.Dsl.Verifiers.Support
@@ -26,7 +31,66 @@ defmodule Axonn.Engine.Pipeline.Dsl.Verifiers.ChecksDeclared do
 
     Enum.flat_map(checks, &check_errors(dsl, &1, mode)) ++
       Enum.flat_map(stages, &stage_errors(dsl, &1, declared)) ++
+      judged_errors(dsl, checks, stages, mode) ++
       hold_errors(dsl, checks, mode)
+  end
+
+  defp judged_errors(dsl, checks, stages, mode) do
+    case Support.engine_artifacts(dsl, mode) do
+      :unknown -> []
+      engine -> judged_errors(dsl, checks, stages, engine, Support.gate_produces(dsl))
+    end
+  end
+
+  defp judged_errors(dsl, checks, stages, engine, gates) do
+    own = for %Artifact{} = artifact <- Verifier.get_entities(dsl, [:artifacts]), do: artifact
+    types = MapSet.new(engine ++ Enum.map(own, & &1.name))
+    by_name = Map.new(checks, &{&1.name, &1})
+
+    undeclared =
+      for %CheckEntity{judges: judged} = check <- checks,
+          judged != :run,
+          not MapSet.member?(types, judged) do
+        Support.error(
+          dsl,
+          [:checks, :check, check.name],
+          "check #{inspect(check.name)} judges #{inspect(judged)}, which is neither :run nor a declared artifact type"
+        )
+      end
+
+    supplied = for artifact <- own, artifact.supplied, do: artifact.name
+
+    {placed, _available} =
+      Enum.reduce(stages, {[], MapSet.new(engine ++ supplied)}, fn stage, {errors, available} ->
+        produced = MapSet.new(stage.produces)
+
+        errors =
+          errors ++
+            placed_errors(dsl, stage, :preconditions, by_name, available) ++
+            placed_errors(dsl, stage, :after, by_name, produced)
+
+        {errors,
+         MapSet.union(available, MapSet.new(stage.produces ++ Map.get(gates, stage.gate, [])))}
+      end)
+
+    undeclared ++ placed
+  end
+
+  defp placed_errors(dsl, stage, placement, by_name, available) do
+    for name <- Map.fetch!(stage, placement),
+        %CheckEntity{judges: judged} <- [Map.get(by_name, name)],
+        judged != :run,
+        not MapSet.member?(available, judged) do
+      Support.error(
+        dsl,
+        [:pipeline, :stage, stage.role],
+        "stage #{Support.name({stage.role, stage.pass})}: #{placement} check #{inspect(name)} judges #{inspect(judged)}, " <>
+          if(placement == :after,
+            do: "which the stage does not produce",
+            else: "which no earlier stage or gate produces and admission does not supply"
+          )
+      )
+    end
   end
 
   defp check_errors(dsl, check, mode) do
@@ -95,15 +159,26 @@ defmodule Axonn.Engine.Pipeline.Dsl.Verifiers.ChecksDeclared do
         own
 
       Support.available(Axonn.Engine.Declaration, mode) == :yes ->
-        own ++
-          for %Cause{name: name} <-
-                Spark.Dsl.Extension.get_entities(Axonn.Engine.Declaration, [:causes]),
-              do: name
+        case registered_causes(Verifier.get_persisted(dsl, :module), mode) do
+          :unknown -> :unknown
+          registered -> own ++ causes_of(Axonn.Engine.Declaration) ++ registered
+        end
 
       true ->
         :unknown
     end
   end
+
+  defp registered_causes(module, mode) do
+    others = Enum.reject(Application.get_env(:axonn, :pipelines, []), &(&1 == module))
+
+    if Enum.all?(others, &(Support.available(&1, mode) == :yes)),
+      do: Enum.flat_map(others, &causes_of/1),
+      else: :unknown
+  end
+
+  defp causes_of(module),
+    do: for(%Cause{name: name} <- Spark.Dsl.Extension.get_entities(module, [:causes]), do: name)
 
   defp stage_errors(dsl, stage, declared) do
     for {key, names} <- [preconditions: stage.preconditions, after: stage.after],
