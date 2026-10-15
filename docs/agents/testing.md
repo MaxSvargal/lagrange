@@ -329,24 +329,31 @@ is the counter-case and says why in its own moduledoc: where the interesting
 inputs are a small hostile alphabet, a seeded loop beats a generator. Say that in
 the test when you choose it.
 
-**Fault injection is per change, not only per week.** Before a task is done,
-break the logic the task authored — invert a comparison, drop a guard, return
-the wrong branch — run the scoped test file, and confirm it goes red. Restore,
-and record in `tasks.md` what you broke and which test caught it. A mutant that
-survives means the suite is asserting your implementation rather than the
-requirement, and the fix is a better oracle, not more coverage. The weekly
-mechanical sweep in `conventions.md`'s gate-tier table stays what it is: a
-trend on the whole suite, off the critical path. Both now have a tool.
-`mix mutants.check` fails `mix verify` when a behavior-changing task is ticked with no record, and
-`mix mutants.sweep` measures the suite independently of anyone claiming it
-works. Read what the first one catches precisely: a missing *record*, not a
-missing injection. No parser can tell those apart, which is the whole reason
-the sweep exists beside it.
+**Fault injection is per change, and a tool does it.** Before a task is done,
+`mix mutate` breaks the logic the task authored and runs the tests that load
+it. `mix mutate --function Mod.fun/2` (or `--file`, `--module`, or nothing for
+the diff against `main`) plans one mutant per site of nine operators
+(comparison, arithmetic, boolean, guard, default return, pipe stage, tag swap,
+literal, branch), runs a baseline of the test files whose closure holds the
+file, then each mutant compiled over the original through `AXONN_MUTANT` in
+its own process group under a timeout. The source tree is never written. It
+prints survivors and counts; `--dry-run` prints the plan and how many test
+files load each file. A survivor means the suite is asserting your
+implementation rather than the requirement, and the fix is a better oracle,
+not more coverage. It runs on demand only, never in a gate: a run can take
+minutes. `--report` writes each module's counts and score to
+`_build/mutation/report.json` for a trend.
+`mix mutants.check` fails `mix verify` when a behavior-changing task is ticked
+with no record. Read what it catches precisely: a missing *record*, not a
+missing injection. No parser can tell those apart, which is why the record is
+written by `mix mutate` from a mutant it watched die.
 
 **The record grammar.** The injection happens in a working tree nobody keeps, so
 the record in `tasks.md` is the only trace it left, and it has a fixed shape a
 parser reads rather than prose a reader judges. Two lines, indented under the
-task they belong to, written when the box is ticked:
+task they belong to, written by `mix mutate --function Mod.fun/2 --record
+<change>/<task>` from the first killed mutant (or the one `--mutant <id>`
+names); recording twice replaces the pair:
 
 ```
 - [x] 3.2 Reject a hostname label longer than 63 characters
@@ -362,11 +369,13 @@ than a colon as the separator: the one-line form of this grammar also lives in
 `openspec/config.yaml`'s `rules.tasks`, and a plain YAML scalar cannot contain
 `": "` — a lesson this repo learned by breaking the file on 2026-09-03.
 
-Record the fault that the test actually caught. If the first mutant you tried
-survived, that is the finding, not a false start: fix the oracle, then record the
-fault against the strengthened test. A record for a mutant no test ever ran
-against is the ritual this grammar is most exposed to, and the sweep is what
-independently checks it.
+Record the fault that the test actually caught. A survivor is the finding,
+not a false start: fix the oracle and record against the strengthened test,
+or turn it into an open task with `--to-task <change>`, or accept it with
+`--accept <change>/<task> --mutant <id> --reason <why>`, which writes a
+`Survivor-accepted:` line and refuses an empty reason. A hand-written record
+for a mutant no test ran against is the ritual this grammar is most exposed
+to; a record `mix mutate` wrote names the test it watched fail.
 
 **Behavior-changing is the default; the marker is an opt-out.** A task that
 needs no record says so, with a reason, anywhere in its own block:

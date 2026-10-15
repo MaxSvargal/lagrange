@@ -70,5 +70,6 @@ and it has its own daisyUI components. Capability: `admin-console`.
 | `openspec/specs/<capability>/` | How the system behaves today |
 | `openspec/changes/` | Work in flight; `archive/` is frozen history, rarely worth reading |
 | `ops/scripts/` | `run_timeline.exs` (one run's timeline), `domain_inventory.exs`, `domain_graph.exs`, `context_exports.exs`, and the frozen-corpus checks |
+| `ops/lib/mutation/` | `mix mutate` (`Ops.Mutation`): scope, operators, runner, records, report; loaded by the root alias, compiled into no app |
 | `.loop/` | What the pawl runner reads from this repo |
 | `docs/legacy/` | The frozen Spec Kit corpus. Never edit it |

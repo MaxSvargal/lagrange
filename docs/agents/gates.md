@@ -138,8 +138,8 @@ violation, not a routine regeneration.
   `deps.unlock --check-unused`, `openspec.ash.sync --check` and
   `openspec.check`. It does not compile, because gate 10 has just run
   `compile --warnings-as-errors`, and the loop runs the suites scoped as
-  `verify.change` (gate 50). `mutants.sweep --check-targets` runs in
-  `prepush`. There is no credo.
+  `verify.change` (gate 50). `mix mutate` is in no gate. There is no
+  credo.
 - **Each path's median, MEASURED 2026-09-26** before and after
   `keep-only-the-process-checks-that-catch-defects` (its `research.md`, 1.1
   and 7.3). The after run was taken at load average 16, so it is an upper

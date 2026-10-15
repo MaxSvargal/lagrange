@@ -145,8 +145,6 @@ defmodule Axonn.Umbrella.MixProject do
         "openspec.check",
         # The template lock every generated application starts from, against OSV.
         "sandbox.prewarm_audit",
-        # A fault-injection target list naming nothing any more fails here.
-        "mutants.sweep --check-targets",
         # Medium confidence or above; reviewed false positives live in .sobelow-skips.
         "cmd --app axonn mix sobelow --skip --exit medium",
         # The test files with no recorded pass, in the lanes below (`testing/FR-003`).

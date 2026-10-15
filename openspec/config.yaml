@@ -163,9 +163,11 @@ rules:
     - "A ticked task that changed behavior carries its fault-injection record,
       two lines indented under it, in exactly this shape --
       `Fault-injection: <path> -- <the edit you made>` then
-      `Caught-by: <test path>[:line] -- <test name>`. The injection happens in a
-      tree nobody keeps; this record is the only trace it left. Long form and a
-      worked example are in docs/agents/testing.md."
+      `Caught-by: <test path>[:line] -- <test name>`. Write it with
+      `mix mutate --function Mod.fun/n --record <change>/<task>`, which runs
+      the mutant and records the test it watched fail; a survivor is accepted
+      only with `--accept ... --reason`. Long form and a worked example are in
+      docs/agents/testing.md."
 
 operations:
   apply:
