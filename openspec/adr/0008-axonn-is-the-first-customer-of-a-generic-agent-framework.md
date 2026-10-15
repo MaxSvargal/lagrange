@@ -56,8 +56,9 @@ product and `ClientError` to the shell; they wait in `Axonn.Engine`, under
 owner-neutral tables, until their owner has a domain. These are recorded
 debts, paid by the change that lifts the engine; no change in the roadmap
 below adds one. When the framework lifts into a package, it
-reaches platform services through ports (tenant, meter, store) that Axonn
-implements. Until then, direct edges downward are allowed.
+reaches platform services through four ports (`Store`, `Workspace`,
+`Tenants`, `Meter`) and the resource kernel, and the model harness through
+two (`Harness`, `Models`); Axonn implements them (§4). Until then, direct edges downward are allowed.
 
 `Axonn.Hosting` hosts generated applications and the workspaces stages run
 in; `ex_sandbox` isolates a process. One word named two layers, so the
@@ -112,7 +113,7 @@ question.
   service (the model CLI's `Cli.Driver`, the image provider, payments,
   object storage), a test double, or the engine's reach into L1 once it
   lifts into a package. A port is a behaviour selected by configuration;
-  tests use Mox or a scripted driver.
+  tests use a fake under `apps/axonn/dev/fakes/` or a scripted driver.
 - **Processes are runtime structure, not code structure.** A context
   starts a process for concurrency, isolation or state, never to draw a
   boundary.
@@ -230,8 +231,21 @@ After those changes:
   and a run's sandbox becomes a hosting attachment released by hosting;
 - `run-history-stays-readable-and-small` compacts a finished run's events
   to object storage, so the engine's tables stop growing with every run;
-- the engine and the model harness become their own apps, and then packages
-  (no change owns this yet, OPEN-036).
+- the engine lifts out of `apps/axonn`, as path-dependency packages under
+  `packages/` (OPEN-036), in this order:
+  - `package-the-engine-contract`: the pipeline DSL, the behaviours a
+    product implements, `Key` and `Digest`, depending on `spark` alone
+    (`agents/FR-440`);
+  - `extract-the-resource-kernel`: `Axonn.Resource` and `Axonn.Scope`,
+    below both the engine and the platform, with what they name supplied
+    by configuration (`platform/FR-004`);
+  - `run-the-model-through-a-port`: the engine declares `Harness` and
+    `Models`, and `ModelAccess` implements them (`agents/FR-441`);
+  - `reach-the-platform-through-ports`: `Store`, `Workspace`, `Tenants`
+    and `Meter`, implemented by the contexts that own them
+    (`agents/FR-442`);
+  - then, after 4 and those, the engine itself becomes a package. No
+    change owns that step until they land.
 
 Platform services (L1) are packaged the same way, in two changes of their
 own. `make-the-platform-name-nothing-above` moves each upward reference to
