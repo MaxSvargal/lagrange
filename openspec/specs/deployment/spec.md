@@ -689,3 +689,42 @@ same size.
 - **WHEN** the server's free connections are fewer than the pool size
 - **THEN** the node logs a warning that names the pool size and the free count
 - **AND** a server with room produces no warning
+
+### Requirement: `deployment/FR-031` — a PostgreSQL major upgrade is one command
+
+The host SHALL upgrade its `tenants` and `platform` clusters to a new
+PostgreSQL major with one command. Without `--apply` the command SHALL change
+nothing and SHALL fail when the upgrade could not go ahead. With `--apply` it
+SHALL dump each cluster before changing it, keep every database, role and
+extension, update every extension to the new major's default version, keep
+each cluster's name and port, leave no cluster on the old major, and remove
+the old major's packages only after the upgraded clusters pass the health
+checks. On a host already on the new major, `--apply` SHALL update outdated
+extensions and remove leftover old-major packages without a dump or a stop,
+and SHALL change nothing when there are none.
+
+#### Scenario: a check changes nothing {#deployment/FR-031/S1}
+
+- **WHEN** the command runs without `--apply` on a host with 17 clusters
+- **THEN** it exits 0 and both clusters still run 17 on their ports
+
+#### Scenario: an upgrade keeps the data and the ports {#deployment/FR-031/S2}
+
+- **WHEN** the command runs with `--apply` on a host with 17 clusters
+- **THEN** `platform` runs 18 on 5432 and `tenants` runs 18 on 5433, every
+  row and every `vector` extension is still there, every extension is at
+  18's default version, a new database created
+  from `template1` has `vector`, and no 17 cluster remains
+- **AND** a readable dump of each 17 cluster is kept
+
+#### Scenario: a second run changes nothing {#deployment/FR-031/S3}
+
+- **WHEN** the command runs with `--apply` on a host already on 18
+- **THEN** it exits 0, takes no dump and stops nothing
+
+#### Scenario: a host on the new major converges without a stop {#deployment/FR-031/S4}
+
+- **WHEN** the command runs with `--apply` on a host already on 18 where a
+  database has an extension older than 18's default version
+- **THEN** it exits 0, the extension is at 18's default version, and it
+  takes no dump and does not run the provisioner
