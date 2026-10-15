@@ -10,13 +10,11 @@
 # a reviewer sees which edges moved. Regenerating it to make a red test
 # green is the failure `enforce-the-domain-graph` exists to catch.
 #
-# 1698 references over 130 edges, 16 mutually-referencing pairs.
+# 1302 references over 107 edges, 14 mutually-referencing pairs.
 Accounts	Hosting	4
 Accounts	Mailer	4
 Accounts	Operators	6
 Accounts	Passkeys	8
-Accounts	Resource	26
-Accounts	Scope	4
 Accounts	Tenancy	14
 Application	Accounts	1
 Application	Build	1
@@ -30,22 +28,18 @@ Application	Storage	3
 Application	Studio	2
 Application	Tracing	1
 Assets	Hosting	2
-Assets	Resource	9
-Assets	Scope	7
 Assets	Storage	5
 Axonn	Accounts	1
 Axonn	Operators	1
 Axonn	Repo	1
 Billing	Metering	7
 Billing	Operators	2
-Billing	Resource	15
 Billing	Tenancy	7
 Build	Assets	1
 Build	Design	67
 Build	Engine	147
 Build	Hosting	28
 Build	Metering	1
-Build	Scope	1
 Build	Storage	7
 Build	Studio	1
 Design	Accounts	4
@@ -57,8 +51,6 @@ Design	Metering	1
 Design	ModelAccess	21
 Design	Operators	19
 Design	Repo	7
-Design	Resource	60
-Design	Scope	18
 Design	Storage	28
 Design	Studio	2
 Design	Tenancy	5
@@ -69,8 +61,6 @@ Engine	Metering	6
 Engine	ModelAccess	56
 Engine	Operators	32
 Engine	Repo	12
-Engine	Resource	83
-Engine	Scope	31
 Engine	Storage	20
 Engine	Tenancy	9
 Engine	Tracing	9
@@ -78,27 +68,22 @@ Hosting	Accounts	1
 Hosting	Billing	2
 Hosting	Operators	1
 Hosting	Repo	13
-Hosting	Resource	33
 Hosting	Routing	14
-Hosting	Scope	7
 Hosting	Storage	13
 Hosting	Tenancy	2
 Metering	Billing	3
 Metering	Hosting	3
 Metering	Repo	1
-Metering	Resource	12
 Metering	Tenancy	1
 ModelAccess	Assets	1
 ModelAccess	Billing	3
 ModelAccess	Engine	21
 ModelAccess	Metering	2
 ModelAccess	Operators	9
-ModelAccess	Resource	9
 ModelAccess	Storage	1
 ModelAccess	Tracing	2
 Operators	Accounts	14
 Operators	Passkeys	16
-Operators	Resource	9
 Operators	Tenancy	4
 Passkeys	Operators	2
 Release	Accounts	2
@@ -109,15 +94,10 @@ Release	Hosting	2
 Release	ModelAccess	1
 Release	Operators	7
 Release	Repo	1
-Resource	Operators	4
-Resource	Repo	1
 Routing	Accounts	3
 Routing	Hosting	6
 Routing	Repo	1
-Routing	Resource	8
-Routing	Scope	1
 Routing	Tenancy	2
-Scope	Tenancy	1
 Studio	Accounts	2
 Studio	Assets	1
 Studio	Billing	4
@@ -129,7 +109,6 @@ Studio	Metering	6
 Studio	ModelAccess	2
 Studio	Operators	1
 Studio	Routing	5
-Studio	Scope	45
 Studio	Storage	12
 Studio	Tenancy	1
 Tenancy	Accounts	3
@@ -138,6 +117,4 @@ Tenancy	Hosting	1
 Tenancy	Metering	2
 Tenancy	Operators	2
 Tenancy	Repo	5
-Tenancy	Resource	9
-Tenancy	Scope	3
 Tenancy	Storage	2
