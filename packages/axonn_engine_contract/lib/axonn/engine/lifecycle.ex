@@ -4,10 +4,9 @@ defmodule Axonn.Engine.Lifecycle do
   (`agents/FR-392`), declared as its pipeline's `lifecycle module`. Every
   callback is optional, and an absent one does nothing.
 
-  A callback handed a run, a gate or a scope receives the engine's struct of
-  that name, typed `struct()` here.
+  `run` is the engine's run row, `gate` its gate row and `scope` the
+  person's tenant scope.
   """
-
   @doc "Parks the product's own work for a run the person stopped."
   @callback on_pause(run_id :: String.t(), opts :: keyword()) ::
               {:ok, term()} | {:error, term()}

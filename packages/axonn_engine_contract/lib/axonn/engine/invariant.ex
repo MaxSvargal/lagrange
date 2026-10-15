@@ -4,7 +4,7 @@ defmodule Axonn.Engine.Invariant do
   (`agents/FR-265`): a run, its decision, its design phase, its lanes.
 
   A rule names its subjects, checks one, and repairs it when it has a safe
-  repair. A pipeline lists its rules as `lifecycle invariants`; the engine
+  repair. A pipeline lists its rules under `lifecycle invariants`; the engine
   runs them and records a broken one as a wall of kind `:invariant`.
 
   A repair is an ordinary transition through the record's single writer,

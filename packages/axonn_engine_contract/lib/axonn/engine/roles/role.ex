@@ -1,8 +1,9 @@
 defmodule Axonn.Engine.Roles.Role do
   @moduledoc """
-  What every agent role implements (`agents/FR-440`): its name, what it
-  reads, and three pure steps, plan, self-check and execute, run in that
-  order. Each step receives the engine's role context struct.
+  What every agent role implements: a plan, a check of that plan against its
+  inputs, and an execution that runs only after a passing check. The three
+  callbacks are pure. `context` is the engine's role context: the run, the
+  stage and the scope.
   """
 
   @type verdict :: :passed | :failed
@@ -42,7 +43,7 @@ defmodule Axonn.Engine.Roles.Role do
   @doc """
   Does the role's work. Called only after a `:passed` self-check.
 
-  A failure returns a **terminal cause** rather than free text, so the closed
+  A failure returns a **declared cause** rather than free text, so the closed
   set survives contact with the roles.
   """
   @callback execute(plan :: map(), input :: map(), context :: struct()) ::

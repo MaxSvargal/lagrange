@@ -126,8 +126,8 @@ defmodule Axonn.Umbrella.MixProject do
       # What `.githooks/pre-push` runs for trunk: precommit's cheap half, process, suites.
       prepush: [
         "compile --warnings-as-errors",
-        # agents/FR-440, platform/FR-004: each package compiles with no host app.
-        &compile_packages_alone/1,
+        # Each kernel package compiles outside the umbrella (`agents/FR-440`, `platform/FR-004`).
+        &packages_compile_alone/1,
         "deps.unlock --check-unused",
         "format --check-formatted",
         &check_frozen_corpus/1,
@@ -457,11 +457,13 @@ defmodule Axonn.Umbrella.MixProject do
     end
   end
 
-  defp compile_packages_alone(_args) do
+  defp packages_compile_alone(_args) do
+    env = [{"MIX_ENV", "test"}, {"MIX_DEPS_PATH", Path.expand("deps", __DIR__)}]
+
     for package <- ["axonn_engine_contract", "axonn_resource"] do
       case System.cmd("mix", ["compile", "--warnings-as-errors"],
-             cd: Path.join("packages", package),
-             env: [{"MIX_DEPS_PATH", Path.expand("deps")}],
+             cd: Path.expand("packages/" <> package, __DIR__),
+             env: env,
              stderr_to_stdout: true
            ) do
         {_output, 0} -> Mix.shell().info("#{package}: compiles alone")

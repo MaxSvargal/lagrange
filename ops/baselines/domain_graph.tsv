@@ -10,7 +10,7 @@
 # a reviewer sees which edges moved. Regenerating it to make a red test
 # green is the failure `enforce-the-domain-graph` exists to catch.
 #
-# 1299 references over 113 edges, 16 mutually-referencing pairs.
+# 1298 references over 113 edges, 16 mutually-referencing pairs.
 Accounts	Hosting	4
 Accounts	Mailer	4
 Accounts	Operators	6
@@ -19,7 +19,7 @@ Accounts	Tenancy	14
 Application	Accounts	1
 Application	Build	1
 Application	Design	14
-Application	Engine	9
+Application	Engine	8
 Application	Hosting	8
 Application	ModelAccess	3
 Application	Repo	2

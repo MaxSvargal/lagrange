@@ -12,12 +12,18 @@ defmodule AxonnEngineContract.MixProject do
       deps: deps(),
       lockfile: lockfile(),
       description:
-        "The pipeline DSL and the behaviours a product implements to run on the Axonn engine.",
-      package: [licenses: ["MIT"], links: %{}, files: ~w(lib mix.exs)]
+        "The contract a product writes against: the pipeline DSL and the behaviours " <>
+          "its seam modules implement.",
+      package: [
+        licenses: ["MIT"],
+        links: %{},
+        files: ~w(lib mix.exs README.md LICENSE)
+      ],
+      docs: [main: "readme", extras: ["README.md"]]
     ]
   end
 
-  def application, do: [extra_applications: [:crypto]]
+  def application, do: []
 
   defp lockfile do
     umbrella = Path.expand("../../mix.lock", __DIR__)
@@ -25,6 +31,9 @@ defmodule AxonnEngineContract.MixProject do
   end
 
   defp deps do
-    [{:spark, "~> 2.2"}]
+    [
+      {:spark, "~> 2.2"},
+      {:ex_doc, "~> 0.34", only: :dev, runtime: false}
+    ]
   end
 end

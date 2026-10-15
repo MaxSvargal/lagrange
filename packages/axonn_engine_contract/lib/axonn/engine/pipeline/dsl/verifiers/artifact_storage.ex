@@ -41,7 +41,7 @@ defmodule Axonn.Engine.Pipeline.Dsl.Verifiers.ArtifactStorage do
         ["stored {:record, #{inspect(resource)}} names a module that does not exist"]
 
       :yes ->
-        if record?(resource),
+        if resource?(resource),
           do: [],
           else: [
             "stored {:record, #{inspect(resource)}} names a module that is not an Ash resource"
@@ -54,9 +54,9 @@ defmodule Axonn.Engine.Pipeline.Dsl.Verifiers.ArtifactStorage do
       "stored #{inspect(stored)} is none of :inline, :object, {:record, resource} or :unrecorded"
     ]
 
-  defp record?(resource) do
-    function_exported?(resource, :spark_dsl_config, 0) and
-      Map.has_key?(resource.spark_dsl_config()[:persist] || %{}, :data_layer)
+  defp resource?(module) do
+    function_exported?(module, :spark_dsl_config, 0) and
+      Map.has_key?(module.spark_dsl_config()[:persist] || %{}, :primary_key)
   end
 
   defp durable_messages(%{durable: true, stored: :object}),

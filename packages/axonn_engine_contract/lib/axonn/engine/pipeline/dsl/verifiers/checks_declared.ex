@@ -6,11 +6,11 @@ defmodule Axonn.Engine.Pipeline.Dsl.Verifiers.ChecksDeclared do
   """
   use Spark.Dsl.Verifier
 
+  alias Axonn.Engine.Pipeline.Dsl.Cause
   alias Axonn.Engine.Pipeline.Dsl.CheckEntity
   alias Axonn.Engine.Pipeline.Dsl.Gate
   alias Axonn.Engine.Pipeline.Dsl.StageEntity
   alias Axonn.Engine.Pipeline.Dsl.Verifiers.Support
-  alias Axonn.Engine.Pipeline.Host
   alias Spark.Dsl.Verifier
 
   @harms [:lost_data, :tenant_isolation, :wrong_charge, :security]
@@ -32,7 +32,7 @@ defmodule Axonn.Engine.Pipeline.Dsl.Verifiers.ChecksDeclared do
   defp check_errors(dsl, check, mode) do
     messages =
       case behaviour_error(check.implementation, mode) do
-        nil -> refusal_errors(check, mode)
+        nil -> refusal_errors(check, known_causes(dsl, mode))
         message -> [message]
       end
 
@@ -62,9 +62,9 @@ defmodule Axonn.Engine.Pipeline.Dsl.Verifiers.ChecksDeclared do
     end
   end
 
-  defp refusal_errors(%CheckEntity{refuses_on: nil}, _mode), do: []
+  defp refusal_errors(%CheckEntity{refuses_on: nil}, _known), do: []
 
-  defp refusal_errors(%CheckEntity{refuses_on: {harm, cause}}, mode)
+  defp refusal_errors(%CheckEntity{refuses_on: {harm, cause}}, known)
        when is_atom(harm) and is_atom(cause) do
     harm_error =
       if harm in @harms,
@@ -73,23 +73,35 @@ defmodule Axonn.Engine.Pipeline.Dsl.Verifiers.ChecksDeclared do
           "refuses_on names harm #{inspect(harm)}, which is none of #{inspect(@harms)}"
         ]
 
-    harm_error ++ cause_error(cause, mode)
+    harm_error ++ cause_error(cause, known)
   end
 
-  defp refusal_errors(%CheckEntity{refuses_on: other}, _mode),
+  defp refusal_errors(%CheckEntity{refuses_on: other}, _known),
     do: ["refuses_on #{inspect(other)} is not a {harm, cause} pair"]
 
-  defp cause_error(_cause, :loaded), do: []
+  defp cause_error(_cause, :unknown), do: []
 
-  defp cause_error(cause, :compiled) do
-    case Host.fetch(:compiled) do
-      {:ok, host} ->
-        if cause in host.terminal_causes(),
-          do: [],
-          else: ["refuses_on names cause #{inspect(cause)}, which is not a terminal cause"]
+  defp cause_error(cause, known) do
+    if cause in known,
+      do: [],
+      else: ["refuses_on names cause #{inspect(cause)}, which is not a terminal cause"]
+  end
 
-      :none ->
-        []
+  defp known_causes(dsl, mode) do
+    own = for %Cause{name: name} <- Verifier.get_entities(dsl, [:causes]), do: name
+
+    cond do
+      Verifier.get_persisted(dsl, :module) == Axonn.Engine.Declaration ->
+        own
+
+      Support.available(Axonn.Engine.Declaration, mode) == :yes ->
+        own ++
+          for %Cause{name: name} <-
+                Spark.Dsl.Extension.get_entities(Axonn.Engine.Declaration, [:causes]),
+              do: name
+
+      true ->
+        :unknown
     end
   end
 

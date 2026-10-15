@@ -3,8 +3,8 @@ defmodule Axonn.Engine.PromptSource do
   What the prompts read from the product (`agents/FR-392`), declared as its
   pipeline's `prompt module`. Every callback is optional: a product without
   lanes has none, a lane method is sent as written, and a product that
-  reads no brief has no fields, words, links or pages. A callback handed a
-  run receives the engine's run struct.
+  reads no brief has no fields, words, links or pages. `run` is the engine's
+  run row.
   """
 
   @doc "The lane methods the product registers, each a prompt subject `lane.<name>`."

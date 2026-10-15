@@ -2,9 +2,8 @@ defmodule Axonn.Engine.Restorable do
   @moduledoc """
   What the engine asks the product when it gives a failed run's preview back
   (`agents/FR-335`), declared as its pipeline's `lifecycle restore`. Every
-  callback is optional. Each callback receives the engine's run struct.
+  callback is optional. `run` is the engine's run row.
   """
-
   @doc "The migration versions the run's backend has applied."
   @callback applied(run :: struct()) :: [String.t()]
 

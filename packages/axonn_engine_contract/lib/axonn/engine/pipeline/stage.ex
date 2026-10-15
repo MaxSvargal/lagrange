@@ -12,8 +12,8 @@ defmodule Axonn.Engine.Pipeline.Stage do
   Where a finished stage sends the run.
 
   ⚠️ `{:loop_back, role, bound}` is the repair round trip and is not written
-  into any row: the bound is configuration, read by the engine when the edge
-  is built.
+  into any declared row: the bound is the engine's configuration, read when
+  the edge is built.
 
   `{:role, role, pass}` names one pass of a role that runs more than once
   (`agents/FR-268`: the planner's `:brief` and `:settle`).
@@ -44,15 +44,14 @@ defmodule Axonn.Engine.Pipeline.Stage do
   `{module, function}`, invoked as `module.function(run, scope)`, answering
   `:open`, `{:terminate, cause}`, or `{:settle, {module, function, args}}`.
   A gate is not always a question worth asking: `{:settle, mfa}` opens the
-  gate and then answers it with `apply(module, function, args)`, as when a
-  briefing the same person already confirmed earlier in the conversation is
-  not asked again.
+  gate and then answers it with `apply(module, function, args)`: a briefing
+  the same person already confirmed earlier in the conversation is not asked
+  again.
   """
   @type guard :: {module(), atom()}
 
   @typedoc """
-  Who opens this stage's gate, when it is not the engine's own opener. `nil`
-  when the stage declares none.
+  Who opens this stage's gate, or `nil` for the engine's own opener.
 
   `{module, function}`, invoked as `module.function(stage, opts)` and
   answering `{:ok, gate}` or `{:error, reason}`, for a decision with one

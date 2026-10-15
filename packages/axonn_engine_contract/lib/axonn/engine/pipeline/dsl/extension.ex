@@ -322,7 +322,7 @@ defmodule Axonn.Engine.Pipeline.Dsl.Extension do
 
   @gates %Spark.Dsl.Section{
     name: :gates,
-    describe: "The gates this declaration adds to the engine's gate kinds.",
+    describe: "The gates this declaration adds to the gate kinds a run can open.",
     entities: [@gate]
   }
 
@@ -433,7 +433,7 @@ defmodule Axonn.Engine.Pipeline.Dsl.Extension do
       invariants: [
         type: {:list, :atom},
         default: [],
-        doc: "Modules implementing `Axonn.Engine.Invariant`, run after each transition."
+        doc: "Modules implementing `Axonn.Engine.Invariant`, in the order a pass runs them."
       ],
       survivors: [
         type: {:list, :string},

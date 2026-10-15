@@ -3,7 +3,7 @@ defmodule Axonn.Engine.Check.Context do
   What a check is handed besides the artifact it judges: the run, the stage
   (`nil` for a precondition, judged before the stage row exists), the stage's
   `{role, pass}` step, the scope, the artifacts by type, and this run's earlier
-  verdicts of the same check. The run and the stage are the engine's structs.
+  verdicts of the same check. `run` and `stage` are the engine's rows.
   """
   defstruct [:run, :stage, :step, :scope, artifacts: %{}, prior: []]
 

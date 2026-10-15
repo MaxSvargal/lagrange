@@ -1,15 +1,15 @@
 defmodule Axonn.Engine.Pipeline.Dsl.Verifiers.CapabilitiesDeclared do
   @moduledoc """
-  A role's `escalates_to` names a declared stage, its `prompt_sections` are
-  sections the engine renders, and a stage's `ladder` names a configured
-  effort ladder or a declared role (`agents/FR-428`).
+  A role's `escalates_to` names a declared stage and its `prompt_sections`
+  are sections the engine renders (`agents/FR-428`). Whether a stage's
+  `ladder` is configured is the engine's to check, against its own
+  configuration.
   """
   use Spark.Dsl.Verifier
 
   alias Axonn.Engine.Pipeline.Dsl.Role
   alias Axonn.Engine.Pipeline.Dsl.StageEntity
   alias Axonn.Engine.Pipeline.Dsl.Verifiers.Support
-  alias Axonn.Engine.Pipeline.Host
   alias Spark.Dsl.Verifier
 
   @prompt_sections [:project_items]
@@ -21,31 +21,17 @@ defmodule Axonn.Engine.Pipeline.Dsl.Verifiers.CapabilitiesDeclared do
   @spec prompt_sections() :: [atom()]
   def prompt_sections, do: @prompt_sections
 
-  @doc "The errors in `dsl`; a ladder is checked once the host is available in `mode`."
+  @doc "The errors in `dsl`; the mode does not matter, nothing here is resolved."
   @spec errors(map(), Support.mode()) :: [Spark.Error.DslError.t()]
-  def errors(dsl, mode) do
+  def errors(dsl, _mode) do
     stages = for %StageEntity{} = stage <- Verifier.get_entities(dsl, [:pipeline]), do: stage
     roles = for %Role{retired?: false} = role <- Verifier.get_entities(dsl, [:roles]), do: role
     steps = MapSet.new(stages, &{&1.role, &1.pass})
     staged = MapSet.new(stages, & &1.role)
-    ladders = ladders(roles, mode)
 
-    role_errors =
-      for role <- roles, message <- refusals(role, staged, steps) do
-        Support.error(dsl, [:roles, :role, role.name], "role #{inspect(role.name)}: #{message}")
-      end
-
-    ladder_errors =
-      for stage <- stages, ladders != :unknown, stage.ladder != nil, stage.ladder not in ladders do
-        Support.error(
-          dsl,
-          [:pipeline, :stage, stage.role],
-          "stage #{Support.name({stage.role, stage.pass})}: ladder #{inspect(stage.ladder)} " <>
-            "is neither a configured effort ladder nor a declared role"
-        )
-      end
-
-    role_errors ++ ladder_errors
+    for role <- roles, message <- refusals(role, staged, steps) do
+      Support.error(dsl, [:roles, :role, role.name], "role #{inspect(role.name)}: #{message}")
+    end
   end
 
   defp refusals(role, staged, steps) do
@@ -75,13 +61,6 @@ defmodule Axonn.Engine.Pipeline.Dsl.Verifiers.CapabilitiesDeclared do
   defp sections(names) do
     for name <- names, name not in @prompt_sections do
       "prompt_sections names #{inspect(name)}; the engine renders #{inspect(@prompt_sections)}"
-    end
-  end
-
-  defp ladders(roles, mode) do
-    case Host.fetch(mode) do
-      {:ok, host} -> host.effort_ladders() ++ Enum.map(roles, & &1.name)
-      :none -> :unknown
     end
   end
 end
