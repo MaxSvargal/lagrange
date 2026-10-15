@@ -483,6 +483,100 @@ give and what it expects; the kit (`apps/axonn/dev/test_kit/`,
 `apps/axonn/test/axonn/build/acceptance_answers_test.exs` is the worked
 example.
 
+## Examples and contracts
+
+An action states what it promises in its resource, and its tests are
+data beside it (`verification/FR-001`–`FR-011`).
+
+**Declare.** Add `Axonn.Resource.Verification` to the resource's
+extensions and a `verification` section:
+
+```elixir
+verification do
+  outcomes :withdraw, [:ok, {:invalid, :amount}, :forbidden]
+  ensures :withdraw, {Ledger.Checks, :balance_dropped?}
+  untested :refund, "exercised only through the billing provider's sandbox"
+end
+```
+
+`ensures` names `fun(result, changeset)` (or `(result, query_or_input)`
+for read and generic actions), a boolean on data already loaded. In test
+a broken one raises `Axonn.Verification.Violated`; in prod it is recorded
+as an `Axonn.Verification.Violation` row and the action's result stands.
+
+**Write the companion.** One `*_examples.exs` per action, under
+`apps/axonn/test`, one `example` per declared outcome:
+
+```elixir
+defmodule Axonn.Billing.LedgerWithdrawExamples do
+  use Axonn.Examples, for: {Axonn.Billing.Ledger, :withdraw}
+
+  example :withdraws do
+    given ledger: {Axonn.Billing.Ledger, balance: 10}
+    on :ledger
+    input amount: 3
+    expect %{balance: 7}
+  end
+
+  example :refuses_an_overdraft do
+    given ledger: {Axonn.Billing.Ledger, balance: 1}
+    on :ledger
+    input amount: 3
+    outcome {:invalid, :amount}
+  end
+end
+```
+
+- `given name: {Resource, attrs}` seeds a row in the example's tenant
+  without running an action; missing `belongs_to` parents come from the
+  `Generators`. `on` names the row an update or destroy runs on.
+- `actor` is `:member` (default), `:platform_admin`, `:anonymous`,
+  `:other_tenant` or `:operator`. A tenant-isolated resource needs an
+  `:other_tenant` example, and an operator-access one an `:operator`
+  example.
+- `outcome` is `:ok` (default), `:forbidden` or `{:invalid, field}`.
+  `expect` matches a map as a subset and a list element by element.
+- `fakes [{Port, script}]` scripts a port's fake (`config :axonn,
+  Axonn.Examples, fakes:`) for that example only.
+
+The build refuses a companion that misses a declared outcome or a
+required actor, naming each one. Each example is one test tagged
+`subject: "Axonn.Billing.Ledger.withdraw/withdraws"`.
+
+**Choose the tool.**
+
+- An action's paths: an example per outcome.
+- A rule over many inputs: an `ExUnitProperties` property in the
+  companion, which is an ordinary ExUnit module.
+- A pure helper: a doctest. Anything an example cannot state (a
+  browser, a timing, a process crash): a plain test with a requirement id.
+
+**The `setup` escape.** `setup {Module, :fun}` receives the built map
+(`:scope`, `:tenant`, `:actor`, each given row) and returns it changed,
+for state the `given` form cannot build. The suite counts escapes
+(`Examples: n, setup escapes: n, untested: n` at its end), so their
+growth shows.
+
+**`untested`.** An action with no examples states why. The reasons are
+counted against `apps/axonn/untested.ceiling`; a ceiling falls freely and
+rises only by a committed edit.
+
+**What the gates check.**
+
+- `mix lint.examples` (precommit on the diff, prepush on the tree): a
+  changed action of a verified resource has a companion or an `untested`
+  reason.
+- `mix lint.tautology`: no `ensures` check and no `expect` runs the action
+  it checks; restate the expected value instead.
+- The overlap registry: a test's key is its `subject` or `scenario` tag,
+  and two tests never share one. Under `prepush` a duplicate key outside
+  `apps/axonn/overlap.baseline` fails the run; merge or re-key the tests.
+  An unkeyed test is counted, never failed.
+- The suite's end lists declared outcomes no loaded companion covers.
+
+These close ADR 0009's "test linking" follow-up for actions. Flow steps
+join the same kit with `Axonn.Engine.Flow`.
+
 ## Recording and replaying a run
 
 A run's `executor_mode` (`agents/FR-419`–`FR-423`) is `:live` by default.
