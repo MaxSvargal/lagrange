@@ -224,6 +224,7 @@
       Axonn.Engine.Atlas.Context,
       Axonn.Engine.Atlas.Live,
       Axonn.Engine.Atlas.Mermaid,
+      Axonn.Engine.Budget,
       Axonn.Engine.Check,
       Axonn.Engine.Check.Context,
       Axonn.Engine.ClientError,
