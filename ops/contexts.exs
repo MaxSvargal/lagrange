@@ -25,6 +25,9 @@
       Axonn.Accounts.Invitation,
       Axonn.Accounts.Locale,
       Axonn.Accounts.Membership,
+      Axonn.Accounts.Notification,
+      Axonn.Accounts.Notification.Senders.SendEnvironmentStoppedEmail,
+      Axonn.Accounts.Notification.Senders.SendRunFailureEmail,
       Axonn.Accounts.NotificationPreference,
       Axonn.Accounts.OrganizationCreation,
       Axonn.Accounts.PasswordReset,
@@ -367,6 +370,7 @@
     exports: [
       Axonn.Hosting,
       Axonn.Hosting.Actor,
+      Axonn.Hosting.AiGateway,
       Axonn.Hosting.AiToken,
       Axonn.Hosting.ApplicationEnv,
       Axonn.Hosting.ApplicationSetting,
@@ -403,7 +407,9 @@
       Axonn.Hosting.StatusWatcher,
       Axonn.Hosting.StripeConnect,
       Axonn.Hosting.Workers.ColdStartWorker,
-      Axonn.Hosting.Workers.DeploymentWorker
+      Axonn.Hosting.Workers.DeploymentWorker,
+      Axonn.Hosting.Workers.NotifyEnvironmentStoppedWorker,
+      Axonn.Hosting.Workers.NotifyRunFailureWorker
     ]
   ],
   "Mailer" => [layer: :l1, rank: 0, exports: [Axonn.Mailer, Axonn.Mailer.Identity]],
@@ -413,7 +419,6 @@
     exports: [
       Axonn.Metering,
       Axonn.Metering.AccountingGap,
-      Axonn.Metering.AiGateway,
       Axonn.Metering.Changes.DeidentifyTenantRecords,
       Axonn.Metering.ConsumptionRecord,
       Axonn.Metering.Workers.MeteringWriter

@@ -10,8 +10,7 @@
 # a reviewer sees which edges moved. Regenerating it to make a red test
 # green is the failure `enforce-the-domain-graph` exists to catch.
 #
-# 1153 references over 95 edges, 7 mutually-referencing pairs.
-Accounts	Hosting	4
+# 1152 references over 94 edges, 6 mutually-referencing pairs.
 Accounts	Mailer	4
 Accounts	Operators	6
 Accounts	Passkeys	8
@@ -54,14 +53,14 @@ Design	Storage	28
 Design	Studio	2
 Design	Tenancy	5
 Engine	Tracing	9
-Hosting	Accounts	1
+Hosting	Accounts	6
 Hosting	Billing	1
+Hosting	Metering	1
 Hosting	Operators	1
 Hosting	Repo	13
 Hosting	Routing	15
 Hosting	Storage	13
 Hosting	Tenancy	4
-Metering	Hosting	3
 Metering	Repo	1
 Metering	Tenancy	2
 ModelAccess	Assets	1
@@ -75,12 +74,12 @@ Operators	Accounts	14
 Operators	Passkeys	16
 Operators	Tenancy	4
 Passkeys	Operators	2
-Release	Accounts	3
+Release	Accounts	2
 Release	Billing	2
 Release	Build	3
 Release	Design	3
 Release	Engine	4
-Release	Hosting	4
+Release	Hosting	5
 Release	Metering	1
 Release	ModelAccess	1
 Release	Operators	9
@@ -97,8 +96,8 @@ Studio	Billing	3
 Studio	Build	11
 Studio	Design	84
 Studio	Engine	78
-Studio	Hosting	41
-Studio	Metering	5
+Studio	Hosting	42
+Studio	Metering	4
 Studio	ModelAccess	2
 Studio	Operators	1
 Studio	Routing	5
