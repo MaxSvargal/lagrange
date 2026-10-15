@@ -10,7 +10,7 @@
 # a reviewer sees which edges moved. Regenerating it to make a red test
 # green is the failure `enforce-the-domain-graph` exists to catch.
 #
-# 1160 references over 97 edges, 8 mutually-referencing pairs.
+# 1153 references over 95 edges, 7 mutually-referencing pairs.
 Accounts	Hosting	4
 Accounts	Mailer	4
 Accounts	Operators	6
@@ -27,7 +27,6 @@ Application	Routing	5
 Application	Storage	3
 Application	Studio	2
 Application	Tracing	1
-Assets	Hosting	2
 Assets	Storage	5
 Axonn	Accounts	1
 Axonn	Operators	1
@@ -59,7 +58,7 @@ Hosting	Accounts	1
 Hosting	Billing	1
 Hosting	Operators	1
 Hosting	Repo	13
-Hosting	Routing	14
+Hosting	Routing	15
 Hosting	Storage	13
 Hosting	Tenancy	4
 Metering	Hosting	3
@@ -89,7 +88,6 @@ Release	Repo	1
 Release	Storage	4
 Release	Tenancy	4
 Routing	Accounts	3
-Routing	Hosting	6
 Routing	Repo	1
 Routing	Tenancy	2
 Storage	Tenancy	1

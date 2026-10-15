@@ -508,6 +508,7 @@
       Axonn.Routing.EdgePush,
       Axonn.Routing.HostResolution,
       Axonn.Routing.Pacing,
+      Axonn.Routing.Targets,
       Axonn.Routing.Verify,
       Axonn.Routing.Workers.EmailDomainVerificationWorker
     ]
