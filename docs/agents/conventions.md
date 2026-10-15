@@ -207,19 +207,21 @@ enforced by `pawl run`, not by this file.
   `@tag criterion: "..."` so coverage is computable and repeat failures are
   fingerprintable.
 - Migrations: `mix ash.codegen <descriptive_lower_snake_case>`.
-- Packages under `packages/` name their modules by who loads them:
-  - A package only Axonn's own apps load puts its modules under
-    `Axonn.*`: `axonn_engine` (`Axonn.Engine.*`, `Axonn.Tracing`),
-    `axonn_resource` (`Axonn.Resource.*`, `Axonn.Scope`), and the
-    platform package.
-  - A package a generated application loads takes its own root, named
-    after the package: `axonn_kit` (`AxonnKit`), `axonn_ai` (`AxonnAi`),
-    `axonn_payments` (`AxonnPayments`). Its module names are written into
-    every generated app's source and vendored copies, so renaming one
-    breaks hosted apps on their next update. Treat them as public API.
-  - The framework is one package, `axonn_engine`, holding the pipeline DSL,
-    the behaviours a product implements and the runtime
-    (`move-the-engine-into-a-package`).
+- Two package trees, split by who installs them
+  (`give-tenant-apps-their-own-package-tree`):
+  - `packages/` is Axonn's own, layered as ADR 0008: `axonn_resource`
+    (`Axonn.Resource.*`, `Axonn.Scope`) and `axonn_platform` (L1),
+    `axonn_engine` (L2, the framework: pipeline DSL, behaviours a product
+    implements, runtime). Modules live under `Axonn.*`. Products stay in
+    `apps/` (L3).
+  - `sdk/` is what a tenant application installs: `axonn_kit` (`AxonnKit`,
+    the generator; Build calls it too), `axonn_ai` (`AxonnAi`, the client
+    of the platform's AI gateway), `axonn_payments` (`AxonnPayments`).
+    Each takes its own root because its names are written into tenant
+    source; treat them as public API and change them only additively.
+  - Axonn may depend on `sdk/`; an `sdk/` package depends on no Axonn
+    package and names no `Axonn.*` module. It meets the platform over
+    HTTP only.
 
 ## Elixir conventions
 
