@@ -50,6 +50,11 @@ defmodule Axonn.Engine.Pipeline.Dsl.Extension do
         default: nil,
         doc: "`{role, pass}`: the step a run of this role escalates to."
       ],
+      draft_keys: [
+        type: {:list, :string},
+        default: [],
+        doc: "The plan keys an escalation hands the role escalated to, as `\"draft\"`."
+      ],
       continues_plan: [
         type: :boolean,
         default: false,

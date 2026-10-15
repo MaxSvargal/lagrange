@@ -18,6 +18,7 @@ defmodule Axonn.Engine.Pipeline.Dsl.Role do
     measured_by: nil,
     judges: false,
     escalates_to: nil,
+    draft_keys: [],
     continues_plan: false,
     prompt_sections: [],
     suggests_profile: false,

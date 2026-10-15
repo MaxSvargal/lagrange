@@ -11,6 +11,11 @@ defmodule Axonn.Engine.Check do
       declared, written beside its `:check_judged` event.
     * `failures/1` is what the run records when the verification bound is
       spent on this check's failure.
+    * `escalation/2` reads what the check carries on this failure beside what
+      it carried to the repaired stage, and answers the trigger (`"at"`,
+      `"words"`) that brings in the role the stage escalates to, or `nil`.
+      The engine escalates once per run per `"at"`, and that round is not
+      counted against the verification bound.
   """
 
   alias Axonn.Engine.Check.Context
@@ -21,6 +26,7 @@ defmodule Axonn.Engine.Check do
   @callback carried(verdict()) :: map()
   @callback recorded(verdict()) :: [{atom(), map()}]
   @callback failures(verdict()) :: [term()]
+  @callback escalation(carried :: map() | nil, before :: map() | nil) :: map() | nil
 
-  @optional_callbacks carried: 1, recorded: 1, failures: 1
+  @optional_callbacks carried: 1, recorded: 1, failures: 1, escalation: 2
 end
