@@ -48,40 +48,24 @@ defmodule Ops.DomainGraph do
   `:"Elixir.Axonn.<Segment>"` atom): the edge is real at run time.
   """
 
-  @layers %{
-    "Build" => :l3,
-    "Design" => :l3,
-    "Studio" => :l3,
-    "Release" => :l3,
-    "Application" => :l3,
-    "Engine" => :l2,
-    "ModelAccess" => :l2,
-    "Tracing" => :l2,
-    "Proof" => :l3,
-    "Accounts" => :l1,
-    "Assets" => :l1,
-    "Billing" => :l1,
-    "Mailer" => :l1,
-    "Metering" => :l1,
-    "Operators" => :l1,
-    "Passkeys" => :l1,
-    "Repo" => :l1,
-    "Resource" => :l1,
-    "Routing" => :l1,
-    "Hosting" => :l1,
-    "Scope" => :l1,
-    "Storage" => :l1,
-    "Tenancy" => :l1,
-    "Axonn" => :l1
-  }
+  @declaration Path.expand("../contexts.exs", __DIR__)
+  @external_resource @declaration
 
   @source_root "apps/axonn/lib/axonn"
 
   @doc """
   The node layer of ADR 0008: `:l1` platform services, `:l2` framework, `:l3`
-  products and shell. A directory with no entry fails the graph test.
+  products and shell. Each context's layer is declared in `ops/contexts.exs`;
+  `Application`, the shell's `application.ex`, is not a context and is `:l3`.
+  A directory with no entry fails the graph test.
   """
-  def layers, do: @layers
+  def layers do
+    {declaration, _binding} = Code.eval_file(@declaration)
+
+    declaration
+    |> Map.new(fn {name, entry} -> {name, entry[:layer]} end)
+    |> Map.put("Application", :l3)
+  end
 
   @doc """
   The nodes, in the order the matrix prints them: one per directory under
@@ -150,50 +134,116 @@ defmodule Ops.DomainGraph do
   `Module.concat/1` over a literal list or `~w` sigil starting with `Axonn`,
   and an atom `:"Elixir.Axonn.<Segment>..."`.
   """
-  def references(path) do
+  def references(path), do: path |> walk() |> Enum.flat_map(&segment/1)
+
+  defp segment({:alias, [:Axonn, segment | _]}), do: [segment]
+  defp segment({:multi, [:Axonn, segment | _], _suffixes}), do: [segment]
+  defp segment({:concat, [:Axonn, segment | _], _complete?}), do: [segment]
+  defp segment({:atom, [:Axonn, segment | _]}), do: [segment]
+  defp segment(_), do: []
+
+  @doc """
+  Every module name written in `path`, in source order, as tagged name parts:
+
+    * `{:alias, parts}` -- an alias starting with `Axonn`;
+    * `{:multi, base, suffixes}` -- `alias Axonn.X.{A, B.C}`;
+    * `{:concat, parts, complete?}` -- `Module.concat/1` over a list or `~w`,
+      with its literal leading parts and whether every part was literal;
+    * `{:atom, parts}` -- an `:"Elixir.Axonn..."` atom;
+    * `{:via, parts}` -- `A.B` where `A` is a local alias of an `Axonn` module.
+
+  `references/1` and `Ops.ContextExports.references/1` both read this one walk.
+  """
+  def walk(path) do
+    ast = path |> File.read!() |> Code.string_to_quoted!()
+    aliases = local_aliases(ast)
+
     {_ast, found} =
-      path
-      |> File.read!()
-      |> Code.string_to_quoted!()
-      |> Macro.prewalk([], fn
-        {:__aliases__, _meta, [:Axonn, segment | _rest]} = node, acc when is_atom(segment) ->
-          {node, [segment | acc]}
+      Macro.prewalk(ast, [], fn
+        {{:., _, [{:__aliases__, _, [:Axonn | _] = base}, :{}]}, _, suffixes}, acc ->
+          {nil, [{:multi, base, Enum.flat_map(suffixes, &alias_parts/1)} | acc]}
+
+        {:__aliases__, _meta, [:Axonn, segment | _] = parts} = node, acc when is_atom(segment) ->
+          {node, [{:alias, parts} | acc]}
+
+        {:__aliases__, _meta, [head, next | rest]} = node, acc
+        when is_atom(head) and is_atom(next) and is_map_key(aliases, head) ->
+          {node, [{:via, Map.fetch!(aliases, head) ++ [next | rest]} | acc]}
 
         {{:., _, [{:__aliases__, _, [:Module]}, :concat]}, _, [parts]} = node, acc ->
-          {node, concat_segment(parts) ++ acc}
+          {node, concat_item(parts) ++ acc}
 
         atom, acc when is_atom(atom) and not is_nil(atom) and not is_boolean(atom) ->
-          {atom, elixir_atom_segment(atom) ++ acc}
+          {atom, elixir_atom_item(atom) ++ acc}
 
         node, acc ->
           {node, acc}
       end)
 
-    found
+    Enum.reverse(found)
   end
 
-  defp concat_segment([{:__aliases__, _, [:Axonn, segment | _]} | _]) when is_atom(segment),
-    do: [segment]
+  defp alias_parts({:__aliases__, _, parts}) when is_list(parts), do: [parts]
+  defp alias_parts(_), do: []
 
-  defp concat_segment([{:__aliases__, _, [:Axonn]}, {:__aliases__, _, [segment | _]} | _])
-       when is_atom(segment),
-       do: [segment]
+  defp local_aliases(ast) do
+    {_ast, aliases} =
+      Macro.prewalk(ast, %{}, fn
+        {:alias, _, [{:__aliases__, _, [:Axonn | _] = parts}]} = node, acc ->
+          {node, Map.put(acc, List.last(parts), parts)}
 
-  defp concat_segment([:Axonn, segment | _]) when is_atom(segment), do: [segment]
+        {:alias, _, [{:__aliases__, _, [:Axonn | _] = parts}, [as: {:__aliases__, _, [name]}]]} =
+            node,
+        acc ->
+          {node, Map.put(acc, name, parts)}
 
-  defp concat_segment({:sigil_w, _, [{:<<>>, _, [words]}, _]}) when is_binary(words) do
+        {:alias, _, [{{:., _, [{:__aliases__, _, [:Axonn | _] = base}, :{}]}, _, suffixes}]} =
+            node,
+        acc ->
+          {node,
+           suffixes
+           |> Enum.flat_map(&alias_parts/1)
+           |> Enum.reduce(acc, &Map.put(&2, List.last(&1), base ++ &1))}
+
+        node, acc ->
+          {node, acc}
+      end)
+
+    Map.delete(aliases, :Axonn)
+  end
+
+  defp concat_item({:sigil_w, _, [{:<<>>, _, [words]}, _]}) when is_binary(words) do
     case String.split(words) do
-      ["Axonn", segment | _] -> [String.to_atom(segment)]
+      ["Axonn", _ | _] = parts -> [{:concat, Enum.map(parts, &String.to_atom/1), true}]
       _ -> []
     end
   end
 
-  defp concat_segment(_), do: []
+  defp concat_item(parts) when is_list(parts) do
+    {literal, rest} =
+      Enum.split_while(parts, fn
+        {:__aliases__, _, names} -> Enum.all?(names, &is_atom/1)
+        part -> is_atom(part)
+      end)
 
-  defp elixir_atom_segment(atom) do
+    names =
+      Enum.flat_map(literal, fn
+        {:__aliases__, _, names} -> names
+        atom -> [atom]
+      end)
+
+    case names do
+      [:Axonn, segment | _] when is_atom(segment) -> [{:concat, names, rest == []}]
+      _ -> []
+    end
+  end
+
+  defp concat_item(_), do: []
+
+  defp elixir_atom_item(atom) do
     case Atom.to_string(atom) do
       "Elixir.Axonn." <> rest ->
-        [rest |> String.split(".") |> hd() |> String.to_atom()]
+        [{:atom, [:Axonn | rest |> String.split(".") |> Enum.map(&String.to_atom/1)]}]
 
       _ ->
         []

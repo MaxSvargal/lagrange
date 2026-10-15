@@ -32,8 +32,9 @@ L3 products and shell: `design/`, `build/`, `studio/`, `release/`, `axonn_web`, 
 L2 framework: `agents/` (the engine), `model_access/`. L1 platform services:
 `accounts/`, `tenancy/`, `billing/`, `metering/`, `routing/`, `operators/`,
 `storage/`, `assets/`, `hosting/`. No L1 directory names an L2 or L3 module
-(`platform/FR-001`); `Ops.DomainGraph.layers/0` assigns every directory its
-layer. The engine names no product:
+(`platform/FR-001`). `ops/contexts.exs` assigns every directory its layer and
+lists the modules other contexts may name (`platform/FR-003`,
+`apps/axonn/test/context_exports_test.exs`). The engine names no product:
 `apps/axonn/test/domain_graph_baseline_test.exs` holds `{"Engine", product}` at 0.
 
 Mix tasks: operator tasks are in `lib/mix/tasks/` (seeds, db roles, operators). Process
@@ -68,6 +69,6 @@ and it has its own daisyUI components. Capability: `admin-console`.
 |---|---|
 | `openspec/specs/<capability>/` | How the system behaves today |
 | `openspec/changes/` | Work in flight; `archive/` is frozen history, rarely worth reading |
-| `ops/scripts/` | `run_timeline.exs` (one run's timeline), `domain_inventory.exs`, `domain_graph.exs`, and the frozen-corpus checks |
+| `ops/scripts/` | `run_timeline.exs` (one run's timeline), `domain_inventory.exs`, `domain_graph.exs`, `context_exports.exs`, and the frozen-corpus checks |
 | `.loop/` | What the pawl runner reads from this repo |
 | `docs/legacy/` | The frozen Spec Kit corpus. Never edit it |

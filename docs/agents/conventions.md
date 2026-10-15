@@ -238,6 +238,14 @@ enforced by `pawl run`, not by this file.
   controllers or forms: load `phoenix-framework`. They hold the upstream usage
   rules, kept out of `CLAUDE.md` because they cost ~16k tokens in every session.
 - HTTP goes through `Req`. Never add `:httpoison`, `:tesla` or `:httpc`.
+- A context is reached from outside only through its exports
+  (`platform/FR-003`). `ops/contexts.exs` lists, per directory under
+  `apps/axonn/lib/axonn` and for the top-level `Axonn` modules, the modules
+  other contexts, `axonn_web` and `axonn_admin` may name. A new reference
+  into another context names one of its exports, or adds the module to that
+  context's `exports` in the same diff. An export covers its own module, not
+  the modules nested in it. `mix run --no-start ops/scripts/context_exports.exs`
+  lists violations and the exports nothing outside names.
 
 ## Web layer
 

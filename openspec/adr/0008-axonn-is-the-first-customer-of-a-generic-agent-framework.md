@@ -44,7 +44,7 @@ shows runs, so it names the engine, and the engine never names Studio.
 
 No L1 directory references an L2 or L3 module: none, enforced by
 `platform/FR-001` and graded on every `mix test` by the domain graph
-(`ops/baselines/domain_graph.tsv`, which assigns every directory a layer).
+(`ops/baselines/domain_graph.tsv`; `ops/contexts.exs` assigns every directory a layer).
 `Axonn.Accounts.GuidancePreference` still lists product gate kinds as atoms
 (`:design_selection`, `:page_collection`). Inside L2, `ModelAccess` and the
 engine name each other, which blocks lifting either alone. Two resources in
@@ -114,9 +114,11 @@ question.
   starts a process for concurrency, isolation or state, never to draw a
   boundary.
 - **Enforced** by the domain-graph test, which counts edges against a
-  ratcheting baseline. `boundary` already enforces `axonn_web`. It joins
-  `apps/axonn`'s compilers once a layer has no cycle, because it also checks
-  exports, which counting cannot.
+  ratcheting baseline, and by the context-exports test (`platform/FR-003`):
+  each context declares in `ops/contexts.exs` the modules others may name,
+  and a reference from another context, `axonn_web` or `axonn_admin` to
+  any other module of it fails the build. `boundary` already enforces
+  `axonn_web`.
 
 Rejected:
 - **Feature folders with no direction.** Today's shape: 17 mutually
@@ -192,7 +194,8 @@ while profiles, prompts and experiments are versioned rows.
 ### 4. Extract in place, then lift
 
 A unit moves to its own OTP app or Hex package only after its edges to the
-layer above are zero in the measured graph. Before that point, a separate
+layer above are zero in the measured graph, and its export list in
+`ops/contexts.exs` is what its new app exposes. Before that point, a separate
 package only moves the cycle across a `mix.exs` boundary.
 
 The framework is built by these changes, in order. Each one lands on the
