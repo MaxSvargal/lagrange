@@ -1,0 +1,8 @@
+# Every {pipeline, stage} ever declared (`agents/FR-395`). Append only: a stage
+# leaves its pipeline by a `retired_stage` declaration, never by a deleted line.
+build	planner
+build	coder
+build	verifier
+echo	shout
+echo	say
+echo	whisper
