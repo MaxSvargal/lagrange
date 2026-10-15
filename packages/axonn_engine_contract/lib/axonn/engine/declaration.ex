@@ -343,28 +343,41 @@ defmodule Axonn.Engine.Declaration do
   end
 
   gates do
-    gate(:plan_approval,
-      label: "Waiting for you to approve the plan",
-      description: """
+    gate :plan_approval do
+      label("Waiting for you to approve the plan")
+
+      description("""
       The run has said what it intends to do and will not start until the
       person agrees. The plan itself is on the pin above the transcript,
       which is what makes this answerable without
       scrolling.
-      """
-    )
+      """)
 
-    gate(:verification_override,
-      label: "Waiting for you to decide whether to go ahead anyway",
-      description: """
+      as(:buttons)
+      action(:approve, label: "Approve the plan", style: :primary)
+      action(:revise, label: "Plan again", inputs: [], effect: {:reruns, :origin})
+      action(:stop, label: "Stop", style: :danger, inputs: [], effect: :cancel)
+    end
+
+    gate :verification_override do
+      label("Waiting for you to decide whether to go ahead anyway")
+
+      description("""
       Verification said no and the person may overrule it. The
       wording avoids "override" because the decision is whether to proceed,
       and the person making it is not administering a system.
-      """
-    )
+      """)
 
-    gate(:paused,
-      label: "You stopped the run — waiting for what you want next",
-      description: """
+      as(:buttons)
+      action(:override, label: "Go ahead anyway", style: :primary)
+      action(:revise, label: "Try again", inputs: [], effect: {:reruns, :origin})
+      action(:stop, label: "Stop", style: :danger, inputs: [], effect: :cancel)
+    end
+
+    gate :paused do
+      label("You stopped the run — waiting for what you want next")
+
+      description("""
       The odd one out, and deliberately so: every other
       kind names a decision the pipeline asked for, and this one names nobody
       asking. A person pressed stop, so the run waits for whatever they say
@@ -373,18 +386,26 @@ defmodule Axonn.Engine.Declaration do
       ⚠️ Said in the past tense and about the person, not the system. "The
       run is paused" is the state; "you stopped the run" is the reason, and
       the reason is what tells a person the next move is theirs.
-      """
-    )
+      """)
 
-    gate(:budget_reached,
-      label: "You reached this run's spending limit — waiting for you to continue",
-      description: """
+      as(:buttons)
+      action(:resume, label: "Resume", style: :primary)
+      action(:stop, label: "Stop", style: :danger, inputs: [], effect: :cancel)
+    end
+
+    gate :budget_reached do
+      label("You reached this run's spending limit — waiting for you to continue")
+
+      description("""
       The run's next call did not fit what it had left to spend, or the
       harness stopped a call at its ceiling (`agents/FR-425`). Nothing failed:
       the stage keeps its session, and a lift raises the budget and resumes
       it. At an unpaid plan's hard limit only an upgrade or the renewal lifts
       it, and the card names both.
-      """
-    )
+      """)
+
+      as(:buttons)
+      action(:continue, label: "Continue", style: :primary)
+    end
   end
 end
