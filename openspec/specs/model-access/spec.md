@@ -1103,11 +1103,14 @@ home page. It is not a boot failure.
 ### Requirement: `model-access/FR-029` — a plan's caps are never exceeded
 
 Each plan SHALL have caps: the highest tier, the highest effort, and,
-optionally, a budget per stage. The resolver SHALL clamp the tier and effort
-of every launch to its run's plan caps, after every layer and the ladder have
-applied. A stage's budget SHALL be passed as its `--max-budget-usd`. A stage
-that reaches its budget SHALL end as a stage that reached its limit, not as a
-crash, and SHALL NOT be continued.
+optionally, a budget per stage and a budget per run. The resolver SHALL clamp
+the tier and effort of every launch to its run's plan caps, after every layer
+and the ladder have applied. A launch's spend ceiling SHALL be passed as its
+`--max-budget-usd`: the smaller of the stage's budget and the reservation the
+launch holds against its run's budget (`metering/FR-034`). A stage that
+reaches its ceiling SHALL park its run at the budget gate (`agents/FR-425`),
+keeping its session, and SHALL NOT be continued until the gate is lifted. It
+SHALL NOT end as a failed stage.
 
 Tiers are ordered `fast < balanced < reasoning`, and efforts by the catalog's
 order.
@@ -1117,6 +1120,12 @@ order.
 - **WHEN** a free tenant's coder repair reaches a rung asking for effort
   `max`, and the free cap is `high`
 - **THEN** that attempt launches at `high`
+
+#### Scenario: a stage at its ceiling parks, and continues after a lift {#model-access/FR-029/S2}
+
+- **WHEN** a stage's launch ends with `error_max_budget_usd`
+- **THEN** the run parks at the budget gate and the stage is not failed
+- **AND** after the gate is lifted, the stage's next launch resumes the same session with a new ceiling
 
 ### Requirement: `model-access/FR-024` — a launch names the model it runs on, and how hard it reasons
 

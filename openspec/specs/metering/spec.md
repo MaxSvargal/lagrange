@@ -125,19 +125,25 @@ never discarded.
 
 ### Requirement: `metering/FR-005` — an unenforced cap is an explicit absence
 
-Per-run consumption capping is **not provided**, and the platform MUST NOT carry
-a surface implying otherwise. The half-built gating subsystem (counters,
-admission checks that no write path ever consulted) SHALL be removed rather than
-left looking operational: a cap that is structurally unreachable misleads an operator
-into believing spend is bounded when it is not. If capping is wanted later, it arrives
-as its own change wired into the write path it gates, with a test proving a capped run
-is actually stopped.
+The one bound on spend SHALL be the run budget (`agents/FR-424`), enforced at
+dispatch by reserve and settle (`metering/FR-034`), with the tenant's hard
+limit (`metering/FR-036`) as the only refusal of a lift. The platform MUST NOT
+carry any other surface implying that spend is bounded. A gating counter or
+admission check that no write path consults SHALL NOT exist: a cap that is
+structurally unreachable misleads an operator into believing spend is bounded
+when it is not. A run that reaches its budget SHALL be shown to stop spending,
+by a test that drives calls past it.
 
 #### Scenario: no dormant gating surface remains {#metering/FR-005/S1}
 
 - **WHEN** the metering domain is inspected
 - **THEN** no gating counter resource or admission check exists without a write path
   that consults it
+
+#### Scenario: a run at its budget stops spending {#metering/FR-005/S2}
+
+- **WHEN** a run's calls are driven until its budget is reached
+- **THEN** no further call is launched until the gate is lifted, and the run's spend is at most its budget plus the overrun of the last call to finish
 
 ### Requirement: `metering/FR-003` — the funder is observed, never assumed
 
@@ -452,6 +458,83 @@ Why: the interrupt is how the platform ends the turn on the run's behalf, and th
 
 - **WHEN** a run has reached a terminal state and a turn attributed to it completes on its own
 - **THEN** no consumption record is written for it and one accounting gap names the run with the reason `terminal_run_attribution`
+
+### Requirement: `metering/FR-034` — reserve, then settle; calls in parallel cannot together pass a run's budget
+
+A run's reservation SHALL be taken in one atomic update of the run that
+succeeds only when the run's reserved amount, plus its settled spend, plus the
+new reservation, is at most its budget. Concurrent calls of one run SHALL be
+serialised by that update alone, with no lock held across a call. A
+reservation that does not fit SHALL be refused, and the refusal SHALL park the
+run (`agents/FR-425`).
+
+A reservation SHALL be settled when its call ends: the reserved amount is
+released and the call's actual cost is added to the run's spend. A
+reservation whose call never reports, because its stage's lease lapsed, SHALL
+be settled at its full amount when the lease is reclaimed. A lapsed call is
+counted as spent, never released for free.
+
+#### Scenario: parallel lanes cannot together pass the budget {#metering/FR-034/S1}
+- **WHEN** four lanes of one run each try to reserve 3 at the same moment against a remaining budget of 10
+- **THEN** exactly three reservations succeed and the fourth parks the run
+- **AND** the run's reserved amount never exceeds its budget
+
+#### Scenario: settling replaces the reservation with the actual {#metering/FR-034/S2}
+- **WHEN** a call reserved at 3 ends having cost 1.20
+- **THEN** the run's reserved amount falls by 3 and its spend rises by 1.20
+
+#### Scenario: a lapsed call is counted at its reservation {#metering/FR-034/S3}
+- **WHEN** a stage's lease lapses with a reservation of 3 unsettled, and the lease is reclaimed
+- **THEN** the run's spend rises by 3 and its reserved amount falls by 3
+
+### Requirement: `metering/FR-035` — a run's spend is computed in the database, and an unmeterable call counts at its estimate
+
+A run's spend SHALL be the larger of the spend its stages settled and the
+total of the consumption records naming the run, computed in the database. An
+accounting gap, or a consumption record marked unmeterable, for a call of the
+run SHALL count at that call's reservation, never at zero.
+
+#### Scenario: the ledger corrects a low settlement {#metering/FR-035/S1}
+- **WHEN** a run's stages settled 2.00 and its consumption records total 2.40
+- **THEN** the run's spend is 2.40
+
+#### Scenario: an unmeterable call is not free {#metering/FR-035/S2}
+- **WHEN** a call reserved at 3 is recorded as unmeterable
+- **THEN** it adds 3 to the run's spend
+
+### Requirement: `metering/FR-036` — a tenant's period standing decides the hard limit, and only a plan with no paid overage has one
+
+A tenant's standing for its current period SHALL be its credits used against
+the credits its plan includes, both read from metering's period totals. A
+tenant SHALL be at its hard limit when its plan bills no overage and its
+credits used reach its included credits. A plan that bills overage SHALL have
+no hard limit; its runs are bounded by their run budgets alone. A past-due
+tenant keeps its paid plan's terms (`billing/FR-006`).
+
+#### Scenario: a free tenant past its allowance is at its hard limit {#metering/FR-036/S1}
+- **WHEN** a free tenant has used 30 of its 30 included credits this period
+- **THEN** it is at its hard limit, and its standing names the renewal date
+
+#### Scenario: a paid tenant past its allowance is not {#metering/FR-036/S2}
+- **WHEN** a pro tenant has used more credits than its plan includes
+- **THEN** it is not at its hard limit
+
+### Requirement: `metering/FR-037` — a lift is a recorded spend authorisation
+
+Every lift of a `:budget_reached` gate SHALL be recorded as a spend
+authorisation naming the tenant, the run, who or what lifted it (person,
+operator, upgrade or renewal), the amount authorised, the reason when one was
+given, and when. A spend authorisation SHALL be append-only and SHALL outlive
+its tenant, as the consumption it authorises does. A tenant SHALL read only
+its own authorisations.
+
+#### Scenario: a person's lift is recorded {#metering/FR-037/S1}
+- **WHEN** a person continues a run that reached its budget of 5
+- **THEN** one spend authorisation records that person, that run and an amount of 5
+
+#### Scenario: authorisations outlive the tenant {#metering/FR-037/S2}
+- **WHEN** a tenant with recorded authorisations is offboarded
+- **THEN** its authorisations remain, de-identified as its consumption records are
 
 ## Declared contract
 
