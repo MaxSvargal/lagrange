@@ -628,9 +628,9 @@ the same explanation.
 
 The admin SHALL show the system map, drawn from the atlas (`agents/FR-278`):
 
-- the stages in order, with lanes, gates and optional stages;
+- the stages in order, with lanes and gates;
 - one node per role, listing its passes when it has more than one (the
-  briefer's `brief` and `settle`);
+  planner's `brief`, `settle` and `accept`);
 - the design lanes as the designer node, with their skills and tools;
 - each role's job in a few words ("product plan: what the person gets",
   "build plan: how to change the code"), from the role's declaration;
@@ -659,10 +659,10 @@ These views SHALL be read-only, and open to every operator.
 
 #### Scenario: the map follows the code {#admin-console/FR-025/S1}
 
-- **WHEN** the planner is switched off on the global layer (`agents/FR-272`,
-  `agents/FR-275`)
-- **THEN** the map shows the planner as an optional stage that is off, with
-  no change to the map's code
+- **WHEN** the pipeline declares the planner's `accept` pass after the
+  design selection
+- **THEN** the map shows the planner node with its three passes and the
+  `acceptance_answers` gate, with no change to the map's code
 
 #### Scenario: the inspector flags an unread output {#admin-console/FR-025/S2}
 
@@ -676,15 +676,16 @@ These views SHALL be read-only, and open to every operator.
 - **WHEN** an operator opens the map of a pipeline with no `designer` role
   stage (`agents/FR-268`)
 - **THEN** the designer node stands for the design lanes, with their skills,
-  and the briefer node lists its `brief` and `settle` passes
+  and the planner node lists its `brief`, `settle` and `accept` passes
 
 #### Scenario: one author per artifact {#admin-console/FR-025/S3}
 
 - **WHEN** an operator opens the map
-- **THEN** the product plan shows the briefer as its author, the engine as
+- **THEN** the product plan and the acceptance tests show the planner as their
+  author, the engine as
   the writer of its revisions by rule, and the build stages as proposers
-- **AND** the build steps show the planner as their author, or the coder
-  when the planner is switched off
+- **AND** the build steps and the scaffold recipe show the coder as their
+  author
 
 ### Requirement: `admin-console/FR-026` — a recorded stage shows what its model saw, layer by layer
 

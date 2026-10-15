@@ -1471,6 +1471,28 @@ Why: a halted turn ended by killing the port leaves an `:unmeterable` row for wo
 - **WHEN** a caller halts an invocation and the child writes further events before it ends
 - **THEN** the caller's callback is not called for any event after the one it halted on
 
+### Requirement: `model-access/FR-042` — model access names no product module
+
+Model access SHALL NOT reference a module of a product or the shell
+(`Axonn.Build`, `Axonn.Design`, `Axonn.Studio`, `Axonn.Release`). It is a
+framework service every product uses to reach a model; a product reaches it
+by naming it, and model access reaches a product only through a value passed
+into it. Work that serves one product, such as placing a generated picture
+on a design's canvas element, belongs to that product. A string helper with
+no product meaning belongs below both.
+
+The rule is measured on the source the way `platform/FR-001` measures it,
+and it holds for every framework node, not model access alone. The build
+SHALL fail when a framework node gains a reference to a product or shell
+node, naming the edge and its count. Regenerating the domain-graph baseline
+SHALL NOT admit one, because a test names those edges as absent
+independently of the baseline.
+
+#### Scenario: no framework node references a product node {#model-access/FR-042/S1}
+- **WHEN** the domain reference graph of `apps/axonn/lib/axonn` is measured
+- **THEN** no node in L2 has an outbound reference to a node in L3
+- **AND** a reference added from any of them fails the build with the edge named, even after the baseline is regenerated
+
 ## Where the reasoning lives
 
 | Question | Read |
