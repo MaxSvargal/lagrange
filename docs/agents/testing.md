@@ -15,13 +15,29 @@ Everything below was written down because it was paid for once.
 | iterating on one module | `mix test path/to/thing_test.exs` | 4.37s in `apps/axonn` on a reused server, MEASURED 2026-09-26 |
 | iterating inside one app | `mix test --exclude machine_global:true` from that app | 109.0s / 2192 tests in `apps/axonn`, MEASURED 2026-09-03 |
 | about to commit | `mix precommit` | 2.07s on a clean tree, 10.07s before its diff-scoped steps skipped, MEASURED 2026-09-26 |
-| about to push to `main` | `mix prepush` | the steps and lanes are in `mix.exs` ([`gates.md`](gates.md) says why). 1678s for the gate, MEASURED 2026-09-26 at load average 8.6, with `machine_global` setting the wall clock |
+| checking what a diff can break | `mix test.affected --since main` | the test files whose closure holds a changed file, in `prepush`'s lanes; `--dry-run --explain` prints them and why |
+| about to push to `main` | `mix prepush` | the steps and lanes are in `mix.exs` ([`gates.md`](gates.md) says why); its suite step is `mix test.affected`, the files with no recorded pass. The whole tree took 1678s, MEASURED 2026-09-26 at load average 8.6 |
+| after changing `ops/ports.exs` or `Ops.TestClosure` | `mix test.lanes --full` | every suite; records passes and fails on a closure miss |
 | touching the sandbox or generation | `mix test --only machine_global:true` | ~250s, needs Docker |
 
 Do not run all tests while you iterate: the suite is too long. Run only your
 own, and let the git hooks run the rest at the end of the work. Before a
-commit, run `mix test --exclude machine_global:true` in the app you changed
-(about 2 minutes for `apps/axonn`, 3 for `apps/axonn_web`).
+commit, `mix test.affected --since main` runs what your diff can reach.
+
+**A test file runs when what it loads changed** (`testing/FR-001` to
+`FR-004`). `Ops.TestClosure` gives each test file a closure: the test, every
+file defining a module it names, transitively, and `mix.lock`, `config/`, the
+migrations and the test helpers. A port in `ops/ports.exs` is crossed only to
+the implementation `config/test.exs` names. A pass is recorded under the hash
+of the closure's contents in `$(git rev-parse --git-common-dir)/axonn-test-passes`,
+shared by every worktree; a file whose key has a pass does not rerun. A
+failure, a whole-file skip and any file tagged `machine_global` are never
+recorded; `machine_global` files run when their closure changed since the
+upstream base. A module named only at run time (a string, a computed
+`apply/3`) is outside the closure: `mix test.lanes --full` reports a file
+that fails under a key that had passed, and the fix is to name the module
+where the parse sees it. `mix test.affected --prune` drops keys older than
+30 days.
 
 `.githooks/pre-push` runs `prepush` **only for a push whose destination is
 `refs/heads/main`** (or `master`); every other destination gets
