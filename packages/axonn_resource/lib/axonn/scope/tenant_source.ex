@@ -1,0 +1,15 @@
+defmodule Axonn.Scope.TenantSource do
+  @moduledoc """
+  Where `Axonn.Scope` reads a tenant from (`platform/FR-004`), named by
+  `config :axonn_resource, :tenant_source`. A tenant is any struct with an
+  `id` and an `Ash.ToTenant` implementation.
+  """
+
+  @type state :: :active | :provisioning | :suspended | :offboarding
+
+  @doc "The tenant with this id, read fresh."
+  @callback fetch(id :: String.t()) :: {:ok, struct()} | :error
+
+  @doc "The tenant's lifecycle state; only `:active` gets a scope."
+  @callback state(tenant :: struct()) :: state()
+end

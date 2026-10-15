@@ -470,16 +470,6 @@
   ],
   "Release" => [layer: :l3, exports: [Axonn.Release, Axonn.Release.Database]],
   "Repo" => [layer: :l1, exports: [Axonn.Repo, Axonn.Repo.PoolSize]],
-  "Resource" => [
-    layer: :l1,
-    exports: [
-      Axonn.Resource,
-      Axonn.Resource.Changes.RequireState,
-      Axonn.Resource.Info,
-      Axonn.Resource.OperatorAccess,
-      Axonn.Resource.PlatformRepo
-    ]
-  ],
   "Routing" => [
     layer: :l1,
     exports: [
@@ -498,10 +488,6 @@
       Axonn.Routing.Verify,
       Axonn.Routing.Workers.EmailDomainVerificationWorker
     ]
-  ],
-  "Scope" => [
-    layer: :l1,
-    exports: [Axonn.Scope, Axonn.Scope.Checks, Axonn.Scope.Checks.OwnsParent]
   ],
   "Storage" => [
     layer: :l1,
