@@ -207,6 +207,19 @@ enforced by `pawl run`, not by this file.
   `@tag criterion: "..."` so coverage is computable and repeat failures are
   fingerprintable.
 - Migrations: `mix ash.codegen <descriptive_lower_snake_case>`.
+- Packages under `packages/` name their modules by who loads them:
+  - A package only Axonn's own apps load puts its modules under
+    `Axonn.*`: `axonn_engine` (`Axonn.Engine.*`, `Axonn.Tracing`),
+    `axonn_resource` (`Axonn.Resource.*`, `Axonn.Scope`), and the
+    platform package.
+  - A package a generated application loads takes its own root, named
+    after the package: `axonn_kit` (`AxonnKit`), `axonn_ai` (`AxonnAi`),
+    `axonn_payments` (`AxonnPayments`). Its module names are written into
+    every generated app's source and vendored copies, so renaming one
+    breaks hosted apps on their next update. Treat them as public API.
+  - The framework is one package, `axonn_engine`, holding the pipeline DSL,
+    the behaviours a product implements and the runtime
+    (`move-the-engine-into-a-package`).
 
 ## Elixir conventions
 
