@@ -236,6 +236,17 @@
       Axonn.Design.Workers.PlanningWorker
     ]
   ],
+  "Effects" => [
+    layer: :l1,
+    rank: 0,
+    exports: [
+      Axonn.Effects,
+      Axonn.Effects.Outbox,
+      Axonn.Effects.Run,
+      Axonn.Effects.Workers.PruneRuns,
+      Axonn.Effects.Workers.RunEffect
+    ]
+  ],
   "Engine" => [
     layer: :l2,
     exports: [

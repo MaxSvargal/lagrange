@@ -1,0 +1,76 @@
+defmodule Mix.Tasks.Effects.Check do
+  @shortdoc "Reports external calls and after-commit enqueues made from a resource change"
+
+  @moduledoc """
+  Runs `Axonn.Resource.Effects.Check` over every `apps/*/lib` (`platform/FR-023`).
+  Fails on a finding the allowance in `ops/baselines/effects_check.tsv` does
+  not hold, and on an allowance line no finding matches, so the allowance
+  only shrinks.
+
+      mix effects.check
+  """
+  use Mix.Task
+
+  alias Axonn.Resource.Effects.Check
+
+  @allowance "ops/baselines/effects_check.tsv"
+
+  @impl Mix.Task
+  def run(_argv) do
+    Mix.Task.run("loadconfig")
+    root = root()
+
+    findings =
+      root
+      |> Path.join("apps/*/lib")
+      |> Path.wildcard()
+      |> Enum.sort()
+      |> Enum.flat_map(fn lib ->
+        lib
+        |> Check.scan()
+        |> Enum.map(&%{&1 | file: Path.relative_to(Path.join(lib, &1.file), root)})
+      end)
+
+    allowed = allowance(Path.join(root, @allowance))
+    found = MapSet.new(findings, &{&1.file, &1.call})
+    new = Enum.reject(findings, &MapSet.member?(allowed, {&1.file, &1.call}))
+    stale = allowed |> MapSet.difference(found) |> Enum.sort()
+
+    Enum.each(new, fn finding ->
+      Mix.shell().error("#{finding.file}:#{finding.line}: #{finding.kind}: #{finding.call}")
+    end)
+
+    Enum.each(stale, fn {file, call} ->
+      Mix.shell().error("#{@allowance}: no longer found, drop the line: #{file}\t#{call}")
+    end)
+
+    if new == [] and stale == [] do
+      Mix.shell().info("effects.check: #{length(findings)} allowed finding(s), none new")
+    else
+      Mix.raise(
+        "effects.check: #{length(new)} new finding(s), #{length(stale)} stale allowance line(s)"
+      )
+    end
+  end
+
+  defp root do
+    case Mix.Project.config()[:build_path] do
+      nil -> File.cwd!()
+      build -> build |> Path.expand() |> Path.dirname()
+    end
+  end
+
+  defp allowance(path) do
+    case File.read(path) do
+      {:ok, text} ->
+        for line <- String.split(text, "\n", trim: true),
+            not String.starts_with?(line, "#"),
+            [file, call | _reason] = String.split(line, "\t"),
+            into: MapSet.new(),
+            do: {file, call}
+
+      {:error, :enoent} ->
+        MapSet.new()
+    end
+  end
+end
