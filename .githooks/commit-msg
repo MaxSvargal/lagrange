@@ -72,6 +72,12 @@ if [ -n "$over" ]; then
   printf '%s\n' "$over" | sed 's/^/                /' >&2
 fi
 
+# A raised ceiling or baseline row carries a reason a check reads (verification/FR-042).
+if ! git diff --cached --quiet -- '*.ceiling' 'ops/baselines/*.tsv'; then
+  root=$(git rev-parse --show-toplevel)
+  elixir "$root/ops/scripts/ratchet_raises.exs" "$MSG_FILE" || fail=1
+fi
+
 if [ "$fail" -ne 0 ]; then
   printf '\n  the message is at %s\n' "$MSG_FILE" >&2
   printf '  conventions: docs/commit-conventions.md\n' >&2
