@@ -22,6 +22,8 @@ defmodule Axonn.Umbrella.MixProject do
         prepush: :test,
         "test.lanes": :test,
         "test.affected": :test,
+        "test.contracts": :test,
+        "test.tiers": :test,
         verify: :test,
         "openspec.check": :test,
         "axonn.test.db": :test,
@@ -158,15 +160,22 @@ defmodule Axonn.Umbrella.MixProject do
         # Medium confidence or above; reviewed false positives live in .sobelow-skips.
         "cmd --app axonn mix sobelow --skip --exit medium",
         # The test files with no recorded pass, in the lanes below (`testing/FR-003`).
-        &test_affected/1
+        &test_affected/1,
+        # The graders of every open change; promotion at archive is unchanged.
+        &test_contracts/1,
+        # The tiers no default run includes, with their real dependencies.
+        &test_tiers/1
       ],
       # Every suite in lanes at once, the first three in partitions: apps/axonn less
       # :machine_global, :machine_global, apps/axonn_web with the browser tier required and
-      # :a11y and :soak on, apps/axonn_admin, and packages/axonn_kit on the umbrella's deps.
+      # :a11y and :soak on, then every other app and package with a test suite.
       # `--full` records passes and fails on a closure miss (`testing/FR-004`).
       "test.lanes": ["compile", &test_lanes/1],
       # The tests whose closure changed, in the same lanes (`testing/FR-002`).
       "test.affected": [&test_affected/1],
+      # Open changes' contract graders, all or the named change ids.
+      "test.contracts": [&test_contracts/1],
+      "test.tiers": [&test_tiers/1],
       # On demand only, never a gate step (`verification/FR-020`).
       mutate: [&mutate/1],
       # T0, the agent loop's gate 30.
@@ -218,6 +227,83 @@ defmodule Axonn.Umbrella.MixProject do
     end
   end
 
+  defp test_contracts(changes) do
+    case contract_lanes(changes) do
+      [] ->
+        Mix.shell().info("contracts: no open change has a grader")
+
+      lanes ->
+        Mix.Task.run("compile")
+        test_side_by_side(lanes, nil)
+    end
+  end
+
+  # A lane per app the graders' `contract.yaml` scenarios name, `axonn` for a grader
+  # no scenario names. `changes` narrows the run to those change ids.
+  defp contract_lanes(changes) do
+    env = lane_env()
+    apps = contract_apps()
+
+    "openspec/changes/*/contract/**/*_test.exs"
+    |> Path.wildcard()
+    |> Enum.filter(fn path ->
+      changes == [] or Enum.at(Path.split(path), 2) in changes
+    end)
+    |> Enum.group_by(&Map.get(apps, &1, "axonn"))
+    |> Enum.sort()
+    |> Enum.map(fn {app, files} ->
+      dir = "apps/" <> app
+      app_env = if app == "axonn_web", do: web_env(env), else: env
+      {"contracts-" <> app, dir, Enum.map(files, &("../../" <> &1)), app_env}
+    end)
+  end
+
+  defp contract_apps do
+    for yaml <- Path.wildcard("openspec/changes/*/contract.yaml"),
+        scenario <- yaml |> File.read!() |> String.split(~r/^\s*- /m),
+        [_, test] <- [Regex.run(~r/^\s*test:\s*(\S+)/m, scenario)],
+        [_, app] <- [Regex.run(~r/^\s*app:\s*(\w+)/m, scenario)],
+        into: %{},
+        do: {Path.join(Path.dirname(yaml), test), app}
+  end
+
+  defp test_tiers(_args) do
+    unless linux_host?() do
+      Mix.shell().info(
+        "linux_bind_mount: not run, this host is not Linux and its Docker VM remaps uids across a bind mount"
+      )
+    end
+
+    Mix.Task.run("compile")
+    test_side_by_side(tier_lanes(), nil)
+  end
+
+  # The tiers no default run includes (`docs/agents/testing.md`, "Tiers"), each with
+  # the switch that turns it on; :integration_caddy runs in its compose harness.
+  defp tier_lanes do
+    env = lane_env()
+    cli = {"AXONN_INTEGRATION_CLI", "1"}
+
+    [
+      {"tier-integration_cli", "apps/axonn", ["--only", "integration_cli"], [cli | env]},
+      {"tier-integration_cli-web", "apps/axonn_web", ["--only", "integration_cli"],
+       [cli | web_env(env)]},
+      {"tier-integration_reference", "apps/axonn", ["--only", "integration_reference"],
+       [{"AXONN_INTEGRATION_REFERENCE", "1"} | env]},
+      {"tier-stripe_live", "apps/axonn", ["--only", "stripe_live"],
+       [{"AXONN_INTEGRATION_STRIPE", "1"} | env]},
+      {"tier-integration_caddy", ".", {:script, "docker/run-routing-tests.sh"}, []}
+    ] ++
+      if linux_host?(),
+        do: [
+          {"tier-linux_bind_mount", "apps/axonn", ["--only", "linux_bind_mount"],
+           [{"AXONN_MACHINE_GLOBAL", "1"} | env]}
+        ],
+        else: []
+  end
+
+  defp linux_host?, do: :os.type() == {:unix, :linux}
+
   defp test_closure do
     Code.require_file("ops/lib/test_closure/affected.ex")
     Ops.TestClosure.Affected
@@ -254,7 +340,14 @@ defmodule Axonn.Umbrella.MixProject do
         # Libraries name scratch files with per-VM counters, which collide across lanes.
         tmp = Path.join(dir, "t#{index}")
         File.mkdir_p!(tmp)
-        Mix.shell().info("  #{name}: mix test #{Enum.join(lane_args, " ")} in #{app_dir}, #{log}")
+
+        command =
+          case lane_args do
+            {:script, script} -> [script]
+            args -> ["mix", "test" | args ++ compiled(app_dir)]
+          end
+
+        Mix.shell().info("  #{name}: #{Enum.join(command, " ")} in #{app_dir}, #{log}")
 
         task =
           Task.async(fn ->
@@ -269,7 +362,7 @@ defmodule Axonn.Umbrella.MixProject do
             {_out, status} =
               System.cmd(
                 "/bin/sh",
-                ["-c", ~S(exec mix test "$@" >"$0" 2>&1), log | lane_args ++ compiled(app_dir)],
+                ["-c", ~S(exec "$@" >"$0" 2>&1), log | command],
                 cd: app_dir,
                 env: [{"TMPDIR", tmp <> "/"} | env]
               )
@@ -341,27 +434,47 @@ defmodule Axonn.Umbrella.MixProject do
   defp compiled("apps/" <> _app), do: ["--no-compile"]
   defp compiled(_own_build), do: []
 
-  # `{name, app_dir, args, env}`. A full run never reuses the per-worktree database.
-  # The two `apps/axonn` lanes and the `apps/axonn_web` lane each split into
-  # `AXONN_TEST_PARTITIONS` partitions (`partitioned/2`). `AXONN_MACHINE_GLOBAL` keeps
-  # :machine_global in a partition of its own lane. The web lanes carry the whole browser
-  # tier, a missing driver a failure, and :a11y and :soak on. The admin lane needs no
-  # browser; the customer endpoints it starts hash their ports apart (`config/test.exs`).
-  # Args given to `prepush` replace every lane's args, and a lane left identical to an
-  # earlier one is dropped.
+  # `{name, app_dir, args, env}`, one per app or package with a `test/test_helper.exs`.
+  # A full run never reuses the per-worktree database. The two `apps/axonn` lanes and
+  # the `apps/axonn_web` lane each split into `AXONN_TEST_PARTITIONS` partitions
+  # (`partitioned/2`). `AXONN_MACHINE_GLOBAL` keeps :machine_global in a partition of
+  # its own lane. The web lanes carry the whole browser tier, a missing driver a
+  # failure, and :a11y and :soak on. The admin lane needs no browser; the customer
+  # endpoints it starts hash their ports apart (`config/test.exs`). A package builds in
+  # its own `_build` on the umbrella's deps. Args given to `prepush` replace every
+  # lane's args, and a lane left identical to an earlier one is dropped.
   defp base_lanes do
-    env = [{"MIX_ENV", "test"}, {"AXONN_TEST_FRESH_DB", "1"}]
-    web_env = env ++ [{"AXONN_REQUIRE_BROWSER", "1"}, {"AXONN_A11Y", "1"}, {"AXONN_SOAK", "1"}]
-    machine_global_env = [{"AXONN_MACHINE_GLOBAL", "1"} | env]
+    env = lane_env()
 
-    [
-      {"axonn", "apps/axonn", ["--exclude", "machine_global:true"], env},
-      {"axonn-machine-global", "apps/axonn", ["--only", "machine_global:true"],
-       machine_global_env},
-      {"axonn_web", "apps/axonn_web", [], web_env},
-      {"axonn_admin", "apps/axonn_admin", [], env},
-      {"axonn_kit", "packages/axonn_kit", [], [{"MIX_DEPS_PATH", Path.expand("deps")} | env]}
-    ]
+    Enum.flat_map(test_dirs(), fn
+      "apps/axonn" = dir ->
+        [
+          {"axonn", dir, ["--exclude", "machine_global:true"], env},
+          {"axonn-machine-global", dir, ["--only", "machine_global:true"],
+           [{"AXONN_MACHINE_GLOBAL", "1"} | env]}
+        ]
+
+      "apps/axonn_web" = dir ->
+        [{"axonn_web", dir, [], web_env(env)}]
+
+      "apps/" <> name = dir ->
+        [{name, dir, [], env}]
+
+      "packages/" <> name = dir ->
+        [{name, dir, [], [{"MIX_DEPS_PATH", Path.expand("deps")} | env]}]
+    end)
+  end
+
+  defp lane_env, do: [{"MIX_ENV", "test"}, {"AXONN_TEST_FRESH_DB", "1"}]
+
+  defp web_env(env),
+    do: env ++ [{"AXONN_REQUIRE_BROWSER", "1"}, {"AXONN_A11Y", "1"}, {"AXONN_SOAK", "1"}]
+
+  defp test_dirs do
+    "{apps,packages}/*/test/test_helper.exs"
+    |> Path.wildcard()
+    |> Enum.map(&(&1 |> Path.dirname() |> Path.dirname()))
+    |> Enum.sort()
   end
 
   # The selected files of each lane's app, split across as many lanes as its partitions,
@@ -369,8 +482,17 @@ defmodule Axonn.Umbrella.MixProject do
   # :machine_global lane takes only the files tagged so.
   defp affected_lanes(selection) do
     partitions = test_partitions()
+    lanes = base_lanes()
+    dirs = lanes |> Enum.map(&elem(&1, 1)) |> Enum.uniq()
 
-    Enum.flat_map(base_lanes(), fn {name, app_dir, args, env} ->
+    case Enum.reject(selection.tests, fn test ->
+           Enum.any?(dirs, &String.starts_with?(test, &1 <> "/"))
+         end) do
+      [] -> :ok
+      orphans -> Mix.raise("no lane runs these selected files:\n  " <> Enum.join(orphans, "\n  "))
+    end
+
+    Enum.flat_map(lanes, fn {name, app_dir, args, env} ->
       files =
         for test <- selection.tests,
             String.starts_with?(test, app_dir <> "/"),

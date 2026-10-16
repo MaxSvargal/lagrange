@@ -10,6 +10,7 @@ defmodule AxonnPayments.MixProject do
       elixir: "~> 1.17",
       start_permanent: false,
       deps: deps(),
+      lockfile: lockfile(),
       description:
         "Orders and subscription charges paid through Stripe or YooKassa: a payment " <>
           "counts only once the payment fetched from its provider confirms it.",
@@ -23,6 +24,11 @@ defmodule AxonnPayments.MixProject do
   end
 
   def application, do: [extra_applications: [:logger, :crypto]]
+
+  defp lockfile do
+    umbrella = Path.expand("../../mix.lock", __DIR__)
+    if File.regular?(umbrella), do: umbrella, else: "mix.lock"
+  end
 
   defp deps do
     [
