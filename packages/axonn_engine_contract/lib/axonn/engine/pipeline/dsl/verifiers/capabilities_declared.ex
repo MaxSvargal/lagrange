@@ -1,12 +1,15 @@
 defmodule Axonn.Engine.Pipeline.Dsl.Verifiers.CapabilitiesDeclared do
   @moduledoc """
   A role's `escalates_to` names a declared stage and its `prompt_sections`
-  are sections the engine renders (`agents/FR-428`). Whether a stage's
-  `ladder` is configured is the engine's to check, against its own
-  configuration.
+  are sections the engine renders (`agents/FR-428`); a model option is
+  declared in `model`'s `role_options`, never on the role (`agents/FR-461`).
+  Whether a stage's `ladder` is configured is the engine's to check, against
+  its own configuration.
   """
   use Spark.Dsl.Verifier
 
+  alias Axonn.Engine.Executors.Model.RoleOptions
+  alias Axonn.Engine.Flow.Step
   alias Axonn.Engine.Pipeline.Dsl.Role
   alias Axonn.Engine.Pipeline.Dsl.StageEntity
   alias Axonn.Engine.Pipeline.Dsl.Verifiers.Support
@@ -26,16 +29,34 @@ defmodule Axonn.Engine.Pipeline.Dsl.Verifiers.CapabilitiesDeclared do
   def errors(dsl, _mode) do
     stages = for %StageEntity{} = stage <- Verifier.get_entities(dsl, [:pipeline]), do: stage
     roles = for %Role{retired?: false} = role <- Verifier.get_entities(dsl, [:roles]), do: role
+    options = for %RoleOptions{} = options <- Verifier.get_entities(dsl, [:model]), do: options
     steps = MapSet.new(stages, &{&1.role, &1.pass})
     staged = MapSet.new(stages, & &1.role)
 
-    for role <- roles, message <- refusals(role, staged, steps) do
-      Support.error(dsl, [:roles, :role, role.name], "role #{inspect(role.name)}: #{message}")
-    end
+    moved =
+      for role <- roles, option <- Step.model_options(), Map.get(role, option) != nil do
+        Support.error(
+          dsl,
+          [:roles, :role, role.name],
+          "role #{inspect(role.name)}: #{option} is an option of the model executor; " <>
+            "declare it in `model do role_options #{inspect(role.name)}, #{option}: ... end`"
+        )
+      end
+
+    declared =
+      for options <- options, message <- refusals(options, staged, steps) do
+        Support.error(
+          dsl,
+          [:model, :role_options, options.role],
+          "role #{inspect(options.role)}: #{message}"
+        )
+      end
+
+    moved ++ declared
   end
 
-  defp refusals(role, staged, steps) do
-    escalation(role.escalates_to, staged, steps) ++ sections(role.prompt_sections)
+  defp refusals(options, staged, steps) do
+    escalation(options.escalates_to, staged, steps) ++ sections(options.prompt_sections)
   end
 
   defp escalation(nil, _staged, _steps), do: []

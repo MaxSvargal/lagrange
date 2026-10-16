@@ -1,7 +1,7 @@
 defmodule Axonn.Engine.Executors.Model.Dsl do
   @moduledoc """
   The model executor's `model` section (`agents/FR-461`): `role_options`
-  per role. A role's own model options move here at build time.
+  per role, the one place a role's model options are declared.
   """
 
   alias Axonn.Engine.Executors.Model.RoleOptions
@@ -32,7 +32,5 @@ defmodule Axonn.Engine.Executors.Model.Dsl do
     entities: [@role_options]
   }
 
-  use Spark.Dsl.Extension,
-    sections: [@model],
-    transformers: [Axonn.Engine.Executors.Model.Transformers.MoveModelOptions]
+  use Spark.Dsl.Extension, sections: [@model]
 end

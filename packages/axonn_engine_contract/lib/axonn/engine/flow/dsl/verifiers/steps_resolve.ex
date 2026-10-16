@@ -67,7 +67,17 @@ defmodule Axonn.Engine.Flow.Dsl.Verifiers.StepsResolve do
     model(dsl, step) ++ pure(dsl, step) ++ executor(dsl, step, known)
   end
 
-  defp model(dsl, %Step{executor: executor} = step) when executor != :model do
+  defp model(dsl, %Step{executor: executor} = step) when executor in [nil, :model] do
+    for option <- Step.model_options(), Map.get(step, option) != nil do
+      error(
+        dsl,
+        step,
+        "#{option} is an option of the model executor; declare it in `model`'s `role_options`"
+      )
+    end
+  end
+
+  defp model(dsl, %Step{executor: executor} = step) do
     for option <- Step.model_options(), Map.get(step, option) != nil do
       error(
         dsl,
@@ -76,8 +86,6 @@ defmodule Axonn.Engine.Flow.Dsl.Verifiers.StepsResolve do
       )
     end
   end
-
-  defp model(_dsl, _step), do: []
 
   defp pure(dsl, %Step{kind: :step, pure: true, compensate: module} = step)
        when not is_nil(module),
@@ -96,7 +104,13 @@ defmodule Axonn.Engine.Flow.Dsl.Verifiers.StepsResolve do
         []
 
       :no ->
-        [error(dsl, step, "#{inspect(resource)} does not exist, so it has no action #{inspect(action)}")]
+        [
+          error(
+            dsl,
+            step,
+            "#{inspect(resource)} does not exist, so it has no action #{inspect(action)}"
+          )
+        ]
     end
   end
 
