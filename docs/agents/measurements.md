@@ -69,8 +69,16 @@ MEASURED 2026-10-16, by requiring every `*_test.exs` under `apps/*/test` and `pa
 | When | Files | Lines | Tests |
 |---|---|---|---|
 | Before, 2026-10-16 | 51 | 7,943 | 320 |
+| Before, on the pilot's base, 2026-10-16 | 50 | 7,882 | 321 |
+| After, hand-made tests only | 50 | 7,560 | 306 |
+| After, companions only (10 in `routing/`, 3 in `studio/`) | 13 | 855 | 43 examples, 2 properties |
+| After, both | 63 | 8,415 | 351 |
 
-Counted over `apps/axonn/test/axonn/routing/*.exs`: lines by `cat ... | wc -l`, tests as `test` and `property` definitions. The after row follows the domain-verification pilot.
+Counted over `apps/axonn/test/axonn/routing/*.exs`: lines by `cat ... | wc -l`, tests as `test` and `property` definitions. The pilot's base had moved since the first row: one routing file was gone, so it is re-measured the same way. The after rows add the `VerifyDomain` step companions in `apps/axonn/test/axonn/studio/verify_domain_*_examples.exs`, and count each `example` as one test.
+
+The pilot removed 15 hand-made tests and 322 lines, and added 855 lines of companions. The companions cover all ten `DomainRegistration` actions and the three `VerifyDomain` steps. The deleted tests covered four actions and the DNS proof. Measured this way, the suite grew by 533 lines. An example takes about 20 lines, most of them `given` rows. Every example pins each attribute it reads, because the seed generator fills the rest at random.
+
+Hand-made test lines per context are `ops/baselines/hand_made_test_lines.tsv`, written by `Axonn.Examples.HandMade.write!/1`. `test/axonn/verification/hand_made_lines_test.exs` prints each context that grew past it, and fails nothing until M7.
 
 ## From [`conventions.md`](conventions.md)
 
