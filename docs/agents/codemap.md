@@ -75,6 +75,7 @@ diff scoping for `precommit`). Test infrastructure tasks are in `test/mix_tasks/
 | `components/studio/` | Function components and pure presenters for those regions. They never reference `AxonnWeb.Live.*`, and `boundary` enforces that |
 | `components/ui/` | The vendored UI kit (`action_button`, `dialog`, …) |
 | `components/core_components.ex`, `layouts/` | Phoenix base components and layouts |
+| `api/` | The v1 HTTP API at `/api/v1` (`api`): AshJsonApi routes and the OpenAPI document (`router.ex`, `open_api.ex`, `actions.ex`), the bearer token, request bound and `Idempotency-Key` plugs (`bearer.ex`, `rate_limit.ex`, `idempotency.ex`), JSON:API errors (`errors.ex`, `refusal.ex`, `body_parser.ex`), the run event stream and gate answers (`run_events_controller.ex`, `gate_answer_controller.ex`). The committed v1 baseline is `priv/api/v1/open_api.json` |
 | `live/home_live.ex` | The front door and sign-in |
 | `interaction.ex` | Every studio interaction and its responsiveness tier |
 | `assets/` | JS. Hooks are colocated with their components |
