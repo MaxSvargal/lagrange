@@ -61,7 +61,7 @@ Hosting	Metering	1
 Hosting	Operators	1
 Hosting	Repo	13
 Hosting	Routing	15
-Hosting	Storage	13
+Hosting	Storage	16
 Hosting	Tenancy	4
 Metering	Repo	1
 Metering	Tenancy	2
@@ -99,7 +99,7 @@ Studio	Billing	3
 Studio	Build	11
 Studio	Design	81
 Studio	Engine	85
-Studio	Hosting	42
+Studio	Hosting	43
 Studio	Metering	4
 Studio	ModelAccess	2
 Studio	Operators	1
