@@ -17,6 +17,7 @@ defmodule Axonn.Verification.Runtime do
   @type check :: :ensures | :invariant | :requires
 
   @doc "The telemetry event a recorded violation emits."
+  @spec event() :: [atom()]
   def event, do: @event
 
   @doc "The configured mode, read at call time."

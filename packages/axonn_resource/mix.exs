@@ -14,7 +14,12 @@ defmodule AxonnResource.MixProject do
       lockfile: lockfile(),
       description:
         "The Ash resource kernel: tenant isolation, state guards, operator access and the tenant scope.",
-      package: [licenses: ["MIT"], links: %{}, files: ~w(lib mix.exs)]
+      package: [
+        licenses: ["MIT"],
+        links: %{},
+        files: ~w(lib mix.exs README.md usage-rules.md usage-rules LICENSE)
+      ],
+      docs: docs()
     ]
   end
 
@@ -29,6 +34,54 @@ defmodule AxonnResource.MixProject do
   end
 
   defp deps do
-    [{:ash, "~> 3.0"}, {:ash_postgres, "~> 2.0"}]
+    [
+      {:ash, "~> 3.0"},
+      {:ash_postgres, "~> 2.0"},
+      {:ex_doc, "~> 0.34", only: :dev, runtime: false, optional: true}
+    ]
+  end
+
+  defp docs do
+    [
+      main: "readme",
+      extras: ["README.md", "usage-rules.md" | Path.wildcard("usage-rules/*.md")],
+      groups_for_extras: ["Usage rules": ~r/usage-rules/],
+      groups_for_modules: [
+        "Tenant isolation": [
+          Axonn.Resource,
+          Axonn.Resource.Info,
+          Axonn.Resource.TenantIsolation,
+          Axonn.Resource.PlatformRepo,
+          Axonn.Resource.Changes.TenantFromParent
+        ],
+        Scope: [
+          Axonn.Scope,
+          Axonn.Scope.TenantSource,
+          Axonn.Scope.Checks,
+          Axonn.Scope.Checks.Granted,
+          Axonn.Scope.Checks.OwnsParent
+        ],
+        "State guards": [Axonn.Resource.Changes.RequireState],
+        "Operator access": [
+          Axonn.Resource.OperatorAccess,
+          Axonn.Resource.Changes.Audit,
+          Axonn.Resource.Checks.ActorIsOperator,
+          Axonn.Resource.Checks.RecentSecondFactor,
+          Axonn.Resource.Validations.HouseWorkOnly
+        ],
+        Verification: [
+          Axonn.Resource.Verification,
+          Axonn.Resource.Verification.Info,
+          Axonn.Resource.Verification.Ensure,
+          Axonn.Resource.Verification.Ensure.Change,
+          Axonn.Resource.Verification.Ensure.Preparation,
+          Axonn.Verification.Runtime,
+          Axonn.Verification.Recorder,
+          Axonn.Verification.Recorder.Noop,
+          Axonn.Verification.Violated
+        ],
+        "Compile-time checks": ~r/\.(Verifiers|Transformers)\./
+      ]
+    ]
   end
 end

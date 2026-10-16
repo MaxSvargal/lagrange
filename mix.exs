@@ -756,6 +756,11 @@ defmodule Axonn.Umbrella.MixProject do
             description:
               "Use this skill working with Phoenix Framework. Consult this when working with the web layer, controllers, views, liveviews etc.",
             usage_rules: [:phoenix, ~r/^phoenix_/]
+          ],
+          "axonn-framework": [
+            description:
+              "Use this skill building on the Axonn framework: pipelines and flows, checks, tools, seams, tenant-isolated Ash resources, the tenant scope, the generators and payments.",
+            usage_rules: [:axonn_engine_contract, :axonn_resource, :axonn_kit, :axonn_payments]
           ]
         ]
       ]

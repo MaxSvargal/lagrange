@@ -19,7 +19,11 @@ defmodule AxonnPayments.MixProject do
         links: %{},
         files: ~w(lib priv mix.exs README.md usage-rules.md LICENSE)
       ],
-      docs: [main: "readme", extras: ["README.md"]]
+      docs: [
+        main: "readme",
+        extras: ["README.md", "usage-rules.md"],
+        groups_for_modules: groups()
+      ]
     ]
   end
 
@@ -28,6 +32,23 @@ defmodule AxonnPayments.MixProject do
   defp lockfile do
     umbrella = Path.expand("../../mix.lock", __DIR__)
     if File.regular?(umbrella), do: umbrella, else: "mix.lock"
+  end
+
+  defp groups do
+    [
+      Payments: [
+        AxonnPayments,
+        AxonnPayments.Money,
+        AxonnPayments.Notification,
+        AxonnPayments.Webhook,
+        AxonnPayments.Key,
+        AxonnPayments.BodyReader,
+        AxonnPayments.RemoteIp
+      ],
+      Subscriptions: [AxonnPayments.Renewal, AxonnPayments.Period, AxonnPayments.Proration],
+      Providers: [AxonnPayments.Provider, AxonnPayments.Stripe, ~r/^AxonnPayments\.Providers\./],
+      Testing: [AxonnPayments.Fake, AxonnPayments.Clock]
+    ]
   end
 
   defp deps do

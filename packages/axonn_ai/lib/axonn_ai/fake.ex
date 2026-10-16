@@ -19,18 +19,21 @@ defmodule AxonnAi.Fake do
   @dimensions 1536
 
   @doc "Forgets the script and the requests."
+  @spec reset() :: :ok
   def reset do
     :ets.delete_all_objects(table())
     :ok
   end
 
   @doc "The replies the next chat requests get, in order."
+  @spec script([map()]) :: :ok
   def script(replies) when is_list(replies) do
     :ets.insert(table(), {:script, replies})
     :ok
   end
 
   @doc "The chat requests received, oldest first."
+  @spec requests() :: [map()]
   def requests do
     case :ets.lookup(table(), :requests) do
       [{:requests, requests}] -> Enum.reverse(requests)
@@ -39,6 +42,7 @@ defmodule AxonnAi.Fake do
   end
 
   @doc "The embedding `embed/1` gives `text`."
+  @spec embedding(String.t()) :: [float()]
   def embedding(text) do
     counts =
       text
@@ -54,7 +58,10 @@ defmodule AxonnAi.Fake do
 
   @doc false
   def child_spec(_opts) do
-    %{id: __MODULE__, start: {Agent, :start_link, [fn -> :ets.new(@table, [:named_table, :public, :set]) end]}}
+    %{
+      id: __MODULE__,
+      start: {Agent, :start_link, [fn -> :ets.new(@table, [:named_table, :public, :set]) end]}
+    }
   end
 
   @impl Plug
@@ -93,7 +100,11 @@ defmodule AxonnAi.Fake do
       reply
       |> Map.get(:tool_calls, [])
       |> Enum.with_index(fn call, index ->
-        %{"id" => "toolu_#{index}_#{System.unique_integer([:positive])}", "name" => call.name, "input" => call.input}
+        %{
+          "id" => "toolu_#{index}_#{System.unique_integer([:positive])}",
+          "name" => call.name,
+          "input" => call.input
+        }
       end)
 
     events =
@@ -110,11 +121,19 @@ defmodule AxonnAi.Fake do
 
     conn
     |> put_resp_content_type("text/event-stream")
-    |> send_resp(200, Enum.map_join(events, fn {name, data} -> "event: #{name}\ndata: #{Jason.encode!(data)}\n\n" end))
+    |> send_resp(
+      200,
+      Enum.map_join(events, fn {name, data} ->
+        "event: #{name}\ndata: #{Jason.encode!(data)}\n\n"
+      end)
+    )
   end
 
   defp embeddings(conn, %{"input" => inputs}) when is_list(inputs) do
-    body = %{"embeddings" => Enum.map(inputs, &embedding(to_string(&1))), "tokens" => length(inputs)}
+    body = %{
+      "embeddings" => Enum.map(inputs, &embedding(to_string(&1))),
+      "tokens" => length(inputs)
+    }
 
     conn
     |> put_resp_content_type("application/json")

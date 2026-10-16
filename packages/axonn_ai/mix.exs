@@ -17,9 +17,9 @@ defmodule AxonnAi.MixProject do
       package: [
         licenses: ["MIT"],
         links: %{},
-        files: ~w(lib priv mix.exs README.md LICENSE)
+        files: ~w(lib priv mix.exs README.md usage-rules.md LICENSE)
       ],
-      docs: [main: "readme", extras: ["README.md"]]
+      docs: [main: "readme", extras: ["README.md", "usage-rules.md"]]
     ]
   end
 

@@ -1,0 +1,84 @@
+# Flows
+
+A flow is a module that `use`s `Axonn.Engine.Flow` and declares a `flow`
+section. Each step's body is a module implementing
+`Axonn.Engine.Flow.Step`.
+
+```elixir
+defmodule MyApp.Fanout do
+  use Axonn.Engine.Flow
+
+  pipeline_name(:fanout)
+  conversation(false)
+  capacity(holds_tenant_slot?: false)
+
+  flow do
+    step(:items, run: MyApp.Steps.Items, pure: true)
+
+    map :each do
+      over({:items, "items"})
+      max_concurrency(2)
+      step(:double, run: MyApp.Steps.Double)
+    end
+
+    step(:sum, run: MyApp.Steps.Sum)
+  end
+end
+
+defmodule MyApp.Steps.Double do
+  @behaviour Axonn.Engine.Flow.Step
+
+  @impl true
+  def run(state, _context), do: {:ok, %{"value" => state["item"] * 2}}
+end
+```
+
+## Steps
+
+- `run(state, context)` answers `{:ok, map}`, `{:retry, reason}` or
+  `{:error, reason}`. Nothing else.
+- `state` has string keys: `"input"` is the run's input and each finished
+  step's result sits under its name (`state["items"]`). A map child reads
+  its item as `state["item"]`; the join reads the children's results as a
+  list under the map's name.
+- `context` is `Axonn.Engine.Flow.Context`: `run_id`, `step`, `attempt`,
+  `item`, `scope`, `now`, `started_at`. Read time from `context.now`, not
+  the system clock, so tests can move it.
+- A step retries up to `attempts` (default 3). `{:error, reason}` fails
+  for good and compensates the steps before it.
+- `next:` defaults to the following step; `next: :complete` ends the run.
+
+## Step options
+
+- `executor:` `:model`, `{:tool, name}` or `{:action, resource, action}`
+  for an Ash generic action run in the run's tenant.
+- `pure: true` runs in its chain's job, unrecorded until the chain ends.
+  A pure step has no `compensate`.
+- `compensate: Module` whose `compensate(result, context)` undoes the
+  step. It answers `:ok` or a step result.
+- `requires:` `(state, context)` before the body, `ensures:`
+  `(result, state)` after `{:ok, map}`, `invariant:` `(state, context)`
+  once the result is in the state. Each is `{module, function}` or a
+  remote capture and returns a boolean.
+- `outcomes:` the paths the step takes (`:ok`, `{:retry, r}`,
+  `{:error, r}`), each covered by an example, or `untested: "reason"`.
+
+## Other step kinds
+
+- `map name` with `over {step, key}` and `max_concurrency` (default 4):
+  one child per item, joined once.
+- `wait name` with `until: {m, f}` called as `(state, context)`, or
+  `on: {:signal, name} | {:timer, ms}`; `every` (ms, default 60 000),
+  `deadline` (ms) and `on_deadline: step`.
+- `branch name, when: [step: {m, f}], else: step`: the first arm that
+  holds wins.
+- `flow name, Module` starts a child run on this run's input;
+  `parent: :cancel` (default) or `:detach`.
+
+## Running
+
+The engine (`apps/axonn`) admits a run with
+`Axonn.Engine.Flow.Runner.start(flow, input, scope: scope)`. A flow's
+steps become its stages and roles; declare `roles` only to give them
+labels. A flow that declares no route gets one named after it, starting
+at its first step.

@@ -5,29 +5,49 @@ defmodule AxonnKit do
   """
 
   @doc "`:app` when pages are LiveViews, `:site` when a controller serves them."
+  @spec base(Igniter.t()) :: :app | :site
   def base(igniter) do
     if Igniter.exists?(igniter, Path.join(web_dir(igniter), "live.ex")), do: :app, else: :site
   end
 
+  @doc "The application's OTP name."
+  @spec app(Igniter.t()) :: atom()
   def app(igniter), do: Igniter.Project.Application.app_name(igniter)
 
+  @doc "The application's module prefix, `MyApp`."
+  @spec prefix(Igniter.t()) :: module()
   def prefix(igniter), do: Igniter.Project.Module.module_name_prefix(igniter)
 
+  @doc "The web module, `MyAppWeb`."
+  @spec web(Igniter.t()) :: module()
   def web(igniter), do: Module.concat([inspect(prefix(igniter)) <> "Web"])
 
+  @doc "The domain generated resources join, `MyApp.Content`."
+  @spec domain(Igniter.t()) :: module()
   def domain(igniter), do: Module.concat(prefix(igniter), Content)
 
+  @doc "The resource `name` in `domain/1`."
+  @spec resource(Igniter.t(), String.t() | atom()) :: module()
   def resource(igniter, name), do: Module.concat([domain(igniter), name])
 
+  @doc "The repo, `MyApp.Repo`."
+  @spec repo(Igniter.t()) :: module()
   def repo(igniter), do: Module.concat(prefix(igniter), Repo)
 
+  @doc "The web directory, `lib/my_app_web`."
+  @spec web_dir(Igniter.t()) :: String.t()
   def web_dir(igniter), do: "lib/#{app(igniter)}_web"
 
+  @doc "The router module, `MyAppWeb.Router`."
+  @spec router(Igniter.t()) :: module()
   def router(igniter), do: Module.concat(web(igniter), Router)
 
+  @doc "`web/1`, `domain/1` and `repo/1` in one map."
+  @spec names(Igniter.t()) :: %{web: module(), domain: module(), repo: module()}
   def names(igniter), do: %{web: web(igniter), domain: domain(igniter), repo: repo(igniter)}
 
   @doc "The `mix.exs` entry of an application that vendors the kit."
+  @spec dependency() :: String.t()
   def dependency,
     do: ~s({:axonn_kit, path: "vendor/axonn_kit", only: [:dev, :test], runtime: false})
 
@@ -38,6 +58,7 @@ defmodule AxonnKit do
   else that is not a lowercase letter followed by lowercase letters, digits
   and underscores stops the generator with a message saying so.
   """
+  @spec identifier!(String.t() | atom()) :: String.t()
   def identifier!(name) do
     identifier = name |> to_string() |> String.replace("-", "_")
 
@@ -51,9 +72,13 @@ defmodule AxonnKit do
     end
   end
 
+  @doc "`name` as words: `due_date` reads `Due date`."
+  @spec humanize(String.t() | atom()) :: String.t()
   def humanize(name),
     do: name |> to_string() |> String.replace("_", " ") |> String.capitalize()
 
+  @doc "`name` as a module name segment: `due_date` reads `DueDate`."
+  @spec camelize(String.t() | atom()) :: String.t()
   def camelize(name), do: Macro.camelize(to_string(name))
 
   @doc """
@@ -62,6 +87,13 @@ defmodule AxonnKit do
   as it is and named in a notice. With a regex `pattern`, `replacement` may
   be a function of the match and its captures, as `Regex.replace/4` takes.
   """
+  @spec insert(
+          Igniter.t(),
+          Path.t(),
+          String.t() | Regex.t(),
+          String.t() | Regex.t(),
+          String.t() | (... -> String.t())
+        ) :: Igniter.t()
   def insert(igniter, path, present, pattern, replacement) do
     if contains?(igniter, path, present) do
       igniter
@@ -85,6 +117,7 @@ defmodule AxonnKit do
   Adds `routes`, one per line, under the router's first `pipe_through
   :browser`, unless the router already contains `present`.
   """
+  @spec browser_routes(Igniter.t(), String.t(), String.t() | [String.t()]) :: Igniter.t()
   def browser_routes(igniter, present, routes) do
     insert(
       igniter,
@@ -96,6 +129,7 @@ defmodule AxonnKit do
   end
 
   @doc "Adds `addition` to the end of `path` unless it already contains `present`."
+  @spec append(Igniter.t(), Path.t(), String.t() | Regex.t(), String.t()) :: Igniter.t()
   def append(igniter, path, present, addition) do
     cond do
       contains?(igniter, path, present) ->
@@ -122,6 +156,8 @@ defmodule AxonnKit do
   defp replace(content, pattern, replacement),
     do: String.replace(content, pattern, replacement, global: false)
 
+  @doc "Whether `path` exists and contains `text`, a string or a regex."
+  @spec contains?(Igniter.t(), Path.t(), String.t() | Regex.t()) :: boolean()
   def contains?(igniter, path, text) do
     igniter = Igniter.include_existing_file(igniter, path)
 
@@ -135,6 +171,7 @@ defmodule AxonnKit do
   defp text_in?(content, text), do: String.contains?(content, text)
 
   @doc "Writes `path` once; a file already there is the application's and is kept."
+  @spec create_once(Igniter.t(), Path.t(), String.t()) :: Igniter.t()
   def create_once(igniter, path, contents) do
     if Igniter.exists?(igniter, path),
       do: igniter,
@@ -145,6 +182,8 @@ defmodule AxonnKit do
   Writes `module` once, where Igniter keeps such a module, so a later run
   finds it there. A module already defined anywhere is the application's.
   """
+  @spec create_module(Igniter.t(), module(), String.t(), Igniter.Project.Module.location_type()) ::
+          Igniter.t()
   def create_module(igniter, module, contents, location \\ :source_folder) do
     {exists?, igniter} = Igniter.Project.Module.module_exists(igniter, module)
 
@@ -159,6 +198,7 @@ defmodule AxonnKit do
   end
 
   @doc "The file that defines `module`, or where Igniter would put it."
+  @spec module_path(Igniter.t(), module()) :: Path.t()
   def module_path(igniter, module) do
     case Igniter.Project.Module.find_module(igniter, module) do
       {:ok, {_igniter, source, _zipper}} -> Rewrite.Source.get(source, :path)
@@ -167,11 +207,13 @@ defmodule AxonnKit do
   end
 
   @doc "Queues `mix ash.codegen` so the change has its migration."
+  @spec codegen(Igniter.t(), String.t()) :: Igniter.t()
   def codegen(igniter, name), do: Igniter.add_task(igniter, "ash.codegen", [name])
 
   @doc """
   The value a test fills an input of `type` with, as source.
   """
+  @spec sample(String.t() | atom()) :: String.t()
   def sample(type) do
     case to_string(type) do
       t when t in ~w(integer) -> "1"
