@@ -14,8 +14,8 @@ Accounts	Tenancy	15
 Application	Accounts	1
 Application	Build	1
 Application	Design	14
-Application	Engine	9
-Application	Hosting	8
+Application	Engine	10
+Application	Hosting	7
 Application	ModelAccess	3
 Application	Repo	2
 Application	Routing	5
@@ -52,6 +52,7 @@ Design	Repo	7
 Design	Storage	28
 Design	Studio	2
 Design	Tenancy	5
+Engine	Repo	1
 Engine	Tracing	12
 Engine	Verification	3
 Hosting	Accounts	6
@@ -59,7 +60,7 @@ Hosting	Billing	1
 Hosting	Http	1
 Hosting	Metering	1
 Hosting	Operators	1
-Hosting	Repo	13
+Hosting	Repo	12
 Hosting	Routing	15
 Hosting	Storage	16
 Hosting	Tenancy	4
@@ -98,8 +99,8 @@ Studio	Assets	1
 Studio	Billing	3
 Studio	Build	11
 Studio	Design	81
-Studio	Engine	85
-Studio	Hosting	43
+Studio	Engine	88
+Studio	Hosting	46
 Studio	Metering	4
 Studio	ModelAccess	2
 Studio	Operators	1
