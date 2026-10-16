@@ -8,6 +8,7 @@ defmodule Axonn.Engine.Pipeline.Dsl.Role do
               :not_implemented,
               :reads_as,
               :pass,
+              :implemented_by,
               :__spark_metadata__,
               description: "",
               retired?: false,
