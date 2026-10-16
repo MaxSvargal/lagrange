@@ -4,24 +4,21 @@ defmodule Ops.DomainGraph do
   remembered.
 
   ⚠️ This module is **not compiled into any application**. It lives under
-  `ops/lib` and is loaded with `Code.require_file/2` by the two things that
-  need it: `ops/scripts/domain_graph.exs`, which prints the matrix, and
-  `apps/axonn/test/domain_graph_baseline_test.exs`, which fails when the
-  measurement drifts from `ops/baselines/domain_graph.tsv`. Compiling it into
-  `axonn` would put a build tool in the release and -- since the measurement
-  attributes a file to a domain by its directory -- add a file to the very tree
-  it measures.
+  `ops/lib` and is loaded with `Code.require_file/2` by
+  `ops/scripts/domain_graph.exs`, which prints the matrix and, with
+  `--check`, is the `domain_graph` precommit step, and by
+  `apps/axonn/test/domain_graph_baseline_test.exs`, which holds the layer
+  rules. Compiling it into `axonn` would put a build tool in the release and
+  -- since the measurement attributes a file to a domain by its directory --
+  add a file to the very tree it measures.
 
-  `enforce-the-domain-graph` exists because nothing in this repository checked
-  which domain may call which, and a graph nobody measures is a graph that only
-  grows. SCR-001 of that change establishes that `boundary` cannot be the
-  enforcement half here: it rejects every dependency cycle unconditionally and
-  the measured graph has eight, and its `use Boundary` macro collides with
-  `Spark.Dsl` over the `@opts` module attribute on every `Ash.Domain` module.
-  The baseline test is the enforcement half instead. A new cross-domain
-  reference fails the build with the edge named; a removed one fails too, and
-  is resolved by committing the smaller number, which is the measurable delta a
-  later change is graded on.
+  `boundary` cannot enforce the graph: it rejects every dependency cycle
+  unconditionally and the measured graph has some, and its `use Boundary`
+  macro collides with `Spark.Dsl` over the `@opts` module attribute on every
+  `Ash.Domain` module. `check/2` is the enforcement instead
+  (`verification/FR-043`): a new edge, or an edge over its baseline count,
+  fails with the edge named; an edge under its count passes and names the
+  command that lowers the baseline.
 
   ## Why the AST and not the text
 
@@ -293,22 +290,17 @@ defmodule Ops.DomainGraph do
   one node is added.
   """
   def to_baseline(counts) do
-    summary = summary(counts)
-
     header = """
-    # The accepted domain reference graph. GENERATED -- do not hand-edit.
+    # The accepted domain reference graph: the most references each edge may
+    # carry. One tab-separated `from`, `to`, `count` line per cross-domain
+    # edge, from `#{@source_root}`, counted off the AST.
     #
     #     mix run --no-start ops/scripts/domain_graph.exs --write-baseline
     #
-    # One tab-separated `from`, `to`, `count` line per cross-domain edge, from
-    # `#{@source_root}`, counted off the AST. `Ops.DomainGraph` and
-    # `apps/axonn/test/domain_graph_baseline_test.exs` are the two readers.
-    #
-    # A change that moves call sites regenerates this file in its own diff, so
-    # a reviewer sees which edges moved. Regenerating it to make a red test
-    # green is the failure `enforce-the-domain-graph` exists to catch.
-    #
-    # #{summary.references} references over #{summary.edges} edges, #{length(summary.mutual)} mutually-referencing pairs.
+    # lowers every count to the measured one and drops vanished edges. It
+    # raises nothing without `--allow-raise`, and a raise needs a
+    # `Ratchet-Raise: ops/baselines/domain_graph.tsv <from> <to> -- <reason>`
+    # commit trailer.
     """
 
     header <>
@@ -329,37 +321,69 @@ defmodule Ops.DomainGraph do
   end
 
   @doc """
-  Describe how `measured` differs from `baseline`, as a list of report lines.
-  Empty means no drift.
-
-  ⚠️ Every line names the edge. A drift report that says only "the number
-  changed" sends the reader hunting through twelve nodes for the cell that
-  moved, which is the failure this whole mechanism exists to prevent.
+  `measured` against `baseline`, edge by edge, as `{over, under}` report
+  lines: `over` names each edge new to the baseline or above its count,
+  `under` each edge below its count or gone. Only `over` fails.
   """
-  def drift(baseline, measured) do
-    appeared =
-      for {{from, to}, count} <- Enum.sort(measured), not is_map_key(baseline, {from, to}) do
-        "  APPEARED  Axonn.#{from} -> Axonn.#{to}  (#{count} #{plural(count)})"
+  def check(baseline, measured) do
+    over =
+      for {{from, to}, now} <- Enum.sort(measured),
+          {was} = {Map.get(baseline, {from, to})},
+          is_nil(was) or now > was do
+        edge = "Axonn.#{from} -> Axonn.#{to}"
+        if was, do: "  OVER  #{edge}  #{was} -> #{now}", else: "  NEW   #{edge}  (#{now})"
       end
 
-    vanished =
-      for {{from, to}, count} <- Enum.sort(baseline), not is_map_key(measured, {from, to}) do
-        "  VANISHED  Axonn.#{from} -> Axonn.#{to}  (was #{count} #{plural(count)})"
-      end
-
-    changed =
+    under =
       for {{from, to}, was} <- Enum.sort(baseline),
-          now = Map.get(measured, {from, to}),
-          not is_nil(now),
-          now != was do
-        "  CHANGED   Axonn.#{from} -> Axonn.#{to}  #{was} -> #{now}"
-      end
+          now = Map.get(measured, {from, to}, 0),
+          now < was,
+          do: "  UNDER Axonn.#{from} -> Axonn.#{to}  #{was} -> #{now}"
 
-    appeared ++ vanished ++ changed
+    {over, under}
   end
 
-  defp plural(1), do: "reference"
-  defp plural(_), do: "references"
+  @doc """
+  The `domain_graph` precommit step's result: `{:error, report}` naming
+  each edge new or over its count, else `{:ok, report}`, which names the
+  command that lowers the baseline when an edge fell.
+  """
+  def verdict(baseline, measured) do
+    command = "mix run --no-start ops/scripts/domain_graph.exs --write-baseline"
+    path = "ops/baselines/domain_graph.tsv"
+
+    case check(baseline, measured) do
+      {[], []} ->
+        {:ok, "domain_graph: within #{path}"}
+
+      {[], under} ->
+        {:ok,
+         "domain_graph: #{length(under)} edges fell below #{path}; lower it with\n" <>
+           "  #{command}\n" <> Enum.join(under, "\n")}
+
+      {over, _under} ->
+        {:error,
+         """
+         domain_graph: references grew past #{path}:
+         #{Enum.join(over, "\n")}
+         Call through a context the edge already reaches, or record the edge with
+         `#{command} --allow-raise` and a
+         `Ratchet-Raise: #{path} <from> <to> -- <reason>` commit trailer.
+         """}
+    end
+  end
+
+  @doc """
+  The baseline `--write-baseline` writes: each edge at the lower of its
+  baseline and measured count, vanished edges dropped, new edges left out.
+  """
+  def lowered(baseline, measured) do
+    for {edge, was} <- baseline,
+        now = Map.get(measured, edge, 0),
+        now > 0,
+        into: %{},
+        do: {edge, min(was, now)}
+  end
 
   @doc "The eighty-column matrix, as one string."
   def matrix(counts) do

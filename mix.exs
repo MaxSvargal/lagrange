@@ -129,6 +129,8 @@ defmodule Axonn.Umbrella.MixProject do
         &scoped(&1, "lint.examples"),
         # verification/FR-006: no ensures or expect runs the action it checks.
         &scoped(&1, "lint.tautology"),
+        # verification/FR-043: no context edge grows past ops/baselines/domain_graph.tsv.
+        &scoped(&1, "domain_graph"),
         # platform/FR-023: no external call or after-commit enqueue from a resource change.
         "effects.check",
         # Derived-zone drift; the next sync would overwrite a hand edit without trace.
@@ -154,6 +156,7 @@ defmodule Axonn.Umbrella.MixProject do
         &canvas_editor_tests/1,
         "lint.examples",
         "lint.tautology",
+        &domain_graph/1,
         "effects.check",
         "openspec.ash.sync --check",
         # Every OpenSpec and docs process check, over one read of openspec/.
@@ -676,7 +679,11 @@ defmodule Axonn.Umbrella.MixProject do
     do: Mix.Task.run("design.vendor_tailwind", ["--check"])
 
   defp run_scoped("canvas_editor", _argv), do: canvas_editor_tests([])
+  defp run_scoped("domain_graph", _argv), do: domain_graph([])
   defp run_scoped(task, argv), do: Mix.Task.run(task, argv)
+
+  defp domain_graph(_args),
+    do: Mix.Task.rerun("run", ["--no-start", "ops/scripts/domain_graph.exs", "--check"])
 
   defp prepush_env(_args), do: System.put_env("AXONN_PREPUSH", "1")
 

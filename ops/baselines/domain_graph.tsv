@@ -1,16 +1,13 @@
-# The accepted domain reference graph. GENERATED -- do not hand-edit.
+# The accepted domain reference graph: the most references each edge may
+# carry. One tab-separated `from`, `to`, `count` line per cross-domain
+# edge, from `apps/axonn/lib/axonn`, counted off the AST.
 #
 #     mix run --no-start ops/scripts/domain_graph.exs --write-baseline
 #
-# One tab-separated `from`, `to`, `count` line per cross-domain edge, from
-# `apps/axonn/lib/axonn`, counted off the AST. `Ops.DomainGraph` and
-# `apps/axonn/test/domain_graph_baseline_test.exs` are the two readers.
-#
-# A change that moves call sites regenerates this file in its own diff, so
-# a reviewer sees which edges moved. Regenerating it to make a red test
-# green is the failure `enforce-the-domain-graph` exists to catch.
-#
-# 1199 references over 102 edges, 3 mutually-referencing pairs.
+# lowers every count to the measured one and drops vanished edges. It
+# raises nothing without `--allow-raise`, and a raise needs a
+# `Ratchet-Raise: ops/baselines/domain_graph.tsv <from> <to> -- <reason>`
+# commit trailer.
 Accounts	Mailer	4
 Accounts	Passkeys	8
 Accounts	Tenancy	15
