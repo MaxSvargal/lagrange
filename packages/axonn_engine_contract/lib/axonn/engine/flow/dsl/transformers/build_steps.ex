@@ -18,6 +18,10 @@ defmodule Axonn.Engine.Flow.Dsl.Transformers.BuildSteps do
   def after?(_transformer), do: false
 
   @impl Spark.Dsl.Transformer
+  def before?(Axonn.Engine.Pipeline.Dsl.Transformers.Check), do: true
+  def before?(_transformer), do: false
+
+  @impl Spark.Dsl.Transformer
   def transform(dsl) do
     case Transformer.get_entities(dsl, [:flow]) do
       [] -> {:ok, from_stages(dsl)}
