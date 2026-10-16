@@ -322,6 +322,31 @@ organization's content.
 - **THEN** the finalize returns once the organization's row is removed, and the
   removal is queued to run afterwards
 
+### Requirement: `tenancy/FR-017` — a create checks and fills from one read of its parent
+
+A create on a resource whose `tenant_content` declares `from` SHALL read its
+parent row at most once. The ownership check, the organization fill
+(`tenancy/FR-016`) and any validation that asks about the parent SHALL use
+that read. The read SHALL be set by the server for that action alone: a
+caller's context SHALL NOT supply it, and nothing SHALL keep it past the
+action. What each check decides SHALL be unchanged.
+
+#### Scenario: emitting a run event reads the run once {#tenancy/FR-017/S1}
+- **WHEN** an event is emitted on a live run in the run's tenant's scope
+- **THEN** the emit succeeds and `engine_runs` is queried once
+
+#### Scenario: an event on another tenant's run is still refused {#tenancy/FR-017/S2}
+- **WHEN** an event is emitted on a run in another tenant's scope
+- **THEN** the emit is refused as forbidden and no event is stored
+
+#### Scenario: an event on a terminal run is still refused {#tenancy/FR-017/S3}
+- **WHEN** an event is emitted on a cancelled run
+- **THEN** the emit is refused on `run_id` and no event is stored
+
+#### Scenario: a caller's context cannot supply the parent {#tenancy/FR-017/S4}
+- **WHEN** an event is emitted on another tenant's run with a context that claims the run belongs to the caller's tenant and is live
+- **THEN** the emit is refused as forbidden and no event is stored
+
 ## Declared contract
 
 Generated from the Ash DSL. Never hand-edited — change the resource and run
