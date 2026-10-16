@@ -6,7 +6,7 @@ Elixir conventions and the gate tiers.
 how. `openspec/config.yaml`'s `context:` and `rules:` carry the subset an agent
 must have without going looking, and that subset is delivered into every artifact
 prompt — nothing here is. Read this when you need the detail; rely on
-`config.yaml` for the rules you cannot afford to miss.
+`config.yaml` for the rules you cannot afford to miss. (unenforced)
 
 ## What this is
 
@@ -66,14 +66,14 @@ docs/legacy/               # finished migration runbooks and version history
 
 The clarification budget and the Non-Goals rule are in `config.yaml`'s
 `rules.proposal`, because an agent that never opens this file still has to obey
-them.
+them. (unenforced)
 
 ### Write the SHALL in the body, not only in the header
 
 `openspec validate --strict` warns when a requirement's RFC-2119 keyword appears
 only in its `### Requirement:` header. Put a `SHALL` or `MUST` sentence in the
 body too. The header names the rule; the body is what a reader is held to, and a
-body that only narrates leaves the obligation in a title nobody quotes.
+body that only narrates leaves the obligation in a title nobody quotes. (check: openspec validate)
 
 ⚠️ **Eleven requirements carry no RFC-2119 keyword at all — seven in
 `agents` (six now in `openspec/specs/agents-runs/spec.md`, one in
@@ -87,7 +87,7 @@ and a repo-wide `openspec validate` gate is therefore scoped to **ERROR** — it
 would otherwise demand an edit the project forbids. This applies to the
 already-archived corpus only: a *new* delta that trips the warning is a defect,
 and every change in flight as of 2026-09-11 validates clean under `--strict`.
-Recorded by `drain-the-unarchived-backlog` task 2.6.
+Recorded by `drain-the-unarchived-backlog` task 2.6. (unenforced)
 
 ### A requirement's heading is `### Requirement: ` — the prefix is load-bearing
 
@@ -124,7 +124,7 @@ enforced by `pawl run`, not by this file.
 - Capability directories are named for what they cover. Eleven are declarative and
   match a domain kebab-cased; the rest own no resource. For the declarative eleven,
   `config/config.exs`'s `ash_domains` is the authoritative list — do not invent
-  one:
+  one: (unenforced)
 
   | Capability | Domain | Notes |
   |---|---|---|
@@ -173,7 +173,7 @@ enforced by `pawl run`, not by this file.
   says every page of a template is previewed from the gallery origin only,
   never inline on Studio's or the admin's, because a captured page runs its
   scripts. An item listing overlays the compiled item catalog and never edits
-  an item: `Axonn.Design.Items` answers what a run may be given.
+  an item: `Axonn.Design.Items` answers what a run may be given. (unenforced)
 
   `deployment` is domain-less too: what a production install is
   and the steps it runs from the release. It is prose-primary for the same reason.
@@ -185,9 +185,9 @@ enforced by `pawl run`, not by this file.
 
   There is no `preview`, `storage`, `adapters`,
   `observability` or `verification` capability. Those are prose-primary or do not
-  exist yet; seeding one is a change, not a directory.
+  exist yet; seeding one is a change, not a directory. (unenforced)
 - Requirement and scenario IDs are namespaced and **permanent**: `008-FR-013a`
-  keeps its prefix wherever it lands. Never renumber.
+  keeps its prefix wherever it lands. Never renumber. (unenforced)
 - Two ID namespaces exist, and picking the wrong one falsifies the record:
   - `NNN-FR-xxx` — a Spec Kit spec stated it; the OpenSpec spec carries it
     forward unchanged.
@@ -198,7 +198,7 @@ enforced by `pawl run`, not by this file.
   Attaching a `NNN-` number to a requirement that spec never made credits it with
   a decision it did not take. Seeding `model-access` produced seven of these:
   buffer integrity, the telemetry seam, and row placement are all things `015`
-  never said.
+  never said. (unenforced)
 
   `openspec/CROSSOVER.md` reads this distinction the other way round: a capability
   spec carrying `NNN-FR-xxx` has taken that Spec Kit bundle's requirement over,
@@ -225,14 +225,14 @@ enforced by `pawl run`, not by this file.
 
 ## Elixir conventions
 
-- Domain behavior through code interfaces, never hand-built queries at call sites.
+- Domain behavior through code interfaces, never hand-built queries at call sites. (unenforced)
 - The database filters, sorts, counts and limits, never Elixir. `Ash.read!` or
   a `list_*` interface piped into `Enum.filter`/`sort_by`/`count`/`take` on the
   rows' fields is the anti-pattern Ash's
   [Working with LLMs](https://hexdocs.pm/ash/working-with-llms.html) guide
   names. Use a read action's filter, a preparation, an aggregate, a calculation
   or `exists/2` instead. Load relationships with `load:`, never `Ash.get` in a
-  loop.
+  loop. (unenforced)
 - No raw `Repo`/`Ecto.Query` against a table an Ash resource owns. It bypasses
   policies and tenancy, and it decays silently when the resource changes.
   `Oban.Job` is fine. A counted bulk delete compiles its `WHERE` from a read
@@ -245,14 +245,14 @@ enforced by `pawl run`, not by this file.
   the DSL carries its own prose. `mix openspec.ash.sync` lists the public
   actions missing one (inside a pawl run the runner does it for you). Write
   it on the action, not as prose in the spec (Principle III). Never hand-edit
-  an `<!-- ash-derived:start -->` region: change the resource and re-sync.
+  an `<!-- ash-derived:start -->` region: change the resource and re-sync. (check: openspec.ash.sync)
 - Consult usage rules before using a dependency's API. Never assume framework
-  behavior from memory — `mix usage_rules.search_docs` exists for this.
+  behavior from memory — `mix usage_rules.search_docs` exists for this. (unenforced)
 - Touching a resource, action, policy, calculation, aggregate or migration:
   load the `ash-framework` skill first. Touching LiveView, HEEx, components,
   controllers or forms: load `phoenix-framework`. They hold the upstream usage
   rules, kept out of `CLAUDE.md` because they cost ~16k tokens in every session.
-- HTTP goes through `Req`. Never add `:httpoison`, `:tesla` or `:httpc`.
+- HTTP goes through `Req`. Never add `:httpoison`, `:tesla` or `:httpc`. (unenforced)
 - A side effect of a write (mail, a provider call, a storage delete, a job
   for another system) is declared in the resource's `effects` section, never
   called from a change, a validation or an `after_transaction` hook through
@@ -260,7 +260,7 @@ enforced by `pawl run`, not by this file.
   it after the commit, with retries and one idempotency key per run. A
   generic action records it with `Axonn.Resource.Effects.enqueue/4`. Tests
   call `Axonn.Resource.Effects.Testing.run_effects/0` to make it happen.
-  `mix effects.check` fails on a new call site (`platform/FR-023`).
+  `mix effects.check` fails on a new call site (`platform/FR-023`). (check: effects.check)
 - A context is reached from outside only through its exports
   (`platform/FR-003`). `ops/contexts.exs` lists, per directory under
   `apps/axonn/lib/axonn` and for the top-level `Axonn` modules, the modules
@@ -305,7 +305,7 @@ only. The reasons are in
   lines, and one `⚠️` of at most 3 lines per block, before a present trap
   only. `mix lint.comments` enforces it; `apps/*/prose.ceiling` only goes
   down. A block that must stay long (a state table) carries
-  `lint.comments:long`.
+  `lint.comments:long`. (check: lint.comments)
 
 Styling and assets:
 
@@ -318,7 +318,7 @@ Styling and assets:
 - Buttons take a `variant`: `default`, `secondary`, `special`, `destructive`,
   `positive`, `attention`, `outline`, `inverse`, `ghost` or `link`. The face
   is `ax-control` and its layers; a call site never composes its own
-  (`design.lint` `bespoke_button_layer`).
+  (`design.lint` `bespoke_button_layer`). (check: design.lint)
 - A selectable list row is `ax-row`, selected through `aria-current` or
   `aria-selected`. A floating surface or role border is drawn with
   `ax-hairline`.
@@ -327,7 +327,7 @@ Styling and assets:
 - Only the `app.js` and `app.css` bundles exist. Import vendor code into them.
   Page JavaScript is a colocated hook
   (`<script :type={Phoenix.LiveView.ColocatedHook}>`), never a plain inline
-  `<script>`.
+  `<script>`. (unenforced)
 - Use `<.icon name="lucide-...">` and `<.input>` from `core_components.ex`.
   `icon/1` refuses a name outside the pinned Lucide set, takes its colour from
   its container, and is `aria-hidden`.
@@ -348,7 +348,7 @@ Gates:
 - `design.lint` `live_component`: no LiveComponent under `components/studio`
   but the allowlisted `transcript_row.ex`; `live/studio/` is not scanned.
 - `apps/axonn_web/studio-surface.ceiling`: per-file lines, comment lines and
-  counted hits never grow without an edit to the row. A new file needs a row.
+  counted hits never grow without an edit to the row. A new file needs a row. (check: design.lint)
 - `AxonnWeb.Live.Studio.Routes`: two panes claiming one event is a duplicate
   key in a map literal, a warning that `--warnings-as-errors` fails.
 
@@ -359,7 +359,7 @@ Browser errors and the frame origin:
   errors leave by `postMessage` to the Studio page that frames it, and Studio
   sends them over its own LiveView socket as `client_error`
   (`AxonnWeb.Shell.Live.ErrorPane`). Never add an intake route to the frame
-  origin: agent-authored script runs there.
+  origin: agent-authored script runs there. (unenforced)
 - The reporters: `assets/js/inspector/frame.js` in a design's frame (`fault`,
   `console_error`); `priv/scaffold/inspector.js` in a materialized
   application, inlined only behind the dev-only `:studio_inspector` flag, so

@@ -21,6 +21,7 @@ defmodule Axonn.Umbrella.MixProject do
         precommit: :test,
         prepush: :test,
         "gates.check": :test,
+        "docs.rules": :test,
         fix: :test,
         "test.lanes": :test,
         "test.affected": :test,
@@ -112,6 +113,8 @@ defmodule Axonn.Umbrella.MixProject do
       prepush: [&gates(&1, "prepush")],
       # The gate table in docs/agents/gates.md against `Ops.Gates`; `--write` regenerates it.
       "gates.check": [&gates_check/1],
+      # Each rule in CLAUDE.md and docs/agents cites its check or counts as unenforced.
+      "docs.rules": [&docs_rules/1],
       # Runs precommit, then the mechanical fix of each failed step; never raises a ceiling.
       fix: [&gates_fix/1],
       # Every suite in lanes at once, the first three in partitions: apps/axonn less
@@ -619,6 +622,11 @@ defmodule Axonn.Umbrella.MixProject do
   defp gates(_args, gate), do: apply(load_gates(), :main, [[gate]])
   defp gates_check(args), do: apply(load_gates(), :check_main, [args])
   defp gates_fix(args), do: apply(load_gates(), :fix, [args])
+
+  defp docs_rules(args) do
+    if !Code.ensure_loaded?(Ops.DocRules), do: Code.require_file("ops/lib/doc_rules.ex", __DIR__)
+    apply(Ops.DocRules, :main, [args])
+  end
 
   defp load_gates do
     if !Code.ensure_loaded?(Ops.Gates), do: Code.require_file("ops/lib/gates.ex", __DIR__)

@@ -93,6 +93,7 @@ declares no fix, and `mix gates.check --write` regenerates it.
 | tier table | edit the tier table rows printed above, in docs/agents/testing.md |
 | debugging doc | edit docs/agents/debugging.md where it no longer matches the code printed above |
 | gates.check | run `mix gates.check --write` |
+| docs.rules | edit each rule printed above: end it with `(check: <gate step or tracked path>)` or `(unenforced)` |
 <!-- gates:end -->
 
 - **`precommit` checks the product, on every commit.** Each step is cheap on
@@ -108,7 +109,7 @@ declares no fix, and `mix gates.check --write` regenerates it.
   the `run` fix of each failed step (format, gettext extraction, asset
   builds, the derived-zone sync, unused lock entries), and prints the fixes
   that need a person. Raising a ceiling is never a mechanical fix.
-  `--dry-run` prints the commands.
+  `--dry-run` prints the commands. (check: apps/axonn/test/mix_tasks/gates_test.exs)
 - **The steps marked `diff` are scoped to the diff.** They run on the changed
   files, or are reported unaffected when no changed file can affect them
   (`Axonn.DiffScope`, fed by `Axonn.ChangedFiles`). When the diff cannot be
@@ -119,7 +120,7 @@ declares no fix, and `mix gates.check --write` regenerates it.
 - **Every step is a check, never a mutation.** `mix format` and `mix
   deps.unlock --unused` rewrite the tree and exit 0, so as gate steps they
   cannot fail. CI throws the working tree away, so with those forms it
-  silently reformatted, pruned `mix.lock` and reported a pass.
+  silently reformatted, pruned `mix.lock` and reported a pass. (check: apps/axonn/test/mix_tasks/openspec_check_wiring_test.exs)
 - **`test` is not in `precommit`.** The `elixir` Claude Code plugin runs
   `precommit` on every `git commit`; with the suite in it, each commit waited
   about three minutes (measured), which pushes towards fewer, larger commits.
@@ -208,7 +209,7 @@ declares no fix, and `mix gates.check --write` regenerates it.
   hooks are extracted at compile time and bundled into `app.js`. So `mix
   axonn_web.test.assets` builds when a bundle is stale or the run selects a
   browser test. `mix setup` fetches the npm tree and Playwright's
-  `chromium-headless-shell`; `mix test` never downloads.
+  `chromium-headless-shell`; `mix test` never downloads. (check: apps/axonn_web/test/mix/assets_step_test.exs)
 - **`pre-push` checks the workflow files first, on every push.** GitHub runs
   no job from a workflow file it refuses, and the run still lists as an
   ordinary red X: a gate that is off looks like one that fails.
@@ -225,7 +226,7 @@ declares no fix, and `mix gates.check --write` regenerates it.
   origin/main..HEAD` is 0.
 - **The build lock is keyed on the path string.** The two apps share one
   `_build` safely. Worktrees that symlink one `_build` do not, so clone it
-  with `cp -Rc`.
+  with `cp -Rc`. (unenforced)
 - **`verify` is the agent loop's gate 30.** It is `format --check-formatted`,
   `deps.unlock --check-unused`, `openspec.ash.sync --check` and
   `openspec.check`. It does not compile, because gate 10 has just run

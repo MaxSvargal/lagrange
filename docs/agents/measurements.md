@@ -10,7 +10,7 @@ wants the rule reads the rule first. Each names the section it backs.
 
 ### Both apps side by side ("Pick the run, not the suite")
 
-MEASURED 2026-09-17: 4036/4036 (294s) and 1682/1682 (354s) side by side, about six minutes against eleven serial. `mix prepush` does this for you as of 2026-09-18 -- its suite step is `test_side_by_side/1` in the umbrella `mix.exs`, one `mix test` per lane (the lanes are `side_by_side_lanes/1`), each writing to its own log so the two progress streams do not interleave into an unreadable transcript.
+MEASURED 2026-09-17: 4036/4036 (294s) and 1682/1682 (354s) side by side, about six minutes against eleven serial. `mix prepush` does this for you as of 2026-09-18 -- its suite step is `test_side_by_side/1` in the umbrella `mix.exs`, one `mix test` per lane (the lanes are `side_by_side_lanes/1`), each writing to its own log so the two progress streams do not interleave into an unreadable transcript. (unenforced)
 
 MEASURED 2026-10-14: the same two suites in four partitions each, eight `mix test` at once, every one on its own Postgres container. `apps/axonn` 1827 + 1986 + 1892 + 1794 = 7499 tests, the slowest partition done in 414s against 1138s for the suite in one invocation; `apps/axonn_web` 856 + 795 + 770 + 783 = 3204 tests in 361s against 720s. Against the unpartitioned run of the same tree, `apps/axonn` failed one test it had passed (a `query_canceled` under load) and `apps/axonn_web` five, all timing. `mix test.lanes` runs the lanes without the rest of `prepush`; `AXONN_TEST_PARTITIONS` sets the count.
 
@@ -28,11 +28,11 @@ MEASURED 2026-09-17: another checkout's recompile rewrote all 514 `axonn` beams 
 
 ### The browser the driver asked for ("Tiers")
 
-MEASURED 2026-09-15, during `move-onto-elixir-1-20`: bumping the npm pin to `playwright 1.63.0` moved the required Chromium to revision `1243` while this machine's registry held `1228` and `1234`. The driver-only probe passed, the browser suite ran, and what the operator was shown was `AxonnWeb.Browser.StudioInspectionElementTest` failing a product assertion about canvas pan and zoom (`016-FR-066`) — a day spent instrumenting a viewport that was never wrong, because the only honest diagnosis, `Executable doesn't exist at .../chromium_headless_shell-1243/...`, was two layers below the failure being reported. Note the spelling: `browsers.json` says `chromium-headless-shell` and the registry directory is `chromium_headless_shell-1243`, and headless Chromium is a different download from headed Chromium, not a flag on it.
+MEASURED 2026-09-15, during `move-onto-elixir-1-20`: bumping the npm pin to `playwright 1.63.0` moved the required Chromium to revision `1243` while this machine's registry held `1228` and `1234`. The driver-only probe passed, the browser suite ran, and what the operator was shown was `AxonnWeb.Browser.StudioInspectionElementTest` failing a product assertion about canvas pan and zoom (`016-FR-066`) — a day spent instrumenting a viewport that was never wrong, because the only honest diagnosis, `Executable doesn't exist at .../chromium_headless_shell-1243/...`, was two layers below the failure being reported. Note the spelling: `browsers.json` says `chromium-headless-shell` and the registry directory is `chromium_headless_shell-1243`, and headless Chromium is a different download from headed Chromium, not a flag on it. (unenforced)
 
 ### The `:real_schemas` sweep ("`async:` and the sandbox")
 
-MEASURED 2026-09-03: 107 modules carried the tag; 85 contained no `Task`, `spawn` or `Sandbox.allow` anywhere in the file. 104 were removed. The cost of a `:real_schemas` test is the test, not the harness, so do not optimise the harness. MEASURED at the same time: provisioning a tenant is 18ms, `CREATE SCHEMA` 1ms, the whole per-test sweep 20ms -- 10.4s across 509 sweeps, 9% of the run. `synchronous_commit = off` on the test database changed nothing (118.8s to 119.8s), and pooling tenant schemas would recover about 9s of 116s.
+MEASURED 2026-09-03: 107 modules carried the tag; 85 contained no `Task`, `spawn` or `Sandbox.allow` anywhere in the file. 104 were removed. The cost of a `:real_schemas` test is the test, not the harness, so do not optimise the harness. MEASURED at the same time: provisioning a tenant is 18ms, `CREATE SCHEMA` 1ms, the whole per-test sweep 20ms -- 10.4s across 509 sweeps, 9% of the run. `synchronous_commit = off` on the test database changed nothing (118.8s to 119.8s), and pooling tenant schemas would recover about 9s of 116s. (unenforced)
 
 ### Leaked containers and volumes ("Clean up what escapes the transaction")
 
@@ -92,7 +92,7 @@ who wants the rule reads the rule first.
 
 ### Unheaded requirements ("A requirement's heading is `### Requirement: `")
 
-⚠️ **MEASURED 2026-09-11: 33 requirements were in that state** — 20 in `openspec/specs/design/spec.md`, 13 in `openspec/specs/model-access/spec.md`, all of them Spec Kit ids carried across by the migration and never re-headed. Five in-flight MODIFIED blocks were pointing at them and reading as orphans. The prefix was added to all 33 by `drain-the-unarchived-backlog` task 3.4; no requirement text, id, or scenario changed, which is why it was done as a direct edit to the source of truth rather than through a change.
+⚠️ **MEASURED 2026-09-11: 33 requirements were in that state** — 20 in `openspec/specs/design/spec.md`, 13 in `openspec/specs/model-access/spec.md`, all of them Spec Kit ids carried across by the migration and never re-headed. Five in-flight MODIFIED blocks were pointing at them and reading as orphans. The prefix was added to all 33 by `drain-the-unarchived-backlog` task 3.4; no requirement text, id, or scenario changed, which is why it was done as a direct edit to the source of truth rather than through a change. (unenforced)
 
 Making them visible immediately surfaced three real defects in `remediate-architecture-review` that the parser had been unable to report.
 

@@ -22,7 +22,7 @@ Everything below was written down because it was paid for once.
 
 Do not run all tests while you iterate: the suite is too long. Run only your
 own, and let the git hooks run the rest at the end of the work. Before a
-commit, `mix test.affected --since main` runs what your diff can reach.
+commit, `mix test.affected --since main` runs what your diff can reach. (unenforced)
 
 **A test file runs when what it loads changed** (`testing/FR-001` to
 `FR-004`). `Ops.TestClosure` gives each test file a closure: the test, every
@@ -39,7 +39,7 @@ that fails under a key that had passed, and the fix is to name the module
 where the parse sees it. A grader that scans a source tree rather than
 naming modules (`context_exports_test.exs`) declares `@moduletag closure:
 :tree`, and every source file is in its closure. `mix test.affected --prune`
-drops keys older than 30 days.
+drops keys older than 30 days. (unenforced)
 
 `.githooks/pre-push` runs `prepush` **only for a push whose destination is
 `refs/heads/main`** (or `master`); every other destination gets
@@ -76,7 +76,7 @@ share one Postgres" true through 2026-09-04, when five `apps/axonn_web` Studio
 failures turned out to be contention and vanished on a solo re-run. It is unset
 in `.env` as of 2026-09-09; set it only to point a run at a server on purpose,
 and own the scheduling when you do. Prefer a scoped run while iterating because
-it takes seconds, not because a full one is unsafe.
+it takes seconds, not because a full one is unsafe. (unenforced)
 
 ⚠️ **The database is not the only shared resource.** `apps/axonn_web`'s
 endpoint port is hashed from the checkout directory and `MIX_TEST_PARTITION`
@@ -86,7 +86,7 @@ second dies before its first test with `:eaddrinuse` → `** (Mix) Could not
 start application axonn_web`, and one that merely *races* the first fails in
 modules that have nothing to do with the change -- eight `OrganizationSettings*`
 failures that day, 25/25 alone. Web suites in different checkouts, or in
-different partitions of one, get different ports and do not collide.
+different partitions of one, get different ports and do not collide. (unenforced)
 
 `apps/axonn` and `apps/axonn_web` run in parallel with each other.
 
@@ -137,7 +137,7 @@ these rows were empty until 2026-09-03 and neither absence had a symptom:
 `:integration_reference` was the only check that notices a curated site
 redesigning into an unusable page, and `:a11y` had `test_helper.exs` saying "CI
 must run that" beside nothing that did. Adding a tier means adding its row here
-and the job that fills it, in the same change.
+and the job that fills it, in the same change. (check: tier table)
 
 ⚠️ `:soak` is the ONE row where "Needs" is not a fact about the host, and it
 is listed under the same rules rather than beside them because the rules are
@@ -192,7 +192,7 @@ Five rules, each from a run that died:
 * **Probe, do not assume.** A test that proves a sandbox is reachable is worth
   running on a developer machine, which is where an unreachable sandbox should
   be found. Probe and exclude, so a run without the dependency reports honestly
-  instead of failing on an absence it never claimed to test.
+  instead of failing on an absence it never claimed to test. (unenforced)
 * **`System.find_executable/1` FIRST.** `System.cmd/3` does not answer
   `{_, non_zero}` for a missing binary — it raises `ErlangError :enoent`, from
   inside `test_helper.exs`, *before* `ExUnit.start/1`. Every test in the app
@@ -206,7 +206,7 @@ Five rules, each from a run that died:
   gates and no isolation checks. `ubuntu-latest` has no `claude` either. The
   check now defaults on and is turned off only in `config/test.exs`, only when
   the run has not asked for the tier; tests that need the binary still call
-  `System.find_executable/1` themselves.
+  `System.find_executable/1` themselves. (unenforced)
 * **One switch, not two.** `AXONN_INTEGRATION_CLI=1` un-excludes the tier *and*
   turns the model guard back on, so the tier and the guard cannot disagree about
   whether a run launches the real binary.
@@ -221,7 +221,7 @@ the command line. `CLAUDE_CODE_OAUTH_TOKEN` is the only name the platform
 reads; `ANTHROPIC_API_KEY` is deliberately not one. An inline assignment is
 part of the command string, `sh` is run with that whole string as argv, and
 argv is world-readable — `ps -Ao args=` prints it to any process on the host. An operator's full OAuth token reached a
-session transcript exactly that way.
+session transcript exactly that way. (unenforced)
 
 ## Tracing is a switch, not a tier
 
@@ -263,7 +263,7 @@ criterion, which is stated in full in `data_case.ex` and summarised here:
 * Name and shape do not decide it. `AdmissionConcurrencyTest` reads exactly like
   `EventSeqConcurrencyTest` and does not need the tag: its read-to-write window
   is a `Process.sleep/1` *outside* the connection, so every claimant reads before
-  any writes however many connections there are.
+  any writes however many connections there are. (unenforced)
 
 Because the suite runs concurrently, identity attributes in tests need globally
 unique values — not `"test@example.com"`.
@@ -288,7 +288,7 @@ derives those cases from each resource's tenant policy, and
 `apps/axonn/test/platform/isolation/` runs them for every configured
 domain, async. A new tenant-scoped resource is covered the moment its
 domain is configured; `CompletenessTest` fails when one is not, until it
-gets a case or an exception.
+gets a case or an exception. (check: apps/axonn/test/platform/isolation)
 
 Exceptions live in `Axonn.TestSupport.Isolation.exceptions/0`, each with a
 reason, keyed by resource or `{resource, kind}`. Add one only when the kit
@@ -317,7 +317,7 @@ waits for a change that adds one. *Deleted*: a pinned sibling catches the same
 fault, proven by one injection that turns both red; a security, tenancy or data
 test is never deleted this way. `mix lint.comments` fails a test file in none of
 the three, on the files a commit touches and over the whole tree before a push
-to `main`.
+to `main`. (check: lint.comments)
 
 **Properties over examples.** No dependency work is needed — `stream_data`
 arrives transitively with `ash` in every app and is declared directly in
@@ -348,7 +348,7 @@ minutes. `--report` writes each module's counts and score to
 `mix mutants.check` fails `mix verify` when a behavior-changing task is ticked
 with no record. Read what it catches precisely: a missing *record*, not a
 missing injection. No parser can tell those apart, which is why the record is
-written by `mix mutate` from a mutant it watched die.
+written by `mix mutate` from a mutant it watched die. (check: mutants.check)
 
 **The record grammar.** The injection happens in a working tree nobody keeps, so
 the record in `tasks.md` is the only trace it left, and it has a fixed shape a
@@ -404,7 +404,7 @@ create the organization, send the brief, watch the frame arrive, edit the elemen
 must not assert is a picture. Golden screenshots and pixel diffs were ruled out
 by the `studio-surface-system` proposal and stay ruled out: they go red on a font
 rendering shift and stay green on a flow that no longer works, so they cost
-attention where there is no defect and spend none where there is.
+attention where there is no defect and spend none where there is. (unenforced)
 
 ⚠️ The replacement WAS conformance against a published value — the token
 snapshot, a computed style, measured geometry, a WCAG threshold — and a suite of
@@ -413,7 +413,7 @@ a browser test here now asserts what the system DOES (state, data flow, keyboard
 operability, focus order, ARIA exposure, persistence, streaming, timing) and
 never how it is drawn. A rendered-appearance question belongs in `mix
 design.lint` and in the source of the tokens, not in a test that measures a
-pixel.
+pixel. (check: apps/axonn_web/test/axonn_web/browser/appearance_discipline_test.exs)
 
 **A browser test reads the document and the accessibility tree.** It finds a
 control by its role, label or id, and asserts text, attributes, `data-state`
@@ -424,7 +424,7 @@ value the design publishes, focus visibility, a control shown or hidden, or a
 wait that grades nothing. "It looks right" is not a reason.
 `apps/axonn_web/test/axonn_web/browser/appearance_discipline_test.exs` scans
 the browser, promoted and support trees, and fails naming any file that reads
-style without that line.
+style without that line. (check: apps/axonn_web/test/axonn_web/browser/appearance_discipline_test.exs)
 
 **Flake is a defect in the test.** A browser test that fails intermittently is
 not a slow machine, it is a missing predicate. Wait on the state the product will
@@ -433,7 +433,7 @@ real signal into a slower green. Where the predicate genuinely cannot be stated,
 delete the assertion and say so, rather than leaving a test the team learns to
 re-run. `apps/axonn_web/test/axonn_web/browser/agent_chat_preview_journey_test.exs`
 and `apps/axonn/test/axonn/design/variant_selectability_test.exs` carry the
-worked examples in their moduledocs.
+worked examples in their moduledocs. (unenforced)
 
 ## A guard is only a guard once you have watched it fail
 
@@ -447,7 +447,7 @@ Green proves nothing. Before you keep a test that exists to catch something:
   3 passes while inputs 2 and 3 can move freely.
 * **Grade the artifact, not the source that produced it.** Read what a generator
   *generates* (`Scaffold.file_set/3`), never a regex over the generator's module
-  attributes: the second one passes when generation is broken.
+  attributes: the second one passes when generation is broken. (unenforced)
 * **Put the guard in the fast tier.** A guard that only runs under
   `:machine_global` fires after the mistake has shipped.
 * Derive a fixture's identity from a digest of its inputs rather than writing a
@@ -605,7 +605,7 @@ rises only by a committed edit.
 - The overlap registry: a test's key is its `subject` or `scenario` tag,
   and two tests never share one. Under `prepush` a duplicate key outside
   `apps/axonn/overlap.baseline` fails the run; merge or re-key the tests.
-  An unkeyed test is counted, never failed.
+  An unkeyed test is counted, never failed. (check: apps/axonn/dev/test_kit/examples/formatter.ex)
 - The suite's end lists declared outcomes no loaded companion covers.
 
 These close ADR 0009's "test linking" follow-up for actions. Flow steps
@@ -621,7 +621,7 @@ calls the executor. A call whose key has no recording ends the run with
 `:recording_missing`; the terminal event's `detail` names the key, the
 nearest recorded key and the components that differ (`request` for a changed
 prompt). A replayed invocation has `origin: :replayed`, reports the recorded
-cost, never opens a budget call and is left out of `tenant_spend`.
+cost, never opens a budget call and is left out of `tenant_spend`. (unenforced)
 
 * **Record.** `mix axonn.experiment.replay --mode record` admits each pair's
   runs in `:record`; `--mode recorded --from REPLAY_ID` replays one at zero
@@ -652,7 +652,7 @@ and play through `Axonn.TestSupport.RecordingDriver`.
 `on_exit` covers every ending ExUnit controls and none of the endings a
 developer produces. `System.cmd/3` runs `docker` as a client of a daemon that
 outlives it, so a beam killed at the shell leaves the container: `on_exit` is
-not skipped so much as never reached.
+not skipped so much as never reached. (unenforced)
 
 So anything a test creates outside the transaction needs a **sweep at suite
 start** as well as an `on_exit` — and the sweep has two rules:
@@ -663,7 +663,7 @@ start** as well as an `on_exit` — and the sweep has two rules:
   same host stays outside it. A blanket `docker volume prune` on the host that
   measured this would have destroyed three other projects' data directories.
 * **It must not fail the run.** A green suite reported as a failure because a
-  volume could not be removed is worse than the leak it closes.
+  volume could not be removed is worse than the leak it closes. (unenforced)
 
 ## Measure; never assert a speed
 
@@ -673,7 +673,7 @@ start** as well as an `on_exit` — and the sweep has two rules:
   your own branch already touches the thing being measured.
 * **Never lower a timeout to lock in a speedup.** `@timeout 900_000` is a
   ceiling for a pathological run, not a target; tightening it converts every
-  future slow run into a failed one.
+  future slow run into a failed one. (unenforced)
 * Concurrency is not free speed and is measured like everything else: browser
   cases are capped at `max_cases: 6` because 28 of them queue behind one
   Playwright driver — 11 failures at 28, none at 6, for 90.7s against 85.1s.
@@ -686,11 +686,11 @@ start** as well as an `on_exit` — and the sweep has two rules:
 * **A failure outside your change's scope belongs to the change that owns it.**
   Baseline against `main`, prove the failure pre-exists (a detached worktree at
   HEAD with none of your work applied), report it, do not fix it. See
-  `baseline-and-collisions.md`.
+  `baseline-and-collisions.md`. (unenforced)
 * **Never weaken a test to make a gate pass.** No deleted tests, loosened
   assertions, regenerated snapshots or `--no-verify`. When a guard fails after
   you widened what it guards, widen the *guard* — the tag test grew to follow
-  `bake_inputs/0` rather than shrinking to accept the new digest.
+  `bake_inputs/0` rather than shrinking to accept the new digest. (unenforced)
 
 ## What actually bounds a hung test
 
@@ -703,7 +703,7 @@ ExUnit's docs where you would look for it.
   modules. That default is not tight, and it does not need to be: the slowest
   test in `apps/axonn` outside a tier is **8.7s**, and the slowest in
   `apps/axonn_web` is **14.9s**. Six times the headroom is a ceiling working
-  as intended — see "Measure; never assert a speed".
+  as intended — see "Measure; never assert a speed". (unenforced)
 * **`setup_all` is not bounded by the tag at all.** A module with
   `@moduletag timeout: 300` whose `setup_all` slept 1 000 ms **passed**. The
   tag bounds the test body; a hang in `setup_all` has no ExUnit ceiling, which
@@ -744,10 +744,10 @@ will.**
   the pool in `:manual`. A later app's helper seeding on a connection it does not
   own raises `DBConnection.OwnershipError` *before* `ExUnit.start/1` — so that
   app's tests never ran under the gate while passing when run alone. Set `:auto`
-  around a seed and put the mode back.
+  around a seed and put the mode back. (unenforced)
 * Test support that stands in for a pipeline step must do what the step does.
   `ReferenceReady` opening a designer stage the real worker opens *create-or-
-  resume* is why two tests stopped racing a unique index to create it.
+  resume* is why two tests stopped racing a unique index to create it. (unenforced)
 * A production tag, image name or route is not an arbitrary string to reach for
   when a test needs one: it makes `git grep` report a pin that nothing pins.
 * An `apps/axonn_web` failure that names a different module every run is the
@@ -777,7 +777,7 @@ will.**
   full runs found nothing. Fixed by `Axonn.DataCase.drain_long_lived_readers/0`
   and `Axonn.Engine.Checks.owner_of/3`; the full `apps/axonn_web` suite has run
   1397/1397 twice since. **Run the module alone before believing it, still —
-  but a repeatable red module is now evidence of a real defect, not of load.**
+  but a repeatable red module is now evidence of a real defect, not of load.** (unenforced)
 * A long-lived process that reads the database is a teardown obligation, and
   the list of them has been wrong at every length it has had. Add one and it
   must go in `Axonn.DataCase.drain_long_lived_readers/0`, which is public for
@@ -785,7 +785,7 @@ will.**
   never passes through `DataCase.setup_sandbox/1`, so a reader drained in the
   non-browser teardown alone keeps leaking in the tier most likely to have
   started it. MEASURED twice — 2026-09-02 for the design recorder, 2026-09-13
-  for the workspace watcher.
+  for the workspace watcher. (unenforced)
 * Terminating those children is scoped to **orphans**, read from outside with
   `Process.info(pid, :monitors)`. The supervisors are node-global and `async:
   true` modules run side by side, so an unconditional per-test terminate
@@ -793,7 +793,7 @@ will.**
   repo-global `:real_schemas` mode. Reading monitors from outside is also the
   only way that survives a git-wedged watcher, which would never answer a
   `GenServer.call`. The unconditional stop lives in `sweep!/0` alone, where
-  `refuse_async!/1` has already forced `async: false`.
+  `refuse_async!/1` has already forced `async: false`. (unenforced)
 * `Axonn.Design.Variant.Recorder` is a boot singleton, so it can hold at most
   one sandbox allowance at a time and under `async: true` it held none. FIXED
   2026-09-14: the caller's `$callers` chain travels with `record/2`,
