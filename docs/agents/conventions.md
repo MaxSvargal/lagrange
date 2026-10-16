@@ -253,6 +253,14 @@ enforced by `pawl run`, not by this file.
   controllers or forms: load `phoenix-framework`. They hold the upstream usage
   rules, kept out of `CLAUDE.md` because they cost ~16k tokens in every session.
 - HTTP goes through `Req`. Never add `:httpoison`, `:tesla` or `:httpc`.
+- A side effect of a write (mail, a provider call, a storage delete, a job
+  for another system) is declared in the resource's `effects` section, never
+  called from a change, a validation or an `after_transaction` hook through
+  `after_commit`. The outbox records it in the write's transaction and runs
+  it after the commit, with retries and one idempotency key per run. A
+  generic action records it with `Axonn.Resource.Effects.enqueue/4`. Tests
+  call `Axonn.Resource.Effects.Testing.run_effects/0` to make it happen.
+  `mix effects.check` fails on a new call site (`platform/FR-023`).
 - A context is reached from outside only through its exports
   (`platform/FR-003`). `ops/contexts.exs` lists, per directory under
   `apps/axonn/lib/axonn` and for the top-level `Axonn` modules, the modules

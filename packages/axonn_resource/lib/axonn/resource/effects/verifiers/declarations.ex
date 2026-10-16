@@ -12,6 +12,7 @@ defmodule Axonn.Resource.Effects.Verifiers.Declarations do
   alias Spark.Error.DslError
 
   @types [:create, :update, :destroy]
+  @kinds [:action | @types]
 
   @impl true
   def verify(dsl) do
@@ -20,7 +21,7 @@ defmodule Axonn.Resource.Effects.Verifiers.Declarations do
     actions =
       dsl
       |> Verifier.get_entities([:actions])
-      |> Enum.filter(&(Map.get(&1, :type) in @types))
+      |> Enum.filter(&(Map.get(&1, :type) in @kinds))
 
     dsl
     |> Verifier.get_entities([:effects])

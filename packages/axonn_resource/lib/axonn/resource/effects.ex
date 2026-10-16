@@ -30,7 +30,9 @@ defmodule Axonn.Resource.Effects do
       on: [
         type: {:wrap_list, :atom},
         required: true,
-        doc: "Action names, or the types `:create`, `:update`, `:destroy`."
+        doc:
+          "Action names, or the types `:create`, `:update`, `:destroy`. " <>
+            "A generic action records its effects itself, with `enqueue/4`."
       ],
       run: [
         type: :atom,
@@ -89,17 +91,34 @@ defmodule Axonn.Resource.Effects do
   end
 
   @doc """
-  Records effect `name` of `record` by hand, for scripts and repair. A second
-  recording of one key answers `{:ok, :duplicate}`.
+  Records effect `name` of `record` by hand: from a generic action's
+  implementation, inside its transaction, or from scripts and repair.
+  `key:` and `payload:` replace the declared ones. A second recording of one
+  key answers `{:ok, :duplicate}`.
   """
-  @spec enqueue(Ash.Resource.record(), atom(), atom() | nil) ::
+  @spec enqueue(Ash.Resource.record(), atom(), atom() | nil, keyword()) ::
           {:ok, :recorded | :duplicate} | {:error, term()}
-  def enqueue(%resource{} = record, name, action \\ nil) do
+  def enqueue(%resource{} = record, name, action \\ nil, overrides \\ []) do
     case Axonn.Resource.Effects.Info.effect(resource, name) do
-      nil -> {:error, {:unknown_effect, resource, name}}
-      effect -> outbox().record(entry(effect, resource, action, record))
+      nil ->
+        {:error, {:unknown_effect, resource, name}}
+
+      effect ->
+        effect
+        |> entry(resource, action, record)
+        |> override(overrides)
+        |> outbox().record()
     end
   end
+
+  defp override(entry, overrides) do
+    Enum.reduce(overrides, entry, fn
+      {:key, key}, entry -> %{entry | key: to_string(key)}
+      {:payload, payload}, entry -> %{entry | payload: stringify(payload)}
+    end)
+  end
+
+  defp stringify(payload), do: Map.new(payload, fn {k, v} -> {to_string(k), v} end)
 
   @doc "Whether `effect`'s `when:` holds for `record`."
   @spec applies?(Declared.t(), module(), Ash.Resource.record()) :: boolean()
@@ -136,7 +155,7 @@ defmodule Axonn.Resource.Effects do
     do: %{"id" => Map.get(record, :id), "tenant_id" => tenant_id(record)}
 
   defp payload(%Declared{payload: payload}, resource, record),
-    do: payload |> evaluate(resource, record) |> Map.new(fn {k, v} -> {to_string(k), v} end)
+    do: payload |> evaluate(resource, record) |> stringify()
 
   defp tenant_id(record) do
     case Map.get(record, :tenant_id) do

@@ -23,6 +23,7 @@ beside it, with `changes/`, `checks/`, `validations/` and `workers/` subdirector
 | `billing/` | 16 | Plans, subscriptions and provider events (Stripe and a fake) | `billing` |
 | `storage/` | 12 | The only module that runs `git` (`repository.ex`), workspaces, object storage, content sniffing (`content.ex`) | none |
 | `verification/` | 3 | Recorded check violations (`Axonn.Verification.Violation`) and the platform recorder | `verification` |
+| `effects/` + `effects.ex` | 7 | The transactional outbox of declared side effects (`platform/FR-021`): `Run` rows, their `RunEffect` job and the attempt, retention (`workers/prune_runs.ex`); the `effects` section itself is in `packages/axonn_resource` | `platform` |
 | `assets/` | 9 | Project assets and tags | `assets` |
 | `metering/` | 9 | The consumption ledger and bounds; delegated and image consumption is recorded by `model_access/consumption.ex` | `metering` |
 | `studio/` + `studio.ex` | 40 | The composition module `axonn_web` calls. It owns no resource: conversations, the design flow, environments, template editing | `studio-*` |
@@ -92,6 +93,7 @@ and it has its own daisyUI components. Capability: `admin-console`.
 |---|---|
 | `packages/axonn_engine_contract/` | What a product writes against: the pipeline DSL (`pipeline/dsl.ex`), the seam behaviours (`lifecycle.ex`, `restorable.ex`, `prompt_source.ex`, `profile_source.ex`, `observer.ex`), `check.ex`, `tool.ex`, `roles/role.ex`, `declaration.ex`. Depends on `spark` alone |
 | `packages/axonn_resource/lib/axonn/verification/`, `resource/verification/` | The check runtime (`Axonn.Verification.Runtime`, `Violated`, `Recorder`) and the `verification` section that attaches `ensures` to actions (`Axonn.Resource.Verification`) |
+| `packages/axonn_resource/lib/axonn/resource/effects*` | The `effects` section (`Axonn.Resource.Effects`), the outbox port, `Testing` (`run_effects/0`, `assert_effect/2`) and `mix effects.check` with its allowance `ops/baselines/effects_check.tsv` |
 | `apps/axonn/dev/test_kit/examples*` | The examples kit, test only: `Axonn.Examples` companions (`*_examples.exs`), the runner, built state, path verifier, coverage and report formatter, the `lint.examples` and `lint.tautology` lints (`dev/test_kit/mix_tasks`) and the overlap registry (`apps/axonn/overlap.baseline`) |
 | `openspec/specs/<capability>/` | How the system behaves today |
 | `openspec/changes/` | Work in flight; `archive/` is frozen history, rarely worth reading |
