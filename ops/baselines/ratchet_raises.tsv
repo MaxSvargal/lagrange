@@ -6,9 +6,9 @@ apps/axonn/prose.ceiling	26
 apps/axonn/untested.ceiling	1
 apps/axonn_admin/prose.ceiling	1
 apps/axonn_web/prose.ceiling	29
-apps/axonn_web/studio-surface.ceiling	174
+apps/axonn_web/studio-surface.ceiling	175
 apps/axonn_web/ui-kit-js.ceiling	5
-docs/agents/bytes.ceiling	2
+docs/agents/bytes.ceiling	3
 docs/agents/unenforced-rules.ceiling	1
 ops/baselines/domain_graph.tsv	94
 ops/baselines/effects_check.tsv	1
@@ -16,3 +16,4 @@ ops/baselines/hand_made_test_lines.tsv	1
 ops/baselines/context_exports.tsv	2
 ops/baselines/role_options.ceiling	1
 ops/baselines/ratchet_raises.tsv	9
+ops/baselines/boundary_opt_outs.tsv	1

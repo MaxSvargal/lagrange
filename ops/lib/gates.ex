@@ -230,6 +230,18 @@ defmodule Ops.Gates do
         fix: {:edit, "the relationship printed above: invert it, or hold the id as data"}
       ),
       step(
+        "boundary_opt_outs",
+        "no app has more boundary opt-outs than its row (`verification/FR-057`)",
+        command: "run --no-start ops/scripts/boundary_opt_outs.exs",
+        scope: "boundary_opt_outs",
+        run: fn _argv ->
+          Mix.Task.rerun("run", ["--no-start", "ops/scripts/boundary_opt_outs.exs"])
+        end,
+        needs: [@compile_step],
+        fix:
+          {:edit, "the module printed above: declare its Boundary `deps:` and `exports:` instead"}
+      ),
+      step(
         "effects.check",
         "no external call or after-commit enqueue from a resource change (`platform/FR-023`)",
         run: task("effects.check"),

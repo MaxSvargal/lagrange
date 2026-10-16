@@ -1,0 +1,6 @@
+# Modules per app whose `use Boundary` sets `check: [in: false` or
+# `out: false` (verification/FR-057). A row only falls; a raise needs a
+# Ratchet-Raise: trailer. The shell has none.
+axonn	0
+axonn_admin	0
+axonn_web	0
