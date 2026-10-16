@@ -7,7 +7,8 @@ The steps are the aliases in `mix.exs`; this page is why they sit where they do.
 | Tier | Runs | What |
 |---|---|---|
 | T0 | every iteration | `mix precommit`, `mix openspec.ash.sync --check` |
-| T1 | every iteration | tests scoped to touched domains, properties at low `max_runs`, fault injection on the logic the iteration authored |
+| T1 | every iteration | tests scoped to touched domains, properties at low `max_runs` |
+| — | on demand | `mix mutate`, fault injection on the logic the iteration authored; never in a gate (`testing.md`) |
 | T2 | per change | tenancy + policy matrices, `mix ash.codegen --check`, contract snapshots, browser journeys for the user-visible flows the change touches |
 | T3 | per change | `mix openspec.ash.verify --strict`; LLM evaluator on prose residue only |
 | T4 | pre-merge | trial merge with main, re-run T2 |
@@ -89,6 +90,16 @@ violation, not a routine regeneration.
   partitions. `mix test.lanes --full` is the whole tree; it records passes
   and fails on a closure miss (`testing/FR-004`), and is the run after a
   change to `ops/ports.exs` or `Ops.TestClosure`.
+- **`prepush` runs every open change's contract graders** (operator,
+  2026-10-16). `mix test.contracts` runs each `openspec/changes/*/contract`
+  grader in a lane per app its `contract.yaml` names; `mix test.contracts
+  <change>` runs one change's. Promotion at archive is unchanged.
+- **`prepush` runs the tiers that ran only in CI** (operator, 2026-10-16:
+  CI cannot start jobs). `mix test.tiers` runs `:integration_cli`,
+  `:integration_reference` and `:stripe_live` each in its own lane with its
+  switch set, `:integration_caddy` through `docker/run-routing-tests.sh`, and
+  `:linux_bind_mount` on a Linux host; elsewhere it prints that the tier did
+  not run.
 - **`:machine_global` has its own `prepush` lanes.** The tier sweeps the whole
   Postgres cluster, but a lane is its own `mix test` invocation and so gets
   its own container, so the sweep cannot reach another lane's sandboxes.
@@ -96,9 +107,10 @@ violation, not a routine regeneration.
   machine_global:true` in partitions, `apps/axonn` with `--only
   machine_global:true` in partitions that set `AXONN_MACHINE_GLOBAL` to keep
   the tier, `apps/axonn_web` in partitions with `AXONN_REQUIRE_BROWSER`,
-  `AXONN_A11Y` and `AXONN_SOAK` set, `apps/axonn_admin`, and
-  `packages/axonn_kit` with `MIX_DEPS_PATH` at the umbrella's `deps/`
-  (`side_by_side_lanes/1` and `partitioned/2` in `mix.exs`). The tier was the
+  `AXONN_A11Y` and `AXONN_SOAK` set, and every other app and package with a
+  `test/test_helper.exs`, a package with `MIX_DEPS_PATH` at the umbrella's
+  `deps/` (`base_lanes/0` and `partitioned/2` in `mix.exs`). A selected test
+  file under no lane fails the step naming it. The tier was the
   gate's long pole. Measured 2026-10-14: its 392 tests took 2266s in one lane
   and 902s in four partitions, 108 + 122 + 81 + 81 tests, none failing.
   CI runs `--only machine_global:true` as its own shard too. Use the value

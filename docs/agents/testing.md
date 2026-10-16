@@ -16,7 +16,7 @@ Everything below was written down because it was paid for once.
 | iterating inside one app | `mix test --exclude machine_global:true` from that app | 109.0s / 2192 tests in `apps/axonn`, MEASURED 2026-09-03 |
 | about to commit | `mix precommit` | 2.07s on a clean tree, 10.07s before its diff-scoped steps skipped, MEASURED 2026-09-26 |
 | checking what a diff can break | `mix test.affected --since main` | the test files whose closure holds a changed file, in `prepush`'s lanes; `--dry-run --explain` prints them and why |
-| about to push to `main` | `mix prepush` | the steps and lanes are in `mix.exs` ([`gates.md`](gates.md) says why); its suite step is `mix test.affected`, the files with no recorded pass. The whole tree took 1678s, MEASURED 2026-09-26 at load average 8.6 |
+| about to push to `main` | `mix prepush` | the steps and lanes are in `mix.exs` ([`gates.md`](gates.md) says why); its suite step is `mix test.affected`, the files with no recorded pass, then `mix test.contracts` (every open change's graders) and `mix test.tiers` (the tiers below that no default run includes). The whole tree took 1678s, MEASURED 2026-09-26 at load average 8.6 |
 | after changing `ops/ports.exs` or `Ops.TestClosure` | `mix test.lanes --full` | every suite; records passes and fails on a closure miss |
 | touching the sandbox or generation | `mix test --only machine_global:true` | ~250s, needs Docker |
 
@@ -36,8 +36,10 @@ recorded; `machine_global` files run when their closure changed since the
 upstream base. A module named only at run time (a string, a computed
 `apply/3`) is outside the closure: `mix test.lanes --full` reports a file
 that fails under a key that had passed, and the fix is to name the module
-where the parse sees it. `mix test.affected --prune` drops keys older than
-30 days.
+where the parse sees it. A grader that scans a source tree rather than
+naming modules (`context_exports_test.exs`) declares `@moduletag closure:
+:tree`, and every source file is in its closure. `mix test.affected --prune`
+drops keys older than 30 days.
 
 `.githooks/pre-push` runs `prepush` **only for a push whose destination is
 `refs/heads/main`** (or `master`); every other destination gets
@@ -110,11 +112,11 @@ default, turned on by ONE documented switch.
 | --- | --- | --- | --- | --- |
 | `:machine_global` | the whole Postgres cluster to itself | on by default; excluded under `MIX_TEST_PARTITION` unless `AXONN_MACHINE_GLOBAL=1` | 40 | `prepush` own lanes, `ci.yml` own shard, `nightly.yml` unsharded |
 | `:integration_docker` | a Docker daemon | probed — `docker info` answers 0 | 17 | both `ci.yml` suites, `nightly.yml` |
-| `:integration_cli` | the real agent CLI | `AXONN_INTEGRATION_CLI=1` | 10 | `nightly.yml`, dispatch only |
-| `:integration_caddy` | a real Caddy admin socket | probed, after `docker compose --profile routing up -d` | 4 | `nightly.yml` routing job |
-| `:integration_reference` | the public internet | `AXONN_INTEGRATION_REFERENCE=1` | 1 | `nightly.yml`, `continue-on-error` |
-| `:stripe_live` | Stripe test mode: a `sk_test_`/`rk_test_` `STRIPE_SECRET_KEY` in the repo-root `.env` | `AXONN_INTEGRATION_STRIPE=1` | 1 | `nightly.yml`, `continue-on-error`, when the secret is set |
-| `:linux_bind_mount` | a bind mount that does not remap uids — Linux, not Docker Desktop's VM | probed — `:os.type()` is `{:unix, :linux}` | 1 | `ci.yml` machine-global shard, `nightly.yml` unsharded |
+| `:integration_cli` | the real agent CLI | `AXONN_INTEGRATION_CLI=1` | 10 | `prepush` tier lanes (`mix test.tiers`), `nightly.yml` dispatch |
+| `:integration_caddy` | a real Caddy admin socket | probed, after `docker compose --profile routing up -d` | 4 | `prepush` through `docker/run-routing-tests.sh` (`mix test.tiers`), `nightly.yml` routing job |
+| `:integration_reference` | the public internet | `AXONN_INTEGRATION_REFERENCE=1` | 1 | `prepush` tier lane (`mix test.tiers`), `nightly.yml` `continue-on-error` |
+| `:stripe_live` | Stripe test mode: a `sk_test_`/`rk_test_` `STRIPE_SECRET_KEY` in the repo-root `.env` | `AXONN_INTEGRATION_STRIPE=1` | 1 | `prepush` tier lane (`mix test.tiers`), `nightly.yml` `continue-on-error` when the secret is set |
+| `:linux_bind_mount` | a bind mount that does not remap uids — Linux, not Docker Desktop's VM | probed — `:os.type()` is `{:unix, :linux}` | 1 | `prepush` tier lane on a Linux host only (`mix test.tiers` names it as not run elsewhere), `ci.yml` machine-global shard, `nightly.yml` unsharded |
 | `:production_host` | the provisioned production host | probed — `/etc/axonn/production-host`, the file `ops/host/provision.sh` places | 14 | `ops/host/graders.sh`, on the host |
 | `:playwright` | a browser driver AND the Chromium build that driver pins | probed (driver, then `browsers.json` against the registry) / `AXONN_REQUIRE_BROWSER` | 114 | `prepush` web lane (required), `ci.yml` web job |
 | `:a11y` | a browser driver | `AXONN_A11Y=1` | 2 | `prepush` web lane, `ci.yml` web job |
