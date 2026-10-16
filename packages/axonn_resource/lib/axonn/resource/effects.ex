@@ -23,6 +23,7 @@ defmodule Axonn.Resource.Effects do
     name: :effect,
     target: Declared,
     args: [:name],
+    no_depend_modules: [:run],
     describe: "One side effect of the actions `on:` names, recorded with their commit.",
     examples: ["effect :send_invitation, on: [:invite], run: MyApp.Effects.SendInvitation"],
     schema: [
