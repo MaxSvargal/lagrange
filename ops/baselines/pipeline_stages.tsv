@@ -70,3 +70,10 @@ flow_detached_parent	child
 flow_detached_parent	after_child
 flow_drifting	count
 flow_drifting	after
+deploy	prove
+deploy	assemble
+deploy	migrate
+deploy	apply
+deploy	smoke
+deploy	ship
+flow_observed	fetch

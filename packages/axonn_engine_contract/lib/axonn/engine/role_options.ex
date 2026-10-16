@@ -1,8 +1,9 @@
 defmodule Axonn.Engine.RoleOptions do
   @moduledoc """
   Every option a pipeline may declare for a role (`agents/FR-470`): its
-  type, default, meaning, the engine function that reads it, its concern
-  and the requirement that introduced it (`agents/FR-472`). The model DSL's
+  type, default, meaning, its concern and the requirement that introduced
+  it (`agents/FR-472`), with the engine function that reads it as the host
+  configures it under `:readers` (`agents/FR-470`). The model DSL's
   schema, `Axonn.Engine.Flow.Step.model_options/0` and the engine's
   defaults are built from this list.
 
@@ -24,7 +25,7 @@ defmodule Axonn.Engine.RoleOptions do
           required(:type) => term(),
           required(:default) => term(),
           required(:doc) => String.t(),
-          required(:reader) => {module(), atom(), arity()}
+          required(:reader) => {module(), atom(), arity()} | nil
         }
 
   @options [
@@ -34,8 +35,7 @@ defmodule Axonn.Engine.RoleOptions do
       requirement: "design/FR-432",
       type: {:list, :string},
       default: [],
-      doc: "Profile subjects the role's stages are configured under, beside its own.",
-      reader: {Axonn.Engine.Pipelines, :subjects, 1}
+      doc: "Profile subjects the role's stages are configured under, beside its own."
     },
     %{
       name: :grants,
@@ -43,8 +43,7 @@ defmodule Axonn.Engine.RoleOptions do
       requirement: "agents/FR-428",
       type: {:in, [:run, :none]},
       default: :none,
-      doc: "`:run` grants the role's stages every platform tool, run tools included.",
-      reader: {Axonn.Engine.StageTools, :granted, 2}
+      doc: "`:run` grants the role's stages every platform tool, run tools included."
     },
     %{
       name: :measured_by,
@@ -52,8 +51,7 @@ defmodule Axonn.Engine.RoleOptions do
       requirement: "agents/FR-428",
       type: {:in, [:size, nil]},
       default: nil,
-      doc: "`:size` measures the role's plan against the escalation bounds.",
-      reader: {Axonn.Engine.Escalation, :check, 2}
+      doc: "`:size` measures the role's plan against the escalation bounds."
     },
     %{
       name: :judges,
@@ -61,8 +59,7 @@ defmodule Axonn.Engine.RoleOptions do
       requirement: "agents/FR-428",
       type: :boolean,
       default: false,
-      doc: "The role returns verdicts; its second send-back brings the escalation target in.",
-      reader: {Axonn.Engine.Escalation, :at_send_back, 4}
+      doc: "The role returns verdicts; its second send-back brings the escalation target in."
     },
     %{
       name: :escalates_to,
@@ -70,8 +67,7 @@ defmodule Axonn.Engine.RoleOptions do
       requirement: "agents/FR-428",
       type: :any,
       default: nil,
-      doc: "The `{role, pass}` an escalation of this role's stage hands the run to.",
-      reader: {Axonn.Engine.Escalation, :at_send_back, 4}
+      doc: "The `{role, pass}` an escalation of this role's stage hands the run to."
     },
     %{
       name: :draft_keys,
@@ -79,8 +75,7 @@ defmodule Axonn.Engine.RoleOptions do
       requirement: "agents/FR-428",
       type: {:list, :string},
       default: [],
-      doc: "The plan keys an escalation hands to its target as the draft.",
-      reader: {Axonn.Engine.Pipeline, :escalate, 2}
+      doc: "The plan keys an escalation hands to its target as the draft."
     },
     %{
       name: :continues_plan,
@@ -88,8 +83,7 @@ defmodule Axonn.Engine.RoleOptions do
       requirement: "agents/FR-428",
       type: :boolean,
       default: false,
-      doc: "The execute call continues the session its plan call opened.",
-      reader: {Axonn.Engine.Roles.Model, :continues_plan?, 1}
+      doc: "The execute call continues the session its plan call opened."
     },
     %{
       name: :prompt_sections,
@@ -98,8 +92,7 @@ defmodule Axonn.Engine.RoleOptions do
       key: :sections,
       type: {:list, :atom},
       default: [],
-      doc: "Extra prompt sections; `:project_items` adds the run's build and items.",
-      reader: {Axonn.Engine.Roles.PromptSections, :with_build, 2}
+      doc: "Extra prompt sections; `:project_items` adds the run's build and items."
     },
     %{
       name: :suggests_profile,
@@ -107,8 +100,7 @@ defmodule Axonn.Engine.RoleOptions do
       requirement: "agents/FR-428",
       type: :boolean,
       default: false,
-      doc: "The role's stages may suggest profile changes.",
-      reader: {Axonn.Engine.Profiles.Defaults, :for, 1}
+      doc: "The role's stages may suggest profile changes."
     },
     %{
       name: :droughts,
@@ -116,8 +108,7 @@ defmodule Axonn.Engine.RoleOptions do
       requirement: "agents/FR-428",
       type: :boolean,
       default: false,
-      doc: "The role's stages are watched for tool droughts.",
-      reader: {Axonn.Engine.Walls.Detect, :new, 1}
+      doc: "The role's stages are watched for tool droughts."
     },
     %{
       name: :workspace,
@@ -125,8 +116,7 @@ defmodule Axonn.Engine.RoleOptions do
       requirement: "agents/FR-428",
       type: {:in, [:writes, :reads]},
       default: :reads,
-      doc: "`:writes` marks the role that edits the run's workspace.",
-      reader: {Axonn.Engine.StageExecution, :execute, 2}
+      doc: "`:writes` marks the role that edits the run's workspace."
     },
     %{
       name: :run_kind,
@@ -134,14 +124,16 @@ defmodule Axonn.Engine.RoleOptions do
       requirement: "agents/FR-428",
       type: :atom,
       default: nil,
-      doc: "The kind of a run that reached a stage of this role.",
-      reader: {Axonn.Engine.Run.Kind, :expression, 2}
+      doc: "The kind of a run that reached a stage of this role."
     }
   ]
 
-  @doc "Every role option, in declaration order."
+  @doc "Every role option, in declaration order, with its configured reader."
   @spec all() :: [option()]
-  def all, do: Enum.to_list(@options)
+  def all do
+    readers = Application.get_env(:axonn_engine_contract, :readers, %{})
+    for option <- @options, do: Map.put(option, :reader, Map.get(readers, option.name))
+  end
 
   @doc "The concerns a role's model options are declared under."
   @spec concerns() :: [concern()]
