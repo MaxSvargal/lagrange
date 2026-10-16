@@ -1,7 +1,7 @@
 defmodule Axonn.Resource.Verification.Info do
   @moduledoc "Reads a resource's `verification` section (`verification/FR-002`)."
 
-  alias Axonn.Resource.Verification.{Ensures, Outcomes, Untested}
+  alias Axonn.Resource.Verification.{Ensures, Outcomes, State, Transition, Untested}
 
   @doc "Every `outcomes` entry."
   @spec outcomes(module() | map()) :: [%Outcomes{}]
@@ -26,6 +26,18 @@ defmodule Axonn.Resource.Verification.Info do
   def untested(resource, action) do
     Enum.find_value(untested(resource), &(&1.action == action && &1.reason))
   end
+
+  @doc "Every named `state`."
+  @spec states(module() | map()) :: [%State{}]
+  def states(resource), do: entities(resource, State)
+
+  @doc "The attributes of state `name`, or nil."
+  @spec state(module() | map(), atom()) :: keyword() | nil
+  def state(resource, name), do: Enum.find_value(states(resource), &(&1.name == name && &1.attributes))
+
+  @doc "Every declared `transition`."
+  @spec transitions(module() | map()) :: [%Transition{}]
+  def transitions(resource), do: entities(resource, Transition)
 
   @doc "Whether `resource` uses the extension."
   @spec verified?(module()) :: boolean()

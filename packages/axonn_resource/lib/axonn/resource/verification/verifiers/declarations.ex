@@ -1,12 +1,13 @@
 defmodule Axonn.Resource.Verification.Verifiers.Declarations do
   @moduledoc """
-  Refuses a `verification` entry naming an action the resource lacks, an
-  `ensures` that is not a `{Module, :fun}` reference, and an action carrying
-  both `outcomes` and `untested` (`verification/FR-002`, `verification/FR-009`).
+  Refuses a `verification` entry naming an action or attribute the resource
+  lacks, an `ensures` that is not a `{Module, :fun}` reference, and an action
+  carrying both `outcomes` and `untested` (`verification/FR-002`,
+  `verification/FR-009`, `verification/FR-012`, `verification/FR-014`).
   """
   use Spark.Dsl.Verifier
 
-  alias Axonn.Resource.Verification.{Ensures, Outcomes, Untested}
+  alias Axonn.Resource.Verification.{Ensures, Outcomes, State, Transition, Untested}
   alias Spark.Dsl.Verifier
   alias Spark.Error.DslError
 
@@ -14,10 +15,12 @@ defmodule Axonn.Resource.Verification.Verifiers.Declarations do
   def verify(dsl) do
     module = Verifier.get_persisted(dsl, :module)
     actions = dsl |> Ash.Resource.Info.actions() |> MapSet.new(& &1.name)
+    attributes = dsl |> Ash.Resource.Info.attributes() |> MapSet.new(& &1.name)
     entries = Verifier.get_entities(dsl, [:verification])
 
     errors =
       Enum.flat_map(entries, &unknown(&1, actions)) ++
+        Enum.flat_map(entries, &attributes(&1, attributes)) ++
         Enum.flat_map(entries, &reference/1) ++ both(entries)
 
     case errors do
@@ -29,11 +32,27 @@ defmodule Axonn.Resource.Verification.Verifiers.Declarations do
     end
   end
 
+  defp unknown(%State{}, _actions), do: []
+
   defp unknown(%{action: action} = entry, actions) do
     if MapSet.member?(actions, action),
       do: [],
       else: ["#{kind(entry)} names #{inspect(action)}, which is not an action of this resource"]
   end
+
+  defp attributes(%State{name: name, attributes: values}, attributes) do
+    for {attribute, _value} <- values, not MapSet.member?(attributes, attribute) do
+      "state #{inspect(name)} sets #{inspect(attribute)}, which is not an attribute of this resource"
+    end
+  end
+
+  defp attributes(%Transition{action: action, attribute: attribute}, attributes) do
+    if MapSet.member?(attributes, attribute),
+      do: [],
+      else: ["transition #{inspect(action)} names #{inspect(attribute)}, which is not an attribute"]
+  end
+
+  defp attributes(_entry, _attributes), do: []
 
   defp reference(%Ensures{check: {module, fun}}) when is_atom(module) and is_atom(fun), do: []
 
@@ -53,4 +72,5 @@ defmodule Axonn.Resource.Verification.Verifiers.Declarations do
   defp kind(%Outcomes{}), do: "outcomes"
   defp kind(%Ensures{}), do: "ensures"
   defp kind(%Untested{}), do: "untested"
+  defp kind(%Transition{}), do: "transition"
 end

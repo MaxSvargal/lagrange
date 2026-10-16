@@ -1,8 +1,10 @@
 defmodule Axonn.Resource.Verification do
   @moduledoc """
   The `verification` section: an action's declared `outcomes`, its
-  `ensures` checks, and why an action has no examples (`verification/FR-002`,
-  `verification/FR-004`, `verification/FR-009`).
+  `ensures` checks, why an action has no examples, the named states its
+  examples build, and the states each action may start from
+  (`verification/FR-002`, `verification/FR-004`, `verification/FR-009`,
+  `verification/FR-012`, `verification/FR-014`).
   """
 
   defmodule Outcomes do
@@ -18,6 +20,16 @@ defmodule Axonn.Resource.Verification do
   defmodule Untested do
     @moduledoc "Why an action has no examples."
     defstruct [:action, :reason, __spark_metadata__: nil]
+  end
+
+  defmodule State do
+    @moduledoc "A named set of attribute values an example's `given` builds."
+    defstruct [:name, :attributes, __spark_metadata__: nil]
+  end
+
+  defmodule Transition do
+    @moduledoc "The values of `attribute` an action may start from."
+    defstruct [:action, :from, :attribute, __spark_metadata__: nil]
   end
 
   @outcomes %Spark.Dsl.Entity{
@@ -65,10 +77,39 @@ defmodule Axonn.Resource.Verification do
     ]
   }
 
+  @state %Spark.Dsl.Entity{
+    name: :state,
+    target: State,
+    args: [:name, :attributes],
+    describe: """
+    A row state examples build by name. `:unique` gives an attribute a value
+    unique to each example.
+    """,
+    examples: ["state :pending_custom, kind: :custom, status: :pending"],
+    schema: [
+      name: [type: :atom, required: true, doc: "The state's name."],
+      attributes: [type: :keyword_list, required: true, doc: "Attribute values."]
+    ]
+  }
+
+  @transition %Spark.Dsl.Entity{
+    name: :transition,
+    target: Transition,
+    args: [:action],
+    describe: "The values of `attribute` `action` may start from; every other value is refused.",
+    examples: ["transition :expire_unverified, from: [:pending]"],
+    schema: [
+      action: [type: :atom, required: true, doc: "The action."],
+      from: [type: {:list, :atom}, required: true, doc: "The allowed starting values."],
+      attribute: [type: :atom, default: :status, doc: "The state attribute."]
+    ]
+  }
+
   @verification %Spark.Dsl.Section{
     name: :verification,
-    describe: "Declared outcomes, postconditions and untested reasons, keyed by action.",
-    entities: [@outcomes, @ensures, @untested]
+    describe:
+      "Declared outcomes, postconditions, untested reasons, named states and transitions.",
+    entities: [@outcomes, @ensures, @untested, @state, @transition]
   }
 
   use Spark.Dsl.Extension,
