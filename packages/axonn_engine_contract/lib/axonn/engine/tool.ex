@@ -44,12 +44,14 @@ defmodule Axonn.Engine.Tool do
   defp behaviours(module),
     do: module.module_info(:attributes) |> Keyword.get_values(:behaviour) |> List.flatten()
 
+  @doc "The tool's `deterministic?/0`, or `true` when it does not define one."
   @spec deterministic?(module()) :: boolean()
   def deterministic?(module) do
     Code.ensure_loaded(module)
     if function_exported?(module, :deterministic?, 0), do: module.deterministic?(), else: true
   end
 
+  @doc "The tool's `run_scoped/0`, or `[]` when it does not define one."
   @spec run_scoped(module()) :: [atom()]
   def run_scoped(module) do
     Code.ensure_loaded(module)

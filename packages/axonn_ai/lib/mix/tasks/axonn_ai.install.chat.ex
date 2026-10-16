@@ -26,7 +26,10 @@ if Code.ensure_loaded?(Igniter) do
       prefix = AxonnKit.prefix(igniter)
       web_module = AxonnKit.web(igniter)
       dir = AxonnKit.web_dir(igniter)
-      {who?, igniter} = Igniter.Project.Module.module_exists(igniter, Module.concat(web_module, Who))
+
+      {who?, igniter} =
+        Igniter.Project.Module.module_exists(igniter, Module.concat(web_module, Who))
+
       spell = &AxonnKit.Naming.spell(&1, inspect(prefix), to_string(AxonnKit.app(igniter)))
       conversation = AxonnKit.resource(igniter, ChatConversation)
       message = AxonnKit.resource(igniter, ChatMessage)
@@ -39,9 +42,12 @@ if Code.ensure_loaded?(Igniter) do
       |> Ash.Domain.Igniter.add_resource_reference(AxonnKit.domain(igniter), message)
       |> AxonnKit.create_module(Module.concat(prefix, Chat), spell.(chat()))
       |> AxonnKit.create_module(Module.concat(web_module, ChatLive), spell.(live(who?)))
-      |> AxonnKit.create_module(Module.concat(web_module, ChatsController), spell.(chats_controller()))
+      |> AxonnKit.create_module(
+        Module.concat(web_module, ChatsController),
+        spell.(chats_controller())
+      )
       |> AxonnKit.create_module(Module.concat(web_module, ChatsHTML), spell.(chats_html()))
-      |> routes(dir, spell)
+      |> routes(dir)
       |> AxonnKit.insert(
         AxonnKit.module_path(igniter, Module.concat(web_module, OwnerHTML)),
         "/owner/chats",
@@ -56,7 +62,7 @@ if Code.ensure_loaded?(Igniter) do
       |> AxonnKit.create_module(Module.concat(web_module, ChatTest), spell.(test()), :test)
     end
 
-    defp routes(igniter, dir, spell) do
+    defp routes(igniter, dir) do
       router = dir <> "/router.ex"
 
       igniter
@@ -67,8 +73,18 @@ if Code.ensure_loaded?(Igniter) do
         "    get \"/\", OwnerController, :index\n",
         "    get \"/\", OwnerController, :index\n    get \"/chats\", ChatsController, :index\n"
       )
-      |> AxonnKit.insert(router, "plug :visitor", "    plug :frame_headers\n", "    plug :frame_headers\n    plug :visitor\n")
-      |> AxonnKit.insert(router, "defp visitor(conn", ~r/\nend\s*\z/, "\n\n" <> AxonnKit.Base.visitor_plug() <> "end\n")
+      |> AxonnKit.insert(
+        router,
+        "plug :visitor",
+        "    plug :frame_headers\n",
+        "    plug :frame_headers\n    plug :visitor\n"
+      )
+      |> AxonnKit.insert(
+        router,
+        "defp visitor(conn",
+        ~r/\nend\s*\z/,
+        "\n\n" <> AxonnKit.Base.visitor_plug() <> "end\n"
+      )
     end
 
     defp conversation do

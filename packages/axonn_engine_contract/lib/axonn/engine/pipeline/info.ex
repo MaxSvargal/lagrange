@@ -21,6 +21,7 @@ defmodule Axonn.Engine.Pipeline.Info do
   @spec tools(module() | map()) :: [Dsl.Tool.t()]
   def tools(dsl), do: Spark.Dsl.Extension.get_entities(dsl, [:tools])
 
+  @doc "The declared tool named `name`."
   @spec tool(module() | map(), atom()) :: {:ok, Dsl.Tool.t()} | :error
   def tool(dsl, name) do
     case Enum.find(tools(dsl), &(&1.name == name)) do
@@ -37,9 +38,11 @@ defmodule Axonn.Engine.Pipeline.Info do
   @spec all_roles(module() | map()) :: [Dsl.Role.t()]
   def all_roles(dsl), do: dsl |> roles() |> Enum.filter(&match?(%Dsl.Role{}, &1))
 
+  @doc "The declared passes of roles that run more than once."
   @spec passes(module() | map()) :: [Dsl.Pass.t()]
   def passes(dsl), do: dsl |> roles() |> Enum.filter(&match?(%Dsl.Pass{}, &1))
 
+  @doc "The declared `stage` entities, before the stages are built."
   @spec stage_entities(module() | map()) :: [Dsl.StageEntity.t()]
   def stage_entities(dsl), do: dsl |> pipeline() |> Enum.filter(&match?(%Dsl.StageEntity{}, &1))
 
@@ -67,6 +70,7 @@ defmodule Axonn.Engine.Pipeline.Info do
   @spec artifacts(module() | map()) :: [Dsl.Artifact.t()]
   def artifacts(dsl), do: dsl |> all_artifacts() |> Enum.reject(& &1.retired?)
 
+  @doc "The live artifact type named `name`."
   @spec artifact(module() | map(), atom()) :: {:ok, Dsl.Artifact.t()} | :error
   def artifact(dsl, name) do
     case Enum.find(artifacts(dsl), &(&1.name == name)) do
@@ -75,12 +79,15 @@ defmodule Axonn.Engine.Pipeline.Info do
     end
   end
 
+  @doc "The retired artifact types, which rows recorded before the removal still carry."
   @spec retired_artifacts(module() | map()) :: [Dsl.Artifact.t()]
   def retired_artifacts(dsl), do: dsl |> all_artifacts() |> Enum.filter(& &1.retired?)
 
+  @doc "Every declared artifact type, retired ones included."
   @spec all_artifacts(module() | map()) :: [Dsl.Artifact.t()]
   def all_artifacts(dsl), do: Spark.Dsl.Extension.get_entities(dsl, [:artifacts])
 
+  @doc "The retired stages, each read as the stage that replaced it."
   @spec retired_stages(module() | map()) :: [Dsl.RetiredStage.t()]
   def retired_stages(dsl),
     do: dsl |> pipeline() |> Enum.filter(&match?(%Dsl.RetiredStage{}, &1))

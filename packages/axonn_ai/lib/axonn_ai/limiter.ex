@@ -7,6 +7,7 @@ defmodule AxonnAi.Limiter do
 
   use GenServer
 
+  @doc false
   def start_link(_opts), do: GenServer.start_link(__MODULE__, %{}, name: __MODULE__)
 
   @doc """
@@ -17,6 +18,7 @@ defmodule AxonnAi.Limiter do
   def hit(key, limit, window), do: GenServer.call(__MODULE__, {:hit, key, limit, window})
 
   @doc "Forgets every count."
+  @spec clear() :: :ok
   def clear, do: GenServer.call(__MODULE__, :clear)
 
   @doc "A whole number read from the environment variable `name`, or `default`."

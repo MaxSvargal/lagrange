@@ -19,7 +19,11 @@ defmodule AxonnKit.MixProject do
         links: %{},
         files: ~w(lib priv mix.exs README.md usage-rules.md LICENSE)
       ],
-      docs: [main: "readme", extras: ["README.md"]]
+      docs: [
+        main: "readme",
+        extras: ["README.md", "usage-rules.md"],
+        groups_for_modules: groups()
+      ]
     ]
   end
 
@@ -29,6 +33,29 @@ defmodule AxonnKit.MixProject do
   defp lockfile do
     umbrella = Path.expand("../../mix.lock", __DIR__)
     if File.regular?(umbrella), do: umbrella, else: "mix.lock"
+  end
+
+  defp groups do
+    [
+      Generators: [AxonnKit, AxonnKit.Plan, AxonnKit.Naming, AxonnKit.Build, AxonnKit.Wiring],
+      "Generated code": [
+        AxonnKit.Base,
+        AxonnKit.Backend,
+        AxonnKit.Resources,
+        AxonnKit.Resources.Scoped,
+        AxonnKit.Operations,
+        AxonnKit.Operations.Scoped,
+        AxonnKit.Forms,
+        AxonnKit.Mounts,
+        AxonnKit.PageData,
+        AxonnKit.Extensions,
+        AxonnKit.Extensions.Migration,
+        AxonnKit.Samples,
+        AxonnKit.Seeds
+      ],
+      "Accounts and subscriptions": ~r/^AxonnKit\.(Accounts|Subscriptions|Entitlements)/,
+      Testing: [AxonnKit.OperationTest, AxonnKit.ViewTest, AxonnKit.Probe, AxonnKit.Probe.Form]
+    ]
   end
 
   defp deps do

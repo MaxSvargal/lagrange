@@ -35,6 +35,7 @@ defmodule Axonn.Engine.Pipeline.Dsl.Verifiers.Support do
   def verdict([]), do: :ok
   def verdict(errors), do: {:error, errors}
 
+  @doc "A stage key `{role, pass}` as it reads in an error."
   @spec name(term()) :: String.t()
   def name({role, nil}), do: inspect(role)
   def name({role, pass}), do: "#{inspect(role)}, #{inspect(pass)}"
