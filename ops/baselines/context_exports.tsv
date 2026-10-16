@@ -1,0 +1,27 @@
+# The ceiling of each context's listed exports (platform/FR-031). Lower a
+# number when its context lists fewer; raising one is a reviewed decision.
+Accounts	15
+Assets	1
+Axonn	9
+Billing	1
+Build	28
+Design	92
+Effects	0
+Engine	100
+Hosting	32
+Http	2
+Mailer	2
+Metering	2
+ModelAccess	11
+Observability	0
+Operators	8
+Passkeys	6
+Release	2
+Repo	2
+Routing	12
+Storage	8
+Studio	10
+Tenancy	9
+Tracing	1
+Verification	0
+Webhooks	1

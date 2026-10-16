@@ -63,7 +63,7 @@ defmodule Ops.ContextBrief do
       layer: entry[:layer],
       rank: entry[:rank],
       callees: callees(context, declaration),
-      exports: Enum.map(entry[:exports] || [], &inspect/1),
+      exports: exports(entry, owned),
       domains: domains(owned),
       requirements:
         requirements(
@@ -132,6 +132,20 @@ defmodule Ops.ContextBrief do
 
       %{domain: inspect(module), resources: Enum.sort_by(resources, & &1.resource)}
     end
+  end
+
+  defp exports(entry, owned) do
+    generated =
+      for module <- owned,
+          domain?(module),
+          exported <- [module | Ash.Domain.Info.resources(module)],
+          do: exported
+
+    (entry[:exports] || [])
+    |> Enum.concat(generated)
+    |> Enum.uniq()
+    |> Enum.sort()
+    |> Enum.map(&inspect/1)
   end
 
   defp domain?(module), do: Code.ensure_loaded?(module) and Spark.Dsl.is?(module, Ash.Domain)
