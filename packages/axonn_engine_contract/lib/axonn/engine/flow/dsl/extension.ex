@@ -1,0 +1,111 @@
+defmodule Axonn.Engine.Flow.Dsl.Extension do
+  @moduledoc """
+  The `flow` section (`agents/FR-461`): `step`, `map`, `wait`, `branch` and
+  `flow` (a child run). A step's name is its role in the run's records.
+  """
+
+  alias Axonn.Engine.Flow.Dsl
+  alias Axonn.Engine.Flow.Step
+
+  @model_schema for option <- Step.model_options(),
+                    do: {option, [type: :any, doc: "An option of the model executor."]}
+
+  @step_schema [
+                 name: [type: :atom, required: true],
+                 run: [type: :atom, doc: "A module implementing `Axonn.Engine.Flow.Step`."],
+                 executor: [
+                   type: :any,
+                   doc: "`:model`, `{:tool, name}` or `{:action, resource, action}`."
+                 ],
+                 pure: [
+                   type: :boolean,
+                   default: false,
+                   doc: "Runs in its chain's job, unrecorded until the chain ends."
+                 ],
+                 compensate: [type: :atom, doc: "A module whose `compensate/2` undoes the step."],
+                 attempts: [type: :pos_integer, default: 3],
+                 next: [type: :atom, doc: "The step after this one, or `:complete`."]
+               ] ++ @model_schema
+
+  @step %Spark.Dsl.Entity{
+    name: :step,
+    describe: "A step that runs its executor once and records its result.",
+    target: Step,
+    args: [:name],
+    auto_set_fields: [kind: :step],
+    schema: @step_schema
+  }
+
+  @map %Spark.Dsl.Entity{
+    name: :map,
+    describe: "One child stage per item of an earlier step's list, joined once.",
+    target: Step,
+    args: [:name],
+    auto_set_fields: [kind: :map],
+    entities: [steps: [@step]],
+    schema: [
+      name: [type: :atom, required: true],
+      over: [type: :any, required: true, doc: "`{step, key}`: the list to map over."],
+      max_concurrency: [type: :pos_integer, default: 4],
+      attempts: [type: :pos_integer, default: 3],
+      next: [type: :atom]
+    ]
+  }
+
+  @wait %Spark.Dsl.Entity{
+    name: :wait,
+    describe: "Waits for a condition, a signal or a timer, checked by the engine's clock.",
+    target: Step,
+    args: [:name],
+    auto_set_fields: [kind: :wait],
+    schema: [
+      name: [type: :atom, required: true],
+      until: [type: :any, doc: "`{module, function}` called as `(state, context)`."],
+      on: [type: :any, doc: "`{:signal, name}` or `{:timer, ms}`."],
+      every: [type: :pos_integer, default: 60_000, doc: "Milliseconds between checks."],
+      deadline: [type: :pos_integer, doc: "Milliseconds after the wait began."],
+      on_deadline: [type: :atom, doc: "The step a run past the deadline continues at."],
+      attempts: [type: :pos_integer, default: 3],
+      next: [type: :atom]
+    ]
+  }
+
+  @branch %Spark.Dsl.Entity{
+    name: :branch,
+    describe: "Continues at the first arm whose `{module, function}` holds, else at `else`.",
+    target: Step,
+    args: [:name],
+    auto_set_fields: [kind: :branch, pure: true],
+    schema: [
+      name: [type: :atom, required: true],
+      when: [type: :keyword_list, required: true, doc: "`[step: {module, function}]`."],
+      else: [type: :atom, required: true]
+    ]
+  }
+
+  @child %Spark.Dsl.Entity{
+    name: :flow,
+    describe: "A child run of another flow on this run's input.",
+    target: Step,
+    args: [:name, :flow],
+    auto_set_fields: [kind: :flow],
+    schema: [
+      name: [type: :atom, required: true],
+      flow: [type: :atom, required: true],
+      parent: [type: {:in, [:cancel, :detach]}, default: :cancel],
+      attempts: [type: :pos_integer, default: 3],
+      next: [type: :atom]
+    ]
+  }
+
+  @flow %Spark.Dsl.Section{
+    name: :flow,
+    describe: "The steps of the flow, in run order.",
+    entities: [@step, @map, @wait, @branch, @child]
+  }
+
+  use Spark.Dsl.Extension,
+    sections: [@flow],
+    transformers: [Dsl.Transformers.BuildSteps, Dsl.Transformers.Check],
+    verifiers: [Dsl.Verifiers.StepsResolve]
+end

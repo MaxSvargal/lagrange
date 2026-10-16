@@ -515,7 +515,7 @@
       Axonn.Routing.Pacing,
       Axonn.Routing.Targets,
       Axonn.Routing.Verify,
-      Axonn.Routing.Workers.EmailDomainVerificationWorker
+      Axonn.Routing.Verification
     ]
   ],
   "Storage" => [

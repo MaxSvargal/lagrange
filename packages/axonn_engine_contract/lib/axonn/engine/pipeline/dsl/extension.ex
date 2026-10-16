@@ -284,13 +284,72 @@ defmodule Axonn.Engine.Pipeline.Dsl.Extension do
     entities: [@check]
   }
 
+  @gate_input %Spark.Dsl.Entity{
+    name: :input,
+    describe: "A typed value the gate asks for, cast and constrained by its Ash type.",
+    target: Dsl.Gate.Input,
+    args: [:name, :type],
+    schema: [
+      name: [type: :atom, required: true],
+      type: [type: :any, required: true, doc: "Any type `Ash.Type.get_type/1` resolves."],
+      label: [type: :string],
+      constraints: [type: :keyword_list, default: [], doc: "The type's constraints."],
+      default: [type: :any, doc: "A value, or `{module, function}` called as `(run)`."],
+      optional?: [type: :boolean, default: false]
+    ]
+  }
+
+  @gate_choice %Spark.Dsl.Entity{
+    name: :choose,
+    describe: "A pick among options the gate reads from the run.",
+    target: Dsl.Gate.Choice,
+    args: [:name],
+    schema: [
+      name: [type: :atom, required: true],
+      label: [type: :string],
+      from: [
+        type: :any,
+        required: true,
+        doc: "`{module, function}` called as `(run)`, answering `%{id, label, preview}` maps."
+      ],
+      many?: [type: :boolean, default: false],
+      default: [type: :any, doc: "`:all`, an option id, or `{module, function}`."],
+      optional?: [type: :boolean, default: false]
+    ]
+  }
+
+  @gate_action %Spark.Dsl.Entity{
+    name: :action,
+    describe: "A way to answer the gate, and where it sends the run.",
+    target: Dsl.Gate.Action,
+    args: [:name],
+    schema: [
+      name: [type: :atom, required: true],
+      label: [type: :string, required: true],
+      style: [type: {:in, [:primary, :secondary, :danger]}, default: :secondary],
+      inputs: [
+        type: :any,
+        default: :all,
+        doc: "`:all`, or the names of the inputs and choices the action takes."
+      ],
+      effect: [
+        type: :any,
+        default: :resume,
+        doc: "`:resume`, `{:reruns, role}`, `{:skip_to, stage}` or `:cancel`."
+      ]
+    ]
+  }
+
   @gate %Spark.Dsl.Entity{
     name: :gate,
     describe: "A decision a run can stop for, with the sentence a person reads.",
     target: Dsl.Gate,
     args: [:name],
+    entities: [inputs: [@gate_input], choices: [@gate_choice], actions: [@gate_action]],
     schema: [
       name: [type: :atom, required: true],
+      as: [type: {:in, [nil, :modal, :inline, :choice, :buttons]}, default: nil],
+      render: [type: :atom, doc: "A module with `render/1` that draws the gate."],
       label: [
         type: :string,
         doc: "The sentence a person reads; required of a registered pipeline's gate."
@@ -507,6 +566,7 @@ defmodule Axonn.Engine.Pipeline.Dsl.Extension do
       Dsl.Verifiers.OneProducer,
       Dsl.Verifiers.ExecutorsDeclared,
       Dsl.Verifiers.ReuseEligible,
-      Dsl.Verifiers.CapabilitiesDeclared
+      Dsl.Verifiers.CapabilitiesDeclared,
+      Dsl.Verifiers.GateAsks
     ]
 end

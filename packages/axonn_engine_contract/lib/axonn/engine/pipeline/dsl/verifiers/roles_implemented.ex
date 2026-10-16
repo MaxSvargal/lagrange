@@ -88,7 +88,7 @@ defmodule Axonn.Engine.Pipeline.Dsl.Verifiers.RolesImplemented do
 
   defp staged(dsl, roles, stages) do
     written = for %Role{retired?: false, name: name} <- roles, do: name
-    run = stages |> Enum.map(& &1.role) |> Enum.uniq()
+    run = dsl |> run_roles(stages) |> Enum.uniq()
 
     case {written -- run, run -- written} do
       {[], []} ->
@@ -103,6 +103,12 @@ defmodule Axonn.Engine.Pipeline.Dsl.Verifiers.RolesImplemented do
           )
         ]
     end
+  end
+
+  defp run_roles(dsl, stages) do
+    if Verifier.get_persisted(dsl, :flow_native?, false),
+      do: Enum.map(Verifier.get_persisted(dsl, :stages, []), & &1.role),
+      else: Enum.map(stages, & &1.role)
   end
 
   defp passes(dsl, passes, stages) do
