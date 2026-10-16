@@ -1,0 +1,635 @@
+defmodule Ops.Gates do
+  @moduledoc """
+  The steps of `precommit`, `prepush` and `openspec.check` as data, the runner
+  that reports every failure in one run, the generated gate table and the
+  mechanical fixes (`verification/FR-044`, `FR-045`, `FR-046`).
+
+  A fix is `{:run, command}`, a command with no judgment that `mix fix` runs;
+  `{:command, command}`, one a person decides to run; or `{:edit, text}`, where
+  to edit and what to put there.
+  """
+
+  defmodule Step do
+    @moduledoc "One gate step: what it checks, how to run it, its prerequisites, its diff scope and its fix."
+    @enforce_keys [:name, :run, :fix]
+    defstruct [:name, :run, :fix, :command, checks: "", needs: [], scope: nil]
+
+    @type fix :: {:run, String.t()} | {:command, String.t()} | {:edit, String.t()} | nil
+    @type t :: %__MODULE__{
+            name: String.t(),
+            run: ([String.t()] -> term()),
+            fix: fix(),
+            command: String.t() | nil,
+            checks: String.t(),
+            needs: [String.t()],
+            scope: String.t() | nil
+          }
+  end
+
+  defmodule Result do
+    @moduledoc "One step's outcome: `:ok`, `:failed`, `:unaffected` (the diff cannot affect it) or `:blocked` (a prerequisite failed)."
+    defstruct [:step, :status, seconds: 0.0, message: nil, blocked_by: []]
+
+    @type t :: %__MODULE__{
+            step: Ops.Gates.Step.t(),
+            status: :ok | :failed | :unaffected | :blocked,
+            seconds: float(),
+            message: String.t() | nil,
+            blocked_by: [String.t()]
+          }
+  end
+
+  @root Path.expand("../..", __DIR__)
+  @doc_path "docs/agents/gates.md"
+  @start "<!-- gates:start -->"
+  @stop "<!-- gates:end -->"
+  @compile_step "compile"
+
+  @doc "The repository root."
+  def root, do: @root
+
+  @doc "The steps of a gate list, in run order."
+  @spec list(:precommit | :prepush | :openspec_check) :: [Step.t()]
+  def list(:precommit) do
+    checks()
+    |> Enum.reject(&(&1.name == "packages compile alone"))
+  end
+
+  def list(:prepush) do
+    gates =
+      Enum.map(checks(), &%{&1 | scope: nil}) ++
+        [
+          step("openspec.check", "every OpenSpec and docs process check",
+            run: task("openspec.check"),
+            needs: [@compile_step],
+            fix: {:edit, "what the Fix: line under each failing check above names"}
+          ),
+          step("sandbox.prewarm_audit", "the generated apps' template lock against OSV",
+            run: task("sandbox.prewarm_audit"),
+            needs: [@compile_step],
+            fix: {:edit, "the advisory printed above: bump the template lock in range"}
+          ),
+          step("sobelow", "security findings at medium confidence or above",
+            command: "cmd --app axonn mix sobelow --skip --exit medium",
+            run: task("cmd", ~w(--app axonn mix sobelow --skip --exit medium)),
+            fix:
+              {:edit,
+               "the finding printed above; a reviewed false positive gets a row in apps/axonn/SOBELOW-SKIPS.md and its fingerprint in apps/axonn/.sobelow-skips"}
+          )
+        ]
+
+    before = Enum.map(gates, & &1.name)
+
+    suites =
+      for {name, checks} <- [
+            {"test.affected",
+             "the test files with no recorded pass, in lanes (`testing/FR-003`)"},
+            {"test.contracts", "every open change's contract graders"},
+            {"test.tiers", "the tiers no default run includes"}
+          ] do
+        step(name, checks,
+          run: task(name),
+          needs: before,
+          fix: {:edit, "the failing test in the lane log printed above"}
+        )
+      end
+
+    gates ++ suites
+  end
+
+  def list(:openspec_check) do
+    for {name, run, fix} <- openspec_check_module().checks() do
+      %Step{name: name, run: run, fix: fix}
+    end
+  end
+
+  defp openspec_check_module, do: Module.concat([Mix, Tasks, Openspec, Check])
+
+  defp checks do
+    [
+      step(@compile_step, "compiles with warnings as errors",
+        command: "compile --warnings-as-errors",
+        run: task("compile", ["--warnings-as-errors"]),
+        fix: {:edit, "the file and line the compiler printed above"}
+      ),
+      step(
+        "packages compile alone",
+        "each kernel package compiles outside the umbrella (`agents/FR-440`, `platform/FR-004`)",
+        run: fn _argv -> packages_compile_alone() end,
+        fix: {:edit, "the package file and line the compiler printed above"}
+      ),
+      step("deps.unlock", "no unused entry in mix.lock",
+        command: "deps.unlock --check-unused",
+        run: task("deps.unlock", ["--check-unused"]),
+        fix: {:run, "mix deps.unlock --unused"}
+      ),
+      step("format", "the formatter would change nothing",
+        command: "format --check-formatted",
+        scope: "format",
+        run: fn argv -> Mix.Task.run("format", ["--check-formatted" | argv]) end,
+        fix: {:run, "mix format"}
+      ),
+      step("frozen corpus", "nothing under docs/legacy/ changed",
+        command: "ops/scripts/check-frozen-corpus.sh",
+        run: fn _argv -> frozen_corpus() end,
+        fix: {:command, "git restore --source=HEAD --staged --worktree docs/legacy"}
+      ),
+      step("assets.stale", "built bundles are newer than their sources",
+        command: "axonn_web.assets.stale",
+        scope: "assets.stale",
+        run: task("axonn_web.assets.stale"),
+        needs: [@compile_step],
+        fix:
+          {:run, "cd apps/axonn_web && mix assets.build && cd ../axonn_admin && mix assets.build"}
+      ),
+      step("vendor_tailwind", "the vendored Tailwind build matches `config :tailwind`",
+        command: "design.vendor_tailwind --check",
+        scope: "vendor_tailwind",
+        run: task("design.vendor_tailwind", ["--check"]),
+        needs: [@compile_step],
+        fix: {:run, "cd apps/axonn && mix design.vendor_tailwind"}
+      ),
+      step("design.lint", "design-system rules and the studio and kit ceilings",
+        scope: "design.lint",
+        run: task("design.lint"),
+        needs: [@compile_step],
+        fix:
+          {:edit,
+           "each file:line printed above; for a ceiling, shrink the file or raise its row in apps/axonn_web/studio-surface.ceiling with the reason in the commit"}
+      ),
+      step("lint.comments", "comments state what is true now, never history",
+        scope: "lint.comments",
+        run: task("lint.comments"),
+        needs: [@compile_step],
+        fix:
+          {:edit,
+           "each file:line printed above: delete the comment or say what is true now; history goes in the OpenSpec change"}
+      ),
+      step("lint.template_comments", "base-template comments speak about the application",
+        scope: "lint.template_comments",
+        run: task("lint.template_comments"),
+        needs: [@compile_step],
+        fix:
+          {:edit,
+           "each file:line printed above: rewrite as a one-line rule for the application, or delete it"}
+      ),
+      step("gettext", "the gettext catalogue holds every msgid (`studio/FR-189`)",
+        command: "gettext.extract --check-up-to-date",
+        scope: "gettext",
+        run: fn _argv -> gettext_extracted() end,
+        needs: [@compile_step],
+        fix: {:run, "cd apps/axonn_web && mix gettext.extract --merge"}
+      ),
+      step("canvas_editor", "the editor engine's own node tests",
+        command: "node --test",
+        scope: "canvas_editor",
+        run: fn _argv -> canvas_editor_tests() end,
+        fix: {:edit, "the failing test printed above, under packages/canvas-editor/"}
+      ),
+      step(
+        "lint.examples",
+        "a changed action has a companion or an untested reason (`verification/FR-009`)",
+        scope: "lint.examples",
+        run: task("lint.examples"),
+        needs: [@compile_step],
+        fix:
+          {:edit,
+           "the action printed above: add its `*_examples_test.exs` companion or an `untested` reason"}
+      ),
+      step(
+        "lint.tautology",
+        "no ensures or expect runs the action it checks (`verification/FR-006`)",
+        scope: "lint.tautology",
+        run: task("lint.tautology"),
+        needs: [@compile_step],
+        fix:
+          {:edit, "each file:line printed above: compute the expected value without the action"}
+      ),
+      step(
+        "effects.check",
+        "no external call or after-commit enqueue from a resource change (`platform/FR-023`)",
+        run: task("effects.check"),
+        needs: [@compile_step],
+        fix:
+          {:edit,
+           "each file:line printed above: declare the call in the resource's `effects` section; drop each stale line from ops/baselines/effects_check.tsv"}
+      ),
+      step("lint.max_runs", "a `max_runs:` literal states its reason (`verification/FR-019`)",
+        scope: "lint.max_runs",
+        run: task("lint.max_runs"),
+        needs: [@compile_step],
+        fix:
+          {:edit,
+           "each file:line printed above: drop the literal or state its reason in a comment"}
+      ),
+      step("openspec.ash.sync", "derived spec zones match the resources",
+        command: "openspec.ash.sync --check",
+        run: task("openspec.ash.sync", ["--check"]),
+        needs: [@compile_step],
+        fix: {:run, "mix openspec.ash.sync"}
+      )
+    ]
+  end
+
+  defp step(name, checks, opts), do: struct!(Step, [name: name, checks: checks] ++ opts)
+
+  defp task(name, args \\ []), do: fn argv -> Mix.Task.run(name, args ++ argv) end
+
+  # -- running ---------------------------------------------------------------
+
+  @doc """
+  Runs `steps` in order and returns a result per step. A step runs unless a
+  step it `needs` did not pass. `opts`: `changed:` the changed paths (a scoped
+  step whose scope they cannot affect is `:unaffected`), `:diff` to read them
+  against `HEAD` when each scoped step starts, or `nil` to run every step whole; `planner:` `(scope, paths -> :skip | {:run, argv})`.
+  """
+  @spec run([Step.t()], keyword()) :: [Result.t()]
+  def run(steps, opts \\ []) do
+    changed = Keyword.get(opts, :changed)
+    planner = Keyword.get(opts, :planner, &diff_plan/2)
+
+    {results, _} =
+      Enum.map_reduce(steps, %{}, fn step, statuses ->
+        result = run_step(step, statuses, changed, planner)
+        {result, Map.put(statuses, step.name, result.status)}
+      end)
+
+    results
+  end
+
+  defp run_step(step, statuses, changed, planner) do
+    case Enum.filter(step.needs, &(Map.get(statuses, &1) in [:failed, :blocked])) do
+      [] -> plan_step(step, changed, planner)
+      blockers -> %Result{step: step, status: :blocked, blocked_by: blockers}
+    end
+  end
+
+  defp plan_step(%Step{scope: scope} = step, :diff, planner) when is_binary(scope),
+    do: plan_step(step, changed(), planner)
+
+  defp plan_step(%Step{scope: scope} = step, changed, planner)
+       when is_binary(scope) and is_list(changed) do
+    case planner.(scope, changed) do
+      :skip -> %Result{step: step, status: :unaffected}
+      {:run, argv} -> timed(step, argv)
+    end
+  end
+
+  defp plan_step(step, _changed, _planner), do: timed(step, [])
+
+  defp timed(step, argv) do
+    Mix.shell().info([:cyan, "==> #{step.name}", :reset])
+    started = System.monotonic_time(:millisecond)
+
+    {status, message} =
+      try do
+        case step.run.(argv) do
+          {:error, message} -> {:failed, message}
+          _ -> {:ok, nil}
+        end
+      rescue
+        error -> {:failed, Exception.message(error)}
+      catch
+        :exit, reason -> {:failed, "exited: #{inspect(reason)}"}
+      end
+
+    seconds = (System.monotonic_time(:millisecond) - started) / 1000
+    if message, do: Mix.shell().error(message)
+    %Result{step: step, status: status, seconds: seconds, message: message}
+  end
+
+  defp diff_plan(scope, paths) do
+    diff_scope = Module.concat([Axonn, DiffScope])
+
+    if Code.ensure_loaded?(diff_scope),
+      do: diff_scope.plan(scope, paths),
+      else: {:run, []}
+  end
+
+  @doc "The changed paths against `HEAD`, or `nil` when the diff cannot be read."
+  def changed do
+    changed_files = Module.concat([Axonn, ChangedFiles])
+
+    with true <- Code.ensure_loaded?(changed_files),
+         {:ok, paths} <- changed_files.list("HEAD") do
+      paths
+    else
+      _ -> nil
+    end
+  end
+
+  @doc "The results as a table: step, result, seconds and, for a step that did not pass, its fix."
+  @spec summary([Result.t()]) :: String.t()
+  def summary(results) do
+    width = results |> Enum.map(&String.length(&1.step.name)) |> Enum.max(fn -> 4 end)
+
+    rows =
+      Enum.map_join(results, "\n", fn result ->
+        name = String.pad_trailing(result.step.name, width)
+        status = String.pad_trailing(status_text(result), 26)
+
+        seconds =
+          :erlang.float_to_binary(result.seconds / 1, decimals: 1) |> String.pad_leading(6)
+
+        fix = if result.status == :failed, do: "  " <> fix_text(result.step.fix), else: ""
+        String.trim_trailing("  #{name}  #{status}#{seconds}#{fix}")
+      end)
+
+    "#{rows}\n"
+  end
+
+  defp status_text(%Result{status: :blocked, blocked_by: by}),
+    do: "skipped, #{Enum.join(by, ", ")} failed"
+
+  defp status_text(%Result{status: :unaffected}), do: "unaffected by the diff"
+  defp status_text(%Result{status: :failed}), do: "FAILED"
+  defp status_text(%Result{status: :ok}), do: "ok"
+
+  @doc "A fix as text."
+  def fix_text({:run, command}), do: "run `#{command}`"
+  def fix_text({:command, command}), do: "run `#{command}`"
+  def fix_text({:edit, text}), do: "edit #{text}"
+  def fix_text(nil), do: "no fix declared"
+
+  @doc """
+  Runs a gate list, prints the table and raises naming every failed and
+  skipped step when any did not pass.
+  """
+  def main([gate]) when gate in ["precommit", "prepush"] do
+    name = String.to_atom(gate)
+    if name == :prepush, do: System.put_env("AXONN_PREPUSH", "1")
+    changed = if name == :precommit, do: :diff, else: nil
+    results = run(list(name), changed: changed)
+    report(gate, results)
+  end
+
+  def main(argv), do: Mix.raise("usage: mix gates.run precommit|prepush, got #{inspect(argv)}")
+
+  @doc "Prints the summary of `results`; raises when a step failed or was skipped."
+  def report(gate, results) do
+    bad = Enum.filter(results, &(&1.status in [:failed, :blocked]))
+    Mix.shell().info("\n#{gate}:\n" <> summary(results))
+
+    if bad != [] do
+      auto = results |> fix_plan() |> elem(0)
+
+      hint =
+        if auto == [],
+          do: "",
+          else: "\n`mix fix` runs #{length(auto)} of the fixes: #{Enum.join(auto, "; ")}"
+
+      Mix.raise(
+        "#{gate}: #{Enum.count(bad, &(&1.status == :failed))} failed, " <>
+          "#{Enum.count(bad, &(&1.status == :blocked))} skipped: " <>
+          Enum.map_join(bad, ", ", & &1.step.name) <> hint
+      )
+    end
+
+    :ok
+  end
+
+  # -- fixes ----------------------------------------------------------------
+
+  @doc """
+  `{commands, manual}`: the `{:run, command}` fixes of the failed steps, in
+  order and once each, and the other failed steps with their fixes.
+  """
+  @spec fix_plan([Result.t()]) :: {[String.t()], [{String.t(), Step.fix()}]}
+  def fix_plan(results) do
+    failed = Enum.filter(results, &(&1.status == :failed))
+
+    commands =
+      for %Result{step: %Step{fix: {:run, command}}} <- failed, uniq: true, do: command
+
+    manual =
+      for %Result{step: %Step{fix: fix, name: name}} <- failed,
+          not match?({:run, _}, fix),
+          do: {name, fix}
+
+    {commands, manual}
+  end
+
+  @doc """
+  `mix fix`: runs `precommit`'s steps, then the mechanical fix of every step
+  that failed. `--dry-run` prints the commands instead. A ceiling is never a
+  `{:run, _}` fix, so this never raises one.
+  """
+  def fix(argv) do
+    results = run(list(:precommit), changed: :diff)
+    Mix.shell().info("\nprecommit:\n" <> summary(results))
+    apply_fixes(results, dry_run: "--dry-run" in argv)
+  end
+
+  @doc """
+  Runs the `{:run, command}` fix of each failed step in `results` from `cd:`
+  (the repository root by default) and prints the fixes that need a person.
+  `dry_run: true` prints the commands instead.
+  """
+  def apply_fixes(results, opts \\ []) do
+    cd = Keyword.get(opts, :cd, @root)
+    {commands, manual} = fix_plan(results)
+
+    for command <- commands do
+      if opts[:dry_run] do
+        Mix.shell().info("would run: #{command}")
+      else
+        Mix.shell().info([:cyan, "==> #{command}", :reset])
+        {output, status} = System.cmd("/bin/sh", ["-c", command], cd: cd, stderr_to_stdout: true)
+        Mix.shell().info(output)
+        if status != 0, do: Mix.shell().error("#{command} exited #{status}")
+      end
+    end
+
+    for {name, fix} <- manual, do: Mix.shell().info("needs you: #{name}: #{fix_text(fix)}")
+    if commands == [] and manual == [], do: Mix.shell().info("fix: nothing to fix")
+    :ok
+  end
+
+  # -- the table ------------------------------------------------------------
+
+  @doc "The gate table the docs hold between the markers."
+  @spec table(%{atom() => [Step.t()]}) :: String.t()
+  def table(lists) do
+    Enum.map_join([precommit: "`mix precommit`", prepush: "`mix prepush`"], "\n", fn {key, title} ->
+      rows =
+        Enum.map_join(lists[key], "\n", fn step ->
+          scoped = if step.scope, do: "diff", else: "whole"
+          needs = if step.needs == [], do: "", else: needs_text(step.needs)
+
+          "| `#{step.name}` | #{step.checks} | #{scoped} | #{needs} | #{cell(fix_cell(key, step.fix))} |"
+        end)
+
+      "#{title}:\n\n| Step | Checks | Scope | Needs | Fix |\n|---|---|---|---|---|\n#{rows}\n"
+    end) <>
+      "\n`mix openspec.check`:\n\n| Check | Fix |\n|---|---|\n" <>
+      Enum.map_join(lists[:openspec_check], "\n", fn step ->
+        "| #{step.name} | #{cell(fix_text(step.fix))} |"
+      end) <> "\n"
+  end
+
+  defp fix_cell(:precommit, {:run, _} = fix), do: fix_text(fix) <> "; `mix fix` runs it"
+  defp fix_cell(_gate, fix), do: fix_text(fix)
+
+  defp needs_text(needs) when length(needs) > 3, do: "every step above"
+  defp needs_text(needs), do: Enum.map_join(needs, ", ", &"`#{&1}`")
+
+  defp cell(text), do: String.replace(text, "|", "\\|")
+
+  @doc "Every gate list, by name."
+  def lists,
+    do: %{
+      precommit: list(:precommit),
+      prepush: list(:prepush),
+      openspec_check: list(:openspec_check)
+    }
+
+  @doc """
+  `mix gates.check`: `:ok`, or `{:error, problems}` naming each step with no
+  fix and each step the docs' table lacks or has in excess.
+  """
+  @spec check(%{atom() => [Step.t()]}, String.t()) :: :ok | {:error, [String.t()]}
+  def check(lists, doc) do
+    fixless =
+      for {gate, steps} <- lists,
+          step <- steps,
+          blank_fix?(step.fix),
+          do: "#{gate} step `#{step.name}` declares no fix"
+
+    region =
+      case region(doc) do
+        {:ok, region} -> region
+        :error -> nil
+      end
+
+    drift =
+      cond do
+        region == nil ->
+          ["#{@doc_path} has no #{@start} ... #{@stop} region"]
+
+        region == table(lists) ->
+          []
+
+        true ->
+          names = for {_, steps} <- lists, step <- steps, uniq: true, do: step.name
+
+          missing =
+            Enum.reject(
+              names,
+              &(String.contains?(region, "| `#{&1}` |") or String.contains?(region, "| #{&1} |"))
+            )
+
+          [
+            "#{@doc_path}'s gate table differs from the aliases" <>
+              if(missing == [], do: "", else: "; it lacks: #{Enum.join(missing, ", ")}")
+          ]
+      end
+
+    case fixless ++ drift do
+      [] -> :ok
+      problems -> {:error, problems}
+    end
+  end
+
+  defp blank_fix?(nil), do: true
+  defp blank_fix?({_, text}), do: String.trim(text) == ""
+  defp blank_fix?(_), do: true
+
+  defp region(doc) do
+    with [_, rest] <- String.split(doc, @start <> "\n", parts: 2),
+         [region, _] <- String.split(rest, @stop, parts: 2) do
+      {:ok, region}
+    else
+      _ -> :error
+    end
+  end
+
+  @doc "`doc` with its region replaced by the current table."
+  def write_region(doc, lists) do
+    [head, rest] = String.split(doc, @start <> "\n", parts: 2)
+    [_, tail] = String.split(rest, @stop, parts: 2)
+    head <> @start <> "\n" <> table(lists) <> @stop <> tail
+  end
+
+  @doc "`mix gates.check [--write]` over the real lists and `#{@doc_path}`."
+  def check_main(argv) do
+    Mix.Task.run("compile")
+    path = Path.join(@root, @doc_path)
+    doc = File.read!(path)
+    lists = lists()
+
+    if "--write" in argv do
+      File.write!(path, write_region(doc, lists))
+      Mix.shell().info("gates.check: wrote the gate table in #{@doc_path}")
+    end
+
+    case check(lists, File.read!(path)) do
+      :ok ->
+        Mix.shell().info("gates.check: every step has a fix and #{@doc_path} lists them all")
+
+      {:error, problems} ->
+        Mix.raise("""
+        gates.check:
+        #{Enum.map_join(problems, "\n", &"  #{&1}")}
+        Fix: run `mix gates.check --write`; give a step with no fix a `fix:` in ops/lib/gates.ex
+        """)
+    end
+  end
+
+  # -- steps that are not tasks ---------------------------------------------
+
+  defp packages_compile_alone do
+    env = [{"MIX_ENV", "test"}, {"MIX_DEPS_PATH", Path.join(@root, "deps")}]
+
+    for package <- ["axonn_engine_contract", "axonn_resource"] do
+      case System.cmd("mix", ["compile", "--warnings-as-errors"],
+             cd: Path.join(@root, "packages/" <> package),
+             env: env,
+             stderr_to_stdout: true
+           ) do
+        {_output, 0} -> Mix.shell().info("#{package}: compiles alone")
+        {output, _status} -> Mix.raise("#{package}: compile failed\n" <> output)
+      end
+    end
+  end
+
+  # In the app: from the umbrella root, `priv/gettext` resolves against the root.
+  defp gettext_extracted do
+    case System.cmd("mix", ["gettext.extract", "--check-up-to-date"],
+           cd: Path.join(@root, "apps/axonn_web"),
+           stderr_to_stdout: true
+         ) do
+      {_, 0} ->
+        :ok
+
+      {output, _} ->
+        Mix.raise("""
+        #{output}
+        Fix: run `mix gettext.extract --merge` in apps/axonn_web, then translate
+        the new msgids in priv/gettext/ru/LC_MESSAGES.
+        """)
+    end
+  end
+
+  defp frozen_corpus do
+    script = Path.join(@root, "ops/scripts/check-frozen-corpus.sh")
+
+    if File.exists?(script) do
+      case System.cmd(script, [], stderr_to_stdout: true, cd: @root) do
+        {_, 0} -> :ok
+        {output, _} -> Mix.raise(output)
+      end
+    else
+      Mix.shell().info([:yellow, "#{script} not found; frozen corpus check skipped"])
+    end
+  end
+
+  defp canvas_editor_tests do
+    package = Path.join(@root, "packages/canvas-editor")
+    tests = Path.wildcard(Path.join(package, "test/*.test.js"))
+
+    case System.cmd("node", ["--test" | tests], cd: package, stderr_to_stdout: true) do
+      {_output, 0} -> Mix.shell().info("canvas_editor: #{length(tests)} test files green")
+      {output, _status} -> Mix.raise("canvas_editor: node --test failed\n" <> output)
+    end
+  end
+end

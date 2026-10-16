@@ -20,20 +20,99 @@ violation, not a routine regeneration.
 
 ## Which gate runs what
 
-`mix.exs` names the steps; this is why they sit where they do
-(`check-the-product-at-commit-and-the-process-at-push`).
+`Ops.Gates` (`ops/lib/gates.ex`) names the steps, their prerequisites, their
+diff scope and their fixes; this is why they sit where they do
+(`check-the-product-at-commit-and-the-process-at-push`). The table below is
+generated from it: `mix gates.check` fails when the two differ or when a step
+declares no fix, and `mix gates.check --write` regenerates it.
 
-- **`precommit` checks the product, on every commit.** Compile with warnings as
-  errors, unused lock entries, formatting, the frozen `docs/legacy/` corpus,
-  stale built assets, the vendored Tailwind build, `design.lint`, the history
-  lint `lint.comments`, gettext extraction and `openspec.ash.sync --check`.
-  Each is cheap on a warm `_build`, and each guards a defect in the diff being written: by push time the commit
-  that explains it is several commits back.
-- **Six `precommit` steps are scoped to the diff.** `format`, `assets.stale`,
-  `vendor_tailwind`, `design.lint`, `lint.comments` and `gettext` run on the
-  changed files, or skip when no changed file can affect them
+<!-- gates:start -->
+`mix precommit`:
+
+| Step | Checks | Scope | Needs | Fix |
+|---|---|---|---|---|
+| `compile` | compiles with warnings as errors | whole |  | edit the file and line the compiler printed above |
+| `deps.unlock` | no unused entry in mix.lock | whole |  | run `mix deps.unlock --unused`; `mix fix` runs it |
+| `format` | the formatter would change nothing | diff |  | run `mix format`; `mix fix` runs it |
+| `frozen corpus` | nothing under docs/legacy/ changed | whole |  | run `git restore --source=HEAD --staged --worktree docs/legacy` |
+| `assets.stale` | built bundles are newer than their sources | diff | `compile` | run `cd apps/axonn_web && mix assets.build && cd ../axonn_admin && mix assets.build`; `mix fix` runs it |
+| `vendor_tailwind` | the vendored Tailwind build matches `config :tailwind` | diff | `compile` | run `cd apps/axonn && mix design.vendor_tailwind`; `mix fix` runs it |
+| `design.lint` | design-system rules and the studio and kit ceilings | diff | `compile` | edit each file:line printed above; for a ceiling, shrink the file or raise its row in apps/axonn_web/studio-surface.ceiling with the reason in the commit |
+| `lint.comments` | comments state what is true now, never history | diff | `compile` | edit each file:line printed above: delete the comment or say what is true now; history goes in the OpenSpec change |
+| `lint.template_comments` | base-template comments speak about the application | diff | `compile` | edit each file:line printed above: rewrite as a one-line rule for the application, or delete it |
+| `gettext` | the gettext catalogue holds every msgid (`studio/FR-189`) | diff | `compile` | run `cd apps/axonn_web && mix gettext.extract --merge`; `mix fix` runs it |
+| `canvas_editor` | the editor engine's own node tests | diff |  | edit the failing test printed above, under packages/canvas-editor/ |
+| `lint.examples` | a changed action has a companion or an untested reason (`verification/FR-009`) | diff | `compile` | edit the action printed above: add its `*_examples_test.exs` companion or an `untested` reason |
+| `lint.tautology` | no ensures or expect runs the action it checks (`verification/FR-006`) | diff | `compile` | edit each file:line printed above: compute the expected value without the action |
+| `effects.check` | no external call or after-commit enqueue from a resource change (`platform/FR-023`) | whole | `compile` | edit each file:line printed above: declare the call in the resource's `effects` section; drop each stale line from ops/baselines/effects_check.tsv |
+| `lint.max_runs` | a `max_runs:` literal states its reason (`verification/FR-019`) | diff | `compile` | edit each file:line printed above: drop the literal or state its reason in a comment |
+| `openspec.ash.sync` | derived spec zones match the resources | whole | `compile` | run `mix openspec.ash.sync`; `mix fix` runs it |
+
+`mix prepush`:
+
+| Step | Checks | Scope | Needs | Fix |
+|---|---|---|---|---|
+| `compile` | compiles with warnings as errors | whole |  | edit the file and line the compiler printed above |
+| `packages compile alone` | each kernel package compiles outside the umbrella (`agents/FR-440`, `platform/FR-004`) | whole |  | edit the package file and line the compiler printed above |
+| `deps.unlock` | no unused entry in mix.lock | whole |  | run `mix deps.unlock --unused` |
+| `format` | the formatter would change nothing | whole |  | run `mix format` |
+| `frozen corpus` | nothing under docs/legacy/ changed | whole |  | run `git restore --source=HEAD --staged --worktree docs/legacy` |
+| `assets.stale` | built bundles are newer than their sources | whole | `compile` | run `cd apps/axonn_web && mix assets.build && cd ../axonn_admin && mix assets.build` |
+| `vendor_tailwind` | the vendored Tailwind build matches `config :tailwind` | whole | `compile` | run `cd apps/axonn && mix design.vendor_tailwind` |
+| `design.lint` | design-system rules and the studio and kit ceilings | whole | `compile` | edit each file:line printed above; for a ceiling, shrink the file or raise its row in apps/axonn_web/studio-surface.ceiling with the reason in the commit |
+| `lint.comments` | comments state what is true now, never history | whole | `compile` | edit each file:line printed above: delete the comment or say what is true now; history goes in the OpenSpec change |
+| `lint.template_comments` | base-template comments speak about the application | whole | `compile` | edit each file:line printed above: rewrite as a one-line rule for the application, or delete it |
+| `gettext` | the gettext catalogue holds every msgid (`studio/FR-189`) | whole | `compile` | run `cd apps/axonn_web && mix gettext.extract --merge` |
+| `canvas_editor` | the editor engine's own node tests | whole |  | edit the failing test printed above, under packages/canvas-editor/ |
+| `lint.examples` | a changed action has a companion or an untested reason (`verification/FR-009`) | whole | `compile` | edit the action printed above: add its `*_examples_test.exs` companion or an `untested` reason |
+| `lint.tautology` | no ensures or expect runs the action it checks (`verification/FR-006`) | whole | `compile` | edit each file:line printed above: compute the expected value without the action |
+| `effects.check` | no external call or after-commit enqueue from a resource change (`platform/FR-023`) | whole | `compile` | edit each file:line printed above: declare the call in the resource's `effects` section; drop each stale line from ops/baselines/effects_check.tsv |
+| `lint.max_runs` | a `max_runs:` literal states its reason (`verification/FR-019`) | whole | `compile` | edit each file:line printed above: drop the literal or state its reason in a comment |
+| `openspec.ash.sync` | derived spec zones match the resources | whole | `compile` | run `mix openspec.ash.sync` |
+| `openspec.check` | every OpenSpec and docs process check | whole | `compile` | edit what the Fix: line under each failing check above names |
+| `sandbox.prewarm_audit` | the generated apps' template lock against OSV | whole | `compile` | edit the advisory printed above: bump the template lock in range |
+| `sobelow` | security findings at medium confidence or above | whole |  | edit the finding printed above; a reviewed false positive gets a row in apps/axonn/SOBELOW-SKIPS.md and its fingerprint in apps/axonn/.sobelow-skips |
+| `test.affected` | the test files with no recorded pass, in lanes (`testing/FR-003`) | whole | every step above | edit the failing test in the lane log printed above |
+| `test.contracts` | every open change's contract graders | whole | every step above | edit the failing test in the lane log printed above |
+| `test.tiers` | the tiers no default run includes | whole | every step above | edit the failing test in the lane log printed above |
+
+`mix openspec.check`:
+
+| Check | Fix |
+|---|---|
+| change shape | edit each directory printed above: give it a .openspec.yaml or move it out of openspec/changes/ |
+| openspec validate | edit the change file and line `openspec validate --all` printed above |
+| openspec.ids.check | edit the colliding id printed above in the open change; `mix openspec.id.next` gives a free one |
+| openspec.status.check | edit each change printed above: its status in tasks.md must match its ticked tasks |
+| openspec.evidence --check | edit each tasks.md line printed above: a Fault-injection and Caught-by pair, a mutate record, or `{no-behavior: reason}` |
+| mutants.check | edit each record printed above: rerun its `mix mutate --record` or kill the surviving mutant |
+| contract test location | edit each contract test printed above: move it to the path it names |
+| docs.refs | edit each doc line printed above: point the reference at code that exists |
+| docs.links | edit each doc line printed above: point the link at a file and anchor that exist |
+| archived scenarios promoted | edit each archived contract test printed above: a `# promoted-to:` line naming its live test |
+| tier table | edit the tier table rows printed above, in docs/agents/testing.md |
+| debugging doc | edit docs/agents/debugging.md where it no longer matches the code printed above |
+| gates.check | run `mix gates.check --write` |
+<!-- gates:end -->
+
+- **`precommit` checks the product, on every commit.** Each step is cheap on
+  a warm `_build`, and each guards a defect in the diff being written: by push
+  time the commit that explains it is several commits back.
+- **One run reports every failure, each with its fix.** A failed step does
+  not stop the run: every step whose prerequisites passed still runs, a step
+  whose prerequisite failed is reported as skipped naming it, and the run
+  ends with the table of steps, results, seconds and fixes, then exits
+  non-zero (`verification/FR-044`). A step's own message names the file and
+  line to edit (`verification/FR-045`).
+- **`mix fix` runs the mechanical fixes.** It runs `precommit`'s steps, then
+  the `run` fix of each failed step (format, gettext extraction, asset
+  builds, the derived-zone sync, unused lock entries), and prints the fixes
+  that need a person. Raising a ceiling is never a mechanical fix.
+  `--dry-run` prints the commands.
+- **The steps marked `diff` are scoped to the diff.** They run on the changed
+  files, or are reported unaffected when no changed file can affect them
   (`Axonn.DiffScope`, fed by `Axonn.ChangedFiles`). When the diff cannot be
-  read, a step runs whole. `prepush` runs all six over the whole tree.
+  read, a step runs whole. `prepush` runs every step over the whole tree.
 - **Only a Claude Code session's commit runs `precommit`.** The `elixir`
   plugin's hook runs it; `.githooks/` has only `commit-msg` and `pre-push`. A
   commit made outside a session is first checked at the push to `main`.
@@ -47,7 +126,8 @@ violation, not a routine regeneration.
 - **`mix openspec.check` checks the process, once per push.** OpenSpec shape
   and validity, requirement ids, `status:`, spec evidence, fault-injection
   records, contract-test location, `docs.refs`, `docs.links`, archived scenario
-  promotion, the tier table in `testing.md` and `debugging.md`. It reads
+  promotion, the tier table in `testing.md`, `debugging.md` and the gate
+  table above (`gates.check`). It reads
   `openspec/` once and reports every failing check together.
   It runs once per push: `.githooks/pre-push` runs it for a push to any other
   branch, and `prepush` runs it for a push to `main`. `verify` runs it too.
