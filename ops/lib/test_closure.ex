@@ -2,7 +2,9 @@ defmodule Ops.TestClosure do
   @moduledoc """
   Each test file's closure: the repository files whose change can change its
   outcome (`testing/FR-001`), the tests a diff selects (`testing/FR-002`) and
-  the content key a pass is recorded under (`testing/FR-003`).
+  the content key a pass is recorded under (`testing/FR-003`). A test that
+  declares `@moduletag closure: :tree` scans the source tree, so its closure
+  holds every source file.
 
   Not compiled into any application: `mix test.affected`, `mix test.lanes`
   and the contract graders load it with `Code.require_file/2`.
@@ -16,6 +18,7 @@ defmodule Ops.TestClosure do
   @global ~r{^(?:mix\.lock|config/.+|apps/[^/]+/priv/repo/migrations/.+|apps/[^/]+/test/test_helper\.exs)$}
 
   @machine_global ~r/@(?:module|describe)?tag\s*\(?\s*(?::machine_global\b|machine_global:\s*true)/
+  @tree ~r/@moduletag\s*\(?\s*closure:\s*:tree\b/
 
   defmodule Graph do
     @moduledoc "The reference graph of one tree, built once per invocation."
@@ -82,6 +85,13 @@ defmodule Ops.TestClosure do
           end)
 
         {path, (referenced ++ wired ++ scan.files) |> Enum.uniq() |> List.delete(path)}
+      end)
+
+    edges =
+      tests
+      |> Enum.filter(&Regex.match?(@tree, File.read!(Path.join(root, &1))))
+      |> Enum.reduce(edges, fn test, edges ->
+        Map.update(edges, test, sources, &Enum.uniq(&1 ++ sources))
       end)
 
     %Graph{
