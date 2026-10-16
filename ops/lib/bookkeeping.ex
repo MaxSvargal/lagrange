@@ -499,6 +499,7 @@ defmodule Ops.Bookkeeping do
     case Path.basename(path) do
       "domain_graph.tsv" -> "mix run --no-start ops/scripts/domain_graph.exs --write-baseline"
       "hand_made_test_lines.tsv" -> "Axonn.Examples.HandMade.write!/1"
+      "boundary_opt_outs.tsv" -> "mix run --no-start ops/scripts/boundary_opt_outs.exs --write"
       "ratchet_raises.tsv" -> "the count `mix openspec.check` prints"
       _ -> "the tool that writes #{path}"
     end
