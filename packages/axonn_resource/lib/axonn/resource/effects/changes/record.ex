@@ -1,0 +1,34 @@
+defmodule Axonn.Resource.Effects.Changes.Record do
+  @moduledoc """
+  Records one declared effect in the action's transaction, from an
+  `after_action` (`platform/FR-021`).
+  """
+  use Ash.Resource.Change
+
+  alias Axonn.Resource.Effects
+  alias Axonn.Resource.Effects.Info
+
+  @impl true
+  def change(changeset, opts, _context) do
+    effect = Info.effect(changeset.resource, Keyword.fetch!(opts, :effect))
+    action = changeset.action && changeset.action.name
+
+    Ash.Changeset.after_action(changeset, fn _changeset, record ->
+      record(effect, changeset.resource, action, record)
+    end)
+  end
+
+  @impl true
+  def atomic(changeset, opts, context), do: {:ok, change(changeset, opts, context)}
+
+  defp record(effect, resource, action, record) do
+    if Effects.applies?(effect, resource, record) do
+      case Effects.outbox().record(Effects.entry(effect, resource, action, record)) do
+        {:ok, _recorded_or_duplicate} -> {:ok, record}
+        {:error, error} -> {:error, error}
+      end
+    else
+      {:ok, record}
+    end
+  end
+end

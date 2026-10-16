@@ -129,6 +129,8 @@ defmodule Axonn.Umbrella.MixProject do
         &scoped(&1, "lint.examples"),
         # verification/FR-006: no ensures or expect runs the action it checks.
         &scoped(&1, "lint.tautology"),
+        # platform/FR-023: no external call or after-commit enqueue from a resource change.
+        "effects.check",
         # Derived-zone drift; the next sync would overwrite a hand edit without trace.
         "openspec.ash.sync --check"
       ],
@@ -152,6 +154,7 @@ defmodule Axonn.Umbrella.MixProject do
         &canvas_editor_tests/1,
         "lint.examples",
         "lint.tautology",
+        "effects.check",
         "openspec.ash.sync --check",
         # Every OpenSpec and docs process check, over one read of openspec/.
         "openspec.check",

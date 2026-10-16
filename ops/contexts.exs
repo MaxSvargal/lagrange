@@ -21,6 +21,7 @@
       Axonn.Accounts.DomainJoining,
       Axonn.Accounts.EmailDomainClaim,
       Axonn.Accounts.Event,
+      Axonn.Accounts.IdentityMail,
       Axonn.Accounts.IdentityUrl,
       Axonn.Accounts.Invitation,
       Axonn.Accounts.Locale,
@@ -66,7 +67,6 @@
       Axonn.ChallengeToken,
       Axonn.Checksum,
       Axonn.Host,
-      Axonn.Http,
       Axonn.Json,
       Axonn.Poll,
       Axonn.Sandbox.ReapStorage,
@@ -237,6 +237,17 @@
       Axonn.Design.Workers.PlanningWorker
     ]
   ],
+  "Effects" => [
+    layer: :l1,
+    rank: 0,
+    exports: [
+      Axonn.Effects,
+      Axonn.Effects.Outbox,
+      Axonn.Effects.Run,
+      Axonn.Effects.Workers.PruneRuns,
+      Axonn.Effects.Workers.RunEffect
+    ]
+  ],
   "Engine" => [
     layer: :l2,
     exports: [
@@ -370,6 +381,7 @@
       Axonn.Engine.Workspace
     ]
   ],
+  "Http" => [layer: :l1, rank: 0, exports: [Axonn.Http, Axonn.Http.Destination]],
   "Hosting" => [
     layer: :l1,
     rank: 7,
@@ -571,9 +583,34 @@
       Axonn.Tenancy.Workers.TenantWorker
     ]
   ],
+  "Observability" => [
+    layer: :l2,
+    exports: [
+      Axonn.Observability,
+      Axonn.Observability.AlertRule,
+      Axonn.Observability.AshTracer,
+      Axonn.Observability.Catalog,
+      Axonn.Observability.FunnelEvent,
+      Axonn.Observability.Health,
+      Axonn.Observability.Metadata,
+      Axonn.Observability.Names
+    ]
+  ],
   "Tracing" => [layer: :l2, exports: [Axonn.Tracing]],
   "Verification" => [
     layer: :l1,
-    exports: [Axonn.Verification, Axonn.Verification.Recorders.Platform]
+    exports: [Axonn.Verification]
+  ],
+  "Webhooks" => [
+    layer: :l1,
+    rank: 4,
+    exports: [
+      Axonn.Webhooks,
+      Axonn.Webhooks.Delivery,
+      Axonn.Webhooks.Endpoint,
+      Axonn.Webhooks.Inbound,
+      Axonn.Webhooks.InboundReceipt,
+      Axonn.Webhooks.Signature
+    ]
   ]
 }

@@ -10,7 +10,7 @@
 # a reviewer sees which edges moved. Regenerating it to make a red test
 # green is the failure `enforce-the-domain-graph` exists to catch.
 #
-# 1159 references over 91 edges, 3 mutually-referencing pairs.
+# 1199 references over 102 edges, 3 mutually-referencing pairs.
 Accounts	Mailer	4
 Accounts	Passkeys	8
 Accounts	Tenancy	15
@@ -29,13 +29,16 @@ Assets	Storage	5
 Axonn	Accounts	1
 Axonn	Operators	1
 Axonn	Repo	1
+Billing	Http	1
 Billing	Metering	9
 Billing	Operators	2
 Billing	Tenancy	12
+Billing	Webhooks	5
 Build	Assets	1
 Build	Design	70
 Build	Engine	146
 Build	Hosting	28
+Build	Http	1
 Build	Metering	1
 Build	Storage	7
 Build	Studio	1
@@ -44,6 +47,7 @@ Design	Assets	20
 Design	Build	16
 Design	Engine	178
 Design	Hosting	39
+Design	Http	11
 Design	Metering	1
 Design	ModelAccess	21
 Design	Operators	19
@@ -51,9 +55,11 @@ Design	Repo	7
 Design	Storage	28
 Design	Studio	2
 Design	Tenancy	5
-Engine	Tracing	11
+Engine	Tracing	12
+Engine	Verification	3
 Hosting	Accounts	6
 Hosting	Billing	1
+Hosting	Http	1
 Hosting	Metering	1
 Hosting	Operators	1
 Hosting	Repo	13
@@ -64,11 +70,14 @@ Metering	Repo	1
 Metering	Tenancy	2
 ModelAccess	Assets	1
 ModelAccess	Engine	26
+ModelAccess	Http	3
 ModelAccess	Metering	2
 ModelAccess	Operators	9
 ModelAccess	Storage	1
 ModelAccess	Tenancy	3
 ModelAccess	Tracing	2
+Observability	Effects	1
+Observability	Engine	9
 Operators	Accounts	14
 Operators	Passkeys	16
 Operators	Tenancy	4
@@ -92,7 +101,7 @@ Studio	Accounts	3
 Studio	Assets	1
 Studio	Billing	3
 Studio	Build	11
-Studio	Design	82
+Studio	Design	81
 Studio	Engine	85
 Studio	Hosting	42
 Studio	Metering	4
@@ -102,3 +111,5 @@ Studio	Routing	10
 Studio	Storage	12
 Studio	Tenancy	6
 Tenancy	Repo	5
+Webhooks	Accounts	3
+Webhooks	Http	2
