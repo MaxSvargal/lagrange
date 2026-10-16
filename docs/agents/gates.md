@@ -47,6 +47,7 @@ declares no fix, and `mix gates.check --write` regenerates it.
 | `domain_graph` | no context edge grows past ops/baselines/domain_graph.tsv (`verification/FR-043`) | diff | `compile` | edit the edge printed above: call the context's export instead; a deliberate raise is `mix run --no-start ops/scripts/domain_graph.exs --write-baseline --allow-raise` with the reason in the commit |
 | `effects.check` | no external call or after-commit enqueue from a resource change (`platform/FR-023`) | whole | `compile` | edit each file:line printed above: declare the call in the resource's `effects` section; drop each stale line from ops/baselines/effects_check.tsv |
 | `lint.max_runs` | a `max_runs:` literal states its reason (`verification/FR-019`) | diff | `compile` | edit each file:line printed above: drop the literal or state its reason in a comment |
+| `usage_rules` | the generated skills match the usage rules they come from (`verification/FR-055`) | diff | `compile` | run `mix usage_rules.sync --yes`; `mix fix` runs it |
 | `openspec.ash.sync` | derived spec zones match the resources | whole | `compile` | run `mix openspec.ash.sync`; `mix fix` runs it |
 
 `mix prepush`:
@@ -70,6 +71,7 @@ declares no fix, and `mix gates.check --write` regenerates it.
 | `domain_graph` | no context edge grows past ops/baselines/domain_graph.tsv (`verification/FR-043`) | whole | `compile` | edit the edge printed above: call the context's export instead; a deliberate raise is `mix run --no-start ops/scripts/domain_graph.exs --write-baseline --allow-raise` with the reason in the commit |
 | `effects.check` | no external call or after-commit enqueue from a resource change (`platform/FR-023`) | whole | `compile` | edit each file:line printed above: declare the call in the resource's `effects` section; drop each stale line from ops/baselines/effects_check.tsv |
 | `lint.max_runs` | a `max_runs:` literal states its reason (`verification/FR-019`) | whole | `compile` | edit each file:line printed above: drop the literal or state its reason in a comment |
+| `usage_rules` | the generated skills match the usage rules they come from (`verification/FR-055`) | whole | `compile` | run `mix usage_rules.sync --yes` |
 | `openspec.ash.sync` | derived spec zones match the resources | whole | `compile` | run `mix openspec.ash.sync` |
 | `openspec.check` | every OpenSpec and docs process check | whole | `compile` | edit what the Fix: line under each failing check above names |
 | `sandbox.prewarm_audit` | the generated apps' template lock against OSV | whole | `compile` | edit the advisory printed above: bump the template lock in range |

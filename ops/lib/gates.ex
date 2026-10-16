@@ -235,6 +235,15 @@ defmodule Ops.Gates do
           {:edit,
            "each file:line printed above: drop the literal or state its reason in a comment"}
       ),
+      step(
+        "usage_rules",
+        "the generated skills match the usage rules they come from (`verification/FR-055`)",
+        command: "usage_rules.sync --check",
+        scope: "usage_rules",
+        run: fn _argv -> usage_rules_synced() end,
+        needs: [@compile_step],
+        fix: {:run, "mix usage_rules.sync --yes"}
+      ),
       step("openspec.ash.sync", "derived spec zones match the resources",
         command: "openspec.ash.sync --check",
         run: task("openspec.ash.sync", ["--check"]),
@@ -602,6 +611,17 @@ defmodule Ops.Gates do
         {_output, 0} -> Mix.shell().info("#{package}: compiles alone")
         {output, _status} -> Mix.raise("#{package}: compile failed\n" <> output)
       end
+    end
+  end
+
+  # A subprocess: the sync's `--check` halts the VM when it would write.
+  defp usage_rules_synced do
+    case System.cmd("mix", ["usage_rules.sync", "--check"], cd: @root, stderr_to_stdout: true) do
+      {_, 0} ->
+        :ok
+
+      {output, _} ->
+        Mix.raise("#{output}\nThe skills under .claude/skills/ lag their usage rules.")
     end
   end
 
