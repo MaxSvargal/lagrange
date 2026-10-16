@@ -1,8 +1,8 @@
 defmodule Axonn.Resource.Span do
   @moduledoc """
   The span emitter and metadata builder every declared kind uses
-  (`observability/FR-001`, design D2). `Axonn.Observability` delegates here so
-  a platform context can emit without naming the framework layer.
+  (`observability/FR-001`, design D2). The platform's observability context
+  delegates here, so a platform context emits without naming this layer.
   """
 
   @keys [
