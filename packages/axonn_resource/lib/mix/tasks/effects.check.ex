@@ -47,10 +47,15 @@ defmodule Mix.Tasks.Effects.Check do
     if new == [] and stale == [] do
       Mix.shell().info("effects.check: #{length(findings)} allowed finding(s), none new")
     else
-      Mix.raise(
-        "effects.check: #{length(new)} new finding(s), #{length(stale)} stale allowance line(s)"
-      )
+      Mix.raise(message(length(new), length(stale)))
     end
+  end
+
+  @doc "The failure text for `new` findings and `stale` allowance lines."
+  def message(new, stale) do
+    "effects.check: #{new} new finding(s), #{stale} stale allowance line(s)\n" <>
+      "Fix: declare each new call above in its resource's `effects` section " <>
+      "(docs/agents/conventions.md); drop each stale line from #{@allowance}"
   end
 
   defp root do
