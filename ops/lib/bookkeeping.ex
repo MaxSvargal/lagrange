@@ -1,11 +1,13 @@
 defmodule Ops.Bookkeeping do
   @moduledoc """
   Ceilings and baselines as rows keyed by what they measure: parsing,
-  rendering and the raises between two versions of a file
-  (`verification/FR-042`).
+  rendering, the raises between two versions of a file
+  (`verification/FR-042`) and the three-way merge git runs as the
+  `bookkeeping` merge driver (`verification/FR-050`).
 
-  Not compiled into any application: the commit-msg hook runs it under
-  plain `elixir`, so every reader loads this file with `Code.require_file/2`.
+  Not compiled into any application: the commit-msg hook and the merge
+  driver run it under plain `elixir`, so every reader loads this file with
+  `Code.require_file/2`.
 
   | file | kind | key |
   |---|---|---|
@@ -359,6 +361,174 @@ defmodule Ops.Bookkeeping do
         path <- raises |> Enum.map(&elem(&1, 0)) |> Enum.uniq(),
         reduce: %{} do
       counts -> Map.update(counts, path, 1, &(&1 + 1))
+    end
+  end
+
+  @doc """
+  git's merge-driver contract (`%O %A %B %P %L`): merges `base`, `ours`
+  and `theirs` as `path`, writes the result over `ours` and returns 0, or 1
+  when a row is left in conflict.
+  """
+  def merge_files(base, ours, theirs, path, marker \\ 7) do
+    {status, text} = merge(path, File.read!(base), File.read!(ours), File.read!(theirs), marker)
+    File.write!(ours, text)
+    if status == :ok, do: 0, else: 1
+  end
+
+  @doc """
+  The three-way merge of one file as rows keyed by what they measure:
+  `{:ok, text}`, or `{:conflict, text}` where only the rows that could not
+  be settled carry markers of length `marker`. A row changed on one side
+  takes that side; on both sides, a ceiling takes the lower value of each
+  field and a baseline conflicts. Comment lines changed on both sides keep
+  both sides' lines. Rows keep the order of `ours`; when both
+  sides are sorted by key, so is the result.
+  """
+  @spec merge(String.t(), String.t(), String.t(), String.t(), pos_integer()) ::
+          {:ok, String.t()} | {:conflict, String.t()}
+  def merge(path, base, ours, theirs, marker \\ 7) do
+    [b, o, t] = Enum.map([base, ours, theirs], &parse(path, &1))
+    header = merge_lines(b.header, o.header, t.header)
+    tail = merge_lines(b.tail, o.tail, t.tail)
+    [rb, ro, rt] = Enum.map([b, o, t], &rows/1)
+    leads = Map.merge(leads(t), leads(o))
+
+    {lines, settled?} =
+      o
+      |> order(t)
+      |> Enum.flat_map_reduce(true, fn key, ok? ->
+        case merge_row(o.kind, rb[key], ro[key], rt[key]) do
+          nil -> {[], ok?}
+          {:conflict, rows} -> {conflict(rows, marker, path), false}
+          row -> {Map.get(leads, key, []) ++ [row.line], ok?}
+        end
+      end)
+
+    text = Enum.join(header ++ lines ++ tail, "\n")
+    if settled?, do: {:ok, text}, else: {:conflict, text}
+  end
+
+  defp keys(doc), do: doc.rows |> Enum.map(fn {_, row} -> row.key end) |> Enum.uniq()
+
+  defp order(ours, theirs) do
+    {mine, others} = {keys(ours), keys(theirs)}
+
+    if mine == Enum.sort(mine) and others == Enum.sort(others) do
+      Enum.sort(Enum.uniq(mine ++ others))
+    else
+      interleave(mine, others)
+    end
+  end
+
+  defp interleave(mine, others) do
+    seen = MapSet.new(mine)
+
+    {after_key, _anchor} =
+      Enum.reduce(others, {%{}, nil}, fn key, {acc, anchor} ->
+        if MapSet.member?(seen, key),
+          do: {acc, key},
+          else: {Map.update(acc, anchor, [key], &(&1 ++ [key])), anchor}
+      end)
+
+    Map.get(after_key, nil, []) ++ Enum.flat_map(mine, &[&1 | Map.get(after_key, &1, [])])
+  end
+
+  defp leads(doc), do: Map.new(doc.rows, fn {lead, row} -> {row.key, lead} end)
+
+  defp merge_row(kind, base, ours, theirs) do
+    cond do
+      same?(ours, theirs) -> ours || theirs
+      same?(ours, base) -> theirs
+      same?(theirs, base) -> ours
+      kind in [:surface, :prose, :scalar] -> lower(kind, ours, theirs)
+      true -> {:conflict, {ours, theirs}}
+    end
+  end
+
+  defp same?(nil, nil), do: true
+  defp same?(nil, _), do: false
+  defp same?(_, nil), do: false
+  defp same?(a, b), do: a.values == b.values and a.change == b.change
+
+  defp lower(_kind, nil, row), do: row
+  defp lower(_kind, row, nil), do: row
+
+  defp lower(kind, ours, theirs) do
+    values =
+      Enum.zip_with(ours.values, theirs.values, fn a, b ->
+        case {number(a), number(b)} do
+          {nil, _} -> b
+          {_, nil} -> a
+          {x, y} when y < x -> b
+          _ -> a
+        end
+      end)
+
+    change = ours.change || theirs.change
+
+    cond do
+      values == ours.values and change == ours.change -> ours
+      values == theirs.values and change == theirs.change -> theirs
+      true -> %{ours | values: values, change: change, line: line(kind, ours.key, values, change)}
+    end
+  end
+
+  defp line(kind, key, values, change) do
+    body =
+      case kind do
+        :surface -> Enum.join([key | values], " ")
+        :prose -> Enum.join([key | values], "|")
+        :scalar -> Enum.join(values)
+      end
+
+    if change, do: "#{body}  # change: #{change}", else: body
+  end
+
+  defp conflict({ours, theirs}, marker, path) do
+    [String.duplicate("<", marker) <> " ours"] ++
+      line_of(ours) ++
+      [String.duplicate("=", marker)] ++
+      line_of(theirs) ++
+      [String.duplicate(">", marker) <> " theirs; re-measure: #{remeasure(path)}"]
+  end
+
+  defp remeasure(path) do
+    case Path.basename(path) do
+      "domain_graph.tsv" -> "mix run --no-start ops/scripts/domain_graph.exs --write-baseline"
+      "hand_made_test_lines.tsv" -> "Axonn.Examples.HandMade.write!/1"
+      "ratchet_raises.tsv" -> "the count `mix openspec.check` prints"
+      _ -> "the tool that writes #{path}"
+    end
+  end
+
+  defp line_of(nil), do: []
+  defp line_of(row), do: [row.line]
+
+  defp merge_lines(base, ours, theirs) do
+    cond do
+      ours == theirs -> ours
+      ours == base -> theirs
+      theirs == base -> ours
+      true -> union(base, ours, theirs)
+    end
+  end
+
+  defp union(base, ours, theirs) do
+    dir = Path.join(System.tmp_dir!(), "bookkeeping-#{System.unique_integer([:positive])}")
+    File.mkdir_p!(dir)
+
+    try do
+      paths =
+        for {name, lines} <- [ours: ours, base: base, theirs: theirs] do
+          path = Path.join(dir, Atom.to_string(name))
+          File.write!(path, Enum.join(lines, "\n") <> "\n")
+          path
+        end
+
+      {text, _} = System.cmd("git", ["merge-file", "-p", "--union" | paths])
+      text |> String.replace_suffix("\n", "") |> String.split("\n")
+    after
+      File.rm_rf!(dir)
     end
   end
 
