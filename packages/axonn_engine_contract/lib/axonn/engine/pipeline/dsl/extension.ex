@@ -7,76 +7,34 @@ defmodule Axonn.Engine.Pipeline.Dsl.Extension do
 
   alias Axonn.Engine.Pipeline.Dsl
 
+  @moved for option <- Axonn.Engine.Flow.Step.model_options(),
+             do: {option, [type: :any, doc: "Refused: declared in `model`'s `role_options`."]}
+
   @role %Spark.Dsl.Entity{
     name: :role,
     describe: "A role a stage runs, with the module implementing `Axonn.Engine.Roles.Role`.",
     target: Dsl.Role,
     args: [:name],
-    schema: [
-      name: [type: :atom, required: true],
-      module: [type: :atom, doc: "The module implementing `Axonn.Engine.Roles.Role`."],
-      label: [type: :string, required: true],
-      description: [type: :string, default: ""],
-      unnamed_pass: [type: :atom, doc: "The pass a stage or job naming none runs."],
-      not_implemented: [type: :string, doc: "Why the role has no module yet."],
-      subjects: [
-        type: {:list, :string},
-        default: [],
-        doc: "The profile subjects the role's model calls resolve (`design/FR-432`)."
-      ],
-      shared?: [
-        type: :boolean,
-        default: false,
-        doc: "Whether another pipeline may declare the same name with the same words."
-      ],
-      grants: [
-        type: {:in, [:run, :none]},
-        default: :none,
-        doc: "`:run` grants the role's calls the run ceilings."
-      ],
-      workspace: [
-        type: {:in, [:writes, :reads]},
-        default: :reads,
-        doc: "`:writes` marks the role that edits the run's workspace."
-      ],
-      measured_by: [
-        type: {:in, [:size, nil]},
-        default: nil,
-        doc: "`:size` measures the role's stages against the size bounds."
-      ],
-      judges: [type: :boolean, default: false, doc: "The role judges the run's acceptance."],
-      escalates_to: [
-        type: :any,
-        default: nil,
-        doc: "`{role, pass}`: the step a run of this role escalates to."
-      ],
-      draft_keys: [
-        type: {:list, :string},
-        default: [],
-        doc: "The plan keys an escalation hands the role escalated to, as `\"draft\"`."
-      ],
-      continues_plan: [
-        type: :boolean,
-        default: false,
-        doc: "The role's calls continue the run's plan."
-      ],
-      prompt_sections: [
-        type: {:list, :atom},
-        default: [],
-        doc: "The engine prompt sections the role's prompt carries."
-      ],
-      suggests_profile: [
-        type: :boolean,
-        default: false,
-        doc: "The role's stages suggest a profile change."
-      ],
-      droughts: [
-        type: :boolean,
-        default: false,
-        doc: "The wall detector watches the role's turns for droughts."
-      ],
-      run_kind: [type: :atom, doc: "The kind of a run that reached a stage of this role."]
-    ]
+    schema:
+      [
+        name: [type: :atom, required: true],
+        module: [type: :atom, doc: "The module implementing `Axonn.Engine.Roles.Role`."],
+        label: [type: :string, required: true],
+        description: [type: :string, default: ""],
+        unnamed_pass: [type: :atom, doc: "The pass a stage or job naming none runs."],
+        not_implemented: [type: :string, doc: "Why the role has no module yet."],
+        shared?: [
+          type: :boolean,
+          default: false,
+          doc: "Whether another pipeline may declare the same name with the same words."
+        ],
+        workspace: [
+          type: {:in, [:writes, :reads]},
+          default: :reads,
+          doc: "`:writes` marks the role that edits the run's workspace."
+        ],
+        run_kind: [type: :atom, doc: "The kind of a run that reached a stage of this role."]
+      ] ++ @moved
   }
 
   @retired_role %Spark.Dsl.Entity{
