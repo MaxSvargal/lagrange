@@ -10,7 +10,7 @@
 # a reviewer sees which edges moved. Regenerating it to make a red test
 # green is the failure `enforce-the-domain-graph` exists to catch.
 #
-# 1196 references over 102 edges, 6 mutually-referencing pairs.
+# 1206 references over 104 edges, 6 mutually-referencing pairs.
 Accounts	Mailer	4
 Accounts	Operators	6
 Accounts	Passkeys	8
@@ -76,6 +76,8 @@ ModelAccess	Operators	9
 ModelAccess	Storage	1
 ModelAccess	Tenancy	3
 ModelAccess	Tracing	2
+Observability	Effects	1
+Observability	Engine	9
 Operators	Accounts	14
 Operators	Passkeys	16
 Operators	Tenancy	4

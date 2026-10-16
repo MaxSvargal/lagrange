@@ -155,9 +155,13 @@ defmodule Axonn.Resource do
   """
 
   use Spark.Dsl.Extension,
-    sections: [@tenant_isolation, @tenant_content],
-    transformers: [Axonn.Resource.Transformers.TenantFromParent],
+    sections: [@tenant_isolation, @tenant_content, Axonn.Resource.Objectives.section()],
+    transformers: [
+      Axonn.Resource.Transformers.TenantFromParent,
+      Axonn.Resource.Transformers.Observability
+    ],
     verifiers: [
+      Axonn.Resource.Verifiers.Observability,
       Axonn.Resource.Verifiers.TenantIsolation,
       Axonn.Resource.Verifiers.TenantContent,
       Axonn.Resource.Verifiers.StateGuard

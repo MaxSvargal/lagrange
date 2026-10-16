@@ -580,6 +580,19 @@
       Axonn.Tenancy.Workers.TenantWorker
     ]
   ],
+  "Observability" => [
+    layer: :l2,
+    exports: [
+      Axonn.Observability,
+      Axonn.Observability.AlertRule,
+      Axonn.Observability.AshTracer,
+      Axonn.Observability.Catalog,
+      Axonn.Observability.FunnelEvent,
+      Axonn.Observability.Health,
+      Axonn.Observability.Metadata,
+      Axonn.Observability.Names
+    ]
+  ],
   "Tracing" => [layer: :l2, exports: [Axonn.Tracing]],
   "Verification" => [
     layer: :l1,

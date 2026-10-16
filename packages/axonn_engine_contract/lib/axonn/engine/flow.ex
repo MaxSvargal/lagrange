@@ -9,7 +9,8 @@ defmodule Axonn.Engine.Flow do
       extensions: [
         Axonn.Engine.Pipeline.Dsl.Extension,
         Axonn.Engine.Flow.Dsl.Extension,
-        Axonn.Engine.Executors.Model.Dsl
+        Axonn.Engine.Executors.Model.Dsl,
+        Axonn.Engine.Flow.Observability
       ]
     ]
 end
