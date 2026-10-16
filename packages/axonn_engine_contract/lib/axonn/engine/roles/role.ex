@@ -1,8 +1,8 @@
 defmodule Axonn.Engine.Roles.Role do
   @moduledoc """
   What every agent role implements: a plan, a check of that plan against its
-  inputs, and an execution that runs only after a passing check. The three
-  callbacks are pure. `context` is the engine's role context: the run, the
+  inputs, an execution that runs only after a passing check, and the
+  decision a stage takes on one model reply. The callbacks are pure. `context` is the engine's role context: the run, the
   stage and the scope.
   """
 
@@ -12,6 +12,20 @@ defmodule Axonn.Engine.Roles.Role do
           | :self_check_missing
           | :self_check_failed
           | :invocation_in_flight
+
+  @typedoc """
+  What a decision reads beside the reply: the phase, the stage's pass, input
+  and plan, and what the stage read for it (`known`).
+  """
+  @type decision_input :: %{
+          phase: :plan | :execute,
+          pass: atom() | nil,
+          input: map(),
+          plan: map(),
+          known: map()
+        }
+
+  @type decision :: {:ok, map()} | {:reask, map()} | {:error, atom(), map()}
 
   @doc "The pipeline role this module implements."
   @callback role() :: atom()
@@ -48,4 +62,11 @@ defmodule Axonn.Engine.Roles.Role do
   """
   @callback execute(plan :: map(), input :: map(), context :: struct()) ::
               {:ok, map()} | {:refused, refusal()} | {:error, atom(), map()}
+
+  @doc """
+  What one parsed reply means (`agents/FR-474`): the stage's output, a
+  re-ask with its detail, or a declared failure. Pure, so the stage and a
+  test call the same function on the same reply.
+  """
+  @callback decide(reply :: map(), input :: decision_input()) :: decision()
 end
