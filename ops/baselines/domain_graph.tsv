@@ -17,6 +17,7 @@ Application	Design	14
 Application	Engine	10
 Application	Hosting	7
 Application	ModelAccess	3
+Application	Observability	1
 Application	Repo	2
 Application	Routing	5
 Application	Storage	3
@@ -53,7 +54,7 @@ Design	Storage	28
 Design	Studio	2
 Design	Tenancy	5
 Engine	Repo	1
-Engine	Tracing	12
+Engine	Tracing	16
 Engine	Verification	3
 Hosting	Accounts	6
 Hosting	Billing	1
@@ -75,7 +76,9 @@ ModelAccess	Storage	1
 ModelAccess	Tenancy	3
 ModelAccess	Tracing	2
 Observability	Effects	1
-Observability	Engine	9
+Observability	Engine	10
+Observability	Mailer	2
+Observability	Operators	1
 Operators	Accounts	14
 Operators	Passkeys	16
 Operators	Tenancy	4

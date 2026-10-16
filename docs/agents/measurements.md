@@ -122,3 +122,14 @@ MEASURED 2026-10-16 with `ops/scripts/flow_overhead.exs` (from `apps/axonn`: `mi
 The four flows rows were taken back to back in one run on 2026-10-16. Pure steps cut inserts by 2.6x and jobs by 5x, but not wall time: 13.28 ms against 12.09 ms per step, so `PureFive` is not faster per step on this machine. A wait costs one job and one insert per check, where one sweep job would check every row.
 
 ⚠️ Wall time is load-bound. Four runs gave 77.81, 102.68, 96.96 and 179.27 ms per step while other agents ran suites on the same machine; only the middle two agree within 20%. The inserts and the jobs were identical in all four runs, so they are the comparable numbers; compare wall time only between runs taken back to back.
+
+## The Ash tracer's overhead (`observability/FR-001`)
+
+MEASURED 2026-10-17 with `ops/scripts/tracer_overhead.exs` (from `apps/axonn`: `mix test ../../ops/scripts/tracer_overhead.exs`): the median of 10,000 `Ash.read!` calls of one `FunnelEvent` row, with and without `Axonn.Observability.AshTracer`, interleaved in blocks of 1,000.
+
+| Run | With | Without | Overhead |
+| --- | --- | --- | --- |
+| 1 | 216 us | 206 us | 4.85% |
+| 2 | 213 us | 208 us | 2.40% |
+
+Both runs are under 5%, and their medians agree within 2%. The read is a database round trip; an action that does more work pays the same fixed cost, so a smaller share.

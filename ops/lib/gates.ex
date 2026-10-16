@@ -250,6 +250,15 @@ defmodule Ops.Gates do
           {:edit,
            "each file:line printed above: declare the call in the resource's `effects` section; drop each stale line from ops/baselines/effects_check.tsv"}
       ),
+      step(
+        "axonn.observability.check",
+        "every metric name reads back to a declaration; ports go through their door (`observability/FR-002`)",
+        run: task("axonn.observability.check"),
+        needs: [@compile_step],
+        fix:
+          {:edit,
+           "each name or file:line printed above: name a declared target and measure, or call the port through `Axonn.Engine.Binding.call/3`"}
+      ),
       step("lint.max_runs", "a `max_runs:` literal states its reason (`verification/FR-019`)",
         scope: "lint.max_runs",
         run: task("lint.max_runs"),

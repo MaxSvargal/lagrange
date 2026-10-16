@@ -8,7 +8,7 @@ apps/axonn_admin/prose.ceiling	1
 apps/axonn_web/prose.ceiling	29
 apps/axonn_web/studio-surface.ceiling	176
 apps/axonn_web/ui-kit-js.ceiling	5
-docs/agents/bytes.ceiling	4
+docs/agents/bytes.ceiling	5
 docs/agents/unenforced-rules.ceiling	1
 ops/baselines/domain_graph.tsv	99
 ops/baselines/effects_check.tsv	1
