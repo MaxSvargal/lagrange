@@ -84,5 +84,11 @@ MEASURED 2026-10-16 with `ops/scripts/flow_overhead.exs` (from `apps/axonn`: `mi
 | Case | Engine | ms per step | Inserts per step | Oban jobs per step |
 | --- | --- | --- | --- | --- |
 | Tool pipeline, five stages | before flows | 97-103 | 10.8 | 1.0 |
+| Tool pipeline, five stages | flows | 45.65 | 10.8 | 1.0 |
+| Flow, five plain steps | flows | 12.09 | 2.6 | 1.0 |
+| Flow, five pure steps | flows | 13.28 | 1.0 | 0.2 |
+| 1,000 waiting runs, one check each | flows | 17.64 per check | 1.0 per check | 1.0 per check |
+
+The four flows rows were taken back to back in one run on 2026-10-16. Pure steps cut inserts by 2.6x and jobs by 5x, but not wall time: 13.28 ms against 12.09 ms per step, so `PureFive` is not faster per step on this machine. A wait costs one job and one insert per check, where one sweep job would check every row.
 
 ⚠️ Wall time is load-bound. Four runs gave 77.81, 102.68, 96.96 and 179.27 ms per step while other agents ran suites on the same machine; only the middle two agree within 20%. The inserts and the jobs were identical in all four runs, so they are the comparable numbers; compare wall time only between runs taken back to back.
