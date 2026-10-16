@@ -7,7 +7,8 @@ defmodule Axonn.Scope.Checks do
   `authorize_if(expr(tenant_id == ^context(:tenant_id)))` only compares the
   caller's own input against the scope. A create-time check reads the parent's
   owner instead, and needs the scope's tenant and a comparison of the claimed
-  tenant and the owner against it. Those two are here, with `owner_of/3`.
+  tenant and the owner against it. Those two are here, with `owner_of/3`
+  and `parent/3`.
 
   On a create there is no persisted row, so a filter expression only compares
   the caller's input with its scope. It says nothing about the record being
@@ -35,9 +36,28 @@ defmodule Axonn.Scope.Checks do
   """
   @spec owner_of(Ash.Resource.t(), term(), atom()) :: term() | nil
   def owner_of(resource, id, field) do
+    case read(resource, id) do
+      nil -> nil
+      record -> Map.fetch!(record, field)
+    end
+  end
+
+  @doc """
+  `resource`'s row `id` as `Axonn.Resource.Changes.ReadParent` kept it on
+  `changeset`, or, when nothing is kept under `{resource, id}`, read as
+  `owner_of/3` reads it. `nil` when there is no such row.
+  """
+  @spec parent(Ash.Changeset.t(), Ash.Resource.t(), term()) :: Ash.Resource.record() | nil
+  def parent(%Ash.Changeset{context: context}, resource, id) do
+    case context do
+      %{axonn_parent: %{{^resource, ^id} => row}} -> row
+      _absent -> read(resource, id)
+    end
+  end
+
+  defp read(resource, id) do
     case Ash.get(resource, id, authorize?: false, not_found_error?: false) do
-      {:ok, nil} -> nil
-      {:ok, record} -> Map.fetch!(record, field)
+      {:ok, record} -> record
       {:error, error} -> raise Ash.Error.to_error_class(error)
     end
   end

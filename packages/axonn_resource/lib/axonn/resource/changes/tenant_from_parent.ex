@@ -9,8 +9,6 @@ defmodule Axonn.Resource.Changes.TenantFromParent do
   """
   use Ash.Resource.Change
 
-  require Ash.Query
-
   @impl true
   def init(opts) do
     if is_atom(opts[:relationship]) and is_atom(opts[:key]),
@@ -29,17 +27,11 @@ defmodule Axonn.Resource.Changes.TenantFromParent do
 
     with false <- is_nil(parent_id),
          {:ok, parent_key} <- Axonn.Resource.Info.tenant_content_key(relationship.destination),
-         {:ok, parent} when not is_nil(parent) <- read_parent(relationship, parent_id, parent_key) do
+         parent when not is_nil(parent) <-
+           Axonn.Scope.Checks.parent(changeset, relationship.destination, parent_id) do
       Ash.Changeset.force_change_attribute(changeset, opts[:key], Map.fetch!(parent, parent_key))
     else
       _absent -> changeset
     end
-  end
-
-  defp read_parent(relationship, parent_id, parent_key) do
-    relationship.destination
-    |> Ash.Query.filter(^Ash.Expr.ref(relationship.destination_attribute) == ^parent_id)
-    |> Ash.Query.select([parent_key])
-    |> Ash.read_one(authorize?: false)
   end
 end

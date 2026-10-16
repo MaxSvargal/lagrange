@@ -37,11 +37,10 @@ defmodule Axonn.Scope.Checks.OwnsParent do
          parent_id when is_binary(parent_id) <-
            Ash.Changeset.get_attribute(changeset, Keyword.fetch!(opts, :attribute)) do
       owner =
-        Checks.owner_of(
-          Keyword.fetch!(opts, :parent),
-          parent_id,
-          Keyword.get(opts, :owner, :tenant_id)
-        )
+        case Checks.parent(changeset, Keyword.fetch!(opts, :parent), parent_id) do
+          nil -> nil
+          parent -> Map.fetch!(parent, Keyword.get(opts, :owner, :tenant_id))
+        end
 
       if Keyword.get(opts, :two_sided?, true) do
         Checks.agrees?(Ash.Changeset.get_attribute(changeset, :tenant_id), owner, tenant_id)
