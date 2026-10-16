@@ -24,11 +24,13 @@ defmodule Axonn.Umbrella.MixProject do
         "test.affected": :test,
         "test.contracts": :test,
         "test.tiers": :test,
+        "test.properties": :test,
         verify: :test,
         "openspec.check": :test,
         "axonn.test.db": :test,
         "lint.examples": :test,
-        "lint.tautology": :test
+        "lint.tautology": :test,
+        "lint.max_runs": :test
       ]
     ]
   end
@@ -131,6 +133,8 @@ defmodule Axonn.Umbrella.MixProject do
         &scoped(&1, "lint.tautology"),
         # platform/FR-023: no external call or after-commit enqueue from a resource change.
         "effects.check",
+        # verification/FR-019: a `max_runs:` literal states its reason.
+        &scoped(&1, "lint.max_runs"),
         # Derived-zone drift; the next sync would overwrite a hand edit without trace.
         "openspec.ash.sync --check"
       ],
@@ -155,6 +159,7 @@ defmodule Axonn.Umbrella.MixProject do
         "lint.examples",
         "lint.tautology",
         "effects.check",
+        "lint.max_runs",
         "openspec.ash.sync --check",
         # Every OpenSpec and docs process check, over one read of openspec/.
         "openspec.check",
@@ -179,6 +184,8 @@ defmodule Axonn.Umbrella.MixProject do
       # Open changes' contract graders, all or the named change ids.
       "test.contracts": [&test_contracts/1],
       "test.tiers": [&test_tiers/1],
+      # Every property at the nightly profile (`verification/FR-019`).
+      "test.properties": [&test_properties/1],
       # On demand only, never a gate step (`verification/FR-020`).
       mutate: [&mutate/1],
       # T0, the agent loop's gate 30.
@@ -279,6 +286,21 @@ defmodule Axonn.Umbrella.MixProject do
 
     Mix.Task.run("compile")
     test_side_by_side(tier_lanes(), nil)
+  end
+
+  defp test_properties(_args) do
+    Mix.Task.run("compile")
+    test_side_by_side(property_lanes(), nil)
+  end
+
+  # The property tests of each app with properties, at `AXONN_PROPERTY_RUNS`'s nightly count.
+  defp property_lanes do
+    env = [{"AXONN_PROPERTY_RUNS", System.get_env("AXONN_PROPERTY_RUNS", "1000")} | lane_env()]
+
+    [
+      {"properties-axonn", "apps/axonn", ["--only", "property"], env},
+      {"properties-axonn_web", "apps/axonn_web", ["--only", "property"], web_env(env)}
+    ]
   end
 
   # The tiers no default run includes (`docs/agents/testing.md`, "Tiers"), each with
