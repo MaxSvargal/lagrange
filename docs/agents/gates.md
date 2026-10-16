@@ -49,6 +49,15 @@ violation, not a routine regeneration.
   `openspec.check` repeats that check over the branch, for commits made
   with `--no-verify`, and holds the 30-day raise count per file under
   `ops/baselines/ratchet_raises.tsv`.
+- **Ceilings and baselines merge by row key** (`verification/FR-050`,
+  `FR-051`). `.gitattributes` gives every `*.ceiling` and
+  `ops/baselines/*.tsv` the `bookkeeping` driver, which `mix setup`
+  registers (`ops/scripts/bookkeeping_merge.exs`). A row one side changed
+  takes that side; a ceiling row both sides changed takes the lower value
+  of each field. A baseline row both sides changed is the only conflict
+  left: its marker names the command that re-measures it, so run that
+  rather than pick a side. `openspec.check` fails a tracked file the
+  attributes miss and names the line to add.
 - **Every step is a check, never a mutation.** `mix format` and `mix
   deps.unlock --unused` rewrite the tree and exit 0, so as gate steps they
   cannot fail. CI throws the working tree away, so with those forms it
