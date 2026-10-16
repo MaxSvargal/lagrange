@@ -11,19 +11,7 @@ defmodule Axonn.Engine.Executors.Model.Dsl do
     describe: "The options the model executor reads for one role's calls.",
     target: RoleOptions,
     args: [:role],
-    schema: [
-      role: [type: :atom, required: true],
-      subjects: [type: {:list, :string}, default: []],
-      grants: [type: {:in, [:run, :none]}, default: :none],
-      measured_by: [type: {:in, [:size, nil]}, default: nil],
-      judges: [type: :boolean, default: false],
-      escalates_to: [type: :any, default: nil],
-      draft_keys: [type: {:list, :string}, default: []],
-      continues_plan: [type: :boolean, default: false],
-      prompt_sections: [type: {:list, :atom}, default: []],
-      suggests_profile: [type: :boolean, default: false],
-      droughts: [type: :boolean, default: false]
-    ]
+    schema: [role: [type: :atom, required: true]] ++ Axonn.Engine.RoleOptions.schema(:model)
   }
 
   @model %Spark.Dsl.Section{

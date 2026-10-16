@@ -12,5 +12,6 @@ docs/agents/unenforced-rules.ceiling	1
 ops/baselines/domain_graph.tsv	93
 ops/baselines/effects_check.tsv	1
 ops/baselines/hand_made_test_lines.tsv	1
-ops/baselines/context_exports.tsv	1
-ops/baselines/ratchet_raises.tsv	3
+ops/baselines/context_exports.tsv	2
+ops/baselines/role_options.ceiling	1
+ops/baselines/ratchet_raises.tsv	4

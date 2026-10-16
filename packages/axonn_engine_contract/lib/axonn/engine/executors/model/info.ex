@@ -1,17 +1,27 @@
 defmodule Axonn.Engine.Executors.Model.Info do
-  @moduledoc "Reads the model executor's options of a role (`agents/FR-461`)."
+  @moduledoc """
+  Reads the model executor's options of a role (`agents/FR-461`), flattened
+  from their concerns to the names the engine reads (`agents/FR-472`).
+  """
 
   alias Axonn.Engine.Executors.Model.RoleOptions
-  alias Axonn.Engine.Flow.Step
+  alias Axonn.Engine.RoleOptions, as: Options
 
   @doc "`role`'s model options as a keyword list, the defaults for a role declaring none."
   @spec role_options(module() | map(), atom()) :: keyword()
   def role_options(dsl, role) do
-    options =
-      dsl
-      |> Spark.Dsl.Extension.get_entities([:model])
-      |> Enum.find(%RoleOptions{}, &(&1.role == role))
+    dsl
+    |> Spark.Dsl.Extension.get_entities([:model])
+    |> Enum.find(%RoleOptions{}, &(&1.role == role))
+    |> flatten()
+  end
 
-    for key <- Step.model_options(), do: {key, Map.fetch!(options, key)}
+  @doc "`options`' grouped values by option name, each missing one at its default."
+  @spec flatten(RoleOptions.t()) :: keyword()
+  def flatten(%RoleOptions{} = options) do
+    for option <- Options.model() do
+      declared = Map.fetch!(options, option.concern) || []
+      {option.name, Keyword.get(declared, Options.key(option), option.default)}
+    end
   end
 end

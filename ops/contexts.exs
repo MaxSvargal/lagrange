@@ -219,6 +219,7 @@
       Axonn.Engine.Evals.Replays.Items,
       Axonn.Engine.Evals.Replays.Results,
       Axonn.Engine.Events,
+      Axonn.Engine.Explain,
       Axonn.Engine.Executor.Recording,
       Axonn.Engine.FirstPass,
       Axonn.Engine.Flow.Runner,

@@ -23,7 +23,8 @@ defmodule Axonn.Engine.Pipeline.Dsl.Verifiers.GateAsks do
 
     for %Gate{} = gate <- Verifier.get_entities(dsl, [:gates]),
         message <- gate_errors(gate, stages, mode),
-        do: Support.error(dsl, [:gates, :gate, gate.name], "gate #{inspect(gate.name)}: #{message}")
+        do:
+          Support.error(dsl, [:gates, :gate, gate.name], "gate #{inspect(gate.name)}: #{message}")
   end
 
   defp gate_errors(gate, stages, mode) do
