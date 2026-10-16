@@ -461,12 +461,19 @@ A test of what a pipeline does states the pipeline, the replies its roles
 give and what it expects; the kit (`apps/axonn/dev/test_kit/`,
 `agents/FR-445`–`FR-449`) builds the rest.
 
-Test a role's logic with a direct call and the kit for wiring. What a role
-decides from a reply (parsing, accept or ask, validation) is tested by
-calling the role's own functions: no run, and no database where it can be
-avoided. The kit is for the paths between stages: a hand-off, a gate
-decided and resumed, a retry, an escalation. Write one kit test per path,
-and bound it with `until:` when its subject ends at a hand-off.
+A pipeline test sits in one of three tiers (`agents/FR-474`), the
+cheapest that can see its subject:
+
+1. **Decision.** What a role makes of one reply (grounding, accept or ask,
+   a re-ask, a refusal) is `decide(role, reply, input)`: the role's own
+   `decide/2`, with no run and no database. The engine calls the same
+   function inside the stage.
+2. **One stage.** What a stage writes beyond its decision (a row, an
+   event, the job it queues) is `run(pipeline, instruction, from: role,
+   until: :next, ...)`: one role's stages, stopped before the next role.
+3. **Path.** A hand-off, a gate decided and resumed, a retry, an
+   escalation: a full kit run, one test per path, bound with `until:`
+   when its subject ends at a hand-off.
 
 * **Case.** `use Axonn.Engine.Test.Case, async: true` checks out the
   sandbox, binds all six engine ports to their fakes for this test and its
@@ -474,6 +481,12 @@ and bound it with `until:` when its subject ends at a hand-off.
   module: the sandbox, the tenant and the project come from the
   `Axonn.Engine.Test.Glue` the app names under `config :axonn,
   Axonn.Engine.Test, glue:` (`Axonn.TestSupport.EngineTestGlue`).
+* **Decide.** `decide(:planner, reply, pass: :brief, input: %{...}, plan:
+  %{...}, known: %{...})` returns the role's decision: `{:ok, output}`,
+  `{:reask, detail}` or `{:error, outcome, detail}`. `reply` is a map or
+  the model's text; `phase` is `:execute` unless given. A role with no
+  decision of its own accepts the reply unchanged. A test of this tier
+  uses `ExUnit.Case` and imports `decide: 3`.
 * **Script.** `script(:planner, [reply, ...])` sets a role's model replies
   in order. A map reply is the role's structured output; a turn past the
   script raises naming the role and the turn. An unscripted role gets the
@@ -492,6 +505,10 @@ and bound it with `until:` when its subject ends at a hand-off.
   `resume`, `signal`, `tick`); `until(nil)` clears it. A run that ends or
   parks first stops as it would without the bound, and `resume/1` without
   a bound runs the queued stage.
+* **Run one role.** `from: role` (or `{role, pass}`) admits the run at
+  that role's stage instead of the route's start; `input:` is merged into
+  that stage's input. `until: :next` stops before the first stage of any
+  other role, with `stop` `{:until, next_role}`.
 * **Admit first.** `admit(pipeline, instruction, opts)` takes `run/3`'s
   options and queues the route's first stage without draining it, for a
   test that prepares the run's world (a design brief, a held row) before
