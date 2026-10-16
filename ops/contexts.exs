@@ -500,7 +500,7 @@
       Axonn.Routing.HostResolution,
       Axonn.Routing.Pacing,
       Axonn.Routing.Verify,
-      Axonn.Routing.Workers.EmailDomainVerificationWorker
+      Axonn.Routing.Verification
     ]
   ],
   "Storage" => [
