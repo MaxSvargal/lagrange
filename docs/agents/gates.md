@@ -103,168 +103,120 @@ declares no fix, and `mix gates.check --write` regenerates it.
 | bookkeeping.attributes | edit `.gitattributes`: give each file printed above the `merge=bookkeeping` attribute |
 <!-- gates:end -->
 
+### Commit
+
 - **`precommit` checks the product, on every commit.** Each step is cheap on
-  a warm `_build`, and each guards a defect in the diff being written: by push
-  time the commit that explains it is several commits back.
+  a warm `_build` and guards a defect in the diff being written.
 - **One run reports every failure, each with its fix.** A failed step does
-  not stop the run: every step whose prerequisites passed still runs, a step
-  whose prerequisite failed is reported as skipped naming it, and the run
-  ends with the table of steps, results, seconds and fixes, then exits
-  non-zero (`verification/FR-044`). A step's own message names the file and
-  line to edit (`verification/FR-045`).
+  not stop the run; a step whose prerequisite failed is reported as skipped
+  naming it; the run ends with the table of steps, results, seconds and
+  fixes, then exits non-zero (`verification/FR-044`). A step's message names
+  the file and line to edit (`verification/FR-045`).
 - **`mix fix` runs the mechanical fixes.** It runs `precommit`'s steps, then
-  the `run` fix of each failed step (format, gettext extraction, asset
-  builds, the derived-zone sync, unused lock entries), and prints the fixes
-  that need a person. Raising a ceiling is never a mechanical fix.
-  `--dry-run` prints the commands. (check: apps/axonn/test/mix_tasks/gates_test.exs)
-- **The steps marked `diff` are scoped to the diff.** They run on the changed
-  files, or are reported unaffected when no changed file can affect them
-  (`Axonn.DiffScope`, fed by `Axonn.ChangedFiles`). When the diff cannot be
-  read, a step runs whole. `prepush` runs every step over the whole tree.
-- **Only a Claude Code session's commit runs `precommit`.** The `elixir`
-  plugin's hook runs it; `.githooks/` has only `commit-msg` and `pre-push`. A
-  commit made outside a session is first checked at the push to `main`.
-- **Ratchets only fall without a written reason** (`verification/FR-041`
-  to `FR-043`). `design.lint` holds a studio file under the header caps of
-  `studio-surface.ceiling` with no row; a row is for a file over a cap, and
-  `mix design.lint --write` lowers rows and deletes needless ones. The
-  `domain_graph` precommit step, scoped to `lib/` diffs, fails an edge
-  new or above `ops/baselines/domain_graph.tsv` and passes one that fell,
-  naming `--write-baseline`. `commit-msg` refuses a staged ceiling or
-  baseline row that rises without a `Ratchet-Raise: <path> <row> --
-  <reason>` trailer or a `# change: <id>` annotation on the row.
-  `openspec.check` repeats that check over the branch, for commits made
-  with `--no-verify`, and holds the 30-day raise count per file under
-  `ops/baselines/ratchet_raises.tsv`.
+  the `run` fix of each failed step, and prints the fixes that need a
+  person. Raising a ceiling is never a mechanical fix. `--dry-run` prints
+  the commands. (check: apps/axonn/test/mix_tasks/gates_test.exs)
+- **The steps marked `diff` are scoped to the diff** (`Axonn.DiffScope`, fed
+  by `Axonn.ChangedFiles`); when the diff cannot be read, a step runs whole.
+  `prepush` runs every step over the whole tree.
+- **Only a Claude Code session's commit runs `precommit`**, through the
+  `elixir` plugin's hook; `.githooks/` has only `commit-msg` and `pre-push`.
+- **`test` is not in `precommit`:** with the suite in it each commit waited
+  about three minutes.
+- **Every step is a check, never a mutation.** `mix format` and `mix
+  deps.unlock --unused` rewrite the tree and exit 0, so as gate steps they
+  cannot fail. (check: apps/axonn/test/mix_tasks/openspec_check_wiring_test.exs)
+- **No step runs twice on one path** (commit, non-trunk push, trunk push,
+  loop). `openspec_check_wiring_test.exs` fails on a repeat.
+
+### Ratchets
+
+- **Ratchets only fall without a written reason** (`verification/FR-041` to
+  `FR-043`). `mix design.lint --write` lowers `studio-surface.ceiling` rows
+  and deletes needless ones; a studio file under the header caps needs no
+  row. The `domain_graph` step fails an edge new or above
+  `ops/baselines/domain_graph.tsv`, naming `--write-baseline`. `commit-msg`
+  refuses a staged ceiling or baseline row that rises without a
+  `Ratchet-Raise: <path> <row> -- <reason>` trailer or a `# change: <id>`
+  annotation; `openspec.check` repeats that over the branch and holds the
+  30-day raise count per file in `ops/baselines/ratchet_raises.tsv`.
 - **Ceilings and baselines merge by row key** (`verification/FR-050`,
   `FR-051`). `.gitattributes` gives every `*.ceiling` and
   `ops/baselines/*.tsv` the `bookkeeping` driver, which `mix setup`
-  registers (`ops/scripts/bookkeeping_merge.exs`). A row one side changed
-  takes that side; a ceiling row both sides changed takes the lower value
-  of each field. A baseline row both sides changed is the only conflict
-  left: its marker names the command that re-measures it, so run that
-  rather than pick a side. `openspec.check` fails a tracked file the
-  attributes miss and names the line to add.
-- **Every step is a check, never a mutation.** `mix format` and `mix
-  deps.unlock --unused` rewrite the tree and exit 0, so as gate steps they
-  cannot fail. CI throws the working tree away, so with those forms it
-  silently reformatted, pruned `mix.lock` and reported a pass. (check: apps/axonn/test/mix_tasks/openspec_check_wiring_test.exs)
-- **`test` is not in `precommit`.** The `elixir` Claude Code plugin runs
-  `precommit` on every `git commit`; with the suite in it, each commit waited
-  about three minutes (measured), which pushes towards fewer, larger commits.
-- **`mix openspec.check` checks the process, once per push.** OpenSpec shape
-  and validity, requirement ids, `status:`, spec evidence, fault-injection
-  records, contract-test location, `docs.refs`, `docs.links`, archived scenario
-  promotion, the tier table in `testing.md`, `debugging.md` and the gate
-  table above (`gates.check`). It reads
-  `openspec/` once and reports every failing check together.
-  It runs once per push: `.githooks/pre-push` runs it for a push to any other
-  branch, and `prepush` runs it for a push to `main`. `verify` runs it too.
-  Before this, nine of `precommit`'s eighteen steps graded the
-  process and each commit paid for all of them.
-- **No step runs twice on one path** (commit, non-trunk push, trunk push,
-  loop). `openspec_check_wiring_test.exs` expands each path to its flat step
-  list and fails on a repeat.
-- **`prepush` adds the suites, and only a push to `main` runs it.** Until
-  2026-09-09 every push ran the full suite, taxing feature branches that
-  nobody was merging yet. Other pushes get `openspec.check` alone: the product
-  half already ran on each commit.
-- **Sobelow runs in `prepush`, not on commit** (operator, 2026-09-25). A
-  commit-time scan held every commit on one pre-existing finding. It fails at
-  medium confidence or above. A reviewed false positive is a row in
-  `apps/axonn/SOBELOW-SKIPS.md` and a fingerprint in `.sobelow-skips`.
-- **The suites run side by side, and the two app suites in partitions.**
-  Each lane is its own `mix test`, so it gets its own Postgres container, and
-  `config/test.exs` hashes its ports from `MIX_TEST_PARTITION`: a partition
-  cannot reach another's sandboxes. On 2026-08-23 the partitions shared one
-  cluster with the `:machine_global` sweep, which deleted their sandboxes (17
-  failures); the container per invocation removed that. Measured 2026-10-14,
-  four partitions of each app at once: `apps/axonn` 7499 tests in 414s
-  against 1138s in one invocation, `apps/axonn_web` 3204 tests in 361s
-  against 720s, the partitions' test counts summing to the unpartitioned
-  totals. `AXONN_TEST_PARTITIONS` sets the count (default 4, `1` for none).
-  Measured 2026-10-14 on 14 schedulers, every lane at once at ExUnit's
-  default `max_cases` failed 13 tests on load alone in 22 min; at most
-  `AXONN_TEST_LANES` lanes at once (default half the schedulers), each at
-  half the schedulers' `max_cases` and the `:machine_global` lanes split
-  half again as far and started first, failed 2 in 18 min.
-  Each lane also gets its own `TMPDIR`: `ExSandbox.Mechanism.Docker` names
-  its exec capture directory with a per-VM counter, so two lanes shared one
-  and a migration failed with its output emptied.
-  `mix test.lanes` runs every suite in these lanes. A gate that flakes under
-  its own load gets `--no-verify`, so the load-sensitive graders carry `:soak`.
-- **`prepush` runs the affected tests, not every suite** (`testing/FR-003`).
-  Its suite step is `mix test.affected`: each lane runs only its app's test
-  files whose closure key has no recorded pass, split across the lane's
-  partitions. `mix test.lanes --full` is the whole tree; it records passes
-  and fails on a closure miss (`testing/FR-004`), and is the run after a
-  change to `ops/ports.exs` or `Ops.TestClosure`.
-- **`prepush` runs every open change's contract graders** (operator,
-  2026-10-16). `mix test.contracts` runs each `openspec/changes/*/contract`
-  grader in a lane per app its `contract.yaml` names; `mix test.contracts
-  <change>` runs one change's. Promotion at archive is unchanged.
-- **`prepush` runs the tiers that ran only in CI** (operator, 2026-10-16:
-  CI cannot start jobs). `mix test.tiers` runs `:integration_cli`,
-  `:integration_reference` and `:stripe_live` each in its own lane with its
-  switch set, `:integration_caddy` through `docker/run-routing-tests.sh`, and
-  `:linux_bind_mount` on a Linux host; elsewhere it prints that the tier did
-  not run.
-- **`:machine_global` has its own `prepush` lanes.** The tier sweeps the whole
-  Postgres cluster, but a lane is its own `mix test` invocation and so gets
-  its own container, so the sweep cannot reach another lane's sandboxes.
-  `prepush` runs its lanes side by side: `apps/axonn` with `--exclude
-  machine_global:true` in partitions, `apps/axonn` with `--only
-  machine_global:true` in partitions that set `AXONN_MACHINE_GLOBAL` to keep
-  the tier, `apps/axonn_web` in partitions with `AXONN_REQUIRE_BROWSER`,
-  `AXONN_A11Y` and `AXONN_SOAK` set, and every other app and package with a
-  `test/test_helper.exs`, a package with `MIX_DEPS_PATH` at the umbrella's
-  `deps/` (`base_lanes/0` and `partitioned/2` in `mix.exs`). A selected test
-  file under no lane fails the step naming it. The tier was the
-  gate's long pole. Measured 2026-10-14: its 392 tests took 2266s in one lane
-  and 902s in four partitions, 108 + 122 + 81 + 81 tests, none failing.
-  CI runs `--only machine_global:true` as its own shard too. Use the value
-  form `machine_global:true`: a bare tag would also exclude a test marked
-  `machine_global: false` and run it nowhere.
-- **Each app runs its own `test` alias, in its own directory.** A task runs
-  once per Mix project, and a root `mix test` runs both apps' aliases in the
-  umbrella's context, so each alias reruns its task with `--suite-dir`, and
-  `prepush` shells out once per lane, with a log per lane.
-- **Every suite run gets its own Postgres.** `:real_schemas` truncates every
-  public table and commits, so two runs sharing one database delete each
-  other's rows.
-- **`apps/axonn_web`'s `test` builds assets only when the run needs them.**
-  The browser suite asserts on the bundle, not on compiled code: colocated
-  hooks are extracted at compile time and bundled into `app.js`. So `mix
-  axonn_web.test.assets` builds when a bundle is stale or the run selects a
-  browser test. `mix setup` fetches the npm tree and Playwright's
-  `chromium-headless-shell`; `mix test` never downloads. (check: apps/axonn_web/test/mix/assets_step_test.exs)
-- **`pre-push` checks the workflow files first, on every push.** GitHub runs
-  no job from a workflow file it refuses, and the run still lists as an
-  ordinary red X: a gate that is off looks like one that fails.
-  `test/repo_drift_test.sh` holds the detector.
-- **`pre-push` unsets git's hook environment before any step.** Git exports
-  `GIT_DIR`, `GIT_INDEX_FILE` and the rest into every hook. Inherited by `mix
-  test`, they point the suites' temporary repositories at this repository and
-  let a test write its index.
-- **A push to `main` needs ssh keepalives.** Git reads the remote's refs and
-  then holds the connection idle through `prepush`; without keepalives the push
-  dies with exit 141 (SIGPIPE), prints no error and transfers nothing. Push
-  with `GIT_SSH_COMMAND="ssh -o ServerAliveInterval=20 -o
-  ServerAliveCountMax=200"`, then check that `git rev-list --count
-  origin/main..HEAD` is 0.
+  registers. A ceiling row both sides changed takes the lower value of each
+  field; a baseline row both sides changed conflicts, and its marker names
+  the command that re-measures it.
+
+### Push
+
+- **`mix openspec.check` checks the process, once per push**: OpenSpec shape
+  and validity, ids, `status:`, evidence, fault-injection records,
+  contract-test location, `docs.refs`, `docs.links`, `docs.rules`, archived
+  scenario promotion, the tier table in `testing.md`, `debugging.md` and the
+  gate table above. `.githooks/pre-push` runs it for a push to any other
+  branch, `prepush` for a push to `main`, and `verify` too.
+- **`prepush` adds the suites, and only a push to `main` runs it.** Other
+  pushes get `openspec.check` alone.
+- **Sobelow runs in `prepush`**, failing at medium confidence or above. A
+  reviewed false positive is a row in `apps/axonn/SOBELOW-SKIPS.md` and a
+  fingerprint in `.sobelow-skips`.
+- **`prepush` runs the affected tests** (`testing/FR-003`): `mix
+  test.affected` runs each app's test files whose closure key has no
+  recorded pass. `mix test.lanes --full` is the whole tree (`testing/FR-004`),
+  the run after a change to `ops/ports.exs` or `Ops.TestClosure`.
+- **`prepush` runs every open change's contract graders**: `mix
+  test.contracts [<change>]`, a lane per app its `contract.yaml` names.
+- **`prepush` runs the tiers that ran only in CI**: `mix test.tiers` runs
+  `:integration_cli`, `:integration_reference` and `:stripe_live` each in
+  its own lane, `:integration_caddy` through `docker/run-routing-tests.sh`,
+  and `:linux_bind_mount` on a Linux host; elsewhere it prints that the tier
+  did not run.
+- **`pre-push` checks the workflow files first**: GitHub runs no job from a
+  workflow file it refuses (`test/repo_drift_test.sh`).
+- **`pre-push` unsets git's hook environment** (`GIT_DIR`,
+  `GIT_INDEX_FILE`), which would point the suites' temporary repositories at
+  this one.
+- **A push to `main` needs ssh keepalives**, or it dies with exit 141 and no
+  error while `prepush` runs. Push with `GIT_SSH_COMMAND="ssh -o
+  ServerAliveInterval=20 -o ServerAliveCountMax=200"`, then check that `git
+  rev-list --count origin/main..HEAD` is 0.
+
+### Lanes
+
+- **The suites run side by side, the two app suites in partitions.** Each
+  lane is its own `mix test` with its own Postgres container, its own
+  `TMPDIR`, and ports hashed from `MIX_TEST_PARTITION`.
+  `AXONN_TEST_PARTITIONS` sets the partition count (default 4) and
+  `AXONN_TEST_LANES` the lanes at once (default half the schedulers), each
+  at half the schedulers' `max_cases`. MEASURED 2026-10-14: `apps/axonn`
+  7499 tests in 414s against 1138s unpartitioned, `apps/axonn_web` 3204 in
+  361s against 720s. `mix test.lanes` runs every suite in these lanes.
+- **`:machine_global` has its own `prepush` lanes**, started first:
+  `apps/axonn` with `--exclude machine_global:true` and with `--only
+  machine_global:true` (`AXONN_MACHINE_GLOBAL` set), `apps/axonn_web` with
+  `AXONN_REQUIRE_BROWSER`, `AXONN_A11Y` and `AXONN_SOAK`, and every other app
+  and package with a `test/test_helper.exs` (`base_lanes/0` and
+  `partitioned/2` in `mix.exs`). A selected test file under no lane fails
+  the step naming it.
+- **Each app runs its own `test` alias, in its own directory**, with
+  `--suite-dir`; `prepush` shells out once per lane, with a log per lane.
+- **`apps/axonn_web`'s `test` builds assets only when the run needs them**:
+  `mix axonn_web.test.assets` builds when a bundle is stale or the run
+  selects a browser test. `mix setup` fetches the npm tree and
+  `chromium-headless-shell`; `mix test` never downloads. (check:
+  apps/axonn_web/test/mix/assets_step_test.exs)
 - **The build lock is keyed on the path string.** The two apps share one
-  `_build` safely. Worktrees that symlink one `_build` do not, so clone it
+  `_build` safely; worktrees that symlink one `_build` do not, so clone it
   with `cp -Rc`. (unenforced)
-- **`verify` is the agent loop's gate 30.** It is `format --check-formatted`,
+
+### Loop
+
+- **`verify` is the agent loop's gate 30**: `format --check-formatted`,
   `deps.unlock --check-unused`, `openspec.ash.sync --check` and
-  `openspec.check`. It does not compile, because gate 10 has just run
-  `compile --warnings-as-errors`, and the loop runs the suites scoped as
-  `verify.change` (gate 50). `mix mutate` is in no gate. There is no
-  credo.
-- **Each path's median, MEASURED 2026-09-26** before and after
-  `keep-only-the-process-checks-that-catch-defects` (its `research.md`, 1.1
-  and 7.3). The after run was taken at load average 16, so it is an upper
-  bound.
+  `openspec.check`. Gate 10 compiles; gate 50 (`verify.change`) runs the
+  scoped suites. `mix mutate` is in no gate.
+- **Each path's median, MEASURED 2026-09-26** (load average 16 for the
+  after column, an upper bound):
 
   | path | before | after |
   | --- | --- | --- |

@@ -12,6 +12,7 @@ defmodule Ops.Bookkeeping do
   | file | kind | key |
   |---|---|---|
   | `studio-surface.ceiling` | `:surface` | the path |
+  | `bytes.ceiling` | `:bytes` | the path |
   | `prose.ceiling` | `:prose` | `kind\\|key`, a `block` row whole |
   | any other `*.ceiling` | `:scalar` | the file |
   | `ops/baselines/*.tsv` | `:baseline` | the columns before the count |
@@ -27,7 +28,7 @@ defmodule Ops.Bookkeeping do
   @integer ~r/\A-?\d+\z/
   @commit_mark "\x1dcommit "
 
-  @type kind :: :surface | :prose | :scalar | :baseline | :register
+  @type kind :: :surface | :bytes | :prose | :scalar | :baseline | :register
   @type row :: %{
           key: String.t(),
           values: [String.t()],
@@ -53,6 +54,7 @@ defmodule Ops.Bookkeeping do
       path in @registers -> :register
       Path.basename(path) == "studio-surface.ceiling" -> :surface
       Path.basename(path) == "prose.ceiling" -> :prose
+      Path.basename(path) == "bytes.ceiling" -> :bytes
       Path.extname(path) == ".ceiling" -> :scalar
       Regex.match?(~r{(?:\A|/)ops/baselines/[^/]+\.tsv\z}, path) -> :baseline
       true -> nil
@@ -60,7 +62,7 @@ defmodule Ops.Bookkeeping do
   end
 
   @doc "Whether a change on both sides of a merge is settled by taking the lower value."
-  def ceiling?(path), do: kind(path) in [:surface, :prose, :scalar]
+  def ceiling?(path), do: kind(path) in [:surface, :bytes, :prose, :scalar]
 
   @doc """
   `text` as a document: the lines before the first row, each row with the
@@ -107,7 +109,7 @@ defmodule Ops.Bookkeeping do
     %{key: key, values: values, change: change, line: line}
   end
 
-  defp key_values(:surface, body) do
+  defp key_values(kind, body) when kind in [:surface, :bytes] do
     [key | values] = String.split(body)
     {key, values}
   end
@@ -440,7 +442,7 @@ defmodule Ops.Bookkeeping do
       same?(ours, theirs) -> ours || theirs
       same?(ours, base) -> theirs
       same?(theirs, base) -> ours
-      kind in [:surface, :prose, :scalar] -> lower(kind, ours, theirs)
+      kind in [:surface, :bytes, :prose, :scalar] -> lower(kind, ours, theirs)
       true -> {:conflict, {ours, theirs}}
     end
   end
@@ -477,6 +479,7 @@ defmodule Ops.Bookkeeping do
     body =
       case kind do
         :surface -> Enum.join([key | values], " ")
+        :bytes -> Enum.join([key | values], " ")
         :prose -> Enum.join([key | values], "|")
         :scalar -> Enum.join(values)
       end
