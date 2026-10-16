@@ -1,19 +1,14 @@
 # Axonn — project conventions
 
-The detail behind the rules `openspec/config.yaml` injects: stack, layout, naming,
-Elixir conventions and the gate tiers.
-`openspec/principles.md` states what must be complied with; this file elaborates
-how. `openspec/config.yaml`'s `context:` and `rules:` carry the subset an agent
-must have without going looking, and that subset is delivered into every artifact
-prompt — nothing here is. Read this when you need the detail; rely on
-`config.yaml` for the rules you cannot afford to miss. (unenforced)
+The detail behind the rules `openspec/config.yaml` injects: stack, layout,
+naming, Elixir and web conventions. `openspec/principles.md` states what must
+be complied with. `config.yaml`'s `context:` and `rules:` reach every artifact
+prompt and this file does not: rely on `config.yaml` for what you cannot
+afford to miss. (unenforced)
 
-## What this is
-
-A multi-tenant platform where agents generate designs and turn them into working
-full-stack applications. It runs untrusted, machine-generated code on behalf of
-many tenants. v1 targets Elixir; additional stacks arrive behind adapters
-(Principle VI), Next.js first.
+Axonn is a multi-tenant platform where agents generate designs and turn them
+into working full-stack applications, running untrusted generated code for
+many tenants. Further stacks arrive behind adapters (Principle VI).
 
 ## Stack
 
@@ -57,49 +52,35 @@ docs/legacy/               # finished migration runbooks and version history
 
 ## Writing a change
 
-1. `openspec-explore` — free conversation, no artifacts. Do this when anything is
-   unclear; it is the cheapest place ambiguity ever gets resolved.
-2. `openspec-propose` — creates the change folder.
+1. `openspec-explore`: free conversation, no artifacts, whenever anything is
+   unclear.
+2. `openspec-propose`: creates the change folder.
 3. Author `contract.yaml` first, then prose deltas for the residue only.
-4. `design.md` carries the Principle XI reuse record for any general capability.
-   Zero candidates named is a failing record, not an empty section.
+4. `design.md` carries the Principle XI reuse record for any general
+   capability; zero candidates named is a failing record.
 
 The clarification budget and the Non-Goals rule are in `config.yaml`'s
-`rules.proposal`, because an agent that never opens this file still has to obey
-them. (unenforced)
+`rules.proposal`, which binds an agent that never opens this file. (unenforced)
 
 ### Write the SHALL in the body, not only in the header
 
-`openspec validate --strict` warns when a requirement's RFC-2119 keyword appears
-only in its `### Requirement:` header. Put a `SHALL` or `MUST` sentence in the
-body too. The header names the rule; the body is what a reader is held to, and a
-body that only narrates leaves the obligation in a title nobody quotes. (check: openspec validate)
+`openspec validate --strict` warns when a requirement's RFC-2119 keyword
+appears only in its `### Requirement:` header. Put a `SHALL` or `MUST`
+sentence in the body too. (check: openspec validate)
 
-⚠️ **Eleven requirements carry no RFC-2119 keyword at all — seven in
-`agents` (six now in `openspec/specs/agents-runs/spec.md`, one in
-`openspec/specs/agents-transcript/spec.md`), four in `openspec/specs/model-access/spec.md` —
-and they are not being fixed.** A capability spec is amended only by archiving a
-change, never by direct edit, so those eleven stand until a change amends the
-requirements themselves. (The model-access four were invisible until 2026-09-11,
-when the heading repair below made the parser see them.) They are WARNING-level,
-not ERROR,
-and a repo-wide `openspec validate` gate is therefore scoped to **ERROR** — it
-would otherwise demand an edit the project forbids. This applies to the
-already-archived corpus only: a *new* delta that trips the warning is a defect,
-and every change in flight as of 2026-09-11 validates clean under `--strict`.
-Recorded by `drain-the-unarchived-backlog` task 2.6. (unenforced)
+⚠️ **Eleven archived requirements carry no RFC-2119 keyword** (seven in
+`agents-runs` and `agents-transcript`, four in `model-access`). A capability
+spec is amended only by archiving a change, never by direct edit, so they
+stand, and a repo-wide `openspec validate` gate is scoped to ERROR. A new
+delta that trips the warning is a defect. (unenforced)
 
-### A requirement's heading is `### Requirement: ` — the prefix is load-bearing
+### A requirement's heading is `### Requirement: `
 
 `openspec` parses a requirement only from a `### Requirement: ` heading. A
 heading written as ``### `studio/FR-012` — the rule`` is prose to the parser:
-it is not validated, not counted, and a MODIFIED delta naming it looks like a
-delta against a requirement that does not exist. Archive drops such a block
-silently, so the modification is lost with no error anywhere.
-
-Repairing a heading so the parser can see a requirement is **not** an
-amendment; changing what a requirement says still is, and still goes through
-archiving.
+not validated, not counted, and archive silently drops a MODIFIED delta
+naming it. Repairing such a heading is not an amendment; changing what a
+requirement says is, and goes through archiving.
 
 ## Change metadata
 
@@ -140,52 +121,31 @@ enforced by `pawl run`, not by this file.
   | `billing` | `Axonn.Billing` | Plan, BillingAccount, Subscription, ProviderEvent, UsageReport: the provider's mirror; money moves only at the provider (`bill-tenants-for-plans-and-tokens`) |
   | `operators` | `Axonn.Operators` | Operator, Token, AuditEvent: the platform's own staff, not customers (`stand-up-the-admin-app`) |
 
-  The studio surface has no domain. `Axonn.Studio` is deliberately not
-  one — it is the composition module `axonn_web` calls and owns no resource — but
-  the surface a person looks at still makes promises, so it is seeded as seven
-  sibling capabilities that hold them: `studio-shell`, `studio-transcript`,
-  `studio-composer`, `studio-canvas`, `studio-editing`, `studio-application`
-  and `studio-settings` (split by `split-the-studio-spec`, OPEN-031). They share
-  the `studio/FR-NNN` namespace: the prefix names the namespace, not the
-  directory; `mix openspec.id.next studio` mints the next one. Per Principle VIII that guarantee is the weaker one, carried by
-  tests rather than by the DSL. It is also unreachable by the derived-region
-  gate: `mix openspec.ash.sync` iterates `ash_domains` and derives each capability
-  name from a domain, so a domain-less capability is invisible to it. A prose-primary capability is graded by its scenarios alone.
+  Domain-less capabilities are prose-primary, graded by their scenarios
+  alone (`mix openspec.ash.sync` sees only `ash_domains`). The studio
+  surface is seven: `studio-shell`, `studio-transcript`, `studio-composer`,
+  `studio-canvas`, `studio-editing`, `studio-application` and
+  `studio-settings`, sharing the `studio/FR-NNN` namespace (`mix
+  openspec.id.next studio` mints the next id). `deployment` and
+  `admin-console` (`apps/axonn_admin`) are domain-less too.
 
-  `design` and `agents` have siblings too, split by
-  `split-the-design-and-agents-specs`: `design-gallery`, `design-pages`,
-  `design-materialization`, `design-research`, `design-catalog`,
-  `design-lanes`, and `agents-briefing`, `agents-transcript`, `agents-roles`,
-  `agents-runs`. They share the parent's namespace (`design/FR-NNN`,
-  `agents/FR-NNN`). `design-capture` (`capture-a-site-as-a-template`) is one
-  more `design` sibling: an operator's capture of a live site as a draft
-  template, `TemplateCapture` and `CapturePage`, in `design/FR-263` to
-  `design/FR-270`. The parent keeps its Purpose, Non-Goals, the derived
-  region and the requirements about the domain's resources, because
-  `mix openspec.ash.sync` writes only `specs/<domain>/spec.md`; a new
-  requirement goes to the sibling whose code owns its behaviour.
+  `design` and `agents` have siblings sharing the parent's namespace:
+  `design-gallery`, `design-pages`, `design-materialization`,
+  `design-research`, `design-catalog`, `design-lanes`, `design-capture`,
+  and `agents-briefing`, `agents-transcript`, `agents-roles`, `agents-runs`.
+  The parent keeps its Purpose, Non-Goals, the derived region and the
+  requirements about the domain's resources; a new requirement goes to the
+  sibling whose code owns its behaviour.
 
-  Two of them changed owner with `curate-the-template-catalog`.
-  `design-catalog` now says the database is the template catalog: the seed
-  only adds a missing slug and reports a changed shipped document as drift,
-  and operators curate, list, unlist and retire from the admin. A template is
-  one or more pages, and its digest is derived from them. `design-gallery`
-  says every page of a template is previewed from the gallery origin only,
-  never inline on Studio's or the admin's, because a captured page runs its
-  scripts. An item listing overlays the compiled item catalog and never edits
-  an item: `Axonn.Design.Items` answers what a run may be given. (unenforced)
+  `design-catalog`: the database is the template catalog; the seed only adds
+  a missing slug and reports a changed shipped document as drift. A
+  template is one or more pages, its digest derived from them.
+  `design-gallery`: every page is previewed from the gallery origin only,
+  never inline on Studio's or the admin's. An item listing never edits an
+  item: `Axonn.Design.Items` answers what a run may be given. (unenforced)
 
-  `deployment` is domain-less too: what a production install is
-  and the steps it runs from the release. It is prose-primary for the same reason.
-
-  `admin-console` is domain-less too: the admin app (`apps/axonn_admin`), its
-  origin, its session and the rules every admin screen follows. It owns no
-  resource; its screens act on other domains' resources as an operator, so
-  its scenarios are graded by tests, not by a derived region.
-
-  There is no `preview`, `storage`, `adapters`,
-  `observability` or `verification` capability. Those are prose-primary or do not
-  exist yet; seeding one is a change, not a directory. (unenforced)
+  There is no `preview`, `storage`, `adapters`, `observability` or
+  `verification` capability; do not seed one without a change. (unenforced)
 - Requirement and scenario IDs are namespaced and **permanent**: `008-FR-013a`
   keeps its prefix wherever it lands. Never renumber. (unenforced)
 - Two ID namespaces exist, and picking the wrong one falsifies the record:
@@ -195,14 +155,8 @@ enforced by `pawl run`, not by this file.
     stated in the capability spec. Matches the scenario addressing form already
     in use (`{#capability/requirement/S2}`).
 
-  Attaching a `NNN-` number to a requirement that spec never made credits it with
-  a decision it did not take. Seeding `model-access` produced seven of these:
-  buffer integrity, the telemetry seam, and row placement are all things `015`
-  never said. (unenforced)
-
-  `openspec/CROSSOVER.md` reads this distinction the other way round: a capability
-  spec carrying `NNN-FR-xxx` has taken that Spec Kit bundle's requirement over,
-  and one carrying only `<capability>/FR-xxx` has taken nothing over.
+  Never attach a `NNN-` number to a requirement that spec did not make.
+  `openspec/CROSSOVER.md` reads the same distinction. (unenforced)
 - Scenario ids are addressable: `{#capability/requirement/S2}`, and tests tag
   `@tag criterion: "..."` so coverage is computable and repeat failures are
   fingerprintable.
@@ -299,12 +253,9 @@ only. The reasons are in
   (`@` is the esbuild alias for `assets/`). Pure helpers go in a sibling module
   with a `*.test.js` beside it, run by `npm test` in `assets/`.
 - Comments: the moduledoc states the job, the contract and the requirement
-  id; the id is the link to the rule, and history is in git. Write the
-  fewest words that keep the code usable: no restating what the code, the
-  spec or tasks.md already say, no decision records, no "we tried X",
-  no step-by-step narration of the change. A comment earns its place only
-  for a present trap the code cannot show. Delete such prose when you
-  touch it. Budget: a
+  id; history is in git. No restating the code, the spec or tasks.md, no
+  decision records, no narration; a comment earns its place only for a
+  present trap the code cannot show. Budget: a
   moduledoc of 40 lines in `lib` and 25 in `test`, a comment block of 12
   lines, and one `⚠️` of at most 3 lines per block, before a present trap
   only. `mix lint.comments` enforces it; `apps/*/prose.ceiling` only goes
@@ -412,7 +363,7 @@ fall freely and rises only with a reason (`verification/FR-041` to
 
 ## Testing
 
-Moved to [`testing.md`](testing.md), "What makes a test evidence": Principle IX,
+Moved to [`testing-evidence.md`](testing-evidence.md): Principle IX,
 properties over examples, fault injection and its record grammar, the
 no-behavior marker, browser journeys, flake.
 

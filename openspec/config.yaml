@@ -167,7 +167,7 @@ rules:
       `mix mutate --function Mod.fun/n --record <change>/<task>`, which runs
       the mutant and records the test it watched fail; a survivor is accepted
       only with `--accept ... --reason`. Long form and a worked example are in
-      docs/agents/testing.md."
+      docs/agents/testing-evidence.md."
 
 operations:
   apply:

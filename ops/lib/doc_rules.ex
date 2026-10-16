@@ -5,7 +5,9 @@ defmodule Ops.DocRules do
   Every rule paragraph in `CLAUDE.md` and `docs/agents/*.md` ends with
   `(check: <ref>)` or `(unenforced)`, each `<ref>` resolves to a gate step
   or a tracked file, and the `(unenforced)` count stays at or under
-  `docs/agents/unenforced-rules.ceiling` (`verification/FR-048`).
+  `docs/agents/unenforced-rules.ceiling` (`verification/FR-048`). The rule
+  count equals `docs/agents/rules.count` and each doc stays at or under its
+  row in `docs/agents/bytes.ceiling` (`verification/FR-056`).
 
   A rule paragraph is a paragraph or list item outside code fences, tables
   and generated regions whose text says must, never, always, do not or
@@ -14,6 +16,8 @@ defmodule Ops.DocRules do
 
   @root Path.expand("../..", __DIR__)
   @ceiling_path "docs/agents/unenforced-rules.ceiling"
+  @count_path "docs/agents/rules.count"
+  @bytes_path "docs/agents/bytes.ceiling"
   @rule ~r/\b(?:must|never|always|do not|don't|shall)\b/i
   @citation ~r/\((?:check: (?<refs>[^()]+)|(?<unenforced>unenforced))\)\s*\z/
   @item ~r/\A\s*(?:[-*+]|\d+\.)\s/
@@ -171,24 +175,116 @@ defmodule Ops.DocRules do
       else: text
   end
 
+  @doc "The number of rule blocks in `docs`."
+  @spec rule_count([{String.t(), String.t()}]) :: non_neg_integer()
+  def rule_count(docs),
+    do: docs |> Enum.map(fn {_, text} -> length(rules(text)) end) |> Enum.sum()
+
   @doc """
-  `mix docs.rules`: checks the docs against the gate steps and the tracked
-  files. `--write` lowers the ceiling to the count; it never raises it.
+  The lines naming each guard `docs` break: a rule count other than
+  `recorded`, a doc with no row in `ceilings` (`%{path => bytes}`), and a
+  doc larger than its row.
+  """
+  @spec guard([{String.t(), String.t()}], non_neg_integer(), %{String.t() => non_neg_integer()}) ::
+          [String.t()]
+  def guard(docs, recorded, ceilings) do
+    counted = rule_count(docs)
+
+    count =
+      if counted == recorded,
+        do: [],
+        else: [
+          "#{counted} rules counted, #{recorded} recorded in #{@count_path}: restore the rule, or set the count to #{counted} in the same commit when the change means it"
+        ]
+
+    bytes =
+      for {path, text} <- docs,
+          size = byte_size(text),
+          line = byte_problem(path, size, Map.get(ceilings, path)),
+          line != nil,
+          do: line
+
+    count ++ bytes
+  end
+
+  defp byte_problem(path, size, nil),
+    do: "#{path}: #{size} bytes and no row in #{@bytes_path}; add the row `#{path} #{size}`"
+
+  defp byte_problem(path, size, ceiling) when size > ceiling,
+    do: "#{path}: #{size} bytes, over its ceiling of #{ceiling} in #{@bytes_path}; shorten it"
+
+  defp byte_problem(_path, _size, _ceiling), do: nil
+
+  @doc "The number `text` holds, as `read_ceiling/1` reads it."
+  def read_count(text), do: read_ceiling(text)
+
+  @doc "The rows of a bytes ceiling as `%{path => bytes}`."
+  @spec read_bytes(String.t()) :: %{String.t() => non_neg_integer()}
+  def read_bytes(text) do
+    for line <- String.split(text, "\n"),
+        line = String.trim(line),
+        line != "" and not String.starts_with?(line, "#"),
+        [path, bytes] = String.split(line),
+        into: %{},
+        do: {path, String.to_integer(bytes)}
+  end
+
+  @doc """
+  `text` with each row lowered to its file's size in `sizes` and the rows
+  of files not in `sizes` dropped; a row is never raised and never added.
+  """
+  @spec lower_bytes(String.t(), %{String.t() => non_neg_integer()}) :: String.t()
+  def lower_bytes(text, sizes) do
+    text
+    |> String.split("\n")
+    |> Enum.flat_map(fn line ->
+      case String.split(line) do
+        [path, bytes] when binary_part(path, 0, 1) != "#" ->
+          lower_row(line, path, String.to_integer(bytes), Map.fetch(sizes, path))
+
+        _ ->
+          [line]
+      end
+    end)
+    |> Enum.join("\n")
+  end
+
+  defp lower_row(_line, _path, _bytes, :error), do: []
+  defp lower_row(_line, path, bytes, {:ok, size}) when size < bytes, do: ["#{path} #{size}"]
+  defp lower_row(line, _path, _bytes, {:ok, _size}), do: [line]
+
+  @doc """
+  `mix docs.rules`: checks the docs against the gate steps, the tracked
+  files, the rule count and the byte ceilings. `--write` lowers the
+  `(unenforced)` ceiling to the count and each byte row to its file's size;
+  it never raises either.
   """
   def main(argv) do
     Mix.Task.run("compile")
     docs = docs()
     known? = repo_known()
     ceiling_file = Path.join(@root, @ceiling_path)
+    bytes_file = Path.join(@root, @bytes_path)
     {_problems, count} = findings(docs, known?)
 
     if "--write" in argv do
       File.write!(ceiling_file, lower_ceiling(File.read!(ceiling_file), count))
+      sizes = Map.new(docs, fn {path, text} -> {path, byte_size(text)} end)
+      File.write!(bytes_file, lower_bytes(File.read!(bytes_file), sizes))
     end
 
     ceiling = ceiling_file |> File.read!() |> read_ceiling()
+    recorded = @root |> Path.join(@count_path) |> File.read!() |> read_count()
+    guarded = guard(docs, recorded, bytes_file |> File.read!() |> read_bytes())
 
     case check(docs, known?, ceiling) do
+      :ok when guarded != [] ->
+        Mix.raise("""
+        docs.rules:
+        #{Enum.map_join(guarded, "\n", &"  #{&1}")}
+        Fix: each line above names its fix; a byte ceiling falls with `mix docs.rules --write` and rises only with a `Ratchet-Raise:` trailer
+        """)
+
       :ok when count < ceiling ->
         Mix.raise("""
         docs.rules: #{count} `(unenforced)` rules, under the #{ceiling} in #{@ceiling_path}
@@ -197,13 +293,13 @@ defmodule Ops.DocRules do
 
       :ok ->
         Mix.shell().info(
-          "docs.rules: every rule names its check; #{count} unenforced (ceiling #{ceiling})"
+          "docs.rules: every rule names its check; #{recorded} rules, #{count} unenforced (ceiling #{ceiling})"
         )
 
       {:error, lines} ->
         Mix.raise("""
         docs.rules:
-        #{Enum.map_join(lines, "\n", &"  #{&1}")}
+        #{Enum.map_join(lines ++ guarded, "\n", &"  #{&1}")}
         Fix: end each rule above with `(check: <gate step or tracked path>)`, or `(unenforced)` while #{@ceiling_path} allows it; never raise the ceiling
         """)
     end
@@ -230,6 +326,12 @@ defmodule Ops.DocRules do
 
   @doc "The ceiling `#{@ceiling_path}` holds."
   def ceiling, do: @root |> Path.join(@ceiling_path) |> File.read!() |> read_ceiling()
+
+  @doc "The rule count `#{@count_path}` records."
+  def recorded_count, do: @root |> Path.join(@count_path) |> File.read!() |> read_count()
+
+  @doc "The rows `#{@bytes_path}` holds."
+  def byte_ceilings, do: @root |> Path.join(@bytes_path) |> File.read!() |> read_bytes()
 
   defp gate_steps do
     for {_gate, steps} <- Ops.Gates.lists(),
