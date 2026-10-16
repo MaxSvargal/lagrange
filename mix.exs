@@ -22,6 +22,7 @@ defmodule Axonn.Umbrella.MixProject do
         prepush: :test,
         "gates.check": :test,
         "docs.rules": :test,
+        "docs.refs": :test,
         fix: :test,
         "test.lanes": :test,
         "test.affected": :test,
