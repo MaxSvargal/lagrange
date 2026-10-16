@@ -1,7 +1,9 @@
 defmodule Axonn.Engine.Flow.Dsl.Extension do
   @moduledoc """
   The `flow` section (`agents/FR-461`): `step`, `map`, `wait`, `branch` and
-  `flow` (a child run). A step's name is its role in the run's records.
+  `flow` (a child run). A step's name is its role in the run's records. A
+  step's `requires`, `ensures`, `invariant`, `outcomes` and `untested` are
+  its contract (`verification/FR-002`, `verification/FR-005`).
   """
 
   alias Axonn.Engine.Flow.Dsl
@@ -24,7 +26,24 @@ defmodule Axonn.Engine.Flow.Dsl.Extension do
                  ],
                  compensate: [type: :atom, doc: "A module whose `compensate/2` undoes the step."],
                  attempts: [type: :pos_integer, default: 3],
-                 next: [type: :atom, doc: "The step after this one, or `:complete`."]
+                 next: [type: :atom, doc: "The step after this one, or `:complete`."],
+                 requires: [
+                   type: :any,
+                   doc: "`{module, function}` or a remote capture, called as `(state, context)` before the body."
+                 ],
+                 ensures: [
+                   type: :any,
+                   doc: "`{module, function}` or a remote capture, called as `(result, state)` after `{:ok, map}`."
+                 ],
+                 invariant: [
+                   type: :any,
+                   doc: "`{module, function}` or a remote capture, called as `(state, context)` once the result is in the state."
+                 ],
+                 outcomes: [
+                   type: {:list, :any},
+                   doc: "The step's paths, drawn from `:ok`, `{:retry, reason}` and `{:error, reason}`."
+                 ],
+                 untested: [type: :string, doc: "Why the step has no examples."]
                ] ++ @model_schema
 
   @step %Spark.Dsl.Entity{

@@ -3,8 +3,10 @@ defmodule Axonn.Engine.Flow.Dsl.Verifiers.StepsResolve do
   A flow's steps resolve (`agents/FR-461`): every `next`, arm, `else` and
   `on_deadline` names a step; a map maps over an earlier step; an action
   step names an action its resource defines; a tool step names a declared
-  tool; a pure step declares no `compensate:`; and a model option sits only
-  on a step the model executor runs.
+  tool; a pure step declares no `compensate:`; a model option sits only
+  on a step the model executor runs; and a step's `requires`, `ensures` and
+  `invariant` name a `{module, function}` or a remote capture
+  (`verification/FR-002`).
   """
   use Spark.Dsl.Verifier
 
@@ -64,8 +66,64 @@ defmodule Axonn.Engine.Flow.Dsl.Verifiers.StepsResolve do
   defp over(_dsl, _step, _earlier), do: []
 
   defp body(dsl, step, known) do
-    model(dsl, step) ++ pure(dsl, step) ++ executor(dsl, step, known)
+    model(dsl, step) ++ pure(dsl, step) ++ executor(dsl, step, known) ++ contract(dsl, step)
   end
+
+  @contract_checks [:requires, :ensures, :invariant]
+
+  defp contract(dsl, step) do
+    module = Verifier.get_persisted(dsl, :module)
+
+    checks =
+      for option <- @contract_checks,
+          reference = Map.get(step, option),
+          reference != nil,
+          not remote?(reference, module) do
+        error(
+          dsl,
+          step,
+          "#{option} is #{describe(reference)}; name a {module, function} or a remote capture " <>
+            "(&Module.function/2), not a local capture or an anonymous function"
+        )
+      end
+
+    checks ++ outcomes(dsl, step)
+  end
+
+  defp remote?({module, function}, _flow) when is_atom(module) and is_atom(function), do: true
+
+  defp remote?(fun, flow) when is_function(fun, 2) do
+    info = Function.info(fun)
+    info[:type] == :external and info[:module] != flow
+  end
+
+  defp remote?(_reference, _flow), do: false
+
+  defp describe(fun) when is_function(fun) do
+    info = Function.info(fun)
+
+    if info[:type] == :external,
+      do: "a capture of #{inspect(info[:module])}.#{info[:name]}/#{info[:arity]} inside the flow",
+      else: "an anonymous function"
+  end
+
+  defp describe(other), do: inspect(other)
+
+  defp outcomes(_dsl, %Step{outcomes: nil}), do: []
+
+  defp outcomes(dsl, %Step{outcomes: outcomes} = step) do
+    for outcome <- outcomes, not outcome?(outcome) do
+      error(
+        dsl,
+        step,
+        "outcome #{inspect(outcome)} is not :ok, {:retry, reason} or {:error, reason}"
+      )
+    end
+  end
+
+  defp outcome?(:ok), do: true
+  defp outcome?({kind, _reason}) when kind in [:retry, :error], do: true
+  defp outcome?(_outcome), do: false
 
   defp model(dsl, %Step{executor: executor} = step) when executor != :model do
     for option <- Step.model_options(), Map.get(step, option) != nil do
