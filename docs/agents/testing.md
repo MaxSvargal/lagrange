@@ -504,7 +504,7 @@ for read and generic actions), a boolean on data already loaded. In test
 a broken one raises `Axonn.Verification.Violated`; in prod it is recorded
 as an `Axonn.Verification.Violation` row and the action's result stands.
 
-**Write the companion.** One `*_examples.exs` per action, under
+**Write the companion.** One `*_examples_test.exs` per action, under
 `apps/axonn/test`, one `example` per declared outcome:
 
 ```elixir
