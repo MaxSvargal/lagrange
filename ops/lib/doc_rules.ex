@@ -1,3 +1,5 @@
+if !Code.ensure_loaded?(Ops.Gates), do: Code.require_file("gates.ex", __DIR__)
+
 defmodule Ops.DocRules do
   @moduledoc """
   Every rule paragraph in `CLAUDE.md` and `docs/agents/*.md` ends with
@@ -230,8 +232,6 @@ defmodule Ops.DocRules do
   def ceiling, do: @root |> Path.join(@ceiling_path) |> File.read!() |> read_ceiling()
 
   defp gate_steps do
-    if !Code.ensure_loaded?(Ops.Gates), do: Code.require_file("gates.ex", __DIR__)
-
     for {_gate, steps} <- Ops.Gates.lists(),
         step <- steps,
         into: MapSet.new(["docs.rules"]),

@@ -77,6 +77,7 @@ fits one line. Each long form, with its measurements, lives once in docs/agents/
 
 ### Long forms, in `docs/agents/`
 
+- Before editing a context: `mix axonn.context.brief <Context>` prints its layer, callees, resources, requirements, test command and the gates on its files. (check: apps/axonn/test/mix_tasks/context_brief_test.exs)
 - Where code lives: `codemap.md`. Read it before searching.
 - Ash or Phoenix work: load the `ash-framework` or `phoenix-framework` skill first. Stack, specs, naming, Elixir and web rules: `conventions.md`.
 - Tests: `testing.md`. While iterating, run only the module you are editing.
