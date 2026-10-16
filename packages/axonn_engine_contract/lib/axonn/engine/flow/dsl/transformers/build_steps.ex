@@ -107,13 +107,17 @@ defmodule Axonn.Engine.Flow.Dsl.Transformers.BuildSteps do
         %Role{
           name: step.name,
           label: label(step.name),
-          description: "A step of a flow.",
+          description: "A step of a flow that declares no words of its own for it.",
           shared?: true,
           not_implemented: "a flow step runs the body its flow declares"
         },
         type: :append
       )
     end)
+  end
+
+  defp label(name) do
+    (name |> to_string() |> String.replace("_", " ") |> String.capitalize()) <> " step"
   end
 
   defp add_route(dsl, [first | _]) do
@@ -126,9 +130,5 @@ defmodule Axonn.Engine.Flow.Dsl.Transformers.BuildSteps do
     else
       dsl
     end
-  end
-
-  defp label(name) do
-    name |> to_string() |> String.replace("_", " ") |> String.capitalize()
   end
 end
