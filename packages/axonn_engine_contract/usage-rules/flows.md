@@ -50,6 +50,10 @@ end
 
 ## Step options
 
+- `label:` and `description:` are the words a person sees for the step;
+  without `label:` the step reads as its name in words (`:send_receipt`
+  reads "Send receipt"). `shared?: true` lets another pipeline declare the
+  same name with the same words. Every step kind takes them.
 - `executor:` `:model`, `{:tool, name}` or `{:action, resource, action}`
   for an Ash generic action run in the run's tenant.
 - `pure: true` runs in its chain's job, unrecorded until the chain ends.
@@ -79,6 +83,7 @@ end
 
 The engine (`apps/axonn`) admits a run with
 `Axonn.Engine.Flow.Runner.start(flow, input, scope: scope)`. A flow's
-steps become its stages and roles; declare `roles` only to give them
-labels. A flow that declares no route gets one named after it, starting
-at its first step.
+steps become its stages and roles, each role carrying its step's words.
+A flow needs no `roles` block; a step that declares words and also has a
+`roles` entry of its name fails to compile. A flow that declares no route
+gets one named after it, starting at its first step.

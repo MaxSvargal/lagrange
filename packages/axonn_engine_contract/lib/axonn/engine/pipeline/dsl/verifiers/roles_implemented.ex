@@ -1,7 +1,8 @@
 defmodule Axonn.Engine.Pipeline.Dsl.Verifiers.RolesImplemented do
   @moduledoc """
   Every declared role has a module implementing `Axonn.Engine.Roles.Role`, its
-  own or its stage's `implementation:`, or a reason it has none, every stage runs a declared role and pass, and every
+  own or its stage's `implementation:`, a flow step that runs it, or a reason
+  it has none, every stage runs a declared role and pass, and every
   declared role has a stage (`agents/FR-392`).
   """
   use Spark.Dsl.Verifier
@@ -52,6 +53,8 @@ defmodule Axonn.Engine.Pipeline.Dsl.Verifiers.RolesImplemented do
       Support.error(dsl, [:roles, :role, role.name], "role #{inspect(role.name)}: #{message}")
     end
   end
+
+  defp unimplemented(%Role{implemented_by: :step}, _mode), do: nil
 
   defp unimplemented(%Role{module: nil, not_implemented: reason}, _mode) do
     if is_binary(reason) and String.trim(reason) != "",

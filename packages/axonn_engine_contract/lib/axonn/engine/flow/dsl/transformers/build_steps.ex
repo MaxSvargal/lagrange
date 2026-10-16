@@ -2,7 +2,8 @@ defmodule Axonn.Engine.Flow.Dsl.Transformers.BuildSteps do
   @moduledoc """
   Builds the steps of `agents/FR-461`: a pipeline's stages as `:step` steps,
   or a `flow` section's steps with their executors and successors settled.
-  A flow's steps become its stages and roles, and a flow declaring no route
+  A flow's steps become its stages and roles, each role carrying its step's
+  words (`agents/FR-473`), and a flow declaring no route
   gets one named after it that starts at its first step.
   """
   use Spark.Dsl.Transformer
@@ -25,7 +26,7 @@ defmodule Axonn.Engine.Flow.Dsl.Transformers.BuildSteps do
   def transform(dsl) do
     case Transformer.get_entities(dsl, [:flow]) do
       [] -> {:ok, from_stages(dsl)}
-      declared -> {:ok, native(dsl, declared)}
+      declared -> native(dsl, declared)
     end
   end
 
@@ -51,12 +52,13 @@ defmodule Axonn.Engine.Flow.Dsl.Transformers.BuildSteps do
     steps = settle(declared)
     all = Enum.flat_map(steps, &[&1 | &1.steps])
 
-    dsl
-    |> Transformer.persist(:flow_steps, steps)
-    |> Transformer.persist(:flow_native?, true)
-    |> Transformer.persist(:stages, Enum.map(all, &stage/1))
-    |> add_roles(all)
-    |> add_route(steps)
+    dsl =
+      dsl
+      |> Transformer.persist(:flow_steps, steps)
+      |> Transformer.persist(:flow_native?, true)
+      |> Transformer.persist(:stages, Enum.map(all, &stage/1))
+
+    with {:ok, dsl} <- add_roles(dsl, all), do: {:ok, add_route(dsl, steps)}
   end
 
   defp settle(declared) do
@@ -69,7 +71,8 @@ defmodule Axonn.Engine.Flow.Dsl.Transformers.BuildSteps do
         | role: step.name,
           executor: executor(step),
           next: step.next || if(step.kind == :branch, do: nil, else: following[step.name]),
-          steps: for(child <- step.steps, do: %{child | role: child.name, executor: executor(child)})
+          steps:
+            for(child <- step.steps, do: %{child | role: child.name, executor: executor(child)})
       }
     end
   end
@@ -97,36 +100,52 @@ defmodule Axonn.Engine.Flow.Dsl.Transformers.BuildSteps do
   defp add_roles(dsl, steps) do
     declared = MapSet.new(Transformer.get_entities(dsl, [:roles]), &Map.get(&1, :name))
 
-    steps
-    |> Enum.reject(&MapSet.member?(declared, &1.name))
-    |> Enum.uniq_by(& &1.name)
-    |> Enum.reduce(dsl, fn step, dsl ->
-      Transformer.add_entity(
-        dsl,
-        [:roles],
-        %Role{
-          name: step.name,
-          label: label(step.name),
-          description: "A step of a flow that declares no words of its own for it.",
-          shared?: true,
-          not_implemented: "a flow step runs the body its flow declares"
-        },
-        type: :append
-      )
-    end)
+    {named, rest} =
+      steps |> Enum.uniq_by(& &1.name) |> Enum.split_with(&MapSet.member?(declared, &1.name))
+
+    case Enum.filter(named, &words?/1) do
+      [] -> {:ok, Enum.reduce(rest, dsl, &add_role/2)}
+      [step | _] -> {:error, declared_twice(dsl, step)}
+    end
+  end
+
+  defp add_role(step, dsl) do
+    Transformer.add_entity(
+      dsl,
+      [:roles],
+      %Role{
+        name: step.name,
+        label: step.label || label(step.name),
+        description: step.description || "",
+        shared?: step.shared? or not words?(step),
+        implemented_by: :step
+      },
+      type: :append
+    )
+  end
+
+  defp words?(%Step{label: label, description: description}),
+    do: label != nil or description != nil
+
+  defp declared_twice(dsl, step) do
+    Spark.Error.DslError.exception(
+      module: Transformer.get_persisted(dsl, :module),
+      path: [:flow, step.kind, step.name],
+      message:
+        "step #{inspect(step.name)} declares its words and has a `roles` entry; " <>
+          "keep the words on the step and drop the entry"
+    )
   end
 
   defp label(name) do
-    (name |> to_string() |> String.replace("_", " ") |> String.capitalize()) <> " step"
+    name |> to_string() |> String.replace("_", " ") |> String.capitalize()
   end
 
   defp add_route(dsl, [first | _]) do
     name = Transformer.get_option(dsl, [:identity], :pipeline_name)
 
     if name && Transformer.get_entities(dsl, [:routes]) == [] do
-      Transformer.add_entity(dsl, [:routes], %Route{name: name, start: first.name},
-        type: :append
-      )
+      Transformer.add_entity(dsl, [:routes], %Route{name: name, start: first.name}, type: :append)
     else
       dsl
     end

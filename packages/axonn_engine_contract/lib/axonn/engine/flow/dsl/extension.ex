@@ -1,7 +1,9 @@
 defmodule Axonn.Engine.Flow.Dsl.Extension do
   @moduledoc """
   The `flow` section (`agents/FR-461`): `step`, `map`, `wait`, `branch` and
-  `flow` (a child run). A step's name is its role in the run's records. A
+  `flow` (a child run). A step's name is its role in the run's records, and
+  its `label` and `description` are the words a person sees for it
+  (`agents/FR-473`). A
   step's `requires`, `ensures`, `invariant`, `outcomes` and `untested` are
   its contract (`verification/FR-002`, `verification/FR-005`).
   """
@@ -11,6 +13,16 @@ defmodule Axonn.Engine.Flow.Dsl.Extension do
 
   @model_schema for option <- Step.model_options(),
                     do: {option, [type: :any, doc: "An option of the model executor."]}
+
+  @words_schema [
+    label: [type: :string, doc: "What a person sees for the step; its name in words when absent."],
+    description: [type: :string, doc: "What the step does, in a person's words."],
+    shared?: [
+      type: :boolean,
+      default: false,
+      doc: "Another pipeline may declare a step or role of this name with the same words."
+    ]
+  ]
 
   @step_schema [
                  name: [type: :atom, required: true],
@@ -29,22 +41,26 @@ defmodule Axonn.Engine.Flow.Dsl.Extension do
                  next: [type: :atom, doc: "The step after this one, or `:complete`."],
                  requires: [
                    type: :any,
-                   doc: "`{module, function}` or a remote capture, called as `(state, context)` before the body."
+                   doc:
+                     "`{module, function}` or a remote capture, called as `(state, context)` before the body."
                  ],
                  ensures: [
                    type: :any,
-                   doc: "`{module, function}` or a remote capture, called as `(result, state)` after `{:ok, map}`."
+                   doc:
+                     "`{module, function}` or a remote capture, called as `(result, state)` after `{:ok, map}`."
                  ],
                  invariant: [
                    type: :any,
-                   doc: "`{module, function}` or a remote capture, called as `(state, context)` once the result is in the state."
+                   doc:
+                     "`{module, function}` or a remote capture, called as `(state, context)` once the result is in the state."
                  ],
                  outcomes: [
                    type: {:list, :any},
-                   doc: "The step's paths, drawn from `:ok`, `{:retry, reason}` and `{:error, reason}`."
+                   doc:
+                     "The step's paths, drawn from `:ok`, `{:retry, reason}` and `{:error, reason}`."
                  ],
                  untested: [type: :string, doc: "Why the step has no examples."]
-               ] ++ @model_schema
+               ] ++ @words_schema ++ @model_schema
 
   @step %Spark.Dsl.Entity{
     name: :step,
@@ -62,13 +78,14 @@ defmodule Axonn.Engine.Flow.Dsl.Extension do
     args: [:name],
     auto_set_fields: [kind: :map],
     entities: [steps: [@step]],
-    schema: [
-      name: [type: :atom, required: true],
-      over: [type: :any, required: true, doc: "`{step, key}`: the list to map over."],
-      max_concurrency: [type: :pos_integer, default: 4],
-      attempts: [type: :pos_integer, default: 3],
-      next: [type: :atom]
-    ]
+    schema:
+      [
+        name: [type: :atom, required: true],
+        over: [type: :any, required: true, doc: "`{step, key}`: the list to map over."],
+        max_concurrency: [type: :pos_integer, default: 4],
+        attempts: [type: :pos_integer, default: 3],
+        next: [type: :atom]
+      ] ++ @words_schema
   }
 
   @wait %Spark.Dsl.Entity{
@@ -77,16 +94,17 @@ defmodule Axonn.Engine.Flow.Dsl.Extension do
     target: Step,
     args: [:name],
     auto_set_fields: [kind: :wait],
-    schema: [
-      name: [type: :atom, required: true],
-      until: [type: :any, doc: "`{module, function}` called as `(state, context)`."],
-      on: [type: :any, doc: "`{:signal, name}` or `{:timer, ms}`."],
-      every: [type: :pos_integer, default: 60_000, doc: "Milliseconds between checks."],
-      deadline: [type: :pos_integer, doc: "Milliseconds after the wait began."],
-      on_deadline: [type: :atom, doc: "The step a run past the deadline continues at."],
-      attempts: [type: :pos_integer, default: 3],
-      next: [type: :atom]
-    ]
+    schema:
+      [
+        name: [type: :atom, required: true],
+        until: [type: :any, doc: "`{module, function}` called as `(state, context)`."],
+        on: [type: :any, doc: "`{:signal, name}` or `{:timer, ms}`."],
+        every: [type: :pos_integer, default: 60_000, doc: "Milliseconds between checks."],
+        deadline: [type: :pos_integer, doc: "Milliseconds after the wait began."],
+        on_deadline: [type: :atom, doc: "The step a run past the deadline continues at."],
+        attempts: [type: :pos_integer, default: 3],
+        next: [type: :atom]
+      ] ++ @words_schema
   }
 
   @branch %Spark.Dsl.Entity{
@@ -95,11 +113,12 @@ defmodule Axonn.Engine.Flow.Dsl.Extension do
     target: Step,
     args: [:name],
     auto_set_fields: [kind: :branch, pure: true],
-    schema: [
-      name: [type: :atom, required: true],
-      when: [type: :keyword_list, required: true, doc: "`[step: {module, function}]`."],
-      else: [type: :atom, required: true]
-    ]
+    schema:
+      [
+        name: [type: :atom, required: true],
+        when: [type: :keyword_list, required: true, doc: "`[step: {module, function}]`."],
+        else: [type: :atom, required: true]
+      ] ++ @words_schema
   }
 
   @child %Spark.Dsl.Entity{
@@ -108,13 +127,14 @@ defmodule Axonn.Engine.Flow.Dsl.Extension do
     target: Step,
     args: [:name, :flow],
     auto_set_fields: [kind: :flow],
-    schema: [
-      name: [type: :atom, required: true],
-      flow: [type: :atom, required: true],
-      parent: [type: {:in, [:cancel, :detach]}, default: :cancel],
-      attempts: [type: :pos_integer, default: 3],
-      next: [type: :atom]
-    ]
+    schema:
+      [
+        name: [type: :atom, required: true],
+        flow: [type: :atom, required: true],
+        parent: [type: {:in, [:cancel, :detach]}, default: :cancel],
+        attempts: [type: :pos_integer, default: 3],
+        next: [type: :atom]
+      ] ++ @words_schema
   }
 
   @flow %Spark.Dsl.Section{
