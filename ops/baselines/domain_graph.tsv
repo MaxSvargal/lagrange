@@ -10,7 +10,7 @@
 # a reviewer sees which edges moved. Regenerating it to make a red test
 # green is the failure `enforce-the-domain-graph` exists to catch.
 #
-# 1199 references over 102 edges, 3 mutually-referencing pairs.
+# 1198 references over 101 edges, 3 mutually-referencing pairs.
 Accounts	Mailer	4
 Accounts	Passkeys	8
 Accounts	Tenancy	15
@@ -94,7 +94,6 @@ Release	Repo	1
 Release	Storage	4
 Release	Tenancy	4
 Routing	Accounts	3
-Routing	Repo	1
 Routing	Tenancy	2
 Storage	Tenancy	1
 Studio	Accounts	3

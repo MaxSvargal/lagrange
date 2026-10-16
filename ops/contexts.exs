@@ -244,7 +244,6 @@
       Axonn.Effects,
       Axonn.Effects.Outbox,
       Axonn.Effects.Run,
-      Axonn.Effects.Workers.PruneRuns,
       Axonn.Effects.Workers.RunEffect
     ]
   ],
