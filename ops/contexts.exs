@@ -21,6 +21,7 @@
       Axonn.Accounts.DomainJoining,
       Axonn.Accounts.EmailDomainClaim,
       Axonn.Accounts.Event,
+      Axonn.Accounts.IdentityMail,
       Axonn.Accounts.IdentityUrl,
       Axonn.Accounts.Invitation,
       Axonn.Accounts.Locale,
@@ -65,7 +66,6 @@
       Axonn.ChallengeToken,
       Axonn.Checksum,
       Axonn.Host,
-      Axonn.Http,
       Axonn.Json,
       Axonn.Poll,
       Axonn.Sandbox.ReapStorage,
@@ -379,6 +379,7 @@
       Axonn.Engine.Workspace
     ]
   ],
+  "Http" => [layer: :l1, rank: 0, exports: [Axonn.Http, Axonn.Http.Destination]],
   "Hosting" => [
     layer: :l1,
     rank: 7,
@@ -583,5 +584,17 @@
   "Verification" => [
     layer: :l1,
     exports: [Axonn.Verification, Axonn.Verification.Recorders.Platform]
+  ],
+  "Webhooks" => [
+    layer: :l1,
+    rank: 4,
+    exports: [
+      Axonn.Webhooks,
+      Axonn.Webhooks.Delivery,
+      Axonn.Webhooks.Endpoint,
+      Axonn.Webhooks.Inbound,
+      Axonn.Webhooks.InboundReceipt,
+      Axonn.Webhooks.Signature
+    ]
   ]
 }

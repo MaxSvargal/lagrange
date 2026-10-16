@@ -24,6 +24,8 @@ beside it, with `changes/`, `checks/`, `validations/` and `workers/` subdirector
 | `storage/` | 12 | The only module that runs `git` (`repository.ex`), workspaces, object storage, content sniffing (`content.ex`) | none |
 | `verification/` | 3 | Recorded check violations (`Axonn.Verification.Violation`) and the platform recorder | `verification` |
 | `effects/` + `effects.ex` | 7 | The transactional outbox of declared side effects (`platform/FR-021`): `Run` rows, their `RunEffect` job and the attempt, retention (`workers/prune_runs.ex`); the `effects` section itself is in `packages/axonn_resource` | `platform` |
+| `webhooks/` + `webhooks.ex` | 15 | Signed outbound webhooks and verified inbound ones (`webhooks/FR-001`..`FR-004`): endpoints, deliveries and their `:deliver_webhook` effect, signing (`signature.ex`), inbound sources and receipts (`inbound.ex`, `inbound_receipt.ex`); the engine's outward events are `engine/event_catalogue.ex` | `webhooks` |
+| `http/` + `http.ex` | 2 | The capped HTTP client (`Axonn.Http`) and where an outbound request may go (`http/destination.ex`, `Axonn.Http.Destination`) | none |
 | `assets/` | 9 | Project assets and tags | `assets` |
 | `metering/` | 9 | The consumption ledger and bounds; delegated and image consumption is recorded by `model_access/consumption.ex` | `metering` |
 | `studio/` + `studio.ex` | 40 | The composition module `axonn_web` calls. It owns no resource: conversations, the design flow, environments, template editing | `studio-*` |
