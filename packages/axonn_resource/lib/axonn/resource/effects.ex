@@ -15,6 +15,9 @@ defmodule Axonn.Resource.Effects do
   `on:` takes action names or action types. `key:` defaults to the primary
   key, `payload:` to `%{id, tenant_id}`, `when:` to always. Each takes an
   attribute name, a one-argument function of the record, or an expression.
+  `payload:` also takes a two-argument function of the record and the
+  action's changeset, for what the action's arguments carry; recorded by
+  hand, the changeset is `nil`.
   """
 
   alias Axonn.Resource.Effects.Declared
@@ -128,16 +131,21 @@ defmodule Axonn.Resource.Effects do
     do: evaluate(condition, resource, record) == true
 
   @doc "The outbox entry recording `effect` for `record`."
-  @spec entry(Declared.t(), module(), atom() | nil, Ash.Resource.record()) ::
-          Axonn.Resource.Effects.Outbox.entry()
-  def entry(%Declared{} = effect, resource, action, record) do
+  @spec entry(
+          Declared.t(),
+          module(),
+          atom() | nil,
+          Ash.Resource.record(),
+          Ash.Changeset.t() | nil
+        ) :: Axonn.Resource.Effects.Outbox.entry()
+  def entry(%Declared{} = effect, resource, action, record, changeset \\ nil) do
     %{
       effect: effect.name,
       key: to_string(key(effect, resource, record)),
       resource: resource,
       action: action,
       tenant_id: tenant_id(record),
-      payload: payload(effect, resource, record),
+      payload: payload(effect, resource, record, changeset),
       retry: effect.retry
     }
   end
@@ -151,10 +159,13 @@ defmodule Axonn.Resource.Effects do
 
   defp key(%Declared{key: key}, resource, record), do: evaluate(key, resource, record)
 
-  defp payload(%Declared{payload: nil}, _resource, record),
+  defp payload(%Declared{payload: nil}, _resource, record, _changeset),
     do: %{"id" => Map.get(record, :id), "tenant_id" => tenant_id(record)}
 
-  defp payload(%Declared{payload: payload}, resource, record),
+  defp payload(%Declared{payload: fun}, _resource, record, changeset) when is_function(fun, 2),
+    do: record |> fun.(changeset) |> stringify()
+
+  defp payload(%Declared{payload: payload}, resource, record, _changeset),
     do: payload |> evaluate(resource, record) |> stringify()
 
   defp tenant_id(record) do
