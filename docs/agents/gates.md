@@ -117,6 +117,27 @@ declares no fix, and `mix gates.check --write` regenerates it.
 - **Only a Claude Code session's commit runs `precommit`.** The `elixir`
   plugin's hook runs it; `.githooks/` has only `commit-msg` and `pre-push`. A
   commit made outside a session is first checked at the push to `main`.
+- **Ratchets only fall without a written reason** (`verification/FR-041`
+  to `FR-043`). `design.lint` holds a studio file under the header caps of
+  `studio-surface.ceiling` with no row; a row is for a file over a cap, and
+  `mix design.lint --write` lowers rows and deletes needless ones. The
+  `domain_graph` precommit step, scoped to `lib/` diffs, fails an edge
+  new or above `ops/baselines/domain_graph.tsv` and passes one that fell,
+  naming `--write-baseline`. `commit-msg` refuses a staged ceiling or
+  baseline row that rises without a `Ratchet-Raise: <path> <row> --
+  <reason>` trailer or a `# change: <id>` annotation on the row.
+  `openspec.check` repeats that check over the branch, for commits made
+  with `--no-verify`, and holds the 30-day raise count per file under
+  `ops/baselines/ratchet_raises.tsv`.
+- **Ceilings and baselines merge by row key** (`verification/FR-050`,
+  `FR-051`). `.gitattributes` gives every `*.ceiling` and
+  `ops/baselines/*.tsv` the `bookkeeping` driver, which `mix setup`
+  registers (`ops/scripts/bookkeeping_merge.exs`). A row one side changed
+  takes that side; a ceiling row both sides changed takes the lower value
+  of each field. A baseline row both sides changed is the only conflict
+  left: its marker names the command that re-measures it, so run that
+  rather than pick a side. `openspec.check` fails a tracked file the
+  attributes miss and names the line to add.
 - **Every step is a check, never a mutation.** `mix format` and `mix
   deps.unlock --unused` rewrite the tree and exit 0, so as gate steps they
   cannot fail. CI throws the working tree away, so with those forms it

@@ -87,6 +87,22 @@ open changes came to have no discoverable state at all. Backfilled 2026-09-01;
 keep it filled in, and set `status: in-progress` when you start rather than when
 you finish.
 
+## Ceilings and baselines do not collide
+
+Concurrent branches raise and lower the same bookkeeping files, so these
+merge by row key, not as text (`ops/scripts/bookkeeping_merge.exs`,
+registered by `mix setup`; [gates.md](gates.md)). Two branches that touch
+different rows of `studio-surface.ceiling` merge cleanly, and a ceiling row
+both changed takes the lower value of each field. A conflict in
+`ops/baselines/domain_graph.tsv` means both branches moved the same edge;
+the marker names the command that re-measures it on the merged tree. Run
+it there and keep its output, rather than pick a side. Gettext catalogues
+carry no line numbers and sort by msgid, so two branches that each add a
+string merge as text without a conflict.
+
+If a ceiling or baseline still conflicts as plain text, this clone has not
+registered the driver: run `mix setup`.
+
 ## What is enforced, and what is only written down
 
 Rule 1 and Rule 2 are delivered into every apply prompt through

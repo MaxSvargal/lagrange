@@ -206,6 +206,19 @@ defmodule Ops.Gates do
           {:edit, "each file:line printed above: compute the expected value without the action"}
       ),
       step(
+        "domain_graph",
+        "no context edge grows past ops/baselines/domain_graph.tsv (`verification/FR-043`)",
+        command: "run --no-start ops/scripts/domain_graph.exs --check",
+        scope: "domain_graph",
+        run: fn _argv ->
+          Mix.Task.rerun("run", ["--no-start", "ops/scripts/domain_graph.exs", "--check"])
+        end,
+        needs: [@compile_step],
+        fix:
+          {:edit,
+           "the edge printed above: call the context's export instead; a deliberate raise is `mix run --no-start ops/scripts/domain_graph.exs --write-baseline --allow-raise` with the reason in the commit"}
+      ),
+      step(
         "effects.check",
         "no external call or after-commit enqueue from a resource change (`platform/FR-023`)",
         run: task("effects.check"),

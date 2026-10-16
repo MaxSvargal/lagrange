@@ -107,7 +107,7 @@ defmodule Axonn.Umbrella.MixProject do
     [
       # Installs the git hooks, fetches the root's own deps (`usage_rules`, `foundry`),
       # which no app's `deps.get` reaches, then runs `mix setup` in each app.
-      setup: [&install_git_hooks/1, "deps.get", "cmd mix setup"],
+      setup: [&install_git_hooks/1, &install_merge_driver/1, "deps.get", "cmd mix setup"],
       # The product on every commit, and on trunk push the product, process and
       # suites: the steps and their fixes are `Ops.Gates`, the table docs/agents/gates.md.
       precommit: [&gates(&1, "precommit")],
@@ -156,6 +156,29 @@ defmodule Axonn.Umbrella.MixProject do
         Mix.shell().info([
           :yellow,
           "could not set core.hooksPath (git exited #{status}); pre-push gate not installed\n",
+          output
+        ])
+    end
+  end
+
+  # verification/FR-051: `.gitattributes` names the driver; this clone's config defines it.
+  defp install_merge_driver(_args) do
+    driver = "elixir ops/scripts/bookkeeping_merge.exs %O %A %B %P %L"
+
+    results =
+      for {key, value} <- [name: "ceilings and baselines by row key", driver: driver] do
+        System.cmd("git", ["config", "merge.bookkeeping.#{key}", value], stderr_to_stdout: true)
+      end
+
+    case Enum.find(results, fn {_, status} -> status != 0 end) do
+      nil ->
+        Mix.shell().info("git merge.bookkeeping -> #{driver}")
+
+      {output, status} ->
+        Mix.shell().info([
+          :yellow,
+          "could not register the bookkeeping merge driver (git exited #{status}); " <>
+            "ceilings and baselines merge as text\n",
           output
         ])
     end
