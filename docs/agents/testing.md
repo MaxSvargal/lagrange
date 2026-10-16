@@ -461,7 +461,10 @@ give and what it expects; the kit (`apps/axonn/dev/test_kit/`,
 
 * **Case.** `use Axonn.Engine.Test.Case, async: true` checks out the
   sandbox, binds all six engine ports to their fakes for this test and its
-  tasks, and gives `scope`, `tenant` and `project`.
+  tasks, and gives `scope`, `tenant` and `project`. The kit names no app
+  module: the sandbox, the tenant and the project come from the
+  `Axonn.Engine.Test.Glue` the app names under `config :axonn,
+  Axonn.Engine.Test, glue:` (`Axonn.TestSupport.EngineTestGlue`).
 * **Script.** `script(:planner, [reply, ...])` sets a role's model replies
   in order. A map reply is the role's structured output; a turn past the
   script raises naming the role and the turn. An unscripted role gets the
@@ -473,6 +476,26 @@ give and what it expects; the kit (`apps/axonn/dev/test_kit/`,
   open gate and drains again; after a gate decided through the product's
   own module (`AcceptanceAnswers.answer/3`, `Gates.expire/2`),
   `resume(report)` drains and reads again.
+* **Admit first.** `admit(pipeline, instruction, opts)` takes `run/3`'s
+  options and queues the route's first stage without draining it, for a
+  test that prepares the run's world (a design brief, a held row) before
+  `resume(report)` drives it.
+* **Flows.** `run(flow, input_map, scope: scope)` is `start(flow, input,
+  opts)` then a drive: `start/3` admits the flow's run on a fake engine
+  clock (`Axonn.Engine.Clock.Fake`) bound to the test unless one already
+  is. `signal(report, name, payload)` sends the run a signal and drives it
+  on; `tick(report, ms)` moves the clock `ms` on and drives the jobs now
+  due, a wait's next check and a stage's snooze alike.
+* **Why it stopped.** Each drive drains `:stages`, `:run_reconcile` and
+  `:experiments`, and the report's `stop` says why it ended: `:ended`
+  (the run is terminal), `:gate` (parked at `report.gate`), `:signal`
+  (waiting with nothing scheduled) or `:timer` (a job waits for the
+  clock; `tick/2` it). Anything else raises, naming the run, its state,
+  its stage and the jobs left: a drive past 50 rounds, one still running at
+  its deadline (30 s, or `within(ms)` for the rest of the test), or one
+  that ran out of work with none of those reasons. Without a fake clock a
+  stage snoozed at the stage cap is retried every 25 ms until the
+  deadline; with one, it is a `:timer` stop.
 * **Adapters.** `config/test.exs` names the fakes. `Axonn.DataCase`,
   `ConnCase` and `BrowserCase` bind the platform adapters by name; a plain
   `ExUnit.Case` that drives one binds it with `Axonn.Engine.Test.bind/2`.
