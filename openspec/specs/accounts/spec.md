@@ -2181,7 +2181,7 @@ Then:
   - change set_attribute(attribute: `:sign_in_locked_at`, value: _opaque (function)_)
   - change set_attribute(attribute: `:sign_in_locked_reason`, value: arg(reason))
   - change `Axonn.Accounts.User.Changes.EndSessions`
-  - change `Axonn.Operators.Changes.Audit`
+  - change `Axonn.Resource.Changes.Audit`
 - **`reset_password_with_token`** (`update`)
   - Sets a new password on the strength of a reset token instead of the old password, for the account that can no longer supply one. The token is validated first, the new password must match its confirmation, only its hash is written, and an authentication token is generated — so a successful reset also signs the account in. 
   - arg `password`: `String`, nullable no
@@ -2207,7 +2207,7 @@ Then:
   - arg `reason`: `String`, nullable no
   - change atomic(attribute: `:sign_in_locked_at`, expr: `nil`, cast_atomic?: `true`)
   - change atomic(attribute: `:sign_in_locked_reason`, expr: `nil`, cast_atomic?: `true`)
-  - change `Axonn.Operators.Changes.Audit`
+  - change `Axonn.Resource.Changes.Audit`
 
 #### Resource-level changes
 
