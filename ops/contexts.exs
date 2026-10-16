@@ -33,6 +33,7 @@
       Axonn.Accounts.VerifyEmailDomain
     ]
   ],
+  "Application" => [layer: :l3, exports: []],
   "Assets" => [
     layer: :l1,
     rank: 6,
@@ -265,6 +266,7 @@
       Axonn.Engine.Prompt.Template,
       Axonn.Engine.Prompt.Versions,
       Axonn.Engine.ProtectedRegions,
+      Axonn.Engine.Registry,
       Axonn.Engine.RenderErrors,
       Axonn.Engine.Renders,
       Axonn.Engine.Restore,
@@ -442,7 +444,6 @@
       Axonn.Studio.Conversation.Snapshot,
       Axonn.Studio.HeldKeys,
       Axonn.Studio.NetworkAccess,
-      Axonn.Studio.Suggestions,
       Axonn.Studio.Telemetry
     ]
   ],
