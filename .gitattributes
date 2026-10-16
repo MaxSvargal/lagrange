@@ -1,0 +1,4 @@
+# Ceilings and baselines merge by row key (verification/FR-050); `mix setup`
+# registers the driver. Without it git falls back to its text merge.
+*.ceiling              merge=bookkeeping
+ops/baselines/*.tsv    merge=bookkeeping
