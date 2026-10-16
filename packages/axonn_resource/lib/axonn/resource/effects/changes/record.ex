@@ -13,17 +13,17 @@ defmodule Axonn.Resource.Effects.Changes.Record do
     effect = Info.effect(changeset.resource, Keyword.fetch!(opts, :effect))
     action = changeset.action && changeset.action.name
 
-    Ash.Changeset.after_action(changeset, fn _changeset, record ->
-      record(effect, changeset.resource, action, record)
+    Ash.Changeset.after_action(changeset, fn changeset, record ->
+      record(effect, changeset, action, record)
     end)
   end
 
   @impl true
   def atomic(changeset, opts, context), do: {:ok, change(changeset, opts, context)}
 
-  defp record(effect, resource, action, record) do
+  defp record(effect, %Ash.Changeset{resource: resource} = changeset, action, record) do
     if Effects.applies?(effect, resource, record) do
-      case Effects.outbox().record(Effects.entry(effect, resource, action, record)) do
+      case Effects.outbox().record(Effects.entry(effect, resource, action, record, changeset)) do
         {:ok, _recorded_or_duplicate} -> {:ok, record}
         {:error, error} -> {:error, error}
       end
