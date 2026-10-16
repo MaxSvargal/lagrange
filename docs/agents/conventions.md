@@ -283,7 +283,7 @@ only. The reasons are in
 | L3 pane | `live/studio/<feature>.ex`: a LiveComponent when no sibling reads its assigns, else a parent module | its assigns, its domain calls; the parent keeps every subscription | reach into another pane's assigns |
 | L2b presenter | beside its slice or component | pure domain-to-view mapping | hold a socket or a process |
 | L2 component | `components/studio/**` | typed `attr`/`slot` in, HEEx out | take a socket, `assign`, call `Axonn.*` at runtime, reference `AxonnWeb.Live.*` |
-| L1 kit | `components/ui/*`, `core_components.ex` | styling primitives | know the studio |
+| L1 kit | `shell/ui/*`, `core_components.ex` | styling primitives | know the studio |
 
 - A pane whose assigns no sibling reads is a LiveComponent in `live/studio/`;
   the parent forwards its messages with `send_update/3`. A pane that shares
