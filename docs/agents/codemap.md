@@ -38,7 +38,9 @@ L2 framework: `engine/`, `model_access/`, `tracing/`. L1 platform services: the
 rest. `ops/contexts.exs` is the list. No L1 directory names an L2 or L3 module
 (`platform/FR-001`). `ops/contexts.exs` assigns every directory its layer and
 lists the modules other contexts may name (`platform/FR-003`,
-`apps/axonn/test/context_exports_test.exs`). The engine names no product:
+`apps/axonn/test/context_exports_test.exs`); Ash domains and their resources
+are exported without being listed, and `ops/baselines/context_exports.tsv`
+caps each context's list (`platform/FR-030`, `platform/FR-031`). The engine names no product:
 `apps/axonn/test/domain_graph_baseline_test.exs` holds `{"Engine", product}` at 0. (check: apps/axonn/test/domain_graph_baseline_test.exs)
 
 Ranks (`platform/FR-012`): each L1 directory has a `rank:` in `ops/contexts.exs`

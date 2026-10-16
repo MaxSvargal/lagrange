@@ -267,8 +267,12 @@ enforced by `pawl run`, not by this file.
   other contexts, `axonn_web` and `axonn_admin` may name. A new reference
   into another context names one of its exports, or adds the module to that
   context's `exports` in the same diff. An export covers its own module, not
-  the modules nested in it. `mix run --no-start ops/scripts/context_exports.exs`
-  lists violations and the exports nothing outside names.
+  the modules nested in it. Ash domains in `ash_domains` and their resources
+  are exported without being listed (`platform/FR-030`); listing one, or
+  listing a module nothing outside names, fails. Each context's listed count
+  equals its ceiling in `ops/baselines/context_exports.tsv`; lower it when
+  the list shrinks (`platform/FR-031`).
+  `mix run --no-start ops/scripts/context_exports.exs` prints all of these. (check: apps/axonn/test/context_exports_test.exs)
 
 ## Web layer
 

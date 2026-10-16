@@ -7,91 +7,57 @@
 #
 # A new reference into another context names one of its exports, or adds
 # the module to that context's `exports` in the same diff. An export covers
-# its own module only. `mix run --no-start ops/scripts/context_exports.exs`
-# lists the exports nothing outside names.
+# its own module only. Each Ash domain in `ash_domains` and its resources
+# are exported without being listed here (`platform/FR-030`). An export
+# nothing outside names fails, and `ops/baselines/context_exports.tsv` caps
+# each context's count (`platform/FR-031`).
 %{
   "Accounts" => [
     layer: :l1,
     rank: 3,
     exports: [
-      Axonn.Accounts,
       Axonn.Accounts.Binding,
       Axonn.Accounts.ConfirmationLinkHandoff,
       Axonn.Accounts.ConfirmationResend,
       Axonn.Accounts.DomainJoining,
-      Axonn.Accounts.EmailDomainClaim,
-      Axonn.Accounts.Event,
       Axonn.Accounts.IdentityMail,
       Axonn.Accounts.IdentityUrl,
-      Axonn.Accounts.Invitation,
       Axonn.Accounts.Locale,
-      Axonn.Accounts.ApiToken,
-      Axonn.Accounts.Membership,
       Axonn.Accounts.Notification,
       Axonn.Accounts.Notification.Senders.SendEnvironmentStoppedEmail,
       Axonn.Accounts.Notification.Senders.SendRunFailureEmail,
-      Axonn.Accounts.NotificationPreference,
       Axonn.Accounts.OrganizationCreation,
       Axonn.Accounts.PasswordReset,
       Axonn.Accounts.PlatformRoles,
       Axonn.Accounts.Telemetry,
-      Axonn.Accounts.Token,
-      Axonn.Accounts.User,
-      Axonn.Accounts.VerifyEmailDomain,
-      Axonn.Accounts.Workers.NotifyEnvironmentStoppedWorker,
-      Axonn.Accounts.Workers.NotifyRunFailureWorker
+      Axonn.Accounts.VerifyEmailDomain
     ]
   ],
   "Assets" => [
     layer: :l1,
     rank: 6,
-    exports: [Axonn.Assets, Axonn.Assets.Asset, Axonn.Assets.Materialization]
+    exports: [Axonn.Assets.Materialization]
   ],
   "Axonn" => [
     layer: :l1,
     rank: 8,
     exports: [
       Axonn.AdvisoryLock,
-      Axonn.Agents.Experiments.GuardrailWorker,
-      Axonn.Agents.Replays.ReplayWorker,
-      Axonn.Agents.Workers.CompactRunHistoryWorker,
-      Axonn.Agents.Workers.RawCaptureSweepWorker,
-      Axonn.Agents.Workers.RestoreWorker,
-      Axonn.Agents.Workers.RunReconcileWorker,
-      Axonn.Agents.Workers.RunStageWorker,
-      Axonn.Agents.Workers.SendHeldBriefNowWorker,
-      Axonn.Agents.Workers.SettleStageWorker,
-      Axonn.Agents.Workers.StartHeldBriefWorker,
-      Axonn.Application,
       Axonn.AshOpts,
       Axonn.ChallengeToken,
       Axonn.Checksum,
       Axonn.Host,
       Axonn.Json,
       Axonn.Poll,
-      Axonn.Sandbox.ReapStorage,
-      Axonn.Sandbox.Reconcile,
-      Axonn.Sandbox.Workers.ApplyEgressWorker,
-      Axonn.Sandbox.Workers.ColdStartWorker,
-      Axonn.Sandbox.Workers.DeploymentWorker,
-      Axonn.Sandbox.Workers.IdleSandboxSweepWorker,
-      Axonn.Sandbox.Workers.InstallApplicationSecretsWorker,
-      Axonn.Sandbox.Workers.RegisterPaymentWebhook,
-      Axonn.Sandbox.Workers.RequestActivityScrapeWorker,
       Axonn.Secrets,
-      Axonn.Slug,
-      Axonn.Workers.AllTenantsWorker
+      Axonn.Slug
     ]
   ],
   "Billing" => [
     layer: :l1,
     rank: 5,
     exports: [
-      Axonn.Billing,
-      Axonn.Billing.Plan,
-      Axonn.Billing.ProviderEvent,
-      Axonn.Billing.Providers.Stripe.Request,
-      Axonn.Billing.Subscription
+      Axonn.Billing.Providers.Stripe.Request
     ]
   ],
   "Build" => [
@@ -130,7 +96,6 @@
   "Design" => [
     layer: :l3,
     exports: [
-      Axonn.Design,
       Axonn.Design.AgentFeed,
       Axonn.Design.Backend.Audit,
       Axonn.Design.Backend.Completion,
@@ -148,13 +113,9 @@
       Axonn.Design.Capture.Shipped,
       Axonn.Design.Capture.Snapshot,
       Axonn.Design.Capture.Steps,
-      Axonn.Design.CapturePage,
-      Axonn.Design.CapturePass,
-      Axonn.Design.CapturePassEvent,
       Axonn.Design.Catalog,
       Axonn.Design.Declaration.Backfill,
       Axonn.Design.Declaration.NextSteps,
-      Axonn.Design.DesignPhase,
       Axonn.Design.Designers,
       Axonn.Design.HostedFonts,
       Axonn.Design.ImagePlacement,
@@ -196,7 +157,6 @@
       Axonn.Design.Port.Tools.VendorJs,
       Axonn.Design.Port.VariantView,
       Axonn.Design.Reference.Candidates.Cache,
-      Axonn.Design.Reference.Fetch,
       Axonn.Design.Reference.FontCatalog,
       Axonn.Design.Reference.Nav,
       Axonn.Design.Refero.Port,
@@ -213,18 +173,11 @@
       Axonn.Design.Skills.Skill,
       Axonn.Design.Skills.Template,
       Axonn.Design.StageJobs,
-      Axonn.Design.Template,
       Axonn.Design.TemplateAssets,
-      Axonn.Design.TemplateCapture,
-      Axonn.Design.TemplateEdit,
-      Axonn.Design.Templates.Gallery,
       Axonn.Design.Templates.Seed,
       Axonn.Design.Templates.StudioSave,
       Axonn.Design.Templates.Vocabulary,
-      Axonn.Design.Variant,
-      Axonn.Design.Variant.Edit,
       Axonn.Design.Variant.Fold,
-      Axonn.Design.Variant.PersonEdit,
       Axonn.Design.Variant.Reason,
       Axonn.Design.Variant.Recorder,
       Axonn.Design.Variant.Recorder.Supervisor,
@@ -240,36 +193,25 @@
   "Effects" => [
     layer: :l1,
     rank: 0,
-    exports: [
-      Axonn.Effects,
-      Axonn.Effects.Outbox,
-      Axonn.Effects.Run,
-      Axonn.Effects.Workers.PruneRuns,
-      Axonn.Effects.Workers.RunEffect
-    ]
+    exports: []
   ],
   "Engine" => [
     layer: :l2,
     exports: [
-      Axonn.Engine,
       Axonn.Engine.Admission,
       Axonn.Engine.Artifacts,
       Axonn.Engine.Atlas,
       Axonn.Engine.Atlas.Context,
       Axonn.Engine.Atlas.Live,
       Axonn.Engine.Atlas.Mermaid,
+      Axonn.Engine.Binding,
       Axonn.Engine.Budget,
       Axonn.Engine.Cancellation,
-      Axonn.Engine.Check,
-      Axonn.Engine.Check.Context,
-      Axonn.Engine.ClientError,
       Axonn.Engine.Continuation,
       Axonn.Engine.Conversation,
-      Axonn.Engine.Declaration,
       Axonn.Engine.Digest,
       Axonn.Engine.Directives,
       Axonn.Engine.Escalation,
-      Axonn.Engine.Evals.ExperimentArm,
       Axonn.Engine.Evals.Experiments,
       Axonn.Engine.Evals.Experiments.Results,
       Axonn.Engine.Evals.Replays,
@@ -280,7 +222,6 @@
       Axonn.Engine.Executor.Recording,
       Axonn.Engine.FirstPass,
       Axonn.Engine.Flow.Runner,
-      Axonn.Engine.Gate,
       Axonn.Engine.Gate.Ask,
       Axonn.Engine.Gate.InvalidAnswer,
       Axonn.Engine.GateKind,
@@ -290,24 +231,16 @@
       Axonn.Engine.Harness.Event,
       Axonn.Engine.Harness.Spec,
       Axonn.Engine.Hosts,
-      Axonn.Engine.Invariant,
       Axonn.Engine.Invariants,
-      Axonn.Engine.Lifecycle,
       Axonn.Engine.Mcp,
       Axonn.Engine.Mcp.Scope,
-      Axonn.Engine.Message,
       Axonn.Engine.Meter,
       Axonn.Engine.Models,
-      Axonn.Engine.Observer,
       Axonn.Engine.Pause,
       Axonn.Engine.Pipeline,
-      Axonn.Engine.Pipeline.Dsl,
-      Axonn.Engine.Pipeline.Info,
-      Axonn.Engine.Pipeline.Stage,
       Axonn.Engine.Pipelines,
       Axonn.Engine.Port.AgentRuns,
       Axonn.Engine.Port.RunView,
-      Axonn.Engine.ProfileSource,
       Axonn.Engine.Profiles,
       Axonn.Engine.Profiles.Changes.Validate,
       Axonn.Engine.Profiles.Changes.Version,
@@ -315,13 +248,11 @@
       Axonn.Engine.Profiles.Defaults,
       Axonn.Engine.Profiles.Explain,
       Axonn.Engine.Profiles.Files,
-      Axonn.Engine.Profiles.Layer,
       Axonn.Engine.Profiles.Loader,
       Axonn.Engine.Profiles.Registry,
       Axonn.Engine.Profiles.Source,
       Axonn.Engine.Profiles.Subjects,
       Axonn.Engine.Profiles.ToolCatalog,
-      Axonn.Engine.ProjectPlan,
       Axonn.Engine.ProjectPlan.Shape,
       Axonn.Engine.ProjectPlan.Steps,
       Axonn.Engine.Prompt,
@@ -332,12 +263,9 @@
       Axonn.Engine.Prompt.Subject,
       Axonn.Engine.Prompt.Template,
       Axonn.Engine.Prompt.Versions,
-      Axonn.Engine.PromptSource,
       Axonn.Engine.ProtectedRegions,
       Axonn.Engine.RenderErrors,
       Axonn.Engine.Renders,
-      Axonn.Engine.ReplySuggestion,
-      Axonn.Engine.Restorable,
       Axonn.Engine.Restore,
       Axonn.Engine.Role,
       Axonn.Engine.Roles.Base,
@@ -352,27 +280,18 @@
       Axonn.Engine.Roles.OutputContract,
       Axonn.Engine.Roles.PromptSections,
       Axonn.Engine.Roles.Reply,
-      Axonn.Engine.Roles.Role,
       Axonn.Engine.Routes,
-      Axonn.Engine.Run,
       Axonn.Engine.Run.Request.Refused,
       Axonn.Engine.RunArchive,
-      Axonn.Engine.RunDirective,
-      Axonn.Engine.RunEvent,
-      Axonn.Engine.RunWall,
       Axonn.Engine.RunWorkspace,
       Axonn.Engine.Runtime,
       Axonn.Engine.Runtime.Watcher,
-      Axonn.Engine.Stage,
       Axonn.Engine.StageLeases,
       Axonn.Engine.StageRunner,
       Axonn.Engine.Store,
       Axonn.Engine.Suggestions,
       Axonn.Engine.Tenants,
-      Axonn.Engine.Tenants.ListActive,
       Axonn.Engine.TerminalCause,
-      Axonn.Engine.Thread,
-      Axonn.Engine.Tool,
       Axonn.Engine.Transitions,
       Axonn.Engine.Waiting,
       Axonn.Engine.Walls,
@@ -386,39 +305,30 @@
     layer: :l1,
     rank: 7,
     exports: [
-      Axonn.Hosting,
       Axonn.Hosting.Actor,
       Axonn.Hosting.AiGateway,
-      Axonn.Hosting.AiToken,
       Axonn.Hosting.ApplicationEnv,
-      Axonn.Hosting.ApplicationSetting,
-      Axonn.Hosting.Artifact,
       Axonn.Hosting.BootRecovery,
       Axonn.Hosting.CredentialProbe.Secrets,
       Axonn.Hosting.Credentials,
       Axonn.Hosting.DataStore,
       Axonn.Hosting.DataStore.Connection,
       Axonn.Hosting.Declaration,
-      Axonn.Hosting.Deployment,
       Axonn.Hosting.Destroy,
       Axonn.Hosting.Egress,
-      Axonn.Hosting.Environment,
       Axonn.Hosting.FullstackImage.Builder,
       Axonn.Hosting.GatewayBackend,
-      Axonn.Hosting.HostRequest,
       Axonn.Hosting.KnownHosts,
       Axonn.Hosting.MaterializedApp,
       Axonn.Hosting.MixCommand,
       Axonn.Hosting.PaymentWebhook,
       Axonn.Hosting.Probe,
-      Axonn.Hosting.Project,
       Axonn.Hosting.ProvenVersion,
       Axonn.Hosting.Provision,
       Axonn.Hosting.Publish.MigrationClassifier,
       Axonn.Hosting.Publish.Prover,
       Axonn.Hosting.RefusalCollector,
       Axonn.Hosting.Registry,
-      Axonn.Hosting.SandboxRecord,
       Axonn.Hosting.Schema,
       Axonn.Hosting.Script,
       Axonn.Hosting.Slots,
@@ -426,7 +336,6 @@
       Axonn.Hosting.StripeConnect,
       Axonn.Hosting.Workers.ColdStartWorker,
       Axonn.Hosting.Workers.DeploymentWorker,
-      Axonn.Hosting.Workers.NotifyEnvironmentStoppedWorker,
       Axonn.Hosting.Workers.NotifyRunFailureWorker
     ]
   ],
@@ -435,59 +344,36 @@
     layer: :l1,
     rank: 4,
     exports: [
-      Axonn.Metering,
-      Axonn.Metering.AccountingGap,
       Axonn.Metering.Bounds,
-      Axonn.Metering.Changes.DeidentifyTenantRecords,
-      Axonn.Metering.ConsumptionRecord,
       Axonn.Metering.Workers.MeteringWriter
     ]
   ],
   "ModelAccess" => [
     layer: :l2,
     exports: [
-      Axonn.ModelAccess,
       Axonn.ModelAccess.Bounds,
       Axonn.ModelAccess.Catalog,
-      Axonn.ModelAccess.Cli,
-      Axonn.ModelAccess.Cli.Args,
       Axonn.ModelAccess.Cli.Egress,
       Axonn.ModelAccess.Cli.Events,
-      Axonn.ModelAccess.Cli.Fold,
       Axonn.ModelAccess.Cli.Grants,
       Axonn.ModelAccess.Cli.Invoke,
       Axonn.ModelAccess.Cli.Provenance,
-      Axonn.ModelAccess.Cli.TenantKey,
-      Axonn.ModelAccess.Credential,
-      Axonn.ModelAccess.EngineHarness,
-      Axonn.ModelAccess.EngineModels,
-      Axonn.ModelAccess.ImageModel,
       Axonn.ModelAccess.Images,
       Axonn.ModelAccess.Images.Gemini,
       Axonn.ModelAccess.Pins,
-      Axonn.ModelAccess.PlanCap,
-      Axonn.ModelAccess.Providers,
-      Axonn.ModelAccess.Seed,
-      Axonn.ModelAccess.Tier
+      Axonn.ModelAccess.Seed
     ]
   ],
   "Operators" => [
     layer: :l1,
     rank: 4,
     exports: [
-      Axonn.Operators,
       Axonn.Operators.Audit,
-      Axonn.Operators.AuditEvent,
       Axonn.Operators.Changes.Audit,
       Axonn.Operators.Checks.ActorIsOperator,
       Axonn.Operators.Checks.ActorIsOperatorAccount,
-      Axonn.Operators.Checks.RecentSecondFactor,
       Axonn.Operators.Commands,
-      Axonn.Operators.Operator,
-      Axonn.Operators.OwnActs,
-      Axonn.Operators.Passkey,
       Axonn.Operators.Permissions,
-      Axonn.Operators.Token,
       Axonn.Operators.Totp,
       Axonn.Operators.Validations.HouseWorkOnly
     ]
@@ -508,11 +394,7 @@
     layer: :l3,
     exports: [
       Axonn.Release,
-      Axonn.Release.Database,
-      Axonn.Release.Ports.Meter,
-      Axonn.Release.Ports.Store,
-      Axonn.Release.Ports.Tenants,
-      Axonn.Release.Ports.Workspace
+      Axonn.Release.Database
     ]
   ],
   "Repo" => [layer: :l1, rank: 0, exports: [Axonn.Repo, Axonn.Repo.PoolSize]],
@@ -520,15 +402,12 @@
     layer: :l1,
     rank: 6,
     exports: [
-      Axonn.Routing,
       Axonn.Routing.Address,
       Axonn.Routing.AuthorizationLedger,
       Axonn.Routing.CaddyClient,
       Axonn.Routing.CaddyMetrics,
       Axonn.Routing.CaddyReconciler,
-      Axonn.Routing.CrawlerFile,
       Axonn.Routing.Derive,
-      Axonn.Routing.DomainRegistration,
       Axonn.Routing.EdgePush,
       Axonn.Routing.HostResolution,
       Axonn.Routing.Pacing,
@@ -570,13 +449,11 @@
     layer: :l1,
     rank: 1,
     exports: [
-      Axonn.Tenancy,
       Axonn.Tenancy.FoundingBound,
       Axonn.Tenancy.Lifecycle,
       Axonn.Tenancy.Plans,
       Axonn.Tenancy.ListActiveTenants,
       Axonn.Tenancy.Stranded,
-      Axonn.Tenancy.Tenant,
       Axonn.Tenancy.TenantName,
       Axonn.Tenancy.Workers.AllTenantsWorker,
       Axonn.Tenancy.Workers.PurgeTenant,
@@ -585,32 +462,18 @@
   ],
   "Observability" => [
     layer: :l2,
-    exports: [
-      Axonn.Observability,
-      Axonn.Observability.AlertRule,
-      Axonn.Observability.AshTracer,
-      Axonn.Observability.Catalog,
-      Axonn.Observability.FunnelEvent,
-      Axonn.Observability.Health,
-      Axonn.Observability.Metadata,
-      Axonn.Observability.Names
-    ]
+    exports: []
   ],
   "Tracing" => [layer: :l2, exports: [Axonn.Tracing]],
   "Verification" => [
     layer: :l1,
-    exports: [Axonn.Verification]
+    exports: []
   ],
   "Webhooks" => [
     layer: :l1,
     rank: 4,
     exports: [
-      Axonn.Webhooks,
-      Axonn.Webhooks.Delivery,
-      Axonn.Webhooks.Endpoint,
-      Axonn.Webhooks.Inbound,
-      Axonn.Webhooks.InboundReceipt,
-      Axonn.Webhooks.Signature
+      Axonn.Webhooks.Inbound
     ]
   ]
 }
