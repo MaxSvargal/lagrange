@@ -139,6 +139,7 @@
       Axonn.Design.PageSet,
       Axonn.Design.Pause,
       Axonn.Design.Phase,
+      Axonn.Design.PlanReferences,
       Axonn.Design.Planning,
       Axonn.Design.Port.Ceilings,
       Axonn.Design.Port.ChunkView,
@@ -163,6 +164,7 @@
       Axonn.Design.Reference.Nav,
       Axonn.Design.Refero.Port,
       Axonn.Design.Render,
+      Axonn.Design.Request,
       Axonn.Design.Roles.CaptureAdapter,
       Axonn.Design.Roles.CaptureAnalyst,
       Axonn.Design.Roles.CaptureScripts,
@@ -186,10 +188,8 @@
       Axonn.Design.Variant.Validations.DocumentParses,
       Axonn.Design.VendoredTailwind,
       Axonn.Design.Workers.BackendGenerationWorker,
-      Axonn.Design.Workers.DesignRequestWorker,
       Axonn.Design.Workers.ItemInstallWorker,
-      Axonn.Design.Workers.LayoutRepairWorker,
-      Axonn.Design.Workers.PlanningWorker
+      Axonn.Design.Workers.LayoutRepairWorker
     ]
   ],
   "Effects" => [
