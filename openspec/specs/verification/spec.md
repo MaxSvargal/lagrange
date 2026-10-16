@@ -127,3 +127,50 @@ SHALL be `mix usage_rules.sync --yes`, which `mix fix` runs.
 #### Scenario: a hand edit to a managed skill fails {#verification/FR-055/S3}
 - **WHEN** a line inside the managed section of `.claude/skills/axonn-framework/SKILL.md` is changed by hand
 - **THEN** the `usage_rules` step fails
+
+### Requirement: `verification/FR-056` — the agent docs keep their rule count and stay under their byte ceilings
+
+`docs.rules` SHALL fail when the number of rule blocks `Ops.DocRules`
+finds in `CLAUDE.md` and `docs/agents/*.md` differs from the number in
+`docs/agents/rules.count`, naming both numbers. It SHALL fail when any of
+those files is larger than its row in `docs/agents/bytes.ceiling`, or has
+no row, naming the file, its size and its ceiling. `mix docs.rules
+--write` SHALL lower a row to the file's size and SHALL never raise one.
+
+#### Scenario: a dropped rule fails until the count changes {#verification/FR-056/S1}
+- **WHEN** a rule paragraph is deleted from `docs/agents/testing.md` and `rules.count` is unchanged
+- **THEN** `docs.rules` fails and prints the counted and recorded numbers
+
+#### Scenario: a file over its ceiling fails {#verification/FR-056/S2}
+- **WHEN** `docs/agents/conventions.md` grows past its row in `bytes.ceiling`
+- **THEN** `docs.rules` fails and names the file, its size and its ceiling
+
+#### Scenario: a new file needs a row {#verification/FR-056/S3}
+- **WHEN** `docs/agents/new-topic.md` is added with no row in `bytes.ceiling`
+- **THEN** `docs.rules` fails and names the file
+
+#### Scenario: write only lowers {#verification/FR-056/S4}
+- **WHEN** `mix docs.rules --write` runs with one file shrunk and another grown
+- **THEN** the shrunk file's row falls to its size and the grown file's row is unchanged
+
+### Requirement: `verification/FR-057` — Boundary opt-outs only fall
+
+`ops/baselines/boundary_opt_outs.tsv` SHALL hold, per app, the count of
+modules declaring `use Boundary` with `check: [in: false` or
+`check: [out: false`. `precommit` SHALL fail when an app's count exceeds
+its row, naming each opt-out module not present in the last committed
+count, and SHALL pass when it is equal or lower. `--write` SHALL only
+lower rows; a raise needs a `Ratchet-Raise:` trailer as for every other
+baseline. The shell's modules SHALL have no opt-out.
+
+#### Scenario: a new opt-out fails the gate {#verification/FR-057/S1}
+- **WHEN** a module under `apps/axonn_web/lib` gains `use Boundary, check: [in: false, out: false]`
+- **THEN** `precommit` fails naming the module and the baseline row
+
+#### Scenario: a removed opt-out lowers the row {#verification/FR-057/S2}
+- **WHEN** an opt-out is removed and `--write` runs
+- **THEN** the app's row falls by one and no row rises
+
+#### Scenario: the shell has none {#verification/FR-057/S3}
+- **WHEN** the baseline check reads `apps/axonn_web/lib/axonn_web/shell/`
+- **THEN** it finds no opt-out module there

@@ -92,3 +92,98 @@ fail the same way.
 #### Scenario: the tree matches its ceilings {#platform/FR-031/S3}
 - **WHEN** the committed ceilings are compared with the listed exports
 - **THEN** every context has a ceiling equal to its count
+
+### Requirement: `platform/FR-032` — no Ash relationship points to a higher layer
+
+`Ops.ReferenceLayers.reverse(references, layer_of)` SHALL return each
+`{source, name, destination}` reference whose destination's layer is
+above its source's (`:l1` below `:l2` below `:l3`), where `layer_of`
+answers a source's or destination's layer, and SHALL raise naming the
+source or destination when `layer_of` answers `nil`.
+`Ops.ReferenceLayers.module_layer/1` SHALL answer the layer
+`ops/contexts.exs` gives the context named by a module's second segment,
+or `nil`. `Ops.ReferenceLayers.relationships(domains)` SHALL return one
+reference per relationship of each resource of the domains, and one for
+the `through` resource of each `many_to_many`. The `reference_layers`
+precommit step SHALL fail when `reverse/2` over the configured domains'
+relationships with `module_layer/1` is not empty, naming each reference.
+
+#### Scenario: the configured domains hold no reverse relationship {#platform/FR-032/S1}
+- **WHEN** `reverse/2` runs over the relationships of every configured domain with `module_layer/1`
+- **THEN** it returns an empty list
+
+#### Scenario: a platform relationship to a product resource is reported {#platform/FR-032/S2}
+- **WHEN** `reverse/2` is given `{Axonn.Hosting.Project, :templates, Axonn.Design.Template}` and `{Axonn.Design.Variant, :run, Axonn.Engine.Run}` with `module_layer/1`
+- **THEN** it returns the first and not the second
+
+#### Scenario: a module with no layer fails {#platform/FR-032/S3}
+- **WHEN** `reverse/2` is given a reference whose destination is `Axonn.Nowhere.Thing`, with `module_layer/1`
+- **THEN** it raises, naming `Axonn.Nowhere.Thing`
+
+### Requirement: `platform/FR-033` — no foreign key points to a higher layer
+
+`Ops.ReferenceLayers.table_layer(domains)` SHALL return a function
+answering a table's layer: the layer of the resource of the domains whose
+table it is, and `:l1` for a table no resource owns.
+`Ops.ReferenceLayers.foreign_keys(repo)` SHALL return one
+`{table, constraint, referenced_table}` per foreign key in the repo's
+`public` schema. `reverse/2` over the foreign keys of the migrated
+platform database with `table_layer/1` of the configured domains SHALL
+be empty.
+
+#### Scenario: the migrated database holds no reverse foreign key {#platform/FR-033/S1}
+- **WHEN** `reverse/2` runs over `foreign_keys/1` of the migrated test database with `table_layer/1` of every configured domain
+- **THEN** it returns an empty list, and `foreign_keys/1` returned at least one key
+
+#### Scenario: a table no resource owns counts as the platform's {#platform/FR-033/S2}
+- **WHEN** `table_layer/1` of every configured domain is asked for `oban_jobs` and for `design_variants`
+- **THEN** it answers `:l1` for the first and `:l3` for the second
+
+### Requirement: `platform/FR-005` — the kernel derives a domain's isolation cases
+
+`Axonn.Resource.Test.Isolation.cases(domain)` SHALL return one case
+`{resource, kind}` for each resource of the domain whose policies isolate
+on the tenant (`Axonn.Resource.TenantIsolation.classify/1` answers
+`{:recognised, _}`) and each of `:read`, `:update`, `:destroy` for which
+the resource has a primary action. A resource whose policies do not
+concern the tenant SHALL have no case.
+
+#### Scenario: every case is a tenant-scoped resource and an action it has {#platform/FR-005/S1}
+- **WHEN** the cases of a configured domain are derived
+- **THEN** each case's resource classifies as recognised, its kind is one of read, update or destroy, and the resource has a primary action of that kind
+
+#### Scenario: a resource that does not concern the tenant has no case {#platform/FR-005/S2}
+- **WHEN** the cases of every configured domain are derived
+- **THEN** no case names a resource that classifies as `:none`
+
+### Requirement: `platform/FR-006` — a case seeds two tenants and proves one cannot reach the other
+
+`Axonn.Resource.Test.Isolation.check(case, tenants, opts)` SHALL seed a
+row of the case's resource for each of two tenants and, acting with the
+first tenant's scope, read, update or destroy the second tenant's row.
+It SHALL answer `:isolated` when the second tenant's row was not
+returned, not changed and not removed, and `{:leaked, detail}` otherwise.
+`two_tenants/0` SHALL return two distinct active tenants with a scope
+each.
+
+#### Scenario: a tenant-scoped resource is isolated {#platform/FR-006/S1}
+- **WHEN** the first read case of a configured domain is checked with two tenants
+- **THEN** the answer is `:isolated`
+
+#### Scenario: the check sees a leak {#platform/FR-006/S2}
+- **WHEN** the same case is checked with `authorize?: false`
+- **THEN** the answer is `{:leaked, _}`
+
+### Requirement: `platform/FR-007` — every tenant-scoped resource is covered or excepted
+
+`Axonn.Resource.Test.Isolation.uncovered(domains, except)` SHALL list
+each tenant-scoped resource of the domains that has no case and is not
+in `except`. An exception SHALL carry a reason; one without SHALL raise.
+
+#### Scenario: an exception needs a reason {#platform/FR-007/S1}
+- **WHEN** a resource is excepted with an empty reason
+- **THEN** `uncovered/2` raises, naming the resource
+
+#### Scenario: the configured domains leave nothing uncovered {#platform/FR-007/S2}
+- **WHEN** `uncovered/2` runs over the configured domains with the platform's exceptions
+- **THEN** it returns an empty list
