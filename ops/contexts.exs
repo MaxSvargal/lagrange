@@ -24,6 +24,7 @@
       Axonn.Accounts.IdentityUrl,
       Axonn.Accounts.Invitation,
       Axonn.Accounts.Locale,
+      Axonn.Accounts.ApiToken,
       Axonn.Accounts.Membership,
       Axonn.Accounts.Notification,
       Axonn.Accounts.Notification.Senders.SendEnvironmentStoppedEmail,
