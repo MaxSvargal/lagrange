@@ -402,7 +402,7 @@ fall freely and rises only with a reason (`verification/FR-041` to
   <row> -- <reason>` (the path alone covers every row of a regenerated
   file), or annotate the row with `# change: <id>` naming the change that
   raises it. `commit-msg` and `openspec.check` refuse an unexplained raise,
-  and the message names the row and the trailer to add.
+  and the message names the row and the trailer to add. (check: ratchet raises explained)
 - `ops/baselines/ratchet_raises.tsv` holds the 30-day raise count per file;
   `openspec.check` fails a file over its row.
 
