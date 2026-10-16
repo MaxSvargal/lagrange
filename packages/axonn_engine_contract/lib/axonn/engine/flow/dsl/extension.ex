@@ -17,7 +17,11 @@ defmodule Axonn.Engine.Flow.Dsl.Extension do
                    type: :any,
                    doc: "`:model`, `{:tool, name}` or `{:action, resource, action}`."
                  ],
-                 pure: [type: :boolean, default: false, doc: "Runs in its chain's job, unrecorded until the chain ends."],
+                 pure: [
+                   type: :boolean,
+                   default: false,
+                   doc: "Runs in its chain's job, unrecorded until the chain ends."
+                 ],
                  compensate: [type: :atom, doc: "A module whose `compensate/2` undoes the step."],
                  attempts: [type: :pos_integer, default: 3],
                  next: [type: :atom, doc: "The step after this one, or `:complete`."]
@@ -57,7 +61,7 @@ defmodule Axonn.Engine.Flow.Dsl.Extension do
     schema: [
       name: [type: :atom, required: true],
       until: [type: :any, doc: "`{module, function}` called as `(state, context)`."],
-      for: [type: :any, doc: "`{:signal, name}` or `{:timer, ms}`."],
+      on: [type: :any, doc: "`{:signal, name}` or `{:timer, ms}`."],
       every: [type: :pos_integer, default: 60_000, doc: "Milliseconds between checks."],
       deadline: [type: :pos_integer, doc: "Milliseconds after the wait began."],
       on_deadline: [type: :atom, doc: "The step a run past the deadline continues at."],

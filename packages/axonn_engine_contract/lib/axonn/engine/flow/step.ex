@@ -29,7 +29,7 @@ defmodule Axonn.Engine.Flow.Step do
               :next,
               :over,
               :until,
-              :for,
+              :on,
               :deadline,
               :on_deadline,
               :when,

@@ -194,6 +194,15 @@ defmodule Axonn.Engine.Declaration do
       """
     )
 
+    cause(:cancelled_with_parent,
+      label: "Stopped with the run that started it",
+      description: """
+      A child flow run whose parent was cancelled, failed or stranded
+      (`agents/FR-468`). Only a child started with `parent: :cancel` is
+      stopped this way; a detached child runs on.
+      """
+    )
+
     cause(:rerouted,
       label: "Moved to a fully planned run",
       description: """
