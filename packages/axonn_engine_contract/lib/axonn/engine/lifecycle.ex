@@ -1,6 +1,6 @@
 defmodule Axonn.Engine.Lifecycle do
   @moduledoc """
-  What a product does when the engine pauses, resumes, ends or expires a run
+  What a product does when the engine pauses, resumes, ends, expires or forks a run
   (`agents/FR-392`), declared as its pipeline's `lifecycle module`. Every
   callback is optional, and an absent one does nothing.
 
@@ -38,7 +38,20 @@ defmodule Axonn.Engine.Lifecycle do
               opts :: keyword()
             ) :: term()
 
+  @doc """
+  Links the product's rows of `source_run_id` to `successor_run_id`, the run
+  a fork carries its question into, inside the fork's transaction
+  (`agents/FR-444`). The source's rows stay where they are.
+  """
+  @callback on_fork(
+              source_run_id :: String.t(),
+              successor_run_id :: String.t(),
+              opts :: keyword()
+            ) ::
+              :ok | {:error, term()}
+
   @optional_callbacks on_pause: 2,
+                      on_fork: 3,
                       on_resume: 3,
                       pausable: 3,
                       on_run_ended: 2,
