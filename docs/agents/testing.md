@@ -537,7 +537,16 @@ end
 - `outcome` is `:ok` (default), `:forbidden` or `{:invalid, field}`.
   `expect` matches a map as a subset and a list element by element.
 - `fakes [{Port, script}]` scripts a port's fake (`config :axonn,
-  Axonn.Examples, fakes:`) for that example only.
+  Axonn.Examples, fakes:`) for that example only. A companion that
+  scripts fakes runs `async: false`: each example resets every fake.
+- `{:given, name, field}` in a `given`'s attrs, `input`, `state` or
+  `expect` stands for that field of the row `name` (or of `:tenant`,
+  `:actor`) once built, so two rows share an environment.
+- Pin every attribute the subject reads. The seed generator fills an
+  unset one at random (`released_at`, `inserted_at`, `verified_at`).
+- A flow step's outcome is its return; a branch's or a wait's is the
+  arm. A wait's arms are its next step, its `on_deadline` step and
+  `:waiting`; `waited ms` sets how long it has waited.
 
 The build refuses a companion that misses a declared outcome or a
 required actor, naming each one. Each example is one test tagged
