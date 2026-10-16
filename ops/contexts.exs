@@ -328,6 +328,7 @@
       Axonn.Hosting.Probe,
       Axonn.Hosting.ProvenVersion,
       Axonn.Hosting.Provision,
+      Axonn.Hosting.Restore,
       Axonn.Hosting.Publish.MigrationClassifier,
       Axonn.Hosting.Publish.Prover,
       Axonn.Hosting.RefusalCollector,
