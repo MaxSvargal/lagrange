@@ -358,7 +358,7 @@ Browser errors and the frame origin:
   no parsers, no route that accepts a report (`studio/FR-152`). A preview's
   errors leave by `postMessage` to the Studio page that frames it, and Studio
   sends them over its own LiveView socket as `client_error`
-  (`AxonnWeb.Live.Studio.ErrorPane`). Never add an intake route to the frame
+  (`AxonnWeb.Shell.Live.ErrorPane`). Never add an intake route to the frame
   origin: agent-authored script runs there.
 - The reporters: `assets/js/inspector/frame.js` in a design's frame (`fault`,
   `console_error`); `priv/scaffold/inspector.js` in a materialized
