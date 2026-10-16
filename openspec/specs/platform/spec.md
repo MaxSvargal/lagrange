@@ -187,3 +187,20 @@ in `except`. An exception SHALL carry a reason; one without SHALL raise.
 #### Scenario: the configured domains leave nothing uncovered {#platform/FR-007/S2}
 - **WHEN** `uncovered/2` runs over the configured domains with the platform's exceptions
 - **THEN** it returns an empty list
+
+### Requirement: `platform/FR-026` — retention is declared on the resource
+
+A resource whose rows expire SHALL declare a `:prune` destroy action that
+removes rows older than its retention age and an AshOban scheduled action
+that runs it. The retention age SHALL be read from application config so
+an environment can change it. No Oban worker or cron entry outside the
+resource SHALL delete that resource's rows. A row younger than the
+retention age SHALL never be removed by a prune.
+
+#### Scenario: an expired row is pruned, a young one kept {#platform/FR-026/S1}
+- **WHEN** the scheduled prune runs with one effect run older than the retention age and one younger
+- **THEN** the older run is gone and the younger remains
+
+#### Scenario: no worker deletes outside the declaration {#platform/FR-026/S2}
+- **WHEN** the Oban cron configuration is read
+- **THEN** it holds no prune worker for a resource that declares `:prune`
