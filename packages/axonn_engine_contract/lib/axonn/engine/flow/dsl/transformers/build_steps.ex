@@ -69,7 +69,8 @@ defmodule Axonn.Engine.Flow.Dsl.Transformers.BuildSteps do
         | role: step.name,
           executor: executor(step),
           next: step.next || if(step.kind == :branch, do: nil, else: following[step.name]),
-          steps: for(child <- step.steps, do: %{child | role: child.name, executor: executor(child)})
+          steps:
+            for(child <- step.steps, do: %{child | role: child.name, executor: executor(child)})
       }
     end
   end
@@ -124,9 +125,7 @@ defmodule Axonn.Engine.Flow.Dsl.Transformers.BuildSteps do
     name = Transformer.get_option(dsl, [:identity], :pipeline_name)
 
     if name && Transformer.get_entities(dsl, [:routes]) == [] do
-      Transformer.add_entity(dsl, [:routes], %Route{name: name, start: first.name},
-        type: :append
-      )
+      Transformer.add_entity(dsl, [:routes], %Route{name: name, start: first.name}, type: :append)
     else
       dsl
     end

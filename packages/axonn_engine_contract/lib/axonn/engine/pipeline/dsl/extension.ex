@@ -27,14 +27,8 @@ defmodule Axonn.Engine.Pipeline.Dsl.Extension do
           type: :boolean,
           default: false,
           doc: "Whether another pipeline may declare the same name with the same words."
-        ],
-        workspace: [
-          type: {:in, [:writes, :reads]},
-          default: :reads,
-          doc: "`:writes` marks the role that edits the run's workspace."
-        ],
-        run_kind: [type: :atom, doc: "The kind of a run that reached a stage of this role."]
-      ] ++ @moved
+        ]
+      ] ++ Axonn.Engine.RoleOptions.schema(:role) ++ @moved
   }
 
   @retired_role %Spark.Dsl.Entity{

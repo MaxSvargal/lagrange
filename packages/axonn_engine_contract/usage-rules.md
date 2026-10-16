@@ -22,8 +22,9 @@ platform's (`apps/axonn`), not this package.
   naming it. Fix the declaration; never silence the verifier.
 - Every artifact type has one author: one stage's role or one gate.
   Other stages `consumes` it or `proposes` a revision.
-- A model option (`subjects`, `grants`, `prompt_sections`, ...) is declared
-  in the `model` section's `role_options`, never on the role.
+- A model option (`subjects`, `grants`, `sections`, ...) is declared in the
+  `model` section's `role_options` under its concern (`tools:`,
+  `escalation:`, `prompt:`, `watch:`), never flat and never on the role.
 - Hook modules must not read the pipeline at compile time: the verifiers
   load them.
 - Never delete a role, stage or artifact type that runs have recorded:

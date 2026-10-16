@@ -11,10 +11,12 @@ defmodule Axonn.Engine.Pipeline.Dsl.Role do
               :__spark_metadata__,
               description: "",
               retired?: false,
-              shared?: false,
-              workspace: :reads,
-              run_kind: nil
-            ] ++ Enum.map(Axonn.Engine.Flow.Step.model_options(), &{&1, nil})
+              shared?: false
+            ] ++
+              for(
+                option <- Axonn.Engine.RoleOptions.of(:role),
+                do: {option.name, option.default}
+              ) ++ Enum.map(Axonn.Engine.Flow.Step.model_options(), &{&1, nil})
 
   @type t :: %__MODULE__{}
 end

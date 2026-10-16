@@ -74,7 +74,11 @@ defmodule Axonn.Engine.Flow.Observability.Verifier do
 
       [message | _] ->
         {:error,
-         Spark.Error.DslError.exception(module: module, path: [:observability, :slo], message: message)}
+         Spark.Error.DslError.exception(
+           module: module,
+           path: [:observability, :slo],
+           message: message
+         )}
     end
   end
 

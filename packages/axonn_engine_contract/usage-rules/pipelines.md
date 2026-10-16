@@ -120,4 +120,15 @@ end
   `axonn_engine_contract:seams`). `lifecycle` also takes `restore`,
   `invariants` and `survivors`; `profile` takes
   `layer name, scope: :run | :project | :tenant, after: layer`.
-- `model`: `role_options(role, subjects:, grants:, prompt_sections:, ...)`.
+- `model`: `role_options(role, tools: [...], escalation: [...], prompt:
+  [...], watch: [...])`, each option under its concern: `tools: [subjects:,
+  grants:]`, `escalation: [measured_by:, judges:, escalates_to:]`, `prompt:
+  [sections:, draft_keys:, continues_plan:]`, `watch: [suggests_profile:,
+  droughts:]`. A flat option, or one under the wrong concern, fails the
+  build naming its concern. `Axonn.Engine.RoleOptions.all/0` lists every
+  option with its concern, default,
+  meaning and the engine function that reads it; `mix engine.explain
+  <pipeline>` prints a pipeline's roles with the readers of what they
+  declare. The list's length is capped by
+  `ops/baselines/role_options.ceiling`: fold a new option into an existing
+  concern's before raising it.

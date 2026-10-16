@@ -5,18 +5,7 @@ defmodule Axonn.Engine.Flow.Step do
   `{:error, reason}`; `compensate/2` receives the step's recorded result.
   """
 
-  @model_options [
-    :subjects,
-    :grants,
-    :measured_by,
-    :judges,
-    :escalates_to,
-    :draft_keys,
-    :continues_plan,
-    :prompt_sections,
-    :suggests_profile,
-    :droughts
-  ]
+  @model_options for option <- Axonn.Engine.RoleOptions.model(), do: option.name
 
   defstruct [
               :name,

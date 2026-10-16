@@ -29,19 +29,23 @@ defmodule Axonn.Engine.Flow.Dsl.Extension do
                  next: [type: :atom, doc: "The step after this one, or `:complete`."],
                  requires: [
                    type: :any,
-                   doc: "`{module, function}` or a remote capture, called as `(state, context)` before the body."
+                   doc:
+                     "`{module, function}` or a remote capture, called as `(state, context)` before the body."
                  ],
                  ensures: [
                    type: :any,
-                   doc: "`{module, function}` or a remote capture, called as `(result, state)` after `{:ok, map}`."
+                   doc:
+                     "`{module, function}` or a remote capture, called as `(result, state)` after `{:ok, map}`."
                  ],
                  invariant: [
                    type: :any,
-                   doc: "`{module, function}` or a remote capture, called as `(state, context)` once the result is in the state."
+                   doc:
+                     "`{module, function}` or a remote capture, called as `(state, context)` once the result is in the state."
                  ],
                  outcomes: [
                    type: {:list, :any},
-                   doc: "The step's paths, drawn from `:ok`, `{:retry, reason}` and `{:error, reason}`."
+                   doc:
+                     "The step's paths, drawn from `:ok`, `{:retry, reason}` and `{:error, reason}`."
                  ],
                  untested: [type: :string, doc: "Why the step has no examples."]
                ] ++ @model_schema

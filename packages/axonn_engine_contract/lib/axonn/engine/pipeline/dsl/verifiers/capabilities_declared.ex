@@ -1,18 +1,20 @@
 defmodule Axonn.Engine.Pipeline.Dsl.Verifiers.CapabilitiesDeclared do
   @moduledoc """
-  A role's `escalates_to` names a declared stage and its `prompt_sections`
+  A role's `escalates_to` names a declared stage and its prompt `sections`
   are sections the engine renders (`agents/FR-428`); a model option is
-  declared in `model`'s `role_options`, never on the role (`agents/FR-461`).
+  declared in `model`'s `role_options`, never on the role (`agents/FR-461`),
+  and under its concern (`agents/FR-472`).
   Whether a stage's `ladder` is configured is the engine's to check, against
   its own configuration.
   """
   use Spark.Dsl.Verifier
 
-  alias Axonn.Engine.Executors.Model.RoleOptions
-  alias Axonn.Engine.Flow.Step
+  alias Axonn.Engine.Executors.Model.Info, as: Model
+  alias Axonn.Engine.Executors.Model.RoleOptions, as: Declared
   alias Axonn.Engine.Pipeline.Dsl.Role
   alias Axonn.Engine.Pipeline.Dsl.StageEntity
   alias Axonn.Engine.Pipeline.Dsl.Verifiers.Support
+  alias Axonn.Engine.RoleOptions
   alias Spark.Dsl.Verifier
 
   @prompt_sections [:project_items]
@@ -29,22 +31,37 @@ defmodule Axonn.Engine.Pipeline.Dsl.Verifiers.CapabilitiesDeclared do
   def errors(dsl, _mode) do
     stages = for %StageEntity{} = stage <- Verifier.get_entities(dsl, [:pipeline]), do: stage
     roles = for %Role{retired?: false} = role <- Verifier.get_entities(dsl, [:roles]), do: role
-    options = for %RoleOptions{} = options <- Verifier.get_entities(dsl, [:model]), do: options
+    options = for %Declared{} = options <- Verifier.get_entities(dsl, [:model]), do: options
     steps = MapSet.new(stages, &{&1.role, &1.pass})
     staged = MapSet.new(stages, & &1.role)
 
     moved =
-      for role <- roles, option <- Step.model_options(), Map.get(role, option) != nil do
+      for role <- roles, option <- RoleOptions.model(), Map.get(role, option.name) != nil do
         Support.error(
           dsl,
           [:roles, :role, role.name],
-          "role #{inspect(role.name)}: #{option} is an option of the model executor; " <>
-            "declare it in `model do role_options #{inspect(role.name)}, #{option}: ... end`"
+          "role #{inspect(role.name)}: #{option.name} is an option of the model executor; " <>
+            "declare it in `model do role_options #{inspect(role.name)}, " <>
+            "#{option.concern}: [#{RoleOptions.key(option)}: ...] end`"
+        )
+      end
+
+    flat =
+      for options <- options,
+          option <- RoleOptions.model(),
+          Map.get(options, option.name) != nil do
+        Support.error(
+          dsl,
+          [:model, :role_options, options.role],
+          "role #{inspect(options.role)}: put `#{RoleOptions.key(option)}` under " <>
+            "`#{option.concern}:`, as `role_options #{inspect(options.role)}, " <>
+            "#{option.concern}: [#{RoleOptions.key(option)}: ...]`"
         )
       end
 
     declared =
-      for options <- options, message <- refusals(options, staged, steps) do
+      for options <- options,
+          message <- refusals(Map.new(Model.flatten(options)), staged, steps) do
         Support.error(
           dsl,
           [:model, :role_options, options.role],
@@ -52,7 +69,7 @@ defmodule Axonn.Engine.Pipeline.Dsl.Verifiers.CapabilitiesDeclared do
         )
       end
 
-    moved ++ declared
+    moved ++ flat ++ declared
   end
 
   defp refusals(options, staged, steps) do
@@ -81,7 +98,7 @@ defmodule Axonn.Engine.Pipeline.Dsl.Verifiers.CapabilitiesDeclared do
 
   defp sections(names) do
     for name <- names, name not in @prompt_sections do
-      "prompt_sections names #{inspect(name)}; the engine renders #{inspect(@prompt_sections)}"
+      "prompt sections names #{inspect(name)}; the engine renders #{inspect(@prompt_sections)}"
     end
   end
 end
