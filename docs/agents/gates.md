@@ -44,6 +44,7 @@ declares no fix, and `mix gates.check --write` regenerates it.
 | `canvas_editor` | the editor engine's own node tests | diff |  | edit the failing test printed above, under packages/canvas-editor/ |
 | `lint.examples` | a changed action has a companion or an untested reason (`verification/FR-009`) | diff | `compile` | edit the action printed above: add its `*_examples_test.exs` companion or an `untested` reason |
 | `lint.tautology` | no ensures or expect runs the action it checks (`verification/FR-006`) | diff | `compile` | edit each file:line printed above: compute the expected value without the action |
+| `domain_graph` | no context edge grows past ops/baselines/domain_graph.tsv (`verification/FR-043`) | diff | `compile` | edit the edge printed above: call the context's export instead; a deliberate raise is `mix run --no-start ops/scripts/domain_graph.exs --write-baseline --allow-raise` with the reason in the commit |
 | `effects.check` | no external call or after-commit enqueue from a resource change (`platform/FR-023`) | whole | `compile` | edit each file:line printed above: declare the call in the resource's `effects` section; drop each stale line from ops/baselines/effects_check.tsv |
 | `lint.max_runs` | a `max_runs:` literal states its reason (`verification/FR-019`) | diff | `compile` | edit each file:line printed above: drop the literal or state its reason in a comment |
 | `openspec.ash.sync` | derived spec zones match the resources | whole | `compile` | run `mix openspec.ash.sync`; `mix fix` runs it |
@@ -66,6 +67,7 @@ declares no fix, and `mix gates.check --write` regenerates it.
 | `canvas_editor` | the editor engine's own node tests | whole |  | edit the failing test printed above, under packages/canvas-editor/ |
 | `lint.examples` | a changed action has a companion or an untested reason (`verification/FR-009`) | whole | `compile` | edit the action printed above: add its `*_examples_test.exs` companion or an `untested` reason |
 | `lint.tautology` | no ensures or expect runs the action it checks (`verification/FR-006`) | whole | `compile` | edit each file:line printed above: compute the expected value without the action |
+| `domain_graph` | no context edge grows past ops/baselines/domain_graph.tsv (`verification/FR-043`) | whole | `compile` | edit the edge printed above: call the context's export instead; a deliberate raise is `mix run --no-start ops/scripts/domain_graph.exs --write-baseline --allow-raise` with the reason in the commit |
 | `effects.check` | no external call or after-commit enqueue from a resource change (`platform/FR-023`) | whole | `compile` | edit each file:line printed above: declare the call in the resource's `effects` section; drop each stale line from ops/baselines/effects_check.tsv |
 | `lint.max_runs` | a `max_runs:` literal states its reason (`verification/FR-019`) | whole | `compile` | edit each file:line printed above: drop the literal or state its reason in a comment |
 | `openspec.ash.sync` | derived spec zones match the resources | whole | `compile` | run `mix openspec.ash.sync` |
@@ -94,6 +96,9 @@ declares no fix, and `mix gates.check --write` regenerates it.
 | debugging doc | edit docs/agents/debugging.md where it no longer matches the code printed above |
 | gates.check | run `mix gates.check --write` |
 | docs.rules | edit each rule printed above: end it with `(check: <gate step or tracked path>)` or `(unenforced)` |
+| ratchet raises explained | edit each raise printed above: a `Ratchet-Raise: <file> <path> -- <reason>` trailer on a branch commit |
+| ratchet raise counts | edit the ceiling or baseline printed above: shrink it back before raising it again |
+| bookkeeping.attributes | edit `.gitattributes`: give each file printed above the `merge=bookkeeping` attribute |
 <!-- gates:end -->
 
 - **`precommit` checks the product, on every commit.** Each step is cheap on
