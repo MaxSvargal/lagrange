@@ -1,7 +1,7 @@
 # Domain Docs
 
 How the engineering skills should consume this repo's domain documentation. The
-documentation already exists, under `openspec/`. Do not build a second copy of it.
+documentation already exists, under `openspec/`. Do not build a second copy of it. (unenforced)
 
 ## Before exploring, read these — in this order
 
@@ -11,11 +11,11 @@ documentation already exists, under `openspec/`. Do not build a second copy of i
    into every artifact prompt, so it carries the rules an agent must not miss: the
    read-only set, blast radius to autonomy, the capability list, the ID namespaces.
    `docs/agents/conventions.md` elaborates the rest: stack, layout, naming and ID
-   detail in full, Elixir conventions, gate tiers.
+   detail in full, Elixir conventions, gate tiers. (unenforced)
 3. **The Ash resources themselves**, under `apps/axonn/lib/axonn/<Domain>/`. **The DSL is
    the specification.** Attributes, types, constraints, identities, relationships, actions,
    policies, multitenancy and state machines are declared, never described. Read the
-   declaration before you read prose about it.
+   declaration before you read prose about it. (unenforced)
 4. **`openspec/specs/<capability>/`** — the source of truth for current behavior, carrying
    only the residue the DSL cannot express: cross-resource invariants, timing and
    propagation, quota semantics, sandbox lifecycle, generation pipeline behavior.
@@ -52,7 +52,7 @@ need has no home in the table, that is the finding — say so rather than invent
 Requirement and scenario IDs are namespaced and **permanent**. `008-FR-013a` keeps its
 prefix wherever it lands. Never renumber. Two namespaces exist and picking the wrong one
 falsifies the record: `NNN-FR-xxx` means a Spec Kit spec stated it; `<capability>/FR-xxx`
-means it was first stated in the capability spec.
+means it was first stated in the capability spec. (unenforced)
 
 ## Restating a declared fact is a defect
 
@@ -68,4 +68,4 @@ If your output contradicts an ADR, surface it explicitly rather than silently ov
 
 If your output contradicts `openspec/principles.md`, do not proceed. The principles are
 binding, and a change that needs one relaxed is a change to that document — raised as such,
-by a human.
+by a human. (unenforced)

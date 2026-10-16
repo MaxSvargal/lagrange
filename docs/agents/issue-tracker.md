@@ -31,12 +31,12 @@ Change ids are kebab-case and verb-led (`add-custom-domains`, not `domains` or `
   when anything is unclear — it is the cheapest place ambiguity gets resolved.
 - **Implement**: the `openspec-apply-change` skill. One task per iteration; finish it and stop.
 - **Archive**: the `openspec-archive-change` skill. Archiving is the commit point of the spec
-  and **a human act** — never archive a change whose verify has not passed.
+  and **a human act** — never archive a change whose verify has not passed. (unenforced)
 - **Open a decision**: `openspec/questions/<NNN>-<slug>.md` from `openspec/templates/question.md`.
-  The frontmatter's `change:` field carries the association (or `backlog`); the path never does.
+  The frontmatter's `change:` field carries the association (or `backlog`); the path never does. (unenforced)
 - **Raise a spec fault mid-implementation**: an SCR under `openspec/changes/<id>/scr/` from
   `openspec/templates/scr.md`, then **stop**. Do not amend the contract to match what you
-  built — that is self-grading.
+  built — that is self-grading. (unenforced)
 
 ## When a skill says "publish to the issue tracker"
 
@@ -63,7 +63,7 @@ Skills in this repo write files. These are not yours to write:
   silently. Change the Ash resource and re-sync.
 
 Never weaken a check to pass it: no deleted tests, no loosened assertions, no widened
-policies, no regenerated snapshots, no `--no-verify`.
+policies, no regenerated snapshots, no `--no-verify`. (unenforced)
 
 ## Pull requests
 

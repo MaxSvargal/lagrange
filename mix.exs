@@ -20,6 +20,9 @@ defmodule Axonn.Umbrella.MixProject do
       preferred_envs: [
         precommit: :test,
         prepush: :test,
+        "gates.check": :test,
+        "docs.rules": :test,
+        fix: :test,
         "test.lanes": :test,
         "test.affected": :test,
         "test.contracts": :test,
@@ -104,76 +107,16 @@ defmodule Axonn.Umbrella.MixProject do
       # Installs the git hooks, fetches the root's own deps (`usage_rules`, `foundry`),
       # which no app's `deps.get` reaches, then runs `mix setup` in each app.
       setup: [&install_git_hooks/1, "deps.get", "cmd mix setup"],
-      # The product, on every commit: docs/agents/gates.md.
-      precommit: [
-        # Check forms only: `format` and `deps.unlock --unused` mutate and exit 0.
-        "compile --warnings-as-errors",
-        "deps.unlock --check-unused",
-        # `scoped/2`: on the changed files, or skipped when the diff cannot affect it.
-        &scoped(&1, "format"),
-        # An index read; an append to docs/legacy/ is invisible once folded into later commits.
-        &check_frozen_corpus/1,
-        # Built bundles against their sources; runs no build, so it can fail.
-        &scoped(&1, "assets.stale"),
-        # The vendored Tailwind browser build matches `config :tailwind`.
-        &scoped(&1, "vendor_tailwind"),
-        # Spectrum 2 token rules; runs its own recogniser self-test first.
-        &scoped(&1, "design.lint"),
-        # Comments state what is true now; history lives in git and archives.
-        &scoped(&1, "lint.comments"),
-        # A base-template comment states a rule for the generated app, never the platform.
-        &scoped(&1, "lint.template_comments"),
-        # studio/FR-189: a reworded msgid must be re-extracted.
-        &scoped(&1, "gettext"),
-        # The editor engine's own `node --test` suite.
-        &scoped(&1, "canvas_editor"),
-        # verification/FR-009: a changed action has a companion or an untested reason.
-        &scoped(&1, "lint.examples"),
-        # verification/FR-006: no ensures or expect runs the action it checks.
-        &scoped(&1, "lint.tautology"),
-        # platform/FR-023: no external call or after-commit enqueue from a resource change.
-        "effects.check",
-        # verification/FR-019: a `max_runs:` literal states its reason.
-        &scoped(&1, "lint.max_runs"),
-        # Derived-zone drift; the next sync would overwrite a hand edit without trace.
-        "openspec.ash.sync --check"
-      ],
-      # What `.githooks/pre-push` runs for trunk: precommit's cheap half, process, suites.
-      prepush: [
-        # verification/FR-010: the examples formatter fails a duplicate test key here.
-        &prepush_env/1,
-        "compile --warnings-as-errors",
-        # Each kernel package compiles outside the umbrella (`agents/FR-440`, `platform/FR-004`).
-        &packages_compile_alone/1,
-        "deps.unlock --check-unused",
-        "format --check-formatted",
-        &check_frozen_corpus/1,
-        # precommit's diff-scoped steps, over the whole tree.
-        "axonn_web.assets.stale",
-        "design.vendor_tailwind --check",
-        "design.lint",
-        "lint.comments",
-        "lint.template_comments",
-        &check_gettext_extracted/1,
-        &canvas_editor_tests/1,
-        "lint.examples",
-        "lint.tautology",
-        "effects.check",
-        "lint.max_runs",
-        "openspec.ash.sync --check",
-        # Every OpenSpec and docs process check, over one read of openspec/.
-        "openspec.check",
-        # The template lock every generated application starts from, against OSV.
-        "sandbox.prewarm_audit",
-        # Medium confidence or above; reviewed false positives live in .sobelow-skips.
-        "cmd --app axonn mix sobelow --skip --exit medium",
-        # The test files with no recorded pass, in the lanes below (`testing/FR-003`).
-        &test_affected/1,
-        # The graders of every open change; promotion at archive is unchanged.
-        &test_contracts/1,
-        # The tiers no default run includes, with their real dependencies.
-        &test_tiers/1
-      ],
+      # The product on every commit, and on trunk push the product, process and
+      # suites: the steps and their fixes are `Ops.Gates`, the table docs/agents/gates.md.
+      precommit: [&gates(&1, "precommit")],
+      prepush: [&gates(&1, "prepush")],
+      # The gate table in docs/agents/gates.md against `Ops.Gates`; `--write` regenerates it.
+      "gates.check": [&gates_check/1],
+      # Each rule in CLAUDE.md and docs/agents cites its check or counts as unenforced.
+      "docs.rules": [&docs_rules/1],
+      # Runs precommit, then the mechanical fix of each failed step; never raises a ceiling.
+      fix: [&gates_fix/1],
       # Every suite in lanes at once, the first three in partitions: apps/axonn less
       # :machine_global, :machine_global, apps/axonn_web with the browser tier required and
       # :a11y and :soak on, then every other app and package with a test suite.
@@ -676,87 +619,18 @@ defmodule Axonn.Umbrella.MixProject do
     excerpt |> Enum.join() |> String.replace_invalid()
   end
 
-  # `precommit`'s diff-scoped steps (`Axonn.DiffScope`); an unreadable diff runs a step whole.
-  defp scoped(_args, step) do
-    plan =
-      case Axonn.ChangedFiles.list("HEAD") do
-        {:ok, paths} -> Axonn.DiffScope.plan(step, paths)
-        {:error, _} -> {:run, []}
-      end
+  defp gates(_args, gate), do: apply(load_gates(), :main, [[gate]])
+  defp gates_check(args), do: apply(load_gates(), :check_main, [args])
+  defp gates_fix(args), do: apply(load_gates(), :fix, [args])
 
-    case plan do
-      :skip -> Mix.shell().info("#{step}: skipped, the diff touches nothing it reads")
-      {:run, argv} -> run_scoped(step, argv)
-    end
+  defp docs_rules(args) do
+    if !Code.ensure_loaded?(Ops.DocRules), do: Code.require_file("ops/lib/doc_rules.ex", __DIR__)
+    apply(Ops.DocRules, :main, [args])
   end
 
-  defp run_scoped("gettext", _argv), do: check_gettext_extracted([])
-  defp run_scoped("format", argv), do: Mix.Task.run("format", ["--check-formatted" | argv])
-  defp run_scoped("assets.stale", _argv), do: Mix.Task.run("axonn_web.assets.stale", [])
-
-  defp run_scoped("vendor_tailwind", _argv),
-    do: Mix.Task.run("design.vendor_tailwind", ["--check"])
-
-  defp run_scoped("canvas_editor", _argv), do: canvas_editor_tests([])
-  defp run_scoped(task, argv), do: Mix.Task.run(task, argv)
-
-  defp prepush_env(_args), do: System.put_env("AXONN_PREPUSH", "1")
-
-  defp canvas_editor_tests(_args) do
-    package = Path.expand("packages/canvas-editor", __DIR__)
-    tests = Path.wildcard(Path.join(package, "test/*.test.js"))
-
-    case System.cmd("node", ["--test" | tests], cd: package, stderr_to_stdout: true) do
-      {_output, 0} -> Mix.shell().info("canvas_editor: #{length(tests)} test files green")
-      {output, _status} -> Mix.raise("canvas_editor: node --test failed\n" <> output)
-    end
-  end
-
-  defp packages_compile_alone(_args) do
-    env = [{"MIX_ENV", "test"}, {"MIX_DEPS_PATH", Path.expand("deps", __DIR__)}]
-
-    for package <- ["axonn_engine_contract", "axonn_resource"] do
-      case System.cmd("mix", ["compile", "--warnings-as-errors"],
-             cd: Path.expand("packages/" <> package, __DIR__),
-             env: env,
-             stderr_to_stdout: true
-           ) do
-        {_output, 0} -> Mix.shell().info("#{package}: compiles alone")
-        {output, _status} -> Mix.raise("#{package}: compile failed\n" <> output)
-      end
-    end
-  end
-
-  # In the app: from the umbrella root, `priv/gettext` resolves against the root.
-  defp check_gettext_extracted(_args) do
-    case System.cmd("mix", ["gettext.extract", "--check-up-to-date"],
-           cd: "apps/axonn_web",
-           stderr_to_stdout: true
-         ) do
-      {_, 0} ->
-        :ok
-
-      {output, _} ->
-        Mix.raise("""
-        #{output}
-        Run `mix gettext.extract --merge` in apps/axonn_web, then translate
-        the new msgids in priv/gettext/ru/LC_MESSAGES.
-        """)
-    end
-  end
-
-  defp check_frozen_corpus(_args) do
-    script = "ops/scripts/check-frozen-corpus.sh"
-
-    if File.exists?(script) do
-      case System.cmd(Path.expand(script), [], stderr_to_stdout: true) do
-        {_, 0} -> :ok
-        {output, _} -> Mix.raise(output)
-      end
-    else
-      # A source tarball has no script: a missing gate, as in `install_git_hooks/1`.
-      Mix.shell().info([:yellow, "#{script} not found; frozen corpus check skipped"])
-    end
+  defp load_gates do
+    if !Code.ensure_loaded?(Ops.Gates), do: Code.require_file("ops/lib/gates.ex", __DIR__)
+    Ops.Gates
   end
 
   defp usage_rules do

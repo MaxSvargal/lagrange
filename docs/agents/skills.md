@@ -17,7 +17,7 @@ the execution path is a control.**
 Every plugin skill is a prompt-layer implementation of one stage. This repo's
 system is the control layer. So: a skill may fill a stage, and it never owns a
 stage boundary. When a skill and a gate say the same thing, the gate is the
-source and the skill's paragraph is redundant text.
+source and the skill's paragraph is redundant text. (unenforced)
 
 | Stage | A skill may fill it | The boundary is owned by |
 |:---|:---|:---|
@@ -50,7 +50,7 @@ source and the skill's paragraph is redundant text.
 | The spec itself is at fault, found mid-build | not a skill — `openspec/templates/scr.md` | Name the fault layer and stop. Amending the contract to match what you built is self-grading. |
 
 `pstack:principle-never-block-on-the-human` is right for reversible work and
-wrong at `blast_radius: critical`. The stoppers table above is the tiebreak.
+wrong at `blast_radius: critical`. The stoppers table above is the tiebreak. (unenforced)
 
 ### Building
 
@@ -101,10 +101,10 @@ dispatching, ask: does this agent run *at the same time* as another?
 - Work that must run in order on shared files (one change's task groups,
   anything editing `app.css` or the kit) goes to ONE implementer, first
   group to last, with one commit per group so review stays granular.
-  Never one agent per `tasks.md` group.
+  Never one agent per `tasks.md` group. (unenforced)
 - Spawn a separate agent only for real parallelism (disjoint files, or
   its own worktree, e.g. graders that must be red on HEAD), or when
-  independence is the point (the verifier is not the author).
+  independence is the point (the verifier is not the author). (unenforced)
 - If the next piece of work only starts after the current agent finishes,
   extend that agent's scope instead of starting a new one.
 - At most two agents at once, the limit `openspec/config.yaml` gives
@@ -192,7 +192,7 @@ Grading table above.
 Each topic lives in one file; everywhere else links. A duplicated paragraph disagrees
 with itself within two releases. Two evidence bases exist deliberately —
 `ai-delivery-management/references/evidence-base.md` carries delivery claims (METR,
-DORA, GitClear, Veracode) and must not grow loop-engineering claims back into itself.
+DORA, GitClear, Veracode) and must not grow loop-engineering claims back into itself. (unenforced)
 
 Review is tied to events, not the calendar, because nobody does calendar review:
 
@@ -209,5 +209,5 @@ write-protection — are most of the value and have not moved. If you are rewrit
 every release, the principles are wrong, not stale.
 
 **Known debt:** the skills have no evals. Descriptions were written and validated, never
-tested for correct triggering. Every table in this file is reasoning, not measurement.
+tested for correct triggering. Every table in this file is reasoning, not measurement. (unenforced)
 

@@ -52,7 +52,7 @@ duplicate work.
 
 Report it; do not fold a fix for it into the change you are running. `tasks.md`
 for `studio-chat-and-canvas-fidelity` said so in writing, in the task that
-uncovered the failures:
+uncovered the failures: (unenforced)
 
 > Run `mix test --exclude integration_docker` in `apps/axonn_web` and in
 > `apps/axonn`, and **report any failure that predates this change rather than
