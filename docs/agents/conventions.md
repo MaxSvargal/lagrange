@@ -386,6 +386,26 @@ Components in the admin app (`apps/axonn_admin`):
 The tiers and why each gate step sits where it does: [`gates.md`](gates.md).
 The steps themselves are the aliases in `mix.exs`.
 
+### Ceilings
+
+A `*.ceiling` or `ops/baselines/*.tsv` row is a measured number that may
+fall freely and rises only with a reason (`verification/FR-041` to
+`FR-043`).
+
+- A studio file under every cap in the header of
+  `apps/axonn_web/studio-surface.ceiling` needs no row. Split a file over
+  a cap before adding its row.
+- When a number falls, lower the row: `mix design.lint --write` for the
+  studio ceiling, `mix run --no-start ops/scripts/domain_graph.exs
+  --write-baseline` for the domain graph. Neither raises a row.
+- When a number must rise, add a commit trailer `Ratchet-Raise: <path>
+  <row> -- <reason>` (the path alone covers every row of a regenerated
+  file), or annotate the row with `# change: <id>` naming the change that
+  raises it. `commit-msg` and `openspec.check` refuse an unexplained raise,
+  and the message names the row and the trailer to add.
+- `ops/baselines/ratchet_raises.tsv` holds the 30-day raise count per file;
+  `openspec.check` fails a file over its row.
+
 ## Testing
 
 Moved to [`testing.md`](testing.md), "What makes a test evidence": Principle IX,

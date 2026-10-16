@@ -37,6 +37,18 @@ violation, not a routine regeneration.
 - **Only a Claude Code session's commit runs `precommit`.** The `elixir`
   plugin's hook runs it; `.githooks/` has only `commit-msg` and `pre-push`. A
   commit made outside a session is first checked at the push to `main`.
+- **Ratchets only fall without a written reason** (`verification/FR-041`
+  to `FR-043`). `design.lint` holds a studio file under the header caps of
+  `studio-surface.ceiling` with no row; a row is for a file over a cap, and
+  `mix design.lint --write` lowers rows and deletes needless ones. The
+  `domain_graph` precommit step, scoped to `lib/` diffs, fails an edge
+  new or above `ops/baselines/domain_graph.tsv` and passes one that fell,
+  naming `--write-baseline`. `commit-msg` refuses a staged ceiling or
+  baseline row that rises without a `Ratchet-Raise: <path> <row> --
+  <reason>` trailer or a `# change: <id>` annotation on the row.
+  `openspec.check` repeats that check over the branch, for commits made
+  with `--no-verify`, and holds the 30-day raise count per file under
+  `ops/baselines/ratchet_raises.tsv`.
 - **Every step is a check, never a mutation.** `mix format` and `mix
   deps.unlock --unused` rewrite the tree and exit 0, so as gate steps they
   cannot fail. CI throws the working tree away, so with those forms it
