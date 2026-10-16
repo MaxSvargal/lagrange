@@ -1,0 +1,121 @@
+defmodule Ops.ReferenceLayers do
+  @moduledoc """
+  References between resources and between tables point to the same or a
+  lower layer of `ops/contexts.exs` (`platform/FR-032`, `platform/FR-033`).
+
+  Not compiled into any application: `ops/scripts/reference_layers.exs` and
+  the `axonn` suite load it with `Code.require_file/2`.
+  """
+
+  @declaration Path.expand("../contexts.exs", __DIR__)
+
+  @layers @declaration
+          |> Code.eval_file()
+          |> elem(0)
+          |> Map.new(fn {name, entry} -> {name, entry[:layer]} end)
+
+  @rank %{l1: 1, l2: 2, l3: 3}
+
+  @type layer :: :l1 | :l2 | :l3
+  @type edge :: {term(), atom() | String.t(), term()}
+
+  @doc "The layer of the context named by a module's second segment, or `nil`."
+  @spec module_layer(module()) :: layer() | nil
+  def module_layer(module) when is_atom(module) do
+    case inspect(module) |> String.split(".") do
+      ["Axonn", context | _] -> Map.get(@layers, context)
+      _ -> nil
+    end
+  end
+
+  @doc "One reference per relationship of each resource of `domains`, and one per `many_to_many`'s `through`."
+  @spec relationships([module()]) :: [edge()]
+  def relationships(domains) do
+    for domain <- domains,
+        resource <- Ash.Domain.Info.resources(domain),
+        relationship <- Ash.Resource.Info.relationships(resource),
+        destination <- destinations(relationship) do
+      {resource, relationship.name, destination}
+    end
+  end
+
+  defp destinations(%{type: :many_to_many, destination: destination, through: through}),
+    do: [destination, through]
+
+  defp destinations(%{destination: destination}), do: [destination]
+
+  @doc "A function answering a table's layer: its resource's, or `:l1` for a table no resource owns."
+  @spec table_layer([module()]) :: (String.t() -> layer() | nil)
+  def table_layer(domains) do
+    owners =
+      for domain <- domains,
+          resource <- Ash.Domain.Info.resources(domain),
+          Ash.DataLayer.data_layer(resource) == AshPostgres.DataLayer,
+          table = AshPostgres.DataLayer.Info.table(resource),
+          is_binary(table),
+          reduce: %{} do
+        acc -> Map.update(acc, table, [resource], &[resource | &1])
+      end
+
+    layers = Map.new(owners, fn {table, resources} -> {table, owner_layer(resources)} end)
+
+    fn table -> Map.get(layers, table, :l1) end
+  end
+
+  defp owner_layer(resources) do
+    resources
+    |> Enum.map(&module_layer/1)
+    |> Enum.max_by(&Map.get(@rank, &1, 0))
+  end
+
+  @doc "One `{table, constraint, referenced_table}` per foreign key in the repo's `public` schema."
+  @spec foreign_keys(module()) :: [edge()]
+  def foreign_keys(repo) do
+    %{rows: rows} =
+      repo.query!("""
+      SELECT source.relname, foreign_key.conname, target.relname
+      FROM pg_constraint foreign_key
+      JOIN pg_namespace namespace ON namespace.oid = foreign_key.connamespace
+      JOIN pg_class source ON source.oid = foreign_key.conrelid
+      JOIN pg_class target ON target.oid = foreign_key.confrelid
+      WHERE foreign_key.contype = 'f' AND namespace.nspname = 'public'
+      ORDER BY 1, 2
+      """)
+
+    Enum.map(rows, fn [table, constraint, referenced] -> {table, constraint, referenced} end)
+  end
+
+  @doc """
+  The references whose destination's layer ranks above their source's.
+  Raises `ArgumentError` naming a source or destination `layer_of` answers
+  `nil` for.
+  """
+  @spec reverse([edge()], (term() -> layer() | nil)) :: [edge()]
+  def reverse(references, layer_of) do
+    Enum.filter(references, fn {source, _name, destination} ->
+      rank!(source, layer_of) < rank!(destination, layer_of)
+    end)
+  end
+
+  @doc "One line per reference: `source.name -> destination`."
+  @spec format([edge()]) :: String.t()
+  def format(references) do
+    Enum.map_join(references, "\n", fn {source, name, destination} ->
+      "  #{label(source)}.#{name} -> #{label(destination)}"
+    end)
+  end
+
+  defp label(node) when is_atom(node), do: inspect(node)
+  defp label(node), do: to_string(node)
+
+  defp rank!(node, layer_of) do
+    case Map.fetch(@rank, layer_of.(node)) do
+      {:ok, rank} ->
+        rank
+
+      :error ->
+        raise ArgumentError,
+              "#{label(node)} has no layer: declare its context in ops/contexts.exs"
+    end
+  end
+end

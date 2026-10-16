@@ -219,6 +219,17 @@ defmodule Ops.Gates do
            "the edge printed above: call the context's export instead; a deliberate raise is `mix run --no-start ops/scripts/domain_graph.exs --write-baseline --allow-raise` with the reason in the commit"}
       ),
       step(
+        "reference_layers",
+        "no relationship points to a higher layer (`platform/FR-032`)",
+        command: "run --no-start ops/scripts/reference_layers.exs --check",
+        scope: "reference_layers",
+        run: fn _argv ->
+          Mix.Task.rerun("run", ["--no-start", "ops/scripts/reference_layers.exs", "--check"])
+        end,
+        needs: [@compile_step],
+        fix: {:edit, "the relationship printed above: invert it, or hold the id as data"}
+      ),
+      step(
         "effects.check",
         "no external call or after-commit enqueue from a resource change (`platform/FR-023`)",
         run: task("effects.check"),
