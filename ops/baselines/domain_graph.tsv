@@ -24,8 +24,10 @@ Application	Storage	3
 Application	Studio	2
 Application	Tracing	1
 Assets	Storage	5
-Axonn	Accounts	1
+Axonn	Accounts	3
+Axonn	Billing	2
 Axonn	Operators	1
+Axonn	Product	1
 Axonn	Repo	1
 Billing	Http	1
 Billing	Metering	9

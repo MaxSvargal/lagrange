@@ -58,6 +58,7 @@
     layer: :l1,
     rank: 5,
     exports: [
+      Axonn.Billing.Providers.Stripe,
       Axonn.Billing.Providers.Stripe.Request
     ]
   ],
@@ -400,6 +401,7 @@
       Axonn.Passkeys.Strategy
     ]
   ],
+  "Product" => [layer: :l1, rank: 0, exports: [Axonn.Product]],
   "Release" => [
     layer: :l3,
     exports: [
