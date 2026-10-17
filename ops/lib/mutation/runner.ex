@@ -230,7 +230,7 @@ defmodule Ops.Mutation.Runner do
       {"MIX_EXS", false},
       {"MIX_LOCKFILE", false},
       {"MIX_DEPS_PATH",
-       if(String.starts_with?(app, "packages/") and File.dir?(deps), do: deps, else: false)}
+       if(String.starts_with?(app, ["packages/", "sdk/"]) and File.dir?(deps), do: deps, else: false)}
     ]
   end
 

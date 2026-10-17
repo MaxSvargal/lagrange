@@ -454,6 +454,9 @@ defmodule Axonn.Umbrella.MixProject do
 
       "packages/" <> name = dir ->
         [{name, dir, [], [{"MIX_DEPS_PATH", Path.expand("deps")} | env]}]
+
+      "sdk/" <> name = dir ->
+        [{name, dir, [], [{"MIX_DEPS_PATH", Path.expand("deps")} | env]}]
     end)
   end
 
@@ -463,7 +466,7 @@ defmodule Axonn.Umbrella.MixProject do
     do: env ++ [{"AXONN_REQUIRE_BROWSER", "1"}, {"AXONN_A11Y", "1"}, {"AXONN_SOAK", "1"}]
 
   defp test_dirs do
-    "{apps,packages}/*/test/test_helper.exs"
+    "{apps,packages,sdk}/*/test/test_helper.exs"
     |> Path.wildcard()
     |> Enum.map(&(&1 |> Path.dirname() |> Path.dirname()))
     |> Enum.sort()

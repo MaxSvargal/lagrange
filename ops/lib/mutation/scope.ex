@@ -5,7 +5,7 @@ defmodule Ops.Mutation.Scope do
   named module, file or function.
   """
 
-  @source ~r{^(?:apps/[^/]+/(?:lib|dev)|packages/[^/]+/lib)/.+\.ex$}
+  @source ~r{^(?:apps/[^/]+/(?:lib|dev)|(?:packages|sdk)/[^/]+/lib)/.+\.ex$}
   @hunk ~r/^@@ -\d+(?:,\d+)? \+(?<start>\d+)(?:,(?<count>\d+))? @@/
   @function ~r{^(?<module>.+)\.(?<name>[^./]+)/(?<arity>\d+)$}
 
