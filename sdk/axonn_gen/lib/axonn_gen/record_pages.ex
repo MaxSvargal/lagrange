@@ -48,6 +48,7 @@ defmodule AxonnGen.RecordPages do
         |> Map.new(fn {path, source} -> {path, formatted(source)} end)
         |> Map.merge(tests(app, names, plan, pages))
         |> Map.merge(board_tests(app, names, plan))
+        |> Map.merge(notes_tests(app, names, pages))
     end
   end
 
@@ -347,9 +348,11 @@ defmodule AxonnGen.RecordPages do
 
     related =
       Enum.map_join(related(plan, entity), "", fn {relation, child, _key} ->
-        if child["name"] == Traits.history(entity),
-          do: history(relation),
-          else: related_rows(relation, child)
+        cond do
+          child["name"] == Traits.history(entity) -> history(relation)
+          child["name"] == Traits.notes(entity) -> timeline(relation)
+          true -> related_rows(relation, child)
+        end
       end)
 
     board =
@@ -378,6 +381,20 @@ defmodule AxonnGen.RecordPages do
             <ol>
               <li :for={row <- Enum.reverse(@#{relation})}>
                 {shown(row.from_stage)} → {shown(row.to_stage)}, {shown(row.moved_at)}, {row.moved_by || "you"}
+              </li>
+            </ol>
+          </section>
+    """
+  end
+
+  defp timeline(relation) do
+    """
+          <section data-generated="notes" id="#{relation}">
+            <h2>Notes</h2>
+            <ol>
+              <li :for={row <- Enum.reverse(@#{relation})}>
+                <p>{shown(row.body)}</p>
+                <small>{row.author || "you"}, {shown(row.inserted_at)}</small>
               </li>
             </ol>
           </section>
@@ -552,6 +569,74 @@ defmodule AxonnGen.RecordPages do
         do:
           {"test/#{app}_web/records/#{table(entity)}_board_test.exs",
            board_test(app, names, entity)}
+  end
+
+  defp notes_tests(app, names, pages) do
+    for entity <- pages,
+        Traits.notes(entity),
+        seedable?(entity),
+        into: %{},
+        do:
+          {"test/#{app}_web/records/#{table(entity)}_notes_test.exs",
+           notes_test(app, names, entity)}
+  end
+
+  defp notes_test(app, names, entity) do
+    web = inspect(names.web)
+    module = Naming.module(app, entity["name"])
+    slug = Traits.add_note(entity)
+    link = Naming.slug(entity["name"]) <> "_id"
+    page = ~s("#{path(entity)}/" <> record.id)
+
+    """
+    defmodule #{web}.Records.#{Macro.camelize(table(entity))}NotesTest do
+      use ExUnit.Case, async: false
+
+      import Phoenix.ConnTest
+
+      @endpoint #{web}.Endpoint
+      @visitor "notes-test-visitor"
+
+      setup do
+        owner = Ecto.Adapters.SQL.Sandbox.start_owner!(#{inspect(names.repo)}, shared: true)
+        on_exit(fn -> Ecto.Adapters.SQL.Sandbox.stop_owner(owner) end)
+        mark = Integer.to_string(System.unique_integer([:positive]))
+        record = #{web}.Samples.seed!(#{module}, %{visitor_id: @visitor, #{label(entity)}: "notes-" <> mark})
+        %{record: record, mark: mark}
+      end
+
+      test "a note added on a record's page shows first, with who wrote it and when", %{record: record, mark: mark} do
+        assert :ok = #{web}.Operations.submit(:#{slug}, %{"body" => "older-" <> mark, "#{link}" => record.id}, @visitor)
+        assert :ok = #{web}.Operations.submit(:#{slug}, %{"body" => "newer-" <> mark, "#{link}" => record.id}, @visitor)
+
+        {200, html} = status(@visitor, #{page})
+        [_before, notes] = String.split(html, ~s(data-generated="notes"))
+        [newer, older] = String.split(notes, "newer-" <> mark)
+        assert older =~ "older-" <> mark
+        refute newer =~ "older-" <> mark
+        assert older =~ "you, " <> Integer.to_string(Date.utc_today().year)
+      end
+
+      test "another visitor sees none of a record's notes", %{record: record, mark: mark} do
+        assert :ok = #{web}.Operations.submit(:#{slug}, %{"body" => "private-" <> mark, "#{link}" => record.id}, @visitor)
+
+        {status, body} = status("another-visitor", #{page})
+        assert status == 404
+        refute body =~ "private-" <> mark
+      end
+
+      defp status(visitor, path) do
+        conn = build_conn() |> Plug.Test.init_test_session(%{visitor_id: visitor}) |> get(path)
+        {conn.status, conn.resp_body}
+      rescue
+        error in Plug.Conn.WrapperError -> {Plug.Exception.status(error.reason), ""}
+        error -> {Plug.Exception.status(error), ""}
+      end
+    end
+    """
+    |> Code.format_string!()
+    |> IO.iodata_to_binary()
+    |> Kernel.<>("\n")
   end
 
   defp board_test(app, names, entity) do

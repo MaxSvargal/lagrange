@@ -71,6 +71,12 @@ defmodule AxonnGen.Traits do
   @doc "The operation that moves a `host` along its stages."
   def move(host), do: "move_" <> Naming.slug(host["name"])
 
+  @doc "The entity holding `host`'s notes, when it carries `notes`; else nil."
+  def notes(host), do: if(Map.has_key?(of(host), "notes"), do: host["name"] <> "Note")
+
+  @doc "The operation that adds a note to a `host`."
+  def add_note(host), do: "add_" <> Naming.slug(host["name"]) <> "_note"
+
   @doc """
   `plan` with each entity's traits expanded. Expanding twice gives the
   same plan: an entry a trait adds is replaced, an operation the plan
@@ -126,6 +132,34 @@ defmodule AxonnGen.Traits do
     end
   end
 
+  defp expanded("notes", host, _settings, plan) do
+    note = notes(host)
+    link = Naming.slug(host["name"])
+
+    plan
+    |> put_entity(host |> Map.put("record_page", true) |> related("notes", note))
+    |> put_entity(
+      owned(host, %{
+        "name" => note,
+        "source" => "trait",
+        "trait" => "notes",
+        "fields" => [
+          %{"name" => "body", "type" => "text", "required" => true},
+          %{"name" => "author", "type" => "string"}
+        ],
+        "relations" => [%{"kind" => "belongs_to", "name" => link, "target" => host["name"]}]
+      })
+    )
+    |> put_operation(%{
+      "slug" => add_note(host),
+      "entity" => note,
+      "kind" => "create",
+      "inputs" => ["body", link],
+      "page" => record_page(host),
+      "source" => "trait"
+    })
+  end
+
   defp expanded(_trait, _host, _settings, plan), do: plan
 
   defp record_page(host), do: "/" <> (host["table"] || Naming.table(host["name"])) <> "/:id"
@@ -167,22 +201,27 @@ defmodule AxonnGen.Traits do
 
   @doc "The `changes` block of `entity`'s resource that its traits need, as source."
   def changes(app, entity) do
-    case stages(entity) do
-      nil ->
-        ""
-
-      %{field: field} ->
-        history = Naming.module(app, history(entity))
-        link = Naming.slug(entity["name"]) <> "_id"
-
-        """
-
-          changes do
-            change {AxonnApp.Traits.StageHistory,
-                    field: :#{field}, history: #{history}, link: :#{link}},
-                   on: [:update]
-          end
-        """
+    case Enum.reject([stage_change(app, entity), author_change(entity)], &is_nil/1) do
+      [] -> ""
+      changes -> "\n  changes do\n" <> Enum.join(changes) <> "  end\n"
     end
   end
+
+  defp stage_change(app, entity) do
+    with %{field: field} <- stages(entity) do
+      history = Naming.module(app, history(entity))
+      link = Naming.slug(entity["name"]) <> "_id"
+
+      """
+          change {AxonnApp.Traits.StageHistory,
+                  field: :#{field}, history: #{history}, link: :#{link}},
+                 on: [:update]
+      """
+    end
+  end
+
+  defp author_change(%{"trait" => "notes"}),
+    do: "    change {AxonnApp.Traits.Author, field: :author}, on: [:create]\n"
+
+  defp author_change(_entity), do: nil
 end

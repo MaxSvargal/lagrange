@@ -166,4 +166,69 @@ defmodule AxonnGen.TraitsTest do
       refute Map.has_key?(render(plan), "lib/crm_web/records.ex")
     end
   end
+
+  describe "design/FR-373: a record carries notes" do
+    test "the trait adds the note entity in its record's scope and the form on the record page" do
+      expanded =
+        Traits.expand(organization(plan("plain", %{"notes" => true})))
+
+      deal = Enum.find(expanded.entities, &(&1["name"] == "Deal"))
+      note = Enum.find(expanded.entities, &(&1["name"] == "DealNote"))
+
+      assert deal["record_page"] == true
+
+      assert %{"kind" => "has_many", "name" => "notes", "target" => "DealNote"} in deal[
+               "relations"
+             ]
+
+      assert note["scope"] == "organization"
+      assert Enum.map(note["fields"], & &1["name"]) == ~w(body author)
+
+      assert %{"kind" => "create", "inputs" => ["body", "deal"], "page" => "/deals/:id"} =
+               Enum.find(expanded.operations, &(&1["slug"] == "add_deal_note"))
+
+      refute Enum.any?(
+               expanded.operations,
+               &(&1["entity"] == "DealNote" and &1["kind"] != "create")
+             )
+
+      assert Traits.expand(expanded) == expanded
+    end
+
+    test "the record page shows the notes newest first with their author and time (S1)" do
+      files = render(plan("plain", %{"notes" => true}))
+
+      assert flat(files["lib/crm/content/deal_note.ex"]) =~
+               "change {AxonnApp.Traits.Author, field: :author}, on: [:create]"
+
+      page = files["lib/crm_web/controllers/record_html.ex"]
+      assert page =~ ~s(<section data-generated="notes" id="notes">)
+      assert page =~ "<li :for={row <- Enum.reverse(@notes)}>"
+      assert page =~ ~S[{row.author || "you"}, {shown(row.inserted_at)}]
+      assert page =~ "CrmWeb.Forms.AddDealNote.form"
+
+      notes_test = files["test/crm_web/records/deals_notes_test.exs"]
+      assert notes_test =~ ":add_deal_note,"
+      assert notes_test =~ ~s|status("another-visitor"|
+
+      for {path, source} <- files, Path.extname(path) in [".ex", ".exs"] do
+        assert {:ok, _quoted} = Code.string_to_quoted(source), path
+      end
+    end
+
+    test "a note is read as its record is, so another organization's person sees none (S2)" do
+      files = render(organization(plan("plain", %{"notes" => true})))
+      note = flat(files["lib/crm/content/deal_note.ex"])
+      deal = flat(files["lib/crm/content/deal.ex"])
+
+      for scoped <- ["attribute :organization_id", "multitenancy do"] do
+        assert deal =~ scoped
+        assert note =~ scoped
+      end
+    end
+  end
+
+  defp organization(plan) do
+    %{plan | entities: Enum.map(plan.entities, &Map.put(&1, "scope", "organization"))}
+  end
 end
