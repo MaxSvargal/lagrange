@@ -79,9 +79,20 @@ defmodule Ops.Layers do
   def violations(root, declaration, contexts) do
     files = root |> files() |> Enum.filter(&String.ends_with?(&1, ".ex"))
 
+    parsed =
+      files
+      |> Task.async_stream(
+        fn file ->
+          path = Path.join(root, file)
+          {file, Ops.ContextExports.defined(path), references(path)}
+        end,
+        timeout: :infinity
+      )
+      |> Enum.map(fn {:ok, row} -> row end)
+
     defined =
-      for file <- files,
-          module <- Ops.ContextExports.defined(Path.join(root, file)),
+      for {file, modules, _} <- parsed,
+          module <- modules,
           into: %{},
           do: {module, layer(file, declaration)}
 
@@ -91,9 +102,9 @@ defmodule Ops.Layers do
           into: MapSet.new(declaration[:public] || []),
           do: module
 
-    for file <- files,
+    for {file, _, references} <- parsed,
         from = layer(file, declaration),
-        module <- references(Path.join(root, file)),
+        module <- references,
         kind = kind(from, Map.get(defined, module), MapSet.member?(exported, module)),
         kind != nil,
         uniq: true do

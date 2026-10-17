@@ -124,17 +124,19 @@ defmodule Ops.DomainGraph do
         root = Path.join(repo_root, source),
         directories = for(entry <- File.ls!(root), File.dir?(Path.join(root, entry)), do: entry),
         path <- Path.wildcard(Path.join(root, "**/*.ex")),
-        from = owner(path, root, directories),
-        reduce: %{} do
-      acc ->
-        Enum.reduce(references(path), acc, fn segment, acc ->
-          case Map.get(segments, segment) do
-            nil -> acc
-            ^from -> acc
-            to -> Map.update(acc, {from, to}, 1, &(&1 + 1))
-          end
-        end)
+        from = owner(path, root, directories) do
+      {path, from}
     end
+    |> Task.async_stream(fn {path, from} -> {from, references(path)} end, timeout: :infinity)
+    |> Enum.reduce(%{}, fn {:ok, {from, references}}, acc ->
+      Enum.reduce(references, acc, fn segment, acc ->
+        case Map.get(segments, segment) do
+          nil -> acc
+          ^from -> acc
+          to -> Map.update(acc, {from, to}, 1, &(&1 + 1))
+        end
+      end)
+    end)
   end
 
   defp owner(path, root, directories) do

@@ -85,13 +85,20 @@ defmodule Ops.ContextExports do
           path <- Path.wildcard(Path.join([repo_root, caller, "**/*.ex"])),
           do: path
 
-    defined = paths |> Enum.flat_map(&defined/1) |> MapSet.new()
+    parsed =
+      paths
+      |> Task.async_stream(&{&1, MapSet.new(defined(&1)), references(&1)},
+        ordered: true,
+        timeout: :infinity
+      )
+      |> Enum.map(fn {:ok, row} -> row end)
 
-    for path <- paths,
+    defined = Enum.reduce(parsed, MapSet.new(), fn {_, own, _}, acc -> MapSet.union(acc, own) end)
+
+    for {path, own, references} <- parsed,
         file = Path.relative_to(path, repo_root),
         from = caller_owner(file, names),
-        own = MapSet.new(defined(path)),
-        module <- references(path),
+        module <- references,
         not MapSet.member?(own, module),
         to = owner(module, names),
         to != nil and to != from,
