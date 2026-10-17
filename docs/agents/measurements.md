@@ -83,7 +83,7 @@ MEASURED 2026-10-17: no key is held by two modules. Of the 8, 4 left the baselin
 | After 9b, 2026-10-17, both | 64 | 7,728 | 358 |
 | Re-measured for 9a, 2026-10-17 (load average 14.72), both | 64 | 7,728 | 358; 26 written and 24 derived examples, 0 declared outcomes uncovered; mutation score: left to the orchestrator |
 
-Counted over `apps/axonn/test/axonn/routing/*.exs`: lines by `cat ... | wc -l`, tests as `test` and `property` definitions. The pilot's base had moved since the first row: one routing file was gone, so it is re-measured the same way. The after rows add the `VerifyDomain` step companions in `apps/axonn/test/axonn/studio/verify_domain_*_examples_test.exs`, and count each `example` as one test.
+Counted over `apps/axonn/test/axonn/routing/*.exs`: lines by `cat ... | wc -l`, tests as `test` and `property` definitions. The pilot's base had moved (one routing file gone), so it is re-measured the same way. The after rows add the `VerifyDomain` step companions in `apps/axonn/test/axonn/studio/verify_domain_*_examples_test.exs`, and count each `example` as one test.
 
 The pilot removed 15 hand-made tests and 322 lines, and added 855 lines of companions. The companions cover all ten `DomainRegistration` actions and the three `VerifyDomain` steps. The deleted tests covered four actions and the DNS proof. Measured this way, the suite grew by 533 lines. An example takes about 20 lines, most of them `given` rows. Every example pins each attribute it reads, because the seed generator fills the rest at random.
 
@@ -91,7 +91,7 @@ The pilot removed 15 hand-made tests and 322 lines, and added 855 lines of compa
 
 The 9b rows add the derived properties: 12 against 4, at one line less of companions. One hand-made file and 17 lines came in from other changes since 9a. Both together are 154 lines below the pilot's base, and the companions leave no declared outcome uncovered. The mutation score for `lib/axonn/routing` is not measured: `mix mutate --dry-run` over its 19 modules with functions plans 624 mutants, and each file's test closure is 605 to 1,814 test files, so every mutant runs most of the suite.
 
-Hand-made test lines per context are `ops/baselines/hand_made_test_lines.tsv`, written by `Axonn.Examples.HandMade.write!/1`. `test/axonn/verification/hand_made_lines_test.exs` prints each context that grew past it, and fails nothing until M7.
+Hand-made test lines per context: `ops/baselines/hand_made_test_lines.tsv`, written by `Axonn.Examples.HandMade.write!/1`. `test/axonn/verification/hand_made_lines_test.exs` prints each context that grew past it, and fails nothing until M7.
 
 ### Surfaces before derived suites ("Surfaces and journeys")
 
