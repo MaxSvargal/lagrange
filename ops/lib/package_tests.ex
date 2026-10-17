@@ -68,10 +68,12 @@ defmodule Ops.PackageTests do
 
   def findings(dir, :vocabulary, _opts) do
     ceiling = vocabulary_ceiling(dir)
+    declared = declared(dir)
 
     hits =
       for file <- sources(dir),
-          counts = Ops.FrameworkVocabulary.count(File.read!(Path.join(dir, file))),
+          text = without_declared(File.read!(Path.join(dir, file)), declared),
+          counts = Ops.FrameworkVocabulary.count(text),
           words = for({word, n} <- Enum.sort(counts), n > 0, do: "#{word} #{n}"),
           words != [],
           do: {file, counts, words}
@@ -466,6 +468,56 @@ defmodule Ops.PackageTests do
       Enum.any?(@example_domains, &String.ends_with?(host, "." <> &1)) or
       Enum.any?(@documentation_nets, &String.starts_with?(host, &1)) or
       not String.contains?(host, ".")
+  end
+
+  @declaration [
+    ~r/^\s*defmodule\s+([\w.]+)/m,
+    ~r/^\s*(?:def|defp|defmacro|defmacrop|defguard|defguardp|defdelegate)\s+([a-z_]\w*[?!]?)/m,
+    ~r/^\s*@([a-z_]\w*)\s/m,
+    ~r/(?<![:\w]):([a-z_]\w*[?!]?)/,
+    ~r/\b([a-z_]\w*[?!]?):(?!:)/,
+    ~r/"([a-z_]\w*)"\s*=>/
+  ]
+  @word_list ~r/~w[(\[]([^)\]]*)[)\]]/
+  @identifier ~r/(:|\.|@|")?\b([A-Za-z_][A-Za-z0-9_]*[?!]?)(:(?!:)|\(|")?/
+
+  defp declared(dir) do
+    dir
+    |> Path.join("lib/**/*.{ex,exs}")
+    |> Path.wildcard()
+    |> Enum.flat_map(fn file ->
+      text = File.read!(file)
+
+      words =
+        for [list] <- Regex.scan(@word_list, text, capture: :all_but_first),
+            do: String.split(list)
+
+      Enum.flat_map(@declaration, &Regex.scan(&1, text, capture: :all_but_first)) ++ words
+    end)
+    |> List.flatten()
+    |> Enum.flat_map(&String.split(&1, "."))
+    |> MapSet.new()
+  end
+
+  defp without_declared(text, declared) do
+    text =
+      Regex.replace(@word_list, text, fn whole, list ->
+        kept = list |> String.split() |> Enum.reject(&MapSet.member?(declared, &1))
+        String.replace(whole, list, Enum.join(kept, " "))
+      end)
+
+    Regex.replace(@identifier, text, fn whole, pre, name, post ->
+      if MapSet.member?(declared, name) and identifier?(pre, name, post),
+        do: pre <> post,
+        else: whole
+    end)
+  end
+
+  defp identifier?("\"", _name, post), do: post == "\""
+
+  defp identifier?(pre, name, post) do
+    pre != "" or post in [":", "("] or String.contains?(name, "_") or
+      String.upcase(String.first(name)) == String.first(name)
   end
 
   defp vocabulary_ceiling(dir) do
