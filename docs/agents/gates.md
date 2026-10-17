@@ -37,19 +37,19 @@ declares no fix, and `mix gates.check --write` regenerates it.
 | `frozen corpus` | nothing under docs/legacy/ changed | whole |  | run `git restore --source=HEAD --staged --worktree docs/legacy` |
 | `assets.stale` | built bundles are newer than their sources | diff | `compile` | run `cd apps/axonn_web && mix assets.build && cd ../axonn_admin && mix assets.build`; `mix fix` runs it |
 | `vendor_tailwind` | the vendored Tailwind build matches `config :tailwind` | diff | `compile` | run `cd apps/axonn && mix design.vendor_tailwind`; `mix fix` runs it |
-| `design.lint` | design-system rules and the studio and kit ceilings | diff | `compile` | edit each file:line printed above; for a ceiling, shrink the file or raise its row in apps/axonn_web/studio-surface.ceiling with the reason in the commit |
+| `design.lint` | design-system rules and the studio and kit ceilings | diff | `compile` | edit each file:line printed above; for a ceiling, shrink the file or raise its row in apps/axonn_web/studio-surface.ceiling with a reason |
 | `lint.comments` | comments state what is true now, never history | diff | `compile` | edit each file:line printed above: delete the comment or say what is true now; history goes in the OpenSpec change |
 | `lint.template_comments` | base-template comments speak about the application | diff | `compile` | edit each file:line printed above: rewrite as a one-line rule for the application, or delete it |
 | `gettext` | the gettext catalogue holds every msgid (`studio/FR-189`) | diff | `compile` | run `cd apps/axonn_web && mix gettext.extract --merge`; `mix fix` runs it |
 | `canvas_editor` | the editor engine's own node tests | diff |  | edit the failing test printed above, under packages/canvas-editor/ |
 | `package_tests` | a framework package's tests stay standalone, keyed, unhurried and under its test.ceiling (`testing/FR-006` to `FR-010`) | diff |  | edit each file:line printed above; lower the package's test.ceiling, never raise it without a `Ratchet-Raise:` trailer |
-| `product_tests` | a product test takes a framework form, is keyed, does not sleep, states why it is synchronous, and its app stays under its test.ceiling (`testing/FR-011` to `FR-015`) | diff |  | edit each file:line printed above; lower the app's test.ceiling, never raise it without a `Ratchet-Raise:` trailer |
+| `product_tests` | a product test takes a framework form, is keyed, never sleeps, says why it is sync, and its app stays under test.ceiling (`testing/FR-011` to `FR-015`) | diff |  | edit each file:line printed above; lower the app's test.ceiling, never raise it without a `Ratchet-Raise:` trailer |
 | `lint.examples` | a changed action has a companion or an untested reason (`verification/FR-009`) | diff | `compile` | edit the action printed above: add its `*_examples_test.exs` companion or an `untested` reason |
 | `lint.tautology` | no ensures or expect runs the action it checks (`verification/FR-006`) | diff | `compile` | edit each file:line printed above: compute the expected value without the action |
-| `domain_graph` | no context edge grows past ops/baselines/domain_graph.tsv (`verification/FR-043`) | diff | `compile` | edit the edge printed above: call the context's export instead; a deliberate raise is `mix run --no-start ops/scripts/domain_graph.exs --write-baseline --allow-raise` with the reason in the commit |
+| `domain_graph` | no context edge grows past ops/baselines/domain_graph.tsv (`verification/FR-043`) | diff | `compile` | edit the edge printed above: call the context's export instead; a deliberate raise is `mix run --no-start ops/scripts/domain_graph.exs --write-baseline --allow-raise` and a reason |
 | `reference_layers` | no relationship points to a higher layer (`platform/FR-032`) | diff | `compile` | edit the relationship printed above: invert it, or hold the id as data |
 | `boundary_opt_outs` | no app has more boundary opt-outs than its row (`verification/FR-057`) | diff | `compile` | edit the module printed above: declare its Boundary `deps:` and `exports:` instead |
-| `package_surface` | a package's exports and options have consumers; no logic as data or stray env read (`platform/FR-040`..`FR-042`) | diff |  | edit the export, option or read printed above: call it from a consumer, hide or delete it; a deliberate raise is `mix package_surface --write` with a Ratchet-Raise: trailer |
+| `package_surface` | a package's exports and options have consumers; no logic as data or stray env read (`platform/FR-040`..`FR-042`) | diff |  | edit the export, option or read printed above: call it from a consumer, hide or delete it; raise with `mix package_surface --write` and a Ratchet-Raise: trailer |
 | `effects.check` | no external call or after-commit enqueue from a resource change (`platform/FR-023`) | whole | `compile` | edit each file:line printed above: declare the call in the resource's `effects` section; drop each stale line from ops/baselines/effects_check.tsv |
 | `axonn.observability.check` | every metric name reads back to a declaration; ports go through their door (`observability/FR-002`) | whole | `compile` | edit each name or file:line printed above: name a declared target and measure, or call the port through `Axonn.Engine.Binding.call/3` |
 | `lint.max_runs` | a `max_runs:` literal states its reason (`verification/FR-019`) | diff | `compile` | edit each file:line printed above: drop the literal or state its reason in a comment |
@@ -61,25 +61,26 @@ declares no fix, and `mix gates.check --write` regenerates it.
 | Step | Checks | Scope | Needs | Fix |
 |---|---|---|---|---|
 | `compile` | compiles with warnings as errors | whole |  | edit the file and line the compiler printed above |
+| `test_system` | the gate tooling's own tests | whole | `compile` | edit the failing test printed above |
 | `packages compile alone` | each kernel package compiles outside the umbrella (`agents/FR-440`, `platform/FR-004`) | whole |  | edit the package file and line the compiler printed above |
 | `deps.unlock` | no unused entry in mix.lock | whole |  | run `mix deps.unlock --unused` |
 | `format` | the formatter would change nothing | whole |  | run `mix format` |
 | `frozen corpus` | nothing under docs/legacy/ changed | whole |  | run `git restore --source=HEAD --staged --worktree docs/legacy` |
 | `assets.stale` | built bundles are newer than their sources | whole | `compile` | run `cd apps/axonn_web && mix assets.build && cd ../axonn_admin && mix assets.build` |
 | `vendor_tailwind` | the vendored Tailwind build matches `config :tailwind` | whole | `compile` | run `cd apps/axonn && mix design.vendor_tailwind` |
-| `design.lint` | design-system rules and the studio and kit ceilings | whole | `compile` | edit each file:line printed above; for a ceiling, shrink the file or raise its row in apps/axonn_web/studio-surface.ceiling with the reason in the commit |
+| `design.lint` | design-system rules and the studio and kit ceilings | whole | `compile` | edit each file:line printed above; for a ceiling, shrink the file or raise its row in apps/axonn_web/studio-surface.ceiling with a reason |
 | `lint.comments` | comments state what is true now, never history | whole | `compile` | edit each file:line printed above: delete the comment or say what is true now; history goes in the OpenSpec change |
 | `lint.template_comments` | base-template comments speak about the application | whole | `compile` | edit each file:line printed above: rewrite as a one-line rule for the application, or delete it |
 | `gettext` | the gettext catalogue holds every msgid (`studio/FR-189`) | whole | `compile` | run `cd apps/axonn_web && mix gettext.extract --merge` |
 | `canvas_editor` | the editor engine's own node tests | whole |  | edit the failing test printed above, under packages/canvas-editor/ |
 | `package_tests` | a framework package's tests stay standalone, keyed, unhurried and under its test.ceiling (`testing/FR-006` to `FR-010`) | whole |  | edit each file:line printed above; lower the package's test.ceiling, never raise it without a `Ratchet-Raise:` trailer |
-| `product_tests` | a product test takes a framework form, is keyed, does not sleep, states why it is synchronous, and its app stays under its test.ceiling (`testing/FR-011` to `FR-015`) | whole |  | edit each file:line printed above; lower the app's test.ceiling, never raise it without a `Ratchet-Raise:` trailer |
+| `product_tests` | a product test takes a framework form, is keyed, never sleeps, says why it is sync, and its app stays under test.ceiling (`testing/FR-011` to `FR-015`) | whole |  | edit each file:line printed above; lower the app's test.ceiling, never raise it without a `Ratchet-Raise:` trailer |
 | `lint.examples` | a changed action has a companion or an untested reason (`verification/FR-009`) | whole | `compile` | edit the action printed above: add its `*_examples_test.exs` companion or an `untested` reason |
 | `lint.tautology` | no ensures or expect runs the action it checks (`verification/FR-006`) | whole | `compile` | edit each file:line printed above: compute the expected value without the action |
-| `domain_graph` | no context edge grows past ops/baselines/domain_graph.tsv (`verification/FR-043`) | whole | `compile` | edit the edge printed above: call the context's export instead; a deliberate raise is `mix run --no-start ops/scripts/domain_graph.exs --write-baseline --allow-raise` with the reason in the commit |
+| `domain_graph` | no context edge grows past ops/baselines/domain_graph.tsv (`verification/FR-043`) | whole | `compile` | edit the edge printed above: call the context's export instead; a deliberate raise is `mix run --no-start ops/scripts/domain_graph.exs --write-baseline --allow-raise` and a reason |
 | `reference_layers` | no relationship points to a higher layer (`platform/FR-032`) | whole | `compile` | edit the relationship printed above: invert it, or hold the id as data |
 | `boundary_opt_outs` | no app has more boundary opt-outs than its row (`verification/FR-057`) | whole | `compile` | edit the module printed above: declare its Boundary `deps:` and `exports:` instead |
-| `package_surface` | a package's exports and options have consumers; no logic as data or stray env read (`platform/FR-040`..`FR-042`) | whole |  | edit the export, option or read printed above: call it from a consumer, hide or delete it; a deliberate raise is `mix package_surface --write` with a Ratchet-Raise: trailer |
+| `package_surface` | a package's exports and options have consumers; no logic as data or stray env read (`platform/FR-040`..`FR-042`) | whole |  | edit the export, option or read printed above: call it from a consumer, hide or delete it; raise with `mix package_surface --write` and a Ratchet-Raise: trailer |
 | `effects.check` | no external call or after-commit enqueue from a resource change (`platform/FR-023`) | whole | `compile` | edit each file:line printed above: declare the call in the resource's `effects` section; drop each stale line from ops/baselines/effects_check.tsv |
 | `axonn.observability.check` | every metric name reads back to a declaration; ports go through their door (`observability/FR-002`) | whole | `compile` | edit each name or file:line printed above: name a declared target and measure, or call the port through `Axonn.Engine.Binding.call/3` |
 | `lint.max_runs` | a `max_runs:` literal states its reason (`verification/FR-019`) | whole | `compile` | edit each file:line printed above: drop the literal or state its reason in a comment |
@@ -87,12 +88,12 @@ declares no fix, and `mix gates.check --write` regenerates it.
 | `openspec.ash.sync` | derived spec zones match the resources | whole | `compile` | run `mix openspec.ash.sync` |
 | `openspec.check` | every OpenSpec and docs process check | whole | `compile` | edit what the Fix: line under each failing check above names |
 | `sandbox.prewarm_audit` | the generated apps' template lock against OSV | whole | `compile` | edit the advisory printed above: bump the template lock in range |
-| `package_repeat` | a changed package's suite gives the same outcome under 3 seeds (`testing/FR-009`) | whole | `compile` | edit the test printed above: rerun it with the seed shown and remove the order it depends on |
-| `product_repeat` | the product tests this push selects give the same outcome under 3 seeds (`testing/FR-015`) | whole | `compile` | edit the test printed above: rerun it with the seed shown and remove the order it depends on |
 | `sobelow` | security findings at medium confidence or above | whole |  | edit the finding printed above; a reviewed false positive gets a row in apps/axonn/SOBELOW-SKIPS.md and its fingerprint in apps/axonn/.sobelow-skips |
-| `test.affected` | the test files with no recorded pass, in lanes (`testing/FR-003`) | whole | every step above | edit the failing test in the lane log printed above |
-| `test.contracts` | every open change's contract graders | whole | every step above | edit the failing test in the lane log printed above |
-| `test.tiers` | the tiers no default run includes | whole | every step above | edit the failing test in the lane log printed above |
+| `package_repeat` | a changed package's suite gives the same outcome under 3 seeds (`testing/FR-009`) | whole | all above | edit the test printed above: rerun it with the seed shown and remove the order it depends on |
+| `product_repeat` | the product tests this push selects give the same outcome under 3 seeds (`testing/FR-015`) | whole | all above | edit the test printed above: rerun it with the seed shown and remove the order it depends on |
+| `test.affected` | the test files with no recorded pass, in lanes (`testing/FR-003`) | whole | all above | edit the failing test in the lane log printed above |
+| `test.contracts` | every open change's contract graders | whole | all above | edit the failing test in the lane log printed above |
+| `test.tiers` | the tiers no default run includes | whole | all above | edit the failing test in the lane log printed above |
 
 `mix openspec.check`:
 

@@ -57,8 +57,18 @@ defmodule Ops.Gates do
   end
 
   def list(:prepush) do
-    gates =
-      Enum.map(checks(), &%{&1 | scope: nil}) ++
+    [compile | rest] = Enum.map(checks(), &%{&1 | scope: nil})
+
+    static =
+      [
+        compile,
+        step("test_system", "the gate tooling's own tests",
+          run: fn _argv -> test_system() end,
+          needs: [@compile_step],
+          fix: {:edit, "the failing test printed above"}
+        )
+        | rest
+      ] ++
         [
           step("openspec.check", "every OpenSpec and docs process check",
             run: task("openspec.check"),
@@ -70,11 +80,25 @@ defmodule Ops.Gates do
             needs: [@compile_step],
             fix: {:edit, "the advisory printed above: bump the template lock in range"}
           ),
+          step("sobelow", "security findings at medium confidence or above",
+            command: "cmd --app axonn mix sobelow --skip --exit medium",
+            run: task("cmd", ~w(--app axonn mix sobelow --skip --exit medium)),
+            fix:
+              {:edit,
+               "the finding printed above; a reviewed false positive gets a row in apps/axonn/SOBELOW-SKIPS.md and its fingerprint in apps/axonn/.sobelow-skips"}
+          )
+        ]
+
+    checked = Enum.map(static, & &1.name)
+
+    gates =
+      static ++
+        [
           step(
             "package_repeat",
             "a changed package's suite gives the same outcome under 3 seeds (`testing/FR-009`)",
             run: fn _argv -> package_repeat(3) end,
-            needs: [@compile_step],
+            needs: checked,
             fix:
               {:edit,
                "the test printed above: rerun it with the seed shown and remove the order it depends on"}
@@ -83,17 +107,10 @@ defmodule Ops.Gates do
             "product_repeat",
             "the product tests this push selects give the same outcome under 3 seeds (`testing/FR-015`)",
             run: fn _argv -> product_repeat(3) end,
-            needs: [@compile_step],
+            needs: checked,
             fix:
               {:edit,
                "the test printed above: rerun it with the seed shown and remove the order it depends on"}
-          ),
-          step("sobelow", "security findings at medium confidence or above",
-            command: "cmd --app axonn mix sobelow --skip --exit medium",
-            run: task("cmd", ~w(--app axonn mix sobelow --skip --exit medium)),
-            fix:
-              {:edit,
-               "the finding printed above; a reviewed false positive gets a row in apps/axonn/SOBELOW-SKIPS.md and its fingerprint in apps/axonn/.sobelow-skips"}
           )
         ]
 
@@ -174,7 +191,7 @@ defmodule Ops.Gates do
         needs: [@compile_step],
         fix:
           {:edit,
-           "each file:line printed above; for a ceiling, shrink the file or raise its row in apps/axonn_web/studio-surface.ceiling with the reason in the commit"}
+           "each file:line printed above; for a ceiling, shrink the file or raise its row in apps/axonn_web/studio-surface.ceiling with a reason"}
       ),
       step("lint.comments", "comments state what is true now, never history",
         scope: "lint.comments",
@@ -216,7 +233,7 @@ defmodule Ops.Gates do
       ),
       step(
         "product_tests",
-        "a product test takes a framework form, is keyed, does not sleep, states why it is synchronous, and its app stays under its test.ceiling (`testing/FR-011` to `FR-015`)",
+        "a product test takes a framework form, is keyed, never sleeps, says why it is sync, and its app stays under test.ceiling (`testing/FR-011` to `FR-015`)",
         scope: "product_tests",
         run: fn argv -> product_tests(argv) end,
         fix:
@@ -253,7 +270,7 @@ defmodule Ops.Gates do
         needs: [@compile_step],
         fix:
           {:edit,
-           "the edge printed above: call the context's export instead; a deliberate raise is `mix run --no-start ops/scripts/domain_graph.exs --write-baseline --allow-raise` with the reason in the commit"}
+           "the edge printed above: call the context's export instead; a deliberate raise is `mix run --no-start ops/scripts/domain_graph.exs --write-baseline --allow-raise` and a reason"}
       ),
       step(
         "reference_layers",
@@ -286,7 +303,7 @@ defmodule Ops.Gates do
         run: fn _argv -> package_surface() end,
         fix:
           {:edit,
-           "the export, option or read printed above: call it from a consumer, hide or delete it; a deliberate raise is `mix package_surface --write` with a Ratchet-Raise: trailer"}
+           "the export, option or read printed above: call it from a consumer, hide or delete it; raise with `mix package_surface --write` and a Ratchet-Raise: trailer"}
       ),
       step(
         "effects.check",
@@ -571,7 +588,7 @@ defmodule Ops.Gates do
   defp fix_cell(:precommit, {:run, _} = fix), do: fix_text(fix) <> "; `mix fix` runs it"
   defp fix_cell(_gate, fix), do: fix_text(fix)
 
-  defp needs_text(needs) when length(needs) > 3, do: "every step above"
+  defp needs_text(needs) when length(needs) > 3, do: "all above"
   defp needs_text(needs), do: Enum.map_join(needs, ", ", &"`#{&1}`")
 
   defp cell(text), do: String.replace(text, "|", "\\|")
@@ -756,6 +773,25 @@ defmodule Ops.Gates do
       else: Mix.raise("package tests report:\n" <> Enum.join(findings, "\n"))
   end
 
+  @test_system ~S"ops/lib/|Ops\.(Gates|TestClosure|ProductTests|PackageTests|Mutation|Bookkeeping|ReferenceLayers)|Mix\.Tasks\.(Axonn\.)?Test\."
+
+  defp test_system do
+    app = Path.join(@root, "apps/axonn")
+
+    {listed, 0} =
+      System.cmd("git", ["grep", "-lE", @test_system, "--", "test/*_test.exs"], cd: app)
+
+    {_, status} =
+      System.cmd("mix", ["test" | String.split(listed)],
+        cd: app,
+        env: [{"MIX_ENV", "test"}],
+        into: IO.stream(),
+        stderr_to_stdout: true
+      )
+
+    if status != 0, do: Mix.raise("test_system: the tests above failed")
+  end
+
   defp package_repeat(runs) do
     package_tests_module()
     packages = Ops.PackageTests.packages(@root)
@@ -829,7 +865,9 @@ defmodule Ops.Gates do
 
   defp added_lines(paths) do
     {diff, _status} =
-      System.cmd("git", ["diff", "--unified=0", "--no-color", "--no-ext-diff", "HEAD", "--" | paths],
+      System.cmd(
+        "git",
+        ["diff", "--unified=0", "--no-color", "--no-ext-diff", "HEAD", "--" | paths],
         cd: @root
       )
 
@@ -843,7 +881,9 @@ defmodule Ops.Gates do
         {_, [_, start | count]} when file != nil ->
           start = String.to_integer(start)
           count = String.to_integer(List.first(count, "1"))
-          {Map.update!(acc, file, &MapSet.union(&1, MapSet.new(start..(start + count - 1)//1))), file}
+
+          {Map.update!(acc, file, &MapSet.union(&1, MapSet.new(start..(start + count - 1)//1))),
+           file}
 
         _ ->
           {acc, file}

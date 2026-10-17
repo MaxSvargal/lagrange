@@ -242,7 +242,7 @@ defmodule Ops.ContextBrief do
             |> Enum.map(&test_target/1)
             |> Enum.uniq(),
           tests != [],
-          do: "cd #{app} && mix test " <> Enum.join(tests, " ")
+          do: "(cd #{app} && mix test " <> Enum.join(tests, " ") <> ")"
 
     if commands != [], do: Enum.join(commands, "; ")
   end

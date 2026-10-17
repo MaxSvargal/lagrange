@@ -8,6 +8,7 @@ defmodule Ops.ReferenceLayers do
   """
 
   @declaration Path.expand("../contexts.exs", __DIR__)
+  @ported Path.expand("../ported_references.exs", __DIR__)
 
   @layers @declaration
           |> Code.eval_file()
@@ -96,6 +97,43 @@ defmodule Ops.ReferenceLayers do
       rank!(source, layer_of) < rank!(destination, layer_of)
     end)
   end
+
+  @doc """
+  The references `ops/ported_references.exs` declares, each with the
+  destination its config path names (`platform/FR-043`). Raises naming an
+  entry whose path names nothing.
+  """
+  @spec ported() :: [edge()]
+  def ported do
+    for {source, name, {app, path}} <- @ported |> Code.eval_file() |> elem(0) do
+      case get_in(Application.get_all_env(app), path) do
+        nil ->
+          raise ArgumentError,
+                "#{label(source)}.#{name}: #{inspect(app)} #{inspect(path)} names no module"
+
+        destination ->
+          {source, name, destination}
+      end
+    end
+  end
+
+  @doc """
+  `references` without the `ported` ones: a relationship by its edge, a
+  foreign key by its source and destination tables.
+  """
+  @spec without_ported([edge()], [edge()]) :: [edge()]
+  def without_ported(references, ported \\ ported()) do
+    tables =
+      MapSet.new(ported, fn {source, _name, destination} ->
+        {table(source), table(destination)}
+      end)
+
+    Enum.reject(references, fn {source, _name, destination} = reference ->
+      reference in ported or {source, destination} in tables
+    end)
+  end
+
+  defp table(resource), do: AshPostgres.DataLayer.Info.table(resource)
 
   @doc "One line per reference: `source.name -> destination`."
   @spec format([edge()]) :: String.t()
