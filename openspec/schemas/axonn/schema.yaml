@@ -19,6 +19,17 @@ artifacts:
         - **New Capabilities**: List capabilities being introduced. Each becomes a new `specs/<capability-path>/spec.md`. Use kebab-case for path segments you introduce (e.g., `user-auth` or `identity/user-auth`) and follow the project's existing spec organization.
         - **Modified Capabilities**: List existing capabilities whose REQUIREMENTS are changing. Only include if spec-level behavior changes (not just implementation details). Each needs a delta spec file. Use the exact existing path under `openspec/specs/`. Leave empty if no requirement changes.
       - **Impact**: Affected code, APIs, dependencies, or systems.
+      - **Consumers** (only at `level: platform`): who uses the package code this
+        change adds (Principle XIII, `verification/FR-058`). Either two bullets,
+        the first naming the existing product file that runs the feature today
+        in backticks, then a `Cost:` line (what the package adds) and an
+        `Escape hatch:` line (how a product drops below the primitive); or the
+        text `one (incubating)`, and then neither proposal.md nor tasks.md names
+        a `packages/<name>/lib` path. Delete the section at any other level.
+
+      Set `level:` in `.openspec.yaml` to one of `platform` (adds or widens a
+      package), `product`, `structure` or `process`; `mix openspec.check`
+      rejects a draft without it.
 
       IMPORTANT: The Capabilities section is critical. It creates the contract between
       proposal and specs phases. Research existing specs before filling this in.

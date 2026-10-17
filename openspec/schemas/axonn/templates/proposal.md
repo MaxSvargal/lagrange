@@ -27,3 +27,14 @@
 ## Impact
 
 <!-- Affected code, APIs, dependencies, systems -->
+
+## Consumers
+
+<!-- Only at `level: platform` (Principle XIII); delete at any other level.
+     Two consumers, the first an existing product file in backticks, or the
+     text `one (incubating)` with no packages/<name>/lib path in this change. -->
+- <first product>: `<path to the code that runs it today>`
+- <second product>: <what it needs>
+
+Cost: <what the package adds: modules, options, functions>
+Escape hatch: <how a product drops below the primitive without forking it>

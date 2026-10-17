@@ -49,6 +49,7 @@ declares no fix, and `mix gates.check --write` regenerates it.
 | `domain_graph` | no context edge grows past ops/baselines/domain_graph.tsv (`verification/FR-043`) | diff | `compile` | edit the edge printed above: call the context's export instead; a deliberate raise is `mix run --no-start ops/scripts/domain_graph.exs --write-baseline --allow-raise` with the reason in the commit |
 | `reference_layers` | no relationship points to a higher layer (`platform/FR-032`) | diff | `compile` | edit the relationship printed above: invert it, or hold the id as data |
 | `boundary_opt_outs` | no app has more boundary opt-outs than its row (`verification/FR-057`) | diff | `compile` | edit the module printed above: declare its Boundary `deps:` and `exports:` instead |
+| `package_surface` | a package's exports and options have consumers; no logic as data or stray env read (`platform/FR-040`..`FR-042`) | diff |  | edit the export, option or read printed above: call it from a consumer, hide or delete it; a deliberate raise is `mix package_surface --write` with a Ratchet-Raise: trailer |
 | `effects.check` | no external call or after-commit enqueue from a resource change (`platform/FR-023`) | whole | `compile` | edit each file:line printed above: declare the call in the resource's `effects` section; drop each stale line from ops/baselines/effects_check.tsv |
 | `axonn.observability.check` | every metric name reads back to a declaration; ports go through their door (`observability/FR-002`) | whole | `compile` | edit each name or file:line printed above: name a declared target and measure, or call the port through `Axonn.Engine.Binding.call/3` |
 | `lint.max_runs` | a `max_runs:` literal states its reason (`verification/FR-019`) | diff | `compile` | edit each file:line printed above: drop the literal or state its reason in a comment |
@@ -78,6 +79,7 @@ declares no fix, and `mix gates.check --write` regenerates it.
 | `domain_graph` | no context edge grows past ops/baselines/domain_graph.tsv (`verification/FR-043`) | whole | `compile` | edit the edge printed above: call the context's export instead; a deliberate raise is `mix run --no-start ops/scripts/domain_graph.exs --write-baseline --allow-raise` with the reason in the commit |
 | `reference_layers` | no relationship points to a higher layer (`platform/FR-032`) | whole | `compile` | edit the relationship printed above: invert it, or hold the id as data |
 | `boundary_opt_outs` | no app has more boundary opt-outs than its row (`verification/FR-057`) | whole | `compile` | edit the module printed above: declare its Boundary `deps:` and `exports:` instead |
+| `package_surface` | a package's exports and options have consumers; no logic as data or stray env read (`platform/FR-040`..`FR-042`) | whole |  | edit the export, option or read printed above: call it from a consumer, hide or delete it; a deliberate raise is `mix package_surface --write` with a Ratchet-Raise: trailer |
 | `effects.check` | no external call or after-commit enqueue from a resource change (`platform/FR-023`) | whole | `compile` | edit each file:line printed above: declare the call in the resource's `effects` section; drop each stale line from ops/baselines/effects_check.tsv |
 | `axonn.observability.check` | every metric name reads back to a declaration; ports go through their door (`observability/FR-002`) | whole | `compile` | edit each name or file:line printed above: name a declared target and measure, or call the port through `Axonn.Engine.Binding.call/3` |
 | `lint.max_runs` | a `max_runs:` literal states its reason (`verification/FR-019`) | whole | `compile` | edit each file:line printed above: drop the literal or state its reason in a comment |
@@ -97,6 +99,7 @@ declares no fix, and `mix gates.check --write` regenerates it.
 | Check | Fix |
 |---|---|
 | change shape | edit each directory printed above: give it a .openspec.yaml or move it out of openspec/changes/ |
+| consumers | edit each draft printed above: a `level:` in .openspec.yaml, and at `level: platform` a `## Consumers` section in proposal.md (two consumers, the first a path that exists, `Cost:` and `Escape hatch:`), or `one (incubating)` |
 | openspec validate | edit the change file and line `openspec validate --all` printed above |
 | openspec.ids.check | edit the colliding id printed above in the open change; `mix openspec.id.next` gives a free one |
 | openspec.status.check | edit each change printed above: its status in tasks.md must match its ticked tasks |

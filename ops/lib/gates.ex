@@ -279,6 +279,16 @@ defmodule Ops.Gates do
           {:edit, "the module printed above: declare its Boundary `deps:` and `exports:` instead"}
       ),
       step(
+        "package_surface",
+        "a package's exports and options have consumers; no logic as data or stray env read (`platform/FR-040`..`FR-042`)",
+        command: "package_surface",
+        scope: "package_surface",
+        run: fn _argv -> package_surface() end,
+        fix:
+          {:edit,
+           "the export, option or read printed above: call it from a consumer, hide or delete it; a deliberate raise is `mix package_surface --write` with a Ratchet-Raise: trailer"}
+      ),
+      step(
         "effects.check",
         "no external call or after-commit enqueue from a resource change (`platform/FR-023`)",
         run: task("effects.check"),
@@ -681,6 +691,12 @@ defmodule Ops.Gates do
         {output, _status} -> Mix.raise("#{package}: compile failed\n" <> output)
       end
     end
+  end
+
+  defp package_surface do
+    surface = Module.concat([Ops, PackageSurface])
+    if !Code.ensure_loaded?(surface), do: Code.require_file("package_surface.ex", __DIR__)
+    surface.main([])
   end
 
   # A subprocess: the sync's `--check` halts the VM when it would write.

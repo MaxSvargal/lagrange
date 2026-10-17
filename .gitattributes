@@ -2,3 +2,4 @@
 # registers the driver. Without it git falls back to its text merge.
 *.ceiling              merge=bookkeeping
 ops/baselines/*.tsv    merge=bookkeeping
+packages/*/surface.baseline merge=bookkeeping
