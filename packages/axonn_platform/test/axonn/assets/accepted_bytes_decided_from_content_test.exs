@@ -50,7 +50,7 @@ defmodule Axonn.Assets.AcceptedBytesDecidedFromContentTest do
   setup do
     tenant = Generators.Tenancy.active_tenant()
     {:ok, scope} = Axonn.Scope.for_tenant(tenant.id)
-    project = Generators.Hosting.project(owner_ref: tenant.id, name: "content-oracle")
+    project = Axonn.Platform.TestSupport.Projects.project(owner_ref: tenant.id, name: "content-oracle")
 
     %{scope: scope, project: project, store: start_store()}
   end

@@ -39,7 +39,7 @@ defmodule Axonn.Assets.AssetBytesRoundTripTest do
   setup do
     tenant = Generators.Tenancy.active_tenant()
     {:ok, scope} = Axonn.Scope.for_tenant(tenant.id)
-    project = Generators.Hosting.project(owner_ref: tenant.id, name: "round-trip")
+    project = Axonn.Platform.TestSupport.Projects.project(owner_ref: tenant.id, name: "round-trip")
 
     %{tenant: tenant, scope: scope, project: project}
   end
