@@ -1,0 +1,103 @@
+defmodule Axonn.Storage.OneGitCallSiteTest do
+  @moduledoc """
+  The platform runs git in exactly
+  one module, and `Axonn.Storage.Repository` is that module.
+
+  ## Why this is a search and not a review note
+
+  Confinement -- `cd:` a path `Confinement` has passed, and `@confining_env`
+  pinning the host's git config off -- must hold for *every* invocation. A
+  second `System.cmd("git", ...)` elsewhere does not fail; it works, with the
+  developer's `~/.gitconfig`, in whatever directory it was handed. Absence is
+  what has to be checked, and only a search can check absence.
+
+  ## What counts as running git
+
+  `System.cmd/3`, `System.shell/2`, `:os.cmd/1` and a spawned port all reach the
+  binary, so the fragments below name the ways rather than the one way. The
+  check matches on text; a new caller routes through `Repository` rather than
+  earning an exception here.
+
+  mutant: `System.cmd("git", ["status"], cd: root)` added to `Axonn.Storage.Filesystem` -> red, naming the file and fragment.
+  """
+  use ExUnit.Case, async: true
+  # guards: lint: only Axonn.Storage.Repository runs git
+
+  @root Path.join(__DIR__, "../../../../..") |> Path.expand()
+
+  # The web layer is scanned too, though the task names `apps/axonn/lib`. It is
+  # a strict superset, it costs nothing, and a LiveView that shells out to git
+  # to render a history list is a likelier second call site than a domain
+  # module is.
+  @scanned_apps ~w(axonn axonn_web)
+
+  @the_one_call_site "packages/axonn_platform/lib/axonn/storage/repository.ex"
+
+  @ways_to_run_git [
+    ~r/System\.cmd\(\s*"git"/,
+    ~r/System\.shell\(\s*"[^"]*\bgit\b/,
+    ~r/:os\.cmd\(\s*[~'"][^)]*\bgit\b/,
+    ~r/:spawn_executable[^)]*\bgit\b/
+  ]
+
+  defp source_files do
+    Enum.flat_map(@scanned_apps, fn app ->
+      Path.wildcard(Path.join([@root, "apps", app, "lib", "**", "*.ex"]))
+    end) ++ Path.wildcard(Path.join([@root, "packages", "*", "lib", "**", "*.ex"]))
+  end
+
+  # Prose about the forbidden fragments is not a call site -- this file's own
+  # moduledoc would match. Comments and the leading `@moduledoc` heredoc come
+  # out before the search, the way `Axonn.Accounts.NoHandwrittenAuthTest` does
+  # it for the same reason.
+  defp code_of(path) do
+    source = File.read!(path)
+
+    source
+    |> String.split(~s("""), parts: 3)
+    |> case do
+      [_before, _moduledoc, rest] -> rest
+      _ -> source
+    end
+    |> String.split("\n")
+    |> Enum.reject(&(&1 |> String.trim_leading() |> String.starts_with?("#")))
+    |> Enum.join("\n")
+  end
+
+  defp call_sites do
+    for path <- source_files(),
+        code = code_of(path),
+        pattern <- @ways_to_run_git,
+        Regex.match?(pattern, code),
+        do: {Path.relative_to(path, @root), pattern}
+  end
+
+  test "the search can find a call site, and finds the one that is supposed to be there" do
+    found = call_sites() |> Enum.map(fn {path, _pattern} -> path end)
+
+    assert @the_one_call_site in found,
+           """
+           The search found no git invocation in #{@the_one_call_site}.
+
+           That module is where the platform runs git. If the search cannot
+           see it, the search is broken -- not the code -- and the assertion
+           below has been passing over nothing.
+           """
+  end
+
+  test "no module outside Axonn.Storage.Repository runs git" do
+    strays = for {path, pattern} <- call_sites(), path != @the_one_call_site, do: {path, pattern}
+
+    assert strays == [],
+           """
+           git is invoked outside `Axonn.Storage.Repository`:
+
+           #{Enum.map_join(strays, "\n", fn {path, pattern} -> "  #{path}: #{inspect(pattern)}" end)}
+
+           D8: every invocation runs with `cd:` a path `Axonn.Storage.Confinement`
+           has passed and with the host's git configuration pinned off. A call
+           site elsewhere gets neither. Route the work through
+           `Axonn.Storage.Repository` instead.
+           """
+  end
+end
