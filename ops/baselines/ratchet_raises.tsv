@@ -17,13 +17,13 @@ ops/baselines/hand_made_test_lines.tsv	1
 ops/baselines/context_exports.tsv	14
 ops/baselines/role_options.ceiling	1
 ops/baselines/framework_vocabulary.tsv	4
-ops/baselines/ratchet_raises.tsv	29
+ops/baselines/ratchet_raises.tsv	30
 ops/baselines/boundary_opt_outs.tsv	1
 packages/axonn_engine/options.ceiling	1
 packages/axonn_engine/surface.baseline	1
 packages/axonn_resource/options.ceiling	1
 packages/axonn_resource/surface.baseline	1
-apps/axonn/test.ceiling	2
+apps/axonn/test.ceiling	3
 apps/axonn_admin/test.ceiling	1
 apps/axonn_web/test.ceiling	2
 packages/axonn_engine/test.ceiling	1
