@@ -310,8 +310,8 @@
   ],
   "Http" => [layer: :l1, rank: 0, exports: [Axonn.Http, Axonn.Http.Destination]],
   "Hosting" => [
-    layer: :l1,
-    rank: 7,
+    layer: :l3,
+    capability: "app-hosting",
     exports: [
       Axonn.Hosting.Actor,
       Axonn.Hosting.AiGateway,
@@ -411,8 +411,8 @@
   ],
   "Repo" => [layer: :l1, rank: 0, exports: [Axonn.Repo, Axonn.Repo.PoolSize]],
   "Routing" => [
-    layer: :l1,
-    rank: 6,
+    layer: :l3,
+    capability: "app-hosting",
     exports: [
       Axonn.Routing.Address,
       Axonn.Routing.AuthorizationLedger,
