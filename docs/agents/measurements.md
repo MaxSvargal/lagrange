@@ -79,6 +79,7 @@ MEASURED 2026-10-16, by requiring every `*_test.exs` under `apps/*/test` and `pa
 | After 9b, 2026-10-17, hand-made tests only | 51 | 7,427 | 296 |
 | After 9b, 2026-10-17, companions only (10 in `routing/`, 3 in `studio/`) | 13 | 301 | 26 written and 24 derived examples, 12 properties |
 | After 9b, 2026-10-17, both | 64 | 7,728 | 358 |
+| Re-measured for 9a, 2026-10-17 (load average 14.72), both | 64 | 7,728 | 358; 26 written and 24 derived examples, 0 declared outcomes uncovered; mutation score: left to the orchestrator |
 
 Counted over `apps/axonn/test/axonn/routing/*.exs`: lines by `cat ... | wc -l`, tests as `test` and `property` definitions. The pilot's base had moved since the first row: one routing file was gone, so it is re-measured the same way. The after rows add the `VerifyDomain` step companions in `apps/axonn/test/axonn/studio/verify_domain_*_examples_test.exs`, and count each `example` as one test.
 
