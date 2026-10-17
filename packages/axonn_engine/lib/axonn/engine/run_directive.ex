@@ -208,7 +208,7 @@ defmodule Axonn.Engine.RunDirective do
 
       accept([])
       require_atomic?(false)
-      change(set_attribute(:delivered_at, &DateTime.utc_now/0))
+      change(set_attribute(:delivered_at, &Axonn.Engine.Clock.now/0))
       change({Axonn.Engine.Changes.SettleMessage, fate: :delivered})
     end
 
@@ -221,7 +221,7 @@ defmodule Axonn.Engine.RunDirective do
 
       accept([])
       require_atomic?(false)
-      change(set_attribute(:undelivered_at, &DateTime.utc_now/0))
+      change(set_attribute(:undelivered_at, &Axonn.Engine.Clock.now/0))
       change({Axonn.Engine.Changes.SettleMessage, fate: :undelivered})
     end
 
@@ -237,7 +237,7 @@ defmodule Axonn.Engine.RunDirective do
       accept([])
       require_atomic?(false)
       validate(absent([:delivered_at, :undelivered_at, :withdrawn_at]))
-      change(set_attribute(:withdrawn_at, &DateTime.utc_now/0))
+      change(set_attribute(:withdrawn_at, &Axonn.Engine.Clock.now/0))
       change({Axonn.Engine.Changes.SettleMessage, fate: :answered})
     end
   end

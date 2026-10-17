@@ -95,7 +95,12 @@ defmodule Axonn.Engine.Evals.Experiments.GuardrailWorker do
         "(lower bound #{facts["lower_bound"]})"
 
   defp broadcast({:ok, experiment} = result, event) do
-    Phoenix.PubSub.broadcast(Axonn.Engine.Config.pubsub(), Experiments.topic(), {:experiment, event, experiment})
+    Phoenix.PubSub.broadcast(
+      Axonn.Engine.Config.pubsub(),
+      Experiments.topic(),
+      {:experiment, event, experiment}
+    )
+
     result
   end
 

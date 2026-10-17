@@ -78,8 +78,8 @@ defmodule Axonn.Engine.Executors.Tool do
   """
   @spec perform(Context.t(), module(), [atom()], map()) :: result()
   def perform(%Context{run: run, stage: stage} = context, tool, produces, consumed) do
-    started_at = DateTime.utc_now()
-    started = System.monotonic_time(:millisecond)
+    started_at = Axonn.Engine.Clock.now()
+    started = Axonn.Engine.Clock.monotonic_time(:millisecond)
 
     tool_context = %ToolContext{
       run_id: run.id,
@@ -95,7 +95,7 @@ defmodule Axonn.Engine.Executors.Tool do
       Executor.dispatch(request, fn -> invoke(tool, consumed, tool_context) end, Codec.Term)
 
     result = products(raw, produces)
-    duration_ms = System.monotonic_time(:millisecond) - started
+    duration_ms = Axonn.Engine.Clock.monotonic_time(:millisecond) - started
 
     :ok = account(context, {request, call}, result, started_at, duration_ms)
     :ok = Manifest.record(context, Map.put(manifest_entry(tool), "call", "tool"))

@@ -3,7 +3,7 @@ defmodule Axonn.Engine.Test.Flows.ProbeDomain do
   use Ash.Domain, validate_config_inclusion?: false
 
   resources do
-    resource Axonn.Engine.Test.Flows.Probe
+    resource(Axonn.Engine.Test.Flows.Probe)
   end
 end
 

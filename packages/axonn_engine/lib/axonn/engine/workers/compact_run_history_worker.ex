@@ -30,7 +30,7 @@ defmodule Axonn.Engine.Workers.CompactRunHistoryWorker do
 
   @doc "The cutoff one pass judges every thread against."
   @spec idle_since(pos_integer() | nil, DateTime.t()) :: DateTime.t()
-  def idle_since(days \\ nil, now \\ DateTime.utc_now()) do
+  def idle_since(days \\ nil, now \\ Axonn.Engine.Clock.now()) do
     DateTime.add(now, -(days || idle_days()) * 24 * 60 * 60, :second)
   end
 

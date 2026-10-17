@@ -264,7 +264,12 @@ defmodule Axonn.Engine.Gates do
     Axonn.Resource.Span.emit(
       [:axonn, :flow, flow, :gate, gate.kind, :answered],
       %{
-        ask: DateTime.diff(gate.decided_at || DateTime.utc_now(), gate.inserted_at, :millisecond)
+        ask:
+          DateTime.diff(
+            gate.decided_at || Axonn.Engine.Clock.now(),
+            gate.inserted_at,
+            :millisecond
+          )
       },
       Axonn.Resource.Span.metadata(%{
         flow: flow,
@@ -475,14 +480,14 @@ defmodule Axonn.Engine.Gates do
     end
   end
 
-  defp default_expiry, do: DateTime.add(DateTime.utc_now(), wait_seconds(), :second)
+  defp default_expiry, do: DateTime.add(Axonn.Engine.Clock.now(), wait_seconds(), :second)
 
   @unexpiring_seconds 100 * 365 * 24 * 60 * 60
 
   defp default_expiry(kind) do
     if Pipelines.gate_expires?(kind),
       do: default_expiry(),
-      else: DateTime.add(DateTime.utc_now(), @unexpiring_seconds, :second)
+      else: DateTime.add(Axonn.Engine.Clock.now(), @unexpiring_seconds, :second)
   end
 
   defp fetch(gate_id, opts) do

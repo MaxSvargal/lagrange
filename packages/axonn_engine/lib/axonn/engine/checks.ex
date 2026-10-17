@@ -287,7 +287,7 @@ defmodule Axonn.Engine.Checks do
 
   defp run_check(check, %Context{} = context) do
     artifact = Map.get(context.artifacts, check.judges)
-    started = System.monotonic_time(:millisecond)
+    started = Axonn.Engine.Clock.monotonic_time(:millisecond)
 
     answer =
       try do
@@ -298,7 +298,7 @@ defmodule Axonn.Engine.Checks do
         kind, reason -> {:not_run, {kind, reason}}
       end
 
-    verdict(check, artifact, answer, System.monotonic_time(:millisecond) - started)
+    verdict(check, artifact, answer, Axonn.Engine.Clock.monotonic_time(:millisecond) - started)
   end
 
   defp verdict(check, artifact, answer, duration_ms) do

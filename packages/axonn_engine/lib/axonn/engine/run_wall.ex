@@ -149,7 +149,7 @@ defmodule Axonn.Engine.RunWall do
       """)
 
       accept([:run_id, :stage_id, :code, :detail, :kind, :repaired_at])
-      change(set_new_attribute(:detected_at, &DateTime.utc_now/0))
+      change(set_new_attribute(:detected_at, &Axonn.Engine.Clock.now/0))
 
       upsert?(true)
       upsert_identity(:one_wall_per_stage_and_code)

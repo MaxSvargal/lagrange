@@ -114,7 +114,7 @@ defmodule Axonn.Engine.Run do
   @spec default_stale_before() :: DateTime.t()
   def default_stale_before do
     DateTime.add(
-      DateTime.utc_now(),
+      Axonn.Engine.Clock.now(),
       -Axonn.Engine.Models.silence_ms(),
       :millisecond
     )
@@ -137,7 +137,7 @@ defmodule Axonn.Engine.Run do
       |> Application.get_env(Axonn.Engine.StageRunner, [])
       |> Keyword.get(:lease_ms, 90_000)
 
-    DateTime.add(DateTime.utc_now(), lease_ms, :millisecond)
+    DateTime.add(Axonn.Engine.Clock.now(), lease_ms, :millisecond)
   end
 
   postgres do
@@ -1237,7 +1237,7 @@ defmodule Axonn.Engine.Run do
       # An operator admits runs in its house tenant only.
       validate({Axonn.Resource.Validations.HouseWorkOnly, field: :tenant_id})
 
-      change(set_new_attribute(:admitted_at, &DateTime.utc_now/0))
+      change(set_new_attribute(:admitted_at, &Axonn.Engine.Clock.now/0))
       change(Axonn.Engine.Changes.CaptureFromTenantDefault)
       change({Axonn.Engine.Changes.SettleMessage, fate: :started})
       change(Axonn.Engine.Changes.RecordSupplied)
@@ -1298,7 +1298,7 @@ defmodule Axonn.Engine.Run do
       )
 
       change(set_attribute(:origin, :house))
-      change(set_new_attribute(:admitted_at, &DateTime.utc_now/0))
+      change(set_new_attribute(:admitted_at, &Axonn.Engine.Clock.now/0))
       change(Axonn.Engine.Run.Changes.OpenTraceRoot)
     end
 
@@ -1375,7 +1375,7 @@ defmodule Axonn.Engine.Run do
       argument(:current_stage, Axonn.Engine.Role)
 
       change(transition_state(:running))
-      change(set_new_attribute(:started_at, &DateTime.utc_now/0))
+      change(set_new_attribute(:started_at, &Axonn.Engine.Clock.now/0))
       change(atomic_update(:current_stage, expr(^arg(:current_stage) || starting_stage)))
       # The slot itself was taken before this action ran -- see
       # `Axonn.Engine.Admission` -- and this records that this run is the one
@@ -1439,7 +1439,7 @@ defmodule Axonn.Engine.Run do
       change(transition_state(:completed))
       change(set_attribute(:terminal_cause, :ok))
       change(set_attribute(:current_stage, nil))
-      change(set_attribute(:terminated_at, &DateTime.utc_now/0))
+      change(set_attribute(:terminated_at, &Axonn.Engine.Clock.now/0))
     end
 
     update :fail do
@@ -1484,7 +1484,7 @@ defmodule Axonn.Engine.Run do
       change(transition_state(:failed))
       change(atomic_update(:terminal_cause, expr(^arg(:terminal_cause))))
       change(atomic_update(:failed_stage, expr(^arg(:failed_stage) || current_stage)))
-      change(set_attribute(:terminated_at, &DateTime.utc_now/0))
+      change(set_attribute(:terminated_at, &Axonn.Engine.Clock.now/0))
     end
 
     update :cancel do
@@ -1511,7 +1511,7 @@ defmodule Axonn.Engine.Run do
 
       change(transition_state(:cancelled))
       change(atomic_update(:terminal_cause, expr(^arg(:terminal_cause))))
-      change(set_attribute(:terminated_at, &DateTime.utc_now/0))
+      change(set_attribute(:terminated_at, &Axonn.Engine.Clock.now/0))
     end
 
     update :reroute do
@@ -1530,7 +1530,7 @@ defmodule Axonn.Engine.Run do
 
       change(transition_state(:cancelled))
       change(set_attribute(:terminal_cause, :rerouted))
-      change(set_attribute(:terminated_at, &DateTime.utc_now/0))
+      change(set_attribute(:terminated_at, &Axonn.Engine.Clock.now/0))
     end
 
     # The sweep's write, paired with the read above: `:stranded` says which rows,
@@ -1556,7 +1556,7 @@ defmodule Axonn.Engine.Run do
 
       change(transition_state(:failed))
       change(set_attribute(:terminal_cause, :stranded))
-      change(set_attribute(:terminated_at, &DateTime.utc_now/0))
+      change(set_attribute(:terminated_at, &Axonn.Engine.Clock.now/0))
       change(Axonn.Engine.Changes.LogStrand)
     end
 
@@ -1691,7 +1691,7 @@ defmodule Axonn.Engine.Run do
       change({Axonn.Resource.Changes.RequireState, state: :awaiting_input})
       change(transition_state(:expired))
       change(set_attribute(:terminal_cause, :gate_expired))
-      change(set_attribute(:terminated_at, &DateTime.utc_now/0))
+      change(set_attribute(:terminated_at, &Axonn.Engine.Clock.now/0))
     end
 
     # The run moves to the next role. Not a state-machine
@@ -2006,7 +2006,7 @@ defmodule Axonn.Engine.Run do
       """)
 
       accept([])
-      change(set_attribute(:events_archived_at, &DateTime.utc_now/0))
+      change(set_attribute(:events_archived_at, &Axonn.Engine.Clock.now/0))
     end
   end
 

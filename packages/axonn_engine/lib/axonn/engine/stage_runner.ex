@@ -236,7 +236,7 @@ defmodule Axonn.Engine.StageRunner do
   defp waiter(context, disposition, start, holder, {owner, ref, decided}) do
     run_id = context.run.id
     :ok = claim(run_id)
-    started = System.monotonic_time(:millisecond)
+    started = Axonn.Engine.Clock.monotonic_time(:millisecond)
     result = execute(context, disposition)
 
     case :atomics.compare_exchange(decided, 1, @undecided, @job_settles) do
@@ -273,7 +273,7 @@ defmodule Axonn.Engine.StageRunner do
   end
 
   defp summary(result, started) do
-    base = %{"elapsed_ms" => System.monotonic_time(:millisecond) - started}
+    base = %{"elapsed_ms" => Axonn.Engine.Clock.monotonic_time(:millisecond) - started}
 
     case result do
       {:snooze, seconds} ->
@@ -297,7 +297,7 @@ defmodule Axonn.Engine.StageRunner do
   defp await(pid, ref, decided, run_id, holder) do
     monitor = Process.monitor(pid)
     await_ms = config(:await_ms)
-    since = System.monotonic_time(:millisecond)
+    since = Axonn.Engine.Clock.monotonic_time(:millisecond)
 
     if await_ms <= 0 do
       detach_or_wait(pid, monitor, ref, decided, run_id, holder, since, await_ms)
@@ -347,7 +347,7 @@ defmodule Axonn.Engine.StageRunner do
   # make slow, and leaving on that would be leaving for no reason.
   defp silent_for(run_id, since) do
     case Axonn.Engine.Runtime.last_output_at(run_id) do
-      {:ok, at} -> System.monotonic_time(:millisecond) - max(at, since)
+      {:ok, at} -> Axonn.Engine.Clock.monotonic_time(:millisecond) - max(at, since)
       :none -> 0
     end
   end

@@ -65,7 +65,9 @@ defmodule Axonn.Engine.Invariants do
   end
 
   defp start_check(run_id) do
-    case Task.Supervisor.start_child(Axonn.Engine.Config.task_supervisor(), fn -> check_run(run_id) end) do
+    case Task.Supervisor.start_child(Axonn.Engine.Config.task_supervisor(), fn ->
+           check_run(run_id)
+         end) do
       {:ok, _pid} -> :ok
       {:error, reason} -> warn("run #{run_id}", "no check started", reason)
     end
@@ -101,7 +103,7 @@ defmodule Axonn.Engine.Invariants do
 
   defp repair(rule, subject, facts) do
     case rule.repair(subject, facts) do
-      :ok -> DateTime.utc_now()
+      :ok -> Axonn.Engine.Clock.now()
       :none -> nil
       {:error, reason} -> repair_failed(rule, subject, reason)
     end

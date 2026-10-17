@@ -145,7 +145,10 @@ defmodule Axonn.Engine.Walls do
             "new_run_id" => new_run.id,
             "terminal_cause" => previous.terminal_cause && to_string(previous.terminal_cause),
             "seconds_after_end" =>
-              DateTime.diff(new_run.inserted_at || DateTime.utc_now(), previous.terminated_at)
+              DateTime.diff(
+                new_run.inserted_at || Axonn.Engine.Clock.now(),
+                previous.terminated_at
+              )
           }
         })
 

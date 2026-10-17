@@ -345,7 +345,7 @@ defmodule Axonn.Engine.Stage do
       accept([:run_id, :role, :pass, :attempt, :input])
       argument(:key, :string, allow_nil?: true)
       change(set_attribute(:key, arg(:key)))
-      change(set_new_attribute(:started_at, &DateTime.utc_now/0))
+      change(set_new_attribute(:started_at, &Axonn.Engine.Clock.now/0))
 
       # Minted here: `--session-id` assigns the id BEFORE launch, so the row names
       # the session while the invocation runs, for continuations, interrupts and
@@ -362,7 +362,7 @@ defmodule Axonn.Engine.Stage do
       """)
 
       accept([:run_id, :role, :pass, :attempt, :input])
-      change(set_new_attribute(:started_at, &DateTime.utc_now/0))
+      change(set_new_attribute(:started_at, &Axonn.Engine.Clock.now/0))
       change(set_new_attribute(:model_session_id, &Ash.UUID.generate/0))
     end
 
@@ -590,7 +590,7 @@ defmodule Axonn.Engine.Stage do
       argument(:plan, :map)
       argument(:self_check_detail, :map)
       require_atomic?(false)
-      change(set_attribute(:finished_at, &DateTime.utc_now/0))
+      change(set_attribute(:finished_at, &Axonn.Engine.Clock.now/0))
       change(Axonn.Engine.Changes.RecordArtifacts)
     end
 
@@ -606,7 +606,7 @@ defmodule Axonn.Engine.Stage do
       require_atomic?(false)
       change(set_attribute(:reused_from_stage_id, arg(:reused_from_stage_id)))
       change(set_attribute(:outcome, :ok))
-      change(set_attribute(:finished_at, &DateTime.utc_now/0))
+      change(set_attribute(:finished_at, &Axonn.Engine.Clock.now/0))
       change({Axonn.Engine.Changes.RecordArtifacts, reused?: true})
     end
   end

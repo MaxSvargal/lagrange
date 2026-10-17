@@ -230,7 +230,8 @@ defmodule Axonn.Engine.StageExecution do
         {context.stage.role, Map.get(context.stage, :pass)}
       )
 
-    clock = StageClock.start(silence_ms, ceiling_ms, System.monotonic_time(:millisecond))
+    clock =
+      StageClock.start(silence_ms, ceiling_ms, Axonn.Engine.Clock.monotonic_time(:millisecond))
 
     # `Task.Supervisor.async_nolink/2` when tracing is off; when on, the
     # role's model calls stay inside this job's trace.
@@ -256,7 +257,10 @@ defmodule Axonn.Engine.StageExecution do
   # it down if it outlives the escalation, and on every other path it has
   # already answered. A run that parks holds no process.
   defp await_stage(task, %Context{} = context, clock) do
-    case Task.yield(task, StageClock.slice_ms(clock, System.monotonic_time(:millisecond))) do
+    case Task.yield(
+           task,
+           StageClock.slice_ms(clock, Axonn.Engine.Clock.monotonic_time(:millisecond))
+         ) do
       {:ok, %{status: _} = result} ->
         {:ok, result}
 
@@ -281,7 +285,7 @@ defmodule Axonn.Engine.StageExecution do
   # ⚠️ A result, not an error: an expired bound happened to the stage and is no
   # fault in this job. Raising would retry the stage.
   defp judge_stage(task, %Context{} = context, clock) do
-    now = System.monotonic_time(:millisecond)
+    now = Axonn.Engine.Clock.monotonic_time(:millisecond)
 
     case StageClock.judge(clock, now, Runtime.last_output_at(context.run.id)) do
       {:run, clock} ->

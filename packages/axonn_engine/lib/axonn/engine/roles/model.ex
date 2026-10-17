@@ -276,7 +276,7 @@ defmodule Axonn.Engine.Roles.Model do
       fn ->
         :ok = Runtime.register_invocation(context.run.id)
         request = request(context, phase, prompt, launch)
-        started_at = DateTime.utc_now()
+        started_at = Axonn.Engine.Clock.now()
 
         streamed = fn answer ->
           Transcript.streaming(context, phase, transcript(reply, opts), fn on_event ->

@@ -129,7 +129,7 @@ defmodule Axonn.Engine.Evals.Replays.Rerun do
   """
   @spec await([Ash.UUID.t()], non_neg_integer()) :: [Run.t()]
   def await(run_ids, timeout_ms \\ @await_ms) do
-    deadline = System.monotonic_time(:millisecond) + timeout_ms
+    deadline = Axonn.Engine.Clock.monotonic_time(:millisecond) + timeout_ms
     wait(run_ids, deadline)
   end
 
@@ -141,7 +141,7 @@ defmodule Axonn.Engine.Evals.Replays.Rerun do
       Enum.all?(runs, &(&1.state in Run.terminal_states())) ->
         runs
 
-      System.monotonic_time(:millisecond) > deadline ->
+      Axonn.Engine.Clock.monotonic_time(:millisecond) > deadline ->
         Logger.warning("replay: #{length(run_ids)} runs did not end before the deadline")
         runs
 

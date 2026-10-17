@@ -48,7 +48,7 @@ defmodule Axonn.Engine.Atlas.Live do
   @doc "The live work at `opts[:now]` (default now)."
   @spec snapshot(keyword()) :: t()
   def snapshot(opts \\ []) do
-    now = Keyword.get_lazy(opts, :now, &DateTime.utc_now/0)
+    now = Keyword.get_lazy(opts, :now, &Axonn.Engine.Clock.now/0)
     product = Pipelines.call(Pipelines.observer(), :live_registries, [], [])
     entries = registry_entries(product)
     leases = leases()

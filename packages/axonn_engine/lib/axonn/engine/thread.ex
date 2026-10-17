@@ -233,7 +233,7 @@ defmodule Axonn.Engine.Thread do
       # timestamp below is set in the same action.
       require_atomic?(false)
       change(transition_state(:deleted))
-      change(set_attribute(:deleted_at, &DateTime.utc_now/0))
+      change(set_attribute(:deleted_at, &Axonn.Engine.Clock.now/0))
       change(Axonn.Engine.Changes.CancelThreadRuns)
     end
   end

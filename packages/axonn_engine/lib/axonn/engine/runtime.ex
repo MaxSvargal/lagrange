@@ -14,7 +14,7 @@ defmodule Axonn.Engine.Runtime do
   it vanishes with that process and cannot outlive what it points at.
   `Axonn.Engine.Teardown.reap_invocation/1` looks it up to stop billing.
 
-  Its value holds `last_output_at` on `System.monotonic_time(:millisecond)`,
+  Its value holds `last_output_at` on `Axonn.Engine.Clock.monotonic_time(:millisecond)`,
   moved forward on every stream event (`note_output/1`): the evidence of
   progress a silence check judges by. Monotonic, because wall-clock time can go
   backwards; in the registry, because a row would be a write per token.
@@ -43,7 +43,7 @@ defmodule Axonn.Engine.Runtime do
   @spec register_invocation(String.t()) :: :ok
   def register_invocation(run_id) when is_binary(run_id) do
     case Registry.register(__MODULE__, {:invocation, run_id}, %{
-           last_output_at: System.monotonic_time(:millisecond)
+           last_output_at: Axonn.Engine.Clock.monotonic_time(:millisecond)
          }) do
       {:ok, _owner} ->
         :ok
@@ -67,7 +67,7 @@ defmodule Axonn.Engine.Runtime do
   """
   @spec note_output(String.t()) :: :ok
   def note_output(run_id) when is_binary(run_id) do
-    now = System.monotonic_time(:millisecond)
+    now = Axonn.Engine.Clock.monotonic_time(:millisecond)
 
     _ =
       Registry.update_value(__MODULE__, {:invocation, run_id}, fn value ->
@@ -79,7 +79,7 @@ defmodule Axonn.Engine.Runtime do
 
   @doc """
   When `run_id`'s invocation was last known to be alive, on
-  `System.monotonic_time(:millisecond)`.
+  `Axonn.Engine.Clock.monotonic_time(:millisecond)`.
 
   `:none` means no invocation is registered, including when the process died. A
   caller waiting on silence must read it as "nothing is producing".
@@ -133,7 +133,11 @@ defmodule Axonn.Engine.Runtime do
   """
   @spec stop(String.t()) :: :ok
   def stop(run_id) when is_binary(run_id) do
-    Phoenix.PubSub.broadcast(Axonn.Engine.Config.pubsub(), stop_topic(run_id), {__MODULE__, :stop, run_id})
+    Phoenix.PubSub.broadcast(
+      Axonn.Engine.Config.pubsub(),
+      stop_topic(run_id),
+      {__MODULE__, :stop, run_id}
+    )
   end
 
   @doc """
