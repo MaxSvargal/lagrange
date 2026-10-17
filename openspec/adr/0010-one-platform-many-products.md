@@ -1,6 +1,6 @@
 # ADR 0010: One platform, many products
 
-- **Status:** proposed
+- **Status:** accepted
 - **Date:** 2026-10-17
 - **Produced by:** `refine-the-platform-and-framework`
 - **Applies to:** `apps/**`, `packages/**`, `ops/contexts.exs`, every

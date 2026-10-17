@@ -5,6 +5,8 @@
 - **Produced by:** an explore session; first carried out by
   `make-the-run-engine-product-agnostic`
 - **Applies to:** `apps/axonn/lib/axonn/**`, `packages/**`
+- **Amended by:** [ADR 0010](0010-one-platform-many-products.md), which moves
+  `Hosting`, `Routing` and `Sandbox` from L1 to L3.
 - **Supersedes:** ADR 0007's line "Spark DSL for the pipeline is deferred
   until a second pipeline (the capture roles) moves onto the same engine".
   Everything else in ADR 0007 stands.
@@ -34,6 +36,8 @@ engine, the part that changes with every product.
 | **L2 framework** | What every agent pipeline needs to run | `engine/` (`Axonn.Engine`), `model_access/` (with `images/`, `Axonn.ModelAccess.Images`, the image seam), `tracing/` |
 | **L1 platform services** | What every product and the engine need to be sold, hosted and operated, with no generation in it | `accounts/`, `tenancy/` (with `fair_engine.ex` and the tenant workers in `tenancy/workers/`), `scope/` and `resource/` (the tenant-isolation extension), `repo/`, `billing/`, `metering/`, `routing/`, `operators/`, `passkeys/`, `storage/`, `assets/`, `mailer/`, `hosting/` (`Axonn.Hosting`) |
 | **L0 libraries** | Code with no platform vocabulary | `ex_sandbox`, `ash_sandbox`; the generated-app kit (`packages/axonn_kit`, `axonn_ai`, `axonn_payments`), which names what a generated app and the platform share and nothing else; candidates: the model harness (`engine/roles/model/**`), the workspace half of `storage/` |
+
+[ADR 0010](0010-one-platform-many-products.md) amends this table: `hosting/`, `routing/` and `Sandbox` move from L1 to L3 as the app builder's `app-hosting` capability.
 
 Every directory under `apps/axonn/lib/axonn` has a row. A new one gets a
 row in the diff that creates it.

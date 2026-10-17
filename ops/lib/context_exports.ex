@@ -218,9 +218,12 @@ defmodule Ops.ContextExports do
 
   @doc "The committed ceiling of each context's listed exports under `repo_root`."
   def ceilings(repo_root) do
-    repo_root
-    |> Path.join(@ceilings)
-    |> File.read!()
+    repo_root |> Path.join(@ceilings) |> File.read!() |> read_ceilings()
+  end
+
+  @doc "The `name<TAB>count` rows of a ceilings file's `text`, comment lines skipped."
+  def read_ceilings(text) do
+    text
     |> String.split("\n", trim: true)
     |> Enum.reject(&String.starts_with?(&1, "#"))
     |> Map.new(fn line ->
