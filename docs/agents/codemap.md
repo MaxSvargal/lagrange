@@ -21,7 +21,6 @@ Rows marked (P) are in `packages/axonn_platform/lib/axonn`; the rest are in
 | `routing/` | 35 | Hostnames → environments, domain verification, certificate authorization | `routing` |
 | `tenancy/` (P) | 30 | Tenant identity and isolation, and cross-tenant Oban plumbing (`fair_engine.ex`, `workers/`) | `tenancy` |
 | `operators/` (P) | 25 | Platform staff who use the admin app | `operators` |
-| `model_access/` | 21 | Credentials, and launching and confining the agent CLI (`cli/launch.ex`, argv in `cli/args.ex`, env in `cli/env.ex`, stream parsing in `cli/events.ex`), and `consumption.ex` (delegated and image consumption, recorded through `Metering`) | `model-access` |
 | `billing/` (P) | 16 | Plans, subscriptions and provider events (Stripe and a fake) | `billing` |
 | `storage/` (P) | 12 | The only module that runs `git` (`repository.ex`), workspaces, object storage, content sniffing (`content.ex`) | none |
 | `verification/` (P) | 3 | Recorded check violations (`Axonn.Verification.Violation`) and the platform recorder | `verification` |
@@ -36,7 +35,7 @@ Rows marked (P) are in `packages/axonn_platform/lib/axonn`; the rest are in
 
 Layers (ADR 0008): a directory may name the layers below it, never above.
 L3 products and shell: `design/`, `build/`, `studio/`, `release/`, `axonn_web`, `axonn_admin`.
-L2 framework: `engine/` and `tracing/` (both in `packages/axonn_engine`), `model_access/`. L1 platform services: the
+L2 framework: `engine/` and `tracing/` (both in `packages/axonn_engine`), `model_access/` (`packages/axonn_model_access`). L1 platform services: the
 rest. `ops/contexts.exs` is the list. No L1 directory names an L2 or L3 module
 (`platform/FR-001`). `ops/contexts.exs` assigns every directory its layer and
 lists the modules other contexts may name (`platform/FR-003`,
@@ -100,6 +99,7 @@ and it has its own daisyUI components. Capability: `admin-console`.
 | Path | What |
 |---|---|
 | `packages/axonn_platform/` | The L1 platform services (`platform/FR-008`..`FR-010`): the (P) rows above, `Axonn.Platform.Config` (repo, PubSub, task supervisor, Oban) and `Axonn.Platform.Supervisor`, which `Axonn.Application` starts. `priv/billing` and `priv/passkeys`. `dev/standalone/`: the stand-in project resource for a build alone. `test/`: the database-free platform tests; database-backed ones stay in `apps/axonn/test/axonn`. Depends on `axonn_resource` and `axonn_payments` only |
+| `packages/axonn_model_access/` | Model access (`model-access/FR-043`): credentials, the agent CLI (`cli/launch.ex`, `cli/args.ex`, `cli/env.ex`, `cli/events.ex`), `engine_harness.ex`, `images/`, `consumption.ex`, `config.ex`, `supervisor.ex`. `test/`: the database-free tests |
 | `packages/axonn_engine/` | The run engine, product-agnostic (`agents/FR-391`, `agents/FR-450`). `lib/axonn/engine/`: threads, `Run` and its stages, leases, gates and pause (`run.ex`, `gates.ex`, `pause.ex`), the pipeline reader (`pipeline.ex`, `pipelines.ex`, `registry.ex`), the role runtime and model harness (`roles/`, `harness/`), the AgentRuns port (`port/`), Oban workers, `config.ex` and `supervisor.ex`, and what a product writes against: the pipeline DSL (`pipeline/dsl.ex`), the seam behaviours (`lifecycle.ex`, `restorable.ex`, `prompt_source.ex`, `profile_source.ex`, `observer.ex`), `check.ex`, `tool.ex`, `declaration.ex`. `lib/axonn/tracing*`: Tracing. `dev/fakes/`: the port fakes. `test/support/kit/`: the test kit and port conformance suites; `test/support/fixtures/`: the standalone registry. Names no `apps/` module |
 | `packages/axonn_resource/lib/axonn/verification/`, `resource/verification/` | The check runtime (`Axonn.Verification.Runtime`, `Violated`, `Recorder`) and the `verification` section that attaches `ensures` to actions (`Axonn.Resource.Verification`) |
 | `packages/axonn_resource/lib/axonn/resource/effects*` | The `effects` section (`Axonn.Resource.Effects`), the outbox port, `Testing` (`run_effects/0`, `assert_effect/2`) and `mix effects.check` with its allowance `ops/baselines/effects_check.tsv` |

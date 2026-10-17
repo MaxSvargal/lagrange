@@ -216,6 +216,7 @@
       Axonn.Engine.Cancellation,
       Axonn.Engine.Check,
       Axonn.Engine.Check.Context,
+      Axonn.Engine.Config,
       Axonn.Engine.Continuation,
       Axonn.Engine.Conversation,
       Axonn.Engine.Declaration,
@@ -386,11 +387,11 @@
       Axonn.ModelAccess.Cli.Events,
       Axonn.ModelAccess.Cli.Grants,
       Axonn.ModelAccess.Cli.Invoke,
-      Axonn.ModelAccess.Cli.Provenance,
       Axonn.ModelAccess.Images,
       Axonn.ModelAccess.Images.Gemini,
       Axonn.ModelAccess.Pins,
-      Axonn.ModelAccess.Seed
+      Axonn.ModelAccess.Seed,
+      Axonn.ModelAccess.Supervisor
     ]
   ],
   "Operators" => [

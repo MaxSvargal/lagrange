@@ -17,7 +17,8 @@ defmodule Ops.ContextBrief do
   @tests "apps/axonn/test/axonn"
   @trees [
     {"apps/axonn", "apps/axonn/lib/axonn"},
-    {"packages/axonn_platform", "packages/axonn_platform/lib/axonn"}
+    {"packages/axonn_platform", "packages/axonn_platform/lib/axonn"},
+    {"packages/axonn_model_access", "packages/axonn_model_access/lib/axonn"}
   ]
 
   @type t :: %{
@@ -114,7 +115,7 @@ defmodule Ops.ContextBrief do
   end
 
   defp app_modules do
-    for app <- [:axonn, :axonn_platform],
+    for app <- [:axonn, :axonn_platform, :axonn_model_access],
         :ok == Application.ensure_loaded(app),
         {:ok, modules} = :application.get_key(app, :modules),
         module <- modules,
@@ -285,7 +286,7 @@ defmodule Ops.ContextBrief do
     #{domains_text(brief.domains)}
     Requirements naming its modules: #{list(brief.requirements)}
 
-    Tests: #{brief.test_command || "none under #{@tests} or packages/axonn_platform/test/axonn"}
+    Tests: #{brief.test_command || "none under #{@tests} or packages/*/test/axonn"}
 
     precommit steps on its files:
     #{Enum.map_join(brief.gates, "\n", &"  #{&1.step} (#{&1.scope}): #{&1.fix}")}

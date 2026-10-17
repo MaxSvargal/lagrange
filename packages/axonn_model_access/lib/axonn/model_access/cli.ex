@@ -1,0 +1,187 @@
+defmodule Axonn.ModelAccess.Cli do
+  @moduledoc """
+  The port-driving loop that gets an answer out of the local agent CLI.
+  The `Cli.*` modules decide what to launch; this one drives the port.
+
+  Easy to get silently wrong:
+
+    * The ack. muontrap stops delivering output after 10240 unacknowledged
+      bytes, so `Cli.Events.acknowledge/2` runs on every chunk.
+    * Line reassembly. `Cli.Events.split_lines/1` holds the partial tail
+      uncapped, so a long `result` line is never truncated.
+    * `confine/3` raises on a host lacking `bwrap`/`sandbox-exec`, so it is
+      pre-flighted and answered as `{:cannot_confine, capability, detail}`.
+
+  `:text` is `result["result"]` from the terminal event, the same line that
+  carries `usage`, so text and accounting agree. Without that line this
+  returns a named error carrying a bounded, redacted tail of the output.
+
+  `opts[:on_event]` sees each event as it arrives (tool-call transcripts) but
+  must never accumulate usage, and does not make `invoke/3` stream.
+
+  Two invocations of one run share a home that is wiped on launch, so the
+  home is held with a cluster-wide `:global` lock; a second caller gets
+  `{:error, {:agent_home_busy, path}}` rather than blocking. A storage root
+  shared by two separate clusters is outside this guard.
+  """
+
+  alias Axonn.ModelAccess.Cli.Invoke
+  alias Axonn.Storage.Filesystem
+
+  @behaviour Axonn.ModelAccess.Cli.Driver
+
+  @doc """
+  Runs one interaction through the locally installed agent CLI.
+
+  ## Options
+
+    * `:env` — credentials as `{name, value}` pairs, set on the child only.
+    * `:on_event` — 1-arity function called with each decoded event.
+      Answering `{:halt, reason}` ends the child, and the invocation is
+      interrupted with `{:halted, reason}`.
+    * `:deadline_ms` — overrides `Cli.Events.no_output_deadline_ms/0`.
+    * `:tools`, `:session_id`, `:resume_session_id`, `:max_turns`,
+      `:max_budget_usd` — passed to `Cli.Args.invocation_args/2`.
+
+  `:storage_path` and `:cd` are refused: the platform derives both, and a
+  caller-set `:cd` would start a confined child outside its boundary.
+  """
+  @impl Axonn.ModelAccess.Cli.Driver
+  def invoke(prompt, %{storage_path: storage_path} = paths, opts) when is_binary(prompt) do
+    # Filled first so a platform credential is among the redacted secrets.
+    opts = opts |> Invoke.with_provider() |> Invoke.opts(Invoke.credential_sources())
+
+    with :ok <- refuse_supplied_storage_path(opts),
+         :ok <- refuse_supplied_cd(opts) do
+      exclusively(storage_path, fn ->
+        Axonn.ModelAccess.Cli.Stream.launch(prompt, storage_path, Map.get(paths, :cwd), opts)
+      end)
+    end
+  end
+
+  def invoke(prompt, _paths, _opts) when is_list(prompt) do
+    # The CLI takes one `-p <prompt>`; rendering a message list into it would
+    # invent a transcript format.
+    {:error, {:unsupported_prompt_shape, :message_list}}
+  end
+
+  @doc """
+  Whether a launch begun now would find a credential among the platform's
+  own sources (`Invoke.credential_sources/0`).
+  """
+  @impl Axonn.ModelAccess.Cli.Driver
+  def availability do
+    []
+    |> Invoke.opts(Invoke.credential_sources())
+    |> Axonn.ModelAccess.Backend.invocation_availability()
+  end
+
+  @doc """
+  Interrupts the invocation `pid` (the `invoke/3` caller) is running.
+
+  The loop sends an interrupt request, waits `interrupt_grace_ms` for the
+  terminal event, closes input, waits `exit_grace_ms`, then kills the child.
+  The invocation answers `{:error, %Interruption{}}` with every event written.
+  A process with no invocation in flight ignores the message. Graces are config:
+
+      config :axonn_model_access, Axonn.ModelAccess.Backend.DelegatedCli,
+        interrupt_grace_ms: 10_000,
+        exit_grace_ms: 5_000
+  """
+  @spec interrupt(pid()) :: :ok
+  def interrupt(pid) when is_pid(pid) do
+    send(pid, {__MODULE__, :interrupt})
+    :ok
+  end
+
+  @doc """
+  One of the two graces `interrupt/1` escalates through, from
+  `config :axonn_model_access, Axonn.ModelAccess.Backend.DelegatedCli`.
+  """
+  @spec grace_ms(:interrupt_grace_ms | :exit_grace_ms) :: non_neg_integer()
+  def grace_ms(:interrupt_grace_ms), do: configured_grace(:interrupt_grace_ms, 10_000)
+  def grace_ms(:exit_grace_ms), do: configured_grace(:exit_grace_ms, 5_000)
+
+  @doc """
+  The longest an interrupted invocation takes to end by itself: both graces.
+  """
+  @spec escalation_ms() :: non_neg_integer()
+  def escalation_ms, do: grace_ms(:interrupt_grace_ms) + grace_ms(:exit_grace_ms)
+
+  defp configured_grace(key, default) do
+    Axonn.ModelAccess.Backend.DelegatedCli
+    |> Axonn.ModelAccess.Config.of()
+    |> Keyword.get(key, default)
+  end
+
+  @doc """
+  Drops an interrupt that reached the calling process after its invocation
+  ended, so it cannot interrupt the next one.
+  """
+  @spec flush_interrupts() :: :ok
+  def flush_interrupts do
+    receive do
+      {__MODULE__, :interrupt} -> flush_interrupts()
+    after
+      0 -> :ok
+    end
+  end
+
+  defp refuse_supplied_storage_path(opts) do
+    if Keyword.has_key?(opts, :storage_path) do
+      {:error, {:storage_path_not_caller_supplied, Filesystem}}
+    else
+      :ok
+    end
+  end
+
+  # Checked before anything is launched.
+  defp refuse_supplied_cd(opts) do
+    if Keyword.has_key?(opts, :cd) do
+      {:error, {:working_directory_not_caller_supplied, Filesystem}}
+    else
+      :ok
+    end
+  end
+
+  @pre_launch_refusals [
+    :unavailable,
+    :agent_home_busy,
+    :cannot_confine,
+    :storage_unavailable,
+    :launch_refused,
+    :storage_path_not_caller_supplied,
+    # `:environment_missing` is raised by the caller before `invoke/3` runs.
+    :working_directory_not_caller_supplied,
+    :environment_missing,
+    :unsupported_prompt_shape
+  ]
+
+  @doc """
+  Whether `reason` was produced before any child process existed.
+
+  Such reasons spent nothing, so no `Axonn.Metering.AccountingGap` is written.
+  Matched on the tag, since each reason carries its own detail.
+  """
+  @impl true
+  @spec pre_launch_refusal?(term()) :: boolean()
+  def pre_launch_refusal?(reason) when reason in @pre_launch_refusals, do: true
+  def pre_launch_refusal?({tag, _detail}) when tag in @pre_launch_refusals, do: true
+  def pre_launch_refusal?({tag, _detail, _more}) when tag in @pre_launch_refusals, do: true
+  def pre_launch_refusal?(_reason), do: false
+
+  defp exclusively(storage_path, fun) do
+    lock = {{__MODULE__, storage_path}, self()}
+    nodes = [node() | Node.list()]
+
+    if :global.set_lock(lock, nodes, 0) do
+      try do
+        fun.()
+      after
+        :global.del_lock(lock, nodes)
+      end
+    else
+      {:error, {:agent_home_busy, storage_path}}
+    end
+  end
+end

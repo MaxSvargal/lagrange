@@ -233,7 +233,7 @@ defmodule Axonn.Engine.Roles.Model.Guard do
         Install the Claude Code CLI so that `#{command}` resolves, or name the
         binary this deployment actually has:
 
-            config :axonn, Axonn.ModelAccess.Backend.DelegatedCli,
+            config :axonn_model_access, Axonn.ModelAccess.Backend.DelegatedCli,
               command: "/absolute/path/to/#{command}"
 
         ⚠️ PATH is read from the environment this node was STARTED with. A shell
@@ -252,7 +252,7 @@ defmodule Axonn.Engine.Roles.Model.Guard do
         that anything is missing (model-access/FR-014). Update the CLI, or name
         a binary this deployment has at or above the floor:
 
-            config :axonn, Axonn.ModelAccess.Backend.DelegatedCli,
+            config :axonn_model_access, Axonn.ModelAccess.Backend.DelegatedCli,
               command: "/absolute/path/to/claude"
 
         ⚠️ A CLI that will not report a version is treated as below the floor.
@@ -274,7 +274,7 @@ defmodule Axonn.Engine.Roles.Model.Guard do
 
         Raise the ceiling above the deadline:
 
-            config :axonn, Axonn.ModelAccess.Bounds,
+            config :axonn_model_access, Axonn.ModelAccess.Bounds,
               stage_ceiling_ms: [#{role}: #{deadline * 4}]
 
         ⚠️ Lowering the driver's own deadline is NOT the fix here. It would
