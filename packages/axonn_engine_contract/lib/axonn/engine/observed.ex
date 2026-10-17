@@ -1,8 +1,8 @@
 defmodule Axonn.Engine.Observed do
   @moduledoc """
   What observability reads from the engine (`observability/FR-001`,
-  `observability/FR-002`, `observability/FR-006`), named in
-  `config :axonn, Axonn.Observability, engine:` so observability never
+  `observability/FR-002`, `observability/FR-006`), named by the host
+  application's observability config so observability never
   names the engine: its flows' declarations, the run facts the health sweep
   counts, and the flow and step a stage ran.
   """
