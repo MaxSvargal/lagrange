@@ -7,7 +7,8 @@ defmodule Axonn.Resource.OperatorAccessTest do
   """
   use ExUnit.Case, async: true
 
-  alias Axonn.Resource.Test.Fakes.{Operator, OperatorCheck, StepUpCheck}
+  alias Axonn.Resource.Test.Fakes.Operator
+  alias Axonn.Resource.Checks.{ActorIsOperator, RecentSecondFactor}
 
   defmodule Actor do
     @moduledoc false
@@ -93,12 +94,12 @@ defmodule Axonn.Resource.OperatorAccessTest do
         authorize_if(always())
       end
 
-      policy [action([:suspend]), Axonn.Resource.Test.Fakes.OperatorCheck] do
-        forbid_unless(Axonn.Resource.Test.Fakes.StepUpCheck)
+      policy [action([:suspend]), Axonn.Resource.Checks.ActorIsOperator] do
+        forbid_unless(Axonn.Resource.Checks.RecentSecondFactor)
         authorize_if(always())
       end
 
-      bypass Axonn.Resource.Test.Fakes.OperatorCheck do
+      bypass Axonn.Resource.Checks.ActorIsOperator do
         authorize_if(always())
       end
 
@@ -158,10 +159,13 @@ defmodule Axonn.Resource.OperatorAccessTest do
              %{bypass?: true, condition: [{Ash.Policy.Check.ActorAttributeEquals, _}]},
              %{
                bypass?: nil,
-               condition: [{Ash.Policy.Check.Action, [{:action, [:suspend]} | _]}, {OperatorCheck, _}],
-               policies: [%{type: :forbid_unless, check_module: StepUpCheck} | _]
+               condition: [
+                 {Ash.Policy.Check.Action, [{:action, [:suspend]} | _]},
+                 {ActorIsOperator, _}
+               ],
+               policies: [%{type: :forbid_unless, check_module: RecentSecondFactor} | _]
              },
-             %{bypass?: true, condition: [{OperatorCheck, _}]}
+             %{bypass?: true, condition: [{ActorIsOperator, _}]}
              | _
            ] = Ash.Policy.Info.policies(Filtered)
   end
