@@ -11,6 +11,7 @@ defmodule AxonnPlatform.MixProject do
       elixirc_paths: elixirc_paths(Mix.env()),
       start_permanent: false,
       deps: deps(),
+      aliases: aliases(),
       lockfile: lockfile(),
       description:
         "The Axonn platform: accounts, tenancy, billing, metering, operators, " <>
@@ -23,6 +24,52 @@ defmodule AxonnPlatform.MixProject do
   defp elixirc_paths(:test), do: ["lib", "dev/standalone", "test/support"]
   defp elixirc_paths(:dev), do: ["lib", "dev/standalone"]
   defp elixirc_paths(_), do: ["lib"]
+
+  defp aliases, do: [test: [&test_in_container/1]]
+
+  # The shared test database is the app's: `axonn.test.container` starts the
+  # Postgres and re-enters `mix test` in this directory with `AXONN_DB_HOST` set.
+  defp test_in_container(args) do
+    app = Path.expand("../../apps/axonn", __DIR__)
+
+    case System.get_env("AXONN_DB_HOST") do
+      nil ->
+        app_step(app, ["axonn.test.container", "--suite-dir", __DIR__ | args])
+
+      _server ->
+        provision(app, System.get_env("AXONN_TEST_DB_FRESH"))
+        Mix.Task.run("test", args)
+    end
+  end
+
+  defp provision(_app, "ready"), do: :ok
+
+  defp provision(app, "1"),
+    do: app_step(app, ["do", "axonn.db.roles", "+", "ecto.migrate", "--quiet", "+", "axonn.db.own"])
+
+  defp provision(app, _named_server),
+    do:
+      app_step(app, [
+        "do",
+        "axonn.db.preflight",
+        "+",
+        "ecto.create",
+        "--quiet",
+        "+",
+        "ecto.migrate",
+        "--quiet"
+      ])
+
+  defp app_step(app, args) do
+    {_, status} =
+      System.cmd("mix", args,
+        cd: app,
+        env: [{"MIX_ENV", "test"}],
+        into: IO.binstream(:stdio, :line)
+      )
+
+    if status != 0, do: System.halt(status)
+  end
 
   defp lockfile do
     umbrella = Path.expand("../../mix.lock", __DIR__)

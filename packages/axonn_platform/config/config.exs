@@ -30,3 +30,23 @@ if config_env() == :test do
   config :axonn, Axonn.Storage.Filesystem,
     root: Path.expand("../tmp/test-tenant-storage", __DIR__)
 end
+
+if config_env() == :test do
+  config :axonn_resource, repo: Axonn.Platform.TestRepo
+
+  config :axonn_platform, Axonn.Platform.TestRepo,
+    username: "axonn_app",
+    password: System.get_env("AXONN_TEST_DB_PASSWORD", "app"),
+    hostname:
+      System.get_env("AXONN_TEST_DB_HOST") || System.get_env("AXONN_DB_HOST", "localhost"),
+    port:
+      String.to_integer(
+        System.get_env("AXONN_TEST_DB_PORT") || System.get_env("AXONN_DB_PORT", "5434")
+      ),
+    database: "axonn_test#{System.get_env("MIX_TEST_PARTITION")}",
+    pool: Ecto.Adapters.SQL.Sandbox,
+    pool_size: System.schedulers_online() * 2,
+    ownership_timeout: :infinity,
+    queue_target: 5_000,
+    queue_interval: 10_000
+end

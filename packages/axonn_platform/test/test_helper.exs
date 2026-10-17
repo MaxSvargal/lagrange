@@ -1,6 +1,26 @@
+alias Axonn.Platform.TestRepo
+
+{:ok, _} = TestRepo.start_link()
+
+TestRepo
+|> Ecto.Migrator.run(
+  Path.expand("../../../apps/axonn/priv/repo/migrations", __DIR__),
+  :up,
+  all: true,
+  log: false
+)
+
 {:ok, _} =
-  Supervisor.start_link([{Phoenix.PubSub, name: Axonn.Platform.PubSub}], strategy: :one_for_one)
+  Supervisor.start_link(
+    [
+      {Phoenix.PubSub, name: Axonn.Platform.PubSub},
+      {Oban, repo: TestRepo, testing: :manual, queues: false, plugins: false}
+    ],
+    strategy: :one_for_one
+  )
 
 {:ok, _} = Axonn.Platform.Supervisor.start_link()
 
 ExUnit.start()
+
+Ecto.Adapters.SQL.Sandbox.mode(TestRepo, :manual)
