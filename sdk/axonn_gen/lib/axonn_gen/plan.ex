@@ -405,7 +405,7 @@ defmodule AxonnGen.Plan do
 
   @doc "The tree a plan builds, as `path => contents` (`design/FR-330`)."
   def render(%__MODULE__{} = plan, opts) do
-    AxonnGen.Build.files(with_tables(plan), opts)
+    AxonnGen.Build.files(plan |> AxonnGen.Traits.expand() |> with_tables(), opts)
   end
 
   defp stringify(map) when is_map(map),

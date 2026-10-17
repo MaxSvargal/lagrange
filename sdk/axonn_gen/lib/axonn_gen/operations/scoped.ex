@@ -32,7 +32,7 @@ defmodule AxonnGen.Operations.Scoped do
   def clause(%{scope: scope} = operation) when scope in ["account", "organization"] do
     as = if scope == "account", do: "as_person", else: "as_member"
     resource = inspect(operation.resource)
-    inputs = inspect(operation.inputs)
+    inputs = AxonnGen.Operations.sent(operation)
 
     case operation.kind do
       :create ->
@@ -89,7 +89,7 @@ defmodule AxonnGen.Operations.Scoped do
         adopt(#{inspect(operation.resource)}, %{visitor_id: who.visitor_id, user_id: user_id(who)})
 
         with {:ok, input} <-
-               input(params, #{inspect(operation.resource)}, #{inspect(operation.inputs)}, :create, {:owners, owners(who)}) do
+               input(params, #{inspect(operation.resource)}, #{AxonnGen.Operations.sent(operation)}, :create, {:owners, owners(who)}) do
           #{inspect(operation.resource)}
           |> Ash.Changeset.for_create(:create, input)
           |> Ash.Changeset.force_change_attribute(:visitor_id, who.visitor_id)
@@ -111,7 +111,7 @@ defmodule AxonnGen.Operations.Scoped do
 
           record ->
             with {:ok, input} <-
-                   input(params, #{inspect(operation.resource)}, #{inspect(operation.inputs)}, :update, {:owners, owners(who)}) do
+                   input(params, #{inspect(operation.resource)}, #{AxonnGen.Operations.sent(operation)}, :update, {:owners, owners(who)}) do
               record
               |> Ash.Changeset.for_update(:update, input)
               |> Ash.update()

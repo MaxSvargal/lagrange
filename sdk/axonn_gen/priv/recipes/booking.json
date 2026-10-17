@@ -1,0 +1,147 @@
+{
+  "id": "booking",
+  "name": "Booking",
+  "summary": "Services a business offers and the bookings visitors make for them: each booking goes from requested to confirmed or cancelled, with notes.",
+  "words": [
+    "booking",
+    "bookings",
+    "appointments",
+    "reservations",
+    "schedule",
+    "salon",
+    "clinic",
+    "studio"
+  ],
+  "plan": {
+    "render": "live",
+    "entities": [
+      {
+        "name": "Service",
+        "scope": "visitor",
+        "record_page": true,
+        "fields": [
+          {
+            "name": "name",
+            "type": "string",
+            "required": true
+          },
+          {
+            "name": "duration_minutes",
+            "type": "integer"
+          },
+          {
+            "name": "price",
+            "type": "decimal"
+          }
+        ],
+        "relations": [
+          {
+            "kind": "has_many",
+            "target": "Booking",
+            "name": "bookings"
+          }
+        ]
+      },
+      {
+        "name": "Booking",
+        "scope": "visitor",
+        "traits": [
+          {
+            "name": "stages",
+            "field": "status",
+            "closed": [
+              "cancelled"
+            ]
+          },
+          "notes"
+        ],
+        "list": {
+          "search": true,
+          "sort": [
+            "date"
+          ],
+          "per_page": 20
+        },
+        "fields": [
+          {
+            "name": "name",
+            "type": "string",
+            "required": true
+          },
+          {
+            "name": "email",
+            "type": "string"
+          },
+          {
+            "name": "date",
+            "type": "date",
+            "required": true
+          },
+          {
+            "name": "time",
+            "type": "string"
+          },
+          {
+            "name": "status",
+            "type": "choice",
+            "values": [
+              "requested",
+              "confirmed",
+              "cancelled"
+            ]
+          }
+        ],
+        "relations": [
+          {
+            "kind": "belongs_to",
+            "target": "Service",
+            "name": "service"
+          }
+        ]
+      }
+    ],
+    "pages": [
+      {
+        "path": "/"
+      }
+    ],
+    "operations": [
+      {
+        "slug": "create_service",
+        "entity": "Service",
+        "kind": "create",
+        "inputs": [
+          "name",
+          "duration_minutes",
+          "price"
+        ],
+        "page": "/"
+      },
+      {
+        "slug": "create_booking",
+        "entity": "Booking",
+        "kind": "create",
+        "inputs": [
+          "name",
+          "email",
+          "date",
+          "time",
+          "service"
+        ],
+        "page": "/"
+      },
+      {
+        "slug": "update_booking",
+        "entity": "Booking",
+        "kind": "update",
+        "inputs": [
+          "name",
+          "email",
+          "date",
+          "time"
+        ],
+        "page": "/bookings/:id"
+      }
+    ]
+  }
+}

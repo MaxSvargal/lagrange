@@ -1,0 +1,26 @@
+{
+  "id": "ai_chat",
+  "name": "AI chat",
+  "summary": "A chat on the site that answers visitors from the owner's instructions, with the conversations kept for the owner to read.",
+  "words": [
+    "ai chat",
+    "chatbot",
+    "chat bot",
+    "assistant",
+    "faq",
+    "answers questions",
+    "gpt"
+  ],
+  "plan": {
+    "render": "live",
+    "items": [
+      "owner_area",
+      "chat"
+    ],
+    "pages": [
+      {
+        "path": "/"
+      }
+    ]
+  }
+}

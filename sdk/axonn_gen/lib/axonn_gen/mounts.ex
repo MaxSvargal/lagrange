@@ -27,7 +27,7 @@ defmodule AxonnGen.Mounts do
 
     {mountable, unmounted} =
       operations
-      |> Enum.reject(&mounted?(pages, web, &1))
+      |> Enum.reject(&(AxonnGen.RecordPages.on_record?(&1) or mounted?(pages, web, &1)))
       |> Enum.split_with(&Map.has_key?(sources, template(dir, &1)))
 
     placed =

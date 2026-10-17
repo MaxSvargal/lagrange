@@ -11,19 +11,31 @@ defmodule AxonnGen.Forms do
   def call(web, operation, listed? \\ true)
 
   def call(web, %{kind: :create} = operation, true) do
-    ~s(<#{inspect(module(web, operation))}.form values={@values} errors={@errors} page={@page}#{links(operation)} />)
+    ~s(<#{inspect(module(web, operation))}.form values={@values} errors={@errors} page={@page}#{links(operation)}#{uploads(operation)} />)
   end
 
   def call(web, %{kind: :create} = operation, false) do
-    ~s(<#{inspect(module(web, operation))}.form values={@values} errors={@errors} page={@page} records={@#{operation.table}}#{links(operation)} />)
+    ~s(<#{inspect(module(web, operation))}.form values={@values} errors={@errors} page={@page} records={@#{operation.table}}#{links(operation)}#{uploads(operation)} />)
+  end
+
+  def call(web, operation, {:pinned, pinned}) do
+    values = Enum.map_join(pinned, ", ", fn {input, value} -> ~s("#{input}" => #{value}) end)
+    unpinned = %{operation | inputs: operation.inputs -- Map.keys(pinned)}
+
+    ~s(<#{inspect(module(web, operation))}.form values={@values} errors={@errors} page={@page} pinned={%{#{values}}}#{links(unpinned)}#{uploads(operation)} />)
   end
 
   def call(web, operation, {:row, var}) do
-    ~s(<#{inspect(module(web, operation))}.form values={@values} errors={@errors} page={@page} records={[#{var}]}#{links(operation)} />)
+    ~s(<#{inspect(module(web, operation))}.form values={@values} errors={@errors} page={@page} records={[#{var}]}#{links(operation)}#{uploads(operation)} />)
   end
 
   def call(web, operation, _listed?) do
-    ~s(<#{inspect(module(web, operation))}.form values={@values} errors={@errors} page={@page} records={@#{operation.table}}#{links(operation)} />)
+    ~s(<#{inspect(module(web, operation))}.form values={@values} errors={@errors} page={@page} records={@#{operation.table}}#{links(operation)}#{uploads(operation)} />)
+  end
+
+  @doc "The `uploads` attribute a form sending files is given: the LiveView's, none on a plain page."
+  def uploads(operation) do
+    if Map.get(operation, :files, []) == [], do: "", else: " uploads={assigns[:uploads] || %{}}"
   end
 
   defp links(operation) do
@@ -44,7 +56,8 @@ defmodule AxonnGen.Forms do
       attr :errors, :map, default: %{}
       attr :page, :string, required: true
       attr :links, :map, default: %{}
-    __RECORDS_ATTR__
+      attr :pinned, :map, default: %{}
+    __UPLOADS_ATTR____RECORDS_ATTR__
       def form(assigns) do
         ~H"""
         <section data-operation="__SLUG__">
@@ -59,6 +72,10 @@ defmodule AxonnGen.Forms do
     '''
     |> String.replace("__MODULE__", inspect(module(web, operation)))
     |> String.replace("__RECORDS_ATTR__", records_attr(operation))
+    |> String.replace(
+      "__UPLOADS_ATTR__",
+      if(files(operation) == [], do: "", else: "  attr :uploads, :map, default: %{}\n")
+    )
     |> String.replace("__FORM__", form(base, operation))
     |> String.replace("__HELPERS__", helpers(operation))
     |> String.replace("__SLUG__", operation.slug)
@@ -79,6 +96,14 @@ defmodule AxonnGen.Forms do
           ~s<(@values[:__SLUG__] || %{})["#{input}"]>
         )
       end)
+
+    inputs =
+      inputs <>
+        Enum.map_join(
+          files(operation),
+          "",
+          &file_control(base, operation, &1, ~s("__SLUG__-#{&1}"))
+        )
 
     fields = linked(operation, Enum.map_join(operation.inputs, " ", &shown(operation, &1)))
 
@@ -143,7 +168,12 @@ defmodule AxonnGen.Forms do
           ~s({"__SLUG__-\#{record.id}-#{input}"}),
           ~s[value(@values, record, "#{input}")]
         )
-      end)
+      end) <>
+        Enum.map_join(
+          files(operation),
+          "",
+          &file_control(base, operation, &1, ~s({"__SLUG__-\#{record.id}-#{&1}"}))
+        )
 
     ~s'''
           <form :for={record <- @records} id={"__SLUG__-\#{record.id}"} #{submit(base, operation)}>
@@ -164,38 +194,55 @@ defmodule AxonnGen.Forms do
     field = field(operation, input)
     label = ~s(        <label for=#{id}>#{AxonnGen.humanize(input)}</label>\n)
 
-    label <>
-      case {Map.get(operation, :links, %{})[input], field["type"], field["values"]} do
-        {%{label: shown}, _type, _values} ->
-          ~s(        <select id=#{id} name="#{input}">\n) <>
-            ~s(          <option value="" selected={#{value} in [nil, ""]}></option>\n) <>
-            "          <option :for={link <- @links[\"#{input}\"] || []} value={link.id} " <>
-            "selected={#{value} == to_string(link.id)}>{link.#{shown}}</option>\n" <>
-            ~s(        </select>\n)
+    case {Map.get(operation, :links, %{})[input], field["type"], field["values"]} do
+      {%{label: shown}, _type, _values} ->
+        unpinned = ~s|:if={not Map.has_key?(@pinned, "#{input}")}|
 
-        {nil, "boolean", _values} ->
-          ~s(        <input type="hidden" name="#{input}" value="false" />\n) <>
-            ~s(        <input type="checkbox" id=#{id} name="#{input}" value="true" checked={#{value} == "true"} />\n)
+        ~s|        <input :if={Map.has_key?(@pinned, "#{input}")} type="hidden" name="#{input}" value={@pinned["#{input}"]} />\n| <>
+          ~s(        <label #{unpinned} for=#{id}>#{AxonnGen.humanize(input)}</label>\n) <>
+          ~s(        <select #{unpinned} id=#{id} name="#{input}">\n) <>
+          ~s(          <option value="" selected={#{value} in [nil, ""]}></option>\n) <>
+          "          <option :for={link <- @links[\"#{input}\"] || []} value={link.id} " <>
+          "selected={#{value} == to_string(link.id)}>{link.#{shown}}</option>\n" <>
+          ~s(        </select>\n)
 
-        {nil, "text", _values} ->
-          ~s(        <textarea id=#{id} name="#{input}">{#{value}}</textarea>\n)
+      other ->
+        label <> unlinked(other, input, id, field, value)
+    end
+  end
 
-        {nil, "choice", [_ | _] = values} ->
-          blank =
-            if field["required"] == true,
-              do: "",
-              else: ~s(          <option value="" selected={#{value} in [nil, ""]}></option>\n)
+  defp unlinked(kind, input, id, field, value) do
+    case kind do
+      {nil, "boolean", _values} ->
+        ~s(        <input type="hidden" name="#{input}" value="false" />\n) <>
+          ~s(        <input type="checkbox" id=#{id} name="#{input}" value="true" checked={#{value} == "true"} />\n)
 
-          options =
-            Enum.map_join(values, fn choice ->
-              ~s(          <option value="#{choice}" selected={#{value} == "#{choice}"}>#{AxonnGen.humanize(choice)}</option>\n)
-            end)
+      {nil, "member", _values} ->
+        ~s(        <select id=#{id} name="#{input}">\n) <>
+          ~s(          <option value="" selected={#{value} in [nil, ""]}>Nobody</option>\n) <>
+          "          <option :for={member <- @links[\"#{input}\"] || []} value={member.id} " <>
+          "selected={#{value} == to_string(member.id)}>{member.email}</option>\n" <>
+          ~s(        </select>\n)
 
-          ~s(        <select id=#{id} name="#{input}">\n#{blank}#{options}        </select>\n)
+      {nil, "text", _values} ->
+        ~s(        <textarea id=#{id} name="#{input}">{#{value}}</textarea>\n)
 
-        {nil, type, _values} ->
-          ~s(        <input #{Map.get(@input_types, type, ~s(type="text"))} id=#{id} name="#{input}" value={#{value}} />\n)
-      end
+      {nil, "choice", [_ | _] = values} ->
+        blank =
+          if field["required"] == true,
+            do: "",
+            else: ~s(          <option value="" selected={#{value} in [nil, ""]}></option>\n)
+
+        options =
+          Enum.map_join(values, fn choice ->
+            ~s(          <option value="#{choice}" selected={#{value} == "#{choice}"}>#{AxonnGen.humanize(choice)}</option>\n)
+          end)
+
+        ~s(        <select id=#{id} name="#{input}">\n#{blank}#{options}        </select>\n)
+
+      {nil, type, _values} ->
+        ~s(        <input #{Map.get(@input_types, type, ~s(type="text"))} id=#{id} name="#{input}" value={#{value}} />\n)
+    end
   end
 
   defp linked(%{record: "/" <> _table = at}, fields),
@@ -215,10 +262,38 @@ defmodule AxonnGen.Forms do
 
   defp field(operation, input), do: operation |> Map.get(:fields, %{}) |> Map.get(input, %{})
 
-  defp submit(:app, operation), do: ~s(phx-submit="#{operation.slug}")
+  defp submit(:app, operation) do
+    changed = if files(operation) == [], do: "", else: ~s( phx-change="uploading")
+    ~s(phx-submit="#{operation.slug}") <> changed
+  end
 
-  defp submit(:site, operation),
-    do: ~s(method="post" action="#{AxonnApp.Naming.operation_path(operation.slug)}")
+  defp submit(:site, operation) do
+    multipart = if files(operation) == [], do: "", else: ~s( enctype="multipart/form-data")
+    ~s(method="post" action="#{AxonnApp.Naming.operation_path(operation.slug)}") <> multipart
+  end
+
+  defp files(operation), do: Map.get(operation, :files, [])
+
+  defp file_control(:app, _operation, input, _id) do
+    upload = ~s(@uploads[:#{input}])
+
+    ~s(        <label :if={#{upload}} for={#{upload}.ref}>#{AxonnGen.humanize(input)}</label>\n) <>
+      ~s(        <.live_file_input :if={#{upload}} upload={#{upload}} />\n)
+  end
+
+  defp file_control(:site, operation, input, id) do
+    accept =
+      case field(operation, input)["types"] do
+        [_ | _] = types ->
+          ~s( accept="#{Enum.map_join(types, ",", &if(String.contains?(&1, "/"), do: &1, else: "." <> &1))}")
+
+        _any ->
+          ""
+      end
+
+    ~s(        <label for=#{id}>#{AxonnGen.humanize(input)}</label>\n) <>
+      ~s(        <input type="file" id=#{id} name="#{input}"#{accept} />\n)
+  end
 
   defp hidden(:app), do: ""
 

@@ -78,6 +78,22 @@ defmodule AxonnGen.AccountsTest do
     assert Accounts.wire(files, "tasks", plan(["accounts"], "account")) == files
   end
 
+  test "a scoped entity other seeds point at seeds no row, and what points at it seeds none" do
+    seeds =
+      "\ndeal_seeds =\n  case Ash.read!(Tasks.Content.Deal) do\n    [] -> :seed\n  end\n" <>
+        "\n_tip_seeds = seed_id.(deal_seeds, 0)\n"
+
+    files =
+      Accounts.wire(
+        Map.put(@base, "priv/repo/seeds/design.exs", seeds),
+        "tasks",
+        plan(["accounts"], "organization")
+      )
+
+    refute files["priv/repo/seeds/design.exs"] =~ "Tasks.Content.Deal"
+    assert files["priv/repo/seeds/design.exs"] =~ "\ndeal_seeds = []\n"
+  end
+
   test "an app with no operations still reads the signed-in person on every request" do
     router = """
     defmodule TasksWeb.Router do

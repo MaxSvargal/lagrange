@@ -155,9 +155,10 @@ defmodule AxonnApp.Probe do
   end
 
   defp started(plan) do
-    {pages, live?} = pages(Module.concat(plan.web, Router))
+    {pages, live?, records} = pages(Module.concat(plan.web, Router))
     operations = operations(plan.web)
-    probe = people(%{endpoint: plan.endpoint, live?: live?, pages: pages, accounts: nil}, plan)
+    started = %{endpoint: plan.endpoint, live?: live?, pages: pages, records: records}
+    probe = people(Map.put(started, :accounts, nil), plan)
     {Map.put(probe, :billing, billing(probe, plan, operations)), operations}
   end
 
@@ -178,14 +179,14 @@ defmodule AxonnApp.Probe do
         do: Enum.filter(Phoenix.Router.routes(router), &(&1.verb == :get)),
         else: []
 
-    pages =
+    served =
       for %{path: path} <- routes,
-          not param?(path),
           not String.starts_with?(path, ["/dev", "/live", "/assets", "/phoenix"]),
           uniq: true,
           do: path
 
-    {pages, Enum.any?(routes, &(&1.plug == Phoenix.LiveView.Plug))}
+    {records, pages} = Enum.split_with(served, &param?/1)
+    {pages, Enum.any?(routes, &(&1.plug == Phoenix.LiveView.Plug)), records}
   end
 
   @doc "Whether `name` must be given: not nil, no default, not generated."
@@ -480,7 +481,7 @@ defmodule AxonnApp.Probe do
 
     if operation.kind in [:update, :delete], do: own_row(probe, resource)
 
-    case form_page(probe, selector) do
+    case form_page(probe, selector, parents(resource)) do
       nil when probe.live? and operation.kind == :delete ->
         clicked(probe, operation)
 
@@ -951,8 +952,56 @@ defmodule AxonnApp.Probe do
     end
   end
 
-  defp form_page(probe, selector) do
-    Enum.find_value(probe.pages -- @leaves, fn path ->
+  defp form_page(probe, selector, parents \\ []) do
+    with nil <- form_on(probe, probe.pages -- @leaves, selector) do
+      Enum.each(parents, &own_row(probe, &1))
+      form_on(probe, linked(probe), selector)
+    end
+  end
+
+  defp linked(%{records: []}), do: []
+
+  defp linked(probe) do
+    first = reached(probe, probe.pages -- @leaves, [])
+    first ++ reached(probe, first, first)
+  end
+
+  defp reached(probe, paths, seen) do
+    paths
+    |> Enum.flat_map(fn path ->
+      case visit(probe, conn(probe), path) do
+        {:ok, %{status: 200} = conn} -> hrefs(conn.resp_body)
+        _unreachable -> []
+      end
+    end)
+    |> Enum.uniq()
+    |> Enum.filter(
+      &(&1 not in seen and Enum.any?(probe.records, fn route -> route?(route, &1) end))
+    )
+  end
+
+  defp route?(route, path) do
+    pattern = String.split(route, "/")
+    segments = String.split(path, "/")
+
+    length(pattern) == length(segments) and
+      Enum.all?(Enum.zip(pattern, segments), fn {expected, given} ->
+        String.starts_with?(expected, ":") or expected == given
+      end)
+  end
+
+  defp parents(resource) do
+    for %{type: :belongs_to, destination: destination} <-
+          Ash.Resource.Info.relationships(resource),
+        destination != resource,
+        uniq: true,
+        do: destination
+  rescue
+    _unreadable -> []
+  end
+
+  defp form_on(probe, paths, selector) do
+    Enum.find_value(paths, fn path ->
       with {:ok, conn} <- visit(probe, conn(probe), path),
            [form | _more] <-
              conn.resp_body

@@ -1,0 +1,176 @@
+{
+  "id": "ats",
+  "name": "Applicant tracker",
+  "summary": "Open jobs and the candidates who apply: each candidate moves through hiring stages on a board, carries a resume and notes, and is assigned to a member of the team.",
+  "words": [
+    "ats",
+    "applicant",
+    "applicants",
+    "candidates",
+    "hiring",
+    "recruiting",
+    "recruitment",
+    "jobs",
+    "vacancies"
+  ],
+  "plan": {
+    "render": "live",
+    "items": [
+      "accounts",
+      "organizations"
+    ],
+    "entities": [
+      {
+        "name": "Job",
+        "scope": "organization",
+        "record_page": true,
+        "list": {
+          "search": true,
+          "sort": [
+            "title"
+          ],
+          "per_page": 20
+        },
+        "fields": [
+          {
+            "name": "title",
+            "type": "string",
+            "required": true
+          },
+          {
+            "name": "location",
+            "type": "string"
+          },
+          {
+            "name": "status",
+            "type": "choice",
+            "values": [
+              "open",
+              "closed"
+            ]
+          }
+        ],
+        "relations": [
+          {
+            "kind": "has_many",
+            "target": "Candidate",
+            "name": "candidates"
+          }
+        ]
+      },
+      {
+        "name": "Candidate",
+        "scope": "organization",
+        "traits": [
+          {
+            "name": "stages",
+            "field": "stage",
+            "closed": [
+              "hired",
+              "rejected"
+            ]
+          },
+          "notes",
+          {
+            "name": "files",
+            "field": "resume",
+            "types": [
+              "pdf",
+              "doc",
+              "docx"
+            ],
+            "max_mb": 10
+          },
+          "assignee"
+        ],
+        "list": {
+          "search": true,
+          "sort": [
+            "name"
+          ],
+          "per_page": 20
+        },
+        "fields": [
+          {
+            "name": "name",
+            "type": "string",
+            "required": true
+          },
+          {
+            "name": "email",
+            "type": "string"
+          },
+          {
+            "name": "stage",
+            "type": "choice",
+            "values": [
+              "applied",
+              "screening",
+              "interview",
+              "offer",
+              "hired",
+              "rejected"
+            ]
+          }
+        ],
+        "relations": [
+          {
+            "kind": "belongs_to",
+            "target": "Job",
+            "name": "job"
+          }
+        ]
+      }
+    ],
+    "pages": [
+      {
+        "path": "/"
+      }
+    ],
+    "operations": [
+      {
+        "slug": "create_job",
+        "entity": "Job",
+        "kind": "create",
+        "inputs": [
+          "title",
+          "location",
+          "status"
+        ],
+        "page": "/"
+      },
+      {
+        "slug": "update_job",
+        "entity": "Job",
+        "kind": "update",
+        "inputs": [
+          "title",
+          "location",
+          "status"
+        ],
+        "page": "/jobs/:id"
+      },
+      {
+        "slug": "create_candidate",
+        "entity": "Candidate",
+        "kind": "create",
+        "inputs": [
+          "name",
+          "email",
+          "job"
+        ],
+        "page": "/"
+      },
+      {
+        "slug": "update_candidate",
+        "entity": "Candidate",
+        "kind": "update",
+        "inputs": [
+          "name",
+          "email"
+        ],
+        "page": "/candidates/:id"
+      }
+    ]
+  }
+}

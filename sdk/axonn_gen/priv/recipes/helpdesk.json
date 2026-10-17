@@ -1,0 +1,165 @@
+{
+  "id": "helpdesk",
+  "name": "Help desk",
+  "summary": "Customers and their tickets: each ticket moves from open to solved on a board, keeps an internal conversation as notes and is assigned to a member of the team.",
+  "words": [
+    "helpdesk",
+    "help desk",
+    "support",
+    "tickets",
+    "service desk",
+    "issues",
+    "requests"
+  ],
+  "plan": {
+    "render": "live",
+    "items": [
+      "accounts",
+      "organizations"
+    ],
+    "entities": [
+      {
+        "name": "Customer",
+        "scope": "organization",
+        "record_page": true,
+        "list": {
+          "search": true,
+          "sort": [
+            "name"
+          ],
+          "per_page": 20
+        },
+        "fields": [
+          {
+            "name": "name",
+            "type": "string",
+            "required": true
+          },
+          {
+            "name": "email",
+            "type": "string"
+          }
+        ],
+        "relations": [
+          {
+            "kind": "has_many",
+            "target": "Ticket",
+            "name": "tickets"
+          }
+        ]
+      },
+      {
+        "name": "Ticket",
+        "scope": "organization",
+        "traits": [
+          {
+            "name": "stages",
+            "field": "status",
+            "closed": [
+              "solved",
+              "closed"
+            ]
+          },
+          "notes",
+          "assignee"
+        ],
+        "list": {
+          "search": true,
+          "sort": [
+            "subject",
+            "priority"
+          ],
+          "per_page": 20
+        },
+        "fields": [
+          {
+            "name": "subject",
+            "type": "string",
+            "required": true
+          },
+          {
+            "name": "description",
+            "type": "text"
+          },
+          {
+            "name": "priority",
+            "type": "choice",
+            "values": [
+              "low",
+              "normal",
+              "high",
+              "urgent"
+            ]
+          },
+          {
+            "name": "status",
+            "type": "choice",
+            "values": [
+              "open",
+              "pending",
+              "solved",
+              "closed"
+            ]
+          }
+        ],
+        "relations": [
+          {
+            "kind": "belongs_to",
+            "target": "Customer",
+            "name": "customer"
+          }
+        ]
+      }
+    ],
+    "pages": [
+      {
+        "path": "/"
+      }
+    ],
+    "operations": [
+      {
+        "slug": "create_customer",
+        "entity": "Customer",
+        "kind": "create",
+        "inputs": [
+          "name",
+          "email"
+        ],
+        "page": "/"
+      },
+      {
+        "slug": "update_customer",
+        "entity": "Customer",
+        "kind": "update",
+        "inputs": [
+          "name",
+          "email"
+        ],
+        "page": "/customers/:id"
+      },
+      {
+        "slug": "create_ticket",
+        "entity": "Ticket",
+        "kind": "create",
+        "inputs": [
+          "subject",
+          "description",
+          "priority",
+          "customer"
+        ],
+        "page": "/"
+      },
+      {
+        "slug": "update_ticket",
+        "entity": "Ticket",
+        "kind": "update",
+        "inputs": [
+          "subject",
+          "description",
+          "priority"
+        ],
+        "page": "/tickets/:id"
+      }
+    ]
+  }
+}
