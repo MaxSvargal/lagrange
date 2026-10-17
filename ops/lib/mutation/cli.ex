@@ -5,7 +5,7 @@ defmodule Ops.Mutation.CLI do
   error; a survivor is not one.
 
       mix mutate [--base REF] [--module M] [--file PATH] [--function M.f/n]
-                 [--timeout MS] [--jobs N] [--report | --report-to PATH] [--dry-run]
+                 [--timeout MS] [--baseline-timeout MS] [--jobs N] [--report | --report-to PATH] [--dry-run]
                  [--record CHANGE/TASK [--mutant ID]]
                  [--accept CHANGE/TASK --mutant ID --reason TEXT]
                  [--to-task CHANGE]
@@ -19,6 +19,7 @@ defmodule Ops.Mutation.CLI do
     file: :keep,
     function: :keep,
     timeout: :integer,
+    baseline_timeout: :integer,
     jobs: :integer,
     report: :boolean,
     report_to: :string,
@@ -86,7 +87,7 @@ defmodule Ops.Mutation.CLI do
       end
 
     named ++
-      Keyword.take(parsed, [:base, :timeout, :jobs]) ++ report
+      Keyword.take(parsed, [:base, :timeout, :baseline_timeout, :jobs]) ++ report
   end
 
   defp report([]), do: info("nothing in scope")
@@ -95,7 +96,10 @@ defmodule Ops.Mutation.CLI do
     survivors = Ops.Mutation.survivors(mutants)
     Enum.each(survivors, &info(Ops.Mutation.format(&1)))
 
-    mutants |> Enum.filter(&(&1.outcome == :not_run)) |> Enum.uniq_by(&{&1.file, &1.log}) |> Enum.each(&info("not run: #{&1.file}: #{&1.log}"))
+    mutants
+    |> Enum.filter(&(&1.outcome == :not_run))
+    |> Enum.uniq_by(&{&1.file, &1.log})
+    |> Enum.each(&info("not run: #{&1.file}: #{&1.log}"))
 
     counts =
       for outcome <- @outcomes,
@@ -128,7 +132,9 @@ defmodule Ops.Mutation.CLI do
       chosen = Enum.find(mutants, &(&1.id == parsed[:mutant]))
 
       result =
-        if chosen, do: Record.accept(path, task, chosen, parsed[:reason]), else: {:error, :no_mutant}
+        if chosen,
+          do: Record.accept(path, task, chosen, parsed[:reason]),
+          else: {:error, :no_mutant}
 
       say("accept #{target}", result)
     end
