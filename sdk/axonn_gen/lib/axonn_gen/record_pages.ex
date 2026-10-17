@@ -10,9 +10,13 @@ defmodule AxonnGen.RecordPages do
   alias AxonnApp.Naming
   alias AxonnGen.PageData
   alias AxonnGen.Plan
+  alias AxonnGen.Traits
 
   @doc "The plan's entities that have a record page."
   def entities(plan), do: Enum.filter(plan.entities, &(&1["record_page"] == true))
+
+  @doc "The entities with record pages whose rows also show as a board of their stages (`design/FR-372`)."
+  def boards(plan), do: Enum.filter(entities(plan), &Traits.stages/1)
 
   @doc "Where `entity`'s record pages live, `/<table>`, or nil when it has none."
   def path(%{"record_page" => true} = entity),
@@ -40,9 +44,10 @@ defmodule AxonnGen.RecordPages do
           "#{dir}/records.ex" => records(web, inspect(names.domain), plan, pages, accounts?),
           "#{dir}/controllers/record_html.ex" => html(web, plan, pages, operations)
         }
-        |> Map.merge(served(plan.render, dir, web, pages, operations, accounts?))
+        |> Map.merge(served(plan.render, dir, web, plan, pages, operations, accounts?))
         |> Map.new(fn {path, source} -> {path, formatted(source)} end)
         |> Map.merge(tests(app, names, plan, pages))
+        |> Map.merge(board_tests(app, names, plan))
     end
   end
 
@@ -66,6 +71,17 @@ defmodule AxonnGen.RecordPages do
   end
 
   defp routes(plan) do
+    boards =
+      for entity <- boards(plan) do
+        if plan.render == "live",
+          do: ~s(live "#{path(entity)}/board", #{board_live(entity)}),
+          else: ~s(get "#{path(entity)}/board", RecordController, :#{name(entity)}_board)
+      end
+
+    boards ++ record_routes(plan)
+  end
+
+  defp record_routes(plan) do
     for entity <- entities(plan) do
       if plan.render == "live",
         do: ~s(live "#{path(entity)}/:id", #{live(entity)}),
@@ -75,6 +91,7 @@ defmodule AxonnGen.RecordPages do
 
   defp name(entity), do: Macro.underscore(entity["name"])
   defp live(entity), do: entity["name"] <> "RecordLive"
+  defp board_live(entity), do: entity["name"] <> "BoardLive"
   defp table(entity), do: entity["table"] || Naming.table(entity["name"])
 
   # --- reading ----------------------------------------------------------------
@@ -99,6 +116,14 @@ defmodule AxonnGen.RecordPages do
         source = load(entity, who, call, Enum.join(related))
         {source, needs |> MapSet.union(MapSet.new(need)) |> MapSet.union(related_needs)}
       end)
+
+    {boards, needs} =
+      Enum.map_reduce(boards(plan), needs, fn entity, needs ->
+        {call, need} = read.(entity)
+        {board_load(entity, who, call), MapSet.union(needs, MapSet.new(need))}
+      end)
+
+    loads = loads ++ boards
 
     helpers =
       for need <- [:person, :member, :user_id], need in needs, into: "", do: PageData.helper(need)
@@ -159,6 +184,17 @@ defmodule AxonnGen.RecordPages do
     """
   end
 
+  defp board_load(entity, who, call) do
+    used = if String.contains?(call, who), do: who, else: "_" <> who
+
+    """
+
+      def #{name(entity)}_board(#{used}) do
+        %{page: "#{path(entity)}/board", errors: %{}, values: %{}, rows: #{filtered(call, "[]")}}
+      end
+    """
+  end
+
   defp as do
     """
 
@@ -189,7 +225,18 @@ defmodule AxonnGen.RecordPages do
   # --- showing ----------------------------------------------------------------
 
   defp html(web, plan, pages, operations) do
-    components = Enum.map_join(pages, "", &component(web, plan, &1, operations))
+    components =
+      Enum.map_join(pages, "", &component(web, plan, &1, operations)) <>
+        Enum.map_join(boards(plan), "", &board(plan, &1))
+
+    staged =
+      if boards(plan) == [],
+        do: "",
+        else: """
+
+          defp in_stage(rows, field, stage, first),
+            do: Enum.filter(rows, &(to_string(Map.get(&1, field) || first) == stage))
+        """
 
     """
     defmodule #{web}.RecordHTML do
@@ -198,8 +245,72 @@ defmodule AxonnGen.RecordPages do
     #{components}
       defp shown(nil), do: ""
       defp shown(value), do: to_string(value)
-    end
+    #{staged}end
     """
+  end
+
+  defp board(plan, entity) do
+    %{field: field, values: values, closed: closed} = Traits.stages(entity)
+    column = &column(plan, entity, field, values, &1)
+    open = values -- closed
+
+    shut =
+      if closed == [],
+        do: "",
+        else:
+          ~s(      <div data-generated="closed">\n#{Enum.map_join(closed, column)}      </div>\n)
+
+    ~s'''
+
+      def #{name(entity)}_board(assigns) do
+        ~H"""
+        <main data-generated="board">
+          <h1>#{AxonnGen.humanize(table(entity))}</h1>
+          <div data-generated="open">
+    #{Enum.map_join(open, column)}      </div>
+    #{shut}    </main>
+        """
+      end
+    '''
+  end
+
+  defp column(plan, entity, field, values, stage) do
+    index = Enum.find_index(values, &(&1 == stage))
+    near = [{"Back to", Enum.at(values, index - 1)}, {"Move to", Enum.at(values, index + 1)}]
+
+    moves =
+      for {verb, to} <- near, to != nil, index > 0 or verb == "Move to", into: "" do
+        move_form(plan, entity, field, to, "#{verb} #{AxonnGen.humanize(to)}")
+      end
+
+    """
+            <section data-stage="#{stage}" id="stage-#{stage}">
+              <h2>#{AxonnGen.humanize(stage)}</h2>
+              <ul>
+                <li :for={row <- in_stage(@rows, :#{field}, "#{stage}", "#{List.first(values)}")}>
+                  <a href={"#{path(entity)}/" <> row.id}>{shown(row.#{label(entity)})}</a>
+    #{moves}            </li>
+              </ul>
+            </section>
+    """
+  end
+
+  defp move_form(plan, entity, field, to, text) do
+    slug = Traits.move(entity)
+    id = ~s(id={"#{slug}-#{to}-\#{row.id}"})
+
+    {opened, hidden} =
+      if plan.render == "live",
+        do: {~s(<form #{id} phx-submit="#{slug}">), ""},
+        else:
+          {~s(<form #{id} method="post" action="#{Naming.operation_path(slug)}">),
+           ~s|<input type="hidden" name="_csrf_token" value={Plug.CSRFProtection.get_csrf_token()} />| <>
+             ~s(<input type="hidden" name="_page" value={@page} />)}
+
+    "              #{opened}#{hidden}" <>
+      ~s(<input type="hidden" name="id" value={row.id} />) <>
+      ~s(<input type="hidden" name="#{field}" value="#{to}" />) <>
+      ~s(<button type="submit">#{text}</button></form>\n)
   end
 
   defp component(web, plan, entity, operations) do
@@ -236,23 +347,15 @@ defmodule AxonnGen.RecordPages do
 
     related =
       Enum.map_join(related(plan, entity), "", fn {relation, child, _key} ->
-        shown = "{row.#{label(child)}}"
-
-        row =
-          case path(child) do
-            nil -> shown
-            at -> ~s(<a href={"#{at}/" <> row.id}>#{shown}</a>)
-          end
-
-        """
-              <section data-generated="related" id="#{relation}">
-                <h2>#{AxonnGen.humanize(relation)}</h2>
-                <ul>
-                  <li :for={row <- @#{relation}}>#{row}</li>
-                </ul>
-              </section>
-        """
+        if child["name"] == Traits.history(entity),
+          do: history(relation),
+          else: related_rows(relation, child)
       end)
+
+    board =
+      if Traits.stages(entity),
+        do: ~s(      <a href="#{path(entity)}/board" data-generated="board">Board</a>\n),
+        else: ""
 
     ~s'''
 
@@ -260,12 +363,44 @@ defmodule AxonnGen.RecordPages do
         ~H"""
         <main data-generated="record">
           <h1>{shown(@record.#{label(entity)})}</h1>
-          <dl>
+    #{board}      <dl>
     #{fields}      </dl>
     #{forms}#{added}#{related}    </main>
         """
       end
     '''
+  end
+
+  defp history(relation) do
+    """
+          <section data-generated="history" id="#{relation}">
+            <h2>History</h2>
+            <ol>
+              <li :for={row <- Enum.reverse(@#{relation})}>
+                {shown(row.from_stage)} → {shown(row.to_stage)}, {shown(row.moved_at)}, {row.moved_by || "you"}
+              </li>
+            </ol>
+          </section>
+    """
+  end
+
+  defp related_rows(relation, child) do
+    shown = "{row.#{label(child)}}"
+
+    row =
+      case path(child) do
+        nil -> shown
+        at -> ~s(<a href={"#{at}/" <> row.id}>#{shown}</a>)
+      end
+
+    """
+          <section data-generated="related" id="#{relation}">
+            <h2>#{AxonnGen.humanize(relation)}</h2>
+            <ul>
+              <li :for={row <- @#{relation}}>#{row}</li>
+            </ul>
+          </section>
+    """
   end
 
   defp value(var, %{"type" => "choice", "values" => [_ | _], "name" => name}),
@@ -288,20 +423,29 @@ defmodule AxonnGen.RecordPages do
 
   # --- serving ----------------------------------------------------------------
 
-  defp served("live", dir, web, pages, operations, accounts?) do
+  defp served("live", dir, web, plan, pages, operations, accounts?) do
     Map.new(pages, fn entity ->
       {"#{dir}/live/#{name(entity)}_record_live.ex",
-       live_view(web, entity, operations, accounts?)}
+       live_view(web, entity, operations, accounts?, :record)}
     end)
+    |> Map.merge(
+      Map.new(boards(plan), fn entity ->
+        {"#{dir}/live/#{name(entity)}_board_live.ex",
+         live_view(web, entity, operations, accounts?, :board)}
+      end)
+    )
   end
 
-  defp served(_plain, dir, web, pages, _operations, accounts?) do
+  defp served(_plain, dir, web, plan, pages, _operations, accounts?) do
     who = if accounts?, do: "conn.assigns.who", else: "get_session(conn, :visitor_id)"
 
     actions =
       Enum.map_join(pages, "", fn entity ->
         ~s|  def #{name(entity)}(conn, %{"id" => id}), do: show(conn, :#{name(entity)}, Records.#{name(entity)}(id, #{who}))\n|
-      end)
+      end) <>
+        Enum.map_join(boards(plan), "", fn entity ->
+          ~s|  def #{name(entity)}_board(conn, _params), do: show(conn, :#{name(entity)}_board, Records.#{name(entity)}_board(#{who}))\n|
+        end)
 
     %{
       "#{dir}/controllers/record_controller.ex" => """
@@ -335,7 +479,7 @@ defmodule AxonnGen.RecordPages do
     }
   end
 
-  defp live_view(web, entity, operations, accounts?) do
+  defp live_view(web, entity, operations, accounts?, shown) do
     after_delete =
       for %{kind: :delete, entity: name, slug: slug, page: page} <- operations,
           name == entity["name"],
@@ -348,24 +492,24 @@ defmodule AxonnGen.RecordPages do
         else: {~s|session["visitor_id"]|, "visitor_id: who", "socket.assigns.visitor_id"}
 
     """
-    defmodule #{web}.#{live(entity)} do
+    defmodule #{web}.#{if shown == :board, do: board_live(entity), else: live(entity)} do
       use #{web}, :live_view
 
       alias #{web}.Operations
       alias #{web}.Records
     #{left_for(after_delete)}
       @impl true
-      def mount(%{"id" => id}, session, socket) do
+      def mount(#{if shown == :board, do: "_params", else: ~s(%{"id" => id})}, session, socket) do
         who = #{who}
 
-        case Records.#{name(entity)}(id, who) do
+        case Records.#{name(entity)}#{if shown == :board, do: "_board(who)", else: "(id, who)"} do
           nil -> raise #{web}.Records.NotFound
           assigns -> {:ok, socket |> assign(#{assign}) |> assign(Map.to_list(assigns))}
         end
       end
 
       @impl true
-      def render(assigns), do: #{web}.RecordHTML.#{name(entity)}(assigns)
+      def render(assigns), do: #{web}.RecordHTML.#{name(entity)}#{if shown == :board, do: "_board", else: ""}(assigns)
 
       @impl true
       def handle_event(event, params, socket) do
@@ -399,6 +543,66 @@ defmodule AxonnGen.RecordPages do
         source = test_source(app, names, plan, entity),
         into: %{},
         do: {"test/#{app}_web/records/#{table(entity)}_test.exs", source}
+  end
+
+  defp board_tests(app, names, plan) do
+    for entity <- boards(plan),
+        seedable?(entity),
+        into: %{},
+        do:
+          {"test/#{app}_web/records/#{table(entity)}_board_test.exs",
+           board_test(app, names, entity)}
+  end
+
+  defp board_test(app, names, entity) do
+    %{field: field, values: [first, second | _]} = Traits.stages(entity)
+    web = inspect(names.web)
+    module = Naming.module(app, entity["name"])
+    slug = Traits.move(entity)
+
+    """
+    defmodule #{web}.Records.#{Macro.camelize(table(entity))}BoardTest do
+      use ExUnit.Case, async: false
+
+      import Phoenix.ConnTest
+
+      @endpoint #{web}.Endpoint
+      @visitor "board-test-visitor"
+
+      setup do
+        owner = Ecto.Adapters.SQL.Sandbox.start_owner!(#{inspect(names.repo)}, shared: true)
+        on_exit(fn -> Ecto.Adapters.SQL.Sandbox.stop_owner(owner) end)
+        record = #{web}.Samples.seed!(#{module}, %{visitor_id: @visitor, #{label(entity)}: "board-" <> Integer.to_string(System.unique_integer([:positive])), #{field}: :#{first}})
+        %{record: record}
+      end
+
+      test "a move puts the row in its new column, and its page shows the move", %{record: record} do
+        assert :ok = #{web}.Operations.submit(:#{slug}, %{"id" => record.id, "#{field}" => "#{second}"}, @visitor)
+
+        [_before, column] = String.split(html("#{path(entity)}/board"), ~s(id="stage-#{second}"))
+        [column | _after] = String.split(column, "</section>")
+        assert column =~ record.#{label(entity)}
+
+        assert html("#{path(entity)}/" <> record.id) =~ "#{first} → #{second}"
+      end
+
+      test "a stage the field does not have is refused, and the row stays where it was", %{record: record} do
+        assert {:refused, [_ | _]} = #{web}.Operations.submit(:#{slug}, %{"id" => record.id, "#{field}" => "nowhere"}, @visitor)
+        assert Ash.get!(#{module}, record.id, authorize?: false).#{field} == :#{first}
+        refute html("#{path(entity)}/" <> record.id) =~ "→ nowhere"
+      end
+
+      defp html(path) do
+        build_conn()
+        |> Plug.Test.init_test_session(%{visitor_id: @visitor})
+        |> get(path)
+        |> html_response(200)
+      end
+    end
+    """
+    |> Code.format_string!()
+    |> IO.iodata_to_binary()
+    |> Kernel.<>("\n")
   end
 
   defp test_source(app, names, plan, entity) do

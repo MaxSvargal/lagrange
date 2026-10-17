@@ -36,7 +36,7 @@ defmodule AxonnGen.Resources.Scoped do
       actions do
         defaults [:read]
     #{Enum.map_join(own, &action(&1, scope))}  end
-
+    #{AxonnGen.Traits.changes(app, entity)}
       policies do
     #{policies(app, own, scope)}  end
 

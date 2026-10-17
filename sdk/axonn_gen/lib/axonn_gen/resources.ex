@@ -145,7 +145,7 @@ defmodule AxonnGen.Resources do
         default_accept :*
 
     #{for_visitor(entity)}#{for_person(entity)}  end
-
+    #{AxonnGen.Traits.changes(app, entity)}
       attributes do
         uuid_primary_key :id
 

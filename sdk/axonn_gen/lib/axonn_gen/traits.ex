@@ -1,0 +1,188 @@
+defmodule AxonnGen.Traits do
+  @moduledoc """
+  The traits a plan entity may carry, each expanded into the entities,
+  relations and operations the other builders already build: `stages`
+  (`design/FR-372`), `notes` (`design/FR-373`) and `assignee`
+  (`design/FR-374`).
+  """
+
+  alias AxonnApp.Naming
+  alias AxonnGen.Plan
+
+  @names ~w(stages notes assignee)
+
+  @doc "The traits the kit builds."
+  def names, do: @names
+
+  @doc """
+  The traits of `entity`, name to its settings, from its `traits` entry: a
+  map (`{"stages": {"field": "stage"}, "notes": true}`) or a list of names
+  or `{"name": ...}` objects. Unknown names and `false` are left out.
+  """
+  def of(entity) do
+    case entity["traits"] do
+      %{} = traits ->
+        for {name, settings} <- traits,
+            to_string(name) in @names,
+            settings not in [false, nil],
+            into: %{},
+            do: {to_string(name), settings(settings)}
+
+      [_ | _] = traits ->
+        for trait <- traits, {name, settings} = named(trait), name in @names, into: %{} do
+          {name, settings}
+        end
+
+      _none ->
+        %{}
+    end
+  end
+
+  defp named(name) when is_binary(name), do: {name, %{}}
+  defp named(%{"name" => name} = trait), do: {to_string(name), Map.delete(trait, "name")}
+  defp named(_trait), do: {nil, %{}}
+
+  defp settings(%{} = settings), do: settings
+  defp settings(_true), do: %{}
+
+  @doc """
+  `entity`'s stages: the choice field they move along, its values in order
+  and those the plan marks closed; nil when it carries no `stages` or has no
+  choice field with values.
+  """
+  def stages(entity) do
+    with %{} = settings <- of(entity)["stages"],
+         %{"name" => field, "values" => [_ | _] = values} <- stage_field(entity, settings) do
+      closed = Enum.filter(List.wrap(settings["closed"]), &(&1 in values))
+      %{field: field, values: values, closed: closed}
+    else
+      _none -> nil
+    end
+  end
+
+  defp stage_field(entity, settings) do
+    choices = for %{"type" => "choice", "values" => [_ | _]} = f <- entity["fields"] || [], do: f
+    Enum.find(choices, &(&1["name"] == settings["field"])) || List.first(choices)
+  end
+
+  @doc "The entity holding `host`'s stage moves."
+  def history(host), do: host["name"] <> "StageChange"
+
+  @doc "The operation that moves a `host` along its stages."
+  def move(host), do: "move_" <> Naming.slug(host["name"])
+
+  @doc """
+  `plan` with each entity's traits expanded. Expanding twice gives the
+  same plan: an entry a trait adds is replaced, an operation the plan
+  already names is kept.
+  """
+  def expand(%Plan{} = plan) do
+    Enum.reduce(plan.entities, plan, fn entity, plan ->
+      Enum.reduce(of(entity), plan, fn {trait, settings}, plan ->
+        expanded(trait, host(plan, entity["name"]), settings, plan)
+      end)
+    end)
+  end
+
+  defp host(plan, name), do: Enum.find(plan.entities, &(&1["name"] == name))
+
+  defp expanded("stages", host, _settings, plan) do
+    case stages(host) do
+      nil ->
+        plan
+
+      %{field: field} ->
+        history = history(host)
+
+        plan
+        |> put_entity(host |> Map.put("record_page", true) |> related("stage_changes", history))
+        |> put_entity(
+          owned(host, %{
+            "name" => history,
+            "source" => "trait",
+            "fields" => [
+              %{"name" => "from_stage", "type" => "string"},
+              %{"name" => "to_stage", "type" => "string"},
+              %{"name" => "moved_by", "type" => "string"},
+              %{"name" => "moved_at", "type" => "datetime"}
+            ],
+            "relations" => [
+              %{
+                "kind" => "belongs_to",
+                "name" => Naming.slug(host["name"]),
+                "target" => host["name"]
+              }
+            ]
+          })
+        )
+        |> put_operation(%{
+          "slug" => move(host),
+          "entity" => host["name"],
+          "kind" => "update",
+          "inputs" => [field],
+          "page" => record_page(host),
+          "source" => "trait"
+        })
+    end
+  end
+
+  defp expanded(_trait, _host, _settings, plan), do: plan
+
+  defp record_page(host), do: "/" <> (host["table"] || Naming.table(host["name"])) <> "/:id"
+
+  defp owned(host, entry) do
+    Enum.reduce(~w(scope follows), entry, fn key, entry ->
+      case host do
+        %{^key => value} when is_binary(value) -> Map.put(entry, key, value)
+        _unset -> entry
+      end
+    end)
+  end
+
+  defp related(host, relation, target) do
+    relations = host["relations"] || []
+
+    if Enum.any?(relations, &(&1["kind"] == "has_many" and &1["target"] == target)),
+      do: host,
+      else:
+        Map.put(
+          host,
+          "relations",
+          relations ++ [%{"kind" => "has_many", "name" => relation, "target" => target}]
+        )
+  end
+
+  defp put_entity(plan, entry) do
+    case Enum.find_index(plan.entities, &(&1["name"] == entry["name"])) do
+      nil -> %{plan | entities: plan.entities ++ [entry]}
+      index -> %{plan | entities: List.replace_at(plan.entities, index, entry)}
+    end
+  end
+
+  defp put_operation(plan, entry) do
+    if Enum.any?(plan.operations, &(&1["slug"] == entry["slug"])),
+      do: plan,
+      else: %{plan | operations: plan.operations ++ [entry]}
+  end
+
+  @doc "The `changes` block of `entity`'s resource that its traits need, as source."
+  def changes(app, entity) do
+    case stages(entity) do
+      nil ->
+        ""
+
+      %{field: field} ->
+        history = Naming.module(app, history(entity))
+        link = Naming.slug(entity["name"]) <> "_id"
+
+        """
+
+          changes do
+            change {AxonnApp.Traits.StageHistory,
+                    field: :#{field}, history: #{history}, link: :#{link}},
+                   on: [:update]
+          end
+        """
+    end
+  end
+end
