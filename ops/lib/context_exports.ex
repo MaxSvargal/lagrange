@@ -227,7 +227,7 @@ defmodule Ops.ContextExports do
     |> String.split("\n", trim: true)
     |> Enum.reject(&String.starts_with?(&1, "#"))
     |> Map.new(fn line ->
-      [name, ceiling] = String.split(line, "\t")
+      [name, ceiling | _annotation] = String.split(line, "\t")
       {name, String.to_integer(ceiling)}
     end)
   end

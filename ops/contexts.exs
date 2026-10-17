@@ -479,7 +479,7 @@
   "Verification" => [
     layer: :l1,
     rank: 0,
-    exports: []
+    exports: [Axonn.Verification.Resolver]
   ],
   "Webhooks" => [
     layer: :l1,

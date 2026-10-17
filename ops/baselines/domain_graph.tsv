@@ -11,6 +11,7 @@
 Accounts	Mailer	4
 Accounts	Passkeys	8
 Accounts	Tenancy	15
+Accounts	Verification	1	# change: refine-the-platform-and-framework
 Application	Accounts	1
 Application	Build	1
 Application	Design	14
@@ -97,6 +98,7 @@ Release	Storage	4
 Release	Tenancy	4
 Routing	Accounts	3
 Routing	Tenancy	2
+Routing	Verification	1	# change: refine-the-platform-and-framework
 Storage	Tenancy	1
 Studio	Accounts	3
 Studio	Assets	1
