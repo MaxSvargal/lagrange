@@ -18,6 +18,10 @@ defmodule AxonnGen.RecordPages do
   @doc "The entities with record pages whose rows also show as a board of their stages (`design/FR-372`)."
   def boards(plan), do: Enum.filter(entities(plan), &Traits.stages/1)
 
+  @doc "Each record-page entity's other views of its rows, as `{entity, view}`: its board, its rows assigned to the reader."
+  def views(plan),
+    do: for(entity <- entities(plan), view <- Traits.views(entity), do: {entity, view})
+
   @doc "Where `entity`'s record pages live, `/<table>`, or nil when it has none."
   def path(%{"record_page" => true} = entity),
     do: "/" <> (entity["table"] || Naming.table(entity["name"]))
@@ -49,6 +53,7 @@ defmodule AxonnGen.RecordPages do
         |> Map.merge(tests(app, names, plan, pages))
         |> Map.merge(board_tests(app, names, plan))
         |> Map.merge(notes_tests(app, names, pages))
+        |> Map.merge(assignee_tests(app, names, pages))
     end
   end
 
@@ -72,14 +77,14 @@ defmodule AxonnGen.RecordPages do
   end
 
   defp routes(plan) do
-    boards =
-      for entity <- boards(plan) do
+    views =
+      for {entity, view} <- views(plan) do
         if plan.render == "live",
-          do: ~s(live "#{path(entity)}/board", #{board_live(entity)}),
-          else: ~s(get "#{path(entity)}/board", RecordController, :#{name(entity)}_board)
+          do: ~s(live "#{path(entity)}/#{view}", #{view_live(entity, view)}),
+          else: ~s(get "#{path(entity)}/#{view}", RecordController, :#{name(entity)}_#{view})
       end
 
-    boards ++ record_routes(plan)
+    views ++ record_routes(plan)
   end
 
   defp record_routes(plan) do
@@ -92,7 +97,7 @@ defmodule AxonnGen.RecordPages do
 
   defp name(entity), do: Macro.underscore(entity["name"])
   defp live(entity), do: entity["name"] <> "RecordLive"
-  defp board_live(entity), do: entity["name"] <> "BoardLive"
+  defp view_live(entity, view), do: entity["name"] <> Macro.camelize(view) <> "Live"
   defp table(entity), do: entity["table"] || Naming.table(entity["name"])
 
   # --- reading ----------------------------------------------------------------
@@ -114,17 +119,24 @@ defmodule AxonnGen.RecordPages do
              MapSet.union(acc, MapSet.new(child_need))}
           end)
 
-        source = load(entity, who, call, Enum.join(related))
+        members = if Traits.assignee?(entity), do: ",\n        members: members(who)", else: ""
+        source = load(entity, who, call, Enum.join(related) <> members)
         {source, needs |> MapSet.union(MapSet.new(need)) |> MapSet.union(related_needs)}
       end)
 
-    {boards, needs} =
-      Enum.map_reduce(boards(plan), needs, fn entity, needs ->
+    {views, needs} =
+      Enum.map_reduce(views(plan), needs, fn {entity, view}, needs ->
         {call, need} = read.(entity)
-        {board_load(entity, who, call), MapSet.union(needs, MapSet.new(need))}
+        needed = if view == "assigned", do: [:user_id | need], else: need
+        {view_load(entity, view, who, call), MapSet.union(needs, MapSet.new(needed))}
       end)
 
-    loads = loads ++ boards
+    loads = loads ++ views
+
+    members =
+      if Enum.any?(pages, &Traits.assignee?/1),
+        do: members(String.replace_suffix(web, "Web", "")),
+        else: ""
 
     helpers =
       for need <- [:person, :member, :user_id], need in needs, into: "", do: PageData.helper(need)
@@ -145,7 +157,7 @@ defmodule AxonnGen.RecordPages do
       rescue
         _error -> []
       end
-    #{if :as in needs, do: as(), else: ""}#{helpers}end
+    #{if :as in needs, do: as(), else: ""}#{helpers}#{members}end
     """
   end
 
@@ -185,7 +197,17 @@ defmodule AxonnGen.RecordPages do
     """
   end
 
-  defp board_load(entity, who, call) do
+  defp view_load(entity, "assigned", _who, call) do
+    """
+
+      def #{name(entity)}_assigned(who) do
+        rows = if user_id(who), do: #{filtered(call, "assignee_id: user_id(who)")}, else: []
+        %{page: "#{path(entity)}/assigned", errors: %{}, values: %{}, rows: rows}
+      end
+    """
+  end
+
+  defp view_load(entity, "board", who, call) do
     used = if String.contains?(call, who), do: who, else: "_" <> who
 
     """
@@ -193,6 +215,18 @@ defmodule AxonnGen.RecordPages do
       def #{name(entity)}_board(#{used}) do
         %{page: "#{path(entity)}/board", errors: %{}, values: %{}, rows: #{filtered(call, "[]")}}
       end
+    """
+  end
+
+  defp members(app) do
+    """
+
+      defp members(%{organization_id: organization}) when is_binary(organization) do
+        for membership <- #{app}.Accounts.Teams.members(organization),
+            do: %{id: membership.user.id, email: to_string(membership.user.email)}
+      end
+
+      defp members(_who), do: []
     """
   end
 
@@ -228,7 +262,18 @@ defmodule AxonnGen.RecordPages do
   defp html(web, plan, pages, operations) do
     components =
       Enum.map_join(pages, "", &component(web, plan, &1, operations)) <>
-        Enum.map_join(boards(plan), "", &board(plan, &1))
+        Enum.map_join(views(plan), "", fn
+          {entity, "board"} -> board(plan, entity)
+          {entity, "assigned"} -> assigned(entity)
+        end)
+
+    member =
+      if Enum.any?(pages, &Traits.assignee?/1),
+        do: """
+
+          defp member(members, id), do: Enum.find_value(members, "", &(&1.id == id && &1.email))
+        """,
+        else: ""
 
     staged =
       if boards(plan) == [],
@@ -246,8 +291,26 @@ defmodule AxonnGen.RecordPages do
     #{components}
       defp shown(nil), do: ""
       defp shown(value), do: to_string(value)
-    #{staged}end
+    #{staged}#{member}end
     """
+  end
+
+  defp assigned(entity) do
+    ~s'''
+
+      def #{name(entity)}_assigned(assigns) do
+        ~H"""
+        <main data-generated="assigned">
+          <h1>Assigned to me</h1>
+          <ul>
+            <li :for={row <- @rows}>
+              <a href={"#{path(entity)}/" <> row.id}>{shown(row.#{label(entity)})}</a>
+            </li>
+          </ul>
+        </main>
+        """
+      end
+    '''
   end
 
   defp board(plan, entity) do
@@ -332,8 +395,15 @@ defmodule AxonnGen.RecordPages do
             do: inspect(Naming.page_slug(operation.page)),
             else: "{@page}"
 
+        members =
+          for input <- operation.inputs,
+              operation.fields[input]["type"] == "member",
+              do: ~s("#{input}" => @members)
+
+        links = if members == [], do: "", else: " links={%{#{Enum.join(members, ", ")}}}"
+
         "      <#{web}.Forms.#{AxonnGen.camelize(operation.slug)}.form values={@values} " <>
-          "errors={@errors} page=#{page} records={[@record]} />\n"
+          "errors={@errors} page=#{page} records={[@record]}#{links} />\n"
       end
 
     added =
@@ -356,9 +426,10 @@ defmodule AxonnGen.RecordPages do
       end)
 
     board =
-      if Traits.stages(entity),
-        do: ~s(      <a href="#{path(entity)}/board" data-generated="board">Board</a>\n),
-        else: ""
+      Enum.map_join(Traits.views(entity), fn view ->
+        text = if view == "board", do: "Board", else: "Assigned to me"
+        ~s(      <a href="#{path(entity)}/#{view}" data-generated="#{view}">#{text}</a>\n)
+      end)
 
     ~s'''
 
@@ -423,6 +494,9 @@ defmodule AxonnGen.RecordPages do
   defp value(var, %{"type" => "choice", "values" => [_ | _], "name" => name}),
     do: "{#{var}.#{name} && Phoenix.Naming.humanize(#{var}.#{name})}"
 
+  defp value(var, %{"type" => "member", "name" => name}),
+    do: "{member(@members, #{var}.#{name})}"
+
   defp value(var, %{"name" => name}), do: "{shown(#{var}.#{name})}"
 
   defp linked?(operation),
@@ -446,9 +520,9 @@ defmodule AxonnGen.RecordPages do
        live_view(web, entity, operations, accounts?, :record)}
     end)
     |> Map.merge(
-      Map.new(boards(plan), fn entity ->
-        {"#{dir}/live/#{name(entity)}_board_live.ex",
-         live_view(web, entity, operations, accounts?, :board)}
+      Map.new(views(plan), fn {entity, view} ->
+        {"#{dir}/live/#{name(entity)}_#{view}_live.ex",
+         live_view(web, entity, operations, accounts?, view)}
       end)
     )
   end
@@ -460,8 +534,8 @@ defmodule AxonnGen.RecordPages do
       Enum.map_join(pages, "", fn entity ->
         ~s|  def #{name(entity)}(conn, %{"id" => id}), do: show(conn, :#{name(entity)}, Records.#{name(entity)}(id, #{who}))\n|
       end) <>
-        Enum.map_join(boards(plan), "", fn entity ->
-          ~s|  def #{name(entity)}_board(conn, _params), do: show(conn, :#{name(entity)}_board, Records.#{name(entity)}_board(#{who}))\n|
+        Enum.map_join(views(plan), "", fn {entity, view} ->
+          ~s|  def #{name(entity)}_#{view}(conn, _params), do: show(conn, :#{name(entity)}_#{view}, Records.#{name(entity)}_#{view}(#{who}))\n|
         end)
 
     %{
@@ -509,24 +583,24 @@ defmodule AxonnGen.RecordPages do
         else: {~s|session["visitor_id"]|, "visitor_id: who", "socket.assigns.visitor_id"}
 
     """
-    defmodule #{web}.#{if shown == :board, do: board_live(entity), else: live(entity)} do
+    defmodule #{web}.#{if shown == :record, do: live(entity), else: view_live(entity, shown)} do
       use #{web}, :live_view
 
       alias #{web}.Operations
       alias #{web}.Records
     #{left_for(after_delete)}
       @impl true
-      def mount(#{if shown == :board, do: "_params", else: ~s(%{"id" => id})}, session, socket) do
+      def mount(#{if shown == :record, do: ~s(%{"id" => id}), else: "_params"}, session, socket) do
         who = #{who}
 
-        case Records.#{name(entity)}#{if shown == :board, do: "_board(who)", else: "(id, who)"} do
+        case Records.#{name(entity)}#{if shown == :record, do: "(id, who)", else: "_#{shown}(who)"} do
           nil -> raise #{web}.Records.NotFound
           assigns -> {:ok, socket |> assign(#{assign}) |> assign(Map.to_list(assigns))}
         end
       end
 
       @impl true
-      def render(assigns), do: #{web}.RecordHTML.#{name(entity)}#{if shown == :board, do: "_board", else: ""}(assigns)
+      def render(assigns), do: #{web}.RecordHTML.#{name(entity)}#{if shown == :record, do: "", else: "_#{shown}"}(assigns)
 
       @impl true
       def handle_event(event, params, socket) do
@@ -632,6 +706,90 @@ defmodule AxonnGen.RecordPages do
         error in Plug.Conn.WrapperError -> {Plug.Exception.status(error.reason), ""}
         error -> {Plug.Exception.status(error), ""}
       end
+    end
+    """
+    |> Code.format_string!()
+    |> IO.iodata_to_binary()
+    |> Kernel.<>("\n")
+  end
+
+  defp assignee_tests(app, names, pages) do
+    for entity <- pages,
+        Traits.assignee?(entity),
+        into: %{},
+        do:
+          {"test/#{app}_web/records/#{table(entity)}_assignee_test.exs",
+           assignee_test(app, names, entity)}
+  end
+
+  defp assignee_test(app, names, entity) do
+    web = inspect(names.web)
+    accounts = Macro.camelize(to_string(app)) <> ".Accounts"
+    module = Naming.module(app, entity["name"])
+    slug = Traits.assign(entity)
+    assigned = name(entity) <> "_assigned"
+
+    """
+    defmodule #{web}.Records.#{Macro.camelize(table(entity))}AssigneeTest do
+      use ExUnit.Case, async: false
+
+      @record #{module}
+
+      setup do
+        owner = Ecto.Adapters.SQL.Sandbox.start_owner!(#{inspect(names.repo)}, shared: true)
+        on_exit(fn -> Ecto.Adapters.SQL.Sandbox.stop_owner(owner) end)
+
+        [me, colleague, outsider] = Enum.map(~w(me colleague outsider), &user!/1)
+        {:ok, %{organization_id: organization}} = #{accounts}.Teams.create(me, "Team")
+        {:ok, _elsewhere} = #{accounts}.Teams.create(outsider, "Elsewhere")
+
+        Ash.Seed.seed!(#{accounts}.Membership, %{
+          user_id: colleague.id,
+          organization_id: organization,
+          role: "member"
+        })
+
+        record =
+          Ash.Seed.seed!(
+            @record,
+            Map.merge(#{web}.Samples.required(@record), %{organization_id: organization}),
+            tenant: organization
+          )
+
+        %{
+          me: who(me, organization),
+          colleague: who(colleague, organization),
+          outsider: outsider,
+          organization: organization,
+          record: record
+        }
+      end
+
+      test "a row assigned to me is in my assigned view and not in another member's", context do
+        %{me: me, colleague: colleague, record: record} = context
+        assert :ok = #{web}.Operations.submit(:#{slug}, %{"id" => record.id, "assignee_id" => me.user.id}, me)
+
+        assert Enum.map(#{web}.Records.#{assigned}(me).rows, & &1.id) == [record.id]
+        assert #{web}.Records.#{assigned}(colleague).rows == []
+      end
+
+      test "an assignee outside the organization is refused, and the row keeps its assignee", context do
+        %{me: me, colleague: colleague, outsider: outsider, record: record} = context
+        assert :ok = #{web}.Operations.submit(:#{slug}, %{"id" => record.id, "assignee_id" => colleague.user.id}, me)
+
+        assert {:refused, [_ | _]} =
+                 #{web}.Operations.submit(:#{slug}, %{"id" => record.id, "assignee_id" => outsider.id}, me)
+
+        kept = Ash.get!(@record, record.id, tenant: context.organization, authorize?: false)
+        assert kept.assignee_id == colleague.user.id
+      end
+
+      defp user!(name) do
+        email = name <> "-" <> Integer.to_string(System.unique_integer([:positive])) <> "@example.com"
+        Ash.Seed.seed!(#{accounts}.User, Map.merge(#{web}.Samples.required(#{accounts}.User), %{email: email, hashed_password: "never-signs-in"}))
+      end
+
+      defp who(user, organization), do: %{user: user, organization_id: organization, visitor_id: nil}
     end
     """
     |> Code.format_string!()

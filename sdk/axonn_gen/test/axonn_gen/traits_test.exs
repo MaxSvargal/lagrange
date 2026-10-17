@@ -228,6 +228,75 @@ defmodule AxonnGen.TraitsTest do
     end
   end
 
+  describe "design/FR-374: a record is assigned to a member" do
+    defp team(render) do
+      plan = organization(plan(render, ["assignee"]))
+      %{plan | items: ["accounts", "organizations"]}
+    end
+
+    test "the trait adds the assignee and its operation on the record page, only where rows are an organization's" do
+      expanded = Traits.expand(team("plain"))
+      deal = Enum.find(expanded.entities, &(&1["name"] == "Deal"))
+
+      assert deal["record_page"] == true
+      assert %{"name" => "assignee_id", "type" => "member"} in deal["fields"]
+
+      assert %{"kind" => "update", "inputs" => ["assignee_id"], "page" => "/deals/:id"} =
+               Enum.find(expanded.operations, &(&1["slug"] == "assign_deal"))
+
+      assert Traits.expand(expanded) == expanded
+
+      visitors = plan("plain", ["assignee"])
+      assert Traits.expand(visitors) == visitors
+    end
+
+    test "the reader's assigned rows have their own view, and the record page shows and changes the assignee (S1)" do
+      files = render(team("plain"))
+
+      assert flat(files["lib/crm/content/deal.ex"]) =~ "attribute :assignee_id, :uuid"
+
+      records = flat(files["lib/crm_web/records.ex"])
+      assert records =~ "def deal_assigned(who) do"
+      assert records =~ "assignee_id: user_id(who)"
+      assert records =~ "members: members(who)"
+      assert records =~ "Crm.Accounts.Teams.members(organization)"
+
+      page = files["lib/crm_web/controllers/record_html.ex"]
+      assert page =~ "def deal_assigned(assigns) do"
+      assert page =~ ~s(<a href="/deals/assigned" data-generated="assigned">Assigned to me</a>)
+      assert page =~ "{member(@members, @record.assignee_id)}"
+      assert page =~ ~s(CrmWeb.Forms.AssignDeal.form)
+      assert page =~ ~s(links={%{"assignee_id" => @members}})
+
+      assert files["lib/crm_web/forms/assign_deal.ex"] =~ "<option :for={member <- @links"
+
+      routed = RecordPages.routed(@router, Traits.expand(team("plain")))
+      [assigned, record] = Enum.map(["/deals/assigned", "/deals/:id"], &:binary.match(routed, &1))
+      assert elem(assigned, 0) < elem(record, 0)
+
+      assert files["test/crm_web/records/deals_assignee_test.exs"] =~
+               "Records.deal_assigned(colleague).rows == []"
+
+      for {path, source} <- files, Path.extname(path) in [".ex", ".exs"] do
+        assert {:ok, _quoted} = Code.string_to_quoted(source), path
+      end
+
+      assert render(team("live"))["lib/crm_web/live/deal_assigned_live.ex"] =~
+               "Records.deal_assigned(who)"
+    end
+
+    test "an assignee outside the row's organization is refused by the membership check (S2)" do
+      resource = flat(render(team("plain"))["lib/crm/content/deal.ex"])
+
+      assert resource =~
+               "change {AxonnApp.Traits.Member, field: :assignee_id, teams: Crm.Accounts.Teams}"
+
+      assert files_test(team("plain")) =~ "{:refused, [_ | _]}"
+    end
+  end
+
+  defp files_test(plan), do: render(plan)["test/crm_web/records/deals_assignee_test.exs"]
+
   defp organization(plan) do
     %{plan | entities: Enum.map(plan.entities, &Map.put(&1, "scope", "organization"))}
   end

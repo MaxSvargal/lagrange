@@ -195,6 +195,13 @@ defmodule AxonnGen.Forms do
         ~s(        <input type="hidden" name="#{input}" value="false" />\n) <>
           ~s(        <input type="checkbox" id=#{id} name="#{input}" value="true" checked={#{value} == "true"} />\n)
 
+      {nil, "member", _values} ->
+        ~s(        <select id=#{id} name="#{input}">\n) <>
+          ~s(          <option value="" selected={#{value} in [nil, ""]}>Nobody</option>\n) <>
+          "          <option :for={member <- @links[\"#{input}\"] || []} value={member.id} " <>
+          "selected={#{value} == to_string(member.id)}>{member.email}</option>\n" <>
+          ~s(        </select>\n)
+
       {nil, "text", _values} ->
         ~s(        <textarea id=#{id} name="#{input}">{#{value}}</textarea>\n)
 

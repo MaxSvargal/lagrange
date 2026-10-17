@@ -74,6 +74,23 @@ defmodule AxonnGen.Traits do
   @doc "The entity holding `host`'s notes, when it carries `notes`; else nil."
   def notes(host), do: if(Map.has_key?(of(host), "notes"), do: host["name"] <> "Note")
 
+  @doc """
+  Whether `host`'s records are assigned to members: it carries `assignee`
+  and its rows are an organization's.
+  """
+  def assignee?(host),
+    do: Map.has_key?(of(host), "assignee") and Plan.scope(host) == "organization"
+
+  @doc "The operation that assigns a `host` to a member."
+  def assign(host), do: "assign_" <> Naming.slug(host["name"])
+
+  @doc "The views of `host`'s rows besides its list: `board` and `assigned`."
+  def views(host) do
+    for {view, carried?} <- [{"board", stages(host) != nil}, {"assigned", assignee?(host)}],
+        carried?,
+        do: view
+  end
+
   @doc "The operation that adds a note to a `host`."
   def add_note(host), do: "add_" <> Naming.slug(host["name"]) <> "_note"
 
@@ -160,6 +177,30 @@ defmodule AxonnGen.Traits do
     })
   end
 
+  defp expanded("assignee", host, _settings, plan) do
+    if assignee?(host) do
+      fields = host["fields"] || []
+
+      fields =
+        if Enum.any?(fields, &(&1["name"] == "assignee_id")),
+          do: fields,
+          else: fields ++ [%{"name" => "assignee_id", "type" => "member"}]
+
+      plan
+      |> put_entity(host |> Map.put("record_page", true) |> Map.put("fields", fields))
+      |> put_operation(%{
+        "slug" => assign(host),
+        "entity" => host["name"],
+        "kind" => "update",
+        "inputs" => ["assignee_id"],
+        "page" => record_page(host),
+        "source" => "trait"
+      })
+    else
+      plan
+    end
+  end
+
   defp expanded(_trait, _host, _settings, plan), do: plan
 
   defp record_page(host), do: "/" <> (host["table"] || Naming.table(host["name"])) <> "/:id"
@@ -201,7 +242,10 @@ defmodule AxonnGen.Traits do
 
   @doc "The `changes` block of `entity`'s resource that its traits need, as source."
   def changes(app, entity) do
-    case Enum.reject([stage_change(app, entity), author_change(entity)], &is_nil/1) do
+    case Enum.reject(
+           [stage_change(app, entity), author_change(entity), member_change(app, entity)],
+           &is_nil/1
+         ) do
       [] -> ""
       changes -> "\n  changes do\n" <> Enum.join(changes) <> "  end\n"
     end
@@ -224,4 +268,11 @@ defmodule AxonnGen.Traits do
     do: "    change {AxonnApp.Traits.Author, field: :author}, on: [:create]\n"
 
   defp author_change(_entity), do: nil
+
+  defp member_change(app, entity) do
+    if assignee?(entity) do
+      teams = Macro.camelize(to_string(app)) <> ".Accounts.Teams"
+      "    change {AxonnApp.Traits.Member, field: :assignee_id, teams: #{teams}}\n"
+    end
+  end
 end

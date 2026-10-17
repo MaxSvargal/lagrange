@@ -288,7 +288,7 @@ defmodule AxonnGen.Resources do
     end)
   end
 
-  @types %{"text" => "string", "datetime" => "utc_datetime"}
+  @types %{"text" => "string", "datetime" => "utc_datetime", "member" => "uuid"}
 
   defp type(%{"type" => "choice", "values" => [_ | _]}), do: "atom"
   defp type(%{"type" => "choice"}), do: "string"
