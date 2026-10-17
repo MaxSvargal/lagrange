@@ -170,9 +170,6 @@
     ],
     framework: [
       "packages/axonn_engine/",
-      "apps/axonn/lib/axonn/engine/",
-      "apps/axonn/lib/axonn/tracing/",
-      "apps/axonn/lib/axonn/tracing.ex",
       "apps/axonn/lib/axonn/observability/",
       "apps/axonn_web/lib/axonn_web.ex",
       "apps/axonn_web/lib/axonn_web/application.ex",

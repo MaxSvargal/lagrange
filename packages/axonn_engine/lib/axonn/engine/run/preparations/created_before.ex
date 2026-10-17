@@ -1,0 +1,19 @@
+defmodule Axonn.Engine.Run.Preparations.CreatedBefore do
+  @moduledoc """
+  Narrows a read to the runs created before the time in the `argument:`
+  option, as an id range on the primary key (`agents/FR-435`).
+  """
+
+  use Ash.Resource.Preparation
+
+  require Ash.Query
+
+  alias Axonn.Engine.Ids
+
+  @impl true
+  def prepare(query, opts, _context) do
+    before = Ash.Query.get_argument(query, Keyword.fetch!(opts, :argument))
+    floor = Ids.floor(before)
+    Ash.Query.filter(query, id < ^floor)
+  end
+end

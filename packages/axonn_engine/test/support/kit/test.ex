@@ -1,0 +1,486 @@
+defmodule Axonn.Engine.Test do
+  @moduledoc """
+  The engine's test kit (`agents/FR-445`-`FR-447`): binds a port for the
+  test, scripts a role's model replies, and drives a run of any pipeline in
+  the test's process to its end or its first open gate.
+  """
+
+  import Ecto.Query, only: [from: 2]
+
+  alias Axonn.Engine
+  alias Axonn.Engine.Clock
+  alias Axonn.Engine.Flow.Runner
+  alias Axonn.Engine.Gates
+  alias Axonn.Engine.Pipeline.Info
+  alias Axonn.Engine.Roles.Role
+  alias Axonn.Engine.Roles.Base
+  alias Axonn.Engine.Roles.Reply
+  alias Axonn.Engine.Routes
+  alias Axonn.Engine.Run
+  alias Axonn.Engine.Test.Report
+  alias Axonn.Engine.Workers.StageWorker
+
+  @ports %{
+    Axonn.Engine.Harness => :harness,
+    Axonn.Engine.Models => :models,
+    Axonn.Engine.Store => :store,
+    Axonn.Engine.Workspace => :workspace,
+    Axonn.Engine.Tenants => :tenants,
+    Axonn.Engine.Meter => :meter
+  }
+
+  @fakes %{
+    harness: Axonn.Engine.Harness.Fake,
+    models: Axonn.Engine.Models.Fake,
+    store: Axonn.Engine.Store.Fake,
+    workspace: Axonn.Engine.Workspace.Fake,
+    tenants: Axonn.Engine.Tenants.Fake,
+    meter: Axonn.Engine.Meter.Fake
+  }
+
+  @drain_rounds 50
+  @waiter_timeout_ms 30_000
+  @slot_wait_ms 25
+  @queues [:stages, :run_reconcile, :experiments]
+
+  @doc "Each engine port's fake, by key."
+  @spec fakes() :: %{Axonn.Engine.Binding.key() => module()}
+  def fakes, do: @fakes
+
+  @doc "Binds `port` (`Axonn.Engine.Harness`, ...) to `implementation` for this test."
+  @spec bind(module(), module()) :: :ok
+  def bind(port, implementation),
+    do: Axonn.Engine.Binding.bind(Map.fetch!(@ports, port), implementation)
+
+  @doc "Binds every engine port to its fake for this test."
+  @spec bind_fakes() :: :ok
+  def bind_fakes,
+    do: Enum.each(@fakes, fn {key, fake} -> Axonn.Engine.Binding.bind(key, fake) end)
+
+  @doc "Makes `tenant` readable through the tenants fake, as the platform reads it."
+  @spec put_tenant(map()) :: :ok
+  def put_tenant(%_{} = tenant), do: tenant |> Map.from_struct() |> put_tenant()
+  def put_tenant(%{} = tenant), do: Axonn.Engine.Tenants.Fake.put_tenant(tenant)
+
+  @doc """
+  Scripts `role`'s model replies: a list answers in order and a turn past
+  it raises; a function of the prompt answers every turn.
+  """
+  @spec script(atom(), [Axonn.Engine.Harness.Fake.reply()] | (term() -> String.t() | map())) ::
+          :ok
+  defdelegate script(role, replies), to: Axonn.Engine.Harness.Fake
+
+  @doc "The prompts `role` was sent under this test, in order."
+  @spec prompts(atom()) :: [String.t() | [map()]]
+  defdelegate prompts(role), to: Axonn.Engine.Harness.Fake, as: :calls
+
+  @doc """
+  `role`'s decision on `reply` (`agents/FR-474`), with no run and no
+  database. `role` is a pipeline role or a role module; a binary reply is
+  decoded as the engine decodes a text reply; `input` sets the decision
+  input's `phase` (`:execute` by default), `pass`, `input`, `plan` and
+  `known`.
+  """
+  @spec decide(atom() | module(), map() | String.t(), map() | keyword()) :: Role.decision()
+  def decide(role, reply, input \\ %{}) do
+    role_module(role).decide(read(reply), Base.decision_input(input))
+  end
+
+  defp role_module(role) do
+    case Base.module_for(role) do
+      {:ok, module} ->
+        module
+
+      {:error, _not_a_role} ->
+        if Code.ensure_loaded?(role) and function_exported?(role, :decide, 2),
+          do: role,
+          else: raise(ArgumentError, "#{inspect(role)} is neither a role nor a role module")
+    end
+  end
+
+  defp read(reply) when is_map(reply), do: reply
+
+  defp read(reply) when is_binary(reply) do
+    case Reply.decode(reply) do
+      {:ok, decoded} -> decoded
+      {:error, reason} -> raise ArgumentError, "the reply does not read: #{inspect(reason)}"
+    end
+  end
+
+  @doc """
+  Admits a run of `pipeline` on `instruction` and drains it until it ends or
+  parks at an open gate. `scope:` is required; `route:`, `project:`,
+  `thread:` and `environment_id:` override what the kit makes, and
+  `admit:` adds attributes to the run's admission (`experiment_arm_id:`).
+  `until:` stops this drive before any stage of that role starts, its job
+  left queued, with the report's stop `{:until, role}`; `until: :next`
+  stops it before the first stage of any role but the one it started at.
+  `from:` and `input:` are `admit/3`'s.
+  """
+  @spec run(module(), String.t() | map(), keyword()) :: Report.t()
+  def run(flow, input, opts) when is_map(input) do
+    %Report{run: run, scope: scope} = start(flow, input, opts)
+    drive(run, scope, Keyword.get_lazy(opts, :until, &until_role/0))
+  end
+
+  def run(pipeline, instruction, opts) do
+    %Report{run: run, scope: scope} = admit(pipeline, instruction, opts)
+    drive(run, scope, Keyword.get_lazy(opts, :until, &until_role/0))
+  end
+
+  @doc """
+  Admits a run of `pipeline` on `instruction` and queues its route's first
+  stage without driving it, for a test that prepares the run's world first;
+  `resume/1` drives it. Takes `run/3`'s options. `from: role` (or
+  `{role, pass}`) admits the run at that role's stage instead: the route's
+  start when it is that role's, else the role's first stage. `input:` is
+  merged into that stage's input over `"objective"`.
+  """
+  @spec admit(module(), String.t(), keyword()) :: Report.t()
+  def admit(pipeline, instruction, opts) do
+    scope = Keyword.fetch!(opts, :scope)
+    route = Keyword.get_lazy(opts, :route, fn -> first_route(pipeline) end)
+    {role, _pass} = start = start_stage(pipeline, route, Keyword.get(opts, :from))
+    input = Map.merge(%{"objective" => instruction}, Map.new(Keyword.get(opts, :input, %{})))
+
+    run =
+      pipeline
+      |> home(scope, opts)
+      |> Map.merge(%{
+        tenant_id: scope.tenant.id,
+        pipeline: Info.pipeline_name(pipeline),
+        route: route,
+        instruction: instruction,
+        starting_stage: role,
+        environment_id: Keyword.get(opts, :environment_id),
+        scope_snapshot: %{"tenant_id" => scope.tenant.id}
+      })
+      |> Map.merge(Map.new(Keyword.get(opts, :admit, [])))
+      |> Engine.admit_run!(scope: scope)
+
+    {:ok, _job} = StageWorker.enqueue(run, start, input)
+    Report.read(run.id, scope)
+  end
+
+  defp start_stage(pipeline, route, nil), do: Routes.start(pipeline, route)
+  defp start_stage(_pipeline, _route, {role, pass}), do: {role, pass}
+
+  defp start_stage(pipeline, route, role) when is_atom(role) do
+    case Routes.start(pipeline, route) do
+      {^role, _pass} = start ->
+        start
+
+      _elsewhere ->
+        case Enum.find(Info.stages(pipeline), &(&1.role == role)) do
+          %{pass: pass} -> {role, pass}
+          nil -> raise ArgumentError, "#{inspect(pipeline)} has no stage of #{inspect(role)}"
+        end
+    end
+  end
+
+  @doc """
+  Admits a run of `flow` on `input` without driving it (`agents/FR-464`),
+  on a fake engine clock bound to the test unless one already is.
+  """
+  @spec start(module(), map(), keyword()) :: Report.t()
+  def start(flow, input, opts) when is_map(input) do
+    scope = Keyword.fetch!(opts, :scope)
+    if !Clock.Fake.bound?(), do: Clock.Fake.bind()
+    {:ok, run} = Runner.start(flow, input, scope: scope)
+    Report.read(run.id, scope)
+  end
+
+  @doc "Sends the report's run the signal `name` and drives it on (`agents/FR-465`)."
+  @spec signal(Report.t(), atom(), map()) :: Report.t()
+  def signal(%Report{run: run, scope: scope}, name, payload) do
+    :ok = Engine.signal(run.id, name, payload, scope: scope)
+    drive(run, scope)
+  end
+
+  @doc "Moves the engine clock `ms` on and drives the jobs now due (`agents/FR-464`)."
+  @spec tick(Report.t(), non_neg_integer()) :: Report.t()
+  def tick(%Report{run: run, scope: scope}, ms) do
+    if !Clock.Fake.bound?(), do: Clock.Fake.bind()
+    _now = Clock.Fake.advance(ms)
+    drive(run, scope)
+  end
+
+  @doc """
+  Decides the report's open gate with `decision` and drives the run on. An
+  atom is an action name for a gate that declares actions, and
+  `%{"answer" => name}` for one that does not.
+  """
+  @spec answer(Report.t(), atom() | map()) :: Report.t()
+  def answer(%Report{gate: %{id: gate_id, kind: kind}, run: run, scope: scope} = report, decision) do
+    if is_atom(decision) and actions?(run, kind) do
+      answer(report, decision, %{})
+    else
+      {:ok, _run} = Gates.decide(gate_id, decision(decision), scope: scope)
+      drive(run, scope)
+    end
+  end
+
+  def answer(%Report{gate: nil, run: run}, _decision),
+    do: raise(ArgumentError, "run #{run.id} has no open gate to answer (#{run.state})")
+
+  @doc """
+  Answers the report's open gate by `action` with `inputs` and drives the run
+  on; raises the `Axonn.Engine.Gate.InvalidAnswer` a refused answer returns.
+  """
+  @spec answer(Report.t(), atom(), map()) :: Report.t()
+  def answer(%Report{gate: %{id: gate_id}, run: run, scope: scope}, action, inputs)
+      when is_atom(action) and is_map(inputs) do
+    case Gates.decide(gate_id, action, inputs, scope: scope) do
+      {:ok, _run} -> drive(run, scope)
+      {:error, %Axonn.Engine.Gate.InvalidAnswer{} = invalid} -> raise invalid
+      {:error, reason} -> raise ArgumentError, "gate #{gate_id} refused: #{inspect(reason)}"
+    end
+  end
+
+  def answer(%Report{gate: nil, run: run}, _action, _inputs),
+    do: raise(ArgumentError, "run #{run.id} has no open gate to answer (#{run.state})")
+
+  defp actions?(run, kind),
+    do: match?(%{actions: [_ | _]}, Axonn.Engine.Pipelines.gate_declaration(run, kind))
+
+  @doc """
+  Drives the report's run on after the test acted on it through the product
+  (a gate decided or expired by its own module) and reads it again.
+  """
+  @spec resume(Report.t()) :: Report.t()
+  def resume(%Report{run: run, scope: scope}), do: drive(run, scope)
+
+  defp decision(decision) when is_map(decision), do: decision
+  defp decision(decision) when is_atom(decision), do: %{"answer" => Atom.to_string(decision)}
+
+  defp home(pipeline, scope, opts) do
+    if Info.conversation?(pipeline) do
+      project =
+        Keyword.get_lazy(opts, :project, fn -> tenant_project(scope.tenant.id) end)
+
+      thread =
+        Keyword.get_lazy(opts, :thread, fn ->
+          Engine.open_thread!(scope.tenant.id, project.id, %{title: "kit"}, scope: scope)
+        end)
+
+      %{project_id: project.id, thread_id: thread.id}
+    else
+      %{}
+    end
+  end
+
+  @doc "Makes `project` the one `run/3` uses for its tenant's runs in this test."
+  @spec home(map()) :: :ok
+  def home(%{owner_ref: tenant_id} = project) do
+    Process.put({__MODULE__, :project, tenant_id}, project)
+    :ok
+  end
+
+  defp tenant_project(tenant_id) do
+    with nil <- Process.get({__MODULE__, :project, tenant_id}) do
+      project = Axonn.Engine.Test.Glue.impl().project(tenant_id)
+      :ok = home(project)
+      project
+    end
+  end
+
+  defp first_route(pipeline) do
+    case Info.routes(pipeline) do
+      [route | _] -> route.name
+      [] -> raise ArgumentError, "#{inspect(pipeline)} declares no route"
+    end
+  end
+
+  defp drive(run, scope), do: drive(run, scope, until_role())
+
+  defp drive(%Run{id: run_id} = run, scope, until) do
+    deadline = System.monotonic_time(:millisecond) + within_ms()
+
+    case settle(run_id, @drain_rounds, deadline, false, bound(until, run)) do
+      :settled -> stopped(run_id, scope)
+      {:until, _role} = stop -> %{Report.read(run_id, scope) | stop: stop}
+      limit -> stuck!(run_id, scope, limit)
+    end
+  end
+
+  @doc """
+  Bounds each later drive in this test to `ms` of wall clock (default
+  #{@waiter_timeout_ms}); a drive still running at the bound raises.
+  """
+  @spec within(pos_integer()) :: :ok
+  def within(ms) when is_integer(ms) and ms > 0 do
+    Process.put({__MODULE__, :within}, ms)
+    :ok
+  end
+
+  defp within_ms, do: Process.get({__MODULE__, :within}, @waiter_timeout_ms)
+
+  @doc """
+  Stops each later drive in this test before any stage of `role` starts,
+  its job left queued, with the report's stop `{:until, role}`; `nil`
+  clears the bound.
+  """
+  @spec until(atom() | nil) :: :ok
+  def until(nil) do
+    Process.delete({__MODULE__, :until})
+    :ok
+  end
+
+  def until(role) when is_atom(role) do
+    Process.put({__MODULE__, :until}, role)
+    :ok
+  end
+
+  defp until_role, do: Process.get({__MODULE__, :until})
+
+  defp bound(:next, %Run{starting_stage: role}), do: {:next, role}
+  defp bound(until, _run), do: until
+
+  defp settle(_run_id, 0, _deadline, _scheduled?, _until), do: :round_cap
+
+  defp settle(run_id, rounds, deadline, scheduled?, until) do
+    case next(run_id, until) do
+      nil -> drain_round(run_id, rounds, deadline, scheduled?, until)
+      role -> {:until, role}
+    end
+  end
+
+  defp drain_round(run_id, rounds, deadline, scheduled?, until) do
+    ran = drain(due(scheduled?), not scheduled? and is_nil(until))
+
+    cond do
+      await_waiters(run_id) -> settle(run_id, rounds - 1, deadline, false, until)
+      ran > 0 and not scheduled? -> settle(run_id, rounds - 1, deadline, false, until)
+      Clock.Fake.bound?() -> :settled
+      not snoozed?(run_id) -> :settled
+      System.monotonic_time(:millisecond) >= deadline -> :deadline
+      true -> slot_wait(run_id, rounds, deadline, until)
+    end
+  end
+
+  defp slot_wait(run_id, rounds, deadline, until) do
+    Process.sleep(@slot_wait_ms)
+    settle(run_id, rounds, deadline, true, until)
+  end
+
+  defp next(_run_id, nil), do: nil
+  defp next(run_id, {:next, role}), do: queued_role(run_id, &(&1 != Atom.to_string(role)))
+  defp next(run_id, role), do: queued_role(run_id, &(&1 == Atom.to_string(role)))
+
+  defp queued_role(run_id, matches?) do
+    worker = inspect(StageWorker)
+
+    Enum.find_value(jobs_left(run_id), fn job ->
+      name = job.args["role"]
+      if job.worker == worker and matches?.(name), do: String.to_existing_atom(name)
+    end)
+  end
+
+  defp drain(with_scheduled, recursion?) do
+    Enum.reduce(@queues, 0, fn queue, ran ->
+      drained =
+        Oban.drain_queue(
+          queue: queue,
+          with_recursion: recursion?,
+          with_scheduled: with_scheduled
+        )
+
+      ran + drained.success + drained.failure
+    end)
+  end
+
+  defp snoozed?(run_id),
+    do: jobs_left(run_id) != [] and fetch_run(run_id).state != :waiting
+
+  defp stopped(run_id, scope) do
+    report = Report.read(run_id, scope)
+
+    case stop(report.run, report.gate, jobs_left(run_id)) do
+      nil -> stuck!(run_id, scope, :nothing_to_run)
+      stop -> %{report | stop: stop}
+    end
+  end
+
+  defp stop(%Run{state: state}, gate, jobs) do
+    cond do
+      state in Run.terminal_states() -> :ended
+      gate -> :gate
+      jobs != [] and (Clock.Fake.bound?() or state == :waiting) -> :timer
+      state == :waiting -> :signal
+      true -> nil
+    end
+  end
+
+  defp stuck!(run_id, scope, limit) do
+    run = Engine.get_run!(run_id, scope: scope)
+
+    raise RuntimeError, """
+    the kit stopped driving run #{run_id} at #{reason(limit)}, with the run #{run.state} \
+    at #{inspect(run.current_stage)}; jobs left: #{describe(jobs_left(run_id))}\
+    """
+  end
+
+  defp reason(:round_cap), do: "the #{@drain_rounds}-round cap"
+  defp reason(:deadline), do: "the #{within_ms()} ms deadline"
+  defp reason(:nothing_to_run), do: "a round with nothing left to run and nothing to wait on"
+
+  defp describe([]), do: "none"
+
+  defp describe(jobs) do
+    Enum.map_join(jobs, ", ", fn job ->
+      "#{job.queue}/#{job.args["role"] || job.worker} #{job.state} at #{job.scheduled_at}"
+    end)
+  end
+
+  defp jobs_left(run_id) do
+    queues = Enum.map(@queues, &Atom.to_string/1)
+
+    Oban.Repo.all(
+      Oban.config(),
+      from(j in Oban.Job,
+        where:
+          j.queue in ^queues and j.state in ["available", "scheduled", "retryable"] and
+            fragment("?->>'run_id' = ?", j.args, ^run_id),
+        order_by: j.scheduled_at
+      )
+    )
+  end
+
+  defp fetch_run(run_id), do: Ash.get!(Run, run_id, authorize?: false)
+
+  defp due(scheduled?), do: if(Clock.Fake.bound?(), do: Clock.now(), else: scheduled?)
+
+  defp await_waiters(run_id) do
+    case Enum.uniq(registered(run_id) ++ started_here()) do
+      [] ->
+        false
+
+      waiters ->
+        Enum.each(waiters, &await_down/1)
+        true
+    end
+  end
+
+  defp registered(run_id),
+    do:
+      for({pid, _value} <- Registry.lookup(Axonn.Engine.StageRunner.registry(), run_id), do: pid)
+
+  defp started_here do
+    me = self()
+
+    for pid <- Axonn.Engine.StageRunner.processes(),
+        {:dictionary, dictionary} <- [Process.info(pid, :dictionary)],
+        me in Keyword.get(dictionary, :"$callers", []),
+        do: pid
+  end
+
+  defp await_down(pid) do
+    ref = Process.monitor(pid)
+
+    receive do
+      {:DOWN, ^ref, :process, ^pid, _reason} -> :ok
+    after
+      @waiter_timeout_ms -> raise "the stage waiter #{inspect(pid)} did not settle"
+    end
+  end
+end

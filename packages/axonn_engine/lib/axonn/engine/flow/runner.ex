@@ -1,0 +1,833 @@
+defmodule Axonn.Engine.Flow.Runner do
+  @moduledoc """
+  Runs a flow's steps from its stage jobs (`agents/FR-461`–`FR-469`). A job
+  names the step it starts at; the run's state is its input and the results
+  of its finished steps. Consecutive pure steps share one job and are
+  recorded together; any other step is recorded with the job that follows
+  it in one transaction.
+  """
+
+  require Ash.Query
+
+  alias Axonn.Engine
+  alias Axonn.Engine.Admission
+  alias Axonn.Engine.Clock
+  alias Axonn.Engine.Events
+  alias Axonn.Engine.Flow.Checks
+  alias Axonn.Engine.Flow.Context
+  alias Axonn.Engine.Flow.Info
+  alias Axonn.Engine.Flow.Signals
+  alias Axonn.Engine.Flow.Step
+  alias Axonn.Engine.Pipelines
+  alias Axonn.Engine.Roles.Context, as: RoleContext
+  alias Axonn.Engine.Run
+  alias Axonn.Engine.RunEvent
+  alias Axonn.Engine.Stage
+  alias Axonn.Engine.Workers.StageWorker
+  alias Axonn.Resource.Span
+
+  @resources [Run, RunEvent, Stage]
+  @retry_ms 30_000
+  @admission_wait_seconds 5
+
+  @doc """
+  Enqueues the job that runs `run_id` from `step`. Options: `:attempt`,
+  `:item` (a map child's index) and `:at`, when the engine's clock makes it due.
+  """
+  @spec enqueue(String.t(), atom(), keyword()) :: {:ok, Oban.Job.t()} | {:error, term()}
+  def enqueue(run_id, step, opts \\ []) do
+    args =
+      %{
+        "run_id" => run_id,
+        "flow" => true,
+        "role" => to_string(step),
+        "attempt" => Keyword.get(opts, :attempt, 1),
+        "generation" => Ash.UUID.generate()
+      }
+      |> put_new("item", opts[:item])
+
+    case opts[:at] do
+      nil ->
+        args |> StageWorker.new() |> Axonn.Tracing.insert_job()
+
+      %DateTime{} = at ->
+        args
+        |> Map.put("due_at", DateTime.to_iso8601(at))
+        |> StageWorker.new(scheduled_at: at)
+        |> Axonn.Tracing.insert_job()
+    end
+  end
+
+  @doc "Admits a run of `flow` on `input` in the scope's tenant and enqueues its first step."
+  @spec start(module(), map(), keyword()) :: {:ok, Run.t()} | {:error, term()}
+  def start(flow, input, opts) do
+    scope = Keyword.fetch!(opts, :scope)
+    [first | _] = Info.steps(flow)
+    tenant_id = scope.tenant.id
+
+    Events.transact(@resources, fn ->
+      with {:ok, run} <-
+             Engine.admit_flow_run(
+               %{
+                 tenant_id: tenant_id,
+                 pipeline: Pipelines.name(flow),
+                 starting_stage: first.name,
+                 input: input,
+                 scope_snapshot: %{"tenant_id" => tenant_id}
+               },
+               scope: scope
+             ),
+           {:ok, _job} <- enqueue(run.id, first.name) do
+        {:ok, run}
+      end
+    end)
+    |> case do
+      {:ok, {:ok, run}} -> {:ok, run}
+      {:ok, run} -> {:ok, run}
+      {:error, reason} -> {:error, reason}
+    end
+  end
+
+  @doc "The body of a flow's stage job."
+  @spec perform(Oban.Job.t()) ::
+          :ok | {:snooze, pos_integer()} | {:cancel, term()} | {:error, term()}
+  def perform(%Oban.Job{args: args}) do
+    with {:ok, run} <- fetch(args["run_id"]),
+         :due <- due(args),
+         {:ok, scope} <- RoleContext.scope_for(run),
+         {:ok, module} <- module(run),
+         {:ok, step} <- step(module, args["role"]),
+         {:ok, run} <- ensure_running(run, step.name, scope) do
+      ctx = %{
+        run: run,
+        scope: scope,
+        module: module,
+        attempt: args["attempt"] || 1,
+        item: args["item"],
+        first: step,
+        state: state(run)
+      }
+
+      dispatch(ctx, step)
+    end
+  end
+
+  defp fetch(run_id) when is_binary(run_id) do
+    case Ash.get(Run, run_id, authorize?: false) do
+      {:ok, %Run{state: state}} when state in [:completed, :failed, :cancelled, :expired] -> :ok
+      {:ok, run} -> {:ok, run}
+      {:error, _reason} -> {:cancel, {:run_not_found, run_id}}
+    end
+  end
+
+  defp fetch(_run_id), do: {:cancel, :run_id_missing}
+
+  defp due(%{"due_at" => due_at}) do
+    {:ok, at, _offset} = DateTime.from_iso8601(due_at)
+
+    case DateTime.diff(at, Clock.now(), :second) do
+      early when early > 0 -> {:snooze, early}
+      _due -> :due
+    end
+  end
+
+  defp due(_args), do: :due
+
+  defp module(run) do
+    case Pipelines.fetch(run.pipeline) do
+      {:ok, module} -> {:ok, module}
+      :error -> {:cancel, {:unknown_flow, run.pipeline}}
+    end
+  end
+
+  defp step(module, role) do
+    with name when is_atom(name) <- known_atom(role),
+         {:ok, step} <- Info.step(module, name) do
+      {:ok, step}
+    else
+      _unknown -> {:cancel, {:unknown_step, role}}
+    end
+  end
+
+  defp known_atom(role) when is_binary(role) do
+    String.to_existing_atom(role)
+  rescue
+    ArgumentError -> nil
+  end
+
+  defp known_atom(_role), do: nil
+
+  defp ensure_running(%Run{state: :admitted} = run, step, scope) do
+    case Admission.claim(run, scope: scope) do
+      :ok ->
+        case Engine.start_run(run, %{current_stage: step}, scope: scope) do
+          {:ok, run} ->
+            {:ok, run}
+
+          {:error, reason} ->
+            _ = Admission.release(run)
+            {:error, reason}
+        end
+
+      {:error, refusal} when refusal in [:at_capacity, :not_my_turn] ->
+        {:snooze, @admission_wait_seconds}
+
+      {:error, reason} ->
+        {:error, reason}
+    end
+  end
+
+  defp ensure_running(%Run{state: state} = run, _step, _scope)
+       when state in [:running, :waiting],
+       do: {:ok, run}
+
+  defp ensure_running(%Run{} = run, _step, _scope),
+    do: {:cancel, {:run_not_executable, run.id, run.state}}
+
+  defp dispatch(ctx, step) do
+    case stage(ctx.run.id, step.name, ctx.item) do
+      %Stage{finished_at: %DateTime{}} ->
+        :ok
+
+      %Stage{step_kind: :map} ->
+        :ok
+
+      %Stage{step_kind: kind} = stage when kind in [:wait, :flow] ->
+        check(ctx, step, stage)
+
+      _none ->
+        case Info.map_of(ctx.module, step.name) do
+          %Step{} = map when is_integer(ctx.item) -> run_child(ctx, map, step)
+          _not_a_child -> walk(ctx, step, [])
+        end
+    end
+  end
+
+  defp walk(ctx, :complete, buffer) do
+    transact(fn ->
+      flush(ctx, buffer)
+      complete!(ctx)
+    end)
+  end
+
+  defp walk(ctx, %Step{kind: :branch} = step, buffer),
+    do: walk(ctx, named(ctx, arm(ctx, step)), buffer)
+
+  defp walk(ctx, %Step{kind: :step, pure: true} = step, buffer) do
+    started = Clock.now()
+
+    case body(ctx, step, started) do
+      {:ok, output} ->
+        walk(put_state(ctx, step, output), successor(ctx, step), [
+          {step, output, started} | buffer
+        ])
+
+      failure ->
+        failed(ctx, step, failure)
+    end
+  end
+
+  defp walk(ctx, step, [_ | _] = buffer) do
+    transact(fn ->
+      flush(ctx, buffer)
+      enqueue!(ctx.run.id, step.name)
+    end)
+  end
+
+  defp walk(ctx, %Step{kind: :step} = step, []) do
+    started = Clock.now()
+
+    case body(ctx, step, started) do
+      {:ok, output} ->
+        transact(fn ->
+          record!(ctx, step, %{output: output, started_at: started})
+          advance(put_state(ctx, step, output), successor(ctx, step))
+        end)
+
+      failure ->
+        failed(ctx, step, failure)
+    end
+  end
+
+  defp walk(ctx, %Step{kind: :map} = step, []), do: start_map(ctx, step)
+  defp walk(ctx, %Step{kind: :wait} = step, []), do: check(ctx, step, nil)
+  defp walk(ctx, %Step{kind: :flow} = step, []), do: start_child(ctx, step)
+
+  defp advance(ctx, :complete), do: complete!(ctx)
+  defp advance(ctx, %Step{} = step), do: enqueue!(ctx.run.id, step.name)
+
+  defp successor(_ctx, %Step{next: next}) when next in [nil, :complete], do: :complete
+  defp successor(ctx, %Step{next: next}), do: named(ctx, next)
+
+  defp named(_ctx, :complete), do: :complete
+
+  defp named(ctx, name) do
+    {:ok, step} = Info.step(ctx.module, name)
+    step
+  end
+
+  defp arm(ctx, step) do
+    context = context(ctx, step, Clock.now())
+
+    Enum.find_value(step.when || [], step.else, fn {name, {module, function}} ->
+      if apply(module, function, [ctx.state, context]), do: name
+    end)
+  end
+
+  defp put_state(ctx, step, output),
+    do: %{ctx | state: Map.put(ctx.state, to_string(step.name), output)}
+
+  defp body(ctx, step, started) do
+    context = context(ctx, step, started)
+    meta = %{tenant_id: ctx.run.tenant_id, run_id: ctx.run.id}
+    :ok = Checks.requires(ctx.module, step, ctx.state, context, meta)
+
+    case attempt(ctx, step, context) do
+      {:ok, output} = ok ->
+        :ok = Checks.ensures(ctx.module, step, output, ctx.state, meta)
+        state = Map.put(ctx.state, to_string(step.name), output)
+        :ok = Checks.invariant(ctx.module, step, state, context, meta)
+        ok
+
+      failure ->
+        failure
+    end
+  end
+
+  defp attempt(ctx, step, context) do
+    flow = Map.get(ctx.run, :pipeline)
+
+    Span.span(
+      [:axonn, :flow, flow, :step, step.name],
+      %{
+        flow: flow,
+        step: step.name,
+        run_id: ctx.run.id,
+        tenant_id: ctx.run.tenant_id,
+        attempt: ctx.attempt
+      },
+      fn -> step.executor |> execute(ctx, context) |> result() end
+    )
+  rescue
+    error -> {:retry, Exception.message(error)}
+  end
+
+  defp execute({:run, module}, ctx, context), do: module.run(ctx.state, context)
+
+  defp execute({:action, resource, action}, ctx, _context) do
+    resource
+    |> Ash.ActionInput.for_action(action, %{}, scope: ctx.scope)
+    |> Ash.run_action()
+  end
+
+  defp execute(_executor, _ctx, _context), do: {:error, :unsupported_executor}
+
+  defp result({:ok, %{} = output}), do: {:ok, output}
+  defp result({:retry, reason}), do: {:retry, reason}
+  defp result({:error, reason}), do: {:error, reason}
+  defp result(other), do: {:error, {:unexpected_result, other}}
+
+  defp context(ctx, step, started) do
+    %Context{
+      run_id: ctx.run.id,
+      step: step.name,
+      attempt: ctx.attempt,
+      item: ctx.item,
+      scope: ctx.scope,
+      now: Clock.now(),
+      started_at: started
+    }
+  end
+
+  defp failed(ctx, step, {:retry, _reason}) when ctx.attempt < step.attempts do
+    {:ok, _job} =
+      enqueue(ctx.run.id, ctx.first.name,
+        attempt: ctx.attempt + 1,
+        item: ctx.item,
+        at: Clock.in_ms(@retry_ms)
+      )
+
+    :ok
+  end
+
+  defp failed(ctx, step, {_kind, reason}) do
+    ctx.run.id
+    |> finished()
+    |> Enum.each(&compensate(ctx, &1))
+
+    {:ok, run} = Ash.get(Run, ctx.run.id, authorize?: false)
+
+    if run.state in [:admitted, :running, :waiting] do
+      {:ok, _failed} =
+        Engine.fail_run(
+          run,
+          :execution_failed,
+          %{failed_stage: step.name, detail: %{"reason" => describe(reason)}},
+          scope: ctx.scope
+        )
+    end
+
+    :ok
+  end
+
+  defp finished(run_id) do
+    Stage
+    |> Ash.Query.filter(run_id == ^run_id and not is_nil(finished_at) and is_nil(item))
+    |> Ash.Query.sort(inserted_at: :desc, id: :desc)
+    |> Ash.read!(authorize?: false)
+  end
+
+  defp compensate(ctx, %Stage{role: role} = stage) do
+    case Info.step(ctx.module, role) do
+      {:ok, %Step{compensate: module} = step} when not is_nil(module) ->
+        compensate(ctx, step, stage, 1)
+
+      _nothing_to_undo ->
+        :ok
+    end
+  end
+
+  defp compensate(ctx, step, stage, attempt) do
+    context = context(%{ctx | attempt: attempt}, step, stage.started_at)
+
+    outcome =
+      try do
+        step.compensate.compensate(Engine.stage_product(stage, :output), context)
+      rescue
+        error -> {:retry, Exception.message(error)}
+      end
+
+    case outcome do
+      ok when ok == :ok or elem(ok, 0) == :ok ->
+        emit_event(ctx, :step_compensated, %{"step" => to_string(step.name)})
+
+      _failure when attempt < step.attempts ->
+        compensate(ctx, step, stage, attempt + 1)
+
+      {_kind, reason} ->
+        emit_event(ctx, :compensation_failed, %{
+          "step" => to_string(step.name),
+          "reason" => describe(reason)
+        })
+
+      other ->
+        emit_event(ctx, :compensation_failed, %{
+          "step" => to_string(step.name),
+          "reason" => describe(other)
+        })
+    end
+  end
+
+  defp emit_event(ctx, kind, payload) do
+    Engine.emit_run_event!(%{run_id: ctx.run.id, kind: kind, payload: payload},
+      authorize?: false
+    )
+
+    :ok
+  end
+
+  defp describe(reason) when is_binary(reason), do: reason
+  defp describe(reason), do: inspect(reason)
+
+  defp start_map(ctx, step) do
+    items = items(ctx.state, step)
+    started = Clock.now()
+
+    case length(items) do
+      0 ->
+        transact(fn ->
+          record!(ctx, step, %{
+            step_kind: :map,
+            input: %{"count" => 0},
+            output: %{"results" => []},
+            started_at: started
+          })
+
+          advance(put_state(ctx, step, []), successor(ctx, step))
+        end)
+
+      count ->
+        [child | _] = step.steps
+        dispatched = min(step.max_concurrency, count)
+
+        transact(fn ->
+          record!(ctx, step, %{
+            step_kind: :map,
+            input: %{"count" => count},
+            checks: dispatched,
+            outcome: nil,
+            started_at: started,
+            finished_at: nil
+          })
+
+          for item <- 0..(dispatched - 1), do: enqueue!(ctx.run.id, child.name, item: item)
+        end)
+    end
+  end
+
+  defp items(state, %Step{over: {source, key}}) do
+    case get_in(state, [to_string(source), to_string(key)]) do
+      items when is_list(items) -> items
+      _none -> []
+    end
+  end
+
+  defp run_child(ctx, map, child) do
+    items = items(ctx.state, map)
+    ctx = %{ctx | state: Map.put(ctx.state, "item", Enum.at(items, ctx.item))}
+    started = Clock.now()
+
+    case body(ctx, child, started) do
+      {:ok, output} ->
+        transact(fn ->
+          record!(ctx, child, %{output: output, started_at: started})
+          join(ctx, map, child, length(items))
+        end)
+
+      failure ->
+        failed(ctx, child, failure)
+    end
+  end
+
+  defp join(ctx, map, child, count) do
+    run_id = ctx.run.id
+
+    stage =
+      Stage
+      |> Ash.Query.filter(run_id == ^run_id and role == ^map.name and is_nil(item))
+      |> Ash.Query.lock("FOR UPDATE")
+      |> Ash.read_one!(authorize?: false)
+
+    stage =
+      if stage.checks < count do
+        enqueue!(run_id, child.name, item: stage.checks)
+        Engine.settle_step!(stage, %{checks: stage.checks + 1}, scope: ctx.scope)
+      else
+        stage
+      end
+
+    children =
+      Stage
+      |> Ash.Query.filter(
+        run_id == ^run_id and role == ^child.name and not is_nil(item) and
+          not is_nil(finished_at)
+      )
+
+    if Ash.count!(children, authorize?: false) == count do
+      results =
+        children
+        |> Ash.Query.sort(item: :asc)
+        |> Ash.Query.select([:id])
+        |> Ash.read!(authorize?: false)
+        |> Engine.load_stage_products()
+        |> Enum.map(&Engine.stage_product(&1, :output))
+
+      Engine.settle_step!(
+        stage,
+        %{output: %{"results" => results}, outcome: :ok, finished_at: Clock.now()},
+        scope: ctx.scope
+      )
+
+      advance(%{ctx | item: nil}, successor(ctx, map))
+    end
+  end
+
+  defp check(ctx, step, stage) do
+    now = Clock.now()
+    started = (stage && stage.started_at) || now
+    context = context(ctx, step, started)
+    deadline = deadline(step, stage, started)
+
+    case condition(ctx, step, stage, context) do
+      {:met, output, input} ->
+        waited(ctx, step, started, now)
+
+        transact(fn ->
+          ctx = wake!(ctx)
+          settle_wait!(ctx, step, stage, %{output: output, input: input, started_at: started})
+          advance(put_state(ctx, step, output), successor(ctx, step))
+        end)
+
+      {:failed, reason} ->
+        failed(ctx, step, {:error, reason})
+
+      :unmet ->
+        if deadline && DateTime.compare(now, deadline) != :lt do
+          waited(ctx, step, started, now)
+
+          transact(fn ->
+            ctx = wake!(ctx)
+
+            settle_wait!(ctx, step, stage, %{
+              output: %{"deadline_passed" => true},
+              input: nil,
+              started_at: started
+            })
+
+            advance(ctx, named(ctx, step.on_deadline))
+          end)
+        else
+          pend(ctx, step, stage, started, deadline, now)
+        end
+    end
+  end
+
+  defp waited(ctx, step, started, now) do
+    flow = Map.get(ctx.run, :pipeline)
+
+    Span.emit(
+      [:axonn, :flow, flow, :step, step.name, :waited],
+      %{wait: DateTime.diff(now, started, :millisecond)},
+      Span.metadata(%{
+        flow: flow,
+        step: step.name,
+        run_id: ctx.run.id,
+        tenant_id: ctx.run.tenant_id
+      })
+    )
+  end
+
+  defp deadline(_step, %Stage{deadline_at: %DateTime{} = at}, _started), do: at
+
+  defp deadline(%Step{deadline: ms}, _stage, started) when is_integer(ms),
+    do: DateTime.add(started, ms, :millisecond)
+
+  defp deadline(_step, _stage, _started), do: nil
+
+  defp condition(ctx, %Step{kind: :wait, until: {module, function}}, _stage, context) do
+    if apply(module, function, [ctx.state, context]), do: {:met, %{}, nil}, else: :unmet
+  end
+
+  defp condition(ctx, %Step{kind: :wait, on: {:signal, name}}, _stage, _context) do
+    case Signals.oldest(ctx.run.id, to_string(name), taken(ctx.run.id)) do
+      nil -> :unmet
+      event -> {:met, event.payload["payload"] || %{}, %{"signal_seq" => event.seq}}
+    end
+  end
+
+  defp condition(_ctx, %Step{kind: :wait, on: {:timer, ms}}, _stage, context) do
+    if DateTime.diff(context.now, context.started_at, :millisecond) >= ms,
+      do: {:met, %{}, nil},
+      else: :unmet
+  end
+
+  defp condition(ctx, %Step{kind: :flow}, %Stage{input: %{"child_run_id" => child}}, _context) do
+    case Signals.oldest(ctx.run.id, "child_finished", [], %{"child_run_id" => child}) do
+      nil ->
+        :unmet
+
+      %RunEvent{payload: %{"payload" => %{"state" => "completed"} = ended}} ->
+        {:met, ended["result"] || %{}, nil}
+
+      %RunEvent{payload: %{"payload" => ended}} ->
+        {:failed, "the child run #{child} ended #{ended["state"]}"}
+    end
+  end
+
+  defp taken(run_id) do
+    Stage
+    |> Ash.Query.filter(
+      run_id == ^run_id and step_kind == :wait and
+        not is_nil(fragment("(?->>'signal_seq')", input))
+    )
+    |> Ash.Query.select([:input])
+    |> Ash.read!(authorize?: false)
+    |> Enum.map(& &1.input["signal_seq"])
+  end
+
+  defp pend(ctx, step, stage, started, deadline, now) do
+    due = earliest(next_check(step, started, now), deadline)
+
+    transact(fn ->
+      if stage do
+        Engine.settle_step!(stage, %{checks: stage.checks + 1, wake_at: due}, scope: ctx.scope)
+      else
+        record!(ctx, step, %{
+          step_kind: :wait,
+          checks: 1,
+          wake_at: due,
+          deadline_at: deadline,
+          outcome: nil,
+          started_at: started,
+          finished_at: nil
+        })
+
+        Engine.wait_run!(ctx.run, %{current_stage: step.name}, scope: ctx.scope)
+      end
+
+      if due, do: enqueue!(ctx.run.id, step.name, at: due)
+    end)
+  end
+
+  defp next_check(%Step{on: {:signal, _name}}, _started, _now), do: nil
+
+  defp next_check(%Step{on: {:timer, ms}}, started, _now),
+    do: DateTime.add(started, ms, :millisecond)
+
+  defp next_check(%Step{every: every}, _started, now), do: DateTime.add(now, every, :millisecond)
+
+  defp earliest(nil, other), do: other
+  defp earliest(one, nil), do: one
+  defp earliest(one, other), do: Enum.min([one, other], DateTime)
+
+  defp settle_wait!(ctx, step, nil, attrs) do
+    record!(ctx, step, %{
+      step_kind: :wait,
+      checks: 1,
+      output: attrs.output,
+      input: attrs.input || %{},
+      started_at: attrs.started_at
+    })
+  end
+
+  defp settle_wait!(ctx, _step, stage, attrs) do
+    Engine.settle_step!(
+      stage,
+      %{
+        checks: stage.checks + 1,
+        output: attrs.output,
+        input: Map.merge(stage.input || %{}, attrs.input || %{}),
+        outcome: :ok,
+        finished_at: Clock.now(),
+        wake_at: nil
+      },
+      scope: ctx.scope
+    )
+  end
+
+  defp wake!(%{run: %Run{state: :waiting} = run} = ctx) do
+    :ok = Admission.occupy(run, scope: ctx.scope)
+    %{ctx | run: Engine.wake_run!(run, %{}, scope: ctx.scope)}
+  end
+
+  defp wake!(ctx), do: ctx
+
+  defp start_child(ctx, step) do
+    {:flow, flow} = step.executor
+    [first | _] = Info.steps(flow)
+    run = ctx.run
+
+    transact(fn ->
+      child =
+        Engine.admit_flow_run!(
+          %{
+            tenant_id: run.tenant_id,
+            pipeline: Pipelines.name(flow),
+            starting_stage: first.name,
+            input: ctx.state["input"] || %{},
+            scope_snapshot: run.scope_snapshot,
+            parent_run_id: run.id,
+            parent_policy: step.parent
+          },
+          scope: ctx.scope
+        )
+
+      enqueue!(child.id, first.name)
+
+      record!(ctx, step, %{
+        step_kind: :flow,
+        input: %{"child_run_id" => child.id},
+        outcome: nil,
+        started_at: Clock.now(),
+        finished_at: nil
+      })
+
+      Engine.wait_run!(run, %{current_stage: step.name}, scope: ctx.scope)
+    end)
+  end
+
+  defp record!(ctx, step, attrs) do
+    ctx
+    |> row(step, attrs)
+    |> Engine.record_step!(scope: ctx.scope)
+  end
+
+  defp row(ctx, step, attrs) do
+    Map.merge(
+      %{
+        run_id: ctx.run.id,
+        role: step.name,
+        attempt: ctx.attempt,
+        item: ctx.item,
+        step_kind: :step,
+        input: %{},
+        outcome: :ok,
+        finished_at: Clock.now()
+      },
+      attrs
+    )
+  end
+
+  defp flush(_ctx, []), do: :ok
+
+  defp flush(ctx, buffer) do
+    rows =
+      buffer
+      |> Enum.reverse()
+      |> Enum.map(fn {step, output, started} ->
+        row(ctx, step, %{output: output, started_at: started})
+      end)
+
+    %Ash.BulkResult{status: :success} =
+      Ash.bulk_create(rows, Stage, :record_step,
+        scope: ctx.scope,
+        return_errors?: true,
+        stop_on_error?: true
+      )
+
+    :ok
+  end
+
+  defp complete!(ctx) do
+    {:ok, _run} = Engine.complete_run(ctx.run, %{}, scope: ctx.scope)
+    :ok
+  end
+
+  defp enqueue!(run_id, step, opts \\ []) do
+    {:ok, job} = enqueue(run_id, step, opts)
+    job
+  end
+
+  defp transact(fun) do
+    case Events.transact(@resources, fn -> {:ok, fun.()} end) do
+      {:ok, _done} -> :ok
+      {:error, reason} -> {:error, reason}
+    end
+  end
+
+  defp stage(run_id, role, item) do
+    Stage
+    |> Ash.Query.filter(run_id == ^run_id and role == ^role)
+    |> at_item(item)
+    |> Ash.Query.sort(attempt: :desc)
+    |> Ash.Query.limit(1)
+    |> Ash.read_one!(authorize?: false)
+  end
+
+  defp at_item(query, nil), do: Ash.Query.filter(query, is_nil(item))
+  defp at_item(query, item), do: Ash.Query.filter(query, item == ^item)
+
+  defp state(run) do
+    run_id = run.id
+
+    Stage
+    |> Ash.Query.filter(run_id == ^run_id and not is_nil(finished_at) and is_nil(item))
+    |> Ash.Query.sort(inserted_at: :asc)
+    |> Ash.Query.select([:id, :role, :step_kind])
+    |> Ash.read!(authorize?: false)
+    |> Engine.load_stage_products()
+    |> Enum.reduce(%{"input" => run.input}, fn stage, state ->
+      Map.put(state, to_string(stage.role), result_of(stage))
+    end)
+  end
+
+  defp result_of(%Stage{step_kind: kind} = stage) do
+    case {kind, Engine.stage_product(stage, :output)} do
+      {:map, %{"results" => results}} -> results
+      {_kind, output} -> output
+    end
+  end
+
+  defp put_new(map, _key, nil), do: map
+  defp put_new(map, key, value), do: Map.put(map, key, value)
+end

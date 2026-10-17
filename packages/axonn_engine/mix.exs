@@ -8,6 +8,7 @@ defmodule AxonnEngine.MixProject do
       app: :axonn_engine,
       version: @version,
       elixir: "~> 1.18",
+      elixirc_paths: elixirc_paths(Mix.env()),
       start_permanent: false,
       deps: deps(),
       lockfile: lockfile(),
@@ -23,7 +24,11 @@ defmodule AxonnEngine.MixProject do
     ]
   end
 
-  def application, do: []
+  def application, do: [extra_applications: [:logger]]
+
+  defp elixirc_paths(:test), do: ["lib", "dev/fakes", "test/support"]
+  defp elixirc_paths(:dev), do: ["lib", "dev/fakes"]
+  defp elixirc_paths(_), do: ["lib"]
 
   defp lockfile do
     umbrella = Path.expand("../../mix.lock", __DIR__)
@@ -32,8 +37,28 @@ defmodule AxonnEngine.MixProject do
 
   defp deps do
     [
+      {:axonn_resource, path: "../axonn_resource", env: Mix.env()},
       {:spark, "~> 2.2"},
-      {:ex_doc, "~> 0.34", only: :dev, runtime: false}
+      {:ash, "~> 3.0"},
+      {:picosat_elixir, "~> 0.2"},
+      {:ash_postgres, "~> 2.0"},
+      {:ash_state_machine, "~> 0.2"},
+      {:ash_oban, "~> 0.8"},
+      {:ash_json_api, "~> 1.4"},
+      {:oban, "~> 2.19"},
+      {:phoenix_pubsub, "~> 2.1"},
+      {:jason, "~> 1.2"},
+      {:req, "~> 0.5"},
+      {:solid, "~> 1.3"},
+      {:yaml_elixir, "~> 2.11"},
+      {:stream_data, "~> 1.0"},
+      {:telemetry, "~> 1.0"},
+      {:opentelemetry_api, "~> 1.5"},
+      {:opentelemetry, "~> 1.7"},
+      {:opentelemetry_process_propagator, "~> 0.3"},
+      {:opentelemetry_ash, "~> 0.1.4"},
+      {:opentelemetry_ecto, "~> 1.2"},
+      {:opentelemetry_oban, "~> 1.2"}
     ]
   end
 

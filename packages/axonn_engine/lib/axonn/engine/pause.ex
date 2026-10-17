@@ -1,0 +1,579 @@
+defmodule Axonn.Engine.Pause do
+  @moduledoc """
+  Parking a run because a person asked, and letting it carry on when they speak
+  again.
+
+  A pause IS a gate: a person pressing stop opens a `Gate` of kind
+  `:paused` on the executing stage, and opening a gate already parks the run
+  (`Axonn.Engine.Changes.SuspendRun`). There is no `:paused` run state. So a
+  paused run gets what every parked run gets:
+
+  | Behaviour | Who provides it |
+  |---|---|
+  | the run stops counting against its tenant's cap | `:awaiting_input` is not in `Run.executing_states/0` |
+  | the run still owns its thread, so no second run begins | the thread's live-run check reads the same live states |
+  | a deadline, and an ending for nobody coming back | `Axonn.Engine.Gates.wait_seconds/0` and the `:expire` trigger |
+  | resuming lands on the stage it was parked in | `Gates.decide/3` |
+
+  ⚠️ The deadline is not restated here: `Gates.open/3` owns the one clock.
+
+  The stage parked is the open one (`finished_at` nil), newest first. A run with
+  no open stage refuses with `{:error, {:run_not_pausable, id, reason}}`.
+
+  Once the gate is open, `Axonn.Engine.Runtime.stop/1` publishes the run's
+  stop and the watcher beside the model call interrupts its turn. A resume
+  continues that session, told a person stopped it.
+  """
+
+  alias Axonn.Engine
+  alias Axonn.Engine.Admission
+  alias Axonn.Engine.Run
+  alias Axonn.Engine.Gate
+  alias Axonn.Engine.Directives
+  alias Axonn.Engine.Gates
+  alias Axonn.Engine.Pipeline
+  alias Axonn.Engine.Pipelines
+  alias Axonn.Engine.Stage
+  alias Axonn.Engine.Runtime
+  alias Axonn.Engine.Workers.StageWorker
+  alias Axonn.AshOpts
+
+  require Logger
+
+  @doc """
+  Parks `run` on a `:paused` gate and returns the gate. The run is parked as
+  part of opening it; a caller that wants the parked run reads it back.
+
+  ## Options
+
+    * `:scope` (required, as everywhere in this domain)
+    * `:awaited` -- passed through to the gate; defaults to `%{}`, because what
+      this gate waits for is a person who has not spoken yet, and there is no
+      decision to describe in advance
+  """
+  @spec request(Run.t(), keyword()) :: {:ok, Gate.t()} | {:error, term()}
+  def request(%Run{} = run, opts \\ []) do
+    with {:ok, stage} <- executing_stage(run, opts),
+         {:ok, gate} <-
+           Gates.open(stage, :paused, Keyword.take(opts, [:scope, :authorize?, :awaited])) do
+      # ⚠️ AFTER the gate commits, never before: `Axonn.Engine.Workers.StageWorker`
+      # asks `paused?/2` when a stage's task dies, and a kill with no gate open
+      # would be recorded as a crash.
+      #
+      # Published, not awaited: every invocation of the run,
+      # on any node, is interrupted and ended within `stop_grace_ms`.
+      :ok = Runtime.stop(run.id)
+
+      # ⚠️ The product's work too (`lifecycle on_pause`): work that outlives
+      # the stage would keep arriving.
+      #
+      # Work that refuses to park comes back as an error; the gate stays open
+      # either way, so the run is parked whatever this says.
+      with {:ok, _parked} <-
+             Pipelines.call(
+               Pipelines.lifecycle(),
+               :on_pause,
+               [run.id, AshOpts.take_or_unauthorized(opts)],
+               {:ok, []}
+             ) do
+        {:ok, gate}
+      end
+    end
+  end
+
+  @doc """
+  Carries `sentence` to the parked run and lets it go on. Returns the resumed run.
+
+  `sentence` may be `nil` (the composer's corner resumes without a word): every
+  parked lane resumes untold, and the allowance is spent all the same.
+
+  Not `Axonn.Engine.Gates.decide/3`, which resumes at the stage **after** the
+  gate; a pause is asked mid-stage and resumes the stage it was parked in.
+  Instead:
+
+  1. the sentence is **addressed as a directive** to the parked stage's role,
+     so it is delivered exactly once through the usual seam;
+  2. the gate is decided, so the expiry sweep does not end the run;
+  3. the run takes its tenant slot back and leaves `:awaiting_input` (the slot
+     moves first, for the reason `Gates.resumed/2` records);
+  4. the stage is **continued**, not re-begun: `continuations` is bumped, so the
+     relaunch resumes the session the harness ANNOUNCED
+     (`Axonn.Engine.Harness.put_stage/2`).
+
+  ⚠️ Bounded by the continuation allowance (`allowance/1`). With nothing left,
+  it refuses with `{:error, {:pauses_exhausted, run_id}}` and ends the run under
+  `:pauses_exhausted` (see `exhausted/5`).
+
+  The job is enqueued on the stage's **own** `attempt`, so `ensure_stage/4`
+  finds the open row rather than starting the role's turn over.
+
+  ## Options
+
+    * `:scope` (required, as everywhere in this domain)
+    * `:message_id` -- the `Axonn.Engine.Message` the sentence was sent as,
+      named on the directive so its delivery settles the message.
+    * `:addressed_variant_id` -- which design of a paused fan-out the sentence
+      is about. Only that lane hears it; the others resume
+      untold. A run with more than one lane parked and no design named is
+      **refused** here, before the gate is decided and before the directive is
+      stamped delivered -- see the product's `lifecycle pausable`, and
+      `refusal_message/1` for what the surface says about it.
+    * `:addressed` -- `[{variant_id, sentence, message_id}, ...]`, one send
+      reaching several designs of a paused fan-out: each lane hears its
+      own sentence, each recorded as its own directive, in one resume.
+      `sentence` is then the whole send, for the gate's record, and
+      `:message_id` and `:addressed_variant_id` are not read.
+    * `:unaddressed` -- `:untold` lets a sentence that names no design resume
+      every paused lane untold rather than be refused. `send_now/3` sets it:
+      a held brief is the run's next instruction, not a sentence about one
+      design (`design/FR-413`).
+  """
+  @spec resume(Run.t(), String.t() | nil, keyword()) ::
+          {:ok, Run.t()} | {:error, term()}
+  def resume(%Run{} = run, sentence, opts \\ [])
+      when is_binary(sentence) or is_nil(sentence) do
+    with {:ok, gate} <- paused_gate(run.id, opts),
+         # ⚠️ First, before `allowance/1`: a sentence that named no design is
+         # refused without spending anything, and the run stays parked so the
+         # person can address it and send again.
+         :ok <- addressable(run.id, sentence, opts),
+         {:ok, stage} <- fetch_stage(gate.stage_id, opts) do
+      case allowance(stage) do
+        :ok -> relaunch(gate, stage, sentence, opts)
+        {:error, reason} -> exhausted(gate, stage, sentence, reason, opts)
+      end
+    end
+  end
+
+  @doc """
+  `:paused`'s answer (`agents/FR-454`): `resume` continues the stopped stage
+  as `resume/3` does with no sentence; any other action is left to its
+  declared effect. A resume past the allowance ends the run and answers with
+  it, so the ending commits.
+  """
+  @spec answer(Gate.t(), map(), Axonn.Scope.t() | nil) ::
+          :decide | {:ok, Run.t()} | {:error, term()}
+  def answer(%Gate{} = gate, %{"action" => "resume"}, scope) do
+    opts = if scope, do: [scope: scope], else: []
+
+    with {:ok, run} <- fetch_run(gate.run_id, opts) do
+      case resume(run, nil, opts) do
+        {:error, {:pauses_exhausted, _run_id}} -> fetch_run(gate.run_id, opts)
+        outcome -> outcome
+      end
+    end
+  end
+
+  def answer(%Gate{}, _decision, _scope), do: :decide
+
+  @doc """
+  Resumes the stage `gate` parked, as a resume without a sentence does, for
+  a gate of any kind whose answer is to carry on where it stopped (a lift of
+  `:budget_reached`). Spends no pause allowance: the stage is continued
+  because its budget was raised, not because a person interrupted it.
+  """
+  @spec relaunch_gate(Gate.t(), keyword()) :: {:ok, Run.t()} | {:error, term()}
+  def relaunch_gate(%Gate{} = gate, opts) do
+    with {:ok, stage} <- fetch_stage(gate.stage_id, opts) do
+      relaunch(gate, stage, nil, opts)
+    end
+  end
+
+  defp relaunch(gate, stage, sentence, opts) do
+    run_id = gate.run_id
+
+    # The stopped invocation is not waited for here. The resumed start job
+    # snoozes while the stopped stage's waiter holds the stage lease, so one
+    # stage never has two turns, on any node.
+    with :ok <- address(run_id, stage.role, sentence, opts),
+         {:ok, gate} <- decide(gate, sentence, opts),
+         {:ok, _event} <- emit_resumed(gate, stage, sentence, opts),
+         # ⚠️ Re-read, never the caller's struct: `AshStateMachine` compares
+         # against the struct it is given, and a stale `:running` copy refuses
+         # with `NoMatchingTransition` against a resumable run.
+         {:ok, parked} <- fetch_run(run_id, opts),
+         :ok <- Admission.occupy(parked, AshOpts.take_or_unauthorized(opts)),
+         {:ok, run} <-
+           Engine.resume_run(
+             parked,
+             %{current_stage: stage.role},
+             AshOpts.take_or_unauthorized(opts)
+           ),
+         {:ok, stage} <- carry(run, stage, opts),
+         # ⚠️ The fan-out too, mirroring `pause_run/2` in `request/2`: lanes a
+         # designer stage started outlive the invocation. Before the job is
+         # enqueued, so existing lanes produce before the stage fans out again.
+         #
+         # ⚠️ With the address on it: dropping the option
+         # makes every lane hear a sentence about another design.
+         :ok <- resume_lanes(run_id, sentence, opts),
+         {:ok, _job} <-
+           StageWorker.enqueue(run, stage.role, stage.input,
+             attempt: stage.attempt,
+             pass: stage.pass,
+             # ⚠️ A generation of its own: the start job has usually
+             # completed, and a completed job's keys refuse a relaunch.
+             generation: "p#{gate.id}"
+           ) do
+      {:ok, run}
+    end
+  end
+
+  # ⚠️ Logged, never a stop. By here the run is `:running` and holds its slot,
+  # so skipping the enqueue would leave it working forever with no job.
+  #
+  # A lane the port does not hold (a restart forgets them) is the stage's to
+  # fan out again.
+  defp resume_lanes(run_id, sentence, opts) do
+    lane_opts =
+      opts
+      |> AshOpts.take_or_unauthorized()
+      |> Keyword.put(:addressed_variant_id, Keyword.get(opts, :addressed_variant_id))
+      |> Keyword.put(:instructions, instructions(opts))
+      |> Keyword.put(:unaddressed, Keyword.get(opts, :unaddressed))
+
+    case Pipelines.call(
+           Pipelines.lifecycle(),
+           :on_resume,
+           [run_id, sentence, lane_opts],
+           {:ok, []}
+         ) do
+      {:ok, _lanes} ->
+        :ok
+
+      {:error, reason} ->
+        Logger.warning(
+          "agents: run #{run_id} resumed, but its paused design lanes did not: " <>
+            inspect(reason)
+        )
+
+        :ok
+    end
+  end
+
+  @doc """
+  Stops a working run and hands it `sentence`, in one press.
+
+  `request/2` followed by `resume/3` -- no new state, no new gate kind. The
+  `:paused` gate this leaves decided is the record that a person interrupted
+  and what they said (`last_delivery!/2` reads it back). The stop is
+  published by `request/2` and not awaited; the stage lease keeps the resumed
+  turn from starting beside the stopped one.
+
+  A brief names no design: sent into a fan-out of several designs without one
+  addressed, it is handed to the stage and every lane resumes untold, so
+  nothing is refused after the run was parked (`design/FR-413`). A design
+  named with `:addressed_variant_id` is still the only one that hears it, and
+  a fan-out of one hears it.
+
+  Other refusals are `resume/3`'s, unchanged. A refusal from `resume/3` leaves
+  the run parked, where the corner's resume still reaches it.
+
+  Options are `resume/3`'s.
+  """
+  @spec send_now(Run.t(), String.t(), keyword()) :: {:ok, Run.t()} | {:error, term()}
+  def send_now(%Run{} = run, sentence, opts \\ []) when is_binary(sentence) do
+    with {:ok, _gate} <- request(run, Keyword.take(opts, [:scope, :authorize?])) do
+      resume(run, sentence, Keyword.put_new(opts, :unaddressed, :untold))
+    end
+  end
+
+  @doc """
+  Whether `run_id` is parked on a `:paused` gate.
+
+  Read by `Axonn.Engine.Workers.StageWorker` when a stage's task dies, which is the
+  one place that has to tell a stop this platform caused from a role that broke.
+
+  ⚠️ Answers `false` when it cannot read: reading a fault as a pause would
+  swallow a real crash and leave the run with no ending recorded.
+  """
+  @spec paused?(Ash.UUID.t(), keyword()) :: boolean()
+  def paused?(run_id, opts) when is_binary(run_id) do
+    case Engine.open_gate_for_run(
+           run_id,
+           Keyword.put(AshOpts.take_or_unauthorized(opts), :not_found_error?, false)
+         ) do
+      {:ok, %Gate{kind: :paused}} -> true
+      _otherwise -> false
+    end
+  end
+
+  @doc """
+  The last sentence carried to `run`, and which design it was addressed to.
+
+  `%{sentence: String.t(), addressed_variant_id: Ash.UUID.t() | nil}`, read off
+  the most recently decided `:paused` gate, the durable record.
+
+  Raises when the run has never been resumed from a pause, rather than making
+  every call site interpret an `{:ok, nil}`.
+  """
+  @spec last_delivery!(Run.t(), keyword()) :: %{
+          sentence: String.t() | nil,
+          addressed_variant_id: Ash.UUID.t() | nil
+        }
+  def last_delivery!(%Run{} = run, opts \\ []) do
+    # The newest decided pause, chosen by the query rather than by reading every
+    # gate of the run and picking in Elixir.
+    newest_decided_pause = [
+      filter: [kind: :paused, decided_at: [is_nil: false]],
+      sort: [decided_at: :desc],
+      limit: 1
+    ]
+
+    case Engine.list_gates_for_run!(
+           run.id,
+           Keyword.put(AshOpts.take_or_unauthorized(opts), :query, newest_decided_pause)
+         ) do
+      [] ->
+        raise_no_delivery(run)
+
+      [gate] ->
+        %{
+          sentence: Map.get(gate.decision || %{}, "sentence"),
+          addressed_variant_id: Map.get(gate.decision || %{}, "addressed_variant_id")
+        }
+    end
+  end
+
+  defp raise_no_delivery(run) do
+    raise ArgumentError, "run #{run.id} has no sentence delivered to a pause"
+  end
+
+  @doc """
+  What the surface says about a refused resume.
+
+  Worded here, beside the refusals, so a person and a test read the same
+  sentence.
+
+  ⚠️ The unaddressed case has to name **choosing a design**, so the person knows
+  what to do differently.
+  """
+  @spec refusal_message(term()) :: String.t()
+  def refusal_message({:sentence_unaddressed, _run_id}) do
+    "Choose which design this is about. A message sent while several designs " <>
+      "are paused is delivered to the one you address it to, so that the others " <>
+      "keep going as they were."
+  end
+
+  def refusal_message({:unknown_addressed_variant, _run_id, _variant_id}) do
+    "That design is not one of the paused ones. Choose a design that is still " <>
+      "waiting and send the message again."
+  end
+
+  def refusal_message({:pauses_exhausted, _run_id}) do
+    "This run has been resumed as many times as it may be. Start a new run to " <>
+      "carry on."
+  end
+
+  def refusal_message({:lane_not_producing, _variant_id}) do
+    "That design is not being generated any more, so it could not take the " <>
+      "message. Send it again to the design as it is now."
+  end
+
+  def refusal_message(_reason), do: "Could not deliver the message."
+
+  # --- internals -------------------------------------------------------------
+
+  # A resume with no sentence addresses no design, so there
+  # is nothing to refuse and every parked lane carries on untold.
+  defp addressable(_run_id, nil, _opts), do: :ok
+
+  defp addressable(run_id, sentence, opts) do
+    case Keyword.get(opts, :addressed) do
+      nil -> addressable_one(run_id, sentence, opts)
+      addressed -> addressable_each(run_id, addressed, opts)
+    end
+  end
+
+  defp addressable_each(run_id, addressed, opts) do
+    Enum.reduce_while(addressed, :ok, fn {variant_id, _sentence, _message_id}, :ok ->
+      case pausable(run_id, variant_id, AshOpts.take_or_unauthorized(opts)) do
+        :ok -> {:cont, :ok}
+        refused -> {:halt, refused}
+      end
+    end)
+  end
+
+  defp addressable_one(run_id, _sentence, opts) do
+    pausable(
+      run_id,
+      Keyword.get(opts, :addressed_variant_id),
+      opts |> AshOpts.take_or_unauthorized() |> Keyword.put(:unaddressed, opts[:unaddressed])
+    )
+  end
+
+  defp pausable(run_id, target, opts),
+    do: Pipelines.call(Pipelines.lifecycle(), :pausable, [run_id, target, opts], :ok)
+
+  # And nothing to deliver. The stage is still continued rather than re-begun,
+  # so the relaunch resumes its own session with whatever was already folded in.
+  defp address(_run_id, _role, nil, _opts), do: :ok
+
+  defp address(run_id, role, sentence, opts) when is_list(opts) do
+    case Keyword.get(opts, :addressed) do
+      nil ->
+        address_one(run_id, role, sentence, opts)
+
+      addressed ->
+        Enum.reduce_while(addressed, :ok, fn {_variant_id, said, message_id}, :ok ->
+          case address_one(run_id, role, said, Keyword.put(opts, :message_id, message_id)) do
+            :ok -> {:cont, :ok}
+            refused -> {:halt, refused}
+          end
+        end)
+    end
+  end
+
+  # `message_id:` names the sentence's message, so the boundary that takes the
+  # directive settles it.
+  defp address_one(run_id, role, sentence, opts) do
+    address_opts =
+      Keyword.put(AshOpts.take_or_unauthorized(opts), :message_id, Keyword.get(opts, :message_id))
+
+    with {:ok, _directive} <- Directives.address(run_id, role, sentence, address_opts) do
+      :ok
+    end
+  end
+
+  # Each addressed lane's own sentence, or nil when one sentence has one lane.
+  defp instructions(opts) do
+    case Keyword.get(opts, :addressed) do
+      nil ->
+        nil
+
+      addressed ->
+        Map.new(addressed, fn {variant_id, said, _message_id} -> {variant_id, said} end)
+    end
+  end
+
+  # Newest-first, first open one wins: the Coder<->Verifier loop
+  # leaves several finished stages and at most one unfinished.
+  defp executing_stage(%Run{} = run, opts) do
+    case Engine.list_stages_for_run(run.id, AshOpts.take_or_unauthorized(opts)) do
+      {:ok, stages} ->
+        stages
+        |> Enum.reverse()
+        |> Enum.find(&is_nil(&1.finished_at))
+        |> case do
+          nil -> {:error, {:run_not_pausable, run.id, :no_open_stage}}
+          stage -> {:ok, stage}
+        end
+
+      {:error, reason} ->
+        {:error, reason}
+    end
+  end
+
+  defp paused_gate(run_id, opts) do
+    case Engine.open_gate_for_run(
+           run_id,
+           Keyword.put(AshOpts.take_or_unauthorized(opts), :not_found_error?, false)
+         ) do
+      {:ok, %Gate{kind: :paused} = gate} -> {:ok, gate}
+      {:ok, %Gate{kind: kind}} -> {:error, {:run_not_paused, run_id, kind}}
+      {:ok, nil} -> {:error, {:run_not_paused, run_id, :no_open_gate}}
+      {:error, reason} -> {:error, reason}
+    end
+  end
+
+  # ⚠️ The SAME allowance and counter as the role's own continuations:
+  # a resume is a continuation, and a separate `pauses`
+  # counter would silently double the bound.
+  #
+  # ⚠️ Unconfigured refuses, like `Axonn.Engine.StageExecution`'s
+  # `continuation_verdict/3`: a default would hide a missing config line.
+  defp allowance(%Stage{} = stage) do
+    case Pipeline.continuation_bound() do
+      {:ok, bound} when stage.continuations < bound -> :ok
+      _exhausted_or_unconfigured -> {:error, {:pauses_exhausted, stage.run_id}}
+    end
+  end
+
+  # The resume with nothing left to spend ENDS the run: a bare `{:error, _}`
+  # would leave it parked until the expiry sweep recorded "nobody came back".
+  #
+  # ⚠️ The sentence is decided onto the gate first, so the record keeps that a
+  # person spoke even though the stage never heard them.
+  #
+  # ⚠️ Failed straight from `:awaiting_input` (see `Axonn.Engine.Gates`'
+  # `apply_rejection/3`): resuming first would let a concurrent admission count
+  # a run that is already over.
+  defp exhausted(gate, stage, sentence, reason, opts) do
+    with {:ok, gate} <- decide(gate, sentence, opts),
+         {:ok, run} <- fetch_run(gate.run_id, opts),
+         {:ok, _ended} <-
+           Engine.fail_run(
+             run,
+             :pauses_exhausted,
+             %{failed_stage: stage.role},
+             AshOpts.take_or_unauthorized(opts)
+           ) do
+      {:error, reason}
+    end
+  end
+
+  defp fetch_run(run_id, opts) do
+    case Ash.get(Run, run_id, AshOpts.take_or_unauthorized(opts)) do
+      {:ok, run} -> {:ok, run}
+      {:error, _reason} -> {:error, {:run_not_found, run_id}}
+    end
+  end
+
+  defp fetch_stage(stage_id, opts) do
+    case Ash.get(Stage, stage_id, AshOpts.take_or_unauthorized(opts)) do
+      {:ok, stage} -> {:ok, stage}
+      {:error, _reason} -> {:error, {:stage_not_found, stage_id}}
+    end
+  end
+
+  # The sentence is recorded on the gate as well as delivered as a directive:
+  # the role consumes the directive once, and the gate records what answered it.
+  #
+  # ⚠️ The addressed design is recorded too, so the transcript
+  # says which design a person asked about. `nil` means it addressed none.
+  defp decide(gate, sentence, opts) do
+    decision = %{
+      "sentence" => sentence,
+      "addressed_variant_id" => Keyword.get(opts, :addressed_variant_id),
+      "addressed_variant_ids" => Enum.map(Keyword.get(opts, :addressed) || [], &elem(&1, 0))
+    }
+
+    Engine.decide_gate(gate, decision, %{}, AshOpts.take_or_unauthorized(opts))
+  end
+
+  # ⚠️ `resumed_at` names the stage's OWN role, not `role_after/1`: that is how
+  # a reader tells a pause from the six kinds that move a run forward.
+  #
+  # ⚠️ The sentence travels ON the event too: the run's events are the feed a
+  # person reads back; the transcript does not walk gates.
+  defp emit_resumed(gate, stage, sentence, opts) do
+    Engine.emit_run_event(
+      %{
+        run_id: gate.run_id,
+        kind: :gate_decided,
+        stage_id: gate.stage_id,
+        payload: %{
+          gate_id: gate.id,
+          state: gate.state,
+          resumed_at: stage.role,
+          paused: true,
+          sentence: sentence
+        }
+      },
+      AshOpts.take_or_unauthorized(opts)
+    )
+  end
+
+  # The delivery boundary, reached as `Axonn.Engine.StageExecution.continue/1`
+  # reaches it: pending directives fold into the relaunched row inside the
+  # transaction that counts the continuation.
+  defp carry(run, stage, opts) do
+    Directives.deliver(run.id, AshOpts.take_or_unauthorized(opts), fn directives ->
+      Engine.continue_stage(
+        stage,
+        %{input: Directives.fold(stage.input, directives)},
+        AshOpts.take_or_unauthorized(opts)
+      )
+    end)
+  end
+end

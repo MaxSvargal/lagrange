@@ -1,0 +1,2 @@
+<!-- prompt: description -->
+Compare your index.html with the source page, as the platform will once you finish: each width's score (0 is the source, lower is closer) beside the score you started from, the measured differences that remain, and the crops that differ most, source then yours. Takes about a minute and a half; you have three per pass. Call it after an edit you want to check, not before every edit. If a check does not complete, carry on with your edit.

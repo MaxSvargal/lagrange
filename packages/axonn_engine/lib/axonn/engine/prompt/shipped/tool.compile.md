@@ -1,0 +1,2 @@
+<!-- prompt: description -->
+Compile your application, exactly as the proof will, and read each error and warning with its file and line, and whether a migration is pending. It takes seconds. Compile before you end your turn and after a change that could break the build, and fix what it reports. It never writes a migration: the proof generates one after your turn. A clean answer does not replace the proof, which runs every step again after your turn.

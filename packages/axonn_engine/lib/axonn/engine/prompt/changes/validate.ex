@@ -1,0 +1,20 @@
+defmodule Axonn.Engine.Prompt.Changes.Validate do
+  @moduledoc """
+  Refuses a prompt version `Axonn.Engine.Prompt.Publish` finds a problem
+  with, before any version is written (`agents/FR-280/S2`).
+  """
+  use Ash.Resource.Change
+
+  alias Axonn.Engine.Prompt.Publish
+
+  @impl true
+  def change(changeset, _opts, _context) do
+    get = &Ash.Changeset.get_attribute(changeset, &1)
+
+    get.(:subject)
+    |> Publish.problems(get.(:identity), get.(:methods))
+    |> Enum.reduce(changeset, fn {field, message}, acc ->
+      Ash.Changeset.add_error(acc, field: field, message: message)
+    end)
+  end
+end

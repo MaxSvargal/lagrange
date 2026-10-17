@@ -4,8 +4,9 @@ defmodule Axonn.Resource.OperatorAccess.Transformers.PrependBypass do
   `operator_check`), at the **front** of the adopting resource's `policies`
   block, with the step-up policy (`step_up_check`) for its `sensitive_actions`
   between the two, and adds the configured `audit_change` as a global change on
-  every create, update and destroy action. The three modules come from
-  `config :axonn_resource, :operator_access` (`platform/FR-004`).
+  every create, update and destroy action. Each is the kernel's wrapper, which reads
+  `config :axonn_resource, :operator_access` when it runs (`platform/FR-004`),
+  so a resource names no host module at compile time.
 
   ⚠️ `type: :prepend` is the whole mechanism: a bypass at the back comes after the
   tenant filter, and the admin reads nothing (see `Axonn.Resource.OperatorAccess`).
@@ -13,8 +14,6 @@ defmodule Axonn.Resource.OperatorAccess.Transformers.PrependBypass do
   use Spark.Dsl.Transformer
 
   alias Spark.Dsl.Transformer
-
-  @operator_access Application.compile_env(:axonn_resource, :operator_access, [])
 
   @doc false
   # Ahead of everything, so the entity is in place before any transformer that
@@ -31,7 +30,7 @@ defmodule Axonn.Resource.OperatorAccess.Transformers.PrependBypass do
     # is never reached.
     dsl =
       dsl
-      |> prepend_bypass({configured(:operator_check), []})
+      |> prepend_bypass({Axonn.Resource.Checks.ActorIsOperator, []})
       |> prepend_step_up(Transformer.get_option(dsl, [:operator_access], :sensitive_actions, []))
       |> prepend_bypass(
         {Ash.Policy.Check.ActorAttributeEquals, [attribute: :platform_admin?, value: true]}
@@ -46,7 +45,7 @@ defmodule Axonn.Resource.OperatorAccess.Transformers.PrependBypass do
   defp add_audit(dsl) do
     {:ok, audit} =
       Transformer.build_entity(Ash.Resource.Dsl, [:changes], :change,
-        change: configured(:audit_change),
+        change: Axonn.Resource.Changes.Audit,
         on: [:create, :update, :destroy]
       )
 
@@ -58,7 +57,7 @@ defmodule Axonn.Resource.OperatorAccess.Transformers.PrependBypass do
   defp prepend_step_up(dsl, actions) do
     {:ok, forbid} =
       Transformer.build_entity(Ash.Policy.Authorizer, [:policies, :policy], :forbid_unless,
-        check: {configured(:step_up_check), []}
+        check: {Axonn.Resource.Checks.RecentSecondFactor, []}
       )
 
     {:ok, always} =
@@ -70,7 +69,7 @@ defmodule Axonn.Resource.OperatorAccess.Transformers.PrependBypass do
       Transformer.build_entity(Ash.Policy.Authorizer, [:policies], :policy,
         condition: [
           {Ash.Policy.Check.Action, [action: actions]},
-          {configured(:operator_check), []}
+          {Axonn.Resource.Checks.ActorIsOperator, []}
         ],
         policies: [forbid, always]
       )
@@ -92,6 +91,4 @@ defmodule Axonn.Resource.OperatorAccess.Transformers.PrependBypass do
 
     Transformer.add_entity(dsl, [:policies], bypass, type: :prepend)
   end
-
-  defp configured(key), do: Keyword.fetch!(@operator_access, key)
 end

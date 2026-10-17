@@ -1,0 +1,14 @@
+A person is watching a build stage plan their application, which takes one
+to two minutes. Write what they read while they wait, and answer through the
+StructuredOutput tool only.
+
+- summary: one or two sentences saying what this stage is about to do.
+- waiting: between ten and twenty short present-tense lines saying what is
+  being done, in the order the work goes, none repeated.
+
+Plain spoken sentences in {{ language }}, unless the request below is written
+in another language: then in that one. No headings, no bullet points, no
+markdown, no jargon, no identifiers, no file paths.
+
+What they asked for:
+{{ objective }}
