@@ -44,7 +44,7 @@ defmodule Ops.Gates do
   @start "<!-- gates:start -->"
   @stop "<!-- gates:end -->"
   @compile_step "compile"
-  @compile {:no_warn_undefined, Ops.PackageTests}
+  @compile {:no_warn_undefined, [Ops.PackageTests, Ops.ProductTests, Ops.TestClosure]}
 
   @doc "The repository root."
   def root, do: @root
@@ -74,6 +74,15 @@ defmodule Ops.Gates do
             "package_repeat",
             "a changed package's suite gives the same outcome under 3 seeds (`testing/FR-009`)",
             run: fn _argv -> package_repeat(3) end,
+            needs: [@compile_step],
+            fix:
+              {:edit,
+               "the test printed above: rerun it with the seed shown and remove the order it depends on"}
+          ),
+          step(
+            "product_repeat",
+            "the product tests this push selects give the same outcome under 3 seeds (`testing/FR-015`)",
+            run: fn _argv -> product_repeat(3) end,
             needs: [@compile_step],
             fix:
               {:edit,
@@ -204,6 +213,15 @@ defmodule Ops.Gates do
         fix:
           {:edit,
            "each file:line printed above; lower the package's test.ceiling, never raise it without a `Ratchet-Raise:` trailer"}
+      ),
+      step(
+        "product_tests",
+        "a product test takes a framework form, is keyed, does not sleep, states why it is synchronous, and its app stays under its test.ceiling (`testing/FR-011` to `FR-015`)",
+        scope: "product_tests",
+        run: fn argv -> product_tests(argv) end,
+        fix:
+          {:edit,
+           "each file:line printed above; lower the app's test.ceiling, never raise it without a `Ratchet-Raise:` trailer"}
       ),
       step(
         "lint.examples",
@@ -744,6 +762,115 @@ defmodule Ops.Gates do
     if reports == [],
       do: Mix.shell().info("package_repeat: #{length(changed)} changed packages steady"),
       else: Mix.raise("tests whose outcome follows the seed:\n" <> Enum.join(reports, "\n"))
+  end
+
+  defp product_tests(argv) do
+    product_tests_module()
+
+    paths = argv -- ["--all"]
+    whole? = paths == [] or "--all" in argv
+    changed = Enum.group_by(paths, &Ops.PackageTests.owner(&1, Ops.ProductTests.apps()))
+
+    apps =
+      if whole?, do: Ops.ProductTests.apps(), else: Enum.reject(Map.keys(changed), &is_nil/1)
+
+    added = added_lines(paths)
+
+    findings =
+      for app <- Enum.sort(apps),
+          dir = Path.join(@root, app),
+          files = for(path <- Map.get(changed, app, []), do: Path.relative_to(path, app)),
+          lines = Map.new(files, &{&1, Map.get(added, Path.join(app, &1), :all)}),
+          finding <- product_findings(dir, lines, whole?),
+          do: "  #{where(app, finding)} #{finding.detail}"
+
+    if findings == [],
+      do: Mix.shell().info("product_tests: #{length(apps)} apps clean"),
+      else: Mix.raise("product tests report:\n" <> Enum.join(findings, "\n"))
+  end
+
+  defp product_findings(dir, lines, whole?) do
+    over =
+      case Ops.ProductTests.check(dir, if(whole?, do: [], else: [changed: Map.keys(lines)])) do
+        {:ok, []} -> []
+        {:over, findings} -> findings
+      end
+
+    scans =
+      for check <- [:sleep, :sync],
+          finding <- Ops.PackageTests.findings(dir, check),
+          added_line?(Map.get(lines, finding.file), finding.line),
+          do: finding
+
+    over ++ scans
+  end
+
+  defp added_line?(nil, _line), do: false
+  defp added_line?(:all, _line), do: true
+  defp added_line?(lines, line), do: MapSet.member?(lines, line)
+
+  defp added_lines([]), do: %{}
+
+  defp added_lines(paths) do
+    {diff, _status} =
+      System.cmd("git", ["diff", "--unified=0", "--no-color", "--no-ext-diff", "HEAD", "--" | paths],
+        cd: @root
+      )
+
+    diff
+    |> String.split("\n")
+    |> Enum.reduce({%{}, nil}, fn line, {acc, file} ->
+      case {line, Regex.run(~r/^@@ -\S+ \+(\d+)(?:,(\d+))? @@/, line)} do
+        {"+++ b/" <> path, _} ->
+          {Map.put_new(acc, path, MapSet.new()), path}
+
+        {_, [_, start | count]} when file != nil ->
+          start = String.to_integer(start)
+          count = String.to_integer(List.first(count, "1"))
+          {Map.update!(acc, file, &MapSet.union(&1, MapSet.new(start..(start + count - 1)//1))), file}
+
+        _ ->
+          {acc, file}
+      end
+    end)
+    |> elem(0)
+  end
+
+  defp product_repeat(runs) do
+    product_tests_module()
+
+    if !Code.ensure_loaded?(Ops.TestClosure),
+      do: Code.require_file("ops/lib/test_closure.ex", @root)
+
+    changed_files = Module.concat([Axonn, ChangedFiles])
+
+    with true <- Code.ensure_loaded?(changed_files),
+         {:ok, paths} <- changed_files.list("origin/main") do
+      selected =
+        for {test, _because} <- Ops.TestClosure.affected(@root, paths),
+            app = Ops.TestClosure.app_dir(test),
+            app in Ops.ProductTests.apps(),
+            do: {app, Path.relative_to(test, app)}
+
+      reports =
+        for {app, tests} <- Enum.group_by(selected, &elem(&1, 0), &elem(&1, 1)),
+            %{test: test, seed: seed} <-
+              Ops.PackageTests.repeat(Path.join(@root, app), runs, files: Enum.uniq(tests)),
+            do: "  #{app}: #{test} fails with --seed #{seed}"
+
+      if reports == [],
+        do: Mix.shell().info("product_repeat: #{length(selected)} selected product tests steady"),
+        else: Mix.raise("tests whose outcome follows the seed:\n" <> Enum.join(reports, "\n"))
+    else
+      _ -> Mix.shell().info([:yellow, "product_repeat: no diff against origin/main; skipped"])
+    end
+  end
+
+  defp product_tests_module do
+    package_tests_module()
+
+    if !Code.ensure_loaded?(Ops.ProductTests),
+      do: Code.require_file("ops/lib/product_tests.ex", @root)
   end
 
   defp where(dir, %{file: nil}), do: dir

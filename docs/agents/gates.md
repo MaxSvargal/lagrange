@@ -43,6 +43,7 @@ declares no fix, and `mix gates.check --write` regenerates it.
 | `gettext` | the gettext catalogue holds every msgid (`studio/FR-189`) | diff | `compile` | run `cd apps/axonn_web && mix gettext.extract --merge`; `mix fix` runs it |
 | `canvas_editor` | the editor engine's own node tests | diff |  | edit the failing test printed above, under packages/canvas-editor/ |
 | `package_tests` | a framework package's tests stay standalone, keyed, unhurried and under its test.ceiling (`testing/FR-006` to `FR-010`) | diff |  | edit each file:line printed above; lower the package's test.ceiling, never raise it without a `Ratchet-Raise:` trailer |
+| `product_tests` | a product test takes a framework form, is keyed, does not sleep, states why it is synchronous, and its app stays under its test.ceiling (`testing/FR-011` to `FR-015`) | diff |  | edit each file:line printed above; lower the app's test.ceiling, never raise it without a `Ratchet-Raise:` trailer |
 | `lint.examples` | a changed action has a companion or an untested reason (`verification/FR-009`) | diff | `compile` | edit the action printed above: add its `*_examples_test.exs` companion or an `untested` reason |
 | `lint.tautology` | no ensures or expect runs the action it checks (`verification/FR-006`) | diff | `compile` | edit each file:line printed above: compute the expected value without the action |
 | `domain_graph` | no context edge grows past ops/baselines/domain_graph.tsv (`verification/FR-043`) | diff | `compile` | edit the edge printed above: call the context's export instead; a deliberate raise is `mix run --no-start ops/scripts/domain_graph.exs --write-baseline --allow-raise` with the reason in the commit |
@@ -71,6 +72,7 @@ declares no fix, and `mix gates.check --write` regenerates it.
 | `gettext` | the gettext catalogue holds every msgid (`studio/FR-189`) | whole | `compile` | run `cd apps/axonn_web && mix gettext.extract --merge` |
 | `canvas_editor` | the editor engine's own node tests | whole |  | edit the failing test printed above, under packages/canvas-editor/ |
 | `package_tests` | a framework package's tests stay standalone, keyed, unhurried and under its test.ceiling (`testing/FR-006` to `FR-010`) | whole |  | edit each file:line printed above; lower the package's test.ceiling, never raise it without a `Ratchet-Raise:` trailer |
+| `product_tests` | a product test takes a framework form, is keyed, does not sleep, states why it is synchronous, and its app stays under its test.ceiling (`testing/FR-011` to `FR-015`) | whole |  | edit each file:line printed above; lower the app's test.ceiling, never raise it without a `Ratchet-Raise:` trailer |
 | `lint.examples` | a changed action has a companion or an untested reason (`verification/FR-009`) | whole | `compile` | edit the action printed above: add its `*_examples_test.exs` companion or an `untested` reason |
 | `lint.tautology` | no ensures or expect runs the action it checks (`verification/FR-006`) | whole | `compile` | edit each file:line printed above: compute the expected value without the action |
 | `domain_graph` | no context edge grows past ops/baselines/domain_graph.tsv (`verification/FR-043`) | whole | `compile` | edit the edge printed above: call the context's export instead; a deliberate raise is `mix run --no-start ops/scripts/domain_graph.exs --write-baseline --allow-raise` with the reason in the commit |
@@ -84,6 +86,7 @@ declares no fix, and `mix gates.check --write` regenerates it.
 | `openspec.check` | every OpenSpec and docs process check | whole | `compile` | edit what the Fix: line under each failing check above names |
 | `sandbox.prewarm_audit` | the generated apps' template lock against OSV | whole | `compile` | edit the advisory printed above: bump the template lock in range |
 | `package_repeat` | a changed package's suite gives the same outcome under 3 seeds (`testing/FR-009`) | whole | `compile` | edit the test printed above: rerun it with the seed shown and remove the order it depends on |
+| `product_repeat` | the product tests this push selects give the same outcome under 3 seeds (`testing/FR-015`) | whole | `compile` | edit the test printed above: rerun it with the seed shown and remove the order it depends on |
 | `sobelow` | security findings at medium confidence or above | whole |  | edit the finding printed above; a reviewed false positive gets a row in apps/axonn/SOBELOW-SKIPS.md and its fingerprint in apps/axonn/.sobelow-skips |
 | `test.affected` | the test files with no recorded pass, in lanes (`testing/FR-003`) | whole | every step above | edit the failing test in the lane log printed above |
 | `test.contracts` | every open change's contract graders | whole | every step above | edit the failing test in the lane log printed above |
