@@ -2,7 +2,7 @@ defmodule Axonn.ModelAccess.Images.Gemini do
   @moduledoc """
   The one module that calls Google's Gemini API (`model-access/FR-036`):
   `generateContent` with image output, for one prompt and at most one source
-  image. The credential is `config :axonn, __MODULE__, api_key:`, read once
+  image. The credential is `config :axonn_model_access, __MODULE__, api_key:`, read once
   at boot.
   """
 
@@ -168,5 +168,5 @@ defmodule Axonn.ModelAccess.Images.Gemini do
   defp count(_other), do: 0
 
   defp api_key, do: Keyword.get(config(), :api_key)
-  defp config, do: Application.get_env(:axonn, __MODULE__, [])
+  defp config, do: Axonn.ModelAccess.Config.of(__MODULE__)
 end

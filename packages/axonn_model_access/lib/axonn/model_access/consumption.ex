@@ -121,8 +121,8 @@ defmodule Axonn.ModelAccess.Consumption do
   defp injected_as(_attribution), do: configured_injected_as()
 
   defp configured_injected_as do
-    :axonn_engine
-    |> Application.get_env(Axonn.Engine.Roles.Model, [])
+    Axonn.Engine.Roles.Model
+    |> Axonn.Engine.Config.of()
     |> Keyword.get(:delegated_injected_as, :platform)
   end
 

@@ -175,7 +175,7 @@ defmodule Axonn.ModelAccess.Cli.Invoke do
   Axonn.Engine.Roles.Model`.
   """
   @spec config() :: keyword()
-  def config, do: Application.get_env(:axonn_engine, @model_config, [])
+  def config, do: Axonn.Engine.Config.of(@model_config)
 
   @doc """
   Puts a stage's launch values on `opts`: `:resume_session_id`,

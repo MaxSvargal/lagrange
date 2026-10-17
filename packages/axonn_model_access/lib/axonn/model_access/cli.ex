@@ -84,7 +84,7 @@ defmodule Axonn.ModelAccess.Cli do
   The invocation answers `{:error, %Interruption{}}` with every event written.
   A process with no invocation in flight ignores the message. Graces are config:
 
-      config :axonn, Axonn.ModelAccess.Backend.DelegatedCli,
+      config :axonn_model_access, Axonn.ModelAccess.Backend.DelegatedCli,
         interrupt_grace_ms: 10_000,
         exit_grace_ms: 5_000
   """
@@ -96,7 +96,7 @@ defmodule Axonn.ModelAccess.Cli do
 
   @doc """
   One of the two graces `interrupt/1` escalates through, from
-  `config :axonn, Axonn.ModelAccess.Backend.DelegatedCli`.
+  `config :axonn_model_access, Axonn.ModelAccess.Backend.DelegatedCli`.
   """
   @spec grace_ms(:interrupt_grace_ms | :exit_grace_ms) :: non_neg_integer()
   def grace_ms(:interrupt_grace_ms), do: configured_grace(:interrupt_grace_ms, 10_000)
@@ -109,8 +109,8 @@ defmodule Axonn.ModelAccess.Cli do
   def escalation_ms, do: grace_ms(:interrupt_grace_ms) + grace_ms(:exit_grace_ms)
 
   defp configured_grace(key, default) do
-    :axonn
-    |> Application.get_env(Axonn.ModelAccess.Backend.DelegatedCli, [])
+    Axonn.ModelAccess.Backend.DelegatedCli
+    |> Axonn.ModelAccess.Config.of()
     |> Keyword.get(key, default)
   end
 

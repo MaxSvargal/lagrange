@@ -99,7 +99,7 @@ defmodule Axonn.ModelAccess.Cli.Args do
   arguments, so it would need discounting anyway. The default is half the
   host ceiling, refusing earlier than the kernel would. Override it with
 
-      config :axonn, Axonn.ModelAccess.Cli.Args,
+      config :axonn_model_access, Axonn.ModelAccess.Cli.Args,
         max_arg_bytes: 262_144
 
   or per call with `:max_arg_bytes`.
@@ -109,8 +109,8 @@ defmodule Axonn.ModelAccess.Cli.Args do
   """
   @spec max_arg_bytes() :: pos_integer()
   def max_arg_bytes do
-    :axonn
-    |> Application.get_env(__MODULE__, [])
+    __MODULE__
+    |> Axonn.ModelAccess.Config.of()
     |> Keyword.get(:max_arg_bytes, @max_arg_bytes)
   end
 

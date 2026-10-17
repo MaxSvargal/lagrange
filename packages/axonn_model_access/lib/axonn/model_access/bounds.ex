@@ -53,7 +53,7 @@ defmodule Axonn.ModelAccess.Bounds do
   The dispatcher's bound, and the one an operator raises when a build is
   genuinely bigger. Per role, overridable for any subset:
 
-      config :axonn, Axonn.ModelAccess.Bounds,
+      config :axonn_model_access, Axonn.ModelAccess.Bounds,
         stage_ceiling_ms: [coder: 28_800_000]
 
   Raises for a role not in `Axonn.Engine.Role`, rather than handing it a
@@ -84,5 +84,5 @@ defmodule Axonn.ModelAccess.Bounds do
 
   defp default_stage_ceiling_ms(_role), do: @short_stage_ceiling_ms
 
-  defp configured, do: Application.get_env(:axonn, __MODULE__, [])
+  defp configured, do: Axonn.ModelAccess.Config.of(__MODULE__)
 end

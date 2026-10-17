@@ -4,7 +4,7 @@ defmodule Axonn.ModelAccess.Pins do
   (`model-access/FR-024`, `model-access/FR-027`): platform configuration that
   a backend reads, not a backend's own (`model-access/FR-021`).
 
-      config :axonn, Axonn.ModelAccess.Pins,
+      config :axonn_model_access, Axonn.ModelAccess.Pins,
         model: "claude-sonnet-5-5",
         effort: "medium",
         fallback_model: nil
@@ -47,7 +47,7 @@ defmodule Axonn.ModelAccess.Pins do
 
   @doc "One configured pin as written, unvalidated."
   @spec configured(:model | :effort | :fallback_model) :: term()
-  def configured(key), do: :axonn |> Application.get_env(__MODULE__, []) |> Keyword.get(key)
+  def configured(key), do: __MODULE__ |> Axonn.ModelAccess.Config.of() |> Keyword.get(key)
 
   defp pinned_model!(nil, _key), do: nil
 

@@ -20,7 +20,7 @@ defmodule Axonn.ModelAccess.Cli.Env do
   # Compile-time names, `[]` unless `config/dev.exs` sets them, so a production
   # build has no credential channel. Values are read at invocation.
   @dev_credential_env_names Application.compile_env(
-                              :axonn,
+                              :axonn_model_access,
                               [@config_module, :dev_credential_env],
                               []
                             )

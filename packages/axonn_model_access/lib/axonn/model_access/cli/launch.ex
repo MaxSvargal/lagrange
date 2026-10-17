@@ -20,7 +20,7 @@ defmodule Axonn.ModelAccess.Cli.Launch do
   # Compile-time on purpose: a production build has no runtime path or
   # environment variable that widens the profile. Defaults to `[]`.
   @permit_extra_subpath_templates Application.compile_env(
-                                    :axonn,
+                                    :axonn_model_access,
                                     [@config_module, :permit_extra_subpaths],
                                     []
                                   )
@@ -459,7 +459,7 @@ defmodule Axonn.ModelAccess.Cli.Launch do
   def cgroup_base do
     if cgroups_available?() do
       base =
-        Application.get_env(:axonn, @config_module, [])
+        Axonn.ModelAccess.Config.of(@config_module)
         |> Keyword.get(:cgroup_base, "axonn/model_access")
 
       if controllers_delegated?(base), do: base

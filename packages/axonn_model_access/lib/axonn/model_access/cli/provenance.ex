@@ -20,7 +20,7 @@ defmodule Axonn.ModelAccess.Cli.Provenance do
   """
   @spec command() :: String.t()
   def command do
-    Application.get_env(:axonn, @config_module, [])
+    Axonn.ModelAccess.Config.of(@config_module)
     |> Keyword.get(:command, @default_command)
   end
 

@@ -18,10 +18,10 @@ defmodule Axonn.ModelAccess.EngineModels do
   def selection(opts), do: Pins.selection(opts)
 
   @impl true
-  def pinned, do: Application.get_env(:axonn, Pins, [])
+  def pinned, do: Axonn.ModelAccess.Config.of(Pins)
 
   @impl true
-  def launch_defaults, do: Application.get_env(:axonn, Args, [])
+  def launch_defaults, do: Axonn.ModelAccess.Config.of(Args)
 
   @impl true
   def tiers, do: Catalog.tiers()

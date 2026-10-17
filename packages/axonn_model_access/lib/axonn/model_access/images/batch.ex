@@ -9,7 +9,6 @@ defmodule Axonn.ModelAccess.Images.Batch do
   alias Axonn.ModelAccess.Images
 
   @registry __MODULE__.Registry
-  @supervisor Axonn.TaskSupervisor
 
   @type outcome :: {:ready, Ash.UUID.t()} | {:declined, String.t()} | {:failed, String.t()}
 
@@ -45,7 +44,9 @@ defmodule Axonn.ModelAccess.Images.Batch do
       slots: %{}
     }
 
-    case Task.Supervisor.start_child(@supervisor, fn -> run(batch, opts) end) do
+    case Task.Supervisor.start_child(Axonn.ModelAccess.Config.task_supervisor(), fn ->
+           run(batch, opts)
+         end) do
       {:ok, _pid} -> {:ok, batch}
       {:error, reason} -> {:error, reason}
     end
@@ -60,7 +61,7 @@ defmodule Axonn.ModelAccess.Images.Batch do
   defp run(batch, opts) do
     {:ok, _owner} = Registry.register(@registry, key(batch), batch)
 
-    @supervisor
+    Axonn.ModelAccess.Config.task_supervisor()
     |> Task.Supervisor.async_stream_nolink(0..(batch.count - 1), &{&1, make(batch, &1, opts)},
       max_concurrency: batch.count,
       ordered: false,
@@ -99,7 +100,7 @@ defmodule Axonn.ModelAccess.Images.Batch do
   defp broadcast(batch, slot, outcome),
     do:
       Phoenix.PubSub.broadcast(
-        Axonn.PubSub,
+        Axonn.ModelAccess.Config.pubsub(),
         topic(batch.project_id),
         {:image_generated, batch.id, slot, outcome}
       )
