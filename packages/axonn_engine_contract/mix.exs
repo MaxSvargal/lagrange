@@ -73,7 +73,8 @@ defmodule AxonnEngineContract.MixProject do
           Axonn.Engine.Restorable,
           Axonn.Engine.PromptSource,
           Axonn.Engine.ProfileSource,
-          Axonn.Engine.Observer
+          Axonn.Engine.Observer,
+          Axonn.Engine.Observed
         ],
         "DSL entities": ~r/^Axonn\.Engine\.Pipeline\.Dsl\.(?!Verifiers|Transformers|Extension)/,
         "Compile-time checks": ~r/\.Dsl\.(Verifiers|Transformers|Extension)/

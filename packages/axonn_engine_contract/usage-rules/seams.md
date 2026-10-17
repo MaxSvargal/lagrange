@@ -10,9 +10,9 @@ what the product needs.
 | `lifecycle module` | `Axonn.Engine.Lifecycle` | pause, resume, end of a run, an expired gate, held briefs |
 | `lifecycle restore` | `Axonn.Engine.Restorable` | what a failed run applied, how to unwind it, its failures |
 | `lifecycle invariants` | `Axonn.Engine.Invariant` | rules across records, with safe repairs |
-| `prompt module` | `Axonn.Engine.PromptSource` | lanes, brief fields, what the person said, pages, acceptance |
-| `profile module` | `Axonn.Engine.ProfileSource` | turn bounds, tools, capture effort |
-| `observe module` | `Axonn.Engine.Observer` | lane workers and skills, live registries for the admin map |
+| `prompt module` | `Axonn.Engine.PromptSource` | the inputs each role declares, size measures, named methods, answer fields, what the person said, links |
+| `profile module` | `Axonn.Engine.ProfileSource` | turn bounds, tools, the effort of a subject a role declares |
+| `observe module` | `Axonn.Engine.Observer` | the method worker and named methods, live registries for the admin map |
 
 ## Rules
 
