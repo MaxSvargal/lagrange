@@ -56,3 +56,47 @@ of `use` (`AxonnWeb.BrowserCase` tags every module that uses it).
 **A tier that runs nowhere is a deleted test with a comment attached.**
 Adding a tier adds its row here and the job that runs it, in the same
 change; a row is never left with an empty "Runs in". (check: tier table)
+
+## Surfaces and journeys
+
+A declaration that reaches a person is tested from the declaration, not by
+hand (`verification/FR-029` to `FR-037`).
+
+- **The registry.** `AxonnWeb.Surface.Test` lists each generic renderer by
+  kind (`:gate_ask`, `:run_progress`, `:role_word`, `:terminal_cause`,
+  `:refusal`, `:action_form`, `:wall`) with its suite or the reason it has
+  none. A suite is one line, `use AxonnWeb.Surface.Test, kind: kind`, in
+  `apps/axonn_web/test/axonn_web/surfaces/`; it registers one test per
+  declaration and check, keyed `surface:<renderer>:<declaration>/<check>`,
+  so a new declaration is tested on the next compile.
+- **The four gate checks.** Every declared gate ask is drawn and checked:
+  `renders` (its presentation), `fields` (every input, option and action,
+  with defaults), `refusals` (each refused value is shown beside its field
+  in every locale, the typed value kept) and `answers` (each action decides
+  the gate and has its declared effect). The word kinds check `renders` and
+  `translated`.
+- **Deleting a hand-written test.** Only through the overlap registry: tag
+  the test with the derived key it repeats, and the examples formatter
+  reports the key held twice; then delete it. A behaviour no derived check
+  holds keeps its test. No surface key goes into `apps/axonn/overlap.baseline`.
+- **Journeys.** `use AxonnWeb.Journey` in `test/axonn_web/journeys/` writes
+  a person's path as `given`, `actor`, `visit`, `fill`, `press`, `answer`
+  and `expect`, keyed `journey:<module>/<name>`; a failure names the step,
+  counted from 1. `AxonnWeb.Journey.lint/1` refuses a `press` no reachable
+  gate declares. `smoke: true` tags `:playwright`; the count may not rise
+  above `apps/axonn_web/smoke.ceiling`.
+- **Composed flows.** A companion `for:` a flow module takes `steps`
+  examples: `start`, `tick`, `signal` and `answer`, each optionally aimed at
+  a child step's run, then `outcome` and `expect roles:`. `steps` and `on`
+  are exclusive.
+- **Visual targets.** `AxonnWeb.Surface.Targets` lists every gate
+  presentation in its default, refused and preview states; `lint/1` judges
+  them by `mix design.lint`'s token rules, and `/dev/surfaces` (dev and test
+  only) draws them all for the `:playwright` screenshot.
+- **Ports.** `Axonn.Ports.Conformance` registers each port's fake suite,
+  run on every push, and its real adapter's suite with a tier, or why it
+  has none. `apps/axonn/test/axonn/verification/ports_conformance_test.exs`
+  fails on a port the engine binds that has no entry.
+
+The pilot's counts and what it kept:
+[`measurements.md`](measurements.md#surfaces-before-derived-suites-surfaces-and-journeys).
