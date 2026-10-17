@@ -5,10 +5,10 @@ Assets	1
 Axonn	9
 Billing	1
 Build	28
-Design	92
+Design	93
 Effects	0
-Engine	101
-Hosting	32
+Engine	105
+Hosting	35
 Http	2
 Mailer	2
 Metering	2
@@ -20,7 +20,7 @@ Release	2
 Repo	2
 Routing	12
 Storage	8
-Studio	10
+Studio	9
 Tenancy	9
 Tracing	1
 Verification	0

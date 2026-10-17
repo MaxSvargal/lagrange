@@ -1117,3 +1117,35 @@ Setting SHALL be offered for a tenant that is active or suspended and SHALL requ
 
 - **WHEN** an operator confirms setting a plan with no reason, or with no plan chosen
 - **THEN** the dialog says what is missing, asks for no code and changes nothing
+
+### Requirement: `admin-console/FR-057` — a constrained attribute's filter lists its declared values
+
+An admin list page that filters on an attribute with a `one_of`
+constraint SHALL offer exactly the constraint's values as options, in
+declared order, each labelled through the admin's gettext domain. A value
+added to the constraint SHALL appear as an option with no change to the
+admin app's source.
+
+#### Scenario: a new state appears in the filter {#admin-console/FR-057/S1}
+- **WHEN** an operator opens the effect-runs list and the `state` constraint holds a value added since the page was written
+- **THEN** the state filter offers that value and selecting it lists only runs in that state
+
+#### Scenario: options follow the constraint's order {#admin-console/FR-057/S2}
+- **WHEN** an operator opens the webhook-deliveries status filter
+- **THEN** its options are the `status` constraint's values in declared order
+
+### Requirement: `admin-console/FR-058` — every admin page is mounted and listed once
+
+Every admin LiveResource SHALL be declared once, in `AxonnAdminWeb.Pages`,
+with its path, nav group and label. The router SHALL mount exactly the
+declared pages and the sidebar SHALL list exactly the declared pages
+grouped as declared. A LiveResource module that is not declared SHALL
+fail compilation of the admin app.
+
+#### Scenario: a declared page is reachable from the nav {#admin-console/FR-058/S1}
+- **WHEN** an operator signs in and clicks each sidebar entry
+- **THEN** each opens its page, and the set of entries equals the set of declared pages
+
+#### Scenario: an undeclared LiveResource fails the build {#admin-console/FR-058/S2}
+- **WHEN** a module using `AxonnAdminWeb.LiveResource` is added without a `Pages` entry
+- **THEN** `mix compile` of `axonn_admin` fails and names the module

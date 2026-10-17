@@ -1,5 +1,2 @@
 # `mix effects.check` findings allowed until their site becomes a declared
 # effect (`platform/FR-023`). Shrink only: file<TAB>call<TAB>reason.
-apps/axonn/lib/axonn/engine/changes/enqueue_restore.ex	Oban.insert/1	declare-side-effects 5.5
-apps/axonn/lib/axonn/engine/changes/record_rerun.ex	Walls.rerun_after_end/1	declare-side-effects 5.5
-apps/axonn/lib/axonn/engine/changes/record_terminal_wall.ex	Walls.record/1	declare-side-effects 5.5

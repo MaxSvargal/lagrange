@@ -33,6 +33,7 @@
       Axonn.Accounts.VerifyEmailDomain
     ]
   ],
+  "Application" => [layer: :l3, exports: []],
   "Assets" => [
     layer: :l1,
     rank: 6,
@@ -117,6 +118,7 @@
       Axonn.Design.Declaration.Backfill,
       Axonn.Design.Declaration.NextSteps,
       Axonn.Design.Designers,
+      Axonn.Design.Fork,
       Axonn.Design.HostedFonts,
       Axonn.Design.ImagePlacement,
       Axonn.Design.Invariants.DecisionOverNothing,
@@ -137,6 +139,7 @@
       Axonn.Design.PageSet,
       Axonn.Design.Pause,
       Axonn.Design.Phase,
+      Axonn.Design.PlanReferences,
       Axonn.Design.Planning,
       Axonn.Design.Port.Ceilings,
       Axonn.Design.Port.ChunkView,
@@ -161,6 +164,7 @@
       Axonn.Design.Reference.Nav,
       Axonn.Design.Refero.Port,
       Axonn.Design.Render,
+      Axonn.Design.Request,
       Axonn.Design.Roles.CaptureAdapter,
       Axonn.Design.Roles.CaptureAnalyst,
       Axonn.Design.Roles.CaptureScripts,
@@ -184,10 +188,8 @@
       Axonn.Design.Variant.Validations.DocumentParses,
       Axonn.Design.VendoredTailwind,
       Axonn.Design.Workers.BackendGenerationWorker,
-      Axonn.Design.Workers.DesignRequestWorker,
       Axonn.Design.Workers.ItemInstallWorker,
-      Axonn.Design.Workers.LayoutRepairWorker,
-      Axonn.Design.Workers.PlanningWorker
+      Axonn.Design.Workers.LayoutRepairWorker
     ]
   ],
   "Effects" => [
@@ -220,8 +222,10 @@
       Axonn.Engine.Evals.Replays.Results,
       Axonn.Engine.Events,
       Axonn.Engine.Explain,
+      Axonn.Engine.Feed,
       Axonn.Engine.Executor.Recording,
       Axonn.Engine.FirstPass,
+      Axonn.Engine.Flow.Resume,
       Axonn.Engine.Flow.Runner,
       Axonn.Engine.Gate.Ask,
       Axonn.Engine.Gate.InvalidAnswer,
@@ -241,6 +245,7 @@
       Axonn.Engine.Pipeline,
       Axonn.Engine.Pipelines,
       Axonn.Engine.Port.AgentRuns,
+      Axonn.Engine.Port.EventView,
       Axonn.Engine.Port.RunView,
       Axonn.Engine.Profiles,
       Axonn.Engine.Profiles.Changes.Validate,
@@ -265,6 +270,7 @@
       Axonn.Engine.Prompt.Template,
       Axonn.Engine.Prompt.Versions,
       Axonn.Engine.ProtectedRegions,
+      Axonn.Engine.Registry,
       Axonn.Engine.RenderErrors,
       Axonn.Engine.Renders,
       Axonn.Engine.Restore,
@@ -326,8 +332,11 @@
       Axonn.Hosting.Probe,
       Axonn.Hosting.ProvenVersion,
       Axonn.Hosting.Provision,
+      Axonn.Hosting.Restore,
       Axonn.Hosting.Publish.MigrationClassifier,
       Axonn.Hosting.Publish.Prover,
+      Axonn.Hosting.Publish.Steps,
+      Axonn.Hosting.Publish.Walker,
       Axonn.Hosting.RefusalCollector,
       Axonn.Hosting.Registry,
       Axonn.Hosting.Schema,
@@ -442,7 +451,6 @@
       Axonn.Studio.Conversation.Snapshot,
       Axonn.Studio.HeldKeys,
       Axonn.Studio.NetworkAccess,
-      Axonn.Studio.Suggestions,
       Axonn.Studio.Telemetry
     ]
   ],
@@ -468,6 +476,7 @@
   "Tracing" => [layer: :l2, exports: [Axonn.Tracing]],
   "Verification" => [
     layer: :l1,
+    rank: 0,
     exports: []
   ],
   "Webhooks" => [

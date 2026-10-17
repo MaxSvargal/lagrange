@@ -76,12 +76,17 @@ MEASURED 2026-10-16, by requiring every `*_test.exs` under `apps/*/test` and `pa
 | After 9a, hand-made tests only | 50 | 7,410 | 295 |
 | After 9a, companions only (10 in `routing/`, 3 in `studio/`) | 13 | 302 | 26 written and 24 derived examples, 4 properties |
 | After 9a, both | 63 | 7,712 | 349 |
+| After 9b, 2026-10-17, hand-made tests only | 51 | 7,427 | 296 |
+| After 9b, 2026-10-17, companions only (10 in `routing/`, 3 in `studio/`) | 13 | 301 | 26 written and 24 derived examples, 12 properties |
+| After 9b, 2026-10-17, both | 64 | 7,728 | 358 |
 
 Counted over `apps/axonn/test/axonn/routing/*.exs`: lines by `cat ... | wc -l`, tests as `test` and `property` definitions. The pilot's base had moved since the first row: one routing file was gone, so it is re-measured the same way. The after rows add the `VerifyDomain` step companions in `apps/axonn/test/axonn/studio/verify_domain_*_examples_test.exs`, and count each `example` as one test.
 
 The pilot removed 15 hand-made tests and 322 lines, and added 855 lines of companions. The companions cover all ten `DomainRegistration` actions and the three `VerifyDomain` steps. The deleted tests covered four actions and the DNS proof. Measured this way, the suite grew by 533 lines. An example takes about 20 lines, most of them `given` rows. Every example pins each attribute it reads, because the seed generator fills the rest at random.
 
 9a shrank the companions from 855 lines to 302. Named states, seed defaults and table rows removed most `given` lines. Derived examples replaced the hand-written other-tenant and wrong-state refusals, and the hand-made policy tests they cover. Both together are 170 lines below the pilot's base.
+
+The 9b rows add the derived properties: 12 against 4, at one line less of companions. One hand-made file and 17 lines came in from other changes since 9a. Both together are 154 lines below the pilot's base, and the companions leave no declared outcome uncovered. The mutation score for `lib/axonn/routing` is not measured: `mix mutate --dry-run` over its 19 modules with functions plans 624 mutants, and each file's test closure is 605 to 1,814 test files, so every mutant runs most of the suite.
 
 Hand-made test lines per context are `ops/baselines/hand_made_test_lines.tsv`, written by `Axonn.Examples.HandMade.write!/1`. `test/axonn/verification/hand_made_lines_test.exs` prints each context that grew past it, and fails nothing until M7.
 
@@ -117,3 +122,14 @@ MEASURED 2026-10-16 with `ops/scripts/flow_overhead.exs` (from `apps/axonn`: `mi
 The four flows rows were taken back to back in one run on 2026-10-16. Pure steps cut inserts by 2.6x and jobs by 5x, but not wall time: 13.28 ms against 12.09 ms per step, so `PureFive` is not faster per step on this machine. A wait costs one job and one insert per check, where one sweep job would check every row.
 
 ⚠️ Wall time is load-bound. Four runs gave 77.81, 102.68, 96.96 and 179.27 ms per step while other agents ran suites on the same machine; only the middle two agree within 20%. The inserts and the jobs were identical in all four runs, so they are the comparable numbers; compare wall time only between runs taken back to back.
+
+## The Ash tracer's overhead (`observability/FR-001`)
+
+MEASURED 2026-10-17 with `ops/scripts/tracer_overhead.exs` (from `apps/axonn`: `mix test ../../ops/scripts/tracer_overhead.exs`): the median of 10,000 `Ash.read!` calls of one `FunnelEvent` row, with and without `Axonn.Observability.AshTracer`, interleaved in blocks of 1,000.
+
+| Run | With | Without | Overhead |
+| --- | --- | --- | --- |
+| 1 | 216 us | 206 us | 4.85% |
+| 2 | 213 us | 208 us | 2.40% |
+
+Both runs are under 5%, and their medians agree within 2%. The read is a database round trip; an action that does more work pays the same fixed cost, so a smaller share.

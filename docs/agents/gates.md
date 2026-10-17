@@ -48,6 +48,7 @@ declares no fix, and `mix gates.check --write` regenerates it.
 | `reference_layers` | no relationship points to a higher layer (`platform/FR-032`) | diff | `compile` | edit the relationship printed above: invert it, or hold the id as data |
 | `boundary_opt_outs` | no app has more boundary opt-outs than its row (`verification/FR-057`) | diff | `compile` | edit the module printed above: declare its Boundary `deps:` and `exports:` instead |
 | `effects.check` | no external call or after-commit enqueue from a resource change (`platform/FR-023`) | whole | `compile` | edit each file:line printed above: declare the call in the resource's `effects` section; drop each stale line from ops/baselines/effects_check.tsv |
+| `axonn.observability.check` | every metric name reads back to a declaration; ports go through their door (`observability/FR-002`) | whole | `compile` | edit each name or file:line printed above: name a declared target and measure, or call the port through `Axonn.Engine.Binding.call/3` |
 | `lint.max_runs` | a `max_runs:` literal states its reason (`verification/FR-019`) | diff | `compile` | edit each file:line printed above: drop the literal or state its reason in a comment |
 | `usage_rules` | the generated skills match the usage rules they come from (`verification/FR-055`) | diff | `compile` | run `mix usage_rules.sync --yes`; `mix fix` runs it |
 | `openspec.ash.sync` | derived spec zones match the resources | whole | `compile` | run `mix openspec.ash.sync`; `mix fix` runs it |
@@ -74,6 +75,7 @@ declares no fix, and `mix gates.check --write` regenerates it.
 | `reference_layers` | no relationship points to a higher layer (`platform/FR-032`) | whole | `compile` | edit the relationship printed above: invert it, or hold the id as data |
 | `boundary_opt_outs` | no app has more boundary opt-outs than its row (`verification/FR-057`) | whole | `compile` | edit the module printed above: declare its Boundary `deps:` and `exports:` instead |
 | `effects.check` | no external call or after-commit enqueue from a resource change (`platform/FR-023`) | whole | `compile` | edit each file:line printed above: declare the call in the resource's `effects` section; drop each stale line from ops/baselines/effects_check.tsv |
+| `axonn.observability.check` | every metric name reads back to a declaration; ports go through their door (`observability/FR-002`) | whole | `compile` | edit each name or file:line printed above: name a declared target and measure, or call the port through `Axonn.Engine.Binding.call/3` |
 | `lint.max_runs` | a `max_runs:` literal states its reason (`verification/FR-019`) | whole | `compile` | edit each file:line printed above: drop the literal or state its reason in a comment |
 | `usage_rules` | the generated skills match the usage rules they come from (`verification/FR-055`) | whole | `compile` | run `mix usage_rules.sync --yes` |
 | `openspec.ash.sync` | derived spec zones match the resources | whole | `compile` | run `mix openspec.ash.sync` |

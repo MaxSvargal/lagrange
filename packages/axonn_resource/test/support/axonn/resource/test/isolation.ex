@@ -203,6 +203,7 @@ defmodule Axonn.Resource.Test.Isolation do
       resource
       |> blank_optionals()
       |> Map.merge(patterned_strings(resource))
+      |> Map.merge(random_binaries(resource))
       |> Map.merge(tenant_columns(resource, tenant))
       |> Map.merge(parents(resource, tenant, depth))
 
@@ -230,6 +231,13 @@ defmodule Axonn.Resource.Test.Isolation do
         value = Enum.find(candidates(), &Regex.match?(pattern, &1)),
         into: %{},
         do: {attribute.name, value}
+  end
+
+  defp random_binaries(resource) do
+    for %{allow_nil?: false, default: nil, type: Ash.Type.Binary} = attribute <-
+          Ash.Resource.Info.attributes(resource),
+        into: %{},
+        do: {attribute.name, :crypto.strong_rand_bytes(32)}
   end
 
   defp regex({module, function, args}), do: apply(module, function, args)

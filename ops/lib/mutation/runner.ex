@@ -60,18 +60,13 @@ defmodule Ops.Mutation.Runner do
     started = System.monotonic_time(:millisecond)
 
     baseline =
-      Enum.reduce_while(groups, :ok, fn {app, app_tests}, :ok ->
-        case exec(root, app, app_tests, base_env(root, app, work), @baseline_timeout, work) do
-          {:exit, 0, _out} ->
-            {:cont, :ok}
+      Enum.reduce_while(groups, {:ok, %{}}, fn {app, app_tests}, {:ok, kept} ->
+        env = base_env(root, app, work)
 
-          {:exit, status, out} ->
-            write_log(log, out)
-            {:halt, {:red, "#{app} exited #{status}, log #{log}"}}
-
-          {:timeout, out} ->
-            write_log(log, out)
-            {:halt, {:red, "#{app} timed out, log #{log}"}}
+        case baseline(root, app, app_tests, env, baseline_timeout(opts), work, log) do
+          {:ok, []} -> {:cont, {:ok, kept}}
+          {:ok, tests} -> {:cont, {:ok, Map.put(kept, app, tests)}}
+          {:red, why} -> {:halt, {:red, why}}
         end
       end)
 
@@ -79,13 +74,61 @@ defmodule Ops.Mutation.Runner do
     timeout = opts[:timeout] || max(10 * elapsed, 30_000)
 
     case baseline do
-      :ok ->
+      {:ok, kept} when map_size(kept) == 0 ->
+        Enum.map(mutants, &{:done, %{&1 | outcome: :uncovered, tests: []}})
+
+      {:ok, kept} ->
         quoted = Scope.quoted!(root, file)
-        Enum.map(mutants, &{:run, %{&1 | tests: tests}, groups, quoted, timeout})
+        tests = kept |> Map.values() |> List.flatten() |> Enum.sort()
+        Enum.map(mutants, &{:run, %{&1 | tests: tests}, kept, quoted, timeout})
 
       {:red, why} ->
         Enum.map(mutants, &{:done, %{&1 | outcome: :not_run, tests: tests, log: why}})
     end
+  end
+
+  defp baseline_timeout(opts), do: opts[:baseline_timeout] || @baseline_timeout
+
+  defp baseline(root, app, tests, env, timeout, work, log) do
+    case exec(root, app, tests, env, timeout, work, nil) do
+      {:exit, 0, _out} ->
+        {:ok, tests}
+
+      {:exit, status, out} ->
+        write_log(log, out)
+
+        case failed(out, app, tests) do
+          [] ->
+            {:red, "#{app} exited #{status}, log #{log}"}
+
+          flaky ->
+            case exec(root, app, flaky, env, timeout, work, nil) do
+              {:exit, 0, _out} ->
+                IO.puts(
+                  :stderr,
+                  "mutate: #{Enum.join(flaky, ", ")} failed in the full baseline and " <>
+                    "passed alone; left out of this file's mutant runs (log #{log})"
+                )
+
+                {:ok, tests -- flaky}
+
+              _still_red ->
+                {:red, "#{app} exited #{status}, log #{log}"}
+            end
+        end
+
+      {:timeout, out} ->
+        write_log(log, out)
+        {:red, "#{app} timed out, log #{log}"}
+    end
+  end
+
+  defp failed(out, app, tests) do
+    ~r/^\s+(test\/\S+_test\.exs):\d+/m
+    |> Regex.scan(out, capture: :all_but_first)
+    |> Enum.map(fn [rel] -> Path.join(app, rel) end)
+    |> Enum.uniq()
+    |> Enum.filter(&(&1 in tests))
   end
 
   defp finish({:done, mutant}, _root, _work), do: mutant
@@ -108,7 +151,7 @@ defmodule Ops.Mutation.Runner do
     File.mkdir_p!(Path.join(dir, "tmp"))
 
     Enum.reduce_while(groups, %{mutant | outcome: :survived}, fn {app, app_tests}, acc ->
-      case exec(root, app, app_tests, env.(app), timeout, dir) do
+      case exec(root, app, app_tests, env.(app), timeout, dir, 1) do
         {:exit, 0, _out} ->
           {:cont, acc}
 
@@ -191,7 +234,7 @@ defmodule Ops.Mutation.Runner do
     ]
   end
 
-  defp exec(root, app, tests, env, timeout, _dir) do
+  defp exec(root, app, tests, env, timeout, _dir, max_failures) do
     mix = System.find_executable("mix") || raise "mix is not on PATH"
     files = Enum.map(tests, &Path.relative_to(&1, app))
     pidfile = env |> List.keyfind("MUTATION_PIDFILE", 0) |> elem(1)
@@ -204,12 +247,15 @@ defmodule Ops.Mutation.Runner do
         :hide,
         cd: Path.join(root, app),
         env: Enum.map(env, fn {k, v} -> {to_charlist(k), v && to_charlist(v)} end),
-        args: ["-c", @wrapper, "sh", mix, "test", "--max-failures", "1" | files]
+        args: ["-c", @wrapper, "sh", mix, "test" | limit(max_failures) ++ files]
       ])
 
     deadline = System.monotonic_time(:millisecond) + timeout
     collect(port, pidfile, deadline, [])
   end
+
+  defp limit(nil), do: []
+  defp limit(n), do: ["--max-failures", Integer.to_string(n)]
 
   defp collect(port, pidfile, deadline, out) do
     wait = max(deadline - System.monotonic_time(:millisecond), 0)

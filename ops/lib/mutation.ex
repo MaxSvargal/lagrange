@@ -14,7 +14,7 @@ defmodule Ops.Mutation do
   calls it.
 
   `opts`: `base:`, `module:`, `file:`, `function:` (each repeatable),
-  `timeout:`, `jobs:`, `report:` (`true` or a path) and `ports:`, passed to
+  `timeout:`, `baseline_timeout:`, `jobs:`, `report:` (`true` or a path) and `ports:`, passed to
   `Ops.TestClosure`.
   """
 

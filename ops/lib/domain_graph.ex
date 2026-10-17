@@ -315,7 +315,7 @@ defmodule Ops.DomainGraph do
     |> String.split("\n", trim: true)
     |> Enum.reject(&String.starts_with?(&1, "#"))
     |> Map.new(fn line ->
-      [from, to, count] = String.split(line, "\t")
+      [from, to, count | _annotation] = String.split(line, "\t")
       {{from, to}, String.to_integer(count)}
     end)
   end

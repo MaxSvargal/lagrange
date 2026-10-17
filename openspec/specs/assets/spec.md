@@ -381,6 +381,26 @@ keep their rule: nothing on that origin reads a variant, a project or a user.
   host that names tenant B
 - **THEN** the read is refused
 
+### Requirement: `assets/FR-014` — a rejected design's asset puts it back on the canvas
+
+The asset of a rejected design (`design/FR-426`, `assets/FR-012`) SHALL be marked as rejected in the project's assets and SHALL offer "Restore to canvas". Restoring SHALL clear the design's rejection and put it back on its conversation's canvas with the document it answered with when it was rejected, its revisions included.
+
+A restored design SHALL be choosable while its run still waits on the design-selection choice, and SHALL be on the canvas but not choosable once a design has been chosen, as a design of a settled run is. Restoring launches nothing and costs nothing, so it SHALL NOT be refused by the run's design bound (`design/FR-296`). A design that is not rejected offers no restore. Restoring is refused only to a scope that cannot write the design.
+
+A failed design has no document and no asset. It leaves the canvas with its round and is not restored.
+
+#### Scenario: a rejected design comes back {#assets/FR-014/S1}
+
+- **WHEN** a round of three designs was rejected and the new round is on the canvas, and the person presses "Restore to canvas" on the second rejected design's asset
+- **THEN** the second rejected design is on the canvas again, with its document unchanged
+- **AND** while the run waits on the choice, it can be chosen
+
+#### Scenario: restoring is not bound {#assets/FR-014/S2}
+
+- **WHEN** the run holds the bound's number of designs that are not rejected and the person restores a rejected one
+- **THEN** it is restored
+- **AND** no design is launched
+
 ## Declared contract
 
 Generated from the Ash DSL. Never hand-edited — change the resource and run

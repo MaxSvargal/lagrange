@@ -249,6 +249,10 @@ only. The reasons are in
   the parent forwards its messages with `send_update/3`. A pane that shares
   the run or the canvas stays a parent module. Under `components/studio/` the
   only LiveComponent is `TranscriptRow`'s measured diff isolation.
+- A live view follows a run or a resource through `AxonnWeb.Live.RunFeed`
+  (`follow/2`, `follow_topic/3`) and reads `@feed` with no read per event
+  (`studio/FR-400`); nothing under `live/` subscribes itself.
+  (check: apps/axonn_web/test/axonn_web/feed_rule_test.exs)
 - A colocated hook over 60 lines keeps its `<script :type={Phoenix.LiveView.ColocatedHook}>`
   block in the component, but its body is two lines,
   `import hook from "@/js/studio/<component>/<hook>.js"; export default hook`

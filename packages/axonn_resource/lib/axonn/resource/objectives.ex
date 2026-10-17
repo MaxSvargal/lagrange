@@ -1,3 +1,21 @@
+defmodule Axonn.Resource.Objectives.Slo do
+  @moduledoc "One declared objective on an action (`observability/FR-005`)."
+  defstruct [:target, :p50, :p90, :p95, :p99, :success, :__spark_metadata__]
+  @type t :: %__MODULE__{}
+end
+
+defmodule Axonn.Resource.Objectives.Funnel do
+  @moduledoc "One funnel step an action reaches (`observability/FR-008`)."
+  defstruct [:name, :step, :on, :__spark_metadata__]
+  @type t :: %__MODULE__{}
+end
+
+defmodule Axonn.Resource.Objectives.EditOfRun do
+  @moduledoc "An action that edits a run's output (`observability/FR-007`)."
+  defstruct [:action, :run, :size, :__spark_metadata__]
+  @type t :: %__MODULE__{}
+end
+
 defmodule Axonn.Resource.Objectives do
   @moduledoc """
   A resource's `observability` section (`observability/FR-005`,
@@ -5,23 +23,7 @@ defmodule Axonn.Resource.Objectives do
   action, and `edit_of_run`. Part of the `Axonn.Resource` extension.
   """
 
-  defmodule Slo do
-    @moduledoc "One declared objective on an action (`observability/FR-005`)."
-    defstruct [:target, :p50, :p90, :p95, :p99, :success, :__spark_metadata__]
-    @type t :: %__MODULE__{}
-  end
-
-  defmodule Funnel do
-    @moduledoc "One funnel step an action reaches (`observability/FR-008`)."
-    defstruct [:name, :step, :on, :__spark_metadata__]
-    @type t :: %__MODULE__{}
-  end
-
-  defmodule EditOfRun do
-    @moduledoc "An action that edits a run's output (`observability/FR-007`)."
-    defstruct [:action, :run, :size, :__spark_metadata__]
-    @type t :: %__MODULE__{}
-  end
+  alias Axonn.Resource.Objectives.{EditOfRun, Funnel, Slo}
 
   @slo %Spark.Dsl.Entity{
     name: :slo,
