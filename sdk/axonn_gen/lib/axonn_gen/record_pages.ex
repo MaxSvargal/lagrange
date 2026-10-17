@@ -20,6 +20,11 @@ defmodule AxonnGen.RecordPages do
 
   def path(_entity), do: nil
 
+  @doc "Whether `operation`'s page is a record page (`/<table>/:id`), the only page its form sits on."
+  def on_record?(%{page: page}) when is_binary(page), do: String.contains?(page, "/:")
+  def on_record?(%{"page" => page}) when is_binary(page), do: String.contains?(page, "/:")
+  def on_record?(_operation), do: false
+
   @doc "The files the record pages of `plan` need, given its built `operations`."
   def files(app, names, plan, operations) do
     case entities(plan) do
@@ -219,6 +224,16 @@ defmodule AxonnGen.RecordPages do
           "errors={@errors} page=#{page} records={[@record]} />\n"
       end
 
+    added =
+      for {_relation, child, key} <- related(plan, entity),
+          operation <- operations,
+          operation.entity == child["name"],
+          operation.kind == :create,
+          key in operation.inputs,
+          into: "" do
+        "      " <> AxonnGen.Forms.call(web, operation, {:pinned, %{key => "@record.id"}}) <> "\n"
+      end
+
     related =
       Enum.map_join(related(plan, entity), "", fn {relation, child, _key} ->
         shown = "{row.#{label(child)}}"
@@ -247,7 +262,7 @@ defmodule AxonnGen.RecordPages do
           <h1>{shown(@record.#{label(entity)})}</h1>
           <dl>
     #{fields}      </dl>
-    #{forms}#{related}    </main>
+    #{forms}#{added}#{related}    </main>
         """
       end
     '''

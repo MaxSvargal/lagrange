@@ -126,6 +126,34 @@ defmodule AxonnGen.RecordPagesTest do
       assert {:ok, _quoted} = Code.string_to_quoted(live)
     end
 
+    test "a create whose page is a record page sits there with its link pinned to the record" do
+      plan = plan("plain")
+
+      operations =
+        Enum.map(plan.operations, fn
+          %{"slug" => "add_contact"} = operation ->
+            Map.merge(operation, %{"inputs" => ["name", "company"], "page" => "/companies/:id"})
+
+          operation ->
+            operation
+        end)
+
+      files = render(%{plan | operations: operations})
+      page = files["lib/crm_web/controllers/record_html.ex"]
+
+      assert page =~
+               ~s(<CrmWeb.Forms.AddContact.form values={@values} errors={@errors} page={@page} pinned={%{"company_id" => @record.id}})
+
+      form = files["lib/crm_web/forms/add_contact.ex"]
+
+      assert form =~
+               ~S|<input :if={Map.has_key?(@pinned, "company_id")} type="hidden" name="company_id" value={@pinned["company_id"]} />|
+
+      assert form =~ ~S|<select :if={not Map.has_key?(@pinned, "company_id")}|
+      assert RecordPages.on_record?(Enum.find(operations, &(&1["slug"] == "add_contact")))
+      refute RecordPages.on_record?(Enum.find(operations, &(&1["slug"] == "add_company")))
+    end
+
     test "a plan without record pages builds none" do
       plan = plan("plain")
       plan = %{plan | entities: Enum.map(plan.entities, &Map.delete(&1, "record_page"))}

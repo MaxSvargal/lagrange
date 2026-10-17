@@ -18,6 +18,13 @@ defmodule AxonnGen.Forms do
     ~s(<#{inspect(module(web, operation))}.form values={@values} errors={@errors} page={@page} records={@#{operation.table}}#{links(operation)} />)
   end
 
+  def call(web, operation, {:pinned, pinned}) do
+    values = Enum.map_join(pinned, ", ", fn {input, value} -> ~s("#{input}" => #{value}) end)
+    unpinned = %{operation | inputs: operation.inputs -- Map.keys(pinned)}
+
+    ~s(<#{inspect(module(web, operation))}.form values={@values} errors={@errors} page={@page} pinned={%{#{values}}}#{links(unpinned)} />)
+  end
+
   def call(web, operation, {:row, var}) do
     ~s(<#{inspect(module(web, operation))}.form values={@values} errors={@errors} page={@page} records={[#{var}]}#{links(operation)} />)
   end
@@ -44,6 +51,7 @@ defmodule AxonnGen.Forms do
       attr :errors, :map, default: %{}
       attr :page, :string, required: true
       attr :links, :map, default: %{}
+      attr :pinned, :map, default: %{}
     __RECORDS_ATTR__
       def form(assigns) do
         ~H"""
@@ -164,38 +172,48 @@ defmodule AxonnGen.Forms do
     field = field(operation, input)
     label = ~s(        <label for=#{id}>#{AxonnGen.humanize(input)}</label>\n)
 
-    label <>
-      case {Map.get(operation, :links, %{})[input], field["type"], field["values"]} do
-        {%{label: shown}, _type, _values} ->
-          ~s(        <select id=#{id} name="#{input}">\n) <>
-            ~s(          <option value="" selected={#{value} in [nil, ""]}></option>\n) <>
-            "          <option :for={link <- @links[\"#{input}\"] || []} value={link.id} " <>
-            "selected={#{value} == to_string(link.id)}>{link.#{shown}}</option>\n" <>
-            ~s(        </select>\n)
+    case {Map.get(operation, :links, %{})[input], field["type"], field["values"]} do
+      {%{label: shown}, _type, _values} ->
+        unpinned = ~s|:if={not Map.has_key?(@pinned, "#{input}")}|
 
-        {nil, "boolean", _values} ->
-          ~s(        <input type="hidden" name="#{input}" value="false" />\n) <>
-            ~s(        <input type="checkbox" id=#{id} name="#{input}" value="true" checked={#{value} == "true"} />\n)
+        ~s|        <input :if={Map.has_key?(@pinned, "#{input}")} type="hidden" name="#{input}" value={@pinned["#{input}"]} />\n| <>
+          ~s(        <label #{unpinned} for=#{id}>#{AxonnGen.humanize(input)}</label>\n) <>
+          ~s(        <select #{unpinned} id=#{id} name="#{input}">\n) <>
+          ~s(          <option value="" selected={#{value} in [nil, ""]}></option>\n) <>
+          "          <option :for={link <- @links[\"#{input}\"] || []} value={link.id} " <>
+          "selected={#{value} == to_string(link.id)}>{link.#{shown}}</option>\n" <>
+          ~s(        </select>\n)
 
-        {nil, "text", _values} ->
-          ~s(        <textarea id=#{id} name="#{input}">{#{value}}</textarea>\n)
+      other ->
+        label <> unlinked(other, input, id, field, value)
+    end
+  end
 
-        {nil, "choice", [_ | _] = values} ->
-          blank =
-            if field["required"] == true,
-              do: "",
-              else: ~s(          <option value="" selected={#{value} in [nil, ""]}></option>\n)
+  defp unlinked(kind, input, id, field, value) do
+    case kind do
+      {nil, "boolean", _values} ->
+        ~s(        <input type="hidden" name="#{input}" value="false" />\n) <>
+          ~s(        <input type="checkbox" id=#{id} name="#{input}" value="true" checked={#{value} == "true"} />\n)
 
-          options =
-            Enum.map_join(values, fn choice ->
-              ~s(          <option value="#{choice}" selected={#{value} == "#{choice}"}>#{AxonnGen.humanize(choice)}</option>\n)
-            end)
+      {nil, "text", _values} ->
+        ~s(        <textarea id=#{id} name="#{input}">{#{value}}</textarea>\n)
 
-          ~s(        <select id=#{id} name="#{input}">\n#{blank}#{options}        </select>\n)
+      {nil, "choice", [_ | _] = values} ->
+        blank =
+          if field["required"] == true,
+            do: "",
+            else: ~s(          <option value="" selected={#{value} in [nil, ""]}></option>\n)
 
-        {nil, type, _values} ->
-          ~s(        <input #{Map.get(@input_types, type, ~s(type="text"))} id=#{id} name="#{input}" value={#{value}} />\n)
-      end
+        options =
+          Enum.map_join(values, fn choice ->
+            ~s(          <option value="#{choice}" selected={#{value} == "#{choice}"}>#{AxonnGen.humanize(choice)}</option>\n)
+          end)
+
+        ~s(        <select id=#{id} name="#{input}">\n#{blank}#{options}        </select>\n)
+
+      {nil, type, _values} ->
+        ~s(        <input #{Map.get(@input_types, type, ~s(type="text"))} id=#{id} name="#{input}" value={#{value}} />\n)
+    end
   end
 
   defp linked(%{record: "/" <> _table = at}, fields),
