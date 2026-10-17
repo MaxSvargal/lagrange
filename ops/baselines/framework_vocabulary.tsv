@@ -1,14 +1,14 @@
 # Words of one product counted in framework source (platform/FR-036). A
 # ceiling only falls; a word at 0 is forbidden. A raise needs a
 # Ratchet-Raise: trailer.
-acceptance	26
-brief	204
-canvas	99
-capture	127
-deploy	3
-design	246
-environment	247
-lane	256
-page	232
-project plan	43
-publish	109
+acceptance	26	# change: refine-the-platform-and-framework
+brief	224	# change: refine-the-platform-and-framework
+canvas	99	# change: refine-the-platform-and-framework
+capture	127	# change: refine-the-platform-and-framework
+deploy	3	# change: refine-the-platform-and-framework
+design	251	# change: refine-the-platform-and-framework
+environment	266	# change: refine-the-platform-and-framework
+lane	256	# change: refine-the-platform-and-framework
+page	232	# change: refine-the-platform-and-framework
+project plan	45	# change: refine-the-platform-and-framework
+publish	109	# change: refine-the-platform-and-framework

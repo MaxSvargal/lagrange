@@ -2,13 +2,13 @@
 # `mix docs.rules --write` lowers rows; a raise needs a Ratchet-Raise trailer.
 CLAUDE.md 5731
 docs/agents/baseline-and-collisions.md 5313
-docs/agents/codemap.md 10825
-docs/agents/conventions.md 21049
+docs/agents/codemap.md 11510
+docs/agents/conventions.md 21369
 docs/agents/debugging.md 11047
 docs/agents/domain.md 3817
 docs/agents/gates.md 19498
 docs/agents/issue-tracker.md 3600
-docs/agents/measurements.md 16958
+docs/agents/measurements.md 17859
 docs/agents/skills.md 7140
 docs/agents/testing-evidence.md 7924
 docs/agents/testing-fixtures.md 6713
