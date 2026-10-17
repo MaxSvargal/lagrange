@@ -1682,6 +1682,12 @@ Then:
   - Every guidance preference the acting person holds.
   - prepare build(options: `[sort: [kind: :asc]]`)
 
+#### Resource-level changes
+
+Applied to every action of the matching type, not to one action.
+
+- validate `Axonn.Accounts.Validations.Declared`(field: `:kind`, among: `:kinds`)
+
 #### Policies
 
 ```
@@ -1988,14 +1994,14 @@ Then:
 |---|---|---|---|---|
 | `enabled` | `Boolean` | no | yes | `false` |
 | `id` | `UUIDv7` | no | yes | _opaque (function)_ |
-| `project_ref` | `UUID` | yes | yes | -- |
 | `subject` | `Atom` | no | yes | -- |
+| `subject_ref` | `UUID` | yes | yes | -- |
 | `tenant_id` | `UUID` | no | yes | -- |
 | `user_id` | `UUID` | no | yes | -- |
 
 #### Identities
 
-- `unique_preference`: `user_id`, `tenant_id`, `subject`, `project_ref`
+- `unique_preference`: `user_id`, `tenant_id`, `subject`, `subject_ref`
 
 #### Relationships
 
@@ -2008,15 +2014,21 @@ Then:
   - change `Axonn.Resource.Changes.ReportTenant`
 - **`enabled_for`** (`read`)
   - Everyone who asked to be told about one subject in one organization. Read by the notification path, which has no actor.
-  - arg `project_ref`: `UUID`, nullable yes
   - arg `subject`: `Atom`, nullable no
+  - arg `subject_ref`: `UUID`, nullable yes
   - arg `tenant_id`: `UUID`, nullable no
-  - filter `(tenant_id == {:_arg, :tenant_id}) and (subject == {:_arg, :subject}) and (enabled == true) and ((is_nil({:_arg, :project_ref}) and is_nil(project_ref)) or (project_ref == {:_arg, :project_ref}))`
+  - filter `(tenant_id == {:_arg, :tenant_id}) and (subject == {:_arg, :subject}) and (enabled == true) and ((is_nil({:_arg, :subject_ref}) and is_nil(subject_ref)) or (subject_ref == {:_arg, :subject_ref}))`
 - **`for_actor`** (`read`)
   - Every notification preference the acting person holds for one organization.
   - arg `tenant_id`: `UUID`, nullable no
   - filter `tenant_id == {:_arg, :tenant_id}`
   - prepare build(options: `[sort: [subject: :asc]]`)
+
+#### Resource-level changes
+
+Applied to every action of the matching type, not to one action.
+
+- validate `Axonn.Accounts.Validations.Declared`(field: `:subject`, among: `:subjects`)
 
 #### Policies
 

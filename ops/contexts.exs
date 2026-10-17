@@ -24,8 +24,8 @@
       Axonn.Accounts.IdentityUrl,
       Axonn.Accounts.Locale,
       Axonn.Accounts.Notification,
-      Axonn.Accounts.Notification.Senders.SendEnvironmentStoppedEmail,
-      Axonn.Accounts.Notification.Senders.SendRunFailureEmail,
+      Axonn.Accounts.Notification.Channel,
+      Axonn.Accounts.Notification.Mail,
       Axonn.Accounts.OrganizationCreation,
       Axonn.Accounts.PasswordReset,
       Axonn.Accounts.PlatformRoles,
@@ -345,6 +345,7 @@
       Axonn.Hosting.Registry,
       Axonn.Hosting.Schema,
       Axonn.Hosting.Script,
+      Axonn.Hosting.Senders.SendEnvironmentStoppedEmail,
       Axonn.Hosting.Slots,
       Axonn.Hosting.StatusWatcher,
       Axonn.Hosting.StripeConnect,
@@ -404,7 +405,11 @@
       Axonn.Passkeys.Strategy
     ]
   ],
-  "Product" => [layer: :l1, rank: 0, exports: [Axonn.Product]],
+  "Product" => [
+    layer: :l1,
+    rank: 0,
+    exports: [Axonn.Product, Axonn.Product.Declaration, Axonn.Product.Meter]
+  ],
   "Release" => [
     layer: :l3,
     exports: [

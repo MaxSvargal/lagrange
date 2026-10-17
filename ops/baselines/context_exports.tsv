@@ -8,7 +8,7 @@ Build	28
 Design	95	# change: open-a-design-in-its-own-tab
 Effects	0
 Engine	106	# change: run-rows-hold-only-engine-state
-Hosting	35
+Hosting	36	# change: refine-the-platform-and-framework
 Http	2
 Mailer	2
 Metering	2
@@ -16,7 +16,7 @@ ModelAccess	11
 Observability	0
 Operators	8
 Passkeys	6
-Product	1	# change: refine-the-platform-and-framework
+Product	3	# change: refine-the-platform-and-framework
 Release	2
 Repo	2
 Routing	12
