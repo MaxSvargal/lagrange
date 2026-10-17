@@ -76,8 +76,15 @@ defmodule Ops.FrameworkVocabulary do
     end)
   end
 
-  @doc "The baseline's rows, `word => ceiling`."
-  def read(text), do: Ops.ContextExports.read_ceilings(text)
+  @doc "The baseline's word rows, `word => ceiling`."
+  def read(text), do: text |> rows() |> Map.reject(fn {name, _} -> path?(name) end)
+
+  @doc "The baseline's test-tree rows, `path => ceiling` over every word (`testing/FR-007`)."
+  def read_paths(text), do: text |> rows() |> Map.filter(fn {name, _} -> path?(name) end)
+
+  defp rows(text), do: Ops.ContextExports.read_ceilings(text)
+
+  defp path?(name), do: String.contains?(name, "/")
 
   @doc "The baseline file for `rows`."
   def render(rows) do

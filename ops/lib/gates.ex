@@ -44,6 +44,7 @@ defmodule Ops.Gates do
   @start "<!-- gates:start -->"
   @stop "<!-- gates:end -->"
   @compile_step "compile"
+  @compile {:no_warn_undefined, Ops.PackageTests}
 
   @doc "The repository root."
   def root, do: @root
@@ -68,6 +69,15 @@ defmodule Ops.Gates do
             run: task("sandbox.prewarm_audit"),
             needs: [@compile_step],
             fix: {:edit, "the advisory printed above: bump the template lock in range"}
+          ),
+          step(
+            "package_repeat",
+            "a changed package's suite gives the same outcome under 3 seeds (`testing/FR-009`)",
+            run: fn _argv -> package_repeat(3) end,
+            needs: [@compile_step],
+            fix:
+              {:edit,
+               "the test printed above: rerun it with the seed shown and remove the order it depends on"}
           ),
           step("sobelow", "security findings at medium confidence or above",
             command: "cmd --app axonn mix sobelow --skip --exit medium",
@@ -185,6 +195,15 @@ defmodule Ops.Gates do
         scope: "canvas_editor",
         run: fn _argv -> canvas_editor_tests() end,
         fix: {:edit, "the failing test printed above, under packages/canvas-editor/"}
+      ),
+      step(
+        "package_tests",
+        "a framework package's tests stay standalone, keyed, unhurried and under its test.ceiling (`testing/FR-006` to `FR-010`)",
+        scope: "package_tests",
+        run: fn argv -> package_tests(argv) end,
+        fix:
+          {:edit,
+           "each file:line printed above; lower the package's test.ceiling, never raise it without a `Ratchet-Raise:` trailer"}
       ),
       step(
         "lint.examples",
@@ -686,6 +705,54 @@ defmodule Ops.Gates do
     else
       Mix.shell().info([:yellow, "#{script} not found; frozen corpus check skipped"])
     end
+  end
+
+  defp package_tests(argv) do
+    package_tests_module()
+
+    dirs = if argv == [], do: Ops.PackageTests.packages(@root), else: argv
+
+    findings =
+      for dir <- dirs,
+          {check, finding} <- Ops.PackageTests.report(Path.join(@root, dir)),
+          do: "  #{where(dir, finding)} #{check}: #{finding.detail}"
+
+    if findings == [],
+      do: Mix.shell().info("package_tests: #{length(dirs)} packages clean"),
+      else: Mix.raise("package tests report:\n" <> Enum.join(findings, "\n"))
+  end
+
+  defp package_repeat(runs) do
+    package_tests_module()
+    packages = Ops.PackageTests.packages(@root)
+
+    changed_files = Module.concat([Axonn, ChangedFiles])
+
+    changed =
+      with true <- Code.ensure_loaded?(changed_files),
+           {:ok, paths} <- changed_files.list("origin/main") do
+        Enum.filter(packages, fn dir -> Enum.any?(paths, &String.starts_with?(&1, dir <> "/")) end)
+      else
+        _ -> packages
+      end
+
+    reports =
+      for dir <- changed,
+          %{test: test, seed: seed} <- Ops.PackageTests.repeat(Path.join(@root, dir), runs),
+          do: "  #{dir}: #{test} fails with --seed #{seed}"
+
+    if reports == [],
+      do: Mix.shell().info("package_repeat: #{length(changed)} changed packages steady"),
+      else: Mix.raise("tests whose outcome follows the seed:\n" <> Enum.join(reports, "\n"))
+  end
+
+  defp where(dir, %{file: nil}), do: dir
+  defp where(dir, %{file: file, line: nil}), do: "#{dir}/#{file}"
+  defp where(dir, %{file: file, line: line}), do: "#{dir}/#{file}:#{line}"
+
+  defp package_tests_module do
+    if !Code.ensure_loaded?(Ops.PackageTests),
+      do: Code.require_file("ops/lib/package_tests.ex", @root)
   end
 
   defp canvas_editor_tests do

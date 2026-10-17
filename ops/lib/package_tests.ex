@@ -1,0 +1,509 @@
+for {module, file} <- [
+      {Ops.ContextExports, "context_exports.ex"},
+      {Ops.FrameworkVocabulary, "framework_vocabulary.ex"}
+    ],
+    !Code.ensure_loaded?(module) do
+  Code.require_file(file, __DIR__)
+end
+
+defmodule Ops.PackageTests do
+  @moduledoc """
+  Static checks over a test tree: what a framework package's tests may name,
+  how large and how deterministic they are (`testing/FR-006` to `FR-010`).
+  The product checks (`Ops.ProductTests`) call `:overlap`, `:sleep` and
+  `:sync` over app trees as they are.
+
+  A tree is `dir/test`; `dir` holds `test.ceiling` (`lines N`, `sync N`).
+  Nothing is compiled: readers load this file with `Code.require_file/2`.
+  """
+
+  @packages ["packages/axonn_resource"]
+  @checks [:app_refs, :vocabulary, :overlap, :sleep, :sync, :private]
+  @source_exts ~w(.ex .exs)
+  @app_ref ~r/\b(AxonnWeb|AxonnAdminWeb|Axonn\.DataCase|Axonn\.TestSupport|Axonn\.ConnCase)\b|(?<![\w])\.env(?![\w(])/
+  @sleep ~r/\b(Process\.sleep|:timer\.sleep)\b/
+  @sync_use ~r/^\s*use\s+[\w.]+.*\basync:\s*false/
+  @sync_reason ~r/^\s*#\s*Sync:\s*\S/
+  @example_domains ~w(example.com example.org example.net)
+  @reserved_tlds ~w(test example invalid localhost)
+  @documentation_nets ["192.0.2.", "198.51.100.", "203.0.113.", "127.", "0.0.0.0"]
+  @credentials [
+    ~r/sk-ant-[A-Za-z0-9_\-]{8,}/,
+    ~r/sk-[A-Za-z0-9]{32,}/,
+    ~r/gh[pousr]_[A-Za-z0-9]{20,}/,
+    ~r/AKIA[0-9A-Z]{16}/,
+    ~r/xox[abpr]-[A-Za-z0-9\-]{10,}/,
+    ~r/-----BEGIN [A-Z ]*PRIVATE KEY-----/,
+    ~r/(?i)bearer\s+[A-Za-z0-9_\-\.=]{20,}/
+  ]
+
+  @type finding :: %{file: String.t() | nil, line: pos_integer() | nil, detail: String.t()}
+
+  @doc "The checks `findings/2` runs."
+  def checks, do: @checks
+
+  @doc "The framework packages present under `root`, relative to it."
+  @spec packages(Path.t()) :: [String.t()]
+  def packages(root), do: Enum.filter(@packages, &File.dir?(Path.join(root, &1)))
+
+  @doc "The package or app directory under `root` that holds `path`, or `nil`."
+  def owner(path, dirs) do
+    Enum.find(dirs, &String.starts_with?(path, &1 <> "/"))
+  end
+
+  @doc "Every finding of `check` over `dir/test`, as `%{file, line, detail}` with `file` relative to `dir`."
+  @spec findings(Path.t(), atom(), keyword()) :: [finding()]
+  def findings(dir, check, opts \\ [])
+
+  def findings(dir, :app_refs, _opts), do: line_scan(dir, sources(dir), &app_ref/1)
+  def findings(dir, :sleep, _opts), do: line_scan(dir, sources(dir), &sleep/1)
+  def findings(dir, :private, _opts), do: line_scan(dir, text_files(dir), &private/1)
+
+  def findings(dir, :sync, _opts) do
+    for file <- sources(dir),
+        lines = lines(dir, file),
+        {line, n} <- unexplained_sync(lines),
+        do: %{file: file, line: n, detail: "async: false with no `# Sync:` reason above: #{line}"}
+  end
+
+  def findings(dir, :vocabulary, _opts) do
+    ceiling = vocabulary_ceiling(dir)
+
+    hits =
+      for file <- sources(dir),
+          counts = Ops.FrameworkVocabulary.count(File.read!(Path.join(dir, file))),
+          words = for({word, n} <- Enum.sort(counts), n > 0, do: "#{word} #{n}"),
+          words != [],
+          do: {file, counts, words}
+
+    total = hits |> Enum.flat_map(fn {_, counts, _} -> Map.values(counts) end) |> Enum.sum()
+
+    if total > ceiling,
+      do:
+        for(
+          {file, _, words} <- hits,
+          do: %{file: file, line: nil, detail: Enum.join(words, ", ")}
+        ),
+      else: []
+  end
+
+  def findings(dir, :overlap, opts) do
+    tests = tests(dir)
+    baseline = overlap_baseline(dir)
+
+    duplicates =
+      for {key, held} <- duplicates(tests), key not in baseline do
+        [first | _] = held
+
+        %{
+          file: first.file,
+          line: first.line,
+          detail: "#{key} is held by " <> Enum.map_join(held, ", ", &describe/1)
+        }
+      end
+
+    duplicates ++ unkeyed_findings(dir, unkeyed(tests), opts)
+  end
+
+  defp unkeyed_findings(dir, unkeyed, opts) do
+    case Map.fetch(ceilings(dir), "unkeyed") do
+      :error ->
+        for test <- unkeyed,
+            do: %{file: test.file, line: test.line, detail: "unkeyed: " <> describe(test)}
+
+      {:ok, ceiling} when length(unkeyed) <= ceiling ->
+        []
+
+      {:ok, ceiling} ->
+        changed = opts[:changed]
+        named = if changed, do: Enum.filter(unkeyed, &(&1.file in changed)), else: unkeyed
+        named = if named == [], do: unkeyed, else: named
+
+        for test <- named,
+            do: %{
+              file: test.file,
+              line: test.line,
+              detail: "unkeyed #{length(unkeyed)} > #{ceiling}: " <> describe(test)
+            }
+    end
+  end
+
+  defp describe(test), do: "#{test.file}:#{test.line} #{inspect(test.name)}"
+
+  # -- ceilings --------------------------------------------------------------
+
+  @doc "`dir/test.ceiling` as `%{key => n}`; an absent file is an empty map."
+  @spec ceilings(Path.t()) :: %{String.t() => non_neg_integer()}
+  def ceilings(dir) do
+    case File.read(Path.join(dir, "test.ceiling")) do
+      {:ok, text} ->
+        for line <- String.split(text, "\n"),
+            line = String.trim(line),
+            line != "" and not String.starts_with?(line, "#"),
+            [key, n | _] = String.split(line),
+            into: %{},
+            do: {key, String.to_integer(n)}
+
+      {:error, _} ->
+        %{}
+    end
+  end
+
+  @doc "`{:ok | :over, lines, ceiling}` for the tree's test lines against `lines N`."
+  @spec ceiling(Path.t()) :: {:ok | :over, non_neg_integer(), non_neg_integer() | nil}
+  def ceiling(dir) do
+    count = line_count(dir)
+
+    case Map.fetch(ceilings(dir), "lines") do
+      {:ok, ceiling} when count <= ceiling -> {:ok, count, ceiling}
+      {:ok, ceiling} -> {:over, count, ceiling}
+      :error -> {:over, count, nil}
+    end
+  end
+
+  @doc "The counts `test.ceiling` holds for a package: `lines` and `sync`."
+  def counts(dir), do: %{"lines" => line_count(dir), "sync" => sync_count(dir)}
+
+  @doc "The test source lines under `dir/test`."
+  def line_count(dir) do
+    dir |> sources() |> Enum.map(&line_total(dir, &1)) |> Enum.sum()
+  end
+
+  @doc "The test files under `dir/test` that `use` a case with `async: false`."
+  def sync_count(dir) do
+    Enum.count(sources(dir), fn file ->
+      Enum.any?(lines(dir, file), &Regex.match?(@sync_use, &1))
+    end)
+  end
+
+  @doc """
+  Each count of `counts` over its row in `dir/test.ceiling`, as findings
+  naming the tree, the count and the ceiling. A missing row is a finding.
+  """
+  def over(dir, counts) do
+    ceilings = ceilings(dir)
+
+    for {key, count} <- Enum.sort(counts),
+        ceiling = Map.get(ceilings, key),
+        ceiling == nil or count > ceiling,
+        do: %{
+          file: nil,
+          line: nil,
+          detail:
+            "#{Path.basename(dir)}: #{key} #{count} > #{ceiling || "no row"} in #{Path.join(Path.basename(dir), "test.ceiling")}"
+        }
+  end
+
+  @doc "Every finding for the package at `dir`: each check and its ceiling."
+  def report(dir) do
+    checks = for check <- @checks, finding <- findings(dir, check), do: {check, finding}
+    checks ++ for finding <- over(dir, counts(dir)), do: {:ceiling, finding}
+  end
+
+  # -- the repeat check ------------------------------------------------------
+
+  @doc """
+  Runs `mix test` in `dir` `runs` times, each with its own random seed, and
+  returns each test that failed in some runs and passed in others, with one
+  seed that failed it. A run that ran no test is not compared.
+  """
+  @spec repeat(Path.t(), pos_integer(), keyword()) :: [%{test: String.t(), seed: integer()}]
+  def repeat(dir, runs, opts \\ []) do
+    files = Keyword.get(opts, :files, [])
+    seeds = Enum.take(Stream.uniq(Stream.repeatedly(fn -> :rand.uniform(999_999) end)), runs)
+
+    results =
+      for seed <- seeds,
+          {:ok, failed} <- [run_once(dir, seed, files)],
+          do: {seed, failed}
+
+    all_failed = results |> Enum.flat_map(&elem(&1, 1)) |> Enum.uniq()
+
+    for test <- Enum.sort(all_failed),
+        failing = for({seed, failed} <- results, test in failed, do: seed),
+        length(failing) < length(results),
+        do: %{test: test, seed: hd(failing)}
+  end
+
+  defp run_once(dir, seed, files) do
+    {out, _status} =
+      System.cmd("mix", ["test", "--seed", to_string(seed) | files],
+        cd: dir,
+        env: [{"MIX_ENV", "test"}],
+        stderr_to_stdout: true
+      )
+
+    if Regex.match?(~r/\d+ (tests?|propert(y|ies)|doctests?)\b|Result: (\d+\/)?\d+ passed/, out) do
+      {:ok, for([_, name] <- Regex.scan(~r/^\s+\d+\) (test .+ \(.+\))$/m, out), do: name)}
+    else
+      :error
+    end
+  end
+
+  # -- the overlap scan --------------------------------------------------------
+
+  @doc """
+  Every test under `dir/test` with its keys, read from the source: its
+  `subject` tag, else its `scenario` tag, merged module < describe < test as
+  ExUnit merges them. A test generated by a comprehension counts once; a key
+  that is not a literal is held by that test alone.
+  """
+  @spec tests(Path.t()) :: [
+          %{file: String.t(), line: integer(), name: String.t(), keys: [String.t()] | nil}
+        ]
+  def tests(dir) do
+    for file <- sources(dir),
+        String.ends_with?(file, "_test.exs"),
+        test <- file_tests(File.read!(Path.join(dir, file)), file),
+        do: test
+  end
+
+  @doc "Every key held by two tests or more, with those tests."
+  def duplicates(tests) do
+    tests
+    |> Enum.flat_map(fn test -> for key <- test.keys || [], is_binary(key), do: {key, test} end)
+    |> Enum.group_by(&elem(&1, 0), &elem(&1, 1))
+    |> Enum.filter(fn {_key, held} -> length(held) > 1 end)
+    |> Enum.sort()
+  end
+
+  @doc "The tests with no key."
+  def unkeyed(tests), do: Enum.filter(tests, &(&1.keys == nil))
+
+  defp overlap_baseline(dir) do
+    case File.read(Path.join(dir, "overlap.baseline")) do
+      {:ok, text} ->
+        text |> String.split("\n", trim: true) |> Enum.map(&String.trim/1) |> MapSet.new()
+
+      {:error, _} ->
+        MapSet.new()
+    end
+  end
+
+  defp file_tests(source, file) do
+    case Code.string_to_quoted(source, columns: false, file: file) do
+      {:ok, ast} -> walk(ast, new_scope(file), [])
+      {:error, _} -> []
+    end
+    |> Enum.reverse()
+  end
+
+  defp new_scope(file),
+    do: %{file: file, module: %{}, describe: %{}, pending: %{}, attrs: %{}}
+
+  defp walk({:__block__, _, exprs}, scope, acc), do: walk_all(exprs, scope, acc) |> elem(1)
+  defp walk(expr, scope, acc), do: walk_all([expr], scope, acc) |> elem(1)
+
+  defp walk_all(exprs, scope, acc) do
+    Enum.reduce(exprs, {scope, acc}, fn expr, {scope, acc} -> step(expr, scope, acc) end)
+  end
+
+  defp step({:defmodule, _, [_name, [do: body]]}, scope, acc),
+    do: {scope, walk(body, new_scope(scope.file), acc)}
+
+  defp step({:@, _, [{:moduletag, _, [tags]}]}, scope, acc),
+    do: {%{scope | module: merge_tags(scope.module, tags, scope)}, acc}
+
+  defp step({:@, _, [{:describetag, _, [tags]}]}, scope, acc),
+    do: {%{scope | describe: merge_tags(scope.describe, tags, scope)}, acc}
+
+  defp step({:@, _, [{:tag, _, [tags]}]}, scope, acc),
+    do: {%{scope | pending: merge_tags(scope.pending, tags, scope)}, acc}
+
+  defp step({:@, _, [{name, _, [value]}]}, scope, acc) when is_atom(name),
+    do: {%{scope | attrs: Map.put(scope.attrs, name, value)}, acc}
+
+  defp step({:describe, _, [_name, [do: body]]}, scope, acc) do
+    inner = %{scope | describe: %{}, pending: %{}}
+    {_, acc} = walk_all(block(body), inner, acc)
+    {%{scope | pending: %{}}, acc}
+  end
+
+  defp step({kind, meta, [name | _]}, scope, acc) when kind in [:test, :property] do
+    tags = scope.module |> Map.merge(scope.describe) |> Map.merge(scope.pending)
+
+    test = %{
+      file: scope.file,
+      line: meta[:line],
+      name: name_text(name),
+      keys: keys(tags)
+    }
+
+    {%{scope | pending: %{}}, [test | acc]}
+  end
+
+  defp step({:for, _, args}, scope, acc) when is_list(args) do
+    case List.last(args) do
+      [{:do, body} | _] -> {scope, walk_all(block(body), scope, acc) |> elem(1)}
+      _ -> {scope, acc}
+    end
+  end
+
+  defp step({form, _, [_cond, clauses]}, scope, acc)
+       when form in [:if, :unless] and is_list(clauses) do
+    acc =
+      Enum.reduce(Keyword.values(clauses), acc, fn body, acc ->
+        walk_all(block(body), scope, acc) |> elem(1)
+      end)
+
+    {scope, acc}
+  end
+
+  defp step({:__block__, _, exprs}, scope, acc), do: walk_all(exprs, scope, acc)
+  defp step(_expr, scope, acc), do: {scope, acc}
+
+  defp block({:__block__, _, exprs}), do: exprs
+  defp block(expr), do: [expr]
+
+  defp merge_tags(tags, value, scope) when is_list(value) do
+    Enum.reduce(value, tags, fn
+      {key, v}, acc when is_atom(key) -> Map.put(acc, key, resolve(v, scope))
+      key, acc when is_atom(key) -> Map.put(acc, key, true)
+      _, acc -> acc
+    end)
+  end
+
+  defp merge_tags(tags, key, _scope) when is_atom(key), do: Map.put(tags, key, true)
+  defp merge_tags(tags, _other, _scope), do: tags
+
+  defp resolve({:@, _, [{name, _, nil}]}, scope) when is_atom(name),
+    do: Map.get(scope.attrs, name, :dynamic)
+
+  defp resolve(value, _scope) when is_binary(value), do: value
+  defp resolve(value, scope) when is_list(value), do: Enum.map(value, &resolve(&1, scope))
+  defp resolve(value, _scope) when is_atom(value) or is_number(value), do: value
+  defp resolve(_value, _scope), do: :dynamic
+
+  defp keys(tags) do
+    case tags[:subject] || tags[:scenario] do
+      nil -> nil
+      false -> nil
+      [] -> nil
+      value -> value |> List.wrap() |> Enum.map(&key_text/1)
+    end
+  end
+
+  defp key_text(key) when is_binary(key), do: key
+  defp key_text(_key), do: make_ref()
+
+  defp name_text(name) when is_binary(name), do: name
+  defp name_text(name), do: Macro.to_string(name)
+
+  # -- the line scans --------------------------------------------------------
+
+  defp line_scan(dir, files, match) do
+    for file <- files,
+        {line, n} <- Enum.with_index(lines(dir, file), 1),
+        detail = match.(line),
+        detail != nil,
+        do: %{file: file, line: n, detail: detail}
+  end
+
+  defp app_ref(line) do
+    case Regex.run(@app_ref, line) do
+      [hit | _] -> "names the app: #{hit}"
+      nil -> nil
+    end
+  end
+
+  defp sleep(line) do
+    case Regex.run(@sleep, line) do
+      [hit | _] -> "sleeps: #{hit}"
+      nil -> nil
+    end
+  end
+
+  defp unexplained_sync(lines) do
+    lines
+    |> Enum.with_index(1)
+    |> Enum.filter(fn {line, _} -> Regex.match?(@sync_use, line) end)
+    |> Enum.reject(fn {_line, n} ->
+      above = lines |> Enum.take(n - 1) |> Enum.reverse() |> Enum.find(&(String.trim(&1) != ""))
+      above != nil and Regex.match?(@sync_reason, above)
+    end)
+    |> Enum.map(fn {line, n} -> {String.trim(line), n} end)
+  end
+
+  defp private(line) do
+    cond do
+      hit = Regex.run(~r{/(Users|home)/[^\s"'/]+}, line) ->
+        "a local path: #{hd(hit)}"
+
+      String.contains?(line, ".claude/worktrees") ->
+        "a local path: .claude/worktrees"
+
+      email = private_email(line) ->
+        "a personal e-mail address: #{email}"
+
+      host = private_host(line) ->
+        "a private host: #{host}"
+
+      Enum.any?(@credentials, &Regex.match?(&1, line)) ->
+        "a credential"
+
+      true ->
+        nil
+    end
+  end
+
+  defp private_email(line) do
+    ~r/[A-Za-z0-9._%+\-}]+@((?:[A-Za-z0-9\-]+\.)+[A-Za-z]{2,})\b/
+    |> Regex.scan(line)
+    |> Enum.find_value(fn [email, domain] -> if reserved?(domain), do: nil, else: email end)
+  end
+
+  defp private_host(line) do
+    ~r{\b[a-z][a-z0-9+.\-]*://(?:[^@/\s"'#]+@)?([A-Za-z0-9.\-]+)}
+    |> Regex.scan(line)
+    |> Enum.find_value(fn [_, host] -> if reserved?(host), do: nil, else: host end)
+  end
+
+  defp reserved?(host) do
+    host = String.downcase(String.trim_trailing(host, "."))
+    tld = host |> String.split(".") |> List.last()
+
+    tld in @reserved_tlds or host in @example_domains or
+      Enum.any?(@example_domains, &String.ends_with?(host, "." <> &1)) or
+      Enum.any?(@documentation_nets, &String.starts_with?(host, &1)) or
+      not String.contains?(host, ".")
+  end
+
+  defp vocabulary_ceiling(dir) do
+    root = Path.expand("../..", __DIR__)
+    path = Path.join(root, Ops.FrameworkVocabulary.baseline_path())
+    rel = Path.relative_to(Path.join(Path.expand(dir), "test"), root)
+
+    with {:ok, text} <- File.read(path),
+         {:ok, ceiling} <- Map.fetch(Ops.FrameworkVocabulary.read_paths(text), rel) do
+      ceiling
+    else
+      _ -> 0
+    end
+  end
+
+  # -- files -----------------------------------------------------------------
+
+  defp sources(dir), do: dir |> files() |> Enum.filter(&(Path.extname(&1) in @source_exts))
+
+  defp text_files(dir) do
+    Enum.filter(files(dir), fn file -> String.valid?(File.read!(Path.join(dir, file))) end)
+  end
+
+  defp files(dir) do
+    dir
+    |> Path.join("test/**/*")
+    |> Path.wildcard(match_dot: true)
+    |> Enum.filter(&File.regular?/1)
+    |> Enum.map(&Path.relative_to(&1, dir))
+    |> Enum.sort()
+  end
+
+  defp line_total(dir, file) do
+    case lines(dir, file) do
+      [] -> 0
+      lines -> if List.last(lines) == "", do: length(lines) - 1, else: length(lines)
+    end
+  end
+
+  defp lines(dir, file), do: dir |> Path.join(file) |> File.read!() |> String.split("\n")
+end
