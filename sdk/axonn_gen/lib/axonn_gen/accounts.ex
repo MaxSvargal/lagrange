@@ -238,9 +238,12 @@ defmodule AxonnGen.Accounts do
               module = Regex.escape("#{otp}.Content.#{entity["name"]}")
 
               Regex.replace(
-                ~r/\n_\w+_seeds =\n  case Ash\.read!\(#{module}\) do\n.*?\n  end\n/s,
+                ~r/\n(_?)(\w+_seeds) =\n  case Ash\.read!\(#{module}\) do\n.*?\n  end\n/s,
                 source,
-                "\n"
+                fn
+                  _block, "_", _name -> "\n"
+                  _block, "", name -> "\n#{name} = []\n"
+                end
               )
           end
 

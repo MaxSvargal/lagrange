@@ -1,0 +1,223 @@
+{
+  "id": "crm",
+  "name": "CRM",
+  "summary": "Companies, their contacts and the deals with them: each deal moves through stages on a board, keeps notes and is assigned to a member of the team.",
+  "words": [
+    "crm",
+    "sales",
+    "pipeline",
+    "deals",
+    "leads",
+    "clients",
+    "customers",
+    "agency"
+  ],
+  "plan": {
+    "render": "live",
+    "items": [
+      "accounts",
+      "organizations"
+    ],
+    "entities": [
+      {
+        "name": "Company",
+        "scope": "organization",
+        "record_page": true,
+        "list": {
+          "search": true,
+          "sort": [
+            "name"
+          ],
+          "per_page": 20
+        },
+        "fields": [
+          {
+            "name": "name",
+            "type": "string",
+            "required": true
+          },
+          {
+            "name": "website",
+            "type": "string"
+          },
+          {
+            "name": "industry",
+            "type": "string"
+          }
+        ],
+        "relations": [
+          {
+            "kind": "has_many",
+            "target": "Contact",
+            "name": "contacts"
+          },
+          {
+            "kind": "has_many",
+            "target": "Deal",
+            "name": "deals"
+          }
+        ]
+      },
+      {
+        "name": "Contact",
+        "scope": "organization",
+        "record_page": true,
+        "list": {
+          "search": true,
+          "sort": [
+            "name"
+          ],
+          "per_page": 20
+        },
+        "fields": [
+          {
+            "name": "name",
+            "type": "string",
+            "required": true
+          },
+          {
+            "name": "email",
+            "type": "string"
+          },
+          {
+            "name": "phone",
+            "type": "string"
+          }
+        ],
+        "relations": [
+          {
+            "kind": "belongs_to",
+            "target": "Company",
+            "name": "company"
+          }
+        ]
+      },
+      {
+        "name": "Deal",
+        "scope": "organization",
+        "traits": [
+          {
+            "name": "stages",
+            "field": "stage",
+            "closed": [
+              "won",
+              "lost"
+            ]
+          },
+          "notes",
+          "assignee"
+        ],
+        "list": {
+          "search": true,
+          "sort": [
+            "title",
+            "amount"
+          ],
+          "per_page": 20
+        },
+        "fields": [
+          {
+            "name": "title",
+            "type": "string",
+            "required": true
+          },
+          {
+            "name": "amount",
+            "type": "decimal"
+          },
+          {
+            "name": "stage",
+            "type": "choice",
+            "values": [
+              "lead",
+              "qualified",
+              "proposal",
+              "won",
+              "lost"
+            ]
+          }
+        ],
+        "relations": [
+          {
+            "kind": "belongs_to",
+            "target": "Company",
+            "name": "company"
+          }
+        ]
+      }
+    ],
+    "pages": [
+      {
+        "path": "/"
+      }
+    ],
+    "operations": [
+      {
+        "slug": "create_company",
+        "entity": "Company",
+        "kind": "create",
+        "inputs": [
+          "name",
+          "website",
+          "industry"
+        ],
+        "page": "/"
+      },
+      {
+        "slug": "update_company",
+        "entity": "Company",
+        "kind": "update",
+        "inputs": [
+          "name",
+          "website",
+          "industry"
+        ],
+        "page": "/companies/:id"
+      },
+      {
+        "slug": "create_contact",
+        "entity": "Contact",
+        "kind": "create",
+        "inputs": [
+          "name",
+          "email",
+          "phone",
+          "company"
+        ],
+        "page": "/"
+      },
+      {
+        "slug": "update_contact",
+        "entity": "Contact",
+        "kind": "update",
+        "inputs": [
+          "name",
+          "email",
+          "phone"
+        ],
+        "page": "/contacts/:id"
+      },
+      {
+        "slug": "create_deal",
+        "entity": "Deal",
+        "kind": "create",
+        "inputs": [
+          "title",
+          "amount",
+          "company"
+        ],
+        "page": "/"
+      },
+      {
+        "slug": "update_deal",
+        "entity": "Deal",
+        "kind": "update",
+        "inputs": [
+          "title",
+          "amount"
+        ],
+        "page": "/deals/:id"
+      }
+    ]
+  }
+}

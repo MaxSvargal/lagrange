@@ -185,5 +185,16 @@ defmodule AxonnGen.RecordPagesTest do
       assert live =~ "CrmWeb.Who.from_session(session)"
       assert live =~ "raise CrmWeb.Records.NotFound"
     end
+
+    test "the layout links each board and assigned view, once however often it is built" do
+      plan = AxonnGen.Traits.expand(AxonnGen.Recipes.plan("crm"))
+      linked = RecordPages.linked("{@inner_content}\n", plan)
+
+      assert linked =~ ~s(<a href="/deals/board">Deals board</a>)
+      assert linked =~ ~s(<a href="/deals/assigned">Deals assigned to me</a>)
+      assert linked =~ ~r/<\/nav>\n\{@inner_content\}/
+      assert RecordPages.linked(linked, plan) == linked
+      assert RecordPages.linked("{@inner_content}\n", plan("plain")) == "{@inner_content}\n"
+    end
   end
 end

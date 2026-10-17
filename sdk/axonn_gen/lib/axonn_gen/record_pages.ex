@@ -78,6 +78,37 @@ defmodule AxonnGen.RecordPages do
     end
   end
 
+  @doc """
+  `layout` with a link to each view of the plan's rows, a board or the rows
+  assigned to the reader, above its content, so a view is reached before any
+  row is: one `nav[data-generated=views]`, replaced on each build.
+  """
+  def linked(layout, plan) do
+    layout = Regex.replace(~r/<nav data-generated="views".*?<\/nav>\n/s, layout, "")
+
+    case views(plan) do
+      [] ->
+        layout
+
+      views ->
+        links =
+          Enum.map_join(views, fn {entity, view} ->
+            rows = path(entity) |> String.trim_leading("/") |> String.replace("_", " ")
+            text = if view == "board", do: "board", else: "assigned to me"
+
+            ~s(  <a href="#{path(entity)}/#{view}">#{String.capitalize(rows)} #{text}</a>\n)
+          end)
+
+        String.replace(
+          layout,
+          "{@inner_content}",
+          ~s(<nav data-generated="views" style="display:flex;flex-wrap:wrap;gap:1rem;padding:.5rem 1rem;font-size:.875rem">\n) <>
+            links <> "</nav>\n{@inner_content}",
+          global: false
+        )
+    end
+  end
+
   defp routes(plan) do
     views =
       for {entity, view} <- views(plan) do

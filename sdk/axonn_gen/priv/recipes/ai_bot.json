@@ -1,0 +1,76 @@
+{
+  "id": "ai_bot",
+  "name": "AI bot",
+  "summary": "A chat that works with the site's records: it answers from them and proposes changes, here to requests, that the person confirms in the chat.",
+  "words": [
+    "ai bot",
+    "ai agent",
+    "assistant that books",
+    "bot",
+    "automate",
+    "concierge"
+  ],
+  "plan": {
+    "render": "live",
+    "items": [
+      "owner_area",
+      "chat",
+      "assistant"
+    ],
+    "entities": [
+      {
+        "name": "Request",
+        "scope": "visitor",
+        "record_page": true,
+        "fields": [
+          {
+            "name": "title",
+            "type": "string",
+            "required": true
+          },
+          {
+            "name": "details",
+            "type": "text"
+          },
+          {
+            "name": "status",
+            "type": "choice",
+            "values": [
+              "new",
+              "in_progress",
+              "done"
+            ]
+          }
+        ]
+      }
+    ],
+    "pages": [
+      {
+        "path": "/"
+      }
+    ],
+    "operations": [
+      {
+        "slug": "create_request",
+        "entity": "Request",
+        "kind": "create",
+        "inputs": [
+          "title",
+          "details"
+        ],
+        "page": "/"
+      },
+      {
+        "slug": "update_request",
+        "entity": "Request",
+        "kind": "update",
+        "inputs": [
+          "title",
+          "details",
+          "status"
+        ],
+        "page": "/requests/:id"
+      }
+    ]
+  }
+}
