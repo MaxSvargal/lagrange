@@ -64,6 +64,8 @@ out. The instruction won.
 
 MEASURED 2026-10-16, by requiring every `*_test.exs` under `apps/*/test` and `sdk/axonn_gen/test` without running it: 2114 test modules, 12073 tests. 10951 tests carry no `subject` or `scenario` tag (unkeyed, counted only). 217 keys are held by more than one test; 208 of them by several tests of one module (a `@moduletag scenario:` or one scenario split across tests), 9 across modules (contract graders and promoted tests asserting the same scenario). The 217 keys are `apps/axonn/overlap.baseline`; the examples formatter fails `prepush` only on a duplicate key outside it, and a key leaves the file when its tests are merged or re-keyed.
 
+MEASURED 2026-10-17, after the cross-module keys were resolved: 0 keys are held by two test modules. Of the 8 the day before, 4 kept one test each and left the baseline (`studio/FR-206/S1`, `S3`, `studio/FR-216/S2`, `design/FR-412/S1`); 4 now sit in one module as several cases and stay in it (`accounts/FR-009/S4`, `design/021-FR-040/S3`, `studio/FR-206/S2`, `studio/briefing-options/S2`). The baseline holds 213 keys, every one a scenario split across one module's cases.
+
 ### Routing's suite before its companions ("Examples and contracts")
 
 | When | Files | Lines | Tests |
