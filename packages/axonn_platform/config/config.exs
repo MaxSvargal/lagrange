@@ -59,6 +59,7 @@ if config_env() == :test do
     ]
 
   config :axonn_resource, Axonn.Verification, mode: :assert
+  config :axonn_resource, test_isolation: Axonn.Platform.TestSupport.Isolation
 
   config :axonn, Axonn.Tenancy.Lifecycle,
     participants: [
