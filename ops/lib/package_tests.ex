@@ -21,7 +21,7 @@ defmodule Ops.PackageTests do
   @checks [:app_refs, :vocabulary, :overlap, :sleep, :sync, :private]
   @source_exts ~w(.ex .exs)
   @app_ref ~r/\b(AxonnWeb|AxonnAdminWeb|Axonn\.DataCase|Axonn\.TestSupport|Axonn\.ConnCase)\b|(?<![\w])\.env(?![\w(])/
-  @sleep ~r/\b(Process\.sleep|:timer\.sleep)\b/
+  @sleep ~r/(?:\bProcess\.sleep|:timer\.sleep)\b/
   @sync_use ~r/^\s*use\s+[\w.]+.*\basync:\s*false/
   @sync_reason ~r/^\s*#\s*Sync:\s*\S/
   @example_domains ~w(example.com example.org example.net)
