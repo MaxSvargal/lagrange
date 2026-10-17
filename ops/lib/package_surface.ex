@@ -623,33 +623,37 @@ defmodule Ops.PackageSurface do
     parsed = files |> Map.values() |> List.flatten() |> Enum.uniq() |> by_file()
 
     results =
-      for package <- packages do
-        uses = merge_uses(files[package], parsed)
-
-        if "--write" in argv do
-          {baseline, ceiling} = render(package, uses)
-          File.write!(Path.join(package, @baseline), baseline)
-          File.write!(Path.join(package, @ceiling), ceiling)
-
-          Mix.shell().info(
-            "package_surface: wrote #{relative(package, @root)}/#{@baseline} and #{@ceiling}"
-          )
-
-          :ok
-        else
-          try do
-            check_with(package, uses)
-            Mix.shell().info("package_surface: #{relative(package, @root)} within its baseline")
-            :ok
-          rescue
-            error in Mix.Error -> {:error, Exception.message(error)}
-          end
-        end
-      end
+      packages
+      |> Task.async_stream(&run_package(&1, merge_uses(files[&1], parsed), argv),
+        timeout: :infinity
+      )
+      |> Enum.map(fn {:ok, result} -> result end)
 
     case for({:error, message} <- results, do: message) do
       [] -> :ok
       messages -> Mix.raise(Enum.join(messages, "\n"))
+    end
+  end
+
+  defp run_package(package, uses, argv) do
+    if "--write" in argv do
+      {baseline, ceiling} = render(package, uses)
+      File.write!(Path.join(package, @baseline), baseline)
+      File.write!(Path.join(package, @ceiling), ceiling)
+
+      Mix.shell().info(
+        "package_surface: wrote #{relative(package, @root)}/#{@baseline} and #{@ceiling}"
+      )
+
+      :ok
+    else
+      try do
+        check_with(package, uses)
+        Mix.shell().info("package_surface: #{relative(package, @root)} within its baseline")
+        :ok
+      rescue
+        error in Mix.Error -> {:error, Exception.message(error)}
+      end
     end
   end
 
@@ -659,9 +663,22 @@ defmodule Ops.PackageSurface do
     do: package_root |> Path.join("lib/**/*.ex") |> Path.wildcard() |> Enum.sort()
 
   defp parse(path) do
-    case path |> File.read!() |> Code.string_to_quoted(columns: false) do
-      {:ok, ast} -> ast
-      {:error, _} -> nil
+    text = File.read!(path)
+    key = {__MODULE__, path, :erlang.phash2(text)}
+
+    case Process.get(key) do
+      nil ->
+        ast =
+          case Code.string_to_quoted(text, columns: false) do
+            {:ok, ast} -> ast
+            {:error, _} -> nil
+          end
+
+        Process.put(key, ast)
+        ast
+
+      ast ->
+        ast
     end
   end
 

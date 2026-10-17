@@ -130,6 +130,8 @@ defmodule Axonn.Umbrella.MixProject do
       "gates.check": [&gates_check/1],
       # Each rule in CLAUDE.md and docs/agents cites its check or counts as unenforced.
       "docs.rules": [&docs_rules/1],
+      # Each package's surface against its baseline (`platform/FR-040`); `--write` rewrites it.
+      package_surface: [&package_surface/1],
       # Runs precommit, then the mechanical fix of each failed step; never raises a ceiling.
       fix: [&gates_fix/1],
       # Every suite in lanes at once, the first three in partitions: apps/axonn less
@@ -667,6 +669,13 @@ defmodule Axonn.Umbrella.MixProject do
   defp docs_rules(args) do
     if !Code.ensure_loaded?(Ops.DocRules), do: Code.require_file("ops/lib/doc_rules.ex", __DIR__)
     apply(Ops.DocRules, :main, [args])
+  end
+
+  defp package_surface(args) do
+    if !Code.ensure_loaded?(Ops.PackageSurface),
+      do: Code.require_file("ops/lib/package_surface.ex", __DIR__)
+
+    apply(Ops.PackageSurface, :main, [args])
   end
 
   defp load_gates do

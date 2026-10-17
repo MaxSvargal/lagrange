@@ -13,6 +13,8 @@ defmodule Ops.Bookkeeping do
   |---|---|---|
   | `studio-surface.ceiling` | `:surface` | the path |
   | `bytes.ceiling` | `:bytes` | the path |
+  | `options.ceiling` | `:bytes` | `options` |
+  | `packages/*/surface.baseline` | `:package_surface` | the row; an `env` row, `env <file>` |
   | `prose.ceiling` | `:prose` | `kind\\|key`, a `block` row whole |
   | any other `*.ceiling` | `:scalar` | the file |
   | `ops/baselines/*.tsv` | `:baseline` | the columns before the count |
@@ -28,7 +30,7 @@ defmodule Ops.Bookkeeping do
   @integer ~r/\A-?\d+\z/
   @commit_mark "\x1dcommit "
 
-  @type kind :: :surface | :bytes | :prose | :scalar | :baseline | :register
+  @type kind :: :surface | :bytes | :prose | :scalar | :baseline | :register | :package_surface
   @type row :: %{
           key: String.t(),
           values: [String.t()],
@@ -45,7 +47,7 @@ defmodule Ops.Bookkeeping do
   @type raise :: {String.t(), String.t(), String.t() | nil, String.t()}
 
   @doc "The pathspecs that select every ceiling and baseline."
-  def pathspecs, do: ["*.ceiling", "ops/baselines/*.tsv"]
+  def pathspecs, do: ["*.ceiling", "ops/baselines/*.tsv", "packages/*/surface.baseline"]
 
   @doc "The kind of bookkeeping file `path` is, or `nil` when it is none."
   @spec kind(String.t()) :: kind() | nil
@@ -54,7 +56,8 @@ defmodule Ops.Bookkeeping do
       path in @registers -> :register
       Path.basename(path) == "studio-surface.ceiling" -> :surface
       Path.basename(path) == "prose.ceiling" -> :prose
-      Path.basename(path) == "bytes.ceiling" -> :bytes
+      Path.basename(path) in ["bytes.ceiling", "options.ceiling"] -> :bytes
+      Regex.match?(~r{(?:\A|/)packages/[^/]+/surface\.baseline\z}, path) -> :package_surface
       Path.extname(path) == ".ceiling" -> :scalar
       Regex.match?(~r{(?:\A|/)ops/baselines/[^/]+\.tsv\z}, path) -> :baseline
       true -> nil
@@ -122,6 +125,15 @@ defmodule Ops.Bookkeeping do
   end
 
   defp key_values(:scalar, body), do: {"", [body]}
+
+  defp key_values(:package_surface, "env " <> _ = body) do
+    case String.split(body) do
+      ["env", file, count] -> {"env " <> file, [count]}
+      _ -> {body, []}
+    end
+  end
+
+  defp key_values(:package_surface, body), do: {body, []}
   defp key_values(:register, body), do: {body, []}
 
   defp key_values(:baseline, body) do
