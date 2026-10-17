@@ -27,5 +27,6 @@ if config_env() in [:dev, :test] do
 end
 
 if config_env() == :test do
-  config :axonn, Axonn.Storage.Filesystem, root: Path.expand("../tmp/test-tenant-storage", __DIR__)
+  config :axonn, Axonn.Storage.Filesystem,
+    root: Path.expand("../tmp/test-tenant-storage", __DIR__)
 end
