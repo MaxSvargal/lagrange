@@ -3,14 +3,14 @@ defmodule Axonn.Engine.Observer do
   What the admin's map of the agent system shows from the product
   (`agents/FR-278`, `admin-console/FR-027`), declared as its pipeline's
   `observe module` (`agents/FR-392`). Every callback is optional: a product
-  without lanes shows none.
+  with no named methods shows none.
   """
 
-  @doc "The worker whose queue the lanes run on."
-  @callback lane_worker() :: module()
+  @doc "The worker whose queue the product's method stages run on."
+  @callback method_worker() :: module()
 
-  @doc "Each lane skill, as `%{name:, label:, version:}`."
-  @callback lane_skills() :: [map()]
+  @doc "Each named method, as `%{name:, label:, version:}`."
+  @callback methods() :: [map()]
 
   @doc """
   The registries holding the product's live processes, each with the kind
@@ -22,5 +22,5 @@ defmodule Axonn.Engine.Observer do
   @callback live_states(kind :: atom(), keys :: [String.t()]) ::
               %{String.t() => {atom() | nil, DateTime.t() | nil, boolean()}}
 
-  @optional_callbacks lane_worker: 0, lane_skills: 0, live_registries: 0, live_states: 2
+  @optional_callbacks method_worker: 0, methods: 0, live_registries: 0, live_states: 2
 end

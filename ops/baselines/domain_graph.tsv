@@ -84,7 +84,6 @@ ModelAccess	Storage	1
 ModelAccess	Tenancy	3
 ModelAccess	Tracing	2
 Observability	Effects	1
-Observability	Engine	10
 Observability	Mailer	2
 Observability	Operators	1
 Operators	Accounts	14

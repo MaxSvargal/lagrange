@@ -12,7 +12,7 @@ what the product needs.
 | `lifecycle invariants` | `Axonn.Engine.Invariant` | rules across records, with safe repairs |
 | `prompt module` | `Axonn.Engine.PromptSource` | the inputs each role declares, size measures, named methods, answer fields, what the person said, links |
 | `profile module` | `Axonn.Engine.ProfileSource` | turn bounds, tools, the effort of a subject a role declares |
-| `observe module` | `Axonn.Engine.Observer` | lane workers and skills, live registries for the admin map |
+| `observe module` | `Axonn.Engine.Observer` | the method worker and named methods, live registries for the admin map |
 
 ## Rules
 
