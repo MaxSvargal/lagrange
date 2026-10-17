@@ -8,7 +8,8 @@ defmodule AxonnGen.Plan do
   application sells, each granting operations and limits (`design/FR-339`).
   A page's `render`, `plain` or `live`, overrides the plan's for that page
   alone (`design/FR-369`). An entity marked `record_page` gets a page per
-  record (`design/FR-370`).
+  record (`design/FR-370`); its `list` is searched, sorted and paged
+  (`design/FR-371`).
   """
 
   @path ".axonn/plan.json"
@@ -205,6 +206,34 @@ defmodule AxonnGen.Plan do
   def views(entity) do
     for view <- entity["views"] || [], usable = usable_view(entity, view), do: usable
   end
+
+  @doc """
+  How an entity's list is searched, sorted and paged (`design/FR-371`), from
+  its `list` entry: `search` and `sort` are `true` or field names, `per_page`
+  a row count. Search reads `string` and `text` fields; sort any field. `nil`
+  when the list does none of them.
+  """
+  def list(%{"list" => %{} = list} = entity) do
+    fields = for %{"name" => name} = field <- entity["fields"] || [], is_binary(name), do: field
+    texts = for %{"type" => type, "name" => name} <- fields, type in ~w(string text), do: name
+
+    shaped = %{
+      search: listed(list["search"], texts),
+      sort: listed(list["sort"], Enum.map(fields, & &1["name"])),
+      per_page: per_page(list["per_page"])
+    }
+
+    if shaped == %{search: [], sort: [], per_page: nil}, do: nil, else: shaped
+  end
+
+  def list(_entity), do: nil
+
+  defp listed(true, names), do: names
+  defp listed(chosen, names) when is_list(chosen), do: Enum.filter(names, &(&1 in chosen))
+  defp listed(_none, _names), do: []
+
+  defp per_page(rows) when is_integer(rows) and rows in 1..500, do: rows
+  defp per_page(_rows), do: nil
 
   @doc "The views of an entity the scaffold cannot build, by `views/1`'s rule."
   def unusable_views(entity),

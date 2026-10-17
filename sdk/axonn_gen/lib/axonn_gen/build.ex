@@ -2,7 +2,7 @@ defmodule AxonnGen.Build do
   @moduledoc """
   The pure builders a plan is rendered through: resources, the operations
   dispatcher, page assigns, one form and one test per operation, record
-  pages, and the test samples (`design/FR-330`).
+  pages, list controls, and the test samples (`design/FR-330`).
   """
 
   alias AxonnApp.Naming
@@ -75,6 +75,7 @@ defmodule AxonnGen.Build do
     |> Map.merge(Map.new(operations, &test(app, names, page_base(plan, base, &1), &1)))
     |> Map.merge(view_tests(app, names, plan.entities))
     |> Map.merge(AxonnGen.RecordPages.files(app, names, plan, operations))
+    |> Map.merge(AxonnGen.Lists.files(app, names, plan))
   end
 
   defp page_base(%{pages: []}, base, _operation), do: base

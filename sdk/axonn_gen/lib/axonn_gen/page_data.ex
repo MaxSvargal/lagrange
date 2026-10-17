@@ -14,13 +14,14 @@ defmodule AxonnGen.PageData do
     written = MapSet.new(operations, & &1["entity"])
     domain = inspect(domain)
     views = views(entities)
+    lists = lists(entities)
 
     {reads, needs} =
       Enum.map_reduce(entities, MapSet.new(), fn entity, needs ->
         table = entity["table"] || AxonnApp.Naming.table(entity["name"])
         {read, need} = scoped_read(domain, table, entity, MapSet.member?(written, entity["name"]))
 
-        {",\n      #{table}: " <> filtered(read, table, views),
+        {",\n      #{table}: " <> listed(filtered(read, table, views), table, views, lists),
          MapSet.union(needs, MapSet.new(need))}
       end)
 
@@ -29,15 +30,15 @@ defmodule AxonnGen.PageData do
     """
     defmodule #{inspect(web)}.PageData do
       @moduledoc "The assigns every page renders from: its records, read for the person or visitor, and no refusal."
-    #{views_attribute(views)}
-      def load(page, #{if reads =~ "who", do: "who", else: "_who"}#{view_param(views)}) do
+    #{views_attribute(views)}#{lists_attribute(lists)}
+      def load(page, #{if reads =~ "who", do: "who", else: "_who"}#{view_param(views, lists)}) do
         %{
           page: page,
           errors: %{},
           values: %{}#{view_assign(views)}#{reads}
-        }
+        }#{listing_call(lists, views)}
       end
-    #{reload(views, "who")}#{if entities == [], do: "", else: scoped_helpers(needs, views) <> records(views)}end
+    #{reload(views, lists, "who")}#{if entities == [], do: "", else: scoped_helpers(needs, views, lists) <> records(views, lists)}end
     """
   end
 
@@ -91,7 +92,19 @@ defmodule AxonnGen.PageData do
   @doc false
   def helper(need), do: Keyword.fetch!(@helpers, need)
 
-  defp scoped_helpers(needs, views) do
+  defp scoped_helpers(needs, _views, lists) when lists != %{} do
+    for {need, source} <- @helpers, MapSet.member?(needs, need), into: "" do
+      if need != :as,
+        do: source,
+        else: """
+
+          defp as(nil, _read, _filter, _list), do: []
+          defp as(scope, read, filter, list), do: records(&read.(&1 ++ scope), filter, list)
+        """
+    end
+  end
+
+  defp scoped_helpers(needs, views, _lists) do
     for {need, source} <- @helpers, MapSet.member?(needs, need), into: "" do
       if views == %{} or need != :as,
         do: source,
@@ -107,6 +120,7 @@ defmodule AxonnGen.PageData do
   def source(web, domain, entities, operations) do
     written = MapSet.new(operations, & &1["entity"])
     views = views(entities)
+    lists = lists(entities)
 
     reads =
       Enum.map_join(entities, "", fn entity ->
@@ -117,7 +131,8 @@ defmodule AxonnGen.PageData do
             do: "#{inspect(domain)}.list_#{table}_for_visitor(visitor_id, query)",
             else: "#{inspect(domain)}.list_#{table}(query)"
 
-        ",\n      #{table}: " <> filtered("records(fn query -> #{call} end)", table, views)
+        ",\n      #{table}: " <>
+          listed(filtered("records(fn query -> #{call} end)", table, views), table, views, lists)
       end)
 
     visitor = if reads =~ "visitor_id,", do: "visitor_id", else: "_visitor_id"
@@ -125,17 +140,20 @@ defmodule AxonnGen.PageData do
     """
     defmodule #{inspect(web)}.PageData do
       @moduledoc "The assigns every page renders from: its records, read for the visitor, and no refusal."
-    #{views_attribute(views)}
-      def load(page, #{visitor}#{view_param(views)}) do
+    #{views_attribute(views)}#{lists_attribute(lists)}
+      def load(page, #{visitor}#{view_param(views, lists)}) do
         %{
           page: page,
           errors: %{},
           values: %{}#{view_assign(views)}#{reads}
-        }
+        }#{listing_call(lists, views)}
       end
-    #{reload(views, "visitor_id")}#{if entities == [], do: "", else: records(views)}end
+    #{reload(views, lists, "visitor_id")}#{if entities == [], do: "", else: records(views, lists)}end
     """
   end
+
+  defp records(views, lists) when lists == %{}, do: records(views)
+  defp records(views, lists), do: AxonnGen.Lists.helpers(views != %{}, lists)
 
   defp records(views) when views == %{} do
     """
@@ -210,8 +228,37 @@ defmodule AxonnGen.PageData do
   defp filtered(read, table, _views),
     do: String.replace_suffix(read, ")", ~s|, filter("#{table}", view))|)
 
+  defp lists(entities) do
+    for entity <- entities, list = Plan.list(entity), into: %{} do
+      {entity["table"] || AxonnApp.Naming.table(entity["name"]), list}
+    end
+  end
+
+  defp listed(read, _table, _views, lists) when lists == %{}, do: read
+
+  defp listed(read, table, views, lists) do
+    filter = if views == %{}, do: "nil", else: ~s|filter("#{table}", view)|
+    list = if Map.has_key?(lists, table), do: ~s|{"#{table}", params}|, else: "nil"
+
+    read
+    |> String.replace_suffix(~s|, filter("#{table}", view))|, ")")
+    |> String.replace_suffix(")", ", #{filter}, #{list})")
+  end
+
+  defp lists_attribute(lists) when lists == %{}, do: ""
+  defp lists_attribute(lists), do: AxonnGen.Lists.attribute(lists)
+
+  defp listing_call(lists, _views) when lists == %{}, do: ""
+
+  defp listing_call(_lists, _views), do: "\n    |> listing(params)"
+
   defp views_attribute(views) when views == %{}, do: ""
   defp views_attribute(views), do: "\n  @views #{inspect(views)}\n"
+
+  defp view_param(views, lists) when lists == %{}, do: view_param(views)
+
+  defp view_param(views, _lists),
+    do: ", #{if views == %{}, do: "_view", else: "view"} \\\\ nil, params \\\\ %{}"
 
   defp view_param(views) when views == %{}, do: ""
   defp view_param(_views), do: ", view \\\\ nil"
@@ -221,6 +268,16 @@ defmodule AxonnGen.PageData do
   defp view_assign(_views),
     do:
       ",\n      view: if(Enum.any?(@views, fn {_table, views} -> Map.has_key?(views, view) end), do: view)"
+
+  defp reload(views, lists, who) when lists == %{}, do: reload(views, who)
+
+  defp reload(_views, _lists, who) do
+    """
+
+      @doc "The page's assigns again, for `view` and the list address in `params`."
+      def reload(assigns, view, params \\\\ %{}), do: load(assigns.page, assigns.#{who}, view, params)
+    """
+  end
 
   defp reload(views, _who) when views == %{}, do: ""
 
