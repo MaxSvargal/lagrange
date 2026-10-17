@@ -7,7 +7,8 @@ defmodule AxonnGen.Plan do
   operation slugs it may run (`design/FR-338`); `plans` are what the
   application sells, each granting operations and limits (`design/FR-339`).
   A page's `render`, `plain` or `live`, overrides the plan's for that page
-  alone (`design/FR-369`).
+  alone (`design/FR-369`). An entity marked `record_page` gets a page per
+  record (`design/FR-370`).
   """
 
   @path ".axonn/plan.json"

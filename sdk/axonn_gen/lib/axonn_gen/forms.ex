@@ -4,7 +4,8 @@ defmodule AxonnGen.Forms do
   the form in `[data-generated="errors"]`, with the visitor's values kept.
   An update or a delete renders one form per row the visitor can see,
   carrying the row's id. A create on a page that lists none of its rows
-  lists them under the form, so what was saved is seen.
+  lists them under the form, so what was saved is seen, each linking to its
+  record page when its entity has one (`design/FR-370`).
   """
 
   def call(web, operation, listed? \\ true)
@@ -79,7 +80,7 @@ defmodule AxonnGen.Forms do
         )
       end)
 
-    fields = Enum.map_join(operation.inputs, " ", &shown(operation, &1))
+    fields = linked(operation, Enum.map_join(operation.inputs, " ", &shown(operation, &1)))
 
     ~s'''
           <form id="__SLUG__" #{submit(base, operation)}>
@@ -196,6 +197,11 @@ defmodule AxonnGen.Forms do
           ~s(        <input #{Map.get(@input_types, type, ~s(type="text"))} id=#{id} name="#{input}" value={#{value}} />\n)
       end
   end
+
+  defp linked(%{record: "/" <> _table = at}, fields),
+    do: ~s(<a href={"#{at}/" <> record.id}>#{fields}</a>)
+
+  defp linked(_operation, fields), do: fields
 
   defp shown(operation, input) do
     case field(operation, input) do

@@ -1,0 +1,495 @@
+defmodule AxonnGen.RecordPages do
+  @moduledoc """
+  A page per record at `/<table>/:id` for each plan entity marked
+  `record_page` (`design/FR-370`): the record read as its list is read, its
+  fields, its update and delete forms, and the rows of every `has_many`
+  relation, each linking to its own page. A record the reader may not read
+  is not found.
+  """
+
+  alias AxonnApp.Naming
+  alias AxonnGen.PageData
+  alias AxonnGen.Plan
+
+  @doc "The plan's entities that have a record page."
+  def entities(plan), do: Enum.filter(plan.entities, &(&1["record_page"] == true))
+
+  @doc "Where `entity`'s record pages live, `/<table>`, or nil when it has none."
+  def path(%{"record_page" => true} = entity),
+    do: "/" <> (entity["table"] || Naming.table(entity["name"]))
+
+  def path(_entity), do: nil
+
+  @doc "The files the record pages of `plan` need, given its built `operations`."
+  def files(app, names, plan, operations) do
+    case entities(plan) do
+      [] ->
+        %{}
+
+      pages ->
+        accounts? = Plan.accounts?(plan)
+        dir = "lib/#{app}_web"
+        web = inspect(names.web)
+
+        %{
+          "#{dir}/records.ex" => records(web, inspect(names.domain), plan, pages, accounts?),
+          "#{dir}/controllers/record_html.ex" => html(web, plan, pages, operations)
+        }
+        |> Map.merge(served(plan.render, dir, web, pages, operations, accounts?))
+        |> Map.new(fn {path, source} -> {path, formatted(source)} end)
+        |> Map.merge(tests(app, names, plan, pages))
+    end
+  end
+
+  defp formatted(source),
+    do: source |> Code.format_string!() |> IO.iodata_to_binary() |> Kernel.<>("\n")
+
+  @doc "`router` with a route for each record page it lacks, in the browser scope."
+  def routed(router, plan) do
+    case Enum.reject(routes(plan), &String.contains?(router, &1)) do
+      [] ->
+        router
+
+      missing ->
+        String.replace(
+          router,
+          "    pipe_through :browser\n",
+          "    pipe_through :browser\n\n" <> Enum.map_join(missing, &("    " <> &1 <> "\n")),
+          global: false
+        )
+    end
+  end
+
+  defp routes(plan) do
+    for entity <- entities(plan) do
+      if plan.render == "live",
+        do: ~s(live "#{path(entity)}/:id", #{live(entity)}),
+        else: ~s(get "#{path(entity)}/:id", RecordController, :#{name(entity)})
+    end
+  end
+
+  defp name(entity), do: Macro.underscore(entity["name"])
+  defp live(entity), do: entity["name"] <> "RecordLive"
+  defp table(entity), do: entity["table"] || Naming.table(entity["name"])
+
+  # --- reading ----------------------------------------------------------------
+
+  defp records(web, domain, plan, pages, accounts?) do
+    written = MapSet.new(plan.operations, & &1["entity"])
+    who = if accounts?, do: "who", else: "visitor_id"
+    read = &read(domain, &1, MapSet.member?(written, &1["name"]), accounts?)
+
+    {loads, needs} =
+      Enum.map_reduce(pages, MapSet.new(), fn entity, needs ->
+        {call, need} = read.(entity)
+
+        {related, related_needs} =
+          Enum.map_reduce(related(plan, entity), MapSet.new(), fn {relation, child, key}, acc ->
+            {child_call, child_need} = read.(child)
+
+            {",\n        #{relation}: " <> filtered(child_call, "#{key}: id"),
+             MapSet.union(acc, MapSet.new(child_need))}
+          end)
+
+        source = load(entity, who, call, Enum.join(related))
+        {source, needs |> MapSet.union(MapSet.new(need)) |> MapSet.union(related_needs)}
+      end)
+
+    helpers =
+      for need <- [:person, :member, :user_id], need in needs, into: "", do: PageData.helper(need)
+
+    """
+    defmodule #{web}.Records do
+      @moduledoc "Each record page's assigns: the record, read as its list is, and the rows that belong to it; nil when it is not the reader's to read."
+
+      defmodule NotFound do
+        defexception message: "not found", plug_status: 404
+      end
+    #{Enum.join(loads)}
+      defp records(read, filter) do
+        case read.(query: [filter: filter, sort: [inserted_at: :asc]]) do
+          {:ok, records} -> records
+          {:error, _error} -> []
+        end
+      rescue
+        _error -> []
+      end
+    #{if :as in needs, do: as(), else: ""}#{helpers}end
+    """
+  end
+
+  defp read(domain, entity, written?, true) do
+    PageData.scoped_read(domain, table(entity), entity, written?)
+  end
+
+  defp read(domain, entity, written?, false) do
+    call =
+      if written?,
+        do: "#{domain}.list_#{table(entity)}_for_visitor(visitor_id, query)",
+        else: "#{domain}.list_#{table(entity)}(query)"
+
+    {"records(fn query -> #{call} end)", []}
+  end
+
+  defp filtered(call, filter), do: String.replace_suffix(call, ")", ", #{filter})")
+
+  defp load(entity, who, call, related) do
+    used = if String.contains?(call <> related, who), do: who, else: "_" <> who
+
+    """
+
+      def #{name(entity)}(id, #{used}) do
+        with {:ok, id} <- Ecto.UUID.cast(id),
+             [record] <- #{filtered(call, "id: id")} do
+          %{
+            page: "#{path(entity)}/" <> id,
+            errors: %{},
+            values: %{},
+            record: record#{related}
+          }
+        else
+          _not_found -> nil
+        end
+      end
+    """
+  end
+
+  defp as do
+    """
+
+      defp as(nil, _read, _filter), do: []
+      defp as(scope, read, filter), do: records(&read.(&1 ++ scope), filter)
+    """
+  end
+
+  defp related(plan, entity) do
+    for %{"kind" => "has_many", "name" => relation, "target" => target} <-
+          entity["relations"] || [],
+        child = Enum.find(plan.entities, &(&1["name"] == target)) do
+      host = entity["name"]
+
+      key =
+        Enum.find_value(child["relations"] || [], Macro.underscore(entity["name"]) <> "_id", fn
+          %{"kind" => "belongs_to", "name" => link, "target" => ^host} ->
+            link <> "_id"
+
+          _other ->
+            nil
+        end)
+
+      {relation, child, key}
+    end
+  end
+
+  # --- showing ----------------------------------------------------------------
+
+  defp html(web, plan, pages, operations) do
+    components = Enum.map_join(pages, "", &component(web, plan, &1, operations))
+
+    """
+    defmodule #{web}.RecordHTML do
+      @moduledoc "The record pages: a record's fields, its forms and the rows that belong to it."
+      use #{web}, :html
+    #{components}
+      defp shown(nil), do: ""
+      defp shown(value), do: to_string(value)
+    end
+    """
+  end
+
+  defp component(web, plan, entity, operations) do
+    fields =
+      Enum.map_join(entity["fields"] || [], "", fn field ->
+        "        <dt>#{AxonnGen.humanize(field["name"])}</dt>\n" <>
+          "        <dd>#{value("@record", field)}</dd>\n"
+      end)
+
+    forms =
+      for operation <- operations,
+          operation.entity == entity["name"],
+          operation.kind in [:update, :delete],
+          not linked?(operation),
+          into: "" do
+        page =
+          if operation.kind == :delete,
+            do: inspect(Naming.page_slug(operation.page)),
+            else: "{@page}"
+
+        "      <#{web}.Forms.#{AxonnGen.camelize(operation.slug)}.form values={@values} " <>
+          "errors={@errors} page=#{page} records={[@record]} />\n"
+      end
+
+    related =
+      Enum.map_join(related(plan, entity), "", fn {relation, child, _key} ->
+        shown = "{row.#{label(child)}}"
+
+        row =
+          case path(child) do
+            nil -> shown
+            at -> ~s(<a href={"#{at}/" <> row.id}>#{shown}</a>)
+          end
+
+        """
+              <section data-generated="related" id="#{relation}">
+                <h2>#{AxonnGen.humanize(relation)}</h2>
+                <ul>
+                  <li :for={row <- @#{relation}}>#{row}</li>
+                </ul>
+              </section>
+        """
+      end)
+
+    ~s'''
+
+      def #{name(entity)}(assigns) do
+        ~H"""
+        <main data-generated="record">
+          <h1>{shown(@record.#{label(entity)})}</h1>
+          <dl>
+    #{fields}      </dl>
+    #{forms}#{related}    </main>
+        """
+      end
+    '''
+  end
+
+  defp value(var, %{"type" => "choice", "values" => [_ | _], "name" => name}),
+    do: "{#{var}.#{name} && Phoenix.Naming.humanize(#{var}.#{name})}"
+
+  defp value(var, %{"name" => name}), do: "{shown(#{var}.#{name})}"
+
+  defp linked?(operation),
+    do:
+      Enum.any?(Map.get(operation, :links, %{}), fn {input, _link} ->
+        input in operation.inputs
+      end)
+
+  @doc "The field a row of `entity` is shown by: its first text field, else its id."
+  def label(entity) do
+    Enum.find_value(entity["fields"] || [], "id", fn field ->
+      if field["type"] in [nil, "string", "text"], do: field["name"]
+    end)
+  end
+
+  # --- serving ----------------------------------------------------------------
+
+  defp served("live", dir, web, pages, operations, accounts?) do
+    Map.new(pages, fn entity ->
+      {"#{dir}/live/#{name(entity)}_record_live.ex",
+       live_view(web, entity, operations, accounts?)}
+    end)
+  end
+
+  defp served(_plain, dir, web, pages, _operations, accounts?) do
+    who = if accounts?, do: "conn.assigns.who", else: "get_session(conn, :visitor_id)"
+
+    actions =
+      Enum.map_join(pages, "", fn entity ->
+        ~s|  def #{name(entity)}(conn, %{"id" => id}), do: show(conn, :#{name(entity)}, Records.#{name(entity)}(id, #{who}))\n|
+      end)
+
+    %{
+      "#{dir}/controllers/record_controller.ex" => """
+      defmodule #{web}.RecordController do
+        use #{web}, :controller
+
+        alias #{web}.Operations
+        alias #{web}.Records
+
+      #{actions}
+        defp show(conn, _page, nil), do: conn |> put_status(:not_found) |> text("Not found")
+
+        defp show(conn, page, assigns) do
+          conn
+          |> merge_assigns(Map.to_list(assigns))
+          |> refill()
+          |> render(page)
+        end
+
+        defp refill(conn) do
+          with %{"operation" => name, "errors" => errors, "values" => values} <-
+                 Phoenix.Flash.get(conn.assigns.flash, :form),
+               {:ok, operation} <- Operations.operation(name) do
+            merge_assigns(conn, errors: %{operation => errors}, values: %{operation => values})
+          else
+            _nothing_refused -> conn
+          end
+        end
+      end
+      """
+    }
+  end
+
+  defp live_view(web, entity, operations, accounts?) do
+    after_delete =
+      for %{kind: :delete, entity: name, slug: slug, page: page} <- operations,
+          name == entity["name"],
+          into: %{},
+          do: {String.to_atom(slug), page}
+
+    {who, assign, actor} =
+      if accounts?,
+        do: {"#{web}.Who.from_session(session)", "who: who", "socket.assigns.who"},
+        else: {~s|session["visitor_id"]|, "visitor_id: who", "socket.assigns.visitor_id"}
+
+    """
+    defmodule #{web}.#{live(entity)} do
+      use #{web}, :live_view
+
+      alias #{web}.Operations
+      alias #{web}.Records
+    #{left_for(after_delete)}
+      @impl true
+      def mount(%{"id" => id}, session, socket) do
+        who = #{who}
+
+        case Records.#{name(entity)}(id, who) do
+          nil -> raise #{web}.Records.NotFound
+          assigns -> {:ok, socket |> assign(#{assign}) |> assign(Map.to_list(assigns))}
+        end
+      end
+
+      @impl true
+      def render(assigns), do: #{web}.RecordHTML.#{name(entity)}(assigns)
+
+      @impl true
+      def handle_event(event, params, socket) do
+        with {:ok, operation} <- Operations.operation(event) do
+          case Operations.submit(operation, params, #{actor}) do
+            :ok ->
+              {:noreply, push_navigate(socket, to: #{if after_delete == %{}, do: "socket.assigns.page", else: "Map.get(@left_for, operation, socket.assigns.page)"})}
+
+            {:refused, messages} ->
+              {:noreply,
+               assign(socket,
+                 errors: %{operation => messages},
+                 values: %{operation => Operations.values(params)}
+               )}
+          end
+        else
+          :error -> {:noreply, socket}
+        end
+      end
+    end
+    """
+  end
+
+  defp left_for(empty) when empty == %{}, do: ""
+  defp left_for(pages), do: "\n  @left_for #{inspect(pages)}\n"
+
+  # --- testing ----------------------------------------------------------------
+
+  defp tests(app, names, plan, pages) do
+    for entity <- pages,
+        source = test_source(app, names, plan, entity),
+        into: %{},
+        do: {"test/#{app}_web/records/#{table(entity)}_test.exs", source}
+  end
+
+  defp test_source(app, names, plan, entity) do
+    children =
+      for {_relation, child, _key} = related <- related(plan, entity),
+          seedable?(child),
+          do: related
+
+    owned? =
+      Plan.scope(entity) == "visitor" and
+        Enum.any?(plan.operations, &(&1["entity"] == entity["name"]))
+
+    if seedable?(entity), do: render_test(app, names, entity, children, owned?)
+  end
+
+  defp seedable?(entity) do
+    label = label(entity)
+
+    Plan.scope(entity) in ~w(visitor public) and
+      Enum.any?(
+        entity["fields"] || [],
+        &(&1["name"] == label and &1["type"] in [nil, "string", "text"])
+      )
+  end
+
+  defp render_test(app, names, entity, children, owned?) do
+    module = Naming.module(app, entity["name"])
+    page = ~s("#{path(entity)}/" <> record.id)
+
+    seeded =
+      Enum.map_join(children, "", fn {_relation, child, key} ->
+        link =
+          case path(child) do
+            nil -> ""
+            at -> "\n      assert html =~ ~s(href=\"#{at}/\#{row.id}\")"
+          end
+
+        """
+
+            for n <- 1..2 do
+              row = seed!(#{Naming.module(app, child["name"])}, %{#{label(child)}: "#{table(child)}-\#{n}-" <> mark, #{key}: record.id})
+              html = html(@visitor, #{page})
+              assert html =~ row.#{label(child)}#{link}
+            end
+        """
+      end)
+
+    others =
+      if owned?,
+        do: """
+            assert {404, body} = status("another-visitor", #{page})
+            refute body =~ "record-" <> mark
+
+        """,
+        else: ""
+
+    """
+    defmodule #{inspect(names.web)}.Records.#{Macro.camelize(table(entity))}Test do
+      use ExUnit.Case, async: false
+
+      import Phoenix.ConnTest
+
+      @endpoint #{inspect(names.web)}.Endpoint
+      @visitor "record-test-visitor"
+
+      setup do
+        owner = Ecto.Adapters.SQL.Sandbox.start_owner!(#{inspect(names.repo)}, shared: true)
+        on_exit(fn -> Ecto.Adapters.SQL.Sandbox.stop_owner(owner) end)
+        %{mark: Integer.to_string(System.unique_integer([:positive]))}
+      end
+
+      test "a record's page shows its fields and the rows that belong to it", %{mark: mark} do
+        record = seed!(#{module}, %{#{label(entity)}: "record-" <> mark})
+        assert html(@visitor, #{page}) =~ "record-" <> mark
+    #{seeded}  end
+
+      test "another visitor's record is not found, and nothing of it is shown", %{mark: mark} do
+        record = seed!(#{module}, %{#{label(entity)}: "record-" <> mark})
+
+    #{others}    assert {404, _body} = status(@visitor, "#{path(entity)}/" <> Ecto.UUID.generate())
+      end
+
+      defp seed!(resource, attrs) do
+        owner = if Ash.Resource.Info.attribute(resource, :visitor_id), do: %{visitor_id: @visitor}, else: %{}
+        #{inspect(names.web)}.Samples.seed!(resource, Map.merge(owner, attrs))
+      end
+
+      defp html(visitor, path), do: visitor |> request(path) |> html_response(200)
+
+      defp status(visitor, path) do
+        conn = request(visitor, path)
+        {conn.status, conn.resp_body}
+      rescue
+        error in Plug.Conn.WrapperError -> {Plug.Exception.status(error.reason), ""}
+        error -> {Plug.Exception.status(error), ""}
+      end
+
+      defp request(visitor, path) do
+        build_conn()
+        |> Plug.Test.init_test_session(%{visitor_id: visitor})
+        |> get(path)
+      end
+    end
+    """
+    |> Code.format_string!()
+    |> IO.iodata_to_binary()
+    |> Kernel.<>("\n")
+  end
+end

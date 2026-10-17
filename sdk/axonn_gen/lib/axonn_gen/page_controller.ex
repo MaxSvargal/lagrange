@@ -48,7 +48,13 @@ defmodule AxonnGen.PageController do
         end
       end
 
-      defp back_to(params), do: Map.get(@paths, params["_page"], "/")
+      defp back_to(params),
+        do: Map.get(@paths, params["_page"]) || record_page(params["_page"]) || "/"
+
+      defp record_page(page) when is_binary(page),
+        do: if(page =~ ~r|\\A/[a-z0-9_]+/[0-9a-f-]{36}\\z|, do: page)
+
+      defp record_page(_page), do: nil
     end
     """
   end

@@ -41,7 +41,8 @@ defmodule AxonnGen.PageData do
     """
   end
 
-  defp scoped_read(domain, table, entity, written?) do
+  @doc false
+  def scoped_read(domain, table, entity, written?) do
     case {Plan.scope(entity), entity["follows"], written?} do
       {"organization", _follows, _written} ->
         {"as(member(who), fn opts -> #{domain}.list_#{table}(opts) end)", [:as, :member]}
@@ -86,6 +87,9 @@ defmodule AxonnGen.PageData do
       defp user_id(_who), do: nil
     """
   ]
+
+  @doc false
+  def helper(need), do: Keyword.fetch!(@helpers, need)
 
   defp scoped_helpers(needs, views) do
     for {need, source} <- @helpers, MapSet.member?(needs, need), into: "" do
