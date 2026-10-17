@@ -1,0 +1,141 @@
+if !Code.ensure_loaded?(Ops.ContextExports) do
+  Code.require_file("context_exports.ex", __DIR__)
+end
+
+defmodule Ops.Layers do
+  @moduledoc """
+  The layer of every lib file and the references that cross layers the
+  wrong way (`platform/FR-024`, `platform/FR-025`), read from `ops/layers.exs`.
+  """
+
+  @globs ["apps/*/lib/**/*.{ex,heex}", "packages/*/lib/**/*.{ex,heex}"]
+  @roots [:Axonn, :AxonnWeb, :AxonnAdminWeb]
+
+  def declaration(root), do: root |> Path.join("ops/layers.exs") |> Code.eval_file() |> elem(0)
+
+  def files(root) do
+    @globs
+    |> Enum.flat_map(&Path.wildcard(Path.join(root, &1)))
+    |> Enum.map(&Path.relative_to(&1, root))
+    |> Enum.sort()
+  end
+
+  defp lines(path), do: path |> File.read!() |> :binary.matches("\n") |> length()
+
+  def layer(file, declaration) do
+    for {layer, paths} <- declaration[:layers], path <- paths, covers?(path, file) do
+      {String.length(path), layer}
+    end
+    |> Enum.max(fn -> {0, :unassigned} end)
+    |> elem(1)
+  end
+
+  defp covers?(path, file) do
+    if String.ends_with?(path, "/"), do: String.starts_with?(file, path), else: file == path
+  end
+
+  def measure(root, declaration) do
+    zero = Map.new([:unassigned | Keyword.keys(declaration[:layers])], &{&1, 0})
+
+    root
+    |> files()
+    |> Enum.reduce(zero, fn file, acc ->
+      Map.update!(acc, layer(file, declaration), &(&1 + lines(Path.join(root, file))))
+    end)
+  end
+
+  def references(path) do
+    ast = path |> File.read!() |> Code.string_to_quoted!()
+
+    {_, aliases} =
+      Macro.prewalk(ast, %{}, fn
+        {:alias, _, [{:__aliases__, _, [h | _] = parts} | _]} = node, acc when h in @roots ->
+          {node, Map.put(acc, List.last(parts), parts)}
+
+        node, acc ->
+          {node, acc}
+      end)
+
+    {_, found} =
+      Macro.prewalk(ast, [], fn
+        {:__aliases__, _, [h | _] = parts} = node, acc when h in [:AxonnWeb, :AxonnAdminWeb] ->
+          {node, [Module.concat(parts) | acc]}
+
+        {:__aliases__, _, [h, _ | _] = parts} = node, acc when is_map_key(aliases, h) ->
+          [_ | rest] = parts
+          {node, [Module.concat(Map.fetch!(aliases, h) ++ rest) | acc]}
+
+        node, acc ->
+          {node, acc}
+      end)
+
+    Enum.uniq(Ops.ContextExports.references(path) ++ found)
+  end
+
+  def violations(root, declaration, contexts) do
+    files = root |> files() |> Enum.filter(&String.ends_with?(&1, ".ex"))
+
+    defined =
+      for file <- files,
+          module <- Ops.ContextExports.defined(Path.join(root, file)),
+          into: %{},
+          do: {module, layer(file, declaration)}
+
+    exported =
+      for {_name, modules} <- Ops.ContextExports.exports(contexts, domains(root, files)),
+          module <- modules,
+          into: MapSet.new(declaration[:public] || []),
+          do: module
+
+    for file <- files,
+        from = layer(file, declaration),
+        module <- references(Path.join(root, file)),
+        kind = kind(from, Map.get(defined, module), MapSet.member?(exported, module)),
+        kind != nil,
+        uniq: true do
+      {kind, file, module}
+    end
+    |> Enum.sort()
+  end
+
+  @doc "Each `Ash.Domain` under `files` with the resources its `resources` block lists, read from source."
+  def domains(root, files) do
+    for file <- files,
+        {:defmodule, _, [{:__aliases__, _, parts}, [do: body]]} <- modules(Path.join(root, file)),
+        domain?(body),
+        do: {Module.concat(parts), resources(body)}
+  end
+
+  defp modules(path) do
+    {_, found} =
+      path
+      |> File.read!()
+      |> Code.string_to_quoted!()
+      |> Macro.prewalk([], fn
+        {:defmodule, _, _} = node, acc -> {node, [node | acc]}
+        node, acc -> {node, acc}
+      end)
+
+    found
+  end
+
+  defp domain?(body) do
+    body
+    |> statements()
+    |> Enum.any?(&match?({:use, _, [{:__aliases__, _, [:Ash, :Domain]} | _]}, &1))
+  end
+
+  defp resources(body) do
+    for {:resources, _, [[do: block]]} <- statements(body),
+        {:resource, _, [{:__aliases__, _, parts} | _]} <- statements(block),
+        do: Module.concat(parts)
+  end
+
+  defp statements({:__block__, _, list}), do: list
+  defp statements(single), do: [single]
+
+  defp kind(:product, to, false) when to in [:framework, :platform], do: :private
+  defp kind(from, :product, _) when from in [:framework, :platform, :library], do: :upward
+  defp kind(:library, to, _) when to in [:framework, :platform], do: :upward
+  defp kind(_, _, _), do: nil
+end
