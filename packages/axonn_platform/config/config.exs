@@ -22,4 +22,10 @@ if config_env() in [:dev, :test] do
     period_platform_tokens: Axonn.Billing.Calculations.PeriodPlatformTokens
 
   config :axonn, Axonn.Assets.Asset, project_resource: Axonn.Platform.Standalone.Project
+
+  config :swoosh, :api_client, false
+end
+
+if config_env() == :test do
+  config :axonn, Axonn.Storage.Filesystem, root: Path.expand("../tmp/test-tenant-storage", __DIR__)
 end
