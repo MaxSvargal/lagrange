@@ -135,7 +135,7 @@
     ],
     platform: [
       "packages/axonn_platform/",
-      "apps/axonn/lib/axonn/model_access/",
+      "packages/axonn_model_access/",
       "apps/axonn/lib/axonn/repo/",
       "apps/axonn/lib/axonn/repo.ex",
       "apps/axonn_admin/lib/"

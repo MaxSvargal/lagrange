@@ -49,7 +49,11 @@ defmodule Ops.DomainGraph do
   @external_resource @declaration
 
   @source_root "apps/axonn/lib/axonn"
-  @package_roots ["packages/axonn_engine/lib/axonn", "packages/axonn_platform/lib/axonn"]
+  @package_roots [
+    "packages/axonn_engine/lib/axonn",
+    "packages/axonn_platform/lib/axonn",
+    "packages/axonn_model_access/lib/axonn"
+  ]
 
   @doc """
   The node layer of ADR 0008: `:l1` platform services, `:l2` framework, `:l3`
