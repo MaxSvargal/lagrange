@@ -138,11 +138,10 @@ defmodule AxonnGen.Resources do
       postgres do
         table "#{table(entity)}"
         repo #{repo_module(app)}
-      end
+    #{AxonnGen.Traits.references(entity)}  end
 
       actions do
-        defaults [:read, :destroy, create: :*, update: :*]
-        default_accept :*
+    #{writes(entity)}    default_accept :*
 
     #{for_visitor(entity)}#{for_person(entity)}  end
     #{AxonnGen.Traits.changes(app, entity)}
@@ -160,6 +159,29 @@ defmodule AxonnGen.Resources do
       end
     #{relationships(app, entity["relations"] || [])}end
     """
+  end
+
+  defp writes(entity) do
+    case AxonnGen.Traits.file_arguments(entity) do
+      "" ->
+        "    defaults [:read, :destroy, create: :*, update: :*]\n"
+
+      arguments ->
+        """
+            defaults [:read, :destroy]
+
+            create :create do
+              primary? true
+              accept :*
+        #{arguments}    end
+
+            update :update do
+              primary? true
+              accept :*
+              require_atomic? false
+        #{arguments}    end
+        """
+    end
   end
 
   @doc "Whether `entity`'s seeded rows are samples each owner copies on their first write (`design/FR-352`)."
@@ -278,7 +300,9 @@ defmodule AxonnGen.Resources do
 
   @doc false
   def attributes(fields) do
-    Enum.map_join(fields, "\n", fn field ->
+    fields
+    |> Enum.reject(&(&1["type"] == "file"))
+    |> Enum.map_join("\n", fn field ->
       "    attribute :#{field["name"]}, :#{type(field)} do\n" <>
         "      allow_nil? #{field["required"] != true}\n" <>
         constraints(field) <>

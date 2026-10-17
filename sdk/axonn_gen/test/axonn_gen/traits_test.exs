@@ -297,6 +297,101 @@ defmodule AxonnGen.TraitsTest do
 
   defp files_test(plan), do: render(plan)["test/crm_web/records/deals_assignee_test.exs"]
 
+  describe "design/FR-375: files can be attached to a record" do
+    defp attached(render, settings \\ %{"field" => "contract", "types" => ["pdf"], "max_mb" => 1}) do
+      plan = plan(render, %{"files" => settings})
+
+      update = %{
+        "slug" => "edit_deal",
+        "entity" => "Deal",
+        "kind" => "update",
+        "inputs" => ["title"],
+        "page" => "/deals/:id"
+      }
+
+      %{plan | operations: plan.operations ++ [update]}
+    end
+
+    test "the trait adds the file entity removed with its record, and the field to the forms" do
+      expanded = Traits.expand(attached("plain"))
+      deal = Enum.find(expanded.entities, &(&1["name"] == "Deal"))
+      file = Enum.find(expanded.entities, &(&1["name"] == "DealFile"))
+
+      assert deal["record_page"] == true
+      assert %{"name" => "contract", "type" => "file", "types" => ["pdf"]} in deal["fields"]
+      assert Enum.map(file["fields"], & &1["name"]) == ~w(field name content_type size data)
+
+      for slug <- ~w(add_deal edit_deal) do
+        assert "contract" in Enum.find(expanded.operations, &(&1["slug"] == slug))["inputs"]
+      end
+
+      assert Traits.expand(expanded) == expanded
+
+      files = render(attached("plain"))
+      assert flat(files["lib/crm/content/deal_file.ex"]) =~ "reference :deal, on_delete: :delete"
+
+      assert flat(files["lib/crm/content/deal.ex"]) =~
+               "change {AxonnApp.Traits.Attach, field: :contract, file: Crm.Content.DealFile, " <>
+                 "link: :deal_id, max_bytes: 1048576, types: [\"pdf\"]}"
+    end
+
+    test "a field of type file carries the trait without naming it" do
+      plan = plan("plain", %{})
+      [deal] = plan.entities
+      deal = %{deal | "fields" => deal["fields"] ++ [%{"name" => "scan", "type" => "file"}]}
+
+      assert %{fields: ["scan"], max_bytes: 10_485_760, types: []} = Traits.files(deal)
+
+      assert Enum.any?(
+               Traits.expand(%{plan | entities: [deal]}).entities,
+               &(&1["name"] == "DealFile")
+             )
+    end
+
+    test "both renders send the file, and the record page offers it for download (S1)" do
+      plain = render(attached("plain"))
+
+      form = plain["lib/crm_web/forms/add_deal.ex"]
+      assert form =~ ~s(enctype="multipart/form-data")
+      assert form =~ ~s(<input type="file")
+      assert form =~ ~s(accept=".pdf")
+
+      assert plain["lib/crm_web/controllers/record_html.ex"] =~
+               ~s(href={"/deals/" <> @record.id <> "/files/contract"})
+
+      assert plain["lib/crm_web/controllers/file_controller.ex"] =~ "Records.deal(id,"
+
+      assert RecordPages.routed(@router, Traits.expand(attached("plain"))) =~
+               ~s(get "/deals/:id/files/:field", FileController, :deal)
+
+      assert plain["test/crm_web/records/deals_files_test.exs"] =~
+               "another visitor cannot download it"
+
+      assert plain["lib/crm/content/deal.ex"] =~ "argument :contract, :term, allow_nil?: true"
+      refute flat(plain["lib/crm_web/operations.ex"]) =~ ~s(inputs: ["title", "contract"])
+
+      live = render(attached("live"))
+
+      assert live["lib/crm_web/forms/add_deal.ex"] =~
+               "<.live_file_input :if={@uploads[:contract]}"
+
+      assert live["lib/crm_web/forms/add_deal.ex"] =~ ~s(phx-change="uploading")
+      assert live["lib/crm_web/uploads.ex"] =~ "@uploads %{contract: 1_048_576}"
+      assert live["lib/crm_web/live/deal_record_live.ex"] =~ "CrmWeb.Uploads.taken(socket)"
+
+      for {path, source} <- Map.merge(plain, live), Path.extname(path) in [".ex", ".exs"] do
+        assert {:ok, _quoted} = Code.string_to_quoted(source), path
+      end
+    end
+
+    test "a download is served only through the record's read (S2)" do
+      controller = flat(render(attached("plain"))["lib/crm_web/controllers/file_controller.ex"])
+
+      assert controller =~ "defp sent(conn, nil, _file, _link, _field), do: not_found(conn)"
+      assert controller =~ "put_status(:not_found)"
+    end
+  end
+
   defp organization(plan) do
     %{plan | entities: Enum.map(plan.entities, &Map.put(&1, "scope", "organization"))}
   end

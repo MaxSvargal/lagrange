@@ -12,9 +12,17 @@ defmodule AxonnGen.Resources.Scoped do
   def resource(app, entity, operations, scope) when scope in [:account, :organization] do
     name = entity["name"]
 
+    files = AxonnGen.Traits.file_inputs(entity)
+
     own =
-      for %{"entity" => ^name} = operation <- operations,
-          do: Map.put(operation, "inputs", AxonnGen.Plan.inputs(entity, operation))
+      for %{"entity" => ^name} = operation <- operations do
+        inputs = AxonnGen.Plan.inputs(entity, operation)
+
+        Map.merge(operation, %{
+          "inputs" => inputs -- files,
+          "files" => Enum.filter(inputs, &(&1 in files))
+        })
+      end
 
     """
     defmodule #{Naming.module(app, name)} do
@@ -31,7 +39,7 @@ defmodule AxonnGen.Resources.Scoped do
       postgres do
         table "#{Resources.table(entity)}"
         repo #{Resources.repo_module(app)}
-      end
+    #{AxonnGen.Traits.references(entity)}  end
     #{multitenancy(scope)}
       actions do
         defaults [:read]
@@ -72,7 +80,7 @@ defmodule AxonnGen.Resources.Scoped do
         create :#{slug} do
           description "#{description(operation)}"
           accept #{accepted(operation)}
-    #{if scope == :account, do: "      change relate_actor(:user)\n", else: ""}    end
+    #{arguments(operation)}#{if scope == :account, do: "      change relate_actor(:user)\n", else: ""}    end
     """
   end
 
@@ -83,7 +91,7 @@ defmodule AxonnGen.Resources.Scoped do
           description "#{description(operation)}"
           accept #{accepted(operation)}
           require_atomic? false
-        end
+    #{arguments(operation)}    end
     """
   end
 
@@ -96,6 +104,10 @@ defmodule AxonnGen.Resources.Scoped do
         end
     """
   end
+
+  defp arguments(operation),
+    do:
+      Enum.map_join(operation["files"] || [], &"      argument :#{&1}, :term, allow_nil?: true\n")
 
   defp description(%{"slug" => slug}), do: "The operation #{slug}."
 

@@ -24,6 +24,8 @@ defmodule AxonnGen.Build do
   @doc "A plan operation in the shape the builders take."
   def operation(app, entities, entry) do
     entity = Enum.find(entities, %{}, &(&1["name"] == entry["entity"]))
+    inputs = if(entry["kind"] == "delete", do: [], else: AxonnGen.Plan.inputs(entity, entry))
+    files = AxonnGen.Traits.file_inputs(entity)
 
     %{
       slug: entry["slug"],
@@ -31,7 +33,8 @@ defmodule AxonnGen.Build do
       entity: entry["entity"],
       resource: Module.concat([Naming.module(app, entry["entity"])]),
       table: entity["table"] || Naming.table(entry["entity"]),
-      inputs: if(entry["kind"] == "delete", do: [], else: AxonnGen.Plan.inputs(entity, entry)),
+      inputs: inputs -- files,
+      files: Enum.filter(inputs, &(&1 in files)),
       fields: Map.new(entity["fields"] || [], &{&1["name"], &1}),
       links: links(entities, entity),
       page: entry["page"] || "/",
@@ -76,7 +79,13 @@ defmodule AxonnGen.Build do
     |> Map.merge(view_tests(app, names, plan.entities))
     |> Map.merge(AxonnGen.RecordPages.files(app, names, plan, operations))
     |> Map.merge(AxonnGen.Lists.files(app, names, plan))
+    |> Map.merge(uploads(dir, names, base, plan))
   end
+
+  defp uploads(dir, names, :app, plan),
+    do: %{"#{dir}/uploads.ex" => AxonnGen.Uploads.source(names.web, plan)}
+
+  defp uploads(_dir, _names, _base, _plan), do: %{}
 
   defp page_base(%{pages: []}, base, _operation), do: base
   defp page_base(plan, _base, operation), do: AxonnGen.Plan.page_base(plan, operation.page)

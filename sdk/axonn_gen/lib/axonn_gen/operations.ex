@@ -40,7 +40,7 @@ defmodule AxonnGen.Operations do
         adopt(#{inspect(operation.resource)}, %{visitor_id: visitor})
 
         with {:ok, input} <-
-               input(params, #{inspect(operation.resource)}, #{inspect(operation.inputs)}, :create, {:owners, [visitor]}) do
+               input(params, #{inspect(operation.resource)}, #{sent(operation)}, :create, {:owners, [visitor]}) do
           #{inspect(operation.resource)}
           |> Ash.Changeset.for_create(:create, input)
           |> Ash.Changeset.force_change_attribute(:visitor_id, visitor)
@@ -62,7 +62,7 @@ defmodule AxonnGen.Operations do
 
           record ->
             with {:ok, input} <-
-                   input(params, #{inspect(operation.resource)}, #{inspect(operation.inputs)}, :update, {:owners, [visitor]}) do
+                   input(params, #{inspect(operation.resource)}, #{sent(operation)}, :update, {:owners, [visitor]}) do
               record
               |> Ash.Changeset.for_update(:update, input)
               |> Ash.update()
@@ -85,6 +85,9 @@ defmodule AxonnGen.Operations do
       end
     """
   end
+
+  @doc "The inputs a submission of `operation` is read for, its attached files with them, as source."
+  def sent(operation), do: inspect(operation.inputs ++ Map.get(operation, :files, []))
 
   if Code.ensure_loaded?(Igniter) do
     def ensure(igniter) do

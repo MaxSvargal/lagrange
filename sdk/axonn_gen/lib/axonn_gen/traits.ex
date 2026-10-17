@@ -2,14 +2,15 @@ defmodule AxonnGen.Traits do
   @moduledoc """
   The traits a plan entity may carry, each expanded into the entities,
   relations and operations the other builders already build: `stages`
-  (`design/FR-372`), `notes` (`design/FR-373`) and `assignee`
-  (`design/FR-374`).
+  (`design/FR-372`), `notes` (`design/FR-373`), `assignee`
+  (`design/FR-374`) and `files` (`design/FR-375`).
   """
 
   alias AxonnApp.Naming
   alias AxonnGen.Plan
 
-  @names ~w(stages notes assignee)
+  @names ~w(stages notes assignee files)
+  @megabyte 1_048_576
 
   @doc "The traits the kit builds."
   def names, do: @names
@@ -17,9 +18,18 @@ defmodule AxonnGen.Traits do
   @doc """
   The traits of `entity`, name to its settings, from its `traits` entry: a
   map (`{"stages": {"field": "stage"}, "notes": true}`) or a list of names
-  or `{"name": ...}` objects. Unknown names and `false` are left out.
+  or `{"name": ...}` objects. Unknown names and `false` are left out. An
+  entity with a field of type `file` carries `files`.
   """
   def of(entity) do
+    traits = declared(entity)
+
+    if file_inputs(entity) != [] and not Map.has_key?(traits, "files"),
+      do: Map.put(traits, "files", %{}),
+      else: traits
+  end
+
+  defp declared(entity) do
     case entity["traits"] do
       %{} = traits ->
         for {name, settings} <- traits,
@@ -90,6 +100,38 @@ defmodule AxonnGen.Traits do
         carried?,
         do: view
   end
+
+  @doc """
+  `host`'s attached files: the fields its forms send them in (its fields
+  of type `file` and the one `field` names, `file` when there are none),
+  their size limit in bytes (`max_mb`, 10 MB unless given) and the
+  extensions or content types they allow (`types`, any when none); nil
+  when it carries no `files`.
+  """
+  def files(host) do
+    with %{} = settings <- of(host)["files"] do
+      named =
+        for name <- List.wrap(settings["field"]),
+            is_binary(name),
+            name != "",
+            do: Naming.slug(name)
+
+      %{
+        fields: with([] <- Enum.uniq(file_inputs(host) ++ named), do: ["file"]),
+        max_bytes: max_bytes(settings["max_mb"]),
+        types: for(type <- List.wrap(settings["types"]), is_binary(type), do: type)
+      }
+    end
+  end
+
+  defp max_bytes(mb) when is_number(mb) and mb > 0, do: round(mb * @megabyte)
+  defp max_bytes(_mb), do: 10 * @megabyte
+
+  @doc "The entity holding `host`'s attached files."
+  def file_entity(host), do: host["name"] <> "File"
+
+  @doc "The column a file row names its record by."
+  def file_link(host), do: Naming.slug(host["name"]) <> "_id"
 
   @doc "The operation that adds a note to a `host`."
   def add_note(host), do: "add_" <> Naming.slug(host["name"]) <> "_note"
@@ -201,7 +243,54 @@ defmodule AxonnGen.Traits do
     end
   end
 
+  defp expanded("files", host, _settings, plan) do
+    %{fields: names, types: types} = files(host)
+    file = if types == [], do: %{"type" => "file"}, else: %{"type" => "file", "types" => types}
+
+    fields =
+      Enum.reduce(names, host["fields"] || [], fn field, fields ->
+        if Enum.any?(fields, &(&1["name"] == field)),
+          do: Enum.map(fields, &if(&1["name"] == field, do: Map.merge(&1, file), else: &1)),
+          else: fields ++ [Map.put(file, "name", field)]
+      end)
+
+    plan
+    |> put_entity(host |> Map.put("record_page", true) |> Map.put("fields", fields))
+    |> put_entity(
+      owned(host, %{
+        "name" => file_entity(host),
+        "source" => "trait",
+        "trait" => "files",
+        "fields" => [
+          %{"name" => "field", "type" => "string"},
+          %{"name" => "name", "type" => "string"},
+          %{"name" => "content_type", "type" => "string"},
+          %{"name" => "size", "type" => "integer"},
+          %{"name" => "data", "type" => "binary"}
+        ],
+        "relations" => [
+          %{"kind" => "belongs_to", "name" => Naming.slug(host["name"]), "target" => host["name"]}
+        ]
+      })
+    )
+    |> sent_with(host["name"], names)
+  end
+
   defp expanded(_trait, _host, _settings, plan), do: plan
+
+  defp sent_with(plan, name, fields) do
+    operations =
+      Enum.map(plan.operations, fn
+        %{"entity" => ^name, "kind" => kind} = operation when kind in ["create", "update"] ->
+          inputs = operation["inputs"] || []
+          Map.put(operation, "inputs", inputs ++ (fields -- inputs))
+
+        operation ->
+          operation
+      end)
+
+    %{plan | operations: operations}
+  end
 
   defp record_page(host), do: "/" <> (host["table"] || Naming.table(host["name"])) <> "/:id"
 
@@ -243,7 +332,12 @@ defmodule AxonnGen.Traits do
   @doc "The `changes` block of `entity`'s resource that its traits need, as source."
   def changes(app, entity) do
     case Enum.reject(
-           [stage_change(app, entity), author_change(entity), member_change(app, entity)],
+           [
+             stage_change(app, entity),
+             author_change(entity),
+             member_change(app, entity),
+             attach_change(app, entity)
+           ],
            &is_nil/1
          ) do
       [] -> ""
@@ -275,4 +369,45 @@ defmodule AxonnGen.Traits do
       "    change {AxonnApp.Traits.Member, field: :assignee_id, teams: #{teams}}\n"
     end
   end
+
+  defp attach_change(app, entity) do
+    with %{fields: fields, max_bytes: max, types: types} <- files(entity) do
+      file = Naming.module(app, file_entity(entity))
+
+      Enum.map_join(fields, fn field ->
+        """
+            change {AxonnApp.Traits.Attach,
+                    field: :#{field}, file: #{file}, link: :#{file_link(entity)}, max_bytes: #{max}, types: #{inspect(types)}},
+                   on: [:create, :update]
+        """
+      end)
+    end
+  end
+
+  @doc "The arguments a `host`'s create and update actions take its attached file in, as source."
+  def file_arguments(host) do
+    case files(host) do
+      %{fields: fields} ->
+        Enum.map_join(fields, &"      argument :#{&1}, :term, allow_nil?: true\n")
+
+      nil ->
+        ""
+    end
+  end
+
+  @doc "The file inputs of a plan entity: its fields of type `file`."
+  def file_inputs(entity),
+    do: for(%{"type" => "file", "name" => name} <- entity["fields"] || [], do: name)
+
+  @doc "The `references` a file table's `postgres` block needs, as source: removed with its record."
+  def references(%{"trait" => "files", "relations" => [%{"name" => link} | _]}) do
+    """
+
+        references do
+          reference :#{link}, on_delete: :delete
+        end
+    """
+  end
+
+  def references(_entity), do: ""
 end

@@ -49,11 +49,13 @@ defmodule AxonnGen.RecordPages do
           "#{dir}/controllers/record_html.ex" => html(web, plan, pages, operations)
         }
         |> Map.merge(served(plan.render, dir, web, plan, pages, operations, accounts?))
+        |> Map.merge(downloads(dir, web, inspect(names.domain), pages, accounts?))
         |> Map.new(fn {path, source} -> {path, formatted(source)} end)
         |> Map.merge(tests(app, names, plan, pages))
         |> Map.merge(board_tests(app, names, plan))
         |> Map.merge(notes_tests(app, names, pages))
         |> Map.merge(assignee_tests(app, names, pages))
+        |> Map.merge(files_tests(app, names, pages, operations))
     end
   end
 
@@ -88,11 +90,19 @@ defmodule AxonnGen.RecordPages do
   end
 
   defp record_routes(plan) do
-    for entity <- entities(plan) do
-      if plan.render == "live",
-        do: ~s(live "#{path(entity)}/:id", #{live(entity)}),
-        else: ~s(get "#{path(entity)}/:id", RecordController, :#{name(entity)})
-    end
+    downloads =
+      for entity <- entities(plan),
+          Traits.files(entity),
+          do: ~s(get "#{path(entity)}/:id/files/:field", FileController, :#{name(entity)})
+
+    pages =
+      for entity <- entities(plan) do
+        if plan.render == "live",
+          do: ~s(live "#{path(entity)}/:id", #{live(entity)}),
+          else: ~s(get "#{path(entity)}/:id", RecordController, :#{name(entity)})
+      end
+
+    downloads ++ pages
   end
 
   defp name(entity), do: Macro.underscore(entity["name"])
@@ -120,7 +130,10 @@ defmodule AxonnGen.RecordPages do
           end)
 
         members = if Traits.assignee?(entity), do: ",\n        members: members(who)", else: ""
-        source = load(entity, who, call, Enum.join(related) <> members)
+
+        source =
+          load(entity, who, call, Enum.join(related) <> members <> attached(domain, entity))
+
         {source, needs |> MapSet.union(MapSet.new(need)) |> MapSet.union(related_needs)}
       end)
 
@@ -195,6 +208,19 @@ defmodule AxonnGen.RecordPages do
         end
       end
     """
+  end
+
+  defp attached(domain, entity) do
+    case Traits.files(entity) do
+      nil ->
+        ""
+
+      _files ->
+        file = domain <> "." <> Macro.camelize(Naming.slug(Traits.file_entity(entity)))
+
+        ",\n        files: AxonnApp.Traits.Attach.attached(#{file}, :#{Traits.file_link(entity)}, record.id, " <>
+          "Map.get(record, :organization_id))"
+    end
   end
 
   defp view_load(entity, "assigned", _who, call) do
@@ -381,7 +407,7 @@ defmodule AxonnGen.RecordPages do
     fields =
       Enum.map_join(entity["fields"] || [], "", fn field ->
         "        <dt>#{AxonnGen.humanize(field["name"])}</dt>\n" <>
-          "        <dd>#{value("@record", field)}</dd>\n"
+          "        <dd>#{shown_field(entity, field)}</dd>\n"
       end)
 
     forms =
@@ -403,7 +429,7 @@ defmodule AxonnGen.RecordPages do
         links = if members == [], do: "", else: " links={%{#{Enum.join(members, ", ")}}}"
 
         "      <#{web}.Forms.#{AxonnGen.camelize(operation.slug)}.form values={@values} " <>
-          "errors={@errors} page=#{page} records={[@record]}#{links} />\n"
+          "errors={@errors} page=#{page} records={[@record]}#{links}#{AxonnGen.Forms.uploads(operation)} />\n"
       end
 
     added =
@@ -491,6 +517,14 @@ defmodule AxonnGen.RecordPages do
     """
   end
 
+  defp shown_field(entity, %{"type" => "file", "name" => name}) do
+    file = ~s|@files["#{name}"]|
+    href = ~s|"#{path(entity)}/" <> @record.id <> "/files/#{name}"|
+    ~s(<a :if={#{file}} href={#{href}} data-generated="file" download>{#{file}.name}</a>)
+  end
+
+  defp shown_field(_entity, field), do: value("@record", field)
+
   defp value(var, %{"type" => "choice", "values" => [_ | _], "name" => name}),
     do: "{#{var}.#{name} && Phoenix.Naming.humanize(#{var}.#{name})}"
 
@@ -513,6 +547,44 @@ defmodule AxonnGen.RecordPages do
   end
 
   # --- serving ----------------------------------------------------------------
+
+  defp downloads(dir, web, domain, pages, accounts?) do
+    who = if accounts?, do: "conn.assigns.who", else: "get_session(conn, :visitor_id)"
+
+    actions =
+      for entity <- pages, Traits.files(entity), into: "" do
+        file = domain <> "." <> Macro.camelize(Naming.slug(Traits.file_entity(entity)))
+
+        ~s|  def #{name(entity)}(conn, %{"id" => id, "field" => field}),\n| <>
+          ~s|    do: sent(conn, Records.#{name(entity)}(id, #{who}), #{file}, :#{Traits.file_link(entity)}, field)\n\n|
+      end
+
+    if actions == "" do
+      %{}
+    else
+      %{
+        "#{dir}/controllers/file_controller.ex" => """
+        defmodule #{web}.FileController do
+          @moduledoc "A record's attached files, sent only to whoever may read the record (`design/FR-375`)."
+          use #{web}, :controller
+
+          alias #{web}.Records
+
+        #{actions}  defp sent(conn, nil, _file, _link, _field), do: not_found(conn)
+
+          defp sent(conn, %{record: record}, file, link, field) do
+            case AxonnApp.Traits.Attach.fetch(file, link, record.id, field, Map.get(record, :organization_id)) do
+              nil -> not_found(conn)
+              found -> send_download(conn, {:binary, found.data}, filename: found.name, content_type: found.content_type)
+            end
+          end
+
+          defp not_found(conn), do: conn |> put_status(:not_found) |> text("Not found")
+        end
+        """
+      }
+    end
+  end
 
   defp served("live", dir, web, plan, pages, operations, accounts?) do
     Map.new(pages, fn entity ->
@@ -595,7 +667,7 @@ defmodule AxonnGen.RecordPages do
 
         case Records.#{name(entity)}#{if shown == :record, do: "(id, who)", else: "_#{shown}(who)"} do
           nil -> raise #{web}.Records.NotFound
-          assigns -> {:ok, socket |> assign(#{assign}) |> assign(Map.to_list(assigns))}
+          assigns -> {:ok, socket |> assign(#{assign}) |> assign(Map.to_list(assigns)) |> #{web}.Uploads.allow()}
         end
       end
 
@@ -605,7 +677,9 @@ defmodule AxonnGen.RecordPages do
       @impl true
       def handle_event(event, params, socket) do
         with {:ok, operation} <- Operations.operation(event) do
-          case Operations.submit(operation, params, #{actor}) do
+          {files, socket} = #{web}.Uploads.taken(socket)
+
+          case Operations.submit(operation, Map.merge(params, files), #{actor}) do
             :ok ->
               {:noreply, push_navigate(socket, to: #{if after_delete == %{}, do: "socket.assigns.page", else: "Map.get(@left_for, operation, socket.assigns.page)"})}
 
@@ -700,6 +774,99 @@ defmodule AxonnGen.RecordPages do
       end
 
       defp status(visitor, path) do
+        conn = build_conn() |> Plug.Test.init_test_session(%{visitor_id: visitor}) |> get(path)
+        {conn.status, conn.resp_body}
+      rescue
+        error in Plug.Conn.WrapperError -> {Plug.Exception.status(error.reason), ""}
+        error -> {Plug.Exception.status(error), ""}
+      end
+    end
+    """
+    |> Code.format_string!()
+    |> IO.iodata_to_binary()
+    |> Kernel.<>("\n")
+  end
+
+  defp files_tests(app, names, pages, operations) do
+    for entity <- pages,
+        %{fields: [field | _]} = files <- [Traits.files(entity)],
+        seedable?(entity),
+        operation =
+          Enum.find(
+            operations,
+            &(&1.entity == entity["name"] and &1.kind == :update and field in &1.files)
+          ),
+        into: %{},
+        do:
+          {"test/#{app}_web/records/#{table(entity)}_files_test.exs",
+           files_test(app, names, entity, operation, Map.put(files, :field, field))}
+  end
+
+  defp files_test(app, names, entity, operation, %{field: field, max_bytes: max, types: types}) do
+    web = inspect(names.web)
+    module = Naming.module(app, entity["name"])
+
+    {filename, content_type} =
+      case types do
+        [type | _] ->
+          if String.contains?(type, "/"),
+            do: {"attached", type},
+            else: {"attached." <> type, "application/octet-stream"}
+
+        [] ->
+          {"attached.txt", "text/plain"}
+      end
+
+    """
+    defmodule #{web}.Records.#{Macro.camelize(table(entity))}FilesTest do
+      use ExUnit.Case, async: false
+
+      import Phoenix.ConnTest
+
+      @endpoint #{web}.Endpoint
+      @visitor "files-test-visitor"
+
+      setup do
+        owner = Ecto.Adapters.SQL.Sandbox.start_owner!(#{inspect(names.repo)}, shared: true)
+        on_exit(fn -> Ecto.Adapters.SQL.Sandbox.stop_owner(owner) end)
+        mark = Integer.to_string(System.unique_integer([:positive]))
+        record = #{web}.Samples.seed!(#{module}, %{visitor_id: @visitor, #{label(entity)}: "files-" <> mark})
+        %{record: record, mark: mark}
+      end
+
+      test "a file attached on a record's page is offered there and downloads as sent", %{record: record, mark: mark} do
+        file = upload("file-" <> mark)
+        assert :ok = #{web}.Operations.submit(:#{operation.slug}, %{"id" => record.id, "#{field}" => file}, @visitor)
+
+        {200, page} = get_as(@visitor, "#{path(entity)}/" <> record.id)
+        assert page =~ ~s(href="#{path(entity)}/\#{record.id}/files/#{field}")
+
+        assert {200, "file-" <> ^mark} = get_as(@visitor, "#{path(entity)}/" <> record.id <> "/files/#{field}")
+      end
+
+      test "another visitor cannot download it", %{record: record, mark: mark} do
+        file = upload("file-" <> mark)
+        assert :ok = #{web}.Operations.submit(:#{operation.slug}, %{"id" => record.id, "#{field}" => file}, @visitor)
+
+        {status, body} = get_as("another-visitor", "#{path(entity)}/" <> record.id <> "/files/#{field}")
+        assert status == 404
+        refute body =~ "file-" <> mark
+      end
+
+      test "a file over the limit is refused with a message", %{record: record} do
+        file = upload(:binary.copy("x", #{max + 1}))
+
+        assert {:refused, [_ | _]} =
+                 #{web}.Operations.submit(:#{operation.slug}, %{"id" => record.id, "#{field}" => file}, @visitor)
+      end
+
+      defp upload(data) do
+        path = Plug.Upload.random_file!("files-test")
+        File.write!(path, data)
+        %Plug.Upload{path: path, filename: #{inspect(filename)}, content_type: #{inspect(content_type)}}
+      end
+
+      defp get_as(visitor, path) do
         conn = build_conn() |> Plug.Test.init_test_session(%{visitor_id: visitor}) |> get(path)
         {conn.status, conn.resp_body}
       rescue
