@@ -24,5 +24,5 @@ Storage	8
 Studio	9
 Tenancy	9
 Tracing	1
-Verification	0
+Verification	1	# change: refine-the-platform-and-framework
 Webhooks	1
