@@ -1,0 +1,387 @@
+defmodule Axonn.ModelAccess.Cli.Invoke do
+  @moduledoc """
+  One delegated call: the options it launches with, and the metering around it.
+
+    * `opts/2` -- fills every launch's environment: the caller's `:env`, the
+      thinking pin, then platform credentials for names the caller left open.
+      `nil` and `""` never reach the port, since the CLI reads `""` as a
+      failing credential rather than none.
+    * `with_provider/2` -- turns a launch's `:provider` into its environment.
+    * `invoke_metered/5` -- launches through a driver and meters the call.
+  """
+
+  alias Axonn.ModelAccess.Cli.Driver
+  alias Axonn.ModelAccess.Cli.Egress
+  alias Axonn.ModelAccess.Cli.Env
+  alias Axonn.ModelAccess.Cli.Grants
+  alias Axonn.ModelAccess.Cli.Interruption
+  alias Axonn.ModelAccess.Cli.TenantKey
+  alias Axonn.ModelAccess.Providers
+
+  # The config key stays `Axonn.Engine.Roles.Model` (a public surface); named by
+  # segments so this is not a reference from ModelAccess into Agents.
+  @model_config Module.concat(~w(Axonn Engine Roles Model))
+
+  # Thinking off: the first content delta arrives in about 1.6 s instead of
+  # 45 s. A positive value switches thinking on rather than capping it, so `0`
+  # is the only bound. Pinned last so no caller can raise it.
+  @thinking_pin [{"MAX_THINKING_TOKENS", "0"}]
+
+  # Dev-only forwarding of the operator's own token, active only while
+  # `:dev_ambient_credentials?` is on; caller `:env` entries win.
+  # `ANTHROPIC_API_KEY` is never forwarded, so a key exported for another tool
+  # cannot pay for this platform's runs.
+  @dev_credential_env_vars Env.dev_credential_env_names()
+
+  # The same forwarding for the `:integration_cli` test tier, never read by a
+  # `:prod` build. Inert unless `dev_ambient_credentials?` is also on.
+  @test_credential_env_vars Application.compile_env(
+                              :axonn_engine,
+                              [@model_config, :integration_credential_env],
+                              []
+                            )
+
+  # The production channel. The child gets an empty `HOME` and environment, so
+  # without this list every `:prod` run is `:unauthenticated`. Names are
+  # compile-time; values are read at invocation. Not gated on
+  # `dev_ambient_credentials?`. One operator credential serves every tenant;
+  # the sandbox contains it.
+  @operator_credential_env_vars Application.compile_env(
+                                  :axonn_engine,
+                                  [@model_config, :operator_credential_env],
+                                  []
+                                )
+
+  @ambient_credential_env_vars Enum.uniq(@dev_credential_env_vars ++ @test_credential_env_vars)
+
+  @doc """
+  The names this build forwards as the operator credential.
+
+  Exposed separately from `credentials_from_env/1` because a build property can
+  only be asserted negatively from a build that lacks it.
+  """
+  @spec operator_credential_env_names() :: [String.t()]
+  def operator_credential_env_names, do: @operator_credential_env_vars
+
+  @doc """
+  Reads a list of variable NAMES out of this VM's environment into `:env` pairs.
+
+  An unset or empty variable is dropped: the CLI treats `""` as a failing
+  credential, so an unprovisioned host would report a harness auth failure
+  instead of `:unauthenticated`.
+  """
+  @spec credentials_from_env([String.t()]) :: [{String.t(), String.t()}]
+  def credentials_from_env(names) when is_list(names) do
+    names
+    |> Enum.map(&{&1, System.get_env(&1)})
+    |> Enum.reject(fn {_key, value} -> is_nil(value) or value == "" end)
+  end
+
+  defp dev_ambient_credentials do
+    if Keyword.get(config(), :dev_ambient_credentials?, false) do
+      @ambient_credential_env_vars
+      |> Enum.map(&{&1, System.get_env(&1)})
+      |> Enum.reject(fn {_key, value} -> is_nil(value) end)
+    else
+      []
+    end
+  end
+
+  @doc """
+  The options a launch runs with: `opts` with its `:env` filled.
+
+  `sources` is a keyword of `{name, value}` lists -- `:operator`, `:ambient`
+  and `:build`, in that order of preference -- which `credential_sources/0`
+  reads from this VM. Pure.
+
+    * The caller's `:env` wins over platform credentials; a name set twice
+      keeps its last value.
+    * `thinking: :off` is popped and pinned as `MAX_THINKING_TOKENS=0`.
+    * `platform_credentials: false` is popped and leaves the platform's
+      credential variables off the launch (a launch on a tenant's own key).
+    * `nil` or `""` values are dropped (see `credentials_from_env/1`).
+
+  `:env` is always written. A `:tool_grant` is popped and becomes the
+  launch's `:mcp_config` and egress confinement.
+  """
+  @spec opts(keyword(), keyword()) :: keyword()
+  def opts(opts, sources) when is_list(opts) and is_list(sources) do
+    {thinking, opts} = Keyword.pop(opts, :thinking)
+    {grant, opts} = Keyword.pop(opts, :tool_grant)
+    {platform?, opts} = Keyword.pop(opts, :platform_credentials, true)
+    opts = with_tool_grant(opts, grant)
+
+    caller =
+      opts
+      |> Keyword.get(:env, [])
+      |> Enum.reject(&blank?/1)
+      |> last_value_wins()
+      |> pin_thinking(thinking)
+
+    platform =
+      sources
+      |> platform_credentials(platform?)
+      |> Enum.uniq_by(&name/1)
+
+    Keyword.put(opts, :env, Env.merge_credentials(caller, platform))
+  end
+
+  @doc """
+  The credential variable NAMES a launch with `opts` and `sources` carries.
+
+  What `opts/2` would put in `:env`, narrowed to the names the harness
+  authenticates from (`Cli.Env.credential_env_names/0`) and with no values:
+  metering reads which credential funded a run from the names alone.
+  """
+  @spec injected_credentials(keyword(), keyword()) :: [String.t()]
+  def injected_credentials(opts, sources) when is_list(opts) and is_list(sources) do
+    caller = opts |> Keyword.get(:env, []) |> Enum.reject(&blank?/1)
+    platform = platform_credentials(sources, Keyword.get(opts, :platform_credentials, true))
+
+    (caller ++ platform)
+    |> Enum.map(&name/1)
+    |> Enum.filter(&(&1 in Env.credential_env_names()))
+    |> Enum.uniq()
+  end
+
+  @doc """
+  The credentials this build may forward, read from this VM's environment now.
+
+    * `:operator` -- the production channel, unconditional.
+    * `:ambient` -- the `:dev` and `:integration_cli` conveniences, only while
+      `:dev_ambient_credentials?` is on.
+    * `:build` -- `Cli.Env.dev_credential_env/0`, `[]` on every build but
+      `:dev`.
+  """
+  @spec credential_sources() :: keyword([{String.t(), String.t()}])
+  def credential_sources do
+    [
+      operator: credentials_from_env(@operator_credential_env_vars),
+      ambient: dev_ambient_credentials(),
+      build: Env.dev_credential_env()
+    ]
+  end
+
+  @doc """
+  The module every launch goes through, or `nil` when this host has not
+  opted in: `config :axonn_engine, Axonn.Engine.Roles.Model, delegated_driver:`.
+  The one reader of this key.
+  """
+  @spec driver() :: module() | nil
+  def driver, do: Keyword.get(config(), :delegated_driver)
+
+  @doc """
+  The operator's launch configuration, `config :axonn_engine,
+  Axonn.Engine.Roles.Model`.
+  """
+  @spec config() :: keyword()
+  def config, do: Application.get_env(:axonn_engine, @model_config, [])
+
+  @doc """
+  Puts a stage's launch values on `opts`: `:resume_session_id`,
+  `:session_id`, `:effort` and `:tool_grant`, each as its caller read it
+  from the stage (`nil` for none).
+
+  `:session_id` is dropped when `:resume_session_id` is set: both would ask
+  the harness for two conversations at once. A value already on `opts` wins.
+  """
+  @spec put_stage(keyword(), keyword()) :: keyword()
+  def put_stage(opts, stage) when is_list(opts) and is_list(stage) do
+    stage = Enum.reject(stage, fn {_key, value} -> is_nil(value) end)
+
+    stage =
+      if Keyword.has_key?(stage, :resume_session_id),
+        do: Keyword.delete(stage, :session_id),
+        else: stage
+
+    Enum.reduce(stage, opts, fn {key, value}, acc -> Keyword.put_new(acc, key, value) end)
+  end
+
+  # A tool-granted stage reads visitor-writable text, so it is confined to the
+  # egress proxy to close an exfiltration path. No token or proxy, no grant.
+  defp with_tool_grant(opts, token) when is_binary(token) do
+    case Grants.mcp_config(token) do
+      nil ->
+        opts
+
+      config ->
+        opts |> Keyword.put(:mcp_config, config) |> Egress.confine()
+    end
+  end
+
+  defp with_tool_grant(opts, _none), do: opts
+
+  # `platform?: false` is a launch that carries the credential of whoever it
+  # runs for: the platform's own credential variables stay off it, so the
+  # harness has one credential to authenticate from and one funder to name.
+  defp platform_credentials(sources, platform?) do
+    credentials =
+      [:operator, :ambient, :build]
+      |> Enum.flat_map(&Keyword.get(sources, &1, []))
+      |> Enum.reject(&blank?/1)
+
+    if platform?,
+      do: credentials,
+      else: Enum.reject(credentials, &(name(&1) in Env.credential_env_names()))
+  end
+
+  defp pin_thinking(env, :off), do: pinned(env, @thinking_pin)
+  defp pin_thinking(env, _unset), do: env
+
+  defp pinned(env, pins) do
+    names = Enum.map(pins, &name/1)
+    Enum.reject(env, &(name(&1) in names)) ++ pins
+  end
+
+  defp last_value_wins(env) do
+    env |> Enum.reverse() |> Enum.uniq_by(&name/1) |> Enum.reverse()
+  end
+
+  defp blank?({_name, value}), do: is_nil(value) or value == ""
+  defp blank?(_other), do: false
+
+  defp name({name, _value}), do: to_string(name)
+  defp name(other), do: other
+
+  @typedoc """
+  What `invoke_metered/5` answers, after it has metered it.
+
+    * `{:ok, invocation}` -- the whole turn; metered `:completed`.
+    * `{:interrupted, reason, events}` -- the harness launched and died,
+      carrying what it emitted; metered `{:interrupted, reason}`.
+    * `{:error, reason}` -- a bare failure the driver did not classify as a
+      pre-launch refusal, so it may have launched; metered
+      `{:interrupted, reason}` with no events, which records a gap.
+    * `{:refused, reason}` -- nothing was launched: the driver classified the
+      reason as a pre-launch refusal, no driver is configured (`:no_driver`),
+      or the invocation's paths could not be resolved. Metered nothing.
+
+  `{:error, _}` and `{:interrupted, _, _}` stay apart because callers answer
+  them differently.
+  """
+  @type metered ::
+          {:ok, Driver.invocation()}
+          | {:interrupted, term(), [Axonn.Engine.Harness.Event.t()]}
+          | {:error, term()}
+          | {:refused, term()}
+
+  @doc """
+  Launches one delegated call through `driver` and meters what it consumed,
+  the one place that does both.
+
+  `invocation` is the paths map `invoke/3` takes, or a zero-arity function
+  answering `{:ok, paths} | {:error, reason}`; a failed lookup is a refusal.
+
+  An unclassified failure records a gap: a driver without
+  `pre_launch_refusal?/1` may have launched. A metering fault is logged,
+  never raised into the call.
+
+  A launch for a tenant that holds an active key for the provider runs on
+  that key and is metered as the tenant's. When the provider refuses it, the
+  credential is retired, the refused attempt is not metered, and the launch
+  is made once more on the platform's credential (`Cli.TenantKey`).
+  """
+  @spec invoke_metered(
+          module() | nil,
+          String.t() | [map()],
+          Driver.paths() | (-> {:ok, Driver.paths()} | {:error, term()}),
+          keyword(),
+          map()
+        ) :: metered()
+  def invoke_metered(driver, prompt, invocation, opts, attribution)
+
+  def invoke_metered(nil, _prompt, _invocation, _opts, _attribution),
+    do: {:refused, :no_driver}
+
+  def invoke_metered(driver, prompt, invocation, opts, attribution) when is_atom(driver) do
+    case resolve(invocation) do
+      {:ok, paths} -> launch(driver, prompt, paths, with_provider(opts), attribution)
+      {:error, reason} -> {:refused, reason}
+    end
+  end
+
+  # The organization's own key first, when it holds one and the launch names
+  # no credential of its own; the platform's credential otherwise, and after a
+  # key the provider refuses (`model-access/FR-039`, `FR-040`).
+  defp launch(driver, prompt, paths, opts, attribution) do
+    case TenantKey.hold(opts, attribution) do
+      {:ok, key} -> launch_keyed(driver, prompt, paths, opts, attribution, key)
+      :none -> launch_platform(driver, prompt, paths, opts, attribution)
+    end
+  end
+
+  defp launch_keyed(driver, prompt, paths, opts, attribution, key) do
+    {answer, injected} = run(driver, prompt, paths, TenantKey.keyed(opts, key))
+
+    if TenantKey.refused?(answer) do
+      :ok = TenantKey.retire(key)
+      launch_platform(driver, prompt, paths, TenantKey.relaunch(opts), attribution)
+    else
+      metered(answer, driver, {Map.put(attribution, :injected_as, :tenant), injected})
+    end
+  end
+
+  defp launch_platform(driver, prompt, paths, opts, attribution) do
+    {answer, injected} = run(driver, prompt, paths, opts)
+    metered(answer, driver, {attribution, injected})
+  end
+
+  defp run(driver, prompt, paths, opts) do
+    injected = injected_credentials(opts, credential_sources())
+
+    # Applied before the driver, so a driver double sees the CLI's config.
+    {grant, opts} = Keyword.pop(opts, :tool_grant)
+
+    {driver.invoke(prompt, paths, with_tool_grant(opts, grant)), injected}
+  end
+
+  @doc """
+  `opts` with its `:provider` popped and that provider's environment
+  (`Providers.env/2`) put before the caller's `:env`, which wins. A launch
+  with no `:provider` is returned as it is.
+  """
+  @spec with_provider(keyword(), Providers.getenv()) :: keyword()
+  def with_provider(opts, getenv \\ &System.get_env/1) when is_list(opts) do
+    case Keyword.pop(opts, :provider) do
+      {nil, opts} ->
+        opts
+
+      {provider, opts} ->
+        case Providers.env(provider, getenv) do
+          [] -> opts
+          env -> Keyword.update(opts, :env, env, &(env ++ &1))
+        end
+    end
+  end
+
+  defp resolve(fun) when is_function(fun, 0), do: fun.()
+  defp resolve(%{} = paths), do: {:ok, paths}
+
+  defp metered({:ok, %{events: events}} = ok, _driver, metering) do
+    meter(metering, events, :completed)
+    ok
+  end
+
+  defp metered({:error, %Interruption{reason: reason, events: events}}, _driver, metering) do
+    meter(metering, events, {:interrupted, reason})
+    {:interrupted, reason, events}
+  end
+
+  defp metered({:error, reason}, driver, metering) do
+    if pre_launch_refusal?(driver, reason) do
+      {:refused, reason}
+    else
+      meter(metering, [], {:interrupted, reason})
+      {:error, reason}
+    end
+  end
+
+  defp pre_launch_refusal?(driver, reason) do
+    Code.ensure_loaded?(driver) and function_exported?(driver, :pre_launch_refusal?, 1) and
+      driver.pre_launch_refusal?(reason)
+  end
+
+  # `record_delegated/4` never raises; a fault becomes a logged gap.
+  defp meter({attribution, injected}, events, outcome),
+    do: Axonn.ModelAccess.Consumption.record_delegated(attribution, events, outcome, injected)
+end
