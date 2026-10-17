@@ -90,6 +90,33 @@ The 9b rows add the derived properties: 12 against 4, at one line less of compan
 
 Hand-made test lines per context are `ops/baselines/hand_made_test_lines.tsv`, written by `Axonn.Examples.HandMade.write!/1`. `test/axonn/verification/hand_made_lines_test.exs` prints each context that grew past it, and fails nothing until M7.
 
+### Surfaces before derived suites ("Surfaces and journeys")
+
+| When | App or subset | Files | Lines | Tests |
+|---|---|---|---|---|
+| Before, 2026-10-17, at `802f7c2fa` | `apps/axonn_web` | 592 | 114,201 | 3,049 |
+| Before, 2026-10-17, at `802f7c2fa` | `apps/axonn_admin` | 81 | 10,937 | 330 |
+| Before, 2026-10-17, at `802f7c2fa` | gate subset | 3 | 634 | 17 |
+| After, 2026-10-17, hand-written | `apps/axonn_web` | 612 | 116,314 | 3,095 |
+| After, 2026-10-17, derived | `apps/axonn_web` | 6 | 35 | 179 derived checks, 2 journeys |
+| After, 2026-10-17 | `apps/axonn_admin` | 88 | 11,667 | 347 |
+| After, 2026-10-17 | gate subset | 9 | 1,340 | 40 |
+
+`802f7c2fa` is the pilot's base, the merge base with `main`; the after rows are the change's branch. For a revision `R` and an app `A`: files are `git ls-tree -r --name-only R -- apps/A/test | grep '_test\.exs$' | wc -l`, lines are the same list through `sed "s|^|R:|" | xargs git show | wc -l`, and tests are that output through `grep -cE '^\s*(test|property) "'`. The gate subset is `git grep -l -E "gate_kind|GateKind|Studio.Gate|Shell.Gate|gate_pane|:review|:pick_design" R -- 'apps/axonn_web/test/**/*_test.exs' 'apps/axonn_admin/test/**/*_test.exs'`, counted the same way. Derived files are `test/axonn_web/surfaces/` (one `use AxonnWeb.Surface.Test` line each) and `test/axonn_web/journeys/`; their tests are registered at compile time, so the count is what `mix test` runs.
+
+The proposal counted 596 and 82 files and a 65-file, 16,339-line gate subset. At the base the subset's pattern matches 3 files: the gate tests no longer name `gate_kind`, `GateKind` or `gate_pane`. The after subset's six other files are ones the branch added, or changed to name a gate, since the base.
+
+The pilot deleted no hand-written test. Each gate-related test was read for the behaviours it asserts:
+
+- `apps/axonn_web/test/axonn_web/live/studio/gate_pane_test.exs`: a refused answer is drawn beside its field with the typed value kept, then a valid one closes the gate, through `GatePane`'s submit. The derived `refusals` check draws `AxonnWeb.Shell.Gate` with the refusal already in hand, and the `:approves_the_draft` journey submits only a valid answer, so `GatePane`'s refusal wiring has no derived key. Kept.
+- `apps/axonn_web/test/promoted/gate_wording_test.exs`: every `GateKind` has its own second-person sentence through `AxonnWeb.Shell.Wording`, none shared. No derived check reads `Wording`; the file grades promoted scenarios. Kept.
+- `apps/axonn_web/test/promoted/the_chrome_reads_in_one_language_test.exs`: the chrome in one locale. The derived `translated` checks cover declared labels only. Kept.
+- `apps/axonn_web/test/axonn_web/live/studio_page_collection_journey_test.exs`: the studio canvas's control opens the page question, the answer survives a reload, and naming nothing is refused with the question still open (`studio/FR-177`, `studio/FR-305`). The derived checks draw the `page_collection` ask alone, not the canvas around it. Kept.
+- `apps/axonn_web/test/axonn_web/live/studio/routes_test.exs` (every studio press is routed once), `shell/pane_test.exs` (a kind's registered pane wraps its gate), `shell/live/panes_callback_test.exs` (a `panes/0` module without `render/1` does not compile) and `apps/axonn_admin/test/promoted/map_the_agent_system_in_the_admin/admin_atlas_test.exs` (a `:reviewer` stage role) match the pattern by name, and assert nothing a gate check derives. Kept.
+- `apps/axonn_web/test/axonn_web/surface/kit_test.exs` tests the kit itself. Kept.
+
+So no surface key is held twice and `apps/axonn/overlap.baseline` is unchanged. The routing pilot's per-context ceiling (`ops/baselines/hand_made_test_lines.tsv`) counts `apps/axonn` contexts only and has no `apps/axonn_web` figure to cite.
+
 ## From [`conventions.md`](conventions.md)
 
 The counts and incidents behind the rules above, kept apart so that a reader
