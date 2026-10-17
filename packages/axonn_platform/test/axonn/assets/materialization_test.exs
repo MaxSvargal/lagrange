@@ -53,7 +53,7 @@ defmodule Axonn.Assets.MaterializationTest do
 
     tenant = Generators.Tenancy.active_tenant()
     {:ok, scope} = Axonn.Scope.for_tenant(tenant.id)
-    project = Generators.Hosting.project(owner_ref: tenant.id, name: "materialization")
+    project = Axonn.Platform.TestSupport.Projects.project(owner_ref: tenant.id, name: "materialization")
 
     %{
       root: root,
@@ -175,7 +175,7 @@ defmodule Axonn.Assets.MaterializationTest do
 
       other = Generators.Tenancy.active_tenant()
       {:ok, other_scope} = Axonn.Scope.for_tenant(other.id)
-      other_project = Generators.Hosting.project(owner_ref: other.id, name: "theirs")
+      other_project = Axonn.Platform.TestSupport.Projects.project(owner_ref: other.id, name: "theirs")
 
       {:ok, theirs} =
         Assets.store_upload(other_project.id, "theirs.md", "# Theirs\n",

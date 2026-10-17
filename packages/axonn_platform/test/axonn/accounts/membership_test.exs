@@ -216,8 +216,8 @@ defmodule Axonn.Accounts.MembershipTest do
 
       # Subscribed *before* the teardown, on each member's own topic, because
       # the topic is keyed by user (`Axonn.Accounts.topic/1`).
-      Phoenix.PubSub.subscribe(Axonn.PubSub, Accounts.topic(alice.id))
-      Phoenix.PubSub.subscribe(Axonn.PubSub, Accounts.topic(bob.id))
+      Phoenix.PubSub.subscribe(Axonn.Platform.PubSub, Accounts.topic(alice.id))
+      Phoenix.PubSub.subscribe(Axonn.Platform.PubSub, Accounts.topic(bob.id))
 
       {:ok, doomed} = Axonn.Tenancy.offboard_tenant(doomed, actor: admin)
       :ok = Axonn.Tenancy.finalize_offboarding(doomed, actor: admin)

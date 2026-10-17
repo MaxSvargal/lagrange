@@ -26,8 +26,10 @@ defmodule Axonn.Accounts.Unisender.UnisenderCredentialTest do
   # found" and as "no reader found" -- one vacuous pass and one unsatisfiable
   # failure. Assert the root before scanning through it.
   defp apps_root do
-    root = Path.join(repo_root(), "apps")
-    assert File.dir?(root), "repo_root/0 does not resolve to the repository: #{repo_root()}"
+    root = repo_root()
+    assert File.dir?(Path.join(root, "apps")),
+           "repo_root/0 does not resolve to the repository: #{repo_root()}"
+
     root
   end
 
@@ -69,9 +71,8 @@ defmodule Axonn.Accounts.Unisender.UnisenderCredentialTest do
     @tag scenario: "accounts/FR-008/S2"
     test "occurs in exactly one module under apps/" do
       readers =
-        apps_root()
-        |> Path.join("**/*.ex")
-        |> Path.wildcard()
+        [Path.join(apps_root(), "apps/**/*.ex"), Path.join(apps_root(), "packages/axonn_platform/lib/**/*.ex")]
+        |> Enum.flat_map(&Path.wildcard/1)
         |> Enum.filter(&String.contains?(File.read!(&1), @variable))
         |> Enum.map(&Path.relative_to(&1, repo_root()))
 

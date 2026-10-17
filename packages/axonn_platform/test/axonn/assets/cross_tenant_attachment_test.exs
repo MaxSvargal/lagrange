@@ -108,7 +108,7 @@ defmodule Axonn.Assets.CrossTenantAttachmentTest do
   defp tenant_with_asset(label) do
     tenant = Generators.Tenancy.active_tenant()
     {:ok, scope} = Axonn.Scope.for_tenant(tenant.id)
-    project = Generators.Hosting.project(owner_ref: tenant.id, name: "assets-#{label}")
+    project = Axonn.Platform.TestSupport.Projects.project(owner_ref: tenant.id, name: "assets-#{label}")
 
     asset =
       Assets.reserve_asset!(

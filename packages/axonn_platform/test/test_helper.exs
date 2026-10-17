@@ -16,7 +16,8 @@ TestRepo
       {Phoenix.PubSub, name: Axonn.Platform.PubSub},
       {Oban, repo: TestRepo, testing: :manual, queues: false, plugins: false}
     ],
-    strategy: :one_for_one
+    strategy: :one_for_one,
+    name: Axonn.Platform.TestSupervisor
   )
 
 {:ok, _} = Axonn.Platform.Supervisor.start_link()

@@ -15,20 +15,25 @@ defmodule Axonn.Platform.Standalone.Project do
   @moduledoc "A host project as an asset's relationship and policy read it: its id and owner."
   use Ash.Resource,
     domain: Axonn.Platform.Standalone,
-    data_layer: AshPostgres.DataLayer
+    data_layer: AshPostgres.DataLayer,
+    fragments: [Axonn.Resource.PlatformRepo]
 
   postgres do
     table "hosting_projects"
-    repo Axonn.Resource.PlatformRepo
     migrate? false
   end
 
   attributes do
     uuid_v7_primary_key :id
-    attribute :owner_ref, :string, public?: true
+    attribute :owner_ref, :string, public?: true, allow_nil?: false
+    attribute :name, :string, public?: true, allow_nil?: false
   end
 
   actions do
     defaults [:read]
+
+    create :create do
+      accept [:owner_ref, :name]
+    end
   end
 end

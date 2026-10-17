@@ -1,6 +1,8 @@
 defmodule Axonn.Platform.TestSupport.Helpers do
   @moduledoc "Helpers the platform's tests share."
 
+  import ExUnit.Callbacks, only: [on_exit: 1]
+
   require Ash.Query
 
   alias Axonn.Metering
@@ -51,5 +53,34 @@ defmodule Axonn.Platform.TestSupport.Helpers do
       )
 
     count
+  end
+
+  def flush do
+    _discarded = mailbox()
+    :ok
+  end
+
+  def mailbox, do: mailbox([]) |> Enum.reverse()
+
+  def mailbox(collected) do
+    receive do
+      {:email, email} -> mailbox([email | collected])
+    after
+      0 -> collected
+    end
+  end
+
+  def restart_oban do
+    case Supervisor.restart_child(Axonn.Platform.TestSupervisor, Oban) do
+      {:ok, _pid} -> :ok
+      {:error, :running} -> :ok
+      {:error, {:already_started, _pid}} -> :ok
+    end
+  end
+
+  def without_oban! do
+    :ok = Supervisor.terminate_child(Axonn.Platform.TestSupervisor, Oban)
+    on_exit(fn -> restart_oban() end)
+    :ok
   end
 end

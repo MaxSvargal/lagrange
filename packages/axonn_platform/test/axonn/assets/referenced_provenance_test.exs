@@ -28,7 +28,7 @@ defmodule Axonn.Assets.ReferencedProvenanceTest do
     other = Generators.Tenancy.active_tenant()
     {:ok, scope} = Axonn.Scope.for_tenant(tenant.id)
     {:ok, other_scope} = Axonn.Scope.for_tenant(other.id)
-    project = Generators.Hosting.project(owner_ref: tenant.id, name: "provenance")
+    project = Axonn.Platform.TestSupport.Projects.project(owner_ref: tenant.id, name: "provenance")
 
     %{tenant: tenant, other: other, scope: scope, other_scope: other_scope, project: project}
   end

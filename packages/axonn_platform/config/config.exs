@@ -69,7 +69,11 @@ if config_env() == :test do
       Axonn.Storage.TenantLifecycle
     ]
 
-  config :axonn, Axonn.Webhooks, catalogues: [], disable_after: 15
+  config :axonn, Axonn.Webhooks,
+    catalogues: [Axonn.Platform.TestSupport.EventCatalogue],
+    disable_after: 15,
+    req_options: [plug: {Req.Test, Axonn.Webhooks.Delivery}, retry: false]
+
   config :axonn, Axonn.Webhooks.Inbound, sources: %{"stripe" => [module: Axonn.Billing.Providers.Stripe]}
 
   config :axonn, Axonn.Metering.Bounds,
@@ -86,6 +90,15 @@ if config_env() == :test do
     endpoint: "https://go2.unisender.test/ru/transactional/api/v1"
 
   config :axonn, :confirmation_link_on_screen, true
+
+  config :axonn, Axonn.Storage.Objects,
+    endpoint: System.get_env("AXONN_OBJECTS_ENDPOINT") || "http://127.0.0.1:9002",
+    bucket: System.get_env("AXONN_OBJECTS_BUCKET") || "axonn-test-assets",
+    region: System.get_env("AXONN_OBJECTS_REGION") || "us-east-1",
+    access_key_id: System.get_env("AXONN_OBJECTS_ACCESS_KEY_ID") || "GKaxonndev",
+    secret_access_key: System.get_env("AXONN_OBJECTS_SECRET_ACCESS_KEY") || "axonndevsecretkey"
+
+  config :axonn, product: Axonn.Platform.TestSupport.Product
 
   config :axonn,
     ash_domains: [
