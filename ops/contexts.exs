@@ -402,7 +402,7 @@
       Axonn.Passkeys.Strategy
     ]
   ],
-  "Product" => [layer: :l1, rank: 0, exports: [Axonn.Product]],
+  "Product" => [layer: :l1, rank: 0, exports: [Axonn.Product, Axonn.Product.Declaration]],
   "Release" => [
     layer: :l3,
     exports: [

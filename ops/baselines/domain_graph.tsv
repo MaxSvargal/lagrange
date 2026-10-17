@@ -10,6 +10,7 @@
 # commit trailer.
 Accounts	Mailer	4
 Accounts	Passkeys	8
+Accounts	Product	2	# change: refine-the-platform-and-framework
 Accounts	Tenancy	15
 Accounts	Verification	1	# change: refine-the-platform-and-framework
 Application	Accounts	1
@@ -19,6 +20,7 @@ Application	Engine	10
 Application	Hosting	7
 Application	ModelAccess	3
 Application	Observability	1
+Application	Product	1	# change: refine-the-platform-and-framework
 Application	Repo	2
 Application	Routing	5
 Application	Storage	3
@@ -67,6 +69,7 @@ Hosting	Repo	12
 Hosting	Routing	15
 Hosting	Storage	16
 Hosting	Tenancy	4
+Metering	Product	2	# change: refine-the-platform-and-framework
 Metering	Repo	1
 Metering	Tenancy	2
 ModelAccess	Assets	1
@@ -116,3 +119,4 @@ Studio	Tenancy	6
 Tenancy	Repo	5
 Webhooks	Accounts	3
 Webhooks	Http	3
+Webhooks	Product	1	# change: refine-the-platform-and-framework
