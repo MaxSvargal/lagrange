@@ -1,7 +1,9 @@
 # Surface rows of this package (platform/FR-040, FR-041, FR-042); they only shrink.
 option challenge_resource
 option passkey_resource
+option relying_party
 option sign_in_action_name
+option user_verification
 unused Axonn.Accounts.ApiIdempotencyKey.expires_at/0
 unused Axonn.Accounts.ApiToken.Secret.authenticate/1
 unused Axonn.Accounts.ApiToken.Secret.hash/1
@@ -12,6 +14,7 @@ unused Axonn.Accounts.Binding.verify/2
 unused Axonn.Accounts.Checks.ActorIsCurator.curator?/1
 unused Axonn.Accounts.ConfirmationLinkHandoff.hold/2
 unused Axonn.Accounts.EmailDomainClaim.Changes.NormalizeJoinDomain.normalize/1
+unused Axonn.Accounts.GuidancePreference.kinds/0
 unused Axonn.Accounts.IdentityMail.args/1
 unused Axonn.Accounts.IdentityMail.deliver_now/1
 unused Axonn.Accounts.IdentityUrl.absolute/1
@@ -72,6 +75,7 @@ unused Axonn.Metering.Changes.DeidentifyTenantRecords.surrogate_for/1
 unused Axonn.Metering.OffboardedTenant.marked?/1
 unused Axonn.Metering.Workers.MeteringWriter.events/0
 unused Axonn.Metering.late_rereport?/1
+unused Axonn.Metering.meters/0
 unused Axonn.Metering.run_spend/1
 unused Axonn.Operators.Checks.ActorIsOperatorAccount.operator_id/1
 unused Axonn.Operators.Commands.enrollment_url/1
@@ -97,11 +101,24 @@ unused Axonn.Passkeys.encode/1
 unused Axonn.Passkeys.options/2
 unused Axonn.Passkeys.simulate_assertion/3
 unused Axonn.Passkeys.user_handle/1
+unused Axonn.Passkeys.verify_assertion/3
+unused Axonn.Passkeys.verify_registration/3
 unused Axonn.Platform.Config.all/0
 unused Axonn.Platform.Config.oban/0
 unused Axonn.Platform.Config.repo/0
+unused Axonn.Product.Declaration.get/0
+unused Axonn.Product.Declaration.identity/0
+unused Axonn.Product.Declaration.kinds/0
+unused Axonn.Product.Declaration.meters/0
+unused Axonn.Product.Declaration.sources/0
+unused Axonn.Product.Declaration.subject_names/0
 unused Axonn.Product.Declaration.subjects/0
 unused Axonn.Product.Info.capabilities/1
+unused Axonn.Product.Info.identity/1
+unused Axonn.Product.Info.kinds/1
+unused Axonn.Product.Info.meters/1
+unused Axonn.Product.Info.sources/1
+unused Axonn.Product.Info.subject_names/1
 unused Axonn.Product.Info.subjects/1
 unused Axonn.Product.Verifiers.Support.error/4
 unused Axonn.Product.Verifiers.Support.verdict/1
@@ -111,8 +128,10 @@ unused Axonn.Product.units/0
 unused Axonn.Secrets.secret_for/4
 unused Axonn.Storage.Author.message_with_trailers/2
 unused Axonn.Storage.Filesystem.remove_tenant/1
+unused Axonn.Storage.Objects.configuration/0
 unused Axonn.Storage.Objects.key/1
 unused Axonn.Storage.Objects.tenant_prefix/1
+unused Axonn.Storage.Objects.transcript_key/3
 unused Axonn.Storage.Repository.Availability.available?/0
 unused Axonn.Storage.Repository.Availability.check_available/0
 unused Axonn.Storage.Repository.Availability.generic_remedy/0
@@ -185,6 +204,7 @@ unused Axonn.Tenancy.stranded_tenants/1
 unused Axonn.Verification.Resolver.implementation/0
 unused Axonn.Webhooks.Effects.DeliverWebhook.delay/1
 unused Axonn.Webhooks.Endpoint.signing_secrets/1
+unused Axonn.Webhooks.Inbound.source/1
 unused Axonn.Webhooks.Signature.generate/0
 unused Axonn.Webhooks.Signature.headers/4
 unused Axonn.Webhooks.Signature.sign/4

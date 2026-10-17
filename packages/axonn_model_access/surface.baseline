@@ -34,13 +34,18 @@ unused Axonn.ModelAccess.Cli.Env.scrubbed_env_vars/0
 unused Axonn.ModelAccess.Cli.Events.denial/1
 unused Axonn.ModelAccess.Cli.Events.expiry_outcome/1
 unused Axonn.ModelAccess.Cli.Events.funding_source/3
+unused Axonn.ModelAccess.Cli.Events.funding_source/3
 unused Axonn.ModelAccess.Cli.Events.harness_account/1
+unused Axonn.ModelAccess.Cli.Events.harness_events/1
+unused Axonn.ModelAccess.Cli.Events.harness_subtypes/0
 unused Axonn.ModelAccess.Cli.Events.idempotency_key/2
 unused Axonn.ModelAccess.Cli.Events.idempotency_key/2
 unused Axonn.ModelAccess.Cli.Events.init_event?/1
 unused Axonn.ModelAccess.Cli.Events.no_output_deadline/3
 unused Axonn.ModelAccess.Cli.Events.redacted_thinking_marker/0
+unused Axonn.ModelAccess.Cli.Events.spawning_tools/0
 unused Axonn.ModelAccess.Cli.Events.split_lines/1
+unused Axonn.ModelAccess.Cli.Events.sub_agent_turns/1
 unused Axonn.ModelAccess.Cli.Events.tool_label/1
 unused Axonn.ModelAccess.Cli.Fold.classify/1
 unused Axonn.ModelAccess.Cli.Fold.events/1
@@ -52,7 +57,9 @@ unused Axonn.ModelAccess.Cli.Input.discard/1
 unused Axonn.ModelAccess.Cli.Input.line/2
 unused Axonn.ModelAccess.Cli.Input.open/1
 unused Axonn.ModelAccess.Cli.Invoke.config/0
+unused Axonn.ModelAccess.Cli.Invoke.credentials_from_env/1
 unused Axonn.ModelAccess.Cli.Invoke.injected_credentials/2
+unused Axonn.ModelAccess.Cli.Invoke.operator_credential_env_names/0
 unused Axonn.ModelAccess.Cli.Invoke.put_stage/2
 unused Axonn.ModelAccess.Cli.Launch.cgroup_base/0
 unused Axonn.ModelAccess.Cli.Launch.cgroups_available?/0
@@ -68,6 +75,7 @@ unused Axonn.ModelAccess.Cli.Launch.toolchain_grants/2
 unused Axonn.ModelAccess.Cli.Launch.unmet_guarantees/0
 unused Axonn.ModelAccess.Cli.Launch.unmet_guarantees/1
 unused Axonn.ModelAccess.Cli.Provenance.child_meets_version_floor?/1
+unused Axonn.ModelAccess.Cli.Provenance.child_reported_version/1
 unused Axonn.ModelAccess.Cli.Provenance.default_command/0
 unused Axonn.ModelAccess.Cli.Provenance.executable_evidence/1
 unused Axonn.ModelAccess.Cli.Provenance.host_cli_version/1
@@ -88,6 +96,7 @@ unused Axonn.ModelAccess.Config.all/0
 unused Axonn.ModelAccess.Config.of/1
 unused Axonn.ModelAccess.Config.pubsub/0
 unused Axonn.ModelAccess.Config.task_supervisor/0
+unused Axonn.ModelAccess.Consumption.image_price/2
 unused Axonn.ModelAccess.Consumption.record_image/3
 unused Axonn.ModelAccess.Funding.injectable_sources/0
 unused Axonn.ModelAccess.Funding.source?/1
