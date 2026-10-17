@@ -1,12 +1,16 @@
 # Surface rows of this package (platform/FR-040, FR-041, FR-042); they only shrink.
 unused Axonn.ModelAccess.Backend.availability/0
 unused Axonn.ModelAccess.Backend.classify_status/1
+unused Axonn.ModelAccess.Backend.guarantee/2
+unused Axonn.ModelAccess.Backend.guarantees/0
 unused Axonn.ModelAccess.Backend.invocation_availability/1
 unused Axonn.ModelAccess.Backend.kind/0
+unused Axonn.ModelAccess.Backend.kinds/0
 unused Axonn.ModelAccess.Backend.refusal/3
 unused Axonn.ModelAccess.Backend.refusal/3
 unused Axonn.ModelAccess.Backend.refusal?/1
 unused Axonn.ModelAccess.Backend.refusal_reasons/0
+unused Axonn.ModelAccess.Backend.unmet/1
 unused Axonn.ModelAccess.Catalog.accepts_effort?/2
 unused Axonn.ModelAccess.Catalog.fetch/2
 unused Axonn.ModelAccess.Catalog.models/0
@@ -24,12 +28,15 @@ unused Axonn.ModelAccess.Cli.Env.dev_credential_env_names/0
 unused Axonn.ModelAccess.Cli.Env.fan_out_env/0
 unused Axonn.ModelAccess.Cli.Env.merge_credentials/2
 unused Axonn.ModelAccess.Cli.Env.oauth_token_env_name/0
+unused Axonn.ModelAccess.Cli.Env.pinned_env/1
 unused Axonn.ModelAccess.Cli.Env.scratch_env_vars/0
 unused Axonn.ModelAccess.Cli.Env.scrubbed_env_vars/0
 unused Axonn.ModelAccess.Cli.Events.denial/1
 unused Axonn.ModelAccess.Cli.Events.expiry_outcome/1
 unused Axonn.ModelAccess.Cli.Events.funding_source/3
 unused Axonn.ModelAccess.Cli.Events.harness_account/1
+unused Axonn.ModelAccess.Cli.Events.idempotency_key/2
+unused Axonn.ModelAccess.Cli.Events.idempotency_key/2
 unused Axonn.ModelAccess.Cli.Events.init_event?/1
 unused Axonn.ModelAccess.Cli.Events.no_output_deadline/3
 unused Axonn.ModelAccess.Cli.Events.redacted_thinking_marker/0
@@ -49,11 +56,17 @@ unused Axonn.ModelAccess.Cli.Invoke.injected_credentials/2
 unused Axonn.ModelAccess.Cli.Invoke.put_stage/2
 unused Axonn.ModelAccess.Cli.Launch.cgroup_base/0
 unused Axonn.ModelAccess.Cli.Launch.cgroups_available?/0
+unused Axonn.ModelAccess.Cli.Launch.confinement_opts/3
 unused Axonn.ModelAccess.Cli.Launch.egress_opts/1
 unused Axonn.ModelAccess.Cli.Launch.expand_permit_subpaths/2
 unused Axonn.ModelAccess.Cli.Launch.host_toolchain/0
+unused Axonn.ModelAccess.Cli.Launch.host_toolchain/2
+unused Axonn.ModelAccess.Cli.Launch.permit_extra_subpaths/1
 unused Axonn.ModelAccess.Cli.Launch.prepare_agent_home!/2
+unused Axonn.ModelAccess.Cli.Launch.toolchain_candidates/0
+unused Axonn.ModelAccess.Cli.Launch.toolchain_grants/2
 unused Axonn.ModelAccess.Cli.Launch.unmet_guarantees/0
+unused Axonn.ModelAccess.Cli.Launch.unmet_guarantees/1
 unused Axonn.ModelAccess.Cli.Provenance.child_meets_version_floor?/1
 unused Axonn.ModelAccess.Cli.Provenance.default_command/0
 unused Axonn.ModelAccess.Cli.Provenance.executable_evidence/1
@@ -76,20 +89,31 @@ unused Axonn.ModelAccess.Config.of/1
 unused Axonn.ModelAccess.Config.pubsub/0
 unused Axonn.ModelAccess.Config.task_supervisor/0
 unused Axonn.ModelAccess.Consumption.record_image/3
+unused Axonn.ModelAccess.Funding.injectable_sources/0
+unused Axonn.ModelAccess.Funding.source?/1
+unused Axonn.ModelAccess.Funding.sources/0
+unused Axonn.ModelAccess.Funding.unknown/0
 unused Axonn.ModelAccess.Images.Batch.running/1
 unused Axonn.ModelAccess.Images.Batch.start/3
 unused Axonn.ModelAccess.Images.Batch.topic/1
 unused Axonn.ModelAccess.Images.Gemini.configured?/0
 unused Axonn.ModelAccess.Images.Gemini.generate/1
 unused Axonn.ModelAccess.Images.settings/1
+unused Axonn.ModelAccess.InvocationIdentity.identified?/1
+unused Axonn.ModelAccess.InvocationIdentity.origins/0
+unused Axonn.ModelAccess.InvocationIdentity.unidentifiable/0
 unused Axonn.ModelAccess.Providers.configured?/2
 unused Axonn.ModelAccess.Providers.configured?/2
 unused Axonn.ModelAccess.Providers.env/2
 unused Axonn.ModelAccess.Providers.env/2
 unused Axonn.ModelAccess.Seed.caps/1
 unused Axonn.ModelAccess.Supervisor.start_link/1
+unused Axonn.ModelAccess.Usage.measurements/0
 unused Axonn.ModelAccess.Usage.new/3
 unused Axonn.ModelAccess.Usage.present?/2
+unused Axonn.ModelAccess.Usage.reading?/1
+unused Axonn.ModelAccess.Usage.token_fields/0
+unused Axonn.ModelAccess.Usage.unmeterable/0
 env lib/axonn/model_access/cli/env.ex 1
 env lib/axonn/model_access/cli/invoke.ex 2
 env lib/axonn/model_access/cli/launch.ex 1
