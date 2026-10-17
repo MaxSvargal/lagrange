@@ -174,3 +174,124 @@ baseline. The shell's modules SHALL have no opt-out.
 #### Scenario: the shell has none {#verification/FR-057/S3}
 - **WHEN** the baseline check reads `apps/axonn_web/lib/axonn_web/shell/`
 - **THEN** it finds no opt-out module there
+
+### Requirement: `verification/FR-041` — a file under the cap needs no row
+
+A per-file ceiling SHALL declare an absolute cap for each measured field.
+A file whose every measure is at or under the cap SHALL pass with no row
+and SHALL NOT have one. A file over a cap SHALL have a row, and SHALL pass
+only when each measure is at or under its row. `--write` SHALL lower every
+row to the measured value, SHALL delete every row the cap makes needless,
+and SHALL NOT raise any value.
+
+#### Scenario: a small file passes without a row {#verification/FR-041/S1}
+- **WHEN** a new studio component under every cap is added with no ceiling row
+- **THEN** `mix design.lint` passes
+
+#### Scenario: a needless row is deleted by --write {#verification/FR-041/S2}
+- **WHEN** a ceiling row exists for a file under every cap and `mix design.lint --write` runs
+- **THEN** the row is gone and no other row's value rose
+
+#### Scenario: a large file over its row fails {#verification/FR-041/S3}
+- **WHEN** a file over the line cap grows past its row
+- **THEN** `mix design.lint` fails and names the file, the row and the measured value
+
+### Requirement: `verification/FR-042` — a raise carries a reason a check reads
+
+A commit that raises a value in any `*.ceiling` file or `ops/baselines/*.tsv`
+SHALL carry, for each raised row, either a `Ratchet-Raise: <path> <key> --
+<reason>` trailer or an annotation on the row naming an open OpenSpec
+change. The `commit-msg` hook SHALL refuse a commit without one, and
+`mix openspec.check` SHALL report every raise on the branch since its
+merge-base with `main` that has neither.
+
+#### Scenario: an unexplained raise is refused {#verification/FR-042/S1}
+- **WHEN** a commit raises one studio-surface row and its message has no trailer
+- **THEN** the `commit-msg` hook refuses it and names the row
+
+#### Scenario: a trailer admits the raise {#verification/FR-042/S2}
+- **WHEN** the same commit carries `Ratchet-Raise: apps/axonn_web/studio-surface.ceiling <path> -- <reason>`
+- **THEN** the hook admits it
+
+#### Scenario: lowering needs nothing {#verification/FR-042/S3}
+- **WHEN** a commit only lowers or deletes rows
+- **THEN** the hook admits it with no trailer
+
+### Requirement: `verification/FR-043` — a baseline fails only on growth
+
+The domain-graph check SHALL pass when every measured edge count is at or
+under its baseline, SHALL print the `--write` command when any count is
+under, and SHALL fail only when a count is over its baseline or an edge is
+not in it. It SHALL run as a precommit step scoped to `apps/*/lib` and
+`packages/*/lib`.
+
+#### Scenario: a removed dependency passes {#verification/FR-043/S1}
+- **WHEN** a diff removes the only reference from one context to another
+- **THEN** the domain-graph check passes and prints the command that lowers the baseline
+
+#### Scenario: a new dependency fails {#verification/FR-043/S2}
+- **WHEN** a diff adds a reference between two contexts that the baseline does not list
+- **THEN** the domain-graph check fails at precommit and names the edge
+
+### Requirement: `verification/FR-049` — a gettext catalogue changes only when a message does
+
+The web app's gettext extraction SHALL write file references without line
+numbers and SHALL sort messages by msgid. Moving code within a file that
+holds a translated string SHALL NOT change any catalogue. The repository
+SHALL NOT hold a catalogue for the source locale (`en`); `en` SHALL remain
+a locale a user can choose, and a string in it SHALL render as its msgid.
+
+#### Scenario: moving a line changes no catalogue {#verification/FR-049/S1}
+- **WHEN** a `gettext` call is moved ten lines down within its file and `mix gettext.extract --merge` runs
+- **THEN** no file under `priv/gettext` changes
+
+#### Scenario: two new msgids extract independently {#verification/FR-049/S2}
+- **WHEN** two branches each add one different msgid and each runs the extraction
+- **THEN** `git merge-file` over their `default.pot` produces no conflict
+
+#### Scenario: the source locale renders its msgid {#verification/FR-049/S3}
+- **WHEN** a user whose locale is `en` loads a page
+- **THEN** every translated string renders as its msgid and no catalogue under `priv/gettext/en` exists
+
+### Requirement: `verification/FR-050` — a ceiling or baseline merges by row key
+
+Every `*.ceiling` file and every `ops/baselines/*.tsv` SHALL be merged by
+the `bookkeeping` merge driver (`ops/scripts/bookkeeping_merge.exs`) as a
+map from row key to value. A row changed on
+one side only SHALL take that side's value; a row added on one side SHALL
+be kept; a row removed on one side and unchanged on the other SHALL be
+removed. A row changed on both sides SHALL take the value the file's rule
+prescribes: the lower value for a ceiling's numeric fields, and for a
+baseline, a conflict. Comment lines changed on both sides SHALL keep both
+sides' lines. The merged file SHALL keep the current branch's row order,
+sorted by key when both sides are, and SHALL contain no conflict marker
+unless a row could not be settled, in which
+case that row alone SHALL carry the standard markers and the driver SHALL
+exit non-zero.
+
+#### Scenario: two raises of different rows merge cleanly {#verification/FR-050/S1}
+- **WHEN** one side raises the row for file A and the other the row for file B in `studio-surface.ceiling`
+- **THEN** the merge succeeds and the result holds both raised rows
+
+#### Scenario: both sides change one ceiling row {#verification/FR-050/S2}
+- **WHEN** both sides change the same ceiling row to different values
+- **THEN** the merge succeeds with the lower value of each field
+
+#### Scenario: both sides change one baseline row {#verification/FR-050/S3}
+- **WHEN** both sides change the same `domain_graph.tsv` row to different values
+- **THEN** the driver exits non-zero and only that row carries conflict markers
+
+### Requirement: `verification/FR-051` — every clone merges bookkeeping the same way
+
+`.gitattributes` SHALL assign the `bookkeeping` merge driver to every file
+`verification/FR-050` names, and `mix setup` SHALL register the driver in
+the clone's git config. A file matching those patterns without the
+attribute SHALL fail `mix openspec.check`.
+
+#### Scenario: setup registers the driver {#verification/FR-051/S1}
+- **WHEN** `mix setup` runs in a fresh worktree
+- **THEN** `git config merge.bookkeeping.driver` names `ops/scripts/bookkeeping_merge.exs`
+
+#### Scenario: an unattributed ceiling fails the check {#verification/FR-051/S2}
+- **WHEN** a new `*.ceiling` file is added under a path `.gitattributes` does not cover
+- **THEN** `mix openspec.check` fails and names the file and the `.gitattributes` line to add
