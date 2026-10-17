@@ -10,8 +10,10 @@ defmodule AxonnResource.MixProject do
       elixir: "~> 1.18",
       elixirc_paths: elixirc_paths(Mix.env()),
       start_permanent: false,
+      consolidate_protocols: Mix.env() != :test,
       deps: deps(),
       lockfile: lockfile(),
+      deps_path: deps_path(),
       description:
         "The Ash resource kernel: tenant isolation, state guards, operator access and the tenant scope.",
       package: [
@@ -33,10 +35,17 @@ defmodule AxonnResource.MixProject do
     if File.regular?(umbrella), do: umbrella, else: "mix.lock"
   end
 
+  defp deps_path do
+    umbrella = Path.expand("../../deps", __DIR__)
+    if File.dir?(umbrella), do: umbrella, else: "deps"
+  end
+
   defp deps do
     [
       {:ash, "~> 3.0"},
       {:ash_postgres, "~> 2.0"},
+      {:ash_state_machine, "~> 0.2", only: :test},
+      {:picosat_elixir, "~> 0.2", only: :test},
       {:ex_doc, "~> 0.34", only: :dev, runtime: false, optional: true}
     ]
   end

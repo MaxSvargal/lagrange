@@ -1,0 +1,243 @@
+if !Code.ensure_loaded?(Ops.PackageTests), do: Code.require_file("package_tests.ex", __DIR__)
+
+defmodule Ops.ProductTests do
+  @moduledoc """
+  What form a product test takes, what it may name, how many of each an app
+  holds against its `test.ceiling`, and how long its run took
+  (`testing/FR-011` to `FR-015`). The duplicate-key, sleep and sync scans are
+  `Ops.PackageTests`'.
+
+  An app is `dir/test`; `dir/test.ceiling` holds `hand_written N`,
+  `unkeyed N`, `slow N`, `sync N` and `wall N` (seconds). Nothing is
+  compiled: readers load this file with `Code.require_file/2`.
+  """
+
+  @apps ["apps/axonn", "apps/axonn_web", "apps/axonn_admin"]
+  @counted ["hand_written", "slow", "sync"]
+  @slow_ms 2_000
+  @wall_margin 1.2
+  @slowest 5
+
+  @forms [
+    companion: ~r/^[ \t]*use\s+Axonn\.Examples\b/m,
+    derived: ~r/^[ \t]*use\s+AxonnWeb\.Surface\.Test\b/m,
+    journey: ~r/^[ \t]*use\s+AxonnWeb\.Journey\b/m,
+    engine_kit: ~r/^[ \t]*use\s+Axonn\.Engine\.Test\.Case\b/m,
+    conformance: ~r/^[ \t]*use\s+[\w.]*Conformance\b/m
+  ]
+  @smoke ~r/^[ \t]*use\s+AxonnWeb\.Journey\s*,[^\n]*\bsmoke:\s*true/m
+  @browser ~r/^[ \t]*(@moduletag\s+(:playwright\b|\[?[^\n]*\bplaywright:\s*true)|use\s+AxonnWeb\.BrowserCase\b)/m
+  @slow_tag ~r/^[ \t]*@moduletag\s+[^\n]*\bslow:\s*"[^"]*\S[^"]*"/m
+  @grader ~r{(^|/)openspec/changes/[^/]+/contract/}
+
+  @type finding :: Ops.PackageTests.finding()
+
+  @doc "The product apps under the repository root, relative to it."
+  def apps, do: @apps
+
+  @doc "Each test file under `dir/test` with its form."
+  @spec forms(Path.t()) :: [%{file: String.t(), form: atom()}]
+  def forms(dir) do
+    for file <- test_files(dir), do: %{file: file, form: form(dir, file)}
+  end
+
+  defp form(dir, file) do
+    source = read(dir, file)
+
+    cond do
+      Regex.match?(@grader, Path.join(Path.expand(dir), file)) -> :grader
+      found = Enum.find(@forms, fn {_form, use} -> Regex.match?(use, source) end) -> elem(found, 0)
+      true -> :hand_written
+    end
+  end
+
+  @doc """
+  `:framework_subject`: a test whose subject key names a module of a
+  framework package. `:browser`: a module that drives a browser outside a
+  `use AxonnWeb.Journey, smoke: true`.
+  """
+  @spec findings(Path.t(), :framework_subject | :browser) :: [finding()]
+  def findings(dir, :framework_subject) do
+    prefixes = framework_namespaces(root_of(dir))
+
+    for test <- Ops.PackageTests.tests(dir),
+        key <- test.keys || [],
+        is_binary(key),
+        prefix = Enum.find(prefixes, &String.starts_with?(key, &1 <> ".")),
+        do: %{
+          file: test.file,
+          line: test.line,
+          detail: "#{key} names #{prefix}, a framework package's; its test belongs in that package"
+        }
+  end
+
+  def findings(dir, :browser) do
+    for file <- test_files(dir),
+        source = read(dir, file),
+        hit = Regex.run(@browser, source),
+        not Regex.match?(@smoke, source),
+        do: %{
+          file: file,
+          line: line_of(source, hd(hit)),
+          detail: "drives a browser outside a smoke journey: #{String.trim(hd(hit))}"
+        }
+  end
+
+  @doc "The counts `test.ceiling` holds for an app, without `wall`."
+  def counts(dir) do
+    forms = forms(dir)
+    sources = Enum.map(forms, & &1.file)
+
+    %{
+      "hand_written" => Enum.count(forms, &(&1.form == :hand_written)),
+      "unkeyed" => length(Ops.PackageTests.unkeyed(Ops.PackageTests.tests(dir))),
+      "slow" => Enum.count(sources, &Regex.match?(@slow_tag, read(dir, &1))),
+      "sync" => Ops.PackageTests.sync_count(dir)
+    }
+  end
+
+  @doc """
+  Every count over its row in `dir/test.ceiling`, naming the files (or, for
+  `unkeyed`, the tests) behind it; `changed:` narrows the names to those files.
+  Duplicate keys beyond `overlap.baseline` are reported too.
+  """
+  @spec check(Path.t(), keyword()) :: {:ok, []} | {:over, [finding()]}
+  def check(dir, opts \\ []) do
+    ceilings = Ops.PackageTests.ceilings(dir)
+    counts = counts(dir)
+
+    over =
+      for key <- @counted,
+          count = counts[key],
+          ceiling = Map.get(ceilings, key),
+          ceiling == nil or count > ceiling,
+          file <- named(dir, key, opts[:changed]),
+          do: %{file: file, line: nil, detail: "#{key} #{count} > #{ceiling || "no row"}"}
+
+    case over ++ Ops.PackageTests.findings(dir, :overlap, opts) do
+      [] -> {:ok, []}
+      findings -> {:over, findings}
+    end
+  end
+
+  defp named(dir, key, changed) do
+    files =
+      case key do
+        "hand_written" -> for %{form: :hand_written, file: f} <- forms(dir), do: f
+        "slow" -> Enum.filter(test_files(dir), &Regex.match?(@slow_tag, read(dir, &1)))
+        "sync" -> Enum.filter(test_files(dir), &(read(dir, &1) =~ ~r/^[ \t]*use\s+[\w.]+.*\basync:\s*false/m))
+      end
+
+    narrowed = if changed, do: Enum.filter(files, &(&1 in changed)), else: files
+    if narrowed == [], do: [nil], else: narrowed
+  end
+
+  @doc "The app's recorded single-invocation wall clock, in seconds."
+  @spec budget(Path.t()) :: {:ok, pos_integer()} | :error
+  def budget(dir), do: Map.fetch(Ops.PackageTests.ceilings(dir), "wall")
+
+  @doc """
+  A timing report's findings: each file over two seconds with no `slow:`
+  reason, and, unless `partial: true`, a run over `budget_s` by more than a
+  fifth, naming its five slowest files.
+  """
+  @spec speed([%{file: String.t(), ms: number(), slow: String.t() | nil}], keyword()) ::
+          [finding()]
+  def speed(rows, opts) do
+    files =
+      for %{file: file, ms: ms} = row <- rows,
+          ms > @slow_ms,
+          row[:slow] in [nil, ""],
+          do: %{file: file, line: nil, detail: "#{file} took #{seconds(ms)} with no `slow:` reason"}
+
+    budget = Keyword.fetch!(opts, :budget_s)
+    wall = Keyword.fetch!(opts, :wall_s)
+
+    run =
+      if !opts[:partial] and wall > budget * @wall_margin do
+        slowest =
+          rows
+          |> Enum.sort_by(& &1.ms, :desc)
+          |> Enum.take(@slowest)
+          |> Enum.map_join(", ", &"#{&1.file} (#{seconds(&1.ms)})")
+
+        [
+          %{
+            file: nil,
+            line: nil,
+            detail: "the run took #{wall} s against a #{budget} s budget; slowest: #{slowest}"
+          }
+        ]
+      else
+        []
+      end
+
+    files ++ run
+  end
+
+  defp seconds(ms), do: :erlang.float_to_binary(ms / 1000, decimals: 1) <> " s"
+
+  @doc "Reads the timing report `path` as `{rows, wall_s}`."
+  def report(path) do
+    %{"files" => files, "wall_ms" => wall_ms} = JSON.decode!(File.read!(path))
+    rows = for f <- files, do: %{file: f["file"], ms: f["ms"], slow: f["slow"]}
+    {rows, wall_ms / 1000}
+  end
+
+  @doc """
+  The post-suite check an app's `test_helper.exs` runs: reads the timing
+  report and prints the speed findings. Returns them.
+  """
+  def after_suite(dir, path, partial?) do
+    with true <- File.exists?(path),
+         {:ok, budget} <- budget(dir) do
+      {rows, wall} = report(path)
+      findings = speed(rows, budget_s: budget, wall_s: Float.round(wall, 1), partial: partial?)
+
+      if findings != [] do
+        IO.puts(
+          :stderr,
+          "\nspeed (testing/FR-014):\n" <> Enum.map_join(findings, "\n", &("  " <> &1.detail))
+        )
+      end
+
+      findings
+    else
+      _ -> []
+    end
+  end
+
+  # -- framework namespaces --------------------------------------------------
+
+  defp framework_namespaces(root) do
+    for package <- Path.wildcard(Path.join(root, "packages/*/mix.exs")),
+        file <- Path.wildcard(Path.join(Path.dirname(package), "lib/**/*.ex")),
+        [_, module] <- Regex.scan(~r/^\s*defmodule\s+([\w.]+)/m, File.read!(file)),
+        parts = String.split(module, "."),
+        length(parts) >= 2 and hd(parts) != "Mix",
+        uniq: true,
+        do: parts |> Enum.take(2) |> Enum.join(".")
+  end
+
+  defp root_of(dir) do
+    root = Path.expand("../..", __DIR__)
+    if File.dir?(Path.join(root, "packages")), do: root, else: Path.expand(dir)
+  end
+
+  # -- files -----------------------------------------------------------------
+
+  defp test_files(dir) do
+    dir
+    |> Path.join("test/**/*_test.exs")
+    |> Path.wildcard()
+    |> Enum.map(&Path.relative_to(&1, dir))
+    |> Enum.sort()
+  end
+
+  defp read(dir, file), do: File.read!(Path.join(dir, file))
+
+  defp line_of(source, hit) do
+    {index, _} = :binary.match(source, hit)
+    source |> binary_part(0, index) |> String.split("\n") |> length()
+  end
+end
