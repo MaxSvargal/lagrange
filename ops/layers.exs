@@ -214,7 +214,6 @@
       "apps/axonn/lib/axonn.ex",
       "apps/axonn/lib/axonn/application.ex",
       "apps/axonn/lib/axonn/application/",
-      "apps/axonn/lib/axonn/builder.ex",
       "apps/axonn/lib/axonn/build/",
       "apps/axonn/lib/axonn/design/",
       "apps/axonn/lib/axonn/hosting/",

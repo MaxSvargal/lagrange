@@ -10,7 +10,7 @@
 # commit trailer.
 Accounts	Mailer	4
 Accounts	Passkeys	8
-Accounts	Product	2	# change: refine-the-platform-and-framework
+Accounts	Product	3	# change: refine-the-platform-and-framework
 Accounts	Tenancy	15
 Accounts	Verification	1	# change: refine-the-platform-and-framework
 Application	Accounts	1
@@ -27,22 +27,23 @@ Application	Storage	3
 Application	Studio	2
 Application	Tracing	1
 Assets	Storage	5
-Axonn	Accounts	3
-Axonn	Billing	2
+Axonn	Accounts	1
 Axonn	Operators	1
-Axonn	Product	1
 Axonn	Repo	1
 Billing	Http	1
 Billing	Metering	9
 Billing	Operators	2
 Billing	Tenancy	12
 Billing	Webhooks	5
+Build	Accounts	3	# change: refine-the-platform-and-framework
 Build	Assets	1
+Build	Billing	2	# change: refine-the-platform-and-framework
 Build	Design	70
 Build	Engine	150
-Build	Hosting	28
+Build	Hosting	29	# change: refine-the-platform-and-framework
 Build	Http	1
 Build	Metering	1
+Build	Product	1	# change: refine-the-platform-and-framework
 Build	Storage	7
 Build	Studio	1
 Design	Accounts	4
@@ -60,11 +61,12 @@ Design	Studio	2
 Design	Tenancy	5
 Engine	Tracing	16
 Engine	Verification	3
-Hosting	Accounts	6
+Hosting	Accounts	7	# change: refine-the-platform-and-framework
 Hosting	Billing	1
 Hosting	Http	1
 Hosting	Metering	1
 Hosting	Operators	1
+Hosting	Product	1	# change: refine-the-platform-and-framework
 Hosting	Repo	12
 Hosting	Routing	15
 Hosting	Storage	16
