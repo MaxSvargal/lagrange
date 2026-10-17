@@ -476,6 +476,7 @@
   "Tracing" => [layer: :l2, exports: [Axonn.Tracing]],
   "Verification" => [
     layer: :l1,
+    rank: 0,
     exports: []
   ],
   "Webhooks" => [
