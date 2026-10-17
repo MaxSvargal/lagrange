@@ -1,0 +1,72 @@
+defmodule Axonn.Accounts.LocaleTest do
+  @moduledoc """
+  A person has a language, from a closed set, and changes
+  only their own.
+
+  The set is asserted exactly, not as "contains en and ru": a third value added
+  here without its catalogue is the half-translated screen `accounts/FR-010/S4`
+  forbids, so adding one has to turn something red.
+  """
+  use Axonn.Platform.DataCase, async: true
+
+  alias Axonn.Accounts
+  alias Axonn.Accounts.Locale
+  alias Axonn.Platform.TestRepo, as: Repo
+  alias Axonn.TestSupport.Generators
+
+  test "the set of languages is exactly English and Russian, each with a name" do
+    assert Locale.values() == [:en, :ru]
+
+    for value <- Locale.values() do
+      assert is_binary(Locale.label(value)) and Locale.label(value) != "",
+             "#{inspect(value)} has no label, so a language picker would show an identifier"
+    end
+  end
+
+  test "an account that existed before the column reads English" do
+    id = Ecto.UUID.generate()
+
+    # The row a pre-migration account is: inserted without `locale`, so the
+    # database default is what fills it -- which is the backfill claim.
+    Repo.query!(
+      "INSERT INTO users (id, email, hashed_password) VALUES ($1, $2, 'x')",
+      [Ecto.UUID.dump!(id), "old-#{System.unique_integer([:positive])}@example.test"]
+    )
+
+    user = Ash.get!(Accounts.User, id, authorize?: false)
+    assert user.locale == :en
+  end
+
+  test "a new account reads English until something says otherwise" do
+    {user, _password} = Generators.Accounts.user()
+    assert user.locale == :en
+  end
+
+  test "a person sets their own language and reads it back" do
+    {user, _password} = Generators.Accounts.user()
+
+    assert {:ok, changed} = Accounts.change_locale(user, :ru, actor: user)
+    assert changed.locale == :ru
+    assert Ash.get!(Accounts.User, user.id, actor: user).locale == :ru
+  end
+
+  test "a language outside the set is refused, not stored" do
+    {user, _password} = Generators.Accounts.user()
+
+    assert {:error, %Ash.Error.Invalid{}} = Accounts.change_locale(user, :pt, actor: user)
+    assert Ash.get!(Accounts.User, user.id, actor: user).locale == :en
+  end
+
+  test "nobody changes another person's language" do
+    {user, _password} = Generators.Accounts.user()
+    {other, _password} = Generators.Accounts.user()
+
+    assert {:error, %Ash.Error.Forbidden{}} = Accounts.change_locale(user, :ru, actor: other)
+    assert Ash.get!(Accounts.User, user.id, actor: user).locale == :en
+  end
+
+  test "a change with no actor is refused" do
+    {user, _password} = Generators.Accounts.user()
+    assert {:error, %Ash.Error.Forbidden{}} = Accounts.change_locale(user, :ru)
+  end
+end
