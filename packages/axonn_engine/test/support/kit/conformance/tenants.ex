@@ -1,0 +1,43 @@
+defmodule Axonn.Engine.Tenants.Conformance do
+  @moduledoc """
+  The suite every `Axonn.Engine.Tenants` adapter is held to
+  (`verification/FR-037`):
+
+      use Axonn.DataCase, async: true
+      use Axonn.Engine.Tenants.Conformance, adapter: MyTenants
+  """
+
+  defmacro __using__(opts) do
+    quote bind_quoted: [opts: opts] do
+      @adapter Keyword.fetch!(opts, :adapter)
+
+      describe "tenants conformance (#{inspect(@adapter)})" do
+        test "declares the tenants behaviour" do
+          behaviours = Keyword.get_values(@adapter.module_info(:attributes), :behaviour)
+          assert Axonn.Engine.Tenants in List.flatten(behaviours)
+        end
+
+        test "an ensured tenant is read back, active, and ensured again unchanged" do
+          id = Ash.UUIDv7.generate()
+          name = "Conformance #{System.unique_integer([:positive])}"
+
+          assert ^id = @adapter.ensure(id, name)
+          assert {:ok, %{id: ^id, name: ^name}} = @adapter.fetch(id)
+          assert %{name: ^name} = @adapter.fetch!(id, [:name])
+          assert id in @adapter.active()
+
+          assert ^id = @adapter.ensure(id, "Renamed")
+          assert {:ok, %{name: ^name}} = @adapter.fetch(id)
+        end
+
+        test "an unknown tenant or operator is refused" do
+          assert {:error, _} = @adapter.fetch(Ash.UUIDv7.generate())
+          assert {:error, _} = @adapter.operator(Ash.UUIDv7.generate())
+
+          assert {:error, _} =
+                   @adapter.operator_by_email("nobody-#{System.unique_integer()}@axonn.invalid")
+        end
+      end
+    end
+  end
+end

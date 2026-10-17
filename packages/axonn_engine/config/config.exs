@@ -12,3 +12,7 @@ if config_env() in [:dev, :test] do
       consumption: Axonn.Engine.Standalone.Consumption
     ]
 end
+
+if config_env() == :test do
+  config :axonn_engine, Axonn.Engine, pipelines: Axonn.Engine.Test.Pipelines
+end

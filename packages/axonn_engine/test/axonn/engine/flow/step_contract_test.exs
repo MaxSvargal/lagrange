@@ -1,0 +1,66 @@
+defmodule Axonn.Engine.Flow.StepContractTest.Checks do
+  @moduledoc false
+  def positive?(state, _context), do: state["input"]["n"] > 0
+end
+
+defmodule Axonn.Engine.Flow.StepContractTest do
+  @moduledoc "`verification/FR-002`: a step's checks name a remote function, and its outcomes are step results."
+  use ExUnit.Case, async: true
+
+  alias Axonn.Engine.Flow.Info
+  alias Axonn.Engine.Flow.StepContractTest.Checks
+
+  defp compile(options) do
+    name = "Axonn.Engine.Flow.StepContractTest.Probe#{System.unique_integer([:positive])}"
+
+    [{module, _binary}] =
+      Code.compile_string("""
+      defmodule #{name} do
+        use Axonn.Engine.Flow
+
+        conversation(false)
+        capacity(holds_tenant_slot?: false)
+
+        flow do
+          step :check_n, run: Axonn.Engine.Test.Flows.Bodies.Mark, #{options}
+        end
+
+        def local(_state, _context), do: true
+      end
+      """)
+
+    module
+  end
+
+  test "a {module, function} and a remote capture are kept on the step" do
+    module =
+      compile(
+        "requires: {Axonn.Engine.Flow.StepContractTest.Checks, :positive?}, " <>
+          "invariant: &Axonn.Engine.Flow.StepContractTest.Checks.positive?/2, " <>
+          "outcomes: [:ok, {:error, :refused}], untested: \"a probe\""
+      )
+
+    assert {:ok, step} = Info.step(module, :check_n)
+    assert step.requires == {Checks, :positive?}
+    assert step.invariant == (&Checks.positive?/2)
+    assert step.outcomes == [:ok, {:error, :refused}]
+  end
+
+  test "a local capture refuses the build, naming the step" do
+    assert_raise Spark.Error.DslError, ~r/:check_n.*requires/s, fn ->
+      compile("requires: &local/2")
+    end
+  end
+
+  test "an anonymous function refuses the build, naming the step" do
+    assert_raise Spark.Error.DslError, ~r/:check_n.*ensures/s, fn ->
+      compile("ensures: fn _result, _state -> true end")
+    end
+  end
+
+  test "an outcome that is no step result refuses the build" do
+    assert_raise Spark.Error.DslError, ~r/:maybe/, fn ->
+      compile("outcomes: [:ok, :maybe]")
+    end
+  end
+end
