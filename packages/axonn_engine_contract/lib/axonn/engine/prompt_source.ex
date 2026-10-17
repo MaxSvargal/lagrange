@@ -1,20 +1,32 @@
 defmodule Axonn.Engine.PromptSource do
   @moduledoc """
-  What the prompts read from the product (`agents/FR-392`), declared as its
-  pipeline's `prompt module`. Every callback is optional: a product without
-  lanes has none, a lane method is sent as written, and a product that
-  reads no brief has no fields, words, links or pages. `run` is the engine's
-  run row.
+  What the prompts read from the product (`agents/FR-392`,
+  `platform/FR-036`), declared as its pipeline's `prompt module`. Every
+  callback is optional: a product that declares no inputs for a role gives
+  that role none, and one with no named methods or answer fields has none.
+  `run` is the engine's run row.
   """
 
-  @doc "The lane methods the product registers, each a prompt subject `lane.<name>`."
-  @callback lanes() :: [String.t()]
+  @doc "The names of the inputs a stage of `role` is given from the product."
+  @callback declared(role :: atom()) :: [String.t()]
 
-  @doc "A lane's method, `mode`, composed with the shared `environment` text."
-  @callback compose_method(mode :: String.t(), environment :: String.t() | nil) :: String.t()
+  @doc """
+  The values of the inputs `role` declares, as one map, from what the engine
+  holds when the stage is created: `%{run: run, ash: keyword()}`.
+  """
+  @callback inputs(role :: atom(), given :: map()) :: %{String.t() => term()}
 
-  @doc "The fields a brief settles, in the order they are asked."
-  @callback brief_fields() :: [String.t()]
+  @doc "The run's size facts a plan is read against, by name."
+  @callback measures(run :: struct(), ash :: keyword()) :: %{String.t() => non_neg_integer()}
+
+  @doc "The named methods the product registers, each a prompt subject under its name."
+  @callback methods() :: [String.t()]
+
+  @doc "A named method, `mode`, composed with the shared text the product holds for every method."
+  @callback compose_method(mode :: String.t(), shared :: String.t() | nil) :: String.t()
+
+  @doc "The fields a person's answer settles, in the order they are asked."
+  @callback fields() :: [String.t()]
 
   @doc "What the person said in a stage's `input`, as one text."
   @callback said(input :: map()) :: String.t()
@@ -22,21 +34,12 @@ defmodule Axonn.Engine.PromptSource do
   @doc "The links written in `text`, each a map with a `\"url\"`."
   @callback links(text :: String.t()) :: [map()]
 
-  @doc "The pages of the run's application the roles are told about."
-  @callback pages(run :: struct()) :: [map()]
-
-  @doc "How many items the run's plan holds that the person kept."
-  @callback plan_items(run :: struct(), ash :: keyword()) :: non_neg_integer()
-
-  @doc "The acceptance notes a judging stage of the run checks."
-  @callback acceptance(run :: struct(), ash :: keyword()) :: [map()]
-
-  @optional_callbacks lanes: 0,
+  @optional_callbacks declared: 1,
+                      inputs: 2,
+                      measures: 2,
+                      methods: 0,
                       compose_method: 2,
-                      brief_fields: 0,
+                      fields: 0,
                       said: 1,
-                      links: 1,
-                      pages: 1,
-                      plan_items: 2,
-                      acceptance: 2
+                      links: 1
 end
