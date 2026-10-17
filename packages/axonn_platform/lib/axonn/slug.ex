@@ -1,0 +1,15 @@
+defmodule Axonn.Slug do
+  @moduledoc """
+  The hyphenated slug files and records are named by. Callers that cap
+  the length or need a fallback for an empty slug apply it to the result.
+  """
+
+  @doc "Downcased, each run of other than `[a-z0-9]` as `-`, trimmed of `-`."
+  @spec hyphenate(String.t()) :: String.t()
+  def hyphenate(text) do
+    text
+    |> String.downcase()
+    |> String.replace(~r/[^a-z0-9]+/, "-")
+    |> String.trim("-")
+  end
+end

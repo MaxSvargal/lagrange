@@ -1,0 +1,34 @@
+defmodule Axonn.Platform.Standalone do
+  @moduledoc """
+  The host a build of the package alone compiles against (`platform/FR-008`):
+  the project an asset belongs to, which `config :axonn, Axonn.Assets.Asset, project_resource:`
+  names when no host does.
+  """
+  use Ash.Domain, validate_config_inclusion?: false
+
+  resources do
+    resource Axonn.Platform.Standalone.Project
+  end
+end
+
+defmodule Axonn.Platform.Standalone.Project do
+  @moduledoc "A host project as an asset's relationship and policy read it: its id and owner."
+  use Ash.Resource,
+    domain: Axonn.Platform.Standalone,
+    data_layer: AshPostgres.DataLayer
+
+  postgres do
+    table "hosting_projects"
+    repo Axonn.Resource.PlatformRepo
+    migrate? false
+  end
+
+  attributes do
+    uuid_v7_primary_key :id
+    attribute :owner_ref, :string, public?: true
+  end
+
+  actions do
+    defaults [:read]
+  end
+end

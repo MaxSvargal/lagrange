@@ -1,0 +1,105 @@
+defmodule Axonn.Product.Dsl do
+  @moduledoc """
+  The sections of a product declaration (`platform/FR-035`): `identity`,
+  `notifications`, `guidance`, `meters`, `inbound` and `capabilities`
+  (`platform/FR-037`).
+  """
+
+  alias Axonn.Product.{Capability, Kind, Meter, Source, Subject, Transformers, Verifiers}
+
+  @identity %Spark.Dsl.Section{
+    name: :identity,
+    describe: "Who the product is to the people it serves.",
+    schema: [
+      name: [type: :string, required: true, doc: "The product's name, as a person reads it."],
+      theme: [type: :atom, doc: "The theme the product's pages render in."],
+      currency: [type: :atom, required: true, doc: "The default currency, as `:usd`."],
+      payments: [type: :module, doc: "The payment provider, an `Axonn.Billing.Provider`."]
+    ]
+  }
+
+  @subject %Spark.Dsl.Entity{
+    name: :subject,
+    describe: "A notification subject a person can turn on or off.",
+    target: Subject,
+    args: [:name],
+    schema: [
+      name: [type: :atom, required: true],
+      sender: [type: :module, required: true, doc: "The module that sends its notification."],
+      default: [type: :boolean, default: false, doc: "Whether it is on before a person answers."]
+    ]
+  }
+
+  @notifications %Spark.Dsl.Section{
+    name: :notifications,
+    describe: "The notification subjects, besides the platform's own.",
+    entities: [@subject]
+  }
+
+  @kind %Spark.Dsl.Entity{
+    name: :kind,
+    describe: "A guidance kind.",
+    target: Kind,
+    args: [:name],
+    schema: [name: [type: :atom, required: true]]
+  }
+
+  @guidance %Spark.Dsl.Section{
+    name: :guidance,
+    describe: "The guidance kinds, in the order a person is asked.",
+    entities: [@kind]
+  }
+
+  @meter %Spark.Dsl.Entity{
+    name: :meter,
+    describe: "A quantity the product meters.",
+    target: Meter,
+    args: [:name],
+    schema: [
+      name: [type: :atom, required: true],
+      unit: [type: :atom, required: true, doc: "One of `Axonn.Product.units/0`."]
+    ]
+  }
+
+  @meters %Spark.Dsl.Section{
+    name: :meters,
+    describe: "The meters, in the order they are reported.",
+    entities: [@meter]
+  }
+
+  @source %Spark.Dsl.Entity{
+    name: :source,
+    describe: "An inbound webhook source.",
+    target: Source,
+    args: [:name],
+    schema: [
+      name: [type: :atom, required: true],
+      verifier: [type: :module, required: true, doc: "An `Axonn.Webhooks.Inbound` module."]
+    ]
+  }
+
+  @inbound %Spark.Dsl.Section{
+    name: :inbound,
+    describe: "The inbound webhook sources.",
+    entities: [@source]
+  }
+
+  @capability %Spark.Dsl.Entity{
+    name: :capability,
+    describe: "A capability the product owns, as `:app_hosting`.",
+    target: Capability,
+    args: [:name],
+    schema: [name: [type: :atom, required: true]]
+  }
+
+  @capabilities %Spark.Dsl.Section{
+    name: :capabilities,
+    describe: "The capabilities whose processes, queues and routes the release holds.",
+    entities: [@capability]
+  }
+
+  use Spark.Dsl.Extension,
+    sections: [@identity, @notifications, @guidance, @meters, @inbound, @capabilities],
+    transformers: [Transformers.Check],
+    verifiers: [Verifiers.Modules]
+end

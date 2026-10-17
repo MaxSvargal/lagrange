@@ -1,0 +1,22 @@
+defmodule Axonn.Tenancy.Changes.BroadcastStateChange do
+  @moduledoc """
+  Broadcasts a tenant state change so work already in flight learns about it.
+
+  Suspension must reach open connections, such as a mounted LiveView, not only
+  new requests. Subscribers use `Axonn.Tenancy.topic/1`.
+  """
+  use Ash.Resource.Change
+
+  @impl true
+  def change(changeset, _opts, _context) do
+    Ash.Changeset.after_action(changeset, fn _changeset, tenant ->
+      Phoenix.PubSub.broadcast(
+        Axonn.Platform.Config.pubsub(),
+        Axonn.Tenancy.topic(tenant.id),
+        {:tenant_state_changed, tenant.id, tenant.state}
+      )
+
+      {:ok, tenant}
+    end)
+  end
+end

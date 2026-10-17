@@ -1,0 +1,25 @@
+defmodule Axonn.Secrets do
+  use AshAuthentication.Secret
+
+  def secret_for(
+        [:authentication, :tokens, :signing_secret],
+        Axonn.Accounts.User,
+        _opts,
+        _context
+      ) do
+    Application.fetch_env(:axonn, :token_signing_secret)
+  end
+
+  # Derived from the same configured secret under its own salt, so a
+  # customer's token never verifies as an operator's.
+  def secret_for(
+        [:authentication, :tokens, :signing_secret],
+        Axonn.Operators.Operator,
+        _opts,
+        _context
+      ) do
+    with {:ok, base} <- Application.fetch_env(:axonn, :token_signing_secret) do
+      {:ok, base |> Plug.Crypto.KeyGenerator.generate("operator tokens") |> Base.encode64()}
+    end
+  end
+end

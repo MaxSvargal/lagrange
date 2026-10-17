@@ -1,0 +1,109 @@
+defmodule Axonn.Passkeys.Strategy.Plug do
+  @moduledoc """
+  The `passkey` strategy's two phases: `options` answers
+  request options and binds the challenge to the session, beside the last few
+  so each open tab keeps its own; `sign_in` runs the
+  sign-in read and leaves the result to the app's `AuthController`.
+  """
+
+  import Ash.PlugHelpers, only: [get_actor: 1, get_tenant: 1, get_context: 1]
+  import AshAuthentication.Plug.Helpers, only: [store_authentication_result: 2]
+
+  alias AshAuthentication.Errors.AuthenticationFailed
+  alias Axonn.Passkeys.Strategy
+
+  @session_key "passkey_challenge"
+  @bound_per_session 8
+
+  @doc "The session key the issued challenge id lives under."
+  def session_key, do: @session_key
+
+  @doc false
+  def options(conn, strategy) do
+    with {:ok, rp} <- Axonn.Passkeys.relying_party(strategy.relying_party),
+         {:ok, challenge} <-
+           Axonn.Passkeys.Challenges.issue(strategy.challenge_resource, :sign_in) do
+      public_key =
+        Axonn.Passkeys.options(:sign_in,
+          relying_party: rp,
+          challenge: challenge.challenge,
+          user_verification: Strategy.user_verification(strategy)
+        )
+
+      conn
+      |> Plug.Conn.put_session(
+        @session_key,
+        [challenge.id | bound(conn)] |> Enum.take(@bound_per_session)
+      )
+      |> Plug.Conn.put_resp_content_type("application/json")
+      |> Plug.Conn.send_resp(
+        200,
+        Jason.encode!(%{"challengeId" => challenge.id, "publicKey" => public_key})
+      )
+    else
+      {:error, :unconfigured} -> Plug.Conn.send_resp(conn, 404, "")
+      {:error, _reason} -> Plug.Conn.send_resp(conn, 503, "")
+    end
+  end
+
+  @doc false
+  def sign_in(conn, strategy) do
+    bound = bound(conn)
+    posted = conn.params["challengeId"]
+
+    conn =
+      case List.delete(bound, posted) do
+        [] -> Plug.Conn.delete_session(conn, @session_key)
+        rest -> Plug.Conn.put_session(conn, @session_key, rest)
+      end
+
+    params = %{"challenge_id" => posted, "response" => conn.params["credential"]}
+
+    context = Map.put(get_context(conn) || %{}, :passkey_session_challenge, bound)
+
+    opts =
+      [actor: get_actor(conn), tenant: get_tenant(conn), context: context]
+      |> Enum.reject(&is_nil(elem(&1, 1)))
+
+    store_authentication_result(conn, run_sign_in(strategy, params, opts))
+  end
+
+  defp bound(conn) do
+    case Plug.Conn.get_session(conn, @session_key) do
+      ids when is_list(ids) -> Enum.filter(ids, &is_binary/1)
+      id when is_binary(id) -> [id]
+      _none -> []
+    end
+  end
+
+  @doc false
+  def run_sign_in(strategy, params, options) do
+    {context, options} = Keyword.pop(options, :context, %{})
+
+    context =
+      context
+      |> Map.new()
+      |> Map.merge(%{strategy_name: strategy.name, private: %{ash_authentication?: true}})
+
+    options =
+      Keyword.put_new_lazy(options, :domain, fn ->
+        AshAuthentication.Info.domain!(strategy.resource)
+      end)
+
+    strategy.resource
+    |> Ash.Query.new()
+    |> Ash.Query.set_context(context)
+    |> Ash.Query.for_read(strategy.sign_in_action_name, params, options)
+    |> Ash.read()
+    |> case do
+      {:ok, [user]} -> {:ok, user}
+      {:ok, _none_or_many} -> {:error, failed(strategy, "no single account")}
+      {:error, %AuthenticationFailed{} = error} -> {:error, error}
+      {:error, error} -> {:error, failed(strategy, error)}
+    end
+  end
+
+  defp failed(strategy, caused_by) do
+    AuthenticationFailed.exception(strategy: strategy, caused_by: caused_by)
+  end
+end

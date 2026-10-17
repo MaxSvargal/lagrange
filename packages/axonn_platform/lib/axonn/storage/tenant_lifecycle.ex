@@ -1,0 +1,16 @@
+defmodule Axonn.Storage.TenantLifecycle do
+  @moduledoc """
+  Storage's part of a tenant's lifecycle (`platform/FR-013`): a purged
+  tenant's stored objects, then its workspace, are removed
+  (`tenancy/FR-015`).
+  """
+  @behaviour Axonn.Tenancy.Lifecycle
+
+  alias Axonn.Storage.Filesystem
+  alias Axonn.Storage.Objects
+
+  @impl true
+  def purge(tenant_id) do
+    with :ok <- Objects.delete_prefix(tenant_id), do: Filesystem.remove_tenant(tenant_id)
+  end
+end

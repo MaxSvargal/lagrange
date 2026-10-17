@@ -1,0 +1,66 @@
+# The platform's price list (`billing/FR-001`, `billing/FR-008`), written into
+# `billing_plans` by `mix axonn.billing.seed_plans` (or
+# `bin/axonn eval "Axonn.Release.seed_billing_plans()"` in a release).
+#
+# Seeding is keyed on `key`: running it again updates a plan in place and
+# never adds a second row. A plan removed from this file stays in the table,
+# since subscriptions may still name it.
+#
+# `key` and `tier` are one of `Axonn.Tenancy.Plans.keys/0`. `included_tokens`
+# is the allowance per billing period; the settings page shows it in credits
+# of 50 000 tokens. A plan with no `monthly_price_usd` is sold by contact.
+#
+# `provider_refs` maps a provider's key to that provider's ids for the plan.
+# For Stripe, `price` is the recurring price and `meter_price` the metered
+# overage price. Fill them with the ids from your Stripe account: a seed
+# that leaves them empty keeps the ones already stored.
+# `usd_per_credit` is what one credit is worth in US dollars: Pro's $25 for its
+# 100 credits. A generated image's price is converted to credits at this rate
+# (`billing/FR-010`).
+usd_per_credit: 0.25
+
+plans:
+  - key: free
+    tier: free
+    monthly_price_usd: 0
+    included_tokens: 1500000
+    features:
+      - 30 credits a month
+      - Public projects
+      - Unlimited collaborators
+    provider_refs: {}
+
+  - key: pro
+    tier: pro
+    monthly_price_usd: 25
+    included_tokens: 5000000
+    features:
+      - 100 credits a month
+      - Private projects
+      - Custom domains
+      - Remove the Axonn badge
+      - Production sandboxes stay running
+      - Deeper agents (higher effort on retries)
+    provider_refs: {}
+
+  - key: business
+    tier: business
+    monthly_price_usd: 50
+    included_tokens: 5000000
+    features:
+      - Everything in Pro
+      - SSO
+      - Opt out of data training
+      - Roles and permissions
+      - Reasoning-tier planner and coder
+
+  - key: enterprise
+    tier: enterprise
+    included_tokens: 25000000
+    features:
+      - Everything in Business
+      - Custom allowance and pricing
+      - SCIM and audit logs
+      - Dedicated support
+      - Highest agent depth
+    provider_refs: {}
