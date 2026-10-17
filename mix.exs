@@ -64,7 +64,7 @@ defmodule Axonn.Umbrella.MixProject do
       axonn: [
         applications: [axonn: :permanent, axonn_web: :permanent, axonn_admin: :permanent],
         include_executables_for: [:unix],
-        steps: [:assemble, &strip_dev_seeds/1, &write_sandbox_boot/1]
+        steps: [:assemble, &strip_dev_seeds/1, &write_sandbox_boot/1, &write_commit/1]
       ]
     ]
   end
@@ -96,6 +96,20 @@ defmodule Axonn.Umbrella.MixProject do
     File.write!(base <> ".boot", :erlang.term_to_binary({:script, id, instructions}))
     File.rm!(base <> ".script")
     File.rm!(base <> ".rel")
+    release
+  end
+
+  # `deployment/FR-020/S1`: the release names the commit it was built from.
+  defp write_commit(release) do
+    commit =
+      with git when is_binary(git) <- System.find_executable("git"),
+           {sha, 0} <- System.cmd(git, ["rev-parse", "HEAD"], stderr_to_stdout: true) do
+        String.trim(sha)
+      else
+        _ -> System.get_env("AXONN_RELEASE_COMMIT", "unknown")
+      end
+
+    File.write!(Path.join(release.path, "COMMIT"), commit <> "\n")
     release
   end
 
