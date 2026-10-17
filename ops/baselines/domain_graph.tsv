@@ -41,7 +41,7 @@ Build	Assets	1
 Build	Billing	2	# change: refine-the-platform-and-framework
 Build	Design	70
 Build	Engine	150
-Build	Hosting	29	# change: refine-the-platform-and-framework
+Build	Hosting	31	# change: refine-the-platform-and-framework
 Build	Http	1
 Build	Metering	1
 Build	Product	1	# change: refine-the-platform-and-framework
@@ -49,8 +49,8 @@ Build	Storage	7
 Build	Studio	1
 Design	Accounts	4
 Design	Assets	20
-Design	Build	16
-Design	Engine	202
+Design	Build	18	# change: refine-the-platform-and-framework
+Design	Engine	201
 Design	Hosting	39
 Design	Http	11
 Design	Metering	1
