@@ -1682,6 +1682,12 @@ Then:
   - Every guidance preference the acting person holds.
   - prepare build(options: `[sort: [kind: :asc]]`)
 
+#### Resource-level changes
+
+Applied to every action of the matching type, not to one action.
+
+- validate `Axonn.Accounts.Validations.Declared`(field: `:kind`, among: `:kinds`)
+
 #### Policies
 
 ```
@@ -2017,6 +2023,12 @@ Then:
   - arg `tenant_id`: `UUID`, nullable no
   - filter `tenant_id == {:_arg, :tenant_id}`
   - prepare build(options: `[sort: [subject: :asc]]`)
+
+#### Resource-level changes
+
+Applied to every action of the matching type, not to one action.
+
+- validate `Axonn.Accounts.Validations.Declared`(field: `:subject`, among: `:subjects`)
 
 #### Policies
 
