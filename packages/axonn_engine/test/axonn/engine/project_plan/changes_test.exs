@@ -17,12 +17,12 @@ defmodule Axonn.Engine.ProjectPlan.ChangesTest do
 
   defp plan_gen do
     gen all(
-          pages <- uniq_list_of(key_gen(), max_length: 4),
+          struck <- uniq_list_of(key_gen(), max_length: 4),
           features <- uniq_list_of(key_gen(), max_length: 4)
         ) do
       %{
         "goal" => [item("goal")],
-        "pages" => Enum.map(pages, &item/1),
+        "pages" => Enum.map(struck, &item/1),
         "features" => Enum.map(features, &item/1)
       }
     end
@@ -92,8 +92,8 @@ defmodule Axonn.Engine.ProjectPlan.ChangesTest do
       for {change, times} <- Enum.frequencies(listed),
           do: assert(times <= Map.get(given, change, 0))
 
-      # A later drop removes an added data or acceptance item; a page or
-      # feature keeps its key, struck through.
+      # A later drop removes an added item from the last two parts; in the
+      # first two the item keeps its key, struck through.
       for %{"op" => "add", "part" => part, "key" => key} = change <- changes,
           part in ~w(pages features),
           change not in listed do
@@ -103,7 +103,7 @@ defmodule Axonn.Engine.ProjectPlan.ChangesTest do
   end
 
   @tag subject: "Axonn.Engine.ProjectPlan.apply_changes/2#strike"
-  test "a drop on a page or feature strikes it through; elsewhere it removes it" do
+  test "a drop in the first two parts strikes the item through; elsewhere it removes it" do
     plan = %{
       "features" => [item("menu")],
       "data" => [item("orders")]

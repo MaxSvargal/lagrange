@@ -40,7 +40,7 @@ defmodule Axonn.Engine.ProjectPlan.ShapeTest do
       map(key_gen(), &%{"key" => &1}),
       map(label_gen(), &%{"key" => "Not A Key", "label" => &1}),
       map(key_gen(), &%{"key" => &1, "label" => "   "}),
-      map(key_gen(), &%{"key" => &1, "label" => "see lib/app/page.ex"}),
+      map(key_gen(), &%{"key" => &1, "label" => "see lib/app/entry.ex"}),
       constant("not an item"),
       constant(42)
     ])

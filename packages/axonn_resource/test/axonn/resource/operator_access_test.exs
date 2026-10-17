@@ -7,8 +7,7 @@ defmodule Axonn.Resource.OperatorAccessTest do
   """
   use ExUnit.Case, async: true
 
-  alias Axonn.Resource.Test.Fakes.Operator
-  alias Axonn.Resource.Checks.{ActorIsOperator, RecentSecondFactor}
+  alias Axonn.Resource.{Checks.ActorIsOperator, Checks.RecentSecondFactor, Test.Fakes.Operator}
 
   defmodule Actor do
     @moduledoc false
@@ -159,10 +158,7 @@ defmodule Axonn.Resource.OperatorAccessTest do
              %{bypass?: true, condition: [{Ash.Policy.Check.ActorAttributeEquals, _}]},
              %{
                bypass?: nil,
-               condition: [
-                 {Ash.Policy.Check.Action, [{:action, [:suspend]} | _]},
-                 {ActorIsOperator, _}
-               ],
+               condition: [{_, [{:action, [:suspend]} | _]}, {ActorIsOperator, _}],
                policies: [%{type: :forbid_unless, check_module: RecentSecondFactor} | _]
              },
              %{bypass?: true, condition: [{ActorIsOperator, _}]}
