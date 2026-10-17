@@ -32,7 +32,78 @@ if config_env() == :test do
 end
 
 if config_env() == :test do
-  config :axonn_resource, repo: Axonn.Platform.TestRepo
+  config :logger, level: :warning
+  config :bcrypt_elixir, log_rounds: 1
+
+  config :axonn_resource,
+    repo: Axonn.Platform.TestRepo,
+    effects_outbox: Axonn.Effects.Outbox,
+    effects_check: [
+      external: [
+        {Axonn.Storage.Objects, :put},
+        {Axonn.Storage.Objects, :delete},
+        {Axonn.Storage.Objects, :delete_prefix},
+        {{:variable, :provider}, :change_plan},
+        {{:variable, :provider}, :cancel},
+        {{:variable, :provider}, :credit}
+      ],
+      after_commit: []
+    ],
+    tenant_source: Axonn.Tenancy,
+    operator_access: [
+      operator_check: Axonn.Operators.Checks.ActorIsOperator,
+      step_up_check: Axonn.Operators.Checks.RecentSecondFactor,
+      audit_change: Axonn.Operators.Changes.Audit,
+      house_work_validation: Axonn.Operators.Validations.HouseWorkOnly,
+      operator: Axonn.Operators.Operator
+    ]
+
+  config :axonn_resource, Axonn.Verification, mode: :assert
+
+  config :axonn, Axonn.Tenancy.Lifecycle,
+    participants: [
+      Axonn.Billing.TenantLifecycle,
+      Axonn.Accounts.TenantLifecycle,
+      Axonn.Metering.TenantLifecycle,
+      Axonn.Storage.TenantLifecycle
+    ]
+
+  config :axonn, Axonn.Webhooks, catalogues: [], disable_after: 15
+  config :axonn, Axonn.Webhooks.Inbound, sources: %{"stripe" => [module: Axonn.Billing.Providers.Stripe]}
+
+  config :axonn, Axonn.Metering.Bounds,
+    deduplication_window_ms: 7 * 24 * 60 * 60 * 1_000,
+    retention_ms: :indefinite
+
+  config :axonn, Axonn.Metering.Changes.DeidentifyTenantRecords,
+    key: "dev-only-metering-deidentification-key-not-for-production"
+
+  config :axonn, Axonn.Mailer, adapter: Axonn.Mailer.CaptureAdapter
+
+  config :axonn, Axonn.Mailer.UnisenderGo.Credential,
+    key: "test-only-not-a-credential",
+    endpoint: "https://go2.unisender.test/ru/transactional/api/v1"
+
+  config :axonn, :confirmation_link_on_screen, true
+
+  config :axonn,
+    ash_domains: [
+      Axonn.Accounts,
+      Axonn.Tenancy,
+      Axonn.Metering,
+      Axonn.Assets,
+      Axonn.Operators,
+      Axonn.Billing,
+      Axonn.Verification,
+      Axonn.Effects,
+      Axonn.Webhooks
+    ]
+
+  config :axonn, :tenant_content_domains, [Axonn.TestSupport.Notes]
+  config :axonn, token_signing_secret: "KF0XqMgsOnsWhOqcva0dhtmwT+B9jcrT"
+  config :axonn, identity_base_url: "http://localhost:4200"
+  config :axonn, admin_base_url: "https://admin.axonn.test"
+  config :axonn, identity_from: {"Axonn (test)", "noreply@axonn.test"}
 
   config :axonn_platform, Axonn.Platform.TestRepo,
     username: "axonn_app",

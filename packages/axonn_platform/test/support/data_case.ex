@@ -13,7 +13,7 @@ defmodule Axonn.Platform.DataCase do
 
   using do
     quote do
-      alias Axonn.Platform.TestRepo
+      alias Axonn.Platform.TestRepo, as: Repo
 
       import Ecto
       import Ecto.Changeset
