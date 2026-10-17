@@ -11,6 +11,9 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
     field. An update or a delete reaches only the visitor's own rows.
 
     `--kind` is `create`, `update` or `delete`. `--page` defaults to `/`.
+    The form submits the way its page is served: a page the router hands
+    the page controller posts, a LiveView page submits over the socket
+    (`design/FR-369`).
 
     ```bash
     #{@example}
@@ -49,7 +52,7 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
 
       web = AxonnKit.web(igniter)
       dir = AxonnKit.web_dir(igniter)
-      base = AxonnKit.base(igniter)
+      base = AxonnKit.page_base(igniter, operation.page)
 
       igniter
       |> AxonnKit.Operations.ensure()

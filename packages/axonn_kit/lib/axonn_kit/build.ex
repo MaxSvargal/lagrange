@@ -70,10 +70,13 @@ defmodule AxonnKit.Build do
       "#{dir}/page_data.ex" => page_data_source(names, plan),
       AxonnKit.Samples.path() => AxonnKit.Samples.source(names.web)
     }
-    |> Map.merge(Map.new(operations, &form(dir, names, base, &1)))
-    |> Map.merge(Map.new(operations, &test(app, names, base, &1)))
+    |> Map.merge(Map.new(operations, &form(dir, names, page_base(plan, base, &1), &1)))
+    |> Map.merge(Map.new(operations, &test(app, names, page_base(plan, base, &1), &1)))
     |> Map.merge(view_tests(app, names, plan.entities))
   end
+
+  defp page_base(%{pages: []}, base, _operation), do: base
+  defp page_base(plan, _base, operation), do: AxonnKit.Plan.page_base(plan, operation.page)
 
   defp view_tests(app, names, entities) do
     for entity <- entities,

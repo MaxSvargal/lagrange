@@ -10,6 +10,23 @@ defmodule AxonnKit do
     if Igniter.exists?(igniter, Path.join(web_dir(igniter), "live.ex")), do: :app, else: :site
   end
 
+  @doc """
+  How the page at `path` is served: `:site` when the router hands it the
+  page controller, `:app` when it is a LiveView, else `base/1`
+  (`design/FR-369`).
+  """
+  @spec page_base(Igniter.t(), String.t()) :: :app | :site
+  def page_base(igniter, path) do
+    router = web_dir(igniter) <> "/router.ex"
+    quoted = Regex.escape(inspect(path))
+
+    cond do
+      contains?(igniter, router, ~r/^\s*get #{quoted}, PageController,/m) -> :site
+      contains?(igniter, router, ~r/^\s*live #{quoted}, /m) -> :app
+      true -> base(igniter)
+    end
+  end
+
   @doc "The application's OTP name."
   @spec app(Igniter.t()) :: atom()
   def app(igniter), do: Igniter.Project.Application.app_name(igniter)

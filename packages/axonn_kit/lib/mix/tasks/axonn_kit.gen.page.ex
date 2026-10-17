@@ -5,7 +5,8 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
     Adds a page at a path: its template beside the others in
     `controllers/page_html/`, its route, and a test that a visitor reaches it.
     On a LiveView application the page is a LiveView; otherwise the page
-    controller serves it.
+    controller serves it. `--render plain` or `--render live` serves this
+    page that way whatever the application's default (`design/FR-369`).
 
     ```bash
     #{@example}
@@ -21,7 +22,7 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
         group: :axonn_kit,
         example: @example,
         positional: [:path],
-        schema: [title: :string]
+        schema: [title: :string, render: :string]
       }
     end
 
@@ -39,7 +40,7 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
         <h1>#{title}</h1>
       </main>
       """)
-      |> serve(AxonnKit.base(igniter), web, dir, path, slug)
+      |> serve(base(igniter), web, dir, path, slug)
       |> AxonnKit.create_module(
         Module.concat([web, Pages, AxonnKit.camelize(slug) <> "Test"]),
         """
@@ -58,6 +59,14 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
         """,
         :test
       )
+    end
+
+    defp base(igniter) do
+      case igniter.args.options[:render] do
+        nil -> AxonnKit.base(igniter)
+        render when render in ~w(plain live) -> AxonnKit.Naming.base(render)
+        other -> Mix.raise("--render is plain or live, not #{inspect(other)}")
+      end
     end
 
     defp serve(igniter, :app, web, dir, path, slug) do
@@ -82,10 +91,11 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
       |> route(~s(live "#{path}", #{live}))
     end
 
-    defp serve(igniter, :site, _web, dir, path, slug) do
+    defp serve(igniter, :site, web, dir, path, slug) do
       controller = dir <> "/controllers/page_controller.ex"
 
       igniter
+      |> AxonnKit.create_once(controller, AxonnKit.PageController.source(web))
       |> AxonnKit.insert(
         controller,
         "def #{slug}(conn, ",

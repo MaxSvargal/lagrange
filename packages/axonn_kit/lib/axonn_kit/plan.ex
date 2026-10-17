@@ -6,6 +6,8 @@ defmodule AxonnKit.Plan do
   (`design/FR-336`, `design/FR-337`); `roles` maps a role to `"*"` or the
   operation slugs it may run (`design/FR-338`); `plans` are what the
   application sells, each granting operations and limits (`design/FR-339`).
+  A page's `render`, `plain` or `live`, overrides the plan's for that page
+  alone (`design/FR-369`).
   """
 
   @path ".axonn/plan.json"
@@ -142,6 +144,42 @@ defmodule AxonnKit.Plan do
           )
     }
   end
+
+  @renders ~w(plain live)
+
+  @doc """
+  How the page at `path` is served, `"plain"` or `"live"`: its own `render`,
+  else the plan's (`design/FR-369`).
+  """
+  def page_render(%__MODULE__{} = plan, path) do
+    case Enum.find(plan.pages, &(&1["path"] == path)) do
+      %{"render" => render} when render in @renders -> render
+      _unmarked -> if plan.render == "live", do: "live", else: "plain"
+    end
+  end
+
+  @doc "The base the page at `path` is built on, `:app` or `:site`."
+  def page_base(%__MODULE__{} = plan, path), do: AxonnKit.Naming.base(page_render(plan, path))
+
+  @doc """
+  The plan with each page a web app's plan leaves unmarked and no operation
+  submits from marked `plain`: a page that only shows things opens no socket
+  (`design/FR-369`).
+  """
+  def with_page_renders(%__MODULE__{render: "live"} = plan) do
+    submitted = MapSet.new(plan.operations, &(&1["page"] || "/"))
+
+    pages =
+      Enum.map(plan.pages, fn page ->
+        if Map.has_key?(page, "render") or MapSet.member?(submitted, page["path"]),
+          do: page,
+          else: Map.put(page, "render", "plain")
+      end)
+
+    %{plan | pages: pages}
+  end
+
+  def with_page_renders(%__MODULE__{} = plan), do: plan
 
   @scopes ~w(public visitor account organization)
 
