@@ -156,6 +156,7 @@ unused Axonn.Tenancy.Content.order/1
 unused Axonn.Tenancy.Content.resources/0
 unused Axonn.Tenancy.FoundingBound.count/1
 unused Axonn.Tenancy.FoundingBound.max/0
+unused Axonn.Tenancy.FoundingBound.occupies_slot?/1
 unused Axonn.Tenancy.FoundingBound.room_for_one?/1
 unused Axonn.Tenancy.FoundingBound.slot_occupying/1
 unused Axonn.Tenancy.Lifecycle.participants/0
@@ -166,10 +167,13 @@ unused Axonn.Tenancy.Plans.credits/1
 unused Axonn.Tenancy.Stranded.abandoned_provision?/1
 unused Axonn.Tenancy.Stranded.claim_expired_unreleased?/1
 unused Axonn.Tenancy.Stranded.claim_live?/1
+unused Axonn.Tenancy.Stranded.conditions/0
 unused Axonn.Tenancy.Stranded.has_members?/1
 unused Axonn.Tenancy.Stranded.obstruction/1
 unused Axonn.Tenancy.Stranded.past_grace?/1
 unused Axonn.Tenancy.Stranded.provision_in_flight?/1
+unused Axonn.Tenancy.Stranded.stranded?/1
+unused Axonn.Tenancy.Telemetry.events/0
 unused Axonn.Tenancy.TenantName.max_length/0
 unused Axonn.Tenancy.TenantName.message/1
 unused Axonn.Tenancy.TenantName.validate/1

@@ -11,7 +11,7 @@ defmodule Axonn.Tenancy.FairEngineLockingTest do
   `skip locked` from the engine left all 14 tests in that file green.
 
   This file therefore opts out via `:real_schemas`, which
-  `Axonn.DataCase.setup_sandbox/1` maps to `Ecto.Adapters.SQL.Sandbox.mode(:auto)`
+  `Axonn.Platform.DataCase` maps to `Ecto.Adapters.SQL.Sandbox.mode(:auto)`
   -- statements commit, and separate connections are genuinely separate.
 
   ## Why the lock matters more here than for the stock engine
