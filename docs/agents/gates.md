@@ -93,6 +93,7 @@ declares no fix, and `mix gates.check --write` regenerates it.
 | Check | Fix |
 |---|---|
 | change shape | edit each directory printed above: give it a .openspec.yaml or move it out of openspec/changes/ |
+| consumers | edit each draft printed above: a `level:` in .openspec.yaml, and at `level: platform` a `## Consumers` section in proposal.md (two consumers, the first a path that exists, `Cost:` and `Escape hatch:`), or `one (incubating)` |
 | openspec validate | edit the change file and line `openspec validate --all` printed above |
 | openspec.ids.check | edit the colliding id printed above in the open change; `mix openspec.id.next` gives a free one |
 | openspec.status.check | edit each change printed above: its status in tasks.md must match its ticked tasks |
