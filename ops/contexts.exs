@@ -212,7 +212,6 @@
       Axonn.Engine.Atlas.Context,
       Axonn.Engine.Atlas.Live,
       Axonn.Engine.Atlas.Mermaid,
-      Axonn.Engine.Binding,
       Axonn.Engine.Budget,
       Axonn.Engine.Cancellation,
       Axonn.Engine.Continuation,
