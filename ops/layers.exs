@@ -171,7 +171,7 @@
       "apps/axonn_admin/lib/"
     ],
     framework: [
-      "packages/axonn_engine_contract/",
+      "packages/axonn_engine/",
       "apps/axonn/lib/axonn/engine/",
       "apps/axonn/lib/axonn/tracing/",
       "apps/axonn/lib/axonn/tracing.ex",

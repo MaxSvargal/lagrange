@@ -634,7 +634,7 @@ defmodule Ops.Gates do
   defp packages_compile_alone do
     env = [{"MIX_ENV", "test"}, {"MIX_DEPS_PATH", Path.join(@root, "deps")}]
 
-    for package <- ["axonn_engine_contract", "axonn_resource"] do
+    for package <- ["axonn_engine", "axonn_resource"] do
       case System.cmd("mix", ["compile", "--warnings-as-errors"],
              cd: Path.join(@root, "packages/" <> package),
              env: env,

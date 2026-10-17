@@ -1,19 +1,19 @@
-defmodule AxonnEngineContract.MixProject do
+defmodule AxonnEngine.MixProject do
   use Mix.Project
 
   @version "0.1.0"
 
   def project do
     [
-      app: :axonn_engine_contract,
+      app: :axonn_engine,
       version: @version,
       elixir: "~> 1.18",
       start_permanent: false,
       deps: deps(),
       lockfile: lockfile(),
       description:
-        "The contract a product writes against: the pipeline DSL and the behaviours " <>
-          "its seam modules implement.",
+        "The Axonn engine: the pipeline DSL, the behaviours a product implements " <>
+          "and the runtime that runs them.",
       package: [
         licenses: ["MIT"],
         links: %{},

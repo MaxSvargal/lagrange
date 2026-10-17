@@ -1,8 +1,7 @@
-# axonn_engine_contract usage rules
+# axonn_engine usage rules
 
-The contract a product writes against to run on the Axonn engine. It holds
-the declarations and behaviours; the engine that runs them is the
-platform's (`apps/axonn`), not this package.
+What a product writes against to run on the Axonn engine: the declarations
+and behaviours, and the engine that runs them.
 
 ## Pick the DSL
 
@@ -40,7 +39,7 @@ DSL state directly.
 
 ## Sub-rules
 
-- `axonn_engine_contract:pipelines`: sections, stages, artifacts, gates.
-- `axonn_engine_contract:flows`: steps, waits, maps, compensation.
-- `axonn_engine_contract:checks_and_tools`: `Check`, `Tool`, `Roles.Role`.
-- `axonn_engine_contract:seams`: the product seam behaviours.
+- `axonn_engine:pipelines`: sections, stages, artifacts, gates.
+- `axonn_engine:flows`: steps, waits, maps, compensation.
+- `axonn_engine:checks_and_tools`: `Check`, `Tool`, `Roles.Role`.
+- `axonn_engine:seams`: the product seam behaviours.

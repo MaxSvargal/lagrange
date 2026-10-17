@@ -700,7 +700,7 @@ defmodule Axonn.Umbrella.MixProject do
           "axonn-framework": [
             description:
               "Use this skill building on the Axonn framework: pipelines and flows, checks, tools, seams, tenant-isolated Ash resources, the tenant scope, the generators and payments.",
-            usage_rules: [:axonn_engine_contract, :axonn_resource, :axonn_gen, :axonn_payments]
+            usage_rules: [:axonn_engine, :axonn_resource, :axonn_gen, :axonn_payments]
           ]
         ]
       ]

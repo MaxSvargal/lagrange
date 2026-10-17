@@ -117,7 +117,7 @@ end
   model calls.
 - `lifecycle`, `prompt`, `profile` and `observe` each take `module`, a
   module implementing the matching seam behaviour (see
-  `axonn_engine_contract:seams`). `lifecycle` also takes `restore`,
+  `axonn_engine:seams`). `lifecycle` also takes `restore`,
   `invariants` and `survivors`; `profile` takes
   `layer name, scope: :run | :project | :tenant, after: layer`.
 - `model`: `role_options(role, tools: [...], escalation: [...], prompt:

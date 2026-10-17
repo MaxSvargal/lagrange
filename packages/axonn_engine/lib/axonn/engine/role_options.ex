@@ -131,7 +131,7 @@ defmodule Axonn.Engine.RoleOptions do
   @doc "Every role option, in declaration order, with its configured reader."
   @spec all() :: [option()]
   def all do
-    readers = Application.get_env(:axonn_engine_contract, :readers, %{})
+    readers = Application.get_env(:axonn_engine, :readers, %{})
     for option <- @options, do: Map.put(option, :reader, Map.get(readers, option.name))
   end
 
