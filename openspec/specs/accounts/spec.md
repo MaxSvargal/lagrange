@@ -1562,7 +1562,7 @@ Then:
 
 Applied to every action of the matching type, not to one action.
 
-- change `Axonn.Operators.Changes.Audit`
+- change `Axonn.Resource.Changes.Audit`
 
 #### Policies
 
@@ -1631,7 +1631,7 @@ Then:
 
 Applied to every action of the matching type, not to one action.
 
-- change `Axonn.Operators.Changes.Audit`
+- change `Axonn.Resource.Changes.Audit`
 
 #### Policies
 
@@ -1782,7 +1782,7 @@ Then:
 
 Applied to every action of the matching type, not to one action.
 
-- change `Axonn.Operators.Changes.Audit`
+- change `Axonn.Resource.Changes.Audit`
 
 #### Policies
 
@@ -1857,7 +1857,7 @@ Then:
 
 Applied to every action of the matching type, not to one action.
 
-- change `Axonn.Operators.Changes.Audit`
+- change `Axonn.Resource.Changes.Audit`
 
 #### Policies
 
@@ -1953,7 +1953,7 @@ Then:
 
 Applied to every action of the matching type, not to one action.
 
-- change `Axonn.Operators.Changes.Audit`
+- change `Axonn.Resource.Changes.Audit`
 
 #### Policies
 

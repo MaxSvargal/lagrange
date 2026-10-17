@@ -1,7 +1,7 @@
 defmodule Ops.DomainGraph do
   @moduledoc """
-  The domain reference graph of `apps/axonn/lib/axonn`, measured rather than
-  remembered.
+  The domain reference graph of `apps/axonn/lib/axonn` and the engine package,
+  measured rather than remembered.
 
   ⚠️ This module is **not compiled into any application**. It lives under
   `ops/lib` and is loaded with `Code.require_file/2` by
@@ -49,6 +49,7 @@ defmodule Ops.DomainGraph do
   @external_resource @declaration
 
   @source_root "apps/axonn/lib/axonn"
+  @package_roots ["packages/axonn_engine/lib/axonn"]
 
   @doc """
   The node layer of ADR 0008: `:l1` platform services, `:l2` framework, `:l3`
@@ -96,10 +97,16 @@ defmodule Ops.DomainGraph do
   @doc "The path this measurement reads, relative to the repository root."
   def source_root, do: @source_root
 
-  defp directory_nodes do
-    root = Path.expand(Path.join("../..", @source_root), __DIR__)
+  @doc "The package trees measured beside `#{@source_root}`; their directories are nodes too."
+  def package_roots, do: @package_roots
 
-    for entry <- File.ls!(root), File.dir?(Path.join(root, entry)), do: Macro.camelize(entry)
+  defp directory_nodes do
+    for source <- [@source_root | @package_roots],
+        root = Path.expand(Path.join("../..", source), __DIR__),
+        entry <- File.ls!(root),
+        File.dir?(Path.join(root, entry)),
+        uniq: true,
+        do: Macro.camelize(entry)
   end
 
   @doc """
@@ -107,11 +114,12 @@ defmodule Ops.DomainGraph do
   self-references excluded and zero-count pairs absent.
   """
   def measure(repo_root) do
-    root = Path.join(repo_root, @source_root)
-    directories = for entry <- File.ls!(root), File.dir?(Path.join(root, entry)), do: entry
     segments = Map.new(directory_nodes(), &{String.to_atom(&1), &1})
 
-    for path <- Path.wildcard(Path.join(root, "**/*.ex")),
+    for source <- [@source_root | @package_roots],
+        root = Path.join(repo_root, source),
+        directories = for(entry <- File.ls!(root), File.dir?(Path.join(root, entry)), do: entry),
+        path <- Path.wildcard(Path.join(root, "**/*.ex")),
         from = owner(path, root, directories),
         reduce: %{} do
       acc ->

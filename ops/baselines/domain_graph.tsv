@@ -16,7 +16,7 @@ Accounts	Verification	1	# change: refine-the-platform-and-framework
 Application	Accounts	1
 Application	Build	1
 Application	Design	14
-Application	Engine	10
+Application	Engine	5
 Application	Hosting	7
 Application	ModelAccess	3
 Application	Observability	1
@@ -39,8 +39,8 @@ Billing	Webhooks	5
 Build	Accounts	3	# change: refine-the-platform-and-framework
 Build	Assets	1
 Build	Billing	2	# change: refine-the-platform-and-framework
-Build	Design	70
-Build	Engine	150
+Build	Design	74
+Build	Engine	160
 Build	Hosting	31	# change: refine-the-platform-and-framework
 Build	Http	1
 Build	Metering	1
@@ -61,7 +61,7 @@ Design	Storage	28
 Design	Studio	2
 Design	Tenancy	5
 Engine	Tracing	16
-Engine	Verification	3
+Engine	Verification	1
 Hosting	Accounts	7	# change: refine-the-platform-and-framework
 Hosting	Billing	1
 Hosting	Http	1
@@ -84,8 +84,10 @@ ModelAccess	Storage	1
 ModelAccess	Tenancy	3
 ModelAccess	Tracing	2
 Observability	Effects	1
+Observability	Engine	1
 Observability	Mailer	2
 Observability	Operators	1
+Observability	Verification	2
 Operators	Accounts	14
 Operators	Passkeys	16
 Operators	Tenancy	4
@@ -109,8 +111,8 @@ Studio	Accounts	3
 Studio	Assets	1
 Studio	Billing	3
 Studio	Build	11
-Studio	Design	84
-Studio	Engine	88
+Studio	Design	87
+Studio	Engine	89
 Studio	Hosting	46
 Studio	Metering	4
 Studio	ModelAccess	2

@@ -26,7 +26,7 @@ defmodule Ops.ContextExports do
   defines is not a reference from that file.
   """
 
-  @callers ~w(apps/axonn/lib apps/axonn_web/lib apps/axonn_admin/lib)
+  @callers ~w(apps/axonn/lib apps/axonn_web/lib apps/axonn_admin/lib packages/axonn_engine/lib)
   @source_root "apps/axonn/lib/axonn"
   @declaration "ops/contexts.exs"
   @ceilings "ops/baselines/context_exports.tsv"
@@ -128,7 +128,14 @@ defmodule Ops.ContextExports do
   defp defined(_leaf, _prefix), do: []
 
   defp caller_owner(file, names) do
-    case Path.relative_to(file, @source_root) do
+    root =
+      Enum.find(
+        [@source_root | Ops.DomainGraph.package_roots()],
+        @source_root,
+        &String.starts_with?(file, &1 <> "/")
+      )
+
+    case Path.relative_to(file, root) do
       ^file ->
         if file == "apps/axonn/lib/axonn.ex", do: "Axonn", else: :outside
 

@@ -12,7 +12,7 @@ beside it, with `changes/`, `checks/`, `validations/` and `workers/` subdirector
 | Dir | Files | What lives there | Capability |
 |---|---|---|---|
 | `design/` | 234 | Design runs: lanes and variants (`variant.ex`, `lanes/`), the design CLI port (`port/cli.ex`, `port/fake.ex`), site capture (`capture/`, `template_capture.ex`), references and Refero (`reference/`, `refero/`), templates (`template/`, `template_page/`, `templates/`), the item catalog and its operator listings (`catalog.ex`, `items.ex`, `item_listing.ex`), materializing a design into code (`materializer/`, `materialization.ex`), rendering (`render/`), skills (`skills/`) | `design`, `design-*` |
-| `engine/` | 248 | The run engine, product-agnostic (`agents/FR-391`): threads, `Run` and its stages, leases, gates and pause (`run.ex`, `gates.ex`, `pause.ex`), the pipeline reader (`pipeline.ex`, `pipelines.ex`), the role runtime (`roles/base.ex`) and model harness (`roles/`); the DSL and the seam behaviours a product implements live in `packages/axonn_engine_contract`, the AgentRuns port (`port/`), Oban workers | `agents`, `agents-*` |
+| `engine/` | — | Not here: the run engine is `packages/axonn_engine` (see "Outside `apps/`"); the app configures it under `:axonn_engine` and starts `Axonn.Engine.Supervisor` | `agents`, `agents-*` |
 | `build/` | 28 | The build product: its pipeline declaration (`pipeline.ex`), the planner, coder and verifier roles (`roles/`), the run plan (`run_plan.ex`, `run_plan/`), briefing, proof, the fullstack handoff, and the seam modules the engine calls (`lifecycle.ex`, `prompts.ex`, `profiles.ex`, `observer.ex`, `restore.ex`) | `agents-*` |
 | `hosting/` | 73 | Projects and their sandboxes (`Axonn.Hosting`): provisioning, BEAM sandboxes (`beam/`), publishing (`publish/`, proving through the `publish/prover.ex` port), the sandbox actor (`actor.ex`), generated-app credentials (`credentials.ex`), schema and migrations (`schema.ex`), the compile and route probes (`probe.ex`), the data store, network grants, the status watcher | `sandbox` |
 | `accounts/` | 64 | Users, auth, invitations, memberships, organizations, notifications | `accounts` |
@@ -30,11 +30,11 @@ beside it, with `changes/`, `checks/`, `validations/` and `workers/` subdirector
 | `assets/` | 9 | Project assets and tags | `assets` |
 | `metering/` | 9 | The consumption ledger and bounds; delegated and image consumption is recorded by `model_access/consumption.ex` | `metering` |
 | `studio/` + `studio.ex` | 40 | The composition module `axonn_web` calls. It owns no resource: conversations, the design flow, environments, template editing | `studio-*` |
-| top-level `*.ex` | — | `scope.ex` (tenant context), `release.ex` (release entry points), `repo.ex`, `secrets.ex`, `tracing.ex`, `resource.ex` (a Spark extension), `advisory_lock.ex` | none |
+| top-level `*.ex` | — | `scope.ex` (tenant context), `release.ex` (release entry points), `repo.ex`, `secrets.ex`, `resource.ex` (a Spark extension), `advisory_lock.ex` | none |
 
 Layers (ADR 0008): a directory may name the layers below it, never above.
 L3 products and shell: `design/`, `build/`, `studio/`, `release/`, `axonn_web`, `axonn_admin`.
-L2 framework: `engine/`, `model_access/`, `tracing/`. L1 platform services: the
+L2 framework: `engine/` and `tracing/` (both in `packages/axonn_engine`), `model_access/`. L1 platform services: the
 rest. `ops/contexts.exs` is the list. No L1 directory names an L2 or L3 module
 (`platform/FR-001`). `ops/contexts.exs` assigns every directory its layer and
 lists the modules other contexts may name (`platform/FR-003`,
@@ -97,7 +97,7 @@ and it has its own daisyUI components. Capability: `admin-console`.
 
 | Path | What |
 |---|---|
-| `packages/axonn_engine_contract/` | What a product writes against: the pipeline DSL (`pipeline/dsl.ex`), the seam behaviours (`lifecycle.ex`, `restorable.ex`, `prompt_source.ex`, `profile_source.ex`, `observer.ex`), `check.ex`, `tool.ex`, `roles/role.ex`, `declaration.ex`. Depends on `spark` alone |
+| `packages/axonn_engine/` | The run engine, product-agnostic (`agents/FR-391`, `agents/FR-450`). `lib/axonn/engine/`: threads, `Run` and its stages, leases, gates and pause (`run.ex`, `gates.ex`, `pause.ex`), the pipeline reader (`pipeline.ex`, `pipelines.ex`, `registry.ex`), the role runtime and model harness (`roles/`, `harness/`), the AgentRuns port (`port/`), Oban workers, `config.ex` and `supervisor.ex`, and what a product writes against: the pipeline DSL (`pipeline/dsl.ex`), the seam behaviours (`lifecycle.ex`, `restorable.ex`, `prompt_source.ex`, `profile_source.ex`, `observer.ex`), `check.ex`, `tool.ex`, `declaration.ex`. `lib/axonn/tracing*`: Tracing. `dev/fakes/`: the port fakes. `test/support/kit/`: the test kit and port conformance suites; `test/support/fixtures/`: the standalone registry. Names no `apps/` module |
 | `packages/axonn_resource/lib/axonn/verification/`, `resource/verification/` | The check runtime (`Axonn.Verification.Runtime`, `Violated`, `Recorder`) and the `verification` section that attaches `ensures` to actions (`Axonn.Resource.Verification`) |
 | `packages/axonn_resource/lib/axonn/resource/effects*` | The `effects` section (`Axonn.Resource.Effects`), the outbox port, `Testing` (`run_effects/0`, `assert_effect/2`) and `mix effects.check` with its allowance `ops/baselines/effects_check.tsv` |
 | `sdk/axonn_gen/` | The tenant SDK's generator (`AxonnGen`): `mix axonn_gen.new`, the `axonn_gen.gen.<id>` item generators and their `lib/axonn_gen/items/<id>/item.yaml`, the plan builders, `mix axonn_gen.upgrade`; Build and Design call it, tenant apps take it as a dev and test dependency |
