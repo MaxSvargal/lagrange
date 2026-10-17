@@ -70,7 +70,6 @@ unused Axonn.Engine.Config.all/0
 unused Axonn.Engine.Config.fetch!/1
 unused Axonn.Engine.Config.get/2
 unused Axonn.Engine.Config.oban/0
-unused Axonn.Engine.Config.of/1
 unused Axonn.Engine.Config.pipelines/0
 unused Axonn.Engine.Config.port/1
 unused Axonn.Engine.Config.pubsub/0

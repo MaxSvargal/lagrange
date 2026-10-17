@@ -335,7 +335,7 @@ defmodule Ops.PackageSurface do
         _ -> Path.basename(package_root)
       end
 
-    app |> String.split("_") |> Enum.map(&(&1 |> Macro.camelize() |> String.to_atom()))
+    app |> String.split("_", parts: 2) |> Enum.map(&(&1 |> Macro.camelize() |> String.to_atom()))
   end
 
   defp defined({definer, _, [{:__aliases__, _, parts}, [do: body]]}, prefix)
