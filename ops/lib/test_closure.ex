@@ -13,8 +13,8 @@ defmodule Ops.TestClosure do
   place of reading `ops/ports.exs` and the test configuration.
   """
 
-  @source ~r{^(?:(?:apps|packages)/[^/]+/(?:lib|dev|test)/.+\.ex|(?:apps|packages)/[^/]+/test/support/.+\.exs|ops/lib/.+\.ex)$}
-  @test ~r{^(?:apps|packages)/[^/]+/test/.+_test\.exs$}
+  @source ~r{^(?:(?:apps|packages|sdk)/[^/]+/(?:lib|dev|test)/.+\.ex|(?:apps|packages|sdk)/[^/]+/test/support/.+\.exs|ops/lib/.+\.ex)$}
+  @test ~r{^(?:apps|packages|sdk)/[^/]+/test/.+_test\.exs$}
   @global ~r{^(?:mix\.lock|config/.+|apps/[^/]+/priv/repo/migrations/.+|apps/[^/]+/test/test_helper\.exs)$}
 
   @machine_global ~r/@(?:module|describe)?tag\s*\(?\s*(?::machine_global\b|machine_global:\s*true)/

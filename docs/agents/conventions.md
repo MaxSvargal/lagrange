@@ -168,11 +168,16 @@ enforced by `pawl run`, not by this file.
     `axonn_engine` (L2, the framework: pipeline DSL, behaviours a product
     implements, runtime). Modules live under `Axonn.*`. Products stay in
     `apps/` (L3).
-  - `sdk/` is what a tenant application installs: `axonn_kit` (`AxonnKit`,
-    the generator; Build calls it too), `axonn_ai` (`AxonnAi`, the client
-    of the platform's AI gateway), `axonn_payments` (`AxonnPayments`).
-    Each takes its own root because its names are written into tenant
-    source; treat them as public API and change them only additively.
+  - `sdk/` is what a tenant application installs: `axonn_app` (`AxonnApp`,
+    the runtime: database extensions, the probe and the wiring check; no
+    Igniter), `axonn_gen` (`AxonnGen`, the generators and `mix
+    axonn_gen.upgrade`, a dev and test dependency; Build calls it too),
+    `axonn_ai` (`AxonnAi`, the client of the platform's AI gateway) and
+    `axonn_payments` (`AxonnPayments`). Generated code names only
+    `AxonnApp` modules (`platform/FR-014`), and an application depends on
+    both by `AxonnGen.dependencies/0`. Each takes its own root because its
+    names are written into tenant source; treat them as public API and
+    change them only additively.
   - Axonn may depend on `sdk/`; an `sdk/` package depends on no Axonn
     package and names no `Axonn.*` module. It meets the platform over
     HTTP only.

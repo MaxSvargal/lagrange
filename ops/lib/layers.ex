@@ -8,7 +8,11 @@ defmodule Ops.Layers do
   wrong way (`platform/FR-024`, `platform/FR-025`), read from `ops/layers.exs`.
   """
 
-  @globs ["apps/*/lib/**/*.{ex,heex}", "packages/*/lib/**/*.{ex,heex}"]
+  @globs [
+    "apps/*/lib/**/*.{ex,heex}",
+    "packages/*/lib/**/*.{ex,heex}",
+    "sdk/*/lib/**/*.{ex,heex}"
+  ]
   @roots [:Axonn, :AxonnWeb, :AxonnAdminWeb]
 
   def declaration(root), do: root |> Path.join("ops/layers.exs") |> Code.eval_file() |> elem(0)
