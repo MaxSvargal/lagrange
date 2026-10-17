@@ -14,6 +14,7 @@ defmodule Axonn.Engine.IdsTest do
 
   defp within?(id, {floor, ceiling}), do: id >= floor and id <= ceiling
 
+  @tag subject: "Axonn.Engine.Ids#range"
   property "an id created inside the range is within its bounds, one outside is not" do
     check all(
             from <- integer(@epoch_ms..(@epoch_ms + 1_000_000)),

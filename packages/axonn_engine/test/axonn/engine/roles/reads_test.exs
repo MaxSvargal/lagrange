@@ -8,6 +8,7 @@ defmodule Axonn.Engine.Roles.ReadsTest do
 
   describe "agents/FR-278: a role declares what it reads" do
     for role <- Base.implemented() do
+      @tag subject: "Axonn.Engine.Roles.Base.reads/0##{role}"
       test "#{role}'s reads/0 is what its source reads" do
         {:ok, module} = Base.module_for(unquote(role))
 
@@ -27,6 +28,7 @@ defmodule Axonn.Engine.Roles.ReadsTest do
   end
 
   describe "agents/FR-278: what the source check counts as a read" do
+    @tag subject: "Axonn.Engine.Atlas.Reads#head_pattern"
     test "a head pattern rooted at the input, to its leaves" do
       source = """
       defmodule Probe do
@@ -38,6 +40,7 @@ defmodule Axonn.Engine.Roles.ReadsTest do
       assert Reads.found(source) == ["handoff.output.steps", "proof.output", "proof.source"]
     end
 
+    @tag subject: "Axonn.Engine.Atlas.Reads#access_chains"
     test "access chains, get_in and Map.get over input, and the injected readers" do
       source = """
       defmodule Probe do
@@ -53,18 +56,20 @@ defmodule Axonn.Engine.Roles.ReadsTest do
                ~w(constraints conversation directives handoff.from handoff.stage_id objective)
     end
 
+    @tag subject: "Axonn.Engine.Atlas.Reads#built_map"
     test "a map the code builds is not a read, nor a key outside the input" do
       source = """
       defmodule Probe do
         def a(steps), do: %{"plan" => steps}
         def b(%{"summary" => s}), do: s
-        def c(output), do: output["acceptance"]
+        def c(output), do: output["verdict"]
       end
       """
 
       assert Reads.found(source) == []
     end
 
+    @tag subject: "Axonn.Engine.Atlas.Reads#comment"
     test "a reads: comment declares what the tree cannot show" do
       source = """
       defmodule Probe do

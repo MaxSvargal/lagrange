@@ -20,11 +20,13 @@ defmodule Axonn.Engine.Store.Conformance do
       end
 
       describe "store conformance (#{inspect(@adapter)})" do
+        @tag subject: "Axonn.Engine.Store#behaviour/#{inspect(@adapter)}"
         test "declares the store behaviour" do
           behaviours = Keyword.get_values(@adapter.module_info(:attributes), :behaviour)
           assert Axonn.Engine.Store in List.flatten(behaviours)
         end
 
+        @tag subject: "Axonn.Engine.Store#read_back/#{inspect(@adapter)}"
         test "reads back the bytes and type it was given", %{opts: opts, tenant_id: tenant_id} do
           key = @adapter.artifact_key(%{tenant_id: tenant_id, id: Ecto.UUID.generate()})
           body = <<0, 1, 2, 255>> <> "conformance"
@@ -35,6 +37,7 @@ defmodule Axonn.Engine.Store.Conformance do
                    @adapter.get(key, opts)
         end
 
+        @tag subject: "Axonn.Engine.Store#replace/#{inspect(@adapter)}"
         test "a later put replaces the earlier bytes", %{opts: opts, tenant_id: tenant_id} do
           key = @adapter.artifact_key(%{tenant_id: tenant_id, id: Ecto.UUID.generate()})
 
@@ -43,6 +46,7 @@ defmodule Axonn.Engine.Store.Conformance do
           assert {:ok, %{body: "second"}} = @adapter.get(key, opts)
         end
 
+        @tag subject: "Axonn.Engine.Store#empty/#{inspect(@adapter)}"
         test "an empty body is kept, not mistaken for an absent one",
              %{opts: opts, tenant_id: tenant_id} do
           key = @adapter.artifact_key(%{tenant_id: tenant_id, id: Ecto.UUID.generate()})
@@ -51,11 +55,13 @@ defmodule Axonn.Engine.Store.Conformance do
           assert {:ok, %{body: ""}} = @adapter.get(key, opts)
         end
 
+        @tag subject: "Axonn.Engine.Store#not_found/#{inspect(@adapter)}"
         test "a key never written is not found", %{opts: opts, tenant_id: tenant_id} do
           key = @adapter.artifact_key(%{tenant_id: tenant_id, id: Ecto.UUID.generate()})
           assert {:error, :object_not_found} = @adapter.get(key, opts)
         end
 
+        @tag subject: "Axonn.Engine.Store#keys/#{inspect(@adapter)}"
         test "keys carry the tenant and differ per tenant, run and call",
              %{tenant_id: tenant_id, run_id: run_id} do
           other_tenant = Ecto.UUID.generate()
@@ -76,6 +82,7 @@ defmodule Axonn.Engine.Store.Conformance do
           assert Enum.all?([first, second, archive], &(&1 =~ to_string(tenant_id)))
         end
 
+        @tag subject: "Axonn.Engine.Store#tenant_isolation/#{inspect(@adapter)}"
         test "blobs under one tenant's key are not read under another's",
              %{opts: opts, tenant_id: tenant_id} do
           artifact = Ecto.UUID.generate()

@@ -66,6 +66,7 @@ defmodule Axonn.Engine.ProjectPlan.ShapeTest do
     end)
   end
 
+  @tag subject: "Axonn.Engine.ProjectPlan.Shape.normalise/1#partition"
   property "every input item is kept or dropped, and none is both or lost" do
     check all(raw <- raw_plan_gen()) do
       {plan, dropped} = Shape.normalise(raw)
@@ -78,6 +79,7 @@ defmodule Axonn.Engine.ProjectPlan.ShapeTest do
     end
   end
 
+  @tag subject: "Axonn.Engine.ProjectPlan.Shape.normalise/1#unique"
   property "no kept part holds a duplicate or an invalid key" do
     check all(raw <- raw_plan_gen()) do
       {plan, _dropped} = Shape.normalise(raw)
@@ -91,6 +93,7 @@ defmodule Axonn.Engine.ProjectPlan.ShapeTest do
     end
   end
 
+  @tag subject: "Axonn.Engine.ProjectPlan.Shape.normalise/1#kept"
   property "a valid, unique item is always kept" do
     check all(raw <- raw_plan_gen()) do
       {plan, _dropped} = Shape.normalise(raw)
@@ -109,6 +112,7 @@ defmodule Axonn.Engine.ProjectPlan.ShapeTest do
     end
   end
 
+  @tag subject: "Axonn.Engine.ProjectPlan.Shape.normalise/1#idempotent"
   property "normalise is idempotent" do
     check all(raw <- raw_plan_gen()) do
       {plan, _dropped} = Shape.normalise(raw)
@@ -116,6 +120,7 @@ defmodule Axonn.Engine.ProjectPlan.ShapeTest do
     end
   end
 
+  @tag subject: "Axonn.Engine.ProjectPlan.Shape.digest/1"
   property "the digest does not depend on map order" do
     check all(raw <- raw_plan_gen()) do
       {plan, _dropped} = Shape.normalise(raw)
@@ -123,6 +128,7 @@ defmodule Axonn.Engine.ProjectPlan.ShapeTest do
     end
   end
 
+  @tag subject: "Axonn.Engine.ProjectPlan.Shape.normalise/1#duplicate"
   test "a duplicate key is dropped and named" do
     raw = %{
       "pages" => [
@@ -135,11 +141,13 @@ defmodule Axonn.Engine.ProjectPlan.ShapeTest do
             [%{"part" => "pages", "reason" => "duplicate_key"}]} = Shape.normalise(raw)
   end
 
+  @tag subject: "Axonn.Engine.ProjectPlan.Shape.normalise/1#not_a_plan"
   test "what is not a plan is an empty plan, named" do
     assert {plan, [%{"reason" => "not_a_plan"}]} = Shape.normalise("garbled")
     assert plan == Shape.empty()
   end
 
+  @tag subject: "Axonn.Engine.ProjectPlan.Shape.contract/0"
   test "the contract shape names every part" do
     shape = Shape.contract_shape()
     assert shape[:name] == "plan"

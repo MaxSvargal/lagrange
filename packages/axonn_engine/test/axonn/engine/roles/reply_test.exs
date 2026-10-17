@@ -16,14 +16,17 @@ defmodule Axonn.Engine.Roles.ReplyTest do
 
   @plan ~s({"summary": "The database gets stood up.", "steps": [{"id": "s1", "summary": "Create the tables", "rationale": "no migrations {yet}"}]})
 
+  @tag subject: "Axonn.Engine.Roles.Reply#bare"
   test "a bare object decodes" do
     assert {:ok, %{"steps" => [_]}} = Reply.decode(@plan)
   end
 
+  @tag subject: "Axonn.Engine.Roles.Reply#fenced"
   test "a fenced object decodes" do
     assert {:ok, %{"steps" => [_]}} = Reply.decode("```json\n#{@plan}\n```")
   end
 
+  @tag subject: "Axonn.Engine.Roles.Reply#after_prose"
   test "an object after a paragraph of findings decodes (the measured reply)" do
     text =
       "Confirmed: no migrations exist yet, but the app code, forms (reservation " <>
@@ -35,28 +38,33 @@ defmodule Axonn.Engine.Roles.ReplyTest do
     assert step["rationale"] == "no migrations {yet}"
   end
 
+  @tag subject: "Axonn.Engine.Roles.Reply#between_prose"
   test "an object between prose and a fence, with prose after it, decodes" do
     text = "Here is the plan:\n\n```json\n#{@plan}\n```\n\nLet me know if {anything} changes."
 
     assert {:ok, %{"steps" => [_]}} = Reply.decode(text)
   end
 
+  @tag subject: "Axonn.Engine.Roles.Reply#pretty"
   test "a pretty-printed object after prose decodes" do
     pretty = @plan |> Jason.decode!() |> Jason.encode!(pretty: true)
 
     assert {:ok, %{"steps" => [_]}} = Reply.decode("I read the code first.\n" <> pretty)
   end
 
+  @tag subject: "Axonn.Engine.Roles.Reply#cut_short"
   test "an object cut short after prose is still refused, not closed for it" do
     text = "Findings first.\n\n" <> String.slice(@plan, 0..-2//1)
 
     assert {:error, %Jason.DecodeError{position: 0}} = Reply.decode(text)
   end
 
+  @tag subject: "Axonn.Engine.Roles.Reply#no_object"
   test "prose with no object is refused with the original decode error" do
     assert {:error, %Jason.DecodeError{position: 0}} = Reply.decode("I could not plan this.")
   end
 
+  @tag subject: "Axonn.Engine.Roles.Reply#not_object"
   test "valid JSON that is not an object is still refused as such" do
     assert {:error, {:not_a_json_object, [1, 2]}} = Reply.decode("[1, 2]")
   end

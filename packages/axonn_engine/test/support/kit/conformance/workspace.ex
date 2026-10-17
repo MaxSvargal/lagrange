@@ -12,15 +12,17 @@ defmodule Axonn.Engine.Workspace.Conformance do
       @adapter Keyword.fetch!(opts, :adapter)
 
       setup do
-        %{tenant: Ecto.UUID.generate(), environment: Ecto.UUID.generate()}
+        %{tenant: Ecto.UUID.generate(), place: Ecto.UUID.generate()}
       end
 
       describe "workspace conformance (#{inspect(@adapter)})" do
+        @tag subject: "Axonn.Engine.Workspace#behaviour/#{inspect(@adapter)}"
         test "declares the workspace behaviour" do
           behaviours = Keyword.get_values(@adapter.module_info(:attributes), :behaviour)
           assert Axonn.Engine.Workspace in List.flatten(behaviours)
         end
 
+        @tag subject: "Axonn.Engine.Workspace#isolation/#{inspect(@adapter)}"
         test "a run's file is not seen from another run's directory", %{tenant: tenant} do
           [mine, theirs] = for _ <- 1..2, do: Ecto.UUID.generate()
 
@@ -39,23 +41,25 @@ defmodule Axonn.Engine.Workspace.Conformance do
           refute File.exists?(Path.join(stranger_path, "plan.md"))
         end
 
-        test "an ensured workspace is a repository found again by its tenant and environment",
-             %{tenant: tenant, environment: environment} do
-          assert {:ok, root} = @adapter.ensure_workspace_for(tenant, environment)
-          assert {:ok, ^root} = @adapter.workspace_for(tenant, environment)
+        @tag subject: "Axonn.Engine.Workspace#ensure/#{inspect(@adapter)}"
+        test "an ensured workspace is a repository found again by its tenant and place",
+             %{tenant: tenant, place: place} do
+          assert {:ok, root} = @adapter.ensure_workspace_for(tenant, place)
+          assert {:ok, ^root} = @adapter.workspace_for(tenant, place)
 
           assert {:ok, ^root} =
-                   @adapter.workspace_path(%{tenant_ref: tenant, environment_ref: environment})
+                   @adapter.workspace_path(%{tenant_ref: tenant, environment_ref: place})
 
-          assert {:ok, other} = @adapter.ensure_workspace_for(Ecto.UUID.generate(), environment)
+          assert {:ok, other} = @adapter.ensure_workspace_for(Ecto.UUID.generate(), place)
           refute other == root
 
           assert {:ok, []} = @adapter.status(root)
         end
 
+        @tag subject: "Axonn.Engine.Workspace#checkpoint/#{inspect(@adapter)}"
         test "a written file shows in the status and is committed by a checkpoint",
-             %{tenant: tenant, environment: environment} do
-          {:ok, root} = @adapter.ensure_workspace_for(tenant, environment)
+             %{tenant: tenant, place: place} do
+          {:ok, root} = @adapter.ensure_workspace_for(tenant, place)
           File.write!(Path.join(root, "index.html"), "<p>hello</p>")
 
           assert {:ok, [line]} = @adapter.status(root)
@@ -68,7 +72,8 @@ defmodule Axonn.Engine.Workspace.Conformance do
           assert {:ok, []} = @adapter.status(root)
         end
 
-        test "no environment is no workspace, and a missing one is refused" do
+        @tag subject: "Axonn.Engine.Workspace#missing/#{inspect(@adapter)}"
+        test "no place is no workspace, and a missing one is refused" do
           assert {:ok, nil} = @adapter.workspace_path(%{environment_ref: :none})
           assert {:error, :environment_missing} = @adapter.workspace_path(%{environment_ref: nil})
         end

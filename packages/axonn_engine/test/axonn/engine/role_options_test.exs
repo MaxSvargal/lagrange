@@ -1,6 +1,8 @@
 defmodule Axonn.Engine.RoleOptionsTest do
+  @moduledoc "`agents/FR-470`, `agents/FR-472`: every role option names the engine function that reads it, within its ceiling."
   use ExUnit.Case, async: true
 
+  alias Axonn.Engine.Explain
   alias Axonn.Engine.RoleOptions
 
   @ceiling Path.expand("../../../../../ops/baselines/role_options.ceiling", __DIR__)
@@ -10,5 +12,38 @@ defmodule Axonn.Engine.RoleOptionsTest do
     ceiling = @ceiling |> File.read!() |> String.trim() |> String.to_integer()
 
     assert RoleOptions.within_ceiling(ceiling) == :ok
+  end
+
+  setup_all do
+    %{reads: Explain.reads()}
+  end
+
+  @tag subject: "Axonn.Engine.RoleOptions.all/0#readers"
+  test "each listed reader reads its option", %{reads: reads} do
+    for %{name: name, reader: {module, function, arity} = reader} <- RoleOptions.all() do
+      Code.ensure_loaded!(module)
+
+      assert function_exported?(module, function, arity),
+             "#{name}: #{inspect(module)}.#{function}/#{arity} is not exported"
+
+      assert Enum.any?(reads, &(&1.option == name and Explain.reads?(&1, reader))),
+             "#{name}: #{inspect(module)}.#{function}/#{arity} never reads it through " <>
+               "Pipelines.capability/3 or roles_with/2"
+    end
+  end
+
+  @tag subject: "Axonn.Engine.Explain.reads/0#listed"
+  test "no engine code reads an option the list does not hold", %{reads: reads} do
+    listed = Enum.map(RoleOptions.all(), & &1.name)
+
+    unlisted =
+      for read <- reads, read.option not in listed, do: "#{read.file}:#{read.line} #{read.option}"
+
+    assert unlisted == []
+  end
+
+  @tag subject: "Axonn.Engine.RoleOptions.defaults/0"
+  test "the defaults the engine reads are the list's" do
+    assert Axonn.Engine.Pipelines.Read.capability_defaults() == RoleOptions.defaults()
   end
 end

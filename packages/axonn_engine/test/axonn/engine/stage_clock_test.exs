@@ -37,6 +37,7 @@ defmodule Axonn.Engine.StageClockTest do
   @ceiling 200_000
 
   describe "🔒 a busy stage is never stopped (agents/FR-090)" do
+    @tag subject: "Axonn.Engine.StageClock#within_bounds"
     property "🔒 no schedule under both bounds is ever stopped" do
       check all(schedule <- busy_schedule()) do
         assert replay(schedule) == :ran,
@@ -52,6 +53,7 @@ defmodule Axonn.Engine.StageClockTest do
     end
 
     # And the fault direction.
+    @tag subject: "Axonn.Engine.StageClock#silence"
     property "🔒 a gap past the silence deadline stops it as silence" do
       check all(
               before <- busy_schedule(@ceiling - @deadline * 4),
@@ -65,6 +67,7 @@ defmodule Axonn.Engine.StageClockTest do
       end
     end
 
+    @tag subject: "Axonn.Engine.StageClock#ceiling"
     test "🔒 a schedule busy past the ceiling stops as the ceiling, not as silence" do
       # Every gap is a tenth of the deadline, so nothing here is ever quiet.
       schedule = List.duplicate(div(@deadline, 10), div(@ceiling, div(@deadline, 10)) + 5)
@@ -76,12 +79,14 @@ defmodule Axonn.Engine.StageClockTest do
     # left to the comment. A stage that goes quiet exactly as its ceiling
     # arrives is silent, and telling its operator to raise a number would send
     # them to change a setting for a model that stopped answering.
+    @tag subject: "Axonn.Engine.StageClock#both_expire"
     test "🔒 when both expire in one slice, the answer is silence" do
       clock = StageClock.start(@deadline, @deadline, 0)
 
       assert StageClock.judge(clock, @deadline, :none) == {:stop, :silence, @deadline}
     end
 
+    @tag subject: "Axonn.Engine.StageClock#no_evidence"
     test "🔒 no evidence leaves the silence clock where it was, in both directions" do
       clock = StageClock.start(@deadline, @ceiling, 0)
 
@@ -94,6 +99,7 @@ defmodule Axonn.Engine.StageClockTest do
       assert {:run, _} = StageClock.judge(clock, @deadline - 1, :none)
     end
 
+    @tag subject: "Axonn.Engine.StageClock#backwards"
     test "🔒 a stamp that goes backwards does not hand the stage time it spent" do
       clock = StageClock.start(@deadline, @ceiling, 0)
       {:run, clock} = StageClock.judge(clock, 5_000, {:ok, 5_000})
@@ -106,6 +112,7 @@ defmodule Axonn.Engine.StageClockTest do
   end
 
   describe "the slice never overshoots a bound" do
+    @tag subject: "Axonn.Engine.StageClock#slice"
     test "it is capped by whichever bound is closer" do
       clock = StageClock.start(@deadline, @ceiling, 0)
 

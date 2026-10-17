@@ -359,8 +359,10 @@ defmodule Axonn.Engine.Test do
   end
 
   defp slot_wait(run_id, rounds, deadline, until) do
-    Process.sleep(@slot_wait_ms)
-    settle(run_id, rounds, deadline, true, until)
+    receive do
+    after
+      @slot_wait_ms -> settle(run_id, rounds, deadline, true, until)
+    end
   end
 
   defp next(_run_id, nil), do: nil

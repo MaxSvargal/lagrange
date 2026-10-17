@@ -39,6 +39,7 @@ defmodule Axonn.Engine.Roles.ReaskTest do
     {attempt, again, counter}
   end
 
+  @tag subject: "Axonn.Engine.Roles.Reask#bound_fits"
   property "succeeds exactly when the refusals fit inside the bound" do
     check all(
             bound <- integer(1..6),
@@ -59,6 +60,7 @@ defmodule Axonn.Engine.Roles.ReaskTest do
     end
   end
 
+  @tag subject: "Axonn.Engine.Roles.Reask#bound_max"
   property "never asks more times than the bound" do
     check all(
             bound <- integer(1..6),
@@ -72,12 +74,14 @@ defmodule Axonn.Engine.Roles.ReaskTest do
     end
   end
 
+  @tag subject: "Axonn.Engine.Roles.Reask#prompt"
   test "the prompt the re-ask returns is what the next attempt is asked" do
     {attempt, again, _counter} = stub(2)
 
     assert {:ok, "ask!!", 3} = Reask.bounded("ask", 3, attempt, again)
   end
 
+  @tag subject: "Axonn.Engine.Roles.Reask#settled"
   test "an outcome that settles is returned without another attempt" do
     {attempt, again, counter} = stub(0)
 
