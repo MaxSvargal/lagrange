@@ -47,6 +47,8 @@
       Axonn.ChallengeToken,
       Axonn.Host,
       Axonn.Json,
+      Axonn.Platform.Config,
+      Axonn.Platform.Supervisor,
       Axonn.Poll,
       Axonn.Secrets,
       Axonn.Slug

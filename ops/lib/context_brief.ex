@@ -14,8 +14,11 @@ defmodule Ops.ContextBrief do
   """
 
   @root Path.expand("../..", __DIR__)
-  @lib "apps/axonn/lib/axonn"
   @tests "apps/axonn/test/axonn"
+  @trees [
+    {"apps/axonn", "apps/axonn/lib/axonn"},
+    {"packages/axonn_platform", "packages/axonn_platform/lib/axonn"}
+  ]
 
   @type t :: %{
           context: String.t(),
@@ -111,9 +114,11 @@ defmodule Ops.ContextBrief do
   end
 
   defp app_modules do
-    Application.load(:axonn)
-    {:ok, modules} = :application.get_key(:axonn, :modules)
-    modules
+    for app <- [:axonn, :axonn_platform],
+        :ok == Application.ensure_loaded(app),
+        {:ok, modules} = :application.get_key(app, :modules),
+        module <- modules,
+        do: module
   end
 
   defp owned_by(modules, context, names),
@@ -196,39 +201,49 @@ defmodule Ops.ContextBrief do
     dirs = Enum.map(names, &Macro.underscore/1)
 
     lib =
-      for path <- Path.wildcard(Path.join([root, @lib, "*.ex"])),
+      for {app, lib} <- @trees,
+          path <- Path.wildcard(Path.join([root, lib, "*.ex"])),
           Path.basename(path, ".ex") not in dirs,
-          do: Path.relative_to(path, root)
+          do: {app, Path.relative_to(path, root)}
 
     tests =
-      for path <- lib,
-          test = Path.join(@tests, Path.basename(path, ".ex") <> "_test.exs"),
+      for {app, path} <- lib,
+          test = Path.join([app, "test/axonn", Path.basename(path, ".ex") <> "_test.exs"]),
           File.exists?(Path.join(root, test)),
           do: test
 
-    lib ++ tests
+    Enum.map(lib, &elem(&1, 1)) ++ tests
   end
 
   def files(root, context, _names) do
     dir = Macro.underscore(context)
 
-    [Path.join(@lib, dir), Path.join(@tests, dir)]
-    |> Enum.flat_map(&Path.wildcard(Path.join([root, &1, "**/*.{ex,exs}"])))
-    |> Enum.concat(Path.wildcard(Path.join([root, @lib, dir <> ".ex"])))
-    |> Enum.concat(Path.wildcard(Path.join([root, @tests, dir <> "_test.exs"])))
+    @trees
+    |> Enum.flat_map(fn {app, lib} ->
+      tests = Path.join(app, "test/axonn")
+
+      [Path.join(lib, dir), Path.join(tests, dir)]
+      |> Enum.flat_map(&Path.wildcard(Path.join([root, &1, "**/*.{ex,exs}"])))
+      |> Enum.concat(Path.wildcard(Path.join([root, lib, dir <> ".ex"])))
+      |> Enum.concat(Path.wildcard(Path.join([root, tests, dir <> "_test.exs"])))
+    end)
     |> Enum.map(&Path.relative_to(&1, root))
     |> Enum.sort()
   end
 
   defp test_command(files) do
-    tests =
-      files
-      |> Enum.filter(&String.starts_with?(&1, @tests <> "/"))
-      |> Enum.map(&String.replace_prefix(&1, "apps/axonn/", ""))
-      |> Enum.map(&test_target/1)
-      |> Enum.uniq()
+    commands =
+      for {app, _lib} <- @trees,
+          tests =
+            files
+            |> Enum.filter(&String.starts_with?(&1, app <> "/test/axonn/"))
+            |> Enum.map(&String.replace_prefix(&1, app <> "/", ""))
+            |> Enum.map(&test_target/1)
+            |> Enum.uniq(),
+          tests != [],
+          do: "cd #{app} && mix test " <> Enum.join(tests, " ")
 
-    if tests != [], do: "cd apps/axonn && mix test " <> Enum.join(tests, " ")
+    if commands != [], do: Enum.join(commands, "; ")
   end
 
   defp test_target("test/axonn/" <> rest = path) do
@@ -270,7 +285,7 @@ defmodule Ops.ContextBrief do
     #{domains_text(brief.domains)}
     Requirements naming its modules: #{list(brief.requirements)}
 
-    Tests: #{brief.test_command || "none under #{@tests}"}
+    Tests: #{brief.test_command || "none under #{@tests} or packages/axonn_platform/test/axonn"}
 
     precommit steps on its files:
     #{Enum.map_join(brief.gates, "\n", &"  #{&1.step} (#{&1.scope}): #{&1.fix}")}

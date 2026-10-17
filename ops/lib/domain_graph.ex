@@ -1,6 +1,6 @@
 defmodule Ops.DomainGraph do
   @moduledoc """
-  The domain reference graph of `apps/axonn/lib/axonn` and the engine package,
+  The domain reference graph of `apps/axonn/lib/axonn` and the engine and platform packages,
   measured rather than remembered.
 
   ⚠️ This module is **not compiled into any application**. It lives under
@@ -49,7 +49,7 @@ defmodule Ops.DomainGraph do
   @external_resource @declaration
 
   @source_root "apps/axonn/lib/axonn"
-  @package_roots ["packages/axonn_engine/lib/axonn"]
+  @package_roots ["packages/axonn_engine/lib/axonn", "packages/axonn_platform/lib/axonn"]
 
   @doc """
   The node layer of ADR 0008: `:l1` platform services, `:l2` framework, `:l3`

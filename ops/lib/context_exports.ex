@@ -26,7 +26,7 @@ defmodule Ops.ContextExports do
   defines is not a reference from that file.
   """
 
-  @callers ~w(apps/axonn/lib apps/axonn_web/lib apps/axonn_admin/lib packages/axonn_engine/lib)
+  @callers ~w(apps/axonn/lib apps/axonn_web/lib apps/axonn_admin/lib packages/axonn_engine/lib packages/axonn_platform/lib)
   @source_root "apps/axonn/lib/axonn"
   @declaration "ops/contexts.exs"
   @ceilings "ops/baselines/context_exports.tsv"

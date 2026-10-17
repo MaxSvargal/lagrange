@@ -4,10 +4,12 @@ Where things live, so you can open the right file before you search. Capability
 names come from the table in [`conventions.md`](conventions.md), "Naming"; the
 domain list is `ash_domains` in `config/config.exs`.
 
-## `apps/axonn` — the platform (`Axonn.*`)
+## `apps/axonn` and `packages/axonn_platform` — the platform (`Axonn.*`)
 
 Each domain is `lib/axonn/<dir>/<dir>.ex` (or `lib/axonn/<dir>.ex`); resources sit
 beside it, with `changes/`, `checks/`, `validations/` and `workers/` subdirectories.
+Rows marked (P) are in `packages/axonn_platform/lib/axonn`; the rest are in
+`apps/axonn/lib/axonn`.
 
 | Dir | Files | What lives there | Capability |
 |---|---|---|---|
@@ -15,22 +17,22 @@ beside it, with `changes/`, `checks/`, `validations/` and `workers/` subdirector
 | `engine/` | — | Not here: the run engine is `packages/axonn_engine` (see "Outside `apps/`"); the app configures it under `:axonn_engine` and starts `Axonn.Engine.Supervisor` | `agents`, `agents-*` |
 | `build/` | 28 | The build product: its pipeline declaration (`pipeline.ex`), the planner, coder and verifier roles (`roles/`), the run plan (`run_plan.ex`, `run_plan/`), briefing, proof, the fullstack handoff, and the seam modules the engine calls (`lifecycle.ex`, `prompts.ex`, `profiles.ex`, `observer.ex`, `restore.ex`) | `agents-*` |
 | `hosting/` | 73 | Projects and their sandboxes (`Axonn.Hosting`): provisioning, BEAM sandboxes (`beam/`), publishing (`publish/`, proving through the `publish/prover.ex` port), the sandbox actor (`actor.ex`), generated-app credentials (`credentials.ex`), schema and migrations (`schema.ex`), the compile and route probes (`probe.ex`), the data store, network grants, the status watcher | `sandbox` |
-| `accounts/` | 64 | Users, auth, invitations, memberships, organizations, notifications | `accounts` |
+| `accounts/` (P) | 64 | Users, auth, invitations, memberships, organizations, notifications | `accounts` |
 | `routing/` | 35 | Hostnames → environments, domain verification, certificate authorization | `routing` |
-| `tenancy/` | 30 | Tenant identity and isolation, and cross-tenant Oban plumbing (`fair_engine.ex`, `workers/`) | `tenancy` |
-| `operators/` | 25 | Platform staff who use the admin app | `operators` |
+| `tenancy/` (P) | 30 | Tenant identity and isolation, and cross-tenant Oban plumbing (`fair_engine.ex`, `workers/`) | `tenancy` |
+| `operators/` (P) | 25 | Platform staff who use the admin app | `operators` |
 | `model_access/` | 21 | Credentials, and launching and confining the agent CLI (`cli/launch.ex`, argv in `cli/args.ex`, env in `cli/env.ex`, stream parsing in `cli/events.ex`), and `consumption.ex` (delegated and image consumption, recorded through `Metering`) | `model-access` |
-| `billing/` | 16 | Plans, subscriptions and provider events (Stripe and a fake) | `billing` |
-| `storage/` | 12 | The only module that runs `git` (`repository.ex`), workspaces, object storage, content sniffing (`content.ex`) | none |
-| `verification/` | 3 | Recorded check violations (`Axonn.Verification.Violation`) and the platform recorder | `verification` |
-| `effects/` + `effects.ex` | 6 | The transactional outbox of declared side effects (`platform/FR-021`): `Run` rows, their `RunEffect` job and the attempt, retention (`Run`'s scheduled `:prune`); the `effects` section itself is in `packages/axonn_resource` | `platform` |
+| `billing/` (P) | 16 | Plans, subscriptions and provider events (Stripe and a fake) | `billing` |
+| `storage/` (P) | 12 | The only module that runs `git` (`repository.ex`), workspaces, object storage, content sniffing (`content.ex`) | none |
+| `verification/` (P) | 3 | Recorded check violations (`Axonn.Verification.Violation`) and the platform recorder | `verification` |
+| `effects/` + `effects.ex` (P) | 6 | The transactional outbox of declared side effects (`platform/FR-021`): `Run` rows, their `RunEffect` job and the attempt, retention (`Run`'s scheduled `:prune`); the `effects` section itself is in `packages/axonn_resource` | `platform` |
 | `observability/` | 10 | Telemetry derived from declarations (`observability/FR-001`..`FR-009`): names and the event catalog, `metrics/0`, alert rules, the Ash tracer, the health sweep and funnel events; the emit primitives and the `observability` section are in `packages/axonn_resource` (`span.ex`, `objectives.ex`) | `observability` |
-| `webhooks/` + `webhooks.ex` | 15 | Signed outbound webhooks and verified inbound ones (`webhooks/FR-001`..`FR-004`): endpoints, deliveries and their `:deliver_webhook` effect, signing (`signature.ex`), inbound sources and receipts (`inbound.ex`, `inbound_receipt.ex`); the engine's outward events are `engine/event_catalogue.ex` | `webhooks` |
-| `http/` + `http.ex` | 2 | The capped HTTP client (`Axonn.Http`) and where an outbound request may go (`http/destination.ex`, `Axonn.Http.Destination`) | none |
-| `assets/` | 9 | Project assets and tags | `assets` |
-| `metering/` | 9 | The consumption ledger and bounds; delegated and image consumption is recorded by `model_access/consumption.ex` | `metering` |
+| `webhooks/` + `webhooks.ex` (P) | 15 | Signed outbound webhooks and verified inbound ones (`webhooks/FR-001`..`FR-004`): endpoints, deliveries and their `:deliver_webhook` effect, signing (`signature.ex`), inbound sources and receipts (`inbound.ex`, `inbound_receipt.ex`); the engine's outward events are `engine/event_catalogue.ex` | `webhooks` |
+| `http/` + `http.ex` (P) | 2 | The capped HTTP client (`Axonn.Http`) and where an outbound request may go (`http/destination.ex`, `Axonn.Http.Destination`) | none |
+| `assets/` (P) | 9 | Project assets and tags | `assets` |
+| `metering/` (P) | 9 | The consumption ledger and bounds; delegated and image consumption is recorded by `model_access/consumption.ex` | `metering` |
 | `studio/` + `studio.ex` | 40 | The composition module `axonn_web` calls. It owns no resource: conversations, the design flow, environments, template editing | `studio-*` |
-| top-level `*.ex` | — | `scope.ex` (tenant context), `release.ex` (release entry points), `repo.ex`, `secrets.ex`, `resource.ex` (a Spark extension), `advisory_lock.ex` | none |
+| top-level `*.ex` | — | `application.ex`, `release.ex` (release entry points), `repo.ex`; `scope.ex` and `resource.ex` are in `packages/axonn_resource`; in the package (P): `secrets.ex`, `advisory_lock.ex`, `host.ex`, `json.ex`, `poll.ex`, `slug.ex`, `challenge_token.ex`, `platform_config.ex` (`Axonn.Platform.Config`), `platform_supervisor.ex` (`Axonn.Platform.Supervisor`), and `mailer/`, `passkeys/`, `product/` | none |
 
 Layers (ADR 0008): a directory may name the layers below it, never above.
 L3 products and shell: `design/`, `build/`, `studio/`, `release/`, `axonn_web`, `axonn_admin`.
@@ -97,6 +99,7 @@ and it has its own daisyUI components. Capability: `admin-console`.
 
 | Path | What |
 |---|---|
+| `packages/axonn_platform/` | The L1 platform services (`platform/FR-008`..`FR-010`): the (P) rows above, `Axonn.Platform.Config` (repo, PubSub, task supervisor, Oban) and `Axonn.Platform.Supervisor`, which `Axonn.Application` starts. `priv/billing` and `priv/passkeys`. `dev/standalone/`: the stand-in project resource for a build alone. `test/`: the database-free platform tests; database-backed ones stay in `apps/axonn/test/axonn`. Depends on `axonn_resource` and `axonn_payments` only |
 | `packages/axonn_engine/` | The run engine, product-agnostic (`agents/FR-391`, `agents/FR-450`). `lib/axonn/engine/`: threads, `Run` and its stages, leases, gates and pause (`run.ex`, `gates.ex`, `pause.ex`), the pipeline reader (`pipeline.ex`, `pipelines.ex`, `registry.ex`), the role runtime and model harness (`roles/`, `harness/`), the AgentRuns port (`port/`), Oban workers, `config.ex` and `supervisor.ex`, and what a product writes against: the pipeline DSL (`pipeline/dsl.ex`), the seam behaviours (`lifecycle.ex`, `restorable.ex`, `prompt_source.ex`, `profile_source.ex`, `observer.ex`), `check.ex`, `tool.ex`, `declaration.ex`. `lib/axonn/tracing*`: Tracing. `dev/fakes/`: the port fakes. `test/support/kit/`: the test kit and port conformance suites; `test/support/fixtures/`: the standalone registry. Names no `apps/` module |
 | `packages/axonn_resource/lib/axonn/verification/`, `resource/verification/` | The check runtime (`Axonn.Verification.Runtime`, `Violated`, `Recorder`) and the `verification` section that attaches `ensures` to actions (`Axonn.Resource.Verification`) |
 | `packages/axonn_resource/lib/axonn/resource/effects*` | The `effects` section (`Axonn.Resource.Effects`), the outbox port, `Testing` (`run_effects/0`, `assert_effect/2`) and `mix effects.check` with its allowance `ops/baselines/effects_check.tsv` |
