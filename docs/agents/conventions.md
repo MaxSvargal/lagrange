@@ -31,7 +31,7 @@ anything the project has flagged as fragile.
 ```
 openspec/
   config.yaml              # the injected seam: context + per-artifact rules
-  principles.md            # twelve principles; read-only to an implementing agent
+  principles.md            # thirteen principles; read-only to an implementing agent
   specs/<capability>/      # SOURCE OF TRUTH — current behavior
   changes/<change-id>/     # proposals in flight
     proposal.md            #   why, scope, non-goals, assumptions
@@ -94,10 +94,25 @@ capabilities: [deploy, billing]
 depends_on: [add-build-pipeline]
 blast_radius: contained | coupled | critical
 autonomy: unattended | attended | human-authored
+level: platform | product | structure | process   # a draft must declare it
 ```
 
 The blast-radius-to-autonomy mapping is in `config.yaml`'s `context:` and is
 enforced by `pawl run`, not by this file.
+
+### Package code is extracted, not invented
+
+Principle XIII: code moves into `packages/*` when a second product needs
+what a first one already runs. Two checks hold it:
+
+- `mix openspec.check` (`Axonn.OpenspecCheck.Consumers`): a
+  `level: platform` draft's proposal names two consumers, the first by a
+  file that exists, with `Cost:` and `Escape hatch:` lines, or says
+  `one (incubating)` and names no `packages/<name>/lib` path.
+- `mix package_surface`, a `precommit` step (`Ops.PackageSurface`): no new
+  export or option that nothing outside the package uses, no rules held as
+  data, and `Application` env read only in the package's Config module,
+  against `packages/*/surface.baseline` and `options.ceiling`.
 
 ## Naming
 
