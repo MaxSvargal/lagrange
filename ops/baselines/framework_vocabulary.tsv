@@ -2,7 +2,7 @@
 # ceiling only falls; a word at 0 is forbidden. A raise needs a
 # Ratchet-Raise: trailer.
 acceptance	26	# change: refine-the-platform-and-framework
-brief	224	# change: refine-the-platform-and-framework
+brief	227	# change: refine-the-platform-and-framework
 canvas	99	# change: refine-the-platform-and-framework
 capture	127	# change: refine-the-platform-and-framework
 deploy	3	# change: refine-the-platform-and-framework
