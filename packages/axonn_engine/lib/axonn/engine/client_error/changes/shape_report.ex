@@ -18,7 +18,7 @@ defmodule Axonn.Engine.ClientError.Changes.ShapeReport do
         {Ash.Changeset.force_change_attribute(acc, field, value), cut? or cut}
       end)
 
-    now = DateTime.utc_now()
+    now = Axonn.Engine.Clock.now()
     source = Ash.Changeset.get_attribute(changeset, :source)
     message = Ash.Changeset.get_attribute(changeset, :message) || ""
     stack = Ash.Changeset.get_attribute(changeset, :stack)

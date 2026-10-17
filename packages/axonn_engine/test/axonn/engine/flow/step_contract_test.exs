@@ -32,7 +32,8 @@ defmodule Axonn.Engine.Flow.StepContractTest do
     module
   end
 
-  test "a {module, function} and a remote capture are kept on the step" do
+  @tag subject: "Axonn.Engine.Flow.Info#step_fun"
+  test "a {module, function} and a remote function reference are kept on the step" do
     module =
       compile(
         "requires: {Axonn.Engine.Flow.StepContractTest.Checks, :positive?}, " <>
@@ -46,18 +47,21 @@ defmodule Axonn.Engine.Flow.StepContractTest do
     assert step.outcomes == [:ok, {:error, :refused}]
   end
 
-  test "a local capture refuses the build, naming the step" do
+  @tag subject: "Axonn.Engine.Flow.Dsl#local_reference"
+  test "a local function reference refuses the build, naming the step" do
     assert_raise Spark.Error.DslError, ~r/:check_n.*requires/s, fn ->
       compile("requires: &local/2")
     end
   end
 
+  @tag subject: "Axonn.Engine.Flow.Dsl#anonymous_fun"
   test "an anonymous function refuses the build, naming the step" do
     assert_raise Spark.Error.DslError, ~r/:check_n.*ensures/s, fn ->
       compile("ensures: fn _result, _state -> true end")
     end
   end
 
+  @tag subject: "Axonn.Engine.Flow.Dsl#outcome"
   test "an outcome that is no step result refuses the build" do
     assert_raise Spark.Error.DslError, ~r/:maybe/, fn ->
       compile("outcomes: [:ok, :maybe]")

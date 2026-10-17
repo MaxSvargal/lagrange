@@ -2,7 +2,7 @@ defmodule Axonn.Engine.ObanTriggersTest do
   @moduledoc """
   The triggers on
   `Axonn.Engine.Gate` and `Axonn.Engine.Run` introspect with the
-  `read_action`/`action`/`state` design D2 specifies, and the `:abandoned`
+  `read_action`/`action`/`state` they declare, and the `:abandoned`
   trigger's `action_input` carries the exact `terminal_cause` that
   distinguishes it from every other cancellation.
 
@@ -30,6 +30,7 @@ defmodule Axonn.Engine.ObanTriggersTest do
   alias Axonn.Engine.Gate
 
   describe "Gate.:expire" do
+    @tag subject: "Axonn.Engine.Gate#expire_trigger"
     test "reads :expired_and_open, calls :expire, scheduled every minute" do
       trigger = AshOban.Info.oban_trigger(Gate, :expire)
 
@@ -42,6 +43,7 @@ defmodule Axonn.Engine.ObanTriggersTest do
   end
 
   describe "Run.:abandoned" do
+    @tag subject: "Axonn.Engine.Run#abandoned_trigger"
     test "reads :abandoned, calls :cancel with the thread-deleted cause, scheduled every minute" do
       trigger = AshOban.Info.oban_trigger(Run, :abandoned)
 

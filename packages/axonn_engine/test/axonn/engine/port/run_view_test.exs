@@ -9,6 +9,7 @@ defmodule Axonn.Engine.Port.RunViewTest do
   alias Axonn.Engine.Run
   alias Axonn.Engine.Port.RunView
 
+  @tag subject: "Axonn.Engine.Port.RunView.from_run/1"
   property "from_run/1 on a run selected with fields/0 equals it on the full row" do
     attributes = Run |> Ash.Resource.Info.attributes() |> Enum.map(& &1.name)
 
@@ -20,6 +21,7 @@ defmodule Axonn.Engine.Port.RunViewTest do
     end
   end
 
+  @tag subject: "Axonn.Engine.Port.RunView.fields/0"
   test "fields/0 names only attributes of Run" do
     attributes = Run |> Ash.Resource.Info.attributes() |> Enum.map(& &1.name)
     assert RunView.fields() -- attributes == []

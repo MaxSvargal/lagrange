@@ -8,7 +8,6 @@ defmodule Axonn.Engine.Events do
 
   require Logger
 
-
   # The queue `transact/2` fills and drains. In the process dictionary because
   # the boundary it belongs to is a transaction, which is a property of a
   # process and of nothing else -- passing it through `Axonn.Engine.Gates`,
@@ -46,11 +45,13 @@ defmodule Axonn.Engine.Events do
 
   @doc "Subscribe the calling process to a notification `topic` on the engine's PubSub."
   @spec join(String.t()) :: :ok | {:error, term()}
-  def join(topic) when is_binary(topic), do: Phoenix.PubSub.subscribe(Axonn.Engine.Config.pubsub(), topic)
+  def join(topic) when is_binary(topic),
+    do: Phoenix.PubSub.subscribe(Axonn.Engine.Config.pubsub(), topic)
 
   @doc "Stop the calling process receiving the run's live events behind `topic`."
   @spec unsubscribe(String.t()) :: :ok
-  def unsubscribe(topic) when is_binary(topic), do: Phoenix.PubSub.unsubscribe(Axonn.Engine.Config.pubsub(), topic)
+  def unsubscribe(topic) when is_binary(topic),
+    do: Phoenix.PubSub.unsubscribe(Axonn.Engine.Config.pubsub(), topic)
 
   @doc """
   Runs `fun` in a transaction and announces its events **after the commit**.

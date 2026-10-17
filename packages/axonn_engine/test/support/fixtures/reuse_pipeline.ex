@@ -36,7 +36,7 @@ defmodule Axonn.Engine.Test.ReusePipeline do
 
     role(:snap,
       label: "Snapping",
-      description: "Snaps a page it cannot record with a counting tool.",
+      description: "Snaps a record it cannot record with a counting tool.",
       not_implemented: "a probe: its stage runs a tool"
     )
   end
@@ -124,7 +124,7 @@ defmodule Axonn.Engine.Test.ReuseHooks do
   @doc false
   def shot(run, _stage) do
     if String.contains?(run.instruction || "", "broken"),
-      do: {:error, :page_unreachable},
+      do: {:error, :record_unreachable},
       else: {:ok, "shot:" <> (run.instruction || "")}
   end
 

@@ -110,7 +110,7 @@ defmodule Axonn.Engine.Executor do
   """
   @spec dispatch(Request.t(), (-> result)) :: result when result: term()
   def dispatch(%Request{} = request, fun) when is_function(fun, 0) do
-    started = System.monotonic_time()
+    started = Axonn.Engine.Clock.monotonic_time()
     {prefix, meta} = family(request)
 
     try do
@@ -118,7 +118,7 @@ defmodule Axonn.Engine.Executor do
     after
       Axonn.Resource.Span.emit(
         @event,
-        %{duration: System.monotonic_time() - started},
+        %{duration: Axonn.Engine.Clock.monotonic_time() - started},
         Axonn.Resource.Span.metadata(meta)
       )
     end

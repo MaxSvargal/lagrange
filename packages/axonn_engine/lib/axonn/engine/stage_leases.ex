@@ -83,13 +83,13 @@ defmodule Axonn.Engine.StageLeases do
 
       running ->
         guarded("renew", fn ->
-          started = System.monotonic_time()
+          started = Axonn.Engine.Clock.monotonic_time()
           renewed = StageLease.renew_all(running, state.holder)
 
           :telemetry.execute(
             [:axonn, :engine, :stage_leases, :renewed],
             %{
-              duration: System.monotonic_time() - started,
+              duration: Axonn.Engine.Clock.monotonic_time() - started,
               running: length(running),
               renewed: length(renewed)
             },

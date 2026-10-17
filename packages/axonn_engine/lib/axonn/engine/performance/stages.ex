@@ -76,7 +76,7 @@ defmodule Axonn.Engine.Performance.Stages do
   @spec summary(keyword()) :: [map()]
   def summary(opts) do
     {roles, opts} = Keyword.pop_lazy(opts, :roles, &Role.values/0)
-    {to, opts} = Keyword.pop_lazy(opts, :to, &DateTime.utc_now/0)
+    {to, opts} = Keyword.pop_lazy(opts, :to, &Axonn.Engine.Clock.now/0)
     {from, opts} = Keyword.pop_lazy(opts, :from, fn -> DateTime.add(to, -@summary_days, :day) end)
 
     aggregates =

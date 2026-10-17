@@ -228,12 +228,12 @@ defmodule Axonn.Engine.Budget do
         DateTime.add(renews_at, Gates.wait_seconds(), :second)
 
       _unreadable ->
-        DateTime.add(DateTime.utc_now(), Gates.wait_seconds(), :second)
+        DateTime.add(Axonn.Engine.Clock.now(), Gates.wait_seconds(), :second)
     end
   end
 
   defp expiry(_run, :run_budget),
-    do: DateTime.add(DateTime.utc_now(), Gates.wait_seconds(), :second)
+    do: DateTime.add(Axonn.Engine.Clock.now(), Gates.wait_seconds(), :second)
 
   @doc """
   Lifts a `:budget_reached` gate (`agents/FR-426`, `metering/FR-037`):

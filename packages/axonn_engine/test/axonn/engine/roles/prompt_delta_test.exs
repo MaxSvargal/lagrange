@@ -7,15 +7,19 @@ defmodule Axonn.Engine.Roles.PromptDeltaTest do
   delivered before, and none of the rest.
   """
   use ExUnit.Case, async: true
-  # guards: agents/FR-258 -- a resumed turn carries only what its session lacks
   use ExUnitProperties
 
   alias Axonn.Engine.Roles.Context
   alias Axonn.Engine.Roles.PromptSections
   alias Axonn.Engine.Stage
 
+  @materialized "materialized_design"
+  @materialized_value %{"environment_id" => "env"}
+  @issues "design_issues"
+
   @base "You are the planner. Build the plan for this run."
 
+  @tag subject: "Axonn.Engine.Roles.PromptSections.build/3#resumed"
   property "the resumed prompt carries exactly the sections that changed" do
     check all(
             first <- input(),
@@ -49,10 +53,11 @@ defmodule Axonn.Engine.Roles.PromptDeltaTest do
         end
       end
 
-      refute String.contains?(resumed, @base), "the resumed turn was sent its brief again"
+      refute String.contains?(resumed, @base), "the resumed turn was sent its base prompt again"
     end
   end
 
+  @tag subject: "Axonn.Engine.Roles.PromptSections.build/3#no_digests"
   property "a stage with no digests on record is sent every section" do
     check all(input <- input(), max_runs: 50) do
       {resumed, _} = PromptSections.build(@base, context(input, :none), :execute)
@@ -61,21 +66,18 @@ defmodule Axonn.Engine.Roles.PromptDeltaTest do
     end
   end
 
-  # The sections a stage input yields, by name, as `build/3` appends them.
   defp sections(input) do
     context = context(input, nil)
 
     [
-      materialized_design: PromptSections.with_materialized_design("", context),
-      design_issues: PromptSections.with_design_issues("", context),
+      materialized: PromptSections.with_materialized_design("", context),
+      issues: PromptSections.with_design_issues("", context),
       conversation: PromptSections.with_conversation("", context)
     ]
     |> Enum.reject(fn {_name, text} -> text == "" end)
     |> Map.new()
   end
 
-  # `nil` digests: the first turn, fresh. `:none`: a resumed turn on a stage
-  # that recorded nothing. A map: a resumed turn after the first one.
   defp context(input, digests) do
     resumed? = digests != nil
     sent = if is_map(digests), do: digests
@@ -98,14 +100,14 @@ defmodule Axonn.Engine.Roles.PromptDeltaTest do
 
   defp input do
     gen all(
-          design? <- boolean(),
+          materialized? <- boolean(),
           issues <- list_of(word(), max_length: 3),
           asked <- list_of(word(), max_length: 3),
           directives <- list_of(word(), max_length: 3)
         ) do
       %{}
-      |> put_if(design?, "materialized_design", %{"environment_id" => "env"})
-      |> put_if(issues != [], "design_issues", Enum.map(issues, &issue/1))
+      |> put_if(materialized?, @materialized, @materialized_value)
+      |> put_if(issues != [], @issues, Enum.map(issues, &issue/1))
       |> put_if(asked != [], "conversation", Enum.map(asked, &turn/1))
       |> put_if(directives != [], "directives", Enum.map(directives, &directive/1))
     end
@@ -115,19 +117,18 @@ defmodule Axonn.Engine.Roles.PromptDeltaTest do
     gen all(
           issues? <- boolean(),
           conversation? <- boolean(),
-          design? <- boolean(),
+          materialized? <- boolean(),
           said <- list_of(word(), max_length: 2)
         ) do
-      %{issues?: issues?, conversation?: conversation?, design?: design?, said: said}
+      %{issues?: issues?, conversation?: conversation?, materialized?: materialized?, said: said}
     end
   end
 
-  # Moves the chosen sections and delivers new directives.
   defp change(input, changed) do
     input
-    |> change_if(changed.issues?, "design_issues", &[issue("moved") | &1])
+    |> change_if(changed.issues?, @issues, &[issue("moved") | &1])
     |> change_if(changed.conversation?, "conversation", &(&1 ++ [turn("moved")]))
-    |> toggle_if(changed.design?, "materialized_design", %{"environment_id" => "env"})
+    |> toggle_if(changed.materialized?, @materialized, @materialized_value)
     |> Map.update("directives", Enum.map(changed.said, &directive/1), fn delivered ->
       delivered ++ Enum.map(changed.said, &directive/1)
     end)
@@ -151,7 +152,7 @@ defmodule Axonn.Engine.Roles.PromptDeltaTest do
   defp word, do: string(:alphanumeric, min_length: 3, max_length: 12)
 
   defp issue(word), do: %{"rule" => "nested_form", "detail" => "form #{word} in a form"}
-  defp turn(word), do: %{"instruction" => "add a #{word} page", "ended" => "completed"}
+  defp turn(word), do: %{"instruction" => "add a #{word} section", "ended" => "completed"}
 
   defp directive(word) do
     %{

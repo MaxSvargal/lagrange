@@ -1,13 +1,15 @@
 defmodule Axonn.Engine.Clock do
   @moduledoc """
-  The engine's clock (`agents/FR-464`): what time it is for scheduling a
-  flow's jobs and judging its waits. Bound per process like the engine's
-  other ports, so a test moves time with `Axonn.Engine.Clock.Fake`.
+  The engine's clock (`agents/FR-464`, `testing/FR-009`): what time it is and
+  how much has elapsed, for every engine module that reads either. Bound per
+  process like the engine's other ports, so a test moves time with
+  `Axonn.Engine.Clock.Fake`.
   """
 
   alias Axonn.Engine.Binding
 
   @callback now() :: DateTime.t()
+  @callback monotonic_time(System.time_unit()) :: integer()
 
   @doc "Now, by the clock bound to this process or its callers, else the system's."
   @spec now() :: DateTime.t()
@@ -15,6 +17,15 @@ defmodule Axonn.Engine.Clock do
     case Binding.lookup({Binding, :clock}) do
       nil -> DateTime.utc_now()
       clock -> clock.now()
+    end
+  end
+
+  @doc "The monotonic time in `unit`, by the clock bound to this process or its callers, else the system's."
+  @spec monotonic_time(System.time_unit()) :: integer()
+  def monotonic_time(unit \\ :native) do
+    case Binding.lookup({Binding, :clock}) do
+      nil -> System.monotonic_time(unit)
+      clock -> clock.monotonic_time(unit)
     end
   end
 
@@ -31,7 +42,8 @@ defmodule Axonn.Engine.Clock.Fake do
   @moduledoc """
   A clock that stands still until `advance/1` moves it (`agents/FR-464`).
   Bound to the calling process by `bind/1`; the processes it starts read it
-  through `$callers`.
+  through `$callers`. Its monotonic time starts at the system's when bound
+  and moves only with `advance/1`.
   """
   @behaviour Axonn.Engine.Clock
 
@@ -42,7 +54,8 @@ defmodule Axonn.Engine.Clock.Fake do
   @doc "Binds a fake clock to the calling process, frozen at `at`."
   @spec bind(DateTime.t()) :: :ok
   def bind(at \\ DateTime.utc_now()) do
-    {:ok, agent} = Agent.start_link(fn -> at end)
+    base = System.monotonic_time(:microsecond)
+    {:ok, agent} = Agent.start_link(fn -> {at, base} end)
     Process.put(@key, agent)
     Process.put({Binding, :clock}, __MODULE__)
     :ok
@@ -55,14 +68,20 @@ defmodule Axonn.Engine.Clock.Fake do
   @doc "Moves the bound clock `ms` milliseconds on."
   @spec advance(non_neg_integer()) :: DateTime.t()
   def advance(ms) do
-    Agent.get_and_update(agent!(), fn at ->
+    Agent.get_and_update(agent!(), fn {at, mono} ->
       later = DateTime.add(at, ms, :millisecond)
-      {later, later}
+      {later, {later, mono + ms * 1_000}}
     end)
   end
 
   @impl true
-  def now, do: Agent.get(agent!(), & &1)
+  def now, do: Agent.get(agent!(), &elem(&1, 0))
+
+  @impl true
+  def monotonic_time(unit \\ :native) do
+    micros = Agent.get(agent!(), &elem(&1, 1))
+    System.convert_time_unit(micros, :microsecond, unit)
+  end
 
   defp agent! do
     agent() || raise "no Axonn.Engine.Clock.Fake is bound to this process"

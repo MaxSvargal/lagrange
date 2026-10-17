@@ -263,7 +263,7 @@ defmodule Axonn.Engine.Changes.RecordInvocation do
       session_ref: figures.session_id,
       outcome: get(report, :outcome) || if(figures.reported, do: :ok, else: :failed),
       reported?: figures.reported,
-      started_at: get(report, :started_at) || DateTime.utc_now(),
+      started_at: get(report, :started_at) || Axonn.Engine.Clock.now(),
       origin: origin(get(report, :origin)),
       recording_id: get(report, :recording_id),
       request_key:

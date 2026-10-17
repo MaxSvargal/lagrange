@@ -22,20 +22,20 @@ defmodule Axonn.Engine.DeclaredInputsTest do
                %{"a" => "intro.mp4", "b" => [1, 2]}
     end
 
-    @tag subject: "declared inputs without lanes"
-    test "a product with no lanes, briefs or pages is prompted without those fields" do
+    @tag subject: "Axonn.Engine.Pipelines.call/4#undeclared"
+    test "a product that declares no optional readers is prompted without those fields" do
       assert Pipelines.declared_inputs(MediaSource, :narrator, %{}) == %{}
       assert Pipelines.call(MediaSource, :methods, [], []) == []
       assert Pipelines.call(MediaSource, :fields, [], []) == []
       assert Pipelines.call(MediaSource, :measures, [nil, []], %{}) == %{}
     end
 
-    @tag subject: "declared inputs empty value"
+    @tag subject: "Axonn.Engine.Pipelines.declared_inputs/3#empty"
     test "an empty declared value is left out" do
       assert Pipelines.declared_inputs(MediaSource, :editor, %{clip: ""}) == %{"b" => [1, 2]}
     end
 
-    @tag subject: "declared inputs no source"
+    @tag subject: "Axonn.Engine.Pipelines.declared_inputs/3#no_source"
     test "no prompt source gives no inputs" do
       assert Pipelines.declared_inputs(nil, :editor, %{}) == %{}
     end

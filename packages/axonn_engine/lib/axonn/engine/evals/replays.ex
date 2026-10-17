@@ -204,7 +204,7 @@ defmodule Axonn.Engine.Evals.Replays do
   defp source(_none), do: "no runs to estimate from"
 
   defp medians do
-    from = DateTime.add(DateTime.utc_now(), -@days * 86_400, :second)
+    from = DateTime.add(Axonn.Engine.Clock.now(), -@days * 86_400, :second)
 
     runs =
       Run

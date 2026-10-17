@@ -2,7 +2,7 @@ defmodule Axonn.Engine.Test.AskPipeline do
   @moduledoc """
   A pipeline whose gate declares what it asks (`agents/FR-454`,
   `agents/FR-455`): `draft` parks on `:review`, then `polish`, then
-  `publish`. `draft` is shared with `ReusePipeline`'s. Registered in
+  `hand_over`. `draft` is shared with `ReusePipeline`'s. Registered in
   `config/test.exs` only.
   """
   use Axonn.Engine.Pipeline.Dsl
@@ -25,17 +25,17 @@ defmodule Axonn.Engine.Test.AskPipeline do
       description: "Polishes the draft without calling a model."
     )
 
-    role(:publish,
-      module: AskRoles.Publish,
-      label: "Publishing",
-      description: "Publishes the draft without calling a model."
+    role(:hand_over,
+      module: AskRoles.HandOver,
+      label: "Handing over",
+      description: "Hands the draft over without calling a model."
     )
   end
 
   pipeline do
     stage(:draft, next: {:role, :polish}, gate: :review)
-    stage(:polish, next: {:role, :publish})
-    stage(:publish, next: :complete)
+    stage(:polish, next: {:role, :hand_over})
+    stage(:hand_over, next: :complete)
   end
 
   routes do
@@ -57,8 +57,8 @@ defmodule Axonn.Engine.Test.AskPipeline do
       )
 
       choose(:tone, from: {AskRoles, :tones}, label: "Tone")
-      action(:approve, label: "Publish it", style: :primary)
-      action(:skip_polish, label: "Publish as drafted", effect: {:skip_to, :publish})
+      action(:approve, label: "Hand it over", style: :primary)
+      action(:skip_polish, label: "Hand over as drafted", effect: {:skip_to, :hand_over})
       action(:redo, label: "Draft again", inputs: [], effect: {:reruns, :draft})
       action(:discard, label: "Discard", style: :danger, inputs: [], effect: :cancel)
     end
@@ -99,12 +99,12 @@ defmodule Axonn.Engine.Test.AskRoles.Polish do
   def execute(_plan, input, _context), do: Axonn.Engine.Test.EchoRoles.output(input)
 end
 
-defmodule Axonn.Engine.Test.AskRoles.Publish do
-  @moduledoc "Publishes the run's instruction (`agents/FR-454`)."
-  use Axonn.Engine.Roles.Base, role: :publish
+defmodule Axonn.Engine.Test.AskRoles.HandOver do
+  @moduledoc "Hands the run's instruction over (`agents/FR-454`)."
+  use Axonn.Engine.Roles.Base, role: :hand_over
 
   @impl true
-  def job, do: "ask: publish the draft"
+  def job, do: "ask: hand the draft over"
 
   @impl true
   def reads, do: []

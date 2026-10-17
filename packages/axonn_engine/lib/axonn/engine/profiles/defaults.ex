@@ -121,7 +121,8 @@ defmodule Axonn.Engine.Profiles.Defaults do
     config = Models.pinned()
 
     %{
-      fast: bound_to(Keyword.get(Application.get_env(:axonn_engine, __MODULE__, []), :fast_model)),
+      fast:
+        bound_to(Keyword.get(Application.get_env(:axonn_engine, __MODULE__, []), :fast_model)),
       balanced: bound_to(Keyword.get(config, :model)),
       reasoning: bound_to(@reasoning_model)
     }

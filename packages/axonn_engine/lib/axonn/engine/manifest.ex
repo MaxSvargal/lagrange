@@ -81,7 +81,7 @@ defmodule Axonn.Engine.Manifest do
       "instruction_digest" => instruction_digest(context, call),
       "harness_version" => harness_version(init_raw),
       "session_id" => Wire.session_id(init_raw),
-      "recorded_at" => DateTime.to_iso8601(DateTime.utc_now())
+      "recorded_at" => DateTime.to_iso8601(Axonn.Engine.Clock.now())
     }
     |> Map.merge(profile(Map.get(launch, :resolved)))
     |> Map.merge(Axonn.Engine.Prompt.Selected.manifest(context.prompt))

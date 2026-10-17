@@ -308,7 +308,7 @@ defmodule Axonn.Engine.Message do
           nil ->
             changeset
             |> AshStateMachine.transition_state(target)
-            |> Ash.Changeset.force_change_attribute(:settled_at, DateTime.utc_now())
+            |> Ash.Changeset.force_change_attribute(:settled_at, Axonn.Engine.Clock.now())
 
           caller ->
             Ash.Changeset.add_error(changeset,

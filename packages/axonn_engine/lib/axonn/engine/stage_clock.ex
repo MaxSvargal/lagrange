@@ -3,7 +3,7 @@ defmodule Axonn.Engine.StageClock do
   The two bounds a dispatched stage is held to, and the decision between them.
 
   No processes, timers or clock of its own: every function takes `now` on
-  `System.monotonic_time(:millisecond)`, so the decision is testable.
+  `Axonn.Engine.Clock.monotonic_time(:millisecond)`, so the decision is testable.
   `Axonn.Engine.Workers.StageWorker` supplies the real clock.
 
   ## Two questions, two timers

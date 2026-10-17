@@ -60,6 +60,6 @@ defmodule Axonn.Engine.Flow.Resume do
 
   defp node_booted_at do
     {up_ms, _since_last} = :erlang.statistics(:wall_clock)
-    DateTime.add(DateTime.utc_now(), -up_ms, :millisecond)
+    DateTime.add(Axonn.Engine.Clock.now(), -up_ms, :millisecond)
   end
 end

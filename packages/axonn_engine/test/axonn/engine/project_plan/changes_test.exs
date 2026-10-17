@@ -56,6 +56,7 @@ defmodule Axonn.Engine.ProjectPlan.ChangesTest do
     end)
   end
 
+  @tag subject: "Axonn.Engine.ProjectPlan.apply_changes/2#unique"
   property "keys stay unique within each part" do
     check all(plan <- plan_gen(), changes <- list_of(change_gen(), max_length: 10)) do
       {next, _dropped} = ProjectPlan.apply_changes(plan, changes)
@@ -67,6 +68,7 @@ defmodule Axonn.Engine.ProjectPlan.ChangesTest do
     end
   end
 
+  @tag subject: "Axonn.Engine.ProjectPlan.apply_changes/2#voices"
   property "every surviving item has both voices" do
     check all(plan <- plan_gen(), changes <- list_of(change_gen(), max_length: 10)) do
       {next, _dropped} = ProjectPlan.apply_changes(plan, changes)
@@ -78,6 +80,7 @@ defmodule Axonn.Engine.ProjectPlan.ChangesTest do
     end
   end
 
+  @tag subject: "Axonn.Engine.ProjectPlan.apply_changes/2#dropped"
   property "a dropped change is listed exactly once, and the rest take effect" do
     check all(plan <- plan_gen(), changes <- list_of(change_gen(), max_length: 10)) do
       changes = numbered(changes)
@@ -99,6 +102,7 @@ defmodule Axonn.Engine.ProjectPlan.ChangesTest do
     end
   end
 
+  @tag subject: "Axonn.Engine.ProjectPlan.apply_changes/2#strike"
   test "a drop on a page or feature strikes it through; elsewhere it removes it" do
     plan = %{
       "features" => [item("menu")],
@@ -115,6 +119,7 @@ defmodule Axonn.Engine.ProjectPlan.ChangesTest do
     assert next["data"] == []
   end
 
+  @tag subject: "Axonn.Engine.ProjectPlan.apply_changes/2#ambiguous_key"
   test "a key in two parts needs its part; one in one part does not" do
     plan = %{"pages" => [item("menu")], "features" => [item("menu"), item("cart")]}
     ambiguous = %{"op" => "change", "key" => "menu", "label" => "Menu"}

@@ -3,7 +3,7 @@ defmodule Axonn.Engine.Tenants.Conformance do
   The suite every `Axonn.Engine.Tenants` adapter is held to
   (`verification/FR-037`):
 
-      use Axonn.DataCase, async: true
+      use MyApp.DataCase, async: true
       use Axonn.Engine.Tenants.Conformance, adapter: MyTenants
   """
 
@@ -12,11 +12,13 @@ defmodule Axonn.Engine.Tenants.Conformance do
       @adapter Keyword.fetch!(opts, :adapter)
 
       describe "tenants conformance (#{inspect(@adapter)})" do
+        @tag subject: "Axonn.Engine.Tenants#behaviour/#{inspect(@adapter)}"
         test "declares the tenants behaviour" do
           behaviours = Keyword.get_values(@adapter.module_info(:attributes), :behaviour)
           assert Axonn.Engine.Tenants in List.flatten(behaviours)
         end
 
+        @tag subject: "Axonn.Engine.Tenants#ensure/#{inspect(@adapter)}"
         test "an ensured tenant is read back, active, and ensured again unchanged" do
           id = Ash.UUIDv7.generate()
           name = "Conformance #{System.unique_integer([:positive])}"
@@ -30,6 +32,7 @@ defmodule Axonn.Engine.Tenants.Conformance do
           assert {:ok, %{name: ^name}} = @adapter.fetch(id)
         end
 
+        @tag subject: "Axonn.Engine.Tenants#unknown/#{inspect(@adapter)}"
         test "an unknown tenant or operator is refused" do
           assert {:error, _} = @adapter.fetch(Ash.UUIDv7.generate())
           assert {:error, _} = @adapter.operator(Ash.UUIDv7.generate())

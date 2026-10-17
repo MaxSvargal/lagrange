@@ -11,7 +11,7 @@ defmodule Axonn.Engine.Roles.Model.Prose do
 
   Deltas accumulate in the port-driving process and flush on whichever comes
   first: `flush_bytes/0` bytes buffered, or `flush_after_ms/0` milliseconds
-  since the last flush. The clock is `System.monotonic_time/1` compared
+  since the last flush. The clock is `Axonn.Engine.Clock.monotonic_time/1` compared
   inline, so there is no timer to leak.
 
   ## Every streaming producer writes through this buffer (`agents/FR-432`)
@@ -223,7 +223,7 @@ defmodule Axonn.Engine.Roles.Model.Prose do
   @spec buffer_text(binary(), atom(), Identity.t(), atom(), :ets.tid()) :: :ok
   def buffer_text(text, key, %Identity{} = identity, phase, state)
       when key in @text_keys and is_binary(text) do
-    now = System.monotonic_time(:millisecond)
+    now = Axonn.Engine.Clock.monotonic_time(:millisecond)
     {buffered, last_flush} = read(state, state_key(key), now)
     pending = buffered <> text
 
@@ -242,7 +242,7 @@ defmodule Axonn.Engine.Roles.Model.Prose do
   def flush_text(key, %Identity{} = identity, phase, state) when key in @text_keys do
     case :ets.lookup(state, state_key(key)) do
       [{_key, pending, _last_flush}] when is_binary(pending) and pending != "" ->
-        :ets.insert(state, {state_key(key), "", System.monotonic_time(:millisecond)})
+        :ets.insert(state, {state_key(key), "", Axonn.Engine.Clock.monotonic_time(:millisecond)})
         emit_text(identity, pending, phase)
 
       _empty_or_absent ->
@@ -268,7 +268,7 @@ defmodule Axonn.Engine.Roles.Model.Prose do
 
     case :ets.lookup(state, key) do
       [{^key, pending, _last_flush}] when is_binary(pending) and pending != "" ->
-        :ets.insert(state, {key, "", System.monotonic_time(:millisecond)})
+        :ets.insert(state, {key, "", Axonn.Engine.Clock.monotonic_time(:millisecond)})
         emit(identity, pending, phase, block, state)
 
       _empty_or_absent ->
@@ -283,7 +283,7 @@ defmodule Axonn.Engine.Roles.Model.Prose do
          state,
          blocks
        ) do
-    now = System.monotonic_time(:millisecond)
+    now = Axonn.Engine.Clock.monotonic_time(:millisecond)
     key = state_key("text")
     {pending, _last_flush} = read(state, key, now)
     {kept, held} = split_held(pending, line_start?(state))
@@ -308,7 +308,7 @@ defmodule Axonn.Engine.Roles.Model.Prose do
   defp boundary(_event, _identity, _phase, _state, _blocks), do: :ok
 
   defp buffer(deltas, block, identity, phase, state, blocks) do
-    now = System.monotonic_time(:millisecond)
+    now = Axonn.Engine.Clock.monotonic_time(:millisecond)
     key = state_key(block)
     {buffered, last_flush} = read(state, key, now)
     pending = buffered <> IO.iodata_to_binary(deltas)

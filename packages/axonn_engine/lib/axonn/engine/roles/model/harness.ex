@@ -125,7 +125,7 @@ defmodule Axonn.Engine.Roles.Model.Harness do
   # order says which: a subtype that is not throttled never reaches the table
   # at all, so no future lifecycle subtype inherits a rate limit by accident.
   defp due?({:harness_event, "thinking_tokens", _fields}, state) do
-    now = System.monotonic_time(:millisecond)
+    now = Axonn.Engine.Clock.monotonic_time(:millisecond)
 
     case :ets.lookup(state, @deliberation_key) do
       [{@deliberation_key, last}] when now - last < @deliberation_interval_ms ->

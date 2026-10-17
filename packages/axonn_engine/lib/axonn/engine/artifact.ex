@@ -163,7 +163,7 @@ defmodule Axonn.Engine.Artifact do
 
       accept([])
       require_atomic?(false)
-      change(set_attribute(:forgotten_at, &DateTime.utc_now/0))
+      change(set_attribute(:forgotten_at, &Axonn.Engine.Clock.now/0))
       change(Axonn.Engine.Changes.ForgetReuses)
     end
 

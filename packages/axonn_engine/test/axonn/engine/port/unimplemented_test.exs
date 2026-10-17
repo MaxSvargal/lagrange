@@ -26,6 +26,7 @@ defmodule Axonn.Engine.Port.UnimplementedTest do
 
   alias Axonn.Engine.Port.Live
 
+  @tag subject: "Axonn.Engine.Port.Live#implemented"
   test "no live adapter operation refuses as unimplemented" do
     # Called with a nonsense scope so every one of them fails -- what is
     # asserted is *how*. A real refusal names what was wrong with the request;

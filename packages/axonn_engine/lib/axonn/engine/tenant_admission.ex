@@ -39,7 +39,11 @@ defmodule Axonn.Engine.TenantAdmission do
   # ⚠️ `compile_env`, stated in `config/config.exs`: a runtime default invites a
   # cap that differs between nodes. Changing the platform default is a
   # deployment; changing a tenant's is `:set_cap`.
-  @default_cap Application.compile_env(:axonn_engine, [__MODULE__, :default_concurrent_run_cap], 5)
+  @default_cap Application.compile_env(
+                 :axonn_engine,
+                 [__MODULE__, :default_concurrent_run_cap],
+                 5
+               )
 
   @doc """
   The cap a tenant's admission row is opened with.

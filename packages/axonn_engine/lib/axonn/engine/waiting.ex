@@ -31,7 +31,9 @@ defmodule Axonn.Engine.Waiting do
   @spec start(Context.t(), String.t() | nil) :: Task.t() | nil
   def start(%Context{} = context, objective) do
     if enabled?() and is_binary(objective) do
-      Task.Supervisor.async_nolink(Axonn.Engine.Config.task_supervisor(), fn -> announce(context, objective) end)
+      Task.Supervisor.async_nolink(Axonn.Engine.Config.task_supervisor(), fn ->
+        announce(context, objective)
+      end)
     end
   end
 
@@ -132,5 +134,6 @@ defmodule Axonn.Engine.Waiting do
     )
   end
 
-  defp enabled?, do: Keyword.get(Application.get_env(:axonn_engine, __MODULE__, []), :enabled, true)
+  defp enabled?,
+    do: Keyword.get(Application.get_env(:axonn_engine, __MODULE__, []), :enabled, true)
 end

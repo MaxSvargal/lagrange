@@ -70,7 +70,7 @@ defmodule Axonn.Engine.Workers.RawCaptureSweepWorker do
   boundary rather than wait for it.
   """
   @spec captured_before(pos_integer(), DateTime.t()) :: DateTime.t()
-  def captured_before(days \\ nil, now \\ DateTime.utc_now()) do
+  def captured_before(days \\ nil, now \\ Axonn.Engine.Clock.now()) do
     DateTime.add(now, -(days || retention_days()) * 24 * 60 * 60, :second)
   end
 

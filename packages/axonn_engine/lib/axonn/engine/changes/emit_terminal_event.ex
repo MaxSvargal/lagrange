@@ -83,7 +83,7 @@ defmodule Axonn.Engine.Changes.EmitTerminalEvent do
 
   defp run_stopped(run) do
     flow = Map.get(run, :pipeline)
-    micros = DateTime.diff(DateTime.utc_now(), run.inserted_at, :microsecond)
+    micros = DateTime.diff(Axonn.Engine.Clock.now(), run.inserted_at, :microsecond)
 
     Axonn.Resource.Span.emit(
       [:axonn, :flow, flow, :run, :stop],

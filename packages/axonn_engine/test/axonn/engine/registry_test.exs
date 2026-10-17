@@ -14,6 +14,7 @@ defmodule Axonn.Engine.RegistryTest do
     """)
   end
 
+  @tag subject: "Axonn.Engine.Pipelines#unlisted_default"
   test "a default the list does not hold refuses the registry" do
     error =
       assert_raise ArgumentError, fn ->
@@ -23,6 +24,7 @@ defmodule Axonn.Engine.RegistryTest do
     assert error.message =~ ":pipelines does not list"
   end
 
+  @tag subject: "Axonn.Engine.Pipelines#retired_registered"
   test "a retired name still registered refuses the registry" do
     error =
       assert_raise ArgumentError, fn ->
@@ -32,6 +34,7 @@ defmodule Axonn.Engine.RegistryTest do
     assert error.message =~ "is still registered"
   end
 
+  @tag subject: "Axonn.Engine.Pipelines#successor_missing"
   test "a retired name whose successor is not registered refuses the registry" do
     error =
       assert_raise ArgumentError, fn ->
@@ -41,6 +44,7 @@ defmodule Axonn.Engine.RegistryTest do
     assert error.message =~ "which is not registered"
   end
 
+  @tag subject: "Axonn.Engine.Pipelines#sound"
   test "a sound registry answers its tables" do
     [{module, _}] = compile(default: EchoPipeline, pipelines: [EchoPipeline], retired: [])
 

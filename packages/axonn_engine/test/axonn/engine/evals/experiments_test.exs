@@ -14,6 +14,7 @@ defmodule Axonn.Engine.Evals.ExperimentsTest do
 
   defp experiment(percent), do: %Experiment{key: "planner-off", allocation_percent: percent}
 
+  @tag subject: "Axonn.Engine.Evals.Experiments.pick/3#stable"
   property "a project gets the same arm on every call" do
     check all(project_id <- StreamData.repeatedly(&Ash.UUID.generate/0)) do
       first = Experiments.pick(experiment(60), @arms, project_id)
@@ -21,6 +22,7 @@ defmodule Axonn.Engine.Evals.ExperimentsTest do
     end
   end
 
+  @tag subject: "Axonn.Engine.Evals.Experiments.pick/3#split"
   test "over 10 000 projects the split is within 2 points of the allocation and the weights" do
     picks = for _ <- 1..10_000, do: Experiments.pick(experiment(60), @arms, Ash.UUID.generate())
     counts = Enum.frequencies_by(picks, &(&1 && &1.key))
@@ -29,6 +31,7 @@ defmodule Axonn.Engine.Evals.ExperimentsTest do
     assert_in_delta counts["lean"] / (counts["control"] + counts["lean"]), 0.75, 0.02
   end
 
+  @tag subject: "Axonn.Engine.Evals.Experiments.pick/3#bounds"
   test "no project is assigned at 0 percent, and every project at 100" do
     ids = for _ <- 1..500, do: Ash.UUID.generate()
 

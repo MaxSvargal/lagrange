@@ -40,7 +40,7 @@ defmodule Axonn.Engine.Port.Fake do
   Whether this adapter may run at all.
 
   Compile-time, so it is a property of the build rather than of the process
-  environment it starts in.
+  it runs in.
   """
   @spec enabled?() :: boolean()
   def enabled?, do: @enabled

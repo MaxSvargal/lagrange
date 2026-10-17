@@ -228,7 +228,7 @@ defmodule Axonn.Engine.RunEvent do
     attribute :occurred_at, :utc_datetime_usec do
       allow_nil?(false)
       public?(true)
-      default(&DateTime.utc_now/0)
+      default(&Axonn.Engine.Clock.now/0)
     end
 
     create_timestamp(:inserted_at)
