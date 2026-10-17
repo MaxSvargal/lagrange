@@ -44,9 +44,7 @@
     rank: 8,
     exports: [
       Axonn.AdvisoryLock,
-      Axonn.AshOpts,
       Axonn.ChallengeToken,
-      Axonn.Checksum,
       Axonn.Host,
       Axonn.Json,
       Axonn.Poll,
