@@ -42,8 +42,8 @@ defmodule AxonnAi.MixProject do
   end
 
   defp kit do
-    if File.exists?(Path.expand("../axonn_kit/mix.exs", __DIR__)),
-      do: {:axonn_kit, path: "../axonn_kit", runtime: false, optional: true},
-      else: {:axonn_kit, "~> 0.1", runtime: false, optional: true}
+    if File.exists?(Path.expand("../axonn_gen/mix.exs", __DIR__)),
+      do: {:axonn_gen, path: "../axonn_gen", runtime: false, optional: true},
+      else: {:axonn_gen, "~> 1.0", organization: "axonn", runtime: false, optional: true}
   end
 end

@@ -18,37 +18,48 @@ if Code.ensure_loaded?(Igniter) do
 
     @impl Igniter.Mix.Task
     def info(_argv, _composing_task) do
-      %Igniter.Mix.Task.Info{group: :axonn, example: @example, composes: ["axonn_ai.install.chat"]}
+      %Igniter.Mix.Task.Info{
+        group: :axonn,
+        example: @example,
+        composes: ["axonn_ai.install.chat"]
+      }
     end
 
     @impl Igniter.Mix.Task
     def igniter(igniter) do
-      prefix = AxonnKit.prefix(igniter)
-      web_module = AxonnKit.web(igniter)
-      spell = &AxonnKit.Naming.spell(&1, inspect(prefix), to_string(AxonnKit.app(igniter)))
+      prefix = AxonnGen.prefix(igniter)
+      web_module = AxonnGen.web(igniter)
+      spell = &AxonnApp.Naming.spell(&1, inspect(prefix), to_string(AxonnGen.app(igniter)))
       searchable = searchable(igniter)
 
       igniter
       |> Igniter.compose_task("axonn_ai.install.chat", [])
-      |> AxonnKit.create_module(
+      |> AxonnGen.create_module(
         Module.concat(prefix, Assistant),
-        spell.(assistant()) |> String.replace("@searchable []", "@searchable #{inspect(searchable)}")
+        spell.(assistant())
+        |> String.replace("@searchable []", "@searchable #{inspect(searchable)}")
       )
-      |> AxonnKit.create_module(Module.concat([prefix, Assistant, Nearest]), spell.(nearest()))
-      |> AxonnKit.create_module(Module.concat([prefix, Assistant, Stale]), spell.(stale()))
-      |> then(&Enum.reduce(searchable, &1, fn entry, igniter -> embeddable(igniter, entry, spell) end))
-      |> AxonnKit.append("AGENTS.md", "\n## Assistant\n", spell.(guide()))
-      |> AxonnKit.create_module(Module.concat(web_module, AssistantTest), spell.(test()), :test)
+      |> AxonnGen.create_module(Module.concat([prefix, Assistant, Nearest]), spell.(nearest()))
+      |> AxonnGen.create_module(Module.concat([prefix, Assistant, Stale]), spell.(stale()))
+      |> then(
+        &Enum.reduce(searchable, &1, fn entry, igniter -> embeddable(igniter, entry, spell) end)
+      )
+      |> AxonnGen.append("AGENTS.md", "\n## Assistant\n", spell.(guide()))
+      |> AxonnGen.create_module(Module.concat(web_module, AssistantTest), spell.(test()), :test)
     end
 
     defp searchable(igniter) do
-      with {:ok, json} <- File.read(AxonnKit.Plan.path()),
-           %AxonnKit.Plan{entities: entities} <- AxonnKit.Plan.decode!(json) do
+      with {:ok, json} <- File.read(AxonnGen.Plan.path()),
+           %AxonnGen.Plan{entities: entities} <- AxonnGen.Plan.decode!(json) do
         for entity <- entities,
-            AxonnKit.Plan.scope(entity) in ["account", "organization"],
-            fields = for(%{"searchable" => true, "name" => name} <- entity["fields"] || [], do: String.to_atom(name)),
+            AxonnGen.Plan.scope(entity) in ["account", "organization"],
+            fields =
+              for(
+                %{"searchable" => true, "name" => name} <- entity["fields"] || [],
+                do: String.to_atom(name)
+              ),
             fields != [],
-            resource = AxonnKit.resource(igniter, AxonnKit.camelize(entity["name"])),
+            resource = AxonnGen.resource(igniter, AxonnGen.camelize(entity["name"])),
             elem(Igniter.Project.Module.module_exists(igniter, resource), 0),
             do: {resource, fields}
       else
@@ -57,26 +68,31 @@ if Code.ensure_loaded?(Igniter) do
     end
 
     defp embeddable(igniter, {resource, fields}, spell) do
-      path = AxonnKit.module_path(igniter, resource)
+      path = AxonnGen.module_path(igniter, resource)
 
       igniter
-      |> AxonnKit.insert(path, "MyApp.Assistant.Nearest" |> spell.(), ~r/  actions do\n/, fn match ->
-        match <>
-          spell.("""
-              read :nearest do
-                description "The rows closest in meaning to the query, as the person may read them."
-                argument :query, {:array, :float}, allow_nil?: false
-                prepare MyApp.Assistant.Nearest
-              end
+      |> AxonnGen.insert(
+        path,
+        "MyApp.Assistant.Nearest" |> spell.(),
+        ~r/  actions do\n/,
+        fn match ->
+          match <>
+            spell.("""
+                read :nearest do
+                  description "The rows closest in meaning to the query, as the person may read them."
+                  argument :query, {:array, :float}, allow_nil?: false
+                  prepare MyApp.Assistant.Nearest
+                end
 
-              update :embed do
-                description "Stores the embedding of the row's searchable text."
-                accept [:embedding]
-              end
+                update :embed do
+                  description "Stores the embedding of the row's searchable text."
+                  accept [:embedding]
+                end
 
-          """)
-      end)
-      |> AxonnKit.insert(path, "attribute :embedding", ~r/  attributes do\n/, fn match ->
+            """)
+        end
+      )
+      |> AxonnGen.insert(path, "attribute :embedding", ~r/  attributes do\n/, fn match ->
         spell.("""
           changes do
             change {MyApp.Assistant.Stale, fields: #{inspect(fields)}}, on: [:update]

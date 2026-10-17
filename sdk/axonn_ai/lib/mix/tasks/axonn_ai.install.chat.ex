@@ -23,67 +23,67 @@ if Code.ensure_loaded?(Igniter) do
 
     @impl Igniter.Mix.Task
     def igniter(igniter) do
-      prefix = AxonnKit.prefix(igniter)
-      web_module = AxonnKit.web(igniter)
-      dir = AxonnKit.web_dir(igniter)
+      prefix = AxonnGen.prefix(igniter)
+      web_module = AxonnGen.web(igniter)
+      dir = AxonnGen.web_dir(igniter)
 
       {who?, igniter} =
         Igniter.Project.Module.module_exists(igniter, Module.concat(web_module, Who))
 
-      spell = &AxonnKit.Naming.spell(&1, inspect(prefix), to_string(AxonnKit.app(igniter)))
-      conversation = AxonnKit.resource(igniter, ChatConversation)
-      message = AxonnKit.resource(igniter, ChatMessage)
+      spell = &AxonnApp.Naming.spell(&1, inspect(prefix), to_string(AxonnGen.app(igniter)))
+      conversation = AxonnGen.resource(igniter, ChatConversation)
+      message = AxonnGen.resource(igniter, ChatMessage)
 
       igniter
-      |> Igniter.compose_task("axonn_kit.gen.backend", [])
-      |> AxonnKit.create_module(conversation, spell.(conversation()))
-      |> AxonnKit.create_module(message, spell.(message()))
-      |> Ash.Domain.Igniter.add_resource_reference(AxonnKit.domain(igniter), conversation)
-      |> Ash.Domain.Igniter.add_resource_reference(AxonnKit.domain(igniter), message)
-      |> AxonnKit.create_module(Module.concat(prefix, Chat), spell.(chat()))
-      |> AxonnKit.create_module(Module.concat(web_module, ChatLive), spell.(live(who?)))
-      |> AxonnKit.create_module(
+      |> Igniter.compose_task("axonn_gen.gen.backend", [])
+      |> AxonnGen.create_module(conversation, spell.(conversation()))
+      |> AxonnGen.create_module(message, spell.(message()))
+      |> Ash.Domain.Igniter.add_resource_reference(AxonnGen.domain(igniter), conversation)
+      |> Ash.Domain.Igniter.add_resource_reference(AxonnGen.domain(igniter), message)
+      |> AxonnGen.create_module(Module.concat(prefix, Chat), spell.(chat()))
+      |> AxonnGen.create_module(Module.concat(web_module, ChatLive), spell.(live(who?)))
+      |> AxonnGen.create_module(
         Module.concat(web_module, ChatsController),
         spell.(chats_controller())
       )
-      |> AxonnKit.create_module(Module.concat(web_module, ChatsHTML), spell.(chats_html()))
+      |> AxonnGen.create_module(Module.concat(web_module, ChatsHTML), spell.(chats_html()))
       |> routes(dir)
-      |> AxonnKit.insert(
-        AxonnKit.module_path(igniter, Module.concat(web_module, OwnerHTML)),
+      |> AxonnGen.insert(
+        AxonnGen.module_path(igniter, Module.concat(web_module, OwnerHTML)),
         "/owner/chats",
         "<ul class=\"owner-pages\">\n",
         "<ul class=\"owner-pages\">\n    <li><a href=\"/owner/chats\">Chats</a></li>\n"
       )
-      |> AxonnKit.append("config/test.exs", "AxonnAi.Fake", """
+      |> AxonnGen.append("config/test.exs", "AxonnAi.Fake", """
 
       config :axonn_ai, req_options: [plug: AxonnAi.Fake]
       """)
-      |> AxonnKit.append("AGENTS.md", "\n## Chat\n", guide())
-      |> AxonnKit.create_module(Module.concat(web_module, ChatTest), spell.(test()), :test)
+      |> AxonnGen.append("AGENTS.md", "\n## Chat\n", guide())
+      |> AxonnGen.create_module(Module.concat(web_module, ChatTest), spell.(test()), :test)
     end
 
     defp routes(igniter, dir) do
       router = dir <> "/router.ex"
 
       igniter
-      |> AxonnKit.browser_routes("ChatLive", [~s(live "/chat", ChatLive)])
-      |> AxonnKit.insert(
+      |> AxonnGen.browser_routes("ChatLive", [~s(live "/chat", ChatLive)])
+      |> AxonnGen.insert(
         router,
         "ChatsController",
         "    get \"/\", OwnerController, :index\n",
         "    get \"/\", OwnerController, :index\n    get \"/chats\", ChatsController, :index\n"
       )
-      |> AxonnKit.insert(
+      |> AxonnGen.insert(
         router,
         "plug :visitor",
         "    plug :frame_headers\n",
         "    plug :frame_headers\n    plug :visitor\n"
       )
-      |> AxonnKit.insert(
+      |> AxonnGen.insert(
         router,
         "defp visitor(conn",
         ~r/\nend\s*\z/,
-        "\n\n" <> AxonnKit.Base.visitor_plug() <> "end\n"
+        "\n\n" <> AxonnGen.Base.visitor_plug() <> "end\n"
       )
     end
 

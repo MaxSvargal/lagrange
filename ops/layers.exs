@@ -128,7 +128,8 @@
   layers: [
     library: [
       "packages/axonn_resource/",
-      "sdk/axonn_kit/",
+      "sdk/axonn_gen/",
+      "sdk/axonn_app/",
       "sdk/axonn_ai/",
       "sdk/axonn_payments/"
     ],

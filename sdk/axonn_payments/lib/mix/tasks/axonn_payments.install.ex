@@ -33,32 +33,32 @@ if Code.ensure_loaded?(Igniter) do
 
       legacy? =
         exists? and
-          not AxonnKit.contains?(
+          not AxonnGen.contains?(
             igniter,
-            AxonnKit.module_path(igniter, names.payments),
+            AxonnGen.module_path(igniter, names.payments),
             "AxonnPayments.Notification"
           )
 
-      igniter = Igniter.compose_task(igniter, "axonn_kit.gen.backend", [])
+      igniter = Igniter.compose_task(igniter, "axonn_gen.gen.backend", [])
 
       if legacy?, do: upgrade(igniter, names), else: install(igniter, names)
     end
 
     defp names(igniter) do
-      prefix = AxonnKit.prefix(igniter)
-      web_module = AxonnKit.web(igniter)
+      prefix = AxonnGen.prefix(igniter)
+      web_module = AxonnGen.web(igniter)
 
       %{
-        app: AxonnKit.app(igniter),
+        app: AxonnGen.app(igniter),
         prefix: prefix,
         web_module: web_module,
         web: inspect(web_module),
-        dir: AxonnKit.web_dir(igniter),
-        domain: AxonnKit.domain(igniter),
-        repo: AxonnKit.repo(igniter),
-        order: AxonnKit.resource(igniter, Order),
-        line: AxonnKit.resource(igniter, OrderLine),
-        refund: AxonnKit.resource(igniter, OrderRefund),
+        dir: AxonnGen.web_dir(igniter),
+        domain: AxonnGen.domain(igniter),
+        repo: AxonnGen.repo(igniter),
+        order: AxonnGen.resource(igniter, Order),
+        line: AxonnGen.resource(igniter, OrderLine),
+        refund: AxonnGen.resource(igniter, OrderRefund),
         payments: Module.concat(prefix, Payments)
       }
     end
@@ -70,61 +70,61 @@ if Code.ensure_loaded?(Igniter) do
       web = n.web
 
       igniter
-      |> AxonnKit.create_module(n.line, order_line(n.line))
-      |> AxonnKit.create_module(n.order, order(n))
-      |> AxonnKit.create_module(n.refund, order_refund(n))
+      |> AxonnGen.create_module(n.line, order_line(n.line))
+      |> AxonnGen.create_module(n.order, order(n))
+      |> AxonnGen.create_module(n.refund, order_refund(n))
       |> Ash.Domain.Igniter.add_resource_reference(n.domain, n.order)
       |> Ash.Domain.Igniter.add_resource_reference(n.domain, n.refund)
       |> interfaces(n)
-      |> AxonnKit.create_module(n.payments, payments(n, cart?))
-      |> AxonnKit.create_module(Module.concat(n.web_module, Checkout), component(web))
-      |> AxonnKit.create_module(
+      |> AxonnGen.create_module(n.payments, payments(n, cart?))
+      |> AxonnGen.create_module(Module.concat(n.web_module, Checkout), component(web))
+      |> AxonnGen.create_module(
         Module.concat(n.web_module, CheckoutController),
         checkout_controller(web, n.payments)
       )
-      |> AxonnKit.create_module(
+      |> AxonnGen.create_module(
         Module.concat(n.web_module, CheckoutLive),
         checkout_live(web, n.payments)
       )
-      |> AxonnKit.create_module(
+      |> AxonnGen.create_module(
         Module.concat(n.web_module, OrderConfirmationController),
         confirmation_controller(web, n.payments)
       )
-      |> AxonnKit.create_module(
+      |> AxonnGen.create_module(
         Module.concat(n.web_module, OrderConfirmationHTML),
         confirmation_html(web)
       )
-      |> AxonnKit.create_module(
+      |> AxonnGen.create_module(
         Module.concat(n.web_module, PaymentNotificationController),
         notification_controller(web, n.payments)
       )
-      |> AxonnKit.create_module(
+      |> AxonnGen.create_module(
         Module.concat(n.web_module, FakePaymentController),
         fake_controller(web, n.payments)
       )
-      |> AxonnKit.create_module(Module.concat(n.web_module, FakePaymentHTML), fake_html(web))
-      |> AxonnKit.create_module(
+      |> AxonnGen.create_module(Module.concat(n.web_module, FakePaymentHTML), fake_html(web))
+      |> AxonnGen.create_module(
         Module.concat(n.web_module, OrdersController),
         orders_controller(web, n.domain, n.payments)
       )
-      |> AxonnKit.create_module(Module.concat(n.web_module, OrdersHTML), orders_html(web))
-      |> AxonnKit.create_module(
+      |> AxonnGen.create_module(Module.concat(n.web_module, OrdersHTML), orders_html(web))
+      |> AxonnGen.create_module(
         Module.concat(n.web_module, PaymentSettingsController),
         settings_controller(web)
       )
-      |> AxonnKit.create_module(
+      |> AxonnGen.create_module(
         Module.concat(n.web_module, PaymentSettingsHTML),
         settings_html(web)
       )
       |> routes(web, n.dir)
-      |> AxonnKit.insert(
-        AxonnKit.module_path(igniter, Module.concat(n.web_module, OwnerHTML)),
+      |> AxonnGen.insert(
+        AxonnGen.module_path(igniter, Module.concat(n.web_module, OwnerHTML)),
         "/owner/orders",
         "<ul class=\"owner-pages\">\n",
         "<ul class=\"owner-pages\">\n    <li><a href=\"/owner/orders\">Orders</a></li>\n" <>
           "    <li><a href=\"/owner/payments\">Payments</a></li>\n"
       )
-      |> AxonnKit.insert(
+      |> AxonnGen.insert(
         n.dir <> "/endpoint.ex",
         "AxonnPayments.BodyReader",
         "    parsers: [:urlencoded, :multipart, :json],\n",
@@ -132,8 +132,8 @@ if Code.ensure_loaded?(Igniter) do
           "    body_reader:\n" <>
           "      {AxonnPayments.BodyReader, :read_body, [[\"/webhooks/stripe\", \"/payments/*/webhook\"]]},\n"
       )
-      |> AxonnKit.create_once("config/runtime.exs", "import Config\n")
-      |> AxonnKit.append("config/runtime.exs", "STRIPE_SECRET_KEY", """
+      |> AxonnGen.create_once("config/runtime.exs", "import Config\n")
+      |> AxonnGen.append("config/runtime.exs", "STRIPE_SECRET_KEY", """
 
       if config_env() != :test do
         config :axonn_payments,
@@ -141,7 +141,7 @@ if Code.ensure_loaded?(Igniter) do
           webhook_secret: System.get_env("STRIPE_WEBHOOK_SECRET")
       end
       """)
-      |> AxonnKit.append("config/runtime.exs", "YOOKASSA_SHOP_ID", """
+      |> AxonnGen.append("config/runtime.exs", "YOOKASSA_SHOP_ID", """
 
       if config_env() != :test do
         config :axonn_payments,
@@ -152,7 +152,7 @@ if Code.ensure_loaded?(Igniter) do
           ]
       end
       """)
-      |> AxonnKit.append("config/runtime.exs", "PAYMENT_PROVIDERS", """
+      |> AxonnGen.append("config/runtime.exs", "PAYMENT_PROVIDERS", """
 
       if config_env() != :test do
         config :axonn_payments,
@@ -160,13 +160,13 @@ if Code.ensure_loaded?(Igniter) do
           fake: config_env() == :dev or System.get_env("PAYMENTS_FAKE") == "true"
       end
       """)
-      |> AxonnKit.append("config/test.exs", "AxonnPayments.Fake", """
+      |> AxonnGen.append("config/test.exs", "AxonnPayments.Fake", """
 
       config :axonn_payments,
         req_options: [plug: AxonnPayments.Fake],
         webhook_secret: "whsec_test_application"
       """)
-      |> AxonnKit.create_module(
+      |> AxonnGen.create_module(
         Module.concat(n.web_module, CheckoutTest),
         test(n.app, web, inspect(n.repo)),
         :test
@@ -198,8 +198,8 @@ if Code.ensure_loaded?(Igniter) do
         :email,
         "attribute :email, :string, public?: true"
       )
-      |> AxonnKit.insert(
-        AxonnKit.module_path(igniter, n.order),
+      |> AxonnGen.insert(
+        AxonnGen.module_path(igniter, n.order),
         "provider_from_stripe_session",
         "    repo #{inspect(n.repo)}\n",
         "    repo #{inspect(n.repo)}\n\n" <> backfill()
@@ -255,7 +255,7 @@ if Code.ensure_loaded?(Igniter) do
 
     defp routes(igniter, web, dir) do
       igniter
-      |> AxonnKit.insert(
+      |> AxonnGen.insert(
         dir <> "/router.ex",
         "PaymentNotificationController",
         ~s(  scope "/", #{web} do\n),
@@ -268,14 +268,14 @@ if Code.ensure_loaded?(Igniter) do
           scope "/", #{web} do
         """
       )
-      |> AxonnKit.browser_routes("CheckoutController, :create", [
+      |> AxonnGen.browser_routes("CheckoutController, :create", [
         ~s(live "/checkout", CheckoutLive),
         ~s(post "/checkout", CheckoutController, :create),
         ~s(get "/order-confirmation", OrderConfirmationController, :show),
         ~s(get "/payments/fake/:ref", FakePaymentController, :show),
         ~s(post "/payments/fake/:ref", FakePaymentController, :create)
       ])
-      |> AxonnKit.insert(
+      |> AxonnGen.insert(
         dir <> "/router.ex",
         "OrdersController, :index",
         "    get \"/\", OwnerController, :index\n",
