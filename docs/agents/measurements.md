@@ -134,3 +134,9 @@ MEASURED 2026-10-17 with `ops/scripts/tracer_overhead.exs` (from `apps/axonn`: `
 | 2 | 213 us | 208 us | 2.40% |
 
 Both runs are under 5%, and their medians agree within 2%. The read is a database round trip; an action that does more work pays the same fixed cost, so a smaller share.
+
+## Test selection (`testing/FR-002`, `testing/FR-003`)
+
+### What `test.affected` selects on an unchanged tree
+
+MEASURED 2026-10-17 (load average 23.70) at `db29174cf`, a clean worktree, with `mix test.affected --explain --dry-run`: 1815 of 2201 test files selected. 1727 have no recorded pass in the shared store, 88 hold a file changed since their pass (`apps/axonn/dev/fakes/engine/harness/fake.ex` 66, `apps/axonn/mix.exs` 12, `apps/axonn/lib/axonn/repo/pool_size.ex` 9, `apps/axonn/lib/axonn/storage/author.ex` 1), and none is selected for any other reason. The store under the git common directory held passes for 386 files, so the second `prepush` selects nothing only after a full run has recorded the rest.
