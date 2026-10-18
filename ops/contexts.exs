@@ -152,7 +152,6 @@
       Axonn.Design.Port.Cli,
       Axonn.Design.Port.Cli.Launcher,
       Axonn.Design.Port.DesignStream,
-      Axonn.Design.Port.EgressProxy,
       Axonn.Design.Port.Tools.Check,
       Axonn.Design.Port.Tools.Compile,
       Axonn.Design.Port.Tools.Generate,

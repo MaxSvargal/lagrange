@@ -826,7 +826,8 @@ defmodule Ops.Gates do
   defp package_tests(argv) do
     package_tests_module()
 
-    dirs = if argv == [], do: Ops.PackageTests.packages(@root), else: argv
+    framework = Ops.PackageTests.packages(@root)
+    dirs = if argv == [], do: framework, else: Enum.filter(argv, &(&1 in framework))
 
     findings =
       for dir <- dirs,

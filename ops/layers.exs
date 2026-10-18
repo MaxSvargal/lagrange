@@ -148,6 +148,7 @@
       "packages/axonn_resource/",
       "packages/axonn_site/",
       "packages/axonn_fonts/",
+      "packages/axonn_browser/",
       "sdk/axonn_gen/",
       "sdk/axonn_app/",
       "sdk/axonn_ai/",
