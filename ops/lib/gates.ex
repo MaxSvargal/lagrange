@@ -32,7 +32,7 @@ defmodule Ops.Gates do
 
     @type t :: %__MODULE__{
             step: Ops.Gates.Step.t(),
-            status: :ok | :failed | :unaffected | :blocked,
+            status: :ok | :earlier | :failed | :unaffected | :blocked,
             seconds: float(),
             message: String.t() | nil,
             blocked_by: [String.t()]
@@ -379,16 +379,24 @@ defmodule Ops.Gates do
   Runs `steps` in order and returns a result per step. A step runs unless a
   step it `needs` did not pass. `opts`: `changed:` the changed paths (a scoped
   step whose scope they cannot affect is `:unaffected`), `:diff` to read them
-  against `HEAD` when each scoped step starts, or `nil` to run every step whole; `planner:` `(scope, paths -> :skip | {:run, argv})`.
+  against `HEAD` when each scoped step starts, or `nil` to run every step whole; `planner:` `(scope, paths -> :skip | {:run, argv})`;
+  `passed:` the step names reported `:earlier` without running; `on_result:` called with each result as it lands.
   """
   @spec run([Step.t()], keyword()) :: [Result.t()]
   def run(steps, opts \\ []) do
     changed = Keyword.get(opts, :changed)
     planner = Keyword.get(opts, :planner, &diff_plan/2)
+    passed = Keyword.get(opts, :passed, [])
+    on_result = Keyword.get(opts, :on_result, fn _ -> :ok end)
 
     {results, _} =
       Enum.map_reduce(steps, %{}, fn step, statuses ->
-        result = run_step(step, statuses, changed, planner)
+        result =
+          if step.name in passed,
+            do: %Result{step: step, status: :earlier},
+            else: run_step(step, statuses, changed, planner)
+
+        on_result.(result)
         {result, Map.put(statuses, step.name, result.status)}
       end)
 
@@ -482,6 +490,7 @@ defmodule Ops.Gates do
   defp status_text(%Result{status: :unaffected}), do: "unaffected by the diff"
   defp status_text(%Result{status: :failed}), do: "FAILED"
   defp status_text(%Result{status: :ok}), do: "ok"
+  defp status_text(%Result{status: :earlier}), do: "passed earlier"
 
   @doc "A fix as text."
   def fix_text({:run, command}), do: "run `#{command}`"
@@ -497,11 +506,36 @@ defmodule Ops.Gates do
     name = String.to_atom(gate)
     if name == :prepush, do: System.put_env("AXONN_PREPUSH", "1")
     changed = if name == :precommit, do: :diff, else: nil
-    results = run(list(name), changed: changed)
+    results = run(list(name), [changed: changed] ++ ledger_opts(name))
+    if Enum.all?(results, &(&1.status in [:ok, :earlier, :unaffected])), do: File.rm(ledger())
     report(gate, results)
   end
 
   def main(argv), do: Mix.raise("usage: mix gates.run precommit|prepush, got #{inspect(argv)}")
+
+  @doc "The prepush steps passed since its last fully green run, which a rerun skips."
+  def ledger, do: Path.join(@root, "_build/prepush.passed")
+
+  defp ledger_opts(:precommit), do: []
+
+  defp ledger_opts(:prepush) do
+    passed =
+      case File.read(ledger()) do
+        {:ok, text} -> String.split(text, "\n", trim: true)
+        _ -> []
+      end
+
+    if passed != [],
+      do: Mix.shell().info("prepush: #{length(passed)} steps passed earlier, skipped")
+
+    [
+      passed: passed,
+      on_result: fn
+        %Result{status: :ok, step: step} -> File.write!(ledger(), step.name <> "\n", [:append])
+        _ -> :ok
+      end
+    ]
+  end
 
   @doc "Prints the summary of `results`; raises when a step failed or was skipped."
   def report(gate, results) do
@@ -930,6 +964,8 @@ defmodule Ops.Gates do
   # A file steady under every seed is recorded under its closure key, as a steady
   # result and as a pass, so neither this step nor `test.affected` runs it again
   # until something it loads changes. :machine_global files are left to test.affected.
+  @repeat_batch 100
+
   defp product_repeat(runs) do
     product_tests_module()
 
@@ -983,19 +1019,28 @@ defmodule Ops.Gates do
       "product_repeat: #{app}, #{length(files)} files x #{runs} seeds side by side"
     )
 
+    batches = tests |> Enum.zip(files) |> Enum.chunk_every(@repeat_batch)
+
+    for {batch, index} <- Enum.with_index(batches, 1),
+        report <-
+          repeat_batch(app, dir, batch, "#{index}/#{length(batches)}", runs, keys, steady, passes),
+        do: report
+  end
+
+  defp repeat_batch(app, dir, batch, label, runs, keys, steady, passes) do
     results =
       Ops.PackageTests.seeded_runs(dir, runs,
-        files: files,
+        files: Enum.map(batch, &elem(&1, 1)),
         side_by_side: true,
         env: [{"AXONN_TEST_FRESH_DB", "1"}],
-        progress: &Mix.shell().info("product_repeat: #{app} " <> &1)
+        progress: &Mix.shell().info("product_repeat: #{app} batch #{label} " <> &1)
       )
 
     failed =
       for {_seed, failures} <- results, %{file: file} <- failures, into: MapSet.new(), do: file
 
     if length(results) == runs do
-      for {test, file} <- Enum.zip(tests, files), file not in failed do
+      for {test, file} <- batch, file not in failed do
         Ops.TestClosure.Store.record(steady, keys[test])
         Ops.TestClosure.Store.record(passes, keys[test])
       end
