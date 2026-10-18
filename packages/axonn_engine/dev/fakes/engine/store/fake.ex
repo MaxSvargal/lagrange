@@ -21,6 +21,12 @@ defmodule Axonn.Engine.Store.Fake do
     end
   end
 
+  @doc "Drops the blob under `key`."
+  def delete(key) when is_binary(key) do
+    :ets.delete(table(), key)
+    :ok
+  end
+
   @impl true
   def artifact_key(%{tenant_id: tenant_id, id: id}), do: "tenants/#{tenant_id}/artifacts/#{id}"
 
