@@ -166,7 +166,6 @@
       Axonn.Design.Port.Tools.VendorJs,
       Axonn.Design.Port.VariantView,
       Axonn.Design.Reference.Candidates.Cache,
-      Axonn.Design.Reference.FontCatalog,
       Axonn.Design.Refero.Port,
       Axonn.Design.Render,
       Axonn.Design.Request,

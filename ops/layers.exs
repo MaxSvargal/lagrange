@@ -147,6 +147,7 @@
     library: [
       "packages/axonn_resource/",
       "packages/axonn_site/",
+      "packages/axonn_fonts/",
       "sdk/axonn_gen/",
       "sdk/axonn_app/",
       "sdk/axonn_ai/",
