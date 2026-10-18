@@ -971,7 +971,8 @@ defmodule Ops.Gates do
 
   # A file steady under every seed is recorded under its closure key, as a steady
   # result and as a pass, so neither this step nor `test.affected` runs it again
-  # until something it loads changes. :machine_global files are left to test.affected.
+  # until something it loads changes. Files that share the machine (machine-global,
+  # `:tmp_dir`, Docker) are left to test.affected, which runs them once.
   @repeat_batch 100
 
   defp product_repeat(runs) do
@@ -997,7 +998,8 @@ defmodule Ops.Gates do
             Ops.TestClosure.app_dir(test) in Ops.ProductTests.apps(),
             do: test
 
-      {global, selected} = Enum.split_with(selected, &Ops.TestClosure.machine_global?(graph, &1))
+      {global, selected} =
+        Enum.split_with(selected, &Ops.TestClosure.shares_the_machine?(graph, &1))
       keys = Ops.TestClosure.keys_in(graph, selected)
       due = Enum.reject(selected, &Ops.TestClosure.Store.passed?(steady, keys[&1]))
 
