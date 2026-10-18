@@ -11,8 +11,9 @@ defmodule Axonn.Tenancy.MemberWriteGuardTest do
   # guards: unstated -- a member is authorized for no write on their own tenant row
 
   alias Axonn.Tenancy.Tenant
-  alias Axonn.TestSupport.Generators
+  alias Axonn.Platform.TestSupport.Generators
 
+  @tag subject: "Axonn.Tenancy.Tenant/member-may-make-write-their"
   test "a member may make no write on their tenant" do
     tenant = Generators.Tenancy.active_tenant()
     {user, _password} = Generators.Accounts.confirmed_user()

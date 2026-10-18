@@ -1,4 +1,4 @@
-defmodule Axonn.TestSupport.FakeIndependentTenantEnumeration.NotTheSharedSource do
+defmodule Axonn.Platform.TestSupport.FakeIndependentTenantEnumeration.NotTheSharedSource do
   @moduledoc false
   # A different module with a same-named, same-arity function, so
   # `FakeIndependentTenantEnumeration` genuinely does not call
@@ -6,7 +6,7 @@ defmodule Axonn.TestSupport.FakeIndependentTenantEnumeration.NotTheSharedSource 
   def list_active_tenants(_opts), do: {:ok, []}
 end
 
-defmodule Axonn.TestSupport.FakeIndependentTenantEnumeration do
+defmodule Axonn.Platform.TestSupport.FakeIndependentTenantEnumeration do
   @moduledoc """
   `list_active_tenants_test.exs`'s negative control (task 5b.2): stands in for
   "a second, independent enumeration" -- a module that reads exactly like the
@@ -19,7 +19,7 @@ defmodule Axonn.TestSupport.FakeIndependentTenantEnumeration do
   `list_active_tenants_test.exs` can read it the same way it reads the two
   real modules under test.
   """
-  alias Axonn.TestSupport.FakeIndependentTenantEnumeration.NotTheSharedSource
+  alias Axonn.Platform.TestSupport.FakeIndependentTenantEnumeration.NotTheSharedSource
 
   def list_tenants(_opts), do: NotTheSharedSource.list_active_tenants(authorize?: false)
 end

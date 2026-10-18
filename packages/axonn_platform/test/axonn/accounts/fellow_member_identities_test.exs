@@ -28,7 +28,7 @@ defmodule Axonn.Accounts.FellowMemberIdentitiesTest do
   use Axonn.Platform.DataCase, async: true
 
   alias Axonn.Accounts.User
-  alias Axonn.TestSupport.Generators
+  alias Axonn.Platform.TestSupport.Generators
 
   setup do
     tenant_id = Ash.UUID.generate()
@@ -52,6 +52,7 @@ defmodule Axonn.Accounts.FellowMemberIdentitiesTest do
   end
 
   @tag scenario: "accounts/FR-005/S1"
+  @tag subject: "Axonn.Accounts.User/member-reads-account-holding-grant"
   test "a member reads every account holding a grant in the organization", ctx do
     assert {:ok, members} = members_of(ctx.tenant_id, ctx.alice)
 
@@ -59,6 +60,7 @@ defmodule Axonn.Accounts.FellowMemberIdentitiesTest do
   end
 
   @tag scenario: "accounts/FR-005/S1"
+  @tag subject: "Axonn.Accounts.User/accounts-identified-whole-point-read"
   test "the accounts are identified, which is the whole point of the read", ctx do
     {:ok, members} = members_of(ctx.tenant_id, ctx.alice)
     bob = Enum.find(members, &(&1.id == ctx.bob.id))
@@ -68,6 +70,7 @@ defmodule Axonn.Accounts.FellowMemberIdentitiesTest do
     assert to_string(bob.email) == to_string(ctx.bob.email)
   end
 
+  @tag subject: "Axonn.Accounts.User/account-holding-two-grants-one"
   test "an account holding two grants in one organization appears once", ctx do
     Generators.Accounts.membership(ctx.bob, ctx.tenant_id)
 
@@ -76,6 +79,7 @@ defmodule Axonn.Accounts.FellowMemberIdentitiesTest do
     assert Enum.count(members, &(&1.id == ctx.bob.id)) == 1
   end
 
+  @tag subject: "Axonn.Accounts.User/read-one-organization-organization-actor"
   test "the read is one organization's, not every organization the actor is in", ctx do
     Generators.Accounts.membership(ctx.alice, ctx.elsewhere)
 
@@ -86,6 +90,7 @@ defmodule Axonn.Accounts.FellowMemberIdentitiesTest do
 
   describe "outside the organization, nothing" do
     @tag scenario: "accounts/FR-005/S1"
+    @tag subject: "Axonn.Accounts.User/member-different-organization-told-nothing"
     test "a member of a different organization is told nothing", ctx do
       # Empty rather than refused, and the difference is the shape of the
       # policy rather than an accident: the scoped bypass answers `false`, the
@@ -97,11 +102,13 @@ defmodule Axonn.Accounts.FellowMemberIdentitiesTest do
     end
 
     @tag scenario: "accounts/FR-005/S1"
+    @tag subject: "Axonn.Accounts.User/actorless-read-told-nothing"
     test "an actorless read is told nothing", ctx do
       assert {:error, %Ash.Error.Forbidden{}} = members_of(ctx.tenant_id, nil)
     end
 
     @tag scenario: "accounts/FR-005/S1"
+    @tag subject: "Axonn.Accounts.User/non-member-tell-populated-organization"
     test "a non-member cannot tell a populated organization from one that does not exist",
          ctx do
       populated = members_of(ctx.tenant_id, ctx.mallory)

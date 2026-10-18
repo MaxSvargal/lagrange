@@ -1,4 +1,4 @@
-defmodule Axonn.TestSupport.TenantNote do
+defmodule Axonn.Platform.TestSupport.TenantNote do
   @moduledoc """
   A tenant-scoped resource that exists only for tests.
 
@@ -21,11 +21,11 @@ defmodule Axonn.TestSupport.TenantNote do
   `WHERE`. That is the trade `FR-001` accepts, and it is why Ash raising on a
   missing tenant (`FR-003`, still asserted below) matters more than it did.
 
-  Lives in `test/support` and so is compiled only in the test environment.
+  Lives in `test/support` and so is compiled only for tests.
   """
   use Ash.Resource,
     otp_app: :axonn,
-    domain: Axonn.TestSupport.Notes,
+    domain: Axonn.Platform.TestSupport.Notes,
     fragments: [Axonn.Resource.PlatformRepo],
     data_layer: AshPostgres.DataLayer,
     extensions: [Axonn.Resource]

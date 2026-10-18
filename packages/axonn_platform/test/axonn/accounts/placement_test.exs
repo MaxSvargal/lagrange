@@ -65,6 +65,7 @@ defmodule Axonn.Accounts.PlacementTest do
   end
 
   describe "no identity resource is tenant-scoped" do
+    @tag subject: "Axonn.Accounts/resource-under-axonn-accounts-declares"
     test "every resource under Axonn.Accounts declares no multitenancy strategy" do
       offenders =
         for resource <- accounts_resources(),
@@ -98,6 +99,7 @@ defmodule Axonn.Accounts.PlacementTest do
              """
     end
 
+    @tag subject: "Axonn.Accounts/resource-under-axonn-accounts-stores"
     test "every resource under Axonn.Accounts stores its table in the public schema" do
       offenders =
         for resource <- accounts_resources(),
@@ -118,6 +120,7 @@ defmodule Axonn.Accounts.PlacementTest do
              """
     end
 
+    @tag subject: "Axonn.Accounts/named-identity-resources-exist-among"
     test "the named identity resources that exist are among the ones discovered" do
       discovered = accounts_resources()
       existing = Enum.filter(@named, &Code.ensure_loaded?/1)
@@ -136,6 +139,7 @@ defmodule Axonn.Accounts.PlacementTest do
              """
     end
 
+    @tag subject: "Axonn.Accounts/guard-looking-something"
     test "the guard is looking at something" do
       # Without this, the assertions above pass vacuously -- and would keep
       # passing if the discovery filter silently stopped matching, which is the

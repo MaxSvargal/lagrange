@@ -13,7 +13,7 @@ defmodule Axonn.Mailer.IdentityTest do
   ⚠️ `async: false`: this module mutates application environment that every
   sender reads.
   """
-  # keep:needs-lib-seam -- swaps :identity_from
+  # Sync: swaps :identity_from.
   use ExUnit.Case, async: false
 
   alias Axonn.Mailer.Identity

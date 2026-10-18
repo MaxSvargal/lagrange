@@ -17,7 +17,7 @@ defmodule Axonn.Accounts.JoinByDomainTest do
   alias Axonn.Accounts
   alias Axonn.Accounts.DomainJoining
   alias Axonn.Accounts.User
-  alias Axonn.TestSupport.Generators
+  alias Axonn.Platform.TestSupport.Generators
 
   defp unique_domain, do: "j#{System.unique_integer([:positive])}.example.test"
 
@@ -53,6 +53,7 @@ defmodule Axonn.Accounts.JoinByDomainTest do
     do: Accounts.memberships_for_user!(user.id, authorize?: false)
 
   describe "the colleague" do
+    @tag subject: "Axonn.Accounts/offered-organization-one-act-makes"
     test "is offered the organization, and one act makes them a member of it" do
       domain = unique_domain()
       tenant = organization(domain)
@@ -71,6 +72,7 @@ defmodule Axonn.Accounts.JoinByDomainTest do
       assert DomainJoining.offers_for(person) == []
     end
 
+    @tag subject: "Axonn.Accounts/person-another-domain-offered-nothing"
     test "a person at another domain is offered nothing" do
       domain = unique_domain()
       _tenant = organization(domain)
@@ -80,6 +82,7 @@ defmodule Axonn.Accounts.JoinByDomainTest do
   end
 
   describe "an unconfirmed address" do
+    @tag subject: "Axonn.Accounts/offered-nothing-refused-join-however"
     test "is offered nothing and refused a join, however the person signed in" do
       domain = unique_domain()
       tenant = organization(domain)
@@ -130,18 +133,21 @@ defmodule Axonn.Accounts.JoinByDomainTest do
   end
 
   describe "closed, unproved, or not enterable" do
+    @tag subject: "Axonn.Accounts/proved-joining-off-offered-refuses"
     test "proved with joining off is not offered and refuses a join" do
       domain = unique_domain()
       tenant = organization(domain, joining: false)
       assert_refused(colleague(domain), tenant)
     end
 
+    @tag subject: "Axonn.Accounts/joining-claim-unproved-offered-refuses"
     test "joining on with the claim unproved is not offered and refuses a join" do
       domain = unique_domain()
       tenant = organization(domain, verified: false)
       assert_refused(colleague(domain), tenant)
     end
 
+    @tag subject: "Axonn.Accounts/suspended-organization-offered-refuses-join"
     test "a suspended organization is not offered and refuses a join" do
       domain = unique_domain()
       tenant = organization(domain)
@@ -153,6 +159,7 @@ defmodule Axonn.Accounts.JoinByDomainTest do
       assert_refused(person, tenant)
     end
 
+    @tag subject: "Axonn.Accounts/organization-claim-refuses-join-id"
     test "an organization with no claim at all refuses a join by id" do
       domain = unique_domain()
       _open = organization(domain)
@@ -163,6 +170,7 @@ defmodule Axonn.Accounts.JoinByDomainTest do
   end
 
   describe "a withdrawn person" do
+    @tag subject: "Axonn.Accounts/offered-organization-again-until-invitation"
     test "is not offered the organization again, until an invitation is accepted" do
       domain = unique_domain()
       tenant = organization(domain)
@@ -194,6 +202,7 @@ defmodule Axonn.Accounts.JoinByDomainTest do
       assert offered_ids(person) == [tenant.id]
     end
 
+    @tag subject: "Axonn.Accounts/accept-fails-leaves-exclusion-standing"
     test "an accept that fails leaves the exclusion standing" do
       domain = unique_domain()
       tenant = organization(domain)
@@ -222,6 +231,7 @@ defmodule Axonn.Accounts.JoinByDomainTest do
       assert memberships(person) == []
     end
 
+    @tag subject: "Axonn.Accounts/memory-audit-log"
     test "the memory is not the audit log" do
       domain = unique_domain()
       tenant = organization(domain)
@@ -239,6 +249,7 @@ defmodule Axonn.Accounts.JoinByDomainTest do
   end
 
   describe "signing in" do
+    @tag subject: "Axonn.Accounts/grants-nothing-person-rule-admit"
     test "grants nothing to a person the rule would admit" do
       domain = unique_domain()
       tenant = organization(domain)

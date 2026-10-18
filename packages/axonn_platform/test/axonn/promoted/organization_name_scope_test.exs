@@ -10,7 +10,7 @@ defmodule Axonn.Promoted.OrganizationNameScopeTest do
 
   alias Axonn.Accounts
   alias Axonn.Accounts.OrganizationCreation
-  alias Axonn.TestSupport.Generators
+  alias Axonn.Platform.TestSupport.Generators
 
   defp tenant_ids(user),
     do: user.id |> Accounts.memberships_for_user!(authorize?: false) |> Enum.map(& &1.tenant_id)

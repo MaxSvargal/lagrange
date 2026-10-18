@@ -14,7 +14,7 @@ defmodule Axonn.Assets.WritePathTest do
 
   alias Axonn.Assets
   alias Axonn.Storage.Objects
-  alias Axonn.TestSupport.Generators
+  alias Axonn.Platform.TestSupport.Generators
 
   # Smallest legal PNG header; `Axonn.Storage.Content` decides from the leading
   # bytes, so this is a PNG as far as acceptance is concerned.
@@ -34,6 +34,7 @@ defmodule Axonn.Assets.WritePathTest do
   end
 
   describe "store_upload/4" do
+    @tag subject: "Axonn.Assets/records-media-type-bytes-marks"
     test "records the media type the bytes are and marks the row stored",
          %{scope: scope, project: project, store: store} do
       assert {:ok, asset} =
@@ -55,6 +56,7 @@ defmodule Axonn.Assets.WritePathTest do
       assert %{body: @png, content_type: "image/png"} = fetch(store, key)
     end
 
+    @tag subject: "Axonn.Assets/listed-project-once-stored"
     test "is listed for its project once stored",
          %{scope: scope, project: project, store: store} do
       {:ok, asset} =
@@ -69,6 +71,7 @@ defmodule Axonn.Assets.WritePathTest do
 
     # `assets/FR-002/S2`. The row is the half a validation-shaped implementation
     # would still write, so it is asserted separately from the object.
+    @tag subject: "Axonn.Assets/refused-bytes-leave-row-object"
     test "refused bytes leave no row and no object",
          %{scope: scope, project: project, store: store} do
       assert {:error, {:unsupported_content, :unrecognised}} =
@@ -81,6 +84,7 @@ defmodule Axonn.Assets.WritePathTest do
       assert writes(store) == []
     end
 
+    @tag subject: "Axonn.Assets/svg-refused-name"
     test "an SVG is refused by name", %{scope: scope, project: project, store: store} do
       assert {:error, {:unsupported_content, :svg}} =
                Assets.store_upload(
@@ -97,6 +101,7 @@ defmodule Axonn.Assets.WritePathTest do
 
     # `assets/FR-004/S1` and `S2` together: absent from the project's assets,
     # and still there to be found.
+    @tag subject: "Axonn.Assets/failed-put-leaves-row-reserved"
     test "a failed put leaves the row :reserved and out of the project's assets",
          %{scope: scope, project: project} do
       assert {:error, {:object_store_refused, 503}} =
@@ -111,6 +116,7 @@ defmodule Axonn.Assets.WritePathTest do
                Assets.list_assets!(scope: scope)
     end
 
+    @tag subject: "Axonn.Assets/transport-reach-store-reports-raise"
     test "a transport that cannot reach the store reports it and does not raise",
          %{scope: scope, project: project} do
       assert {:error, {:object_transport_failed, :econnrefused}} =
@@ -125,6 +131,7 @@ defmodule Axonn.Assets.WritePathTest do
 
   describe "remove_asset/2" do
     # `assets/FR-006/S1`
+    @tag subject: "Axonn.Assets/removes-object-record"
     test "removes the object and then the record", %{scope: scope, project: project, store: store} do
       {:ok, asset} =
         Assets.store_upload(project.id, "photo.png", @png,
@@ -141,6 +148,7 @@ defmodule Axonn.Assets.WritePathTest do
     # `assets/FR-006/S2`. The record surviving is the requirement, not a
     # consequence -- a removal that deleted the row first would pass every
     # assertion above and fail this one alone.
+    @tag subject: "Axonn.Assets/failed-object-removal-leaves-record"
     test "a failed object removal leaves the record and reports the failure",
          %{scope: scope, project: project, store: store} do
       {:ok, asset} =

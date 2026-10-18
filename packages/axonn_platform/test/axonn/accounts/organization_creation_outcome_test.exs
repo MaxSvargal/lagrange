@@ -36,6 +36,7 @@ defmodule Axonn.Accounts.OrganizationCreation.OutcomeTest do
   end
 
   describe "an exit that returns" do
+    @tag subject: "Axonn.Accounts.OrganizationCreation.Outcome/founded-organization-emits-one-created"
     test "a founded organization emits one :created carrying the organization" do
       tenant = tenant()
 
@@ -47,6 +48,7 @@ defmodule Axonn.Accounts.OrganizationCreation.OutcomeTest do
       assert metadata.tenant_id == tenant.id
     end
 
+    @tag subject: "Axonn.Accounts.OrganizationCreation.Outcome/re-submission-emits-one-existing"
     test "a re-submission emits one :existing rather than a second :created" do
       tenant = tenant()
 
@@ -56,6 +58,7 @@ defmodule Axonn.Accounts.OrganizationCreation.OutcomeTest do
       assert [{[:axonn, :accounts, :organization, :existing], _metadata}] = emitted()
     end
 
+    @tag subject: "Axonn.Accounts.OrganizationCreation.Outcome/refusal-emits-one-refused-returns"
     test "a refusal emits one :refused and returns an error `refusal/1` can read" do
       assert {:error, error} = settle(fn -> {:refused, :name_taken, "atlas"} end)
 
@@ -64,6 +67,7 @@ defmodule Axonn.Accounts.OrganizationCreation.OutcomeTest do
       assert [{[:axonn, :accounts, :organization, :refused], %{reason: :name_taken}}] = emitted()
     end
 
+    @tag subject: "Axonn.Accounts.OrganizationCreation.Outcome/failure-emits-one-failed-stage"
     test "a failure emits one :failed with its stage and returns the error unwrapped" do
       tenant = tenant()
       cause = %RuntimeError{message: "the database went away"}
@@ -82,6 +86,7 @@ defmodule Axonn.Accounts.OrganizationCreation.OutcomeTest do
              "a failure was readable as a refusal, which is the distinction FR-048 is about"
     end
 
+    @tag subject: "Axonn.Accounts.OrganizationCreation.Outcome/failure-wreckage-name-says-rather"
     test "a failure with no wreckage to name says so rather than inventing a handle" do
       assert {:error, :nope} = settle(fn -> {:failed, :bound_check_failed, :nope, nil} end)
 
@@ -92,6 +97,7 @@ defmodule Axonn.Accounts.OrganizationCreation.OutcomeTest do
   end
 
   describe "an exit that does not return" do
+    @tag subject: "Axonn.Accounts.OrganizationCreation.Outcome/raise-emits-one-failed-raises"
     test "a raise emits one :failed and then raises, with the original stacktrace" do
       assert_raise RuntimeError, "provisioning died", fn ->
         settle(fn -> raise "provisioning died" end)
@@ -108,6 +114,7 @@ defmodule Axonn.Accounts.OrganizationCreation.OutcomeTest do
       assert metadata.stage == :raised
     end
 
+    @tag subject: "Axonn.Accounts.OrganizationCreation.Outcome/raise-re-raised-rather-converted"
     test "a raise is re-raised rather than converted into an error tuple" do
       # ⚠️ A wrapper that swallowed the exception would hand every caller an
       # `{:error, _}` indistinguishable from a refusal -- the `FR-048` defect,
@@ -122,6 +129,7 @@ defmodule Axonn.Accounts.OrganizationCreation.OutcomeTest do
       assert {:raised, %ArgumentError{message: "not an answer"}} = result
     end
 
+    @tag subject: "Axonn.Accounts.OrganizationCreation.Outcome/stacktrace-still-points-code-raised"
     test "the stacktrace still points at the code that raised" do
       trace =
         try do
@@ -140,6 +148,7 @@ defmodule Axonn.Accounts.OrganizationCreation.OutcomeTest do
              """
     end
 
+    @tag subject: "Axonn.Accounts.OrganizationCreation.Outcome/process-exit-emits-one-failed"
     test "a process exit emits one :failed and then exits" do
       assert catch_exit(settle(fn -> exit(:shutdown) end)) == :shutdown
 
@@ -147,6 +156,7 @@ defmodule Axonn.Accounts.OrganizationCreation.OutcomeTest do
       assert metadata.stage == :exited
     end
 
+    @tag subject: "Axonn.Accounts.OrganizationCreation.Outcome/timeout-stage-because-something-may"
     test "a timeout is a stage of its own, because something may still be running" do
       reason = {:timeout, {GenServer, :call, [:some_server, :provision, 5000]}}
 
@@ -163,6 +173,7 @@ defmodule Axonn.Accounts.OrganizationCreation.OutcomeTest do
              """
     end
 
+    @tag subject: "Axonn.Accounts.OrganizationCreation.Outcome/throw-emits-one-failed-re"
     test "a throw emits one :failed and then re-throws" do
       assert catch_throw(settle(fn -> throw(:nope) end)) == :nope
 
@@ -172,6 +183,7 @@ defmodule Axonn.Accounts.OrganizationCreation.OutcomeTest do
   end
 
   describe "an exit nobody wrote down" do
+    @tag subject: "Axonn.Accounts.OrganizationCreation.Outcome/term-terminal-event-raises-loudly"
     test "a term with no terminal event raises, loudly and exactly once" do
       # ⚠️ A new exit returning a term outside the vocabulary does not slip out
       # silently: classification raises, the wrapper emits one `:failed` naming
@@ -184,6 +196,7 @@ defmodule Axonn.Accounts.OrganizationCreation.OutcomeTest do
       assert metadata.stage == :raised
     end
 
+    @tag subject: "Axonn.Accounts.OrganizationCreation.Outcome/unclassified-success-mistaken-one"
     test "an unclassified success is not mistaken for one" do
       assert_raise ArgumentError, ~r/no terminal event/, fn ->
         settle(fn -> :ok end)
@@ -194,6 +207,7 @@ defmodule Axonn.Accounts.OrganizationCreation.OutcomeTest do
   end
 
   describe "the handle on the wreckage" do
+    @tag subject: "Axonn.Accounts.OrganizationCreation.Outcome/looked-path-return-normally"
     test "is looked up only when the path does not return normally" do
       counter = :counters.new(1, [])
 
@@ -214,6 +228,7 @@ defmodule Axonn.Accounts.OrganizationCreation.OutcomeTest do
       assert :counters.get(counter, 1) == 1
     end
 
+    @tag subject: "Axonn.Accounts.OrganizationCreation.Outcome/lookup-fails-replace-crash-describing"
     test "a lookup that fails does not replace the crash it was describing" do
       # ⚠️ A failing lookup during a crash must cost the event its handle, not
       # cost the caller its exception.

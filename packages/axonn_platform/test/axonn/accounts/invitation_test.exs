@@ -5,7 +5,7 @@ defmodule Axonn.Accounts.InvitationTest do
 
   **The race.** `Axonn.Accounts.Membership`'s `:grant` upserts on
   `(user_id, tenant_id)`, so "exactly one membership" stays green with no
-  arbitration at all. The oracle is the number of successful acceptances:
+  arbitration at all. The oracle is the number of successful accepts:
   exactly one `{:ok, _}`, the rest refused.
 
   **The refusals.** Each refusal is asserted on its own `reason`, beside a
@@ -16,7 +16,7 @@ defmodule Axonn.Accounts.InvitationTest do
   also guards against a stale-struct check-then-act.
 
   mutant: delete the `Ash.Changeset.filter` arbitration -> red on the serial baseline and the concurrent test.
-  mutant: check-then-act on a re-read row in a `before_action` hook -> red on the eight-acceptance test only.
+  mutant: check-then-act on a re-read row in a `before_action` hook -> red on the eight-accept test only.
 
   ## Why `:real_schemas`
 
@@ -24,7 +24,7 @@ defmodule Axonn.Accounts.InvitationTest do
   connection, and every `Task` inside it checks out that connection, so the race
   would contend nowhere. Without the tag the second mutant passes every test.
   """
-  # keep:real_schemas -- the sweep truncates every public table
+  # Sync: the :real_schemas sweep truncates every public table.
   use Axonn.Platform.DataCase, async: false
 
   import Swoosh.TestAssertions
@@ -39,7 +39,7 @@ defmodule Axonn.Accounts.InvitationTest do
   alias Axonn.Accounts.Membership
   alias Axonn.Accounts.User
   alias Axonn.Tenancy
-  alias Axonn.TestSupport.Generators
+  alias Axonn.Platform.TestSupport.Generators
 
   defp events_for(record_id) do
     Event
@@ -61,7 +61,7 @@ defmodule Axonn.Accounts.InvitationTest do
 
   # An organization with one member who may issue invitations, plus an
   # invited person who already holds an account. The invited address and the
-  # account's address are the same on purpose: acceptance is performed by the
+  # account's address are the same on purpose: accepting is performed by the
   # account that holds the invited address, which is what `FR-014` is about.
   #
   # ⚠️ Registering sends a confirmation mail, and `assert_email_sent` takes the
@@ -107,6 +107,7 @@ defmodule Axonn.Accounts.InvitationTest do
   describe "the invitation's shape (T029, FR-012, FR-013)" do
     setup :organization_with_member
 
+    @tag subject: "Axonn.Accounts/addressed-email-address-account"
     test "it is addressed to an email address, not to an account" do
       # Structural, and adversarial about the specific mistake: a `user_id`
       # here would make the resource unable to invite somebody who has no
@@ -118,9 +119,10 @@ defmodule Axonn.Accounts.InvitationTest do
       refute :user_id in names
     end
 
-    test "it names exactly one organization, and acceptance takes no organization" do
+    @tag subject: "Axonn.Accounts/names-exactly-one-organization-takes"
+    test "it names exactly one organization, and accepting takes no organization" do
       # Contract term 1: "the organization is fixed when the invitation is
-      # issued and is not a parameter of acceptance." A `tenant_id` argument on
+      # issued and is not a parameter of accepting." A `tenant_id` argument on
       # `:accept` would let a holder of any link pick their organization.
       assert :tenant_id in (Invitation |> Ash.Resource.Info.attributes() |> Enum.map(& &1.name))
 
@@ -133,6 +135,7 @@ defmodule Axonn.Accounts.InvitationTest do
       assert accept_arguments == []
     end
 
+    @tag subject: "Axonn.Accounts/carries-time-bound-record-use"
     test "it carries a time bound and a record of use", ctx do
       invitation = invite(ctx)
 
@@ -141,6 +144,7 @@ defmodule Axonn.Accounts.InvitationTest do
       assert is_nil(invitation.accepted_at)
     end
 
+    @tag subject: "Axonn.Accounts/issuing-member-recorded-organization-one"
     test "the issuing member is recorded, and the organization is the one they named", ctx do
       invitation = invite(ctx)
 
@@ -149,6 +153,7 @@ defmodule Axonn.Accounts.InvitationTest do
       assert to_string(invitation.email) == ctx.invited_email
     end
 
+    @tag subject: "Axonn.Accounts/non-member-may-invite-organization"
     test "a non-member may not invite into an organization (FR-012)", ctx do
       {stranger, _password} = Generators.Accounts.user()
 
@@ -160,6 +165,7 @@ defmodule Axonn.Accounts.InvitationTest do
   describe "delivery over the existing mail path (T033)" do
     setup :organization_with_member
 
+    @tag subject: "Axonn.Accounts/issuing-invitation-sends-address-names"
     test "issuing an invitation sends it to the address it names", ctx do
       settle_emails()
       invitation = invite(ctx)
@@ -173,6 +179,7 @@ defmodule Axonn.Accounts.InvitationTest do
       end)
     end
 
+    @tag subject: "Axonn.Accounts/link-absolute-built-without-phoenix"
     test "the link is absolute and built without a Phoenix endpoint", ctx do
       # `:axonn` has no endpoint and must never depend on `:axonn_web` to get
       # one (`Axonn.Accounts.IdentityUrl`). Asserting the configured base
@@ -188,9 +195,10 @@ defmodule Axonn.Accounts.InvitationTest do
     end
   end
 
-  describe "acceptance creates the membership (T030, T031, FR-014)" do
+  describe "accepting creates the membership (T030, T031, FR-014)" do
     setup :organization_with_member
 
+    @tag subject: "Axonn.Accounts/invited-account-gains-membership-invited"
     test "the invited account gains a membership in the invited organization", ctx do
       invitation = invite(ctx)
 
@@ -202,8 +210,9 @@ defmodule Axonn.Accounts.InvitationTest do
       assert membership.tenant_id == ctx.tenant.id
     end
 
+    @tag subject: "Axonn.Accounts/address-already-account-gains-membership"
     test "an address that already has an account gains a membership, not a second account", ctx do
-      # `FR-014` in the form that can fail. Acceptance has no path that creates
+      # `FR-014` in the form that can fail. Accepting has no path that creates
       # an `Axonn.Accounts.User`; this is what keeps that absence from being
       # quietly filled in by a later "helpful" change.
       before_accounts = accounts_for(ctx.invited_email)
@@ -221,6 +230,7 @@ defmodule Axonn.Accounts.InvitationTest do
       assert membership.user_id == existing.id
     end
 
+    @tag subject: "Axonn.Accounts/invitation-outlives-issuer-membership-contract"
     test "an invitation outlives its issuer's membership (contract term 7)", ctx do
       # Deliberately checked, because the opposite rule is equally defensible
       # and would be an accident rather than a decision if nothing asserted it.
@@ -233,6 +243,7 @@ defmodule Axonn.Accounts.InvitationTest do
       assert [_membership] = memberships_of(ctx.invitee, ctx.tenant)
     end
 
+    @tag subject: "Axonn.Accounts/somebody-invited-address-accept"
     test "somebody who is not the invited address cannot accept", ctx do
       invitation = invite(ctx)
       {stranger, _password} = Generators.Accounts.user()
@@ -251,7 +262,8 @@ defmodule Axonn.Accounts.InvitationTest do
   describe "refusal: already accepted (T030, contract term 2, SC-009)" do
     setup :organization_with_member
 
-    test "the second acceptance is refused with `:already_accepted`", ctx do
+    @tag subject: "Axonn.Accounts/second-refused-already-accepted"
+    test "the second accept is refused with `:already_accepted`", ctx do
       invitation = invite(ctx)
 
       assert {:ok, accepted} = Accounts.accept_invitation(invitation, actor: ctx.invitee)
@@ -259,7 +271,7 @@ defmodule Axonn.Accounts.InvitationTest do
 
       assert Invitation.refusal(error) == :already_accepted,
              """
-             A replayed acceptance must be refused as `:already_accepted`, not
+             A replayed accept must be refused as `:already_accepted`, not
              as a generic invalid invitation. Contract term 4: collapsing this
              with `:expired` makes the most common support question -- "was I
              too late, or has somebody already used this?" -- unanswerable.
@@ -268,6 +280,7 @@ defmodule Axonn.Accounts.InvitationTest do
              """
     end
 
+    @tag subject: "Axonn.Accounts/accepting-twice-leaves-exactly-one"
     test "accepting twice leaves exactly one membership (SC-009)", ctx do
       invitation = invite(ctx)
 
@@ -281,6 +294,7 @@ defmodule Axonn.Accounts.InvitationTest do
   describe "refusal: expired (T030, contract term 3)" do
     setup :organization_with_member
 
+    @tag subject: "Axonn.Accounts/expired-invitation-refused-expired"
     test "an expired invitation is refused with `:expired`", ctx do
       invitation = invite(ctx, %{expires_at: DateTime.add(DateTime.utc_now(), -60, :second)})
 
@@ -288,6 +302,7 @@ defmodule Axonn.Accounts.InvitationTest do
       assert Invitation.refusal(error) == :expired
     end
 
+    @tag subject: "Axonn.Accounts/expired-invitation-creates-membership"
     test "an expired invitation creates no membership", ctx do
       # Contract term 3 states this separately from the refusal, because an
       # implementation that refuses *after* granting satisfies the assertion
@@ -298,9 +313,10 @@ defmodule Axonn.Accounts.InvitationTest do
       assert [] == memberships_of(ctx.invitee, ctx.tenant)
     end
 
+    @tag subject: "Axonn.Accounts/same-invitation-unexpired-accepted"
     test "🔒 the same invitation, unexpired, is accepted", ctx do
       # The positive control. Without it, an implementation that refuses every
-      # acceptance passes both tests above.
+      # accepting passes both tests above.
       invitation = invite(ctx, %{expires_at: DateTime.add(DateTime.utc_now(), 60, :second)})
 
       assert {:ok, _accepted} = Accounts.accept_invitation(invitation, actor: ctx.invitee)
@@ -311,6 +327,7 @@ defmodule Axonn.Accounts.InvitationTest do
   describe "refusal: the organization is not active (T030, contract term 5)" do
     setup :organization_with_member
 
+    @tag subject: "Axonn.Accounts/suspended-organization-refuses-state-reason"
     test "a suspended organization refuses with its own state as the reason", ctx do
       invitation = invite(ctx)
 
@@ -320,7 +337,7 @@ defmodule Axonn.Accounts.InvitationTest do
 
       assert Invitation.refusal(error) == :tenant_suspended,
              """
-             Contract term 5: acceptance into an organization that has left
+             Contract term 5: accepting into an organization that has left
              `active` is refused "with the organization's state as the reason",
              in `002`'s vocabulary -- the same words `Axonn.Scope` and
              `Axonn.Accounts.Binding` already use, so `FR-031`'s two causes stay
@@ -332,6 +349,7 @@ defmodule Axonn.Accounts.InvitationTest do
       assert [] == memberships_of(ctx.invitee, ctx.tenant)
     end
 
+    @tag subject: "Axonn.Accounts/offboarding-organization-refuses-different-reason"
     test "an offboarding organization refuses with a different reason again", ctx do
       invitation = invite(ctx)
 
@@ -342,6 +360,7 @@ defmodule Axonn.Accounts.InvitationTest do
       assert [] == memberships_of(ctx.invitee, ctx.tenant)
     end
 
+    @tag subject: "Axonn.Accounts/three-refusals-three-different-values"
     test "🔒 the three refusals are three different values", ctx do
       # The whole of contract term 4, asserted directly rather than inferred
       # from three tests that each happen to pass. A resource that returned one
@@ -372,10 +391,11 @@ defmodule Axonn.Accounts.InvitationTest do
     end
   end
 
-  describe "🔒 simultaneous acceptance is arbitrated by the database (T032)" do
+  describe "🔒 simultaneous accepting is arbitrated by the database (T032)" do
     setup :organization_with_member
 
-    test "eight concurrent acceptances produce exactly one success", ctx do
+    @tag subject: "Axonn.Accounts/eight-concurrent-accepts-produce-exactly"
+    test "eight concurrent accepts produce exactly one success", ctx do
       invitation = invite(ctx)
 
       results =
@@ -392,12 +412,12 @@ defmodule Axonn.Accounts.InvitationTest do
 
       assert length(successes) == 1,
              """
-             #{length(successes)} of 8 simultaneous acceptances succeeded.
+             #{length(successes)} of 8 simultaneous accepts succeeded.
 
              ⚠️ This is the assertion the requirement rests on, and the
              membership count below cannot replace it: `Membership`'s `:grant`
              upserts on `(user_id, tenant_id)`, so two winners still leave one
-             row. Only the number of successful acceptances tells an arbitrated
+             row. Only the number of successful accepts tells an arbitrated
              implementation apart from one with no arbitration at all.
 
              Contract *Race*: "the arbiter is the database ... not an
@@ -424,6 +444,7 @@ defmodule Axonn.Accounts.InvitationTest do
       assert reloaded.accepted_at
     end
 
+    @tag subject: "Axonn.Accounts/serial-baseline-reaches-same-outcome"
     test "🔒 a serial baseline reaches the same outcome", ctx do
       # The control. If this fails, the defect is in `:accept` itself rather
       # than in its behaviour under contention, and the test above would be
@@ -446,6 +467,7 @@ defmodule Axonn.Accounts.InvitationTest do
   describe "the audit record (T013b, FR-017, SC-007)" do
     setup :organization_with_member
 
+    @tag subject: "Axonn.Accounts/issuing-names-actor-organization-time"
     test "issuing names the actor, the organization and the time", ctx do
       invitation = invite(ctx)
 
@@ -460,9 +482,10 @@ defmodule Axonn.Accounts.InvitationTest do
       assert event.occurred_at
     end
 
+    @tag subject: "Axonn.Accounts/accepting-names-organization-somebody-just"
     test "accepting names the organization somebody just joined", ctx do
       # ⚠️ `:accept` takes no input and changes only `accepted_at`, so
-      # `ash_events` alone writes an acceptance event without the organization,
+      # `ash_events` alone writes an accept event without the organization,
       # and `FR-017` would hold for issuing and not for accepting.
       invitation = invite(ctx)
       {:ok, _accepted} = Accounts.accept_invitation(invitation, actor: ctx.invitee)
@@ -478,7 +501,7 @@ defmodule Axonn.Accounts.InvitationTest do
 
       assert accept_event.metadata["tenant_id"] == ctx.tenant.id,
              """
-             The acceptance event does not name the organization.
+             The accept event does not name the organization.
 
              `ash_events` builds `data` from action input and
              `changed_attributes` from changeset attributes
@@ -491,7 +514,8 @@ defmodule Axonn.Accounts.InvitationTest do
              """
     end
 
-    test "the grant the acceptance caused is itself audited", ctx do
+    @tag subject: "Axonn.Accounts/grant-caused-itself-audited"
+    test "the grant the accept caused is itself audited", ctx do
       invitation = invite(ctx)
       {:ok, _accepted} = Accounts.accept_invitation(invitation, actor: ctx.invitee)
 
@@ -501,7 +525,7 @@ defmodule Axonn.Accounts.InvitationTest do
       assert grant_event.action == :grant
       assert grant_event.metadata["tenant_id"] == ctx.tenant.id
 
-      # The acceptor, not the inviter: acceptance is the act that created the
+      # The acceptor, not the inviter: accepting is the act that created the
       # grant, and the invitation's own event already names who issued it.
       assert grant_event.actor_user_id == ctx.invitee.id
     end
@@ -517,6 +541,7 @@ defmodule Axonn.Accounts.InvitationTest do
   describe "the read policy's null actor (fail-closed)" do
     setup :organization_with_member
 
+    @tag subject: "Axonn.Accounts/unauthenticated-read-see-platform-issued"
     test "an unauthenticated read cannot see platform-issued invitations", ctx do
       # `invited_by_id` is nullable and the null is a REAL state, not an
       # absence: a platform-issued invitation has no inviting user. With no
@@ -553,6 +578,7 @@ defmodule Axonn.Accounts.InvitationTest do
       end
     end
 
+    @tag subject: "Axonn.Accounts/invited-address-still-sees-their"
     test "the invited address still sees their own invitation", ctx do
       # The positive control. Without it the assertion above passes against a
       # policy that refuses everyone, which would be a different defect wearing

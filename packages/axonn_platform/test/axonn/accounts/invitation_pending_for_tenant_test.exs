@@ -4,7 +4,7 @@ defmodule Axonn.Accounts.InvitationPendingForTenantTest do
   visible to its members, and admitting them to that admitted nobody to
   anything else.
 
-  The one case that is not here is acceptance, which needs an organization that
+  The one case that is not here is accepting, which needs an organization that
   really exists and is really active — `Axonn.Accounts.Invitation.Validations.Acceptable`
   asks the tenant its state. That is
   `Axonn.Accounts.InvitationPendingForTenantAcceptedTest`, tagged
@@ -13,7 +13,7 @@ defmodule Axonn.Accounts.InvitationPendingForTenantTest do
 
   The pair of assertions matters more than either half. `Axonn.Accounts.Invitation`'s
   read policy is what makes an invitation readable by the address it names and
-  by the member who issued it; that is the acceptance path, and it must still
+  by the member who issued it; that is the accepting path, and it must still
   admit exactly those two. The new question — "what is outstanding for this
   organization" — is a separate action with its own bypass, because an
   invitation whose issuer has since left is otherwise visible to nobody.
@@ -22,7 +22,7 @@ defmodule Axonn.Accounts.InvitationPendingForTenantTest do
 
   alias Axonn.Accounts
   alias Axonn.Accounts.Invitation
-  alias Axonn.TestSupport.Generators
+  alias Axonn.Platform.TestSupport.Generators
 
   setup do
     tenant_id = Ash.UUID.generate()
@@ -52,11 +52,13 @@ defmodule Axonn.Accounts.InvitationPendingForTenantTest do
 
   describe "accounts/FR-004/S1 — a member sees an invitation another member issued" do
     @tag criterion: "accounts/FR-004/S1"
+    @tag subject: "Axonn.Accounts/second-member-sees-though-they"
     test "the second member sees it, though they neither issued nor received it", ctx do
       assert {:ok, [%{id: id}]} = pending_for_tenant(ctx.tenant_id, ctx.bob)
       assert id == ctx.invitation.id
     end
 
+    @tag subject: "Axonn.Accounts/expired-invitation-longer-outstanding"
     test "an expired invitation is no longer outstanding", ctx do
       expired =
         Accounts.invite!(
@@ -73,23 +75,27 @@ defmodule Axonn.Accounts.InvitationPendingForTenantTest do
 
   describe "accounts/FR-004/S2 — outside the organization, nothing" do
     @tag criterion: "accounts/FR-004/S2"
+    @tag subject: "Axonn.Accounts/member-different-organization-told-nothing"
     test "a member of a different organization is told nothing", ctx do
       assert {:ok, []} = pending_for_tenant(ctx.tenant_id, ctx.carol)
     end
 
     @tag criterion: "accounts/FR-004/S2"
+    @tag subject: "Axonn.Accounts/invited-address-disclosed-outsider"
     test "the invited address is not disclosed to an outsider", ctx do
       {:ok, outstanding} = pending_for_tenant(ctx.tenant_id, ctx.carol)
 
       refute ctx.invited in Enum.map(outstanding, &to_string(&1.email))
     end
 
+    @tag subject: "Axonn.Accounts/actorless-read-refused"
     test "an actorless read is refused", ctx do
       assert {:error, %Ash.Error.Forbidden{}} = pending_for_tenant(ctx.tenant_id, nil)
     end
   end
 
-  describe "the acceptance path's reads admit exactly whom they did" do
+  describe "the accepting path's reads admit exactly whom they did" do
+    @tag subject: "Axonn.Accounts/invited-address-still-reads-invitation"
     test "the invited address still reads the invitation by id", ctx do
       {invitee, _} = Generators.Accounts.user(email: ctx.invited)
 
@@ -97,12 +103,14 @@ defmodule Axonn.Accounts.InvitationPendingForTenantTest do
       assert id == ctx.invitation.id
     end
 
+    @tag subject: "Axonn.Accounts/issuer-still-reads-invitation-id"
     test "the issuer still reads the invitation by id", ctx do
       assert {:ok, %{id: id}} = Accounts.get_invitation(ctx.invitation.id, actor: ctx.alice)
       assert id == ctx.invitation.id
     end
 
     @tag criterion: "accounts/FR-004/S2"
+    @tag subject: "Axonn.Accounts/fellow-member-still-read-through"
     test "a fellow member still cannot read it through the general read", ctx do
       # Bob is admitted to `pending_for_tenant` and to nothing else. If this
       # starts succeeding, the bypass has escaped its action.
@@ -110,6 +118,7 @@ defmodule Axonn.Accounts.InvitationPendingForTenantTest do
                Accounts.get_invitation(ctx.invitation.id, actor: ctx.bob)
     end
 
+    @tag subject: "Axonn.Accounts/pending-email-still-answers-address"
     test "pending_for_email still answers for the address and for nobody else", ctx do
       {invitee, _} = Generators.Accounts.user(email: ctx.invited)
 

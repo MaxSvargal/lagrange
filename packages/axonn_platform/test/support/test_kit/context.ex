@@ -9,7 +9,7 @@ defmodule Axonn.TestKit.Context do
   the function takes the context built so far and the option.
   """
 
-  alias Axonn.TestSupport.Generators
+  alias Axonn.Platform.TestSupport.Generators
 
   @builtin [
     tenant: {[], {__MODULE__, :tenant}},

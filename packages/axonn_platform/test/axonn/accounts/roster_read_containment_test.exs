@@ -28,7 +28,7 @@ defmodule Axonn.Accounts.RosterReadContainmentTest do
   use Axonn.Platform.DataCase, async: true
 
   alias Axonn.Accounts.Membership
-  alias Axonn.TestSupport.Generators
+  alias Axonn.Platform.TestSupport.Generators
 
   setup do
     tenant_id = Ash.UUID.generate()
@@ -55,11 +55,13 @@ defmodule Axonn.Accounts.RosterReadContainmentTest do
 
   describe "the roster read itself" do
     @tag scenario: "accounts/FR-001/S2"
+    @tag subject: "Axonn.Accounts.Membership/member-different-organization-learns-nothing"
     test "a member of a different organization learns nothing", ctx do
       assert {:ok, []} = roster(ctx.tenant_id, ctx.carol)
     end
 
     @tag scenario: "accounts/FR-001/S2"
+    @tag subject: "Axonn.Accounts.Membership/actorless-read-learns-nothing"
     test "an actorless read learns nothing", ctx do
       # Refused rather than empty, and both are "nothing": with no actor the
       # bypass check answers `false` and the read policy's `^actor(:id)` has no
@@ -69,6 +71,7 @@ defmodule Axonn.Accounts.RosterReadContainmentTest do
       assert {:error, %Ash.Error.Forbidden{}} = roster(ctx.tenant_id, nil)
     end
 
+    @tag subject: "Axonn.Accounts.Membership/non-member-tell-populated-organization"
     test "a non-member cannot tell a populated organization from one that does not exist",
          ctx do
       populated = roster(ctx.tenant_id, ctx.carol)
@@ -80,17 +83,20 @@ defmodule Axonn.Accounts.RosterReadContainmentTest do
 
   describe "for_user admits exactly whom it admitted before" do
     @tag scenario: "accounts/FR-001/S2"
+    @tag subject: "Axonn.Accounts.Membership/member-same-organization-gain-another"
     test "a member of the same organization does not gain another member's grants", ctx do
       # Before this change: `user_id == ^actor(:id)` filtered this to nothing.
       # Being Bob's fellow member must not have changed that.
       assert {:ok, []} = for_user(ctx.bob.id, ctx.alice)
     end
 
+    @tag subject: "Axonn.Accounts.Membership/user-themselves-still-reads-their"
     test "the user themselves still reads their own", ctx do
       assert {:ok, [%{id: id}]} = for_user(ctx.alice.id, ctx.alice)
       assert id == ctx.alice_grant.id
     end
 
+    @tag subject: "Axonn.Accounts.Membership/actorless-read-still-reads-nothing"
     test "an actorless read still reads nothing", ctx do
       assert {:error, %Ash.Error.Forbidden{}} = for_user(ctx.alice.id, nil)
     end
@@ -98,15 +104,18 @@ defmodule Axonn.Accounts.RosterReadContainmentTest do
 
   describe "for_user_in_tenant admits exactly whom it admitted before" do
     @tag scenario: "accounts/FR-001/S2"
+    @tag subject: "Axonn.Accounts.Membership/fellow-member-still-fetch-another"
     test "a fellow member still cannot fetch another member's grant", ctx do
       assert {:ok, nil} = for_user_in_tenant(ctx.bob.id, ctx.tenant_id, ctx.alice)
     end
 
+    @tag subject: "Axonn.Accounts.Membership/user-themselves-still-fetches-their"
     test "the user themselves still fetches their own", ctx do
       assert {:ok, %{id: id}} = for_user_in_tenant(ctx.alice.id, ctx.tenant_id, ctx.alice)
       assert id == ctx.alice_grant.id
     end
 
+    @tag subject: "Axonn.Accounts.Membership/actorless-read-still-fetches-nothing"
     test "an actorless read still fetches nothing", ctx do
       assert {:error, %Ash.Error.Forbidden{}} =
                for_user_in_tenant(ctx.alice.id, ctx.tenant_id, nil)
@@ -115,6 +124,7 @@ defmodule Axonn.Accounts.RosterReadContainmentTest do
 
   describe "for_tenant admits exactly whom it admitted before" do
     @tag scenario: "accounts/FR-001/S2"
+    @tag subject: "Axonn.Accounts.Membership/member-still-sees-their-row"
     test "a member still sees only their own row through the offboarding read", ctx do
       # This is the read `Axonn.Accounts.TenantLifecycle` performs, and the comment
       # above it in `membership.ex` says it is not a roster. If this returns
@@ -123,14 +133,17 @@ defmodule Axonn.Accounts.RosterReadContainmentTest do
       assert id == ctx.alice_grant.id
     end
 
+    @tag subject: "Axonn.Accounts.Membership/member-another-organization-still-sees"
     test "a member of another organization still sees nothing", ctx do
       assert {:ok, []} = for_tenant(ctx.tenant_id, ctx.carol)
     end
 
+    @tag subject: "Axonn.Accounts.Membership/actorless-read-still-sees-nothing"
     test "an actorless read still sees nothing", ctx do
       assert {:error, %Ash.Error.Forbidden{}} = for_tenant(ctx.tenant_id, nil)
     end
 
+    @tag subject: "Axonn.Accounts.Membership/platform-operator-still-sees-whole"
     test "the platform operator still sees the whole organization", ctx do
       assert {:ok, grants} = for_tenant(ctx.tenant_id, Generators.Accounts.platform_admin())
 

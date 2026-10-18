@@ -31,7 +31,7 @@ defmodule Axonn.Billing.Providers.StripeLiveTest do
   require Ash.Query
 
   alias Axonn.Billing.Providers.Stripe
-  alias Axonn.TestSupport.Generators
+  alias Axonn.Platform.TestSupport.Generators
 
   @webhook_secret "whsec_axonn_live_local"
   @subscription_events ~w(customer.subscription.created customer.subscription.updated
@@ -62,6 +62,7 @@ defmodule Axonn.Billing.Providers.StripeLiveTest do
     %{prices: provision!()}
   end
 
+  @tag subject: "Axonn.Billing/customer-subscribes-changes-plan-reports"
   test "a customer subscribes, changes plan, reports usage and cancels; the mirror follows",
        %{prices: prices} do
     since = System.os_time(:second) - 5

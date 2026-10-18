@@ -9,24 +9,27 @@ defmodule Axonn.Tenancy.LifecycleTest do
 
   alias Axonn.Scope
   alias Axonn.Tenancy
-  alias Axonn.TestSupport.Generators
+  alias Axonn.Platform.TestSupport.Generators
 
   setup do
     %{admin: Generators.Accounts.platform_admin()}
   end
 
   describe "which states yield a scope (SC-015, FR-005b)" do
+    @tag subject: "Axonn.Tenancy/active-tenant-yields-scope"
     test "an active tenant yields a scope" do
       tenant = Generators.Tenancy.active_tenant()
       assert {:ok, %Scope{}} = Scope.for_tenant(tenant)
     end
 
+    @tag subject: "Axonn.Tenancy/provisioning-tenant-refused-tenant-provisioning"
     test "a provisioning tenant is refused with :tenant_provisioning" do
       tenant = Ash.Generator.generate(Generators.Tenancy.tenant())
       assert tenant.state == :provisioning
       assert {:error, :tenant_provisioning} = Scope.for_tenant(tenant)
     end
 
+    @tag subject: "Axonn.Tenancy/suspended-tenant-refused-tenant-suspended"
     test "a suspended tenant is refused with :tenant_suspended", %{admin: admin} do
       tenant = Generators.Tenancy.active_tenant()
       {:ok, tenant} = Tenancy.suspend_tenant(tenant, "non-payment", actor: admin)
@@ -34,6 +37,7 @@ defmodule Axonn.Tenancy.LifecycleTest do
       assert {:error, :tenant_suspended} = Scope.for_tenant(tenant)
     end
 
+    @tag subject: "Axonn.Tenancy/offboarding-tenant-refused-tenant-offboarding"
     test "an offboarding tenant is refused with :tenant_offboarding", %{admin: admin} do
       tenant = Generators.Tenancy.active_tenant()
       {:ok, tenant} = Tenancy.offboard_tenant(tenant, actor: admin)
@@ -41,10 +45,12 @@ defmodule Axonn.Tenancy.LifecycleTest do
       assert {:error, :tenant_offboarding} = Scope.for_tenant(tenant)
     end
 
+    @tag subject: "Axonn.Tenancy/unknown-id-refused-tenant-found"
     test "an unknown id is refused with :tenant_not_found" do
       assert {:error, :tenant_not_found} = Scope.for_tenant(Ash.UUID.generate())
     end
 
+    @tag subject: "Axonn.Tenancy/five-outcomes-exactly-one-success"
     test "the five outcomes are exactly one success and four distinct errors" do
       admin = Generators.Accounts.platform_admin()
 
@@ -78,6 +84,7 @@ defmodule Axonn.Tenancy.LifecycleTest do
   end
 
   describe "state is not directly writable (FR-005a)" do
+    @tag subject: "Axonn.Tenancy/resume-returns-suspended-tenant-service"
     test "resume returns a suspended tenant to service", %{admin: admin} do
       tenant = Generators.Tenancy.active_tenant()
       {:ok, tenant} = Tenancy.suspend_tenant(tenant, "billing", actor: admin)
@@ -88,6 +95,7 @@ defmodule Axonn.Tenancy.LifecycleTest do
       assert {:ok, %Scope{}} = Scope.for_tenant(tenant)
     end
 
+    @tag subject: "Axonn.Tenancy/illegal-transition-refused"
     test "an illegal transition is refused", %{admin: admin} do
       # provisioning -> suspended is not in the state machine.
       tenant = Ash.Generator.generate(Generators.Tenancy.tenant())
@@ -95,6 +103,7 @@ defmodule Axonn.Tenancy.LifecycleTest do
       assert {:error, _} = Tenancy.suspend_tenant(tenant, "too early", actor: admin)
     end
 
+    @tag subject: "Axonn.Tenancy/transition-stamps-state-changed"
     test "every transition stamps state_changed_at", %{admin: admin} do
       tenant = Ash.Generator.generate(Generators.Tenancy.tenant())
       provisioned_at = tenant.state_changed_at

@@ -13,7 +13,7 @@ defmodule Axonn.Metering.IsolationTest do
   use Axonn.Platform.DataCase, async: true
 
   alias Axonn.Metering
-  alias Axonn.TestSupport.Generators
+  alias Axonn.Platform.TestSupport.Generators
 
   defp attrs(overrides) do
     Map.merge(
@@ -43,6 +43,7 @@ defmodule Axonn.Metering.IsolationTest do
   end
 
   describe "reads are scoped to the owning tenant" do
+    @tag subject: "Axonn.Metering/tenant-scope-sees-consumption"
     test "a tenant scope sees only its own consumption", %{tenant_a: a, tenant_b: b} do
       records =
         Metering.list_consumption!(
@@ -59,6 +60,7 @@ defmodule Axonn.Metering.IsolationTest do
       refute b in refs
     end
 
+    @tag subject: "Axonn.Metering/admin-path-crosses-tenants-deliberately"
     test "the admin path crosses tenants deliberately", %{admin: admin, tenant_a: a, tenant_b: b} do
       # The explicitly authorized admin path FR-029 needs for billing work.
       # Asserted so the scoped read above cannot pass merely because nothing
@@ -71,6 +73,7 @@ defmodule Axonn.Metering.IsolationTest do
   end
 
   describe "writes are the platform's alone" do
+    @tag subject: "Axonn.Metering/tenant-actor-record-consumption"
     test "a tenant actor cannot record consumption", %{tenant_a: a} do
       # A tenant that could write here could write its own invoice.
       assert {:error, _} =
@@ -83,6 +86,7 @@ defmodule Axonn.Metering.IsolationTest do
   end
 
   describe "accounting gaps carry the same isolation" do
+    @tag subject: "Axonn.Metering/tenant-scope-reads-gaps"
     test "a tenant scope reads only its own gaps", %{admin: admin, tenant_a: a, tenant_b: b} do
       {:ok, _} =
         Metering.record_accounting_gap(

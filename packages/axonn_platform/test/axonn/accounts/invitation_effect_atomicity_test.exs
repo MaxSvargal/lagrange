@@ -9,7 +9,7 @@ defmodule Axonn.Accounts.InvitationEffectAtomicityTest do
   require Ash.Query
 
   alias Axonn.Accounts.Invitation
-  alias Axonn.TestSupport.Generators
+  alias Axonn.Platform.TestSupport.Generators
 
   defmodule RefusingOutbox do
     @moduledoc false
@@ -36,6 +36,7 @@ defmodule Axonn.Accounts.InvitationEffectAtomicityTest do
     %{tenant: tenant, inviter: inviter}
   end
 
+  @tag subject: "Axonn.Accounts/invitation-effect-outbox-refuses-created"
   test "an invitation whose effect the outbox refuses is not created", ctx do
     email = "unrecorded-#{System.unique_integer([:positive])}@example.test"
 

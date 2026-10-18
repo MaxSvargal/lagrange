@@ -71,6 +71,7 @@ defmodule Axonn.Storage.OneDoorIntoAWorkspaceTest do
         do: {relative, String.trim(line)}
   end
 
+  @tag subject: "Axonn.Storage.Filesystem/search-sees-door-itself-looking"
   test "the search sees the door itself, so it is looking at real code" do
     door = Path.join(@root, @the_door)
 
@@ -82,6 +83,7 @@ defmodule Axonn.Storage.OneDoorIntoAWorkspaceTest do
            "the door no longer creates the directory; the rule below is about the wrong function"
   end
 
+  @tag subject: "Axonn.Storage.Filesystem/exception-still-names-something-real"
   test "the exception still names something real" do
     code = source_files() |> Enum.flat_map(&code_lines/1) |> Enum.join("\n")
 
@@ -95,6 +97,7 @@ defmodule Axonn.Storage.OneDoorIntoAWorkspaceTest do
     end
   end
 
+  @tag subject: "Axonn.Storage.Filesystem/module-resolves-workspace-path-also"
   test "no module that resolves a workspace path also creates one" do
     found = offenders()
 

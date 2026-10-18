@@ -7,7 +7,7 @@ defmodule Axonn.Webhooks.FailureRunTest do
   use Axonn.Platform.DataCase, async: false
 
   alias Axonn.Resource.Effects.Testing
-  alias Axonn.TestSupport.Generators
+  alias Axonn.Platform.TestSupport.Generators
 
   setup do
     destination = Application.get_env(:axonn, Axonn.Http.Destination)

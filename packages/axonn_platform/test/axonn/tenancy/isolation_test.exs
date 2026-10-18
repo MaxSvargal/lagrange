@@ -6,15 +6,15 @@ defmodule Axonn.Tenancy.IsolationTest do
   reach B from A's scope and require the attempt to come back empty (002
   SC-001, SC-002).
   """
-  # keep:flip-failed -- test unreachable store (spec Edge Cases) operating against a store that is
-  # not there fails loudly (Axonn.Tenancy.IsolationTest)
+  # Sync: renames the shared store's table for the whole database.
   use Axonn.Platform.DataCase, async: false
 
   alias Axonn.Scope
-  alias Axonn.TestSupport.Generators
-  alias Axonn.TestSupport.Notes
+  alias Axonn.Platform.TestSupport.Generators
+  alias Axonn.Platform.TestSupport.Notes
 
   describe "cross-tenant reads (SC-001, FR-002)" do
+    @tag subject: "Axonn.Tenancy/scope-tenant-read-tenant-b"
     test "a scope for tenant A cannot read tenant B's records" do
       {tenant_a, scope_a} = Generators.Tenancy.tenant_with_scope()
       {tenant_b, scope_b} = Generators.Tenancy.tenant_with_scope()
@@ -32,6 +32,7 @@ defmodule Axonn.Tenancy.IsolationTest do
       refute "b-only" in bodies
     end
 
+    @tag subject: "Axonn.Tenancy/fetching-b-record-primary-key"
     test "fetching B's record by its primary key from A's scope returns nothing" do
       {_a, scope_a} = Generators.Tenancy.tenant_with_scope()
       {_b, scope_b} = Generators.Tenancy.tenant_with_scope()
@@ -43,6 +44,7 @@ defmodule Axonn.Tenancy.IsolationTest do
       assert {:error, %Ash.Error.Invalid{}} = Notes.get_note(b_note.id, scope: scope_a)
     end
 
+    @tag subject: "Axonn.Tenancy/write-scope-invisible-b-scope"
     test "a write in A's scope is invisible in B's scope" do
       {_a, scope_a} = Generators.Tenancy.tenant_with_scope()
       {_b, scope_b} = Generators.Tenancy.tenant_with_scope()
@@ -54,6 +56,7 @@ defmodule Axonn.Tenancy.IsolationTest do
   end
 
   describe "un-scoped access (SC-002, FR-003)" do
+    @tag subject: "Axonn.Tenancy/tenant-scoped-read-scope-raises"
     test "a tenant-scoped read with no scope raises rather than returning data" do
       {_tenant, scope} = Generators.Tenancy.tenant_with_scope()
       {:ok, _} = Notes.create_note("some-note", scope: scope)
@@ -64,6 +67,7 @@ defmodule Axonn.Tenancy.IsolationTest do
       end
     end
 
+    @tag subject: "Axonn.Tenancy/tenant-scoped-write-scope-raises"
     test "a tenant-scoped write with no scope raises" do
       assert_raise Ash.Error.Invalid, fn ->
         Notes.create_note!("orphan")
@@ -80,6 +84,7 @@ defmodule Axonn.Tenancy.IsolationTest do
     # the rows, and an uncommitted `ALTER TABLE` rolls back with the test even if
     # `on_exit` never runs. The module is `async: false`, so no other test reads
     # this table while it is renamed: ExUnit finishes every async module first.
+    @tag subject: "Axonn.Tenancy/operating-against-store-fails-loudly"
     test "operating against a store that is not there fails loudly" do
       {_tenant, scope} = Generators.Tenancy.tenant_with_scope()
       {:ok, _} = Notes.create_note("present", scope: scope)
@@ -105,6 +110,7 @@ defmodule Axonn.Tenancy.IsolationTest do
   end
 
   describe "scope construction is the only entry point (FR-004)" do
+    @tag subject: "Axonn.Tenancy/axonn-scope-exposes-ambient-accessor"
     test "Axonn.Scope exposes no ambient accessor" do
       exported = Axonn.Scope.__info__(:functions) |> Keyword.keys() |> Enum.uniq()
 
@@ -114,6 +120,7 @@ defmodule Axonn.Tenancy.IsolationTest do
       refute :put in exported
     end
 
+    @tag subject: "Axonn.Tenancy/scope-built-stale-struct-re"
     test "a scope built from a stale struct re-reads the tenant's state" do
       {tenant, _scope} = Generators.Tenancy.tenant_with_scope()
       admin = Generators.Accounts.platform_admin()

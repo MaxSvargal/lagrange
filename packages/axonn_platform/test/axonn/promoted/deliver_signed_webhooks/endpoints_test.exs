@@ -6,7 +6,7 @@ defmodule Axonn.Promoted.DeliverSignedWebhooks.EndpointsTest do
   """
   use Axonn.Platform.DataCase, async: false
 
-  alias Axonn.TestSupport.Generators
+  alias Axonn.Platform.TestSupport.Generators
 
   setup do
     previous = Application.get_env(:axonn, Axonn.Http.Destination)

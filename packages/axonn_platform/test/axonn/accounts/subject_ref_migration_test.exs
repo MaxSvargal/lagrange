@@ -11,7 +11,7 @@ defmodule Axonn.Accounts.SubjectRefMigrationTest do
   alias Axonn.Accounts
   alias Axonn.Accounts.Notification
   alias Axonn.Platform.TestRepo, as: Repo
-  alias Axonn.TestSupport.Generators
+  alias Axonn.Platform.TestSupport.Generators
 
   @version 20_261_017_091_106
   @migration Axonn.Repo.Migrations.RenameNotificationPreferenceSubjectRef
@@ -37,9 +37,9 @@ defmodule Axonn.Accounts.SubjectRefMigrationTest do
     [first, second, third] = people
 
     for {person, subject, ref, enabled} <- [
-          {first, :run_failed, project_id, true},
-          {second, :run_failed, project_id, false},
-          {second, :environment_stopped, project_id, true},
+          {first, :report_failed, project_id, true},
+          {second, :report_failed, project_id, false},
+          {second, :report_ready, project_id, true},
           {first, :member_joined, nil, true},
           {third, :member_joined, nil, true}
         ] do
@@ -59,9 +59,10 @@ defmodule Axonn.Accounts.SubjectRefMigrationTest do
     %{tenant: tenant, project_id: project_id}
   end
 
+  @tag subject: "Axonn.Accounts/rows-their-unique-index-recipients"
   test "rows, their unique index and recipients survive a rollback and a forward run", ctx do
     before = {rows("subject_ref", ctx.tenant.id), recipients(ctx)}
-    assert [run_failed: [_], environment_stopped: [_], member_joined: [_, _]] = elem(before, 1)
+    assert [report_failed: [_], report_ready: [_], member_joined: [_, _]] = elem(before, 1)
 
     migrate(:down)
 
@@ -79,8 +80,8 @@ defmodule Axonn.Accounts.SubjectRefMigrationTest do
 
   defp recipients(ctx) do
     for {subject, ref} <- [
-          run_failed: ctx.project_id,
-          environment_stopped: ctx.project_id,
+          report_failed: ctx.project_id,
+          report_ready: ctx.project_id,
           member_joined: nil
         ],
         do: {subject, ctx.tenant.id |> Notification.recipients(subject, ref) |> ids()}

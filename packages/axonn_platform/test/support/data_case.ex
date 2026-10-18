@@ -9,8 +9,6 @@ defmodule Axonn.Platform.DataCase do
 
   alias Axonn.Platform.TestRepo
 
-  @kept_tables ~w(schema_migrations design_skills design_gallery_settings)
-
   using do
     quote do
       alias Axonn.Platform.TestRepo, as: Repo
@@ -74,8 +72,8 @@ defmodule Axonn.Platform.DataCase do
       Ecto.Adapters.SQL.query(
         TestRepo,
         "SELECT tablename FROM pg_tables WHERE schemaname = 'public' " <>
-          "AND tablename <> ALL($1)",
-        [@kept_tables]
+          "AND tablename <> 'schema_migrations'",
+        []
       )
 
     case Enum.map(rows, fn [table] -> table end) do

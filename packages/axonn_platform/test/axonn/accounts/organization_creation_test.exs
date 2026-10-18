@@ -25,8 +25,7 @@ defmodule Axonn.Accounts.OrganizationCreationTest do
   `tenant_schema_count/0` reads `pg_namespace`, which an open transaction does
   not hide, so it needs no tag either.
   """
-  # keep:flip-failed -- test what creation emits (FR-048) a founding emits :created once, and a
-  # re-submission does not emit it again (Axonn.Accounts.OrganizationCreationTest)
+  # Sync: attaches telemetry handlers that see every process's organization events.
   use Axonn.Platform.DataCase, async: false
   import Axonn.Platform.TestSupport.Helpers, only: [stored_tenant: 1]
 
@@ -35,7 +34,7 @@ defmodule Axonn.Accounts.OrganizationCreationTest do
   alias Axonn.Accounts
   alias Axonn.Accounts.Membership
   alias Axonn.Accounts.OrganizationCreation
-  alias Axonn.TestSupport.Generators
+  alias Axonn.Platform.TestSupport.Generators
   alias Axonn.Tenancy.Tenant
   alias Axonn.Tenancy.Telemetry, as: TenancyTelemetry
 
@@ -48,6 +47,7 @@ defmodule Axonn.Accounts.OrganizationCreationTest do
   end
 
   describe "creating an organization (FR-045)" do
+    @tag subject: "Axonn.Accounts.OrganizationCreation/writes-both-rows-linked-account"
     test "writes both rows, linked, and the account is a member of what it made" do
       {user, _password} = Generators.Accounts.user()
       name = unique_name("acme")
@@ -70,6 +70,7 @@ defmodule Axonn.Accounts.OrganizationCreationTest do
       assert stored_membership.user_id == user.id
     end
 
+    @tag subject: "Axonn.Accounts.OrganizationCreation/organization-active-reachable-rather-merely"
     test "the organization is active, so it is reachable rather than merely present" do
       {user, _password} = Generators.Accounts.user()
 
@@ -86,6 +87,7 @@ defmodule Axonn.Accounts.OrganizationCreationTest do
              """
     end
 
+    @tag subject: "Axonn.Accounts.OrganizationCreation/creator-bind-session-creating"
     test "the creator can bind a session to it, which is what creating it was for" do
       {user, _password} = Generators.Accounts.user()
 
@@ -98,6 +100,7 @@ defmodule Axonn.Accounts.OrganizationCreationTest do
       assert Axonn.Scope.tenant_id(scope) == tenant.id
     end
 
+    @tag subject: "Axonn.Accounts.OrganizationCreation/unauthenticated-caller-creates-nothing"
     test "an unauthenticated caller creates nothing" do
       before = organization_count()
 
@@ -106,6 +109,7 @@ defmodule Axonn.Accounts.OrganizationCreationTest do
       assert organization_count() == before
     end
 
+    @tag subject: "Axonn.Accounts.OrganizationCreation/blank-name-refused-creates-nothing"
     test "a blank name is refused and creates nothing" do
       {user, _password} = Generators.Accounts.user()
       before = organization_count()
@@ -120,6 +124,7 @@ defmodule Axonn.Accounts.OrganizationCreationTest do
   end
 
   describe "a name already in use - the security bound on observing it" do
+    @tag subject: "Axonn.Accounts.OrganizationCreation/stranger-founds-their-let-somebody"
     test "a stranger founds their own and is not let into somebody else's organization" do
       {owner, _password} = Generators.Accounts.user()
       {stranger, _password} = Generators.Accounts.user()
@@ -134,6 +139,7 @@ defmodule Axonn.Accounts.OrganizationCreationTest do
              "A stranger who typed an organization's name became a member of it."
     end
 
+    @tag subject: "Axonn.Accounts.OrganizationCreation/refusal-organization-being-torn-down"
     test "a refusal into an organization being torn down costs the caller nothing" do
       {user, _password} = Generators.Accounts.user()
       name = unique_name("being-torn-down")
@@ -182,6 +188,7 @@ defmodule Axonn.Accounts.OrganizationCreationTest do
 
   describe "property 1 - concurrent, distinct (FR-047, first half)" do
     @tag timeout: 120_000
+    @tag subject: "Axonn.Accounts.OrganizationCreation/three-accounts-racing-three-names"
     test "three accounts racing with three names all succeed, in their own organizations" do
       accounts =
         for _each <- 1..3, do: {elem(Generators.Accounts.user(), 0), unique_name("distinct")}
@@ -255,6 +262,7 @@ defmodule Axonn.Accounts.OrganizationCreationTest do
   end
 
   describe "property 2 - one account, submitted twice (FR-047, second half)" do
+    @tag subject: "Axonn.Accounts.OrganizationCreation/second-submission-returns-first-organization"
     test "the second submission returns the first organization rather than a second one" do
       {user, _password} = Generators.Accounts.user()
       name = unique_name("double-submit")
@@ -274,6 +282,7 @@ defmodule Axonn.Accounts.OrganizationCreationTest do
 
   describe "property 3 - the same-name race (002:125, and FR-045 under a lost race)" do
     @tag timeout: 120_000
+    @tag subject: "Axonn.Accounts.OrganizationCreation/one-organization-results-caller-told"
     test "one organization results, every caller is told the truth, and nothing partial survives" do
       {user, _password} = Generators.Accounts.user()
       name = unique_name("stampede")
@@ -398,6 +407,7 @@ defmodule Axonn.Accounts.OrganizationCreationTest do
 
   describe "racing for one name - the security bound still holds" do
     @tag timeout: 120_000
+    @tag subject: "Axonn.Accounts.OrganizationCreation/one-account-racing-itself-founds"
     test "one account racing itself founds one organization" do
       {user, _password} = Generators.Accounts.user()
       name = unique_name("double-click")
@@ -415,6 +425,7 @@ defmodule Axonn.Accounts.OrganizationCreationTest do
     end
 
     @tag timeout: 120_000
+    @tag subject: "Axonn.Accounts.OrganizationCreation/strangers-racing-one-name-found"
     test "strangers racing for one name each found their own and enter nothing else" do
       accounts = for _each <- 1..3, do: elem(Generators.Accounts.user(), 0)
       name = unique_name("contested-race")
@@ -448,6 +459,7 @@ defmodule Axonn.Accounts.OrganizationCreationTest do
 
   describe "the bound on how many one account may create (FR-049)" do
     @tag timeout: 180_000
+    @tag subject: "Axonn.Accounts.OrganizationCreation/account-refused-past-bound-nothing"
     test "the account is refused past the bound, and nothing is created by the refusal" do
       {user, _password} = Generators.Accounts.user()
       bound = OrganizationCreation.organizations_per_account()
@@ -483,6 +495,7 @@ defmodule Axonn.Accounts.OrganizationCreationTest do
              """
     end
 
+    @tag subject: "Axonn.Accounts.OrganizationCreation/account-bound-still-re-submit"
     test "an account at the bound can still re-submit a name it already owns" do
       {user, _password} = Generators.Accounts.user()
       bound = OrganizationCreation.organizations_per_account()
@@ -502,6 +515,7 @@ defmodule Axonn.Accounts.OrganizationCreationTest do
       assert tenant.name == List.last(names)
     end
 
+    @tag subject: "Axonn.Accounts.OrganizationCreation/account-bound-still-reclaim-name"
     test "an account at the bound can still reclaim a name its own failure stranded" do
       {user, _password} = Generators.Accounts.user()
       bound = OrganizationCreation.organizations_per_account()
@@ -527,6 +541,7 @@ defmodule Axonn.Accounts.OrganizationCreationTest do
       refute is_nil(stored_membership(user.id, tenant.id))
     end
 
+    @tag subject: "Axonn.Accounts.OrganizationCreation/wreckage-occupy-slot"
     test "wreckage does not occupy a slot" do
       {user, _password} = Generators.Accounts.user()
       bound = OrganizationCreation.organizations_per_account()
@@ -544,6 +559,7 @@ defmodule Axonn.Accounts.OrganizationCreationTest do
              """
     end
 
+    @tag subject: "Axonn.Accounts.OrganizationCreation/bound-holds-provisioning-action-itself"
     test "the bound holds on the provisioning action itself, not only on this module" do
       {user, _password} = Generators.Accounts.user()
       bound = OrganizationCreation.organizations_per_account()
@@ -599,6 +615,7 @@ defmodule Axonn.Accounts.OrganizationCreationTest do
       assert tenant_schema_count() == schemas_before, "a refused provision created a schema"
     end
 
+    @tag subject: "Axonn.Accounts.OrganizationCreation/operator-provision-charged-anybody-allowance"
     test "an operator provision is not charged to anybody's allowance" do
       # `created_by_id` is `nil` for every operator path. There is no account to
       # bound, and a bound that refused operator provisioning would be a
@@ -609,6 +626,7 @@ defmodule Axonn.Accounts.OrganizationCreationTest do
       end
     end
 
+    @tag subject: "Axonn.Accounts.OrganizationCreation/being-invited-organizations-consume-bound"
     test "being invited into organizations does not consume the bound" do
       {founder, _password} = Generators.Accounts.user()
       {guest, _password} = Generators.Accounts.user()
@@ -636,6 +654,7 @@ defmodule Axonn.Accounts.OrganizationCreationTest do
   # ---------------------------------------------------------------------------
 
   describe "wreckage left by a creation that died partway (FR-052)" do
+    @tag subject: "Axonn.Accounts.OrganizationCreation/name-comes-free-account-stranded"
     test "the name comes free, for the account that stranded it" do
       {user, _password} = Generators.Accounts.user()
       name = unique_name("stranded")
@@ -657,6 +676,7 @@ defmodule Axonn.Accounts.OrganizationCreationTest do
       assert organization_count(name) == 1
     end
 
+    @tag subject: "Axonn.Accounts.OrganizationCreation/name-comes-free-anybody-stranger"
     test "the name comes free for anybody, but a stranger does not destroy it to get there" do
       {creator, _password} = Generators.Accounts.user()
       {somebody_else, _password} = Generators.Accounts.user()
@@ -696,6 +716,7 @@ defmodule Axonn.Accounts.OrganizationCreationTest do
       assert organization_count(name) == 1
     end
 
+    @tag subject: "Axonn.Accounts.OrganizationCreation/live-provision-mistaken-wreckage"
     test "a live provision is not mistaken for wreckage" do
       {user, _password} = Generators.Accounts.user()
       {stranger, _password} = Generators.Accounts.user()
@@ -716,6 +737,7 @@ defmodule Axonn.Accounts.OrganizationCreationTest do
     end
 
     @tag criterion: "tenancy/FR-001/S1"
+    @tag subject: "Axonn.Accounts.OrganizationCreation/provisioning-row-nobody-provisioning-wreckage"
     test "a provisioning row nobody is provisioning is wreckage, and it is only a row" do
       {user, _password} = Generators.Accounts.user()
       name = unique_name("half-built")
@@ -742,6 +764,7 @@ defmodule Axonn.Accounts.OrganizationCreationTest do
              "the repair path created a tenant schema"
     end
 
+    @tag subject: "Axonn.Accounts.OrganizationCreation/owner-provision-still-running-wreckage"
     test "an owner's own provision that is still running is not wreckage, however long it takes" do
       {user, _password} = Generators.Accounts.user()
       name = unique_name("slow-but-alive")
@@ -781,6 +804,7 @@ defmodule Axonn.Accounts.OrganizationCreationTest do
              "the reconciliation sweep discarded a provision that is still running"
     end
 
+    @tag subject: "Axonn.Accounts.OrganizationCreation/provision-returned-known-dead-immediately"
     test "a provision that returned is known dead immediately, not after a second timeout" do
       {user, _password} = Generators.Accounts.user()
 
@@ -802,6 +826,7 @@ defmodule Axonn.Accounts.OrganizationCreationTest do
       assert Axonn.Tenancy.Stranded.abandoned_provision?(stored_tenant(wreck.id))
     end
 
+    @tag subject: "Axonn.Accounts.OrganizationCreation/half-provisioned-organization-never-activated"
     test "a half-provisioned organization is never activated and served from" do
       {user, _password} = Generators.Accounts.user()
       name = unique_name("never-promoted")
@@ -825,6 +850,7 @@ defmodule Axonn.Accounts.OrganizationCreationTest do
              """
     end
 
+    @tag subject: "Axonn.Accounts.OrganizationCreation/reconciliation-see-wreckage-other-half"
     test "reconciliation can see the wreckage, which is the other half of FR-052" do
       {user, _password} = Generators.Accounts.user()
       name = unique_name("visible-wreck")
@@ -842,6 +868,7 @@ defmodule Axonn.Accounts.OrganizationCreationTest do
     end
 
     @tag criterion: "tenancy/FR-002/S1"
+    @tag subject: "Axonn.Accounts.OrganizationCreation/reconciliation-names-condition-tests-proxy"
     test "reconciliation names the condition it tests, not a proxy for it" do
       {user, _password} = Generators.Accounts.user()
       wreck = half_provisioned(user, unique_name("visible-half"))
@@ -861,6 +888,7 @@ defmodule Axonn.Accounts.OrganizationCreationTest do
              """
     end
 
+    @tag subject: "Axonn.Accounts.OrganizationCreation/reconciliation-reads-row-ones-scope"
     test "reconciliation reads every row, not the ones a scope may see" do
       {user, _password} = Generators.Accounts.user()
       wreck = strand(user, unique_name("no-actor"))
@@ -874,6 +902,7 @@ defmodule Axonn.Accounts.OrganizationCreationTest do
              "reconciliation called the way a worker calls it could not see the wreckage"
     end
 
+    @tag subject: "Axonn.Accounts.OrganizationCreation/sweep-runs-timer-one-reports"
     test "the sweep that runs on a timer is the one that reports it" do
       {user, _password} = Generators.Accounts.user()
       wreck = strand(user, unique_name("swept"))
@@ -925,6 +954,7 @@ defmodule Axonn.Accounts.OrganizationCreationTest do
   # ---------------------------------------------------------------------------
 
   describe "discarding a stranded organization (FR-055)" do
+    @tag subject: "Axonn.Accounts.OrganizationCreation/refuses-tenant-still-inside-grace"
     test "refuses a tenant that is still inside the grace window" do
       {user, _password} = Generators.Accounts.user()
       {:ok, in_flight} = fabricate_provisioning(user, unique_name("too-soon"), age_seconds: 0)
@@ -936,6 +966,7 @@ defmodule Axonn.Accounts.OrganizationCreationTest do
              "a provision that had only just started was destroyed"
     end
 
+    @tag subject: "Axonn.Accounts.OrganizationCreation/refuses-tenant-provisioning"
     test "refuses a tenant that is not provisioning" do
       {user, _password} = Generators.Accounts.user()
       assert {:ok, %{tenant: live}} = OrganizationCreation.create(user, unique_name("alive"))
@@ -949,6 +980,7 @@ defmodule Axonn.Accounts.OrganizationCreationTest do
       assert stored_tenant(live.id).state == :active
     end
 
+    @tag subject: "Axonn.Accounts.OrganizationCreation/refuses-stranded-tenant-somebody-member"
     test "refuses a stranded tenant that somebody is a member of" do
       {user, _password} = Generators.Accounts.user()
       name = unique_name("occupied-wreck")
@@ -962,6 +994,7 @@ defmodule Axonn.Accounts.OrganizationCreationTest do
       refute is_nil(stored_tenant(stranded.id))
     end
 
+    @tag subject: "Axonn.Accounts.OrganizationCreation/refuses-nobody-attribute-destruction"
     test "refuses when there is nobody to attribute the destruction to" do
       {user, _password} = Generators.Accounts.user()
       stranded = strand(user, unique_name("anonymous-discard"))
@@ -973,6 +1006,7 @@ defmodule Axonn.Accounts.OrganizationCreationTest do
       refute is_nil(stored_tenant(stranded.id))
     end
 
+    @tag subject: "Axonn.Accounts.OrganizationCreation/records-caused-go-through"
     test "records who caused it when it does go through" do
       {user, _password} = Generators.Accounts.user()
       {stranger, _password} = Generators.Accounts.user()
@@ -1011,6 +1045,7 @@ defmodule Axonn.Accounts.OrganizationCreationTest do
   # ---------------------------------------------------------------------------
 
   describe "the bound on a name (FR-054)" do
+    @tag subject: "Axonn.Accounts.OrganizationCreation/name-past-length-bound-refused"
     test "a name past the length bound is refused and stores nothing" do
       {user, _password} = Generators.Accounts.user()
       before = organization_count()
@@ -1024,6 +1059,7 @@ defmodule Axonn.Accounts.OrganizationCreationTest do
       assert organization_count() == before
     end
 
+    @tag subject: "Axonn.Accounts.OrganizationCreation/bound-where-says-both-sides"
     test "the bound is where it says it is, on both sides" do
       {user, _password} = Generators.Accounts.user()
       max = OrganizationCreation.name_max_length()
@@ -1036,6 +1072,7 @@ defmodule Axonn.Accounts.OrganizationCreationTest do
       assert OrganizationCreation.refusal(error) == :name_too_long
     end
 
+    @tag subject: "Axonn.Accounts.OrganizationCreation/control-formatting-characters-refused-passed"
     test "control and formatting characters are refused, not passed to PostgreSQL" do
       {user, _password} = Generators.Accounts.user()
       before = organization_count()
@@ -1065,6 +1102,7 @@ defmodule Axonn.Accounts.OrganizationCreationTest do
       assert organization_count() == before
     end
 
+    @tag subject: "Axonn.Accounts.OrganizationCreation/name-whitespace-name"
     test "a name that is only whitespace is not a name" do
       {user, _password} = Generators.Accounts.user()
 
@@ -1076,6 +1114,7 @@ defmodule Axonn.Accounts.OrganizationCreationTest do
       end
     end
 
+    @tag subject: "Axonn.Accounts.OrganizationCreation/unicode-line-separator-refused-cc"
     test "a Unicode line separator is refused, which Cc and Cf do not cover" do
       {user, _password} = Generators.Accounts.user()
 
@@ -1087,6 +1126,7 @@ defmodule Axonn.Accounts.OrganizationCreationTest do
       end
     end
 
+    @tag subject: "Axonn.Accounts.OrganizationCreation/name-valid-utf-8-refusal"
     test "a name that is not valid UTF-8 is a refusal rather than a crash" do
       {user, _password} = Generators.Accounts.user()
 
@@ -1100,6 +1140,7 @@ defmodule Axonn.Accounts.OrganizationCreationTest do
       assert OrganizationCreation.refusal(error) == :name_invalid_characters
     end
 
+    @tag subject: "Axonn.Accounts.OrganizationCreation/name-validated-name-gets-stored"
     test "the name that was validated is the name that gets stored" do
       {user, _password} = Generators.Accounts.user()
       trimmed = unique_name("padded")
@@ -1116,6 +1157,7 @@ defmodule Axonn.Accounts.OrganizationCreationTest do
              "the row stored #{inspect(stored.name)}, which is not the name the rule accepted"
     end
 
+    @tag subject: "Axonn.Accounts.OrganizationCreation/padded-name-trimmed-form-one"
     test "a padded name and its trimmed form are one organization, not two" do
       {founder, _password} = Generators.Accounts.user()
       trimmed = unique_name("spoofable")
@@ -1140,6 +1182,7 @@ defmodule Axonn.Accounts.OrganizationCreationTest do
       assert first.name == trimmed
     end
 
+    @tag subject: "Axonn.Accounts.OrganizationCreation/rule-holds-path-stores-name"
     test "the rule holds on every path that stores a name, not only this one" do
       {user, _password} = Generators.Accounts.user()
 
@@ -1184,6 +1227,7 @@ defmodule Axonn.Accounts.OrganizationCreationTest do
       :ok
     end
 
+    @tag subject: "Axonn.Accounts.OrganizationCreation/founding-emits-created-once-re"
     test "a founding emits :created once, and a re-submission does not emit it again" do
       {user, _password} = Generators.Accounts.user()
       name = unique_name("counted")
@@ -1208,6 +1252,7 @@ defmodule Axonn.Accounts.OrganizationCreationTest do
                       "a re-submission that founded nothing emitted a creation event"
     end
 
+    @tag subject: "Axonn.Accounts.OrganizationCreation/refusal-emits-refused-reason"
     test "a refusal emits :refused with its reason" do
       {user, _password} = Generators.Accounts.user()
 
@@ -1219,6 +1264,7 @@ defmodule Axonn.Accounts.OrganizationCreationTest do
       assert user_id == user.id
     end
 
+    @tag subject: "Axonn.Accounts.OrganizationCreation/infrastructure-failure-emits-failed-refusal"
     test "an infrastructure failure emits :failed, and is not a refusal" do
       # ⚠️ An account that does not exist. The grant's `user_id` is a real
       # foreign key, so this fails inside `adopt/3`, past every refusal, and
@@ -1277,8 +1323,8 @@ defmodule Axonn.Accounts.OrganizationCreationTest do
 
              `FR-048`: a refused creation must be distinguishable from one that
              failed. `refusal/1` answering `nil` is how a caller tells them
-             apart, and `AxonnWeb.OrganizationController` turns that `nil` into
-             a 500 rather than a 4xx about the person's own input.
+             apart: a caller turns that `nil` into a server error rather than an
+             answer about the person's own input.
              """
 
       refute_received {:telemetry, [:axonn, :accounts, :organization, :refused], %{}}

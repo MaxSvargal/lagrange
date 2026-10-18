@@ -45,6 +45,7 @@ defmodule Axonn.Assets.StorageKeyIsDerivedAndConfinedTest do
 
   describe "a derived key" do
     @tag criterion: "assets/store-project-assets/S2"
+    @tag subject: "Axonn.Storage.Objects/under-tenant-prefix-prefix-module"
     test "is under its tenant's prefix, and the prefix is the module's own" do
       assert {:ok, key} = Objects.key(%{tenant_id: @tenant, id: @asset})
       assert {:ok, prefix} = Objects.tenant_prefix(@tenant)
@@ -56,6 +57,7 @@ defmodule Axonn.Assets.StorageKeyIsDerivedAndConfinedTest do
     end
 
     @tag criterion: "assets/store-project-assets/S2"
+    @tag subject: "Axonn.Storage.Objects/separates-two-id-spaces-literal"
     test "separates the two id spaces with a literal, so they cannot collide" do
       # Same UUID used as both. Without the interposed `assets/` segment the
       # key would be `<id>/<id>` and a workspace-shaped key would be
@@ -65,6 +67,7 @@ defmodule Axonn.Assets.StorageKeyIsDerivedAndConfinedTest do
     end
 
     @tag criterion: "assets/store-project-assets/S2"
+    @tag subject: "Axonn.Storage.Objects/decided-asset-identity-anything-beside"
     test "is decided by the asset's own identity, not by anything beside it" do
       # Extra keys on the map are ignored rather than consulted. A caller
       # cannot smuggle a key in as an additional field.
@@ -101,12 +104,14 @@ defmodule Axonn.Assets.StorageKeyIsDerivedAndConfinedTest do
       @value value
 
       @tag criterion: "assets/store-project-assets/S2"
+      @tag subject: "Axonn.Storage.Objects/refused-tenant-carries/#{label}"
       test "is refused when the tenant carries #{label}" do
         assert {:error, {:unsafe_object_segment, :tenant_id}} =
                  Objects.key(%{tenant_id: @value, id: unquote(@asset)})
       end
 
       @tag criterion: "assets/store-project-assets/S2"
+      @tag subject: "Axonn.Storage.Objects/refused-asset-carries/#{label}"
       test "is refused when the asset carries #{label}" do
         assert {:error, {:unsafe_object_segment, :asset_id}} =
                  Objects.key(%{tenant_id: unquote(@tenant), id: @value})
@@ -114,6 +119,7 @@ defmodule Axonn.Assets.StorageKeyIsDerivedAndConfinedTest do
     end
 
     @tag criterion: "assets/store-project-assets/S2"
+    @tag subject: "Axonn.Storage.Objects/refused-string"
     test "is refused when it is not a string at all" do
       assert {:error, {:unsafe_object_segment, :tenant_id}} =
                Objects.key(%{tenant_id: nil, id: @asset})
@@ -125,6 +131,7 @@ defmodule Axonn.Assets.StorageKeyIsDerivedAndConfinedTest do
 
   describe "the refusal" do
     @tag criterion: "assets/store-project-assets/S2"
+    @tag subject: "Axonn.Storage.Objects/names-field-carries-part-value"
     test "names the field and carries no part of the value" do
       # A value distinctive enough that its appearance anywhere in the term is
       # unambiguous, and shaped like what an attacker would actually send.
@@ -143,6 +150,7 @@ defmodule Axonn.Assets.StorageKeyIsDerivedAndConfinedTest do
 
   describe "an incomplete identity" do
     @tag criterion: "assets/store-project-assets/S2"
+    @tag subject: "Axonn.Storage.Objects/names-missing-rather-deriving-partial"
     test "names what is missing rather than deriving a partial key" do
       assert {:error, {:identity_incomplete, [:id]}} = Objects.key(%{tenant_id: @tenant})
       assert {:error, {:identity_incomplete, [:tenant_id]}} = Objects.key(%{id: @asset})

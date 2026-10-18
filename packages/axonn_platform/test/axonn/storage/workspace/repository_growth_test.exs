@@ -68,6 +68,7 @@ defmodule Axonn.Storage.Workspace.RepositoryGrowthTest do
   end
 
   describe "🔒 8.4 -- what one checkpoint costs on disk" do
+    @tag subject: "Axonn.Storage.Workspace.Session/bounded-constant-function-history-behind"
     test "is a bounded constant, not a function of the history behind it", %{root: root} do
       early = window(root, 1..@window)
       checkpoint(root, 1..@gap)
@@ -102,6 +103,7 @@ defmodule Axonn.Storage.Workspace.RepositoryGrowthTest do
   end
 
   describe "🔒 8.4 -- the packing a long history depends on" do
+    @tag subject: "Axonn.Storage.Workspace.Session/disabled-platform-runs-git-under"
     test "is not disabled in the environment the platform runs git under", %{root: root} do
       File.write!(Path.join(root, @path), "defmodule App do\nend\n")
       {:ok, _sha} = Session.checkpoint(root, @agent)

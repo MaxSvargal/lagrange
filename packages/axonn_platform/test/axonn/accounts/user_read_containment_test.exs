@@ -27,7 +27,7 @@ defmodule Axonn.Accounts.UserReadContainmentTest do
 
   alias Axonn.Accounts
   alias Axonn.Accounts.User
-  alias Axonn.TestSupport.Generators
+  alias Axonn.Platform.TestSupport.Generators
 
   setup do
     tenant_id = Ash.UUID.generate()
@@ -43,12 +43,14 @@ defmodule Axonn.Accounts.UserReadContainmentTest do
 
   describe "the default read admits an account to itself alone" do
     @tag scenario: "accounts/FR-005/S2"
+    @tag subject: "Axonn.Accounts.User/fellow-member-gain-account-store"
     test "a fellow member does not gain the account store", ctx do
       assert {:ok, [%{id: id}]} = Ash.read(User, actor: ctx.alice)
       assert id == ctx.alice.id
     end
 
     @tag scenario: "accounts/FR-005/S2"
+    @tag subject: "Axonn.Accounts.User/actorless-read-still-reads-nothing"
     test "an actorless read still reads nothing", _ctx do
       # Refused rather than filtered to nothing: with no actor there is no
       # `^actor(:id)` to compare, and Ash forbids the read outright. MEASURED
@@ -59,6 +61,7 @@ defmodule Axonn.Accounts.UserReadContainmentTest do
 
   describe "get_by_email admits exactly whom it admitted before" do
     @tag scenario: "accounts/FR-005/S2"
+    @tag subject: "Axonn.Accounts.User/fellow-member-still-look-account"
     test "a fellow member still cannot look an account up by address", ctx do
       # MEASURED before this change and again after it: `NotFound`. The email
       # a member may now learn is one they get from the roster read, which is
@@ -68,12 +71,14 @@ defmodule Axonn.Accounts.UserReadContainmentTest do
                Accounts.get_user_by_email(ctx.bob.email, actor: ctx.alice)
     end
 
+    @tag subject: "Axonn.Accounts.User/account-itself-still-looks-itself"
     test "the account itself still looks itself up", ctx do
       assert {:ok, %{id: id}} = Accounts.get_user_by_email(ctx.bob.email, actor: ctx.bob)
       assert id == ctx.bob.id
     end
 
     @tag scenario: "accounts/FR-005/S2"
+    @tag subject: "Axonn.Accounts.User/actorless-lookup-still-finds-nothing"
     test "an actorless lookup still finds nothing", ctx do
       # Forbidden rather than `NotFound`, for the reason the default read is:
       # with no actor the policy has nothing to compare and refuses before any
@@ -86,6 +91,7 @@ defmodule Axonn.Accounts.UserReadContainmentTest do
 
   describe "get_by_subject admits exactly whom it admitted before" do
     @tag scenario: "accounts/FR-005/S2"
+    @tag subject: "Axonn.Accounts.User/fellow-member-resolve-another-account"
     test "a fellow member cannot resolve another account's subject", ctx do
       # `get?(true)` over a filter check, so the answer is absence rather than
       # refusal: Alice is admitted to the action and the filter leaves no row.
@@ -93,6 +99,7 @@ defmodule Axonn.Accounts.UserReadContainmentTest do
       assert {:ok, nil} = get_by_subject(ctx.bob, actor: ctx.alice)
     end
 
+    @tag subject: "Axonn.Accounts.User/authentication-path-still-resolves"
     test "the authentication path still resolves it", ctx do
       # The strategies run this with `ash_authentication?` in the context, which
       # is the first bypass in the resource. If this stops working, sessions
@@ -109,12 +116,14 @@ defmodule Axonn.Accounts.UserReadContainmentTest do
     # route calls it: the bypass is keyed on the `ash_authentication?` context
     # (see `Axonn.Accounts.UserPolicyTest`), so a hand-built read is refused.
     @tag scenario: "accounts/FR-005/S2"
+    @tag subject: "Axonn.Accounts.User/correct-password-still-signs"
     test "the correct password still signs in", ctx do
       assert {:ok, signed_in} = sign_in(ctx.bob.email, ctx.bob_password)
       assert signed_in.id == ctx.bob.id
     end
 
     @tag scenario: "accounts/FR-005/S2"
+    @tag subject: "Axonn.Accounts.User/wrong-password-still-refused"
     test "a wrong password is still refused", ctx do
       # And membership is not a credential: the widened action is a read of
       # this resource, and nothing about holding a grant may substitute for

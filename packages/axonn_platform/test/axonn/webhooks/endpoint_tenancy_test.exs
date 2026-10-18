@@ -6,7 +6,7 @@ defmodule Axonn.Webhooks.EndpointTenancyTest do
   # Sync: sets the destination resolver, which is node-global.
   use Axonn.Platform.DataCase, async: false
 
-  alias Axonn.TestSupport.Generators
+  alias Axonn.Platform.TestSupport.Generators
   alias Axonn.Webhooks.Endpoint
 
   setup do

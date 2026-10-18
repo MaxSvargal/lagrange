@@ -7,7 +7,7 @@ defmodule Axonn.Operators.OperatorConcurrencyTest do
     * callers provisioning the house tenant at once all get one row
       (`tenancy/FR-009`).
   """
-  # keep:real_schemas -- the sweep truncates every public table
+  # Sync: the :real_schemas sweep truncates every public table.
   use Axonn.Platform.DataCase, async: false
 
   # Both oracles race writers at one row, which needs real connections: the

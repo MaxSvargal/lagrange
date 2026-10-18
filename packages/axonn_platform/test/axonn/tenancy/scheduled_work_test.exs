@@ -7,12 +7,13 @@ defmodule Axonn.Tenancy.ScheduledWorkTest do
   # guards: agents-runs requirement: convergence is enqueued one tenant at a time
   use Oban.Testing, repo: Axonn.Platform.TestRepo
 
-  alias Axonn.TestSupport.Generators
-  alias Axonn.TestSupport.NoteWriter
-  alias Axonn.TestSupport.Notes
+  alias Axonn.Platform.TestSupport.Generators
+  alias Axonn.Platform.TestSupport.NoteWriter
+  alias Axonn.Platform.TestSupport.Notes
   alias Axonn.Tenancy.Workers.AllTenantsWorker
 
   describe "fan-out shape (FR-023)" do
+    @tag subject: "Axonn.Tenancy.Workers.AllTenantsWorker/enqueues-exactly-one-job-per"
     test "enqueues exactly one job per active tenant" do
       {a, _} = Generators.Tenancy.tenant_with_scope()
       {b, _} = Generators.Tenancy.tenant_with_scope()
@@ -36,6 +37,7 @@ defmodule Axonn.Tenancy.ScheduledWorkTest do
              end)
     end
 
+    @tag subject: "Axonn.Tenancy.Workers.AllTenantsWorker/suspended-tenant-receives-scheduled-job"
     test "a suspended tenant receives no scheduled job" do
       admin = Generators.Accounts.platform_admin()
       {active, _} = Generators.Tenancy.tenant_with_scope()
@@ -55,6 +57,7 @@ defmodule Axonn.Tenancy.ScheduledWorkTest do
       refute suspended.id in tenant_ids
     end
 
+    @tag subject: "Axonn.Tenancy.Workers.AllTenantsWorker/fanned-job-writes-tenant-store"
     test "each fanned-out job writes only into its own tenant's store" do
       {a, scope_a} = Generators.Tenancy.tenant_with_scope()
       {b, scope_b} = Generators.Tenancy.tenant_with_scope()

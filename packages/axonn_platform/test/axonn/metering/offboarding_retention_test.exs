@@ -28,14 +28,14 @@ defmodule Axonn.Metering.OffboardingRetentionTest do
   Every assertion filters by **this** tenant's identifier; an assertion on the
   size of a shared table would be flaky by construction.
   """
-  # keep:needs-lib-seam -- swaps Axonn.Metering.Changes.DeidentifyTenantRecords
+  # Sync: swaps Axonn.Metering.Changes.DeidentifyTenantRecords.
   use Axonn.Platform.DataCase, async: false
   import Axonn.Platform.TestSupport.Helpers, only: [tenant_schema_count: 0]
 
   alias Axonn.Metering
   alias Axonn.Metering.Changes.DeidentifyTenantRecords
   alias Axonn.Tenancy
-  alias Axonn.TestSupport.Generators
+  alias Axonn.Platform.TestSupport.Generators
 
   @period_start ~U[2026-05-01 00:00:00.000000Z]
   @period_end ~U[2026-06-01 00:00:00.000000Z]
@@ -55,6 +55,7 @@ defmodule Axonn.Metering.OffboardingRetentionTest do
   end
 
   describe "🔒 the financial substance survives (FR-029, SC-017)" do
+    @tag subject: "Axonn.Metering.Changes.DeidentifyTenantRecords/period-totals-remain-readable-after"
     test "period totals remain readable after the tenant is gone", ctx do
       consumption_record(ctx, amount: "1.50", quantity: 1000)
       consumption_record(ctx, amount: "2.25", quantity: 2000)
@@ -77,6 +78,7 @@ defmodule Axonn.Metering.OffboardingRetentionTest do
                "#{length(retained)} retained record(s)."
     end
 
+    @tag subject: "Axonn.Metering.Changes.DeidentifyTenantRecords/period-record-falls-survives-just"
     test "the period a record falls in survives, not just its amount", ctx do
       consumption_record(ctx, amount: "5.00", quantity: 10)
 
@@ -95,6 +97,7 @@ defmodule Axonn.Metering.OffboardingRetentionTest do
   end
 
   describe "🔒 the identification does not survive (FR-029a, FR-029b, SC-017)" do
+    @tag subject: "Axonn.Metering.Changes.DeidentifyTenantRecords/retained-metering-record-anywhere-carries"
     test "no retained metering record anywhere carries the tenant's identifier", ctx do
       # Every resource that carries a `tenant_ref`, populated before
       # offboarding so this cannot pass on emptiness.
@@ -111,6 +114,7 @@ defmodule Axonn.Metering.OffboardingRetentionTest do
                "#{ctx.ref} and found it in: #{inspect(found)}"
     end
 
+    @tag subject: "Axonn.Metering.Changes.DeidentifyTenantRecords/de-identification-queryable-fact-inference"
     test "de-identification is a queryable fact, not an inference", ctx do
       consumption_record(ctx, amount: "1.00", quantity: 100)
 
@@ -125,6 +129,7 @@ defmodule Axonn.Metering.OffboardingRetentionTest do
                "moment the surrogate format changed."
     end
 
+    @tag subject: "Axonn.Metering.Changes.DeidentifyTenantRecords/replacement-non-identifying-still-correlatable"
     test "the replacement is non-identifying but still correlatable (FR-029a)", ctx do
       # Two records for the SAME tenant. FR-029a's whole point is that retained
       # records "stay internally correlatable without identifying the tenant" --
@@ -151,6 +156,7 @@ defmodule Axonn.Metering.OffboardingRetentionTest do
                "record would collapse into one indistinguishable heap."
     end
 
+    @tag subject: "Axonn.Metering.Changes.DeidentifyTenantRecords/surrogate-stable-across-separate-derivations"
     test "the surrogate is STABLE across separate derivations (FR-029a)", ctx do
       # ⚠️ `deidentify/1` derives the surrogate once per call and reuses it, so
       # same-call agreement proves nothing about the derivation.
@@ -174,6 +180,7 @@ defmodule Axonn.Metering.OffboardingRetentionTest do
                "surrogate, or 'correlatable' would mean every tenant is one account"
     end
 
+    @tag subject: "Axonn.Metering.Changes.DeidentifyTenantRecords/surrogate-depends-key-just-tenant"
     test "the surrogate depends on the KEY, not just the tenant id (FR-029a)", ctx do
       # An unkeyed digest is stable and opaque-looking, but invertible by
       # lookup: anyone holding the tenant table hashes every id. The key makes
@@ -203,6 +210,7 @@ defmodule Axonn.Metering.OffboardingRetentionTest do
                "the tenant to the one party that matters."
     end
 
+    @tag subject: "Axonn.Metering.Changes.DeidentifyTenantRecords/surrogate-leak-tenant-id-derived"
     test "the surrogate does not leak the tenant id it was derived from", ctx do
       surrogate = DeidentifyTenantRecords.surrogate_for(ctx.ref)
 
@@ -215,6 +223,7 @@ defmodule Axonn.Metering.OffboardingRetentionTest do
                "re-encoding, not a de-identification"
     end
 
+    @tag subject: "Axonn.Metering.Changes.DeidentifyTenantRecords/another-tenant-records-untouched-tenant"
     test "another tenant's records are untouched by this tenant's offboarding", ctx do
       other_admin = ctx.admin
       {other_tenant, _} = Generators.Tenancy.tenant_with_scope()
@@ -236,6 +245,7 @@ defmodule Axonn.Metering.OffboardingRetentionTest do
   end
 
   describe "🔒 ordering within finalize_offboarding (T098)" do
+    @tag subject: "Axonn.Metering.Changes.DeidentifyTenantRecords/failed-de-identification-leaves-tenant"
     test "a failed de-identification leaves the tenant reconcilable, schema intact", ctx do
       # Asserts the property, not the declaration order: the action is
       # transactional, so a failed de-identification leaves the tenant row (and

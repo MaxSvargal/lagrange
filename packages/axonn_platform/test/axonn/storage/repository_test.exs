@@ -19,7 +19,7 @@ defmodule Axonn.Storage.RepositoryTest do
   word: the generic pointer reads *"install git from ..."*, and
   `/usr/bin/install` exists on most hosts.
   """
-  # keep:system-env -- the OS environment is one per node
+  # Sync: the OS environment is one per node.
   use ExUnit.Case, async: false
   # guards: sandbox requirement: a workspace is a history from the moment it exists
 
@@ -28,20 +28,24 @@ defmodule Axonn.Storage.RepositoryTest do
   alias Axonn.Storage.Repository
 
   describe "available?/0" do
+    @tag subject: "Axonn.Storage.Repository/answers-yes-host-git-host"
     test "answers yes on a host that has git, which this host does" do
       assert Repository.available?()
     end
 
+    @tag subject: "Axonn.Storage.Repository/answers-git-resolved"
     test "answers no when git cannot be resolved" do
       refute without_path(fn -> Repository.available?() end)
     end
   end
 
   describe "check_available/0" do
+    @tag subject: "Axonn.Storage.Repository/passes-git-runnable"
     test "passes when git is runnable here" do
       assert :ok = Repository.check_available()
     end
 
+    @tag subject: "Axonn.Storage.Repository/refuses-remedy-git-resolved"
     test "refuses with a remedy when git cannot be resolved" do
       assert {:error, {:git_unavailable, remedy}} =
                without_path(fn -> Repository.check_available() end)
@@ -50,6 +54,7 @@ defmodule Axonn.Storage.RepositoryTest do
       assert remedy != ""
     end
 
+    @tag subject: "Axonn.Storage.Repository/remedy-command-run-sentence-about"
     test "the remedy is a command to run, not a sentence about git" do
       {:error, {:git_unavailable, remedy}} =
         without_path(fn -> Repository.check_available() end)
@@ -78,6 +83,7 @@ defmodule Axonn.Storage.RepositoryTest do
   end
 
   describe "outside the configured storage root" do
+    @tag subject: "Axonn.Storage.Repository/refuses-directory-under-create-one"
     test "refuses a directory that is not under it, and does not create one there" do
       outside =
         Path.join(System.tmp_dir!(), "axonn-outside-#{System.unique_integer([:positive])}")
@@ -95,6 +101,7 @@ defmodule Axonn.Storage.RepositoryTest do
   describe "with a hostile global git configuration on the host" do
     setup :hostile_global_config
 
+    @tag subject: "Axonn.Storage.Repository/initializes-platform-branch-host"
     test "initializes on the platform's branch, not the host's", %{root: root} do
       assert {:ok, ^root} = Repository.ensure(root)
 
@@ -102,6 +109,7 @@ defmodule Axonn.Storage.RepositoryTest do
              "init.defaultBranch from the host's config reached the workspace"
     end
 
+    @tag subject: "Axonn.Storage.Repository/commits-without-running-host-hooks"
     test "commits without running the host's hooks or its identity", %{
       root: root,
       marker: marker

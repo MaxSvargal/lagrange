@@ -12,6 +12,7 @@ defmodule Axonn.Tenancy.ContentDeclaredTest do
 
   @keys [:tenant_id, :owner_ref, :tenant_ref]
 
+  @tag subject: "Axonn.Tenancy.Content/resource-organization-key-declares-tenant"
   test "every resource with an organization key declares tenant_content" do
     undeclared =
       for resource <- resources(),
@@ -25,6 +26,7 @@ defmodule Axonn.Tenancy.ContentDeclaredTest do
              inspect(undeclared)
   end
 
+  @tag subject: "Axonn.Tenancy.Content/removed-table-key-id-index"
   test "every removed table has a (key, id) index" do
     missing =
       for {resource, key, _children} <- Axonn.Tenancy.Purge.steps(),
@@ -36,6 +38,7 @@ defmodule Axonn.Tenancy.ContentDeclaredTest do
              "the table: #{inspect(missing)}"
   end
 
+  @tag subject: "Axonn.Tenancy.Content/declared-resources-ones-removal-reads"
   test "the declared resources are the ones the removal reads" do
     assert Enum.sort(Content.resources()) ==
              Enum.sort(for r <- resources(), {:ok, k} <- [tenant_content_key(r)], do: {r, k})

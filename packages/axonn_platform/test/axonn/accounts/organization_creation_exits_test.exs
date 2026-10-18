@@ -22,16 +22,14 @@ defmodule Axonn.Accounts.OrganizationCreationExitsTest do
   `:refused` telling the person the organization is "still being prepared":
   per `FR-048` a refusal is an answer, and this is a failure.
   """
-  # keep:flip-failed -- test a provision that dies after committing its row (FR-052) reports a
-  # failure an operator can act on, not a refusal telling the person to wait
-  # (Axonn.Accounts.OrganizationCreationExitsTest)
+  # Sync: revokes INSERT on memberships for the shared database role.
   use Axonn.Platform.DataCase, async: false
 
   require Ash.Query
 
   alias Axonn.Accounts.OrganizationCreation
   alias Axonn.Accounts.Telemetry
-  alias Axonn.TestSupport.Generators
+  alias Axonn.Platform.TestSupport.Generators
   alias Axonn.Tenancy.Tenant
 
   # The declared list, not an inline literal, so a
@@ -39,6 +37,7 @@ defmodule Axonn.Accounts.OrganizationCreationExitsTest do
   @terminal Telemetry.events()
 
   describe "a provision that dies after committing its row (FR-052)" do
+    @tag subject: "Axonn.Accounts.OrganizationCreation/reports-failure-operator-act-refusal"
     test "reports a failure an operator can act on, not a refusal telling the person to wait" do
       {user, _password} = Generators.Accounts.user()
       name = unique_name("dies-after-commit")
@@ -96,51 +95,52 @@ defmodule Axonn.Accounts.OrganizationCreationExitsTest do
 
              `FR-048`: a refused creation must be distinguishable from one that
              failed, and `refusal/1` answering `nil` is how a caller tells them
-             apart -- `AxonnWeb.OrganizationController` turns that `nil` into a
-             500 rather than a 4xx about the person's own input.
+             apart: a caller turns that `nil` into a server error rather than an
+             answer about the person's own input.
              """
     end
   end
 
   describe "exactly one terminal event, on every outcome (FR-048)" do
-    test "founding emits one :created and nothing else" do
-      {user, _password} = Generators.Accounts.user()
-      watch(@terminal)
+    for {outcome, event} <- [
+          founded: :created,
+          resubmitted: :existing,
+          blank_name: :refused,
+          unauthenticated: :refused
+        ] do
+      @tag subject:
+             "Axonn.Accounts.OrganizationCreation/each-outcome-emits-one-terminal-event/#{outcome}"
+      test "#{outcome} emits one #{inspect(event)} and nothing else" do
+        attempt = attempt(unquote(outcome))
+        watch(@terminal)
 
-      assert {:ok, %{founded?: true}} = OrganizationCreation.create(user, unique_name("founded"))
+        attempt.()
 
-      assert [[:axonn, :accounts, :organization, :created]] == drained_events()
-    end
-
-    test "re-submitting emits one :existing and nothing else" do
-      {user, _password} = Generators.Accounts.user()
-      name = unique_name("resubmitted")
-      assert {:ok, _created} = OrganizationCreation.create(user, name)
-
-      watch(@terminal)
-
-      assert {:ok, %{founded?: false}} = OrganizationCreation.create(user, name)
-
-      assert [[:axonn, :accounts, :organization, :existing]] == drained_events()
-    end
-
-    test "a refusal emits one :refused and nothing else" do
-      {user, _password} = Generators.Accounts.user()
-      watch(@terminal)
-
-      assert {:error, _error} = OrganizationCreation.create(user, "   ")
-
-      assert [[:axonn, :accounts, :organization, :refused]] == drained_events()
-    end
-
-    test "an unauthenticated caller emits one :refused and nothing else" do
-      watch(@terminal)
-
-      assert {:error, _error} = OrganizationCreation.create(nil, "anything")
-
-      assert [[:axonn, :accounts, :organization, :refused]] == drained_events()
+        assert [[:axonn, :accounts, :organization, unquote(event)]] == drained_events()
+      end
     end
   end
+
+  defp attempt(:founded) do
+    {user, _password} = Generators.Accounts.user()
+    name = unique_name("founded")
+    fn -> assert {:ok, %{founded?: true}} = OrganizationCreation.create(user, name) end
+  end
+
+  defp attempt(:resubmitted) do
+    {user, _password} = Generators.Accounts.user()
+    name = unique_name("resubmitted")
+    assert {:ok, _created} = OrganizationCreation.create(user, name)
+    fn -> assert {:ok, %{founded?: false}} = OrganizationCreation.create(user, name) end
+  end
+
+  defp attempt(:blank_name) do
+    {user, _password} = Generators.Accounts.user()
+    fn -> assert {:error, _error} = OrganizationCreation.create(user, "   ") end
+  end
+
+  defp attempt(:unauthenticated),
+    do: fn -> assert {:error, _error} = OrganizationCreation.create(nil, "anything") end
 
   # ---------------------------------------------------------------------------
 

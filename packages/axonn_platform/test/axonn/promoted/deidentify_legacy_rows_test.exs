@@ -10,7 +10,7 @@ defmodule Axonn.Promoted.OffboardingCompletesAndStopsBilling.DeidentifyLegacyRow
   alias Axonn.Metering
   alias Axonn.Metering.ConsumptionRecord
   alias Axonn.Tenancy
-  alias Axonn.TestSupport.Generators
+  alias Axonn.Platform.TestSupport.Generators
 
   defp attrs(tenant, unit) do
     %{

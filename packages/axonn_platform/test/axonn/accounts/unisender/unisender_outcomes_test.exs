@@ -15,7 +15,7 @@ defmodule Axonn.Accounts.Unisender.UnisenderOutcomesTest do
   the retry decision is Oban's and `{:cancel, _}` versus `{:error, _}` is where
   it is taken.
   """
-  # keep:needs-lib-seam -- swaps Axonn.Mailer.UnisenderGo.Credential
+  # Sync: swaps Axonn.Mailer.UnisenderGo.Credential.
   use Axonn.Platform.DataCase, async: false
   use Oban.Testing, repo: Axonn.Platform.TestRepo
 
@@ -31,7 +31,7 @@ defmodule Axonn.Accounts.Unisender.UnisenderOutcomesTest do
 
   defp email do
     Swoosh.Email.new()
-    |> Swoosh.Email.from({"Axonn", "noreply@axonn.io"})
+    |> Swoosh.Email.from({"Axonn", "noreply@example.com"})
     |> Swoosh.Email.to("recipient@example.test")
     |> Swoosh.Email.subject("subject")
     |> Swoosh.Email.html_body("<p>body</p>")

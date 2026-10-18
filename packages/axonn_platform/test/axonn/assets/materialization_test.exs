@@ -12,13 +12,13 @@ defmodule Axonn.Assets.MaterializationTest do
   presigned URL in it would fail these without anyone having to remember to
   update them.
   """
-  # keep:needs-lib-seam -- swaps Axonn.Storage.Filesystem, (dynamic:key)
+  # Sync: swaps the node-wide Axonn.Storage.Filesystem setting.
   use Axonn.Platform.DataCase, async: false
 
   alias Axonn.Assets
   alias Axonn.Assets.Materialization
   alias Axonn.Storage.Filesystem
-  alias Axonn.TestSupport.Generators
+  alias Axonn.Platform.TestSupport.Generators
 
   @png <<0x89, "PNG\r\n", 0x1A, "\n", 0, 0, 0, 13, "IHDR">>
   @brief "# Brief\n\nBuild the thing.\n"
@@ -66,6 +66,7 @@ defmodule Axonn.Assets.MaterializationTest do
   end
 
   describe "directory/1" do
+    @tag subject: "Axonn.Storage.Filesystem/run-path-nothing-beside"
     test "is the run's own path and nothing beside it", ctx do
       assert {:ok, run_path} = Filesystem.run_path(ctx.attribution)
       assert {:ok, directory} = Materialization.directory(ctx.attribution)
@@ -76,6 +77,7 @@ defmodule Axonn.Assets.MaterializationTest do
       assert String.starts_with?(directory, Path.join(ctx.root, ctx.tenant.id))
     end
 
+    @tag subject: "Axonn.Storage.Filesystem/create-resolver-asked-run"
     test "does not create it -- a resolver is asked, not run", ctx do
       assert {:ok, directory} = Materialization.directory(ctx.attribution)
       refute File.exists?(directory)
@@ -84,6 +86,7 @@ defmodule Axonn.Assets.MaterializationTest do
     # The refusals are `run_path/1`'s, unchanged. Passed through rather than
     # re-worded, so the field-naming discipline that module documents at length
     # is not re-implemented here to drift from it.
+    @tag subject: "Axonn.Storage.Filesystem/passes-path-refusals-through-name"
     test "passes the path refusals through by name", ctx do
       Application.delete_env(:axonn, Filesystem)
       assert {:error, :storage_root_not_configured} = Materialization.directory(ctx.attribution)
@@ -96,6 +99,7 @@ defmodule Axonn.Assets.MaterializationTest do
   end
 
   describe "materialize/3" do
+    @tag subject: "Axonn.Storage.Filesystem/writes-stored-asset-file-under"
     test "writes each stored asset as a file under the run's own directory", ctx do
       {:ok, image} = store(ctx, "photo.png", @png)
       {:ok, brief} = store(ctx, "brief.md", @brief)
@@ -117,6 +121,7 @@ defmodule Axonn.Assets.MaterializationTest do
     end
 
     # `assets/FR-005/S2`, the half a happy-path test cannot see.
+    @tag subject: "Axonn.Storage.Filesystem/run-holds-credential-url-object"
     test "the run holds no credential and no URL for the object store", ctx do
       {:ok, _} = store(ctx, "photo.png", @png)
       {:ok, _} = store(ctx, "brief.md", @brief)
@@ -141,6 +146,7 @@ defmodule Axonn.Assets.MaterializationTest do
 
     # The uploader's filename is a value a person chose and this is a directory
     # an agent then walks. Derived, never carried across.
+    @tag subject: "Axonn.Storage.Filesystem/names-files-asset-derived-type"
     test "names files from the asset and the derived type, never from the upload", ctx do
       {:ok, asset} = store(ctx, "../../etc/passwd", @png)
 
@@ -152,6 +158,7 @@ defmodule Axonn.Assets.MaterializationTest do
 
     # A reserved row's object may not exist, and an agent
     # handed an empty file where a brief was meant to be cannot tell.
+    @tag subject: "Axonn.Storage.Filesystem/reserved-asset-materialised"
     test "a reserved asset is not materialised", ctx do
       {:ok, stored} = store(ctx, "brief.md", @brief)
 
@@ -170,6 +177,7 @@ defmodule Axonn.Assets.MaterializationTest do
     # Entitlement is the policy read, so this needs no filter of its own -- and
     # that is the assertion: another tenant's asset in the same store is not
     # reachable by naming this run.
+    @tag subject: "Axonn.Storage.Filesystem/project-assets-written"
     test "only the project's own assets are written", ctx do
       {:ok, mine} = store(ctx, "brief.md", @brief)
 
@@ -191,6 +199,7 @@ defmodule Axonn.Assets.MaterializationTest do
     # ⚠️ Halts rather than writing the rest. A run prepared with SOME of its
     # assets produces output that silently reflects a subset, and nothing
     # downstream can tell that from the whole.
+    @tag subject: "Axonn.Storage.Filesystem/reports-fetch-failure-rather-preparing"
     test "reports a fetch failure rather than preparing a partial run", ctx do
       {:ok, _} = store(ctx, "brief.md", @brief)
 
@@ -201,6 +210,7 @@ defmodule Axonn.Assets.MaterializationTest do
                )
     end
 
+    @tag subject: "Axonn.Storage.Filesystem/unconfigured-root-refuses-before-anything"
     test "an unconfigured root refuses before anything is written", ctx do
       {:ok, _} = store(ctx, "brief.md", @brief)
       Application.delete_env(:axonn, Filesystem)

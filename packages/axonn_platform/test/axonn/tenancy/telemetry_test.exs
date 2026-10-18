@@ -4,14 +4,13 @@ defmodule Axonn.Tenancy.TelemetryTest do
   the tenant it acted on, and every scope refusal names its reason (002 T028,
   SC-009, FR-024, Principle VII).
   """
-  # keep:flip-failed -- test lifecycle attribution (SC-009, FR-024) provisioning emits an event
-  # naming the tenant (Axonn.Tenancy.TelemetryTest)
+  # Sync: attaches telemetry handlers that see every process's events.
   use Axonn.Platform.DataCase, async: false
 
   alias Axonn.Scope
   alias Axonn.Tenancy
   alias Axonn.Tenancy.Telemetry
-  alias Axonn.TestSupport.Generators
+  alias Axonn.Platform.TestSupport.Generators
 
   # The declared list, not an inline literal, so a
   # renamed event cannot silently stop being watched here.
@@ -36,6 +35,7 @@ defmodule Axonn.Tenancy.TelemetryTest do
   end
 
   describe "lifecycle attribution (SC-009, FR-024)" do
+    @tag subject: "Axonn.Tenancy/provisioning-emits-event-naming-tenant"
     test "provisioning emits an event naming the tenant", %{admin: admin} do
       {:ok, tenant} =
         Tenancy.provision_tenant("tel-#{System.unique_integer([:positive])}", actor: admin)
@@ -46,6 +46,7 @@ defmodule Axonn.Tenancy.TelemetryTest do
       assert tenant_id == tenant.id
     end
 
+    @tag subject: "Axonn.Tenancy/transition-emits-event"
     test "each transition emits its own event", %{admin: admin} do
       tenant = Ash.Generator.generate(Generators.Tenancy.tenant())
       {:ok, tenant} = Tenancy.activate_tenant(tenant, actor: admin)
@@ -63,6 +64,7 @@ defmodule Axonn.Tenancy.TelemetryTest do
   end
 
   describe "scope attribution (FR-024)" do
+    @tag subject: "Axonn.Tenancy/building-scope-emits-event-naming"
     test "building a scope emits an event naming the tenant" do
       tenant = Generators.Tenancy.active_tenant()
       {:ok, _scope} = Scope.for_tenant(tenant)
@@ -72,6 +74,7 @@ defmodule Axonn.Tenancy.TelemetryTest do
       assert tenant_id == tenant.id
     end
 
+    @tag subject: "Axonn.Tenancy/refusal-emits-distinct-reason"
     test "each refusal emits its distinct reason", %{admin: admin} do
       tenant = Generators.Tenancy.active_tenant()
       {:ok, tenant} = Tenancy.suspend_tenant(tenant, "reason", actor: admin)

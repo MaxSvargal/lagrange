@@ -27,11 +27,12 @@ defmodule Axonn.Storage.RepositoryBuildTest do
 
   @files %{
     "mix.exs" => "defmodule App.MixProject do\nend\n",
-    "lib/app/page.ex" => "defmodule App.Page do\nend\n",
+    "lib/app/report.ex" => "defmodule App.Page do\nend\n",
     "assets/a b/style.css" => "body { color: red }\n"
   }
 
   describe "build/4" do
+    @tag subject: "Axonn.Storage.Repository/leaves-path-outside-git-byte"
     test "leaves every path outside .git byte-identical, and moves the ref" do
       root = workspace()
       before = snapshot(root)
@@ -43,6 +44,7 @@ defmodule Axonn.Storage.RepositoryBuildTest do
       assert git(root, ["status", "--porcelain"]) == ""
     end
 
+    @tag subject: "Axonn.Storage.Repository/commit-writes-holds-exactly-file"
     test "the commit it writes holds exactly the file set it was given" do
       root = workspace()
 
@@ -55,6 +57,7 @@ defmodule Axonn.Storage.RepositoryBuildTest do
       end
     end
 
+    @tag subject: "Axonn.Storage.Repository/second-build-parented-first-branch"
     test "a second build is parented on the first, not on the branch" do
       root = workspace()
       {:ok, first} = Repository.build(root, @files, "Materialize", author())
@@ -72,6 +75,7 @@ defmodule Axonn.Storage.RepositoryBuildTest do
     # length: a generated tree descended from the baseline reads as *the
     # builder's files were deleted*, and the first materialization would delete
     # them. The generated line of history is its own root.
+    @tag subject: "Axonn.Storage.Repository/first-build-root-commit-unrelated"
     test "the first build is a root commit, unrelated to the workspace's branch" do
       root = workspace()
       head = git(root, ["rev-parse", "HEAD"]) |> String.trim()
@@ -85,6 +89,7 @@ defmodule Axonn.Storage.RepositoryBuildTest do
     # staged it, and a materialization that assembled its entries in the real
     # index would commit their half-done change into the generated tree and
     # leave them looking at a clean `git status` they did not create.
+    @tag subject: "Axonn.Storage.Repository/build-touch-workspace-index"
     test "a build does not touch the workspace's own index" do
       root = workspace()
       File.write!(Path.join(root, "in-progress.ex"), "# half done\n")
@@ -97,6 +102,7 @@ defmodule Axonn.Storage.RepositoryBuildTest do
              "a build changed the workspace's own index"
     end
 
+    @tag subject: "Axonn.Storage.Repository/refuses-file-set-nothing"
     test "refuses a file set with nothing in it" do
       root = workspace()
 
@@ -104,6 +110,7 @@ defmodule Axonn.Storage.RepositoryBuildTest do
       assert git(root, ["rev-parse", "--verify", "--quiet", @generated_ref]) == ""
     end
 
+    @tag subject: "Axonn.Storage.Repository/refuses-file-set-naming-path"
     test "refuses a file set naming a path outside the workspace" do
       root = workspace()
       escaping = %{"../../etc/passwd" => "root:x:0:0\n"}

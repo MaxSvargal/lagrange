@@ -7,7 +7,7 @@ defmodule Axonn.Passkeys.Preparations.VerifyPasskeyTest do
   alias Axonn.Accounts.User
   alias Axonn.Passkeys.Challenges
   alias Axonn.Test.SoftAuthenticator
-  alias Axonn.TestSupport.Generators
+  alias Axonn.Platform.TestSupport.Generators
 
   defp with_passkey do
     {user, _password} = Generators.Accounts.confirmed_user()

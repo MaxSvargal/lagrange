@@ -537,8 +537,10 @@ defmodule Ops.PackageTests do
     ~r/^\s*@([a-z_]\w*)\s/m,
     ~r/(?<![:\w]):([a-z_]\w*[?!]?)/,
     ~r/\b([a-z_]\w*[?!]?):(?!:)/,
-    ~r/"([a-z_]\w*)"\s*=>/
+    ~r/"([a-z_]\w*)"\s*=>/,
+    ~r/->>'([a-z_]\w*)'/
   ]
+  @stdlib_names ~w(CaptureLog capture_log CaptureIO capture_io named_captures)
   @word_list ~r/~w[(\[]([^)\]]*)[)\]]/
   @identifier ~r/(:|\.|@|")?\b([A-Za-z_][A-Za-z0-9_]*[?!]?)(:(?!:)|\(|")?/
 
@@ -555,6 +557,7 @@ defmodule Ops.PackageTests do
 
       Enum.flat_map(@declaration, &Regex.scan(&1, text, capture: :all_but_first)) ++ words
     end)
+    |> Kernel.++(@stdlib_names)
     |> List.flatten()
     |> Enum.flat_map(&String.split(&1, "."))
     |> MapSet.new()

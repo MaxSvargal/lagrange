@@ -1,4 +1,4 @@
-defmodule Axonn.TestSupport.Generators.Accounts do
+defmodule Axonn.Platform.TestSupport.Generators.Accounts do
   @moduledoc """
   Accounts fixtures: actors, users and memberships (`testing/FR-005`).
 
@@ -7,7 +7,7 @@ defmodule Axonn.TestSupport.Generators.Accounts do
   """
   use Ash.Generator
 
-  alias Axonn.TestSupport.Generators.Tenancy
+  alias Axonn.Platform.TestSupport.Generators.Tenancy
 
   @doc "An actor permitted to drive tenant lifecycle actions."
   def platform_admin(overrides \\ %{}) do

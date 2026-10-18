@@ -3,22 +3,23 @@ defmodule Axonn.Accounts.InvitationPendingForTenantAcceptedTest do
   Task 1.4, the half that needs a real organization — an accepted invitation is
   no longer outstanding (`accounts/FR-004`).
 
-  `@moduletag :real_schemas` because acceptance is refused unless the
+  `@moduletag :real_schemas` because accepting is refused unless the
   organization exists and is `active`
   (`Axonn.Accounts.Invitation.Validations.Acceptable`), and a
   generated UUID is neither. Its sibling
   `Axonn.Accounts.InvitationPendingForTenantTest` covers everything that does
   not need one, which is nine of the ten assertions.
   """
-  # keep:real_schemas -- the sweep truncates every public table
+  # Sync: the :real_schemas sweep truncates every public table.
   use Axonn.Platform.DataCase, async: false
 
   @moduletag :real_schemas
 
   alias Axonn.Accounts
   alias Axonn.Accounts.Invitation
-  alias Axonn.TestSupport.Generators
+  alias Axonn.Platform.TestSupport.Generators
 
+  @tag subject: "Axonn.Accounts/accepted-invitation-drops-off-organization"
   test "an accepted invitation drops off the organization's outstanding list" do
     tenant = Generators.Tenancy.active_tenant()
     {alice, _} = Generators.Accounts.user()

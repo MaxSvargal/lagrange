@@ -11,6 +11,7 @@ defmodule Axonn.Billing.SeedPlansTest do
 
   defp plans, do: Plan |> Ash.Query.sort(:key) |> Ash.read!(authorize?: false)
 
+  @tag subject: "Axonn.Billing/shipped-file-seeds-second-run"
   test "the shipped file seeds, and a second run adds no row" do
     assert {:ok, keys} = Axonn.Billing.seed_plans()
     assert keys == ["free", "pro", "business", "enterprise"]
@@ -22,6 +23,7 @@ defmodule Axonn.Billing.SeedPlansTest do
   end
 
   @tag :tmp_dir
+  @tag subject: "Axonn.Billing/changed-allowance-updates-plan-place"
   test "a changed allowance updates the plan in place", %{tmp_dir: dir} do
     path = Path.join(dir, "plans.yaml")
 
@@ -43,6 +45,7 @@ defmodule Axonn.Billing.SeedPlansTest do
   end
 
   @tag :tmp_dir
+  @tag subject: "Axonn.Billing/file-without-plans-list-seeds"
   test "a file without a plans list seeds nothing", %{tmp_dir: dir} do
     path = Path.join(dir, "plans.yaml")
     File.write!(path, "tiers: []\n")

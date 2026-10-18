@@ -11,7 +11,7 @@ defmodule Axonn.Promoted.DeliverSignedWebhooks.DeliveryTest do
   require Ash.Query
 
   alias Axonn.Resource.Effects.Testing
-  alias Axonn.TestSupport.Generators
+  alias Axonn.Platform.TestSupport.Generators
 
   @public {93, 184, 215, 14}
   @private {10, 1, 2, 3}

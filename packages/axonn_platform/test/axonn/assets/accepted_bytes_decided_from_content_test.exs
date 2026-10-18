@@ -30,7 +30,7 @@ defmodule Axonn.Assets.AcceptedBytesDecidedFromContentTest do
 
   alias Axonn.Assets
   alias Axonn.Storage.Content
-  alias Axonn.TestSupport.Generators
+  alias Axonn.Platform.TestSupport.Generators
 
   @png <<0x89, "PNG\r\n", 0x1A, "\n", 0, 0, 0, 13, "IHDR", 0, 0, 1, 0>>
   @jpeg <<0xFF, 0xD8, 0xFF, 0xE0, 0, 16, "JFIF", 0>>
@@ -75,6 +75,7 @@ defmodule Axonn.Assets.AcceptedBytesDecidedFromContentTest do
       @key key
       @expected expected
 
+      @tag subject: "Axonn.Assets/stored-bytes/#{label}"
       test "is stored as what the bytes are: #{label}", ctx do
         bytes = fixture(@key)
 
@@ -100,6 +101,7 @@ defmodule Axonn.Assets.AcceptedBytesDecidedFromContentTest do
   end
 
   describe "a file the platform will not accept" do
+    @tag subject: "Axonn.Assets/refused-however-plausibly-named"
     test "is refused however plausibly it is named", ctx do
       for filename <- ["logo.png", "photo.jpeg", "brief.md", "report.pdf", "data"] do
         assert {:error, {:unsupported_content, :unrecognised}} =
@@ -114,6 +116,7 @@ defmodule Axonn.Assets.AcceptedBytesDecidedFromContentTest do
       assert writes(ctx.store) == []
     end
 
+    @tag subject: "Axonn.Assets/svg-refused-name-whatever-file"
     test "an SVG is refused by its own name, whatever the file is called", ctx do
       for filename <- ["logo.svg", "mark.png", "mark.txt", "mark"] do
         assert {:error, {:unsupported_content, :svg}} =
@@ -129,6 +132,7 @@ defmodule Axonn.Assets.AcceptedBytesDecidedFromContentTest do
       assert Assets.list_assets!(scope: ctx.scope) == []
     end
 
+    @tag subject: "Axonn.Assets/empty-file-refused-name-rather"
     test "an empty file is refused by its own name rather than sniffed", ctx do
       assert {:error, {:unsupported_content, :empty}} =
                Assets.store_upload(ctx.project.id, "photo.png", "",
@@ -140,6 +144,7 @@ defmodule Axonn.Assets.AcceptedBytesDecidedFromContentTest do
     # ⚠️ Truncated, not malformed. A header shorter than the pattern that
     # identifies it is the input that turns a `binary_part/3`-shaped sniffer
     # into a crash on the path whose whole job is to answer.
+    @tag subject: "Axonn.Assets/truncated-header-refused-rather-crashed"
     test "a truncated header is refused rather than crashed on", ctx do
       for length <- 1..7 do
         truncated = binary_part(@png, 0, length)
@@ -159,6 +164,7 @@ defmodule Axonn.Assets.AcceptedBytesDecidedFromContentTest do
     # Markdown brief the capability exists to carry, and would still not make
     # serving safe -- what stops it executing is `assets/FR-008`, enforced
     # where the bytes are served.
+    @tag subject: "Axonn.Assets/stored-text-plain-safety-fr"
     test "is stored as text/plain, and the safety is FR-008's job", ctx do
       assert {:ok, asset} =
                Assets.store_upload(ctx.project.id, "exploit.js", @script,
@@ -181,11 +187,13 @@ defmodule Axonn.Assets.AcceptedBytesDecidedFromContentTest do
     # filename parameter and no declared-content-type parameter on the function
     # that decides, so no caller can supply either -- and a test that merely
     # passed a wrong name would keep passing after such a parameter appeared.
+    @tag subject: "Axonn.Assets/sniffer-takes-bytes-nothing-else"
     test "the sniffer takes the bytes and nothing else" do
       assert Content.__info__(:functions)[:media_type] == 1
       refute Keyword.has_key?(Content.__info__(:functions), :media_type_for)
     end
 
+    @tag subject: "Axonn.Assets/accepted-set-sniffer-second-copy"
     test "the accepted set is the sniffer's own, not a second copy", ctx do
       accepted = Content.accepted()
 

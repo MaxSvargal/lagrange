@@ -10,7 +10,7 @@ defmodule Axonn.Promoted.DeclareSideEffects.CaptureTest do
   require Ash.Query
 
   alias Axonn.Resource.Effects.Testing
-  alias Axonn.TestSupport.Generators
+  alias Axonn.Platform.TestSupport.Generators
 
   @moduletag subject: "platform/FR-022/an-invitation-s-mail-effect-is"
 

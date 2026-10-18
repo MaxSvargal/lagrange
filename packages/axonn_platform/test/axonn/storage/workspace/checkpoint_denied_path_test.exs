@@ -50,6 +50,7 @@ defmodule Axonn.Storage.Workspace.CheckpointDeniedPathTest do
   end
 
   describe "🔒 4.8 -- a file the platform process cannot read" do
+    @tag subject: "Axonn.Storage.Workspace.Session/refused-name-remedy"
     test "is refused by name, with a remedy", %{root: root} do
       path = Path.join(root, @denied)
       File.write!(path, "defmodule RootWroteThis do\nend\n")
@@ -68,6 +69,7 @@ defmodule Axonn.Storage.Workspace.CheckpointDeniedPathTest do
       assert refusal.remedy =~ "D13"
     end
 
+    @tag subject: "Axonn.Storage.Workspace.Session/ordinary-failures-still-themselves"
     test "and the ordinary failures are still themselves", %{root: root} do
       File.write!(Path.join(root, "lib/ordinary.ex"), "defmodule Ordinary do\nend\n")
       assert {:ok, _sha} = Session.checkpoint(root, @agent)

@@ -27,7 +27,7 @@ defmodule Axonn.Tenancy.MalformedStoredNameTest do
 
   alias Axonn.Tenancy
   alias Axonn.Tenancy.Tenant
-  alias Axonn.TestSupport.Generators
+  alias Axonn.Platform.TestSupport.Generators
 
   # Each of these is refused by `Axonn.Tenancy.TenantName.validate/1` and
   # accepted by the attribute's own constraints, which is what makes it a shape
@@ -45,6 +45,7 @@ defmodule Axonn.Tenancy.MalformedStoredNameTest do
   ]
 
   for {label, malformed_name} <- @malformed do
+    @tag subject: "Axonn.Tenancy/active-tenant-stored-name-still/#{label} can still be suspended"
     test "an active tenant whose stored name #{label} can still be suspended" do
       admin = Generators.Accounts.platform_admin()
       tenant = tenant_stored_with_name(unquote(malformed_name), :active)
@@ -70,6 +71,7 @@ defmodule Axonn.Tenancy.MalformedStoredNameTest do
       assert elem(outcome, 1).state == :suspended
     end
 
+    @tag subject: "Axonn.Tenancy/active-tenant-stored-name-still-offboarded/#{label} can still be offboarded"
     test "an active tenant whose stored name #{label} can still be offboarded" do
       admin = Generators.Accounts.platform_admin()
       tenant = tenant_stored_with_name(unquote(malformed_name), :active)
@@ -94,6 +96,7 @@ defmodule Axonn.Tenancy.MalformedStoredNameTest do
     end
   end
 
+  @tag subject: "Axonn.Tenancy/suspended-tenant-malformed-stored-name"
   test "a suspended tenant with a malformed stored name can still be resumed" do
     admin = Generators.Accounts.platform_admin()
     tenant = tenant_stored_with_name("acme\u2028ltd", :suspended)

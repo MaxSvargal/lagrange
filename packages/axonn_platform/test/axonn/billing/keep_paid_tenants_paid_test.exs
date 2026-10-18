@@ -16,7 +16,7 @@ defmodule Axonn.Billing.KeepPaidTenantsPaidTest do
   # guards: billing/FR-003
 
   alias Axonn.Platform.TestRepo, as: Repo
-  alias Axonn.TestSupport.Generators
+  alias Axonn.Platform.TestSupport.Generators
 
   @version 20_260_930_070_730
   @migration Axonn.Repo.Migrations.KeepPaidTenantsPaid
@@ -47,6 +47,7 @@ defmodule Axonn.Billing.KeepPaidTenantsPaidTest do
     end)
   end
 
+  @tag subject: "Axonn.Billing/tenant-paid-before-billing-still"
   test "a tenant paid before billing is still paid after its plan is derived" do
     paid = Generators.Tenancy.active_tenant()
     free = Generators.Tenancy.active_tenant()
@@ -68,6 +69,7 @@ defmodule Axonn.Billing.KeepPaidTenantsPaidTest do
     assert free.plan_override == nil
   end
 
+  @tag subject: "Axonn.Billing/without-migration-same-tenant-derived"
   test "without the migration the same tenant is derived free" do
     paid = Generators.Tenancy.active_tenant()
     set_plan!(paid, "paid")

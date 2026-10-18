@@ -10,8 +10,7 @@ defmodule Axonn.Tenancy.SuspensionReachTest do
 
     1. a fresh request is refused,
     2. a job enqueued while `active` does not proceed once suspended,
-    3. an open connection stops serving (see also
-       `AxonnWeb.Live.ScopeHookTest`, which drives the LiveView half).
+    3. an open connection stops serving.
   """
   use Axonn.Platform.DataCase, async: true
   # guards: unstated -- suspension reaches fresh requests, queued jobs and open processes
@@ -19,15 +18,16 @@ defmodule Axonn.Tenancy.SuspensionReachTest do
 
   alias Axonn.Scope
   alias Axonn.Tenancy
-  alias Axonn.TestSupport.Generators
-  alias Axonn.TestSupport.NoteWriter
-  alias Axonn.TestSupport.Notes
+  alias Axonn.Platform.TestSupport.Generators
+  alias Axonn.Platform.TestSupport.NoteWriter
+  alias Axonn.Platform.TestSupport.Notes
 
   setup do
     %{admin: Generators.Accounts.platform_admin()}
   end
 
   describe "path 1: fresh requests (FR-005b)" do
+    @tag subject: "Axonn.Tenancy/new-scope-built-suspended-tenant"
     test "a new scope cannot be built for a suspended tenant", %{admin: admin} do
       tenant = Generators.Tenancy.active_tenant()
       {:ok, tenant} = Tenancy.suspend_tenant(tenant, "non-payment", actor: admin)
@@ -37,6 +37,7 @@ defmodule Axonn.Tenancy.SuspensionReachTest do
   end
 
   describe "path 2: queued work (FR-005b)" do
+    @tag subject: "Axonn.Tenancy/job-enqueued-while-active-proceed"
     test "a job enqueued while active does not proceed after suspension", %{admin: admin} do
       {tenant, scope} = Generators.Tenancy.tenant_with_scope()
 
@@ -66,6 +67,7 @@ defmodule Axonn.Tenancy.SuspensionReachTest do
       assert scope
     end
 
+    @tag subject: "Axonn.Tenancy/work-resumes-normally-once-tenant"
     test "work resumes normally once the tenant is resumed", %{admin: admin} do
       {tenant, _scope} = Generators.Tenancy.tenant_with_scope()
 
@@ -84,6 +86,7 @@ defmodule Axonn.Tenancy.SuspensionReachTest do
       assert Enum.map(notes, & &1.body) == ["allowed"]
     end
 
+    @tag subject: "Axonn.Tenancy/offboarding-tenant-queued-work-proceed"
     test "an offboarding tenant's queued work does not proceed either", %{admin: admin} do
       {tenant, _scope} = Generators.Tenancy.tenant_with_scope()
       {:ok, tenant} = Tenancy.offboard_tenant(tenant, actor: admin)
@@ -94,6 +97,7 @@ defmodule Axonn.Tenancy.SuspensionReachTest do
   end
 
   describe "path 3: state change is broadcast (FR-005b, research R6)" do
+    @tag subject: "Axonn.Tenancy/suspending-broadcasts-tenant-topic"
     test "suspending broadcasts on the tenant's topic", %{admin: admin} do
       tenant = Generators.Tenancy.active_tenant()
       Phoenix.PubSub.subscribe(Axonn.Platform.PubSub, Tenancy.topic(tenant.id))
@@ -106,6 +110,7 @@ defmodule Axonn.Tenancy.SuspensionReachTest do
       assert tenant_id == tenant.id
     end
 
+    @tag subject: "Axonn.Tenancy/offboarding-resuming-also-broadcast"
     test "offboarding and resuming also broadcast", %{admin: admin} do
       tenant = Generators.Tenancy.active_tenant()
       Phoenix.PubSub.subscribe(Axonn.Platform.PubSub, Tenancy.topic(tenant.id))
@@ -120,6 +125,7 @@ defmodule Axonn.Tenancy.SuspensionReachTest do
       assert_receive {:tenant_state_changed, _, :offboarding}
     end
 
+    @tag subject: "Axonn.Tenancy/long-lived-process-holding-scope"
     test "a long-lived process holding a scope stops serving on receipt", %{admin: admin} do
       tenant = Generators.Tenancy.active_tenant()
       {:ok, scope} = Scope.for_tenant(tenant, actor: admin)

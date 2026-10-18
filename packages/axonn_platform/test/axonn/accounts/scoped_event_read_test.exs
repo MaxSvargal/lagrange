@@ -21,7 +21,7 @@ defmodule Axonn.Accounts.ScopedEventReadTest do
 
   alias Axonn.Accounts.Event
   alias Axonn.Accounts.Membership
-  alias Axonn.TestSupport.Generators
+  alias Axonn.Platform.TestSupport.Generators
 
   setup do
     ours = Ash.UUID.generate()
@@ -38,7 +38,7 @@ defmodule Axonn.Accounts.ScopedEventReadTest do
     Generators.Accounts.membership(mallory, theirs)
     victim_grant = Generators.Accounts.membership(victim, theirs)
 
-    # A destroyed subject in each organization. This is the case `design.md` D3
+    # A destroyed subject in each organization. This is the case the spec's D3
     # is about: after these two lines the rows `record_id` points at are gone.
     :ok = withdraw(bob_grant, alice)
     :ok = withdraw(victim_grant, mallory)
@@ -56,6 +56,7 @@ defmodule Axonn.Accounts.ScopedEventReadTest do
   end
 
   @tag scenario: "accounts/FR-003/S2"
+  @tag subject: "Axonn.Accounts.Event/withdrawal-destroyed-grant-returned"
   test "the withdrawal of a destroyed grant is returned", ctx do
     {:ok, events} = for_tenant(ctx.ours, ctx.alice)
 
@@ -71,6 +72,7 @@ defmodule Axonn.Accounts.ScopedEventReadTest do
   end
 
   @tag scenario: "accounts/FR-003/S2"
+  @tag subject: "Axonn.Accounts.Event/act-asked-organization-returned"
   test "every act of the asked-for organization is returned", ctx do
     {:ok, events} = for_tenant(ctx.ours, ctx.alice)
 
@@ -81,6 +83,7 @@ defmodule Axonn.Accounts.ScopedEventReadTest do
   end
 
   @tag scenario: "accounts/FR-003/S2"
+  @tag subject: "Axonn.Accounts.Event/nothing-other-organization-returned"
   test "nothing of the other organization's is returned", ctx do
     {:ok, events} = for_tenant(ctx.ours, ctx.alice)
     record_ids = Enum.map(events, & &1.record_id)
@@ -95,6 +98,7 @@ defmodule Axonn.Accounts.ScopedEventReadTest do
     assert Enum.all?(theirs, &(&1.metadata["tenant_id"] == ctx.theirs))
   end
 
+  @tag subject: "Axonn.Accounts.Event/newest-act-first"
   test "the newest act is first", ctx do
     {:ok, events} = for_tenant(ctx.ours, ctx.alice)
 
@@ -103,6 +107,7 @@ defmodule Axonn.Accounts.ScopedEventReadTest do
   end
 
   describe "the widening reaches this action only" do
+    @tag subject: "Axonn.Accounts.Event/member-another-organization-told-nothing"
     test "a member of another organization is told nothing about ours", ctx do
       # Refusal, not an empty list. This log has no general read policy — the
       # two bypasses are the only ways in — so a caller the scoped bypass does
@@ -117,10 +122,12 @@ defmodule Axonn.Accounts.ScopedEventReadTest do
                for_tenant(Ash.UUID.generate(), ctx.mallory)
     end
 
+    @tag subject: "Axonn.Accounts.Event/actorless-scoped-read-refused"
     test "an actorless scoped read is refused", ctx do
       assert {:error, %Ash.Error.Forbidden{}} = for_tenant(ctx.ours, nil)
     end
 
+    @tag subject: "Axonn.Accounts.Event/general-read-still-admits-platform"
     test "the general read still admits the platform operator only", ctx do
       assert {:error, %Ash.Error.Forbidden{}} =
                Event |> Ash.Query.for_read(:read, %{}, actor: ctx.alice) |> Ash.read()

@@ -10,7 +10,7 @@ defmodule Axonn.Promoted.DeclareSideEffects.OutboxTest do
 
   alias Axonn.Resource.Effects
   alias Axonn.Resource.Effects.Testing
-  alias Axonn.TestSupport.Generators
+  alias Axonn.Platform.TestSupport.Generators
 
   setup do
     tenant = Generators.Tenancy.active_tenant()
