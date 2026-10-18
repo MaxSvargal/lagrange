@@ -1,0 +1,61 @@
+# Product declaration
+
+A release serves one product, a module that `use`s `Axonn.Product` and is
+named by `config :axonn, product: MyApp.Product`.
+
+```elixir
+defmodule MyApp.Product do
+  use Axonn.Product
+
+  identity do
+    name("My App")
+    theme(:my_app)
+    currency(:usd)
+    payments(Axonn.Billing.Providers.Stripe)
+  end
+
+  notifications do
+    subject(:report_ready, sender: MyApp.Senders.ReportReady, default: true)
+  end
+
+  guidance do
+    kind(:onboarding)
+  end
+
+  meters do
+    meter(:input_tokens, unit: :token)
+    meter(:storage, unit: :megabyte)
+  end
+
+  inbound do
+    source(:stripe, verifier: Axonn.Billing.Providers.Stripe)
+  end
+
+  capabilities do
+    capability(:app_hosting)
+  end
+end
+```
+
+- `identity` needs `name` and `currency`. `payments` names an
+  `Axonn.Billing.Provider`.
+- A meter's unit is one of `Axonn.Product.units/0` (`:token`, `:request`,
+  `:megabyte`).
+- Never declare a subject or guidance kind the platform owns
+  (`Axonn.Product.platform_subjects/0`, such as `:member_joined`).
+- Declare each subject, kind, meter and source once. A duplicate, an
+  unknown unit, a platform-owned name or a module that does not exist fails
+  the product's compilation.
+- A source's `verifier` implements `Axonn.Webhooks.Inbound`.
+
+## Read it through `Declaration`
+
+```elixir
+Axonn.Product.Declaration.meters()
+Axonn.Product.Declaration.sender(:report_ready)
+```
+
+- Platform code reads the declaration through `Axonn.Product.Declaration`,
+  cached at boot. Never name the product module in platform code.
+- `Axonn.Product.Info` reads a given product module; use it in tooling and
+  tests, not in a request path.

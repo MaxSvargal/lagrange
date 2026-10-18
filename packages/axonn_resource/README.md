@@ -13,6 +13,16 @@ The Ash resource kernel of an Axonn platform:
 - `Axonn.Resource.Verification`: declared outcomes and postconditions,
   checked at run time by `Axonn.Verification.Runtime`.
 - `Axonn.Resource.PlatformRepo`: the fragment that supplies the repo.
+- `Axonn.Resource.Effects`: an action's side effects, declared on the
+  resource and run from the outbox after the commit, with
+  `Axonn.Resource.Effects.Testing` for tests.
+- The `observability` section (`Axonn.Resource.Objectives`): objectives,
+  funnel steps and run edits, with `Axonn.Resource.Span` and
+  `Axonn.Resource.Feed`.
 
 The checks declare and verify; none injects a policy. See the usage
 rules for how to adopt each.
+
+## License
+
+MIT. See `LICENSE`.

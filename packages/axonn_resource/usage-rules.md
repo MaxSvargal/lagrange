@@ -45,6 +45,11 @@ end
   `house_work_validation`, `operator`.
 - `Axonn.Verification`: `mode` (`:record` default, `:assert` in tests)
   and `recorder`.
+- `effects_outbox`: a module implementing
+  `Axonn.Resource.Effects.Outbox`.
+- `effects_check`: `external:` and `after_commit:`, the calls
+  `mix effects.check` looks for.
+- `funnel_store`: where `funnel` steps are written. Optional.
 - `test_isolation`: the test kit's glue module (tests only).
 
 ## Sub-rules
@@ -58,3 +63,7 @@ end
 - `axonn_resource:operator_access`: operator bypasses and step-up.
 - `axonn_resource:verification`: `outcomes`, `ensures`, `untested` and
   the runtime check.
+- `axonn_resource:effects`: declared side effects, the outbox and the
+  test helpers.
+- `axonn_resource:observability`: `slo`, `funnel`, `edit_of_run`, spans
+  and live feeds.

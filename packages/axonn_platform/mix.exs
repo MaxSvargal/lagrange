@@ -15,7 +15,13 @@ defmodule AxonnPlatform.MixProject do
       lockfile: lockfile(),
       description:
         "The Axonn platform: accounts, tenancy, billing, metering, operators, " <>
-          "passkeys, storage, assets, mail and webhooks."
+          "passkeys, storage, assets, mail and webhooks.",
+      package: [
+        licenses: ["MIT"],
+        links: %{},
+        files: ~w(lib priv mix.exs README.md usage-rules.md usage-rules LICENSE)
+      ],
+      docs: docs()
     ]
   end
 
@@ -45,7 +51,8 @@ defmodule AxonnPlatform.MixProject do
   defp provision(_app, "ready"), do: :ok
 
   defp provision(app, "1"),
-    do: app_step(app, ["do", "axonn.db.roles", "+", "ecto.migrate", "--quiet", "+", "axonn.db.own"])
+    do:
+      app_step(app, ["do", "axonn.db.roles", "+", "ecto.migrate", "--quiet", "+", "axonn.db.own"])
 
   defp provision(app, _named_server),
     do:
@@ -69,6 +76,41 @@ defmodule AxonnPlatform.MixProject do
       )
 
     if status != 0, do: System.halt(status)
+  end
+
+  defp docs do
+    [
+      main: "readme",
+      extras: ["README.md", "usage-rules.md" | Path.wildcard("usage-rules/*.md")],
+      groups_for_extras: ["Usage rules": ~r/usage-rules/],
+      groups_for_modules: [
+        Product: ~r/^Axonn\.Product(\.(?!Verifiers\.|Transformers\.)|$)/,
+        Platform: ~r/^Axonn\.Platform\./,
+        Tenancy: ~r/^Axonn\.Tenancy(\.|$)/,
+        Accounts: ~r/^Axonn\.Accounts(\.|$)/,
+        Passkeys: ~r/^Axonn\.Passkeys(\.|$)/,
+        Operators: ~r/^Axonn\.Operators(\.|$)/,
+        Billing: ~r/^Axonn\.Billing(\.|$)/,
+        Metering: ~r/^Axonn\.Metering(\.|$)/,
+        Assets: ~r/^Axonn\.Assets(\.|$)/,
+        Storage: ~r/^Axonn\.Storage\./,
+        Effects: ~r/^Axonn\.Effects(\.|$)/,
+        Webhooks: ~r/^Axonn\.Webhooks(\.|$)/,
+        Verification: ~r/^Axonn\.Verification(\.|$)/,
+        Mail: ~r/^Axonn\.Mailer(\.|$)/,
+        HTTP: ~r/^Axonn\.Http(\.|$)/,
+        Utilities: [
+          Axonn.AdvisoryLock,
+          Axonn.ChallengeToken,
+          Axonn.Host,
+          Axonn.Json,
+          Axonn.Poll,
+          Axonn.Secrets,
+          Axonn.Slug
+        ],
+        "Compile-time checks": ~r/^Axonn\.Product\.(Verifiers|Transformers)\./
+      ]
+    ]
   end
 
   defp lockfile do

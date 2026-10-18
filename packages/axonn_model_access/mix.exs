@@ -15,7 +15,13 @@ defmodule AxonnModelAccess.MixProject do
       lockfile: lockfile(),
       description:
         "Axonn model access: the model CLI and its driver, tiers, pins, providers, " <>
-          "tenant keys and consumption, behind the engine's harness and models ports."
+          "tenant keys and consumption, behind the engine's harness and models ports.",
+      package: [
+        licenses: ["MIT"],
+        links: %{},
+        files: ~w(lib mix.exs README.md usage-rules.md usage-rules LICENSE)
+      ],
+      docs: docs()
     ]
   end
 
@@ -42,7 +48,8 @@ defmodule AxonnModelAccess.MixProject do
   defp provision(_app, "ready"), do: :ok
 
   defp provision(app, "1"),
-    do: app_step(app, ["do", "axonn.db.roles", "+", "ecto.migrate", "--quiet", "+", "axonn.db.own"])
+    do:
+      app_step(app, ["do", "axonn.db.roles", "+", "ecto.migrate", "--quiet", "+", "axonn.db.own"])
 
   defp provision(app, _named_server),
     do:
@@ -66,6 +73,51 @@ defmodule AxonnModelAccess.MixProject do
       )
 
     if status != 0, do: System.halt(status)
+  end
+
+  defp docs do
+    [
+      main: "readme",
+      extras: ["README.md", "usage-rules.md" | Path.wildcard("usage-rules/*.md")],
+      groups_for_extras: ["Usage rules": ~r/usage-rules/],
+      groups_for_modules: [
+        Domain: [
+          Axonn.ModelAccess,
+          Axonn.ModelAccess.CredentialProblem,
+          Axonn.ModelAccess.Credential,
+          Axonn.ModelAccess.Tier,
+          Axonn.ModelAccess.PlanCap,
+          Axonn.ModelAccess.ImageModel,
+          Axonn.ModelAccess.Changes.Validate
+        ],
+        "Engine ports": [
+          Axonn.ModelAccess.EngineHarness,
+          Axonn.ModelAccess.EngineHarness.Offline,
+          Axonn.ModelAccess.EngineModels
+        ],
+        "Delegated CLI": [~r/^Axonn\.ModelAccess\.Cli/],
+        Backend: [
+          Axonn.ModelAccess.Backend,
+          Axonn.ModelAccess.Backend.Availability,
+          Axonn.ModelAccess.Backend.Refusal
+        ],
+        Models: [
+          Axonn.ModelAccess.Catalog,
+          Axonn.ModelAccess.Pins,
+          Axonn.ModelAccess.Bounds,
+          Axonn.ModelAccess.Providers,
+          Axonn.ModelAccess.Seed
+        ],
+        "Funding and metering": [
+          Axonn.ModelAccess.Funding,
+          Axonn.ModelAccess.Consumption,
+          Axonn.ModelAccess.Usage,
+          Axonn.ModelAccess.InvocationIdentity
+        ],
+        Images: [~r/^Axonn\.ModelAccess\.Images/],
+        Runtime: [Axonn.ModelAccess.Supervisor, Axonn.ModelAccess.Config]
+      ]
+    ]
   end
 
   defp lockfile do

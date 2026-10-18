@@ -61,7 +61,8 @@ defmodule AxonnResource.MixProject do
           Axonn.Resource.Info,
           Axonn.Resource.TenantIsolation,
           Axonn.Resource.PlatformRepo,
-          Axonn.Resource.Changes.TenantFromParent
+          Axonn.Resource.Changes.TenantFromParent,
+          Axonn.Resource.Changes.ReadParent
         ],
         Scope: [
           Axonn.Scope,
@@ -84,10 +85,42 @@ defmodule AxonnResource.MixProject do
           Axonn.Resource.Verification.Ensure,
           Axonn.Resource.Verification.Ensure.Change,
           Axonn.Resource.Verification.Ensure.Preparation,
+          Axonn.Resource.Verification.Outcomes,
+          Axonn.Resource.Verification.Ensures,
+          Axonn.Resource.Verification.State,
+          Axonn.Resource.Verification.Transition,
+          Axonn.Resource.Verification.Untested,
           Axonn.Verification.Runtime,
           Axonn.Verification.Recorder,
           Axonn.Verification.Recorder.Noop,
           Axonn.Verification.Violated
+        ],
+        Effects: [
+          Axonn.Resource.Effects,
+          Axonn.Resource.Effects.Info,
+          Axonn.Resource.Effects.Declared,
+          Axonn.Resource.Effect,
+          Axonn.Resource.Effects.Outbox,
+          Axonn.Resource.Effects.Changes.Record,
+          Axonn.Resource.Effects.Check,
+          Axonn.Resource.Effects.Testing,
+          Axonn.Resource.Effects.Testing.Failed,
+          Axonn.Resource.Binding
+        ],
+        Observability: [
+          Axonn.Resource.Objectives,
+          Axonn.Resource.Objectives.Slo,
+          Axonn.Resource.Objectives.Funnel,
+          Axonn.Resource.Objectives.EditOfRun,
+          Axonn.Resource.Changes.ReportTenant,
+          Axonn.Resource.Changes.RecordFunnelStep,
+          Axonn.Resource.Span,
+          Axonn.Resource.Feed
+        ],
+        Utilities: [
+          Axonn.Resource.Actions.Prune,
+          Axonn.AshOpts,
+          Axonn.Checksum
         ],
         "Compile-time checks": ~r/\.(Verifiers|Transformers)\./
       ]
