@@ -225,7 +225,8 @@ defmodule Ops.PackageTests do
 
   @doc """
   The runs behind `repeat/3`: `{seed, failures}` for each run that ran a test,
-  a failure being `%{test: name, file: path relative to dir}`.
+  a failure being `%{test: name, file: path relative to dir, detail: its first
+  lines}`.
   """
   def seeded_runs(dir, runs, opts \\ []) do
     files = Keyword.get(opts, :files, [])
@@ -270,7 +271,7 @@ defmodule Ops.PackageTests do
       {:ok, failed} ->
         Enum.join(
           ["seed #{seed} done after #{minutes} min, #{length(failed)} failures"] ++
-            Enum.map(failed, &"  #{&1.file}: #{&1.test}"),
+            Enum.map(failed, &"  #{&1.file}: #{&1.test}\n#{&1.detail}"),
           "\n"
         )
 
@@ -290,6 +291,16 @@ defmodule Ops.PackageTests do
         do: %{test: test, seed: hd(failing)}
   end
 
+  defp detail(block) do
+    block
+    |> String.split("\n")
+    |> Enum.drop(2)
+    |> Enum.take_while(&(&1 == "" or String.starts_with?(&1, " ")))
+    |> Enum.reject(&(String.trim(&1) == ""))
+    |> Enum.take(8)
+    |> Enum.map_join("\n", &("    " <> String.trim(&1)))
+  end
+
   defp run_once(dir, seed, args, env) do
     {out, _status} =
       System.cmd("mix", ["test", "--seed", to_string(seed) | args],
@@ -300,8 +311,9 @@ defmodule Ops.PackageTests do
 
     if Regex.match?(~r/\d+ (tests?|propert(y|ies)|doctests?)\b|Result: (\d+\/)?\d+ passed/, out) do
       failures =
-        for [_, name, file] <- Regex.scan(~r/^\s+\d+\) (test .+ \(.+\))\n\s+(\S+?):\d+/m, out),
-            do: %{test: name, file: file}
+        for block <- Regex.split(~r/^(?=\s+\d+\) test )/m, out),
+            [_, name, file] <- [Regex.run(~r/\A\s+\d+\) (test .+ \(.+\))\n\s+(\S+?):\d+/, block)],
+            do: %{test: name, file: file, detail: detail(block)}
 
       {:ok, failures}
     else
