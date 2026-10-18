@@ -4,10 +4,10 @@ Accounts	15
 Assets	1
 Axonn	9	# change: move-the-platform-into-a-package
 Billing	2	# change: refine-the-platform-and-framework
-Build	31	# change: refine-the-platform-and-framework
+Build	32	# change: move-the-product-out-of-the-engine
 Design	95	# change: open-a-design-in-its-own-tab
 Effects	0
-Engine	117	# change: refine-the-platform-and-framework
+Engine	116	# change: refine-the-platform-and-framework
 Hosting	37	# change: refine-the-platform-and-framework
 Http	2
 Mailer	2
@@ -21,7 +21,7 @@ Release	2
 Repo	2
 Routing	12
 Storage	8
-Studio	9
+Studio	10	# change: move-the-product-out-of-the-engine
 Tenancy	9
 Tracing	1
 Verification	1	# change: refine-the-platform-and-framework

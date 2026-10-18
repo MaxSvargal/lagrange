@@ -59,6 +59,8 @@ defmodule Ops.Gates.SourceRules.Core do
   @erlang_clients [:httpc, :hackney, :gun, :ibrowse]
 
   @pipeline_readers ~w(
+    apps/axonn/lib/axonn/studio/workers/send_held_brief_now_worker.ex
+    apps/axonn/lib/axonn/studio/workers/start_held_brief_worker.ex
     packages/axonn_engine/lib/axonn/engine/atlas.ex
     packages/axonn_engine/lib/axonn/engine/atlas/live.ex
     packages/axonn_engine/lib/axonn/engine/changes/tell_phase_of_expiry.ex
@@ -73,8 +75,6 @@ defmodule Ops.Gates.SourceRules.Core do
     packages/axonn_engine/lib/axonn/engine/routes/check.ex
     packages/axonn_engine/lib/axonn/engine/run_workspace.ex
     packages/axonn_engine/lib/axonn/engine/stage_tools.ex
-    packages/axonn_engine/lib/axonn/engine/workers/send_held_brief_now_worker.ex
-    packages/axonn_engine/lib/axonn/engine/workers/start_held_brief_worker.ex
   )
 
   @writers ~w(ensure commit build merge fetch_commit publish_ref checkout_slot)

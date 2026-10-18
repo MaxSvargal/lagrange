@@ -368,7 +368,7 @@ defmodule Axonn.Engine.Pipelines do
   @spec survivors() :: [String.t()]
   def survivors, do: :survivors |> per_pipeline() |> Enum.uniq()
 
-  @doc "The `Axonn.Engine.Prompt.Fragments` modules every pipeline's `prompt` section names."
+  @doc false
   @spec fragment_modules() :: [module()]
   def fragment_modules, do: :fragments |> per_pipeline() |> Enum.uniq()
 

@@ -36,7 +36,7 @@ defmodule Axonn.Engine.Prompt.Fragments do
     end
   end
 
-  @doc "The entries of `declared`, loaded from `dir`. Raises `CompileError` as `Shipped.load!/2` does."
+  @doc false
   @spec build!(Path.t(), %{String.t() => %{String.t() => [atom()]}}) :: %{String.t() => entry()}
   def build!(dir, declared) do
     {shipped, templates} = Shipped.load!(dir, declared)

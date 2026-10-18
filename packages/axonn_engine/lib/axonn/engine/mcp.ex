@@ -5,7 +5,7 @@ defmodule Axonn.Engine.Mcp do
 
   A token's grant has a scope, and the scope is the whole of what it can list
   and call (`agents/FR-414/S6`): a run's grant sees the tools its pipeline
-  declares `mcp true` (`Axonn.Engine.Tools.exposed/1`), in declared order; any
+  declares `mcp true` (`Axonn.Engine.Tools`), in declared order; any
   other scope sees what its configured `Axonn.Engine.Mcp.Scope` answers
   (`config :axonn_engine, Axonn.Engine.Mcp, scopes: [...]`). A name outside the
   scope is answered as a tool that does not exist.

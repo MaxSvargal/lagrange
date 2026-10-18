@@ -39,7 +39,6 @@ defmodule Axonn.Engine.Message do
     authorizers: [Ash.Policy.Authorizer],
     notifiers: [Ash.Notifier.PubSub]
 
-  alias Axonn.Engine.AddresseeKind
   alias Axonn.Engine.MessageFate
   alias Axonn.Engine.Role
 
@@ -161,7 +160,7 @@ defmodule Axonn.Engine.Message do
     # brief starts with what it was submitted with after a reload.
     attribute(:options, :map, public?: true)
 
-    attribute :addressee_kind, AddresseeKind do
+    attribute :addressee_kind, :atom do
       allow_nil?(false)
       public?(true)
     end
@@ -349,7 +348,7 @@ defmodule Axonn.Engine.Message do
     read :for_addressee do
       description("The sentences to one addressee, by kind and reference, oldest first.")
 
-      argument :addressee_kind, Axonn.Engine.AddresseeKind do
+      argument :addressee_kind, :atom do
         allow_nil?(false)
       end
 

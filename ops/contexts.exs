@@ -72,6 +72,7 @@
       Axonn.Build.FirstPass,
       Axonn.Build.FullstackStage,
       Axonn.Build.GateText,
+      Axonn.Build.HandWritten,
       Axonn.Build.ProjectPlan.Reconcile,
       Axonn.Build.Proof,
       Axonn.Build.Proof.Check,
@@ -242,7 +243,6 @@
       Axonn.Engine.Gate.InvalidAnswer,
       Axonn.Engine.GateKind,
       Axonn.Engine.Gates,
-      Axonn.Engine.HandWritten,
       Axonn.Engine.Harness,
       Axonn.Engine.Harness.Event,
       Axonn.Engine.Harness.Spec,
@@ -282,6 +282,7 @@
       Axonn.Engine.Prompt,
       Axonn.Engine.Prompt.Boundary,
       Axonn.Engine.Prompt.Fragment,
+      Axonn.Engine.Prompt.Fragments,
       Axonn.Engine.Prompt.Preview,
       Axonn.Engine.Prompt.Selected,
       Axonn.Engine.Prompt.Subject,
@@ -320,7 +321,6 @@
       Axonn.Engine.Transitions,
       Axonn.Engine.Waiting,
       Axonn.Engine.Walls,
-      Axonn.Engine.Workers.SendHeldBriefNowWorker,
       Axonn.Engine.Workers.StageWorker,
       Axonn.Engine.Workspace
     ]
@@ -478,7 +478,8 @@
       Axonn.Studio.Conversation.Snapshot,
       Axonn.Studio.HeldKeys,
       Axonn.Studio.NetworkAccess,
-      Axonn.Studio.Telemetry
+      Axonn.Studio.Telemetry,
+      Axonn.Studio.Workers.SendHeldBriefNowWorker
     ]
   ],
   "Tenancy" => [

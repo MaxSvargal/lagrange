@@ -34,7 +34,6 @@ defmodule Axonn.Engine.Teardown do
   alias Axonn.Engine.Run
   alias Axonn.Engine.Pipelines
   alias Axonn.Engine.Runtime
-  alias Axonn.Engine.Workers.StartHeldBriefWorker
   alias Axonn.AshOpts
 
   # ⚠️ `executing` is here and is **not** in `suspending_states/0`. See that
@@ -158,12 +157,21 @@ defmodule Axonn.Engine.Teardown do
     read = Keyword.put(AshOpts.take_or_unauthorized(opts), :query, limit: 1, select: [:id])
 
     with {:ok, [_held]} <- Engine.list_held_messages(run.thread_id, read),
-         {:ok, _job} <- StartHeldBriefWorker.request(run.thread_id, run.tenant_id) do
+         {:ok, _job} <- queue(run) do
       :ok
     else
       {:ok, []} -> :ok
       {:error, reason} -> {:error, reason}
     end
+  end
+
+  defp queue(run) do
+    Pipelines.call(
+      Pipelines.lifecycle(run),
+      :queue_held_brief,
+      [run.thread_id, run.tenant_id],
+      {:ok, :none}
+    )
   end
 
   @doc """

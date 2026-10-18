@@ -3,7 +3,7 @@ defmodule Axonn.Engine.Tools do
 
   alias Axonn.Engine.Pipeline.Info
 
-  @doc "The modules of `pipeline`'s tools declared `mcp true`, in declared order."
+  @doc false
   @spec exposed(module()) :: [module()]
   def exposed(pipeline) do
     for %{mcp: true, implementation: module} <- Info.tools(pipeline), do: module

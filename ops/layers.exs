@@ -24,7 +24,6 @@
     Axonn.Engine.Pipeline.Info,
     Axonn.Engine.Pipeline.Stage,
     Axonn.Engine.ProfileSource,
-    Axonn.Engine.Prompt.Fragments,
     Axonn.Engine.PromptSource,
     Axonn.Engine.Restorable,
     Axonn.Engine.Tool,

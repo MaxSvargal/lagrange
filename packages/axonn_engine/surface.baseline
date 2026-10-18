@@ -10,9 +10,7 @@ unused Axonn.Agents.Workers.RawCaptureSweepWorker.perform/1
 unused Axonn.Agents.Workers.RestoreWorker.perform/1
 unused Axonn.Agents.Workers.RunReconcileWorker.perform/1
 unused Axonn.Agents.Workers.RunStageWorker.perform/1
-unused Axonn.Agents.Workers.SendHeldBriefNowWorker.perform/1
 unused Axonn.Agents.Workers.SettleStageWorker.perform/1
-unused Axonn.Agents.Workers.StartHeldBriefWorker.perform/1
 unused Axonn.Engine.Account.record/3
 unused Axonn.Engine.Admission.release/1
 unused Axonn.Engine.Artifacts.StageFields.none/2
@@ -553,7 +551,6 @@ unused Axonn.Engine.Walls.rerun_after_end/1
 unused Axonn.Engine.Workers.BackfillAttachments.attachment/1
 unused Axonn.Engine.Workers.CompactRunHistoryWorker.idle_days/0
 unused Axonn.Engine.Workers.StageWorker.quiet_cancel?/1
-unused Axonn.Engine.Workers.StartHeldBriefWorker.request/2
 unused Axonn.Engine.Workspace.attach_holder/3
 unused Axonn.Engine.Workspace.backfill_holders/2
 unused Axonn.Engine.Workspace.changed_since/3

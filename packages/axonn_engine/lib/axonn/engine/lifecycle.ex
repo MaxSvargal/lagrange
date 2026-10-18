@@ -25,6 +25,13 @@ defmodule Axonn.Engine.Lifecycle do
   @doc "Told after the commit that a run's gate expired."
   @callback on_decision_expired(gate :: struct()) :: term()
 
+  @doc """
+  Queues the start of a brief held behind a run that ended, inside the
+  ending's transaction.
+  """
+  @callback queue_held_brief(thread_id :: String.t(), tenant_id :: String.t()) ::
+              {:ok, term()} | {:error, term()}
+
   @doc "Starts a run for a brief held while its conversation was busy."
   @callback start_held_brief(thread_id :: String.t(), scope :: struct()) ::
               {:ok, term()} | {:error, term()}
@@ -56,6 +63,7 @@ defmodule Axonn.Engine.Lifecycle do
                       pausable: 3,
                       on_run_ended: 2,
                       on_decision_expired: 1,
+                      queue_held_brief: 2,
                       start_held_brief: 2,
                       send_held_brief_now: 5
 end
