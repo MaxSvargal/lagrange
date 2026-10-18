@@ -126,6 +126,15 @@ defmodule Axonn.ModelAccess.DelegatedLineFramingTest do
       assert [^a, ^b] = framed
     end
 
+    @tag subject: "Axonn.ModelAccess.Cli.Events/chunk-ends-one-event-starts-next"
+    test "a chunk that ends one event and starts the next carries the start forward" do
+      a = result_event_json()
+      b = result_event_json(9_999)
+      {b_head, b_tail} = String.split_at(b, 300)
+
+      assert frame_chunks([a <> "\n" <> b_head, b_tail <> "\n"]) == [a, b]
+    end
+
     @tag subject: "Axonn.ModelAccess.Cli.Events/trailing-partial-event-emitted-until"
     test "🔒 a trailing partial event is not emitted until its newline arrives" do
       # Emitting a partial line would hand the parser a truncated JSON document,
@@ -140,16 +149,7 @@ defmodule Axonn.ModelAccess.DelegatedLineFramingTest do
 
   # ── the framing under test ────────────────────────────────────────────────
 
-  # T044 has landed, so this drives the REAL implementation
-  # (`Cli.Events.split_lines/1`) rather than a local copy of it.
-  #
-  # ⚠️ The earlier draft of this file defined its own `split_lines/1` as a
-  # stand-in, which was correct while T044 did not exist and would be a defect
-  # now: a test that reimplements the thing it tests passes whatever the
-  # implementation does, including nothing. The accumulation loop below stays
-  # local because it is the *test's* chunk-feeding harness, not the behaviour
-  # under test -- the cap-free remainder, which is the whole of the fix, lives
-  # in the module.
+  # The chunk-feeding harness; the framing under test is `Cli.Events.split_lines/1`.
   defp frame_chunks(chunks) do
     {lines, _remainder} =
       Enum.reduce(chunks, {[], ""}, fn chunk, {acc, buffer} ->
