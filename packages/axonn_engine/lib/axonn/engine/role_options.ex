@@ -92,7 +92,9 @@ defmodule Axonn.Engine.RoleOptions do
       key: :sections,
       type: {:list, :atom},
       default: [],
-      doc: "Extra prompt sections; `:project_items` adds the run's build and items."
+      doc:
+        "Extra prompt sections; `:project_items` adds the run's build and items, " <>
+          "a module implementing `Axonn.Engine.Roles.PromptSections` adds its own."
     },
     %{
       name: :suggests_profile,

@@ -13,11 +13,11 @@ defmodule Axonn.Engine.Roles.PromptDeltaTest do
   alias Axonn.Engine.Roles.PromptSections
   alias Axonn.Engine.Stage
 
-  @materialized "materialized_design"
-  @materialized_value %{"environment_id" => "env"}
-  @issues "design_issues"
+  @materialized "outline"
+  @materialized_value %{"title" => "Quarterly"}
+  @issues "notes"
 
-  @base "You are the planner. Build the plan for this run."
+  @base "You are the report writer. Write the report for this run."
 
   @tag subject: "Axonn.Engine.Roles.PromptSections.build/3#resumed"
   property "the resumed prompt carries exactly the sections that changed" do
@@ -69,13 +69,10 @@ defmodule Axonn.Engine.Roles.PromptDeltaTest do
   defp sections(input) do
     context = context(input, nil)
 
-    [
-      materialized: PromptSections.with_materialized_design("", context),
-      issues: PromptSections.with_design_issues("", context),
-      conversation: PromptSections.with_conversation("", context)
-    ]
-    |> Enum.reject(fn {_name, text} -> text == "" end)
+    context
+    |> PromptSections.sections()
     |> Map.new()
+    |> Map.take(["outline", "notes", "conversation"])
   end
 
   defp context(input, digests) do
@@ -83,11 +80,11 @@ defmodule Axonn.Engine.Roles.PromptDeltaTest do
     sent = if is_map(digests), do: digests
 
     %Context{
-      run: %{id: "run", render: nil, items: []},
+      run: %{id: "run", pipeline: :fixture, render: nil, items: []},
       scope: nil,
       role_module: nil,
       stage: %Stage{
-        role: :planner,
+        role: :report_writer,
         input: input,
         harness_session_id: if(resumed?, do: "session"),
         continuations: 0,
@@ -151,7 +148,7 @@ defmodule Axonn.Engine.Roles.PromptDeltaTest do
 
   defp word, do: string(:alphanumeric, min_length: 3, max_length: 12)
 
-  defp issue(word), do: %{"rule" => "nested_form", "detail" => "form #{word} in a form"}
+  defp issue(word), do: %{"detail" => "check #{word} again"}
   defp turn(word), do: %{"instruction" => "add a #{word} section", "ended" => "completed"}
 
   defp directive(word) do
