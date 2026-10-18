@@ -5,7 +5,7 @@ defmodule Axonn.Engine.Roles.OutputContract do
   The keys are declared once and both sides are derived from them: `form/1`
   writes the prompt's scaffolding and `read/2` reads the reply against the same
   list, so a renamed key cannot make the prompt ask for what the parser refuses.
-  A product's lane output contract is the same pattern for a build URL.
+  A product's item output contract is the same pattern for a build URL.
 
   ## What it validates, and what it leaves alone
 
@@ -101,7 +101,7 @@ defmodule Axonn.Engine.Roles.OutputContract do
 
   `locale` is what the run recorded at admission -- `"en"`, `"ru"` -- and a
   run with none (admitted without a person, or before a person had a
-  language) is told nothing, on the lane port's `language/1` terms:
+  language) is told nothing, on the product port's `language/1` terms:
   naming a language nobody chose would be the platform inventing a fact.
 
   ⚠️ **The precedence sentence is the requirement, not a courtesy.** Without

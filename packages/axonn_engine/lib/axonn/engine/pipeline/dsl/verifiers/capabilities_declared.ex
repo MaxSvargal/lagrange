@@ -1,7 +1,8 @@
 defmodule Axonn.Engine.Pipeline.Dsl.Verifiers.CapabilitiesDeclared do
   @moduledoc """
   A role's `escalates_to` names a declared stage and its prompt `sections`
-  are sections the engine renders (`agents/FR-428`); a model option is
+  are sections the engine renders or modules implementing
+  `Axonn.Engine.Roles.PromptSections` (`agents/FR-428`); a model option is
   declared in `model`'s `role_options`, never on the role (`agents/FR-461`),
   and under its concern (`agents/FR-472`).
   Whether a stage's `ladder` is configured is the engine's to check, against
@@ -97,8 +98,14 @@ defmodule Axonn.Engine.Pipeline.Dsl.Verifiers.CapabilitiesDeclared do
     do: ["escalates_to #{inspect(other)} is not a `{role, pass}` pair"]
 
   defp sections(names) do
-    for name <- names, name not in @prompt_sections do
-      "prompt sections names #{inspect(name)}; the engine renders #{inspect(@prompt_sections)}"
+    for name <- names, name not in @prompt_sections, not section_module?(name) do
+      "prompt sections names #{inspect(name)}; the engine renders #{inspect(@prompt_sections)} " <>
+        "or a module implementing Axonn.Engine.Roles.PromptSections"
     end
+  end
+
+  defp section_module?(name) do
+    Code.ensure_compiled(name) == {:module, name} and function_exported?(name, :section, 2) and
+      function_exported?(name, :sections, 0)
   end
 end

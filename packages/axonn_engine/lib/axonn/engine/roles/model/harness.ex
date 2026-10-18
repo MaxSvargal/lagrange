@@ -143,8 +143,8 @@ defmodule Axonn.Engine.Roles.Model.Harness do
   Records one lifecycle fact this platform observed, rather than one the
   harness announced.
 
-  The variant fan-out is the caller: a variant's ending is
-  known to the lane's port from the verdict it already computed, and it
+  The product's fan-out is the caller: an item's ending is
+  known to the product's port from the verdict it already computed, and it
   is a `:harness_event` rather than a `:terminal` for a hard reason --
   `Axonn.Engine.RunEvent` carries a unique index admitting exactly **one**
   `:terminal` row per run, and a fan-out of six endings under one run would

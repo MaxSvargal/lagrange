@@ -47,23 +47,9 @@ defmodule Axonn.Agents.Workers.RunStageWorker do
   defdelegate perform(job), to: Axonn.Engine.Workers.StageWorker
 end
 
-defmodule Axonn.Agents.Workers.SendHeldBriefNowWorker do
-  @moduledoc false
-  use Oban.Worker, queue: :stages, max_attempts: 5
-
-  defdelegate perform(job), to: Axonn.Engine.Workers.SendHeldBriefNowWorker
-end
-
 defmodule Axonn.Agents.Workers.SettleStageWorker do
   @moduledoc false
   use Oban.Worker, queue: :stages, max_attempts: 3
 
   defdelegate perform(job), to: Axonn.Engine.Workers.SettleStageWorker
-end
-
-defmodule Axonn.Agents.Workers.StartHeldBriefWorker do
-  @moduledoc false
-  use Oban.Worker, queue: :stages, max_attempts: 3
-
-  defdelegate perform(job), to: Axonn.Engine.Workers.StartHeldBriefWorker
 end

@@ -138,7 +138,7 @@ defmodule Axonn.Engine.Pipelines.Read do
       gates: Enum.map(Info.gates(module), & &1.name),
       unexpiring: for(g <- Info.gates(module), not g.expires?, do: g.name),
       conversation_gates: for(g <- Info.gates(module), g.conversation, do: g.name),
-      lane_gates: for(g <- Info.gates(module), g.lanes, do: g.name),
+      map_gates: for(g <- Info.gates(module), g.map, do: g.name),
       capabilities: capabilities(module),
       default_run_kind: Spark.Dsl.Extension.get_opt(module, [:identity], :default_run_kind, nil),
       layers: layers(module),
@@ -146,6 +146,8 @@ defmodule Axonn.Engine.Pipelines.Read do
       capacity: Info.capacity(module),
       answers: for(g <- Info.gates(module), g.answer, into: %{}, do: {g.name, g.answer}),
       routes: for(r <- Info.routes(module), into: %{}, do: {r.name, r.start}),
+      parked: for(r <- Info.routes(module), r.parked, into: %{}, do: {r.name, r.parked}),
+      event_kinds: for(c <- Info.checks(module), kind <- c.records, uniq: true, do: kind),
       default_route: Enum.find_value(Info.routes(module), & &1.name),
       workspace_precondition: option(Info.pipeline_workspace_precondition(module)),
       lifecycle: option(Info.lifecycle_module(module)),
@@ -153,6 +155,7 @@ defmodule Axonn.Engine.Pipelines.Read do
       invariants: option(Info.lifecycle_invariants(module)) || [],
       survivors: option(Info.lifecycle_survivors(module)) || [],
       prompt: option(Info.prompt_module(module)),
+      fragments: option(Info.prompt_fragments(module)) || [],
       profile: option(Info.profile_module(module)),
       observer: option(Info.observe_module(module))
     }

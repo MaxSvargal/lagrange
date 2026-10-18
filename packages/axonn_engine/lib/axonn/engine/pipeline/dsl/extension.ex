@@ -226,6 +226,11 @@ defmodule Axonn.Engine.Pipeline.Dsl.Extension do
       refuses_on: [
         type: :any,
         doc: "`{harm, cause}`: the run ends with `cause` when this check fails."
+      ],
+      records: [
+        type: {:list, :atom},
+        default: [],
+        doc: "The run event kinds the implementation's `recorded/1` writes."
       ]
     ]
   }
@@ -323,10 +328,10 @@ defmodule Axonn.Engine.Pipeline.Dsl.Extension do
         default: false,
         doc: "Whether the gate's questions and answers join the run's conversation."
       ],
-      lanes: [
+      map: [
         type: :boolean,
         default: false,
-        doc: "Whether the run's map draws the stages before this gate as a lane."
+        doc: "Whether a `map` step over the product's items feeds this gate."
       ],
       shared?: [
         type: :boolean,
@@ -374,7 +379,13 @@ defmodule Axonn.Engine.Pipeline.Dsl.Extension do
       name: [type: :atom, required: true],
       start: [
         type: :any,
-        doc: "A role, a `{role, pass}` pair, or `nil` for a route that starts at no stage."
+        doc: "A role, a `{role, pass}` pair, or `nil` for a parked route."
+      ],
+      parked: [
+        type: :string,
+        doc:
+          "Why a run on this route runs no stage: it starts at none, and a replay " <>
+            "of one is refused with this reason."
       ],
       shared?: [
         type: :boolean,
@@ -462,7 +473,14 @@ defmodule Axonn.Engine.Pipeline.Dsl.Extension do
   @prompt %Spark.Dsl.Section{
     name: :prompt,
     describe: "What the prompts read from the product.",
-    schema: [module: [type: :atom, doc: "Implements `Axonn.Engine.PromptSource`."]]
+    schema: [
+      module: [type: :atom, doc: "Implements `Axonn.Engine.PromptSource`."],
+      fragments: [
+        type: {:list, :atom},
+        doc:
+          "Modules that `use Axonn.Engine.Prompt.Fragments`: the prompt subjects the product ships."
+      ]
+    ]
   }
 
   @layer %Spark.Dsl.Entity{

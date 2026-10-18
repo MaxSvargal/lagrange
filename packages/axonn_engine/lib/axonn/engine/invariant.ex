@@ -1,7 +1,7 @@
 defmodule Axonn.Engine.Invariant do
   @moduledoc """
   One rule that spans records no single update sees together
-  (`agents/FR-265`): a run, its decision, its design phase, its lanes.
+  (`agents/FR-265`): a run, its decision, its design phase, its items.
 
   A rule names its subjects, checks one, and repairs it when it has a safe
   repair. A pipeline lists its rules under `lifecycle invariants`; the engine

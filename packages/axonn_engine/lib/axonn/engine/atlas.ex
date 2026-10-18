@@ -2,7 +2,7 @@ defmodule Axonn.Engine.Atlas do
   @moduledoc """
   One graph of the agent system, built by inspecting the code
   (`agents/FR-278`): stages, roles and their passes, what each reads and
-  hands on, tools, lanes, queues and each subject's resolved profile.
+  hands on, tools, the `map` step over the product's items, queues and each subject's resolved profile.
   `build/1` reads no database.
   """
 
@@ -21,7 +21,7 @@ defmodule Axonn.Engine.Atlas do
   alias Axonn.Engine.StageTools
   alias Axonn.Engine.Grants
 
-  @designer "designer"
+  @map_node %{id: "map", label: "Map", title: "Map", job: nil}
 
   defstruct plan: nil,
             stages: [],
@@ -65,15 +65,23 @@ defmodule Axonn.Engine.Atlas do
 
     modules = modules(stages, Keyword.get(opts, :modules, %{}))
     pipeline = pipeline_module(Keyword.get(opts, :pipeline))
-    lane_gates = Pipelines.lane_gates(pipeline)
-    declarations = Artifacts.declarations(pipeline, stages, &gate_node(&1, lane_gates))
+    map = map_node()
+    map_gates = Pipelines.map_gates(pipeline)
+    declarations = Artifacts.declarations(pipeline, stages, &gate_node(&1, {map, map_gates}))
 
     stage_rows = Enum.with_index(stages, &stage_row(&1, &2, modules))
 
     nodes =
-      nodes(stages, stage_rows, modules, context, Map.new(declarations), {pipeline, lane_gates})
+      nodes(
+        stages,
+        stage_rows,
+        modules,
+        context,
+        Map.new(declarations),
+        {pipeline, map, map_gates}
+      )
 
-    edges = edges(stages, pipeline, lane_gates)
+    edges = edges(stages, pipeline, {map, map_gates})
     flow = flow(stage_rows, nodes, edges)
 
     %__MODULE__{
@@ -232,9 +240,12 @@ defmodule Axonn.Engine.Atlas do
     end
   end
 
-  defp gate_node(gate, lane_gates) do
-    if gate in lane_gates, do: @designer, else: "gate:#{gate}"
+  defp gate_node(gate, {map, map_gates}) do
+    if gate in map_gates, do: map.id, else: "gate:#{gate}"
   end
+
+  defp map_node,
+    do: Map.merge(@map_node, Pipelines.call(Pipelines.observer(), :map_node, [], %{}))
 
   defp artifacts(pipeline, declarations, nodes) do
     ids = MapSet.new(nodes, & &1.id)
@@ -253,7 +264,7 @@ defmodule Axonn.Engine.Atlas do
       else: []
   end
 
-  defp nodes(stages, stage_rows, modules, context, declarations, {pipeline, lane_gates}) do
+  defp nodes(stages, stage_rows, modules, context, declarations, {pipeline, map, map_gates}) do
     roles = stages |> Enum.map(& &1.role) |> Enum.uniq()
 
     role_nodes =
@@ -267,23 +278,23 @@ defmodule Axonn.Engine.Atlas do
         )
       end)
 
-    case Enum.find_index(stages, &(&1.gate in lane_gates)) do
+    case Enum.find_index(stages, &(&1.gate in map_gates)) do
       nil ->
         role_nodes
 
       _index ->
-        lanes = lanes_node(context, Map.get(declarations, @designer, []))
-        {before, rest} = Enum.split_while(role_nodes, &(not design_phase?(&1, lane_gates)))
+        step = map_step(map, context, Map.get(declarations, map.id, []))
+        {before, rest} = Enum.split_while(role_nodes, &(not mapping?(&1, map_gates)))
 
         case rest do
-          [phase | after_phase] -> before ++ [phase, lanes | after_phase]
-          [] -> role_nodes ++ [lanes]
+          [phase | after_phase] -> before ++ [phase, step | after_phase]
+          [] -> role_nodes ++ [step]
         end
     end
   end
 
-  defp design_phase?(%{passes: passes}, lane_gates),
-    do: Enum.any?(passes, &(&1.gate in lane_gates))
+  defp mapping?(%{passes: passes}, map_gates),
+    do: Enum.any?(passes, &(&1.gate in map_gates))
 
   defp role_node({pipeline, role}, rows, module, context, artifacts) do
     subject = Atom.to_string(role)
@@ -307,21 +318,23 @@ defmodule Axonn.Engine.Atlas do
     }
   end
 
-  defp lanes_node(context, artifacts) do
-    resolved = Profiles.resolve("lane", context)
+  defp map_step(map, context, artifacts) do
+    subject = PromptSubject.method_root() || map.id
+    resolved = Profiles.resolve(subject, context)
 
     %{
-      id: @designer,
-      kind: :lanes,
+      id: map.id,
+      kind: :map,
       role: nil,
-      label: "Designer (design lanes)",
+      label: map.label,
+      title: map.title,
       passes: [],
       calls: [],
       plan_output: [],
-      job: Artifacts.lanes_job(),
+      job: map.job,
       artifacts: artifacts,
       reads: [],
-      profile: profile("lane", resolved),
+      profile: profile(subject, resolved),
       tools: Grants.ceilings(:variant),
       queue: worker_queue(Pipelines.call(Pipelines.observer(), :method_worker, [], nil)),
       skills: Pipelines.call(Pipelines.observer(), :methods, [], [])
@@ -375,7 +388,7 @@ defmodule Axonn.Engine.Atlas do
   defp limit_of(opts) when is_list(opts), do: Keyword.get(opts, :limit)
   defp limit_of(_other), do: nil
 
-  defp edges(stages, pipeline, lane_gates) do
+  defp edges(stages, pipeline, {map, map_gates}) do
     judges = Pipelines.roles_with(pipeline, :judges)
     repairs_to = Pipeline.repairs_to(pipeline)
 
@@ -403,16 +416,16 @@ defmodule Axonn.Engine.Atlas do
         }
       end
 
-    lanes =
+    mapped =
       for %Stage{gate: gate} = stage <- stages,
-          gate in lane_gates,
+          gate in map_gates,
           edge <- [
-            %{from: stage_id(stage), to: @designer, kind: :lanes, gate: nil},
-            %{from: @designer, to: stage_id(stage), kind: :lanes, gate: gate}
+            %{from: stage_id(stage), to: map.id, kind: :map, gate: nil},
+            %{from: map.id, to: stage_id(stage), kind: :map, gate: gate}
           ],
           do: edge
 
-    handoffs ++ repairs ++ lanes
+    handoffs ++ repairs ++ mapped
   end
 
   defp gate_of(%Stage{gate: nil, asks: asks}) when not is_nil(asks), do: asks.kind()
@@ -496,7 +509,7 @@ defmodule Axonn.Engine.Atlas do
   end
 
   defp successors(id, edges),
-    do: for(%{from: ^id, to: to, kind: kind} <- edges, kind != :lanes, do: to)
+    do: for(%{from: ^id, to: to, kind: kind} <- edges, kind != :map, do: to)
 
   defp consumers(row, key, readers, edges) do
     for {reader, path} <- readers,

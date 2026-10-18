@@ -2,11 +2,16 @@ defmodule Axonn.Engine.Roles.PromptSections do
   @moduledoc """
   The sections `Axonn.Engine.Roles.Model.complete/4` appends to a role's
   prompt before it reaches the harness: the continuation note on a resumed
-  execute, the person's directives, the design's issues, the materialized
-  design, the run's render and items, and the conversation.
+  execute, the person's directives, the run's render and items, the chosen
+  direction, the conversation, and the sections of every module the role
+  names in its `prompt_sections` option.
 
   Each `with_*` function answers the prompt unchanged when the stage carries
   nothing for its section. Public only so `Model` can call it; not an API.
+
+  A product's section module implements this behaviour: `sections/0` names
+  each section and the engine section it is sent before, and `section/2`
+  renders it, `""` when the stage carries nothing for it.
 
   `build/3` assembles them. An execute call continuing its plan call's
   session (`agents/FR-323`) is told its task block stands. A resumed
@@ -19,13 +24,20 @@ defmodule Axonn.Engine.Roles.PromptSections do
   """
 
   alias Axonn.Engine.Conversation
+  alias Axonn.Engine.Pipeline.Dsl.Verifiers.CapabilitiesDeclared
   alias Axonn.Engine.Pipelines
   alias Axonn.Engine.Prompt.Fragment
   alias Axonn.Engine.Prompt.Markers
   alias Axonn.Engine.Roles.Context
   alias Axonn.Engine.Roles.Model
 
-  @doc "How every role and lane is asked to label each tool call (`agents/FR-307`)."
+  @doc "Each section the module renders, and the engine section it is sent before."
+  @callback sections() :: [{name :: atom(), before :: atom()}]
+
+  @doc "Section `name`'s text for `context`, or `\"\"` when the stage carries nothing for it."
+  @callback section(name :: atom(), context :: Context.t()) :: String.t()
+
+  @doc "How every role and item is asked to label each tool call (`agents/FR-307`)."
   @spec tool_labels(Axonn.Engine.Profiles.Context.t() | nil) :: String.t()
   def tool_labels(profiles \\ nil),
     do: Fragment.render("fragment.section.tool_labels", "text", %{}, profiles)
@@ -45,10 +57,8 @@ defmodule Axonn.Engine.Roles.PromptSections do
   # In the order they are appended; the directives come last, so the
   # person's own words close the prompt.
   @sections [
-    materialized_design: &__MODULE__.with_materialized_design/2,
     build: &__MODULE__.with_build/2,
     direction: &__MODULE__.with_direction/2,
-    design_issues: &__MODULE__.with_design_issues/2,
     conversation: &__MODULE__.with_conversation/2,
     tool_labels: &__MODULE__.with_tool_labels/2
   ]
@@ -93,9 +103,31 @@ defmodule Axonn.Engine.Roles.PromptSections do
   @doc "The runtime sections `context` carries, by name, in the order they are sent."
   @spec sections(Context.t()) :: [{String.t(), String.t()}]
   def sections(%Context{} = context) do
-    for {name, with_section} <- @sections,
-        (text = with_section.("", context)) != "",
+    declared = declared(context)
+
+    for {anchor, with_section} <- @sections,
+        {name, text} <-
+          declared_before(declared, anchor, context) ++ [{anchor, with_section.("", context)}],
+        text != "",
         do: {Atom.to_string(name), text}
+  end
+
+  defp declared(%Context{run: run, stage: %{role: role}}) when is_atom(role) and role != nil do
+    for module <- Pipelines.capability(run, role, :prompt_sections),
+        module not in CapabilitiesDeclared.prompt_sections(),
+        {name, before} <- module.sections(),
+        do: {before, module, name}
+  end
+
+  defp declared(_context), do: []
+
+  defp declared_before(declared, anchor, context) do
+    for {^anchor, module, name} <- declared do
+      case module.section(name, context) do
+        "" -> {name, ""}
+        text -> {name, "\n\n" <> text}
+      end
+    end
   end
 
   @doc """
@@ -189,52 +221,9 @@ defmodule Axonn.Engine.Roles.PromptSections do
     "\n\n" <> fragment("fragment.section.directives", %{directives: directives}, context)
   end
 
-  # The parts of the approved design the handoff could not
-  # read, told to the Planner and Coder so they fix them rather than ask the
-  # person to redraw. On every prompt, continuations included; before the
-  # conversation, so the person's own words stay last.
-  @doc false
-  def with_design_issues(
-        prompt,
-        %Context{stage: %{input: %{"design_issues" => [_ | _] = issues}}} = context
-      ) do
-    if project_items?(context) do
-      lines = Enum.map_join(issues, "\n", &"- #{&1["rule"]}: #{&1["detail"]}")
-      prompt <> "\n\n" <> fragment("fragment.section.design_issues", %{issues: lines}, context)
-    else
-      prompt
-    end
-  end
-
-  def with_design_issues(prompt, _context), do: prompt
-
-  # `agents`: *"The Planner plans against the materialized design"*. The
-  # approved pages are written into the workspace before the Planner is
-  # enqueued (the studio's handoff approval), and this block tells
-  # it so.
-  #
-  # ⚠️ The design is named, not pasted: the Coder edits those same files,
-  # so a copy here would disagree with them.
-  #
-  # The build roles (`agents/FR-376`); before the design issues, so the
-  # person's words stay last.
-  @doc false
-  def with_materialized_design(
-        prompt,
-        %Context{
-          stage: %{input: %{"materialized_design" => %{"environment_id" => _environment_id}}}
-        } = context
-      ) do
-    if project_items?(context),
-      do: prompt <> "\n\n" <> fragment("fragment.section.materialized_design", %{}, context),
-      else: prompt
-  end
-
-  def with_materialized_design(prompt, _context), do: prompt
-
   # The one design direction the person chose (`agents/FR-288`), for the
-  # build roles. The other lanes' directions are never sent: a model that
-  # has read three directions can mix in one the person rejected.
+  # build roles. The other directions are never sent: a model that has read
+  # three directions can mix in one the person rejected.
   @doc false
   def with_direction(
         prompt,

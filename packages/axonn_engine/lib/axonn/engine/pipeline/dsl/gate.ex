@@ -15,7 +15,7 @@ defmodule Axonn.Engine.Pipeline.Dsl.Gate do
     produces: [],
     expires?: true,
     conversation: false,
-    lanes: false,
+    map: false,
     inputs: [],
     choices: [],
     actions: []

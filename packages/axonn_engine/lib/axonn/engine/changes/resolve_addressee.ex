@@ -7,8 +7,6 @@ defmodule Axonn.Engine.Changes.ResolveAddressee do
   """
   use Ash.Resource.Change
 
-  @design_kinds [:design, :paused, :lane]
-
   @impl true
   def change(changeset, _opts, _context) do
     changeset
@@ -22,13 +20,13 @@ defmodule Axonn.Engine.Changes.ResolveAddressee do
   defp from_argument(changeset, kind) when is_atom(kind),
     do: Ash.Changeset.change_attribute(changeset, :addressee_kind, kind)
 
-  defp from_argument(changeset, {kind, ref}) when kind in [:application | @design_kinds] do
+  defp from_argument(changeset, {kind, ref}) when is_atom(kind) do
     changeset
     |> Ash.Changeset.change_attribute(:addressee_kind, kind)
     |> Ash.Changeset.change_attribute(:addressee_ref, ref)
   end
 
-  defp from_argument(changeset, {kind, run_id, ref}) when kind in @design_kinds do
+  defp from_argument(changeset, {kind, run_id, ref}) when is_atom(kind) do
     changeset
     |> from_argument({kind, ref})
     |> Ash.Changeset.change_attribute(:run_id, run_id)

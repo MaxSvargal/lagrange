@@ -75,7 +75,7 @@ defmodule Axonn.Engine.Registry do
     check_retired!(retired, tables)
 
     for name <- names, table = Map.fetch!(tables, name) do
-      Axonn.Engine.Routes.Check.check!(table.routes, table.stages)
+      Axonn.Engine.Routes.Check.check!(table.routes, table.stages, Map.keys(table.parked))
     end
 
     gate_values =

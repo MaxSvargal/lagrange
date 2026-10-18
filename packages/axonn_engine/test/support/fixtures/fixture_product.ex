@@ -1,3 +1,20 @@
+defmodule Axonn.Engine.Test.FixtureProduct.Sections do
+  @moduledoc "The writer's prompt sections: the report's outline and the reviewer's notes."
+  @behaviour Axonn.Engine.Roles.PromptSections
+
+  @impl Axonn.Engine.Roles.PromptSections
+  def sections, do: [outline: :build, notes: :conversation]
+
+  @impl Axonn.Engine.Roles.PromptSections
+  def section(:outline, %{stage: %{input: %{"outline" => %{"title" => title}}}}),
+    do: "The report's outline is titled #{title}."
+
+  def section(:notes, %{stage: %{input: %{"notes" => [_ | _] = notes}}}),
+    do: "The reviewer noted:\n" <> Enum.map_join(notes, "\n", &"- #{&1["detail"]}")
+
+  def section(_name, _context), do: ""
+end
+
 defmodule Axonn.Engine.Test.FixtureProduct do
   @moduledoc """
   The product a package test runs (`testing/FR-007`): one pipeline, two
@@ -51,6 +68,12 @@ defmodule Axonn.Engine.Test.FixtureProduct do
 
   routes do
     route(:report, start: :report_writer)
+  end
+
+  model do
+    role_options(:report_writer,
+      prompt: [sections: [Axonn.Engine.Test.FixtureProduct.Sections]]
+    )
   end
 
   gates do

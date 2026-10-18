@@ -1,6 +1,6 @@
 defmodule Axonn.Engine.Prompt.Selected do
   @moduledoc """
-  The prompt version a stage or a lane runs for one subject, chosen by its
+  The prompt version a stage or an item runs for one subject, chosen by its
   resolved profile's `prompt` field (`agents/FR-280`), with the version of
   each partial it renders.
 

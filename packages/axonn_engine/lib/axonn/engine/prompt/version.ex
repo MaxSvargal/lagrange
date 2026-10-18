@@ -1,6 +1,6 @@
 defmodule Axonn.Engine.Prompt.Version do
   @moduledoc """
-  One version of one prompt subject (`agents/FR-280`): layers 2 and 3 for a role or a lane method, or
+  One version of one prompt subject (`agents/FR-280`): layers 2 and 3 for a role or a named method, or
   the text of a partial. A role's version holds its identity and the method
   of every call, so all calls of a stage read one version.
 

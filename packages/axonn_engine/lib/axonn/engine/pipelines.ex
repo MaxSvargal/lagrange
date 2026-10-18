@@ -226,6 +226,10 @@ defmodule Axonn.Engine.Pipelines do
   @spec routes(pipeline()) :: %{atom() => term()}
   def routes(pipeline), do: table!(pipeline).routes
 
+  @doc "The parked routes of `pipeline`, each with why a run on it runs no stage."
+  @spec parked_routes(pipeline()) :: %{atom() => String.t()}
+  def parked_routes(pipeline), do: table!(pipeline).parked
+
   @doc "Whether an open gate of `kind` expires after `Axonn.Engine.Gates.wait_seconds/0`."
   @spec gate_expires?(atom()) :: boolean()
   def gate_expires?(kind), do: kind not in registry().unexpiring()
@@ -328,9 +332,9 @@ defmodule Axonn.Engine.Pipelines do
   @spec conversation_gates() :: [atom()]
   def conversation_gates, do: registry().conversation_gates()
 
-  @doc "The gates of `pipeline` before which the run's map draws a lane."
-  @spec lane_gates(pipeline() | nil) :: [atom()]
-  def lane_gates(pipeline \\ nil), do: table!(pipeline).lane_gates
+  @doc "The gates of `pipeline` a `map` step over the product's items feeds."
+  @spec map_gates(pipeline() | nil) :: [atom()]
+  def map_gates(pipeline \\ nil), do: table!(pipeline).map_gates
 
   @doc "The run kind of `pipeline` a run reached no stage declaring one has, or `nil`."
   @spec default_run_kind(pipeline() | nil) :: atom() | nil
@@ -367,6 +371,14 @@ defmodule Axonn.Engine.Pipelines do
   @doc "The worker names whose jobs a suspension leaves alone, across every pipeline."
   @spec survivors() :: [String.t()]
   def survivors, do: :survivors |> per_pipeline() |> Enum.uniq()
+
+  @doc "The run event kinds the checks of every pipeline record."
+  @spec event_kinds() :: [atom()]
+  def event_kinds, do: :event_kinds |> per_pipeline() |> Enum.uniq()
+
+  @doc false
+  @spec fragment_modules() :: [module()]
+  def fragment_modules, do: :fragments |> per_pipeline() |> Enum.uniq()
 
   @doc "The module implementing `Axonn.Engine.PromptSource` for `pipeline`, or `nil`."
   @spec prompt_source(pipeline() | nil) :: module() | nil

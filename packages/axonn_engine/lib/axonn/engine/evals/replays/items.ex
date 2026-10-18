@@ -2,9 +2,9 @@ defmodule Axonn.Engine.Evals.Replays.Items do
   @moduledoc """
   Checks and fills a golden set's items as it is published (`agents/FR-284`). Each item gets a unique `key` and a route; a recorded run must
   be the house tenant's, and gives the item its instruction and route; an
-  `app_*` item names a `base` whose project is the house tenant's. A
-  `template_edit` item is refused, since an operator's edit is not replayed,
-  and so is a `design_copy` item, since a copied design ran no stage.
+  `app_*` item names a `base` whose project is the house tenant's. An item
+  on a parked route is refused with the reason its pipeline declares, since
+  a run on it ran no stage to replay.
   """
   use Ash.Resource.Change
 
@@ -71,17 +71,14 @@ defmodule Axonn.Engine.Evals.Replays.Items do
 
   defp route(item) do
     case Enum.find(Routes.names(), &(to_string(&1) == to_string(item["route"]))) do
-      :template_edit ->
-        {:error, "item #{item["key"]}: a template edit is an operator's edit and is not replayed"}
-
-      :design_copy ->
-        {:error, "item #{item["key"]}: a copied design ran no stage and is not replayed"}
-
       nil ->
         {:error, "item #{item["key"]} names no route"}
 
       route ->
-        {:ok, Map.put(item, "route", to_string(route))}
+        case Routes.parked(route) do
+          nil -> {:ok, Map.put(item, "route", to_string(route))}
+          reason -> {:error, "item #{item["key"]}: #{reason} and is not replayed"}
+        end
     end
   end
 

@@ -297,12 +297,12 @@ defmodule Axonn.Engine.Pipeline do
 
   @doc """
   Whether `stage` is the design phase's row: the one holding a gate declared
-  with `lanes: true`, under which the lanes' designs are recorded.
+  with `map: true`, under which the mapped items' work is recorded.
   """
   @spec design_phase?(Engine.Stage.t() | {atom(), atom() | nil}) :: boolean()
   def design_phase?(stage) do
     case stage_for(stage) do
-      %Stage{gate: gate} when not is_nil(gate) -> gate in Pipelines.lane_gates(owner(stage))
+      %Stage{gate: gate} when not is_nil(gate) -> gate in Pipelines.map_gates(owner(stage))
       _other -> false
     end
   end
@@ -312,8 +312,8 @@ defmodule Axonn.Engine.Pipeline do
   """
   @spec design_phase() :: {atom(), atom() | nil}
   def design_phase do
-    lanes = Pipelines.lane_gates(Pipelines.configured())
-    %Stage{role: role, pass: pass} = Enum.find(stages(), &(&1.gate in lanes))
+    gates = Pipelines.map_gates(Pipelines.configured())
+    %Stage{role: role, pass: pass} = Enum.find(stages(), &(&1.gate in gates))
     {role, pass}
   end
 
@@ -570,8 +570,8 @@ defmodule Axonn.Engine.Pipeline do
 
   defp design_issues(%Engine.Stage{}), do: %{}
 
-  # The chosen lane's direction (`agents/FR-288`), lifted by
-  # `Axonn.Engine.Gates` on the design gate's resume and carried to every
+  # The chosen design's direction (`agents/FR-288`), lifted by the
+  # product's `resumed_input/3` on the design gate's resume and carried to every
   # later build stage. Absent rather than empty, like `design_issues/1`.
   defp direction(%Engine.Stage{input: %{"direction" => %{} = direction}}),
     do: %{"direction" => direction}

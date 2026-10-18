@@ -1,6 +1,6 @@
 defmodule Axonn.Engine.Profiles.Profile do
   @moduledoc """
-  What a stage or a lane launches with (`agents/FR-275`).
+  What a stage or an item launches with (`agents/FR-275`).
 
   The launch fields:
 

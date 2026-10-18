@@ -11,19 +11,39 @@ defmodule Axonn.Engine.Lifecycle do
   @callback on_pause(run_id :: String.t(), opts :: keyword()) ::
               {:ok, term()} | {:error, term()}
 
-  @doc "Lets that work go on, carrying the person's sentence."
-  @callback on_resume(run_id :: String.t(), sentence :: String.t() | nil, opts :: keyword()) ::
+  @doc """
+  The items of the product's parked work for a run, each a map or struct
+  with an `:id` a sentence can be addressed to. The engine resumes each one.
+  """
+  @callback paused_items(run_id :: String.t(), opts :: keyword()) ::
+              {:ok, [%{required(:id) => term(), optional(atom()) => term()}]} | {:error, term()}
+
+  @doc "Lets one parked item go on, with its own instruction or `nil`."
+  @callback resume_item(item :: term(), instruction :: String.t() | nil, opts :: keyword()) ::
               {:ok, term()} | {:error, term()}
 
-  @doc "`:ok` when a sentence about `target` can reach the parked work, or why not."
+  @doc "`:ok` when a sentence about item `target` can reach the parked work, or why not."
   @callback pausable(run_id :: String.t(), target :: term(), opts :: keyword()) ::
               :ok | {:error, term()}
+
+  @doc """
+  The input a stage resumed by a person's gate `decision` starts with: the
+  engine's `input`, with what the product lifts out of the decision.
+  """
+  @callback resumed_input(input :: map(), run :: struct(), decision :: map()) :: map()
 
   @doc "Ends the product's work for a run being torn down."
   @callback on_run_ended(run :: struct(), opts :: keyword()) :: :ok | {:error, term()}
 
   @doc "Told after the commit that a run's gate expired."
   @callback on_decision_expired(gate :: struct()) :: term()
+
+  @doc """
+  Queues the start of a brief held behind a run that ended, inside the
+  ending's transaction.
+  """
+  @callback queue_held_brief(thread_id :: String.t(), tenant_id :: String.t()) ::
+              {:ok, term()} | {:error, term()}
 
   @doc "Starts a run for a brief held while its conversation was busy."
   @callback start_held_brief(thread_id :: String.t(), scope :: struct()) ::
@@ -52,10 +72,13 @@ defmodule Axonn.Engine.Lifecycle do
 
   @optional_callbacks on_pause: 2,
                       on_fork: 3,
-                      on_resume: 3,
+                      paused_items: 2,
+                      resume_item: 3,
                       pausable: 3,
+                      resumed_input: 3,
                       on_run_ended: 2,
                       on_decision_expired: 1,
+                      queue_held_brief: 2,
                       start_held_brief: 2,
                       send_held_brief_now: 5
 end

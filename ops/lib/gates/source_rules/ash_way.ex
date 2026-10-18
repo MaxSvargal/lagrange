@@ -66,13 +66,13 @@ defmodule Ops.Gates.SourceRules.AshWay do
     "apps/axonn/lib/axonn/build/first_pass.ex" =>
       "a read-only share over `engine_stages` with a subquery anti-join; " <>
         "an operator report, no row is loaded",
-    "packages/axonn_engine/lib/axonn/engine/hand_written.ex" =>
+    "apps/axonn/lib/axonn/build/hand_written.ex" =>
       "a read-only report over `engine_run_events` and `engine_stages` " <>
         "selecting two columns of an unbounded window, which no read action returns",
     "packages/axonn_engine/lib/axonn/engine/workers/raw_capture_sweep_worker.ex" =>
       "a counted DELETE of old executor recordings with a correlated anti-join " <>
         "against `record` replay pairs; no Ash bulk destroy expresses the `exists`",
-    "packages/axonn_engine/lib/axonn/engine/workers/send_held_brief_now_worker.ex" =>
+    "apps/axonn/lib/axonn/studio/workers/send_held_brief_now_worker.ex" =>
       "reads this worker's live `Oban.Job` rows by `args->>'thread_id'`; " <>
         "no Ash resource owns `oban_jobs`",
     "packages/axonn_engine/lib/axonn/engine/flow/resume.ex" =>

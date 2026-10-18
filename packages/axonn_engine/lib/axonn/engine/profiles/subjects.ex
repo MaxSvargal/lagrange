@@ -5,12 +5,14 @@ defmodule Axonn.Engine.Profiles.Subjects do
 
   Subjects follow one grammar, `role[.pass][.call]`, and a subject inherits
   from each of its prefixes (`chain/1`): `coder` < `coder.execute`,
-  `planner` < `planner.settle` < `planner.settle.plan`, `lane` < `lane.free`.
+  `planner` < `planner.settle` < `planner.settle.plan`, and a named
+  method's root < the method (`<root>` < `<root>.<method>`).
 
     * each `Axonn.Engine.Pipeline.stages/0` role, its calls (`plan`,
       `execute`) and, for the planner, its passes and their calls;
     * each model reader, `reader.<reading>`;
-    * `lane` and each lane method, `lane.<method>`;
+    * the product's named methods' root and each method under it
+      (`Axonn.Engine.PromptSource.method_subjects/0`);
     * the subjects each registered pipeline's roles declare (`design/FR-432`),
       such as `capture.analyst`, `capture.scripts` and `capture.adapter`;
     * `image.generate`, the platform's image generation, which carries only
@@ -22,20 +24,21 @@ defmodule Axonn.Engine.Profiles.Subjects do
 
   alias Axonn.Engine.Pipeline
   alias Axonn.Engine.Pipelines
+  alias Axonn.Engine.Prompt
 
   @calls ~w(plan execute)
   @readers ~w(size progress conversation waiting)
   @images ~w(image.generate)
 
   @type subject :: String.t()
-  @type kind :: :role | :lane | :reader | :declared | :prompt | :image
+  @type kind :: :role | :item | :reader | :declared | :prompt | :image
 
   @doc "Every subject, roles first."
   @spec all() :: [subject()]
   def all,
     do:
       roles() ++
-        readers() ++ lanes() ++ Pipelines.declared_subjects() ++ @images ++ prompt_subjects()
+        readers() ++ items() ++ Pipelines.declared_subjects() ++ @images ++ prompt_subjects()
 
   @doc "The pipeline's subjects: each role, its passes and their calls."
   @spec roles() :: [subject()]
@@ -57,11 +60,13 @@ defmodule Axonn.Engine.Profiles.Subjects do
   @spec readers() :: [subject()]
   def readers, do: Enum.map(@readers, &"reader.#{&1}")
 
-  @doc "`lane` and each lane method."
-  @spec lanes() :: [subject()]
-  def lanes do
-    lanes = Axonn.Engine.Pipelines.call(Axonn.Engine.Pipelines.prompt_source(), :methods, [], [])
-    ["lane" | Enum.map(lanes, &"lane.#{&1}")]
+  @doc "The named methods' root and each method under it; `[]` when the product names none."
+  @spec items() :: [subject()]
+  def items do
+    case Prompt.Subject.method_root() do
+      nil -> []
+      root -> [root | Prompt.Subject.named_methods()]
+    end
   end
 
   @doc "The prompt-only subjects, from application configuration."
@@ -70,7 +75,7 @@ defmodule Axonn.Engine.Profiles.Subjects do
     configured =
       :axonn_engine |> Axonn.Config.get_env(__MODULE__, []) |> Keyword.get(:prompt_subjects, [])
 
-    Enum.uniq(configured ++ Axonn.Engine.Prompt.Subject.prompt_only())
+    Enum.uniq(configured ++ Prompt.Subject.prompt_only())
   end
 
   @doc "Whether `subject` is on the list."
@@ -88,8 +93,10 @@ defmodule Axonn.Engine.Profiles.Subjects do
   end
 
   defp kind_of_segment(subject) do
+    root = Prompt.Subject.method_root()
+
     case String.split(subject, ".", parts: 2) do
-      ["lane" | _] -> :lane
+      [^root | _] -> :item
       ["reader" | _] -> :reader
       ["image" | _] -> :image
       [prefix | _] when prefix in ["partial", "fragment", "tool"] -> :prompt
@@ -134,12 +141,12 @@ defmodule Axonn.Engine.Profiles.Subjects do
     if "#{base}.#{call}" in roles(), do: "#{base}.#{call}", else: base
   end
 
-  @doc "The subject a design lane of `method` launches as."
-  @spec for_lane(String.t() | nil) :: subject()
-  def for_lane(nil), do: "lane"
-
-  def for_lane(method) do
-    if "lane.#{method}" in lanes(), do: "lane.#{method}", else: "lane"
+  @doc "The subject an item running named method `method` launches as."
+  @spec for_item(String.t() | nil) :: subject()
+  def for_item(method) do
+    root = Prompt.Subject.method_root()
+    named = "#{root}.#{method}"
+    if method && named in items(), do: named, else: root
   end
 
   @doc """
