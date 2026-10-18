@@ -226,6 +226,11 @@ defmodule Axonn.Engine.Pipeline.Dsl.Extension do
       refuses_on: [
         type: :any,
         doc: "`{harm, cause}`: the run ends with `cause` when this check fails."
+      ],
+      records: [
+        type: {:list, :atom},
+        default: [],
+        doc: "The run event kinds the implementation's `recorded/1` writes."
       ]
     ]
   }
@@ -472,7 +477,8 @@ defmodule Axonn.Engine.Pipeline.Dsl.Extension do
       module: [type: :atom, doc: "Implements `Axonn.Engine.PromptSource`."],
       fragments: [
         type: {:list, :atom},
-        doc: "Modules that `use Axonn.Engine.Prompt.Fragments`: the prompt subjects the product ships."
+        doc:
+          "Modules that `use Axonn.Engine.Prompt.Fragments`: the prompt subjects the product ships."
       ]
     ]
   }

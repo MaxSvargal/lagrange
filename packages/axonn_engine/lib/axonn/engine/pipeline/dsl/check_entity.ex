@@ -8,7 +8,8 @@ defmodule Axonn.Engine.Pipeline.Dsl.CheckEntity do
     :hold_at,
     :refuses_on,
     :__spark_metadata__,
-    blocking: true
+    blocking: true,
+    records: []
   ]
 
   @type t :: %__MODULE__{}

@@ -372,6 +372,10 @@ defmodule Axonn.Engine.Pipelines do
   @spec survivors() :: [String.t()]
   def survivors, do: :survivors |> per_pipeline() |> Enum.uniq()
 
+  @doc "The run event kinds the checks of every pipeline record."
+  @spec event_kinds() :: [atom()]
+  def event_kinds, do: :event_kinds |> per_pipeline() |> Enum.uniq()
+
   @doc false
   @spec fragment_modules() :: [module()]
   def fragment_modules, do: :fragments |> per_pipeline() |> Enum.uniq()

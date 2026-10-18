@@ -147,6 +147,7 @@ defmodule Axonn.Engine.Pipelines.Read do
       answers: for(g <- Info.gates(module), g.answer, into: %{}, do: {g.name, g.answer}),
       routes: for(r <- Info.routes(module), into: %{}, do: {r.name, r.start}),
       parked: for(r <- Info.routes(module), r.parked, into: %{}, do: {r.name, r.parked}),
+      event_kinds: for(c <- Info.checks(module), kind <- c.records, uniq: true, do: kind),
       default_route: Enum.find_value(Info.routes(module), & &1.name),
       workspace_precondition: option(Info.pipeline_workspace_precondition(module)),
       lifecycle: option(Info.lifecycle_module(module)),

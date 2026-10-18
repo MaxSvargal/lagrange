@@ -64,8 +64,6 @@ defmodule Axonn.Engine.RunEvent do
     :tool_call,
     :harness_event,
     :page_set_bound_raised,
-    :proof_passed,
-    :proof_not_run,
     :check_judged,
     :stage_skipped,
     :tool_withheld,
@@ -112,24 +110,17 @@ defmodule Axonn.Engine.RunEvent do
   # ⚠️ Not model output, and never folded into `:model_output`: that carries text
   # the model produced, the opposite safety class to platform-authored strings.
 
-  # `:proof_passed` and `:proof_not_run`. The first says a Coder
-  # turn's application generated, migrated, compiled, seeded and answered every route
-  # below a 500, and names the routes. The second says the proof could not be asked
-  # (no sandbox, or one that would not start) and why, so a skipped proof never reads
-  # as a pass. A failed proof has no kind: it loops back, and its `:handoff` is the row.
-
   # `:check_judged` says one declared check judged one stage (`agents/FR-410`):
   # `stage_id` (`nil` for a precondition, judged before its stage row exists),
   # `check`, `verdict` (`passed`, `failed` or `not_run`), `blocking`,
   # `artifact_id`, `duration_ms`, and the `report` or `reason`.
 
   @doc """
-  The closed set of event kinds.
-
-  Exported so a test can assert totality over it rather than restating it.
+  The event kinds: the engine's, then those the registered pipelines' checks
+  declare they record.
   """
   @spec kinds() :: [atom()]
-  def kinds, do: @kinds
+  def kinds, do: @kinds ++ (Axonn.Engine.Pipelines.event_kinds() -- @kinds)
 
   postgres do
     table("engine_run_events")
@@ -209,7 +200,6 @@ defmodule Axonn.Engine.RunEvent do
     attribute :kind, :atom do
       allow_nil?(false)
       public?(true)
-      constraints(one_of: @kinds)
     end
 
     # Nullable: `:gate_opened` and `:terminal` belong to the run, not to any one
@@ -307,14 +297,13 @@ defmodule Axonn.Engine.RunEvent do
         allow_nil?(false)
       end
 
-      # ⚠️ Constrained to the attribute's closed set: an unconstrained atom would
-      # accept `:termnal` and return nothing, which every caller reads as *no such
-      # event yet*.
+      # ⚠️ Constrained to `kinds/0`: an unconstrained atom would accept `:termnal`
+      # and return nothing, which every caller reads as *no such event yet*.
       argument :kind, :atom do
         allow_nil?(false)
-        constraints(one_of: @kinds)
       end
 
+      validate(Axonn.Engine.RunEvent.Validations.DeclaredKind)
       filter(expr(run_id == ^arg(:run_id) and kind == ^arg(:kind)))
       prepare(build(sort: [seq: :desc], limit: 1))
     end
@@ -343,8 +332,9 @@ defmodule Axonn.Engine.RunEvent do
 
       argument :kind, :atom do
         allow_nil?(false)
-        constraints(one_of: @kinds)
       end
+
+      validate(Axonn.Engine.RunEvent.Validations.DeclaredKind)
 
       filter(
         expr(run_id == ^arg(:run_id) and stage_id == ^arg(:stage_id) and kind == ^arg(:kind))
@@ -388,6 +378,7 @@ defmodule Axonn.Engine.RunEvent do
       # refused; declared first, so the validation below reads the repair.
       change(Axonn.Engine.Changes.NameASettledCall)
 
+      validate(Axonn.Engine.RunEvent.Validations.DeclaredKind)
       validate(Axonn.Engine.RunEvent.Validations.TranscriptPayload)
 
       # ⚠️ Asks whether the run may still have events at all: an invocation can
