@@ -65,6 +65,7 @@ Hosting	Accounts	7	# change: refine-the-platform-and-framework
 Hosting	Billing	1
 Hosting	Http	1
 Hosting	Metering	1
+Hosting	ModelAccess	2
 Hosting	Operators	1
 Hosting	Product	1	# change: refine-the-platform-and-framework
 Hosting	Repo	12
@@ -74,7 +75,7 @@ Hosting	Tenancy	4
 Metering	Product	2	# change: refine-the-platform-and-framework
 Metering	Tenancy	2
 ModelAccess	Assets	1
-ModelAccess	Engine	28
+ModelAccess	Engine	30
 ModelAccess	Http	3
 ModelAccess	Metering	2
 ModelAccess	Operators	9

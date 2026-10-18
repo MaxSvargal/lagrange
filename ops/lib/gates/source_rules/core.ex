@@ -50,9 +50,9 @@ defmodule Ops.Gates.SourceRules.Core do
     "apps/axonn/lib/axonn/hosting/probe.ex" =>
       "polls a generated app this platform is running on loopback; it is a " <>
         "readiness gate, not a reference fetch, and no designer names its address",
-    "apps/axonn/lib/axonn/hosting/ai_gateway.ex" =>
-      "relays the model's reply as server-sent events while it arrives, " <>
-        "which Axonn.Http's capped body cannot; its embeddings go through Axonn.Http"
+    "packages/axonn_model_access/lib/axonn/model_access/api/provider/anthropic.ex" =>
+      "streams the model's reply as server-sent events while it arrives, " <>
+        "which Axonn.Http's capped body cannot"
   }
 
   @clients [:Req, :HTTPoison, :Tesla, :Finch, :Mint, :Mojito]

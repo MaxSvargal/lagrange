@@ -381,6 +381,8 @@
   "ModelAccess" => [
     layer: :l2,
     exports: [
+      Axonn.ModelAccess.Api.Provider.Anthropic,
+      Axonn.ModelAccess.Backend,
       Axonn.ModelAccess.Bounds,
       Axonn.ModelAccess.Catalog,
       Axonn.ModelAccess.Cli.Egress,

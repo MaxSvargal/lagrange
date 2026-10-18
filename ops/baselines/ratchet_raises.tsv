@@ -11,10 +11,10 @@ apps/axonn_web/studio-surface.ceiling	176
 apps/axonn_web/ui-kit-js.ceiling	5
 docs/agents/bytes.ceiling	12
 docs/agents/unenforced-rules.ceiling	1
-ops/baselines/domain_graph.tsv	109
+ops/baselines/domain_graph.tsv	111
 ops/baselines/effects_check.tsv	1
 ops/baselines/hand_made_test_lines.tsv	1
-ops/baselines/context_exports.tsv	14
+ops/baselines/context_exports.tsv	15
 ops/baselines/role_options.ceiling	1
 ops/baselines/framework_vocabulary.tsv	4
 ops/baselines/ratchet_raises.tsv	42
