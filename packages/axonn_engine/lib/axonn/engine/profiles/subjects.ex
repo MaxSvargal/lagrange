@@ -68,7 +68,7 @@ defmodule Axonn.Engine.Profiles.Subjects do
   @spec prompt_subjects() :: [subject()]
   def prompt_subjects do
     configured =
-      :axonn_engine |> Application.get_env(__MODULE__, []) |> Keyword.get(:prompt_subjects, [])
+      :axonn_engine |> Axonn.Config.get_env(__MODULE__, []) |> Keyword.get(:prompt_subjects, [])
 
     Enum.uniq(configured ++ Axonn.Engine.Prompt.Subject.prompt_only())
   end

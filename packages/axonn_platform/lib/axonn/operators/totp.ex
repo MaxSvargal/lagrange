@@ -73,7 +73,7 @@ defmodule Axonn.Operators.Totp do
   end
 
   defp keys do
-    base = Application.fetch_env!(:axonn, :token_signing_secret)
+    base = Axonn.Config.fetch_env!(:axonn, :token_signing_secret)
 
     {Plug.Crypto.KeyGenerator.generate(base, "operator totp", length: 32),
      Plug.Crypto.KeyGenerator.generate(base, "operator totp signing", length: 32)}

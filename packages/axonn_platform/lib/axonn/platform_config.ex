@@ -9,7 +9,7 @@ defmodule Axonn.Platform.Config do
 
   @doc "Every key under `config :axonn_platform, Axonn.Platform`."
   @spec all() :: keyword()
-  def all, do: Application.get_env(@app, Axonn.Platform, [])
+  def all, do: Axonn.Config.get_env(@app, Axonn.Platform, [])
 
   @doc "The repo every platform resource and query writes through."
   @spec repo() :: module()

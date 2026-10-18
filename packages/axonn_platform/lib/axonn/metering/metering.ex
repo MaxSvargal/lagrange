@@ -35,7 +35,7 @@ defmodule Axonn.Metering do
       define(:list_accounting_gaps, action: :read)
     end
 
-    resource Axonn.Metering.OffboardedTenant
+    resource(Axonn.Metering.OffboardedTenant)
 
     resource Axonn.Metering.SpendAuthorization do
       define(:record_spend_authorization, action: :record)
@@ -230,7 +230,7 @@ defmodule Axonn.Metering do
   """
   @spec spend_bounds() :: %{atom() => %{consulted_by: [module()]}}
   def spend_bounds do
-    consulters = Application.get_env(:axonn, :spend_bound_consulters, %{})
+    consulters = Axonn.Config.get_env(:axonn, :spend_bound_consulters, %{})
 
     for bound <- [:run_budget, :hard_limit],
         callers = Map.get(consulters, bound, []),

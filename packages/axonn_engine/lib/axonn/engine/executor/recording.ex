@@ -277,7 +277,7 @@ defmodule Axonn.Engine.Executor.Recording do
   end
 
   defp take_failure do
-    case Application.get_env(:axonn_engine, __MODULE__, [])[:fail_next] do
+    case Axonn.Config.get_env(:axonn_engine, __MODULE__, [])[:fail_next] do
       nil ->
         :ok
 

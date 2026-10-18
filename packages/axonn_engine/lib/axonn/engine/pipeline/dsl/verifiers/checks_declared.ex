@@ -170,7 +170,7 @@ defmodule Axonn.Engine.Pipeline.Dsl.Verifiers.ChecksDeclared do
   end
 
   defp registered_causes(module, mode) do
-    others = Enum.reject(Application.get_env(:axonn, :pipelines, []), &(&1 == module))
+    others = Enum.reject(Axonn.Config.get_env(:axonn, :pipelines, []), &(&1 == module))
 
     if Enum.all?(others, &(Support.available(&1, mode) == :yes)),
       do: Enum.flat_map(others, &causes_of/1),

@@ -293,6 +293,6 @@ defmodule Axonn.Billing.Providers.Stripe do
   defp currency, do: Atom.to_string(Axonn.Product.Declaration.identity().currency)
 
   defp config(key, default) do
-    :axonn |> Application.get_env(Billing, []) |> Keyword.get(key, default)
+    :axonn |> Axonn.Config.get_env(Billing, []) |> Keyword.get(key, default)
   end
 end

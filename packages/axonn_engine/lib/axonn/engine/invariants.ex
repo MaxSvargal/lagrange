@@ -32,7 +32,7 @@ defmodule Axonn.Engine.Invariants do
   def rules,
     do:
       :axonn_engine
-      |> Application.get_env(__MODULE__, [])
+      |> Axonn.Config.get_env(__MODULE__, [])
       |> Keyword.get_lazy(:rules, &Axonn.Engine.Pipelines.invariants/0)
 
   @doc "Every rule's code, in registry order."
@@ -61,7 +61,7 @@ defmodule Axonn.Engine.Invariants do
   end
 
   defp after_transition? do
-    :axonn_engine |> Application.get_env(__MODULE__, []) |> Keyword.get(:after_transition, true)
+    :axonn_engine |> Axonn.Config.get_env(__MODULE__, []) |> Keyword.get(:after_transition, true)
   end
 
   defp start_check(run_id) do

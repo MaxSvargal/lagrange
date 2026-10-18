@@ -103,5 +103,5 @@ defmodule Axonn.Verification.Runtime do
       :ok
   end
 
-  defp config, do: Application.get_env(:axonn_resource, Axonn.Verification, [])
+  defp config, do: Axonn.Config.get_env(:axonn_resource, Axonn.Verification, [])
 end

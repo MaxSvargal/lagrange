@@ -36,7 +36,7 @@ defmodule Axonn.Accounts.LocalIdentity do
   """
   @spec email() :: String.t()
   def email do
-    case Application.get_env(:axonn, :local_identity_email) do
+    case Axonn.Config.get_env(:axonn, :local_identity_email) do
       value when is_binary(value) and value != "" -> value
       _absent -> @default_email
     end

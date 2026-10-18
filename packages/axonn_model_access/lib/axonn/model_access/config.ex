@@ -10,11 +10,11 @@ defmodule Axonn.ModelAccess.Config do
 
   @doc "Every key under `config :axonn_model_access, Axonn.ModelAccess`."
   @spec all() :: keyword()
-  def all, do: Application.get_env(@app, Axonn.ModelAccess, [])
+  def all, do: Axonn.Config.get_env(@app, Axonn.ModelAccess, [])
 
   @doc "The settings of `module`, `config :axonn_model_access, module`."
   @spec of(module()) :: keyword()
-  def of(module), do: Application.get_env(@app, module, [])
+  def of(module), do: Axonn.Config.get_env(@app, module, [])
 
   @doc "The PubSub ModelAccess broadcasts on."
   @spec pubsub() :: atom()

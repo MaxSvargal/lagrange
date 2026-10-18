@@ -77,7 +77,7 @@ defmodule Axonn.Engine.Changes.SettleLapsedStage do
   @spec resume_allowance() :: non_neg_integer()
   def resume_allowance do
     :axonn_engine
-    |> Application.get_env(Axonn.Engine.StageRunner, [])
+    |> Axonn.Config.get_env(Axonn.Engine.StageRunner, [])
     |> Keyword.get(:resume_allowance, 2)
   end
 

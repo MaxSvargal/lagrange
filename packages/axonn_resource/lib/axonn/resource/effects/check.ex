@@ -74,7 +74,7 @@ defmodule Axonn.Resource.Effects.Check do
   end
 
   defp rules(opts) do
-    config = Application.get_env(:axonn_resource, :effects_check, [])
+    config = Axonn.Config.get_env(:axonn_resource, :effects_check, [])
 
     %{
       external: Keyword.get(opts, :external, Keyword.get(config, :external, []) ++ @external),

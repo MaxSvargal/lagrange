@@ -19,7 +19,7 @@ defmodule Axonn.Accounts.IdentityUrl do
   """
   @spec base_url() :: String.t()
   def base_url do
-    case Application.get_env(:axonn, :identity_base_url) do
+    case Axonn.Config.get_env(:axonn, :identity_base_url) do
       url when is_binary(url) and url != "" ->
         String.trim_trailing(url, "/")
 

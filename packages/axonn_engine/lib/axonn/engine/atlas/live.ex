@@ -38,7 +38,7 @@ defmodule Axonn.Engine.Atlas.Live do
   @spec late_after(atom() | String.t()) :: pos_integer()
   def late_after(queue) do
     :axonn_engine
-    |> Application.get_env(__MODULE__, [])
+    |> Axonn.Config.get_env(__MODULE__, [])
     |> Keyword.get(:late_after, %{})
     |> Enum.find_value(@default_late_after, fn {name, seconds} ->
       if to_string(name) == to_string(queue), do: seconds

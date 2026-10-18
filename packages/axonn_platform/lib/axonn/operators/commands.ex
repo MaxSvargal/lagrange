@@ -121,7 +121,7 @@ defmodule Axonn.Operators.Commands do
   """
   @spec enrollment_url(String.t()) :: String.t()
   def enrollment_url(token) do
-    Application.fetch_env!(:axonn, :admin_base_url)
+    Axonn.Config.fetch_env!(:axonn, :admin_base_url)
     |> URI.parse()
     |> URI.append_path("/enroll")
     |> URI.append_query(URI.encode_query(%{"token" => token}))

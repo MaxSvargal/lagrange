@@ -58,7 +58,7 @@ defmodule Axonn.Mailer.CaptureAdapter do
   # task or Oban job still reaches the test process.
   defp capture(message) do
     pids =
-      case Application.get_env(:swoosh, :shared_test_process) do
+      case Axonn.Config.get_env(:swoosh, :shared_test_process) do
         nil -> Enum.uniq([self() | List.wrap(Process.get(:"$callers"))])
         pid -> [pid]
       end
@@ -69,7 +69,7 @@ defmodule Axonn.Mailer.CaptureAdapter do
   end
 
   defp stubbed? do
-    case Application.get_env(:swoosh, :api_client) do
+    case Axonn.Config.get_env(:swoosh, :api_client) do
       false -> false
       nil -> false
       _client -> true

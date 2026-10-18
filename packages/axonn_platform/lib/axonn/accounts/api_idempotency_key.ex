@@ -19,7 +19,9 @@ defmodule Axonn.Accounts.ApiIdempotencyKey do
   @doc "When a key claimed now expires."
   @spec expires_at() :: DateTime.t()
   def expires_at do
-    lifetime = Application.get_env(:axonn, __MODULE__, [])[:lifetime_seconds] || @lifetime_seconds
+    lifetime =
+      Axonn.Config.get_env(:axonn, __MODULE__, [])[:lifetime_seconds] || @lifetime_seconds
+
     DateTime.add(DateTime.utc_now(), lifetime, :second)
   end
 

@@ -48,7 +48,7 @@ defmodule Axonn.Tracing do
   @spec enabled?() :: boolean()
   def enabled? do
     :axonn_engine
-    |> Application.get_env(__MODULE__, [])
+    |> Axonn.Config.get_env(__MODULE__, [])
     |> Keyword.get(:enabled, false)
   end
 
@@ -77,7 +77,7 @@ defmodule Axonn.Tracing do
     detach()
 
     Application.put_env(:ash, :tracer, [
-      OpentelemetryAsh | List.wrap(Application.get_env(:ash, :tracer))
+      OpentelemetryAsh | List.wrap(Axonn.Config.get_env(:ash, :tracer))
     ])
 
     # ⚠️ `db_statement: :disabled` is the package default, restated because
@@ -93,7 +93,7 @@ defmodule Axonn.Tracing do
   @doc "Undoes `attach/0`. For tests."
   @spec detach() :: :ok
   def detach do
-    case Application.get_env(:ash, :tracer) |> List.wrap() |> List.delete(OpentelemetryAsh) do
+    case Axonn.Config.get_env(:ash, :tracer) |> List.wrap() |> List.delete(OpentelemetryAsh) do
       [] -> Application.delete_env(:ash, :tracer)
       rest -> Application.put_env(:ash, :tracer, rest)
     end

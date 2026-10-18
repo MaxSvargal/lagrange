@@ -1,0 +1,72 @@
+defmodule Axonn.Config do
+  @moduledoc """
+  The application environment as the platform reads it (`testing/FR-025`).
+  Compiled for `:test`, a value a test set with `Axonn.TestKit.Config.with_config/2`
+  is read first, from the calling process or a process in its `$callers` or
+  `$ancestors`; compiled for any other environment, these are
+  `Application.get_env/3`, `fetch_env/2` and `fetch_env!/2`.
+  """
+
+  @overrides? Mix.env() == :test
+
+  @doc "The value of `key` under `app`, or `default`."
+  @spec get_env(atom(), term(), term()) :: term()
+  def get_env(app, key, default \\ nil) do
+    case override(app, key) do
+      {:ok, value} -> value
+      :error -> Application.get_env(app, key, default)
+    end
+  end
+
+  @doc "`{:ok, value}` of `key` under `app`, or `:error`."
+  @spec fetch_env(atom(), term()) :: {:ok, term()} | :error
+  def fetch_env(app, key) do
+    case override(app, key) do
+      {:ok, _} = found -> found
+      :error -> Application.fetch_env(app, key)
+    end
+  end
+
+  @doc "The value of `key` under `app`; raises when it is not set."
+  @spec fetch_env!(atom(), term()) :: term()
+  def fetch_env!(app, key) do
+    case override(app, key) do
+      {:ok, value} -> value
+      :error -> Application.fetch_env!(app, key)
+    end
+  end
+
+  if @overrides? do
+    @doc false
+    def override(app, key) do
+      [self() | Process.get(:"$callers", [])]
+      |> Enum.concat(Process.get(:"$ancestors", []))
+      |> Enum.find_value(:error, &overridden(&1, app, key))
+    end
+
+    defp overridden(pid, app, key) when is_pid(pid) do
+      entries =
+        if pid == self() do
+          Process.get({__MODULE__, app})
+        else
+          case Process.info(pid, :dictionary) do
+            {:dictionary, dictionary} ->
+              List.keyfind(dictionary, {__MODULE__, app}, 0, {nil, nil}) |> elem(1)
+
+            nil ->
+              nil
+          end
+        end
+
+      case entries do
+        %{^key => value} -> {:ok, value}
+        _ -> nil
+      end
+    end
+
+    defp overridden(_name, _app, _key), do: nil
+  else
+    @doc false
+    def override(_app, _key), do: :error
+  end
+end

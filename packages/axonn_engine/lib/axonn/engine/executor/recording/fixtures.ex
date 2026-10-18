@@ -46,7 +46,7 @@ defmodule Axonn.Engine.Executor.Recording.Fixtures do
   @doc "The prompt as a fixture replay's `prompt_override:` edits it."
   @spec prompt(term()) :: term()
   def prompt(prompt) when is_binary(prompt) do
-    case Application.get_env(:axonn_engine, __MODULE__, [])[:prompt_override] do
+    case Axonn.Config.get_env(:axonn_engine, __MODULE__, [])[:prompt_override] do
       edit when is_function(edit, 1) -> edit.(prompt)
       _none -> prompt
     end
@@ -129,8 +129,8 @@ defmodule Axonn.Engine.Executor.Recording.Fixtures do
   defp arm("b"), do: :b
 
   defp with_settings(opts, fun) do
-    model = Application.get_env(:axonn_engine, Model, [])
-    fixtures = Application.get_env(:axonn_engine, __MODULE__)
+    model = Axonn.Config.get_env(:axonn_engine, Model, [])
+    fixtures = Axonn.Config.get_env(:axonn_engine, __MODULE__)
 
     if opts[:network] == :deny,
       do:

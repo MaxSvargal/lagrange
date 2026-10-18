@@ -103,7 +103,7 @@ defmodule Axonn.Engine.Roles.Model.Guard do
   @spec verify_at_boot?() :: boolean()
   def verify_at_boot? do
     :axonn_engine
-    |> Application.get_env(Model, [])
+    |> Axonn.Config.get_env(Model, [])
     |> Keyword.get(:verify_at_boot?, true)
   end
 
@@ -289,7 +289,7 @@ defmodule Axonn.Engine.Roles.Model.Guard do
   # Read only to say it is ignored: refusing to boot over a setting that cannot
   # select anything would stop a working node and protect nothing.
   defp warn_retired_backend_key do
-    if Keyword.has_key?(Application.get_env(:axonn_engine, Model, []), :backend) do
+    if Keyword.has_key?(Axonn.Config.get_env(:axonn_engine, Model, []), :backend) do
       require Logger
 
       Logger.warning(

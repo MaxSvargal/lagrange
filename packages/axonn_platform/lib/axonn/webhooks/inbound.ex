@@ -90,7 +90,7 @@ defmodule Axonn.Webhooks.Inbound do
   defp config(source) do
     configured =
       :axonn
-      |> Application.get_env(__MODULE__, [])
+      |> Axonn.Config.get_env(__MODULE__, [])
       |> Keyword.get(:sources, %{})
       |> Map.get(source)
 

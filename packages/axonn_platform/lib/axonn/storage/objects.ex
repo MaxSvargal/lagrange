@@ -62,7 +62,7 @@ defmodule Axonn.Storage.Objects do
   """
   @spec config() :: keyword()
   def config do
-    Application.get_env(:axonn, __MODULE__, [])
+    Axonn.Config.get_env(:axonn, __MODULE__, [])
   end
 
   @doc """

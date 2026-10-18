@@ -325,5 +325,5 @@ defmodule Axonn.Resource.Test.Isolation do
     raise ArgumentError, "#{inspect(key)} is excepted from tenant isolation without a reason"
   end
 
-  defp glue, do: Application.fetch_env!(:axonn_resource, :test_isolation)
+  defp glue, do: Axonn.Config.fetch_env!(:axonn_resource, :test_isolation)
 end

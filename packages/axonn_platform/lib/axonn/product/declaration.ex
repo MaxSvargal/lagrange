@@ -24,7 +24,7 @@ defmodule Axonn.Product.Declaration do
   @doc "Reads the configured product's declaration and caches it."
   @spec load!() :: t()
   def load! do
-    product = Application.fetch_env!(:axonn, :product)
+    product = Axonn.Config.fetch_env!(:axonn, :product)
 
     declaration = %{
       product: product,
