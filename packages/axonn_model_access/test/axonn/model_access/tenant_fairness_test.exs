@@ -95,6 +95,7 @@ defmodule Axonn.ModelAccess.TenantFairnessTest do
   end
 
   describe "🔒 a rate-limited tenant does not stop another (SC-010)" do
+    @tag subject: "Axonn.ModelAccess.Backend/healthy-tenant-still-starts-work"
     test "a healthy tenant still starts work while a limited tenant retries", ctx do
       # The rate-limited tenant's retries, modelled as what they actually are
       # in the queue: available jobs, enqueued first, at the same priority.
@@ -126,6 +127,7 @@ defmodule Axonn.ModelAccess.TenantFairnessTest do
       """
     end
 
+    @tag subject: "Axonn.ModelAccess.Backend/starvation-real-without-engine-control"
     test "🔒 the starvation is real without the engine -- the control", ctx do
       # ⚠️ Without this, the test above passes on any host where the backlog
       # happened not to fill the batch, and would keep passing if the engine
@@ -150,6 +152,7 @@ defmodule Axonn.ModelAccess.TenantFairnessTest do
       """
     end
 
+    @tag subject: "Axonn.ModelAccess.Backend/limited-tenant-keeps-capacity-fairness"
     test "the limited tenant keeps its capacity -- fairness is not throttling", ctx do
       # ⚠️ `SC-010` protects the OTHER tenants; it does not license punishing
       # the rate-limited one. A rate limit is the provider's, not the
@@ -169,6 +172,7 @@ defmodule Axonn.ModelAccess.TenantFairnessTest do
   end
 
   describe "🔒 the rate limit is a refusal, not a defect in the work (FR-007)" do
+    @tag subject: "Axonn.ModelAccess.Backend/rate-limit-classifies-provider-refusal"
     test "a rate limit classifies as a provider refusal", ctx do
       refusal = Backend.refusal(:rate_limit, "429 from provider for #{ctx.limited}")
 
@@ -182,6 +186,7 @@ defmodule Axonn.ModelAccess.TenantFairnessTest do
       """
     end
 
+    @tag subject: "Axonn.ModelAccess.Backend/execution-failure-laundered-refusal"
     test "🔒 an execution failure is NOT laundered into a refusal", _ctx do
       # The control for the assertion above, and the direction that actually
       # costs something. If `refusal?/1` were widened to admit an outcome,
@@ -192,6 +197,7 @@ defmodule Axonn.ModelAccess.TenantFairnessTest do
       refute Backend.refusal?({:error, :rate_limit})
     end
 
+    @tag subject: "Axonn.ModelAccess.Backend/refusal-vocabulary-exactly-four-fr"
     test "the refusal vocabulary is exactly the four FR-007 names", _ctx do
       # Guards the tests above from passing vacuously against a vocabulary that
       # quietly grew a non-retriable member -- at which point `retriable?` on

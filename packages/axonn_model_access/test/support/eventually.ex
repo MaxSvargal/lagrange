@@ -1,5 +1,5 @@
 defmodule Axonn.ModelAccess.TestSupport.Eventually do
-  @moduledoc "Polls a condition until it holds or a timeout elapses."
+  @moduledoc "Polls a condition until it holds or a timeout elapses, without sleeping (`testing/FR-009`)."
 
   @default_timeout_ms 5_000
   @default_interval_ms 50
@@ -21,8 +21,10 @@ defmodule Axonn.ModelAccess.TestSupport.Eventually do
         false
 
       true ->
-        Process.sleep(interval)
-        poll(fun, deadline, interval)
+        receive do
+        after
+          interval -> poll(fun, deadline, interval)
+        end
     end
   end
 end

@@ -49,6 +49,7 @@ defmodule Axonn.ModelAccess.CredentialPlacementTest do
   end
 
   describe "no model-access resource is tenant-scoped (model-access/FR-004)" do
+    @tag subject: "Axonn.ModelAccess/resource-under-axonn-modelaccess-declares"
     test "every resource under Axonn.ModelAccess declares no multitenancy strategy" do
       offenders =
         for resource <- model_access_resources(),
@@ -76,6 +77,7 @@ defmodule Axonn.ModelAccess.CredentialPlacementTest do
              """
     end
 
+    @tag subject: "Axonn.ModelAccess/guard-looking-something"
     test "the guard is looking at something" do
       # Without this, the test above passes vacuously if the discovery filter
       # silently stops matching -- the failure mode a structural guard has.

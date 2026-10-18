@@ -16,7 +16,7 @@ defmodule Axonn.ModelAccess.UnauthenticatedAvailabilityTest do
   `Backend.Refusal`, and `pre_launch_refusal?/1` claims it -- which is what stops
   `Axonn.Engine.Roles.Model` recording a gap against it.
   """
-  # keep:needs-lib-seam -- swaps (dynamic:key)
+  # Sync: swaps node-wide application config through `put_config/2`.
   use ExUnit.Case, async: false
   import Axonn.ModelAccess.TestSupport.Config, only: [put_config: 2]
 
@@ -45,6 +45,7 @@ defmodule Axonn.ModelAccess.UnauthenticatedAvailabilityTest do
 
   describe "an unauthenticated harness, before any capacity is spent" do
     @tag criterion: "model-access/015-FR-003/S1"
+    @tag subject: "Axonn.ModelAccess.Backend/run-started-credential-refused-unavailability"
     test "🔒 a run started with no credential is refused as unavailability", ctx do
       # The storage root IS configured, so every earlier step of `invoke/3`
       # succeeds -- the options are accepted, both paths resolve, and the run's
@@ -65,6 +66,7 @@ defmodule Axonn.ModelAccess.UnauthenticatedAvailabilityTest do
     end
 
     @tag criterion: "model-access/015-FR-003/S1"
+    @tag subject: "Axonn.ModelAccess.Backend/refusal-nothing-marks-retriable"
     test "🔒 it is not a Refusal, so nothing marks it retriable", ctx do
       assert {:error, {:unavailable, availability}} = Cli.invoke("go", paths(ctx.attribution), [])
 
@@ -79,6 +81,7 @@ defmodule Axonn.ModelAccess.UnauthenticatedAvailabilityTest do
     end
 
     @tag criterion: "model-access/015-FR-003/S1"
+    @tag subject: "Axonn.ModelAccess.Backend/reported-run-failure"
     test "🔒 it is not reported as a run failure" do
       assert Cli.pre_launch_refusal?(:unavailable)
 
@@ -92,6 +95,7 @@ defmodule Axonn.ModelAccess.UnauthenticatedAvailabilityTest do
       # recovered. A gap here would assert that something may have been spent.
     end
 
+    @tag subject: "Axonn.ModelAccess.Backend/refusal-names-backend-cause-availability"
     test "🔒 the refusal names the backend and the cause from the Availability", ctx do
       assert {:error, {:unavailable, availability}} = Cli.invoke("go", paths(ctx.attribution), [])
 
@@ -105,8 +109,9 @@ defmodule Axonn.ModelAccess.UnauthenticatedAvailabilityTest do
     # the gate is passing it *into a launch*, and a test that credentials an
     # invocation and lets it through would start the real harness on any host
     # that has one -- which is the `:integration_cli` tier, not this one.
+    @tag subject: "Axonn.ModelAccess.Backend/invocation-carrying-credential-passes-gate"
     test "🔒 an invocation carrying a credential passes the gate" do
-      credentialed = [env: [{"CLAUDE_CODE_OAUTH_TOKEN", "sk-ant-not-a-real-key"}]]
+      credentialed = [env: [{"CLAUDE_CODE_OAUTH_TOKEN", "fake-key-not-a-real-key"}]]
 
       assert %Availability{available?: true} =
                Backend.invocation_availability(credentialed),
@@ -117,12 +122,14 @@ defmodule Axonn.ModelAccess.UnauthenticatedAvailabilityTest do
              """
     end
 
+    @tag subject: "Axonn.ModelAccess.Backend/configured-executable-judged-harness-measurements"
     test "🔒 a configured executable is not judged by the harness's measurements" do
       put_config(DelegatedCli, command: "/does/not/exist/some-other-agent")
 
       assert %Availability{available?: true} = Backend.invocation_availability([])
     end
 
+    @tag subject: "Axonn.ModelAccess.Backend/credential-supplied-1-reads-names"
     test "🔒 credential_supplied?/1 reads names, and an empty value still counts" do
       assert Axonn.ModelAccess.Cli.Env.credential_supplied?([{"CLAUDE_CODE_OAUTH_TOKEN", "x"}])
       assert Axonn.ModelAccess.Cli.Env.credential_supplied?([{"CLAUDE_CODE_OAUTH_TOKEN", "x"}])
@@ -138,6 +145,7 @@ defmodule Axonn.ModelAccess.UnauthenticatedAvailabilityTest do
   end
 
   describe "the host-level report is unchanged" do
+    @tag subject: "Axonn.ModelAccess.Backend/availability-0-still-answers-about"
     test "🔒 availability/0 still answers about the host, not about an invocation" do
       put_config(DelegatedCli, command: "/does/not/exist/#{System.unique_integer([:positive])}")
 

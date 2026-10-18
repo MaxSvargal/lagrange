@@ -17,7 +17,7 @@ defmodule Promoted.TheChildIsToldWhereItMayWriteTest do
   Since `agents/FR-279` the statement names the directory by its variable,
   `$TMPDIR`, rather than by its path, so every run's system prompt is the
   same. The two are still asserted against each other: the statement names
-  `$TMPDIR`, and the child's pinned environment sets it to its own scratch.
+  `$TMPDIR`, and the child's pinned env sets it to its own scratch.
   """
 
   use ExUnit.Case, async: true

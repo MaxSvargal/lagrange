@@ -35,6 +35,7 @@ defmodule Axonn.ModelAccess.InvocationSize.AnOversizedInvocationNeverSpawnsTest 
   # few hundred generated prompts cost nothing.
   @limit 4_096
 
+  @tag subject: "Axonn.ModelAccess.Cli.Args/argument-list-over-maximum-never"
   property "an argument list over the maximum is never returned, and every refusal names its size" do
     check all(prompt_bytes <- integer(0..8_192), max_runs: 200) do
       prompt = String.duplicate("a", prompt_bytes)
@@ -56,6 +57,7 @@ defmodule Axonn.ModelAccess.InvocationSize.AnOversizedInvocationNeverSpawnsTest 
     end
   end
 
+  @tag subject: "Axonn.ModelAccess.Cli.Args/refusal-fires-composed-list-prompt"
   property "the refusal fires on the composed list, not on the prompt alone" do
     check all(prompt_bytes <- integer(0..64), max_runs: 25) do
       prompt = String.duplicate("b", prompt_bytes)

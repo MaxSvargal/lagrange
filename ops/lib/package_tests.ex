@@ -17,7 +17,12 @@ defmodule Ops.PackageTests do
   Nothing is compiled: readers load this file with `Code.require_file/2`.
   """
 
-  @packages ["packages/axonn_resource", "packages/axonn_engine", "packages/axonn_platform"]
+  @packages [
+    "packages/axonn_resource",
+    "packages/axonn_engine",
+    "packages/axonn_platform",
+    "packages/axonn_model_access"
+  ]
   @checks [:app_refs, :vocabulary, :overlap, :sleep, :sync, :private]
   @source_exts ~w(.ex .exs)
   @app_ref ~r/\b(AxonnWeb|AxonnAdminWeb|Axonn\.DataCase|Axonn\.TestSupport|Axonn\.ConnCase)\b|(?<![\w])\.env(?![\w(])/
@@ -543,12 +548,12 @@ defmodule Ops.PackageTests do
   ]
   @stdlib_names ~w(CaptureLog capture_log CaptureIO capture_io named_captures)
   @word_list ~r/~w[(\[]([^)\]]*)[)\]]/
+  @cli_flag ~r/(?<![\w-])--[a-z][a-z0-9-]*/
   @identifier ~r/(:|\.|@|")?\b([A-Za-z_][A-Za-z0-9_]*[?!]?)(:(?!:)|\(|")?/
 
   defp declared(dir) do
-    dir
-    |> Path.join("lib/**/*.{ex,exs}")
-    |> Path.wildcard()
+    [dir | path_deps(dir)]
+    |> Enum.flat_map(&Path.wildcard(Path.join(&1, "lib/**/*.{ex,exs}")))
     |> Enum.flat_map(fn file ->
       text = File.read!(file)
 
@@ -564,6 +569,17 @@ defmodule Ops.PackageTests do
     |> MapSet.new()
   end
 
+  defp path_deps(dir) do
+    case File.read(Path.join(dir, "mix.exs")) do
+      {:ok, mix} ->
+        for [path] <- Regex.scan(~r/path:\s*"([^"]+)"/, mix, capture: :all_but_first),
+            do: Path.expand(path, dir)
+
+      {:error, _} ->
+        []
+    end
+  end
+
   defp without_declared(text, declared) do
     text =
       Regex.replace(@word_list, text, fn whole, list ->
@@ -571,12 +587,18 @@ defmodule Ops.PackageTests do
         String.replace(whole, list, Enum.join(kept, " "))
       end)
 
+    text = Regex.replace(@cli_flag, text, "")
+
     Regex.replace(@identifier, text, fn whole, pre, name, post ->
-      if MapSet.member?(declared, name) and identifier?(pre, name, post),
+      if declared?(declared, name) and identifier?(pre, name, post),
         do: pre <> post,
         else: whole
     end)
   end
+
+  defp declared?(declared, name),
+    do:
+      MapSet.member?(declared, name) or MapSet.member?(declared, String.trim_trailing(name, "!"))
 
   defp identifier?("\"", _name, post), do: post == "\""
 

@@ -11,16 +11,7 @@ defmodule Axonn.ModelAccess.DelegatedLaunchTest do
       orphan prevention is the wrapper's and not this module's.
   """
 
-  # ⚠️ `async: false`. This module rebinds `Application.put_env(:axonn,
-  # DelegatedCli, …)` to a command that does not exist, and application
-  # environment is global: while it is rebound, **every** concurrently running
-  # test that launches the delegated CLI launches the missing binary instead.
-  # The failure lands in the other test, which is why it reads as flakiness in
-  # a file nobody changed.
-  #
-  # `Axonn.ModelAccess.TestSupport.DelegatedCliCase` grants this module a real storage directory of its
-  # own, which is a different axis: it isolates the *filesystem*, and the
-  # application environment is still one global map.
+  # Sync: rebinds the node-wide `DelegatedCli` command to a missing binary, which every concurrent launch would run.
   use ExUnit.Case, async: false
   use Axonn.ModelAccess.TestSupport.DelegatedCliCase
 
@@ -30,6 +21,7 @@ defmodule Axonn.ModelAccess.DelegatedLaunchTest do
   alias Axonn.ModelAccess.Cli.Launch
 
   describe "🔒 the wrapper is what gets launched (FR-010, FR-011)" do
+    @tag subject: "Axonn.ModelAccess.Cli.Provenance/port-options-invoke-muontrap-wrapper"
     test "port options invoke the muontrap wrapper, not the CLI directly" do
       # Launching the CLI directly would lose stdin-EOF orphan prevention
       # entirely -- a cancelled run would leave the harness running with nothing
@@ -38,6 +30,7 @@ defmodule Axonn.ModelAccess.DelegatedLaunchTest do
       assert File.exists?(Launch.wrapper_path()), "the muontrap wrapper is not built"
     end
 
+    @tag subject: "Axonn.ModelAccess.Cli.Provenance/command-args-passed-through-wrapper"
     test "the command and its args are passed through to the wrapper after `--`", ctx do
       opts = Launch.port_options("claude", ["-p", "hello"], with_storage([], ctx))
       args = Keyword.fetch!(opts, :args)
@@ -94,7 +87,7 @@ defmodule Axonn.ModelAccess.DelegatedLaunchTest do
       # the wrapper, which is a property worth pinning rather than tolerating:
       # the wrapper execs a resolved binary instead of performing its own PATH
       # lookup, so what gets launched cannot be changed by the child's
-      # environment between the availability check and the exec.
+      # env between the availability check and the exec.
       #
       # ⚠️ Asserted on the TAIL rather than on a fixed index: the confiner's own
       # flags differ per platform (`bwrap` takes many, `sandbox-exec` takes
@@ -139,8 +132,9 @@ defmodule Axonn.ModelAccess.DelegatedLaunchTest do
     # `unshare --user --map-auto --map-root-user` -- so the BEAM and every
     # child of it read uid 0 inside that user namespace. Nothing in the
     # platform's own test suite launches under that mapping, which is why this
-    # asserts on the environment the launch BUILDS rather than on a run.
-    test "the confined environment carries CLAUDE_CODE_BUBBLEWRAP under bwrap", ctx do
+    # asserts on the env the launch BUILDS rather than on a run.
+    @tag subject: "Axonn.ModelAccess.Cli.Provenance/confined-env-carries-claude-code"
+    test "the confined env carries CLAUDE_CODE_BUBBLEWRAP under bwrap", ctx do
       opts = Launch.port_options("claude", ["-p", "x"], with_storage([], ctx))
       env = Keyword.fetch!(opts, :env)
       confiner = opts |> Keyword.fetch!(:args) |> Enum.find(&String.ends_with?(&1, "bwrap"))
@@ -162,6 +156,7 @@ defmodule Axonn.ModelAccess.DelegatedLaunchTest do
       end
     end
 
+    @tag subject: "Axonn.ModelAccess.Cli.Provenance/never-strength-caller-saying"
     test "🔒 and never on the strength of a caller saying so", ctx do
       opts =
         Launch.port_options(
@@ -184,8 +179,9 @@ defmodule Axonn.ModelAccess.DelegatedLaunchTest do
     end
   end
 
-  describe "🔒 --capture-output is present, or capture is silently empty (R20)" do
-    test "the wrapper is told to capture output", ctx do
+  describe "🔒 --capture-output is present, or the output is silently empty (R20)" do
+    @tag subject: "Axonn.ModelAccess.Cli.Provenance/wrapper-told-forward-output"
+    test "the wrapper is told to forward output", ctx do
       args =
         Launch.port_options("claude", ["-p", "x"], with_storage([], ctx))
         |> Keyword.fetch!(:args)
@@ -204,6 +200,7 @@ defmodule Axonn.ModelAccess.DelegatedLaunchTest do
       """
     end
 
+    @tag subject: "Axonn.ModelAccess.Cli.Provenance/port-opened-stream-mode-partial"
     test "the port is opened in :stream mode so partial lines arrive as they come", ctx do
       opts = Launch.port_options("claude", [], with_storage([], ctx))
 
@@ -217,6 +214,7 @@ defmodule Axonn.ModelAccess.DelegatedLaunchTest do
   end
 
   describe "🔒 lossless line splitting is the module's, not Daemon's (FR-015, R17)" do
+    @tag subject: "Axonn.ModelAccess.Cli.Provenance/remainder-longer-daemon-256-byte"
     test "a remainder longer than Daemon's 256-byte cap is held whole" do
       # This is the exact defect: `MuonTrap.Daemon.trim_buffer/1` would keep 256
       # bytes of this and discard the head.
@@ -229,6 +227,7 @@ defmodule Axonn.ModelAccess.DelegatedLaunchTest do
                "the head was discarded exactly as Daemon discards it"
     end
 
+    @tag subject: "Axonn.ModelAccess.Cli.Provenance/trailing-partial-after-complete-lines"
     test "a trailing partial after complete lines is also held whole" do
       # The second of split_lines/1's two remainder paths. Capping only one is a
       # defect that hides from a test exercising the other.
@@ -238,12 +237,14 @@ defmodule Axonn.ModelAccess.DelegatedLaunchTest do
       assert byte_size(remainder) == 700
     end
 
+    @tag subject: "Axonn.ModelAccess.Cli.Provenance/chunk-ending-exactly-newline-leaves"
     test "a chunk ending exactly on a newline leaves nothing held" do
       assert {["a", "b"], ""} = Axonn.ModelAccess.Cli.Events.split_lines("a\nb\n")
     end
   end
 
   describe "availability is reported before capacity is consumed (FR-003)" do
+    @tag subject: "Axonn.ModelAccess.Cli.Provenance/absent-binary-reported-name-actionable"
     test "an absent binary is reported by name with an actionable detail" do
       # A reason alone names the class of problem; the operator acts on the
       # instance, so the detail has to name the binary.
@@ -265,6 +266,7 @@ defmodule Axonn.ModelAccess.DelegatedLaunchTest do
       assert detail =~ "axonn-definitely-not-a-real-binary"
     end
 
+    @tag subject: "Axonn.ModelAccess.Cli.Provenance/availability-never-reports-unauthenticated-test"
     test "🔒 availability never reports :unauthenticated, which it cannot test without spending" do
       # The only way to test authentication is to make a model call, which
       # consumes the capacity FR-003 says must not be spent before the report.
@@ -272,6 +274,7 @@ defmodule Axonn.ModelAccess.DelegatedLaunchTest do
       assert Backend.availability().reason != :unauthenticated
     end
 
+    @tag subject: "Axonn.ModelAccess.Cli.Provenance/backend-declares-kind-fr-001"
     test "the backend declares its kind (FR-001)" do
       assert Backend.kind() == :delegated_cli
       assert Backend.kind() in Backend.kinds()
@@ -279,6 +282,7 @@ defmodule Axonn.ModelAccess.DelegatedLaunchTest do
   end
 
   describe "🔒 the unmet guarantees are recorded, not implied (FR-014)" do
+    @tag subject: "Axonn.ModelAccess.Cli.Provenance/tracing-consumption-both-declared-gaps"
     test "tracing and consumption are both declared as gaps for this kind" do
       unmet = Backend.unmet(:delegated_cli) |> Map.new()
 
@@ -317,6 +321,7 @@ defmodule Axonn.ModelAccess.DelegatedLaunchTest do
       :ok
     end
 
+    @tag subject: "Axonn.ModelAccess.Cli.Provenance/evidence-names-resolved-file-content"
     test "the evidence names the resolved file and its content, not the configured name" do
       evidence = Provenance.executable_evidence()
 
@@ -335,6 +340,7 @@ defmodule Axonn.ModelAccess.DelegatedLaunchTest do
       assert evidence.size == File.stat!(evidence.path).size
     end
 
+    @tag subject: "Axonn.ModelAccess.Cli.Provenance/digest-exact-file-name-resolves"
     test "the digest is of that exact file, not of a name that resolves to it" do
       evidence = Provenance.executable_evidence()
 
@@ -348,6 +354,7 @@ defmodule Axonn.ModelAccess.DelegatedLaunchTest do
       assert evidence.digest == "sha256:" <> expected
     end
 
+    @tag subject: "Axonn.ModelAccess.Cli.Provenance/version-path-merely-claims-labelled"
     test "a version the path merely claims is labelled, and an unclaimed one is :unknown" do
       # `versions/<v>` is the installer's naming convention, so what it yields
       # is a claim about the installer rather than an observation of the file.
@@ -355,9 +362,10 @@ defmodule Axonn.ModelAccess.DelegatedLaunchTest do
       assert %{host_version: :unknown} = Provenance.executable_evidence("/bin/sh")
     end
 
+    @tag subject: "Axonn.ModelAccess.Cli.Provenance/cross-check-unverifiable-against-real"
     test "⚠️ the cross-check is UNVERIFIABLE against the real init event, and says so" do
       # ⚠️ D14a's write-up states the child-reported version is "already parsed
-      # at delegated_cli.ex:517". MEASURED against the verbatim v2.1.41 capture
+      # at delegated_cli.ex:517". MEASURED against the verbatim v2.1.41 recording
       # below and the one in `delegated_protocol_test.exs`: that line number is
       # `funding_source/2` reading `apiKeySource`, and **no init event carries a
       # version field at all**. The premise is refuted, so the cross-check has
@@ -389,6 +397,7 @@ defmodule Axonn.ModelAccess.DelegatedLaunchTest do
              """
     end
 
+    @tag subject: "Axonn.ModelAccess.Cli.Provenance/disagreement-between-host-child-loud"
     test "a disagreement between host and child is LOUD, and names neither as authoritative" do
       evidence = %{
         path: "/somewhere/versions/2.1.41",
@@ -411,6 +420,7 @@ defmodule Axonn.ModelAccess.DelegatedLaunchTest do
       assert message =~ "2.1.7"
     end
 
+    @tag subject: "Axonn.ModelAccess.Cli.Provenance/version-floor-met-above-missed"
     test "the version floor is met at it and above it, and missed below it" do
       # `model-access/FR-014`. One attribute holds the floor; these read it
       # rather than restating the number, so raising the floor is one edit.
@@ -434,6 +444,7 @@ defmodule Axonn.ModelAccess.DelegatedLaunchTest do
       refute Provenance.child_meets_version_floor?(init_reporting("2.1.41"))
     end
 
+    @tag subject: "Axonn.ModelAccess.Cli.Provenance/child-say-version-below-floor"
     test "🔒 a child that will not say its version is below the floor" do
       # MEASURED: v2.1.41's init carries no `version` key at all, so "did not
       # say" and "too old" are the same population. Treating silence as
@@ -449,6 +460,7 @@ defmodule Axonn.ModelAccess.DelegatedLaunchTest do
       refute Provenance.child_meets_version_floor?(init_reporting(""))
     end
 
+    @tag subject: "Axonn.ModelAccess.Cli.Provenance/spelling-current-child-uses-read"
     test "🔒 the spelling a CURRENT child uses is read, and clears the floor" do
       # MEASURED 2026-09-01, v2.1.238, confined, through
       # `Axonn.ModelAccess.Cli.invoke/3`: the init line carries
@@ -488,6 +500,7 @@ defmodule Axonn.ModelAccess.DelegatedLaunchTest do
       %{path: path}
     end
 
+    @tag subject: "Axonn.ModelAccess.Cli.Provenance/hashing-same-file-twice-hashes"
     test "hashing the same file twice hashes it once", %{path: path} do
       # The first read is the one that hashes. It returns the string it built,
       # not the copy `:persistent_term.put/2` made of it, so the comparison
@@ -500,6 +513,7 @@ defmodule Axonn.ModelAccess.DelegatedLaunchTest do
       assert :erts_debug.same(cached, Provenance.executable_evidence(path).digest)
     end
 
+    @tag subject: "Axonn.ModelAccess.Cli.Provenance/content-changed-under-path-re"
     test "⚠️ content that changed under the path is re-hashed", %{path: path} do
       before = Provenance.executable_evidence(path).digest
 
@@ -511,6 +525,7 @@ defmodule Axonn.ModelAccess.DelegatedLaunchTest do
       refute Provenance.executable_evidence(path).digest == before
     end
 
+    @tag subject: "Axonn.ModelAccess.Cli.Provenance/unreadable-path-cached-unreadable"
     test "an unreadable path is not cached as unreadable" do
       absent =
         Path.join(System.tmp_dir!(), "delegated-cli-absent-#{System.unique_integer([:positive])}")

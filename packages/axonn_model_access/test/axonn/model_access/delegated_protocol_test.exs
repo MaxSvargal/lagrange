@@ -34,6 +34,7 @@ defmodule Axonn.ModelAccess.DelegatedProtocolTest do
                  ~s("model":"claude-opus-4-6","apiKeySource":"none","uuid":"f3a5985f-327f-42fc-a7ac-61129bf40050"})
 
   describe "invocation (T045)" do
+    @tag subject: "Axonn.ModelAccess.Cli.Events/stream-json-event-stream-requested"
     test "the stream-json event stream is requested with --verbose" do
       args = Args.invocation_args("hello")
 
@@ -47,11 +48,11 @@ defmodule Axonn.ModelAccess.DelegatedProtocolTest do
       """
     end
 
+    @tag subject: "Axonn.ModelAccess.Cli.Events/include-partial-messages-emitted-one"
     test "🔒 --include-partial-messages is emitted, and is not one of the pins" do
       # Without it there are NO deltas at all: an assistant turn arrives as one
-      # whole message, so a 6 KB document arrives as a single 6 KB event
-      # (028/contracts/design-stream-cli.md §1) and `block_deltas/1` has nothing
-      # to read. This is the flag `Axonn.Design.Port.Cli` exists downstream of.
+      # whole message, so a 6 KB document arrives as a single 6 KB event and
+      # `block_deltas/1` has nothing to read.
       assert "--include-partial-messages" in Args.invocation_args("hello")
 
       refute "--include-partial-messages" in Args.pinned_config_args(),
@@ -64,6 +65,7 @@ defmodule Axonn.ModelAccess.DelegatedProtocolTest do
              """
     end
 
+    @tag subject: "Axonn.ModelAccess.Cli.Events/forward-subagent-text-emitted-one"
     test "🔒 --forward-subagent-text is emitted, and is not one of the pins" do
       # Without it a sub-agent's turns never reach this process at all: the
       # delegating call reports its result and everything said inside it is
@@ -79,6 +81,7 @@ defmodule Axonn.ModelAccess.DelegatedProtocolTest do
              """
     end
 
+    @tag subject: "Axonn.ModelAccess.Cli.Events/cwd-flag-emitted"
     test "🔒 no --cwd flag is emitted" do
       # MEASURED against v2.1.41's --help: absent. The working directory comes
       # from MuonTrap's `:cd`. Emitting `--cwd` would be rejected as an unknown
@@ -89,6 +92,7 @@ defmodule Axonn.ModelAccess.DelegatedProtocolTest do
     # ⚠️ Not in argv at all: Linux refuses a single argument of 131072 bytes
     # (MEASURED in production 2026-09-16), so the prompt goes on stdin. See
     # `DelegatedStdinTest`.
+    @tag subject: "Axonn.ModelAccess.Cli.Events/list-ends-p-carry-prompt"
     test "the list ends in -p and does not carry the prompt" do
       args = Args.invocation_args("do a thing")
       assert List.last(args) == "-p"
@@ -102,6 +106,7 @@ defmodule Axonn.ModelAccess.DelegatedProtocolTest do
   # the run it was measured on is Studio `01a08ebe-e08d-79c8-a7f1-0b4247ac0a49`,
   # whose Build stage finished green having written nothing.
   describe "🔒 the permission posture (`let-the-build-stage-actually-build`)" do
+    @tag subject: "Axonn.ModelAccess.Cli.Events/flag-emitted-measured-mode"
     test "the flag is emitted, with the measured mode" do
       args = Args.invocation_args("hello")
 
@@ -117,6 +122,7 @@ defmodule Axonn.ModelAccess.DelegatedProtocolTest do
       assert Args.permission_mode() == "bypassPermissions"
     end
 
+    @tag subject: "Axonn.ModelAccess.Cli.Events/one-fr-014-pins"
     test "🔒 it is one of FR-014's pins" do
       # Not a flag the invocation adds on top: the pins are what make the
       # invocation the same on every host, and this one decides whether the
@@ -128,6 +134,7 @@ defmodule Axonn.ModelAccess.DelegatedProtocolTest do
                "bypassPermissions"
     end
 
+    @tag subject: "Axonn.ModelAccess.Cli.Events/acceptedits-reachable-sent"
     test "🔒 `acceptEdits` is reachable, and is not what is sent" do
       # ⚠️ MEASURED, and the reason the default is not the smaller-looking
       # answer: `acceptEdits` buys the file tools and leaves `Bash` exactly
@@ -141,6 +148,7 @@ defmodule Axonn.ModelAccess.DelegatedProtocolTest do
                "acceptEdits"
     end
 
+    @tag subject: "Axonn.ModelAccess.Cli.Events/false-omits-flag-altogether"
     test "`false` omits the flag altogether" do
       # The measured first row, restored deliberately -- what a test asserting
       # the old behaviour needs, and not a posture any role should choose.
@@ -151,6 +159,7 @@ defmodule Axonn.ModelAccess.DelegatedProtocolTest do
       assert Args.permission_mode(permission_mode: false) == false
     end
 
+    @tag subject: "Axonn.ModelAccess.Cli.Events/unknown-value-passed-through-rather"
     test "an unknown value is passed through rather than filtered here" do
       # The CLI's own `--help` owns the closed set; restating it here would be
       # a second copy to drift, and an unrecognised flag value fails loudly at
@@ -163,6 +172,7 @@ defmodule Axonn.ModelAccess.DelegatedProtocolTest do
   end
 
   describe "cost bounding (T052, FR-055)" do
+    @tag subject: "Axonn.ModelAccess.Cli.Events/max-turns-emitted-asked"
     test "--max-turns is emitted only when asked for" do
       # An undocumented flag carries no compatibility promise, so it is not
       # emitted by default: if a future version drops it, an explicit request
@@ -171,6 +181,7 @@ defmodule Axonn.ModelAccess.DelegatedProtocolTest do
       assert "--max-turns" in Args.invocation_args("hi", max_turns: 5)
     end
 
+    @tag subject: "Axonn.ModelAccess.Cli.Events/non-integer-turn-cap-refused"
     test "🔒 a non-integer turn cap is refused rather than passed through" do
       # ⚠️ MEASURED: the CLI does NOT validate this value -- `--max-turns
       # notanumber` ran normally rather than erroring. So passing a bad value
@@ -184,6 +195,7 @@ defmodule Axonn.ModelAccess.DelegatedProtocolTest do
       """
     end
 
+    @tag subject: "Axonn.ModelAccess.Cli.Events/budget-cap-emitted-asked"
     test "a budget cap is emitted when asked for" do
       assert "--max-budget-usd" in Args.invocation_args("hi", max_budget_usd: 1.5)
       refute "--max-budget-usd" in Args.invocation_args("hi", max_budget_usd: 0)
@@ -191,6 +203,7 @@ defmodule Axonn.ModelAccess.DelegatedProtocolTest do
   end
 
   describe "event parsing (T046, FR-015)" do
+    @tag subject: "Axonn.ModelAccess.Cli.Events/typed-json-line-parses"
     test "a typed JSON line parses" do
       assert {:ok, %{"type" => "result"}} =
                Axonn.ModelAccess.Cli.Events.parse_event(@result_success)
@@ -198,6 +211,7 @@ defmodule Axonn.ModelAccess.DelegatedProtocolTest do
       assert {:ok, %{"type" => "system"}} = Axonn.ModelAccess.Cli.Events.parse_event(@system_init)
     end
 
+    @tag subject: "Axonn.ModelAccess.Cli.Events/untrusted-output-raise"
     test "🔒 untrusted output does not raise" do
       # Captured output is untrusted input: the harness prints to its
       # own stdout, so a stray non-JSON line is ordinary. Raising here would
@@ -209,6 +223,7 @@ defmodule Axonn.ModelAccess.DelegatedProtocolTest do
       assert {:error, :unparseable} = Axonn.ModelAccess.Cli.Events.parse_event(~s({"no":"type"}))
     end
 
+    @tag subject: "Axonn.ModelAccess.Cli.Events/user-event-parses-though-phase"
     test "🔒 a `user` event parses, though Phase 0 documented only three types" do
       # MEASURED on v2.1.41: a run using tools emits `user` events carrying
       # tool results. R15 documented system/assistant/result only. A parser
@@ -218,6 +233,7 @@ defmodule Axonn.ModelAccess.DelegatedProtocolTest do
       assert {:ok, %{"type" => "user"}} = Axonn.ModelAccess.Cli.Events.parse_event(line)
     end
 
+    @tag subject: "Axonn.ModelAccess.Cli.Events/result-line-identified-authoritative"
     test "the result line is identified as authoritative" do
       {:ok, result} = Axonn.ModelAccess.Cli.Events.parse_event(@result_success)
       {:ok, system} = Axonn.ModelAccess.Cli.Events.parse_event(@system_init)
@@ -227,7 +243,7 @@ defmodule Axonn.ModelAccess.DelegatedProtocolTest do
     end
   end
 
-  describe "block deltas (Q4, design-stream-cli.md §2; model-access/FR-015)" do
+  describe "block deltas (model-access/FR-015)" do
     # MEASURED shapes, v2.1.41, parsed from the wire rather than hand-built as
     # maps so that a change in what the CLI writes shows up here.
     @text_delta ~s({"type":"stream_event","parent_tool_use_id":null,"session_id":"s",) <>
@@ -264,10 +280,12 @@ defmodule Axonn.ModelAccess.DelegatedProtocolTest do
       Axonn.ModelAccess.Cli.Events.block_deltas(event)
     end
 
+    @tag subject: "Axonn.ModelAccess.Cli.Events/text-delta-yields-text-under"
     test "a text_delta yields its text under the text block, byte for byte" do
       assert deltas_of(@text_delta) == [{"text", "<div "}]
     end
 
+    @tag subject: "Axonn.ModelAccess.Cli.Events/thinking-delta-yields-reasoning-under"
     test "a thinking_delta yields its reasoning under the thinking block" do
       # Before this, reasoning fell through `block_text/1`'s catch-all and was
       # discarded, so a run's transcript could show a decision without showing
@@ -275,6 +293,7 @@ defmodule Axonn.ModelAccess.DelegatedProtocolTest do
       assert deltas_of(@thinking_delta) == [{"thinking", "Let me check "}]
     end
 
+    @tag subject: "Axonn.ModelAccess.Cli.Events/signature-delta-yields-nothing-model"
     test "🔒 a signature_delta yields nothing (model-access/FR-015)" do
       # A verification blob, not prose. It is the thing an implementer adds for
       # symmetry with the two deltas above, and storing it would put an opaque
@@ -282,6 +301,7 @@ defmodule Axonn.ModelAccess.DelegatedProtocolTest do
       assert deltas_of(@signature_delta) == []
     end
 
+    @tag subject: "Axonn.ModelAccess.Cli.Events/redacted-reasoning-yields-one-marker"
     test "redacted reasoning yields one marker, not silence" do
       # The reader must be able to tell "the model reasoned here and the content
       # is withheld" from "the model did not reason here". An empty payload is
@@ -294,14 +314,16 @@ defmodule Axonn.ModelAccess.DelegatedProtocolTest do
       assert Axonn.ModelAccess.Cli.Events.redacted_thinking_marker() != ""
     end
 
+    @tag subject: "Axonn.ModelAccess.Cli.Events/parented-stream-event-read-discarded"
     test "🔒 a parented stream_event is read, not discarded (model-access/FR-015)" do
       # ⚠️ This assertion is the REVERSE of the one it replaces, and the
       # reversal is the requirement.
       assert deltas_of(@parented_delta) == [{"text", "inner"}]
     end
 
+    @tag subject: "Axonn.ModelAccess.Cli.Events/assistant-envelope-yields-delta"
     test "🔒 the assistant envelope yields no delta" do
-      # It repeats bytes already sent as deltas (design-stream-cli.md §1).
+      # It repeats bytes already sent as deltas.
       # Reading both doubles the document, and the doubling is invisible until
       # somebody compares the rendered length to the model's own.
       assistant =
@@ -311,6 +333,7 @@ defmodule Axonn.ModelAccess.DelegatedProtocolTest do
       assert deltas_of(assistant) == []
     end
 
+    @tag subject: "Axonn.ModelAccess.Cli.Events/nothing-carries-usage-read"
     test "🔒 nothing that carries usage is read" do
       # `message_delta` carries a RUNNING TOTAL of output tokens. Usage is
       # extract_usage/1's to read off the terminal event, and a streaming seam
@@ -318,6 +341,7 @@ defmodule Axonn.ModelAccess.DelegatedProtocolTest do
       assert deltas_of(@message_delta) == []
     end
 
+    @tag subject: "Axonn.ModelAccess.Cli.Events/other-stream-events-chunk-boundaries"
     test "the other stream events are not chunk boundaries" do
       for line <- [
             @tool_input_delta,
@@ -331,6 +355,7 @@ defmodule Axonn.ModelAccess.DelegatedProtocolTest do
       end
     end
 
+    @tag subject: "Axonn.ModelAccess.Cli.Events/unanticipated-shape-silence-raise-fr"
     test "🔒 an unanticipated shape is silence, not a raise (FR-015)" do
       # Same posture tool_events/1 takes: captured output is untrusted input
       # and a transcript row is not worth failing a run over.
@@ -361,6 +386,7 @@ defmodule Axonn.ModelAccess.DelegatedProtocolTest do
       end
     end
 
+    @tag subject: "Axonn.ModelAccess.Cli.Events/empty-text-contributes-nothing-concatenation"
     test "an empty text contributes nothing, and concatenation is unaffected either way" do
       empty =
         ~s({"type":"stream_event","event":{"type":"content_block_delta",) <>
@@ -369,6 +395,7 @@ defmodule Axonn.ModelAccess.DelegatedProtocolTest do
       assert deltas_of(empty) == []
     end
 
+    @tag subject: "Axonn.ModelAccess.Cli.Events/envelope-makes-decoder-raise-model"
     test "🔒 no envelope makes a decoder raise (model-access/FR-015)" do
       # Property-style over a cross product rather than a generator: the
       # repository carries no `stream_data`, and the population that matters
@@ -423,6 +450,7 @@ defmodule Axonn.ModelAccess.DelegatedProtocolTest do
       end
     end
 
+    @tag subject: "Axonn.ModelAccess.Cli.Events/block-deltas-tool-events-disjoint"
     test "🔒 block_deltas and tool_events are disjoint over the same stream" do
       # The two read different envelopes on purpose: tool_events/1 reads
       # `assistant`/`user`, this reads `stream_event`. An event answered by
@@ -449,6 +477,7 @@ defmodule Axonn.ModelAccess.DelegatedProtocolTest do
       end
     end
 
+    @tag subject: "Axonn.ModelAccess.Cli.Events/block-delta-name-one-store"
     test "🔒 every block a delta can name is one the store accepts" do
       # The vocabulary is the harness's and it is CLOSED -- `RunEvent`'s emit
       # validation refuses a `:model_output` whose block is outside it. A
@@ -469,22 +498,24 @@ defmodule Axonn.ModelAccess.DelegatedProtocolTest do
     defp envelope(content), do: %{"type" => "assistant", "message" => %{"content" => content}}
     defp use_block(id), do: %{"type" => "tool_use", "id" => id, "name" => "Read", "input" => %{}}
 
+    @tag subject: "Axonn.ModelAccess.Cli.Events/names-tool-use-right-after"
     test "names the tool_use right after it, and only that one" do
       events =
         Events.tool_events(
           envelope([
-            %{"type" => "text", "text" => "Looking.\n» Read source design"},
+            %{"type" => "text", "text" => "Looking.\n» Read source notes"},
             use_block("t1"),
             use_block("t2")
           ])
         )
 
-      assert [%{tool_use_id: "t1", label: "Read source design"}, second] = events
+      assert [%{tool_use_id: "t1", label: "Read source notes"}, second] = events
       refute Map.has_key?(second, :label)
     end
 
+    @tag subject: "Axonn.ModelAccess.Cli.Events/finished-line-blank-label-tight"
     test "a finished line, a blank label or a tight marker names nothing" do
-      for text <- ["» Read source design\n", "» ", "»tight", "said » mid"] do
+      for text <- ["» Read source notes\n", "» ", "»tight", "said » mid"] do
         assert [fact] =
                  Events.tool_events(
                    envelope([%{"type" => "text", "text" => text}, use_block("t1")])
@@ -494,6 +525,7 @@ defmodule Axonn.ModelAccess.DelegatedProtocolTest do
       end
     end
 
+    @tag subject: "Axonn.ModelAccess.Cli.Events/label-cut-60-graphemes"
     test "a label is cut to 60 graphemes" do
       assert Events.tool_label("» " <> String.duplicate("é", 80)) == String.duplicate("é", 60)
     end
@@ -528,6 +560,7 @@ defmodule Axonn.ModelAccess.DelegatedProtocolTest do
       Axonn.ModelAccess.Cli.Events.harness_events(event)
     end
 
+    @tag subject: "Axonn.ModelAccess.Cli.Events/session-opening-report-carried-under"
     test "the session's opening report is carried under its own subtype" do
       assert [{:harness_event, "init", fields}] = harness_of(@system_init)
       assert fields["model"] == "claude-opus-4-6"
@@ -535,6 +568,7 @@ defmodule Axonn.ModelAccess.DelegatedProtocolTest do
       refute Map.has_key?(fields, "subtype")
     end
 
+    @tag subject: "Axonn.ModelAccess.Cli.Events/retry-carries-attempt-ceiling-wait"
     test "a retry carries the attempt, the ceiling, the wait and the reason unchanged" do
       # `agents`: a reader must be able to answer "is this run stuck or is it
       # waiting?" from this event alone.
@@ -545,20 +579,23 @@ defmodule Axonn.ModelAccess.DelegatedProtocolTest do
       assert fields["error"] == "Overloaded"
     end
 
+    @tag subject: "Axonn.ModelAccess.Cli.Events/compaction-carried-where-happened"
     test "a compaction is carried where it happened" do
       assert [{:harness_event, "compact_boundary", fields}] = harness_of(@compact_boundary)
       assert fields["compact_metadata"]["trigger"] == "auto"
     end
 
+    @tag subject: "Axonn.ModelAccess.Cli.Events/hook-announcement-carried"
     test "🔒 a hook announcement is not carried" do
       # Hooks are the host operator's configuration. Forwarding one would make
       # a tenant's transcript a record of this machine's setup.
       assert harness_of(@hook_event) == []
     end
 
+    @tag subject: "Axonn.ModelAccess.Cli.Events/deliberating-child-carried-running-token"
     test "a deliberating child is carried with its running token count" do
       # This subtype was absent from `harness_subtypes/0` until 2026-09-10, so a
-      # thinking child announced itself to nothing and a lane that read for 102
+      # thinking child announced itself to nothing and a run that read for 102
       # seconds looked identical to one that had died.
       assert [{:harness_event, "thinking_tokens", fields}] = harness_of(@thinking_tokens)
       assert fields["estimated_tokens"] == 300
@@ -566,8 +603,9 @@ defmodule Axonn.ModelAccess.DelegatedProtocolTest do
       refute Map.has_key?(fields, "subtype")
     end
 
+    @tag subject: "Axonn.ModelAccess.Cli.Events/deliberating-1-names-announcement-nothing"
     test "deliberating?/1 names that announcement and nothing else" do
-      # The design port asks this to keep a thinking variant off the no-output
+      # A caller asks this to keep a thinking run off the no-output
       # sweep, and it must not be answered by an unrelated lifecycle line.
       {:ok, thinking} = Axonn.ModelAccess.Cli.Events.parse_event(@thinking_tokens)
       assert Axonn.ModelAccess.Cli.Events.deliberating?(thinking)
@@ -580,11 +618,13 @@ defmodule Axonn.ModelAccess.DelegatedProtocolTest do
       end
     end
 
+    @tag subject: "Axonn.ModelAccess.Cli.Events/unrecognised-subtype-yields-nothing-rather"
     test "an unrecognised subtype yields nothing rather than a guess" do
       unrecognised = ~s({"type":"system","subtype":"weather_report","sky":"clear"})
       assert harness_of(unrecognised) == []
     end
 
+    @tag subject: "Axonn.ModelAccess.Cli.Events/provider-refusal-lifecycle-row"
     test "🔒 a provider refusal is not a lifecycle row" do
       # One refusal, one record: the terminal `result` event's, which
       # `classify_result/1` reads. Carrying `api_error` here as well would give
@@ -592,6 +632,7 @@ defmodule Axonn.ModelAccess.DelegatedProtocolTest do
       refute "api_error" in Axonn.ModelAccess.Cli.Events.harness_subtypes()
     end
 
+    @tag subject: "Axonn.ModelAccess.Cli.Events/other-envelope-type-read-lifecycle"
     test "no other envelope type is read as a lifecycle event" do
       assistant =
         ~s({"type":"assistant","message":{"content":[{"type":"text","text":"hi"}],) <>
@@ -620,11 +661,13 @@ defmodule Axonn.ModelAccess.DelegatedProtocolTest do
       Axonn.ModelAccess.Cli.Events.sub_agent_turns(event)
     end
 
+    @tag subject: "Axonn.ModelAccess.Cli.Events/forwarded-turn-names-parent-role"
     test "a forwarded turn names its parent, its role and its whole text" do
       assert [{"toolu_parent", "assistant", "I read the file."}] = turns_of(@sub_assistant)
       assert [{"toolu_parent", "user", "and now summarise"}] = turns_of(@sub_user)
     end
 
+    @tag subject: "Axonn.ModelAccess.Cli.Events/turn-parent-parent-role-message"
     test "a turn with no parent is the parent role's own message, not a sub-agent's" do
       own =
         ~s({"type":"assistant","parent_tool_use_id":null,) <>
@@ -636,6 +679,7 @@ defmodule Axonn.ModelAccess.DelegatedProtocolTest do
     # ⚠️ The sub-agent's own tool calls reach `tool_events/1` on these same
     # envelopes. Reading them here as well would put one call in the transcript
     # twice, under two kinds.
+    @tag subject: "Axonn.ModelAccess.Cli.Events/text-read-turn"
     test "only text is read out of a turn" do
       tool_only =
         ~s({"type":"assistant","parent_tool_use_id":"toolu_parent",) <>
@@ -645,6 +689,7 @@ defmodule Axonn.ModelAccess.DelegatedProtocolTest do
       assert turns_of(tool_only) == []
     end
 
+    @tag subject: "Axonn.ModelAccess.Cli.Events/empty-turn-yields-nothing-rather"
     test "an empty turn yields nothing rather than a row nothing may store" do
       # `TranscriptPayload` refuses a `:model_output` carrying `""`.
       empty =
@@ -654,6 +699,7 @@ defmodule Axonn.ModelAccess.DelegatedProtocolTest do
       assert turns_of(empty) == []
     end
 
+    @tag subject: "Axonn.ModelAccess.Cli.Events/both-names-harness-gives-delegating"
     test "🔒 both names the harness gives the delegating tool are accepted" do
       # One name recognised means nesting silently stops at some upgrade: the
       # tool-use block says `Agent` on current versions and said `Task` before
@@ -662,6 +708,7 @@ defmodule Axonn.ModelAccess.DelegatedProtocolTest do
       assert "Task" in Axonn.ModelAccess.Cli.Events.spawning_tools()
     end
 
+    @tag subject: "Axonn.ModelAccess.Cli.Events/incremental-event-never-read-sub"
     test "an incremental event is never read as a sub-agent turn" do
       # The published contract: `parent_tool_use_id` is always null on
       # `stream_event`, and a sub-agent's token-level output is never forwarded.
@@ -675,6 +722,7 @@ defmodule Axonn.ModelAccess.DelegatedProtocolTest do
   end
 
   describe "outcome classification (T046, FR-013)" do
+    @tag subject: "Axonn.ModelAccess.Cli.Events/successful-run-classifies-success"
     test "a successful run classifies as success" do
       {:ok, event} = Axonn.ModelAccess.Cli.Events.parse_event(@result_success)
 
@@ -682,6 +730,7 @@ defmodule Axonn.ModelAccess.DelegatedProtocolTest do
                Axonn.ModelAccess.Cli.Events.classify_result(event)
     end
 
+    @tag subject: "Axonn.ModelAccess.Cli.Events/capped-run-success-even-though"
     test "🔒 a capped run is NOT success, even though is_error is false" do
       {:ok, event} = Axonn.ModelAccess.Cli.Events.parse_event(@result_capped)
 
@@ -700,6 +749,7 @@ defmodule Axonn.ModelAccess.DelegatedProtocolTest do
              """
     end
 
+    @tag subject: "Axonn.ModelAccess.Cli.Events/unobserved-subtype-mapped-new-outcome"
     test "🔒 an unobserved subtype is not mapped to a new outcome" do
       # FR-013 fixes the outcome set. Inventing a member for a string first
       # seen in production is how a closed set stops being closed.
@@ -712,6 +762,7 @@ defmodule Axonn.ModelAccess.DelegatedProtocolTest do
                Axonn.ModelAccess.Cli.Events.classify_result(event)
     end
 
+    @tag subject: "Axonn.ModelAccess.Cli.Events/harness-account-ending-travels-beside"
     test "the harness's own account of the ending travels beside the cause" do
       # `agents`: a `:terminal` event carries what the harness said as well as
       # what the platform concluded, so a disagreement between them is legible
@@ -740,6 +791,7 @@ defmodule Axonn.ModelAccess.DelegatedProtocolTest do
       refute Map.has_key?(harness, "total_cost_usd")
     end
 
+    @tag subject: "Axonn.ModelAccess.Cli.Events/field-harness-report-reads-nil"
     test "a field the harness did not report reads as nil, not as an absent key" do
       {:ok, event} =
         Axonn.ModelAccess.Cli.Events.parse_event(~s({"type":"result","subtype":"success"}))
@@ -753,6 +805,7 @@ defmodule Axonn.ModelAccess.DelegatedProtocolTest do
   end
 
   describe "consumption (T049, FR-027, FR-028)" do
+    @tag subject: "Axonn.ModelAccess.Cli.Events/usage-recorded-self-reported-never"
     test "usage is recorded as self-reported, never platform-observed" do
       {:ok, event} = Axonn.ModelAccess.Cli.Events.parse_event(@result_success)
       assert {:ok, usage} = Axonn.ModelAccess.Cli.Events.extract_usage(event)
@@ -764,6 +817,7 @@ defmodule Axonn.ModelAccess.DelegatedProtocolTest do
       """
     end
 
+    @tag subject: "Axonn.ModelAccess.Cli.Events/snake-case-token-fields-read"
     test "🔒 snake_case token fields are read, not camelCase" do
       # ⚠️ The casing trap: `usage` is snake_case, `modelUsage` is camelCase.
       # Reading the wrong one yields nil, and a nil count silently becomes a
@@ -778,6 +832,7 @@ defmodule Axonn.ModelAccess.DelegatedProtocolTest do
       assert usage.total_cost_usd == 0.16915425
     end
 
+    @tag subject: "Axonn.ModelAccess.Cli.Events/run-usable-usage-unmeterable-measured"
     test "🔒 a run with no usable usage is unmeterable, not a measured zero" do
       # These must not collapse into the same record. Only the second
       # is a gap worth chasing.
@@ -797,6 +852,7 @@ defmodule Axonn.ModelAccess.DelegatedProtocolTest do
       """
     end
 
+    @tag subject: "Axonn.ModelAccess.Cli.Events/measured-zero-stays-meterable"
     test "a measured zero stays meterable" do
       {:ok, zero} =
         Axonn.ModelAccess.Cli.Events.parse_event(
@@ -808,6 +864,7 @@ defmodule Axonn.ModelAccess.DelegatedProtocolTest do
   end
 
   describe "idempotency key (T048, FR-025a, FR-025b)" do
+    @tag subject: "Axonn.ModelAccess.Cli.Events/preset-session-id-recorded-preset"
     test "a preset session id is recorded as preset" do
       {:ok, event} = Axonn.ModelAccess.Cli.Events.parse_event(@result_success)
 
@@ -819,12 +876,14 @@ defmodule Axonn.ModelAccess.DelegatedProtocolTest do
       assert key.key_origin == :preset
     end
 
+    @tag subject: "Axonn.ModelAccess.Cli.Events/recovered-id-marked-platform-synthesized"
     test "a recovered id is marked platform-synthesized (FR-025b)" do
       {:ok, event} = Axonn.ModelAccess.Cli.Events.parse_event(@result_success)
       assert {:ok, key} = Axonn.ModelAccess.Cli.Events.idempotency_key(event)
       assert key.key_origin == :platform_synthesized
     end
 
+    @tag subject: "Axonn.ModelAccess.Cli.Events/key-carries-result-uuid-second"
     test "🔒 the key carries result.uuid, not a second copy of session_id" do
       # ⚠️ This assertion was rewritten after a falsification survived it. The
       # first version compared `result_uuid` ACROSS two fixtures with different
@@ -847,6 +906,7 @@ defmodule Axonn.ModelAccess.DelegatedProtocolTest do
       """
     end
 
+    @tag subject: "Axonn.ModelAccess.Cli.Events/resumed-invocation-keys-distinctly-under"
     test "🔒 a resumed invocation keys distinctly under a stable session id" do
       # The resume shape directly: same session_id (stable across --resume),
       # different result uuid (per-invocation). Two rows, not one.
@@ -871,6 +931,7 @@ defmodule Axonn.ModelAccess.DelegatedProtocolTest do
       """
     end
 
+    @tag subject: "Axonn.ModelAccess.Cli.Events/event-missing-either-half-unidentifiable"
     test "an event missing either half is unidentifiable" do
       {:ok, no_uuid} =
         Axonn.ModelAccess.Cli.Events.parse_event(

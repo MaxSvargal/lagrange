@@ -23,6 +23,7 @@ defmodule Axonn.ModelAccess.SystemPromptArgsTest do
 
   defp home, do: Path.join(System.tmp_dir!(), "fr279-#{System.unique_integer([:positive])}")
 
+  @tag subject: "Axonn.ModelAccess.Cli.Args/boundary-note-holds-path-run"
   test "🔒 the boundary note holds no path of the run's, and is the same for every run" do
     first = home()
     second = home()
@@ -38,16 +39,19 @@ defmodule Axonn.ModelAccess.SystemPromptArgsTest do
     assert note == Boundary.statement()
   end
 
-  test "it names the variable the child's environment pins, so it still says where" do
+  @tag subject: "Axonn.ModelAccess.Cli.Args/names-variable-child-env-pins"
+  test "it names the variable the child's env pins, so it still says where" do
     assert statement(Args.pinned_config_args(home: home())) =~ "`$TMPDIR`"
   end
 
+  @tag subject: "Axonn.ModelAccess.Cli.Args/system-layers-lead-boundary-note"
   test "🔒 the system layers lead, the boundary note closes" do
     args = Args.pinned_config_args(home: home(), system: ["preamble", "You are the Coder."])
 
     assert statement(args) == "preamble\n\nYou are the Coder.\n\n" <> Boundary.statement()
   end
 
+  @tag subject: "Axonn.ModelAccess.Cli.Args/system-layers-without-home-sent"
   test "system layers without a home are sent alone, and nothing without either" do
     assert statement(Args.pinned_config_args(system: ["preamble"])) == "preamble"
     assert statement(Args.pinned_config_args([])) == nil

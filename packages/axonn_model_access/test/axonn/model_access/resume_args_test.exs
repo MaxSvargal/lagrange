@@ -21,6 +21,7 @@ defmodule Axonn.ModelAccess.ResumeArgsTest do
   @session "01a0a021-1894-77ec-9835-b364edc65aa9"
 
   describe "the session flags" do
+    @tag subject: "Axonn.ModelAccess.Cli.Args/preset-session-id-becomes-session"
     test "🔒 a preset session id becomes --session-id" do
       args = Args.invocation_args("build it", session_id: @session)
 
@@ -28,6 +29,7 @@ defmodule Axonn.ModelAccess.ResumeArgsTest do
       refute "--resume" in args
     end
 
+    @tag subject: "Axonn.ModelAccess.Cli.Args/resumed-session-id-becomes-resume"
     test "🔒 a resumed session id becomes --resume" do
       args = Args.invocation_args("keep going", resume_session_id: @session)
 
@@ -35,12 +37,14 @@ defmodule Axonn.ModelAccess.ResumeArgsTest do
       refute "--session-id" in args
     end
 
+    @tag subject: "Axonn.ModelAccess.Cli.Args/naming-new-session-resuming-one"
     test "🔒 naming a new session and resuming one at once is refused" do
       assert_raise ArgumentError, ~r/not both/, fn ->
         Args.invocation_args("keep going", session_id: @session, resume_session_id: @session)
       end
     end
 
+    @tag subject: "Axonn.ModelAccess.Cli.Args/invocation-names-neither-carries-neither"
     test "🔒 an invocation that names neither carries neither flag" do
       args = Args.invocation_args("build it")
 

@@ -27,6 +27,7 @@ defmodule Axonn.ModelAccess.DelegatedTerminationTest do
   @sleep_seconds 300
 
   describe "terminate/2 (T043) (015-FR-011)" do
+    @tag subject: "Axonn.ModelAccess.Cli.Launch/running-child-reaped"
     test "a running child is reaped", ctx do
       duration = unique_duration()
       on_exit(fn -> reap(duration) end)
@@ -42,6 +43,7 @@ defmodule Axonn.ModelAccess.DelegatedTerminationTest do
              "the child survived terminate/2, so FR-010's cancellation does nothing"
     end
 
+    @tag subject: "Axonn.ModelAccess.Cli.Launch/termination-goes-through-wrapper-bare"
     test "🔒 termination goes through the wrapper, not a bare Port.close", ctx do
       # Pins the indirection FR-011 rests on. Without this, `terminate/2` could
       # be reimplemented as a plain `Port.close/1` on a directly-spawned CLI and
@@ -60,6 +62,7 @@ defmodule Axonn.ModelAccess.DelegatedTerminationTest do
                "launching the CLI directly gives up orphan prevention entirely"
     end
 
+    @tag subject: "Axonn.ModelAccess.Cli.Launch/terminating-already-closed-port-ok"
     test "terminating an already-closed port is :ok, not a raise", ctx do
       # Idempotency, per 003's rule: an already-dead child is the state we
       # wanted. A cancellation path that raises on a race is a cancellation
@@ -72,6 +75,7 @@ defmodule Axonn.ModelAccess.DelegatedTerminationTest do
       assert :ok = Launch.terminate(port)
     end
 
+    @tag subject: "Axonn.ModelAccess.Cli.Launch/terminate-2-returns-rather-blocking"
     test "🔒 terminate/2 returns rather than blocking on a wedged child", ctx do
       # FR-010's requirement is a bounded cancellation. A child that ignores
       # SIGTERM must not hold the caller: that is precisely the run that must
@@ -93,6 +97,7 @@ defmodule Axonn.ModelAccess.DelegatedTerminationTest do
   end
 
   describe "cgroup scoping (T042) (015-FR-011)" do
+    @tag subject: "Axonn.ModelAccess.Cli.Launch/group-flag-emitted-exactly-host"
     test "the --group flag is emitted exactly when the host has cgroups", ctx do
       args =
         Launch.port_options("/bin/echo", ["hi"], with_storage([], ctx))
@@ -120,6 +125,7 @@ defmodule Axonn.ModelAccess.DelegatedTerminationTest do
     # This test launches. On macOS it launches unconfined-by-cgroups and still
     # proves the option set is valid; on Linux it proves the combination the
     # wrapper actually accepts.
+    @tag subject: "Axonn.ModelAccess.Cli.Launch/launch-carrying-cgroup-options-actually"
     test "a launch carrying the cgroup options actually runs", ctx do
       opts = Launch.port_options("/bin/echo", ["cgroup-ok"], with_storage([], ctx))
       port = Port.open({:spawn_executable, Launch.wrapper_path()}, opts)
@@ -148,6 +154,7 @@ defmodule Axonn.ModelAccess.DelegatedTerminationTest do
              """
     end
 
+    @tag subject: "Axonn.ModelAccess.Cli.Launch/cgroup-availability-probed-inferred-os"
     test "cgroup availability is probed, not inferred from the OS name" do
       # A Linux host without cgroup v2 mounted has the same gap as macOS.
       # Reporting by kernel name would claim an enforcement the host cannot
@@ -157,6 +164,7 @@ defmodule Axonn.ModelAccess.DelegatedTerminationTest do
                ExSandbox.Capability.check(:resource_limits).available?
     end
 
+    @tag subject: "Axonn.ModelAccess.Cli.Launch/launch-succeeds-host-without-cgroups"
     test "a launch succeeds on a host without cgroups", ctx do
       # Regression guard, MEASURED: `cgroup_base: nil` raises
       # `ArgumentError: invalid option :cgroup_base with value nil`. Passing the
@@ -173,6 +181,7 @@ defmodule Axonn.ModelAccess.DelegatedTerminationTest do
   end
 
   describe "the FR-011 gap is recorded, not assumed (T042, FR-014) (015-FR-011)" do
+    @tag subject: "Axonn.ModelAccess.Cli.Launch/cancellation-reported-unmet-exactly-host"
     test "cancellation is reported unmet exactly when the host cannot reap descendants" do
       unmet = Launch.unmet_guarantees()
       names = Enum.map(unmet, fn {name, _} -> name end)
@@ -197,6 +206,7 @@ defmodule Axonn.ModelAccess.DelegatedTerminationTest do
       end
     end
 
+    @tag subject: "Axonn.ModelAccess.Cli.Launch/host-aware-set-never-drops"
     test "🔒 the host-aware set never drops what the static table already reported" do
       # The override adds; it must not replace. Losing per_call_tracing or the
       # self-reported measurement here would silently over-claim two other

@@ -18,6 +18,7 @@ defmodule Axonn.ModelAccess.BackendTest do
   alias Axonn.ModelAccess.Backend
 
   describe "the guarantee declaration (T027, FR-014) (model-access/015-FR-002/S1)" do
+    @tag subject: "Axonn.ModelAccess.Backend/guarantee-declared-backend-kind"
     test "every guarantee is declared for every backend kind" do
       # The point of a closed table: a kind that simply *omits* a guarantee is
       # the failure mode FR-014 names. Absence must never be reachable.
@@ -28,6 +29,7 @@ defmodule Axonn.ModelAccess.BackendTest do
       end
     end
 
+    @tag subject: "Axonn.ModelAccess.Backend/guarantee-level-drawn-closed-vocabulary"
     test "a guarantee level is drawn from a closed vocabulary" do
       for kind <- Backend.kinds(), guarantee <- Backend.guarantees() do
         %{level: level} = Backend.guarantee(kind, guarantee)
@@ -38,6 +40,7 @@ defmodule Axonn.ModelAccess.BackendTest do
       end
     end
 
+    @tag subject: "Axonn.ModelAccess.Backend/two-kinds-interchangeable-they-differ"
     test "🔒 the two kinds are not interchangeable: they differ in a guarantee (FR-002)" do
       differing =
         Enum.filter(Backend.guarantees(), fn name ->
@@ -49,12 +52,14 @@ defmodule Axonn.ModelAccess.BackendTest do
                "which presents them as interchangeable where they differ"
     end
 
+    @tag subject: "Axonn.ModelAccess.Backend/delegated-backend-still-declares-gaps"
     test "🔒 the delegated backend still declares gaps rather than claiming everything" do
       refute Backend.unmet(:delegated_cli) == [],
              "the guarantee table declares the delegated CLI fully provided, which " <>
                "makes FR-014 vacuous for an opaque loop"
     end
 
+    @tag subject: "Axonn.ModelAccess.Backend/delegated-backend-claim-per-call"
     test "🔒 the delegated backend does not claim per-call tracing or observed consumption" do
       assert Backend.guarantee(:delegated_cli, :per_call_tracing).level == :not_provided
 
@@ -62,10 +67,12 @@ defmodule Axonn.ModelAccess.BackendTest do
                :self_reported
     end
 
+    @tag subject: "Axonn.ModelAccess.Backend/agent-kinds-delegated-cli-api"
     test "🔒 the agent kinds are the delegated CLI and the API" do
       assert Backend.kinds() == [:delegated_cli, :api]
     end
 
+    @tag subject: "Axonn.ModelAccess.Backend/row-states-where-loop-runs"
     test "🔒 every row states where its loop runs" do
       assert Map.new(Backend.rows(), &{&1, Backend.loop(&1)}) == %{
                delegated_cli: :harness,
@@ -75,6 +82,7 @@ defmodule Axonn.ModelAccess.BackendTest do
              }
     end
 
+    @tag subject: "Axonn.ModelAccess.Backend/row-total-over-guarantees-agent"
     test "every row is total over the guarantees, not only the agent kinds" do
       for row <- Backend.rows(), name <- Backend.guarantees() do
         assert %{level: _level, note: _note} = Backend.guarantee(row, name),
@@ -82,6 +90,7 @@ defmodule Axonn.ModelAccess.BackendTest do
       end
     end
 
+    @tag subject: "Axonn.ModelAccess.Backend/run-ownership-provided-both-negotiable"
     test "run ownership is provided by both, and is not negotiable (FR-004)" do
       for kind <- Backend.kinds() do
         assert Backend.guarantee(kind, :run_ownership).level == :provided,
@@ -90,6 +99,7 @@ defmodule Axonn.ModelAccess.BackendTest do
       end
     end
 
+    @tag subject: "Axonn.ModelAccess.Backend/declared-guarantee-carries-note-explaining"
     test "every declared guarantee carries a note explaining its level" do
       for kind <- Backend.kinds(), guarantee <- Backend.guarantees() do
         %{note: note} = Backend.guarantee(kind, guarantee)
@@ -105,6 +115,7 @@ defmodule Axonn.ModelAccess.BackendTest do
   end
 
   describe "availability reporting (T028, FR-003) (model-access/015-FR-002/S1)" do
+    @tag subject: "Axonn.ModelAccess.Backend/absent-unauthenticated-unsupported-version-three"
     test "🔒 absent, unauthenticated, and unsupported version are three distinct results" do
       # The whole of FR-003. Collapsing these into one "unavailable" is the
       # defect: an operator who reads "unavailable" cannot tell whether to
@@ -120,6 +131,7 @@ defmodule Axonn.ModelAccess.BackendTest do
       assert Enum.uniq(reasons) == reasons
     end
 
+    @tag subject: "Axonn.ModelAccess.Backend/availability-report-run-failure-fr"
     test "an availability report is not a run failure (FR-003)" do
       # FR-003 requires the report arrive "before a run consumes execution
       # capacity", so it is a value, not an error raised from execution.
@@ -130,6 +142,7 @@ defmodule Axonn.ModelAccess.BackendTest do
       assert report.detail == "no credential configured"
     end
 
+    @tag subject: "Axonn.ModelAccess.Backend/available-backend-reports-reason"
     test "an available backend reports no reason" do
       report = Backend.available(:delegated_cli)
 
@@ -137,6 +150,7 @@ defmodule Axonn.ModelAccess.BackendTest do
       assert report.reason == nil
     end
 
+    @tag subject: "Axonn.ModelAccess.Backend/unavailability-reason-outside-closed-set"
     test "🔒 an unavailability reason outside the closed set is rejected" do
       # Guards the vocabulary itself. Without this, a typo produces a report
       # that is `available? == false` with a reason nothing knows how to act on.
@@ -145,6 +159,7 @@ defmodule Axonn.ModelAccess.BackendTest do
       end
     end
 
+    @tag subject: "Axonn.ModelAccess.Backend/unavailability-requires-detail-bare-reason"
     test "🔒 unavailability requires a detail, so a bare reason cannot ship" do
       assert_raise FunctionClauseError, fn ->
         Backend.unavailable(:delegated_cli, :absent, "")

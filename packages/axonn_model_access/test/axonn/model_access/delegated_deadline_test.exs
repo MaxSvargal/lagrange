@@ -30,6 +30,7 @@ defmodule Axonn.ModelAccess.DelegatedDeadlineTest do
 
   describe "🔒 the stall this deadline must not misreport is real (T047)" do
     @tag :tmp_dir
+    @tag subject: "Axonn.ModelAccess.Cli.Events/omitting-ack-stops-output-exactly"
     test "omitting the ack stops output at exactly the window, with no error", ctx do
       # ⚠️ Asserts a property of the DEPENDENCY, deliberately: it is the premise
       # `no_output_deadline/3`'s second branch exists for. If muontrap ever
@@ -53,6 +54,7 @@ defmodule Axonn.ModelAccess.DelegatedDeadlineTest do
       """
     end
 
+    @tag subject: "Axonn.ModelAccess.Cli.Events/same-child-completes-ack-sent"
     test "the same child completes when the ack IS sent", ctx do
       # The control. Without it the test above proves only that output stopped,
       # not that the ack is what would have kept it going -- a child that simply
@@ -71,16 +73,19 @@ defmodule Axonn.ModelAccess.DelegatedDeadlineTest do
   end
 
   describe "the no-output deadline (T047, FR-012)" do
+    @tag subject: "Axonn.ModelAccess.Cli.Events/before-deadline-elapses-run-still"
     test "before the deadline elapses the run is still running" do
       assert Axonn.ModelAccess.Cli.Events.no_output_deadline(999, 0, deadline_ms: 1_000) ==
                :running
     end
 
+    @tag subject: "Axonn.ModelAccess.Cli.Events/quiet-harness-expires-unresponsive"
     test "a quiet harness expires as :unresponsive" do
       assert Axonn.ModelAccess.Cli.Events.no_output_deadline(1_000, 0, deadline_ms: 1_000) ==
                {:expired, :unresponsive}
     end
 
+    @tag subject: "Axonn.ModelAccess.Cli.Events/full-unacknowledged-window-expires-reader"
     test "🔒 a full unacknowledged window expires as :reader_stalled, not :unresponsive" do
       # THE test for T047. A clock-only implementation returns :unresponsive
       # here, and it is wrong: the harness was never given the chance to speak.
@@ -101,6 +106,7 @@ defmodule Axonn.ModelAccess.DelegatedDeadlineTest do
              """
     end
 
+    @tag subject: "Axonn.ModelAccess.Cli.Events/unacknowledged-count-below-window-still"
     test "🔒 an unacknowledged count below the window is still the harness's silence" do
       # The other direction, and it matters just as much: below the window the
       # wrapper still has credit and is still polling, so a silence there IS the
@@ -113,6 +119,7 @@ defmodule Axonn.ModelAccess.DelegatedDeadlineTest do
              "below the window the wrapper still has credit; the silence is the harness's"
     end
 
+    @tag subject: "Axonn.ModelAccess.Cli.Events/deadline-stated-configurable-rather-implied"
     test "the deadline is stated and configurable rather than implied" do
       # FR-012 requires the deadline to EXIST and be STATED; spec.md defers the
       # value to operational configuration.
@@ -120,12 +127,14 @@ defmodule Axonn.ModelAccess.DelegatedDeadlineTest do
       assert Axonn.ModelAccess.Cli.Events.no_output_deadline_ms() > 0
     end
 
+    @tag subject: "Axonn.ModelAccess.Cli.Events/both-expiries-terminate-unresponsive-fr"
     test "both expiries terminate as unresponsive (FR-013)" do
       for reason <- [:unresponsive, :reader_stalled] do
         assert Axonn.ModelAccess.Cli.Events.expiry_outcome({:expired, reason}) == :unresponsive
       end
     end
 
+    @tag subject: "Axonn.ModelAccess.Cli.Events/two-expiries-distinguishable-operator"
     test "🔒 the two expiries are distinguishable to an operator" do
       # They collapse onto ONE member of the closed set by necessity, so the
       # atom cannot carry the difference and the detail must.
@@ -144,6 +153,7 @@ defmodule Axonn.ModelAccess.DelegatedDeadlineTest do
   end
 
   describe "the FR-014 declaration (T050)" do
+    @tag subject: "Axonn.ModelAccess.Cli.Events/unmet-guarantee-carries-level-note"
     test "each unmet guarantee carries its level and note" do
       gaps = Launch.unmet_guarantees()
 
@@ -157,6 +167,7 @@ defmodule Axonn.ModelAccess.DelegatedDeadlineTest do
       end
     end
 
+    @tag subject: "Axonn.ModelAccess.Cli.Events/self-reported-preserved-rather-flattened"
     test "🔒 self-reported is preserved rather than flattened into missing" do
       gaps = Map.new(Launch.unmet_guarantees())
 
@@ -172,6 +183,7 @@ defmodule Axonn.ModelAccess.DelegatedDeadlineTest do
   end
 
   describe "the credential channel (T051, FR-005, metering/FR-003)" do
+    @tag subject: "Axonn.ModelAccess.Cli.Events/parent-session-scrubbed-launch-request"
     test "🔒 the parent session is scrubbed from every launch, not on request", ctx do
       # MEASURED: with no :env at all the child inherits CLAUDECODE from this
       # VM and the CLI refuses to launch. So the scrub belongs at the single
@@ -185,6 +197,7 @@ defmodule Axonn.ModelAccess.DelegatedDeadlineTest do
       end
     end
 
+    @tag subject: "Axonn.ModelAccess.Cli.Events/caller-re-introduce-parent-session"
     test "🔒 a caller cannot re-introduce the parent session as a credential" do
       # The scrub is appended last precisely so this cannot happen. muontrap
       # takes the LAST value for a duplicated key, so ordering is the mechanism.
@@ -199,13 +212,15 @@ defmodule Axonn.ModelAccess.DelegatedDeadlineTest do
       assert {"CLAUDECODE", nil} in env
     end
 
+    @tag subject: "Axonn.ModelAccess.Cli.Events/credentials-carried-per-invocation"
     test "credentials are carried per invocation" do
       env = Env.invocation_env([{"CLAUDE_CODE_OAUTH_TOKEN", "sk-probe"}])
 
       assert {"CLAUDE_CODE_OAUTH_TOKEN", "sk-probe"} in env
     end
 
-    test "🔒 an API key never reaches the delegated CLI's environment" do
+    @tag subject: "Axonn.ModelAccess.Cli.Events/api-key-never-reaches-delegated"
+    test "🔒 an API key never reaches the delegated CLI's env" do
       # `@forbidden_env_fragments` (hardening/linux.ex) rejects API_KEY in a
       # sandbox; the CLI child holds no API key either: one runs on `:api`.
       env = Env.invocation_env([{"ANTHROPIC_API_KEY", "sk-probe"}])
@@ -229,6 +244,7 @@ defmodule Axonn.ModelAccess.DelegatedDeadlineTest do
       "session_id" => "s-2"
     }
 
+    @tag subject: "Axonn.ModelAccess.Cli.Events/injected-key-attributed-whoever-supplied"
     test "an injected key is attributed to whoever supplied it" do
       assert Axonn.ModelAccess.Cli.Events.funding_source(@init_with_key, :tenant) ==
                :tenant
@@ -237,6 +253,7 @@ defmodule Axonn.ModelAccess.DelegatedDeadlineTest do
                :platform
     end
 
+    @tag subject: "Axonn.ModelAccess.Cli.Events/none-platform-oauth-token-injected"
     test "🔒 \"none\" with the platform's OAuth token injected is that token's spend" do
       # The CLI reports `"none"` for an OAuth token as it does for no
       # credential; only what the launch carried tells them apart.
@@ -249,6 +266,7 @@ defmodule Axonn.ModelAccess.DelegatedDeadlineTest do
       assert events.funding_source(@init_none, :platform, []) == :unfunded
     end
 
+    @tag subject: "Axonn.ModelAccess.Cli.Events/none-means-key-used-neither"
     test "🔒 \"none\" means no key was used, and it is neither of the other two" do
       # With no key injected, v2.1.41 reports apiKeySource as the string
       # "none": present and non-nil, meaning no API key was used at all.
@@ -286,6 +304,7 @@ defmodule Axonn.ModelAccess.DelegatedDeadlineTest do
              """
     end
 
+    @tag subject: "Axonn.ModelAccess.Cli.Events/credential-harness-held-itself-attributed"
     test "a credential the harness held itself is not attributed to a tenant" do
       event = %{@init_none | "apiKeySource" => "apiKeyHelper"}
 
@@ -294,6 +313,7 @@ defmodule Axonn.ModelAccess.DelegatedDeadlineTest do
              "billing a tenant for a credential they never gave us is metering/FR-003's failure"
     end
 
+    @tag subject: "Axonn.ModelAccess.Cli.Events/absent-field-unknown-never-default"
     test "🔒 an absent field is unknown, never a default" do
       event = Map.delete(@init_none, "apiKeySource")
 
@@ -305,6 +325,7 @@ defmodule Axonn.ModelAccess.DelegatedDeadlineTest do
              """
     end
 
+    @tag subject: "Axonn.ModelAccess.Cli.Events/non-init-event-carries-funding"
     test "a non-init event carries no funding source" do
       assert Axonn.ModelAccess.Cli.Events.funding_source(%{"type" => "result"}, :platform) ==
                :unknown

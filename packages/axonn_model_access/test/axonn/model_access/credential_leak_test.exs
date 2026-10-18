@@ -45,7 +45,7 @@ defmodule Axonn.ModelAccess.CredentialLeakTest do
                                 of the ledger's gap branches inspect the
                                 attribution verbatim
       sandbox-reachable state   searched -- HALF here (the delegated CLI's own
-                                child environment); the composed launch argv is
+                                child env); the composed launch argv is
                                 searched in `ex_sandbox`, see below
       run history               ⚠️ DOES NOT EXIST YET
 
@@ -89,11 +89,11 @@ defmodule Axonn.ModelAccess.CredentialLeakTest do
 
   alias Axonn.Metering
   alias Axonn.ModelAccess.Cli.Env
-  alias Axonn.TestSupport.Generators
+  alias Axonn.Platform.TestSupport.Generators
 
   # ⚠️ Random per run, never a literal. See the moduledoc.
   defp sentinel do
-    "sk-ant-sentinel-" <> Base.url_encode64(:crypto.strong_rand_bytes(24), padding: false)
+    "fake-key-sentinel-" <> Base.url_encode64(:crypto.strong_rand_bytes(24), padding: false)
   end
 
   setup do
@@ -107,6 +107,7 @@ defmodule Axonn.ModelAccess.CredentialLeakTest do
   end
 
   describe "🔒 the sentinel is absent from metering records (SC-008)" do
+    @tag subject: "Axonn.ModelAccess.Consumption/column-row-written-metered-run"
     test "no column of any row written by a metered run carries it", %{
       admin: admin,
       secret: secret,
@@ -130,6 +131,7 @@ defmodule Axonn.ModelAccess.CredentialLeakTest do
       """
     end
 
+    @tag subject: "Axonn.ModelAccess.Consumption/secret-harness-itself-echoed-reach"
     test "a secret the HARNESS itself echoed does not reach a row", %{
       admin: admin,
       secret: secret,
@@ -171,6 +173,7 @@ defmodule Axonn.ModelAccess.CredentialLeakTest do
       """
     end
 
+    @tag subject: "Axonn.ModelAccess.Consumption/search-find-oracle-vacuous"
     test "the search would find it -- the oracle is not vacuous", %{
       admin: admin,
       secret: secret,
@@ -211,6 +214,7 @@ defmodule Axonn.ModelAccess.CredentialLeakTest do
   end
 
   describe "🔒 the sentinel is absent from the queued unit (FR-005)" do
+    @tag subject: "Axonn.ModelAccess.Consumption/secret-harness-echoed-reach-job"
     test "a secret the harness echoed does not reach the job's arguments", %{
       secret: secret,
       tenant: tenant
@@ -256,6 +260,7 @@ defmodule Axonn.ModelAccess.CredentialLeakTest do
     # through the attribution channel put it in a metering record AND on the
     # telemetry event AND, verbatim, into the handler's `Logger.warning`.
 
+    @tag subject: "Axonn.ModelAccess.Consumption/unattributable-invocation-logs-attribution-without"
     test "an UNATTRIBUTABLE invocation logs the attribution without a credential in it", %{
       secret: secret
     } do
@@ -290,6 +295,7 @@ defmodule Axonn.ModelAccess.CredentialLeakTest do
       """
     end
 
+    @tag subject: "Axonn.ModelAccess.Consumption/unfunded-invocation-logs-tenant-run"
     test "an UNFUNDED invocation logs the tenant and run without a credential in them", %{
       secret: secret,
       tenant: tenant
@@ -330,7 +336,7 @@ defmodule Axonn.ModelAccess.CredentialLeakTest do
     # miss a reference inside a string), so the phrasing bends, not the check.
     #
     # that library's Linux hardening module is PRIVATE (`contracts/
-    # boundary.md` publishes only the `ExSandbox.Hardening` behaviour and
+    # boundary.md` exposes only the `ExSandbox.Hardening` behaviour and
     # `ExSandbox.Hardening.Confinement`), and the public behaviour exposes no
     # composition function.
     #
@@ -342,6 +348,7 @@ defmodule Axonn.ModelAccess.CredentialLeakTest do
     # What stays here is the half that is tenant-shaped and therefore Axonn's,
     # per `012`'s split of mechanism from tenancy.
 
+    @tag subject: "Axonn.ModelAccess.Consumption/delegated-cli-env-carries-deliberately"
     test "the delegated CLI's env carries it deliberately -- and it is NOT a sandbox", %{
       secret: secret
     } do
@@ -350,7 +357,7 @@ defmodule Axonn.ModelAccess.CredentialLeakTest do
       #
       # A delegated CLI is a control-plane process: it is the thing the platform
       # trusts with the credential (`delegated_cli.ex:255-260`). So the secret
-      # IS on its environment, by design. Asserting that here is what keeps the
+      # IS on its env, deliberately. Asserting that here is what keeps the
       # two channels legible as separate -- the day someone routes the CLI
       # through the sandbox path to "unify" them, the test above fails and this
       # one explains why that is not the fix.
@@ -395,7 +402,7 @@ defmodule Axonn.ModelAccess.CredentialLeakTest do
         last = env |> Enum.filter(fn {name, _} -> name == scrubbed end) |> List.last()
 
         assert {^scrubbed, nil} = last, """
-        `#{scrubbed}` is not removed from the delegated CLI's environment by the
+        `#{scrubbed}` is not removed from the delegated CLI's env by the
         LAST pair naming it, so a caller passing it as a credential overrides
         the scrub.
         """
@@ -410,7 +417,7 @@ defmodule Axonn.ModelAccess.CredentialLeakTest do
     # rendered into a message that the crash report hands to the Logger:
     #
     #   ["NAME=value"]        -> `MuonTrap.Options.validate/4` reaches
-    #                            `raise ArgumentError, "invalid environment
+    #                            `raise ArgumentError, "invalid env
     #                            key-value #{inspect(other)}"` (options.ex:249)
     #                            -- the WHOLE string, credential included.
     #   [{"NAME", non_binary}] -> `String.to_charlist/1`, and a
@@ -427,6 +434,7 @@ defmodule Axonn.ModelAccess.CredentialLeakTest do
     # `checked_env_pair!/1` raised proves the guard agreed with itself, never
     # that the value is absent from what a reader ends up seeing.
 
+    @tag subject: "Axonn.ModelAccess.Consumption/name-value-shape-names-key"
     test "the `NAME=value` shape names the key and withholds the value" do
       secret = sentinel()
 
@@ -438,7 +446,7 @@ defmodule Axonn.ModelAccess.CredentialLeakTest do
       message = Exception.message(error)
 
       refute message =~ secret, """
-      A malformed environment entry put the credential into an exception
+      A malformed env entry put the credential into an exception
       message, which the crash report hands to the Logger (FR-005, SC-008).
       """
 
@@ -449,6 +457,7 @@ defmodule Axonn.ModelAccess.CredentialLeakTest do
       """
     end
 
+    @tag subject: "Axonn.ModelAccess.Consumption/non-binary-value-names-key"
     test "a non-binary value names the key and withholds the value" do
       secret = sentinel()
 
@@ -464,8 +473,9 @@ defmodule Axonn.ModelAccess.CredentialLeakTest do
       assert message =~ "ANTHROPIC_API_KEY"
     end
 
+    @tag subject: "Axonn.ModelAccess.Consumption/bare-binary-carrying-withheld-whole"
     test "a bare binary carrying no `=` is withheld whole, key-shaped or not" do
-      # ⚠️ Deliberately word-only, so it would satisfy the environment-name
+      # ⚠️ Deliberately word-only, so it would satisfy the env-name
       # shape the message is allowed to print. An entry with no `=` has no key
       # in it, so there is nothing to name and naming "the key" would mean
       # printing the secret itself.
@@ -476,6 +486,7 @@ defmodule Axonn.ModelAccess.CredentialLeakTest do
       refute Exception.message(error) =~ secret
     end
 
+    @tag subject: "Axonn.ModelAccess.Consumption/base32-base64-secret-read-assignment"
     test "a base32/base64 secret is not read as an assignment by its own padding" do
       # ⚠️ The fourth shape, and the one the first three missed. A secret whose
       # ONLY special character is its trailing `=` padding splits on that
@@ -512,6 +523,7 @@ defmodule Axonn.ModelAccess.CredentialLeakTest do
       end
     end
 
+    @tag subject: "Axonn.ModelAccess.Consumption/long-word-shaped-name-withheld"
     test "a long word-shaped name is withheld even though it is name-shaped" do
       # The other half of the pair, and the one `padding_only?/1` cannot catch:
       # a value smuggled into the NAME position of a tuple, carrying no `=` at
@@ -571,7 +583,7 @@ defmodule Axonn.ModelAccess.CredentialLeakTest do
         "uuid" => Ash.UUID.generate(),
         "total_cost_usd" => 0.0421,
         "usage" => %{"input_tokens" => 100, "output_tokens" => 20},
-        "result" => "the design"
+        "result" => "the answer"
       },
       fields
     )

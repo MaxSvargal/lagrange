@@ -46,12 +46,13 @@ defmodule Axonn.ModelAccess.DelegatedLiveLaunchTest do
       end)
 
     if is_nil(credential) do
-      {:ok, skip: "no CLAUDE_CODE_OAUTH_TOKEN in this environment"}
+      {:ok, skip: "no CLAUDE_CODE_OAUTH_TOKEN in this env"}
     else
       {:ok, credential: credential}
     end
   end
 
+  @tag subject: "Axonn.ModelAccess.Cli.Events/confined-launch-per-tenant-home"
   test "a confined launch from a per-tenant home streams a whole assistant turn", ctx do
     if reason = ctx[:skip] do
       IO.puts("\n  skipped: #{reason}")
@@ -111,7 +112,7 @@ defmodule Axonn.ModelAccess.DelegatedLiveLaunchTest do
       assert init, "no system/init event; the CLI never reported what it started with"
 
       # `FR-014`. The operator's own machine has a connected third-party MCP
-      # server and 96 slash commands; a tenant's design run must see neither.
+      # server and 96 slash commands; a tenant's run must see neither.
       assert init["mcp_servers"] == [], """
       The child started MCP servers. Either the per-tenant home leaked, or the
       pins in `pinned_config_args/1` stopped being emitted.
@@ -134,6 +135,7 @@ defmodule Axonn.ModelAccess.DelegatedLiveLaunchTest do
   #
   # That is the worst shape available: the run looks healthy and does no work.
   # Only a live tool call under a real profile shows it.
+  @tag subject: "Axonn.ModelAccess.Cli.Events/confined-tool-call-reaches-scratch"
   test "a confined tool call reaches its scratch rather than a denied path", ctx do
     if reason = ctx[:skip] do
       IO.puts("\n  skipped: #{reason}")

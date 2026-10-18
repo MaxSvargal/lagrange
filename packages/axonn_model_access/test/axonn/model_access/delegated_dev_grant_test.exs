@@ -31,7 +31,7 @@ defmodule Axonn.ModelAccess.DelegatedDevGrantTest do
   gets the negative control, the runtime-immunity check and the split into a
   testable pure half exactly as the subpath grant does.
   """
-  # keep:needs-lib-seam -- swaps Axonn.ModelAccess.Backend.DelegatedCli
+  # Sync: swaps the node-wide `Axonn.ModelAccess.Backend.DelegatedCli` config and OS variables.
   use Axonn.ModelAccess.TestSupport.DelegatedCliCase, async: false
 
   alias Axonn.ModelAccess.Backend.DelegatedCli
@@ -39,6 +39,7 @@ defmodule Axonn.ModelAccess.DelegatedDevGrantTest do
   alias Axonn.ModelAccess.Cli.Env
 
   describe "🔒 the gate is closed on this build" do
+    @tag subject: "Axonn.ModelAccess.Cli.Launch/extra-subpath-granted"
     test "no extra subpath is granted", ctx do
       assert Launch.permit_extra_subpaths(storage_path(ctx)) == [], """
       This build grants a confined CLI a path outside its own storage.
@@ -49,6 +50,7 @@ defmodule Axonn.ModelAccess.DelegatedDevGrantTest do
       """
     end
 
+    @tag subject: "Axonn.ModelAccess.Cli.Launch/profile-shipping-path-builds-names"
     test "and the profile the shipping path builds names no such grant", ctx do
       args =
         Launch.port_options("/bin/echo", ["hi"], with_storage([], ctx))
@@ -74,6 +76,7 @@ defmodule Axonn.ModelAccess.DelegatedDevGrantTest do
     # `config/dev.exs` says. The only way to observe the `:dev` profile from here
     # is to read the one file allowed to set it -- which is also the file a
     # future edit would put the grant back into.
+    @tag subject: "Axonn.ModelAccess.Cli.Launch/other-build-configures-one-either"
     test "🔒 and no OTHER build configures one either" do
       dev_config = Path.expand("../../../../../config/dev.exs", __DIR__)
       assert File.exists?(dev_config), "expected `config/dev.exs` at #{dev_config}"
@@ -105,6 +108,7 @@ defmodule Axonn.ModelAccess.DelegatedDevGrantTest do
   end
 
   describe "🔒 and it cannot be opened at runtime" do
+    @tag subject: "Axonn.ModelAccess.Cli.Launch/application-put-env-after-boot"
     test "an Application.put_env after boot changes nothing", ctx do
       previous = Application.get_env(:axonn_model_access, DelegatedCli)
 
@@ -123,13 +127,14 @@ defmodule Axonn.ModelAccess.DelegatedDevGrantTest do
       The permitted-extra-subpath set was read at RUNTIME.
 
       That is the whole failure mode this gate exists to prevent: a production
-      release whose profile can be widened by an environment variable, a
+      release whose profile can be widened by an OS variable, a
       config provider, or a remote console. `Application.compile_env/3` bakes
       the value in at build time; `Application.get_env/2` and a `Mix.env()`
       check do not, and both pass every other test in this file.
       """
     end
 
+    @tag subject: "Axonn.ModelAccess.Cli.Launch/module-makes-call-mix"
     test "and the module makes no call into Mix at all", _ctx do
       # ⚠️ The third way to invert this gate, and the only one the assertions
       # above cannot see. `Mix.env() == :dev` in place of the compile-time read
@@ -160,6 +165,7 @@ defmodule Axonn.ModelAccess.DelegatedDevGrantTest do
   end
 
   describe "the substitution, which is the half a build can be tested on" do
+    @tag subject: "Axonn.ModelAccess.Cli.Launch/uid-becomes-owner-permit-path"
     test "{uid} becomes the owner of the permit path", ctx do
       path = storage_path(ctx)
       uid = File.stat!(path).uid
@@ -168,6 +174,7 @@ defmodule Axonn.ModelAccess.DelegatedDevGrantTest do
                ["/tmp/claude-#{uid}"]
     end
 
+    @tag subject: "Axonn.ModelAccess.Cli.Launch/uid-derived-path-never-assumed"
     test "the uid is derived from the path, never assumed", ctx do
       # For the test above on the one host where it matters most.
       path = storage_path(ctx)
@@ -176,11 +183,13 @@ defmodule Axonn.ModelAccess.DelegatedDevGrantTest do
       assert expanded == to_string(File.stat!(path).uid)
     end
 
+    @tag subject: "Axonn.ModelAccess.Cli.Launch/template-placeholder-passed-through-untouched"
     test "a template with no placeholder is passed through untouched", ctx do
       assert Launch.expand_permit_subpaths(["/var/scratch"], storage_path(ctx)) ==
                ["/var/scratch"]
     end
 
+    @tag subject: "Axonn.ModelAccess.Cli.Launch/empty-template-list-never-stats"
     test "an empty template list never stats the path at all" do
       # The default build's only branch, asserted on a path that does not exist:
       # `File.stat!/1` would raise, so a passing call proves it was not made.
@@ -189,6 +198,7 @@ defmodule Axonn.ModelAccess.DelegatedDevGrantTest do
   end
 
   describe "the two confine call sites cannot drift" do
+    @tag subject: "Axonn.ModelAccess.Cli.Launch/pre-flight-launch-build-same"
     test "the pre-flight and the launch build the same options", ctx do
       path = storage_path(ctx)
 
@@ -205,6 +215,7 @@ defmodule Axonn.ModelAccess.DelegatedDevGrantTest do
              ]
     end
 
+    @tag subject: "Axonn.ModelAccess.Cli.Launch/dev-grant-itself-still-withdrawn"
     test "and the dev grant itself is still withdrawn", ctx do
       # The half of the assertion above that `FR-022` must not be allowed to
       # hide: whatever the toolchain adds, the withdrawn `config/dev.exs`
@@ -215,19 +226,20 @@ defmodule Axonn.ModelAccess.DelegatedDevGrantTest do
   end
 
   describe "🔒 the credential channel is closed on this build" do
+    @tag subject: "Axonn.ModelAccess.Cli.Launch/credential-offered-harness"
     test "no credential is offered to the harness" do
       # ⚠️ Non-vacuous only because the names this build would use, if it had
       # any, are exported below. Without that the assertion passes on an empty
-      # environment whichever way the gate is turned.
+      # env whichever way the gate is turned.
       System.put_env(
         "ANTHROPIC_API_KEY",
-        "sk-ant-not-a-real-key-#{System.unique_integer([:positive])}"
+        "fake-key-not-a-real-key-#{System.unique_integer([:positive])}"
       )
 
       on_exit(fn -> System.delete_env("ANTHROPIC_API_KEY") end)
 
       assert Env.dev_credential_env() == [], """
-      This build hands the delegated CLI a credential out of the environment.
+      This build hands the delegated CLI a credential out of the env.
 
       Only `config/dev.exs` may set `:dev_credential_env`. A value here means
       it has been set for the test build too -- and the variable it names is
@@ -235,6 +247,7 @@ defmodule Axonn.ModelAccess.DelegatedDevGrantTest do
       """
     end
 
+    @tag subject: "Axonn.ModelAccess.Cli.Launch/application-put-env-after-boot-opens"
     test "an Application.put_env after boot opens nothing" do
       previous = Application.get_env(:axonn_model_access, DelegatedCli)
 
@@ -247,7 +260,7 @@ defmodule Axonn.ModelAccess.DelegatedDevGrantTest do
         end
       end)
 
-      System.put_env("ANTHROPIC_API_KEY", "sk-ant-not-a-real-key")
+      System.put_env("ANTHROPIC_API_KEY", "fake-key-not-a-real-key")
 
       Application.put_env(:axonn_model_access, DelegatedCli,
         dev_credential_env: ["ANTHROPIC_API_KEY"]
@@ -258,18 +271,19 @@ defmodule Axonn.ModelAccess.DelegatedDevGrantTest do
 
       That is the failure mode this gate exists to prevent: a release that
       starts spending against whatever key happens to be exported in the
-      environment it was launched from. `Application.compile_env/3` bakes the
+      env it was launched from. `Application.compile_env/3` bakes the
       names in at build time; `Application.get_env/2` does not, and passes
       every other test in this file.
       """
     end
   end
 
-  describe "reading the environment, which is the half a build can be tested on" do
+  describe "reading the env, which is the half a build can be tested on" do
     setup do
       on_exit(fn -> Enum.each(~w(AXONN_TEST_CRED_A AXONN_TEST_CRED_B), &System.delete_env/1) end)
     end
 
+    @tag subject: "Axonn.ModelAccess.Cli.Launch/named-variable-travels-name-value"
     test "a named variable travels as a {name, value} pair" do
       System.put_env("AXONN_TEST_CRED_A", "value-a")
 
@@ -277,6 +291,7 @@ defmodule Axonn.ModelAccess.DelegatedDevGrantTest do
                [{"AXONN_TEST_CRED_A", "value-a"}]
     end
 
+    @tag subject: "Axonn.ModelAccess.Cli.Launch/unset-variable-dropped-rather-passed"
     test "an unset variable is dropped rather than passed as nil" do
       assert Env.dev_credential_env(["AXONN_TEST_CRED_A"]) == []
     end
@@ -285,12 +300,14 @@ defmodule Axonn.ModelAccess.DelegatedDevGrantTest do
     # given, so an exported-but-empty name is the difference between "no
     # credential" and "a credential that fails" -- and `harness_failure/2` gives
     # those two different remedies.
+    @tag subject: "Axonn.ModelAccess.Cli.Launch/empty-variable-dropped-passed-empty"
     test "an empty variable is dropped, not passed as an empty credential" do
       System.put_env("AXONN_TEST_CRED_A", "")
 
       assert Env.dev_credential_env(["AXONN_TEST_CRED_A"]) == []
     end
 
+    @tag subject: "Axonn.ModelAccess.Cli.Launch/names-read-order-set-ones"
     test "names are read in order and the set ones survive" do
       System.put_env("AXONN_TEST_CRED_B", "value-b")
 
@@ -298,7 +315,8 @@ defmodule Axonn.ModelAccess.DelegatedDevGrantTest do
                [{"AXONN_TEST_CRED_B", "value-b"}]
     end
 
-    test "an empty name list never reads the environment at all" do
+    @tag subject: "Axonn.ModelAccess.Cli.Launch/empty-name-list-never-reads"
+    test "an empty name list never reads the env at all" do
       System.put_env("AXONN_TEST_CRED_A", "value-a")
 
       assert Env.dev_credential_env([]) == []
@@ -310,6 +328,7 @@ defmodule Axonn.ModelAccess.DelegatedDevGrantTest do
     # invisible on a build where `dev_credential_env/0` is empty -- which is
     # every build but `:dev` -- so it would ship, and the first symptom would be
     # one invocation spending against a credential its caller did not choose.
+    @tag subject: "Axonn.ModelAccess.Cli.Launch/caller-value-name-build-also"
     test "a caller's value for a name the build also supplies is kept" do
       merged =
         Env.merge_credentials(
@@ -320,6 +339,7 @@ defmodule Axonn.ModelAccess.DelegatedDevGrantTest do
       assert merged == [{"ANTHROPIC_API_KEY", "from-caller"}]
     end
 
+    @tag subject: "Axonn.ModelAccess.Cli.Launch/build-value-caller-name-appended"
     test "a build value the caller did not name is appended" do
       merged =
         Env.merge_credentials(
@@ -330,6 +350,7 @@ defmodule Axonn.ModelAccess.DelegatedDevGrantTest do
       assert merged == [{"OTHER", "from-caller"}, {"ANTHROPIC_API_KEY", "from-build"}]
     end
 
+    @tag subject: "Axonn.ModelAccess.Cli.Launch/empty-build-list-leaves-caller"
     test "an empty build list leaves the caller's list exactly as it was" do
       caller = [{"ANTHROPIC_API_KEY", "from-caller"}]
 

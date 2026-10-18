@@ -26,9 +26,9 @@ defmodule Axonn.ModelAccess.CredentialTest do
 
   alias Axonn.ModelAccess
   alias Axonn.ModelAccess.Credential
-  alias Axonn.TestSupport.Generators
+  alias Axonn.Platform.TestSupport.Generators
 
-  @sentinel "sk-ant-sentinel-DO-NOT-LEAK-#{:erlang.phash2(:crypto.strong_rand_bytes(16))}"
+  @sentinel "fake-key-sentinel-DO-NOT-LEAK-#{:erlang.phash2(:crypto.strong_rand_bytes(16))}"
 
   defp tenant_scope(tenant_ref) do
     [actor: Generators.Accounts.normal_actor(), context: %{tenant_id: tenant_ref}]
@@ -54,6 +54,7 @@ defmodule Axonn.ModelAccess.CredentialTest do
   end
 
   describe "🔒 the secret is encrypted at rest (FR-005) (015-FR-005)" do
+    @tag subject: "Axonn.ModelAccess/stored-column-holds-ciphertext-secret"
     test "the stored column holds ciphertext, not the secret", %{tenant_a: a} do
       credential = register(a)
 
@@ -81,6 +82,7 @@ defmodule Axonn.ModelAccess.CredentialTest do
              "stored value is too short to be iv <> tag <> ciphertext"
     end
 
+    @tag subject: "Axonn.ModelAccess/round-trips-back-original-secret"
     test "it round-trips back to the original secret", %{tenant_a: a} do
       credential = register(a)
 
@@ -92,6 +94,7 @@ defmodule Axonn.ModelAccess.CredentialTest do
                "would surface as a provider auth error rather than as this"
     end
 
+    @tag subject: "Axonn.ModelAccess/two-credentials-same-secret-share"
     test "two credentials with the SAME secret do not share ciphertext", %{
       tenant_a: a,
       tenant_b: b
@@ -115,6 +118,7 @@ defmodule Axonn.ModelAccess.CredentialTest do
   end
 
   describe "🔒 the secret is not printable (FR-005) (015-FR-005)" do
+    @tag subject: "Axonn.ModelAccess/inspecting-loaded-credential-reveal"
     test "inspecting a loaded credential does not reveal it", %{tenant_a: a} do
       credential = register(a)
 
@@ -143,6 +147,7 @@ defmodule Axonn.ModelAccess.CredentialTest do
                "not in force on this attribute"
     end
 
+    @tag subject: "Axonn.ModelAccess/error-failed-change-carry"
     test "an error from a failed change does not carry it", %{tenant_a: a} do
       register(a)
 
@@ -168,8 +173,9 @@ defmodule Axonn.ModelAccess.CredentialTest do
       refute String.contains?(Exception.message(error), @sentinel)
     end
 
+    @tag subject: "Axonn.ModelAccess/changeset-flight-carry-secret-measured"
     test "⚠️ a CHANGESET in flight DOES carry the secret -- measured limit", %{tenant_a: a} do
-      # ⚠️ This asserts a GAP, deliberately, the way `delegated_capture_test.exs`
+      # ⚠️ This asserts a GAP, deliberately, the way `delegated_line_framing_test.exs`
       # asserts muontrap's truncation defect: the premise other claims rest on.
       #
       # MEASURED (ash, `changeset.ex:107-190`): the `Inspect` implementation for
@@ -210,6 +216,7 @@ defmodule Axonn.ModelAccess.CredentialTest do
   end
 
   describe "🔒 one credential per tenant and provider (015-FR-005)" do
+    @tag subject: "Axonn.ModelAccess/duplicate-tenant-provider-rejected"
     test "a duplicate (tenant, provider) is rejected", %{tenant_a: a} do
       register(a)
 
@@ -227,6 +234,7 @@ defmodule Axonn.ModelAccess.CredentialTest do
       assert Exception.message(error) =~ ~r/already been taken|unique/i
     end
 
+    @tag subject: "Axonn.ModelAccess/same-provider-different-tenant-fine"
     test "the SAME provider for a DIFFERENT tenant is fine", %{tenant_a: a, tenant_b: b} do
       # Guards the identity being over-broad: keyed on `provider` alone it would
       # let the first tenant to register Anthropic lock out every other tenant.
@@ -235,6 +243,7 @@ defmodule Axonn.ModelAccess.CredentialTest do
       assert %Credential{} = register(b)
     end
 
+    @tag subject: "Axonn.ModelAccess/different-provider-same-tenant-fine"
     test "a DIFFERENT provider for the SAME tenant is fine", %{tenant_a: a} do
       register(a, provider: "anthropic")
 
@@ -243,6 +252,7 @@ defmodule Axonn.ModelAccess.CredentialTest do
   end
 
   describe "🔒 rotation replaces the secret, never the row (FR-020 shape) (015-FR-005)" do
+    @tag subject: "Axonn.ModelAccess/rotating-keeps-id-identity"
     test "rotating keeps the id and the identity", %{tenant_a: a} do
       credential = register(a)
 
@@ -263,6 +273,7 @@ defmodule Axonn.ModelAccess.CredentialTest do
   end
 
   describe "🔒 revoked and expired are distinguishable (T060) (015-FR-005)" do
+    @tag subject: "Axonn.ModelAccess/revoking-expiring-set-different-statuses"
     test "revoking and expiring set different statuses", %{tenant_a: a, tenant_b: b} do
       revoked = ModelAccess.revoke_credential!(register(a), tenant_scope(a))
       expired = ModelAccess.expire_credential!(register(b), tenant_scope(b))
@@ -278,6 +289,7 @@ defmodule Axonn.ModelAccess.CredentialTest do
   end
 
   describe "🔒 a tenant reaches its own credential and no other (FR-006) (015-FR-005)" do
+    @tag subject: "Axonn.ModelAccess/tenant-scope-reads"
     test "a tenant scope reads only its own", %{tenant_a: a, tenant_b: b} do
       register(a)
       register(b)
@@ -292,6 +304,7 @@ defmodule Axonn.ModelAccess.CredentialTest do
       refute b in refs
     end
 
+    @tag subject: "Axonn.ModelAccess/admin-path-crosses-tenants-deliberately"
     test "the admin path crosses tenants deliberately", %{tenant_a: a, tenant_b: b} do
       # Asserted so the scoped read above cannot pass merely because nothing is
       # readable at all -- the failure mode where a broken policy denies
@@ -307,6 +320,7 @@ defmodule Axonn.ModelAccess.CredentialTest do
       assert b in refs
     end
 
+    @tag subject: "Axonn.ModelAccess/tenant-b-rotate-tenant-credential"
     test "🔒 tenant B cannot ROTATE tenant A's credential", %{tenant_a: a, tenant_b: b} do
       # The write side of the isolation, and the one that matters most: a read
       # leak exposes a secret, but a rotation leak lets one tenant silently
@@ -324,6 +338,7 @@ defmodule Axonn.ModelAccess.CredentialTest do
       assert ModelAccess.get_credential!(credential.id, tenant_scope(a)).secret == @sentinel
     end
 
+    @tag subject: "Axonn.ModelAccess/tenant-b-revoke-tenant-credential"
     test "🔒 tenant B cannot REVOKE tenant A's credential", %{tenant_a: a, tenant_b: b} do
       credential = register(a)
 
@@ -333,6 +348,7 @@ defmodule Axonn.ModelAccess.CredentialTest do
       assert ModelAccess.get_credential!(credential.id, tenant_scope(a)).status == :active
     end
 
+    @tag subject: "Axonn.ModelAccess/scope-tenant-reads-nothing"
     test "🔒 a scope with NO tenant reads nothing", %{tenant_a: a} do
       # The ambient-scope case. `context(:tenant_id)` is nil here, and an
       # `expr(tenant_ref == ^nil)` that matched anything would open every row to
@@ -344,11 +360,13 @@ defmodule Axonn.ModelAccess.CredentialTest do
   end
 
   describe "funding_source records who supplied the credential (FR-024) (015-FR-005)" do
+    @tag subject: "Axonn.ModelAccess/both-members-accepted-stored"
     test "both members are accepted and stored", %{tenant_a: a, tenant_b: b} do
       assert register(a, funding_source: :tenant).funding_source == :tenant
       assert register(b, funding_source: :platform).funding_source == :platform
     end
 
+    @tag subject: "Axonn.ModelAccess/observed-side-atoms-accepted"
     test "🔒 the observed-side atoms are NOT accepted here", %{tenant_a: a} do
       # `Axonn.ModelAccess.Cli.Events.funding_source/2` also returns `:harness_supplied`,
       # `:unfunded`, and `:unknown`. Those describe what funded a RUN, read back
