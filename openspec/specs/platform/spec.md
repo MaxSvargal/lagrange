@@ -139,6 +139,27 @@ be empty.
 - **WHEN** `table_layer/1` of every configured domain is asked for `oban_jobs` and for `design_variants`
 - **THEN** it answers `:l1` for the first and `:l3` for the second
 
+### Requirement: `platform/FR-043` — a reference made through a port may point up
+
+`ops/ported_references.exs` SHALL list each reference a resource of a lower
+layer makes to a destination its host configures, as `{source,
+relationship, {app, config path}}`. `Ops.ReferenceLayers.ported/0` SHALL
+return `{source, relationship, destination}` for each entry, with the
+module the config path names, and SHALL raise naming an entry whose path
+names nothing. `Ops.ReferenceLayers.without_ported(references, ported)`
+SHALL return `references` without each relationship in `ported` and each
+foreign key between the tables of a ported source and destination. The
+`platform/FR-032` and `platform/FR-033` checks SHALL run `reverse/2` over
+`without_ported/2` of their references.
+
+#### Scenario: each ported reference is a relationship of a configured domain {#platform/FR-043/S1}
+- **WHEN** `ported/0` runs against the test config
+- **THEN** each reference it returns is among `relationships/1` of the configured domains
+
+#### Scenario: a ported reference is dropped as a relationship and as its foreign key {#platform/FR-043/S2}
+- **WHEN** `without_ported/2` is given `{Axonn.Engine.Thread, :project, Axonn.Hosting.Project}` as ported, that relationship, another of the same source and destination, the foreign key from `engine_threads` to `hosting_projects`, and one from `engine_threads` to `engine_runs`
+- **THEN** it returns the other relationship and the `engine_runs` key
+
 ### Requirement: `platform/FR-005` — the kernel derives a domain's isolation cases
 
 `Axonn.Resource.Test.Isolation.cases(domain)` SHALL return one case

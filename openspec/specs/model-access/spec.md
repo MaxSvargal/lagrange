@@ -1493,6 +1493,31 @@ independently of the baseline.
 - **THEN** no node in L2 has an outbound reference to a node in L3
 - **AND** a reference added from any of them fails the build with the edge named, even after the baseline is regenerated
 
+### Requirement: `model-access/FR-043` — ModelAccess is a package that depends on no app
+
+`Axonn.ModelAccess` and every module under it SHALL be compiled from
+`packages/axonn_model_access` as the application `:axonn_model_access`,
+which SHALL depend on no umbrella app.
+
+#### Scenario: ModelAccess's modules belong to its package {#model-access/FR-043/S1}
+- **WHEN** the modules of the application `:axonn_model_access` are listed
+- **THEN** they include `Axonn.ModelAccess.EngineHarness`, `Axonn.ModelAccess.EngineModels` and `Axonn.ModelAccess.Cli`, and the application `:axonn` lists none of them
+
+#### Scenario: the package depends on no app {#model-access/FR-043/S2}
+- **WHEN** the applications `:axonn_model_access` depends on are read
+- **THEN** none of `:axonn`, `:axonn_web` or `:axonn_admin` is among them, and `:axonn_engine` and `:axonn_platform` are
+
+### Requirement: `model-access/FR-044` — the host binds the engine's model ports to ModelAccess
+
+The host's configuration SHALL bind the engine's `harness` and `models`
+ports to `Axonn.ModelAccess.EngineHarness` and
+`Axonn.ModelAccess.EngineModels` outside the test environment; neither
+package SHALL name the other's binding.
+
+#### Scenario: production binds the adapters {#model-access/FR-044/S1}
+- **WHEN** the `:prod` configuration is evaluated
+- **THEN** the engine's `harness` port is `Axonn.ModelAccess.EngineHarness` and its `models` port is `Axonn.ModelAccess.EngineModels`
+
 ## Where the reasoning lives
 
 | Question | Read |
