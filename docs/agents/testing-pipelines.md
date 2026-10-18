@@ -182,9 +182,9 @@ rises only by a committed edit.
   reason.
 - `mix lint.tautology`: no `ensures` check and no `expect` runs the action
   it checks; restate the expected value instead.
-- The overlap registry: a test's key is its `subject` or `scenario` tag,
-  and two tests never share one. Under `prepush` a duplicate key outside
-  `apps/axonn/overlap.baseline` fails the run; merge or re-key the tests.
+- The overlap registry: a test's key is its `subject` or `scenario` tag.
+  One module's tests may share a key; under `prepush` a key two modules
+  hold fails the run, so merge or re-key the tests.
   An unkeyed test is counted, never failed. (check: apps/axonn/dev/test_kit/examples/formatter.ex)
 - The suite's end lists declared outcomes no loaded companion covers.
 

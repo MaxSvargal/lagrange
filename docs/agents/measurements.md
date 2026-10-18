@@ -60,11 +60,9 @@ literally asked to verify — that clause was drafted assuming an opt-in marker,
 which its own instruction ("a marker an author cannot forget silently") rules
 out. The instruction won.
 
-### The overlap registry's baseline ("Examples and contracts")
+### The overlap registry ("Examples and contracts")
 
-MEASURED 2026-10-16, loading every `*_test.exs` of `apps/*/test` and `sdk/axonn_gen/test`: 2114 modules, 12073 tests, 10951 with no `subject` or `scenario` tag (counted only). 217 keys were held by more than one test: 208 within one module, 9 across modules. They are `apps/axonn/overlap.baseline`; `prepush` fails only on a duplicate key outside it; a key leaves when its tests merge or re-key.
-
-MEASURED 2026-10-17: no key is held by two modules. Of the 8, 4 left the baseline with one test (`studio/FR-206/S1`, `S3`, `FR-216/S2`, `design/FR-412/S1`); 4 stay as one module's cases (`accounts/FR-009/S4`, `design/021-FR-040/S3`, `studio/FR-206/S2` and `briefing-options/S2`). The baseline holds 213 keys, each one module's split scenario.
+MEASURED 2026-10-16, loading every `*_test.exs` of `apps/*/test` and `sdk/axonn_gen/test`: 12073 tests, 10951 unkeyed, 217 keys held twice: 208 within one module, 9 across modules. The cross-module keys were merged or re-keyed by 2026-10-17 and the baseline dropped. MEASURED 2026-10-19, the same load: `apps/axonn` 7479 tests, 83 unkeyed, 67 keys shared within one module (mostly a `for` loop's cases), none across modules; `apps/axonn_web` 3382 tests, 33 unkeyed, none shared. So only a key two modules hold fails `prepush` (SCR-001).
 
 ### Routing's suite before its companions ("Examples and contracts")
 
@@ -118,7 +116,7 @@ The pilot deleted no hand-written test. Each gate-related test was read for the 
 - `apps/axonn_web/test/axonn_web/live/studio/routes_test.exs` (every studio press is routed once), `shell/pane_test.exs` (a kind's registered pane wraps its gate), `shell/live/panes_callback_test.exs` (a `panes/0` module without `render/1` does not compile) and `apps/axonn_admin/test/promoted/map_the_agent_system_in_the_admin/admin_atlas_test.exs` (a `:reviewer` stage role) match the pattern by name, and assert nothing a gate check derives. Kept.
 - `apps/axonn_web/test/axonn_web/surface/kit_test.exs` tests the kit itself. Kept.
 
-So no surface key is held twice and `apps/axonn/overlap.baseline` is unchanged. The routing pilot's per-context ceiling (`ops/baselines/hand_made_test_lines.tsv`) counts `apps/axonn` contexts only and has no `apps/axonn_web` figure to cite.
+So no surface key is held twice. The routing pilot's per-context ceiling (`ops/baselines/hand_made_test_lines.tsv`) counts `apps/axonn` contexts only and has no `apps/axonn_web` figure to cite.
 
 ## From [`conventions.md`](conventions.md)
 
