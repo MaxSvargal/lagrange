@@ -18,8 +18,9 @@ config :axonn_engine, Axonn.Engine.Roles.Model,
 
 - Every agent invocation goes through the engine, which reaches the model
   through these two ports. Never launch the CLI or call a provider's HTTP
-  API from product code: an agent's loop runs only in the delegated CLI,
-  and a call outside the ports is neither confined nor metered. A single
+  API from product code: an agent's loop runs only in the delegated CLI
+  (`:delegated_cli`) or the platform's loop (`:api`), and a call outside
+  the ports is neither confined nor metered. A single
   generation call with no loop (an image) goes through
   `Axonn.ModelAccess.Images`.
 - A host with no `delegated_driver` does not boot. Never set it to `nil`
@@ -42,6 +43,9 @@ config :axonn_engine, Axonn.Engine.Roles.Model,
 - `config :axonn_engine, Axonn.Engine.Roles.Model`: `delegated_driver`, and
   the compile-time `operator_credential_env`, the credential names a launch
   forwards. Never list `ANTHROPIC_API_KEY` there.
+- `config :axonn_model_access, Axonn.ModelAccess.Api`: `api_key` (the
+  platform's), `provider`, `req_options`. Absent a key, an `:api` tier is
+  unavailable.
 - `config :axonn_model_access, Axonn.ModelAccess.Images.Gemini, api_key:`.
   Absent, image generation is off and `Images.configured?/0` is `false`.
 

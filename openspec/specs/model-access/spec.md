@@ -1742,6 +1742,7 @@ Then:
 | Name | Type | Nullable | Public | Default |
 |---|---|---|---|---|
 | `author_id` | `UUID` | no | yes | -- |
+| `backend` | `Atom` | no | yes | `:delegated_cli` |
 | `digest` | `String` | no | yes | -- |
 | `id` | `UUIDv7` | no | yes | _opaque (function)_ |
 | `inserted_at` | `UtcDatetimeUsec` | no | no | _opaque (function)_ |
@@ -1759,9 +1760,9 @@ Then:
 #### Actions
 
 - **`publish`** (`create`)
-  - Binds a tier to a model on a provider, as its next version, if the catalog accepts it.
+  - Binds a tier to a model on a provider and a backend kind, as its next version, if the catalog accepts it.
   - change `Axonn.Engine.Profiles.Changes.Validate`
-  - change `Axonn.Engine.Profiles.Changes.Version`(content: `[:model, :provider]`, key: `[:name]`)
+  - change `Axonn.Engine.Profiles.Changes.Version`(content: `[:model, :provider, :backend]`, key: `[:name]`)
   - change `Axonn.Operators.Changes.Audit`
   - change `Axonn.Resource.Changes.ReportTenant`
 - **`current`** (`read`)
