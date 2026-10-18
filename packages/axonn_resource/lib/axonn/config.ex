@@ -3,8 +3,9 @@ defmodule Axonn.Config do
   The application environment as the platform reads it (`testing/FR-025`).
   Compiled for `:test`, a value a test set with `Axonn.TestKit.Config.with_config/2`
   is read first, from the calling process or a process in its `$callers` or
-  `$ancestors`; compiled for any other environment, these are
-  `Application.get_env/3`, `fetch_env/2` and `fetch_env!/2`.
+  `$ancestors`, then from the `async: false` test that set it; compiled for
+  any other environment, these are `Application.get_env/3`, `fetch_env/2` and
+  `fetch_env!/2`.
   """
 
   if Mix.env() == :test do
@@ -39,6 +40,7 @@ defmodule Axonn.Config do
     def override(app, key) do
       [self() | Process.get(:"$callers", [])]
       |> Enum.concat(Process.get(:"$ancestors", []))
+      |> Enum.concat([Process.whereis(__MODULE__.Shared)])
       |> Enum.find_value(:error, &overridden(&1, app, key))
     end
 
