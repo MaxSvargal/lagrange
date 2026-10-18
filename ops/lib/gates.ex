@@ -1016,7 +1016,11 @@ defmodule Ops.Gates do
               "#{length(selected) - length(due)} already recorded, " <>
               "#{length(global)} machine-global left to test.affected"
           ),
-        else: Mix.raise("tests whose outcome follows the seed:\n" <> Enum.join(reports, "\n"))
+        else:
+          Mix.raise(
+            "tests whose outcome follows the seed, and batches no seed ran:\n" <>
+              Enum.join(reports, "\n")
+          )
     else
       false ->
         Mix.raise("product_repeat: #{inspect(changed_files)} is not compiled; run `mix compile`")
@@ -1061,8 +1065,14 @@ defmodule Ops.Gates do
       end
     end
 
-    for %{test: test, seed: seed} <- Ops.PackageTests.differing(results),
-        do: "  #{app}: #{test} fails with --seed #{seed}"
+    unstarted =
+      if length(results) < runs,
+        do: ["  #{app} batch #{label}: #{runs - length(results)} of #{runs} seeds ran no tests"],
+        else: []
+
+    unstarted ++
+      for %{test: test, seed: seed} <- Ops.PackageTests.differing(results),
+          do: "  #{app}: #{test} fails with --seed #{seed}"
   end
 
   defp product_tests_module do
