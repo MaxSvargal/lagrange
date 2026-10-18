@@ -7,16 +7,12 @@ defmodule Axonn.Resource.Test.Compile do
   reports to a process that discards it.
   """
 
+  @head ~r/\A(\s*defmodule [^\n]+ do\n)/
+
   @spec compile(String.t(), module()) :: {:ok, module()} | {:error, Exception.t()}
   def compile(source, module) do
     Process.put({Spark.Dsl, :test_collector}, self())
-
-    source =
-      String.replace(
-        source,
-        ~r/\A(\s*defmodule [^\n]+ do\n)/,
-        "\\1@after_verify #{inspect(__MODULE__)}\n"
-      )
+    source = String.replace(source, @head, "\\1@after_verify #{inspect(__MODULE__)}\n")
 
     {result, _diagnostics} =
       Code.with_diagnostics(fn ->

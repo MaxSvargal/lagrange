@@ -90,9 +90,7 @@ defmodule Axonn.Resource.VerificationTest do
     changes do
       change(
         fn changeset, _context ->
-          Ash.Changeset.after_action(changeset, fn _changeset, _record ->
-            {:error, "rolled back"}
-          end)
+          Ash.Changeset.after_action(changeset, fn _, _ -> {:error, "rolled back"} end)
         end,
         on: [:create]
       )

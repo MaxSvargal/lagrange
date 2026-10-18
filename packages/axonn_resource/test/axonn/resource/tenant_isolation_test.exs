@@ -82,7 +82,7 @@ defmodule Axonn.Resource.TenantIsolationTest do
       {~s{isolated?(false)\nreason("scoped by its owner")}, :tenant_id, "actor_present()"},
     not_isolated_without_a_reason: {"isolated?(false)", :tenant_id, "actor_present()"},
     not_isolated_with_a_blank_reason:
-      {~s{isolated?(false)\nreason("   ")}, :tenant_id, "actor_present()"},
+      {~s{isolated?(false); reason("   ")}, :tenant_id, "actor_present()"},
     by_a_runtime_check: {"isolated?(true)", :tenant_id, inspect(RuntimeTenantCheck)},
     against_the_actor: {"isolated?(true)", :tenant_id, @by_actor},
     checked_with_a_reason:

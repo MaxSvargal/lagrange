@@ -3,17 +3,14 @@ alias Axonn.Resource.TestRepo
 {:ok, _} = Application.ensure_all_started([:ecto_sql, :postgrex])
 
 case TestRepo.__adapter__().storage_up(TestRepo.config()) do
-  :ok -> :ok
-  {:error, :already_up} -> :ok
-  {:error, reason} -> raise "cannot create the kernel test database: #{inspect(reason)}"
+  {:error, reason} when reason != :already_up -> raise "kernel test database: #{inspect(reason)}"
+  _ -> :ok
 end
 
 {:ok, _} = TestRepo.start_link()
 
-Ecto.Migrator.run(TestRepo, Path.expand("../priv/test_migrations", __DIR__), :up,
-  all: true,
-  log: false
-)
+migrations = Path.expand("../priv/test_migrations", __DIR__)
+Ecto.Migrator.run(TestRepo, migrations, :up, all: true, log: false)
 
 Ecto.Adapters.SQL.Sandbox.mode(TestRepo, :manual)
 
