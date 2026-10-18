@@ -56,7 +56,7 @@ defmodule Axonn.Accounts.OrganizationCreation do
   """
   @type result :: %{
           tenant: Tenant.t(),
-          membership: Ash.Resource.record(),
+          membership: Ash.Resource.Record.t(),
           founded?: boolean()
         }
 

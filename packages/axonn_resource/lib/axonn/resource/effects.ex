@@ -100,7 +100,7 @@ defmodule Axonn.Resource.Effects do
   `key:` and `payload:` replace the declared ones. A second recording of one
   key answers `{:ok, :duplicate}`.
   """
-  @spec enqueue(Ash.Resource.record(), atom(), atom() | nil, keyword()) ::
+  @spec enqueue(Ash.Resource.Record.t(), atom(), atom() | nil, keyword()) ::
           {:ok, :recorded | :duplicate} | {:error, term()}
   def enqueue(%resource{} = record, name, action \\ nil, overrides \\ []) do
     case Axonn.Resource.Effects.Info.effect(resource, name) do
@@ -125,7 +125,7 @@ defmodule Axonn.Resource.Effects do
   defp stringify(payload), do: Map.new(payload, fn {k, v} -> {to_string(k), v} end)
 
   @doc "Whether `effect`'s `when:` holds for `record`."
-  @spec applies?(Declared.t(), module(), Ash.Resource.record()) :: boolean()
+  @spec applies?(Declared.t(), module(), Ash.Resource.Record.t()) :: boolean()
   def applies?(%Declared{when: nil}, _resource, _record), do: true
 
   def applies?(%Declared{when: condition}, resource, record),
@@ -136,7 +136,7 @@ defmodule Axonn.Resource.Effects do
           Declared.t(),
           module(),
           atom() | nil,
-          Ash.Resource.record(),
+          Ash.Resource.Record.t(),
           Ash.Changeset.t() | nil
         ) :: Axonn.Resource.Effects.Outbox.entry()
   def entry(%Declared{} = effect, resource, action, record, changeset \\ nil) do

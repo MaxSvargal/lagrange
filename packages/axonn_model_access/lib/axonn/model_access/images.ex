@@ -29,7 +29,7 @@ defmodule Axonn.ModelAccess.Images do
   @type error :: Gemini.error()
 
   @type result :: %{
-          asset: Ash.Resource.record(),
+          asset: Ash.Resource.Record.t(),
           bytes: binary(),
           media_type: String.t(),
           model: String.t(),
@@ -50,7 +50,7 @@ defmodule Axonn.ModelAccess.Images do
   Makes one image from `prompt` and `source`: a stored asset, which the new
   asset names as its origin, or `{media_type, bytes}`.
   """
-  @spec edit(Ash.Resource.record() | {String.t(), binary()}, String.t(), keyword()) ::
+  @spec edit(Ash.Resource.Record.t() | {String.t(), binary()}, String.t(), keyword()) ::
           {:ok, result()} | {:error, error()}
   def edit(source, prompt, opts) when is_binary(prompt), do: make(prompt, source, opts)
 
