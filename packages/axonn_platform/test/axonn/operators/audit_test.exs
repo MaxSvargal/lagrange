@@ -1,6 +1,6 @@
 defmodule Axonn.Operators.AuditTest do
   @moduledoc """
-  `Axonn.Operators.Audit.record_read/3`: one read entry per operator, page,
+  `Axonn.Operators.Audit.record_read/3`: one read entry per operator, path,
   tenant and hour, written past the append-only
   trigger without an `UPDATE`.
   """
@@ -25,6 +25,7 @@ defmodule Axonn.Operators.AuditTest do
     |> Ash.read!(authorize?: false)
   end
 
+  @tag subject: "Axonn.Operators.Audit/reread-within-hour-writes-nothing"
   test "a reread within the hour writes nothing", %{operator: operator} do
     tenant_id = Ash.UUID.generate()
 
@@ -38,14 +39,16 @@ defmodule Axonn.Operators.AuditTest do
     assert %DateTime{minute: 0, second: 0} = event.read_hour
   end
 
-  test "a page no tenant owns is recorded once too", %{operator: operator} do
+  @tag subject: "Axonn.Operators.Audit/path-tenant-owns-recorded-once"
+  test "a path no tenant owns is recorded once too", %{operator: operator} do
     assert :ok = Audit.record_read(operator, "/audit", nil)
     assert :ok = Audit.record_read(operator, "/audit", nil)
 
     assert [_event] = reads(operator)
   end
 
-  test "another page or tenant is its own entry", %{operator: operator} do
+  @tag subject: "Axonn.Operators.Audit/another-path-tenant-entry"
+  test "another path or tenant is its own entry", %{operator: operator} do
     tenant_id = Ash.UUID.generate()
 
     assert :ok = Audit.record_read(operator, "/tenants/x", tenant_id)

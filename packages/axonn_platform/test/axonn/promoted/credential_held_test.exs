@@ -1,6 +1,3 @@
-# Promoted from openspec/changes/hold-mail-while-its-credential-is-refused/contract/credential_held_test.exs.
-# A scenario test stops running the day its change is archived.
-
 defmodule Axonn.Promoted.HoldMailWhileItsCredentialIsRefused.CredentialHeldTest do
   @moduledoc """
   `accounts/FR-009/S4` -- a refused credential is held, not ended.

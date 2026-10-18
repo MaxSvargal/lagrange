@@ -2,10 +2,12 @@ defmodule Axonn.Promoted.DeliverSignedWebhooks.DeliveryTest do
   @moduledoc """
   `webhooks/FR-003/S1` -- an unsubscribed endpoint gets nothing.
   `webhooks/FR-003/S2` -- a failing endpoint is retried with backoff.
-  `webhooks/FR-003/S3` -- repeated failures disable the endpoint.
+  `webhooks/FR-003/S3` -- repeated failures disable the endpoint; a success between
+  them starts the count again.
   `webhooks/FR-003/S4` -- a URL that turns private is not called.
   `webhooks/FR-003/S5` -- a delivery is replayed.
   """
+  # Sync: swaps the node-wide `Axonn.Http.Destination` resolver and `Axonn.Webhooks` settings.
   use Axonn.Platform.DataCase, async: false
 
   require Ash.Query
@@ -124,6 +126,25 @@ defmodule Axonn.Promoted.DeliverSignedWebhooks.DeliveryTest do
 
     publish(ctx)
     assert [_only_the_first] = deliveries(endpoint)
+  end
+
+  @tag subject: "webhooks/FR-003/success-between-failures-restarts-the-count"
+  test "a success between two failures keeps the endpoint enabled", ctx do
+    Application.put_env(
+      :axonn,
+      Axonn.Webhooks,
+      Keyword.put(Application.get_env(:axonn, Axonn.Webhooks, []), :disable_after, 2)
+    )
+
+    endpoint = register(ctx, "flappy.example.test", ["run.completed"])
+
+    for status <- [503, 200, 503] do
+      answer(status)
+      publish(ctx)
+      Testing.run_effects()
+    end
+
+    assert %{enabled: true, failure_count: 1} = reload(endpoint)
   end
 
   @tag subject: "webhooks/FR-003/a-host-that-resolves-privately-at"

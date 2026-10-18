@@ -1,9 +1,11 @@
 defmodule Axonn.Promoted.DeliverSignedWebhooks.EndpointsTest do
   @moduledoc """
   `webhooks/FR-002/S1` -- an endpoint at a private address is refused.
-  `webhooks/FR-002/S2` -- one tenant cannot see another's endpoints.
+  `webhooks/FR-002/S2` -- one tenant cannot see another's endpoints, chosen or not:
+  the read policy keeps them apart, not the tenant filter alone.
   `webhooks/FR-002/S3` -- only declared event types can be subscribed.
   """
+  # Sync: swaps the node-wide `Axonn.Http.Destination` resolver.
   use Axonn.Platform.DataCase, async: false
 
   alias Axonn.Platform.TestSupport.Generators
@@ -14,6 +16,7 @@ defmodule Axonn.Promoted.DeliverSignedWebhooks.EndpointsTest do
     Application.put_env(:axonn, Axonn.Http.Destination,
       resolver: fn
         "inside.example.test" -> {:ok, [{192, 168, 1, 20}]}
+        "lan.example.test" -> {:ok, [{10, 0, 0, 8}]}
         _public -> {:ok, [{93, 184, 215, 14}]}
       end
     )
@@ -47,7 +50,7 @@ defmodule Axonn.Promoted.DeliverSignedWebhooks.EndpointsTest do
 
     for url <- [
           "https://127.0.0.1/hook",
-          "https://10.0.0.8/hook",
+          "https://lan.example.test/hook",
           "https://inside.example.test/hook"
         ] do
       assert {:error, error} = register(scope, url)
@@ -58,7 +61,7 @@ defmodule Axonn.Promoted.DeliverSignedWebhooks.EndpointsTest do
   end
 
   @tag subject: "webhooks/FR-002/a-member-of-tenant-a-lists"
-  test "a member of tenant A lists only A's endpoints and cannot read B's" do
+  test "a member of tenant A, with or without A chosen, lists only A's endpoints and cannot read B's" do
     scope_a = member_scope()
     scope_b = member_scope()
 
@@ -70,6 +73,10 @@ defmodule Axonn.Promoted.DeliverSignedWebhooks.EndpointsTest do
     assert id == endpoint_a.id
 
     assert {:error, _not_found} = Ash.get(Axonn.Webhooks.Endpoint, endpoint_b.id, scope: scope_a)
+
+    ids = Axonn.Webhooks.Endpoint |> Ash.read!(actor: scope_a.actor) |> Enum.map(& &1.id)
+    refute endpoint_b.id in ids, "a read with no tenant chosen showed another tenant's endpoint"
+    assert {:error, _} = Ash.get(Axonn.Webhooks.Endpoint, endpoint_b.id, actor: scope_a.actor)
   end
 
   @tag subject: "webhooks/FR-002/the-catalogues-events-are-declared"

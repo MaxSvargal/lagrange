@@ -9,11 +9,8 @@ defmodule Axonn.Mailer.IdentityTest do
   fallback -- and a fallback is the whole failure: an address this platform
   guessed is an address whose domain does not authorize it, which is what
   receiving mail servers reject. So the unset case is asserted explicitly.
-
-  ⚠️ `async: false`: this module mutates application environment that every
-  sender reads.
   """
-  # Sync: swaps :identity_from.
+  # Sync: swaps the node-wide :identity_from every sender reads.
   use ExUnit.Case, async: false
 
   alias Axonn.Mailer.Identity
@@ -31,18 +28,21 @@ defmodule Axonn.Mailer.IdentityTest do
   end
 
   describe "from/0" do
+    @tag subject: "Axonn.Mailer.Identity/answers-configured-identity"
     test "🔒 answers the configured identity" do
       Application.put_env(:axonn, :identity_from, {"Axonn", "noreply@example.test"})
 
       assert Identity.from() == {"Axonn", "noreply@example.test"}
     end
 
+    @tag subject: "Axonn.Mailer.Identity/raises-nothing-configured"
     test "🔒 raises when nothing is configured" do
       Application.delete_env(:axonn, :identity_from)
 
       assert_raise RuntimeError, ~r/identity_from` is not set/, fn -> Identity.from() end
     end
 
+    @tag subject: "Axonn.Mailer.Identity/raises-rather-accepting-half-configured"
     test "🔒 raises rather than accepting a half-configured value" do
       for junk <- [nil, "", {"Axonn", ""}, {"Axonn", nil}, "Axonn <a@b.test>"] do
         Application.put_env(:axonn, :identity_from, junk)
@@ -53,6 +53,7 @@ defmodule Axonn.Mailer.IdentityTest do
   end
 
   describe "parse/1" do
+    @tag subject: "Axonn.Mailer.Identity/reads-name-address-bare-address"
     test "🔒 reads `Name <address>`, and a bare address" do
       assert Identity.parse("Axonn <noreply@example.test>") == {"Axonn", "noreply@example.test"}
 
@@ -66,9 +67,7 @@ defmodule Axonn.Mailer.IdentityTest do
                {"noreply@example.test", "noreply@example.test"}
     end
 
-    # `.env.example` tells the operator to quote the value, since `<` is a
-    # shell redirect. systemd and a shell strip the quotes; `docker
-    # --env-file` and `provision.sh`'s `env_file_value` hand them through.
+    @tag subject: "Axonn.Mailer.Identity/drops-one-pair-quotes-loader"
     test "🔒 drops one pair of quotes a loader left around the value" do
       for quote <- [~s("), "'"] do
         assert Identity.parse("#{quote}Axonn <noreply@example.test>#{quote}") ==

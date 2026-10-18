@@ -17,7 +17,7 @@ defmodule Ops.PackageTests do
   Nothing is compiled: readers load this file with `Code.require_file/2`.
   """
 
-  @packages ["packages/axonn_resource", "packages/axonn_engine"]
+  @packages ["packages/axonn_resource", "packages/axonn_engine", "packages/axonn_platform"]
   @checks [:app_refs, :vocabulary, :overlap, :sleep, :sync, :private]
   @source_exts ~w(.ex .exs)
   @app_ref ~r/\b(AxonnWeb|AxonnAdminWeb|Axonn\.DataCase|Axonn\.TestSupport|Axonn\.ConnCase)\b|(?<![\w])\.env(?![\w(])/

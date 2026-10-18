@@ -57,6 +57,7 @@ defmodule Axonn.Operators.OperatorConcurrencyTest do
     })
   end
 
+  @tag subject: "Axonn.Operators/20-concurrent-wrong-sign-ins"
   test "20 concurrent wrong sign-ins lock the operator once" do
     operator = enrolled_operator()
 
@@ -84,6 +85,7 @@ defmodule Axonn.Operators.OperatorConcurrencyTest do
     assert locks == 1
   end
 
+  @tag subject: "Axonn.Operators/concurrent-provision-house-calls-return"
   test "concurrent :provision_house calls return one house tenant" do
     ids =
       1..8

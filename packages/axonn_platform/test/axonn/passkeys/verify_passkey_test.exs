@@ -32,6 +32,7 @@ defmodule Axonn.Passkeys.Preparations.VerifyPasskeyTest do
 
   defp bound(challenge_id), do: %{passkey_session_challenge: [challenge_id]}
 
+  @tag subject: "Axonn.Accounts.User/valid-assertion-admits-owner-token"
   test "a valid assertion admits its owner with a token and records the use" do
     {user, soft, passkey} = with_passkey()
 
@@ -46,6 +47,7 @@ defmodule Axonn.Passkeys.Preparations.VerifyPasskeyTest do
     assert %DateTime{} = stored.last_used_at
   end
 
+  @tag subject: "Axonn.Accounts.User/assertion-user-handle-names-another"
   test "an assertion whose user handle names another account admits nobody" do
     {_user, soft, _passkey} = with_passkey()
     {other, _password} = Generators.Accounts.confirmed_user()
@@ -54,6 +56,7 @@ defmodule Axonn.Passkeys.Preparations.VerifyPasskeyTest do
              sign_in(soft, [user_handle: SoftAuthenticator.user_handle(other.id)], &bound/1)
   end
 
+  @tag subject: "Axonn.Accounts.User/challenge-bound-browser-session-admits"
   test "a challenge not bound to this browser's session admits nobody" do
     {_user, soft, _passkey} = with_passkey()
 
@@ -67,6 +70,7 @@ defmodule Axonn.Passkeys.Preparations.VerifyPasskeyTest do
              sign_in(soft, [], &%{passkey_session_challenge: [Ecto.UUID.generate(), &1]})
   end
 
+  @tag subject: "Axonn.Accounts.User/counter-goes-backwards-reported-kept"
   test "a counter that goes backwards is reported, kept at its high mark, and admitted" do
     {user, soft, _passkey} = with_passkey()
     ref = :telemetry_test.attach_event_handlers(self(), [[:axonn, :passkeys, :counter_regressed]])

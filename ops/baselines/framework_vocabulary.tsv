@@ -13,3 +13,4 @@ page	207	# change: refine-the-platform-and-framework
 project plan	44	# change: refine-the-platform-and-framework
 publish	109	# change: refine-the-platform-and-framework
 packages/axonn_resource/test	0	# change: make-the-framework-tests-open-source-ready
+packages/axonn_platform/test	0	# change: make-the-framework-tests-open-source-ready

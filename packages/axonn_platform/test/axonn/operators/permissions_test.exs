@@ -32,6 +32,7 @@ defmodule Axonn.Operators.PermissionsTest do
         DateTime.add(DateTime.utc_now(), -11, :minute)
       )
 
+  @tag subject: "Axonn.Operators.Permissions/holder-fresh-second-factor-grants"
   test "a holder with a fresh second factor grants, audited as the actor" do
     holder = operator(true)
     target = operator(false)
@@ -54,6 +55,7 @@ defmodule Axonn.Operators.PermissionsTest do
     refute revoked.configures_agents?
   end
 
+  @tag subject: "Axonn.Operators.Permissions/operator-without-permission-refused"
   test "an operator without the permission is refused" do
     target = operator(false)
 
@@ -61,6 +63,7 @@ defmodule Axonn.Operators.PermissionsTest do
              Permissions.set(target, @permission, :grant, "why", fresh(operator(false)))
   end
 
+  @tag subject: "Axonn.Operators.Permissions/holder-without-fresh-second-factor"
   test "a holder without a fresh second factor is refused" do
     target = operator(false)
 
@@ -71,6 +74,7 @@ defmodule Axonn.Operators.PermissionsTest do
              Permissions.set(target, @permission, :grant, "why", operator(true))
   end
 
+  @tag subject: "Axonn.Operators.Permissions/flag-grant-action-sets-listed"
   test "every flag a grant action sets is listed" do
     granted =
       for action <- Ash.Resource.Info.actions(Axonn.Operators.Operator),

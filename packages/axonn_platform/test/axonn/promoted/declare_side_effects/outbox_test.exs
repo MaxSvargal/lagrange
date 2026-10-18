@@ -3,8 +3,12 @@ defmodule Axonn.Promoted.DeclareSideEffects.OutboxTest do
   `platform/FR-021/S1` -- a rolled-back action leaves no effect.
   `platform/FR-021/S2` -- an effect key recorded twice runs once.
   `platform/FR-021/S3` -- a failing effect retries and records its error.
+  `platform/FR-022/S1` -- an effect is recorded, not run.
   """
-  use Axonn.Platform.DataCase, async: false
+  use Axonn.Platform.DataCase, async: true
+  use Oban.Testing, repo: Axonn.Platform.TestRepo
+
+  import Swoosh.TestAssertions
 
   require Ash.Query
 
@@ -92,5 +96,20 @@ defmodule Axonn.Promoted.DeclareSideEffects.OutboxTest do
     refute run.state in [:done, :discarded]
 
     assert Ash.get!(Axonn.Accounts.Invitation, invitation.id, authorize?: false)
+  end
+
+  @tag subject: "platform/FR-022/an-invitation-s-mail-effect-is"
+  test "an invitation's mail effect is recorded, and runs only when the test runs effects", ctx do
+    email = "recorded-#{System.unique_integer([:positive])}@example.test"
+    invitation = Axonn.Accounts.invite!(email, ctx.tenant.id, %{}, actor: ctx.inviter)
+
+    Testing.assert_effect(:send_invitation, key: invitation.id)
+    Testing.refute_effect(:send_invitation, key: Ash.UUID.generate())
+    assert_no_email_sent()
+    refute_enqueued(worker: Axonn.Accounts.IdentityMail, args: %{"to" => [email]})
+
+    Testing.run_effects()
+
+    assert [%{state: :done}] = runs("send_invitation", invitation.id)
   end
 end

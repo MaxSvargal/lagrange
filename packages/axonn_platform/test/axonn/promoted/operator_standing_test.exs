@@ -1,12 +1,9 @@
-# Promoted from openspec/changes/operator-lifecycle-commands-take-effect/contract/operator_standing_test.exs.
-# A scenario test stops running the day its change is archived.
-
 defmodule Axonn.Promoted.OperatorLifecycleCommandsTakeEffect.OperatorStandingTest do
   @moduledoc """
   `operators/FR-017/S3` -- an operator struct loaded before the disable
   passes no policy afterwards.
 
-  A page opened before the disable holds the struct it loaded, whatever the
+  A session opened before the disable holds the struct it loaded, whatever the
   disable did to the row and the tokens, so the check reads the row.
   """
   # Sync: every operator shares the one house tenant.
