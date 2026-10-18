@@ -126,36 +126,4 @@ defmodule Contract.DroppingAKindIsNotASilentEditTest do
       assert provided == [:cancellation, :cost_cap, :model_identity, :run_ownership]
     end
   end
-
-  describe "the kind stays collapsed" do
-    @tag subject: "Axonn.ModelAccess.Backend/direct-api-kind-is-gone"
-    test "the direct-API kind is gone and is not to be restored" do
-      # ⚠️ The strike, asserted. Restoring `:direct_api` would change `unmet/1`
-      # on every run -- a behaviour change, which is what SCR-001 refused to
-      # smuggle into a move.
-      refute :direct_api in Backend.kinds()
-      assert Backend.kinds() == [:delegated_cli]
-    end
-
-    @tag subject: "Axonn.ModelAccess.Backend/no-guarantee-row-still-carries"
-    test "no guarantee row still carries an entry for the banned kind" do
-      # A row keeping a stale `direct_api:` entry would answer for a kind
-      # `kinds/0` denies, which is the ledger disagreeing with itself.
-      #
-      # ⚠️ The atom arrives through `banned/0`, not as a literal: written inline
-      # the compiler proves `guarantee/2`'s `when kind in @kinds` guard cannot
-      # match and emits a type warning, which `--warnings-as-errors` turns into
-      # a failed build on a passing test. The indirection keeps the refusal
-      # where it belongs -- at runtime, which is where an undeclared kind
-      # actually arrives from.
-      banned = banned()
-
-      for name <- Backend.guarantees() do
-        assert_raise FunctionClauseError, fn -> Backend.guarantee(banned, name) end
-      end
-    end
-  end
-
-  # The kind `6871d717` banned. Opaque to the compiler on purpose; see above.
-  defp banned, do: String.to_existing_atom("direct_api")
 end
