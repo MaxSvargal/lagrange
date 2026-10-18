@@ -529,8 +529,11 @@ defmodule Ops.Gates do
   defp ledger_opts(:prepush) do
     passed =
       case File.read(ledger()) do
-        {:ok, text} -> String.split(text, "\n", trim: true) -- ["compile"]
-        _ -> []
+        {:ok, text} ->
+          text |> String.split("\n", trim: true) |> Enum.uniq() |> List.delete("compile")
+
+        _ ->
+          []
       end
 
     if passed != [],
