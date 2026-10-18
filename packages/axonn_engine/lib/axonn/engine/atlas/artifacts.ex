@@ -11,10 +11,6 @@ defmodule Axonn.Engine.Atlas.Artifacts do
   @type relation :: :author | :proposer | :reader
   @type declaration :: [{atom(), relation()}]
 
-  @doc "The design lanes' job."
-  @spec lanes_job() :: String.t()
-  def lanes_job, do: "designs: what the pages look like"
-
   @doc """
   Each node's relations as the pipeline declares them: a stage's role
   authors what it `produces`, proposes what it `proposes` and reads what it

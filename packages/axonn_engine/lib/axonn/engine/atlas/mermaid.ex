@@ -1,9 +1,9 @@
 defmodule Axonn.Engine.Atlas.Mermaid do
   @moduledoc """
   The atlas as a Mermaid `flowchart LR` (`agents/FR-278`, `agents/FR-297`,
-  `admin-console/FR-037`): stages as nodes, gates as hexagons, the
-  design lanes between the stage that starts them and the
-  gate they feed, and each node linked to its profile page, with the
+  `admin-console/FR-037`): stages as nodes, gates as hexagons, the `map`
+  step between the stage that starts it and the gate it feeds, and each
+  node linked to its profile page, with the
   `layers:` asked for (`layers/0`).
 
   Colours are named as theme tokens, `var(--color-…)` and
@@ -60,7 +60,7 @@ defmodule Axonn.Engine.Atlas.Mermaid do
   defp class_defs do
     [
       "  classDef agent fill:var(--color-base-200),stroke:tint(--color-base-content, 0.35),color:var(--color-base-content),stroke-width:1px",
-      "  classDef lanes fill:tint(--color-primary),stroke:var(--color-primary),color:var(--color-base-content),stroke-width:1.5px",
+      "  classDef map fill:tint(--color-primary),stroke:var(--color-primary),color:var(--color-base-content),stroke-width:1.5px",
       "  classDef gate fill:tint(--color-warning),stroke:var(--color-warning),color:var(--color-base-content)",
       "  classDef artifact fill:tint(--color-secondary, 0.1),stroke:tint(--color-secondary, 0.6),color:var(--color-base-content)",
       "  classDef done fill:tint(--color-success),stroke:var(--color-success),color:var(--color-base-content),stroke-width:1.5px"
@@ -69,11 +69,11 @@ defmodule Axonn.Engine.Atlas.Mermaid do
 
   defp kind_lines(%Atlas{nodes: nodes} = atlas, artifacts?) do
     agents = for %{kind: :role} = node <- nodes, do: node.id
-    lanes = for %{kind: :lanes} = node <- nodes, do: node.id
+    mapped = for %{kind: :map} = node <- nodes, do: node.id
 
     [
       class_line(agents, "agent"),
-      class_line(lanes, "lanes"),
+      class_line(mapped, "map"),
       view_lines(atlas, artifacts?),
       class_line(["done"], "done")
     ]
@@ -88,11 +88,11 @@ defmodule Axonn.Engine.Atlas.Mermaid do
   defp class_line([], _class), do: []
   defp class_line(ids, class), do: "  class #{Enum.join(ids, ",")} #{class}"
 
-  defp node_line(%{kind: :lanes} = node, profile?) do
+  defp node_line(%{kind: :map} = node, profile?) do
     skills = Enum.map_join(node.skills, ", ", & &1.name)
 
     [
-      "  subgraph lanes [Design lanes]",
+      "  subgraph map [#{node.title}]",
       ~s(    #{node.id}[["#{node.label}<br/>#{skills}#{profile(node, profile?)}"]]),
       "  end"
     ]
@@ -124,12 +124,12 @@ defmodule Axonn.Engine.Atlas.Mermaid do
   defp gate_id(gate), do: "gate_#{gate}"
 
   defp edge_lines(%Atlas{edges: edges, stages: stages}, on?) do
-    fed_by_lanes = for %{kind: :lanes, gate: gate} <- edges, gate != nil, do: gate
+    fed_by_map = for %{kind: :map, gate: gate} <- edges, gate != nil, do: gate
 
     flows =
       for %{kind: kind} = edge <- edges, kind in [:handoff, :gate], uniq: true do
         cond do
-          edge.gate in fed_by_lanes ->
+          edge.gate in fed_by_map ->
             "  #{gate_id(edge.gate)} --> #{node_id(edge.to)}"
 
           edge.gate ->
@@ -143,8 +143,8 @@ defmodule Axonn.Engine.Atlas.Mermaid do
         end
       end
 
-    lanes =
-      for %{kind: :lanes} = edge <- edges, uniq: true do
+    mapped =
+      for %{kind: :map} = edge <- edges, uniq: true do
         if edge.gate,
           do: "  #{edge.from} --> #{gate_id(edge.gate)}",
           else: "  #{node_id(edge.from)} -->|starts| #{edge.to}"
@@ -155,7 +155,7 @@ defmodule Axonn.Engine.Atlas.Mermaid do
         "  #{node_id(edge.from)} -.->|repair| #{node_id(edge.to)}"
       end
 
-    Enum.uniq(List.flatten(flows) ++ lanes ++ repairs ++ done_lines(%Atlas{stages: stages}))
+    Enum.uniq(List.flatten(flows) ++ mapped ++ repairs ++ done_lines(%Atlas{stages: stages}))
   end
 
   defp artifact_lines(artifacts) do

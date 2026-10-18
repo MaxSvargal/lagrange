@@ -13,6 +13,12 @@ defmodule Axonn.Engine.Observer do
   @callback methods() :: [map()]
 
   @doc """
+  The map step's node: its `id`, the `label` and `job` it is shown with,
+  and the `title` of the group it is drawn in.
+  """
+  @callback map_node() :: %{id: String.t(), label: String.t(), title: String.t(), job: String.t()}
+
+  @doc """
   The registries holding the product's live processes, each with the kind
   its entries are shown as and the grant key that ties a grant to an entry.
   """
@@ -22,5 +28,9 @@ defmodule Axonn.Engine.Observer do
   @callback live_states(kind :: atom(), keys :: [String.t()]) ::
               %{String.t() => {atom() | nil, DateTime.t() | nil, boolean()}}
 
-  @optional_callbacks method_worker: 0, methods: 0, live_registries: 0, live_states: 2
+  @optional_callbacks method_worker: 0,
+                      methods: 0,
+                      map_node: 0,
+                      live_registries: 0,
+                      live_states: 2
 end

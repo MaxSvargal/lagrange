@@ -28,7 +28,6 @@ unused Axonn.Engine.Artifacts.record_engine/2
 unused Axonn.Engine.Artifacts.record_finished/2
 unused Axonn.Engine.Artifacts.record_supplied/2
 unused Axonn.Engine.Artifacts.recorded?/1
-unused Axonn.Engine.Atlas.Artifacts.lanes_job/0
 unused Axonn.Engine.Atlas.Artifacts.resolve/2
 unused Axonn.Engine.Atlas.Live.late_after/1
 unused Axonn.Engine.Atlas.Reads.found/2

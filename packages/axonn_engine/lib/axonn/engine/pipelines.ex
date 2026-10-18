@@ -328,9 +328,9 @@ defmodule Axonn.Engine.Pipelines do
   @spec conversation_gates() :: [atom()]
   def conversation_gates, do: registry().conversation_gates()
 
-  @doc "The gates of `pipeline` before which the run's map draws a lane."
-  @spec lane_gates(pipeline() | nil) :: [atom()]
-  def lane_gates(pipeline \\ nil), do: table!(pipeline).lane_gates
+  @doc "The gates of `pipeline` a `map` step over the product's items feeds."
+  @spec map_gates(pipeline() | nil) :: [atom()]
+  def map_gates(pipeline \\ nil), do: table!(pipeline).lane_gates
 
   @doc "The run kind of `pipeline` a run reached no stage declaring one has, or `nil`."
   @spec default_run_kind(pipeline() | nil) :: atom() | nil

@@ -302,7 +302,7 @@ defmodule Axonn.Engine.Pipeline do
   @spec design_phase?(Engine.Stage.t() | {atom(), atom() | nil}) :: boolean()
   def design_phase?(stage) do
     case stage_for(stage) do
-      %Stage{gate: gate} when not is_nil(gate) -> gate in Pipelines.lane_gates(owner(stage))
+      %Stage{gate: gate} when not is_nil(gate) -> gate in Pipelines.map_gates(owner(stage))
       _other -> false
     end
   end
@@ -312,8 +312,8 @@ defmodule Axonn.Engine.Pipeline do
   """
   @spec design_phase() :: {atom(), atom() | nil}
   def design_phase do
-    lanes = Pipelines.lane_gates(Pipelines.configured())
-    %Stage{role: role, pass: pass} = Enum.find(stages(), &(&1.gate in lanes))
+    gates = Pipelines.map_gates(Pipelines.configured())
+    %Stage{role: role, pass: pass} = Enum.find(stages(), &(&1.gate in gates))
     {role, pass}
   end
 
