@@ -50,6 +50,7 @@
     AxonnAdminWeb.RunSection,
     AxonnAdminWeb.ScreenGuard,
     AxonnAdminWeb.StepUp,
+    AxonnAdminWeb.TenantSection,
     # The shell's UI kit, the components every product page renders with.
     AxonnWeb.Shell.UI.ActionButton,
     AxonnWeb.Shell.UI.ActionGroup,
