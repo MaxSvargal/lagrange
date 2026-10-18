@@ -232,15 +232,18 @@ defmodule Axonn.Umbrella.MixProject do
   end
 
   # A lane per app the graders' `contract.yaml` scenarios name, `axonn` for a grader
-  # no scenario names. `changes` narrows the run to those change ids.
+  # no scenario names. `changes` narrows the run to those change ids; with none, a
+  # draft's graders and a contract's fixtures stay out.
   defp contract_lanes(changes) do
     env = lane_env()
     apps = contract_apps()
 
     "openspec/changes/*/contract/**/*_test.exs"
     |> Path.wildcard()
+    |> Enum.reject(&String.contains?(&1, "/contract/fixtures/"))
     |> Enum.filter(fn path ->
-      changes == [] or Enum.at(Path.split(path), 2) in changes
+      change = Enum.at(Path.split(path), 2)
+      if changes == [], do: not draft?(change), else: change in changes
     end)
     |> Enum.group_by(&Map.get(apps, &1, "axonn"))
     |> Enum.sort()
@@ -249,6 +252,13 @@ defmodule Axonn.Umbrella.MixProject do
       app_env = if app == "axonn_web", do: web_env(env), else: env
       {"contracts-" <> app, dir, Enum.map(files, &("../../" <> &1)), app_env}
     end)
+  end
+
+  defp draft?(change) do
+    case File.read(Path.join(["openspec/changes", change, ".openspec.yaml"])) do
+      {:ok, yaml} -> yaml =~ ~r/^status:\s*draft\s*$/m
+      _ -> false
+    end
   end
 
   defp contract_apps do
