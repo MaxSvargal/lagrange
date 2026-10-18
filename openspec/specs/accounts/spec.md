@@ -1326,6 +1326,32 @@ Setting the same kind again SHALL update the one record, never add a second.
 - **AND WHEN** they switch one kind off twice
 - **THEN** exactly one record exists for that kind and it reads off
 
+### Requirement: `accounts/FR-038` — an API token's secret is shown once and authenticates only while live
+
+A tenant member SHALL be able to issue an API token for their tenant with
+a name, scopes from a fixed vocabulary and an optional expiry. The secret
+SHALL be at least 32 bytes, SHALL begin with the token's stored prefix,
+SHALL be returned once at issue, and SHALL NOT be stored. Authenticating
+with the exact secret SHALL succeed while the token is neither revoked nor
+expired, and SHALL record `last_used_at`. Any other string SHALL fail.
+
+#### Scenario: the secret authenticates and is stored nowhere {#accounts/FR-038/S1}
+- **WHEN** a member issues a token and a client authenticates with its secret, and with strings that differ from it by one character
+- **THEN** the stored row does not contain the secret, the exact secret authenticates and sets `last_used_at`, and no near miss authenticates
+
+#### Scenario: a revoked or expired token does not authenticate {#accounts/FR-038/S2}
+- **WHEN** one token is revoked and another was issued with an expiry in the past
+- **THEN** neither secret authenticates, and the revoked row records when
+
+### Requirement: `accounts/FR-039` — a tenant's tokens are invisible to other tenants
+
+Listing and revoking API tokens SHALL be confined to the tenant the
+tokens belong to.
+
+#### Scenario: another tenant cannot list or revoke a token {#accounts/FR-039/S1}
+- **WHEN** a member of another tenant lists tokens and tries to revoke one of the first tenant's
+- **THEN** the list is empty, the revoke is refused, and the token still authenticates
+
 ## Declared contract
 
 Generated from the Ash DSL. Never hand-edited — change the resource and run

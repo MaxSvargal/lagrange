@@ -348,25 +348,21 @@ defmodule Axonn.Engine.Artifacts do
   @doc false
   @spec announce(Artifact.t()) :: :ok
   def announce(%Artifact{} = artifact) do
-    Engine.Events.after_commit(fn ->
-      case Engine.emit_run_event(
-             %{
-               run_id: artifact.run_id,
-               kind: :artifact_recorded,
-               stage_id: artifact.stage_id,
-               payload: %{artifact_id: artifact.id, type: artifact.type}
-             },
-             authorize?: false
-           ) do
-        {:ok, _event} ->
-          :ok
+    case Engine.emit_run_event(
+           %{
+             run_id: artifact.run_id,
+             kind: :artifact_recorded,
+             stage_id: artifact.stage_id,
+             payload: %{artifact_id: artifact.id, type: artifact.type}
+           },
+           authorize?: false
+         ) do
+      {:ok, _event} ->
+        :ok
 
-        {:error, reason} ->
-          Logger.warning(
-            "artifact #{artifact.id} was recorded but not announced: #{inspect(reason)}"
-          )
-      end
-    end)
+      {:error, reason} ->
+        Logger.warning("artifact #{artifact.id} was recorded but not announced: #{inspect(reason)}")
+    end
   end
 
   defp cast(%Dsl.Artifact{cast: {module, function}}, value) do

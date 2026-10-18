@@ -46,7 +46,11 @@ defmodule Axonn.Engine.Test.Report do
     report = %__MODULE__{
       run: Engine.get_run!(run_id, scope: scope),
       scope: scope,
-      stages: Engine.list_stages_for_run!(run_id, scope: scope),
+      stages:
+        run_id
+        |> Engine.list_stages_for_run!(scope: scope)
+        |> Axonn.Engine.StageProducts.load()
+        |> Enum.map(&Axonn.Engine.StageProducts.view/1),
       verdicts: for(%{kind: :check_judged, payload: payload} <- events, do: verdict(payload)),
       gate: Enum.find(gates, &(&1.state == :open)),
       gates: gates,
