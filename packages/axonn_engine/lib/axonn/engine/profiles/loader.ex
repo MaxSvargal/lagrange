@@ -32,7 +32,12 @@ defmodule Axonn.Engine.Profiles.Loader do
 
   @scopes [:plan, :tenant_id, :route, :arm, :run_id]
 
-  @type binding :: %{model: String.t(), provider: atom(), version: pos_integer() | :default}
+  @type binding :: %{
+          model: String.t(),
+          provider: atom(),
+          backend: :delegated_cli | :api,
+          version: pos_integer() | :default
+        }
 
   @doc """
   The resolver's context for a launch of `subject` in `run`.
@@ -151,7 +156,7 @@ defmodule Axonn.Engine.Profiles.Loader do
     end
   end
 
-  @doc "The tier bindings in force, each `%{model, provider, version}`."
+  @doc "The tier bindings in force, each `%{model, provider, backend, version}`."
   @spec tiers() :: %{atom() => binding() | nil}
   def tiers do
     {bindings, _stale} = read_tiers()
@@ -177,7 +182,12 @@ defmodule Axonn.Engine.Profiles.Loader do
     Enum.reduce(current_tiers(), {Defaults.tiers(), []}, fn tier, {bindings, stale} ->
       case Models.check(tier.model, tier.provider) do
         :ok ->
-          binding = %{model: tier.model, provider: tier.provider, version: tier.version}
+          binding = %{
+            model: tier.model,
+            provider: tier.provider,
+            backend: Map.get(tier, :backend) || :delegated_cli,
+            version: tier.version
+          }
           {Map.put(bindings, tier.name, binding), stale}
 
         {:error, reason} ->

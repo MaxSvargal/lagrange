@@ -107,7 +107,7 @@ defmodule Axonn.Engine.Profiles.Resolved do
 
     * `profile` -- the merged profile, before the rung and the cap;
     * `tier`, `effort`, `rung` -- the attempt's rung, clamped;
-    * `model`, `provider`, `fallback_model` -- the tiers' bindings;
+    * `model`, `provider`, `backend`, `fallback_model` -- the tiers' bindings;
     * `max_turns`, `tools`, `platform_tools`, `budget_usd` -- the launch's;
     * `run_budget_usd` -- the run's budget, the profile's clamped by the
       plan's cap, else the shipped default;
@@ -132,6 +132,7 @@ defmodule Axonn.Engine.Profiles.Resolved do
     :budget_usd,
     :run_budget_usd,
     attempt: 1,
+    backend: :delegated_cli,
     provenance: %{},
     registry: :ok
   ]

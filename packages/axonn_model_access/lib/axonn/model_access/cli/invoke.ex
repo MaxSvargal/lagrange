@@ -294,11 +294,32 @@ defmodule Axonn.ModelAccess.Cli.Invoke do
     do: {:refused, :no_driver}
 
   def invoke_metered(driver, prompt, invocation, opts, attribution) when is_atom(driver) do
-    case resolve(invocation) do
-      {:ok, paths} -> launch(driver, prompt, paths, with_provider(opts), attribution)
+    {driver, opts} = bound(driver, opts)
+
+    with :ok <- launchable(driver, opts),
+         {:ok, paths} <- resolve(invocation) do
+      launch(driver, prompt, paths, with_provider(opts), attribution)
+    else
       {:error, reason} -> {:refused, reason}
     end
   end
+
+  # `model-access/FR-051`: the tier's `backend:` picks the kind; nothing else does.
+  defp bound(driver, opts) do
+    case Keyword.pop(opts, :backend) do
+      {:api, opts} -> {Axonn.ModelAccess.Api, opts}
+      {_delegated, opts} -> {driver, opts}
+    end
+  end
+
+  defp launchable(Axonn.ModelAccess.Api = driver, opts) do
+    case Keyword.has_key?(opts, :api_key) or driver.availability() do
+      %Axonn.ModelAccess.Backend.Availability{available?: false} = unavailable -> {:error, unavailable}
+      _able -> :ok
+    end
+  end
+
+  defp launchable(_driver, _opts), do: :ok
 
   # The organization's own key first, when it holds one and the launch names
   # no credential of its own; the platform's credential otherwise, and after a

@@ -74,7 +74,7 @@ defmodule Axonn.ModelAccess.EngineModels do
   @impl true
   def rollback(%Tier{} = old, note, opts) do
     old
-    |> Map.take([:name, :model, :provider])
+    |> Map.take([:name, :model, :provider, :backend])
     |> Map.merge(%{note: note, rolled_back_from: old.version})
     |> Axonn.ModelAccess.publish_tier(opts)
   end

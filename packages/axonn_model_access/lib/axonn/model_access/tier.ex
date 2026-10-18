@@ -1,7 +1,7 @@
 defmodule Axonn.ModelAccess.Tier do
   @moduledoc """
-  One version of one tier's binding to a model and a provider
-  (`model-access/FR-028`): `fast`, `balanced` or `reasoning`, the same for
+  One version of one tier's binding to a model, a provider and a backend
+  kind (`model-access/FR-028`, `FR-051`): `fast`, `balanced` or `reasoning`, the same for
   every tenant. A versioned row; a rollback publishes an old binding again,
   naming it in `rolled_back_from`.
 
@@ -61,6 +61,13 @@ defmodule Axonn.ModelAccess.Tier do
       constraints(one_of: [:anthropic, :bedrock, :vertex])
     end
 
+    attribute :backend, :atom do
+      allow_nil?(false)
+      public?(true)
+      default(:delegated_cli)
+      constraints(one_of: [:delegated_cli, :api])
+    end
+
     attribute :version, :integer do
       allow_nil?(false)
       public?(true)
@@ -101,12 +108,12 @@ defmodule Axonn.ModelAccess.Tier do
 
     create :publish do
       description(
-        "Binds a tier to a model on a provider, as its next version, if the catalog accepts it."
+        "Binds a tier to a model on a provider and a backend kind, as its next version, if the catalog accepts it."
       )
 
-      accept([:name, :model, :provider, :note, :author_id, :rolled_back_from])
+      accept([:name, :model, :provider, :backend, :note, :author_id, :rolled_back_from])
       change(Changes.Validate)
-      change({Changes.Version, key: [:name], content: [:model, :provider]})
+      change({Changes.Version, key: [:name], content: [:model, :provider, :backend]})
       change(Axonn.Operators.Changes.Audit)
     end
 

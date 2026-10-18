@@ -113,10 +113,10 @@ defmodule Axonn.Engine.Profiles.Defaults do
   end
 
   @doc """
-  The shipped tier bindings: tier => `%{model:, provider:}`, or `nil` for a
+  The shipped tier bindings: tier => `%{model:, provider:, backend:}`, or `nil` for a
   tier this environment leaves unbound.
   """
-  @spec tiers() :: %{atom() => %{model: String.t(), provider: atom()} | nil}
+  @spec tiers() :: %{atom() => %{model: String.t(), provider: atom(), backend: atom()} | nil}
   def tiers do
     config = Models.pinned()
 
@@ -138,7 +138,8 @@ defmodule Axonn.Engine.Profiles.Defaults do
   end
 
   defp bound_to(nil), do: nil
-  defp bound_to(model), do: %{model: to_string(model), provider: :anthropic, version: :default}
+  defp bound_to(model),
+    do: %{model: to_string(model), provider: :anthropic, backend: :delegated_cli, version: :default}
 
   defp ladder(role) do
     :axonn_engine
