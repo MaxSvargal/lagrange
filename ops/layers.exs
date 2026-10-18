@@ -45,6 +45,7 @@
     AxonnAdminWeb.OpenAction,
     AxonnAdminWeb.ProductAdmin,
     AxonnAdminWeb.ProductAdmin.Info,
+    AxonnAdminWeb.PromptPreview,
     AxonnAdminWeb.Routes,
     AxonnAdminWeb.RunSection,
     AxonnAdminWeb.ScreenGuard,
