@@ -19,7 +19,7 @@ defmodule Axonn.Storage.RepositoryTest do
   word: the generic pointer reads *"install git from ..."*, and
   `/usr/bin/install` exists on most hosts.
   """
-  # Sync: the OS environment is one per node.
+  # Sync: the OS env vars are one per node.
   use ExUnit.Case, async: false
   # guards: sandbox requirement: a workspace is a history from the moment it exists
 
@@ -115,17 +115,20 @@ defmodule Axonn.Storage.RepositoryTest do
       marker: marker
     } do
       {:ok, ^root} = Repository.ensure(root)
-      File.write!(Path.join(root, "page.html"), "<p>edited</p>")
+      File.write!(Path.join(root, "report.html"), "<p>edited</p>")
 
-      author = Author.person("Fullstack Builder", "fullstack-builder@agents.axonn.local")
+      author = Author.person("Report Writer", "writer@example.com")
 
-      assert {:ok, sha} = Repository.commit(root, "Save page.html", author)
+      assert {:ok, sha} = Repository.commit(root, "Save report.html", author)
 
       refute File.exists?(marker),
              "core.hooksPath from the host's config ran a hook inside the workspace"
 
       assert log(root, "%an <%ae>", sha) ==
-               "Fullstack Builder <fullstack-builder@agents.axonn.local>"
+               "Report Writer <writer@example.com>"
+
+      refute root |> Path.join(".git/config") |> File.read!() =~ "writer@example.com",
+             "identity was written into the repository's config instead of passed per invocation"
     end
   end
 

@@ -18,7 +18,7 @@ defmodule Axonn.ModelAccess.CredentialTest do
   These rows sit in the **public schema** (see `Axonn.ModelAccess`), so there is
   no schema boundary behind the policy. If the policy is wrong, one tenant reads
   — or rotates — another tenant's provider secret, and nothing else stops it.
-  Same trade, and same reasoning, as `Axonn.Metering.IsolationTest`.
+  Same trade, and same reasoning, as `Axonn.Metering.CrossTenantTest`.
   """
   use Axonn.Platform.DataCase, async: true
 

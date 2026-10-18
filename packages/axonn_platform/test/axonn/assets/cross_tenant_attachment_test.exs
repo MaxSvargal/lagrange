@@ -117,7 +117,7 @@ defmodule Axonn.Assets.CrossTenantAttachmentTest do
 
     asset =
       Assets.reserve_asset!(
-        "brief.md",
+        "notes.md",
         "text/plain",
         %{tenant_id: tenant.id, project_id: project.id},
         scope: scope

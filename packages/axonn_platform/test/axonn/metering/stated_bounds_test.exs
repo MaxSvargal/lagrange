@@ -73,7 +73,7 @@ defmodule Axonn.Metering.StatedBoundsTest do
     test "is overridable from config" do
       # ⚠️ Asserted because "operational configuration" is the spec's own words.
       # A hardcoded constant would satisfy "stated" and fail the requirement's
-      # intent -- an operator could not change it without a deploy.
+      # intent -- an operator could not change it without a release.
       original = Application.get_env(:axonn, Bounds, [])
 
       on_exit(fn -> Application.put_env(:axonn, Bounds, original) end)
@@ -87,7 +87,7 @@ defmodule Axonn.Metering.StatedBoundsTest do
     test "⚠️ does not exceed the retention period, because there is none" do
       # A dedup window longer than retention is unenforceable. FR-029
       # retains financial substance through offboarding with no stated expiry,
-      # so the ceiling does not exist. Recorded as a fact about the design
+      # so the ceiling does not exist. Recorded as a fact about the bound
       # rather than asserted against a bound that was never set.
       assert Bounds.retention_ms() == :indefinite, """
       metering retention acquired a finite period. FR-025c's deduplication

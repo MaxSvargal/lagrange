@@ -99,12 +99,13 @@ defmodule Axonn.Storage.FilesystemTest do
     test "🔒 the refusal never echoes the rejected value" do
       # Same rule as `checked_env_pair!/1`: a segment that failed validation is
       # attacker-shaped by definition, and this error travels into logs.
-      secret_shaped = "../sk-ant-not-a-real-key"
+      secret = Base.url_encode64(:crypto.strong_rand_bytes(12))
+      secret_shaped = "../" <> secret
 
       assert {:error, {:unsafe_storage_segment, field}} =
                Filesystem.run_path(attribution(tenant_ref: secret_shaped))
 
-      refute inspect(field) =~ "sk-ant"
+      refute inspect(field) =~ secret
       assert field == :tenant_ref
     end
 
@@ -130,7 +131,7 @@ defmodule Axonn.Storage.FilesystemTest do
     end
 
     @tag subject: "Axonn.Storage.Filesystem/root-tenant-workspaces-order"
-    test "is <root>/<tenant>/workspaces/<environment>, in that order" do
+    test "is <root>/<tenant>/workspaces/<environment_ref>, in that order" do
       attribution = attribution()
 
       assert {:ok, path} = Filesystem.workspace_path(attribution)
@@ -145,7 +146,7 @@ defmodule Axonn.Storage.FilesystemTest do
     end
 
     @tag subject: "Axonn.Storage.Filesystem/same-resolves-same-directory-twice"
-    test "the same environment resolves to the same directory twice" do
+    test "the same environment_ref resolves to the same directory twice" do
       # ⚠️ Derived, never stored: a recorded path disagrees with the filesystem
       # the first time a deployment moves its storage root, and the agent then
       # searches an empty tree instead of failing.
@@ -178,7 +179,7 @@ defmodule Axonn.Storage.FilesystemTest do
     end
 
     @tag subject: "Axonn.Storage.Filesystem/run-refuses-name-rather-inventing"
-    test "🔒 a run with no environment refuses by name rather than inventing a directory" do
+    test "🔒 a run with a nil environment_ref refuses by name rather than inventing a directory" do
       # The whole point of the refusal. An agent handed an empty directory does
       # not fail -- it searches, spends its budget on filesystem archaeology,
       # and terminates having produced nothing with no error naming the cause.
@@ -187,10 +188,7 @@ defmodule Axonn.Storage.FilesystemTest do
     end
 
     @tag subject: "Axonn.Storage.Filesystem/attribution-key-incomplete-missing"
-    test "an attribution with no environment key at all is incomplete, not missing" do
-      # A different fact from `:environment_missing`: that one is a run which
-      # genuinely has no environment, this one is a caller that did not pass the
-      # field. Collapsing them would report a deployment problem as a code one.
+    test "an attribution with no environment_ref key at all is incomplete, not missing" do
       assert {:error, {:attribution_incomplete, missing}} =
                Filesystem.workspace_path(%{tenant_ref: "t"})
 
@@ -198,18 +196,13 @@ defmodule Axonn.Storage.FilesystemTest do
     end
 
     @tag subject: "Axonn.Storage.Filesystem/invocation-concept-gets-workspace-refusal"
-    test "🔒 an invocation with no environment concept gets no workspace, not a refusal" do
-      # `:none` and `nil` are two different facts and the pair above is what
-      # keeps them apart. `Axonn.Design.Port.Cli` generates a variant for a
-      # tenant rather than for a project, so it has no environment to name and
-      # never did; refusing it would break a path that worked before workspaces
-      # existed. A run that merely LOST its environment still refuses.
+    test "🔒 an invocation whose environment_ref is :none gets no workspace, not a refusal" do
       assert {:ok, nil} = Filesystem.workspace_path(attribution(environment_ref: :none))
 
       assert {:error, :environment_missing} =
                Filesystem.workspace_path(attribution(environment_ref: nil)),
-             "`:none` and `nil` collapsed into one answer, so either the design " <>
-               "canvas is refused or a run with no environment gets no refusal"
+             "`:none` and `nil` collapsed into one answer, so either a tenant-wide " <>
+               "invocation is refused or a run with a nil environment_ref gets none"
     end
 
     @tag subject: "Axonn.Storage.Filesystem/unconfigured-root-refuses-same-way"
@@ -250,7 +243,7 @@ defmodule Axonn.Storage.FilesystemTest do
     end
 
     @tag subject: "Axonn.Storage.Filesystem/invocation-concept-gets-workspace"
-    test "an invocation with no environment concept gets no workspace" do
+    test "an invocation whose environment_ref is :none gets no workspace" do
       assert {:ok, nil} = Filesystem.ensure_workspace(attribution(environment_ref: :none))
     end
 

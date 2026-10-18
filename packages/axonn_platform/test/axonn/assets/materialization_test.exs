@@ -21,7 +21,7 @@ defmodule Axonn.Assets.MaterializationTest do
   alias Axonn.Platform.TestSupport.Generators
 
   @png <<0x89, "PNG\r\n", 0x1A, "\n", 0, 0, 0, 13, "IHDR">>
-  @brief "# Brief\n\nBuild the thing.\n"
+  @notes "# Notes\n\nBuild the thing.\n"
 
   # Distinctive enough that its appearance anywhere under the run's directory
   # is unambiguous, and shaped like the credential it stands in for.
@@ -102,7 +102,7 @@ defmodule Axonn.Assets.MaterializationTest do
     @tag subject: "Axonn.Storage.Filesystem/writes-stored-asset-file-under"
     test "writes each stored asset as a file under the run's own directory", ctx do
       {:ok, image} = store(ctx, "photo.png", @png)
-      {:ok, brief} = store(ctx, "brief.md", @brief)
+      {:ok, notes} = store(ctx, "notes.md", @notes)
 
       assert {:ok, paths} = materialize(ctx)
       assert {:ok, directory} = Materialization.directory(ctx.attribution)
@@ -110,21 +110,21 @@ defmodule Axonn.Assets.MaterializationTest do
       assert Enum.sort(paths) ==
                Enum.sort([
                  Path.join(directory, image.id <> ".png"),
-                 Path.join(directory, brief.id <> ".txt")
+                 Path.join(directory, notes.id <> ".txt")
                ])
 
       # ⚠️ The bytes, not the count. A materialisation that created empty files
       # of the right names passes a listing assertion and hands the agent
       # nothing.
       assert File.read!(Path.join(directory, image.id <> ".png")) == @png
-      assert File.read!(Path.join(directory, brief.id <> ".txt")) == @brief
+      assert File.read!(Path.join(directory, notes.id <> ".txt")) == @notes
     end
 
     # `assets/FR-005/S2`, the half a happy-path test cannot see.
     @tag subject: "Axonn.Storage.Filesystem/run-holds-credential-url-object"
     test "the run holds no credential and no URL for the object store", ctx do
       {:ok, _} = store(ctx, "photo.png", @png)
-      {:ok, _} = store(ctx, "brief.md", @brief)
+      {:ok, _} = store(ctx, "notes.md", @notes)
 
       assert {:ok, _paths} = materialize(ctx)
       {:ok, run_path} = Filesystem.run_path(ctx.attribution)
@@ -157,10 +157,10 @@ defmodule Axonn.Assets.MaterializationTest do
     end
 
     # A reserved row's object may not exist, and an agent
-    # handed an empty file where a brief was meant to be cannot tell.
+    # handed an empty file where notes were meant to be cannot tell.
     @tag subject: "Axonn.Storage.Filesystem/reserved-asset-materialised"
     test "a reserved asset is not materialised", ctx do
-      {:ok, stored} = store(ctx, "brief.md", @brief)
+      {:ok, stored} = store(ctx, "notes.md", @notes)
 
       _reserved =
         Assets.reserve_asset!(
@@ -179,7 +179,7 @@ defmodule Axonn.Assets.MaterializationTest do
     # reachable by naming this run.
     @tag subject: "Axonn.Storage.Filesystem/project-assets-written"
     test "only the project's own assets are written", ctx do
-      {:ok, mine} = store(ctx, "brief.md", @brief)
+      {:ok, mine} = store(ctx, "notes.md", @notes)
 
       other = Generators.Tenancy.active_tenant()
       {:ok, other_scope} = Axonn.Scope.for_tenant(other.id)
@@ -201,7 +201,7 @@ defmodule Axonn.Assets.MaterializationTest do
     # downstream can tell that from the whole.
     @tag subject: "Axonn.Storage.Filesystem/reports-fetch-failure-rather-preparing"
     test "reports a fetch failure rather than preparing a partial run", ctx do
-      {:ok, _} = store(ctx, "brief.md", @brief)
+      {:ok, _} = store(ctx, "notes.md", @notes)
 
       assert {:error, {:object_store_refused, 500}} =
                Materialization.materialize(ctx.attribution, ctx.project.id,
@@ -212,7 +212,7 @@ defmodule Axonn.Assets.MaterializationTest do
 
     @tag subject: "Axonn.Storage.Filesystem/unconfigured-root-refuses-before-anything"
     test "an unconfigured root refuses before anything is written", ctx do
-      {:ok, _} = store(ctx, "brief.md", @brief)
+      {:ok, _} = store(ctx, "notes.md", @notes)
       Application.delete_env(:axonn, Filesystem)
 
       assert {:error, :storage_root_not_configured} = materialize(ctx)

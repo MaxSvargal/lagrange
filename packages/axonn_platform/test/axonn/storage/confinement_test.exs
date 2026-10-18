@@ -1,6 +1,6 @@
 defmodule Axonn.Storage.ConfinementTest do
   @moduledoc """
-  The containment rule extracted out of `Axonn.Design.Materializer.Workspace`.
+  The containment rule of a path written under a workspace root.
 
   ## Why the writer's rule is a property and not a table
 

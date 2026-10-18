@@ -12,9 +12,7 @@ defmodule Axonn.Storage.ObjectsTest do
   ⚠️ Key derivation is graded by `Axonn.Assets.StorageKeyIsDerivedAndConfinedTest`,
   the contract scenario, and not here.
   """
-  # ⚠️ `async: false` is forced: two tests grade the unconfigured refusal, a
-  # property of the APPLICATION ENVIRONMENT, and blanking it under `async: true`
-  # fails the other tests running against the same global.
+  # Sync: blanks the node-wide application env value the unconfigured refusal reads.
   use ExUnit.Case, async: false
 
   alias Axonn.Storage.Objects

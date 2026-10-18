@@ -103,7 +103,7 @@ defmodule Axonn.Assets.AcceptedBytesDecidedFromContentTest do
   describe "a file the platform will not accept" do
     @tag subject: "Axonn.Assets/refused-however-plausibly-named"
     test "is refused however plausibly it is named", ctx do
-      for filename <- ["logo.png", "photo.jpeg", "brief.md", "report.pdf", "data"] do
+      for filename <- ["logo.png", "photo.jpeg", "notes.md", "report.pdf", "data"] do
         assert {:error, {:unsupported_content, :unrecognised}} =
                  Assets.store_upload(ctx.project.id, filename, @executable,
                    scope: ctx.scope,
@@ -161,7 +161,7 @@ defmodule Axonn.Assets.AcceptedBytesDecidedFromContentTest do
   describe "an accepted text file that is also source code" do
     # This is a recorded decision, not an oversight, and it is asserted so that
     # changing it is a deliberate act. Refusing text here would forbid the
-    # Markdown brief the capability exists to carry, and would still not make
+    # Markdown notes the capability exists to carry, and would still not make
     # serving safe -- what stops it executing is `assets/FR-008`, enforced
     # where the bytes are served.
     @tag subject: "Axonn.Assets/stored-text-plain-safety-fr"
@@ -174,11 +174,8 @@ defmodule Axonn.Assets.AcceptedBytesDecidedFromContentTest do
 
       assert asset.media_type == "text/plain"
 
-      # ⚠️ That serving it is safe is NOT graded here and must not be asserted
-      # here. `AxonnWeb.AssetController` lives in the other application, which
-      # this one does not depend on; the headers over these bytes --
-      # `nosniff` and `attachment` for everything outside the render-inline set
-      # -- are graded by `assets/store-project-assets/S1`, in `axonn_web`.
+      # ⚠️ That serving it is safe is NOT graded here: the headers over these
+      # bytes are set where they are served.
     end
   end
 

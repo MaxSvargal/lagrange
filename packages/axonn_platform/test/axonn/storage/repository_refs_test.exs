@@ -1,4 +1,4 @@
-defmodule Axonn.Storage.RepositoryPublishTest do
+defmodule Axonn.Storage.RepositoryRefsTest do
   @moduledoc """
   The artifact
   is a commit, moving it between two workspaces under one tenant root is a
@@ -8,7 +8,7 @@ defmodule Axonn.Storage.RepositoryPublishTest do
   ## Two workspaces on disk, and no mechanism for either
 
   `Axonn.Storage.Filesystem.workspace_path/1` joins tenant, `"workspaces"` and
-  the environment id, so a development and a staging workspace are two sibling
+  the environment_ref, so a development and a staging workspace are two sibling
   directories with no shared history. Every case builds both and runs git in
   them: whether an object arrives in a repository that never heard of it is
   something a stubbed git cannot answer.
@@ -78,7 +78,7 @@ defmodule Axonn.Storage.RepositoryPublishTest do
     end
   end
 
-  describe "publish_ref/3" do
+  describe "Repository.publish_ref/3" do
     @tag subject: "Axonn.Storage.Repository/checks-artifact-workspace-tree-artifact"
     test "checks the artifact out, so the workspace's tree is the artifact's tree" do
       source = workspace()
@@ -96,7 +96,7 @@ defmodule Axonn.Storage.RepositoryPublishTest do
     end
 
     @tag subject: "Axonn.Storage.Repository/second-replaces-first-artifact-tree"
-    test "a second publish replaces the first artifact's tree" do
+    test "a second ref replaces the first artifact's tree" do
       source = workspace()
       target = workspace()
       first = commit(source, "lib/app/gone.ex", "# the first artifact\n")
@@ -227,7 +227,7 @@ defmodule Axonn.Storage.RepositoryPublishTest do
 
   describe "through the session" do
     @tag subject: "Axonn.Storage.Repository/writes-go-through-one-process"
-    test "the publish writes go through the one process that may make them" do
+    test "the ref writes go through the one process that may make them" do
       source = workspace()
       target = workspace()
       sha = commit(source, "lib/app/report.ex", "# the artifact\n")
@@ -242,12 +242,12 @@ defmodule Axonn.Storage.RepositoryPublishTest do
   defp author, do: Repository.platform_author()
 
   # Two sibling directories under one tenant root, which is what
-  # `Filesystem.workspace_path/1` produces for two environments of one project.
+  # `Filesystem.workspace_path/1` produces for two environment_ref values of one project.
   defp workspace do
     root =
       Path.join(
         Filesystem.root(),
-        "repository-publish-test/w-#{System.unique_integer([:positive])}"
+        "repository-refs-test/w-#{System.unique_integer([:positive])}"
       )
 
     File.mkdir_p!(root)

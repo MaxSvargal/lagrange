@@ -27,10 +27,10 @@ defmodule Axonn.Storage.RepositoryMergeTest do
 
   @files %{
     "mix.exs" => "defmodule App.MixProject do\nend\n",
-    "lib/app/report.ex" => "defmodule App.Page do\nend\n"
+    "lib/app/report.ex" => "defmodule App.Report do\nend\n"
   }
 
-  describe "merge/2 (design/FR-007)" do
+  describe "merge/2 (FR-007)" do
     @tag subject: "Axonn.Storage.Repository/lands-generated-files-working-tree"
     test "lands the generated files in the working tree" do
       root = workspace()
@@ -103,10 +103,10 @@ defmodule Axonn.Storage.RepositoryMergeTest do
       {:ok, _} = Repository.build(root, @files, "Materialize", author())
       {:ok, _} = Repository.merge(root, author())
 
-      File.write!(Path.join(root, "lib/app/report.ex"), "defmodule App.Page do\n  # mine\nend\n")
-      {:ok, _} = Repository.commit(root, "Edit the page", author())
+      File.write!(Path.join(root, "lib/app/report.ex"), "defmodule App.Report do\n  # mine\nend\n")
+      {:ok, _} = Repository.commit(root, "Edit the report", author())
 
-      regenerated = Map.put(@files, "lib/app/report.ex", "defmodule App.Page do\n  # theirs\nend\n")
+      regenerated = Map.put(@files, "lib/app/report.ex", "defmodule App.Report do\n  # theirs\nend\n")
       {:ok, _} = Repository.build(root, regenerated, "Materialize again", author())
 
       assert {:conflict, ["lib/app/report.ex"]} = Repository.merge(root, author())
@@ -126,8 +126,8 @@ defmodule Axonn.Storage.RepositoryMergeTest do
       {:ok, _} = Repository.build(root, @files, "Materialize", author())
       {:ok, _} = Repository.merge(root, author())
 
-      File.write!(Path.join(root, "lib/app/report.ex"), "defmodule App.Page do\n  # mine\nend\n")
-      {:ok, _} = Repository.commit(root, "Edit the page", author())
+      File.write!(Path.join(root, "lib/app/report.ex"), "defmodule App.Report do\n  # mine\nend\n")
+      {:ok, _} = Repository.commit(root, "Edit the report", author())
 
       {:ok, _} =
         Repository.build(root, Map.put(@files, "lib/app/new.ex", "# new\n"), "M2", author())

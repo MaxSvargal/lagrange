@@ -27,7 +27,7 @@ defmodule Axonn.Storage.RepositoryBuildTest do
 
   @files %{
     "mix.exs" => "defmodule App.MixProject do\nend\n",
-    "lib/app/report.ex" => "defmodule App.Page do\nend\n",
+    "lib/app/report.ex" => "defmodule App.Report do\nend\n",
     "assets/a b/style.css" => "body { color: red }\n"
   }
 

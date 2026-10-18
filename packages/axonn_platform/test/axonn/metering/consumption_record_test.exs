@@ -3,7 +3,7 @@ defmodule Axonn.Metering.ConsumptionRecordTest do
   The authoritative consumption record behaves as `FR-025` and `FR-028`
   specify (015 T010–T017).
 
-  Two claims carry the design and are therefore asserted against a real
+  Two claims carry the guarantee and are therefore asserted against a real
   database rather than reasoned about:
 
   1. **Idempotence is arbitrated by the unique index**, so a re-reported unit

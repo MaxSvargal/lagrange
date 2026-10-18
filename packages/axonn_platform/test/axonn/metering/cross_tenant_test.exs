@@ -1,7 +1,8 @@
 defmodule Axonn.Metering.CrossTenantTest do
   @moduledoc """
   Scenario 15 — tenant A cannot reach tenant B's metering state, across
-  **every** public-schema resource in this domain.
+  **every** public-schema resource in this domain. The rows share one public
+  table, so the policy is the whole of the isolation (`FR-029`).
 
   Organised **by attack, across resources**: the question is "is there a
   resource where the policy does not hold", so a metering resource added
@@ -125,13 +126,13 @@ defmodule Axonn.Metering.CrossTenantTest do
                )
     end
 
-    @tag subject: "Axonn.Metering/tenant-record-consumption-against-another"
-    test "a tenant cannot record consumption against another tenant", ctx do
-      assert {:error, %Ash.Error.Forbidden{}} =
-               Metering.record_consumption(
-                 consumption_attrs(ctx.tenant_b),
-                 scope_for(ctx.tenant_a)
-               )
+    @tag subject: "Axonn.Metering/tenant-records-no-consumption"
+    test "a tenant cannot record consumption, for itself or another tenant", ctx do
+      for target <- [ctx.tenant_a, ctx.tenant_b] do
+        assert {:error, %Ash.Error.Forbidden{}} =
+                 Metering.record_consumption(consumption_attrs(target), scope_for(ctx.tenant_a)),
+               "tenant A recorded consumption for #{target}"
+      end
     end
 
     @tag subject: "Axonn.Metering/platform-admin-path-still-writes"

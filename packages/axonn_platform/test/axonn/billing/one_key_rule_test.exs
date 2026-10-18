@@ -4,7 +4,7 @@ defmodule Axonn.Billing.OneKeyRuleTest do
   for the two live prefixes, and no other module in the platform or its
   packages decides a key's mode by its own prefix match.
 
-  The guard reads the AST, as `Axonn.Design.Reference.OneFetchSeamTest` does:
+  The guard reads the AST:
   a string literal that is exactly one of the four secret-key prefixes is a
   prefix decision, while prose and placeholders that merely contain one are
   not.

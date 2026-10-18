@@ -113,7 +113,7 @@ defmodule Axonn.Storage.ContentTest do
 
     @tag subject: "Axonn.Storage.Content/refuse-note-merely-mentions-one"
     test "does not refuse a note that merely mentions one" do
-      # A Markdown brief quoting SVG markup is a brief, not an SVG document.
+      # A Markdown note quoting SVG markup is a note, not an SVG document.
       note = "# Logo notes\n\nThe designer sent `<svg>` markup; ask for a PNG.\n"
 
       assert Content.media_type(note) == {:ok, "text/plain"}

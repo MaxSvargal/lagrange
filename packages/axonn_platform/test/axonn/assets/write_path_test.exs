@@ -17,7 +17,7 @@ defmodule Axonn.Assets.WritePathTest do
   alias Axonn.Platform.TestSupport.Generators
 
   # Smallest legal PNG header; `Axonn.Storage.Content` decides from the leading
-  # bytes, so this is a PNG as far as acceptance is concerned.
+  # bytes, so this is a PNG as far as the content check is concerned.
   @png <<0x89, "PNG\r\n", 0x1A, "\n", 0, 0, 0, 13, "IHDR">>
 
   # A Mach-O header. Not text, not one of the five accepted binary formats --
@@ -60,7 +60,7 @@ defmodule Axonn.Assets.WritePathTest do
     test "is listed for its project once stored",
          %{scope: scope, project: project, store: store} do
       {:ok, asset} =
-        Assets.store_upload(project.id, "brief.md", "# Brief\n",
+        Assets.store_upload(project.id, "notes.md", "# Notes\n",
           scope: scope,
           transport: store.transport
         )

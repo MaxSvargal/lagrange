@@ -25,9 +25,7 @@ defmodule Axonn.Storage.Workspace.RepositoryGrowthTest do
   workspace past 6700 keeps every object loose forever, and no size assertion
   this module can afford would notice.
   """
-  # ⚠️ Not `async: true`: many `git commit` subprocesses beside the async pool
-  # can starve `Axonn.Storage.RepositoryEnsureTest`'s property into a timeout.
-  # Flip it only after measuring that neighbour at this module's count.
+  # Sync: its many `git commit` subprocesses starve the async pool's git properties.
   use ExUnit.Case, async: false
   # guards: unstated -- a checkpoint costs bounded disk, and git packing stays enabled
 
@@ -104,7 +102,7 @@ defmodule Axonn.Storage.Workspace.RepositoryGrowthTest do
 
   describe "🔒 8.4 -- the packing a long history depends on" do
     @tag subject: "Axonn.Storage.Workspace.Session/disabled-platform-runs-git-under"
-    test "is not disabled in the environment the platform runs git under", %{root: root} do
+    test "is not disabled under the settings the platform runs git with", %{root: root} do
       File.write!(Path.join(root, @path), "defmodule App do\nend\n")
       {:ok, _sha} = Session.checkpoint(root, @agent)
 

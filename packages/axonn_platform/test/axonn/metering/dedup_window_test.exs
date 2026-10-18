@@ -129,7 +129,7 @@ defmodule Axonn.Metering.DedupWindowTest do
   describe "🔒 the window is measured on a field the caller cannot supply" do
     @tag subject: "Axonn.Metering/old-occurred-make-fresh-report"
     test "⚠️ an old occurred_at does not make a fresh report look late", ctx do
-      # THE attack this design exists to prevent. `occurred_at` is accepted on
+      # THE attack this window exists to prevent. `occurred_at` is accepted on
       # the action, so if the window were measured against it a caller could
       # report a duplicate with a backdated timestamp, have it judged "outside
       # the window", and -- under any implementation that admitted late

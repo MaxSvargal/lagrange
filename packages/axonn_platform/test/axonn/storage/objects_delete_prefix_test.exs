@@ -26,10 +26,10 @@ defmodule Axonn.Storage.ObjectsDeletePrefixTest do
     assert :ok = Objects.delete_prefix(doomed)
   end
 
-  @tag subject: "Axonn.Storage.Objects/pages-through-listing-longer-than"
-  test "pages through a listing longer than one page" do
+  @tag subject: "Axonn.Storage.Objects/walks-listing-longer-than-one-batch"
+  test "walks a listing longer than one batch" do
     tenant = Ecto.UUID.generate()
-    keys = for n <- 1..5, do: "#{tenant}/page/#{n}"
+    keys = for n <- 1..5, do: "#{tenant}/item/#{n}"
     for key <- keys, do: :ok = Objects.put(key, "x", "text/plain")
 
     transport = fn request ->

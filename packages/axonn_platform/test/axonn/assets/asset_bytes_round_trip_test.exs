@@ -69,7 +69,7 @@ defmodule Axonn.Assets.AssetBytesRoundTripTest do
     @tag subject: "Axonn.Assets/puts-object-under-derived-key"
     test "puts the object under the derived key and nowhere else",
          %{tenant: tenant, scope: scope, project: project} do
-      assert {:ok, asset} = Assets.store_upload(project.id, "brief.md", "# Brief\n", scope: scope)
+      assert {:ok, asset} = Assets.store_upload(project.id, "notes.md", "# Notes\n", scope: scope)
       on_exit(fn -> Objects.delete(asset.key) end)
 
       assert {:ok, key} = Objects.key(asset)
