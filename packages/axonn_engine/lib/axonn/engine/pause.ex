@@ -85,7 +85,7 @@ defmodule Axonn.Engine.Pause do
   Carries `sentence` to the parked run and lets it go on. Returns the resumed run.
 
   `sentence` may be `nil` (the composer's corner resumes without a word): every
-  parked lane resumes untold, and the allowance is spent all the same.
+  parked item resumes untold, and the allowance is spent all the same.
 
   Not `Axonn.Engine.Gates.decide/3`, which resumes at the stage **after** the
   gate; a pause is asked mid-stage and resumes the stage it was parked in.
@@ -112,28 +112,28 @@ defmodule Axonn.Engine.Pause do
     * `:scope` (required, as everywhere in this domain)
     * `:message_id` -- the `Axonn.Engine.Message` the sentence was sent as,
       named on the directive so its delivery settles the message.
-    * `:addressed_variant_id` -- which design of a paused fan-out the sentence
-      is about. Only that lane hears it; the others resume
-      untold. A run with more than one lane parked and no design named is
-      **refused** here, before the gate is decided and before the directive is
-      stamped delivered -- see the product's `lifecycle pausable`, and
-      `refusal_message/1` for what the surface says about it.
-    * `:addressed` -- `[{variant_id, sentence, message_id}, ...]`, one send
-      reaching several designs of a paused fan-out: each lane hears its
-      own sentence, each recorded as its own directive, in one resume.
-      `sentence` is then the whole send, for the gate's record, and
-      `:message_id` and `:addressed_variant_id` are not read.
-    * `:unaddressed` -- `:untold` lets a sentence that names no design resume
-      every paused lane untold rather than be refused. `send_now/3` sets it:
+    * `:addressed_item` -- the id of the parked item the sentence is about.
+      Only that item hears it; the others resume untold. A run with more than
+      one item parked and none named is **refused** here, before the gate is
+      decided and before the directive is stamped delivered -- see the
+      product's `lifecycle pausable`, and `refusal_message/1` for what the
+      surface says about it.
+    * `:addressed` -- `[{item_id, sentence, message_id}, ...]`, one send
+      reaching several parked items: each hears its own sentence, each
+      recorded as its own directive, in one resume. `sentence` is then the
+      whole send, for the gate's record, and `:message_id` and
+      `:addressed_item` are not read.
+    * `:unaddressed` -- `:untold` lets a sentence that names no item resume
+      every parked item untold rather than be refused. `send_now/3` sets it:
       a held brief is the run's next instruction, not a sentence about one
-      design (`design/FR-413`).
+      item (`design/FR-413`).
   """
   @spec resume(Run.t(), String.t() | nil, keyword()) ::
           {:ok, Run.t()} | {:error, term()}
   def resume(%Run{} = run, sentence, opts \\ [])
       when is_binary(sentence) or is_nil(sentence) do
     with {:ok, gate} <- paused_gate(run.id, opts),
-         # ⚠️ First, before `allowance/1`: a sentence that named no design is
+         # ⚠️ First, before `allowance/1`: a sentence that named no item is
          # refused without spending anything, and the run stays parked so the
          # person can address it and send again.
          :ok <- addressable(run.id, sentence, opts),
@@ -200,13 +200,10 @@ defmodule Axonn.Engine.Pause do
              AshOpts.take_or_unauthorized(opts)
            ),
          {:ok, stage} <- carry(run, stage, opts),
-         # ⚠️ The fan-out too, mirroring `pause_run/2` in `request/2`: lanes a
-         # designer stage started outlive the invocation. Before the job is
-         # enqueued, so existing lanes produce before the stage fans out again.
-         #
-         # ⚠️ With the address on it: dropping the option
-         # makes every lane hear a sentence about another design.
-         :ok <- resume_lanes(run_id, sentence, opts),
+         # ⚠️ The product's parked items too, mirroring `on_pause` in
+         # `request/2`: items a stage started outlive the invocation. Before
+         # the job is enqueued, so they produce before the stage maps again.
+         :ok <- resume_items(run_id, sentence, opts),
          {:ok, _job} <-
            StageWorker.enqueue(run, stage.role, stage.input,
              attempt: stage.attempt,
@@ -222,32 +219,52 @@ defmodule Axonn.Engine.Pause do
   # ⚠️ Logged, never a stop. By here the run is `:running` and holds its slot,
   # so skipping the enqueue would leave it working forever with no job.
   #
-  # A lane the port does not hold (a restart forgets them) is the stage's to
-  # fan out again.
-  defp resume_lanes(run_id, sentence, opts) do
-    lane_opts =
-      opts
-      |> AshOpts.take_or_unauthorized()
-      |> Keyword.put(:addressed_variant_id, Keyword.get(opts, :addressed_variant_id))
-      |> Keyword.put(:instructions, instructions(opts))
-      |> Keyword.put(:unaddressed, Keyword.get(opts, :unaddressed))
+  # The first item that will not start again stops the map, and the rest are
+  # left as they are.
+  defp resume_items(run_id, sentence, opts) do
+    lifecycle = Pipelines.lifecycle()
+    ash = AshOpts.take_or_unauthorized(opts)
 
-    case Pipelines.call(
-           Pipelines.lifecycle(),
-           :on_resume,
-           [run_id, sentence, lane_opts],
-           {:ok, []}
-         ) do
-      {:ok, _lanes} ->
-        :ok
-
+    with {:ok, items} <- Pipelines.call(lifecycle, :paused_items, [run_id, ash], {:ok, []}),
+         instruction = told(items, sentence, opts),
+         {:ok, _resumed} <- map_items(items, lifecycle, instruction, ash) do
+      :ok
+    else
       {:error, reason} ->
         Logger.warning(
-          "agents: run #{run_id} resumed, but its paused design lanes did not: " <>
-            inspect(reason)
+          "agents: run #{run_id} resumed, but its parked items did not: " <> inspect(reason)
         )
 
         :ok
+    end
+  end
+
+  defp map_items(items, lifecycle, instruction, ash) do
+    Enum.reduce_while(items, {:ok, []}, fn item, {:ok, resumed} ->
+      case Pipelines.call(lifecycle, :resume_item, [item, instruction.(item), ash], {:ok, item}) do
+        {:ok, item} -> {:cont, {:ok, [item | resumed]}}
+        {:error, reason} -> {:halt, {:error, reason}}
+      end
+    end)
+  end
+
+  # Which sentence each item hears. An item not addressed hears `nil`, never a
+  # copy of the sentence: one instruction to every item converges what was
+  # meant to diverge. No address reaches every item, which `addressable/3`
+  # passed only for one item or under `unaddressed: :untold`.
+  defp told(items, sentence, opts) do
+    case {Keyword.get(opts, :addressed), Keyword.get(opts, :addressed_item)} do
+      {addressed, _item} when is_list(addressed) ->
+        instructions = Map.new(addressed, fn {id, said, _message_id} -> {id, said} end)
+        &Map.get(instructions, &1.id)
+
+      {nil, nil} ->
+        if length(items) > 1 and Keyword.get(opts, :unaddressed) == :untold,
+          do: fn _item -> nil end,
+          else: fn _item -> sentence end
+
+      {nil, id} ->
+        fn item -> if item.id == id, do: sentence end
     end
   end
 
@@ -260,11 +277,11 @@ defmodule Axonn.Engine.Pause do
   published by `request/2` and not awaited; the stage lease keeps the resumed
   turn from starting beside the stopped one.
 
-  A brief names no design: sent into a fan-out of several designs without one
-  addressed, it is handed to the stage and every lane resumes untold, so
-  nothing is refused after the run was parked (`design/FR-413`). A design
-  named with `:addressed_variant_id` is still the only one that hears it, and
-  a fan-out of one hears it.
+  A brief names no item: sent into a run with several items parked and none
+  addressed, it is handed to the stage and every item resumes untold, so
+  nothing is refused after the run was parked (`design/FR-413`). An item
+  named with `:addressed_item` is still the only one that hears it, and a run
+  with one item parked hears it.
 
   Other refusals are `resume/3`'s, unchanged. A refusal from `resume/3` leaves
   the run parked, where the corner's resume still reaches it.
@@ -299,9 +316,9 @@ defmodule Axonn.Engine.Pause do
   end
 
   @doc """
-  The last sentence carried to `run`, and which design it was addressed to.
+  The last sentence carried to `run`, and which item it was addressed to.
 
-  `%{sentence: String.t(), addressed_variant_id: Ash.UUID.t() | nil}`, read off
+  `%{sentence: String.t(), addressed_item: term()}`, read off
   the most recently decided `:paused` gate, the durable record.
 
   Raises when the run has never been resumed from a pause, rather than making
@@ -309,7 +326,7 @@ defmodule Axonn.Engine.Pause do
   """
   @spec last_delivery!(Run.t(), keyword()) :: %{
           sentence: String.t() | nil,
-          addressed_variant_id: Ash.UUID.t() | nil
+          addressed_item: term()
         }
   def last_delivery!(%Run{} = run, opts \\ []) do
     # The newest decided pause, chosen by the query rather than by reading every
@@ -330,7 +347,7 @@ defmodule Axonn.Engine.Pause do
       [gate] ->
         %{
           sentence: Map.get(gate.decision || %{}, "sentence"),
-          addressed_variant_id: Map.get(gate.decision || %{}, "addressed_variant_id")
+          addressed_item: Map.get(gate.decision || %{}, "addressed_item")
         }
     end
   end
@@ -355,7 +372,7 @@ defmodule Axonn.Engine.Pause do
       "keep going as they were."
   end
 
-  def refusal_message({:unknown_addressed_variant, _run_id, _variant_id}) do
+  def refusal_message({:unknown_addressed_item, _run_id, _item_id}) do
     "That design is not one of the paused ones. Choose a design that is still " <>
       "waiting and send the message again."
   end
@@ -365,7 +382,7 @@ defmodule Axonn.Engine.Pause do
       "carry on."
   end
 
-  def refusal_message({:lane_not_producing, _variant_id}) do
+  def refusal_message({:item_not_producing, _item_id}) do
     "That design is not being generated any more, so it could not take the " <>
       "message. Send it again to the design as it is now."
   end
@@ -374,8 +391,8 @@ defmodule Axonn.Engine.Pause do
 
   # --- internals -------------------------------------------------------------
 
-  # A resume with no sentence addresses no design, so there
-  # is nothing to refuse and every parked lane carries on untold.
+  # A resume with no sentence addresses no item, so there
+  # is nothing to refuse and every parked item carries on untold.
   defp addressable(_run_id, nil, _opts), do: :ok
 
   defp addressable(run_id, sentence, opts) do
@@ -386,8 +403,8 @@ defmodule Axonn.Engine.Pause do
   end
 
   defp addressable_each(run_id, addressed, opts) do
-    Enum.reduce_while(addressed, :ok, fn {variant_id, _sentence, _message_id}, :ok ->
-      case pausable(run_id, variant_id, AshOpts.take_or_unauthorized(opts)) do
+    Enum.reduce_while(addressed, :ok, fn {item_id, _sentence, _message_id}, :ok ->
+      case pausable(run_id, item_id, AshOpts.take_or_unauthorized(opts)) do
         :ok -> {:cont, :ok}
         refused -> {:halt, refused}
       end
@@ -397,7 +414,7 @@ defmodule Axonn.Engine.Pause do
   defp addressable_one(run_id, _sentence, opts) do
     pausable(
       run_id,
-      Keyword.get(opts, :addressed_variant_id),
+      Keyword.get(opts, :addressed_item),
       opts |> AshOpts.take_or_unauthorized() |> Keyword.put(:unaddressed, opts[:unaddressed])
     )
   end
@@ -415,7 +432,7 @@ defmodule Axonn.Engine.Pause do
         address_one(run_id, role, sentence, opts)
 
       addressed ->
-        Enum.reduce_while(addressed, :ok, fn {_variant_id, said, message_id}, :ok ->
+        Enum.reduce_while(addressed, :ok, fn {_item_id, said, message_id}, :ok ->
           case address_one(run_id, role, said, Keyword.put(opts, :message_id, message_id)) do
             :ok -> {:cont, :ok}
             refused -> {:halt, refused}
@@ -432,17 +449,6 @@ defmodule Axonn.Engine.Pause do
 
     with {:ok, _directive} <- Directives.address(run_id, role, sentence, address_opts) do
       :ok
-    end
-  end
-
-  # Each addressed lane's own sentence, or nil when one sentence has one lane.
-  defp instructions(opts) do
-    case Keyword.get(opts, :addressed) do
-      nil ->
-        nil
-
-      addressed ->
-        Map.new(addressed, fn {variant_id, said, _message_id} -> {variant_id, said} end)
     end
   end
 
@@ -529,13 +535,13 @@ defmodule Axonn.Engine.Pause do
   # The sentence is recorded on the gate as well as delivered as a directive:
   # the role consumes the directive once, and the gate records what answered it.
   #
-  # ⚠️ The addressed design is recorded too, so the transcript
-  # says which design a person asked about. `nil` means it addressed none.
+  # ⚠️ The addressed item is recorded too, so the transcript
+  # says which item a person asked about. `nil` means it addressed none.
   defp decide(gate, sentence, opts) do
     decision = %{
       "sentence" => sentence,
-      "addressed_variant_id" => Keyword.get(opts, :addressed_variant_id),
-      "addressed_variant_ids" => Enum.map(Keyword.get(opts, :addressed) || [], &elem(&1, 0))
+      "addressed_item" => Keyword.get(opts, :addressed_item),
+      "addressed_items" => Enum.map(Keyword.get(opts, :addressed) || [], &elem(&1, 0))
     }
 
     Engine.decide_gate(gate, decision, %{}, AshOpts.take_or_unauthorized(opts))

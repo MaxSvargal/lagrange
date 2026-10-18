@@ -11,11 +11,18 @@ defmodule Axonn.Engine.Lifecycle do
   @callback on_pause(run_id :: String.t(), opts :: keyword()) ::
               {:ok, term()} | {:error, term()}
 
-  @doc "Lets that work go on, carrying the person's sentence."
-  @callback on_resume(run_id :: String.t(), sentence :: String.t() | nil, opts :: keyword()) ::
+  @doc """
+  The items of the product's parked work for a run, each a map or struct
+  with an `:id` a sentence can be addressed to. The engine resumes each one.
+  """
+  @callback paused_items(run_id :: String.t(), opts :: keyword()) ::
+              {:ok, [%{required(:id) => term(), optional(atom()) => term()}]} | {:error, term()}
+
+  @doc "Lets one parked item go on, with its own instruction or `nil`."
+  @callback resume_item(item :: term(), instruction :: String.t() | nil, opts :: keyword()) ::
               {:ok, term()} | {:error, term()}
 
-  @doc "`:ok` when a sentence about `target` can reach the parked work, or why not."
+  @doc "`:ok` when a sentence about item `target` can reach the parked work, or why not."
   @callback pausable(run_id :: String.t(), target :: term(), opts :: keyword()) ::
               :ok | {:error, term()}
 
@@ -59,7 +66,8 @@ defmodule Axonn.Engine.Lifecycle do
 
   @optional_callbacks on_pause: 2,
                       on_fork: 3,
-                      on_resume: 3,
+                      paused_items: 2,
+                      resume_item: 3,
                       pausable: 3,
                       on_run_ended: 2,
                       on_decision_expired: 1,
