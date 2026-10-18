@@ -9,7 +9,7 @@ apps/axonn_web/prose.ceiling	32
 apps/axonn_web/smoke.ceiling	4
 apps/axonn_web/studio-surface.ceiling	176
 apps/axonn_web/ui-kit-js.ceiling	5
-docs/agents/bytes.ceiling	12
+docs/agents/bytes.ceiling	13
 docs/agents/unenforced-rules.ceiling	1
 ops/baselines/domain_graph.tsv	119
 ops/baselines/effects_check.tsv	1
@@ -23,7 +23,7 @@ packages/axonn_engine/options.ceiling	3
 packages/axonn_engine/surface.baseline	3
 packages/axonn_resource/options.ceiling	1
 packages/axonn_resource/surface.baseline	2
-apps/axonn/test.ceiling	10
+apps/axonn/test.ceiling	11
 apps/axonn_admin/test.ceiling	3
 apps/axonn_web/test.ceiling	8
 packages/axonn_engine/test.ceiling	3
