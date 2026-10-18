@@ -1,9 +1,6 @@
 # Surface rows of this package (platform/FR-040, FR-041, FR-042); they only shrink.
-unused Axonn.Resource.Effects.Check.findings/3
-unused Axonn.Resource.Effects.Check.scan/2
 unused Axonn.Resource.Effects.Info.declares?/1
 unused Axonn.Resource.Effects.applies?/3
-unused Axonn.Resource.Effects.bind/2
 unused Axonn.Resource.Effects.entry/5
 unused Axonn.Resource.Effects.outbox/0
 unused Axonn.Resource.Objectives.edits/1
@@ -14,7 +11,6 @@ unused Axonn.Resource.Span.report_tenant/1
 unused Axonn.Resource.TenantIsolation.module/1
 unused Axonn.Resource.Verification.Ensure.verify/4
 unused Axonn.Resource.Verification.Info.ensures/1
-unused Axonn.Resource.operator_access/1
 unused Axonn.Scope.from_session/2
 unused Axonn.Verification.Runtime.mode/0
 unused Axonn.Verification.Runtime.record/1

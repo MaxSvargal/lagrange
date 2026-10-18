@@ -22,7 +22,7 @@ defmodule Axonn.Product.Info do
   def subjects(product),
     do: for(%Subject{} = subject <- Extension.get_entities(product, [:notifications]), do: subject)
 
-  @doc "The channels notifications leave through, in declaration order."
+  @doc false
   @spec channels(module()) :: [Channel.t()]
   def channels(product),
     do: for(%Channel{} = channel <- Extension.get_entities(product, [:notifications]), do: channel)

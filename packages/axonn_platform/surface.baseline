@@ -173,7 +173,6 @@ unused Axonn.Storage.Repository.merge/2
 unused Axonn.Storage.Repository.person_paths/1
 unused Axonn.Storage.Repository.publish_ref/3
 unused Axonn.Storage.Repository.revert_since/5
-unused Axonn.Tenancy.Content.kept/0
 unused Axonn.Tenancy.Content.order/1
 unused Axonn.Tenancy.Content.resources/0
 unused Axonn.Tenancy.FoundingBound.count/1

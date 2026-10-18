@@ -2,8 +2,8 @@ defmodule Mix.Tasks.AxonnGen.New do
   @example "mix axonn_gen.new shop --render live --app shop"
   @moduledoc """
   Writes a new application from the base template, with one home page
-  (`design/FR-327`). Its `mix.exs` names `axonn_app` and `axonn_gen` by
-  version (`platform/FR-014`).
+  (`design/FR-327`). It carries copies of `axonn_app` and `axonn_gen`
+  under `vendor/`, which its `mix.exs` names by path (`platform/FR-015`).
 
   `--render plain` serves pages from a controller and loads no client;
   `--render live` serves them as LiveViews. `--app` names the OTP
@@ -47,6 +47,7 @@ defmodule Mix.Tasks.AxonnGen.New do
     |> AxonnGen.Base.files(render, routes: route(render), paths: ~s(["/"]))
     |> Map.merge(home(app, web, render))
     |> Map.put("priv/static/assets/app.css", "")
+    |> Map.merge(vendored())
     |> Enum.each(fn {path, contents} ->
       target = Path.join(dir, path)
       File.mkdir_p!(Path.dirname(target))
@@ -54,6 +55,22 @@ defmodule Mix.Tasks.AxonnGen.New do
     end)
 
     Mix.shell().info("Wrote a #{render} application, #{app}, to #{dir}")
+  end
+
+  @top ["mix.exs", ".formatter.exs", "LICENSE", "README.md", "usage-rules.md"]
+
+  defp vendored do
+    gen = Path.expand("../../..", __DIR__)
+    app = Mix.Project.deps_paths()[:axonn_app] || Path.expand("../axonn_app", gen)
+
+    for {package, root} <- [axonn_app: app, axonn_gen: gen],
+        relative <-
+          @top ++
+            Enum.map(Path.wildcard(Path.join(root, "{lib,priv}/**/*")), &Path.relative_to(&1, root)),
+        source = Path.join(root, relative),
+        File.regular?(source),
+        into: %{},
+        do: {Path.join(["vendor", to_string(package), relative]), File.read!(source)}
   end
 
   defp route("plain"), do: ~s(    get "/", PageController, :home)

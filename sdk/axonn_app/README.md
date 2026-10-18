@@ -9,10 +9,11 @@ platform runs two checks inside it:
 | `AxonnApp.Probe.command/0` | drives every page and operation as a visitor would and prints what failed |
 | `AxonnApp.Wiring.command/0` | reports form actions, links and events that reach no route or handler |
 
-An application depends on it in every environment:
+An application depends on it in every environment, by its copy under
+`vendor/` until the SDK is published:
 
 ```elixir
-{:axonn_app, "~> 1.0", organization: "axonn"}
+{:axonn_app, path: "vendor/axonn_app"}
 ```
 
 `LazyHTML` and `Phoenix.ConnTest`, which the probe drives pages with, are

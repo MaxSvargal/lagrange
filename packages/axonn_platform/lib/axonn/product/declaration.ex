@@ -15,6 +15,7 @@ defmodule Axonn.Product.Declaration do
           identity: map(),
           subjects: [Axonn.Product.Subject.t()],
           subject_names: [atom()],
+          channels: [Axonn.Product.Channel.t()],
           kinds: [atom()],
           meters: [Axonn.Product.Meter.t()],
           sources: [Axonn.Product.Source.t()],
@@ -31,6 +32,7 @@ defmodule Axonn.Product.Declaration do
       identity: Info.identity(product),
       subjects: Info.subjects(product),
       subject_names: Info.subject_names(product),
+      channels: Info.channels(product),
       kinds: Enum.map(Info.kinds(product), & &1.name),
       meters: Info.meters(product),
       sources: Info.sources(product),
@@ -63,6 +65,10 @@ defmodule Axonn.Product.Declaration do
   @doc "The module that sends `subject`, or `nil` when the product declares none."
   @spec sender(atom()) :: module() | nil
   def sender(subject), do: Enum.find_value(subjects(), &(&1.name == subject && &1.sender))
+
+  @doc false
+  @spec adapter(atom()) :: module() | nil
+  def adapter(channel), do: Enum.find_value(get().channels, &(&1.name == channel && &1.adapter))
 
   @doc "The guidance kinds, in the order a person is asked."
   @spec kinds() :: [atom()]

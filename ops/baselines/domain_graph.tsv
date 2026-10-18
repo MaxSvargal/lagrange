@@ -10,7 +10,7 @@
 # commit trailer.
 Accounts	Mailer	4
 Accounts	Passkeys	8
-Accounts	Product	5	# change: refine-the-platform-and-framework
+Accounts	Product	6	# change: refine-the-platform-and-framework
 Accounts	Tenancy	15
 Accounts	Verification	1	# change: refine-the-platform-and-framework
 Application	Build	1
@@ -35,7 +35,7 @@ Billing	Operators	2
 Billing	Product	2	# change: refine-the-platform-and-framework
 Billing	Tenancy	12
 Billing	Webhooks	5
-Build	Accounts	3	# change: refine-the-platform-and-framework
+Build	Accounts	4	# change: refine-the-platform-and-framework
 Build	Assets	1
 Build	Billing	2	# change: refine-the-platform-and-framework
 Build	Design	74

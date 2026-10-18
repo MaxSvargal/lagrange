@@ -65,13 +65,14 @@ defmodule AxonnGen do
 
   @doc """
   The `mix.exs` entries of a generated application: `axonn_app` in every
-  environment and `axonn_gen` in dev and test (`platform/FR-014`).
+  environment and `axonn_gen` in dev and test (`platform/FR-014`), each
+  by relative path to its copy under `vendor/` (`platform/FR-015`).
   """
   @spec dependencies() :: [String.t()]
   def dependencies,
     do: [
-      ~s({:axonn_app, "~> 1.0", organization: "axonn"}),
-      ~s({:axonn_gen, "~> 1.0", organization: "axonn", only: [:dev, :test], runtime: false})
+      ~s({:axonn_app, path: "vendor/axonn_app"}),
+      ~s({:axonn_gen, path: "vendor/axonn_gen", only: [:dev, :test], runtime: false})
     ]
 
   @reserved ~w(do end fn true false nil when and or not in catch rescue after else)

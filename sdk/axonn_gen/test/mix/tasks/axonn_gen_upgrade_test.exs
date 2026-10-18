@@ -84,7 +84,7 @@ defmodule Mix.Tasks.AxonnGen.UpgradeTest do
     refute test_file =~ "AxonnKit"
 
     refute changed["mix.exs"] =~ "axonn_kit"
-    assert changed["mix.exs"] =~ ~s({:axonn_app, "~> 1.0", organization: "axonn"})
+    assert changed["mix.exs"] =~ ~s({:axonn_app, path: "vendor/axonn_app"})
   end
 
   test "an application that names no AxonnKit module is left as it is", %{root: root} do
