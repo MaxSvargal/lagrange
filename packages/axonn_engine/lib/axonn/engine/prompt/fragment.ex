@@ -1,15 +1,15 @@
 defmodule Axonn.Engine.Prompt.Fragment do
   @moduledoc """
-  Every string a model reads that is not a role's or a lane's method
-  (`agents/FR-294`): the resume
-  and section fragments, the reply contract's words, the re-ask, the
-  conversation reader's prompt, the capture roles' prompts and the design
-  tools' descriptions. Each is a subject with a shipped template under
-  `prompt/shipped/<subject>.md`, versioned like any other
-  (`Axonn.Engine.Prompt.Subject`).
+  Every string a model reads that is not a role's or a named method's
+  (`agents/FR-294`): the resume and section fragments, the reply contract's
+  words, the re-ask and the conversation reader's prompt, each a subject with
+  a shipped template under `prompt/shipped/<subject>.md`, and the subjects a
+  registered pipeline's `fragments` ship from the product's own directory
+  (`Axonn.Engine.Prompt.Fragments`, `platform/FR-038`). Each is versioned
+  like any other (`Axonn.Engine.Prompt.Subject`).
 
   A subject with one text holds it whole, as call `text`. One with several
-  (a capture role's prompts, a tool's description and each parameter's)
+  (a role's prompts, a tool's description and each parameter's)
   splits them with the `<!-- prompt: CALL -->` lines a `method.md` uses. In
   both, the newline that ends the file, or that precedes the next marker,
   is the file's and not the text's.
@@ -23,8 +23,10 @@ defmodule Axonn.Engine.Prompt.Fragment do
   schemas, and which variables a template may read.
   """
 
+  alias Axonn.Engine.Pipelines
   alias Axonn.Engine.Profiles
   alias Axonn.Engine.Prompt
+  alias Axonn.Engine.Prompt.Fragments
   alias Axonn.Engine.Prompt.Selected
   alias Axonn.Engine.Prompt.Template
 
@@ -37,11 +39,7 @@ defmodule Axonn.Engine.Prompt.Fragment do
     "fragment.section.changed" => %{"text" => []},
     "fragment.section.directives" => %{"text" => [:directives]},
     "fragment.section.conversation" => %{"text" => [:turns]},
-    "fragment.section.design_issues" => %{"text" => [:issues]},
-    "fragment.section.materialized_design" => %{"text" => []},
     "fragment.section.direction" => %{"text" => [:direction]},
-    "fragment.section.build" => %{"text" => [:render, :items]},
-    "fragment.section.build.missing" => %{"text" => [:missing]},
     "fragment.section.tool_labels" => %{"text" => []},
     "fragment.contract" => %{"text" => [:keys, :person_language]},
     "fragment.contract.schema" => %{"text" => [:person_language]},
@@ -49,85 +47,30 @@ defmodule Axonn.Engine.Prompt.Fragment do
     "fragment.reask" => %{"text" => []},
     "reader.progress" => %{"text" => [:role, :phase, :body]},
     "reader.size" => %{"text" => [:pages, :body]},
-    "reader.waiting" => %{"text" => [:objective, :language]},
-    "capture.analyst" => %{"analyze" => [:url, :site_types, :industries, :styles]},
-    "capture.scripts" => %{"analyze" => [:url]},
-    "capture.adapter" => %{
-      "build" => [:url, :listing, :tailwind_cdn],
-      "fix" => [:url],
-      "fix_unchanged" => [],
-      "steps" => [],
-      "continue" => [],
-      "continue_fix" => []
-    },
-    "tool.find_images" => %{
-      "description" => [],
-      "query" => [],
-      "orientation" => [],
-      "count" => []
-    },
-    "tool.find_illustrations" => %{
-      "description" => [],
-      "query" => [],
-      "kind" => [],
-      "count" => [:default_count]
-    },
-    "tool.generate_image" => %{
-      "description" => [],
-      "description_variant" => [],
-      "description_run" => [],
-      "prompt" => [],
-      "aspect" => [],
-      "size" => [],
-      "edit" => [],
-      "name" => []
-    },
-    "tool.inspect_app" => %{
-      "description" => [],
-      "filter" => [],
-      "lines" => [:max_lines],
-      "environment_id" => []
-    },
-    "tool.render" => %{
-      "description" => [],
-      "description_run" => [:look_dir],
-      "path" => [],
-      "route" => [],
-      "widths" => [],
-      "scroll" => [],
-      "reduced_motion" => []
-    },
-    "tool.save_template" => %{"description" => [], "note" => []},
-    "tool.add_pages" => %{"description" => [], "pages" => []},
-    "tool.build_app" => %{"description" => []},
-    "tool.compare" => %{"description" => []},
-    "tool.test" => %{"description" => [], "paths" => []},
-    "tool.compile" => %{"description" => []},
-    "tool.check" => %{"description" => []},
-    "tool.generate" => %{"description" => [], "name" => [], "args" => []},
-    "tool.scaffold" => %{"description" => [], "recipe" => []},
-    "tool.install" => %{"description" => [], "item" => []},
-    "tool.set_setting" => %{"description" => [], "name" => [], "value" => []},
-    "tool.vendor_js" => %{"description" => [], "package" => [], "version" => []}
+    "reader.waiting" => %{"text" => [:objective, :language]}
   }
 
   for subject <- Map.keys(@declared), do: @external_resource(Path.join(@dir, subject <> ".md"))
 
-  {shipped, templates} = Axonn.Engine.Prompt.Shipped.load!(@dir, @declared)
-  @shipped shipped
-  @templates templates
+  @own Fragments.build!(@dir, @declared)
 
-  @doc "Every fragment, reader, capture and tool subject."
+  @doc "Every subject the engine and the registered pipelines' `fragments` ship."
   @spec subjects() :: [String.t()]
-  def subjects, do: @declared |> Map.keys() |> Enum.sort()
+  def subjects do
+    Pipelines.fragment_modules()
+    |> Enum.flat_map(&Map.keys(&1.fragments()))
+    |> Enum.concat(Map.keys(@own))
+    |> Enum.uniq()
+    |> Enum.sort()
+  end
 
   @doc "Each of `subject`'s calls and the variables it may read, or `nil`."
   @spec declaration(String.t()) :: %{String.t() => [atom()]} | nil
-  def declaration(subject), do: Map.get(@declared, subject)
+  def declaration(subject), do: subject |> entry() |> field(:calls)
 
   @doc "`subject`'s shipped texts by call, or `nil`."
   @spec shipped(String.t()) :: %{String.t() => String.t()} | nil
-  def shipped(subject), do: Map.get(@shipped, subject)
+  def shipped(subject), do: subject |> entry() |> field(:shipped)
 
   @doc """
   `subject`'s `call` rendered with `assigns`, from the version `source`
@@ -148,7 +91,22 @@ defmodule Axonn.Engine.Prompt.Fragment do
     do: render(subject, call, assigns, Prompt.select(subject, profiles))
 
   def render(subject, call, assigns, source) do
-    template = Prompt.template(source, call) || Map.fetch!(@templates, {subject, call})
+    template = Prompt.template(source, call) || shipped_template!(subject, call)
     Template.render!(template, Map.new(assigns), "#{subject} #{call}")
   end
+
+  defp shipped_template!(subject, call) do
+    case entry(subject) do
+      %{templates: templates} -> Map.fetch!(templates, call)
+      nil -> raise ArgumentError, "#{inspect(subject)} is not a shipped prompt subject"
+    end
+  end
+
+  defp entry(subject) do
+    Map.get(@own, subject) ||
+      Enum.find_value(Pipelines.fragment_modules(), &Map.get(&1.fragments(), subject))
+  end
+
+  defp field(nil, _key), do: nil
+  defp field(entry, key), do: Map.fetch!(entry, key)
 end

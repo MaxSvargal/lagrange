@@ -462,7 +462,13 @@ defmodule Axonn.Engine.Pipeline.Dsl.Extension do
   @prompt %Spark.Dsl.Section{
     name: :prompt,
     describe: "What the prompts read from the product.",
-    schema: [module: [type: :atom, doc: "Implements `Axonn.Engine.PromptSource`."]]
+    schema: [
+      module: [type: :atom, doc: "Implements `Axonn.Engine.PromptSource`."],
+      fragments: [
+        type: {:list, :atom},
+        doc: "Modules that `use Axonn.Engine.Prompt.Fragments`: the prompt subjects the product ships."
+      ]
+    ]
   }
 
   @layer %Spark.Dsl.Entity{

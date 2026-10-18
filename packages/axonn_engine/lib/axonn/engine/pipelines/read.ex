@@ -153,6 +153,7 @@ defmodule Axonn.Engine.Pipelines.Read do
       invariants: option(Info.lifecycle_invariants(module)) || [],
       survivors: option(Info.lifecycle_survivors(module)) || [],
       prompt: option(Info.prompt_module(module)),
+      fragments: option(Info.prompt_fragments(module)) || [],
       profile: option(Info.profile_module(module)),
       observer: option(Info.observe_module(module))
     }
