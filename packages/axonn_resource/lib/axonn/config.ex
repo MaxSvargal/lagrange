@@ -7,36 +7,34 @@ defmodule Axonn.Config do
   `Application.get_env/3`, `fetch_env/2` and `fetch_env!/2`.
   """
 
-  @overrides? Mix.env() == :test
-
-  @doc "The value of `key` under `app`, or `default`."
-  @spec get_env(atom(), term(), term()) :: term()
-  def get_env(app, key, default \\ nil) do
-    case override(app, key) do
-      {:ok, value} -> value
-      :error -> Application.get_env(app, key, default)
+  if Mix.env() == :test do
+    @doc "The value of `key` under `app`, or `default`."
+    @spec get_env(atom(), term(), term()) :: term()
+    def get_env(app, key, default \\ nil) do
+      case override(app, key) do
+        {:ok, value} -> value
+        :error -> Application.get_env(app, key, default)
+      end
     end
-  end
 
-  @doc "`{:ok, value}` of `key` under `app`, or `:error`."
-  @spec fetch_env(atom(), term()) :: {:ok, term()} | :error
-  def fetch_env(app, key) do
-    case override(app, key) do
-      {:ok, _} = found -> found
-      :error -> Application.fetch_env(app, key)
+    @doc "`{:ok, value}` of `key` under `app`, or `:error`."
+    @spec fetch_env(atom(), term()) :: {:ok, term()} | :error
+    def fetch_env(app, key) do
+      case override(app, key) do
+        {:ok, _} = found -> found
+        :error -> Application.fetch_env(app, key)
+      end
     end
-  end
 
-  @doc "The value of `key` under `app`; raises when it is not set."
-  @spec fetch_env!(atom(), term()) :: term()
-  def fetch_env!(app, key) do
-    case override(app, key) do
-      {:ok, value} -> value
-      :error -> Application.fetch_env!(app, key)
+    @doc "The value of `key` under `app`; raises when it is not set."
+    @spec fetch_env!(atom(), term()) :: term()
+    def fetch_env!(app, key) do
+      case override(app, key) do
+        {:ok, value} -> value
+        :error -> Application.fetch_env!(app, key)
+      end
     end
-  end
 
-  if @overrides? do
     @doc false
     def override(app, key) do
       [self() | Process.get(:"$callers", [])]
@@ -66,7 +64,16 @@ defmodule Axonn.Config do
 
     defp overridden(_name, _app, _key), do: nil
   else
-    @doc false
-    def override(_app, _key), do: :error
+    @doc "The value of `key` under `app`, or `default`."
+    @spec get_env(atom(), term(), term()) :: term()
+    defdelegate get_env(app, key, default \\ nil), to: Application
+
+    @doc "`{:ok, value}` of `key` under `app`, or `:error`."
+    @spec fetch_env(atom(), term()) :: {:ok, term()} | :error
+    defdelegate fetch_env(app, key), to: Application
+
+    @doc "The value of `key` under `app`; raises when it is not set."
+    @spec fetch_env!(atom(), term()) :: term()
+    defdelegate fetch_env!(app, key), to: Application
   end
 end
