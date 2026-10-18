@@ -35,22 +35,19 @@ defmodule Axonn.Engine.Prompt.Subject do
   @spec partials() :: [String.t()]
   def partials, do: product_partials() |> Map.keys() |> Enum.sort()
 
-  @doc """
-  The product's shipped partial `subject`: its variables, text and parsed
-  template, or `nil`.
-  """
+  @doc false
   @spec partial(String.t()) :: %{variables: [atom()], source: String.t(), template: term()} | nil
   def partial(subject), do: Map.get(product_partials(), subject)
 
-  @doc "The first segment of the product's named method subjects, or `nil`."
+  @doc false
   @spec method_root() :: String.t() | nil
   def method_root, do: Map.get(method_subjects(), :root)
 
-  @doc "The partials every named method is sent."
+  @doc false
   @spec method_partials() :: [String.t()]
   def method_partials, do: Map.get(method_subjects(), :partials, [])
 
-  @doc "Each named method's subject, `<root>.<method>`."
+  @doc false
   @spec named_methods() :: [String.t()]
   def named_methods do
     case method_root() do
@@ -62,7 +59,7 @@ defmodule Axonn.Engine.Prompt.Subject do
     end
   end
 
-  @doc "Whether `subject` sits under the named methods' root."
+  @doc false
   @spec named_method?(String.t()) :: boolean()
   def named_method?(subject) when is_binary(subject) do
     case method_root() do

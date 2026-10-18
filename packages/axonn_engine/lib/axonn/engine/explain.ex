@@ -34,14 +34,18 @@ defmodule Axonn.Engine.Explain do
   @spec root() :: String.t()
   def root, do: @root
 
-  @doc "Each registered pipeline declaring model options, with its page's path."
+  @doc "Each shipped pipeline declaring model options, with its page's path; test fixtures have none."
   @spec pages() :: %{module() => String.t()}
   def pages do
     for module <- Pipelines.declared(),
+        shipped?(module),
         Spark.Dsl.Extension.get_entities(module, [:model]) != [],
         into: %{},
         do: {module, Path.join(@pages, "#{Info.pipeline_name(module)}.md")}
   end
+
+  defp shipped?(module),
+    do: "lib" in (module.module_info(:compile)[:source] |> to_string() |> Path.split())
 
   @doc "The pipelines whose given page text differs from what `pipeline/1` prints."
   @spec stale(%{module() => String.t()}) :: [module()]

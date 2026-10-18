@@ -226,7 +226,7 @@ defmodule Axonn.Engine.Pipelines do
   @spec routes(pipeline()) :: %{atom() => term()}
   def routes(pipeline), do: table!(pipeline).routes
 
-  @doc "The parked routes of `pipeline`, each with why a run on it runs no stage."
+  @doc false
   @spec parked_routes(pipeline()) :: %{atom() => String.t()}
   def parked_routes(pipeline), do: table!(pipeline).parked
 
@@ -372,7 +372,7 @@ defmodule Axonn.Engine.Pipelines do
   @spec survivors() :: [String.t()]
   def survivors, do: :survivors |> per_pipeline() |> Enum.uniq()
 
-  @doc "The run event kinds the checks of every pipeline record."
+  @doc false
   @spec event_kinds() :: [atom()]
   def event_kinds, do: :event_kinds |> per_pipeline() |> Enum.uniq()
 

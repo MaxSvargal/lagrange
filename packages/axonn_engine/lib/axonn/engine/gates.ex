@@ -650,5 +650,5 @@ defmodule Axonn.Engine.Gates do
   end
 
   defp resumed_input(input, run, decision),
-    do: Pipelines.call(Pipelines.lifecycle(), :resumed_input, [input, run, decision], input)
+    do: Pipelines.call(Pipelines.lifecycle(run), :resumed_input, [input, run, decision], input)
 end
