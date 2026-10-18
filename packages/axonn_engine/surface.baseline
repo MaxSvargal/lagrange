@@ -77,7 +77,6 @@ unused Axonn.Engine.Config.put/2
 unused Axonn.Engine.Config.queues/0
 unused Axonn.Engine.Config.task_supervisor/0
 unused Axonn.Engine.Conversation.prompt/2
-unused Axonn.Engine.Conversation.prompt/2
 unused Axonn.Engine.Conversation.turn/1
 unused Axonn.Engine.Digest.bytes/1
 unused Axonn.Engine.EnvironmentConflict.conflict?/1
@@ -94,7 +93,6 @@ unused Axonn.Engine.Evals.Experiments.Guardrails.chi_square/2
 unused Axonn.Engine.Evals.Experiments.Guardrails.enough?/3
 unused Axonn.Engine.Evals.Experiments.Guardrails.readings/3
 unused Axonn.Engine.Evals.Experiments.Start.locked/1
-unused Axonn.Engine.Evals.Experiments.arm_for/2
 unused Axonn.Engine.Evals.Experiments.arm_for/2
 unused Axonn.Engine.Evals.Replays.Items.check/2
 unused Axonn.Engine.Evals.Replays.ReplayWorker.advance/1
@@ -548,7 +546,6 @@ unused Axonn.Engine.Supervisor.start_link/1
 unused Axonn.Engine.Teardown.abandon_directives/2
 unused Axonn.Engine.Teardown.cancelling_job_states/0
 unused Axonn.Engine.Teardown.end_design_phase/2
-unused Axonn.Engine.Teardown.queue_held_brief/2
 unused Axonn.Engine.Teardown.queue_held_brief/2
 unused Axonn.Engine.Teardown.release_jobs/3
 unused Axonn.Engine.Teardown.release_sandbox/1

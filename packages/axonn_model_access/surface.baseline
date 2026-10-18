@@ -7,7 +7,6 @@ unused Axonn.ModelAccess.Backend.invocation_availability/1
 unused Axonn.ModelAccess.Backend.kind/0
 unused Axonn.ModelAccess.Backend.kinds/0
 unused Axonn.ModelAccess.Backend.refusal/3
-unused Axonn.ModelAccess.Backend.refusal/3
 unused Axonn.ModelAccess.Backend.refusal?/1
 unused Axonn.ModelAccess.Backend.refusal_reasons/0
 unused Axonn.ModelAccess.Backend.unmet/1
@@ -34,11 +33,9 @@ unused Axonn.ModelAccess.Cli.Env.scrubbed_env_vars/0
 unused Axonn.ModelAccess.Cli.Events.denial/1
 unused Axonn.ModelAccess.Cli.Events.expiry_outcome/1
 unused Axonn.ModelAccess.Cli.Events.funding_source/3
-unused Axonn.ModelAccess.Cli.Events.funding_source/3
 unused Axonn.ModelAccess.Cli.Events.harness_account/1
 unused Axonn.ModelAccess.Cli.Events.harness_events/1
 unused Axonn.ModelAccess.Cli.Events.harness_subtypes/0
-unused Axonn.ModelAccess.Cli.Events.idempotency_key/2
 unused Axonn.ModelAccess.Cli.Events.idempotency_key/2
 unused Axonn.ModelAccess.Cli.Events.init_event?/1
 unused Axonn.ModelAccess.Cli.Events.no_output_deadline/3
@@ -112,8 +109,6 @@ unused Axonn.ModelAccess.InvocationIdentity.identified?/1
 unused Axonn.ModelAccess.InvocationIdentity.origins/0
 unused Axonn.ModelAccess.InvocationIdentity.unidentifiable/0
 unused Axonn.ModelAccess.Providers.configured?/2
-unused Axonn.ModelAccess.Providers.configured?/2
-unused Axonn.ModelAccess.Providers.env/2
 unused Axonn.ModelAccess.Providers.env/2
 unused Axonn.ModelAccess.Seed.caps/1
 unused Axonn.ModelAccess.Supervisor.start_link/1

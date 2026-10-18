@@ -561,6 +561,7 @@ defmodule Ops.PackageSurface do
   defp measure(package_root, uses) do
     unused =
       for {module, name, arity} <- unused_in(package_root, uses),
+          uniq: true,
           do: "unused #{inspect(module)}.#{name}/#{arity}"
 
     options = for name <- unused_options_in(package_root, uses), do: "option #{name}"

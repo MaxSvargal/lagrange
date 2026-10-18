@@ -55,7 +55,7 @@ defmodule Axonn.Engine.Test.FixtureProduct do
 
   gates do
     gate :report_review do
-      label("Waiting for the report's review")
+      label("Review the report before you sign it off")
       description("The report is drafted and waits for a reviewer before it is finished.")
       as(:buttons)
       action(:approve, label: "Approve", style: :primary)

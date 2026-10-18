@@ -18,7 +18,7 @@ capture	analyst
 capture	adapter
 ask	draft
 ask	polish
-ask	publish
+ask	hand_over
 verify_domain	domain_proof
 verify_domain	domain_promotion
 verify_domain	domain_lapse
@@ -94,3 +94,5 @@ design_request	designs_recorded
 design_request	design_recorded
 design_request	announced
 design_request	gave_up
+fixture	report_writer
+fixture	report_signer
