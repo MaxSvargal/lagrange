@@ -209,6 +209,240 @@ in `except`. An exception SHALL carry a reason; one without SHALL raise.
 - **WHEN** `uncovered/2` runs over the configured domains with the platform's exceptions
 - **THEN** it returns an empty list
 
+### Requirement: `platform/FR-011` — the tenant SDK is its own tree and depends on no Axonn package
+
+The packages a tenant application installs SHALL live under `sdk/`, and
+no package under `packages/` SHALL be one a tenant installs. No package
+under `sdk/` SHALL depend on a package under `packages/` or an umbrella
+app, and no `sdk/` source SHALL name an `Axonn.*` module. The catalog
+SHALL offer items only from packages under `sdk/`.
+
+#### Scenario: the SDK packages are under sdk {#platform/FR-011/S1}
+- **WHEN** the repository's package directories are listed
+- **THEN** `axonn_gen`, `axonn_app`, `axonn_ai` and `axonn_payments` are under `sdk/` and none of them is under `packages/`
+
+#### Scenario: no SDK package reaches into Axonn {#platform/FR-011/S2}
+- **WHEN** each `sdk/*` package's dependencies and source are read
+- **THEN** no dependency is an umbrella app or a package under `packages/`, and no source file names an `Axonn.` module
+
+#### Scenario: the catalog offers only SDK items {#platform/FR-011/S3}
+- **WHEN** the catalog's items are listed
+- **THEN** every package item's package is a directory under `sdk/`, and the chat and payments items are among them
+
+### Requirement: `platform/FR-008` — the platform is a package below the engine and the products
+
+Every context `ops/contexts.exs` places at layer `:l1` SHALL be compiled
+from `packages/axonn_platform` as the application `:axonn_platform`. That
+application SHALL depend on no umbrella app and not on `:axonn_engine`.
+
+#### Scenario: the platform's modules belong to its package {#platform/FR-008/S1}
+- **WHEN** the modules of the application `:axonn_platform` are listed
+- **THEN** they include `Axonn.Tenancy.Tenant`, `Axonn.Accounts.User` and `Axonn.Billing`, and the application `:axonn` lists none of them
+
+#### Scenario: the package depends on nothing above it {#platform/FR-008/S2}
+- **WHEN** the applications `:axonn_platform` depends on are read
+- **THEN** none of `:axonn`, `:axonn_web`, `:axonn_admin` or `:axonn_engine` is among them
+
+### Requirement: `platform/FR-009` — the platform writes through the configured repo
+
+No platform module SHALL name `Axonn.Repo`; platform resources and
+queries SHALL use the repo `config :axonn_resource, :repo` names.
+
+#### Scenario: no platform source names the app's repo {#platform/FR-009/S1}
+- **WHEN** the package's source is searched
+- **THEN** `Axonn.Repo` appears in no file
+
+### Requirement: `platform/FR-010` — the host starts the platform as one child
+
+The package SHALL provide `Axonn.Platform.Supervisor`, which starts the
+platform's processes; the host SHALL start the platform by putting that
+child in its tree.
+
+#### Scenario: one child runs the platform {#platform/FR-010/S1}
+- **WHEN** the host application is running
+- **THEN** `Axonn.Platform.Supervisor` is a live, registered process
+
+### Requirement: `platform/FR-012` — platform contexts reference only lower ranks
+
+Every context `ops/contexts.exs` places at layer `:l1` SHALL declare an
+integer `rank`. A reference from an L1 context to an L1 context of equal
+or higher rank SHALL be an upward edge, and the domain graph check SHALL
+fail while any upward edge exists.
+
+#### Scenario: an upward reference is reported {#platform/FR-012/S1}
+- **WHEN** the graph holds a reference from Tenancy to Billing and Tenancy ranks below Billing
+- **THEN** `Ops.DomainGraph.upward/2` returns that edge with its count
+
+#### Scenario: every platform context is ranked {#platform/FR-012/S2}
+- **WHEN** `ops/contexts.exs` is read
+- **THEN** every `:l1` context has an integer rank
+
+#### Scenario: the platform graph has no upward edge {#platform/FR-012/S3}
+- **WHEN** the platform's references are measured
+- **THEN** no L1 context references an L1 context of equal or higher rank
+
+### Requirement: `platform/FR-013` — a tenant's lifecycle is an extension point
+
+`Axonn.Tenancy.Lifecycle` SHALL define the steps of a tenant's lifecycle
+(a plan change, offboarding, purge) as callbacks, run every participant
+the configuration lists at each step within the step's transaction, and
+refuse a step a participant refuses. The participants SHALL be named only
+in configuration, never in Tenancy's source.
+
+#### Scenario: participants are configured, not named {#platform/FR-013/S1}
+- **WHEN** Tenancy's source and the lifecycle's configured participants are read
+- **THEN** the participants include the Accounts, Billing, Metering, Storage and Hosting ones, and no Tenancy source file names any of those contexts
+
+#### Scenario: a participant can refuse offboarding {#platform/FR-013/S2}
+- **WHEN** a tenant is offboarded and one participant refuses with a reason
+- **THEN** the tenant stays active and the error carries that reason
+
+### Requirement: `platform/FR-020` — a live view keeps resource rows by folding their notifications
+
+A live view that shows rows of a resource published over PubSub SHALL keep
+them by folding each notification into the rows it holds, not by reading
+the rows again. The fold SHALL keep a row while it satisfies the view's
+condition and drop it once it does not, SHALL be idempotent, and SHALL keep
+the newer version of a row when an older notification arrives after a newer
+one. A resource that feeds such a view SHALL carry an update timestamp. A
+module under the web app's live views SHALL NOT subscribe to a PubSub topic
+by hand, outside a shrinking allowance.
+
+#### Scenario: a decided host request leaves the open requests {#platform/FR-020/S1}
+- **WHEN** the open host requests hold one request and a notification says it was dismissed, then a notification brings a new open request
+- **THEN** the dismissed request is gone and the new one is held, with no read
+
+#### Scenario: a duplicate or stale notification changes nothing {#platform/FR-020/S2}
+- **WHEN** a request's newer notification is folded, then the same notification again, then an older one
+- **THEN** the rows equal those after the newer notification alone
+
+### Requirement: `platform/FR-021` — an action's side effects are declared and run from an outbox
+
+A resource SHALL declare each side effect of its actions: what runs, on
+which actions, under which idempotency key, how many times it is retried,
+and under which condition it applies. Declaring the effect SHALL be enough
+to make it happen. No caller and no change module SHALL enqueue it by hand.
+
+The effect SHALL be recorded in the same transaction as the action. A
+rolled-back action SHALL leave no effect behind, and nothing external SHALL
+run before the commit. One effect name and key SHALL run at most once to
+success, however many times it is recorded, including by concurrent
+transactions.
+
+A failing effect SHALL be retried up to its declared count. Each attempt
+and its last error SHALL be recorded where an operator can read them. The
+action's result SHALL NOT depend on the effect: once the action has
+committed, it has succeeded.
+
+#### Scenario: a rolled-back action leaves no effect {#platform/FR-021/S1}
+- **WHEN** an invitation is created inside a transaction that then rolls back
+- **THEN** no `send_invitation` effect is recorded for it, and nothing ran before the rollback
+
+#### Scenario: an effect key recorded twice runs once {#platform/FR-021/S2}
+- **WHEN** the `send_invitation` effect of one invitation is recorded a second time and the effects run
+- **THEN** the second recording reports a duplicate and the effect runs once
+
+#### Scenario: a failing effect retries and records its error {#platform/FR-021/S3}
+- **WHEN** an invitation is created and its mail effect fails twice
+- **THEN** the invitation was created, and the effect's run shows two attempts, the last error, and a state that is neither done nor discarded
+
+### Requirement: `platform/FR-022` — tests capture effects instead of running them
+
+In the test environment, a recorded effect SHALL NOT run until the test
+asks for it. A test SHALL be able to assert that an effect was or was not
+recorded for a name and key. A test SHALL be able to bind a fake for one
+effect, for its own process and the processes it starts. A bound fake
+SHALL run in place of the declared target when the test runs the effects.
+
+#### Scenario: an effect is captured, not run {#platform/FR-022/S1}
+- **WHEN** a test creates an invitation and asserts its `send_invitation` effect
+- **THEN** the assertion passes, no mail is sent and no mail job is enqueued, and the effect runs only when the test runs the effects
+
+### Requirement: `platform/FR-023` — no external call inside a transaction
+
+A check SHALL read the source of every change and validation, and of
+every action implementation whose action runs in a transaction. It SHALL
+report each call to an external service (HTTP, mail delivery, a payment
+provider, object storage, a subprocess) made from one, and each enqueue or
+delivery made after the transaction. A call made by a declared effect's
+target is not a finding. The external modules SHALL come from
+configuration. The check SHALL fail the precommit gate
+while the platform's source has a finding.
+
+#### Scenario: the check flags an external call inside a change {#platform/FR-023/S1}
+- **WHEN** the check reads a change module whose `change/3` posts with `Req` inside `after_action`, and a change that enqueues a job inside `after_transaction`
+- **THEN** it reports both, each with its line and the call, and reports nothing for a change that only sets attributes
+
+#### Scenario: the platform's changes make no external call {#platform/FR-023/S2}
+- **WHEN** the check reads `apps/axonn/lib`
+- **THEN** it reports no finding
+
+### Requirement: `platform/FR-040` — a package's surface has a consumer outside it
+
+`Ops.PackageSurface.unused(package_root, consumer_roots)` SHALL return
+one `{module, name, arity}` for every public function defined under
+`<package_root>/lib` that no source file under `consumer_roots` calls.
+A function marked `@impl` or `@doc false` is not surface, and a call from
+the package's own `lib` or `test` does not count.
+`Ops.PackageSurface.options(package_root)` SHALL return the option names
+in the `schema:` of every `Spark.Dsl.Entity` and `Spark.Dsl.Section` the
+package declares, and `unused_options/2` those no consumer file uses.
+`mix precommit` SHALL fail when a package has an unused export or option
+that `<package_root>/surface.baseline` does not list, or more options
+than `<package_root>/options.ceiling` allows. Both files only shrink, and
+a raise needs a `Ratchet-Raise:` trailer. `surface.baseline` holds one
+row per line: `unused <Module>.<name>/<arity>`, `option <name>`,
+`data <file> <form>` or `env <file> <count>`, with `<file>` relative to
+the package root. `options.ceiling` holds `options <n>`.
+`Ops.PackageSurface.check(package_root, consumer_roots)` returns `:ok` or
+raises naming every row outside the baseline or over the ceiling.
+
+#### Scenario: an export only its own package calls is reported {#platform/FR-040/S1}
+- **WHEN** a package defines `Pkg.used/1`, `Pkg.unused/0`, `Pkg.internal/0` (called only from the package's `lib`) and `Pkg.handle/1` marked `@impl true`, and a consumer file calls `Pkg.used(1)`
+- **THEN** `unused/2` returns `{Pkg, :internal, 0}` and `{Pkg, :unused, 0}`, and neither `used` nor `handle`
+
+#### Scenario: a DSL option no consumer sets is reported {#platform/FR-040/S2}
+- **WHEN** a package declares an entity whose schema has `retries` and `backoff`, and a consumer file writes `retries 3`
+- **THEN** `options/1` returns both names and `unused_options/2` returns only `backoff`
+
+#### Scenario: the check holds a package to its baseline and ceiling {#platform/FR-040/S3}
+- **WHEN** `Ops.PackageSurface.check/2` runs over a package with one unused export listed in `surface.baseline`, then with a second unused export added, then with an option over `options.ceiling`
+- **THEN** the first returns `:ok`, and the second and third raise, naming the export and the ceiling
+
+### Requirement: `platform/FR-041` — a package keeps its behaviour in code
+
+`Ops.PackageSurface.logic_as_data(package_root)` SHALL return one
+`{file, line, form}` for every call to `Code.eval_string`,
+`Code.eval_quoted`, `Code.eval_file` or `:erl_eval` under
+`<package_root>/lib`. It SHALL also return one for every DSL schema
+option or Ash `attribute` named `rule`, `rules`, `expression`,
+`condition`, `script`, `steps` or `workflow` whose type is `:string`,
+`:map`, `:term` or a list of them. `<file>` is relative to the package
+root and `<form>` is a string: the call (`"Code.eval_string"`), or
+`"attribute <name>"` or `"option <name>"`. `mix precommit` SHALL fail on an entry
+`surface.baseline` does not list.
+
+#### Scenario: an evaluator in a package is reported {#platform/FR-041/S1}
+- **WHEN** a package's `lib` has one file calling `Code.eval_string/1` and one calling `Code.string_to_quoted!/1`
+- **THEN** `logic_as_data/1` returns the first file's call and not the second
+
+#### Scenario: a rule held as data is reported {#platform/FR-041/S2}
+- **WHEN** a package declares `attribute :rules, :map`, `attribute :name, :string` and an entity option `condition: [type: :string]`
+- **THEN** `logic_as_data/1` returns the `rules` attribute and the `condition` option, and not `name`
+
+### Requirement: `platform/FR-042` — a package reads its environment in one module
+
+`Ops.PackageSurface.env_reads(package_root)` SHALL return one
+`{file, line}`, `<file>` relative to the package root, for every call to `Application.get_env`, `fetch_env`,
+`fetch_env!`, `get_all_env`, `compile_env` or `compile_env!` under
+`<package_root>/lib`, except in the file defining the package's Config
+module (`<Root>.Config`). `mix precommit` SHALL fail on a read
+`surface.baseline` does not list.
+
+#### Scenario: a read outside the Config module is reported {#platform/FR-042/S1}
+- **WHEN** a package's `Pkg.Config` calls `Application.get_env/3`, and `Pkg.Worker` calls `Application.fetch_env!/2` and `Pkg.Config.get/1`
+- **THEN** `env_reads/1` returns the `Pkg.Worker` call only
+
 ### Requirement: `platform/FR-026` — retention is declared on the resource
 
 A resource whose rows expire SHALL declare a `:prune` destroy action that
@@ -225,3 +459,61 @@ retention age SHALL never be removed by a prune.
 #### Scenario: no worker deletes outside the declaration {#platform/FR-026/S2}
 - **WHEN** the Oban cron configuration is read
 - **THEN** it holds no prune worker for a resource that declares `:prune`
+
+### Requirement: `platform/FR-014` — the SDK's generator and the library an application runs are two packages
+
+The tenant SDK SHALL ship what writes an application and what a written
+application names as two packages. `axonn_gen` SHALL hold the generators,
+the catalog items and the plan they apply, and an application SHALL list it
+for development and test only. `axonn_app` SHALL hold every SDK module that
+generated code, or a check the platform runs inside an application, names.
+`axonn_app` SHALL NOT depend on Igniter or on `axonn_gen`. Neither package
+SHALL depend on an Axonn package or name an `Axonn.` module, and each SHALL
+define modules only under its own root (`AxonnGen`, `AxonnApp`). The
+catalog SHALL run a generator item as `mix axonn_gen.gen.<id>`.
+
+#### Scenario: generated code names only the runtime library {#platform/FR-014/S1}
+- **WHEN** an application with an entity and an operation is generated, and the SDK names in its files are collected
+- **THEN** none is an `AxonnKit.` or `AxonnGen.` name, and each `AxonnApp.` name is a module `axonn_app` defines
+
+#### Scenario: the runtime library has no Igniter dependency {#platform/FR-014/S2}
+- **WHEN** `axonn_app`'s dependencies and source are read
+- **THEN** it lists no `igniter` dependency and no source file names `Igniter`
+
+#### Scenario: neither package reaches into Axonn {#platform/FR-014/S3}
+- **WHEN** the two packages' dependencies and modules are read
+- **THEN** neither depends on an Axonn package or names an `Axonn.` module, `axonn_app` does not depend on `axonn_gen`, each defines modules only under its own root, and no package defines `AxonnKit`
+
+#### Scenario: the catalog runs the generator package {#platform/FR-014/S4}
+- **WHEN** a generator item is installed
+- **THEN** the command the catalog runs is `mix axonn_gen.gen.<id>`, and every item `axonn_gen` ships is in the catalog
+
+### Requirement: `platform/FR-015` — an application depends on the runtime library by version, and a vendored one is upgraded when it next builds
+
+A generated application SHALL depend on `axonn_app` by the version
+requirement `~> 1.0`, in every environment, and on `axonn_gen` by the same
+requirement for development and test, and SHALL hold no `vendor/` copy of
+either. When an application that vendors `axonn_kit` next builds, the
+platform SHALL upgrade it before any generator or proof runs: replace the
+dependency, rewrite every `AxonnKit` name to its new module and remove
+`vendor/axonn_kit`. A vendored file that differs from the release it was
+copied from SHALL be named for the Coder, and SHALL NOT stop the upgrade or
+the build. An application that already depends on `axonn_app` SHALL be left
+as it is. The platform SHALL NOT change an application that is not being
+built.
+
+#### Scenario: an application generated today vendors nothing and compiles {#platform/FR-015/S1}
+- **WHEN** the platform generates an application with an entity and an operation, and it is compiled
+- **THEN** its files hold no `vendor/` path, its `mix.exs` names `axonn_app` and `axonn_gen` by `~> 1.0` and not `axonn_kit`, and it compiles
+
+#### Scenario: a vendored application is upgraded and compiles {#platform/FR-015/S2}
+- **WHEN** the upgrade runs on an application generated before this change, which vendors `axonn_kit`
+- **THEN** `vendor/axonn_kit` is gone, no file names `AxonnKit`, its `mix.exs` names `axonn_app` by `~> 1.0`, and it compiles
+
+#### Scenario: an edited vendored file is named, not fatal {#platform/FR-015/S3}
+- **WHEN** the vendored application has edited `vendor/axonn_kit/lib/axonn_kit/samples.ex` and kept `LICENSE` as released
+- **THEN** the upgrade succeeds and names `samples.ex` as edited, and not `LICENSE`
+
+#### Scenario: an application on the runtime library is left alone {#platform/FR-015/S4}
+- **WHEN** the upgrade runs on an application generated today
+- **THEN** it runs no command, changes no file and reports nothing upgraded
