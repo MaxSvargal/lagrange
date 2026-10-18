@@ -35,6 +35,7 @@ defmodule Axonn.ModelAccess.ToolchainRealPathTest do
     %{permit: permit, link: link}
   end
 
+  @tag subject: "Axonn.ModelAccess.Cli.Launch/candidate-reached-through-symlink-named"
   test "a candidate reached through a symlink is named by its target, not the link",
        %{permit: permit, link: link} do
     # The candidate handed to the resolver really is a link.

@@ -35,6 +35,7 @@ defmodule Axonn.Metering.MigrationPlacementTest do
                      |> Path.expand()
 
   describe "nothing is created in a tenant schema (`tenancy/FR-001`)" do
+    @tag subject: "Axonn.Metering/tenant-migrations"
     test "there are no tenant migrations at all" do
       found = Path.wildcard(Path.join(@tenant_migrations, "*.exs"))
 

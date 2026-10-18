@@ -117,6 +117,7 @@ defmodule Axonn.ModelAccess.DelegatedConfinementTest do
     # a missing binary, a broken profile, a typo'd path -- satisfies the breach
     # assertion below perfectly. This is the assertion that distinguishes a
     # boundary from a launch that simply does not work.
+    @tag subject: "Axonn.ModelAccess.Cli.Launch/reads-tenant-storage"
     test "reads its own tenant's storage", %{tenant_a: tenant_a} do
       {status, out} =
         launch("/bin/cat", [Path.join(tenant_a, "own.txt")], storage_path: tenant_a)
@@ -125,6 +126,7 @@ defmodule Axonn.ModelAccess.DelegatedConfinementTest do
       assert out =~ "a-can-read-this"
     end
 
+    @tag subject: "Axonn.ModelAccess.Cli.Launch/refused-another-tenant-storage"
     test "is refused another tenant's storage", %{tenant_a: tenant_a, tenant_b: tenant_b} do
       {status, out} =
         launch("/bin/cat", [Path.join(tenant_b, "secret.txt")], storage_path: tenant_a)
@@ -136,6 +138,7 @@ defmodule Axonn.ModelAccess.DelegatedConfinementTest do
              "B's CONTENTS came back even though the exit status was non-zero"
     end
 
+    @tag subject: "Axonn.ModelAccess.Cli.Launch/refused-traversal-sibling-tenant"
     test "is refused a `..` traversal into a sibling tenant", %{
       tenant_a: tenant_a,
       tenant_b: tenant_b
@@ -159,8 +162,9 @@ defmodule Axonn.ModelAccess.DelegatedConfinementTest do
     # ⚠️ The fix if this fails is NOT to weaken `@forbidden_env_fragments` --
     # R14 requires "a deliberate separate channel, never a weakening of that
     # list", and that list keeps credentials out of every tenant sandbox.
+    @tag subject: "Axonn.ModelAccess.Cli.Launch/still-reaches-credential-given"
     test "still reaches the credential it was given", %{tenant_a: tenant_a} do
-      sentinel = "sk-ant-sentinel-#{System.unique_integer([:positive])}"
+      sentinel = "fake-key-sentinel-#{System.unique_integer([:positive])}"
 
       {status, out} =
         launch("/bin/sh", ["-c", "printf %s \"$CLAUDE_CODE_OAUTH_TOKEN\""],
@@ -182,8 +186,9 @@ defmodule Axonn.ModelAccess.DelegatedConfinementTest do
     # path and launches wide open when not -- every test above passes, and
     # every real call site that forgets the option is unconfined.
     #
-    # Whether the answer is a raise or a refusal tuple is a design decision;
+    # Whether the answer is a raise or a refusal tuple is open;
     # what it must not be is a launch that reaches another tenant's files.
+    @tag subject: "Axonn.ModelAccess.Cli.Launch/silently-launch-unconfined"
     test "does not silently launch unconfined", %{tenant_b: tenant_b} do
       target = Path.join(tenant_b, "secret.txt")
 
@@ -218,7 +223,7 @@ defmodule Axonn.ModelAccess.DelegatedConfinementTest do
     end
   end
 
-  # ── design/FR-197: a narrowed egress reaches the profile ─────────────────
+  # ── a narrowed egress reaches the profile ─────────────────────────────────
 
   describe "a launch with `egress: {:loopback_only, port}`" do
     # `ex_sandbox` proves the profile refuses a direct dial. This proves the
@@ -243,11 +248,13 @@ defmodule Axonn.ModelAccess.DelegatedConfinementTest do
       {:ok, curl: curl, url: "http://#{ip}:#{port}/"}
     end
 
+    @tag subject: "Axonn.ModelAccess.Cli.Launch/reaches-target-without"
     test "reaches the target without it", %{curl: curl, url: url, tenant_a: tenant_a} do
       assert {0, "target"} =
                launch(curl, ["-sS", "--noproxy", "*", "-m", "5", url], storage_path: tenant_a)
     end
 
+    @tag subject: "Axonn.ModelAccess.Cli.Launch/refused-direct-dial"
     test "🔒 is refused a direct dial with it", %{curl: curl, url: url, tenant_a: tenant_a} do
       {status, out} =
         launch(curl, ["-sS", "--noproxy", "*", "-m", "5", url],
@@ -316,6 +323,7 @@ defmodule Axonn.ModelAccess.DelegatedConfinementTest do
     #           does rather than trusting the flag -- the exact error `005` R9b
     #           and `015` T109 both record.
 
+    @tag subject: "Axonn.ModelAccess.Cli.Launch/foreground-child-survive-teardown"
     test "🔒 a foreground child does not survive teardown", %{tenant_a: tenant_a} do
       # The half of `FR-011` that DOES work without cgroups (T038 measured it
       # reliably reaped). If confinement broke the signal path, this is where
@@ -341,6 +349,7 @@ defmodule Axonn.ModelAccess.DelegatedConfinementTest do
              """
     end
 
+    @tag subject: "Axonn.ModelAccess.Cli.Launch/profile-process-itself-survive"
     test "🔒 the profile process itself does not survive", %{tenant_a: tenant_a} do
       # Distinguishes "the CLI was reaped" from "the whole tree was reaped".
       # On linux `bwrap` is a real process that could outlive its child; a
@@ -365,6 +374,7 @@ defmodule Axonn.ModelAccess.DelegatedConfinementTest do
              """
     end
 
+    @tag subject: "Axonn.ModelAccess.Cli.Launch/background-jobs-worse-t038-measured"
     test "⚠️ background jobs are NO WORSE than T038 measured", %{
       tenant_a: tenant_a
     } do

@@ -8,7 +8,7 @@ defmodule Axonn.Tenancy.ReconcileScheduleTest do
   > If the delay is chosen, the refusal a user sees MUST say that the name will
   > free itself, and roughly when.
 
-  `Axonn.Accounts.OrganizationCreation.Refused` and `AxonnWeb.OrganizationHTML`
+  `Axonn.Accounts.OrganizationCreation.Refused` and the refusal a person sees
   read `Axonn.Tenancy.stranded_sweep_minutes/0`. The sweep itself is a crontab
   entry in `config/config.exs`, evaluated before that module is compiled, so
   the number is written twice and drift is silent. This test compares the two.
@@ -33,9 +33,9 @@ defmodule Axonn.Tenancy.ReconcileScheduleTest do
   test "the crontab entry matches the interval the refusal promises" do
     source = File.read!(@config)
 
-    captures = Regex.named_captures(@entry, source)
+    found = Regex.named_captures(@entry, source)
 
-    assert captures,
+    assert found,
            """
            No crontab entry for `Axonn.Tenancy.Workers.TenancyReconciler` in #{@config}.
 
@@ -50,9 +50,9 @@ defmodule Axonn.Tenancy.ReconcileScheduleTest do
 
     expected = "*/#{Axonn.Tenancy.stranded_sweep_minutes()} * * * *"
 
-    assert captures["schedule"] == expected,
+    assert found["schedule"] == expected,
            """
-           The sweep is scheduled `#{captures["schedule"]}` and the refusal a
+           The sweep is scheduled `#{found["schedule"]}` and the refusal a
            person reads promises #{Axonn.Tenancy.stranded_sweep_minutes()} minutes (`#{expected}`).
 
            One of the two is wrong, and a person waiting for a name is the one

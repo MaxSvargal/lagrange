@@ -3,7 +3,7 @@ defmodule Axonn.Operators.PasskeyTest do
   An operator's own passkeys: adding and removing one needs a fresh step-up,
   and the last way in is never removed (`operators/FR-014/S5`, `/S6`).
   """
-  # The password flag is global, and two removals share the sandbox.
+  # Sync: the password flag is node-wide, and two concurrent removals share the sandbox.
   use Axonn.Platform.DataCase, async: false
 
   require Ash.Query
@@ -68,6 +68,7 @@ defmodule Axonn.Operators.PasskeyTest do
     |> Ash.count!(authorize?: false)
   end
 
+  @tag subject: "Axonn.Operators/assertion-refused-before-verified-counts"
   test "an assertion refused before it is verified counts against nobody" do
     operator = fresh(operator())
     authenticator = SoftAuthenticator.new(user_handle: operator.id)
@@ -89,6 +90,7 @@ defmodule Axonn.Operators.PasskeyTest do
     assert failed_sign_ins(operator) == 1
   end
 
+  @tag subject: "Axonn.Operators/counter-goes-backwards-admits-operator"
   test "a counter that goes backwards admits the operator and is audited" do
     operator = fresh(operator())
     authenticator = SoftAuthenticator.new(user_handle: operator.id)
@@ -100,6 +102,7 @@ defmodule Axonn.Operators.PasskeyTest do
     assert audited(operator, "passkey_counter_regressed") == 1
   end
 
+  @tag subject: "Axonn.Operators/adding-passkey-needs-fresh-step"
   test "adding a passkey needs a fresh step-up and is audited" do
     operator = operator()
 
@@ -108,6 +111,7 @@ defmodule Axonn.Operators.PasskeyTest do
     assert [_] = Operators.my_operator_passkeys!(actor: operator)
   end
 
+  @tag subject: "Axonn.Operators/passkey-without-user-verification-refused"
   test "a passkey without user verification is refused" do
     operator = fresh(operator())
     {:ok, challenge} = Challenges.issue(PasskeyChallenge, :register, {:operator_id, operator.id})
@@ -123,6 +127,7 @@ defmodule Axonn.Operators.PasskeyTest do
              Operators.register_operator_passkey(challenge.id, response, actor: operator)
   end
 
+  @tag subject: "Axonn.Operators/last-passkey-operator-password-way"
   test "the last passkey of an operator with no password way in is not removed" do
     Application.put_env(:axonn, :operator_password_auth?, false)
     operator = fresh(operator())
@@ -137,6 +142,7 @@ defmodule Axonn.Operators.PasskeyTest do
     assert :ok = Operators.remove_operator_passkey(first, actor: operator)
   end
 
+  @tag subject: "Axonn.Operators/two-removals-once-leave-operator"
   test "two removals at once leave the operator one passkey" do
     Application.put_env(:axonn, :operator_password_auth?, false)
     operator = fresh(operator())
@@ -152,6 +158,7 @@ defmodule Axonn.Operators.PasskeyTest do
     assert [_left] = Operators.my_operator_passkeys!(actor: operator)
   end
 
+  @tag subject: "Axonn.Operators/password-counts-way-while-password"
   test "a password counts as a way in only while the password flag is on" do
     operator = fresh(Ash.Seed.update!(operator(), %{hashed_password: Bcrypt.hash_pwd_salt("pw")}))
     {:ok, passkey} = add(operator)
@@ -165,6 +172,7 @@ defmodule Axonn.Operators.PasskeyTest do
     assert :ok = Operators.remove_operator_passkey(passkey, actor: operator)
   end
 
+  @tag subject: "Axonn.Operators/removing-passkey-needs-fresh-step"
   test "removing a passkey needs a fresh step-up" do
     operator = fresh(operator())
     {:ok, _} = add(operator)

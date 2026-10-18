@@ -7,14 +7,16 @@ defmodule Axonn.Tenancy.HouseNameTest do
   # Sync: the house tenant is one row per database.
   use Axonn.Platform.DataCase, async: false
 
-  alias Axonn.TestSupport.Generators
+  alias Axonn.Platform.TestSupport.Generators
 
   defp email, do: "operator-#{System.unique_integer([:positive])}@example.test"
 
+  @tag subject: "Axonn.Operators/house-named-axonn-name-free"
   test "the house is named Axonn when the name is free" do
     assert Axonn.Tenancy.provision_house_tenant!(authorize?: false).name == "Axonn"
   end
 
+  @tag subject: "Axonn.Operators/organization-named-axonn-leaves-house"
   test "an organization named Axonn leaves the house Axonn house, and operators are created" do
     customer = Generators.Tenancy.generate(Generators.Tenancy.tenant(name: "Axonn"))
 

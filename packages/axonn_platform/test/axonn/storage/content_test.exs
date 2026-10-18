@@ -17,6 +17,7 @@ defmodule Axonn.Storage.ContentTest do
   @pdf "%PDF-1.7\n1 0 obj\n"
 
   describe "the binary formats" do
+    @tag subject: "Axonn.Storage.Content/recognised-their-leading-bytes"
     test "are recognised from their leading bytes" do
       assert Content.media_type(@png) == {:ok, "image/png"}
       assert Content.media_type(@jpeg) == {:ok, "image/jpeg"}
@@ -26,6 +27,7 @@ defmodule Axonn.Storage.ContentTest do
       assert Content.media_type(@pdf) == {:ok, "application/pdf"}
     end
 
+    @tag subject: "Axonn.Storage.Content/swallow-their-near-neighbours"
     test "do not swallow their near neighbours" do
       # ⚠️ RIFF is also WAV and AVI. A check that stopped at `RIFF` would store
       # an audio file as an image, and the format tag is the only thing that
@@ -41,6 +43,7 @@ defmodule Axonn.Storage.ContentTest do
                {:error, {:unsupported_content, :unrecognised}}
     end
 
+    @tag subject: "Axonn.Storage.Content/never-misread-themselves-header-truncated"
     test "are never misread as themselves when the header is truncated" do
       # ⚠️ The bound is the SIGNATURE's length, and the claim is "not
       # misidentified", not "refused".
@@ -72,6 +75,7 @@ defmodule Axonn.Storage.ContentTest do
   end
 
   describe "SVG" do
+    @tag subject: "Axonn.Storage.Content/refused-name-unrecognised"
     test "is refused by its own name, not as unrecognised" do
       # ⚠️ The distinction IS the requirement. A refusal
       # that says "unrecognised" cannot tell a person why their logo will not
@@ -80,6 +84,7 @@ defmodule Axonn.Storage.ContentTest do
                {:error, {:unsupported_content, :svg}}
     end
 
+    @tag subject: "Axonn.Storage.Content/refused-however-document-opens"
     test "is refused however the document opens" do
       documents = [
         ~s(<svg/>),
@@ -96,6 +101,7 @@ defmodule Axonn.Storage.ContentTest do
       end
     end
 
+    @tag subject: "Axonn.Storage.Content/refused-before-text-check-otherwise"
     test "is refused BEFORE the text check, which would otherwise accept it" do
       # An SVG is valid UTF-8. Without the ordering the moduledoc states, this
       # would be stored as `text/plain` and served happily.
@@ -105,8 +111,9 @@ defmodule Axonn.Storage.ContentTest do
       refute Content.media_type(document) == {:ok, "text/plain"}
     end
 
+    @tag subject: "Axonn.Storage.Content/refuse-note-merely-mentions-one"
     test "does not refuse a note that merely mentions one" do
-      # A Markdown brief quoting SVG markup is a brief, not an SVG document.
+      # A Markdown note quoting SVG markup is a note, not an SVG document.
       note = "# Logo notes\n\nThe designer sent `<svg>` markup; ask for a PNG.\n"
 
       assert Content.media_type(note) == {:ok, "text/plain"}
@@ -114,21 +121,25 @@ defmodule Axonn.Storage.ContentTest do
   end
 
   describe "text" do
+    @tag subject: "Axonn.Storage.Content/accepted-bytes-valid-utf-8"
     test "is accepted when the bytes are valid UTF-8 without control characters" do
       assert Content.media_type("plain\tascii\r\nlines\n") == {:ok, "text/plain"}
       assert Content.media_type("# Markdown\n\nwith émoji 🎨 and ünïcode\n") == {:ok, "text/plain"}
     end
 
+    @tag subject: "Axonn.Storage.Content/refused-bytes-valid-utf-8"
     test "is refused when the bytes are not valid UTF-8" do
       assert Content.media_type(<<0xFF, 0xFE, 0xFD, 0xFC>>) ==
                {:error, {:unsupported_content, :unrecognised}}
     end
 
+    @tag subject: "Axonn.Storage.Content/refused-nul-byte"
     test "is refused on a NUL byte" do
       assert Content.media_type("looks like text" <> <<0>> <> "then does not") ==
                {:error, {:unsupported_content, :unrecognised}}
     end
 
+    @tag subject: "Axonn.Storage.Content/refused-c0-control-character-other"
     test "is refused on a C0 control character other than tab, newline or return" do
       assert Content.media_type("text\e[31mwith an escape sequence") ==
                {:error, {:unsupported_content, :unrecognised}}
@@ -137,6 +148,7 @@ defmodule Axonn.Storage.ContentTest do
                {:error, {:unsupported_content, :unrecognised}}
     end
 
+    @tag subject: "Axonn.Storage.Content/checked-over-whole-file-sampled"
     test "is checked over the whole file, not a sampled prefix" do
       # ⚠️ A binary opening with a plausible line is how a prefix check stores
       # an executable as text.
@@ -147,6 +159,7 @@ defmodule Axonn.Storage.ContentTest do
   end
 
   describe "the empty file" do
+    @tag subject: "Axonn.Storage.Content/refused-named-outcome"
     test "is refused as its own named outcome" do
       # Distinct from `:unrecognised`: nothing was misidentified, there was
       # nothing to identify. A person told "unrecognised" about a zero-byte
@@ -156,6 +169,7 @@ defmodule Axonn.Storage.ContentTest do
   end
 
   describe "the accepted set" do
+    @tag subject: "Axonn.Storage.Content/exactly-recogniser-return"
     test "is exactly what the recogniser can return" do
       # Keeps `accepted/0` honest: it is rendered in the Studio, and a set that
       # drifted from the recogniser would advertise a kind that gets refused.

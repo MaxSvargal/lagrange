@@ -3,7 +3,7 @@ defmodule Axonn.Metering.ConsumptionRecordTest do
   The authoritative consumption record behaves as `FR-025` and `FR-028`
   specify (015 T010–T017).
 
-  Two claims carry the design and are therefore asserted against a real
+  Two claims carry the guarantee and are therefore asserted against a real
   database rather than reasoned about:
 
   1. **Idempotence is arbitrated by the unique index**, so a re-reported unit
@@ -15,7 +15,7 @@ defmodule Axonn.Metering.ConsumptionRecordTest do
   # guards: unstated -- a re-reported unit collapses to one row, and unmeterable is not zero
 
   alias Axonn.Metering
-  alias Axonn.TestSupport.Generators
+  alias Axonn.Platform.TestSupport.Generators
 
   defp admin, do: Generators.Accounts.platform_admin()
 
@@ -37,6 +37,7 @@ defmodule Axonn.Metering.ConsumptionRecordTest do
   end
 
   describe "idempotence (FR-025)" do
+    @tag subject: "Axonn.Metering/same-source-source-event-id"
     test "the same (source, source_event_id) collapses onto one row" do
       a = attrs(%{source: "billing", source_event_id: "unit-1"})
 
@@ -55,6 +56,7 @@ defmodule Axonn.Metering.ConsumptionRecordTest do
              "the duplicate overwrote the original quantity; upsert_fields [] must preserve content"
     end
 
+    @tag subject: "Axonn.Metering/caller-tell-duplicate-first-write"
     test "a caller can tell a duplicate from a first write" do
       # ⚠️ The key is `:upsert_action`, NOT `:upsert_skipped`. On PG 17
       # AshPostgres upserts via MERGE, which reports per row whether it
@@ -76,6 +78,7 @@ defmodule Axonn.Metering.ConsumptionRecordTest do
                "re-check which key callers should read before relying on either"
     end
 
+    @tag subject: "Axonn.Metering/different-source-event-id-distinct"
     test "a different source_event_id is a distinct unit" do
       # The other direction, so idempotence cannot be satisfied by collapsing
       # everything onto one row.
@@ -87,6 +90,7 @@ defmodule Axonn.Metering.ConsumptionRecordTest do
   end
 
   describe "unmeterable is not zero (FR-028)" do
+    @tag subject: "Axonn.Metering/unmeterable-unit-must-carry-quantity"
     test "an unmeterable unit must not carry a quantity" do
       assert {:error, _} =
                Metering.record_consumption(
@@ -95,6 +99,7 @@ defmodule Axonn.Metering.ConsumptionRecordTest do
                )
     end
 
+    @tag subject: "Axonn.Metering/unmeterable-unit-without-quantity-accepted"
     test "an unmeterable unit without a quantity is accepted" do
       assert {:ok, record} =
                Metering.record_consumption(
@@ -105,6 +110,7 @@ defmodule Axonn.Metering.ConsumptionRecordTest do
       assert is_nil(record.quantity)
     end
 
+    @tag subject: "Axonn.Metering/measured-unit-must-carry-quantity"
     test "a measured unit must carry a quantity" do
       assert {:error, _} =
                Metering.record_consumption(
@@ -113,6 +119,7 @@ defmodule Axonn.Metering.ConsumptionRecordTest do
                )
     end
 
+    @tag subject: "Axonn.Metering/measured-zero-accepted-stays-distinguishable"
     test "a measured ZERO is accepted and stays distinguishable" do
       # The whole point of FR-028. If this were rejected, callers would report
       # zero consumption as unmeterable and the two would merge.
@@ -130,6 +137,7 @@ defmodule Axonn.Metering.ConsumptionRecordTest do
     # retained rows carry it and `:record` is an upsert. A `MeteringWriter` job
     # retried with it must still be writable, or the unit is lost,
     # and an invoice must stay reconstructable from history.
+    @tag subject: "Axonn.Metering/platform-observed-still-accepted-rows"
     test "🔒 :platform_observed is still accepted, for rows written before D106" do
       assert {:ok, record} =
                Metering.record_consumption(
@@ -141,6 +149,7 @@ defmodule Axonn.Metering.ConsumptionRecordTest do
     end
 
     # Same argument, the other retained member. See `ConsumptionRecord`.
+    @tag subject: "Axonn.Metering/backend-kind-direct-api-still"
     test "🔒 backend_kind :direct_api is still accepted, for rows written before D106" do
       assert {:ok, record} =
                Metering.record_consumption(
@@ -153,15 +162,18 @@ defmodule Axonn.Metering.ConsumptionRecordTest do
   end
 
   describe "closed sets and defaults" do
+    @tag subject: "Axonn.Metering/unit-outside-closed-set-rejected"
     test "a unit outside the closed set is rejected" do
       assert {:error, _} = Metering.record_consumption(attrs(%{unit: :bananas}), actor: admin())
     end
 
+    @tag subject: "Axonn.Metering/occurred-defaults-caller-supply-one"
     test "occurred_at defaults when the caller does not supply one" do
       {:ok, record} = Metering.record_consumption(attrs(%{}), actor: admin())
       refute is_nil(record.occurred_at)
     end
 
+    @tag subject: "Axonn.Metering/caller-supplied-occurred-wins-over"
     test "a caller-supplied occurred_at wins over the default" do
       # The caller knows when consumption happened; this changeset only knows
       # when it was written down.

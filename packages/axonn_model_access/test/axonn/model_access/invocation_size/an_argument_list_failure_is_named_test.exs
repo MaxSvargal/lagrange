@@ -16,6 +16,7 @@ defmodule Axonn.ModelAccess.InvocationSize.AnArgumentListFailureIsNamedTest do
   """
   use ExUnit.Case, async: true
 
+  @tag subject: "Axonn.ModelAccess.Cli.Events/exit-7-nothing-written-oversized"
   test "exit 7 with nothing written is an oversized invocation, not a silent harness" do
     # MEASURED 2026-09-03, Studio session 01a0676d-6c8f-75fb-8b66-1e3272e5ec62:
     # the `:designer` variant carried `exit_status: 7` and was reported as
@@ -33,6 +34,7 @@ defmodule Axonn.ModelAccess.InvocationSize.AnArgumentListFailureIsNamedTest do
     assert {:invocation_too_large, _detail} = Axonn.ModelAccess.Cli.Events.harness_failure(7, nil)
   end
 
+  @tag subject: "Axonn.ModelAccess.Cli.Events/child-exited-7-after-writing"
   test "a child that exited 7 AFTER writing bytes is NOT this failure" do
     # ⚠️ The assertion that fails if the clause is written on the status alone.
     # 7 is an ordinary exit code a child is free to choose, and a child that

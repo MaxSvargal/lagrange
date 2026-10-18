@@ -12,7 +12,7 @@ defmodule Axonn.Accounts.DeclaredPreferencesTest do
   alias Axonn.Accounts
   alias Axonn.Accounts.Notification
   alias Axonn.Product.Declaration
-  alias Axonn.TestSupport.Generators
+  alias Axonn.Platform.TestSupport.Generators
 
   setup do
     tenant = Generators.Tenancy.active_tenant()
@@ -88,6 +88,7 @@ defmodule Axonn.Accounts.DeclaredPreferencesTest do
     end
   end
 
+  @tag subject: "Axonn.Accounts/guidance-kinds-undeclared-writes-refused"
   property "guidance kinds: undeclared writes are refused, orphaned rows still read" do
     check all(
             declared <- subset(Declaration.kinds()),
@@ -124,6 +125,7 @@ defmodule Axonn.Accounts.DeclaredPreferencesTest do
     end
   end
 
+  @tag subject: "Axonn.Accounts/notification-path-skips-orphaned-subject"
   test "the notification path skips an orphaned subject and logs it once", ctx do
     subject = String.to_atom("orphaned_subject_#{System.unique_integer([:positive])}")
 

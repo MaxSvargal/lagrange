@@ -16,7 +16,7 @@ defmodule Axonn.Mailer.UnisenderGoTest do
 
   ⚠️ `async: false`: binding a `Swoosh.ApiClient` is global state.
   """
-  # keep:needs-lib-seam -- swaps swoosh.:api_client
+  # Sync: swaps the node-wide Swoosh :api_client.
   use ExUnit.Case, async: false
   use ExUnitProperties
 
@@ -112,6 +112,7 @@ defmodule Axonn.Mailer.UnisenderGoTest do
     end
   end
 
+  @tag subject: "Axonn.Mailer.UnisenderGo/status-body-maps-exactly-one"
   property "🔒 every status and body maps to exactly one of four answers, and none raises" do
     check all(response <- answer(), max_runs: 200) do
       :persistent_term.put({Client, :response}, response)
@@ -140,6 +141,7 @@ defmodule Axonn.Mailer.UnisenderGoTest do
     end
   end
 
+  @tag subject: "Axonn.Mailer.UnisenderGo/unconfigured-node-refuses-response-having"
   property "🔒 an unconfigured node refuses at every response, having dialled nothing" do
     Application.delete_env(:axonn, Credential)
 

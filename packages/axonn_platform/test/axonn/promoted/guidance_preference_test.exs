@@ -11,9 +11,9 @@ defmodule Axonn.Promoted.GuideThePersonAtEachDecision.GuidancePreferenceTest do
   use ExUnitProperties
 
   alias Axonn.Accounts
-  alias Axonn.TestSupport.Generators
+  alias Axonn.Platform.TestSupport.Generators
 
-  @kinds [:brief, :design_selection, :page_collection, :build]
+  @kinds [:outline, :review, :draft, :sign_off]
 
   setup do
     tenant = Generators.Tenancy.active_tenant()
@@ -34,23 +34,23 @@ defmodule Axonn.Promoted.GuideThePersonAtEachDecision.GuidancePreferenceTest do
   describe "nobody reads or writes another person's preference" do
     @tag subject: "Axonn.Accounts/other-person-reads-none-of"
     test "the other person reads none of them and cannot set them", ctx do
-      assert {:ok, _record} = set(ctx.holder, :design_selection, true, ctx.holder)
+      assert {:ok, _record} = set(ctx.holder, :review, true, ctx.holder)
 
       assert records(ctx.onlooker) == []
       assert Accounts.muted_guidance(ctx.onlooker) == MapSet.new()
 
       assert {:error, %Ash.Error.Forbidden{}} =
-               set(ctx.holder, :design_selection, false, ctx.onlooker)
+               set(ctx.holder, :review, false, ctx.onlooker)
 
-      assert {:error, %Ash.Error.Forbidden{}} = set(ctx.holder, :brief, true, ctx.onlooker)
+      assert {:error, %Ash.Error.Forbidden{}} = set(ctx.holder, :outline, true, ctx.onlooker)
 
-      assert Accounts.muted_guidance(ctx.holder) == MapSet.new([:design_selection])
+      assert Accounts.muted_guidance(ctx.holder) == MapSet.new([:review])
     end
 
     @tag subject: "Axonn.Accounts/write-with-no-actor-is"
     test "a write with no actor is refused", ctx do
       assert {:error, %Ash.Error.Forbidden{}} =
-               Accounts.set_guidance(%{user_id: ctx.holder.id, kind: :brief, muted: true})
+               Accounts.set_guidance(%{user_id: ctx.holder.id, kind: :outline, muted: true})
     end
   end
 
@@ -63,11 +63,11 @@ defmodule Axonn.Promoted.GuideThePersonAtEachDecision.GuidancePreferenceTest do
 
     @tag subject: "Axonn.Accounts/switching-one-kind-off-twice"
     test "switching one kind off twice leaves one record, off", ctx do
-      assert {:ok, first} = set(ctx.holder, :build, true, ctx.holder)
-      assert {:ok, second} = set(ctx.holder, :build, true, ctx.holder)
+      assert {:ok, first} = set(ctx.holder, :sign_off, true, ctx.holder)
+      assert {:ok, second} = set(ctx.holder, :sign_off, true, ctx.holder)
 
       assert first.id == second.id
-      assert [%{kind: :build, muted: true}] = records(ctx.holder)
+      assert [%{kind: :sign_off, muted: true}] = records(ctx.holder)
     end
 
     @tag subject: "Axonn.Accounts/kind-outside-four-is-refused"

@@ -1,7 +1,8 @@
 defmodule Axonn.Metering.CrossTenantTest do
   @moduledoc """
   Scenario 15 — tenant A cannot reach tenant B's metering state, across
-  **every** public-schema resource in this domain.
+  **every** public-schema resource in this domain. The rows share one public
+  table, so the policy is the whole of the isolation (`FR-029`).
 
   Organised **by attack, across resources**: the question is "is there a
   resource where the policy does not hold", so a metering resource added
@@ -27,7 +28,7 @@ defmodule Axonn.Metering.CrossTenantTest do
 
   alias Axonn.Metering
   alias Axonn.Metering.{AccountingGap, ConsumptionRecord}
-  alias Axonn.TestSupport.Generators
+  alias Axonn.Platform.TestSupport.Generators
 
   setup do
     admin = Generators.Accounts.platform_admin()
@@ -41,6 +42,7 @@ defmodule Axonn.Metering.CrossTenantTest do
   end
 
   describe "🔒 attack: list another tenant's rows (metering/FR-001)" do
+    @tag subject: "Axonn.Metering/resource-leaks-row-across-boundary"
     test "no resource leaks a row across the boundary", ctx do
       # Table-shaped on purpose: a resource added to this domain without
       # policies is a missing entry here rather than an absent test file.
@@ -63,6 +65,7 @@ defmodule Axonn.Metering.CrossTenantTest do
   end
 
   describe "🔒 attack: fetch another tenant's row by id (metering/FR-001)" do
+    @tag subject: "Axonn.Metering/resource-returns-row-non-owner"
     test "no resource returns a row to a non-owner asked for by primary key", ctx do
       for {label, resource, mine, theirs} <- [
             {"consumption", ConsumptionRecord, ctx.a.record, ctx.b.record},
@@ -82,6 +85,7 @@ defmodule Axonn.Metering.CrossTenantTest do
   end
 
   describe "🔒 attack: read with no tenant context at all (metering/FR-001)" do
+    @tag subject: "Axonn.Metering/unscoped-non-admin-read-returns"
     test "an unscoped non-admin read returns nothing rather than everything", ctx do
       # MEASURED: {:ok, []}. The value of asserting it is forward-looking --
       # see the moduledoc. A policy amended to treat a missing context as
@@ -109,6 +113,7 @@ defmodule Axonn.Metering.CrossTenantTest do
   end
 
   describe "🔒 attack: write as a tenant (metering/FR-001)" do
+    @tag subject: "Axonn.Metering/tenant-record-accounting-gap"
     test "a tenant cannot record an accounting gap", ctx do
       # The gap in coverage T019 leaves. A tenant that could write
       # here could manufacture evidence that its own consumption was
@@ -121,14 +126,16 @@ defmodule Axonn.Metering.CrossTenantTest do
                )
     end
 
-    test "a tenant cannot record consumption against another tenant", ctx do
-      assert {:error, %Ash.Error.Forbidden{}} =
-               Metering.record_consumption(
-                 consumption_attrs(ctx.tenant_b),
-                 scope_for(ctx.tenant_a)
-               )
+    @tag subject: "Axonn.Metering/tenant-records-no-consumption"
+    test "a tenant cannot record consumption, for itself or another tenant", ctx do
+      for target <- [ctx.tenant_a, ctx.tenant_b] do
+        assert {:error, %Ash.Error.Forbidden{}} =
+                 Metering.record_consumption(consumption_attrs(target), scope_for(ctx.tenant_a)),
+               "tenant A recorded consumption for #{target}"
+      end
     end
 
+    @tag subject: "Axonn.Metering/platform-admin-path-still-writes"
     test "the platform admin path still writes to both", ctx do
       # Without this, every refusal above would pass against a domain nobody
       # can write to at all -- including the metering handler itself.

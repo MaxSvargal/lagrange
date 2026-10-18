@@ -10,11 +10,12 @@ defmodule Axonn.Tenancy.WorkerScopingTest do
   use Axonn.Platform.DataCase, async: true
   use Oban.Testing, repo: Axonn.Platform.TestRepo
 
-  alias Axonn.TestSupport.Generators
-  alias Axonn.TestSupport.NoteWriter
-  alias Axonn.TestSupport.Notes
+  alias Axonn.Platform.TestSupport.Generators
+  alias Axonn.Platform.TestSupport.NoteWriter
+  alias Axonn.Platform.TestSupport.Notes
 
   describe "volume contamination (SC-008)" do
+    @tag subject: "Axonn.Tenancy/100-interleaved-jobs-across-two"
     test "100 interleaved jobs across two tenants contaminate neither" do
       {tenant_a, scope_a} = Generators.Tenancy.tenant_with_scope()
       {tenant_b, scope_b} = Generators.Tenancy.tenant_with_scope()
@@ -49,6 +50,7 @@ defmodule Axonn.Tenancy.WorkerScopingTest do
   end
 
   describe "retries rebuild scope (FR-021)" do
+    @tag subject: "Axonn.Tenancy/attempt-resolves-tenant-args-failed"
     test "each attempt resolves the tenant from args, not from the failed attempt" do
       {tenant, scope} = Generators.Tenancy.tenant_with_scope()
       reply_to = self() |> :erlang.pid_to_list() |> List.to_string()
@@ -56,11 +58,11 @@ defmodule Axonn.Tenancy.WorkerScopingTest do
       args = %{"tenant_id" => tenant.id, "body" => "retried", "reply_to" => reply_to}
 
       assert {:error, :deliberate_failure} =
-               perform_job(Axonn.TestSupport.FlakyNoteWriter, args, attempt: 1)
+               perform_job(Axonn.Platform.TestSupport.FlakyNoteWriter, args, attempt: 1)
 
       assert_receive {:attempt, 1, first_tenant}
 
-      assert :ok = perform_job(Axonn.TestSupport.FlakyNoteWriter, args, attempt: 2)
+      assert :ok = perform_job(Axonn.Platform.TestSupport.FlakyNoteWriter, args, attempt: 2)
       assert_receive {:attempt, 2, second_tenant}
 
       # Both attempts independently resolved the same tenant from args.
@@ -73,6 +75,7 @@ defmodule Axonn.Tenancy.WorkerScopingTest do
   end
 
   describe "malformed args fail without executing (FR-022)" do
+    @tag subject: "Axonn.Tenancy/job-tenant-reference-cancelled-writes"
     test "a job with no tenant reference is cancelled and writes nothing" do
       {_tenant, scope} = Generators.Tenancy.tenant_with_scope()
 
@@ -82,6 +85,7 @@ defmodule Axonn.Tenancy.WorkerScopingTest do
       assert {:ok, []} = Notes.list_notes(scope: scope)
     end
 
+    @tag subject: "Axonn.Tenancy/job-naming-non-existent-tenant"
     test "a job naming a non-existent tenant is cancelled and writes nothing" do
       {_tenant, scope} = Generators.Tenancy.tenant_with_scope()
 
@@ -94,6 +98,7 @@ defmodule Axonn.Tenancy.WorkerScopingTest do
       assert {:ok, []} = Notes.list_notes(scope: scope)
     end
 
+    @tag subject: "Axonn.Tenancy/default-tenant-substituted-reference-missing"
     test "no default tenant is substituted when the reference is missing" do
       {tenant_a, scope_a} = Generators.Tenancy.tenant_with_scope()
       {_tenant_b, scope_b} = Generators.Tenancy.tenant_with_scope()

@@ -72,6 +72,7 @@ defmodule Axonn.Storage.OneGitCallSiteTest do
         do: {Path.relative_to(path, @root), pattern}
   end
 
+  @tag subject: "Axonn.Storage.Repository/search-find-call-site-finds"
   test "the search can find a call site, and finds the one that is supposed to be there" do
     found = call_sites() |> Enum.map(fn {path, _pattern} -> path end)
 
@@ -85,6 +86,7 @@ defmodule Axonn.Storage.OneGitCallSiteTest do
            """
   end
 
+  @tag subject: "Axonn.Storage.Repository/module-outside-axonn-storage-repository"
   test "no module outside Axonn.Storage.Repository runs git" do
     strays = for {path, pattern} <- call_sites(), path != @the_one_call_site, do: {path, pattern}
 

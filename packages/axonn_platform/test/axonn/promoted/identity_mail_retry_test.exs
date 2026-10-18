@@ -1,6 +1,3 @@
-# Promoted from openspec/changes/identity-mail-keeps-trying-while-its-link-lives/contract/identity_mail_retry_test.exs.
-# A scenario test stops running the day its change is archived.
-
 defmodule Axonn.Promoted.IdentityMailKeepsTryingWhileItsLinkLives.IdentityMailRetryTest do
   @moduledoc """
   `accounts/FR-032` -- an identity mail the provider could not be reached for

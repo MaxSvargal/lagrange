@@ -17,6 +17,7 @@ defmodule Axonn.Accounts.MembershipRosterActionTest do
   alias Axonn.Accounts.Membership
 
   describe "roster_for_tenant" do
+    @tag subject: "Axonn.Accounts.Membership/exists-read-taking-required-tenant"
     test "exists as a read taking a required tenant_id" do
       action = Ash.Resource.Info.action(Membership, :roster_for_tenant)
 
@@ -27,12 +28,14 @@ defmodule Axonn.Accounts.MembershipRosterActionTest do
   end
 
   describe "for_tenant is untouched" do
+    @tag subject: "Axonn.Accounts.Membership/still-filters-tenant-id-argument"
     test "still filters on the tenant_id argument alone" do
       action = Ash.Resource.Info.action(Membership, :for_tenant)
 
       assert Macro.to_string(action.filter) == "tenant_id == {:_arg, :tenant_id}"
     end
 
+    @tag subject: "Axonn.Accounts.Membership/still-sorts-oldest-grant-first"
     test "still sorts oldest grant first" do
       action = Ash.Resource.Info.action(Membership, :for_tenant)
 
@@ -45,6 +48,7 @@ defmodule Axonn.Accounts.MembershipRosterActionTest do
       assert opts[:options][:sort] == [granted_at: :asc]
     end
 
+    @tag subject: "Axonn.Accounts.Membership/still-takes-exactly-one-argument"
     test "still takes exactly one argument" do
       action = Ash.Resource.Info.action(Membership, :for_tenant)
 

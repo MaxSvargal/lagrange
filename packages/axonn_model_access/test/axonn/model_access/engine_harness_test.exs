@@ -18,6 +18,7 @@ defmodule Axonn.ModelAccess.EngineHarnessTest do
   alias Axonn.ModelAccess.Cli.Events
   alias Axonn.ModelAccess.EngineHarness
 
+  @tag subject: "Axonn.ModelAccess.Cli.Events/translated-events-fold-same-transcript"
   property "translated events fold to the same transcript as the original lines" do
     check all(raws <- list_of(harness_event(), max_length: 12)) do
       folded = EngineHarness.fold(Enum.map(raws, &Jason.encode!/1))

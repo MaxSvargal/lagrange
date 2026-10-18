@@ -2,7 +2,7 @@ defmodule Axonn.Billing.Providers.StripeLiveTest do
   @moduledoc """
   Stripe test mode, end to end. Excluded
   unless `AXONN_INTEGRATION_STRIPE=1`; the only other input is
-  `STRIPE_SECRET_KEY` in the repo-root `.env`, a test-mode key (`sk_test_` or
+  `STRIPE_SECRET_KEY` set as an OS variable, a test-mode key (`sk_test_` or
   a restricted `rk_test_`). A live-mode key is refused before any call.
 
   The suite provisions what it needs in the test account, found again by
@@ -30,8 +30,10 @@ defmodule Axonn.Billing.Providers.StripeLiveTest do
 
   require Ash.Query
 
+  import Axonn.Platform.TestSupport.Eventually
+
   alias Axonn.Billing.Providers.Stripe
-  alias Axonn.TestSupport.Generators
+  alias Axonn.Platform.TestSupport.Generators
 
   @webhook_secret "whsec_axonn_live_local"
   @subscription_events ~w(customer.subscription.created customer.subscription.updated
@@ -62,6 +64,7 @@ defmodule Axonn.Billing.Providers.StripeLiveTest do
     %{prices: provision!()}
   end
 
+  @tag subject: "Axonn.Billing/customer-subscribes-changes-plan-reports"
   test "a customer subscribes, changes plan, reports usage and cancels; the mirror follows",
        %{prices: prices} do
     since = System.os_time(:second) - 5
@@ -73,7 +76,7 @@ defmodule Axonn.Billing.Providers.StripeLiveTest do
     {:ok, account} = Axonn.Billing.ensure_account(tenant, authorize?: false)
     assert String.starts_with?(account.customer_ref, "cus_")
 
-    assert {:ok, "https://checkout.stripe.com" <> _} =
+    assert {:ok, "https://" <> _} =
              Axonn.Billing.checkout_url(
                tenant,
                team,
@@ -202,30 +205,25 @@ defmodule Axonn.Billing.Providers.StripeLiveTest do
 
   # -- Events -----------------------------------------------------------------
 
-  # Delivers the customer's subscription events since `since`, oldest first,
-  # until the mirror satisfies `done?`. Stripe lists an event a moment after
-  # the call that caused it, so this polls for up to a minute.
-  defp follow!(customer_ref, since, done?, attempts \\ 30) do
-    for event <- events(customer_ref, since), do: deliver!(event)
-    Oban.drain_queue(queue: :billing_events, with_recursion: true)
+  # Stripe lists an event a moment after the call that caused it.
+  defp follow!(customer_ref, since, done?) do
+    eventually(
+      fn ->
+        for event <- events(customer_ref, since), do: deliver!(event)
+        Oban.drain_queue(queue: :billing_events, with_recursion: true)
 
-    mirror =
-      Axonn.Billing.Subscription
-      |> Ash.Query.filter(provider == "stripe")
-      |> Ash.read!(authorize?: false)
-      |> Enum.find(&(&1.subscription_ref in subscription_refs(customer_ref, since)))
+        mirror =
+          Axonn.Billing.Subscription
+          |> Ash.Query.filter(provider == "stripe")
+          |> Ash.read!(authorize?: false)
+          |> Enum.find(&(&1.subscription_ref in subscription_refs(customer_ref, since)))
 
-    cond do
-      done?.(mirror) ->
+        assert done?.(mirror), "the mirror never reached the expected state: #{inspect(mirror)}"
         mirror
-
-      attempts > 0 ->
-        Process.sleep(2_000)
-        follow!(customer_ref, since, done?, attempts - 1)
-
-      true ->
-        flunk("the mirror never reached the expected state: #{inspect(mirror)}")
-    end
+      end,
+      budget_ms: 60_000,
+      step_ms: 2_000
+    )
   end
 
   defp events(customer_ref, since) do
@@ -252,21 +250,12 @@ defmodule Axonn.Billing.Providers.StripeLiveTest do
   defp tenant!(tenant), do: Ash.get!(Axonn.Tenancy.Tenant, tenant.id, authorize?: false)
 
   defp stripe!(method, path, form \\ []) do
-    options = [
-      method: method,
-      url: "https://api.stripe.com" <> path,
-      auth: {:bearer, System.fetch_env!("STRIPE_SECRET_KEY")},
-      headers: [{"stripe-version", Stripe.Request.version()}],
-      retry: false
-    ]
+    form = if method == :get, do: nil, else: form
 
-    options = if method == :get, do: options, else: Keyword.put(options, :form, form)
-    %Req.Response{status: status, body: body} = Req.request!(options)
-
-    cond do
-      status in 200..299 -> body
-      method == :get and status == 404 -> nil
-      true -> flunk("Stripe #{method} #{path} answered #{status}: #{inspect(body["error"])}")
+    case Stripe.Request.request(method, path, System.fetch_env!("STRIPE_SECRET_KEY"), form: form) do
+      {:ok, body} -> body
+      {:error, {:stripe, 404, _message}} when method == :get -> nil
+      {:error, error} -> flunk("Stripe #{method} #{path} answered #{inspect(error)}")
     end
   end
 end

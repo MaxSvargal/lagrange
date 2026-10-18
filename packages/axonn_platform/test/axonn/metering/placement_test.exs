@@ -44,6 +44,7 @@ defmodule Axonn.Metering.PlacementTest do
   end
 
   describe "no metering resource is tenant-scoped" do
+    @tag subject: "Axonn.Metering/resource-under-axonn-metering-declares"
     test "every resource under Axonn.Metering declares no multitenancy strategy" do
       offenders =
         for resource <- metering_resources(),
@@ -73,6 +74,7 @@ defmodule Axonn.Metering.PlacementTest do
              """
     end
 
+    @tag subject: "Axonn.Metering/guard-looking-something"
     test "the guard is looking at something" do
       # Without this, the test above passes vacuously before any resource
       # exists -- and would keep passing if the discovery filter silently

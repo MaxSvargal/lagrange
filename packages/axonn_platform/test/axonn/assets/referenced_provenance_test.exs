@@ -19,7 +19,7 @@ defmodule Axonn.Assets.ReferencedProvenanceTest do
   use Axonn.Platform.DataCase, async: true
 
   alias Axonn.Assets
-  alias Axonn.TestSupport.Generators
+  alias Axonn.Platform.TestSupport.Generators
 
   @woff "wOFF" <> :binary.copy(<<0>>, 40)
 
@@ -33,6 +33,7 @@ defmodule Axonn.Assets.ReferencedProvenanceTest do
     %{tenant: tenant, other: other, scope: scope, other_scope: other_scope, project: project}
   end
 
+  @tag subject: "Axonn.Assets/reserve-never-writes-referenced-reserve"
   test ":reserve never writes :referenced, and :reserve_referenced always does", ctx do
     owner = %{tenant_id: ctx.tenant.id, project_id: ctx.project.id}
 
@@ -44,6 +45,7 @@ defmodule Axonn.Assets.ReferencedProvenanceTest do
     assert :referenced in Axonn.Assets.Asset.origins()
   end
 
+  @tag subject: "Axonn.Assets/neither-create-action-accepts-origin"
   test "neither create action accepts an origin from its caller", ctx do
     owner = %{tenant_id: ctx.tenant.id, project_id: ctx.project.id, origin: :generated}
 
@@ -51,6 +53,7 @@ defmodule Axonn.Assets.ReferencedProvenanceTest do
              Assets.reserve_referenced_asset("face.woff", "font/woff", owner, scope: ctx.scope)
   end
 
+  @tag subject: "Axonn.Assets/another-tenant-project-refused-reserve"
   test "another tenant's project is refused by :reserve_referenced as by :reserve", ctx do
     # The attacker's own tenant_id, pointing at the victim's project -- the shape
     # `Axonn.Scope.Checks.OwnsParent` exists to refuse.
@@ -65,6 +68,7 @@ defmodule Axonn.Assets.ReferencedProvenanceTest do
              )
   end
 
+  @tag subject: "Axonn.Assets/store-referenced-4-keeps-bytes"
   test "store_referenced/4 keeps the bytes and the media type it was given", ctx do
     {:ok, store} = Agent.start_link(fn -> %{} end)
 

@@ -11,7 +11,7 @@ defmodule Axonn.Accounts.InvitationResendEffectTest do
   alias Axonn.Operators
   alias Axonn.Operators.Totp
   alias Axonn.Resource.Effects.Testing
-  alias Axonn.TestSupport.Generators
+  alias Axonn.Platform.TestSupport.Generators
 
   @reason %{operator_reason: "the invitee lost the mail"}
 
@@ -25,12 +25,14 @@ defmodule Axonn.Accounts.InvitationResendEffectTest do
     %{operator: operator!(), invitation: Accounts.invite!(email, tenant.id, authorize?: false)}
   end
 
+  @tag subject: "Axonn.Accounts/resend-records-replacement-effect"
   test "a resend records the replacement's effect", ctx do
     {:ok, old} = Accounts.resend_invitation(ctx.invitation, actor: ctx.operator, context: @reason)
 
     Testing.assert_effect(:send_invitation, key: old.superseded_by_id)
   end
 
+  @tag subject: "Axonn.Accounts/rolled-back-resend-records-effect"
   test "a rolled-back resend records no effect", ctx do
     {:error, {:undone, replacement_id}} =
       Axonn.Platform.TestRepo.transaction(fn ->

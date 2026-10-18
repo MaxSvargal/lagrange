@@ -8,8 +8,8 @@ defmodule Axonn.Platform.TestSupport.Isolation do
 
   @impl true
   def scope do
-    tenant = Axonn.TestSupport.Generators.Tenancy.active_tenant()
-    actor = Axonn.TestSupport.Generators.Accounts.normal_actor()
+    tenant = Axonn.Platform.TestSupport.Generators.Tenancy.active_tenant()
+    actor = Axonn.Platform.TestSupport.Generators.Accounts.normal_actor()
     {:ok, scope} = Axonn.Scope.for_tenant(tenant, actor: actor)
     scope
   end

@@ -9,17 +9,19 @@ defmodule Axonn.Tenancy.PolicyTest do
 
   alias Axonn.Tenancy
   alias Axonn.Tenancy.Tenant
-  alias Axonn.TestSupport.Generators
+  alias Axonn.Platform.TestSupport.Generators
 
   setup do
     %{admin: Generators.Accounts.platform_admin(), user: Generators.Accounts.normal_actor()}
   end
 
   describe "lifecycle actions are admin-only (FR-006)" do
+    @tag subject: "Axonn.Tenancy/non-admin-provision"
     test "a non-admin cannot provision", %{user: user} do
       refute Ash.can?({Tenant, :provision, %{name: "nope"}}, user)
     end
 
+    @tag subject: "Axonn.Tenancy/non-admin-activate-suspend-resume"
     test "a non-admin cannot activate, suspend, resume, or offboard", %{user: user} do
       tenant = Generators.Tenancy.active_tenant()
 
@@ -30,6 +32,7 @@ defmodule Axonn.Tenancy.PolicyTest do
       refute Ash.can?({tenant, :finalize_offboarding}, user)
     end
 
+    @tag subject: "Axonn.Tenancy/non-admin-invoking-lifecycle-action"
     test "a non-admin invoking a lifecycle action is forbidden at runtime", %{user: user} do
       tenant = Generators.Tenancy.active_tenant()
 
@@ -37,6 +40,7 @@ defmodule Axonn.Tenancy.PolicyTest do
                Tenancy.suspend_tenant(tenant, "unauthorized", actor: user)
     end
 
+    @tag subject: "Axonn.Tenancy/admin-drive-whole-lifecycle"
     test "an admin can drive the whole lifecycle", %{admin: admin} do
       assert Ash.can?({Tenant, :provision, %{name: "ok"}}, admin)
 
@@ -45,6 +49,7 @@ defmodule Axonn.Tenancy.PolicyTest do
       assert Ash.can?({tenant, :offboard}, admin)
     end
 
+    @tag subject: "Axonn.Tenancy/actor-identity-forbidden"
     test "an actor with no identity at all is forbidden" do
       tenant = Generators.Tenancy.active_tenant()
 
@@ -54,6 +59,7 @@ defmodule Axonn.Tenancy.PolicyTest do
   end
 
   describe "cross-tenant reads (FR-006)" do
+    @tag subject: "Axonn.Tenancy/tenant-scope-reads-row"
     test "a tenant scope reads only its own row" do
       {tenant_a, scope_a} = Generators.Tenancy.tenant_with_scope()
       {tenant_b, _scope_b} = Generators.Tenancy.tenant_with_scope()
@@ -69,6 +75,7 @@ defmodule Axonn.Tenancy.PolicyTest do
       refute tenant_b.id in ids
     end
 
+    @tag subject: "Axonn.Tenancy/admin-path-read-across-tenants"
     test "the admin path can read across tenants", %{admin: admin} do
       {a, _} = Generators.Tenancy.tenant_with_scope()
       {b, _} = Generators.Tenancy.tenant_with_scope()

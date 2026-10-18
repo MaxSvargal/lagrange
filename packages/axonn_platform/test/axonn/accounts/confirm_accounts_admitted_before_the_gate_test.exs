@@ -20,7 +20,7 @@ defmodule Axonn.Accounts.ConfirmAccountsAdmittedBeforeTheGateTest do
   use Axonn.Platform.DataCase, async: true
 
   alias Axonn.Platform.TestRepo, as: Repo
-  alias Axonn.TestSupport.Generators
+  alias Axonn.Platform.TestSupport.Generators
 
   @version 20_260_916_153_000
   @migration Axonn.Repo.Migrations.ConfirmAccountsAdmittedBeforeTheGate
@@ -34,6 +34,7 @@ defmodule Axonn.Accounts.ConfirmAccountsAdmittedBeforeTheGateTest do
 
   @earlier ~N[2026-01-01 00:00:00.000000]
 
+  @tag subject: "Axonn.Accounts.Membership/confirms-account-held-session-acted"
   test "confirms an account that held a session or acted, and no other" do
     {with_session, _} = Generators.Accounts.user()
 

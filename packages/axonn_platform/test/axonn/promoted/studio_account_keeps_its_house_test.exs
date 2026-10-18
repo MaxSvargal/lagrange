@@ -1,6 +1,3 @@
-# Promoted from openspec/changes/operator-lifecycle-commands-take-effect/contract/studio_account_keeps_its_house_test.exs.
-# A scenario test stops running the day its change is archived.
-
 defmodule Axonn.Promoted.OperatorLifecycleCommandsTakeEffect.StudioAccountKeepsItsHouseTest do
   @moduledoc """
   `operators/FR-016/S1` -- a handoff for an operator whose studio account was

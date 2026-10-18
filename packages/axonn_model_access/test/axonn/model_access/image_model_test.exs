@@ -34,6 +34,7 @@ defmodule Axonn.ModelAccess.ImageModelTest do
     )
   end
 
+  @tag subject: "Axonn.ModelAccess/republish-next-version-previous-stays"
   test "a republish is the next version, and the previous stays in history" do
     op = operator(true)
     first = ModelAccess.publish_image_model!(attrs([]), actor: op)
@@ -52,13 +53,15 @@ defmodule Axonn.ModelAccess.ImageModelTest do
              |> Enum.map(& &1.version)
   end
 
-  test "only an operator who configures agents publishes" do
+  @tag subject: "Axonn.ModelAccess/operator-configures-agents-adds-image"
+  test "only an operator who configures agents adds an image model" do
     assert {:error, %Ash.Error.Forbidden{}} =
              ModelAccess.publish_image_model(attrs([]), actor: operator(false))
 
     assert {:error, %Ash.Error.Forbidden{}} = ModelAccess.publish_image_model(attrs([]))
   end
 
+  @tag subject: "Axonn.ModelAccess/size-outside-set-zero-markup"
   test "a size outside the set and a zero markup are refused" do
     op = operator(true)
 

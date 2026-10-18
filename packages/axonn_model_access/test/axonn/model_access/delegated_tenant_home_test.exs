@@ -48,6 +48,7 @@ defmodule Axonn.ModelAccess.DelegatedTenantHomeTest do
   alias Axonn.ModelAccess.Cli.Args
 
   describe "the per-tenant home" do
+    @tag subject: "Axonn.ModelAccess.Cli.Launch/lives-inside-path-child-confined"
     test "lives inside the path the child is confined to", ctx do
       storage = storage_path(ctx)
       home = Launch.agent_home(storage)
@@ -59,6 +60,7 @@ defmodule Axonn.ModelAccess.DelegatedTenantHomeTest do
       """
     end
 
+    @tag subject: "Axonn.ModelAccess.Cli.Launch/names-nothing-under-operator-home"
     test "🔒 names nothing under the operator's home", ctx do
       opts = Launch.port_options("/bin/echo", ["hi"], with_storage([], ctx))
 
@@ -76,6 +78,7 @@ defmodule Axonn.ModelAccess.DelegatedTenantHomeTest do
       refute rendered =~ Path.join(operator_home, "Library/Keychains")
     end
 
+    @tag subject: "Axonn.ModelAccess.Cli.Launch/created-building-launch"
     test "is created by building a launch", ctx do
       storage = storage_path(ctx)
       refute File.dir?(Launch.agent_home(storage))
@@ -85,6 +88,7 @@ defmodule Axonn.ModelAccess.DelegatedTenantHomeTest do
       assert File.dir?(Path.join(Launch.agent_home(storage), ".claude"))
     end
 
+    @tag subject: "Axonn.ModelAccess.Cli.Launch/emptied-before-launch-run-configures"
     test "🔒 is emptied before each launch, so no run configures the next", ctx do
       storage = storage_path(ctx)
       Launch.port_options("/bin/echo", ["hi"], with_storage([], ctx))
@@ -97,12 +101,13 @@ defmodule Axonn.ModelAccess.DelegatedTenantHomeTest do
       Launch.port_options("/bin/echo", ["hi"], with_storage([], ctx))
 
       refute File.exists?(hook), """
-      A design run wrote a hook and the next launch for the same tenant would
+      A run wrote a hook and the next launch for the same tenant would
       execute it. `FR-023b` is about the *later* invocation, so a per-tenant
       home alone does not satisfy it -- the reset does.
       """
     end
 
+    @tag subject: "Axonn.ModelAccess.Cli.Launch/carries-empty-memory-md-child"
     test "🔒 carries an empty MEMORY.md, so the child's first turn is not a failed read", ctx do
       storage = storage_path(ctx)
       Launch.port_options("/bin/echo", ["hi"], with_storage([], ctx))
@@ -126,13 +131,14 @@ defmodule Axonn.ModelAccess.DelegatedTenantHomeTest do
 
       assert File.read!(memory) == "", """
       The CLI reads this path on its first turn and the reset above guarantees
-      it is absent, so every design run opened with a failed read of a file
+      it is absent, so every run opened with a failed read of a file
       this platform had just deleted -- MEASURED 2026-09-04, once per run.
       Seeding it EMPTY answers the read without carrying anything across a
       launch, which is what `FR-023b` forbids.
       """
     end
 
+    @tag subject: "Axonn.ModelAccess.Cli.Launch/memory-child-wrote-survive-next"
     test "🔒 and a memory a child wrote does not survive the next launch", ctx do
       storage = storage_path(ctx)
       Launch.port_options("/bin/echo", ["hi"], with_storage([], ctx))
@@ -162,6 +168,7 @@ defmodule Axonn.ModelAccess.DelegatedTenantHomeTest do
              "the seed is a constant this platform writes, not a file a run can leave behind"
     end
 
+    @tag subject: "Axonn.ModelAccess.Cli.Launch/seed-follows-workspace-child-launched"
     test "\u{1F512} and the seed follows the workspace the child is launched in", ctx do
       storage = storage_path(ctx)
       workspace = Path.join(storage, "workspace")
@@ -192,6 +199,7 @@ defmodule Axonn.ModelAccess.DelegatedTenantHomeTest do
       """
     end
 
+    @tag subject: "Axonn.ModelAccess.Cli.Launch/carries-session-transcript-continuation-something"
     test "\u{1F512} carries a session transcript, so a continuation has something to resume",
          ctx do
       storage = storage_path(ctx)
@@ -214,6 +222,7 @@ defmodule Axonn.ModelAccess.DelegatedTenantHomeTest do
       """
     end
 
+    @tag subject: "Axonn.ModelAccess.Cli.Launch/nothing-beside-under-projects-survives"
     test "\u{1F512} and nothing beside it under `projects/` survives", ctx do
       storage = storage_path(ctx)
       Launch.port_options("/bin/echo", ["hi"], with_storage([], ctx))
@@ -240,6 +249,7 @@ defmodule Axonn.ModelAccess.DelegatedTenantHomeTest do
              "the stash is a step in the reset, not a second home left lying in tenant storage"
     end
 
+    @tag subject: "Axonn.ModelAccess.Cli.Launch/stash-crashed-launch-left-behind"
     test "\u{1F512} and a stash a crashed launch left behind is not carried in", ctx do
       storage = storage_path(ctx)
       Launch.port_options("/bin/echo", ["hi"], with_storage([], ctx))
@@ -288,6 +298,7 @@ defmodule Axonn.ModelAccess.DelegatedTenantHomeTest do
     # path exits **1** with zero bytes of stream JSON and
     # `error: An unknown error occurred (Unexpected)` on stderr. Nothing passed
     # `:cd`, so every confined launch inherited the BEAM's own directory.
+    @tag subject: "Axonn.ModelAccess.Cli.Launch/defaults-inside-permit-path"
     test "defaults inside the permit path", ctx do
       opts = Launch.port_options("/bin/echo", ["hi"], with_storage([], ctx))
       {:cd, cd} = List.keyfind(opts, :cd, 0)
@@ -296,6 +307,7 @@ defmodule Axonn.ModelAccess.DelegatedTenantHomeTest do
       assert to_string(cd) == storage or String.starts_with?(to_string(cd), storage <> "/")
     end
 
+    @tag subject: "Axonn.ModelAccess.Cli.Launch/explicit-cd-left-alone"
     test "an explicit :cd is left alone", ctx do
       storage = storage_path(ctx)
       nested = Path.join(storage, "work")
@@ -308,7 +320,8 @@ defmodule Axonn.ModelAccess.DelegatedTenantHomeTest do
     end
   end
 
-  describe "the environment is built from empty (`FR-013`)" do
+  describe "the env is built from empty (`FR-013`)" do
+    @tag subject: "Axonn.ModelAccess.Cli.Launch/variable-vm-holds-either-stated"
     test "every variable this VM holds is either stated or unset", ctx do
       env = Env.invocation_env([], home: Launch.agent_home(storage_path(ctx)))
 
@@ -319,9 +332,9 @@ defmodule Axonn.ModelAccess.DelegatedTenantHomeTest do
 
       for name <- Map.keys(System.get_env()) do
         assert Map.has_key?(effective, name), """
-        `#{name}` is present in this VM's environment and the child's `:env`
+        `#{name}` is present in this VM's env and the child's `:env`
         says nothing about it, so the child inherits it. `FR-013` asks for an
-        environment built from empty, not one with three known-bad names
+        env built from empty, not one with three known-bad names
         removed.
         """
       end
@@ -339,6 +352,7 @@ defmodule Axonn.ModelAccess.DelegatedTenantHomeTest do
     # one present. Only removing BOTH homes failed -- 3/3 exit 0 in 2.3s with
     # zero bytes, `FR-023a`'s shape. So this asserts the shape the launch path
     # commits to, and does not claim each variable is individually load-bearing.
+    @tag subject: "Axonn.ModelAccess.Cli.Launch/pinned-names-carry-tenant-locations"
     test "the pinned names carry the tenant's own locations", ctx do
       home = Launch.agent_home(storage_path(ctx))
       pinned = Map.new(Env.pinned_env(home: home))
@@ -346,7 +360,7 @@ defmodule Axonn.ModelAccess.DelegatedTenantHomeTest do
       assert pinned["HOME"] == home
       assert pinned["CLAUDE_CONFIG_DIR"] == Path.join(home, ".claude")
 
-      # Containment rather than launch requirement: with the environment built
+      # Containment rather than launch requirement: with the env built
       # from empty an unset TMPDIR sends the CLI to the shared `/tmp`.
       assert String.starts_with?(pinned["TMPDIR"], home <> "/")
       assert pinned["PATH"] =~ "/usr/bin"
@@ -354,6 +368,7 @@ defmodule Axonn.ModelAccess.DelegatedTenantHomeTest do
 
     # ⚠️ `model-access/FR-016/S1`, and it is a DIFFERENT name from `TMPDIR`
     # rather than a duplicate of it.
+    @tag subject: "Axonn.ModelAccess.Cli.Launch/child-scratch-base-named-points"
     test "the child's own scratch base is named, and points inside the home", ctx do
       home = Launch.agent_home(storage_path(ctx))
       pinned = Map.new(Env.pinned_env(home: home))
@@ -368,6 +383,7 @@ defmodule Axonn.ModelAccess.DelegatedTenantHomeTest do
              "one directory to create, confine and discard -- not two"
     end
 
+    @tag subject: "Axonn.ModelAccess.Cli.Launch/caller-move-child-scratch-back"
     test "🔒 a caller cannot move the child's scratch back outside the boundary", ctx do
       # Being in `pinned_env/1` is not by itself enough: `invocation_env/2`
       # appends the supplied list AFTER the pinned one and a port takes the last
@@ -388,6 +404,7 @@ defmodule Axonn.ModelAccess.DelegatedTenantHomeTest do
 
     # `model-access/FR-016/S1`, second half: a name that points at a directory
     # nothing created is a launch that hands the child a path it cannot use.
+    @tag subject: "Axonn.ModelAccess.Cli.Launch/directory-both-names-point-exists"
     test "and the directory both names point at exists after preparation", ctx do
       home = Launch.prepare_agent_home!(storage_path(ctx))
       pinned = Map.new(Env.pinned_env(home: home))
@@ -398,8 +415,9 @@ defmodule Axonn.ModelAccess.DelegatedTenantHomeTest do
       """
     end
 
+    @tag subject: "Axonn.ModelAccess.Cli.Launch/caller-widen-platform-delegation-bounds"
     test "🔒 a caller cannot widen the platform's delegation bounds", ctx do
-      # The child's environment carries the PLATFORM's
+      # The child's env carries the PLATFORM's
       # limits on how deeply and how widely it may delegate. A caller passing
       # its own values is not an override; the bounds are the platform's answer
       # to how much delegation a run is allowed to be.
@@ -420,6 +438,7 @@ defmodule Axonn.ModelAccess.DelegatedTenantHomeTest do
       end
     end
 
+    @tag subject: "Axonn.ModelAccess.Cli.Launch/credentials-still-win-over-blanket"
     test "🔒 credentials still win over the blanket clear", ctx do
       env =
         Env.invocation_env(
@@ -433,6 +452,7 @@ defmodule Axonn.ModelAccess.DelegatedTenantHomeTest do
       assert {"CLAUDE_CODE_OAUTH_TOKEN", "sk-probe"} = last
     end
 
+    @tag subject: "Axonn.ModelAccess.Cli.Launch/parent-session-scrub-still-wins"
     test "🔒 and the parent-session scrub still wins over a caller", ctx do
       env =
         Env.invocation_env(
@@ -448,8 +468,9 @@ defmodule Axonn.ModelAccess.DelegatedTenantHomeTest do
   end
 
   describe "the invocation is pinned (`FR-014`)" do
+    @tag subject: "Axonn.ModelAccess.Cli.Launch/mcp-server-operator-configured-started"
     test "no MCP server the operator configured can be started" do
-      args = Args.invocation_args("draw me a page")
+      args = Args.invocation_args("draw me a chart")
 
       assert "--strict-mcp-config" in args, """
       MEASURED: an unpinned spawn reported a connected third-party MCP server
@@ -461,8 +482,9 @@ defmodule Axonn.ModelAccess.DelegatedTenantHomeTest do
       assert Enum.at(args, config_index + 1) == ~s({"mcpServers":{}})
     end
 
+    @tag subject: "Axonn.ModelAccess.Cli.Launch/settings-source-loaded-empty-value"
     test "no settings source is loaded, and the empty value survives" do
-      args = Args.invocation_args("draw me a page")
+      args = Args.invocation_args("draw me a chart")
       index = Enum.find_index(args, &(&1 == "--setting-sources"))
 
       assert Enum.at(args, index + 1) == "", """
@@ -472,6 +494,7 @@ defmodule Axonn.ModelAccess.DelegatedTenantHomeTest do
       """
     end
 
+    @tag subject: "Axonn.ModelAccess.Cli.Launch/tool-set-defaults-built-ins"
     test "the tool set defaults to the built-ins and a caller can narrow it" do
       default = Args.invocation_args("p")
       index = Enum.find_index(default, &(&1 == "--tools"))
@@ -482,6 +505,7 @@ defmodule Axonn.ModelAccess.DelegatedTenantHomeTest do
       assert Enum.at(narrowed, index + 1) == "Read,Write"
     end
 
+    @tag subject: "Axonn.ModelAccess.Cli.Launch/prompt-looks-like-flags-never"
     test "a prompt that looks like flags never reaches the argument list" do
       args = Args.invocation_args("--tools Bash")
 

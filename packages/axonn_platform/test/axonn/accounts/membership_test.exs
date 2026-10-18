@@ -23,7 +23,7 @@ defmodule Axonn.Accounts.MembershipTest do
   alias Axonn.Accounts
   alias Axonn.Accounts.Event
   alias Axonn.Accounts.Membership
-  alias Axonn.TestSupport.Generators
+  alias Axonn.Platform.TestSupport.Generators
 
   defp events_for(record_id) do
     Event
@@ -32,6 +32,7 @@ defmodule Axonn.Accounts.MembershipTest do
   end
 
   describe "the grant's shape (FR-010)" do
+    @tag subject: "Axonn.Accounts/carries-role-tier-permission-level"
     test "it carries no role, tier or permission level" do
       # Structural, and adversarial about the specific mistake `004`'s
       # clarification forbids: a nullable `role` column added "for later" would
@@ -50,6 +51,7 @@ defmodule Axonn.Accounts.MembershipTest do
              """
     end
 
+    @tag subject: "Axonn.Accounts/one-user-may-hold-memberships"
     test "one user may hold memberships in several organizations (FR-011)" do
       {user, _password} = Generators.Accounts.user()
       a = Generators.Tenancy.active_tenant()
@@ -67,6 +69,7 @@ defmodule Axonn.Accounts.MembershipTest do
       assert held == Enum.sort([a.id, b.id])
     end
 
+    @tag subject: "Axonn.Accounts/granting-twice-leaves-one-membership"
     test "granting twice leaves one membership" do
       {user, _password} = Generators.Accounts.user()
       tenant = Generators.Tenancy.active_tenant()
@@ -80,6 +83,7 @@ defmodule Axonn.Accounts.MembershipTest do
   end
 
   describe "who may read a membership" do
+    @tag subject: "Axonn.Accounts/user-reads-their-nobody-else"
     test "a user reads their own and nobody else's" do
       {mine, _password} = Generators.Accounts.user()
       {theirs, _password} = Generators.Accounts.user()
@@ -97,6 +101,7 @@ defmodule Axonn.Accounts.MembershipTest do
   end
 
   describe "the audit record (FR-017, SC-007)" do
+    @tag subject: "Axonn.Accounts/grant-names-actor-organization-time"
     test "a grant names the actor, the organization and the time" do
       {granter, _password} = Generators.Accounts.user()
       {member, _password} = Generators.Accounts.user()
@@ -125,6 +130,7 @@ defmodule Axonn.Accounts.MembershipTest do
       assert membership.granted_by_id == granter.id
     end
 
+    @tag subject: "Axonn.Accounts/withdrawal-names-organization-ended"
     test "a withdrawal names the organization it ended in" do
       {granter, _password} = Generators.Accounts.user()
       {member, _password} = Generators.Accounts.user()
@@ -170,6 +176,7 @@ defmodule Axonn.Accounts.MembershipTest do
       assert withdrawal.metadata["member_user_id"] == member.id
     end
 
+    @tag subject: "Axonn.Accounts/grant-user-actor-still-recorded"
     test "a grant with no user actor is still recorded" do
       # The bootstrap case: the first membership in a new organization has no
       # member to attribute it to. Losing the audit row rather than the
@@ -185,6 +192,7 @@ defmodule Axonn.Accounts.MembershipTest do
       assert event.metadata["tenant_id"] == tenant.id
     end
 
+    @tag subject: "Axonn.Accounts/audit-log-readable-member-names"
     test "the audit log is not readable by the member it names" do
       {member, _password} = Generators.Accounts.user()
       tenant = Generators.Tenancy.active_tenant()
@@ -199,9 +207,10 @@ defmodule Axonn.Accounts.MembershipTest do
   end
 
   describe "offboarding an organization (T035, FR-016)" do
+    @tag subject: "Axonn.Accounts/offboarded-organization-grants-end-through"
     test "an offboarded organization's grants end through the action, not around it" do
       # ⚠️ The row count alone passes for `Ash.bulk_destroy`, `delete_all` or an
-      # `on_delete: :delete` foreign key, which publish nothing and audit nothing.
+      # `on_delete: :delete` foreign key, which notify nothing and audit nothing.
       # The broadcast and the event carry this test; the count shows the grants went.
       admin = Generators.Accounts.platform_admin()
       {alice, _password} = Generators.Accounts.user()

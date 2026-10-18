@@ -5,7 +5,7 @@ defmodule Axonn.Accounts.AdminUserListTest do
     * `organization_names` names every organization the person belongs to;
     * `last_signed_in_at` is the newest session's start, and it survives the
       session ending, whether by sign-out or by a lock;
-    * a page of 50 people costs the queries a page of 5 does.
+    * reading 50 people costs the queries reading 5 does.
 
   The operator password flag is global, so the module is `async: false`.
   """
@@ -18,7 +18,7 @@ defmodule Axonn.Accounts.AdminUserListTest do
   alias Axonn.Accounts.User
   alias Axonn.Operators
   alias Axonn.Operators.Totp
-  alias Axonn.TestSupport.Generators
+  alias Axonn.Platform.TestSupport.Generators
 
   @load [:organization_names, :last_signed_in_at]
 
@@ -67,7 +67,7 @@ defmodule Axonn.Accounts.AdminUserListTest do
     |> Ash.read!(actor: operator)
   end
 
-  defp capture_queries(fun) do
+  defp count_queries(fun) do
     handler = {__MODULE__, System.unique_integer([:positive])}
     test = self()
 
@@ -97,6 +97,7 @@ defmodule Axonn.Accounts.AdminUserListTest do
     end
   end
 
+  @tag subject: "Axonn.Accounts.User/person-organizations-named-order"
   test "a person's organizations are named, in order",
        %{operator: operator} do
     {user, _password} = Generators.Accounts.confirmed_user()
@@ -109,6 +110,7 @@ defmodule Axonn.Accounts.AdminUserListTest do
     assert row.organization_names == Enum.sort([a.name, b.name])
   end
 
+  @tag subject: "Axonn.Accounts.User/last-sign-newest-session-start"
   test "the last sign-in is the newest session's start, and outlives its end",
        %{operator: operator} do
     {user, password} = Generators.Accounts.confirmed_user()
@@ -132,7 +134,8 @@ defmodule Axonn.Accounts.AdminUserListTest do
     assert after_lock.last_signed_in_at == signed_in_at
   end
 
-  test "a page of 50 costs the queries a page of 5 does", %{operator: operator} do
+  @tag subject: "Axonn.Accounts.User/50-costs-queries-5"
+  test "reading 50 costs the queries reading 5 does", %{operator: operator} do
     users =
       for _ <- 1..50 do
         {user, _password} = Generators.Accounts.confirmed_user()
@@ -142,8 +145,8 @@ defmodule Axonn.Accounts.AdminUserListTest do
 
     ids = Enum.map(users, & &1.id)
 
-    small = capture_queries(fn -> read(Enum.take(ids, 5), operator) end)
-    large = capture_queries(fn -> assert length(read(ids, operator)) == 50 end)
+    small = count_queries(fn -> read(Enum.take(ids, 5), operator) end)
+    large = count_queries(fn -> assert length(read(ids, operator)) == 50 end)
 
     assert large == small, "5 people took #{small} queries, 50 took #{large}"
   end

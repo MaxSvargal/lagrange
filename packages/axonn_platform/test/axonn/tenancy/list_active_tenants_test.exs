@@ -33,6 +33,7 @@ defmodule Axonn.Tenancy.ListActiveTenantsTest do
   @shared_source {Axonn.Tenancy, :list_active_tenants, 1}
 
   describe "the shared tenant source (D6)" do
+    @tag subject: "Axonn.Tenancy/axonn-tenancy-listactivetenants-ashoban-listtenants"
     test "Axonn.Tenancy.ListActiveTenants (the AshOban.ListTenants callback) calls it" do
       calls = mfas_called_by(Axonn.Tenancy.ListActiveTenants)
 
@@ -50,6 +51,7 @@ defmodule Axonn.Tenancy.ListActiveTenantsTest do
              """
     end
 
+    @tag subject: "Axonn.Tenancy/axonn-tenancy-workers-alltenantsworker-calls"
     test "Axonn.Tenancy.Workers.AllTenantsWorker calls it" do
       calls = mfas_called_by(Axonn.Tenancy.Workers.AllTenantsWorker)
 
@@ -65,17 +67,18 @@ defmodule Axonn.Tenancy.ListActiveTenantsTest do
              """
     end
 
+    @tag subject: "Axonn.Tenancy/module-stopped-calling-shared-function"
     test "a module that stopped calling the shared function would be caught here" do
       # A cheap proof this test can actually fail, rather than trusting the two
       # assertions above by construction: a module that plainly does NOT call
       # `Axonn.Tenancy.list_active_tenants/1` -- because it calls a different
       # function of the same name and arity on a different module -- must not
       # satisfy the same assertion. Lives under `test/support`
-      # (`Axonn.TestSupport.FakeIndependentTenantEnumeration`) rather than
+      # (`Axonn.Platform.TestSupport.FakeIndependentTenantEnumeration`) rather than
       # inline here, because `mix test` compiles a module defined inside a
       # `test/*.exs` file in memory -- no `.beam` file on disk for
       # `:code.which/1` to find -- while `test/support` compiles to a real one.
-      refute @shared_source in mfas_called_by(Axonn.TestSupport.FakeIndependentTenantEnumeration)
+      refute @shared_source in mfas_called_by(Axonn.Platform.TestSupport.FakeIndependentTenantEnumeration)
     end
   end
 

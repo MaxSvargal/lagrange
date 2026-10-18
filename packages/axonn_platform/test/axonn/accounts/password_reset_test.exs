@@ -8,14 +8,14 @@ defmodule Axonn.Accounts.PasswordResetTest do
   ⚠️ `async: false`: the provider-failure test binds a `Swoosh.ApiClient`
   globally, exactly as `Axonn.Accounts.IdentityMailTest` does.
   """
-  # keep:needs-lib-seam -- swaps swoosh.:api_client
+  # Sync: swaps the node-wide Swoosh :api_client.
   use Axonn.Platform.DataCase, async: false
   # guards: 87c3b1ea9, the reset form reported sent for unregistered or refused addresses
 
   import Swoosh.TestAssertions
 
   alias Axonn.Accounts.PasswordReset
-  alias Axonn.TestSupport.Generators
+  alias Axonn.Platform.TestSupport.Generators
 
   defmodule Client do
     @moduledoc "A `Swoosh.ApiClient` answering whatever the test put in `:persistent_term`."
@@ -39,15 +39,18 @@ defmodule Axonn.Accounts.PasswordResetTest do
     end)
   end
 
+  @tag subject: "Axonn.Accounts.PasswordReset/unregistered-address-reported-such"
   test "🔒 an unregistered address is reported as such" do
     assert {:error, :no_account} =
              PasswordReset.request("nobody-#{System.unique_integer([:positive])}@example.test")
   end
 
+  @tag subject: "Axonn.Accounts.PasswordReset/blank-address-lookup"
   test "🔒 a blank address is not a lookup" do
     assert {:error, :no_account} = PasswordReset.request("   ")
   end
 
+  @tag subject: "Axonn.Accounts.PasswordReset/registered-address-sent-reset-link"
   test "🔒 a registered address is sent the reset link, and `:ok` means the adapter took it" do
     {user, _password} = Generators.Accounts.user()
 
@@ -64,6 +67,7 @@ defmodule Axonn.Accounts.PasswordResetTest do
     end)
   end
 
+  @tag subject: "Axonn.Accounts.PasswordReset/refusal-provider-never-reported-sent"
   test "🔒 a refusal from the provider is never reported as sent" do
     {user, _password} = Generators.Accounts.user()
     bind_client({:ok, 400, [], %{"status" => "error", "code" => 101, "message" => "bad key"}})

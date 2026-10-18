@@ -20,7 +20,7 @@ defmodule Axonn.Accounts.InvitationResendOracleTest do
   alias Axonn.Accounts.Invitation
   alias Axonn.Operators
   alias Axonn.Operators.Totp
-  alias Axonn.TestSupport.Generators
+  alias Axonn.Platform.TestSupport.Generators
 
   @reason %{operator_reason: "the invitee lost the mail"}
 
@@ -61,6 +61,7 @@ defmodule Axonn.Accounts.InvitationResendOracleTest do
       DateTime.compare(invitation.expires_at, DateTime.utc_now()) == :gt
   end
 
+  @tag subject: "Axonn.Accounts.Invitation/after-sequence-resends-exactly-newest"
   property "after any sequence of resends, exactly the newest invitation is pending",
            %{operator: operator} do
     check all(aims <- list_of(integer(0..3), min_length: 1, max_length: 5), max_runs: 10) do

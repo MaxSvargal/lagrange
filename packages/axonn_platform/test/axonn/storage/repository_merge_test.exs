@@ -27,10 +27,11 @@ defmodule Axonn.Storage.RepositoryMergeTest do
 
   @files %{
     "mix.exs" => "defmodule App.MixProject do\nend\n",
-    "lib/app/page.ex" => "defmodule App.Page do\nend\n"
+    "lib/app/report.ex" => "defmodule App.Report do\nend\n"
   }
 
-  describe "merge/2 (design/FR-007)" do
+  describe "merge/2 (FR-007)" do
+    @tag subject: "Axonn.Storage.Repository/lands-generated-files-working-tree"
     test "lands the generated files in the working tree" do
       root = workspace()
       {:ok, generated} = Repository.build(root, @files, "Materialize", author())
@@ -46,6 +47,7 @@ defmodule Axonn.Storage.RepositoryMergeTest do
       assert git(root, ["merge-base", "--is-ancestor", generated, merged]) == ""
     end
 
+    @tag subject: "Axonn.Storage.Repository/refuses-workspace-never-materialized"
     test "refuses a workspace that has never been materialized" do
       root = workspace()
 
@@ -56,6 +58,7 @@ defmodule Axonn.Storage.RepositoryMergeTest do
     # strategy has to be undone with a `reset --hard`, and that is only honest
     # in a workspace with nothing uncommitted to lose -- so the dirty workspace
     # is refused here rather than half-merged and then reset over.
+    @tag subject: "Axonn.Storage.Repository/refuses-workspace-uncommitted-work"
     test "refuses a workspace with uncommitted work in it" do
       root = workspace()
       {:ok, _} = Repository.build(root, @files, "Materialize", author())
@@ -66,6 +69,7 @@ defmodule Axonn.Storage.RepositoryMergeTest do
       refute File.exists?(Path.join(root, "mix.exs")), "the merge ran anyway"
     end
 
+    @tag subject: "Axonn.Storage.Repository/merge-fails-leaves-workspace-exactly"
     test "a merge that fails leaves the workspace exactly as it was" do
       root = workspace()
       locked = Path.join(root, "locked")
@@ -93,20 +97,21 @@ defmodule Axonn.Storage.RepositoryMergeTest do
       end
     end
 
+    @tag subject: "Axonn.Storage.Repository/conflict-left-tree-both-versions"
     test "a conflict is left in the tree with both versions readable" do
       root = workspace()
       {:ok, _} = Repository.build(root, @files, "Materialize", author())
       {:ok, _} = Repository.merge(root, author())
 
-      File.write!(Path.join(root, "lib/app/page.ex"), "defmodule App.Page do\n  # mine\nend\n")
-      {:ok, _} = Repository.commit(root, "Edit the page", author())
+      File.write!(Path.join(root, "lib/app/report.ex"), "defmodule App.Report do\n  # mine\nend\n")
+      {:ok, _} = Repository.commit(root, "Edit the report", author())
 
-      regenerated = Map.put(@files, "lib/app/page.ex", "defmodule App.Page do\n  # theirs\nend\n")
+      regenerated = Map.put(@files, "lib/app/report.ex", "defmodule App.Report do\n  # theirs\nend\n")
       {:ok, _} = Repository.build(root, regenerated, "Materialize again", author())
 
-      assert {:conflict, ["lib/app/page.ex"]} = Repository.merge(root, author())
+      assert {:conflict, ["lib/app/report.ex"]} = Repository.merge(root, author())
 
-      contents = File.read!(Path.join(root, "lib/app/page.ex"))
+      contents = File.read!(Path.join(root, "lib/app/report.ex"))
       assert contents =~ "# mine"
       assert contents =~ "# theirs"
       assert contents =~ "<<<<<<<"
@@ -115,19 +120,20 @@ defmodule Axonn.Storage.RepositoryMergeTest do
              "the conflict was not left to resolve"
     end
 
+    @tag subject: "Axonn.Storage.Repository/re-run-changes-nothing-anyone"
     test "a re-run that changes nothing anyone touched keeps the later edit" do
       root = workspace()
       {:ok, _} = Repository.build(root, @files, "Materialize", author())
       {:ok, _} = Repository.merge(root, author())
 
-      File.write!(Path.join(root, "lib/app/page.ex"), "defmodule App.Page do\n  # mine\nend\n")
-      {:ok, _} = Repository.commit(root, "Edit the page", author())
+      File.write!(Path.join(root, "lib/app/report.ex"), "defmodule App.Report do\n  # mine\nend\n")
+      {:ok, _} = Repository.commit(root, "Edit the report", author())
 
       {:ok, _} =
         Repository.build(root, Map.put(@files, "lib/app/new.ex", "# new\n"), "M2", author())
 
       assert {:ok, _} = Repository.merge(root, author())
-      assert File.read!(Path.join(root, "lib/app/page.ex")) =~ "# mine"
+      assert File.read!(Path.join(root, "lib/app/report.ex")) =~ "# mine"
       assert File.read!(Path.join(root, "lib/app/new.ex")) == "# new\n"
     end
   end

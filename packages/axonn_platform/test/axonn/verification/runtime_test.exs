@@ -33,6 +33,7 @@ defmodule Axonn.Verification.RuntimeTest do
     end
   end
 
+  @tag subject: "Axonn.Verification/check-holds-ok-either-mode"
   test "a check that holds is :ok in either mode" do
     for mode <- [:assert, :record] do
       assert :ok =
@@ -42,6 +43,7 @@ defmodule Axonn.Verification.RuntimeTest do
     end
   end
 
+  @tag subject: "Axonn.Verification/assert-failed-check-raises-naming"
   test "in :assert a failed check raises, naming subject, check and function" do
     error =
       assert_raise Violated, fn ->
@@ -53,6 +55,7 @@ defmodule Axonn.Verification.RuntimeTest do
     assert Exception.message(error) == "Ledger.withdraw: ensures Checks.dropped?/2 does not hold"
   end
 
+  @tag subject: "Axonn.Verification/record-failed-check-ok-emits"
   test "in :record a failed check is :ok, emits one event and is recorded" do
     handler = "runtime-test-#{System.unique_integer([:positive])}"
     parent = self()
@@ -91,6 +94,7 @@ defmodule Axonn.Verification.RuntimeTest do
     refute_receive {:event, _, _}
   end
 
+  @tag subject: "Axonn.Verification/deferred-violation-goes-defer-function"
   test "a deferred violation goes to the defer function, not the recorder" do
     defer = &send(self(), {:deferred, &1})
 
@@ -102,6 +106,7 @@ defmodule Axonn.Verification.RuntimeTest do
     refute_receive {:recorded, _}
   end
 
+  @tag subject: "Axonn.Verification/failing-recorder-logged-check-still"
   test "a failing recorder is logged and the check is still :ok" do
     log =
       capture_log(fn ->
@@ -114,6 +119,7 @@ defmodule Axonn.Verification.RuntimeTest do
     assert log =~ "recorder down"
   end
 
+  @tag subject: "Axonn.Verification/check-raises-fails-while-recording"
   test "a check that raises fails while recording and raises while asserting" do
     boom = fn -> raise ArgumentError, "boom" end
 
@@ -126,6 +132,7 @@ defmodule Axonn.Verification.RuntimeTest do
     end
   end
 
+  @tag subject: "Axonn.Verification/true-holds"
   test "only true holds" do
     refute Runtime.holds?(fn _ -> :ok end, [1])
     assert Runtime.holds?({Kernel, :is_integer}, [1])

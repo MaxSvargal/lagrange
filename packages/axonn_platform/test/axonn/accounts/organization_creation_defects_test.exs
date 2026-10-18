@@ -22,7 +22,7 @@ defmodule Axonn.Accounts.OrganizationCreationDefectsTest do
   require Ash.Query
 
   alias Axonn.Accounts.OrganizationCreation
-  alias Axonn.TestSupport.Generators
+  alias Axonn.Platform.TestSupport.Generators
   alias Axonn.Tenancy
   alias Axonn.Tenancy.Tenant
 
@@ -32,6 +32,7 @@ defmodule Axonn.Accounts.OrganizationCreationDefectsTest do
 
   describe "the bound counts totals, not individual decisions (FR-049)" do
     @tag timeout: 300_000
+    @tag subject: "Axonn.Accounts.OrganizationCreation/reclaiming-names-failures-stranded-take"
     test "reclaiming names its own failures stranded does not take the account past the bound" do
       {user, _password} = Generators.Accounts.user()
       bound = OrganizationCreation.organizations_per_account()
@@ -99,6 +100,7 @@ defmodule Axonn.Accounts.OrganizationCreationDefectsTest do
     end
 
     @tag timeout: 300_000
+    @tag subject: "Axonn.Accounts.OrganizationCreation/reclaiming-stranger-wreckage-take-account"
     test "reclaiming a stranger's wreckage does not take the account past the bound" do
       {owner, _password} = Generators.Accounts.user()
       {claimant, _password} = Generators.Accounts.user()
@@ -145,6 +147,7 @@ defmodule Axonn.Accounts.OrganizationCreationDefectsTest do
 
   describe "a provision that is slow is not wreckage (FR-052)" do
     @tag timeout: 300_000
+    @tag subject: "Axonn.Accounts.OrganizationCreation/stranger-typing-name-destroy-another"
     test "a stranger typing the name does not destroy another account's provisioning row" do
       {owner, _password} = Generators.Accounts.user()
       {stranger, _password} = Generators.Accounts.user()

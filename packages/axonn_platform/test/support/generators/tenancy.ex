@@ -1,8 +1,8 @@
-defmodule Axonn.TestSupport.Generators.Tenancy do
+defmodule Axonn.Platform.TestSupport.Generators.Tenancy do
   @moduledoc "Tenancy fixtures: tenants and their scopes (`testing/FR-005`)."
   use Ash.Generator
 
-  alias Axonn.TestSupport.Generators.Accounts
+  alias Axonn.Platform.TestSupport.Generators.Accounts
 
   @doc "A tenant in `provisioning` state."
   def tenant(opts \\ []) do

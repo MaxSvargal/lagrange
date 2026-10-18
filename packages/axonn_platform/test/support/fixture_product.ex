@@ -1,25 +1,25 @@
-defmodule Axonn.Platform.TestSupport.Product do
+defmodule Axonn.Platform.Test.FixtureProduct do
   @moduledoc "The product the platform's tests serve (`platform/FR-035`)."
   use Axonn.Product
 
   identity do
-    name("Axonn")
-    theme(:axonn)
+    name("Fixture")
+    theme(:fixture)
     currency(:usd)
     payments(Axonn.Billing.Providers.Stripe)
   end
 
   notifications do
-    subject(:run_failed, sender: Axonn.Platform.TestSupport.Sender)
-    subject(:environment_stopped, sender: Axonn.Platform.TestSupport.Sender)
+    subject(:report_failed, sender: Axonn.Platform.Test.FixtureProduct.Sender)
+    subject(:report_ready, sender: Axonn.Platform.Test.FixtureProduct.Sender)
   end
 
   guidance do
-    kind(:brief)
-    kind(:design_selection)
-    kind(:page_collection)
-    kind(:build)
-    kind(:deploy)
+    kind(:outline)
+    kind(:draft)
+    kind(:review)
+    kind(:sign_off)
+    kind(:handover)
   end
 
   meters do
@@ -39,10 +39,10 @@ defmodule Axonn.Platform.TestSupport.Product do
   end
 
   capabilities do
-    capability(:app_hosting)
+    capability(:report_hosting)
   end
 end
 
-defmodule Axonn.Platform.TestSupport.Sender do
-  @moduledoc "The sender of the test product's notification subjects."
+defmodule Axonn.Platform.Test.FixtureProduct.Sender do
+  @moduledoc "The sender of the fixture product's notification subjects."
 end

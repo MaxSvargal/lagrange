@@ -12,8 +12,7 @@ defmodule Axonn.Accounts.Unisender.SendingIdentityTest do
 
   S2 is therefore the requirement's real teeth: a source assertion that no
   sender contains an email-address literal at all. It is weak by construction,
-  in the way `Axonn.Design.Refero.EndpointUniquenessTest` concedes its own
-  check is — a sender could compute an address from parts — and it catches the
+  since a sender could compute an address from parts, and it catches the
   failure that actually happens, which is a fourth sender copied from a third.
   """
   use Axonn.Platform.DataCase, async: true

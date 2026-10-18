@@ -26,7 +26,7 @@ defmodule Axonn.Promoted.LateMeteringWriteStaysDeidentified.LateWriteDeidentifie
   alias Axonn.Metering.Changes.DeidentifyTenantRecords
   alias Axonn.Metering.Workers.MeteringWriter
   alias Axonn.Tenancy
-  alias Axonn.TestSupport.Generators
+  alias Axonn.Platform.TestSupport.Generators
 
   @moduletag :capture_log
 

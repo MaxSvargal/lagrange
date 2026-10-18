@@ -24,7 +24,7 @@ defmodule Axonn.Accounts.OrganizationRosterTest do
   use Axonn.Platform.DataCase, async: true
 
   alias Axonn.Accounts.Membership
-  alias Axonn.TestSupport.Generators
+  alias Axonn.Platform.TestSupport.Generators
 
   setup do
     tenant_id = Ash.UUID.generate()
@@ -38,6 +38,7 @@ defmodule Axonn.Accounts.OrganizationRosterTest do
   end
 
   @tag scenario: "accounts/FR-001/S1"
+  @tag subject: "Axonn.Accounts.Membership/member-sees-grant-referencing-organization"
   test "a member sees every grant referencing the organization", ctx do
     assert {:ok, grants} = roster(ctx.tenant_id, ctx.alice)
 
@@ -46,6 +47,7 @@ defmodule Axonn.Accounts.OrganizationRosterTest do
   end
 
   @tag scenario: "accounts/FR-001/S1"
+  @tag subject: "Axonn.Accounts.Membership/member-sees-same-roster-because"
   test "each member sees the same roster, because there is no role", ctx do
     {:ok, from_alice} = roster(ctx.tenant_id, ctx.alice)
     {:ok, from_bob} = roster(ctx.tenant_id, ctx.bob)
@@ -53,6 +55,7 @@ defmodule Axonn.Accounts.OrganizationRosterTest do
     assert Enum.map(from_alice, & &1.id) == Enum.map(from_bob, & &1.id)
   end
 
+  @tag subject: "Axonn.Accounts.Membership/roster-one-organization-organization-members"
   test "the roster is one organization's, not every organization the members are in",
        ctx do
     elsewhere = Ash.UUID.generate()

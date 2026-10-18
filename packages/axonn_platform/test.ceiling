@@ -1,0 +1,4 @@
+# The platform's test tree (testing/FR-008, testing/FR-009). A count only falls;
+# a raise needs a Ratchet-Raise: trailer.
+lines 21017 # change: make-the-framework-tests-open-source-ready
+sync 47 # change: make-the-framework-tests-open-source-ready

@@ -3,9 +3,11 @@ defmodule Axonn.ModelAccess.Cli.InputTest do
   use ExUnit.Case, async: true
 
   alias Axonn.ModelAccess.Cli.Input
+  alias Axonn.ModelAccess.TestSupport.Eventually
 
   @moduletag :tmp_dir
 
+  @tag subject: "Axonn.ModelAccess.Cli.Input/owner-killed-before-child-opens"
   test "an owner killed before the child opens the channel leaves no FIFO and no cat", %{
     tmp_dir: dir
   } do
@@ -15,7 +17,9 @@ defmodule Axonn.ModelAccess.Cli.InputTest do
       spawn(fn ->
         {:ok, input} = Input.create(dir)
         send(parent, {:input, Input.open(input)})
-        Process.sleep(:infinity)
+        receive do
+          :release -> :ok
+        end
       end)
 
     assert_receive {:input, %Input{writer: writer, path: path}}, 5_000
@@ -49,11 +53,5 @@ defmodule Axonn.ModelAccess.Cli.InputTest do
   defp alive?(os_pid),
     do: match?({_out, 0}, System.cmd("kill", ["-0", "#{os_pid}"], stderr_to_stdout: true))
 
-  defp eventually(check, deadline \\ System.monotonic_time(:millisecond) + 20_000) do
-    cond do
-      check.() -> true
-      System.monotonic_time(:millisecond) > deadline -> false
-      true -> Process.sleep(20) && eventually(check, deadline)
-    end
-  end
+  defp eventually(check), do: Eventually.holds?(check, timeout: 20_000, interval: 20)
 end

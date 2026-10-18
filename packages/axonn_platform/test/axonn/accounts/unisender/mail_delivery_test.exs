@@ -16,7 +16,7 @@ defmodule Axonn.Accounts.Unisender.MailDeliveryTest do
   `Oban` is `testing: :manual` in `config/test.exs`, so nothing drains on its
   own and "still due" is a fact about the table rather than about timing.
   """
-  # keep:real_schemas -- the sweep truncates every public table
+  # Sync: the :real_schemas sweep truncates every public table.
   use Axonn.Platform.DataCase, async: false
   use Oban.Testing, repo: Axonn.Platform.TestRepo
 

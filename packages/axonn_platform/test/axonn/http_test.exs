@@ -93,7 +93,9 @@ defmodule Axonn.HttpTest do
       holder =
         spawn(fn ->
           {:ok, _socket} = :gen_tcp.accept(listen)
-          Process.sleep(:infinity)
+          receive do
+            :release -> :ok
+          end
         end)
 
       on_exit(fn -> Process.exit(holder, :kill) end)

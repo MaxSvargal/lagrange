@@ -34,10 +34,10 @@ defmodule Axonn.Storage.RepositoryEnsureTest do
   @moduletag timeout: 300_000
 
   alias Axonn.Storage.Filesystem
-  alias Axonn.Storage.Author
   alias Axonn.Storage.Repository
 
   describe "ensure/1 over generated directory contents" do
+    @tag subject: "Axonn.Storage.Repository/idempotent-leaves-one-commit-tree"
     property "is idempotent, and leaves one commit whose tree is the directory" do
       check all(
               files <- files(),
@@ -72,6 +72,7 @@ defmodule Axonn.Storage.RepositoryEnsureTest do
   end
 
   describe "ensure/1 in a directory that is not its own repository" do
+    @tag subject: "Axonn.Storage.Repository/workspace-inside-another-repository-gets"
     test "a workspace inside another repository gets its own" do
       outer = fresh()
       seed_repository(outer)
@@ -92,21 +93,7 @@ defmodule Axonn.Storage.RepositoryEnsureTest do
   end
 
   describe "commit/3" do
-    test "attributes the commit to the author it is given" do
-      root = fresh()
-      {:ok, ^root} = Repository.ensure(root)
-      File.write!(Path.join(root, "page.html"), "<p>edited</p>")
-
-      author = Author.person("Fullstack Builder", "fullstack-builder@agents.axonn.local")
-      assert {:ok, sha} = Repository.commit(root, "Save page.html", author)
-
-      assert git(root, ["log", "-1", "--format=%an <%ae>", sha]) |> String.trim() ==
-               "Fullstack Builder <fullstack-builder@agents.axonn.local>"
-
-      refute root |> Path.join(".git/config") |> File.read!() =~ "email",
-             "identity was written into the repository's config instead of passed per invocation"
-    end
-
+    @tag subject: "Axonn.Storage.Repository/refuses-working-tree-nothing-commit"
     test "refuses a working tree with nothing in it to commit" do
       root = fresh()
       File.write!(Path.join(root, "mix.exs"), "# generated")

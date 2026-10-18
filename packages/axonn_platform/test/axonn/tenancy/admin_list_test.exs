@@ -6,7 +6,7 @@ defmodule Axonn.Tenancy.AdminListTest do
     * `member_count` counts memberships;
     * `period_platform_tokens` sums platform-funded tokens in the tenant's
       current period only;
-    * a page of 50 tenants costs the same number of queries as a page of 5.
+    * reading 50 tenants costs the same number of queries as reading 5.
 
   The operator password flag is global, so the module is `async: false`.
   """
@@ -19,7 +19,7 @@ defmodule Axonn.Tenancy.AdminListTest do
   alias Axonn.Operators
   alias Axonn.Operators.Totp
   alias Axonn.Tenancy.Tenant
-  alias Axonn.TestSupport.Generators
+  alias Axonn.Platform.TestSupport.Generators
 
   @load [:member_count, :period_platform_tokens]
 
@@ -73,7 +73,7 @@ defmodule Axonn.Tenancy.AdminListTest do
     |> Ash.read!(actor: operator)
   end
 
-  defp capture_queries(fun) do
+  defp count_queries(fun) do
     handler = {__MODULE__, System.unique_integer([:positive])}
     test = self()
 
@@ -103,6 +103,7 @@ defmodule Axonn.Tenancy.AdminListTest do
     end
   end
 
+  @tag subject: "Axonn.Operators/search-matches-member-email-tenant"
   test "the search matches a member's email or the tenant's name, and nothing else",
        %{operator: operator} do
     {member, _password} = Generators.Accounts.confirmed_user()
@@ -121,6 +122,7 @@ defmodule Axonn.Tenancy.AdminListTest do
     assert by.(other.name) == [other.id]
   end
 
+  @tag subject: "Axonn.Operators/members-counted-period-platform-tokens"
   test "members are counted, and only this period's platform tokens are summed",
        %{operator: operator} do
     tenant = Generators.Tenancy.active_tenant()
@@ -140,13 +142,14 @@ defmodule Axonn.Tenancy.AdminListTest do
     assert row.period_platform_tokens == 150
   end
 
-  test "a page of 50 costs the queries a page of 5 does", %{operator: operator} do
+  @tag subject: "Axonn.Operators/50-costs-queries-5"
+  test "reading 50 costs the queries reading 5 does", %{operator: operator} do
     tenants = for _ <- 1..50, do: Generators.Tenancy.active_tenant()
     for tenant <- tenants, do: consume(tenant, 10)
     ids = Enum.map(tenants, & &1.id)
 
-    small = capture_queries(fn -> read(Enum.take(ids, 5), operator) end)
-    large = capture_queries(fn -> assert length(read(ids, operator)) == 50 end)
+    small = count_queries(fn -> read(Enum.take(ids, 5), operator) end)
+    large = count_queries(fn -> assert length(read(ids, operator)) == 50 end)
 
     assert large == small, "5 tenants took #{small} queries, 50 took #{large}"
   end

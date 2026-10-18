@@ -1,7 +1,6 @@
 defmodule Axonn.ModelAccess.HarnessFailureTest do
   @moduledoc """
-  A harness failure names itself (`fix-stage-dispatch-and-terminal-honesty`,
-  design D4; agents spec "A harness failure names itself").
+  A harness failure names itself (agents spec "A harness failure names itself").
 
   ## The five runs this was written against
 
@@ -30,6 +29,7 @@ defmodule Axonn.ModelAccess.HarnessFailureTest do
   use ExUnit.Case, async: true
 
   describe "🔒 an unauthenticated harness says so (D4)" do
+    @tag subject: "Axonn.ModelAccess.Cli.Events/recorded-message-named-authentication-failure"
     test "the recorded message is named as an authentication failure" do
       assert {:not_authenticated, detail} =
                Axonn.ModelAccess.Cli.Events.harness_failure(
@@ -44,10 +44,11 @@ defmodule Axonn.ModelAccess.HarnessFailureTest do
       assert detail.remedy =~ "login" or detail.remedy =~ "credential"
     end
 
+    @tag subject: "Axonn.ModelAccess.Cli.Events/run-model-merely-wrote-about"
     test "a run whose model merely wrote about logging in is NOT named" do
       # ⚠️ The false positive that would matter, and the reason the markers are
       # the harness's own phrases rather than a word like "auth". This text is
-      # a plausible design for a login screen, on a run that succeeded.
+      # a plausible answer for a login screen, on a run that succeeded.
       assert :unnamed =
                Axonn.ModelAccess.Cli.Events.harness_failure(
                  0,
@@ -57,6 +58,7 @@ defmodule Axonn.ModelAccess.HarnessFailureTest do
   end
 
   describe "🔒 a killed child reports the signal (D4)" do
+    @tag subject: "Axonn.ModelAccess.Cli.Events/137-sigkill-name-says-arithmetic"
     test "137 is SIGKILL by name, and says the arithmetic rather than assuming it" do
       assert {:killed_by_signal, detail} = Axonn.ModelAccess.Cli.Events.harness_failure(137, "")
 
@@ -70,16 +72,19 @@ defmodule Axonn.ModelAccess.HarnessFailureTest do
       assert detail.remedy =~ "128 + 9"
     end
 
+    @tag subject: "Axonn.ModelAccess.Cli.Events/sigterm-platform-cancellation-named-too"
     test "SIGTERM -- this platform's own cancellation -- is named too" do
       assert {:killed_by_signal, %{signal: 15, signal_name: "SIGTERM"}} =
                Axonn.ModelAccess.Cli.Events.harness_failure(143, "")
     end
 
+    @tag subject: "Axonn.ModelAccess.Cli.Events/signal-name-table-reports-number"
     test "a signal with no name in the table reports its number, never a guess" do
       assert {:killed_by_signal, %{signal: 31, signal_name: "signal 31"}} =
                Axonn.ModelAccess.Cli.Events.harness_failure(159, "")
     end
 
+    @tag subject: "Axonn.ModelAccess.Cli.Events/ordinary-non-zero-exit-signal"
     test "an ordinary non-zero exit is not a signal" do
       assert :unnamed = Axonn.ModelAccess.Cli.Events.harness_failure(1, "")
       assert :unnamed = Axonn.ModelAccess.Cli.Events.harness_failure(0, "")
@@ -88,6 +93,7 @@ defmodule Axonn.ModelAccess.HarnessFailureTest do
   end
 
   describe "🔒 a confinement denial names the path (D4)" do
+    @tag subject: "Axonn.ModelAccess.Cli.Events/recorded-eperm-tail-yields-denial"
     test "the recorded EPERM tail yields the denial, the operation and the path" do
       assert {:confinement_denied, detail} =
                Axonn.ModelAccess.Cli.Events.harness_failure(
@@ -104,6 +110,7 @@ defmodule Axonn.ModelAccess.HarnessFailureTest do
       assert detail.remedy =~ "not permission to widen"
     end
 
+    @tag subject: "Axonn.ModelAccess.Cli.Events/denial-path-attached-still-denial"
     test "a denial with no path attached is still a denial" do
       assert {:confinement_denied, %{denied_path: nil}} =
                Axonn.ModelAccess.Cli.Events.harness_failure(1, "EPERM: operation not permitted")
@@ -114,6 +121,7 @@ defmodule Axonn.ModelAccess.HarnessFailureTest do
   # `Axonn.ModelAccess.InvocationSize.AnArgumentListFailureIsNamedTest`, not here.
 
   describe "🔒 :no_terminal_event stays the residue, not the catch-all" do
+    @tag subject: "Axonn.ModelAccess.Cli.Events/failure-none-three-explains-left"
     test "a failure none of the three explains is left unnamed" do
       # ⚠️ The assertion that keeps the other three honest. A classifier that
       # named everything would leave no member meaning "the harness produced no
@@ -123,6 +131,7 @@ defmodule Axonn.ModelAccess.HarnessFailureTest do
       assert :unnamed = Axonn.ModelAccess.Cli.Events.harness_failure(nil, nil)
     end
 
+    @tag subject: "Axonn.ModelAccess.Cli.Events/words-beat-arithmetic-denied-child"
     test "🔒 words beat arithmetic when a denied child is then killed" do
       # ⚠️ Both signals are present: the denial in the words, SIGKILL in the
       # status. The denial is the CAUSE and the signal is how it ended, so

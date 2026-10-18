@@ -13,7 +13,7 @@ defmodule Axonn.Accounts.MembershipWithdrawalTest do
   require Ash.Query
 
   alias Axonn.Accounts.Membership
-  alias Axonn.TestSupport.Generators
+  alias Axonn.Platform.TestSupport.Generators
 
   setup do
     tenant_id = Ash.UUID.generate()
@@ -39,22 +39,26 @@ defmodule Axonn.Accounts.MembershipWithdrawalTest do
   end
 
   @tag criterion: "accounts/FR-002/S2"
+  @tag subject: "Axonn.Accounts.Membership/member-different-organization-refused-grant"
   test "a member of a different organization is refused and the grant remains", ctx do
     assert {:error, %Ash.Error.Forbidden{}} = withdraw(ctx.bob_grant, ctx.mallory)
     assert still_granted?(ctx.bob_grant)
   end
 
   @tag criterion: "accounts/FR-002/S2"
+  @tag subject: "Axonn.Accounts.Membership/someone-member-nothing-refused"
   test "someone who is a member of nothing is refused", ctx do
     assert {:error, %Ash.Error.Forbidden{}} = withdraw(ctx.bob_grant, ctx.stranger)
     assert still_granted?(ctx.bob_grant)
   end
 
+  @tag subject: "Axonn.Accounts.Membership/actorless-withdrawal-refused"
   test "an actorless withdrawal is refused", ctx do
     assert {:error, %Ash.Error.Forbidden{}} = withdraw(ctx.bob_grant, nil)
     assert still_granted?(ctx.bob_grant)
   end
 
+  @tag subject: "Axonn.Accounts.Membership/member-same-organization-refused"
   test "a member of the same organization is not refused", ctx do
     # The other side of the same policy. Without it, a check that always
     # answered `false` would pass every assertion above.
@@ -62,6 +66,7 @@ defmodule Axonn.Accounts.MembershipWithdrawalTest do
     refute still_granted?(ctx.bob_grant)
   end
 
+  @tag subject: "Axonn.Accounts.Membership/member-may-end-their-grant"
   test "a member may end their own grant", ctx do
     assert :ok = withdraw(ctx.bob_grant, ctx.bob)
     refute still_granted?(ctx.bob_grant)

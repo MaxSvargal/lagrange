@@ -17,7 +17,12 @@ defmodule Ops.PackageTests do
   Nothing is compiled: readers load this file with `Code.require_file/2`.
   """
 
-  @packages ["packages/axonn_resource", "packages/axonn_engine"]
+  @packages [
+    "packages/axonn_resource",
+    "packages/axonn_engine",
+    "packages/axonn_platform",
+    "packages/axonn_model_access"
+  ]
   @checks [:app_refs, :vocabulary, :overlap, :sleep, :sync, :private]
   @source_exts ~w(.ex .exs)
   @app_ref ~r/\b(AxonnWeb|AxonnAdminWeb|Axonn\.DataCase|Axonn\.TestSupport|Axonn\.ConnCase)\b|(?<![\w])\.env(?![\w(])/
@@ -26,6 +31,7 @@ defmodule Ops.PackageTests do
   @sync_reason ~r/^\s*#\s*Sync:\s*\S/
   @example_domains ~w(example.com example.org example.net)
   @reserved_tlds ~w(test example invalid localhost)
+  @namespace_hosts ~w(www.w3.org)
   @documentation_nets ["192.0.2.", "198.51.100.", "203.0.113.", "127.", "0.0.0.0"]
   @credentials [
     ~r/sk-ant-[A-Za-z0-9_\-]{8,}/,
@@ -525,7 +531,7 @@ defmodule Ops.PackageTests do
     host = String.downcase(String.trim_trailing(host, "."))
     tld = host |> String.split(".") |> List.last()
 
-    tld in @reserved_tlds or host in @example_domains or
+    tld in @reserved_tlds or host in @example_domains or host in @namespace_hosts or
       Enum.any?(@example_domains, &String.ends_with?(host, "." <> &1)) or
       Enum.any?(@documentation_nets, &String.starts_with?(host, &1)) or
       not String.contains?(host, ".")
@@ -537,15 +543,17 @@ defmodule Ops.PackageTests do
     ~r/^\s*@([a-z_]\w*)\s/m,
     ~r/(?<![:\w]):([a-z_]\w*[?!]?)/,
     ~r/\b([a-z_]\w*[?!]?):(?!:)/,
-    ~r/"([a-z_]\w*)"\s*=>/
+    ~r/"([a-z_]\w*)"\s*=>/,
+    ~r/->>'([a-z_]\w*)'/
   ]
+  @stdlib_names ~w(CaptureLog capture_log CaptureIO capture_io named_captures)
   @word_list ~r/~w[(\[]([^)\]]*)[)\]]/
+  @cli_flag ~r/(?<![\w-])--[a-z][a-z0-9-]*/
   @identifier ~r/(:|\.|@|")?\b([A-Za-z_][A-Za-z0-9_]*[?!]?)(:(?!:)|\(|")?/
 
   defp declared(dir) do
-    dir
-    |> Path.join("lib/**/*.{ex,exs}")
-    |> Path.wildcard()
+    [dir | path_deps(dir)]
+    |> Enum.flat_map(&Path.wildcard(Path.join(&1, "lib/**/*.{ex,exs}")))
     |> Enum.flat_map(fn file ->
       text = File.read!(file)
 
@@ -555,9 +563,21 @@ defmodule Ops.PackageTests do
 
       Enum.flat_map(@declaration, &Regex.scan(&1, text, capture: :all_but_first)) ++ words
     end)
+    |> Kernel.++(@stdlib_names)
     |> List.flatten()
     |> Enum.flat_map(&String.split(&1, "."))
     |> MapSet.new()
+  end
+
+  defp path_deps(dir) do
+    case File.read(Path.join(dir, "mix.exs")) do
+      {:ok, mix} ->
+        for [path] <- Regex.scan(~r/path:\s*"([^"]+)"/, mix, capture: :all_but_first),
+            do: Path.expand(path, dir)
+
+      {:error, _} ->
+        []
+    end
   end
 
   defp without_declared(text, declared) do
@@ -567,12 +587,18 @@ defmodule Ops.PackageTests do
         String.replace(whole, list, Enum.join(kept, " "))
       end)
 
+    text = Regex.replace(@cli_flag, text, "")
+
     Regex.replace(@identifier, text, fn whole, pre, name, post ->
-      if MapSet.member?(declared, name) and identifier?(pre, name, post),
+      if declared?(declared, name) and identifier?(pre, name, post),
         do: pre <> post,
         else: whole
     end)
   end
+
+  defp declared?(declared, name),
+    do:
+      MapSet.member?(declared, name) or MapSet.member?(declared, String.trim_trailing(name, "!"))
 
   defp identifier?("\"", _name, post), do: post == "\""
 

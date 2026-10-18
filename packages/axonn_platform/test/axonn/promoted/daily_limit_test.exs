@@ -19,7 +19,7 @@ defmodule Axonn.Promoted.DeferIdentityMailOnProviderDailyLimit.DailyLimitTest do
   alias Axonn.Accounts.IdentityMail
   alias Axonn.Accounts.PasswordReset
   alias Axonn.Mailer.UnisenderGo
-  alias Axonn.TestSupport.Generators
+  alias Axonn.Platform.TestSupport.Generators
 
   @limited ~s({"status":"error","message":"Daily limit exceeded","code":1599})
   @hour 60 * 60

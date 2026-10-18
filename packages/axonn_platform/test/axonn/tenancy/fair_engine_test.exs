@@ -347,16 +347,14 @@ defmodule Axonn.Tenancy.FairEngineTest do
     end
   end
 
-  describe "site captures share the capture queue (design/FR-269)" do
-    @tag subject: "Axonn.Tenancy.FairEngine/capture-s-ten-page-jobs-enqueued-first"
-    test "a capture's ten page jobs enqueued first do not hold a later capture back", ctx do
-      # Captures all run as the house tenant and carry `capture_id`, not
-      # `tenant_id`, so without their own key they are one FIFO partition.
+  describe "jobs partitioned by their own id rather than a tenant" do
+    @tag subject: "Axonn.Tenancy.FairEngine/ten-jobs-under-one-id-do-not-hold-a-later-id-back"
+    test "ten jobs under one id enqueued first do not hold a later id back", ctx do
       insert(ctx.queue, ctx.loud, 10, key: "capture_id")
       insert(ctx.queue, ctx.quiet, 1, key: "capture_id")
 
       assert ctx.quiet in fetch(ctx.queue, 4),
-             "a later capture waited behind an earlier one's page jobs"
+             "a later id waited behind an earlier one's jobs"
     end
   end
 

@@ -44,6 +44,7 @@ defmodule Axonn.ModelAccess.RefusalClassificationTest do
   alias Axonn.ModelAccess.Backend
 
   describe "the refusal vocabulary (T059, FR-007)" do
+    @tag subject: "Axonn.ModelAccess.Backend/reason-fr-007-names-name"
     test "🔒 every reason FR-007 names by name is a member" do
       # ⚠️ Asserted against the four words the requirement itself uses. A test
       # that read the list back off `Backend.refusal_reasons/0` and checked it
@@ -56,6 +57,7 @@ defmodule Axonn.ModelAccess.RefusalClassificationTest do
       end
     end
 
+    @tag subject: "Axonn.ModelAccess.Backend/refusal-retriable-half-fr-007"
     test "🔒 a refusal is retriable, which is the half of FR-007 that is not an absence" do
       for reason <- Backend.refusal_reasons() do
         assert Backend.refusal(reason, "detail").retriable?,
@@ -64,6 +66,7 @@ defmodule Axonn.ModelAccess.RefusalClassificationTest do
       end
     end
 
+    @tag subject: "Axonn.ModelAccess.Backend/refusal-requires-detail-bare-reason"
     test "🔒 a refusal requires a detail, so a bare reason cannot ship" do
       # Same rule `unavailable/3` already enforces: the reason names the class
       # of problem, the detail names the instance, and the instance is what an
@@ -76,6 +79,7 @@ defmodule Axonn.ModelAccess.RefusalClassificationTest do
       assert_raise FunctionClauseError, fn -> Backend.refusal(:rate_limit, nil_detail()) end
     end
 
+    @tag subject: "Axonn.ModelAccess.Backend/reason-outside-closed-set-rejected"
     test "🔒 a reason outside the closed set is rejected rather than accepted" do
       outside = String.to_atom("the_model_was_wrong_#{System.unique_integer([:positive])}")
       assert_raise FunctionClauseError, fn -> Backend.refusal(outside, "d") end
@@ -83,6 +87,7 @@ defmodule Axonn.ModelAccess.RefusalClassificationTest do
   end
 
   describe "a refusal is not a defect in the work (FR-007)" do
+    @tag subject: "Axonn.ModelAccess.Backend/refusal-recorded-rather-silently-dropped"
     test "🔒 ...and the refusal IS recorded, rather than silently dropped" do
       # ⚠️ This is the test that keeps the one above from passing against total
       # loss. "Not a defect" is satisfied by recording nothing at all, which
@@ -96,6 +101,7 @@ defmodule Axonn.ModelAccess.RefusalClassificationTest do
       end
     end
 
+    @tag subject: "Axonn.ModelAccess.Backend/work-failure-refusal-split-vacuous"
     test "🔒 a work failure is not a refusal, so the split is not vacuous" do
       # Without this, classifying EVERYTHING as a refusal would satisfy every
       # assertion above -- and no run would ever record a defect again.
@@ -111,6 +117,7 @@ defmodule Axonn.ModelAccess.RefusalClassificationTest do
       error_max_budget_usd error_max_structured_output_retries
     )
 
+    @tag subject: "Axonn.ModelAccess.Backend/observed-result-subtype-classifies-refusal"
     test "🔒 no observed result subtype classifies as a refusal" do
       # MEASURED from the v2.1.41 binary -- see the moduledoc. This asserts the
       # measurement rather than a hope: if a future CLI adds a refusal subtype,
@@ -129,6 +136,7 @@ defmodule Axonn.ModelAccess.RefusalClassificationTest do
       end
     end
 
+    @tag subject: "Axonn.ModelAccess.Backend/measured-401-arrives-wearing-subtype"
     test "🔒 MEASURED: a 401 arrives wearing subtype \"success\" and is NOT a success" do
       # ⚠️ This is the whole of T059's finding, captured verbatim. Probed twice
       # against v2.1.41 with an invalid ANTHROPIC_API_KEY: after 185s of
@@ -164,6 +172,7 @@ defmodule Axonn.ModelAccess.RefusalClassificationTest do
       assert refusal.retriable?
     end
 
+    @tag subject: "Axonn.ModelAccess.Backend/genuine-success-still-success-refusal"
     test "🔒 a genuine success is still a success, so the refusal check is not vacuous" do
       # Without this, classifying every result as a refusal satisfies the test
       # above and no run ever completes.
@@ -176,6 +185,7 @@ defmodule Axonn.ModelAccess.RefusalClassificationTest do
                })
     end
 
+    @tag subject: "Axonn.ModelAccess.Backend/error-alone-make-run-refusal"
     test "🔒 is_error alone does not make a run a refusal" do
       # ⚠️ The over-reach guard. `is_error: true` with no provider status is
       # the WORK failing, and marking it retriable would loop on a real defect
@@ -199,6 +209,7 @@ defmodule Axonn.ModelAccess.RefusalClassificationTest do
                "and no defect would ever be recorded"
     end
 
+    @tag subject: "Axonn.ModelAccess.Backend/unrelated-subtype-still-routes-work"
     test "🔒 an unrelated subtype still routes to the work-failure path" do
       # Pins what the test above deliberately does NOT cover, so the two are
       # not confused for each other again.
@@ -211,6 +222,7 @@ defmodule Axonn.ModelAccess.RefusalClassificationTest do
                })
     end
 
+    @tag subject: "Axonn.ModelAccess.Backend/status-mentioned-legitimate-output-become"
     test "🔒 a status mentioned in legitimate output does not become a refusal" do
       # The mirror of the guard above. A run whose actual work product
       # discusses an HTTP 429 must not be reclassified as having been refused.
@@ -225,6 +237,7 @@ defmodule Axonn.ModelAccess.RefusalClassificationTest do
   end
 
   describe "the refusal taxonomy is keyed on an HTTP status (T059)" do
+    @tag subject: "Axonn.ModelAccess.Backend/status-fr-007-names-classifies"
     test "🔒 each status FR-007 names classifies as its own reason" do
       for {status, expected} <- [
             {429, :rate_limit},
@@ -239,6 +252,7 @@ defmodule Axonn.ModelAccess.RefusalClassificationTest do
       end
     end
 
+    @tag subject: "Axonn.ModelAccess.Backend/status-refusal-left-work-failure"
     test "🔒 a status that is not a refusal is left to the work-failure path" do
       # 400 and 422 are the request being wrong, which IS a defect in what the
       # platform sent -- retrying it unchanged loops forever. Classifying it as
@@ -250,6 +264,7 @@ defmodule Axonn.ModelAccess.RefusalClassificationTest do
       end
     end
 
+    @tag subject: "Axonn.ModelAccess.Backend/403-quota-refusal-req-llm"
     test "🔒 403 is a quota refusal, which req_llm's own table calls non-retryable" do
       # ⚠️ A 403 reads "Forbidden - Insufficient permissions or quota
       # exceeded", and FR-007 names quota a refusal. Treating 403 as

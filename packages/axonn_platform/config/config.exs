@@ -98,7 +98,7 @@ if config_env() == :test do
     access_key_id: System.get_env("AXONN_OBJECTS_ACCESS_KEY_ID") || "GKaxonndev",
     secret_access_key: System.get_env("AXONN_OBJECTS_SECRET_ACCESS_KEY") || "axonndevsecretkey"
 
-  config :axonn, product: Axonn.Platform.TestSupport.Product
+  config :axonn, product: Axonn.Platform.Test.FixtureProduct
 
   config :axonn,
     ash_domains: [
@@ -113,7 +113,7 @@ if config_env() == :test do
       Axonn.Webhooks
     ]
 
-  config :axonn, :tenant_content_domains, [Axonn.TestSupport.Notes]
+  config :axonn, :tenant_content_domains, [Axonn.Platform.TestSupport.Notes]
   config :axonn, token_signing_secret: "KF0XqMgsOnsWhOqcva0dhtmwT+B9jcrT"
   config :axonn, identity_base_url: "http://localhost:4200"
   config :axonn, admin_base_url: "https://admin.axonn.test"

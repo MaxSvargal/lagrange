@@ -4,13 +4,13 @@ defmodule Axonn.Promoted.DeclareSideEffects.OutboxTest do
   `platform/FR-021/S2` -- an effect key recorded twice runs once.
   `platform/FR-021/S3` -- a failing effect retries and records its error.
   """
-  use Axonn.Platform.DataCase, async: false
+  use Axonn.Platform.DataCase, async: true
 
   require Ash.Query
 
   alias Axonn.Resource.Effects
   alias Axonn.Resource.Effects.Testing
-  alias Axonn.TestSupport.Generators
+  alias Axonn.Platform.TestSupport.Generators
 
   setup do
     tenant = Generators.Tenancy.active_tenant()

@@ -1,4 +1,4 @@
-defmodule Axonn.TestSupport.NoteWriter do
+defmodule Axonn.Platform.TestSupport.NoteWriter do
   @moduledoc """
   A worker that writes one note into whatever tenant its args name.
 
@@ -9,14 +9,14 @@ defmodule Axonn.TestSupport.NoteWriter do
 
   @impl true
   def perform_scoped(%Oban.Job{args: args}, scope) do
-    case Axonn.TestSupport.Notes.create_note(args["body"], scope: scope) do
+    case Axonn.Platform.TestSupport.Notes.create_note(args["body"], scope: scope) do
       {:ok, note} -> {:ok, note.id}
       {:error, reason} -> {:error, reason}
     end
   end
 end
 
-defmodule Axonn.TestSupport.FlakyNoteWriter do
+defmodule Axonn.Platform.TestSupport.FlakyNoteWriter do
   @moduledoc """
   Fails on its first attempt, succeeds on the retry.
 
@@ -37,7 +37,7 @@ defmodule Axonn.TestSupport.FlakyNoteWriter do
     if attempt < 2 do
       {:error, :deliberate_failure}
     else
-      Axonn.TestSupport.Notes.create_note(args["body"], scope: scope)
+      Axonn.Platform.TestSupport.Notes.create_note(args["body"], scope: scope)
       :ok
     end
   end

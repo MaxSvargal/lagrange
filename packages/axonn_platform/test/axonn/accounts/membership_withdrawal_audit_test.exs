@@ -28,7 +28,7 @@ defmodule Axonn.Accounts.MembershipWithdrawalAuditTest do
 
   alias Axonn.Accounts.Event
   alias Axonn.Accounts.Membership
-  alias Axonn.TestSupport.Generators
+  alias Axonn.Platform.TestSupport.Generators
 
   setup do
     tenant_id = Ash.UUID.generate()
@@ -42,6 +42,7 @@ defmodule Axonn.Accounts.MembershipWithdrawalAuditTest do
   end
 
   @tag scenario: "accounts/FR-002/S1"
+  @tag subject: "Axonn.Accounts.Membership/grant-gone"
   test "the grant is gone", ctx do
     assert :ok = withdraw(ctx.bob_grant, ctx.alice)
 
@@ -58,6 +59,7 @@ defmodule Axonn.Accounts.MembershipWithdrawalAuditTest do
   end
 
   @tag scenario: "accounts/FR-002/S1"
+  @tag subject: "Axonn.Accounts.Membership/audit-row-names-withdrew-organization"
   test "the audit row names who withdrew it, which organization, and when", ctx do
     before = DateTime.utc_now()
     assert :ok = withdraw(ctx.bob_grant, ctx.alice)
@@ -80,6 +82,7 @@ defmodule Axonn.Accounts.MembershipWithdrawalAuditTest do
   end
 
   @tag scenario: "accounts/FR-002/S1"
+  @tag subject: "Axonn.Accounts.Membership/organization-recoverable-log-alone"
   test "the organization is recoverable from the log alone", ctx do
     assert :ok = withdraw(ctx.bob_grant, ctx.alice)
 

@@ -18,7 +18,7 @@ defmodule Axonn.Accounts.NotifyOnMembershipTest do
     process, so `set_swoosh_global` is needed; without it every assertion reads
     an empty mailbox and passes. Global mode forbids `async: true`.
   """
-  # keep:named-process -- stops and restarts Oban; swoosh global mode
+  # Sync: stops and restarts Oban; swoosh global mode.
   use Axonn.Platform.DataCase, async: false
 
   import Axonn.Platform.TestSupport.Helpers,
@@ -27,7 +27,7 @@ defmodule Axonn.Accounts.NotifyOnMembershipTest do
   import Swoosh.TestAssertions, only: [set_swoosh_global: 1]
 
   alias Axonn.Accounts
-  alias Axonn.TestSupport.Generators
+  alias Axonn.Platform.TestSupport.Generators
 
   setup :set_swoosh_global
 
@@ -75,6 +75,7 @@ defmodule Axonn.Accounts.NotifyOnMembershipTest do
   describe "an accepted invitation mails the members who asked" do
     @describetag scenario: "accounts/FR-012/S1"
 
+    @tag subject: "Axonn.Accounts/one-mail-one-member-asked"
     test "one mail, to the one member who asked", ctx do
       invitation = invite(ctx)
       flush()
@@ -98,6 +99,7 @@ defmodule Axonn.Accounts.NotifyOnMembershipTest do
       assert email.subject =~ ctx.invited_email
     end
 
+    @tag subject: "Axonn.Accounts/nobody-else-mailed-including-person"
     test "nobody else is mailed, including the person who joined", ctx do
       invitation = invite(ctx)
       flush()
@@ -123,6 +125,7 @@ defmodule Axonn.Accounts.NotifyOnMembershipTest do
       end
     end
 
+    @tag subject: "Axonn.Accounts/new-member-member-exclusion-unfinished"
     test "the new member is a member, so the exclusion is not an unfinished grant", ctx do
       invitation = invite(ctx)
       flush()
@@ -140,6 +143,7 @@ defmodule Axonn.Accounts.NotifyOnMembershipTest do
              |> Enum.sort() == Enum.sort([ctx.asker.id, ctx.invitee.id])
     end
 
+    @tag subject: "Axonn.Accounts/enqueue-refused-leaves-membership-granted"
     test "an enqueue that is refused leaves the membership granted", ctx do
       invitation = invite(ctx)
       flush()
@@ -149,7 +153,7 @@ defmodule Axonn.Accounts.NotifyOnMembershipTest do
       # The Elixir-level refusal, for the reason
       # `apps/axonn/test/axonn/engine/notify_on_run_failure_test.exs` records in full: with no Oban
       # instance running `Oban.insert/1` raises before it opens a statement, so
-      # the acceptance's transaction is untouched and the swallow in
+      # the accept's transaction is untouched and the swallow in
       # `Axonn.Accounts.Invitation.Changes.GrantMembership` is what decides the
       # outcome. `accounts/FR-012`'s "sending MUST NOT be able to undo the
       # membership" is this assertion.
@@ -169,7 +173,7 @@ defmodule Axonn.Accounts.NotifyOnMembershipTest do
     end
   end
 
-  describe "a refused second acceptance" do
+  describe "a refused second accept" do
     @describetag scenario: "accounts/FR-012/S2"
 
     test "sends no second mail", ctx do
@@ -187,7 +191,7 @@ defmodule Axonn.Accounts.NotifyOnMembershipTest do
       assert {:error, _refused} = Accounts.accept_invitation(accepted, actor: ctx.invitee)
       drain()
 
-      assert mailbox() == [], "a refused second acceptance produced a second mail."
+      assert mailbox() == [], "a refused second accept produced a second mail."
     end
   end
 

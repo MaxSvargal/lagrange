@@ -9,10 +9,9 @@ defmodule Axonn.Accounts.Unisender.UnisenderCredentialTest do
   A `Req` error struct carries the request that produced it, request headers
   included, and the credential travels in `X-API-KEY`. A worker that put such an
   error into a job's `errors` column verbatim would write the key into a table
-  operators read and paste. `Axonn.Design.Refero.Credential.redact/1` exists for
-  the same reason and is the shape copied here.
+  operators read and paste.
   """
-  # keep:needs-lib-seam -- swaps Axonn.Mailer.UnisenderGo.Credential
+  # Sync: swaps Axonn.Mailer.UnisenderGo.Credential.
   use ExUnit.Case, async: false
 
   alias Axonn.Mailer.UnisenderGo
@@ -56,7 +55,7 @@ defmodule Axonn.Accounts.Unisender.UnisenderCredentialTest do
 
       email =
         Swoosh.Email.new()
-        |> Swoosh.Email.from({"Axonn", "noreply@axonn.io"})
+        |> Swoosh.Email.from({"Axonn", "noreply@example.com"})
         |> Swoosh.Email.to("someone@example.test")
         |> Swoosh.Email.subject("subject")
         |> Swoosh.Email.html_body("<p>body</p>")
@@ -96,7 +95,7 @@ defmodule Axonn.Accounts.Unisender.UnisenderCredentialTest do
       failure = %{
         reason: :timeout,
         request: %{
-          url: "https://go2.unisender.ru/ru/transactional/api/v1/email/send.json",
+          url: "https://go2.unisender.test/ru/transactional/api/v1/email/send.json",
           headers: [{"x-api-key", key}, {"content-type", "application/json"}]
         }
       }

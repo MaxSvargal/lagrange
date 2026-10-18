@@ -31,6 +31,7 @@ defmodule Axonn.Metering.NoGatingSurfaceTest do
 
   describe "🔒 no dormant gating surface remains (metering/FR-005)" do
     @tag criterion: "metering/FR-005/S1"
+    @tag subject: "Axonn.Metering/metering-domain-declares-exactly-resources"
     test "the metering domain declares exactly the resources that are written to" do
       resources = Ash.Domain.Info.resources(Axonn.Metering)
 
@@ -50,6 +51,7 @@ defmodule Axonn.Metering.NoGatingSurfaceTest do
     end
 
     @tag criterion: "metering/FR-005/S1"
+    @tag subject: "Axonn.Metering/gating-counter-admission-module-loadable"
     test "no gating counter or admission module is loadable" do
       for module <- [
             Axonn.Metering.GatingCounter,
@@ -67,6 +69,7 @@ defmodule Axonn.Metering.NoGatingSurfaceTest do
     end
 
     @tag criterion: "metering/FR-005/S1"
+    @tag subject: "Axonn.Metering/bound-stated-enforcement-path-exist"
     test "no bound is stated for an enforcement path that does not exist" do
       # The operator-facing half. A stated overshoot window or reconciliation
       # tolerance reads as evidence something is bounding spend, which is the
@@ -76,6 +79,7 @@ defmodule Axonn.Metering.NoGatingSurfaceTest do
     end
 
     @tag criterion: "metering/FR-005/S1"
+    @tag subject: "Axonn.Metering/read-action-reads-consumption-counter"
     test "no read action reads consumption for a counter's period" do
       # `ConsumptionRecord.for_counter_period` existed so admission could sum a
       # counter's own window. It is the last shape the counter left behind: a
@@ -91,6 +95,7 @@ defmodule Axonn.Metering.NoGatingSurfaceTest do
     end
 
     @tag criterion: "metering/FR-005/S1"
+    @tag subject: "Axonn.Metering/oban-queue-configured-metering-reconciler"
     test "no Oban queue is configured for a metering reconciler" do
       # A queue with no worker still starts pollers, and reads as evidence a
       # reconciler exists.

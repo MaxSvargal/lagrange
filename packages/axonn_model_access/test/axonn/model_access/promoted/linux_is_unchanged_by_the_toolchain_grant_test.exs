@@ -11,7 +11,7 @@ defmodule Promoted.LinuxIsUnchangedByTheToolchainGrantTest do
   `:os.type()` would assert nothing on the machine it runs on and would be
   claiming a result it cannot see. Driving the resolver against a tree with no
   candidate present is the same question with an answer this host can give: no
-  candidate, no grant, no PATH change, and the pinned environment byte-identical
+  candidate, no grant, no PATH change, and the pinned env byte-identical
   to what it was before this change.
 
   The resolver takes no branch on the operating system -- see the change's task

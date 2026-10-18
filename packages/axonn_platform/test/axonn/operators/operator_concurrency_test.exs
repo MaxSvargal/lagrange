@@ -7,7 +7,7 @@ defmodule Axonn.Operators.OperatorConcurrencyTest do
     * callers provisioning the house tenant at once all get one row
       (`tenancy/FR-009`).
   """
-  # keep:real_schemas -- the sweep truncates every public table
+  # Sync: the :real_schemas sweep truncates every public table.
   use Axonn.Platform.DataCase, async: false
 
   # Both oracles race writers at one row, which needs real connections: the
@@ -57,6 +57,7 @@ defmodule Axonn.Operators.OperatorConcurrencyTest do
     })
   end
 
+  @tag subject: "Axonn.Operators/20-concurrent-wrong-sign-ins"
   test "20 concurrent wrong sign-ins lock the operator once" do
     operator = enrolled_operator()
 
@@ -84,6 +85,7 @@ defmodule Axonn.Operators.OperatorConcurrencyTest do
     assert locks == 1
   end
 
+  @tag subject: "Axonn.Operators/concurrent-provision-house-calls-return"
   test "concurrent :provision_house calls return one house tenant" do
     ids =
       1..8

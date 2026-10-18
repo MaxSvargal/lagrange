@@ -9,7 +9,7 @@ defmodule Axonn.Promoted.NameTheModelEveryAgentRunsOn.LaunchNamesItsModelTest do
   Graded on the argv `Args.invocation_args/2` composes, because the argv
   is the only place the CLI reads a choice from. The defaults are set here
   rather than read from `config/`, so the graders hold whatever the shipped
-  environment names.
+  env names.
   """
   # Sync: swaps application env the whole node reads
   use ExUnit.Case, async: false

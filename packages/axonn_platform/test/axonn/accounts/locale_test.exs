@@ -12,8 +12,9 @@ defmodule Axonn.Accounts.LocaleTest do
   alias Axonn.Accounts
   alias Axonn.Accounts.Locale
   alias Axonn.Platform.TestRepo, as: Repo
-  alias Axonn.TestSupport.Generators
+  alias Axonn.Platform.TestSupport.Generators
 
+  @tag subject: "Axonn.Accounts/set-languages-exactly-english-russian"
   test "the set of languages is exactly English and Russian, each with a name" do
     assert Locale.values() == [:en, :ru]
 
@@ -23,6 +24,7 @@ defmodule Axonn.Accounts.LocaleTest do
     end
   end
 
+  @tag subject: "Axonn.Accounts/account-existed-before-column-reads"
   test "an account that existed before the column reads English" do
     id = Ecto.UUID.generate()
 
@@ -37,11 +39,13 @@ defmodule Axonn.Accounts.LocaleTest do
     assert user.locale == :en
   end
 
+  @tag subject: "Axonn.Accounts/new-account-reads-english-until"
   test "a new account reads English until something says otherwise" do
     {user, _password} = Generators.Accounts.user()
     assert user.locale == :en
   end
 
+  @tag subject: "Axonn.Accounts/person-sets-their-language-reads"
   test "a person sets their own language and reads it back" do
     {user, _password} = Generators.Accounts.user()
 
@@ -50,6 +54,7 @@ defmodule Axonn.Accounts.LocaleTest do
     assert Ash.get!(Accounts.User, user.id, actor: user).locale == :ru
   end
 
+  @tag subject: "Axonn.Accounts/language-outside-set-refused-stored"
   test "a language outside the set is refused, not stored" do
     {user, _password} = Generators.Accounts.user()
 
@@ -57,6 +62,7 @@ defmodule Axonn.Accounts.LocaleTest do
     assert Ash.get!(Accounts.User, user.id, actor: user).locale == :en
   end
 
+  @tag subject: "Axonn.Accounts/nobody-changes-another-person-language"
   test "nobody changes another person's language" do
     {user, _password} = Generators.Accounts.user()
     {other, _password} = Generators.Accounts.user()
@@ -65,6 +71,7 @@ defmodule Axonn.Accounts.LocaleTest do
     assert Ash.get!(Accounts.User, user.id, actor: user).locale == :en
   end
 
+  @tag subject: "Axonn.Accounts/change-actor-refused"
   test "a change with no actor is refused" do
     {user, _password} = Generators.Accounts.user()
     assert {:error, %Ash.Error.Forbidden{}} = Accounts.change_locale(user, :ru)

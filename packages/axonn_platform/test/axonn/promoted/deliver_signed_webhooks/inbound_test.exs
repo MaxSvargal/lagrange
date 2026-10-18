@@ -4,6 +4,7 @@ defmodule Axonn.Promoted.DeliverSignedWebhooks.InboundTest do
   `webhooks/FR-004/S2` -- an unverified event is refused.
   `webhooks/FR-004/S3` -- billing's provider is an inbound source.
   """
+  # Sync: swaps the node-wide inbound sources and registers one process name.
   use Axonn.Platform.DataCase, async: false
 
   require Ash.Query

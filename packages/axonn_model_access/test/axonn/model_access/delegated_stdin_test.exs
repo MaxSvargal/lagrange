@@ -46,6 +46,7 @@ defmodule Axonn.ModelAccess.DelegatedStdinTest do
   @hang_window_ms 2_000
 
   describe "🔒 a launched child is not left waiting on stdin (T035)" do
+    @tag subject: "Axonn.ModelAccess.Cli.Launch/child-reads-stdin-sees-eof"
     test "a child that reads stdin sees EOF and exits", ctx do
       opts = Launch.port_options("/bin/cat", [], with_storage([], ctx))
       port = Port.open({:spawn_executable, Launch.wrapper_path()}, opts)
@@ -69,9 +70,10 @@ defmodule Axonn.ModelAccess.DelegatedStdinTest do
 
     # Built by removing the stdin layer from the options the shipping path just
     # produced, rather than by hand-assembling a launch: everything else -- the
-    # wrapper flags, the confinement profile, the environment, the working
+    # wrapper flags, the confinement profile, the env, the working
     # directory -- is byte-identical to the test above, so the difference in
     # outcome has one cause.
+    @tag subject: "Axonn.ModelAccess.Cli.Launch/without-redirect-same-child-hangs"
     test "and without the redirect the same child hangs, which is the defect", ctx do
       opts =
         Launch.port_options("/bin/cat", [], with_storage([], ctx))
@@ -100,6 +102,7 @@ defmodule Axonn.ModelAccess.DelegatedStdinTest do
   # `MAX_ARG_STRLEN` (131072 bytes) and the child never started (`E2BIG`, exit
   # 7). A redirect from a file has no such ceiling on any host.
   describe "🔒 a prompt is delivered on the child's stdin" do
+    @tag subject: "Axonn.ModelAccess.Cli.Launch/child-reads-whole-prompt-byte"
     test "the child reads the whole prompt, byte for byte, and sees EOF", ctx do
       prompt = String.duplicate("0123456789abcdef", 20_000) <> "\nend of prompt"
 
@@ -116,6 +119,7 @@ defmodule Axonn.ModelAccess.DelegatedStdinTest do
              "the prompt is still on the argument list, where Linux caps one string at 131072 bytes"
     end
 
+    @tag subject: "Axonn.ModelAccess.Cli.Launch/file-carried-outlive-launch"
     test "the file that carried it does not outlive the launch", ctx do
       opts =
         Launch.port_options("/bin/cat", [], with_storage([prompt: "hello"], ctx))
@@ -135,6 +139,7 @@ defmodule Axonn.ModelAccess.DelegatedStdinTest do
   end
 
   describe "the shape that carries it" do
+    @tag subject: "Axonn.ModelAccess.Cli.Launch/redirect-applied-wrapper-child-never"
     test "the redirect is applied to the wrapper's child, never to the port", ctx do
       opts = Launch.port_options("/bin/cat", [], with_storage([], ctx))
 

@@ -1,6 +1,6 @@
 defmodule Axonn.Storage.ConfinementTest do
   @moduledoc """
-  The containment rule extracted out of `Axonn.Design.Materializer.Workspace`.
+  The containment rule of a path written under a workspace root.
 
   ## Why the writer's rule is a property and not a table
 
@@ -55,6 +55,7 @@ defmodule Axonn.Storage.ConfinementTest do
   end
 
   describe "check_all/2 -- the writer's rule" do
+    @tag subject: "Axonn.Storage.Confinement/accepts-path-exactly-expansion-strict"
     property "accepts a path exactly when its expansion is a strict descendant of the expanded root" do
       check all(root <- root(), paths <- list_of(path(), max_length: 5)) do
         expanded_root = Path.expand(root)
@@ -71,6 +72,7 @@ defmodule Axonn.Storage.ConfinementTest do
       end
     end
 
+    @tag subject: "Axonn.Storage.Confinement/refuses-whole-set-one-path"
     property "refuses the whole set when any one path escapes" do
       check all(root <- root(), inside <- list_of(relative_path(), max_length: 3)) do
         escape = "../" <> Path.basename(root) <> "-elsewhere/leak"
@@ -80,20 +82,24 @@ defmodule Axonn.Storage.ConfinementTest do
       end
     end
 
+    @tag subject: "Axonn.Storage.Confinement/root-inside-itself"
     test "the root is not inside itself" do
       assert {:error, {:path_escapes_workspace, ["", "."]}} =
                Confinement.check_all("/srv/ws", ["", "."])
     end
 
+    @tag subject: "Axonn.Storage.Confinement/sibling-name-merely-starts-root"
     test "a sibling whose name merely starts with the root's is outside it" do
       assert {:error, {:path_escapes_workspace, ["/srv/workspace-old/app.ex"]}} =
                Confinement.check_all("/srv/workspace", ["/srv/workspace-old/app.ex"])
     end
 
+    @tag subject: "Axonn.Storage.Confinement/absolute-path-inside-root-accepted"
     test "an absolute path inside the root is accepted, as it was before the move" do
       assert :ok = Confinement.check_all("/srv/ws", ["/srv/ws/lib/app.ex"])
     end
 
+    @tag subject: "Axonn.Storage.Confinement/escaping-paths-come-back-sorted"
     test "escaping paths come back sorted, so a refusal reads the same twice" do
       assert {:error, {:path_escapes_workspace, ["../a", "../b", "../c"]}} =
                Confinement.check_all("/srv/ws", ["../c", "../a", "../b"])
@@ -109,26 +115,31 @@ defmodule Axonn.Storage.ConfinementTest do
       %{root: root}
     end
 
+    @tag subject: "Axonn.Storage.Confinement/resolves-path-inside-root-expansion"
     test "resolves a path inside the root to its expansion", %{root: root} do
       assert {:ok, resolved} = Confinement.check(root, "lib/app.ex")
       assert resolved == Path.join(Path.expand(root), "lib/app.ex")
     end
 
+    @tag subject: "Axonn.Storage.Confinement/refuses-climb-naming-path-given"
     test "refuses a climb out, naming the path as it was given", %{root: root} do
       assert {:error, {:path_escapes_workspace, ["../../etc/passwd"]}} =
                Confinement.check(root, "../../etc/passwd")
     end
 
+    @tag subject: "Axonn.Storage.Confinement/refuses-absolute-path-reader-never"
     test "refuses an absolute path, which a reader never has cause to send", %{root: root} do
       assert {:error, {:path_escapes_workspace, ["/etc/passwd"]}} =
                Confinement.check(root, "/etc/passwd")
     end
 
+    @tag subject: "Axonn.Storage.Confinement/refuses-root-itself-because-caller"
     test "refuses the root itself, because every caller is about to open a file", %{root: root} do
       assert {:error, {:path_escapes_workspace, ["."]}} = Confinement.check(root, ".")
       assert {:error, {:path_escapes_workspace, [""]}} = Confinement.check(root, "")
     end
 
+    @tag subject: "Axonn.Storage.Confinement/refuses-symlink-pointing-above-root"
     test "refuses a symlink pointing above the root rather than following it", %{root: root} do
       File.ln_s!("/etc", Path.join(root, "escape"))
 
@@ -136,6 +147,7 @@ defmodule Axonn.Storage.ConfinementTest do
                Confinement.check(root, "escape/passwd")
     end
 
+    @tag subject: "Axonn.Storage.Confinement/accepts-symlink-stays-inside-root"
     test "accepts a symlink that stays inside the root", %{root: root} do
       File.ln_s!("lib", Path.join(root, "source"))
 
@@ -148,6 +160,7 @@ defmodule Axonn.Storage.ConfinementTest do
     # inside the root. Materialization writes no symlinks, so the cost is a
     # file the code view declines to open -- never a file outside the
     # workspace that it opens.
+    @tag subject: "Axonn.Storage.Confinement/refuses-inside-root-symlink-target"
     test "refuses an inside-the-root symlink whose target is written absolutely", %{root: root} do
       File.ln_s!(Path.join(root, "lib"), Path.join(root, "absolute-source"))
 

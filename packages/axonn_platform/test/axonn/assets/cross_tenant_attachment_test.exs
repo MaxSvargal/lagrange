@@ -17,7 +17,7 @@ defmodule Axonn.Assets.CrossTenantAttachmentTest do
 
   alias Axonn.Assets
   alias Axonn.Storage.Objects
-  alias Axonn.TestSupport.Generators
+  alias Axonn.Platform.TestSupport.Generators
 
   setup do
     left = tenant_with_asset("left")
@@ -28,6 +28,7 @@ defmodule Axonn.Assets.CrossTenantAttachmentTest do
 
   describe "🔒 attaching across tenants" do
     @tag criterion: "assets/FR-007/S1"
+    @tag subject: "Axonn.Assets/refused-tag-foreign-side"
     test "is refused when the tag is the foreign side", %{left: left, right: right} do
       assert {:error, error} =
                attach(left.scope, left.tenant.id, left.asset.id, right.tag.id)
@@ -37,6 +38,7 @@ defmodule Axonn.Assets.CrossTenantAttachmentTest do
     end
 
     @tag criterion: "assets/FR-007/S1"
+    @tag subject: "Axonn.Assets/refused-asset-foreign-side"
     test "is refused when the asset is the foreign side", %{left: left, right: right} do
       assert {:error, error} =
                attach(left.scope, left.tenant.id, right.asset.id, left.tag.id)
@@ -46,6 +48,7 @@ defmodule Axonn.Assets.CrossTenantAttachmentTest do
     end
 
     @tag criterion: "assets/FR-007/S1"
+    @tag subject: "Axonn.Assets/refused-both-sides-foreign"
     test "is refused when both sides are foreign", %{left: left, right: right} do
       assert {:error, error} =
                attach(left.scope, left.tenant.id, right.asset.id, right.tag.id)
@@ -58,6 +61,7 @@ defmodule Axonn.Assets.CrossTenantAttachmentTest do
     # above passes against a policy that refuses **everything**, which is the
     # way a both-sides check is most easily broken while looking stricter.
     @tag criterion: "assets/FR-007/S1"
+    @tag subject: "Axonn.Assets/succeeds-both-sides-actor"
     test "succeeds when both sides are the actor's own", %{left: left} do
       assert {:ok, _attachment} =
                attach(left.scope, left.tenant.id, left.asset.id, left.tag.id)
@@ -73,6 +77,7 @@ defmodule Axonn.Assets.CrossTenantAttachmentTest do
     # refused so much as *ignored*. Asserted here because the difference matters
     # to anyone reading the create policy for this guarantee and not finding it.
     @tag criterion: "assets/FR-007/S1"
+    @tag subject: "Axonn.Assets/write-tenant-id-other-scope"
     test "cannot write a tenant_id other than the scope's onto the join",
          %{left: left, right: right} do
       assert {:ok, attachment} =
@@ -112,7 +117,7 @@ defmodule Axonn.Assets.CrossTenantAttachmentTest do
 
     asset =
       Assets.reserve_asset!(
-        "brief.md",
+        "notes.md",
         "text/plain",
         %{tenant_id: tenant.id, project_id: project.id},
         scope: scope

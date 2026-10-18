@@ -9,7 +9,7 @@ defmodule Axonn.Accounts.PasskeyTest do
   alias Axonn.Accounts.PasskeyChallenge
   alias Axonn.Passkeys.Challenges
   alias Axonn.Test.SoftAuthenticator
-  alias Axonn.TestSupport.Generators
+  alias Axonn.Platform.TestSupport.Generators
 
   defp add(user, authenticator \\ nil) do
     authenticator = authenticator || SoftAuthenticator.new(user_handle: user.id)
@@ -18,6 +18,7 @@ defmodule Axonn.Accounts.PasskeyTest do
     Accounts.register_passkey(challenge.id, response, actor: user)
   end
 
+  @tag subject: "Axonn.Accounts/person-adds-renames-removes-passkey"
   test "a person adds, renames and removes a passkey" do
     {user, _} = Generators.Accounts.confirmed_user()
 
@@ -32,6 +33,7 @@ defmodule Axonn.Accounts.PasskeyTest do
     assert Accounts.my_passkeys!(actor: user) == []
   end
 
+  @tag subject: "Axonn.Accounts/adding-passkey-mails-account-address"
   test "adding a passkey mails the account's address" do
     {user, _} = Generators.Accounts.confirmed_user()
     assert {:ok, _passkey} = add(user)
@@ -42,6 +44,7 @@ defmodule Axonn.Accounts.PasskeyTest do
     )
   end
 
+  @tag subject: "Axonn.Accounts/known-authenticator-named-after-itself"
   test "a known authenticator is named after itself" do
     {user, _} = Generators.Accounts.confirmed_user()
     aaguid = Base.decode16!("08987058CADC4B81B6E130DE50DCBE96")
@@ -50,6 +53,7 @@ defmodule Axonn.Accounts.PasskeyTest do
     assert {:ok, %{name: "Windows Hello"}} = add(user, authenticator)
   end
 
+  @tag subject: "Axonn.Accounts/another-person-passkey-reach-action"
   property "another person's passkey is out of reach for every action" do
     {owner, _} = Generators.Accounts.confirmed_user()
     {:ok, passkey} = add(owner)
@@ -70,6 +74,7 @@ defmodule Axonn.Accounts.PasskeyTest do
     assert name == passkey.name
   end
 
+  @tag subject: "Axonn.Accounts/credential-id-held-once"
   test "a credential id is held once" do
     {user, _} = Generators.Accounts.confirmed_user()
     {other, _} = Generators.Accounts.confirmed_user()
@@ -84,6 +89,7 @@ defmodule Axonn.Accounts.PasskeyTest do
     assert [_one] = Ash.read!(Passkey, authorize?: false)
   end
 
+  @tag subject: "Axonn.Accounts/registration-against-spent-another-person"
   test "a registration against a spent or another person's challenge is refused" do
     {user, _} = Generators.Accounts.confirmed_user()
     {other, _} = Generators.Accounts.confirmed_user()
@@ -94,6 +100,7 @@ defmodule Axonn.Accounts.PasskeyTest do
              Accounts.register_passkey(challenge.id, response, actor: user)
   end
 
+  @tag subject: "Axonn.Accounts/registration-another-origin-refused"
   test "a registration from another origin is refused" do
     {user, _} = Generators.Accounts.confirmed_user()
     {:ok, challenge} = Challenges.issue(PasskeyChallenge, :register, {:user_id, user.id})
@@ -108,6 +115,7 @@ defmodule Axonn.Accounts.PasskeyTest do
              Accounts.register_passkey(challenge.id, response, actor: user)
   end
 
+  @tag subject: "Axonn.Accounts/studio-account-gets-passkey"
   test "a studio account gets no passkey" do
     {user, _} = Generators.Accounts.confirmed_user()
     studio = Ash.Seed.update!(user, %{operator_id: Ecto.UUID.generate()})

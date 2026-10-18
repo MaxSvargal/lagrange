@@ -28,7 +28,7 @@ defmodule Axonn.Assets.AssetBytesRoundTripTest do
 
   alias Axonn.Assets
   alias Axonn.Storage.Objects
-  alias Axonn.TestSupport.Generators
+  alias Axonn.Platform.TestSupport.Generators
 
   # A real PNG header followed by bytes chosen to break a lossy path: a NUL, a
   # high byte, and a CRLF. A store or a client that decoded, re-encoded or
@@ -46,6 +46,7 @@ defmodule Axonn.Assets.AssetBytesRoundTripTest do
 
   describe "the round trip" do
     @tag criterion: "assets/store-project-assets/S5"
+    @tag subject: "Axonn.Assets/returns-bytes-written-byte-byte"
     test "returns the bytes that were written, byte for byte",
          %{scope: scope, project: project} do
       assert {:ok, asset} = Assets.store_upload(project.id, "photo.png", @bytes, scope: scope)
@@ -65,9 +66,10 @@ defmodule Axonn.Assets.AssetBytesRoundTripTest do
     end
 
     @tag criterion: "assets/store-project-assets/S5"
+    @tag subject: "Axonn.Assets/puts-object-under-derived-key"
     test "puts the object under the derived key and nowhere else",
          %{tenant: tenant, scope: scope, project: project} do
-      assert {:ok, asset} = Assets.store_upload(project.id, "brief.md", "# Brief\n", scope: scope)
+      assert {:ok, asset} = Assets.store_upload(project.id, "notes.md", "# Notes\n", scope: scope)
       on_exit(fn -> Objects.delete(asset.key) end)
 
       assert {:ok, key} = Objects.key(asset)
@@ -82,6 +84,7 @@ defmodule Axonn.Assets.AssetBytesRoundTripTest do
     # Reserved and never put is not an available asset, and
     # It is still there to be found.
     @tag criterion: "assets/store-project-assets/S5"
+    @tag subject: "Axonn.Assets/leaves-row-available-object-behind"
     test "leaves a row that is not available and has no object behind it",
          %{scope: scope, project: project} do
       assert {:ok, reserved} =
@@ -102,6 +105,7 @@ defmodule Axonn.Assets.AssetBytesRoundTripTest do
     end
 
     @tag criterion: "assets/store-project-assets/S5"
+    @tag subject: "Axonn.Assets/stored-asset-removal-takes-object"
     test "a stored asset's removal takes the object with it",
          %{scope: scope, project: project} do
       {:ok, asset} = Assets.store_upload(project.id, "photo.png", @bytes, scope: scope)

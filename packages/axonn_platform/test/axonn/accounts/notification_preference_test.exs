@@ -30,9 +30,9 @@ defmodule Axonn.Accounts.NotificationPreferenceTest do
   use ExUnitProperties
 
   alias Axonn.Accounts.Notification
-  alias Axonn.TestSupport.Generators
+  alias Axonn.Platform.TestSupport.Generators
 
-  @subjects [:run_failed, :environment_stopped, :member_joined]
+  @subjects [:report_failed, :report_ready, :member_joined]
 
   setup do
     tenant = Generators.Tenancy.active_tenant()
@@ -54,13 +54,14 @@ defmodule Axonn.Accounts.NotificationPreferenceTest do
     # Graded at `Axonn.Accounts.Notification.recipients/4`, not at
     # `Swoosh.Adapters.Test`: the rule holds for every subject, and the three
     # subjects reach mail through three events (a terminal transition, a sandbox
-    # stop, an invitation acceptance). At the mail path this would grade three
+    # stop, an accepted invitation). At the mail path this would grade three
     # paths rather than one rule.
     #
     # `recipients/4` is the one place the rule lives: every sender and
     # every worker asks it, so an empty answer here IS "mailed nothing", and
     # the per-subject mail assertions are `accounts/FR-012/S1`,
     # `agents/FR-003/S1` and `sandbox/FR-106/S1`.
+    @tag subject: "Axonn.Accounts/person-holding-row-subject-recipient"
     test "a person holding no row for a subject is no recipient of it", %{
       tenant: tenant,
       holder: holder
@@ -91,6 +92,7 @@ defmodule Axonn.Accounts.NotificationPreferenceTest do
       assert found == holder.id
     end
 
+    @tag subject: "Axonn.Accounts/person-holding-disabled-row-recipient"
     test "a person holding a disabled row is no recipient either", %{
       tenant: tenant,
       holder: holder
@@ -113,6 +115,7 @@ defmodule Axonn.Accounts.NotificationPreferenceTest do
       end
     end
 
+    @tag subject: "Axonn.Accounts/member-another-organization-recipient"
     test "a member of another organization is no recipient", %{holder: holder} do
       other = Generators.Tenancy.active_tenant()
       Generators.Accounts.membership(holder, other)
@@ -132,6 +135,7 @@ defmodule Axonn.Accounts.NotificationPreferenceTest do
       assert found == holder.id
     end
 
+    @tag subject: "Axonn.Accounts/person-withdrawn-organization-recipient"
     test "a person withdrawn from the organization is no recipient", %{
       tenant: tenant,
       holder: holder
@@ -159,6 +163,7 @@ defmodule Axonn.Accounts.NotificationPreferenceTest do
       assert Notification.recipients(tenant.id, :member_joined, nil) == []
     end
 
+    @tag subject: "Axonn.Accounts/person-named-except-recipient"
     test "the person named in :except is no recipient", %{tenant: tenant, holder: holder} do
       {:ok, _preference} =
         Axonn.Accounts.set_notification_preference(
@@ -178,6 +183,7 @@ defmodule Axonn.Accounts.NotificationPreferenceTest do
   describe "a preference is the holder's own" do
     @describetag scenario: "accounts/FR-011/S2"
 
+    @tag subject: "Axonn.Accounts/holder-reads-their-rows"
     test "the holder reads their own rows", %{tenant: tenant, holder: holder} do
       project_ref = Ash.UUID.generate()
 
@@ -186,7 +192,7 @@ defmodule Axonn.Accounts.NotificationPreferenceTest do
           %{
             user_id: holder.id,
             tenant_id: tenant.id,
-            subject: :run_failed,
+            subject: :report_failed,
             subject_ref: project_ref,
             enabled: true
           },
@@ -197,10 +203,11 @@ defmodule Axonn.Accounts.NotificationPreferenceTest do
                Axonn.Accounts.notification_preferences_in(tenant.id, actor: holder)
 
       assert preference.user_id == holder.id
-      assert preference.subject == :run_failed
+      assert preference.subject == :report_failed
       assert preference.enabled
     end
 
+    @tag subject: "Axonn.Accounts/second-member-same-organization-reads"
     test "a second member of the same organization reads none of them", %{
       tenant: tenant,
       holder: holder,
@@ -221,6 +228,7 @@ defmodule Axonn.Accounts.NotificationPreferenceTest do
                Axonn.Accounts.notification_preferences_in(tenant.id, actor: onlooker)
     end
 
+    @tag subject: "Axonn.Accounts/second-member-same-organization-write"
     test "a second member of the same organization cannot write them", %{
       tenant: tenant,
       holder: holder,
@@ -246,6 +254,7 @@ defmodule Axonn.Accounts.NotificationPreferenceTest do
       assert {:ok, []} = Axonn.Accounts.notification_preferences_in(tenant.id, actor: holder)
     end
 
+    @tag subject: "Axonn.Accounts/unauthenticated-read-refused-rather-answered"
     test "an unauthenticated read is refused rather than answered with every row", %{
       tenant: tenant,
       holder: holder
@@ -255,7 +264,7 @@ defmodule Axonn.Accounts.NotificationPreferenceTest do
           %{
             user_id: holder.id,
             tenant_id: tenant.id,
-            subject: :environment_stopped,
+            subject: :report_ready,
             subject_ref: Ash.UUID.generate(),
             enabled: true
           },
@@ -275,6 +284,7 @@ defmodule Axonn.Accounts.NotificationPreferenceTest do
   describe "a subject the platform cannot notify about" do
     @describetag scenario: "accounts/FR-011/S3"
 
+    @tag subject: "Axonn.Accounts/refused-naming-subject"
     test "it is refused, naming the subject", %{tenant: tenant, holder: holder} do
       assert {:error, %Ash.Error.Invalid{} = error} =
                Axonn.Accounts.set_notification_preference(
@@ -293,6 +303,7 @@ defmodule Axonn.Accounts.NotificationPreferenceTest do
       assert {:ok, []} = Axonn.Accounts.notification_preferences_in(tenant.id, actor: holder)
     end
 
+    @tag subject: "Axonn.Accounts/whole-closed-set-accepted-refusal"
     test "the whole closed set is accepted, so the refusal above is about the set", %{
       tenant: tenant,
       holder: holder

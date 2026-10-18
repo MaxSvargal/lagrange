@@ -1,14 +1,14 @@
 defmodule Axonn.ModelAccess.CliInvokeOptsTest do
   @moduledoc """
-  `Axonn.ModelAccess.Cli.Invoke.opts/2`, the one place a launch's environment
+  `Axonn.ModelAccess.Cli.Invoke.opts/2`, the one place a launch's env
   is filled.
 
-  For any caller environment and any platform sources, `nil` and `""` values
+  For any caller env and any platform sources, `nil` and `""` values
   included: the caller's names win, no `nil` or `""` reaches the port, and no
   name appears twice.
   """
   use ExUnit.Case, async: true
-  # guards: unstated -- a launch environment puts caller names first, with no blanks or repeats
+  # guards: unstated -- a launch env puts caller names first, with no blanks or repeats
   use ExUnitProperties
 
   alias Axonn.ModelAccess.Cli.Invoke
@@ -18,6 +18,7 @@ defmodule Axonn.ModelAccess.CliInvokeOptsTest do
   defp value, do: one_of([constant(nil), constant(""), string(:alphanumeric, min_length: 1)])
   defp pairs, do: list_of(tuple({member_of(@names), value()}), max_length: 6)
 
+  @tag subject: "Axonn.ModelAccess.Cli.Invoke/caller-wins-nothing-blank-forwarded"
   property "the caller wins, nothing blank is forwarded, and no name repeats" do
     check all(
             caller <- pairs(),
@@ -65,7 +66,8 @@ defmodule Axonn.ModelAccess.CliInvokeOptsTest do
     end
   end
 
-  test "thinking: :off is popped, pinned last in the caller's environment, and over its value" do
+  @tag subject: "Axonn.ModelAccess.Cli.Invoke/thinking-off-popped-pinned-last"
+  test "thinking: :off is popped, pinned last in the caller's env, and over its value" do
     opts =
       Invoke.opts([env: [{"MAX_THINKING_TOKENS", "16000"}, {"HTTPS_PROXY", "p"}], thinking: :off],
         operator: [{"CLAUDE_CODE_OAUTH_TOKEN", "t"}]
@@ -80,6 +82,7 @@ defmodule Axonn.ModelAccess.CliInvokeOptsTest do
            ]
   end
 
+  @tag subject: "Axonn.ModelAccess.Cli.Invoke/injected-credential-names-credential-names"
   property "the injected credential names are the credential names the launch env carries" do
     check all(
             caller <- pairs(),
@@ -101,6 +104,7 @@ defmodule Axonn.ModelAccess.CliInvokeOptsTest do
     end
   end
 
+  @tag subject: "Axonn.ModelAccess.Cli.Invoke/dev-ambient-credential-set-forwarded"
   test "a dev ambient credential set to \"\" is not forwarded" do
     assert Invoke.opts([], ambient: [{"CLAUDE_CODE_OAUTH_TOKEN", ""}])[:env] == []
   end

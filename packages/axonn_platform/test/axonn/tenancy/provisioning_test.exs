@@ -14,10 +14,11 @@ defmodule Axonn.Tenancy.ProvisioningTest do
 
   alias Axonn.Scope
   alias Axonn.Tenancy
-  alias Axonn.TestSupport.Generators
-  alias Axonn.TestSupport.Notes
+  alias Axonn.Platform.TestSupport.Generators
+  alias Axonn.Platform.TestSupport.Notes
 
   describe "separation without schemas (`tenancy/FR-001`)" do
+    @tag subject: "Axonn.Tenancy/tenant-distinct-neither-gets-schema"
     test "each tenant is distinct and neither gets a schema" do
       a = Ash.Generator.generate(Generators.Tenancy.tenant())
       b = Ash.Generator.generate(Generators.Tenancy.tenant())
@@ -35,6 +36,7 @@ defmodule Axonn.Tenancy.ProvisioningTest do
              """
     end
 
+    @tag subject: "Axonn.Tenancy/tenant-writable-moment-active-fr"
     test "a tenant is writable the moment it is active (FR-023d)" do
       {tenant, scope} = Generators.Tenancy.tenant_with_scope()
 
@@ -56,6 +58,7 @@ defmodule Axonn.Tenancy.ProvisioningTest do
 
   # Names are unique per founder (`tenancy/FR-013`).
   describe "duplicate provisioning (spec Edge Cases)" do
+    @tag subject: "Axonn.Tenancy/founder-duplicate-name-refused-rather"
     test "a founder's duplicate name is refused rather than creating a second store" do
       admin = Generators.Accounts.platform_admin()
       {founder, _} = Generators.Accounts.user()
@@ -76,6 +79,7 @@ defmodule Axonn.Tenancy.ProvisioningTest do
       assert survivor.state == first.state
     end
 
+    @tag subject: "Axonn.Tenancy/founder-concurrent-duplicate-attempts-yield"
     test "a founder's concurrent duplicate attempts yield exactly one tenant" do
       admin = Generators.Accounts.platform_admin()
       {founder, _} = Generators.Accounts.user()

@@ -30,19 +30,19 @@ defmodule Axonn.ModelAccess.InvocationSizeTest do
   # `safely/2` rescue they need -- are graded in
   # `Axonn.ModelAccess.InvocationSize.AnOversizedInvocationNeverSpawnsTest`.
 
-  # MEASURED 2026-09-16, production host (Linux 6.8, `getconf ARG_MAX` 2097152,
-  # page size 4096), Studio conversation `01a0a95a-eb7b-78b3-a6ef-58b462bf4268`,
-  # variant `959a2922-b990-4328-98ff-9aca2f5173d0`: a `:designer` variant built
-  # from a ~300 KB captured reference exited 7 (`E2BIG`) although the composed
-  # argument list was well under `max_arg_bytes/0`.
+  # MEASURED 2026-09-16 on Linux 6.8 (`getconf ARG_MAX` 2097152, `getconf
+  # PAGESIZE` 4096): a launch built from a ~300 KB reference exited 7
+  # (`E2BIG`) although the composed argument list was well under
+  # `max_arg_bytes/0`.
   #
   # Linux has a second ceiling, per STRING rather than per list:
-  # `MAX_ARG_STRLEN`, 32 pages = 131072 bytes including the NUL. On that host
+  # `MAX_ARG_STRLEN`, 32 × `PAGESIZE` = 131072 bytes including the NUL. On that host
   # `/bin/true <131071 bytes>` runs, `/bin/true <131072 bytes>` is refused with
   # "Argument list too long", and five 100 KB arguments together run fine. The
   # whole prompt was ONE argument, so a check on the sum could never see it.
   # darwin has no per-string limit, which is why no local run ever failed.
   describe "🔒 no single argument can reach Linux's per-string ceiling" do
+    @tag subject: "Axonn.ModelAccess.Cli.Args/prompt-larger-max-arg-strlen"
     test "a prompt larger than MAX_ARG_STRLEN is not carried on the argument list" do
       prompt = String.duplicate("a", 300_000)
 
@@ -59,6 +59,7 @@ defmodule Axonn.ModelAccess.InvocationSizeTest do
       refute prompt in args
     end
 
+    @tag subject: "Axonn.ModelAccess.Cli.Args/argument-over-per-string-ceiling"
     test "an argument over the per-string ceiling is refused before launch, naming it" do
       message =
         assert_raise ArgumentError, fn ->
@@ -70,6 +71,7 @@ defmodule Axonn.ModelAccess.InvocationSizeTest do
   end
 
   describe "🔒 the ceiling is a constant, not a host probe (D4)" do
+    @tag subject: "Axonn.ModelAccess.Cli.Args/configured-default-below-arg-max"
     test "the configured default is below the ARG_MAX measured on this host" do
       # ⚠️ `:erlang.system_info(:max_arg_length)` raises `badarg` -- MEASURED,
       # and asserted here so nobody re-tries the probe. The kernel counts argv
@@ -79,10 +81,12 @@ defmodule Axonn.ModelAccess.InvocationSizeTest do
       assert Args.max_arg_bytes() < 1_048_576
     end
 
+    @tag subject: "Axonn.ModelAccess.Cli.Args/delegating-fa-ade-exposes-same"
     test "the delegating façade exposes the same number" do
       assert Args.max_arg_bytes() == Args.max_arg_bytes()
     end
 
+    @tag subject: "Axonn.ModelAccess.Cli.Args/argument-counted-nul-kernel-counts"
     test "each argument is counted with the NUL the kernel counts" do
       assert Args.arg_bytes(["ab", "cde"]) == 2 + 1 + 3 + 1
       assert Args.arg_bytes([]) == 0

@@ -23,6 +23,7 @@ defmodule Axonn.Tenancy.StrandedStateTest do
     }
   end
 
+  @tag subject: "Axonn.Tenancy.Stranded/state-provisioning-reported-stranded"
   test "🔒 no state but :provisioning can be reported stranded" do
     states = Ash.Resource.Info.attribute(Tenant, :state).constraints[:one_of]
 

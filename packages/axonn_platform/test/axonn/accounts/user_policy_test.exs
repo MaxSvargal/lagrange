@@ -26,7 +26,7 @@ defmodule Axonn.Accounts.UserPolicyTest do
   # guards: unstated -- a user reads only their own user record, and an operator reads every user
 
   alias Axonn.Accounts.User
-  alias Axonn.TestSupport.Generators
+  alias Axonn.Platform.TestSupport.Generators
 
   defp read_users(actor) do
     User
@@ -34,6 +34,7 @@ defmodule Axonn.Accounts.UserPolicyTest do
     |> Ash.read()
   end
 
+  @tag subject: "Axonn.Accounts.User/user-read-themselves"
   test "a user can read themselves" do
     {user, _password} = Generators.Accounts.user()
 
@@ -41,6 +42,7 @@ defmodule Axonn.Accounts.UserPolicyTest do
     assert Enum.map(results, & &1.id) == [user.id]
   end
 
+  @tag subject: "Axonn.Accounts.User/user-read-anyone-else"
   test "a user cannot read anyone else" do
     {user, _password} = Generators.Accounts.user()
     {other, _password} = Generators.Accounts.user()
@@ -58,6 +60,7 @@ defmodule Axonn.Accounts.UserPolicyTest do
            """
   end
 
+  @tag subject: "Axonn.Accounts.User/request-actor-refused-outright"
   test "a request with no actor is refused outright" do
     {_user, _password} = Generators.Accounts.user()
 
@@ -68,6 +71,7 @@ defmodule Axonn.Accounts.UserPolicyTest do
     assert {:error, %Ash.Error.Forbidden{}} = read_users(nil)
   end
 
+  @tag subject: "Axonn.Accounts.User/platform-operator-read-user"
   test "a platform operator can read every user" do
     {a, _password} = Generators.Accounts.user()
     {b, _password} = Generators.Accounts.user()
@@ -79,6 +83,7 @@ defmodule Axonn.Accounts.UserPolicyTest do
     assert b.id in ids
   end
 
+  @tag subject: "Axonn.Accounts.User/authentication-reads-affected"
   test "authentication's own reads are not affected" do
     # The bypass the installer left in place. Sign-in has to read the user it is
     # about to authenticate, and it does so *before* there is an actor — so if

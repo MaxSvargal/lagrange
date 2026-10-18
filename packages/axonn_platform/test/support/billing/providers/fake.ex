@@ -155,14 +155,14 @@ defmodule Axonn.Billing.Providers.Fake do
 
     if scripted_checkout?(),
       do: {:ok, success_url},
-      else: {:ok, checkout_page(customer_ref, refs, success_url)}
+      else: {:ok, checkout_session(customer_ref, refs, success_url)}
   end
 
   defp scripted_checkout?,
     do:
       :axonn |> Axonn.Config.get_env(Axonn.Billing, []) |> Keyword.get(:scripted_checkout?, false)
 
-  defp checkout_page(customer_ref, refs, return_url) do
+  defp checkout_session(customer_ref, refs, return_url) do
     query =
       URI.encode_query(%{
         "customer" => customer_ref,

@@ -29,7 +29,7 @@ defmodule Axonn.Tenancy.Workers.TenancyReconcilerTest do
   import Axonn.Platform.TestSupport.Helpers, only: [stored_tenant: 1, tenant_schema_count: 0]
 
   alias Axonn.Accounts
-  alias Axonn.TestSupport.Generators
+  alias Axonn.Platform.TestSupport.Generators
   alias Axonn.Tenancy
   alias Axonn.Tenancy.FoundingBound
   alias Axonn.Tenancy.Stranded

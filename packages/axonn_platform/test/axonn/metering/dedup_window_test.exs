@@ -28,7 +28,7 @@ defmodule Axonn.Metering.DedupWindowTest do
   # guards: unstated -- a re-report outside the dedup window is flagged, and never billed twice
 
   alias Axonn.Metering.Bounds
-  alias Axonn.TestSupport.Generators
+  alias Axonn.Platform.TestSupport.Generators
 
   setup do
     %{
@@ -38,6 +38,7 @@ defmodule Axonn.Metering.DedupWindowTest do
   end
 
   describe "🔒 a re-report inside the window is collapsed (FR-025)" do
+    @tag subject: "Axonn.Metering/second-report-create-second-row"
     test "the second report does not create a second row", ctx do
       attrs = report(ctx)
 
@@ -48,6 +49,7 @@ defmodule Axonn.Metering.DedupWindowTest do
       assert second.__metadata__.upsert_action == :update
     end
 
+    @tag subject: "Axonn.Metering/reported-collapse-fresh-insert"
     test "and is reported as a collapse, not as a fresh insert", ctx do
       attrs = report(ctx)
 
@@ -60,6 +62,7 @@ defmodule Axonn.Metering.DedupWindowTest do
   end
 
   describe "🔒 a re-report outside the window is distinguishable (FR-025c)" do
+    @tag subject: "Axonn.Metering/late-re-report-flagged-rather"
     test "a late re-report is flagged rather than silently collapsed", ctx do
       attrs = report(ctx)
       {:ok, first} = Axonn.Metering.record_consumption(attrs, actor: ctx.actor)
@@ -83,6 +86,7 @@ defmodule Axonn.Metering.DedupWindowTest do
       """
     end
 
+    @tag subject: "Axonn.Metering/re-report-inside-window-flagged"
     test "a re-report inside the window is NOT flagged", ctx do
       # ⚠️ The positive control. Without it, `late_rereport?/1` returning true
       # for everything passes the test above while making the flag meaningless.
@@ -93,11 +97,13 @@ defmodule Axonn.Metering.DedupWindowTest do
       refute Axonn.Metering.late_rereport?(prompt)
     end
 
+    @tag subject: "Axonn.Metering/first-report-never-flagged-late"
     test "a first report is never flagged as a late re-report", ctx do
       {:ok, first} = Axonn.Metering.record_consumption(report(ctx), actor: ctx.actor)
       refute Axonn.Metering.late_rereport?(first)
     end
 
+    @tag subject: "Axonn.Metering/late-re-report-still-change"
     test "the late re-report still does not change the billed amount", ctx do
       # FR-025's guarantee must survive FR-025c's flag. Flagging a late
       # re-report is a signal to an operator, not permission to re-bill.
@@ -121,8 +127,9 @@ defmodule Axonn.Metering.DedupWindowTest do
   end
 
   describe "🔒 the window is measured on a field the caller cannot supply" do
+    @tag subject: "Axonn.Metering/old-occurred-make-fresh-report"
     test "⚠️ an old occurred_at does not make a fresh report look late", ctx do
-      # THE attack this design exists to prevent. `occurred_at` is accepted on
+      # THE attack this window exists to prevent. `occurred_at` is accepted on
       # the action, so if the window were measured against it a caller could
       # report a duplicate with a backdated timestamp, have it judged "outside
       # the window", and -- under any implementation that admitted late
@@ -162,6 +169,7 @@ defmodule Axonn.Metering.DedupWindowTest do
   end
 
   describe "🔒 the writer notices a late re-report (T100)" do
+    @tag subject: "Axonn.Metering/meteringwriter-emits-alert-window-exceeded"
     test "MeteringWriter emits an alert when the window is exceeded", ctx do
       # ⚠️ Written because `late_rereport?/1` had NO production caller. A
       # distinguishable condition that nothing distinguishes is the same
@@ -179,6 +187,7 @@ defmodule Axonn.Metering.DedupWindowTest do
       assert measurements.window_ms == Bounds.deduplication_window_ms()
     end
 
+    @tag subject: "Axonn.Metering/stays-quiet-window-re-report"
     test "and stays quiet for an in-window re-report", ctx do
       # The positive control for the caller, mirroring the one on the flag.
       attach()
@@ -190,6 +199,7 @@ defmodule Axonn.Metering.DedupWindowTest do
       refute_receive {:late_rereport, _, _}, 100
     end
 
+    @tag subject: "Axonn.Metering/stays-quiet-first-write"
     test "and stays quiet for a first write", ctx do
       attach()
       assert :ok = perform_write(report(ctx))

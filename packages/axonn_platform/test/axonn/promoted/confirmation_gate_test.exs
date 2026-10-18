@@ -51,7 +51,7 @@ defmodule Contract.ConfirmationGateTest do
   alias AshAuthentication.Errors.UnconfirmedUser
   alias Axonn.Accounts.LocalIdentity
   alias Axonn.Accounts.User
-  alias Axonn.TestSupport.Generators
+  alias Axonn.Platform.TestSupport.Generators
 
   describe "accounts/FR-017/S1 — registering starts no session" do
     @describetag scenario: "accounts/FR-017/S1"

@@ -14,8 +14,8 @@ defmodule Axonn.Tenancy.OffboardingTest do
 
   alias Axonn.Metering
   alias Axonn.Tenancy
-  alias Axonn.TestSupport.Generators
-  alias Axonn.TestSupport.NoteWriter
+  alias Axonn.Platform.TestSupport.Generators
+  alias Axonn.Platform.TestSupport.NoteWriter
 
   @period_start ~U[2026-05-01 00:00:00.000000Z]
   @period_end ~U[2026-06-01 00:00:00.000000Z]
@@ -26,6 +26,7 @@ defmodule Axonn.Tenancy.OffboardingTest do
 
   describe "finalize_offboarding (SC-010, FR-005, `tenancy/FR-001`)" do
     @tag criterion: "tenancy/FR-001/S2"
+    @tag subject: "Axonn.Tenancy/destroys-tenant-without-dropping-schema"
     test "destroys the tenant without dropping a schema or the evidence", %{admin: admin} do
       tenant = Generators.Tenancy.active_tenant()
       spend = consumption_record(tenant, admin)
@@ -60,6 +61,7 @@ defmodule Axonn.Tenancy.OffboardingTest do
     end
 
     @tag criterion: "tenancy/FR-001/S2"
+    @tag subject: "Axonn.Tenancy/leaves-another-tenant-records-untouched"
     test "leaves another tenant's records untouched", %{admin: admin} do
       doomed = Generators.Tenancy.active_tenant()
       survivor = Generators.Tenancy.active_tenant()
@@ -80,6 +82,7 @@ defmodule Axonn.Tenancy.OffboardingTest do
              "the offboarded tenant's records still name it"
     end
 
+    @tag subject: "Axonn.Tenancy/offboarding-tenant-yields-scope-before"
     test "an offboarding tenant yields no scope before teardown even runs", %{admin: admin} do
       tenant = Generators.Tenancy.active_tenant()
       {:ok, tenant} = Tenancy.offboard_tenant(tenant, actor: admin)
@@ -90,6 +93,7 @@ defmodule Axonn.Tenancy.OffboardingTest do
   end
 
   describe "queued work outliving the tenant (002 T065, spec Edge Cases)" do
+    @tag subject: "Axonn.Tenancy/job-enqueued-before-offboarding-fails"
     test "a job enqueued before offboarding fails fast rather than running for a gone tenant",
          %{admin: admin} do
       tenant = Generators.Tenancy.active_tenant()
@@ -114,6 +118,7 @@ defmodule Axonn.Tenancy.OffboardingTest do
                })
     end
 
+    @tag subject: "Axonn.Tenancy/job-refused-while-tenant-merely"
     test "the job is refused while the tenant is merely offboarding", %{admin: admin} do
       tenant = Generators.Tenancy.active_tenant()
       {:ok, tenant} = Tenancy.offboard_tenant(tenant, actor: admin)

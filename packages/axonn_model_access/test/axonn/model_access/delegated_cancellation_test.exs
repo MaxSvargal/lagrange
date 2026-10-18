@@ -56,6 +56,7 @@ defmodule Axonn.ModelAccess.DelegatedCancellationTest do
   @sleep_seconds 3600
 
   describe "🔒 cancellation reaps the immediate child (FR-010)" do
+    @tag subject: "Axonn.ModelAccess/directly-launched-process-survive-genserver"
     test "a directly-launched process does not survive GenServer.stop" do
       duration = unique_duration()
 
@@ -77,6 +78,7 @@ defmodule Axonn.ModelAccess.DelegatedCancellationTest do
   describe "⚠️ MEASURED LIMIT: a backgrounded child is NOT reaped here (FR-011, R18)" do
     @describetag :measured_limit
 
+    @tag subject: "Axonn.ModelAccess/background-job-survives-cancellation-host"
     test "a background job survives cancellation on a host without cgroups" do
       # ⚠️ This test asserts the DEFECT, deliberately.
       #
@@ -125,6 +127,7 @@ defmodule Axonn.ModelAccess.DelegatedCancellationTest do
              "inconsistent: wait_until reported a leak but no survivors are listed"
     end
 
+    @tag subject: "Axonn.ModelAccess/limit-background-job-shell-itself"
     test "🔒 the limit is the background job, not the shell itself" do
       # Distinguishes "shells are never reaped" from "a shell's jobs are never
       # reaped". Without this, the test above could be satisfied by a much

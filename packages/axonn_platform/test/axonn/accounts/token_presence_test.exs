@@ -9,7 +9,7 @@ defmodule Axonn.Accounts.TokenPresenceTest do
   `AshAuthentication.TokenResource.Actions.revoke_jti/4` writes a record nothing
   consults. `FR-030` (a withdrawn membership reaches an open session), `FR-031`
   (an organization leaving `active` stops its sessions) and revoked access become
-  no-ops with no error: the user restores the session by reloading the page.
+  no-ops with no error: the user restores the session by reloading.
 
   No functional test observes it: sign-in, sign-out and revocation all work. A
   replayed credential after revocation is the behavioural counterpart; this is
@@ -29,6 +29,7 @@ defmodule Axonn.Accounts.TokenPresenceTest do
   # guards: 1325bba04, the auth installer left token presence off, so revoked tokens worked
   # guards: unstated -- an open session stops when access is withdrawn or the user is inactive
 
+  @tag subject: "Axonn.Accounts.User/require-token-presence-authentication-true"
   test "require_token_presence_for_authentication? is true" do
     assert AshAuthentication.Info.authentication_tokens_require_token_presence_for_authentication?(
              Axonn.Accounts.User
@@ -48,6 +49,7 @@ defmodule Axonn.Accounts.TokenPresenceTest do
            """
   end
 
+  @tag subject: "Axonn.Accounts.User/store-tokens-true"
   test "store_all_tokens? is true" do
     assert AshAuthentication.Info.authentication_tokens_store_all_tokens?(Axonn.Accounts.User) ==
              true,
@@ -61,6 +63,7 @@ defmodule Axonn.Accounts.TokenPresenceTest do
            """
   end
 
+  @tag subject: "Axonn.Accounts.User/tokens-enabled-point-axonn-accounts"
   test "tokens are enabled and point at Axonn.Accounts.Token" do
     # The assertions above read options on a `tokens` block. This is what makes
     # that block mean anything: with `enabled? false` the two options above are

@@ -26,7 +26,7 @@ defmodule Axonn.Accounts.EventWrittenBeforeTheBumpTest do
   require Ash.Query
 
   alias Axonn.Accounts.Event
-  alias Axonn.TestSupport.Generators
+  alias Axonn.Platform.TestSupport.Generators
 
   # Captured verbatim from `select * from identity_events` on `ash_events`
   # 0.7.0. The three UUIDs are the binaries PostgreSQL held.
@@ -40,6 +40,7 @@ defmodule Axonn.Accounts.EventWrittenBeforeTheBumpTest do
   }
 
   describe "🔒 an event written by ash_events 0.7.0" do
+    @tag subject: "Axonn.Accounts.Event/still-readable-through-resource-under"
     test "is still readable through the resource under 0.8" do
       insert_the_0_7_0_row!()
 

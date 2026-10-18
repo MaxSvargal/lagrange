@@ -4,7 +4,7 @@ defmodule Axonn.Billing.OneKeyRuleTest do
   for the two live prefixes, and no other module in the platform or its
   packages decides a key's mode by its own prefix match.
 
-  The guard reads the AST, as `Axonn.Design.Reference.OneFetchSeamTest` does:
+  The guard reads the AST:
   a string literal that is exactly one of the four secret-key prefixes is a
   prefix decision, while prose and placeholders that merely contain one are
   not.
@@ -19,12 +19,14 @@ defmodule Axonn.Billing.OneKeyRuleTest do
   @rule "sdk/axonn_payments/lib/axonn_payments/key.ex"
 
   describe "billing/FR-012/S2" do
+    @tag subject: "Axonn.Billing/mode-1-answers-one-three"
     property "mode/1 answers one of three for every string" do
       check all(value <- StreamData.string(:printable)) do
         assert Key.mode(value) in [:live, :test, :not_a_secret_key]
       end
     end
 
+    @tag subject: "Axonn.Billing/live-prefix-live-test-prefix"
     property "only a live prefix is live, only a test prefix is test" do
       check all(
               prefix <- StreamData.member_of(@prefixes),
@@ -39,6 +41,7 @@ defmodule Axonn.Billing.OneKeyRuleTest do
       end
     end
 
+    @tag subject: "Axonn.Billing/module-rule-matches-secret-key"
     test "no module but the rule matches on a secret-key prefix" do
       offenders =
         ["apps/*/lib/**/*.ex", "packages/*/lib/**/*.ex", "sdk/*/lib/**/*.ex"]
@@ -54,6 +57,7 @@ defmodule Axonn.Billing.OneKeyRuleTest do
       assert decides_prefix?(File.read!(Path.join(@umbrella, @rule)))
     end
 
+    @tag subject: "Axonn.Billing/scan-sees-shape-claims-see"
     test "the scan sees each shape it claims to see" do
       assert decides_prefix?(~s|def live?("sk_live_" <> _), do: true|)
       assert decides_prefix?(~s|String.starts_with?(key, ["sk_test_", "rk_test_"])|)

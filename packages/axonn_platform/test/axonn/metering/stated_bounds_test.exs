@@ -30,6 +30,7 @@ defmodule Axonn.Metering.StatedBoundsTest do
   alias Axonn.Metering.Bounds
 
   describe "🔒 every stated bound has a value (T073)" do
+    @tag subject: "Axonn.Metering.Bounds/bound-spec-requires-named-value"
     test "every bound the spec requires is named and has a value" do
       # Read as a set so a bound that is silently dropped fails here, rather
       # than only in whichever test happened to mention it.
@@ -54,6 +55,7 @@ defmodule Axonn.Metering.StatedBoundsTest do
       :ok
     end
 
+    @tag subject: "Axonn.Metering.Bounds/config-bound-still-sane-value"
     test "with no config at all, every bound still has a sane value" do
       assert Bounds.deduplication_window_ms() == 7 * 24 * 60 * 60 * 1_000
       assert Bounds.retention_ms() == :indefinite
@@ -61,15 +63,17 @@ defmodule Axonn.Metering.StatedBoundsTest do
   end
 
   describe "🔒 the deduplication window (FR-025c)" do
+    @tag subject: "Axonn.Metering.Bounds/positive-duration"
     test "is a positive duration" do
       assert is_integer(Bounds.deduplication_window_ms())
       assert Bounds.deduplication_window_ms() > 0
     end
 
+    @tag subject: "Axonn.Metering.Bounds/overridable-config"
     test "is overridable from config" do
       # ⚠️ Asserted because "operational configuration" is the spec's own words.
       # A hardcoded constant would satisfy "stated" and fail the requirement's
-      # intent -- an operator could not change it without a deploy.
+      # intent -- an operator could not change it without a release.
       original = Application.get_env(:axonn, Bounds, [])
 
       on_exit(fn -> Application.put_env(:axonn, Bounds, original) end)
@@ -79,10 +83,11 @@ defmodule Axonn.Metering.StatedBoundsTest do
       assert Bounds.deduplication_window_ms() == 1_234
     end
 
+    @tag subject: "Axonn.Metering.Bounds/exceed-retention-period-because-none"
     test "⚠️ does not exceed the retention period, because there is none" do
       # A dedup window longer than retention is unenforceable. FR-029
       # retains financial substance through offboarding with no stated expiry,
-      # so the ceiling does not exist. Recorded as a fact about the design
+      # so the ceiling does not exist. Recorded as a fact about the bound
       # rather than asserted against a bound that was never set.
       assert Bounds.retention_ms() == :indefinite, """
       metering retention acquired a finite period. FR-025c's deduplication

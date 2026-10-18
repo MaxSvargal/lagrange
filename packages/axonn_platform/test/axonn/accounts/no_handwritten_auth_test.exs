@@ -93,8 +93,7 @@ defmodule Axonn.Accounts.NoHandwrittenAuthTest do
   # Prose discusses these fragments in order to forbid them -- this very file
   # would fail its own search if it were in scope -- so the search runs against
   # code. Comment lines start with `#` after optional whitespace; the leading
-  # `@moduledoc` heredoc is stripped the same way
-  # `AxonnWeb.ResponsivenessConformanceExclusionsTest` strips its subject's.
+  # `@moduledoc` heredoc is stripped too.
   defp code_of(path) do
     source = File.read!(path)
 
@@ -117,6 +116,7 @@ defmodule Axonn.Accounts.NoHandwrittenAuthTest do
         do: {Path.relative_to(path, @root), fragment}
   end
 
+  @tag subject: "Axonn.Accounts.Token/search-looking-something"
   test "the search is looking at something" do
     files = all_source_files()
 
@@ -137,6 +137,7 @@ defmodule Axonn.Accounts.NoHandwrittenAuthTest do
     end
   end
 
+  @tag subject: "Axonn.Accounts.Token/first-party-source-hashes-credentials"
   test "no first-party source hashes credentials, mints tokens, or keys a session by identity" do
     found = offenders(all_source_files(), @handwritten_credentials)
 
@@ -158,6 +159,7 @@ defmodule Axonn.Accounts.NoHandwrittenAuthTest do
            """
   end
 
+  @tag subject: "Axonn.Accounts.Token/identity-code-mint-randomness"
   test "identity code does not mint its own randomness" do
     identity_files =
       Path.wildcard(
@@ -195,6 +197,7 @@ defmodule Axonn.Accounts.NoHandwrittenAuthTest do
            """
   end
 
+  @tag subject: "Axonn.Accounts.Token/password-hashing-delegated-declaration-merely"
   test "password hashing is delegated by declaration, not merely absent" do
     # The searches above prove nothing is hashing by hand. They pass equally
     # well against a resource that hashes nothing at all, which would be a

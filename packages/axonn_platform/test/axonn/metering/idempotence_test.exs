@@ -24,10 +24,11 @@ defmodule Axonn.Metering.IdempotenceTest do
   use Axonn.Platform.DataCase, async: true
   use ExUnitProperties
 
-  alias Axonn.TestSupport.Generators
+  alias Axonn.Platform.TestSupport.Generators
 
   @units [:input_tokens, :output_tokens, :cached_input_tokens, :cache_creation_tokens]
 
+  @tag subject: "Axonn.Metering/replay-order-duplication-bills-same"
   property "any replay order with any duplication bills the same total" do
     check all(
             reports <- list_of(report(), min_length: 1, max_length: 8),
@@ -70,6 +71,7 @@ defmodule Axonn.Metering.IdempotenceTest do
     end
   end
 
+  @tag subject: "Axonn.Metering/duplicate-never-overwrites-content-first"
   property "a duplicate never overwrites the content of the first report" do
     check all(report <- report(), max_runs: 20) do
       tenant_ref = "tenant-#{System.unique_integer([:positive])}"
@@ -95,6 +97,7 @@ defmodule Axonn.Metering.IdempotenceTest do
   # metering/FR-026: naming the stage changes nothing about identity. The
   # same unit reported twice is one record, whether or not it names a stage.
   for {label, stage_ref} <- [{"with a stage", "stage-1"}, {"with no stage", nil}] do
+    @tag subject: "Axonn.Metering/same-unit-reported-twice-one/#{label} (metering/FR-026)"
     test "the same unit reported twice is one record, #{label} (metering/FR-026)" do
       tenant_ref = "tenant-#{System.unique_integer([:positive])}"
       actor = Generators.Accounts.platform_admin()
