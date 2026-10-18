@@ -529,7 +529,7 @@ defmodule Ops.Gates do
   defp ledger_opts(:prepush) do
     passed =
       case File.read(ledger()) do
-        {:ok, text} -> String.split(text, "\n", trim: true)
+        {:ok, text} -> String.split(text, "\n", trim: true) -- ["compile"]
         _ -> []
       end
 
@@ -1000,6 +1000,7 @@ defmodule Ops.Gates do
 
       {global, selected} =
         Enum.split_with(selected, &Ops.TestClosure.shares_the_machine?(graph, &1))
+
       keys = Ops.TestClosure.keys_in(graph, selected)
       due = Enum.reject(selected, &Ops.TestClosure.Store.passed?(steady, keys[&1]))
 
@@ -1017,7 +1018,11 @@ defmodule Ops.Gates do
           ),
         else: Mix.raise("tests whose outcome follows the seed:\n" <> Enum.join(reports, "\n"))
     else
-      _ -> Mix.shell().info([:yellow, "product_repeat: no diff against origin/main; skipped"])
+      false ->
+        Mix.raise("product_repeat: #{inspect(changed_files)} is not compiled; run `mix compile`")
+
+      error ->
+        Mix.raise("product_repeat: no diff against origin/main: #{inspect(error)}")
     end
   end
 
