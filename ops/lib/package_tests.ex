@@ -211,7 +211,8 @@ defmodule Ops.PackageTests do
 
   `:files` limits the runs to those files. `:side_by_side` compiles once and
   starts every seed at once, each its own partition, so its own database and
-  ports. `:env` is added to each run's environment.
+  ports, with every scheduler as `--max-cases`. `:env` is added to each run's
+  environment, and `:progress` receives a line as each seed finishes.
   """
   @spec repeat(Path.t(), pos_integer(), keyword()) :: [%{test: String.t(), seed: integer()}]
   def repeat(dir, runs, opts \\ []), do: dir |> seeded_runs(runs, opts) |> differing()
@@ -225,16 +226,20 @@ defmodule Ops.PackageTests do
     env = [{"MIX_ENV", "test"} | Keyword.get(opts, :env, [])]
     seeds = Enum.take(Stream.uniq(Stream.repeatedly(fn -> :rand.uniform(999_999) end)), runs)
 
+    progress = Keyword.get(opts, :progress, fn _ -> :ok end)
+    started = System.monotonic_time(:second)
+
     if opts[:side_by_side] do
       System.cmd("mix", ["compile"], cd: dir, env: env, stderr_to_stdout: true)
-      max_cases = max(div(System.schedulers_online(), runs), 2)
 
       seeds
       |> Enum.with_index(1)
       |> Task.async_stream(
         fn {seed, index} ->
-          args = ["--no-compile", "--max-cases", to_string(max_cases) | files]
-          {seed, run_once(dir, seed, args, [{"MIX_TEST_PARTITION", "#{index}"} | env])}
+          args = ["--no-compile", "--max-cases", to_string(System.schedulers_online()) | files]
+          result = run_once(dir, seed, args, [{"MIX_TEST_PARTITION", "#{index}"} | env])
+          progress.(seed_done(seed, result, started))
+          {seed, result}
         end,
         timeout: :infinity,
         max_concurrency: runs
@@ -244,7 +249,20 @@ defmodule Ops.PackageTests do
         _ -> []
       end)
     else
-      for seed <- seeds, {:ok, failed} <- [run_once(dir, seed, files, env)], do: {seed, failed}
+      for seed <- seeds,
+          result = run_once(dir, seed, files, env),
+          progress.(seed_done(seed, result, started)),
+          {:ok, failed} <- [result],
+          do: {seed, failed}
+    end
+  end
+
+  defp seed_done(seed, result, started) do
+    minutes = Float.round((System.monotonic_time(:second) - started) / 60, 1)
+
+    case result do
+      {:ok, failed} -> "seed #{seed} done after #{minutes} min, #{length(failed)} failures"
+      :error -> "seed #{seed} ran no tests after #{minutes} min"
     end
   end
 

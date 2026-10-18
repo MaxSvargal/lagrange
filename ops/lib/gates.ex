@@ -929,7 +929,7 @@ defmodule Ops.Gates do
 
   # A file steady under every seed is recorded under its closure key, as a steady
   # result and as a pass, so neither this step nor `test.affected` runs it again
-  # until something it loads changes. :machine_global files run their seeds in turn.
+  # until something it loads changes. :machine_global files are left to test.affected.
   defp product_repeat(runs) do
     product_tests_module()
 
@@ -953,23 +953,21 @@ defmodule Ops.Gates do
             Ops.TestClosure.app_dir(test) in Ops.ProductTests.apps(),
             do: test
 
+      {global, selected} = Enum.split_with(selected, &Ops.TestClosure.machine_global?(graph, &1))
       keys = Ops.TestClosure.keys_in(graph, selected)
       due = Enum.reject(selected, &Ops.TestClosure.Store.passed?(steady, keys[&1]))
 
       reports =
-        for {{app, machine_global?}, tests} <-
-              Enum.group_by(
-                due,
-                &{Ops.TestClosure.app_dir(&1), Ops.TestClosure.machine_global?(graph, &1)}
-              ),
-            report <- repeat_files(app, tests, runs, machine_global?, keys, steady, passes),
+        for {app, tests} <- Enum.group_by(due, &Ops.TestClosure.app_dir/1),
+            report <- repeat_files(app, tests, runs, keys, steady, passes),
             do: report
 
       if reports == [],
         do:
           Mix.shell().info(
             "product_repeat: #{length(selected)} selected product tests steady, " <>
-              "#{length(selected) - length(due)} already recorded"
+              "#{length(selected) - length(due)} already recorded, " <>
+              "#{length(global)} machine-global left to test.affected"
           ),
         else: Mix.raise("tests whose outcome follows the seed:\n" <> Enum.join(reports, "\n"))
     else
@@ -977,20 +975,20 @@ defmodule Ops.Gates do
     end
   end
 
-  defp repeat_files(app, tests, runs, machine_global?, keys, steady, passes) do
+  defp repeat_files(app, tests, runs, keys, steady, passes) do
     dir = Path.join(@root, app)
     files = Enum.map(tests, &Path.relative_to(&1, app))
 
-    env =
-      if machine_global?,
-        do: [{"AXONN_MACHINE_GLOBAL", "1"}],
-        else: [{"AXONN_TEST_FRESH_DB", "1"}]
+    Mix.shell().info(
+      "product_repeat: #{app}, #{length(files)} files x #{runs} seeds side by side"
+    )
 
     results =
       Ops.PackageTests.seeded_runs(dir, runs,
         files: files,
-        side_by_side: !machine_global?,
-        env: env
+        side_by_side: true,
+        env: [{"AXONN_TEST_FRESH_DB", "1"}],
+        progress: &Mix.shell().info("product_repeat: #{app} " <> &1)
       )
 
     failed =
@@ -999,7 +997,7 @@ defmodule Ops.Gates do
     if length(results) == runs do
       for {test, file} <- Enum.zip(tests, files), file not in failed do
         Ops.TestClosure.Store.record(steady, keys[test])
-        if !machine_global?, do: Ops.TestClosure.Store.record(passes, keys[test])
+        Ops.TestClosure.Store.record(passes, keys[test])
       end
     end
 
