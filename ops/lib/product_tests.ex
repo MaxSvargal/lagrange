@@ -45,9 +45,14 @@ defmodule Ops.ProductTests do
     source = read(dir, file)
 
     cond do
-      Regex.match?(@grader, Path.join(Path.expand(dir), file)) -> :grader
-      found = Enum.find(@forms, fn {_form, use} -> Regex.match?(use, source) end) -> elem(found, 0)
-      true -> :hand_written
+      Regex.match?(@grader, Path.join(Path.expand(dir), file)) ->
+        :grader
+
+      found = Enum.find(@forms, fn {_form, use} -> Regex.match?(use, source) end) ->
+        elem(found, 0)
+
+      true ->
+        :hand_written
     end
   end
 
@@ -67,7 +72,8 @@ defmodule Ops.ProductTests do
         do: %{
           file: test.file,
           line: test.line,
-          detail: "#{key} names #{prefix}, a framework package's; its test belongs in that package"
+          detail:
+            "#{key} names #{prefix}, a framework package's; its test belongs in that package"
         }
   end
 
@@ -123,9 +129,17 @@ defmodule Ops.ProductTests do
   defp named(dir, key, changed) do
     files =
       case key do
-        "hand_written" -> for %{form: :hand_written, file: f} <- forms(dir), do: f
-        "slow" -> Enum.filter(test_files(dir), &Regex.match?(@slow_tag, read(dir, &1)))
-        "sync" -> Enum.filter(test_files(dir), &(read(dir, &1) =~ ~r/^[ \t]*use\s+[\w.]+.*\basync:\s*false/m))
+        "hand_written" ->
+          for %{form: :hand_written, file: f} <- forms(dir), do: f
+
+        "slow" ->
+          Enum.filter(test_files(dir), &Regex.match?(@slow_tag, read(dir, &1)))
+
+        "sync" ->
+          Enum.filter(
+            test_files(dir),
+            &(read(dir, &1) =~ ~r/^[ \t]*use\s+[\w.]+.*\basync:\s*false/m)
+          )
       end
 
     narrowed = if changed, do: Enum.filter(files, &(&1 in changed)), else: files
@@ -148,7 +162,11 @@ defmodule Ops.ProductTests do
       for %{file: file, ms: ms} = row <- rows,
           ms > @slow_ms,
           row[:slow] in [nil, ""],
-          do: %{file: file, line: nil, detail: "#{file} took #{seconds(ms)} with no `slow:` reason"}
+          do: %{
+            file: file,
+            line: nil,
+            detail: "#{file} took #{seconds(ms)} with no `slow:` reason"
+          }
 
     budget = Keyword.fetch!(opts, :budget_s)
     wall = Keyword.fetch!(opts, :wall_s)

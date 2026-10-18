@@ -1,3 +1,5 @@
+if !Code.ensure_loaded?(Ops.SourceCache), do: Code.require_file("source_cache.ex", __DIR__)
+
 defmodule Ops.DomainGraph do
   @moduledoc """
   The domain reference graph of `apps/axonn/lib/axonn` and the engine and platform packages,
@@ -6,9 +8,8 @@ defmodule Ops.DomainGraph do
   ⚠️ This module is **not compiled into any application**. It lives under
   `ops/lib` and is loaded with `Code.require_file/2` by
   `ops/scripts/domain_graph.exs`, which prints the matrix and, with
-  `--check`, is the `domain_graph` precommit step, and by
-  `apps/axonn/test/domain_graph_baseline_test.exs`, which holds the layer
-  rules. Compiling it into `axonn` would put a build tool in the release and
+  `--check`, is the `domain_graph` precommit step holding the baseline and
+  `forbidden/3`. Compiling it into `axonn` would put a build tool in the release and
   -- since the measurement attributes a file to a domain by its directory --
   add a file to the very tree it measures.
 
@@ -86,6 +87,41 @@ defmodule Ops.DomainGraph do
         do: {from, to, count}
   end
 
+  @platform_contexts ~w(Accounts Billing Hosting Metering Operators Repo Storage Tenancy)
+
+  @doc """
+  The edges of `counts` no baseline may admit, each as a line naming the edge and the
+  rule: an email domain proven through the platform resolver (`platform/FR-034`), an
+  engine that names no product, model access or platform context (`agents/FR-391`,
+  `FR-441`, `FR-442`), a platform node that names nothing above it or nothing of
+  equal or higher rank (`platform/FR-001`, `FR-012`), and a framework node that names
+  no product (`model-access/FR-042`).
+  """
+  def forbidden(counts, layers \\ layers(), ranks \\ ranks()) do
+    named =
+      [{"Accounts", "Routing", "pass the lookup in instead"}] ++
+        for(p <- ~w(Build Design Studio), do: {"Engine", p, "declare a seam in the pipeline"}) ++
+        [{"Engine", "ModelAccess", "call Axonn.Engine.Harness or Axonn.Engine.Models"}] ++
+        for(p <- @platform_contexts, do: {"Engine", p, "reach the platform through a port"})
+
+    explicit =
+      for {from, to, fix} <- named,
+          count = Map.get(counts, {from, to}, 0),
+          count > 0,
+          do: "#{from} -> #{to} (#{count}): #{fix}"
+
+    by_layer =
+      for {{from, to}, count} <- Enum.sort(counts),
+          {layers[from], layers[to]} in [{:l1, :l2}, {:l1, :l3}, {:l2, :l3}],
+          do: "#{from} -> #{to} (#{count}): a #{layers[from]} node names a #{layers[to]} node"
+
+    by_rank =
+      for {from, to, count} <- upward(counts, ranks),
+          do: "#{from} -> #{to} (#{count}): a platform context names one of equal or higher rank"
+
+    Enum.uniq(explicit ++ by_layer ++ by_rank)
+  end
+
   @doc """
   The nodes, in the order the matrix prints them: one per directory under
   `#{@source_root}`, `Axonn` for the modules that sit beside the directories,
@@ -137,6 +173,7 @@ defmodule Ops.DomainGraph do
         end
       end)
     end)
+    |> tap(fn _ -> Ops.SourceCache.save() end)
   end
 
   defp owner(path, root, directories) do
@@ -182,8 +219,10 @@ defmodule Ops.DomainGraph do
 
   `references/1` and `Ops.ContextExports.references/1` both read this one walk.
   """
-  def walk(path) do
-    ast = path |> File.read!() |> Code.string_to_quoted!()
+  def walk(path), do: Ops.SourceCache.fetch(__MODULE__, :walk, path, &walk_source/1)
+
+  defp walk_source(source) do
+    ast = Code.string_to_quoted!(source)
     aliases = local_aliases(ast)
 
     {_ast, found} =

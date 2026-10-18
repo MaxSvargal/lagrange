@@ -246,7 +246,7 @@ what a first one already runs. Two checks hold it:
   listing a module nothing outside names, fails. Each context's listed count
   equals its ceiling in `ops/baselines/context_exports.tsv`; lower it when
   the list shrinks (`platform/FR-031`).
-  `mix run --no-start ops/scripts/context_exports.exs` prints all of these. (check: apps/axonn/test/context_exports_test.exs)
+  `mix run --no-start ops/scripts/context_exports.exs` prints all of these. (check: context_exports)
 - An Ash relationship or a foreign key never points to a higher layer
   (`platform/FR-032`, `platform/FR-033`). (check: reference_layers)
 

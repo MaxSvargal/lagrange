@@ -36,14 +36,14 @@ Layers (ADR 0008): a directory may name the layers below it, never above.
 L3 products and shell: `design/`, `build/`, `studio/`, `release/`, `axonn_web`, `axonn_admin`.
 L2 framework: `engine/` and `tracing/` (`packages/axonn_engine`), `model_access/` (`packages/axonn_model_access`). L1 platform services: the
 rest. `ops/contexts.exs` assigns every directory its layer and lists the modules
-other contexts may name (`platform/FR-003`, `apps/axonn/test/context_exports_test.exs`);
+other contexts may name (`platform/FR-003`, the `context_exports` precommit step);
 Ash domains and their resources are exported unlisted, and
 `ops/baselines/context_exports.tsv` caps each list (`platform/FR-030`, `FR-031`).
 No L1 directory names an L2 or L3 module (`platform/FR-001`). The engine names no
-product: `apps/axonn/test/domain_graph_baseline_test.exs` holds `{"Engine", product}` at 0. (check: apps/axonn/test/domain_graph_baseline_test.exs)
+product: the `domain_graph` step holds `{"Engine", product}` at 0. (check: domain_graph)
 
 Ranks (`platform/FR-012`): each L1 directory has a `rank:` in `ops/contexts.exs`
-and names only L1 directories of lower rank, never one of equal rank. (check: apps/axonn/test/domain_graph_baseline_test.exs)
+and names only L1 directories of lower rank, never one of equal rank. (check: domain_graph)
 
 Rank 0 `repo`, `mailer`; 1 `tenancy/`; 2 `passkeys/`, `storage/`; 3 `accounts/`; 4 `operators/`, `metering/`; 5 `billing/`; 6 `routing/`, `assets/`; 7 `hosting/`; 8 top-level `*.ex` (`Axonn`).
 

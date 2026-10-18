@@ -1,3 +1,5 @@
+if !Code.ensure_loaded?(Ops.SourceCache), do: Code.require_file("source_cache.ex", __DIR__)
+
 if !Code.ensure_loaded?(Ops.ContextExports) do
   Code.require_file("context_exports.ex", __DIR__)
 end
@@ -49,7 +51,12 @@ defmodule Ops.Layers do
   end
 
   def references(path) do
-    ast = path |> File.read!() |> Code.string_to_quoted!()
+    own = Ops.SourceCache.fetch(__MODULE__, :references, path, &web_references/1)
+    Enum.uniq(Ops.ContextExports.references(path) ++ own)
+  end
+
+  defp web_references(source) do
+    ast = Code.string_to_quoted!(source)
 
     {_, aliases} =
       Macro.prewalk(ast, %{}, fn
@@ -73,7 +80,7 @@ defmodule Ops.Layers do
           {node, acc}
       end)
 
-    Enum.uniq(Ops.ContextExports.references(path) ++ found)
+    found
   end
 
   def violations(root, declaration, contexts) do
@@ -111,20 +118,25 @@ defmodule Ops.Layers do
       {kind, file, module}
     end
     |> Enum.sort()
+    |> tap(fn _ -> Ops.SourceCache.save() end)
   end
 
   @doc "Each `Ash.Domain` under `files` with the resources its `resources` block lists, read from source."
   def domains(root, files) do
     for file <- files,
-        {:defmodule, _, [{:__aliases__, _, parts}, [do: body]]} <- modules(Path.join(root, file)),
+        domain <- Ops.SourceCache.fetch(__MODULE__, :domains, Path.join(root, file), &domains/1),
+        do: domain
+  end
+
+  defp domains(source) do
+    for {:defmodule, _, [{:__aliases__, _, parts}, [do: body]]} <- modules(source),
         domain?(body),
         do: {Module.concat(parts), resources(body)}
   end
 
-  defp modules(path) do
+  defp modules(source) do
     {_, found} =
-      path
-      |> File.read!()
+      source
       |> Code.string_to_quoted!()
       |> Macro.prewalk([], fn
         {:defmodule, _, _} = node, acc -> {node, [node | acc]}

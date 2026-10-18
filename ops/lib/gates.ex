@@ -53,7 +53,7 @@ defmodule Ops.Gates do
   @spec list(:precommit | :prepush | :openspec_check) :: [Step.t()]
   def list(:precommit) do
     checks()
-    |> Enum.reject(&(&1.name == "packages compile alone"))
+    |> Enum.reject(&(&1.name in ["packages compile alone", "layers"]))
   end
 
   def list(:prepush) do
@@ -229,16 +229,16 @@ defmodule Ops.Gates do
         run: fn argv -> package_tests(argv) end,
         fix:
           {:edit,
-           "each file:line printed above; lower the package's test.ceiling, never raise it without a `Ratchet-Raise:` trailer"}
+           "each file:line printed above; raise test.ceiling only with a `Ratchet-Raise:` trailer"}
       ),
       step(
         "product_tests",
-        "a product test takes a framework form, is keyed, never sleeps, says why it is sync, and its app stays under test.ceiling (`testing/FR-011` to `FR-015`)",
+        "framework form, keyed, no sleep, sync reason, under test.ceiling (`testing/FR-011`..`FR-015`)",
         scope: "product_tests",
         run: fn argv -> product_tests(argv) end,
         fix:
           {:edit,
-           "each file:line printed above; lower the app's test.ceiling, never raise it without a `Ratchet-Raise:` trailer"}
+           "each file:line printed above; raise test.ceiling only with a `Ratchet-Raise:` trailer"}
       ),
       step(
         "lint.examples",
@@ -261,7 +261,7 @@ defmodule Ops.Gates do
       ),
       step(
         "domain_graph",
-        "no context edge grows past ops/baselines/domain_graph.tsv (`verification/FR-043`)",
+        "no context edge past its baseline or a forbidden rule (`verification/FR-043`)",
         command: "run --no-start ops/scripts/domain_graph.exs --check",
         scope: "domain_graph",
         run: fn _argv ->
@@ -270,7 +270,7 @@ defmodule Ops.Gates do
         needs: [@compile_step],
         fix:
           {:edit,
-           "the edge printed above: call the context's export instead; a deliberate raise is `mix run --no-start ops/scripts/domain_graph.exs --write-baseline --allow-raise` and a reason"}
+           "the edge printed above: call the export; a raise is the script's `--write-baseline --allow-raise` and a reason"}
       ),
       step(
         "reference_layers",
@@ -282,6 +282,28 @@ defmodule Ops.Gates do
         end,
         needs: [@compile_step],
         fix: {:edit, "the relationship printed above: invert it, or hold the id as data"}
+      ),
+      step(
+        "context_exports",
+        "names only exports, each list at its ceiling (`platform/FR-003`)",
+        command: "run --no-start ops/scripts/context_exports.exs",
+        scope: "context_exports",
+        run: fn _argv ->
+          Mix.Task.rerun("run", ["--no-start", "ops/scripts/context_exports.exs"])
+        end,
+        needs: [@compile_step],
+        fix:
+          {:edit, "the reference printed above: name an export, or list it in ops/contexts.exs"}
+      ),
+      step(
+        "layers",
+        "no wrong-way layer reference once blocking (`platform/FR-025`)",
+        command: "run --no-start ops/scripts/layers.exs check",
+        run: fn _argv ->
+          Mix.Task.rerun("run", ["--no-start", "ops/scripts/layers.exs", "check"])
+        end,
+        needs: [@compile_step],
+        fix: {:edit, "the reference printed above: name a lower layer's public module"}
       ),
       step(
         "boundary_opt_outs",
@@ -301,9 +323,7 @@ defmodule Ops.Gates do
         command: "package_surface",
         scope: "package_surface",
         run: fn _argv -> package_surface() end,
-        fix:
-          {:edit,
-           "the export, option or read printed above: call it from a consumer, hide or delete it; raise with `mix package_surface --write` and a Ratchet-Raise: trailer"}
+        fix: {:edit, "the export, option or read printed above: use, hide or delete it"}
       ),
       step(
         "effects.check",
@@ -312,7 +332,7 @@ defmodule Ops.Gates do
         needs: [@compile_step],
         fix:
           {:edit,
-           "each file:line printed above: declare the call in the resource's `effects` section; drop each stale line from ops/baselines/effects_check.tsv"}
+           "each file:line printed above: declare it in the resource's `effects`; drop stale baseline lines"}
       ),
       step(
         "axonn.observability.check",
@@ -321,7 +341,7 @@ defmodule Ops.Gates do
         needs: [@compile_step],
         fix:
           {:edit,
-           "each name or file:line printed above: name a declared target and measure, or call the port through `Axonn.Engine.Binding.call/3`"}
+           "each name or file:line printed above: name a declared target, or call the port through `Binding.call/3`"}
       ),
       step("lint.max_runs", "a `max_runs:` literal states its reason (`verification/FR-019`)",
         scope: "lint.max_runs",

@@ -1,3 +1,5 @@
+if !Code.ensure_loaded?(Ops.SourceCache), do: Code.require_file("source_cache.ex", __DIR__)
+
 if !Code.ensure_loaded?(Ops.DomainGraph) do
   Code.require_file("domain_graph.ex", __DIR__)
 end
@@ -15,9 +17,9 @@ defmodule Ops.ContextExports do
   differs from its ceiling in `ops/baselines/context_exports.tsv`
   (`platform/FR-031`).
 
-  Like `Ops.DomainGraph`, it is not compiled into any application: the
-  contract grader, `apps/axonn/test/context_exports_test.exs` and
-  `ops/scripts/context_exports.exs` load it with `Code.require_file/2`.
+  Like `Ops.DomainGraph`, it is not compiled into any application:
+  `ops/scripts/context_exports.exs`, the `context_exports` precommit step, and
+  the tests load it with `Code.require_file/2`.
 
   A context is a directory under `apps/axonn/lib/axonn`, plus `Axonn` for the
   modules beside the directories. A file outside every context (`application.ex`,
@@ -104,6 +106,8 @@ defmodule Ops.ContextExports do
         to != nil and to != from,
         MapSet.member?(defined, module) or compiled_from_lib?(module),
         do: {file, module}
+  after
+    Ops.SourceCache.save()
   end
 
   defp compiled_from_lib?(module) do
@@ -117,7 +121,14 @@ defmodule Ops.ContextExports do
   end
 
   @doc "The modules `path` defines with `defmodule` or `defprotocol`, nested ones included."
-  def defined(path), do: path |> File.read!() |> Code.string_to_quoted!() |> defined([])
+  def defined(path) do
+    Ops.SourceCache.fetch(
+      __MODULE__,
+      :defined,
+      path,
+      &(&1 |> Code.string_to_quoted!() |> defined([]))
+    )
+  end
 
   defp defined({definer, _, [{:__aliases__, _, parts}, [do: body]]}, prefix)
        when definer in [:defmodule, :defprotocol] and is_list(parts) do
