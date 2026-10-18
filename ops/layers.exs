@@ -42,6 +42,9 @@
     AxonnAdminWeb.ItemAction,
     AxonnAdminWeb.LiveResource,
     AxonnAdminWeb.OpenAction,
+    AxonnAdminWeb.ProductAdmin,
+    AxonnAdminWeb.ProductAdmin.Info,
+    AxonnAdminWeb.Routes,
     AxonnAdminWeb.ScreenGuard,
     AxonnAdminWeb.StepUp,
     # The shell's UI kit, the components every product page renders with.
