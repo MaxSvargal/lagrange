@@ -167,17 +167,27 @@ defmodule Ops.Bookkeeping do
 
   def raises(%{kind: kind} = base, head) do
     before = rows(base)
+    after_ = rows(head)
+    gone = before |> Map.drop(Map.keys(after_)) |> Enum.group_by(&stem(elem(&1, 0)))
 
-    head
-    |> rows()
+    after_
     |> Enum.sort()
-    |> Enum.flat_map(fn {key, row} ->
-      case Map.fetch(before, key) do
-        :error -> [{key, "row", nil, Enum.join(row.values, " ")}]
-        {:ok, was} -> raised_fields(kind, key, was.values, row.values)
+    |> Enum.flat_map_reduce(gone, fn {key, row}, gone ->
+      case {Map.fetch(before, key), Map.get(gone, stem(key), [])} do
+        {{:ok, was}, _} ->
+          {raised_fields(kind, key, was.values, row.values), gone}
+
+        {:error, [{_, was} | rest]} ->
+          {raised_fields(kind, key, was.values, row.values), Map.put(gone, stem(key), rest)}
+
+        {:error, []} ->
+          {[{key, "row", nil, Enum.join(row.values, " ")}], gone}
       end
     end)
+    |> elem(0)
   end
+
+  defp stem(key), do: String.replace(key, ~r/#\d+\z/, "")
 
   defp raised_fields(kind, key, was, now) do
     for {{from, to}, index} <- Enum.with_index(Enum.zip(was, now)),

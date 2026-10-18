@@ -2,16 +2,16 @@
 # Read by `mix openspec.check` ("ratchet raise counts"); lower a row when the
 # count falls. A file with no row allows none.
 apps/axonn/max_runs.ceiling	1
-apps/axonn/prose.ceiling	33
+apps/axonn/prose.ceiling	15
 apps/axonn/untested.ceiling	1
 apps/axonn_admin/prose.ceiling	1
-apps/axonn_web/prose.ceiling	31
+apps/axonn_web/prose.ceiling	14
 apps/axonn_web/smoke.ceiling	4
-apps/axonn_web/studio-surface.ceiling	176
+apps/axonn_web/studio-surface.ceiling	147
 apps/axonn_web/ui-kit-js.ceiling	5
 docs/agents/bytes.ceiling	11
 docs/agents/unenforced-rules.ceiling	1
-ops/baselines/domain_graph.tsv	109
+ops/baselines/domain_graph.tsv	108
 ops/baselines/effects_check.tsv	1
 ops/baselines/hand_made_test_lines.tsv	1
 ops/baselines/context_exports.tsv	14
