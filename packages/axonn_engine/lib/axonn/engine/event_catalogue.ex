@@ -55,7 +55,7 @@ defmodule Axonn.Engine.EventCatalogue do
 
   defp sinks do
     :axonn_engine
-    |> Application.get_env(Axonn.Engine, [])
+    |> Axonn.Config.get_env(Axonn.Engine, [])
     |> Keyword.get(:event_sinks, [])
   end
 end

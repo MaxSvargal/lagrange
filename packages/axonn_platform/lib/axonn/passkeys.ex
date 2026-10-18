@@ -24,10 +24,10 @@ defmodule Axonn.Passkeys do
   """
   @spec relying_party(kind()) :: {:ok, relying_party()} | {:error, :unconfigured}
   def relying_party(:studio),
-    do: from_url(Application.get_env(:axonn, :identity_base_url), "Axonn")
+    do: from_url(Axonn.Config.get_env(:axonn, :identity_base_url), "Axonn")
 
   def relying_party(:admin),
-    do: from_url(Application.get_env(:axonn, :admin_base_url), "Axonn admin")
+    do: from_url(Axonn.Config.get_env(:axonn, :admin_base_url), "Axonn admin")
 
   defp from_url(url, name) when is_binary(url) do
     case URI.parse(String.trim_trailing(url, "/")) do

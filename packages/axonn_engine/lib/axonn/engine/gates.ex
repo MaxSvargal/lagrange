@@ -442,7 +442,7 @@ defmodule Axonn.Engine.Gates do
   @spec wait_seconds() :: pos_integer()
   def wait_seconds do
     :axonn_engine
-    |> Application.get_env(__MODULE__, [])
+    |> Axonn.Config.get_env(__MODULE__, [])
     |> Keyword.get(:wait_seconds, @default_wait_seconds)
   end
 

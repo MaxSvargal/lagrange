@@ -91,7 +91,7 @@ defmodule Axonn.Engine.Waiting do
     opts = [
       json_schema: @schema,
       tools: [],
-      model: :axonn_engine |> Application.get_env(__MODULE__, []) |> Keyword.fetch!(:model),
+      model: :axonn_engine |> Axonn.Config.get_env(__MODULE__, []) |> Keyword.fetch!(:model),
       effort: nil,
       fallback_model: nil,
       max_turns: 3,
@@ -135,5 +135,5 @@ defmodule Axonn.Engine.Waiting do
   end
 
   defp enabled?,
-    do: Keyword.get(Application.get_env(:axonn_engine, __MODULE__, []), :enabled, true)
+    do: Keyword.get(Axonn.Config.get_env(:axonn_engine, __MODULE__, []), :enabled, true)
 end

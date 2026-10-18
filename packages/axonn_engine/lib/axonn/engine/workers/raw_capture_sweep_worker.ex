@@ -62,7 +62,8 @@ defmodule Axonn.Engine.Workers.RawCaptureSweepWorker do
   @doc "The configured retention window, in days."
   @spec retention_days() :: pos_integer()
   def retention_days do
-    Application.get_env(:axonn_engine, __MODULE__, [])[:retention_days] || @default_retention_days
+    Axonn.Config.get_env(:axonn_engine, __MODULE__, [])[:retention_days] ||
+      @default_retention_days
   end
 
   @doc """

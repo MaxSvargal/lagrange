@@ -119,7 +119,7 @@ defmodule Axonn.Metering.Changes.DeidentifyTenantRecords do
   # Raises rather than defaulting: a fallback key in version control makes
   # every surrogate invertible.
   defp key do
-    case Application.get_env(:axonn, __MODULE__, [])[:key] do
+    case Axonn.Config.get_env(:axonn, __MODULE__, [])[:key] do
       key when is_binary(key) and byte_size(key) >= 32 ->
         key
 

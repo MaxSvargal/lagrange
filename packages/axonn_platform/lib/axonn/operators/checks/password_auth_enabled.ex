@@ -12,5 +12,5 @@ defmodule Axonn.Operators.Checks.PasswordAuthEnabled do
 
   @impl true
   def match?(_actor, _context, _opts),
-    do: Application.get_env(:axonn, :operator_password_auth?, false) == true
+    do: Axonn.Config.get_env(:axonn, :operator_password_auth?, false) == true
 end

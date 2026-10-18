@@ -6,7 +6,7 @@ defmodule Axonn.ModelAccess.TestSupport.Config do
   @doc "Merges `overrides` into `key`'s config and restores the previous value on exit."
   def put_config(key, overrides) do
     app = config_app(key)
-    previous = Application.get_env(app, key)
+    previous = Axonn.Config.get_env(app, key)
 
     Application.put_env(app, key, Keyword.merge(previous || [], overrides))
 

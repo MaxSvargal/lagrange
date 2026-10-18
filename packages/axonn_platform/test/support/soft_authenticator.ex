@@ -147,7 +147,7 @@ defmodule Axonn.Test.SoftAuthenticator do
   end
 
   defp studio_origin do
-    uri = URI.parse(Application.fetch_env!(:axonn, :identity_base_url))
+    uri = URI.parse(Axonn.Config.fetch_env!(:axonn, :identity_base_url))
     %URI{scheme: uri.scheme, host: uri.host, port: uri.port} |> URI.to_string()
   end
 

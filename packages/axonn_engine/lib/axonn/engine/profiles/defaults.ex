@@ -122,7 +122,7 @@ defmodule Axonn.Engine.Profiles.Defaults do
 
     %{
       fast:
-        bound_to(Keyword.get(Application.get_env(:axonn_engine, __MODULE__, []), :fast_model)),
+        bound_to(Keyword.get(Axonn.Config.get_env(:axonn_engine, __MODULE__, []), :fast_model)),
       balanced: bound_to(Keyword.get(config, :model)),
       reasoning: bound_to(@reasoning_model)
     }
@@ -142,7 +142,7 @@ defmodule Axonn.Engine.Profiles.Defaults do
 
   defp ladder(role) do
     :axonn_engine
-    |> Application.get_env(Axonn.Engine.Roles.Model, [])
+    |> Axonn.Config.get_env(Axonn.Engine.Roles.Model, [])
     |> Keyword.get(:efforts, [])
     |> Keyword.get(role, [])
     |> Enum.map(&%{effort: &1, tier: nil})

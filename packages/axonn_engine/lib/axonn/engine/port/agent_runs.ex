@@ -213,7 +213,7 @@ defmodule Axonn.Engine.Port.AgentRuns do
   @spec impl() :: module()
   def impl do
     :axonn_engine
-    |> Application.get_env(__MODULE__, [])
+    |> Axonn.Config.get_env(__MODULE__, [])
     |> Keyword.get(:adapter, Axonn.Engine.Port.Live)
   end
 

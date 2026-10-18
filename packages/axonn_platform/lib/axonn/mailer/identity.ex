@@ -22,7 +22,7 @@ defmodule Axonn.Mailer.Identity do
   """
   @spec from() :: t()
   def from do
-    case Application.get_env(:axonn, :identity_from) do
+    case Axonn.Config.get_env(:axonn, :identity_from) do
       {name, address} when is_binary(name) and is_binary(address) and address != "" ->
         {name, address}
 

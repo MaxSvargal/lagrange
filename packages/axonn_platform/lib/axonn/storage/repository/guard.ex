@@ -134,7 +134,7 @@ defmodule Axonn.Storage.Repository.Guard do
   @spec verify_at_boot?() :: boolean()
   def verify_at_boot? do
     :axonn
-    |> Application.get_env(__MODULE__, [])
+    |> Axonn.Config.get_env(__MODULE__, [])
     |> Keyword.get(:verify_at_boot?, true)
   end
 end

@@ -220,7 +220,7 @@ defmodule Axonn.Http.Destination do
 
   defp configured_resolver do
     :axonn
-    |> Application.get_env(__MODULE__, [])
+    |> Axonn.Config.get_env(__MODULE__, [])
     |> Keyword.get(:resolver, &default_resolver/1)
   end
 

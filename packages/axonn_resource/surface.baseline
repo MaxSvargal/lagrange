@@ -14,10 +14,5 @@ unused Axonn.Resource.Verification.Info.ensures/1
 unused Axonn.Scope.from_session/2
 unused Axonn.Verification.Runtime.mode/0
 unused Axonn.Verification.Runtime.record/1
-env lib/axonn/resource.ex 2
-env lib/axonn/resource/effects.ex 1
-env lib/axonn/resource/effects/check.ex 1
-env lib/axonn/resource/objectives.ex 1
+env lib/axonn/config.ex 3
 env lib/axonn/resource/platform_repo.ex 1
-env lib/axonn/scope.ex 1
-env lib/axonn/verification/runtime.ex 1

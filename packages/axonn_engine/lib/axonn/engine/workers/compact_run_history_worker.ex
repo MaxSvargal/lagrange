@@ -63,5 +63,5 @@ defmodule Axonn.Engine.Workers.CompactRunHistoryWorker do
     end
   end
 
-  defp config, do: Application.get_env(:axonn_engine, __MODULE__, [])
+  defp config, do: Axonn.Config.get_env(:axonn_engine, __MODULE__, [])
 end

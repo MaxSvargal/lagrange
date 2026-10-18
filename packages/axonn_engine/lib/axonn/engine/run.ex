@@ -134,7 +134,7 @@ defmodule Axonn.Engine.Run do
   def stage_lease_expiry do
     lease_ms =
       :axonn_engine
-      |> Application.get_env(Axonn.Engine.StageRunner, [])
+      |> Axonn.Config.get_env(Axonn.Engine.StageRunner, [])
       |> Keyword.get(:lease_ms, 90_000)
 
     DateTime.add(Axonn.Engine.Clock.now(), lease_ms, :millisecond)

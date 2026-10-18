@@ -160,7 +160,7 @@ defmodule Axonn.Billing.Providers.Fake do
 
   defp scripted_checkout?,
     do:
-      :axonn |> Application.get_env(Axonn.Billing, []) |> Keyword.get(:scripted_checkout?, false)
+      :axonn |> Axonn.Config.get_env(Axonn.Billing, []) |> Keyword.get(:scripted_checkout?, false)
 
   defp checkout_page(customer_ref, refs, return_url) do
     query =

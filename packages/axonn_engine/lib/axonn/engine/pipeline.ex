@@ -619,7 +619,7 @@ defmodule Axonn.Engine.Pipeline do
   @spec verification_bound() :: {:ok, pos_integer()} | {:error, :verification_bound_unconfigured}
   def verification_bound do
     :axonn_engine
-    |> Application.get_env(__MODULE__, [])
+    |> Axonn.Config.get_env(__MODULE__, [])
     |> Keyword.get(:verification_bound)
     |> case do
       bound when is_integer(bound) and bound > 0 -> {:ok, bound}
@@ -647,7 +647,7 @@ defmodule Axonn.Engine.Pipeline do
   @spec continuation_bound() :: {:ok, pos_integer()} | {:error, :continuation_bound_unconfigured}
   def continuation_bound do
     :axonn_engine
-    |> Application.get_env(__MODULE__, [])
+    |> Axonn.Config.get_env(__MODULE__, [])
     |> Keyword.get(:continuation_bound)
     |> case do
       bound when is_integer(bound) and bound > 0 -> {:ok, bound}

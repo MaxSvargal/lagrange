@@ -97,7 +97,7 @@ defmodule Axonn.Resource.Objectives do
 
   @doc "The store a funnel step is written to: `config :axonn_resource, :funnel_store`."
   @spec funnel_store() :: module() | nil
-  def funnel_store, do: Application.get_env(:axonn_resource, :funnel_store)
+  def funnel_store, do: Axonn.Config.get_env(:axonn_resource, :funnel_store)
 end
 
 defmodule Axonn.Resource.Transformers.Observability do

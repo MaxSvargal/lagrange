@@ -148,7 +148,7 @@ defmodule Axonn.Engine.Runtime do
   """
   @spec stop_grace_ms() :: pos_integer()
   def stop_grace_ms do
-    :axonn_engine |> Application.get_env(__MODULE__, []) |> Keyword.get(:stop_grace_ms, 20_000)
+    :axonn_engine |> Axonn.Config.get_env(__MODULE__, []) |> Keyword.get(:stop_grace_ms, 20_000)
   end
 
   @doc """

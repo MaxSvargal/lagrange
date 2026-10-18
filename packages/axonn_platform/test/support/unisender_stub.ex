@@ -43,7 +43,7 @@ defmodule Axonn.Accounts.Unisender.Support.Stub do
 
   @doc "Bind this stub as the api client for the duration of the test."
   def bind(test_context_owner \\ self()) do
-    previous = Application.get_env(:swoosh, :api_client)
+    previous = Axonn.Config.get_env(:swoosh, :api_client)
     Application.put_env(:swoosh, :api_client, __MODULE__)
 
     ExUnit.Callbacks.on_exit(fn ->

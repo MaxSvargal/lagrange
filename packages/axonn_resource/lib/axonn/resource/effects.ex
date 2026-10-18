@@ -63,7 +63,7 @@ defmodule Axonn.Resource.Effects do
 
   @doc "The outbox `config :axonn_resource, :effects_outbox` names."
   @spec outbox() :: module()
-  def outbox, do: Application.fetch_env!(:axonn_resource, :effects_outbox)
+  def outbox, do: Axonn.Config.fetch_env!(:axonn_resource, :effects_outbox)
 
   @doc """
   Binds a fake for effect `name` in the calling process and the processes it

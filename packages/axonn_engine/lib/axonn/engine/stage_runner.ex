@@ -408,7 +408,7 @@ defmodule Axonn.Engine.StageRunner do
   @spec config(atom()) :: term()
   def config(key) do
     :axonn_engine
-    |> Application.get_env(__MODULE__, [])
+    |> Axonn.Config.get_env(__MODULE__, [])
     |> Keyword.fetch!(key)
   end
 end

@@ -29,6 +29,19 @@ defmodule Ops.ProductTests do
   @browser ~r/^[ \t]*(@moduletag\s+(:playwright\b|\[?[^\n]*\bplaywright:\s*true)|use\s+AxonnWeb\.BrowserCase\b)/m
   @slow_tag ~r/^[ \t]*@moduletag\s+[^\n]*\bslow:\s*"[^"]*\S[^"]*"/m
   @grader ~r{(^|/)openspec/changes/[^/]+/contract/}
+  @source_read ~r/\b(File\.(read!?|stream!|ls!?|exists\?|regular\?)|Path\.wildcard)\(/
+  @tree ~S{(lib|test|dev)(/|"|\b)}
+  @repo_path Regex.compile!(
+               ~S{(File\.\w+!?|Path\.wildcard)\("(\.\./)*} <>
+                 @tree <>
+                 ~S'|(apps|packages|{apps,packages})/[^"\s]*\b' <>
+                 @tree <> ~S{|\[[^\]]*"(apps|packages)"[^\]]*"} <> @tree
+             )
+  @tree_root ~r{(^|"|\.\./|(apps|packages)/[^/"]+/)(lib|test|dev)\b}
+  @inline ~r{(__DIR__|File\.cwd!?\().*"(\.\./)*(lib|test|dev)/}
+  @rooted ~r/__DIR__|File\.cwd!?\(|repo_root\(|@\w*root\b|@umbrella\b/
+  @path_attribute ~r/^[ \t]*@(\w+)\s+(.*)$/m
+  @binding ~r/^[ \t]*\w+\s*=\s*Path\.(join|expand)\(/
 
   @type finding :: Ops.PackageTests.finding()
 
@@ -59,9 +72,10 @@ defmodule Ops.ProductTests do
   @doc """
   `:framework_subject`: a test whose subject key names a module of a
   framework package. `:browser`: a module that drives a browser outside a
-  `use AxonnWeb.Journey, smoke: true`.
+  `use AxonnWeb.Journey, smoke: true`. `:source_read`: a line that reads, or binds for a read, a
+  path under an app's or package's `lib/`, `test/` or `dev/` (`testing/FR-026`).
   """
-  @spec findings(Path.t(), :framework_subject | :browser) :: [finding()]
+  @spec findings(Path.t(), :framework_subject | :browser | :source_read) :: [finding()]
   def findings(dir, :framework_subject) do
     prefixes = framework_namespaces(root_of(dir))
 
@@ -89,6 +103,52 @@ defmodule Ops.ProductTests do
         }
   end
 
+  def findings(dir, :source_read) do
+    for file <- test_files(dir),
+        source = read(dir, file),
+        {rooted, named} = path_attributes(source),
+        reads? = Regex.match?(@source_read, source),
+        {text, line} <- Enum.with_index(String.split(source, "\n"), 1),
+        Regex.match?(@source_read, text) or (reads? and Regex.match?(@binding, text)),
+        source_line?(text, rooted, named),
+        do: %{
+          file: file,
+          line: line,
+          detail:
+            "reads source to assert a rule about it; the rule belongs in a gate: #{String.trim(text)}"
+        }
+  end
+
+  # Attributes holding a path into the repository (`rooted`) and those naming
+  # a `lib/`, `test/` or `dev/` path in it (`named`).
+  defp path_attributes(source) do
+    attributes = Regex.scan(@path_attribute, source)
+
+    rooted =
+      for [_, name, value] <- attributes,
+          Regex.match?(@rooted, value) or Regex.match?(@repo_path, value),
+          do: name
+
+    named =
+      for [_, name, value] <- attributes,
+          name in rooted and (Regex.match?(@repo_path, value) or Regex.match?(@tree_root, value)),
+          do: name
+
+    {rooted, named}
+  end
+
+  defp source_line?(text, rooted, named) do
+    joined =
+      Enum.any?(rooted, fn name ->
+        Regex.match?(~r/@#{name}\b[^"]*"(\.\.\/)*(lib|test|dev)\b/, text)
+      end)
+
+    not (text =~ "fixtures") and
+      (Regex.match?(@repo_path, text) or joined or Regex.match?(@inline, text) or
+         Regex.match?(~r/repo_root\(\)[^"]*"(\.\.\/)*(lib|test|dev)\b/, text) or
+         Enum.any?(named, &Regex.match?(~r/@#{&1}\b/, text)))
+  end
+
   @doc "The counts `test.ceiling` holds for an app, without `wall`."
   def counts(dir) do
     forms = forms(dir)
@@ -105,7 +165,8 @@ defmodule Ops.ProductTests do
   @doc """
   Every count over its row in `dir/test.ceiling`, naming the files (or, for
   `unkeyed`, the tests) behind it; `changed:` narrows the names to those files.
-  Duplicate keys beyond `overlap.baseline` are reported too.
+  Duplicate keys beyond `overlap.baseline` and source reads (`testing/FR-026`)
+  are reported too.
   """
   @spec check(Path.t(), keyword()) :: {:ok, []} | {:over, [finding()]}
   def check(dir, opts \\ []) do
@@ -120,7 +181,7 @@ defmodule Ops.ProductTests do
           file <- named(dir, key, opts[:changed]),
           do: %{file: file, line: nil, detail: "#{key} #{count} > #{ceiling || "no row"}"}
 
-    case over ++ Ops.PackageTests.findings(dir, :overlap, opts) do
+    case over ++ Ops.PackageTests.findings(dir, :overlap, opts) ++ findings(dir, :source_read) do
       [] -> {:ok, []}
       findings -> {:over, findings}
     end

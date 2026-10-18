@@ -57,7 +57,7 @@ defmodule Axonn.Metering.Bounds do
 
   defp config(key, default) do
     :axonn
-    |> Application.get_env(__MODULE__, [])
+    |> Axonn.Config.get_env(__MODULE__, [])
     |> Keyword.get(key, default)
   end
 end

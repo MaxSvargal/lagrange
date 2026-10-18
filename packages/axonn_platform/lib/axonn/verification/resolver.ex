@@ -35,7 +35,7 @@ defmodule Axonn.Verification.Resolver do
   """
   @spec implementation() :: module()
   def implementation do
-    Application.get_env(:axonn, __MODULE__, [])[:implementation] || @default_implementation
+    Axonn.Config.get_env(:axonn, __MODULE__, [])[:implementation] || @default_implementation
   end
 
   @doc "See `c:cname_chain/1`."

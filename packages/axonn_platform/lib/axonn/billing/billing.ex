@@ -95,7 +95,7 @@ defmodule Axonn.Billing do
   @spec secret_key() :: Axonn.Billing.Secret.t() | nil
   def secret_key, do: Keyword.get(config(), :secret_key)
 
-  defp config, do: Application.get_env(:axonn, __MODULE__, [])
+  defp config, do: Axonn.Config.get_env(:axonn, __MODULE__, [])
 
   @doc "PubSub topic a tenant's billing screens listen on."
   @spec topic(Ash.UUID.t()) :: String.t()
@@ -381,7 +381,7 @@ defmodule Axonn.Billing do
   such as `mailto:`; `config :axonn, :sales_contact_url`, nil when unset.
   """
   @spec sales_contact() :: String.t() | nil
-  def sales_contact, do: Application.get_env(:axonn, :sales_contact_url)
+  def sales_contact, do: Axonn.Config.get_env(:axonn, :sales_contact_url)
 
   @doc """
   Reports every subscribed tenant's overage to the provider. Run hourly by

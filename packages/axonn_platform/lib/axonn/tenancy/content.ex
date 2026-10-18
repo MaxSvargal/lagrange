@@ -148,8 +148,8 @@ defmodule Axonn.Tenancy.Content do
 
   defp all_resources do
     domains =
-      Application.fetch_env!(:axonn, :ash_domains) ++
-        Application.get_env(:axonn, :tenant_content_domains, [])
+      Axonn.Config.fetch_env!(:axonn, :ash_domains) ++
+        Axonn.Config.get_env(:axonn, :tenant_content_domains, [])
 
     domains
     |> Enum.flat_map(&Ash.Domain.Info.resources/1)

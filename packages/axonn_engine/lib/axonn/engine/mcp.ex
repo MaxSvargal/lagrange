@@ -113,7 +113,7 @@ defmodule Axonn.Engine.Mcp do
     do: Tools.exposed(Pipelines.for_run(%{pipeline: Map.get(grant, :pipeline)}))
 
   defp scope(%{scope: scope} = grant) do
-    case Application.get_env(:axonn_engine, __MODULE__, [])[:scopes][scope] do
+    case Axonn.Config.get_env(:axonn_engine, __MODULE__, [])[:scopes][scope] do
       nil -> []
       module -> module.tools(grant)
     end

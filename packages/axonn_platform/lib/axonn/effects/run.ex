@@ -19,7 +19,7 @@ defmodule Axonn.Effects.Run do
   @doc "The completion time before which a done run is pruned."
   @spec prune_cutoff() :: DateTime.t()
   def prune_cutoff do
-    days = Application.get_env(:axonn, Axonn.Effects, [])[:retention_days] || @retention_days
+    days = Axonn.Config.get_env(:axonn, Axonn.Effects, [])[:retention_days] || @retention_days
     DateTime.add(DateTime.utc_now(), -days * 24 * 60 * 60, :second)
   end
 

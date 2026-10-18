@@ -17,5 +17,5 @@ defmodule Axonn.Engine.Test.Glue do
   @doc "The app's implementation."
   @spec impl() :: module()
   def impl,
-    do: :axonn_engine |> Application.fetch_env!(Axonn.Engine.Test) |> Keyword.fetch!(:glue)
+    do: :axonn_engine |> Axonn.Config.fetch_env!(Axonn.Engine.Test) |> Keyword.fetch!(:glue)
 end

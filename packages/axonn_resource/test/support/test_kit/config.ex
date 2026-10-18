@@ -1,0 +1,32 @@
+defmodule Axonn.TestKit.Config do
+  @moduledoc """
+  Configuration for one test (`testing/FR-025`): what `Axonn.Config` reads in
+  the test process and the processes it starts, and in no other test.
+  """
+
+  @doc """
+  Sets each `{key, value}` of `entries` under `app` for the calling process,
+  over any value set before. Nothing to restore: it ends with the process.
+  In an `async: false` test the values also reach the processes the
+  application started, which have no `$callers` back to it, as its sandbox's
+  shared mode lends its connection.
+  """
+  @spec with_config(atom(), Enumerable.t()) :: :ok
+  def with_config(app, entries) when is_atom(app) do
+    key = {Axonn.Config, app}
+    Process.put(key, Map.merge(Process.get(key, %{}), Map.new(entries)))
+    share()
+  end
+
+  defp share do
+    with {module, _test} <- Process.get(:"$process_label"),
+         true <- function_exported?(module, :__ex_unit__, 1),
+         %{async?: false} <- module.__ex_unit__(:config),
+         pid when pid != self() <- Process.whereis(Axonn.Config.Shared) do
+      if pid, do: Process.unregister(Axonn.Config.Shared)
+      Process.register(self(), Axonn.Config.Shared)
+    end
+
+    :ok
+  end
+end

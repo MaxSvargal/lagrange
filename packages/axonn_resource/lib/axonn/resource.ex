@@ -169,7 +169,7 @@ defmodule Axonn.Resource do
 
   @doc "The repo `config :axonn_resource, :repo` names (`agents/FR-442`)."
   @spec repo() :: module()
-  def repo, do: Application.fetch_env!(:axonn_resource, :repo)
+  def repo, do: Axonn.Config.fetch_env!(:axonn_resource, :repo)
 
   @doc "Whether `actor` is the `operator` struct of `config :axonn_resource, :operator_access`."
   @spec operator?(term()) :: boolean()
@@ -178,5 +178,5 @@ defmodule Axonn.Resource do
   @doc "One module of `config :axonn_resource, :operator_access`, read at call time."
   @spec operator_access(atom()) :: module()
   def operator_access(key),
-    do: :axonn_resource |> Application.fetch_env!(:operator_access) |> Keyword.fetch!(key)
+    do: :axonn_resource |> Axonn.Config.fetch_env!(:operator_access) |> Keyword.fetch!(key)
 end

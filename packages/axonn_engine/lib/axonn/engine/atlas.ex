@@ -56,7 +56,7 @@ defmodule Axonn.Engine.Atlas do
   """
   @spec build(keyword()) :: t()
   def build(opts \\ []) do
-    opts = Keyword.merge(Application.get_env(:axonn_engine, __MODULE__, []), opts)
+    opts = Keyword.merge(Axonn.Config.get_env(:axonn_engine, __MODULE__, []), opts)
     plan = Keyword.get(opts, :plan, :pro)
     context = Keyword.get(opts, :context) || %Context{plan: plan, tiers: Defaults.tiers()}
 

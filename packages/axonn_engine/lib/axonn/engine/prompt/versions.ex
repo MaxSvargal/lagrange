@@ -87,7 +87,7 @@ defmodule Axonn.Engine.Prompt.Versions do
 
   defp missing(subject, version), do: {:error, "#{subject} has no version #{version}"}
 
-  defp cache?, do: Application.get_env(:axonn_engine, __MODULE__, [])[:cache] != false
+  defp cache?, do: Axonn.Config.get_env(:axonn_engine, __MODULE__, [])[:cache] != false
 
   defp load(subject, version) do
     case Axonn.Engine.prompt_version(subject, version, authorize?: false) do

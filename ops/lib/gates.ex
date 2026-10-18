@@ -223,6 +223,14 @@ defmodule Ops.Gates do
         fix: {:edit, "the failing test printed above, under packages/canvas-editor/"}
       ),
       step(
+        "source_rules",
+        "the rules about source text (`testing/FR-026`)",
+        scope: "source_rules",
+        run: fn _argv -> source_rules() end,
+        needs: [@compile_step],
+        fix: {:edit, "each file:line printed above, or permit it in its rule"}
+      ),
+      step(
         "package_tests",
         "a framework package's tests stay standalone, keyed, unhurried and under its test.ceiling (`testing/FR-006` to `FR-010`)",
         scope: "package_tests",
@@ -1060,6 +1068,13 @@ defmodule Ops.Gates do
   defp where(dir, %{file: nil}), do: dir
   defp where(dir, %{file: file, line: nil}), do: "#{dir}/#{file}"
   defp where(dir, %{file: file, line: line}), do: "#{dir}/#{file}:#{line}"
+
+  defp source_rules do
+    if !Code.ensure_loaded?(Ops.Gates.SourceRules),
+      do: Code.require_file("ops/lib/gates/source_rules.ex", @root)
+
+    Ops.Gates.SourceRules.main([])
+  end
 
   defp package_tests_module do
     if !Code.ensure_loaded?(Ops.PackageTests),

@@ -51,7 +51,7 @@ defmodule Axonn.Accounts.VerifyEmailDomain do
   @spec verification_window_hours() :: pos_integer()
   def verification_window_hours do
     :axonn
-    |> Application.get_env(Axonn.Accounts, [])
+    |> Axonn.Config.get_env(Axonn.Accounts, [])
     |> Keyword.get(:join_verification_window_hours, @default_verification_window_hours)
   end
 end

@@ -11,7 +11,7 @@ defmodule Axonn.Secrets do
         _opts,
         _context
       ) do
-    Application.fetch_env(:axonn, :token_signing_secret)
+    Axonn.Config.fetch_env(:axonn, :token_signing_secret)
   end
 
   # Derived from the same configured secret under its own salt, so a
@@ -22,7 +22,7 @@ defmodule Axonn.Secrets do
         _opts,
         _context
       ) do
-    with {:ok, base} <- Application.fetch_env(:axonn, :token_signing_secret) do
+    with {:ok, base} <- Axonn.Config.fetch_env(:axonn, :token_signing_secret) do
       {:ok, base |> Plug.Crypto.KeyGenerator.generate("operator tokens") |> Base.encode64()}
     end
   end

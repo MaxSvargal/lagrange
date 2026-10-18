@@ -46,7 +46,7 @@ defmodule Axonn.Tenancy.Lifecycle do
 
   @doc "The configured participants, in order."
   @spec participants() :: [module()]
-  def participants, do: Application.get_env(:axonn, __MODULE__, [])[:participants] || []
+  def participants, do: Axonn.Config.get_env(:axonn, __MODULE__, [])[:participants] || []
 
   @doc """
   Runs `step` with `args` on every participant that implements it, in order,

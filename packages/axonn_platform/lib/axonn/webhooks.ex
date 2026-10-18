@@ -25,14 +25,14 @@ defmodule Axonn.Webhooks do
       define(:get_delivery, action: :read, get_by: [:id])
     end
 
-    resource Axonn.Webhooks.InboundReceipt
+    resource(Axonn.Webhooks.InboundReceipt)
   end
 
   @doc "Every event type an endpoint may subscribe to: the configured catalogues' union."
   @spec event_types() :: [String.t()]
   def event_types do
     :axonn
-    |> Application.get_env(__MODULE__, [])
+    |> Axonn.Config.get_env(__MODULE__, [])
     |> Keyword.get(:catalogues, [])
     |> Enum.flat_map(& &1.event_types())
     |> Enum.uniq()

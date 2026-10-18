@@ -9,7 +9,7 @@ defmodule Axonn.Engine.Config do
 
   @doc "Every key under `config :axonn_engine, Axonn.Engine`."
   @spec all() :: keyword()
-  def all, do: Application.get_env(@app, Axonn.Engine, [])
+  def all, do: Axonn.Config.get_env(@app, Axonn.Engine, [])
 
   @doc "The value of `key` under `Axonn.Engine`, or `default`."
   @spec get(atom(), term()) :: term()
@@ -34,7 +34,7 @@ defmodule Axonn.Engine.Config do
 
   @doc "The settings of `module`, `config :axonn_engine, module`."
   @spec of(module()) :: keyword()
-  def of(module), do: Application.get_env(@app, module, [])
+  def of(module), do: Axonn.Config.get_env(@app, module, [])
 
   @doc "The implementation of the port `key`."
   @spec port(atom()) :: module()
