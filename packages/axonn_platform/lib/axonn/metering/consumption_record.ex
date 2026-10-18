@@ -165,12 +165,12 @@ defmodule Axonn.Metering.ConsumptionRecord do
     # `:direct_api` stays though nothing produces it: stored rows carry it and
     # their invoices must stay reconstructable. `:platform_tool` is a call the
     # platform made for an agent or a person, such as an image generation
-    # (`metering/FR-027`). This set differs from
-    # model access's backend kinds on purpose.
+    # (`metering/FR-027`). Each value a writer records is a row's `recorded_as`
+    # in model access's guarantee table (`model-access/FR-052`).
     attribute :backend_kind, :atom do
       allow_nil?(false)
       public?(true)
-      constraints(one_of: [:direct_api, :delegated_cli, :platform_tool])
+      constraints(one_of: [:api, :direct_api, :delegated_cli, :platform_tool])
     end
 
     # Who paid. Only platform-supplied consumption is ours to bill.

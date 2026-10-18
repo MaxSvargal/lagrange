@@ -12,6 +12,7 @@ defmodule Axonn.ModelAccess.Consumption do
 
   alias Axonn.Engine.Roles.Model.Harness.Wire
   alias Axonn.Metering
+  alias Axonn.ModelAccess.Backend
   alias Axonn.Metering.Workers.MeteringWriter
   alias Axonn.ModelAccess.Cli.Events
 
@@ -201,7 +202,7 @@ defmodule Axonn.ModelAccess.Consumption do
       project_ref: attribution[:project_ref],
       run_ref: attribution[:run_ref],
       stage_ref: attribution[:stage_ref],
-      backend_kind: :platform_tool,
+      backend_kind: Backend.recorded_as(:image_generation),
       backend_ref: "gemini",
       funding_source: :platform_supplied,
       measurement: :platform_observed,
@@ -355,7 +356,7 @@ defmodule Axonn.ModelAccess.Consumption do
           # parsed back out of `interaction_ref`.
           stage_ref: attribution[:stage_ref],
           call: attribution[:call] && to_string(attribution[:call]),
-          backend_kind: :delegated_cli,
+          backend_kind: Backend.recorded_as(:delegated_cli),
           funding_source: funding_source,
           model_ref: Map.get(metadata, :model_ref),
           backend_ref: @delegated_source,
