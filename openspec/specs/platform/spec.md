@@ -490,25 +490,30 @@ catalog SHALL run a generator item as `mix axonn_gen.gen.<id>`.
 
 ### Requirement: `platform/FR-015` — an application depends on the runtime library by version, and a vendored one is upgraded when it next builds
 
-A generated application SHALL depend on `axonn_app` by the version
-requirement `~> 1.0`, in every environment, and on `axonn_gen` by the same
-requirement for development and test, and SHALL hold no `vendor/` copy of
-either. When an application that vendors `axonn_kit` next builds, the
-platform SHALL upgrade it before any generator or proof runs: replace the
-dependency, rewrite every `AxonnKit` name to its new module and remove
-`vendor/axonn_kit`. A vendored file that differs from the release it was
-copied from SHALL be named for the Coder, and SHALL NOT stop the upgrade or
-the build. An application that already depends on `axonn_app` SHALL be left
-as it is. The platform SHALL NOT change an application that is not being
-built.
+Until `axonn_app` and `axonn_gen` are published together with the rest of
+the SDK, a generated application SHALL carry a copy of each under
+`vendor/axonn_app` and `vendor/axonn_gen`, the release the platform ships,
+and its `mix.exs` SHALL name `axonn_app` in every environment and
+`axonn_gen` for development and test by the relative `path:` of that copy.
+The platform SHALL write the copies when it generates or materializes the
+application, installs a catalog item into it, or proves it, and SHALL
+repoint an application whose `mix.exs` names either package by registry
+version to its copies. When an application that vendors `axonn_kit` next
+builds, the platform SHALL upgrade it before any generator or proof runs:
+replace the dependency, rewrite every `AxonnKit` name in the application's
+own files to its new module and remove `vendor/axonn_kit`. A vendored kit
+file that differs from the release it was copied from SHALL be named for
+the Coder, and SHALL NOT stop the upgrade or the build. An application that
+already depends on `axonn_app` SHALL NOT be upgraded. The platform SHALL
+NOT change an application that is not being built.
 
 #### Scenario: an application generated today vendors nothing and compiles {#platform/FR-015/S1}
 - **WHEN** the platform generates an application with an entity and an operation, and it is compiled
-- **THEN** its files hold no `vendor/` path, its `mix.exs` names `axonn_app` and `axonn_gen` by `~> 1.0` and not `axonn_kit`, and it compiles
+- **THEN** its files hold no `vendor/axonn_kit` path, its `mix.exs` does not name `axonn_kit`, and it compiles
 
 #### Scenario: a vendored application is upgraded and compiles {#platform/FR-015/S2}
 - **WHEN** the upgrade runs on an application generated before this change, which vendors `axonn_kit`
-- **THEN** `vendor/axonn_kit` is gone, no file names `AxonnKit`, its `mix.exs` names `axonn_app` by `~> 1.0`, and it compiles
+- **THEN** `vendor/axonn_kit` is gone, no file outside `vendor/axonn_gen` names `AxonnKit`, its `mix.exs` names `axonn_app` by `path: "vendor/axonn_app"`, and it compiles
 
 #### Scenario: an edited vendored file is named, not fatal {#platform/FR-015/S3}
 - **WHEN** the vendored application has edited `vendor/axonn_kit/lib/axonn_kit/samples.ex` and kept `LICENSE` as released
@@ -517,6 +522,14 @@ built.
 #### Scenario: an application on the runtime library is left alone {#platform/FR-015/S4}
 - **WHEN** the upgrade runs on an application generated today
 - **THEN** it runs no command, changes no file and reports nothing upgraded
+
+#### Scenario: an application named by registry version is repointed {#platform/FR-015/S5}
+- **WHEN** a proof restores an application whose `mix.exs` names `axonn_app` and `axonn_gen` by `~> 1.0` from the `axonn` organization, with no `vendor/` copy
+- **THEN** its `mix.exs` names both by their `vendor/` paths, the copies equal the release, and a second restore writes nothing
+
+#### Scenario: an application generated today carries the SDK release by path {#platform/FR-015/S6}
+- **WHEN** the platform generates an application
+- **THEN** its files under `vendor/axonn_app` and `vendor/axonn_gen` are the release the platform ships, and its `mix.exs` names `axonn_app` by `path: "vendor/axonn_app"` and `axonn_gen` by `path: "vendor/axonn_gen"` for development and test only
 
 ### Requirement: `platform/FR-003` — a context is reached only through the modules it exports
 
@@ -595,4 +608,3 @@ Platform services may still name each other.
 #### Scenario: a module assembled from its name is still a reference {#platform/FR-001/S3}
 - **WHEN** a platform module names an upper-layer module through `Module.concat/1` over its name's segments, or through an `:"Elixir.Axonn..."` atom
 - **THEN** the graph counts it as a reference to that module's node
-
