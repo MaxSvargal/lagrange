@@ -173,7 +173,6 @@ unused Axonn.Storage.Repository.merge/2
 unused Axonn.Storage.Repository.person_paths/1
 unused Axonn.Storage.Repository.publish_ref/3
 unused Axonn.Storage.Repository.revert_since/5
-unused Axonn.Tenancy.Content.kept/0
 unused Axonn.Tenancy.Content.order/1
 unused Axonn.Tenancy.Content.resources/0
 unused Axonn.Tenancy.FoundingBound.count/1
@@ -215,36 +214,5 @@ unused Axonn.Webhooks.Signature.sign/4
 unused Axonn.Webhooks.Signature.verify/4
 unused Axonn.Webhooks.event_types/0
 unused Axonn.Webhooks.replay_delivery/2
-env lib/axonn/accounts/api_idempotency_key.ex 1
-env lib/axonn/accounts/identity_url.ex 1
-env lib/axonn/accounts/local_identity.ex 1
-env lib/axonn/accounts/user/senders/send_new_user_confirmation_email.ex 1
-env lib/axonn/accounts/verify_email_domain.ex 1
 env lib/axonn/assets/asset.ex 2
-env lib/axonn/billing/billing.ex 2
-env lib/axonn/billing/providers/stripe.ex 1
-env lib/axonn/effects/run.ex 1
-env lib/axonn/http/destination.ex 1
-env lib/axonn/mailer/capture_adapter.ex 2
-env lib/axonn/mailer/identity.ex 1
-env lib/axonn/mailer/unisender_go/credential.ex 1
-env lib/axonn/metering/bounds.ex 1
-env lib/axonn/metering/changes/deidentify_tenant_records.ex 1
-env lib/axonn/metering/metering.ex 1
-env lib/axonn/operators/checks/password_auth_enabled.ex 1
-env lib/axonn/operators/commands.ex 1
-env lib/axonn/operators/passkey/validations/not_last_way_in.ex 1
-env lib/axonn/operators/totp.ex 1
-env lib/axonn/passkeys.ex 2
-env lib/axonn/product/declaration.ex 1
-env lib/axonn/secrets.ex 2
-env lib/axonn/storage/filesystem.ex 1
-env lib/axonn/storage/objects.ex 1
-env lib/axonn/storage/repository/guard.ex 1
-env lib/axonn/tenancy/content.ex 2
-env lib/axonn/tenancy/lifecycle.ex 1
 env lib/axonn/tenancy/tenant.ex 2
-env lib/axonn/verification/resolver.ex 1
-env lib/axonn/webhooks.ex 1
-env lib/axonn/webhooks/effects/deliver_webhook.ex 1
-env lib/axonn/webhooks/inbound.ex 1

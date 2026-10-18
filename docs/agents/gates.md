@@ -42,7 +42,7 @@ declares no fix, and `mix gates.check --write` regenerates it.
 | `lint.template_comments` | base-template comments speak about the application | diff | `compile` | edit each file:line printed above: rewrite as a one-line rule for the application, or delete it |
 | `gettext` | the gettext catalogue holds every msgid (`studio/FR-189`) | diff | `compile` | run `cd apps/axonn_web && mix gettext.extract --merge`; `mix fix` runs it |
 | `canvas_editor` | the editor engine's own node tests | diff |  | edit the failing test printed above, under packages/canvas-editor/ |
-| `source_rules` | the rules about source that tests no longer read it for (`testing/FR-026`) | diff | `compile` | edit each file:line printed above; an exception goes in its rule's permitted list under ops/lib/gates/source_rules/, with its reason |
+| `source_rules` | the rules about source text (`testing/FR-026`) | diff | `compile` | edit each file:line printed above, or permit it in its rule |
 | `package_tests` | a framework package's tests stay standalone, keyed, unhurried and under its test.ceiling (`testing/FR-006` to `FR-010`) | diff |  | edit each file:line printed above; raise test.ceiling only with a `Ratchet-Raise:` trailer |
 | `product_tests` | framework form, keyed, no sleep, sync reason, under test.ceiling (`testing/FR-011`..`FR-015`) | diff |  | edit each file:line printed above; raise test.ceiling only with a `Ratchet-Raise:` trailer |
 | `lint.examples` | a changed action has a companion or an untested reason (`verification/FR-009`) | diff | `compile` | edit the action printed above: add its `*_examples_test.exs` companion or an `untested` reason |
@@ -75,7 +75,7 @@ declares no fix, and `mix gates.check --write` regenerates it.
 | `lint.template_comments` | base-template comments speak about the application | whole | `compile` | edit each file:line printed above: rewrite as a one-line rule for the application, or delete it |
 | `gettext` | the gettext catalogue holds every msgid (`studio/FR-189`) | whole | `compile` | run `cd apps/axonn_web && mix gettext.extract --merge` |
 | `canvas_editor` | the editor engine's own node tests | whole |  | edit the failing test printed above, under packages/canvas-editor/ |
-| `source_rules` | the rules about source that tests no longer read it for (`testing/FR-026`) | whole | `compile` | edit each file:line printed above; an exception goes in its rule's permitted list under ops/lib/gates/source_rules/, with its reason |
+| `source_rules` | the rules about source text (`testing/FR-026`) | whole | `compile` | edit each file:line printed above, or permit it in its rule |
 | `package_tests` | a framework package's tests stay standalone, keyed, unhurried and under its test.ceiling (`testing/FR-006` to `FR-010`) | whole |  | edit each file:line printed above; raise test.ceiling only with a `Ratchet-Raise:` trailer |
 | `product_tests` | framework form, keyed, no sleep, sync reason, under test.ceiling (`testing/FR-011`..`FR-015`) | whole |  | edit each file:line printed above; raise test.ceiling only with a `Ratchet-Raise:` trailer |
 | `lint.examples` | a changed action has a companion or an untested reason (`verification/FR-009`) | whole | `compile` | edit the action printed above: add its `*_examples_test.exs` companion or an `untested` reason |

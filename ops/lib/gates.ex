@@ -224,13 +224,11 @@ defmodule Ops.Gates do
       ),
       step(
         "source_rules",
-        "the rules about source that tests no longer read it for (`testing/FR-026`)",
+        "the rules about source text (`testing/FR-026`)",
         scope: "source_rules",
         run: fn _argv -> source_rules() end,
         needs: [@compile_step],
-        fix:
-          {:edit,
-           "each file:line printed above; an exception goes in its rule's permitted list under ops/lib/gates/source_rules/, with its reason"}
+        fix: {:edit, "each file:line printed above, or permit it in its rule"}
       ),
       step(
         "package_tests",
