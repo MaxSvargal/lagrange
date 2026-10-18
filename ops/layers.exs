@@ -33,6 +33,24 @@
     Axonn.Billing.Subscription,
     # The admin endpoint's telemetry a product's dashboard mounts.
     AxonnAdminWeb.Telemetry,
+    # The admin page kit a product's admin pages render and act with.
+    AxonnAdminWeb,
+    AxonnAdminWeb.AdminLayout,
+    AxonnAdminWeb.CustomerOrigins,
+    AxonnAdminWeb.Filters.OneOf,
+    AxonnAdminWeb.Format,
+    AxonnAdminWeb.ItemAction,
+    AxonnAdminWeb.Links,
+    AxonnAdminWeb.LiveResource,
+    AxonnAdminWeb.OpenAction,
+    AxonnAdminWeb.ProductAdmin,
+    AxonnAdminWeb.ProductAdmin.Info,
+    AxonnAdminWeb.PromptPreview,
+    AxonnAdminWeb.Routes,
+    AxonnAdminWeb.RunSection,
+    AxonnAdminWeb.ScreenGuard,
+    AxonnAdminWeb.StepUp,
+    AxonnAdminWeb.TenantSection,
     # The shell's UI kit, the components every product page renders with.
     AxonnWeb.Shell.UI.ActionButton,
     AxonnWeb.Shell.UI.ActionGroup,
@@ -190,6 +208,7 @@
       "apps/axonn/lib/axonn/studio/",
       "apps/axonn/lib/axonn/studio.ex",
       "apps/axonn/lib/mix/",
+      "apps/axonn_admin/lib/axonn_admin_web/product/",
       "apps/axonn_web/lib/"
     ]
   ]
