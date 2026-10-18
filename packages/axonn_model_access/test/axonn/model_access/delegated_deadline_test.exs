@@ -200,25 +200,17 @@ defmodule Axonn.ModelAccess.DelegatedDeadlineTest do
     end
 
     test "credentials are carried per invocation" do
-      env = Env.invocation_env([{"ANTHROPIC_API_KEY", "sk-probe"}])
+      env = Env.invocation_env([{"CLAUDE_CODE_OAUTH_TOKEN", "sk-probe"}])
 
-      assert {"ANTHROPIC_API_KEY", "sk-probe"} in env
+      assert {"CLAUDE_CODE_OAUTH_TOKEN", "sk-probe"} in env
     end
 
-    test "🔒 the credential name is one the sandbox hardening path rejects" do
-      # Not a curiosity -- it is the whole reason this is a SEPARATE channel.
-      # `@forbidden_env_fragments` matches API_KEY as a substring, and it is
-      # RIGHT to reject this. A delegated CLI is a control-plane process, so it
-      # gets its own path rather than a hole punched in the sandbox's.
+    test "🔒 an API key never reaches the delegated CLI's environment" do
+      # `@forbidden_env_fragments` (hardening/linux.ex) rejects API_KEY in a
+      # sandbox; the CLI child holds no API key either: one runs on `:api`.
       env = Env.invocation_env([{"ANTHROPIC_API_KEY", "sk-probe"}])
-      {name, _value} = Enum.find(env, fn {n, _} -> n == "ANTHROPIC_API_KEY" end)
 
-      assert String.contains?(name, "API_KEY"), """
-      If this credential name ever stops matching the sandbox's forbidden
-      fragments, check WHY: the fix is never to weaken @forbidden_env_fragments
-      (hardening/linux.ex:62-72) -- that list is what keeps credentials out of
-      sandboxes.
-      """
+      refute Enum.any?(env, &match?({"ANTHROPIC_API_KEY", value} when is_binary(value), &1))
     end
   end
 

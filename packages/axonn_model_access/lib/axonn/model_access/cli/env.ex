@@ -11,11 +11,16 @@ defmodule Axonn.ModelAccess.Cli.Env do
   # toolchain so the confinement profile and `PATH` agree.
   alias Axonn.ModelAccess.Cli.Launch
 
+  require Logger
+
   # Operators configure `dev_credential_env:` under this key; config is public.
   @config_module Axonn.ModelAccess.Backend.DelegatedCli
 
   # Order is preference; read through `credential_env_names/0`.
-  @credential_env_names ~w(CLAUDE_CODE_OAUTH_TOKEN ANTHROPIC_API_KEY)
+  @credential_env_names ~w(CLAUDE_CODE_OAUTH_TOKEN)
+
+  # An API key is spent by `Axonn.ModelAccess.Api` only (`model-access/FR-039`).
+  @api_key_env_name "ANTHROPIC_API_KEY"
 
   # Compile-time names, `[]` unless `config/dev.exs` sets them, so a production
   # build has no credential channel. Values are read at invocation.
@@ -173,7 +178,8 @@ defmodule Axonn.ModelAccess.Cli.Env do
   set (`pinned_env/1`), the caller's credentials and nothing else. This is for
   determinism. The scrubbed names are cleared last, so a caller cannot
   re-introduce `CLAUDECODE`; platform names (scrub, fan-out, scratch) are
-  dropped from the caller's set.
+  dropped from the caller's set, and so is `ANTHROPIC_API_KEY`: a child never
+  holds an API key (`model-access/FR-039`).
 
   Malformed entries raise `ArgumentError` naming the key, never the value.
   Downstream, `MuonTrap.Options` would put a `"NAME=secret"` string or a
@@ -186,12 +192,17 @@ defmodule Axonn.ModelAccess.Cli.Env do
     # Dropped rather than relying on ordering, which a reorder would break.
     platform_names =
       scrubbed_env_vars() ++
-        Enum.map(fan_out_env(), &elem(&1, 0)) ++ scratch_env_vars() ++ [@no_memory_env_name]
+        Enum.map(fan_out_env(), &elem(&1, 0)) ++
+        scratch_env_vars() ++ [@no_memory_env_name, @api_key_env_name]
 
-    supplied =
-      credentials
-      |> Enum.map(&checked_env_pair!/1)
-      |> Enum.reject(fn {name, _value} -> name in platform_names end)
+    checked = Enum.map(credentials, &checked_env_pair!/1)
+    supplied = Enum.reject(checked, fn {name, _value} -> name in platform_names end)
+
+    if List.keymember?(checked, @api_key_env_name, 0),
+      do:
+        Logger.warning(
+          "#{@api_key_env_name} dropped from a child's environment; an API key runs on :api"
+        )
 
     pinned = pinned_env(opts)
     stated = Enum.map(supplied ++ pinned, fn {name, _value} -> name end)

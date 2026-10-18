@@ -206,6 +206,7 @@ defmodule Axonn.Engine.Profiles do
       effort: effort,
       model: model,
       provider: (binding && binding.provider) || :anthropic,
+      backend: (binding && Map.get(binding, :backend)) || :delegated_cli,
       fallback_model: if(fallback_model == model, do: nil, else: fallback_model),
       max_turns: profile.max_turns,
       tools: profile.tools,
@@ -264,7 +265,8 @@ defmodule Axonn.Engine.Profiles do
 
   @doc """
   The options the launch path passes `Axonn.ModelAccess.Cli.Args`: model,
-  fallback, effort, turns, tools and, off anthropic, the provider by name.
+  fallback, effort, turns, tools, off anthropic the provider by name, and
+  `backend: :api` when the tier binds that kind (`model-access/FR-051`).
   The harness adapter turns the provider into its environment, so no
   credential crosses the port (`agents/FR-441`). A `nil` is kept, never
   dropped: `Axonn.ModelAccess.Pins.selection/1` reads a present `nil` as
@@ -287,6 +289,9 @@ defmodule Axonn.Engine.Profiles do
         provider when provider in [nil, :anthropic] -> opts
         provider -> Keyword.put(opts, :provider, provider)
       end
+    end)
+    |> then(fn opts ->
+      if resolved.backend == :api, do: Keyword.put(opts, :backend, :api), else: opts
     end)
     |> then(fn opts ->
       case resolved.budget_usd do
@@ -350,5 +355,8 @@ defmodule Axonn.Engine.Profiles do
       "tools" => tools_arg(resolved.tools),
       "platform_tools" => resolved.platform_tools
     }
+    |> then(fn values ->
+      if resolved.backend == :api, do: Map.put(values, "backend", "api"), else: values
+    end)
   end
 end

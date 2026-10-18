@@ -10,12 +10,13 @@ defmodule Axonn.ModelAccess.Cli.Invoke do
     * `invoke_metered/5` -- launches through a driver and meters the call.
   """
 
+  alias Axonn.ModelAccess.Api
+  alias Axonn.ModelAccess.Api.TenantKey
   alias Axonn.ModelAccess.Cli.Driver
   alias Axonn.ModelAccess.Cli.Egress
   alias Axonn.ModelAccess.Cli.Env
   alias Axonn.ModelAccess.Cli.Grants
   alias Axonn.ModelAccess.Cli.Interruption
-  alias Axonn.ModelAccess.Cli.TenantKey
   alias Axonn.ModelAccess.Providers
 
   # The config key stays `Axonn.Engine.Roles.Model` (a public surface); named by
@@ -276,10 +277,15 @@ defmodule Axonn.ModelAccess.Cli.Invoke do
   `pre_launch_refusal?/1` may have launched. A metering fault is logged,
   never raised into the call.
 
+  `opts[:backend]` is the tier's kind (`model-access/FR-051`): `:api` runs
+  `Axonn.ModelAccess.Api` whatever `driver` is.
+
   A launch for a tenant that holds an active key for the provider runs on
-  that key and is metered as the tenant's. When the provider refuses it, the
-  credential is retired, the refused attempt is not metered, and the launch
-  is made once more on the platform's credential (`Cli.TenantKey`).
+  that key on the `:api` kind, whatever its tier binds, and is metered as the
+  tenant's: an API key is never given to the CLI. When the provider refuses
+  it, the credential is retired, the refused attempt is not metered, and the
+  launch is made once more on the platform's credential and the tier's kind
+  (`Api.TenantKey`).
   """
   @spec invoke_metered(
           module() | nil,
@@ -294,30 +300,59 @@ defmodule Axonn.ModelAccess.Cli.Invoke do
     do: {:refused, :no_driver}
 
   def invoke_metered(driver, prompt, invocation, opts, attribution) when is_atom(driver) do
-    case resolve(invocation) do
-      {:ok, paths} -> launch(driver, prompt, paths, with_provider(opts), attribution)
+    {driver, opts} = bound(driver, opts)
+    opts = with_provider(opts)
+
+    key =
+      if Env.credential_supplied?(Keyword.get(opts, :env, [])),
+        do: :none,
+        else: TenantKey.hold(opts, attribution)
+
+    with :ok <- launchable(driver, opts, key),
+         {:ok, paths} <- resolve(invocation) do
+      launch(driver, prompt, paths, opts, attribution, key)
+    else
       {:error, reason} -> {:refused, reason}
     end
   end
 
-  # The organization's own key first, when it holds one and the launch names
-  # no credential of its own; the platform's credential otherwise, and after a
-  # key the provider refuses (`model-access/FR-039`, `FR-040`).
-  defp launch(driver, prompt, paths, opts, attribution) do
-    case TenantKey.hold(opts, attribution) do
-      {:ok, key} -> launch_keyed(driver, prompt, paths, opts, attribution, key)
-      :none -> launch_platform(driver, prompt, paths, opts, attribution)
+  # `model-access/FR-051`: the tier's `backend:` picks the kind; nothing else does.
+  defp bound(driver, opts) do
+    case Keyword.pop(opts, :backend) do
+      {:api, opts} -> {Api, opts}
+      {_delegated, opts} -> {driver, opts}
     end
   end
 
+  defp launchable(Api = driver, opts, :none) do
+    case Keyword.has_key?(opts, :api_key) or driver.availability() do
+      %Axonn.ModelAccess.Backend.Availability{available?: false} = unavailable ->
+        {:error, unavailable}
+
+      _able ->
+        :ok
+    end
+  end
+
+  defp launchable(_driver, _opts, _key), do: :ok
+
+  # The organization's own key first, when it holds one and the launch names
+  # no credential of its own; the platform's credential otherwise, and after a
+  # key the provider refuses (`model-access/FR-039`, `FR-040`).
+  defp launch(driver, prompt, paths, opts, attribution, {:ok, key}),
+    do: launch_keyed(driver, prompt, paths, opts, attribution, key)
+
+  defp launch(driver, prompt, paths, opts, attribution, :none),
+    do: launch_platform(driver, prompt, paths, opts, attribution)
+
   defp launch_keyed(driver, prompt, paths, opts, attribution, key) do
-    {answer, injected} = run(driver, prompt, paths, TenantKey.keyed(opts, key))
+    {answer, injected} = run(Api, prompt, paths, TenantKey.keyed(opts, key))
 
     if TenantKey.refused?(answer) do
       :ok = TenantKey.retire(key)
       launch_platform(driver, prompt, paths, TenantKey.relaunch(opts), attribution)
     else
-      metered(answer, driver, {Map.put(attribution, :injected_as, :tenant), injected})
+      metered(answer, Api, {Map.put(attribution, :injected_as, :tenant), injected})
     end
   end
 
@@ -332,8 +367,14 @@ defmodule Axonn.ModelAccess.Cli.Invoke do
     # Applied before the driver, so a driver double sees the CLI's config.
     {grant, opts} = Keyword.pop(opts, :tool_grant)
 
-    {driver.invoke(prompt, paths, with_tool_grant(opts, grant)), injected}
+    {driver.invoke(prompt, paths, granted(driver, opts, grant)), injected}
   end
+
+  # The `:api` loop calls the grant's tools in process, so it keeps the token.
+  defp granted(Api, opts, grant) when is_binary(grant),
+    do: Keyword.put(opts, :tool_grant, grant)
+
+  defp granted(_driver, opts, grant), do: with_tool_grant(opts, grant)
 
   @doc """
   `opts` with its `:provider` popped and that provider's environment
@@ -357,13 +398,13 @@ defmodule Axonn.ModelAccess.Cli.Invoke do
   defp resolve(fun) when is_function(fun, 0), do: fun.()
   defp resolve(%{} = paths), do: {:ok, paths}
 
-  defp metered({:ok, %{events: events}} = ok, _driver, metering) do
-    meter(metering, events, :completed)
+  defp metered({:ok, %{events: events}} = ok, driver, metering) do
+    meter(driver, metering, events, :completed)
     ok
   end
 
-  defp metered({:error, %Interruption{reason: reason, events: events}}, _driver, metering) do
-    meter(metering, events, {:interrupted, reason})
+  defp metered({:error, %Interruption{reason: reason, events: events}}, driver, metering) do
+    meter(driver, metering, events, {:interrupted, reason})
     {:interrupted, reason, events}
   end
 
@@ -371,7 +412,7 @@ defmodule Axonn.ModelAccess.Cli.Invoke do
     if pre_launch_refusal?(driver, reason) do
       {:refused, reason}
     else
-      meter(metering, [], {:interrupted, reason})
+      meter(driver, metering, [], {:interrupted, reason})
       {:error, reason}
     end
   end
@@ -381,7 +422,10 @@ defmodule Axonn.ModelAccess.Cli.Invoke do
       driver.pre_launch_refusal?(reason)
   end
 
-  # `record_delegated/4` never raises; a fault becomes a logged gap.
-  defp meter({attribution, injected}, events, outcome),
+  # Neither recorder raises; a fault becomes a logged gap.
+  defp meter(Api, {attribution, _injected}, events, outcome),
+    do: Axonn.ModelAccess.Consumption.record_api(attribution, events, outcome)
+
+  defp meter(_driver, {attribution, injected}, events, outcome),
     do: Axonn.ModelAccess.Consumption.record_delegated(attribution, events, outcome, injected)
 end

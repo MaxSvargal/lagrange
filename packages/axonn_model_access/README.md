@@ -1,14 +1,22 @@
 # axonn_model_access
 
 How an Axonn platform reaches a model provider, and on whose credential.
-It implements the engine's two model ports over the locally installed
-agent CLI, and holds the one part that needs durable, policy-guarded
-storage: a tenant's provider credential.
+It implements the engine's two model ports over two backend kinds, and
+holds the one part that needs durable, policy-guarded storage: a tenant's
+provider credential.
 
-An agent's loop (conversation, tools, file edits) runs in the delegated
-CLI, on the operator's or the tenant's subscription credential. A single
-generation call with no loop, such as an image from
-`Axonn.ModelAccess.Images`, goes to a provider over HTTP as a platform tool.
+An agent's loop (conversation, tools, file edits) runs in one of two
+places, bound per tier:
+
+- `:delegated_cli`: the locally installed agent CLI runs the loop, on the
+  platform's OAuth credential.
+- `:api`: the platform runs the loop over the provider's Messages API
+  (`Axonn.ModelAccess.Api`), with each tool command confined as the CLI's
+  child is. An organization's own API key always runs here.
+
+Both meter to one ledger. A single generation call with no loop, such as an
+image from `Axonn.ModelAccess.Images`, goes to a provider over HTTP as a
+platform tool.
 
 ## What it provides
 
@@ -18,9 +26,11 @@ generation call with no loop, such as an image from
   (the image catalogue), plus `credential_problem/2`.
 - `Axonn.ModelAccess.EngineHarness` and `Axonn.ModelAccess.EngineModels`:
   the engine's `Axonn.Engine.Harness` and `Axonn.Engine.Models` ports.
-- `Axonn.ModelAccess.Cli`: the delegated driver, an
-  `Axonn.ModelAccess.Cli.Driver`. `Axonn.ModelAccess.Cli.Invoke` launches
-  through a driver and meters the call.
+- `Axonn.ModelAccess.Cli` and `Axonn.ModelAccess.Api`: the two drivers,
+  each an `Axonn.ModelAccess.Cli.Driver`. `Axonn.ModelAccess.Cli.Invoke`
+  picks the one the tier binds, launches and meters the call.
+- `Axonn.ModelAccess.Backend`: every way out to a provider, where its loop
+  runs and what it guarantees.
 - `Axonn.ModelAccess.Catalog`, `Axonn.ModelAccess.Pins`,
   `Axonn.ModelAccess.Bounds` and `Axonn.ModelAccess.Providers`: the models a
   tier may bind to, the model every launch names, the silence deadline and
@@ -52,6 +62,9 @@ config :axonn_engine, Axonn.Engine.Roles.Model,
   delegated_driver: Axonn.ModelAccess.Cli,
   operator_credential_env: ["CLAUDE_CODE_OAUTH_TOKEN"]
 
+config :axonn_model_access, Axonn.ModelAccess.Api,
+  api_key: System.get_env("ANTHROPIC_API_KEY")
+
 config :axonn_model_access, Axonn.ModelAccess.Pins,
   model: "claude-sonnet-5-5",
   effort: "medium",
@@ -73,7 +86,7 @@ children = [
 ## Usage
 
 An organization registers its own key, and the next launch of its work
-runs on it:
+runs on it, on `:api`:
 
 ```elixir
 {:ok, scope} = Axonn.Scope.for_tenant(tenant_id, actor: user)

@@ -63,31 +63,9 @@ defmodule Axonn.ModelAccess.CredentialLeakTest do
   passing assertion over an empty collection, which is the strongest-looking
   and least informative outcome available, so run history is not searched.
 
-  ## ⚠️ WAS / LOST / NOW: what the metering searches used to cross
+  ## What the metering searches cross
 
-  WAS: every search here drove `ReqLLM.Telemetry.stop_request/3` with an
-  `Axonn.Metering.Attribution`-packed option list -- the `:direct_api`
-  backend's path. On that path the platform **resolved the tenant's registered
-  credential before the call**, so the sentinel
-  written into `ModelAccess.Credential` was on a route that genuinely reached
-  the attribution channel, the telemetry event and the rows. Routing it one
-  field further was a one-line mutation, and the moduledoc below records that
-  such a mutation was planted and caught.
-
-  LOST: the `:direct_api` backend is removed ("LLM call by API is banned"), and
-  with it `Attribution`, `UsageUnits` and the `req_llm` events. **Nothing on
-  the metering path reads a tenant's stored credential any more** -- the
-  harness authenticates itself and reports `apiKeySource` afterwards. So
-  "register a credential, meter a call, search the rows" no longer crosses a
-  route the secret could take, and on its own it would be a search over a
-  surface with no path to the needle.
-
-  ⚠️ And then the table itself went: `model-access/FR-004`–`FR-006` and
-  `015-FR-024` are withdrawn with `Axonn.ModelAccess.Credential`, so the
-  registration each search below used to open with is not merely weak, it has
-  nowhere to write. The searches keep the halves that cross a real route.
-
-  NOW: the searches are driven through the **delegated** path
+  The searches are driven through the **delegated** path
   (`Axonn.ModelAccess.Consumption.record_delegated/3` -> `MeteringWriter` -> rows), and the
   sentinel is planted where a secret can plausibly travel on THAT path:
 
@@ -99,15 +77,9 @@ defmodule Axonn.ModelAccess.CredentialLeakTest do
     * on the attribution channel, which both of the ledger's gap branches
       inspect verbatim into a `Logger.warning`.
 
-  ⚠️ WAS: one thing this file deliberately did NOT assert, because it was
-  FALSE. The model call put the harness's `result` and `init` maps onto a
-  telemetry event **whole**, so a credential the harness echoed into its own
-  transcript -- and MEASURED, a 401's provider error text arrives as the
-  assistant's answer (see `refusal_classification_test.exs`) -- reached every
-  exporter attached to that event. NOW (launch-the-claude-cli-from-model-access):
-  that event is gone. The model call hands its events to the ledger directly,
-  and the queued job is what crosses a process boundary -- so the search that
-  replaces the telemetry one plants the sentinel in the events themselves.
+  The model call hands its events to the ledger directly, and the queued job
+  is what crosses a process boundary, so the search plants the sentinel in the
+  events themselves.
   """
   use Axonn.Platform.DataCase, async: true
   # guards: unstated -- no credential appears in a run's stored history
@@ -403,12 +375,12 @@ defmodule Axonn.ModelAccess.CredentialLeakTest do
       # redundant one" because its mutation passed is how both end up gone.
       env =
         Env.invocation_env([
-          {"ANTHROPIC_API_KEY", secret},
+          {"CLAUDE_CODE_OAUTH_TOKEN", secret},
           {"CLAUDECODE", "smuggled-back-by-the-caller"}
         ])
 
-      assert {"ANTHROPIC_API_KEY", ^secret} =
-               Enum.find(env, fn {name, _} -> name == "ANTHROPIC_API_KEY" end)
+      assert {"CLAUDE_CODE_OAUTH_TOKEN", ^secret} =
+               Enum.find(env, fn {name, _} -> name == "CLAUDE_CODE_OAUTH_TOKEN" end)
 
       # And the scrub still applies over the top of it, so a caller cannot use
       # the credential channel to smuggle back a scrubbed variable.

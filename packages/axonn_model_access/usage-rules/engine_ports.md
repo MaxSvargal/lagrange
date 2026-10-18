@@ -4,19 +4,42 @@
 `Axonn.ModelAccess.EngineModels` implements `Axonn.Engine.Models`. The
 engine reaches a model only through them.
 
-## Bind the delegated driver
+## Two backend kinds
+
+- `:delegated_cli`: `Axonn.ModelAccess.Cli` launches the agent CLI, and the
+  harness runs the tool loop (`Backend.loop(:delegated_cli) == :harness`).
+- `:api`: `Axonn.ModelAccess.Api` runs the tool loop itself over the
+  provider's Messages API (`Backend.loop(:api) == :platform`). Its file,
+  search and shell tools run as confined commands, and the engine's tools
+  run in-process. It writes the harness's event shapes, so readers and the
+  engine see one stream.
+- A tier binds the kind (`Axonn.ModelAccess.Tier`'s `backend`, default
+  `:delegated_cli`). Nothing else picks it; never pass a driver by kind
+  yourself.
+- An organization's own key always runs on `:api`. A CLI child never holds
+  an API key: `ANTHROPIC_API_KEY` is dropped from its environment.
+
+## Bind the drivers
 
 ```elixir
 config :axonn_engine, Axonn.Engine.Roles.Model,
   delegated_driver: Axonn.ModelAccess.Cli,
   operator_credential_env: ["CLAUDE_CODE_OAUTH_TOKEN"]
+
+config :axonn_model_access, Axonn.ModelAccess.Api,
+  api_key: System.get_env("ANTHROPIC_API_KEY")
 ```
 
-- `Axonn.ModelAccess.Cli` is the only real driver. A host with no driver
+- `Axonn.ModelAccess.Cli` is the default driver. A host with no driver
   answers `{:refused, :no_driver}` and `Axonn.Engine.Roles.Model.Guard`
   refuses to boot it.
-- Set the credential itself in the environment, never in config or on a
-  command line.
+- A launch on an `:api` tier with no key answers
+  `{:refused, %Availability{backend: :api, reason: :unauthenticated}}`
+  before anything starts.
+- Set each credential in the environment, never in config literals or on
+  a command line.
+- In tests, stub the provider with `Req.Test` under
+  `Axonn.ModelAccess.Api`'s `req_options: [plug: {Req.Test, Axonn.ModelAccess.Api}]`.
 
 ## Write a test double as a driver
 

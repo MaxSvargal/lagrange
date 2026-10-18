@@ -123,16 +123,17 @@ which the allowlist measures directly.
 `Backend.DelegatedCli` was a stated Non-Goal. Its line count was never the
 complaint; where the platform's vocabulary lived was.
 
-**A second backend kind is not authorised by this ADR.** The HTTP-API ban
-stands. `kinds/0` is `[:delegated_cli]`, and the four guarantee levels dropped
-when `:direct_api` was banned are held as asserted values so that record cannot
-shorten unnoticed.
+**A second backend kind is not authorised by this ADR.** ADR 0011 authorises
+it: D106 is superseded, `kinds/0` is `[:delegated_cli, :api]`, and the four
+guarantee levels dropped when `:direct_api` was banned are `:provided` again on
+`:api` and asserted as values on both kinds.
 
 ## Alternatives considered, and rejected
 
 **Introduce a behaviour with callbacks so callers depend on an abstraction
-rather than the adapter.** Rejected as design decision D1. There is one
-implementation and no prospect of a second while the HTTP-API ban holds, so the
+rather than the adapter.** Rejected as design decision D1. There was one
+implementation and no prospect of a second while the HTTP-API ban held (ADR
+0011 has since lifted it, and the harness port has two implementations), so the
 callbacks would have exactly one implementor and every caller would still be
 coupled to the delegated CLI's semantics — with an indirection in between
 claiming otherwise. It is the same coupling with ceremony, and it would make the

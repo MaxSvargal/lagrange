@@ -57,7 +57,7 @@ end
 
 ## Launches choose the key
 
-A launch for a tenant with an active key runs on that key and is metered as
-the tenant's. When the provider refuses it, the key is retired, the refused
+A launch for a tenant with an active key runs on that key, on `:api`
+whatever its tier binds, and is metered as the tenant's. When the provider refuses it, the key is retired, the refused
 attempt is not metered, and the launch runs once more on the platform's
 credential. Do not pick a key yourself before calling the engine.

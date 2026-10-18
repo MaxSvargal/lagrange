@@ -635,6 +635,7 @@ Then:
 | `period_end` | `UtcDatetimeUsec` | yes | yes | -- |
 | `period_start` | `UtcDatetimeUsec` | yes | yes | -- |
 | `project_ref` | `String` | yes | yes | -- |
+| `prompt_version` | `String` | yes | yes | -- |
 | `quantity` | `Decimal` | yes | yes | -- |
 | `run_ref` | `String` | yes | yes | -- |
 | `source` | `String` | no | yes | -- |

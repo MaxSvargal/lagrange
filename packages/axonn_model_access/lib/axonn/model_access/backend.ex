@@ -1,27 +1,21 @@
 defmodule Axonn.ModelAccess.Backend do
   @moduledoc """
-  The execution backend's facts and its guarantee declaration.
+  Every way out to a model provider, its guarantee declaration and its
+  availability (`model-access/015-FR-001`, `015-FR-002`, `FR-052`, ADR 0011).
 
-  Every interaction runs through a named backend; unavailability is reported
-  by name before capacity is consumed; and a guarantee a backend does not
-  provide is an explicit, recorded property.
+  Two agent kinds run an invocation: `:delegated_cli`, where the harness
+  runs the tool loop, and `:api`, where the platform runs it over the
+  provider's messages API. The application gateway and image generation are
+  rows of the same table: each makes one generation call with no loop.
 
-  There is one backend kind, the delegated CLI, because calling an LLM over an
-  HTTP API is banned. A requirement for a second, direct-API kind is
-  superseded by that ban, not satisfied.
+  Each row states where its loop runs (`loop/1`): `:harness`, `:platform`
+  or `:none`. Each names the backend its consumption records carry
+  (`recorded_as/1`). `guarantee/2` is total over `rows/0` x `guarantees/0`,
+  so a guarantee can only be declared `:not_provided`, never omitted.
 
-  The ban governs the agents' execution backend. A supplier of image bytes
-  (`Axonn.ModelAccess.Images`, `model-access/FR-036`) is a platform tool the
-  platform calls on an agent's behalf, like a stock library: it runs no agent,
-  holds no conversation and is never a backend kind of an invocation.
-
-  The guarantee table is data so it can be read at runtime and written onto a
-  run. `guarantee/2` is total, so a guarantee can only be declared
-  `:not_provided`, never omitted.
-
-  Availability is not an execution error: it must be reported before capacity
-  is spent. `available/1` and `unavailable/3` return an `Availability` struct,
-  mirroring `ExSandbox.Capability`'s `{name, available?, detail}` shape.
+  Availability is reported before capacity is spent: `available/1` and
+  `unavailable/3` return an `Availability`, a provider's mid-run refusal a
+  `Refusal`.
   """
 
   alias Axonn.ModelAccess.Cli.Env
@@ -69,11 +63,14 @@ defmodule Axonn.ModelAccess.Backend do
     defstruct [:reason, :detail, :retry_after_ms, retriable?: true]
   end
 
-  @typedoc """
-  The backend kinds this platform has. One, by policy: all model access goes
-  through the local Claude Code CLI.
-  """
-  @type kind :: :delegated_cli
+  @typedoc "The agent backend kinds: who runs an invocation's tool loop."
+  @type kind :: :delegated_cli | :api
+
+  @typedoc "A row of the guarantee table: an agent kind or a single-call way out."
+  @type row :: kind() | :app_gateway | :image_generation
+
+  @typedoc "Where a row's loop runs."
+  @type loop :: :harness | :platform | :none
 
   @typedoc """
   What a backend promises for one guarantee. `:self_reported` is a figure the
@@ -89,67 +86,126 @@ defmodule Axonn.ModelAccess.Backend do
   """
   @type outcome :: :failed | :crashed | :unresponsive | :cancelled
 
-  @kinds [:delegated_cli]
+  @kinds [:delegated_cli, :api]
 
-  # Four rows are below `:provided` for the only backend, so `unmet/1` reports
-  # them on every run by design: per_call_tracing, consumption_measurement,
-  # cost_basis, prompt_version.
+  @rows %{
+    delegated_cli: %{loop: :harness, recorded_as: :delegated_cli, provider: :anthropic},
+    api: %{loop: :platform, recorded_as: :api, provider: :anthropic},
+    app_gateway: %{loop: :none, recorded_as: :api, provider: :anthropic},
+    image_generation: %{loop: :none, recorded_as: :platform_tool, provider: :gemini}
+  }
+
+  @row_names [:delegated_cli, :api, :app_gateway, :image_generation]
+
+  # The four rows below `:provided` on `:delegated_cli` (per_call_tracing,
+  # consumption_measurement, cost_basis, prompt_version) are what its opaque
+  # loop cannot give; `:api` provides all four.
   @guarantee_table %{
     run_ownership: %{
       delegated_cli:
         {:provided,
          "non-negotiable (FR-004): the harness executes work within a run, " <>
-           "it never owns the run"}
+           "it never owns the run"},
+      api:
+        {:provided, "the platform's loop executes work within a run and never owns the run"},
+      app_gateway: {:provided, "one call within an application's request; it owns no run"},
+      image_generation:
+        {:provided, "one call the platform makes within a run or a request; it owns no run"}
     },
     per_call_tracing: %{
       delegated_cli:
         {:not_provided,
          "the harness runs an opaque loop; individual model calls are not observable, " <>
-           "so 010-FR-003 is recorded as unmet rather than assumed (FR-014)"}
+           "so 010-FR-003 is recorded as unmet rather than assumed (FR-014)"},
+      api: {:provided, "the platform makes every model call and records each (FR-050)"},
+      app_gateway: {:provided, "each call is one request and one record"},
+      image_generation: {:provided, "each generation is one request and one record"}
     },
     consumption_measurement: %{
       delegated_cli:
-        {:self_reported, "the harness reports its own totals; the platform did not observe them"}
+        {:self_reported, "the harness reports its own totals; the platform did not observe them"},
+      api: {:provided, "read from the provider's usage report on each call the platform made"},
+      app_gateway:
+        {:self_reported,
+         "the provider's usage figures as the gateway reads them from the stream"},
+      image_generation: {:provided, "the provider's token counts on the reply the platform read"}
     },
     cost_basis: %{
       delegated_cli:
-        {:self_reported, "`total_cost_usd` is the harness's own client-side estimate"}
+        {:self_reported, "`total_cost_usd` is the harness's own client-side estimate"},
+      api: {:provided, "priced by the platform from the catalog's per-token prices"},
+      app_gateway:
+        {:not_provided, "tokens are recorded against the application's cap, not priced"},
+      image_generation:
+        {:provided, "priced by the platform from the image model's prices and markup"}
     },
     model_identity: %{
-      delegated_cli: {:provided, "carried by the `system/init` and `result` events"}
+      delegated_cli: {:provided, "carried by the `system/init` and `result` events"},
+      api: {:provided, "the platform names the model on every request"},
+      app_gateway: {:provided, "the gateway names the model from its menu"},
+      image_generation: {:provided, "the image model is named on every request"}
     },
     prompt_version: %{
       delegated_cli:
-        {:not_provided, "not applicable -- the harness owns its own prompts (FR-014)"}
+        {:not_provided, "not applicable -- the harness owns its own prompts (FR-014)"},
+      api: {:provided, "the platform sends the system prompt and records its digest"},
+      app_gateway: {:not_provided, "the application owns its prompts"},
+      image_generation: {:not_provided, "the caller's prompt is sent as written"}
     },
     cancellation: %{
-      delegated_cli: {:provided, "SIGTERM then tree teardown; exit 143 is a cancellation"}
+      delegated_cli: {:provided, "SIGTERM then tree teardown; exit 143 is a cancellation"},
+      api: {:provided, "the loop stops between calls and kills a running tool's process"},
+      app_gateway: {:not_provided, "a call runs to the provider's last event"},
+      image_generation: {:not_provided, "a generation runs to the provider's reply"}
     },
     cost_cap: %{
-      delegated_cli: {:provided, "platform-enforced, and also bounded upstream by a budget flag"}
+      delegated_cli: {:provided, "platform-enforced, and also bounded upstream by a budget flag"},
+      api: {:provided, "platform-enforced: the loop stops when the run's budget is spent"},
+      app_gateway: {:provided, "the application's monthly cap is held before the call"},
+      image_generation: {:not_provided, "nothing caps one generation's cost before it is made"}
     }
   }
 
   @guarantee_names @guarantee_table |> Map.keys() |> Enum.sort()
 
-  @doc "Every backend kind this platform knows."
+  @doc "The agent backend kinds."
   @spec kinds() :: [kind()]
   def kinds, do: @kinds
+
+  @doc "Every row of the guarantee table: the agent kinds, then the single-call rows."
+  @spec rows() :: [row()]
+  def rows, do: @row_names
 
   @doc "Every guarantee the table declares."
   @spec guarantees() :: [atom()]
   def guarantees, do: @guarantee_names
 
-  @doc """
-  What `kind` promises for `guarantee`.
+  @doc "Where `row`'s loop runs."
+  @spec loop(row()) :: loop()
+  def loop(row) when row in @row_names, do: @rows[row].loop
 
-  Total over `kinds/0` x `guarantees/0`, so an absent entry cannot be confused
+  @doc "The backend `row`'s consumption records name."
+  @spec recorded_as(row()) :: atom()
+  def recorded_as(row) when row in @row_names, do: @rows[row].recorded_as
+
+  @doc "The provider `row` reaches."
+  @spec provider(row()) :: atom()
+  def provider(row) when row in @row_names, do: @rows[row].provider
+
+  @doc "Every backend a consumption record may name: one per row, deduplicated."
+  @spec recorded_backends() :: [atom()]
+  def recorded_backends, do: @row_names |> Enum.map(&recorded_as/1) |> Enum.uniq()
+
+  @doc """
+  What `row` promises for `guarantee`.
+
+  Total over `rows/0` x `guarantees/0`, so an absent entry cannot be confused
   with `:not_provided`.
   """
-  @spec guarantee(kind(), atom()) :: guarantee() | nil
-  def guarantee(kind, guarantee) when kind in @kinds do
-    with %{} = row <- Map.get(@guarantee_table, guarantee),
-         {level, note} <- Map.get(row, kind) do
+  @spec guarantee(row(), atom()) :: guarantee() | nil
+  def guarantee(row, guarantee) when row in @row_names do
+    with %{} = levels <- Map.get(@guarantee_table, guarantee),
+         {level, note} <- Map.get(levels, row) do
       %{level: level, note: note}
     else
       _ -> nil
@@ -157,13 +213,13 @@ defmodule Axonn.ModelAccess.Backend do
   end
 
   @doc """
-  Every guarantee a `kind` does not fully provide, for recording onto a run so
+  Every guarantee `row` does not fully provide, for recording onto a run so
   the gap is explicit rather than an absence.
   """
-  @spec unmet(kind()) :: [{atom(), guarantee()}]
-  def unmet(kind) when kind in @kinds do
+  @spec unmet(row()) :: [{atom(), guarantee()}]
+  def unmet(row) when row in @row_names do
     guarantees()
-    |> Enum.map(&{&1, guarantee(kind, &1)})
+    |> Enum.map(&{&1, guarantee(row, &1)})
     |> Enum.reject(fn {_name, %{level: level}} -> level == :provided end)
   end
 
@@ -255,7 +311,7 @@ defmodule Axonn.ModelAccess.Backend do
 
   def classify_status(status) when is_integer(status), do: :not_a_refusal
 
-  @doc "The one backend's kind, recorded per interaction."
+  @doc "The kind a tier that binds none runs on."
   @spec kind() :: kind()
   def kind, do: :delegated_cli
 

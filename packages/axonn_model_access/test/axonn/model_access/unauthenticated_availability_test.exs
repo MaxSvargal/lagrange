@@ -106,7 +106,7 @@ defmodule Axonn.ModelAccess.UnauthenticatedAvailabilityTest do
     # invocation and lets it through would start the real harness on any host
     # that has one -- which is the `:integration_cli` tier, not this one.
     test "🔒 an invocation carrying a credential passes the gate" do
-      credentialed = [env: [{"ANTHROPIC_API_KEY", "sk-ant-not-a-real-key"}]]
+      credentialed = [env: [{"CLAUDE_CODE_OAUTH_TOKEN", "sk-ant-not-a-real-key"}]]
 
       assert %Availability{available?: true} =
                Backend.invocation_availability(credentialed),
@@ -124,13 +124,13 @@ defmodule Axonn.ModelAccess.UnauthenticatedAvailabilityTest do
     end
 
     test "🔒 credential_supplied?/1 reads names, and an empty value still counts" do
-      assert Axonn.ModelAccess.Cli.Env.credential_supplied?([{"ANTHROPIC_API_KEY", "x"}])
+      assert Axonn.ModelAccess.Cli.Env.credential_supplied?([{"CLAUDE_CODE_OAUTH_TOKEN", "x"}])
       assert Axonn.ModelAccess.Cli.Env.credential_supplied?([{"CLAUDE_CODE_OAUTH_TOKEN", "x"}])
 
       # An empty value is a credential that FAILS, which has a different remedy
       # from having supplied none. Reporting `:unauthenticated` for it would
       # tell an operator to supply what they already supplied.
-      assert Axonn.ModelAccess.Cli.Env.credential_supplied?([{"ANTHROPIC_API_KEY", ""}])
+      assert Axonn.ModelAccess.Cli.Env.credential_supplied?([{"CLAUDE_CODE_OAUTH_TOKEN", ""}])
 
       refute Axonn.ModelAccess.Cli.Env.credential_supplied?([])
       refute Axonn.ModelAccess.Cli.Env.credential_supplied?([{"PATH", "/usr/bin"}])
