@@ -1,10 +1,11 @@
 defmodule Axonn.Product.Verifiers.Modules do
   @moduledoc """
   Every module a declaration names exists: the payment provider, each
-  subject's sender and each source's verifier (`platform/FR-035`).
+  subject's sender, each channel's adapter and each source's verifier (`platform/FR-035`).
   """
   use Spark.Dsl.Verifier
 
+  alias Axonn.Product.{Channel, Subject}
   alias Axonn.Product.Verifiers.Support
   alias Spark.Dsl.Verifier
 
@@ -17,10 +18,16 @@ defmodule Axonn.Product.Verifiers.Modules do
       end
 
     senders =
-      for subject <- Verifier.get_entities(dsl, [:notifications]),
+      for %Subject{} = subject <- Verifier.get_entities(dsl, [:notifications]),
           do:
             {[:notifications, subject.name], subject, "subject #{inspect(subject.name)}'s sender",
              subject.sender}
+
+    adapters =
+      for %Channel{} = channel <- Verifier.get_entities(dsl, [:notifications]),
+          do:
+            {[:notifications, channel.name], channel,
+             "channel #{inspect(channel.name)}'s adapter", channel.adapter}
 
     verifiers =
       for source <- Verifier.get_entities(dsl, [:inbound]),
@@ -29,7 +36,7 @@ defmodule Axonn.Product.Verifiers.Modules do
              source.verifier}
 
     errors =
-      for {path, entity, what, module} <- payments ++ senders ++ verifiers,
+      for {path, entity, what, module} <- payments ++ senders ++ adapters ++ verifiers,
           not match?({:module, _}, Code.ensure_compiled(module)) do
         Support.error(dsl, path, entity, "#{what} #{inspect(module)} is no module")
       end

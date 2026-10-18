@@ -250,7 +250,7 @@ defmodule AxonnGenTest do
       assert content(igniter, "lib/test_web/operations.ex") =~ ~s(@not_yours "That record)
 
       form = located(igniter, TestWeb.Forms.RenameTask)
-      assert form =~ ~s(phx-submit="rename_task")
+      assert form =~ ~s(method="post" action="/actions/rename_task")
       assert form =~ ~s(<input type="hidden" name="id")
 
       test = content(igniter, "test/test_web/operations/rename_task_test.exs")

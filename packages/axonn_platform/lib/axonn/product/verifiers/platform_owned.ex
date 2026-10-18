@@ -5,6 +5,7 @@ defmodule Axonn.Product.Verifiers.PlatformOwned do
   """
   use Spark.Dsl.Verifier
 
+  alias Axonn.Product.Channel
   alias Axonn.Product.Verifiers.Support
   alias Spark.Dsl.Verifier
 
@@ -18,6 +19,7 @@ defmodule Axonn.Product.Verifiers.PlatformOwned do
     errors =
       for {section, word, platform} <- owned,
           entity <- Verifier.get_entities(dsl, [section]),
+          not is_struct(entity, Channel),
           entity.name in platform do
         Support.error(
           dsl,

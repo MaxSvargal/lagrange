@@ -5,7 +5,7 @@ defmodule Axonn.Product.Dsl do
   (`platform/FR-037`).
   """
 
-  alias Axonn.Product.{Capability, Kind, Meter, Source, Subject, Transformers, Verifiers}
+  alias Axonn.Product.{Capability, Channel, Kind, Meter, Source, Subject, Transformers, Verifiers}
 
   @identity %Spark.Dsl.Section{
     name: :identity,
@@ -30,10 +30,25 @@ defmodule Axonn.Product.Dsl do
     ]
   }
 
+  @channel %Spark.Dsl.Entity{
+    name: :channel,
+    describe: "A channel notifications leave through.",
+    target: Channel,
+    args: [:name],
+    schema: [
+      name: [type: :atom, required: true],
+      adapter: [
+        type: :module,
+        required: true,
+        doc: "The module that delivers, an `Axonn.Accounts.Notification.Channel`."
+      ]
+    ]
+  }
+
   @notifications %Spark.Dsl.Section{
     name: :notifications,
-    describe: "The notification subjects, besides the platform's own.",
-    entities: [@subject]
+    describe: "The notification subjects, besides the platform's own, and the channels.",
+    entities: [@subject, @channel]
   }
 
   @kind %Spark.Dsl.Entity{

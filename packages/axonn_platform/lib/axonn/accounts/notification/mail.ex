@@ -86,16 +86,17 @@ defmodule Axonn.Accounts.Notification.Mail do
   def named(_no_name, ref), do: to_string(ref)
 
   @doc """
-  Delivers `email`, logging and returning `:ok` when delivery fails.
+  Delivers `email`, logging and returning `:ok` when delivery fails. An
+  `action:` is appended as one link to its path on the release's host.
 
   Never raises: what the mail is about is already committed, notifying must not
   undo it, and a raise in a worker would retry a delivery that may have
   succeeded.
   """
   @impl Axonn.Accounts.Notification.Channel
-  @spec deliver(Swoosh.Email.t(), String.t()) :: :ok
-  def deliver(%Swoosh.Email{} = email, description) do
-    case Mailer.deliver(email) do
+  @spec deliver(Swoosh.Email.t(), String.t(), keyword()) :: :ok
+  def deliver(%Swoosh.Email{} = email, description, opts \\ []) do
+    case email |> with_action(opts[:action]) |> Mailer.deliver() do
       {:ok, _metadata} ->
         :ok
 
@@ -104,5 +105,21 @@ defmodule Axonn.Accounts.Notification.Mail do
 
         :ok
     end
+  end
+
+  defp with_action(email, nil), do: email
+
+  defp with_action(email, %{label: label, path: path}) do
+    url = IdentityUrl.absolute(path)
+    link = ~s(<p><a href="#{url}">#{escape(label)}</a></p>\n)
+    Swoosh.Email.html_body(email, (email.html_body || "") <> link)
+  end
+
+  defp escape(text) do
+    text
+    |> String.replace("&", "&amp;")
+    |> String.replace("<", "&lt;")
+    |> String.replace(">", "&gt;")
+    |> String.replace("\"", "&quot;")
   end
 end
