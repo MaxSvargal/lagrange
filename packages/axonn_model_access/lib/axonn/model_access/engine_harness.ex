@@ -8,6 +8,7 @@ defmodule Axonn.ModelAccess.EngineHarness do
 
   alias Axonn.Engine.Harness.Event
   alias Axonn.Engine.Harness.Spec
+  alias Axonn.ModelAccess.Api.TenantKey
   alias Axonn.ModelAccess.Cli
   alias Axonn.ModelAccess.Cli.Egress
   alias Axonn.ModelAccess.Cli.Events
@@ -15,7 +16,6 @@ defmodule Axonn.ModelAccess.EngineHarness do
   alias Axonn.ModelAccess.Cli.Grants
   alias Axonn.ModelAccess.Cli.Invoke
   alias Axonn.ModelAccess.Cli.Provenance
-  alias Axonn.ModelAccess.Cli.TenantKey
 
   defmodule Offline do
     @moduledoc "A delegated driver that refuses every launch: a replay that reaches it went to the network."

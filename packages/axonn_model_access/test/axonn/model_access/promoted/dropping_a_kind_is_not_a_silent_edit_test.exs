@@ -90,5 +90,5 @@ defmodule Contract.DroppingAKindIsNotASilentEditTest do
     end
   end
 
-  defp removed, do: String.to_existing_atom("direct_api")
+  defp removed, do: String.to_atom("direct_api")
 end

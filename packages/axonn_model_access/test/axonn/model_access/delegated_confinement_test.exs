@@ -163,9 +163,9 @@ defmodule Axonn.ModelAccess.DelegatedConfinementTest do
       sentinel = "sk-ant-sentinel-#{System.unique_integer([:positive])}"
 
       {status, out} =
-        launch("/bin/sh", ["-c", "printf %s \"$ANTHROPIC_API_KEY\""],
+        launch("/bin/sh", ["-c", "printf %s \"$CLAUDE_CODE_OAUTH_TOKEN\""],
           storage_path: tenant_a,
-          env: [{"ANTHROPIC_API_KEY", sentinel}]
+          env: [{"CLAUDE_CODE_OAUTH_TOKEN", sentinel}]
         )
 
       assert status == 0

@@ -26,6 +26,7 @@ defmodule Axonn.ModelAccess.Cli do
   """
 
   alias Axonn.ModelAccess.Cli.Invoke
+  alias Axonn.ModelAccess.Cli.Launch
   alias Axonn.Storage.Filesystem
 
   @behaviour Axonn.ModelAccess.Cli.Driver
@@ -169,6 +170,27 @@ defmodule Axonn.ModelAccess.Cli do
   def pre_launch_refusal?({tag, _detail}) when tag in @pre_launch_refusals, do: true
   def pre_launch_refusal?({tag, _detail, _more}) when tag in @pre_launch_refusals, do: true
   def pre_launch_refusal?(_reason), do: false
+
+  @doc """
+  Opens a port running `command` with `args` as a confined child: the
+  boundary, egress and cgroup a delegated launch gets. `opts` as
+  `Axonn.ModelAccess.Cli.Launch.port_options/3`. Close it with
+  `close_confined/1`.
+  """
+  @spec open_confined(String.t(), [String.t()], keyword()) :: port()
+  def open_confined(command, args, opts),
+    do:
+      Port.open(
+        {:spawn_executable, Launch.wrapper_path()},
+        Launch.port_options(command, args, opts)
+      )
+
+  @doc "Ends a port `open_confined/3` opened, and the child's descendants with it."
+  @spec close_confined(port()) :: :ok
+  def close_confined(port) do
+    Launch.terminate(port)
+    :ok
+  end
 
   @doc """
   Runs `fun` holding `storage_path`'s agent home, cluster-wide, or answers

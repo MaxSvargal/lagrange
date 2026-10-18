@@ -95,7 +95,7 @@ defmodule Axonn.ModelAccess.CliInvokeOptsTest do
         |> Invoke.opts(sources)
         |> Keyword.fetch!(:env)
         |> Enum.map(&elem(&1, 0))
-        |> Enum.filter(&(&1 in ~w(CLAUDE_CODE_OAUTH_TOKEN ANTHROPIC_API_KEY)))
+        |> Enum.filter(&(&1 == "CLAUDE_CODE_OAUTH_TOKEN"))
 
       assert Enum.sort(Invoke.injected_credentials(opts, sources)) == Enum.sort(launched)
     end

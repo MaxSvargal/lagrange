@@ -2,14 +2,14 @@ defmodule Axonn.ModelAccess.Api.Shell do
   @moduledoc """
   Runs one `:api` tool command as a confined subprocess (`model-access/FR-050`):
   the same `ExSandbox` boundary, egress and cgroup the delegated CLI's child
-  gets, through `Axonn.ModelAccess.Cli.Launch.port_options/3`.
+  gets, through `Axonn.ModelAccess.Cli.open_confined/3`.
 
   The port belongs to the calling process, so killing that process closes the
   port and the wrapper ends the command and its descendants.
   """
 
+  alias Axonn.ModelAccess.Cli
   alias Axonn.ModelAccess.Cli.Events
-  alias Axonn.ModelAccess.Cli.Launch
 
   @output_cap 30_000
   @default_timeout_ms 120_000
@@ -30,8 +30,8 @@ defmodule Axonn.ModelAccess.Api.Shell do
   def run([command | args], place, opts \\ []) do
     stdin = Keyword.get(opts, :stdin)
 
-    port_opts =
-      Launch.port_options(
+    port =
+      Cli.open_confined(
         command,
         args,
         [
@@ -42,13 +42,12 @@ defmodule Axonn.ModelAccess.Api.Shell do
         ] ++ if(stdin, do: [prompt: stdin], else: [])
       )
 
-    port = Port.open({:spawn_executable, Launch.wrapper_path()}, port_opts)
     deadline = Keyword.get(opts, :timeout_ms, @default_timeout_ms)
 
     try do
       collect(port, "", deadline)
     after
-      Launch.terminate(port)
+      Cli.close_confined(port)
     end
   rescue
     error in [ArgumentError, ErlangError, File.Error] ->
@@ -79,7 +78,8 @@ defmodule Axonn.ModelAccess.Api.Shell do
   @doc "The text a tool result carries: valid UTF-8, at most the cap."
   @spec text(String.t()) :: String.t()
   def text(output) do
-    output = if String.valid?(output), do: output, else: :unicode.characters_to_binary(output, :latin1)
+    output =
+      if String.valid?(output), do: output, else: :unicode.characters_to_binary(output, :latin1)
 
     if String.length(output) > @output_cap,
       do: String.slice(output, 0, @output_cap) <> "\n(output truncated)",

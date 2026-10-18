@@ -114,7 +114,7 @@ defmodule Contract.TheGuaranteeLedgerStaysTotalTest do
   end
 
   # The kind `6871d717` banned. Opaque to the compiler on purpose; see above.
-  defp banned, do: String.to_existing_atom("direct_api")
+  defp banned, do: String.to_atom("direct_api")
 
   describe "unmet/1 reads the table rather than a list of its own" do
     @tag subject: "Axonn.ModelAccess.Backend/unmet-1-is-exactly-non"

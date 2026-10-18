@@ -423,12 +423,14 @@ defmodule Axonn.ModelAccess.DelegatedTenantHomeTest do
     test "🔒 credentials still win over the blanket clear", ctx do
       env =
         Env.invocation_env(
-          [{"ANTHROPIC_API_KEY", "sk-probe"}],
+          [{"CLAUDE_CODE_OAUTH_TOKEN", "sk-probe"}],
           home: Launch.agent_home(storage_path(ctx))
         )
 
-      last = env |> Enum.filter(fn {name, _} -> name == "ANTHROPIC_API_KEY" end) |> List.last()
-      assert {"ANTHROPIC_API_KEY", "sk-probe"} = last
+      last =
+        env |> Enum.filter(fn {name, _} -> name == "CLAUDE_CODE_OAUTH_TOKEN" end) |> List.last()
+
+      assert {"CLAUDE_CODE_OAUTH_TOKEN", "sk-probe"} = last
     end
 
     test "🔒 and the parent-session scrub still wins over a caller", ctx do

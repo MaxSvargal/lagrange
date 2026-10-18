@@ -378,12 +378,12 @@ defmodule Axonn.ModelAccess.CredentialLeakTest do
       # redundant one" because its mutation passed is how both end up gone.
       env =
         Env.invocation_env([
-          {"ANTHROPIC_API_KEY", secret},
+          {"CLAUDE_CODE_OAUTH_TOKEN", secret},
           {"CLAUDECODE", "smuggled-back-by-the-caller"}
         ])
 
-      assert {"ANTHROPIC_API_KEY", ^secret} =
-               Enum.find(env, fn {name, _} -> name == "ANTHROPIC_API_KEY" end)
+      assert {"CLAUDE_CODE_OAUTH_TOKEN", ^secret} =
+               Enum.find(env, fn {name, _} -> name == "CLAUDE_CODE_OAUTH_TOKEN" end)
 
       # And the scrub still applies over the top of it, so a caller cannot use
       # the credential channel to smuggle back a scrubbed variable.

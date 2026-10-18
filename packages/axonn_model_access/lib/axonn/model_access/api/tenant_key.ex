@@ -1,22 +1,20 @@
-defmodule Axonn.ModelAccess.Cli.TenantKey do
+defmodule Axonn.ModelAccess.Api.TenantKey do
   @moduledoc """
   The key an organization supplied for the provider the platform runs on, put
-  on a launch of that organization's work (`model-access/FR-039`) and retired
-  when the provider refuses it (`model-access/FR-040`).
+  on a launch of that organization's work as the `:api` loop's `:api_key`
+  (`model-access/FR-039`) and retired when the provider refuses it
+  (`model-access/FR-040`).
 
-  The secret is read here and goes to the child's environment only: it is not
-  put on the attribution, logged or returned past `Cli.Invoke`.
+  The secret is read here and goes to the provider's API only: it is not put
+  on the attribution, in a child's environment, logged or returned past
+  `Cli.Invoke`.
   """
 
-  alias Axonn.Engine.Roles.Model.Harness.Wire
   alias Axonn.ModelAccess
-  alias Axonn.ModelAccess.Cli.Env
-  alias Axonn.ModelAccess.Cli.Interruption
 
   require Logger
 
   @provider "anthropic"
-  @key_name "ANTHROPIC_API_KEY"
   @other_providers ~w(CLAUDE_CODE_USE_BEDROCK CLAUDE_CODE_USE_VERTEX)
 
   @type held :: %{id: String.t(), tenant_ref: String.t(), secret: String.t()}
@@ -28,7 +26,7 @@ defmodule Axonn.ModelAccess.Cli.TenantKey do
   @doc """
   The tenant's active key for a launch with `opts`, or `:none`.
 
-  `:none` for a launch that names its own credential or runs on another
+  `:none` for a launch that names its own `:api_key` or runs on another
   provider, for an attribution with no tenant, and whenever the lookup
   fails: a run is never refused for want of a key.
   """
@@ -37,7 +35,7 @@ defmodule Axonn.ModelAccess.Cli.TenantKey do
     env = Keyword.get(opts, :env, [])
 
     with tenant when is_binary(tenant) and tenant != "" <- tenant_ref(attribution),
-         false <- Env.credential_supplied?(env),
+         false <- Keyword.has_key?(opts, :api_key),
          false <- other_provider?(env) do
       lookup(tenant)
     else
@@ -49,23 +47,9 @@ defmodule Axonn.ModelAccess.Cli.TenantKey do
   @spec funded?(String.t()) :: boolean()
   def funded?(tenant_ref) when is_binary(tenant_ref), do: match?({:ok, _key}, lookup(tenant_ref))
 
-  @doc """
-  `opts` for the attempt on the tenant's key: the key in `:env`, no platform
-  credential beside it, and `:on_event` holding back the harness's own
-  authentication failure.
-  """
+  @doc "`opts` for the `:api` attempt on the tenant's key, its one credential."
   @spec keyed(keyword(), held()) :: keyword()
-  def keyed(opts, %{secret: secret}) do
-    opts =
-      opts
-      |> Keyword.update(:env, [{@key_name, secret}], &(&1 ++ [{@key_name, secret}]))
-      |> Keyword.put(:platform_credentials, false)
-
-    case Keyword.fetch(opts, :on_event) do
-      {:ok, on_event} -> Keyword.put(opts, :on_event, guard(on_event))
-      :error -> opts
-    end
-  end
+  def keyed(opts, %{secret: secret}), do: Keyword.put(opts, :api_key, secret)
 
   @doc """
   `opts` for the relaunch on the platform's credential after a refused key.
@@ -81,10 +65,9 @@ defmodule Axonn.ModelAccess.Cli.TenantKey do
     end
   end
 
-  @doc "Whether a driver's answer is the provider refusing the key it was given."
+  @doc "Whether the `:api` loop's answer is the provider refusing the key it was given."
   @spec refused?(term()) :: boolean()
-  def refused?({:error, %Interruption{reason: {:not_authenticated, _detail}}}), do: true
-  def refused?({:error, {:not_authenticated, _detail}}), do: true
+  def refused?({:error, {:unauthenticated, _detail}}), do: true
   def refused?(_answer), do: false
 
   @doc """
@@ -132,34 +115,4 @@ defmodule Axonn.ModelAccess.Cli.TenantKey do
   rescue
     _error -> :none
   end
-
-  # The harness answers a refused key with a synthetic reply flagged
-  # `authentication_failed` and an error result. Neither is the run's
-  # account, since the run goes on again.
-  defp guard(nil), do: nil
-
-  defp guard(on_event) when is_function(on_event, 1) do
-    refused = :atomics.new(1, [])
-
-    fn event ->
-      cond do
-        :atomics.get(refused, 1) == 1 ->
-          :ok
-
-        authentication_failed?(event) ->
-          :atomics.put(refused, 1, 1)
-          :ok
-
-        true ->
-          on_event.(event)
-      end
-    end
-  end
-
-  defp guard(other), do: other
-
-  defp authentication_failed?(event) when is_map(event),
-    do: match?(%{"error" => "authentication_failed"}, Wire.raw(event))
-
-  defp authentication_failed?(_event), do: false
 end

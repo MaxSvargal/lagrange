@@ -8,7 +8,7 @@ defmodule Axonn.ModelAccess.Api do
   model call, a `user` line per round of tool results, a terminal `result`
   line), so readers and the engine see one stream whichever kind ran. Each
   `assistant` line carries the call's measured usage, which
-  `Axonn.ModelAccess.Consumption.record_api/4` meters call by call.
+  `Axonn.ModelAccess.Consumption.record_api/3` meters call by call.
 
   Configured by `config :axonn_model_access, Axonn.ModelAccess.Api`:
 
@@ -123,8 +123,8 @@ defmodule Axonn.ModelAccess.Api do
       halt: nil
     }
 
-    state
-    |> emit(%{
+    # Held until the provider first answers: a key it refuses leaves no line.
+    init = %{
       "type" => "system",
       "subtype" => "init",
       "apiKeySource" => "ANTHROPIC_API_KEY",
@@ -133,7 +133,10 @@ defmodule Axonn.ModelAccess.Api do
       "tools" => Tools.names(tools),
       "axonn_backend" => "api",
       "prompt_version" => prompt_version(system)
-    })
+    }
+
+    state
+    |> Map.put(:held, [init])
     |> turn()
   after
     Cli.flush_interrupts()
@@ -398,6 +401,9 @@ defmodule Axonn.ModelAccess.Api do
     end
   end
 
+  defp emit(%{held: [_ | _] = held} = state, raw),
+    do: Enum.reduce(held ++ [raw], %{state | held: []}, &emit(&2, &1))
+
   defp emit(state, raw) do
     event = Wire.event(raw)
     state = %{state | events: [event | state.events]}
@@ -427,7 +433,9 @@ defmodule Axonn.ModelAccess.Api do
   defp put_thinking(body, _on), do: Map.put(body, "thinking", %{"type" => "adaptive"})
 
   defp put_effort(body, nil), do: body
-  defp put_effort(body, effort), do: Map.put(body, "output_config", %{"effort" => to_string(effort)})
+
+  defp put_effort(body, effort),
+    do: Map.put(body, "output_config", %{"effort" => to_string(effort)})
 
   defp system(opts) do
     opts
@@ -444,9 +452,12 @@ defmodule Axonn.ModelAccess.Api do
   """
   @spec prompt_version(String.t()) :: String.t()
   def prompt_version(system),
-    do: "sha256:" <> String.slice(Base.encode16(:crypto.hash(:sha256, system), case: :lower), 0, 16)
+    do:
+      "sha256:" <> String.slice(Base.encode16(:crypto.hash(:sha256, system), case: :lower), 0, 16)
 
-  defp user_messages(prompt) when is_binary(prompt), do: [%{"role" => "user", "content" => prompt}]
+  defp user_messages(prompt) when is_binary(prompt),
+    do: [%{"role" => "user", "content" => prompt}]
+
   defp user_messages(messages) when is_list(messages), do: messages
 
   defp place(paths, token) do
