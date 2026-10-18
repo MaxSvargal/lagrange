@@ -8,11 +8,13 @@ defmodule AxonnSite.MixProject do
       app: :axonn_site,
       version: @version,
       elixir: "~> 1.18",
+      elixirc_paths: elixirc_paths(Mix.env()),
       start_permanent: false,
       deps: deps(),
       lockfile: lockfile(),
       deps_path: deps_path(),
-      description: "Fetches a site under a caller's destination policy: redirects, robots.txt, navigation and linked pages.",
+      description:
+        "Fetches a site under a caller's destination policy: redirects, robots.txt, navigation and linked pages.",
       package: [
         licenses: ["MIT"],
         links: %{},
@@ -21,6 +23,9 @@ defmodule AxonnSite.MixProject do
       docs: [main: "readme", extras: ["README.md"]]
     ]
   end
+
+  defp elixirc_paths(:test), do: ["lib", "test/support"]
+  defp elixirc_paths(_env), do: ["lib"]
 
   def application, do: [extra_applications: [:logger, :crypto]]
 
@@ -39,6 +44,7 @@ defmodule AxonnSite.MixProject do
       {:req, "~> 0.5"},
       {:jason, "~> 1.2"},
       {:lazy_html, "~> 0.1"},
+      {:stream_data, "~> 1.0", only: :test},
       {:ex_doc, "~> 0.34", only: :dev, runtime: false, optional: true}
     ]
   end
