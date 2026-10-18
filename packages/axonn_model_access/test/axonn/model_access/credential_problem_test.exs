@@ -40,24 +40,12 @@ defmodule Axonn.ModelAccess.CredentialProblemTest do
   tenant that never supplied one get the same report, and their remedies are
   not the same.
 
-  ## ⚠️ The pre-run half of scenario 5 is UNMET as of D106
+  ## A problem is reported, not raised before the run
 
-  Everything above about `FR-003`'s `Availability` shape described how this
-  file used to close scenario 5, and it no longer does. The `:direct_api`
-  backend was removed ("LLM call by API is banned"), and it was the only
-  backend that consumed a tenant's registered credential;
-  `ModelAccess.credential_availability/1` went with it rather than being
-  repointed at `:delegated_cli`, because the harness authenticates itself and a
-  revoked row in this table does not stop it launching.
-
-  What survives is the DISCRIMINATION -- `credential_problem/2` still tells
-  revoked from expired from never-registered, and still names the provider.
-  What is gone is the report reaching a run *before* it starts: an unusable
-  credential is now discovered mid-run and routed through `FR-007` as a
-  provider refusal, after the capacity `FR-003` says must not be spent has been
-  spent. The two tests under "a credential problem is not a run failure" carry
-  the `WAS / LOST / NOW` note for that, and pin the absence so that rebuilding
-  the pre-run report fails here and forces the real assertion to be written.
+  `credential_problem/2` tells revoked from expired from never-registered and
+  names the provider. A key in any of those states funds nothing: the run goes
+  on the platform's credential (`model-access/FR-039/S2`), so the problem is a
+  report and never a pre-run unavailability of the run.
   """
   use Axonn.Platform.DataCase, async: true
 
@@ -208,62 +196,26 @@ defmodule Axonn.ModelAccess.CredentialProblemTest do
   end
 
   describe "a credential problem is not a run failure (T060) (model-access/FR-007/S1)" do
-    test "🔒 the problem is reported -- but NOT any more before capacity is consumed", ctx do
-      # LOST: the `:direct_api` backend was removed ("LLM call by API is
-      # banned"), and it was the only backend that consumed a tenant's
-      # registered credential. `credential_availability/1` was DELETED rather
-      # than repointed, because `unavailable(:delegated_cli, :unauthenticated,
-      # _)` would state something false -- the harness authenticates itself,
-      # and a revoked row in this table does not stop it launching. So
-      # scenario 5's pre-run half is UNMET, not relocated: an unusable
-      # credential is now discovered mid-run and routed through `FR-007` as a
-      # provider refusal, i.e. after the capacity `FR-003` says must not be
-      # spent has already been spent. `Backend.availability/0`'s own
-      # moduledoc says why it refuses to guess at authentication.
-      #
-      # NOW: two true things, and neither of them is the lost one. The problem
-      # is still REPORTED, naming the provider and the cause; and the only
-      # surviving pre-run availability surface is asserted to be blind to it,
-      # so the gap is pinned in a test rather than left to be rediscovered.
+    test "🔒 the problem is reported, and no availability surface treats it as the run's", ctx do
       register(ctx.tenant)
       |> ModelAccess.revoke_credential!(tenant_scope(ctx.tenant))
 
       assert {:credential_problem, %CredentialProblem{status: :revoked, provider: "anthropic"}} =
                ModelAccess.credential_problem(ctx.tenant, "anthropic"),
-             "the credential problem is not reported at all, which is weaker still " <>
-               "than losing the pre-run report"
+             "the credential problem is not reported at all"
 
-      # The pre-run surface that still exists. It decides `:absent` only, and
-      # cannot name an authentication problem -- which is exactly the loss.
       refute Backend.availability().reason == :unauthenticated,
-             "a pre-run availability report now names :unauthenticated. If a " <>
-               "backend has regained the ability to say so before a run starts, " <>
-               "scenario 5's pre-run half is meetable again -- assert it here " <>
-               "properly (revoked credential => unavailable/:unauthenticated) " <>
-               "instead of this refutation."
+             "the CLI's host availability names :unauthenticated, which it cannot " <>
+               "observe without spending"
 
-      # ⚠️ The absence of the mapping, asserted so that rebuilding it fails
-      # loudly here and forces the real assertion above to be written. Same
-      # shape as `credential_leak_test.exs`'s run-history test: NOT
-      # DEMONSTRATED recorded as a third outcome, not as a pass.
       assert Code.ensure_loaded?(ModelAccess)
 
       refute function_exported?(ModelAccess, :credential_availability, 1),
-             "`credential_availability/1` exists again, so a credential problem " <>
-               "IS convertible into a pre-run `Backend.Availability` -- replace " <>
-               "this refutation with scenario 5's original assertion."
+             "a credential problem is convertible into a run's pre-run " <>
+               "unavailability, though such a key funds nothing (FR-039/S2)"
     end
 
     test "🔒 it maps onto NO failure reason, so no run records it as a defect", ctx do
-      # LOST: `credential_availability/1` is gone with the `:direct_api`
-      # backend (see the test above), so the positive half cannot be an
-      # `Availability`, and nothing turns this report into anything a run
-      # consults before it starts.
-      #
-      # NOW: the pairing survives with a weaker positive -- `credential_problem/2`
-      # itself reports the problem, and reports it as a credential problem
-      # rather than as a retriable provider refusal. What is not asserted
-      # anywhere is that the statement reaches a RUN, before or after.
       register(ctx.tenant)
       |> ModelAccess.revoke_credential!(tenant_scope(ctx.tenant))
 
