@@ -6,19 +6,22 @@ defmodule Axonn.Engine.Prompt.Subject do
     * a role (`coder`): its identity, and a method for every call its
       shipped `method.md` has, each held to the variables that call
       declares and the slots it must place;
-    * a lane method (`lane.<method>`): its identity, its design method,
-      `method`, and for a method that researches first its `research` rounds;
-    * a partial (`partial.platform.preamble`, `partial.lane.environment`):
+    * a named method the product declares (`<root>.<method>`,
+      `Axonn.Engine.PromptSource.method_subjects/0`): its identity and a
+      text for each call it ships;
+    * a partial the product ships (`partial.platform.preamble` and the
+      ones its named methods are sent, `Axonn.Engine.PromptSource.partials/0`):
       one text, `partial`, and no identity;
     * a fragment, a sentence reader, a capture role or a design tool
       (`fragment.reask`, `reader.size`, `capture.adapter`,
       `tool.render`; `Axonn.Engine.Prompt.Fragment`): its calls, each held
       to the variables it declares, and no identity.
 
-  A version is set on a role or a lane method, never on one of its passes or
-  calls: every call of a stage reads one version and one identity.
+  A version is set on a role or a named method, never on one of its passes
+  or calls: every call of a stage reads one version and one identity.
   """
 
+  alias Axonn.Engine.Pipelines
   alias Axonn.Engine.Prompt
   alias Axonn.Engine.Prompt.Fragment
 
@@ -28,20 +31,51 @@ defmodule Axonn.Engine.Prompt.Subject do
   @typedoc "What a subject's version holds."
   @type declaration :: %{identity?: boolean(), calls: %{String.t() => call()}}
 
-  @partials %{
-    "partial.platform.preamble" => [:pipeline, :lanes],
-    "partial.lane.environment" => [:tailwind_cdn]
-  }
-
   @doc "The partial subjects."
   @spec partials() :: [String.t()]
-  def partials, do: @partials |> Map.keys() |> Enum.sort()
+  def partials, do: product_partials() |> Map.keys() |> Enum.sort()
+
+  @doc """
+  The product's shipped partial `subject`: its variables, text and parsed
+  template, or `nil`.
+  """
+  @spec partial(String.t()) :: %{variables: [atom()], source: String.t(), template: term()} | nil
+  def partial(subject), do: Map.get(product_partials(), subject)
+
+  @doc "The first segment of the product's named method subjects, or `nil`."
+  @spec method_root() :: String.t() | nil
+  def method_root, do: Map.get(method_subjects(), :root)
+
+  @doc "The partials every named method is sent."
+  @spec method_partials() :: [String.t()]
+  def method_partials, do: Map.get(method_subjects(), :partials, [])
+
+  @doc "Each named method's subject, `<root>.<method>`."
+  @spec named_methods() :: [String.t()]
+  def named_methods do
+    case method_root() do
+      nil ->
+        []
+
+      root ->
+        Enum.map(Pipelines.call(Pipelines.prompt_source(), :methods, [], []), &"#{root}.#{&1}")
+    end
+  end
+
+  @doc "Whether `subject` sits under the named methods' root."
+  @spec named_method?(String.t()) :: boolean()
+  def named_method?(subject) when is_binary(subject) do
+    case method_root() do
+      nil -> false
+      root -> String.starts_with?(subject, root <> ".")
+    end
+  end
 
   @doc "Every subject a version may be published for."
   @spec all() :: [String.t()]
   def all do
     roles = Prompt.roles() |> Map.keys() |> Enum.map(&Atom.to_string/1) |> Enum.sort()
-    roles ++ Enum.map(lane_methods(), &"lane.#{&1}") ++ partials() ++ Fragment.subjects()
+    roles ++ named_methods() ++ partials() ++ Fragment.subjects()
   end
 
   @doc """
@@ -75,20 +109,23 @@ defmodule Axonn.Engine.Prompt.Subject do
   def declaration(subject), do: {:error, "#{inspect(subject)} is not a prompt subject"}
 
   defp declared(subject, parts) do
-    case parts do
-      ["partial" | _] when is_map_key(@partials, subject) ->
-        {:ok, %{identity?: false, calls: %{"partial" => call(@partials[subject], [])}}}
+    root = method_root()
 
-      ["lane", method] ->
-        if method in lane_methods(),
-          do: {:ok, %{identity?: true, calls: Map.new(lane_calls(method), &{&1, call([], [])})}},
-          else: {:error, "#{inspect(subject)} is not a lane method"}
+    case {parts, partial(subject)} do
+      {["partial" | _], %{variables: variables}} ->
+        {:ok, %{identity?: false, calls: %{"partial" => call(variables, [])}}}
 
-      ["lane"] ->
-        {:error, "a prompt version is set on a lane method, not on every lane"}
+      {[^root, _method], _none} ->
+        if subject in named_methods(),
+          do:
+            {:ok, %{identity?: true, calls: Map.new(method_calls(subject), &{&1, call([], [])})}},
+          else: {:error, "#{inspect(subject)} is not a #{root} method"}
 
-      [root | rest] ->
-        role(root, rest, subject)
+      {[^root], _none} ->
+        {:error, "a prompt version is set on a #{root} method, not on every #{root}"}
+
+      {[first | rest], _none} ->
+        role(first, rest, subject)
     end
   end
 
@@ -114,52 +151,6 @@ defmodule Axonn.Engine.Prompt.Subject do
 
   defp call(variables, slots), do: %{variables: variables, slots: slots}
 
-  defp lane_methods,
-    do: Axonn.Engine.Pipelines.call(Axonn.Engine.Pipelines.prompt_source(), :methods, [], [])
-
-  @shipped_lanes Application.compile_env(:axonn_engine, [Axonn.Engine.Prompt, :lanes])
-
-  @shipped_partials (if @shipped_lanes do
-                       %{
-                         "partial.platform.preamble" =>
-                           Path.join(__DIR__, "shipped/platform.preamble.md"),
-                         "partial.lane.environment" =>
-                           Path.join(@shipped_lanes, "_shared/environment.md")
-                       }
-                     else
-                       %{
-                         "partial.platform.preamble" =>
-                           Path.join(__DIR__, "shipped/platform.preamble.md")
-                       }
-                     end)
-
-  for {_subject, path} <- @shipped_partials, do: @external_resource(path)
-
-  @shipped (for {subject, path} <- @shipped_partials, into: %{} do
-              {subject, %{identity: nil, methods: %{"partial" => File.read!(path)}}}
-            end)
-           |> Map.merge(
-             for path <-
-                   if(@shipped_lanes,
-                     do: Path.wildcard(Path.join([@shipped_lanes, "*", "method.md"])),
-                     else: []
-                   ),
-                 lane = path |> Path.dirname() |> Path.basename(),
-                 into: %{} do
-               @external_resource path
-               identity = File.read!(Path.join(Path.dirname(path), "identity.md"))
-               research = Path.join(Path.dirname(path), "research.md")
-               @external_resource research
-
-               methods =
-                 if File.exists?(research),
-                   do: %{"method" => File.read!(path), "research" => File.read!(research)},
-                   else: %{"method" => File.read!(path)}
-
-               {"lane.#{lane}", %{identity: identity, methods: methods}}
-             end
-           )
-
   @doc """
   The shipped text of `subject`: what a release sends when no version is in
   use, and what a new version starts from. `nil` for one with none.
@@ -174,17 +165,27 @@ defmodule Axonn.Engine.Prompt.Subject do
         %{identity: module.__identity__(), methods: methods}
 
       nil ->
-        case Fragment.shipped(subject) do
-          nil -> Map.get(@shipped, subject)
-          methods -> %{identity: nil, methods: methods}
-        end
+        shipped_elsewhere(subject)
     end
   end
 
-  defp lane_calls(method) do
-    case Map.get(@shipped, "lane.#{method}") do
+  defp shipped_elsewhere(subject) do
+    case {Fragment.shipped(subject), partial(subject)} do
+      {nil, nil} -> Map.get(Map.get(method_subjects(), :shipped, %{}), subject)
+      {nil, %{source: source}} -> %{identity: nil, methods: %{"partial" => source}}
+      {methods, _partial} -> %{identity: nil, methods: methods}
+    end
+  end
+
+  defp method_calls(subject) do
+    case Map.get(Map.get(method_subjects(), :shipped, %{}), subject) do
       %{methods: methods} -> methods |> Map.keys() |> Enum.sort()
       nil -> ["method"]
     end
   end
+
+  defp method_subjects,
+    do: Pipelines.call(Pipelines.prompt_source(), :method_subjects, [], %{})
+
+  defp product_partials, do: Pipelines.call(Pipelines.prompt_source(), :partials, [], %{})
 end

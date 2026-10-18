@@ -32,6 +32,7 @@ defmodule Axonn.Engine.Prompt do
   alias Axonn.Engine.Profiles
   alias Axonn.Engine.Prompt.Markers
   alias Axonn.Engine.Prompt.Selected
+  alias Axonn.Engine.Prompt.Subject
   alias Axonn.Engine.Prompt.Template
   alias Axonn.Engine.Prompt.Versions
   alias Axonn.Engine.Roles.Context
@@ -53,25 +54,38 @@ defmodule Axonn.Engine.Prompt do
           sent: map()
         }
 
-  @preamble_path Path.join(__DIR__, "prompt/shipped/platform.preamble.md")
-  @external_resource @preamble_path
-  @preamble_source File.read!(@preamble_path)
-  @preamble Template.parse!(@preamble_source, @preamble_path)
-  [] = Template.undeclared(@preamble, ~w(pipeline lanes))
+  @preamble_subject "partial.platform.preamble"
 
   @doc """
-  The platform preamble (layer 1): what the pipeline is, from
-  `Axonn.Engine.Pipeline.stages/0` and the shipped design lanes, so it
-  cannot miscount.
+  The platform preamble (layer 1): the product's `partial.platform.preamble`
+  rendered with what the pipeline is, from `Axonn.Engine.Pipeline.stages/0`,
+  so it cannot miscount, and the product's `preamble_assigns/0`. Empty when
+  no product ships one.
   """
   @spec preamble(Selected.t() | nil) :: String.t()
   def preamble(selected \\ nil) do
-    Template.render!(
-      partial(selected, "partial.platform.preamble", "partial") || @preamble,
-      %{pipeline: pipeline(), lanes: Enum.join(lanes(), ", ")},
-      "platform.preamble"
-    )
+    case partial(selected, @preamble_subject, "partial") || shipped_preamble() do
+      nil ->
+        ""
+
+      template ->
+        Template.render!(
+          template,
+          Map.put(preamble_assigns(), :pipeline, pipeline()),
+          "platform.preamble"
+        )
+    end
   end
+
+  defp shipped_preamble do
+    case Subject.partial(@preamble_subject) do
+      %{template: template} -> template
+      nil -> nil
+    end
+  end
+
+  defp preamble_assigns,
+    do: Pipelines.call(Pipelines.prompt_source(), :preamble_assigns, [], %{})
 
   @doc """
   The warning a version earns when the tier it was tuned for is not the one
@@ -107,14 +121,11 @@ defmodule Axonn.Engine.Prompt do
   def resolved_tier_warning(_subject, _resolved), do: nil
 
   defp version_subject(subject) do
-    case Axonn.Engine.Prompt.Subject.declaration(subject) do
+    case Subject.declaration(subject) do
       {:ok, _declaration} -> subject
       {:error, _reason} -> subject |> String.split(".") |> hd()
     end
   end
-
-  @preamble_subject "partial.platform.preamble"
-  @environment_subject "partial.lane.environment"
 
   @doc """
   The version of `subject` its resolved profile names, and of each partial
@@ -133,12 +144,17 @@ defmodule Axonn.Engine.Prompt do
     %{choose(subject, profiles) | partials: partials}
   end
 
-  defp partials_of("lane." <> _method), do: [@preamble_subject, @environment_subject]
-
   defp partials_of(subject) do
-    if Enum.any?(roles(), fn {role, _module} -> Atom.to_string(role) == subject end),
-      do: [@preamble_subject],
-      else: []
+    cond do
+      Subject.named_method?(subject) ->
+        [@preamble_subject | Subject.method_partials()]
+
+      Enum.any?(roles(), fn {role, _module} -> Atom.to_string(role) == subject end) ->
+        [@preamble_subject]
+
+      true ->
+        []
+    end
   end
 
   defp choose(subject, profiles) do
@@ -171,45 +187,6 @@ defmodule Axonn.Engine.Prompt do
 
   defp partial(_none, _subject, _call), do: nil
 
-  @doc """
-  The design method a lane of `skill` is sent when `selected` names a
-  version of its method or of the shared environment (`design/FR-310`),
-  composed as the shipped one is (the product's `compose_method/2`,
-  `Axonn.Engine.PromptSource`).
-  `nil` when both are shipped: the skill's compiled method stands.
-  """
-  @spec lane_instructions(module(), Selected.t() | nil) :: String.t() | nil
-  def lane_instructions(skill, %Selected{subject: subject} = selected) do
-    method = template(selected, "method")
-    environment = partial(selected, @environment_subject, "partial")
-
-    if method || environment do
-      mode =
-        if method,
-          do: Template.render!(method, %{}, subject),
-          else: Axonn.Engine.Prompt.Subject.shipped("lane.#{skill.name()}").methods["method"]
-
-      Pipelines.call(Pipelines.prompt_source(), :compose_method, [mode, environment], mode)
-    end
-  end
-
-  def lane_instructions(_skill, _shipped), do: nil
-
-  @doc """
-  The research method a lane of `skill` is sent in its research rounds when
-  `selected` names a version that holds one; `nil` otherwise, and the
-  skill's shipped `research_instructions/0` stands.
-  """
-  @spec lane_research(module(), Selected.t() | nil) :: String.t() | nil
-  def lane_research(_skill, %Selected{subject: subject} = selected) do
-    case template(selected, "research") do
-      nil -> nil
-      research -> Template.render!(research, %{}, subject)
-    end
-  end
-
-  def lane_research(_skill, _shipped), do: nil
-
   @doc false
   @spec template(Selected.t() | nil, atom() | String.t()) :: Template.t() | nil
   def template(%Selected{loaded: %{templates: templates}}, call),
@@ -217,35 +194,13 @@ defmodule Axonn.Engine.Prompt do
 
   def template(_shipped, _call), do: nil
 
-  @lanes_dir Application.compile_env(:axonn_engine, [__MODULE__, :lanes])
-
-  @lane_identity_paths if(@lanes_dir,
-                         do: Path.wildcard(Path.join([@lanes_dir, "*", "identity.md"])),
-                         else: []
-                       )
-
-  @lane_identities (for path <- @lane_identity_paths do
-                      @external_resource path
-                      {path |> Path.dirname() |> Path.basename(), File.read!(path)}
-                    end)
-
   @doc """
-  The system prompt's layers for `role`, or for `{:lane, skill}`: the
-  preamble, then its identity. `[]` for one with no shipped identity.
+  The system prompt's layers for `role`, or for a named method's subject
+  (`<root>.<method>`): the preamble, then its identity. `[]` for one with no
+  shipped identity.
   """
-  @spec system(atom() | module() | {:lane, module()}, Selected.t() | nil) :: [String.t()]
-  def system(subject, selected \\ nil)
-
-  def system({:lane, nil}, _selected), do: []
-
-  def system({:lane, skill}, selected) when is_atom(skill) do
-    case identity_source({:lane, skill}, selected) do
-      nil -> []
-      identity -> [String.trim_trailing(preamble(selected)), String.trim_trailing(identity)]
-    end
-  end
-
-  def system(role, selected) do
+  @spec system(atom() | module() | String.t(), Selected.t() | nil) :: [String.t()]
+  def system(role, selected \\ nil) do
     case identity_source(role, selected) do
       nil -> []
       identity -> [String.trim_trailing(preamble(selected)), String.trim_trailing(identity)]
@@ -256,9 +211,9 @@ defmodule Axonn.Engine.Prompt do
        when is_binary(identity),
        do: identity
 
-  defp identity_source({:lane, skill}, _shipped) do
-    case List.keyfind(@lane_identities, skill.name(), 0) do
-      {_lane, identity} -> identity
+  defp identity_source(subject, _shipped) when is_binary(subject) do
+    case Subject.shipped(subject) do
+      %{identity: identity} -> identity
       nil -> nil
     end
   end
@@ -305,9 +260,16 @@ defmodule Axonn.Engine.Prompt do
   defp preamble_source(%Selected{
          partials: %{@preamble_subject => %{loaded: %{sources: sources}}}
        }),
-       do: Map.get(sources, "partial", @preamble_source)
+       do: Map.get(sources, "partial", shipped_preamble_source())
 
-  defp preamble_source(_shipped), do: @preamble_source
+  defp preamble_source(_shipped), do: shipped_preamble_source()
+
+  defp shipped_preamble_source do
+    case Subject.partial(@preamble_subject) do
+      %{source: source} -> source
+      nil -> nil
+    end
+  end
 
   defp partial_versions(%Selected{partials: partials}),
     do: Map.new(partials, fn {name, partial} -> {name, version_label(partial)} end)
@@ -388,6 +350,4 @@ defmodule Axonn.Engine.Prompt do
       }
     end)
   end
-
-  defp lanes, do: Pipelines.call(Pipelines.prompt_source(), :methods, [], [])
 end

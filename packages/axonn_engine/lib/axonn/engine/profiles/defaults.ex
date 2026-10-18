@@ -13,21 +13,21 @@ defmodule Axonn.Engine.Profiles.Defaults do
       every tier (none in dev, so no `--fallback-model`).
     * **Ladders** are `Roles.Model`'s `efforts:` per role, each effort a rung
       (`agents/FR-276`); the planner's `brief` and `settle` passes read its
-      `brief:` row, the lanes its `designer:` row.
-    * **Turns:** none for a role, the product's `max_turns/0` for a lane
+      `brief:` row, the named-method items its `designer:` row.
+    * **Turns:** none for a role, the product's `max_turns/0` for an item
       (`Axonn.Engine.ProfileSource`), a declared subject's own (`effort/1`).
     * **Tools:** a build stage's list (`agents/FR-324`), the Coder's plan
       call included (`agents/FR-323`), `:default` for any other stage, the
-      lanes' fixed list for a lane.
+      product's `tools/0` for an item.
     * **Platform tools:** the stage's grant for a build role, the variant
-      grant's tools for a lane.
+      grant's tools for an item.
     * **Suggestions** (`agents/FR-293`): on for the coder and the verifier,
       off for every other subject.
     * **Images** (`image.generate`): Nano Banana 2.1, at most 2K, 1K and
       1:1 unless asked.
 
   The code ceilings sit beside them (`ceiling/1`): turns 200 for anything
-  that is not a lane, 40 for a lane.
+  that is not an item, the product's `max_turns/0` for an item.
   """
 
   alias Axonn.Engine.Pipelines
@@ -74,11 +74,11 @@ defmodule Axonn.Engine.Profiles.Defaults do
             suggestions: Pipelines.capability(Pipelines.owner(role), role, :suggests_profile)
         }
 
-      :lane ->
+      :item ->
         %{
           base
           | ladder: ladder(:designer),
-            max_turns: lane_turns(),
+            max_turns: item_turns(),
             tools: Pipelines.call(Pipelines.profile_source(), :tools, [], :default),
             platform_tools: Grants.ceilings(:variant) |> Map.keys() |> Enum.sort()
         }
@@ -107,8 +107,8 @@ defmodule Axonn.Engine.Profiles.Defaults do
   @doc "The highest `max_turns` any layer may give `subject`."
   @spec ceiling(Subjects.subject()) :: pos_integer()
   def ceiling(subject) do
-    if Subjects.kind(subject) == :lane,
-      do: lane_turns() || @role_turn_ceiling,
+    if Subjects.kind(subject) == :item,
+      do: item_turns() || @role_turn_ceiling,
       else: @role_turn_ceiling
   end
 
@@ -164,7 +164,7 @@ defmodule Axonn.Engine.Profiles.Defaults do
 
   defp build_tools(step), do: step |> StageTools.granted() |> Map.keys() |> Enum.sort()
 
-  defp lane_turns, do: Pipelines.call(Pipelines.profile_source(), :max_turns, [], nil)
+  defp item_turns, do: Pipelines.call(Pipelines.profile_source(), :max_turns, [], nil)
 
   defp declared(base, subject) do
     config = Pipelines.call(Pipelines.profile_source(), :effort, [subject], [])

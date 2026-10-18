@@ -77,7 +77,7 @@ defmodule Axonn.Engine.Profiles.ToolCatalog do
   def grantable_platform_tools(subject) do
     case Subjects.kind(subject) do
       :role -> subject |> Subjects.step() |> StageTools.granted() |> Map.keys() |> Enum.sort()
-      :lane -> Grants.ceilings(:variant) |> Map.keys() |> Enum.sort()
+      :item -> Grants.ceilings(:variant) |> Map.keys() |> Enum.sort()
       _other -> []
     end
   end

@@ -1,6 +1,6 @@
 defmodule Axonn.Engine.Profiles do
   @moduledoc """
-  What a stage or a lane runs with, resolved from layers over the shipped
+  What a stage or an item runs with, resolved from layers over the shipped
   defaults (`agents/FR-275`, `FR-276`, `FR-277`, `model-access/FR-029`).
 
   `resolve/2` is pure: it takes no process state, no clock and no Repo, so

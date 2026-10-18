@@ -11,9 +11,9 @@ defmodule Axonn.Engine.Prompt.Publish do
       (`Axonn.Engine.Roles.Method.check/3`, the check a shipped method
       passes when it compiles);
     * the composition rule (`design/021-FR-040`, `design/FR-310/S2`): a
-      lane method repeats no line of the preamble or the environment
-      partial, which reach the lane anyway; a partial repeats no line of a
-      lane's method, and the preamble says nothing about how to design.
+      named method repeats no line of a partial, which reaches it anyway; a
+      partial repeats no line of a named method, and the preamble says
+      nothing about how to design.
 
   Pure, so the admin's form and `mix axonn.config.import` call it before
   publishing.
@@ -91,10 +91,16 @@ defmodule Axonn.Engine.Prompt.Publish do
     end
   end
 
-  defp composition_problems("lane." <> _ = subject, %{"method" => text}) when is_binary(text) do
-    for shared <- Subject.partials(),
-        line <- repeated(text, Subject.shipped(shared).methods["partial"]) do
-      {:methods, "#{subject} repeats #{shared}, which every lane is sent: #{inspect(line)}"}
+  defp composition_problems(subject, %{"method" => text}) when is_binary(text) do
+    if Subject.named_method?(subject) do
+      root = Subject.method_root()
+
+      for shared <- Subject.partials(),
+          line <- repeated(text, Subject.shipped(shared).methods["partial"]) do
+        {:methods, "#{subject} repeats #{shared}, which every #{root} is sent: #{inspect(line)}"}
+      end
+    else
+      []
     end
   end
 
@@ -110,14 +116,13 @@ defmodule Axonn.Engine.Prompt.Publish do
         []
       end
 
-    lanes =
-      for lane <- Subject.all(),
-          String.starts_with?(lane, "lane."),
-          line <- repeated(text, Subject.shipped(lane).methods["method"]) do
-        {:methods, "#{subject} repeats #{lane}'s method: #{inspect(line)}"}
+    methods =
+      for named <- Subject.named_methods(),
+          line <- repeated(text, Subject.shipped(named).methods["method"]) do
+        {:methods, "#{subject} repeats #{named}'s method: #{inspect(line)}"}
       end
 
-    design ++ lanes
+    design ++ methods
   end
 
   defp composition_problems(_subject, _methods), do: []

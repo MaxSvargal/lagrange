@@ -22,8 +22,35 @@ defmodule Axonn.Engine.PromptSource do
   @doc "The named methods the product registers, each a prompt subject under its name."
   @callback methods() :: [String.t()]
 
-  @doc "A named method, `mode`, composed with the shared text the product holds for every method."
-  @callback compose_method(mode :: String.t(), shared :: String.t() | nil) :: String.t()
+  @doc """
+  The named methods as prompt subjects: `root`, the first segment of each
+  `<root>.<method>` subject and the profile subject they inherit from; the
+  partials each one is sent; and each one's shipped identity and texts by
+  call.
+  """
+  @callback method_subjects() :: %{
+              root: String.t(),
+              partials: [String.t()],
+              shipped: %{
+                String.t() => %{identity: String.t(), methods: %{String.t() => String.t()}}
+              }
+            }
+
+  @doc """
+  The prompt partials the product ships, by subject: the variables each may
+  read, its shipped text and that text parsed. `partial.platform.preamble`
+  is rendered with `pipeline` and `preamble_assigns/0`.
+  """
+  @callback partials() :: %{
+              String.t() => %{
+                variables: [atom()],
+                source: String.t(),
+                template: Axonn.Engine.Prompt.Template.t()
+              }
+            }
+
+  @doc "The values the platform preamble reads besides `pipeline`."
+  @callback preamble_assigns() :: map()
 
   @doc "The fields a person's answer settles, in the order they are asked."
   @callback fields() :: [String.t()]
@@ -38,7 +65,9 @@ defmodule Axonn.Engine.PromptSource do
                       inputs: 2,
                       measures: 2,
                       methods: 0,
-                      compose_method: 2,
+                      method_subjects: 0,
+                      partials: 0,
+                      preamble_assigns: 0,
                       fields: 0,
                       said: 1,
                       links: 1
