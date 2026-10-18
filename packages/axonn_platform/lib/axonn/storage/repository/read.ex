@@ -80,6 +80,7 @@ defmodule Axonn.Storage.Repository.Read do
              "log",
              "--format=",
              "--name-only",
+             "--no-renames",
              "--diff-filter=A",
              "--fixed-strings",
              "--grep=" <> subject,
