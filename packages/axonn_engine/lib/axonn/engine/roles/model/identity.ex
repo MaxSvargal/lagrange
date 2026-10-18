@@ -11,27 +11,32 @@ defmodule Axonn.Engine.Roles.Model.Identity do
   a defect, so `from_context/1` is total and only a producer that genuinely has
   no stage builds one without.
 
-  `decorate/2` adds `"variant_id"` and `"variant_name"` **only** when a producer
-  is present, so a role's payload carries neither key. The name comes from what
-  the platform assigned the variant before launch (its ordinal and its skill,
-  from the product's lane assignment), never a second derivation.
+  `decorate/2` adds the producer's opaque item id and label **only** when a
+  producer is present, so a role's payload carries neither key. The label is
+  what the product assigned the item before launch, never a second
+  derivation; the product names the payload keys both are written under.
   """
 
   require Logger
 
   alias Axonn.Engine.Roles.Context
 
+  @keys %{id: "item_id", label: "item_label"}
+
   @enforce_keys [:run_id, :scope]
   defstruct [:run_id, :scope, :stage_id, :producer]
 
   @typedoc """
-  A concurrent producer within one run. `id` separates its rows from every
-  other producer's; `name` is what a reader sees instead of that id; `designer`,
-  on a revision, is the design the person spoke to, as the person calls it.
+  A concurrent producer within one run, one item of the product's. `id`
+  separates its rows from every other producer's; `label` is what a reader
+  sees instead of that id; `keys` names the payload keys the two are written
+  under (default `"item_id"` and `"item_label"`); `designer`, on a revision,
+  is the design the person spoke to, as the person calls it.
   """
   @type producer :: %{
           required(:id) => String.t(),
-          required(:name) => String.t(),
+          required(:label) => String.t(),
+          optional(:keys) => %{id: String.t(), label: String.t()},
           optional(:designer) => String.t()
         }
 
@@ -80,7 +85,7 @@ defmodule Axonn.Engine.Roles.Model.Identity do
   def wrap(%Context{} = context), do: from_context(context)
 
   @doc """
-  Adds the producer's discriminator and name to a payload, or nothing at all.
+  Adds the producer's item id and label to a payload, or nothing at all.
 
   ⚠️ String keys, for `Axonn.Engine.Roles.Model.ToolCalls.payload/2`'s reason:
   `payload` is a `:map` column stored as `jsonb`, so an atom-keyed payload comes
@@ -90,10 +95,12 @@ defmodule Axonn.Engine.Roles.Model.Identity do
   @spec decorate(map(), t()) :: map()
   def decorate(payload, %__MODULE__{producer: nil}) when is_map(payload), do: payload
 
-  def decorate(payload, %__MODULE__{producer: %{id: id, name: name} = producer})
+  def decorate(payload, %__MODULE__{producer: %{id: id, label: label} = producer})
       when is_map(payload) do
+    keys = Map.get(producer, :keys, @keys)
+
     payload
-    |> Map.merge(%{"variant_id" => id, "variant_name" => name})
+    |> Map.merge(%{keys.id => id, keys.label => label})
     |> then(&if(producer[:designer], do: Map.put(&1, "designer", producer.designer), else: &1))
   end
 

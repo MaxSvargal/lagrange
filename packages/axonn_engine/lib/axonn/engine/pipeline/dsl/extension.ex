@@ -323,10 +323,10 @@ defmodule Axonn.Engine.Pipeline.Dsl.Extension do
         default: false,
         doc: "Whether the gate's questions and answers join the run's conversation."
       ],
-      lanes: [
+      map: [
         type: :boolean,
         default: false,
-        doc: "Whether the run's map draws the stages before this gate as a lane."
+        doc: "Whether a `map` step over the product's items feeds this gate."
       ],
       shared?: [
         type: :boolean,

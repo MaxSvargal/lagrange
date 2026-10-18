@@ -107,7 +107,7 @@ defmodule Axonn.Engine.Run do
   @doc """
   The cutoff `:stranded`'s `stale_before` argument defaults to: now, minus the
   platform's own no-output bound. The same computation a product's own
-  sweep of its lanes uses, off
+  sweep of its items uses, off
   `Axonn.Engine.Models.silence_ms/0` rather than off a literal,
   so raising or lowering the one setting moves both sweeps with it.
   """

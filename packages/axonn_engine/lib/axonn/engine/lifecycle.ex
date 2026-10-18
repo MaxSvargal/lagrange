@@ -26,6 +26,12 @@ defmodule Axonn.Engine.Lifecycle do
   @callback pausable(run_id :: String.t(), target :: term(), opts :: keyword()) ::
               :ok | {:error, term()}
 
+  @doc """
+  The input a stage resumed by a person's gate `decision` starts with: the
+  engine's `input`, with what the product lifts out of the decision.
+  """
+  @callback resumed_input(input :: map(), run :: struct(), decision :: map()) :: map()
+
   @doc "Ends the product's work for a run being torn down."
   @callback on_run_ended(run :: struct(), opts :: keyword()) :: :ok | {:error, term()}
 
@@ -69,6 +75,7 @@ defmodule Axonn.Engine.Lifecycle do
                       paused_items: 2,
                       resume_item: 3,
                       pausable: 3,
+                      resumed_input: 3,
                       on_run_ended: 2,
                       on_decision_expired: 1,
                       queue_held_brief: 2,

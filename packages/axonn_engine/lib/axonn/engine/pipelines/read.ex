@@ -138,7 +138,7 @@ defmodule Axonn.Engine.Pipelines.Read do
       gates: Enum.map(Info.gates(module), & &1.name),
       unexpiring: for(g <- Info.gates(module), not g.expires?, do: g.name),
       conversation_gates: for(g <- Info.gates(module), g.conversation, do: g.name),
-      lane_gates: for(g <- Info.gates(module), g.lanes, do: g.name),
+      map_gates: for(g <- Info.gates(module), g.map, do: g.name),
       capabilities: capabilities(module),
       default_run_kind: Spark.Dsl.Extension.get_opt(module, [:identity], :default_run_kind, nil),
       layers: layers(module),

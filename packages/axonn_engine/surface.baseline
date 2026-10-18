@@ -317,7 +317,7 @@ unused Axonn.Engine.Pipelines.gate_expires?/1
 unused Axonn.Engine.Pipelines.gate_values/0
 unused Axonn.Engine.Pipelines.holds_tenant_slot?/1
 unused Axonn.Engine.Pipelines.invariants/0
-unused Axonn.Engine.Pipelines.lane_gates/1
+unused Axonn.Engine.Pipelines.map_gates/1
 unused Axonn.Engine.Pipelines.layer_order/0
 unused Axonn.Engine.Pipelines.layers/0
 unused Axonn.Engine.Pipelines.lifecycle/1

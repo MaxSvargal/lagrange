@@ -25,7 +25,7 @@ defmodule Axonn.Engine.Roles.PromptSections do
   alias Axonn.Engine.Roles.Context
   alias Axonn.Engine.Roles.Model
 
-  @doc "How every role and lane is asked to label each tool call (`agents/FR-307`)."
+  @doc "How every role and item is asked to label each tool call (`agents/FR-307`)."
   @spec tool_labels(Axonn.Engine.Profiles.Context.t() | nil) :: String.t()
   def tool_labels(profiles \\ nil),
     do: Fragment.render("fragment.section.tool_labels", "text", %{}, profiles)

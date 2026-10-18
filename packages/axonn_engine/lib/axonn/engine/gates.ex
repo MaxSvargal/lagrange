@@ -644,62 +644,11 @@ defmodule Axonn.Engine.Gates do
       |> Pipeline.handoff_input(origin_stage)
       |> Map.put("gate_decision", decision)
       |> Map.put("resumed_from_gate", true)
-      |> with_design_issues(decision)
-      |> with_materialized_design(decision)
-      |> with_direction(run, decision)
+      |> resumed_input(run, decision)
 
     StageWorker.enqueue(run, role, input, pass: pass, attempt: Keyword.get(opts, :attempt, 1))
   end
 
-  # The chosen lane's direction, and only it (`agents/FR-288`): the plan's
-  # `directions` item at the chosen variant's rank (1-based, the lanes'
-  # order), lifted to the top of the input so `Pipeline.handoff_input/2`
-  # carries it on to the Coder. The other directions never reach a build role.
-  #
-  # Absent rather than empty when the run has no plan, the plan no such
-  # direction, or the lane no rank: the build roles plan as they do today.
-  #
-  # ⚠️ `authorize?: false`: the revision is the one this run already works
-  # against (its `product_plan` artifact), read by its id.
-  defp with_direction(input, run, %{"direction_rank" => rank})
-       when is_integer(rank) and rank > 0 do
-    with plan_id when is_binary(plan_id) <- Engine.run_plan_id(run),
-         {:ok, %{content: content}} <- Engine.get_plan(plan_id, authorize?: false),
-         %{} = direction <- content |> Map.get("directions", []) |> Enum.at(rank - 1) do
-      Map.put(input, "direction", direction)
-    else
-      _none -> input
-    end
-  end
-
-  defp with_direction(input, _run, _decision), do: input
-
-  # What the design handoff read past is lifted out of the
-  # decision to the top of the input, because `"gate_decision"` rides only on
-  # the stage this gate resumes, and the Coder is two hops later.
-  # `Pipeline.handoff_input/2` carries the top-level key from here on. Absent
-  # rather than empty, like `"conversation"`.
-  defp with_design_issues(input, %{"design_issues" => [_ | _] = issues}),
-    do: Map.put(input, "design_issues", issues)
-
-  defp with_design_issues(input, _decision), do: input
-
-  # The Planner plans against the materialized design: the decision's variant
-  # and environment are lifted here, where they cannot disagree with the
-  # admission that let the stage start (the pipeline's shared preflight).
-  #
-  # Absent rather than empty, like `with_design_issues/2`. Not carried on by
-  # `Pipeline.handoff_input/2`: the stage this gate resumes IS the Planner.
-  defp with_materialized_design(
-         input,
-         %{"variant_id" => variant_id, "environment_id" => environment_id}
-       )
-       when is_binary(variant_id) and is_binary(environment_id) do
-    Map.put(input, "materialized_design", %{
-      "variant_id" => variant_id,
-      "environment_id" => environment_id
-    })
-  end
-
-  defp with_materialized_design(input, _decision), do: input
+  defp resumed_input(input, run, decision),
+    do: Pipelines.call(Pipelines.lifecycle(), :resumed_input, [input, run, decision], input)
 end

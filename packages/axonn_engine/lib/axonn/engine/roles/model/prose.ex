@@ -4,7 +4,7 @@ defmodule Axonn.Engine.Roles.Model.Prose do
   `:model_output` rows out.
 
   `Axonn.Engine.Harness.block_deltas/1` also feeds
-  a product's lane port. The transcript is built from the deltas, never from
+  a product's fan-out port. The transcript is built from the deltas, never from
   a whole-message reply.
 
   ## Buffered, because a row per delta is a row per token

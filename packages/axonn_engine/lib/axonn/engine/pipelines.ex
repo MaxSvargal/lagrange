@@ -330,7 +330,7 @@ defmodule Axonn.Engine.Pipelines do
 
   @doc "The gates of `pipeline` a `map` step over the product's items feeds."
   @spec map_gates(pipeline() | nil) :: [atom()]
-  def map_gates(pipeline \\ nil), do: table!(pipeline).lane_gates
+  def map_gates(pipeline \\ nil), do: table!(pipeline).map_gates
 
   @doc "The run kind of `pipeline` a run reached no stage declaring one has, or `nil`."
   @spec default_run_kind(pipeline() | nil) :: atom() | nil

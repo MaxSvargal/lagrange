@@ -39,7 +39,7 @@ defmodule Axonn.Engine.TerminalCause do
     end)
   end
 
-  # Read by `Axonn.Engine.Continuation`, a product's orphaned-lane read and
+  # Read by `Axonn.Engine.Continuation`, a product's orphaned-item read and
   # the chat, so the chat never promises a continuation the press
   # cannot deliver.
   #
