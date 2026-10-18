@@ -184,7 +184,6 @@
       Axonn.Design.Templates.Seed,
       Axonn.Design.Templates.StudioSave,
       Axonn.Design.Templates.Vocabulary,
-      Axonn.Design.Variant.Fold,
       Axonn.Design.Variant.Reason,
       Axonn.Design.Variant.Recorder,
       Axonn.Design.Variant.Recorder.Supervisor,
