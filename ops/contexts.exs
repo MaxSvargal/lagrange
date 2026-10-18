@@ -167,7 +167,7 @@
       Axonn.Design.Port.VariantView,
       Axonn.Design.Reference.Candidates.Cache,
       Axonn.Design.Reference.FontCatalog,
-      Axonn.Design.Reference.Nav,
+      AxonnSite.Nav,
       Axonn.Design.Refero.Port,
       Axonn.Design.Render,
       Axonn.Design.Request,

@@ -146,7 +146,7 @@ defmodule Ops.Gates.SourceRules.Core do
         lib(),
         ast(&http_node?/1),
         @http_seam,
-        "reaches the network without Axonn.Http or Axonn.Design.Reference.Fetch (`agents/FR-318`)",
+        "reaches the network without Axonn.Http or AxonnSite.Fetch (`agents/FR-318`)",
         exact: true
       ),
       requires(
