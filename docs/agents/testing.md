@@ -78,7 +78,7 @@ hand (`verification/FR-029` to `FR-037`).
 - **Deleting a hand-written test.** Only through the overlap registry: tag
   the test with the derived key it repeats, and the examples formatter
   reports the key held twice; then delete it. A behaviour no derived check
-  holds keeps its test. No surface key goes into `apps/axonn/overlap.baseline`.
+  holds keeps its test.
 - **Journeys.** `use AxonnWeb.Journey` in `test/axonn_web/journeys/` writes
   a person's path as `given`, `actor`, `visit`, `fill`, `press`, `answer`
   and `expect`, keyed `journey:<module>/<name>`; a failure names the step,

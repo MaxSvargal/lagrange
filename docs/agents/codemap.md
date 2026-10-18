@@ -90,7 +90,7 @@ and it has its own daisyUI components. Capability: `admin-console`.
 | `sdk/axonn_gen/` | The tenant SDK's generator (`AxonnGen`): `mix axonn_gen.new`, the `axonn_gen.gen.<id>` item generators (`lib/axonn_gen/items/<id>/item.yaml`), the plan builders, `mix axonn_gen.upgrade`; Build and Design call it, tenant apps take it as a dev and test dependency |
 | `sdk/axonn_app/` | The tenant SDK's runtime (`platform/FR-014`): the database extensions, the probe and the wiring check; no Igniter |
 | `sdk/axonn_ai/`, `sdk/axonn_payments/` | The tenant SDK's runtime packages, installed as catalog items from their `priv/items/`; no `sdk/` package depends on Axonn (`platform/FR-011`) |
-| `apps/axonn/dev/test_kit/examples*` | The examples kit, test only: `Axonn.Examples` companions (`*_examples_test.exs`), runner, formatter, the `lint.examples` and `lint.tautology` lints (`dev/test_kit/mix_tasks`), the overlap registry (`apps/axonn/overlap.baseline`) |
+| `apps/axonn/dev/test_kit/examples*` | The examples kit, test only: `Axonn.Examples` companions (`*_examples_test.exs`), runner, formatter, the `lint.examples` and `lint.tautology` lints (`dev/test_kit/mix_tasks`), the overlap registry (`Axonn.Examples.Overlap`) |
 | `openspec/specs/<capability>/` | How the system behaves today |
 | `openspec/changes/` | Work in flight; `archive/` is frozen history |
 | `ops/scripts/` | `run_timeline.exs`, `domain_inventory.exs`, `domain_graph.exs`, `context_exports.exs`, the frozen-corpus checks |
