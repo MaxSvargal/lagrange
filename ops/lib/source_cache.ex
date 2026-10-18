@@ -28,13 +28,12 @@ defmodule Ops.SourceCache do
     end
   end
 
-  @doc "Writes the cache when a fetch added to it, dropping the rows of files that are gone."
+  @doc "Writes the cache when a fetch added to it."
   def save do
     table = table()
 
     if :ets.take(table, :dirty) != [] do
-      kept =
-        for {{_, _, _, path}, _, _} = row <- :ets.tab2list(table), File.exists?(path), do: row
+      kept = for {{_, _, _, _}, _, _} = row <- :ets.tab2list(table), do: row
 
       tmp = "#{@store}.#{System.unique_integer([:positive])}"
       File.mkdir_p!(Path.dirname(@store))
@@ -46,33 +45,55 @@ defmodule Ops.SourceCache do
   end
 
   defp table do
-    case :ets.whereis(@table) do
-      :undefined -> :global.trans({@table, :create}, &create/0)
-      _ -> @table
-    end
+    if :ets.whereis(@table) == :undefined, do: create()
+    @table
   end
 
   defp create do
-    if :ets.whereis(@table) == :undefined do
-      parent = self()
+    parent = self()
 
-      spawn(fn ->
-        :ets.new(@table, [:named_table, :public, :set, read_concurrency: true])
-        :ets.insert(@table, load())
-        send(parent, :ready)
-        Process.sleep(:infinity)
-      end)
+    spawn(fn ->
+      try do
+        Process.register(self(), @table)
+      rescue
+        ArgumentError -> send(parent, :busy)
+      else
+        true ->
+          staging =
+            :ets.new(:"#{@table}.loading", [:named_table, :public, :set, read_concurrency: true])
 
-      receive do: (:ready -> :ok)
+          :ets.insert(staging, load())
+          :ets.rename(staging, @table)
+          send(parent, :ready)
+          Process.sleep(:infinity)
+      end
+    end)
+
+    receive do
+      :ready -> :ok
+      :busy -> await()
     end
+  end
 
-    @table
+  defp await do
+    cond do
+      :ets.whereis(@table) != :undefined -> :ok
+      Process.whereis(@table) == nil -> create()
+      true -> Process.sleep(5) && await()
+    end
   end
 
   defp load do
     with {:ok, binary} <- File.read(@store),
          {:ok, rows} when is_list(rows) <- safe_decode(binary) do
-      rows
+      present =
+        rows
+        |> Enum.map(fn {{_, _, _, path}, _, _} -> path end)
+        |> Enum.uniq()
+        |> Enum.filter(&File.exists?/1)
+        |> MapSet.new()
+
+      Enum.filter(rows, fn {{_, _, _, path}, _, _} -> MapSet.member?(present, path) end)
     else
       _ -> []
     end
