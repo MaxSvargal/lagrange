@@ -256,10 +256,18 @@ defmodule Ops.ProductTests do
 
   defp seconds(ms), do: :erlang.float_to_binary(ms / 1000, decimals: 1) <> " s"
 
-  @doc "Reads the timing report `path` as `{rows, wall_s}`."
+  @doc """
+  Reads the timing report `path` as `{rows, wall_s}`, keeping the app's own
+  test files: a grader run from outside the app is recorded by absolute path.
+  """
   def report(path) do
     %{"files" => files, "wall_ms" => wall_ms} = JSON.decode!(File.read!(path))
-    rows = for f <- files, do: %{file: f["file"], ms: f["ms"], slow: f["slow"]}
+
+    rows =
+      for f <- files,
+          Path.type(f["file"]) == :relative,
+          do: %{file: f["file"], ms: f["ms"], slow: f["slow"]}
+
     {rows, wall_ms / 1000}
   end
 
