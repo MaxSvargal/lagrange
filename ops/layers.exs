@@ -40,11 +40,13 @@
     AxonnAdminWeb.Filters.OneOf,
     AxonnAdminWeb.Format,
     AxonnAdminWeb.ItemAction,
+    AxonnAdminWeb.Links,
     AxonnAdminWeb.LiveResource,
     AxonnAdminWeb.OpenAction,
     AxonnAdminWeb.ProductAdmin,
     AxonnAdminWeb.ProductAdmin.Info,
     AxonnAdminWeb.Routes,
+    AxonnAdminWeb.RunSection,
     AxonnAdminWeb.ScreenGuard,
     AxonnAdminWeb.StepUp,
     # The shell's UI kit, the components every product page renders with.
