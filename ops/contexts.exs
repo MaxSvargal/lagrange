@@ -177,7 +177,6 @@
       Axonn.Design.Roles.CaptureScripts,
       Axonn.Design.Selection,
       Axonn.Design.Skills.Default,
-      Axonn.Design.Skills.Method,
       Axonn.Design.Skills.OutputContract,
       Axonn.Design.Skills.Prompts,
       Axonn.Design.Skills.Registry,
