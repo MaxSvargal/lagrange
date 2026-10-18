@@ -16,5 +16,17 @@ if config_env() == :test do
 
   config :axonn_resource, Axonn.Verification, recorder: Axonn.Resource.Test.Fakes.Recorder
 
+  config :axonn_resource, Axonn.Resource.TestRepo,
+    url:
+      System.get_env("DATABASE_URL") ||
+        "ecto://#{System.get_env("AXONN_DB_SUPERUSER", "postgres")}:" <>
+          "#{System.get_env("AXONN_DB_SUPERPASS", "postgres")}@" <>
+          "#{System.get_env("AXONN_TEST_DB_HOST") || System.get_env("AXONN_DB_HOST", "localhost")}:" <>
+          "#{System.get_env("AXONN_TEST_DB_PORT") || System.get_env("AXONN_DB_PORT", "5434")}/" <>
+          "axonn_resource_test#{System.get_env("MIX_TEST_PARTITION")}",
+    pool: Ecto.Adapters.SQL.Sandbox,
+    pool_size: 10,
+    log: false
+
   config :logger, level: :warning
 end

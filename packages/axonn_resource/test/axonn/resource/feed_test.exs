@@ -29,7 +29,8 @@ defmodule Axonn.Resource.FeedTest do
 
     cases = [
       {"newer replaces", held(), note(newer), [newer]},
-      {"older is ignored", held(), note(row(1, ~U[2026-10-17 08:00:00Z], false)), [row(1, @held_at)]},
+      {"older is ignored", held(), note(row(1, ~U[2026-10-17 08:00:00Z], false)),
+       [row(1, @held_at)]},
       {"equal is ignored", held(), note(row(1, @held_at, false)), [row(1, @held_at)]},
       {"unseen is added", feed([]), note(added), [added]},
       {"refused by keep is dropped", held(), note(gone), []},
@@ -48,7 +49,9 @@ defmodule Axonn.Resource.FeedTest do
 
   @tag subject: "platform/FR-020/foreign"
   test "another resource's notification, or anything else, changes nothing" do
-    assert Feed.absorb(held(), note(%Other{id: 1, updated_at: ~U[2026-10-17 10:00:00Z]})) == held()
+    assert Feed.absorb(held(), note(%Other{id: 1, updated_at: ~U[2026-10-17 10:00:00Z]})) ==
+             held()
+
     assert Feed.absorb(held(), :noise) == held()
   end
 end

@@ -74,16 +74,20 @@ defmodule Axonn.Resource.TenantIsolationTest do
 
   @fixtures %{
     carries_it: {"isolated?(true)", :tenant_id, @carries},
-    through_a_relationship: {"isolated?(true)", :run, "expr(run.tenant_id == ^context(:tenant_id))"},
+    through_a_relationship:
+      {"isolated?(true)", :run, "expr(run.tenant_id == ^context(:tenant_id))"},
     without_any_restriction: {"isolated?(true)", :tenant_id, "always()"},
     no_declaration: {nil, :tenant_id, "actor_present()"},
-    not_isolated_with_a_reason: {~s{isolated?(false)\nreason("scoped by its owner")}, :tenant_id, "actor_present()"},
+    not_isolated_with_a_reason:
+      {~s{isolated?(false)\nreason("scoped by its owner")}, :tenant_id, "actor_present()"},
     not_isolated_without_a_reason: {"isolated?(false)", :tenant_id, "actor_present()"},
-    not_isolated_with_a_blank_reason: {~s{isolated?(false)\nreason("   ")}, :tenant_id, "actor_present()"},
+    not_isolated_with_a_blank_reason:
+      {~s{isolated?(false)\nreason("   ")}, :tenant_id, "actor_present()"},
     by_a_runtime_check: {"isolated?(true)", :tenant_id, inspect(RuntimeTenantCheck)},
     against_the_actor: {"isolated?(true)", :tenant_id, @by_actor},
     checked_with_a_reason:
-      {~s{isolated?(:by_check)\nreason("RuntimeTenantCheck compares tenants")}, :tenant_id, inspect(RuntimeTenantCheck)},
+      {~s{isolated?(:by_check)\nreason("RuntimeTenantCheck compares tenants")}, :tenant_id,
+       inspect(RuntimeTenantCheck)},
     checked_without_a_reason: {"isolated?(:by_check)", :tenant_id, inspect(RuntimeTenantCheck)},
     on_a_tenant_ref: {"isolated?(true)", :tenant_ref, "expr(tenant_ref == ^context(:tenant_id))"}
   }

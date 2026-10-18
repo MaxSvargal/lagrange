@@ -33,7 +33,8 @@ defmodule Axonn.Resource.Verification.Info do
 
   @doc "The attributes of state `name`, or nil."
   @spec state(module() | map(), atom()) :: keyword() | nil
-  def state(resource, name), do: Enum.find_value(states(resource), &(&1.name == name && &1.attributes))
+  def state(resource, name),
+    do: Enum.find_value(states(resource), &(&1.name == name && &1.attributes))
 
   @doc "Every declared `transition`."
   @spec transitions(module() | map()) :: [%Transition{}]

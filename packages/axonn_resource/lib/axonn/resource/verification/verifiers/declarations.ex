@@ -49,7 +49,9 @@ defmodule Axonn.Resource.Verification.Verifiers.Declarations do
   defp attributes(%Transition{action: action, attribute: attribute}, attributes) do
     if MapSet.member?(attributes, attribute),
       do: [],
-      else: ["transition #{inspect(action)} names #{inspect(attribute)}, which is not an attribute"]
+      else: [
+        "transition #{inspect(action)} names #{inspect(attribute)}, which is not an attribute"
+      ]
   end
 
   defp attributes(_entry, _attributes), do: []
