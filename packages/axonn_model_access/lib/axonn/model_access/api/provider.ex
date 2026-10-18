@@ -6,7 +6,13 @@ defmodule Axonn.ModelAccess.Api.Provider do
 
   @type tool_call :: %{id: String.t(), name: String.t(), input: map()}
 
-  @type usage :: %{input_tokens: non_neg_integer(), output_tokens: non_neg_integer()}
+  @typedoc "`input_tokens` counts every input token, the cached ones included."
+  @type usage :: %{
+          input_tokens: non_neg_integer(),
+          output_tokens: non_neg_integer(),
+          cache_read_input_tokens: non_neg_integer(),
+          cache_creation_input_tokens: non_neg_integer()
+        }
 
   @type reply :: %{
           id: String.t() | nil,

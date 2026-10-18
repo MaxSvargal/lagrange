@@ -162,6 +162,10 @@ defmodule Axonn.Metering.ConsumptionRecord do
     attribute(:model_ref, :string, public?: true, constraints: [trim?: false])
     attribute(:backend_ref, :string, public?: true, constraints: [trim?: false])
 
+    # The instructions a model call ran under, on an `:api` call's rows
+    # (`model-access/FR-050`).
+    attribute(:prompt_version, :string, public?: true, constraints: [trim?: false])
+
     # `:direct_api` stays though nothing produces it: stored rows carry it and
     # their invoices must stay reconstructable. `:platform_tool` is a call the
     # platform made for an agent or a person, such as an image generation
@@ -320,6 +324,7 @@ defmodule Axonn.Metering.ConsumptionRecord do
         :unit,
         :model_ref,
         :backend_ref,
+        :prompt_version,
         :backend_kind,
         :funding_source,
         :measurement,

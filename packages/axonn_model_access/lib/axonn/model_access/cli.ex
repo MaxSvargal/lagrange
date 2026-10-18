@@ -170,7 +170,13 @@ defmodule Axonn.ModelAccess.Cli do
   def pre_launch_refusal?({tag, _detail, _more}) when tag in @pre_launch_refusals, do: true
   def pre_launch_refusal?(_reason), do: false
 
-  defp exclusively(storage_path, fun) do
+  @doc """
+  Runs `fun` holding `storage_path`'s agent home, cluster-wide, or answers
+  `{:error, {:agent_home_busy, storage_path}}`. Both backend kinds take it.
+  """
+  @spec exclusively(String.t(), (-> result)) :: result | {:error, {:agent_home_busy, String.t()}}
+        when result: term()
+  def exclusively(storage_path, fun) do
     lock = {{__MODULE__, storage_path}, self()}
     nodes = [node() | Node.list()]
 

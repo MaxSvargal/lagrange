@@ -8,7 +8,9 @@ defmodule Axonn.ModelAccess.Catalog do
     * `providers` -- the model's full id at each provider that carries it;
     * `efforts` -- the effort levels it accepts, a subset of `efforts/0`;
     * `tools?` -- whether it supports tool use. A model that does not can
-      never run a stage, every one of which calls tools.
+      never run a stage, every one of which calls tools;
+    * `usd_per_mtok` -- its list price per million input and output tokens,
+      which prices each call the `:api` kind makes (`model-access/FR-050`).
 
   Tiers are ordered `fast < balanced < reasoning` and efforts by `efforts/0`;
   the resolver's plan caps clamp by these two orders (`model-access/FR-029`).
@@ -28,7 +30,8 @@ defmodule Axonn.ModelAccess.Catalog do
         vertex: "claude-opus-5-5"
       },
       efforts: ~w(low medium high xhigh max),
-      tools?: true
+      tools?: true,
+      usd_per_mtok: %{input: 4, output: 20}
     },
     "claude-sonnet-5-5" => %{
       providers: %{
@@ -37,7 +40,8 @@ defmodule Axonn.ModelAccess.Catalog do
         vertex: "claude-sonnet-5-5"
       },
       efforts: ~w(low medium high xhigh max),
-      tools?: true
+      tools?: true,
+      usd_per_mtok: %{input: 2, output: 10}
     },
     "claude-sonnet-5" => %{
       providers: %{
@@ -46,7 +50,8 @@ defmodule Axonn.ModelAccess.Catalog do
         vertex: "claude-sonnet-5"
       },
       efforts: ~w(low medium high),
-      tools?: true
+      tools?: true,
+      usd_per_mtok: %{input: 2, output: 10}
     },
     "claude-haiku-4-5-20251001" => %{
       providers: %{
@@ -55,7 +60,8 @@ defmodule Axonn.ModelAccess.Catalog do
         vertex: "claude-haiku-4-5@20251001"
       },
       efforts: ~w(low medium high),
-      tools?: true
+      tools?: true,
+      usd_per_mtok: %{input: 1, output: 5}
     }
   }
 
@@ -84,6 +90,32 @@ defmodule Axonn.ModelAccess.Catalog do
   @spec usd_per_token(tier()) :: Decimal.t()
   def usd_per_token(tier) when tier in @tiers,
     do: Decimal.div(Decimal.new(Map.fetch!(@usd_per_mtok, tier)), 1_000_000)
+
+  @doc """
+  The list price in USD of one call to `model` that consumed `usage`, or
+  `nil` for a model the catalog does not price. Cache reads cost a tenth of
+  an input token and cache writes a quarter more.
+  """
+  @spec price(model(), map()) :: Decimal.t() | nil
+  def price(model, usage) do
+    case Enum.find(@models, fn {id, entry} -> model in [id | Map.values(entry.providers)] end) do
+      {_id, %{usd_per_mtok: %{input: input, output: output}}} ->
+        [
+          {usage[:input_tokens], input, "1"},
+          {usage[:output_tokens], output, "1"},
+          {usage[:cache_read_input_tokens], input, "0.1"},
+          {usage[:cache_creation_input_tokens], input, "1.25"}
+        ]
+        |> Enum.reduce(Decimal.new(0), fn {tokens, rate, factor}, total ->
+          tokens = tokens || 0
+          Decimal.add(total, Decimal.mult(Decimal.new(tokens * rate), Decimal.new(factor)))
+        end)
+        |> Decimal.div(1_000_000)
+
+      _unpriced ->
+        nil
+    end
+  end
 
   @doc "Every model the catalog holds, by its canonical id."
   @spec models() :: %{model() => map()}

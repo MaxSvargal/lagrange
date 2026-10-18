@@ -66,6 +66,8 @@ defmodule Axonn.ModelAccess.Api.Provider.Anthropic do
       text: "",
       input: 0,
       output: 0,
+      cache_read: 0,
+      cache_creation: 0,
       blocks: %{},
       stop: nil,
       error: nil
@@ -110,7 +112,9 @@ defmodule Axonn.ModelAccess.Api.Provider.Anthropic do
       | id: message["id"],
         model: message["model"],
         input: input,
-        output: usage["output_tokens"] || acc.output
+        output: usage["output_tokens"] || acc.output,
+        cache_read: usage["cache_read_input_tokens"] || 0,
+        cache_creation: usage["cache_creation_input_tokens"] || 0
     }
   end
 
@@ -123,6 +127,9 @@ defmodule Axonn.ModelAccess.Api.Provider.Anthropic do
       %{"type" => "tool_use"} ->
         tool = %{id: block["id"], name: block["name"], json: "", input: block["input"] || %{}}
         %{acc | blocks: Map.put(acc.blocks, index, tool)}
+
+      %{"type" => type} when type in ["thinking", "redacted_thinking"] ->
+        %{acc | blocks: Map.put(acc.blocks, index, %{opaque: block})}
 
       _text ->
         %{acc | blocks: Map.put(acc.blocks, index, %{text: block["text"] || ""})}
@@ -143,6 +150,12 @@ defmodule Axonn.ModelAccess.Api.Provider.Anthropic do
           | text: acc.text <> text,
             blocks: Map.update(acc.blocks, index, %{text: text}, &append_text(&1, text))
         }
+
+      %{"type" => "thinking_delta", "thinking" => thinking} ->
+        %{acc | blocks: Map.update(acc.blocks, index, %{}, &opaque(&1, "thinking", thinking))}
+
+      %{"type" => "signature_delta", "signature" => signature} ->
+        %{acc | blocks: Map.update(acc.blocks, index, %{}, &opaque(&1, "signature", signature))}
 
       %{"type" => "input_json_delta", "partial_json" => json} ->
         %{
@@ -168,6 +181,11 @@ defmodule Axonn.ModelAccess.Api.Provider.Anthropic do
 
   defp apply_event(_event, acc, _on_event), do: acc
 
+  defp opaque(%{opaque: block}, key, chunk),
+    do: %{opaque: Map.update(block, key, chunk, &((&1 || "") <> chunk))}
+
+  defp opaque(block, _key, _chunk), do: block
+
   defp append_text(%{text: existing} = block, text), do: %{block | text: existing <> text}
   defp append_text(block, _text), do: block
 
@@ -185,6 +203,9 @@ defmodule Axonn.ModelAccess.Api.Provider.Anthropic do
         {_index, %{name: name} = tool} ->
           [%{"type" => "tool_use", "id" => tool.id, "name" => name, "input" => tool_input(tool)}]
 
+        {_index, %{opaque: block}} ->
+          [block]
+
         {_index, %{text: text}} when text != "" ->
           [%{"type" => "text", "text" => text}]
 
@@ -197,7 +218,12 @@ defmodule Axonn.ModelAccess.Api.Provider.Anthropic do
       model: acc.model,
       text: acc.text,
       content: content,
-      usage: %{input_tokens: acc.input, output_tokens: acc.output},
+      usage: %{
+        input_tokens: acc.input,
+        output_tokens: acc.output,
+        cache_read_input_tokens: acc.cache_read,
+        cache_creation_input_tokens: acc.cache_creation
+      },
       tool_calls: tool_calls,
       stop_reason: acc.stop
     }

@@ -171,6 +171,120 @@ defmodule Axonn.ModelAccess.Consumption do
   defp outcome_name({:interrupted, _reason}), do: "interrupted"
   defp outcome_name(_completed), do: "completed"
 
+  # --- the API kind ---------------------------------------------------------
+
+  @api_source "api"
+
+  @doc """
+  Records one `:api` invocation's consumption from its `events`, call by
+  call (`model-access/FR-050`, `FR-052`): each `assistant` line is one model
+  call, recorded as a `:requests` row priced by `Axonn.ModelAccess.Catalog`
+  and a row per token kind, all `:platform_observed` and carrying the call's
+  model and prompt version. A call abandoned in flight is an `:unmeterable`
+  `:requests` row: it was sent and what it consumed is unknown.
+
+  Funded by the organization when `attribution.injected_as` is `:tenant`, by
+  the platform otherwise. Never raises.
+  """
+  @spec record_api(map(), [map()], :completed | {:interrupted, term()}) :: :ok
+  def record_api(attribution, events, outcome) do
+    raws = if is_list(events), do: Enum.map(events, &Wire.raw/1), else: []
+    init = Enum.find(raws, %{}, &match?(%{"type" => "system", "subtype" => "init"}, &1))
+
+    case delegated_attribution(%{attribution: attribution}) do
+      {:ok, attribution} ->
+        case {terminal_state(attribution[:run_ref]), outcome} do
+          {{:terminated, state}, :completed} ->
+            enqueue_terminal_run_gap(%{result: Enum.find(raws, &(&1["type"] == "result"))}, attribution, state)
+
+          _meterable ->
+            enqueue_api(raws, init, attribution, outcome)
+        end
+
+      :error ->
+        enqueue_gap(%{attribution: attribution})
+    end
+
+    :ok
+  rescue
+    error ->
+      Logger.error("metering: recording an :api invocation raised: #{Exception.message(error)}")
+      failure_gap(attribution, error)
+  end
+
+  defp enqueue_api(raws, init, attribution, outcome) do
+    session_id = init["session_id"] || Ash.UUID.generate()
+
+    base = %{
+      source: @api_source,
+      key_origin: :backend_reported,
+      tenant_ref: attribution.tenant_ref,
+      project_ref: attribution[:project_ref],
+      run_ref: attribution[:run_ref],
+      stage_ref: attribution[:stage_ref],
+      call: attribution[:call] && to_string(attribution[:call]),
+      backend_kind: Backend.recorded_as(:api),
+      backend_ref: "anthropic",
+      prompt_version: init["prompt_version"],
+      funding_source:
+        if(injected_as(attribution) == :tenant, do: :tenant_supplied, else: :platform_supplied),
+      occurred_at: DateTime.utc_now()
+    }
+
+    raws
+    |> Enum.filter(&(&1["type"] == "assistant" or &1["subtype"] == "api_call_abandoned"))
+    |> Enum.with_index(1)
+    |> Enum.each(fn {raw, n} -> enqueue_api_call(base, session_id, n, raw, outcome) end)
+  end
+
+  defp enqueue_api_call(base, session_id, n, %{"type" => "assistant", "message" => message}, _outcome) do
+    usage = message["usage"] || %{}
+    identity = "#{session_id}:#{message["id"] || n}"
+    base = Map.merge(base, %{model_ref: message["model"], measurement: :platform_observed})
+    amount = if is_number(message["cost_usd"]), do: Decimal.from_float(message["cost_usd"] * 1.0)
+
+    Metering.enqueue_unit(
+      Map.merge(base, %{
+        unit: :requests,
+        quantity: Decimal.new(1),
+        amount: amount,
+        currency: amount && "USD",
+        measurement_detail:
+          "priced by the platform from the provider's token counts at the catalog's list prices",
+        source_event_id: "#{identity}:requests"
+      })
+    )
+
+    for {unit, key} <- [
+          input_tokens: "input_tokens",
+          output_tokens: "output_tokens",
+          cached_input_tokens: "cache_read_input_tokens",
+          cache_creation_tokens: "cache_creation_input_tokens"
+        ],
+        is_integer(usage[key]) do
+      Metering.enqueue_unit(
+        Map.merge(base, %{
+          unit: unit,
+          quantity: Decimal.new(usage[key]),
+          source_event_id: "#{identity}:#{unit}"
+        })
+      )
+    end
+  end
+
+  defp enqueue_api_call(base, session_id, n, raw, outcome) do
+    Metering.enqueue_unit(
+      Map.merge(base, %{
+        unit: :requests,
+        quantity: nil,
+        model_ref: raw["model"],
+        measurement: :unmeterable,
+        measurement_detail: unmeterable_detail(outcome),
+        source_event_id: "#{session_id}:abandoned-#{n}:requests"
+      })
+    )
+  end
+
   # --- one image generation's consumption ------------------------------
 
   @image_source "image_generation"

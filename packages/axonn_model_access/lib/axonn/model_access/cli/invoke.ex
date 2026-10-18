@@ -332,8 +332,14 @@ defmodule Axonn.ModelAccess.Cli.Invoke do
     # Applied before the driver, so a driver double sees the CLI's config.
     {grant, opts} = Keyword.pop(opts, :tool_grant)
 
-    {driver.invoke(prompt, paths, with_tool_grant(opts, grant)), injected}
+    {driver.invoke(prompt, paths, granted(driver, opts, grant)), injected}
   end
+
+  # The `:api` loop calls the grant's tools in process, so it keeps the token.
+  defp granted(Axonn.ModelAccess.Api, opts, grant) when is_binary(grant),
+    do: Keyword.put(opts, :tool_grant, grant)
+
+  defp granted(_driver, opts, grant), do: with_tool_grant(opts, grant)
 
   @doc """
   `opts` with its `:provider` popped and that provider's environment
@@ -357,13 +363,13 @@ defmodule Axonn.ModelAccess.Cli.Invoke do
   defp resolve(fun) when is_function(fun, 0), do: fun.()
   defp resolve(%{} = paths), do: {:ok, paths}
 
-  defp metered({:ok, %{events: events}} = ok, _driver, metering) do
-    meter(metering, events, :completed)
+  defp metered({:ok, %{events: events}} = ok, driver, metering) do
+    meter(driver, metering, events, :completed)
     ok
   end
 
-  defp metered({:error, %Interruption{reason: reason, events: events}}, _driver, metering) do
-    meter(metering, events, {:interrupted, reason})
+  defp metered({:error, %Interruption{reason: reason, events: events}}, driver, metering) do
+    meter(driver, metering, events, {:interrupted, reason})
     {:interrupted, reason, events}
   end
 
@@ -371,7 +377,7 @@ defmodule Axonn.ModelAccess.Cli.Invoke do
     if pre_launch_refusal?(driver, reason) do
       {:refused, reason}
     else
-      meter(metering, [], {:interrupted, reason})
+      meter(driver, metering, [], {:interrupted, reason})
       {:error, reason}
     end
   end
@@ -381,7 +387,10 @@ defmodule Axonn.ModelAccess.Cli.Invoke do
       driver.pre_launch_refusal?(reason)
   end
 
-  # `record_delegated/4` never raises; a fault becomes a logged gap.
-  defp meter({attribution, injected}, events, outcome),
+  # Neither recorder raises; a fault becomes a logged gap.
+  defp meter(Axonn.ModelAccess.Api, {attribution, _injected}, events, outcome),
+    do: Axonn.ModelAccess.Consumption.record_api(attribution, events, outcome)
+
+  defp meter(_driver, {attribution, injected}, events, outcome),
     do: Axonn.ModelAccess.Consumption.record_delegated(attribution, events, outcome, injected)
 end
