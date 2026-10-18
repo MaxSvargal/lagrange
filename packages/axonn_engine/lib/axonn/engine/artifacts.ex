@@ -345,7 +345,9 @@ defmodule Axonn.Engine.Artifacts do
   defp record(_run, _source, declaration, _opts),
     do: {:error, {:not_recorded, declaration.name}}
 
-  defp announce(%Artifact{} = artifact) do
+  @doc false
+  @spec announce(Artifact.t()) :: :ok
+  def announce(%Artifact{} = artifact) do
     Engine.Events.after_commit(fn ->
       case Engine.emit_run_event(
              %{

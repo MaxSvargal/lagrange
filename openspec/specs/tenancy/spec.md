@@ -347,6 +347,57 @@ action. What each check decides SHALL be unchanged.
 - **WHEN** an event is emitted on another tenant's run with a context that claims the run belongs to the caller's tenant and is live
 - **THEN** the emit is refused as forbidden and no event is stored
 
+### Requirement: `tenancy/FR-016` — every row of an organization's content carries the organization, and the removal finds its own order
+
+Each resource whose rows are an organization's content SHALL declare it on
+the resource: the column that holds the organization, and either that the
+removal deletes the rows or the reason they are kept. The column SHALL be an
+attribute of the resource itself, not reached through a relationship, and
+SHALL NOT be null.
+
+A row whose organization follows from a parent row SHALL take it from that
+parent when the row is created. The organization SHALL NOT be taken from the
+caller's input for such a row.
+
+The removal of `tenancy/FR-015` SHALL find its steps from these
+declarations among the resources of the configured domains, and SHALL
+delete a child before any parent whose foreign key the child's rows would
+block. It SHALL name no resource of another context. A resource with a
+column named `tenant_id`, `owner_ref` or `tenant_ref` and no declaration
+SHALL fail the build.
+
+The removal SHALL read each removed resource in bounded batches by an index,
+never by a scan of the table per batch: a resource removed by its own
+column SHALL have an index leading with that column and its id, and a
+resource removed with its parent SHALL have an index leading with the
+column that names the parent. A removed resource without one SHALL fail
+the build.
+
+#### Scenario: every content row carries its organization itself {#tenancy/FR-016/S1}
+- **WHEN** every resource of the configured domains that declares tenant content is read
+- **THEN** its declared column is an attribute of that resource and does not allow null
+- **AND** no resource of those domains has a `tenant_id`, `owner_ref` or `tenant_ref` attribute without a declaration
+
+#### Scenario: a child row takes its organization from its parent {#tenancy/FR-016/S2}
+- **WHEN** a transcript event is recorded for a run of organization A without naming an organization
+- **THEN** the event row holds organization A in its own column
+
+#### Scenario: the removal's order comes from the declarations {#tenancy/FR-016/S3}
+- **WHEN** the removal's steps are read
+- **THEN** they are exactly the declared resources whose rows are deleted
+- **AND** every child appears before each parent its foreign key would block
+- **AND** the removal's source names no module outside `Axonn.Tenancy` and `Axonn.Resource`
+
+#### Scenario: removing one organization leaves another's run children {#tenancy/FR-016/S4}
+- **WHEN** organizations A and B each have a run with events, stages and a wall, and A's content is removed
+- **THEN** none of A's run children exists
+- **AND** B's run children are unchanged in number
+
+#### Scenario: every removal batch is read by an index {#tenancy/FR-016/S5}
+- **WHEN** the removal's steps are read with the database's indexes
+- **THEN** each step's table has an index whose leading columns are its organization column and its id
+- **AND** each resource removed with its parent has an index whose leading column names that parent
+
 ## Declared contract
 
 Generated from the Ash DSL. Never hand-edited — change the resource and run

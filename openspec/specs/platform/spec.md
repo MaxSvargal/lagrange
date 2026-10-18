@@ -517,3 +517,82 @@ built.
 #### Scenario: an application on the runtime library is left alone {#platform/FR-015/S4}
 - **WHEN** the upgrade runs on an application generated today
 - **THEN** it runs no command, changes no file and reports nothing upgraded
+
+### Requirement: `platform/FR-003` — a context is reached only through the modules it exports
+
+Each context directory under `apps/axonn/lib/axonn`, and the top-level
+modules taken together as the context `Axonn`, SHALL have one entry in
+`ops/contexts.exs` that names its layer and the modules it exports. Every
+exported module SHALL exist and belong to that context.
+
+A reference from one context, or from `axonn_web` or `axonn_admin`, to a
+module of another context SHALL name an exported module. A reference
+counts whether it is written as an alias, a multi-alias
+(`alias Axonn.X.{A, B}`), a `Module.concat` over the name or an
+`:"Elixir.Axonn..."` atom. A context's modules MAY name each other freely.
+
+A violation SHALL fail the build and SHALL name the calling file and the
+unexported module, so the author either names an exported module or adds
+the export to the target's entry in the same diff.
+
+#### Scenario: a reference to an unexported module is reported {#platform/FR-003/S1}
+- **WHEN** a module in one context names a module of another context that its entry does not export
+- **THEN** the measure reports one violation naming the calling file and the target module
+- **AND** the same reference from a module of the target context is not reported
+
+#### Scenario: the tree has no violation {#platform/FR-003/S2}
+- **WHEN** the measure runs over `apps/axonn/lib`, `apps/axonn_web/lib` and `apps/axonn_admin/lib`
+- **THEN** it reports no violation
+
+#### Scenario: the declaration covers every context and names only real modules {#platform/FR-003/S3}
+- **WHEN** `ops/contexts.exs` is read
+- **THEN** every directory under `apps/axonn/lib/axonn`, and `Axonn`, has exactly one entry with a layer
+- **AND** every exported module is defined in a file of that context
+
+#### Scenario: every way of naming a module counts {#platform/FR-003/S4}
+- **WHEN** a file names `Axonn.Design.Reference` through `alias Axonn.Design.{Reference, Page}`, `Module.concat([Axonn, Design, Reference])` or `:"Elixir.Axonn.Design.Reference"`
+- **THEN** each form yields the full module name `Axonn.Design.Reference`
+
+### Requirement: `platform/FR-001` — a platform service names no framework or product module
+
+A platform service SHALL NOT reference a module of a layer above it: the
+framework (`Axonn.Engine`, `Axonn.ModelAccess`, `Axonn.ImageGeneration`,
+`Axonn.Tracing`) or a product or the shell (`Axonn.Build`, `Axonn.Design`,
+`Axonn.Studio`, `Axonn.Release`). The platform services are the namespaces
+ADR 0008 places in L1: `Accounts`, `Assets`, `Billing`, `Mailer`,
+`Metering`, `Operators`, `Passkeys`, `Resource`, `Routing`, `Sandbox`,
+`Scope`, `Storage`, `Tenancy` and `Workers`. A layer above reaches a platform
+service by naming it. A platform service reaches a layer above only through
+a behaviour that configuration names, a message on its own topic, or a value
+passed into it.
+
+The rule is measured on the source. A reference counts whether it is a
+call, an alias, a struct, a relationship's destination or a module named in
+a policy. A module assembled at run time from its name's segments, or
+written as an atom, counts as a reference to that module. A reference inside
+documentation does not count.
+
+Every directory under `apps/axonn/lib/axonn` SHALL be a measured node with a
+layer, so no platform code can sit outside the measurement. The build SHALL
+fail when an upward edge from a platform service appears, naming the edge
+and its count. Regenerating the domain-graph baseline SHALL NOT admit one,
+because a test names those edges as absent independently of the baseline.
+
+This is what lets platform services be lifted into their own app, and what
+keeps a second product from inheriting the first one's code through them.
+Platform services may still name each other.
+
+#### Scenario: no platform service references a layer above it {#platform/FR-001/S1}
+- **WHEN** the domain reference graph of `apps/axonn/lib/axonn` is measured
+- **THEN** no node in L1 has an outbound reference to a node in L2 or L3
+- **AND** a reference added from any of them fails the build with the edge named, even after the baseline is regenerated
+
+#### Scenario: every directory is measured and has a layer {#platform/FR-001/S2}
+- **WHEN** the directories under `apps/axonn/lib/axonn` are listed
+- **THEN** each one is a node of the measured graph
+- **AND** each node has exactly one layer, L1, L2 or L3
+
+#### Scenario: a module assembled from its name is still a reference {#platform/FR-001/S3}
+- **WHEN** a platform module names an upper-layer module through `Module.concat/1` over its name's segments, or through an `:"Elixir.Axonn..."` atom
+- **THEN** the graph counts it as a reference to that module's node
+

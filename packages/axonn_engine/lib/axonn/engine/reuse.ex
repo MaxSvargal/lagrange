@@ -183,8 +183,12 @@ defmodule Axonn.Engine.Reuse do
       }
 
       case Engine.record_artifact(attrs, scope: scope) do
-        {:ok, _artifact} -> {:cont, :ok}
-        {:error, reason} -> {:halt, {:error, reason}}
+        {:ok, artifact} ->
+          Artifacts.announce(artifact)
+          {:cont, :ok}
+
+        {:error, reason} ->
+          {:halt, {:error, reason}}
       end
     end)
   end
