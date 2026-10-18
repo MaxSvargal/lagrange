@@ -112,6 +112,7 @@ declares no fix, and `mix gates.check --write` regenerates it.
 | openspec.evidence --check | edit each tasks.md line printed above: a Fault-injection and Caught-by pair, a mutate record, or `{no-behavior: reason}` |
 | mutants.check | edit each record printed above: rerun its `mix mutate --record` or kill the surviving mutant |
 | contract test location | edit each contract test printed above: move it to the path it names |
+| pending graders | edit each grader printed above: name an unticked task of its change in `pending:`, or drop the tag |
 | docs.refs | edit each doc line printed above: point the reference at code that exists |
 | docs.links | edit each doc line printed above: point the link at a file and anchor that exist |
 | archived scenarios promoted | edit each archived contract test printed above: a `# promoted-to:` line naming its live test |
