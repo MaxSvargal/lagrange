@@ -21,7 +21,7 @@ defmodule Axonn.ModelAccess.Cli.Events do
   @doc """
   Splits accumulated output into complete lines and a held remainder.
 
-  The remainder is not capped (unlike `MuonTrap.Daemon.trim_buffer/1`), so a
+  The remainder is not capped (unlike `MuonTrap.Daemon`'s buffer), so a
   line spanning any number of chunks reassembles intact.
 
   Returns `{complete_lines, remainder}`. A trailing newline yields an empty

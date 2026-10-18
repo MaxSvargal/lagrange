@@ -36,7 +36,7 @@ defmodule Axonn.Tenancy.FoundingBound do
   `{:error, reason}` when the rows cannot be read. Callers must treat that as a
   refusal, never as zero.
   """
-  @spec slot_occupying(Ash.UUID.t()) :: {:ok, [Ash.Resource.record()]} | {:error, term()}
+  @spec slot_occupying(Ash.UUID.t()) :: {:ok, [Ash.Resource.Record.t()]} | {:error, term()}
   def slot_occupying(account_id) do
     Axonn.Tenancy.Tenant
     |> Ash.Query.new()
@@ -81,7 +81,7 @@ defmodule Axonn.Tenancy.FoundingBound do
   On a `:provisioning` row it is the complement of
   `Axonn.Tenancy.Stranded.stranded?/1`.
   """
-  @spec occupies_slot?(Ash.Resource.record() | map()) :: boolean()
+  @spec occupies_slot?(Ash.Resource.Record.t() | map()) :: boolean()
   def occupies_slot?(%{state: state}) when state in [:active, :suspended], do: true
   def occupies_slot?(%{state: :provisioning} = tenant), do: not Stranded.stranded?(tenant)
   def occupies_slot?(_tenant), do: false

@@ -28,7 +28,7 @@ defmodule Axonn.Resource.Changes.ReadParent do
   server code that sets a create's foreign key after the build and holds
   the parent already. Replaces any parent kept before.
   """
-  @spec keep(Ash.Changeset.t(), Ash.Resource.t(), term(), Ash.Resource.record() | nil) ::
+  @spec keep(Ash.Changeset.t(), Ash.Resource.t(), term(), Ash.Resource.Record.t() | nil) ::
           Ash.Changeset.t()
   def keep(changeset, resource, id, row) do
     %{changeset | context: Map.put(changeset.context, :axonn_parent, %{{resource, id} => row})}

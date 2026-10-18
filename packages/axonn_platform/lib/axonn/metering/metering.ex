@@ -167,7 +167,7 @@ defmodule Axonn.Metering do
   A late re-report is still collapsed by the unique index; this flag makes
   the collapse visible.
   """
-  @spec late_rereport?(Ash.Resource.record()) :: boolean()
+  @spec late_rereport?(Ash.Resource.Record.t()) :: boolean()
   def late_rereport?(%{__metadata__: metadata}) do
     Map.get(metadata, :upsert_skipped, false) == true
   end

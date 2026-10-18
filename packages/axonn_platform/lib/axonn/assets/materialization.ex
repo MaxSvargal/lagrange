@@ -11,7 +11,7 @@ defmodule Axonn.Assets.Materialization do
 
   A file is named `<asset id><extension>`, the extension from the derived media
   type; the uploader's filename never reaches the filesystem (see
-  `Axonn.Storage.Objects.segment/2`).
+  `Axonn.Storage.Objects.key/1`).
 
   Nothing reads these files yet: no role is given the directory.
   """

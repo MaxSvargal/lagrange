@@ -1,3 +1,6 @@
+if !Code.ensure_loaded?(Ops.TestClosure.Store),
+  do: Code.require_file("../test_closure.ex", __DIR__)
+
 defmodule Ops.TestClosure.Recorder do
   @moduledoc """
   The ExUnit formatter that records passes (`testing/FR-003`) and reports
@@ -12,10 +15,6 @@ defmodule Ops.TestClosure.Recorder do
 
   @doc "Adds the recorder to ExUnit's formatters when `AXONN_TEST_PASSES` is set."
   def attach do
-    if !Code.ensure_loaded?(Ops.TestClosure.Store) do
-      Code.require_file("../test_closure.ex", __DIR__)
-    end
-
     if System.get_env("AXONN_TEST_PASSES") do
       formatters = ExUnit.configuration()[:formatters] || [ExUnit.CLIFormatter]
       ExUnit.configure(formatters: formatters ++ [__MODULE__])

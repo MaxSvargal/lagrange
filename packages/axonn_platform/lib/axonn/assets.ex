@@ -182,7 +182,7 @@ defmodule Axonn.Assets do
   drift.
   """
   @spec store_upload(Ash.UUID.t(), String.t(), binary(), keyword()) ::
-          {:ok, Ash.Resource.record()} | {:error, term()}
+          {:ok, Ash.Resource.Record.t()} | {:error, term()}
   def store_upload(project_id, filename, bytes, opts)
       when is_binary(project_id) and is_binary(filename) and is_binary(bytes) do
     {scope, object_opts} = Keyword.pop!(opts, :scope)
@@ -217,7 +217,7 @@ defmodule Axonn.Assets do
   takes.
   """
   @spec store_referenced(Ash.UUID.t(), String.t(), {String.t(), binary()}, keyword()) ::
-          {:ok, Ash.Resource.record()} | {:error, term()}
+          {:ok, Ash.Resource.Record.t()} | {:error, term()}
   def store_referenced(project_id, filename, {media_type, bytes}, opts)
       when is_binary(project_id) and is_binary(filename) and is_binary(media_type) and
              is_binary(bytes) do
@@ -246,7 +246,7 @@ defmodule Axonn.Assets do
   `Axonn.Storage.Objects.put/4` takes.
   """
   @spec store_generated(Ash.UUID.t(), String.t(), binary(), keyword()) ::
-          {:ok, Ash.Resource.record()} | {:error, term()}
+          {:ok, Ash.Resource.Record.t()} | {:error, term()}
   def store_generated(project_id, stem, bytes, opts)
       when is_binary(project_id) and is_binary(stem) and is_binary(bytes) do
     {scope, opts} = Keyword.pop!(opts, :scope)
@@ -282,7 +282,7 @@ defmodule Axonn.Assets do
   `Axonn.Storage.Objects.put/4` takes.
   """
   @spec store_design(%{id: Ash.UUID.t(), document: String.t()}, keyword()) ::
-          {:ok, Ash.Resource.record()} | {:error, term()}
+          {:ok, Ash.Resource.Record.t()} | {:error, term()}
   def store_design(%{id: variant_id, document: document}, opts) when is_binary(document) do
     {scope, opts} = Keyword.pop!(opts, :scope)
     {fields, object_opts} = Keyword.split(opts, [:project_id, :filename])
@@ -340,7 +340,8 @@ defmodule Axonn.Assets do
 
   Options: anything `Axonn.Storage.Objects.get/2` takes.
   """
-  @spec read_asset(Ash.Resource.record(), keyword()) :: {:ok, binary()} | {:error, term()}
+  @spec read_asset(Ash.Resource.Record.t(), keyword()) ::
+          {:ok, %{body: binary(), content_type: String.t() | nil}} | {:error, term()}
   def read_asset(asset, opts \\ []), do: Objects.get(asset.key, opts)
 
   @doc """
@@ -363,7 +364,7 @@ defmodule Axonn.Assets do
   ⚠️ One asset. Removing everything a tenant holds at offboarding is not this
   function and is not implied by it.
   """
-  @spec remove_asset(Ash.Resource.record(), keyword()) :: :ok | {:error, term()}
+  @spec remove_asset(Ash.Resource.Record.t(), keyword()) :: :ok | {:error, term()}
   def remove_asset(asset, opts) do
     {scope, object_opts} = Keyword.pop!(opts, :scope)
 
@@ -374,8 +375,8 @@ defmodule Axonn.Assets do
   end
 
   @doc "Stores a design document's poster beside its bytes and notes it on the asset."
-  @spec store_poster(Ash.Resource.record(), binary(), keyword()) ::
-          {:ok, Ash.Resource.record()} | {:error, term()}
+  @spec store_poster(Ash.Resource.Record.t(), binary(), keyword()) ::
+          {:ok, Ash.Resource.Record.t()} | {:error, term()}
   def store_poster(asset, bytes, opts) do
     {scope, object_opts} = Keyword.pop!(opts, :scope)
 
@@ -412,7 +413,7 @@ defmodule Axonn.Assets do
   vocabulary is tenant-wide by `assets/FR-007`, and a per-project read would
   need a filter on a column the join does not have.
   """
-  @spec tags_by_asset(keyword()) :: %{Ash.UUID.t() => [Ash.Resource.record()]}
+  @spec tags_by_asset(keyword()) :: %{Ash.UUID.t() => [Ash.Resource.Record.t()]}
   def tags_by_asset(opts) do
     vocabulary = Map.new(list_tags!(opts), &{&1.id, &1})
 

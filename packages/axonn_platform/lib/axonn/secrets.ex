@@ -1,4 +1,8 @@
 defmodule Axonn.Secrets do
+  @moduledoc """
+  Supplies AshAuthentication's token signing secrets: the configured secret
+  for users, and a key derived from it for operators.
+  """
   use AshAuthentication.Secret
 
   def secret_for(

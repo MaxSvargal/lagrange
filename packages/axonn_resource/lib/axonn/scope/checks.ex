@@ -47,7 +47,7 @@ defmodule Axonn.Scope.Checks do
   `changeset`, or, when nothing is kept under `{resource, id}`, read as
   `owner_of/3` reads it. `nil` when there is no such row.
   """
-  @spec parent(Ash.Changeset.t(), Ash.Resource.t(), term()) :: Ash.Resource.record() | nil
+  @spec parent(Ash.Changeset.t(), Ash.Resource.t(), term()) :: Ash.Resource.Record.t() | nil
   def parent(%Ash.Changeset{context: context}, resource, id) do
     case context do
       %{axonn_parent: %{{^resource, ^id} => row}} -> row

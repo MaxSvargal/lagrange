@@ -16,6 +16,7 @@ defmodule Axonn.Tenancy do
   alias Axonn.Tenancy.Stranded
   alias Axonn.Tenancy.Tenant
 
+  @doc "Reads a tenant by id without authorization, for building a scope."
   @impl Axonn.Scope.TenantSource
   def fetch(tenant_id) do
     case Ash.get(Tenant, tenant_id, authorize?: false) do
