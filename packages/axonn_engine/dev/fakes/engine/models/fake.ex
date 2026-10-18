@@ -6,7 +6,7 @@ defmodule Axonn.Engine.Models.Fake do
   @behaviour Axonn.Engine.Models
 
   @tiers [:fast, :balanced, :reasoning]
-  @efforts ~w(low medium high)
+  @efforts ~w(low medium high xhigh max)
   @models %{"fake-fast" => :fast, "fake-balanced" => :balanced, "fake-reasoning" => :reasoning}
   @silence_ms 60_000
   @ceiling_ms 600_000
@@ -46,7 +46,7 @@ defmodule Axonn.Engine.Models.Fake do
   def effort_rank(effort), do: Enum.find_index(@efforts, &(&1 == to_string(effort)))
 
   @impl true
-  def accepts_effort?(model, effort), do: Map.has_key?(@models, model) and effort in @efforts
+  def accepts_effort?(_model, effort), do: effort in @efforts
 
   @impl true
   def check(model, _provider),

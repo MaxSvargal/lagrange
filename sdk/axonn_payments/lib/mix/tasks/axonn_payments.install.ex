@@ -127,10 +127,10 @@ if Code.ensure_loaded?(Igniter) do
       |> AxonnGen.insert(
         n.dir <> "/endpoint.ex",
         "AxonnPayments.BodyReader",
-        "    parsers: [:urlencoded, :multipart, :json],\n",
-        "    parsers: [:urlencoded, :multipart, :json],\n" <>
-          "    body_reader:\n" <>
-          "      {AxonnPayments.BodyReader, :read_body, [[\"/webhooks/stripe\", \"/payments/*/webhook\"]]},\n"
+        "    pass: [\"*/*\"],\n",
+        "    body_reader:\n" <>
+          "      {AxonnPayments.BodyReader, :read_body, [[\"/webhooks/stripe\", \"/payments/*/webhook\"]]},\n" <>
+          "    pass: [\"*/*\"],\n"
       )
       |> AxonnGen.create_once("config/runtime.exs", "import Config\n")
       |> AxonnGen.append("config/runtime.exs", "STRIPE_SECRET_KEY", """
