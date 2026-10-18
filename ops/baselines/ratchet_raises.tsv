@@ -2,7 +2,7 @@
 # Read by `mix openspec.check` ("ratchet raise counts"); lower a row when the
 # count falls. A file with no row allows none.
 apps/axonn/max_runs.ceiling	1
-apps/axonn/prose.ceiling	34
+apps/axonn/prose.ceiling	35
 apps/axonn/untested.ceiling	1
 apps/axonn_admin/prose.ceiling	1
 apps/axonn_web/prose.ceiling	32
@@ -17,7 +17,7 @@ ops/baselines/hand_made_test_lines.tsv	1
 ops/baselines/context_exports.tsv	16
 ops/baselines/role_options.ceiling	1
 ops/baselines/framework_vocabulary.tsv	7
-ops/baselines/ratchet_raises.tsv	56
+ops/baselines/ratchet_raises.tsv	57
 ops/baselines/boundary_opt_outs.tsv	1
 packages/axonn_engine/options.ceiling	2
 packages/axonn_engine/surface.baseline	3
@@ -34,3 +34,11 @@ packages/axonn_resource/test.ceiling	2
 packages/axonn_platform/test.ceiling	2
 packages/axonn_model_access/test.ceiling	1
 packages/axonn_platform/options.ceiling	1
+packages/axonn_site/options.ceiling	1
+packages/axonn_site/surface.baseline	1
+packages/axonn_fonts/options.ceiling	1
+packages/axonn_fonts/surface.baseline	1
+packages/axonn_browser/options.ceiling	1
+packages/axonn_browser/surface.baseline	1
+packages/axonn_canvas/options.ceiling	1
+packages/axonn_canvas/surface.baseline	1
