@@ -1,9 +1,9 @@
 defmodule Axonn.Engine.Pipeline.Dsl.Verifiers.GateAsks do
   @moduledoc """
-  A gate's ask is whole (`agents/FR-453`): a gate that asks declares an
-  action, its fields have one name each, a `render` module renders, an
-  effect names a declared stage or role, an action takes declared fields, and
-  an input's type and constraints resolve in Ash.
+  A gate's ask is whole (`agents/FR-453`): every gate declares an
+  action, its fields have one name each, a `render` module renders, an effect
+  names a declared stage or role, an action takes declared fields, and an
+  input's type and constraints resolve in Ash.
   """
   use Spark.Dsl.Verifier
 
@@ -37,11 +37,7 @@ defmodule Axonn.Engine.Pipeline.Dsl.Verifiers.GateAsks do
 
   defp no_action(%Gate{actions: [_ | _]}), do: []
 
-  defp no_action(gate) do
-    if gate.as || gate.render || gate.inputs != [] || gate.choices != [],
-      do: ["asks for an answer and declares no action"],
-      else: []
-  end
+  defp no_action(_gate), do: ["declares no action"]
 
   defp duplicates(gate) do
     (gate.inputs ++ gate.choices)
