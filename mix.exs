@@ -233,7 +233,8 @@ defmodule Axonn.Umbrella.MixProject do
 
   # A lane per app the graders' `contract.yaml` scenarios name, `axonn` for a grader
   # no scenario names. `changes` narrows the run to those change ids; with none, a
-  # draft's graders and a contract's fixtures stay out.
+  # draft's graders and a contract's fixtures stay out. A grader tagged `pending:`
+  # waits on an open task its reason names and stays out too.
   defp contract_lanes(changes) do
     env = lane_env()
     apps = contract_apps()
@@ -250,7 +251,9 @@ defmodule Axonn.Umbrella.MixProject do
     |> Enum.map(fn {app, files} ->
       dir = "apps/" <> app
       app_env = if app == "axonn_web", do: web_env(env), else: env
-      {"contracts-" <> app, dir, Enum.map(files, &("../../" <> &1)), app_env}
+
+      {"contracts-" <> app, dir, ["--exclude", "pending" | Enum.map(files, &("../../" <> &1))],
+       app_env}
     end)
   end
 
