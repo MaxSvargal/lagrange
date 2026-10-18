@@ -38,7 +38,7 @@ defmodule Ops.Mutation.Runner do
         tests = graph |> Ops.TestClosure.affected_in([file]) |> Enum.map(&elem(&1, 0))
         prepare(file, file_mutants, Enum.sort(Enum.uniq(tests)), root, work, opts)
       end)
-      |> Task.async_stream(&finish(&1, root, work),
+      |> Task.async_stream(&finish(&1, root, work, opts[:env] || []),
         max_concurrency: jobs(opts),
         timeout: :infinity
       )
@@ -61,7 +61,7 @@ defmodule Ops.Mutation.Runner do
 
     baseline =
       Enum.reduce_while(groups, {:ok, %{}}, fn {app, app_tests}, {:ok, kept} ->
-        env = base_env(root, app, work)
+        env = base_env(root, app, work, opts[:env] || [])
 
         case baseline(root, app, app_tests, env, baseline_timeout(opts), work, log) do
           {:ok, []} -> {:cont, {:ok, kept}}
@@ -131,9 +131,9 @@ defmodule Ops.Mutation.Runner do
     |> Enum.filter(&(&1 in tests))
   end
 
-  defp finish({:done, mutant}, _root, _work), do: mutant
+  defp finish({:done, mutant}, _root, _work, _extra), do: mutant
 
-  defp finish({:run, mutant, groups, quoted, timeout}, root, work) do
+  defp finish({:run, mutant, groups, quoted, timeout}, root, work, extra) do
     dir = Path.join(work, "m#{System.unique_integer([:positive])}")
     File.mkdir_p!(dir)
     prelude = write_prelude(dir, root, mutant, quoted)
@@ -144,7 +144,7 @@ defmodule Ops.Mutation.Runner do
         {"AXONN_MUTANT", prelude},
         {"AXONN_MUTANT_CATCH", catch_path},
         {"TMPDIR", Path.join(dir, "tmp")}
-        | base_env(root, app, dir)
+        | base_env(root, app, dir, extra)
       ]
     end
 
@@ -216,22 +216,26 @@ defmodule Ops.Mutation.Runner do
   defp relative_test(file, tests),
     do: Enum.find(tests, file, &String.ends_with?(file, "/" <> &1))
 
-  defp base_env(root, app, dir) do
+  defp base_env(root, app, dir, extra) do
     deps = Path.join(root, "deps")
 
-    [
-      {"MIX_ENV", "test"},
-      {"AXONN_TEST_FRESH_DB", "1"},
-      {"MUTATION_PIDFILE", Path.join(dir, "pid-#{System.unique_integer([:positive])}")},
-      {"AXONN_TEST_PASSES", false},
-      {"AXONN_DB_HOST", false},
-      {"MIX_BUILD_PATH", false},
-      {"MIX_BUILD_ROOT", false},
-      {"MIX_EXS", false},
-      {"MIX_LOCKFILE", false},
-      {"MIX_DEPS_PATH",
-       if(String.starts_with?(app, ["packages/", "sdk/"]) and File.dir?(deps), do: deps, else: false)}
-    ]
+    extra ++
+      [
+        {"MIX_ENV", "test"},
+        {"AXONN_TEST_FRESH_DB", "1"},
+        {"MUTATION_PIDFILE", Path.join(dir, "pid-#{System.unique_integer([:positive])}")},
+        {"AXONN_TEST_PASSES", false},
+        {"AXONN_DB_HOST", false},
+        {"MIX_BUILD_PATH", false},
+        {"MIX_BUILD_ROOT", false},
+        {"MIX_EXS", false},
+        {"MIX_LOCKFILE", false},
+        {"MIX_DEPS_PATH",
+         if(String.starts_with?(app, ["packages/", "sdk/"]) and File.dir?(deps),
+           do: deps,
+           else: false
+         )}
+      ]
   end
 
   defp exec(root, app, tests, env, timeout, _dir, max_failures) do

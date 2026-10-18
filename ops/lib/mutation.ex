@@ -14,8 +14,9 @@ defmodule Ops.Mutation do
   calls it.
 
   `opts`: `base:`, `module:`, `file:`, `function:` (each repeatable),
-  `timeout:`, `baseline_timeout:`, `jobs:`, `report:` (`true` or a path) and `ports:`, passed to
-  `Ops.TestClosure`.
+  `timeout:`, `baseline_timeout:`, `jobs:`, `env:` (extra `{name, value}`
+  pairs for every suite a run starts), `report:` (`true` or a path) and
+  `ports:`, passed to `Ops.TestClosure`.
   """
 
   alias Ops.Mutation.{Mutant, Operators, Report, Runner, Scope}
