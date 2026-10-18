@@ -28,16 +28,13 @@ defmodule Axonn.Engine.ArtifactsTest do
 
     @tag subject: "Axonn.Engine.ArtifactType.cast_input/2#no_atom"
     test "casting an undeclared type's string fails without creating an atom" do
-      Ash.Type.cast_input(ArtifactType, "warm_up_#{System.unique_integer([:positive])}", [])
-      Ash.Type.cast_stored(ArtifactType, "warm_up_#{System.unique_integer([:positive])}", [])
       name = "never_declared_#{System.unique_integer([:positive])}"
-      before = :erlang.system_info(:atom_count)
 
       assert {:error, _reason} = Ash.Type.cast_input(ArtifactType, name, [])
 
       refute match?({:ok, _type}, Ash.Type.cast_stored(ArtifactType, name, []))
 
-      assert :erlang.system_info(:atom_count) == before
+      assert_raise ArgumentError, fn -> String.to_existing_atom(name) end
     end
   end
 

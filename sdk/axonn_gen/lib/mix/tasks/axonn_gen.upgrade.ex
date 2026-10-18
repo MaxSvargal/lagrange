@@ -58,14 +58,33 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
     defp swap_dependency(igniter) do
       case Igniter.Project.Deps.get_dep(igniter, :axonn_kit) do
         {:ok, entry} when is_binary(entry) ->
-          AxonnGen.dependencies()
-          |> Enum.map(&(&1 |> Code.eval_string() |> elem(0)))
-          |> Enum.reduce(Igniter.Project.Deps.remove_dep(igniter, :axonn_kit), fn dep, acc ->
-            Igniter.Project.Deps.add_dep(acc, dep, on_exists: :skip, append?: true, yes?: true)
-          end)
+          missing =
+            Enum.filter(AxonnGen.dependencies(), fn dep ->
+              name = dep |> Code.eval_string() |> elem(0) |> elem(0)
+              Igniter.Project.Deps.get_dep(igniter, name) == {:ok, nil}
+            end)
+
+          igniter
+          |> Igniter.Project.Deps.remove_dep(:axonn_kit)
+          |> Igniter.update_elixir_file("mix.exs", &append_dependencies(&1, missing))
 
         _absent ->
           igniter
+      end
+    end
+
+    defp append_dependencies(zipper, sources) do
+      with {:ok, zipper} <- Igniter.Code.Module.move_to_module_using(zipper, Mix.Project),
+           {:ok, zipper} <- Igniter.Code.Function.move_to_defp(zipper, :deps, 0),
+           zipper = Sourceror.Zipper.rightmost(zipper),
+           true <- Igniter.Code.List.list?(zipper) do
+        Enum.reduce(sources, {:ok, zipper}, fn source, {:ok, zipper} ->
+          Igniter.Code.List.append_to_list(zipper, Sourceror.parse_string!(source))
+        end)
+      else
+        _ ->
+          {:warning,
+           "deps/0 in mix.exs does not end in a list; add #{Enum.join(sources, " and ")} to it by hand."}
       end
     end
 
