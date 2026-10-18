@@ -261,8 +261,15 @@ defmodule Ops.PackageTests do
     minutes = Float.round((System.monotonic_time(:second) - started) / 60, 1)
 
     case result do
-      {:ok, failed} -> "seed #{seed} done after #{minutes} min, #{length(failed)} failures"
-      :error -> "seed #{seed} ran no tests after #{minutes} min"
+      {:ok, failed} ->
+        Enum.join(
+          ["seed #{seed} done after #{minutes} min, #{length(failed)} failures"] ++
+            Enum.map(failed, &"  #{&1.file}: #{&1.test}"),
+          "\n"
+        )
+
+      :error ->
+        "seed #{seed} ran no tests after #{minutes} min"
     end
   end
 
