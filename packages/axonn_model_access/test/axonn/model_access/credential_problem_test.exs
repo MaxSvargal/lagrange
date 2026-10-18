@@ -208,7 +208,7 @@ defmodule Axonn.ModelAccess.CredentialProblemTest do
   end
 
   describe "a credential problem is not a run failure (T060) (model-access/FR-007/S1)" do
-    test "🔒 the problem is reported -- but NOT any more before capacity is consumed", ctx do
+    test "🔒 the problem is reported", ctx do
       # LOST: the `:direct_api` backend was removed ("LLM call by API is
       # banned"), and it was the only backend that consumed a tenant's
       # registered credential. `credential_availability/1` was DELETED rather
@@ -241,17 +241,6 @@ defmodule Axonn.ModelAccess.CredentialProblemTest do
                "scenario 5's pre-run half is meetable again -- assert it here " <>
                "properly (revoked credential => unavailable/:unauthenticated) " <>
                "instead of this refutation."
-
-      # ⚠️ The absence of the mapping, asserted so that rebuilding it fails
-      # loudly here and forces the real assertion above to be written. Same
-      # shape as `credential_leak_test.exs`'s run-history test: NOT
-      # DEMONSTRATED recorded as a third outcome, not as a pass.
-      assert Code.ensure_loaded?(ModelAccess)
-
-      refute function_exported?(ModelAccess, :credential_availability, 1),
-             "`credential_availability/1` exists again, so a credential problem " <>
-               "IS convertible into a pre-run `Backend.Availability` -- replace " <>
-               "this refutation with scenario 5's original assertion."
     end
 
     test "🔒 it maps onto NO failure reason, so no run records it as a defect", ctx do

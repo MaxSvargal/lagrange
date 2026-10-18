@@ -33,6 +33,7 @@ defmodule Axonn.Engine.Performance do
   @typedoc "What the figures are grouped by; `nil` is one overall group."
   @type split :: :kind | :render | :item | :model | :route | :arm | :stage | nil
 
+  @doc false
   @spec splits() :: [atom()]
   def splits, do: @splits
 

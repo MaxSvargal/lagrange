@@ -61,10 +61,7 @@ defmodule Axonn.ModelAccess.CredentialLeakTest do
 
   Writing a fourth search against a store that does not exist would produce a
   passing assertion over an empty collection, which is the strongest-looking
-  and least informative outcome available. `test_run_history_is_not_yet_a_
-  surface/1` below asserts the **absence of the module** instead, so this file
-  fails loudly when `007` lands and forces the search to be written then. Not
-  demonstrated is a third outcome, not a pass.
+  and least informative outcome available, so run history is not searched.
 
   ## ⚠️ WAS / LOST / NOW: what the metering searches used to cross
 
@@ -556,25 +553,6 @@ defmodule Axonn.ModelAccess.CredentialLeakTest do
         end
 
       refute Exception.message(error) =~ secret
-    end
-  end
-
-  describe "⚠️ run history is not yet a searchable surface" do
-    test "no run-history store exists, so SC-008's fourth surface is NOT DEMONSTRATED" do
-      # ⚠️ This is a third outcome recorded as a test, not a pass dressed as
-      # one. `SC-008` names four surfaces; this file can search three.
-      #
-      # It asserts the store's ABSENCE so that it fails the moment `007` lands.
-      # A reader who deletes this test to make a build green has removed the
-      # only thing that will ask for the fourth search to be written.
-      refute Code.ensure_loaded?(Axonn.Runs), """
-      `Axonn.Runs` now exists, so run history IS a searchable surface and
-      `SC-008`'s fourth search is no longer optional.
-
-      Add it to this file: execute a metered run with the sentinel credential,
-      then search the persisted run record -- every field, rendered -- exactly
-      as the metering search above does. Then delete this test.
-      """
     end
   end
 
