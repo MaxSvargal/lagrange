@@ -208,35 +208,71 @@ defmodule Ops.PackageTests do
   Runs `mix test` in `dir` `runs` times, each with its own random seed, and
   returns each test that failed in some runs and passed in others, with one
   seed that failed it. A run that ran no test is not compared.
+
+  `:files` limits the runs to those files. `:side_by_side` compiles once and
+  starts every seed at once, each its own partition, so its own database and
+  ports. `:env` is added to each run's environment.
   """
   @spec repeat(Path.t(), pos_integer(), keyword()) :: [%{test: String.t(), seed: integer()}]
-  def repeat(dir, runs, opts \\ []) do
+  def repeat(dir, runs, opts \\ []), do: dir |> seeded_runs(runs, opts) |> differing()
+
+  @doc """
+  The runs behind `repeat/3`: `{seed, failures}` for each run that ran a test,
+  a failure being `%{test: name, file: path relative to dir}`.
+  """
+  def seeded_runs(dir, runs, opts \\ []) do
     files = Keyword.get(opts, :files, [])
+    env = [{"MIX_ENV", "test"} | Keyword.get(opts, :env, [])]
     seeds = Enum.take(Stream.uniq(Stream.repeatedly(fn -> :rand.uniform(999_999) end)), runs)
 
-    results =
-      for seed <- seeds,
-          {:ok, failed} <- [run_once(dir, seed, files)],
-          do: {seed, failed}
+    if opts[:side_by_side] do
+      System.cmd("mix", ["compile"], cd: dir, env: env, stderr_to_stdout: true)
+      max_cases = max(div(System.schedulers_online(), runs), 2)
 
-    all_failed = results |> Enum.flat_map(&elem(&1, 1)) |> Enum.uniq()
+      seeds
+      |> Enum.with_index(1)
+      |> Task.async_stream(
+        fn {seed, index} ->
+          args = ["--no-compile", "--max-cases", to_string(max_cases) | files]
+          {seed, run_once(dir, seed, args, [{"MIX_TEST_PARTITION", "#{index}"} | env])}
+        end,
+        timeout: :infinity,
+        max_concurrency: runs
+      )
+      |> Enum.flat_map(fn
+        {:ok, {seed, {:ok, failed}}} -> [{seed, failed}]
+        _ -> []
+      end)
+    else
+      for seed <- seeds, {:ok, failed} <- [run_once(dir, seed, files, env)], do: {seed, failed}
+    end
+  end
+
+  @doc "The tests that failed in some of `results` and passed in others, with a failing seed."
+  def differing(results) do
+    names = fn failed -> Enum.map(failed, & &1.test) end
+    all_failed = results |> Enum.flat_map(&names.(elem(&1, 1))) |> Enum.uniq()
 
     for test <- Enum.sort(all_failed),
-        failing = for({seed, failed} <- results, test in failed, do: seed),
+        failing = for({seed, failed} <- results, test in names.(failed), do: seed),
         length(failing) < length(results),
         do: %{test: test, seed: hd(failing)}
   end
 
-  defp run_once(dir, seed, files) do
+  defp run_once(dir, seed, args, env) do
     {out, _status} =
-      System.cmd("mix", ["test", "--seed", to_string(seed) | files],
+      System.cmd("mix", ["test", "--seed", to_string(seed) | args],
         cd: dir,
-        env: [{"MIX_ENV", "test"}],
+        env: env,
         stderr_to_stdout: true
       )
 
     if Regex.match?(~r/\d+ (tests?|propert(y|ies)|doctests?)\b|Result: (\d+\/)?\d+ passed/, out) do
-      {:ok, for([_, name] <- Regex.scan(~r/^\s+\d+\) (test .+ \(.+\))$/m, out), do: name)}
+      failures =
+        for [_, name, file] <- Regex.scan(~r/^\s+\d+\) (test .+ \(.+\))\n\s+(\S+?):\d+/m, out),
+            do: %{test: name, file: file}
+
+      {:ok, failures}
     else
       :error
     end

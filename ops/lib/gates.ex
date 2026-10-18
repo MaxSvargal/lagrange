@@ -798,18 +798,33 @@ defmodule Ops.Gates do
   defp test_system do
     app = Path.join(@root, "apps/axonn")
 
+    if !Code.ensure_loaded?(Ops.TestClosure.Affected),
+      do: Code.require_file("ops/lib/test_closure/affected.ex", @root)
+
     {listed, 0} =
       System.cmd("git", ["grep", "-lE", @test_system, "--", "test/*_test.exs"], cd: app)
 
-    {_, status} =
-      System.cmd("mix", ["test" | String.split(listed)],
-        cd: app,
-        env: [{"MIX_ENV", "test"}],
-        into: IO.stream(),
-        stderr_to_stdout: true
-      )
+    store = Ops.TestClosure.Store.default(@root)
+    graph = Ops.TestClosure.build(@root, cache: Ops.TestClosure.Affected.cache(store))
+    listed = for file <- String.split(listed), do: Path.join("apps/axonn", file)
 
-    if status != 0, do: Mix.raise("test_system: the tests above failed")
+    case Ops.TestClosure.unpassed_in(graph, store, listed) do
+      [] ->
+        Mix.shell().info("test_system: #{length(listed)} files, every one recorded passing")
+
+      due ->
+        selection = Ops.TestClosure.Affected.selection(graph, store, due)
+
+        {_, status} =
+          System.cmd("mix", ["test" | Enum.map(due, &Path.relative_to(&1, "apps/axonn"))],
+            cd: app,
+            env: [{"MIX_ENV", "test"}, {"AXONN_TEST_PASSES", selection.run}],
+            into: IO.stream(),
+            stderr_to_stdout: true
+          )
+
+        if status != 0, do: Mix.raise("test_system: the tests above failed")
+    end
   end
 
   defp package_repeat(runs) do
@@ -912,6 +927,9 @@ defmodule Ops.Gates do
     |> elem(0)
   end
 
+  # A file steady under every seed is recorded under its closure key, as a steady
+  # result and as a pass, so neither this step nor `test.affected` runs it again
+  # until something it loads changes. :machine_global files run their seeds in turn.
   defp product_repeat(runs) do
     product_tests_module()
 
@@ -922,24 +940,71 @@ defmodule Ops.Gates do
 
     with true <- Code.ensure_loaded?(changed_files),
          {:ok, paths} <- changed_files.list("origin/main") do
+      passes = Ops.TestClosure.Store.default(@root)
+      steady = Path.join(Path.dirname(passes), "axonn-test-steady")
+
+      graph =
+        Ops.TestClosure.build(@root,
+          cache: Path.join(Path.dirname(passes), "axonn-test-scans.etf")
+        )
+
       selected =
-        for {test, _because} <- Ops.TestClosure.affected(@root, paths),
-            app = Ops.TestClosure.app_dir(test),
-            app in Ops.ProductTests.apps(),
-            do: {app, Path.relative_to(test, app)}
+        for {test, _because} <- Ops.TestClosure.affected_in(graph, paths),
+            Ops.TestClosure.app_dir(test) in Ops.ProductTests.apps(),
+            do: test
+
+      keys = Ops.TestClosure.keys_in(graph, selected)
+      due = Enum.reject(selected, &Ops.TestClosure.Store.passed?(steady, keys[&1]))
 
       reports =
-        for {app, tests} <- Enum.group_by(selected, &elem(&1, 0), &elem(&1, 1)),
-            %{test: test, seed: seed} <-
-              Ops.PackageTests.repeat(Path.join(@root, app), runs, files: Enum.uniq(tests)),
-            do: "  #{app}: #{test} fails with --seed #{seed}"
+        for {{app, machine_global?}, tests} <-
+              Enum.group_by(
+                due,
+                &{Ops.TestClosure.app_dir(&1), Ops.TestClosure.machine_global?(graph, &1)}
+              ),
+            report <- repeat_files(app, tests, runs, machine_global?, keys, steady, passes),
+            do: report
 
       if reports == [],
-        do: Mix.shell().info("product_repeat: #{length(selected)} selected product tests steady"),
+        do:
+          Mix.shell().info(
+            "product_repeat: #{length(selected)} selected product tests steady, " <>
+              "#{length(selected) - length(due)} already recorded"
+          ),
         else: Mix.raise("tests whose outcome follows the seed:\n" <> Enum.join(reports, "\n"))
     else
       _ -> Mix.shell().info([:yellow, "product_repeat: no diff against origin/main; skipped"])
     end
+  end
+
+  defp repeat_files(app, tests, runs, machine_global?, keys, steady, passes) do
+    dir = Path.join(@root, app)
+    files = Enum.map(tests, &Path.relative_to(&1, app))
+
+    env =
+      if machine_global?,
+        do: [{"AXONN_MACHINE_GLOBAL", "1"}],
+        else: [{"AXONN_TEST_FRESH_DB", "1"}]
+
+    results =
+      Ops.PackageTests.seeded_runs(dir, runs,
+        files: files,
+        side_by_side: !machine_global?,
+        env: env
+      )
+
+    failed =
+      for {_seed, failures} <- results, %{file: file} <- failures, into: MapSet.new(), do: file
+
+    if length(results) == runs do
+      for {test, file} <- Enum.zip(tests, files), file not in failed do
+        Ops.TestClosure.Store.record(steady, keys[test])
+        if !machine_global?, do: Ops.TestClosure.Store.record(passes, keys[test])
+      end
+    end
+
+    for %{test: test, seed: seed} <- Ops.PackageTests.differing(results),
+        do: "  #{app}: #{test} fails with --seed #{seed}"
   end
 
   defp product_tests_module do

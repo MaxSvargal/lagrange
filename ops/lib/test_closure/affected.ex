@@ -27,7 +27,9 @@ defmodule Ops.TestClosure.Affected do
     store = Store.default(root)
 
     if opts[:prune] do
+      steady = Path.join(Path.dirname(store), "axonn-test-steady")
       Mix.shell().info("Pruned #{Store.prune(store, @prune_days)} recorded passes")
+      Mix.shell().info("Pruned #{Store.prune(steady, @prune_days)} recorded steady files")
     end
 
     if args == ["--prune"], do: :none, else: select(root, store, opts)
@@ -127,9 +129,11 @@ defmodule Ops.TestClosure.Affected do
     String.split(out, "\n", trim: true)
   end
 
-  defp cache(store), do: Path.join(Path.dirname(store), "axonn-test-scans.etf")
+  @doc "The scan cache beside `store`."
+  def cache(store), do: Path.join(Path.dirname(store), "axonn-test-scans.etf")
 
-  defp selection(graph, store, tests) do
+  @doc "The selection of `tests` with the run file the recorder reads."
+  def selection(graph, store, tests) do
     keys = TestClosure.keys_in(graph, tests)
     dir = Path.join(System.tmp_dir!(), "axonn-test-run-#{System.unique_integer([:positive])}")
     File.mkdir_p!(dir)

@@ -278,8 +278,37 @@ defmodule Axonn.Umbrella.MixProject do
     end
 
     Mix.Task.run("compile")
-    test_side_by_side(tier_lanes(), nil)
+    affected = test_closure()
+    store = Ops.TestClosure.Store.default(".")
+    graph = Ops.TestClosure.build(".", cache: affected.cache(store))
+    test_side_by_side(Enum.flat_map(tier_lanes(), &due_tier(&1, graph, store, affected)), nil)
   end
+
+  # A tier lane runs only its tagged files with no pass recorded in the tier's own store,
+  # since a pass under `--only` says nothing about the file's other tests.
+  defp due_tier({name, dir, ["--only", tag], env}, graph, passes, affected) do
+    store = Path.join([Path.dirname(passes), "axonn-test-tiers", tag])
+    tagged = ~r/@(?:module|describe)?tag\b[^\n]*\b#{tag}\b/
+
+    files =
+      for test <- graph.tests,
+          Ops.TestClosure.app_dir(test) == dir,
+          Regex.match?(tagged, File.read!(test)),
+          do: test
+
+    case Ops.TestClosure.unpassed_in(graph, store, files) do
+      [] ->
+        Mix.shell().info("#{name}: #{length(files)} tagged files, every one recorded passing")
+        []
+
+      due ->
+        selection = affected.selection(graph, store, due)
+        args = ["--only", tag | Enum.map(due, &Path.relative_to(&1, dir))]
+        [{name, dir, args, [{"AXONN_TEST_PASSES", selection.run} | env]}]
+    end
+  end
+
+  defp due_tier(lane, _graph, _store, _affected), do: [lane]
 
   defp test_properties(_args) do
     Mix.Task.run("compile")
