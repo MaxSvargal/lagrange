@@ -452,7 +452,7 @@ unused Axonn.Engine.Roles.Reask.bounded/4
 unused Axonn.Engine.Roles.Reply.decode/1
 unused Axonn.Engine.Roles.Reply.stated?/3
 unused Axonn.Engine.Routes.Check.check!/1
-unused Axonn.Engine.Routes.Check.check!/2
+unused Axonn.Engine.Routes.Check.check!/3
 unused Axonn.Engine.Routes.Check.step/1
 unused Axonn.Engine.Routes.cast/1
 unused Axonn.Engine.Routes.deciders/0

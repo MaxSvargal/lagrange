@@ -226,6 +226,10 @@ defmodule Axonn.Engine.Pipelines do
   @spec routes(pipeline()) :: %{atom() => term()}
   def routes(pipeline), do: table!(pipeline).routes
 
+  @doc "The parked routes of `pipeline`, each with why a run on it runs no stage."
+  @spec parked_routes(pipeline()) :: %{atom() => String.t()}
+  def parked_routes(pipeline), do: table!(pipeline).parked
+
   @doc "Whether an open gate of `kind` expires after `Axonn.Engine.Gates.wait_seconds/0`."
   @spec gate_expires?(atom()) :: boolean()
   def gate_expires?(kind), do: kind not in registry().unexpiring()

@@ -56,6 +56,15 @@ defmodule Axonn.Engine.Routes do
   def start(pipeline, route),
     do: pipeline |> Pipelines.routes() |> Map.get(route) |> Check.step()
 
+  @doc "Why a run on `route` runs no stage, as its pipeline declares it parked, or `nil`."
+  @spec parked(atom()) :: String.t() | nil
+  def parked(route) do
+    case Pipelines.route_owner(route) do
+      nil -> nil
+      pipeline -> pipeline |> Pipelines.parked_routes() |> Map.get(route)
+    end
+  end
+
   @doc "Whether `pipeline` declares `route`."
   @spec declares?(atom(), atom()) :: boolean()
   def declares?(pipeline, route),

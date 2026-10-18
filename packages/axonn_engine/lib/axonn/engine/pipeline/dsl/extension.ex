@@ -374,7 +374,13 @@ defmodule Axonn.Engine.Pipeline.Dsl.Extension do
       name: [type: :atom, required: true],
       start: [
         type: :any,
-        doc: "A role, a `{role, pass}` pair, or `nil` for a route that starts at no stage."
+        doc: "A role, a `{role, pass}` pair, or `nil` for a parked route."
+      ],
+      parked: [
+        type: :string,
+        doc:
+          "Why a run on this route runs no stage: it starts at none, and a replay " <>
+            "of one is refused with this reason."
       ],
       shared?: [
         type: :boolean,
