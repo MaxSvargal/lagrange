@@ -12,7 +12,7 @@ defmodule Ops.Gates.SourceRules.Core do
   @candidates "apps/axonn/lib/axonn/design/reference/candidates.ex"
   @passkeys "packages/axonn_platform/lib/axonn/passkeys.ex"
   @document "apps/axonn/lib/axonn/design/materializer/document.ex"
-  @fetch "apps/axonn/lib/axonn/design/reference/fetch.ex"
+  @fetch "packages/axonn_site/lib/axonn_site/fetch.ex"
   @mcp "packages/axonn_engine/lib/axonn/engine/mcp.ex"
   @tenancy "packages/axonn_platform/lib/axonn/tenancy"
   @skill "apps/axonn/priv/design/frontend_design/SKILL.md"
@@ -44,7 +44,7 @@ defmodule Ops.Gates.SourceRules.Core do
     "apps/axonn/lib/mix/tasks/design.vendor_tailwind.ex" =>
       "an operator's mix task that vendors a pinned build into the tree; it " <>
         "never runs in the product",
-    "apps/axonn/lib/axonn/design/reference/fetch.ex" =>
+    "packages/axonn_site/lib/axonn_site/fetch.ex" =>
       "the seam itself: it connects to the address `Address.resolve/2` " <>
         "returned, follows redirects by hand and caps the body",
     "apps/axonn/lib/axonn/hosting/probe.ex" =>
@@ -146,7 +146,7 @@ defmodule Ops.Gates.SourceRules.Core do
         lib(),
         ast(&http_node?/1),
         @http_seam,
-        "reaches the network without Axonn.Http or Axonn.Design.Reference.Fetch (`agents/FR-318`)",
+        "reaches the network without Axonn.Http or AxonnSite.Fetch (`agents/FR-318`)",
         exact: true
       ),
       requires(

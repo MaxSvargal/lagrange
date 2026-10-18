@@ -146,6 +146,10 @@
   layers: [
     library: [
       "packages/axonn_resource/",
+      "packages/axonn_site/",
+      "packages/axonn_fonts/",
+      "packages/axonn_browser/",
+      "packages/axonn_canvas/",
       "sdk/axonn_gen/",
       "sdk/axonn_app/",
       "sdk/axonn_ai/",

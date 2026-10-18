@@ -1,0 +1,12 @@
+# Surface rows of this package (platform/FR-040, FR-041, FR-042); they only shrink.
+unused AxonnFonts.FontCatalog.families/0
+unused AxonnFonts.FontCatalog.hostable?/2
+unused AxonnFonts.FontCatalog.id/1
+unused AxonnFonts.FontFaces.read/2
+unused AxonnFonts.FontHosting.max_faces/0
+unused AxonnFonts.FontHosting.max_families/0
+unused AxonnFonts.FontHosting.max_reference_bytes/0
+unused AxonnFonts.FontSlug.key/1
+unused AxonnFonts.Fonts.fallback_family/0
+unused AxonnFonts.Fonts.hosting_candidates/2
+unused AxonnFonts.Fonts.requested/1
