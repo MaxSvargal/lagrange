@@ -52,7 +52,7 @@ defmodule Axonn.Passkeys.Strategy.Plug do
 
     conn =
       case List.delete(bound, posted) do
-        [] -> Plug.Conn.delete_resp_cookie(conn, @cookie, cookie_opts())
+        [] -> Plug.Conn.delete_resp_cookie(conn, @cookie, cookie_opts(conn))
         rest -> bind(conn, rest)
       end
 
@@ -68,10 +68,15 @@ defmodule Axonn.Passkeys.Strategy.Plug do
   end
 
   defp bind(conn, ids),
-    do: Plug.Conn.put_resp_cookie(conn, @cookie, ids, [sign: true] ++ cookie_opts())
+    do: Plug.Conn.put_resp_cookie(conn, @cookie, ids, [sign: true] ++ cookie_opts(conn))
 
-  defp cookie_opts,
-    do: [max_age: @cookie_max_age, http_only: true, same_site: "Lax"]
+  defp cookie_opts(conn),
+    do: [
+      max_age: @cookie_max_age,
+      http_only: true,
+      same_site: "Lax",
+      secure: conn.scheme == :https
+    ]
 
   defp bound(conn) do
     case Plug.Conn.fetch_cookies(conn, signed: [@cookie]).cookies[@cookie] do
