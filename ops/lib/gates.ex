@@ -45,7 +45,13 @@ defmodule Ops.Gates do
   @stop "<!-- gates:end -->"
   @compile_step "compile"
   @compile {:no_warn_undefined,
-            [Ops.PackageTests, Ops.ProductTests, Ops.PromotedPointers, Ops.TestClosure]}
+            [
+              Ops.GateAnswers,
+              Ops.PackageTests,
+              Ops.ProductTests,
+              Ops.PromotedPointers,
+              Ops.TestClosure
+            ]}
 
   @doc "The repository root."
   def root, do: @root
@@ -248,6 +254,15 @@ defmodule Ops.Gates do
         fix:
           {:edit,
            "each file:line printed above; raise test.ceiling only with a `Ratchet-Raise:` trailer"}
+      ),
+      step(
+        "gate_answers",
+        "a test answers a gate only with an action it declares, through the kit (`testing/FR-034`)",
+        scope: "gate_answers",
+        run: fn argv -> gate_answers(argv) end,
+        fix:
+          {:edit,
+           "each file:line printed above: answer with a declared action, mark one meant to be refused `refuses: true`, or call the kit's answer/2,3"}
       ),
       step(
         "lint.examples",
@@ -1136,6 +1151,16 @@ defmodule Ops.Gates do
       do: Code.require_file("ops/lib/gates/source_rules.ex", @root)
 
     Ops.Gates.SourceRules.main([])
+  end
+
+  defp gate_answers(argv) do
+    if !Code.ensure_loaded?(Ops.GateAnswers),
+      do: Code.require_file("ops/lib/gate_answers.ex", @root)
+
+    case Ops.GateAnswers.main(argv) do
+      [] -> Mix.shell().info("gate_answers: clean")
+      findings -> Mix.raise("gate answers report:\n" <> Enum.join(findings, "\n"))
+    end
   end
 
   defp package_tests_module do
