@@ -103,6 +103,9 @@ defmodule Ops.Gates.SourceRules.StudioTimers do
       {{:., _, [{:__aliases__, _, [:Process]}, :send_after]}, _, [_dest, message | _rest]} ->
         message_tag(message)
 
+      {{:., _, [{:__aliases__, _, aliases}, :schedule]}, _, [_dest, message | _rest]} ->
+        if List.last(aliases) == :Redraw, do: message_tag(message)
+
       _other ->
         nil
     end)
