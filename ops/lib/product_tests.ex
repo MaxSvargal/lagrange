@@ -10,8 +10,9 @@ defmodule Ops.ProductTests do
 
   An app is `dir/test`; `dir/test.ceiling` holds `hand_written N`,
   `unkeyed N`, `slow N`, `sync N`, `idle_db N` (`testing/FR-021`, read
-  against `dir/_build/test/idle_db.tsv` when a full run wrote it) and
-  `wall N` (seconds). Nothing is compiled: readers load this file with
+  against `dir/_build/test/idle_db.tsv` when a full run wrote it),
+  `machine_global_sync N` (`testing/FR-028`, when `dir/test/shares.exs`
+  declares the shared resources) and `wall N` (seconds). Nothing is compiled: readers load this file with
   `Code.require_file/2`.
   """
 
@@ -45,6 +46,11 @@ defmodule Ops.ProductTests do
   @rooted ~r/__DIR__|File\.cwd!?\(|repo_root\(|@\w*root\b|@umbrella\b/
   @path_attribute ~r/^[ \t]*@(\w+)\s+(.*)$/m
   @binding ~r/^[ \t]*\w+\s*=\s*Path\.(join|expand)\(/
+  @machine_global ~r/^[ \t]*@(?:module|describe)?tag\s*\(?\s*(?::machine_global\b|machine_global:\s*true)/m
+  @top_sync ~r/^ {0,2}use\s+[\w.]+.*\basync:\s*false/
+  @sync_reason ~r/^\s*#\s*Sync:\s*(.*)$/
+  @shares_tag ~r/^[ \t]*@moduletag\s+[^\n]*\bshares:/m
+  @claim_reach ~r/^[ \t]*use\s+Axonn\.(DataCase|TestKit\.Shares)\b/m
 
   @type finding :: Ops.PackageTests.finding()
 
@@ -191,6 +197,7 @@ defmodule Ops.ProductTests do
 
     findings =
       over ++
+        machine_global(dir, ceilings, opts[:changed]) ++
         idle_db(dir, ceilings) ++
         Ops.PackageTests.findings(dir, :overlap, opts) ++
         findings(dir, :source_read) ++ findings(dir, :framework_subject, opts)
@@ -199,6 +206,110 @@ defmodule Ops.ProductTests do
       [] -> {:ok, []}
       findings -> {:over, findings}
     end
+  end
+
+  @doc """
+  The machine-global files of `dir` (`testing/FR-028`) that are serial at the
+  top level, each with the line of its `use` and its `# Sync:` reason (`nil`
+  when there is none).
+  """
+  @spec machine_global_sync(Path.t()) :: [
+          %{file: String.t(), line: pos_integer(), reason: String.t() | nil}
+        ]
+  def machine_global_sync(dir) do
+    for file <- test_files(dir),
+        source = read(dir, file),
+        Regex.match?(@machine_global, source),
+        lines = String.split(source, "\n"),
+        {text, n} <- Enum.with_index(lines, 1),
+        Regex.match?(@top_sync, text),
+        do: %{file: file, line: n, reason: reason_above(lines, n)}
+  end
+
+  @doc "The resource names `dir/test/shares.exs` declares, or `nil` when it does not exist."
+  @spec declared_shares(Path.t()) :: [atom()] | nil
+  def declared_shares(dir) do
+    path = Path.join(dir, "test/shares.exs")
+    if File.exists?(path), do: path |> Code.eval_file() |> elem(0) |> Keyword.keys()
+  end
+
+  defp machine_global(dir, ceilings, changed) do
+    case declared_shares(dir) do
+      nil ->
+        []
+
+      declared ->
+        serial = machine_global_sync(dir)
+        names = Enum.map_join(declared, ", ", &Atom.to_string/1)
+
+        reasons =
+          for %{reason: reason} = s <- serial,
+              not declared_reason?(reason, declared),
+              do: %{
+                file: s.file,
+                line: s.line,
+                detail:
+                  "a machine-global module's `# Sync:` reason must begin with declared names " <>
+                    "(#{names}): #{reason || "no reason"}"
+              }
+
+        unreached =
+          for file <- test_files(dir),
+              source = read(dir, file),
+              hit = Regex.run(@shares_tag, source),
+              not Regex.match?(@claim_reach, source),
+              do: %{
+                file: file,
+                line: line_of(source, hd(hit)),
+                detail:
+                  "declares `shares:` but neither uses Axonn.DataCase nor Axonn.TestKit.Shares, " <>
+                    "so nothing claims them"
+              }
+
+        ceiling = Map.get(ceilings, "machine_global_sync")
+        count = length(serial)
+
+        over =
+          if ceiling == nil or count > ceiling do
+            files = Enum.map(serial, & &1.file)
+            files = if changed, do: Enum.filter(files, &(&1 in changed)), else: files
+
+            for file <- if(files == [], do: [nil], else: files),
+                do: %{
+                  file: file,
+                  line: nil,
+                  detail: "machine_global_sync #{count} > #{ceiling || "no row"}"
+                }
+          else
+            []
+          end
+
+        reasons ++ unreached ++ over
+    end
+  end
+
+  defp reason_above(lines, n) do
+    above = lines |> Enum.take(n - 1) |> Enum.reverse() |> Enum.find(&(String.trim(&1) != ""))
+
+    case above && Regex.run(@sync_reason, above) do
+      [_, reason] -> String.trim(reason)
+      _ -> nil
+    end
+  end
+
+  defp declared_reason?(nil, _declared), do: false
+
+  defp declared_reason?(reason, declared) do
+    declared = Enum.map(declared, &Atom.to_string/1)
+
+    names =
+      reason
+      |> String.split("--", parts: 2)
+      |> hd()
+      |> String.split(",")
+      |> Enum.map(&String.trim/1)
+
+    names != [""] and Enum.all?(names, &(&1 in declared))
   end
 
   defp idle_db(dir, ceilings) do

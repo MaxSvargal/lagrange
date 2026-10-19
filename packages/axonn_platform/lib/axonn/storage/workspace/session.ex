@@ -240,7 +240,10 @@ defmodule Axonn.Storage.Workspace.Session do
   end
 
   defp ensure_started(root) do
-    case DynamicSupervisor.start_child(@supervisor, {__MODULE__, root: key(root)}) do
+    case DynamicSupervisor.start_child(
+           @supervisor,
+           {__MODULE__, root: key(root), callers: [self() | Process.get(:"$callers", [])]}
+         ) do
       {:ok, pid} -> {:ok, pid}
       {:error, {:already_started, pid}} -> {:ok, pid}
       {:error, reason} -> {:error, {:session_unavailable, reason}}
@@ -250,7 +253,10 @@ defmodule Axonn.Storage.Workspace.Session do
   # -- Server ---------------------------------------------------------------
 
   @impl GenServer
-  def init(opts), do: {:ok, %{root: Keyword.fetch!(opts, :root)}, @idle_ms}
+  def init(opts) do
+    Process.put(:"$callers", Keyword.get(opts, :callers, []))
+    {:ok, %{root: Keyword.fetch!(opts, :root)}, @idle_ms}
+  end
 
   @impl GenServer
   def handle_call({:checkpoint, message, author}, _from, state) do

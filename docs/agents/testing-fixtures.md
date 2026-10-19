@@ -30,6 +30,28 @@ at the same instant is. The `:real_schemas` criterion is stated in full in
 Identity attributes in tests need globally unique values, not
 `"test@example.com"`.
 
+**A heavy module shares by declaration, not by `async: false`**
+(`testing/FR-027`). `@moduletag shares: [:docker_host]` claims one unit of a
+resource before the module's first test and holds it to the last;
+`name: n` claims `n`, `name: :exclusive` the whole resource. `Axonn.DataCase`
+claims in `setup_all`; a module on `ExUnit.Case` adds
+`use Axonn.TestKit.Shares`. The resources and their capacities are
+`apps/axonn/test/shares.exs`; `AXONN_TEST_SHARES=docker_host:2` overrides one
+run. Set config with `with_config/2`, never `Application.put_env/3`: in an
+async module it reaches only the test and the processes it started.
+
+* `docker_host`: containers on the Docker daemon.
+* `app_build`: a generated app or a release compiled and booted on the host.
+* `pg_cluster`: databases and roles created in the run's cluster.
+* `shared_sandbox`, `app_env`: serial only. They name why a module stays
+  `async: false`: it needs processes the application started to reach its
+  connection, or node state no override reaches.
+
+A `:machine_global` module that stays `async: false` carries
+`# Sync: name[, name] -- cause` with declared names (`testing/FR-028`); the
+product-tests check refuses any other reason, and `machine_global_sync` in
+`test.ceiling` only falls.
+
 ## Build fixtures through `Generators`
 
 Build a test's rows through `Axonn.TestSupport.Generators` (`project/1`,
