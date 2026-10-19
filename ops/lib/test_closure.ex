@@ -667,6 +667,40 @@ defmodule Ops.TestClosure do
 
     def passed?(store, key), do: File.regular?(Path.join(store, key))
 
+    @doc """
+    Records `test`'s last wall time under `tier` (`:machine_global` or
+    `:plain`), one file per test and tier beside `store`, so lanes finishing
+    together never overwrite each other.
+    """
+    def record_duration(store, test, tier, ms) do
+      dir = durations_dir(store)
+      File.mkdir_p!(dir)
+      name = :sha256 |> :crypto.hash("#{tier}:#{test}") |> Base.encode16(case: :lower)
+      tmp = Path.join(dir, ".#{name}.#{System.unique_integer([:positive])}")
+      File.write!(tmp, :erlang.term_to_binary({test, tier, ms}))
+      File.rename!(tmp, Path.join(dir, name))
+    end
+
+    @doc "`%{test => ms}`, the last recorded wall time of each file under `tier`."
+    def durations(store, tier) do
+      dir = durations_dir(store)
+
+      case File.ls(dir) do
+        {:ok, names} ->
+          for name <- names,
+              not String.starts_with?(name, "."),
+              {:ok, binary} <- [File.read(Path.join(dir, name))],
+              {test, ^tier, ms} <- [:erlang.binary_to_term(binary)],
+              into: %{},
+              do: {test, ms}
+
+        {:error, _} ->
+          %{}
+      end
+    end
+
+    defp durations_dir(store), do: Path.join(Path.dirname(store), "axonn-test-durations")
+
     @doc "The failed keys that already have a recorded pass: closure misses."
     def misses(store, failed_keys), do: Enum.filter(failed_keys, &passed?(store, &1))
 

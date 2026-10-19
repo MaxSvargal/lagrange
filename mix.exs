@@ -590,7 +590,8 @@ defmodule Axonn.Umbrella.MixProject do
 
   # The selected files of each lane's app, split across as many lanes as its partitions,
   # each lane its own `MIX_TEST_PARTITION`. A lane with no file is dropped; the
-  # :machine_global lane takes only the files tagged so.
+  # :machine_global lane takes only the files tagged so, split by recorded duration
+  # (`machine_global_split/3`).
   defp affected_lanes(selection) do
     partitions = test_partitions()
     lanes = base_lanes()
@@ -626,19 +627,47 @@ defmodule Axonn.Umbrella.MixProject do
           [{name, app_dir, args ++ files, env}]
 
         count ->
-          files
-          |> Enum.with_index()
-          |> Enum.group_by(fn {_file, i} -> rem(i, count) end, &elem(&1, 0))
-          |> Enum.map(fn {index, files} ->
-            {"#{name}-#{index + 1}of#{count}", app_dir,
-             args ++ ["--max-cases", "#{lane_max_cases()}" | files],
-             [{"MIX_TEST_PARTITION", "#{index + 1}"} | env]}
-          end)
+          groups =
+            if name == "axonn-machine-global",
+              do: machine_global_split(files, app_dir, count),
+              else: round_robin(files, count)
+
+          for {{predicted, files}, index} <- Enum.with_index(groups, 1) do
+            lane = "#{name}-#{index}of#{count}"
+
+            if predicted,
+              do:
+                Mix.shell().info(
+                  "  #{lane}: #{length(files)} files, predicted #{div(predicted, 1000)} s"
+                )
+
+            {lane, app_dir, args ++ ["--max-cases", "#{lane_max_cases()}" | files],
+             [{"MIX_TEST_PARTITION", "#{index}"} | env]}
+          end
       end
     end)
     |> Enum.sort_by(fn {name, _app_dir, _args, _env} ->
       not String.starts_with?(name, "axonn-machine-global")
     end)
+  end
+
+  defp round_robin(files, count) do
+    files
+    |> Enum.with_index()
+    |> Enum.group_by(fn {_file, i} -> rem(i, count) end, &elem(&1, 0))
+    |> Enum.sort()
+    |> Enum.map(fn {_index, files} -> {nil, files} end)
+  end
+
+  defp machine_global_split(files, app_dir, count) do
+    store = Ops.TestClosure.Store.default(".")
+
+    durations =
+      for {test, ms} <- Ops.TestClosure.Store.durations(store, :machine_global),
+          into: %{},
+          do: {Path.relative_to(test, app_dir), ms}
+
+    test_closure().balanced(files, durations, count)
   end
 
   defp side_by_side_lanes(args) do

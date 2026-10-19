@@ -129,6 +129,33 @@ defmodule Ops.TestClosure.Affected do
     String.split(out, "\n", trim: true)
   end
 
+  @doc """
+  `files` split into `count` lanes, `[{predicted_ms, files}]`, longest
+  processing time first: each file, longest first, goes to the lane with the
+  least predicted time. A file with no entry in `durations` counts as their
+  median.
+  """
+  def balanced(files, durations, count) do
+    median = median(Map.values(durations))
+
+    files
+    |> Enum.map(&{Map.get(durations, &1, median), &1})
+    |> Enum.sort_by(fn {ms, file} -> {-ms, file} end)
+    |> Enum.reduce(Map.new(1..count, &{&1, {0, []}}), fn {ms, file}, lanes ->
+      {index, _} = Enum.min_by(lanes, fn {index, {total, _}} -> {total, index} end)
+      Map.update!(lanes, index, fn {total, files} -> {total + ms, [file | files]} end)
+    end)
+    |> Enum.sort()
+    |> Enum.map(fn {_index, {total, files}} -> {total, Enum.sort(files)} end)
+  end
+
+  defp median([]), do: 1000
+
+  defp median(values) do
+    sorted = Enum.sort(values)
+    Enum.at(sorted, div(length(sorted), 2))
+  end
+
   @doc "The scan cache beside `store`."
   def cache(store), do: Path.join(Path.dirname(store), "axonn-test-scans.etf")
 

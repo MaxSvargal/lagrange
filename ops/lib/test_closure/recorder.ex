@@ -4,12 +4,15 @@ if !Code.ensure_loaded?(Ops.TestClosure.Store),
 defmodule Ops.TestClosure.Recorder do
   @moduledoc """
   The ExUnit formatter that records passes (`testing/FR-003`) and reports
-  closure misses (`testing/FR-004`). `AXONN_TEST_PASSES` names the run file
-  `mix test.affected` and `mix test.lanes --full` write: the store, each test
-  file's key computed before the run, and the directory misses go to.
+  closure misses (`testing/FR-004`). `AXONN_TEST_PASSES`, or the `:run`
+  option, names the run file `mix test.affected` and `mix test.lanes --full`
+  write: the store, each test file's key computed before the run, and the
+  directory misses go to.
 
   A file is recorded when the suite finished, at least one of its tests
-  passed, none failed and none is tagged `machine_global`.
+  passed, none failed and none is tagged `machine_global`. Every file a test
+  ran in, `machine_global` ones too, has its modules' wall time recorded
+  (`Ops.TestClosure.Store.record_duration/4`).
   """
   use GenServer
 
@@ -24,9 +27,13 @@ defmodule Ops.TestClosure.Recorder do
   end
 
   @impl GenServer
-  def init(_opts) do
-    run = "AXONN_TEST_PASSES" |> System.fetch_env!() |> File.read!() |> :erlang.binary_to_term()
-    {:ok, %{run: run, files: %{}, interrupted?: false}}
+  def init(opts) do
+    run =
+      (opts[:run] || System.fetch_env!("AXONN_TEST_PASSES"))
+      |> File.read!()
+      |> :erlang.binary_to_term()
+
+    {:ok, %{run: run, files: %{}, started: %{}, times: %{}, interrupted?: false}}
   end
 
   @impl GenServer
@@ -34,8 +41,21 @@ defmodule Ops.TestClosure.Recorder do
     {:noreply, note(acc, tags[:file], outcome(state), tags[:machine_global])}
   end
 
-  def handle_cast({:module_finished, %ExUnit.TestModule{file: file, state: {:failed, _}}}, acc) do
-    {:noreply, note(acc, file, :failed, false)}
+  def handle_cast({:module_started, %ExUnit.TestModule{name: name}}, acc) do
+    {:noreply, put_in(acc.started[name], System.monotonic_time(:millisecond))}
+  end
+
+  def handle_cast(
+        {:module_finished, %ExUnit.TestModule{name: name, file: file, state: state}},
+        acc
+      ) do
+    {started, acc} = pop_in(acc.started[name])
+    acc = time(acc, file, started)
+
+    case state do
+      {:failed, _} -> {:noreply, note(acc, file, :failed, false)}
+      _ -> {:noreply, acc}
+    end
   end
 
   def handle_cast({:sigquit, _}, acc), do: {:noreply, %{acc | interrupted?: true}}
@@ -52,6 +72,14 @@ defmodule Ops.TestClosure.Recorder do
   defp outcome({:invalid, _}), do: :failed
   defp outcome(_skipped_or_excluded), do: :skipped
 
+  defp time(acc, nil, _started), do: acc
+  defp time(acc, _file, nil), do: acc
+
+  defp time(acc, file, started) do
+    elapsed = System.monotonic_time(:millisecond) - started
+    %{acc | times: Map.update(acc.times, Path.expand(file), elapsed, &(&1 + elapsed))}
+  end
+
   defp note(acc, nil, _outcome, _machine_global), do: acc
 
   defp note(acc, file, outcome, machine_global) do
@@ -66,8 +94,15 @@ defmodule Ops.TestClosure.Recorder do
     %{acc | files: Map.put(acc.files, file, entry)}
   end
 
-  defp finish(%{run: run, files: files}) do
+  defp finish(%{run: run, files: files, times: times}) do
     store = run.store
+
+    for {file, entry} <- files,
+        entry.passed + entry.failed > 0,
+        ms = times[file] do
+      tier = if entry.machine_global, do: :machine_global, else: :plain
+      Ops.TestClosure.Store.record_duration(store, Path.relative_to(file, run.root), tier, ms)
+    end
 
     failed_keys =
       for {file, %{failed: failed}} <- files, failed > 0, key = run.keys[file], do: {file, key}
