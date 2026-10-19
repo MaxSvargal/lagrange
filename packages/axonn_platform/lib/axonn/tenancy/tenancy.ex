@@ -80,6 +80,7 @@ defmodule Axonn.Tenancy do
       define(:provision_tenant, action: :provision, args: [:name])
       # Idempotent; read by `Axonn.Operators` and the release.
       define(:provision_house_tenant, action: :provision_house)
+      define(:rename_tenant, action: :rename, args: [:name])
       define(:activate_tenant, action: :activate)
       define(:suspend_tenant, action: :suspend, args: [:reason])
       define(:resume_tenant, action: :resume)

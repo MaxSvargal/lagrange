@@ -64,6 +64,11 @@ defmodule Axonn.Tenancy.Tenant do
 
   policies do
     # `Axonn.Resource.OperatorAccess` prepends the platform-admin bypass here.
+    # A member may rename their own organization (`studio/FR-026`).
+    bypass action(:rename) do
+      authorize_if(expr(exists(memberships, user_id == ^actor(:id))))
+    end
+
     # Every lifecycle transition is admin-only; there is no non-admin path.
     policy action_type([:create, :update, :destroy]) do
       authorize_if(actor_attribute_equals(:platform_admin?, true))
@@ -270,6 +275,17 @@ defmodule Axonn.Tenancy.Tenant do
       change(set_attribute(:house?, true))
       change(SetStateChangedAt)
       change(Axonn.Tenancy.Changes.ActivateHouse)
+    end
+
+    update :rename do
+      description("""
+      Renames the organization from its settings (`accounts/FR-016`,
+      `studio/FR-026`). Any member may; the name follows `Axonn.Tenancy.TenantName`
+      and stays unique per founder.
+      """)
+
+      accept([:name])
+      require_atomic?(false)
     end
 
     update :activate do

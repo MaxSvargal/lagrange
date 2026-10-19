@@ -1,7 +1,7 @@
 defmodule Axonn.Tenancy.MemberWriteGuardTest do
   @moduledoc """
   A member, in their own tenant's scope, is authorized for no write on the
-  tenant row. Reads (`:read`, `:active`)
+  tenant row but `:rename` (`studio/FR-026`). Reads (`:read`, `:active`)
   are the read policy's business, graded in `Axonn.Tenancy.PolicyTest`.
 
   A new action on `Tenant` lands here unauthorized for members, because the
@@ -14,7 +14,7 @@ defmodule Axonn.Tenancy.MemberWriteGuardTest do
   alias Axonn.Platform.TestSupport.Generators
 
   @tag subject: "Axonn.Tenancy.Tenant/member-may-make-write-their"
-  test "a member may make no write on their tenant" do
+  test "a member may make no write on their tenant but renaming it" do
     tenant = Generators.Tenancy.active_tenant()
     {user, _password} = Generators.Accounts.confirmed_user()
     Generators.Accounts.membership(user, tenant)
@@ -27,6 +27,6 @@ defmodule Axonn.Tenancy.MemberWriteGuardTest do
           Ash.can?({subject, action.name, %{}}, user, opts),
           do: action.name
 
-    assert authorized == []
+    assert authorized == [:rename]
   end
 end

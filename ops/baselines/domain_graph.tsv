@@ -118,7 +118,7 @@ Studio	ModelAccess	2
 Studio	Operators	1
 Studio	Routing	10
 Studio	Storage	12
-Studio	Tenancy	6
+Studio	Tenancy	8
 Webhooks	Accounts	3
 Webhooks	Http	3
 Webhooks	Product	1	# change: refine-the-platform-and-framework
