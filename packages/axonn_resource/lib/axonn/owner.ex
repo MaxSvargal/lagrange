@@ -23,7 +23,7 @@ defmodule Axonn.Owner do
       end
     end
 
-    @doc "The processes whose dictionaries the calling process reads, nearest first."
+    @doc false
     @spec chain() :: [pid()]
     def chain do
       [self() | Process.get(:"$callers", [])]
@@ -150,7 +150,7 @@ defmodule Axonn.Owner do
 
     defp register(_self, _drain), do: :ok
   else
-    @doc "The calling process and its `$callers`, whose dictionaries it reads."
+    @doc false
     @spec chain() :: [pid()]
     def chain, do: [self() | Process.get(:"$callers", [])]
 

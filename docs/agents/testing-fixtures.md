@@ -2,10 +2,13 @@
 
 ## `async:` and the sandbox
 
-Default to `async: true`. `Axonn.DataCase.setup_sandbox/1` starts the owner
-with `shared: not tags[:async]`, so an `async: false` test lends its one
-connection to every process it starts (a `Task`, a `GenServer`, an Oban
-job), inside the same transaction.
+Default to `async: true`. `Axonn.DataCase.setup_sandbox/1` starts the
+sandbox owner, then the test's owner (`Axonn.TestKit.Owner`,
+`testing/FR-029`). A process the test reaches, a carried Oban job or
+singleton message included, finds it through `Axonn.Owner.lookup/0` and
+reads the test's rows and `with_config/2` values; at the end the owner
+drains or stops it. A named store, `put_env` or FSEvents subscription still
+needs `async: false`.
 
 **Spawning is not contention.** Two processes needing to be at the database
 at the same instant is. The `:real_schemas` criterion is stated in full in
@@ -97,16 +100,12 @@ outside the transaction needs a sweep at suite start as well as an
 * An `apps/axonn_web` failure naming a new module each run moves with load;
   its cause is a process outliving its test mid-query (`owner #PID<...>
   exited`). A module red when run alone is a real defect. (unenforced)
-* A long-lived process that reads the database is a teardown obligation: add
-  it to `Axonn.DataCase.drain_long_lived_readers/0`, which must stay public
-  because `AxonnWeb.BrowserCase` runs its own `start_owner!/2` and never
-  passes through `DataCase.setup_sandbox/1`. (unenforced)
-* Terminating those children is scoped to orphans, read from outside with
-  `Process.info(pid, :monitors)`. The supervisors are node-global and
-  `async: true` modules run side by side, so an unconditional per-test
-  terminate reaches into another test; a git-wedged watcher never answers a
-  `GenServer.call`. The unconditional stop lives in `sweep!/0` alone, after
-  `refuse_async!/1` has forced `async: false`. (unenforced)
+* A long-lived database reader must call `Axonn.Owner.adopt(carried,
+  drain: module)`; the owner calls `module.drain(owner)` at the test's end.
+  (unenforced)
+* The owner stops only processes registered under it, never another test's;
+  a process that never resolved the owner, the test stops itself.
+  (unenforced)
 * `Axonn.Design.Variant.Recorder` is a boot singleton and holds one sandbox
   allowance at most: the caller's `$callers` chain travels with `record/2`,
   `record_revision/2` and `resume/2` and is reinstated around the write; a
