@@ -94,5 +94,6 @@ design_request	designs_recorded
 design_request	design_recorded
 design_request	announced
 design_request	gave_up
+design_request	researched
 fixture	report_writer
 fixture	report_signer
