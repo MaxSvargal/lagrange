@@ -143,10 +143,12 @@ be empty.
 
 `ops/ported_references.exs` SHALL list each reference a resource of a lower
 layer makes to a destination its host configures, as `{source,
-relationship, {app, config path}}`. `Ops.ReferenceLayers.ported/0` SHALL
-return `{source, relationship, destination}` for each entry, with the
-module the config path names, and SHALL raise naming an entry whose path
-names nothing. `Ops.ReferenceLayers.without_ported(references, ported)`
+relationship, {app, config path}}`, or as `{source, relationship,
+destination}` when the destination is a resource of the source's package
+on the host's table. `Ops.ReferenceLayers.ported/0` SHALL return
+`{source, relationship, destination}` for each entry, with the module the
+config path names or the module the entry names, and SHALL raise naming an
+entry whose path names nothing. `Ops.ReferenceLayers.without_ported(references, ported)`
 SHALL return `references` without each relationship in `ported` and each
 foreign key between the tables of a ported source and destination. The
 `platform/FR-032` and `platform/FR-033` checks SHALL run `reverse/2` over
