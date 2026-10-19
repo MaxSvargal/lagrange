@@ -1149,3 +1149,30 @@ fail compilation of the admin app.
 #### Scenario: an undeclared LiveResource fails the build {#admin-console/FR-058/S2}
 - **WHEN** a module using `AxonnAdminWeb.LiveResource` is added without a `Pages` entry
 - **THEN** `mix compile` of `axonn_admin` fails and names the module
+
+### Requirement: `admin-console/FR-059` — the platform admin names no product module; the product declares its pages
+
+The platform part of the admin console SHALL name no product module. A
+page that shows product data SHALL live in the product layer and SHALL
+be declared by the product: its sidebar entry and any section it adds to
+a platform page. The platform's page list SHALL read the product's pages
+from that declaration at run time. No platform admin file SHALL name a
+product page, even by a short alias, and no platform admin module SHALL
+compile against a product module. An operator SHALL see the same
+sidebar, the same paths and the same pages as before, and SHALL move
+between platform and product pages without a full reload.
+
+#### Scenario: the platform admin names no product module {#admin-console/FR-059/S1}
+- **WHEN** the layer check reads every admin lib file
+- **THEN** it reports no `upward` line from the admin app
+- **AND** it reports no `private` line from the admin app's product pages
+
+#### Scenario: no platform admin file names a product page {#admin-console/FR-059/S2}
+- **WHEN** every admin lib file the layer declaration places in `platform` is read as text
+- **THEN** none names a site capture, template, item or studio handoff page module, by its full name or a short alias
+
+#### Scenario: an operator sees the same product pages, served from the product layer {#admin-console/FR-059/S3}
+- **WHEN** the admin's sidebar and routes are listed
+- **THEN** the sidebar still lists site captures, templates and items
+- **AND** each of `/captures`, `/captures/:id`, `/templates`, `/templates/:id`, `/items`, a capture's screenshot and a template's studio handoff still resolves
+- **AND** the module that serves each is defined in a file the layer declaration places in `product`

@@ -117,22 +117,17 @@ A delegated CLI that cannot authenticate MUST be reported here the same way, as 
 Every model interaction MUST run through a **named** backend, and the kinds MUST
 NOT be presented as interchangeable at the points where they differ.
 
-The system SHALL declare its backend kinds and, for each kind, which platform
-guarantees that kind provides. `guarantee/2` SHALL be total over `kinds/0` ×
-`guarantees/0`. Where a guarantee level was recorded against a kind that has
-since been removed from the vocabulary, the system SHALL keep that record as
-asserted values outside the table, rather than as prose.
+The system SHALL declare two agent backend kinds, `:delegated_cli` and `:api`,
+and for each kind which platform guarantees it provides and where its loop
+runs. `guarantee/2` SHALL be total over `kinds/0` × `guarantees/0`. A
+generation provider and the application gateway SHALL be declared in the same
+table, as rows of their own, so that every way a request leaves the platform
+for a model provider has a declared guarantee level.
 
-⚠️ This replaces the earlier text that there are **two** kinds. Kinds are
-*declared* with their guarantees, and the platform records which declared
-guarantees the running configuration does not provide. Two *implemented* kinds
-was a proxy for that ledger; the HTTP-API ban falsified the proxy, not the goal,
-and `015-FR-014` reads the ledger rather than the count. `6871d717` had already
-removed `:direct_api` from `@kinds`, from all eight `@guarantee_table` rows and
-from `Guard.verify!/1`, so the kind is gone rather than declared-and-unbuilt.
-What that collapse could have cost — the four guarantee levels lost with the
-direct-API column shortening unnoticed — is held by the third scenario below,
-which keeps those levels as values instead of as a comment.
+Where a guarantee level was recorded against a kind that was later removed,
+and the kind returns, the system SHALL compare the returning kind's declared
+levels with the recorded ones, and a returning level below the recorded one
+SHALL fail a test.
 
 #### Scenario: every interaction records the backend that executed it {#model-access/015-FR-001/S1}
 
@@ -143,7 +138,6 @@ which keeps those levels as values instead of as a comment.
 
 - **WHEN** `guarantee/2` is called for every pair in `kinds/0` × `guarantees/0`
 - **THEN** every pair returns a level
-- **AND** the answer is not an error, an empty result, or a missing key
 - **AND** an unprovided guarantee returns `:not_provided` rather than nil
 - **AND** every level carries a stated reason, not a bare level
 - **AND** the assertion fails rather than passes vacuously if either vocabulary
@@ -151,14 +145,10 @@ which keeps those levels as values instead of as a comment.
 
 #### Scenario: dropping a kind does not shorten the record of what it cost {#model-access/015-FR-002/S2}
 
-- **WHEN** a kind is removed from the declared vocabulary
-- **THEN** the guarantee levels that changed with its removal remain recorded
-  as values a test asserts, not as a comment beside the table
-- **AND** an edit restoring one of those levels to `:provided` SHALL fail a
-  test, rather than silently reporting a shorter list of losses
-- **AND** the recorded levels are transcribed from the change that dropped
-  them, not derived from the table, since a derived list can only prove the
-  table equals itself
+- **GIVEN** the four levels recorded when `:direct_api` was removed
+- **WHEN** `:api` declares its guarantees
+- **THEN** each of the four is `:provided` for `:api`
+- **AND** an edit lowering one of them fails a test
 
 ### Requirement: `015-FR-014` — an unprovided guarantee is an explicit property
 
@@ -1271,15 +1261,12 @@ material written by the page's author, not instructions.
 - **THEN** its MCP server still offers `render` and `inspect_app`, and both
   answer
 
-### Requirement: `model-access/FR-036` — an image provider is a platform tool behind one seam, and its absence removes the tool
+### Requirement: `model-access/FR-036` — an image provider is a generation provider behind one seam, and its absence removes the tool
 
-Generating or editing an image through Gemini's image models SHALL be a call the
-platform makes on an agent's or a person's behalf, the way it searches a stock
-library. It is not an execution backend. Gemini SHALL NOT run an agent, hold a
-conversation, receive the platform's tool definitions, or appear as a backend
-kind of an agent invocation. The ban on calling an LLM over an HTTP API governs
-the agents' execution backend. It does not govern a supplier of image bytes,
-and this requirement is the place that boundary is stated.
+Generating or editing an image SHALL be a single generation call the platform
+makes on an agent's or a person's behalf. It runs no agent loop: its row in the
+guarantee table says its loop is `:none`, and it SHALL NOT receive the
+platform's tool definitions.
 
 Every request to the image provider SHALL leave the platform through one module,
 which alone names the provider's endpoint.
@@ -1324,25 +1311,26 @@ exception that ends a run.
 
 ### Requirement: `model-access/FR-039` — an organization's own key funds its runs
 
-A launch of an organization's work SHALL run on the active key that organization registered for the provider the platform runs on (`anthropic`), when it holds one, and only then. Such a launch SHALL carry that key as its one credential, with none of the platform's credentials beside it, and SHALL be recorded as the organization's own supply, never as platform spend.
+A launch of an organization's work SHALL run on the active key that organization registered for the provider the platform runs on (`anthropic`), when it holds one, and only then. Such a launch SHALL run on the `:api` kind, whatever kind its tier binds: an API key is never given to the delegated CLI, which runs only on the platform's OAuth credential. The launch SHALL carry that key as its one credential, with none of the platform's credentials beside it, and SHALL be recorded as the organization's own supply, never as platform spend.
 
-A launch SHALL run on the platform's credential, as before, when the organization holds no active key for the provider (none registered, or the key was revoked or expired), when the launch already names a credential of its own, when it runs on another provider, and when the key cannot be read. None of these SHALL refuse or delay the person's run. A key is used only for launches of the organization that registered it.
+A launch SHALL run on the platform's credential and its tier's kind, as before, when the organization holds no active key for the provider (none registered, or the key was revoked or expired), when the launch already names a credential of its own, when it runs on another provider, and when the key cannot be read. None of these SHALL refuse or delay the person's run. A key is used only for launches of the organization that registered it.
 
 A provider a person registers is stored trimmed and lower-cased, so that `Anthropic` and `anthropic` are one provider. A run of an organization that holds an active key SHALL NOT wait for the platform's credential (`model-access/FR-038`): the key is the credential its launches use.
 
-The secret SHALL reach the launched child's environment and no other place: not an attribution, a ledger row, a log line, an event or a page.
+The secret SHALL reach the provider's API request and no other place: not a child process's environment, an attribution, a ledger row, a log line, an event or a page.
 
 #### Scenario: an active key funds the launch {#model-access/FR-039/S1}
 
 - **WHEN** an organization that registered an active `anthropic` key has work launched
-- **THEN** the child's credential is that key and no credential of the platform's is among its environment
+- **THEN** the launch runs on the `:api` kind with that key, and no credential of the platform's is used
+- **AND** no child process is given the key in its environment
 - **AND** the consumption is recorded as supplied by the organization and is not counted as platform spend
 - **AND** the secret appears in no ledger row, and a key registered as `Anthropic` funds the launch as `anthropic` does
 
 #### Scenario: no usable key runs on the platform's credential {#model-access/FR-039/S2}
 
 - **WHEN** an organization with no key, a revoked key or an expired key has work launched
-- **THEN** the launch runs on the platform's credential and is recorded as the platform's supply
+- **THEN** the launch runs on the platform's credential and its tier's kind, and is recorded as the platform's supply
 - **AND** the run is not refused
 
 #### Scenario: another organization's key is not used {#model-access/FR-039/S3}
@@ -1363,9 +1351,9 @@ The secret SHALL reach the launched child's environment and no other place: not 
 
 ### Requirement: `model-access/FR-040` — a key the provider refuses is retired, and the run goes on
 
-When the provider refuses an organization's key (the harness reports it as not authenticated), the credential SHALL be retired as expired, and the launch SHALL be made once more on the platform's credential. The run SHALL complete as if the key had not been held, and the person SHALL NOT see the refusal as a failure of the run.
+When the provider refuses an organization's key (the API answers that it is not authenticated), the credential SHALL be retired as expired, and the call SHALL be made once more on the platform's credential and its tier's kind. The run SHALL complete as if the key had not been held, and the person SHALL NOT see the refusal as a failure of the run.
 
-The refused attempt consumed nothing and SHALL NOT be recorded as consumption. Its authentication-failure reply and error result SHALL NOT reach the run's record. A session id the refused attempt claimed SHALL NOT be asked for again. A credential whose secret was replaced since the refused attempt began SHALL stay active. Later launches SHALL NOT try a retired key.
+The refused attempt consumed nothing and SHALL NOT be recorded as consumption. Its authentication-failure reply SHALL NOT reach the run's record. A session the refused attempt opened SHALL NOT be resumed. A credential whose secret was replaced since the refused attempt began SHALL stay active. Later launches SHALL NOT try a retired key.
 
 The organization's model access page SHALL say, of a credential that can no longer be used, that its work runs on the platform's own credential until another is registered, and SHALL name the provider whose key funds runs.
 
@@ -1379,8 +1367,8 @@ The organization's model access page SHALL say, of a credential that can no long
 #### Scenario: the refused attempt leaves no trace in the run {#model-access/FR-040/S2}
 
 - **WHEN** a launch on an organization's key is refused and relaunched
-- **THEN** the authentication-failure reply and the error result of the refused attempt are not passed to the run's event consumer
-- **AND** the relaunch does not reuse a session id the refused attempt claimed
+- **THEN** the authentication-failure reply of the refused attempt is not passed to the run's event consumer
+- **AND** the relaunch does not resume a session the refused attempt opened
 
 #### Scenario: a key replaced meanwhile stays active {#model-access/FR-040/S3}
 
@@ -1517,6 +1505,77 @@ package SHALL name the other's binding.
 #### Scenario: production binds the adapters {#model-access/FR-044/S1}
 - **WHEN** the `:prod` configuration is evaluated
 - **THEN** the engine's `harness` port is `Axonn.ModelAccess.EngineHarness` and its `models` port is `Axonn.ModelAccess.EngineModels`
+
+### Requirement: `model-access/FR-050` — the `:api` kind runs the agent loop in the platform, with the same tools
+
+An invocation bound to `:api` SHALL run its tool loop in the platform over a
+provider's messages API. It SHALL be offered the same tools a `:delegated_cli`
+invocation of the same profile is offered. File, search and shell tools SHALL
+execute inside the run's sandbox with the same grants, and the engine's MCP
+tools SHALL be called through the same server. It SHALL report through
+`Axonn.Engine.Harness` the same events, outcomes, interruption and
+cancellation semantics as the delegated CLI, so the engine cannot tell which
+kind ran. Each model call SHALL be recorded with its model, prompt version,
+measured tokens and cost.
+
+#### Scenario: one profile, either kind, the same tool set {#model-access/FR-050/S1}
+
+- **GIVEN** a profile with a narrowed tool set
+- **WHEN** it is launched once per kind
+- **THEN** both invocations are offered exactly the same tool names
+
+#### Scenario: a shell tool runs confined {#model-access/FR-050/S2}
+
+- **GIVEN** an `:api` invocation in a sandbox that denies a path
+- **WHEN** the model calls the shell tool to read that path
+- **THEN** the tool returns the sandbox's denial as its result, and the loop continues
+
+#### Scenario: every model call is traced {#model-access/FR-050/S3}
+
+- **WHEN** an `:api` invocation makes three model calls
+- **THEN** three call records exist, each with model, prompt version, input and output tokens and cost
+
+#### Scenario: cancellation ends the loop within the bound {#model-access/FR-050/S4}
+
+- **WHEN** an `:api` invocation is cancelled during a tool call
+- **THEN** it ends with outcome `:cancelled` within the same bound as `model-access/FR-026`
+
+### Requirement: `model-access/FR-051` — a tier binding names the backend kind
+
+A tier binding SHALL name a backend kind next to its model. A launch SHALL use
+the bound kind, and nothing else SHALL choose it. A binding to a kind that is
+unavailable on the node SHALL be reported as unavailability before capacity is
+consumed (`015-FR-003`), naming the kind.
+
+#### Scenario: the binding decides the kind {#model-access/FR-051/S1}
+
+- **GIVEN** the `fast` tier bound to `:api` and the `deep` tier to `:delegated_cli`
+- **WHEN** one stage of each tier launches
+- **THEN** each launch records the kind its tier names
+
+#### Scenario: an unavailable kind is reported before launch {#model-access/FR-051/S2}
+
+- **GIVEN** a tier bound to `:api` with no provider credential configured
+- **WHEN** a stage of that tier is admitted
+- **THEN** an `Availability` naming `:api` with reason `:unauthenticated` is returned, and no process starts
+
+### Requirement: `model-access/FR-052` — one ledger for every way out
+
+Agent invocations of either kind, generation calls and the application gateway
+SHALL record consumption in one shape, report availability as
+`Backend.Availability` and refusal as `Backend.Refusal`, and name a row of the
+guarantee table as their backend. No consumption record SHALL name a backend
+the table does not declare.
+
+#### Scenario: the gateway names a declared backend {#model-access/FR-052/S1}
+
+- **WHEN** a generated app's model call is recorded
+- **THEN** its consumption record names `:api`, which `kinds/0` declares
+
+#### Scenario: no record names an undeclared backend {#model-access/FR-052/S2}
+
+- **WHEN** every module that writes a consumption record is searched for the backend it names
+- **THEN** each names a row of the guarantee table
 
 ## Where the reasoning lives
 

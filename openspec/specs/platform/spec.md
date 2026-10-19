@@ -608,3 +608,38 @@ Platform services may still name each other.
 #### Scenario: a module assembled from its name is still a reference {#platform/FR-001/S3}
 - **WHEN** a platform module names an upper-layer module through `Module.concat/1` over its name's segments, or through an `:"Elixir.Axonn..."` atom
 - **THEN** the graph counts it as a reference to that module's node
+
+### Requirement: `platform/FR-039` — a Design library names no Axonn module and tests with no database
+
+The site fetcher, the fonts, the sandboxed browser and the canvas fold
+SHALL each be an in-umbrella package under `packages/`: `axonn_site`,
+`axonn_fonts`, `axonn_browser` and `axonn_canvas`. A package SHALL name
+no `Axonn.` module. What it needs from the platform SHALL come through
+an argument or a behaviour that the caller fills. A package SHALL NOT
+depend on Ash, Ecto, Postgrex, Oban or Phoenix, or on an umbrella app,
+so its own suite runs with no database. `ops/layers.exs` SHALL declare
+each package `library`.
+
+The three egress proxies SHALL be one proxy in `axonn_browser`, so one
+address policy decides every request a confined browser or CLI makes.
+
+#### Scenario: a library names no Axonn module {#platform/FR-039/S1}
+- **WHEN** the lib files of `axonn_site`, `axonn_fonts`, `axonn_browser` and `axonn_canvas` are read
+- **THEN** each package exists and has lib files
+- **AND** no lib file names a module that starts with `Axonn.`
+
+#### Scenario: a library depends on nothing that needs a database {#platform/FR-039/S2}
+- **WHEN** each package's `mix.exs` is read
+- **THEN** it depends on none of `ash`, `ash_postgres`, `ecto`, `ecto_sql`, `postgrex`, `oban`, `phoenix` and `phoenix_live_view`, and on no umbrella app
+- **AND** a path dependency points only at another package under `packages/`
+- **AND** the package has its own `test/test_helper.exs`
+
+#### Scenario: the layer declaration holds each library {#platform/FR-039/S3}
+- **WHEN** the umbrella's `ops/layers.exs` is read
+- **THEN** each of the four packages is under `library`
+- **AND** the layer check reports no violation from a file in those packages
+
+#### Scenario: Design keeps none of the moved code {#platform/FR-039/S4}
+- **WHEN** Design's source is listed
+- **THEN** none of the moved files is there, among them `reference/fetch.ex`, `reference/fonts.ex`, `render/`, `browser_sandbox.ex`, `variant/fold.ex` and `variant/person_edit/vocabulary.ex`
+- **AND** none of `port/egress_proxy.ex`, `capture/egress_proxy.ex`, `capture/egress_bridge.ex` and `reference/forward_proxy.ex` is there
