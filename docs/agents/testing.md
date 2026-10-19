@@ -1,9 +1,8 @@
 # Writing tests here
 
-The rules that decide whether a test is right live next to the machinery
-that enforces them: `apps/axonn/test/support/data_case.ex` for the sandbox
-tag, the two `test_helper.exs` for the tiers, `mix.exs`'s aliases for the
-gates. Where those and these pages disagree, the executed code wins.
+A test's rules live next to the machinery that enforces them:
+`apps/axonn/test/support/data_case.ex` for the sandbox tag, the two
+`test_helper.exs` for the tiers, `mix.exs`'s aliases for the gates. Where those and these pages disagree, the executed code wins.
 
 | Read | When |
 | --- | --- |
@@ -12,6 +11,7 @@ gates. Where those and these pages disagree, the executed code wins.
 | [`testing-evidence.md`](testing-evidence.md) | pinning a test to a requirement, the fault-injection record in `tasks.md`, browser tests, a gate that blocks you |
 | [`testing-fixtures.md`](testing-fixtures.md) | `async:`, `Generators`, tenant isolation, cleanup, a failure that does not match the change |
 | [`testing-pipelines.md`](testing-pipelines.md) | a pipeline, role or flow (the engine kit and its three tiers), an action's examples, recorded runs |
+| [`testing-practices.md`](testing-practices.md) | writing or fixing a test: what replaces a sleep, a poll, global state or a browser |
 
 ## Pick the run, not the suite
 
@@ -25,9 +25,8 @@ gates. Where those and these pages disagree, the executed code wins.
 | after changing `ops/ports.exs` or `Ops.TestClosure` | `mix test.lanes --full` | every suite; records passes and fails on a closure miss |
 | touching the sandbox or generation | `mix test --only machine_global:true` | ~250s, needs Docker |
 
-Do not run all tests while you iterate: the suite is too long. Run only your
-own, and let the git hooks run the rest at the end of the work. Before a
-commit, `mix test.affected --since main` runs what your diff can reach. (unenforced)
+Do not run all tests while you iterate: run your own, and let the git hooks
+run the rest at the end of the work. (unenforced)
 
 ## Tiers
 
