@@ -189,10 +189,12 @@ declares no fix, and `mix gates.check --write` regenerates it.
 - **`prepush` runs every open change's contract graders**: `mix
   test.contracts [<change>]`, a lane per app its `contract.yaml` names.
 - **`prepush` runs the tiers that ran only in CI**: `mix test.tiers` runs
-  `:integration_cli`, `:integration_reference` and `:stripe_live` each in
-  its own lane, `:integration_caddy` through `docker/run-routing-tests.sh`,
-  and `:linux_bind_mount` on a Linux host; elsewhere it prints that the tier
-  did not run.
+  `:integration_reference` and `:stripe_live` each in its own lane,
+  `:integration_caddy` through `docker/run-routing-tests.sh`, and
+  `:linux_bind_mount` on a Linux host; elsewhere it prints that the tier did
+  not run.
+- **No gate calls a real model**: `:integration_cli` runs only through `mix
+  test.live`, on request. (check: mix.exs `tier_lanes/0`)
 - **`pre-push` checks the workflow files first**: GitHub runs no job from a
   workflow file it refuses (`test/repo_drift_test.sh`).
 - **`pre-push` unsets git's hook environment** (`GIT_DIR`,

@@ -21,7 +21,7 @@ gates. Where those and these pages disagree, the executed code wins.
 | iterating inside one app | `mix test --exclude machine_global:true` from that app | 109.0s / 2192 tests in `apps/axonn`, MEASURED 2026-09-03 |
 | about to commit | `mix precommit` | 2.07s on a clean tree, MEASURED 2026-09-26 |
 | checking what a diff can break | `mix test.affected --since main` | the test files whose closure holds a changed file; `--dry-run --explain` prints them and why |
-| about to push to `main` | `mix prepush` | steps in `mix.exs` ([`gates.md`](gates.md) says why): `mix test.affected`, `mix test.contracts`, `mix test.tiers`. The whole tree took 1678s, MEASURED 2026-09-26 |
+| about to push to `main` | `mix prepush` | steps in `mix.exs` ([`gates.md`](gates.md) says why): `mix test.affected`, `mix test.contracts`, `mix test.tiers` (no real model call). The whole tree took 1678s, MEASURED 2026-09-26 |
 | after changing `ops/ports.exs` or `Ops.TestClosure` | `mix test.lanes --full` | every suite; records passes and fails on a closure miss |
 | touching the sandbox or generation | `mix test --only machine_global:true` | ~250s, needs Docker |
 
@@ -38,7 +38,7 @@ default, turned on by one switch ([`testing-tiers.md`](testing-tiers.md)).
 | --- | --- | --- | --- | --- |
 | `:machine_global` | the whole Postgres cluster to itself | on by default; excluded under `MIX_TEST_PARTITION` unless `AXONN_MACHINE_GLOBAL=1` | 40 | `prepush` own lanes, `ci.yml` own shard, `nightly.yml` unsharded |
 | `:integration_docker` | a Docker daemon | probed — `docker info` answers 0 | 17 | both `ci.yml` suites, `nightly.yml` |
-| `:integration_cli` | the real agent CLI | `AXONN_INTEGRATION_CLI=1` | 10 | `prepush` tier lanes (`mix test.tiers`), `nightly.yml` dispatch |
+| `:integration_cli` | the real agent CLI | `AXONN_INTEGRATION_CLI=1` | 10 | `mix test.live` on request only, never a gate; `nightly.yml` dispatch |
 | `:integration_caddy` | a real Caddy admin socket | probed, after `docker compose --profile routing up -d` | 4 | `prepush` through `docker/run-routing-tests.sh` (`mix test.tiers`), `nightly.yml` routing job |
 | `:integration_reference` | the public internet | `AXONN_INTEGRATION_REFERENCE=1` | 1 | `prepush` tier lane (`mix test.tiers`), `nightly.yml` `continue-on-error` |
 | `:stripe_live` | Stripe test mode: a `sk_test_`/`rk_test_` `STRIPE_SECRET_KEY` in the repo-root `.env` | `AXONN_INTEGRATION_STRIPE=1` | 1 | `prepush` tier lane (`mix test.tiers`), `nightly.yml` `continue-on-error` when the secret is set |

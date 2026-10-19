@@ -28,6 +28,7 @@ defmodule Axonn.Umbrella.MixProject do
         "test.affected": :test,
         "test.contracts": :test,
         "test.tiers": :test,
+        "test.live": :test,
         "test.properties": :test,
         verify: :test,
         "openspec.check": :test,
@@ -146,6 +147,8 @@ defmodule Axonn.Umbrella.MixProject do
       # Open changes' contract graders, all or the named change ids.
       "test.contracts": [&test_contracts/1],
       "test.tiers": [&test_tiers/1],
+      # Real model calls; on request only, never a gate step.
+      "test.live": [&test_live/1],
       # Every property at the nightly profile (`verification/FR-019`).
       "test.properties": [&test_properties/1],
       # On demand only, never a gate step (`verification/FR-020`).
@@ -289,6 +292,11 @@ defmodule Axonn.Umbrella.MixProject do
     test_side_by_side(Enum.flat_map(tier_lanes(), &due_tier(&1, graph, store, affected)), nil)
   end
 
+  defp test_live(_args) do
+    Mix.Task.run("compile")
+    test_side_by_side(live_lanes(), nil)
+  end
+
   # A tier lane runs only its tagged files with no pass recorded in the tier's own store,
   # since a pass under `--only` says nothing about the file's other tests.
   defp due_tier({name, dir, ["--only", tag], env}, graph, passes, affected) do
@@ -334,14 +342,8 @@ defmodule Axonn.Umbrella.MixProject do
   # the switch that turns it on; :integration_caddy runs in its compose harness.
   defp tier_lanes do
     env = lane_env()
-    cli = {"AXONN_INTEGRATION_CLI", "1"}
 
     [
-      {"tier-integration_cli", "apps/axonn", ["--only", "integration_cli"], [cli | env]},
-      {"tier-integration_cli-web", "apps/axonn_web", ["--only", "integration_cli"],
-       [cli | web_env(env)]},
-      {"tier-integration_cli-model_access", "packages/axonn_model_access",
-       ["--only", "integration_cli"], [cli, {"MIX_DEPS_PATH", Path.expand("deps")} | env]},
       {"tier-integration_reference", "apps/axonn", ["--only", "integration_reference"],
        [{"AXONN_INTEGRATION_REFERENCE", "1"} | env]},
       {"tier-stripe_live", "apps/axonn", ["--only", "stripe_live"],
@@ -354,6 +356,21 @@ defmodule Axonn.Umbrella.MixProject do
            [{"AXONN_MACHINE_GLOBAL", "1"} | env]}
         ],
         else: []
+  end
+
+  # The tests that call a real model through the agent CLI. No gate runs them;
+  # `mix test.live` does, on request.
+  defp live_lanes do
+    env = lane_env()
+    cli = {"AXONN_INTEGRATION_CLI", "1"}
+
+    [
+      {"live-integration_cli", "apps/axonn", ["--only", "integration_cli"], [cli | env]},
+      {"live-integration_cli-web", "apps/axonn_web", ["--only", "integration_cli"],
+       [cli | web_env(env)]},
+      {"live-integration_cli-model_access", "packages/axonn_model_access",
+       ["--only", "integration_cli"], [cli, {"MIX_DEPS_PATH", Path.expand("deps")} | env]}
+    ]
   end
 
   defp linux_host?, do: :os.type() == {:unix, :linux}
