@@ -21,12 +21,15 @@ registry for the tiers, `mix.exs`'s aliases for the gates. Where those and these
 | iterating inside one app | `mix test --exclude machine_global:true` from that app | 109.0s / 2192 tests in `apps/axonn`, MEASURED 2026-09-03 |
 | about to commit | `mix precommit` | 2.07s on a clean tree, MEASURED 2026-09-26 |
 | checking what a diff can break | `mix test.affected --since main` | the test files whose closure holds a changed file; `--dry-run --explain` prints them and why |
-| about to push to `main` | `mix prepush` | steps in `mix.exs` ([`gates.md`](gates.md) says why): `mix test.affected`, `mix test.contracts`, `mix test.tiers`. The whole tree took 1678s, MEASURED 2026-09-26 |
+| about to push to `main` | `mix prepush` | steps in `mix.exs` ([`gates.md`](gates.md) says why). The whole tree took 1678s, MEASURED 2026-09-26 |
 | after changing `ops/ports.exs` or `Ops.TestClosure` | `mix test.lanes --full` | every suite; records passes and fails on a closure miss |
 | touching the sandbox or generation | `mix test --only machine_global:true` | ~250s, needs Docker |
 
 Do not run all tests while you iterate: run your own, and let the git hooks
 run the rest at the end of the work. (unenforced)
+
+Each `test.ceiling` row caps an app's count (`slow`, `sync`, `polls`...)
+and only falls. (check: product_tests)
 
 ## Tiers
 

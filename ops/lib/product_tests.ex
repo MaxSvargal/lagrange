@@ -13,12 +13,13 @@ defmodule Ops.ProductTests do
   `dir/test/support`, `testing/FR-030`), `idle_db N` (`testing/FR-021`, read
   against `dir/_build/test/idle_db.tsv` when a full run wrote it),
   `machine_global_sync N` (`testing/FR-028`, when `dir/test/shares.exs`
-  declares the shared resources) and `wall N` (seconds). Nothing is compiled: readers load this file with
+  declares the shared resources), `polls N` (`testing/FR-047`: poll-helper
+  calls and monotonic-deadline arithmetic) and `wall N` (seconds). Nothing is compiled: readers load this file with
   `Code.require_file/2`.
   """
 
   @apps ["apps/axonn", "apps/axonn_web", "apps/axonn_admin"]
-  @counted ["hand_written", "slow", "sync", "support_lines"]
+  @counted ["hand_written", "slow", "sync", "support_lines", "polls"]
   @slow_ms 2_000
   @wall_margin 1.2
   @slowest 5
@@ -51,6 +52,9 @@ defmodule Ops.ProductTests do
   @top_sync ~r/^ {0,2}use\s+[\w.]+.*\basync:\s*false/
   @sync_reason ~r/^\s*#\s*Sync:\s*(.*)$/
   @shares_tag ~r/^[ \t]*@moduletag\s+[^\n]*\bshares:/m
+  @poll ~r/\bEventually\.\w+[!?]?\(|(?<![.\w:])(?:holds\?|value!|eventually|wait_until)\(/
+  @poll_definition ~r/\bdefp?\s+(?:holds\?|value!|eventually|wait_until)\(/
+  @deadline ~r/System\.monotonic_time\([^)]*\)\s*[-+<>]|[-<>]\s*System\.monotonic_time\(/
   @claim_reach ~r/^[ \t]*use\s+Axonn\.(DataCase|TestKit\.Shares)\b/m
 
   @type finding :: Ops.PackageTests.finding()
@@ -174,8 +178,28 @@ defmodule Ops.ProductTests do
       "unkeyed" => length(Ops.PackageTests.unkeyed(Ops.PackageTests.tests(dir))),
       "slow" => length(slow_files(dir, sources)),
       "sync" => Ops.PackageTests.sync_count(dir),
-      "support_lines" => dir |> support_files() |> Enum.map(&line_total(dir, &1)) |> Enum.sum()
+      "support_lines" => dir |> support_files() |> Enum.map(&line_total(dir, &1)) |> Enum.sum(),
+      "polls" => dir |> polls() |> Map.values() |> Enum.sum()
     }
+  end
+
+  @doc "Each test file of `dir` that waits by polling, with its number of polling waits."
+  @spec polls(Path.t()) :: %{String.t() => pos_integer()}
+  def polls(dir) do
+    for file <- test_files(dir),
+        count = poll_count(read(dir, file)),
+        count > 0,
+        into: %{},
+        do: {file, count}
+  end
+
+  defp poll_count(source) do
+    calls = length(Regex.scan(@poll, source)) - length(Regex.scan(@poll_definition, source))
+
+    deadlines =
+      source |> String.split("\n") |> Enum.count(&Regex.match?(@deadline, &1))
+
+    max(calls, 0) + deadlines
   end
 
   @doc """
@@ -193,7 +217,7 @@ defmodule Ops.ProductTests do
       for key <- @counted,
           count = counts[key],
           ceiling = Map.get(ceilings, key),
-          ceiling == nil or count > ceiling,
+          over?(key, count, ceiling),
           file <- named(dir, key, opts[:changed]),
           do: %{file: file, line: nil, detail: "#{key} #{count} > #{ceiling || "no row"}"}
 
@@ -209,6 +233,9 @@ defmodule Ops.ProductTests do
       findings -> {:over, findings}
     end
   end
+
+  defp over?("polls", count, nil), do: count > 0
+  defp over?(_key, count, ceiling), do: ceiling == nil or count > ceiling
 
   @doc """
   The machine-global files of `dir` (`testing/FR-028`) that are serial at the
@@ -346,6 +373,9 @@ defmodule Ops.ProductTests do
 
         "slow" ->
           slow_files(dir, test_files(dir))
+
+        "polls" ->
+          dir |> polls() |> Map.keys() |> Enum.sort()
 
         "sync" ->
           Enum.filter(

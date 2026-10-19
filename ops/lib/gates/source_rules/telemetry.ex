@@ -22,6 +22,7 @@ defmodule Ops.Gates.SourceRules.Telemetry do
     Axonn.Hosting.Telemetry,
     Axonn.Engine.Telemetry,
     Axonn.Design.Lanes,
+    Axonn.Studio.Workspace.Watcher,
     Axonn.Metering.Workers.MeteringWriter,
     Axonn.Observability.Health,
     Axonn.Observability.Catalog,
