@@ -430,6 +430,11 @@ defmodule Axonn.Umbrella.MixProject do
       |> await_side_by_side(started, [])
       |> Map.new()
 
+    statuses =
+      Map.new(statuses, fn {name, status} ->
+        {name, solo_speed(Enum.find(lanes, &(elem(&1, 0) == name)), dir, status)}
+      end)
+
     Enum.each(runs, fn {name, log, _task} -> report_side_by_side(name, log, statuses[name]) end)
 
     failed = for {name, _log, _task} <- runs, statuses[name] != 0, do: name
@@ -446,6 +451,46 @@ defmodule Axonn.Umbrella.MixProject do
       true -> :ok
     end
   end
+
+  # A lane whose tests all passed but whose speed check named files is timed again
+  # with those files alone: side by side, a file's wall time is mostly its neighbours'.
+  defp solo_speed({name, app_dir, args, env}, dir, status) when status != 0 and is_list(args) do
+    log = Path.join(dir, "#{name}.log")
+    text = File.read!(log)
+
+    slow =
+      for [_, file] <-
+            Regex.scan(~r/^\s+(\S+_test\.exs) took \S+ s with no `slow:` reason/m, text),
+          do: file
+
+    if slow != [] and text =~ ~r/^Result: /m and text =~ ~r/held by two modules: 0\b/ and
+         not (text =~ ~r/^Failed: /m) do
+      solo = Path.join(dir, "#{name}-solo.log")
+      Mix.shell().info("  #{name}: timing #{length(slow)} file(s) alone, #{solo}")
+
+      {_out, solo_status} =
+        System.cmd(
+          "/bin/sh",
+          [
+            "-c",
+            ~S(exec "$@" >"$0" 2>&1),
+            solo,
+            "mix",
+            "test",
+            "--max-cases",
+            "1" | slow ++ compiled(app_dir)
+          ],
+          cd: app_dir,
+          env: env
+        )
+
+      if solo_status == 0, do: 0, else: status
+    else
+      status
+    end
+  end
+
+  defp solo_speed(_lane, _dir, status), do: status
 
   # Lanes past `lanes_at_once/0` wait their turn, first asked first started; the
   # :machine_global lanes, the longest, are asked first.
