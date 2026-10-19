@@ -33,13 +33,12 @@ if Mix.env() == :test do
       excluded = exclusions(opts, env)
       banner(excluded)
 
-      excluded =
-        if guard do
-          guard.install(hosts: Enum.flat_map(repos, &List.wrap(&1.config()[:hostname])))
-          excluded ++ guard.excluded_tiers()
-        else
-          excluded
-        end
+      if guard,
+        do:
+          guard.install(
+            hosts: Enum.flat_map(repos, &List.wrap(&1.config()[:hostname])),
+            excluded: excluded
+          )
 
       formatters = [ExUnit.CLIFormatter | List.wrap(watchdog)]
 

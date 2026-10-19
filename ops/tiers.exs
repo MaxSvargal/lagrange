@@ -28,8 +28,7 @@ defmodule Ops.Tiers do
       ],
       [
         tag: :record_golden,
-        runs_in:
-          "no job: run by hand to re-record the golden set, its output reviewed and committed"
+        runs_in: "`mix fix --golden` (`Ops.GoldenRepair`), its diff reviewed and committed"
       ],
       [
         tag: :soak,
@@ -72,7 +71,7 @@ defmodule Ops.Tiers do
         needs: "a bind mount that does not remap uids — Linux, not Docker Desktop's VM",
         turned_on: "probed — `:os.type()` is `{:unix, :linux}`",
         runs_in:
-          "`prepush` tier lane on a Linux host only (`mix test.tiers` names it as not run elsewhere), `ci.yml` machine-global shard, `nightly.yml` unsharded",
+          "`prepush` tier lane on Linux only, `ci.yml` machine-global shard, `nightly.yml` unsharded",
         probe: fn _env -> :os.type() == {:unix, :linux} end,
         lane: {:gate, ["apps/axonn"]},
         lane_os: {:unix, :linux},
@@ -85,6 +84,20 @@ defmodule Ops.Tiers do
           "probed — `/etc/axonn/production-host`, the file `ops/host/provision.sh` places",
         runs_in: "`ops/host/graders.sh`, on the host",
         probe: fn _env -> File.regular?("/etc/axonn/production-host") end
+      ],
+      [
+        tag: :network,
+        needs: "hosts outside the run; no network guard",
+        turned_on: "`AXONN_TEST_NETWORK=1`",
+        runs_in: "by hand",
+        switch: "AXONN_TEST_NETWORK"
+      ],
+      [
+        tag: :model,
+        needs: "a model provider; no network guard",
+        turned_on: "`AXONN_TEST_MODEL=1`",
+        runs_in: "by hand",
+        switch: "AXONN_TEST_MODEL"
       ]
     ]
     |> Enum.map(&Keyword.merge([lane: nil, lane_os: nil, lane_env: []], &1))
