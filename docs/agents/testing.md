@@ -2,7 +2,7 @@
 
 A test's rules live next to the machinery that enforces them:
 `apps/axonn/test/support/data_case.ex` for the sandbox tag, the tier
-registry for the tiers, `mix.exs`'s aliases for the gates. Where those and these pages disagree, the executed code wins.
+registry for the tiers, `mix.exs`'s aliases for the gates. Where these pages disagree with them, the code wins.
 
 | Read | When |
 | --- | --- |
@@ -17,18 +17,18 @@ registry for the tiers, `mix.exs`'s aliases for the gates. Where those and these
 
 | While you are | Run | Costs |
 | --- | --- | --- |
-| iterating on one module | `mix test path/to/thing_test.exs` | 4.37s in `apps/axonn` on a reused server, MEASURED 2026-09-26 |
+| iterating on one module | `mix test path/to/thing_test.exs` | 4.37s in `apps/axonn`, reused server, MEASURED 2026-09-26 |
 | iterating inside one app | `mix test --exclude machine_global:true` from that app | 109.0s / 2192 tests in `apps/axonn`, MEASURED 2026-09-03 |
 | about to commit | `mix precommit` | 2.07s on a clean tree, MEASURED 2026-09-26 |
-| checking what a diff can break | `mix test.affected --since main` | the test files whose closure holds a changed file; `--dry-run --explain` prints them and why |
+| checking what a diff can break | `mix test.affected --since main` | the tests whose closure holds a changed file; `--dry-run --explain` says why |
 | about to push to `main` | `mix prepush` | steps in `mix.exs` ([`gates.md`](gates.md) says why). The whole tree took 1678s, MEASURED 2026-09-26 |
 | after changing `ops/ports.exs` or `Ops.TestClosure` | `mix test.lanes --full` | every suite; records passes and fails on a closure miss |
 | touching the sandbox or generation | `mix test --only machine_global:true` | ~250s, needs Docker |
 
-Do not run all tests while you iterate: run your own, and let the git hooks
-run the rest at the end of the work. (unenforced)
+Do not run all tests while you iterate: run your own; the git hooks run the
+rest at the end. (unenforced)
 
-Each `test.ceiling` row caps an app's count (`slow`, `sync`, `polls`...)
+Each `test.ceiling` row caps an app's count (`slow`, `sync`, `polls`)
 and only falls. (check: product_tests)
 
 ## Tiers
