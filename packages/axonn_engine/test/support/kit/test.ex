@@ -206,18 +206,17 @@ defmodule Axonn.Engine.Test do
   end
 
   @doc """
-  Decides the report's open gate with `decision` and drives the run on. An
-  atom is an action name for a gate that declares actions, and
-  `%{"answer" => name}` for one that does not.
+  Decides the report's open gate with `decision` and drives the run on: an
+  atom is an action name, and a map is its `"action"` with the inputs; the
+  map's keys the action does not declare are recorded as given.
   """
   @spec answer(Report.t(), atom() | map()) :: Report.t()
-  def answer(%Report{gate: %{id: gate_id, kind: kind}, run: run, scope: scope} = report, decision) do
-    if is_atom(decision) and actions?(run, kind) do
-      answer(report, decision, %{})
-    else
-      {:ok, _run} = Gates.decide(gate_id, decision(decision), scope: scope)
-      drive(run, scope)
-    end
+  def answer(%Report{gate: %{}} = report, decision) when is_atom(decision),
+    do: answer(report, decision, %{})
+
+  def answer(%Report{gate: %{}} = report, decision) when is_map(decision) do
+    {action, inputs} = Map.pop(decision, "action")
+    decide(report, action, inputs, record: inputs)
   end
 
   def answer(%Report{gate: nil, run: run}, _decision),
@@ -227,21 +226,20 @@ defmodule Axonn.Engine.Test do
   Answers the report's open gate by `action` with `inputs` and drives the run
   on; raises the `Axonn.Engine.Gate.InvalidAnswer` a refused answer returns.
   """
-  @spec answer(Report.t(), atom(), map()) :: Report.t()
-  def answer(%Report{gate: %{id: gate_id}, run: run, scope: scope}, action, inputs)
-      when is_atom(action) and is_map(inputs) do
-    case Gates.decide(gate_id, action, inputs, scope: scope) do
+  @spec answer(Report.t(), atom() | String.t(), map()) :: Report.t()
+  def answer(%Report{gate: %{}} = report, action, inputs) when is_map(inputs),
+    do: decide(report, action, inputs, [])
+
+  def answer(%Report{gate: nil, run: run}, _action, _inputs),
+    do: raise(ArgumentError, "run #{run.id} has no open gate to answer (#{run.state})")
+
+  defp decide(%Report{gate: %{id: gate_id}, run: run, scope: scope}, action, inputs, opts) do
+    case Gates.decide(gate_id, action, inputs, [scope: scope] ++ opts) do
       {:ok, _run} -> drive(run, scope)
       {:error, %Axonn.Engine.Gate.InvalidAnswer{} = invalid} -> raise invalid
       {:error, reason} -> raise ArgumentError, "gate #{gate_id} refused: #{inspect(reason)}"
     end
   end
-
-  def answer(%Report{gate: nil, run: run}, _action, _inputs),
-    do: raise(ArgumentError, "run #{run.id} has no open gate to answer (#{run.state})")
-
-  defp actions?(run, kind),
-    do: match?(%{actions: [_ | _]}, Axonn.Engine.Pipelines.gate_declaration(run, kind))
 
   @doc """
   Drives the report's run on after the test acted on it through the product
@@ -249,9 +247,6 @@ defmodule Axonn.Engine.Test do
   """
   @spec resume(Report.t()) :: Report.t()
   def resume(%Report{run: run, scope: scope}), do: drive(run, scope)
-
-  defp decision(decision) when is_map(decision), do: decision
-  defp decision(decision) when is_atom(decision), do: %{"answer" => Atom.to_string(decision)}
 
   defp home(pipeline, scope, opts) do
     if Info.conversation?(pipeline) do

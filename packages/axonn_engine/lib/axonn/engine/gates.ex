@@ -17,7 +17,7 @@ defmodule Axonn.Engine.Gates do
 
       gate :decided  ->  run :running  ->  slot occupied  ->  job enqueued
 
-  `decide/3` and `reject/3` run every write inside one
+  `decide/4` and `reject/3` run every write inside one
   `Axonn.Engine.Events.transact/2`; the job is an Oban row in the same database.
   A failure at any step rolls the gate back to `:open`, so the person can decide
   again. The job is enqueued last, so it never wakes against a parked run.
@@ -88,65 +88,43 @@ defmodule Axonn.Engine.Gates do
   end
 
   @doc """
-  Supplies a decision and resumes the run at the stage after the gate.
-
-  Refuses a gate that is not `:open` with `{:gate_not_open, id, state}` --
-  see `refuse/2` on why the state in that tuple is read after the refusal rather
-  than before it.
-  """
-  @spec decide(String.t(), map(), keyword()) :: {:ok, Run.t()} | {:error, term()}
-  def decide(gate_id, decision, opts \\ []) when is_binary(gate_id) and is_map(decision) do
-    with {:ok, gate} <- fetch(gate_id, opts) do
-      case by_action(gate, decision, opts) do
-        {:action, action, inputs} -> decide(gate_id, action, inputs, opts)
-        :plain -> decide_plain(gate, decision, opts)
-      end
-    end
-  end
-
-  defp decide_plain(gate, decision, opts) do
-    with {:ok, run} <- in_one_transaction(gate, opts, fn -> decided(gate, decision, opts) end) do
-      record_produced(gate.id, run, :decided, opts)
-      {:ok, run}
-    end
-  end
-
-  # A map carrying `"action"` answers a gate that declares actions by action,
-  # so an older caller or a queued job keeps answering it (`agents/FR-454`).
-  defp by_action(gate, %{"action" => action} = decision, opts) do
-    with {:ok, run} <- fetch_run(gate.run_id, opts),
-         %{actions: [_ | _]} <- Pipelines.gate_declaration(run, gate.kind) do
-      {:action, action, Map.delete(decision, "action")}
-    else
-      _no_actions -> :plain
-    end
-  end
-
-  defp by_action(_gate, _decision, _opts), do: :plain
-
-  @doc """
   Answers a gate by one of its declared actions (`agents/FR-454`). Each input
   and choice the action takes is cast, constrained and checked, a missing one
   takes its default, and the action's effect picks where the run goes. A
-  refusal is `{:error, %InvalidAnswer{}}` and leaves the gate open.
+  refusal is `{:error, %InvalidAnswer{}}` and leaves the gate open. A `nil`
+  action is the gate's first declared one.
 
   `:record` is a map of facts the caller attests rather than the person
   answers (the variant built, the environment it went to). It is recorded in
   the decision beside the cast answer, never cast, and the answer wins a key
   both carry.
+
+  `answered: true` is a declared `answer` deciding its own gate: the inputs
+  are recorded under the action as given, neither cast nor handed to the
+  answer again.
+
+  Refuses a gate that is not `:open` with `{:gate_not_open, id, state}` --
+  see `refuse/2` on why the state in that tuple is read after the refusal rather
+  than before it.
   """
-  @spec decide(String.t(), atom() | String.t(), map(), keyword()) ::
+  @spec decide(String.t(), atom() | String.t() | nil, map(), keyword()) ::
           {:ok, Run.t()} | {:error, InvalidAnswer.t() | term()}
   def decide(gate_id, action, inputs, opts) when is_binary(gate_id) and is_map(inputs) do
     with {:ok, gate} <- fetch(gate_id, opts),
          {:ok, run} <- fetch_run(gate.run_id, opts),
-         {:ok, declared, decision} <- Answer.cast(gate, run, action, inputs),
+         {:ok, declared, decision} <- answer(gate, run, action, inputs, opts),
          decision = recorded(decision, Keyword.get(opts, :record, %{})),
          {:ok, run} <-
            in_one_transaction(gate, opts, fn -> answered(gate, declared, decision, opts) end) do
-      record_produced(gate.id, run, action_name(action), opts)
+      record_produced(gate.id, run, declared.name, opts)
       {:ok, run}
     end
+  end
+
+  defp answer(gate, run, action, inputs, opts) do
+    if Keyword.get(opts, :answered, false),
+      do: Answer.as_given(gate, run, action, inputs),
+      else: Answer.cast(gate, run, action, inputs)
   end
 
   defp recorded(decision, record),
@@ -176,7 +154,7 @@ defmodule Axonn.Engine.Gates do
   # `:decide` or `{:decide, decision}` leaves the move to the action, an
   # `InvalidAnswer` rolls back, anything else is the hook's own outcome.
   defp answered(gate, action, decision, opts) do
-    case Pipelines.gate_answer(gate.kind) do
+    case declared_answer(gate, opts) do
       {module, function} ->
         case apply(module, function, [gate, decision, Keyword.get(opts, :scope)]) do
           :decide -> by(gate, action, decision, opts)
@@ -188,6 +166,10 @@ defmodule Axonn.Engine.Gates do
       nil ->
         by(gate, action, decision, opts)
     end
+  end
+
+  defp declared_answer(gate, opts) do
+    if Keyword.get(opts, :answered, false), do: nil, else: Pipelines.gate_answer(gate.kind)
   end
 
   defp by(gate, action, decision, opts) do
@@ -279,25 +261,6 @@ defmodule Axonn.Engine.Gates do
         tenant_id: run.tenant_id
       })
     )
-  end
-
-  defp action_name(action) when is_atom(action), do: action
-
-  defp action_name(action) when is_binary(action) do
-    String.to_existing_atom(action)
-  rescue
-    ArgumentError -> :decided
-  end
-
-  defp decided(gate, decision, opts) do
-    with {:ok, gate} <-
-           settle(gate, opts, fn ->
-             Engine.decide_gate(gate, decision, %{}, AshOpts.take(opts))
-           end),
-         {:ok, origin_stage} <- fetch_stage(gate.stage_id, opts),
-         {:ok, run} <- fetch_run(gate.run_id, opts) do
-      moved_on(gate, run, origin_stage, decision, opts)
-    end
   end
 
   defp moved_on(gate, run, origin_stage, decision, opts) do
