@@ -9,7 +9,7 @@ registry for the tiers, `mix.exs`'s aliases for the gates. Where these pages dis
 | [`testing-runs.md`](testing-runs.md) | choosing what reruns, two runs colliding, a hung test, recording a speed |
 | [`testing-tiers.md`](testing-tiers.md) | a test needs Docker, a browser, the agent CLI, the network or time; adding a tier |
 | [`testing-evidence.md`](testing-evidence.md) | pinning a test to a requirement, the fault-injection record in `tasks.md`, browser tests, a gate that blocks you |
-| [`testing-fixtures.md`](testing-fixtures.md) | `async:`, `Generators`, tenant isolation, cleanup, a failure that does not match the change |
+| [`testing-fixtures.md`](testing-fixtures.md) | `async:`, `Generators`, tenant isolation, cleanup, one spawn per subject, an unrelated failure |
 | [`testing-pipelines.md`](testing-pipelines.md) | a pipeline, role or flow (the engine kit and its three tiers), an action's examples, recorded runs |
 | [`testing-practices.md`](testing-practices.md) | writing or fixing a test: what replaces a sleep, a poll, global state or a browser |
 

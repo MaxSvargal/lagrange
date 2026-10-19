@@ -22,8 +22,12 @@ defmodule Axonn.Storage.RepositoryMergeTest do
   use ExUnit.Case, async: true
   import Axonn.Platform.TestSupport.Helpers, only: [git: 2]
 
-  alias Axonn.Storage.Filesystem
   alias Axonn.Storage.Repository
+  alias Axonn.Storage.TestGitTemplate
+
+  @moduletag template_files: %{"existing/kept.txt" => "written by a builder\n"}
+  setup_all {TestGitTemplate, :ensured}
+  setup {TestGitTemplate, :install}
 
   @files %{
     "mix.exs" => "defmodule App.MixProject do\nend\n",
@@ -103,10 +107,16 @@ defmodule Axonn.Storage.RepositoryMergeTest do
       {:ok, _} = Repository.build(root, @files, "Materialize", author())
       {:ok, _} = Repository.merge(root, author())
 
-      File.write!(Path.join(root, "lib/app/report.ex"), "defmodule App.Report do\n  # mine\nend\n")
+      File.write!(
+        Path.join(root, "lib/app/report.ex"),
+        "defmodule App.Report do\n  # mine\nend\n"
+      )
+
       {:ok, _} = Repository.commit(root, "Edit the report", author())
 
-      regenerated = Map.put(@files, "lib/app/report.ex", "defmodule App.Report do\n  # theirs\nend\n")
+      regenerated =
+        Map.put(@files, "lib/app/report.ex", "defmodule App.Report do\n  # theirs\nend\n")
+
       {:ok, _} = Repository.build(root, regenerated, "Materialize again", author())
 
       assert {:conflict, ["lib/app/report.ex"]} = Repository.merge(root, author())
@@ -126,7 +136,11 @@ defmodule Axonn.Storage.RepositoryMergeTest do
       {:ok, _} = Repository.build(root, @files, "Materialize", author())
       {:ok, _} = Repository.merge(root, author())
 
-      File.write!(Path.join(root, "lib/app/report.ex"), "defmodule App.Report do\n  # mine\nend\n")
+      File.write!(
+        Path.join(root, "lib/app/report.ex"),
+        "defmodule App.Report do\n  # mine\nend\n"
+      )
+
       {:ok, _} = Repository.commit(root, "Edit the report", author())
 
       {:ok, _} =
@@ -140,19 +154,7 @@ defmodule Axonn.Storage.RepositoryMergeTest do
 
   defp author, do: Repository.platform_author()
 
-  defp workspace do
-    root =
-      Path.join(
-        Filesystem.root(),
-        "repository-merge-test/w-#{System.unique_integer([:positive])}"
-      )
-
-    File.mkdir_p!(Path.join(root, "existing"))
-    File.write!(Path.join(root, "existing/kept.txt"), "written by a builder\n")
-    on_exit(fn -> File.rm_rf!(root) end)
-    {:ok, ^root} = Repository.ensure(root)
-    root
-  end
+  defp workspace, do: TestGitTemplate.workspace!("repository-merge-test")
 
   defp snapshot(root) do
     root

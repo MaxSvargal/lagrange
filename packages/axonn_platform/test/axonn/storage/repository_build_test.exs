@@ -20,10 +20,14 @@ defmodule Axonn.Storage.RepositoryBuildTest do
   import Axonn.Platform.TestSupport.Helpers, only: [git: 2]
   # guards: unstated -- building a materialization writes only inside .git, never the tree
 
-  alias Axonn.Storage.Filesystem
   alias Axonn.Storage.Repository
+  alias Axonn.Storage.TestGitTemplate
 
   @generated_ref "refs/axonn/generated"
+
+  @moduletag template_files: %{"existing/kept.txt" => "written by a builder\n"}
+  setup_all {TestGitTemplate, :ensured}
+  setup {TestGitTemplate, :install}
 
   @files %{
     "mix.exs" => "defmodule App.MixProject do\nend\n",
@@ -122,19 +126,7 @@ defmodule Axonn.Storage.RepositoryBuildTest do
 
   defp author, do: Repository.platform_author()
 
-  defp workspace do
-    root =
-      Path.join(
-        Filesystem.root(),
-        "repository-build-test/w-#{System.unique_integer([:positive])}"
-      )
-
-    File.mkdir_p!(Path.join(root, "existing"))
-    File.write!(Path.join(root, "existing/kept.txt"), "written by a builder\n")
-    on_exit(fn -> File.rm_rf!(root) end)
-    {:ok, ^root} = Repository.ensure(root)
-    root
-  end
+  defp workspace, do: TestGitTemplate.workspace!("repository-build-test")
 
   # Size and bytes, per path, for everything the builder can see. `.git` is
   # deliberately absent: see the moduledoc.

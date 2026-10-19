@@ -25,9 +25,12 @@ defmodule Axonn.Storage.RepositoryRefsTest do
   """
   use ExUnit.Case, async: true
 
-  alias Axonn.Storage.Filesystem
   alias Axonn.Storage.Repository
+  alias Axonn.Storage.TestGitTemplate
   alias Axonn.Storage.Workspace.Session
+
+  setup_all {TestGitTemplate, :ensured}
+  setup {TestGitTemplate, :install}
 
   @published_ref "refs/heads/axonn-published"
 
@@ -243,18 +246,7 @@ defmodule Axonn.Storage.RepositoryRefsTest do
 
   # Two sibling directories under one tenant root, which is what
   # `Filesystem.workspace_path/1` produces for two environment_ref values of one project.
-  defp workspace do
-    root =
-      Path.join(
-        Filesystem.root(),
-        "repository-refs-test/w-#{System.unique_integer([:positive])}"
-      )
-
-    File.mkdir_p!(root)
-    on_exit(fn -> File.rm_rf!(root) end)
-    {:ok, ^root} = Repository.ensure(root)
-    root
-  end
+  defp workspace, do: TestGitTemplate.workspace!("repository-refs-test")
 
   defp commit(root, path, contents) do
     absolute = Path.join(root, path)
