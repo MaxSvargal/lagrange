@@ -1,10 +1,5 @@
 # Fixtures, the sandbox and cleanup
 
-Read this when choosing `async:`, building rows for a test, testing tenant
-isolation, starting anything outside the transaction (a container, a
-long-lived process), or when a test fails in a way that does not match the
-change.
-
 ## `async:` and the sandbox
 
 Default to `async: true`. `Axonn.DataCase.setup_sandbox/1` starts the owner
@@ -82,6 +77,9 @@ outside the transaction needs a sweep at suite start as well as an
 
 ## Traps
 
+* Spawn once per subject (`testing/FR-052`): a git repository through
+  `Axonn.TestSupport.GitTemplate`, a mix task under `Mix.Shell.Process`, the
+  agent CLI as `Axonn.TestSupport.ScriptedCli`. (unenforced)
 * `Code.eval_file` on a `mix.lock` gives atom keys and a deprecation warning
   per entry. Scan it with `~r/\{:hex,\s*:([a-z_0-9]+),\s*"([^"]+)"/`.
 * `test/support/` is compiled only under `MIX_ENV=test`; `lib/` cannot
