@@ -30,27 +30,12 @@ at the same instant is. The `:real_schemas` criterion is stated in full in
 Identity attributes in tests need globally unique values, not
 `"test@example.com"`.
 
-**A heavy module shares by declaration, not by `async: false`**
-(`testing/FR-027`). `@moduletag shares: [:docker_host]` claims one unit of a
-resource before the module's first test and holds it to the last;
-`name: n` claims `n`, `name: :exclusive` the whole resource. `Axonn.DataCase`
-claims in `setup_all`; a module on `ExUnit.Case` adds
-`use Axonn.TestKit.Shares`. The resources and their capacities are
-`apps/axonn/test/shares.exs`; `AXONN_TEST_SHARES=docker_host:2` overrides one
-run. Set config with `with_config/2`, never `Application.put_env/3`: in an
-async module it reaches only the test and the processes it started.
-
-* `docker_host`: containers on the Docker daemon.
-* `app_build`: a generated app or a release compiled and booted on the host.
-* `pg_cluster`: databases and roles created in the run's cluster.
-* `shared_sandbox`, `app_env`: serial only. They name why a module stays
-  `async: false`: it needs processes the application started to reach its
-  connection, or node state no override reaches.
-
-A `:machine_global` module that stays `async: false` carries
-`# Sync: name[, name] -- cause` with declared names (`testing/FR-028`); the
-product-tests check refuses any other reason, and `machine_global_sync` in
-`test.ceiling` only falls.
+**A heavy module shares by declaration, not `async: false`**
+(`testing/FR-027`). `@moduletag shares: [:docker_host]` holds a resource
+for the module (`name: n`, `name: :exclusive`); an `ExUnit.Case` module
+adds `use Axonn.TestKit.Shares`. Resources: `apps/axonn/test/shares.exs`.
+Set config with `with_config/2`, never `Application.put_env/3`. A `:machine_global` module left `async: false`
+carries `# Sync: name -- cause` (`testing/FR-028`). (check: product_tests)
 
 ## Build fixtures through `Generators`
 
@@ -111,18 +96,9 @@ outside the transaction needs a sweep at suite start as well as an
   worker does). (unenforced)
 * A production tag, image name or route used as an arbitrary test string
   makes `git grep` report a pin that nothing pins.
-* An `apps/axonn_web` failure that names a different module every run moves
-  with host load. Its two shapes were a `whenTrue` timeout reading `probe
-  mutations: 0` and a submit refused for `:no_conversation`; raising
-  `await_page/4`'s patience does not help.
-
-  ⚠️ Load is why those failures move, never why they happen. The mechanism
-  was a process outliving its test mid-query when the sandbox owner exits
-  (`owner #PID<...> exited`): `Studio.Workspace.Watcher`. Fixed by
-  `Axonn.DataCase.drain_long_lived_readers/0` and
-  `Axonn.Engine.Checks.owner_of/3`. Run the module alone before believing
-  it; a repeatable red module is evidence of a real defect, not of load.
-  (unenforced)
+* An `apps/axonn_web` failure naming a new module each run moves with load;
+  its cause is a process outliving its test mid-query (`owner #PID<...>
+  exited`). A module red when run alone is a real defect. (unenforced)
 * A long-lived process that reads the database is a teardown obligation: add
   it to `Axonn.DataCase.drain_long_lived_readers/0`, which must stay public
   because `AxonnWeb.BrowserCase` runs its own `start_owner!/2` and never
