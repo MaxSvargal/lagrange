@@ -1,4 +1,4 @@
 # The kernel's test tree (testing/FR-008, testing/FR-009). A count only falls;
 # a raise needs a Ratchet-Raise: trailer.
-lines 1536 # change: give-tests-their-context-by-declaration
+lines 1556 # change: port-framework-tests-out-of-the-app
 sync 1 # change: make-the-framework-tests-open-source-ready

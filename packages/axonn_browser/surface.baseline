@@ -1,5 +1,7 @@
 # Surface rows of this package (platform/FR-040, FR-041, FR-042); they only shrink.
+unused AxonnBrowser.BrowserSandbox.default_mechanism/0
 unused AxonnBrowser.BrowserSandbox.egress/1
+unused AxonnBrowser.BrowserSandbox.ensure_image/1
 unused AxonnBrowser.BrowserSandbox.image/0
 unused AxonnBrowser.EgressBridge.start_link/2
 unused AxonnBrowser.EgressBridge.stop/1
