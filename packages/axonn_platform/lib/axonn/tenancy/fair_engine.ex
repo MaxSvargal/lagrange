@@ -118,10 +118,35 @@ defmodule Axonn.Tenancy.FairEngine do
   defdelegate refresh(conf, meta), to: Basic
   @impl Oban.Engine
   defdelegate shutdown(conf, meta), to: Basic
-  @impl Oban.Engine
-  defdelegate insert_job(conf, changeset, opts), to: Basic
-  @impl Oban.Engine
-  defdelegate insert_all_jobs(conf, changesets, opts), to: Basic
+
+  if Mix.env() == :test do
+    @impl Oban.Engine
+    def insert_job(conf, changeset, opts), do: Basic.insert_job(conf, carry_owner(changeset), opts)
+
+    @impl Oban.Engine
+    def insert_all_jobs(conf, changesets, opts),
+      do: Basic.insert_all_jobs(conf, Enum.map(changesets, &carry_owner/1), opts)
+
+    defp carry_owner(%Ecto.Changeset{} = changeset) do
+      case Axonn.Owner.lookup() do
+        nil ->
+          changeset
+
+        owner ->
+          meta = Ecto.Changeset.get_field(changeset, :meta) || %{}
+          text = owner |> :erlang.pid_to_list() |> List.to_string()
+          Ecto.Changeset.put_change(changeset, :meta, Map.put(meta, "axonn_owner", text))
+      end
+    end
+
+    defp carry_owner(changeset), do: changeset
+  else
+    @impl Oban.Engine
+    defdelegate insert_job(conf, changeset, opts), to: Basic
+    @impl Oban.Engine
+    defdelegate insert_all_jobs(conf, changesets, opts), to: Basic
+  end
+
   @impl Oban.Engine
   defdelegate stage_jobs(conf, queryable, opts), to: Basic
   @impl Oban.Engine

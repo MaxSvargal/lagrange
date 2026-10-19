@@ -1,14 +1,14 @@
 defmodule Axonn.Resource.Binding do
   @moduledoc """
   Per-process port lookup (`platform/FR-022`): a value bound in the calling
-  process, else in the nearest process along its `$callers`.
+  process, else in the nearest process along its `Axonn.Owner.chain/0`.
   """
 
-  @doc "The value under `key` in the calling process's dictionary, else the nearest of its `$callers`'."
+  @doc "The value under `key` in the calling process's dictionary, else the nearest along its owner chain."
   @spec lookup(term()) :: term()
   def lookup(key) do
     case Process.get(key) do
-      nil -> Enum.find_value(Process.get(:"$callers", []), &read(&1, key))
+      nil -> Axonn.Owner.chain() |> tl() |> Enum.find_value(&read(&1, key))
       value -> value
     end
   end

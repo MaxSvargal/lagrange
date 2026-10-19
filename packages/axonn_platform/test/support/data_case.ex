@@ -46,6 +46,8 @@ defmodule Axonn.Platform.DataCase do
         Ecto.Adapters.SQL.Sandbox.stop_owner(pid)
       end)
     end
+
+    Axonn.TestKit.Owner.start(tags)
   end
 
   defp refuse_async!(tags) do

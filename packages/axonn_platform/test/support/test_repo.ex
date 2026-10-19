@@ -7,4 +7,10 @@ defmodule Axonn.Platform.TestRepo do
 
   @impl AshPostgres.Repo
   def min_pg_version, do: %Version{major: 17, minor: 0, patch: 0}
+
+  @impl Ecto.Repo
+  def default_options(_operation) do
+    Axonn.Owner.lookup()
+    []
+  end
 end
