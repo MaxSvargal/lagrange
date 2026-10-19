@@ -38,7 +38,7 @@ defmodule Ops.TestOutcomes do
         dir = Path.join(root, app),
         File.dir?(dir),
         test <- Ops.PackageTests.tests(dir),
-        Enum.any?(test.keys || [], &held?(&1, modules)),
+        held?(key_of(test, Path.join(dir, test.file)), modules),
         uniq: true,
         do: Path.join(app, test.file)
   end
@@ -52,7 +52,15 @@ defmodule Ops.TestOutcomes do
   def classify(root, files, opts \\ []) do
     graph = Ops.TestClosure.build(root, ports: %{})
     modules = package_modules(graph)
-    adapters = adapters(root, opts)
+
+    index = %{
+      graph: graph,
+      modules: modules,
+      adapters: adapters(root, graph, opts),
+      repos: repos(root, graph),
+      counterparts: counterparts(graph)
+    }
+
     keys = package_keys(root)
     keyed = keyed_tests(root, files)
 
@@ -62,7 +70,7 @@ defmodule Ops.TestOutcomes do
         test <- tests(source),
         key = Map.get(keyed, test.line),
         key != nil and held?(key, modules),
-        do: row(file, test, key, graph, modules, adapters, keys)
+        do: row(file, test, key, index, keys)
   end
 
   defp held?(key, modules) when is_binary(key),
@@ -70,8 +78,8 @@ defmodule Ops.TestOutcomes do
 
   defp held?(_key, _modules), do: false
 
-  defp row(file, test, key, graph, modules, adapters, keys) do
-    found = test.refs |> Enum.map(&kind(&1, graph, modules, adapters)) |> Enum.reject(&is_nil/1)
+  defp row(file, test, key, %{modules: modules} = index, keys) do
+    found = test.refs |> Enum.map(&kind(&1, index)) |> Enum.reject(&is_nil/1)
     slug = slug(key, test.name)
 
     base = %{
@@ -121,7 +129,8 @@ defmodule Ops.TestOutcomes do
         }
 
       package != [] ->
-        pkg = package |> Enum.map(&elem(&1, 0)) |> Kernel.++(package_support) |> most()
+        owners = Enum.map(package, &elem(&1, 0))
+        pkg = owners |> Kernel.++(Enum.filter(package_support, &(&1 in owners))) |> most()
         named = for {^pkg, m} <- package, do: m
         current = module_part(key)
 
@@ -155,20 +164,31 @@ defmodule Ops.TestOutcomes do
     list |> Enum.frequencies() |> Enum.sort_by(fn {m, n} -> {-n, m} end) |> hd() |> elem(0)
   end
 
-  defp kind(parts, graph, modules, adapters) do
-    with module when module != nil <- resolve(parts, graph.defs) do
+  defp kind(parts, index) do
+    with module when module != nil <- resolve(parts, index.graph.defs) do
       name = Enum.map_join(module, ".", &Atom.to_string/1)
-      path = graph.defs |> Map.fetch!(module) |> hd()
+      path = index.graph.defs |> Map.fetch!(module) |> hd()
 
       cond do
-        Map.has_key?(adapters, name) -> {:adapter, adapters[name]}
-        Map.has_key?(modules, name) -> {:package, modules[name], name}
-        true -> by_path(Path.split(path), name)
+        Map.has_key?(index.adapters, name) ->
+          {:adapter, index.adapters[name]}
+
+        Map.has_key?(index.modules, name) ->
+          {:package, index.modules[name], name}
+
+        MapSet.member?(index.repos, name) ->
+          nil
+
+        Map.has_key?(index.counterparts, name) ->
+          {:package_support, index.counterparts[name], name}
+
+        true ->
+          by_path(Path.split(path), name)
       end
     end
   end
 
-  defp by_path(["packages", pkg, "test" | _], name),
+  defp by_path(["packages", pkg, dir | _], name) when dir in ["test", "dev"],
     do: {:package_support, "packages/" <> pkg, name}
 
   defp by_path(["apps", _app, "lib" | _], name), do: {:product, name}
@@ -179,7 +199,7 @@ defmodule Ops.TestOutcomes do
   defp by_path(_path, _name), do: nil
 
   defp resolve(parts, defs) do
-    lengths = length(parts)..1//-1
+    lengths = length(parts)..min(2, length(parts))//-1
 
     Enum.find_value(lengths, fn n ->
       if Map.has_key?(defs, Enum.take(parts, n)), do: Enum.take(parts, n)
@@ -216,27 +236,80 @@ defmodule Ops.TestOutcomes do
     end
   end
 
-  defp adapters(root, opts) do
+  # An app module that implements a port `ops/ports.exs` lists: its storage is
+  # what a conformance case grades.
+  defp adapters(root, graph, opts) do
     case Keyword.fetch(opts, :ports) do
       {:ok, ports} ->
         Map.new(ports, fn {port, impl} -> {inspect(impl), inspect(port)} end)
 
       :error ->
         ports_file = Path.join(root, "ops/ports.exs")
-        config_file = Path.join(root, "config/config.exs")
 
-        if File.regular?(ports_file) and File.regular?(config_file) do
+        if File.regular?(ports_file) do
           {ports, _} = Code.eval_file(ports_file)
-          config = Config.Reader.read!(config_file, env: :test, target: :host)
+          names = MapSet.new(ports, fn {port, _app, _path} -> inspect(port) end)
 
-          for {port, app, path} <- ports,
-              impl = get_in(config, [app | path]),
-              is_atom(impl) and impl != nil,
+          for {parts, [path | _]} <- graph.defs,
+              ["apps", _app, "lib" | _] <- [Path.split(path)],
+              port <- behaviours(Path.join(root, path), parts),
+              MapSet.member?(names, port),
               into: %{},
-              do: {inspect(impl), inspect(port)}
+              do: {Enum.map_join(parts, ".", &Atom.to_string/1), port}
         else
           %{}
         end
+    end
+  end
+
+  defp behaviours(file, parts) do
+    name = Enum.map_join(parts, ".", &Atom.to_string/1)
+    source = File.read!(file)
+
+    if source =~ ~r/defmodule\s+#{Regex.escape(name)}\s+do/ do
+      ~r/@behaviour\s+([A-Z][\w.]*)/ |> Regex.scan(source) |> Enum.map(&List.last/1)
+    else
+      []
+    end
+  end
+
+  # The app's repos: a test reads rows through one only because the app wires
+  # the database, and the move swaps it for the package's.
+  defp repos(root, graph) do
+    for {parts, [path | _]} <- graph.defs,
+        ["apps", _app, "lib" | _] <- [Path.split(path)],
+        File.read!(Path.join(root, path)) =~ ~r/use\s+(AshPostgres|Ecto)\.Repo\b/,
+        into: MapSet.new(),
+        do: Enum.map_join(parts, ".", &Atom.to_string/1)
+  end
+
+  # App test support whose name, after its `TestSupport` or `Test` segment,
+  # a package's test support also defines.
+  defp counterparts(graph) do
+    named =
+      for {parts, paths} <- graph.defs,
+          path <- paths,
+          ["packages", pkg, dir | _] <- [Path.split(path)],
+          dir in ["test", "dev"],
+          tail = support_tail(parts),
+          tail != nil,
+          into: %{},
+          do: {tail, "packages/" <> pkg}
+
+    for {parts, [path | _]} <- graph.defs,
+        ["apps", _app, dir | _] <- [Path.split(path)],
+        dir in ["test", "dev"],
+        tail = support_tail(parts),
+        pkg = Map.get(named, tail),
+        pkg != nil,
+        into: %{},
+        do: {Enum.map_join(parts, ".", &Atom.to_string/1), pkg}
+  end
+
+  defp support_tail(parts) do
+    case Enum.split_while(parts, &(&1 not in [:TestSupport, :Test])) do
+      {_head, [_marker | [_ | _] = tail]} -> tail
+      _ -> nil
     end
   end
 
@@ -274,7 +347,7 @@ defmodule Ops.TestOutcomes do
   defp keyed_tests(root, files) do
     for app <- files |> Enum.map(&hd(split_app(&1))) |> Enum.uniq(),
         test <- Ops.PackageTests.tests(Path.join(root, app)),
-        key = Enum.find(test.keys || [], &is_binary/1),
+        key = key_of(test, Path.join([root, app, test.file])),
         reduce: %{} do
       acc ->
         Map.update(
@@ -284,6 +357,28 @@ defmodule Ops.TestOutcomes do
           &Map.put(&1, test.line, key)
         )
     end
+  end
+
+  # An interpolated key is read as its source text, `#{...}` included.
+  defp key_of(%{keys: keys, line: line}, path) do
+    case Enum.find(keys || [], &is_binary/1) do
+      nil when is_list(keys) and keys != [] -> interpolated(path, line)
+      key -> key
+    end
+  end
+
+  defp interpolated(path, line) do
+    path
+    |> File.read!()
+    |> String.split("\n")
+    |> Enum.slice(max(line - 6, 0), 6)
+    |> Enum.reverse()
+    |> Enum.find_value(fn text ->
+      case Regex.run(~r/(?:subject|scenario):\s*"([^"]+)"/, text) do
+        [_, key] -> key
+        nil -> nil
+      end
+    end)
   end
 
   defp split_app(file) do
