@@ -157,7 +157,7 @@ defmodule Ops.ProductTests do
     %{
       "hand_written" => Enum.count(forms, &(&1.form == :hand_written)),
       "unkeyed" => length(Ops.PackageTests.unkeyed(Ops.PackageTests.tests(dir))),
-      "slow" => Enum.count(sources, &Regex.match?(@slow_tag, read(dir, &1))),
+      "slow" => length(slow_files(dir, sources)),
       "sync" => Ops.PackageTests.sync_count(dir)
     }
   end
@@ -187,6 +187,11 @@ defmodule Ops.ProductTests do
     end
   end
 
+  defp slow_files(dir, sources) do
+    tagged = Enum.filter(sources, &Regex.match?(@slow_tag, read(dir, &1)))
+    Enum.uniq(tagged ++ MapSet.to_list(slow_baseline(dir)))
+  end
+
   defp named(dir, key, changed) do
     files =
       case key do
@@ -194,7 +199,7 @@ defmodule Ops.ProductTests do
           for %{form: :hand_written, file: f} <- forms(dir), do: f
 
         "slow" ->
-          Enum.filter(test_files(dir), &Regex.match?(@slow_tag, read(dir, &1)))
+          slow_files(dir, test_files(dir))
 
         "sync" ->
           Enum.filter(
