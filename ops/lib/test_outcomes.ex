@@ -130,9 +130,14 @@ defmodule Ops.TestOutcomes do
 
       package != [] ->
         owners = Enum.map(package, &elem(&1, 0))
-        pkg = owners |> Kernel.++(Enum.filter(package_support, &(&1 in owners))) |> most()
-        named = for {^pkg, m} <- package, do: m
         current = module_part(key)
+
+        pkg =
+          owners
+          |> Kernel.++(Enum.filter(package_support, &(&1 in owners)))
+          |> most(Map.get(modules, current))
+
+        named = for {^pkg, m} <- package, do: m
 
         proposed =
           if Map.get(modules, current) == pkg, do: key, else: "#{most(named)}/#{slug}"
@@ -160,8 +165,12 @@ defmodule Ops.TestOutcomes do
     end
   end
 
-  defp most(list) do
-    list |> Enum.frequencies() |> Enum.sort_by(fn {m, n} -> {-n, m} end) |> hd() |> elem(0)
+  defp most(list, preferred \\ nil) do
+    list
+    |> Enum.frequencies()
+    |> Enum.sort_by(fn {m, n} -> {-n, m != preferred, m} end)
+    |> hd()
+    |> elem(0)
   end
 
   defp kind(parts, index) do
