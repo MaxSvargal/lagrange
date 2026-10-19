@@ -17,7 +17,7 @@ ops/baselines/hand_made_test_lines.tsv	1
 ops/baselines/context_exports.tsv	17
 ops/baselines/role_options.ceiling	1
 ops/baselines/framework_vocabulary.tsv	7
-ops/baselines/ratchet_raises.tsv	83
+ops/baselines/ratchet_raises.tsv	84
 ops/baselines/boundary_opt_outs.tsv	1
 packages/axonn_engine/options.ceiling	3
 packages/axonn_engine/surface.baseline	10
@@ -39,6 +39,6 @@ packages/axonn_site/surface.baseline	1
 packages/axonn_fonts/options.ceiling	1
 packages/axonn_fonts/surface.baseline	1
 packages/axonn_browser/options.ceiling	1
-packages/axonn_browser/surface.baseline	2
+packages/axonn_browser/surface.baseline	3
 packages/axonn_canvas/options.ceiling	1
 packages/axonn_canvas/surface.baseline	1
