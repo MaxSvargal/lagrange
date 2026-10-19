@@ -25,8 +25,8 @@ registry for the tiers, `mix.exs`'s aliases for the gates. Where those and these
 | after changing `ops/ports.exs` or `Ops.TestClosure` | `mix test.lanes --full` | every suite; records passes and fails on a closure miss |
 | touching the sandbox or generation | `mix test --only machine_global:true` | ~250s, needs Docker |
 
-Do not run all tests while you iterate: run your own, and let the git hooks
-run the rest at the end of the work. (unenforced)
+Do not run all tests while you iterate: run your own; the git hooks
+run the rest at the end. (unenforced)
 
 ## Tiers
 
@@ -50,10 +50,14 @@ default, turned on by one switch, declared once in the registry
 | `:soak` | nothing — time | `AXONN_SOAK=1` | 1 | `prepush` web lane, `ci.yml` web job |
 | `:network` | hosts outside the run; no network guard | `AXONN_TEST_NETWORK=1` | 2 | by hand |
 | `:model` | a model provider; no network guard | `AXONN_TEST_MODEL=1` | 0 | by hand |
+| `:quarantine` | nothing; the test flips | `--only quarantine` | 0 | `prepush` report-only step `test.quarantine` |
 
 Modules counts the modules, `describe`s and tests carrying the tag, through
-one level of `use` and smoke journeys.
-`mix openspec.check` checks it and the rest against the registry.
+one level of `use` and smoke journeys; `mix openspec.check` checks it.
+
+A flipping test takes `@tag quarantine: {"owner", ~D[2026-10-20]}`; `precommit`
+refuses a tag over 14 days old, over the `quarantine` row of `test.ceiling`,
+or on a test the push changed.
 
 **A tier that runs nowhere is a deleted test with a comment attached.**
 Its "Runs in" must name the job that runs it. (check: tier table)
@@ -78,26 +82,22 @@ hand (`verification/FR-029` to `FR-037`).
   `translated`.
 - **Deleting a hand-written test.** Only through the overlap registry: tag
   the test with the derived key it repeats, and the examples formatter
-  reports the key held twice; then delete it. A behaviour no derived check
-  holds keeps its test.
+  reports the key held twice; then delete it.
 - **Journeys.** `use AxonnWeb.Journey` in `test/axonn_web/journeys/` writes
   a person's path as `given`, `actor`, `visit`, `fill`, `press`, `answer`
-  and `expect`, keyed `journey:<module>/<name>`; a failure names the step,
-  counted from 1. `AxonnWeb.Journey.lint/1` refuses a `press` no reachable
-  gate declares. `smoke: true` tags `:playwright`; the count may not rise
-  above `apps/axonn_web/smoke.ceiling`.
+  and `expect`, keyed `journey:<module>/<name>`; a failure names the step.
+  `lint/1` refuses a `press` no reachable gate declares. `smoke: true` tags
+  `:playwright`, under `apps/axonn_web/smoke.ceiling`.
 - **Composed flows.** A companion `for:` a flow module takes `steps`
-  examples: `start`, `tick`, `signal` and `answer`, each optionally aimed at
-  a child step's run, then `outcome` and `expect roles:`. `steps` and `on`
-  are exclusive.
+  examples (`start`, `tick`, `signal`, `answer`, then `outcome` and
+  `expect roles:`); `steps` and `on` are exclusive.
 - **Visual targets.** `AxonnWeb.Surface.Targets` lists every gate
   presentation in its default, refused and preview states; `lint/1` judges
-  them by `mix design.lint`'s token rules, and `/dev/surfaces` (dev and test
-  only) draws them all for the `:playwright` screenshot.
-- **Ports.** `Axonn.Ports.Conformance` registers each port's fake suite,
-  run on every push, and its real adapter's suite with a tier, or why it
-  has none. `apps/axonn/test/axonn/verification/ports_conformance_test.exs`
-  fails on a port the engine binds that has no entry.
+  them by `mix design.lint`'s token rules; `/dev/surfaces` draws them.
+- **Ports.** `Axonn.Ports.Conformance` registers each port's fake suite and
+  its real adapter's suite with a tier, or why it has none;
+  `apps/axonn/test/axonn/verification/ports_conformance_test.exs` fails on a
+  bound port with no entry.
 
 The pilot's counts and what it kept:
 [`measurements.md`](measurements.md#surfaces-before-derived-suites-surfaces-and-journeys).

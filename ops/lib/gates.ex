@@ -132,7 +132,7 @@ defmodule Ops.Gates do
              "the test files with no recorded pass, in lanes (`testing/FR-003`)"},
             {"test.contracts", "every open change's contract graders"},
             {"test.tiers", "the tiers no default run includes"},
-            {"test.quarantine", "the quarantined tests, report-only; never fails (`testing/FR-050`)"}
+            {"test.quarantine", "the quarantined tests (report)"}
           ] do
         step(name, checks,
           run: task(name),
@@ -259,11 +259,10 @@ defmodule Ops.Gates do
       ),
       step(
         "quarantine",
-        "a quarantine tag has an owner, a date under 14 days and a place under the ceiling (`testing/FR-050`)",
+        "quarantine tags are owned, dated, capped (`testing/FR-050`)",
         run: fn _argv -> quarantine() end,
         fix:
-          {:edit,
-           "each test above: fix it and remove the tag; a tag with no owner or date, or over 14 days old, fails"}
+          {:edit, "fix the test above, drop its tag"}
       ),
       step(
         "gate_answers",

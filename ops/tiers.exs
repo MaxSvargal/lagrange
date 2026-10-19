@@ -101,9 +101,9 @@ defmodule Ops.Tiers do
       ],
       [
         tag: :quarantine,
-        needs: "nothing; the test is known to flip",
-        turned_on: "`--only quarantine`, by `mix test.quarantine`",
-        runs_in: "`prepush` report-only step `test.quarantine`, which never fails a push",
+        needs: "nothing; the test flips",
+        turned_on: "`--only quarantine`",
+        runs_in: "`prepush` report-only step `test.quarantine`",
         blocking: false,
         lane: {:report, :quarantined}
       ]

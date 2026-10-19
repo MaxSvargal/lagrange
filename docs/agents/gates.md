@@ -8,15 +8,15 @@ The steps are the aliases in `mix.exs`; this page is why they sit where they do.
 |---|---|---|
 | T0 | every iteration | `mix precommit`, `mix openspec.ash.sync --check` |
 | T1 | every iteration | tests scoped to touched domains, properties at low `max_runs` |
-| — | on demand | `mix mutate`, fault injection on the logic the iteration authored; never in a gate (`testing.md`) |
-| T2 | per change | tenancy + policy matrices, `mix ash.codegen --check`, contract snapshots, browser journeys for the user-visible flows the change touches |
+| — | on demand | `mix mutate`, fault injection on the logic authored; never in a gate (`testing.md`) |
+| T2 | per change | tenancy + policy matrices, `mix ash.codegen --check`, contract snapshots, browser journeys for the flows the change touches |
 | T3 | per change | `mix openspec.ash.verify --strict`; LLM evaluator on prose residue only |
 | T4 | pre-merge | trial merge with main, re-run T2 |
 | — | nightly | full properties, fuzzing, chaos, soak |
 | — | weekly | fault-injection audit, escape rate, judge calibration |
 
-Compiler warnings are failures. An unexpected migration is a specification
-violation, not a routine regeneration.
+Compiler warnings are failures. An unexpected migration is a spec
+violation.
 
 ## Which gate runs what
 
@@ -45,7 +45,7 @@ declares no fix, and `mix gates.check --write` regenerates it.
 | `source_rules` | the rules about source text (`testing/FR-026`) | diff | `compile` | edit each file:line above, or permit it in its rule |
 | `package_tests` | a framework package's tests stay standalone, keyed, unhurried and under its test.ceiling (`testing/FR-006` to `FR-010`) | diff |  | edit each file:line above; raise test.ceiling only with a `Ratchet-Raise:` trailer |
 | `product_tests` | framework form, keyed, no sleep, sync reason, under test.ceiling (`testing/FR-011`..`FR-015`) | diff |  | edit each file:line above; raise test.ceiling only with a `Ratchet-Raise:` trailer |
-| `quarantine` | a quarantine tag has an owner, a date under 14 days and a place under the ceiling (`testing/FR-050`) | whole |  | edit each test above: fix it and remove the tag; a tag with no owner or date, or over 14 days old, fails |
+| `quarantine` | quarantine tags are owned, dated, capped (`testing/FR-050`) | whole |  | edit fix the test above, drop its tag |
 | `gate_answers` | test gate answers are declared, via the kit (`testing/FR-034`) | diff |  | edit each file:line above: a declared action, `refuses: true` or answer/3 |
 | `lint.examples` | a changed action has a companion or an untested reason (`verification/FR-009`) | diff | `compile` | edit the action above: add its `*_examples_test.exs` companion or an `untested` reason |
 | `lint.tautology` | no ensures or expect runs the action it checks (`verification/FR-006`) | diff | `compile` | edit each file:line above: compute the expected value without the action |
@@ -80,7 +80,7 @@ declares no fix, and `mix gates.check --write` regenerates it.
 | `source_rules` | the rules about source text (`testing/FR-026`) | whole | `compile` | edit each file:line above, or permit it in its rule |
 | `package_tests` | a framework package's tests stay standalone, keyed, unhurried and under its test.ceiling (`testing/FR-006` to `FR-010`) | whole |  | edit each file:line above; raise test.ceiling only with a `Ratchet-Raise:` trailer |
 | `product_tests` | framework form, keyed, no sleep, sync reason, under test.ceiling (`testing/FR-011`..`FR-015`) | whole |  | edit each file:line above; raise test.ceiling only with a `Ratchet-Raise:` trailer |
-| `quarantine` | a quarantine tag has an owner, a date under 14 days and a place under the ceiling (`testing/FR-050`) | whole |  | edit each test above: fix it and remove the tag; a tag with no owner or date, or over 14 days old, fails |
+| `quarantine` | quarantine tags are owned, dated, capped (`testing/FR-050`) | whole |  | edit fix the test above, drop its tag |
 | `gate_answers` | test gate answers are declared, via the kit (`testing/FR-034`) | whole |  | edit each file:line above: a declared action, `refuses: true` or answer/3 |
 | `lint.examples` | a changed action has a companion or an untested reason (`verification/FR-009`) | whole | `compile` | edit the action above: add its `*_examples_test.exs` companion or an `untested` reason |
 | `lint.tautology` | no ensures or expect runs the action it checks (`verification/FR-006`) | whole | `compile` | edit each file:line above: compute the expected value without the action |
@@ -103,7 +103,7 @@ declares no fix, and `mix gates.check --write` regenerates it.
 | `test.affected` | the test files with no recorded pass, in lanes (`testing/FR-003`) | whole | all above | edit the failing test in the lane log above |
 | `test.contracts` | every open change's contract graders | whole | all above | edit the failing test in the lane log above |
 | `test.tiers` | the tiers no default run includes | whole | all above | edit the failing test in the lane log above |
-| `test.quarantine` | the quarantined tests, report-only; never fails (`testing/FR-050`) | whole | all above | edit the failing test in the lane log above |
+| `test.quarantine` | the quarantined tests (report) | whole | all above | edit the failing test in the lane log above |
 
 `mix openspec.check`:
 
@@ -133,34 +133,32 @@ declares no fix, and `mix gates.check --write` regenerates it.
 ### Commit
 
 - **`precommit` checks the product, on every commit.** Each step is cheap on
-  a warm `_build` and guards a defect in the diff being written.
+  a warm `_build` and guards a defect in the diff.
 - **One run reports every failure, each with its fix.** A failed step does
-  not stop the run; a step whose prerequisite failed is reported as skipped
-  naming it; the run ends with the table of steps, results, seconds and
-  fixes, then exits non-zero (`verification/FR-044`). A step's message names
+  not stop the run; a step whose prerequisite failed is skipped, naming it;
+  the run ends with the table of steps, results, seconds and fixes, then
+  exits non-zero (`verification/FR-044`). A step's message names
   the file and line to edit (`verification/FR-045`).
 - **`mix fix` runs the mechanical fixes.** It runs `precommit`'s steps, then
-  the `run` fix of each failed step, and prints the fixes that need a
-  person. Raising a ceiling is never a mechanical fix. `--dry-run` prints
-  the commands. (check: apps/axonn/test/mix_tasks/gates_test.exs)
-- **The steps marked `diff` are scoped to the diff** (`Axonn.DiffScope`, fed
+  each failed step's `run` fix, and prints the fixes that need a person. Raising a ceiling is never a
+  mechanical fix. `--dry-run` prints the commands. (check: apps/axonn/test/mix_tasks/gates_test.exs)
+- **Steps marked `diff` are scoped to the diff** (`Axonn.DiffScope`, fed
   by `Axonn.ChangedFiles`); when the diff cannot be read, a step runs whole.
-  `prepush` runs every step over the whole tree.
-- **Only a Claude Code session's commit runs `precommit`**, through the
-  `elixir` plugin's hook; `.githooks/` has only `commit-msg` and `pre-push`.
-- **`test` is not in `precommit`:** with the suite in it each commit waited
-  about three minutes.
+  `prepush` runs every step whole.
+- **Only a Claude Code session's commit runs `precommit`**, via the `elixir`
+  plugin's hook; `.githooks/` has `commit-msg` and `pre-push`.
+- **`test` is not in `precommit`:** the suite made each commit wait minutes.
 - **Every step is a check, never a mutation.** `mix format` and `mix
-  deps.unlock --unused` rewrite the tree and exit 0, so as gate steps they
-  cannot fail. (check: apps/axonn/test/mix_tasks/openspec_check_wiring_test.exs)
-- **No step runs twice on one path** (commit, non-trunk push, trunk push,
-  loop). `openspec_check_wiring_test.exs` fails on a repeat.
+  deps.unlock --unused` rewrite the tree and exit 0, so as steps they cannot
+  fail. (check: apps/axonn/test/mix_tasks/openspec_check_wiring_test.exs)
+- **No step runs twice on one path** (commit, push, trunk push, loop);
+  `openspec_check_wiring_test.exs` fails on a repeat.
 
 ### Ratchets
 
-- **Ratchets only fall without a written reason** (`verification/FR-041` to
-  `FR-043`). `mix design.lint --write` lowers `studio-surface.ceiling` rows
-  and deletes needless ones; a studio file under the header caps needs no
+- **Ratchets fall unless a reason is written** (`verification/FR-041` to
+  `FR-043`). `mix design.lint --write` lowers and prunes
+  `studio-surface.ceiling` rows; a studio file under the header caps needs no
   row. The `domain_graph` step fails an edge new or above
   `ops/baselines/domain_graph.tsv`, naming `--write-baseline`. `commit-msg`
   refuses a staged ceiling or baseline row that rises without a
@@ -170,8 +168,7 @@ declares no fix, and `mix gates.check --write` regenerates it.
 - **Ceilings and baselines merge by row key** (`verification/FR-050`,
   `FR-051`). `.gitattributes` gives every `*.ceiling` and
   `ops/baselines/*.tsv` the `bookkeeping` driver, which `mix setup`
-  registers. A ceiling row both sides changed takes the lower value of each
-  field; a baseline row both sides changed conflicts, and its marker names
+  registers. A ceiling row both sides changed takes the lower of each field; a baseline row both sides changed conflicts, and its marker names
   the command that re-measures it.
 
 ### Push
@@ -182,22 +179,19 @@ declares no fix, and `mix gates.check --write` regenerates it.
   scenario promotion, the tier table in `testing.md`, `debugging.md` and the
   gate table above. `.githooks/pre-push` runs it for a push to any other
   branch, `prepush` for a push to `main`, and `verify` too.
-- **`prepush` adds the suites, and only a push to `main` runs it.** Other
-  pushes get `openspec.check` alone.
 - **Sobelow runs in `prepush`**, failing at medium confidence or above. A
-  reviewed false positive is a row in `apps/axonn/SOBELOW-SKIPS.md` and a
-  fingerprint in `.sobelow-skips`.
-- **`prepush` runs the affected tests** (`testing/FR-003`): `mix
-  test.affected` runs each app's test files whose closure key has no
-  recorded pass. `mix test.lanes --full` is the whole tree (`testing/FR-004`),
+  reviewed false positive is a row in `apps/axonn/SOBELOW-SKIPS.md` and
+  `.sobelow-skips`.
+- **`prepush` runs affected tests** (`testing/FR-003`): `mix
+  test.affected` runs the test files whose closure key has no recorded pass. `mix test.lanes --full` is the whole tree (`testing/FR-004`),
   the run after a change to `ops/ports.exs` or `Ops.TestClosure`.
 - **`prepush` runs every open change's contract graders**: `mix
   test.contracts [<change>]`, a lane per app its `contract.yaml` names.
 - **`prepush` runs CI-only tiers**: `mix test.tiers` gives
   `:integration_reference` and `:stripe_live` a lane each, runs
-  `:integration_caddy` through `docker/run-routing-tests.sh` and
-  `:linux_bind_mount` on Linux, naming any it skips.
-- **No gate calls a model**: only `mix test.live` runs `:integration_cli`.
+  `:integration_caddy` via `docker/run-routing-tests.sh` and
+  `:linux_bind_mount` on Linux, naming skips.
+- **No gate calls a model**; only `mix test.live` runs `:integration_cli`.
 - **`pre-push` checks the workflow files first**: GitHub runs no job from a
   workflow file it refuses (`test/repo_drift_test.sh`).
 - **`pre-push` unsets git's hook environment** (`GIT_DIR`,
