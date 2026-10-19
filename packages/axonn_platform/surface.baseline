@@ -41,13 +41,16 @@ unused Axonn.Assets.Materialization.materialize/3
 unused Axonn.Assets.preflight/3
 unused Axonn.Billing.PeriodStanding.of/1
 unused Axonn.Billing.ProviderEvent.outcomes/0
+unused Axonn.Billing.Secret.reveal/1
 unused Axonn.Billing.Subscription.statuses/0
 unused Axonn.Billing.UsageReporter.run/0
 unused Axonn.Billing.Workers.EndSubscriptions.enqueue/1
 unused Axonn.Billing.Workers.ProcessEvent.enqueue/1
 unused Axonn.Billing.account_for/1
+unused Axonn.Billing.provider/0
 unused Axonn.Billing.request_cancel/3
 unused Axonn.Billing.request_credit/4
+unused Axonn.Billing.request_plan_change/4
 unused Axonn.Billing.secret_key/0
 unused Axonn.Billing.store_event/2
 unused Axonn.Billing.webhook_secret/0
@@ -58,6 +61,8 @@ unused Axonn.Effects.Attempt.run/2
 unused Axonn.Effects.Outbox.enqueue/2
 unused Axonn.Effects.Run.prune_cutoff/0
 unused Axonn.Http.Destination.describe/1
+unused Axonn.Http.Destination.refused_class/1
+unused Axonn.Http.Destination.refused_classes/0
 unused Axonn.Http.Destination.resolve/2
 unused Axonn.Mailer.Identity.parse/1
 unused Axonn.Mailer.UnisenderGo.Credential.key_variable/0
@@ -72,6 +77,7 @@ unused Axonn.Metering.Changes.DeidentifyTenantRecords.offboard/1
 unused Axonn.Metering.Changes.DeidentifyTenantRecords.surrogate_for/1
 unused Axonn.Metering.OffboardedTenant.marked?/1
 unused Axonn.Metering.Workers.MeteringWriter.events/0
+unused Axonn.Metering.Workers.MeteringWriter.new_unit/1
 unused Axonn.Metering.late_rereport?/1
 unused Axonn.Metering.meters/0
 unused Axonn.Metering.run_spend/1

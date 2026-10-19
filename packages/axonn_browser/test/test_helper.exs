@@ -6,3 +6,5 @@ docker? =
     match?({_, 0}, System.cmd("docker", ["info"], stderr_to_stdout: true))
 
 ExUnit.start(exclude: if(docker?, do: [], else: [:integration_docker]))
+
+if mutant = System.get_env("AXONN_MUTANT"), do: Code.require_file(mutant)

@@ -1,7 +1,8 @@
 defmodule Axonn.Platform.DataCase do
   @moduledoc """
   The data case of the package's tests: each test owns a sandbox connection
-  on `Axonn.Platform.TestRepo`. A module tagged `:real_schemas` runs on real
+  on `Axonn.Platform.TestRepo` and the records `given:` names
+  (`testing/FR-024`). A module tagged `:real_schemas` runs on real
   connections and sweeps what it committed.
   """
 
@@ -23,6 +24,7 @@ defmodule Axonn.Platform.DataCase do
   setup tags do
     Axonn.Platform.DataCase.setup_sandbox(tags)
     Axonn.TestKit.IdleDb.track(tags)
+    {:ok, Axonn.TestKit.Context.build(tags)}
   end
 
   @doc "Starts the sandbox owner for a test, or opts a `:real_schemas` test out of it."

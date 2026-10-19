@@ -132,6 +132,8 @@ defmodule Axonn.Umbrella.MixProject do
       "docs.rules": [&docs_rules/1],
       # Each package's surface against its baseline (`platform/FR-040`); `--write` rewrites it.
       package_surface: [&package_surface/1],
+      # Where each app test holding a framework or capability-only key belongs (`testing/FR-022`).
+      "tests.outcomes": [&tests_outcomes/1],
       # Runs precommit, then the mechanical fix of each failed step; never raises a ceiling.
       fix: [&gates_fix/1],
       # Every suite in lanes at once, the first three in partitions: apps/axonn less
@@ -767,6 +769,13 @@ defmodule Axonn.Umbrella.MixProject do
   defp docs_rules(args) do
     if !Code.ensure_loaded?(Ops.DocRules), do: Code.require_file("ops/lib/doc_rules.ex", __DIR__)
     apply(Ops.DocRules, :main, [args])
+  end
+
+  defp tests_outcomes(args) do
+    if !Code.ensure_loaded?(Ops.TestOutcomes),
+      do: Code.require_file("ops/lib/test_outcomes.ex", __DIR__)
+
+    apply(Ops.TestOutcomes, :main, [args])
   end
 
   defp package_surface(args) do

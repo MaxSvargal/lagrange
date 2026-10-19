@@ -44,13 +44,14 @@ default, turned on by one switch ([`testing-tiers.md`](testing-tiers.md)).
 | `:stripe_live` | Stripe test mode: a `sk_test_`/`rk_test_` `STRIPE_SECRET_KEY` in the repo-root `.env` | `AXONN_INTEGRATION_STRIPE=1` | 1 | `prepush` tier lane (`mix test.tiers`), `nightly.yml` `continue-on-error` when the secret is set |
 | `:linux_bind_mount` | a bind mount that does not remap uids — Linux, not Docker Desktop's VM | probed — `:os.type()` is `{:unix, :linux}` | 1 | `prepush` tier lane on a Linux host only (`mix test.tiers` names it as not run elsewhere), `ci.yml` machine-global shard, `nightly.yml` unsharded |
 | `:production_host` | the provisioned production host | probed — `/etc/axonn/production-host`, the file `ops/host/provision.sh` places | 14 | `ops/host/graders.sh`, on the host |
-| `:playwright` | a browser driver AND the Chromium build that driver pins | probed (driver, then `browsers.json` against the registry) / `AXONN_REQUIRE_BROWSER` | 114 | `prepush` web lane (required), `ci.yml` web job |
+| `:playwright` | a browser driver AND the Chromium build that driver pins | probed (driver, then `browsers.json` against the registry) / `AXONN_REQUIRE_BROWSER` | 16 | `prepush` web lane (required), `ci.yml` web job |
 | `:a11y` | a browser driver | `AXONN_A11Y=1` | 2 | `prepush` web lane, `ci.yml` web job |
 | `:record_golden` | nothing outside the suite; it rewrites committed fixtures | `AXONN_RECORD_GOLDEN=1` | 1 | no job: run by hand to re-record the golden set, its output reviewed and committed |
 | `:soak` | nothing — time | `AXONN_SOAK=1` | 1 | `prepush` web lane, `ci.yml` web job |
 
-Modules counts the modules that carry the tag, including through one level
-of `use` (`AxonnWeb.BrowserCase` tags every module that uses it).
+Modules counts the modules that carry the tag on a module, `describe` or
+test, including through one level of `use`; a `smoke: true` journey carries
+`:playwright`.
 `Axonn.OpenspecCheck.TierTable`, in `mix openspec.check`, checks the column.
 
 **A tier that runs nowhere is a deleted test with a comment attached.**

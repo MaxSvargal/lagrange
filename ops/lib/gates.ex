@@ -44,7 +44,8 @@ defmodule Ops.Gates do
   @start "<!-- gates:start -->"
   @stop "<!-- gates:end -->"
   @compile_step "compile"
-  @compile {:no_warn_undefined, [Ops.PackageTests, Ops.ProductTests, Ops.TestClosure]}
+  @compile {:no_warn_undefined,
+            [Ops.PackageTests, Ops.ProductTests, Ops.PromotedPointers, Ops.TestClosure]}
 
   @doc "The repository root."
   def root, do: @root
@@ -594,13 +595,23 @@ defmodule Ops.Gates do
 
   @doc """
   `mix fix`: runs `precommit`'s steps, then the mechanical fix of every step
-  that failed. `--dry-run` prints the commands instead. A ceiling is never a
-  `{:run, _}` fix, so this never raises one.
+  that failed, and repoints archived `# promoted-to:` lines at their target's
+  renamed path (`testing/FR-023`). `--dry-run` prints the commands instead. A
+  ceiling is never a `{:run, _}` fix, so this never raises one.
   """
   def fix(argv) do
     results = run(list(:precommit), changed: :diff)
     Mix.shell().info("\nprecommit:\n" <> summary(results))
+    if "--dry-run" not in argv, do: repoint()
     apply_fixes(results, dry_run: "--dry-run" in argv)
+  end
+
+  defp repoint do
+    if !Code.ensure_loaded?(Ops.PromotedPointers),
+      do: Code.require_file("ops/lib/promoted_pointers.ex", @root)
+
+    for %{file: file, to: to} <- Ops.PromotedPointers.fix(@root),
+        do: Mix.shell().info("promoted-to: #{file} -> #{to}")
   end
 
   @doc """

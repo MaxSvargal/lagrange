@@ -5,7 +5,8 @@ defmodule Axonn.Engine.StageRunnerBootTest do
   child spec carries `max_children: concurrency`, and a cap that is not a
   positive integer refuses to boot.
   """
-  use ExUnit.Case, async: true
+  # Sync: the capped supervisor takes the name the running engine's stage runner holds.
+  use ExUnit.Case, async: false
 
   alias Axonn.Engine.StageRunner
 
@@ -30,6 +31,8 @@ defmodule Axonn.Engine.StageRunnerBootTest do
   @tag subject: "Axonn.Engine.StageRunner.start/1#at_capacity"
   test "the running supervisor is capped at its concurrency" do
     cap = 2
+    :ok = Supervisor.terminate_child(Axonn.Engine.Supervisor, StageRunner)
+    on_exit(fn -> Supervisor.restart_child(Axonn.Engine.Supervisor, StageRunner) end)
     start_supervised!(StageRunner.child_spec(concurrency: cap))
     parent = self()
 

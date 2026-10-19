@@ -54,6 +54,7 @@ unused Axonn.ModelAccess.Cli.Events.expiry_outcome/1
 unused Axonn.ModelAccess.Cli.Events.funding_source/3
 unused Axonn.ModelAccess.Cli.Events.harness_account/1
 unused Axonn.ModelAccess.Cli.Events.harness_events/1
+unused Axonn.ModelAccess.Cli.Events.harness_failure/2
 unused Axonn.ModelAccess.Cli.Events.harness_subtypes/0
 unused Axonn.ModelAccess.Cli.Events.idempotency_key/2
 unused Axonn.ModelAccess.Cli.Events.init_event?/1
@@ -78,6 +79,7 @@ unused Axonn.ModelAccess.Cli.Invoke.credentials_from_env/1
 unused Axonn.ModelAccess.Cli.Invoke.injected_credentials/2
 unused Axonn.ModelAccess.Cli.Invoke.operator_credential_env_names/0
 unused Axonn.ModelAccess.Cli.Invoke.put_stage/2
+unused Axonn.ModelAccess.Cli.Invoke.with_provider/2
 unused Axonn.ModelAccess.Cli.Launch.cgroup_base/0
 unused Axonn.ModelAccess.Cli.Launch.cgroups_available?/0
 unused Axonn.ModelAccess.Cli.Launch.confinement_opts/3
@@ -125,6 +127,7 @@ unused Axonn.ModelAccess.Images.settings/1
 unused Axonn.ModelAccess.InvocationIdentity.identified?/1
 unused Axonn.ModelAccess.InvocationIdentity.origins/0
 unused Axonn.ModelAccess.InvocationIdentity.unidentifiable/0
+unused Axonn.ModelAccess.Pins.selection/1
 unused Axonn.ModelAccess.Providers.configured?/2
 unused Axonn.ModelAccess.Providers.env/2
 unused Axonn.ModelAccess.Seed.caps/1

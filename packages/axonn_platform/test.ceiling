@@ -1,4 +1,4 @@
 # The platform's test tree (testing/FR-008, testing/FR-009). A count only falls;
 # a raise needs a Ratchet-Raise: trailer.
-lines 21136 # change: share-one-tuned-test-database
-sync 47 # change: make-the-framework-tests-open-source-ready
+lines 24820 # change: port-framework-tests-out-of-the-app
+sync 66 # change: port-framework-tests-out-of-the-app

@@ -72,7 +72,8 @@ defmodule Axonn.Engine.Test.FixtureProduct do
 
   model do
     role_options(:report_writer,
-      prompt: [sections: [Axonn.Engine.Test.FixtureProduct.Sections]]
+      prompt: [sections: [Axonn.Engine.Test.FixtureProduct.Sections]],
+      watch: [droughts: true]
     )
   end
 
