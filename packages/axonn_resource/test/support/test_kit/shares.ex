@@ -6,7 +6,7 @@ defmodule Axonn.TestKit.Shares do
   in arrival order, and held until its holder exits.
 
   `use Axonn.TestKit.Shares` claims the module's `shares:` moduletag in
-  `setup_all`; `Axonn.DataCase` does the same for its modules.
+  `setup_all`; a case template calls `claim_tags/1` there to do the same.
   """
 
   use GenServer
