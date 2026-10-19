@@ -5,8 +5,8 @@ defmodule Axonn.Engine.Meter do
   against it, and the plans a profile layer may name.
 
   `config :axonn_engine, Axonn.Engine, meter:` names the implementation;
-  `resources: [consumption: ...]` names the consumption resource the
-  engine's figures read, at compile time.
+  `resources: [consumption: ..., consumption_table: ...]` names the
+  consumption resource the engine's figures read and its table, at compile time.
   """
 
   @type standing :: %{required(:hard_limit?) => boolean(), optional(atom()) => term()}
@@ -23,9 +23,13 @@ defmodule Axonn.Engine.Meter do
 
   @resources Application.compile_env(:axonn_engine, [Axonn.Engine, :resources], [])
 
-  @doc "The consumption resource a run's `:consumption` and the figures read."
+  @doc "The consumption resource the figures read."
   @spec consumption() :: module()
   def consumption, do: Keyword.fetch!(@resources, :consumption)
+
+  @doc false
+  @spec consumption_table() :: String.t()
+  def consumption_table, do: Keyword.fetch!(@resources, :consumption_table)
 
   def run_spend(run), do: call(:run_spend, [run])
   def period_standing(tenant_id), do: call(:period_standing, [tenant_id])

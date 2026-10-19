@@ -75,6 +75,10 @@ defmodule Axonn.Engine.Workspace do
   @spec project() :: module()
   def project, do: Keyword.fetch!(@resources, :project)
 
+  @doc false
+  @spec project_table() :: String.t()
+  def project_table, do: Keyword.fetch!(@resources, :project_table)
+
   def workspace_for(tenant_id, environment_id),
     do: call(:workspace_for, [tenant_id, environment_id])
 

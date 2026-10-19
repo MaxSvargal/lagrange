@@ -4,11 +4,12 @@ config :ash, default_string_length_count: :codepoints
 config :ash_oban, pro?: false
 
 config :axonn_engine, ash_domains: [Axonn.Engine]
-
 if config_env() in [:dev, :test] do
   config :axonn_engine, Axonn.Engine,
     resources: [
-      project: Axonn.Engine.Standalone.Project,
+      project: Axonn.Engine.HostProject,
+      project_table: "hosting_projects",
+      consumption_table: "consumption_records",
       consumption: Axonn.Engine.Standalone.Consumption
     ]
 end

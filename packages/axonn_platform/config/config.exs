@@ -21,7 +21,9 @@ if config_env() in [:dev, :test] do
     member_resource: Axonn.Accounts.Membership,
     period_platform_tokens: Axonn.Billing.Calculations.PeriodPlatformTokens
 
-  config :axonn, Axonn.Assets.Asset, project_resource: Axonn.Platform.Standalone.Project
+  config :axonn, Axonn.Assets.Asset,
+    project_resource: Axonn.Platform.Standalone.Project,
+    project_table: "hosting_projects"
 
   config :swoosh, :api_client, false
 end

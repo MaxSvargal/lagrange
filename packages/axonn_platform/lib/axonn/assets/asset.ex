@@ -39,6 +39,8 @@ defmodule Axonn.Assets.Asset do
   Isolation rests on the multitenancy strategy plus these policies, so the create
   policy reads the **project's** owner rather than trusting the supplied `tenant_id`.
   """
+  @project_table Application.compile_env!(:axonn, [__MODULE__, :project_table])
+
   use Ash.Resource,
     domain: Axonn.Assets,
     data_layer: AshPostgres.DataLayer,
@@ -63,6 +65,10 @@ defmodule Axonn.Assets.Asset do
   """
   @spec origins() :: [atom()]
   def origins, do: @origins
+
+  @doc false
+  @spec project_table() :: String.t()
+  def project_table, do: @project_table
 
   postgres do
     table("assets")
@@ -184,7 +190,7 @@ defmodule Axonn.Assets.Asset do
   end
 
   relationships do
-    belongs_to :project, Application.compile_env!(:axonn, [__MODULE__, :project_resource]) do
+    belongs_to :project, Axonn.Assets.HostProject do
       source_attribute(:project_id)
       attribute_writable?(false)
       define_attribute?(false)
