@@ -1,8 +1,8 @@
 # Writing tests here
 
 A test's rules live next to the machinery that enforces them:
-`apps/axonn/test/support/data_case.ex` for the sandbox tag, the two
-`test_helper.exs` for the tiers, `mix.exs`'s aliases for the gates. Where those and these pages disagree, the executed code wins.
+`apps/axonn/test/support/data_case.ex` for the sandbox tag, the tier
+registry for the tiers, `mix.exs`'s aliases for the gates. Where those and these pages disagree, the executed code wins.
 
 | Read | When |
 | --- | --- |
@@ -31,7 +31,8 @@ run the rest at the end of the work. (unenforced)
 ## Tiers
 
 A test that needs something this machine may lack is a tier: excluded by
-default, turned on by one switch ([`testing-tiers.md`](testing-tiers.md)).
+default, turned on by one switch, declared once in the registry
+([`testing-tiers.md`](testing-tiers.md)).
 
 | Tag | Needs | Turned on by | Modules | Runs in |
 | --- | --- | --- | --- | --- |
@@ -41,21 +42,21 @@ default, turned on by one switch ([`testing-tiers.md`](testing-tiers.md)).
 | `:integration_caddy` | a real Caddy admin socket | probed, after `docker compose --profile routing up -d` | 4 | `prepush` through `docker/run-routing-tests.sh` (`mix test.tiers`), `nightly.yml` routing job |
 | `:integration_reference` | the public internet | `AXONN_INTEGRATION_REFERENCE=1` | 1 | `prepush` tier lane (`mix test.tiers`), `nightly.yml` `continue-on-error` |
 | `:stripe_live` | Stripe test mode: a `sk_test_`/`rk_test_` `STRIPE_SECRET_KEY` in the repo-root `.env` | `AXONN_INTEGRATION_STRIPE=1` | 1 | `prepush` tier lane (`mix test.tiers`), `nightly.yml` `continue-on-error` when the secret is set |
-| `:linux_bind_mount` | a bind mount that does not remap uids — Linux, not Docker Desktop's VM | probed — `:os.type()` is `{:unix, :linux}` | 1 | `prepush` tier lane on a Linux host only (`mix test.tiers` names it as not run elsewhere), `ci.yml` machine-global shard, `nightly.yml` unsharded |
+| `:linux_bind_mount` | a bind mount that does not remap uids — Linux, not Docker Desktop's VM | probed — `:os.type()` is `{:unix, :linux}` | 1 | `prepush` tier lane on Linux only, `ci.yml` machine-global shard, `nightly.yml` unsharded |
 | `:production_host` | the provisioned production host | probed — `/etc/axonn/production-host`, the file `ops/host/provision.sh` places | 14 | `ops/host/graders.sh`, on the host |
 | `:playwright` | a browser driver AND the Chromium build that driver pins | probed (driver, then `browsers.json` against the registry) / `AXONN_REQUIRE_BROWSER` | 16 | `prepush` web lane (required), `ci.yml` web job |
 | `:a11y` | a browser driver | `AXONN_A11Y=1` | 2 | `prepush` web lane, `ci.yml` web job |
-| `:record_golden` | nothing outside the suite; it rewrites committed fixtures | `AXONN_RECORD_GOLDEN=1` | 1 | no job: run by hand to re-record the golden set, its output reviewed and committed |
+| `:record_golden` | nothing outside the suite; it rewrites committed fixtures | `AXONN_RECORD_GOLDEN=1` | 1 | `mix fix --golden` (`Ops.GoldenRepair`), its diff reviewed and committed |
 | `:soak` | nothing — time | `AXONN_SOAK=1` | 1 | `prepush` web lane, `ci.yml` web job |
+| `:network` | hosts outside the run; no network guard | `AXONN_TEST_NETWORK=1` | 2 | by hand |
+| `:model` | a model provider; no network guard | `AXONN_TEST_MODEL=1` | 0 | by hand |
 
-Modules counts the modules that carry the tag on a module, `describe` or
-test, including through one level of `use`; a `smoke: true` journey carries
-`:playwright`.
-`Axonn.OpenspecCheck.TierTable`, in `mix openspec.check`, checks the column.
+Modules counts the modules, `describe`s and tests carrying the tag, through
+one level of `use` and smoke journeys.
+`mix openspec.check` checks it and the rest against the registry.
 
 **A tier that runs nowhere is a deleted test with a comment attached.**
-Adding a tier adds its row here and the job that runs it, in the same
-change; a row is never left with an empty "Runs in". (check: tier table)
+Its "Runs in" must name the job that runs it. (check: tier table)
 
 ## Surfaces and journeys
 

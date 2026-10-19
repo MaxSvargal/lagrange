@@ -28,9 +28,8 @@ TestRepo
 {:ok, _} = Axonn.Platform.Supervisor.start_link()
 {:ok, _} = Axonn.ModelAccess.Supervisor.start_link()
 
-ExUnit.start(
-  exclude: if(System.get_env("AXONN_INTEGRATION_CLI") == "1", do: [], else: [:integration_cli])
+Axonn.TestKit.start(
+  repos: [TestRepo],
+  tiers: [:integration_cli],
+  sandbox: :manual
 )
-Axonn.TestKit.IdleDb.attach([TestRepo])
-Ecto.Adapters.SQL.Sandbox.mode(TestRepo, :manual)
-if mutant = System.get_env("AXONN_MUTANT"), do: Code.require_file(mutant)

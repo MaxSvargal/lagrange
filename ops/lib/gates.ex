@@ -47,8 +47,10 @@ defmodule Ops.Gates do
   @compile {:no_warn_undefined,
             [
               Ops.GateAnswers,
+              Ops.GoldenRepair,
               Ops.PackageTests,
               Ops.ProductTests,
+              Ops.GraderRefs,
               Ops.PromotedPointers,
               Ops.TestClosure
             ]}
@@ -602,14 +604,37 @@ defmodule Ops.Gates do
   @doc """
   `mix fix`: runs `precommit`'s steps, then the mechanical fix of every step
   that failed, and repoints archived `# promoted-to:` lines at their target's
-  renamed path (`testing/FR-023`). `--dry-run` prints the commands instead. A
+  renamed path (`testing/FR-023`), and writes the tier table from the tier
+  registry (`testing/FR-031`). `--golden` also re-records the golden sets
+  whose recording moved only volatile fields (`testing/FR-033`). `--dry-run`
+  prints the commands instead. A
   ceiling is never a `{:run, _}` fix, so this never raises one.
   """
   def fix(argv) do
     results = run(list(:precommit), changed: :diff)
     Mix.shell().info("\nprecommit:\n" <> summary(results))
-    if "--dry-run" not in argv, do: repoint()
+
+    if "--dry-run" not in argv do
+      repoint()
+      write_tier_table()
+      if "--golden" in argv, do: golden()
+    end
+
     apply_fixes(results, dry_run: "--dry-run" in argv)
+  end
+
+  defp golden do
+    if !Code.ensure_loaded?(Ops.GoldenRepair),
+      do: Code.require_file("ops/lib/golden_repair.ex", @root)
+
+    case Ops.GoldenRepair.fix() |> Ops.GoldenRepair.report() do
+      "" -> :ok
+      report -> Mix.shell().info(String.trim_trailing(report))
+    end
+  end
+
+  defp write_tier_table do
+    if Mix.Task.get("openspec.check"), do: Mix.Task.run("openspec.check", ["--write-tier-table"])
   end
 
   defp repoint do
@@ -618,6 +643,14 @@ defmodule Ops.Gates do
 
     for %{file: file, to: to} <- Ops.PromotedPointers.fix(@root),
         do: Mix.shell().info("promoted-to: #{file} -> #{to}")
+
+    if !Code.ensure_loaded?(Ops.GraderRefs),
+      do: Code.require_file("ops/lib/grader_refs.ex", @root)
+
+    case @root |> Ops.GraderRefs.fix() |> Ops.GraderRefs.report() do
+      "" -> :ok
+      report -> Mix.shell().info(String.trim_trailing(report))
+    end
   end
 
   @doc """

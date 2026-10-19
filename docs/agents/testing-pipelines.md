@@ -213,15 +213,16 @@ cost, never opens a budget call and is left out of `tenant_spend`. (unenforced)
   line on the `Recording.Secrets` deny-list, naming each, and writes nothing
   then.
 * **Re-record.** A changed prompt, executor version or input changes the key,
-  so its replay ends `:recording_missing` with the components to blame. Record
-  the golden set again with a house-tenant `record` replay, export it over the
-  old fixtures, and review the diff for tenant content before committing.
+  so its replay ends `:recording_missing` with the components to blame.
+  `mix fix --golden` records each golden set afresh and replaces it when only
+  the fields its manifest lists as `volatile:` moved; otherwise it keeps the
+  set and names the item, field and both values. Review the diff for tenant
+  content before committing.
 * **Golden set offline.** Sets live in
   `apps/axonn/test/fixtures/recordings/golden/<set>/v<n>/`;
   `Recording.replay_fixtures/2` replays the newest version with
   `network: :deny`, and `apps/axonn/test/eval/golden_set_offline_test.exs` runs every set
-  with no credential. `AXONN_RECORD_GOLDEN=1 mix test
-  test/eval/record_golden_test.exs` (from `apps/axonn`) rewrites the `recorded-planner` set.
+  with no credential.
 
 Committed single-stage fixtures live in `apps/axonn/test/fixtures/recordings/`
 and play through `Axonn.TestSupport.RecordingDriver`.
