@@ -57,7 +57,7 @@ defmodule Axonn.Engine.Successor do
     )
   end
 
-  # ⚠️ A finished copy, not the old row. `Gates.decide/3` resumes at the role
+  # ⚠️ A finished copy, not the old row. `Gates.decide/4` resumes at the role
   # after the gate's stage and hands off that stage's output, and a gate
   # anchored on another run's stage would do both for the wrong run.
   #

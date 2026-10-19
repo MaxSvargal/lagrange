@@ -13,7 +13,7 @@ defmodule Axonn.Engine.Pause do
   | the run stops counting against its tenant's cap | `:awaiting_input` is not in `Run.executing_states/0` |
   | the run still owns its thread, so no second run begins | the thread's live-run check reads the same live states |
   | a deadline, and an ending for nobody coming back | `Axonn.Engine.Gates.wait_seconds/0` and the `:expire` trigger |
-  | resuming lands on the stage it was parked in | `Gates.decide/3` |
+  | resuming lands on the stage it was parked in | `Gates.decide/4` |
 
   ⚠️ The deadline is not restated here: `Gates.open/3` owns the one clock.
 
@@ -87,7 +87,7 @@ defmodule Axonn.Engine.Pause do
   `sentence` may be `nil` (the composer's corner resumes without a word): every
   parked item resumes untold, and the allowance is spent all the same.
 
-  Not `Axonn.Engine.Gates.decide/3`, which resumes at the stage **after** the
+  Not `Axonn.Engine.Gates.decide/4`, which resumes at the stage **after** the
   gate; a pause is asked mid-stage and resumes the stage it was parked in.
   Instead:
 

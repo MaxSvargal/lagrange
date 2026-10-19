@@ -386,7 +386,7 @@ defmodule Axonn.Engine.Port.Fake do
   # --- internals --------------------------------------------------------------
 
   # Where a decided gate resumes the run: `Pipeline.role_after/1` of the stage
-  # that parked, as `Axonn.Engine.Gates.decide/3` does. A run gated before any
+  # that parked, as `Axonn.Engine.Gates.decide/4` does. A run gated before any
   # stage ran resumes at the head.
   @doc """
   Where a run begins when the caller does not say.

@@ -15,23 +15,40 @@ defmodule Axonn.Engine.Gate.Answer do
 
   @doc """
   The declared action named `action` and the decision it records:
-  `"action"` and each value under its string name, dumped for storage.
+  `"action"` and each value under its string name, dumped for storage. A
+  `nil` action is the gate's first declared one.
   """
-  @spec cast(map(), map(), atom() | String.t(), map()) ::
+  @spec cast(map(), map(), atom() | String.t() | nil, map()) ::
           {:ok, Dsl.Gate.Action.t(), map()} | {:error, InvalidAnswer.t()}
   def cast(gate, run, action, params) do
-    params = Map.new(params, fn {key, value} -> {to_string(key), value} end)
+    params = stringified(params)
     declared = Pipelines.gate_declaration(run, gate.kind)
 
-    case declared && Enum.find(declared.actions, &(to_string(&1.name) == to_string(action))) do
-      nil ->
-        {:error, invalid(gate, action, action: "is not an answer this question takes")}
-
-      %Dsl.Gate.Action{} = chosen ->
-        drop_undeclared(gate, declared, params)
-        read(gate, run, declared, chosen, params)
+    with {:ok, chosen} <- chosen(gate, declared, action) do
+      drop_undeclared(gate, declared, params)
+      read(gate, run, declared, chosen, params)
     end
   end
+
+  @doc false
+  @spec as_given(map(), map(), atom() | String.t() | nil, map()) ::
+          {:ok, Dsl.Gate.Action.t(), map()} | {:error, InvalidAnswer.t()}
+  def as_given(gate, run, action, params) do
+    with {:ok, chosen} <- chosen(gate, Pipelines.gate_declaration(run, gate.kind), action) do
+      {:ok, chosen, Map.put(stringified(params), "action", to_string(chosen.name))}
+    end
+  end
+
+  defp chosen(_gate, %{actions: [first | _]}, nil), do: {:ok, first}
+
+  defp chosen(gate, declared, action) do
+    case declared && Enum.find(declared.actions, &(to_string(&1.name) == to_string(action))) do
+      %Dsl.Gate.Action{} = chosen -> {:ok, chosen}
+      nil -> {:error, invalid(gate, action, action: "is not an answer this question takes")}
+    end
+  end
+
+  defp stringified(params), do: Map.new(params, fn {key, value} -> {to_string(key), value} end)
 
   defp read(gate, run, declared, action, params) do
     {values, errors} =

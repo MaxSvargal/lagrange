@@ -12,7 +12,7 @@ defmodule Axonn.Engine.Continuation do
   the teardown already released its resources). So the old run keeps its
   record, and a **successor** in the same thread takes the question over:
   admitted, started at the asking role, given a finished copy of the asking
-  stage (the anchor `Axonn.Engine.Gates.decide/3` resumes from), and parked at a
+  stage (the anchor `Axonn.Engine.Gates.decide/4` resumes from), and parked at a
   gate of the same kind with the same `awaited`.
 
   ## Which runs qualify
