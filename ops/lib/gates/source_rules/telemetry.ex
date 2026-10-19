@@ -30,7 +30,8 @@ defmodule Ops.Gates.SourceRules.Telemetry do
     AxonnWeb.Shell.CapabilityTier,
     AxonnWeb.Interaction.Telemetry,
     AxonnWeb.Live.Studio.Derived,
-    AxonnWeb.OpenDesignController
+    AxonnWeb.OpenDesignController,
+    AxonnWeb.Redraw
   ]
 
   @apps ~w(axonn axonn_web)

@@ -101,7 +101,7 @@ defmodule Ops.Tiers do
       ],
       [
         tag: :quarantine,
-        needs: "nothing; the test flips",
+        needs: "nothing (it flips)",
         turned_on: "`--only quarantine`",
         runs_in: "`prepush` report-only step `test.quarantine`",
         blocking: false,
