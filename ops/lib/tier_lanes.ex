@@ -1,0 +1,75 @@
+defmodule Ops.TierLanes do
+  @moduledoc """
+  `mix test.tiers`' and `mix test.live`' lanes, derived from the tier
+  registry (`testing/FR-031`). Not compiled into any application: `mix.exs`
+  and the graders load it with `Code.require_file/2`.
+  """
+
+  @root Path.expand("../..", __DIR__)
+  @generic "packages/axonn_resource/test/support/test_kit/tiers.exs"
+  @product "ops/tiers.exs"
+
+  @type lane :: {String.t(), String.t(), [String.t()] | {:script, String.t()}, [{String.t(), String.t()}]}
+
+  @doc "Each declared tier's data, generic then product."
+  @spec tiers() :: [keyword()]
+  def tiers do
+    for file <- [@generic, @product],
+        path = Path.join(@root, file),
+        File.regular?(path),
+        entry <- path |> Code.eval_file() |> elem(0),
+        do: entry
+  end
+
+  @doc "The prepush tier lanes, each with its tag. `env` is a base list or a function of the suite's directory."
+  @spec gate(list() | (String.t() -> list())) :: [{atom(), lane()}]
+  def gate(env) do
+    for tier <- tiers(),
+        lane <- lanes(tier, :gate, env),
+        do: {tier[:tag], lane}
+  end
+
+  @doc "The `mix test.live` lanes, each with its tag."
+  @spec live(list() | (String.t() -> list())) :: [{atom(), lane()}]
+  def live(env) do
+    for tier <- tiers(),
+        lane <- lanes(tier, :live, env),
+        do: {tier[:tag], lane}
+  end
+
+  defp lanes(tier, kind, env) do
+    tag = tier[:tag]
+
+    case {kind, tier[:lane]} do
+      {:gate, {:script, script}} ->
+        [{"tier-#{tag}", ".", {:script, script}, []}]
+
+      {kind, {kind, suites}} ->
+        if tier[:lane_os] in [nil, :os.type()] do
+          for suite <- suites do
+            switch = if tier[:switch], do: [{tier[:switch], "1"}], else: []
+
+            {name(kind, tag, suite), suite, ["--only", Atom.to_string(tag)],
+             switch ++ Keyword.get(tier, :lane_env, []) ++ base(env, suite)}
+          end
+        else
+          []
+        end
+
+      _other ->
+        []
+    end
+  end
+
+  defp name(kind, tag, suite) do
+    prefix = if kind == :gate, do: "tier", else: "live"
+
+    case Path.basename(suite) do
+      "axonn" -> "#{prefix}-#{tag}"
+      other -> "#{prefix}-#{tag}-#{String.replace_prefix(other, "axonn_", "")}"
+    end
+  end
+
+  defp base(env, suite) when is_function(env, 1), do: env.(suite)
+  defp base(env, _suite), do: env
+end

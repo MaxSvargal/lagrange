@@ -338,40 +338,20 @@ defmodule Axonn.Umbrella.MixProject do
     ]
   end
 
-  # The tiers no default run includes (`docs/agents/testing.md`, "Tiers"), each with
-  # the switch that turns it on; :integration_caddy runs in its compose harness.
-  defp tier_lanes do
-    env = lane_env()
+  # The lanes of the tier registry (`testing/FR-031`): gate lanes for `mix test.tiers`,
+  # live ones for `mix test.live` only.
+  defp tier_lanes, do: Enum.map(tier_registry().gate(&suite_env/1), &elem(&1, 1))
 
-    [
-      {"tier-integration_reference", "apps/axonn", ["--only", "integration_reference"],
-       [{"AXONN_INTEGRATION_REFERENCE", "1"} | env]},
-      {"tier-stripe_live", "apps/axonn", ["--only", "stripe_live"],
-       [{"AXONN_INTEGRATION_STRIPE", "1"} | env]},
-      {"tier-integration_caddy", ".", {:script, "docker/run-routing-tests.sh"}, []}
-    ] ++
-      if linux_host?(),
-        do: [
-          {"tier-linux_bind_mount", "apps/axonn", ["--only", "linux_bind_mount"],
-           [{"AXONN_MACHINE_GLOBAL", "1"} | env]}
-        ],
-        else: []
+  defp live_lanes, do: Enum.map(tier_registry().live(&suite_env/1), &elem(&1, 1))
+
+  defp tier_registry do
+    Code.require_file("ops/lib/tier_lanes.ex")
+    Ops.TierLanes
   end
 
-  # The tests that call a real model through the agent CLI. No gate runs them;
-  # `mix test.live` does, on request.
-  defp live_lanes do
-    env = lane_env()
-    cli = {"AXONN_INTEGRATION_CLI", "1"}
-
-    [
-      {"live-integration_cli", "apps/axonn", ["--only", "integration_cli"], [cli | env]},
-      {"live-integration_cli-web", "apps/axonn_web", ["--only", "integration_cli"],
-       [cli | web_env(env)]},
-      {"live-integration_cli-model_access", "packages/axonn_model_access",
-       ["--only", "integration_cli"], [cli, {"MIX_DEPS_PATH", Path.expand("deps")} | env]}
-    ]
-  end
+  defp suite_env("apps/axonn_web"), do: web_env(lane_env())
+  defp suite_env("packages/" <> _), do: [{"MIX_DEPS_PATH", Path.expand("deps")} | lane_env()]
+  defp suite_env(_suite), do: lane_env()
 
   defp linux_host?, do: :os.type() == {:unix, :linux}
 

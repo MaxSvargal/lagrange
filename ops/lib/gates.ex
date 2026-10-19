@@ -602,14 +602,24 @@ defmodule Ops.Gates do
   @doc """
   `mix fix`: runs `precommit`'s steps, then the mechanical fix of every step
   that failed, and repoints archived `# promoted-to:` lines at their target's
-  renamed path (`testing/FR-023`). `--dry-run` prints the commands instead. A
+  renamed path (`testing/FR-023`), and writes the tier table from the tier
+  registry (`testing/FR-031`). `--dry-run` prints the commands instead. A
   ceiling is never a `{:run, _}` fix, so this never raises one.
   """
   def fix(argv) do
     results = run(list(:precommit), changed: :diff)
     Mix.shell().info("\nprecommit:\n" <> summary(results))
-    if "--dry-run" not in argv, do: repoint()
+
+    if "--dry-run" not in argv do
+      repoint()
+      write_tier_table()
+    end
+
     apply_fixes(results, dry_run: "--dry-run" in argv)
+  end
+
+  defp write_tier_table do
+    if Mix.Task.get("openspec.check"), do: Mix.Task.run("openspec.check", ["--write-tier-table"])
   end
 
   defp repoint do
