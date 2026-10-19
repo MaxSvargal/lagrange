@@ -173,8 +173,8 @@ defmodule Ops.ProductTests do
   @doc """
   Every count over its row in `dir/test.ceiling`, naming the files (or, for
   `unkeyed`, the tests) behind it; `changed:` narrows the names to those files.
-  Duplicate keys beyond `overlap.baseline` and source reads (`testing/FR-026`)
-  are reported too.
+  Duplicate keys beyond `overlap.baseline`, source reads (`testing/FR-026`)
+  and framework subjects (`testing/FR-022`) are reported too.
   """
   @spec check(Path.t(), keyword()) :: {:ok, []} | {:over, [finding()]}
   def check(dir, opts \\ []) do
@@ -192,7 +192,8 @@ defmodule Ops.ProductTests do
     findings =
       over ++
         idle_db(dir, ceilings) ++
-        Ops.PackageTests.findings(dir, :overlap, opts) ++ findings(dir, :source_read)
+        Ops.PackageTests.findings(dir, :overlap, opts) ++
+        findings(dir, :source_read) ++ findings(dir, :framework_subject, opts)
 
     case findings do
       [] -> {:ok, []}
