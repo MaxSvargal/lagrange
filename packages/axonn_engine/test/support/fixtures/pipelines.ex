@@ -5,7 +5,8 @@ defmodule Axonn.Engine.Test.Pipelines do
     pipelines: [
       Axonn.Engine.Test.EchoPipeline,
       Axonn.Engine.Test.FixtureProduct,
-      Axonn.Engine.Test.DurablePipeline
+      Axonn.Engine.Test.DurablePipeline,
+      Axonn.Engine.Test.ArtifactPipeline
     ],
     retired: []
 end

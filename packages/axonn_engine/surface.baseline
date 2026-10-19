@@ -53,7 +53,9 @@ unused Axonn.Engine.Check.Verdict.to_tuple/1
 unused Axonn.Engine.Checks.judge_named/3
 unused Axonn.Engine.Checks.record/5
 unused Axonn.Engine.Checks.recorded/2
+unused Axonn.Engine.ClientError.ReportShape.bound/2
 unused Axonn.Engine.ClientError.ReportShape.bounds/0
+unused Axonn.Engine.ClientError.ReportShape.fingerprint/3
 unused Axonn.Engine.ClientError.ReportShape.message_head/1
 unused Axonn.Engine.ClientError.ReportShape.top_frame/1
 unused Axonn.Engine.ClientError.ReportShape.window_seconds/0
@@ -109,6 +111,7 @@ unused Axonn.Engine.Evals.Replays.start_and_await/3
 unused Axonn.Engine.EventCatalogue.event_types/0
 unused Axonn.Engine.EventCatalogue.outward/1
 unused Axonn.Engine.EventCatalogue.publish/1
+unused Axonn.Engine.Events.subscribe/1
 unused Axonn.Engine.Executor.Recording.Export.export/2
 unused Axonn.Engine.Executor.Recording.Fixtures.manifest_name/0
 unused Axonn.Engine.Executor.Recording.Fixtures.prompt/1
@@ -200,6 +203,7 @@ unused Axonn.Engine.Ids.bounds/2
 unused Axonn.Engine.Ids.ceiling/1
 unused Axonn.Engine.Ids.floor/1
 unused Axonn.Engine.Invariants.apply_rule/2
+unused Axonn.Engine.Invariants.check_run/1
 unused Axonn.Engine.Invariants.rules/0
 unused Axonn.Engine.Key.canonical_input/1
 unused Axonn.Engine.Manifest.record/2
@@ -418,6 +422,7 @@ unused Axonn.Engine.RoleOptions.of/1
 unused Axonn.Engine.RoleOptions.schema/1
 unused Axonn.Engine.RoleOptions.validate/2
 unused Axonn.Engine.Roles.Base.decision_input/1
+unused Axonn.Engine.Roles.Base.injection/1
 unused Axonn.Engine.Roles.Base.planned/4
 unused Axonn.Engine.Roles.Base.run/1
 unused Axonn.Engine.Roles.Context.halted/1
@@ -427,8 +432,10 @@ unused Axonn.Engine.Roles.Context.scope_for/1
 unused Axonn.Engine.Roles.Context.with_profiles/1
 unused Axonn.Engine.Roles.Method.check/3
 unused Axonn.Engine.Roles.Method.default_slots/0
+unused Axonn.Engine.Roles.Model.Delegated.RawStream.close/1
 unused Axonn.Engine.Roles.Model.Delegated.RawStream.open/3
 unused Axonn.Engine.Roles.Model.Delegated.RawStream.path/2
+unused Axonn.Engine.Roles.Model.Delegated.RawStream.write/2
 unused Axonn.Engine.Roles.Model.Estimate.of/1
 unused Axonn.Engine.Roles.Model.Estimate.one_turn/1
 unused Axonn.Engine.Roles.Model.Guard.version_problems/0
@@ -547,8 +554,12 @@ unused Axonn.Engine.Tenants.operator_by_email/1
 unused Axonn.Engine.TerminalCause.phrase/1
 unused Axonn.Engine.Vocabulary.details/2
 unused Axonn.Engine.Vocabulary.match/2
+unused Axonn.Engine.Walls.AtStageFinish.record/1
 unused Axonn.Engine.Walls.Detect.failure_set/1
+unused Axonn.Engine.Walls.Detect.new/1
+unused Axonn.Engine.Walls.Detect.step/2
 unused Axonn.Engine.Walls.Detect.thresholds/0
+unused Axonn.Engine.Walls.Detect.walls/1
 unused Axonn.Engine.Walls.Detect.writing_tools/0
 unused Axonn.Engine.Walls.code?/1
 unused Axonn.Engine.Walls.rerun_after_end/1
