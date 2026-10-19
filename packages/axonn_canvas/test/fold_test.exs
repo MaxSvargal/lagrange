@@ -219,6 +219,13 @@ defmodule AxonnCanvas.FoldTest do
       refute folded =~ "gone"
     end
 
+    @tag subject: "AxonnCanvas.Fold.missed/3/edits-with-no-element"
+    test "missed/3 names the edits that found no element" do
+      edits = [edit(1, 9, "text", "gone"), edit(2, 0, "text", "A"), edit(3, 7, "class", "x")]
+      assert Fold.missed(doc("<p>a</p>"), edits, @v) == [1, 3]
+      assert Fold.missed(doc("<p>a</p>"), [], @v) == []
+    end
+
     @tag subject: "AxonnCanvas.Fold.fold/3/no-fold-marker-left-output"
     test "no fold marker is left in the output and the doctype is kept" do
       folded = Fold.fold(doc("<p>a</p>"), [edit(1, 0, "text", "b")], @v)

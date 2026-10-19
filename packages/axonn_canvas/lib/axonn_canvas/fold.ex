@@ -80,10 +80,24 @@ defmodule AxonnCanvas.Fold do
   def fold(document, [], _variant_id) when is_binary(document), do: document
 
   def fold(document, edits, variant_id) when is_binary(document) and is_list(edits) do
+    document |> applied(edits, variant_id) |> elem(0)
+  end
+
+  @doc """
+  The seqs of `edits` that found no element in `document`, in `seq` order.
+  """
+  @spec missed(String.t(), [edit()], String.t()) :: [integer()]
+  def missed(document, edits, variant_id) when is_binary(document) and is_list(edits) do
+    document |> applied(edits, variant_id) |> elem(1)
+  end
+
+  defp applied(document, [], _variant_id), do: {document, []}
+
+  defp applied(document, edits, variant_id) do
     {base, kept} = edits |> Enum.sort_by(& &1.seq) |> surviving() |> rebased(document)
 
     case kept do
-      [] -> base
+      [] -> {base, []}
       kept -> folded(base, kept, variant_id)
     end
   end
@@ -110,12 +124,18 @@ defmodule AxonnCanvas.Fold do
 
     context = %{tokens: tokens(tree), theme: theme(tree)}
 
-    edits
-    |> last_style_edits()
-    |> Enum.reduce(tree, &apply_one(&2, &1, variant_id, context))
-    |> strip()
-    |> LazyHTML.Tree.to_html()
-    |> with_doctype(document)
+    {tree, missed} =
+      edits
+      |> last_style_edits()
+      |> Enum.reduce({tree, []}, fn edit, {tree, missed} ->
+        case apply_one(tree, edit, variant_id, context) do
+          {:skipped, tree} -> {tree, [edit.seq | missed]}
+          tree -> {tree, missed}
+        end
+      end)
+
+    html = tree |> strip() |> LazyHTML.Tree.to_html() |> with_doctype(document)
+    {html, Enum.reverse(missed)}
   end
 
   defp apply_one(tree, %{property: "token", value: value}, _variant_id, _context) do
@@ -160,7 +180,7 @@ defmodule AxonnCanvas.Fold do
         "for #{inspect(edit.property)}"
     )
 
-    tree
+    {:skipped, tree}
   end
 
   # The rows left once every reversal has cancelled the row it names, newest
