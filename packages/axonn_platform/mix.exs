@@ -50,10 +50,6 @@ defmodule AxonnPlatform.MixProject do
 
   defp provision(_app, "ready"), do: :ok
 
-  defp provision(app, "1"),
-    do:
-      app_step(app, ["do", "axonn.db.roles", "+", "ecto.migrate", "--quiet", "+", "axonn.db.own"])
-
   defp provision(app, _named_server),
     do:
       app_step(app, [
