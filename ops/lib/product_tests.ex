@@ -8,8 +8,10 @@ defmodule Ops.ProductTests do
   `Ops.PackageTests`'.
 
   An app is `dir/test`; `dir/test.ceiling` holds `hand_written N`,
-  `unkeyed N`, `slow N`, `sync N` and `wall N` (seconds). Nothing is
-  compiled: readers load this file with `Code.require_file/2`.
+  `unkeyed N`, `slow N`, `sync N`, `idle_db N` (`testing/FR-021`, read
+  against `dir/_build/test/idle_db.tsv` when a full run wrote it) and
+  `wall N` (seconds). Nothing is compiled: readers load this file with
+  `Code.require_file/2`.
   """
 
   @apps ["apps/axonn", "apps/axonn_web", "apps/axonn_admin"]
@@ -181,9 +183,33 @@ defmodule Ops.ProductTests do
           file <- named(dir, key, opts[:changed]),
           do: %{file: file, line: nil, detail: "#{key} #{count} > #{ceiling || "no row"}"}
 
-    case over ++ Ops.PackageTests.findings(dir, :overlap, opts) ++ findings(dir, :source_read) do
+    findings =
+      over ++
+        idle_db(dir, ceilings) ++
+        Ops.PackageTests.findings(dir, :overlap, opts) ++ findings(dir, :source_read)
+
+    case findings do
       [] -> {:ok, []}
       findings -> {:over, findings}
+    end
+  end
+
+  defp idle_db(dir, ceilings) do
+    with {:ok, text} <- File.read(Path.join(dir, "_build/test/idle_db.tsv")),
+         rows = String.split(text, "\n", trim: true),
+         ceiling = Map.get(ceilings, "idle_db"),
+         true <- ceiling == nil or length(rows) > ceiling do
+      names = Enum.map_join(rows, ", ", &(&1 |> String.split("\t") |> hd()))
+
+      [
+        %{
+          file: nil,
+          line: nil,
+          detail: "idle_db #{length(rows)} > #{ceiling || "no row"}: #{names}"
+        }
+      ]
+    else
+      _ -> []
     end
   end
 
