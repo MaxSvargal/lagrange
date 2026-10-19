@@ -18,7 +18,7 @@ defmodule Ops.Gates.SourceRules.EngineClock do
         @sources,
         ast(&wall_clock?/1),
         [@clock],
-        "reads the wall clock on the engine's run path, so a bound fake clock never reaches it; call Engine.Clock.now/0"
+        "reads the wall clock on the engine's run path, so a bound fake clock never reaches it; call Engine.Clock.now/0 (Axonn.Engine.now/0 outside the engine)"
       )
     ]
   end
