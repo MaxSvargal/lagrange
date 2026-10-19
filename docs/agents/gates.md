@@ -118,7 +118,7 @@ declares no fix, and `mix gates.check --write` regenerates it.
 | docs.refs | edit each doc line printed above: point the reference at code that exists |
 | docs.links | edit each doc line printed above: point the link at a file and anchor that exist |
 | archived scenarios promoted | edit each archived test printed above: `mix fix` for a rename, else a `# promoted-to:` line |
-| tier table | edit the tier table rows printed above, in docs/agents/testing.md |
+| tier table | run `mix openspec.check --write-tier-table` |
 | debugging doc | edit docs/agents/debugging.md where it no longer matches the code printed above |
 | gates.check | run `mix gates.check --write` |
 | docs.rules | edit each rule printed above: end it with `(check: <gate step or tracked path>)` or `(unenforced)` |
