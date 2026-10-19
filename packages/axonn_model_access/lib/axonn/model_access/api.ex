@@ -266,11 +266,11 @@ defmodule Axonn.ModelAccess.Api do
   defp background(fun) do
     parent = self()
     tag = make_ref()
-    callers = [parent | Process.get(:"$callers", [])]
+    carried = Axonn.Owner.carry()
 
     pid =
       spawn_link(fn ->
-        Process.put(:"$callers", callers)
+        Axonn.Owner.adopt(carried)
 
         result =
           try do

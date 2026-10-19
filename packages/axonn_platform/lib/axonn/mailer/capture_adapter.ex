@@ -54,12 +54,12 @@ defmodule Axonn.Mailer.CaptureAdapter do
     end
   end
 
-  # Copied from `Swoosh.Adapters.Test`, `$callers` included, so mail sent from a
+  # As `Swoosh.Adapters.Test`, over `Axonn.Owner.carry/0`, so mail sent from a
   # task or Oban job still reaches the test process.
   defp capture(message) do
     pids =
       case Axonn.Config.get_env(:swoosh, :shared_test_process) do
-        nil -> Enum.uniq([self() | List.wrap(Process.get(:"$callers"))])
+        nil -> Axonn.Owner.carry()
         pid -> [pid]
       end
 
