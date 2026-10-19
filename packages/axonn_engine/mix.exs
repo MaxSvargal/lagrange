@@ -11,6 +11,7 @@ defmodule AxonnEngine.MixProject do
       elixirc_paths: elixirc_paths(Mix.env()),
       start_permanent: false,
       deps: deps(),
+      aliases: aliases(),
       lockfile: lockfile(),
       description:
         "The Axonn engine: the pipeline DSL, the behaviours a product implements " <>
@@ -30,6 +31,47 @@ defmodule AxonnEngine.MixProject do
   defp elixirc_paths(:dev), do: ["lib", "dev/fakes"]
   defp elixirc_paths(_), do: ["lib"]
 
+  defp aliases, do: [test: [&test_in_container/1]]
+
+  defp test_in_container(args) do
+    app = Path.expand("../../apps/axonn", __DIR__)
+
+    case System.get_env("AXONN_DB_HOST") do
+      nil ->
+        app_step(app, ["axonn.test.container", "--suite-dir", __DIR__ | args])
+
+      _server ->
+        provision(app, System.get_env("AXONN_TEST_DB_FRESH"))
+        Mix.Task.run("test", args)
+    end
+  end
+
+  defp provision(_app, "ready"), do: :ok
+
+  defp provision(app, _named_server),
+    do:
+      app_step(app, [
+        "do",
+        "axonn.db.preflight",
+        "+",
+        "ecto.create",
+        "--quiet",
+        "+",
+        "ecto.migrate",
+        "--quiet"
+      ])
+
+  defp app_step(app, args) do
+    {_, status} =
+      System.cmd("mix", args,
+        cd: app,
+        env: [{"MIX_ENV", "test"}],
+        into: IO.binstream(:stdio, :line)
+      )
+
+    if status != 0, do: System.halt(status)
+  end
+
   defp lockfile do
     umbrella = Path.expand("../../mix.lock", __DIR__)
     if File.regular?(umbrella), do: umbrella, else: "mix.lock"
@@ -38,6 +80,7 @@ defmodule AxonnEngine.MixProject do
   defp deps do
     [
       {:axonn_resource, path: "../axonn_resource", env: Mix.env()},
+      {:axonn_platform, path: "../axonn_platform", env: Mix.env(), only: :test},
       {:spark, "~> 2.2"},
       {:ash, "~> 3.0"},
       {:picosat_elixir, "~> 0.2"},

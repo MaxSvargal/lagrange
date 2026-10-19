@@ -549,6 +549,7 @@ unused Axonn.Engine.Walls.code?/1
 unused Axonn.Engine.Walls.rerun_after_end/1
 unused Axonn.Engine.Workers.BackfillAttachments.attachment/1
 unused Axonn.Engine.Workers.CompactRunHistoryWorker.idle_days/0
+unused Axonn.Engine.Workers.StageWorker.queued?/2
 unused Axonn.Engine.Workers.StageWorker.quiet_cancel?/1
 unused Axonn.Engine.Workspace.attach_holder/3
 unused Axonn.Engine.Workspace.backfill_holders/2
