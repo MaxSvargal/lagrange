@@ -24,16 +24,26 @@ defmodule Axonn.Storage.RepositoryMergeTest do
 
   alias Axonn.Storage.Filesystem
   alias Axonn.Storage.Repository
+  alias Axonn.Platform.TestKit.GitTemplate
 
   @files %{
     "mix.exs" => "defmodule App.MixProject do\nend\n",
     "lib/app/report.ex" => "defmodule App.Report do\nend\n"
   }
 
+  setup_all do
+    %{
+      template:
+        GitTemplate.ensured!("repository-merge", %{
+          "existing/kept.txt" => "written by a builder\n"
+        })
+    }
+  end
+
   describe "merge/2 (FR-007)" do
     @tag subject: "Axonn.Storage.Repository/lands-generated-files-working-tree"
-    test "lands the generated files in the working tree" do
-      root = workspace()
+    test "lands the generated files in the working tree", %{template: template} do
+      root = workspace(template)
       {:ok, generated} = Repository.build(root, @files, "Materialize", author())
 
       assert {:ok, merged} = Repository.merge(root, author())
@@ -48,8 +58,8 @@ defmodule Axonn.Storage.RepositoryMergeTest do
     end
 
     @tag subject: "Axonn.Storage.Repository/refuses-workspace-never-materialized"
-    test "refuses a workspace that has never been materialized" do
-      root = workspace()
+    test "refuses a workspace that has never been materialized", %{template: template} do
+      root = workspace(template)
 
       assert {:error, :nothing_materialized} = Repository.merge(root, author())
     end
@@ -59,8 +69,8 @@ defmodule Axonn.Storage.RepositoryMergeTest do
     # in a workspace with nothing uncommitted to lose -- so the dirty workspace
     # is refused here rather than half-merged and then reset over.
     @tag subject: "Axonn.Storage.Repository/refuses-workspace-uncommitted-work"
-    test "refuses a workspace with uncommitted work in it" do
-      root = workspace()
+    test "refuses a workspace with uncommitted work in it", %{template: template} do
+      root = workspace(template)
       {:ok, _} = Repository.build(root, @files, "Materialize", author())
       File.write!(Path.join(root, "existing/kept.txt"), "still typing\n")
 
@@ -70,8 +80,8 @@ defmodule Axonn.Storage.RepositoryMergeTest do
     end
 
     @tag subject: "Axonn.Storage.Repository/merge-fails-leaves-workspace-exactly"
-    test "a merge that fails leaves the workspace exactly as it was" do
-      root = workspace()
+    test "a merge that fails leaves the workspace exactly as it was", %{template: template} do
+      root = workspace(template)
       locked = Path.join(root, "locked")
       File.mkdir_p!(locked)
       File.write!(Path.join(locked, "kept.ex"), "# kept\n")
@@ -98,15 +108,21 @@ defmodule Axonn.Storage.RepositoryMergeTest do
     end
 
     @tag subject: "Axonn.Storage.Repository/conflict-left-tree-both-versions"
-    test "a conflict is left in the tree with both versions readable" do
-      root = workspace()
+    test "a conflict is left in the tree with both versions readable", %{template: template} do
+      root = workspace(template)
       {:ok, _} = Repository.build(root, @files, "Materialize", author())
       {:ok, _} = Repository.merge(root, author())
 
-      File.write!(Path.join(root, "lib/app/report.ex"), "defmodule App.Report do\n  # mine\nend\n")
+      File.write!(
+        Path.join(root, "lib/app/report.ex"),
+        "defmodule App.Report do\n  # mine\nend\n"
+      )
+
       {:ok, _} = Repository.commit(root, "Edit the report", author())
 
-      regenerated = Map.put(@files, "lib/app/report.ex", "defmodule App.Report do\n  # theirs\nend\n")
+      regenerated =
+        Map.put(@files, "lib/app/report.ex", "defmodule App.Report do\n  # theirs\nend\n")
+
       {:ok, _} = Repository.build(root, regenerated, "Materialize again", author())
 
       assert {:conflict, ["lib/app/report.ex"]} = Repository.merge(root, author())
@@ -121,12 +137,18 @@ defmodule Axonn.Storage.RepositoryMergeTest do
     end
 
     @tag subject: "Axonn.Storage.Repository/re-run-changes-nothing-anyone"
-    test "a re-run that changes nothing anyone touched keeps the later edit" do
-      root = workspace()
+    test "a re-run that changes nothing anyone touched keeps the later edit", %{
+      template: template
+    } do
+      root = workspace(template)
       {:ok, _} = Repository.build(root, @files, "Materialize", author())
       {:ok, _} = Repository.merge(root, author())
 
-      File.write!(Path.join(root, "lib/app/report.ex"), "defmodule App.Report do\n  # mine\nend\n")
+      File.write!(
+        Path.join(root, "lib/app/report.ex"),
+        "defmodule App.Report do\n  # mine\nend\n"
+      )
+
       {:ok, _} = Repository.commit(root, "Edit the report", author())
 
       {:ok, _} =
@@ -140,15 +162,14 @@ defmodule Axonn.Storage.RepositoryMergeTest do
 
   defp author, do: Repository.platform_author()
 
-  defp workspace do
+  defp workspace(template) do
     root =
       Path.join(
         Filesystem.root(),
         "repository-merge-test/w-#{System.unique_integer([:positive])}"
       )
 
-    File.mkdir_p!(Path.join(root, "existing"))
-    File.write!(Path.join(root, "existing/kept.txt"), "written by a builder\n")
+    GitTemplate.copy!(template, root)
     on_exit(fn -> File.rm_rf!(root) end)
     {:ok, ^root} = Repository.ensure(root)
     root

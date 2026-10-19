@@ -22,6 +22,7 @@ defmodule Axonn.Storage.RepositoryBuildTest do
 
   alias Axonn.Storage.Filesystem
   alias Axonn.Storage.Repository
+  alias Axonn.Platform.TestKit.GitTemplate
 
   @generated_ref "refs/axonn/generated"
 
@@ -31,10 +32,19 @@ defmodule Axonn.Storage.RepositoryBuildTest do
     "assets/a b/style.css" => "body { color: red }\n"
   }
 
+  setup_all do
+    %{
+      template:
+        GitTemplate.ensured!("repository-build", %{
+          "existing/kept.txt" => "written by a builder\n"
+        })
+    }
+  end
+
   describe "build/4" do
     @tag subject: "Axonn.Storage.Repository/leaves-path-outside-git-byte"
-    test "leaves every path outside .git byte-identical, and moves the ref" do
-      root = workspace()
+    test "leaves every path outside .git byte-identical, and moves the ref", %{template: template} do
+      root = workspace(template)
       before = snapshot(root)
 
       assert {:ok, commit} = Repository.build(root, @files, "Materialize", author())
@@ -45,8 +55,8 @@ defmodule Axonn.Storage.RepositoryBuildTest do
     end
 
     @tag subject: "Axonn.Storage.Repository/commit-writes-holds-exactly-file"
-    test "the commit it writes holds exactly the file set it was given" do
-      root = workspace()
+    test "the commit it writes holds exactly the file set it was given", %{template: template} do
+      root = workspace(template)
 
       assert {:ok, commit} = Repository.build(root, @files, "Materialize", author())
 
@@ -58,8 +68,8 @@ defmodule Axonn.Storage.RepositoryBuildTest do
     end
 
     @tag subject: "Axonn.Storage.Repository/second-build-parented-first-branch"
-    test "a second build is parented on the first, not on the branch" do
-      root = workspace()
+    test "a second build is parented on the first, not on the branch", %{template: template} do
+      root = workspace(template)
       {:ok, first} = Repository.build(root, @files, "Materialize", author())
 
       File.write!(Path.join(root, "hand-written.txt"), "a builder was here\n")
@@ -76,8 +86,10 @@ defmodule Axonn.Storage.RepositoryBuildTest do
     # builder's files were deleted*, and the first materialization would delete
     # them. The generated line of history is its own root.
     @tag subject: "Axonn.Storage.Repository/first-build-root-commit-unrelated"
-    test "the first build is a root commit, unrelated to the workspace's branch" do
-      root = workspace()
+    test "the first build is a root commit, unrelated to the workspace's branch", %{
+      template: template
+    } do
+      root = workspace(template)
       head = git(root, ["rev-parse", "HEAD"]) |> String.trim()
 
       assert {:ok, commit} = Repository.build(root, @files, "Materialize", author())
@@ -90,8 +102,8 @@ defmodule Axonn.Storage.RepositoryBuildTest do
     # index would commit their half-done change into the generated tree and
     # leave them looking at a clean `git status` they did not create.
     @tag subject: "Axonn.Storage.Repository/build-touch-workspace-index"
-    test "a build does not touch the workspace's own index" do
-      root = workspace()
+    test "a build does not touch the workspace's own index", %{template: template} do
+      root = workspace(template)
       File.write!(Path.join(root, "in-progress.ex"), "# half done\n")
       git(root, ["add", "in-progress.ex"])
       staged = git(root, ["diff", "--cached", "--name-only"])
@@ -103,16 +115,16 @@ defmodule Axonn.Storage.RepositoryBuildTest do
     end
 
     @tag subject: "Axonn.Storage.Repository/refuses-file-set-nothing"
-    test "refuses a file set with nothing in it" do
-      root = workspace()
+    test "refuses a file set with nothing in it", %{template: template} do
+      root = workspace(template)
 
       assert {:error, :nothing_to_build} = Repository.build(root, %{}, "Nothing", author())
       assert git(root, ["rev-parse", "--verify", "--quiet", @generated_ref]) == ""
     end
 
     @tag subject: "Axonn.Storage.Repository/refuses-file-set-naming-path"
-    test "refuses a file set naming a path outside the workspace" do
-      root = workspace()
+    test "refuses a file set naming a path outside the workspace", %{template: template} do
+      root = workspace(template)
       escaping = %{"../../etc/passwd" => "root:x:0:0\n"}
 
       assert {:error, {:path_escapes_workspace, _}} =
@@ -122,15 +134,14 @@ defmodule Axonn.Storage.RepositoryBuildTest do
 
   defp author, do: Repository.platform_author()
 
-  defp workspace do
+  defp workspace(template) do
     root =
       Path.join(
         Filesystem.root(),
         "repository-build-test/w-#{System.unique_integer([:positive])}"
       )
 
-    File.mkdir_p!(Path.join(root, "existing"))
-    File.write!(Path.join(root, "existing/kept.txt"), "written by a builder\n")
+    GitTemplate.copy!(template, root)
     on_exit(fn -> File.rm_rf!(root) end)
     {:ok, ^root} = Repository.ensure(root)
     root
