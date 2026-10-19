@@ -2,7 +2,7 @@ defmodule Axonn.Engine.Binding do
   @moduledoc """
   The engine's port lookup (`agents/FR-445`): a port's implementation is the
   one bound in the calling process, else in the nearest process along its
-  `$callers`, else `config :axonn_engine, Axonn.Engine`.
+  `Axonn.Owner.chain/0`, else `config :axonn_engine, Axonn.Engine`.
   """
 
   @type key :: :harness | :models | :store | :workspace | :tenants | :meter | :clock
@@ -52,7 +52,7 @@ defmodule Axonn.Engine.Binding do
     Axonn.Engine.Config.put(key, module)
   end
 
-  @doc "The value under `key` in the calling process's dictionary, else the nearest of its `$callers`'."
+  @doc "The value under `key` in the calling process's dictionary, else the nearest along its owner chain."
   @spec lookup(term()) :: term()
   defdelegate lookup(key), to: Axonn.Resource.Binding
 end

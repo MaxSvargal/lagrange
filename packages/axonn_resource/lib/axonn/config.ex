@@ -2,8 +2,8 @@ defmodule Axonn.Config do
   @moduledoc """
   The application environment as the platform reads it (`testing/FR-025`).
   Compiled for `:test`, a value a test set with the test kit's `with_config/2` is
-  read first, from the calling process or a process in its `$callers` or
-  `$ancestors`, then from the `async: false` test that set it; compiled for
+  read first, from the calling process or a process along its
+  `Axonn.Owner.chain/0`, then from the `async: false` test that set it; compiled for
   any other environment, these are `Application.get_env/3`, `fetch_env/2` and
   `fetch_env!/2`.
   """
@@ -38,8 +38,7 @@ defmodule Axonn.Config do
 
     @doc false
     def override(app, key) do
-      [self() | Process.get(:"$callers", [])]
-      |> Enum.concat(Process.get(:"$ancestors", []))
+      Axonn.Owner.chain()
       |> Enum.concat([Process.whereis(__MODULE__.Shared)])
       |> Enum.find_value(:error, &overridden(&1, app, key))
     end

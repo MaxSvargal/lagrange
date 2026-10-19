@@ -42,7 +42,7 @@ defmodule Axonn.Engine.Clock.Fake do
   @moduledoc """
   A clock that stands still until `advance/1` moves it (`agents/FR-464`).
   Bound to the calling process by `bind/1`; the processes it starts read it
-  through `$callers`. Its monotonic time starts at the system's when bound
+  through `Axonn.Owner.chain/0`. Its monotonic time starts at the system's when bound
   and moves only with `advance/1`.
   """
   @behaviour Axonn.Engine.Clock
