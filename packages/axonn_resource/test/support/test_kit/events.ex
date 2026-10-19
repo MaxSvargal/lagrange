@@ -5,9 +5,9 @@ defmodule Axonn.TestKit.Events do
   detaches it when the test exits; `assert_event/3` and `refute_event/3` take
   one bounded receive over it, matching the event's metadata.
 
-      listen([:axonn, :workspace, :checkpoint])
+      listen([:my_app, :job, :done])
       act()
-      assert_event([:axonn, :workspace, :checkpoint], %{environment_id: ^id})
+      assert_event([:my_app, :job, :done], %{id: ^id})
   """
 
   @default_timeout 100
