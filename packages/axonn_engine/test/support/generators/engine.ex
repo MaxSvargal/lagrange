@@ -32,11 +32,12 @@ defmodule Axonn.Engine.Test.Generators.Engine do
   end
 
   @doc """
-  A run admitted and started at its planner stage.
+  A run admitted and started at its route's first stage.
 
   Takes `scope:` (else builds one), `thread:` (else builds one through
-  `thread/1` with its own options), `instruction:`, `environment_id:` and
-  `route:`, a route name or a pipeline name whose first route it takes.
+  `thread/1` with its own options), `instruction:`, `starting_stage:` and
+  `route:`, a route name or a pipeline name whose first route it takes
+  (default `:echo`).
   """
   @spec run(keyword() | map()) :: Axonn.Engine.Run.t()
   def run(opts \\ []) do
@@ -50,23 +51,28 @@ defmodule Axonn.Engine.Test.Generators.Engine do
         |> Map.put(:scope, scope)
         |> thread()
 
-    %{
-      tenant_id: thread.tenant_id,
-      thread_id: thread.id,
-      project_id: thread.project_id,
-      instruction: Map.get(opts, :instruction, "answer the question"),
-      scope_snapshot: %{"tenant_id" => thread.tenant_id}
-    }
-    |> Map.merge(route_inputs(Map.get(opts, :route, :brief)))
-    |> Map.merge(Map.take(opts, [:environment_id]))
-    |> Axonn.Engine.admit_run!(scope: scope)
-    |> Axonn.Engine.start_run!(%{current_stage: :planner}, scope: scope)
+    run =
+      %{
+        tenant_id: thread.tenant_id,
+        thread_id: thread.id,
+        project_id: thread.project_id,
+        instruction: Map.get(opts, :instruction, "answer the question"),
+        scope_snapshot: %{"tenant_id" => thread.tenant_id}
+      }
+      |> Map.merge(route_inputs(Map.get(opts, :route, :echo)))
+      |> Map.merge(Map.take(opts, [:starting_stage]))
+      |> Axonn.Engine.admit_run!(scope: scope)
+
+    Axonn.Engine.start_run!(run, %{current_stage: run.starting_stage}, scope: scope)
   end
 
   defp route_inputs(route) do
-    if route in Axonn.Engine.Routes.names(),
-      do: %{route: route},
-      else: %{route: :brief, pipeline: route}
+    if route in Axonn.Engine.Routes.names() do
+      %{route: route}
+    else
+      [first | _] = route |> Axonn.Engine.Pipelines.routes() |> Map.keys() |> Enum.sort()
+      %{route: first, pipeline: route}
+    end
   end
 
   @doc """
@@ -156,7 +162,7 @@ defmodule Axonn.Engine.Test.Generators.Engine do
   end
 
   @doc """
-  A stage opened on `run:` for `role:` (default `:planner`), at the next
+  A stage opened on `run:` for `role:` (default the run's current stage), at the next
   attempt the run has not used for that role and `pass:`.
   """
   @spec stage(keyword() | map()) :: Axonn.Engine.Stage.t()
@@ -164,7 +170,7 @@ defmodule Axonn.Engine.Test.Generators.Engine do
     opts = Map.new(opts)
     run = Map.fetch!(opts, :run)
     scope = opts[:scope] || Tenancy.new_scope()
-    role = Map.get(opts, :role, :planner)
+    role = Map.get(opts, :role, run.current_stage || :shout)
     pass = Map.get(opts, :pass)
 
     attempt =
@@ -242,7 +248,7 @@ defmodule Axonn.Engine.Test.Generators.Engine do
         }
   def run_tool_stage(run, tool, opts \\ []) do
     scope = Keyword.get(opts, :scope) || Tenancy.new_scope()
-    stage = stage(run: run, role: Keyword.get(opts, :role, :planner), scope: scope)
+    stage = stage(run: run, role: Keyword.get(opts, :role, run.current_stage || :shout), scope: scope)
     {:ok, context} = Axonn.Engine.Roles.Context.new(run, stage, tool)
 
     %{

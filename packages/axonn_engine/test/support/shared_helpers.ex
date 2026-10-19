@@ -29,7 +29,7 @@ defmodule Axonn.Engine.Test.SharedHelpers do
         scope: scope
       )
 
-    run = Engine.start_run!(run, %{current_stage: :planner}, scope: scope)
+    run = Engine.start_run!(run, %{current_stage: :shout}, scope: scope)
 
     thread
     |> Ecto.Changeset.change(state: :deleted)
