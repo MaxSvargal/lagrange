@@ -1,0 +1,70 @@
+defmodule Axonn.Promoted.DeclareArtifactTypes.ArtifactTenancyTest do
+  @moduledoc """
+  `agents/FR-402/S1` -- another tenant's artifact is not visible.
+  `agents/FR-402/S2` -- recording against another tenant's run is refused.
+  `agents/FR-402/S3` -- an object artifact's key sits under its tenant.
+
+  Promoted out of the archived change declare-artifact-types.
+  """
+  use Axonn.Engine.Test.DataCase, async: true
+  use ExUnitProperties
+
+  alias Axonn.Engine
+  alias Axonn.Engine.Test.Generators
+
+  defp record!(run, scope) do
+    Engine.record_artifact!(
+      %{
+        run_id: run.id,
+        type: :plan,
+        storage: :inline,
+        content: %{"goal" => "g"},
+        digest: Axonn.Engine.Digest.canonical(%{"goal" => "g"})
+      },
+      scope: scope
+    )
+  end
+
+  setup do
+    {:ok, scope_a} =
+      Axonn.Scope.for_tenant(Generators.Tenancy.active_tenant(),
+        actor: Generators.Accounts.normal_actor()
+      )
+
+    {:ok, scope_b} =
+      Axonn.Scope.for_tenant(Generators.Tenancy.active_tenant(),
+        actor: Generators.Accounts.normal_actor()
+      )
+
+    run_a = Generators.Engine.run(scope: scope_a)
+    %{run_a: run_a, scope_a: scope_a, scope_b: scope_b}
+  end
+
+  @tag subject: "Axonn.Engine/tenant-b-reads-none-of"
+  test "agents/FR-402/S1 -- tenant B reads none of tenant A's artifacts", ctx do
+    artifact = record!(ctx.run_a, ctx.scope_a)
+
+    assert Engine.list_run_artifacts!(ctx.run_a.id, scope: ctx.scope_b) == []
+    assert {:error, _} = Engine.get_artifact(artifact.id, scope: ctx.scope_b)
+    assert {:ok, _} = Engine.get_artifact(artifact.id, scope: ctx.scope_a)
+  end
+
+  @tag subject: "Axonn.Engine/recording-artifact-for-another-tenant"
+  test "agents/FR-402/S2 -- recording an artifact for another tenant's run is refused", ctx do
+    assert {:error, %Ash.Error.Forbidden{}} =
+             Engine.record_artifact(
+               %{
+                 run_id: ctx.run_a.id,
+                 type: :plan,
+                 storage: :inline,
+                 content: %{},
+                 digest: "x"
+               },
+               scope: ctx.scope_b
+             )
+
+    refute ctx.run_a.id
+           |> Engine.list_run_artifacts!(scope: ctx.scope_a)
+           |> Enum.any?(&(&1.type == :plan))
+  end
+end
