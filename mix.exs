@@ -376,6 +376,7 @@ defmodule Axonn.Umbrella.MixProject do
           end),
         else: lanes
 
+    compile_shared_build()
     dir = Path.join(System.tmp_dir!(), "axonn-prepush-#{System.system_time(:second)}")
     File.mkdir_p!(dir)
 
@@ -525,9 +526,19 @@ defmodule Axonn.Umbrella.MixProject do
   end
 
   # The umbrella is compiled before the lanes start and they share its `_build`: a lane
-  # that compiled there would pull modules from under the lanes already running.
-  defp compiled("apps/" <> _app), do: ["--no-compile"]
+  # that compiled there, a stale dependency included, would pull modules from under the
+  # lanes already running.
+  defp compiled("apps/" <> _app), do: ["--no-compile", "--no-deps-check"]
   defp compiled(_own_build), do: []
+
+  # In a child: `Mix.Task.run("compile")` is a no-op in a VM that already compiled,
+  # so a dependency a step before made stale would reach the lanes.
+  defp compile_shared_build do
+    case System.cmd("mix", ["compile"], env: [{"MIX_ENV", "test"}], stderr_to_stdout: true) do
+      {_out, 0} -> :ok
+      {out, _status} -> Mix.raise("compile before the lanes failed\n" <> out)
+    end
+  end
 
   # `{name, app_dir, args, env}`, one per app or package with a `test/test_helper.exs`.
   # A full run never reuses the per-worktree database. The two `apps/axonn` lanes and
