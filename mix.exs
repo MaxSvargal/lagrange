@@ -340,6 +340,8 @@ defmodule Axonn.Umbrella.MixProject do
       {"tier-integration_cli", "apps/axonn", ["--only", "integration_cli"], [cli | env]},
       {"tier-integration_cli-web", "apps/axonn_web", ["--only", "integration_cli"],
        [cli | web_env(env)]},
+      {"tier-integration_cli-model_access", "packages/axonn_model_access",
+       ["--only", "integration_cli"], [cli, {"MIX_DEPS_PATH", Path.expand("deps")} | env]},
       {"tier-integration_reference", "apps/axonn", ["--only", "integration_reference"],
        [{"AXONN_INTEGRATION_REFERENCE", "1"} | env]},
       {"tier-stripe_live", "apps/axonn", ["--only", "stripe_live"],

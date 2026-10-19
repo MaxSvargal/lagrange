@@ -45,7 +45,7 @@ defmodule Axonn.Engine.Scheduling.ExpiryAndAConcurrentDecisionStillHaveOneWinner
 
     # The ordinary decide path wins the race by running first.
     assert {:ok, resumed_run} =
-             Gates.decide(gate.id, :build, %{"approved" => true},
+             Gates.decide(gate.id, :approve, %{},
                scope: run_scope(gate),
                answered: true
              )
@@ -72,7 +72,7 @@ defmodule Axonn.Engine.Scheduling.ExpiryAndAConcurrentDecisionStillHaveOneWinner
     assert read_while_open.state == :open
 
     assert {:ok, _resumed_run} =
-             Gates.decide(gate.id, :build, %{"approved" => true},
+             Gates.decide(gate.id, :approve, %{},
                scope: run_scope(gate),
                answered: true
              )
