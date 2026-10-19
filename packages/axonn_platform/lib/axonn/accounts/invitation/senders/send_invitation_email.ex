@@ -3,7 +3,7 @@ defmodule Axonn.Accounts.Invitation.Senders.SendInvitationEmail do
   Delivers an invitation over the mail path the platform already has.
 
   Builds the link with `Axonn.Accounts.IdentityUrl`, not Phoenix's `url(~p"…")`:
-  `:axonn` has no endpoint and must not depend on `:axonn_web`. No route serves
+  `:axonn` has no endpoint and must not depend on `:axonn_web`. `AxonnWeb.InvitationController` serves
   `/invitations/:id`, where the invitee accepts.
 
   The invitation's id is the link's secret: a version-4 UUID, and the read
@@ -18,8 +18,7 @@ defmodule Axonn.Accounts.Invitation.Senders.SendInvitationEmail do
   alias Axonn.Accounts.IdentityMail
   alias Axonn.Accounts.IdentityUrl
   alias Axonn.Accounts.Invitation
-  alias Axonn.Accounts.User
-  alias Axonn.Tenancy.Tenant
+  alias Axonn.Accounts.Invitation.Summary
 
   @doc """
   Mails `invitation` to the address it names.
@@ -27,8 +26,7 @@ defmodule Axonn.Accounts.Invitation.Senders.SendInvitationEmail do
   @spec deliver(Invitation.t()) :: :ok | {:error, term()}
   def deliver(%Invitation{} = invitation) do
     url = IdentityUrl.absolute("/invitations/#{invitation.id}")
-    organization = organization_name(invitation.tenant_id)
-    inviter = inviter(invitation.invited_by_id)
+    %{organization: organization, inviter: inviter} = Summary.describe(invitation)
 
     # No `from/2`: the worker applies `Axonn.Mailer.Identity.from/0` at
     # delivery, so the identity is the one in force when the message is sent.
@@ -40,24 +38,6 @@ defmodule Axonn.Accounts.Invitation.Senders.SendInvitationEmail do
     |> case do
       {:ok, %Oban.Job{}} -> :ok
       {:error, reason} -> {:error, reason}
-    end
-  end
-
-  # `authorize?: false`: an organization's name is a platform fact, and the
-  # recipient may have no account to authorize against.
-  defp organization_name(tenant_id) do
-    case Ash.get(Tenant, tenant_id, authorize?: false) do
-      {:ok, %Tenant{name: name}} -> name
-      _unavailable -> "an organization on #{Axonn.Product.Declaration.identity().name}"
-    end
-  end
-
-  defp inviter(nil), do: nil
-
-  defp inviter(user_id) do
-    case Ash.get(User, user_id, authorize?: false) do
-      {:ok, %User{email: email}} -> to_string(email)
-      _unavailable -> nil
     end
   end
 
