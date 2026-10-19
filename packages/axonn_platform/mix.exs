@@ -9,6 +9,7 @@ defmodule AxonnPlatform.MixProject do
       version: @version,
       elixir: "~> 1.18",
       elixirc_paths: elixirc_paths(Mix.env()),
+      test_ignore_filters: [~r{promoted/(.*/)?support/}],
       start_permanent: false,
       deps: deps(),
       aliases: aliases(),
