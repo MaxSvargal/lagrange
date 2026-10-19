@@ -27,7 +27,7 @@ defmodule Axonn.Storage.Content do
 
   ## Text has no magic number, and is still decided from the bytes
 
-  The five binary formats are ordinary pattern matches on a header. Text is
+  The six binary formats are ordinary pattern matches on a header. Text is
   not; it is decided by the bytes being valid UTF-8 with no NUL and no C0
   control character other than tab, newline and carriage return. A file that
   fails that is **refused**, not stored as "probably text".
@@ -84,7 +84,15 @@ defmodule Axonn.Storage.Content do
   """
   @spec accepted() :: [String.t()]
   def accepted do
-    ["image/png", "image/jpeg", "image/gif", "image/webp", "application/pdf", "text/plain"]
+    [
+      "image/png",
+      "image/jpeg",
+      "image/gif",
+      "image/webp",
+      "image/avif",
+      "application/pdf",
+      "text/plain"
+    ]
   end
 
   defp recognise(<<0x89, "PNG\r\n", 0x1A, "\n", _rest::binary>>), do: {:ok, "image/png"}
@@ -102,6 +110,10 @@ defmodule Axonn.Storage.Content do
   # matched and the length between them is skipped rather than read.
   defp recognise(<<"RIFF", _size::binary-size(4), "WEBP", _rest::binary>>),
     do: {:ok, "image/webp"}
+
+  defp recognise(<<_size::binary-size(4), "ftyp", brand::binary-size(4), _rest::binary>>)
+       when brand in ["avif", "avis"],
+       do: {:ok, "image/avif"}
 
   defp recognise(<<"%PDF-", _rest::binary>>), do: {:ok, "application/pdf"}
 

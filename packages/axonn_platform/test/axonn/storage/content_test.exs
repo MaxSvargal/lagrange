@@ -14,6 +14,7 @@ defmodule Axonn.Storage.ContentTest do
   @gif87 "GIF87a" <> <<1, 0, 1, 0>>
   @gif89 "GIF89a" <> <<1, 0, 1, 0>>
   @webp "RIFF" <> <<36, 0, 0, 0>> <> "WEBPVP8 "
+  @avif <<0, 0, 0, 28>> <> "ftypavif" <> <<0, 0, 0, 0>> <> "avifmif1"
   @pdf "%PDF-1.7\n1 0 obj\n"
 
   describe "the binary formats" do
@@ -24,6 +25,7 @@ defmodule Axonn.Storage.ContentTest do
       assert Content.media_type(@gif87) == {:ok, "image/gif"}
       assert Content.media_type(@gif89) == {:ok, "image/gif"}
       assert Content.media_type(@webp) == {:ok, "image/webp"}
+      assert Content.media_type(@avif) == {:ok, "image/avif"}
       assert Content.media_type(@pdf) == {:ok, "application/pdf"}
     end
 
@@ -37,6 +39,9 @@ defmodule Axonn.Storage.ContentTest do
 
       assert Content.media_type(wav) == {:error, {:unsupported_content, :unrecognised}}
       assert Content.media_type(avi) == {:error, {:unsupported_content, :unrecognised}}
+
+      mp4 = <<0, 0, 0, 24>> <> "ftypisom" <> <<0, 0, 2, 0>>
+      assert Content.media_type(mp4) == {:error, {:unsupported_content, :unrecognised}}
 
       # ⚠️ Two bytes of JPEG SOI are not a JPEG. Any binary may open `0xFF 0xD8`.
       assert Content.media_type(<<0xFF, 0xD8, 0x00, 0x00>>) ==
@@ -58,6 +63,7 @@ defmodule Axonn.Storage.ContentTest do
         {@jpeg, 3, "image/jpeg"},
         {@gif89, 6, "image/gif"},
         {@webp, 12, "image/webp"},
+        {@avif, 12, "image/avif"},
         {@pdf, 5, "application/pdf"}
       ]
 
@@ -174,7 +180,7 @@ defmodule Axonn.Storage.ContentTest do
       # Keeps `accepted/0` honest: it is rendered in the Studio, and a set that
       # drifted from the recogniser would advertise a kind that gets refused.
       returned =
-        [@png, @jpeg, @gif89, @webp, @pdf, "text"]
+        [@png, @jpeg, @gif89, @webp, @avif, @pdf, "text"]
         |> Enum.map(&Content.media_type/1)
         |> Enum.map(fn {:ok, type} -> type end)
         |> Enum.uniq()
