@@ -280,22 +280,6 @@ defmodule Axonn.Engine.TerminalCauseTest do
 
     # ⚠️ The converse is deliberately **not** asserted, and MEASURED: nine of
     # the fourteen causes have no Edge Case, which is correct and not a gap.
-    #
-    # `spec.md` puts its ordinary endings in the User Stories and reserves the
-    # Edge Cases for what happens at the margins, so `:ok` (Story 1),
-    # `:cancelled_by_user` (Story 5), `:gate_expired` and `:rejected_at_gate`
-    # (Story 4) are all named by requirements and none of them is an Edge Case.
-    # `:self_check_failed`, `:verification_exhausted`, `:not_implemented` and
-    # `:unexpected_fault` come from `FR-022`, `FR-030`, `FR-032` and the
-    # driver's own defects.
-    #
-    # `:timeout` is the one that changed hands. T070 measured that nothing wrote
-    # it and guarded the gap with a test in this file; `fix-stage-dispatch-and-
-    # terminal-honesty` gave it a requirement -- the stage dispatch bound -- and
-    # `Axonn.Engine.Workers.StageWorker` now writes it when that bound expires. It
-    # stays surplus here because that requirement lives in
-    # `openspec/specs/agents-roles/spec.md`, not in 007's Edge Cases.
-    #
     # Requiring a bijection would force either a fake Edge Case or the deletion
     # of a cause a real path writes. What is asserted instead is that the
     # surplus is exactly this list -- so a cause added with no home in either
@@ -305,37 +289,18 @@ defmodule Axonn.Engine.TerminalCauseTest do
       surplus = Axonn.Engine.TerminalCause.values() -- Enum.map(run_ending(), & &1.cause)
 
       assert Enum.sort(surplus) == [
-               # Its home is this change's `agents` requirement -- *a worker
-               # that gives up on a run records the ending before it stops* --
-               # and specifically its second half, that exhausting attempts is
-               # its own ending. 007 had one way of giving up; this is the
-               # other, and collapsing it into `:unexpected_fault` would tell a
-               # person the platform refused a run it actually retried three
-               # times.
+               # `agents`: a worker that gives up records the ending first.
                :attempts_exhausted,
                :cancelled_by_user,
                # A child flow stopped with its parent (`agents/FR-468`).
                :cancelled_with_parent,
-               # Its home is `openspec/specs/agents-runs/spec.md`'s `FR-091`, not a
-               # 007 Edge Case: 007 had no notion of a stage that ran out of
-               # harness room and was handed more of it. Each continuation was
-               # the same attempt against the same session, so collapsing this
-               # into `:attempts_exhausted` would claim three failed tries
-               # where there was one long one, and collapsing it into
-               # `:stage_ceiling` or `:timeout` would claim a clock expired
-               # when what ran out was a count.
+               # `agents-runs/FR-091`: a count ran out, not a clock.
                :continuations_exhausted,
                :escalated,
                :gate_expired,
                :not_implemented,
                :ok,
-               # Its home is `openspec/specs/agents-runs/spec.md`'s `FR-095`, not a
-               # 007 Edge Case: 007 had no notion of a person pausing a stage
-               # and speaking to it again. It is deliberately not
-               # `:continuations_exhausted` even though both spend the same
-               # allowance from the same counter -- the requirement is that the
-               # record say WHO spent it, and a person who kept steering a run
-               # is not a role looping on nothing.
+               # `agents-runs/FR-095`: a person spent the allowance.
                :pauses_exhausted,
                # A tool stage's own endings (`agents/FR-415/S3`, `S4`).
                :product_missing,
@@ -343,19 +308,9 @@ defmodule Axonn.Engine.TerminalCauseTest do
                :rejected_at_gate,
                :rerouted,
                :self_check_failed,
-               # Its home is `openspec/specs/agents-runs/spec.md`'s `FR-090`, not a
-               # 007 Edge Case: 007 had no notion of a stage that is working
-               # and simply runs out of allowance. It is surplus for the same
-               # reason `:timeout` is, and it exists because `:timeout` was
-               # answering for both -- a coder streaming continuously for
-               # eleven minutes was recorded as having stopped answering.
+               # `agents-runs/FR-090`: a working stage ran out of allowance.
                :stage_ceiling,
-               # Its home is this change's `agents` requirement — *a run the
-               # platform ended because nothing was left to advance it* — not a
-               # 007 Edge Case. 007 described runs that end because something
-               # went wrong or somebody said stop; a run whose gate, stage and
-               # sandbox all went away while it stayed non-terminal is neither,
-               # and had no cause at all until this one.
+               # `agents`: nothing was left to advance the run.
                :stranded,
                :timeout,
                :tool_failed,
@@ -364,28 +319,6 @@ defmodule Axonn.Engine.TerminalCauseTest do
              ]
     end
   end
-
-  # ⚠️ A guard test stood here and is deliberately GONE, not moved.
-  #
-  # It asserted that nothing in the run runtime writes `:timeout`, and it was
-  # right when it was written: `FR-081` put the cause in the closed set, 007 had
-  # no run-duration requirement, and so a promise of distinguishability was
-  # being made that nothing could keep. Its own comment named the fix -- *"it
-  # fails when something starts writing `:timeout`, and the fix is to delete it
-  # and add the Edge Case."*
-  #
-  # `fix-stage-dispatch-and-terminal-honesty` is that requirement arriving.
-  # `openspec/specs/agents-roles/spec.md` § *One number bounds a stage, and the driver
-  # owns it* states the limit and the outcome -- *"the run's terminal cause says
-  # the deadline expired"* -- and `Axonn.Engine.Workers.StageWorker` writes
-  # `:timeout` when the dispatch bound expires, with the bound in the detail.
-  # `Axonn.Engine.StageDispatchTest` is where that is asserted.
-  #
-  # The home is that requirement rather than a new 007 Edge Case bullet: the
-  # limit is a property of dispatching a stage, which 007 does not describe, and
-  # backdating a bullet into a spec that never had the requirement would make
-  # the record say 007 anticipated this. It did not, T070 measured that it did
-  # not, and that measurement is worth keeping legible.
 
   # The two causes a stranded run
   # would otherwise have been filed under, asserted apart rather than assumed
