@@ -29,7 +29,8 @@ defmodule Axonn.Engine.RetiredStageResumeTest do
       |> Engine.start_run!(%{current_stage: :whisper}, authorize?: false)
 
     {:ok, gate} = Gates.open_for_run(run, :whisper, :echo_ack)
-    {:ok, run} = Gates.decide(gate.id, :approve, %{}, authorize?: false)
+    %Report{run: run} =
+      answer(%{Report.read(run.id, ctx.scope) | gate: gate}, :approve, drive: false)
     {:ok, _job} = StageWorker.enqueue(run, run.current_stage, %{"objective" => run.instruction})
     report = resume(Report.read(run.id, ctx.scope))
 

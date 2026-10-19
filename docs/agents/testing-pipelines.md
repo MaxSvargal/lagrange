@@ -25,10 +25,9 @@ cheapest that can see its subject:
 
 * **Case.** `use Axonn.Engine.Test.Case, async: true` checks out the
   sandbox, binds all six engine ports to their fakes for this test and its
-  tasks, and gives `scope`, `tenant` and `project`. The kit names no app
-  module: the sandbox, the tenant and the project come from the
-  `Axonn.Engine.Test.Glue` the app names under `config :axonn,
-  Axonn.Engine.Test, glue:` (`Axonn.TestSupport.EngineTestGlue`).
+  tasks, and gives `scope`, `tenant` and `project`, from the app's
+  `config :axonn, Axonn.Engine.Test, glue:`
+  (`Axonn.TestSupport.EngineTestGlue`).
 * **Decide.** `decide(:planner, reply, pass: :brief, input: %{...}, plan:
   %{...}, known: %{...})` returns the role's decision: `{:ok, output}`,
   `{:reask, detail}` or `{:error, outcome, detail}`. `reply` is a map or
@@ -42,10 +41,13 @@ cheapest that can see its subject:
 * **Run.** `run(Axonn.Build.Pipeline, instruction, scope: ctx.scope,
   route: :app_feature)` admits the run and drains it in the test's process
   until it ends or parks. The `Report` holds `run`, `stages`, `verdicts`,
-  `gate`, `artifacts` and `events`. `answer(report, decision)` decides the
-  open gate and drains again; after a gate decided through the product's
-  own module (`AcceptanceAnswers.answer/3`, `Gates.expire/2`),
-  `resume(report)` drains and reads again.
+  `gate`, `artifacts` and `events`. `answer(report, action, inputs)`
+  decides the open gate and drains again (options: `inputs:`, `drive:
+  false`, `Gates.decide/4`'s); an undeclared action raises
+  unless `refuses: true` (`testing/FR-034`, step `gate_answers`). After a
+  gate decided through the product's own module
+  (`AcceptanceAnswers.answer/3`, `Gates.expire/2`), `resume(report)`
+  drains and reads again.
 * **Stop at a hand-off.** `run(pipeline, instruction, until: :coder, ...)`
   stops the drive before any stage of `:coder` starts. Its job stays
   queued and the report's `stop` is `{:until, :coder}`. `until(:coder)`
@@ -58,9 +60,8 @@ cheapest that can see its subject:
   that stage's input. `until: :next` stops before the first stage of any
   other role, with `stop` `{:until, next_role}`.
 * **Admit first.** `admit(pipeline, instruction, opts)` takes `run/3`'s
-  options and queues the route's first stage without draining it, for a
-  test that prepares the run's world (a design brief, a held row) before
-  `resume(report)` drives it.
+  options and queues the route's first stage undrained, for a test that
+  prepares the run's world before `resume(report)` drives it.
 * **Flows.** `run(flow, input_map, scope: scope)` is `start(flow, input,
   opts)` then a drive: `start/3` admits the flow's run on a fake engine
   clock (`Axonn.Engine.Clock.Fake`) bound to the test unless one already
@@ -72,8 +73,8 @@ cheapest that can see its subject:
   (the run is terminal), `:gate` (parked at `report.gate`), `:signal`
   (waiting with nothing scheduled), `:timer` (a job waits for the
   clock; `tick/2` it) or `{:until, role}` (the next stage is the bound
-  role's). Anything else raises, naming the run, its state,
-  its stage and the jobs left: a drive past 50 rounds, one still running at
+  role's). Anything else raises, naming the run, its state, stage and
+  jobs left: a drive past 50 rounds, one still running at
   its deadline (30 s, or `within(ms)` for the rest of the test), or one
   that ran out of work with none of those reasons. Without a fake clock a
   stage snoozed at the stage cap is retried every 25 ms until the

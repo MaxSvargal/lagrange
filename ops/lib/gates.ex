@@ -45,7 +45,13 @@ defmodule Ops.Gates do
   @stop "<!-- gates:end -->"
   @compile_step "compile"
   @compile {:no_warn_undefined,
-            [Ops.PackageTests, Ops.ProductTests, Ops.PromotedPointers, Ops.TestClosure]}
+            [
+              Ops.GateAnswers,
+              Ops.PackageTests,
+              Ops.ProductTests,
+              Ops.PromotedPointers,
+              Ops.TestClosure
+            ]}
 
   @doc "The repository root."
   def root, do: @root
@@ -66,7 +72,7 @@ defmodule Ops.Gates do
         step("test_system", "the gate tooling's own tests",
           run: fn _argv -> test_system() end,
           needs: [@compile_step],
-          fix: {:edit, "the failing test printed above"}
+          fix: {:edit, "the failing test above"}
         )
         | rest
       ] ++
@@ -79,14 +85,14 @@ defmodule Ops.Gates do
           step("sandbox.prewarm_audit", "the generated apps' template lock against OSV",
             run: task("sandbox.prewarm_audit"),
             needs: [@compile_step],
-            fix: {:edit, "the advisory printed above: bump the template lock in range"}
+            fix: {:edit, "the advisory above: bump the template lock in range"}
           ),
           step("sobelow", "security findings at medium confidence or above",
             command: "cmd --app axonn mix sobelow --skip --exit medium",
             run: task("cmd", ~w(--app axonn mix sobelow --skip --exit medium)),
             fix:
               {:edit,
-               "the finding printed above; a reviewed false positive gets a row in apps/axonn/SOBELOW-SKIPS.md and its fingerprint in apps/axonn/.sobelow-skips"}
+               "the finding above; a reviewed false positive gets a row in apps/axonn/SOBELOW-SKIPS.md and its fingerprint in apps/axonn/.sobelow-skips"}
           )
         ]
 
@@ -102,7 +108,7 @@ defmodule Ops.Gates do
             needs: checked,
             fix:
               {:edit,
-               "the test printed above: rerun it with the seed shown and remove the order it depends on"}
+               "the test above: rerun it with the seed shown and remove the order it depends on"}
           ),
           step(
             "product_repeat",
@@ -111,7 +117,7 @@ defmodule Ops.Gates do
             needs: checked,
             fix:
               {:edit,
-               "the test printed above: rerun it with the seed shown and remove the order it depends on"}
+               "the test above: rerun it with the seed shown and remove the order it depends on"}
           )
         ]
 
@@ -127,7 +133,7 @@ defmodule Ops.Gates do
         step(name, checks,
           run: task(name),
           needs: before,
-          fix: {:edit, "the failing test in the lane log printed above"}
+          fix: {:edit, "the failing test in the lane log above"}
         )
       end
 
@@ -147,13 +153,13 @@ defmodule Ops.Gates do
       step(@compile_step, "compiles with warnings as errors",
         command: "compile --warnings-as-errors",
         run: task("compile", ["--warnings-as-errors"]),
-        fix: {:edit, "the file and line the compiler printed above"}
+        fix: {:edit, "the file and line the compiler above"}
       ),
       step(
         "packages compile alone",
         "each kernel package compiles outside the umbrella (`agents/FR-440`, `platform/FR-004`)",
         run: fn _argv -> packages_compile_alone() end,
-        fix: {:edit, "the package file and line the compiler printed above"}
+        fix: {:edit, "the package file and line the compiler above"}
       ),
       step("deps.unlock", "no unused entry in mix.lock",
         command: "deps.unlock --check-unused",
@@ -192,7 +198,7 @@ defmodule Ops.Gates do
         needs: [@compile_step],
         fix:
           {:edit,
-           "each file:line printed above; for a ceiling, shrink the file or raise its row in apps/axonn_web/studio-surface.ceiling with a reason"}
+           "each file:line above; for a ceiling, shrink the file or raise its row in apps/axonn_web/studio-surface.ceiling with a reason"}
       ),
       step("lint.comments", "comments state what is true now, never history",
         scope: "lint.comments",
@@ -200,7 +206,7 @@ defmodule Ops.Gates do
         needs: [@compile_step],
         fix:
           {:edit,
-           "each file:line printed above: delete the comment or say what is true now; history goes in the OpenSpec change"}
+           "each file:line above: delete the comment or say what is true now; history goes in the OpenSpec change"}
       ),
       step("lint.template_comments", "base-template comments speak about the application",
         scope: "lint.template_comments",
@@ -208,7 +214,7 @@ defmodule Ops.Gates do
         needs: [@compile_step],
         fix:
           {:edit,
-           "each file:line printed above: rewrite as a one-line rule for the application, or delete it"}
+           "each file:line above: rewrite as a one-line rule for the application, or delete it"}
       ),
       step("gettext", "the gettext catalogue holds every msgid (`studio/FR-189`)",
         command: "gettext.extract --check-up-to-date",
@@ -221,7 +227,7 @@ defmodule Ops.Gates do
         command: "node --test",
         scope: "canvas_editor",
         run: fn _argv -> canvas_editor_tests() end,
-        fix: {:edit, "the failing test printed above, under packages/canvas-editor/"}
+        fix: {:edit, "the failing test above, under packages/canvas-editor/"}
       ),
       step(
         "source_rules",
@@ -229,7 +235,7 @@ defmodule Ops.Gates do
         scope: "source_rules",
         run: fn _argv -> source_rules() end,
         needs: [@compile_step],
-        fix: {:edit, "each file:line printed above, or permit it in its rule"}
+        fix: {:edit, "each file:line above, or permit it in its rule"}
       ),
       step(
         "package_tests",
@@ -237,8 +243,7 @@ defmodule Ops.Gates do
         scope: "package_tests",
         run: fn argv -> package_tests(argv) end,
         fix:
-          {:edit,
-           "each file:line printed above; raise test.ceiling only with a `Ratchet-Raise:` trailer"}
+          {:edit, "each file:line above; raise test.ceiling only with a `Ratchet-Raise:` trailer"}
       ),
       step(
         "product_tests",
@@ -246,8 +251,14 @@ defmodule Ops.Gates do
         scope: "product_tests",
         run: fn argv -> product_tests(argv) end,
         fix:
-          {:edit,
-           "each file:line printed above; raise test.ceiling only with a `Ratchet-Raise:` trailer"}
+          {:edit, "each file:line above; raise test.ceiling only with a `Ratchet-Raise:` trailer"}
+      ),
+      step(
+        "gate_answers",
+        "test gate answers are declared, via the kit (`testing/FR-034`)",
+        scope: "gate_answers",
+        run: fn argv -> gate_answers(argv) end,
+        fix: {:edit, "each file:line above: a declared action, `refuses: true` or answer/3"}
       ),
       step(
         "lint.examples",
@@ -257,7 +268,7 @@ defmodule Ops.Gates do
         needs: [@compile_step],
         fix:
           {:edit,
-           "the action printed above: add its `*_examples_test.exs` companion or an `untested` reason"}
+           "the action above: add its `*_examples_test.exs` companion or an `untested` reason"}
       ),
       step(
         "lint.tautology",
@@ -265,8 +276,7 @@ defmodule Ops.Gates do
         scope: "lint.tautology",
         run: task("lint.tautology"),
         needs: [@compile_step],
-        fix:
-          {:edit, "each file:line printed above: compute the expected value without the action"}
+        fix: {:edit, "each file:line above: compute the expected value without the action"}
       ),
       step(
         "domain_graph",
@@ -279,7 +289,7 @@ defmodule Ops.Gates do
         needs: [@compile_step],
         fix:
           {:edit,
-           "the edge printed above: call the export; a raise is the script's `--write-baseline --allow-raise` and a reason"}
+           "the edge above: call the export; a raise is the script's `--write-baseline --allow-raise` and a reason"}
       ),
       step(
         "reference_layers",
@@ -290,7 +300,7 @@ defmodule Ops.Gates do
           Mix.Task.rerun("run", ["--no-start", "ops/scripts/reference_layers.exs", "--check"])
         end,
         needs: [@compile_step],
-        fix: {:edit, "the relationship printed above: invert it, or hold the id as data"}
+        fix: {:edit, "the relationship above: invert it, or hold the id as data"}
       ),
       step(
         "context_exports",
@@ -301,8 +311,7 @@ defmodule Ops.Gates do
           Mix.Task.rerun("run", ["--no-start", "ops/scripts/context_exports.exs"])
         end,
         needs: [@compile_step],
-        fix:
-          {:edit, "the reference printed above: name an export, or list it in ops/contexts.exs"}
+        fix: {:edit, "the reference above: name an export, or list it in ops/contexts.exs"}
       ),
       step(
         "layers",
@@ -312,7 +321,7 @@ defmodule Ops.Gates do
           Mix.Task.rerun("run", ["--no-start", "ops/scripts/layers.exs", "check"])
         end,
         needs: [@compile_step],
-        fix: {:edit, "the reference printed above: name a lower layer's public module"}
+        fix: {:edit, "the reference above: name a lower layer's public module"}
       ),
       step(
         "boundary_opt_outs",
@@ -323,8 +332,7 @@ defmodule Ops.Gates do
           Mix.Task.rerun("run", ["--no-start", "ops/scripts/boundary_opt_outs.exs"])
         end,
         needs: [@compile_step],
-        fix:
-          {:edit, "the module printed above: declare its Boundary `deps:` and `exports:` instead"}
+        fix: {:edit, "the module above: declare its Boundary `deps:` and `exports:` instead"}
       ),
       step(
         "package_surface",
@@ -332,7 +340,7 @@ defmodule Ops.Gates do
         command: "package_surface",
         scope: "package_surface",
         run: fn _argv -> package_surface() end,
-        fix: {:edit, "the export, option or read printed above: use, hide or delete it"}
+        fix: {:edit, "the export, option or read above: use, hide or delete it"}
       ),
       step(
         "effects.check",
@@ -341,7 +349,7 @@ defmodule Ops.Gates do
         needs: [@compile_step],
         fix:
           {:edit,
-           "each file:line printed above: declare it in the resource's `effects`; drop stale baseline lines"}
+           "each file:line above: declare it in the resource's `effects`; drop stale baseline lines"}
       ),
       step(
         "axonn.observability.check",
@@ -350,15 +358,13 @@ defmodule Ops.Gates do
         needs: [@compile_step],
         fix:
           {:edit,
-           "each name or file:line printed above: name a declared target, or call the port through `Binding.call/3`"}
+           "each name or file:line above: name a declared target, or call the port through `Binding.call/3`"}
       ),
       step("lint.max_runs", "a `max_runs:` literal states its reason (`verification/FR-019`)",
         scope: "lint.max_runs",
         run: task("lint.max_runs"),
         needs: [@compile_step],
-        fix:
-          {:edit,
-           "each file:line printed above: drop the literal or state its reason in a comment"}
+        fix: {:edit, "each file:line above: drop the literal or state its reason in a comment"}
       ),
       step(
         "usage_rules",
@@ -1136,6 +1142,16 @@ defmodule Ops.Gates do
       do: Code.require_file("ops/lib/gates/source_rules.ex", @root)
 
     Ops.Gates.SourceRules.main([])
+  end
+
+  defp gate_answers(argv) do
+    if !Code.ensure_loaded?(Ops.GateAnswers),
+      do: Code.require_file("ops/lib/gate_answers.ex", @root)
+
+    case Ops.GateAnswers.main(argv) do
+      [] -> Mix.shell().info("gate_answers: clean")
+      findings -> Mix.raise("gate answers report:\n" <> Enum.join(findings, "\n"))
+    end
   end
 
   defp package_tests_module do
