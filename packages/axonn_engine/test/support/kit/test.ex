@@ -12,6 +12,7 @@ defmodule Axonn.Engine.Test do
   alias Axonn.Engine.Flow.Runner
   alias Axonn.Engine.Gates
   alias Axonn.Engine.Pipeline.Info
+  alias Axonn.Engine.Pipelines
   alias Axonn.Engine.Roles.Role
   alias Axonn.Engine.Roles.Base
   alias Axonn.Engine.Roles.Reply
@@ -223,22 +224,69 @@ defmodule Axonn.Engine.Test do
     do: raise(ArgumentError, "run #{run.id} has no open gate to answer (#{run.state})")
 
   @doc """
-  Answers the report's open gate by `action` with `inputs` and drives the run
-  on; raises the `Axonn.Engine.Gate.InvalidAnswer` a refused answer returns.
+  Answers the report's open gate by `action` and drives the run on; raises
+  the `Axonn.Engine.Gate.InvalidAnswer` a refused answer returns. The third
+  argument is the inputs, or options (`testing/FR-034`): `inputs:`,
+  `refuses: true` for an answer meant to be refused, `drive: false` to read
+  the report back without driving the run, and any `Gates.decide/4` option.
+  An action the gate does not declare raises `ArgumentError` before the
+  engine decides, unless `refuses: true`.
   """
-  @spec answer(Report.t(), atom() | String.t(), map()) :: Report.t()
+  @spec answer(Report.t(), atom() | String.t(), map() | keyword()) :: Report.t()
   def answer(%Report{gate: %{}} = report, action, inputs) when is_map(inputs),
     do: decide(report, action, inputs, [])
+
+  def answer(%Report{gate: %{}} = report, action, opts) when is_list(opts) do
+    {inputs, opts} = Keyword.pop(opts, :inputs, %{})
+    decide(report, action, inputs, opts)
+  end
 
   def answer(%Report{gate: nil, run: run}, _action, _inputs),
     do: raise(ArgumentError, "run #{run.id} has no open gate to answer (#{run.state})")
 
-  defp decide(%Report{gate: %{id: gate_id}, run: run, scope: scope}, action, inputs, opts) do
+  defp decide(%Report{gate: %{id: gate_id}, run: run, scope: scope} = report, action, inputs, opts) do
+    {refuses?, opts} = Keyword.pop(opts, :refuses, false)
+    {drive?, opts} = Keyword.pop(opts, :drive, true)
+    if !refuses?, do: declared!(report, action)
+
     case Gates.decide(gate_id, action, inputs, [scope: scope] ++ opts) do
-      {:ok, _run} -> drive(run, scope)
+      {:ok, _run} when drive? -> drive(run, scope)
+      {:ok, _run} -> Report.read(run.id, scope)
       {:error, %Axonn.Engine.Gate.InvalidAnswer{} = invalid} -> raise invalid
       {:error, reason} -> raise ArgumentError, "gate #{gate_id} refused: #{inspect(reason)}"
     end
+  end
+
+  defp declared!(_report, nil), do: :ok
+
+  defp declared!(%Report{gate: gate, run: run}, action) do
+    case Pipelines.gate_declaration(run, gate.kind) do
+      %{actions: [_ | _] = actions} ->
+        names = Enum.map(actions, & &1.name)
+
+        if to_string(action) not in Enum.map(names, &to_string/1) do
+          raise ArgumentError,
+                "gate #{inspect(gate.kind)} of run #{run.id} declares no action " <>
+                  "#{inspect(action)}; it declares #{Enum.map_join(names, ", ", &inspect/1)}. " <>
+                  "Mark an answer meant to be refused with `refuses: true`"
+        end
+
+      _undeclared ->
+        :ok
+    end
+  end
+
+  @doc """
+  The action names every gate reachable from `pipeline` declares: its own
+  gates and the engine's (`testing/FR-034`).
+  """
+  @spec actions(module()) :: [atom()]
+  def actions(pipeline) do
+    for module <- [pipeline, Axonn.Engine.Declaration],
+        gate <- Info.gates(module),
+        action <- gate.actions,
+        uniq: true,
+        do: action.name
   end
 
   @doc """
