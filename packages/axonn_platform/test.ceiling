@@ -1,4 +1,4 @@
 # The platform's test tree (testing/FR-008, testing/FR-009). A count only falls;
 # a raise needs a Ratchet-Raise: trailer.
-lines 24820 # change: port-framework-tests-out-of-the-app
+lines 24810 # change: replace-spawned-tools-with-in-process-calls
 sync 66 # change: port-framework-tests-out-of-the-app

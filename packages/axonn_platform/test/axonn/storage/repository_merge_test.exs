@@ -22,7 +22,6 @@ defmodule Axonn.Storage.RepositoryMergeTest do
   use ExUnit.Case, async: true
   import Axonn.Platform.TestSupport.Helpers, only: [git: 2]
 
-  alias Axonn.Storage.Filesystem
   alias Axonn.Storage.Repository
   alias Axonn.Storage.TestGitTemplate
 
@@ -155,17 +154,7 @@ defmodule Axonn.Storage.RepositoryMergeTest do
 
   defp author, do: Repository.platform_author()
 
-  defp workspace do
-    root =
-      Path.join(
-        Filesystem.root(),
-        "repository-merge-test/w-#{System.unique_integer([:positive])}"
-      )
-
-    TestGitTemplate.copy!(root)
-    on_exit(fn -> File.rm_rf!(root) end)
-    root
-  end
+  defp workspace, do: TestGitTemplate.workspace!("repository-merge-test")
 
   defp snapshot(root) do
     root
