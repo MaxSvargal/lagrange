@@ -110,7 +110,7 @@ defmodule Axonn.Engine.Thread do
   relationships do
     # Exactly one project. The project's `owner_ref` is the tenant
     # id, which is what `Checks.OwnsParent` reads.
-    belongs_to :project, @project do
+    belongs_to :project, Axonn.Engine.HostProject do
       allow_nil?(false)
       public?(true)
       attribute_writable?(true)

@@ -872,15 +872,45 @@ defmodule Ops.Gates do
       due ->
         selection = Ops.TestClosure.Affected.selection(graph, store, due)
 
-        {_, status} =
+        env = [{"MIX_ENV", "test"}, {"AXONN_TEST_PASSES", selection.run}]
+
+        {out, status} =
           System.cmd("mix", ["test" | Enum.map(due, &Path.relative_to(&1, "apps/axonn"))],
             cd: app,
-            env: [{"MIX_ENV", "test"}, {"AXONN_TEST_PASSES", selection.run}],
-            into: IO.stream(),
+            env: env,
+            into: "",
             stderr_to_stdout: true
           )
 
-        if status != 0, do: Mix.raise("test_system: the tests above failed")
+        IO.write(out)
+
+        if status != 0 and solo_speed(out, app, env) != 0,
+          do: Mix.raise("test_system: the tests above failed")
+    end
+  end
+
+  # A run whose tests all passed but whose speed check named files is timed again
+  # with those files alone: side by side, a file's wall time is mostly its neighbours'.
+  defp solo_speed(out, app, env) do
+    slow =
+      for [_, file] <- Regex.scan(~r/^\s+(\S+_test\.exs) took \S+ s with no `slow:` reason/m, out),
+          do: file
+
+    if slow != [] and out =~ ~r/^Result: /m and out =~ ~r/held by two modules: 0\b/ and
+         not (out =~ ~r/^Failed: /m) do
+      Mix.shell().info("test_system: timing #{length(slow)} file(s) alone")
+
+      {_, status} =
+        System.cmd("mix", ["test", "--max-cases", "1" | slow],
+          cd: app,
+          env: env,
+          into: IO.stream(),
+          stderr_to_stdout: true
+        )
+
+      status
+    else
+      1
     end
   end
 

@@ -22,7 +22,7 @@ defmodule Axonn.Platform.DataCase do
 
   setup tags do
     Axonn.Platform.DataCase.setup_sandbox(tags)
-    :ok
+    Axonn.TestKit.IdleDb.track(tags)
   end
 
   @doc "Starts the sandbox owner for a test, or opts a `:real_schemas` test out of it."

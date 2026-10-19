@@ -21,7 +21,9 @@ if config_env() in [:dev, :test] do
     member_resource: Axonn.Accounts.Membership,
     period_platform_tokens: Axonn.Billing.Calculations.PeriodPlatformTokens
 
-  config :axonn, Axonn.Assets.Asset, project_resource: Axonn.Platform.Standalone.Project
+  config :axonn, Axonn.Assets.Asset,
+    project_resource: Axonn.Platform.Standalone.Project,
+    project_table: "hosting_projects"
 
   config :swoosh, :api_client, false
 end
@@ -128,7 +130,9 @@ if config_env() == :test do
       String.to_integer(
         System.get_env("AXONN_TEST_DB_PORT") || System.get_env("AXONN_DB_PORT", "5434")
       ),
-    database: "axonn_test#{System.get_env("MIX_TEST_PARTITION")}",
+    database:
+      System.get_env("AXONN_TEST_DB_NAME") ||
+        "axonn_test#{System.get_env("MIX_TEST_PARTITION")}",
     pool: Ecto.Adapters.SQL.Sandbox,
     pool_size: System.schedulers_online() * 2,
     ownership_timeout: :infinity,

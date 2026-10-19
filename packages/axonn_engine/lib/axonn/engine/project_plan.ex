@@ -124,7 +124,7 @@ defmodule Axonn.Engine.ProjectPlan do
   end
 
   relationships do
-    belongs_to :project, @project do
+    belongs_to :project, Axonn.Engine.HostProject do
       allow_nil?(false)
       public?(true)
       attribute_writable?(true)

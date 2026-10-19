@@ -23,5 +23,6 @@ TestRepo
 {:ok, _} = Axonn.Platform.Supervisor.start_link()
 
 ExUnit.start()
+Axonn.TestKit.IdleDb.attach([TestRepo])
 
 Ecto.Adapters.SQL.Sandbox.mode(TestRepo, :manual)

@@ -10,14 +10,15 @@ defmodule Ops.Gates.SourceRules do
 
   @root Path.expand("../../..", __DIR__)
   @lib "{apps,packages}/*/lib/**/*.ex"
-  @modules ~w(core web ash_way adapter_readers studio_timers telemetry)
+  @modules ~w(core web ash_way adapter_readers studio_timers telemetry consumption_rows)
   @rules [
     Ops.Gates.SourceRules.Core,
     Ops.Gates.SourceRules.Web,
     Ops.Gates.SourceRules.AshWay,
     Ops.Gates.SourceRules.AdapterReaders,
     Ops.Gates.SourceRules.StudioTimers,
-    Ops.Gates.SourceRules.Telemetry
+    Ops.Gates.SourceRules.Telemetry,
+    Ops.Gates.SourceRules.ConsumptionRows
   ]
 
   @type finding :: %{file: String.t(), line: pos_integer() | nil, message: String.t()}

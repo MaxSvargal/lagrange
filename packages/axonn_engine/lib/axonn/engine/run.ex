@@ -762,7 +762,7 @@ defmodule Axonn.Engine.Run do
     # What this run's model calls consumed. Metering keeps the
     # run as an opaque `run_ref` string, not a foreign key, so the join is the
     # filter. Read only by the performance figures.
-    has_many :consumption, Axonn.Engine.Meter.consumption() do
+    has_many :consumption, Axonn.Engine.HostConsumption do
       no_attributes?(true)
       filter(expr(run_ref == type(parent(id), :string)))
     end

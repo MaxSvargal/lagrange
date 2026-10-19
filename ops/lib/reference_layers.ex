@@ -100,20 +100,26 @@ defmodule Ops.ReferenceLayers do
 
   @doc """
   The references `ops/ported_references.exs` declares, each with the
-  destination its config path names (`platform/FR-043`). Raises naming an
+  destination it names or its config path names (`platform/FR-043`). Raises naming an
   entry whose path names nothing.
   """
   @spec ported() :: [edge()]
   def ported do
-    for {source, name, {app, path}} <- @ported |> Code.eval_file() |> elem(0) do
-      case get_in(Application.get_all_env(app), path) do
-        nil ->
-          raise ArgumentError,
-                "#{label(source)}.#{name}: #{inspect(app)} #{inspect(path)} names no module"
+    for {source, name, destination} <- @ported |> Code.eval_file() |> elem(0) do
+      {source, name, destination(source, name, destination)}
+    end
+  end
 
-        destination ->
-          {source, name, destination}
-      end
+  defp destination(_source, _name, destination) when is_atom(destination), do: destination
+
+  defp destination(source, name, {app, path}) do
+    case get_in(Application.get_all_env(app), path) do
+      nil ->
+        raise ArgumentError,
+              "#{label(source)}.#{name}: #{inspect(app)} #{inspect(path)} names no module"
+
+      destination ->
+        destination
     end
   end
 

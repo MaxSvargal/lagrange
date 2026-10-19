@@ -27,24 +27,28 @@ the hook. Nothing runs the suite at commit time or on a merge.
 
 ## Servers and collisions
 
-**Scoped runs reuse a server; full runs get a fresh one.** A run with at
-least one path and no `--only machine_global:true` is scoped: it reuses one
-PostgreSQL container per worktree, labelled with the worktree and a digest
-of the migrations, started for the run and stopped after it. Anything else
-(no paths, `--only machine_global:true`, `mix prepush`, which sets
-`AXONN_TEST_FRESH_DB=1`) is full and gets its own container, removed at the
-end. `run_mode/2` in `apps/axonn/test/mix_tasks/axonn.test.container.ex` is
-the rule. `mix axonn.test.db --status` shows the worktree's server and
-`--stop` removes it; every run removes servers whose worktree is gone or
-that have been stopped for over three days.
+**Every run clones its own database on the one tuned server**
+(`testing/FR-019`, `FR-020`): `axonn-test-pg`, data on tmpfs, durability
+off, stopping after 30 idle minutes. The migrations and roles file
+name a template (`template_name/1`), built once under a lock.
+Each run clones it with `STRATEGY FILE_COPY`, runs on the clone through
+`AXONN_TEST_DB_NAME` and drops it after; dead runs' databases and templates
+unused for three days are reaped.
 
-**Concurrent runs do not collide.** A scoped run holds
-`_build/test/axonn_test_db.lock`; a second scoped run in the same worktree
-takes a fresh container instead of waiting, and a dead run's lock is
-retaken, so two runs never share a database. Setting `AXONN_DB_HOST`, to any
-value, opts out: two runs then share one server and `Axonn.DataCase`'s
-`:real_schemas` sweep truncates the other's tables. Set it only to point a
-run at a server on purpose. (unenforced)
+**A run gets its own server only when it reaches the cluster**:
+`:machine_global` files not excluded, or `AXONN_MACHINE_GLOBAL=1` or
+`AXONN_TEST_FRESH_SERVER=1` (`run_mode/3`). `AXONN_TEST_FRESH_DB=1`, which
+`mix prepush` sets, keeps the shared server; `mix axonn.test.db --stop`
+removes it.
+
+**Concurrent runs do not collide**: no two share a database, so the
+`:real_schemas` sweep truncates only its own. Setting `AXONN_DB_HOST`, to
+any value, opts out onto that server's one database; set it only on
+purpose. (unenforced)
+
+**Every run prints the database cases that ran no query** (`FR-021`); move
+them to `ExUnit.Case`. A full run writes them to `_build/test/idle_db.tsv`,
+graded against `idle_db` in `test.ceiling`.
 
 ⚠️ **The database is not the only shared resource.** `apps/axonn_web`'s
 endpoint port is hashed from the checkout directory and
@@ -76,7 +80,7 @@ false` would run in no shard at all.
   ceiling for a pathological run, not a target. (unenforced)
 * Concurrency is measured like everything else: browser cases are capped at
   `max_cases: 6` (11 failures at 28, none at 6). A partition is safe only as
-  its own `mix test` with its own container (`mix test.lanes`).
+  its own `mix test` with its own database (`mix test.lanes`).
 
 ## What bounds a hung test
 
