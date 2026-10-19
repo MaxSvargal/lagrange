@@ -112,6 +112,7 @@ axonn-loop.rotations
 # is their record: `git checkout 16f37a4a4f -- <path>` restores any of them.
 openspec/changes/*/screenshots/
 openspec/changes/archive/*/screenshots/
+openspec/changes/archive/*/.baseline.json
 apps/*/screenshots/
 
 # Agent worktrees. `pawl run` puts one per change here, and they hold a
