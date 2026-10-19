@@ -1,9 +1,9 @@
 defmodule Axonn.Engine.Test.DataCase do
   @moduledoc """
   The data case of the engine's tests that read its resources directly: a
-  sandbox connection on the platform's test repo, every engine port but the
-  tenants bound to its fake, the tenants port read from the platform's rows,
-  and the records `given:` names (`testing/FR-024`).
+  sandbox connection on the platform's test repo, every engine port bound to
+  its fake but tenants and projects, which are the platform's rows, and the
+  records `given:` names (`testing/FR-024`).
   """
 
   use ExUnit.CaseTemplate
@@ -25,6 +25,7 @@ defmodule Axonn.Engine.Test.DataCase do
     Axonn.TestKit.IdleDb.track(tags)
     :ok = Axonn.Engine.Test.bind_fakes()
     :ok = Axonn.Engine.Test.bind(Axonn.Engine.Tenants, Axonn.Engine.Test.PlatformTenants)
+    :ok = Axonn.Engine.Test.bind(Axonn.Engine.Workspace, Axonn.Engine.Test.PlatformWorkspace)
     {:ok, Axonn.TestKit.Context.build(tags)}
   end
 end

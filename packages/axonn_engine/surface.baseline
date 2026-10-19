@@ -46,6 +46,8 @@ unused Axonn.Engine.Cancellation.cancel_thread_runs/2
 unused Axonn.Engine.Changes.Announce.after_commit/3
 unused Axonn.Engine.Changes.Announce.latest/4
 unused Axonn.Engine.Changes.HoldEnvironment.holder_opts/1
+unused Axonn.Engine.Changes.Release.after_commit/3
+unused Axonn.Engine.Changes.Release.after_write/3
 unused Axonn.Engine.Changes.TerminalTail.atomic/3
 unused Axonn.Engine.Check.Verdict.to_tuple/1
 unused Axonn.Engine.Checks.judge_named/3
@@ -91,9 +93,12 @@ unused Axonn.Engine.Evals.Experiments.arm_for/2
 unused Axonn.Engine.Evals.Replays.Items.check/2
 unused Axonn.Engine.Evals.Replays.ReplayWorker.advance/1
 unused Axonn.Engine.Evals.Replays.ReplayWorker.enqueue/1
+unused Axonn.Engine.Evals.Replays.Rerun.admit/4
 unused Axonn.Engine.Evals.Replays.Rerun.await/2
 unused Axonn.Engine.Evals.Replays.Rerun.dump/1
 unused Axonn.Engine.Evals.Replays.Rerun.enqueue/2
+unused Axonn.Engine.Evals.Replays.Rerun.load/1
+unused Axonn.Engine.Evals.Replays.Rerun.spec/1
 unused Axonn.Engine.Evals.Replays.Rerun.start/4
 unused Axonn.Engine.Evals.Replays.estimate/2
 unused Axonn.Engine.Evals.Replays.outcome/1
