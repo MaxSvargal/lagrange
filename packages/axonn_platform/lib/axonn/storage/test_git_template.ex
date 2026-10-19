@@ -36,13 +36,17 @@ if Mix.env() == :test do
 
     @doc false
     @spec copy!(Path.t()) :: Path.t()
-    def copy!(dest) do
-      File.mkdir_p!(dest)
-      template = Path.join(Process.get(__MODULE__), ".")
+    def copy!(dest), do: copy!(Process.get(__MODULE__), dest)
 
-      case System.cmd("cp", cp_args(template, dest), stderr_to_stdout: true) do
+    @doc false
+    @spec copy!(Path.t(), Path.t()) :: Path.t()
+    def copy!(template, dest) do
+      File.mkdir_p!(dest)
+      source = Path.join(template, ".")
+
+      case System.cmd("cp", cp_args(source, dest), stderr_to_stdout: true) do
         {_, 0} -> dest
-        _ -> File.cp_r!(template, dest) && dest
+        _ -> File.cp_r!(source, dest) && dest
       end
     end
 
