@@ -14,7 +14,7 @@ const BLOCKED = ["mousedown", "mouseup", "click", "auxclick", "dblclick", "conte
 
 export const OP_EVENT = "canvas-editor:op"
 
-export function createEditor({ document: doc, adapter }) {
+export function createEditor({ document: doc, adapter, notify = null }) {
   const view = doc.defaultView
   const host = createDomHost(adapter)
   const history = createHistory()
@@ -32,6 +32,10 @@ export function createEditor({ document: doc, adapter }) {
 
   const overlay = createOverlay(doc, { onHandle: (name, event) => resize.start(name, event) })
 
+  // An answer the person must read goes to `notify` when the host draws it
+  // where it is seen; the frame's own notice is the fallback.
+  const say = (text) => { if (notify) { notify(text) } else { overlay.notice(text) } }
+
   const ours = (node) => node === overlay.host || (node && overlay.host.contains(node))
 
   const editable = (el) =>
@@ -42,7 +46,7 @@ export function createEditor({ document: doc, adapter }) {
     if (typeof check !== "function") { return true }
     const answer = check(el)
     if (answer === true || answer == null) { return true }
-    overlay.notice(answer.instruction || String(answer))
+    say(answer.instruction || String(answer))
     return false
   }
 
@@ -181,7 +185,7 @@ export function createEditor({ document: doc, adapter }) {
     let answer
     try { answer = await promise } catch (error) { answer = { instruction: String(error && error.message ? error.message : error) } }
     if (answer && answer.instruction) {
-      overlay.notice(answer.instruction)
+      say(answer.instruction)
       if (undoable) { history.discard(entry) }
       return answer
     }
@@ -199,7 +203,7 @@ export function createEditor({ document: doc, adapter }) {
     let node
     if (!applied) {
       const result = ops.apply(op, host)
-      if (!result.ok) { overlay.notice(`Cannot ${op.kind} this element`); return null }
+      if (!result.ok) { say(`Cannot ${op.kind} this element`); return null }
       made = result.made
       node = result.node
     } else if (ops.SHARED.includes(op.kind)) {
@@ -416,11 +420,11 @@ export function createEditor({ document: doc, adapter }) {
       if (said && said.instruction) {
         const draft = key && drafts.get(key)
         if (draft) { draft.notice = said.instruction }
-        if (draft && attached && selected === el && !prompting && action.prompt) { openPrompt(action, el) } else { overlay.notice(said.instruction) }
+        if (draft && attached && selected === el && !prompting && action.prompt) { openPrompt(action, el) } else { say(said.instruction) }
         return
       }
       if (key) { drafts.delete(key) }
-    }, (error) => overlay.notice(String(error && error.message ? error.message : error)))
+    }, (error) => say(String(error && error.message ? error.message : error)))
   }
 
   // Veils `target` (an element or an address) as pending until cleared; it
@@ -440,12 +444,12 @@ export function createEditor({ document: doc, adapter }) {
     let answer
     try { answer = adapter.files(list, target) } catch (error) { answer = { instruction: String(error && error.message ? error.message : error) } }
     Promise.resolve(answer).then((said) => {
-      if (said && said.instruction) { overlay.notice(said.instruction); return }
+      if (said && said.instruction) { say(said.instruction); return }
       if (said && said.made && attached) {
         const made = adapter.resolve(said.made)[0]
         if (made) { select(made) }
       }
-    }, (error) => overlay.notice(String(error && error.message ? error.message : error)))
+    }, (error) => say(String(error && error.message ? error.message : error)))
   }
 
   const files = adapter.files ? createFiles({

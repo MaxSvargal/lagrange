@@ -1,9 +1,13 @@
 defmodule Axonn.Passkeys.Strategy.Plug do
   @moduledoc """
   The `passkey` strategy's two phases: `options` answers
-  request options and binds the challenge to the session, beside the last few
-  so each open tab keeps its own; `sign_in` runs the
-  sign-in read and leaves the result to the app's `AuthController`.
+  request options and binds the challenge to the browser in its own signed
+  cookie, beside the last few so each open tab keeps its own; `sign_in` runs
+  the sign-in read and leaves the result to the app's `AuthController`.
+
+  The binding stays out of the session: an options request answered while
+  another request writes the session would put back the session it was sent
+  with, and lose what the other one held.
   """
 
   import Ash.PlugHelpers, only: [get_actor: 1, get_tenant: 1, get_context: 1]
@@ -12,11 +16,9 @@ defmodule Axonn.Passkeys.Strategy.Plug do
   alias AshAuthentication.Errors.AuthenticationFailed
   alias Axonn.Passkeys.Strategy
 
-  @session_key "passkey_challenge"
-  @bound_per_session 8
-
-  @doc "The session key the issued challenge id lives under."
-  def session_key, do: @session_key
+  @cookie "_axonn_passkey"
+  @cookie_max_age 15 * 60
+  @bound_per_browser 8
 
   @doc false
   def options(conn, strategy) do
@@ -31,10 +33,7 @@ defmodule Axonn.Passkeys.Strategy.Plug do
         )
 
       conn
-      |> Plug.Conn.put_session(
-        @session_key,
-        [challenge.id | bound(conn)] |> Enum.take(@bound_per_session)
-      )
+      |> bind([challenge.id | bound(conn)] |> Enum.take(@bound_per_browser))
       |> Plug.Conn.put_resp_content_type("application/json")
       |> Plug.Conn.send_resp(
         200,
@@ -53,8 +52,8 @@ defmodule Axonn.Passkeys.Strategy.Plug do
 
     conn =
       case List.delete(bound, posted) do
-        [] -> Plug.Conn.delete_session(conn, @session_key)
-        rest -> Plug.Conn.put_session(conn, @session_key, rest)
+        [] -> Plug.Conn.delete_resp_cookie(conn, @cookie, cookie_opts(conn))
+        rest -> bind(conn, rest)
       end
 
     params = %{"challenge_id" => posted, "response" => conn.params["credential"]}
@@ -68,10 +67,20 @@ defmodule Axonn.Passkeys.Strategy.Plug do
     store_authentication_result(conn, run_sign_in(strategy, params, opts))
   end
 
+  defp bind(conn, ids),
+    do: Plug.Conn.put_resp_cookie(conn, @cookie, ids, [sign: true] ++ cookie_opts(conn))
+
+  defp cookie_opts(conn),
+    do: [
+      max_age: @cookie_max_age,
+      http_only: true,
+      same_site: "Lax",
+      secure: conn.scheme == :https
+    ]
+
   defp bound(conn) do
-    case Plug.Conn.get_session(conn, @session_key) do
+    case Plug.Conn.fetch_cookies(conn, signed: [@cookie]).cookies[@cookie] do
       ids when is_list(ids) -> Enum.filter(ids, &is_binary/1)
-      id when is_binary(id) -> [id]
       _none -> []
     end
   end
