@@ -501,6 +501,9 @@ unused Axonn.Engine.Runtime.unregister_invocation/1
 unused Axonn.Engine.Size.migration?/1
 unused Axonn.Engine.Size.of_plan/4
 unused Axonn.Engine.Size.touched/2
+unused Axonn.Engine.StageClock.judge/3
+unused Axonn.Engine.StageClock.slice_ms/2
+unused Axonn.Engine.StageClock.start/3
 unused Axonn.Engine.StageLease.held_by_others/2
 unused Axonn.Engine.StageLease.release/2
 unused Axonn.Engine.StageLease.renew/2
@@ -573,6 +576,7 @@ unused Axonn.Engine.Workers.BackfillAttachments.attachment/1
 unused Axonn.Engine.Workers.CompactRunHistoryWorker.idle_days/0
 unused Axonn.Engine.Workers.StageWorker.queued?/2
 unused Axonn.Engine.Workers.StageWorker.quiet_cancel?/1
+unused Axonn.Engine.Workers.StageWorker.settle/2
 unused Axonn.Engine.Workspace.attach_holder/3
 unused Axonn.Engine.Workspace.backfill_holders/2
 unused Axonn.Engine.Workspace.changed_since/3

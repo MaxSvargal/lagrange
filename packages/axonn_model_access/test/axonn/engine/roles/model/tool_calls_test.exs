@@ -6,6 +6,22 @@ defmodule Axonn.Engine.Roles.Model.ToolCallsTest do
   use ExUnit.Case, async: true
 
   describe "the parser, over the shapes the harness actually writes" do
+    @tag subject: "Axonn.Engine.Roles.Model.ToolCalls/tool-result-keeps-result-key"
+    test "a tool result keeps a `result` key even when the tool returned nothing" do
+      {:ok, event} =
+        Axonn.ModelAccess.Cli.Events.parse_event(
+          ~s({"type":"user","message":{"role":"user","content":[) <>
+            ~s({"tool_use_id":"a","type":"tool_result"}]}})
+        )
+
+      assert [fact] = Axonn.ModelAccess.Cli.Events.tool_events(event)
+      assert fact.status == "ok"
+
+      payload = Axonn.Engine.Roles.Model.ToolCalls.payload(fact, "Read")
+      assert Map.has_key?(payload, "result")
+      assert payload["result"] == nil
+    end
+
     @tag subject: "Axonn.ModelAccess.Cli.Events/assistant-turn-opening-several-calls"
     test "an assistant turn opening several calls answers with one fact each" do
       {:ok, event} =

@@ -24,6 +24,24 @@ defmodule Axonn.Engine.SettleStageWorkerTest do
            else
              "ends the run"
            end}"
+    test "an error on try #{tries} of 3 #{if tries < 3, do: "restarts the stage", else: "ends the run"}" do
+      run = running_run()
+      tries = unquote(tries)
+
+      assert :ok = settle(run, %{"outcome" => "error", "reason" => ":boom"}, tries)
+
+      if tries < 3 do
+        assert reload(run).state == :running
+        assert [job] = start_jobs(run)
+        assert job.args["attempt"] == 2
+        assert job.args["tries"] == tries
+        assert job.args["generation"] == "t#{tries}"
+        assert job.args["input"] == %{"objective" => "plan"}
+      else
+        assert %{state: :failed, terminal_cause: :attempts_exhausted} = reload(run)
+        assert start_jobs(run) == []
+      end
+    end
   end
 
   @tag subject: "agents-runs/settle-stage-worker/cancel-ends-run-fault"
