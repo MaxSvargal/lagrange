@@ -32,7 +32,7 @@ oban =
 {:ok, _} = Axonn.Platform.Supervisor.start_link()
 {:ok, _} = Axonn.Engine.Supervisor.start_link()
 
-ExUnit.start()
-Axonn.TestKit.IdleDb.attach([TestRepo])
-Ecto.Adapters.SQL.Sandbox.mode(TestRepo, :manual)
-if mutant = System.get_env("AXONN_MUTANT"), do: Code.require_file(mutant)
+Axonn.TestKit.start(
+  repos: [TestRepo],
+  after: fn -> Ecto.Adapters.SQL.Sandbox.mode(TestRepo, :manual) end
+)
