@@ -33,7 +33,50 @@ defmodule Axonn.Promoted.SignInWithPasskeys.CustomerPasskeysTest do
     |> Ash.destroy()
   end
 
+  defp names(actor), do: :customer |> Passkeys.mine(actor) |> Enum.map(& &1.name)
+
+  defp normalise_destroy(:ok), do: :ok
+  defp normalise_destroy({:ok, _}), do: :ok
+  defp normalise_destroy(other), do: other
+
   describe "accounts/FR-029/S1" do
+    @tag subject: "Axonn.Accounts.Passkey/added-passkey-is-listed-under"
+    test "an added passkey is listed under its default name, then the new name, then not at all" do
+      user = customer!()
+      assert Passkeys.mine(:customer, user) == []
+
+      soft = Passkeys.authenticator(user.id)
+      assert {:ok, added} = Passkeys.register(:customer, user, soft)
+
+      assert [listed] = Passkeys.mine(:customer, user)
+      assert listed.id == added.id
+      assert listed.name =~ "Passkey"
+      assert listed.name =~ Integer.to_string(Date.utc_today().year)
+      assert Passkeys.admitted?(Passkeys.sign_in_with(:customer, soft), user)
+
+      assert {:ok, _renamed} = rename(listed, "Work laptop", user)
+      assert names(user) == ["Work laptop"]
+
+      assert :ok = remove(listed, user) |> normalise_destroy()
+      assert names(user) == []
+      assert Passkeys.stored(:customer, added.id) == nil
+
+      Passkeys.refusal!(Passkeys.sign_in_with(:customer, soft))
+    end
+
+    @tag subject: "Axonn.Accounts.Passkey/authenticator-with-known-model-is"
+    test "an authenticator with a known model is named after it" do
+      user = customer!()
+      known = Base.decode16!("ADCE000235BCC60A648B0B25F1F05503", case: :mixed)
+      soft = Passkeys.authenticator(user.id, aaguid: known)
+
+      assert {:ok, added} = Passkeys.register(:customer, user, soft)
+
+      refute added.name =~ ~r/^Passkey\b/,
+             "a known AAGUID still got the fallback name #{added.name}"
+
+      assert String.trim(added.name) != ""
+    end
   end
 
   describe "accounts/FR-029/S2" do
@@ -111,6 +154,32 @@ defmodule Axonn.Promoted.SignInWithPasskeys.CustomerPasskeysTest do
   end
 
   describe "accounts/FR-029/S3" do
+    @tag subject: "Axonn.Accounts.Passkey/credential-id-another-account-or"
+    test "a credential id another account or the same account holds is refused" do
+      holder = customer!()
+      other = customer!()
+      {held, soft} = Passkeys.registered!(:customer, holder)
+      before = snapshot(Passkeys.stored(:customer, held.id))
+
+      thief = Passkeys.authenticator(other.id, credential_id: soft.credential_id)
+      assert {:error, _} = Passkeys.register(:customer, other, thief)
+
+      again = Passkeys.authenticator(holder.id, credential_id: soft.credential_id)
+      assert {:error, _} = Passkeys.register(:customer, holder, again)
+
+      assert snapshot(Passkeys.stored(:customer, held.id)) == before
+
+      assert Enum.count(Passkeys.stored(:customer), &(&1.credential_id == soft.credential_id)) ==
+               1
+
+      assert Passkeys.mine(:customer, other) == []
+      assert Passkeys.admitted?(Passkeys.sign_in_with(:customer, soft), holder)
+
+      assert {:ok, _fresh} = Passkeys.register(:customer, other, Passkeys.authenticator(other.id))
+
+      assert {:ok, _second} =
+               Passkeys.register(:customer, holder, Passkeys.authenticator(holder.id))
+    end
   end
 
   describe "accounts/FR-029/S4" do

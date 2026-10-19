@@ -55,9 +55,6 @@ defmodule Axonn.Promoted.LetTheDesignerFindPicturesAndSeeItsPage.BrowserHostTest
     end
   end
 
-  describe "deployment/FR-027/S1" do
-  end
-
   describe "deployment/FR-027/S2" do
     setup do
       root =

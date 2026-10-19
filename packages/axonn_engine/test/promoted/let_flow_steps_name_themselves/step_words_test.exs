@@ -57,4 +57,22 @@ defmodule Axonn.Promoted.LetFlowStepsNameThemselves.StepWordsTest do
 
     assert role(probe, :send_receipt).label == "Send receipt"
   end
+
+  @tag subject: "Axonn.Engine.Pipeline.Info/words-in-both-places-refuse"
+  test "words in both places refuse the build" do
+    error =
+      assert_raise Spark.Error.DslError, fn ->
+        compile("""
+        roles do
+          role(:check, label: "Checking", not_implemented: "a probe")
+        end
+
+        flow do
+          step(:check, run: Axonn.Engine.Test.Flows.Bodies.Mark, label: "Checking")
+        end
+        """)
+      end
+
+    assert Exception.message(error) =~ "check"
+  end
 end

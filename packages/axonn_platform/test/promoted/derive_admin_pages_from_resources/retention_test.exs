@@ -97,7 +97,4 @@ defmodule Axonn.Promoted.DeriveAdminFromResources.RetentionTest do
       assert present?(ApiIdempotencyKey, young.id)
     end
   end
-
-  describe "platform/FR-026/S2" do
-  end
 end

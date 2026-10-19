@@ -33,4 +33,19 @@ defmodule Axonn.Promoted.CompileTheEngineRegistryInTheHost.RegistryTest do
     assert {:ok, :coder} = Ash.Type.cast_stored(Axonn.Engine.Role, "coder")
     assert {:ok, "coder"} = Ash.Type.dump_to_native(Axonn.Engine.Role, :coder)
   end
+
+  @tag subject: "Axonn.Engine.Registry/two-pipelines-with-one-name"
+  test "two pipelines with one name refuse the registry module" do
+    source = """
+    defmodule Axonn.Promoted.DuplicateRegistry do
+      use Axonn.Engine.Registry,
+        default: Axonn.Engine.Test.EchoPipeline,
+        pipelines: [Axonn.Engine.Test.EchoPipeline, Axonn.Engine.Test.EchoPipeline],
+        retired: []
+    end
+    """
+
+    error = assert_raise ArgumentError, fn -> Code.compile_string(source) end
+    assert error.message =~ "pipeline_name"
+  end
 end

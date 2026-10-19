@@ -41,9 +41,6 @@ defmodule Axonn.Promoted.StandUpTheAdminApp.HouseTenantTest do
     |> Ash.count!(authorize?: false)
   end
 
-  describe "operators/FR-005/S1" do
-  end
-
   describe "operators/FR-005/S2" do
     @tag subject: "Axonn.Tenancy/suspending-offboarding-or-re-planning"
     test "suspending, offboarding or re-planning the house tenant is refused" do
@@ -65,9 +62,6 @@ defmodule Axonn.Promoted.StandUpTheAdminApp.HouseTenantTest do
                  actor: Generators.Accounts.platform_admin()
                )
     end
-  end
-
-  describe "operators/FR-005/S3" do
   end
 
   describe "tenancy/FR-009/S1" do

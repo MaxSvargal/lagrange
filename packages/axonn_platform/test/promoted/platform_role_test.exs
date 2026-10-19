@@ -67,9 +67,6 @@ defmodule Axonn.Promoted.PlatformRoleTest do
     end
   end
 
-  describe "accounts/FR-020/S2" do
-  end
-
   describe "accounts/FR-020/S3" do
     @tag subject: "Axonn.Accounts.User/no-action-accepts-platform-role"
     test "no action accepts platform_role as input" do

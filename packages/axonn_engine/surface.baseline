@@ -278,6 +278,7 @@ unused Axonn.Engine.Pipeline.Dsl.Verifiers.Support.gate_produces/1
 unused Axonn.Engine.Pipeline.Dsl.Verifiers.Support.name/1
 unused Axonn.Engine.Pipeline.Dsl.Verifiers.Support.verdict/1
 unused Axonn.Engine.Pipeline.Info.all_artifacts/1
+unused Axonn.Engine.Pipeline.Info.artifacts/1
 unused Axonn.Engine.Pipeline.Info.capacity/1
 unused Axonn.Engine.Pipeline.Info.conversation?/1
 unused Axonn.Engine.Pipeline.Info.passes/1

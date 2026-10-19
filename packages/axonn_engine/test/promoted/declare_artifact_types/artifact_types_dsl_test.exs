@@ -35,6 +35,154 @@ defmodule Axonn.Promoted.DeclareArtifactTypes.ArtifactTypesDslTest do
     module
   end
 
+  @tag subject: "Axonn.Engine.Pipeline.Info/well-formed-declaration-compiles-and"
+  test "agents/FR-399/S1 -- a well-formed declaration compiles and is readable" do
+    module =
+      compile("""
+      artifacts do
+        artifact :plan do
+          label "Plan"
+          stored :inline
+          extract {#{@hooks}, :plan}
+        end
+      end
+
+      pipeline do
+        stage :solo do
+          produces [:plan]
+          next :complete
+        end
+      end
+      """)
+
+    assert [artifact] = Axonn.Engine.Pipeline.Info.artifacts(module)
+    assert artifact.name == :plan
+    assert artifact.stored == :inline
+    assert artifact.extract == {Axonn.Promoted.DeclareArtifactTypes.Hooks, :plan}
+  end
+
+  @tag subject: "Axonn.Engine.Pipeline.Info/unrecorded-type-without-reason-is"
+  test "agents/FR-399/S2 -- an unrecorded type without a reason is refused" do
+    for reason <- ["", nil] do
+      reason_line = if reason, do: ~s(reason "#{reason}"), else: ""
+
+      assert_raise Spark.Error.DslError, ~r/code/, fn ->
+        compile("""
+        artifacts do
+          artifact :code do
+            stored :unrecorded
+            #{reason_line}
+          end
+        end
+
+        pipeline do
+          stage :solo do
+            produces [:code]
+            next :complete
+          end
+        end
+        """)
+      end
+    end
+  end
+
+  @tag subject: "Axonn.Engine.Pipeline.Info/extract-hook-missing-at-arity"
+  test "agents/FR-399/S3 -- an extract hook missing at arity 2 is refused" do
+    assert_raise Spark.Error.DslError, ~r/arity_one\/2/, fn ->
+      compile("""
+      artifacts do
+        artifact :plan do
+          stored :inline
+          extract {#{@hooks}, :arity_one}
+        end
+      end
+
+      pipeline do
+        stage :solo do
+          produces [:plan]
+          next :complete
+        end
+      end
+      """)
+    end
+  end
+
+  @tag subject: "Axonn.Engine.Pipeline.Info/stage-consuming-type-only-later"
+  test "agents/FR-400/S1 -- a stage consuming a type only a later stage produces fails compile" do
+    error =
+      assert_raise Spark.Error.DslError, fn ->
+        compile("""
+        artifacts do
+          artifact :plan do
+            stored :inline
+            extract {#{@hooks}, :plan}
+          end
+        end
+
+        pipeline do
+          stage :first do
+            consumes [:plan]
+            next {:role, :second}
+          end
+
+          stage :second do
+            produces [:plan]
+            next :complete
+          end
+        end
+        """)
+      end
+
+    assert Exception.message(error) =~ "first"
+    assert Exception.message(error) =~ "plan"
+  end
+
+  @tag subject: "Axonn.Engine.Pipeline.Info/type-produced-by-two-roles"
+  test "agents/FR-400/S2 -- a type produced by two roles fails compile" do
+    error =
+      assert_raise Spark.Error.DslError, fn ->
+        compile("""
+        artifacts do
+          artifact :plan do
+            stored :inline
+            extract {#{@hooks}, :plan}
+          end
+        end
+
+        pipeline do
+          stage :a do
+            produces [:plan]
+            next {:role, :b}
+          end
+
+          stage :b do
+            produces [:plan]
+            next :complete
+          end
+        end
+        """)
+      end
+
+    message = Exception.message(error)
+    assert message =~ "plan"
+    assert message =~ ":a"
+    assert message =~ ":b"
+  end
+
+  @tag subject: "Axonn.Engine.Pipeline.Info/stage-naming-undeclared-type-fails"
+  test "agents/FR-400/S3 -- a stage naming an undeclared type fails compile" do
+    assert_raise Spark.Error.DslError, ~r/ghost/, fn ->
+      compile("""
+      pipeline do
+        stage :solo do
+          consumes [:ghost]
+          next :complete
+        end
+      end
+      """)
+    end
+  end
+
   @tag subject: "Axonn.Engine.Pipeline.Info/type-gate-produces-satisfies-later"
   test "agents/FR-400/S4 -- a type a gate produces satisfies a later consumer" do
     module =

@@ -59,5 +59,17 @@ defmodule Axonn.Promoted.BillTenantsForPlansAndTokens.Billing.SubscriptionMirror
   end
 
   describe "billing/FR-006/S1" do
+    @tag subject: "Axonn.Billing/past-due-stays-paid-cancellation"
+    test "past due stays paid; the cancellation makes it free", %{tenant: t, plan: p} do
+      Support.subscribe!(t, p)
+      assert Support.tenant!(t).plan == :pro
+
+      assert {:ok, _} = Support.deliver!(t, p, :past_due)
+      assert Support.subscription!(t).status == :past_due
+      assert Support.tenant!(t).plan == :pro
+
+      assert {:ok, _} = Support.deliver!(t, p, :canceled)
+      assert Support.tenant!(t).plan == :free
+    end
   end
 end

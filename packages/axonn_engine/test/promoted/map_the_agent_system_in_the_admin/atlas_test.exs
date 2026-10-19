@@ -3,7 +3,6 @@ defmodule Axonn.Promoted.MapTheAgentSystemInTheAdmin.AtlasTest do
   # Sync: swaps application env the whole node reads
   use ExUnit.Case, async: false
 
-
   alias Axonn.Engine.Atlas
   alias Axonn.Engine.Pipeline
   alias Axonn.Engine.Pipeline.Stage
@@ -38,12 +37,6 @@ defmodule Axonn.Promoted.MapTheAgentSystemInTheAdmin.AtlasTest do
         do: Application.put_env(:axonn_engine, Atlas, previous),
         else: Application.delete_env(:axonn_engine, Atlas)
     end
-  end
-
-  describe "a new stage appears without a drawing" do
-  end
-
-  describe "an undeclared read fails the build" do
   end
 
   describe "an output nobody reads is flagged" do

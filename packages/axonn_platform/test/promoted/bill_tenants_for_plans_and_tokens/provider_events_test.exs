@@ -45,8 +45,44 @@ defmodule Axonn.Promoted.BillTenantsForPlansAndTokens.Billing.ProviderEventsTest
       assert Support.tenant!(t).plan == :pro
       assert [%{outcome: :processed}] = Support.provider_events()
     end
+
+    @tag subject: "Axonn.Billing/replay-after-processing-changes-nothing"
+    test "a replay after processing changes nothing stored", %{tenant: t, plan: p} do
+      event = Support.subscription_event(t, p, :active, ref: "evt_again")
+      {body, headers} = Fake.webhook([event])
+
+      assert {:ok, _} = Axonn.Billing.Webhook.deliver("fake", body, headers)
+      Support.drain()
+      [before] = Support.provider_events()
+
+      tampered = put_in(event, [:subscription, :status], "canceled")
+      {body, headers} = Fake.webhook([tampered])
+      assert {:ok, _} = Axonn.Billing.Webhook.deliver("fake", body, headers)
+      Support.drain()
+
+      assert [after_replay] = Support.provider_events()
+      assert after_replay.payload == before.payload
+      assert Support.subscription!(t).status == :active
+    end
   end
 
   describe "billing/FR-002/S2" do
+    @tag subject: "Axonn.Billing/earlier-update-delivered-late-keeps"
+    test "an earlier update delivered late keeps the later state", %{tenant: t, plan: p} do
+      now = DateTime.utc_now()
+
+      assert {:ok, _} =
+               Support.deliver!(t, p, :past_due, occurred_at: now, ref: "evt_later")
+
+      assert {:ok, _} =
+               Support.deliver!(t, p, :active,
+                 occurred_at: DateTime.add(now, -60, :second),
+                 ref: "evt_earlier"
+               )
+
+      subscription = Support.subscription!(t)
+      assert subscription.status == :past_due
+      assert DateTime.compare(subscription.provider_updated_at, now) == :eq
+    end
   end
 end

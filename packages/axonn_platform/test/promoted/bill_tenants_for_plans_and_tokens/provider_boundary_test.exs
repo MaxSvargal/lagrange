@@ -22,6 +22,14 @@ defmodule Axonn.Promoted.BillTenantsForPlansAndTokens.Billing.ProviderBoundaryTe
   alias Axonn.Platform.TestSupport.Generators
   alias Axonn.Promoted.BillTenantsForPlansAndTokens.Billing.Support
 
+  @resources [
+    Axonn.Billing.Plan,
+    Axonn.Billing.BillingAccount,
+    Axonn.Billing.Subscription,
+    Axonn.Billing.ProviderEvent,
+    Axonn.Billing.UsageReport
+  ]
+
   describe "billing/FR-001/S1" do
     @tag subject: "Axonn.Billing/checkout-webhook-mirror-and-usage"
     @tag given: [:tenant]
@@ -53,6 +61,19 @@ defmodule Axonn.Promoted.BillTenantsForPlansAndTokens.Billing.ProviderBoundaryTe
 
       assert [{:report_usage, [customer_ref, 250, _key]}] = Fake.calls(:report_usage)
       assert customer_ref == Support.account!(tenant).customer_ref
+    end
+
+    @tag subject: "Axonn.Billing/no-billing-resource-names-provider"
+    test "no billing resource names a provider in an attribute or an action" do
+      for resource <- @resources do
+        names =
+          Enum.map(Ash.Resource.Info.attributes(resource), & &1.name) ++
+            Enum.map(Ash.Resource.Info.actions(resource), & &1.name)
+
+        for name <- names do
+          refute to_string(name) =~ ~r/stripe/i, "#{inspect(resource)}.#{name} names a provider"
+        end
+      end
     end
   end
 

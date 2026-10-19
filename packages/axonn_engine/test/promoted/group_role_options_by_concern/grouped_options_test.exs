@@ -17,4 +17,40 @@ defmodule Axonn.Promoted.GroupRoleOptionsByConcern.GroupedOptionsTest do
     assert message =~ "ops/baselines/role_options.ceiling"
     assert :ok = Axonn.Engine.RoleOptions.within_ceiling(count)
   end
+
+  defp compile(options) do
+    name = "Axonn.Promoted.GroupRoleOptionsByConcern.Probe#{System.unique_integer([:positive])}"
+
+    Code.compile_string("""
+    defmodule #{name} do
+      use Axonn.Engine.Pipeline.Dsl
+
+      roles do
+        role :worker, label: "Work", not_implemented: "a probe"
+      end
+
+      model do
+        role_options :worker, #{options}
+      end
+
+      pipeline do
+        stage :worker, next: :complete
+      end
+    end
+    """)
+  end
+
+  @tag subject: "Axonn.Engine.RoleOptions/flat-option-refuses-build"
+  test "a flat option refuses the build" do
+    error = assert_raise Spark.Error.DslError, fn -> compile("judges: true") end
+    assert Exception.message(error) =~ "judges"
+    assert Exception.message(error) =~ "escalation"
+  end
+
+  @tag subject: "Axonn.Engine.RoleOptions/option-under-wrong-concern-refuses"
+  test "an option under the wrong concern refuses the build" do
+    error = assert_raise Spark.Error.DslError, fn -> compile("prompt: [judges: true]") end
+    assert Exception.message(error) =~ "judges"
+    assert Exception.message(error) =~ "escalation"
+  end
 end

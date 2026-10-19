@@ -32,21 +32,6 @@ defmodule Axonn.Promoted.StandUpTheAdminApp.OperatorSecondFactorTest do
     :ok
   end
 
-  describe "operators/FR-006/S1" do
-  end
-
-  describe "operators/FR-006/S2" do
-  end
-
-  describe "operators/FR-006/S3" do
-  end
-
-  describe "operators/FR-007/S1" do
-  end
-
-  describe "operators/FR-007/S2" do
-  end
-
   describe "operators/FR-008/S1" do
     @tag subject: "Axonn.Operators.Checks.RecentSecondFactor/map-carrying-fresh-stepped-up"
     test "a map carrying a fresh stepped_up_at is not an operator" do
