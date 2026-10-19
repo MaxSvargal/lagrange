@@ -172,5 +172,4 @@ defmodule Axonn.Engine.RunStartTest do
       refute persisted(run).holds_tenant_slot?
     end
   end
-
 end

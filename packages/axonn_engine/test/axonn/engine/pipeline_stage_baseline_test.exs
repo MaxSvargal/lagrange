@@ -18,7 +18,6 @@ defmodule Axonn.Engine.PipelineStageBaselineTest do
     )
   end
 
-
   @tag subject: "Axonn.Engine.Pipeline/every-declared-stage-baseline"
   test "every declared stage is in the baseline" do
     baseline = baseline()

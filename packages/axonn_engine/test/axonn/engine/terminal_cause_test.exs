@@ -425,9 +425,7 @@ defmodule Axonn.Engine.TerminalCauseTest do
       # It is writable, not merely declared. A member no action accepts is a
       # vocabulary entry with no ending behind it.
       assert {:ok, run} =
-               Engine.fail_run(running(ctx), :stranded, %{failed_stage: :shout},
-                 scope: ctx.scope
-               )
+               Engine.fail_run(running(ctx), :stranded, %{failed_stage: :shout}, scope: ctx.scope)
 
       assert run.terminal_cause == :stranded
     end

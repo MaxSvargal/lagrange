@@ -119,7 +119,9 @@ defmodule Axonn.Engine.Test.Generators.Engine do
     {:ok, _} =
       Axonn.Platform.TestRepo.transaction(fn ->
         %{rows: [[row]]} =
-          Axonn.Platform.TestRepo.query!("SELECT to_jsonb(r) FROM engine_runs r WHERE id = $1", [old])
+          Axonn.Platform.TestRepo.query!("SELECT to_jsonb(r) FROM engine_runs r WHERE id = $1", [
+            old
+          ])
 
         Axonn.Platform.TestRepo.query!(
           "UPDATE engine_runs SET state = 'completed', environment_id = NULL WHERE id = $1",
@@ -248,7 +250,10 @@ defmodule Axonn.Engine.Test.Generators.Engine do
         }
   def run_tool_stage(run, tool, opts \\ []) do
     scope = Keyword.get(opts, :scope) || Tenancy.new_scope()
-    stage = stage(run: run, role: Keyword.get(opts, :role, run.current_stage || :shout), scope: scope)
+
+    stage =
+      stage(run: run, role: Keyword.get(opts, :role, run.current_stage || :shout), scope: scope)
+
     {:ok, context} = Axonn.Engine.Roles.Context.new(run, stage, tool)
 
     %{

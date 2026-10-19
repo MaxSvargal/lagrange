@@ -26,8 +26,7 @@ defmodule Axonn.Engine.Roles.Model.Delegated.RawStreamTest do
   end
 
   describe "the record cannot cost the run" do
-    @tag subject:
-           "Axonn.Engine.Roles.Model.Delegated.RawStream/write-closed-sink-disables-rather"
+    @tag subject: "Axonn.Engine.Roles.Model.Delegated.RawStream/write-closed-sink-disables-rather"
     test "a write to a closed sink disables it rather than raising", ctx do
       path = Path.join(ctx.root, "closed.ndjson")
       device = RawStream.open(ctx.root, true)

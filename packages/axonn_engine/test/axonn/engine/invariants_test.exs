@@ -108,5 +108,4 @@ defmodule Axonn.Engine.InvariantsTest do
 
     assert [%{code: :always_broken}] = Engine.list_walls_for_run!(ctx.run.id, actor: ctx.admin)
   end
-
 end

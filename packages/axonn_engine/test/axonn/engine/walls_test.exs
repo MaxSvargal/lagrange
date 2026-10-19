@@ -20,6 +20,7 @@ defmodule Axonn.Engine.WallsTest do
           tenant_id: tenant.id,
           thread_id: thread.id,
           project_id: project.id,
+          route: :echo,
           starting_stage: :say,
           instruction: "build",
           environment_id: Ash.UUID.generate()

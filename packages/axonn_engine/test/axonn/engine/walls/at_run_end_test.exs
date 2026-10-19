@@ -77,7 +77,7 @@ defmodule Axonn.Engine.Walls.AtRunEndTest do
             thread_id: thread.id,
             project_id: project.id,
             route: :echo,
-          starting_stage: :say,
+            starting_stage: :say,
             instruction: "build",
             environment_id: Ash.UUID.generate()
           },
@@ -172,7 +172,7 @@ defmodule Axonn.Engine.Walls.AtRunEndTest do
                        thread_id: ctx.run.thread_id,
                        project_id: ctx.run.project_id,
                        route: :echo,
-          starting_stage: :say,
+                       starting_stage: :say,
                        instruction: "again",
                        environment_id: Ash.UUID.generate()
                      },
