@@ -31,21 +31,16 @@ defmodule Axonn.Storage.ContentTest do
 
     @tag subject: "Axonn.Storage.Content/swallow-their-near-neighbours"
     test "do not swallow their near neighbours" do
-      # ⚠️ RIFF is also WAV and AVI. A check that stopped at `RIFF` would store
-      # an audio file as an image, and the format tag is the only thing that
-      # separates them.
-      wav = "RIFF" <> <<36, 0, 0, 0>> <> "WAVEfmt "
-      avi = "RIFF" <> <<36, 0, 0, 0>> <> "AVI LIST"
-
-      assert Content.media_type(wav) == {:error, {:unsupported_content, :unrecognised}}
-      assert Content.media_type(avi) == {:error, {:unsupported_content, :unrecognised}}
-
-      mp4 = <<0, 0, 0, 24>> <> "ftypisom" <> <<0, 0, 2, 0>>
-      assert Content.media_type(mp4) == {:error, {:unsupported_content, :unrecognised}}
-
+      # ⚠️ RIFF is also WAV and AVI: a check that stopped at `RIFF` would store
+      # audio as an image. Only the format tag separates them.
       # ⚠️ Two bytes of JPEG SOI are not a JPEG. Any binary may open `0xFF 0xD8`.
-      assert Content.media_type(<<0xFF, 0xD8, 0x00, 0x00>>) ==
-               {:error, {:unsupported_content, :unrecognised}}
+      for bytes <- [
+            "RIFF" <> <<36, 0, 0, 0>> <> "WAVEfmt ",
+            "RIFF" <> <<36, 0, 0, 0>> <> "AVI LIST",
+            <<0, 0, 0, 24>> <> "ftypisom" <> <<0, 0, 2, 0>>,
+            <<0xFF, 0xD8, 0x00, 0x00>>
+          ],
+          do: assert(Content.media_type(bytes) == {:error, {:unsupported_content, :unrecognised}})
     end
 
     @tag subject: "Axonn.Storage.Content/never-misread-themselves-header-truncated"
@@ -181,8 +176,7 @@ defmodule Axonn.Storage.ContentTest do
       # drifted from the recogniser would advertise a kind that gets refused.
       returned =
         [@png, @jpeg, @gif89, @webp, @avif, @pdf, "text"]
-        |> Enum.map(&Content.media_type/1)
-        |> Enum.map(fn {:ok, type} -> type end)
+        |> Enum.map(&(&1 |> Content.media_type() |> elem(1)))
         |> Enum.uniq()
         |> Enum.sort()
 
