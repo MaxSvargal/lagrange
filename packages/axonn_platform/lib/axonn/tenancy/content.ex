@@ -107,10 +107,25 @@ defmodule Axonn.Tenancy.Content do
   defp blocked_by(child, keys) do
     for relationship <- Ash.Resource.Info.relationships(child),
         relationship.type == :belongs_to,
-        relationship.destination != child,
-        Map.has_key?(keys, relationship.destination),
+        parent <- [removed_owner(relationship.destination, keys)],
+        parent not in [nil, child],
         blocking?(child, relationship.name),
-        do: relationship.destination
+        do: parent
+  end
+
+  # A package names a stand-in for a host table it cannot reach; the purge
+  # orders by the resource that owns that table.
+  defp removed_owner(destination, keys) do
+    cond do
+      Map.has_key?(keys, destination) ->
+        destination
+
+      Ash.DataLayer.data_layer(destination) == AshPostgres.DataLayer ->
+        Enum.find(Map.keys(keys), &(table(&1) == table(destination)))
+
+      true ->
+        nil
+    end
   end
 
   defp blocking?(resource, relationship_name) do
