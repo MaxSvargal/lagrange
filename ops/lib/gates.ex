@@ -49,6 +49,7 @@ defmodule Ops.Gates do
               Ops.GateAnswers,
               Ops.PackageTests,
               Ops.ProductTests,
+              Ops.GraderRefs,
               Ops.PromotedPointers,
               Ops.TestClosure
             ]}
@@ -628,6 +629,14 @@ defmodule Ops.Gates do
 
     for %{file: file, to: to} <- Ops.PromotedPointers.fix(@root),
         do: Mix.shell().info("promoted-to: #{file} -> #{to}")
+
+    if !Code.ensure_loaded?(Ops.GraderRefs),
+      do: Code.require_file("ops/lib/grader_refs.ex", @root)
+
+    case @root |> Ops.GraderRefs.fix() |> Ops.GraderRefs.report() do
+      "" -> :ok
+      report -> Mix.shell().info(String.trim_trailing(report))
+    end
   end
 
   @doc """
