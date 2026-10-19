@@ -31,5 +31,5 @@ TestRepo
 Axonn.TestKit.start(
   repos: [TestRepo],
   tiers: [:integration_cli],
-  after: fn -> Ecto.Adapters.SQL.Sandbox.mode(TestRepo, :manual) end
+  sandbox: :manual
 )

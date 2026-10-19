@@ -6,18 +6,20 @@ defmodule Ops.TierLanes do
   """
 
   @root Path.expand("../..", __DIR__)
-  @generic "packages/axonn_resource/test/support/test_kit/tiers.exs"
-  @product "ops/tiers.exs"
+  @sources [
+    {Axonn.TestKit.Tiers.Generic, "packages/axonn_resource/lib/axonn/test_kit/tiers.exs"},
+    {Ops.Tiers, "ops/tiers.exs"}
+  ]
 
-  @type lane :: {String.t(), String.t(), [String.t()] | {:script, String.t()}, [{String.t(), String.t()}]}
+  @type lane ::
+          {String.t(), String.t(), [String.t()] | {:script, String.t()},
+           [{String.t(), String.t()}]}
 
   @doc "Each declared tier's data, generic then product, a product entry extending the generic one of its tag."
   @spec tiers() :: [keyword()]
   def tiers do
-    for file <- [@generic, @product],
-        path = Path.join(@root, file),
-        File.regular?(path),
-        entry <- path |> Code.eval_file() |> elem(0),
+    for {module, file} <- @sources,
+        entry <- entries(module, Path.join(@root, file)),
         reduce: [] do
       acc ->
         case Enum.find_index(acc, &(&1[:tag] == entry[:tag])) do
@@ -25,6 +27,11 @@ defmodule Ops.TierLanes do
           at -> List.update_at(acc, at, &Keyword.merge(&1, entry))
         end
     end
+  end
+
+  defp entries(module, path) do
+    if not Code.ensure_loaded?(module) and File.regular?(path), do: Code.require_file(path)
+    if Code.ensure_loaded?(module), do: apply(module, :entries, []), else: []
   end
 
   @doc "The prepush tier lanes, each with its tag. `env` is a base list or a function of the suite's directory."

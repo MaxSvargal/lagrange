@@ -32,7 +32,4 @@ oban =
 {:ok, _} = Axonn.Platform.Supervisor.start_link()
 {:ok, _} = Axonn.Engine.Supervisor.start_link()
 
-Axonn.TestKit.start(
-  repos: [TestRepo],
-  after: fn -> Ecto.Adapters.SQL.Sandbox.mode(TestRepo, :manual) end
-)
+Axonn.TestKit.start(repos: [TestRepo], sandbox: :manual)
