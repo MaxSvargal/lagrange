@@ -1,0 +1,92 @@
+defmodule Axonn.Engine.Flow.RunnerTest do
+  @moduledoc """
+  `agents/FR-463`, `agents/FR-465`: a refused undo is recorded and the
+  unwinding goes on, and a signal is a log entry kept for a live run only.
+  """
+  # Sync: drains the shared stages queue and binds a global telemetry handler.
+  use Axonn.Engine.Test.DataCase, async: false
+
+  alias Axonn.Engine.Test
+
+  @moduletag given: [:tenant, scope: :platform_admin]
+  setup do
+    test = self()
+    id = {__MODULE__, make_ref()}
+
+    :telemetry.attach(
+      id,
+      [:axonn, :test, :flow_body],
+      fn _event, _measure, meta, _ -> send(test, {:hit, meta.step, meta.data}) end,
+      nil
+    )
+
+    on_exit(fn -> :telemetry.detach(id) end)
+    :ok
+  end
+
+  defp hits do
+    receive do
+      {:hit, step, data} -> [{step, data} | hits()]
+    after
+      0 -> []
+    end
+  end
+
+  defp of_kind(report, kind), do: for(%{kind: ^kind} = e <- report.events, do: e.payload)
+
+  defp field(payload, key), do: Map.get(payload, key, Map.get(payload, String.to_atom(key)))
+
+  @tag subject: "agents-runs/flow-runner/undo-keeps-refusing-records-compensation"
+  test "an undo that keeps refusing records :compensation_failed and the older steps still unwind",
+       %{scope: scope} do
+    report = Test.run(Axonn.Engine.Test.Flows.StuckSaga, %{}, scope: scope)
+
+    assert hits() == [
+             {:a, :run},
+             {:b, :run},
+             {:c, :run},
+             {:b, :compensate},
+             {:b, :compensate},
+             {:a, :compensate}
+           ]
+
+    assert [failed] = of_kind(report, :compensation_failed)
+    assert field(failed, "step") == "b"
+    assert field(failed, "reason") =~ "cannot undo"
+
+    assert Enum.map(of_kind(report, :step_compensated), &field(&1, "step")) == ["a"]
+    assert report.run.state == :failed
+    assert report.run.failed_stage == :c
+  end
+
+  @tag subject: "Axonn.Engine/signal-received-entry-carries-signal"
+  test "a :signal_received entry carries the signal, and a finished run takes none",
+       %{scope: scope} do
+    waiting = Test.run(Axonn.Engine.Test.Flows.Signals, %{}, scope: scope)
+    done = Test.signal(waiting, :answered, %{"answer" => "yes"})
+
+    assert [received] = of_kind(done, :signal_received)
+    assert field(received, "name") == "answered"
+    assert field(received, "payload") == %{"answer" => "yes"}
+    assert done.run.state == :completed
+
+    assert :ok == Axonn.Engine.signal(done.run.id, :answered, %{"answer" => "late"}, scope: scope)
+
+    after_end = Test.resume(done)
+
+    assert length(of_kind(after_end, :signal_received)) == 1
+    assert after_end.run.state == :completed
+  end
+
+  @tag subject: "Axonn.Engine.Cancellation/cancelling-flow-s-runs-stops"
+  test "cancelling a flow's runs stops its waiting runs and leaves other flows alone",
+       %{scope: scope} do
+    waiting = Test.run(Axonn.Engine.Test.Flows.Signals, %{}, scope: scope)
+    other = Test.run(Axonn.Engine.Test.Flows.Waits, %{}, scope: scope)
+
+    assert {:ok, 1} = Axonn.Engine.Cancellation.cancel_flow_runs(:flow_signal)
+
+    assert Test.resume(waiting).run.state == :cancelled
+    assert Test.resume(other).run.state == :waiting
+  end
+end

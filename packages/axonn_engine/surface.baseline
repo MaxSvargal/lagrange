@@ -12,6 +12,7 @@ unused Axonn.Agents.Workers.RunReconcileWorker.perform/1
 unused Axonn.Agents.Workers.RunStageWorker.perform/1
 unused Axonn.Agents.Workers.SettleStageWorker.perform/1
 unused Axonn.Engine.Account.record/3
+unused Axonn.Engine.Admission.reconcile/2
 unused Axonn.Engine.Admission.release/1
 unused Axonn.Engine.Artifacts.StageFields.none/2
 unused Axonn.Engine.Artifacts.StageFields.output/2
@@ -48,6 +49,7 @@ unused Axonn.Engine.Changes.Announce.latest/4
 unused Axonn.Engine.Changes.HoldEnvironment.holder_opts/1
 unused Axonn.Engine.Changes.Release.after_commit/3
 unused Axonn.Engine.Changes.Release.after_write/3
+unused Axonn.Engine.Changes.SettleLapsedStage.resume_allowance/0
 unused Axonn.Engine.Changes.TerminalTail.atomic/3
 unused Axonn.Engine.Check.Verdict.to_tuple/1
 unused Axonn.Engine.Checks.judge_named/3
@@ -77,6 +79,7 @@ unused Axonn.Engine.Config.task_supervisor/0
 unused Axonn.Engine.Conversation.prompt/2
 unused Axonn.Engine.Conversation.turn/1
 unused Axonn.Engine.Digest.bytes/1
+unused Axonn.Engine.Directives.take_pending/2
 unused Axonn.Engine.EnvironmentConflict.conflict?/1
 unused Axonn.Engine.Escalation.at_send_back/2
 unused Axonn.Engine.Escalation.bounds/1
@@ -499,6 +502,8 @@ unused Axonn.Engine.Size.migration?/1
 unused Axonn.Engine.Size.of_plan/4
 unused Axonn.Engine.Size.touched/2
 unused Axonn.Engine.StageLease.held_by_others/2
+unused Axonn.Engine.StageLease.release/2
+unused Axonn.Engine.StageLease.renew/2
 unused Axonn.Engine.StageLease.renew_all/2
 unused Axonn.Engine.StageLeases.start_link/1
 unused Axonn.Engine.StageProducts.all/1
@@ -542,6 +547,7 @@ unused Axonn.Engine.Teardown.stop_agents/2
 unused Axonn.Engine.Teardown.suspending_states/0
 unused Axonn.Engine.Teardown.suspension_survivors/0
 unused Axonn.Engine.TenantAdmission.cap/1
+unused Axonn.Engine.TenantAdmission.default_cap/0
 unused Axonn.Engine.TenantAdmission.held/1
 unused Axonn.Engine.Tenants.active/0
 unused Axonn.Engine.Tenants.ensure/2

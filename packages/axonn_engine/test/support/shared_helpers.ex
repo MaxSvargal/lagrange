@@ -23,6 +23,7 @@ defmodule Axonn.Engine.Test.SharedHelpers do
           tenant_id: tenant.id,
           thread_id: thread.id,
           project_id: project.id,
+          route: :echo,
           instruction: label,
           scope_snapshot: %{"tenant_id" => tenant.id}
         },
