@@ -12,7 +12,8 @@ defmodule Ops.TestClosure.Recorder do
   A file is recorded when the suite finished, at least one of its tests
   passed, none failed and none is tagged `machine_global`. Every file a test
   ran in, `machine_global` ones too, has its modules' wall time recorded
-  (`Ops.TestClosure.Store.record_duration/4`).
+  (`Ops.TestClosure.Store.record_duration/4`); each test that passed or failed has its own
+  (`Ops.TestClosure.Store.record_test_durations/3`).
   """
   use GenServer
 
@@ -33,12 +34,13 @@ defmodule Ops.TestClosure.Recorder do
       |> File.read!()
       |> :erlang.binary_to_term()
 
-    {:ok, %{run: run, files: %{}, started: %{}, times: %{}, interrupted?: false}}
+    {:ok, %{run: run, files: %{}, started: %{}, times: %{}, tests: %{}, interrupted?: false}}
   end
 
   @impl GenServer
-  def handle_cast({:test_finished, %ExUnit.Test{tags: tags, state: state}}, acc) do
-    {:noreply, note(acc, tags[:file], outcome(state), tags[:machine_global])}
+  def handle_cast({:test_finished, %ExUnit.Test{tags: tags, state: state} = test}, acc) do
+    outcome = outcome(state)
+    {:noreply, acc |> note(tags[:file], outcome, tags[:machine_global]) |> time_test(test, outcome)}
   end
 
   def handle_cast({:module_started, %ExUnit.TestModule{name: name}}, acc) do
@@ -72,6 +74,15 @@ defmodule Ops.TestClosure.Recorder do
   defp outcome({:invalid, _}), do: :failed
   defp outcome(_skipped_or_excluded), do: :skipped
 
+  defp time_test(acc, %{tags: %{file: file}} = test, outcome)
+       when is_binary(file) and outcome in [:passed, :failed] and is_integer(test.time) do
+    file = Path.expand(file)
+    ms = div(test.time, 1000)
+    update_in(acc.tests, &Map.update(&1, file, %{test.name => ms}, fn t -> Map.put(t, test.name, ms) end))
+  end
+
+  defp time_test(acc, _test, _outcome), do: acc
+
   defp time(acc, nil, _started), do: acc
   defp time(acc, _file, nil), do: acc
 
@@ -94,8 +105,16 @@ defmodule Ops.TestClosure.Recorder do
     %{acc | files: Map.put(acc.files, file, entry)}
   end
 
-  defp finish(%{run: run, files: files, times: times}) do
+  defp finish(%{run: run, files: files, times: times, tests: tests}) do
     store = run.store
+
+    for {file, named} <- tests do
+      Ops.TestClosure.Store.record_test_durations(
+        store,
+        Path.relative_to(file, run.root),
+        Map.new(named, fn {name, ms} -> {to_string(name), ms} end)
+      )
+    end
 
     for {file, entry} <- files,
         entry.passed + entry.failed > 0,

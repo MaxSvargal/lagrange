@@ -51,6 +51,7 @@ defmodule Ops.Gates do
               Ops.PackageTests,
               Ops.ProductTests,
               Ops.GraderRefs,
+              Ops.Quarantine,
               Ops.PromotedPointers,
               Ops.TestClosure
             ]}
@@ -130,7 +131,8 @@ defmodule Ops.Gates do
             {"test.affected",
              "the test files with no recorded pass, in lanes (`testing/FR-003`)"},
             {"test.contracts", "every open change's contract graders"},
-            {"test.tiers", "the tiers no default run includes"}
+            {"test.tiers", "the tiers no default run includes"},
+            {"test.quarantine", "the quarantined tests, report-only; never fails (`testing/FR-050`)"}
           ] do
         step(name, checks,
           run: task(name),
@@ -254,6 +256,14 @@ defmodule Ops.Gates do
         run: fn argv -> product_tests(argv) end,
         fix:
           {:edit, "each file:line above; raise test.ceiling only with a `Ratchet-Raise:` trailer"}
+      ),
+      step(
+        "quarantine",
+        "a quarantine tag has an owner, a date under 14 days and a place under the ceiling (`testing/FR-050`)",
+        run: fn _argv -> quarantine() end,
+        fix:
+          {:edit,
+           "each test above: fix it and remove the tag; a tag with no owner or date, or over 14 days old, fails"}
       ),
       step(
         "gate_answers",
@@ -1175,6 +1185,15 @@ defmodule Ops.Gates do
       do: Code.require_file("ops/lib/gates/source_rules.ex", @root)
 
     Ops.Gates.SourceRules.main([])
+  end
+
+  defp quarantine do
+    if !Code.ensure_loaded?(Ops.Quarantine), do: Code.require_file("ops/lib/quarantine.ex", @root)
+
+    case Ops.Quarantine.main(@root) do
+      [] -> Mix.shell().info("quarantine: clean")
+      findings -> Mix.raise("quarantine report:\n" <> Enum.join(findings, "\n"))
+    end
   end
 
   defp gate_answers(argv) do

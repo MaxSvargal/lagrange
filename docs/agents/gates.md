@@ -45,6 +45,7 @@ declares no fix, and `mix gates.check --write` regenerates it.
 | `source_rules` | the rules about source text (`testing/FR-026`) | diff | `compile` | edit each file:line above, or permit it in its rule |
 | `package_tests` | a framework package's tests stay standalone, keyed, unhurried and under its test.ceiling (`testing/FR-006` to `FR-010`) | diff |  | edit each file:line above; raise test.ceiling only with a `Ratchet-Raise:` trailer |
 | `product_tests` | framework form, keyed, no sleep, sync reason, under test.ceiling (`testing/FR-011`..`FR-015`) | diff |  | edit each file:line above; raise test.ceiling only with a `Ratchet-Raise:` trailer |
+| `quarantine` | a quarantine tag has an owner, a date under 14 days and a place under the ceiling (`testing/FR-050`) | whole |  | edit each test above: fix it and remove the tag; a tag with no owner or date, or over 14 days old, fails |
 | `gate_answers` | test gate answers are declared, via the kit (`testing/FR-034`) | diff |  | edit each file:line above: a declared action, `refuses: true` or answer/3 |
 | `lint.examples` | a changed action has a companion or an untested reason (`verification/FR-009`) | diff | `compile` | edit the action above: add its `*_examples_test.exs` companion or an `untested` reason |
 | `lint.tautology` | no ensures or expect runs the action it checks (`verification/FR-006`) | diff | `compile` | edit each file:line above: compute the expected value without the action |
@@ -79,6 +80,7 @@ declares no fix, and `mix gates.check --write` regenerates it.
 | `source_rules` | the rules about source text (`testing/FR-026`) | whole | `compile` | edit each file:line above, or permit it in its rule |
 | `package_tests` | a framework package's tests stay standalone, keyed, unhurried and under its test.ceiling (`testing/FR-006` to `FR-010`) | whole |  | edit each file:line above; raise test.ceiling only with a `Ratchet-Raise:` trailer |
 | `product_tests` | framework form, keyed, no sleep, sync reason, under test.ceiling (`testing/FR-011`..`FR-015`) | whole |  | edit each file:line above; raise test.ceiling only with a `Ratchet-Raise:` trailer |
+| `quarantine` | a quarantine tag has an owner, a date under 14 days and a place under the ceiling (`testing/FR-050`) | whole |  | edit each test above: fix it and remove the tag; a tag with no owner or date, or over 14 days old, fails |
 | `gate_answers` | test gate answers are declared, via the kit (`testing/FR-034`) | whole |  | edit each file:line above: a declared action, `refuses: true` or answer/3 |
 | `lint.examples` | a changed action has a companion or an untested reason (`verification/FR-009`) | whole | `compile` | edit the action above: add its `*_examples_test.exs` companion or an `untested` reason |
 | `lint.tautology` | no ensures or expect runs the action it checks (`verification/FR-006`) | whole | `compile` | edit each file:line above: compute the expected value without the action |
@@ -101,6 +103,7 @@ declares no fix, and `mix gates.check --write` regenerates it.
 | `test.affected` | the test files with no recorded pass, in lanes (`testing/FR-003`) | whole | all above | edit the failing test in the lane log above |
 | `test.contracts` | every open change's contract graders | whole | all above | edit the failing test in the lane log above |
 | `test.tiers` | the tiers no default run includes | whole | all above | edit the failing test in the lane log above |
+| `test.quarantine` | the quarantined tests, report-only; never fails (`testing/FR-050`) | whole | all above | edit the failing test in the lane log above |
 
 `mix openspec.check`:
 

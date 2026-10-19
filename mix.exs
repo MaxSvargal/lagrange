@@ -28,6 +28,8 @@ defmodule Axonn.Umbrella.MixProject do
         "test.affected": :test,
         "test.contracts": :test,
         "test.tiers": :test,
+        "test.quarantine": :test,
+        "test.durations": :test,
         "test.live": :test,
         "test.properties": :test,
         verify: :test,
@@ -147,6 +149,10 @@ defmodule Axonn.Umbrella.MixProject do
       # Open changes' contract graders, all or the named change ids.
       "test.contracts": [&test_contracts/1],
       "test.tiers": [&test_tiers/1],
+      # The quarantined tests, report-only: never fails (`testing/FR-050`).
+      "test.quarantine": [&test_quarantine/1],
+      # The slowest recorded files, or with `--tests` the slowest tests (`testing/FR-050`).
+      "test.durations": [&test_durations/1],
       # Real model calls; on request only, never a gate step.
       "test.live": [&test_live/1],
       # Every property at the nightly profile (`verification/FR-019`).
@@ -290,6 +296,32 @@ defmodule Axonn.Umbrella.MixProject do
     store = Ops.TestClosure.Store.default(".")
     graph = Ops.TestClosure.build(".", cache: affected.cache(store))
     test_side_by_side(Enum.flat_map(tier_lanes(), &due_tier(&1, graph, store, affected)), nil)
+  end
+
+  defp test_quarantine(_args) do
+    Mix.Task.run("compile")
+    Code.require_file("ops/lib/quarantine.ex")
+    root = File.cwd!()
+
+    Ops.Quarantine.report(Enum.map(Ops.Quarantine.suites(root), &Path.join(root, &1)),
+      args: fn dir -> compiled(Path.relative_to(dir, root)) end,
+      env: fn dir -> suite_env(Path.relative_to(dir, root)) end
+    )
+  end
+
+  defp test_durations(args) do
+    Code.require_file("ops/lib/test_closure.ex")
+    store = Ops.TestClosure.Store.default(".")
+
+    {label, times} =
+      if "--tests" in args,
+        do: {"test", Ops.TestClosure.Store.test_durations(store)},
+        else: {"file", Ops.TestClosure.Store.durations(store, :plain)}
+
+    times
+    |> Enum.sort_by(&elem(&1, 1), :desc)
+    |> Enum.take(25)
+    |> Enum.each(fn {name, ms} -> Mix.shell().info("#{ms} ms  #{label}  #{name}") end)
   end
 
   defp test_live(_args) do
