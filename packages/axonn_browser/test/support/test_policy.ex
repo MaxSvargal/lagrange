@@ -53,7 +53,7 @@ defmodule AxonnBrowser.TestPolicy do
   end
 
   defp allowed(host, addresses) do
-    case Enum.find_value(addresses, &class/1) do
+    case Enum.find_value(addresses, &refused_class/1) do
       nil ->
         :ok
 
@@ -64,10 +64,11 @@ defmodule AxonnBrowser.TestPolicy do
 
   defp address(addresses), do: addresses |> hd() |> :inet.ntoa() |> to_string()
 
-  defp class({127, _, _, _}), do: :loopback
-  defp class({10, _, _, _}), do: :private
-  defp class({172, b, _, _}) when b in 16..31, do: :private
-  defp class({192, 168, _, _}), do: :private
-  defp class({169, 254, _, _}), do: :link_local
-  defp class(_address), do: nil
+  @doc "The class this policy refuses `address` as, or `nil`."
+  def refused_class({127, _, _, _}), do: :loopback
+  def refused_class({10, _, _, _}), do: :private
+  def refused_class({172, b, _, _}) when b in 16..31, do: :private
+  def refused_class({192, 168, _, _}), do: :private
+  def refused_class({169, 254, _, _}), do: :link_local
+  def refused_class(_address), do: nil
 end

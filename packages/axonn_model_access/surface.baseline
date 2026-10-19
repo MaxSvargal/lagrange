@@ -78,6 +78,7 @@ unused Axonn.ModelAccess.Cli.Invoke.credentials_from_env/1
 unused Axonn.ModelAccess.Cli.Invoke.injected_credentials/2
 unused Axonn.ModelAccess.Cli.Invoke.operator_credential_env_names/0
 unused Axonn.ModelAccess.Cli.Invoke.put_stage/2
+unused Axonn.ModelAccess.Cli.Invoke.with_provider/2
 unused Axonn.ModelAccess.Cli.Launch.cgroup_base/0
 unused Axonn.ModelAccess.Cli.Launch.cgroups_available?/0
 unused Axonn.ModelAccess.Cli.Launch.confinement_opts/3

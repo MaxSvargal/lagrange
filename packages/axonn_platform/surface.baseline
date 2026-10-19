@@ -58,6 +58,8 @@ unused Axonn.Effects.Attempt.run/2
 unused Axonn.Effects.Outbox.enqueue/2
 unused Axonn.Effects.Run.prune_cutoff/0
 unused Axonn.Http.Destination.describe/1
+unused Axonn.Http.Destination.refused_class/1
+unused Axonn.Http.Destination.refused_classes/0
 unused Axonn.Http.Destination.resolve/2
 unused Axonn.Mailer.Identity.parse/1
 unused Axonn.Mailer.UnisenderGo.Credential.key_variable/0
