@@ -9,7 +9,8 @@ defmodule Ops.ProductTests do
   `Ops.PackageTests`'.
 
   An app is `dir/test`; `dir/test.ceiling` holds `hand_written N`,
-  `unkeyed N`, `slow N`, `sync N`, `idle_db N` (`testing/FR-021`, read
+  `unkeyed N`, `slow N`, `sync N`, `support_lines N` (the lines under
+  `dir/test/support`, `testing/FR-030`), `idle_db N` (`testing/FR-021`, read
   against `dir/_build/test/idle_db.tsv` when a full run wrote it),
   `machine_global_sync N` (`testing/FR-028`, when `dir/test/shares.exs`
   declares the shared resources) and `wall N` (seconds). Nothing is compiled: readers load this file with
@@ -17,7 +18,7 @@ defmodule Ops.ProductTests do
   """
 
   @apps ["apps/axonn", "apps/axonn_web", "apps/axonn_admin"]
-  @counted ["hand_written", "slow", "sync"]
+  @counted ["hand_written", "slow", "sync", "support_lines"]
   @slow_ms 2_000
   @wall_margin 1.2
   @slowest 5
@@ -172,7 +173,8 @@ defmodule Ops.ProductTests do
       "hand_written" => Enum.count(forms, &(&1.form == :hand_written)),
       "unkeyed" => length(Ops.PackageTests.unkeyed(Ops.PackageTests.tests(dir))),
       "slow" => length(slow_files(dir, sources)),
-      "sync" => Ops.PackageTests.sync_count(dir)
+      "sync" => Ops.PackageTests.sync_count(dir),
+      "support_lines" => dir |> support_files() |> Enum.map(&line_total(dir, &1)) |> Enum.sum()
     }
   end
 
@@ -350,6 +352,9 @@ defmodule Ops.ProductTests do
             test_files(dir),
             &(read(dir, &1) =~ ~r/^[ \t]*use\s+[\w.]+.*\basync:\s*false/m)
           )
+
+        "support_lines" ->
+          support_files(dir)
       end
 
     narrowed = if changed, do: Enum.filter(files, &(&1 in changed)), else: files
@@ -504,6 +509,21 @@ defmodule Ops.ProductTests do
     |> Path.wildcard()
     |> Enum.map(&Path.relative_to(&1, dir))
     |> Enum.sort()
+  end
+
+  defp support_files(dir) do
+    dir
+    |> Path.join("test/support/**/*.{ex,exs}")
+    |> Path.wildcard()
+    |> Enum.map(&Path.relative_to(&1, dir))
+    |> Enum.sort()
+  end
+
+  defp line_total(dir, file) do
+    case dir |> Path.join(file) |> File.read!() |> String.split("\n") do
+      [""] -> 0
+      lines -> if List.last(lines) == "", do: length(lines) - 1, else: length(lines)
+    end
   end
 
   defp read(dir, file), do: File.read!(Path.join(dir, file))
