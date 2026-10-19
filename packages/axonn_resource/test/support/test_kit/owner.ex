@@ -123,7 +123,7 @@ defmodule Axonn.TestKit.Owner do
 
     if Process.alive?(pid) do
       halt(pid)
-      Logger.warning("#{inspect(module)} #{inspect(pid)} outlived #{name}; stopped")
+      Logger.warning("#{inspect(module)} #{inspect(pid)} was still running when #{name} ended; stopped")
     end
   end
 
