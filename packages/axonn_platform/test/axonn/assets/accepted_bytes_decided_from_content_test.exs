@@ -30,12 +30,13 @@ defmodule Axonn.Assets.AcceptedBytesDecidedFromContentTest do
 
   alias Axonn.Assets
   alias Axonn.Storage.Content
-  alias Axonn.Platform.TestSupport.Generators
+  alias Axonn.Platform.TestSupport.{Generators, Projects}
 
   @png <<0x89, "PNG\r\n", 0x1A, "\n", 0, 0, 0, 13, "IHDR", 0, 0, 1, 0>>
   @jpeg <<0xFF, 0xD8, 0xFF, 0xE0, 0, 16, "JFIF", 0>>
   @gif <<"GIF89a", 1, 0, 1, 0, 0x80>>
   @webp <<"RIFF", 26, 0, 0, 0, "WEBPVP8 ">>
+  @avif <<0, 0, 0, 28>> <> "ftypavif" <> <<0, 0, 0, 0>> <> "avifmif1"
   @pdf <<"%PDF-1.7\n1 0 obj\n">>
 
   # A Mach-O header: not text, and not one of the five formats above.
@@ -50,7 +51,7 @@ defmodule Axonn.Assets.AcceptedBytesDecidedFromContentTest do
   setup do
     tenant = Generators.Tenancy.active_tenant()
     {:ok, scope} = Axonn.Scope.for_tenant(tenant.id)
-    project = Axonn.Platform.TestSupport.Projects.project(owner_ref: tenant.id, name: "content-oracle")
+    project = Projects.project(owner_ref: tenant.id, name: "content-oracle")
 
     %{scope: scope, project: project, store: start_store()}
   end
@@ -198,7 +199,7 @@ defmodule Axonn.Assets.AcceptedBytesDecidedFromContentTest do
       # exported set is what the platform actually stores rather than an
       # optimistic list a view renders.
       stored =
-        for {key, _} <- [png: @png, jpeg: @jpeg, gif: @gif, webp: @webp, pdf: @pdf, text: @script] do
+        for key <- [:png, :jpeg, :gif, :webp, :avif, :pdf, :text] do
           {:ok, asset} =
             Assets.store_upload(ctx.project.id, "file-#{key}", fixture(key),
               scope: ctx.scope,
@@ -216,6 +217,7 @@ defmodule Axonn.Assets.AcceptedBytesDecidedFromContentTest do
   defp fixture(:jpeg), do: @jpeg
   defp fixture(:gif), do: @gif
   defp fixture(:webp), do: @webp
+  defp fixture(:avif), do: @avif
   defp fixture(:pdf), do: @pdf
   defp fixture(:script), do: @script
   defp fixture(:text), do: @script

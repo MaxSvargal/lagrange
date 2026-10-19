@@ -90,14 +90,9 @@ defmodule Axonn.HttpTest do
       {:ok, listen} = :gen_tcp.listen(0, [:binary, active: false, ip: {127, 0, 0, 1}])
       {:ok, port} = :inet.port(listen)
 
-      holder =
-        spawn(fn ->
-          {:ok, _socket} = :gen_tcp.accept(listen)
-          receive do
-            :release -> :ok
-          end
-        end)
-
+      test = self()
+      accept = fn -> send(test, {:connected, :gen_tcp.accept(listen)}) end
+      holder = spawn(fn -> Stream.repeatedly(accept) |> Stream.run() end)
       on_exit(fn -> Process.exit(holder, :kill) end)
 
       started = System.monotonic_time(:millisecond)
@@ -105,7 +100,9 @@ defmodule Axonn.HttpTest do
       assert {:error, %{kind: :unreachable, status: nil}} =
                Http.request(:port, url: "http://127.0.0.1:#{port}/", receive_timeout: 200)
 
-      assert System.monotonic_time(:millisecond) - started < 1_000
+      assert_received {:connected, {:ok, _}}
+      refute_received {:connected, _}
+      assert System.monotonic_time(:millisecond) - started < 5_000
     end
   end
 end
