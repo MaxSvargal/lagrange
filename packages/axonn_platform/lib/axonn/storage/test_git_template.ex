@@ -1,0 +1,56 @@
+if Mix.env() == :test do
+  defmodule Axonn.Storage.TestGitTemplate do
+    @moduledoc """
+    A workspace as `Axonn.Storage.Workspace.Session.ensure/1` leaves an empty
+    directory, built once per test module and copied into each test
+    (`testing/FR-052`): `setup_all {Axonn.Storage.TestGitTemplate, :ensured}`,
+    `setup {Axonn.Storage.TestGitTemplate, :install}`, then `copy!/1`. The tag
+    `template_files` (path => contents) seeds the baseline commit.
+    """
+
+    @doc false
+    def ensured(%{module: module} = context) do
+      root =
+        Path.join([
+          Axonn.Storage.Filesystem.root(),
+          "git-template",
+          "#{inspect(module)}-#{System.unique_integer([:positive])}"
+        ])
+
+      for {path, contents} <- Map.get(context, :template_files, %{}) do
+        File.mkdir_p!(Path.dirname(Path.join(root, path)))
+        File.write!(Path.join(root, path), contents)
+      end
+
+      File.mkdir_p!(root)
+      ExUnit.Callbacks.on_exit(fn -> File.rm_rf(root) end)
+      {:ok, ^root} = Axonn.Storage.Workspace.Session.ensure(root)
+      %{template: root}
+    end
+
+    @doc false
+    def install(%{template: template}) do
+      Process.put(__MODULE__, template)
+      :ok
+    end
+
+    @doc false
+    @spec copy!(Path.t()) :: Path.t()
+    def copy!(dest) do
+      File.mkdir_p!(dest)
+      template = Path.join(Process.get(__MODULE__), ".")
+
+      case System.cmd("cp", cp_args(template, dest), stderr_to_stdout: true) do
+        {_, 0} -> dest
+        _ -> File.cp_r!(template, dest) && dest
+      end
+    end
+
+    defp cp_args(template, dest) do
+      case :os.type() do
+        {:unix, :darwin} -> ["-Rc", template, dest]
+        _ -> ["-R", "--reflink=auto", template, dest]
+      end
+    end
+  end
+end

@@ -27,20 +27,19 @@ defmodule Axonn.Storage.RepositoryRefsTest do
 
   alias Axonn.Storage.Filesystem
   alias Axonn.Storage.Repository
-  alias Axonn.Platform.TestKit.GitTemplate
+  alias Axonn.Storage.TestGitTemplate
   alias Axonn.Storage.Workspace.Session
+
+  setup_all {TestGitTemplate, :ensured}
+  setup {TestGitTemplate, :install}
 
   @published_ref "refs/heads/axonn-published"
 
-  setup_all do
-    %{template: GitTemplate.ensured!("repository-refs")}
-  end
-
   describe "fetch_commit/3" do
     @tag subject: "Axonn.Storage.Repository/moves-one-commit-workspace-never"
-    test "moves one commit into a workspace that has never seen it", %{template: template} do
-      source = workspace(template)
-      target = workspace(template)
+    test "moves one commit into a workspace that has never seen it" do
+      source = workspace()
+      target = workspace()
       sha = commit(source, "lib/app/report.ex", "# the artifact\n")
 
       refute holds?(target, sha), "the target already had the commit"
@@ -50,9 +49,9 @@ defmodule Axonn.Storage.RepositoryRefsTest do
     end
 
     @tag subject: "Axonn.Storage.Repository/moves-nothing-objects"
-    test "moves nothing but the objects", %{template: template} do
-      source = workspace(template)
-      target = workspace(template)
+    test "moves nothing but the objects" do
+      source = workspace()
+      target = workspace()
       before = git(target, ["rev-parse", "HEAD"])
       sha = commit(source, "lib/app/report.ex", "# the artifact\n")
 
@@ -64,23 +63,19 @@ defmodule Axonn.Storage.RepositoryRefsTest do
     end
 
     @tag subject: "Axonn.Storage.Repository/sha-source-hold-named-passed"
-    test "a sha the source does not hold is named, not passed on as a git failure", %{
-      template: template
-    } do
-      source = workspace(template)
-      target = workspace(template)
-      elsewhere = commit(workspace(template), "lib/app/other.ex", "# a third workspace\n")
+    test "a sha the source does not hold is named, not passed on as a git failure" do
+      source = workspace()
+      target = workspace()
+      elsewhere = commit(workspace(), "lib/app/other.ex", "# a third workspace\n")
 
       assert {:error, {:commit_not_found, ^elsewhere}} =
                Repository.fetch_commit(target, source, elsewhere)
     end
 
     @tag subject: "Axonn.Storage.Repository/refuses-argument-commit-id-before"
-    test "refuses an argument that is not a commit id before it reaches git", %{
-      template: template
-    } do
-      source = workspace(template)
-      target = workspace(template)
+    test "refuses an argument that is not a commit id before it reaches git" do
+      source = workspace()
+      target = workspace()
 
       assert {:error, {:not_a_commit_id, "--upload-pack=touch /tmp/pwned"}} =
                Repository.fetch_commit(target, source, "--upload-pack=touch /tmp/pwned")
@@ -89,11 +84,9 @@ defmodule Axonn.Storage.RepositoryRefsTest do
 
   describe "Repository.publish_ref/3" do
     @tag subject: "Axonn.Storage.Repository/checks-artifact-workspace-tree-artifact"
-    test "checks the artifact out, so the workspace's tree is the artifact's tree", %{
-      template: template
-    } do
-      source = workspace(template)
-      target = workspace(template)
+    test "checks the artifact out, so the workspace's tree is the artifact's tree" do
+      source = workspace()
+      target = workspace()
       sha = commit(source, "lib/app/report.ex", "# the artifact\n")
       {:ok, ^sha} = Repository.fetch_commit(target, source, sha)
 
@@ -107,9 +100,9 @@ defmodule Axonn.Storage.RepositoryRefsTest do
     end
 
     @tag subject: "Axonn.Storage.Repository/second-replaces-first-artifact-tree"
-    test "a second ref replaces the first artifact's tree", %{template: template} do
-      source = workspace(template)
-      target = workspace(template)
+    test "a second ref replaces the first artifact's tree" do
+      source = workspace()
+      target = workspace()
       first = commit(source, "lib/app/gone.ex", "# the first artifact\n")
       File.rm!(Path.join(source, "lib/app/gone.ex"))
       second = commit(source, "lib/app/report.ex", "# the second artifact\n")
@@ -125,10 +118,9 @@ defmodule Axonn.Storage.RepositoryRefsTest do
     end
 
     @tag subject: "Axonn.Storage.Repository/refuses-commit-workspace-hold-rather"
-    test "refuses a commit this workspace does not hold rather than checking out something else",
-         %{template: template} do
-      source = workspace(template)
-      target = workspace(template)
+    test "refuses a commit this workspace does not hold rather than checking out something else" do
+      source = workspace()
+      target = workspace()
       sha = commit(source, "lib/app/report.ex", "# never fetched\n")
 
       assert {:error, {:commit_not_found, ^sha}} =
@@ -136,9 +128,9 @@ defmodule Axonn.Storage.RepositoryRefsTest do
     end
 
     @tag subject: "Axonn.Storage.Repository/refuses-ref-name-branch"
-    test "refuses a ref that does not name a branch", %{template: template} do
-      source = workspace(template)
-      target = workspace(template)
+    test "refuses a ref that does not name a branch" do
+      source = workspace()
+      target = workspace()
       sha = commit(source, "lib/app/report.ex", "# the artifact\n")
       {:ok, ^sha} = Repository.fetch_commit(target, source, sha)
 
@@ -149,10 +141,8 @@ defmodule Axonn.Storage.RepositoryRefsTest do
 
   describe "checkout_slot/3" do
     @tag subject: "Axonn.Storage.Repository/makes-slot-holds-commit-leaves"
-    test "makes a slot that holds the commit, and leaves the root's status clean", %{
-      template: template
-    } do
-      root = workspace(template)
+    test "makes a slot that holds the commit, and leaves the root's status clean" do
+      root = workspace()
       sha = commit(root, "lib/app/report.ex", "# first\n")
 
       assert {:ok, ^sha} = Repository.checkout_slot(root, "a", sha)
@@ -162,8 +152,8 @@ defmodule Axonn.Storage.RepositoryRefsTest do
     end
 
     @tag subject: "Axonn.Storage.Repository/moves-slot-keeps-ignored-build"
-    test "moves a slot, keeps its ignored build, and drops its strays", %{template: template} do
-      root = workspace(template)
+    test "moves a slot, keeps its ignored build, and drops its strays" do
+      root = workspace()
       commit(root, ".gitignore", "/_build/\n")
       first = commit(root, "lib/app/report.ex", "# first\n")
       {:ok, _} = Repository.checkout_slot(root, "b", first)
@@ -182,8 +172,8 @@ defmodule Axonn.Storage.RepositoryRefsTest do
     end
 
     @tag subject: "Axonn.Storage.Repository/moving-one-slot-leaves-other"
-    test "moving one slot leaves the other where it was", %{template: template} do
-      root = workspace(template)
+    test "moving one slot leaves the other where it was" do
+      root = workspace()
       first = commit(root, "lib/app/report.ex", "# first\n")
       {:ok, _} = Repository.checkout_slot(root, "a", first)
       second = commit(root, "lib/app/report.ex", "# second\n")
@@ -193,8 +183,8 @@ defmodule Axonn.Storage.RepositoryRefsTest do
     end
 
     @tag subject: "Axonn.Storage.Repository/names-two-slots"
-    test "names only the two slots", %{template: template} do
-      root = workspace(template)
+    test "names only the two slots" do
+      root = workspace()
       sha = commit(root, "lib/app/report.ex", "# first\n")
 
       assert {:error, {:not_a_slot, "../x"}} = Repository.checkout_slot(root, "../x", sha)
@@ -204,8 +194,8 @@ defmodule Axonn.Storage.RepositoryRefsTest do
 
   describe "count_since/2" do
     @tag subject: "Axonn.Storage.Repository/counts-commits-head-ahead-published"
-    test "counts the commits HEAD is ahead of the published one", %{template: template} do
-      root = workspace(template)
+    test "counts the commits HEAD is ahead of the published one" do
+      root = workspace()
       published = commit(root, "lib/app/report.ex", "# one\n")
       commit(root, "lib/app/report.ex", "# two\n")
       commit(root, "lib/app/other.ex", "# three\n")
@@ -214,26 +204,26 @@ defmodule Axonn.Storage.RepositoryRefsTest do
     end
 
     @tag subject: "Axonn.Storage.Repository/workspace-sitting-published-commit-zero"
-    test "a workspace sitting on the published commit is zero", %{template: template} do
-      root = workspace(template)
+    test "a workspace sitting on the published commit is zero" do
+      root = workspace()
       published = commit(root, "lib/app/report.ex", "# one\n")
 
       assert {:ok, 0} = Repository.count_since(root, published)
     end
 
     @tag subject: "Axonn.Storage.Repository/pin-never-published-count"
-    test "no pin is never published, and not a count", %{template: template} do
-      root = workspace(template)
+    test "no pin is never published, and not a count" do
+      root = workspace()
       commit(root, "lib/app/report.ex", "# one\n")
 
       assert {:ok, :never_published} = Repository.count_since(root, nil)
     end
 
     @tag subject: "Axonn.Storage.Repository/pin-workspace-see-unknown-zero"
-    test "a pin this workspace cannot see is unknown, and not zero", %{template: template} do
-      root = workspace(template)
+    test "a pin this workspace cannot see is unknown, and not zero" do
+      root = workspace()
       commit(root, "lib/app/report.ex", "# one\n")
-      elsewhere = commit(workspace(template), "lib/app/other.ex", "# another workspace\n")
+      elsewhere = commit(workspace(), "lib/app/other.ex", "# another workspace\n")
 
       assert {:ok, :unknown} = Repository.count_since(root, elsewhere)
     end
@@ -241,9 +231,9 @@ defmodule Axonn.Storage.RepositoryRefsTest do
 
   describe "through the session" do
     @tag subject: "Axonn.Storage.Repository/writes-go-through-one-process"
-    test "the ref writes go through the one process that may make them", %{template: template} do
-      source = workspace(template)
-      target = workspace(template)
+    test "the ref writes go through the one process that may make them" do
+      source = workspace()
+      target = workspace()
       sha = commit(source, "lib/app/report.ex", "# the artifact\n")
 
       assert {:ok, ^sha} = Session.fetch_commit(target, source, sha)
@@ -257,16 +247,15 @@ defmodule Axonn.Storage.RepositoryRefsTest do
 
   # Two sibling directories under one tenant root, which is what
   # `Filesystem.workspace_path/1` produces for two environment_ref values of one project.
-  defp workspace(template) do
+  defp workspace do
     root =
       Path.join(
         Filesystem.root(),
         "repository-refs-test/w-#{System.unique_integer([:positive])}"
       )
 
-    GitTemplate.copy!(template, root)
+    TestGitTemplate.copy!(root)
     on_exit(fn -> File.rm_rf!(root) end)
-    {:ok, ^root} = Repository.ensure(root)
     root
   end
 

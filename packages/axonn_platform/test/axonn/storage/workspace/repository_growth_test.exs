@@ -29,8 +29,8 @@ defmodule Axonn.Storage.Workspace.RepositoryGrowthTest do
   use ExUnit.Case, async: false
   # guards: unstated -- a checkpoint costs bounded disk, and git packing stays enabled
 
-  alias Axonn.Platform.TestKit.GitTemplate
   alias Axonn.Storage.Author
+  alias Axonn.Storage.TestGitTemplate
   alias Axonn.Storage.Filesystem
   alias Axonn.Storage.Workspace.Session
 
@@ -58,15 +58,13 @@ defmodule Axonn.Storage.Workspace.RepositoryGrowthTest do
   # so a cost linear in history lands near 4.0.
   @flat_ratio 1.5
 
-  setup_all do
-    %{template: GitTemplate.ensured!("growth")}
-  end
+  setup_all {TestGitTemplate, :ensured}
+  setup {TestGitTemplate, :install}
 
-  setup %{template: template} do
+  setup do
     root = Path.join(Filesystem.root(), "growth-#{System.unique_integer([:positive])}")
-    GitTemplate.copy!(template, root)
+    TestGitTemplate.copy!(root)
     File.mkdir_p!(Path.join(root, "lib"))
-    {:ok, ^root} = Session.ensure(root)
     on_exit(fn -> File.rm_rf(root) end)
     %{root: root}
   end
