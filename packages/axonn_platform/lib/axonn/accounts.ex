@@ -22,6 +22,10 @@ defmodule Axonn.Accounts do
   @spec socket_topic(Ash.UUID.t()) :: String.t()
   def socket_topic(user_id), do: "user_socket:" <> to_string(user_id)
 
+  @doc "The organization and inviter an invitation names (`accounts/FR-023`)."
+  @spec invitation_summary(Axonn.Accounts.Invitation.t()) :: Axonn.Accounts.Invitation.Summary.t()
+  defdelegate invitation_summary(invitation), to: Axonn.Accounts.Invitation.Summary, as: :describe
+
   @doc "The kinds of guide `user` has switched off (`accounts/FR-037`)."
   @spec muted_guidance(Axonn.Accounts.User.t()) :: MapSet.t(atom())
   def muted_guidance(user) do

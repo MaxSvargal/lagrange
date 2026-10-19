@@ -193,6 +193,23 @@ defmodule Axonn.Accounts.InvitationTest do
         assert email.html_body =~ "#{base}/invitations/#{invitation.id}"
       end)
     end
+
+    @tag subject: "Axonn.Accounts/mail-names-inviter-organization-readable-expiry"
+    test "the mail names who invited, to which organization, and a readable expiry", ctx do
+      settle_emails()
+      expires_at = ~U[2026-10-18 06:54:24.755640Z]
+      invite(ctx, %{expires_at: expires_at})
+      drain_identity_mail()
+      inviter = to_string(ctx.inviter.email)
+
+      assert_email_sent(fn email ->
+        refute email.html_body =~ "755640"
+        assert email.subject == "#{inviter} invited you to #{ctx.tenant.name}"
+        assert email.html_body =~ "<strong>#{inviter}</strong> invited you to join"
+        assert email.html_body =~ "<strong>#{ctx.tenant.name}</strong>"
+        assert email.html_body =~ "expires on 18 October 2026 at 06:54 UTC"
+      end)
+    end
   end
 
   describe "accepting creates the membership (T030, T031, FR-014)" do
