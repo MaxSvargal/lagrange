@@ -699,6 +699,18 @@ defmodule Ops.TestClosure do
       end
     end
 
+    @doc "Records the wall time of each of `file`'s tests, `%{name => ms}`, beside its file time."
+    def record_test_durations(store, file, times) when is_map(times),
+      do: record_duration(store, file, :tests, times)
+
+    @doc "`%{\"file name\" => ms}`, the last recorded wall time of each test."
+    def test_durations(store) do
+      for {file, times} <- durations(store, :tests),
+          {name, ms} <- times,
+          into: %{},
+          do: {"#{file} #{name}", ms}
+    end
+
     defp durations_dir(store), do: Path.join(Path.dirname(store), "axonn-test-durations")
 
     @doc "The failed keys that already have a recorded pass: closure misses."

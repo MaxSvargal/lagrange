@@ -98,6 +98,14 @@ defmodule Ops.Tiers do
         turned_on: "`AXONN_TEST_MODEL=1`",
         runs_in: "by hand",
         switch: "AXONN_TEST_MODEL"
+      ],
+      [
+        tag: :quarantine,
+        needs: "nothing; the test flips",
+        turned_on: "`--only quarantine`",
+        runs_in: "`prepush` report-only step `test.quarantine`",
+        blocking: false,
+        lane: {:report, :quarantined}
       ]
     ]
     |> Enum.map(&Keyword.merge([lane: nil, lane_os: nil, lane_env: []], &1))

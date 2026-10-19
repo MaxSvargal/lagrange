@@ -32,7 +32,7 @@ Identity attributes in tests need globally unique values, not
 (`testing/FR-027`). `@moduletag shares: [:docker_host]` holds a resource
 for the module (`name: n`, `name: :exclusive`); an `ExUnit.Case` module
 adds `use Axonn.TestKit.Shares`. Resources: `apps/axonn/test/shares.exs`.
-Set config with `with_config/2`, never `Application.put_env/3`. A `:machine_global` module left `async: false`
+Set config with `with_config/2`, never `Application.put_env/3`; the Studio world is `AxonnWeb.TestSupport.StudioWorld`, compiled, and binds the design stream per test. A `:machine_global` module left `async: false`
 carries `# Sync: name -- cause` (`testing/FR-028`). (check: product_tests)
 
 Wait with `listen/1` and `assert_event/3` (`Axonn.TestKit.Events`), not a
