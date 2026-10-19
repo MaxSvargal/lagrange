@@ -279,6 +279,8 @@ defmodule Ops.ProductTests do
     with true <- File.exists?(path),
          {:ok, budget} <- budget(dir) do
       {rows, wall} = report(path)
+      known = slow_baseline(dir)
+      rows = Enum.map(rows, &if(&1.file in known, do: %{&1 | slow: "slow.baseline"}, else: &1))
       findings = speed(rows, budget_s: budget, wall_s: Float.round(wall, 1), partial: partial?)
 
       if findings != [] do
@@ -291,6 +293,25 @@ defmodule Ops.ProductTests do
       findings
     else
       _ -> []
+    end
+  end
+
+  @doc """
+  The files `dir/slow.baseline` names: measured over two seconds alone before
+  their app had a reason for each. The list only shrinks.
+  """
+  @spec slow_baseline(Path.t()) :: MapSet.t(String.t())
+  def slow_baseline(dir) do
+    case File.read(Path.join(dir, "slow.baseline")) do
+      {:ok, text} ->
+        for line <- String.split(text, "\n"),
+            line = line |> String.replace(~r/#.*/, "") |> String.trim(),
+            line != "",
+            into: MapSet.new(),
+            do: line
+
+      {:error, _none} ->
+        MapSet.new()
     end
   end
 

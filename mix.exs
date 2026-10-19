@@ -463,7 +463,7 @@ defmodule Axonn.Umbrella.MixProject do
             Regex.scan(~r/^\s+(\S+_test\.exs) took \S+ s with no `slow:` reason/m, text),
           do: file
 
-    if slow != [] and text =~ ~r/^Result: /m and text =~ ~r/held by two modules: 0\b/ and
+    if slow != [] and text =~ ~r/^Result: /m and not (text =~ ~r/held by two modules: [1-9]/) and
          not (text =~ ~r/^Failed: /m) do
       solo = Path.join(dir, "#{name}-solo.log")
       Mix.shell().info("  #{name}: timing #{length(slow)} file(s) alone, #{solo}")
