@@ -1,5 +1,35 @@
 [
   [
+    tag: :machine_global,
+    runs_in: "`prepush` own lanes, `ci.yml` own shard, `nightly.yml` unsharded",
+    lane: :own
+  ],
+  [
+    tag: :integration_docker,
+    runs_in: "both `ci.yml` suites, `nightly.yml`"
+  ],
+  [
+    tag: :integration_cli,
+    runs_in: "`mix test.live` on request; `nightly.yml` dispatch",
+    lane: {:live, ["apps/axonn", "apps/axonn_web", "packages/axonn_model_access"]}
+  ],
+  [
+    tag: :playwright,
+    runs_in: "`prepush` web lane (required), `ci.yml` web job"
+  ],
+  [
+    tag: :a11y,
+    runs_in: "`prepush` web lane, `ci.yml` web job"
+  ],
+  [
+    tag: :record_golden,
+    runs_in: "no job: run by hand to re-record the golden set, its output reviewed and committed"
+  ],
+  [
+    tag: :soak,
+    runs_in: "`prepush` web lane, `ci.yml` web job"
+  ],
+  [
     tag: :integration_caddy,
     needs: "a real Caddy admin socket",
     turned_on: "probed, after `docker compose --profile routing up -d`",
@@ -50,3 +80,4 @@
     probe: fn _env -> File.regular?("/etc/axonn/production-host") end
   ]
 ]
+|> Enum.map(&Keyword.merge([lane: nil, lane_os: nil, lane_env: []], &1))

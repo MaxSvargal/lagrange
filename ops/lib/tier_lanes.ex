@@ -11,14 +11,20 @@ defmodule Ops.TierLanes do
 
   @type lane :: {String.t(), String.t(), [String.t()] | {:script, String.t()}, [{String.t(), String.t()}]}
 
-  @doc "Each declared tier's data, generic then product."
+  @doc "Each declared tier's data, generic then product, a product entry extending the generic one of its tag."
   @spec tiers() :: [keyword()]
   def tiers do
     for file <- [@generic, @product],
         path = Path.join(@root, file),
         File.regular?(path),
         entry <- path |> Code.eval_file() |> elem(0),
-        do: entry
+        reduce: [] do
+      acc ->
+        case Enum.find_index(acc, &(&1[:tag] == entry[:tag])) do
+          nil -> acc ++ [entry]
+          at -> List.update_at(acc, at, &Keyword.merge(&1, entry))
+        end
+    end
   end
 
   @doc "The prepush tier lanes, each with its tag. `env` is a base list or a function of the suite's directory."

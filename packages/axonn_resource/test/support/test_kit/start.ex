@@ -9,47 +9,43 @@ defmodule Axonn.TestKit do
   alias Axonn.TestKit.Tiers
 
   @root Path.expand("../../../../..", __DIR__)
-  @reaper Axonn.TestSupport.SandboxReaper
-  @guard Axonn.Test.NetworkGuard
-  @watchdog Axonn.TestSupport.Watchdog
   @idle_db Axonn.TestKit.IdleDb
-  @compile {:no_warn_undefined, [@reaper, @guard, @watchdog, @idle_db, Ops.TestClosure.Recorder]}
+  @compile {:no_warn_undefined, [@idle_db, Ops.TestClosure.Recorder]}
 
   @doc """
   Starts ExUnit for a suite. Options: `repos:`, `tiers:` (the tags it may
   hold), `probes:` (a tag's probe replaced, `fn env -> boolean end`),
-  `exunit:` (further `ExUnit.start/1` options), `skip:` (steps among
-  `:reaper`, `:network_guard`) and `after:` (a zero-arity function run
-  after the shared steps, before the mutant loader).
+  `exunit:` (further `ExUnit.start/1` options), the suite's `reaper:`,
+  `guard:` and `watchdog:` modules, and `after:` (a zero-arity function
+  run after the shared steps, before the mutant loader).
   """
   @spec start(keyword()) :: :ok
   def start(opts \\ []) do
     env = System.get_env()
     check_tags!(Path.wildcard("test/**/*_test.exs"))
-    skip = Keyword.get(opts, :skip, [])
     repos = Keyword.get(opts, :repos, [])
+    {reaper, guard, watchdog} = {opts[:reaper], opts[:guard], opts[:watchdog]}
 
-    if :reaper not in skip and Code.ensure_loaded?(@reaper), do: reap()
+    if reaper, do: reap(reaper)
 
     excluded = exclusions(opts, env)
     banner(excluded)
 
     excluded =
-      if :network_guard not in skip and Code.ensure_loaded?(@guard) do
-        @guard.install(hosts: Enum.flat_map(repos, &List.wrap(&1.config()[:hostname])))
-        excluded ++ @guard.excluded_tiers()
+      if guard do
+        guard.install(hosts: Enum.flat_map(repos, &List.wrap(&1.config()[:hostname])))
+        excluded ++ guard.excluded_tiers()
       else
         excluded
       end
 
-    formatters =
-      [ExUnit.CLIFormatter] ++ if(Code.ensure_loaded?(@watchdog), do: [@watchdog], else: [])
+    formatters = [ExUnit.CLIFormatter | List.wrap(watchdog)]
 
     ExUnit.start(
       Keyword.merge([exclude: excluded, formatters: formatters], Keyword.get(opts, :exunit, []))
     )
 
-    if Code.ensure_loaded?(@watchdog), do: ExUnit.after_suite(&@watchdog.after_suite/1)
+    if watchdog, do: ExUnit.after_suite(&watchdog.after_suite/1)
     if repos != [] and Code.ensure_loaded?(@idle_db), do: @idle_db.attach(repos)
     record(env)
     if fun = opts[:after], do: fun.()
@@ -112,8 +108,8 @@ defmodule Axonn.TestKit do
          Enum.any?(declared, &(String.jaro_distance(&1, tag) >= 0.9)))
   end
 
-  defp reap do
-    case @reaper.reap_stale!() do
+  defp reap(reaper) do
+    case reaper.reap_stale!() do
       [] -> :ok
       reaped -> IO.puts("\e[33mreaped #{length(reaped)} stale test sandbox container(s) left by an earlier run.\e[0m")
     end
