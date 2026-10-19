@@ -1,4 +1,5 @@
 if !Code.ensure_loaded?(Ops.PackageTests), do: Code.require_file("package_tests.ex", __DIR__)
+if !Code.ensure_loaded?(Ops.TestClosure), do: Code.require_file("test_closure.ex", __DIR__)
 
 defmodule Ops.ProductTests do
   @moduledoc """
@@ -70,28 +71,33 @@ defmodule Ops.ProductTests do
   end
 
   @doc """
-  `:framework_subject`: a test whose subject key names a module of a
-  framework package. `:browser`: a module that drives a browser outside a
+  `:framework_subject`: a test whose subject key names a module a framework
+  package's `lib` defines, matched exactly on the key's module part.
+  `:browser`: a module that drives a browser outside a
   `use AxonnWeb.Journey, smoke: true`. `:source_read`: a line that reads, or binds for a read, a
   path under an app's or package's `lib/`, `test/` or `dev/` (`testing/FR-026`).
+  `root:` is the repository root, found from this file when absent.
   """
-  @spec findings(Path.t(), :framework_subject | :browser | :source_read) :: [finding()]
-  def findings(dir, :framework_subject) do
-    prefixes = framework_namespaces(root_of(dir))
+  @spec findings(Path.t(), :framework_subject | :browser | :source_read, keyword()) ::
+          [finding()]
+  def findings(dir, kind, opts \\ [])
+
+  def findings(dir, :framework_subject, opts) do
+    modules = framework_modules(opts[:root] || root_of(dir))
 
     for test <- Ops.PackageTests.tests(dir),
         key <- test.keys || [],
         is_binary(key),
-        prefix = Enum.find(prefixes, &String.starts_with?(key, &1 <> ".")),
+        module = module_part(key),
+        package = Map.get(modules, module),
         do: %{
           file: test.file,
           line: test.line,
-          detail:
-            "#{key} names #{prefix}, a framework package's; its test belongs in that package"
+          detail: "#{key} names #{module}, which #{package} defines; its test belongs there"
         }
   end
 
-  def findings(dir, :browser) do
+  def findings(dir, :browser, _opts) do
     for file <- test_files(dir),
         source = read(dir, file),
         hit = Regex.run(@browser, source),
@@ -103,7 +109,7 @@ defmodule Ops.ProductTests do
         }
   end
 
-  def findings(dir, :source_read) do
+  def findings(dir, :source_read, _opts) do
     for file <- test_files(dir),
         source = read(dir, file),
         {rooted, named} = path_attributes(source),
@@ -322,14 +328,29 @@ defmodule Ops.ProductTests do
 
   # -- framework namespaces --------------------------------------------------
 
-  defp framework_namespaces(root) do
-    for package <- Path.wildcard(Path.join(root, "packages/*/mix.exs")),
-        file <- Path.wildcard(Path.join(Path.dirname(package), "lib/**/*.ex")),
-        [_, module] <- Regex.scan(~r/^\s*defmodule\s+([\w.]+)/m, File.read!(file)),
-        parts = String.split(module, "."),
-        length(parts) >= 2 and hd(parts) != "Mix",
-        uniq: true,
-        do: parts |> Enum.take(2) |> Enum.join(".")
+  defp framework_modules(root) do
+    graph = Ops.TestClosure.build(root, ports: %{})
+
+    for {parts, paths} <- graph.defs,
+        package = Enum.find_value(paths, &package_of/1),
+        into: %{},
+        do: {Enum.map_join(parts, ".", &Atom.to_string/1), package}
+  end
+
+  defp package_of(path) do
+    case Path.split(path) do
+      ["packages", package, "lib" | _] -> "packages/" <> package
+      _ -> nil
+    end
+  end
+
+  defp module_part(key) do
+    key
+    |> String.split(["/", "#"], parts: 2)
+    |> hd()
+    |> String.split(".")
+    |> Enum.take_while(&(&1 =~ ~r/^[A-Z]/))
+    |> Enum.join(".")
   end
 
   defp root_of(dir) do
