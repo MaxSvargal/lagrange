@@ -40,6 +40,9 @@ adds `use Axonn.TestKit.Shares`. Resources: `apps/axonn/test/shares.exs`.
 Set config with `with_config/2`, never `Application.put_env/3`. A `:machine_global` module left `async: false`
 carries `# Sync: name -- cause` (`testing/FR-028`). (check: product_tests)
 
+Wait with `listen/1` and `assert_event/3` (`Axonn.TestKit.Events`), not a
+poll: the `test.ceiling` `polls` row caps those. (check: product_tests)
+
 ## Build fixtures through `Generators`
 
 Build a test's rows through `Axonn.TestSupport.Generators` (`project/1`,
