@@ -45,6 +45,7 @@ defmodule Axonn.Engine.Test do
   @slot_wait_ms 25
   @queues [:stages, :run_reconcile, :experiments]
   @clock {__MODULE__, :clock}
+  @advanced {__MODULE__, :advanced}
 
   @doc """
   Imports the kit. `real_clock: true` settles each drive on wall time; by
@@ -364,6 +365,7 @@ defmodule Axonn.Engine.Test do
   defp drive(%Run{id: run_id} = run, scope, until) do
     deadline = System.monotonic_time(:millisecond) + within_ms()
     mode = clock_mode()
+    Process.delete(@advanced)
     settled = settle(run_id, @drain_rounds, deadline, false, bound(until, run), mode)
     if mode == :implicit, do: Process.put(@clock, {:implicit, Clock.Fake.now()})
 
@@ -375,8 +377,10 @@ defmodule Axonn.Engine.Test do
   end
 
   @doc """
-  Bounds each later real-clock drive in this test to `ms` of wall clock
-  (default #{@waiter_timeout_ms}); a drive still running at the bound raises.
+  Bounds each later drive in this test to `ms` of wall clock (default
+  #{@waiter_timeout_ms}); a drive still running at the bound raises. On the
+  kit's fake clock only a stage that snoozes again after its snooze, as one
+  held at a full stage cap does, spends wall clock.
   """
   @spec within(pos_integer()) :: :ok
   def within(ms) when is_integer(ms) and ms > 0 do
@@ -450,12 +454,25 @@ defmodule Axonn.Engine.Test do
   end
 
   defp advance_to_next(run_id, rounds, deadline, until) do
-    case until_next(run_id) do
-      0 -> :ok
-      ms -> _now = Clock.Fake.advance(ms)
-    end
+    case {System.monotonic_time(:millisecond) >= deadline, until_next(run_id)} do
+      {true, _ms} ->
+        :deadline
 
-    settle(run_id, rounds - 1, deadline, false, until, :implicit)
+      {false, 0} ->
+        settle(run_id, rounds - 1, deadline, false, until, :implicit)
+
+      {false, ms} ->
+        if Process.put(@advanced, true), do: pause(@slot_wait_ms)
+        _now = Clock.Fake.advance(ms)
+        settle(run_id, rounds, deadline, true, until, :implicit)
+    end
+  end
+
+  defp pause(ms) do
+    receive do
+    after
+      ms -> :ok
+    end
   end
 
   defp slot_wait(run_id, rounds, deadline, until) do
