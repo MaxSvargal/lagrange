@@ -17,8 +17,8 @@ defmodule Axonn.Engine.ProjectPlan.ChangesTest do
 
   defp plan_gen do
     gen all(
-          struck <- uniq_list_of(key_gen(), max_length: 4),
-          features <- uniq_list_of(key_gen(), max_length: 4)
+          struck <- uniq_list_of(key_gen(), max_length: 4, max_tries: 100),
+          features <- uniq_list_of(key_gen(), max_length: 4, max_tries: 100)
         ) do
       %{
         "goal" => [item("goal")],
