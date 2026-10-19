@@ -46,6 +46,10 @@ defmodule Axonn.TestKit.Shares do
     end
   end
 
+  @doc "The units of each resource no claim holds on `server`."
+  @spec free(GenServer.server()) :: %{atom() => non_neg_integer()}
+  def free(server \\ __MODULE__), do: GenServer.call(server, :free)
+
   @doc "The declared resources and their capacities on `server`."
   @spec capacities(GenServer.server()) :: %{atom() => pos_integer()}
   def capacities(server \\ __MODULE__), do: GenServer.call(server, :capacities)
@@ -74,6 +78,7 @@ defmodule Axonn.TestKit.Shares do
 
   @impl true
   def handle_call(:capacities, _from, state), do: {:reply, state.capacity, state}
+  def handle_call(:free, _from, state), do: {:reply, state.free, state}
 
   def handle_call({:claim, claim}, {pid, _} = from, state) do
     case units(claim, state.capacity) do
