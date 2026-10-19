@@ -63,11 +63,9 @@ cheapest that can see its subject:
   options and queues the route's first stage undrained, for a test that
   prepares the run's world before `resume(report)` drives it.
 * **Flows.** `run(flow, input_map, scope: scope)` is `start(flow, input,
-  opts)` then a drive: `start/3` admits the flow's run on a fake engine
-  clock (`Axonn.Engine.Clock.Fake`) bound to the test unless one already
-  is. `signal(report, name, payload)` sends the run a signal and drives it
-  on; `tick(report, ms)` moves the clock `ms` on and drives the jobs now
-  due, a wait's next check and a stage's snooze alike.
+  opts)` then a drive. `signal(report, name, payload)` sends the run a
+  signal and drives it on; `tick(report, ms)` moves the clock `ms` on and
+  drives the jobs now due, a wait's next check and a stage's snooze alike.
 * **Why it stopped.** Each drive drains `:stages`, `:run_reconcile` and
   `:experiments`, and the report's `stop` says why it ended: `:ended`
   (the run is terminal), `:gate` (parked at `report.gate`), `:signal`
@@ -76,9 +74,10 @@ cheapest that can see its subject:
   role's). Anything else raises, naming the run, its state, stage and
   jobs left: a drive past 50 rounds, one still running at
   its deadline (30 s, or `within(ms)` for the rest of the test), or one
-  that ran out of work with none of those reasons. Without a fake clock a
-  stage snoozed at the stage cap is retried every 25 ms until the
-  deadline; with one, it is a `:timer` stop.
+  that ran out of work with none of those reasons.
+* **The clock** (`testing/FR-040`). A drive runs on a fake clock moved to
+  the next due job. A test that binds or ticks it, or starts a flow, owns
+  it: drives stop at `:timer`. `real_clock: true` keeps wall time.
 * **Adapters.** `config/test.exs` names the fakes. `Axonn.DataCase`,
   `ConnCase` and `BrowserCase` bind the platform adapters by name; a plain
   `ExUnit.Case` that drives one binds it with `Axonn.Engine.Test.bind/2`.

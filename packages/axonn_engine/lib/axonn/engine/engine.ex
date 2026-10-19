@@ -432,6 +432,10 @@ defmodule Axonn.Engine do
   @spec run_environment_id(Axonn.Engine.Run.t()) :: Ecto.UUID.t() | nil
   defdelegate run_environment_id(run), to: Axonn.Engine.RunWorkspace, as: :environment_id
 
+  @doc "The engine clock's now: a test's bound fake clock, else the system's (`testing/FR-041`)."
+  @spec now() :: DateTime.t()
+  defdelegate now(), to: Axonn.Engine.Clock
+
   defp content(run, type, opts),
     do: run |> Axonn.Engine.Artifacts.latest(type, opts) |> content_of()
 

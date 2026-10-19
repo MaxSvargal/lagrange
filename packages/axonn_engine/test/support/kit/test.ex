@@ -1,8 +1,9 @@
 defmodule Axonn.Engine.Test do
   @moduledoc """
-  The engine's test kit (`agents/FR-445`-`FR-447`): binds a port for the
-  test, scripts a role's model replies, and drives a run of any pipeline in
-  the test's process to its end or its first open gate.
+  The engine's test kit (`agents/FR-445`-`FR-447`, `testing/FR-040`): binds
+  a port for the test, scripts a role's model replies, and drives a run of
+  any pipeline in the test's process to its end or its first open gate, on a
+  fake engine clock unless the test owns the clock or asks for the real one.
   """
 
   import Ecto.Query, only: [from: 2]
@@ -43,6 +44,30 @@ defmodule Axonn.Engine.Test do
   @waiter_timeout_ms 30_000
   @slot_wait_ms 25
   @queues [:stages, :run_reconcile, :experiments]
+  @clock {__MODULE__, :clock}
+  @advanced {__MODULE__, :advanced}
+
+  @doc """
+  Imports the kit. `real_clock: true` settles each drive on wall time; by
+  default a drive binds a fake engine clock and advances it to the next
+  scheduled job (`testing/FR-040`).
+  """
+  defmacro __using__(opts) do
+    real_clock =
+      if Keyword.get(opts, :real_clock, false) do
+        quote do
+          setup do
+            Process.put({Axonn.Engine.Test, :clock}, :real)
+            :ok
+          end
+        end
+      end
+
+    quote do
+      import Axonn.Engine.Test
+      unquote(real_clock)
+    end
+  end
 
   @doc "Each engine port's fake, by key."
   @spec fakes() :: %{Axonn.Engine.Binding.key() => module()}
@@ -187,6 +212,7 @@ defmodule Axonn.Engine.Test do
   def start(flow, input, opts) when is_map(input) do
     scope = Keyword.fetch!(opts, :scope)
     if !Clock.Fake.bound?(), do: Clock.Fake.bind()
+    Process.put(@clock, :owned)
     {:ok, run} = Runner.start(flow, input, scope: scope)
     Report.read(run.id, scope)
   end
@@ -338,8 +364,12 @@ defmodule Axonn.Engine.Test do
 
   defp drive(%Run{id: run_id} = run, scope, until) do
     deadline = System.monotonic_time(:millisecond) + within_ms()
+    mode = clock_mode()
+    Process.delete(@advanced)
+    settled = settle(run_id, @drain_rounds, deadline, false, bound(until, run), mode)
+    if mode == :implicit, do: Process.put(@clock, {:implicit, Clock.Fake.now()})
 
-    case settle(run_id, @drain_rounds, deadline, false, bound(until, run)) do
+    case settled do
       :settled -> stopped(run_id, scope)
       {:until, _role} = stop -> %{Report.read(run_id, scope) | stop: stop}
       limit -> stuck!(run_id, scope, limit)
@@ -348,7 +378,9 @@ defmodule Axonn.Engine.Test do
 
   @doc """
   Bounds each later drive in this test to `ms` of wall clock (default
-  #{@waiter_timeout_ms}); a drive still running at the bound raises.
+  #{@waiter_timeout_ms}); a drive still running at the bound raises. On the
+  kit's fake clock only a stage that snoozes again after its snooze, as one
+  held at a full stage cap does, spends wall clock.
   """
   @spec within(pos_integer()) :: :ok
   def within(ms) when is_integer(ms) and ms > 0 do
@@ -379,32 +411,87 @@ defmodule Axonn.Engine.Test do
   defp bound(:next, %Run{starting_stage: role}), do: {:next, role}
   defp bound(until, _run), do: until
 
-  defp settle(_run_id, 0, _deadline, _scheduled?, _until), do: :round_cap
+  defp clock_mode do
+    case {Process.get(@clock), Clock.Fake.bound?()} do
+      {:real, false} -> :real
+      {{:implicit, at}, true} -> if Clock.Fake.now() == at, do: :implicit, else: owned()
+      {_mode, true} -> owned()
+      {_mode, false} -> implicit()
+    end
+  end
 
-  defp settle(run_id, rounds, deadline, scheduled?, until) do
+  defp owned do
+    Process.put(@clock, :owned)
+    :owned
+  end
+
+  defp implicit do
+    :ok = Clock.Fake.bind()
+    :implicit
+  end
+
+  defp settle(_run_id, 0, _deadline, _scheduled?, _until, _mode), do: :round_cap
+
+  defp settle(run_id, rounds, deadline, scheduled?, until, mode) do
     case next(run_id, until) do
-      nil -> drain_round(run_id, rounds, deadline, scheduled?, until)
+      nil -> drain_round(run_id, rounds, deadline, scheduled?, until, mode)
       role -> {:until, role}
     end
   end
 
-  defp drain_round(run_id, rounds, deadline, scheduled?, until) do
-    ran = drain(due(scheduled?), not scheduled? and is_nil(until))
+  defp drain_round(run_id, rounds, deadline, scheduled?, until, mode) do
+    ran = drain(due(scheduled?, mode), not scheduled? and is_nil(until))
 
     cond do
-      await_waiters(run_id) -> settle(run_id, rounds - 1, deadline, false, until)
-      ran > 0 and not scheduled? -> settle(run_id, rounds - 1, deadline, false, until)
-      Clock.Fake.bound?() -> :settled
+      await_waiters(run_id) -> settle(run_id, rounds - 1, deadline, false, until, mode)
+      ran > 0 and not scheduled? -> settle(run_id, rounds - 1, deadline, false, until, mode)
+      mode == :owned -> :settled
       not snoozed?(run_id) -> :settled
+      mode == :implicit -> advance_to_next(run_id, rounds, deadline, until)
       System.monotonic_time(:millisecond) >= deadline -> :deadline
       true -> slot_wait(run_id, rounds, deadline, until)
     end
   end
 
-  defp slot_wait(run_id, rounds, deadline, until) do
+  defp advance_to_next(run_id, rounds, deadline, until) do
+    case {System.monotonic_time(:millisecond) >= deadline, until_next(run_id)} do
+      {true, _ms} ->
+        :deadline
+
+      {false, 0} ->
+        settle(run_id, rounds - 1, deadline, false, until, :implicit)
+
+      {false, ms} ->
+        if Process.put(@advanced, true), do: pause(@slot_wait_ms)
+        _now = Clock.Fake.advance(ms)
+        settle(run_id, rounds, deadline, true, until, :implicit)
+    end
+  end
+
+  defp pause(ms) do
     receive do
     after
-      @slot_wait_ms -> settle(run_id, rounds, deadline, true, until)
+      ms -> :ok
+    end
+  end
+
+  defp slot_wait(run_id, rounds, deadline, until) do
+    left = max(deadline - System.monotonic_time(:millisecond), 0)
+
+    receive do
+    after
+      min(max(until_next(run_id), @slot_wait_ms), left) ->
+        settle(run_id, rounds, deadline, true, until, :real)
+    end
+  end
+
+  defp until_next(run_id) do
+    case jobs_left(run_id) do
+      [%Oban.Job{scheduled_at: at} | _] ->
+        max(div(DateTime.diff(at, Clock.now(), :microsecond) + 999, 1000), 0)
+
+      [] ->
+        0
     end
   end
 
@@ -465,7 +552,11 @@ defmodule Axonn.Engine.Test do
     """
   end
 
-  defp reason(:round_cap), do: "the #{@drain_rounds}-round cap"
+  defp reason(:round_cap) do
+    if Clock.Fake.bound?(),
+      do: "the #{@drain_rounds}-round cap, the fake clock reading #{DateTime.to_iso8601(Clock.now())}",
+      else: "the #{@drain_rounds}-round cap"
+  end
   defp reason(:deadline), do: "the #{within_ms()} ms deadline"
   defp reason(:nothing_to_run), do: "a round with nothing left to run and nothing to wait on"
 
@@ -493,7 +584,9 @@ defmodule Axonn.Engine.Test do
 
   defp fetch_run(run_id), do: Ash.get!(Run, run_id, authorize?: false)
 
-  defp due(scheduled?), do: if(Clock.Fake.bound?(), do: Clock.now(), else: scheduled?)
+  defp due(_scheduled?, mode) when mode in [:implicit, :owned], do: Clock.now()
+  defp due(true, :real), do: Clock.now()
+  defp due(false, :real), do: false
 
   defp await_waiters(run_id) do
     case Enum.uniq(registered(run_id) ++ started_here()) do
