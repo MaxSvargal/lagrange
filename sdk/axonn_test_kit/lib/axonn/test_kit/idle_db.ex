@@ -89,7 +89,8 @@ defmodule Axonn.TestKit.IdleDb do
       for {module, file} <- idle, do: IO.puts("  #{module} #{file}")
     end
 
-    if System.get_env("AXONN_TEST_FULL_RUN") == "1" and is_nil(System.get_env("MIX_TEST_PARTITION")) do
+    if System.get_env("AXONN_TEST_FULL_RUN") == "1" and
+         is_nil(System.get_env("MIX_TEST_PARTITION")) do
       path = Path.join(app_dir, "_build/test/idle_db.tsv")
       File.mkdir_p!(Path.dirname(path))
       File.write!(path, Enum.map(idle, fn {module, file} -> [module, ?\t, file, ?\n] end))

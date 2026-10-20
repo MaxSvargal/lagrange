@@ -64,8 +64,7 @@ defmodule Axonn.TestKit.State do
   @spec global_config(atom(), Enumerable.t()) :: :ok
   def global_config(app, entries) when is_atom(app) do
     if async?(),
-      do:
-        raise(ArgumentError, "global_config sets the node's environment; it needs async: false")
+      do: raise(ArgumentError, "global_config sets the node's environment; it needs async: false")
 
     saved =
       for {key, value} <- entries do

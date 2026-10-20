@@ -93,7 +93,8 @@ end
 defmodule KitTest.HelloController do
   use Phoenix.Controller, formats: [:json]
 
-  def show(conn, _params), do: json(conn, %{greeting: KitTest.greeting(), region: KitTest.region()})
+  def show(conn, _params),
+    do: json(conn, %{greeting: KitTest.greeting(), region: KitTest.region()})
 end
 
 defmodule KitTest.Router do

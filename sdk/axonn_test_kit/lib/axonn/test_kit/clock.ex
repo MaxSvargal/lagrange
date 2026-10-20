@@ -28,7 +28,11 @@ defmodule Axonn.TestKit.Clock do
   @spec advance(non_neg_integer()) :: DateTime.t()
   def advance(ms) when is_integer(ms) and ms >= 0 do
     Agent.get_and_update(agent!(), fn {at, mono} ->
-      later = DateTime.add(at, ms, :millisecond)
+      later =
+        if rem(ms, 1_000) == 0,
+          do: DateTime.add(at, div(ms, 1_000), :second),
+          else: DateTime.add(at, ms, :millisecond)
+
       {later, {later, mono + ms * 1_000}}
     end)
   end

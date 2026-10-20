@@ -21,5 +21,6 @@ defmodule Axonn.TestKit.Switch do
     :ok
   end
 
-  defp test?, do: Code.ensure_loaded?(Mix) and function_exported?(Mix, :env, 0) and Mix.env() == :test
+  defp test?,
+    do: Code.ensure_loaded?(Mix) and function_exported?(Mix, :env, 0) and Mix.env() == :test
 end

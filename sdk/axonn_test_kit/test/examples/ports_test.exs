@@ -1,7 +1,5 @@
 defmodule KitTest.Examples.PortsTest do
-  use ExUnit.Case, async: true
-  import Axonn.TestKit.Ports
-  import Axonn.TestKit.Clock
+  use KitTest.Case, async: true
 
   defmodule QuietMailer do
     @behaviour KitTest.Mailer
@@ -17,7 +15,16 @@ defmodule KitTest.Examples.PortsTest do
 
   test "expect_port counts the calls and checks them when the test ends" do
     test = self()
-    expect_port(:mailer, fn message -> send(test, {:delivered, message}) && :ok end, 1)
+
+    expect_port(
+      :mailer,
+      fn message ->
+        send(test, {:delivered, message})
+        :ok
+      end,
+      1
+    )
+
     at = freeze(~U[2026-03-01 08:00:00Z])
 
     assert {:sent, ^at} = KitTest.send_digest(nil)

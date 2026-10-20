@@ -16,7 +16,7 @@ defmodule Axonn.Engine.Clock do
   @spec now() :: DateTime.t()
   def now do
     case Binding.lookup({Binding, :clock}) do
-      nil -> frozen_now() || DateTime.utc_now()
+      nil -> unbound_now()
       clock -> clock.now()
     end
   end
@@ -25,7 +25,7 @@ defmodule Axonn.Engine.Clock do
   @spec monotonic_time(System.time_unit()) :: integer()
   def monotonic_time(unit \\ :native) do
     case Binding.lookup({Binding, :clock}) do
-      nil -> frozen_monotonic(unit) || System.monotonic_time(unit)
+      nil -> unbound_monotonic(unit)
       clock -> clock.monotonic_time(unit)
     end
   end
@@ -36,14 +36,19 @@ defmodule Axonn.Engine.Clock do
 
   @doc "Whether a clock other than the system's is bound to this process or its callers."
   @spec bound?() :: boolean()
-  def bound?, do: not is_nil(Binding.lookup({Binding, :clock})) or not is_nil(frozen_now())
+  def bound?, do: not is_nil(Binding.lookup({Binding, :clock})) or frozen?()
 
   if Mix.env() == :test do
-    defp frozen_now, do: Axonn.TestKit.Clock.current()
-    defp frozen_monotonic(unit), do: Axonn.TestKit.Clock.monotonic(unit)
+    defp unbound_now, do: Axonn.TestKit.Clock.current() || DateTime.utc_now()
+
+    defp unbound_monotonic(unit),
+      do: Axonn.TestKit.Clock.monotonic(unit) || System.monotonic_time(unit)
+
+    defp frozen?, do: not is_nil(Axonn.TestKit.Clock.current())
   else
-    defp frozen_now, do: nil
-    defp frozen_monotonic(_unit), do: nil
+    defp unbound_now, do: DateTime.utc_now()
+    defp unbound_monotonic(unit), do: System.monotonic_time(unit)
+    defp frozen?, do: false
   end
 end
 

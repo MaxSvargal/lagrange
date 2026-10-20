@@ -2,7 +2,7 @@ defmodule Axonn.TestKit.DataCase do
   @moduledoc """
   The one data case core (`testing/FR-030`): sandbox taken on the first query
   (`testing/FR-061`), owner record (`testing/FR-029`),
-  `:real_schemas` sweep, idle-database count and shares claim. `use` takes `repo:`,
+  `:real_schemas` sweep, idle-database count and shares claim. `use` takes `repo:` (without it, the case opens only the owner record),
   `keep_tables:`, `prepare:` (before the sandbox), `bind:` (after it) and
   `context:` (a `{module, function}` whose map the test receives). With
   `imports: true`, the default, the case imports the kit's surface into each
@@ -31,8 +31,13 @@ defmodule Axonn.TestKit.DataCase do
       end
 
       setup tags do
-        setup_sandbox(tags)
-        Axonn.TestKit.IdleDb.track(tags)
+        if @data_case[:repo] do
+          setup_sandbox(tags)
+          Axonn.TestKit.IdleDb.track(tags)
+        else
+          Core.start_owner(tags)
+        end
+
         Core.call(@data_case[:bind], tags)
         {:ok, Core.context(@data_case[:context], tags)}
       end

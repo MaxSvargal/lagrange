@@ -1,8 +1,10 @@
 defmodule Axonn.TestKit.Events do
   @moduledoc """
   Waits on the telemetry event that causes a change (`testing/FR-047`):
-  `listen/1` attaches a `:telemetry_test` handler for the calling test and
-  detaches it when the test exits; `assert_event/3` and `refute_event/3` take
+  `listen/1` attaches a handler for the calling test and detaches it when the
+  test exits. The handler forwards an event emitted by the test, a process
+  it started, or a process no test owns, so async tests do not see each
+  other's events; `assert_event/3` and `refute_event/3` take
   one bounded receive over it, matching the event's metadata.
 
       listen([:my_app, :job, :done])
@@ -22,7 +24,8 @@ defmodule Axonn.TestKit.Events do
   def listen(event) when is_list(event) do
     case Process.get({__MODULE__, event}) do
       nil ->
-        ref = :telemetry_test.attach_event_handlers(self(), [event])
+        ref = make_ref()
+        :ok = :telemetry.attach(ref, event, &__MODULE__.forward/4, {self(), ref})
         Process.put({__MODULE__, event}, ref)
         ExUnit.Callbacks.on_exit({__MODULE__, ref}, fn -> :telemetry.detach(ref) end)
         ref
@@ -31,6 +34,15 @@ defmodule Axonn.TestKit.Events do
         ref
     end
   end
+
+  @doc false
+  def forward(event, measurements, metadata, {dest, ref}) do
+    if dest in Axonn.TestKit.Owner.chain() or unowned?(),
+      do: send(dest, {event, ref, measurements, metadata})
+  end
+
+  defp unowned?,
+    do: Process.get(:"$callers", []) == [] and is_nil(Axonn.TestKit.Owner.lookup())
 
   @doc """
   Asserts `event` arrives within `timeout` ms with metadata matching

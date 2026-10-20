@@ -1,6 +1,8 @@
 defmodule Axonn.TestKit do
   @moduledoc """
-  A suite's start (`testing/FR-031`): `start/1` excludes each tier the suite
+  The test kit for an application on `axonn_app` (`testing/FR-055`), whose
+  public surface is `surface/0`; anything else is internal. A suite's start
+  (`testing/FR-031`): `start/1` excludes each tier the suite
   does not name or whose switch or probe is off, refuses a tag that looks
   like a tier no registry declares, and runs the shared start-up. A step
   whose module the suite does not load is skipped.
@@ -12,6 +14,109 @@ defmodule Axonn.TestKit do
   @pool_waits Axonn.TestKit.PoolWaits
   @compile {:no_warn_undefined,
             [@idle_db, @pool_waits, Ops.TestClosure.Recorder, Ecto.Adapters.SQL.Sandbox]}
+
+  @surface [
+    %{
+      entry: {:use, Axonn.TestKit.DataCase},
+      practice: "owner-per-test",
+      replaces: [:shared_mode, :on_exit_teardown],
+      example: "test/examples/data_case_test.exs"
+    },
+    %{
+      entry: {:use, Axonn.TestKit.ConnCase},
+      practice: "lowest-layer",
+      replaces: [:browser_test],
+      example: "test/examples/conn_case_test.exs"
+    },
+    %{
+      entry: {Axonn.TestKit.Config, :with_config, 2},
+      practice: "explicit-collaborators",
+      replaces: [:put_env],
+      example: "test/examples/with_config_test.exs"
+    },
+    %{
+      entry: {Axonn.TestKit.Config, :without_config, 2},
+      practice: "explicit-collaborators",
+      replaces: [:put_env],
+      example: "test/examples/with_config_test.exs"
+    },
+    %{
+      entry: {Axonn.TestKit.Env, :with_env, 1},
+      practice: "explicit-environment",
+      replaces: [:os_env],
+      example: "test/examples/with_env_test.exs"
+    },
+    %{
+      entry: {Axonn.TestKit.Clock, :freeze, 1},
+      practice: "a-clock-you-move",
+      replaces: [:wall_clock, :sleep],
+      example: "test/examples/clock_test.exs"
+    },
+    %{
+      entry: {Axonn.TestKit.Clock, :advance, 1},
+      practice: "a-clock-you-move",
+      replaces: [:wall_clock, :sleep],
+      example: "test/examples/clock_test.exs"
+    },
+    %{
+      entry: {Axonn.TestKit.Events, :listen, 1},
+      practice: "wait-on-events",
+      replaces: [:polls, :sleep],
+      example: "test/examples/events_test.exs"
+    },
+    %{
+      entry: {Axonn.TestKit.Events, :assert_event, 2},
+      practice: "wait-on-events",
+      replaces: [:polls, :sleep],
+      example: "test/examples/events_test.exs"
+    },
+    %{
+      entry: {Axonn.TestKit.Events, :refute_event, 2},
+      practice: "wait-on-events",
+      replaces: [:polls, :sleep],
+      example: "test/examples/events_test.exs"
+    },
+    %{
+      entry: {Axonn.TestKit.Ports, :stub_port, 2},
+      practice: "explicit-collaborators",
+      replaces: [:process_internals, :put_env],
+      example: "test/examples/ports_test.exs"
+    },
+    %{
+      entry: {Axonn.TestKit.Ports, :expect_port, 3},
+      practice: "explicit-collaborators",
+      replaces: [:process_internals, :put_env],
+      example: "test/examples/ports_test.exs"
+    },
+    %{
+      entry: {Axonn.TestKit.Seed, :seed!, 2},
+      practice: "seed-state-directly",
+      replaces: [:action_chains],
+      example: "test/examples/seed_test.exs"
+    },
+    %{
+      entry: {:tag, :quarantine},
+      doc: Axonn.TestKit.Tiers,
+      practice: "quarantine-with-an-owner",
+      replaces: [:retry, :skip],
+      example: "test/examples/quarantine_test.exs"
+    },
+    %{
+      entry: {Axonn.TestKit, :start, 1},
+      practice: "declared-tiers",
+      replaces: [:ad_hoc_excludes],
+      example: "test/test_helper.exs"
+    }
+  ]
+
+  @doc """
+  The kit's public surface (`testing/FR-055`): one row per entry, naming the
+  entry (`{module, function, arity}`, `{:use, module}` or `{:tag, tag}`), the
+  practice it serves (an anchor in the framework's testing practices), the
+  hygiene rules it replaces and its example test.
+  """
+  @spec surface() :: [map()]
+  def surface, do: @surface
 
   @doc """
   Starts ExUnit for a suite. Options: `repos:`, `tiers:` (the tags it may

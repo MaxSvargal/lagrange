@@ -1,6 +1,5 @@
 defmodule KitTest.Examples.SeedTest do
-  use ExUnit.Case, async: true
-  import Axonn.TestKit.Seed
+  use KitTest.Case, async: true
 
   test "seed! writes a row with every required attribute and runs no action" do
     note = seed!(KitTest.Note, title: "Pinned")
