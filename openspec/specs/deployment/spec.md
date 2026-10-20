@@ -728,3 +728,198 @@ and SHALL change nothing when there are none.
   database has an extension older than 18's default version
 - **THEN** it exits 0, the extension is at 18's default version, and it
   takes no dump and does not run the provisioner
+
+---
+
+### Requirement: `deployment/FR-020` — what is deployed is what was tested, and it says which commit it is
+
+The release the deploy stage installs MUST be built from the same commit the
+test stage passed, and the installed artifact MUST carry that commit
+identifier in a form readable from the running node.
+
+A pipeline that tests one tree and builds another is not a gate, it is two
+unrelated jobs that happen to run in order. The failure is quiet: both stages
+go green, and the thing serving traffic was never the thing anything asserted
+against.
+
+⚠️ **"The deploy job checks out the same ref" is not the same claim.** A branch
+moves. If the deploy stage resolves a ref rather than receiving a commit, a push
+that lands between the two stages ships an untested tree with a green pipeline
+above it.
+
+#### Scenario: the running node names the commit that was tested {#deployment/FR-020/S1}
+
+- **WHEN** a deployment completes
+- **THEN** the commit the running release reports equals the commit the test
+  stage ran against
+- **AND** that value is readable from the node without consulting the pipeline
+
+#### Scenario: a ref that moved mid-pipeline does not ship {#deployment/FR-020/S2}
+
+- **WHEN** the branch advances after the test stage and before the deploy stage
+- **THEN** the deploy stage builds the original commit, or it refuses
+- **AND** it MUST NOT build whatever the ref now points at
+
+---
+
+### Requirement: `deployment/FR-021` — the identity that runs pipeline code cannot reach production
+
+The account executing pipeline jobs MUST NOT be able to read the platform's
+environment file, connect to the platform database, or reach the edge's
+configuration socket. The account permitted to restart the platform MUST be a
+different account, MUST accept only protected refs, and MUST have no capability
+beyond the named units it restarts.
+
+A pipeline job is arbitrary code from any branch — that is its purpose, not a
+weakness in it. What makes it safe to run on a production host is that the
+production host's secrets are not reachable from where it runs, and this is a
+property to be tested rather than arranged and believed.
+
+⚠️ **Both directions matter.** A build account that cannot read secrets but can
+restart the platform is a denial-of-service primitive for anyone who can open a
+merge request. A deploy account with a general `sudo` is the same account as
+root with extra steps.
+
+#### Scenario: pipeline code cannot read the platform's secrets {#deployment/FR-021/S1}
+
+- **WHEN** a job runs as the build account and attempts to read the platform's
+  environment file, open a connection to the platform database, or open the
+  edge's admin socket
+- **THEN** each attempt is refused by the operating system
+- **AND** the refusal is a permission error, not an absent file
+
+#### Scenario: the deploy account can restart the platform and do nothing else {#deployment/FR-021/S2}
+
+- **WHEN** the deploy account invokes any privileged command other than the
+  named unit operations
+- **THEN** it is refused
+- **AND** the named unit operations still succeed
+
+#### Scenario: an unprotected ref cannot reach the deploy stage {#deployment/FR-021/S3}
+
+- **WHEN** a pipeline runs on a ref that is not protected
+- **THEN** the deploy stage does not execute
+- **AND** its absence is reported, not silently skipped as success
+
+---
+
+### Requirement: `deployment/FR-022` — a build cannot starve the platform it is a pipeline for
+
+Pipeline jobs MUST execute inside a resource-capped slice whose CPU, memory and
+IO limits are set against this host's measured capacity, and the platform's
+serving unit MUST remain responsive while a build is running.
+
+This is the same answer the platform already gives for tenant code, applied to
+its own build. The reason it must be measured rather than asserted is that a
+compile of an Elixir umbrella with a browser test suite is the heaviest thing
+this box will ever run, and the symptom of getting it wrong is a request
+timeout during someone else's merge request.
+
+#### Scenario: the platform still answers during a build {#deployment/FR-022/S1}
+
+- **WHEN** a full pipeline is running
+- **THEN** the platform continues to answer requests within its normal latency
+- **AND** the build's resource consumption stays within the slice's limits
+
+#### Scenario: one pipeline at a time {#deployment/FR-022/S2}
+
+- **WHEN** a second pipeline is triggered while one is running
+- **THEN** it queues rather than executing concurrently
+
+---
+
+### Requirement: `deployment/FR-023` — a deployment carries no remote credential
+
+The deploy stage MUST NOT use an SSH key, a registry credential, or any secret
+that would grant access to this host from off it. Deployment is a local
+operation on the machine the pipeline already runs on.
+
+The runner being on the box is what makes this possible, and it is most of the
+justification for the arrangement: a pipeline that deploys over SSH must hold a
+key that reaches production, stored where the pipeline can read it, which is the
+same place the pipeline's untrusted code runs.
+
+#### Scenario: no credential in the pipeline reaches this host {#deployment/FR-023/S1}
+
+- **WHEN** the pipeline's variables and files are enumerated
+- **THEN** none is an SSH key, registry credential, or token granting access to
+  the production host
+- **AND** a deployment completes without one
+
+---
+
+### Requirement: `deployment/FR-024` — the toolchain a pipeline builds under is the same single statement the release is pinned by
+
+The pipeline MUST read Elixir, OTP and Node versions from the repository's
+single pin, and MUST NOT restate any of them.
+
+`migrate-from-a-release-not-a-mix-task` establishes `mise.toml` as that pin
+precisely because the versions were literals at three points in a CI file. A
+migration that copies the literals into a new CI file has moved the defect, not
+fixed it.
+
+#### Scenario: changing the pin changes what the pipeline builds under {#deployment/FR-024/S1}
+
+- **WHEN** the pinned version is changed in the single pin file
+- **THEN** the pipeline builds under the new version with no other edit
+- **AND** no pipeline file names a version
+
+---
+
+### Requirement: `deployment/FR-025` — the gate does not get weaker by moving
+
+Every check the previous pipeline ran MUST run in the new one, at the same
+trigger, with the same exclusions. A check that is dropped MUST be dropped by a
+recorded decision, not by a job that was not carried over.
+
+A pipeline migration is the easiest place in a project to lose coverage,
+because the evidence of loss is an absence and the signal is green. This
+repository has a specific instance already: two `env:` keys in one job mapping
+made GitHub reject the whole file, `jobs.total_count` was zero on every branch,
+and the run still rendered as an ordinary red X — read as "CI is red" for six
+days rather than "CI is off".
+
+#### Scenario: every previous job has a successor {#deployment/FR-025/S1}
+
+- **WHEN** the new pipeline definition is compared against the previous ones
+- **THEN** every job, matrix entry and scheduled run has a successor or a
+  recorded decision to drop it
+- **AND** the test exclusions and tier switches are unchanged
+
+#### Scenario: the old pipeline is removed only after the new one has run green {#deployment/FR-025/S2}
+
+- **WHEN** the previous pipeline definitions are removed
+- **THEN** the new pipeline has already completed a full green run on the same
+  commit
+- **AND** at no point does the repository have no gate
+
+---
+
+### Requirement: `deployment/FR-026` — a failed deployment leaves the previous release serving
+
+The deploy stage MUST verify the new release answers before it is considered
+deployed, and MUST restore the previous release when it does not. The previous
+release MUST remain installed and startable without a rebuild.
+
+A restart that fails leaves nothing serving, and the pipeline that caused it has
+already reported. The deployment is not the restart; it is the restart plus the
+proof, and without the second half the first half is an outage with a green
+checkmark above it.
+
+⚠️ **"The unit started" is not the proof.** systemd reports a process that
+executed, which for the BEAM is true well before the endpoint accepts a
+connection — and true forever for a node that boots and then refuses a
+misconfiguration.
+
+#### Scenario: a release that does not answer is rolled back {#deployment/FR-026/S1}
+
+- **WHEN** the newly installed release fails to answer within the deploy stage's
+  health window
+- **THEN** the previous release is restored and answers
+- **AND** the pipeline reports failure
+
+#### Scenario: rollback needs no rebuild {#deployment/FR-026/S2}
+
+- **WHEN** a rollback is performed
+- **THEN** it completes without compiling anything
+- **AND** the restored release reports the commit it was built from

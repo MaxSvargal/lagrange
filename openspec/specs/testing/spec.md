@@ -636,3 +636,346 @@ SHALL name no product module.
 - **GIVEN** a two-connection module whose product keeps `design_skills`
 - **WHEN** a test writes a row to `design_skills` and to another table, and the sweep runs
 - **THEN** the `design_skills` row is still there and the other row is gone
+
+### Requirement: `testing/FR-006` — a package's suite runs from the package alone
+
+A framework package (the engine, the platform, model access and the resource
+kernel) SHALL carry its own test helper, test repo and fakes. Its tests SHALL
+name no module of an umbrella app or of the app's test support. They SHALL
+need no `.env` file, no app configuration, no network and no service except
+one Postgres named by `DATABASE_URL`. Running `mix test` in the package
+directory on a clean checkout SHALL pass.
+
+#### Scenario: a package test names no app {#testing/FR-006/S1}
+- **WHEN** a framework package's test tree is read
+- **THEN** no file names a module under `AxonnWeb`, `AxonnAdminWeb`, `Axonn.DataCase` or `Axonn.TestSupport`, or reads `.env`
+- **AND** the package's `mix.exs` depends on no umbrella app
+
+#### Scenario: a package suite passes on its own {#testing/FR-006/S2}
+- **WHEN** `mix test` runs in the resource kernel's directory with only `DATABASE_URL` set
+- **THEN** it exits 0
+
+### Requirement: `testing/FR-007` — package tests name no product
+
+A framework package's tests SHALL count against the framework vocabulary
+ceiling (`platform/FR-036`), with a ceiling of zero for every word of the
+builder's vocabulary. A test that needs a product SHALL use the fixture
+product.
+
+#### Scenario: a builder word in a package test is refused {#testing/FR-007/S1}
+- **WHEN** a package test file contains the word "lane"
+- **THEN** the vocabulary check fails, naming the file and the word
+
+#### Scenario: today's package tests are clean {#testing/FR-007/S2}
+- **WHEN** the vocabulary check reads every framework package's test tree
+- **THEN** it counts zero builder words
+
+### Requirement: `testing/FR-008` — package tests are compact
+
+Every test in a framework package SHALL carry one subject key, and no two
+tests in a package SHALL share one. Each package SHALL have a ceiling on its
+test lines that only goes down. The ceiling is recorded when the package's
+tests are rewritten.
+
+#### Scenario: two tests with one subject are refused {#testing/FR-008/S1}
+- **WHEN** two tests in one package carry the same subject key
+- **THEN** the overlap check fails, naming both tests
+
+#### Scenario: a package over its line ceiling is refused {#testing/FR-008/S2}
+- **WHEN** a package's test lines exceed its recorded ceiling
+- **THEN** the ceiling check fails, naming the package, the count and the ceiling
+
+### Requirement: `testing/FR-009` — package tests give the same outcome every run
+
+A framework package's tests SHALL NOT sleep. Time SHALL come from a clock
+the test controls, and a wait SHALL be a message or a bounded poll. A test
+that is not `async: true` SHALL state why on the line above its `use`. A
+package's count of synchronous tests SHALL have a ceiling that only goes
+down. A repeat check SHALL run a package's suite several times with random
+seeds and report every test whose outcome differed between runs.
+
+#### Scenario: a sleeping test is refused {#testing/FR-009/S1}
+- **WHEN** a package test calls `Process.sleep` or `:timer.sleep`
+- **THEN** the determinism check fails, naming the file and line
+
+#### Scenario: an unexplained synchronous test is refused {#testing/FR-009/S2}
+- **WHEN** a package test file uses `async: false` with no `# Sync:` reason above its `use`
+- **THEN** the determinism check fails, naming the file
+
+#### Scenario: a test whose outcome depends on the seed is reported {#testing/FR-009/S3}
+- **WHEN** the repeat check runs a suite holding a test that passes or fails by the seed's order
+- **THEN** it reports that test, with a seed that fails it
+
+### Requirement: `testing/FR-010` — package tests hold nothing private
+
+No test, fixture or support file of a framework package SHALL contain an
+absolute local path, a private host name, a personal e-mail address or a
+credential. A check SHALL refuse one, naming the file and line. Fixtures use
+reserved example domains and generated values.
+
+#### Scenario: a local path in a fixture is refused {#testing/FR-010/S1}
+- **WHEN** a package fixture contains `/Users/someone/project`
+- **THEN** the private-content check fails, naming the file and line
+
+#### Scenario: today's package trees are clean {#testing/FR-010/S2}
+- **WHEN** the private-content check reads every framework package's test tree
+- **THEN** it reports nothing
+
+### Requirement: `testing/FR-059` — a ceiling or baseline overflow is reported and never fails a gate
+
+Every `*.ceiling` file and every `ops/baselines/*.tsv` file, with
+`surface.baseline`, `docs/agents/rules.count` and the byte and unenforced
+ceilings of the agent docs, holds a measured number. When a measure is over
+its row or has no row, `precommit`, `prepush` and `mix openspec.check` SHALL
+print it as a finding and SHALL exit 0 for it. A reviewer reads the findings
+and decides; a gate SHALL NOT block on a ceiling. The rows SHALL keep
+recording the measure and SHALL fall when a gate writes them. A raised value
+or a new row SHALL need no trailer, annotation or exempt row, and no count of
+raising commits SHALL be checked.
+
+A check that grades correctness SHALL keep failing: compile, format, credo,
+tests, OpenSpec structure, telemetry declarations, the tier table, source
+reads, framework subjects, forbidden domain edges, uncited or dangling doc
+rules.
+
+#### Scenario: an app's counts over their rows are reported {#testing/FR-059/S1}
+- **GIVEN** an app whose `slow` and `support_lines` rows are below their measured counts
+- **WHEN** the product tests are checked
+- **THEN** both findings are marked reported, none fails the step, and the report names each count and row
+
+#### Scenario: a package's counts over their rows are reported {#testing/FR-059/S2}
+- **GIVEN** a package whose `lines` row is below its measured test lines
+- **WHEN** the package tests are checked
+- **THEN** the finding is marked reported and the step passes
+
+#### Scenario: a rule still fails {#testing/FR-059/S3}
+- **GIVEN** a doc rule with no citation and an `(unenforced)` count over its ceiling
+- **WHEN** `docs.rules` runs
+- **THEN** the uncited rule is an error and the count is a printed note
+
+#### Scenario: a domain edge over its baseline is reported {#testing/FR-059/S4}
+- **GIVEN** an edge whose measured count is above its baseline row
+- **WHEN** the domain graph is checked
+- **THEN** the verdict is ok and the report names the edge as reported, not failing
+
+#### Scenario: a raised value needs no reason {#testing/FR-059/S5}
+- **WHEN** `mix openspec.check` lists its checks
+- **THEN** neither "ratchet raises explained" nor "ratchet raise counts" is among them, and no `Ratchet-Raise:` trailer is read anywhere
+
+### Requirement: `testing/FR-045` — a test fires a view's timed redraw by its public message, and no test helper reads a view's state or traces its messages
+
+A view that redraws on a timer SHALL schedule the redraw through one
+scheduler. In every build the scheduler SHALL deliver the message after the
+delay. A test MAY set the scheduler to manual for its own processes; then
+the message SHALL be held until the test fires it, and firing SHALL deliver
+the same message the timer would have delivered. A `:prod` build SHALL hold
+no manual mode. Web test support SHALL NOT read a view process's state or
+trace its messages, and a `precommit` step SHALL fail on a new call that
+does, naming the file and line.
+
+#### Scenario: a held redraw fires on request {#testing/FR-045/S1}
+- **GIVEN** a test that sets the scheduler to manual and mounts the studio
+- **WHEN** an event arrives that schedules the request-plan redraw
+- **THEN** the rendered view does not show the redraw until the test fires it, and shows it after
+
+#### Scenario: a person's view still redraws on time {#testing/FR-045/S2}
+- **GIVEN** a test that leaves the scheduler as it is
+- **WHEN** the same event arrives
+- **THEN** the redraw is rendered after the view's configured delay without any call from the test
+
+#### Scenario: one event costs one row, for any turn {#testing/FR-045/S3}
+- **GIVEN** generated sequences of transcript events of any length, delivered to a mounted view under the manual scheduler
+- **WHEN** each event is followed by one fired redraw
+- **THEN** the rendered row count grows by at most one per event
+
+#### Scenario: no helper reaches inside a view {#testing/FR-045/S4}
+- **GIVEN** a web test support file with a new `:sys.get_state` call on a view pid
+- **WHEN** `precommit` runs
+- **THEN** it fails naming the file and the line
+
+### Requirement: `testing/FR-046` — a screen test seeds the state it renders and does not walk the actions that lead to it
+
+A test whose subject is how a screen renders a record in a given state
+SHALL write that state directly through a seed builder, without running the
+actions that lead to it. Each transition SHALL be tested once, in its
+resource's tests. A seed builder SHALL produce only states the resource can
+reach through its actions.
+
+#### Scenario: a screen renders a seeded state {#testing/FR-046/S1}
+- **GIVEN** a capture seeded directly in the adapting state with one page and one snapshot
+- **WHEN** the capture screen is mounted
+- **THEN** it renders the adapting state's actions, and no capture action ran in the test
+
+#### Scenario: a seeded state is reachable {#testing/FR-046/S2}
+- **GIVEN** each state a capture seed builder can produce
+- **WHEN** the same state is reached through the capture's actions from a new capture
+- **THEN** the two records agree on state and on every attribute the screen reads
+
+### Requirement: `testing/FR-038` — a guarded transition is tested for one winner under concurrent callers without a hand-written test
+
+For each action a resource guards with `RequireState`, a suite that uses the
+transitions kit on that resource SHALL derive a test that runs concurrent
+callers of the action from the guarded state and asserts one success, with
+every other caller refused naming the state. The engine kit SHALL derive the
+same test for a trigger raced against a person's decision on one gate.
+
+#### Scenario: a guarded action has one winner {#testing/FR-038/S1}
+- **GIVEN** a resource with an action guarded by `RequireState` and a suite that uses the transitions kit on it
+- **WHEN** the suite runs
+- **THEN** a derived test runs eight concurrent callers, one succeeds, seven are refused naming the guarded state, and removing the guard makes the derived test fail
+
+#### Scenario: expiry against a decision {#testing/FR-038/S2}
+- **GIVEN** a parked gate with an expiry trigger
+- **WHEN** a test declares `race(:expire, :decide, one_winner: true)`
+- **THEN** exactly one of the expiry and the decision changes the run, and the other is refused
+
+### Requirement: `testing/FR-039` — a test declares its config, temp dir and telemetry handlers
+
+A test SHALL set configuration by a `config:` tag, read through the
+per-test override (`testing/FR-025`); SHALL get a temp dir by the `:tmp_dir`
+tag; and SHALL attach a telemetry handler by a `telemetry:` tag that
+delivers events to the test and detaches at exit. A `precommit` step SHALL
+fail on an `Application.put_env` call in a test file the diff touches,
+naming the file, the line and the `config:` tag.
+
+#### Scenario: an async config tag {#testing/FR-039/S1}
+- **GIVEN** two async modules that tag the same key with different values
+- **WHEN** each reads the key from a process it started
+- **THEN** each reads its own value
+
+#### Scenario: a temp dir is gone after the test {#testing/FR-039/S2}
+- **WHEN** a test tagged `:tmp_dir` writes a file and ends
+- **THEN** the directory no longer exists
+
+#### Scenario: a telemetry handler is scoped {#testing/FR-039/S3}
+- **GIVEN** a test tagged with a telemetry event
+- **WHEN** a process the test started emits the event and the test ends
+- **THEN** the test received it, and no handler for that test remains attached
+
+#### Scenario: raw put_env is refused at precommit {#testing/FR-039/S4}
+- **WHEN** a test file the diff touches calls `Application.put_env`
+- **THEN** the step fails naming the file, the line and the `config:` tag
+
+### Requirement: `testing/FR-036` — a second product uses the Examples, Surface and Journey kits without copying them
+
+The Examples, Surface and Journey kits SHALL be compiled from packages, and
+no module in them SHALL name a module of an app under `apps/`. What a kit
+needs from a product (its endpoint, its Gettext backend, how a test signs
+in, how a tenant is made) SHALL be an option the product passes once. A
+missing option SHALL fail when the case module compiles, naming the option.
+
+#### Scenario: a package suite runs the kits against a fixture product {#testing/FR-036/S1}
+- **GIVEN** a fixture product in a package's test support with one resource, one pipeline and one LiveView
+- **WHEN** its suite runs the Examples kit, a surface suite and a journey
+- **THEN** each passes, and the package's compile closure holds no module under `apps/`
+
+#### Scenario: a kit's closure names no app {#testing/FR-036/S2}
+- **WHEN** the kits' modules' references are read from the compiled beams
+- **THEN** none names a module whose source is under `apps/`
+
+#### Scenario: a missing option is named {#testing/FR-036/S3}
+- **WHEN** a case module uses the journey kit without `endpoint:`
+- **THEN** it fails to compile naming `endpoint:`
+
+### Requirement: `testing/FR-037` — a test of a generated app uses one harness
+
+A test that materializes and runs a generated app SHALL use one harness,
+taking the blueprint and the features as options. The harness SHALL start
+the generated app under the calling test's owner and stop it when the test
+ends. No test file SHALL hold its own copy of the materializing code.
+
+#### Scenario: a blueprint with a feature {#testing/FR-037/S1}
+- **GIVEN** a test that uses the harness with `blueprint: :liveview, features: [:payments]`
+- **WHEN** it runs
+- **THEN** the generated app answers its health route, and after the test no process it started is alive
+
+#### Scenario: no copies {#testing/FR-037/S2}
+- **WHEN** the test trees are listed for files that define the materializing functions
+- **THEN** only the harness defines them
+
+### Requirement: `testing/FR-001` — a test file's closure is what can change its outcome
+
+Every test file under `apps/*/test` and `packages/*/test` SHALL have a
+closure: the set of repository files whose change can change the file's
+outcome. The closure SHALL hold the test file, every source file defining
+a module it references (test support included), and, transitively, every
+source file defining a module those reference. A reference to a port
+listed in `ops/ports.exs` SHALL add the port's file and the file of the
+implementation the test environment configures for it, and SHALL NOT add
+the port's other implementations. Every closure SHALL hold `mix.lock`,
+every file under `config/` and every migration.
+
+#### Scenario: the closure follows references {#testing/FR-001/S1}
+- **WHEN** a test references module A, A references B, and nothing references C
+- **THEN** the test's closure holds A's and B's files and not C's
+
+#### Scenario: a port is crossed only to its configured implementation {#testing/FR-001/S2}
+- **WHEN** a test references a port whose test-environment implementation is F, and the port has another implementation R
+- **THEN** the closure holds the port's file and F's file, and not R's
+
+#### Scenario: configuration and migrations are in every closure {#testing/FR-001/S3}
+- **WHEN** any test's closure is computed
+- **THEN** it holds `mix.lock`, every file under `config/` and every migration
+
+### Requirement: `testing/FR-002` — the affected run is the tests whose closure changed
+
+`mix test.affected --since <ref>` SHALL run exactly the test files whose
+closure holds a file changed between `<ref>` and the working tree, each
+in its own app, in the lanes `mix test.lanes` uses. A changed file that is
+in no closure SHALL select nothing. With `--explain`, the task SHALL print,
+for each selected file, one changed file that selected it. With
+`--dry-run`, it SHALL print the selection and run nothing.
+
+#### Scenario: a platform change selects only what loads it {#testing/FR-002/S1}
+- **WHEN** the only changed file defines a platform module that one test references and another does not
+- **THEN** the first test is selected and the second is not
+
+#### Scenario: a configuration change selects everything {#testing/FR-002/S2}
+- **WHEN** a file under `config/` changed
+- **THEN** every test file is selected
+
+#### Scenario: a file no closure holds selects nothing {#testing/FR-002/S3}
+- **WHEN** the only changed file is a document under `docs/`
+- **THEN** no test file is selected
+
+#### Scenario: the explanation names the cause {#testing/FR-002/S4}
+- **WHEN** a test is selected with `--explain`
+- **THEN** its line names a changed file in its closure
+
+### Requirement: `testing/FR-003` — a pass is recorded under the closure's content
+
+A test file's key SHALL be a hash over the sorted paths and contents of
+its closure. When a test file passes with no failure, its key SHALL be
+recorded in a store under the repository's git common directory, shared
+by every worktree. A failure, a skip of the whole file, an interrupted run
+and any file tagged `machine_global` SHALL NOT be recorded as a pass. A
+file every test of which the run excluded or skipped SHALL be recorded as
+a skip instead. `mix test.affected` with no `--since` SHALL run every test
+file whose key has neither a recorded pass nor a recorded skip.
+`mix prepush`'s suite step SHALL run that selection.
+
+#### Scenario: a recorded pass is not rerun {#testing/FR-003/S1}
+- **WHEN** a test file passed and nothing in its closure changed since
+- **THEN** `mix test.affected` does not select it
+
+#### Scenario: a change outside the closure keeps the pass {#testing/FR-003/S2}
+- **WHEN** a test file passed and a file outside its closure changed
+- **THEN** its key is unchanged and it is not selected
+
+#### Scenario: a failure is never recorded {#testing/FR-003/S3}
+- **WHEN** a test file fails
+- **THEN** no pass is recorded under its key and it is selected again
+
+#### Scenario: another worktree's pass counts {#testing/FR-003/S4}
+- **WHEN** a test file passed in one worktree and a second worktree holds the same closure contents
+- **THEN** the second worktree does not select it
+
+### Requirement: `testing/FR-004` — a closure that missed a file is reported
+
+`mix test.lanes --full` SHALL run every test file, record its passes, and
+report each test file that failed under a key that already had a recorded
+pass, naming the file as a closure miss. A closure miss SHALL fail the run.
+
+#### Scenario: a stale pass is reported as a miss {#testing/FR-004/S1}
+- **WHEN** a full run fails a test file whose key has a recorded pass
+- **THEN** the run reports that file as a closure miss and fails
