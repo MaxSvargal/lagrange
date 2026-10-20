@@ -1,3 +1,6 @@
+if !Code.ensure_loaded?(AxonnGen.TestHygiene),
+  do: Code.require_file("../../sdk/axonn_gen/lib/axonn_gen/test_hygiene.ex", __DIR__)
+
 defmodule Ops.TestPutEnv do
   @moduledoc """
   The `Application.put_env` calls in test files (`testing/FR-039`) and the
@@ -9,6 +12,7 @@ defmodule Ops.TestPutEnv do
   (`sdk/*`, and packages that do not depend on `axonn_resource`), nor an OS
   env write in one of `@os_env_sites`. Reads source. Not compiled into any
   application: `Ops.Gates` and the graders load it with `Code.require_file/2`.
+  The calls are the `put_env` and `os_env` rows of `AxonnGen.TestHygiene`.
   """
 
   @root Path.expand("../..", __DIR__)
@@ -45,6 +49,11 @@ defmodule Ops.TestPutEnv do
     :axonn_resource,
     :axonn_model_access
   ]
+  @writes (for %{name: name, match: {:call, mfas}} <- AxonnGen.TestHygiene.rules(),
+                name in [:put_env, :os_env],
+                mfa <- mfas,
+                into: %{},
+                do: {mfa, name})
   @runtime [:kernel, :stdlib, :elixir, :logger, :ex_unit, :mix, :iex, :eex, :crypto, :ssl, :inets]
 
   @type finding :: %{file: String.t(), line: pos_integer(), detail: String.t()}
@@ -93,15 +102,16 @@ defmodule Ops.TestPutEnv do
   defp calls(ast) do
     {_ast, found} =
       Macro.prewalk(ast, [], fn
-        {{:., _, [{:__aliases__, _, [:Application]}, :put_env]}, meta, args} = node, acc ->
-          {node, [{meta[:line], :application, args} | acc]}
-
-        {{:., _, [{:__aliases__, _, [:System]}, fun]}, meta, args} = node, acc
-        when fun in [:put_env, :delete_env] ->
-          {node, [{meta[:line], {:system, fun}, args} | acc]}
-
         {{:., _, [{:__aliases__, _, [:Mix]}, :shell]}, meta, [_shell] = args} = node, acc ->
           {node, [{meta[:line], :shell, args} | acc]}
+
+        {{:., _, [{:__aliases__, _, parts}, fun]}, meta, args} = node, acc
+        when is_atom(fun) and is_list(args) ->
+          case Map.get(@writes, {Enum.all?(parts, &is_atom/1) && Module.concat(parts), fun}) do
+            :put_env -> {node, [{meta[:line], {:application, fun}, args} | acc]}
+            :os_env -> {node, [{meta[:line], {:system, fun}, args} | acc]}
+            nil -> {node, acc}
+          end
 
         node, acc ->
           {node, acc}
@@ -110,7 +120,9 @@ defmodule Ops.TestPutEnv do
     Enum.reverse(found)
   end
 
-  defp reported?(:application, file, args, attributes, known) do
+  defp reported?({:application, :delete_env}, _file, _args, _attributes, _known), do: false
+
+  defp reported?({:application, _fun}, file, args, attributes, known) do
     app = app(args, attributes)
     String.ends_with?(file, "_test.exs") and (app == nil or app in known)
   end
@@ -173,7 +185,7 @@ defmodule Ops.TestPutEnv do
       "(read through Axonn.Env), and pass it to a child process as `env:`"
   end
 
-  defp detail(:application, args, attributes), do: detail(app(args, attributes), args)
+  defp detail({:application, _fun}, args, attributes), do: detail(app(args, attributes), args)
 
   defp detail(app, [_app, key | _]) when app in @ours and is_atom(key) do
     "calls Application.put_env; declare it as `@tag config: [#{app}: [#{key}: ...]]` " <>
