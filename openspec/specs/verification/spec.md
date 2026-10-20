@@ -1028,3 +1028,48 @@ not written in the file.
 - **GIVEN** a smoke journey
 - **WHEN** it runs without the browser tier and with it
 - **THEN** it passes both times, under LiveViewTest and in the browser
+
+### Requirement: `verification/FR-062` — a journey act runs in a browser only when it needs one, and every client hook keeps one browser act
+
+Each journey verb SHALL declare whether it needs a browser: a client hook,
+an event only a browser produces, a canvas pointer, a frame or a measured
+layout. An act whose verb needs no browser SHALL run through LiveView's
+test client. A browser journey SHALL hold only acts that need a browser,
+and SHALL start from a declared state rather than replay acts that do not.
+A `precommit` step SHALL fail on a browser journey with no act that needs a
+browser, and on a client hook the web app registers that no browser act
+exercises. The number of browser acts SHALL only fall.
+
+#### Scenario: a journey with no browser need runs without one {#verification/FR-062/S1}
+- **GIVEN** a journey declared for the browser whose acts are a visit, a form submit and a text assertion
+- **WHEN** `precommit` runs
+- **THEN** it fails naming the journey and that no act needs a browser
+
+#### Scenario: a hook without a browser act is refused {#verification/FR-062/S2}
+- **GIVEN** a client hook the web app registers and no browser act that exercises it
+- **WHEN** `precommit` runs
+- **THEN** it fails naming the hook
+
+#### Scenario: a demoted act proves the same outcome {#verification/FR-062/S3}
+- **GIVEN** an act moved from a browser journey to the LiveView test client
+- **WHEN** the product code behind it is broken so the act's outcome no longer holds
+- **THEN** the LiveView journey fails on that act, as the browser journey did
+
+### Requirement: `verification/FR-063` — a browser journey waits on an event, never on a host-side loop
+
+A browser journey SHALL wait for a page condition through a wait the page
+resolves itself (an observer of the page's changes, or the browser
+driver's own waiting assertion) or for a server state through an event the
+server emits. It SHALL NOT re-evaluate the page or the server in a loop on
+the test host. A `precommit` step SHALL fail on a host-side polling loop in
+a journey file or its support.
+
+#### Scenario: a page wait resolves from the page {#verification/FR-063/S1}
+- **GIVEN** an act that waits for an overlay to show a value
+- **WHEN** the overlay changes after 300 ms
+- **THEN** the wait returns once, with no browser evaluation issued from the host between the start and the change
+
+#### Scenario: a host-side loop is refused {#verification/FR-063/S2}
+- **GIVEN** a journey support file with a recursive wait on a monotonic deadline
+- **WHEN** `precommit` runs
+- **THEN** it fails naming the file, the line and the page wait to use

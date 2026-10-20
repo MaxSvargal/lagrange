@@ -979,3 +979,223 @@ pass, naming the file as a closure miss. A closure miss SHALL fail the run.
 #### Scenario: a stale pass is reported as a miss {#testing/FR-004/S1}
 - **WHEN** a full run fails a test file whose key has a recorded pass
 - **THEN** the run reports that file as a closure miss and fails
+
+### Requirement: `testing/FR-049` — a test declares the environment and credentials it runs with, and no test writes the node's OS environment
+
+Runtime code SHALL read OS environment variables through one reader. Under
+`:test`, the reader SHALL first consult the environment the calling test
+declared, carried to every process started on that test's behalf; a
+variable the test declared unset SHALL read as unset. A `:prod` build SHALL
+contain no read of a test's declared environment. The model client SHALL
+obtain credentials from a credential provider; the default provider SHALL
+read the same variables, in the same order, as before this requirement. A
+test that declares no credential provider and no credential SHALL reach no
+credential. A `precommit` step SHALL fail on a test file that writes or
+deletes an OS environment variable, naming the file, the line and the
+declaration to use, except at enumerated sites whose subject is boot-time
+configuration.
+
+#### Scenario: two async tests see their own environment {#testing/FR-049/S1}
+- **GIVEN** two async tests that declare different values for one variable, and a process each starts that reads it through the reader
+- **WHEN** both run
+- **THEN** each process reads its own test's value, and the node's OS environment is unchanged
+
+#### Scenario: an offline replay reaches no credential and no network {#testing/FR-049/S2}
+- **GIVEN** the node's OS environment holding a model credential, and a test that declares the empty credential provider and a stub transport
+- **WHEN** the golden set replays
+- **THEN** the replay passes, no credential is read, and no socket is opened
+
+#### Scenario: a person's credential resolves as before {#testing/FR-049/S3}
+- **GIVEN** each combination of the operator credential, an organisation key and the delegated dev grant set in the environment
+- **WHEN** the default provider resolves the credential for a run
+- **THEN** it returns the same credential the lookup returned before this requirement
+
+#### Scenario: production holds no test environment read {#testing/FR-049/S4}
+- **WHEN** the platform is compiled for `:prod`
+- **THEN** no module contains a read of a test's declared environment
+
+#### Scenario: a raw OS env write is refused {#testing/FR-049/S5}
+- **GIVEN** a test file outside the enumerated sites with a new `System.put_env/2` call
+- **WHEN** `precommit` runs
+- **THEN** it fails naming the file, the line and `with_env/1`
+
+### Requirement: `testing/FR-016` — every spec scenario is linked to a live test
+
+A scenario SHALL be linked when a test in an app or package test tree carries
+a subject key equal to the scenario's id, or starting with the id followed by
+`/`. Tests in archived changes do not link anything.
+
+A scenario in a living spec with no linked test SHALL be reported, unless the
+unlinked-scenario baseline holds its id. That baseline SHALL only shrink:
+- a baselined scenario that becomes linked is reported until its row is
+  removed;
+- a row for a scenario no living spec holds is reported until it is removed.
+
+A test key whose leading segments name a scenario or requirement id that no
+living spec and no active change holds SHALL be reported.
+
+#### Scenario: an unlinked new scenario is reported {#testing/FR-016/S1}
+- **WHEN** a living spec holds a scenario no test key names and the baseline does not list it
+- **THEN** the link check fails, naming the scenario id and its spec file
+
+#### Scenario: a behaviour suffix links the scenario {#testing/FR-016/S2}
+- **WHEN** a live test is keyed `<scenario id>/<behaviour>`
+- **THEN** the scenario counts as linked and is not reported
+
+#### Scenario: a linked scenario leaves the baseline {#testing/FR-016/S3}
+- **WHEN** the baseline lists a scenario that a live test now names
+- **THEN** the link check fails, asking for the row to be removed
+
+#### Scenario: a key naming a removed scenario is reported {#testing/FR-016/S4}
+- **WHEN** a test is keyed with a scenario id that no living spec and no active change holds
+- **THEN** the link check fails, naming the test's file, line and key
+
+#### Scenario: an archived contract test links nothing {#testing/FR-016/S5}
+- **WHEN** the only test naming a scenario sits in an archived change's contract directory
+- **THEN** the scenario is reported as unlinked
+
+### Requirement: `testing/FR-017` — a subject key names something real
+
+The subject of a test key is its leading part: a scenario or requirement
+id, or a module name optionally followed by `.fun` and `/arity`. A `#` and
+everything after it, or a `/` followed by anything other than an arity,
+begins the behaviour. The subject SHALL be one of:
+- a scenario or requirement id held by a living spec or an active change;
+- a module defined in an app's or package's `lib` or `test/support` source;
+- `Module.fun`, naming a public function that module defines at any arity;
+- `Module.fun/arity`, naming a public function that module defines at that
+  arity.
+
+Any other subject SHALL be reported. Reported subjects are fixed in the test
+tree, not baselined.
+
+#### Scenario: a subject naming no module is reported {#testing/FR-017/S1}
+- **WHEN** a test is keyed `Axonn.Studio.NoSuchThing/renders-the-pane`
+- **THEN** the subject check fails, naming the test's file, line and subject
+
+#### Scenario: a function subject must exist at its arity {#testing/FR-017/S2}
+- **WHEN** a test is keyed `Axonn.Studio.Pane.render/3/draws-the-title` and the module defines only `render/2`
+- **THEN** the subject check fails, naming the missing function and arity
+
+#### Scenario: a module, function and scenario subject all pass {#testing/FR-017/S3}
+- **WHEN** tests are keyed by a defined module, by `Module#case`, by one of its public functions with and without its arity, and by a living scenario id
+- **THEN** the subject check reports none of them
+
+### Requirement: `testing/FR-018` — a scenario becomes a failing test skeleton
+
+For a scenario id held by a living spec or an active change, the project
+SHALL print a test whose subject key is that id and whose name is the
+scenario's title. When an action is named, it SHALL print an
+examples-companion example instead of a plain test. The skeleton SHALL fail
+until its body is written. It SHALL NOT derive the expected outcome from the
+code under test.
+
+#### Scenario: the skeleton is keyed and fails {#testing/FR-018/S1}
+- **WHEN** the skeleton is printed for `routing/FR-001/S1` and run unchanged
+- **THEN** its key is `routing/FR-001/S1`, its name is the scenario's title, and the test fails saying its body is not written
+
+#### Scenario: an unknown scenario prints nothing {#testing/FR-018/S2}
+- **WHEN** a skeleton is asked for an id no spec holds
+- **THEN** the task exits non-zero naming the id and prints no test
+
+### Requirement: `testing/FR-050` — a flipping test is quarantined with an owner and a date, outside the blocking lanes, under a ceiling on count and age
+
+A test MAY be tagged as quarantined with an owner and a date. A
+quarantined test SHALL NOT run in any lane that can fail a push, and SHALL
+run in a report-only lane that prints its outcome. A `precommit` step SHALL
+fail when a quarantine tag lacks an owner or a date, when its date is more
+than 14 days old, when an app's quarantined count exceeds that app's
+ceiling, or when a push both changes a test and quarantines it. The
+ceiling SHALL only fall. The duration recorder SHALL record each test's
+time as well as each file's.
+
+#### Scenario: a quarantined flip does not block a push {#testing/FR-050/S1}
+- **GIVEN** a test tagged quarantined with an owner and today's date, that fails under one seed
+- **WHEN** `product_repeat` and `test.affected` run
+- **THEN** both pass, and the report-only lane prints the test, its owner, its date and its failure
+
+#### Scenario: an old or ownerless tag is refused {#testing/FR-050/S2}
+- **GIVEN** one quarantine tag dated 15 days ago and one with no owner
+- **WHEN** `precommit` runs
+- **THEN** it fails naming each test and what the tag lacks
+
+#### Scenario: the count is capped {#testing/FR-050/S3}
+- **GIVEN** an app's quarantine ceiling at its current count
+- **WHEN** one more test is quarantined in that app
+- **THEN** `precommit` fails naming the app, the row and both counts
+
+#### Scenario: each test has a duration {#testing/FR-050/S4}
+- **WHEN** a file with three tests runs under the recorder
+- **THEN** the duration store holds the file's time and each of the three tests' times
+
+### Requirement: `testing/FR-051` — the Studio test world is compiled once and keys what it registers by its test
+
+The Studio test world SHALL be a module compiled with the app's test
+support, not a file loaded per test file. Every process, binding and store
+it registers on behalf of a test SHALL be keyed by that test's owner, so
+that two async tests using it observe only their own state.
+
+#### Scenario: two async Studio tests do not see each other {#testing/FR-051/S1}
+- **GIVEN** two async tests that each arrange a Studio with a design stream and spy
+- **WHEN** each requests designs
+- **THEN** each test receives only its own design requests, and neither sees the other's binding
+
+#### Scenario: the world is not loaded per file {#testing/FR-051/S2}
+- **WHEN** the web app's test tree is searched
+- **THEN** no file loads the Studio world with `Code.require_file`, and the module is found in the compiled test support
+
+### Requirement: `testing/FR-019` — the test server is tuned for tests and kept in memory
+
+A test run that starts its own server SHALL get a Postgres with `fsync`,
+`synchronous_commit` and `full_page_writes` off and its data directory on a
+tmpfs. A run against a hand-set `AXONN_DB_HOST` SHALL use that server
+unchanged.
+
+#### Scenario: a test sees the tuned settings {#testing/FR-019/S1}
+- **WHEN** a database test runs under `mix test` with no `AXONN_DB_HOST` set
+- **THEN** `SHOW fsync`, `SHOW synchronous_commit` and `SHOW full_page_writes` each answer `off`
+
+#### Scenario: the server keeps nothing on disk {#testing/FR-019/S2}
+- **WHEN** the test server's container is described
+- **THEN** its data directory is a tmpfs mount and it has no volume
+
+### Requirement: `testing/FR-020` — one server per machine, one database per run
+
+Test runs on one machine SHALL share one server and SHALL each get their own
+database, cloned from a template database. The template is keyed by the
+digest of the migrations and the role definitions. A run SHALL build a
+template only when none exists for its digest. A run's database SHALL be
+dropped when the run ends, and a database whose run is gone SHALL be dropped
+by a later run. `AXONN_TEST_FRESH_SERVER=1` SHALL give a run a server of its
+own.
+
+#### Scenario: two runs at once share a server, not a database {#testing/FR-020/S1}
+- **WHEN** two `mix test` runs of one database test start at the same time
+- **THEN** both report the same server address and different `current_database()` names, and both pass
+
+#### Scenario: a run's database is gone when it ends {#testing/FR-020/S2}
+- **WHEN** a run that reported its database name has exited
+- **THEN** no database of that name exists on the shared server
+
+#### Scenario: a second run clones instead of migrating {#testing/FR-020/S3}
+- **WHEN** a run starts on a server that already holds the template for its digest
+- **THEN** it runs no migration, and the template keeps the object id it had before the run
+
+#### Scenario: changed migrations get their own template {#testing/FR-020/S4}
+- **WHEN** two worktrees' migrations or role definitions differ
+- **THEN** their template names differ, and neither run clones the other's
+
+### Requirement: `testing/FR-021` — a database case that runs no query is reported
+
+At the end of a run, each module using a database case whose tests ran no
+query on any repo SHALL be named. Each app's count of such modules SHALL have
+a ceiling, `idle_db` in `test.ceiling`, that only goes down. A full run over
+the ceiling SHALL fail.
+
+#### Scenario: an idle database case is named {#testing/FR-021/S1}
+- **WHEN** a run holds one database-case module that queries and one that does not
+- **THEN** the run's report names only the one that does not
+
+#### Scenario: an app over its idle ceiling is refused {#testing/FR-021/S2}
+- **WHEN** an app's recorded idle modules outnumber its `idle_db` ceiling
+- **THEN** the product-tests check fails, naming the modules, the count and the ceiling

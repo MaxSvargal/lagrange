@@ -113,37 +113,49 @@ be recoverable by inspection rather than by comparing the two stores by hand.
 
 ### Requirement: `assets/FR-005` — every read of bytes is authorised at the moment of the read
 
-Bytes MUST reach a reader only through a path that checks, on that request, that
-this reader may read this asset. The platform MUST NOT hand out a reference to
-an asset's bytes that continues to work after the reader's permission to read it
-would have been withdrawn.
+Bytes MUST reach a reader only through a path that checks, on that request,
+that this reader may read this asset. The platform MUST NOT hand out a
+reference to an asset's bytes that continues to work after the reader's
+permission to read it would have been withdrawn, except the bounded provider
+path below.
 
-There are exactly two byte paths, and they are different mechanisms rather than
-two configurations of one:
+There are exactly three byte paths, and they are different mechanisms rather
+than three configurations of one:
 
-- **A person reading through the Studio.** The request is resolved against the
-  asset's policies and the bytes are streamed in the response. The bucket is not
-  reachable by the browser.
+- **A person reading through the Studio.** The request is resolved against
+  the asset's policies and the bytes, or the requested range of them, are
+  streamed in the response. The bucket is not reachable by the browser for
+  reads.
 - **An agent reading during a run.** The assets the run is entitled to are
-  written as files into that run's own directory before it starts, over the path
-  derivation the platform already owns. The agent receives no credential, no URL
-  and no second authorisation path — an agent that cannot reach the store cannot
-  be tricked into reaching another tenant's part of it.
+  written as files into that run's own directory before it starts, over the
+  path derivation the platform already owns. The agent receives no
+  credential, no URL and no second authorisation path. An agent that cannot
+  reach the store cannot be tricked into reaching another tenant's part of
+  it.
+- **A media provider fetching a step's input.** When an external provider
+  can take an input only by URL, the media gateway MAY issue a presigned GET
+  for exactly one object the step declared as input. It is issued at the
+  moment the step calls the provider, after the run's scope is checked. It
+  is valid for at most 15 minutes and is never shown to a person or an
+  agent. This is the only reference that outlives its check, and its
+  lifetime is its bound.
 
-⚠️ A URL that a *generated application* serves to its own visitors is neither of
-these. That is the generated app's asset path, it is that application's decision
-to publish, and it MUST NOT be how the Studio or an agent reads.
+⚠️ A URL that a *generated application* serves to its own visitors is none
+of these. That is the generated app's asset path, it is that application's
+decision to publish, and it MUST NOT be how the Studio, an agent or a
+provider reads.
 
-The write that puts those files there MUST happen as part of preparing a run,
-before the run's first role can read anything. A run that starts and then
-discovers its assets has a window in which the same brief behaves two different
-ways depending on timing, which is worse than not having the files at all.
+The write that puts files into a run's directory MUST happen as part of
+preparing a run, before the run's first role can read anything. A run that
+starts and then discovers its assets has a window in which the same brief
+behaves two different ways depending on timing, which is worse than not
+having the files at all.
 
-⚠️ What a run is entitled to is the **project's** stored assets, not the ones
-attached to the brief that started it. A file a builder attached three briefs
-ago is still a file the project holds. Entitlement is a permission question and
-attachment is an authorship one, and keeping them the same question is how a
-second, quieter permission model gets built by accident.
+⚠️ What a run is entitled to is the **project's** stored assets, not the
+ones attached to the brief that started it. A file a builder attached three
+briefs ago is still a file the project holds. Entitlement is a permission
+question and attachment is an authorship one, and keeping them the same
+question is how a second, quieter permission model gets built by accident.
 
 #### Scenario: another tenant's asset is refused {#assets/FR-005/S1}
 - **WHEN** a reader requests the bytes of an asset belonging to a tenant other
@@ -161,6 +173,11 @@ second, quieter permission model gets built by accident.
 - **THEN** those assets are already files in the run's own directory by the time
   the run's first role begins, and a run started for a project holding none
   begins just the same
+
+#### Scenario: a provider URL names one declared input and expires {#assets/FR-005/S4}
+- **WHEN** the media gateway calls a provider with a step whose declared inputs are two assets
+- **THEN** it issues at most two presigned URLs, one per declared input and none for any other object
+- **AND** each URL is refused by the store 15 minutes after it was issued
 
 ### Requirement: `assets/FR-006` — removing an asset removes its bytes
 
@@ -400,6 +417,79 @@ A failed design has no document and no asset. It leaves the canvas with its roun
 - **WHEN** the run holds the bound's number of designs that are not rejected and the person restores a rejected one
 - **THEN** it is restored
 - **AND** no design is launched
+
+### Requirement: `assets/FR-015` — an object of any size streams; none is held whole
+
+Writing or reading an object SHALL stream it in bounded chunks, whatever
+its size. The memory a transfer uses SHALL NOT grow with the object. Each
+kind of object (asset, artifact, transcript, run archive) SHALL have its
+own size ceiling, read from configuration. An object over its kind's
+ceiling SHALL be refused before any byte is stored, with the ceiling named.
+
+#### Scenario: a large object streams in bounded memory {#assets/FR-015/S1}
+- **WHEN** an object several times larger than the chunk size is written and read back
+- **THEN** the bytes read equal the bytes written
+- **AND** the process's memory during either transfer stays below a bound independent of the object's size
+
+#### Scenario: an object over its kind's ceiling is refused {#assets/FR-015/S2}
+- **WHEN** an upload declares a size over its kind's ceiling
+- **THEN** it is refused before any part is presigned, and the message names the ceiling
+
+### Requirement: `assets/FR-016` — a browser uploads straight to the store, under a key it cannot choose
+
+A person's upload SHALL go from their browser to the object store, not
+through the app. The platform SHALL first reserve the asset and derive its
+key (`assets/FR-001`). It SHALL then presign part uploads for that key and
+no other, valid for at most 15 minutes. An expired part URL SHALL be
+renewable for the same reserved upload, so a slow upload completes.
+
+The asset SHALL become stored only when the upload is confirmed and the
+platform has checked three things, all by reading the stored object:
+- its size;
+- its media type, derived from its leading bytes (`assets/FR-002`);
+- its checksum, computed by streaming it.
+
+A part that failed SHALL be retried alone. A type the platform does not
+accept SHALL be refused at confirmation, the object deleted, and the reason
+shown to the person.
+
+#### Scenario: an upload lands only at its reserved key {#assets/FR-016/S1}
+- **WHEN** a presigned part URL is used to write any key other than the reserved one
+- **THEN** the store refuses the write
+
+#### Scenario: an asset is stored only after confirmation {#assets/FR-016/S2}
+- **WHEN** every part has been uploaded but the upload is not yet confirmed
+- **THEN** the asset is absent from the project's assets
+- **AND** after confirmation it is present with the size, media type and checksum read from the stored object
+
+#### Scenario: a dropped part is resent alone {#assets/FR-016/S3}
+- **WHEN** one part of a multipart upload fails and is retried
+- **THEN** the confirmed object equals the file the person chose, and no other part was sent twice
+
+### Requirement: `assets/FR-017` — an upload never finished is reclaimed
+
+Parts of an upload left incomplete for one day SHALL be removed by the
+store's own lifecycle rule. A reserved asset whose upload was never
+confirmed SHALL stay findable as incomplete for seven days. After that it
+SHALL be discarded with its object. The bucket's lifecycle and CORS rules
+SHALL be applied by provisioning, and applying them twice SHALL change
+nothing.
+
+#### Scenario: an abandoned upload is removed {#assets/FR-017/S1}
+- **WHEN** a reserved upload has had no confirmation for seven days
+- **THEN** the sweep discards the asset and its object, and the person's other assets are untouched
+
+### Requirement: `assets/FR-018` — media is read in ranges
+
+The Studio's byte path SHALL answer a range request with that range only,
+streamed from the store, so a video starts playing and seeks without
+downloading the whole file. A range outside the object SHALL be answered as
+unsatisfiable. Each range request SHALL be authorised like any read
+(`assets/FR-005`) and served with the headers `assets/FR-008` requires.
+
+#### Scenario: a seek reads only the range {#assets/FR-018/S1}
+- **WHEN** a person seeks to the middle of a stored video
+- **THEN** the response carries only the requested range, with partial-content status and the object's total size
 
 ## Declared contract
 
