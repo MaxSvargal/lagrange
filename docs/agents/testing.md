@@ -96,6 +96,17 @@ hand (`verification/FR-029` to `FR-037`).
   and `expect`, keyed `journey:<module>/<name>`; a failure names the step.
   `lint/1` refuses a `press` no reachable gate declares. `smoke: true` tags
   `:playwright`, under `apps/axonn_web/smoke.ceiling`.
+- **Act placement.** An `act` runs in a browser; end it with `needs: :live`
+  and it runs against the LiveView, no browser session opened. Every other
+  step is `:live`. Name the client hooks an act drives with `hooks: [...]`;
+  a smoke journey holds a `needs: :browser` step, and a registered hook no
+  browser act names is listed in `apps/axonn_web/test/journey_hooks.uncovered`,
+  which only shrinks (`mix precommit`, step `journey_acts`).
+- **Waits.** A journey waits in the page: `AxonnWeb.BrowserCase.await_page/4`
+  for the top page, `AxonnWeb.TestSupport.FrameProbe.await!/4` inside a
+  design frame, or an event. `Eventually` and monotonic-deadline loops in a
+  journey file or the support it requires are refused (`journey_waits`
+  source rule); the files it still allows only shrink.
 - **Composed flows.** A companion `for:` a flow module takes `steps`
   examples (`start`, `tick`, `signal`, `answer`, then `outcome` and
   `expect roles:`); `steps` and `on` are exclusive.

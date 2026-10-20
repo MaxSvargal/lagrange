@@ -7,6 +7,13 @@ if Mix.env() == :test do
     draws its open gate, and a failure raises naming the journey and the
     step's ordinal. Each smoke act gets its own browser session, closed when
     the act ends.
+
+    A smoke journey is placed by what each step needs (`verification/FR-062`).
+    An `act` needs a browser unless it says `needs: :live`; the other steps
+    need none unless one says `needs: :browser`. Consecutive steps that are not
+    acts run as one script, in a browser when any of them needs one, and every
+    act is a run of its own. A run that needs no browser goes through
+    LiveView's test client and opens no browser session.
     """
     import Phoenix.LiveViewTest
 
@@ -14,29 +21,94 @@ if Mix.env() == :test do
 
     @sessions {__MODULE__, :sessions}
 
+    @meta [:needs, :hooks]
+
     @doc false
     def run(name, steps, context) do
       state = %{
         name: name,
         conn: context[:conn] || Phoenix.ConnTest.build_conn(),
-        browser?: context[:smoke] == true,
+        browser_conn: context[:conn],
+        browser?: false,
+        smoke?: context[:smoke] == true,
         options: context[:journey_options] || AxonnWeb.Journey.options(),
         context: context,
         fills: %{}
       }
 
       steps
+      |> placed()
       |> Enum.reduce({state, 0}, fn
-        {verb, args}, {state, ordinal} when verb in [:given, :actor] ->
+        {:state, verb, args}, {state, ordinal} ->
           {apply_state(verb, args, state), ordinal}
 
-        {verb, args}, {state, ordinal} ->
-          ordinal = ordinal + 1
-          {act(verb, args, Map.put(state, :at, {ordinal, verb, args})), ordinal}
+        {:run, needs, run}, {state, ordinal} ->
+          {done, ordinal} =
+            Enum.reduce(run, {run_state(state, needs), ordinal}, fn {verb, args},
+                                                                    {state, ordinal} ->
+              ordinal = ordinal + 1
+              {act(verb, args, Map.put(state, :at, {ordinal, verb, args})), ordinal}
+            end)
+
+          {settle(done, state), ordinal}
       end)
 
       :ok
     end
+
+    @doc """
+    The steps grouped into runs, `{:state, verb, args}` for a `given` or `actor`
+    and `{:run, :browser | :live, steps}` for the rest: an `act` alone, and
+    every other step between two acts as one script.
+    """
+    @spec placed([{atom(), list()}]) :: [tuple()]
+    def placed(steps) do
+      steps
+      |> Enum.reduce([], fn
+        {verb, args}, runs when verb in [:given, :actor] ->
+          [{:state, verb, args} | runs]
+
+        {:act, _args} = step, runs ->
+          [{:run, needs(step), [step]} | runs]
+
+        step, [{:run, script_needs, [{first, _} | _] = script} | runs] when first != :act ->
+          [{:run, merge(script_needs, needs(step)), script ++ [step]} | runs]
+
+        step, runs ->
+          [{:run, needs(step), [step]} | runs]
+      end)
+      |> Enum.reverse()
+    end
+
+    @doc "What a step needs, `:browser` or `:live`: its own `needs:`, else `:browser` for an act and `:live` for the rest."
+    @spec needs({atom(), list()}) :: :browser | :live
+    def needs({verb, args}) do
+      case args |> meta() |> Keyword.get(:needs) do
+        nil -> if verb == :act, do: :browser, else: :live
+        declared -> declared
+      end
+    end
+
+    defp merge(:browser, _), do: :browser
+    defp merge(_, other), do: other
+
+    defp meta(args) do
+      case List.last(args) do
+        opts when is_list(opts) and opts != [] ->
+          if Keyword.keyword?(opts), do: Keyword.take(opts, @meta), else: []
+
+        _ ->
+          []
+      end
+    end
+
+    defp run_state(%{smoke?: smoke?} = state, needs) do
+      browser? = smoke? and needs == :browser
+      conn = if browser?, do: state.browser_conn, else: Phoenix.ConnTest.build_conn()
+      %{state | browser?: browser?, conn: conn}
+    end
+
+    defp settle(done, before), do: %{done | browser?: before.browser?, conn: before.conn}
 
     defp apply_state(:given, [opts], state) do
       Enum.reduce(opts, state, fn
@@ -52,7 +124,7 @@ if Mix.env() == :test do
 
     defp apply_state(:actor, [actor], state), do: Map.put(state, :actor, actor)
 
-    defp act(:visit, [:run], %{browser?: true, parked: %{gate: %{id: gate_id}}} = state) do
+    defp act(:visit, [:run | _], %{browser?: true, parked: %{gate: %{id: gate_id}}} = state) do
       session =
         state.conn
         |> browser_case(state).sign_in(state.tenant)
@@ -62,7 +134,7 @@ if Mix.env() == :test do
       Map.merge(state, %{view: session, gate_id: gate_id})
     end
 
-    defp act(:visit, [:run], %{parked: %{gate: %{id: gate_id}}, scope: scope} = state) do
+    defp act(:visit, [:run | _], %{parked: %{gate: %{id: gate_id}}, scope: scope} = state) do
       session = %{
         "scope" => scope,
         "gate_id" => gate_id,
@@ -75,9 +147,10 @@ if Mix.env() == :test do
       Map.merge(state, %{view: view, gate_id: gate_id})
     end
 
-    defp act(:visit, [:run], state), do: fail(state, "visit :run needs a run parked at a gate")
+    defp act(:visit, [:run | _], state),
+      do: fail(state, "visit :run needs a run parked at a gate")
 
-    defp act(:visit, [path], %{browser?: true} = state) when is_binary(path) do
+    defp act(:visit, [path | _], %{browser?: true} = state) when is_binary(path) do
       session =
         if state[:tenant],
           do: browser_case(state).sign_in(state.conn, state.tenant),
@@ -86,7 +159,7 @@ if Mix.env() == :test do
       Map.put(state, :view, PhoenixTest.visit(session, path))
     end
 
-    defp act(:visit, [path], state) when is_binary(path) do
+    defp act(:visit, [path | _], state) when is_binary(path) do
       conn = Phoenix.ConnTest.dispatch(state.conn, endpoint(state), :get, path)
 
       case Phoenix.LiveViewTest.__live__(conn, path, []) do
@@ -99,7 +172,7 @@ if Mix.env() == :test do
       do: %{state | fills: Map.merge(state.fills, stringify(values))}
 
     defp act(verb, [action | rest], %{browser?: true} = state) when verb in [:press, :answer] do
-      values = Map.merge(state.fills, stringify(List.first(rest) || []))
+      values = Map.merge(state.fills, stringify(Keyword.drop(List.first(rest) || [], @meta)))
 
       browser(state, fn ->
         for {field, value} <- values do
@@ -113,7 +186,7 @@ if Mix.env() == :test do
     end
 
     defp act(verb, [action | rest], state) when verb in [:press, :answer] do
-      values = Map.merge(state.fills, stringify(List.first(rest) || []))
+      values = Map.merge(state.fills, stringify(Keyword.drop(List.first(rest) || [], @meta)))
       selector = "[data-part='gate-action'][data-action='#{action}']"
 
       if !has_element?(state.view, selector),
@@ -151,7 +224,7 @@ if Mix.env() == :test do
     end
 
     defp act(:expect, [opts], state) do
-      Enum.each(opts, &expectation(&1, state))
+      Enum.each(Keyword.drop(opts, @meta), &expectation(&1, state))
       state
     end
 
@@ -235,7 +308,12 @@ if Mix.env() == :test do
 
     defp attempt(module, fun, opts, state) do
       if state.browser?, do: flush_mailbox()
-      context = if state.browser?, do: session(state.context, opts), else: state.context
+
+      context =
+        if state.browser?,
+          do: session(state.context, opts),
+          else: Map.put(state.context, :conn, state.conn)
+
       apply(module, fun, [context])
     after
       close_sessions()

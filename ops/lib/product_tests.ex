@@ -1,6 +1,7 @@
 if !Code.ensure_loaded?(Ops.TestKitPaths), do: Code.require_file("test_kit_paths.ex", __DIR__)
 if !Code.ensure_loaded?(Ops.PackageTests), do: Code.require_file("package_tests.ex", __DIR__)
 if !Code.ensure_loaded?(Ops.TestClosure), do: Code.require_file("test_closure.ex", __DIR__)
+if !Code.ensure_loaded?(Ops.JourneyActs), do: Code.require_file("journey_acts.ex", __DIR__)
 
 defmodule Ops.ProductTests do
   @moduledoc """
@@ -15,12 +16,13 @@ defmodule Ops.ProductTests do
   against `dir/_build/test/idle_db.tsv` when a full run wrote it),
   `machine_global_sync N` (`testing/FR-028`, when `dir/test/shares.exs`
   declares the shared resources), `polls N` (`testing/FR-047`: poll-helper
-  calls and monotonic-deadline arithmetic) and `wall N` (seconds). Nothing is compiled: readers load this file with
+  calls and monotonic-deadline arithmetic), `browser_acts N` (`verification/FR-062`: the
+  journey acts that run in a browser) and `wall N` (seconds). Nothing is compiled: readers load this file with
   `Code.require_file/2`.
   """
 
   @apps ["apps/axonn", "apps/axonn_web", "apps/axonn_admin"]
-  @counted ["hand_written", "slow", "sync", "support_lines", "polls"]
+  @counted ["hand_written", "slow", "sync", "support_lines", "polls", "browser_acts"]
   @slow_ms 2_000
   @wall_margin 1.2
   @slowest 5
@@ -180,8 +182,23 @@ defmodule Ops.ProductTests do
       "slow" => length(slow_files(dir, sources)),
       "sync" => Ops.PackageTests.sync_count(dir),
       "support_lines" => dir |> support_files() |> Enum.map(&line_total(dir, &1)) |> Enum.sum(),
-      "polls" => dir |> polls() |> Map.values() |> Enum.sum()
+      "polls" => dir |> polls() |> Map.values() |> Enum.sum(),
+      "browser_acts" => dir |> browser_acts() |> Map.values() |> Enum.sum()
     }
+  end
+
+  @doc "Each journey file of `dir` with the number of its acts that run in a browser."
+  @spec browser_acts(Path.t()) :: %{String.t() => pos_integer()}
+  def browser_acts(dir) do
+    for file <-
+          dir
+          |> Path.join("test/axonn_web/{browser,journeys}/**/*_test.exs")
+          |> Path.wildcard()
+          |> Enum.sort(),
+        count = Enum.count(Ops.JourneyActs.acts([file]), &(&1.needs == :browser)),
+        count > 0,
+        into: %{},
+        do: {Path.relative_to(file, dir), count}
   end
 
   @doc "Each test file of `dir` that waits by polling, with its number of polling waits."
@@ -386,6 +403,9 @@ defmodule Ops.ProductTests do
 
         "polls" ->
           dir |> polls() |> Map.keys() |> Enum.sort()
+
+        "browser_acts" ->
+          dir |> browser_acts() |> Map.keys() |> Enum.sort()
 
         "sync" ->
           Enum.filter(
