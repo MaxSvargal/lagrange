@@ -33,9 +33,14 @@ defmodule Axonn.Config do
     @spec fetch_env!(atom(), term()) :: term()
     def fetch_env!(app, key) do
       case override(app, key) do
-        {:ok, value} -> value
-        :unset -> raise ArgumentError, "#{inspect(key)} under #{inspect(app)} is unset for this test"
-        :error -> Application.fetch_env!(app, key)
+        {:ok, value} ->
+          value
+
+        :unset ->
+          raise ArgumentError, "#{inspect(key)} under #{inspect(app)} is unset for this test"
+
+        :error ->
+          Application.fetch_env!(app, key)
       end
     end
 
@@ -46,21 +51,16 @@ defmodule Axonn.Config do
       |> Enum.find_value(:error, &overridden(&1, app, key))
     end
 
+    @doc false
+    def overrides(app) do
+      Axonn.Owner.chain()
+      |> Enum.concat([Process.whereis(__MODULE__.Shared)])
+      |> Enum.reverse()
+      |> Enum.reduce(%{}, &Map.merge(&2, entries(&1, app) || %{}))
+    end
+
     defp overridden(pid, app, key) when is_pid(pid) do
-      entries =
-        if pid == self() do
-          Process.get({__MODULE__, app})
-        else
-          case Process.info(pid, :dictionary) do
-            {:dictionary, dictionary} ->
-              List.keyfind(dictionary, {__MODULE__, app}, 0, {nil, nil}) |> elem(1)
-
-            nil ->
-              nil
-          end
-        end
-
-      case entries do
+      case entries(pid, app) do
         %{^key => {__MODULE__, :unset}} -> :unset
         %{^key => value} -> {:ok, value}
         _ -> nil
@@ -68,6 +68,22 @@ defmodule Axonn.Config do
     end
 
     defp overridden(_name, _app, _key), do: nil
+
+    defp entries(pid, app) when is_pid(pid) do
+      if pid == self() do
+        Process.get({__MODULE__, app})
+      else
+        case Process.info(pid, :dictionary) do
+          {:dictionary, dictionary} ->
+            List.keyfind(dictionary, {__MODULE__, app}, 0, {nil, nil}) |> elem(1)
+
+          nil ->
+            nil
+        end
+      end
+    end
+
+    defp entries(_name, _app), do: nil
   else
     @doc "The value of `key` under `app`, or `default`."
     @spec get_env(atom(), term(), term()) :: term()

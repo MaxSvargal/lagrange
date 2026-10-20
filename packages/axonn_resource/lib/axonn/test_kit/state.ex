@@ -2,7 +2,8 @@ if Mix.env() == :test do
   defmodule Axonn.TestKit.State do
     @moduledoc """
     What a test declares in its tags (`testing/FR-039`): `config:` sets values
-    `Axonn.Config` reads in the test and the processes it starts,
+    `Axonn.Config` reads in the test and the processes it starts, `env:` the
+    variables `Axonn.Env` reads there (`testing/FR-049`),
     `global_config:` sets an application's own environment for a serial test
     and restores it at exit, `telemetry:` attaches a handler that sends each
     event to the test, and `:tmp_dir` is removed when the test ends. A watcher
@@ -30,6 +31,8 @@ if Mix.env() == :test do
           for {app, entries} <- tags[:config] || [],
               do: Axonn.TestKit.Config.with_config(app, entries)
 
+          if env = tags[:env], do: Axonn.TestKit.Env.with_env(env)
+
           global(tags)
           test = self()
           handlers = for event <- events(tags[:telemetry]), do: attach(event, test, tags)
@@ -50,7 +53,8 @@ if Mix.env() == :test do
 
     @doc false
     def handle_event(event, measurements, metadata, %{test: test, async?: async?}) do
-      if not async? or test in reach(), do: send(test, {:telemetry, event, measurements, metadata})
+      if not async? or test in reach(),
+        do: send(test, {:telemetry, event, measurements, metadata})
     end
 
     @doc """
@@ -61,7 +65,8 @@ if Mix.env() == :test do
     @spec global_config(atom(), Enumerable.t()) :: :ok
     def global_config(app, entries) when is_atom(app) do
       if async?(),
-        do: raise(ArgumentError, "global_config sets the node's environment; it needs async: false")
+        do:
+          raise(ArgumentError, "global_config sets the node's environment; it needs async: false")
 
       saved =
         for {key, value} <- entries do
@@ -75,7 +80,11 @@ if Mix.env() == :test do
 
     defp global(%{global_config: entries} = tags) when entries != [] do
       if tags[:async],
-        do: raise(ArgumentError, "global_config: sets the node's environment; it needs async: false")
+        do:
+          raise(
+            ArgumentError,
+            "global_config: sets the node's environment; it needs async: false"
+          )
 
       for {app, pairs} <- entries, do: global_config(app, pairs)
     end

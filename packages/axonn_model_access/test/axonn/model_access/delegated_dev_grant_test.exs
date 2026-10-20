@@ -31,8 +31,9 @@ defmodule Axonn.ModelAccess.DelegatedDevGrantTest do
   gets the negative control, the runtime-immunity check and the split into a
   testable pure half exactly as the subpath grant does.
   """
-  # Sync: swaps the node-wide `Axonn.ModelAccess.Backend.DelegatedCli` config and OS variables.
+  # Sync: swaps the node-wide `Axonn.ModelAccess.Backend.DelegatedCli` config.
   use Axonn.ModelAccess.TestSupport.DelegatedCliCase, async: false
+  import Axonn.TestKit.Env, only: [with_env: 1]
 
   alias Axonn.ModelAccess.Backend.DelegatedCli
   alias Axonn.ModelAccess.Cli.Launch
@@ -222,12 +223,7 @@ defmodule Axonn.ModelAccess.DelegatedDevGrantTest do
       # ⚠️ Non-vacuous only because the names this build would use, if it had
       # any, are exported below. Without that the assertion passes on an empty
       # env whichever way the gate is turned.
-      System.put_env(
-        "ANTHROPIC_API_KEY",
-        "fake-key-not-a-real-key-#{System.unique_integer([:positive])}"
-      )
-
-      on_exit(fn -> System.delete_env("ANTHROPIC_API_KEY") end)
+      with_env(%{"ANTHROPIC_API_KEY" => "fake-key-not-a-real-key-#{System.unique_integer([:positive])}"})
 
       assert Env.dev_credential_env() == [], """
       This build hands the delegated CLI a credential out of the env.
@@ -240,11 +236,7 @@ defmodule Axonn.ModelAccess.DelegatedDevGrantTest do
 
     @tag subject: "Axonn.ModelAccess.Cli.Launch/application-put-env-after-boot-opens"
     test "an Application.put_env after boot opens nothing" do
-      on_exit(fn ->
-        System.delete_env("ANTHROPIC_API_KEY")
-      end)
-
-      System.put_env("ANTHROPIC_API_KEY", "fake-key-not-a-real-key")
+      with_env(%{"ANTHROPIC_API_KEY" => "fake-key-not-a-real-key"})
 
       Axonn.TestKit.State.global_config(:axonn_model_access, %{
         DelegatedCli => [dev_credential_env: ["ANTHROPIC_API_KEY"]]
@@ -263,13 +255,9 @@ defmodule Axonn.ModelAccess.DelegatedDevGrantTest do
   end
 
   describe "reading the env, which is the half a build can be tested on" do
-    setup do
-      on_exit(fn -> Enum.each(~w(AXONN_TEST_CRED_A AXONN_TEST_CRED_B), &System.delete_env/1) end)
-    end
-
     @tag subject: "Axonn.ModelAccess.Cli.Launch/named-variable-travels-name-value"
     test "a named variable travels as a {name, value} pair" do
-      System.put_env("AXONN_TEST_CRED_A", "value-a")
+      with_env(%{"AXONN_TEST_CRED_A" => "value-a"})
 
       assert Env.dev_credential_env(["AXONN_TEST_CRED_A"]) ==
                [{"AXONN_TEST_CRED_A", "value-a"}]
@@ -286,14 +274,14 @@ defmodule Axonn.ModelAccess.DelegatedDevGrantTest do
     # those two different remedies.
     @tag subject: "Axonn.ModelAccess.Cli.Launch/empty-variable-dropped-passed-empty"
     test "an empty variable is dropped, not passed as an empty credential" do
-      System.put_env("AXONN_TEST_CRED_A", "")
+      with_env(%{"AXONN_TEST_CRED_A" => ""})
 
       assert Env.dev_credential_env(["AXONN_TEST_CRED_A"]) == []
     end
 
     @tag subject: "Axonn.ModelAccess.Cli.Launch/names-read-order-set-ones"
     test "names are read in order and the set ones survive" do
-      System.put_env("AXONN_TEST_CRED_B", "value-b")
+      with_env(%{"AXONN_TEST_CRED_B" => "value-b"})
 
       assert Env.dev_credential_env(~w(AXONN_TEST_CRED_A AXONN_TEST_CRED_B)) ==
                [{"AXONN_TEST_CRED_B", "value-b"}]
@@ -301,7 +289,7 @@ defmodule Axonn.ModelAccess.DelegatedDevGrantTest do
 
     @tag subject: "Axonn.ModelAccess.Cli.Launch/empty-name-list-never-reads"
     test "an empty name list never reads the env at all" do
-      System.put_env("AXONN_TEST_CRED_A", "value-a")
+      with_env(%{"AXONN_TEST_CRED_A" => "value-a"})
 
       assert Env.dev_credential_env([]) == []
     end

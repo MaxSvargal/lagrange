@@ -105,7 +105,7 @@ defmodule Axonn.ModelAccess.Cli.Env do
 
   def dev_credential_env(names) when is_list(names) do
     Enum.flat_map(names, fn name ->
-      case System.get_env(name) do
+      case Axonn.ModelAccess.Credentials.get(name) do
         "" -> []
         value when is_binary(value) -> [{name, value}]
         nil -> []
@@ -209,6 +209,7 @@ defmodule Axonn.ModelAccess.Cli.Env do
 
     cleared =
       System.get_env()
+      |> Map.merge(Axonn.Env.all())
       |> Map.keys()
       |> Enum.reject(&(&1 in stated))
       |> Enum.sort()

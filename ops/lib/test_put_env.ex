@@ -1,19 +1,38 @@
 defmodule Ops.TestPutEnv do
   @moduledoc """
-  The `Application.put_env` calls in test files (`testing/FR-039`), each
-  named with its file, its line and the tag that replaces it. A call on an
-  application no project or dependency defines is a fake application's own
-  environment and is not reported; neither is a test file of a project that
-  cannot read `Axonn.Config` (`sdk/*`, and packages that do not depend on
-  `axonn_resource`). Reads source. Not compiled into any application: `Ops.Gates` and the
-  graders load it with `Code.require_file/2`.
+  The `Application.put_env` calls in test files (`testing/FR-039`) and the
+  `System.put_env/1,2` and `System.delete_env/1` calls in test files and test
+  support (`testing/FR-049`), each named with its file, its line and the
+  declaration that replaces it. A call on an application no project or
+  dependency defines is a fake application's own environment and is not
+  reported; neither is a file of a project that cannot read `Axonn.Config`
+  (`sdk/*`, and packages that do not depend on `axonn_resource`), nor an OS
+  env write in one of `@os_env_sites`. Reads source. Not compiled into any
+  application: `Ops.Gates` and the graders load it with `Code.require_file/2`.
   """
 
   @root Path.expand("../..", __DIR__)
   @tests [
     "apps/*/test/**/*_test.exs",
     "packages/*/test/**/*_test.exs",
-    "sdk/*/test/**/*_test.exs"
+    "sdk/*/test/**/*_test.exs",
+    "apps/*/test/support/**/*.ex",
+    "packages/*/test/support/**/*.ex"
+  ]
+
+  @os_env_sites [
+    "apps/axonn/test/axonn/accounts/identity_base_url_config_test.exs",
+    "apps/axonn/test/axonn/design/materializer/scaffold_runtime_test.exs",
+    "apps/axonn/test/axonn/design/reference/discovery_config_test.exs",
+    "apps/axonn/test/axonn/design/reference/images_config_test.exs",
+    "apps/axonn/test/axonn/design/refero/credential_test.exs",
+    "apps/axonn/test/axonn/engine/roles/model/delegated_cli_unconfinable_host_test.exs",
+    "apps/axonn/test/axonn/hosting/ai_token_config_test.exs",
+    "apps/axonn/test/axonn/mailer/unisender_go/credential_test.exs",
+    "apps/axonn/test/axonn/routing/origin_config_test.exs",
+    "apps/axonn/test/axonn/routing/reconcile_schedule_test.exs",
+    "apps/axonn/test/axonn/tracing_wired_test.exs",
+    "apps/axonn/test/promoted/prewarm_a_beam_sandbox_from_the_host/beam_prewarm_config_test.exs"
   ]
 
   @ours [
@@ -30,8 +49,9 @@ defmodule Ops.TestPutEnv do
   @type finding :: %{file: String.t(), line: pos_integer(), detail: String.t()}
 
   @doc """
-  Each `Application.put_env` call in `files` on an application the code base
-  knows, and each `Mix.shell/1` call: both set the whole run's state.
+  Each `Application.put_env` call in a test file of `files` on an application
+  the code base knows, each OS env write outside `@os_env_sites`, and each
+  `Mix.shell/1` call: all set the whole run's state.
   """
   @spec findings([Path.t()]) :: [finding()]
   def findings(files) do
@@ -39,38 +59,15 @@ defmodule Ops.TestPutEnv do
 
     for file <- files,
         text = File.read!(file),
-        String.contains?(text, ["put_env", "Mix.shell("]),
+        String.contains?(text, ["_env", "Mix.shell("]),
         {:ok, ast} <- [Code.string_to_quoted(text, file: file, columns: false)],
         attributes = attributes(ast),
-        finding <- put_envs(file, ast, attributes, known) ++ shells(file, ast),
-        do: finding
+        {line, call, args} <- calls(ast),
+        reported?(call, file, args, attributes, known),
+        do: %{file: file, line: line, detail: detail(call, args, attributes)}
   end
 
-  defp put_envs(file, ast, attributes, known) do
-    for {line, args} <- calls(ast),
-        app = app(args, attributes),
-        app == nil or app in known,
-        do: %{file: file, line: line, detail: detail(app, args)}
-  end
-
-  defp shells(file, ast) do
-    {_ast, found} =
-      Macro.prewalk(ast, [], fn
-        {{:., _, [{:__aliases__, _, [:Mix]}, :shell]}, meta, [_shell]} = node, acc ->
-          detail =
-            "calls Mix.shell/1, which every async test shares; " <>
-              "call Axonn.TestKit.Shell.capture/0 for this test's messages"
-
-          {node, [%{file: file, line: meta[:line], detail: detail} | acc]}
-
-        node, acc ->
-          {node, acc}
-      end)
-
-    Enum.reverse(found)
-  end
-
-  @doc "The `*_test.exs` files under `root` whose project can read `Axonn.Config`."
+  @doc "The test files and test support under `root` whose project can read `Axonn.Config`."
   @spec test_files(Path.t()) :: [Path.t()]
   def test_files(root \\ @root) do
     @tests
@@ -96,7 +93,14 @@ defmodule Ops.TestPutEnv do
     {_ast, found} =
       Macro.prewalk(ast, [], fn
         {{:., _, [{:__aliases__, _, [:Application]}, :put_env]}, meta, args} = node, acc ->
-          {node, [{meta[:line], args} | acc]}
+          {node, [{meta[:line], :application, args} | acc]}
+
+        {{:., _, [{:__aliases__, _, [:System]}, fun]}, meta, args} = node, acc
+        when fun in [:put_env, :delete_env] ->
+          {node, [{meta[:line], {:system, fun}, args} | acc]}
+
+        {{:., _, [{:__aliases__, _, [:Mix]}, :shell]}, meta, [_shell] = args} = node, acc ->
+          {node, [{meta[:line], :shell, args} | acc]}
 
         node, acc ->
           {node, acc}
@@ -104,6 +108,16 @@ defmodule Ops.TestPutEnv do
 
     Enum.reverse(found)
   end
+
+  defp reported?(:application, file, args, attributes, known) do
+    app = app(args, attributes)
+    String.ends_with?(file, "_test.exs") and (app == nil or app in known)
+  end
+
+  defp reported?(:shell, _file, _args, _attributes, _known), do: true
+
+  defp reported?({:system, _fun}, file, _args, _attributes, _known),
+    do: Path.relative_to(file, @root) not in @os_env_sites
 
   defp reads_config?(file, root) do
     case file |> Path.relative_to(root) |> Path.split() do
@@ -147,6 +161,18 @@ defmodule Ops.TestPutEnv do
   defp app([app | _], _attributes) when is_atom(app), do: app
   defp app([{:@, _, [{name, _, _}]} | _], attributes), do: Map.get(attributes, name)
   defp app(_args, _attributes), do: nil
+
+  defp detail(:shell, _args, _attributes),
+    do:
+      "calls Mix.shell/1, which every async test shares; " <>
+        "call Axonn.TestKit.Shell.capture/0 for this test's messages"
+
+  defp detail({:system, fun}, _args, _attributes) do
+    "calls System.#{fun}; declare the variable with with_env/1 or an `env:` tag " <>
+      "(read through Axonn.Env), and pass it to a child process as `env:`"
+  end
+
+  defp detail(:application, args, attributes), do: detail(app(args, attributes), args)
 
   defp detail(app, [_app, key | _]) when app in @ours and is_atom(key) do
     "calls Application.put_env; declare it as `@tag config: [#{app}: [#{key}: ...]]` " <>

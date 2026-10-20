@@ -21,10 +21,14 @@ defmodule AxonnAi.Limiter do
   @spec clear() :: :ok
   def clear, do: GenServer.call(__MODULE__, :clear)
 
-  @doc "A whole number read from the environment variable `name`, or `default`."
-  @spec setting(String.t(), non_neg_integer()) :: non_neg_integer()
-  def setting(name, default) do
-    case Integer.parse(String.trim(System.get_env(name) || "")) do
+  @doc """
+  A whole number read from the environment variable `name`, or `default`.
+  `getenv` reads the variable.
+  """
+  @spec setting(String.t(), non_neg_integer(), (String.t() -> String.t() | nil)) ::
+          non_neg_integer()
+  def setting(name, default, getenv \\ &System.get_env/1) do
+    case Integer.parse(String.trim(getenv.(name) || "")) do
       {value, ""} when value >= 0 -> value
       _unset_or_unreadable -> default
     end

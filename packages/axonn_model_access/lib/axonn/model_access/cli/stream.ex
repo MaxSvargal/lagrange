@@ -72,7 +72,7 @@ defmodule Axonn.ModelAccess.Cli.Stream do
     if @test_build? and
          Axonn.ModelAccess.Cli.Provenance.command() ==
            Axonn.ModelAccess.Cli.Provenance.default_command() and
-         System.get_env("AXONN_INTEGRATION_CLI") != "1" do
+         Axonn.Env.get("AXONN_INTEGRATION_CLI") != "1" do
       raise """
       Refusing to launch the agent CLI: MIX_ENV=test and AXONN_INTEGRATION_CLI \
       is not "1".

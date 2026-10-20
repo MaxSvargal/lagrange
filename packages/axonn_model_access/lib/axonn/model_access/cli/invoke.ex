@@ -17,6 +17,7 @@ defmodule Axonn.ModelAccess.Cli.Invoke do
   alias Axonn.ModelAccess.Cli.Env
   alias Axonn.ModelAccess.Cli.Grants
   alias Axonn.ModelAccess.Cli.Interruption
+  alias Axonn.ModelAccess.Credentials
   alias Axonn.ModelAccess.Providers
 
   # The config key stays `Axonn.Engine.Roles.Model` (a public surface); named by
@@ -74,14 +75,14 @@ defmodule Axonn.ModelAccess.Cli.Invoke do
   @spec credentials_from_env([String.t()]) :: [{String.t(), String.t()}]
   def credentials_from_env(names) when is_list(names) do
     names
-    |> Enum.map(&{&1, System.get_env(&1)})
+    |> Enum.map(&{&1, Credentials.get(&1)})
     |> Enum.reject(fn {_key, value} -> is_nil(value) or value == "" end)
   end
 
-  defp dev_ambient_credentials do
+  defp dev_ambient_credentials(names) do
     if Keyword.get(config(), :dev_ambient_credentials?, false) do
-      @ambient_credential_env_vars
-      |> Enum.map(&{&1, System.get_env(&1)})
+      names
+      |> Enum.map(&{&1, Credentials.get(&1)})
       |> Enum.reject(fn {_key, value} -> is_nil(value) end)
     else
       []
@@ -156,10 +157,20 @@ defmodule Axonn.ModelAccess.Cli.Invoke do
   """
   @spec credential_sources() :: keyword([{String.t(), String.t()}])
   def credential_sources do
+    credential_sources(
+      operator: @operator_credential_env_vars,
+      ambient: @ambient_credential_env_vars,
+      build: Env.dev_credential_env_names()
+    )
+  end
+
+  @doc false
+  @spec credential_sources(keyword([String.t()])) :: keyword([{String.t(), String.t()}])
+  def credential_sources(names) when is_list(names) do
     [
-      operator: credentials_from_env(@operator_credential_env_vars),
-      ambient: dev_ambient_credentials(),
-      build: Env.dev_credential_env()
+      operator: credentials_from_env(Keyword.get(names, :operator, [])),
+      ambient: dev_ambient_credentials(Keyword.get(names, :ambient, [])),
+      build: Env.dev_credential_env(Keyword.get(names, :build, []))
     ]
   end
 
@@ -382,7 +393,7 @@ defmodule Axonn.ModelAccess.Cli.Invoke do
   with no `:provider` is returned as it is.
   """
   @spec with_provider(keyword(), Providers.getenv()) :: keyword()
-  def with_provider(opts, getenv \\ &System.get_env/1) when is_list(opts) do
+  def with_provider(opts, getenv \\ &Credentials.get/1) when is_list(opts) do
     case Keyword.pop(opts, :provider) do
       {nil, opts} ->
         opts

@@ -207,7 +207,7 @@ defmodule Axonn.Storage.Repository do
   @doc false
   def git(root, args, env \\ []) do
     environment =
-      Enum.reduce(env, @confining_env, fn {name, value}, acc ->
+      Enum.reduce(@confining_env ++ env, Axonn.Env.child(), fn {name, value}, acc ->
         List.keystore(acc, name, 0, {name, value})
       end)
 
