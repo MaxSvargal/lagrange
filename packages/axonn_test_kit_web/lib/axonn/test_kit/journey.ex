@@ -6,8 +6,10 @@ if Mix.env() == :test do
     `answer`, `expect`, `act`), each journey one test keyed
     `journey:<module>/<name>`. A failure names the journey and its step,
     counted from 1 over the steps. `smoke: true` tags a journey `:playwright`,
-    runs its steps through the app's browser case and counts it against
-    `smoke.ceiling`; smoke journeys live in a module that says
+    runs its steps through the app's browser case and, in a file under
+    `test/axonn_web/journeys/`, counts it against `smoke.ceiling`. A flow that
+    needs `act` to drive the browser belongs in the browser tier, not there.
+    Smoke journeys live in a module that says
     `use AxonnWeb.Journey, browser: true`, and that module holds no other. Such
     a module carries a `slow:` reason (`testing/FR-014`): `smoke.ceiling`, not
     the `slow` row, bounds it. A smoke journey's timeout is 20 s a step,

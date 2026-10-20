@@ -77,6 +77,37 @@ fixture recorded from other inputs (`capture.mjs`, `snapshot.ex`,
 `motion.ex`, the site), naming the task to record it again:
 `mix axonn.capture.record_fixture <site>` (real browser; needs Docker).
 
+## Declared test state
+
+A test declares what it changes, and the kit undoes it (`testing/FR-039`):
+
+* `@tag config: [app: %{Key => value}]` reads through the per-test
+  override, so an async module sees its own value. `without_config/2`
+  reads a key as unset.
+* `@tag :tmp_dir` gives a directory removed at exit; no `File.rm_rf` in an
+  `on_exit`.
+* `@tag telemetry: [[:event, :name]]` attaches a handler that sends
+  `{:telemetry, event, measurements, metadata}` to the test and detaches at
+  exit; no `:telemetry.detach` in an `on_exit`.
+* A framework or third-party key the per-test override cannot reach
+  (Swoosh, an endpoint, a payments SDK) uses
+  `Axonn.TestKit.State.global_config/2` in a serial test, which restores it
+  at exit and raises in an async module.
+
+`Ops.TestPutEnv` in `precommit` fails on `Application.put_env` in a touched
+test file of an app or package that reads `Axonn.Config`, naming the file,
+the line and the tag. (check: test_put_env)
+
+## Races are derived
+
+A resource transition guarded by `RequireState` gets its one-winner test
+from `use Axonn.Resource.Test.Transitions, resource: R, seed: {M, :f}`: one
+test per guarded action, eight callers from the guarded state, one
+success and the rest refused naming the state (`testing/FR-038`). A trigger
+raced against a decision is `race(:expire, :decide, one_winner: true, run:
+{Pipeline, prompt})` in an `Axonn.Engine.Test.Case` module. Write a race by
+hand only when it asserts more than the winner. (unenforced)
+
 ## Clean up what escapes the transaction
 
 `on_exit` covers every ending ExUnit controls, never a beam killed at the shell:

@@ -252,48 +252,6 @@ defmodule Axonn.Engine.GatesTest do
       assert gate_id == gate.id
       assert reload(ctx).state == :expired, "a refused decision revived a terminated run"
     end
-
-    @tag subject: "Axonn.Engine/run-concurrently-exactly-one-wins"
-    test "🔒 run concurrently, exactly one wins and the loser is named", ctx do
-      # ⚠️ Twenty-five times: one attempt at a race is a coin toss. The guard
-      # sits in a subquery `READ COMMITTED` does not re-evaluate after a row
-      # lock, so both transitions out of `:open` can commit.
-      for attempt <- 1..25 do
-        {:ok, gate} = fresh_gate(ctx, attempt)
-        backdate!(gate)
-
-        sweep =
-          Task.async(fn ->
-            AshOban.Test.schedule_and_run_triggers({Axonn.Engine.Gate, :expire})
-          end)
-
-        decide =
-          Task.async(fn ->
-            Gates.decide(gate.id, :approve, %{"choice" => "a"}, scope: ctx.scope, answered: true)
-          end)
-
-        _swept = Task.await(sweep, 5_000)
-        decided = Task.await(decide, 5_000)
-
-        final = Engine.get_gate!(gate.id, scope: ctx.scope)
-        run = Engine.get_run!(gate.run_id, scope: ctx.scope)
-
-        case decided do
-          {:ok, _resumed} ->
-            assert final.state == :decided,
-                   "attempt #{attempt}: the decision succeeded and the gate ended #{final.state}"
-
-            assert run.state == :running,
-                   "attempt #{attempt}: the decision succeeded and the run ended #{run.state}"
-
-          {:error, {:gate_not_open, _id, named}} ->
-            # The state named is the one the winner left behind, not a guess.
-            assert named == final.state, "attempt #{attempt}: refusal named #{named}"
-            assert final.state == :expired
-            assert run.state == :expired
-        end
-      end
-    end
   end
 
   describe "a decision that cannot resume its run leaves the gate open" do
@@ -365,42 +323,6 @@ defmodule Axonn.Engine.GatesTest do
   # --- helpers ----------------------------------------------------------------
 
   defp reload(ctx), do: Engine.get_run!(ctx.run.id, scope: ctx.scope)
-
-  # A run and a stage of its own per attempt. One run cannot host twenty-five
-  # gates: the partial unique index allows one open at a time, and a decided
-  # run is not parked again.
-  defp fresh_gate(ctx, attempt) do
-    thread =
-      Engine.open_thread!(
-        ctx.tenant.id,
-        ctx.project.id,
-        %{title: "race-#{attempt}"},
-        scope: ctx.scope
-      )
-
-    run =
-      Engine.admit_run!(
-        %{
-          tenant_id: ctx.tenant.id,
-          thread_id: thread.id,
-          project_id: ctx.project.id,
-          route: :echo,
-          instruction: "race #{attempt}",
-          scope_snapshot: %{"tenant_id" => ctx.tenant.id}
-        },
-        scope: ctx.scope
-      )
-
-    run = Engine.start_run!(run, %{current_stage: :shout}, scope: ctx.scope)
-
-    stage =
-      Engine.begin_stage!(
-        %{run_id: run.id, role: :shout, attempt: 1, input: %{}},
-        scope: ctx.scope
-      )
-
-    Gates.open(stage, :echo_ack, scope: ctx.scope)
-  end
 
   defp events_of(ctx, kind) do
     ctx.run.id

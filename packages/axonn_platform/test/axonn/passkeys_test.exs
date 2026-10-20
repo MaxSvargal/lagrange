@@ -1,6 +1,5 @@
 defmodule Axonn.PasskeysTest do
-  # Sync: sets the node-global base URLs.
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
   use ExUnitProperties
 
   import ExUnit.CaptureLog
@@ -11,13 +10,13 @@ defmodule Axonn.PasskeysTest do
   alias Axonn.Test.SoftAuthenticator
 
   defp with_base_url(key, url, fun) do
-    previous = Application.get_env(:axonn, key)
-    Application.put_env(:axonn, key, url)
+    previous = Axonn.Config.get_env(:axonn, key)
+    Axonn.TestKit.Config.with_config(:axonn, %{key => url})
 
     try do
       fun.()
     after
-      Application.put_env(:axonn, key, previous)
+      Axonn.TestKit.Config.with_config(:axonn, %{key => previous})
     end
   end
 

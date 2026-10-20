@@ -46,20 +46,14 @@ defmodule Axonn.Billing.Providers.StripeLiveTest do
     assert String.starts_with?(key, ["sk_test_", "rk_test_"]),
            "refusing to run against a live-mode key"
 
-    previous = Application.get_env(:axonn, Axonn.Billing)
-
-    Application.put_env(:axonn, Axonn.Billing,
-      provider: Stripe,
-      secret_key: Axonn.Billing.Secret.new(key),
-      webhook_secret: Axonn.Billing.Secret.new(@webhook_secret),
-      meter_event_name: "axonn_tokens"
-    )
-
-    on_exit(fn ->
-      if previous,
-        do: Application.put_env(:axonn, Axonn.Billing, previous),
-        else: Application.delete_env(:axonn, Axonn.Billing)
-    end)
+    Axonn.TestKit.Config.with_config(:axonn, %{
+      Axonn.Billing => [
+        provider: Stripe,
+        secret_key: Axonn.Billing.Secret.new(key),
+        webhook_secret: Axonn.Billing.Secret.new(@webhook_secret),
+        meter_event_name: "axonn_tokens"
+      ]
+    })
 
     %{prices: provision!()}
   end

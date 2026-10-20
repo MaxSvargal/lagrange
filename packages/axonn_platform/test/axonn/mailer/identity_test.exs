@@ -10,43 +10,31 @@ defmodule Axonn.Mailer.IdentityTest do
   guessed is an address whose domain does not authorize it, which is what
   receiving mail servers reject. So the unset case is asserted explicitly.
   """
-  # Sync: swaps the node-wide :identity_from every sender reads.
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   alias Axonn.Mailer.Identity
 
   setup do
-    previous = Application.get_env(:axonn, :identity_from)
-
-    on_exit(fn ->
-      if previous,
-        do: Application.put_env(:axonn, :identity_from, previous),
-        else: Application.delete_env(:axonn, :identity_from)
-    end)
-
     :ok
   end
 
   describe "from/0" do
     @tag subject: "Axonn.Mailer.Identity/answers-configured-identity"
     test "🔒 answers the configured identity" do
-      Application.put_env(:axonn, :identity_from, {"Axonn", "noreply@example.test"})
-
+      Axonn.TestKit.Config.with_config(:axonn, identity_from: {"Axonn", "noreply@example.test"})
       assert Identity.from() == {"Axonn", "noreply@example.test"}
     end
 
     @tag subject: "Axonn.Mailer.Identity/raises-nothing-configured"
     test "🔒 raises when nothing is configured" do
-      Application.delete_env(:axonn, :identity_from)
-
+      Axonn.TestKit.Config.without_config(:axonn, [:identity_from])
       assert_raise RuntimeError, ~r/identity_from` is not set/, fn -> Identity.from() end
     end
 
     @tag subject: "Axonn.Mailer.Identity/raises-rather-accepting-half-configured"
     test "🔒 raises rather than accepting a half-configured value" do
       for junk <- [nil, "", {"Axonn", ""}, {"Axonn", nil}, "Axonn <a@b.test>"] do
-        Application.put_env(:axonn, :identity_from, junk)
-
+        Axonn.TestKit.Config.with_config(:axonn, identity_from: junk)
         assert_raise RuntimeError, fn -> Identity.from() end
       end
     end

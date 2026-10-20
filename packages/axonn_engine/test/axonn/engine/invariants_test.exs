@@ -4,8 +4,7 @@ defmodule Axonn.Engine.InvariantsTest do
   kind `:invariant`, counted on repeat, with when it was repaired; a rule
   that raises fails nothing.
   """
-  # Sync: replaces the registry's rules in the app env.
-  use Axonn.Engine.Test.DataCase, async: false
+  use Axonn.Engine.Test.DataCase, async: true
 
   @moduletag :capture_log
 
@@ -45,9 +44,6 @@ defmodule Axonn.Engine.InvariantsTest do
 
   @moduletag given: [:tenant, :scope]
   setup %{scope: scope, tenant: tenant} do
-    previous = Application.get_env(:axonn_engine, Invariants)
-    on_exit(fn -> restore(previous) end)
-
     project = Generators.Projects.project(owner_ref: tenant.id, name: "invariants")
     thread = Engine.open_thread!(tenant.id, project.id, %{title: "invariants"}, scope: scope)
 
@@ -67,12 +63,9 @@ defmodule Axonn.Engine.InvariantsTest do
   end
 
   defp rules(rules) do
-    env = Application.get_env(:axonn_engine, Invariants, [])
-    Application.put_env(:axonn_engine, Invariants, Keyword.put(env, :rules, rules))
+    env = Axonn.Config.get_env(:axonn_engine, Invariants, [])
+    with_config(:axonn_engine, %{Invariants => Keyword.put(env, :rules, rules)})
   end
-
-  defp restore(nil), do: Application.delete_env(:axonn_engine, Invariants)
-  defp restore(previous), do: Application.put_env(:axonn_engine, Invariants, previous)
 
   @tag subject: "Axonn.Engine/same-broken-rule-one-run"
   test "the same broken rule on one run twice is one invariant wall counting 2", ctx do

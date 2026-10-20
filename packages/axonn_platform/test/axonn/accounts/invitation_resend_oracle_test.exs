@@ -7,11 +7,8 @@ defmodule Axonn.Accounts.InvitationResendOracleTest do
 
   Aiming at an older row is part of the sequence on purpose: a resend of a
   superseded row must be refused, or two links would be live at once.
-
-  The operator password flag is global, so the module is `async: false`.
   """
-  # Sync: flips the node-global operator password flag.
-  use Axonn.Platform.DataCase, async: false
+  use Axonn.Platform.DataCase, async: true
   use ExUnitProperties
 
   require Ash.Query
@@ -25,9 +22,7 @@ defmodule Axonn.Accounts.InvitationResendOracleTest do
   @reason %{operator_reason: "the invitee lost the mail"}
 
   setup do
-    previous = Application.get_env(:axonn, :operator_password_auth?)
-    Application.put_env(:axonn, :operator_password_auth?, true)
-    on_exit(fn -> Application.put_env(:axonn, :operator_password_auth?, previous) end)
+    Axonn.TestKit.Config.with_config(:axonn, operator_password_auth?: true)
     %{operator: operator!()}
   end
 

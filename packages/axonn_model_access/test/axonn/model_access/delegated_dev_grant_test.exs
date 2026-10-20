@@ -110,18 +110,9 @@ defmodule Axonn.ModelAccess.DelegatedDevGrantTest do
   describe "🔒 and it cannot be opened at runtime" do
     @tag subject: "Axonn.ModelAccess.Cli.Launch/application-put-env-after-boot"
     test "an Application.put_env after boot changes nothing", ctx do
-      previous = Application.get_env(:axonn_model_access, DelegatedCli)
-
-      on_exit(fn ->
-        case previous do
-          nil -> Application.delete_env(:axonn_model_access, DelegatedCli)
-          value -> Application.put_env(:axonn_model_access, DelegatedCli, value)
-        end
-      end)
-
-      Application.put_env(:axonn_model_access, DelegatedCli,
-        permit_extra_subpaths: ["/tmp/anything-{uid}"]
-      )
+      Axonn.TestKit.State.global_config(:axonn_model_access, %{
+        DelegatedCli => [permit_extra_subpaths: ["/tmp/anything-{uid}"]]
+      })
 
       assert Launch.permit_extra_subpaths(storage_path(ctx)) == [], """
       The permitted-extra-subpath set was read at RUNTIME.
@@ -249,22 +240,15 @@ defmodule Axonn.ModelAccess.DelegatedDevGrantTest do
 
     @tag subject: "Axonn.ModelAccess.Cli.Launch/application-put-env-after-boot-opens"
     test "an Application.put_env after boot opens nothing" do
-      previous = Application.get_env(:axonn_model_access, DelegatedCli)
-
       on_exit(fn ->
         System.delete_env("ANTHROPIC_API_KEY")
-
-        case previous do
-          nil -> Application.delete_env(:axonn_model_access, DelegatedCli)
-          value -> Application.put_env(:axonn_model_access, DelegatedCli, value)
-        end
       end)
 
       System.put_env("ANTHROPIC_API_KEY", "fake-key-not-a-real-key")
 
-      Application.put_env(:axonn_model_access, DelegatedCli,
-        dev_credential_env: ["ANTHROPIC_API_KEY"]
-      )
+      Axonn.TestKit.State.global_config(:axonn_model_access, %{
+        DelegatedCli => [dev_credential_env: ["ANTHROPIC_API_KEY"]]
+      })
 
       assert Env.dev_credential_env() == [], """
       The credential channel was opened at RUNTIME.

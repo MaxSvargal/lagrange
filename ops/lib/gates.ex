@@ -267,6 +267,13 @@ defmodule Ops.Gates do
         fix: {:edit, "each file:line above: a declared action, `refuses: true` or answer/3"}
       ),
       step(
+        "test_put_env",
+        "a test declares its config as a tag, never `Application.put_env` (`testing/FR-039`)",
+        scope: "test_put_env",
+        run: fn argv -> test_put_env(argv) end,
+        fix: {:edit, "each file:line above: a `config:` tag, or with_config/2"}
+      ),
+      step(
         "lint.examples",
         "a changed action has a companion or an untested reason (`verification/FR-009`)",
         scope: "lint.examples",
@@ -1223,6 +1230,16 @@ defmodule Ops.Gates do
     case Ops.GateAnswers.main(argv) do
       [] -> Mix.shell().info("gate_answers: clean")
       findings -> Mix.raise("gate answers report:\n" <> Enum.join(findings, "\n"))
+    end
+  end
+
+  defp test_put_env(argv) do
+    if !Code.ensure_loaded?(Ops.TestPutEnv),
+      do: Code.require_file("ops/lib/test_put_env.ex", @root)
+
+    case Ops.TestPutEnv.main(argv) do
+      [] -> Mix.shell().info("test_put_env: clean")
+      findings -> Mix.raise("test put_env report:\n" <> Enum.join(findings, "\n"))
     end
   end
 

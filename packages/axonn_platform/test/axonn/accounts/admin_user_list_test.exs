@@ -6,11 +6,8 @@ defmodule Axonn.Accounts.AdminUserListTest do
     * `last_signed_in_at` is the newest session's start, and it survives the
       session ending, whether by sign-out or by a lock;
     * reading 50 people costs the queries reading 5 does.
-
-  The operator password flag is global, so the module is `async: false`.
   """
-  # Sync: flips the node-global operator password flag.
-  use Axonn.Platform.DataCase, async: false
+  use Axonn.Platform.DataCase, async: true
 
   require Ash.Query
 
@@ -23,9 +20,7 @@ defmodule Axonn.Accounts.AdminUserListTest do
   @load [:organization_names, :last_signed_in_at]
 
   setup do
-    previous = Application.get_env(:axonn, :operator_password_auth?)
-    Application.put_env(:axonn, :operator_password_auth?, true)
-    on_exit(fn -> Application.put_env(:axonn, :operator_password_auth?, previous) end)
+    Axonn.TestKit.Config.with_config(:axonn, operator_password_auth?: true)
     %{operator: operator!()}
   end
 

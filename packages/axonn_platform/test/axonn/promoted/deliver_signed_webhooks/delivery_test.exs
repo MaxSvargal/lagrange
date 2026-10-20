@@ -7,8 +7,7 @@ defmodule Axonn.Promoted.DeliverSignedWebhooks.DeliveryTest do
   `webhooks/FR-003/S4` -- a URL that turns private is not called.
   `webhooks/FR-003/S5` -- a delivery is replayed.
   """
-  # Sync: swaps the node-wide `Axonn.Http.Destination` resolver and `Axonn.Webhooks` settings.
-  use Axonn.Platform.DataCase, async: false
+  use Axonn.Platform.DataCase, async: true
 
   require Ash.Query
 
@@ -19,14 +18,7 @@ defmodule Axonn.Promoted.DeliverSignedWebhooks.DeliveryTest do
   @private {10, 1, 2, 3}
 
   setup do
-    destination = Application.get_env(:axonn, Axonn.Http.Destination)
-    webhooks = Application.get_env(:axonn, Axonn.Webhooks)
     resolve_to(@public)
-
-    on_exit(fn ->
-      restore(Axonn.Http.Destination, destination)
-      restore(Axonn.Webhooks, webhooks)
-    end)
 
     tenant = Generators.Tenancy.active_tenant()
     {user, _password} = Generators.Accounts.user()
@@ -35,13 +27,10 @@ defmodule Axonn.Promoted.DeliverSignedWebhooks.DeliveryTest do
     %{tenant: tenant, scope: scope}
   end
 
-  defp restore(key, nil), do: Application.delete_env(:axonn, key)
-  defp restore(key, value), do: Application.put_env(:axonn, key, value)
-
   defp resolve_to(address) do
-    Application.put_env(:axonn, Axonn.Http.Destination,
-      resolver: fn _host -> {:ok, [address]} end
-    )
+    Axonn.TestKit.Config.with_config(:axonn, %{
+      Axonn.Http.Destination => [resolver: fn _host -> {:ok, [address]} end]
+    })
   end
 
   defp answer(status) do
@@ -107,11 +96,10 @@ defmodule Axonn.Promoted.DeliverSignedWebhooks.DeliveryTest do
 
   @tag subject: "webhooks/FR-003/the-configured-run-of-failures-disables"
   test "the configured run of failures disables the endpoint and tells the tenant", ctx do
-    Application.put_env(
-      :axonn,
-      Axonn.Webhooks,
-      Keyword.put(Application.get_env(:axonn, Axonn.Webhooks, []), :disable_after, 3)
-    )
+    Axonn.TestKit.Config.with_config(:axonn, %{
+      Axonn.Webhooks =>
+        Keyword.put(Axonn.Config.get_env(:axonn, Axonn.Webhooks, []), :disable_after, 3)
+    })
 
     endpoint = register(ctx, "down.example.test", ["run.completed"])
     answer(503)
@@ -130,11 +118,10 @@ defmodule Axonn.Promoted.DeliverSignedWebhooks.DeliveryTest do
 
   @tag subject: "webhooks/FR-003/success-between-failures-restarts-the-count"
   test "a success between two failures keeps the endpoint enabled", ctx do
-    Application.put_env(
-      :axonn,
-      Axonn.Webhooks,
-      Keyword.put(Application.get_env(:axonn, Axonn.Webhooks, []), :disable_after, 2)
-    )
+    Axonn.TestKit.Config.with_config(:axonn, %{
+      Axonn.Webhooks =>
+        Keyword.put(Axonn.Config.get_env(:axonn, Axonn.Webhooks, []), :disable_after, 2)
+    })
 
     endpoint = register(ctx, "flappy.example.test", ["run.completed"])
 

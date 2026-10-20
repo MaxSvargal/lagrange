@@ -5,27 +5,20 @@ defmodule Axonn.Promoted.DeliverSignedWebhooks.EndpointsTest do
   the read policy keeps them apart, not the tenant filter alone.
   `webhooks/FR-002/S3` -- only declared event types can be subscribed.
   """
-  # Sync: swaps the node-wide `Axonn.Http.Destination` resolver.
-  use Axonn.Platform.DataCase, async: false
+  use Axonn.Platform.DataCase, async: true
 
   alias Axonn.Platform.TestSupport.Generators
 
   setup do
-    previous = Application.get_env(:axonn, Axonn.Http.Destination)
-
-    Application.put_env(:axonn, Axonn.Http.Destination,
-      resolver: fn
-        "inside.example.test" -> {:ok, [{192, 168, 1, 20}]}
-        "lan.example.test" -> {:ok, [{10, 0, 0, 8}]}
-        _public -> {:ok, [{93, 184, 215, 14}]}
-      end
-    )
-
-    on_exit(fn ->
-      if previous,
-        do: Application.put_env(:axonn, Axonn.Http.Destination, previous),
-        else: Application.delete_env(:axonn, Axonn.Http.Destination)
-    end)
+    Axonn.TestKit.Config.with_config(:axonn, %{
+      Axonn.Http.Destination => [
+        resolver: fn
+          "inside.example.test" -> {:ok, [{192, 168, 1, 20}]}
+          "lan.example.test" -> {:ok, [{10, 0, 0, 8}]}
+          _public -> {:ok, [{93, 184, 215, 14}]}
+        end
+      ]
+    })
 
     :ok
   end

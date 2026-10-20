@@ -1,3 +1,3 @@
-lines 14803 # change: ship-the-test-kits-with-the-framework
-sync 15 # change: port-framework-tests-out-of-the-app
+lines 14803  # change: derive-races-and-declare-test-state
+sync 13 # change: derive-races-and-declare-test-state
 quarantine 0 # change: quarantine-seed-flips-and-key-the-studio-world

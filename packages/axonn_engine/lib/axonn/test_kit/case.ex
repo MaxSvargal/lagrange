@@ -13,6 +13,7 @@ if Mix.env() == :test do
     using do
       quote do
         import Axonn.Engine.Test
+        import Axonn.Engine.Test.Race
       end
     end
 

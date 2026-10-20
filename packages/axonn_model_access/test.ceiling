@@ -1,5 +1,5 @@
 # The model-access test tree (testing/FR-008, testing/FR-009). A count only falls;
 # an overflow is reported.
 lines 10912 # change: declare-tiers-and-repair-graders
-sync 8 # change: port-framework-tests-out-of-the-app
+sync 5 # change: derive-races-and-declare-test-state
 quarantine 0 # change: quarantine-seed-flips-and-key-the-studio-world

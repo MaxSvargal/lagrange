@@ -3,8 +3,7 @@ defmodule Axonn.Accounts.InvitationResendEffectTest do
   `platform/FR-021` -- a resend mails the replacement through its
   `send_invitation` effect, and a rolled-back resend records none.
   """
-  # Sync: flips the node-global operator password flag.
-  use Axonn.Platform.DataCase, async: false
+  use Axonn.Platform.DataCase, async: true
 
   alias Axonn.Accounts
   alias Axonn.Accounts.Invitation
@@ -16,10 +15,7 @@ defmodule Axonn.Accounts.InvitationResendEffectTest do
   @reason %{operator_reason: "the invitee lost the mail"}
 
   setup do
-    previous = Application.get_env(:axonn, :operator_password_auth?)
-    Application.put_env(:axonn, :operator_password_auth?, true)
-    on_exit(fn -> Application.put_env(:axonn, :operator_password_auth?, previous) end)
-
+    Axonn.TestKit.Config.with_config(:axonn, operator_password_auth?: true)
     tenant = Generators.Tenancy.active_tenant()
     email = "resent-#{System.unique_integer([:positive])}@example.test"
     %{operator: operator!(), invitation: Accounts.invite!(email, tenant.id, authorize?: false)}

@@ -3,8 +3,7 @@ defmodule Axonn.Accounts.InvitationEffectAtomicityTest do
   `platform/FR-021` -- an invitation commits with its mail effect or not at
   all: an outbox that refuses the record takes the invitation with it.
   """
-  # Sync: swaps the node-global outbox.
-  use Axonn.Platform.DataCase, async: false
+  use Axonn.Platform.DataCase, async: true
 
   require Ash.Query
 
@@ -26,10 +25,7 @@ defmodule Axonn.Accounts.InvitationEffectAtomicityTest do
   end
 
   setup do
-    previous = Application.fetch_env!(:axonn_resource, :effects_outbox)
-    Application.put_env(:axonn_resource, :effects_outbox, RefusingOutbox)
-    on_exit(fn -> Application.put_env(:axonn_resource, :effects_outbox, previous) end)
-
+    Axonn.TestKit.Config.with_config(:axonn_resource, effects_outbox: RefusingOutbox)
     tenant = Generators.Tenancy.active_tenant()
     {inviter, _password} = Generators.Accounts.user()
     Generators.Accounts.membership(inviter, tenant)

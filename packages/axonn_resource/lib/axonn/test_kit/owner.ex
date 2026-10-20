@@ -18,6 +18,7 @@ if Mix.env() == :test do
       owner = self()
       :ok = open(owner, name(tags))
       ExUnit.Callbacks.on_exit({__MODULE__, owner}, fn -> close(owner) end)
+      _state = Axonn.TestKit.State.setup(tags)
       :ok
     end
 

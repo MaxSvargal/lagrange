@@ -12,8 +12,7 @@ defmodule Axonn.Storage.ObjectsTest do
   ⚠️ Key derivation is graded by `Axonn.Assets.StorageKeyIsDerivedAndConfinedTest`,
   the contract scenario, and not here.
   """
-  # Sync: blanks the node-wide application env value the unconfigured refusal reads.
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   alias Axonn.Storage.Objects
 
@@ -21,13 +20,13 @@ defmodule Axonn.Storage.ObjectsTest do
   # discards what `config/test.exs` set, so the first test to run it leaves
   # every later test in the whole suite unconfigured.
   defp with_configuration(replacement, fun) do
-    previous = Application.get_env(:axonn, Objects)
-    Application.put_env(:axonn, Objects, replacement)
+    previous = Axonn.Config.get_env(:axonn, Objects)
+    Axonn.TestKit.Config.with_config(:axonn, %{Objects => replacement})
 
     try do
       fun.()
     after
-      Application.put_env(:axonn, Objects, previous)
+      Axonn.TestKit.Config.with_config(:axonn, %{Objects => previous})
     end
   end
 

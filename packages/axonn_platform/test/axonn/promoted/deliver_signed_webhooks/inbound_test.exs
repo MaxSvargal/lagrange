@@ -4,8 +4,7 @@ defmodule Axonn.Promoted.DeliverSignedWebhooks.InboundTest do
   `webhooks/FR-004/S2` -- an unverified event is refused.
   `webhooks/FR-004/S3` -- billing's provider is an inbound source.
   """
-  # Sync: swaps the node-wide inbound sources and registers one process name.
-  use Axonn.Platform.DataCase, async: false
+  use Axonn.Platform.DataCase, async: true
 
   require Ash.Query
 
@@ -29,25 +28,18 @@ defmodule Axonn.Promoted.DeliverSignedWebhooks.InboundTest do
     def idempotency_key(payload), do: payload["id"]
 
     def handle(event) do
-      send(:webhooks_inbound_grader, {:handled, event})
+      sources = Axonn.Config.get_env(:axonn, Axonn.Webhooks.Inbound)[:sources]
+      send(sources["grader"][:test], {:handled, event})
       :ok
     end
   end
 
   setup do
-    previous = Application.get_env(:axonn, Axonn.Webhooks.Inbound)
-
-    Application.put_env(:axonn, Axonn.Webhooks.Inbound,
-      sources: %{"grader" => [module: GraderSource, secret: @secret]}
-    )
-
-    Process.register(self(), :webhooks_inbound_grader)
-
-    on_exit(fn ->
-      if previous,
-        do: Application.put_env(:axonn, Axonn.Webhooks.Inbound, previous),
-        else: Application.delete_env(:axonn, Axonn.Webhooks.Inbound)
-    end)
+    Axonn.TestKit.Config.with_config(:axonn, %{
+      Axonn.Webhooks.Inbound => [
+        sources: %{"grader" => [module: GraderSource, secret: @secret, test: self()]}
+      ]
+    })
 
     :ok
   end

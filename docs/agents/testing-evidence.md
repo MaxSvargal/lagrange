@@ -118,7 +118,7 @@ support trees and names any file that reads style without that line.
 missing predicate. Wait on the state the product will be in, never on a
 sleep, a retry-to-green or a raised timeout. Where the predicate cannot be
 stated, delete the assertion and say so.
-`apps/axonn_web/test/axonn_web/journeys/front_door_smoke_test.exs`
+`apps/axonn_web/test/axonn_web/browser/front_door_test.exs`
 and `apps/axonn/test/axonn/design/variant_selectability_test.exs` carry
 worked examples. (unenforced)
 

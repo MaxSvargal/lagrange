@@ -5,8 +5,7 @@ defmodule Axonn.Verification.RuntimeTest do
   hands the violation to the recorder, which may fail without failing the
   caller.
   """
-  # Sync: changes the `:axonn_resource, Axonn.Verification` application env.
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   import ExUnit.CaptureLog
 
@@ -23,13 +22,16 @@ defmodule Axonn.Verification.RuntimeTest do
   end
 
   defp with_config(config, fun) do
-    old = Application.get_env(:axonn_resource, Axonn.Verification, [])
-    Application.put_env(:axonn_resource, Axonn.Verification, Keyword.merge(old, config))
+    old = Axonn.Config.get_env(:axonn_resource, Axonn.Verification, [])
+
+    Axonn.TestKit.Config.with_config(:axonn_resource, %{
+      Axonn.Verification => Keyword.merge(old, config)
+    })
 
     try do
       fun.()
     after
-      Application.put_env(:axonn_resource, Axonn.Verification, old)
+      Axonn.TestKit.Config.with_config(:axonn_resource, %{Axonn.Verification => old})
     end
   end
 

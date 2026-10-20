@@ -1,5 +1,5 @@
 # The kernel's test tree (testing/FR-008, testing/FR-009). A count only falls;
 # an overflow is reported.
-lines 1698 # change: declare-tiers-and-repair-graders
-sync 1 # change: make-the-framework-tests-open-source-ready
+lines 1842 # change: derive-races-and-declare-test-state
+sync 0 # change: derive-races-and-declare-test-state
 quarantine 0 # change: quarantine-seed-flips-and-key-the-studio-world
