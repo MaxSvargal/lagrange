@@ -33,9 +33,10 @@ defmodule Axonn.Resource.Changes.RequireState do
   `Ash.Changeset.filter/2` puts the state in the outer qualification, so the
   row's *current* version decides. The loser gets `Ash.Error.Changes.StaleRecord`:
   a caller maps it like a refused transition, and an AshOban worker
-  cancels its job. It filters the state machine's `state_attribute` (`:state`
-  without one). It does **not** replace `transition_state`, which gives the
-  sequential error, nor Ash's `filter/1`, whose `atomic/3` answers `{:ok, _}`.
+  cancels its job. It filters the state machine's `state_attribute`, and on
+  a resource without one `:state`, else `:status`. It does **not** replace
+  `transition_state`, which gives the sequential error, nor Ash's `filter/1`,
+  whose `atomic/3` answers `{:ok, _}`.
   """
   use Ash.Resource.Change
 
@@ -66,10 +67,22 @@ defmodule Axonn.Resource.Changes.RequireState do
   defp predicate(attribute, state) when is_atom(state), do: %{attribute => state}
   defp predicate(attribute, states) when is_list(states), do: %{attribute => [in: states]}
 
-  defp state_attribute(resource) do
-    if AshStateMachine in Spark.extensions(resource),
-      do: AshStateMachine.Info.state_machine_state_attribute!(resource),
-      else: :state
+  @doc false
+  @spec state_attribute(Ash.Resource.t()) :: atom()
+  def state_attribute(resource) do
+    cond do
+      AshStateMachine in Spark.extensions(resource) ->
+        AshStateMachine.Info.state_machine_state_attribute!(resource)
+
+      Ash.Resource.Info.attribute(resource, :state) ->
+        :state
+
+      Ash.Resource.Info.attribute(resource, :status) ->
+        :status
+
+      true ->
+        :state
+    end
   end
 
   # ⚠️ `{:not_atomic, _}`: the atomic path is the *less* safe one here. An atomic
