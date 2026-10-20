@@ -12,6 +12,7 @@ defmodule Axonn.Engine.Test.Case do
   using do
     quote do
       import Axonn.Engine.Test
+      import Axonn.Engine.Test.Race
     end
   end
 
