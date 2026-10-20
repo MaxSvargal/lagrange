@@ -7,7 +7,7 @@
 # name (the shell's components, a package's API). A module a context exports
 # in `ops/contexts.exs` is public already.
 %{
-  mode: :report,
+  mode: :blocking,
   public: [
     # The engine's behaviours and DSLs a product pipeline implements.
     # Tools, checks, flows, invariants and sources.
