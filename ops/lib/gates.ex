@@ -248,7 +248,7 @@ defmodule Ops.Gates do
       ),
       step(
         "product_tests",
-        "framework form, keyed, no sleep, sync reason; a test.ceiling overflow is reported (`testing/FR-011`..`FR-015`)",
+        "framework form, keyed, sync reason; a test.ceiling overflow is reported (`testing/FR-011`..`FR-015`)",
         scope: "product_tests",
         run: fn argv -> product_tests(argv) end,
         fix: {:edit, "each file:line above; a reported ceiling overflow needs no edit"}
@@ -1140,8 +1140,7 @@ defmodule Ops.Gates do
       end
 
     scans =
-      for check <- [:sleep, :sync],
-          finding <- Ops.PackageTests.findings(dir, check),
+      for finding <- Ops.PackageTests.findings(dir, :sync),
           added_line?(Map.get(lines, finding.file), finding.line),
           do: finding
 

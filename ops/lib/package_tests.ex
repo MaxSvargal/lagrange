@@ -15,8 +15,9 @@ defmodule Ops.PackageTests do
   @moduledoc """
   Static checks over a test tree: what a framework package's tests may name,
   how large and how deterministic they are (`testing/FR-006` to `FR-010`).
-  The product checks (`Ops.ProductTests`) call `:overlap`, `:sleep` and
-  `:sync` over app trees as they are.
+  The product checks (`Ops.ProductTests`) call `:overlap` and `:sync` over
+  app trees as they are; `:sleep` reads `AxonnGen.TestHygiene`'s row, which
+  `source_rules` enforces (`testing/FR-053`).
 
   A tree is `dir/test`; `dir` holds `test.ceiling` (`lines N`, `sync N`).
   Nothing is compiled: readers load this file with `Code.require_file/2`.
@@ -28,10 +29,9 @@ defmodule Ops.PackageTests do
     "packages/axonn_platform",
     "packages/axonn_model_access"
   ]
-  @checks [:app_refs, :vocabulary, :overlap, :sleep, :sync, :private]
+  @checks [:app_refs, :vocabulary, :overlap, :sync, :private]
   @source_exts ~w(.ex .exs)
   @app_ref ~r/\b(AxonnWeb|AxonnAdminWeb|Axonn\.DataCase|Axonn\.TestSupport|Axonn\.ConnCase)\b|(?<![\w])\.env(?![\w(])/
-  @sleep ~r/(?:\bProcess\.sleep|:timer\.sleep)\b/
   @sync_use ~r/^\s*use\s+[\w.]+.*\basync:\s*false/
   @sync_reason ~r/^\s*#\s*Sync:\s*\S/
   @credentials [
@@ -72,7 +72,12 @@ defmodule Ops.PackageTests do
   def findings(dir, check, opts \\ [])
 
   def findings(dir, :app_refs, _opts), do: line_scan(dir, sources(dir), &app_ref/1)
-  def findings(dir, :sleep, _opts), do: line_scan(dir, sources(dir), &sleep/1)
+  def findings(dir, :sleep, _opts) do
+    for file <- sources(dir),
+        hit <- AxonnGen.TestHygiene.findings(File.read!(Path.join(dir, file)), [:sleep]),
+        do: %{file: file, line: hit.line, detail: "sleeps: use #{hit.instead} #{hit.hint}"}
+  end
+
   def findings(dir, :private, _opts), do: line_scan(dir, text_files(dir), &private/1)
 
   def findings(dir, :sync, _opts) do
@@ -558,13 +563,6 @@ defmodule Ops.PackageTests do
   defp app_ref(line) do
     case Regex.run(@app_ref, line) do
       [hit | _] -> "names the app: #{hit}"
-      nil -> nil
-    end
-  end
-
-  defp sleep(line) do
-    case Regex.run(@sleep, line) do
-      [hit | _] -> "sleeps: #{hit}"
       nil -> nil
     end
   end

@@ -7,8 +7,8 @@ defmodule Ops.ProductTests do
   @moduledoc """
   What form a product test takes, what it may name, how many of each an app
   holds against its `test.ceiling`, and how long its run took
-  (`testing/FR-011` to `FR-015`). The duplicate-key, sleep and sync scans are
-  `Ops.PackageTests`'.
+  (`testing/FR-011` to `FR-015`). The duplicate-key and sync scans are
+  `Ops.PackageTests`'; sleeps are `source_rules`' (`testing/FR-053`).
 
   An app is `dir/test`; `dir/test.ceiling` holds `hand_written N`,
   `unkeyed N`, `slow N`, `sync N`, `support_lines N` (the lines under
