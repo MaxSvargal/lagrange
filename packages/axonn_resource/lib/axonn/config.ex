@@ -14,6 +14,7 @@ defmodule Axonn.Config do
     def get_env(app, key, default \\ nil) do
       case override(app, key) do
         {:ok, value} -> value
+        :unset -> default
         :error -> Application.get_env(app, key, default)
       end
     end
@@ -23,6 +24,7 @@ defmodule Axonn.Config do
     def fetch_env(app, key) do
       case override(app, key) do
         {:ok, _} = found -> found
+        :unset -> :error
         :error -> Application.fetch_env(app, key)
       end
     end
@@ -32,6 +34,7 @@ defmodule Axonn.Config do
     def fetch_env!(app, key) do
       case override(app, key) do
         {:ok, value} -> value
+        :unset -> raise ArgumentError, "#{inspect(key)} under #{inspect(app)} is unset for this test"
         :error -> Application.fetch_env!(app, key)
       end
     end
@@ -58,6 +61,7 @@ defmodule Axonn.Config do
         end
 
       case entries do
+        %{^key => {__MODULE__, :unset}} -> :unset
         %{^key => value} -> {:ok, value}
         _ -> nil
       end

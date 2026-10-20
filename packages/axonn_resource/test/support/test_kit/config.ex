@@ -18,6 +18,11 @@ defmodule Axonn.TestKit.Config do
     share()
   end
 
+  @doc "Makes each of `keys` under `app` read as unset for the calling process."
+  @spec without_config(atom(), [term()]) :: :ok
+  def without_config(app, keys) when is_atom(app) and is_list(keys),
+    do: with_config(app, Map.new(keys, &{&1, {Axonn.Config, :unset}}))
+
   defp share do
     with {module, _test} <- Process.get(:"$process_label"),
          true <- function_exported?(module, :__ex_unit__, 1),

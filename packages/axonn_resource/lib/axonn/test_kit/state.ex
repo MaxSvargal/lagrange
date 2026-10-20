@@ -53,21 +53,43 @@ if Mix.env() == :test do
       if not async? or test in reach(), do: send(test, {:telemetry, event, measurements, metadata})
     end
 
-    defp global(%{global_config: entries} = tags) when entries != [] do
-      if tags[:async],
-        do: raise(ArgumentError, "global_config: sets the node's environment; it needs async: false")
+    @doc """
+    Sets each `{key, value}` of `entries` in `app`'s own environment for a
+    serial test, for a key `Axonn.Config` does not read, and restores it
+    when the test exits.
+    """
+    @spec global_config(atom(), Enumerable.t()) :: :ok
+    def global_config(app, entries) when is_atom(app) do
+      if async?(),
+        do: raise(ArgumentError, "global_config sets the node's environment; it needs async: false")
 
       saved =
-        for {app, pairs} <- entries, {key, value} <- pairs do
+        for {key, value} <- entries do
           previous = Application.fetch_env(app, key)
           Application.put_env(app, key, value)
           {app, key, previous}
         end
 
-      ExUnit.Callbacks.on_exit(fn -> Enum.each(saved, &restore/1) end)
+      ExUnit.Callbacks.on_exit(fn -> saved |> Enum.reverse() |> Enum.each(&restore/1) end)
+    end
+
+    defp global(%{global_config: entries} = tags) when entries != [] do
+      if tags[:async],
+        do: raise(ArgumentError, "global_config: sets the node's environment; it needs async: false")
+
+      for {app, pairs} <- entries, do: global_config(app, pairs)
     end
 
     defp global(_tags), do: :ok
+
+    defp async? do
+      with {module, _test} <- Process.get(:"$process_label"),
+           true <- function_exported?(module, :__ex_unit__, 1) do
+        module.__ex_unit__(:config).async?
+      else
+        _ -> false
+      end
+    end
 
     defp restore({app, key, {:ok, value}}), do: Application.put_env(app, key, value)
     defp restore({app, key, :error}), do: Application.delete_env(app, key)
