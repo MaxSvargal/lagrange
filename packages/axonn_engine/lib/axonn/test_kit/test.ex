@@ -264,7 +264,12 @@ if Mix.env() == :test do
     def answer(%Report{gate: nil, run: run}, _action, _inputs),
       do: raise(ArgumentError, "run #{run.id} has no open gate to answer (#{run.state})")
 
-    defp decide(%Report{gate: %{id: gate_id}, run: run, scope: scope} = report, action, inputs, opts) do
+    defp decide(
+           %Report{gate: %{id: gate_id}, run: run, scope: scope} = report,
+           action,
+           inputs,
+           opts
+         ) do
       {refuses?, opts} = Keyword.pop(opts, :refuses, false)
       {drive?, opts} = Keyword.pop(opts, :drive, true)
       if !refuses?, do: declared!(report, action)
@@ -543,9 +548,11 @@ if Mix.env() == :test do
 
     defp reason(:round_cap) do
       if Clock.Fake.bound?(),
-        do: "the #{@drain_rounds}-round cap, the fake clock reading #{DateTime.to_iso8601(Clock.now())}",
+        do:
+          "the #{@drain_rounds}-round cap, the fake clock reading #{DateTime.to_iso8601(Clock.now())}",
         else: "the #{@drain_rounds}-round cap"
     end
+
     defp reason(:deadline), do: "the #{within_ms()} ms deadline"
     defp reason(:nothing_to_run), do: "a round with nothing left to run and nothing to wait on"
 
@@ -590,7 +597,10 @@ if Mix.env() == :test do
 
     defp registered(run_id),
       do:
-        for({pid, _value} <- Registry.lookup(Axonn.Engine.StageRunner.registry(), run_id), do: pid)
+        for(
+          {pid, _value} <- Registry.lookup(Axonn.Engine.StageRunner.registry(), run_id),
+          do: pid
+        )
 
     defp started_here do
       me = self()

@@ -76,7 +76,9 @@ if Mix.env() == :test do
           @tag subject: "Axonn.Engine.Workspace#missing/#{inspect(@adapter)}"
           test "no place is no workspace, and a missing one is refused" do
             assert {:ok, nil} = @adapter.workspace_path(%{environment_ref: :none})
-            assert {:error, :environment_missing} = @adapter.workspace_path(%{environment_ref: nil})
+
+            assert {:error, :environment_missing} =
+                     @adapter.workspace_path(%{environment_ref: nil})
           end
         end
       end

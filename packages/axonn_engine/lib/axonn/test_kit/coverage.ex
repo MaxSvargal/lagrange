@@ -30,7 +30,8 @@ if Mix.env() == :test do
     end
 
     defp own_names(entities),
-      do: for(%{name: name} = entity <- entities, !Map.get(entity, :shared?), uniq: true, do: name)
+      do:
+        for(%{name: name} = entity <- entities, !Map.get(entity, :shared?), uniq: true, do: name)
 
     defp reached(reports) do
       %{

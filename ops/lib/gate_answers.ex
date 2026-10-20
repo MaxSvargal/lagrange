@@ -17,14 +17,24 @@ defmodule Ops.GateAnswers do
     "packages/*/test/support/**/*.ex",
     "sdk/*/lib/**/*.ex"
   ]
-  @tests ["apps/*/test/**/*_test.exs", "packages/*/test/**/*_test.exs", "sdk/*/test/**/*_test.exs"]
+  @tests [
+    "apps/*/test/**/*_test.exs",
+    "packages/*/test/**/*_test.exs",
+    "sdk/*/test/**/*_test.exs"
+  ]
   @test_code [
     "apps/*/test/**/*.{ex,exs}",
     "packages/*/test/**/*.{ex,exs}",
     "sdk/*/test/**/*.{ex,exs}",
-    "apps/*/dev/test_kit/**/*.ex"
+    "apps/*/dev/test_kit/**/*.ex",
+    "packages/*/lib/axonn/test_kit/**/*.ex"
   ]
-  @kits ["/dev/test_kit/", "/test/support/kit/", "/test/support/test_kit/"]
+  @kits [
+    "/dev/test_kit/",
+    "/lib/axonn/test_kit/",
+    "/test/support/kit/",
+    "/test/support/test_kit/"
+  ]
   @gate_tests [
     "packages/axonn_engine/test/axonn/engine/gates_test.exs",
     "packages/axonn_engine/test/axonn/engine/scheduling/expiry_and_a_concurrent_decision_still_have_one_winner_test.exs"
@@ -172,7 +182,8 @@ defmodule Ops.GateAnswers do
   defp names(body) do
     {_, acc} =
       Macro.prewalk(body, [], fn
-        {form, _, [name | _]} = node, acc when form in [:pipeline_name, :route] and is_atom(name) ->
+        {form, _, [name | _]} = node, acc
+        when form in [:pipeline_name, :route] and is_atom(name) ->
           {node, [name | acc]}
 
         node, acc ->
