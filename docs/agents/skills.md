@@ -164,7 +164,13 @@ surface — and by this file's own rule, a paragraph restating a gate is redunda
 **Superseded here.** `mattpocock:code-review` — its spec axis is what
 `mix openspec.ash.verify --strict` already does mechanically at T3, and its
 standards axis is a subset of the built-in `code-review`. `caveman-review` — an output format, and
-caveman mode already governs output.
+caveman is one already.
+
+**Caveman is typed, never always on.** It trims the replies a person reads, a
+small share of a session's tokens beside the context re-read every turn. Turn it
+on for long runs and status updates; it never shapes a commit message, an
+OpenSpec artifact, a sub-agent brief or any file, which agents and people read
+later in full.
 
 ## Corpus control
 
@@ -173,7 +179,7 @@ ships (`pawl-loop-safety` and the `pawl:loop-*` skills). They overlap in subject
 they rot the way `AGENTS.md` files rot — drifting from reality while being
 followed confidently.
 
-Owner: **@______** · Last reviewed: **2026-09-11**
+Owner: **@MaxSvargal** · Last reviewed: **2026-09-11**
 
 | Skill | Owns | Trigger |
 |:---|:---|:---|
