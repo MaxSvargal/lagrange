@@ -1,0 +1,242 @@
+if !Code.ensure_loaded?(AxonnGen.TestHygiene),
+  do: Code.require_file("../../../../sdk/axonn_gen/lib/axonn_gen/test_hygiene.ex", __DIR__)
+
+defmodule Ops.Gates.SourceRules.TestHygiene do
+  @moduledoc """
+  `AxonnGen.TestHygiene`'s rows over every test tree (`testing/FR-053`): a hit
+  on a line the diff adds is refused with its replacement, and the hits
+  already in a tree count against its `test.ceiling` row, whose overflow is
+  reported (`testing/FR-059`). A root that is not its own git repository
+  counts every line as added.
+  """
+
+  import Ops.Gates.SourceRules, only: [files: 2, lines: 4, rule: 2]
+
+  alias AxonnGen.TestHygiene, as: Rows
+
+  @tests [
+    "apps/*/test/**/*.{ex,exs}",
+    "apps/*/dev/test_kit/**/*.ex",
+    "packages/*/test/**/*.{ex,exs}",
+    "sdk/*/test/**/*.{ex,exs}"
+  ]
+  @product_apps ["apps/axonn", "apps/axonn_web", "apps/axonn_admin"]
+  @practices "docs/agents/testing-practices.md"
+  @since "hold-every-test-tree-to-one-hygiene-rule-set"
+  @permitted %{
+    process_internals: %{
+      "apps/axonn_web/test/support/browser_merge.ex" =>
+        "the browser client's proxy merges the view's own state"
+    },
+    wall_clock: %{
+      "packages/axonn_engine/lib/axonn/engine/clock.ex" =>
+        "the engine clock is the one reader of the wall clock"
+    }
+  }
+
+  def rules do
+    memo = make_ref()
+
+    rows = for row <- Rows.rules(), do: rule(to_string(row.name), &refused(&1, row, memo))
+
+    rows ++
+      [rule("hygiene_permitted", &stale(&1, memo)), rule("hygiene_ceiling", &over(&1, memo))]
+  end
+
+  @doc """
+  Lowers each tree's `test.ceiling` rows to their counts under `root`; `seed:
+  true` also writes a missing row at its count.
+  """
+  def lower(root, opts \\ []) do
+    counts = counts(root, scan(root, make_ref()).hits)
+
+    for tree <- counts |> Map.keys() |> Enum.map(&elem(&1, 0)) |> Enum.uniq() |> Enum.sort(),
+        path = Path.join([root, tree, "test.ceiling"]),
+        text = if(File.regular?(path), do: File.read!(path), else: ""),
+        lowered = lower_text(text, tree, counts, opts[:seed]),
+        lowered != text do
+      File.write!(path, lowered)
+      Path.join(tree, "test.ceiling")
+    end
+  end
+
+  defp lower_text(text, tree, counts, seed?) do
+    held = ceilings(text)
+
+    lowered =
+      text
+      |> String.split("\n")
+      |> Enum.map(fn line ->
+        with [key, n | _] <- String.split(line),
+             {:ok, rule} <- rule_of(key),
+             false <- rule == :polls and tree in @product_apps,
+             count = Map.get(counts, {tree, rule}, 0),
+             true <- count < String.to_integer(n) do
+          String.replace(line, ~r/^(\S+\s+)\d+/, "\\g{1}#{count}")
+        else
+          _ -> line
+        end
+      end)
+      |> Enum.join("\n")
+
+    missing =
+      for row <- Rows.rules(),
+          count = Map.get(counts, {tree, row.name}, 0),
+          count > 0,
+          not Map.has_key?(held, row_key(row.name)),
+          do: "#{row_key(row.name)} #{count} # change: #{@since}\n"
+
+    cond do
+      !seed? or missing == [] -> lowered
+      text == "" -> "# #{tree}'s test-hygiene rows (testing/FR-053).\n" <> Enum.join(missing)
+      true -> String.trim_trailing(lowered, "\n") <> "\n" <> Enum.join(missing)
+    end
+  end
+
+  defp refused(root, row, memo) do
+    %{hits: hits, added: added} = scan(root, memo)
+
+    for {rel, rule, line} <- hits,
+        rule == row.name,
+        added?(added, rel, line),
+        do: %{
+          file: rel,
+          line: line,
+          message: "use #{row.instead} #{row.hint} (#{@practices}##{row.anchor})"
+        }
+  end
+
+  defp stale(root, memo) do
+    %{matched: matched} = scan(root, memo)
+
+    for {rule, entries} <- Enum.sort(@permitted),
+        {rel, reason} <- Enum.sort(entries),
+        not MapSet.member?(matched, {rel, rule}),
+        do: %{
+          file: rel,
+          line: nil,
+          message: "permitted for #{rule} (#{reason}), but no longer matches; drop it"
+        }
+  end
+
+  defp over(root, memo) do
+    counts = counts(root, scan(root, memo).hits)
+
+    for {{tree, rule}, count} <- Enum.sort(counts),
+        key = row_key(rule),
+        ceiling = Map.get(tree_ceilings(root, tree), key, 0),
+        count > ceiling,
+        do: %{
+          file: Path.join(tree, "test.ceiling"),
+          line: nil,
+          report: true,
+          message: "#{key} #{count} > #{ceiling}; a new hit raises it, `mix fix` lowers it"
+        }
+  end
+
+  defp counts(_root, hits) do
+    hits
+    |> Enum.map(fn {rel, rule, _line} -> {tree(rel), rule} end)
+    |> Enum.reject(fn {tree, rule} -> rule == :polls and tree in @product_apps end)
+    |> Enum.frequencies()
+  end
+
+  defp tree(rel), do: rel |> Path.split() |> Enum.take(2) |> Path.join()
+
+  defp row_key(:polls), do: "polls"
+  defp row_key(rule), do: "hygiene_#{rule}"
+
+  defp rule_of("polls"), do: {:ok, :polls}
+
+  defp rule_of("hygiene_" <> name) do
+    case Enum.find(Rows.rules(), &(to_string(&1.name) == name)) do
+      nil -> :error
+      row -> {:ok, row.name}
+    end
+  end
+
+  defp rule_of(_key), do: :error
+
+  defp tree_ceilings(root, tree) do
+    path = Path.join([root, tree, "test.ceiling"])
+    if File.regular?(path), do: ceilings(File.read!(path)), else: %{}
+  end
+
+  defp ceilings(text) do
+    for line <- String.split(text, "\n"),
+        [key, n | _] <- [String.split(line)],
+        not String.starts_with?(key, "#"),
+        Integer.parse(n) != :error,
+        into: %{},
+        do: {key, String.to_integer(n)}
+  end
+
+  defp scan(root, memo) do
+    key = {__MODULE__, memo, root}
+
+    case Process.get(key) do
+      nil ->
+        scan = scan(root)
+        Process.put(key, scan)
+        scan
+
+      scan ->
+        scan
+    end
+  end
+
+  defp scan(root) do
+    md5 = Rows.module_info(:md5)
+
+    tests =
+      for rel <- files(root, @tests),
+          {rule, line} <- lines(root, rel, {:hygiene, md5}, &test_hits/1),
+          do: {rel, rule, line}
+
+    clocks =
+      for %{trees: {:clock, globs}} = row <- Rows.rules(),
+          rel <- files(root, globs),
+          line <- lines(root, rel, {:hygiene, row.name, md5}, &clock_lines(&1, row.name)),
+          do: {rel, row.name, line}
+
+    all = tests ++ clocks
+
+    %{
+      hits:
+        Enum.reject(all, fn {rel, rule, _} ->
+          Map.has_key?(Map.get(@permitted, rule, %{}), rel)
+        end),
+      matched: MapSet.new(all, fn {rel, rule, _} -> {rel, rule} end),
+      added: added(root)
+    }
+  end
+
+  defp test_hits(source), do: for(f <- Rows.findings(source), do: {f.rule, f.line})
+
+  defp clock_lines(source, name), do: for(f <- Rows.findings(source, [name]), do: f.line)
+
+  defp added?(:all, _rel, _line), do: true
+
+  defp added?(added, rel, line) do
+    case Map.get(added, rel) do
+      nil -> false
+      :all -> true
+      lines -> MapSet.member?(lines, line)
+    end
+  end
+
+  defp added(root) do
+    with {"\n", 0} <- git(root, ["rev-parse", "--show-prefix"]),
+         {diff, 0} <- git(root, ["diff", "--unified=0", "--no-color", "--no-ext-diff", "HEAD"]),
+         {untracked, 0} <- git(root, ["ls-files", "--others", "--exclude-standard"]) do
+      untracked
+      |> String.split("\n", trim: true)
+      |> Map.new(&{&1, :all})
+      |> Map.merge(Rows.added_lines(diff))
+    else
+      _ -> :all
+    end
+  end
+
+  defp git(root, args), do: System.cmd("git", args, cd: root, stderr_to_stdout: true)
+end

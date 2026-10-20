@@ -1,0 +1,369 @@
+defmodule AxonnGen.TestHygiene do
+  @moduledoc """
+  The patterns a test uses in place of a test-kit helper, one row per rule,
+  each naming the kit entry to use instead and a `hint` (`testing/FR-053`,
+  `testing/FR-054`, `testing/FR-055`). The
+  platform's `source_rules` gate, its answer to the Coder's test run and
+  `mix axonn_gen.check_tests` read these rows. Plain Elixir, no dependency.
+
+  A row's `match` is `{:call, mfas}` or `{:call, mfas, unless_arg: text}` (an
+  AST call, so prose does not count), `{:regex, sources}` or
+  `{:regex, sources, except: source}`, or `{:host, []}` (a URL whose host is
+  public, outside a module, `describe` or test tagged `:integration_reference`).
+  `trees` is `:tests` or `{:clock, globs}`.
+  """
+
+  @poll ~S/\bEventually\.\w+[!?]?\(|(?<![.\w:])(?:holds\?|value!|eventually|wait_until)\(/
+  @poll_definition ~S/\bdefp?\s+(?:holds\?|value!|eventually|wait_until)\(/
+  @deadline ~S/System\.monotonic_time\([^)]*\)\s*[-+<>]|[-<>]\s*System\.monotonic_time\(/
+  @clock_trees [
+    "packages/axonn_engine/lib/**/*.ex",
+    "apps/axonn/lib/axonn/engine/**/*.ex",
+    "apps/axonn/lib/axonn/build/**/*.ex"
+  ]
+
+  @rules [
+    %{
+      name: :sleep,
+      match: {:regex, [~S/(?:\bProcess\.sleep|:timer\.sleep)\b/]},
+      trees: :tests,
+      instead: "AxonnTestKit.Events.assert_event/2",
+      hint: "on the event the wait is for, or assert_receive",
+      anchor: "wait-on-events",
+      since: "make-the-framework-tests-open-source-ready"
+    },
+    %{
+      name: :polls,
+      match: {:regex, [@poll, @deadline], except: @poll_definition},
+      trees: :tests,
+      instead: "AxonnTestKit.Events.assert_event/2",
+      hint: "or refute_event/2, on the event the code emits",
+      anchor: "wait-on-events",
+      since: "wait-on-events-and-loopback-hosts"
+    },
+    %{
+      name: :put_env,
+      match: {:call, [{Application, :put_env}, {Application, :delete_env}]},
+      trees: :tests,
+      instead: "AxonnTestKit.Config.with_config/2",
+      hint: "or a `config:` tag",
+      anchor: "explicit-collaborators",
+      since: "derive-races-and-declare-test-state"
+    },
+    %{
+      name: :os_env,
+      match: {:call, [{System, :put_env}, {System, :delete_env}]},
+      trees: :tests,
+      instead: "AxonnTestKit.Env.with_env/1",
+      hint: "or an `env:` tag, passed to a child process as `env:`",
+      anchor: "explicit-environment",
+      since: "inject-credentials-not-os-env"
+    },
+    %{
+      name: :process_internals,
+      match: {:call, [{:sys, :get_state}, {:sys, :replace_state}, {:erlang, :trace}, {:dbg, :_}]},
+      trees: :tests,
+      instead: "AxonnTestKit.Events.assert_event/2",
+      hint: "on a telemetry event, or assert a public message or a render/1",
+      anchor: "process-internals",
+      since: "hold-every-test-tree-to-one-hygiene-rule-set"
+    },
+    %{
+      name: :wall_clock,
+      match:
+        {:call,
+         [
+           {DateTime, :utc_now},
+           {NaiveDateTime, :utc_now},
+           {System, :os_time},
+           {System, :system_time},
+           {:os, :system_time}
+         ]},
+      trees: {:clock, @clock_trees},
+      instead: "AxonnTestKit.Clock.freeze/1",
+      hint: "in the test, and read Axonn.Engine.Clock.now/0 (Axonn.Engine.now/0 outside the engine)",
+      anchor: "a-clock-you-move",
+      since: "settle-engine-runs-on-a-fake-clock"
+    },
+    %{
+      name: :internet_host,
+      match: {:host, []},
+      trees: :tests,
+      instead: "AxonnTestKit.Ports.stub_port/2",
+      hint: "or a loopback listener on 127.0.0.1, or a stub transport (Req.Test)",
+      anchor: "hermetic",
+      since: "hold-every-test-tree-to-one-hygiene-rule-set"
+    },
+    %{
+      name: :support_require,
+      match: {:call, [{Code, :require_file}], unless_arg: "fixture"},
+      trees: :tests,
+      instead: "use AxonnTestKit.DataCase",
+      hint: "or a support module compiled through elixirc_paths(:test)",
+      anchor: "compiled-support",
+      since: "hold-every-test-tree-to-one-hygiene-rule-set"
+    }
+  ]
+
+  @example_domains ~w(example.com example.org example.net)
+  @reserved_tlds ~w(test example invalid localhost)
+  @namespace_hosts ~w(www.w3.org)
+  @documentation_nets ["192.0.2.", "198.51.100.", "203.0.113.", "127.", "0.0.0.0"]
+  @docs [:moduledoc, :doc, :typedoc, :shortdoc]
+  @url ~r{\b(?:https?|wss?)://(?:[^@/\s"'#]+@)?(\[[0-9A-Fa-f:.]+\]|[A-Za-z0-9.\-]+)}
+
+  @type row :: %{
+          name: atom(),
+          match: tuple(),
+          trees: :tests | {:clock, [String.t()]},
+          instead: String.t(),
+          hint: String.t(),
+          anchor: String.t(),
+          since: String.t()
+        }
+  @type finding :: %{
+          line: pos_integer(),
+          rule: atom(),
+          instead: String.t(),
+          hint: String.t(),
+          anchor: String.t()
+        }
+
+  @doc "Every row, in the order the practices doc lists them."
+  @spec rules() :: [row()]
+  def rules, do: @rules
+
+  @doc "The names of the rows that read test trees."
+  @spec test_rows() :: [atom()]
+  def test_rows, do: for(%{trees: :tests, name: name} <- @rules, do: name)
+
+  @doc "The hits of the rows named in `names` in `source`, one per rule and line, by line."
+  @spec findings(String.t(), [atom()]) :: [finding()]
+  def findings(source, names \\ test_rows()) do
+    rows = Enum.filter(@rules, &(&1.name in names))
+    ast = if Enum.any?(rows, &match?({:call, _, _}, normal(&1.match))), do: quoted(source)
+
+    rows
+    |> Enum.flat_map(fn row ->
+      for line <- row.match |> normal() |> lines(source, ast) |> Enum.uniq(),
+          do: %{line: line, rule: row.name, instead: row.instead, hint: row.hint, anchor: row.anchor}
+    end)
+    |> Enum.sort_by(&{&1.line, &1.rule})
+  end
+
+  @doc """
+  The findings on the added lines of `added`, `%{path => MapSet | :all}` with
+  paths relative to `dir`, each also naming its `file`.
+  """
+  @spec findings_in(Path.t(), %{String.t() => MapSet.t() | :all}, [atom()]) :: [map()]
+  def findings_in(dir, added, names \\ test_rows()) do
+    for {file, lines} <- Enum.sort(added),
+        Path.extname(file) in [".ex", ".exs"],
+        {:ok, source} <- [File.read(Path.join(dir, file))],
+        finding <- findings(source, names),
+        lines == :all or MapSet.member?(lines, finding.line),
+        do: Map.put(finding, :file, file)
+  end
+
+  @doc "The lines each file gains in a `git diff --unified=0`, as `%{path => MapSet}`."
+  @spec added_lines(String.t()) :: %{String.t() => MapSet.t()}
+  def added_lines(diff) do
+    diff
+    |> String.split("\n")
+    |> Enum.reduce({%{}, nil}, fn line, {acc, file} ->
+      case {line, Regex.run(~r/^@@ -\S+ \+(\d+)(?:,(\d+))? @@/, line)} do
+        {"+++ b/" <> path, _} ->
+          {Map.put_new(acc, path, MapSet.new()), path}
+
+        {_, [_, start | count]} when file != nil ->
+          start = String.to_integer(start)
+          count = String.to_integer(List.first(count, "1"))
+          lines = MapSet.new(start..(start + count - 1)//1)
+          {Map.update!(acc, file, &MapSet.union(&1, lines)), file}
+
+        _ ->
+          {acc, file}
+      end
+    end)
+    |> elem(0)
+  end
+
+  @doc "Whether `host` is loopback, reserved for documentation or tests, or has no dot."
+  @spec reserved_host?(String.t()) :: boolean()
+  def reserved_host?("[" <> _ = host),
+    do: host == "[::1]" or String.starts_with?(host, "[2001:db8")
+
+  def reserved_host?(host) do
+    host = String.downcase(String.trim_trailing(host, "."))
+    tld = host |> String.split(".") |> List.last()
+
+    tld in @reserved_tlds or host in @example_domains or host in @namespace_hosts or
+      Enum.any?(@example_domains, &String.ends_with?(host, "." <> &1)) or
+      Enum.any?(@documentation_nets, &String.starts_with?(host, &1)) or
+      not String.contains?(host, ".")
+  end
+
+  defp normal({:call, mfas}), do: {:call, mfas, []}
+  defp normal({:regex, sources}), do: {:regex, sources, []}
+  defp normal(match), do: match
+
+  defp quoted(source) do
+    case Code.string_to_quoted(source, columns: false) do
+      {:ok, ast} -> ast
+      {:error, _} -> nil
+    end
+  end
+
+  defp lines({:call, _mfas, _opts}, _source, nil), do: []
+
+  defp lines({:call, mfas, opts}, _source, ast) do
+    {_ast, found} =
+      Macro.prewalk(ast, [], fn
+        {{:., _, [module, fun]}, meta, args} = node, acc when is_atom(fun) and is_list(args) ->
+          if call?(mfas, module(module), fun) and not excepted?(opts, args),
+            do: {node, [meta[:line] || 1 | acc]},
+            else: {node, acc}
+
+        node, acc ->
+          {node, acc}
+      end)
+
+    Enum.reverse(found)
+  end
+
+  defp lines({:regex, sources, opts}, source, _ast) do
+    except =
+      case opts[:except] do
+        nil -> MapSet.new()
+        except -> MapSet.new(regex_lines(source, except))
+      end
+
+    sources
+    |> Enum.flat_map(&regex_lines(source, &1))
+    |> Enum.reject(&MapSet.member?(except, &1))
+    |> Enum.sort()
+  end
+
+  defp lines({:host, _opts}, source, _ast) do
+    if String.contains?(source, "://"), do: host_lines(source), else: []
+  end
+
+  defp regex_lines(source, regex) do
+    for [{at, _}] <- Regex.scan(Regex.compile!(regex), source, return: :index, capture: :first),
+        do: line_at(source, at)
+  end
+
+  defp line_at(source, at), do: length(String.split(binary_part(source, 0, at), "\n"))
+
+  defp module({:__aliases__, _, parts}) do
+    if Enum.all?(parts, &is_atom/1), do: Module.concat(parts)
+  end
+
+  defp module(module) when is_atom(module), do: module
+  defp module(_other), do: nil
+
+  defp call?(_mfas, nil, _fun), do: false
+  defp call?(mfas, module, fun), do: Enum.any?(mfas, &(&1 == {module, fun} or &1 == {module, :_}))
+
+  defp excepted?(opts, [first | _]) do
+    case opts[:unless_arg] do
+      nil -> false
+      text -> String.contains?(Macro.to_string(first), text)
+    end
+  end
+
+  defp excepted?(_opts, []), do: false
+
+  defp host_lines(source) do
+    with {:ok, tags} <- Code.string_to_quoted(source, columns: false, token_metadata: true),
+         {:ok, ast} <-
+           Code.string_to_quoted(source,
+             columns: false,
+             literal_encoder: &{:ok, {:__block__, &2, [&1]}}
+           ) do
+      exempt = exempt(tags)
+
+      {_ast, found} =
+        Macro.prewalk(ast, [], fn
+          {:@, _, [{doc, _, _}]}, acc when doc in @docs ->
+            {:ok, acc}
+
+          {:__block__, meta, [text]} = node, acc when is_binary(text) ->
+            {node, urls(text, meta) ++ acc}
+
+          {:<<>>, meta, parts} = node, acc ->
+            {node, Enum.flat_map(parts, &urls(&1, meta)) ++ acc}
+
+          node, acc ->
+            {node, acc}
+        end)
+
+      found |> Enum.reject(fn line -> Enum.any?(exempt, &in_range?(line, &1)) end) |> Enum.sort()
+    else
+      _ -> []
+    end
+  end
+
+  defp urls(text, meta) when is_binary(text) do
+    offset = if meta[:delimiter] in [~s("""), "'''"], do: 1, else: 0
+
+    for [{at, _}, {from, size}] <- Regex.scan(@url, text, return: :index),
+        not reserved_host?(binary_part(text, from, size)),
+        do: (meta[:line] || 1) + offset + line_at(text, at) - 1
+  end
+
+  defp urls(_part, _meta), do: []
+
+  defp in_range?(_line, :all), do: true
+  defp in_range?(line, {from, to}), do: line >= from and line <= to
+
+  defp exempt(ast) do
+    {_ast, found} =
+      Macro.prewalk(ast, [], fn
+        {:@, _, [{:moduletag, _, [value]}]} = node, acc ->
+          {node, if(reference?(value), do: [:all | acc], else: acc)}
+
+        {:describe, meta, [_name, [{:do, body}]]} = node, acc ->
+          {node, if(describetag?(body), do: [range(meta) | acc], else: acc)}
+
+        {:__block__, _, exprs} = node, acc ->
+          {node, tagged_tests(exprs) ++ acc}
+
+        node, acc ->
+          {node, acc}
+      end)
+
+    found
+  end
+
+  defp describetag?({:__block__, _, exprs}), do: Enum.any?(exprs, &describetag?/1)
+  defp describetag?({:@, _, [{:describetag, _, [value]}]}), do: reference?(value)
+  defp describetag?(_expr), do: false
+
+  defp tagged_tests(exprs) do
+    exprs
+    |> Enum.reduce({false, []}, fn
+      {:@, _, [{:tag, _, [value]}]}, {tagged, acc} ->
+        {tagged or reference?(value), acc}
+
+      {:test, meta, _args}, {true, acc} ->
+        {false, [range(meta) | acc]}
+
+      {:test, _meta, _args}, {false, acc} ->
+        {false, acc}
+
+      _expr, state ->
+        state
+    end)
+    |> elem(1)
+  end
+
+  defp range(meta), do: {meta[:line] || 1, get_in(meta, [:end, :line]) || meta[:line] || 1}
+
+  defp reference?(:integration_reference), do: true
+
+  defp reference?(values) when is_list(values),
+    do: Enum.any?(values, &(&1 in [:integration_reference, {:integration_reference, true}]))
+
+  defp reference?(_value), do: false
+end

@@ -1,5 +1,8 @@
 if !Code.ensure_loaded?(Ops.SourceCache), do: Code.require_file("source_cache.ex", __DIR__)
 
+if !Code.ensure_loaded?(AxonnGen.TestHygiene),
+  do: Code.require_file("../../sdk/axonn_gen/lib/axonn_gen/test_hygiene.ex", __DIR__)
+
 for {module, file} <- [
       {Ops.ContextExports, "context_exports.ex"},
       {Ops.FrameworkVocabulary, "framework_vocabulary.ex"}
@@ -31,10 +34,6 @@ defmodule Ops.PackageTests do
   @sleep ~r/(?:\bProcess\.sleep|:timer\.sleep)\b/
   @sync_use ~r/^\s*use\s+[\w.]+.*\basync:\s*false/
   @sync_reason ~r/^\s*#\s*Sync:\s*\S/
-  @example_domains ~w(example.com example.org example.net)
-  @reserved_tlds ~w(test example invalid localhost)
-  @namespace_hosts ~w(www.w3.org)
-  @documentation_nets ["192.0.2.", "198.51.100.", "203.0.113.", "127.", "0.0.0.0"]
   @credentials [
     ~r/sk-ant-[A-Za-z0-9_\-]{8,}/,
     ~r/sk-[A-Za-z0-9]{32,}/,
@@ -615,15 +614,7 @@ defmodule Ops.PackageTests do
     |> Enum.find_value(fn [_, host] -> if reserved?(host), do: nil, else: host end)
   end
 
-  defp reserved?(host) do
-    host = String.downcase(String.trim_trailing(host, "."))
-    tld = host |> String.split(".") |> List.last()
-
-    tld in @reserved_tlds or host in @example_domains or host in @namespace_hosts or
-      Enum.any?(@example_domains, &String.ends_with?(host, "." <> &1)) or
-      Enum.any?(@documentation_nets, &String.starts_with?(host, &1)) or
-      not String.contains?(host, ".")
-  end
+  defp reserved?(host), do: AxonnGen.TestHygiene.reserved_host?(host)
 
   @declaration [
     ~r/^\s*defmodule\s+([\w.]+)/m,
