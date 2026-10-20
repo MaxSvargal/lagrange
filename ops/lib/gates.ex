@@ -268,10 +268,10 @@ defmodule Ops.Gates do
       ),
       step(
         "test_put_env",
-        "a test declares its config as a tag, never `Application.put_env` (`testing/FR-039`)",
+        "a test declares its config and OS env, never `Application.put_env` or `System.put_env` (`testing/FR-039`, `testing/FR-049`)",
         scope: "test_put_env",
         run: fn argv -> test_put_env(argv) end,
-        fix: {:edit, "each file:line above: a `config:` tag, or with_config/2"}
+        fix: {:edit, "each file:line above: a `config:` tag or with_config/2; an `env:` tag or with_env/1"}
       ),
       step(
         "lint.examples",
