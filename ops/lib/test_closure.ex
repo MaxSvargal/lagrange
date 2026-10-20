@@ -2,9 +2,10 @@ defmodule Ops.TestClosure do
   @moduledoc """
   Each test file's closure: the repository files whose change can change its
   outcome (`testing/FR-001`), the tests a diff selects (`testing/FR-002`) and
-  the content key a pass is recorded under (`testing/FR-003`). A test that
-  declares `@moduletag closure: :tree` scans the source tree, so its closure
-  holds every source file.
+  the content key a pass is recorded under (`testing/FR-003`). A string
+  literal naming a repository file, or a glob without `**`, is an edge to the
+  files it names. A test that declares `@moduletag closure: :tree` scans the
+  source tree, so its closure holds every source file.
 
   Not compiled into any application: `mix test.affected`, `mix test.lanes`
   and the contract graders load it with `Code.require_file/2`.
@@ -20,6 +21,7 @@ defmodule Ops.TestClosure do
   @machine_global ~r/@(?:module|describe)?tag\s*\(?\s*(?::machine_global\b|machine_global:\s*true)/
   @shares_the_machine ~r/@(?:module|describe)?tag\s*\(?\s*(?::tmp_dir\b|tmp_dir:|:integration_docker\b)/
   @tree ~r/@moduletag\s*\(?\s*closure:\s*:tree\b/
+  @scan 2
 
   defmodule Graph do
     @moduledoc "The reference graph of one tree, built once per invocation."
@@ -83,6 +85,7 @@ defmodule Ops.TestClosure do
     defs = group(for {path, scan} <- scans, module <- scan.defs, do: {module, path})
     impls = group(for {path, scan} <- scans, target <- scan.impl_for, do: {target, path})
     wiring = wiring(root, opts)
+    listed = MapSet.new(files)
 
     edges =
       Map.new(scans, fn {path, scan} ->
@@ -94,7 +97,8 @@ defmodule Ops.TestClosure do
               Map.get(impls, module, [])
           end)
 
-        {path, (referenced ++ wired ++ scan.files) |> Enum.uniq() |> List.delete(path)}
+        files = Enum.filter(scan.files, &MapSet.member?(listed, &1))
+        {path, (referenced ++ wired ++ files) |> Enum.uniq() |> List.delete(path)}
       end)
 
     edges =
@@ -359,7 +363,7 @@ defmodule Ops.TestClosure do
     {hits, misses} =
       paths
       |> Enum.map(&{&1, Map.fetch!(hashes, &1)})
-      |> Enum.split_with(fn {_path, hash} -> is_map_key(cached, hash) end)
+      |> Enum.split_with(fn {_path, hash} -> is_map_key(cached, {@scan, hash}) end)
 
     parsed =
       misses
@@ -370,9 +374,10 @@ defmodule Ops.TestClosure do
       |> Enum.map(fn {:ok, scan} -> scan end)
 
     scans =
-      Enum.map(hits, fn {path, hash} -> {path, hash, Map.fetch!(cached, hash)} end) ++ parsed
+      Enum.map(hits, fn {path, hash} -> {path, hash, Map.fetch!(cached, {@scan, hash})} end) ++
+        parsed
 
-    write_cache(cache, Map.new(scans, fn {_path, hash, raw} -> {hash, raw} end), cached)
+    write_cache(cache, Map.new(scans, fn {_path, hash, raw} -> {{@scan, hash}, raw} end), cached)
     Map.new(scans, fn {path, _hash, raw} -> {path, resolve_files(root, path, raw)} end)
   end
 
@@ -408,14 +413,15 @@ defmodule Ops.TestClosure do
   end
 
   defp resolve_files(root, path, raw) do
+    root = Path.expand(root)
     full = Path.join(root, path)
     dir = Path.dirname(full)
 
     files =
       Enum.flat_map(raw.strings, fn literal ->
         [Path.expand(literal, dir), Path.expand(literal, root)]
-        |> Enum.filter(&File.regular?/1)
-        |> Enum.take(1)
+        |> Enum.map(&regular_files/1)
+        |> Enum.find([], &(&1 != []))
       end) ++
         Enum.flat_map(raw.embeds, &Path.wildcard(Path.join(dir, &1 <> ".heex"))) ++
         Enum.filter([Path.rootname(full) <> ".html.heex"], &File.regular?/1)
@@ -427,6 +433,12 @@ defmodule Ops.TestClosure do
       |> Enum.uniq()
 
     %{defs: raw.defs, refs: raw.refs, impl_for: raw.impl_for, files: files}
+  end
+
+  defp regular_files(full) do
+    if String.contains?(full, "*"),
+      do: full |> Path.wildcard() |> Enum.filter(&File.regular?/1),
+      else: Enum.filter([full], &File.regular?/1)
   end
 
   defp empty, do: %{defs: [], refs: [], impl_for: [], strings: [], embeds: []}
@@ -567,15 +579,17 @@ defmodule Ops.TestClosure do
   end
 
   defp walk(binary, env, acc) when is_binary(binary) do
-    if byte_size(binary) < 200 and String.ends_with?(binary, [".ex", ".exs"]) and
-         not String.contains?(binary, ["\n", " ", "*"]) do
-      {env, add(acc, :strings, binary)}
-    else
-      {env, acc}
-    end
+    if path_literal?(binary), do: {env, add(acc, :strings, binary)}, else: {env, acc}
   end
 
   defp walk(_other, env, acc), do: {env, acc}
+
+  defp path_literal?(binary) do
+    byte_size(binary) < 200 and Path.extname(binary) != "" and
+      not String.contains?(binary, ["\n", " ", "://", "**"]) and
+      (String.contains?(binary, "/") or
+         (String.ends_with?(binary, [".ex", ".exs"]) and not String.contains?(binary, "*")))
+  end
 
   defp walk_children(args, env, acc) when is_list(args) do
     acc = Enum.reduce(args, acc, fn arg, acc -> arg |> walk(env, acc) |> elem(1) end)
@@ -666,6 +680,17 @@ defmodule Ops.TestClosure do
     end
 
     def passed?(store, key), do: File.regular?(Path.join(store, key))
+
+    @doc """
+    Records `key` as a file every test of which the run excluded or skipped,
+    beside `store`: not a pass, so never a closure miss.
+    """
+    def record_skip(store, key), do: record(skipped_dir(store), key)
+
+    def skipped?(store, key), do: passed?(skipped_dir(store), key)
+
+    @doc "The whole-file skips beside `store`."
+    def skipped_dir(store), do: Path.join(Path.dirname(store), "axonn-test-skipped")
 
     @doc """
     Records `test`'s last wall time under `tier` (`:machine_global` or

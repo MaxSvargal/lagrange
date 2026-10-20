@@ -8,7 +8,7 @@ defmodule Ops.TestClosure.Affected do
 
   With `--since REF`: every test file whose closure holds a file changed
   between `REF` and the working tree. Without: every test file whose key has
-  no recorded pass, and the `machine_global` files whose closure changed since
+  no recorded pass or whole-file skip, and the `machine_global` files whose closure changed since
   the upstream base, since those are never recorded.
   """
 
@@ -30,6 +30,10 @@ defmodule Ops.TestClosure.Affected do
       steady = Path.join(Path.dirname(store), "axonn-test-steady")
       Mix.shell().info("Pruned #{Store.prune(store, @prune_days)} recorded passes")
       Mix.shell().info("Pruned #{Store.prune(steady, @prune_days)} recorded steady files")
+
+      Mix.shell().info(
+        "Pruned #{Store.prune(Store.skipped_dir(store), @prune_days)} recorded skips"
+      )
     end
 
     if args == ["--prune"], do: :none, else: select(root, store, opts)
@@ -79,8 +83,16 @@ defmodule Ops.TestClosure.Affected do
         {machine_global, plain} =
           Enum.split_with(graph.tests, &TestClosure.machine_global?(graph, &1))
 
+        skipped =
+          for {test, key} <- TestClosure.keys_in(graph, plain),
+              Store.skipped?(store, key),
+              into: MapSet.new(),
+              do: test
+
         unpassed =
-          graph |> TestClosure.unpassed_in(store, plain) |> Enum.map(&{&1, "no recorded pass"})
+          graph
+          |> TestClosure.unpassed_in(store, Enum.reject(plain, &MapSet.member?(skipped, &1)))
+          |> Enum.map(&{&1, "no recorded pass"})
 
         changed =
           case base(graph.root) do
