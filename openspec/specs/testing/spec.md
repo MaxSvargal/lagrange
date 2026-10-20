@@ -438,3 +438,201 @@ re-record SHALL need no credential and no network, as the replay does.
 - **GIVEN** a golden set whose replayed verdict for one item changed
 - **WHEN** `mix fix` runs
 - **THEN** the set is unchanged, and the output names the set, the item, the field and both values
+
+### Requirement: `testing/FR-044` — a rule over a capture's result is tested over a recorded fixture that names the inputs that made it
+
+A test whose subject is a rule over a capture's result (which scripts are
+kept or dropped, which roles are assigned, which lifecycle transition
+follows) SHALL read a committed capture fixture and SHALL start no browser
+and reach no network. Each fixture SHALL record a digest of the inputs that
+produced it. When the digest of the current inputs differs, a test SHALL
+fail naming the fixture and the task that records it again. Recording SHALL
+capture from a loopback site with scripted agent replies: it SHALL make no
+model call and reach no host outside the machine, and no gate SHALL run it.
+Each capture family SHALL keep one end-to-end capture test on a tier that
+runs a real browser.
+
+#### Scenario: rules run without a browser {#testing/FR-044/S1}
+- **GIVEN** the committed fixture and a process that refuses to start a browser or open a socket
+- **WHEN** the script retention, drop and role tests run
+- **THEN** they pass
+
+#### Scenario: a stale fixture names its task {#testing/FR-044/S2}
+- **GIVEN** a one-byte change to the capture script
+- **WHEN** the fixture check runs
+- **THEN** it fails naming the fixture and the record task
+
+#### Scenario: recording needs no model and no internet {#testing/FR-044/S3}
+- **GIVEN** a model client that raises on any call and an egress guard that refuses every non-loopback host
+- **WHEN** the record task runs
+- **THEN** it writes the fixture, whose digest matches the current inputs, and the fixture check passes
+
+### Requirement: `testing/FR-040` — an engine test settles a run on a fake clock it advances, never on wall time, unless it asks for the real clock
+
+The engine test kit SHALL drive a run on a fake clock unless the test opts
+out. When only snoozed or scheduled jobs are left, the kit SHALL advance the
+fake clock to the earliest job's scheduled time and drain again, until the
+run ends, opens a gate or reaches the test's `until` bound. No settle step
+SHALL sleep, poll on a timer or read the wall clock. A test that binds or
+advances the fake clock itself SHALL keep control of every advance: its
+drive stops at the timer. A test that declares the real clock SHALL settle
+on wall time within its bound, as before this requirement.
+
+#### Scenario: a snoozing stage settles without waiting {#testing/FR-040/S1}
+- **GIVEN** a pipeline whose second stage snoozes for 60 seconds before it runs
+- **WHEN** a test that set no clock option drives the run
+- **THEN** the run ends, the second stage ran once, the fake clock reads 60 seconds past the start, and the drive took under one second of wall time
+
+#### Scenario: the outcome does not follow the machine's load {#testing/FR-040/S2}
+- **GIVEN** the pipeline of S1 and a scheduler that delays every process by up to 200 ms at random
+- **WHEN** the drive runs 20 times
+- **THEN** each run ends in the same state with the same stage order
+
+#### Scenario: a test that owns the clock stops at the timer {#testing/FR-040/S3}
+- **GIVEN** a test that binds the fake clock itself
+- **WHEN** it drives the run of S1
+- **THEN** the drive stops with `stop: :timer` and the second stage has not run, until the test advances the clock 60 seconds and drives again
+
+#### Scenario: the real clock is a declared choice {#testing/FR-040/S4}
+- **GIVEN** a test module that declares `real_clock: true` and a stage that snoozes for 50 ms
+- **WHEN** it drives the run
+- **THEN** no fake clock is bound, the run ends, and the drive took at least 50 ms of wall time
+
+### Requirement: `testing/FR-041` — the engine's run path reads the time only through the engine clock
+
+The engine package and the stage modules a run executes SHALL read the
+current time only through the engine clock, so a bound fake clock reaches
+every time the run path reads. A `precommit` step SHALL fail on a direct
+wall-clock call in those trees, naming the file, the line and the engine
+clock's function to use. The engine clock's own module is the one place
+that reads the wall clock.
+
+#### Scenario: a direct call is refused {#testing/FR-041/S1}
+- **GIVEN** a stage module under the engine's run path with a new `DateTime.utc_now()` call
+- **WHEN** `precommit` runs
+- **THEN** it fails naming the file, the line and `Engine.Clock.now/0`
+
+#### Scenario: the run path is clean {#testing/FR-041/S2}
+- **WHEN** the engine package and the stage modules a run executes are searched for direct wall-clock calls
+- **THEN** only the engine clock's module holds one
+
+### Requirement: `testing/FR-034` — an answer to a gate action no gate declares fails at precommit
+
+A `precommit` step SHALL read each literal action a test passes to the
+engine kit's `answer/2,3` or to `Gates.decide/4`, and SHALL resolve it
+against the gates of the pipeline the same test binds or runs, or, when the
+test names no pipeline, against every declared gate. An action that does not
+resolve SHALL fail the step, naming the file, the line, the action and the
+gate's declared actions. An answer marked `refuses: true` SHALL be skipped.
+The kit's `answer/2,3` SHALL check the parked gate's declared actions before
+it decides, and SHALL fail with the same message.
+
+#### Scenario: an undeclared action is named at precommit {#testing/FR-034/S1}
+- **GIVEN** a test that runs a pipeline whose one gate declares `:approve` and `:revise`, and answers `:build`
+- **WHEN** the step runs
+- **THEN** it fails naming the file, the line, `:build`, and `:approve` and `:revise`
+
+#### Scenario: an answer meant to be refused passes {#testing/FR-034/S2}
+- **GIVEN** a test that answers `:bogus` with `refuses: true`
+- **WHEN** the step runs
+- **THEN** it passes
+
+#### Scenario: a computed action is checked at run time {#testing/FR-034/S3}
+- **GIVEN** a test that answers a parked gate with an action held in a variable that the gate does not declare
+- **WHEN** the test runs
+- **THEN** it fails before the engine decides, naming the action and the gate's declared actions
+
+#### Scenario: no raw decide outside the engine's gate tests {#testing/FR-034/S4}
+- **WHEN** the step lists `Gates.decide` calls in test files
+- **THEN** each is in the engine's own gate tests or in a test kit
+
+### Requirement: `testing/FR-035` — an environment generator gets a stack whatever ran before it
+
+When a test asks the hosting generator for an environment without naming a
+stack, and the test has registered no stack, the generator SHALL register
+the plain fake mechanism for that test alone and use its stack. A stack a
+test registers SHALL reach only the processes that test owns. When the test
+has registered more than one stack and names none, the generator SHALL fail
+naming the stacks and the option that picks one.
+
+#### Scenario: first in a fresh run {#testing/FR-035/S1}
+- **GIVEN** a run whose first test asks the generator for an environment and registers nothing
+- **WHEN** the test runs
+- **THEN** it gets an environment, and the registry outside the test still answers `:no_registered_stack`
+
+#### Scenario: registration does not leak {#testing/FR-035/S2}
+- **GIVEN** a test that registers a healing mechanism, and a second test running beside it that registers none
+- **WHEN** both ask for their registered stacks
+- **THEN** the first sees its mechanism and the second sees none
+
+#### Scenario: an ambiguous registry is named {#testing/FR-035/S3}
+- **GIVEN** a test that registered two stacks and names none
+- **WHEN** it asks the generator for an environment
+- **THEN** it fails naming both stacks and the `target_stack:` option
+
+### Requirement: `testing/FR-029` — a process started for a test runs as that test and ends with it
+
+Every process started on a test's behalf SHALL read that test's sandbox
+connection, configuration overrides, port bindings and share claims, with
+no lookup written in the test or in the process's module. On a test's
+behalf means:
+- a `Task` or a `GenServer` started by the test or by a process already
+  running as the test;
+- an Oban job the test or such a process enqueued, when it is performed;
+- a LiveView mounted from a conn the test built.
+
+When the test ends, each such process still alive SHALL be drained or
+stopped before the test's connection is checked in, and each one stopped
+SHALL be logged once, naming its module and the test. No process SHALL
+raise an ownership error for a test that has ended. A build for `:prod`
+SHALL contain no owner lookup.
+
+#### Scenario: a task and a server read the test's world {#testing/FR-029/S1}
+- **GIVEN** two async tests that bind different fakes to one port and set one config key to different values
+- **WHEN** each starts a `Task`, and that task starts a `GenServer` that reads the key, the binding and a row the test wrote
+- **THEN** each server reads its own test's value, fake and row
+
+#### Scenario: a job reads the test that enqueued it {#testing/FR-029/S2}
+- **GIVEN** an async test that sets a config key and enqueues a job reading it and a row the test wrote
+- **WHEN** the job is performed
+- **THEN** it reads the test's value and row
+
+#### Scenario: a mounted LiveView reads the test's world {#testing/FR-029/S3}
+- **GIVEN** an async test that binds a fake port and builds a conn
+- **WHEN** a LiveView mounted from that conn reads a row the test wrote and calls the port
+- **THEN** it reads the row and reaches the test's fake
+
+#### Scenario: a process left running is stopped and named {#testing/FR-029/S4}
+- **GIVEN** a test that starts a process which keeps querying after the test's last assertion
+- **WHEN** the test ends and the next test starts
+- **THEN** the process is stopped before the connection is checked in, one log line names its module and the ended test, and no ownership error is raised
+
+#### Scenario: no owner lookup in production {#testing/FR-029/S5}
+- **WHEN** the platform is compiled for `:prod`
+- **THEN** no module contains the owner lookup, and no job's meta carries an owner
+
+#### Scenario: no hand-written lookup is left {#testing/FR-029/S6}
+- **WHEN** the `lib` trees of the apps and packages are searched for a read of `$callers` or `$ancestors`
+- **THEN** only the owner lookup reads them
+
+### Requirement: `testing/FR-030` — a product's data case is a declaration of its repo and kept tables
+
+The sandbox checkout, the two-connection mode and its truncate sweep, the
+idle-database count and the shares claim SHALL be one framework data case.
+A product's data case SHALL declare only its repo, the tables the sweep
+keeps, and any helpers of its own. The framework's own suites SHALL use the
+same core. The core SHALL compile and run inside its package alone and
+SHALL name no product module.
+
+#### Scenario: the product's case is a declaration {#testing/FR-030/S1}
+- **WHEN** the builder's data case is read
+- **THEN** it uses the framework core, names its repo and its kept tables, and holds no sandbox, sweep or drain logic of its own
+
+#### Scenario: one core under the product and the framework {#testing/FR-030/S2}
+- **WHEN** the data cases of the builder, the platform package and the engine package are resolved
+- **THEN** each uses the same core module, and the core's closure holds no file under `apps/`
+
+#### Scenario: kept tables survive the sweep {#testing/FR-030/S3}
+- **GIVEN** a two-connection module whose product keeps `design_skills`
+- **WHEN** a test writes a row to `design_skills` and to another table, and the sweep runs
+- **THEN** the `design_skills` row is still there and the other row is gone
