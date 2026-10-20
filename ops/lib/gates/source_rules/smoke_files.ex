@@ -1,0 +1,44 @@
+defmodule Ops.Gates.SourceRules.SmokeFiles do
+  @moduledoc "Each smoke file defines its flows with `journey` and nothing else (`verification/FR-061`)."
+
+  import Ops.Gates.SourceRules
+
+  @smoke "apps/axonn_web/test/axonn_web/journeys/*_smoke_test.exs"
+
+  def rules, do: [rule("smoke_files_journeys_only", &journeys_only/1)]
+
+  @doc "The findings of `smoke_files_journeys_only` over `root`."
+  def journeys_only(root) do
+    for rel <- files(root, @smoke),
+        message <- read(File.read!(Path.join(root, rel))),
+        do: %{file: rel, line: nil, message: message}
+  end
+
+  defp read(source) do
+    ast = Code.string_to_quoted!(source)
+
+    {_, findings} =
+      Macro.prewalk(ast, [], fn
+        {:import, _, [{:__aliases__, _, [:PhoenixTest, :Playwright | _]} | _]} = node, acc ->
+          {node, ["imports PhoenixTest.Playwright" | acc]}
+
+        {def, _, [head | _]} = node, acc when def in [:def, :defp, :defmacro, :defmacrop] ->
+          {node, ["defines #{def} #{Macro.to_string(head) |> String.slice(0, 60)}" | acc]}
+
+        node, acc ->
+          {node, acc}
+      end)
+
+    {_, journeys?} =
+      Macro.prewalk(ast, false, fn
+        {:journey, _, [_name, opts | _]} = node, _acc when is_list(opts) ->
+          {node, Keyword.get(opts, :smoke) == true}
+
+        node, acc ->
+          {node, acc}
+      end)
+
+    findings = Enum.reverse(findings)
+    if journeys?, do: findings, else: ["declares no smoke journey" | findings]
+  end
+end
