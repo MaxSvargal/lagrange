@@ -645,3 +645,47 @@ address policy decides every request a confined browser or CLI makes.
 - **WHEN** Design's source is listed
 - **THEN** none of the moved files is there, among them `reference/fetch.ex`, `reference/fonts.ex`, `render/`, `browser_sandbox.ex`, `variant/fold.ex` and `variant/person_edit/vocabulary.ex`
 - **AND** none of `port/egress_proxy.ex`, `capture/egress_proxy.ex`, `capture/egress_bridge.ex` and `reference/forward_proxy.ex` is there
+
+### Requirement: `platform/FR-002` — hosting, image model access and tenant workers use the vocabulary's names
+
+The context that hosts generated applications SHALL be the `Axonn.Hosting`
+namespace and Ash domain. Image model access SHALL be `Axonn.ModelAccess.Images`.
+The tenant-fair Oban engine and the per-tenant worker base SHALL be in
+`Axonn.Tenancy`. No module SHALL be named under `Axonn.Sandbox`,
+`Axonn.ImageGeneration` or `Axonn.Workers`, except the transition stubs
+below. `Sandbox` remains the word for an isolated runtime: the `ex_sandbox`
+and `ash_sandbox` libraries, and columns and modules that name that runtime.
+
+Hosting's storage and signals SHALL use its name. Its tables are prefixed
+`hosting_`, its queues `hosting_`, and its telemetry events start with
+`[:axonn, :hosting]`. A hosted application's own database, role and
+credential SHALL keep the names they were created with, because they are
+external names, not hosting's storage.
+
+A rename SHALL NOT strand work or readers during a rolling deploy. A job
+stored under an old worker name or queue SHALL run under the renamed
+worker. A node of the previous release SHALL read and write hosting's rows
+through the old table names. These transition names (a stub per renamed
+worker, a view per renamed table, the old queues) SHALL last one release.
+They are listed in one place and removed by `drop-the-old-platform-names`.
+
+The `sandbox` capability keeps its name and ids, and the spec region
+derived from `Axonn.Hosting` SHALL be written into it.
+
+#### Scenario: no module lives under an old name {#platform/FR-002/S1}
+- **WHEN** the umbrella's loaded modules are listed
+- **THEN** none is under `Axonn.Sandbox`, `Axonn.ImageGeneration` or `Axonn.Workers`, except the stubs listed in `hosting/renamed_workers.ex`
+- **AND** `Axonn.Hosting` is a configured Ash domain and `Axonn.Sandbox` is not
+
+#### Scenario: a job stored under an old worker name runs {#platform/FR-002/S2}
+- **WHEN** a job whose worker is an old name is performed
+- **THEN** the renamed worker performs it, with the same arguments
+
+#### Scenario: hosting's storage and signals use its name {#platform/FR-002/S3}
+- **WHEN** the tables of `Axonn.Hosting`'s resources, the queues of its workers and the telemetry events it emits are listed
+- **THEN** every table and queue starts with `hosting_`, and every event with `[:axonn, :hosting]`
+- **AND** no source file under `apps/*/lib` names a `[:axonn, :sandbox` event
+
+#### Scenario: the hosting domain's derived spec region lands in the sandbox capability {#platform/FR-002/S4}
+- **WHEN** `mix openspec.ash.sync --check` runs
+- **THEN** it reads and writes `openspec/specs/sandbox/spec.md` for `Axonn.Hosting`, and no `openspec/specs/hosting/` is expected

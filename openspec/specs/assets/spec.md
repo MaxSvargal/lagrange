@@ -24,7 +24,7 @@ that was unsafe and never the value — the discipline
 error is read by an operator.
 
 ⚠️ This is the whole of tenant isolation for bytes. The rows are policy-isolated
-(`Axonn.Sandbox.Project`'s trade), and the objects are prefix-isolated. There is
+(`Axonn.Hosting.Project`'s trade), and the objects are prefix-isolated. There is
 no third mechanism underneath these two.
 
 #### Scenario: a key is confined to its tenant {#assets/FR-001/S1}

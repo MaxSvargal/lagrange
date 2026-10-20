@@ -52,7 +52,7 @@ state with the step unrun.
 
 ### Requirement: `deployment/FR-002` — hardening is applied and then read back, not applied and assumed
 
-`Axonn.Sandbox.DataStore.harden_platform_database/0` revokes `CONNECT` on the
+`Axonn.Hosting.DataStore.harden_platform_database/0` revokes `CONNECT` on the
 platform database from `PUBLIC`. The deployment MUST invoke it, and MUST then
 consult `platform_database_hardened?/0` and refuse to report a completed
 deployment while that answers false.
@@ -72,7 +72,7 @@ A verifier that exists and is never consulted is the same defect one step later.
 
 - **WHEN** the release's database setup entry point has run to completion
 - **THEN** `platform_database_hardened?/0` answers true
-- **AND** a sandbox credential issued by `Axonn.Sandbox.DataStore` is refused a
+- **AND** a sandbox credential issued by `Axonn.Hosting.DataStore` is refused a
   connection to the platform database
 
 #### Scenario: an unhardened database is not a deployed one {#deployment/FR-002/S2}
@@ -319,7 +319,7 @@ is to widen `HostAliases` — removing the check that stops a sandbox dialing th
 platform's own listeners in order to let it dial one of them.
 
 The socket is also the seam the architecture already names.
-`Axonn.Sandbox.DataStore`'s moduledoc records that the sandbox database server
+`Axonn.Hosting.DataStore`'s moduledoc records that the sandbox database server
 "is a separate server in the deployment model, and it is only *coincidentally*
 the same host today." When the tenant cluster moves to its own host, the
 coincidence ends and pgbouncer becomes an ordinary allowlist entry — with no

@@ -303,7 +303,7 @@ is what this requirement fixes; the declaration that delivers it is the
 implementer's problem.
 
 A preference MUST NOT carry a foreign key to the project it names.
-`Axonn.Sandbox.Project` records why an owner is referenced by value rather than
+`Axonn.Hosting.Project` records why an owner is referenced by value rather than
 by key, and the same reasoning governs here in the other direction: the
 reference is a value this domain stores, not an edge this domain takes on.
 
