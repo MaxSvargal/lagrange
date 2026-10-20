@@ -1,3 +1,6 @@
 lines 14803  # change: derive-races-and-declare-test-state
 sync 13 # change: derive-races-and-declare-test-state
 quarantine 0 # change: quarantine-seed-flips-and-key-the-studio-world
+polls 4 # change: hold-every-test-tree-to-one-hygiene-rule-set
+hygiene_put_env 3 # change: hold-every-test-tree-to-one-hygiene-rule-set
+hygiene_support_require 2 # change: hold-every-test-tree-to-one-hygiene-rule-set
