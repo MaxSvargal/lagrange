@@ -16,7 +16,7 @@ defmodule Ops.TestClosure do
 
   @source ~r{^(?:(?:apps|packages|sdk)/[^/]+/(?:lib|dev|test)/.+\.ex|(?:apps|packages|sdk)/[^/]+/test/support/.+\.exs|ops/lib/.+\.ex)$}
   @test ~r{^(?:apps|packages|sdk)/[^/]+/test/(?!promoted/(?:.*/)?support/).+_test\.exs$}
-  @global ~r{^(?:mix\.lock|config/.+|apps/[^/]+/priv/repo/migrations/.+|apps/[^/]+/test/test_helper\.exs)$}
+  @global ~r{^(?:mix\.lock|config/.+|(?:apps|packages)/[^/]+/priv/repo/(?:migrations/.+|splits\.exs)|apps/[^/]+/test/test_helper\.exs)$}
 
   @machine_global ~r/@(?:module|describe)?tag\s*\(?\s*(?::machine_global\b|machine_global:\s*true)/
   @shares_the_machine ~r/@(?:module|describe)?tag\s*\(?\s*(?::tmp_dir\b|tmp_dir:|:integration_docker\b)/

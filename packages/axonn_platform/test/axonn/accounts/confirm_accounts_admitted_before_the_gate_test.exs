@@ -27,7 +27,7 @@ defmodule Axonn.Accounts.ConfirmAccountsAdmittedBeforeTheGateTest do
 
   unless Code.ensure_loaded?(@migration) do
     Code.require_file(
-      "../../../../../apps/axonn/priv/repo/migrations/20260916153000_confirm_accounts_admitted_before_the_gate.exs",
+      "../../../priv/repo/migrations/20260916153000_confirm_accounts_admitted_before_the_gate.exs",
       __DIR__
     )
   end

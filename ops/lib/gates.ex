@@ -390,6 +390,17 @@ defmodule Ops.Gates do
         needs: [@compile_step],
         fix: {:run, "mix usage_rules.sync --yes"}
       ),
+      step(
+        "ash_codegen",
+        "each touched project's snapshots and migrations match its resources (`platform/FR-047`)",
+        command: "ash.codegen --check, per project",
+        scope: "ash_codegen",
+        run: fn argv -> ash_codegen(argv) end,
+        needs: [@compile_step],
+        fix:
+          {:edit,
+           "the resource above, or generate its migration with `mix ash.codegen <name>` and the project's `--domains`, `--snapshot-path` and `--migration-path`"}
+      ),
       step("openspec.ash.sync", "derived spec zones match the resources",
         command: "openspec.ash.sync --check",
         run: task("openspec.ash.sync", ["--check"]),
@@ -856,6 +867,63 @@ defmodule Ops.Gates do
   end
 
   # In the app: from the umbrella root, `priv/gettext` resolves against the root.
+  @codegen_projects [
+    {"packages/axonn_platform", :axonn_platform},
+    {"packages/axonn_model_access", :axonn_model_access},
+    {"packages/axonn_engine", :axonn_engine},
+    {"apps/axonn", :axonn}
+  ]
+
+  @doc "Each project that owns migrations, with the app whose `ash_domains` are its own."
+  def codegen_projects, do: @codegen_projects
+
+  @doc "The `mix ash.codegen` arguments that check one project's domains against its own snapshots and migrations."
+  @spec codegen_args(String.t()) :: [String.t()]
+  def codegen_args(dir) do
+    {^dir, app} = List.keyfind(@codegen_projects, dir, 0)
+    lower = for {_, other} <- @codegen_projects, other != :axonn, other != app, do: other
+
+    domains =
+      if app == :axonn,
+        do: Application.get_env(:axonn, :ash_domains, []) -- Enum.flat_map(lower, &domains_of/1),
+        else: domains_of(app)
+
+    [
+      "--check",
+      "--domains",
+      Enum.map_join(domains, ",", &inspect/1),
+      "--snapshot-path",
+      Path.join([@root, dir, "priv/resource_snapshots"]),
+      "--migration-path",
+      Path.join([@root, dir, "priv/repo/migrations"])
+    ]
+  end
+
+  defp domains_of(app), do: Application.get_env(app, :ash_domains, [])
+
+  defp ash_codegen(dirs) do
+    dirs = if dirs == [], do: Enum.map(@codegen_projects, &elem(&1, 0)), else: dirs
+
+    failed =
+      for dir <- dirs, not codegen_current?(dir), do: dir
+
+    if failed == [],
+      do: :ok,
+      else: {:error, "pending code generation in #{Enum.join(failed, ", ")}"}
+  end
+
+  defp codegen_current?(dir) do
+    Mix.shell().info("ash.codegen --check: #{dir}")
+    Mix.Task.get!("ash.codegen").run(codegen_args(dir))
+    true
+  rescue
+    error ->
+      Mix.shell().error(Exception.message(error))
+      false
+  catch
+    :exit, _ -> false
+  end
+
   defp gettext_extracted do
     case System.cmd("mix", ["gettext.extract", "--check-up-to-date"],
            cd: Path.join(@root, "apps/axonn_web"),

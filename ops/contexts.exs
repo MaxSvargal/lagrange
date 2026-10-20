@@ -48,6 +48,8 @@
       Axonn.Host,
       Axonn.Json,
       Axonn.Platform.Config,
+      Axonn.Platform.Migrations,
+      Axonn.Platform.Repo,
       Axonn.Platform.Supervisor,
       Axonn.Poll,
       Axonn.Secrets,

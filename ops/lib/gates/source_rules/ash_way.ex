@@ -7,6 +7,9 @@ defmodule Ops.Gates.SourceRules.AshWay do
     "apps/axonn/lib/axonn/design/capture/runs.ex" =>
       "cancels a run's queued stage jobs with `Oban.cancel_all_jobs/1`, which " <>
         "takes an Ecto query; no Ash resource owns `oban_jobs`",
+    "packages/axonn_platform/lib/axonn/platform/migrations.ex" =>
+      "reads the repo's migration config and inserts split parts' versions into " <>
+        "`schema_migrations`, which `Ecto.Migrator` owns and no Ash resource does",
     "packages/axonn_platform/lib/axonn/metering/actions/run_spend.ex" =>
       "one aggregate over a run's consumption records and its stages' open " <>
         "reservations; no Ash aggregate spans the two domains",
