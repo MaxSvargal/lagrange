@@ -69,11 +69,10 @@ Its "Runs in" must name the job that runs it. (check: tier table)
 A declaration that reaches a person is tested from the declaration, not by
 hand (`verification/FR-029` to `FR-037`).
 
-- **The registry.** `AxonnWeb.Surface.Test` (`packages/axonn_test_kit_web`)
-  reads the app's generic renderers from `config :axonn_test_kit_web,
-  AxonnWeb.Surface.Test, renderers:`, one per kind (`:gate_ask`,
-  `:run_progress`, `:role_word`, `:terminal_cause`, `:refusal`,
-  `:action_form`, `:wall`), each with its suite or the reason it has none. A suite is one line, `use AxonnWeb.Surface.Test, kind: kind`, in
+- **The registry.** `AxonnWeb.Surface.Test` lists each generic renderer by
+  kind (`:gate_ask`, `:run_progress`, `:role_word`, `:terminal_cause`,
+  `:refusal`, `:action_form`, `:wall`) with its
+  suite or the reason it has none. A suite is one line, `use AxonnWeb.Surface.Test, kind: kind`, in
   `apps/axonn_web/test/axonn_web/surfaces/`; it registers one test per
   declaration and check, keyed `surface:<renderer>:<declaration>/<check>`,
   so a new declaration is tested on the next compile.
@@ -102,9 +101,6 @@ hand (`verification/FR-029` to `FR-037`).
   its real adapter's suite with a tier, or why it has none;
   `apps/axonn/test/axonn/verification/ports_conformance_test.exs` fails on a
   bound port with no entry.
-- **Generated apps.** `use Axonn.TestKit.GeneratedApp` (`testing/FR-037`)
-  materializes a blueprint and its features, starts the app under the test's
-  owner and stops its OS process, database and tree when the test ends.
 
 The pilot's counts and what it kept:
 [`measurements.md`](measurements.md#surfaces-before-derived-suites-surfaces-and-journeys).

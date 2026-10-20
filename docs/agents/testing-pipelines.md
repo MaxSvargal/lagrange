@@ -6,7 +6,7 @@ an action's examples companion, or when recording or replaying a run.
 ## Test a pipeline with the engine's kit
 
 A test of what a pipeline does states the pipeline, the replies its roles
-give and what it expects; the kit (`packages/axonn_engine/lib/axonn/test_kit/`,
+give and what it expects; the kit (`Axonn.Engine.Test`,
 `agents/FR-445`–`FR-449`) builds the rest.
 
 A pipeline test sits in one of three tiers (`agents/FR-474`), the
@@ -184,8 +184,8 @@ rises only by a committed edit.
   it checks; restate the expected value instead.
 - The overlap registry: a test's key is its `subject` or `scenario` tag.
   One module's tests may share a key; under `prepush` a key two modules
-  hold fails the run, so merge or re-key the tests.
-  An unkeyed test is counted, never failed. (check: packages/axonn_engine/lib/axonn/test_kit/examples/formatter.ex)
+  hold fails the run; merge or re-key them.
+  An unkeyed test is counted, not failed. (check: packages/axonn_engine/lib/axonn/test_kit/examples/formatter.ex)
 - The suite's end lists declared outcomes no loaded companion covers.
 
 Flow steps join the same kit with `Axonn.Engine.Flow`.
