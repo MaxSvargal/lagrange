@@ -25,6 +25,15 @@ machine-wide registry. `mix assets.setup` installs both, and
 present, registry path, install command) in the exclusion banner. With
 `AXONN_REQUIRE_BROWSER` set, the mismatch raises instead.
 
+A smoke journey (`apps/axonn_web/test/axonn_web/journeys/*_smoke_test.exs`)
+holds only the journey kit's verbs, no `def` (`verification/FR-061`), and
+passes both under LiveViewTest and in the browser; `smoke.ceiling` counts
+them. A flow the verbs cannot express, such as a canvas drag, a frame or a
+live reload, is not a smoke journey. A core one goes to the browser tier,
+`apps/axonn_web/test/axonn_web/browser/`, as a `use AxonnWeb.Journey,
+browser: true` module whose acts drive the page. Any other goes to a module
+test of its context.
+
 ## Writing a tier's switch
 
 * **Probe, do not assume.** Probe the dependency and exclude the tier, so a
