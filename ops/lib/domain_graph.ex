@@ -1,3 +1,4 @@
+if !Code.ensure_loaded?(Ops.TestKitPaths), do: Code.require_file("test_kit_paths.ex", __DIR__)
 if !Code.ensure_loaded?(Ops.SourceCache), do: Code.require_file("source_cache.ex", __DIR__)
 
 defmodule Ops.DomainGraph do
@@ -145,6 +146,7 @@ defmodule Ops.DomainGraph do
         root = Path.expand(Path.join("../..", source), __DIR__),
         entry <- File.ls!(root),
         File.dir?(Path.join(root, entry)),
+        not Ops.TestKitPaths.test_kit?(Path.join(source, entry) <> "/"),
         uniq: true,
         do: Macro.camelize(entry)
   end
@@ -160,6 +162,7 @@ defmodule Ops.DomainGraph do
         root = Path.join(repo_root, source),
         directories = for(entry <- File.ls!(root), File.dir?(Path.join(root, entry)), do: entry),
         path <- Path.wildcard(Path.join(root, "**/*.ex")),
+        not Ops.TestKitPaths.test_kit?(path),
         from = owner(path, root, directories) do
       {path, from}
     end
