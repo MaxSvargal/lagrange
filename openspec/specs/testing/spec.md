@@ -515,3 +515,57 @@ that reads the wall clock.
 #### Scenario: the run path is clean {#testing/FR-041/S2}
 - **WHEN** the engine package and the stage modules a run executes are searched for direct wall-clock calls
 - **THEN** only the engine clock's module holds one
+
+### Requirement: `testing/FR-034` — an answer to a gate action no gate declares fails at precommit
+
+A `precommit` step SHALL read each literal action a test passes to the
+engine kit's `answer/2,3` or to `Gates.decide/4`, and SHALL resolve it
+against the gates of the pipeline the same test binds or runs, or, when the
+test names no pipeline, against every declared gate. An action that does not
+resolve SHALL fail the step, naming the file, the line, the action and the
+gate's declared actions. An answer marked `refuses: true` SHALL be skipped.
+The kit's `answer/2,3` SHALL check the parked gate's declared actions before
+it decides, and SHALL fail with the same message.
+
+#### Scenario: an undeclared action is named at precommit {#testing/FR-034/S1}
+- **GIVEN** a test that runs a pipeline whose one gate declares `:approve` and `:revise`, and answers `:build`
+- **WHEN** the step runs
+- **THEN** it fails naming the file, the line, `:build`, and `:approve` and `:revise`
+
+#### Scenario: an answer meant to be refused passes {#testing/FR-034/S2}
+- **GIVEN** a test that answers `:bogus` with `refuses: true`
+- **WHEN** the step runs
+- **THEN** it passes
+
+#### Scenario: a computed action is checked at run time {#testing/FR-034/S3}
+- **GIVEN** a test that answers a parked gate with an action held in a variable that the gate does not declare
+- **WHEN** the test runs
+- **THEN** it fails before the engine decides, naming the action and the gate's declared actions
+
+#### Scenario: no raw decide outside the engine's gate tests {#testing/FR-034/S4}
+- **WHEN** the step lists `Gates.decide` calls in test files
+- **THEN** each is in the engine's own gate tests or in a test kit
+
+### Requirement: `testing/FR-035` — an environment generator gets a stack whatever ran before it
+
+When a test asks the hosting generator for an environment without naming a
+stack, and the test has registered no stack, the generator SHALL register
+the plain fake mechanism for that test alone and use its stack. A stack a
+test registers SHALL reach only the processes that test owns. When the test
+has registered more than one stack and names none, the generator SHALL fail
+naming the stacks and the option that picks one.
+
+#### Scenario: first in a fresh run {#testing/FR-035/S1}
+- **GIVEN** a run whose first test asks the generator for an environment and registers nothing
+- **WHEN** the test runs
+- **THEN** it gets an environment, and the registry outside the test still answers `:no_registered_stack`
+
+#### Scenario: registration does not leak {#testing/FR-035/S2}
+- **GIVEN** a test that registers a healing mechanism, and a second test running beside it that registers none
+- **WHEN** both ask for their registered stacks
+- **THEN** the first sees its mechanism and the second sees none
+
+#### Scenario: an ambiguous registry is named {#testing/FR-035/S3}
+- **GIVEN** a test that registered two stacks and names none
+- **WHEN** it asks the generator for an environment
+- **THEN** it fails naming both stacks and the `target_stack:` option
