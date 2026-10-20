@@ -88,6 +88,8 @@ defmodule Axonn.Assets do
 
       define(:library_assets, action: :library, args: [:project_id, :kind, :q])
 
+      define(:reserve_upload, action: :reserve_upload, args: [:filename, :declared_size])
+      define(:confirm_upload, action: :confirm_upload)
       define(:store_asset, action: :store, args: [:byte_size, :checksum])
       define(:discard_asset, action: :discard)
       define(:record_asset_poster, action: :record_poster)
@@ -200,6 +202,85 @@ defmodule Axonn.Assets do
       store_asset(asset, byte_size(bytes), Checksum.sha256(bytes), scope: scope)
     end
   end
+
+  @doc """
+  Reserves a direct upload of `declared_size` bytes into `project_id`
+  (`assets/FR-016`) and answers the asset with its first part URLs. A size
+  over the asset ceiling is refused before anything is presigned. A refusal
+  is the bare reason (`upload_refusal/1`).
+
+  Options: `:scope` (required), `:parts` (the part numbers to sign, default
+  `[1]`), plus `Axonn.Storage.Objects.presign_parts/4`'s `:now` and `:expires`.
+  """
+  @spec start_upload(Ash.UUID.t(), String.t(), pos_integer(), keyword()) ::
+          {:ok,
+           %{asset: Ash.Resource.Record.t(), parts: [%{part: pos_integer(), url: String.t()}]}}
+          | {:error, term()}
+  def start_upload(project_id, filename, declared_size, opts)
+      when is_binary(project_id) and is_binary(filename) do
+    {scope, opts} = Keyword.pop!(opts, :scope)
+    {numbers, presign_opts} = Keyword.pop(opts, :parts, [1])
+
+    with {:ok, asset} <-
+           reserve_upload(
+             filename,
+             declared_size,
+             %{tenant_id: scoped_tenant(scope), project_id: project_id},
+             scoped(scope)
+           ),
+         {:ok, parts} <- upload_part_urls(asset, numbers, presign_opts) do
+      {:ok, %{asset: asset, parts: parts}}
+    else
+      {:error, error} -> {:error, upload_refusal(error)}
+    end
+  end
+
+  @doc """
+  Confirms the direct upload of the asset `asset_id` (`assets/FR-016`):
+  answers it `:stored`, or the bare reason it was refused.
+
+  Options: `:scope` (required).
+  """
+  @spec finish_upload(Ash.UUID.t(), keyword()) ::
+          {:ok, Ash.Resource.Record.t()} | {:error, term()}
+  def finish_upload(asset_id, opts) do
+    scope = Keyword.fetch!(opts, :scope)
+
+    with {:ok, asset} <- get_asset(asset_id, scoped(scope)),
+         {:ok, stored} <- confirm_upload(asset, scoped(scope)) do
+      {:ok, stored}
+    else
+      {:error, error} -> {:error, upload_refusal(error)}
+    end
+  end
+
+  @doc """
+  The reason inside an upload's refusal: `Axonn.Storage.Content`'s or
+  `Axonn.Storage.Objects`' term, or the error itself when it carries none.
+  """
+  @spec upload_refusal(term()) :: term()
+  def upload_refusal(%Ash.Error.Invalid{errors: errors} = error) do
+    Enum.find_value(errors, error, fn
+      %Axonn.Assets.UploadRefused{reason: reason} -> reason
+      _other -> nil
+    end)
+  end
+
+  def upload_refusal(error), do: error
+
+  @doc """
+  Presigned URLs for parts of a reserved upload, renewable for as long as the
+  upload is open (`assets/FR-016`). Each writes one part of the asset's key.
+  """
+  @spec upload_part_urls(Ash.Resource.Record.t(), [pos_integer()], keyword()) ::
+          {:ok, [%{part: pos_integer(), url: String.t()}]} | {:error, term()}
+  def upload_part_urls(asset, numbers, opts \\ [])
+
+  def upload_part_urls(%{state: :reserved, upload_id: upload_id} = asset, numbers, opts)
+      when is_binary(upload_id),
+      do: Objects.presign_parts(asset.key, upload_id, numbers, opts)
+
+  def upload_part_urls(_asset, _numbers, _opts), do: {:error, :upload_not_open}
 
   @doc """
   Stores one file the platform kept from a reference: reserve

@@ -244,6 +244,77 @@ defmodule Axonn.Engine.Artifacts do
 
   def read(%Artifact{}), do: {:error, :no_content}
 
+  @doc """
+  Streams an `:object` artifact's bytes into `into` (a file stream, a hashing
+  collector, a chunked response) and answers the collected result.
+  """
+  @spec stream_object(Artifact.t(), Collectable.t(), keyword()) ::
+          {:ok, term()} | {:error, term()}
+  def stream_object(%Artifact{storage: :object, ref: ref}, into, opts \\ []) when is_binary(ref),
+    do: Axonn.Engine.Store.stream_to(ref, into, opts)
+
+  @doc """
+  Writes an `:object` artifact's value to the store under a new id for
+  `owner`'s tenant, streaming it in parts, and answers the artifact's
+  storage attributes with that id. The value is bytes, an enumerable of
+  binaries (a `File.stream!/2`), or either paired with its media type.
+  """
+  @spec put_object(%{tenant_id: term()}, term()) ::
+          {:ok, map(), Ecto.UUID.t()} | {:error, term()}
+  def put_object(%{tenant_id: _} = owner, {media_type, source})
+      when is_binary(media_type) and (is_binary(source) or is_list(source) or is_struct(source)),
+      do: put_object(owner, media_type, source)
+
+  def put_object(%{tenant_id: _} = owner, source)
+      when is_binary(source) or is_list(source) or is_struct(source),
+      do: put_object(owner, "application/octet-stream", source)
+
+  def put_object(_owner, value), do: {:error, {:not_object_bytes, value}}
+
+  defp put_object(%{tenant_id: tenant_id}, media_type, source) do
+    id = Ash.UUIDv7.generate()
+    key = Axonn.Engine.Store.artifact_key(%{tenant_id: tenant_id, id: id})
+    ref = make_ref()
+
+    with :ok <-
+           Axonn.Engine.Store.put_stream(key, measured(source, ref), media_type, kind: :artifact),
+         {:ok, byte_size, digest} <- measurement(ref) do
+      {:ok,
+       %{
+         storage: :object,
+         ref: key,
+         media_type: media_type,
+         byte_size: byte_size,
+         digest: digest
+       }, id}
+    end
+  end
+
+  defp measured(bytes, ref) when is_binary(bytes), do: measured([bytes], ref)
+
+  defp measured(source, ref) do
+    Stream.transform(
+      source,
+      fn -> {:crypto.hash_init(:sha256), 0} end,
+      fn chunk, {hash, size} ->
+        {[chunk], {:crypto.hash_update(hash, chunk), size + byte_size(chunk)}}
+      end,
+      fn {hash, size} = acc ->
+        send(self(), {ref, size, :crypto.hash_final(hash) |> Base.encode16(case: :lower)})
+        {[], acc}
+      end,
+      fn _acc -> :ok end
+    )
+  end
+
+  defp measurement(ref) do
+    receive do
+      {^ref, size, digest} -> {:ok, size, digest}
+    after
+      0 -> {:error, :object_not_measured}
+    end
+  end
+
   @doc "The short line a person reads for `artifact`: its type's `preview`, else `nil`."
   @spec preview(Artifact.t(), Pipelines.pipeline() | nil) :: String.t() | nil
   def preview(%Artifact{} = artifact, run \\ nil) do
@@ -361,7 +432,9 @@ defmodule Axonn.Engine.Artifacts do
         :ok
 
       {:error, reason} ->
-        Logger.warning("artifact #{artifact.id} was recorded but not announced: #{inspect(reason)}")
+        Logger.warning(
+          "artifact #{artifact.id} was recorded but not announced: #{inspect(reason)}"
+        )
     end
   end
 
@@ -389,27 +462,7 @@ defmodule Axonn.Engine.Artifacts do
      }, nil}
   end
 
-  defp envelope(run, %Dsl.Artifact{stored: :object}, value) do
-    {media_type, bytes} =
-      case value do
-        {media_type, bytes} when is_binary(media_type) and is_binary(bytes) -> {media_type, bytes}
-        bytes when is_binary(bytes) -> {"application/octet-stream", bytes}
-      end
-
-    id = Ash.UUIDv7.generate()
-    key = Axonn.Engine.Store.artifact_key(%{tenant_id: run.tenant_id, id: id})
-
-    with :ok <- Axonn.Engine.Store.put(key, bytes, media_type) do
-      {:ok,
-       %{
-         storage: :object,
-         ref: key,
-         media_type: media_type,
-         byte_size: byte_size(bytes),
-         digest: Axonn.Checksum.sha256(bytes)
-       }, id}
-    end
-  end
+  defp envelope(run, %Dsl.Artifact{stored: :object}, value), do: put_object(run, value)
 
   defp envelope(_run, %Dsl.Artifact{stored: {:record, _resource}}, {id, digest})
        when is_binary(digest) do

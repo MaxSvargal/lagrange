@@ -46,12 +46,17 @@ defmodule Axonn.Assets.Asset do
     data_layer: AshPostgres.DataLayer,
     fragments: [Axonn.Resource.PlatformRepo],
     authorizers: [Ash.Policy.Authorizer],
-    extensions: [Axonn.Resource, Axonn.Resource.OperatorAccess]
+    extensions: [Axonn.Resource, Axonn.Resource.OperatorAccess, AshOban]
 
   # Exported so a test can assert totality over them rather than restating the
   # list.
   @states [:reserved, :stored]
   @origins [:uploaded, :generated, :referenced]
+  @abandoned_after_days 7
+
+  @doc "When a reserved upload counts as abandoned (`assets/FR-017`): seven days ago."
+  @spec abandoned_cutoff() :: DateTime.t()
+  def abandoned_cutoff, do: DateTime.add(DateTime.utc_now(), -@abandoned_after_days, :day)
 
   @doc """
   The closed set of asset states.
@@ -85,6 +90,10 @@ defmodule Axonn.Assets.Asset do
     #
     # ⚠️ `context(:tenant_id)`, not `actor(:tenant_id)`: `Axonn.Scope` always
     # puts the tenant in the context, but an actor only when `current_user` is set.
+
+    bypass AshOban.Checks.AshObanInteraction do
+      authorize_if(action(:sweep_abandoned))
+    end
 
     policy action_type(:read) do
       authorize_if(expr(tenant_id == ^context(:tenant_id)))
@@ -120,6 +129,18 @@ defmodule Axonn.Assets.Asset do
 
   tenant_content do
     key(:tenant_id)
+  end
+
+  oban do
+    scheduled_actions do
+      schedule :sweep, "41 4 * * *" do
+        action(:sweep_abandoned)
+        queue(:hosting_reconcile)
+        max_attempts(3)
+        actor_persister(:none)
+        worker_module_name(Axonn.Assets.Asset.AshOban.ActionWorker.Sweep)
+      end
+    end
   end
 
   attributes do
@@ -184,6 +205,9 @@ defmodule Axonn.Assets.Asset do
     # a `belongs_to`: the variant belongs to the design product.
     attribute(:variant_id, :uuid, public?: true)
     attribute(:poster_key, :string, public?: true)
+
+    attribute(:upload_id, :string, public?: true)
+    attribute(:declared_size, :integer, public?: true, constraints: [min: 0])
 
     create_timestamp(:inserted_at)
     update_timestamp(:updated_at)
@@ -282,6 +306,32 @@ defmodule Axonn.Assets.Asset do
       filter(expr(id == ^arg(:id) and state == :stored))
     end
 
+    read :abandoned do
+      description("""
+      Reserved assets in every tenant whose upload was never confirmed by
+      `cutoff`, oldest first, a batch at a time (`assets/FR-017`).
+      """)
+
+      multitenancy(:bypass)
+
+      argument :cutoff, :utc_datetime_usec do
+        allow_nil?(false)
+        default(&__MODULE__.abandoned_cutoff/0)
+      end
+
+      filter(expr(state == :reserved and inserted_at < ^arg(:cutoff)))
+      prepare(build(sort: [inserted_at: :asc], limit: 500))
+    end
+
+    action :sweep_abandoned do
+      description("""
+      Discards each `:abandoned` asset with its object; the `:sweep` schedule
+      calls it.
+      """)
+
+      run(Axonn.Assets.Actions.SweepAbandoned)
+    end
+
     create :reserve do
       description("""
       Records an asset a person uploaded, before its bytes are written. The row
@@ -309,6 +359,53 @@ defmodule Axonn.Assets.Asset do
       change(set_attribute(:origin, :uploaded))
       change(set_attribute(:state, :reserved))
       change(Axonn.Assets.Changes.DeriveKey)
+    end
+
+    create :reserve_upload do
+      description("""
+      Reserves an asset a person's browser uploads straight to the store
+      (`assets/FR-016`): refuses a declared size over the asset ceiling, derives
+      the key and starts its multipart upload. The media type is unknown until
+      `:confirm_upload` reads the stored bytes.
+      """)
+
+      accept([:tenant_id, :project_id])
+
+      argument :filename, :string do
+        allow_nil?(false)
+        constraints(min_length: 1, trim?: true)
+      end
+
+      argument :declared_size, :integer do
+        allow_nil?(false)
+        constraints(min: 1)
+      end
+
+      validate(Axonn.Assets.Validations.UnderCeiling)
+
+      change(set_attribute(:filename, arg(:filename)))
+      change(set_attribute(:declared_size, arg(:declared_size)))
+      change(set_attribute(:media_type, "application/octet-stream"))
+      change(set_attribute(:origin, :uploaded))
+      change(set_attribute(:state, :reserved))
+      change(Axonn.Assets.Changes.DeriveKey)
+      change(Axonn.Assets.Changes.StartUpload)
+    end
+
+    update :confirm_upload do
+      description("""
+      Completes a direct upload and stores the asset from what the store holds
+      (`assets/FR-016`): its size must equal the declared size, its media type
+      is read from its leading bytes and its checksum by streaming it. A refused
+      type deletes the object and names the reason.
+      """)
+
+      accept([])
+      require_atomic?(false)
+      transaction?(false)
+
+      validate(attribute_equals(:state, :reserved))
+      change(Axonn.Assets.Changes.ConfirmUpload)
     end
 
     create :reserve_referenced do

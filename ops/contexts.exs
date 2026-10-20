@@ -464,7 +464,8 @@
       Axonn.Storage.Repository,
       Axonn.Storage.Repository.Guard,
       Axonn.Storage.Workspace.Session
-    ]
+    ],
+    exports_to: [{Axonn.Storage.Objects.ProviderGet, ["ModelAccess"]}]
   ],
   "Studio" => [
     layer: :l3,
