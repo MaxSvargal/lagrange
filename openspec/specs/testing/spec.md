@@ -191,3 +191,92 @@ the `:integration_cli` tier, run only through `mix test.live` on request.
 #### Scenario: the live boundary stays live {#testing/FR-052/S5}
 - **WHEN** the default, reference and prepush lanes list their tests
 - **THEN** no `:integration_cli` test is among them, and `mix test.live` lists the tool-boundary and interrupt live tests
+
+### Requirement: `testing/FR-011` — a product test takes a framework form
+
+Each product test file SHALL be classified by the form it uses:
+- an examples companion (`use Axonn.Examples`);
+- a derived surface suite;
+- a journey (`use AxonnWeb.Journey`);
+- an engine-kit run (`Axonn.Engine.Test.Case`);
+- a port conformance suite;
+- a contract grader.
+
+A file in none of these forms is hand-written. Each app's count of
+hand-written test files SHALL have a ceiling that only goes down.
+
+#### Scenario: a new hand-written file over the ceiling is refused {#testing/FR-011/S1}
+- **WHEN** an app's hand-written count is at its ceiling and a test file using only `ExUnit.Case` is added
+- **THEN** the form check fails, naming the file and the app's count and ceiling
+
+#### Scenario: each framework form is recognised {#testing/FR-011/S2}
+- **WHEN** a companion, a journey and an engine-kit test are classified
+- **THEN** each is reported in its form and none counts as hand-written
+
+### Requirement: `testing/FR-012` — each product behaviour is tested once, by the product
+
+Every product test SHALL carry a subject key, and no two product tests
+SHALL share one: the product's overlap baseline SHALL be empty. Each app's
+count of unkeyed tests SHALL have a ceiling that only goes down. A product
+test whose subject key names a framework module SHALL be reported, because
+that behaviour belongs to the framework package's tests.
+
+#### Scenario: an unkeyed test over the ceiling is refused {#testing/FR-012/S1}
+- **WHEN** an app's unkeyed count is at its ceiling and an unkeyed test is added
+- **THEN** the overlap check fails, naming the test
+
+#### Scenario: a product test of a framework module is reported {#testing/FR-012/S2}
+- **WHEN** a product test file is keyed `subject: "Axonn.Engine.Pipeline.run"`
+- **THEN** the overlap check reports it as a framework subject in a product tree
+
+### Requirement: `testing/FR-013` — a browser test is a smoke journey
+
+A product test SHALL run in a real browser only as a journey marked
+`smoke: true` (`verification/FR-034`). Any other test tagged `:playwright`
+SHALL be refused.
+
+#### Scenario: a browser test outside a smoke journey is refused {#testing/FR-013/S1}
+- **WHEN** a test module tagged `:playwright` does not use `AxonnWeb.Journey`
+- **THEN** the form check fails, naming the file
+
+### Requirement: `testing/FR-014` — product tests are fast by default
+
+The default product test run SHALL bind the engine's ports to their fakes
+and SHALL need no service but one Postgres. A test that needs Docker, a
+sandbox, the network or a real model SHALL carry its tier's tag, and the
+default run SHALL exclude it. A suite run SHALL write each test file's wall
+time. A file over two seconds SHALL carry a `slow:` reason, and each app's
+count of slow files SHALL have a ceiling that only goes down. Each app's
+single-invocation wall clock SHALL be recorded as a budget that only goes
+down. A run over the budget by more than a fifth SHALL be reported with its
+slowest files.
+
+#### Scenario: a slow file without a reason is reported {#testing/FR-014/S1}
+- **WHEN** the timing report holds a file that took three seconds and carries no `slow:` reason
+- **THEN** the speed check fails, naming the file and its time
+
+#### Scenario: an untagged test that reaches the network is refused {#testing/FR-014/S2}
+- **WHEN** a product test with no tier tag opens a connection to a host outside the test's own endpoint and database
+- **THEN** the test fails, naming the host
+
+#### Scenario: a run over budget names its slowest files {#testing/FR-014/S3}
+- **WHEN** an app's recorded budget is 100 seconds and a run takes 130
+- **THEN** the speed check fails, naming the five slowest files and their times
+
+### Requirement: `testing/FR-015` — product tests give the same outcome every run
+
+The rules of `testing/FR-009` SHALL hold for product test trees:
+- no test sleeps;
+- each `async: false` states its reason;
+- each app's synchronous count has a ceiling that only goes down.
+
+`prepush` SHALL run the repeat check over the product test files it selects,
+and SHALL fail on any test whose outcome differed between seeds.
+
+#### Scenario: a sleeping product test is refused {#testing/FR-015/S1}
+- **WHEN** a product test file calls `Process.sleep`
+- **THEN** the determinism check fails, naming the file and line
+
+#### Scenario: an order-dependent product test fails prepush {#testing/FR-015/S2}
+- **WHEN** the selected product tests hold one whose outcome depends on the seed
+- **THEN** the repeat step fails, naming that test and a failing seed
