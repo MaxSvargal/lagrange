@@ -668,6 +668,17 @@ defmodule Ops.TestClosure do
     def passed?(store, key), do: File.regular?(Path.join(store, key))
 
     @doc """
+    Records `key` as a file every test of which the run excluded or skipped,
+    beside `store`: not a pass, so never a closure miss.
+    """
+    def record_skip(store, key), do: record(skipped_dir(store), key)
+
+    def skipped?(store, key), do: passed?(skipped_dir(store), key)
+
+    @doc "The whole-file skips beside `store`."
+    def skipped_dir(store), do: Path.join(Path.dirname(store), "axonn-test-skipped")
+
+    @doc """
     Records `test`'s last wall time under `tier` (`:machine_global` or
     `:plain`), one file per test and tier beside `store`, so lanes finishing
     together never overwrite each other.

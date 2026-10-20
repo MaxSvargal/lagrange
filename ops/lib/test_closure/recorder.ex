@@ -10,7 +10,9 @@ defmodule Ops.TestClosure.Recorder do
   directory misses go to.
 
   A file is recorded when the suite finished, at least one of its tests
-  passed, none failed and none is tagged `machine_global`. Every file a test
+  passed, none failed and none is tagged `machine_global`. A file every test
+  of which was excluded or skipped is recorded as a skip, which `mix
+  test.affected` does not select again and which is never a closure miss. Every file a test
   ran in, `machine_global` ones too, has its modules' wall time recorded
   (`Ops.TestClosure.Store.record_duration/4`); each test that passed or failed has its own
   (`Ops.TestClosure.Store.record_test_durations/3`).
@@ -40,7 +42,9 @@ defmodule Ops.TestClosure.Recorder do
   @impl GenServer
   def handle_cast({:test_finished, %ExUnit.Test{tags: tags, state: state} = test}, acc) do
     outcome = outcome(state)
-    {:noreply, acc |> note(tags[:file], outcome, tags[:machine_global]) |> time_test(test, outcome)}
+
+    {:noreply,
+     acc |> note(tags[:file], outcome, tags[:machine_global]) |> time_test(test, outcome)}
   end
 
   def handle_cast({:module_started, %ExUnit.TestModule{name: name}}, acc) do
@@ -78,7 +82,11 @@ defmodule Ops.TestClosure.Recorder do
        when is_binary(file) and outcome in [:passed, :failed] and is_integer(test.time) do
     file = Path.expand(file)
     ms = div(test.time, 1000)
-    update_in(acc.tests, &Map.update(&1, file, %{test.name => ms}, fn t -> Map.put(t, test.name, ms) end))
+
+    update_in(
+      acc.tests,
+      &Map.update(&1, file, %{test.name => ms}, fn t -> Map.put(t, test.name, ms) end)
+    )
   end
 
   defp time_test(acc, _test, _outcome), do: acc
@@ -143,6 +151,14 @@ defmodule Ops.TestClosure.Recorder do
         not entry.machine_global,
         key = run.keys[file] do
       Ops.TestClosure.Store.record(store, key)
+    end
+
+    for {file, entry} <- files,
+        entry.failed + entry.passed == 0,
+        entry.skipped > 0,
+        not entry.machine_global,
+        key = run.keys[file] do
+      Ops.TestClosure.Store.record_skip(store, key)
     end
   end
 end
