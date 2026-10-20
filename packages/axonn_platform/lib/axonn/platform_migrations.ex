@@ -8,7 +8,7 @@ defmodule Axonn.Platform.Migrations do
   to the repo's `otp_app`.
   """
 
-  @splits_file Path.expand("../../../priv/repo/splits.exs", __DIR__)
+  @splits_file Path.expand("../../priv/repo/splits.exs", __DIR__)
   @external_resource @splits_file
   @splits @splits_file |> Code.eval_file() |> elem(0)
 

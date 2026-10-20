@@ -307,8 +307,8 @@ defmodule Ops.PackageTests do
           "\n"
         )
 
-      :error ->
-        "seed #{seed} ran no tests after #{minutes} min"
+      {:error, tail} ->
+        "seed #{seed} ran no tests after #{minutes} min; its output ended:\n#{tail}"
     end
   end
 
@@ -349,7 +349,7 @@ defmodule Ops.PackageTests do
 
       {:ok, failures}
     else
-      :error
+      {:error, out |> String.split("\n") |> Enum.take(-20) |> Enum.join("\n")}
     end
   end
 

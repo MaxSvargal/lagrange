@@ -1,8 +1,8 @@
 defmodule Axonn.TestKit.Env do
   @moduledoc """
-  The OS environment for one test (`testing/FR-049`): what `Axonn.Env` reads
+  The OS variables for one test (`testing/FR-049`): what `Axonn.Env` reads
   in the test process and the processes it starts, and in no other test. The
-  node's environment is never written.
+  node's OS variables are never written.
   """
 
   @doc """
