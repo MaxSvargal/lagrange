@@ -28,6 +28,7 @@ defmodule Ops.TestPutEnv do
     "apps/axonn/test/axonn/design/refero/credential_test.exs",
     "apps/axonn/test/axonn/engine/roles/model/delegated_cli_unconfinable_host_test.exs",
     "apps/axonn/test/axonn/hosting/ai_token_config_test.exs",
+    "apps/axonn/test/axonn/hosting/beam_bundlers_config_test.exs",
     "apps/axonn/test/axonn/mailer/unisender_go/credential_test.exs",
     "apps/axonn/test/axonn/routing/origin_config_test.exs",
     "apps/axonn/test/axonn/routing/reconcile_schedule_test.exs",

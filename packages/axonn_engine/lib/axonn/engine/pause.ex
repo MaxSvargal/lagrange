@@ -296,6 +296,18 @@ defmodule Axonn.Engine.Pause do
   end
 
   @doc """
+  Stops a working run and continues the same stage at once, so the sentences
+  already addressed to it are delivered now rather than at its next boundary
+  (`studio/FR-415`). Refusals are `request/2`'s and `resume/3`'s.
+  """
+  @spec deliver_now(Run.t(), keyword()) :: {:ok, Run.t()} | {:error, term()}
+  def deliver_now(%Run{} = run, opts \\ []) do
+    with {:ok, _gate} <- request(run, Keyword.take(opts, [:scope, :authorize?])) do
+      resume(run, nil, Keyword.put_new(opts, :unaddressed, :untold))
+    end
+  end
+
+  @doc """
   Whether `run_id` is parked on a `:paused` gate.
 
   Read by `Axonn.Engine.Workers.StageWorker` when a stage's task dies, which is the

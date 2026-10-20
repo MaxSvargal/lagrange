@@ -262,6 +262,10 @@ defmodule Axonn.ModelAccess.Cli.Grants do
     if used <= ceiling, do: :ok, else: {:over, ceiling}
   end
 
+  # Above the proof's 900 s command ceiling, so a cold `compile` or `test`
+  # answers instead of the CLI's 60 s default cutting it off.
+  @tool_timeout 960_000
+
   @doc """
   The `--mcp-config` value for one grant, or `nil` when there is no grant or
   no proxy to serve it on.
@@ -277,7 +281,11 @@ defmodule Axonn.ModelAccess.Cli.Grants do
       port ->
         %{
           "mcpServers" => %{
-            "axonn" => %{"type" => "http", "url" => "http://127.0.0.1:#{port}/mcp/#{token}"}
+            "axonn" => %{
+              "type" => "http",
+              "url" => "http://127.0.0.1:#{port}/mcp/#{token}",
+              "timeout" => @tool_timeout
+            }
           }
         }
     end

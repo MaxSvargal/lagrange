@@ -79,7 +79,7 @@ defmodule AxonnGen.Accounts do
       "#{lib}/accounts/claim.ex" => Sources.claim(followers(plan)),
       "#{lib}/accounts/teams.ex" =>
         if(organizations?, do: TeamSources.teams(), else: Sources.teams_alone()),
-      "#{web}/who.ex" => Sources.who(),
+      "#{web}/who.ex" => Sources.who(organizations?),
       "#{web}/client_address.ex" => Sources.client_address(),
       "#{web}/controllers/auth_controller.ex" => Sources.auth_controller(),
       "#{web}/controllers/auth_html.ex" => Sources.auth_html()
@@ -113,14 +113,18 @@ defmodule AxonnGen.Accounts do
   end
 
   defp upgrade(files, app, true) do
-    path = "lib/#{app}/accounts/teams.ex"
-
-    if Map.has_key?(files, path) and not (files[path] =~ "Membership"),
-      do: Map.put(files, path, spell(TeamSources.teams(), app)),
-      else: files
+    files
+    |> upgrade_file("lib/#{app}/accounts/teams.ex", "Membership", TeamSources.teams(), app)
+    |> upgrade_file("lib/#{app}_web/who.ex", "Teams.current", Sources.who(true), app)
   end
 
   defp upgrade(files, _app, false), do: files
+
+  defp upgrade_file(files, path, mark, source, app) do
+    if Map.has_key?(files, path) and not (files[path] =~ mark),
+      do: Map.put(files, path, spell(source, app)),
+      else: files
+  end
 
   defp resources(true), do: ~w(User Token Organization Membership Invitation)
   defp resources(false), do: ~w(User Token)
