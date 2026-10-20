@@ -60,3 +60,39 @@ naming the file and line.
 #### Scenario: a source scan in a test is refused {#testing/FR-026/S1}
 - **WHEN** an app test calls `File.read!` on a path under `lib/`
 - **THEN** the product-tests check fails, naming the test's file and line
+
+### Requirement: `testing/FR-022` — a framework module's behaviour is tested in its package
+
+A product app's test SHALL NOT take as its subject a module that a framework
+package defines. The precommit product-tests step SHALL refuse such a test,
+naming its file, line, the module and the package that defines it. A module
+defined in the product app is not a framework module, even when its name
+shares a package's namespace.
+
+#### Scenario: an app test keyed to a package's module is refused {#testing/FR-022/S1}
+- **WHEN** an app test's subject names a module that a package's `lib` defines
+- **THEN** the product-tests check fails, naming the test's file and line, the module and the package
+
+#### Scenario: an app module in a package's namespace is not a framework subject {#testing/FR-022/S2}
+- **WHEN** an app test's subject names a module the app defines, under a namespace a package also uses
+- **THEN** the product-tests check reports nothing for it
+
+#### Scenario: the product app holds no framework subjects {#testing/FR-022/S3}
+- **WHEN** the product-tests check runs over every product app in the repository
+- **THEN** it reports no framework subject
+
+### Requirement: `testing/FR-023` — a moved test's archived pointer is repaired
+
+When an archived contract file's `# promoted-to:` line names a path that no
+longer exists, and git history records that path as renamed, `mix fix` SHALL
+rewrite the line to the path's latest name. A pointer whose target was
+deleted, or that has no recorded rename, SHALL be left unchanged and stay
+reported by `mix openspec.check`.
+
+#### Scenario: a renamed target's pointer is rewritten {#testing/FR-023/S1}
+- **WHEN** an archived pointer names a file that was renamed twice in git
+- **THEN** `mix fix` rewrites the pointer to the file's last name, and `mix openspec.check` no longer reports it
+
+#### Scenario: a deleted target's pointer is left for a person {#testing/FR-023/S2}
+- **WHEN** an archived pointer names a file that git records as deleted
+- **THEN** `mix fix` leaves the line unchanged, and `mix openspec.check` still reports it
