@@ -13,7 +13,15 @@ if Mix.env() == :test do
 
     import ExUnit.Assertions
 
+    alias Axonn.TestKit.GeneratedApp.DepsCache
     alias Axonn.TestKit.GeneratedApp.Server
+
+    @fill_page "<html><head><title>Shop</title></head><body><main><h1>Shop</h1></main></body></html>"
+    @fill_backend """
+    <html><head><title>Pantry</title></head><body><main data-component="Pantry"><ul>
+    <li data-entity="Jar"><h3 data-field="label">Plum jam</h3></li>
+    </ul></main></body></html>
+    """
 
     @app "tasks"
     @test_deps ~w(phoenix_test lazy_html)
@@ -95,6 +103,36 @@ if Mix.env() == :test do
 
     @doc "The plan a file set carries, decoded."
     def plan(files), do: glue().plan(Map.fetch!(files, ".axonn/plan.json"))
+
+    @doc "The run's dependency cache for a file set's lockfile, filled when missing."
+    def cache!(files) do
+      dir = tmp("generated-deps")
+
+      try do
+        files
+        |> Map.filter(fn {path, _} ->
+          path in ["mix.exs", "mix.lock"] or String.starts_with?(path, "vendor/")
+        end)
+        |> write_tree(dir)
+
+        with_test_deps(dir)
+        cached!(dir)
+      after
+        File.rm_rf!(dir)
+      end
+    end
+
+    @doc "Fills the run's cache for the lockfiles a page and a backend design render to."
+    def fill_cache! do
+      for html <- [@fill_page, @fill_backend], do: cache!(files!(html, :liveview))
+    end
+
+    defp cached!(dir) do
+      case DepsCache.ensure(dir) do
+        {:error, message} -> raise message
+        {_state, cache} -> cache
+      end
+    end
 
     @doc """
     Writes a file set with `tests` (`path => source`) added and runs the
