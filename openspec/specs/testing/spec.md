@@ -892,3 +892,90 @@ ends. No test file SHALL hold its own copy of the materializing code.
 #### Scenario: no copies {#testing/FR-037/S2}
 - **WHEN** the test trees are listed for files that define the materializing functions
 - **THEN** only the harness defines them
+
+### Requirement: `testing/FR-001` — a test file's closure is what can change its outcome
+
+Every test file under `apps/*/test` and `packages/*/test` SHALL have a
+closure: the set of repository files whose change can change the file's
+outcome. The closure SHALL hold the test file, every source file defining
+a module it references (test support included), and, transitively, every
+source file defining a module those reference. A reference to a port
+listed in `ops/ports.exs` SHALL add the port's file and the file of the
+implementation the test environment configures for it, and SHALL NOT add
+the port's other implementations. Every closure SHALL hold `mix.lock`,
+every file under `config/` and every migration.
+
+#### Scenario: the closure follows references {#testing/FR-001/S1}
+- **WHEN** a test references module A, A references B, and nothing references C
+- **THEN** the test's closure holds A's and B's files and not C's
+
+#### Scenario: a port is crossed only to its configured implementation {#testing/FR-001/S2}
+- **WHEN** a test references a port whose test-environment implementation is F, and the port has another implementation R
+- **THEN** the closure holds the port's file and F's file, and not R's
+
+#### Scenario: configuration and migrations are in every closure {#testing/FR-001/S3}
+- **WHEN** any test's closure is computed
+- **THEN** it holds `mix.lock`, every file under `config/` and every migration
+
+### Requirement: `testing/FR-002` — the affected run is the tests whose closure changed
+
+`mix test.affected --since <ref>` SHALL run exactly the test files whose
+closure holds a file changed between `<ref>` and the working tree, each
+in its own app, in the lanes `mix test.lanes` uses. A changed file that is
+in no closure SHALL select nothing. With `--explain`, the task SHALL print,
+for each selected file, one changed file that selected it. With
+`--dry-run`, it SHALL print the selection and run nothing.
+
+#### Scenario: a platform change selects only what loads it {#testing/FR-002/S1}
+- **WHEN** the only changed file defines a platform module that one test references and another does not
+- **THEN** the first test is selected and the second is not
+
+#### Scenario: a configuration change selects everything {#testing/FR-002/S2}
+- **WHEN** a file under `config/` changed
+- **THEN** every test file is selected
+
+#### Scenario: a file no closure holds selects nothing {#testing/FR-002/S3}
+- **WHEN** the only changed file is a document under `docs/`
+- **THEN** no test file is selected
+
+#### Scenario: the explanation names the cause {#testing/FR-002/S4}
+- **WHEN** a test is selected with `--explain`
+- **THEN** its line names a changed file in its closure
+
+### Requirement: `testing/FR-003` — a pass is recorded under the closure's content
+
+A test file's key SHALL be a hash over the sorted paths and contents of
+its closure. When a test file passes with no failure, its key SHALL be
+recorded in a store under the repository's git common directory, shared
+by every worktree. A failure, a skip of the whole file, an interrupted run
+and any file tagged `machine_global` SHALL NOT be recorded as a pass. A
+file every test of which the run excluded or skipped SHALL be recorded as
+a skip instead. `mix test.affected` with no `--since` SHALL run every test
+file whose key has neither a recorded pass nor a recorded skip.
+`mix prepush`'s suite step SHALL run that selection.
+
+#### Scenario: a recorded pass is not rerun {#testing/FR-003/S1}
+- **WHEN** a test file passed and nothing in its closure changed since
+- **THEN** `mix test.affected` does not select it
+
+#### Scenario: a change outside the closure keeps the pass {#testing/FR-003/S2}
+- **WHEN** a test file passed and a file outside its closure changed
+- **THEN** its key is unchanged and it is not selected
+
+#### Scenario: a failure is never recorded {#testing/FR-003/S3}
+- **WHEN** a test file fails
+- **THEN** no pass is recorded under its key and it is selected again
+
+#### Scenario: another worktree's pass counts {#testing/FR-003/S4}
+- **WHEN** a test file passed in one worktree and a second worktree holds the same closure contents
+- **THEN** the second worktree does not select it
+
+### Requirement: `testing/FR-004` — a closure that missed a file is reported
+
+`mix test.lanes --full` SHALL run every test file, record its passes, and
+report each test file that failed under a key that already had a recorded
+pass, naming the file as a closure miss. A closure miss SHALL fail the run.
+
+#### Scenario: a stale pass is reported as a miss {#testing/FR-004/S1}
+- **WHEN** a full run fails a test file whose key has a recorded pass
+- **THEN** the run reports that file as a closure miss and fails
