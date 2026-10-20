@@ -19,6 +19,7 @@ defmodule Axonn.Engine.Test.DataCase do
       import Ecto.Query
       import Axonn.Engine.Test.DataCase, only: [errors_on: 1]
       import Axonn.TestKit.Config, only: [with_config: 2]
+      import Axonn.TestKit.Env, only: [with_env: 1]
     end
   end
 

@@ -1,0 +1,42 @@
+defmodule Axonn.Env do
+  @moduledoc """
+  The OS environment as the platform reads it (`testing/FR-049`). Compiled
+  for `:test`, a variable the calling test declared with the test kit's
+  `with_env/1` is read first, along `Axonn.Owner.chain/0` as
+  `Axonn.Config` reads a value, and one declared `nil` reads as unset;
+  compiled for any other environment, these are `System.get_env/2` and
+  `System.get_env/0`.
+  """
+
+  if Mix.env() == :test do
+    @doc "The value of the variable `name`, or `default`."
+    @spec get(String.t(), String.t() | nil) :: String.t() | nil
+    def get(name, default \\ nil) when is_binary(name) do
+      case Axonn.Config.override(__MODULE__, name) do
+        {:ok, nil} -> default
+        {:ok, value} -> value
+        :unset -> default
+        :error -> System.get_env(name, default)
+      end
+    end
+
+    @doc "Every variable, the declared ones over the node's, without those declared unset."
+    @spec all() :: %{String.t() => String.t()}
+    def all do
+      __MODULE__
+      |> Axonn.Config.overrides()
+      |> Enum.reduce(System.get_env(), fn
+        {name, value}, env when is_binary(value) -> Map.put(env, name, value)
+        {name, _unset}, env -> Map.delete(env, name)
+      end)
+    end
+  else
+    @doc "The value of the variable `name`, or `default`."
+    @spec get(String.t(), String.t() | nil) :: String.t() | nil
+    def get(name, default \\ nil) when is_binary(name), do: System.get_env(name, default)
+
+    @doc "Every variable."
+    @spec all() :: %{String.t() => String.t()}
+    def all, do: System.get_env()
+  end
+end
