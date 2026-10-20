@@ -1,0 +1,3 @@
+defmodule <%= @otp %>.DataCase do
+  use AxonnTestKit.DataCase
+end

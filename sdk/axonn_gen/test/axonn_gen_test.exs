@@ -216,7 +216,7 @@ defmodule AxonnGenTest do
       assert test =~ ~S"Enum.any?(submitted, &(&1 in ~w(filled toggle click)))"
       assert test =~ "with each required input of"
       assert test =~ "aimed at another visitor's row"
-      assert_creates(igniter, "test/support/samples.exs")
+      assert_creates(igniter, "test/support/samples.ex")
     end
 
     test "a page that already submits it is left as it was (design/FR-360/S2)" do

@@ -1,8 +1,1 @@
-# A helper script kept beside the tests that use it, such as
-# `test/support/samples.exs`, is loaded before any of them compiles.
-for helper <- Path.wildcard(Path.join(__DIR__, "**/*.exs")),
-    helper != __ENV__.file,
-    not String.ends_with?(helper, "_test.exs"),
-    do: Code.require_file(helper)
-
-ExUnit.start()
+AxonnTestKit.start()

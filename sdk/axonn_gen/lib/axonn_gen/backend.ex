@@ -1,8 +1,8 @@
 defmodule AxonnGen.Backend do
   @moduledoc """
   The edits that give an application its database (`design/FR-330`): the Ash
-  dependencies, the repo in the supervision tree and in each config, the
-  test sandbox, and the runtime credentials read from the environment. The
+  dependencies, the repo in the supervision tree, in each config and in the
+  test helper and cases, and the runtime credentials read from the environment. The
   materializer applies them to a fresh tree and `mix axonn_gen.gen.backend`
   to an existing one, so both write the same bytes.
   """
@@ -38,16 +38,17 @@ defmodule AxonnGen.Backend do
        "config :#{app}, #{repo}, pool: Ecto.Adapters.SQL.Sandbox\n\nconfig :phoenix_test"},
       {:insert, "lib/#{app}/application.ex", "#{repo},", "{Phoenix.PubSub,",
        "#{repo},\n      {Phoenix.PubSub,"},
-      {:insert, "test/test_helper.exs", "Ecto.Migrator", ~r/\A/,
+      {:insert, "test/test_helper.exs", "Ecto.Migrator", "AxonnTestKit.start()",
        """
        # The database is the one the platform provisioned for this application, named
        # by `AXONN_DB_*` in `config/runtime.exs`; its role cannot create another.
        Ecto.Migrator.run(#{repo}, :up, all: true, log: false)
-       Ecto.Adapters.SQL.Sandbox.mode(#{repo}, :manual)
-
+       AxonnTestKit.start(repos: [#{repo}], sandbox: :manual)\
        """},
-      {:insert, "test/pages_test.exs", "Ecto.Adapters.SQL.Sandbox.checkout", "\n\n  test ",
-       "\n\n  setup do\n    :ok = Ecto.Adapters.SQL.Sandbox.checkout(#{repo})\n  end\n\n  test "},
+      {:insert, "test/support/data_case.ex", "repo:", "use AxonnTestKit.DataCase",
+       "use AxonnTestKit.DataCase, repo: #{repo}"},
+      {:insert, "test/support/conn_case.ex", "repo:", ~r/(use AxonnTestKit\.ConnCase, [^\n]*)/,
+       &(&1 <> ", repo: #{repo}")},
       {:create, "config/runtime.exs", "import Config\n"},
       {:append, "config/runtime.exs", "#{repo},", runtime(app, repo)},
       {:create, "priv/repo/migrations/.gitkeep", ""}

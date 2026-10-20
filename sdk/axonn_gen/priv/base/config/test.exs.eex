@@ -7,4 +7,6 @@ config :<%= @app %>, <%= @web %>.Endpoint,
 
 config :phoenix_test, :endpoint, <%= @web %>.Endpoint
 
+config :axonn_app, test_kit: true
+
 config :logger, level: :warning

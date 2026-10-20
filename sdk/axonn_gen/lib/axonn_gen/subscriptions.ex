@@ -52,7 +52,7 @@ defmodule AxonnGen.Subscriptions do
       "test/#{app}/billing/subscriber_isolation_test.exs" =>
         Sources.isolation_test(organizations?),
       "test/#{app}_web/subscribers_test.exs" => WebSources.subscribers_test(),
-      "test/support/entitled.exs" => Sources.entitled()
+      "test/support/entitled.ex" => Sources.entitled()
     }
     |> Map.new(fn {path, source} -> {path, spell.(source)} end)
   end
