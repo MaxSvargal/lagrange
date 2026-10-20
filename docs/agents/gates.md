@@ -59,6 +59,7 @@ declares no fix, and `mix gates.check --write` regenerates it.
 | `axonn.observability.check` | every metric name reads back to a declaration; ports go through their door (`observability/FR-002`) | whole | `compile` | edit each name or file:line above: name a declared target, or call the port through `Binding.call/3` |
 | `lint.max_runs` | a bare `max_runs:` literal past its ceiling is reported (`verification/FR-019`) | diff | `compile` | edit each file:line above: drop the literal or state its reason in a comment |
 | `usage_rules` | the generated skills match the usage rules they come from (`verification/FR-055`) | diff | `compile` | run `mix usage_rules.sync --yes`; `mix fix` runs it |
+| `ash_codegen` | each touched project's snapshots and migrations match its resources (`platform/FR-047`) | diff | `compile` | edit the resource above, or generate its migration with `mix ash.codegen <name>` and the project's `--domains`, `--snapshot-path` and `--migration-path` |
 | `openspec.ash.sync` | derived spec zones match the resources | whole | `compile` | run `mix openspec.ash.sync`; `mix fix` runs it |
 
 `mix prepush`:
@@ -96,6 +97,7 @@ declares no fix, and `mix gates.check --write` regenerates it.
 | `axonn.observability.check` | every metric name reads back to a declaration; ports go through their door (`observability/FR-002`) | whole | `compile` | edit each name or file:line above: name a declared target, or call the port through `Binding.call/3` |
 | `lint.max_runs` | a bare `max_runs:` literal past its ceiling is reported (`verification/FR-019`) | whole | `compile` | edit each file:line above: drop the literal or state its reason in a comment |
 | `usage_rules` | the generated skills match the usage rules they come from (`verification/FR-055`) | whole | `compile` | run `mix usage_rules.sync --yes` |
+| `ash_codegen` | each touched project's snapshots and migrations match its resources (`platform/FR-047`) | whole | `compile` | edit the resource above, or generate its migration with `mix ash.codegen <name>` and the project's `--domains`, `--snapshot-path` and `--migration-path` |
 | `openspec.ash.sync` | derived spec zones match the resources | whole | `compile` | run `mix openspec.ash.sync` |
 | `openspec.check` | every OpenSpec and docs process check | whole | `compile` | edit what the Fix: line under each failing check above names |
 | `sandbox.prewarm_audit` | the generated apps' template lock against OSV | whole | `compile` | edit the advisory above: bump the template lock in range |

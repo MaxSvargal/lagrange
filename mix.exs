@@ -129,6 +129,8 @@ defmodule Axonn.Umbrella.MixProject do
       # suites: the steps and their fixes are `Ops.Gates`, the table docs/agents/gates.md.
       precommit: [&gates(&1, "precommit")],
       prepush: [&gates(&1, "prepush")],
+      # Each layer's domains against its own snapshots and migrations (`platform/FR-047`).
+      "ash.codegen": [&Mix.Task.run("cmd", ["--app", "axonn", "mix", "ash.codegen" | &1])],
       # The gate table in docs/agents/gates.md against `Ops.Gates`; `--write` regenerates it.
       "gates.check": [&gates_check/1],
       # Each rule in CLAUDE.md and docs/agents cites its check or counts as unenforced.
