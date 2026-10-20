@@ -9,6 +9,7 @@ defmodule Axonn.Engine.RunArchive do
   """
   alias Axonn.Engine
   alias Axonn.Engine.Run
+  alias Axonn.Engine.RunArchive.Lines
   alias Axonn.Engine.RunEvent
   alias Axonn.Engine.RunEvent.Compaction
   alias Axonn.Engine.Store
@@ -33,12 +34,19 @@ defmodule Axonn.Engine.RunArchive do
   @doc "Writes `run`'s events to its archive and reads the object back by size."
   @spec write(Run.t(), keyword()) :: {:ok, [RunEvent.t()]} | {:error, term()}
   def write(%Run{} = run, opts \\ []) do
+    written = :counters.new(1, [])
+
     with {:ok, key} <- Store.run_archive_key(run.tenant_id, run.id),
          {:ok, events} <- Engine.list_events_for_run(run.id, @system),
-         body = encode(events),
-         :ok <- Store.put(key, body, "application/gzip", opts),
-         {:ok, %{body: stored}} <- Store.get(key, opts),
-         :ok <- same_size(stored, body) do
+         :ok <-
+           Store.put_stream(
+             key,
+             encode(events, written),
+             "application/gzip",
+             Keyword.put_new(opts, :kind, :run_archive)
+           ),
+         {:ok, %{byte_size: stored}} <- Store.head(key, opts),
+         :ok <- same_size(stored, :counters.get(written, 1)) do
       {:ok, events}
     end
   end
@@ -48,9 +56,14 @@ defmodule Axonn.Engine.RunArchive do
           {:ok, [RunEvent.t()]} | {:error, term()}
   def read(%{tenant_id: tenant_id, id: run_id}, opts \\ []) do
     with {:ok, key} <- Store.run_archive_key(tenant_id, run_id),
-         {:ok, %{body: body}} <- Store.get(key, opts) do
-      decode(body, run_id)
+         {:ok, {:ok, rows}} <- Store.stream_to(key, Lines.new(), opts) do
+      {:ok, Enum.map(rows, &event(&1, run_id))}
+    else
+      {:ok, {:error, reason}} -> {:error, reason}
+      error -> error
     end
+  rescue
+    error in [ErlangError, ArgumentError] -> {:error, {:archive_unreadable, error}}
   end
 
   defp cut(events) do
@@ -64,46 +77,49 @@ defmodule Axonn.Engine.RunArchive do
     end)
   end
 
-  defp same_size(stored, body) when byte_size(stored) == byte_size(body), do: :ok
+  defp same_size(written, written), do: :ok
+  defp same_size(stored, written), do: {:error, {:archive_size_mismatch, written, stored}}
 
-  defp same_size(stored, body),
-    do: {:error, {:archive_size_mismatch, byte_size(body), byte_size(stored)}}
-
-  defp encode(events) do
-    events
-    |> Enum.map(fn event ->
-      [
-        Jason.encode_to_iodata!(%{
-          id: event.id,
-          seq: event.seq,
-          kind: event.kind,
-          stage_id: event.stage_id,
-          payload: event.payload,
-          occurred_at: event.occurred_at,
-          inserted_at: event.inserted_at
-        }),
-        ?\n
-      ]
-    end)
-    |> :zlib.gzip()
+  defp encode(events, written) do
+    Stream.transform(
+      events,
+      &gzip/0,
+      fn event, z -> {deflated(z, line(event), :none, written), z} end,
+      fn z -> {deflated(z, [], :finish, written), z} end,
+      &:zlib.close/1
+    )
   end
 
-  defp decode(body, run_id) do
-    body
-    |> :zlib.gunzip()
-    |> String.split("\n", trim: true)
-    |> Enum.reduce_while({:ok, []}, fn line, {:ok, acc} ->
-      case Jason.decode(line) do
-        {:ok, row} -> {:cont, {:ok, [event(row, run_id) | acc]}}
-        {:error, error} -> {:halt, {:error, error}}
-      end
-    end)
-    |> case do
-      {:ok, events} -> {:ok, Enum.reverse(events)}
-      error -> error
+  defp gzip do
+    z = :zlib.open()
+    :ok = :zlib.deflateInit(z, :default, :deflated, 31, 8, :default)
+    z
+  end
+
+  defp deflated(z, data, flush, written) do
+    case z |> :zlib.deflate(data, flush) |> IO.iodata_to_binary() do
+      "" ->
+        []
+
+      bytes ->
+        :counters.add(written, 1, byte_size(bytes))
+        [bytes]
     end
-  rescue
-    error in [ErlangError, ArgumentError] -> {:error, {:archive_unreadable, error}}
+  end
+
+  defp line(event) do
+    [
+      Jason.encode_to_iodata!(%{
+        id: event.id,
+        seq: event.seq,
+        kind: event.kind,
+        stage_id: event.stage_id,
+        payload: event.payload,
+        occurred_at: event.occurred_at,
+        inserted_at: event.inserted_at
+      }),
+      ?\n
+    ]
   end
 
   defp event(row, run_id) do

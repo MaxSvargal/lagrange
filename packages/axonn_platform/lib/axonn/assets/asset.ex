@@ -185,6 +185,9 @@ defmodule Axonn.Assets.Asset do
     attribute(:variant_id, :uuid, public?: true)
     attribute(:poster_key, :string, public?: true)
 
+    attribute(:upload_id, :string, public?: true)
+    attribute(:declared_size, :integer, public?: true, constraints: [min: 0])
+
     create_timestamp(:inserted_at)
     update_timestamp(:updated_at)
   end
@@ -309,6 +312,53 @@ defmodule Axonn.Assets.Asset do
       change(set_attribute(:origin, :uploaded))
       change(set_attribute(:state, :reserved))
       change(Axonn.Assets.Changes.DeriveKey)
+    end
+
+    create :reserve_upload do
+      description("""
+      Reserves an asset a person's browser uploads straight to the store
+      (`assets/FR-016`): refuses a declared size over the asset ceiling, derives
+      the key and starts its multipart upload. The media type is unknown until
+      `:confirm_upload` reads the stored bytes.
+      """)
+
+      accept([:tenant_id, :project_id])
+
+      argument :filename, :string do
+        allow_nil?(false)
+        constraints(min_length: 1, trim?: true)
+      end
+
+      argument :declared_size, :integer do
+        allow_nil?(false)
+        constraints(min: 1)
+      end
+
+      validate(Axonn.Assets.Validations.UnderCeiling)
+
+      change(set_attribute(:filename, arg(:filename)))
+      change(set_attribute(:declared_size, arg(:declared_size)))
+      change(set_attribute(:media_type, "application/octet-stream"))
+      change(set_attribute(:origin, :uploaded))
+      change(set_attribute(:state, :reserved))
+      change(Axonn.Assets.Changes.DeriveKey)
+      change(Axonn.Assets.Changes.StartUpload)
+    end
+
+    update :confirm_upload do
+      description("""
+      Completes a direct upload and stores the asset from what the store holds
+      (`assets/FR-016`): its size must equal the declared size, its media type
+      is read from its leading bytes and its checksum by streaming it. A refused
+      type deletes the object and names the reason.
+      """)
+
+      accept([])
+      require_atomic?(false)
+      transaction?(false)
+
+      validate(attribute_equals(:state, :reserved))
+      change(Axonn.Assets.Changes.ConfirmUpload)
     end
 
     create :reserve_referenced do

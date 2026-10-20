@@ -181,6 +181,10 @@ defmodule Axonn.Storage.Objects do
   @spec max_bytes() :: pos_integer()
   def max_bytes, do: @max_bytes
 
+  @doc "The size of each part but the last in a multipart write, in bytes."
+  @spec part_bytes() :: pos_integer()
+  def part_bytes, do: @part_bytes
+
   @doc """
   Writes bytes under a derived key.
 
@@ -346,7 +350,13 @@ defmodule Axonn.Storage.Objects do
 
   defp finish(%{upload: upload, pending: pending, number: number} = state, key, _type, opts) do
     with {:ok, etag} <- upload_part(key, upload.id, number + 1, pending, opts),
-         :ok <- complete_multipart(key, upload.id, Enum.reverse([{number + 1, etag} | upload.parts]), opts) do
+         :ok <-
+           complete_multipart(
+             key,
+             upload.id,
+             Enum.reverse([{number + 1, etag} | upload.parts]),
+             opts
+           ) do
       :ok
     else
       {:error, reason} ->
@@ -362,7 +372,9 @@ defmodule Axonn.Storage.Objects do
     Stream.transform(
       source,
       fn -> {[], 0} end,
-      fn chunk, {buffer, held} -> cut([buffer, chunk], held + IO.iodata_length(chunk), size, []) end,
+      fn chunk, {buffer, held} ->
+        cut([buffer, chunk], held + IO.iodata_length(chunk), size, [])
+      end,
       fn
         {_buffer, 0} = acc -> {[], acc}
         {buffer, held} -> {[IO.iodata_to_binary(buffer)], {[], held}}
@@ -528,8 +540,12 @@ defmodule Axonn.Storage.Objects do
       case request(:get, key, opts, headers: [{"range", "bytes=#{first}-#{last}"}]) do
         {:ok, %{status: status, body: body} = response} when status in 200..299 ->
           if is_binary(body),
-            do: {:ok, %{body: binary_part(body, 0, min(byte_size(body), Range.size(range))),
-                        content_type: header(response, "content-type")}},
+            do:
+              {:ok,
+               %{
+                 body: binary_part(body, 0, min(byte_size(body), Range.size(range))),
+                 content_type: header(response, "content-type")
+               }},
             else: {:error, {:object_body_not_bytes, type_of(body)}}
 
         {:ok, %{status: 416}} ->
@@ -561,6 +577,11 @@ defmodule Axonn.Storage.Objects do
       other -> refuse(other, key)
     end
   end
+
+  @doc "The size and SHA-256 of a stored object, read by streaming it."
+  @spec digest(String.t(), keyword()) ::
+          {:ok, %{byte_size: non_neg_integer(), checksum: String.t()}} | {:error, refusal()}
+  def digest(key, opts \\ []), do: stream_to(key, Axonn.Storage.Objects.Digest.new(), opts)
 
   @doc """
   Presigned `UploadPart` URLs for one reserved key and upload id, valid for
@@ -811,7 +832,8 @@ defmodule Axonn.Storage.Objects do
     |> Req.request()
     |> case do
       {:ok, response} ->
-        {:ok, %{status: response.status, headers: response.headers, body: collected(response, into)}}
+        {:ok,
+         %{status: response.status, headers: response.headers, body: collected(response, into)}}
 
       {:error, reason} ->
         {:error, reason}
@@ -822,7 +844,9 @@ defmodule Axonn.Storage.Objects do
     fn {:data, data}, {req, resp} ->
       if resp.status in 200..299 do
         {acc, fun} = Req.Response.get_private(resp, :collector) || Collectable.into(collectable)
-        {:cont, {req, Req.Response.put_private(resp, :collector, {fun.(acc, {:cont, data}), fun})}}
+
+        {:cont,
+         {req, Req.Response.put_private(resp, :collector, {fun.(acc, {:cont, data}), fun})}}
       else
         {:cont, {req, %{resp | body: resp.body <> data}}}
       end

@@ -62,6 +62,28 @@ if Mix.env() == :test do
             assert {:error, :object_not_found} = @adapter.get(key, opts)
           end
 
+          @tag subject: "Axonn.Engine.Store#stream/#{inspect(@adapter)}"
+          test "a streamed put reads back whole, streamed and by size",
+               %{opts: opts, tenant_id: tenant_id} do
+            key = @adapter.artifact_key(%{tenant_id: tenant_id, id: Ecto.UUID.generate()})
+            chunks = [<<0, 1, 2>>, "", "streamed", <<255>>]
+            body = IO.iodata_to_binary(chunks)
+
+            assert :ok = @adapter.put_stream(key, Stream.map(chunks, & &1), "text/plain", opts)
+            assert {:ok, %{body: ^body}} = @adapter.get(key, opts)
+            assert {:ok, ^body} = @adapter.stream_to(key, "", opts)
+            assert {:ok, %{byte_size: size}} = @adapter.head(key, opts)
+            assert size == byte_size(body)
+          end
+
+          @tag subject: "Axonn.Engine.Store#stream_absent/#{inspect(@adapter)}"
+          test "an absent key is not found streamed or by size",
+               %{opts: opts, tenant_id: tenant_id} do
+            key = @adapter.artifact_key(%{tenant_id: tenant_id, id: Ecto.UUID.generate()})
+            assert {:error, :object_not_found} = @adapter.stream_to(key, "", opts)
+            assert {:error, :object_not_found} = @adapter.head(key, opts)
+          end
+
           @tag subject: "Axonn.Engine.Store#keys/#{inspect(@adapter)}"
           test "keys carry the tenant and differ per tenant, run and call",
                %{tenant_id: tenant_id, run_id: run_id} do

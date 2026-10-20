@@ -21,6 +21,39 @@ defmodule Axonn.Engine.Store.Fake do
     end
   end
 
+  @impl true
+  def put_stream(key, source, content_type, opts) when is_binary(key) do
+    body = Enum.into(source, <<>>)
+
+    case Keyword.get(opts, :max_bytes) do
+      limit when is_integer(limit) and byte_size(body) > limit ->
+        {:error, {:object_too_large, limit}}
+
+      _limit ->
+        put(key, body, content_type, opts)
+    end
+  end
+
+  @impl true
+  def stream_to(key, into, opts) when is_binary(key) do
+    with {:ok, %{body: body}} <- get(key, opts) do
+      {:ok, Enum.into([slice(body, Keyword.get(opts, :range))], into)}
+    end
+  end
+
+  @impl true
+  def head(key, opts) when is_binary(key) do
+    with {:ok, %{body: body, content_type: type}} <- get(key, opts),
+         do: {:ok, %{byte_size: byte_size(body), content_type: type}}
+  end
+
+  defp slice(body, nil), do: body
+
+  defp slice(body, first..last//1) do
+    from = min(first, byte_size(body))
+    binary_part(body, from, min(last + 1, byte_size(body)) - from)
+  end
+
   @doc "Drops the blob under `key`."
   def delete(key) when is_binary(key) do
     :ets.delete(table(), key)
