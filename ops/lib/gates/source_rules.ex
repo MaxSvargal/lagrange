@@ -1,3 +1,4 @@
+if !Code.ensure_loaded?(Ops.TestKitPaths), do: Code.require_file("../test_kit_paths.ex", __DIR__)
 if !Code.ensure_loaded?(Ops.SourceCache), do: Code.require_file("../source_cache.ex", __DIR__)
 
 defmodule Ops.Gates.SourceRules do
@@ -88,6 +89,7 @@ defmodule Ops.Gates.SourceRules do
     |> List.wrap()
     |> Enum.flat_map(&Path.wildcard(Path.join(root, &1)))
     |> Enum.map(&Path.relative_to(&1, root))
+    |> Enum.reject(&Ops.TestKitPaths.test_kit?/1)
     |> Enum.uniq()
     |> Enum.sort()
   end

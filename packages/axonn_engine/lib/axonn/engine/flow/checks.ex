@@ -12,22 +12,22 @@ defmodule Axonn.Engine.Flow.Checks do
   @spec subject(module(), Step.t()) :: String.t()
   def subject(flow, %Step{name: name}), do: "#{inspect(flow)}.#{name}"
 
-  @doc "Checks `requires` on the state before the body."
+  @doc false
   @spec requires(module(), Step.t(), map(), term(), map()) :: :ok
   def requires(flow, step, state, context, meta),
     do: check(flow, step, :requires, [state, context], meta)
 
-  @doc "Checks `ensures` on the body's `{:ok, output}` and the state it ran on."
+  @doc false
   @spec ensures(module(), Step.t(), map(), map(), map()) :: :ok
   def ensures(flow, step, output, state, meta),
     do: check(flow, step, :ensures, [output, state], meta)
 
-  @doc "Checks `invariant` on the state with the step's output folded in."
+  @doc false
   @spec invariant(module(), Step.t(), map(), term(), map()) :: :ok
   def invariant(flow, step, state_after, context, meta),
     do: check(flow, step, :invariant, [state_after, context], meta)
 
-  @doc "Whether `requires` holds on `state`, without recording; a step without one accepts all."
+  @doc false
   @spec accepts?(Step.t(), map(), term()) :: boolean()
   def accepts?(%Step{requires: nil}, _state, _context), do: true
 

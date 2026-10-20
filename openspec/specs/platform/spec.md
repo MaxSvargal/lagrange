@@ -645,3 +645,201 @@ address policy decides every request a confined browser or CLI makes.
 - **WHEN** Design's source is listed
 - **THEN** none of the moved files is there, among them `reference/fetch.ex`, `reference/fonts.ex`, `render/`, `browser_sandbox.ex`, `variant/fold.ex` and `variant/person_edit/vocabulary.ex`
 - **AND** none of `port/egress_proxy.ex`, `capture/egress_proxy.ex`, `capture/egress_bridge.ex` and `reference/forward_proxy.ex` is there
+
+### Requirement: `platform/FR-002` — hosting, image model access and tenant workers use the vocabulary's names
+
+The context that hosts generated applications SHALL be the `Axonn.Hosting`
+namespace and Ash domain. Image model access SHALL be `Axonn.ModelAccess.Images`.
+The tenant-fair Oban engine and the per-tenant worker base SHALL be in
+`Axonn.Tenancy`. No module SHALL be named under `Axonn.Sandbox`,
+`Axonn.ImageGeneration` or `Axonn.Workers`, except the transition stubs
+below. `Sandbox` remains the word for an isolated runtime: the `ex_sandbox`
+and `ash_sandbox` libraries, and columns and modules that name that runtime.
+
+Hosting's storage and signals SHALL use its name. Its tables are prefixed
+`hosting_`, its queues `hosting_`, and its telemetry events start with
+`[:axonn, :hosting]`. A hosted application's own database, role and
+credential SHALL keep the names they were created with, because they are
+external names, not hosting's storage.
+
+A rename SHALL NOT strand work or readers during a rolling deploy. A job
+stored under an old worker name or queue SHALL run under the renamed
+worker. A node of the previous release SHALL read and write hosting's rows
+through the old table names. These transition names (a stub per renamed
+worker, a view per renamed table, the old queues) SHALL last one release.
+They are listed in one place and removed by `drop-the-old-platform-names`.
+
+The `sandbox` capability keeps its name and ids, and the spec region
+derived from `Axonn.Hosting` SHALL be written into it.
+
+#### Scenario: no module lives under an old name {#platform/FR-002/S1}
+- **WHEN** the umbrella's loaded modules are listed
+- **THEN** none is under `Axonn.Sandbox`, `Axonn.ImageGeneration` or `Axonn.Workers`, except the stubs listed in `hosting/renamed_workers.ex`
+- **AND** `Axonn.Hosting` is a configured Ash domain and `Axonn.Sandbox` is not
+
+#### Scenario: a job stored under an old worker name runs {#platform/FR-002/S2}
+- **WHEN** a job whose worker is an old name is performed
+- **THEN** the renamed worker performs it, with the same arguments
+
+#### Scenario: hosting's storage and signals use its name {#platform/FR-002/S3}
+- **WHEN** the tables of `Axonn.Hosting`'s resources, the queues of its workers and the telemetry events it emits are listed
+- **THEN** every table and queue starts with `hosting_`, and every event with `[:axonn, :hosting]`
+- **AND** no source file under `apps/*/lib` names a `[:axonn, :sandbox` event
+
+#### Scenario: the hosting domain's derived spec region lands in the sandbox capability {#platform/FR-002/S4}
+- **WHEN** `mix openspec.ash.sync --check` runs
+- **THEN** it reads and writes `openspec/specs/sandbox/spec.md` for `Axonn.Hosting`, and no `openspec/specs/hosting/` is expected
+
+### Requirement: `platform/FR-038` — the engine's source holds no product prompt, module or item word
+
+The engine's source, `apps/axonn/lib/axonn/engine`, SHALL hold only code
+and prompts that any pipeline uses. A prompt, module or worker that one
+product uses SHALL live with that product, and the product SHALL load
+its own prompts. The engine SHALL name the units a flow fans out over as
+items, never as lanes or variants. A run event kind that one product
+records SHALL be declared by that product.
+
+#### Scenario: the engine ships no product prompt {#platform/FR-038/S1}
+- **WHEN** the engine's shipped prompt directory is listed
+- **THEN** it holds no `capture.*` or `tool.*` file
+- **AND** it holds none of the product sections `fragment.section.build`, `fragment.section.build.missing`, `fragment.section.design_issues` and `fragment.section.materialized_design`
+
+#### Scenario: no product module is defined under the engine {#platform/FR-038/S2}
+- **WHEN** the engine's source is read
+- **THEN** none of `renders.ex`, `project_plan.ex`, `project_plan/`, `hosts.ex`, `protected_regions.ex`, `hand_written.ex`, `first_pass.ex`, `client_error.ex`, `client_error/`, `render_errors.ex`, `addressee_kind.ex`, `workers/send_held_brief_now_worker.ex` and `workers/start_held_brief_worker.ex` exists there
+- **AND** no file under it defines a module whose name holds `HeldBrief`, `ProjectPlan`, `Renders` or `HandWritten`
+
+#### Scenario: the engine speaks of items, not lanes or variants {#platform/FR-038/S3}
+- **WHEN** the engine's source is searched for `lane` or `lanes` as a word or an identifier part, or for `variant_id`, `design_copy`, `proof_passed` or `proof_not_run`
+- **THEN** no line matches
+
+### Requirement: `platform/FR-034` — hosting generated applications is a product capability
+
+Hosting a generated application SHALL be a capability of the product that
+generates applications, not a platform service. That capability covers:
+
+- environments, deployments and BEAM sandboxes;
+- the per-application data store and payment connection;
+- custom domains, the edge proxy and its certificate gate;
+- the AI gateway that generated applications call.
+
+No platform service and no framework module SHALL name a module of it.
+
+The platform keeps what any product needs to sell to and serve its
+customers: accounts, tenancy, billing, metering, storage and assets,
+notifications, inbound and outbound webhooks, operators, passkeys,
+verification and observability. A platform service that needs a mechanism
+the hosting capability also uses, such as resolving a DNS TXT record to
+verify an email domain, gets it from a platform service, never from hosting.
+
+The rule is measured on the domain reference graph, like
+`platform/FR-001`. It is what lets a product that hosts nothing ship
+without hosting.
+
+#### Scenario: no platform or framework node names hosting {#platform/FR-034/S1}
+- **WHEN** the domain reference graph is measured
+- **THEN** no L1 or L2 node has an outbound reference to `Hosting`, `Routing` or the AI gateway
+- **AND** adding one fails the build with the edge named, even after the baseline is regenerated
+
+#### Scenario: an email domain verifies without hosting {#platform/FR-034/S2}
+- **WHEN** a person verifies their organization's email domain by a DNS TXT record
+- **THEN** the record is resolved by a platform service
+- **AND** the verification succeeds and fails exactly as it did before, with the same message
+
+### Requirement: `platform/FR-035` — a product declares the facts the platform serves it by
+
+A platform service SHALL NOT enumerate the facts of one product. A release
+holds one product, named in configuration, and that product SHALL declare:
+
+- its identity: name, theme, default currency and payment provider;
+- its notification subjects, each with its sender and its default;
+- its notification channels, each with its adapter;
+- its guidance kinds, in the order the person is asked;
+- its meters;
+- its inbound webhook sources and their verifiers.
+
+Plans and prices are not declared. They are billing records the product
+seeds, and an operator can change them without a deploy. Deployment values
+are not declared either. Domains, sender address, legal details and
+credentials come from the release's runtime configuration, so one product
+can run in several places without a code change. There is no separate brand
+concept: a product's identity is part of its declaration.
+
+A declaration that names a missing module, or a subject or kind the
+platform already owns, SHALL fail the product's compilation, naming the
+value and the file. The platform SHALL read the declaration at run time.
+No platform module compiles against a product, so changing a declaration
+recompiles no platform module.
+
+A write of a subject or kind that the product does not declare SHALL be
+refused, naming the field. A stored row that holds a value the product no
+longer declares SHALL be kept and still read. The person sees their other
+preferences and notifications unchanged, the row is skipped where it would
+be acted on, and the skip is logged once with its value.
+
+A notification SHALL be delivered through a channel port, on the
+channels the product declares. Email is the only channel this change
+provides.
+
+#### Scenario: Axonn's declaration reproduces today's lists {#platform/FR-035/S1}
+- **WHEN** the builder's release boots
+- **THEN** the declared notification subjects, guidance kinds, meters and inbound sources equal today's, in today's order
+- **AND** every mail Axonn sends today goes to the same recipients with the same content, from the sender address in runtime configuration
+
+#### Scenario: a declaration that collides with the platform does not compile {#platform/FR-035/S2}
+- **WHEN** a product declares the notification subject `:member_joined`, which the platform owns
+- **THEN** the product's compilation fails
+- **AND** the error names the subject and the declaring file
+
+#### Scenario: an orphaned preference is tolerated {#platform/FR-035/S3}
+- **WHEN** a person's notification preference names a subject the product no longer declares
+- **THEN** reading their preferences returns the others unchanged and does not raise
+- **AND** the notification path skips the orphaned row and logs its subject once
+
+#### Scenario: the platform does not compile against the product {#platform/FR-035/S4}
+- **WHEN** the compile-time dependency graph of the umbrella is computed
+- **THEN** no platform module has a compile-time dependency on a product module
+- **AND** adding a subject to the product's declaration recompiles no platform module
+
+### Requirement: `platform/FR-036` — framework source carries no product vocabulary
+
+The framework SHALL describe processes in its own terms: run, step, stage,
+gate, ask, artifact, tool, check, effect, spend. A seam that a product
+implements SHALL receive its inputs as declared data, not as one product's
+fields. The framework is the engine, model access, tracing, observability
+and the shell. The words that belong to one product are lane, brief,
+page, acceptance, capture, design, environment, deploy, publish, canvas and
+project plan; a ceiling counts them in framework source. The ceiling
+SHALL only go down, and a word whose count reaches zero SHALL be added to
+the forbidden list. That is so a second product finds no field it must
+fake to satisfy a seam.
+
+#### Scenario: the vocabulary count never rises {#platform/FR-036/S1}
+- **WHEN** a change adds an occurrence of a counted word to framework source
+- **THEN** the build fails with the file, the word and the new count
+- **AND** lowering a count passes and lowers the stored ceiling
+
+#### Scenario: a prompt source takes declared inputs {#platform/FR-036/S2}
+- **WHEN** a role that declares inputs `a` and `b` is prompted
+- **THEN** the prompt source receives exactly those inputs as one map
+- **AND** a role from a product that has no lanes, briefs or pages is prompted without any of those fields
+
+### Requirement: `platform/FR-037` — a release holds the platform, the framework and one product
+
+The umbrella SHALL build a release whose contents are the platform, the
+framework and the products it names. A release without the app builder
+SHALL start with:
+
+- no hosting process;
+- no `/gateway/v1` route;
+- no hosting supervisor child;
+- no Oban queue that only hosting uses.
+
+Its platform SHALL serve sign-in, billing and notifications from that
+product's declaration alone. The builder's release SHALL keep every
+process, route and queue it has today.
+
+#### Scenario: a fixture product boots without the builder {#platform/FR-037/S1}
+- **WHEN** a release is built from the platform, the framework and a fixture product
+- **THEN** it boots and a person can sign in, see the fixture's plans and receive the fixture's notification
+- **AND** no hosting process, route or queue is present

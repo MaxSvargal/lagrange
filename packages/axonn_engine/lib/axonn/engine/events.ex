@@ -180,16 +180,7 @@ defmodule Axonn.Engine.Events do
       Logger.warning("agents: an after-commit callback failed: #{inspect({kind, reason})}")
   end
 
-  @doc """
-  Broadcast one persisted event to its run's subscribers.
-
-  Called only by `Axonn.Engine.Changes.EmitRunEvent`, after the row is
-  committed. A failure is returned, not raised: the event is durable, and a
-  subscriber that missed it re-reads history on its next connect.
-
-  Inside `transact/2` the event is queued instead and goes out on commit,
-  answering `{:ok, :deferred}`.
-  """
+  @doc false
   @spec publish(Axonn.Engine.RunEvent.t()) :: {:ok, :sent | :deferred} | {:error, term()}
   def publish(%{run_id: _run_id, kind: _kind} = event) do
     case Process.get(@deferred) do

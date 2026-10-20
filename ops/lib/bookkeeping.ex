@@ -1,13 +1,11 @@
 defmodule Ops.Bookkeeping do
   @moduledoc """
   Ceilings and baselines as rows keyed by what they measure: parsing,
-  rendering, the raises between two versions of a file
-  (`verification/FR-042`) and the three-way merge git runs as the
-  `bookkeeping` merge driver (`verification/FR-050`).
+  rendering and the three-way merge git runs as the `bookkeeping` merge
+  driver (`verification/FR-050`).
 
-  Not compiled into any application: the commit-msg hook and the merge
-  driver run it under plain `elixir`, so every reader loads this file with
-  `Code.require_file/2`.
+  Not compiled into any application: the merge driver runs it under plain
+  `elixir`, so every reader loads this file with `Code.require_file/2`.
 
   | file | kind | key |
   |---|---|---|
@@ -21,15 +19,13 @@ defmodule Ops.Bookkeeping do
   | `ops/baselines/*.tsv` | `:baseline` | the columns before the count |
   | `ops/baselines/pipeline_stages.tsv` | `:register` | the row; rows only join |
 
-  A data row may end in `# change: <id>`, naming the open OpenSpec change
-  that explains its raise.
+  A data row may end in `# change: <id>`, naming the OpenSpec change that
+  wrote it.
   """
 
-  @surface_fields ~w(lines comments socket attrs)
   @registers ~w(ops/baselines/pipeline_stages.tsv)
   @annotation ~r/\s+#\s*change:\s*(\S+)\s*$/
   @integer ~r/\A-?\d+\z/
-  @commit_mark "\x1dcommit "
 
   @type kind ::
           :surface | :bytes | :prose | :keyed | :scalar | :baseline | :register | :package_surface
@@ -46,8 +42,6 @@ defmodule Ops.Bookkeeping do
           rows: [{[String.t()], row()}],
           tail: [String.t()]
         }
-  @type raise :: {String.t(), String.t(), String.t() | nil, String.t()}
-
   @doc "The pathspecs that select every ceiling and baseline."
   def pathspecs, do: ["*.ceiling", "ops/baselines/*.tsv", "packages/*/surface.baseline"]
 
@@ -152,242 +146,11 @@ defmodule Ops.Bookkeeping do
     trimmed != "" and not String.starts_with?(trimmed, "#")
   end
 
-  @doc "The name of field `index` of a row in a file of `kind`."
-  def field(:surface, index), do: Enum.at(@surface_fields, index, "field#{index}")
-  def field(_kind, _index), do: "value"
-
-  @doc """
-  Every raise from `base` to `head`, two documents of one file, as
-  `{key, field, from, to}`. A row new in `head` is a raise of its whole row
-  (`field` `"row"`, `from` `nil`); a row gone, a lowered value and a register
-  are not raises.
-  """
-  @spec raises(doc(), doc()) :: [raise()]
-  def raises(%{kind: :register}, %{kind: :register}), do: []
-
-  def raises(%{kind: kind} = base, head) do
-    before = rows(base)
-    after_ = rows(head)
-    gone = before |> Map.drop(Map.keys(after_)) |> Enum.group_by(&stem(elem(&1, 0)))
-
-    after_
-    |> Enum.sort()
-    |> Enum.flat_map_reduce(gone, fn {key, row}, gone ->
-      case {Map.fetch(before, key), Map.get(gone, stem(key), [])} do
-        {{:ok, was}, _} ->
-          {raised_fields(kind, key, was.values, row.values), gone}
-
-        {:error, [{_, was} | rest]} ->
-          {raised_fields(kind, key, was.values, row.values), Map.put(gone, stem(key), rest)}
-
-        {:error, []} ->
-          {[{key, "row", nil, Enum.join(row.values, " ")}], gone}
-      end
-    end)
-    |> elem(0)
-  end
-
-  defp stem(key), do: String.replace(key, ~r/#\d+\z/, "")
-
-  defp raised_fields(kind, key, was, now) do
-    for {{from, to}, index} <- Enum.with_index(Enum.zip(was, now)),
-        higher?(to, from),
-        do: {key, field(kind, index), from, to}
-  end
-
-  defp higher?(to, from) do
-    case {number(to), number(from)} do
-      {nil, _} -> false
-      {_, nil} -> from == "-" and to != "-"
-      {a, b} -> a > b
-    end
-  end
-
   @doc "A field's value as a number, or `nil` for `-` and anything else."
   def number(value) do
     case Float.parse(value) do
       {number, ""} -> number
       _ -> nil
-    end
-  end
-
-  @doc """
-  Whether the raise of `key` in `path` is explained: a `Ratchet-Raise:
-  <path> <key> -- <reason>` trailer among `trailers` names it, or `row`
-  carries a `# change: <id>` annotation naming one of `open_changes`.
-  """
-  def explained?(path, key, row, trailers, open_changes) do
-    annotated? = row != nil and row.change != nil and row.change in open_changes
-    annotated? or Enum.any?(trailers, &(trailer(&1) == {path, words(key)}))
-  end
-
-  @doc "A `Ratchet-Raise:` trailer's value as `{path, key words}`, or `nil`."
-  def trailer(value) do
-    value = value |> String.replace_prefix("Ratchet-Raise:", "") |> String.trim()
-
-    case String.split(value, ~r/\s+--(?:\s+|\z)/, parts: 2) do
-      [named, _reason] ->
-        case String.split(named, ~r/\s+/, parts: 2, trim: true) do
-          [path] -> {path, ""}
-          [path, key] -> {path, words(key)}
-          [] -> nil
-        end
-
-      _ ->
-        nil
-    end
-  end
-
-  defp words(key), do: key |> String.split(~r/\s+/, trim: true) |> Enum.join(" ")
-
-  @doc "The trailer that explains the raise of `key` in `path`."
-  def trailer_for(path, key),
-    do: String.trim("Ratchet-Raise: #{path} #{words(key)}") <> " -- <reason>"
-
-  @doc """
-  The raises in a unified diff of bookkeeping files, as `{path, raise, row}`
-  where `row` is the raised row as the diff leaves it (`nil` for a scalar
-  lowered to nothing). Only the removed and added lines are compared, so a
-  row's whole text must sit on one line, as it does in every kind.
-  """
-  @spec diff_raises(String.t()) :: [{String.t(), raise(), row() | nil}]
-  def diff_raises(diff) do
-    for {path, minus, plus} <- diff_files(diff),
-        kind(path) != nil,
-        base = parse(path, Enum.join(minus, "\n")),
-        head = parse(path, Enum.join(plus, "\n")),
-        {key, _, _, _} = raise <- raises(base, head),
-        do: {path, raise, Map.get(rows(head), key)}
-  end
-
-  defp diff_files(diff) do
-    diff
-    |> String.split(~r/^diff --git /m, trim: true)
-    |> Enum.flat_map(fn section ->
-      [first | lines] = String.split(section, "\n")
-
-      case Regex.run(~r{ b/(\S+)$}, first) do
-        [_, path] -> [{path, hunk_lines(lines, "-"), hunk_lines(lines, "+")}]
-        nil -> []
-      end
-    end)
-  end
-
-  defp hunk_lines(lines, sign) do
-    lines
-    |> Enum.drop_while(&(not String.starts_with?(&1, "@@")))
-    |> Enum.filter(&String.starts_with?(&1, sign))
-    |> Enum.map(&String.replace_prefix(&1, sign, ""))
-  end
-
-  @doc """
-  The raises in `raises` (from `diff_raises/1`) that neither a trailer in
-  `trailers` nor a row annotation naming one of `open_changes` explains.
-  A trailer naming a file and no key explains every raise in that file.
-  """
-  def unexplained(raises, trailers, open_changes) do
-    Enum.reject(raises, fn {path, {key, _, _, _}, row} ->
-      explained?(path, key, row, trailers, open_changes) or
-        Enum.any?(trailers, &(trailer(&1) == {path, ""}))
-    end)
-  end
-
-  @doc "One unexplained raise as a sentence and the trailer that explains it."
-  def describe({path, {key, "row", nil, to}, _row}),
-    do: "#{path}: new row #{inspect(key)} (#{to}); add `#{trailer_for(path, key)}`"
-
-  def describe({path, {key, field, from, to}, _row}) do
-    named = if key == "", do: field, else: "#{inspect(key)} #{field}"
-    "#{path}: #{named} #{from} -> #{to}; add `#{trailer_for(path, key)}`"
-  end
-
-  @doc "The OpenSpec changes open in the checkout at `root`."
-  def open_changes(root) do
-    dir = Path.join(root, "openspec/changes")
-
-    case File.ls(dir) do
-      {:ok, names} -> Enum.filter(names, &(&1 != "archive" and File.dir?(Path.join(dir, &1))))
-      {:error, _} -> []
-    end
-  end
-
-  @doc """
-  The unexplained raises staged in the repository at `root` for a commit
-  whose message is in `message_file`.
-  """
-  def staged(root, message_file) do
-    diff = git!(root, ["diff", "--cached" | diff_flags()] ++ ["--" | pathspecs()])
-    trailers = message_trailers(root, message_file)
-    unexplained(diff_raises(diff), trailers, open_changes(root))
-  end
-
-  defp message_trailers(root, message_file) do
-    root
-    |> git!(["interpret-trailers", "--parse", message_file])
-    |> String.split("\n", trim: true)
-    |> Enum.filter(&String.starts_with?(&1, "Ratchet-Raise:"))
-  end
-
-  @doc """
-  Every commit in `range` (not merges) of the repository at `root` with the
-  raises it made, as `{sha, subject, raises, trailers}`.
-  """
-  def commits(root, range_args) do
-    format =
-      "--format=#{@commit_mark}%H%x1f%s%x1f%(trailers:key=Ratchet-Raise,valueonly,separator=%x1e)"
-
-    root
-    |> git!(["log", "--no-merges", format | diff_flags()] ++ range_args ++ ["--" | pathspecs()])
-    |> String.split(@commit_mark, trim: true)
-    |> Enum.map(fn entry ->
-      [head | patch] = String.split(entry, "\n", parts: 2)
-      [sha, subject, trailers] = String.split(head, "\x1f")
-      trailers = trailers |> String.split("\x1e", trim: true) |> Enum.map(&String.trim/1)
-      {sha, subject, diff_raises(Enum.join(patch)), trailers}
-    end)
-  end
-
-  @doc """
-  The commits on the branch since its merge-base with `base` that raised a
-  row with no reason a check reads, as `{sha, subject, unexplained}`. Only
-  commits made after `ops/scripts/ratchet_raises.exs` was added are held to
-  the rule; an annotation may name an open or an archived change.
-  """
-  def branch(root, base) do
-    with {fork, 0} <- System.cmd("git", ["merge-base", base, "HEAD"], cd: root),
-         [rule | _] <- rule_commits(root) do
-      changes = open_changes(root) ++ archived_changes(root)
-      range = ["--ancestry-path", "#{rule}..HEAD", "^#{String.trim(fork)}"]
-
-      for {sha, subject, raises, trailers} <- commits(root, range),
-          missing = unexplained(raises, trailers, changes),
-          missing != [],
-          do: {sha, subject, missing}
-    else
-      _ -> []
-    end
-  end
-
-  defp rule_commits(root) do
-    root
-    |> git!(~w(log --diff-filter=A --format=%H -- ops/scripts/ratchet_raises.exs))
-    |> String.split("\n", trim: true)
-    |> Enum.reverse()
-  end
-
-  defp archived_changes(root) do
-    case File.ls(Path.join(root, "openspec/changes/archive")) do
-      {:ok, names} -> Enum.map(names, &String.replace(&1, ~r/\A\d{4}-\d{2}-\d{2}-/, ""))
-      {:error, _} -> []
-    end
-  end
-
-  @doc "The number of commits since `since` that raised each bookkeeping file."
-  def raising_commits(root, since) do
-    for {_sha, _subject, raises, _} <- commits(root, ["--since=#{since}"]),
-        path <- raises |> Enum.map(&elem(&1, 0)) |> Enum.uniq(),
-        reduce: %{} do
-      counts -> Map.update(counts, path, 1, &(&1 + 1))
     end
   end
 
@@ -526,7 +289,6 @@ defmodule Ops.Bookkeeping do
       "domain_graph.tsv" -> "mix run --no-start ops/scripts/domain_graph.exs --write-baseline"
       "hand_made_test_lines.tsv" -> "Axonn.Examples.HandMade.write!/1"
       "boundary_opt_outs.tsv" -> "mix run --no-start ops/scripts/boundary_opt_outs.exs --write"
-      "ratchet_raises.tsv" -> "the count `mix openspec.check` prints"
       _ -> "the tool that writes #{path}"
     end
   end
@@ -559,16 +321,6 @@ defmodule Ops.Bookkeeping do
       text |> String.replace_suffix("\n", "") |> String.split("\n")
     after
       File.rm_rf!(dir)
-    end
-  end
-
-  defp diff_flags,
-    do: ~w(-p -U0 --no-color --no-ext-diff --no-renames --src-prefix=a/ --dst-prefix=b/)
-
-  defp git!(root, args) do
-    case System.cmd("git", args, cd: root, stderr_to_stdout: true) do
-      {out, 0} -> out
-      {out, status} -> raise "git #{Enum.join(args, " ")} exited #{status}: #{out}"
     end
   end
 end

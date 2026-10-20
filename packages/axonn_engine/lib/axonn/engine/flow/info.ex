@@ -11,7 +11,7 @@ defmodule Axonn.Engine.Flow.Info do
   @spec native?(module() | map()) :: boolean()
   def native?(dsl), do: Spark.Dsl.Extension.get_persisted(dsl, :flow_native?, false)
 
-  @doc "The step named `name`, a map's child included."
+  @doc false
   @spec step(module() | map(), atom()) :: {:ok, Step.t()} | :error
   def step(dsl, name) do
     case Enum.find(all_steps(dsl), &(&1.name == name)) do

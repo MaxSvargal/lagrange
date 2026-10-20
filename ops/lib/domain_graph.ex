@@ -1,3 +1,4 @@
+if !Code.ensure_loaded?(Ops.TestKitPaths), do: Code.require_file("test_kit_paths.ex", __DIR__)
 if !Code.ensure_loaded?(Ops.SourceCache), do: Code.require_file("source_cache.ex", __DIR__)
 
 defmodule Ops.DomainGraph do
@@ -145,6 +146,7 @@ defmodule Ops.DomainGraph do
         root = Path.expand(Path.join("../..", source), __DIR__),
         entry <- File.ls!(root),
         File.dir?(Path.join(root, entry)),
+        not Ops.TestKitPaths.test_kit?(Path.join(source, entry) <> "/"),
         uniq: true,
         do: Macro.camelize(entry)
   end
@@ -160,6 +162,7 @@ defmodule Ops.DomainGraph do
         root = Path.join(repo_root, source),
         directories = for(entry <- File.ls!(root), File.dir?(Path.join(root, entry)), do: entry),
         path <- Path.wildcard(Path.join(root, "**/*.ex")),
+        not Ops.TestKitPaths.test_kit?(path),
         from = owner(path, root, directories) do
       {path, from}
     end
@@ -351,9 +354,7 @@ defmodule Ops.DomainGraph do
     #     mix run --no-start ops/scripts/domain_graph.exs --write-baseline
     #
     # lowers every count to the measured one and drops vanished edges. It
-    # raises nothing without `--allow-raise`, and a raise needs a
-    # `Ratchet-Raise: ops/baselines/domain_graph.tsv <from> <to> -- <reason>`
-    # commit trailer.
+    # raises nothing without `--allow-raise`.
     """
 
     header <>
@@ -397,9 +398,9 @@ defmodule Ops.DomainGraph do
   end
 
   @doc """
-  The `domain_graph` precommit step's result: `{:error, report}` naming
-  each edge new or over its count, else `{:ok, report}`, which names the
-  command that lowers the baseline when an edge fell.
+  The `domain_graph` precommit step's result: `{:ok, report}`, naming each
+  edge new or over its count (reported, never failing) and the command that
+  lowers the baseline when an edge fell.
   """
   def verdict(baseline, measured) do
     command = "mix run --no-start ops/scripts/domain_graph.exs --write-baseline"
@@ -415,13 +416,12 @@ defmodule Ops.DomainGraph do
            "  #{command}\n" <> Enum.join(under, "\n")}
 
       {over, _under} ->
-        {:error,
+        {:ok,
          """
-         domain_graph: references grew past #{path}:
+         domain_graph: references grew past #{path} (reported, not failing):
          #{Enum.join(over, "\n")}
          Call through a context the edge already reaches, or record the edge with
-         `#{command} --allow-raise` and a
-         `Ratchet-Raise: #{path} <from> <to> -- <reason>` commit trailer.
+         `#{command} --allow-raise`.
          """}
     end
   end

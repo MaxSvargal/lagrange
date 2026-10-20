@@ -303,7 +303,7 @@ is what this requirement fixes; the declaration that delivers it is the
 implementer's problem.
 
 A preference MUST NOT carry a foreign key to the project it names.
-`Axonn.Sandbox.Project` records why an owner is referenced by value rather than
+`Axonn.Hosting.Project` records why an owner is referenced by value rather than
 by key, and the same reasoning governs here in the other direction: the
 reference is a value this domain stores, not an edge this domain takes on.
 
@@ -1351,6 +1351,18 @@ tokens belong to.
 #### Scenario: another tenant cannot list or revoke a token {#accounts/FR-039/S1}
 - **WHEN** a member of another tenant lists tokens and tries to revoke one of the first tenant's
 - **THEN** the list is empty, the revoke is refused, and the token still authenticates
+
+### Requirement: `accounts/FR-042` — a notification can carry one action, and it only opens a page
+
+A notification MAY carry one action: a label and a path within the
+release's site. A channel adapter SHALL render it in the way its channel
+does: in email as a link, and on a messenger as a button that opens the
+path. Following it SHALL require the person's session like any other
+page. An action SHALL never make a decision without that page.
+
+#### Scenario: a checkpoint action is a link in the mail {#accounts/FR-042/S1}
+- **WHEN** a notification with the action "Review" and the path of a checkpoint is delivered by email
+- **THEN** the mail holds one link to that path on the release's host, and the path asks for the person's session
 
 ## Declared contract
 

@@ -60,3 +60,381 @@ naming the file and line.
 #### Scenario: a source scan in a test is refused {#testing/FR-026/S1}
 - **WHEN** an app test calls `File.read!` on a path under `lib/`
 - **THEN** the product-tests check fails, naming the test's file and line
+
+### Requirement: `testing/FR-022` — a framework module's behaviour is tested in its package
+
+A product app's test SHALL NOT take as its subject a module that a framework
+package defines. The precommit product-tests step SHALL refuse such a test,
+naming its file, line, the module and the package that defines it. A module
+defined in the product app is not a framework module, even when its name
+shares a package's namespace.
+
+#### Scenario: an app test keyed to a package's module is refused {#testing/FR-022/S1}
+- **WHEN** an app test's subject names a module that a package's `lib` defines
+- **THEN** the product-tests check fails, naming the test's file and line, the module and the package
+
+#### Scenario: an app module in a package's namespace is not a framework subject {#testing/FR-022/S2}
+- **WHEN** an app test's subject names a module the app defines, under a namespace a package also uses
+- **THEN** the product-tests check reports nothing for it
+
+#### Scenario: the product app holds no framework subjects {#testing/FR-022/S3}
+- **WHEN** the product-tests check runs over every product app in the repository
+- **THEN** it reports no framework subject
+
+### Requirement: `testing/FR-023` — a moved test's archived pointer is repaired
+
+When an archived contract file's `# promoted-to:` line names a path that no
+longer exists, and git history records that path as renamed, `mix fix` SHALL
+rewrite the line to the path's latest name. A pointer whose target was
+deleted, or that has no recorded rename, SHALL be left unchanged and stay
+reported by `mix openspec.check`.
+
+#### Scenario: a renamed target's pointer is rewritten {#testing/FR-023/S1}
+- **WHEN** an archived pointer names a file that was renamed twice in git
+- **THEN** `mix fix` rewrites the pointer to the file's last name, and `mix openspec.check` no longer reports it
+
+#### Scenario: a deleted target's pointer is left for a person {#testing/FR-023/S2}
+- **WHEN** an archived pointer names a file that git records as deleted
+- **THEN** `mix fix` leaves the line unchanged, and `mix openspec.check` still reports it
+
+### Requirement: `testing/FR-047` — a test waits on the event that causes a change, and the number of polling waits only falls
+
+The test kit SHALL let a test assert that a named telemetry event arrives,
+or does not arrive, within a bound, with a handler attached for that test
+alone and detached when it ends. Where a module's state change emits an
+event, a test of that change SHALL wait on the event rather than poll the
+rendered output or the state. The workspace watcher's debounce and commit
+SHALL be driven by the file-event message it already receives, with its
+clock injected, and SHALL emit an event when it commits. Each app's test
+tree SHALL carry a ceiling on its polling waits (poll-helper calls and
+hand-written monotonic deadlines) that a `precommit` step enforces and that
+only falls.
+
+#### Scenario: an event arrives for its test only {#testing/FR-047/S1}
+- **GIVEN** two async tests that each assert the same event, and code under each that emits it once with the test's own metadata
+- **WHEN** both run
+- **THEN** each receives exactly its own event, and after both end no handler is attached
+
+#### Scenario: an absent event is refuted without a poll {#testing/FR-047/S2}
+- **WHEN** a test refutes an event that nothing emits, with a 200 ms bound
+- **THEN** the refutation passes after one bounded receive, and no state or render is read in a loop
+
+#### Scenario: a burst commits once, without the file system {#testing/FR-047/S3}
+- **GIVEN** a workspace watcher with an injected clock and no file-system subscription
+- **WHEN** the test sends it five file-event messages inside the debounce window, sends its flush message once before the window ends and once after advancing the clock past it
+- **THEN** the early flush commits nothing, one checkpoint event arrives after the second naming the five paths, and the repository holds one new commit
+
+#### Scenario: the poll ceiling holds {#testing/FR-047/S4}
+- **GIVEN** an app's ceiling for polling waits at the measured count
+- **WHEN** a test file adds one `Eventually` call
+- **THEN** `precommit` fails naming the app, the row and both counts
+
+### Requirement: `testing/FR-048` — no test asserts a measured duration or reaches a host outside the machine to prove a timeout or an egress rule
+
+A test of an adapter's timeout SHALL assert the timeouts the adapter passes
+to its transport and the error it returns for a transport timeout, through
+a stub transport, and SHALL NOT assert elapsed wall time. A test of an
+egress rule SHALL assert it against a listener on the loopback interface and
+SHALL NOT reach a public host. A test that starts processes visible to
+other lanes SHALL mark them uniquely for that test, so no other lane's
+pattern matches them.
+
+#### Scenario: a timeout is the configured value {#testing/FR-048/S1}
+- **GIVEN** each bounded service adapter and a stub transport that records the request options and answers with a transport timeout
+- **WHEN** the adapter is called
+- **THEN** the recorded `receive_timeout` and `connect_timeout` equal the adapter's declared bound, and the adapter returns its timeout error
+
+#### Scenario: egress is proved on loopback {#testing/FR-048/S2}
+- **GIVEN** a loopback listener standing in for an outside host and a network guard that refuses every non-loopback address
+- **WHEN** the designer sandbox's egress is exercised against an allowed and a refused target on that listener
+- **THEN** the allowed request arrives at the listener, the refused one does not, and no non-loopback address was contacted
+
+#### Scenario: two lanes' slot tests do not touch each other {#testing/FR-048/S3}
+- **GIVEN** two concurrent runs of the slot test, each with its own decoys
+- **WHEN** each runs its stop script for slot b
+- **THEN** each stops only its own decoy, and every other decoy is still alive
+
+### Requirement: `testing/FR-052` — a test spawns a tool only where the spawn is its subject, and keeps one spawned test per subject
+
+A test module whose tests each need a git repository SHALL initialise a
+repository once per module and give each test its own copy. A test of a
+mix task SHALL call the task in the test's process with the shell captured,
+and only one test per task SHALL run it as a nested `mix` invocation,
+tagged slow. The admin console's page declaration SHALL be validated by a
+pure function that compile-time checks call, so each error is testable
+without compiling a module; one compile test per error kind SHALL remain.
+A test of how the platform drives the model CLI's process (start, stream,
+interrupt, exit) SHALL run against a scripted executable that makes no
+model call; a test whose subject is what the real CLI can do SHALL stay on
+the `:integration_cli` tier, run only through `mix test.live` on request.
+
+#### Scenario: each test owns a copy of the module's repository {#testing/FR-052/S1}
+- **GIVEN** a test module whose `setup_all` initialised a template repository with one commit
+- **WHEN** two async tests each commit a different file to their copy
+- **THEN** each copy holds its own commit only, the template is unchanged, and `git init` ran once
+
+#### Scenario: a mix task runs in the test's process {#testing/FR-052/S2}
+- **GIVEN** the mutation and the Ash-verify tasks' tests
+- **WHEN** their default-tier tests run
+- **THEN** each test's output arrives through the process shell, no OS `mix` process starts, and exactly one test per task, tagged slow, starts one
+
+#### Scenario: every declaration error is a value {#testing/FR-052/S3}
+- **GIVEN** a declaration with a page at a platform path, a page in an unknown group, a page declared twice, a missing module and a section under a platform section's name
+- **WHEN** it is validated
+- **THEN** the result lists one error per fault with the message compilation raises for it, and no module is compiled
+
+#### Scenario: an interrupt is proved without a model {#testing/FR-052/S4}
+- **GIVEN** a scripted executable standing in for the model CLI that streams a line and then waits
+- **WHEN** a run using it is stopped
+- **THEN** the child process exits, the run records the interrupt, and no network connection was opened
+
+#### Scenario: the live boundary stays live {#testing/FR-052/S5}
+- **WHEN** the default, reference and prepush lanes list their tests
+- **THEN** no `:integration_cli` test is among them, and `mix test.live` lists the tool-boundary and interrupt live tests
+
+### Requirement: `testing/FR-011` — a product test takes a framework form
+
+Each product test file SHALL be classified by the form it uses:
+- an examples companion (`use Axonn.Examples`);
+- a derived surface suite;
+- a journey (`use AxonnWeb.Journey`);
+- an engine-kit run (`Axonn.Engine.Test.Case`);
+- a port conformance suite;
+- a contract grader.
+
+A file in none of these forms is hand-written. Each app's count of
+hand-written test files SHALL have a ceiling that only goes down.
+
+#### Scenario: a new hand-written file over the ceiling is refused {#testing/FR-011/S1}
+- **WHEN** an app's hand-written count is at its ceiling and a test file using only `ExUnit.Case` is added
+- **THEN** the form check fails, naming the file and the app's count and ceiling
+
+#### Scenario: each framework form is recognised {#testing/FR-011/S2}
+- **WHEN** a companion, a journey and an engine-kit test are classified
+- **THEN** each is reported in its form and none counts as hand-written
+
+### Requirement: `testing/FR-012` — each product behaviour is tested once, by the product
+
+Every product test SHALL carry a subject key, and no two product tests
+SHALL share one: the product's overlap baseline SHALL be empty. Each app's
+count of unkeyed tests SHALL have a ceiling that only goes down. A product
+test whose subject key names a framework module SHALL be reported, because
+that behaviour belongs to the framework package's tests.
+
+#### Scenario: an unkeyed test over the ceiling is refused {#testing/FR-012/S1}
+- **WHEN** an app's unkeyed count is at its ceiling and an unkeyed test is added
+- **THEN** the overlap check fails, naming the test
+
+#### Scenario: a product test of a framework module is reported {#testing/FR-012/S2}
+- **WHEN** a product test file is keyed `subject: "Axonn.Engine.Pipeline.run"`
+- **THEN** the overlap check reports it as a framework subject in a product tree
+
+### Requirement: `testing/FR-013` — a browser test is a smoke journey
+
+A product test SHALL run in a real browser only as a journey marked
+`smoke: true` (`verification/FR-034`). Any other test tagged `:playwright`
+SHALL be refused.
+
+#### Scenario: a browser test outside a smoke journey is refused {#testing/FR-013/S1}
+- **WHEN** a test module tagged `:playwright` does not use `AxonnWeb.Journey`
+- **THEN** the form check fails, naming the file
+
+### Requirement: `testing/FR-014` — product tests are fast by default
+
+The default product test run SHALL bind the engine's ports to their fakes
+and SHALL need no service but one Postgres. A test that needs Docker, a
+sandbox, the network or a real model SHALL carry its tier's tag, and the
+default run SHALL exclude it. A suite run SHALL write each test file's wall
+time. A file over two seconds SHALL carry a `slow:` reason, and each app's
+count of slow files SHALL have a ceiling that only goes down. Each app's
+single-invocation wall clock SHALL be recorded as a budget that only goes
+down. A run over the budget by more than a fifth SHALL be reported with its
+slowest files.
+
+#### Scenario: a slow file without a reason is reported {#testing/FR-014/S1}
+- **WHEN** the timing report holds a file that took three seconds and carries no `slow:` reason
+- **THEN** the speed check fails, naming the file and its time
+
+#### Scenario: an untagged test that reaches the network is refused {#testing/FR-014/S2}
+- **WHEN** a product test with no tier tag opens a connection to a host outside the test's own endpoint and database
+- **THEN** the test fails, naming the host
+
+#### Scenario: a run over budget names its slowest files {#testing/FR-014/S3}
+- **WHEN** an app's recorded budget is 100 seconds and a run takes 130
+- **THEN** the speed check fails, naming the five slowest files and their times
+
+### Requirement: `testing/FR-015` — product tests give the same outcome every run
+
+The rules of `testing/FR-009` SHALL hold for product test trees:
+- no test sleeps;
+- each `async: false` states its reason;
+- each app's synchronous count has a ceiling that only goes down.
+
+`prepush` SHALL run the repeat check over the product test files it selects,
+and SHALL fail on any test whose outcome differed between seeds.
+
+#### Scenario: a sleeping product test is refused {#testing/FR-015/S1}
+- **WHEN** a product test file calls `Process.sleep`
+- **THEN** the determinism check fails, naming the file and line
+
+#### Scenario: an order-dependent product test fails prepush {#testing/FR-015/S2}
+- **WHEN** the selected product tests hold one whose outcome depends on the seed
+- **THEN** the repeat step fails, naming that test and a failing seed
+
+### Requirement: `testing/FR-027` — a test module declares the resources it shares
+
+An `async: true` test module SHALL be able to declare the resources it shares
+with other modules of the same run by name, each claimed as one unit or as the
+whole resource. Before the module's first test the run SHALL grant all of its
+claims together, holding each resource to its capacity, and SHALL keep them
+until the module's last test has ended or its process has died. A module whose
+claims do not fit SHALL wait, in the order it asked, and SHALL NOT hold any
+part of its claim while it waits. A name that is not a declared resource
+SHALL fail the module, naming the declared resources. One run SHALL be able to
+set a resource's capacity without editing a file.
+
+#### Scenario: claims beyond capacity wait {#testing/FR-027/S1}
+- **GIVEN** a resource of capacity 2 and three modules that each claim one unit of it
+- **WHEN** the three start at once
+- **THEN** two hold it at the same time and the third starts only after one of them has ended
+
+#### Scenario: an exclusive claim holds the whole resource {#testing/FR-027/S2}
+- **GIVEN** a module holding one unit of a resource
+- **WHEN** another module claims that resource exclusively
+- **THEN** it starts only after the first has ended, and no module claiming a unit starts while it holds the resource
+
+#### Scenario: claims on two resources do not deadlock {#testing/FR-027/S3}
+- **GIVEN** two resources of capacity 1 and two modules that each claim both, named in opposite orders
+- **WHEN** the two start at once
+- **THEN** both finish, one after the other
+
+#### Scenario: a dead holder releases {#testing/FR-027/S4}
+- **WHEN** a module's process dies while it holds a claim
+- **THEN** a waiting module is granted it
+
+#### Scenario: an undeclared resource is refused {#testing/FR-027/S5}
+- **WHEN** a module claims a name that is not a declared resource
+- **THEN** the module fails before its first test, naming the declared resources
+
+#### Scenario: a data-case module holds its claim while its tests run {#testing/FR-027/S6}
+- **WHEN** a module on the data case declares an exclusive claim
+- **THEN** none of that resource is free while its tests run
+
+#### Scenario: a plain-case module holds its claim while its tests run {#testing/FR-027/S7}
+- **WHEN** a module on the plain case with the shares kit declares an exclusive claim
+- **THEN** none of that resource is free while its tests run
+
+### Requirement: `testing/FR-028` — a machine-global module's serial reason names a declared resource
+
+A product test module tagged `:machine_global` that is `async: false` SHALL
+carry a `# Sync:` reason that begins with one or more declared resource names.
+The product-tests check SHALL refuse a free-text reason, naming the file and
+line, and SHALL refuse a module that declares shared resources without
+reaching the claim. The number of `async: false` machine-global modules SHALL
+be held by a ceiling that only falls.
+
+#### Scenario: a free-text reason is refused {#testing/FR-028/S1}
+- **WHEN** a machine-global module is `async: false` under `# Sync: writes to the cluster`
+- **THEN** the product-tests check fails, naming the file and line and the declared resources
+
+#### Scenario: a declared reason passes {#testing/FR-028/S2}
+- **WHEN** a machine-global module is `async: false` under `# Sync: app_env -- the endpoint is started once per node`
+- **THEN** the product-tests check reports nothing for it
+
+#### Scenario: the serial count only falls {#testing/FR-028/S3}
+- **WHEN** a change makes one more machine-global module `async: false` than the ceiling holds
+- **THEN** the product-tests check fails, naming the module
+
+### Requirement: `testing/FR-005` — shared test support loads no context a test does not use
+
+The case every database test uses SHALL name no product or platform
+context. Test data generators SHALL be grouped one module per context, so
+a test that builds a tenant loads the tenancy generators and not the
+hosting or engine ones. A change to one context's code SHALL select that
+context's tests and the tests that use it, not every database test.
+
+#### Scenario: the data case names no context {#testing/FR-005/S1}
+- **WHEN** the closure of the shared data case is computed
+- **THEN** it holds no source file of the engine, hosting, design, studio or build contexts
+
+#### Scenario: a generator module names only its context and the kernel {#testing/FR-005/S2}
+- **WHEN** the files each generator module references directly are listed
+- **THEN** every one under `apps/axonn/lib/axonn/` belongs to its own
+  context, to accounts or tenancy, or to a rank-0 context of
+  `ops/contexts.exs` (`Repo`, `Http`, `Mailer`, `Effects`)
+
+#### Scenario: a hosting change reruns a fraction of the suite {#testing/FR-005/S3}
+- **WHEN** the tests affected by a change to the hosting status watcher are selected
+- **THEN** fewer than a quarter of all test files are selected
+
+### Requirement: `testing/FR-031` — a tier is declared once and every suite, lane and doc table derives from it
+
+Each tier SHALL be declared once, with its tag, the probe or environment
+switch that turns it on, and the lane that runs it. A suite SHALL start by
+naming its repos and the tiers it may hold; every tier whose probe or
+switch is off SHALL be excluded without a line in the suite's helper. A test
+tagged with a tier the registry does not declare SHALL fail before the
+suite's first test, naming the declared tiers. The prepush tier lanes and
+the tier table in the agent docs SHALL be generated from the registry, and
+a gate step SHALL fail when either differs from it. A tier that calls a real
+model SHALL be declared with the live lane: it runs only through
+`mix test.live`, on request, and no gate lane SHALL hold it.
+
+#### Scenario: a package suite excludes a tier it never wrote {#testing/FR-031/S1}
+- **GIVEN** a package suite that names `:integration_cli` among its tiers and whose helper holds no exclusion
+- **WHEN** the suite's start options are read with the CLI switch unset, then set
+- **THEN** `:integration_cli` is excluded in the first and included in the second, and no test body runs
+
+#### Scenario: an undeclared tier is refused {#testing/FR-031/S2}
+- **WHEN** a suite holds a test tagged `:integration_clii`
+- **THEN** the run fails before its first test, naming `:integration_clii` and the declared tiers
+
+#### Scenario: the lanes are the registry {#testing/FR-031/S3}
+- **WHEN** the prepush tier lanes are listed and compared with the registry
+- **THEN** each declared tier with a gate lane has exactly one lane per suite that names it, no lane runs a tier the registry does not declare, and no gate lane holds a live-lane tier such as `:integration_cli`
+
+#### Scenario: the doc table is the registry {#testing/FR-031/S4}
+- **GIVEN** the tier table in the agent docs with one row's switch edited by hand
+- **WHEN** the gate step runs
+- **THEN** it fails naming the row, and its write flag restores the row from the registry
+
+### Requirement: `testing/FR-032` — a grader names the module it reads, and `mix fix` repairs a move or rename
+
+A contract grader that reads source SHALL name the module whose source it
+reads, not its path. When a module a grader names is renamed or its file is
+moved, `mix fix` SHALL rewrite the grader's reference to the module's new
+name through the renames git recorded. A reference with no recorded rename
+SHALL be reported, naming the grader and line, and SHALL be left as it is.
+A grader whose subject is the file layout MAY keep its paths.
+
+#### Scenario: a grader reads by module {#testing/FR-032/S1}
+- **WHEN** a grader asks for the source of a module whose file moved since the grader was written
+- **THEN** it reads the module's current file
+
+#### Scenario: a rename is repaired {#testing/FR-032/S2}
+- **GIVEN** an open change's grader that names a module, and a commit that renamed that module
+- **WHEN** `mix fix` runs
+- **THEN** the grader names the new module, and the grader passes again
+
+#### Scenario: an unresolvable reference is reported {#testing/FR-032/S3}
+- **GIVEN** a grader that names a module that was deleted, with no recorded rename
+- **WHEN** `mix fix` runs
+- **THEN** the grader is unchanged, and the output names the grader, its line and the missing module
+
+### Requirement: `testing/FR-033` — a golden set whose replay differs only in volatile fields is re-recorded by `mix fix`
+
+A golden set SHALL list the fields of its manifest that are volatile. When
+its replay differs from the committed set only in those fields, `mix fix`
+SHALL re-record the set. When any other field differs, `mix fix` SHALL leave
+the set unchanged and report each differing field, item and value. The
+re-record SHALL need no credential and no network, as the replay does.
+
+#### Scenario: only digests moved {#testing/FR-033/S1}
+- **GIVEN** a golden set whose artifacts' content digests changed and whose states, terminal causes and verdicts did not
+- **WHEN** `mix fix` runs
+- **THEN** the set is re-recorded, and the offline replay passes
+
+#### Scenario: a graded field moved {#testing/FR-033/S2}
+- **GIVEN** a golden set whose replayed verdict for one item changed
+- **WHEN** `mix fix` runs
+- **THEN** the set is unchanged, and the output names the set, the item, the field and both values

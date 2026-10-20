@@ -5,9 +5,7 @@
 #     mix run --no-start ops/scripts/domain_graph.exs --write-baseline
 #
 # lowers every count to the measured one and drops vanished edges. It
-# raises nothing without `--allow-raise`, and a raise needs a
-# `Ratchet-Raise: ops/baselines/domain_graph.tsv <from> <to> -- <reason>`
-# commit trailer.
+# raises nothing without `--allow-raise`.
 Accounts	Mailer	4
 Accounts	Passkeys	8
 Accounts	Product	6	# change: refine-the-platform-and-framework

@@ -261,7 +261,7 @@ options. MEASURED: `req_llm` reads request options through a fixed 17-key allowl
 
 ### Requirement: `model-access/FR-004` — placement is public schema, held by a test
 
-`Credential` declares no multitenancy strategy, and that is the requirement rather than an
+`Credential` SHALL declare no multitenancy strategy, and that is the requirement rather than an
 oversight.
 
 Tenancy is schema-per-tenant and offboarding runs `DROP SCHEMA … CASCADE`, which would
@@ -271,7 +271,7 @@ schema-isolated, the resource's policies are load-bearing rather than defensive.
 
 This is not an exception carved out for one resource: **no resource in this codebase
 declares a multitenancy strategy**, each for a recorded reason of its own. `Axonn.Metering`
-and `Axonn.Sandbox` document the identical trade-off.
+and `Axonn.Hosting` document the identical trade-off.
 
 `test/axonn/model_access/credential_placement_test.exs` holds the decision in place,
 because nothing else would fail if it were reversed — a tenant offboarded with no

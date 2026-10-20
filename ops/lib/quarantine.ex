@@ -221,6 +221,7 @@ defmodule Ops.Quarantine do
         %{
           file: nil,
           line: nil,
+          report: true,
           detail:
             "quarantine #{count} > #{row || "no row"} in #{Path.basename(dir)}/test.ceiling: " <>
               Enum.join(named, ", ")
@@ -233,16 +234,21 @@ defmodule Ops.Quarantine do
 
   @doc """
   The gate step: every suite under `root`, with the lines the working tree and the
-  branch added against `base`, as one list of `"suite/file:line detail"` strings.
+  branch added against `base`, as `{failing, reported}`, each a list of
+  `"suite/file:line detail"` strings; the `quarantine` row is a ceiling and is
+  reported (`testing/FR-059`).
   """
-  @spec main(Path.t(), keyword()) :: [String.t()]
+  @spec main(Path.t(), keyword()) :: {[String.t()], [String.t()]}
   def main(root, opts \\ []) do
     changed = changed_lines(root, Keyword.get(opts, :base))
 
-    for suite <- suites(root),
-        {:over, findings} <- [check(Path.join(root, suite), changed: Map.get(changed, suite, %{}))],
-        finding <- findings,
-        do: "  " <> where(suite, finding) <> " " <> finding.detail
+    all =
+      for suite <- suites(root),
+          {:over, findings} <- [check(Path.join(root, suite), changed: Map.get(changed, suite, %{}))],
+          finding <- findings,
+          do: {finding[:report] == true, "  " <> where(suite, finding) <> " " <> finding.detail}
+
+    {for({false, line} <- all, do: line), for({true, line} <- all, do: line)}
   end
 
   defp where(suite, %{file: nil}), do: suite

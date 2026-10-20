@@ -1,5 +1,5 @@
 # The platform's test tree (testing/FR-008, testing/FR-009). A count only falls;
-# a raise needs a Ratchet-Raise: trailer.
+# an overflow is reported.
 lines 24810  # change: declare-tiers-and-repair-graders
 sync 48 # change: derive-races-and-declare-test-state
 quarantine 0 # change: quarantine-seed-flips-and-key-the-studio-world

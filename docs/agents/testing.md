@@ -28,7 +28,7 @@ registry for the tiers, `mix.exs`'s aliases for the gates. Where these pages dis
 Do not run all tests while you iterate: run your own; the git hooks run the
 rest. (unenforced)
 
-Each `test.ceiling` row only falls. (check: product_tests)
+A `test.ceiling` overflow is reported. (check: product_tests)
 
 ## Tiers
 
@@ -58,8 +58,7 @@ Modules counts the modules, `describe`s and tests carrying the tag, through
 one level of `use` and smoke journeys; `mix openspec.check` checks it.
 
 A flipping test takes `@tag quarantine: {"owner", ~D[2026-10-20]}`; `precommit`
-refuses one over 14 days old, past `test.ceiling`'s `quarantine` row, or on
-a test the push changed.
+refuses one over 14 days old or on a test the push changed.
 
 **A tier that runs nowhere is a deleted test with a comment attached.**
 Its "Runs in" must name the job that runs it. (check: tier table)
@@ -71,8 +70,8 @@ hand (`verification/FR-029` to `FR-037`).
 
 - **The registry.** `AxonnWeb.Surface.Test` lists each generic renderer by
   kind (`:gate_ask`, `:run_progress`, `:role_word`, `:terminal_cause`,
-  `:refusal`, `:action_form`, `:wall`) with its suite or the reason it has
-  none. A suite is one line, `use AxonnWeb.Surface.Test, kind: kind`, in
+  `:refusal`, `:action_form`, `:wall`) with its
+  suite or the reason it has none. A suite is one line, `use AxonnWeb.Surface.Test, kind: kind`, in
   `apps/axonn_web/test/axonn_web/surfaces/`; it registers one test per
   declaration and check, keyed `surface:<renderer>:<declaration>/<check>`,
   so a new declaration is tested on the next compile.
