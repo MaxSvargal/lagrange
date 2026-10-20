@@ -940,14 +940,18 @@ or a model judge. No image comparison SHALL be an oracle.
 
 `Axonn.Ports.Conformance` SHALL list each port the engine binds with
 `Binding.impl/1`, and each platform port (agent runs, design, hosting,
-tools). For each port it SHALL record:
+tools). Each conformance suite SHALL declare the port it checks, the adapter
+it runs against and its tier, and the registry SHALL be read from those
+declarations, not from a list of paths. For each port it SHALL record:
 - a conformance suite against the fake, which runs on every push;
 - a suite against the real adapter, in one of these places:
   - on every push, when it needs only Postgres;
   - in a tier `docs/agents/testing.md` names;
-  - or nowhere, with a reason.
+  - or nowhere, with a reason the port declares.
 
-`missing/1` SHALL name each port with no entry.
+`missing/1` SHALL name each port with no entry. A port whose only declared
+suites run against its fake SHALL be reported as having no real adapter
+suite.
 
 #### Scenario: every port has its suites {#verification/FR-037/S1}
 - **WHEN** the registry is read against the ports bound in `apps/axonn/lib` and the platform ports
@@ -956,6 +960,11 @@ tools). For each port it SHALL record:
 #### Scenario: an unregistered port is named {#verification/FR-037/S2}
 - **WHEN** `missing/1` is asked about `harness` and an unknown port
 - **THEN** it names only the unknown port
+
+#### Scenario: a fake declared as live is reported {#verification/FR-037/S3}
+- **GIVEN** a port whose only declared suites run against its fake adapter, and no declared reason
+- **WHEN** the registry is read
+- **THEN** it reports the port as having no real adapter suite, naming the port and its fake suite
 
 ### Requirement: `verification/FR-059` — a base example is built when none is written
 

@@ -855,3 +855,40 @@ naming the file, the line and the `config:` tag.
 #### Scenario: raw put_env is refused at precommit {#testing/FR-039/S4}
 - **WHEN** a test file the diff touches calls `Application.put_env`
 - **THEN** the step fails naming the file, the line and the `config:` tag
+
+### Requirement: `testing/FR-036` — a second product uses the Examples, Surface and Journey kits without copying them
+
+The Examples, Surface and Journey kits SHALL be compiled from packages, and
+no module in them SHALL name a module of an app under `apps/`. What a kit
+needs from a product (its endpoint, its Gettext backend, how a test signs
+in, how a tenant is made) SHALL be an option the product passes once. A
+missing option SHALL fail when the case module compiles, naming the option.
+
+#### Scenario: a package suite runs the kits against a fixture product {#testing/FR-036/S1}
+- **GIVEN** a fixture product in a package's test support with one resource, one pipeline and one LiveView
+- **WHEN** its suite runs the Examples kit, a surface suite and a journey
+- **THEN** each passes, and the package's compile closure holds no module under `apps/`
+
+#### Scenario: a kit's closure names no app {#testing/FR-036/S2}
+- **WHEN** the kits' modules' references are read from the compiled beams
+- **THEN** none names a module whose source is under `apps/`
+
+#### Scenario: a missing option is named {#testing/FR-036/S3}
+- **WHEN** a case module uses the journey kit without `endpoint:`
+- **THEN** it fails to compile naming `endpoint:`
+
+### Requirement: `testing/FR-037` — a test of a generated app uses one harness
+
+A test that materializes and runs a generated app SHALL use one harness,
+taking the blueprint and the features as options. The harness SHALL start
+the generated app under the calling test's owner and stop it when the test
+ends. No test file SHALL hold its own copy of the materializing code.
+
+#### Scenario: a blueprint with a feature {#testing/FR-037/S1}
+- **GIVEN** a test that uses the harness with `blueprint: :liveview, features: [:payments]`
+- **WHEN** it runs
+- **THEN** the generated app answers its health route, and after the test no process it started is alive
+
+#### Scenario: no copies {#testing/FR-037/S2}
+- **WHEN** the test trees are listed for files that define the materializing functions
+- **THEN** only the harness defines them
