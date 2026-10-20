@@ -7,6 +7,7 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
     `AxonnKit` reference to its `AxonnApp` or `AxonnGen` module, replaces the
     `axonn_kit` dependency with `AxonnGen.dependencies/0` and removes
     `vendor/axonn_kit`. An application with none of these is left as it is.
+    From 1.0 to 1.1 it puts the tests on `axonn_test_kit` (`to_test_kit/2`).
 
     ```bash
     #{@example}
@@ -39,7 +40,91 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
     end
 
     @doc "The upgrade steps, by the version they lead to."
-    def upgrades, do: %{"1.0.0" => [&from_kit/2]}
+    def upgrades, do: %{"1.0.0" => [&from_kit/2], "1.1.0" => [&to_test_kit/2]}
+
+    @doc """
+    Puts the tests on `axonn_test_kit` (`testing/FR-058`): its case templates
+    under `test/support`, compiled in test, the kit dependency, its config
+    line and `AxonnTestKit.start/1` in the helper. No `*_test.exs` changes.
+    """
+    def to_test_kit(igniter, _opts) do
+      app = AxonnGen.app(igniter)
+
+      repo =
+        if Igniter.exists?(igniter, "lib/#{app}/repo.ex"), do: inspect(AxonnGen.repo(igniter))
+
+      web = inspect(AxonnGen.web(igniter))
+      with_repo = if repo, do: ", repo: #{repo}", else: ""
+
+      start =
+        if repo,
+          do: "AxonnTestKit.start(repos: [#{repo}], sandbox: :manual)",
+          else: "AxonnTestKit.start()"
+
+      igniter
+      |> Igniter.create_new_file(
+        "test/support/data_case.ex",
+        "defmodule #{inspect(AxonnGen.prefix(igniter))}.DataCase do\n  use AxonnTestKit.DataCase#{with_repo}\nend\n",
+        on_exists: :skip
+      )
+      |> Igniter.create_new_file(
+        "test/support/conn_case.ex",
+        "defmodule #{web}.ConnCase do\n  use AxonnTestKit.ConnCase, endpoint: #{web}.Endpoint#{with_repo}\nend\n",
+        on_exists: :skip
+      )
+      |> edit_text(
+        "test/test_helper.exs",
+        "AxonnTestKit.start(",
+        &String.replace(&1, "ExUnit.start()", start)
+      )
+      |> edit_text(
+        "config/test.exs",
+        "test_kit: true",
+        &(String.trim_trailing(&1) <> "\n\nconfig :axonn_app, test_kit: true\n")
+      )
+      |> edit_text("mix.exs", "elixirc_paths", &compile_support/1)
+      |> add_dependencies()
+    end
+
+    defp edit_text(igniter, path, present, edit) do
+      if Igniter.exists?(igniter, path) do
+        Igniter.update_file(igniter, path, fn source ->
+          content = Rewrite.Source.get(source, :content)
+
+          if content =~ present,
+            do: source,
+            else: Rewrite.Source.update(source, :content, edit.(content))
+        end)
+      else
+        igniter
+      end
+    end
+
+    defp compile_support(content) do
+      content
+      |> String.replace(
+        ~r/^(\s*)deps: deps\(\)/m,
+        "\\1elixirc_paths: elixirc_paths(Mix.env()),\n\\1deps: deps()",
+        global: false
+      )
+      |> String.replace(
+        ~r/^(\s*)defp deps do/m,
+        "\\1defp elixirc_paths(:test), do: [\"lib\", \"test/support\"]\n\\1defp elixirc_paths(_env), do: [\"lib\"]\n\n\\1defp deps do",
+        global: false
+      )
+    end
+
+    defp add_dependencies(igniter) do
+      missing =
+        Enum.filter(AxonnGen.dependencies(), fn dep ->
+          name = dep |> Code.eval_string() |> elem(0) |> elem(0)
+          Igniter.Project.Deps.get_dep(igniter, name) == {:ok, nil}
+        end)
+
+      if missing == [],
+        do: igniter,
+        else: Igniter.update_elixir_file(igniter, "mix.exs", &append_dependencies(&1, missing))
+    end
 
     @doc false
     def from_kit(igniter, _opts) do
@@ -58,15 +143,9 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
     defp swap_dependency(igniter) do
       case Igniter.Project.Deps.get_dep(igniter, :axonn_kit) do
         {:ok, entry} when is_binary(entry) ->
-          missing =
-            Enum.filter(AxonnGen.dependencies(), fn dep ->
-              name = dep |> Code.eval_string() |> elem(0) |> elem(0)
-              Igniter.Project.Deps.get_dep(igniter, name) == {:ok, nil}
-            end)
-
           igniter
           |> Igniter.Project.Deps.remove_dep(:axonn_kit)
-          |> Igniter.update_elixir_file("mix.exs", &append_dependencies(&1, missing))
+          |> add_dependencies()
 
         _absent ->
           igniter

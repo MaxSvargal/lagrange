@@ -1143,8 +1143,8 @@ defmodule AxonnApp.Probe do
        when type in [Ash.Type.Integer, Ash.Type.Float, Ash.Type.Decimal],
        do: "1"
 
-  defp form_value(nil, %{type: Ash.Type.Date}), do: Date.to_iso8601(Date.utc_today())
-  defp form_value(nil, %{type: type}) when type in @moments, do: moment(DateTime.utc_now())
+  defp form_value(nil, %{type: Ash.Type.Date}), do: Date.to_iso8601(DateTime.to_date(AxonnApp.Clock.now()))
+  defp form_value(nil, %{type: type}) when type in @moments, do: moment(AxonnApp.Clock.now())
 
   defp form_value(nil, %{type: Ash.Type.Atom, constraints: constraints}) do
     case constraints[:one_of] do
@@ -1511,7 +1511,7 @@ defmodule AxonnApp.Probe do
 
   defp put_plan(billing, named) do
     {:ok, subscription} = billing.subscriptions.open(billing.subscriber)
-    now = DateTime.utc_now()
+    now = AxonnApp.Clock.now()
     ends = DateTime.add(now, 31 * 86_400, :second)
 
     subscription

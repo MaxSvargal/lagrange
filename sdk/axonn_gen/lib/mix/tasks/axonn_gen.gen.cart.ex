@@ -61,7 +61,7 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
       ])
       |> AxonnGen.create_module(
         Module.concat(web_module, CartTest),
-        test(web, domain, AxonnGen.repo(igniter)),
+        test(web, resource),
         :test
       )
       |> AxonnGen.Seeds.put("products", seeds(domain))
@@ -387,27 +387,15 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
       """
     end
 
-    defp test(web, domain, repo) do
-      domain = inspect(domain)
-      repo = inspect(repo)
-
+    defp test(web, resource) do
       """
       defmodule #{web}.CartTest do
-        use ExUnit.Case, async: false
+        use #{web}.ConnCase, async: true
 
-        import Phoenix.ConnTest
         import PhoenixTest
 
-        @endpoint #{web}.Endpoint
-
         setup do
-          owner = Ecto.Adapters.SQL.Sandbox.start_owner!(#{repo}, shared: true)
-          on_exit(fn -> Ecto.Adapters.SQL.Sandbox.stop_owner(owner) end)
-
-          {:ok, mug} =
-            #{domain}.add_product(%{slug: "mug", name: "Enamel Mug", price_cents: 1800})
-
-          {:ok, conn: build_conn(), mug: mug}
+          %{mug: seed!(#{inspect(resource)}, %{slug: "mug", name: "Enamel Mug", price_cents: 1800})}
         end
 
         test "a product added to the cart shows with its price, the total and the count",

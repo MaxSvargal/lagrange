@@ -45,12 +45,12 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
         Module.concat([web, Pages, AxonnGen.camelize(slug) <> "Test"]),
         """
         defmodule #{inspect(web)}.Pages.#{AxonnGen.camelize(slug)}Test do
-          use ExUnit.Case, async: true
+          use #{inspect(web)}.ConnCase, async: true
 
           import PhoenixTest
 
-          test "a visitor reaches #{path}" do
-            Phoenix.ConnTest.build_conn()
+          test "a visitor reaches #{path}", %{conn: conn} do
+            conn
             |> visit("#{path}")
             |> assert_path("#{path}")
             |> assert_has("h1", text: #{inspect(title)})

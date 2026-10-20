@@ -93,7 +93,7 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
       |> AxonnGen.insert(dir <> "/router.ex", "defp owner_only(", ~r/\nend\s*\z/, """
 
         defp owner_only(conn, _opts) do
-          case Application.get_env(:#{app}, :owner_password) do
+          case AxonnApp.Config.get_env(:#{app}, :owner_password) do
             password when is_binary(password) and password != "" ->
               Plug.BasicAuth.basic_auth(conn, username: "owner", password: password)
 
@@ -111,13 +111,9 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
     defp test(app, web) do
       """
       defmodule #{web}.OwnerAreaTest do
-        use ExUnit.Case, async: false
+        use #{web}.ConnCase, async: true
 
-        import Phoenix.ConnTest
         import PhoenixTest
-        import Plug.Conn, only: [put_req_header: 3]
-
-        @endpoint #{web}.Endpoint
 
         test "the owner opens the owner area with the password" do
           build_conn()
@@ -131,9 +127,7 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
         end
 
         test "the owner area stays locked while no password is set" do
-          password = password()
-          Application.delete_env(:#{app}, :owner_password)
-          on_exit(fn -> Application.put_env(:#{app}, :owner_password, password) end)
+          without_config(:#{app}, [:owner_password])
 
           assert build_conn() |> get("/owner") |> response(403)
         end

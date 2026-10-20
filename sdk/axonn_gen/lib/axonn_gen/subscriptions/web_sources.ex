@@ -485,18 +485,9 @@ defmodule AxonnGen.Subscriptions.WebSources do
   def subscribers_test do
     ~S'''
     defmodule MyAppWeb.SubscribersTest do
-      use ExUnit.Case, async: false
+      use MyAppWeb.ConnCase, async: true
 
-      import Phoenix.ConnTest
       import PhoenixTest
-      import Plug.Conn, only: [put_req_header: 3]
-
-      @endpoint MyAppWeb.Endpoint
-
-      setup do
-        :ok = Ecto.Adapters.SQL.Sandbox.checkout(MyApp.Repo)
-        {:ok, conn: build_conn()}
-      end
 
       test "the owner sees each subscription with its plan and state", %{conn: conn} do
         subscriber = Ash.UUID.generate()

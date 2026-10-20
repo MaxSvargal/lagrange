@@ -1413,8 +1413,8 @@ defmodule AxonnGen.Subscriptions.Sources do
         ~S'''
           defp member(name) do
             user = user(name)
-            organization = Ash.Seed.seed!(MyApp.Accounts.Organization, %{name: name})
-            Ash.Seed.seed!(MyApp.Accounts.Membership, %{user_id: user.id, organization_id: organization.id, role: "owner"})
+            organization = seed!(MyApp.Accounts.Organization, %{name: name})
+            seed!(MyApp.Accounts.Membership, %{user_id: user.id, organization_id: organization.id, role: "owner"})
             {user, organization.id}
           end
         '''
@@ -1430,13 +1430,9 @@ defmodule AxonnGen.Subscriptions.Sources do
     String.replace(
       ~S'''
       defmodule MyApp.Billing.SubscriberIsolationTest do
-        use ExUnit.Case, async: false
+        use MyApp.DataCase, async: true
 
         alias MyApp.Billing.{Charge, Notice, Subscription, Subscriptions}
-
-        setup do
-          :ok = Ecto.Adapters.SQL.Sandbox.checkout(MyApp.Repo)
-        end
 
         test "one subscriber cannot read or change another's billing" do
           {ours, our_subscriber} = member("ours")
@@ -1444,14 +1440,14 @@ defmodule AxonnGen.Subscriptions.Sources do
           {:ok, _ours} = Subscriptions.open(our_subscriber)
           {:ok, theirs} = Subscriptions.open(their_subscriber)
 
-          Ash.Seed.seed!(Notice, %{subscriber_id: their_subscriber, kind: :failed, text: "Theirs", link: "/billing"})
+          seed!(Notice, %{subscriber_id: their_subscriber, kind: :failed, text: "Theirs", link: "/billing"})
 
-          Ash.Seed.seed!(Charge, %{
+          seed!(Charge, %{
             subscription_id: theirs.id,
             subscriber_id: their_subscriber,
             kind: :first,
             plan: "pro",
-            period_start: DateTime.utc_now(),
+            period_start: ~U[2026-01-01 00:00:00Z],
             provider: "fake",
             amount: 100,
             currency: "USD"
@@ -1471,7 +1467,7 @@ defmodule AxonnGen.Subscriptions.Sources do
         end
 
         defp user(name) do
-          Ash.Seed.seed!(MyApp.Accounts.User, %{
+          seed!(MyApp.Accounts.User, %{
             email: "#{name}-#{System.unique_integer([:positive])}@example.com",
             hashed_password: Bcrypt.hash_pwd_salt("a password of theirs")
           })

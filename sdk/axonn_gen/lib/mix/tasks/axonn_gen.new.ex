@@ -2,8 +2,9 @@ defmodule Mix.Tasks.AxonnGen.New do
   @example "mix axonn_gen.new shop --render live --app shop"
   @moduledoc """
   Writes a new application from the base template, with one home page
-  (`design/FR-327`). It carries copies of `axonn_app` and `axonn_gen`
-  under `vendor/`, which its `mix.exs` names by path (`platform/FR-015`).
+  (`design/FR-327`). It carries copies of `axonn_app`, `axonn_gen` and
+  `axonn_test_kit` under `vendor/`, which its `mix.exs` names by path
+  (`platform/FR-015`, `testing/FR-057`).
 
   `--render plain` serves pages from a controller and loads no client;
   `--render live` serves them as LiveViews. `--app` names the OTP
@@ -61,9 +62,11 @@ defmodule Mix.Tasks.AxonnGen.New do
 
   defp vendored do
     gen = Path.expand("../../..", __DIR__)
-    app = Mix.Project.deps_paths()[:axonn_app] || Path.expand("../axonn_app", gen)
+    deps = Mix.Project.deps_paths()
+    app = deps[:axonn_app] || Path.expand("../axonn_app", gen)
+    kit = deps[:axonn_test_kit] || Path.expand("../axonn_test_kit", gen)
 
-    for {package, root} <- [axonn_app: app, axonn_gen: gen],
+    for {package, root} <- [axonn_app: app, axonn_gen: gen, axonn_test_kit: kit],
         relative <-
           @top ++
             Enum.map(Path.wildcard(Path.join(root, "{lib,priv}/**/*")), &Path.relative_to(&1, root)),

@@ -122,8 +122,7 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
 
     defp test(igniter, name, resource, table, fields) do
       domain = inspect(AxonnGen.domain(igniter))
-      samples = inspect(Module.concat(AxonnGen.web(igniter), Samples))
-      repo = inspect(AxonnGen.repo(igniter))
+      data_case = inspect(Module.concat(AxonnGen.prefix(igniter), DataCase))
 
       values =
         Enum.map_join(fields, ", ", fn {field, type, _required?} ->
@@ -132,21 +131,17 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
 
       """
       defmodule #{inspect(resource)}Test do
-        use ExUnit.Case, async: true
+        use #{data_case}, async: true
 
         alias #{inspect(resource)}
 
-        setup do
-          :ok = Ecto.Adapters.SQL.Sandbox.checkout(#{repo})
-        end
-
         test "a visitor sees the seeded #{table} until they own one, then only their own" do
-          seeded = #{samples}.seed!(#{name}, %{#{values}})
+          seeded = seed!(#{name}, %{#{values}})
           {:ok, before} = #{domain}.list_#{table}_for_visitor("visitor-a")
           assert Enum.map(before, & &1.id) == [seeded.id]
 
-          own = #{samples}.seed!(#{name}, %{#{values}#{if values == "", do: "", else: ", "}visitor_id: "visitor-a"})
-          other = #{samples}.seed!(#{name}, %{#{values}#{if values == "", do: "", else: ", "}visitor_id: "visitor-b"})
+          own = seed!(#{name}, %{#{values}#{if values == "", do: "", else: ", "}visitor_id: "visitor-a"})
+          other = seed!(#{name}, %{#{values}#{if values == "", do: "", else: ", "}visitor_id: "visitor-b"})
 
           {:ok, visible} = #{domain}.list_#{table}_for_visitor("visitor-a")
           assert Enum.map(visible, & &1.id) == [own.id]

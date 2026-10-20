@@ -251,7 +251,7 @@ defmodule AxonnGen.Lists do
         do: ~S'''
 
           test "a search finds rows by part of their text, and the address keeps it", %{mark: mark} do
-            for name <- ["Anna", "Joanne", "Bob"], do: seed!(%{__MARKER__: name <> "-" <> mark})
+            for name <- ["Anna", "Joanne", "Bob"], do: row!(%{__MARKER__: name <> "-" <> mark})
             {path, _html} = listing("Bob-" <> mark, "")
 
             html = listed(path <> "?q=ANN")
@@ -271,7 +271,7 @@ defmodule AxonnGen.Lists do
 
           test "each page shows the next __PER__ rows", %{mark: mark} do
             total = __PER__ * 2 + 5
-            for n <- 1..total, do: seed!(%{__MARKER__: row(mark, n)})
+            for n <- 1..total, do: row!(%{__MARKER__: row(mark, n)})
             {path, html} = listing(row(mark, 1), "?page=1" <> __SORT__)
 
             refute html =~ row(mark, __PER__ + 1)
@@ -294,29 +294,23 @@ defmodule AxonnGen.Lists do
 
     ~S'''
     defmodule __WEB__.Lists.__CAMEL__Test do
-      use ExUnit.Case, async: false
+      use __WEB__.ConnCase, async: true
 
-      import Phoenix.ConnTest
-
-      @endpoint __WEB__.Endpoint
       @resource __RESOURCE__
 
       setup do
-        owner = Ecto.Adapters.SQL.Sandbox.start_owner!(__REPO__, shared: true)
-        on_exit(fn -> Ecto.Adapters.SQL.Sandbox.stop_owner(owner) end)
-
         mark = Integer.to_string(System.unique_integer([:positive]))
         Process.put(:visitor, "list-test-visitor-" <> mark)
         %{mark: mark}
       end
     __SEARCH____PAGES__
-      defp seed!(attrs) do
+      defp row!(attrs) do
         owner =
           if Ash.Resource.Info.attribute(@resource, :visitor_id),
             do: %{visitor_id: Process.get(:visitor)},
             else: %{}
 
-        __WEB__.Samples.seed!(@resource, Map.merge(owner, attrs))
+        seed!(@resource, Map.merge(owner, attrs))
       end
 
       defp listing(text, query) do
@@ -344,7 +338,6 @@ defmodule AxonnGen.Lists do
     |> String.replace("__WEB__", inspect(names.web))
     |> String.replace("__CAMEL__", Macro.camelize(table))
     |> String.replace("__RESOURCE__", AxonnApp.Naming.module(app, entity["name"]))
-    |> String.replace("__REPO__", inspect(names.repo))
     |> String.replace("__MARKER__", marker)
     |> String.replace("__TABLE__", table)
     |> String.replace("__PER__", to_string(list.per_page))

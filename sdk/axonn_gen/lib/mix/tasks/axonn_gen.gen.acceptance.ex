@@ -36,17 +36,12 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
         module,
         """
         defmodule #{inspect(module)} do
-          use ExUnit.Case, async: false
+          use #{inspect(Module.concat(AxonnGen.web(igniter), ConnCase))}, async: true
 
           import PhoenixTest
 
-          setup do
-            owner = Ecto.Adapters.SQL.Sandbox.start_owner!(#{inspect(AxonnGen.repo(igniter))}, shared: true)
-            on_exit(fn -> Ecto.Adapters.SQL.Sandbox.stop_owner(owner) end)
-          end
-
-          test #{inspect(AxonnGen.humanize(name))} do
-            Phoenix.ConnTest.build_conn()
+          test #{inspect(AxonnGen.humanize(name))}, %{conn: conn} do
+            conn
             |> visit(#{inspect(page)})
             |> assert_path(#{inspect(page)})
           end

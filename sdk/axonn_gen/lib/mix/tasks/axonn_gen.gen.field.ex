@@ -42,7 +42,7 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
         "test/#{AxonnGen.app(igniter)}/content/#{Macro.underscore(name)}_#{field}_test.exs",
         """
         defmodule #{inspect(resource)}#{AxonnGen.camelize(field)}Test do
-          use ExUnit.Case, async: true
+          use #{inspect(Module.concat(AxonnGen.prefix(igniter), DataCase))}, async: true
 
           test "creating and updating a #{AxonnGen.humanize(Macro.underscore(name)) |> String.downcase()} accept #{field}" do
             value = #{AxonnGen.sample(type)}

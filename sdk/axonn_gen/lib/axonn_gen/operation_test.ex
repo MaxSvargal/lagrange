@@ -6,18 +6,16 @@ defmodule AxonnGen.OperationTest do
   account's or organization's row is beyond its reach (`agents/FR-315`).
   """
 
-  @doc "The test of `operation` in the application `names` (`web`, `repo`) names."
+  @doc "The test of `operation` in the application whose web module `names.web` names."
   def source(names, _base, operation) do
     ~S'''
     defmodule __WEB__.Operations.__CAMEL__Test do
-      use ExUnit.Case, async: false
+      use __WEB__.ConnCase, async: true
 
       @inputs __INPUTS__
       @others ~w(other_visitor other_account other_organization role)
 
       setup do
-        owner = Ecto.Adapters.SQL.Sandbox.start_owner!(__REPO__, shared: true)
-        on_exit(fn -> Ecto.Adapters.SQL.Sandbox.stop_owner(owner) end)
         {submitted, findings} = AxonnApp.Probe.findings(:__SLUG__)
         %{submitted: submitted, findings: findings}
       end
@@ -38,7 +36,6 @@ defmodule AxonnGen.OperationTest do
     '''
     |> String.replace("__WEB__", inspect(names.web))
     |> String.replace("__CAMEL__", AxonnGen.camelize(operation.slug))
-    |> String.replace("__REPO__", inspect(names.repo))
     |> String.replace("__INPUTS__", inspect(operation.inputs))
     |> String.replace("__SLUG__", operation.slug)
     |> String.replace("__OTHER__", other(operation))
