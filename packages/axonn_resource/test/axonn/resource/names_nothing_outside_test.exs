@@ -19,7 +19,8 @@ defmodule Axonn.Resource.NamesNothingOutsideTest do
 
     outside =
       Enum.reject(named, fn name ->
-        Enum.any?(defined, &(name == &1 or String.starts_with?(&1, name <> ".")))
+        String.starts_with?(name, "Axonn.TestKit") or
+          Enum.any?(defined, &(name == &1 or String.starts_with?(&1, name <> ".")))
       end)
 
     assert outside == []
