@@ -45,7 +45,12 @@ defmodule Axonn.Storage.Repository.Availability do
   question asked by a caller that wants the refusal rather than a boolean.
   """
   @spec available?() :: boolean()
-  def available?, do: System.find_executable("git") != nil
+  def available? do
+    case Axonn.Env.get("PATH") do
+      nil -> System.find_executable("git") != nil
+      path -> :os.find_executable(~c"git", String.to_charlist(path)) != false
+    end
+  end
 
   @doc """
   `:ok` when git is runnable here, and otherwise the refusal that names what to
