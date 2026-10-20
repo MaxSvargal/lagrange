@@ -271,7 +271,9 @@ defmodule Ops.Gates do
         "a test declares its config and OS env, never `Application.put_env` or `System.put_env` (`testing/FR-039`, `testing/FR-049`)",
         scope: "test_put_env",
         run: fn argv -> test_put_env(argv) end,
-        fix: {:edit, "each file:line above: a `config:` tag or with_config/2; an `env:` tag or with_env/1"}
+        fix:
+          {:edit,
+           "each file:line above: a `config:` tag or with_config/2; an `env:` tag or with_env/1"}
       ),
       step(
         "journey_acts",
@@ -359,7 +361,7 @@ defmodule Ops.Gates do
       ),
       step(
         "package_surface",
-        "a package's unused exports and options, logic as data and stray env reads are reported (`platform/FR-040`..`FR-042`)",
+        "a package's unused exports and options, logic as data, stray env reads and test kit calls off its surface are reported (`platform/FR-040`..`FR-042`, `testing/FR-055`)",
         command: "package_surface",
         scope: "package_surface",
         run: fn _argv -> package_surface() end,
@@ -1110,7 +1112,8 @@ defmodule Ops.Gates do
       for finding <- Ops.ScenarioLinks.for_diff(@root, if(whole?, do: [], else: paths)),
           do: "  #{finding.file}#{if finding.line, do: ":#{finding.line}"} #{finding.detail}"
 
-    findings = (for {app, finding} <- hard, do: "  #{where(app, finding)} #{finding.detail}") ++ links
+    findings =
+      for({app, finding} <- hard, do: "  #{where(app, finding)} #{finding.detail}") ++ links
 
     if findings == [],
       do: Mix.shell().info("product_tests: #{length(apps)} apps clean"),
