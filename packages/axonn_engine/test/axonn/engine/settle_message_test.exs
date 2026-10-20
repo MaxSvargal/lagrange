@@ -28,7 +28,7 @@ defmodule Axonn.Engine.SettleMessageTest do
   alias Axonn.Engine.RunDirective
   alias Axonn.Engine.Test.Generators
 
-  @tag subject: "agents-runs/settle-message/every-directive-s-message-agrees"
+  @tag subject: "Axonn.Engine.Directives/every-directive-s-message-agrees"
   property "every directive's message agrees with it, whatever the order" do
     check all(
             steps <- list_of(step(), min_length: 1, max_length: 12),
@@ -44,7 +44,7 @@ defmodule Axonn.Engine.SettleMessageTest do
   end
 
   describe "admitting a run" do
-    @tag subject: "agents-runs/settle-message/settles-sentence-started"
+    @tag subject: "Axonn.Engine.Directives/settles-sentence-started"
     test "🔒 settles the sentence that started it", %{} do
       ctx = fixture()
       message = message!(ctx, :brief)
@@ -55,7 +55,7 @@ defmodule Axonn.Engine.SettleMessageTest do
       assert reread(ctx, message).fate == :started
     end
 
-    @tag subject: "agents-runs/settle-message/starts-held-first-message"
+    @tag subject: "Axonn.Engine.Directives/starts-held-first-message"
     test "🔒 starts a held first message", %{} do
       ctx = fixture()
       message = message!(ctx, :brief)
@@ -66,7 +66,7 @@ defmodule Axonn.Engine.SettleMessageTest do
       assert reread(ctx, message).fate == :started
     end
 
-    @tag subject: "agents-runs/settle-message/without-message-admits-always-did"
+    @tag subject: "Axonn.Engine.Directives/without-message-admits-always-did"
     test "🔒 without a message, admits as it always did", %{} do
       ctx = fixture()
 
@@ -75,7 +75,7 @@ defmodule Axonn.Engine.SettleMessageTest do
   end
 
   describe "a refused settle" do
-    @tag subject: "agents-runs/settle-message/rolls-delivery-back-directive-stays"
+    @tag subject: "Axonn.Engine.Directives/rolls-delivery-back-directive-stays"
     test "🔒 rolls the delivery back: the directive stays pending", %{} do
       ctx = fixture()
       message = message!(ctx, :role)
@@ -91,7 +91,7 @@ defmodule Axonn.Engine.SettleMessageTest do
       assert reread(ctx, message).fate == :started
     end
 
-    @tag subject: "agents-runs/settle-message/settle-already-made-not-refused"
+    @tag subject: "Axonn.Engine.Directives/settle-already-made-not-refused"
     test "🔒 a settle already made is not refused on a retry", %{} do
       ctx = fixture()
       message = message!(ctx, :role)

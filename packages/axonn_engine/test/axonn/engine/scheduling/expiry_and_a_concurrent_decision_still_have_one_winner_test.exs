@@ -37,7 +37,7 @@ defmodule Axonn.Engine.Scheduling.ExpiryAndAConcurrentDecisionStillHaveOneWinner
   alias Axonn.Engine.Test.Triggers
 
   @tag subject:
-         "agents-runs/scheduling-expiry-and-a-concurrent-decision-still-have-one-winner/decision-lands-first-wins-race"
+         "Axonn.Engine.Gates/decision-lands-first-wins-race"
   test "a decision that lands first wins the race; the trigger's expiry is cancelled, not retried" do
     {gate, run} = open_expired_gate("s3")
 
@@ -65,7 +65,7 @@ defmodule Axonn.Engine.Scheduling.ExpiryAndAConcurrentDecisionStillHaveOneWinner
   end
 
   @tag subject:
-         "agents-runs/scheduling-expiry-and-a-concurrent-decision-still-have-one-winner/expiry-built-read-taken-before"
+         "Axonn.Engine.Gates/expiry-built-read-taken-before"
   test "an expiry built from a read taken before the decision is refused by the row's current state" do
     {gate, run} = open_expired_gate("s3-stale")
     read_while_open = Engine.get_gate!(gate.id, authorize?: false)

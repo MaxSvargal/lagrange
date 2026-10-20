@@ -232,7 +232,7 @@ defmodule Axonn.Engine.TerminalCauseTest do
   end
 
   describe "🔒 the Edge Cases are covered, and stay covered (T070, SC-012)" do
-    @tag subject: "agents-runs/terminal-cause/there-row-every-bullet-spec"
+    @tag subject: "Axonn.Engine.TerminalCause/there-row-every-bullet-spec"
     test "there is a row for every bullet in spec.md" do
       # ⚠️ Counted out of the file rather than restated. The failure this
       # catches is an Edge Case being *added* -- a new failure mode arriving
@@ -254,7 +254,7 @@ defmodule Axonn.Engine.TerminalCauseTest do
                "a recorded reason it does not end a run."
     end
 
-    @tag subject: "agents-runs/terminal-cause/each-row-names-cause-names"
+    @tag subject: "Axonn.Engine.TerminalCause/each-row-names-cause-names"
     test "each row names a cause or names where the distinction lives, never both" do
       for row <- @edge_cases do
         assert Map.has_key?(row, :cause) != Map.has_key?(row, :elsewhere),
@@ -270,7 +270,7 @@ defmodule Axonn.Engine.TerminalCauseTest do
       end
     end
 
-    @tag subject: "agents-runs/terminal-cause/no-two-run-ending-edge"
+    @tag subject: "Axonn.Engine.TerminalCause/no-two-run-ending-edge"
     test "no two run-ending Edge Cases share a cause" do
       causes = Enum.map(run_ending(), & &1.cause)
 

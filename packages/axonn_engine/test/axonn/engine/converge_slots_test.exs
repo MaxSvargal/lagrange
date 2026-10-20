@@ -22,7 +22,7 @@ defmodule Axonn.Engine.ConvergeSlotsTest do
 
   import Ecto.Query, only: [from: 2]
 
-  @tag subject: "agents-runs/converge-slots/every-tenant-s-counter-equals"
+  @tag subject: "Axonn.Engine.Admission/every-tenant-s-counter-equals"
   property "every tenant's counter equals its own slot holders after one pass" do
     check all(
             tenants <-

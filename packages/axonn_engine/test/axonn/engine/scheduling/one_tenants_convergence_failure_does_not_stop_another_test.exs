@@ -23,7 +23,7 @@ defmodule Axonn.Engine.Scheduling.OneTenantsConvergenceFailureDoesNotStopAnother
   alias Axonn.Engine.Test.Triggers
 
   @tag subject:
-         "agents-runs/scheduling-one-tenants-convergence-failure-does-not-stop-another/job-cannot-converge-one-tenant"
+         "Axonn.Engine.Run/job-cannot-converge-one-tenant"
   test "a job that cannot converge for one tenant does not block the others, or a second record" do
     Generators.Tenancy.active_tenant()
     Generators.Tenancy.active_tenant()

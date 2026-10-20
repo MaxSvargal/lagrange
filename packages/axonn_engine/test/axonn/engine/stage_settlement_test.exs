@@ -19,7 +19,7 @@ defmodule Axonn.Engine.StageSettlementTest do
     assert verdict.report == %{"heard" => shouted.id, "said" => "say it once"}
   end
 
-  @tag subject: "agents-runs/stage-settlement/gate-opens-only-after-stage"
+  @tag subject: "Axonn.Engine.StageSettlement/gate-opens-only-after-stage"
   test "a gate opens only after its stage's verdicts are recorded", %{report: report} do
     assert report.run.state == :awaiting_input
     assert report.gate.kind == :echo_ack

@@ -49,7 +49,7 @@ defmodule Axonn.Engine.DirectiveExactlyOnceTest do
   alias Axonn.Engine.RunDirective
   alias Axonn.Engine.Test.Generators
 
-  @tag subject: "agents-runs/directive-exactly-once/every-pending-sentence-taken-exactly"
+  @tag subject: "Axonn.Engine.Directives/every-pending-sentence-taken-exactly"
   property "every pending sentence is taken by exactly one concurrent boundary" do
     check all(
             bodies <- list_of(string(:alphanumeric, min_length: 1), min_length: 1, max_length: 8),

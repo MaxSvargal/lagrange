@@ -47,21 +47,21 @@ defmodule Axonn.Engine.Flow.StepContractTest do
     assert step.outcomes == [:ok, {:error, :refused}]
   end
 
-  @tag subject: "Axonn.Engine.Flow.Dsl#local_reference"
+  @tag subject: "Axonn.Engine.Flow#local_reference"
   test "a local function reference refuses the build, naming the step" do
     assert_raise Spark.Error.DslError, ~r/:check_n.*requires/s, fn ->
       compile("requires: &local/2")
     end
   end
 
-  @tag subject: "Axonn.Engine.Flow.Dsl#anonymous_fun"
+  @tag subject: "Axonn.Engine.Flow#anonymous_fun"
   test "an anonymous function refuses the build, naming the step" do
     assert_raise Spark.Error.DslError, ~r/:check_n.*ensures/s, fn ->
       compile("ensures: fn _result, _state -> true end")
     end
   end
 
-  @tag subject: "Axonn.Engine.Flow.Dsl#outcome"
+  @tag subject: "Axonn.Engine.Flow#outcome"
   test "an outcome that is no step result refuses the build" do
     assert_raise Spark.Error.DslError, ~r/:maybe/, fn ->
       compile("outcomes: [:ok, :maybe]")

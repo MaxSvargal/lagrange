@@ -43,7 +43,7 @@ defmodule Axonn.Engine.Scheduling.ConvergenceIsEnqueuedOncePerActiveTenantTest d
   alias Axonn.Engine.Test.Triggers
 
   @tag subject:
-         "agents-runs/scheduling-convergence-is-enqueued-once-per-active-tenant/one-matching-record-enqueued-exactly"
+         "Axonn.Engine.Run/one-matching-record-enqueued-exactly"
   test "one matching record is enqueued exactly once, by its own tenant's pass" do
     t1 = Generators.Tenancy.active_tenant()
     t2 = Generators.Tenancy.active_tenant()

@@ -18,7 +18,7 @@ defmodule AxonnCanvas.VocabularyTest do
       assert {:error, _} = Vocabulary.check("class", "a bg-[url(x.png)] b")
     end
 
-    @tag subject: "AxonnCanvas.Vocabulary.admissible?/0"
+    @tag subject: "AxonnCanvas.Vocabulary"
     property "the reduced list is the input minus exactly the offending classes, in order" do
       check all(
               classes <-

@@ -47,7 +47,7 @@ defmodule Axonn.Engine.StageContinuationCountTest do
   end
 
   describe "a stage counts its continuations" do
-    @tag subject: "agents-runs/stage-continuation-count/begun-stage-has-none-already"
+    @tag subject: "Axonn.Engine/begun-stage-has-none-already"
     test "🔒 a begun stage has none, and already names the session it will resume", ctx do
       assert ctx.stage.continuations == 0
 

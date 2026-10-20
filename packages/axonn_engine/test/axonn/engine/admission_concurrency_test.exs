@@ -215,7 +215,7 @@ defmodule Axonn.Engine.AdmissionConcurrencyTest do
     # Both are asserted, and the loud one first: a shared counter would refuse
     # the quiet tenant outright once the loud one filled the cap, so success is
     # not a weak claim here -- it is the one a global counter fails.
-    @tag subject: "agents-runs/admission-concurrency/quiet-tenant-admitted-while-loud"
+    @tag subject: "Axonn.Engine.Admission/quiet-tenant-admitted-while-loud"
     test "a quiet tenant is admitted while a loud one is saturated", ctx do
       quiet = tenant()
       cap(ctx, 2)
@@ -250,7 +250,7 @@ defmodule Axonn.Engine.AdmissionConcurrencyTest do
              "the quiet tenant waited #{under_load}ms against a #{baseline}ms baseline"
     end
 
-    @tag subject: "agents-runs/admission-concurrency/filling-one-tenant-s-cap"
+    @tag subject: "Axonn.Engine.Admission/filling-one-tenant-s-cap-concurrently"
     test "filling one tenant's cap leaves the other's counter untouched", ctx do
       quiet = tenant()
       cap(ctx, 1)

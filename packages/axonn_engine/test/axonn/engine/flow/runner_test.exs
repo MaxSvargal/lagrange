@@ -36,7 +36,7 @@ defmodule Axonn.Engine.Flow.RunnerTest do
 
   defp field(payload, key), do: Map.get(payload, key, Map.get(payload, String.to_atom(key)))
 
-  @tag subject: "agents-runs/flow-runner/undo-keeps-refusing-records-compensation"
+  @tag subject: "Axonn.Engine.Flow.Runner/undo-keeps-refusing-records-compensation"
   test "an undo that keeps refusing records :compensation_failed and the older steps still unwind",
        %{scope: scope} do
     report = Test.run(Axonn.Engine.Test.Flows.StuckSaga, %{}, scope: scope)

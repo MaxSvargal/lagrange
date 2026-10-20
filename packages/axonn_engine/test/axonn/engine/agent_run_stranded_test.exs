@@ -38,7 +38,7 @@ defmodule Axonn.Engine.AgentRunStrandedTest do
   end
 
   describe "🔒 the read is the definition of stranded (agents, D1)" do
-    @tag subject: "agents-runs/agent-run-stranded/run-returned-exactly-when-nothing"
+    @tag subject: "Axonn.Engine.Admission/run-returned-exactly-when-nothing"
     property "a run is returned exactly when nothing holds it open" do
       ctx = context()
 
@@ -63,7 +63,7 @@ defmodule Axonn.Engine.AgentRunStrandedTest do
 
     # The property above holds trivially if the read returns nothing at all, or
     # everything.
-    @tag subject: "agents-runs/agent-run-stranded/read-has-both-answers-give"
+    @tag subject: "Axonn.Engine.Admission/read-has-both-answers-give"
     test "the read has both answers to give" do
       ctx = context()
 
@@ -71,7 +71,7 @@ defmodule Axonn.Engine.AgentRunStrandedTest do
       refute swept?(held_run(ctx, gate?: true, stage?: false, sandbox?: false))
     end
 
-    @tag subject: "agents-runs/agent-run-stranded/run-parked-open-gate-left"
+    @tag subject: "Axonn.Engine.Admission/run-parked-open-gate-left"
     test "🔒 a run parked at an open gate is left alone however long it waits" do
       ctx = context()
 
@@ -82,7 +82,7 @@ defmodule Axonn.Engine.AgentRunStrandedTest do
       refute swept?(run, DateTime.add(DateTime.utc_now(), 365, :day))
     end
 
-    @tag subject: "agents-runs/agent-run-stranded/run-has-moved-since-cutoff"
+    @tag subject: "Axonn.Engine.Admission/run-has-moved-since-cutoff"
     test "🔒 a run that has moved since the cutoff is left alone" do
       ctx = context()
 
@@ -92,7 +92,7 @@ defmodule Axonn.Engine.AgentRunStrandedTest do
              "a run that moved after the cutoff was swept, so the bound is not read"
     end
 
-    @tag subject: "agents-runs/agent-run-stranded/run-already-terminal-state-not"
+    @tag subject: "Axonn.Engine.Admission/run-already-terminal-state-not"
     test "🔒 a run already in a terminal state is not swept again" do
       ctx = context()
 
@@ -106,7 +106,7 @@ defmodule Axonn.Engine.AgentRunStrandedTest do
   end
 
   describe "🔒 the sweep's write refuses a run that moved underneath it (D1, 4.2)" do
-    @tag subject: "agents-runs/agent-run-stranded/run-concurrently-against-live-cancellation"
+    @tag subject: "Axonn.Engine.Admission/run-concurrently-against-live-cancellation"
     test "🔒 run concurrently against a live cancellation, exactly one commits" do
       ctx = context()
 
@@ -156,7 +156,7 @@ defmodule Axonn.Engine.AgentRunStrandedTest do
       end
     end
 
-    @tag subject: "agents-runs/agent-run-stranded/swept-ending-platform-s-own"
+    @tag subject: "Axonn.Engine.Admission/swept-ending-platform-s-own"
     test "🔒 the swept ending is the platform's own cause" do
       ctx = context()
 
@@ -170,7 +170,7 @@ defmodule Axonn.Engine.AgentRunStrandedTest do
     end
 
     # `agents/FR-229`: a strand is visible in the log, not only in the row.
-    @tag subject: "agents-runs/agent-run-stranded/strand-logged-run-tenant-cause"
+    @tag subject: "Axonn.Engine.Admission/strand-logged-run-tenant-cause"
     test "a strand is logged with its run, tenant and cause" do
       ctx = context()
       run = held_run(ctx, gate?: false, stage?: false, sandbox?: false)
@@ -191,7 +191,7 @@ defmodule Axonn.Engine.AgentRunStrandedTest do
     # moments later -- and it is the only shape in which the guard is
     # observable. Handing it a fresh terminal struct instead would be refused
     # by `transition_state`'s in-memory check, which is not what this asserts.
-    @tag subject: "agents-runs/agent-run-stranded/run-ended-under-sweep-refused"
+    @tag subject: "Axonn.Engine.Admission/run-ended-under-sweep-refused"
     test "🔒 a run that ended under the sweep is refused by the state guard" do
       ctx = context()
 
@@ -263,7 +263,7 @@ defmodule Axonn.Engine.AgentRunStrandedTest do
       assert Ash.get!(Run, held.id, authorize?: false).state == :awaiting_input
     end
 
-    @tag subject: "agents-runs/agent-run-stranded/pass-tenant-returns-only-tenant"
+    @tag subject: "Axonn.Engine.Admission/pass-tenant-returns-only-tenant"
     test "a pass with a tenant returns only that tenant's runs", ctx do
       other = context()
       mine = held_run(ctx, gate?: false, stage?: false, sandbox?: false)

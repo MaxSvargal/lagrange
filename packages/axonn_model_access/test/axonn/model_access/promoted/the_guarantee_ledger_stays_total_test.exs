@@ -30,7 +30,7 @@ defmodule Contract.TheGuaranteeLedgerStaysTotalTest do
   """
   use ExUnit.Case, async: true
 
-  @moduletag scenario: "model-access/move-what-is-not-the-cli-out-of-the-cli/S5"
+  @moduletag scenario: "Axonn.ModelAccess.Backend/S5"
 
   alias Axonn.ModelAccess.Backend
 

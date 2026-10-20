@@ -36,7 +36,7 @@ defmodule Axonn.Engine.MessageTest do
       @from from
       @to to
 
-      @tag subject: "agents-runs/message/every-move-d2-lists-succeeds"
+      @tag subject: "Axonn.Engine.Message/every-move-d2-lists-succeeds"
       test "🔒 #{from} -> #{to}", ctx do
         message = at(ctx, @from)
         caller = Map.get(@restricted, {@from, @to})
@@ -62,7 +62,7 @@ defmodule Axonn.Engine.MessageTest do
       @from from
       @to to
 
-      @tag subject: "agents-runs/message/a-move-d2-does-not"
+      @tag subject: "Axonn.Engine.Message/a-move-d2-does-not"
       test "🔒 #{from} -> #{to}", ctx do
         message = at(ctx, @from)
 

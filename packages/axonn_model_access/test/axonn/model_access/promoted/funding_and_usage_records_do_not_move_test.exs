@@ -44,7 +44,7 @@ defmodule Contract.FundingAndUsageRecordsDoNotMoveTest do
   """
   use ExUnit.Case, async: true
 
-  @moduletag scenario: "model-access/move-what-is-not-the-cli-out-of-the-cli/S3"
+  @moduletag scenario: "Axonn.ModelAccess.Cli.Events/S3"
 
   alias Axonn.ModelAccess.Cli.Events, as: Events
   alias Axonn.ModelAccess.Funding

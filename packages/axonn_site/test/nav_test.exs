@@ -46,7 +46,7 @@ defmodule AxonnSite.NavTest do
   end
 
   describe "a reference's navigation" do
-    @tag subject: "AxonnSite.Nav.candidates/0/where-candidates-come-from-rest"
+    @tag subject: "AxonnSite.Nav/where-candidates-come-from-rest"
     test "is where the candidates come from, and the rest of the page is not" do
       candidates =
         capture("""
@@ -79,14 +79,14 @@ defmodule AxonnSite.NavTest do
       refute "/legal-cookies" in paths
     end
 
-    @tag subject: "AxonnSite.Nav.candidates/0/includes-menu-declared-role-rather"
+    @tag subject: "AxonnSite.Nav/includes-menu-declared-role-rather"
     test "includes a menu declared by role rather than by tag" do
       assert [%{label: "Menu", path: "/menu"}] =
                capture(~s(<div role="navigation"><a href="/menu">Menu</a></div>))
                |> Nav.candidates()
     end
 
-    @tag subject: "AxonnSite.Nav.candidates/0/excludes-root-which-design-already"
+    @tag subject: "AxonnSite.Nav/excludes-root-which-design-already"
     test "🔒 excludes the root, which is the design already chosen" do
       candidates =
         capture("""
@@ -106,7 +106,7 @@ defmodule AxonnSite.NavTest do
              """
     end
 
-    @tag subject: "AxonnSite.Nav.candidates/0/de-duplicates-path-page-would"
+    @tag subject: "AxonnSite.Nav/de-duplicates-path-page-would"
     test "🔒 de-duplicates by the path a page would be served at, not by URL" do
       candidates =
         capture("""
@@ -128,14 +128,14 @@ defmodule AxonnSite.NavTest do
              """
     end
 
-    @tag subject: "AxonnSite.Nav.candidates/0/link-no-text-keeps-nil"
+    @tag subject: "AxonnSite.Nav/link-no-text-keeps-nil"
     test "a link with no text keeps a nil label rather than an invented one" do
       assert [%{label: nil, path: "/basket"}] =
                capture(~s(<nav><a href="/basket"><svg /></a></nav>))
                |> Nav.candidates()
     end
 
-    @tag subject: "AxonnSite.Nav.candidates/0/collapses-whitespace-nested-label-written"
+    @tag subject: "AxonnSite.Nav/collapses-whitespace-nested-label-written"
     test "collapses the whitespace a nested label is written with" do
       assert [%{label: "Our story"}] =
                capture("""
@@ -147,7 +147,7 @@ defmodule AxonnSite.NavTest do
                |> Nav.candidates()
     end
 
-    @tag subject: "AxonnSite.Nav.candidates/0/resolves-relative-links-against-declared"
+    @tag subject: "AxonnSite.Nav/resolves-relative-links-against-declared"
     test "resolves relative links against a declared <base>" do
       assert [%{url: "https://www.beanthere.example/uk/menu", path: "/uk-menu"}] =
                %{
@@ -162,7 +162,7 @@ defmodule AxonnSite.NavTest do
   end
 
   describe "the reference's host (studio/FR-048/S5)" do
-    @tag subject: "AxonnSite.Nav.candidates/0/only-host-candidate-may"
+    @tag subject: "AxonnSite.Nav/only-host-candidate-may"
     test "🔒 is the only host a candidate may be on" do
       candidates =
         capture("""
@@ -185,14 +185,14 @@ defmodule AxonnSite.NavTest do
              """
     end
 
-    @tag subject: "AxonnSite.Nav.candidates/0/but-leading-www-not-different"
+    @tag subject: "AxonnSite.Nav/but-leading-www-not-different"
     test "but a leading www. is not a different host" do
       assert [%{path: "/menu"}] =
                capture(~s(<nav><a href="https://beanthere.example/menu">Menu</a></nav>))
                |> Nav.candidates()
     end
 
-    @tag subject: "AxonnSite.Nav.candidates/0/host-merely-looks-like-refused"
+    @tag subject: "AxonnSite.Nav/host-merely-looks-like-refused"
     test "🔒 and a host that merely looks like it is refused" do
       for elsewhere <- [
             "https://beanthere.example.evil.test/menu",
@@ -254,7 +254,7 @@ defmodule AxonnSite.NavTest do
   end
 
   describe "the path a candidate would be served at" do
-    @tag subject: "AxonnSite.Nav.candidates/0/keeps-two-different-pages-different"
+    @tag subject: "AxonnSite.Nav/keeps-two-different-pages-different"
     test "🔒 keeps two different pages different rather than collapsing them" do
       candidates =
         capture("""
@@ -273,7 +273,7 @@ defmodule AxonnSite.NavTest do
              """
     end
 
-    @tag subject: "AxonnSite.Nav.candidates/0/truncated-truncation-still-slug"
+    @tag subject: "AxonnSite.Nav/truncated-truncation-still-slug"
     test "is truncated, and the truncation is still a slug" do
       long = String.duplicate("a", 200)
 
@@ -294,7 +294,7 @@ defmodule AxonnSite.NavTest do
   # `studio/FR-048`/S5 as a property. The generator builds a navigation from
   # both hosts at once, because the defect this guards against is a filter that
   # is right about the links it was shown and wrong about the ones it was not.
-  @tag subject: "AxonnSite.Nav.candidates/0/no-candidate-host-other-than"
+  @tag subject: "AxonnSite.Nav/no-candidate-host-other-than"
   property "🔒 no candidate is on a host other than the reference's, and every path is a slug" do
     check all(
             ours <- list_of(segment(), min_length: 0, max_length: 4),

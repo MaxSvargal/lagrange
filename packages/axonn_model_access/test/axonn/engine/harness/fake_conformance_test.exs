@@ -30,7 +30,7 @@ defmodule Axonn.Engine.Harness.FakeConformanceTest do
         assert Axonn.Engine.Harness in List.flatten(behaviours)
       end
 
-      @tag subject: "agents-runs/harness-fake-conformance/decodes-typed-json-line-refuses"
+      @tag subject: "Axonn.Engine.Harness.Event/decodes-typed-json-line-refuses"
       test "decodes a typed JSON line and refuses anything else" do
         assert {:ok, %{"type" => "result"}} = @adapter.decode(Jason.encode!(@result))
         assert {:error, :unparseable} = @adapter.decode("not json at all")
@@ -52,19 +52,19 @@ defmodule Axonn.Engine.Harness.FakeConformanceTest do
         assert [%Event{kind: :init}, %Event{kind: :result}] = @adapter.fold(lines)
       end
 
-      @tag subject: "agents-runs/harness-fake-conformance/tells-terminal-line-apart"
+      @tag subject: "Axonn.Engine.Harness.Event/tells-terminal-line-apart"
       test "tells the terminal line apart" do
         assert @adapter.result_line?(@result)
         refute @adapter.result_line?(@assistant)
       end
 
-      @tag subject: "agents-runs/harness-fake-conformance/reads-child-s-version-off"
+      @tag subject: "Axonn.Engine.Harness.Event/reads-child-s-version-off"
       test "reads the child's version off its init line" do
         assert @adapter.reported_version(@init) == "2.1.238"
         assert @adapter.reported_version(%{"type" => "system", "subtype" => "init"}) == :unknown
       end
 
-      @tag subject: "agents-runs/harness-fake-conformance/names-positive-grant-ceilings-text"
+      @tag subject: "Axonn.Engine.Harness.Event/names-positive-grant-ceilings-text"
       test "names positive grant ceilings and the text blocks" do
         for scope <- [:variant, :run] do
           assert Enum.all?(@adapter.grant_ceilings(scope), fn {name, n} ->

@@ -19,7 +19,7 @@ defmodule Axonn.Engine.SettleStageWorkerTest do
 
   for tries <- 1..3 do
     @tag subject:
-           "agents-runs/settle-stage-worker/error-try-#{tries}-3-#{if tries < 3 do
+           "Axonn.Engine.Workers.StageWorker/error-try-#{tries}-3-#{if tries < 3 do
              "restarts the stage"
            else
              "ends the run"
@@ -44,14 +44,14 @@ defmodule Axonn.Engine.SettleStageWorkerTest do
     end
   end
 
-  @tag subject: "agents-runs/settle-stage-worker/cancel-ends-run-fault"
+  @tag subject: "Axonn.Engine.Workers.StageWorker/cancel-ends-run-fault"
   test "a cancel ends the run as a fault" do
     run = running_run()
     assert :ok = settle(run, %{"outcome" => "cancel", "reason" => ":nope", "quiet" => false}, 1)
     assert %{state: :failed, terminal_cause: :unexpected_fault} = reload(run)
   end
 
-  @tag subject: "agents-runs/settle-stage-worker/parked-run-s-cancel-ends"
+  @tag subject: "Axonn.Engine.Workers.StageWorker/parked-run-s-cancel-ends"
   test "a parked run's cancel ends nothing" do
     run = running_run()
     assert :ok = settle(run, %{"outcome" => "cancel", "reason" => ":paused", "quiet" => true}, 1)
@@ -59,7 +59,7 @@ defmodule Axonn.Engine.SettleStageWorkerTest do
     assert start_jobs(run) == []
   end
 
-  @tag subject: "agents-runs/settle-stage-worker/snooze-restarts-stage-later-spends"
+  @tag subject: "Axonn.Engine.Workers.StageWorker/snooze-restarts-stage-later-spends"
   test "a snooze restarts the stage later and spends no try" do
     run = running_run()
     assert :ok = settle(run, %{"outcome" => "snooze", "seconds" => 30}, 2)
@@ -69,7 +69,7 @@ defmodule Axonn.Engine.SettleStageWorkerTest do
     assert job.args["generation"] == "z7"
   end
 
-  @tag subject: "agents-runs/settle-stage-worker/ok-does-nothing"
+  @tag subject: "Axonn.Engine.Workers.StageWorker/ok-does-nothing"
   test "an ok does nothing" do
     run = running_run()
     assert :ok = settle(run, %{"outcome" => "ok"}, 1)
