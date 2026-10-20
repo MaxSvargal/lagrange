@@ -438,3 +438,31 @@ re-record SHALL need no credential and no network, as the replay does.
 - **GIVEN** a golden set whose replayed verdict for one item changed
 - **WHEN** `mix fix` runs
 - **THEN** the set is unchanged, and the output names the set, the item, the field and both values
+
+### Requirement: `testing/FR-044` — a rule over a capture's result is tested over a recorded fixture that names the inputs that made it
+
+A test whose subject is a rule over a capture's result (which scripts are
+kept or dropped, which roles are assigned, which lifecycle transition
+follows) SHALL read a committed capture fixture and SHALL start no browser
+and reach no network. Each fixture SHALL record a digest of the inputs that
+produced it. When the digest of the current inputs differs, a test SHALL
+fail naming the fixture and the task that records it again. Recording SHALL
+capture from a loopback site with scripted agent replies: it SHALL make no
+model call and reach no host outside the machine, and no gate SHALL run it.
+Each capture family SHALL keep one end-to-end capture test on a tier that
+runs a real browser.
+
+#### Scenario: rules run without a browser {#testing/FR-044/S1}
+- **GIVEN** the committed fixture and a process that refuses to start a browser or open a socket
+- **WHEN** the script retention, drop and role tests run
+- **THEN** they pass
+
+#### Scenario: a stale fixture names its task {#testing/FR-044/S2}
+- **GIVEN** a one-byte change to the capture script
+- **WHEN** the fixture check runs
+- **THEN** it fails naming the fixture and the record task
+
+#### Scenario: recording needs no model and no internet {#testing/FR-044/S3}
+- **GIVEN** a model client that raises on any call and an egress guard that refuses every non-loopback host
+- **WHEN** the record task runs
+- **THEN** it writes the fixture, whose digest matches the current inputs, and the fixture check passes
