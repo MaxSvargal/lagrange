@@ -1261,3 +1261,85 @@ differing between seeds.
 #### Scenario: the repeat check carries the pool line {#testing/FR-062/S3}
 - **WHEN** a seed's output holds a pool line and a test failed in that seed only
 - **THEN** the differing test is reported with that pool line
+
+### Requirement: `testing/FR-055` — the test kit's public surface is one declared list, each entry with its practice, its doc and an example that runs
+
+The framework's test kit SHALL be one test-only package that a project
+outside the umbrella can depend on. The package SHALL declare its public
+surface as one list. Each entry SHALL name:
+- its module and function, or its tag;
+- the practice it serves;
+- the hygiene rules it replaces;
+- its example test.
+
+Each entry SHALL have a doc and an example test. The examples SHALL run
+async in the package's own suite, from the package alone, and SHALL name
+no product module.
+
+The `package_surface` step SHALL fail on:
+- an entry without a doc or an example;
+- a hygiene rule whose replacement names no entry;
+- a line a diff adds to a product test that calls a kit module that is not
+  on the surface.
+
+#### Scenario: the surface lists each entry with its practice and example {#testing/FR-055/S1}
+- **WHEN** the kit's surface is listed
+- **THEN** it holds the data case, the conn case, `with_config/2`, `with_env/1`, the clock's `freeze/1` and `advance/1`, `assert_event/2` and `refute_event/2`, `stub_port/2` and `expect_port/3`, `seed!/2`, the quarantine tag and `start/1`, each with a practice anchor, the hygiene rules it replaces and an example path that exists
+
+#### Scenario: an undocumented entry fails {#testing/FR-055/S2}
+- **GIVEN** a surface entry whose function has no doc, and another whose example file is missing
+- **WHEN** the `package_surface` step runs
+- **THEN** it fails naming both entries and what each lacks
+
+#### Scenario: every hygiene rule points at the kit {#testing/FR-055/S3}
+- **GIVEN** a hygiene rule whose replacement names a function not on the surface
+- **WHEN** the `package_surface` step runs
+- **THEN** it fails naming the rule and the function
+
+#### Scenario: the examples run alone and async {#testing/FR-055/S4}
+- **WHEN** the kit package's suite runs from its own directory
+- **THEN** every example passes, every example module is `async: true`, and no example's closure holds a file under `apps/` or `packages/`
+
+#### Scenario: an off-surface kit call in a product test is reported {#testing/FR-055/S5}
+- **GIVEN** a diff that adds a call to an internal kit module to a test under `apps/axonn/test`
+- **WHEN** the `package_surface` step runs
+- **THEN** it fails naming the file, the line and the surface entry to use
+
+### Requirement: `testing/FR-056` — a product reaches the kit through the readers its runtime already has, and a `:prod` build carries none of it
+
+A product SHALL use the kit by declaring only its own repo, endpoint, kept
+tables and ports. A product's config, environment, time and port lookups
+SHALL go through readers in the runtime package it already depends on. A
+reader SHALL consult the test's overlay only when the product's test
+configuration turns that on at compile time. Otherwise a reader SHALL be
+the plain call it replaces.
+
+A port fake SHALL be checked against the port's behaviour when it is
+bound. An expected call count SHALL be verified when the test ends.
+
+The builder's existing kit callers SHALL resolve to the package without
+changing their `use` or `import` lines, and no copy of a moved helper SHALL
+remain.
+
+#### Scenario: a second product uses every entry async {#testing/FR-056/S1}
+- **GIVEN** a fixture product with its own repo, endpoint, one port and a scheduled job, depending on the kit and on `axonn_app`
+- **WHEN** its suite, which uses every surface entry with `async: true`, runs twice in a row
+- **THEN** both runs pass, and no test in it writes the node's config, environment or clock
+
+#### Scenario: an expectation is verified at exit {#testing/FR-056/S2}
+- **GIVEN** a test that calls `expect_port(:mailer, fun, 2)` and calls the port once
+- **WHEN** the test ends
+- **THEN** it fails naming the port, the expected count and the actual count
+
+#### Scenario: a fake that breaks the behaviour is refused when bound {#testing/FR-056/S3}
+- **GIVEN** a fake module missing one callback of the port's behaviour
+- **WHEN** a test binds it with `stub_port/2`
+- **THEN** the bind raises naming the missing callback
+
+#### Scenario: no overlay in production {#testing/FR-056/S4}
+- **WHEN** `axonn_app` and the umbrella are compiled for `:prod`
+- **THEN** no reader module references the kit or an overlay lookup, and each reader's compiled body is the plain call it replaces
+
+#### Scenario: the builder's callers moved with no copy left {#testing/FR-056/S5}
+- **WHEN** the builder's and the packages' test support are searched for a module the kit defines
+- **THEN** none is defined there, and every `use Axonn.DataCase` and `with_config/2` caller compiles against the kit
