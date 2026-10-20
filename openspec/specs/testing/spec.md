@@ -344,3 +344,25 @@ be held by a ceiling that only falls.
 #### Scenario: the serial count only falls {#testing/FR-028/S3}
 - **WHEN** a change makes one more machine-global module `async: false` than the ceiling holds
 - **THEN** the product-tests check fails, naming the module
+
+### Requirement: `testing/FR-005` — shared test support loads no context a test does not use
+
+The case every database test uses SHALL name no product or platform
+context. Test data generators SHALL be grouped one module per context, so
+a test that builds a tenant loads the tenancy generators and not the
+hosting or engine ones. A change to one context's code SHALL select that
+context's tests and the tests that use it, not every database test.
+
+#### Scenario: the data case names no context {#testing/FR-005/S1}
+- **WHEN** the closure of the shared data case is computed
+- **THEN** it holds no source file of the engine, hosting, design, studio or build contexts
+
+#### Scenario: a generator module names only its context and the kernel {#testing/FR-005/S2}
+- **WHEN** the files each generator module references directly are listed
+- **THEN** every one under `apps/axonn/lib/axonn/` belongs to its own
+  context, to accounts or tenancy, or to a rank-0 context of
+  `ops/contexts.exs` (`Repo`, `Http`, `Mailer`, `Effects`)
+
+#### Scenario: a hosting change reruns a fraction of the suite {#testing/FR-005/S3}
+- **WHEN** the tests affected by a change to the hosting status watcher are selected
+- **THEN** fewer than a quarter of all test files are selected
