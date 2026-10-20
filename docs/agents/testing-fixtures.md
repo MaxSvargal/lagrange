@@ -165,12 +165,11 @@ outside the transaction needs a sweep at suite start as well as an
 * An `apps/axonn_web` failure naming a new module each run moves with load
   (a process outliving its test mid-query); a module red alone is a real
   defect. (unenforced)
-* A long-lived database reader must call `Axonn.Owner.adopt(carried,
-  drain: module)`; the owner calls `module.drain(owner)` at the test's end.
+* A long-lived reader must call `Axonn.Owner.adopt(carried, drain: module)`;
+  the owner calls `module.drain(owner)` at the test's end.
   (unenforced)
-* The owner stops only processes registered under it, never another test's;
-  a process that never resolved the owner, the test stops itself.
-  (unenforced)
+* The owner stops what registered under it or carries it in `$callers`.
+  (check: apps/axonn/test/promoted/carry_the_test_owner_through_every_process/owner_test.exs)
 * `Axonn.Design.Variant.Recorder` is a boot singleton holding one sandbox
   allowance at most: the caller's `$callers` chain travels with `record/2`,
   `record_revision/2` and `resume/2`; a chunk uses the chain kept at

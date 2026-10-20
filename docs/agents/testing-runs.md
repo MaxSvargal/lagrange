@@ -45,18 +45,16 @@ removes it.
 **Concurrent runs do not collide**: no two share a database, so the
 `:real_schemas` sweep truncates only its own. Setting `AXONN_DB_HOST`, to
 any value, opts out onto that server's one database; set it only on
-purpose. (unenforced)
+purpose. (check: apps/axonn/test/promoted/share_one_tuned_test_database/run_databases_test.exs)
 
 **Every run prints the database cases that ran no query** (`FR-021`); move
 them to `ExUnit.Case`. A full run writes them to `_build/test/idle_db.tsv`,
 graded against `idle_db` in `test.ceiling`.
 
 ⚠️ **The database is not the only shared resource.** `apps/axonn_web`'s
-endpoint port is hashed from the checkout directory and
-`MIX_TEST_PARTITION` (`config/test.exs`). Two web suites of the same
-checkout and partition share it: the second dies with `:eaddrinuse`, or
-fails in unrelated modules when it only races the first. Suites in
-different checkouts or partitions do not collide. (unenforced)
+endpoint port is hashed from the checkout and `MIX_TEST_PARTITION`
+(`config/test.exs`) unless `AXONN_WEB_TEST_PORT` sets it; two suites on
+one port fail with `:eaddrinuse` or in unrelated modules. (unenforced)
 
 ⚠️ **A worktree needs its own `_build`, cloned, not symlinked.** Mix's
 build lock is keyed on the build path string, symlinks unresolved, so

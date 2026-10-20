@@ -1,10 +1,9 @@
 # Testing practices
 
-One line per practice: the rule, the helper to reach for (or the open change
-that adds it), the form it replaces, and its source. Sources: the
-test-rewrite research, 2026-10-20. The `write-tests` skill applies this
-page in order. "Reach for" names the `AxonnTestKit.surface/0` entry first;
-each entry links back here by its anchor.
+One line per practice: the rule, the helper to reach for (or the change
+adding it), the form it replaces, its source. The `write-tests` skill applies
+this page in order; "Reach for" names the `AxonnTestKit.surface/0` entry
+first, which links here by anchor.
 
 ## Practices
 
@@ -47,8 +46,6 @@ the Coder and `mix axonn_gen.check_tests`, not a failed build.
 | `support_require` | `Code.require_file` of a support file | P12 |
 
 ## Enforced today
-
-Never sleep in a test: wait on the event the code emits (P3). (check: source_rules)
 
 A test line adds no pattern from the table above; use the practice's entry. (check: source_rules)
 

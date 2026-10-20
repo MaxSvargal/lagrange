@@ -63,7 +63,3 @@ bake digest; each file keeps one `:cold_image` test that builds it fresh.
 * **Probe what runs, not what launches it.** When a dependency is pinned in
   two files, probe both.
 
-⚠️ Export a credential (`export CLAUDE_CODE_OAUTH_TOKEN=...`), never inline
-it on the command line: argv is world-readable through `ps`.
-`CLAUDE_CODE_OAUTH_TOKEN` is the only name the platform reads, not
-`ANTHROPIC_API_KEY`. (unenforced)
