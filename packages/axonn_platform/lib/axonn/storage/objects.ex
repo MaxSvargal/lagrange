@@ -37,14 +37,15 @@ defmodule Axonn.Storage.Objects do
   succeeding on a laptop and failing — or worse, succeeding — on a server.
   """
 
-  # 25 MB. Sized to the thing being stored -- a screenshot, a photograph, a
-  # design PDF -- rather than to what the store could hold. The cap exists so a
-  # single upload cannot become the platform's storage bill or its memory
-  # ceiling: the body is held whole in the BEAM on both the read and the write
-  # path, which is what makes a number here necessary rather than merely tidy.
+  # The whole-binary paths, `put/4` and `get/2`, hold the body in memory.
   @max_bytes 25_000_000
+  @part_bytes 16 * 1024 * 1024
+  @presign_seconds 900
+  @kinds [:asset, :artifact, :transcript, :run_archive]
 
   require Logger
+
+  @type kind :: :asset | :artifact | :transcript | :run_archive
 
   @type refusal ::
           {:object_store_not_configured, [atom()]}
@@ -53,6 +54,7 @@ defmodule Axonn.Storage.Objects do
           | {:object_transport_failed, term()}
           | {:object_body_not_bytes, atom()}
           | :object_not_found
+          | :range_not_satisfiable
 
   @doc """
   The configured object store, as a keyword list.
@@ -246,6 +248,390 @@ defmodule Axonn.Storage.Objects do
   end
 
   @doc """
+  The size ceiling for one kind of object, in bytes (`assets/FR-015`), from
+  `config :axonn, Axonn.Storage.Objects, ceilings: [kind: bytes]`. A kind with
+  none configured keeps `max_bytes/0`.
+  """
+  @spec ceiling(kind()) :: pos_integer()
+  def ceiling(kind) when kind in @kinds do
+    config() |> Keyword.get(:ceilings, []) |> Keyword.get(kind, @max_bytes)
+  end
+
+  @doc "`:ok` when `size` bytes fit under `kind`'s ceiling, else the refusal naming it."
+  @spec admit(kind(), non_neg_integer()) :: :ok | {:error, {:object_too_large, pos_integer()}}
+  def admit(kind, size) when is_integer(size) and size >= 0 do
+    case ceiling(kind) do
+      limit when size > limit -> {:error, {:object_too_large, limit}}
+      _limit -> :ok
+    end
+  end
+
+  @doc """
+  Writes an enumerable of binaries under a key without holding it whole
+  (`assets/FR-015`): one PUT when it fits in a part, otherwise a multipart
+  upload in `:part_size` parts (16 MiB by default). At most two parts are held
+  at once.
+
+  Options: `:kind` (default `:asset`) or `:max_bytes` for the ceiling, `:size`
+  to refuse a declared size before any request, `:part_size`, `:transport`.
+  A source over the ceiling aborts the upload and is refused.
+  """
+  @spec put_stream(String.t(), Enumerable.t(), String.t(), keyword()) ::
+          :ok | {:error, refusal()}
+  def put_stream(key, source, content_type, opts \\ [])
+      when is_binary(key) and is_binary(content_type) do
+    limit = Keyword.get(opts, :max_bytes) || ceiling(Keyword.get(opts, :kind, :asset))
+    part_size = Keyword.get(opts, :part_size, @part_bytes)
+
+    with :ok <- declared_fits(Keyword.get(opts, :size), limit),
+         {:ok, _store} <- configuration() do
+      source
+      |> parts(part_size)
+      |> Enum.reduce_while(%{pending: nil, upload: nil, sent: 0, number: 0}, fn part, state ->
+        sent = state.sent + byte_size(part)
+
+        cond do
+          sent > limit -> {:halt, {:too_large, state, limit}}
+          state.pending == nil -> {:cont, %{state | pending: part, sent: sent}}
+          true -> advance(key, content_type, part, %{state | sent: sent}, opts)
+        end
+      end)
+      |> finish(key, content_type, opts)
+    end
+  end
+
+  defp declared_fits(nil, _limit), do: :ok
+  defp declared_fits(size, limit) when size > limit, do: {:error, {:object_too_large, limit}}
+  defp declared_fits(_size, _limit), do: :ok
+
+  defp advance(key, content_type, part, state, opts) do
+    with {:ok, upload} <- ensure_upload(state.upload, key, content_type, opts),
+         number = state.number + 1,
+         {:ok, etag} <- upload_part(key, upload.id, number, state.pending, opts) do
+      {:cont,
+       %{
+         state
+         | pending: part,
+           number: number,
+           upload: %{upload | parts: [{number, etag} | upload.parts]}
+       }}
+    else
+      {:error, reason} -> {:halt, {:failed, state, reason}}
+    end
+  end
+
+  defp ensure_upload(nil, key, content_type, opts) do
+    with {:ok, id} <- create_multipart(key, content_type, opts), do: {:ok, %{id: id, parts: []}}
+  end
+
+  defp ensure_upload(upload, _key, _content_type, _opts), do: {:ok, upload}
+
+  defp finish({:too_large, state, limit}, key, _content_type, opts) do
+    abandon(state.upload, key, opts)
+    {:error, {:object_too_large, limit}}
+  end
+
+  defp finish({:failed, state, reason}, key, _content_type, opts) do
+    abandon(state.upload, key, opts)
+    {:error, reason}
+  end
+
+  defp finish(%{upload: nil, pending: pending}, key, content_type, opts) do
+    request(:put, key, opts, body: pending || "", headers: [{"content-type", content_type}])
+    |> case do
+      {:ok, %{status: status}} when status in 200..299 -> :ok
+      other -> refuse(other, key)
+    end
+  end
+
+  defp finish(%{upload: upload, pending: pending, number: number} = state, key, _type, opts) do
+    with {:ok, etag} <- upload_part(key, upload.id, number + 1, pending, opts),
+         :ok <- complete_multipart(key, upload.id, Enum.reverse([{number + 1, etag} | upload.parts]), opts) do
+      :ok
+    else
+      {:error, reason} ->
+        abandon(state.upload, key, opts)
+        {:error, reason}
+    end
+  end
+
+  defp abandon(nil, _key, _opts), do: :ok
+  defp abandon(%{id: id}, key, opts), do: abort_multipart(key, id, opts)
+
+  defp parts(source, size) do
+    Stream.transform(
+      source,
+      fn -> {[], 0} end,
+      fn chunk, {buffer, held} -> cut([buffer, chunk], held + IO.iodata_length(chunk), size, []) end,
+      fn
+        {_buffer, 0} = acc -> {[], acc}
+        {buffer, held} -> {[IO.iodata_to_binary(buffer)], {[], held}}
+      end,
+      fn _acc -> :ok end
+    )
+  end
+
+  defp cut(buffer, held, size, out) when held >= size do
+    <<part::binary-size(^size), rest::binary>> = IO.iodata_to_binary(buffer)
+    cut([:binary.copy(rest)], held - size, size, [part | out])
+  end
+
+  defp cut(buffer, held, _size, out), do: {Enum.reverse(out), {buffer, held}}
+
+  @doc """
+  Starts a multipart upload under `key` and returns its upload id.
+  """
+  @spec create_multipart(String.t(), String.t(), keyword()) ::
+          {:ok, String.t()} | {:error, refusal()}
+  def create_multipart(key, content_type, opts \\ []) do
+    case request(:post, key, opts,
+           params: [{"uploads", ""}],
+           headers: [{"content-type", content_type}]
+         ) do
+      {:ok, %{status: 200, body: body}} when is_binary(body) ->
+        case xml_values(body, "UploadId") do
+          [id | _] -> {:ok, id}
+          [] -> {:error, {:object_store_refused, 200}}
+        end
+
+      other ->
+        refuse(other, key)
+    end
+  end
+
+  @doc "Uploads one part of a multipart upload and returns its ETag."
+  @spec upload_part(String.t(), String.t(), pos_integer(), binary(), keyword()) ::
+          {:ok, String.t()} | {:error, refusal()}
+  def upload_part(key, upload_id, number, bytes, opts \\ []) do
+    case request(:put, key, opts,
+           params: [{"partNumber", Integer.to_string(number)}, {"uploadId", upload_id}],
+           body: bytes
+         ) do
+      {:ok, %{status: status} = response} when status in 200..299 ->
+        {:ok, header(response, "etag")}
+
+      other ->
+        refuse(other, key)
+    end
+  end
+
+  @doc """
+  The parts the store holds for a multipart upload, as
+  `[%{number: n, etag: etag, size: bytes}]` in part order.
+  """
+  @spec list_parts(String.t(), String.t(), keyword()) ::
+          {:ok, [%{number: pos_integer(), etag: String.t(), size: non_neg_integer()}]}
+          | {:error, refusal()}
+  def list_parts(key, upload_id, opts \\ []), do: list_parts(key, upload_id, nil, [], opts)
+
+  defp list_parts(key, upload_id, marker, found, opts) do
+    params =
+      [{"uploadId", upload_id}] ++
+        if(marker, do: [{"part-number-marker", marker}], else: [])
+
+    case request(:get, key, opts, params: params) do
+      {:ok, %{status: 200, body: body}} when is_binary(body) ->
+        found = found ++ listed_parts(body)
+
+        case {xml_values(body, "IsTruncated"), xml_values(body, "NextPartNumberMarker")} do
+          {["true" | _], [next | _]} -> list_parts(key, upload_id, next, found, opts)
+          _ -> {:ok, Enum.sort_by(found, & &1.number)}
+        end
+
+      other ->
+        refuse(other, key)
+    end
+  end
+
+  defp listed_parts(body) do
+    ~r{<Part>(.*?)</Part>}s
+    |> Regex.scan(body, capture: :all_but_first)
+    |> Enum.map(fn [part] ->
+      %{
+        number: part |> xml_values("PartNumber") |> hd() |> String.to_integer(),
+        etag: part |> xml_values("ETag") |> hd(),
+        size: part |> xml_values("Size") |> hd() |> String.to_integer()
+      }
+    end)
+  end
+
+  @doc "Completes a multipart upload from `[{number, etag}]` in part order."
+  @spec complete_multipart(String.t(), String.t(), [{pos_integer(), String.t()}], keyword()) ::
+          :ok | {:error, refusal()}
+  def complete_multipart(key, upload_id, parts, opts \\ []) do
+    body =
+      "<CompleteMultipartUpload>" <>
+        Enum.map_join(parts, fn {number, etag} ->
+          "<Part><PartNumber>#{number}</PartNumber><ETag>#{xml_escape(etag)}</ETag></Part>"
+        end) <> "</CompleteMultipartUpload>"
+
+    case request(:post, key, opts,
+           params: [{"uploadId", upload_id}],
+           body: body,
+           headers: [{"content-type", "application/xml"}]
+         ) do
+      {:ok, %{status: 200, body: response}} ->
+        if is_binary(response) and String.contains?(response, "<Error>"),
+          do: {:error, {:object_store_refused, 200}},
+          else: :ok
+
+      other ->
+        refuse(other, key)
+    end
+  end
+
+  @doc "Abandons a multipart upload; one already gone is `:ok`."
+  @spec abort_multipart(String.t(), String.t(), keyword()) :: :ok | {:error, refusal()}
+  def abort_multipart(key, upload_id, opts \\ []) do
+    case request(:delete, key, opts, params: [{"uploadId", upload_id}]) do
+      {:ok, %{status: status}} when status in 200..299 or status == 404 -> :ok
+      other -> refuse(other, key)
+    end
+  end
+
+  @doc """
+  The object's size and stored content type, without its bytes.
+  """
+  @spec head(String.t(), keyword()) ::
+          {:ok,
+           %{byte_size: non_neg_integer(), content_type: String.t() | nil, etag: String.t() | nil}}
+          | {:error, refusal()}
+  def head(key, opts \\ []) when is_binary(key) do
+    case request(:head, key, opts, []) do
+      {:ok, %{status: status} = response} when status in 200..299 ->
+        {:ok,
+         %{
+           byte_size: response |> header("content-length") |> to_integer(),
+           content_type: header(response, "content-type"),
+           etag: header(response, "etag")
+         }}
+
+      other ->
+        refuse(other, key)
+    end
+  end
+
+  @doc """
+  Reads the bytes `first..last` (inclusive) of an object. A range past the
+  end is answered with what exists; one starting past it is
+  `{:error, :range_not_satisfiable}`.
+  """
+  @spec get_range(String.t(), Range.t(), keyword()) ::
+          {:ok, %{body: binary(), content_type: String.t() | nil}} | {:error, refusal()}
+  def get_range(key, first..last//1 = range, opts \\ [])
+      when is_binary(key) and first >= 0 and last >= first do
+    limit = Keyword.get(opts, :max_bytes, @max_bytes)
+
+    if Range.size(range) > limit do
+      {:error, {:object_too_large, limit}}
+    else
+      case request(:get, key, opts, headers: [{"range", "bytes=#{first}-#{last}"}]) do
+        {:ok, %{status: status, body: body} = response} when status in 200..299 ->
+          if is_binary(body),
+            do: {:ok, %{body: binary_part(body, 0, min(byte_size(body), Range.size(range))),
+                        content_type: header(response, "content-type")}},
+            else: {:error, {:object_body_not_bytes, type_of(body)}}
+
+        {:ok, %{status: 416}} ->
+          {:error, :range_not_satisfiable}
+
+        other ->
+          refuse(other, key)
+      end
+    end
+  end
+
+  @doc """
+  Streams an object, or the `:range` (`first..last`) of it, into a
+  collectable: a file stream, a hashing collector, or a chunked
+  `Plug.Conn`. Returns the collectable's result. Bytes reach the collectable
+  only from a success response.
+  """
+  @spec stream_to(String.t(), Collectable.t(), keyword()) :: {:ok, term()} | {:error, refusal()}
+  def stream_to(key, collectable, opts \\ []) when is_binary(key) do
+    headers =
+      case Keyword.get(opts, :range) do
+        nil -> []
+        first..last//1 -> [{"range", "bytes=#{first}-#{last}"}]
+      end
+
+    case request(:get, key, opts, headers: headers, into: collectable) do
+      {:ok, %{status: status, body: collected}} when status in 200..299 -> {:ok, collected}
+      {:ok, %{status: 416}} -> {:error, :range_not_satisfiable}
+      other -> refuse(other, key)
+    end
+  end
+
+  @doc """
+  Presigned `UploadPart` URLs for one reserved key and upload id, valid for
+  15 minutes (`assets/FR-016`). Each URL signs the key, the upload id and its
+  part number, so it writes that part of that key and nothing else.
+
+  Options: `:now` (the signing time), `:expires` (seconds, at most 900).
+  """
+  @spec presign_parts(String.t(), String.t(), [pos_integer()], keyword()) ::
+          {:ok, [%{part: pos_integer(), url: String.t()}]}
+          | {:error, {:object_store_not_configured, [atom()]}}
+  def presign_parts(key, upload_id, numbers, opts \\ []) do
+    with {:ok, store} <- configuration() do
+      {:ok,
+       Enum.map(numbers, fn number ->
+         query = [{"partNumber", Integer.to_string(number)}, {"uploadId", upload_id}]
+         %{part: number, url: presign(store, :put, key, query, opts)}
+       end)}
+    end
+  end
+
+  @doc false
+  @spec presign_get(String.t(), keyword()) ::
+          {:ok, String.t()} | {:error, {:object_store_not_configured, [atom()]}}
+  def presign_get(key, opts \\ []) do
+    with {:ok, store} <- configuration() do
+      {:ok, presign(store, :get, key, [], opts)}
+    end
+  end
+
+  defp presign(store, method, key, query, opts) do
+    expires = min(Keyword.get(opts, :expires, @presign_seconds), @presign_seconds)
+
+    [
+      access_key_id: store.access_key_id,
+      secret_access_key: store.secret_access_key,
+      region: store.region,
+      method: method,
+      url: "#{store.endpoint}/#{store.bucket}/#{key}",
+      expires: expires,
+      datetime: Keyword.get_lazy(opts, :now, &DateTime.utc_now/0),
+      query: query
+    ]
+    |> ReqS3.presign_url()
+    |> public_url(store.endpoint, Keyword.get(config(), :browser_endpoint))
+  end
+
+  defp public_url(url, _endpoint, nil), do: url
+  defp public_url(url, _endpoint, ""), do: url
+  defp public_url(url, endpoint, public), do: String.replace_prefix(url, endpoint, public)
+
+  defp xml_values(body, tag) do
+    ~r{<#{tag}>(.*?)</#{tag}>}s
+    |> Regex.scan(body, capture: :all_but_first)
+    |> Enum.map(fn [value] -> xml_unescape(value) end)
+  end
+
+  defp xml_unescape(value) do
+    value
+    |> String.replace("&quot;", "\"")
+    |> String.replace("&#34;", "\"")
+    |> String.replace("&lt;", "<")
+    |> String.replace("&gt;", ">")
+    |> String.replace("&amp;", "&")
+  end
+
+  defp to_integer(nil), do: 0
+  defp to_integer(value) when is_integer(value), do: value
+  defp to_integer(value) when is_binary(value), do: String.to_integer(value)
+
+  @doc """
   Removes the bytes under a key.
 
   ⚠️ A key that is already absent is `:ok`, not a refusal. The removal must
@@ -358,7 +744,8 @@ defmodule Axonn.Storage.Objects do
         headers: Keyword.get(extra, :headers, []),
         params: Keyword.get(extra, :params, []),
         decode_body: Keyword.get(extra, :decode_body, false),
-        receive_timeout: Keyword.get(opts, :receive_timeout)
+        receive_timeout: Keyword.get(opts, :receive_timeout),
+        into: Keyword.get(extra, :into)
       })
     end
   end
@@ -397,6 +784,8 @@ defmodule Axonn.Storage.Objects do
   defp default_transport(
          %{method: method, key: key, store: store, body: body, headers: headers} = request
        ) do
+    into = request[:into]
+
     # ⚠️ `:aws_endpoint_url_s3` goes to `ReqS3.attach/2`, never `Req.new/1`,
     # which raises on it. Only real Garage catches this; injected-transport
     # tests do not.
@@ -409,7 +798,7 @@ defmodule Axonn.Storage.Objects do
       redirect: false,
       decode_body: request[:decode_body] || false,
       receive_timeout: request[:receive_timeout] || 15_000,
-      retry: if(request[:receive_timeout], do: false, else: :safe_transient),
+      retry: if(request[:receive_timeout] || into, do: false, else: :safe_transient),
       aws_sigv4: [
         service: :s3,
         region: store.region,
@@ -418,14 +807,42 @@ defmodule Axonn.Storage.Objects do
       ]
     )
     |> ReqS3.attach(aws_endpoint_url_s3: store.endpoint)
+    |> Req.merge(if(into, do: [into: collect_into(into), raw: true], else: []))
     |> Req.request()
     |> case do
       {:ok, response} ->
-        {:ok, %{status: response.status, headers: response.headers, body: response.body}}
+        {:ok, %{status: response.status, headers: response.headers, body: collected(response, into)}}
 
       {:error, reason} ->
         {:error, reason}
     end
+  end
+
+  defp collect_into(collectable) do
+    fn {:data, data}, {req, resp} ->
+      if resp.status in 200..299 do
+        {acc, fun} = Req.Response.get_private(resp, :collector) || Collectable.into(collectable)
+        {:cont, {req, Req.Response.put_private(resp, :collector, {fun.(acc, {:cont, data}), fun})}}
+      else
+        {:cont, {req, %{resp | body: resp.body <> data}}}
+      end
+    end
+  end
+
+  defp collected(response, nil), do: response.body
+
+  defp collected(%{status: status} = response, collectable) when status in 200..299 do
+    {acc, fun} = Req.Response.get_private(response, :collector) || Collectable.into(collectable)
+    fun.(acc, :done)
+  end
+
+  defp collected(response, _collectable) do
+    case Req.Response.get_private(response, :collector) do
+      {acc, fun} -> fun.(acc, :halt)
+      nil -> :ok
+    end
+
+    response.body
   end
 
   defp header(%{headers: headers}, name) when is_map(headers) do
