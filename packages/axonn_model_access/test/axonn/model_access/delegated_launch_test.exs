@@ -11,8 +11,7 @@ defmodule Axonn.ModelAccess.DelegatedLaunchTest do
       orphan prevention is the wrapper's and not this module's.
   """
 
-  # Sync: rebinds the node-wide `DelegatedCli` command to a missing binary, which every concurrent launch would run.
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
   use Axonn.ModelAccess.TestSupport.DelegatedCliCase
 
   alias Axonn.ModelAccess.Backend
@@ -248,17 +247,10 @@ defmodule Axonn.ModelAccess.DelegatedLaunchTest do
     test "an absent binary is reported by name with an actionable detail" do
       # A reason alone names the class of problem; the operator acts on the
       # instance, so the detail has to name the binary.
-      previous = Application.get_env(:axonn_model_access, DelegatedCli)
 
-      on_exit(fn ->
-        if previous,
-          do: Application.put_env(:axonn_model_access, DelegatedCli, previous),
-          else: Application.delete_env(:axonn_model_access, DelegatedCli)
-      end)
-
-      Application.put_env(:axonn_model_access, DelegatedCli,
-        command: "axonn-definitely-not-a-real-binary"
-      )
+      Axonn.TestKit.Config.with_config(:axonn_model_access, %{
+        DelegatedCli => [command: "axonn-definitely-not-a-real-binary"]
+      })
 
       assert %Backend.Availability{available?: false, reason: :absent, detail: detail} =
                Backend.availability()
@@ -266,7 +258,8 @@ defmodule Axonn.ModelAccess.DelegatedLaunchTest do
       assert detail =~ "axonn-definitely-not-a-real-binary"
     end
 
-    @tag subject: "Axonn.ModelAccess.Cli.Provenance/availability-never-reports-unauthenticated-test"
+    @tag subject:
+           "Axonn.ModelAccess.Cli.Provenance/availability-never-reports-unauthenticated-test"
     test "🔒 availability never reports :unauthenticated, which it cannot test without spending" do
       # The only way to test authentication is to make a model call, which
       # consumes the capacity FR-003 says must not be spent before the report.
@@ -309,15 +302,12 @@ defmodule Axonn.ModelAccess.DelegatedLaunchTest do
     # now runs everywhere instead of only where the CLI happens to be
     # installed. The claude-specific part was never what these asserted.
     setup do
-      previous = Application.get_env(:axonn_model_access, DelegatedCli, [])
+      previous = Axonn.Config.get_env(:axonn_model_access, DelegatedCli, [])
 
-      Application.put_env(
-        :axonn_model_access,
-        DelegatedCli,
-        Keyword.put(previous, :command, "sh")
-      )
+      Axonn.TestKit.Config.with_config(:axonn_model_access, %{
+        DelegatedCli => Keyword.put(previous, :command, "sh")
+      })
 
-      on_exit(fn -> Application.put_env(:axonn_model_access, DelegatedCli, previous) end)
       :ok
     end
 

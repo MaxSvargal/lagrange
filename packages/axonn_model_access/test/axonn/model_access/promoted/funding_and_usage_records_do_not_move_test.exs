@@ -294,20 +294,9 @@ defmodule Contract.FundingAndUsageRecordsDoNotMoveTest do
     # vocabulary: a reader can ask what the terms ARE without an adapter, a
     # config key, or a running CLI.
     setup do
-      previous = Application.get_env(:axonn_model_access, Axonn.ModelAccess.Backend.DelegatedCli)
-      Application.delete_env(:axonn_model_access, Axonn.ModelAccess.Backend.DelegatedCli)
-
-      on_exit(fn ->
-        if previous,
-          do:
-            Application.put_env(
-              :axonn_model_access,
-              Axonn.ModelAccess.Backend.DelegatedCli,
-              previous
-            ),
-          else:
-            Application.delete_env(:axonn_model_access, Axonn.ModelAccess.Backend.DelegatedCli)
-      end)
+      Axonn.TestKit.Config.without_config(:axonn_model_access, [
+        Axonn.ModelAccess.Backend.DelegatedCli
+      ])
 
       :ok
     end

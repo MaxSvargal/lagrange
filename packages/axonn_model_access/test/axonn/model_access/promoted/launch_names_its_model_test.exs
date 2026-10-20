@@ -11,8 +11,7 @@ defmodule Axonn.Promoted.NameTheModelEveryAgentRunsOn.LaunchNamesItsModelTest do
   rather than read from `config/`, so the graders hold whatever the shipped
   env names.
   """
-  # Sync: swaps application env the whole node reads
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   alias Axonn.ModelAccess.Cli.Args
   alias Axonn.ModelAccess.Pins
@@ -21,14 +20,12 @@ defmodule Axonn.Promoted.NameTheModelEveryAgentRunsOn.LaunchNamesItsModelTest do
   @fallback "claude-haiku-4-5-20251001"
 
   setup do
-    previous = Application.get_env(:axonn_model_access, Pins, [])
-    on_exit(fn -> Application.put_env(:axonn_model_access, Pins, previous) end)
+    previous = Axonn.Config.get_env(:axonn_model_access, Pins, [])
 
-    Application.put_env(
-      :axonn_model_access,
-      Pins,
-      Keyword.merge(previous, model: @default_model, effort: "medium", fallback_model: nil)
-    )
+    Axonn.TestKit.Config.with_config(:axonn_model_access, %{
+      Pins =>
+        Keyword.merge(previous, model: @default_model, effort: "medium", fallback_model: nil)
+    })
 
     {:ok, previous: previous}
   end
@@ -54,11 +51,9 @@ defmodule Axonn.Promoted.NameTheModelEveryAgentRunsOn.LaunchNamesItsModelTest do
   @tag subject: "Axonn.ModelAccess.Cli.Args/alias-is-refused-before-anything"
   test "an alias is refused before anything launches", ctx do
     for alias_name <- ["opus", "sonnet", "haiku", "default"] do
-      Application.put_env(
-        :axonn_model_access,
-        Pins,
-        Keyword.put(ctx.previous, :model, alias_name)
-      )
+      Axonn.TestKit.Config.with_config(:axonn_model_access, %{
+        Pins => Keyword.put(ctx.previous, :model, alias_name)
+      })
 
       error = assert_raise ArgumentError, fn -> Args.invocation_args("do it", []) end
       assert Exception.message(error) =~ alias_name
@@ -67,15 +62,14 @@ defmodule Axonn.Promoted.NameTheModelEveryAgentRunsOn.LaunchNamesItsModelTest do
 
   @tag subject: "Axonn.ModelAccess.Cli.Args/configured-fallback-travels-with-every"
   test "a configured fallback travels with every launch", ctx do
-    Application.put_env(
-      :axonn_model_access,
-      Pins,
-      Keyword.merge(ctx.previous,
-        model: "claude-opus-5",
-        effort: "medium",
-        fallback_model: @fallback
-      )
-    )
+    Axonn.TestKit.Config.with_config(:axonn_model_access, %{
+      Pins =>
+        Keyword.merge(ctx.previous,
+          model: "claude-opus-5",
+          effort: "medium",
+          fallback_model: @fallback
+        )
+    })
 
     for opts <- [[], [effort: "high"], [model: "claude-sonnet-5"]] do
       assert flag(Args.invocation_args("do it", opts), "--fallback-model") == @fallback
