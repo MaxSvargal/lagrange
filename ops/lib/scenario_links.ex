@@ -72,6 +72,22 @@ defmodule Ops.ScenarioLinks do
     unlinked ++ stale ++ baselined_linked ++ keyed
   end
 
+  @doc """
+  The findings for `paths`, a diff, or `[]` when it touches no spec, delta, test
+  tree, source tree or the baseline. An empty `paths` is a whole-tree run.
+  """
+  @spec for_diff(Path.t(), [Path.t()]) :: [finding()]
+  def for_diff(root, paths) do
+    if paths == [] or Enum.any?(paths, &input?/1), do: findings(root), else: []
+  end
+
+  defp input?(path) do
+    path in [@baseline, "ops/lib/scenario_links.ex"] or
+      String.starts_with?(path, "openspec/specs/") or
+      Regex.match?(~r{^openspec/changes/(?!archive/)[^/]+/specs/}, path) or
+      Regex.match?(~r{^(apps|packages|sdk)/[^/]+/(test|lib|dev|priv/repo)/}, path)
+  end
+
   defp finding(check, file, line, detail),
     do: %{check: check, file: file, line: line, detail: detail}
 

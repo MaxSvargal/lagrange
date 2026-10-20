@@ -120,6 +120,7 @@ declares no fix, and `mix gates.check --write` regenerates it.
 | mutants.check | edit each record printed above: rerun its `mix mutate --record` or kill the surviving mutant |
 | contract test location | edit each contract test printed above: move it to the path it names |
 | pending graders | edit each grader printed above: name an unticked task of its change in `pending:`, or drop the tag |
+| scenario links | edit each finding printed above: key a test by the scenario id, or fix the key's module or function; an unlinked scenario may take a row in ops/baselines/unlinked_scenarios.baseline |
 | docs.refs | edit each doc line printed above: point the reference at code that exists |
 | docs.links | edit each doc line printed above: point the link at a file and anchor that exist |
 | archived scenarios promoted | edit each archived test printed above: `mix fix` for a rename, else a `# promoted-to:` line |
