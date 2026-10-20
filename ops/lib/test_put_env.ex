@@ -29,20 +29,45 @@ defmodule Ops.TestPutEnv do
 
   @type finding :: %{file: String.t(), line: pos_integer(), detail: String.t()}
 
-  @doc "Each `Application.put_env` call in `files` on an application the code base knows."
+  @doc """
+  Each `Application.put_env` call in `files` on an application the code base
+  knows, and each `Mix.shell/1` call: both set the whole run's state.
+  """
   @spec findings([Path.t()]) :: [finding()]
   def findings(files) do
     known = known_apps()
 
     for file <- files,
         text = File.read!(file),
-        String.contains?(text, "put_env"),
+        String.contains?(text, ["put_env", "Mix.shell("]),
         {:ok, ast} <- [Code.string_to_quoted(text, file: file, columns: false)],
         attributes = attributes(ast),
-        {line, args} <- calls(ast),
-        app <- [app(args, attributes)],
+        finding <- put_envs(file, ast, attributes, known) ++ shells(file, ast),
+        do: finding
+  end
+
+  defp put_envs(file, ast, attributes, known) do
+    for {line, args} <- calls(ast),
+        app = app(args, attributes),
         app == nil or app in known,
         do: %{file: file, line: line, detail: detail(app, args)}
+  end
+
+  defp shells(file, ast) do
+    {_ast, found} =
+      Macro.prewalk(ast, [], fn
+        {{:., _, [{:__aliases__, _, [:Mix]}, :shell]}, meta, [_shell]} = node, acc ->
+          detail =
+            "calls Mix.shell/1, which every async test shares; " <>
+              "call Axonn.TestKit.Shell.capture/0 for this test's messages"
+
+          {node, [%{file: file, line: meta[:line], detail: detail} | acc]}
+
+        node, acc ->
+          {node, acc}
+      end)
+
+    Enum.reverse(found)
   end
 
   @doc "The `*_test.exs` files under `root` whose project can read `Axonn.Config`."

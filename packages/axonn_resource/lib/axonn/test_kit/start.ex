@@ -46,6 +46,7 @@ if Mix.env() == :test do
         Keyword.merge([exclude: excluded, formatters: formatters], Keyword.get(opts, :exunit, []))
       )
 
+      Mix.shell(Axonn.TestKit.Shell)
       if watchdog, do: ExUnit.after_suite(&watchdog.after_suite/1)
       if repos != [] and Code.ensure_loaded?(@idle_db), do: @idle_db.attach(repos)
       record(env)
