@@ -249,7 +249,7 @@ defmodule Ops.PackageTests do
   @doc """
   The runs behind `repeat/3`: `{seed, failures}` for each run that ran a test,
   a failure being `%{test: name, file: path relative to dir, detail: its first
-  lines}`.
+  lines, pool: the run's pool line or nil}`.
   """
   def seeded_runs(dir, runs, opts \\ []) do
     files = Keyword.get(opts, :files, [])
@@ -284,14 +284,14 @@ defmodule Ops.PackageTests do
         max_concurrency: runs
       )
       |> Enum.flat_map(fn
-        {:ok, {seed, {:ok, failed}}} -> [{seed, failed}]
+        {:ok, {seed, {:ok, failed, _pool}}} -> [{seed, failed}]
         _ -> []
       end)
     else
       for seed <- seeds,
           result = run_once(dir, seed, files, env),
           progress.(seed_done(seed, result, started)),
-          {:ok, failed} <- [result],
+          {:ok, failed, _pool} <- [result],
           do: {seed, failed}
     end
   end
@@ -300,9 +300,10 @@ defmodule Ops.PackageTests do
     minutes = Float.round((System.monotonic_time(:second) - started) / 60, 1)
 
     case result do
-      {:ok, failed} ->
+      {:ok, failed, pool} ->
         Enum.join(
           ["seed #{seed} done after #{minutes} min, #{length(failed)} failures"] ++
+            List.wrap(pool && "  " <> pool) ++
             Enum.map(failed, &"  #{&1.file}: #{&1.test}\n#{&1.detail}"),
           "\n"
         )
@@ -312,15 +313,31 @@ defmodule Ops.PackageTests do
     end
   end
 
-  @doc "The tests that failed in some of `results` and passed in others, with a failing seed."
+  @doc """
+  The tests that failed in some of `results` and passed in others, with a
+  failing seed and that seed's pool line.
+  """
   def differing(results) do
-    names = fn failed -> Enum.map(failed, & &1.test) end
-    all_failed = results |> Enum.flat_map(&names.(elem(&1, 1))) |> Enum.uniq()
+    all_failed = for({_seed, failed} <- results, %{test: test} <- failed, uniq: true, do: test)
 
     for test <- Enum.sort(all_failed),
-        failing = for({seed, failed} <- results, test in names.(failed), do: seed),
+        failing =
+          for(
+            {seed, failed} <- results,
+            %{} = failure <- [Enum.find(failed, &(&1.test == test))],
+            do: {seed, failure[:pool]}
+          ),
         length(failing) < length(results),
-        do: %{test: test, seed: hd(failing)}
+        {seed, pool} = hd(failing),
+        do: %{test: test, seed: seed, pool: pool}
+  end
+
+  @doc "The `pool <repo>: ...` line a starved run prints (`testing/FR-062`), or nil."
+  def pool_line(out) do
+    case Regex.run(~r/^pool \S+: \d+ connections .*$/m, out) do
+      [line] -> String.trim_trailing(line)
+      nil -> nil
+    end
   end
 
   defp detail(block) do
@@ -342,12 +359,14 @@ defmodule Ops.PackageTests do
       )
 
     if Regex.match?(~r/\d+ (tests?|propert(y|ies)|doctests?)\b|Result: (\d+\/)?\d+ passed/, out) do
+      pool = pool_line(out)
+
       failures =
         for block <- Regex.split(~r/^(?=\s+\d+\) test )/m, out),
             [_, name, file] <- [Regex.run(~r/\A\s+\d+\) (test .+ \(.+\))\n\s+(\S+?):\d+/, block)],
-            do: %{test: name, file: file, detail: detail(block)}
+            do: %{test: name, file: file, detail: detail(block), pool: pool}
 
-      {:ok, failures}
+      {:ok, failures, pool}
     else
       :error
     end

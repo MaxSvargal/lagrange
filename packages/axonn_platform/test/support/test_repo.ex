@@ -9,6 +9,16 @@ defmodule Axonn.Platform.TestRepo do
   def min_pg_version, do: %Version{major: 17, minor: 0, patch: 0}
 
   @impl Ecto.Repo
+  def init(type, config) do
+    {:ok, config} = super(type, config)
+
+    case config[:pool_size] do
+      {m, f, a} -> {:ok, Keyword.put(config, :pool_size, apply(m, f, a))}
+      _set -> {:ok, config}
+    end
+  end
+
+  @impl Ecto.Repo
   def default_options(_operation) do
     Axonn.Owner.lookup()
     []

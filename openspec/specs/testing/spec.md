@@ -979,3 +979,65 @@ pass, naming the file as a closure miss. A closure miss SHALL fail the run.
 #### Scenario: a stale pass is reported as a miss {#testing/FR-004/S1}
 - **WHEN** a full run fails a test file whose key has a recorded pass
 - **THEN** the run reports that file as a closure miss and fails
+
+### Requirement: `testing/FR-060` — the test pool is sized from max_cases plus a reserve
+
+A test repo's pool SHALL hold the run's `max_cases` plus a fixed reserve of
+connections. `max_cases` is the run's `--max-cases`, else `AXONN_MAX_CASES`,
+else `schedulers * 2`. `AXONN_TEST_POOL_SIZE` SHALL override the derived
+size.
+
+#### Scenario: the pool follows --max-cases {#testing/FR-060/S1}
+- **WHEN** the pool size is derived for a `mix test --max-cases 6` run with no `AXONN_TEST_POOL_SIZE`
+- **THEN** it is 6 plus the reserve, and with no `--max-cases` it is `AXONN_MAX_CASES` plus the reserve, else `schedulers * 2` plus the reserve
+
+#### Scenario: the environment overrides the derivation {#testing/FR-060/S2}
+- **WHEN** `AXONN_TEST_POOL_SIZE` is `7`
+- **THEN** the pool size is 7, whatever `--max-cases` says
+
+#### Scenario: the running repo uses the derived size {#testing/FR-060/S3}
+- **WHEN** a test reads `Axonn.Repo.config()[:pool_size]`
+- **THEN** it equals the derived size for that run
+
+### Requirement: `testing/FR-061` — a database case takes its connection on its first query
+
+A database case SHALL register its sandbox owner without checking out a
+connection. The connection SHALL be checked out, inside the sandbox
+transaction, when the first query reaches the owner. Until then, the test
+SHALL hold no connection. Every way a process reaches a test's owner SHALL
+keep working: the test pid, `$callers`, `allow/3` and, in a sync test,
+shared mode.
+
+#### Scenario: a test that never queries holds no connection {#testing/FR-061/S1}
+- **WHEN** a database case that has run no query reads the repo pool's metrics
+- **THEN** every connection of the pool is ready
+
+#### Scenario: a sync test shares its owner before its first query {#testing/FR-061/S2}
+- **WHEN** a sync database case's first query comes from a process with no `$callers`, and the test then queries
+- **THEN** both see the same transaction id
+
+#### Scenario: an allowed process reaches the owner before its first query {#testing/FR-061/S3}
+- **WHEN** an async database case allows a bare process, and that process queries before the test does
+- **THEN** the process and the test see the same transaction id
+
+### Requirement: `testing/FR-062` — a run reports waits for a connection
+
+After the suite, a run SHALL print one line per test repo in which any test
+waited 500 ms or more for a connection or any checkout was dropped. The line
+SHALL give the pool size, its `max_cases` and reserve, the number of tests
+that waited, the longest wait, and the number of dropped checkouts. A run in
+which nothing waited SHALL print no such line. The repeat check SHALL carry
+each seed's pool line into its progress and into the tests it reports as
+differing between seeds.
+
+#### Scenario: a starved run names its pool {#testing/FR-062/S1}
+- **WHEN** a run of four async tests that each hold a connection for 600 ms runs with `AXONN_TEST_POOL_SIZE=1` and `--max-cases 4`
+- **THEN** its output has a `pool Axonn.Repo: 1 connections` line naming at least one test that waited and a longest wait of at least 500 ms
+
+#### Scenario: a quiet run prints nothing {#testing/FR-062/S2}
+- **WHEN** a run of one test that queries once runs with the derived pool
+- **THEN** its output has no `pool Axonn.Repo:` line
+
+#### Scenario: the repeat check carries the pool line {#testing/FR-062/S3}
+- **WHEN** a seed's output holds a pool line and a test failed in that seed only
+- **THEN** the differing test is reported with that pool line
