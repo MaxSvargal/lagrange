@@ -68,6 +68,18 @@ reason, keyed by resource or `{resource, kind}`. Add one only when the kit
 cannot judge the resource, and write its cross-tenant test by hand. A
 hand-written test that asserts more than the row stays.
 
+## Composed generated apps
+
+Build a generated app once per module, not once per test
+(`testing/FR-043`). `MaterializedApp.hold_workspace!/3` in `setup_all`
+holds a workspace until the module exits; a test edits it and `ws.probe.(edit)`
+probes an edited copy and restores it. The catalog has one composed app per
+run, `Axonn.TestSupport.Composition.catalog!/0`, with every item installed.
+An item's contribution is checked in-process (`contribution/1`, `check/2`
+against its `declared/1` routes, resources and files), and its own suite
+runs only when its sources changed since it last passed (`unpassed/0`).
+A new catalog item gets a `declared/1` entry.
+
 ## Capture fixtures
 
 `Axonn.TestSupport.CaptureFixture` holds recorded captures of the loopback

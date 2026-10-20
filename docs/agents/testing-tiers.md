@@ -34,6 +34,20 @@ live reload, is not a smoke journey. A core one goes to the browser tier,
 browser: true` module whose acts drive the page. Any other goes to a module
 test of its context.
 
+A generated app's tests (`Axonn.TestKit.GeneratedApp`) resolve their
+dependencies offline from the run's cache (`testing/FR-042`): one directory
+per lockfile hash under `$AXONN_GENERATED_DEPS` (default
+`$TMPDIR/axonn-generated-deps`), copied into each app with `HEX_OFFLINE=1`.
+`mix prepush` fills it before the machine-global lanes start;
+`mix test.generated_deps` fills it by hand, with the network up. A lockfile
+with no cache gets one built from this checkout's `deps`, fetching only what
+they lack; a fill that fails names the lockfile hash and that task. Only
+`test_support/generated_app_registry_test.exs` fetches from the registry
+(`deps: :fetch`), in `:integration_reference`. `mix ash.codegen` inside an
+app runs under the `:ash_codegen` share in `test/shares.exs`. The hosting
+docker tests build on `MaterializedSandbox.offline_image/0`, built once per
+bake digest; each file keeps one `:cold_image` test that builds it fresh.
+
 ## Writing a tier's switch
 
 * **Probe, do not assume.** Probe the dependency and exclude the tier, so a
