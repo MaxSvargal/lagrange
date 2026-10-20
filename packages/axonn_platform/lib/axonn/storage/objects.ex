@@ -40,10 +40,11 @@ defmodule Axonn.Storage.Objects do
   # The whole-binary paths, `put/4` and `get/2`, hold the body in memory.
   @max_bytes 25_000_000
   @part_bytes 16 * 1024 * 1024
-  @presign_seconds 900
   @kinds [:asset, :artifact, :transcript, :run_archive]
 
   require Logger
+
+  alias Axonn.Storage.Objects.Presign
 
   @type kind :: :asset | :artifact | :transcript | :run_archive
 
@@ -598,40 +599,10 @@ defmodule Axonn.Storage.Objects do
       {:ok,
        Enum.map(numbers, fn number ->
          query = [{"partNumber", Integer.to_string(number)}, {"uploadId", upload_id}]
-         %{part: number, url: presign(store, :put, key, query, opts)}
+         %{part: number, url: Presign.url(store, :put, key, query, opts)}
        end)}
     end
   end
-
-  @doc false
-  @spec presign_get(String.t(), keyword()) ::
-          {:ok, String.t()} | {:error, {:object_store_not_configured, [atom()]}}
-  def presign_get(key, opts \\ []) do
-    with {:ok, store} <- configuration() do
-      {:ok, presign(store, :get, key, [], opts)}
-    end
-  end
-
-  defp presign(store, method, key, query, opts) do
-    expires = min(Keyword.get(opts, :expires, @presign_seconds), @presign_seconds)
-
-    [
-      access_key_id: store.access_key_id,
-      secret_access_key: store.secret_access_key,
-      region: store.region,
-      method: method,
-      url: "#{store.endpoint}/#{store.bucket}/#{key}",
-      expires: expires,
-      datetime: Keyword.get_lazy(opts, :now, &DateTime.utc_now/0),
-      query: query
-    ]
-    |> ReqS3.presign_url()
-    |> public_url(store.endpoint, Keyword.get(config(), :browser_endpoint))
-  end
-
-  defp public_url(url, _endpoint, nil), do: url
-  defp public_url(url, _endpoint, ""), do: url
-  defp public_url(url, endpoint, public), do: String.replace_prefix(url, endpoint, public)
 
   defp xml_values(body, tag) do
     ~r{<#{tag}>(.*?)</#{tag}>}s

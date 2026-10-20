@@ -199,20 +199,37 @@ defmodule Ops.ContextExports do
 
   @doc """
   Each `{file, module}` under `repo_root` that names a module of another
-  context which is not exported, once per pair, sorted.
+  context which is not exported, once per pair, sorted. A module an entry's
+  `exports_to` grants, as `{module, [context]}`, is exported to those
+  contexts alone.
   """
   def violations(repo_root, declaration, domains \\ domains()) do
+    names = Map.keys(declaration)
+
     exported =
       for {_name, modules} <- exports(declaration, domains),
           module <- modules,
           into: MapSet.new(),
           do: module
 
+    granted = granted(declaration)
+
     repo_root
-    |> measure(Map.keys(declaration))
-    |> Enum.reject(fn {_file, module} -> MapSet.member?(exported, module) end)
+    |> measure(names)
+    |> Enum.reject(fn {file, module} ->
+      MapSet.member?(exported, module) or
+        caller_owner(file, names) in Map.get(granted, module, [])
+    end)
     |> Enum.uniq()
     |> Enum.sort()
+  end
+
+  defp granted(declaration) do
+    for {_name, entry} <- declaration,
+        {module, contexts} <- entry[:exports_to] || [],
+        reduce: %{} do
+      acc -> Map.update(acc, module, contexts, &(&1 ++ contexts))
+    end
   end
 
   @doc "Each listed export that no file outside its context names, sorted."
