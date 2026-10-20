@@ -1,7 +1,6 @@
 defmodule Axonn.Promoted.MapTheAgentSystemInTheAdmin.AtlasTest do
   @moduledoc "The atlas is derived from the code, and a role says what it reads (`agents/FR-278`)."
-  # Sync: swaps application env the whole node reads
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   alias Axonn.Engine.Atlas
   alias Axonn.Engine.Pipeline
@@ -20,7 +19,7 @@ defmodule Axonn.Promoted.MapTheAgentSystemInTheAdmin.AtlasTest do
   end
 
   defp with_reviewer(fun) do
-    previous = Application.get_env(:axonn_engine, Atlas)
+    previous = Axonn.Config.get_env(:axonn_engine, Atlas)
 
     stages =
       Enum.map(Pipeline.stages(), fn
@@ -28,14 +27,16 @@ defmodule Axonn.Promoted.MapTheAgentSystemInTheAdmin.AtlasTest do
         stage -> stage
       end) ++ [%Stage{role: :reviewer, next: :complete}]
 
-    Application.put_env(:axonn_engine, Atlas, stages: stages, modules: %{reviewer: Reviewer})
+    Axonn.TestKit.Config.with_config(:axonn_engine, %{
+      Atlas => [stages: stages, modules: %{reviewer: Reviewer}]
+    })
 
     try do
       fun.()
     after
       if previous,
-        do: Application.put_env(:axonn_engine, Atlas, previous),
-        else: Application.delete_env(:axonn_engine, Atlas)
+        do: Axonn.TestKit.Config.with_config(:axonn_engine, %{Atlas => previous}),
+        else: Axonn.TestKit.Config.without_config(:axonn_engine, [Atlas])
     end
   end
 
