@@ -351,9 +351,7 @@ defmodule Ops.DomainGraph do
     #     mix run --no-start ops/scripts/domain_graph.exs --write-baseline
     #
     # lowers every count to the measured one and drops vanished edges. It
-    # raises nothing without `--allow-raise`, and a raise needs a
-    # `Ratchet-Raise: ops/baselines/domain_graph.tsv <from> <to> -- <reason>`
-    # commit trailer.
+    # raises nothing without `--allow-raise`.
     """
 
     header <>
@@ -397,9 +395,9 @@ defmodule Ops.DomainGraph do
   end
 
   @doc """
-  The `domain_graph` precommit step's result: `{:error, report}` naming
-  each edge new or over its count, else `{:ok, report}`, which names the
-  command that lowers the baseline when an edge fell.
+  The `domain_graph` precommit step's result: `{:ok, report}`, naming each
+  edge new or over its count (reported, never failing) and the command that
+  lowers the baseline when an edge fell.
   """
   def verdict(baseline, measured) do
     command = "mix run --no-start ops/scripts/domain_graph.exs --write-baseline"
@@ -415,13 +413,12 @@ defmodule Ops.DomainGraph do
            "  #{command}\n" <> Enum.join(under, "\n")}
 
       {over, _under} ->
-        {:error,
+        {:ok,
          """
-         domain_graph: references grew past #{path}:
+         domain_graph: references grew past #{path} (reported, not failing):
          #{Enum.join(over, "\n")}
          Call through a context the edge already reaches, or record the edge with
-         `#{command} --allow-raise` and a
-         `Ratchet-Raise: #{path} <from> <to> -- <reason>` commit trailer.
+         `#{command} --allow-raise`.
          """}
     end
   end

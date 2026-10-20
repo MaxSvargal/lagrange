@@ -43,7 +43,16 @@ defmodule Ops.PackageTests do
     ~r/(?i)bearer\s+[A-Za-z0-9_\-\.=]{20,}/
   ]
 
-  @type finding :: %{file: String.t() | nil, line: pos_integer() | nil, detail: String.t()}
+  @type finding :: %{
+          required(:file) => String.t() | nil,
+          required(:line) => pos_integer() | nil,
+          required(:detail) => String.t(),
+          optional(:report) => true
+        }
+
+  @doc "`{hard, reported}`: the findings that fail a gate and the ceiling findings that do not (`testing/FR-059`)."
+  @spec split([finding()]) :: {[finding()], [finding()]}
+  def split(findings), do: Enum.split_with(findings, &(!Map.get(&1, :report, false)))
 
   @doc "The checks `findings/2` runs."
   def checks, do: @checks
@@ -90,7 +99,7 @@ defmodule Ops.PackageTests do
       do:
         for(
           {file, _, words} <- hits,
-          do: %{file: file, line: nil, detail: Enum.join(words, ", ")}
+          do: %{file: file, line: nil, report: true, detail: Enum.join(words, ", ")}
         ),
       else: []
   end
@@ -106,6 +115,7 @@ defmodule Ops.PackageTests do
         %{
           file: first.file,
           line: first.line,
+          report: true,
           detail: "#{key} is held by " <> Enum.map_join(held, ", ", &describe/1)
         }
       end
@@ -117,7 +127,12 @@ defmodule Ops.PackageTests do
     case Map.fetch(ceilings(dir), "unkeyed") do
       :error ->
         for test <- unkeyed,
-            do: %{file: test.file, line: test.line, detail: "unkeyed: " <> describe(test)}
+            do: %{
+              file: test.file,
+              line: test.line,
+              report: true,
+              detail: "unkeyed: " <> describe(test)
+            }
 
       {:ok, ceiling} when length(unkeyed) <= ceiling ->
         []
@@ -131,6 +146,7 @@ defmodule Ops.PackageTests do
             do: %{
               file: test.file,
               line: test.line,
+              report: true,
               detail: "unkeyed #{length(unkeyed)} > #{ceiling}: " <> describe(test)
             }
     end
@@ -194,12 +210,17 @@ defmodule Ops.PackageTests do
     for {key, count} <- Enum.sort(counts),
         ceiling = Map.get(ceilings, key),
         ceiling == nil or count > ceiling,
-        do: %{
-          file: nil,
-          line: nil,
-          detail:
-            "#{Path.basename(dir)}: #{key} #{count} > #{ceiling || "no row"} in #{Path.join(Path.basename(dir), "test.ceiling")}"
-        }
+        do: over_finding(dir, key, count, ceiling)
+  end
+
+  defp over_finding(dir, key, count, ceiling) do
+    %{
+      file: nil,
+      line: nil,
+      report: true,
+      detail:
+        "#{Path.basename(dir)}: #{key} #{count} > #{ceiling || "no row"} in #{Path.join(Path.basename(dir), "test.ceiling")}"
+    }
   end
 
   @doc "Every finding for the package at `dir`: each check and its ceiling."

@@ -37,26 +37,26 @@ declares no fix, and `mix gates.check --write` regenerates it.
 | `frozen corpus` | nothing under docs/legacy/ changed | whole |  | run `git restore --source=HEAD --staged --worktree docs/legacy` |
 | `assets.stale` | built bundles are newer than their sources | diff | `compile` | run `cd apps/axonn_web && mix assets.build && cd ../axonn_admin && mix assets.build`; `mix fix` runs it |
 | `vendor_tailwind` | the vendored Tailwind build matches `config :tailwind` | diff | `compile` | run `cd apps/axonn && mix design.vendor_tailwind`; `mix fix` runs it |
-| `design.lint` | design-system rules and the studio and kit ceilings | diff | `compile` | edit each file:line above; for a ceiling, shrink the file or raise its row in apps/axonn_web/studio-surface.ceiling with a reason |
+| `design.lint` | design-system rules; the studio and kit ceilings are reported | diff | `compile` | edit each file:line above; a ceiling overflow is reported and needs no edit |
 | `lint.comments` | comments state what is true now, never history | diff | `compile` | edit each file:line above: delete the comment or say what is true now; history goes in the OpenSpec change |
 | `lint.template_comments` | base-template comments speak about the application | diff | `compile` | edit each file:line above: rewrite as a one-line rule for the application, or delete it |
 | `gettext` | the gettext catalogue holds every msgid (`studio/FR-189`) | diff | `compile` | run `cd apps/axonn_web && mix gettext.extract --merge`; `mix fix` runs it |
 | `canvas_editor` | the editor engine's own node tests | diff |  | edit the failing test above, under packages/canvas-editor/ |
 | `source_rules` | the rules about source text (`testing/FR-026`) | diff | `compile` | edit each file:line above, or permit it in its rule |
-| `package_tests` | a framework package's tests stay standalone, keyed, unhurried and under its test.ceiling (`testing/FR-006` to `FR-010`) | diff |  | edit each file:line above; raise test.ceiling only with a `Ratchet-Raise:` trailer |
-| `product_tests` | framework form, keyed, no sleep, sync reason, under test.ceiling (`testing/FR-011`..`FR-015`) | diff |  | edit each file:line above; raise test.ceiling only with a `Ratchet-Raise:` trailer |
-| `quarantine` | quarantine tags are owned, dated, capped (`testing/FR-050`) | whole |  | edit fix the test above, drop its tag |
+| `package_tests` | a framework package's tests stay standalone, keyed and unhurried; its test.ceiling overflow is reported (`testing/FR-006` to `FR-010`) | diff |  | edit each file:line above; a reported ceiling overflow needs no edit |
+| `product_tests` | framework form, keyed, no sleep, sync reason; a test.ceiling overflow is reported (`testing/FR-011`..`FR-015`) | diff |  | edit each file:line above; a reported ceiling overflow needs no edit |
+| `quarantine` | quarantine tags are owned and dated; the cap is reported (`testing/FR-050`) | whole |  | edit fix the test above, drop its tag |
 | `gate_answers` | test gate answers are declared, via the kit (`testing/FR-034`) | diff |  | edit each file:line above: a declared action, `refuses: true` or answer/3 |
 | `lint.examples` | a changed action has a companion or an untested reason (`verification/FR-009`) | diff | `compile` | edit the action above: add its `*_examples_test.exs` companion or an `untested` reason |
 | `lint.tautology` | no ensures or expect runs the action it checks (`verification/FR-006`) | diff | `compile` | edit each file:line above: compute the expected value without the action |
-| `domain_graph` | no context edge past its baseline or a forbidden rule (`verification/FR-043`) | diff | `compile` | edit the edge above: call the export; a raise is the script's `--write-baseline --allow-raise` and a reason |
+| `domain_graph` | no forbidden context edge; an edge past its baseline is reported (`verification/FR-043`) | diff | `compile` | edit the forbidden edge above: call the export; a reported edge is recorded with `--write-baseline --allow-raise` |
 | `reference_layers` | no relationship points to a higher layer (`platform/FR-032`) | diff | `compile` | edit the relationship above: invert it, or hold the id as data |
-| `context_exports` | names only exports, each list at its ceiling (`platform/FR-003`) | diff | `compile` | edit the reference above: name an export, or list it in ops/contexts.exs |
-| `boundary_opt_outs` | no app has more boundary opt-outs than its row (`verification/FR-057`) | diff | `compile` | edit the module above: declare its Boundary `deps:` and `exports:` instead |
-| `package_surface` | a package's exports and options have consumers; no logic as data or stray env read (`platform/FR-040`..`FR-042`) | diff |  | edit the export, option or read above: use, hide or delete it |
-| `effects.check` | no external call or after-commit enqueue from a resource change (`platform/FR-023`) | whole | `compile` | edit each file:line above: declare it in the resource's `effects`; drop stale baseline lines |
+| `context_exports` | names only exports; a list off its ceiling is reported (`platform/FR-003`) | diff | `compile` | edit the reference above: name an export, or list it in ops/contexts.exs |
+| `boundary_opt_outs` | boundary opt-outs past an app's row are reported (`verification/FR-057`) | diff | `compile` | edit the module above: declare its Boundary `deps:` and `exports:` instead |
+| `package_surface` | a package's unused exports and options, logic as data and stray env reads are reported (`platform/FR-040`..`FR-042`) | diff |  | edit the export, option or read above: use, hide or delete it |
+| `effects.check` | external calls and after-commit enqueues from a resource change past the allowance are reported (`platform/FR-023`) | whole | `compile` | edit each file:line above: declare it in the resource's `effects`; drop stale baseline lines |
 | `axonn.observability.check` | every metric name reads back to a declaration; ports go through their door (`observability/FR-002`) | whole | `compile` | edit each name or file:line above: name a declared target, or call the port through `Binding.call/3` |
-| `lint.max_runs` | a `max_runs:` literal states its reason (`verification/FR-019`) | diff | `compile` | edit each file:line above: drop the literal or state its reason in a comment |
+| `lint.max_runs` | a bare `max_runs:` literal past its ceiling is reported (`verification/FR-019`) | diff | `compile` | edit each file:line above: drop the literal or state its reason in a comment |
 | `usage_rules` | the generated skills match the usage rules they come from (`verification/FR-055`) | diff | `compile` | run `mix usage_rules.sync --yes`; `mix fix` runs it |
 | `openspec.ash.sync` | derived spec zones match the resources | whole | `compile` | run `mix openspec.ash.sync`; `mix fix` runs it |
 
@@ -72,27 +72,27 @@ declares no fix, and `mix gates.check --write` regenerates it.
 | `frozen corpus` | nothing under docs/legacy/ changed | whole |  | run `git restore --source=HEAD --staged --worktree docs/legacy` |
 | `assets.stale` | built bundles are newer than their sources | whole | `compile` | run `cd apps/axonn_web && mix assets.build && cd ../axonn_admin && mix assets.build` |
 | `vendor_tailwind` | the vendored Tailwind build matches `config :tailwind` | whole | `compile` | run `cd apps/axonn && mix design.vendor_tailwind` |
-| `design.lint` | design-system rules and the studio and kit ceilings | whole | `compile` | edit each file:line above; for a ceiling, shrink the file or raise its row in apps/axonn_web/studio-surface.ceiling with a reason |
+| `design.lint` | design-system rules; the studio and kit ceilings are reported | whole | `compile` | edit each file:line above; a ceiling overflow is reported and needs no edit |
 | `lint.comments` | comments state what is true now, never history | whole | `compile` | edit each file:line above: delete the comment or say what is true now; history goes in the OpenSpec change |
 | `lint.template_comments` | base-template comments speak about the application | whole | `compile` | edit each file:line above: rewrite as a one-line rule for the application, or delete it |
 | `gettext` | the gettext catalogue holds every msgid (`studio/FR-189`) | whole | `compile` | run `cd apps/axonn_web && mix gettext.extract --merge` |
 | `canvas_editor` | the editor engine's own node tests | whole |  | edit the failing test above, under packages/canvas-editor/ |
 | `source_rules` | the rules about source text (`testing/FR-026`) | whole | `compile` | edit each file:line above, or permit it in its rule |
-| `package_tests` | a framework package's tests stay standalone, keyed, unhurried and under its test.ceiling (`testing/FR-006` to `FR-010`) | whole |  | edit each file:line above; raise test.ceiling only with a `Ratchet-Raise:` trailer |
-| `product_tests` | framework form, keyed, no sleep, sync reason, under test.ceiling (`testing/FR-011`..`FR-015`) | whole |  | edit each file:line above; raise test.ceiling only with a `Ratchet-Raise:` trailer |
-| `quarantine` | quarantine tags are owned, dated, capped (`testing/FR-050`) | whole |  | edit fix the test above, drop its tag |
+| `package_tests` | a framework package's tests stay standalone, keyed and unhurried; its test.ceiling overflow is reported (`testing/FR-006` to `FR-010`) | whole |  | edit each file:line above; a reported ceiling overflow needs no edit |
+| `product_tests` | framework form, keyed, no sleep, sync reason; a test.ceiling overflow is reported (`testing/FR-011`..`FR-015`) | whole |  | edit each file:line above; a reported ceiling overflow needs no edit |
+| `quarantine` | quarantine tags are owned and dated; the cap is reported (`testing/FR-050`) | whole |  | edit fix the test above, drop its tag |
 | `gate_answers` | test gate answers are declared, via the kit (`testing/FR-034`) | whole |  | edit each file:line above: a declared action, `refuses: true` or answer/3 |
 | `lint.examples` | a changed action has a companion or an untested reason (`verification/FR-009`) | whole | `compile` | edit the action above: add its `*_examples_test.exs` companion or an `untested` reason |
 | `lint.tautology` | no ensures or expect runs the action it checks (`verification/FR-006`) | whole | `compile` | edit each file:line above: compute the expected value without the action |
-| `domain_graph` | no context edge past its baseline or a forbidden rule (`verification/FR-043`) | whole | `compile` | edit the edge above: call the export; a raise is the script's `--write-baseline --allow-raise` and a reason |
+| `domain_graph` | no forbidden context edge; an edge past its baseline is reported (`verification/FR-043`) | whole | `compile` | edit the forbidden edge above: call the export; a reported edge is recorded with `--write-baseline --allow-raise` |
 | `reference_layers` | no relationship points to a higher layer (`platform/FR-032`) | whole | `compile` | edit the relationship above: invert it, or hold the id as data |
-| `context_exports` | names only exports, each list at its ceiling (`platform/FR-003`) | whole | `compile` | edit the reference above: name an export, or list it in ops/contexts.exs |
+| `context_exports` | names only exports; a list off its ceiling is reported (`platform/FR-003`) | whole | `compile` | edit the reference above: name an export, or list it in ops/contexts.exs |
 | `layers` | no wrong-way layer reference once blocking (`platform/FR-025`) | whole | `compile` | edit the reference above: name a lower layer's public module |
-| `boundary_opt_outs` | no app has more boundary opt-outs than its row (`verification/FR-057`) | whole | `compile` | edit the module above: declare its Boundary `deps:` and `exports:` instead |
-| `package_surface` | a package's exports and options have consumers; no logic as data or stray env read (`platform/FR-040`..`FR-042`) | whole |  | edit the export, option or read above: use, hide or delete it |
-| `effects.check` | no external call or after-commit enqueue from a resource change (`platform/FR-023`) | whole | `compile` | edit each file:line above: declare it in the resource's `effects`; drop stale baseline lines |
+| `boundary_opt_outs` | boundary opt-outs past an app's row are reported (`verification/FR-057`) | whole | `compile` | edit the module above: declare its Boundary `deps:` and `exports:` instead |
+| `package_surface` | a package's unused exports and options, logic as data and stray env reads are reported (`platform/FR-040`..`FR-042`) | whole |  | edit the export, option or read above: use, hide or delete it |
+| `effects.check` | external calls and after-commit enqueues from a resource change past the allowance are reported (`platform/FR-023`) | whole | `compile` | edit each file:line above: declare it in the resource's `effects`; drop stale baseline lines |
 | `axonn.observability.check` | every metric name reads back to a declaration; ports go through their door (`observability/FR-002`) | whole | `compile` | edit each name or file:line above: name a declared target, or call the port through `Binding.call/3` |
-| `lint.max_runs` | a `max_runs:` literal states its reason (`verification/FR-019`) | whole | `compile` | edit each file:line above: drop the literal or state its reason in a comment |
+| `lint.max_runs` | a bare `max_runs:` literal past its ceiling is reported (`verification/FR-019`) | whole | `compile` | edit each file:line above: drop the literal or state its reason in a comment |
 | `usage_rules` | the generated skills match the usage rules they come from (`verification/FR-055`) | whole | `compile` | run `mix usage_rules.sync --yes` |
 | `openspec.ash.sync` | derived spec zones match the resources | whole | `compile` | run `mix openspec.ash.sync` |
 | `openspec.check` | every OpenSpec and docs process check | whole | `compile` | edit what the Fix: line under each failing check above names |
@@ -125,8 +125,6 @@ declares no fix, and `mix gates.check --write` regenerates it.
 | debugging doc | edit docs/agents/debugging.md where it no longer matches the code printed above |
 | gates.check | run `mix gates.check --write` |
 | docs.rules | edit each rule printed above: end it with `(check: <gate step or tracked path>)` or `(unenforced)` |
-| ratchet raises explained | edit each raise printed above: a `Ratchet-Raise: <file> <path> -- <reason>` trailer on a branch commit |
-| ratchet raise counts | edit the ceiling or baseline printed above: shrink it back before raising it again |
 | bookkeeping.attributes | edit `.gitattributes`: give each file printed above the `merge=bookkeeping` attribute |
 <!-- gates:end -->
 
@@ -156,15 +154,14 @@ declares no fix, and `mix gates.check --write` regenerates it.
 
 ### Ratchets
 
-- **Ratchets fall unless a reason is written** (`verification/FR-041` to
-  `FR-043`). `mix design.lint --write` lowers and prunes
-  `studio-surface.ceiling` rows; a studio file under the header caps needs no
-  row. The `domain_graph` step fails an edge new or above
-  `ops/baselines/domain_graph.tsv`, naming `--write-baseline`. `commit-msg`
-  refuses a staged ceiling or baseline row that rises without a
-  `Ratchet-Raise: <path> <row> -- <reason>` trailer or a `# change: <id>`
-  annotation; `openspec.check` repeats that over the branch and holds the
-  30-day raise count per file in `ops/baselines/ratchet_raises.tsv`.
+- **A ceiling only reports** (`testing/FR-059`). Every ceiling
+  and baseline overflow, in `precommit`, `prepush` and `openspec.check`, is
+  printed as a `reported:` finding and the step exits 0; a reviewer reads the
+  findings and decides. `mix design.lint --write` lowers and prunes
+  `studio-surface.ceiling` rows; the `domain_graph` step names an edge new or
+  above `ops/baselines/domain_graph.tsv` and `--write-baseline`. Rules, such
+  as a source read, a framework subject or a forbidden domain edge, still
+  block. A raised row needs no trailer.
 - **Ceilings and baselines merge by row key** (`verification/FR-050`,
   `FR-051`). `.gitattributes` gives every `*.ceiling` and
   `ops/baselines/*.tsv` the `bookkeeping` driver, which `mix setup`

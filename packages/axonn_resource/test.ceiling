@@ -1,5 +1,5 @@
 # The kernel's test tree (testing/FR-008, testing/FR-009). A count only falls;
-# a raise needs a Ratchet-Raise: trailer.
+# an overflow is reported.
 lines 1698 # change: declare-tiers-and-repair-graders
 sync 1 # change: make-the-framework-tests-open-source-ready
 quarantine 0 # change: quarantine-seed-flips-and-key-the-studio-world

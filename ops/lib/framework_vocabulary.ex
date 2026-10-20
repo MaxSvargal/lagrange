@@ -21,8 +21,7 @@ defmodule Ops.FrameworkVocabulary do
   @phrase {"project plan", ["project", "plan"]}
   @header """
   # Words of one product counted in framework source (platform/FR-036). A
-  # ceiling only falls; a word at 0 is forbidden. A raise needs a
-  # Ratchet-Raise: trailer.
+  # ceiling only falls; a word at 0 is forbidden.
   """
 
   @doc "The baseline's path, relative to the repository root."
