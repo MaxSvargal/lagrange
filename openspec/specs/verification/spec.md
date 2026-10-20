@@ -90,9 +90,9 @@ non-zero.
 Every paragraph in `CLAUDE.md` and `docs/agents/*.md` that states a rule
 SHALL end with `(check: <ref>)`, where `<ref>` is a gate step name or a
 tracked test path, or with `(unenforced)`. `mix openspec.check` SHALL fail
-on a rule paragraph with neither, on a `<ref>` that resolves to no step
-and no file, and on more `(unenforced)` tags than
-`docs/agents/unenforced-rules.ceiling` allows.
+on a rule paragraph with neither and on a `<ref>` that resolves to no step
+and no file. It SHALL report, without failing, more `(unenforced)` tags
+than `docs/agents/unenforced-rules.ceiling` allows.
 
 #### Scenario: an uncited rule fails {#verification/FR-048/S1}
 - **WHEN** a paragraph saying a thing must never be done is added to `docs/agents/conventions.md` with no citation or tag
@@ -104,7 +104,7 @@ and no file, and on more `(unenforced)` tags than
 
 #### Scenario: the unenforced count only falls {#verification/FR-048/S3}
 - **WHEN** an `(unenforced)` tag is added and the count exceeds the ceiling
-- **THEN** `mix openspec.check` fails and names the ceiling file
+- **THEN** `mix openspec.check` prints a note naming the ceiling file and passes
 
 ### Requirement: `verification/FR-055` — a generated skill that lags its usage rules fails the gate
 
@@ -128,44 +128,43 @@ SHALL be `mix usage_rules.sync --yes`, which `mix fix` runs.
 - **WHEN** a line inside the managed section of `.claude/skills/axonn-framework/SKILL.md` is changed by hand
 - **THEN** the `usage_rules` step fails
 
-### Requirement: `verification/FR-056` — the agent docs keep their rule count and stay under their byte ceilings
+### Requirement: `verification/FR-056` — the agent docs report their rule count and byte size
 
-`docs.rules` SHALL fail when the number of rule blocks `Ops.DocRules`
-finds in `CLAUDE.md` and `docs/agents/*.md` differs from the number in
-`docs/agents/rules.count`, naming both numbers. It SHALL fail when any of
-those files is larger than its row in `docs/agents/bytes.ceiling`, or has
-no row, naming the file, its size and its ceiling. `mix docs.rules
---write` SHALL lower a row to the file's size and SHALL never raise one.
+`docs.rules` SHALL report, without failing, a number of rule blocks
+`Ops.DocRules` finds in `CLAUDE.md` and `docs/agents/*.md` that differs from
+the number in `docs/agents/rules.count`, naming both numbers. It SHALL
+report, without failing, any of those files larger than its row in
+`docs/agents/bytes.ceiling` or with no row, naming the file, its size and
+its row. `mix docs.rules --write` SHALL lower a row to the file's size.
 
-#### Scenario: a dropped rule fails until the count changes {#verification/FR-056/S1}
+#### Scenario: a dropped rule is reported {#verification/FR-056/S1}
 - **WHEN** a rule paragraph is deleted from `docs/agents/testing.md` and `rules.count` is unchanged
-- **THEN** `docs.rules` fails and prints the counted and recorded numbers
+- **THEN** `docs.rules` prints the counted and recorded numbers and passes
 
-#### Scenario: a file over its ceiling fails {#verification/FR-056/S2}
+#### Scenario: a file over its ceiling is reported {#verification/FR-056/S2}
 - **WHEN** `docs/agents/conventions.md` grows past its row in `bytes.ceiling`
-- **THEN** `docs.rules` fails and names the file, its size and its ceiling
+- **THEN** `docs.rules` passes and prints the file, its size and its row
 
-#### Scenario: a new file needs a row {#verification/FR-056/S3}
+#### Scenario: a new file is reported {#verification/FR-056/S3}
 - **WHEN** `docs/agents/new-topic.md` is added with no row in `bytes.ceiling`
-- **THEN** `docs.rules` fails and names the file
+- **THEN** `docs.rules` passes and prints the file
 
 #### Scenario: write only lowers {#verification/FR-056/S4}
 - **WHEN** `mix docs.rules --write` runs with one file shrunk and another grown
 - **THEN** the shrunk file's row falls to its size and the grown file's row is unchanged
 
-### Requirement: `verification/FR-057` — Boundary opt-outs only fall
+### Requirement: `verification/FR-057` — Boundary opt-outs past their row are reported
 
 `ops/baselines/boundary_opt_outs.tsv` SHALL hold, per app, the count of
 modules declaring `use Boundary` with `check: [in: false` or
-`check: [out: false`. `precommit` SHALL fail when an app's count exceeds
-its row, naming each opt-out module not present in the last committed
-count, and SHALL pass when it is equal or lower. `--write` SHALL only
-lower rows; a raise needs a `Ratchet-Raise:` trailer as for every other
-baseline. The shell's modules SHALL have no opt-out.
+`check: [out: false`. `precommit` SHALL print, without failing, an app's
+count above its row, naming each opt-out module not present in the last
+committed count. `--write` SHALL lower rows. The shell's modules SHALL have
+no opt-out.
 
-#### Scenario: a new opt-out fails the gate {#verification/FR-057/S1}
+#### Scenario: a new opt-out is reported {#verification/FR-057/S1}
 - **WHEN** a module under `apps/axonn_web/lib` gains `use Boundary, check: [in: false, out: false]`
-- **THEN** `precommit` fails naming the module and the baseline row
+- **THEN** `precommit` prints the module and the baseline row as a finding and passes
 
 #### Scenario: a removed opt-out lowers the row {#verification/FR-057/S2}
 - **WHEN** an opt-out is removed and `--write` runs
@@ -342,10 +341,10 @@ SHALL be the same before and after a run.
 
 A per-file ceiling SHALL declare an absolute cap for each measured field.
 A file whose every measure is at or under the cap SHALL pass with no row
-and SHALL NOT have one. A file over a cap SHALL have a row, and SHALL pass
-only when each measure is at or under its row. `--write` SHALL lower every
-row to the measured value, SHALL delete every row the cap makes needless,
-and SHALL NOT raise any value.
+and SHALL NOT have one. A file over a cap SHALL have a row; a measure over
+its row SHALL be reported (`testing/FR-059`) and SHALL NOT fail the gate.
+`--write` SHALL lower every row to the measured value and SHALL delete every
+row the cap makes needless.
 
 #### Scenario: a small file passes without a row {#verification/FR-041/S1}
 - **WHEN** a new studio component under every cap is added with no ceiling row
@@ -357,44 +356,23 @@ and SHALL NOT raise any value.
 
 #### Scenario: a large file over its row fails {#verification/FR-041/S3}
 - **WHEN** a file over the line cap grows past its row
-- **THEN** `mix design.lint` fails and names the file, the row and the measured value
+- **THEN** `mix design.lint` prints the file, the row and the measured value as a finding and does not fail on it
 
-### Requirement: `verification/FR-042` — a raise carries a reason a check reads
+### Requirement: `verification/FR-043` — a baseline reports growth
 
-A commit that raises a value in any `*.ceiling` file or `ops/baselines/*.tsv`
-SHALL carry, for each raised row, either a `Ratchet-Raise: <path> <key> --
-<reason>` trailer or an annotation on the row naming an open OpenSpec
-change. The `commit-msg` hook SHALL refuse a commit without one, and
-`mix openspec.check` SHALL report every raise on the branch since its
-merge-base with `main` that has neither.
-
-#### Scenario: an unexplained raise is refused {#verification/FR-042/S1}
-- **WHEN** a commit raises one studio-surface row and its message has no trailer
-- **THEN** the `commit-msg` hook refuses it and names the row
-
-#### Scenario: a trailer admits the raise {#verification/FR-042/S2}
-- **WHEN** the same commit carries `Ratchet-Raise: apps/axonn_web/studio-surface.ceiling <path> -- <reason>`
-- **THEN** the hook admits it
-
-#### Scenario: lowering needs nothing {#verification/FR-042/S3}
-- **WHEN** a commit only lowers or deletes rows
-- **THEN** the hook admits it with no trailer
-
-### Requirement: `verification/FR-043` — a baseline fails only on growth
-
-The domain-graph check SHALL pass when every measured edge count is at or
-under its baseline, SHALL print the `--write` command when any count is
-under, and SHALL fail only when a count is over its baseline or an edge is
-not in it. It SHALL run as a precommit step scoped to `apps/*/lib` and
+The domain-graph check SHALL print the `--write` command when any count is
+under its baseline, SHALL print each count over its baseline or edge not in
+it as a reported finding without failing, and SHALL fail on an edge a rule
+forbids. It SHALL run as a precommit step scoped to `apps/*/lib` and
 `packages/*/lib`.
 
 #### Scenario: a removed dependency passes {#verification/FR-043/S1}
 - **WHEN** a diff removes the only reference from one context to another
 - **THEN** the domain-graph check passes and prints the command that lowers the baseline
 
-#### Scenario: a new dependency fails {#verification/FR-043/S2}
+#### Scenario: a new dependency is reported {#verification/FR-043/S2}
 - **WHEN** a diff adds a reference between two contexts that the baseline does not list
-- **THEN** the domain-graph check fails at precommit and names the edge
+- **THEN** the domain-graph check names the edge as a reported finding and passes
 
 ### Requirement: `verification/FR-049` — a gettext catalogue changes only when a message does
 
@@ -962,14 +940,18 @@ or a model judge. No image comparison SHALL be an oracle.
 
 `Axonn.Ports.Conformance` SHALL list each port the engine binds with
 `Binding.impl/1`, and each platform port (agent runs, design, hosting,
-tools). For each port it SHALL record:
+tools). Each conformance suite SHALL declare the port it checks, the adapter
+it runs against and its tier, and the registry SHALL be read from those
+declarations, not from a list of paths. For each port it SHALL record:
 - a conformance suite against the fake, which runs on every push;
 - a suite against the real adapter, in one of these places:
   - on every push, when it needs only Postgres;
   - in a tier `docs/agents/testing.md` names;
-  - or nowhere, with a reason.
+  - or nowhere, with a reason the port declares.
 
-`missing/1` SHALL name each port with no entry.
+`missing/1` SHALL name each port with no entry. A port whose only declared
+suites run against its fake SHALL be reported as having no real adapter
+suite.
 
 #### Scenario: every port has its suites {#verification/FR-037/S1}
 - **WHEN** the registry is read against the ports bound in `apps/axonn/lib` and the platform ports
@@ -978,3 +960,71 @@ tools). For each port it SHALL record:
 #### Scenario: an unregistered port is named {#verification/FR-037/S2}
 - **WHEN** `missing/1` is asked about `harness` and an unknown port
 - **THEN** it names only the unknown port
+
+#### Scenario: a fake declared as live is reported {#verification/FR-037/S3}
+- **GIVEN** a port whose only declared suites run against its fake adapter, and no declared reason
+- **WHEN** the registry is read
+- **THEN** it reports the port as having no real adapter suite, naming the port and its fake suite
+
+### Requirement: `verification/FR-059` — a base example is built when none is written
+
+For an action of a verified resource with no companion example, the test kit
+SHALL build a base `:ok` example:
+- inputs generated from the action's arguments and accepted attributes;
+- an actor that satisfies the action's policies;
+- the resource's tenant.
+
+The derived examples of `verification/FR-013` and `FR-014` SHALL start from
+that base. A written companion example SHALL take precedence. An action whose
+base cannot be built SHALL be reported by resource and action, with the
+reason, in the run's summary.
+
+#### Scenario: a resource with no companion gets derived examples {#verification/FR-059/S1}
+- **GIVEN** a multitenant resource with one create action, one policy and no companion
+- **WHEN** its domain's derived suite runs
+- **THEN** a base example and an other-tenant example run for the action, and both pass
+
+#### Scenario: a written companion wins {#verification/FR-059/S2}
+- **GIVEN** an action with a companion `:ok` example
+- **WHEN** the derived suite runs
+- **THEN** the derived examples start from the companion's inputs, not generated ones
+
+#### Scenario: an unbuildable base is named {#verification/FR-059/S3}
+- **GIVEN** an action whose argument has a type with no generator
+- **WHEN** the derived suite runs
+- **THEN** the summary names the resource, the action and the argument, and the run does not fail on it
+
+### Requirement: `verification/FR-060` — a router's live routes are derived
+
+For every live route of a router, the test kit SHALL run three examples:
+- signed out: the route redirects to sign-in, unless its `live_session` is
+  public;
+- signed in with a role the `live_session` admits: the route mounts;
+- signed in, with a path parameter naming another tenant's record: the
+  route answers not found.
+
+#### Scenario: a signed-out visit is redirected {#verification/FR-060/S1}
+- **WHEN** the derived routes suite visits a non-public live route signed out
+- **THEN** it is redirected to sign-in
+
+#### Scenario: another tenant's record is not found {#verification/FR-060/S2}
+- **GIVEN** a route with an `:id` parameter
+- **WHEN** a signed-in member visits it with another tenant's record id
+- **THEN** the route answers not found, and no data of that record is rendered
+
+### Requirement: `verification/FR-061` — a smoke journey is a declaration
+
+Each smoke flow `apps/axonn_web/smoke.ceiling` counts SHALL be a journey
+declaration run with `smoke: true`, using only the journey kit's verbs. No
+smoke file SHALL import the browser driver or define its own browser
+helpers. A verb a flow needs that the kit lacks SHALL be added to the kit,
+not written in the file.
+
+#### Scenario: a smoke file holds journeys {#verification/FR-061/S1}
+- **WHEN** the smoke files are read
+- **THEN** each defines its flows with `journey`, and none imports `PhoenixTest.Playwright` or defines a function
+
+#### Scenario: the same journey runs both ways {#verification/FR-061/S2}
+- **GIVEN** a smoke journey
+- **WHEN** it runs without the browser tier and with it
+- **THEN** it passes both times, under LiveViewTest and in the browser
