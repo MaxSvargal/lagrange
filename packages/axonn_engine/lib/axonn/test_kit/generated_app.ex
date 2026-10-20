@@ -172,9 +172,9 @@ if Mix.env() == :test do
               env = [{"MIX_ENV", "test"} | deps_env] ++ store_env ++ Keyword.get(opts, :env, [])
 
               case codegen(dir, env) do
-                {_out, 0} ->
+                {generated, 0} ->
                   {output, status} = shell(dir, env, "mix test --no-deps-check")
-                  {fetched <> output, status, results(dir)}
+                  {fetched <> generated <> output, status, results(dir)}
 
                 {output, status} ->
                   {fetched <> output, status, %{}}
@@ -234,7 +234,7 @@ if Mix.env() == :test do
       in_workspace(
         files,
         true,
-        fn root, mix ->
+        fn root, mix, _env ->
           %{
             gen: &mix.(gen(&1) <> " < /dev/null"),
             rematerialize: fn html, opts ->
@@ -249,20 +249,103 @@ if Mix.env() == :test do
       )
     end
 
-    def workspace!(html, blueprint, fun) when is_binary(html) do
-      files = files!(html, blueprint: blueprint)
+    def workspace!(html, blueprint, fun) when is_binary(html),
+      do: workspace!(html, blueprint, [], fun)
+
+    @doc """
+    `workspace!/3` over `html` on `blueprint`, materialized with `opts[:pages]`
+    when given. Its `probe:` takes an edit of the set, writes it, runs the
+    app's probe as `probe!/3` does and restores the set: `{stdout, status}`.
+    """
+    def workspace!(html, blueprint, opts, fun) when is_binary(html) do
+      files = files!(html, [blueprint: blueprint] ++ Keyword.take(opts, [:pages]))
 
       in_workspace(
         files,
         false,
-        fn root, mix ->
+        fn root, mix, env ->
           %{
             gen: &mix.(gen(&1)),
-            rematerialize: fn -> glue().write_workspace(root, files) end
+            rematerialize: fn -> glue().write_workspace(root, files) end,
+            probe: fn edit -> probe_edited(root, files, edit, mix, env) end
           }
         end,
         fun
       )
+    end
+
+    @doc """
+    `workspace!/4` held open in a process of its own until the calling
+    module's tests end. Call from `setup_all`; returns the workspace map.
+    """
+    def hold_workspace!(html, blueprint, opts \\ []) do
+      parent = self()
+      ref = make_ref()
+      callers = [parent | Process.get(:"$callers", [])]
+
+      holder =
+        spawn(fn ->
+          Process.put(:"$callers", callers)
+          hold(parent, ref, fn fun -> workspace!(html, blueprint, opts, fun) end)
+        end)
+
+      ExUnit.Callbacks.on_exit(fn ->
+        monitor = Process.monitor(holder)
+        send(holder, ref)
+
+        receive do
+          {:DOWN, ^monitor, :process, ^holder, _reason} -> :ok
+        end
+      end)
+
+      receive do
+        {^ref, {:ok, ws}} -> ws
+        {^ref, {:error, error, stacktrace}} -> reraise error, stacktrace
+      end
+    end
+
+    defp hold(parent, ref, open) do
+      open.(fn ws ->
+        send(parent, {ref, {:ok, ws}})
+
+        receive do
+          ^ref -> :ok
+        end
+      end)
+    rescue
+      error -> send(parent, {ref, {:error, error, __STACKTRACE__}})
+    end
+
+    defp probe_edited(root, files, edit, mix, env) do
+      changed = for {path, source} <- edit.(files), files[path] != source, do: {path, source}
+      Enum.each(changed, fn {path, source} -> File.write!(Path.join(root, path), source) end)
+
+      try do
+        seed_once(root, files, mix)
+
+        System.cmd(
+          "mix",
+          ["run", "--no-deps-check", "--no-start", "-e", "AxonnApp.Probe.main()"],
+          cd: root,
+          env: env
+        )
+      after
+        Enum.each(changed, fn {path, _source} ->
+          case files do
+            %{^path => original} -> File.write!(Path.join(root, path), original)
+            _added -> File.rm(Path.join(root, path))
+          end
+        end)
+      end
+    end
+
+    defp seed_once(root, files, mix) do
+      marker = Path.join([root, "_build", ".seeded"])
+
+      if Map.has_key?(files, "priv/repo/seeds.exs") and not File.exists?(marker) do
+        {_out, 0} = mix.(seed())
+        File.touch!(marker)
+      end
     end
 
     defp in_workspace(files, pin?, extra, fun) do
@@ -280,7 +363,7 @@ if Mix.env() == :test do
 
           {_out, 0} = if backend?(root, files), do: codegen(root, env), else: {"", 0}
 
-          fun.(Map.merge(%{root: root, files: files, mix: mix}, extra.(root, mix)))
+          fun.(Map.merge(%{root: root, files: files, mix: mix}, extra.(root, mix, env)))
         end,
         fn -> File.rm_rf!(root) end
       )
@@ -296,8 +379,24 @@ if Mix.env() == :test do
       do:
         "mix do deps.loadpaths --no-deps-check + deps.compile axonn_gen + axonn_gen.gen." <> args
 
-    @doc false
-    def codegen(dir, env), do: shell(dir, env, @codegen)
+    @doc "Runs `mix ash.codegen` in `dir` under one unit of the `:ash_codegen` share, when declared."
+    def codegen(dir, env), do: shared(:ash_codegen, fn -> shell(dir, env, @codegen) end)
+
+    defp shared(name, fun) do
+      shares = Axonn.TestKit.Shares
+
+      if Process.whereis(shares) && Map.has_key?(shares.capacities(), name) do
+        task =
+          Task.async(fn ->
+            :ok = shares.claim([name])
+            fun.()
+          end)
+
+        Task.await(task, :infinity)
+      else
+        fun.()
+      end
+    end
 
     defp probe(root, mix) do
       if File.exists?(Path.join([root, "lib", @app, "repo.ex"])) do
