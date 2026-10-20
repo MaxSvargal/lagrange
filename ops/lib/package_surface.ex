@@ -845,6 +845,9 @@ defmodule Ops.PackageSurface do
         }
   end
 
+  defp on_surface?("use " <> module, rows),
+    do: Enum.any?(rows, &(&1.entry == {:use, Module.concat([module])}))
+
   defp on_surface?(instead, rows) do
     case Regex.run(~r/^(?:(.+)\.)?([a-z_]\w*[!?]?)\/(\d+)$/, instead) do
       [_, qualifier, name, arity] ->

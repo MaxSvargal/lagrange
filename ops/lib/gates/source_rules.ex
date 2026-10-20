@@ -11,7 +11,7 @@ defmodule Ops.Gates.SourceRules do
 
   @root Path.expand("../../..", __DIR__)
   @lib "{apps,packages}/*/lib/**/*.ex"
-  @modules ~w(core web ash_way adapter_readers studio_timers telemetry consumption_rows engine_clock view_internals owner_lookup outside_calls smoke_files journey_waits stage_kills)
+  @modules ~w(core web ash_way adapter_readers studio_timers telemetry consumption_rows owner_lookup outside_calls smoke_files journey_waits stage_kills test_hygiene)
   @rules [
     Ops.Gates.SourceRules.Core,
     Ops.Gates.SourceRules.Web,
@@ -20,13 +20,12 @@ defmodule Ops.Gates.SourceRules do
     Ops.Gates.SourceRules.StudioTimers,
     Ops.Gates.SourceRules.Telemetry,
     Ops.Gates.SourceRules.ConsumptionRows,
-    Ops.Gates.SourceRules.EngineClock,
-    Ops.Gates.SourceRules.ViewInternals,
     Ops.Gates.SourceRules.OwnerLookup,
     Ops.Gates.SourceRules.OutsideCalls,
     Ops.Gates.SourceRules.SmokeFiles,
     Ops.Gates.SourceRules.JourneyWaits,
-    Ops.Gates.SourceRules.StageKills
+    Ops.Gates.SourceRules.StageKills,
+    Ops.Gates.SourceRules.TestHygiene
   ]
 
   @type finding :: %{file: String.t(), line: pos_integer() | nil, message: String.t()}
@@ -64,24 +63,30 @@ defmodule Ops.Gates.SourceRules do
         do: finding
   end
 
-  @doc "Runs every rule over the repository; raises naming each finding."
+  @doc """
+  Runs every rule over the repository; prints each reported finding and
+  raises naming each other one (`testing/FR-059`).
+  """
   def main(_argv) do
     found = findings()
     Ops.SourceCache.save()
+    {reported, hard} = Enum.split_with(found, &Map.get(&1, :report, false))
 
-    case found do
+    for f <- reported, do: Mix.shell().info([:yellow, "  reported: " <> describe(f)])
+
+    case hard do
       [] ->
         Mix.shell().info("source_rules: #{length(names())} rules hold")
 
-      found ->
-        lines =
-          Enum.map(found, fn f ->
-            "  #{f.file}#{if f.line, do: ":#{f.line}"}: #{f.rule}: #{f.message}"
-          end)
-
-        Mix.raise("source_rules: #{length(found)} findings\n" <> Enum.join(lines, "\n"))
+      hard ->
+        Mix.raise(
+          "source_rules: #{length(hard)} findings\n" <>
+            Enum.map_join(hard, "\n", &("  " <> describe(&1)))
+        )
     end
   end
+
+  defp describe(f), do: "#{f.file}#{if f.line, do: ":#{f.line}"}: #{f.rule}: #{f.message}"
 
   defp names do
     load()

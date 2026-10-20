@@ -18,10 +18,10 @@ each entry links back here by its anchor.
 | P6 {#owner-per-test} | Let spawned processes inherit the test's sandbox owner | `DataCase`; `$callers`, `Sandbox.allow/3` | `shared: true` owners, `async: false` for the database | https://hexdocs.pm/ecto_sql/Ecto.Adapters.SQL.Sandbox.html |
 | P7 | Run one job with `perform_job/3`; drain once | `Oban.Testing` (`perform_job/3`, `assert_enqueued`) | `drain_queue` in loops, `Eventually` around a drain | https://hexdocs.pm/oban/Oban.Testing.html |
 | P8 {#seed-state-directly} | Seed state directly; walk an action only when the action is under test | `Seed.seed!/2`; `Generators` (`testing-fixtures.md`) | multi-action setup chains | https://hexdocs.pm/ash/testing.html |
-| P9 | Keep a test hermetic: no internet, no registry, expensive fixtures built once | loopback hosts from `wait-on-events-and-loopback-hosts`; `build-generated-apps-offline-and-once`; `capture-once-and-replay-the-fixture` | real hosts, per-test `mix deps.get`, per-test captures | https://testing.googleblog.com/2017/04/where-do-our-flaky-tests-come-from.html |
+| P9 {#hermetic} | Keep a test hermetic: no internet, no registry, expensive fixtures built once | loopback hosts from `wait-on-events-and-loopback-hosts`; `build-generated-apps-offline-and-once`; `capture-once-and-replay-the-fixture` | real hosts, per-test `mix deps.get`, per-test captures | https://testing.googleblog.com/2017/04/where-do-our-flaky-tests-come-from.html |
 | P10 | Tie lifecycle to the test | `start_supervised!/1`, `@tag :tmp_dir`; `on_exit` only for the rest | `spawn` plus `on_exit` teardown, `System.tmp_dir` with `File.rm_rf` | https://hexdocs.pm/ex_unit/ExUnit.Callbacks.html |
-| P11 | Assert on output and messages, not on process internals | public API, rendered HTML, telemetry; `trigger-liveview-redraws-and-seed-screens` | `:sys.get_state`, `:sys.replace_state`, `:erlang.trace`, `send(pid, :tick)` | https://hexdocs.pm/elixir/GenServer.html |
-| P12 | Compile support code; load no script | `elixirc_paths(:test)` with `test/support`; `ship-the-test-kits-with-the-framework` | `Code.require_file` of support files | https://hexdocs.pm/mix/Mix.Tasks.Test.html |
+| P11 {#process-internals} | Assert on output and messages, not on process internals | public API, rendered HTML, telemetry; `trigger-liveview-redraws-and-seed-screens` | `:sys.get_state`, `:sys.replace_state`, `:erlang.trace`, `send(pid, :tick)` | https://hexdocs.pm/elixir/GenServer.html |
+| P12 {#compiled-support} | Compile support code; load no script | `elixirc_paths(:test)` with `test/support`; `ship-the-test-kits-with-the-framework` | `Code.require_file` of support files | https://hexdocs.pm/mix/Mix.Tasks.Test.html |
 | P13 {#quarantine-with-an-owner} | Quarantine a flaky test with an owner and a date, under a ceiling | `@tag :quarantine` (`Tiers`); `mix test --repeat-until-failure N` | a silent `@tag :skip`, a retry loop | https://martinfowler.com/articles/nonDeterminism.html |
 | P14 | Bound property runs per tier, in one place | `ExUnitProperties` with the central `max_runs` | per-test `max_runs` overrides | https://hexdocs.pm/stream_data/ExUnitProperties.html |
 | P15 | Find slow modules from measurements | `mix test --slowest-modules`, `testing-runs.md` | guessing | https://hexdocs.pm/mix/Mix.Tasks.Test.html |
@@ -30,10 +30,10 @@ each entry links back here by its anchor.
 
 ## Anti-patterns
 
-`hold-every-test-tree-to-one-hygiene-rule-set` adds one rule per row to the
-`source_rules` step: new hits are refused, and old hits are counted under
-`hygiene_<rule>` rows in each `test.ceiling`. In a generated app the same
-rows are advice to the Coder, not a failed build.
+`AxonnGen.TestHygiene` holds one row per rule, read by the `source_rules`
+step: a new hit is refused, and old hits are counted under `hygiene_<rule>`
+rows in each `test.ceiling`. In a generated app the same rows are advice to
+the Coder and `mix axonn_gen.check_tests`, not a failed build.
 
 | Rule row | Pattern | Practice |
 | --- | --- | --- |
@@ -42,13 +42,15 @@ rows are advice to the Coder, not a failed build.
 | `put_env` | `Application.put_env`, `delete_env` | P4 |
 | `os_env` | `System.put_env`, `delete_env` | P5 |
 | `process_internals` | `:sys.get_state`, `:sys.replace_state`, `:erlang.trace`, `:dbg` | P11 |
-| `wall_clock` | `DateTime.utc_now`, `System.monotonic_time` deadlines | P2 |
+| `wall_clock` | `DateTime.utc_now`, `System.os_time` on the engine's run path | P2 |
 | `internet_host` | a host outside loopback and the reserved names | P9 |
 | `support_require` | `Code.require_file` of a support file | P12 |
 
 ## Enforced today
 
-Never sleep in a test: wait on the event the code emits (P3). (check: product_tests, package_tests)
+Never sleep in a test: wait on the event the code emits (P3). (check: source_rules)
+
+A test line adds no pattern from the table above; use the practice's entry. (check: source_rules)
 
 A module that sets `async: false` must carry a `# Sync:` reason on the line
 above, naming the shared state it guards. (check: product_tests, package_tests)

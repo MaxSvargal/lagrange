@@ -248,7 +248,7 @@ defmodule Ops.Gates do
       ),
       step(
         "product_tests",
-        "framework form, keyed, no sleep, sync reason; a test.ceiling overflow is reported (`testing/FR-011`..`FR-015`)",
+        "framework form, keyed, sync reason; a test.ceiling overflow is reported (`testing/FR-011`..`FR-015`)",
         scope: "product_tests",
         run: fn argv -> product_tests(argv) end,
         fix: {:edit, "each file:line above; a reported ceiling overflow needs no edit"}
@@ -640,7 +640,8 @@ defmodule Ops.Gates do
   @doc """
   `mix fix`: runs `precommit`'s steps, then the mechanical fix of every step
   that failed, and repoints archived `# promoted-to:` lines at their target's
-  renamed path (`testing/FR-023`), and writes the tier table from the tier
+  renamed path (`testing/FR-023`), lowers each `test.ceiling`'s hygiene rows to
+  their counts (`testing/FR-053`), and writes the tier table from the tier
   registry (`testing/FR-031`). `--golden` also re-records the golden sets
   whose recording moved only volatile fields (`testing/FR-033`). `--dry-run`
   prints the commands instead. A
@@ -652,6 +653,7 @@ defmodule Ops.Gates do
 
     if "--dry-run" not in argv do
       repoint()
+      lower_hygiene()
       write_tier_table()
       if "--golden" in argv, do: golden()
     end
@@ -667,6 +669,16 @@ defmodule Ops.Gates do
       "" -> :ok
       report -> Mix.shell().info(String.trim_trailing(report))
     end
+  end
+
+  defp lower_hygiene do
+    if !Code.ensure_loaded?(Ops.Gates.SourceRules),
+      do: Code.require_file("ops/lib/gates/source_rules.ex", @root)
+
+    Ops.Gates.SourceRules.load()
+
+    for path <- Ops.Gates.SourceRules.TestHygiene.lower(@root),
+        do: Mix.shell().info("lowered: #{path}")
   end
 
   defp write_tier_table do
@@ -1132,8 +1144,7 @@ defmodule Ops.Gates do
       end
 
     scans =
-      for check <- [:sleep, :sync],
-          finding <- Ops.PackageTests.findings(dir, check),
+      for finding <- Ops.PackageTests.findings(dir, :sync),
           added_line?(Map.get(lines, finding.file), finding.line),
           do: finding
 

@@ -1,5 +1,8 @@
 if !Code.ensure_loaded?(Ops.SourceCache), do: Code.require_file("source_cache.ex", __DIR__)
 
+if !Code.ensure_loaded?(AxonnGen.TestHygiene),
+  do: Code.require_file("../../sdk/axonn_gen/lib/axonn_gen/test_hygiene.ex", __DIR__)
+
 for {module, file} <- [
       {Ops.ContextExports, "context_exports.ex"},
       {Ops.FrameworkVocabulary, "framework_vocabulary.ex"}
@@ -12,8 +15,9 @@ defmodule Ops.PackageTests do
   @moduledoc """
   Static checks over a test tree: what a framework package's tests may name,
   how large and how deterministic they are (`testing/FR-006` to `FR-010`).
-  The product checks (`Ops.ProductTests`) call `:overlap`, `:sleep` and
-  `:sync` over app trees as they are.
+  The product checks (`Ops.ProductTests`) call `:overlap` and `:sync` over
+  app trees as they are; `:sleep` reads `AxonnGen.TestHygiene`'s row, which
+  `source_rules` enforces (`testing/FR-053`).
 
   A tree is `dir/test`; `dir` holds `test.ceiling` (`lines N`, `sync N`).
   Nothing is compiled: readers load this file with `Code.require_file/2`.
@@ -25,16 +29,11 @@ defmodule Ops.PackageTests do
     "packages/axonn_platform",
     "packages/axonn_model_access"
   ]
-  @checks [:app_refs, :vocabulary, :overlap, :sleep, :sync, :private]
+  @checks [:app_refs, :vocabulary, :overlap, :sync, :private]
   @source_exts ~w(.ex .exs)
   @app_ref ~r/\b(AxonnWeb|AxonnAdminWeb|Axonn\.DataCase|Axonn\.TestSupport|Axonn\.ConnCase)\b|(?<![\w])\.env(?![\w(])/
-  @sleep ~r/(?:\bProcess\.sleep|:timer\.sleep)\b/
   @sync_use ~r/^\s*use\s+[\w.]+.*\basync:\s*false/
   @sync_reason ~r/^\s*#\s*Sync:\s*\S/
-  @example_domains ~w(example.com example.org example.net)
-  @reserved_tlds ~w(test example invalid localhost)
-  @namespace_hosts ~w(www.w3.org)
-  @documentation_nets ["192.0.2.", "198.51.100.", "203.0.113.", "127.", "0.0.0.0"]
   @credentials [
     ~r/sk-ant-[A-Za-z0-9_\-]{8,}/,
     ~r/sk-[A-Za-z0-9]{32,}/,
@@ -73,7 +72,12 @@ defmodule Ops.PackageTests do
   def findings(dir, check, opts \\ [])
 
   def findings(dir, :app_refs, _opts), do: line_scan(dir, sources(dir), &app_ref/1)
-  def findings(dir, :sleep, _opts), do: line_scan(dir, sources(dir), &sleep/1)
+  def findings(dir, :sleep, _opts) do
+    for file <- sources(dir),
+        hit <- AxonnGen.TestHygiene.findings(File.read!(Path.join(dir, file)), [:sleep]),
+        do: %{file: file, line: hit.line, detail: "sleeps: use #{hit.instead} #{hit.hint}"}
+  end
+
   def findings(dir, :private, _opts), do: line_scan(dir, text_files(dir), &private/1)
 
   def findings(dir, :sync, _opts) do
@@ -583,13 +587,6 @@ defmodule Ops.PackageTests do
     end
   end
 
-  defp sleep(line) do
-    case Regex.run(@sleep, line) do
-      [hit | _] -> "sleeps: #{hit}"
-      nil -> nil
-    end
-  end
-
   defp unexplained_sync(lines) do
     lines
     |> Enum.with_index(1)
@@ -635,15 +632,7 @@ defmodule Ops.PackageTests do
     |> Enum.find_value(fn [_, host] -> if reserved?(host), do: nil, else: host end)
   end
 
-  defp reserved?(host) do
-    host = String.downcase(String.trim_trailing(host, "."))
-    tld = host |> String.split(".") |> List.last()
-
-    tld in @reserved_tlds or host in @example_domains or host in @namespace_hosts or
-      Enum.any?(@example_domains, &String.ends_with?(host, "." <> &1)) or
-      Enum.any?(@documentation_nets, &String.starts_with?(host, &1)) or
-      not String.contains?(host, ".")
-  end
+  defp reserved?(host), do: AxonnGen.TestHygiene.reserved_host?(host)
 
   @declaration [
     ~r/^\s*defmodule\s+([\w.]+)/m,

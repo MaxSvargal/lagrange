@@ -44,7 +44,7 @@ declares no fix, and `mix gates.check --write` regenerates it.
 | `canvas_editor` | the editor engine's own node tests | diff |  | edit the failing test above, under packages/canvas-editor/ |
 | `source_rules` | the rules about source text (`testing/FR-026`) | diff | `compile` | edit each file:line above, or permit it in its rule |
 | `package_tests` | a framework package's tests stay standalone, keyed and unhurried; its test.ceiling overflow is reported (`testing/FR-006` to `FR-010`) | diff |  | edit each file:line above; a reported ceiling overflow needs no edit |
-| `product_tests` | framework form, keyed, no sleep, sync reason; a test.ceiling overflow is reported (`testing/FR-011`..`FR-015`) | diff |  | edit each file:line above; a reported ceiling overflow needs no edit |
+| `product_tests` | framework form, keyed, sync reason; a test.ceiling overflow is reported (`testing/FR-011`..`FR-015`) | diff |  | edit each file:line above; a reported ceiling overflow needs no edit |
 | `quarantine` | quarantine tags are owned and dated; the cap is reported (`testing/FR-050`) | whole |  | edit fix the test above, drop its tag |
 | `gate_answers` | test gate answers are declared, via the kit (`testing/FR-034`) | diff |  | edit each file:line above: a declared action, `refuses: true` or answer/3 |
 | `test_put_env` | a test declares its config and OS env, never `Application.put_env` or `System.put_env` (`testing/FR-039`, `testing/FR-049`) | diff |  | edit each file:line above: a `config:` tag or with_config/2; an `env:` tag or with_env/1 |
@@ -82,7 +82,7 @@ declares no fix, and `mix gates.check --write` regenerates it.
 | `canvas_editor` | the editor engine's own node tests | whole |  | edit the failing test above, under packages/canvas-editor/ |
 | `source_rules` | the rules about source text (`testing/FR-026`) | whole | `compile` | edit each file:line above, or permit it in its rule |
 | `package_tests` | a framework package's tests stay standalone, keyed and unhurried; its test.ceiling overflow is reported (`testing/FR-006` to `FR-010`) | whole |  | edit each file:line above; a reported ceiling overflow needs no edit |
-| `product_tests` | framework form, keyed, no sleep, sync reason; a test.ceiling overflow is reported (`testing/FR-011`..`FR-015`) | whole |  | edit each file:line above; a reported ceiling overflow needs no edit |
+| `product_tests` | framework form, keyed, sync reason; a test.ceiling overflow is reported (`testing/FR-011`..`FR-015`) | whole |  | edit each file:line above; a reported ceiling overflow needs no edit |
 | `quarantine` | quarantine tags are owned and dated; the cap is reported (`testing/FR-050`) | whole |  | edit fix the test above, drop its tag |
 | `gate_answers` | test gate answers are declared, via the kit (`testing/FR-034`) | whole |  | edit each file:line above: a declared action, `refuses: true` or answer/3 |
 | `test_put_env` | a test declares its config and OS env, never `Application.put_env` or `System.put_env` (`testing/FR-039`, `testing/FR-049`) | whole |  | edit each file:line above: a `config:` tag or with_config/2; an `env:` tag or with_env/1 |
