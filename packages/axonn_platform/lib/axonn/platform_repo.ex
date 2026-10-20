@@ -4,7 +4,8 @@ defmodule Axonn.Platform.Repo do
   (`platform/FR-047`): `use Axonn.Platform.Repo, otp_app: :app`.
 
   `pool_size: Module` replaces a configured `pool_size: :derived` with
-  `Module.default()`.
+  `Module.default()`; a configured `{m, f, a}` pool size is replaced with its
+  result.
   """
 
   defmacro __using__(opts) do
@@ -20,17 +21,18 @@ defmodule Axonn.Platform.Repo do
       @impl AshPostgres.Repo
       def min_pg_version, do: %Version{major: 17, minor: 0, patch: 0}
 
-      if unquote(pool_size) do
-        @impl Ecto.Repo
-        def init(type, config) do
-          {:ok, config} = super(type, config)
-
-          case config[:pool_size] do
-            :derived -> {:ok, Keyword.put(config, :pool_size, unquote(pool_size).default())}
-            _set -> {:ok, config}
-          end
-        end
+      @impl Ecto.Repo
+      def init(type, config) do
+        {:ok, config} = super(type, config)
+        {:ok, Keyword.replace_lazy(config, :pool_size, &__pool_size__/1)}
       end
+
+      if unquote(pool_size) do
+        defp __pool_size__(:derived), do: unquote(pool_size).default()
+      end
+
+      defp __pool_size__({m, f, a}), do: apply(m, f, a)
+      defp __pool_size__(set), do: set
 
       if Mix.env() == :test do
         @impl Ecto.Repo

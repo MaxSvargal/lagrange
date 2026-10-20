@@ -138,7 +138,7 @@ if config_env() == :test do
       System.get_env("AXONN_TEST_DB_NAME") ||
         "axonn_test#{System.get_env("MIX_TEST_PARTITION")}",
     pool: Ecto.Adapters.SQL.Sandbox,
-    pool_size: System.schedulers_online() * 2,
+    pool_size: {Axonn.TestKit.PoolSize, :size, []},
     ownership_timeout: :infinity,
     queue_target: 5_000,
     queue_interval: 10_000

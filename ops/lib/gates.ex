@@ -1270,9 +1270,12 @@ defmodule Ops.Gates do
         else: []
 
     unstarted ++
-      for %{test: test, seed: seed} <- Ops.PackageTests.differing(results),
-          do: "  #{app}: #{test} fails with --seed #{seed}"
+      for %{test: test, seed: seed} = differing <- Ops.PackageTests.differing(results),
+          do: "  #{app}: #{test} fails with --seed #{seed}#{starved(differing[:pool])}"
   end
+
+  defp starved(nil), do: ""
+  defp starved(pool), do: " (#{pool})"
 
   defp product_tests_module do
     package_tests_module()

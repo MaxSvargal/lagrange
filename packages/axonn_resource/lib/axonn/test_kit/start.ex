@@ -11,7 +11,9 @@ if Mix.env() == :test do
 
     @root Path.expand("../../../../..", __DIR__)
     @idle_db Axonn.TestKit.IdleDb
-    @compile {:no_warn_undefined, [@idle_db, Ops.TestClosure.Recorder, Ecto.Adapters.SQL.Sandbox]}
+    @pool_waits Axonn.TestKit.PoolWaits
+    @compile {:no_warn_undefined,
+              [@idle_db, @pool_waits, Ops.TestClosure.Recorder, Ecto.Adapters.SQL.Sandbox]}
 
     @doc """
     Starts ExUnit for a suite. Options: `repos:`, `tiers:` (the tags it may
@@ -49,6 +51,7 @@ if Mix.env() == :test do
       Mix.shell(Axonn.TestKit.Shell)
       if watchdog, do: ExUnit.after_suite(&watchdog.after_suite/1)
       if repos != [] and Code.ensure_loaded?(@idle_db), do: @idle_db.attach(repos)
+      if repos != [] and Code.ensure_loaded?(@pool_waits), do: @pool_waits.attach(repos)
       record(env)
       if fun = opts[:after], do: fun.()
       if mode = opts[:sandbox], do: Enum.each(repos, &Ecto.Adapters.SQL.Sandbox.mode(&1, mode))

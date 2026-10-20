@@ -1,6 +1,7 @@
 defmodule Axonn.TestKit.DataCase do
   @moduledoc """
-  The one data case core (`testing/FR-030`): sandbox, owner record (`testing/FR-029`),
+  The one data case core (`testing/FR-030`): sandbox taken on the first query
+  (`testing/FR-061`), owner record (`testing/FR-029`),
   `:real_schemas` sweep, idle-database count and shares claim. `use` takes `repo:`,
   `keep_tables:`, `prepare:` (before the sandbox) and `bind:` (after it).
   """
@@ -49,7 +50,7 @@ defmodule Axonn.TestKit.DataCase do
         SQL.Sandbox.mode(repo, :manual)
       end)
     else
-      pid = SQL.Sandbox.start_owner!(repo, shared: not tags[:async])
+      pid = Axonn.TestKit.LazyOwner.start!(repo, shared: not tags[:async])
 
       ExUnit.Callbacks.on_exit(fn ->
         unless tags[:async], do: SQL.Sandbox.mode(repo, :manual)
