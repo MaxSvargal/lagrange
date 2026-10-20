@@ -240,7 +240,7 @@ defmodule Axonn.Engine.Port.AgentRuns do
           {:ok, Subscription.t(), [EventView.t()]} | {:error, term()}
   def subscribe(run_id, opts \\ []), do: impl().subscribe(run_id, opts)
 
-  @doc "See `c:supply_decision/3`."
+  @doc false
   @spec supply_decision(String.t(), map(), opts()) :: {:ok, RunView.t()} | {:error, term()}
   def supply_decision(run_id, decision, opts \\ []),
     do: impl().supply_decision(run_id, decision, opts)
