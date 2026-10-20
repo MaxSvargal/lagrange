@@ -636,3 +636,87 @@ SHALL name no product module.
 - **GIVEN** a two-connection module whose product keeps `design_skills`
 - **WHEN** a test writes a row to `design_skills` and to another table, and the sweep runs
 - **THEN** the `design_skills` row is still there and the other row is gone
+
+### Requirement: `testing/FR-006` — a package's suite runs from the package alone
+
+A framework package (the engine, the platform, model access and the resource
+kernel) SHALL carry its own test helper, test repo and fakes. Its tests SHALL
+name no module of an umbrella app or of the app's test support. They SHALL
+need no `.env` file, no app configuration, no network and no service except
+one Postgres named by `DATABASE_URL`. Running `mix test` in the package
+directory on a clean checkout SHALL pass.
+
+#### Scenario: a package test names no app {#testing/FR-006/S1}
+- **WHEN** a framework package's test tree is read
+- **THEN** no file names a module under `AxonnWeb`, `AxonnAdminWeb`, `Axonn.DataCase` or `Axonn.TestSupport`, or reads `.env`
+- **AND** the package's `mix.exs` depends on no umbrella app
+
+#### Scenario: a package suite passes on its own {#testing/FR-006/S2}
+- **WHEN** `mix test` runs in the resource kernel's directory with only `DATABASE_URL` set
+- **THEN** it exits 0
+
+### Requirement: `testing/FR-007` — package tests name no product
+
+A framework package's tests SHALL count against the framework vocabulary
+ceiling (`platform/FR-036`), with a ceiling of zero for every word of the
+builder's vocabulary. A test that needs a product SHALL use the fixture
+product.
+
+#### Scenario: a builder word in a package test is refused {#testing/FR-007/S1}
+- **WHEN** a package test file contains the word "lane"
+- **THEN** the vocabulary check fails, naming the file and the word
+
+#### Scenario: today's package tests are clean {#testing/FR-007/S2}
+- **WHEN** the vocabulary check reads every framework package's test tree
+- **THEN** it counts zero builder words
+
+### Requirement: `testing/FR-008` — package tests are compact
+
+Every test in a framework package SHALL carry one subject key, and no two
+tests in a package SHALL share one. Each package SHALL have a ceiling on its
+test lines that only goes down. The ceiling is recorded when the package's
+tests are rewritten.
+
+#### Scenario: two tests with one subject are refused {#testing/FR-008/S1}
+- **WHEN** two tests in one package carry the same subject key
+- **THEN** the overlap check fails, naming both tests
+
+#### Scenario: a package over its line ceiling is refused {#testing/FR-008/S2}
+- **WHEN** a package's test lines exceed its recorded ceiling
+- **THEN** the ceiling check fails, naming the package, the count and the ceiling
+
+### Requirement: `testing/FR-009` — package tests give the same outcome every run
+
+A framework package's tests SHALL NOT sleep. Time SHALL come from a clock
+the test controls, and a wait SHALL be a message or a bounded poll. A test
+that is not `async: true` SHALL state why on the line above its `use`. A
+package's count of synchronous tests SHALL have a ceiling that only goes
+down. A repeat check SHALL run a package's suite several times with random
+seeds and report every test whose outcome differed between runs.
+
+#### Scenario: a sleeping test is refused {#testing/FR-009/S1}
+- **WHEN** a package test calls `Process.sleep` or `:timer.sleep`
+- **THEN** the determinism check fails, naming the file and line
+
+#### Scenario: an unexplained synchronous test is refused {#testing/FR-009/S2}
+- **WHEN** a package test file uses `async: false` with no `# Sync:` reason above its `use`
+- **THEN** the determinism check fails, naming the file
+
+#### Scenario: a test whose outcome depends on the seed is reported {#testing/FR-009/S3}
+- **WHEN** the repeat check runs a suite holding a test that passes or fails by the seed's order
+- **THEN** it reports that test, with a seed that fails it
+
+### Requirement: `testing/FR-010` — package tests hold nothing private
+
+No test, fixture or support file of a framework package SHALL contain an
+absolute local path, a private host name, a personal e-mail address or a
+credential. A check SHALL refuse one, naming the file and line. Fixtures use
+reserved example domains and generated values.
+
+#### Scenario: a local path in a fixture is refused {#testing/FR-010/S1}
+- **WHEN** a package fixture contains `/Users/someone/project`
+- **THEN** the private-content check fails, naming the file and line
+
+#### Scenario: today's package trees are clean {#testing/FR-010/S2}
+- **WHEN** the private-content check reads every framework package's test tree
+- **THEN** it reports nothing
