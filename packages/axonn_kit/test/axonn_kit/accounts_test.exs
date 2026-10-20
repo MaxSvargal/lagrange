@@ -75,6 +75,18 @@ defmodule AxonnKit.AccountsTest do
     assert Accounts.wire(files, "tasks", plan(["accounts"], "account")) == files
   end
 
+  test "a person acting alone has no organization to look up, and teams added later bring one" do
+    alone = Accounts.wire(@base, "tasks", plan(["accounts"], "account"))
+
+    refute alone["lib/tasks_web/who.ex"] =~ "Teams.current"
+    assert {:ok, _quoted} = Code.string_to_quoted(alone["lib/tasks_web/who.ex"])
+
+    teams = Accounts.wire(alone, "tasks", plan(["accounts", "organizations"], "organization"))
+
+    assert teams["lib/tasks_web/who.ex"] =~ "Teams.current(user, organization_id)"
+    assert teams["lib/tasks/accounts/teams.ex"] =~ "Membership"
+  end
+
   test "an app with no operations still reads the signed-in person on every request" do
     router = """
     defmodule TasksWeb.Router do

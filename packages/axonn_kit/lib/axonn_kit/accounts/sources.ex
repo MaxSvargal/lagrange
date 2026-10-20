@@ -339,16 +339,14 @@ defmodule AxonnKit.Accounts.Sources do
     '''
   end
 
-  def who do
+  def who(organizations?) do
     ~S'''
     defmodule MyAppWeb.Who do
       @moduledoc """
       Who sent a request: the visitor, the person signed in, and the
       organization they act in and their role there (`design/FR-336`).
       """
-
-      alias MyApp.Accounts.Teams
-
+    ALIAS
       defstruct visitor_id: nil, user: nil, organization_id: nil, role: nil
 
       def from_conn(%Plug.Conn{} = conn), do: conn |> Plug.Conn.get_session() |> from_session()
@@ -365,6 +363,18 @@ defmodule AxonnKit.Accounts.Sources do
         end
       end
 
+    FOR_USER
+    end
+    '''
+    |> String.replace("ALIAS\n", who_alias(organizations?))
+    |> String.replace("FOR_USER\n", who_for_user(organizations?))
+  end
+
+  defp who_alias(true), do: "\n  alias MyApp.Accounts.Teams\n\n"
+  defp who_alias(false), do: "\n"
+
+  defp who_for_user(true) do
+    ~S'''
       def for_user(user, organization_id \\ nil) do
         case Teams.current(user, organization_id) do
           %{organization_id: organization, role: role} ->
@@ -374,7 +384,12 @@ defmodule AxonnKit.Accounts.Sources do
             %__MODULE__{user: user}
         end
       end
-    end
+    '''
+  end
+
+  defp who_for_user(false) do
+    ~S'''
+      def for_user(user, _organization_id \\ nil), do: %__MODULE__{user: user}
     '''
   end
 
