@@ -169,7 +169,7 @@ defmodule Axonn.Engine.Executor.Recording do
   @doc "A tree snapshot of `workspace` for a later `patch/3`, or `nil` when it is not a git tree."
   @spec snapshot(String.t() | nil) :: String.t() | nil
   def snapshot(workspace) when is_binary(workspace) do
-    if File.dir?(Path.join(workspace, ".git")), do: write_tree(workspace)
+    if File.dir?(Path.join(workspace, ".git")), do: snapshot_tree(workspace)
   end
 
   def snapshot(_workspace), do: nil
@@ -260,7 +260,7 @@ defmodule Axonn.Engine.Executor.Recording do
   defp git(workspace, args, env \\ []),
     do: Workspace.git(workspace, args, Workspace.pinned(workspace) ++ env)
 
-  defp write_tree(workspace) do
+  defp snapshot_tree(workspace) do
     index = Path.join(System.tmp_dir!(), "axonn-snapshot-#{System.unique_integer([:positive])}")
     env = [{"GIT_INDEX_FILE", index}]
 
