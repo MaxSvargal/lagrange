@@ -30,6 +30,12 @@ rest. (unenforced)
 
 A `test.ceiling` overflow is reported. (check: product_tests)
 
+A test never writes the OS environment: it declares a variable with
+`with_env/1` or an `env:` tag, and a model credential through
+`Axonn.ModelAccess.Credentials`
+([`testing-fixtures.md`](testing-fixtures.md#declared-test-state)).
+(check: test_put_env)
+
 ## Tiers
 
 A test that needs something this machine may lack is a tier: excluded by

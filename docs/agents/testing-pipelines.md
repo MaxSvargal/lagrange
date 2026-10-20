@@ -222,7 +222,7 @@ cost, never opens a budget call and is left out of `tenant_spend`. (unenforced)
   `apps/axonn/test/fixtures/recordings/golden/<set>/v<n>/`;
   `Recording.replay_fixtures/2` replays the newest version with
   `network: :deny`, and `apps/axonn/test/eval/golden_set_offline_test.exs` runs every set
-  with no credential.
+  async on `Credentials.None`.
 
 Committed single-stage fixtures live in `apps/axonn/test/fixtures/recordings/`
 and play through `Axonn.TestSupport.RecordingDriver`.

@@ -93,10 +93,23 @@ A test declares what it changes, and the kit undoes it (`testing/FR-039`):
   (Swoosh, an endpoint, a payments SDK) uses
   `Axonn.TestKit.State.global_config/2` in a serial test, which restores it
   at exit and raises in an async module.
+* An OS environment variable is `@tag env: %{"NAME" => "value"}` or
+  `with_env/1` (`Axonn.TestKit.Env`, `testing/FR-049`); `nil` reads as
+  unset. Code reads it with `Axonn.Env.get/1`, and a child process gets it
+  through `env: Axonn.Env.child()`. The node's environment is never written,
+  so the module stays async. (check: test_put_env)
+* A model credential goes through `Axonn.ModelAccess.Credentials`; a test
+  that must hold none sets `with_config(:axonn_model_access,
+  [{Axonn.ModelAccess.Credentials, Axonn.ModelAccess.Credentials.None}])`,
+  whatever the shell exported. (check: apps/axonn/test/eval/golden_set_offline_test.exs)
 
 `Ops.TestPutEnv` in `precommit` fails on `Application.put_env` in a touched
-test file of an app or package that reads `Axonn.Config`, naming the file,
-the line and the tag. (check: test_put_env)
+test file of an app or package that reads `Axonn.Config`, and on
+`System.put_env` or `System.delete_env` in a touched test file or test
+support module, naming the file, the line and the declaration. The only OS
+env writes left are the run's own setup (`test_helper.exs`,
+`axonn.test.container`) and the serial tests whose subject is a config file
+evaluated with `Config.Reader`, listed in the step. (check: test_put_env)
 
 ## Races are derived
 
