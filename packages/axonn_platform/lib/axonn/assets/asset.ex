@@ -46,12 +46,17 @@ defmodule Axonn.Assets.Asset do
     data_layer: AshPostgres.DataLayer,
     fragments: [Axonn.Resource.PlatformRepo],
     authorizers: [Ash.Policy.Authorizer],
-    extensions: [Axonn.Resource, Axonn.Resource.OperatorAccess]
+    extensions: [Axonn.Resource, Axonn.Resource.OperatorAccess, AshOban]
 
   # Exported so a test can assert totality over them rather than restating the
   # list.
   @states [:reserved, :stored]
   @origins [:uploaded, :generated, :referenced]
+  @abandoned_after_days 7
+
+  @doc "When a reserved upload counts as abandoned (`assets/FR-017`): seven days ago."
+  @spec abandoned_cutoff() :: DateTime.t()
+  def abandoned_cutoff, do: DateTime.add(DateTime.utc_now(), -@abandoned_after_days, :day)
 
   @doc """
   The closed set of asset states.
@@ -85,6 +90,10 @@ defmodule Axonn.Assets.Asset do
     #
     # ⚠️ `context(:tenant_id)`, not `actor(:tenant_id)`: `Axonn.Scope` always
     # puts the tenant in the context, but an actor only when `current_user` is set.
+
+    bypass AshOban.Checks.AshObanInteraction do
+      authorize_if(action(:sweep_abandoned))
+    end
 
     policy action_type(:read) do
       authorize_if(expr(tenant_id == ^context(:tenant_id)))
@@ -120,6 +129,18 @@ defmodule Axonn.Assets.Asset do
 
   tenant_content do
     key(:tenant_id)
+  end
+
+  oban do
+    scheduled_actions do
+      schedule :sweep, "41 4 * * *" do
+        action(:sweep_abandoned)
+        queue(:hosting_reconcile)
+        max_attempts(3)
+        actor_persister(:none)
+        worker_module_name(Axonn.Assets.Asset.AshOban.ActionWorker.Sweep)
+      end
+    end
   end
 
   attributes do
@@ -283,6 +304,32 @@ defmodule Axonn.Assets.Asset do
       end
 
       filter(expr(id == ^arg(:id) and state == :stored))
+    end
+
+    read :abandoned do
+      description("""
+      Reserved assets in every tenant whose upload was never confirmed by
+      `cutoff`, oldest first, a batch at a time (`assets/FR-017`).
+      """)
+
+      multitenancy(:bypass)
+
+      argument :cutoff, :utc_datetime_usec do
+        allow_nil?(false)
+        default(&__MODULE__.abandoned_cutoff/0)
+      end
+
+      filter(expr(state == :reserved and inserted_at < ^arg(:cutoff)))
+      prepare(build(sort: [inserted_at: :asc], limit: 500))
+    end
+
+    action :sweep_abandoned do
+      description("""
+      Discards each `:abandoned` asset with its object; the `:sweep` schedule
+      calls it.
+      """)
+
+      run(Axonn.Assets.Actions.SweepAbandoned)
     end
 
     create :reserve do
