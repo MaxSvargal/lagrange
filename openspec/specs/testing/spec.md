@@ -280,3 +280,67 @@ and SHALL fail on any test whose outcome differed between seeds.
 #### Scenario: an order-dependent product test fails prepush {#testing/FR-015/S2}
 - **WHEN** the selected product tests hold one whose outcome depends on the seed
 - **THEN** the repeat step fails, naming that test and a failing seed
+
+### Requirement: `testing/FR-027` — a test module declares the resources it shares
+
+An `async: true` test module SHALL be able to declare the resources it shares
+with other modules of the same run by name, each claimed as one unit or as the
+whole resource. Before the module's first test the run SHALL grant all of its
+claims together, holding each resource to its capacity, and SHALL keep them
+until the module's last test has ended or its process has died. A module whose
+claims do not fit SHALL wait, in the order it asked, and SHALL NOT hold any
+part of its claim while it waits. A name that is not a declared resource
+SHALL fail the module, naming the declared resources. One run SHALL be able to
+set a resource's capacity without editing a file.
+
+#### Scenario: claims beyond capacity wait {#testing/FR-027/S1}
+- **GIVEN** a resource of capacity 2 and three modules that each claim one unit of it
+- **WHEN** the three start at once
+- **THEN** two hold it at the same time and the third starts only after one of them has ended
+
+#### Scenario: an exclusive claim holds the whole resource {#testing/FR-027/S2}
+- **GIVEN** a module holding one unit of a resource
+- **WHEN** another module claims that resource exclusively
+- **THEN** it starts only after the first has ended, and no module claiming a unit starts while it holds the resource
+
+#### Scenario: claims on two resources do not deadlock {#testing/FR-027/S3}
+- **GIVEN** two resources of capacity 1 and two modules that each claim both, named in opposite orders
+- **WHEN** the two start at once
+- **THEN** both finish, one after the other
+
+#### Scenario: a dead holder releases {#testing/FR-027/S4}
+- **WHEN** a module's process dies while it holds a claim
+- **THEN** a waiting module is granted it
+
+#### Scenario: an undeclared resource is refused {#testing/FR-027/S5}
+- **WHEN** a module claims a name that is not a declared resource
+- **THEN** the module fails before its first test, naming the declared resources
+
+#### Scenario: a data-case module holds its claim while its tests run {#testing/FR-027/S6}
+- **WHEN** a module on the data case declares an exclusive claim
+- **THEN** none of that resource is free while its tests run
+
+#### Scenario: a plain-case module holds its claim while its tests run {#testing/FR-027/S7}
+- **WHEN** a module on the plain case with the shares kit declares an exclusive claim
+- **THEN** none of that resource is free while its tests run
+
+### Requirement: `testing/FR-028` — a machine-global module's serial reason names a declared resource
+
+A product test module tagged `:machine_global` that is `async: false` SHALL
+carry a `# Sync:` reason that begins with one or more declared resource names.
+The product-tests check SHALL refuse a free-text reason, naming the file and
+line, and SHALL refuse a module that declares shared resources without
+reaching the claim. The number of `async: false` machine-global modules SHALL
+be held by a ceiling that only falls.
+
+#### Scenario: a free-text reason is refused {#testing/FR-028/S1}
+- **WHEN** a machine-global module is `async: false` under `# Sync: writes to the cluster`
+- **THEN** the product-tests check fails, naming the file and line and the declared resources
+
+#### Scenario: a declared reason passes {#testing/FR-028/S2}
+- **WHEN** a machine-global module is `async: false` under `# Sync: app_env -- the endpoint is started once per node`
+- **THEN** the product-tests check reports nothing for it
+
+#### Scenario: the serial count only falls {#testing/FR-028/S3}
+- **WHEN** a change makes one more machine-global module `async: false` than the ceiling holds
+- **THEN** the product-tests check fails, naming the module
