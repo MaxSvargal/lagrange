@@ -10,8 +10,8 @@ reads the test's rows and `with_config/2` values; at the end the owner
 drains or stops it. A named store, `put_env` or FSEvents subscription still
 needs `async: false`.
 
-**Spawning is not contention.** Two processes needing to be at the database
-at the same instant is. The `:real_schemas` criterion is in `data_case.ex`:
+**Spawning is not contention;** two processes at the database at the same
+instant is. The `:real_schemas` criterion is in `data_case.ex`:
 
 * A module earns `@moduletag :real_schemas` only when it asserts on behavior
   needing two or more simultaneous distinct connections: advisory locking,
@@ -19,9 +19,8 @@ at the same instant is. The `:real_schemas` criterion is in `data_case.ex`:
   away.
 * It costs a ~20 ms teardown sweep per test; `DataCase` raises on it with
   `async: true` (the mode and the truncate are repo-global).
-* Name and shape do not decide it: a read-to-write window that is a
-  `Process.sleep/1` outside the connection needs no tag
-  (`AdmissionConcurrencyTest`). (unenforced)
+* Do not tag a read-to-write window that is a `Process.sleep/1` outside the
+  connection (`AdmissionConcurrencyTest`). (unenforced)
 
 Identity attributes in tests need globally unique values, not
 `"test@example.com"`.
@@ -51,42 +50,44 @@ and `RunStates.run_in/2`; walk the actions only when one is the subject.
 Build a test's rows through `Axonn.TestSupport.Generators` (`project/1`,
 `environment/1`, `thread/1`, `artifact/1`, `deployment/1`,
 `domain_registration/1`, `studio_scope/1`). Each goes through the resource's
-real create action, takes overrides, and draws unique identities. When no
-builder fits, add one to `Generators`, not a `defp` in the test. Call
-`Axonn.Studio.create_project/2` or `create_environment/3` only when that call
-is the subject.
+real create action, takes overrides, and draws unique identities. When none
+fits, add one to `Generators`, not a `defp`. Call
+`Axonn.Studio.create_project/2` or `create_environment/3` only as the subject.
 
 ## Tenant isolation is generated
 
 Do not write a test that seeds a row for one tenant and reads, updates or
 destroys it as another. `Axonn.Resource.Test.Isolation`
-(`packages/axonn_resource/test/support/`, `platform/FR-005` to `FR-007`)
-derives those cases from each resource's tenant policy, and
-`apps/axonn/test/platform/isolation/` runs them for every configured domain,
-async. `CompletenessTest` fails when a tenant-scoped resource has no case or
+(`packages/axonn_resource/test/support/`, `platform/FR-005`-`007`)
+derives those cases from each resource's tenant policy;
+`apps/axonn/test/platform/isolation/` runs them for every domain, async. `CompletenessTest` fails when a tenant-scoped resource has no case or
 exception. (check: apps/axonn/test/platform/isolation)
 
 Exceptions live in `Axonn.TestSupport.Isolation.exceptions/0`, each with a
 reason, keyed by resource or `{resource, kind}`. Add one only when the kit
-cannot judge the resource; write that resource's cross-tenant test by hand.
-A hand-written tenancy test that asserts more than the row (a count, an
-event, a refusal's shape, a Studio surface) stays.
+cannot judge the resource, and write its cross-tenant test by hand. A
+hand-written test that asserts more than the row stays.
 
-Run them: `cd apps/axonn && mix test test/platform/isolation`.
+## Capture fixtures
+
+`Axonn.TestSupport.CaptureFixture` holds recorded captures of the loopback
+site in `test/fixtures/captures/<site>/` (`testing/FR-044`). A capture rule
+test reads one, plain-tier and async, with no capture of its own. `check/2` fails a
+fixture recorded from other inputs (`capture.mjs`, `snapshot.ex`,
+`motion.ex`, the site), naming the task to record it again:
+`mix axonn.capture.record_fixture <site>` (real browser; needs Docker).
 
 ## Clean up what escapes the transaction
 
-`on_exit` covers every ending ExUnit controls and none a developer produces:
-`System.cmd/3` runs `docker` as a client of a daemon that outlives it, so a
-beam killed at the shell never reaches `on_exit`. Anything a test creates
+`on_exit` covers every ending ExUnit controls, never a beam killed at the shell:
+`docker` is a client of a daemon that outlives it. Anything a test creates
 outside the transaction needs a sweep at suite start as well as an
 `on_exit`. (unenforced)
 
 * **Narrower than the label.** `ex_sandbox.mechanism=docker` also matches a
-  developer's own sandboxes; use a workspace mount under `System.tmp_dir!/0`
-  plus an age floor.
-* **It must not fail the run.** A green suite reported as failed because a
-  volume could not be removed is worse than the leak. (unenforced)
+  developer's sandboxes; use a mount under `System.tmp_dir!/0` plus an age floor.
+* **It must not fail the run:** a red suite over an unremovable volume is
+  worse than the leak. (unenforced)
 
 ## Traps
 
@@ -98,17 +99,16 @@ outside the transaction needs a sweep at suite start as well as an
 * `test/support/` is compiled only under `MIX_ENV=test`; `lib/` cannot
   reference it.
 * `mix prepush` recurses the umbrella and `apps/axonn`'s helper leaves the
-  pool in `:manual`; a later app's seed on a connection it does not own
-  raises `DBConnection.OwnershipError` before `ExUnit.start/1`, so its tests
-  never ran under the gate. Set `:auto` around a seed, then restore.
-  (unenforced)
-* Test support that stands in for a pipeline step must do what the step
-  does (`ReferenceReady` opens a designer stage create-or-resume, as the
-  worker does). (unenforced)
+  pool in `:manual`; a later app's seed then raises
+  `DBConnection.OwnershipError` before `ExUnit.start/1` and its tests never
+  run. Set `:auto` around a seed, then restore. (unenforced)
+* Test support for a pipeline step must do what the step does
+  (`ReferenceReady` opens a designer stage create-or-resume). (unenforced)
 * A production tag, image name or route used as an arbitrary test string
   makes `git grep` report a pin that nothing pins.
-* An `apps/axonn_web` failure naming a new module each run moves with load;
-  its cause is a process outliving its test mid-query. A module red when run alone is a real defect. (unenforced)
+* An `apps/axonn_web` failure naming a new module each run moves with load
+  (a process outliving its test mid-query); a module red alone is a real
+  defect. (unenforced)
 * A long-lived database reader must call `Axonn.Owner.adopt(carried,
   drain: module)`; the owner calls `module.drain(owner)` at the test's end.
   (unenforced)
@@ -120,8 +120,6 @@ outside the transaction needs a sweep at suite start as well as an
   `record_revision/2` and `resume/2`; a chunk uses the chain kept at
   subscribe time.
 * `mix test --only playwright` un-excludes `:integration_cli` too: an
-  `include` that matches overrides every `exclude`.
-  `Axonn.Engine.Roles.Model.Delegated.Cli` refuses the default command in
-  `MIX_ENV=test` unless `AXONN_INTEGRATION_CLI=1`. To run the tier, export
-  `CLAUDE_CODE_OAUTH_TOKEN` and use `AXONN_INTEGRATION_CLI=1 mix test --only
-  integration_cli`.
+  `include` overrides every `exclude`. `Delegated.Cli` refuses the default
+  command in `MIX_ENV=test` unless `AXONN_INTEGRATION_CLI=1`; to run the tier,
+  export `CLAUDE_CODE_OAUTH_TOKEN` and `AXONN_INTEGRATION_CLI=1`.
