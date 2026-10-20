@@ -8,7 +8,9 @@ defmodule Axonn.Engine.Test.DataCase do
 
   use Axonn.TestKit.DataCase,
     repo: Axonn.Platform.TestRepo,
-    bind: {Axonn.Engine.Test.DataCase, :bind_ports}
+    bind: {Axonn.Engine.Test.DataCase, :bind_ports},
+    context: {Axonn.TestKit.Context, :build},
+    imports: false
 
   using do
     quote do

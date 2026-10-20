@@ -80,6 +80,7 @@ defmodule AxonnEngine.MixProject do
 
   defp deps do
     [
+      {:axonn_test_kit, path: "../../sdk/axonn_test_kit", only: :test},
       {:axonn_resource, path: "../axonn_resource", env: Mix.env()},
       {:axonn_platform, path: "../axonn_platform", env: Mix.env(), only: :test},
       {:spark, "~> 2.2"},

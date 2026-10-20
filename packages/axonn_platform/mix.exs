@@ -117,6 +117,7 @@ defmodule AxonnPlatform.MixProject do
 
   defp deps do
     [
+      {:axonn_test_kit, path: "../../sdk/axonn_test_kit", only: :test},
       {:axonn_resource, path: "../axonn_resource", env: Mix.env()},
       {:axonn_payments, path: "../../sdk/axonn_payments"},
       {:ash, "~> 3.0"},

@@ -27,11 +27,13 @@ defmodule Ops.GateAnswers do
     "packages/*/test/**/*.{ex,exs}",
     "sdk/*/test/**/*.{ex,exs}",
     "apps/*/dev/test_kit/**/*.ex",
-    "packages/*/lib/axonn/test_kit/**/*.ex"
+    "packages/*/lib/axonn/test_kit/**/*.ex",
+    "sdk/axonn_test_kit/lib/**/*.ex"
   ]
   @kits [
     "/dev/test_kit/",
     "/lib/axonn/test_kit/",
+    "/axonn_test_kit/lib/",
     "/test/support/kit/",
     "/test/support/test_kit/",
     "/axonn_test_kit_web/test/support/fixture/"

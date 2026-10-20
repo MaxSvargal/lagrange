@@ -3,7 +3,8 @@ defmodule Axonn.Engine.Clock do
   The engine's clock (`agents/FR-464`, `testing/FR-009`): what time it is and
   how much has elapsed, for every engine module that reads either. Bound per
   process like the engine's other ports, so a test moves time with
-  `Axonn.Engine.Clock.Fake`.
+  `Axonn.Engine.Clock.Fake`. Compiled for `:test`, a clock the test froze
+  with the test kit's `Axonn.TestKit.Clock` is read when no fake is bound.
   """
 
   alias Axonn.Engine.Binding
@@ -15,7 +16,7 @@ defmodule Axonn.Engine.Clock do
   @spec now() :: DateTime.t()
   def now do
     case Binding.lookup({Binding, :clock}) do
-      nil -> DateTime.utc_now()
+      nil -> frozen_now() || DateTime.utc_now()
       clock -> clock.now()
     end
   end
@@ -24,7 +25,7 @@ defmodule Axonn.Engine.Clock do
   @spec monotonic_time(System.time_unit()) :: integer()
   def monotonic_time(unit \\ :native) do
     case Binding.lookup({Binding, :clock}) do
-      nil -> System.monotonic_time(unit)
+      nil -> frozen_monotonic(unit) || System.monotonic_time(unit)
       clock -> clock.monotonic_time(unit)
     end
   end
@@ -35,7 +36,15 @@ defmodule Axonn.Engine.Clock do
 
   @doc "Whether a clock other than the system's is bound to this process or its callers."
   @spec bound?() :: boolean()
-  def bound?, do: not is_nil(Binding.lookup({Binding, :clock}))
+  def bound?, do: not is_nil(Binding.lookup({Binding, :clock})) or not is_nil(frozen_now())
+
+  if Mix.env() == :test do
+    defp frozen_now, do: Axonn.TestKit.Clock.current()
+    defp frozen_monotonic(unit), do: Axonn.TestKit.Clock.monotonic(unit)
+  else
+    defp frozen_now, do: nil
+    defp frozen_monotonic(_unit), do: nil
+  end
 end
 
 defmodule Axonn.Engine.Clock.Fake do

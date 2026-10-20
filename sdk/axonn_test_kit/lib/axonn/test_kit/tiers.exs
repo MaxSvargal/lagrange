@@ -56,6 +56,11 @@ defmodule Axonn.TestKit.Tiers.Generic do
         switch: "AXONN_RECORD_GOLDEN"
       ],
       [
+        tag: :quarantine,
+        needs: "nothing (it flips)",
+        turned_on: "`--only quarantine`"
+      ],
+      [
         tag: :soak,
         needs: "nothing — time",
         turned_on: "`AXONN_SOAK=1`",

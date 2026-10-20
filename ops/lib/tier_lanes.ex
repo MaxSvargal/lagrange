@@ -7,7 +7,7 @@ defmodule Ops.TierLanes do
 
   @root Path.expand("../..", __DIR__)
   @sources [
-    {Axonn.TestKit.Tiers.Generic, "packages/axonn_resource/lib/axonn/test_kit/tiers.exs"},
+    {Axonn.TestKit.Tiers.Generic, "sdk/axonn_test_kit/lib/axonn/test_kit/tiers.exs"},
     {Ops.Tiers, "ops/tiers.exs"}
   ]
 

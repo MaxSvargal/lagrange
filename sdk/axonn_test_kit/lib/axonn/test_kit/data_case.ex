@@ -3,7 +3,10 @@ defmodule Axonn.TestKit.DataCase do
   The one data case core (`testing/FR-030`): sandbox taken on the first query
   (`testing/FR-061`), owner record (`testing/FR-029`),
   `:real_schemas` sweep, idle-database count and shares claim. `use` takes `repo:`,
-  `keep_tables:`, `prepare:` (before the sandbox) and `bind:` (after it).
+  `keep_tables:`, `prepare:` (before the sandbox), `bind:` (after it) and
+  `context:` (a `{module, function}` whose map the test receives). With
+  `imports: true`, the default, the case imports the kit's surface into each
+  test module; a case with its own `using` block passes `imports: false`.
   """
 
   alias Ecto.Adapters.SQL
@@ -12,6 +15,8 @@ defmodule Axonn.TestKit.DataCase do
   @schemas "SELECT nspname FROM pg_namespace WHERE nspname LIKE 'tenant\\_%'"
 
   defmacro __using__(opts) do
+    Axonn.TestKit.Switch.check!()
+
     quote bind_quoted: [opts: opts] do
       use ExUnit.CaseTemplate
       alias Axonn.TestKit.DataCase, as: Core
@@ -19,11 +24,17 @@ defmodule Axonn.TestKit.DataCase do
       def __data_case__, do: @data_case
       setup_all tags, do: Axonn.TestKit.Shares.claim_tags(tags)
 
+      if Keyword.get(opts, :imports, true) do
+        using do
+          Axonn.TestKit.DataCase.imports()
+        end
+      end
+
       setup tags do
         setup_sandbox(tags)
         Axonn.TestKit.IdleDb.track(tags)
         Core.call(@data_case[:bind], tags)
-        {:ok, Axonn.TestKit.Context.build(tags)}
+        {:ok, Core.context(@data_case[:context], tags)}
       end
 
       def setup_sandbox(tags), do: Core.setup_sandbox(tags, @data_case)
@@ -32,8 +43,25 @@ defmodule Axonn.TestKit.DataCase do
     end
   end
 
+  @doc false
+  def imports do
+    quote do
+      import Axonn.TestKit.Config, only: [with_config: 2, without_config: 2]
+      import Axonn.TestKit.Env, only: [with_env: 1]
+      import Axonn.TestKit.Clock, only: [freeze: 0, freeze: 1, advance: 1]
+      import Axonn.TestKit.Events
+      import Axonn.TestKit.Ports, only: [stub_port: 2, expect_port: 3]
+      import Axonn.TestKit.Seed, only: [seed!: 1, seed!: 2]
+    end
+  end
+
+  @doc false
   def call(nil, _tags), do: :ok
   def call({module, function}, tags), do: apply(module, function, [tags])
+
+  @doc false
+  def context(nil, _tags), do: %{}
+  def context({module, function}, tags), do: apply(module, function, [tags])
 
   @doc "The sandbox for one test under a using module's `__data_case__/0`."
   def setup_sandbox(tags, config) do
