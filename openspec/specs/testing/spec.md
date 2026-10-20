@@ -96,3 +96,60 @@ reported by `mix openspec.check`.
 #### Scenario: a deleted target's pointer is left for a person {#testing/FR-023/S2}
 - **WHEN** an archived pointer names a file that git records as deleted
 - **THEN** `mix fix` leaves the line unchanged, and `mix openspec.check` still reports it
+
+### Requirement: `testing/FR-047` — a test waits on the event that causes a change, and the number of polling waits only falls
+
+The test kit SHALL let a test assert that a named telemetry event arrives,
+or does not arrive, within a bound, with a handler attached for that test
+alone and detached when it ends. Where a module's state change emits an
+event, a test of that change SHALL wait on the event rather than poll the
+rendered output or the state. The workspace watcher's debounce and commit
+SHALL be driven by the file-event message it already receives, with its
+clock injected, and SHALL emit an event when it commits. Each app's test
+tree SHALL carry a ceiling on its polling waits (poll-helper calls and
+hand-written monotonic deadlines) that a `precommit` step enforces and that
+only falls.
+
+#### Scenario: an event arrives for its test only {#testing/FR-047/S1}
+- **GIVEN** two async tests that each assert the same event, and code under each that emits it once with the test's own metadata
+- **WHEN** both run
+- **THEN** each receives exactly its own event, and after both end no handler is attached
+
+#### Scenario: an absent event is refuted without a poll {#testing/FR-047/S2}
+- **WHEN** a test refutes an event that nothing emits, with a 200 ms bound
+- **THEN** the refutation passes after one bounded receive, and no state or render is read in a loop
+
+#### Scenario: a burst commits once, without the file system {#testing/FR-047/S3}
+- **GIVEN** a workspace watcher with an injected clock and no file-system subscription
+- **WHEN** the test sends it five file-event messages inside the debounce window, sends its flush message once before the window ends and once after advancing the clock past it
+- **THEN** the early flush commits nothing, one checkpoint event arrives after the second naming the five paths, and the repository holds one new commit
+
+#### Scenario: the poll ceiling holds {#testing/FR-047/S4}
+- **GIVEN** an app's ceiling for polling waits at the measured count
+- **WHEN** a test file adds one `Eventually` call
+- **THEN** `precommit` fails naming the app, the row and both counts
+
+### Requirement: `testing/FR-048` — no test asserts a measured duration or reaches a host outside the machine to prove a timeout or an egress rule
+
+A test of an adapter's timeout SHALL assert the timeouts the adapter passes
+to its transport and the error it returns for a transport timeout, through
+a stub transport, and SHALL NOT assert elapsed wall time. A test of an
+egress rule SHALL assert it against a listener on the loopback interface and
+SHALL NOT reach a public host. A test that starts processes visible to
+other lanes SHALL mark them uniquely for that test, so no other lane's
+pattern matches them.
+
+#### Scenario: a timeout is the configured value {#testing/FR-048/S1}
+- **GIVEN** each bounded service adapter and a stub transport that records the request options and answers with a transport timeout
+- **WHEN** the adapter is called
+- **THEN** the recorded `receive_timeout` and `connect_timeout` equal the adapter's declared bound, and the adapter returns its timeout error
+
+#### Scenario: egress is proved on loopback {#testing/FR-048/S2}
+- **GIVEN** a loopback listener standing in for an outside host and a network guard that refuses every non-loopback address
+- **WHEN** the designer sandbox's egress is exercised against an allowed and a refused target on that listener
+- **THEN** the allowed request arrives at the listener, the refused one does not, and no non-loopback address was contacted
+
+#### Scenario: two lanes' slot tests do not touch each other {#testing/FR-048/S3}
+- **GIVEN** two concurrent runs of the slot test, each with its own decoys
+- **WHEN** each runs its stop script for slot b
+- **THEN** each stops only its own decoy, and every other decoy is still alive
