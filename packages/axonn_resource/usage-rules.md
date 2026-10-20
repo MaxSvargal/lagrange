@@ -43,7 +43,7 @@ end
 - `tenant_source`: a module implementing `Axonn.Scope.TenantSource`.
 - `operator_access`: `operator_check`, `step_up_check`, `audit_change`,
   `house_work_validation`, `operator`.
-- `Axonn.Verification`: `mode` (`:record` default, `:assert` in tests)
+- `Axonn.Verification.Runtime`: `mode` (`:record` default, `:assert` in tests)
   and `recorder`.
 - `effects_outbox`: a module implementing
   `Axonn.Resource.Effects.Outbox`.

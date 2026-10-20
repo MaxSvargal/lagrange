@@ -36,7 +36,7 @@ end
 - `mode: :assert` raises `Axonn.Verification.Violated`. Set it in test:
 
 ```elixir
-config :axonn_resource, Axonn.Verification, mode: :assert
+config :axonn_resource, Axonn.Verification.Runtime, mode: :assert
 ```
 
 - Keep a postcondition cheap and free of side effects: it runs after

@@ -22,16 +22,16 @@ defmodule Axonn.Verification.RuntimeTest do
   end
 
   defp with_config(config, fun) do
-    old = Axonn.Config.get_env(:axonn_resource, Axonn.Verification, [])
+    old = Axonn.Config.get_env(:axonn_resource, Axonn.Verification.Runtime, [])
 
     Axonn.TestKit.Config.with_config(:axonn_resource, %{
-      Axonn.Verification => Keyword.merge(old, config)
+      Axonn.Verification.Runtime => Keyword.merge(old, config)
     })
 
     try do
       fun.()
     after
-      Axonn.TestKit.Config.with_config(:axonn_resource, %{Axonn.Verification => old})
+      Axonn.TestKit.Config.with_config(:axonn_resource, %{Axonn.Verification.Runtime => old})
     end
   end
 

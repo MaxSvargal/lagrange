@@ -14,7 +14,7 @@ if config_env() == :test do
       operator: Axonn.Resource.Test.Fakes.Operator
     ]
 
-  config :axonn_resource, Axonn.Verification, recorder: Axonn.Resource.Test.Fakes.Recorder
+  config :axonn_resource, Axonn.Verification.Runtime, recorder: Axonn.Resource.Test.Fakes.Recorder
 
   config :axonn_resource, Axonn.Resource.TestRepo,
     url:
