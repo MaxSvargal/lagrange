@@ -91,6 +91,7 @@ and it has its own daisyUI components. Capability: `admin-console`.
 | `sdk/axonn_app/` | The tenant SDK's runtime (`platform/FR-014`): the database extensions, the probe and the wiring check; no Igniter |
 | `sdk/axonn_ai/`, `sdk/axonn_payments/` | The tenant SDK's runtime packages, installed as catalog items from their `priv/items/`; no `sdk/` package depends on Axonn (`platform/FR-011`) |
 | `packages/axonn_engine/lib/axonn/test_kit/examples*` | The examples kit, test env only: `Axonn.Examples` companions (`*_examples_test.exs`), runner, formatter, the overlap registry (`Axonn.Examples.Overlap`); the app's `config :axonn_engine, Axonn.Examples` names its fakes and generators. The `lint.examples` and `lint.tautology` lints stay in `apps/axonn/dev/test_kit/mix_tasks` |
+| `packages/axonn_test_kit_web/` | The web test kits, test env only (`testing/FR-036`): journeys (`AxonnWeb.Journey`), the derived surface suites (`AxonnWeb.Surface.Test`) and `Axonn.Examples.Routes`. The app names its endpoint, case modules, gate pane and renderer registry in `config :axonn_test_kit_web` (`config/test.exs`). Names no `apps/` module |
 | `openspec/specs/<capability>/` | How the system behaves today |
 | `openspec/changes/` | Work in flight; `archive/` is frozen history |
 | `ops/scripts/` | `run_timeline.exs`, `domain_inventory.exs`, `domain_graph.exs`, `context_exports.exs`, the frozen-corpus checks |
