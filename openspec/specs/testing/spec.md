@@ -569,3 +569,70 @@ naming the stacks and the option that picks one.
 - **GIVEN** a test that registered two stacks and names none
 - **WHEN** it asks the generator for an environment
 - **THEN** it fails naming both stacks and the `target_stack:` option
+
+### Requirement: `testing/FR-029` — a process started for a test runs as that test and ends with it
+
+Every process started on a test's behalf SHALL read that test's sandbox
+connection, configuration overrides, port bindings and share claims, with
+no lookup written in the test or in the process's module. On a test's
+behalf means:
+- a `Task` or a `GenServer` started by the test or by a process already
+  running as the test;
+- an Oban job the test or such a process enqueued, when it is performed;
+- a LiveView mounted from a conn the test built.
+
+When the test ends, each such process still alive SHALL be drained or
+stopped before the test's connection is checked in, and each one stopped
+SHALL be logged once, naming its module and the test. No process SHALL
+raise an ownership error for a test that has ended. A build for `:prod`
+SHALL contain no owner lookup.
+
+#### Scenario: a task and a server read the test's world {#testing/FR-029/S1}
+- **GIVEN** two async tests that bind different fakes to one port and set one config key to different values
+- **WHEN** each starts a `Task`, and that task starts a `GenServer` that reads the key, the binding and a row the test wrote
+- **THEN** each server reads its own test's value, fake and row
+
+#### Scenario: a job reads the test that enqueued it {#testing/FR-029/S2}
+- **GIVEN** an async test that sets a config key and enqueues a job reading it and a row the test wrote
+- **WHEN** the job is performed
+- **THEN** it reads the test's value and row
+
+#### Scenario: a mounted LiveView reads the test's world {#testing/FR-029/S3}
+- **GIVEN** an async test that binds a fake port and builds a conn
+- **WHEN** a LiveView mounted from that conn reads a row the test wrote and calls the port
+- **THEN** it reads the row and reaches the test's fake
+
+#### Scenario: a process left running is stopped and named {#testing/FR-029/S4}
+- **GIVEN** a test that starts a process which keeps querying after the test's last assertion
+- **WHEN** the test ends and the next test starts
+- **THEN** the process is stopped before the connection is checked in, one log line names its module and the ended test, and no ownership error is raised
+
+#### Scenario: no owner lookup in production {#testing/FR-029/S5}
+- **WHEN** the platform is compiled for `:prod`
+- **THEN** no module contains the owner lookup, and no job's meta carries an owner
+
+#### Scenario: no hand-written lookup is left {#testing/FR-029/S6}
+- **WHEN** the `lib` trees of the apps and packages are searched for a read of `$callers` or `$ancestors`
+- **THEN** only the owner lookup reads them
+
+### Requirement: `testing/FR-030` — a product's data case is a declaration of its repo and kept tables
+
+The sandbox checkout, the two-connection mode and its truncate sweep, the
+idle-database count and the shares claim SHALL be one framework data case.
+A product's data case SHALL declare only its repo, the tables the sweep
+keeps, and any helpers of its own. The framework's own suites SHALL use the
+same core. The core SHALL compile and run inside its package alone and
+SHALL name no product module.
+
+#### Scenario: the product's case is a declaration {#testing/FR-030/S1}
+- **WHEN** the builder's data case is read
+- **THEN** it uses the framework core, names its repo and its kept tables, and holds no sandbox, sweep or drain logic of its own
+
+#### Scenario: one core under the product and the framework {#testing/FR-030/S2}
+- **WHEN** the data cases of the builder, the platform package and the engine package are resolved
+- **THEN** each uses the same core module, and the core's closure holds no file under `apps/`
+
+#### Scenario: kept tables survive the sweep {#testing/FR-030/S3}
+- **GIVEN** a two-connection module whose product keeps `design_skills`
+- **WHEN** a test writes a row to `design_skills` and to another table, and the sweep runs
+- **THEN** the `design_skills` row is still there and the other row is gone
