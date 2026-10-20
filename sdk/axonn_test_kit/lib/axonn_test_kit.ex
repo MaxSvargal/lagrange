@@ -148,7 +148,10 @@ defmodule AxonnTestKit do
     formatters = [ExUnit.CLIFormatter | List.wrap(watchdog)]
 
     ExUnit.start(
-      Keyword.merge([exclude: excluded, formatters: formatters], Keyword.get(opts, :exunit, []))
+      Keyword.merge(
+        [exclude: excluded, formatters: formatters, assert_receive_timeout: 1_000],
+        Keyword.get(opts, :exunit, [])
+      )
     )
 
     Mix.shell(AxonnTestKit.Shell)

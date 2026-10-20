@@ -1074,9 +1074,13 @@ defmodule Ops.Gates do
       end
 
     reports =
-      for dir <- changed,
-          %{test: test, seed: seed} <- Ops.PackageTests.repeat(Path.join(@root, dir), runs),
-          do: "  #{dir}: #{test} fails with --seed #{seed}"
+      Enum.flat_map(changed, fn dir ->
+        results = Ops.PackageTests.seeded_runs(Path.join(@root, dir), runs)
+
+        List.duplicate("  #{dir}: a seed ran no tests", runs - length(results)) ++
+          for %{test: test, seed: seed} <- Ops.PackageTests.differing(results),
+              do: "  #{dir}: #{test} fails with --seed #{seed}"
+      end)
 
     if reports == [],
       do: Mix.shell().info("package_repeat: #{length(changed)} changed packages steady"),
@@ -1220,7 +1224,7 @@ defmodule Ops.Gates do
           ),
         else:
           Mix.raise(
-            "tests whose outcome follows the seed, and batches no seed ran:\n" <>
+            "tests that fail under every seed or follow the seed, and batches no seed ran:\n" <>
               Enum.join(reports, "\n")
           )
     else
@@ -1249,11 +1253,14 @@ defmodule Ops.Gates do
   end
 
   defp assets_decided("apps/axonn_web", dir, files) do
-    System.cmd("mix", ["axonn_web.test.assets" | files],
-      cd: dir,
-      env: [{"MIX_ENV", "test"}],
-      stderr_to_stdout: true
-    )
+    case System.cmd("mix", ["axonn_web.test.assets" | files],
+           cd: dir,
+           env: [{"MIX_ENV", "test"}],
+           stderr_to_stdout: true
+         ) do
+      {_out, 0} -> :ok
+      {out, status} -> Mix.raise("`mix axonn_web.test.assets` exited #{status}:\n#{out}")
+    end
 
     [{"AXONN_WEB_ASSETS_DECIDED", "1"}]
   end
@@ -1286,9 +1293,25 @@ defmodule Ops.Gates do
         do: ["  #{app} batch #{label}: #{runs - length(results)} of #{runs} seeds ran no tests"],
         else: []
 
-    unstarted ++
-      for %{test: test, seed: seed} = differing <- Ops.PackageTests.differing(results),
-          do: "  #{app}: #{test} fails with --seed #{seed}#{starved(differing[:pool])}"
+    always =
+      for {seed, failures} <- Enum.take(results, 1),
+          %{test: test} <- failures,
+          Enum.all?(results, fn {_seed, other} -> Enum.any?(other, &(&1.test == test)) end),
+          do: "  #{app}: #{test} fails under every seed, --seed #{seed} among them"
+
+    reports =
+      unstarted ++
+        always ++
+        for %{test: test, seed: seed} = differing <- Ops.PackageTests.differing(results),
+            do: "  #{app}: #{test} fails with --seed #{seed}#{starved(differing[:pool])}"
+
+    if reports != [] do
+      Mix.shell().info(
+        "product_repeat: #{app} batch #{label} ran, from #{app}:\n  " <> Enum.join(files, "\n  ")
+      )
+    end
+
+    reports
   end
 
   defp starved(nil), do: ""

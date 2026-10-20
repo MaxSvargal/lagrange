@@ -19,7 +19,7 @@ defmodule Ops.TestClosure do
   @global ~r{^(?:mix\.lock|config/.+|(?:apps|packages)/[^/]+/priv/repo/(?:migrations/.+|splits\.exs)|apps/[^/]+/test/test_helper\.exs)$}
 
   @machine_global ~r/@(?:module|describe)?tag\s*\(?\s*(?::machine_global\b|machine_global:\s*true)/
-  @shares_the_machine ~r/@(?:module|describe)?tag\s*\(?\s*(?::tmp_dir\b|tmp_dir:|:integration_docker\b)|System\.cmd\(\s*"mix",\s*\["test"/
+  @shares_the_machine ~r/@(?:module|describe)?tag\s*\(?\s*(?::tmp_dir\b|tmp_dir:|:integration_docker\b|:(?:a11y|playwright)\b|(?:a11y|playwright):\s*true\b)|System\.cmd\(\s*"mix",\s*\["test"|^\s*use\s+AxonnWeb\.(?:BrowserCase|ResponsivenessConformance)\b|^\s*use\s+AxonnWeb\.Journey\s*,[^\n]*\bbrowser:\s*true\b/m
   @tree ~r/@moduletag\s*\(?\s*closure:\s*:tree\b/
   @scan 2
 

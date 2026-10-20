@@ -239,9 +239,10 @@ defmodule Ops.PackageTests do
   seed that failed it. A run that ran no test is not compared.
 
   `:files` limits the runs to those files. `:side_by_side` compiles once and
-  starts every seed at once, each its own partition, so its own database and
-  ports, and its own `TMPDIR`, with every scheduler as `--max-cases`. `:env` is added to each run's
-  environment, and `:progress` receives a line as each seed finishes.
+  starts every seed at once, each its own partition, so its own database, and
+  its own `TMPDIR` and free endpoint ports, with an even share of the
+  schedulers as `--max-cases`. `:env` is added to each run's environment, and
+  `:progress` receives a line as each seed finishes.
   """
   @spec repeat(Path.t(), pos_integer(), keyword()) :: [%{test: String.t(), seed: integer()}]
   def repeat(dir, runs, opts \\ []), do: dir |> seeded_runs(runs, opts) |> differing()
@@ -260,20 +261,25 @@ defmodule Ops.PackageTests do
     started = System.monotonic_time(:second)
 
     if opts[:side_by_side] do
-      System.cmd("mix", ["compile"], cd: dir, env: env, stderr_to_stdout: true)
+      case System.cmd("mix", ["compile"], cd: dir, env: env, stderr_to_stdout: true) do
+        {_out, 0} -> :ok
+        {out, status} -> Mix.raise("`mix compile` in #{dir} exited #{status}:\n#{out}")
+      end
+
+      cases = to_string(max(div(System.schedulers_online(), runs), 1))
 
       seeds
       |> Enum.with_index(1)
       |> Task.async_stream(
         fn {seed, index} ->
-          args = ["--no-compile", "--max-cases", to_string(System.schedulers_online()) | files]
+          args = ["--no-compile", "--max-cases", cases | files]
           tmp = Path.join(System.tmp_dir!(), "axonn-seed-#{System.pid()}-#{seed}")
           File.mkdir_p!(tmp)
 
           result =
             run_once(dir, seed, args, [
               {"MIX_TEST_PARTITION", "#{index}"},
-              {"TMPDIR", tmp} | env
+              {"TMPDIR", tmp} | free_ports() ++ env
             ])
 
           File.rm_rf(tmp)
@@ -294,6 +300,20 @@ defmodule Ops.PackageTests do
           {:ok, failed, _pool} <- [result],
           do: {seed, failed}
     end
+  end
+
+  defp free_ports do
+    sockets =
+      for name <- ~w(AXONN_WEB_TEST_PORT AXONN_FRAME_TEST_PORT AXONN_GALLERY_TEST_PORT) do
+        {:ok, socket} = :gen_tcp.listen(0, [])
+        {:ok, port} = :inet.port(socket)
+        {name, to_string(port), socket}
+      end
+
+    Enum.map(sockets, fn {name, port, socket} ->
+      :gen_tcp.close(socket)
+      {name, port}
+    end)
   end
 
   defp seed_done(seed, result, started) do

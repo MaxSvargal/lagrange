@@ -113,8 +113,8 @@ defmodule AxonnTestKit.Owner do
 
   @doc """
   Calls `drain/1` with `owner` on each drain module registered under it,
-  stops each other process still registered and alive with one log line,
-  and forgets the owner.
+  stops each other process still registered, or carrying `owner` among its
+  `$callers`, and alive with one log line, and forgets the owner.
   """
   @spec close(pid()) :: :ok
   def close(owner) do
@@ -130,6 +130,8 @@ defmodule AxonnTestKit.Owner do
 
       registered
       |> Enum.map(fn {pid, _drain} -> pid end)
+      |> Enum.concat(started_by(owner))
+      |> Enum.uniq()
       |> settle()
       |> Enum.each(&stop(&1, name))
 
@@ -156,6 +158,14 @@ defmodule AxonnTestKit.Owner do
   def handle_event(_event, _measurements, _metadata, _config), do: :ok
 
   defp owner?(pid), do: :ets.member(@table, {:owner, pid})
+
+  defp started_by(owner) do
+    for pid <- Process.list(),
+        pid != self(),
+        {:dictionary, dictionary} <- [Process.info(pid, :dictionary)],
+        owner in Keyword.get(dictionary, :"$callers", []),
+        do: pid
+  end
 
   defp cached do
     case Process.get(@key) do
