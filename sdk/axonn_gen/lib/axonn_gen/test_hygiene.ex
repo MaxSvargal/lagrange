@@ -81,7 +81,8 @@ defmodule AxonnGen.TestHygiene do
          ]},
       trees: {:clock, @clock_trees},
       instead: "AxonnTestKit.Clock.freeze/1",
-      hint: "in the test, and read Axonn.Engine.Clock.now/0 (Axonn.Engine.now/0 outside the engine)",
+      hint:
+        "in the test, and read Axonn.Engine.Clock.now/0 (Axonn.Engine.now/0 outside the engine)",
       anchor: "a-clock-you-move",
       since: "settle-engine-runs-on-a-fake-clock"
     },
@@ -146,7 +147,13 @@ defmodule AxonnGen.TestHygiene do
     rows
     |> Enum.flat_map(fn row ->
       for line <- row.match |> normal() |> lines(source, ast) |> Enum.uniq(),
-          do: %{line: line, rule: row.name, instead: row.instead, hint: row.hint, anchor: row.anchor}
+          do: %{
+            line: line,
+            rule: row.name,
+            instead: row.instead,
+            hint: row.hint,
+            anchor: row.anchor
+          }
     end)
     |> Enum.sort_by(&{&1.line, &1.rule})
   end
