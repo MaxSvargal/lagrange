@@ -200,9 +200,7 @@ defmodule Ops.Gates do
         scope: "design.lint",
         run: task("design.lint"),
         needs: [@compile_step],
-        fix:
-          {:edit,
-           "each file:line above; a ceiling overflow is reported and needs no edit"}
+        fix: {:edit, "each file:line above; a ceiling overflow is reported and needs no edit"}
       ),
       step("lint.comments", "comments state what is true now, never history",
         scope: "lint.comments",
@@ -246,23 +244,20 @@ defmodule Ops.Gates do
         "a framework package's tests stay standalone, keyed and unhurried; its test.ceiling overflow is reported (`testing/FR-006` to `FR-010`)",
         scope: "package_tests",
         run: fn argv -> package_tests(argv) end,
-        fix:
-          {:edit, "each file:line above; a reported ceiling overflow needs no edit"}
+        fix: {:edit, "each file:line above; a reported ceiling overflow needs no edit"}
       ),
       step(
         "product_tests",
         "framework form, keyed, no sleep, sync reason; a test.ceiling overflow is reported (`testing/FR-011`..`FR-015`)",
         scope: "product_tests",
         run: fn argv -> product_tests(argv) end,
-        fix:
-          {:edit, "each file:line above; a reported ceiling overflow needs no edit"}
+        fix: {:edit, "each file:line above; a reported ceiling overflow needs no edit"}
       ),
       step(
         "quarantine",
         "quarantine tags are owned and dated; the cap is reported (`testing/FR-050`)",
         run: fn _argv -> quarantine() end,
-        fix:
-          {:edit, "fix the test above, drop its tag"}
+        fix: {:edit, "fix the test above, drop its tag"}
       ),
       step(
         "gate_answers",
@@ -371,7 +366,9 @@ defmodule Ops.Gates do
           {:edit,
            "each name or file:line above: name a declared target, or call the port through `Binding.call/3`"}
       ),
-      step("lint.max_runs", "a bare `max_runs:` literal past its ceiling is reported (`verification/FR-019`)",
+      step(
+        "lint.max_runs",
+        "a bare `max_runs:` literal past its ceiling is reported (`verification/FR-019`)",
         scope: "lint.max_runs",
         run: task("lint.max_runs"),
         needs: [@compile_step],
