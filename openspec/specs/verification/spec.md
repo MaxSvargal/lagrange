@@ -956,3 +956,49 @@ tools). For each port it SHALL record:
 #### Scenario: an unregistered port is named {#verification/FR-037/S2}
 - **WHEN** `missing/1` is asked about `harness` and an unknown port
 - **THEN** it names only the unknown port
+
+### Requirement: `verification/FR-059` — a base example is built when none is written
+
+For an action of a verified resource with no companion example, the test kit
+SHALL build a base `:ok` example:
+- inputs generated from the action's arguments and accepted attributes;
+- an actor that satisfies the action's policies;
+- the resource's tenant.
+
+The derived examples of `verification/FR-013` and `FR-014` SHALL start from
+that base. A written companion example SHALL take precedence. An action whose
+base cannot be built SHALL be reported by resource and action, with the
+reason, in the run's summary.
+
+#### Scenario: a resource with no companion gets derived examples {#verification/FR-059/S1}
+- **GIVEN** a multitenant resource with one create action, one policy and no companion
+- **WHEN** its domain's derived suite runs
+- **THEN** a base example and an other-tenant example run for the action, and both pass
+
+#### Scenario: a written companion wins {#verification/FR-059/S2}
+- **GIVEN** an action with a companion `:ok` example
+- **WHEN** the derived suite runs
+- **THEN** the derived examples start from the companion's inputs, not generated ones
+
+#### Scenario: an unbuildable base is named {#verification/FR-059/S3}
+- **GIVEN** an action whose argument has a type with no generator
+- **WHEN** the derived suite runs
+- **THEN** the summary names the resource, the action and the argument, and the run does not fail on it
+
+### Requirement: `verification/FR-060` — a router's live routes are derived
+
+For every live route of a router, the test kit SHALL run three examples:
+- signed out: the route redirects to sign-in, unless its `live_session` is
+  public;
+- signed in with a role the `live_session` admits: the route mounts;
+- signed in, with a path parameter naming another tenant's record: the
+  route answers not found.
+
+#### Scenario: a signed-out visit is redirected {#verification/FR-060/S1}
+- **WHEN** the derived routes suite visits a non-public live route signed out
+- **THEN** it is redirected to sign-in
+
+#### Scenario: another tenant's record is not found {#verification/FR-060/S2}
+- **GIVEN** a route with an `:id` parameter
+- **WHEN** a signed-in member visits it with another tenant's record id
+- **THEN** the route answers not found, and no data of that record is rendered
