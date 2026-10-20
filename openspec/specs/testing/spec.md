@@ -1018,3 +1018,82 @@ configuration.
 - **GIVEN** a test file outside the enumerated sites with a new `System.put_env/2` call
 - **WHEN** `precommit` runs
 - **THEN** it fails naming the file, the line and `with_env/1`
+
+### Requirement: `testing/FR-016` — every spec scenario is linked to a live test
+
+A scenario SHALL be linked when a test in an app or package test tree carries
+a subject key equal to the scenario's id, or starting with the id followed by
+`/`. Tests in archived changes do not link anything.
+
+A scenario in a living spec with no linked test SHALL be reported, unless the
+unlinked-scenario baseline holds its id. That baseline SHALL only shrink:
+- a baselined scenario that becomes linked is reported until its row is
+  removed;
+- a row for a scenario no living spec holds is reported until it is removed.
+
+A test key whose leading segments name a scenario or requirement id that no
+living spec and no active change holds SHALL be reported.
+
+#### Scenario: an unlinked new scenario is reported {#testing/FR-016/S1}
+- **WHEN** a living spec holds a scenario no test key names and the baseline does not list it
+- **THEN** the link check fails, naming the scenario id and its spec file
+
+#### Scenario: a behaviour suffix links the scenario {#testing/FR-016/S2}
+- **WHEN** a live test is keyed `<scenario id>/<behaviour>`
+- **THEN** the scenario counts as linked and is not reported
+
+#### Scenario: a linked scenario leaves the baseline {#testing/FR-016/S3}
+- **WHEN** the baseline lists a scenario that a live test now names
+- **THEN** the link check fails, asking for the row to be removed
+
+#### Scenario: a key naming a removed scenario is reported {#testing/FR-016/S4}
+- **WHEN** a test is keyed with a scenario id that no living spec and no active change holds
+- **THEN** the link check fails, naming the test's file, line and key
+
+#### Scenario: an archived contract test links nothing {#testing/FR-016/S5}
+- **WHEN** the only test naming a scenario sits in an archived change's contract directory
+- **THEN** the scenario is reported as unlinked
+
+### Requirement: `testing/FR-017` — a subject key names something real
+
+The subject of a test key is its leading part: a scenario or requirement
+id, or a module name optionally followed by `.fun` and `/arity`. A `#` and
+everything after it, or a `/` followed by anything other than an arity,
+begins the behaviour. The subject SHALL be one of:
+- a scenario or requirement id held by a living spec or an active change;
+- a module defined in an app's or package's `lib` or `test/support` source;
+- `Module.fun`, naming a public function that module defines at any arity;
+- `Module.fun/arity`, naming a public function that module defines at that
+  arity.
+
+Any other subject SHALL be reported. Reported subjects are fixed in the test
+tree, not baselined.
+
+#### Scenario: a subject naming no module is reported {#testing/FR-017/S1}
+- **WHEN** a test is keyed `Axonn.Studio.NoSuchThing/renders-the-pane`
+- **THEN** the subject check fails, naming the test's file, line and subject
+
+#### Scenario: a function subject must exist at its arity {#testing/FR-017/S2}
+- **WHEN** a test is keyed `Axonn.Studio.Pane.render/3/draws-the-title` and the module defines only `render/2`
+- **THEN** the subject check fails, naming the missing function and arity
+
+#### Scenario: a module, function and scenario subject all pass {#testing/FR-017/S3}
+- **WHEN** tests are keyed by a defined module, by `Module#case`, by one of its public functions with and without its arity, and by a living scenario id
+- **THEN** the subject check reports none of them
+
+### Requirement: `testing/FR-018` — a scenario becomes a failing test skeleton
+
+For a scenario id held by a living spec or an active change, the project
+SHALL print a test whose subject key is that id and whose name is the
+scenario's title. When an action is named, it SHALL print an
+examples-companion example instead of a plain test. The skeleton SHALL fail
+until its body is written. It SHALL NOT derive the expected outcome from the
+code under test.
+
+#### Scenario: the skeleton is keyed and fails {#testing/FR-018/S1}
+- **WHEN** the skeleton is printed for `routing/FR-001/S1` and run unchanged
+- **THEN** its key is `routing/FR-001/S1`, its name is the scenario's title, and the test fails saying its body is not written
+
+#### Scenario: an unknown scenario prints nothing {#testing/FR-018/S2}
+- **WHEN** a skeleton is asked for an id no spec holds
+- **THEN** the task exits non-zero naming the id and prints no test
