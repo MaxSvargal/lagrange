@@ -12,6 +12,7 @@ defmodule Axonn.Engine.Roles.Model.OperatorCredentialTest do
   fact a non-prod build can establish about itself.
   """
   use ExUnit.Case, async: true
+  import Axonn.TestKit.Env, only: [with_env: 1]
   # guards: fbf70c448, a production run launches the agent CLI with no credential
 
   alias Axonn.ModelAccess.Cli.Invoke
@@ -28,8 +29,7 @@ defmodule Axonn.Engine.Roles.Model.OperatorCredentialTest do
     @tag subject: "Axonn.ModelAccess.Cli.Invoke/reads-set-name-into-env"
     test "reads a set name into an :env pair" do
       name = unique_name()
-      System.put_env(name, "a-credential")
-      on_exit(fn -> System.delete_env(name) end)
+      with_env(%{name => "a-credential"})
 
       assert Invoke.credentials_from_env([name]) == [{name, "a-credential"}]
     end
@@ -46,8 +46,7 @@ defmodule Axonn.Engine.Roles.Model.OperatorCredentialTest do
       # instead of `:unauthenticated` from the gate -- the same defect, one layer
       # further from the fix.
       name = unique_name()
-      System.put_env(name, "")
-      on_exit(fn -> System.delete_env(name) end)
+      with_env(%{name => ""})
 
       assert Invoke.credentials_from_env([name]) == []
     end

@@ -58,10 +58,9 @@ defmodule AxonnAi.ChatTest do
   end
 
   test "an unreadable limit setting is the default" do
-    System.put_env("AXONN_AI_TEST_LIMIT", "many")
-    on_exit(fn -> System.delete_env("AXONN_AI_TEST_LIMIT") end)
-    assert Limiter.setting("AXONN_AI_TEST_LIMIT", 20) == 20
-    System.put_env("AXONN_AI_TEST_LIMIT", "3")
-    assert Limiter.setting("AXONN_AI_TEST_LIMIT", 20) == 3
+    env = fn value -> fn "AXONN_AI_TEST_LIMIT" -> value end end
+    assert Limiter.setting("AXONN_AI_TEST_LIMIT", 20, env.("many")) == 20
+    assert Limiter.setting("AXONN_AI_TEST_LIMIT", 20, env.(nil)) == 20
+    assert Limiter.setting("AXONN_AI_TEST_LIMIT", 20, env.("3")) == 3
   end
 end

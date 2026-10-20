@@ -2,13 +2,6 @@ defmodule Axonn.Storage.RepositoryTest do
   @moduledoc """
   git availability as a deployment fact, and a refusal an operator can run.
 
-  ## ⚠️ `async: false`: `PATH` is per-VM, not per-process
-
-  Emptying it under `async: true` empties it for every test beside it.
-
-  The emptying is restored in the same test, and again in `on_exit` in case the
-  assertion between them raises.
-
   ## Fault injection
 
   - mutant: `remedy/0` resolves package managers via `System.find_executable/1` and lets macOS fall through -> red on *the remedy is a command to run*.
@@ -19,8 +12,8 @@ defmodule Axonn.Storage.RepositoryTest do
   word: the generic pointer reads *"install git from ..."*, and
   `/usr/bin/install` exists on most hosts.
   """
-  # Sync: the OS env vars are one per node.
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
+  import Axonn.TestKit.Env, only: [with_env: 1]
   # guards: sandbox requirement: a workspace is a history from the moment it exists
 
   alias Axonn.Storage.Filesystem
@@ -170,14 +163,8 @@ defmodule Axonn.Storage.RepositoryTest do
     	driver = false
     """)
 
-    original = System.get_env("GIT_CONFIG_GLOBAL")
-    System.put_env("GIT_CONFIG_GLOBAL", config)
-
-    on_exit(fn ->
-      if original, do: System.put_env("GIT_CONFIG_GLOBAL", original)
-      if !original, do: System.delete_env("GIT_CONFIG_GLOBAL")
-      File.rm_rf!(base)
-    end)
+    with_env(%{"GIT_CONFIG_GLOBAL" => config})
+    on_exit(fn -> File.rm_rf!(base) end)
 
     %{root: root, marker: marker}
   end
@@ -200,18 +187,7 @@ defmodule Axonn.Storage.RepositoryTest do
   end
 
   defp without_path(fun) do
-    original = System.get_env("PATH")
-    on_exit(fn -> restore_path(original) end)
-
-    System.put_env("PATH", "")
-
-    try do
-      fun.()
-    after
-      restore_path(original)
-    end
+    with_env(%{"PATH" => ""})
+    fun.()
   end
-
-  defp restore_path(nil), do: System.delete_env("PATH")
-  defp restore_path(original), do: System.put_env("PATH", original)
 end
