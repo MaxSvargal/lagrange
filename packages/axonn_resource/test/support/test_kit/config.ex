@@ -18,6 +18,21 @@ defmodule Axonn.TestKit.Config do
     share()
   end
 
+  @doc """
+  `ExUnit.Callbacks.on_exit/1` with the calling test's configuration: the
+  callback runs in ExUnit's exit handler, which sees no value `with_config/2`
+  set in the test process.
+  """
+  @spec on_exit((-> term())) :: :ok
+  def on_exit(fun) when is_function(fun, 0) do
+    entries = for {{Axonn.Config, _app} = key, values} <- Process.get(), do: {key, values}
+
+    ExUnit.Callbacks.on_exit(fn ->
+      Enum.each(entries, fn {key, values} -> Process.put(key, values) end)
+      fun.()
+    end)
+  end
+
   defp share do
     with {module, _test} <- Process.get(:"$process_label"),
          true <- function_exported?(module, :__ex_unit__, 1),
