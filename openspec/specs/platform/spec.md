@@ -911,3 +911,28 @@ umbrella's declaration SHALL be `:blocking` once the port is complete.
 #### Scenario: the umbrella is a product on the framework {#platform/FR-025/S5}
 - **WHEN** the umbrella's declaration is read and checked
 - **THEN** its mode is `:blocking` and it has no violation
+
+### Requirement: `platform/FR-049` — the web framework base names no product module
+
+The web framework base, the module every web file builds on together
+with the shell, the sign-in pages and the shared plugs and hooks, SHALL
+name no product module. It SHALL learn the product's endpoint and router
+from configuration.
+
+The web composition SHALL be product: the OTP application that lists the
+web children, the endpoint that orders the plugs and mounts the router,
+and the plugs that decide a product's front door or cold start. Each
+SHALL name the framework base and the base SHALL NOT name it.
+
+The split SHALL change no route, plug, plug order, session option or
+sign-in behaviour.
+
+#### Scenario: no framework web file names a product module {#platform/FR-049/S1}
+- **WHEN** the layer check runs over the umbrella
+- **THEN** it reports no violation from a file under `apps/axonn_web/lib`
+
+#### Scenario: the composition is product and the base is framework {#platform/FR-049/S2}
+- **WHEN** the layer of each web composition file is read from the declaration
+- **THEN** the application, the endpoint, the router and the front door and cold start plugs are product
+- **AND** the base module, the identity announcement, the sandbox hook and the scope plug are framework
+- **AND** the base module's verified routes use the endpoint and router configured for it
