@@ -1143,3 +1143,59 @@ that two async tests using it observe only their own state.
 #### Scenario: the world is not loaded per file {#testing/FR-051/S2}
 - **WHEN** the web app's test tree is searched
 - **THEN** no file loads the Studio world with `Code.require_file`, and the module is found in the compiled test support
+
+### Requirement: `testing/FR-019` — the test server is tuned for tests and kept in memory
+
+A test run that starts its own server SHALL get a Postgres with `fsync`,
+`synchronous_commit` and `full_page_writes` off and its data directory on a
+tmpfs. A run against a hand-set `AXONN_DB_HOST` SHALL use that server
+unchanged.
+
+#### Scenario: a test sees the tuned settings {#testing/FR-019/S1}
+- **WHEN** a database test runs under `mix test` with no `AXONN_DB_HOST` set
+- **THEN** `SHOW fsync`, `SHOW synchronous_commit` and `SHOW full_page_writes` each answer `off`
+
+#### Scenario: the server keeps nothing on disk {#testing/FR-019/S2}
+- **WHEN** the test server's container is described
+- **THEN** its data directory is a tmpfs mount and it has no volume
+
+### Requirement: `testing/FR-020` — one server per machine, one database per run
+
+Test runs on one machine SHALL share one server and SHALL each get their own
+database, cloned from a template database. The template is keyed by the
+digest of the migrations and the role definitions. A run SHALL build a
+template only when none exists for its digest. A run's database SHALL be
+dropped when the run ends, and a database whose run is gone SHALL be dropped
+by a later run. `AXONN_TEST_FRESH_SERVER=1` SHALL give a run a server of its
+own.
+
+#### Scenario: two runs at once share a server, not a database {#testing/FR-020/S1}
+- **WHEN** two `mix test` runs of one database test start at the same time
+- **THEN** both report the same server address and different `current_database()` names, and both pass
+
+#### Scenario: a run's database is gone when it ends {#testing/FR-020/S2}
+- **WHEN** a run that reported its database name has exited
+- **THEN** no database of that name exists on the shared server
+
+#### Scenario: a second run clones instead of migrating {#testing/FR-020/S3}
+- **WHEN** a run starts on a server that already holds the template for its digest
+- **THEN** it runs no migration, and the template keeps the object id it had before the run
+
+#### Scenario: changed migrations get their own template {#testing/FR-020/S4}
+- **WHEN** two worktrees' migrations or role definitions differ
+- **THEN** their template names differ, and neither run clones the other's
+
+### Requirement: `testing/FR-021` — a database case that runs no query is reported
+
+At the end of a run, each module using a database case whose tests ran no
+query on any repo SHALL be named. Each app's count of such modules SHALL have
+a ceiling, `idle_db` in `test.ceiling`, that only goes down. A full run over
+the ceiling SHALL fail.
+
+#### Scenario: an idle database case is named {#testing/FR-021/S1}
+- **WHEN** a run holds one database-case module that queries and one that does not
+- **THEN** the run's report names only the one that does not
+
+#### Scenario: an app over its idle ceiling is refused {#testing/FR-021/S2}
+- **WHEN** an app's recorded idle modules outnumber its `idle_db` ceiling
+- **THEN** the product-tests check fails, naming the modules, the count and the ceiling
