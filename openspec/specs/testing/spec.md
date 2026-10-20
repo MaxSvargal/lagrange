@@ -1097,3 +1097,49 @@ code under test.
 #### Scenario: an unknown scenario prints nothing {#testing/FR-018/S2}
 - **WHEN** a skeleton is asked for an id no spec holds
 - **THEN** the task exits non-zero naming the id and prints no test
+
+### Requirement: `testing/FR-050` — a flipping test is quarantined with an owner and a date, outside the blocking lanes, under a ceiling on count and age
+
+A test MAY be tagged as quarantined with an owner and a date. A
+quarantined test SHALL NOT run in any lane that can fail a push, and SHALL
+run in a report-only lane that prints its outcome. A `precommit` step SHALL
+fail when a quarantine tag lacks an owner or a date, when its date is more
+than 14 days old, when an app's quarantined count exceeds that app's
+ceiling, or when a push both changes a test and quarantines it. The
+ceiling SHALL only fall. The duration recorder SHALL record each test's
+time as well as each file's.
+
+#### Scenario: a quarantined flip does not block a push {#testing/FR-050/S1}
+- **GIVEN** a test tagged quarantined with an owner and today's date, that fails under one seed
+- **WHEN** `product_repeat` and `test.affected` run
+- **THEN** both pass, and the report-only lane prints the test, its owner, its date and its failure
+
+#### Scenario: an old or ownerless tag is refused {#testing/FR-050/S2}
+- **GIVEN** one quarantine tag dated 15 days ago and one with no owner
+- **WHEN** `precommit` runs
+- **THEN** it fails naming each test and what the tag lacks
+
+#### Scenario: the count is capped {#testing/FR-050/S3}
+- **GIVEN** an app's quarantine ceiling at its current count
+- **WHEN** one more test is quarantined in that app
+- **THEN** `precommit` fails naming the app, the row and both counts
+
+#### Scenario: each test has a duration {#testing/FR-050/S4}
+- **WHEN** a file with three tests runs under the recorder
+- **THEN** the duration store holds the file's time and each of the three tests' times
+
+### Requirement: `testing/FR-051` — the Studio test world is compiled once and keys what it registers by its test
+
+The Studio test world SHALL be a module compiled with the app's test
+support, not a file loaded per test file. Every process, binding and store
+it registers on behalf of a test SHALL be keyed by that test's owner, so
+that two async tests using it observe only their own state.
+
+#### Scenario: two async Studio tests do not see each other {#testing/FR-051/S1}
+- **GIVEN** two async tests that each arrange a Studio with a design stream and spy
+- **WHEN** each requests designs
+- **THEN** each test receives only its own design requests, and neither sees the other's binding
+
+#### Scenario: the world is not loaded per file {#testing/FR-051/S2}
+- **WHEN** the web app's test tree is searched
+- **THEN** no file loads the Studio world with `Code.require_file`, and the module is found in the compiled test support
