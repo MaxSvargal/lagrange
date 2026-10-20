@@ -27,13 +27,20 @@ defmodule AxonnTestKit.Shares do
     )
   end
 
-  @doc "Claims `tags[:shares]` on the default server for the calling process; `:ok` when there is none."
+  @doc """
+  Claims `tags[:shares]` on the default server for the calling process, once:
+  a module that uses both a claiming case template and this module holds one
+  claim. `:ok` when there is none.
+  """
   @spec claim_tags(map()) :: :ok
   def claim_tags(tags) do
-    case tags[:shares] do
-      nil -> :ok
-      [] -> :ok
-      claim -> claim(__MODULE__, claim)
+    case {tags[:shares], Process.get(__MODULE__)} do
+      {claim, _none} when claim in [nil, []] -> :ok
+      {_claim, :claimed} -> :ok
+      {claim, nil} ->
+        :ok = claim(__MODULE__, claim)
+        Process.put(__MODULE__, :claimed)
+        :ok
     end
   end
 
