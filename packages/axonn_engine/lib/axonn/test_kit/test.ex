@@ -585,7 +585,7 @@ if Mix.env() == :test do
     defp due(false, :real), do: false
 
     defp await_waiters(run_id) do
-      case Enum.uniq(registered(run_id) ++ started_here()) do
+      case Enum.uniq(registered(run_id) ++ started_by(self())) do
         [] ->
           false
 
@@ -602,12 +602,22 @@ if Mix.env() == :test do
           do: pid
         )
 
-    defp started_here do
-      me = self()
+    @doc """
+    Kills the stage processes `test_pid` started, directly or through its
+    tasks, and waits until they are down. `on_exit` callbacks run in another
+    process, so capture `test = self()` in the test and pass it here.
+    """
+    @spec stop_started_by(pid()) :: :ok
+    def stop_started_by(test_pid) do
+      pids = started_by(test_pid)
+      Enum.each(pids, &Process.exit(&1, :kill))
+      Enum.each(pids, &await_down/1)
+    end
 
+    defp started_by(test_pid) do
       for pid <- Axonn.Engine.StageRunner.processes(),
           {:dictionary, dictionary} <- [Process.info(pid, :dictionary)],
-          me in Keyword.get(dictionary, :"$callers", []),
+          test_pid in Keyword.get(dictionary, :"$callers", []),
           do: pid
     end
 
