@@ -761,3 +761,52 @@ rules.
 #### Scenario: a raised value needs no reason {#testing/FR-059/S5}
 - **WHEN** `mix openspec.check` lists its checks
 - **THEN** neither "ratchet raises explained" nor "ratchet raise counts" is among them, and no `Ratchet-Raise:` trailer is read anywhere
+
+### Requirement: `testing/FR-045` — a test fires a view's timed redraw by its public message, and no test helper reads a view's state or traces its messages
+
+A view that redraws on a timer SHALL schedule the redraw through one
+scheduler. In every build the scheduler SHALL deliver the message after the
+delay. A test MAY set the scheduler to manual for its own processes; then
+the message SHALL be held until the test fires it, and firing SHALL deliver
+the same message the timer would have delivered. A `:prod` build SHALL hold
+no manual mode. Web test support SHALL NOT read a view process's state or
+trace its messages, and a `precommit` step SHALL fail on a new call that
+does, naming the file and line.
+
+#### Scenario: a held redraw fires on request {#testing/FR-045/S1}
+- **GIVEN** a test that sets the scheduler to manual and mounts the studio
+- **WHEN** an event arrives that schedules the request-plan redraw
+- **THEN** the rendered view does not show the redraw until the test fires it, and shows it after
+
+#### Scenario: a person's view still redraws on time {#testing/FR-045/S2}
+- **GIVEN** a test that leaves the scheduler as it is
+- **WHEN** the same event arrives
+- **THEN** the redraw is rendered after the view's configured delay without any call from the test
+
+#### Scenario: one event costs one row, for any turn {#testing/FR-045/S3}
+- **GIVEN** generated sequences of transcript events of any length, delivered to a mounted view under the manual scheduler
+- **WHEN** each event is followed by one fired redraw
+- **THEN** the rendered row count grows by at most one per event
+
+#### Scenario: no helper reaches inside a view {#testing/FR-045/S4}
+- **GIVEN** a web test support file with a new `:sys.get_state` call on a view pid
+- **WHEN** `precommit` runs
+- **THEN** it fails naming the file and the line
+
+### Requirement: `testing/FR-046` — a screen test seeds the state it renders and does not walk the actions that lead to it
+
+A test whose subject is how a screen renders a record in a given state
+SHALL write that state directly through a seed builder, without running the
+actions that lead to it. Each transition SHALL be tested once, in its
+resource's tests. A seed builder SHALL produce only states the resource can
+reach through its actions.
+
+#### Scenario: a screen renders a seeded state {#testing/FR-046/S1}
+- **GIVEN** a capture seeded directly in the adapting state with one page and one snapshot
+- **WHEN** the capture screen is mounted
+- **THEN** it renders the adapting state's actions, and no capture action ran in the test
+
+#### Scenario: a seeded state is reachable {#testing/FR-046/S2}
+- **GIVEN** each state a capture seed builder can produce
+- **WHEN** the same state is reached through the capture's actions from a new capture
+- **THEN** the two records agree on state and on every attribute the screen reads
