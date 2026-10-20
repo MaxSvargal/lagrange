@@ -712,7 +712,7 @@ if Mix.env() == :test do
       source = Path.join(Mix.Project.build_path(), "lib")
       File.mkdir_p!(target)
 
-      for name <- Enum.uniq(names ++ [:axonn_app, :axonn_gen]),
+      for name <- Enum.uniq(names ++ [:axonn_app, :axonn_gen, :axonn_test_kit]),
           name = to_string(name),
           from = Path.join(source, name),
           to = Path.join(target, name),

@@ -73,7 +73,7 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
         "test/#{AxonnGen.app(igniter)}/content/#{Macro.underscore(entity)}_#{name}_test.exs",
         """
         defmodule #{inspect(resource)}#{AxonnGen.camelize(name)}Test do
-          use ExUnit.Case, async: true
+          use #{inspect(Module.concat(AxonnGen.prefix(igniter), DataCase))}, async: true
 
           test "a #{String.downcase(AxonnGen.humanize(Macro.underscore(entity)))} belongs to a #{name} its forms can set" do
             relationship = Ash.Resource.Info.relationship(#{inspect(resource)}, :#{name})

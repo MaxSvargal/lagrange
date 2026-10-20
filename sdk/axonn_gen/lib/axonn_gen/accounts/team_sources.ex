@@ -364,7 +364,7 @@ defmodule AxonnGen.Accounts.TeamSources do
                  organization_id: organization_id,
                  invited_by_id: user.id,
                  token_hash: hash(token),
-                 expires_at: DateTime.add(DateTime.utc_now(), @days, :day)
+                 expires_at: DateTime.add(AxonnApp.Clock.now(), @days, :day)
                })
                |> Ash.create(authorize?: false) do
           {:ok, token}
@@ -406,7 +406,7 @@ defmodule AxonnGen.Accounts.TeamSources do
       end
 
       defp claim(invitation, user) do
-        now = DateTime.utc_now()
+        now = AxonnApp.Clock.now()
 
         Invitation
         |> Ash.Query.filter(id == ^invitation.id and is_nil(accepted_at) and expires_at > ^now)
@@ -430,7 +430,7 @@ defmodule AxonnGen.Accounts.TeamSources do
       end
 
       defp open(invitation) do
-        if DateTime.compare(invitation.expires_at, DateTime.utc_now()) == :gt,
+        if DateTime.compare(invitation.expires_at, AxonnApp.Clock.now()) == :gt,
           do: {:ok, invitation},
           else: {:error, :expired}
       end
@@ -441,14 +441,14 @@ defmodule AxonnGen.Accounts.TeamSources do
           user_id: user_id,
           organization_id: organization_id,
           role: role,
-          used_at: DateTime.utc_now()
+          used_at: AxonnApp.Clock.now()
         })
         |> Ash.create(authorize?: false)
       end
 
       defp mark_used(membership) do
         membership
-        |> Ash.Changeset.for_update(:use, %{used_at: DateTime.utc_now()})
+        |> Ash.Changeset.for_update(:use, %{used_at: AxonnApp.Clock.now()})
         |> Ash.update(authorize?: false)
       end
 
@@ -802,7 +802,7 @@ defmodule AxonnGen.Accounts.TeamSources do
       defp state(%{accepted_at: %DateTime{}}), do: "accepted"
 
       defp state(invitation) do
-        if DateTime.compare(invitation.expires_at, DateTime.utc_now()) == :gt,
+        if DateTime.compare(invitation.expires_at, AxonnApp.Clock.now()) == :gt,
           do: "waiting",
           else: "expired"
       end

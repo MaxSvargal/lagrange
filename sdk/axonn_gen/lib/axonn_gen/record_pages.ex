@@ -769,18 +769,12 @@ defmodule AxonnGen.RecordPages do
 
     """
     defmodule #{web}.Records.#{Macro.camelize(table(entity))}NotesTest do
-      use ExUnit.Case, async: false
-
-      import Phoenix.ConnTest
-
-      @endpoint #{web}.Endpoint
+      use #{web}.ConnCase, async: true
       @visitor "notes-test-visitor"
 
       setup do
-        owner = Ecto.Adapters.SQL.Sandbox.start_owner!(#{inspect(names.repo)}, shared: true)
-        on_exit(fn -> Ecto.Adapters.SQL.Sandbox.stop_owner(owner) end)
         mark = Integer.to_string(System.unique_integer([:positive]))
-        record = #{web}.Samples.seed!(#{module}, %{visitor_id: @visitor, #{label(entity)}: "notes-" <> mark})
+        record = seed!(#{module}, %{visitor_id: @visitor, #{label(entity)}: "notes-" <> mark})
         %{record: record, mark: mark}
       end
 
@@ -793,7 +787,7 @@ defmodule AxonnGen.RecordPages do
         [newer, older] = String.split(notes, "newer-" <> mark)
         assert older =~ "older-" <> mark
         refute newer =~ "older-" <> mark
-        assert older =~ "you, " <> Integer.to_string(Date.utc_today().year)
+        assert older =~ "you, " <> Integer.to_string(AxonnApp.Clock.now().year)
       end
 
       test "another visitor sees none of a record's notes", %{record: record, mark: mark} do
@@ -850,18 +844,12 @@ defmodule AxonnGen.RecordPages do
 
     """
     defmodule #{web}.Records.#{Macro.camelize(table(entity))}FilesTest do
-      use ExUnit.Case, async: false
-
-      import Phoenix.ConnTest
-
-      @endpoint #{web}.Endpoint
+      use #{web}.ConnCase, async: true
       @visitor "files-test-visitor"
 
       setup do
-        owner = Ecto.Adapters.SQL.Sandbox.start_owner!(#{inspect(names.repo)}, shared: true)
-        on_exit(fn -> Ecto.Adapters.SQL.Sandbox.stop_owner(owner) end)
         mark = Integer.to_string(System.unique_integer([:positive]))
-        record = #{web}.Samples.seed!(#{module}, %{visitor_id: @visitor, #{label(entity)}: "files-" <> mark})
+        record = seed!(#{module}, %{visitor_id: @visitor, #{label(entity)}: "files-" <> mark})
         %{record: record, mark: mark}
       end
 
@@ -929,30 +917,16 @@ defmodule AxonnGen.RecordPages do
 
     """
     defmodule #{web}.Records.#{Macro.camelize(table(entity))}AssigneeTest do
-      use ExUnit.Case, async: false
+      use #{Macro.camelize(to_string(app))}.DataCase, async: true
 
       @record #{module}
 
       setup do
-        owner = Ecto.Adapters.SQL.Sandbox.start_owner!(#{inspect(names.repo)}, shared: true)
-        on_exit(fn -> Ecto.Adapters.SQL.Sandbox.stop_owner(owner) end)
-
         [me, colleague, outsider] = Enum.map(~w(me colleague outsider), &user!/1)
-        {:ok, %{organization_id: organization}} = #{accounts}.Teams.create(me, "Team")
-        {:ok, _elsewhere} = #{accounts}.Teams.create(outsider, "Elsewhere")
-
-        Ash.Seed.seed!(#{accounts}.Membership, %{
-          user_id: colleague.id,
-          organization_id: organization,
-          role: "member"
-        })
-
-        record =
-          Ash.Seed.seed!(
-            @record,
-            Map.merge(#{web}.Samples.required(@record), %{organization_id: organization}),
-            tenant: organization
-          )
+        organization = team!(me, "Team")
+        team!(outsider, "Elsewhere")
+        seed!(#{accounts}.Membership, %{user_id: colleague.id, organization_id: organization, role: "member"})
+        record = seed!(@record, %{organization_id: organization})
 
         %{
           me: who(me, organization),
@@ -984,7 +958,13 @@ defmodule AxonnGen.RecordPages do
 
       defp user!(name) do
         email = name <> "-" <> Integer.to_string(System.unique_integer([:positive])) <> "@example.com"
-        Ash.Seed.seed!(#{accounts}.User, Map.merge(#{web}.Samples.required(#{accounts}.User), %{email: email, hashed_password: "never-signs-in"}))
+        seed!(#{accounts}.User, %{email: email, hashed_password: "never-signs-in"})
+      end
+
+      defp team!(owner, name) do
+        organization = seed!(#{accounts}.Organization, %{name: name})
+        seed!(#{accounts}.Membership, %{user_id: owner.id, organization_id: organization.id, role: "owner"})
+        organization.id
       end
 
       defp who(user, organization), do: %{user: user, organization_id: organization, visitor_id: nil}
@@ -1003,17 +983,11 @@ defmodule AxonnGen.RecordPages do
 
     """
     defmodule #{web}.Records.#{Macro.camelize(table(entity))}BoardTest do
-      use ExUnit.Case, async: false
-
-      import Phoenix.ConnTest
-
-      @endpoint #{web}.Endpoint
+      use #{web}.ConnCase, async: true
       @visitor "board-test-visitor"
 
       setup do
-        owner = Ecto.Adapters.SQL.Sandbox.start_owner!(#{inspect(names.repo)}, shared: true)
-        on_exit(fn -> Ecto.Adapters.SQL.Sandbox.stop_owner(owner) end)
-        record = #{web}.Samples.seed!(#{module}, %{visitor_id: @visitor, #{label(entity)}: "board-" <> Integer.to_string(System.unique_integer([:positive])), #{field}: :#{first}})
+        record = seed!(#{module}, %{visitor_id: @visitor, #{label(entity)}: "board-" <> Integer.to_string(System.unique_integer([:positive])), #{field}: :#{first}})
         %{record: record}
       end
 
@@ -1084,7 +1058,7 @@ defmodule AxonnGen.RecordPages do
         """
 
             for n <- 1..2 do
-              row = seed!(#{Naming.module(app, child["name"])}, %{#{label(child)}: "#{table(child)}-\#{n}-" <> mark, #{key}: record.id})
+              row = row!(#{Naming.module(app, child["name"])}, %{#{label(child)}: "#{table(child)}-\#{n}-" <> mark, #{key}: record.id})
               html = html(@visitor, #{page})
               assert html =~ row.#{label(child)}#{link}
             end
@@ -1102,33 +1076,27 @@ defmodule AxonnGen.RecordPages do
 
     """
     defmodule #{inspect(names.web)}.Records.#{Macro.camelize(table(entity))}Test do
-      use ExUnit.Case, async: false
-
-      import Phoenix.ConnTest
-
-      @endpoint #{inspect(names.web)}.Endpoint
+      use #{inspect(names.web)}.ConnCase, async: true
       @visitor "record-test-visitor"
 
       setup do
-        owner = Ecto.Adapters.SQL.Sandbox.start_owner!(#{inspect(names.repo)}, shared: true)
-        on_exit(fn -> Ecto.Adapters.SQL.Sandbox.stop_owner(owner) end)
         %{mark: Integer.to_string(System.unique_integer([:positive]))}
       end
 
       test "a record's page shows its fields and the rows that belong to it", %{mark: mark} do
-        record = seed!(#{module}, %{#{label(entity)}: "record-" <> mark})
+        record = row!(#{module}, %{#{label(entity)}: "record-" <> mark})
         assert html(@visitor, #{page}) =~ "record-" <> mark
     #{seeded}  end
 
       test "another visitor's record is not found, and nothing of it is shown", %{mark: mark} do
-        record = seed!(#{module}, %{#{label(entity)}: "record-" <> mark})
+        record = row!(#{module}, %{#{label(entity)}: "record-" <> mark})
 
     #{others}    assert {404, _body} = status(@visitor, "#{path(entity)}/" <> Ecto.UUID.generate())
       end
 
-      defp seed!(resource, attrs) do
+      defp row!(resource, attrs) do
         owner = if Ash.Resource.Info.attribute(resource, :visitor_id), do: %{visitor_id: @visitor}, else: %{}
-        #{inspect(names.web)}.Samples.seed!(resource, Map.merge(owner, attrs))
+        seed!(resource, Map.merge(owner, attrs))
       end
 
       defp html(visitor, path), do: visitor |> request(path) |> html_response(200)

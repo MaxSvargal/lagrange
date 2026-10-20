@@ -156,22 +156,11 @@ defmodule AxonnGen.Accounts.OwnerSources do
   def test do
     ~S'''
     defmodule MyAppWeb.OwnerAccountsTest do
-      use ExUnit.Case, async: false
+      use MyAppWeb.ConnCase, async: true
 
-      import Phoenix.ConnTest
       import PhoenixTest
-      import Plug.Conn, only: [put_req_header: 3]
 
       require Ash.Query
-
-      @endpoint MyAppWeb.Endpoint
-
-      setup do
-        owner = Ecto.Adapters.SQL.Sandbox.start_owner!(MyApp.Repo, shared: true)
-        on_exit(fn -> Ecto.Adapters.SQL.Sandbox.stop_owner(owner) end)
-        MyApp.Accounts.Limiter.clear()
-        :ok
-      end
 
       test "a visitor is asked for the password before the accounts" do
         assert build_conn() |> get("/owner/accounts") |> response(401)

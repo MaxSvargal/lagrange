@@ -48,21 +48,15 @@ defmodule AxonnGen.ViewTest do
 
     ~S'''
     defmodule __WEB__.Views.__CAMEL__Test do
-      use ExUnit.Case, async: false
+      use __WEB__.ConnCase, async: true
 
-      import Phoenix.ConnTest
-
-      @endpoint __WEB__.Endpoint
       @resource __RESOURCE__
       @visitor "view-test-visitor"
 
       setup do
-        owner = Ecto.Adapters.SQL.Sandbox.start_owner!(__REPO__, shared: true)
-        on_exit(fn -> Ecto.Adapters.SQL.Sandbox.stop_owner(owner) end)
-
         mark = Integer.to_string(System.unique_integer([:positive]))
-        seed!(%{__FIELD__: __SHOWN__, __MARKER__: "shown-" <> mark})
-        seed!(%{__FIELD__: __HIDDEN__, __MARKER__: "hidden-" <> mark})
+        row!(%{__FIELD__: __SHOWN__, __MARKER__: "shown-" <> mark})
+        row!(%{__FIELD__: __HIDDEN__, __MARKER__: "hidden-" <> mark})
         %{mark: mark}
       end
 
@@ -82,9 +76,9 @@ defmodule AxonnGen.ViewTest do
         assert html =~ "hidden-" <> mark
       end
 
-      defp seed!(attrs) do
+      defp row!(attrs) do
         owner = if Ash.Resource.Info.attribute(@resource, :visitor_id), do: %{visitor_id: @visitor}, else: %{}
-        __WEB__.Samples.seed!(@resource, Map.merge(owner, attrs))
+        seed!(@resource, Map.merge(owner, attrs))
       end
 
       defp listing(mark, query) do
@@ -113,7 +107,6 @@ defmodule AxonnGen.ViewTest do
       Macro.camelize(entity["table"] || AxonnApp.Naming.table(entity["name"]))
     )
     |> String.replace("__RESOURCE__", AxonnApp.Naming.module(app, entity["name"]))
-    |> String.replace("__REPO__", inspect(names.repo))
     |> String.replace("__FIELD__", view["field"])
     |> String.replace("__SHOWN__", literal.(view["value"]))
     |> String.replace("__HIDDEN__", literal.(hidden))

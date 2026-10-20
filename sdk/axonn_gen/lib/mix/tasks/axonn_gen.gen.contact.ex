@@ -88,7 +88,7 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
       )
       |> AxonnGen.create_module(
         Module.concat(web_module, ContactTest),
-        test(app, web, domain, AxonnGen.repo(igniter)),
+        test(app, web, domain, resource),
         :test
       )
     end
@@ -240,23 +240,14 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
       """
     end
 
-    defp test(app, web, domain, repo) do
+    defp test(app, web, domain, resource) do
       domain = inspect(domain)
 
       """
       defmodule #{web}.ContactTest do
-        use ExUnit.Case, async: false
+        use #{web}.ConnCase, async: true
 
-        import Phoenix.ConnTest
         import PhoenixTest
-        import Plug.Conn, only: [put_req_header: 3]
-
-        @endpoint #{web}.Endpoint
-
-        setup do
-          :ok = Ecto.Adapters.SQL.Sandbox.checkout(#{inspect(repo)})
-          {:ok, conn: build_conn()}
-        end
 
         test "a sent message is stored, and the sender is thanked on the contact page", %{conn: conn} do
           conn
@@ -299,12 +290,7 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
         end
 
         test "the owner reads every message", %{conn: conn} do
-          {:ok, _message} =
-            #{domain}.submit_contact_message(%{
-              "name" => "Ada",
-              "email" => "ada@example.com",
-              "message" => "Hello there"
-            })
+          seed!(#{inspect(resource)}, %{name: "Ada", email: "ada@example.com", message: "Hello there"})
 
           conn
           |> put_req_header("authorization", owner_credentials())
