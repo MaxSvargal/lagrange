@@ -5,8 +5,7 @@ defmodule Axonn.Resource.VerificationTest do
   and `outcomes` with `untested`; a violation in an action that rolls back is
   still recorded.
   """
-  # Sync: the tests switch the node-wide verification mode.
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   alias Axonn.Resource.Test.Compile
   alias Axonn.Resource.TestRepo
@@ -103,13 +102,15 @@ defmodule Axonn.Resource.VerificationTest do
 
   setup do
     :ok = Ecto.Adapters.SQL.Sandbox.checkout(TestRepo)
-    old = Application.get_env(:axonn_resource, Axonn.Verification, [])
-    on_exit(fn -> Application.put_env(:axonn_resource, Axonn.Verification, old) end)
+    old = Axonn.Config.get_env(:axonn_resource, Axonn.Verification, [])
     %{config: old}
   end
 
   defp mode(config, mode),
-    do: Application.put_env(:axonn_resource, Axonn.Verification, Keyword.put(config, :mode, mode))
+    do:
+      Axonn.TestKit.Config.with_config(:axonn_resource, %{
+        Axonn.Verification => Keyword.put(config, :mode, mode)
+      })
 
   defp counter, do: Counter |> Ash.Changeset.for_create(:create, %{n: 1}) |> Ash.create!()
 
