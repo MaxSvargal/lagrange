@@ -153,3 +153,41 @@ pattern matches them.
 - **GIVEN** two concurrent runs of the slot test, each with its own decoys
 - **WHEN** each runs its stop script for slot b
 - **THEN** each stops only its own decoy, and every other decoy is still alive
+
+### Requirement: `testing/FR-052` — a test spawns a tool only where the spawn is its subject, and keeps one spawned test per subject
+
+A test module whose tests each need a git repository SHALL initialise a
+repository once per module and give each test its own copy. A test of a
+mix task SHALL call the task in the test's process with the shell captured,
+and only one test per task SHALL run it as a nested `mix` invocation,
+tagged slow. The admin console's page declaration SHALL be validated by a
+pure function that compile-time checks call, so each error is testable
+without compiling a module; one compile test per error kind SHALL remain.
+A test of how the platform drives the model CLI's process (start, stream,
+interrupt, exit) SHALL run against a scripted executable that makes no
+model call; a test whose subject is what the real CLI can do SHALL stay on
+the `:integration_cli` tier, run only through `mix test.live` on request.
+
+#### Scenario: each test owns a copy of the module's repository {#testing/FR-052/S1}
+- **GIVEN** a test module whose `setup_all` initialised a template repository with one commit
+- **WHEN** two async tests each commit a different file to their copy
+- **THEN** each copy holds its own commit only, the template is unchanged, and `git init` ran once
+
+#### Scenario: a mix task runs in the test's process {#testing/FR-052/S2}
+- **GIVEN** the mutation and the Ash-verify tasks' tests
+- **WHEN** their default-tier tests run
+- **THEN** each test's output arrives through the process shell, no OS `mix` process starts, and exactly one test per task, tagged slow, starts one
+
+#### Scenario: every declaration error is a value {#testing/FR-052/S3}
+- **GIVEN** a declaration with a page at a platform path, a page in an unknown group, a page declared twice, a missing module and a section under a platform section's name
+- **WHEN** it is validated
+- **THEN** the result lists one error per fault with the message compilation raises for it, and no module is compiled
+
+#### Scenario: an interrupt is proved without a model {#testing/FR-052/S4}
+- **GIVEN** a scripted executable standing in for the model CLI that streams a line and then waits
+- **WHEN** a run using it is stopped
+- **THEN** the child process exits, the run records the interrupt, and no network connection was opened
+
+#### Scenario: the live boundary stays live {#testing/FR-052/S5}
+- **WHEN** the default, reference and prepush lanes list their tests
+- **THEN** no `:integration_cli` test is among them, and `mix test.live` lists the tool-boundary and interrupt live tests
