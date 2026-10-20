@@ -22,7 +22,7 @@ if config_env() == :test do
         "ecto://#{System.get_env("AXONN_DB_SUPERUSER", "postgres")}:" <>
           "#{System.get_env("AXONN_DB_SUPERPASS", "postgres")}@" <>
           "#{System.get_env("AXONN_TEST_DB_HOST") || System.get_env("AXONN_DB_HOST", "localhost")}:" <>
-          "#{System.get_env("AXONN_TEST_DB_PORT") || System.get_env("AXONN_DB_PORT", "5434")}/" <>
+          "#{System.get_env("AXONN_TEST_DB_PORT") || System.get_env("AXONN_DB_PORT", "5432")}/" <>
           "axonn_resource_test#{System.get_env("MIX_TEST_PARTITION")}",
     pool: Ecto.Adapters.SQL.Sandbox,
     pool_size: 10,

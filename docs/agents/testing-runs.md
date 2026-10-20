@@ -29,8 +29,11 @@ the hook. Nothing runs the suite at commit time or on a merge.
 ## Servers and collisions
 
 **Every run clones its own database on the one tuned server**
-(`testing/FR-019`, `FR-020`): `axonn-test-pg`, data on tmpfs, durability
-off, stopping after 30 idle minutes. The migrations and roles file
+(`testing/FR-019`, `FR-020`, `FR-063`): `axonn-test-pg`, data on tmpfs,
+durability off, stopping after 30 idle minutes. `AxonnTestKit.Database`
+runs it for every suite: the apps through `mix axonn.test.container`, the
+packages and generated apps through `AxonnTestKit.start(migrations: ...)`
+in their `test_helper.exs`. The migrations and roles file
 name a template (`template_name/1`), built once under a lock.
 Each run clones it with `STRATEGY FILE_COPY`, runs on the clone through
 `AXONN_TEST_DB_NAME` and drops it after; dead runs' databases and templates

@@ -1,12 +1,14 @@
-_ = Ecto.Adapters.Postgres.storage_up(KitTest.Repo.config())
+{:ok, _started} = Supervisor.start_link([KitTest.Endpoint], strategy: :one_for_one)
 
-{:ok, _started} =
-  Supervisor.start_link([KitTest.Repo, KitTest.Endpoint], strategy: :one_for_one)
-
-Ecto.Adapters.SQL.query!(
-  KitTest.Repo,
-  "CREATE TABLE IF NOT EXISTS kit_subscribers (id bigserial PRIMARY KEY, email text NOT NULL)",
-  []
+AxonnTestKit.start(
+  repos: [KitTest.Repo],
+  migrations: [],
+  after: fn ->
+    Ecto.Adapters.SQL.query!(
+      KitTest.Repo,
+      "CREATE TABLE IF NOT EXISTS kit_subscribers (id bigserial PRIMARY KEY, email text NOT NULL)",
+      []
+    )
+  end,
+  sandbox: :manual
 )
-
-AxonnTestKit.start(repos: [KitTest.Repo], sandbox: :manual)

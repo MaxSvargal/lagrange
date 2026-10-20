@@ -8,7 +8,7 @@ defmodule AxonnTestKit do
   whose module the suite does not load is skipped.
   """
 
-  alias AxonnTestKit.Tiers
+  alias AxonnTestKit.{Database, Tiers}
 
   @idle_db AxonnTestKit.IdleDb
   @pool_waits AxonnTestKit.PoolWaits
@@ -125,12 +125,21 @@ defmodule AxonnTestKit do
   `guard:` and `watchdog:` modules, `after:` (a zero-arity function run
   after the shared steps) and `sandbox:` (the mode each repo's SQL sandbox
   takes after it, before the mutant loader).
+
+  With `migrations:`, a list of migration directories, the kit gives the
+  repos their database (`testing/FR-063`) before anything else and starts
+  them: the server `DATABASE_URL` or `AXONN_DB_HOST` names, migrated, or a
+  run database cloned from a template on the test server and dropped after
+  the suite. The template is named over those migrations and the `template:`
+  files, and `build:`, given the template's URL, fills it in place of
+  running the migrations.
   """
   @spec start(keyword()) :: :ok
   def start(opts \\ []) do
     env = System.get_env()
     check_tags!(Path.wildcard("test/**/*_test.exs"))
     repos = Keyword.get(opts, :repos, [])
+    closer = if migrations = opts[:migrations], do: start_database(repos, migrations, opts, env)
     {reaper, guard, watchdog} = {opts[:reaper], opts[:guard], opts[:watchdog]}
 
     if reaper, do: reap(reaper)
@@ -155,6 +164,7 @@ defmodule AxonnTestKit do
     )
 
     Mix.shell(AxonnTestKit.Shell)
+    if closer, do: ExUnit.after_suite(closer)
     if watchdog, do: ExUnit.after_suite(&watchdog.after_suite/1)
     if repos != [] and Code.ensure_loaded?(@idle_db), do: @idle_db.attach(repos)
     if repos != [] and Code.ensure_loaded?(@pool_waits), do: @pool_waits.attach(repos)
@@ -220,6 +230,71 @@ defmodule AxonnTestKit do
     tag not in declared and
       (String.starts_with?(tag, "integration_") or
          Enum.any?(declared, &(String.jaro_distance(&1, tag) >= 0.9)))
+  end
+
+  defp start_database(repos, migrations, opts, env) do
+    {:ok, _} = Application.ensure_all_started([:ecto_sql, :postgrex])
+    files = Enum.flat_map(migrations, &Path.wildcard(Path.join(&1, "*.exs")))
+    build = opts[:build] || (&migrate_into(repos, migrations, &1))
+    name = to_string(Mix.Project.config()[:app])
+
+    case Database.open(env, name, template: files ++ List.wrap(opts[:template]), build: build) do
+      {:named, url} ->
+        if env["DATABASE_URL"], do: Enum.each(repos, &point(&1, url))
+
+        for repo <- repos do
+          if is_nil(Process.whereis(repo)) do
+            _ = repo.__adapter__().storage_up(repo.config())
+            {:ok, _} = repo.start_link()
+          end
+
+          Ecto.Migrator.run(repo, migrations, :up, all: true, log: false)
+        end
+
+        nil
+
+      {:run, run} ->
+        for repo <- repos do
+          point(repo, run.url)
+          {:ok, _} = repo.start_link()
+        end
+
+        fn _ ->
+          Logger.configure(level: :none)
+          Database.close(run)
+        end
+    end
+  end
+
+  defp migrate_into(repos, migrations, url) do
+    for repo <- repos do
+      config = Keyword.merge(repo.config(), Ecto.Repo.Supervisor.parse_url(url))
+      _ = repo.__adapter__().storage_up(config)
+
+      {:ok, pid} =
+        repo.start_link(url: url, name: nil, pool: DBConnection.ConnectionPool, pool_size: 2)
+
+      try do
+        Ecto.Migrator.run(repo, migrations, :up, all: true, log: false, dynamic_repo: pid)
+      after
+        Supervisor.stop(pid)
+      end
+    end
+
+    :ok
+  end
+
+  defp point(repo, url) do
+    otp_app = repo.config()[:otp_app]
+    config = Application.get_env(otp_app, repo, [])
+    %URI{host: host, port: port, path: "/" <> database} = URI.parse(url)
+
+    settings =
+      if config[:url],
+        do: [url: url],
+        else: [hostname: host, port: port, database: database]
+
+    Application.put_env(otp_app, repo, Keyword.merge(config, settings))
   end
 
   defp reap(reaper) do

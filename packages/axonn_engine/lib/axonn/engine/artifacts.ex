@@ -8,6 +8,7 @@ defmodule Axonn.Engine.Artifacts do
 
   alias Axonn.Engine
   alias Axonn.Engine.Artifact
+  alias Axonn.Engine.Digest
   alias Axonn.Engine.Pipeline
   alias Axonn.Engine.Pipeline.Dsl
   alias Axonn.Engine.Pipeline.Info
@@ -295,12 +296,12 @@ defmodule Axonn.Engine.Artifacts do
   defp measured(source, ref) do
     Stream.transform(
       source,
-      fn -> {:crypto.hash_init(:sha256), 0} end,
+      fn -> {Digest.bytes_init(), 0} end,
       fn chunk, {hash, size} ->
-        {[chunk], {:crypto.hash_update(hash, chunk), size + byte_size(chunk)}}
+        {[chunk], {Digest.bytes_update(hash, chunk), size + byte_size(chunk)}}
       end,
       fn {hash, size} = acc ->
-        send(self(), {ref, size, :crypto.hash_final(hash) |> Base.encode16(case: :lower)})
+        send(self(), {ref, size, Digest.bytes_final(hash)})
         {[], acc}
       end,
       fn _acc -> :ok end

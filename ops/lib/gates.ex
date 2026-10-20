@@ -1087,7 +1087,10 @@ defmodule Ops.Gates do
 
     reports =
       Enum.flat_map(changed, fn dir ->
-        results = Ops.PackageTests.seeded_runs(Path.join(@root, dir), runs)
+        results =
+          Ops.PackageTests.seeded_runs(Path.join(@root, dir), runs,
+            env: [{"MIX_DEPS_PATH", Path.join(@root, "deps")}]
+          )
 
         List.duplicate("  #{dir}: a seed ran no tests", runs - length(results)) ++
           for %{test: test, seed: seed} <- Ops.PackageTests.differing(results),

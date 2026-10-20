@@ -24,6 +24,16 @@ defmodule Axonn.Engine.Digest do
   @spec bytes(iodata()) :: String.t()
   def bytes(iodata), do: :sha256 |> :crypto.hash(iodata) |> Base.encode16(case: :lower)
 
+  @doc "`bytes/1` over chunks: `bytes_init/0`, then `bytes_update/2` per chunk, then `bytes_final/1`."
+  @spec bytes_init() :: :crypto.hash_state()
+  def bytes_init, do: :crypto.hash_init(:sha256)
+
+  @spec bytes_update(:crypto.hash_state(), iodata()) :: :crypto.hash_state()
+  def bytes_update(state, chunk), do: :crypto.hash_update(state, chunk)
+
+  @spec bytes_final(:crypto.hash_state()) :: String.t()
+  def bytes_final(state), do: state |> :crypto.hash_final() |> Base.encode16(case: :lower)
+
   # A struct (`DateTime`, `Decimal`) encodes through its own `Jason.Encoder`.
   defp sorted(%_{} = struct), do: struct
 

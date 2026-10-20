@@ -132,7 +132,7 @@ if config_env() == :test do
       System.get_env("AXONN_TEST_DB_HOST") || System.get_env("AXONN_DB_HOST", "localhost"),
     port:
       String.to_integer(
-        System.get_env("AXONN_TEST_DB_PORT") || System.get_env("AXONN_DB_PORT", "5434")
+        System.get_env("AXONN_TEST_DB_PORT") || System.get_env("AXONN_DB_PORT", "5432")
       ),
     database:
       System.get_env("AXONN_TEST_DB_NAME") ||

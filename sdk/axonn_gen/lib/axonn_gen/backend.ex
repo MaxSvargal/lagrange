@@ -42,8 +42,11 @@ defmodule AxonnGen.Backend do
        """
        # The database is the one the platform provisioned for this application, named
        # by `AXONN_DB_*` in `config/runtime.exs`; its role cannot create another.
-       Ecto.Migrator.run(#{repo}, :up, all: true, log: false)
-       AxonnTestKit.start(repos: [#{repo}], sandbox: :manual)\
+       AxonnTestKit.start(
+         repos: [#{repo}],
+         migrations: [Ecto.Migrator.migrations_path(#{repo})],
+         sandbox: :manual
+       )\
        """},
       {:insert, "test/support/data_case.ex", "repo:", "use AxonnTestKit.DataCase",
        "use AxonnTestKit.DataCase, repo: #{repo}"},

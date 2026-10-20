@@ -11,7 +11,6 @@ defmodule AxonnTestKitWeb.MixProject do
       elixirc_paths: elixirc_paths(Mix.env()),
       start_permanent: false,
       deps: deps(),
-      aliases: aliases(),
       lockfile: lockfile(),
       deps_path: deps_path(),
       description:
@@ -30,47 +29,6 @@ defmodule AxonnTestKitWeb.MixProject do
 
   defp elixirc_paths(:test), do: ["lib", "test/support"]
   defp elixirc_paths(_env), do: ["lib"]
-
-  defp aliases, do: [test: [&test_in_container/1]]
-
-  defp test_in_container(args) do
-    app = Path.expand("../../apps/axonn", __DIR__)
-
-    case System.get_env("AXONN_DB_HOST") do
-      nil ->
-        app_step(app, ["axonn.test.container", "--suite-dir", __DIR__ | args])
-
-      _server ->
-        provision(app, System.get_env("AXONN_TEST_DB_FRESH"))
-        Mix.Task.run("test", args)
-    end
-  end
-
-  defp provision(_app, "ready"), do: :ok
-
-  defp provision(app, _named_server),
-    do:
-      app_step(app, [
-        "do",
-        "axonn.db.preflight",
-        "+",
-        "ecto.create",
-        "--quiet",
-        "+",
-        "ecto.migrate",
-        "--quiet"
-      ])
-
-  defp app_step(app, args) do
-    {_, status} =
-      System.cmd("mix", args,
-        cd: app,
-        env: [{"MIX_ENV", "test"}],
-        into: IO.binstream(:stdio, :line)
-      )
-
-    if status != 0, do: System.halt(status)
-  end
 
   defp lockfile do
     umbrella = Path.expand("../../mix.lock", __DIR__)

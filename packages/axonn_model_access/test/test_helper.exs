@@ -1,37 +1,40 @@
 alias Axonn.Platform.TestRepo
 
-{:ok, _} = TestRepo.start_link()
-
-TestRepo
-|> Ecto.Migrator.run(
-  Enum.map(
-    ~w(packages/axonn_platform packages/axonn_model_access packages/axonn_engine apps/axonn),
-    &Path.expand("../../../#{&1}/priv/repo/migrations", __DIR__)
-  ),
-  :up,
-  all: true,
-  log: false
-)
-
-{:ok, _} =
-  Supervisor.start_link(
-    [
-      {Phoenix.PubSub, name: Axonn.Platform.PubSub},
-      {Oban,
-       repo: TestRepo,
-       engine: Axonn.Tenancy.FairEngine,
-       testing: :manual,
-       queues: false,
-       plugins: false}
-    ],
-    strategy: :one_for_one,
-    name: Axonn.Platform.TestSupervisor
-  )
-
-{:ok, _} = Axonn.Platform.Supervisor.start_link()
-{:ok, _} = Axonn.ModelAccess.Supervisor.start_link()
-
 AxonnTestKit.start(
+  migrations:
+    Enum.map(
+      ~w(packages/axonn_platform packages/axonn_model_access packages/axonn_engine apps/axonn),
+      &Path.expand("../../../#{&1}/priv/repo/migrations", __DIR__)
+    ),
+  template:
+    Enum.map(
+      ~w(apps/axonn/lib/axonn/release/database.ex apps/axonn/lib/mix/tasks/axonn.db.roles.ex),
+      &Path.expand("../../../#{&1}", __DIR__)
+    ),
+  build:
+    AxonnTestKit.Database.mix_build(
+      Path.expand("../../../apps/axonn", __DIR__),
+      ~w(do axonn.db.roles + axonn.migrate --quiet + axonn.db.own)
+    ),
+  after: fn ->
+    {:ok, _} =
+      Supervisor.start_link(
+        [
+          {Phoenix.PubSub, name: Axonn.Platform.PubSub},
+          {Oban,
+           repo: TestRepo,
+           engine: Axonn.Tenancy.FairEngine,
+           testing: :manual,
+           queues: false,
+           plugins: false}
+        ],
+        strategy: :one_for_one,
+        name: Axonn.Platform.TestSupervisor
+      )
+
+    {:ok, _} = Axonn.Platform.Supervisor.start_link()
+    {:ok, _} = Axonn.ModelAccess.Supervisor.start_link()
+  end,
   repos: [TestRepo],
   tiers: [:integration_cli],
   sandbox: :manual
