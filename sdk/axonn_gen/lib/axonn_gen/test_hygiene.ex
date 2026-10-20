@@ -82,7 +82,7 @@ defmodule AxonnGen.TestHygiene do
       trees: {:clock, @clock_trees},
       instead: "AxonnTestKit.Clock.freeze/1",
       hint:
-        "in the test, and read Axonn.Engine.Clock.now/0 (Axonn.Engine.now/0 outside the engine)",
+        "in the test, and read the engine's Clock.now/0 (Engine.now/0 outside the engine)",
       anchor: "a-clock-you-move",
       since: "settle-engine-runs-on-a-fake-clock"
     },
