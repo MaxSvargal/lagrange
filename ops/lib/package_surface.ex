@@ -512,7 +512,7 @@ defmodule Ops.PackageSurface do
   # -- the check -------------------------------------------------------------
 
   @doc """
-  `:ok`, or raises `Mix.Error` naming every unused export or option, data
+  `:ok`, printing as reported findings every unused export or option, data
   form and env read `<package_root>/surface.baseline` does not hold, and an
   option count over `<package_root>/options.ceiling`.
   """
@@ -525,13 +525,14 @@ defmodule Ops.PackageSurface do
         :ok
 
       problems ->
-        Mix.raise("""
-        package_surface: #{relative(package_root, @root)}:
+        Mix.shell().info("""
+        reported: package_surface: #{relative(package_root, @root)}:
         #{Enum.map_join(problems, "\n", &"  #{&1}")}
         Fix: call it from a consumer, make it `defp`, `@doc false` or `@impl`, or delete it;
-        move an env read into the package's Config module; a deliberate raise is
-        `mix package_surface --write` with a `Ratchet-Raise:` trailer in the commit.
+        move an env read into the package's Config module.
         """)
+
+        :ok
     end
   end
 

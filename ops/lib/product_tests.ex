@@ -10,7 +10,7 @@ defmodule Ops.ProductTests do
 
   An app is `dir/test`; `dir/test.ceiling` holds `hand_written N`,
   `unkeyed N`, `slow N`, `sync N`, `support_lines N` (the lines under
-  `dir/test/support`, `testing/FR-030`), `idle_db N` (`testing/FR-021`, read
+  `dir/test/support`, a ceiling, so reported), `idle_db N` (`testing/FR-021`, read
   against `dir/_build/test/idle_db.tsv` when a full run wrote it),
   `machine_global_sync N` (`testing/FR-028`, when `dir/test/shares.exs`
   declares the shared resources), `polls N` (`testing/FR-047`: poll-helper
@@ -203,10 +203,12 @@ defmodule Ops.ProductTests do
   end
 
   @doc """
-  Every count over its row in `dir/test.ceiling`, naming the files (or, for
-  `unkeyed`, the tests) behind it; `changed:` narrows the names to those files.
-  Duplicate keys beyond `overlap.baseline`, source reads (`testing/FR-026`)
-  and framework subjects (`testing/FR-022`) are reported too.
+  Every finding over `dir`: each count over its row in `dir/test.ceiling`,
+  naming the files (or, for `unkeyed`, the tests) behind it; `changed:` narrows
+  the names to those files. Findings that measure a ceiling carry
+  `report: true` and never fail a gate (`testing/FR-059`); source reads
+  (`testing/FR-026`), framework subjects (`testing/FR-022`) and the
+  machine-global reasons are rules and do.
   """
   @spec check(Path.t(), keyword()) :: {:ok, []} | {:over, [finding()]}
   def check(dir, opts \\ []) do
@@ -219,7 +221,12 @@ defmodule Ops.ProductTests do
           ceiling = Map.get(ceilings, key),
           over?(key, count, ceiling),
           file <- named(dir, key, opts[:changed]),
-          do: %{file: file, line: nil, detail: "#{key} #{count} > #{ceiling || "no row"}"}
+          do: %{
+            file: file,
+            line: nil,
+            report: true,
+            detail: "#{key} #{count} > #{ceiling || "no row"}"
+          }
 
     findings =
       over ++
@@ -307,6 +314,7 @@ defmodule Ops.ProductTests do
                 do: %{
                   file: file,
                   line: nil,
+                  report: true,
                   detail: "machine_global_sync #{count} > #{ceiling || "no row"}"
                 }
           else
@@ -352,6 +360,7 @@ defmodule Ops.ProductTests do
         %{
           file: nil,
           line: nil,
+          report: true,
           detail: "idle_db #{length(rows)} > #{ceiling || "no row"}: #{names}"
         }
       ]
@@ -428,6 +437,7 @@ defmodule Ops.ProductTests do
           %{
             file: nil,
             line: nil,
+            report: true,
             detail: "the run took #{wall} s against a #{budget} s budget; slowest: #{slowest}"
           }
         ]

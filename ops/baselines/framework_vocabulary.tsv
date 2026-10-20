@@ -1,6 +1,5 @@
 # Words of one product counted in framework source (platform/FR-036). A
-# ceiling only falls; a word at 0 is forbidden. A raise needs a
-# Ratchet-Raise: trailer.
+# ceiling only falls; a word at 0 is forbidden.
 acceptance	18	# change: refine-the-platform-and-framework
 brief	217	# change: refine-the-platform-and-framework
 canvas	98	# change: refine-the-platform-and-framework

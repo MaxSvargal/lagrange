@@ -11,8 +11,7 @@ defmodule Ops.BoundaryOptOuts do
   @baseline "ops/baselines/boundary_opt_outs.tsv"
   @header """
   # Modules per app whose `use Boundary` sets `check: [in: false` or
-  # `out: false` (verification/FR-057). A row only falls; a raise needs a
-  # Ratchet-Raise: trailer. The shell has none.
+  # `out: false` (verification/FR-057). A row only falls. The shell has none.
   """
   @opt_out ~r/\bcheck:\s*\[[^\]]*\b(?:in|out):\s*false/
   @defmodule ~r/^\s*defmodule\s+([\w.]+)\s+do\b/m

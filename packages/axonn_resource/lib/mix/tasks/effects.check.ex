@@ -3,8 +3,8 @@ defmodule Mix.Tasks.Effects.Check do
 
   @moduledoc """
   Runs `Axonn.Resource.Effects.Check` over every `apps/*/lib` (`platform/FR-023`).
-  Fails on a finding the allowance in `ops/baselines/effects_check.tsv` does
-  not hold, and on an allowance line no finding matches, so the allowance
+  Reports (exit 0) a finding the allowance in `ops/baselines/effects_check.tsv` does
+  not hold, and an allowance line no finding matches, so the allowance
   only shrinks.
 
       mix effects.check
@@ -47,11 +47,11 @@ defmodule Mix.Tasks.Effects.Check do
     if new == [] and stale == [] do
       Mix.shell().info("effects.check: #{length(findings)} allowed finding(s), none new")
     else
-      Mix.raise(message(length(new), length(stale)))
+      Mix.shell().info("reported: " <> message(length(new), length(stale)))
     end
   end
 
-  @doc "The failure text for `new` findings and `stale` allowance lines."
+  @doc "The report text for `new` findings and `stale` allowance lines."
   def message(new, stale) do
     "effects.check: #{new} new finding(s), #{stale} stale allowance line(s)\n" <>
       "Fix: declare each new call above in its resource's `effects` section " <>

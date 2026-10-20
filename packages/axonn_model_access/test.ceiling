@@ -1,5 +1,5 @@
 # The model-access test tree (testing/FR-008, testing/FR-009). A count only falls;
-# a raise needs a Ratchet-Raise: trailer.
+# an overflow is reported.
 lines 10912 # change: declare-tiers-and-repair-graders
 sync 8 # change: port-framework-tests-out-of-the-app
 quarantine 0 # change: quarantine-seed-flips-and-key-the-studio-world

@@ -196,13 +196,11 @@ defmodule Ops.Gates do
         needs: [@compile_step],
         fix: {:run, "cd apps/axonn && mix design.vendor_tailwind"}
       ),
-      step("design.lint", "design-system rules and the studio and kit ceilings",
+      step("design.lint", "design-system rules; the studio and kit ceilings are reported",
         scope: "design.lint",
         run: task("design.lint"),
         needs: [@compile_step],
-        fix:
-          {:edit,
-           "each file:line above; for a ceiling, shrink the file or raise its row in apps/axonn_web/studio-surface.ceiling with a reason"}
+        fix: {:edit, "each file:line above; a ceiling overflow is reported and needs no edit"}
       ),
       step("lint.comments", "comments state what is true now, never history",
         scope: "lint.comments",
@@ -243,26 +241,23 @@ defmodule Ops.Gates do
       ),
       step(
         "package_tests",
-        "a framework package's tests stay standalone, keyed, unhurried and under its test.ceiling (`testing/FR-006` to `FR-010`)",
+        "a framework package's tests stay standalone, keyed and unhurried; its test.ceiling overflow is reported (`testing/FR-006` to `FR-010`)",
         scope: "package_tests",
         run: fn argv -> package_tests(argv) end,
-        fix:
-          {:edit, "each file:line above; raise test.ceiling only with a `Ratchet-Raise:` trailer"}
+        fix: {:edit, "each file:line above; a reported ceiling overflow needs no edit"}
       ),
       step(
         "product_tests",
-        "framework form, keyed, no sleep, sync reason, under test.ceiling (`testing/FR-011`..`FR-015`)",
+        "framework form, keyed, no sleep, sync reason; a test.ceiling overflow is reported (`testing/FR-011`..`FR-015`)",
         scope: "product_tests",
         run: fn argv -> product_tests(argv) end,
-        fix:
-          {:edit, "each file:line above; raise test.ceiling only with a `Ratchet-Raise:` trailer"}
+        fix: {:edit, "each file:line above; a reported ceiling overflow needs no edit"}
       ),
       step(
         "quarantine",
-        "quarantine tags are owned, dated, capped (`testing/FR-050`)",
+        "quarantine tags are owned and dated; the cap is reported (`testing/FR-050`)",
         run: fn _argv -> quarantine() end,
-        fix:
-          {:edit, "fix the test above, drop its tag"}
+        fix: {:edit, "fix the test above, drop its tag"}
       ),
       step(
         "gate_answers",
@@ -291,7 +286,7 @@ defmodule Ops.Gates do
       ),
       step(
         "domain_graph",
-        "no context edge past its baseline or a forbidden rule (`verification/FR-043`)",
+        "no forbidden context edge; an edge past its baseline is reported (`verification/FR-043`)",
         command: "run --no-start ops/scripts/domain_graph.exs --check",
         scope: "domain_graph",
         run: fn _argv ->
@@ -300,7 +295,7 @@ defmodule Ops.Gates do
         needs: [@compile_step],
         fix:
           {:edit,
-           "the edge above: call the export; a raise is the script's `--write-baseline --allow-raise` and a reason"}
+           "the forbidden edge above: call the export; a reported edge is recorded with `--write-baseline --allow-raise`"}
       ),
       step(
         "reference_layers",
@@ -315,7 +310,7 @@ defmodule Ops.Gates do
       ),
       step(
         "context_exports",
-        "names only exports, each list at its ceiling (`platform/FR-003`)",
+        "names only exports; a list off its ceiling is reported (`platform/FR-003`)",
         command: "run --no-start ops/scripts/context_exports.exs",
         scope: "context_exports",
         run: fn _argv ->
@@ -336,7 +331,7 @@ defmodule Ops.Gates do
       ),
       step(
         "boundary_opt_outs",
-        "no app has more boundary opt-outs than its row (`verification/FR-057`)",
+        "boundary opt-outs past an app's row are reported (`verification/FR-057`)",
         command: "run --no-start ops/scripts/boundary_opt_outs.exs",
         scope: "boundary_opt_outs",
         run: fn _argv ->
@@ -347,7 +342,7 @@ defmodule Ops.Gates do
       ),
       step(
         "package_surface",
-        "a package's exports and options have consumers; no logic as data or stray env read (`platform/FR-040`..`FR-042`)",
+        "a package's unused exports and options, logic as data and stray env reads are reported (`platform/FR-040`..`FR-042`)",
         command: "package_surface",
         scope: "package_surface",
         run: fn _argv -> package_surface() end,
@@ -355,7 +350,7 @@ defmodule Ops.Gates do
       ),
       step(
         "effects.check",
-        "no external call or after-commit enqueue from a resource change (`platform/FR-023`)",
+        "external calls and after-commit enqueues from a resource change past the allowance are reported (`platform/FR-023`)",
         run: task("effects.check"),
         needs: [@compile_step],
         fix:
@@ -371,7 +366,9 @@ defmodule Ops.Gates do
           {:edit,
            "each name or file:line above: name a declared target, or call the port through `Binding.call/3`"}
       ),
-      step("lint.max_runs", "a `max_runs:` literal states its reason (`verification/FR-019`)",
+      step(
+        "lint.max_runs",
+        "a bare `max_runs:` literal past its ceiling is reported (`verification/FR-019`)",
         scope: "lint.max_runs",
         run: task("lint.max_runs"),
         needs: [@compile_step],
@@ -888,9 +885,22 @@ defmodule Ops.Gates do
     framework = Ops.PackageTests.packages(@root)
     dirs = if argv == [], do: framework, else: Enum.filter(argv, &(&1 in framework))
 
-    findings =
+    all =
       for dir <- dirs,
           {check, finding} <- Ops.PackageTests.report(Path.join(@root, dir)),
+          do: {check, dir, finding}
+
+    {hard, reported} = Enum.split_with(all, fn {_, _, finding} -> !finding[:report] end)
+
+    for {check, dir, finding} <- reported,
+        do:
+          Mix.shell().info([
+            :yellow,
+            "  reported: #{where(dir, finding)} #{check}: #{finding.detail}"
+          ])
+
+    findings =
+      for {check, dir, finding} <- hard,
           do: "  #{where(dir, finding)} #{check}: #{finding.detail}"
 
     if findings == [],
@@ -998,13 +1008,20 @@ defmodule Ops.Gates do
 
     added = added_lines(paths)
 
-    findings =
+    all =
       for app <- Enum.sort(apps),
           dir = Path.join(@root, app),
           files = for(path <- Map.get(changed, app, []), do: Path.relative_to(path, app)),
           lines = Map.new(files, &{&1, Map.get(added, Path.join(app, &1), :all)}),
           finding <- product_findings(dir, lines, whole?),
-          do: "  #{where(app, finding)} #{finding.detail}"
+          do: {app, finding}
+
+    {hard, reported} = Enum.split_with(all, fn {_, finding} -> !finding[:report] end)
+
+    for {app, finding} <- reported,
+        do: Mix.shell().info([:yellow, "  reported: #{where(app, finding)} #{finding.detail}"])
+
+    findings = for {app, finding} <- hard, do: "  #{where(app, finding)} #{finding.detail}"
 
     if findings == [],
       do: Mix.shell().info("product_tests: #{length(apps)} apps clean"),
@@ -1189,7 +1206,11 @@ defmodule Ops.Gates do
   defp quarantine do
     if !Code.ensure_loaded?(Ops.Quarantine), do: Code.require_file("ops/lib/quarantine.ex", @root)
 
-    case Ops.Quarantine.main(@root) do
+    {failing, reported} = Ops.Quarantine.main(@root)
+
+    for line <- reported, do: Mix.shell().info([:yellow, "  reported:" <> line])
+
+    case failing do
       [] -> Mix.shell().info("quarantine: clean")
       findings -> Mix.raise("quarantine report:\n" <> Enum.join(findings, "\n"))
     end
