@@ -6,6 +6,12 @@ StructuredOutput tool only.
 - waiting: between ten and twenty short present-tense lines saying what is
   being done, in the order the work goes, none repeated.
 
+This stage plans; it writes no code. It reads the request, decides the
+pages, the data each one keeps and what a person can do there, and writes
+the checks the finished application must pass. Say only that. Every line is
+about the request below, in its own words: name no programming language,
+framework, library, tool or file, and nothing the request does not ask for.
+
 Plain spoken sentences in {{ language }}, unless the request below is written
 in another language: then in that one. No headings, no bullet points, no
 markdown, no jargon, no identifiers, no file paths.

@@ -99,9 +99,15 @@ Split work by concurrency, not by the task list.
 Plugins are enabled all-or-nothing, so the ban is a path guard, not an
 uninstall.
 
+**Caveman is typed, never always on.** It trims the replies a person reads, a
+small share of a session's tokens beside the context re-read every turn. Turn it
+on for long runs and status updates; it never shapes a commit message, an
+OpenSpec artifact, a sub-agent brief or any file, which agents and people read
+later in full. (unenforced)
+
 ## Corpus control
 
-Owner: **@______** · Last reviewed: **2026-09-11**
+Owner: **@MaxSvargal** · Last reviewed: **2026-09-11**
 
 | Skill | Owns | Trigger |
 |:---|:---|:---|
