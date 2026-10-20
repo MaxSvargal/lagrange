@@ -60,6 +60,14 @@ fits one line. Each long form, with its measurements, lives once in docs/agents/
 
 **The user's experience comes first, in every recommendation and every solution.** Rank options by what the person using the product experiences, ahead of implementation convenience, strictness or purity, and lead with the option that serves them best. Never refuse, block or fail a person's action over a defect the platform can tolerate, record or repair: accept the input, log the issue where the next stage will see it, and let that stage fix it. Refuse only when going ahead would harm the person: lost data, broken tenant isolation, a wrong charge, a security hole. Example: a design is a prototype. If a browser renders it, it is valid input for the build, and anything malformed in it (nested forms, stray inputs) is context for the planner and coder.
 
+### The smallest complete change
+
+- Take the first option that fully works: skip it → reuse what the codebase has (the Ash/Phoenix way counts) → stdlib → an installed dependency → the minimum new code. Deletion beats addition.
+- No abstraction, wrapper, option, config or for-later code nobody asked for. Keep the existing layers and conventions. Name what you skipped in one line.
+- Lazy about the solution, never the change: reach every caller, test and fixture it breaks. Bug fix: find every caller first, fix the root cause once in shared code. Code you move keeps its validation and error handling.
+- Between equal-size options, take the one correct on edge cases. Shortest diff wins once you know everything it must touch; a one-liner that needs decoding is not short.
+- End the reply with one or two lines: what you skipped or did not check, and any risk.
+
 ### Never miss these
 
 - Search with the Grep tool or `git grep`: `grep -r` and `find` descend into `.claude/worktrees/` and `.specstory/`.
