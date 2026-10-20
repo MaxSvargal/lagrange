@@ -1,0 +1,23 @@
+if Mix.env() == :test do
+  defmodule Axonn.Engine.Test.Glue do
+    @moduledoc """
+    What the app supplies to the engine's test kit (`agents/FR-445`): the
+    database sandbox, a tenant with its scope, and a project. The app names
+    its implementation under `config :axonn_engine, Axonn.Engine.Test, glue:`.
+    """
+
+    @doc "Checks the test's database sandbox out, as `tags` ask."
+    @callback sandbox(tags :: map()) :: term()
+
+    @doc "A fresh active tenant and a scope acting in it."
+    @callback tenant() :: {tenant :: map(), scope :: term()}
+
+    @doc "A project owned by tenant `tenant_id`."
+    @callback project(tenant_id :: term()) :: map()
+
+    @doc false
+    @spec impl() :: module()
+    def impl,
+      do: :axonn_engine |> Axonn.Config.fetch_env!(Axonn.Engine.Test) |> Keyword.fetch!(:glue)
+  end
+end
