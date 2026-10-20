@@ -36,20 +36,11 @@ defmodule Axonn.Mailer.UnisenderGoTest do
   end
 
   setup do
-    previous_client = Application.get_env(:swoosh, :api_client)
-    previous_credential = Application.get_env(:axonn, Credential)
 
-    Application.put_env(:swoosh, :api_client, Client)
-    Application.put_env(:axonn, Credential, key: "property-key")
+    Axonn.TestKit.State.global_config(:swoosh, api_client: Client)
+    Axonn.TestKit.Config.with_config(:axonn, %{Credential => [key: "property-key"]})
 
-    on_exit(fn ->
-      Application.put_env(:swoosh, :api_client, previous_client)
-      :persistent_term.erase({Client, :response})
-
-      if previous_credential,
-        do: Application.put_env(:axonn, Credential, previous_credential),
-        else: Application.delete_env(:axonn, Credential)
-    end)
+    on_exit(fn -> :persistent_term.erase({Client, :response}) end)
 
     :ok
   end
@@ -143,7 +134,7 @@ defmodule Axonn.Mailer.UnisenderGoTest do
 
   @tag subject: "Axonn.Mailer.UnisenderGo/unconfigured-node-refuses-response-having"
   property "🔒 an unconfigured node refuses at every response, having dialled nothing" do
-    Application.delete_env(:axonn, Credential)
+    Axonn.TestKit.Config.without_config(:axonn, [Credential])
 
     check all(response <- answer(), max_runs: 200) do
       # ⚠️ Nothing is put in `:persistent_term`, so the stub would raise if it

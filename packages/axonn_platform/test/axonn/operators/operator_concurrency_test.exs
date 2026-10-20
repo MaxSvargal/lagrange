@@ -23,9 +23,7 @@ defmodule Axonn.Operators.OperatorConcurrencyTest do
   @password "operator-horse-battery-staple"
 
   setup do
-    previous = Application.get_env(:axonn, :operator_password_auth?)
-    Application.put_env(:axonn, :operator_password_auth?, true)
-    on_exit(fn -> Application.put_env(:axonn, :operator_password_auth?, previous) end)
+    Axonn.TestKit.Config.with_config(:axonn, operator_password_auth?: true)
   end
 
   defp enrolled_operator do

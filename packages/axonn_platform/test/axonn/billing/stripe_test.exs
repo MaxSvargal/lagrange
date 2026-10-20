@@ -4,8 +4,7 @@ defmodule Axonn.Billing.Providers.StripeTest do
   webhook verification against the published `Stripe-Signature` scheme
   (`billing/FR-002/S3`).
   """
-  # Sync: binds the node-global billing provider config.
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   alias Axonn.Billing.Providers.Stripe
   alias Axonn.Billing.Secret
@@ -13,21 +12,15 @@ defmodule Axonn.Billing.Providers.StripeTest do
   @secret "whsec_test_secret"
 
   setup do
-    previous = Application.get_env(:axonn, Axonn.Billing)
-
-    Application.put_env(:axonn, Axonn.Billing,
-      provider: Stripe,
-      secret_key: Secret.new("sk_test_123"),
-      webhook_secret: Secret.new(@secret),
-      meter_event_name: "axonn_tokens",
-      req_options: [plug: {Req.Test, Stripe}]
-    )
-
-    on_exit(fn ->
-      if previous,
-        do: Application.put_env(:axonn, Axonn.Billing, previous),
-        else: Application.delete_env(:axonn, Axonn.Billing)
-    end)
+    Axonn.TestKit.Config.with_config(:axonn, %{
+      Axonn.Billing => [
+        provider: Stripe,
+        secret_key: Secret.new("sk_test_123"),
+        webhook_secret: Secret.new(@secret),
+        meter_event_name: "axonn_tokens",
+        req_options: [plug: {Req.Test, Stripe}]
+      ]
+    })
 
     test_pid = self()
 

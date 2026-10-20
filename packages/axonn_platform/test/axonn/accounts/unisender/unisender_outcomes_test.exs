@@ -15,7 +15,7 @@ defmodule Axonn.Accounts.Unisender.UnisenderOutcomesTest do
   the retry decision is Oban's and `{:cancel, _}` versus `{:error, _}` is where
   it is taken.
   """
-  # Sync: swaps Axonn.Mailer.UnisenderGo.Credential.
+  # Sync: the stub binds the node-wide Swoosh :api_client.
   use Axonn.Platform.DataCase, async: false
   use Oban.Testing, repo: Axonn.Platform.TestRepo
 
@@ -25,7 +25,7 @@ defmodule Axonn.Accounts.Unisender.UnisenderOutcomesTest do
 
   setup do
     Axonn.Accounts.Unisender.Support.Stub.bind()
-    Application.put_env(:axonn, Credential, key: "stub-key")
+    Axonn.TestKit.Config.with_config(:axonn, %{Credential => [key: "stub-key"]})
     :ok
   end
 

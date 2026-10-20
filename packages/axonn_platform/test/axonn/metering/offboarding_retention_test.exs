@@ -28,8 +28,7 @@ defmodule Axonn.Metering.OffboardingRetentionTest do
   Every assertion filters by **this** tenant's identifier; an assertion on the
   size of a shared table would be flaky by construction.
   """
-  # Sync: swaps Axonn.Metering.Changes.DeidentifyTenantRecords.
-  use Axonn.Platform.DataCase, async: false
+  use Axonn.Platform.DataCase, async: true
   import Axonn.Platform.TestSupport.Helpers, only: [tenant_schema_count: 0]
 
   alias Axonn.Metering
@@ -55,7 +54,8 @@ defmodule Axonn.Metering.OffboardingRetentionTest do
   end
 
   describe "🔒 the financial substance survives (FR-029, SC-017)" do
-    @tag subject: "Axonn.Metering.Changes.DeidentifyTenantRecords/period-totals-remain-readable-after"
+    @tag subject:
+           "Axonn.Metering.Changes.DeidentifyTenantRecords/period-totals-remain-readable-after"
     test "period totals remain readable after the tenant is gone", ctx do
       consumption_record(ctx, amount: "1.50", quantity: 1000)
       consumption_record(ctx, amount: "2.25", quantity: 2000)
@@ -78,7 +78,8 @@ defmodule Axonn.Metering.OffboardingRetentionTest do
                "#{length(retained)} retained record(s)."
     end
 
-    @tag subject: "Axonn.Metering.Changes.DeidentifyTenantRecords/period-record-falls-survives-just"
+    @tag subject:
+           "Axonn.Metering.Changes.DeidentifyTenantRecords/period-record-falls-survives-just"
     test "the period a record falls in survives, not just its amount", ctx do
       consumption_record(ctx, amount: "5.00", quantity: 10)
 
@@ -97,7 +98,8 @@ defmodule Axonn.Metering.OffboardingRetentionTest do
   end
 
   describe "🔒 the identification does not survive (FR-029a, FR-029b, SC-017)" do
-    @tag subject: "Axonn.Metering.Changes.DeidentifyTenantRecords/retained-metering-record-anywhere-carries"
+    @tag subject:
+           "Axonn.Metering.Changes.DeidentifyTenantRecords/retained-metering-record-anywhere-carries"
     test "no retained metering record anywhere carries the tenant's identifier", ctx do
       # Every resource that carries a `tenant_ref`, populated before
       # offboarding so this cannot pass on emptiness.
@@ -114,7 +116,8 @@ defmodule Axonn.Metering.OffboardingRetentionTest do
                "#{ctx.ref} and found it in: #{inspect(found)}"
     end
 
-    @tag subject: "Axonn.Metering.Changes.DeidentifyTenantRecords/de-identification-queryable-fact-inference"
+    @tag subject:
+           "Axonn.Metering.Changes.DeidentifyTenantRecords/de-identification-queryable-fact-inference"
     test "de-identification is a queryable fact, not an inference", ctx do
       consumption_record(ctx, amount: "1.00", quantity: 100)
 
@@ -129,7 +132,8 @@ defmodule Axonn.Metering.OffboardingRetentionTest do
                "moment the surrogate format changed."
     end
 
-    @tag subject: "Axonn.Metering.Changes.DeidentifyTenantRecords/replacement-non-identifying-still-correlatable"
+    @tag subject:
+           "Axonn.Metering.Changes.DeidentifyTenantRecords/replacement-non-identifying-still-correlatable"
     test "the replacement is non-identifying but still correlatable (FR-029a)", ctx do
       # Two records for the SAME tenant. FR-029a's whole point is that retained
       # records "stay internally correlatable without identifying the tenant" --
@@ -156,7 +160,8 @@ defmodule Axonn.Metering.OffboardingRetentionTest do
                "record would collapse into one indistinguishable heap."
     end
 
-    @tag subject: "Axonn.Metering.Changes.DeidentifyTenantRecords/surrogate-stable-across-separate-derivations"
+    @tag subject:
+           "Axonn.Metering.Changes.DeidentifyTenantRecords/surrogate-stable-across-separate-derivations"
     test "the surrogate is STABLE across separate derivations (FR-029a)", ctx do
       # ⚠️ `deidentify/1` derives the surrogate once per call and reuses it, so
       # same-call agreement proves nothing about the derivation.
@@ -180,7 +185,8 @@ defmodule Axonn.Metering.OffboardingRetentionTest do
                "surrogate, or 'correlatable' would mean every tenant is one account"
     end
 
-    @tag subject: "Axonn.Metering.Changes.DeidentifyTenantRecords/surrogate-depends-key-just-tenant"
+    @tag subject:
+           "Axonn.Metering.Changes.DeidentifyTenantRecords/surrogate-depends-key-just-tenant"
     test "the surrogate depends on the KEY, not just the tenant id (FR-029a)", ctx do
       # An unkeyed digest is stable and opaque-looking, but invertible by
       # lookup: anyone holding the tenant table hashes every id. The key makes
@@ -189,18 +195,18 @@ defmodule Axonn.Metering.OffboardingRetentionTest do
       #
       # ⚠️ Restored in `try/after`, not `on_exit`: the key is global app env,
       # and a deferred restore leaves sibling tests deriving under the wrong key.
-      original = Application.get_env(:axonn, DeidentifyTenantRecords)
+      original = Axonn.Config.get_env(:axonn, DeidentifyTenantRecords)
       under_first_key = DeidentifyTenantRecords.surrogate_for(ctx.ref)
 
       under_second_key =
         try do
-          Application.put_env(:axonn, DeidentifyTenantRecords,
-            key: "a-completely-different-key-of-sufficient-length!!"
-          )
+          Axonn.TestKit.Config.with_config(:axonn, %{
+            DeidentifyTenantRecords => [key: "a-completely-different-key-of-sufficient-length!!"]
+          })
 
           DeidentifyTenantRecords.surrogate_for(ctx.ref)
         after
-          Application.put_env(:axonn, DeidentifyTenantRecords, original)
+          Axonn.TestKit.Config.with_config(:axonn, %{DeidentifyTenantRecords => original})
         end
 
       refute under_first_key == under_second_key,
@@ -210,7 +216,8 @@ defmodule Axonn.Metering.OffboardingRetentionTest do
                "the tenant to the one party that matters."
     end
 
-    @tag subject: "Axonn.Metering.Changes.DeidentifyTenantRecords/surrogate-leak-tenant-id-derived"
+    @tag subject:
+           "Axonn.Metering.Changes.DeidentifyTenantRecords/surrogate-leak-tenant-id-derived"
     test "the surrogate does not leak the tenant id it was derived from", ctx do
       surrogate = DeidentifyTenantRecords.surrogate_for(ctx.ref)
 
@@ -223,7 +230,8 @@ defmodule Axonn.Metering.OffboardingRetentionTest do
                "re-encoding, not a de-identification"
     end
 
-    @tag subject: "Axonn.Metering.Changes.DeidentifyTenantRecords/another-tenant-records-untouched-tenant"
+    @tag subject:
+           "Axonn.Metering.Changes.DeidentifyTenantRecords/another-tenant-records-untouched-tenant"
     test "another tenant's records are untouched by this tenant's offboarding", ctx do
       other_admin = ctx.admin
       {other_tenant, _} = Generators.Tenancy.tenant_with_scope()
@@ -245,7 +253,8 @@ defmodule Axonn.Metering.OffboardingRetentionTest do
   end
 
   describe "🔒 ordering within finalize_offboarding (T098)" do
-    @tag subject: "Axonn.Metering.Changes.DeidentifyTenantRecords/failed-de-identification-leaves-tenant"
+    @tag subject:
+           "Axonn.Metering.Changes.DeidentifyTenantRecords/failed-de-identification-leaves-tenant"
     test "a failed de-identification leaves the tenant reconcilable, schema intact", ctx do
       # Asserts the property, not the declaration order: the action is
       # transactional, so a failed de-identification leaves the tenant row (and
@@ -253,7 +262,7 @@ defmodule Axonn.Metering.OffboardingRetentionTest do
       # stays true if the ordering, the transaction, or both are rearranged.
       consumption_record(ctx, amount: "1.00", quantity: 1)
 
-      original = Application.get_env(:axonn, DeidentifyTenantRecords)
+      original = Axonn.Config.get_env(:axonn, DeidentifyTenantRecords)
 
       {:ok, tenant} = Tenancy.offboard_tenant(ctx.tenant, actor: ctx.admin)
 
@@ -264,13 +273,13 @@ defmodule Axonn.Metering.OffboardingRetentionTest do
       # Ash wraps a raise from a `before_action` hook in `Ash.Error.Unknown`;
       # what matters is that finalizing did not succeed.
       try do
-        Application.put_env(:axonn, DeidentifyTenantRecords, key: nil)
+        Axonn.TestKit.Config.with_config(:axonn, %{DeidentifyTenantRecords => [key: nil]})
 
         assert_raise Ash.Error.Unknown, fn ->
           Tenancy.finalize_offboarding(tenant, actor: ctx.admin)
         end
       after
-        Application.put_env(:axonn, DeidentifyTenantRecords, original)
+        Axonn.TestKit.Config.with_config(:axonn, %{DeidentifyTenantRecords => original})
       end
 
       # No per-tenant schema exists, so the store cannot be

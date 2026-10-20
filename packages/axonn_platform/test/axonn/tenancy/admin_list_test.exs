@@ -7,11 +7,8 @@ defmodule Axonn.Tenancy.AdminListTest do
     * `period_platform_tokens` sums platform-funded tokens in the tenant's
       current period only;
     * reading 50 tenants costs the same number of queries as reading 5.
-
-  The operator password flag is global, so the module is `async: false`.
   """
-  # Sync: flips the node-global operator password flag.
-  use Axonn.Platform.DataCase, async: false
+  use Axonn.Platform.DataCase, async: true
 
   require Ash.Query
 
@@ -24,9 +21,7 @@ defmodule Axonn.Tenancy.AdminListTest do
   @load [:member_count, :period_platform_tokens]
 
   setup do
-    previous = Application.get_env(:axonn, :operator_password_auth?)
-    Application.put_env(:axonn, :operator_password_auth?, true)
-    on_exit(fn -> Application.put_env(:axonn, :operator_password_auth?, previous) end)
+    Axonn.TestKit.Config.with_config(:axonn, operator_password_auth?: true)
     %{operator: operator!()}
   end
 

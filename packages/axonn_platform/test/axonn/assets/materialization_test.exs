@@ -12,8 +12,7 @@ defmodule Axonn.Assets.MaterializationTest do
   presigned URL in it would fail these without anyone having to remember to
   update them.
   """
-  # Sync: swaps the node-wide Axonn.Storage.Filesystem setting.
-  use Axonn.Platform.DataCase, async: false
+  use Axonn.Platform.DataCase, async: true
 
   alias Axonn.Assets
   alias Axonn.Assets.Materialization
@@ -32,28 +31,25 @@ defmodule Axonn.Assets.MaterializationTest do
     root =
       Path.join(System.tmp_dir!(), "assets-materialization-#{System.unique_integer([:positive])}")
 
-    previous_fs = Application.get_env(:axonn, Filesystem)
-    previous_objects = Application.get_env(:axonn, Axonn.Storage.Objects)
+    Axonn.TestKit.Config.with_config(:axonn, %{Filesystem => [root: root]})
 
-    Application.put_env(:axonn, Filesystem, root: root)
+    Axonn.TestKit.Config.with_config(:axonn, %{
+      Axonn.Storage.Objects => [
+        endpoint: @endpoint,
+        bucket: "axonn-assets",
+        region: "us-east-1",
+        access_key_id: "materialization-test",
+        secret_access_key: @secret
+      ]
+    })
 
-    Application.put_env(:axonn, Axonn.Storage.Objects,
-      endpoint: @endpoint,
-      bucket: "axonn-assets",
-      region: "us-east-1",
-      access_key_id: "materialization-test",
-      secret_access_key: @secret
-    )
-
-    on_exit(fn ->
-      File.rm_rf!(root)
-      restore(Filesystem, previous_fs)
-      restore(Axonn.Storage.Objects, previous_objects)
-    end)
+    on_exit(fn -> File.rm_rf!(root) end)
 
     tenant = Generators.Tenancy.active_tenant()
     {:ok, scope} = Axonn.Scope.for_tenant(tenant.id)
-    project = Axonn.Platform.TestSupport.Projects.project(owner_ref: tenant.id, name: "materialization")
+
+    project =
+      Axonn.Platform.TestSupport.Projects.project(owner_ref: tenant.id, name: "materialization")
 
     %{
       root: root,
@@ -88,10 +84,10 @@ defmodule Axonn.Assets.MaterializationTest do
     # is not re-implemented here to drift from it.
     @tag subject: "Axonn.Storage.Filesystem/passes-path-refusals-through-name"
     test "passes the path refusals through by name", ctx do
-      Application.delete_env(:axonn, Filesystem)
+      Axonn.TestKit.Config.without_config(:axonn, [Filesystem])
       assert {:error, :storage_root_not_configured} = Materialization.directory(ctx.attribution)
 
-      Application.put_env(:axonn, Filesystem, root: ctx.root)
+      Axonn.TestKit.Config.with_config(:axonn, %{Filesystem => [root: ctx.root]})
 
       assert {:error, {:unsafe_storage_segment, :run_ref}} =
                Materialization.directory(%{ctx.attribution | run_ref: "../../etc"})
@@ -183,7 +179,9 @@ defmodule Axonn.Assets.MaterializationTest do
 
       other = Generators.Tenancy.active_tenant()
       {:ok, other_scope} = Axonn.Scope.for_tenant(other.id)
-      other_project = Axonn.Platform.TestSupport.Projects.project(owner_ref: other.id, name: "theirs")
+
+      other_project =
+        Axonn.Platform.TestSupport.Projects.project(owner_ref: other.id, name: "theirs")
 
       {:ok, theirs} =
         Assets.store_upload(other_project.id, "theirs.md", "# Theirs\n",
@@ -213,8 +211,7 @@ defmodule Axonn.Assets.MaterializationTest do
     @tag subject: "Axonn.Storage.Filesystem/unconfigured-root-refuses-before-anything"
     test "an unconfigured root refuses before anything is written", ctx do
       {:ok, _} = store(ctx, "notes.md", @notes)
-      Application.delete_env(:axonn, Filesystem)
-
+      Axonn.TestKit.Config.without_config(:axonn, [Filesystem])
       assert {:error, :storage_root_not_configured} = materialize(ctx)
       refute File.exists?(ctx.root)
     end
@@ -233,9 +230,6 @@ defmodule Axonn.Assets.MaterializationTest do
       transport: ctx.store.transport
     )
   end
-
-  defp restore(key, nil), do: Application.delete_env(:axonn, key)
-  defp restore(key, config), do: Application.put_env(:axonn, key, config)
 
   defp start_store do
     {:ok, pid} = Agent.start_link(fn -> %{} end)

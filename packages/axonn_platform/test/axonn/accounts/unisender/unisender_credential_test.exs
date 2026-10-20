@@ -11,7 +11,7 @@ defmodule Axonn.Accounts.Unisender.UnisenderCredentialTest do
   error into a job's `errors` column verbatim would write the key into a table
   operators read and paste.
   """
-  # Sync: swaps Axonn.Mailer.UnisenderGo.Credential.
+  # Sync: the stub binds the node-wide Swoosh :api_client.
   use ExUnit.Case, async: false
 
   alias Axonn.Mailer.UnisenderGo
@@ -26,6 +26,7 @@ defmodule Axonn.Accounts.Unisender.UnisenderCredentialTest do
   # failure. Assert the root before scanning through it.
   defp apps_root do
     root = repo_root()
+
     assert File.dir?(Path.join(root, "apps")),
            "repo_root/0 does not resolve to the repository: #{repo_root()}"
 
@@ -34,13 +35,6 @@ defmodule Axonn.Accounts.Unisender.UnisenderCredentialTest do
 
   setup do
     Axonn.Accounts.Unisender.Support.Stub.bind()
-    previous = Application.get_env(:axonn, Credential)
-
-    on_exit(fn ->
-      if previous,
-        do: Application.put_env(:axonn, Credential, previous),
-        else: Application.delete_env(:axonn, Credential)
-    end)
 
     :ok
   end
@@ -48,7 +42,7 @@ defmodule Axonn.Accounts.Unisender.UnisenderCredentialTest do
   describe "an unconfigured node" do
     @tag scenario: "accounts/FR-008/S1"
     test "refuses without opening a connection" do
-      Application.delete_env(:axonn, Credential)
+      Axonn.TestKit.Config.without_config(:axonn, [Credential])
       refute Credential.configured?()
 
       Axonn.Accounts.Unisender.Support.Stub.record_calls(self())
@@ -70,7 +64,10 @@ defmodule Axonn.Accounts.Unisender.UnisenderCredentialTest do
     @tag scenario: "accounts/FR-008/S2"
     test "occurs in exactly one module under apps/" do
       readers =
-        [Path.join(apps_root(), "apps/**/*.ex"), Path.join(apps_root(), "packages/axonn_platform/lib/**/*.ex")]
+        [
+          Path.join(apps_root(), "apps/**/*.ex"),
+          Path.join(apps_root(), "packages/axonn_platform/lib/**/*.ex")
+        ]
         |> Enum.flat_map(&Path.wildcard/1)
         |> Enum.filter(&String.contains?(File.read!(&1), @variable))
         |> Enum.map(&Path.relative_to(&1, repo_root()))
@@ -88,7 +85,7 @@ defmodule Axonn.Accounts.Unisender.UnisenderCredentialTest do
     @tag scenario: "accounts/FR-008/S3"
     test "carries no credential once it is recorded" do
       key = "test-key-#{System.unique_integer([:positive])}"
-      Application.put_env(:axonn, Credential, key: key)
+      Axonn.TestKit.Config.with_config(:axonn, %{Credential => [key: key]})
 
       # The shape a transport failure actually has: the request that produced
       # it, headers and all.

@@ -49,9 +49,7 @@ defmodule Axonn.Metering.StatedBoundsTest do
     # constants; the other tests assert the config value only. A deployment
     # whose config omits this block gets the module fallbacks.
     setup do
-      original = Application.get_env(:axonn, Bounds, [])
-      Application.delete_env(:axonn, Bounds)
-      on_exit(fn -> Application.put_env(:axonn, Bounds, original) end)
+      Axonn.TestKit.Config.without_config(:axonn, [Bounds])
       :ok
     end
 
@@ -74,11 +72,11 @@ defmodule Axonn.Metering.StatedBoundsTest do
       # ⚠️ Asserted because "operational configuration" is the spec's own words.
       # A hardcoded constant would satisfy "stated" and fail the requirement's
       # intent -- an operator could not change it without a release.
-      original = Application.get_env(:axonn, Bounds, [])
+      original = Axonn.Config.get_env(:axonn, Bounds, [])
 
-      on_exit(fn -> Application.put_env(:axonn, Bounds, original) end)
-
-      Application.put_env(:axonn, Bounds, Keyword.put(original, :deduplication_window_ms, 1_234))
+      Axonn.TestKit.Config.with_config(:axonn, %{
+        Bounds => Keyword.put(original, :deduplication_window_ms, 1_234)
+      })
 
       assert Bounds.deduplication_window_ms() == 1_234
     end

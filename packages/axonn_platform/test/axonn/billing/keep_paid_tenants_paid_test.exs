@@ -6,11 +6,8 @@ defmodule Axonn.Billing.KeepPaidTenantsPaidTest do
   Driven through `Ecto.Migrator`, as
   `Axonn.Accounts.ConfirmAccountsAdmittedBeforeTheGateTest` is, so the
   migration's own `down` and `up` are graded inside the sandbox.
-
-  `async: false`: the provider setting is global.
   """
-  # Sync: binds the node-global billing provider config.
-  use Axonn.Platform.DataCase, async: false
+  use Axonn.Platform.DataCase, async: true
   import Axonn.Platform.TestSupport.Helpers, only: [reload: 1]
 
   # guards: billing/FR-003
@@ -36,15 +33,11 @@ defmodule Axonn.Billing.KeepPaidTenantsPaidTest do
   end
 
   setup do
-    previous = Application.get_env(:axonn, Axonn.Billing)
-    Application.put_env(:axonn, Axonn.Billing, provider: Axonn.Billing.Providers.Fake)
-    Axonn.Billing.Providers.Fake.reset()
+    Axonn.TestKit.Config.with_config(:axonn, %{
+      Axonn.Billing => [provider: Axonn.Billing.Providers.Fake]
+    })
 
-    on_exit(fn ->
-      if previous,
-        do: Application.put_env(:axonn, Axonn.Billing, previous),
-        else: Application.delete_env(:axonn, Axonn.Billing)
-    end)
+    Axonn.Billing.Providers.Fake.reset()
   end
 
   @tag subject: "Axonn.Billing/tenant-paid-before-billing-still"

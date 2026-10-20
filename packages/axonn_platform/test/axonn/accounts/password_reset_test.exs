@@ -29,14 +29,10 @@ defmodule Axonn.Accounts.PasswordResetTest do
   end
 
   defp bind_client(response) do
-    previous = Application.get_env(:swoosh, :api_client)
-    Application.put_env(:swoosh, :api_client, Client)
+    Axonn.TestKit.State.global_config(:swoosh, api_client: Client)
     :persistent_term.put({Client, :response}, response)
 
-    on_exit(fn ->
-      Application.put_env(:swoosh, :api_client, previous)
-      :persistent_term.erase({Client, :response})
-    end)
+    on_exit(fn -> :persistent_term.erase({Client, :response}) end)
   end
 
   @tag subject: "Axonn.Accounts.PasswordReset/unregistered-address-reported-such"

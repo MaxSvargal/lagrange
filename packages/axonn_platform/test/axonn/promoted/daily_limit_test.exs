@@ -36,13 +36,9 @@ defmodule Axonn.Promoted.DeferIdentityMailOnProviderDailyLimit.DailyLimitTest do
   end
 
   setup do
-    previous = Application.get_env(:swoosh, :api_client)
-    Application.put_env(:swoosh, :api_client, Client)
+    Axonn.TestKit.State.global_config(:swoosh, api_client: Client)
 
-    on_exit(fn ->
-      Application.put_env(:swoosh, :api_client, previous)
-      :persistent_term.erase({Client, :response})
-    end)
+    on_exit(fn -> :persistent_term.erase({Client, :response}) end)
 
     :ok
   end

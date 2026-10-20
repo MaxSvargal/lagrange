@@ -24,19 +24,13 @@ defmodule Axonn.Promoted.OneStripeTruth.OneSignatureRuleTest do
   @secret "whsec_contract_secret"
 
   setup do
-    previous = Application.get_env(:axonn, Axonn.Billing)
-
-    Application.put_env(:axonn, Axonn.Billing,
-      provider: Axonn.Billing.Providers.Stripe,
-      secret_key: Secret.new("sk_test_contract"),
-      webhook_secret: Secret.new(@secret)
-    )
-
-    on_exit(fn ->
-      if previous,
-        do: Application.put_env(:axonn, Axonn.Billing, previous),
-        else: Application.delete_env(:axonn, Axonn.Billing)
-    end)
+    Axonn.TestKit.Config.with_config(:axonn, %{
+      Axonn.Billing => [
+        provider: Axonn.Billing.Providers.Stripe,
+        secret_key: Secret.new("sk_test_contract"),
+        webhook_secret: Secret.new(@secret)
+      ]
+    })
 
     :ok
   end
