@@ -366,3 +366,75 @@ context's tests and the tests that use it, not every database test.
 #### Scenario: a hosting change reruns a fraction of the suite {#testing/FR-005/S3}
 - **WHEN** the tests affected by a change to the hosting status watcher are selected
 - **THEN** fewer than a quarter of all test files are selected
+
+### Requirement: `testing/FR-031` — a tier is declared once and every suite, lane and doc table derives from it
+
+Each tier SHALL be declared once, with its tag, the probe or environment
+switch that turns it on, and the lane that runs it. A suite SHALL start by
+naming its repos and the tiers it may hold; every tier whose probe or
+switch is off SHALL be excluded without a line in the suite's helper. A test
+tagged with a tier the registry does not declare SHALL fail before the
+suite's first test, naming the declared tiers. The prepush tier lanes and
+the tier table in the agent docs SHALL be generated from the registry, and
+a gate step SHALL fail when either differs from it. A tier that calls a real
+model SHALL be declared with the live lane: it runs only through
+`mix test.live`, on request, and no gate lane SHALL hold it.
+
+#### Scenario: a package suite excludes a tier it never wrote {#testing/FR-031/S1}
+- **GIVEN** a package suite that names `:integration_cli` among its tiers and whose helper holds no exclusion
+- **WHEN** the suite's start options are read with the CLI switch unset, then set
+- **THEN** `:integration_cli` is excluded in the first and included in the second, and no test body runs
+
+#### Scenario: an undeclared tier is refused {#testing/FR-031/S2}
+- **WHEN** a suite holds a test tagged `:integration_clii`
+- **THEN** the run fails before its first test, naming `:integration_clii` and the declared tiers
+
+#### Scenario: the lanes are the registry {#testing/FR-031/S3}
+- **WHEN** the prepush tier lanes are listed and compared with the registry
+- **THEN** each declared tier with a gate lane has exactly one lane per suite that names it, no lane runs a tier the registry does not declare, and no gate lane holds a live-lane tier such as `:integration_cli`
+
+#### Scenario: the doc table is the registry {#testing/FR-031/S4}
+- **GIVEN** the tier table in the agent docs with one row's switch edited by hand
+- **WHEN** the gate step runs
+- **THEN** it fails naming the row, and its write flag restores the row from the registry
+
+### Requirement: `testing/FR-032` — a grader names the module it reads, and `mix fix` repairs a move or rename
+
+A contract grader that reads source SHALL name the module whose source it
+reads, not its path. When a module a grader names is renamed or its file is
+moved, `mix fix` SHALL rewrite the grader's reference to the module's new
+name through the renames git recorded. A reference with no recorded rename
+SHALL be reported, naming the grader and line, and SHALL be left as it is.
+A grader whose subject is the file layout MAY keep its paths.
+
+#### Scenario: a grader reads by module {#testing/FR-032/S1}
+- **WHEN** a grader asks for the source of a module whose file moved since the grader was written
+- **THEN** it reads the module's current file
+
+#### Scenario: a rename is repaired {#testing/FR-032/S2}
+- **GIVEN** an open change's grader that names a module, and a commit that renamed that module
+- **WHEN** `mix fix` runs
+- **THEN** the grader names the new module, and the grader passes again
+
+#### Scenario: an unresolvable reference is reported {#testing/FR-032/S3}
+- **GIVEN** a grader that names a module that was deleted, with no recorded rename
+- **WHEN** `mix fix` runs
+- **THEN** the grader is unchanged, and the output names the grader, its line and the missing module
+
+### Requirement: `testing/FR-033` — a golden set whose replay differs only in volatile fields is re-recorded by `mix fix`
+
+A golden set SHALL list the fields of its manifest that are volatile. When
+its replay differs from the committed set only in those fields, `mix fix`
+SHALL re-record the set. When any other field differs, `mix fix` SHALL leave
+the set unchanged and report each differing field, item and value. The
+re-record SHALL need no credential and no network, as the replay does.
+
+#### Scenario: only digests moved {#testing/FR-033/S1}
+- **GIVEN** a golden set whose artifacts' content digests changed and whose states, terminal causes and verdicts did not
+- **WHEN** `mix fix` runs
+- **THEN** the set is re-recorded, and the offline replay passes
+
+#### Scenario: a graded field moved {#testing/FR-033/S2}
+- **GIVEN** a golden set whose replayed verdict for one item changed
+- **WHEN** `mix fix` runs
+- **THEN** the set is unchanged, and the output names the set, the item, the field and both values
