@@ -1002,3 +1002,20 @@ For every live route of a router, the test kit SHALL run three examples:
 - **GIVEN** a route with an `:id` parameter
 - **WHEN** a signed-in member visits it with another tenant's record id
 - **THEN** the route answers not found, and no data of that record is rendered
+
+### Requirement: `verification/FR-061` — a smoke journey is a declaration
+
+Each smoke flow `apps/axonn_web/smoke.ceiling` counts SHALL be a journey
+declaration run with `smoke: true`, using only the journey kit's verbs. No
+smoke file SHALL import the browser driver or define its own browser
+helpers. A verb a flow needs that the kit lacks SHALL be added to the kit,
+not written in the file.
+
+#### Scenario: a smoke file holds journeys {#verification/FR-061/S1}
+- **WHEN** the smoke files are read
+- **THEN** each defines its flows with `journey`, and none imports `PhoenixTest.Playwright` or defines a function
+
+#### Scenario: the same journey runs both ways {#verification/FR-061/S2}
+- **GIVEN** a smoke journey
+- **WHEN** it runs without the browser tier and with it
+- **THEN** it passes both times, under LiveViewTest and in the browser

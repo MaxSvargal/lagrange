@@ -810,3 +810,48 @@ reach through its actions.
 - **GIVEN** each state a capture seed builder can produce
 - **WHEN** the same state is reached through the capture's actions from a new capture
 - **THEN** the two records agree on state and on every attribute the screen reads
+
+### Requirement: `testing/FR-038` — a guarded transition is tested for one winner under concurrent callers without a hand-written test
+
+For each action a resource guards with `RequireState`, a suite that uses the
+transitions kit on that resource SHALL derive a test that runs concurrent
+callers of the action from the guarded state and asserts one success, with
+every other caller refused naming the state. The engine kit SHALL derive the
+same test for a trigger raced against a person's decision on one gate.
+
+#### Scenario: a guarded action has one winner {#testing/FR-038/S1}
+- **GIVEN** a resource with an action guarded by `RequireState` and a suite that uses the transitions kit on it
+- **WHEN** the suite runs
+- **THEN** a derived test runs eight concurrent callers, one succeeds, seven are refused naming the guarded state, and removing the guard makes the derived test fail
+
+#### Scenario: expiry against a decision {#testing/FR-038/S2}
+- **GIVEN** a parked gate with an expiry trigger
+- **WHEN** a test declares `race(:expire, :decide, one_winner: true)`
+- **THEN** exactly one of the expiry and the decision changes the run, and the other is refused
+
+### Requirement: `testing/FR-039` — a test declares its config, temp dir and telemetry handlers
+
+A test SHALL set configuration by a `config:` tag, read through the
+per-test override (`testing/FR-025`); SHALL get a temp dir by the `:tmp_dir`
+tag; and SHALL attach a telemetry handler by a `telemetry:` tag that
+delivers events to the test and detaches at exit. A `precommit` step SHALL
+fail on an `Application.put_env` call in a test file the diff touches,
+naming the file, the line and the `config:` tag.
+
+#### Scenario: an async config tag {#testing/FR-039/S1}
+- **GIVEN** two async modules that tag the same key with different values
+- **WHEN** each reads the key from a process it started
+- **THEN** each reads its own value
+
+#### Scenario: a temp dir is gone after the test {#testing/FR-039/S2}
+- **WHEN** a test tagged `:tmp_dir` writes a file and ends
+- **THEN** the directory no longer exists
+
+#### Scenario: a telemetry handler is scoped {#testing/FR-039/S3}
+- **GIVEN** a test tagged with a telemetry event
+- **WHEN** a process the test started emits the event and the test ends
+- **THEN** the test received it, and no handler for that test remains attached
+
+#### Scenario: raw put_env is refused at precommit {#testing/FR-039/S4}
+- **WHEN** a test file the diff touches calls `Application.put_env`
+- **THEN** the step fails naming the file, the line and the `config:` tag
