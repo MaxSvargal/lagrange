@@ -274,6 +274,16 @@ defmodule Ops.Gates do
         fix: {:edit, "each file:line above: a `config:` tag, or with_config/2"}
       ),
       step(
+        "journey_acts",
+        "a smoke journey holds an act that needs a browser, and each client hook is named by one (`verification/FR-062`)",
+        scope: "journey_acts",
+        run: fn argv -> journey_acts(argv) end,
+        needs: [@compile_step],
+        fix:
+          {:edit,
+           "the journey above: `needs: :browser` on the act that does, or `hooks: [...]` naming the hook"}
+      ),
+      step(
         "lint.examples",
         "a changed action has a companion or an untested reason (`verification/FR-009`)",
         scope: "lint.examples",
@@ -1240,6 +1250,16 @@ defmodule Ops.Gates do
     case Ops.TestPutEnv.main(argv) do
       [] -> Mix.shell().info("test_put_env: clean")
       findings -> Mix.raise("test put_env report:\n" <> Enum.join(findings, "\n"))
+    end
+  end
+
+  defp journey_acts(argv) do
+    if !Code.ensure_loaded?(Ops.JourneyActs),
+      do: Code.require_file("ops/lib/journey_acts.ex", @root)
+
+    case Ops.JourneyActs.main(argv) do
+      [] -> Mix.shell().info("journey_acts: clean")
+      findings -> Mix.raise("journey acts report:\n" <> Enum.join(findings, "\n"))
     end
   end
 

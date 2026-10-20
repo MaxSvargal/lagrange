@@ -20,6 +20,21 @@ if Mix.env() == :test do
     with `browser:` merged into the module's `browser_context_opts`. `scenario:`
     names the requirement an act grades.
 
+    Every step says whether it needs a browser (`verification/FR-062`): `needs:
+    :browser` or `needs: :live`, an `act`'s default being `:browser` and every
+    other verb's `:live`. A step that drives a client hook names it with
+    `hooks: ["AxonnWeb.Shell.Canvas.Viewport"]` (the hook's key in the colocated
+    manifest). An act that reads no page, or only what LiveView's test client
+    renders, says `needs: :live` and runs without a browser session; a smoke
+    journey holds at least one step that needs a browser, and every registered
+    hook is named by one (`precommit`'s `journey_acts`). Any reason a person can
+    state is a reason for `needs: :browser`.
+
+        journey :the_workspace_survives, smoke: true do
+          act {Registry, :has_interactions_to_check}, needs: :live
+          act {Reload, :keeps_the_arrangement}, hooks: ["AxonnWeb.Shell.Layout.ClientState"]
+        end
+
         journey :design_frame, smoke: true do
           act :scripts_run_in_document_order, scenario: "studio/FR-045/S2"
           act :reads_at_the_narrowest, browser: [viewport: %{width: 375, height: 900}]
@@ -177,8 +192,10 @@ if Mix.env() == :test do
     defp statements({:__block__, _meta, exprs}), do: exprs
     defp statements(expr), do: [expr]
 
-    defp step({verb, _meta, args}, _name, caller) when verb in @state or verb in @steps do
-      {verb, Enum.map(args || [], &literal(&1, caller))}
+    defp step({verb, _meta, args}, name, caller) when verb in @state or verb in @steps do
+      step = {verb, Enum.map(args || [], &literal(&1, caller))}
+      check_placement!(step, name)
+      step
     end
 
     defp step(other, name, _caller) do
@@ -186,6 +203,42 @@ if Mix.env() == :test do
         description:
           "journey #{inspect(name)}: #{Macro.to_string(other)} is not one of " <>
             inspect(@state ++ @steps)
+    end
+
+    defp check_placement!({verb, args}, name) do
+      case List.last(args) do
+        opts when is_list(opts) and opts != [] ->
+          if Keyword.keyword?(opts), do: check_meta!(verb, opts, name)
+
+        _ ->
+          :ok
+      end
+    end
+
+    defp check_meta!(verb, opts, name) do
+      case Keyword.fetch(opts, :needs) do
+        {:ok, needs} when needs not in [:browser, :live] ->
+          raise CompileError,
+            description:
+              "journey #{inspect(name)}: #{verb} needs: #{inspect(needs)} must be :browser or :live"
+
+        _ ->
+          :ok
+      end
+
+      case Keyword.fetch(opts, :hooks) do
+        {:ok, hooks} when hooks != [] ->
+          if !(is_list(hooks) and Enum.all?(hooks, &is_binary/1)),
+            do:
+              raise(CompileError,
+                description:
+                  "journey #{inspect(name)}: #{verb} hooks: must be a list of hook names, " <>
+                    "for example [\"AxonnWeb.Shell.Canvas.Viewport\"]"
+              )
+
+        _ ->
+          :ok
+      end
     end
 
     defp literal(ast, caller) do

@@ -48,6 +48,7 @@ declares no fix, and `mix gates.check --write` regenerates it.
 | `quarantine` | quarantine tags are owned and dated; the cap is reported (`testing/FR-050`) | whole |  | edit fix the test above, drop its tag |
 | `gate_answers` | test gate answers are declared, via the kit (`testing/FR-034`) | diff |  | edit each file:line above: a declared action, `refuses: true` or answer/3 |
 | `test_put_env` | a test declares its config as a tag, never `Application.put_env` (`testing/FR-039`) | diff |  | edit each file:line above: a `config:` tag, or with_config/2 |
+| `journey_acts` | a smoke journey holds an act that needs a browser, and each client hook is named by one (`verification/FR-062`) | diff | `compile` | edit the journey above: `needs: :browser` on the act that does, or `hooks: [...]` naming the hook |
 | `lint.examples` | a changed action has a companion or an untested reason (`verification/FR-009`) | diff | `compile` | edit the action above: add its `*_examples_test.exs` companion or an `untested` reason |
 | `lint.tautology` | no ensures or expect runs the action it checks (`verification/FR-006`) | diff | `compile` | edit each file:line above: compute the expected value without the action |
 | `domain_graph` | no forbidden context edge; an edge past its baseline is reported (`verification/FR-043`) | diff | `compile` | edit the forbidden edge above: call the export; a reported edge is recorded with `--write-baseline --allow-raise` |
@@ -84,6 +85,7 @@ declares no fix, and `mix gates.check --write` regenerates it.
 | `quarantine` | quarantine tags are owned and dated; the cap is reported (`testing/FR-050`) | whole |  | edit fix the test above, drop its tag |
 | `gate_answers` | test gate answers are declared, via the kit (`testing/FR-034`) | whole |  | edit each file:line above: a declared action, `refuses: true` or answer/3 |
 | `test_put_env` | a test declares its config as a tag, never `Application.put_env` (`testing/FR-039`) | whole |  | edit each file:line above: a `config:` tag, or with_config/2 |
+| `journey_acts` | a smoke journey holds an act that needs a browser, and each client hook is named by one (`verification/FR-062`) | whole | `compile` | edit the journey above: `needs: :browser` on the act that does, or `hooks: [...]` naming the hook |
 | `lint.examples` | a changed action has a companion or an untested reason (`verification/FR-009`) | whole | `compile` | edit the action above: add its `*_examples_test.exs` companion or an `untested` reason |
 | `lint.tautology` | no ensures or expect runs the action it checks (`verification/FR-006`) | whole | `compile` | edit each file:line above: compute the expected value without the action |
 | `domain_graph` | no forbidden context edge; an edge past its baseline is reported (`verification/FR-043`) | whole | `compile` | edit the forbidden edge above: call the export; a reported edge is recorded with `--write-baseline --allow-raise` |
