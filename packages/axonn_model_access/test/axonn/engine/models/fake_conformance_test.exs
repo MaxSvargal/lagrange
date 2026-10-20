@@ -4,6 +4,13 @@ defmodule Axonn.Engine.Models.FakeConformanceTest do
   the same run (`agents/FR-441`).
   """
   use ExUnit.Case, async: true
+  use Axonn.Ports.Conformance, port: :models, adapter: Axonn.Engine.Models.Fake
+
+  use Axonn.Ports.Conformance,
+    port: :models,
+    adapter: Axonn.ModelAccess.EngineModels,
+    tier: :every_push
+
   # guards: agents/FR-441 -- the models fake passes the contract the real adapter does
 
   for adapter <- [Axonn.Engine.Models.Fake, Axonn.ModelAccess.EngineModels] do

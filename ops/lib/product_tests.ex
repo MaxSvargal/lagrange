@@ -1,3 +1,4 @@
+if !Code.ensure_loaded?(Ops.TestKitPaths), do: Code.require_file("test_kit_paths.ex", __DIR__)
 if !Code.ensure_loaded?(Ops.PackageTests), do: Code.require_file("package_tests.ex", __DIR__)
 if !Code.ensure_loaded?(Ops.TestClosure), do: Code.require_file("test_closure.ex", __DIR__)
 
@@ -522,8 +523,11 @@ defmodule Ops.ProductTests do
 
   defp package_of(path) do
     case Path.split(path) do
-      ["packages", package, "lib" | _] -> "packages/" <> package
-      _ -> nil
+      ["packages", package, "lib" | _] ->
+        unless Ops.TestKitPaths.test_kit?(path), do: "packages/" <> package
+
+      _ ->
+        nil
     end
   end
 

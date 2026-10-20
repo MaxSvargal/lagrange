@@ -4,6 +4,13 @@ defmodule Axonn.Engine.Harness.FakeConformanceTest do
   the same run (`agents/FR-441`).
   """
   use ExUnit.Case, async: true
+  use Axonn.Ports.Conformance, port: :harness, adapter: Axonn.Engine.Harness.Fake
+
+  use Axonn.Ports.Conformance,
+    port: :harness,
+    adapter: Axonn.ModelAccess.EngineHarness,
+    tier: :every_push
+
   # guards: agents/FR-441 -- the harness fake passes the contract the real adapter does
 
   alias Axonn.Engine.Harness.Event

@@ -85,6 +85,7 @@ defmodule Ops.ContextExports do
     paths =
       for caller <- @callers,
           path <- Path.wildcard(Path.join([repo_root, caller, "**/*.ex"])),
+          not Ops.TestKitPaths.test_kit?(path),
           do: path
 
     parsed =
