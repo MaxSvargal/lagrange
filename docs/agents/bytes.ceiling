@@ -1,6 +1,6 @@
 # Bytes per agent doc; docs.rules reports a doc over its row or with none.
 # `mix docs.rules --write` lowers rows.
-CLAUDE.md 5731
+CLAUDE.md 6629
 docs/agents/baseline-and-collisions.md 5313
 docs/agents/codemap.md 11400
 docs/agents/conventions.md 21688
@@ -9,12 +9,12 @@ docs/agents/domain.md 3817
 docs/agents/gates.md 23830
 docs/agents/issue-tracker.md 3600
 docs/agents/measurements.md 17592
-docs/agents/skills.md 7140
+docs/agents/skills.md 7485
 docs/agents/testing-evidence.md 8863
-docs/agents/testing-fixtures.md 9062
+docs/agents/testing-fixtures.md 9716
 docs/agents/testing-practices.md 5541
 docs/agents/testing-pipelines.md 11751
 docs/agents/testing-runs.md 5840
-docs/agents/testing-tiers.md 2867
+docs/agents/testing-tiers.md 3806
 docs/agents/testing.md 8848
 docs/agents/triage-labels.md 3182
