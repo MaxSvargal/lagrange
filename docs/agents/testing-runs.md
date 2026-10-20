@@ -13,7 +13,9 @@ migrations and the test helpers. A port in `ops/ports.exs` is crossed only to
 the implementation `config/test.exs` names. A pass is recorded under the hash
 of the closure in `$(git rev-parse --git-common-dir)/axonn-test-passes`,
 shared by every worktree, and a file whose key has a pass does not rerun. A
-failure, a whole-file skip and a `machine_global` file are never recorded;
+failure and a `machine_global` file are never recorded; a file whose every
+test the run excluded is recorded as a skip in `axonn-test-skipped` and is
+not selected again, its tier lane (`mix test.tiers`) keeping its own store;
 `machine_global` files run when their closure changed since the upstream
 base. A module named only at run time is outside the closure: `mix
 test.lanes --full` reports a file that fails under a key that had passed;
