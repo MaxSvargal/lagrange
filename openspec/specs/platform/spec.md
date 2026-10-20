@@ -843,3 +843,71 @@ process, route and queue it has today.
 - **WHEN** a release is built from the platform, the framework and a fixture product
 - **THEN** it boots and a person can sign in, see the fixture's plans and receive the fixture's notification
 - **AND** no hosting process, route or queue is present
+
+### Requirement: `platform/FR-024` — the umbrella's lines are measured per layer from one declaration
+
+`ops/layers.exs` SHALL assign each lib file of the umbrella to one layer:
+`library`, `platform`, `framework` or `product`. A lib file is an `.ex`
+or `.heex` file under `apps/*/lib` or `packages/*/lib`. The declaration
+lists paths per layer. A path ending in `/` covers every file below it;
+any other path covers one file. When more than one path covers a file,
+the longest one decides. A file that no path covers is `unassigned`.
+
+`Ops.Layers.measure/2` SHALL return the newline count of the lib files
+per layer, `unassigned` included. `ops/scripts/layers.exs measure
+[--root DIR]` SHALL print one `<layer> <lines>` line per layer, so a
+milestone's numbers can be reproduced and appended to the change.
+
+#### Scenario: lines are counted per layer, the longest path deciding {#platform/FR-024/S1}
+- **WHEN** a tree has lib files under a library, a platform, a framework and a product path, plus a framework path nested inside a product path, a lib file no path covers, and test files
+- **THEN** the measure gives each layer the newline count of its lib files, the nested file counting for the framework
+- **AND** the uncovered file counts as `unassigned`, and test files count for no layer
+
+#### Scenario: the script prints the measure {#platform/FR-024/S2}
+- **WHEN** `ops/scripts/layers.exs measure --root DIR` runs on that tree
+- **THEN** it exits 0 and prints one `<layer> <lines>` line per layer, with the same numbers
+
+#### Scenario: the umbrella's declaration covers every lib file {#platform/FR-024/S3}
+- **WHEN** the umbrella's `ops/layers.exs` is measured
+- **THEN** no line is `unassigned`
+- **AND** every declared path exists
+
+### Requirement: `platform/FR-025` — a layer names only the public surface below it, and no product module
+
+A module's layer is the layer of the file that defines it. A reference
+counts whether it names an `Axonn`, `AxonnWeb` or `AxonnAdminWeb` module
+in full, through an alias, or in any form `platform/FR-003` counts.
+
+- A product file SHALL name a framework or platform module only when that
+  module is exported in `ops/contexts.exs` or listed under `public:` in
+  `ops/layers.exs`.
+- A framework, platform or library file SHALL NOT name a product module.
+- A library file SHALL NOT name a framework or platform module.
+
+`ops/scripts/layers.exs check [--root DIR]` SHALL print each violation as
+`<kind> <file> <module>`, where the kind is `private` or `upward`, and
+then `layer violations: <count>`. In `mode: :report` it SHALL exit 0. In
+`mode: :blocking` it SHALL exit non-zero when the count is above 0. The
+umbrella's declaration SHALL be `:blocking` once the port is complete.
+
+#### Scenario: a product file naming a private platform module is flagged {#platform/FR-025/S1}
+- **WHEN** a product file names an exported platform module, an unexported platform module and a product module
+- **THEN** the only violation is `private`, naming that file and the unexported module
+
+#### Scenario: a framework file naming a product module is flagged {#platform/FR-025/S2}
+- **WHEN** an engine file names a product module through an alias, and also names an unexported platform module, and a web shell file names a product `AxonnWeb` module
+- **THEN** both product references are `upward` violations
+- **AND** the engine's reference to the platform module is not a violation
+
+#### Scenario: report mode prints the count and exits 0 {#platform/FR-025/S3}
+- **WHEN** the check runs in report mode on a tree with one violation
+- **THEN** it prints the violation and `layer violations: 1`, and exits 0
+
+#### Scenario: blocking mode fails on a violation only {#platform/FR-025/S4}
+- **WHEN** the check runs in blocking mode
+- **THEN** a tree with one violation exits non-zero and prints `layer violations: 1`
+- **AND** a tree with none exits 0 and prints `layer violations: 0`
+
+#### Scenario: the umbrella is a product on the framework {#platform/FR-025/S5}
+- **WHEN** the umbrella's declaration is read and checked
+- **THEN** its mode is `:blocking` and it has no violation
