@@ -466,3 +466,52 @@ runs a real browser.
 - **GIVEN** a model client that raises on any call and an egress guard that refuses every non-loopback host
 - **WHEN** the record task runs
 - **THEN** it writes the fixture, whose digest matches the current inputs, and the fixture check passes
+
+### Requirement: `testing/FR-040` — an engine test settles a run on a fake clock it advances, never on wall time, unless it asks for the real clock
+
+The engine test kit SHALL drive a run on a fake clock unless the test opts
+out. When only snoozed or scheduled jobs are left, the kit SHALL advance the
+fake clock to the earliest job's scheduled time and drain again, until the
+run ends, opens a gate or reaches the test's `until` bound. No settle step
+SHALL sleep, poll on a timer or read the wall clock. A test that binds or
+advances the fake clock itself SHALL keep control of every advance: its
+drive stops at the timer. A test that declares the real clock SHALL settle
+on wall time within its bound, as before this requirement.
+
+#### Scenario: a snoozing stage settles without waiting {#testing/FR-040/S1}
+- **GIVEN** a pipeline whose second stage snoozes for 60 seconds before it runs
+- **WHEN** a test that set no clock option drives the run
+- **THEN** the run ends, the second stage ran once, the fake clock reads 60 seconds past the start, and the drive took under one second of wall time
+
+#### Scenario: the outcome does not follow the machine's load {#testing/FR-040/S2}
+- **GIVEN** the pipeline of S1 and a scheduler that delays every process by up to 200 ms at random
+- **WHEN** the drive runs 20 times
+- **THEN** each run ends in the same state with the same stage order
+
+#### Scenario: a test that owns the clock stops at the timer {#testing/FR-040/S3}
+- **GIVEN** a test that binds the fake clock itself
+- **WHEN** it drives the run of S1
+- **THEN** the drive stops with `stop: :timer` and the second stage has not run, until the test advances the clock 60 seconds and drives again
+
+#### Scenario: the real clock is a declared choice {#testing/FR-040/S4}
+- **GIVEN** a test module that declares `real_clock: true` and a stage that snoozes for 50 ms
+- **WHEN** it drives the run
+- **THEN** no fake clock is bound, the run ends, and the drive took at least 50 ms of wall time
+
+### Requirement: `testing/FR-041` — the engine's run path reads the time only through the engine clock
+
+The engine package and the stage modules a run executes SHALL read the
+current time only through the engine clock, so a bound fake clock reaches
+every time the run path reads. A `precommit` step SHALL fail on a direct
+wall-clock call in those trees, naming the file, the line and the engine
+clock's function to use. The engine clock's own module is the one place
+that reads the wall clock.
+
+#### Scenario: a direct call is refused {#testing/FR-041/S1}
+- **GIVEN** a stage module under the engine's run path with a new `DateTime.utc_now()` call
+- **WHEN** `precommit` runs
+- **THEN** it fails naming the file, the line and `Engine.Clock.now/0`
+
+#### Scenario: the run path is clean {#testing/FR-041/S2}
+- **WHEN** the engine package and the stage modules a run executes are searched for direct wall-clock calls
+- **THEN** only the engine clock's module holds one
