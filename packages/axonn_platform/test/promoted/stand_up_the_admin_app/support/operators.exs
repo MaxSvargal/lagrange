@@ -44,8 +44,8 @@ defmodule Axonn.Promoted.StandUpTheAdminApp.StandUpAdmin.Operators do
 
   @doc "Runs an operator mix task in this process; returns `{info, error}` lines."
   def run_task(task, args) do
-    previous = Mix.shell()
-    Mix.shell(Mix.Shell.Process)
+    previous = Process.get(Axonn.TestKit.Shell)
+    Axonn.TestKit.Shell.capture()
 
     try do
       exit_reason =
@@ -58,7 +58,7 @@ defmodule Axonn.Promoted.StandUpTheAdminApp.StandUpAdmin.Operators do
 
       {lines(:info), lines(:error), exit_reason}
     after
-      Mix.shell(previous)
+      if !previous, do: Process.delete(Axonn.TestKit.Shell)
     end
   end
 
