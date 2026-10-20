@@ -78,6 +78,21 @@ defmodule AxonnGen.AccountsTest do
     assert Accounts.wire(files, "tasks", plan(["accounts"], "account")) == files
   end
 
+  test "accounts over a visitor app render its operations and page data for the signed-in person" do
+    live = &%{plan(&1, "visitor") | render: "live"}
+    visitor = Plan.render(live.([]), app: "tasks")
+    accounts = Plan.render(live.(["accounts"]), app: "tasks")
+    rendered = ~w(lib/tasks_web/operations.ex lib/tasks_web/page_data.ex)
+
+    files =
+      Accounts.wire(Map.merge(@base, Map.take(visitor, rendered)), "tasks", live.(["accounts"]))
+
+    assert map_size(Map.take(accounts, rendered)) == 2
+    refute Map.take(visitor, rendered) == Map.take(accounts, rendered)
+    assert Map.take(files, rendered) == Map.take(accounts, rendered)
+    assert Accounts.wire(files, "tasks", live.(["accounts"])) == files
+  end
+
   test "a scoped entity other seeds point at seeds no row, and what points at it seeds none" do
     seeds =
       "\ndeal_seeds =\n  case Ash.read!(Tasks.Content.Deal) do\n    [] -> :seed\n  end\n" <>

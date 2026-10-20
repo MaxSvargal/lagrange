@@ -11,6 +11,8 @@ defmodule AxonnGen.Accounts do
   alias AxonnGen.Accounts.{OwnerSources, Sources, TeamSources}
   alias AxonnGen.{Backend, Plan}
 
+  @visitor_shaped ~r/def run\(_unknown, _params, _visitor\)|def load\(page, _?visitor_id\b/
+
   @doc "`files`, as `path => contents`, wired for the accounts and organizations `plan` needs."
   @spec wire(%{Path.t() => String.t()}, String.t(), Plan.t()) :: %{Path.t() => String.t()}
   def wire(files, app, %Plan{} = plan) do
@@ -23,6 +25,7 @@ defmodule AxonnGen.Accounts do
       |> upgrade(app, organizations?)
       |> Backend.wire(Enum.map(edits(app, organizations?), &spelled(&1, spell)))
       |> replace_all(app)
+      |> for_who(app, plan)
       |> without_scoped_seeds(app, plan)
       |> gated(app, plan, organizations?)
       |> AxonnGen.Entitlements.wire(app, plan)
@@ -226,6 +229,16 @@ defmodule AxonnGen.Accounts do
       _none ->
         files
     end
+  end
+
+  defp for_who(files, app, plan) do
+    rendered = Plan.render(plan, app: app)
+
+    for path <- ["lib/#{app}_web/operations.ex", "lib/#{app}_web/page_data.ex"],
+        is_map_key(rendered, path),
+        Map.get(files, path, "") =~ @visitor_shaped,
+        reduce: files,
+        do: (files -> Map.put(files, path, rendered[path]))
   end
 
   defp without_scoped_seeds(files, app, plan) do
