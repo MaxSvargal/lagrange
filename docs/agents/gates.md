@@ -47,6 +47,7 @@ declares no fix, and `mix gates.check --write` regenerates it.
 | `product_tests` | framework form, keyed, no sleep, sync reason, under test.ceiling (`testing/FR-011`..`FR-015`) | diff |  | edit each file:line above; raise test.ceiling only with a `Ratchet-Raise:` trailer |
 | `quarantine` | quarantine tags are owned, dated, capped (`testing/FR-050`) | whole |  | edit fix the test above, drop its tag |
 | `gate_answers` | test gate answers are declared, via the kit (`testing/FR-034`) | diff |  | edit each file:line above: a declared action, `refuses: true` or answer/3 |
+| `test_put_env` | a test declares its config as a tag, never `Application.put_env` (`testing/FR-039`) | diff |  | edit each file:line above: a `config:` tag, or with_config/2 |
 | `lint.examples` | a changed action has a companion or an untested reason (`verification/FR-009`) | diff | `compile` | edit the action above: add its `*_examples_test.exs` companion or an `untested` reason |
 | `lint.tautology` | no ensures or expect runs the action it checks (`verification/FR-006`) | diff | `compile` | edit each file:line above: compute the expected value without the action |
 | `domain_graph` | no context edge past its baseline or a forbidden rule (`verification/FR-043`) | diff | `compile` | edit the edge above: call the export; a raise is the script's `--write-baseline --allow-raise` and a reason |
@@ -82,6 +83,7 @@ declares no fix, and `mix gates.check --write` regenerates it.
 | `product_tests` | framework form, keyed, no sleep, sync reason, under test.ceiling (`testing/FR-011`..`FR-015`) | whole |  | edit each file:line above; raise test.ceiling only with a `Ratchet-Raise:` trailer |
 | `quarantine` | quarantine tags are owned, dated, capped (`testing/FR-050`) | whole |  | edit fix the test above, drop its tag |
 | `gate_answers` | test gate answers are declared, via the kit (`testing/FR-034`) | whole |  | edit each file:line above: a declared action, `refuses: true` or answer/3 |
+| `test_put_env` | a test declares its config as a tag, never `Application.put_env` (`testing/FR-039`) | whole |  | edit each file:line above: a `config:` tag, or with_config/2 |
 | `lint.examples` | a changed action has a companion or an untested reason (`verification/FR-009`) | whole | `compile` | edit the action above: add its `*_examples_test.exs` companion or an `untested` reason |
 | `lint.tautology` | no ensures or expect runs the action it checks (`verification/FR-006`) | whole | `compile` | edit each file:line above: compute the expected value without the action |
 | `domain_graph` | no context edge past its baseline or a forbidden rule (`verification/FR-043`) | whole | `compile` | edit the edge above: call the export; a raise is the script's `--write-baseline --allow-raise` and a reason |
