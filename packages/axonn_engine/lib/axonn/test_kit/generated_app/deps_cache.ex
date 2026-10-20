@@ -38,7 +38,28 @@ if Mix.env() == :test do
       key = key(lock)
       dir = Path.join(Keyword.get_lazy(opts, :root, &root/0), key)
 
-      if File.dir?(dir), do: {:reused, dir}, else: build(app_root, key, dir, opts)
+      if whole?(dir) do
+        {:reused, dir}
+      else
+        discard(dir)
+        build(app_root, key, dir, opts)
+      end
+    end
+
+    defp whole?(dir) do
+      File.dir?(dir) and
+        Enum.all?(ls(Path.join(dir, "deps")), fn name ->
+          Enum.any?(
+            ls(Path.join([dir, "deps", name])),
+            &File.regular?(Path.join([dir, "deps", name, &1]))
+          )
+        end)
+    end
+
+    defp discard(dir) do
+      trash = "#{dir}.stale-#{System.unique_integer([:positive])}"
+      if File.rename(dir, trash) == :ok, do: File.rm_rf(trash)
+      :ok
     end
 
     defp build(app_root, key, dir, opts) do
@@ -66,8 +87,11 @@ if Mix.env() == :test do
 
     defp publish(staging, dir) do
       case File.rename(staging, dir) do
-        :ok -> {:built, dir}
-        {:error, _taken} -> if File.dir?(dir), do: {:reused, dir}, else: {:error, "could not publish #{dir}"}
+        :ok ->
+          {:built, dir}
+
+        {:error, _taken} ->
+          if File.dir?(dir), do: {:reused, dir}, else: {:error, "could not publish #{dir}"}
       end
     end
 
