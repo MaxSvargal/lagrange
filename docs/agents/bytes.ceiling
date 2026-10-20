@@ -6,12 +6,12 @@ docs/agents/codemap.md 11400
 docs/agents/conventions.md 22141
 docs/agents/debugging.md 11043
 docs/agents/domain.md 3817
-docs/agents/gates.md 22263
+docs/agents/gates.md 22620
 docs/agents/issue-tracker.md 3600
 docs/agents/measurements.md 17592
 docs/agents/skills.md 7140
 docs/agents/testing-evidence.md 7915
-docs/agents/testing-fixtures.md 6702
+docs/agents/testing-fixtures.md 8197
 docs/agents/testing-practices.md 5541
 docs/agents/testing-pipelines.md 11744
 docs/agents/testing-runs.md 5853
