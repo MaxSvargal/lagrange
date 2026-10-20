@@ -19,7 +19,7 @@ defmodule Ops.TestClosure do
   @global ~r{^(?:mix\.lock|config/.+|(?:apps|packages)/[^/]+/priv/repo/(?:migrations/.+|splits\.exs)|apps/[^/]+/test/test_helper\.exs)$}
 
   @machine_global ~r/@(?:module|describe)?tag\s*\(?\s*(?::machine_global\b|machine_global:\s*true)/
-  @shares_the_machine ~r/@(?:module|describe)?tag\s*\(?\s*(?::tmp_dir\b|tmp_dir:|:integration_docker\b)/
+  @shares_the_machine ~r/@(?:module|describe)?tag\s*\(?\s*(?::tmp_dir\b|tmp_dir:|:integration_docker\b)|System\.cmd\(\s*"mix",\s*\["test"/
   @tree ~r/@moduletag\s*\(?\s*closure:\s*:tree\b/
   @scan 2
 
@@ -60,7 +60,7 @@ defmodule Ops.TestClosure do
 
   @doc """
   Whether `test` cannot run beside another seed of itself: it is machine-global,
-  writes a `:tmp_dir` (a fixed path under its app), or drives the Docker sandbox.
+  writes a `:tmp_dir` (a fixed path under its app), drives the Docker sandbox, or runs `mix test` in a child.
   """
   def shares_the_machine?(%Graph{root: root} = graph, test) do
     machine_global?(graph, test) or

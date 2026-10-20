@@ -180,10 +180,10 @@ operations:
   apply:
     guidance:
       - One task per iteration. Finish it and stop.
-      - Make the smallest complete change: reuse before you write, no
+      - "Make the smallest complete change: reuse before you write, no
         abstraction, option or for-later code the task does not ask for, but
         reach every caller, test and fixture the change breaks. Report what you
-        skipped or did not check.
+        skipped or did not check."
       - At most TWO sub-agents at once; wait for two to report before a third.
         Every lane reports into this one context window. For a fact one
         `git grep` finds, use none. Only the user asking for parallel work

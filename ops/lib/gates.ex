@@ -271,7 +271,9 @@ defmodule Ops.Gates do
         "a test declares its config and OS env, never `Application.put_env` or `System.put_env` (`testing/FR-039`, `testing/FR-049`)",
         scope: "test_put_env",
         run: fn argv -> test_put_env(argv) end,
-        fix: {:edit, "each file:line above: a `config:` tag or with_config/2; an `env:` tag or with_env/1"}
+        fix:
+          {:edit,
+           "each file:line above: a `config:` tag or with_config/2; an `env:` tag or with_env/1"}
       ),
       step(
         "journey_acts",
@@ -1110,7 +1112,8 @@ defmodule Ops.Gates do
       for finding <- Ops.ScenarioLinks.for_diff(@root, if(whole?, do: [], else: paths)),
           do: "  #{finding.file}#{if finding.line, do: ":#{finding.line}"} #{finding.detail}"
 
-    findings = (for {app, finding} <- hard, do: "  #{where(app, finding)} #{finding.detail}") ++ links
+    findings =
+      for({app, finding} <- hard, do: "  #{where(app, finding)} #{finding.detail}") ++ links
 
     if findings == [],
       do: Mix.shell().info("product_tests: #{length(apps)} apps clean"),
@@ -1245,12 +1248,26 @@ defmodule Ops.Gates do
         do: report
   end
 
+  defp assets_decided("apps/axonn_web", dir, files) do
+    System.cmd("mix", ["axonn_web.test.assets" | files],
+      cd: dir,
+      env: [{"MIX_ENV", "test"}],
+      stderr_to_stdout: true
+    )
+
+    [{"AXONN_WEB_ASSETS_DECIDED", "1"}]
+  end
+
+  defp assets_decided(_app, _dir, _files), do: []
+
   defp repeat_batch(app, dir, batch, label, runs, keys, steady, passes) do
+    files = Enum.map(batch, &elem(&1, 1))
+
     results =
       Ops.PackageTests.seeded_runs(dir, runs,
-        files: Enum.map(batch, &elem(&1, 1)),
+        files: files,
         side_by_side: true,
-        env: [{"AXONN_TEST_FRESH_DB", "1"}],
+        env: [{"AXONN_TEST_FRESH_DB", "1"} | assets_decided(app, dir, files)],
         progress: &Mix.shell().info("product_repeat: #{app} batch #{label} " <> &1)
       )
 
