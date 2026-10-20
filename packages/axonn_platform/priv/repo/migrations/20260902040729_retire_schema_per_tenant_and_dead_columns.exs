@@ -49,6 +49,12 @@ defmodule Axonn.Repo.Migrations.RetireSchemaPerTenantAndDeadColumns do
       remove :schema_name
     end
 
+    drop_if_exists unique_index(:tenant_rollout_states, [:schema_rollout_id, :tenant_id],
+                     name: "tenant_rollout_states_unique_tenant_per_rollout_index"
+                   )
+
+    drop_if_exists table(:tenant_rollout_states)
+
     drop_if_exists unique_index(:schema_rollouts, [:version],
                      name: "schema_rollouts_unique_version_index"
                    )
@@ -123,6 +129,46 @@ defmodule Axonn.Repo.Migrations.RetireSchemaPerTenantAndDeadColumns do
 
     create unique_index(:schema_rollouts, [:version],
              name: "schema_rollouts_unique_version_index"
+           )
+
+    create table(:tenant_rollout_states, primary_key: false) do
+      add :id, :uuid, null: false, default: fragment("uuid_generate_v7()"), primary_key: true
+      add :status, :text, null: false, default: "pending"
+      add :failure_reason, :text
+      add :attempts, :bigint, null: false, default: 0
+      add :applied_at, :utc_datetime_usec
+
+      add :inserted_at, :utc_datetime_usec,
+        null: false,
+        default: fragment("(now() AT TIME ZONE 'utc')")
+
+      add :updated_at, :utc_datetime_usec,
+        null: false,
+        default: fragment("(now() AT TIME ZONE 'utc')")
+
+      add :schema_rollout_id,
+          references(:schema_rollouts,
+            column: :id,
+            name: "tenant_rollout_states_schema_rollout_id_fkey",
+            type: :uuid,
+            prefix: "public",
+            on_delete: :delete_all
+          ),
+          null: false
+
+      add :tenant_id,
+          references(:tenants,
+            column: :id,
+            name: "tenant_rollout_states_tenant_id_fkey",
+            type: :uuid,
+            prefix: "public",
+            on_delete: :delete_all
+          ),
+          null: false
+    end
+
+    create unique_index(:tenant_rollout_states, [:schema_rollout_id, :tenant_id],
+             name: "tenant_rollout_states_unique_tenant_per_rollout_index"
            )
 
     alter table(:tenants) do

@@ -4,7 +4,10 @@ alias Axonn.Platform.TestRepo
 
 TestRepo
 |> Ecto.Migrator.run(
-  Path.expand("../../../apps/axonn/priv/repo/migrations", __DIR__),
+  Enum.map(
+    ~w(packages/axonn_platform packages/axonn_model_access packages/axonn_engine apps/axonn),
+    &Path.expand("../../../#{&1}/priv/repo/migrations", __DIR__)
+  ),
   :up,
   all: true,
   log: false

@@ -20,14 +20,14 @@ defmodule Axonn.Billing.KeepPaidTenantsPaidTest do
 
   unless Code.ensure_loaded?(@migration) do
     Code.require_file(
-      "../../../../../apps/axonn/priv/repo/migrations/20260930070730_keep_paid_tenants_paid.exs",
+      "../../../priv/repo/migrations/20260930070730_keep_paid_tenants_paid.exs",
       __DIR__
     )
   end
 
   unless Code.ensure_loaded?(Axonn.Repo.Migrations.MovePaidPlansToPro) do
     Code.require_file(
-      "../../../../../apps/axonn/priv/repo/migrations/20261007083400_move_paid_plans_to_pro.exs",
+      "../../../priv/repo/migrations/20261007083400_move_paid_plans_to_pro.exs",
       __DIR__
     )
   end

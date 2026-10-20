@@ -18,7 +18,7 @@ defmodule Axonn.Accounts.SubjectRefMigrationTest do
 
   unless Code.ensure_loaded?(@migration) do
     Code.require_file(
-      "../../../../../apps/axonn/priv/repo/migrations/20261017091106_rename_notification_preference_subject_ref.exs",
+      "../../../priv/repo/migrations/20261017091106_rename_notification_preference_subject_ref.exs",
       __DIR__
     )
   end
