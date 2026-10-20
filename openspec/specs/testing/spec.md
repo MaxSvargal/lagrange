@@ -979,3 +979,42 @@ pass, naming the file as a closure miss. A closure miss SHALL fail the run.
 #### Scenario: a stale pass is reported as a miss {#testing/FR-004/S1}
 - **WHEN** a full run fails a test file whose key has a recorded pass
 - **THEN** the run reports that file as a closure miss and fails
+
+### Requirement: `testing/FR-049` — a test declares the environment and credentials it runs with, and no test writes the node's OS environment
+
+Runtime code SHALL read OS environment variables through one reader. Under
+`:test`, the reader SHALL first consult the environment the calling test
+declared, carried to every process started on that test's behalf; a
+variable the test declared unset SHALL read as unset. A `:prod` build SHALL
+contain no read of a test's declared environment. The model client SHALL
+obtain credentials from a credential provider; the default provider SHALL
+read the same variables, in the same order, as before this requirement. A
+test that declares no credential provider and no credential SHALL reach no
+credential. A `precommit` step SHALL fail on a test file that writes or
+deletes an OS environment variable, naming the file, the line and the
+declaration to use, except at enumerated sites whose subject is boot-time
+configuration.
+
+#### Scenario: two async tests see their own environment {#testing/FR-049/S1}
+- **GIVEN** two async tests that declare different values for one variable, and a process each starts that reads it through the reader
+- **WHEN** both run
+- **THEN** each process reads its own test's value, and the node's OS environment is unchanged
+
+#### Scenario: an offline replay reaches no credential and no network {#testing/FR-049/S2}
+- **GIVEN** the node's OS environment holding a model credential, and a test that declares the empty credential provider and a stub transport
+- **WHEN** the golden set replays
+- **THEN** the replay passes, no credential is read, and no socket is opened
+
+#### Scenario: a person's credential resolves as before {#testing/FR-049/S3}
+- **GIVEN** each combination of the operator credential, an organisation key and the delegated dev grant set in the environment
+- **WHEN** the default provider resolves the credential for a run
+- **THEN** it returns the same credential the lookup returned before this requirement
+
+#### Scenario: production holds no test environment read {#testing/FR-049/S4}
+- **WHEN** the platform is compiled for `:prod`
+- **THEN** no module contains a read of a test's declared environment
+
+#### Scenario: a raw OS env write is refused {#testing/FR-049/S5}
+- **GIVEN** a test file outside the enumerated sites with a new `System.put_env/2` call
+- **WHEN** `precommit` runs
+- **THEN** it fails naming the file, the line and `with_env/1`
