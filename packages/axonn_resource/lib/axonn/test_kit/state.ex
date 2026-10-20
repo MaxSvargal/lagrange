@@ -19,7 +19,7 @@ if Mix.env() == :test do
       end
     end
 
-    @doc "Applies the calling test's tags once; returns them with the watcher."
+    @doc false
     @spec setup(map()) :: map()
     def setup(tags) do
       case Process.get(@key) do
@@ -65,7 +65,7 @@ if Mix.env() == :test do
 
       saved =
         for {key, value} <- entries do
-          previous = Application.fetch_env(app, key)
+          previous = Axonn.Config.fetch_env(app, key)
           Application.put_env(app, key, value)
           {app, key, previous}
         end
