@@ -1,7 +1,7 @@
 defmodule Axonn.Verification.Recorder do
   @moduledoc """
   Where a recorded violation goes (`verification/FR-005`), named by
-  `config :axonn_resource, Axonn.Verification, recorder:`. A recorder that
+  `config :axonn_resource, Axonn.Verification.Runtime, recorder:`. A recorder that
   raises is logged and swallowed by `Axonn.Verification.Runtime`.
   """
 

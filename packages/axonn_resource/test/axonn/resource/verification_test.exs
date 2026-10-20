@@ -102,14 +102,14 @@ defmodule Axonn.Resource.VerificationTest do
 
   setup do
     :ok = Ecto.Adapters.SQL.Sandbox.checkout(TestRepo)
-    old = Axonn.Config.get_env(:axonn_resource, Axonn.Verification, [])
+    old = Axonn.Config.get_env(:axonn_resource, Axonn.Verification.Runtime, [])
     %{config: old}
   end
 
   defp mode(config, mode),
     do:
       Axonn.TestKit.Config.with_config(:axonn_resource, %{
-        Axonn.Verification => Keyword.put(config, :mode, mode)
+        Axonn.Verification.Runtime => Keyword.put(config, :mode, mode)
       })
 
   defp counter, do: Counter |> Ash.Changeset.for_create(:create, %{n: 1}) |> Ash.create!()
