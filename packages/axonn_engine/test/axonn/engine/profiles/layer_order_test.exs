@@ -33,7 +33,7 @@ defmodule Axonn.Engine.Profiles.LayerOrderTest do
     assert Enum.sort(Profiles.run_scoped()) == [:escalated, :person]
   end
 
-  @tag subject: "Axonn.Engine.Profiles.LayerKind.values/0"
+  @tag subject: "Axonn.Engine.Profiles"
   test "every layer kind is a value a stored layer may carry" do
     values = Profiles.LayerKind.values()
     assert Enum.sort(values) == Enum.sort(Keyword.keys(Profiles.scope_ranks()))

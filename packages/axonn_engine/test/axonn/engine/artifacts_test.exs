@@ -19,14 +19,14 @@ defmodule Axonn.Engine.ArtifactsTest do
   end
 
   describe "the type" do
-    @tag subject: "Axonn.Engine.ArtifactType.cast_stored/2#retired"
+    @tag subject: "Axonn.Engine.Artifacts#retired"
     test "a retired type's stored row still loads" do
       assert {:ok, :draft} = Ash.Type.cast_stored(ArtifactType, "draft", [])
       assert {:ok, :kept} = Ash.Type.cast_input(ArtifactType, "kept", [])
       assert :draft in ArtifactType.values()
     end
 
-    @tag subject: "Axonn.Engine.ArtifactType.cast_input/2#no_atom"
+    @tag subject: "Axonn.Engine.Artifacts#no_atom"
     test "casting an undeclared type's string fails without creating an atom" do
       name = "never_declared_#{System.unique_integer([:positive])}"
 

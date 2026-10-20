@@ -15,7 +15,7 @@ defmodule Axonn.Engine.ASecondJobForAHandedOffStageTest do
   alias Axonn.Platform.TestRepo, as: Repo
   alias Axonn.Engine.Test.Generators
 
-  @tag subject: "agents-runs/a-second-job-for-a-handed-off-stage/second-job-finished-stage-calls"
+  @tag subject: "Axonn.Engine.StageLease/second-job-finished-stage-calls"
   test "a second job for a finished stage calls no executor" do
     run = running_run()
 

@@ -15,7 +15,7 @@ defmodule Axonn.Engine.AStaleRunWriteIsRefusedTest do
   alias Axonn.Engine
   alias Axonn.Engine.Test.Generators
 
-  @tag subject: "agents-runs/a-stale-run-write-is-refused/completion-built-read-taken-before"
+  @tag subject: "Axonn.Engine/completion-built-read-taken-before"
   test "a completion built from a read taken before a cancellation leaves the run cancelled" do
     {run, scope} = running_run()
     read_while_running = Engine.get_run!(run.id, authorize?: false)

@@ -28,7 +28,7 @@ defmodule Axonn.Engine.Scheduling.TriggersConvergeWithoutAnActorTest do
   alias Axonn.Engine.Test.Triggers
 
   @tag subject:
-         "agents-runs/scheduling-triggers-converge-without-an-actor/trigger-s-worker-converges-record"
+         "Axonn.Engine/trigger-s-worker-converges-record"
   test "the trigger's worker converges a record with no actor at all" do
     run = abandoned_run("s6-trigger")
 
@@ -45,7 +45,7 @@ defmodule Axonn.Engine.Scheduling.TriggersConvergeWithoutAnActorTest do
   end
 
   @tag subject:
-         "agents-runs/scheduling-triggers-converge-without-an-actor/same-cancel-action-called-ordinary"
+         "Axonn.Engine/same-cancel-action-called-ordinary"
   test "the same :cancel action, called the ordinary way with no actor, is refused" do
     run = abandoned_run("s6-ordinary")
 

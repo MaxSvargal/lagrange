@@ -18,21 +18,21 @@ defmodule Axonn.Engine.RawStreamDefaultTest do
   @instruction "add a health endpoint to the gateway"
 
   describe "the switch's default (agents: 'Keeping the raw undecoded stream is a decision')" do
-    @tag subject: "agents-runs/raw-stream-default/tenant-run-created-without-mentioning"
+    @tag subject: "Axonn.Engine.Run/tenant-run-created-without-mentioning"
     @tag given: [:tenant]
     test "a tenant and a run created without mentioning it read false", %{tenant: tenant} do
       refute tenant.capture_raw_stream_by_default?
       refute admit(tenant).capture_raw_stream?
     end
 
-    @tag subject: "agents-runs/raw-stream-default/run-admitted-under-tenant-default-has"
+    @tag subject: "Axonn.Engine.Run/run-admitted-under-tenant-default-has"
     test "a run admitted under a tenant with the default on has it on" do
       tenant = with_stream_default(Generators.Tenancy.active_tenant(), true)
 
       assert admit(tenant).capture_raw_stream?
     end
 
-    @tag subject: "agents-runs/raw-stream-default/run-admitted-under-tenant-default-off-has"
+    @tag subject: "Axonn.Engine.Run/run-admitted-under-tenant-default-off-has"
     test "a run admitted under a tenant with the default off has it off" do
       tenant = with_stream_default(Generators.Tenancy.active_tenant(), false)
 
@@ -43,7 +43,7 @@ defmodule Axonn.Engine.RawStreamDefaultTest do
     # for the raw stream on a tenant that did not turn it on -- the request is refused
     # rather than quietly ignored, which is what stops a client library from
     # believing it opted a run in.
-    @tag subject: "agents-runs/raw-stream-default/caller-cannot-turn-stream-tenant"
+    @tag subject: "Axonn.Engine.Run/caller-cannot-turn-stream-tenant"
     @tag given: [:tenant]
     test "a caller cannot turn the raw stream on for a tenant that did not", %{tenant: tenant} do
       assert_raise Ash.Error.Invalid, ~r/raw_stream\?/, fn ->
@@ -56,7 +56,7 @@ defmodule Axonn.Engine.RawStreamDefaultTest do
     # ⚠️ Runs platform-wide and outside any tenant context, the way the
     # `:abandoned` sweep does: a sweep that can only see one tenant is a sweep
     # that silently keeps every other tenant's stream.
-    @tag subject: "agents-runs/raw-stream-default/only-streams-older-than-cutoff"
+    @tag subject: "Axonn.Engine.Run/only-streams-older-than-cutoff"
     test "only streams older than the cutoff, and only ones that were kept" do
       tenant = with_stream_default(Generators.Tenancy.active_tenant(), true)
 

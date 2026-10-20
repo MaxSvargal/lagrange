@@ -8,7 +8,7 @@ defmodule Axonn.Engine.Roles.ReadsTest do
 
   describe "agents/FR-278: a role declares what it reads" do
     for role <- Base.implemented() do
-      @tag subject: "Axonn.Engine.Roles.Base.reads/0##{role}"
+      @tag subject: "Axonn.Engine.Atlas.Reads##{role}"
       test "#{role}'s reads/0 is what its source reads" do
         {:ok, module} = Base.module_for(unquote(role))
 

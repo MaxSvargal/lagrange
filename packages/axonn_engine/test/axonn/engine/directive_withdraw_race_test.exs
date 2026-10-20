@@ -18,7 +18,7 @@ defmodule Axonn.Engine.DirectiveWithdrawRaceTest do
 
   @rounds 100
 
-  @tag subject: "agents-runs/directive-withdraw-race/withdrawal-racing-boundary-sets-exactly"
+  @tag subject: "Axonn.Engine.Directives/withdrawal-racing-boundary-sets-exactly"
   test "a withdrawal racing a boundary sets exactly one stamp, 100 times (studio/FR-287/S5)" do
     ctx = fixture()
 

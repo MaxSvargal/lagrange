@@ -24,7 +24,7 @@ defmodule Axonn.Engine.Scheduling.OneStuckRecordDoesNotStopTheOthersTest do
   alias Axonn.Engine.Test.Triggers
 
   @tag subject:
-         "agents-runs/scheduling-one-stuck-record-does-not-stop-the-others/gate-cannot-converge-does-not"
+         "Axonn.Engine/gate-cannot-converge-does-not"
   test "a gate that cannot converge does not block the others from converging" do
     stuck = open_expired_gate("s2-stuck")
     ok_a = open_expired_gate("s2-ok-a")

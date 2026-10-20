@@ -23,7 +23,7 @@ defmodule Axonn.Engine.Models.FakeConformanceTest do
         assert Axonn.Engine.Models in List.flatten(behaviours)
       end
 
-      @tag subject: "agents-runs/models-fake-conformance/reads-tier-either-form-ranks"
+      @tag subject: "Axonn.Engine.Models/reads-tier-either-form-ranks"
       test "reads a tier from either form and ranks every tier apart" do
         tiers = @adapter.tiers()
         assert Enum.any?(tiers) and Enum.all?(tiers, &is_atom/1)
@@ -38,7 +38,7 @@ defmodule Axonn.Engine.Models.FakeConformanceTest do
         assert Enum.all?(ranks, &is_integer/1) and Enum.uniq(ranks) == ranks
       end
 
-      @tag subject: "agents-runs/models-fake-conformance/ranks-every-effort-no-unknown"
+      @tag subject: "Axonn.Engine.Models/ranks-every-effort-no-unknown"
       test "ranks every effort and no unknown one" do
         efforts = @adapter.efforts()
         assert Enum.any?(efforts) and Enum.all?(efforts, &is_binary/1)
@@ -46,7 +46,7 @@ defmodule Axonn.Engine.Models.FakeConformanceTest do
         assert @adapter.effort_rank(nil) == nil
       end
 
-      @tag subject: "agents-runs/models-fake-conformance/bounds-role-s-stage-above"
+      @tag subject: "Axonn.Engine.Models/bounds-role-s-stage-above"
       test "bounds a role's stage above its silence deadline" do
         assert %{silence_ms: silence, ceiling_ms: nil} = @adapter.bounds(nil)
         assert silence > 0
@@ -55,12 +55,12 @@ defmodule Axonn.Engine.Models.FakeConformanceTest do
         assert ceiling > silence
       end
 
-      @tag subject: "agents-runs/models-fake-conformance/refuses-model-catalogue-does-not"
+      @tag subject: "Axonn.Engine.Models/refuses-model-catalogue-does-not"
       test "refuses a model the catalogue does not hold" do
         assert {:error, :unknown_model} = @adapter.check("no-such-model", :anthropic)
       end
 
-      @tag subject: "agents-runs/models-fake-conformance/lists-built-tools-image-shapes"
+      @tag subject: "Axonn.Engine.Models/lists-built-tools-image-shapes"
       test "lists built-in tools and image shapes" do
         assert Enum.all?(@adapter.builtin_tools(), &is_binary/1)
         assert Enum.all?(@adapter.image_sizes(), &is_atom/1)

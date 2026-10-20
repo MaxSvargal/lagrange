@@ -132,7 +132,7 @@ defmodule Axonn.Resource.TenantIsolationTest do
     Exception.message(error)
   end
 
-  @tag subject: "agents/declare-tenant-isolation-once/fixtures"
+  @tag subject: "Axonn.Resource.TenantIsolation/fixtures"
   test "every fixture compiles as a plain Ash.Resource, so a refusal is the verifier's" do
     for name <- Map.keys(@fixtures) do
       assert {:ok, module} = compile(name, false), "#{name}"
@@ -140,34 +140,34 @@ defmodule Axonn.Resource.TenantIsolationTest do
     end
   end
 
-  @tag scenario: "agents/declare-tenant-isolation-once/S1"
+  @tag scenario: "Axonn.Resource.TenantIsolation/S1"
   test "declaring isolation while carrying no tenant restriction fails the build" do
     message = refused(:without_any_restriction)
     assert message =~ "tenant_isolation"
     assert message =~ "isolated?"
   end
 
-  @tag scenario: "agents/declare-tenant-isolation-once/S2"
+  @tag scenario: "Axonn.Resource.TenantIsolation/S2"
   test "a tenant_id with no declaration at all fails the build" do
     message = refused(:no_declaration)
     assert message =~ "tenant_id"
     assert message =~ "tenant_isolation"
   end
 
-  @tag scenario: "agents/declare-tenant-isolation-once/S3"
+  @tag scenario: "Axonn.Resource.TenantIsolation/S3"
   test "not isolated with a reason, or isolated directly or through a relationship, compiles" do
     for name <- [:not_isolated_with_a_reason, :carries_it, :through_a_relationship] do
       assert {:ok, _module} = compile(name), "#{name}"
     end
   end
 
-  @tag scenario: "agents/declare-tenant-isolation-once/S4"
+  @tag scenario: "Axonn.Resource.TenantIsolation/S4"
   test "an absent or blank reason fails the build, naming the reason" do
     assert refused(:not_isolated_without_a_reason) =~ "reason"
     assert refused(:not_isolated_with_a_blank_reason) =~ "reason"
   end
 
-  @tag scenario: "agents/declare-tenant-isolation-once/S5"
+  @tag scenario: "Axonn.Resource.TenantIsolation/S5"
   test "isolation spelled against the actor compiles and is named, not recognised" do
     assert {:ok, module} = compile(:against_the_actor)
     assert {:other_spelling, [finding | _]} = TenantIsolation.classify(module)
@@ -179,7 +179,7 @@ defmodule Axonn.Resource.TenantIsolationTest do
     assert description =~ "context(:tenant_id)"
   end
 
-  @tag subject: "agents/declare-tenant-isolation-once/unreadable"
+  @tag subject: "Axonn.Resource.TenantIsolation/unreadable"
   test "isolation by a runtime check compiles and is named as unreadable" do
     assert {:ok, module} = compile(:by_a_runtime_check)
     assert {:unreadable, [finding | _]} = TenantIsolation.classify(module)
@@ -190,7 +190,7 @@ defmodule Axonn.Resource.TenantIsolationTest do
     assert description =~ "RuntimeTenantCheck"
   end
 
-  @tag subject: "agents/declare-tenant-isolation-once/by-check"
+  @tag subject: "Axonn.Resource.TenantIsolation/by-check"
   test "isolated?(:by_check) needs a reason, and the classifier is not consulted" do
     assert {:ok, module} = compile(:checked_with_a_reason)
     assert Axonn.Resource.Info.tenant_isolation_isolated?(module) == :by_check
@@ -199,7 +199,7 @@ defmodule Axonn.Resource.TenantIsolationTest do
     assert refused(:checked_without_a_reason) =~ "isolated?(:by_check)` needs a `reason`"
   end
 
-  @tag subject: "agents/declare-tenant-isolation-once/tenant-ref"
+  @tag subject: "Axonn.Resource.TenantIsolation/tenant-ref"
   test "tenant_ref == ^context(:tenant_id) is recognised isolation" do
     assert {:ok, module} = compile(:on_a_tenant_ref)
 
@@ -207,7 +207,7 @@ defmodule Axonn.Resource.TenantIsolationTest do
              TenantIsolation.classify(module)
   end
 
-  @tag subject: "agents/declare-tenant-isolation-once/injected"
+  @tag subject: "Axonn.Resource.TenantIsolation/injected"
   test "the verifier grades injected policies: a tenant filter passes, a bypass alone does not" do
     {module, source} = injected(inspect(InjectsATenantFilter))
     refute source =~ "authorize_if"

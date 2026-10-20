@@ -30,7 +30,7 @@ defmodule Axonn.Engine.StageLeaseTest do
 
   @holders ["node-a/1", "node-b/2"]
 
-  @tag subject: "agents-runs/stage-lease/most-one-holder-has-live"
+  @tag subject: "Axonn.Engine.StageLease/most-one-holder-has-live"
   property "at most one holder has a live lease, whatever the interleaving" do
     check all(
             ops <-
@@ -76,7 +76,7 @@ defmodule Axonn.Engine.StageLeaseTest do
     end
   end
 
-  @tag subject: "agents-runs/stage-lease/take-refuses-while-another-holder"
+  @tag subject: "Axonn.Engine.StageLease/take-refuses-while-another-holder"
   test "a take refuses while another holder's lease is live, and takes a lapsed one" do
     run = running_run()
 
@@ -89,7 +89,7 @@ defmodule Axonn.Engine.StageLeaseTest do
     assert lease(run).holder == "node-b/2"
   end
 
-  @tag subject: "agents-runs/stage-lease/ending-clears-lease"
+  @tag subject: "Axonn.Engine.StageLease/ending-clears-lease"
   test "an ending clears the lease" do
     run = running_run()
     :ok = StageLease.take(run.id, "node-a/1")
@@ -100,7 +100,7 @@ defmodule Axonn.Engine.StageLeaseTest do
   end
 
   describe "a lapsed lease is settled from the run's record" do
-    @tag subject: "agents-runs/stage-lease/resumes-left-counts-one-frees"
+    @tag subject: "Axonn.Engine.StageLease/resumes-left-counts-one-frees"
     test "with resumes left it counts one, frees the lease and enqueues the stage again" do
       run = running_run()
       stage = open_stage(run)
@@ -116,7 +116,7 @@ defmodule Axonn.Engine.StageLeaseTest do
       assert args["input"] == stage.input
     end
 
-    @tag subject: "agents-runs/stage-lease/allowance-spent-strands-run"
+    @tag subject: "Axonn.Engine.StageLease/allowance-spent-strands-run"
     test "with the allowance spent it strands the run" do
       run = running_run()
       open_stage(run)
@@ -131,7 +131,7 @@ defmodule Axonn.Engine.StageLeaseTest do
       assert start_jobs(run) == []
     end
 
-    @tag subject: "agents-runs/stage-lease/lease-renewed-after-sweep-s"
+    @tag subject: "Axonn.Engine.StageLease/lease-renewed-after-sweep-s"
     test "a lease renewed after the sweep's read is not settled" do
       run = running_run()
       open_stage(run)
@@ -151,7 +151,7 @@ defmodule Axonn.Engine.StageLeaseTest do
   end
 
   describe "a lapsed lease starts only a stage that has not finished" do
-    @tag subject: "agents-runs/stage-lease/finished-stage-not-run-again"
+    @tag subject: "Axonn.Engine.StageLease/finished-stage-not-run-again"
     test "a finished stage is not run again while its next job waits" do
       run = running_run()
       finished = open_stage(run)
@@ -169,7 +169,7 @@ defmodule Axonn.Engine.StageLeaseTest do
       assert id == waiting.id
     end
 
-    @tag subject: "agents-runs/stage-lease/finished-stage-nothing-waiting-starts"
+    @tag subject: "Axonn.Engine.StageLease/finished-stage-nothing-waiting-starts"
     test "a finished stage with nothing waiting starts nothing" do
       run = running_run()
       finished = open_stage(run)
@@ -181,7 +181,7 @@ defmodule Axonn.Engine.StageLeaseTest do
       assert start_jobs(run) == []
     end
 
-    @tag subject: "agents-runs/stage-lease/handoff-whose-job-was-lost"
+    @tag subject: "Axonn.Engine.StageLease/handoff-whose-job-was-lost"
     test "a handoff whose job was lost is started on the handoff's input" do
       run = running_run()
 

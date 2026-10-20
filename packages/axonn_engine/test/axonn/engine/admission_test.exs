@@ -383,7 +383,7 @@ defmodule Axonn.Engine.AdmissionTest do
                Engine.reconcile_run_slots(row, 0, %{}, scope: ctx.scope)
     end
 
-    @tag subject: "agents-runs/admission/filling-one-tenant-s-cap"
+    @tag subject: "Axonn.Engine.Admission/filling-one-tenant-s-cap"
     test "filling one tenant's cap leaves another's untouched", ctx do
       cap(ctx, 1)
       mine = admitted(ctx)

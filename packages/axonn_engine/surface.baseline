@@ -638,3 +638,4 @@ env lib/axonn/engine/prompt.ex 1
 env lib/axonn/engine/prompt/subject.ex 1
 env lib/axonn/engine/tenant_admission.ex 1
 env lib/axonn/engine/workspace.ex 1
+unused Axonn.Engine.Test.Race.check/4

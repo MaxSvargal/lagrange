@@ -147,7 +147,7 @@ defmodule Axonn.Engine.ProjectPlan.ShapeTest do
     assert plan == Shape.empty()
   end
 
-  @tag subject: "Axonn.Engine.ProjectPlan.Shape.contract/0"
+  @tag subject: "Axonn.Engine.ProjectPlan.Shape"
   test "the contract shape names every part" do
     shape = Shape.contract_shape()
     assert shape[:name] == "plan"

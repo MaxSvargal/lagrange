@@ -84,7 +84,7 @@ defmodule Axonn.Engine.Scheduling.AGateThatCannotExpireIsDiscardedNotRetriedFore
 
   describe "the trigger (this change)" do
     @tag subject:
-           "agents-runs/scheduling-a-gate-that-cannot-expire-is-discarded-not-retried-forever/job-can-no-longer-apply"
+           "Axonn.Engine/job-can-no-longer-apply"
     test "a job that can no longer apply is cancelled once, not retried forever" do
       {_tenant, _run, gate} = open_expired_gate("s1-trigger")
       trigger = AshOban.Info.oban_trigger(Axonn.Engine.Gate, :expire)

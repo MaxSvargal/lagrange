@@ -23,6 +23,24 @@ lint.comments` fails a test file in none of the three, on the files a commit
 touches and over the whole tree before a push to `main`. (check:
 lint.comments)
 
+## Linking a scenario to its test
+
+**A scenario is linked when a test key is its id or begins `<id>/`.** The key
+is `@tag subject:` or `scenario:`, or a `describe` or test name. A key naming
+only a requirement links none of its scenarios, and an interpolated key links
+by its literal prefix. A living scenario with no test is listed in
+`ops/baselines/unlinked_scenarios.baseline`; a linked one is removed from it.
+(check: product_tests)
+
+**A subject key is `Module`, `Module.function` or `Module.function/arity`,
+then `/<behaviour>`.** The module must be defined in `lib`, `dev`,
+`priv/repo`, `test/support` or `ops/lib`, and the function public at that
+arity (`defp` does not count). A key that is neither a subject nor a scenario
+id is an orphan. (check: product_tests)
+
+`mix openspec.scenario.skeleton <id> [--action Mod.action]` prints a keyed
+test, or an `Axonn.Examples` example, that fails with "body not written".
+
 ## Properties over examples
 
 `stream_data` is available in every app, so `use ExUnitProperties` works

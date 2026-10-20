@@ -1028,7 +1028,11 @@ defmodule Ops.Gates do
     for {app, finding} <- reported,
         do: Mix.shell().info([:yellow, "  reported: #{where(app, finding)} #{finding.detail}"])
 
-    findings = for {app, finding} <- hard, do: "  #{where(app, finding)} #{finding.detail}"
+    links =
+      for finding <- Ops.ScenarioLinks.for_diff(@root, if(whole?, do: [], else: paths)),
+          do: "  #{finding.file}#{if finding.line, do: ":#{finding.line}"} #{finding.detail}"
+
+    findings = (for {app, finding} <- hard, do: "  #{where(app, finding)} #{finding.detail}") ++ links
 
     if findings == [],
       do: Mix.shell().info("product_tests: #{length(apps)} apps clean"),
@@ -1197,6 +1201,9 @@ defmodule Ops.Gates do
 
     if !Code.ensure_loaded?(Ops.ProductTests),
       do: Code.require_file("ops/lib/product_tests.ex", @root)
+
+    if !Code.ensure_loaded?(Ops.ScenarioLinks),
+      do: Code.require_file("ops/lib/scenario_links.ex", @root)
   end
 
   defp where(dir, %{file: nil}), do: dir
