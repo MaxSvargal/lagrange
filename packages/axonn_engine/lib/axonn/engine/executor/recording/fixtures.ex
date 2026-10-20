@@ -12,8 +12,6 @@ defmodule Axonn.Engine.Executor.Recording.Fixtures do
   alias Axonn.Engine.Evals.Replays
   alias Axonn.Engine.Evals.Replays.Rerun
   alias Axonn.Engine.Executor.Recording
-  alias Axonn.Engine.Harness
-  alias Axonn.Engine.Roles.Model
   alias Axonn.Engine.RunEvent
 
   @manifest "manifest.json"
@@ -25,10 +23,11 @@ defmodule Axonn.Engine.Executor.Recording.Fixtures do
   def manifest_name, do: @manifest
 
   @doc """
-  Replays the newest version under `set_dir`. `opts`: `network: :deny`
-  swaps the delegated driver for one that raises; `prompt_override:` edits
-  every prompt before its key is taken. Answers each item's outcome beside
-  its recorded one, or every miss.
+  Replays the newest version under `set_dir` on the delegated driver the
+  caller's config names (`Axonn.Engine.Harness.offline_driver/0`
+  raises on launch).
+  `opts`: `prompt_override:` edits every prompt before its key is taken.
+  Answers each item's outcome beside its recorded one, or every miss.
   """
   @spec replay(String.t(), keyword()) :: {:ok, %{items: [map()]}} | {:error, [miss()]}
   def replay(set_dir, opts \\ []) do
@@ -129,28 +128,22 @@ defmodule Axonn.Engine.Executor.Recording.Fixtures do
   defp arm("b"), do: :b
 
   defp with_settings(opts, fun) do
-    model = Axonn.Config.get_env(:axonn_engine, Model, [])
-    fixtures = Axonn.Config.get_env(:axonn_engine, __MODULE__)
+    case opts[:prompt_override] do
+      nil ->
+        fun.()
 
-    if opts[:network] == :deny,
-      do:
-        Application.put_env(
-          :axonn_engine,
-          Model,
-          Keyword.put(model, :delegated_driver, Harness.offline_driver())
-        )
+      edit ->
+        previous = Axonn.Config.fetch_env(:axonn_engine, __MODULE__)
+        Application.put_env(:axonn_engine, __MODULE__, prompt_override: edit)
 
-    if edit = opts[:prompt_override],
-      do: Application.put_env(:axonn_engine, __MODULE__, prompt_override: edit)
-
-    try do
-      fun.()
-    after
-      Application.put_env(:axonn_engine, Model, model)
-
-      if fixtures,
-        do: Application.put_env(:axonn_engine, __MODULE__, fixtures),
-        else: Application.delete_env(:axonn_engine, __MODULE__)
+        try do
+          fun.()
+        after
+          case previous do
+            {:ok, value} -> Application.put_env(:axonn_engine, __MODULE__, value)
+            :error -> Application.delete_env(:axonn_engine, __MODULE__)
+          end
+        end
     end
   end
 end

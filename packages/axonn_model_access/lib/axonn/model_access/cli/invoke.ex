@@ -164,7 +164,7 @@ defmodule Axonn.ModelAccess.Cli.Invoke do
     )
   end
 
-  @doc "`credential_sources/0` over explicit `:operator`, `:ambient` and `:build` names."
+  @doc false
   @spec credential_sources(keyword([String.t()])) :: keyword([{String.t(), String.t()}])
   def credential_sources(names) when is_list(names) do
     [

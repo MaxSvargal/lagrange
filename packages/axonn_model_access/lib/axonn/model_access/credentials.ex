@@ -7,15 +7,15 @@ defmodule Axonn.ModelAccess.Credentials do
 
   @callback fetch(String.t()) :: {:ok, String.t()} | :error
 
-  @doc "The configured provider."
+  @doc false
   @spec provider() :: module()
   def provider, do: Axonn.Config.get_env(:axonn_model_access, __MODULE__, __MODULE__.Env)
 
-  @doc "`{:ok, value}` of the variable `name` from the configured provider, or `:error`."
+  @doc false
   @spec fetch(String.t()) :: {:ok, String.t()} | :error
   def fetch(name) when is_binary(name), do: provider().fetch(name)
 
-  @doc "The value of the variable `name` from the configured provider, or `nil`."
+  @doc false
   @spec get(String.t()) :: String.t() | nil
   def get(name) when is_binary(name) do
     case fetch(name) do
