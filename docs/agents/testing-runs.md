@@ -14,8 +14,7 @@ the implementation `config/test.exs` names. A pass is recorded under the hash
 of the closure in `$(git rev-parse --git-common-dir)/axonn-test-passes`,
 shared by every worktree, and a file whose key has a pass does not rerun. A
 failure and a `machine_global` file are never recorded; a file whose every
-test the run excluded is recorded as a skip in `axonn-test-skipped` and is
-not selected again, its tier lane (`mix test.tiers`) keeping its own store;
+test was excluded is recorded as a skip and not rerun;
 `machine_global` files run when their closure changed since the upstream
 base. A module named only at run time is outside the closure: `mix
 test.lanes --full` reports a file that fails under a key that had passed;
@@ -58,8 +57,6 @@ endpoint port is hashed from the checkout directory and
 checkout and partition share it: the second dies with `:eaddrinuse`, or
 fails in unrelated modules when it only races the first. Suites in
 different checkouts or partitions do not collide. (unenforced)
-
-`apps/axonn` and `apps/axonn_web` run in parallel with each other.
 
 ⚠️ **A worktree needs its own `_build`, cloned, not symlinked.** Mix's
 build lock is keyed on the build path string, symlinks unresolved, so
