@@ -33,7 +33,8 @@ defmodule Ops.GateAnswers do
     "/dev/test_kit/",
     "/lib/axonn/test_kit/",
     "/test/support/kit/",
-    "/test/support/test_kit/"
+    "/test/support/test_kit/",
+    "/axonn_test_kit_web/test/support/fixture/"
   ]
   @gate_tests [
     "packages/axonn_engine/test/axonn/engine/gates_test.exs",
