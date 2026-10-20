@@ -689,3 +689,26 @@ derived from `Axonn.Hosting` SHALL be written into it.
 #### Scenario: the hosting domain's derived spec region lands in the sandbox capability {#platform/FR-002/S4}
 - **WHEN** `mix openspec.ash.sync --check` runs
 - **THEN** it reads and writes `openspec/specs/sandbox/spec.md` for `Axonn.Hosting`, and no `openspec/specs/hosting/` is expected
+
+### Requirement: `platform/FR-038` — the engine's source holds no product prompt, module or item word
+
+The engine's source, `apps/axonn/lib/axonn/engine`, SHALL hold only code
+and prompts that any pipeline uses. A prompt, module or worker that one
+product uses SHALL live with that product, and the product SHALL load
+its own prompts. The engine SHALL name the units a flow fans out over as
+items, never as lanes or variants. A run event kind that one product
+records SHALL be declared by that product.
+
+#### Scenario: the engine ships no product prompt {#platform/FR-038/S1}
+- **WHEN** the engine's shipped prompt directory is listed
+- **THEN** it holds no `capture.*` or `tool.*` file
+- **AND** it holds none of the product sections `fragment.section.build`, `fragment.section.build.missing`, `fragment.section.design_issues` and `fragment.section.materialized_design`
+
+#### Scenario: no product module is defined under the engine {#platform/FR-038/S2}
+- **WHEN** the engine's source is read
+- **THEN** none of `renders.ex`, `project_plan.ex`, `project_plan/`, `hosts.ex`, `protected_regions.ex`, `hand_written.ex`, `first_pass.ex`, `client_error.ex`, `client_error/`, `render_errors.ex`, `addressee_kind.ex`, `workers/send_held_brief_now_worker.ex` and `workers/start_held_brief_worker.ex` exists there
+- **AND** no file under it defines a module whose name holds `HeldBrief`, `ProjectPlan`, `Renders` or `HandWritten`
+
+#### Scenario: the engine speaks of items, not lanes or variants {#platform/FR-038/S3}
+- **WHEN** the engine's source is searched for `lane` or `lanes` as a word or an identifier part, or for `variant_id`, `design_copy`, `proof_passed` or `proof_not_run`
+- **THEN** no line matches
