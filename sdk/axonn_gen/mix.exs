@@ -53,7 +53,7 @@ defmodule AxonnGen.MixProject do
         AxonnGen.Seeds
       ],
       "Accounts and subscriptions": ~r/^AxonnGen\.(Accounts|Subscriptions|Entitlements)/,
-      Testing: [AxonnGen.OperationTest, AxonnGen.ViewTest]
+      Testing: [AxonnGen.OperationTest, AxonnGen.ViewTest, AxonnGen.TestHygiene]
     ]
   end
 
