@@ -102,6 +102,9 @@ hand (`verification/FR-029` to `FR-037`).
   its real adapter's suite with a tier, or why it has none;
   `apps/axonn/test/axonn/verification/ports_conformance_test.exs` fails on a
   bound port with no entry.
+- **Generated apps.** `use Axonn.TestKit.GeneratedApp` (`testing/FR-037`)
+  materializes a blueprint and its features, starts the app under the test's
+  owner and stops its OS process, database and tree when the test ends.
 
 The pilot's counts and what it kept:
 [`measurements.md`](measurements.md#surfaces-before-derived-suites-surfaces-and-journeys).
