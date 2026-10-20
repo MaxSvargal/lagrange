@@ -238,7 +238,7 @@ defmodule Ops.PackageTests do
 
   `:files` limits the runs to those files. `:side_by_side` compiles once and
   starts every seed at once, each its own partition, so its own database and
-  ports, with every scheduler as `--max-cases`. `:env` is added to each run's
+  ports, and its own `TMPDIR`, with every scheduler as `--max-cases`. `:env` is added to each run's
   environment, and `:progress` receives a line as each seed finishes.
   """
   @spec repeat(Path.t(), pos_integer(), keyword()) :: [%{test: String.t(), seed: integer()}]
@@ -265,7 +265,16 @@ defmodule Ops.PackageTests do
       |> Task.async_stream(
         fn {seed, index} ->
           args = ["--no-compile", "--max-cases", to_string(System.schedulers_online()) | files]
-          result = run_once(dir, seed, args, [{"MIX_TEST_PARTITION", "#{index}"} | env])
+          tmp = Path.join(System.tmp_dir!(), "axonn-seed-#{System.pid()}-#{seed}")
+          File.mkdir_p!(tmp)
+
+          result =
+            run_once(dir, seed, args, [
+              {"MIX_TEST_PARTITION", "#{index}"},
+              {"TMPDIR", tmp} | env
+            ])
+
+          File.rm_rf(tmp)
           progress.(seed_done(seed, result, started))
           {seed, result}
         end,

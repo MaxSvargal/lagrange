@@ -11,7 +11,7 @@ defmodule Ops.Gates.SourceRules do
 
   @root Path.expand("../../..", __DIR__)
   @lib "{apps,packages}/*/lib/**/*.ex"
-  @modules ~w(core web ash_way adapter_readers studio_timers telemetry consumption_rows engine_clock view_internals owner_lookup)
+  @modules ~w(core web ash_way adapter_readers studio_timers telemetry consumption_rows engine_clock view_internals owner_lookup outside_calls smoke_files)
   @rules [
     Ops.Gates.SourceRules.Core,
     Ops.Gates.SourceRules.Web,
@@ -22,7 +22,9 @@ defmodule Ops.Gates.SourceRules do
     Ops.Gates.SourceRules.ConsumptionRows,
     Ops.Gates.SourceRules.EngineClock,
     Ops.Gates.SourceRules.ViewInternals,
-    Ops.Gates.SourceRules.OwnerLookup
+    Ops.Gates.SourceRules.OwnerLookup,
+    Ops.Gates.SourceRules.OutsideCalls,
+    Ops.Gates.SourceRules.SmokeFiles
   ]
 
   @type finding :: %{file: String.t(), line: pos_integer() | nil, message: String.t()}
