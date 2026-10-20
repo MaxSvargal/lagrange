@@ -119,6 +119,17 @@ defmodule Ops.TestClosure do
     }
   end
 
+  @doc "Each module the `paths` under `root` define, with the paths defining it."
+  def defs(root, paths) do
+    paths
+    |> Task.async_stream(&{&1, parse(Path.join(root, &1)).defs},
+      ordered: false,
+      timeout: :infinity
+    )
+    |> Enum.flat_map(fn {:ok, {path, modules}} -> Enum.map(modules, &{&1, path}) end)
+    |> group()
+  end
+
   defp list(root) do
     files =
       if File.exists?(Path.join(root, ".git")) do

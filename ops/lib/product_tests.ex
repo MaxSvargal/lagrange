@@ -99,11 +99,15 @@ defmodule Ops.ProductTests do
   def findings(dir, kind, opts \\ [])
 
   def findings(dir, :framework_subject, opts) do
-    modules = framework_modules(opts[:root] || root_of(dir))
+    keyed =
+      for test <- Ops.PackageTests.tests(dir),
+          key <- test.keys || [],
+          is_binary(key),
+          do: {test, key}
 
-    for test <- Ops.PackageTests.tests(dir),
-        key <- test.keys || [],
-        is_binary(key),
+    modules = if keyed == [], do: %{}, else: framework_modules(opts[:root] || root_of(dir))
+
+    for {test, key} <- keyed,
         module = module_part(key),
         package = Map.get(modules, module),
         do: %{
@@ -533,9 +537,23 @@ defmodule Ops.ProductTests do
   # -- framework namespaces --------------------------------------------------
 
   defp framework_modules(root) do
-    graph = Ops.TestClosure.build(root, ports: %{})
+    key = {__MODULE__, :framework_modules, root}
 
-    for {parts, paths} <- graph.defs,
+    with nil <- :persistent_term.get(key, nil) do
+      modules = build_framework_modules(root)
+      :persistent_term.put(key, modules)
+      modules
+    end
+  end
+
+  defp build_framework_modules(root) do
+    paths =
+      root
+      |> Path.join("packages/*/lib/**/*.ex")
+      |> Path.wildcard()
+      |> Enum.map(&Path.relative_to(&1, root))
+
+    for {parts, paths} <- Ops.TestClosure.defs(root, paths),
         package = Enum.find_value(paths, &package_of/1),
         into: %{},
         do: {Enum.map_join(parts, ".", &Atom.to_string/1), package}
