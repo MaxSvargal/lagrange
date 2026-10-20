@@ -31,9 +31,9 @@ defmodule Axonn.Assets.MaterializationTest do
     root =
       Path.join(System.tmp_dir!(), "assets-materialization-#{System.unique_integer([:positive])}")
 
-    Axonn.TestKit.Config.with_config(:axonn, %{Filesystem => [root: root]})
+    AxonnTestKit.Config.with_config(:axonn, %{Filesystem => [root: root]})
 
-    Axonn.TestKit.Config.with_config(:axonn, %{
+    AxonnTestKit.Config.with_config(:axonn, %{
       Axonn.Storage.Objects => [
         endpoint: @endpoint,
         bucket: "axonn-assets",
@@ -84,10 +84,10 @@ defmodule Axonn.Assets.MaterializationTest do
     # is not re-implemented here to drift from it.
     @tag subject: "Axonn.Storage.Filesystem/passes-path-refusals-through-name"
     test "passes the path refusals through by name", ctx do
-      Axonn.TestKit.Config.without_config(:axonn, [Filesystem])
+      AxonnTestKit.Config.without_config(:axonn, [Filesystem])
       assert {:error, :storage_root_not_configured} = Materialization.directory(ctx.attribution)
 
-      Axonn.TestKit.Config.with_config(:axonn, %{Filesystem => [root: ctx.root]})
+      AxonnTestKit.Config.with_config(:axonn, %{Filesystem => [root: ctx.root]})
 
       assert {:error, {:unsafe_storage_segment, :run_ref}} =
                Materialization.directory(%{ctx.attribution | run_ref: "../../etc"})
@@ -211,7 +211,7 @@ defmodule Axonn.Assets.MaterializationTest do
     @tag subject: "Axonn.Storage.Filesystem/unconfigured-root-refuses-before-anything"
     test "an unconfigured root refuses before anything is written", ctx do
       {:ok, _} = store(ctx, "notes.md", @notes)
-      Axonn.TestKit.Config.without_config(:axonn, [Filesystem])
+      AxonnTestKit.Config.without_config(:axonn, [Filesystem])
       assert {:error, :storage_root_not_configured} = materialize(ctx)
       refute File.exists?(ctx.root)
     end

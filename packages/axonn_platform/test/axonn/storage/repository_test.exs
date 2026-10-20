@@ -13,7 +13,7 @@ defmodule Axonn.Storage.RepositoryTest do
   `/usr/bin/install` exists on most hosts.
   """
   use ExUnit.Case, async: true
-  import Axonn.TestKit.Env, only: [with_env: 1]
+  import AxonnTestKit.Env, only: [with_env: 1]
   # guards: sandbox requirement: a workspace is a history from the moment it exists
 
   alias Axonn.Storage.Filesystem

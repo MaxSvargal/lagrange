@@ -1,4 +1,4 @@
-defmodule Axonn.TestKit.Clock do
+defmodule AxonnTestKit.Clock do
   @moduledoc """
   Time for one test (`testing/FR-056`): `freeze/1` stops the clock a
   product's clock reader returns in the test and the processes it starts,
@@ -60,7 +60,7 @@ defmodule Axonn.TestKit.Clock do
   end
 
   defp agent do
-    case Axonn.TestKit.Owner.value(@key) do
+    case AxonnTestKit.Owner.value(@key) do
       {:ok, agent} -> if Process.alive?(agent), do: agent
       :error -> nil
     end

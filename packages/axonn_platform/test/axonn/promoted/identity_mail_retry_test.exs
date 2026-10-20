@@ -33,7 +33,7 @@ defmodule Axonn.Promoted.IdentityMailKeepsTryingWhileItsLinkLives.IdentityMailRe
   end
 
   setup do
-    Axonn.TestKit.State.global_config(:swoosh, api_client: Client)
+    AxonnTestKit.State.global_config(:swoosh, api_client: Client)
 
     on_exit(fn -> :persistent_term.erase({Client, :response}) end)
 

@@ -1,4 +1,4 @@
-defmodule Axonn.TestKit.Seed do
+defmodule AxonnTestKit.Seed do
   @moduledoc """
   Rows for a test without walking the actions that make them in production
   (`testing/FR-055`): every attribute a row cannot be saved without gets a

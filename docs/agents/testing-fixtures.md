@@ -3,7 +3,7 @@
 ## `async:` and the sandbox
 
 Default to `async: true`. `Axonn.DataCase.setup_sandbox/1` starts the
-sandbox owner, then the test's owner (`Axonn.TestKit.Owner`,
+sandbox owner, then the test's owner (`AxonnTestKit.Owner`,
 `testing/FR-029`). A process the test reaches, a carried Oban job or
 singleton message included, finds it through `Axonn.Owner.lookup/0` and
 reads the test's rows and `with_config/2` values; at the end the owner
@@ -28,11 +28,11 @@ Identity attributes in tests need globally unique values, not
 **A heavy module shares by declaration, not `async: false`**
 (`testing/FR-027`). `@moduletag shares: [:docker_host]` holds a resource
 for the module (`name: n`, `name: :exclusive`); an `ExUnit.Case` module
-adds `use Axonn.TestKit.Shares`. Resources: `apps/axonn/test/shares.exs`.
+adds `use AxonnTestKit.Shares`. Resources: `apps/axonn/test/shares.exs`.
 Set config with `with_config/2`, never `Application.put_env/3`; the Studio world is `AxonnWeb.TestSupport.StudioWorld`, compiled, and binds the design stream per test. A `:machine_global` module left `async: false`
 carries `# Sync: name -- cause` (`testing/FR-028`). (check: product_tests)
 
-Wait with `listen/1` and `assert_event/3` (`Axonn.TestKit.Events`), not a
+Wait with `listen/1` and `assert_event/3` (`AxonnTestKit.Events`), not a
 poll: the `test.ceiling` `polls` row caps those. (check: product_tests)
 
 A view's timed redraw goes through `AxonnWeb.Shell.Redraw.schedule/3`: set
@@ -103,10 +103,10 @@ A test declares what it changes, and the kit undoes it (`testing/FR-039`):
   exit; no `:telemetry.detach` in an `on_exit`.
 * A framework or third-party key the per-test override cannot reach
   (Swoosh, an endpoint, a payments SDK) uses
-  `Axonn.TestKit.State.global_config/2` in a serial test, which restores it
+  `AxonnTestKit.State.global_config/2` in a serial test, which restores it
   at exit and raises in an async module.
 * An OS environment variable is `@tag env: %{"NAME" => "value"}` or
-  `with_env/1` (`Axonn.TestKit.Env`, `testing/FR-049`); `nil` reads as
+  `with_env/1` (`AxonnTestKit.Env`, `testing/FR-049`); `nil` reads as
   unset. Code reads it with `Axonn.Env.get/1`, and a child process gets it
   through `env: Axonn.Env.child()`. The node's environment is never written,
   so the module stays async. (check: test_put_env)

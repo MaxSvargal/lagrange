@@ -24,14 +24,14 @@ defmodule Axonn.Verification.RuntimeTest do
   defp with_config(config, fun) do
     old = Axonn.Config.get_env(:axonn_resource, Axonn.Verification.Runtime, [])
 
-    Axonn.TestKit.Config.with_config(:axonn_resource, %{
+    AxonnTestKit.Config.with_config(:axonn_resource, %{
       Axonn.Verification.Runtime => Keyword.merge(old, config)
     })
 
     try do
       fun.()
     after
-      Axonn.TestKit.Config.with_config(:axonn_resource, %{Axonn.Verification.Runtime => old})
+      AxonnTestKit.Config.with_config(:axonn_resource, %{Axonn.Verification.Runtime => old})
     end
   end
 

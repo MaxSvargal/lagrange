@@ -11,7 +11,7 @@ defmodule Axonn.Engine.Port.FakeObligationsTest do
   import Axonn.Engine.Test.PortMailbox
 
   setup do
-    Axonn.TestKit.Config.with_config(:axonn_engine, [{AgentRuns, adapter: Fake}])
+    AxonnTestKit.Config.with_config(:axonn_engine, [{AgentRuns, adapter: Fake}])
 
     case Fake.start_link([]) do
       {:ok, _pid} -> :ok

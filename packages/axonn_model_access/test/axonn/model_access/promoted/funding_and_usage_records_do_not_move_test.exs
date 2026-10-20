@@ -294,7 +294,7 @@ defmodule Contract.FundingAndUsageRecordsDoNotMoveTest do
     # vocabulary: a reader can ask what the terms ARE without an adapter, a
     # config key, or a running CLI.
     setup do
-      Axonn.TestKit.Config.without_config(:axonn_model_access, [
+      AxonnTestKit.Config.without_config(:axonn_model_access, [
         Axonn.ModelAccess.Backend.DelegatedCli
       ])
 

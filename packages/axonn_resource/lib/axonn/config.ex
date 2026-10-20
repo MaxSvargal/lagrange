@@ -2,7 +2,7 @@ defmodule Axonn.Config do
   @moduledoc """
   The application environment as the platform reads it (`testing/FR-025`).
   Compiled for `:test`, a value a test set with the test kit's `with_config/2` is
-  read first, through `Axonn.TestKit.Config`, from the calling process or a
+  read first, through `AxonnTestKit.Config`, from the calling process or a
   process along its owner chain, then from the `async: false` test that set it; compiled for
   any other environment, these are `Application.get_env/3`, `fetch_env/2` and
   `fetch_env!/2`.
@@ -44,7 +44,7 @@ defmodule Axonn.Config do
       end
     end
 
-    defp override(app, key), do: Axonn.TestKit.Config.override(app, key)
+    defp override(app, key), do: AxonnTestKit.Config.override(app, key)
   else
     @doc "The value of `key` under `app`, or `default`."
     @spec get_env(atom(), term(), term()) :: term()

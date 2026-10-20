@@ -35,7 +35,7 @@ defmodule Axonn.Promoted.DeliverSignedWebhooks.InboundTest do
   end
 
   setup do
-    Axonn.TestKit.Config.with_config(:axonn, %{
+    AxonnTestKit.Config.with_config(:axonn, %{
       Axonn.Webhooks.Inbound => [
         sources: %{"grader" => [module: GraderSource, secret: @secret, test: self()]}
       ]

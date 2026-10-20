@@ -1,4 +1,4 @@
-defmodule Axonn.TestKit.PoolWaits do
+defmodule AxonnTestKit.PoolWaits do
   @moduledoc """
   Records the tests that waited 500 ms or more for a repo connection, and the
   checkouts dropped, and prints one line per starved repo after the suite

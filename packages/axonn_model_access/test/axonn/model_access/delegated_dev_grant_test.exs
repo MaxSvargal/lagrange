@@ -33,7 +33,7 @@ defmodule Axonn.ModelAccess.DelegatedDevGrantTest do
   """
   # Sync: swaps the node-wide `Axonn.ModelAccess.Backend.DelegatedCli` config.
   use Axonn.ModelAccess.TestSupport.DelegatedCliCase, async: false
-  import Axonn.TestKit.Env, only: [with_env: 1]
+  import AxonnTestKit.Env, only: [with_env: 1]
 
   alias Axonn.ModelAccess.Backend.DelegatedCli
   alias Axonn.ModelAccess.Cli.Launch
@@ -111,7 +111,7 @@ defmodule Axonn.ModelAccess.DelegatedDevGrantTest do
   describe "🔒 and it cannot be opened at runtime" do
     @tag subject: "Axonn.ModelAccess.Cli.Launch/application-put-env-after-boot"
     test "an Application.put_env after boot changes nothing", ctx do
-      Axonn.TestKit.State.global_config(:axonn_model_access, %{
+      AxonnTestKit.State.global_config(:axonn_model_access, %{
         DelegatedCli => [permit_extra_subpaths: ["/tmp/anything-{uid}"]]
       })
 
@@ -238,7 +238,7 @@ defmodule Axonn.ModelAccess.DelegatedDevGrantTest do
     test "an Application.put_env after boot opens nothing" do
       with_env(%{"ANTHROPIC_API_KEY" => "fake-key-not-a-real-key"})
 
-      Axonn.TestKit.State.global_config(:axonn_model_access, %{
+      AxonnTestKit.State.global_config(:axonn_model_access, %{
         DelegatedCli => [dev_credential_env: ["ANTHROPIC_API_KEY"]]
       })
 

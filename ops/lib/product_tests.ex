@@ -58,7 +58,7 @@ defmodule Ops.ProductTests do
   @poll ~r/\bEventually\.\w+[!?]?\(|(?<![.\w:])(?:holds\?|value!|eventually|wait_until)\(/
   @poll_definition ~r/\bdefp?\s+(?:holds\?|value!|eventually|wait_until)\(/
   @deadline ~r/System\.monotonic_time\([^)]*\)\s*[-+<>]|[-<>]\s*System\.monotonic_time\(/
-  @claim_reach ~r/^[ \t]*use\s+Axonn\.(DataCase|TestKit\.Shares)\b/m
+  @claim_reach ~r/^[ \t]*use\s+(Axonn\.DataCase|AxonnTestKit\.Shares)\b/m
 
   @type finding :: Ops.PackageTests.finding()
 
@@ -320,7 +320,7 @@ defmodule Ops.ProductTests do
                 file: file,
                 line: line_of(source, hd(hit)),
                 detail:
-                  "declares `shares:` but neither uses Axonn.DataCase nor Axonn.TestKit.Shares, " <>
+                  "declares `shares:` but neither uses Axonn.DataCase nor AxonnTestKit.Shares, " <>
                     "so nothing claims them"
               }
 

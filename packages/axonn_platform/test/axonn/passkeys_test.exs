@@ -11,12 +11,12 @@ defmodule Axonn.PasskeysTest do
 
   defp with_base_url(key, url, fun) do
     previous = Axonn.Config.get_env(:axonn, key)
-    Axonn.TestKit.Config.with_config(:axonn, %{key => url})
+    AxonnTestKit.Config.with_config(:axonn, %{key => url})
 
     try do
       fun.()
     after
-      Axonn.TestKit.Config.with_config(:axonn, %{key => previous})
+      AxonnTestKit.Config.with_config(:axonn, %{key => previous})
     end
   end
 

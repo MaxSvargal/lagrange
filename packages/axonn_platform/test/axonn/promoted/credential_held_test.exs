@@ -29,7 +29,7 @@ defmodule Axonn.Promoted.HoldMailWhileItsCredentialIsRefused.CredentialHeldTest 
   end
 
   setup do
-    Axonn.TestKit.State.global_config(:swoosh, api_client: Client)
+    AxonnTestKit.State.global_config(:swoosh, api_client: Client)
 
     on_exit(fn -> :persistent_term.erase({Client, :response}) end)
 
@@ -52,7 +52,7 @@ defmodule Axonn.Promoted.HoldMailWhileItsCredentialIsRefused.CredentialHeldTest 
   defp hours_ago(hours), do: DateTime.add(DateTime.utc_now(), -hours * @hour, :second)
 
   defp unconfigured do
-    Axonn.TestKit.Config.without_config(:axonn, [Credential])
+    AxonnTestKit.Config.without_config(:axonn, [Credential])
   end
 
   describe "accounts/FR-009/S4" do

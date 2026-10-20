@@ -3,7 +3,7 @@
 One line per practice: the rule, the helper to reach for (or the open change
 that adds it), the form it replaces, and its source. Sources: the
 test-rewrite research, 2026-10-20. The `write-tests` skill applies this
-page in order. "Reach for" names the `Axonn.TestKit.surface/0` entry first;
+page in order. "Reach for" names the `AxonnTestKit.surface/0` entry first;
 each entry links back here by its anchor.
 
 ## Practices

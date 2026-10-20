@@ -7,7 +7,7 @@ defmodule AxonnApp.Port do
   """
 
   if Application.compile_env(:axonn_app, :test_kit, false) do
-    @kit Axonn.TestKit.Ports
+    @kit AxonnTestKit.Ports
     @doc "The module serving `port`."
     def impl(port, default), do: apply(@kit, :impl, [port]) || default
   else

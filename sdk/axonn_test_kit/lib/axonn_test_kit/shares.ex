@@ -1,11 +1,11 @@
-defmodule Axonn.TestKit.Shares do
+defmodule AxonnTestKit.Shares do
   @moduledoc """
   The resources async test modules share, each held to its capacity
   (`testing/FR-027`). A claim names resources as `:name` (one unit),
   `name: n` or `name: :exclusive` (the whole capacity); it is granted whole,
   in arrival order, and held until its holder exits.
 
-  `use Axonn.TestKit.Shares` claims the module's `shares:` moduletag in
+  `use AxonnTestKit.Shares` claims the module's `shares:` moduletag in
   `setup_all`; a case template calls `claim_tags/1` there to do the same.
   """
 
@@ -16,7 +16,7 @@ defmodule Axonn.TestKit.Shares do
   defmacro __using__(_opts) do
     quote do
       setup_all tags do
-        Axonn.TestKit.Shares.claim_tags(tags)
+        AxonnTestKit.Shares.claim_tags(tags)
       end
     end
   end

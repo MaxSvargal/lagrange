@@ -13,7 +13,7 @@ defmodule Axonn.Promoted.RunTheModelThroughAPort.EngineReachesTheModelThroughPor
   # Sync: swaps the :axonn Axonn.Engine harness config
   use ExUnit.Case, async: false
 
-  import Axonn.TestKit.Config, only: [with_config: 2]
+  import AxonnTestKit.Config, only: [with_config: 2]
 
   @tag subject: "Axonn.Engine.Harness/configured-adapters-implement-ports"
   test "the configured adapters implement the ports" do

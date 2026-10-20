@@ -31,7 +31,7 @@ TestRepo
 {:ok, _} = Axonn.Platform.Supervisor.start_link()
 {:ok, _} = Axonn.ModelAccess.Supervisor.start_link()
 
-Axonn.TestKit.start(
+AxonnTestKit.start(
   repos: [TestRepo],
   tiers: [:integration_cli],
   sandbox: :manual

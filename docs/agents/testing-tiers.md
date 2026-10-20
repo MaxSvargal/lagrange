@@ -6,7 +6,7 @@ moving a tier. The tier table is in [`testing.md`](testing.md).
 
 A tier is one registry entry with one switch or probe: the kit's
 `tiers.exs`, or `ops/tiers.exs` for this product's tiers and where each
-runs. A suite names its tiers in `Axonn.TestKit.start(tiers: ...)`.
+runs. A suite names its tiers in `AxonnTestKit.start(tiers: ...)`.
 
 `:soak` holds `AxonnWeb.Browser.StudioPreviewCanvasTest`'s two 36-stream
 cases (`SC-010`, `FR-021`), 25.1 s of a 285.2 s `apps/axonn_web` run. It is

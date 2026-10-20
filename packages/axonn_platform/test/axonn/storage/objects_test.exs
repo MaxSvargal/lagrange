@@ -21,12 +21,12 @@ defmodule Axonn.Storage.ObjectsTest do
   # every later test in the whole suite unconfigured.
   defp with_configuration(replacement, fun) do
     previous = Axonn.Config.get_env(:axonn, Objects)
-    Axonn.TestKit.Config.with_config(:axonn, %{Objects => replacement})
+    AxonnTestKit.Config.with_config(:axonn, %{Objects => replacement})
 
     try do
       fun.()
     after
-      Axonn.TestKit.Config.with_config(:axonn, %{Objects => previous})
+      AxonnTestKit.Config.with_config(:axonn, %{Objects => previous})
     end
   end
 

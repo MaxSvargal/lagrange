@@ -1,11 +1,11 @@
 # axonn_test_kit usage rules
 
-- Reach for the kit's surface only: the entries in `Axonn.TestKit.surface/0`,
-  tabled in the README. Any other `Axonn.TestKit.*` function is internal, and
+- Reach for the kit's surface only: the entries in `AxonnTestKit.surface/0`,
+  tabled in the README. Any other `AxonnTestKit.*` function is internal, and
   the framework's `package_surface` step refuses a new call to one in a test.
 - Use the product's case: `use MyApp.DataCase, async: true` built on
-  `use Axonn.TestKit.DataCase, repo: MyApp.Repo`, and `ConnCase` on
-  `use Axonn.TestKit.ConnCase, endpoint: ...`. Every test is `async: true`.
+  `use AxonnTestKit.DataCase, repo: MyApp.Repo`, and `ConnCase` on
+  `use AxonnTestKit.ConnCase, endpoint: ...`. Every test is `async: true`.
 - Configuration: `with_config(app, key: value)` or the `config:` tag, never
   `Application.put_env`. Lib code reads it through `AxonnApp.Config.get_env/3`.
 - OS variables: `with_env(%{"NAME" => "value"})` or the `env:` tag, never
@@ -22,5 +22,5 @@
   for every required attribute; walk an action only when it is under test.
 - A flaky test: `@tag quarantine: {"owner", ~D[YYYY-MM-DD]}`, never a retry
   or a deleted test.
-- `test/test_helper.exs` calls `Axonn.TestKit.start/1` instead of
+- `test/test_helper.exs` calls `AxonnTestKit.start/1` instead of
   `ExUnit.start/1`, naming the suite's tiers with `tiers:`.

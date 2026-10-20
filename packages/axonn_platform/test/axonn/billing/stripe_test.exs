@@ -12,7 +12,7 @@ defmodule Axonn.Billing.Providers.StripeTest do
   @secret "whsec_test_secret"
 
   setup do
-    Axonn.TestKit.Config.with_config(:axonn, %{
+    AxonnTestKit.Config.with_config(:axonn, %{
       Axonn.Billing => [
         provider: Stripe,
         secret_key: Secret.new("sk_test_123"),

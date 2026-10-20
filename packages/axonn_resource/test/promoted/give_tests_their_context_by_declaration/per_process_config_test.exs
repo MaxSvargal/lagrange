@@ -5,7 +5,7 @@ defmodule Axonn.Promoted.GiveTestsTheirContextByDeclaration.PerProcessConfigTest
   @moduledoc "`testing/FR-025` -- configuration is overridden per test, not per node."
   use ExUnit.Case, async: true
 
-  import Axonn.TestKit.Config, only: [with_config: 2]
+  import AxonnTestKit.Config, only: [with_config: 2]
 
   @key Axonn.Promoted.GiveTestsTheirContextByDeclaration.Key
 

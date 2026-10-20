@@ -24,7 +24,7 @@ defmodule Axonn.Promoted.OneStripeTruth.OneSignatureRuleTest do
   @secret "whsec_contract_secret"
 
   setup do
-    Axonn.TestKit.Config.with_config(:axonn, %{
+    AxonnTestKit.Config.with_config(:axonn, %{
       Axonn.Billing => [
         provider: Axonn.Billing.Providers.Stripe,
         secret_key: Secret.new("sk_test_contract"),

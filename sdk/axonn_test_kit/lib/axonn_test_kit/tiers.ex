@@ -1,4 +1,4 @@
-defmodule Axonn.TestKit.Tiers do
+defmodule AxonnTestKit.Tiers do
   @moduledoc """
   The tier registry (`testing/FR-031`): the generic tiers in `tiers.exs`
   beside this file, and a product's `ops/tiers.exs`, whose entries add
@@ -7,7 +7,7 @@ defmodule Axonn.TestKit.Tiers do
   answers true.
   """
 
-  @generic {Axonn.TestKit.Tiers.Generic, Path.expand("tiers.exs", __DIR__)}
+  @generic {AxonnTestKit.Tiers.Generic, Path.expand("tiers.exs", __DIR__)}
   @fields [:tag, :needs, :turned_on, :runs_in, :switch, :probe]
 
   @type tier :: %{required(:tag) => atom(), optional(atom()) => term()}

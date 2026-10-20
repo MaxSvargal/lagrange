@@ -6,7 +6,7 @@ defmodule AxonnApp.Env do
   """
 
   if Application.compile_env(:axonn_app, :test_kit, false) do
-    @kit Axonn.TestKit.Env
+    @kit AxonnTestKit.Env
     @doc "The OS variable `name`, else `default`."
     def get(name, default \\ nil), do: apply(@kit, :get, [name, default])
   else

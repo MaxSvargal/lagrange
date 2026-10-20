@@ -25,7 +25,7 @@ defmodule Axonn.Accounts.InvitationEffectAtomicityTest do
   end
 
   setup do
-    Axonn.TestKit.Config.with_config(:axonn_resource, effects_outbox: RefusingOutbox)
+    AxonnTestKit.Config.with_config(:axonn_resource, effects_outbox: RefusingOutbox)
     tenant = Generators.Tenancy.active_tenant()
     {inviter, _password} = Generators.Accounts.user()
     Generators.Accounts.membership(inviter, tenant)

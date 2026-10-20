@@ -29,7 +29,7 @@ defmodule Axonn.Accounts.PasswordResetTest do
   end
 
   defp bind_client(response) do
-    Axonn.TestKit.State.global_config(:swoosh, api_client: Client)
+    AxonnTestKit.State.global_config(:swoosh, api_client: Client)
     :persistent_term.put({Client, :response}, response)
 
     on_exit(fn -> :persistent_term.erase({Client, :response}) end)

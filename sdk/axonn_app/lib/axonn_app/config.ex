@@ -6,7 +6,7 @@ defmodule AxonnApp.Config do
   """
 
   if Application.compile_env(:axonn_app, :test_kit, false) do
-    @kit Axonn.TestKit.Config
+    @kit AxonnTestKit.Config
     @doc "The value of `key` in `app`'s environment, else `default`."
     def get_env(app, key, default \\ nil), do: apply(@kit, :get_env, [app, key, default])
   else

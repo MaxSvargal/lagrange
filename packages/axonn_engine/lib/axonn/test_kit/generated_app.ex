@@ -383,7 +383,7 @@ if Mix.env() == :test do
     def codegen(dir, env), do: shared(:ash_codegen, fn -> shell(dir, env, @codegen) end)
 
     defp shared(name, fun) do
-      shares = Axonn.TestKit.Shares
+      shares = AxonnTestKit.Shares
 
       if Process.whereis(shares) && Map.has_key?(shares.capacities(), name) do
         task =

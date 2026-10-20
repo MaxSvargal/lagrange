@@ -108,7 +108,7 @@ defmodule Axonn.Resource.VerificationTest do
 
   defp mode(config, mode),
     do:
-      Axonn.TestKit.Config.with_config(:axonn_resource, %{
+      AxonnTestKit.Config.with_config(:axonn_resource, %{
         Axonn.Verification.Runtime => Keyword.put(config, :mode, mode)
       })
 

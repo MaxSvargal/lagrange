@@ -1,4 +1,4 @@
-defmodule Axonn.TestKit.State do
+defmodule AxonnTestKit.State do
   @moduledoc """
   What a test declares in its tags (`testing/FR-039`): `config:` sets values
   the config reader returns in the test and the processes it starts, `env:`
@@ -7,15 +7,15 @@ defmodule Axonn.TestKit.State do
   and restores it at exit, `telemetry:` attaches a handler that sends each
   event to the test, and `:tmp_dir` is removed when the test ends. A watcher
   process detaches the handlers and removes the directory once the test
-  process is down. `Axonn.TestKit.Owner.start/1` calls `setup/1`; a module
-  with no data case says `use Axonn.TestKit.State`.
+  process is down. `AxonnTestKit.Owner.start/1` calls `setup/1`; a module
+  with no data case says `use AxonnTestKit.State`.
   """
 
   @key {__MODULE__, :watcher}
 
   defmacro __using__(_opts) do
     quote do
-      setup {Axonn.TestKit.State, :setup}
+      setup {AxonnTestKit.State, :setup}
     end
   end
 
@@ -28,9 +28,9 @@ defmodule Axonn.TestKit.State do
 
       nil ->
         for {app, entries} <- tags[:config] || [],
-            do: Axonn.TestKit.Config.with_config(app, entries)
+            do: AxonnTestKit.Config.with_config(app, entries)
 
-        if env = tags[:env], do: Axonn.TestKit.Env.with_env(env)
+        if env = tags[:env], do: AxonnTestKit.Env.with_env(env)
 
         global(tags)
         test = self()
@@ -135,6 +135,6 @@ defmodule Axonn.TestKit.State do
   defp reach do
     [self() | Process.get(:"$callers", [])]
     |> Enum.concat(Enum.filter(Process.get(:"$ancestors", []), &is_pid/1))
-    |> Enum.concat(List.wrap(Axonn.TestKit.Owner.owner_of(self())))
+    |> Enum.concat(List.wrap(AxonnTestKit.Owner.owner_of(self())))
   end
 end

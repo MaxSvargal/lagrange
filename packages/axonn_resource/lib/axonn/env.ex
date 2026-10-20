@@ -2,7 +2,7 @@ defmodule Axonn.Env do
   @moduledoc """
   The OS environment as the platform reads it (`testing/FR-049`). Compiled
   for `:test`, a variable the calling test declared with the test kit's
-  `with_env/1` is read first, through `Axonn.TestKit.Env`, along the owner
+  `with_env/1` is read first, through `AxonnTestKit.Env`, along the owner
   chain as `Axonn.Config` reads a value, and one declared `nil` reads as unset;
   compiled for any other environment, these are `System.get_env/2` and
   `System.get_env/0`.
@@ -12,7 +12,7 @@ defmodule Axonn.Env do
     @doc "The value of the variable `name`, or `default`."
     @spec get(String.t(), String.t() | nil) :: String.t() | nil
     def get(name, default \\ nil) when is_binary(name) do
-      case Axonn.TestKit.Env.override(name) do
+      case AxonnTestKit.Env.override(name) do
         {:ok, nil} -> default
         {:ok, value} -> value
         :unset -> default
@@ -23,7 +23,7 @@ defmodule Axonn.Env do
     @doc "Every variable, the declared ones over the node's, without those declared unset."
     @spec all() :: %{String.t() => String.t()}
     def all do
-      Axonn.TestKit.Env.overrides()
+      AxonnTestKit.Env.overrides()
       |> Enum.reduce(System.get_env(), fn
         {name, value}, env when is_binary(value) -> Map.put(env, name, value)
         {name, _unset}, env -> Map.delete(env, name)
@@ -33,7 +33,7 @@ defmodule Axonn.Env do
     @doc "The `env:` a child process is started with so that it sees what `get/1` reads."
     @spec child() :: [{String.t(), String.t() | nil}]
     def child do
-      for {name, value} <- Axonn.TestKit.Env.overrides(),
+      for {name, value} <- AxonnTestKit.Env.overrides(),
           do: {name, if(is_binary(value), do: value)}
     end
   else

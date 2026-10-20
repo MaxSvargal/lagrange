@@ -26,7 +26,7 @@ defmodule Axonn.TestKit.Context do
     |> Map.get(:given, [])
     |> List.wrap()
     |> Enum.map(&entry(&1, names))
-    |> Enum.reduce(Map.merge(Axonn.TestKit.State.context(), context), &put(&1, &2, names, tags))
+    |> Enum.reduce(Map.merge(AxonnTestKit.State.context(), context), &put(&1, &2, names, tags))
   end
 
   @doc "Every name `given:` accepts."

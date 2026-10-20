@@ -9,4 +9,4 @@ Ecto.Adapters.SQL.query!(
   []
 )
 
-Axonn.TestKit.start(repos: [KitTest.Repo], sandbox: :manual)
+AxonnTestKit.start(repos: [KitTest.Repo], sandbox: :manual)

@@ -1,4 +1,4 @@
-defmodule Axonn.TestKit.Shell do
+defmodule AxonnTestKit.Shell do
   @moduledoc """
   The Mix shell of a test run (`testing/FR-039`): a test that called
   `capture/0`, and the processes it started, get `Mix.Shell.Process`

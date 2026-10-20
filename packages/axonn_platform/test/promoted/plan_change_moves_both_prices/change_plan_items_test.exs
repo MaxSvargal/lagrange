@@ -17,7 +17,7 @@ defmodule Axonn.Promoted.PlanChangeMovesBothPrices.ChangePlanItemsTest do
   """
   # Sync: binds the node-global billing provider config.
   use Axonn.Platform.DataCase, async: false
-  import Axonn.TestKit.Config, only: [with_config: 2]
+  import AxonnTestKit.Config, only: [with_config: 2]
 
   alias Axonn.Billing.Providers.Fake
   alias Axonn.Billing.Providers.Stripe

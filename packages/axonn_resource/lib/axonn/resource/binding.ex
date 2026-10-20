@@ -10,7 +10,7 @@ defmodule Axonn.Resource.Binding do
   if Mix.env() == :test do
     def lookup(key) do
       case Process.get(key) do
-        nil -> Axonn.TestKit.Owner.chain() |> tl() |> Enum.find_value(&read(&1, key))
+        nil -> AxonnTestKit.Owner.chain() |> tl() |> Enum.find_value(&read(&1, key))
         value -> value
       end
     end

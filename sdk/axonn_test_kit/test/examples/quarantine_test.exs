@@ -7,6 +7,6 @@ defmodule KitTest.Examples.QuarantineTest do
   end
 
   test "the suite's start excluded the quarantine tier" do
-    refute Axonn.TestKit.on?(:quarantine)
+    refute AxonnTestKit.on?(:quarantine)
   end
 end

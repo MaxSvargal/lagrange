@@ -1,4 +1,4 @@
-defmodule Axonn.TestKit.ConnCase do
+defmodule AxonnTestKit.ConnCase do
   @moduledoc """
   The conn case core (`testing/FR-055`): a request through the product's
   endpoint, in the test process, instead of a browser. It takes the data
@@ -9,26 +9,26 @@ defmodule Axonn.TestKit.ConnCase do
   `Phoenix.ConnTest`, `Plug.Conn` and the kit's surface and sets `@endpoint`.
   """
 
-  alias Axonn.TestKit.DataCase
+  alias AxonnTestKit.DataCase
 
   defmacro __using__(opts) do
-    Axonn.TestKit.Switch.check!()
+    AxonnTestKit.Switch.check!()
 
     quote bind_quoted: [opts: opts] do
       use ExUnit.CaseTemplate
-      alias Axonn.TestKit.DataCase, as: Core
+      alias AxonnTestKit.DataCase, as: Core
       @conn_case [core: Core] ++ opts
       def __data_case__, do: @conn_case
-      setup_all tags, do: Axonn.TestKit.Shares.claim_tags(tags)
+      setup_all tags, do: AxonnTestKit.Shares.claim_tags(tags)
 
       if Keyword.get(opts, :imports, true) do
         using do
-          Axonn.TestKit.ConnCase.imports(@conn_case[:endpoint])
+          AxonnTestKit.ConnCase.imports(@conn_case[:endpoint])
         end
       end
 
       setup tags do
-        Axonn.TestKit.ConnCase.setup(tags, @conn_case)
+        AxonnTestKit.ConnCase.setup(tags, @conn_case)
       end
     end
   end
@@ -47,7 +47,7 @@ defmodule Axonn.TestKit.ConnCase do
   def setup(tags, config) do
     if config[:repo] do
       DataCase.setup_sandbox(tags, config)
-      Axonn.TestKit.IdleDb.track(tags)
+      AxonnTestKit.IdleDb.track(tags)
     else
       DataCase.start_owner(tags)
     end

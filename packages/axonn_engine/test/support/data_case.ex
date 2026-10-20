@@ -6,7 +6,7 @@ defmodule Axonn.Engine.Test.DataCase do
   projects, which are the platform's rows.
   """
 
-  use Axonn.TestKit.DataCase,
+  use AxonnTestKit.DataCase,
     repo: Axonn.Platform.TestRepo,
     bind: {Axonn.Engine.Test.DataCase, :bind_ports},
     context: {Axonn.TestKit.Context, :build},
@@ -20,8 +20,8 @@ defmodule Axonn.Engine.Test.DataCase do
       import Ecto.Changeset
       import Ecto.Query
       import Axonn.Engine.Test.DataCase, only: [errors_on: 1]
-      import Axonn.TestKit.Config, only: [with_config: 2]
-      import Axonn.TestKit.Env, only: [with_env: 1]
+      import AxonnTestKit.Config, only: [with_config: 2]
+      import AxonnTestKit.Env, only: [with_env: 1]
     end
   end
 

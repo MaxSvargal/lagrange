@@ -1,7 +1,7 @@
 defmodule Axonn.Owner do
   @moduledoc """
   The test a process runs as (`testing/FR-029`). Compiled for `:test`, these
-  are the test kit's `Axonn.TestKit.Owner`, which finds the owner along
+  are the test kit's `AxonnTestKit.Owner`, which finds the owner along
   `$callers`, `$ancestors` and the owner key a carrier put, and registers a
   process that finds one under it so the kit can drain or stop it when the
   test ends. Compiled for any other
@@ -10,7 +10,7 @@ defmodule Axonn.Owner do
   """
 
   if Mix.env() == :test do
-    alias Axonn.TestKit.Owner
+    alias AxonnTestKit.Owner
 
     @doc "The test the calling process runs as, or `nil`; registers the caller under it."
     @spec lookup() :: pid() | nil

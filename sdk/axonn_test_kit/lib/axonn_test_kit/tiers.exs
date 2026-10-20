@@ -1,5 +1,5 @@
-defmodule Axonn.TestKit.Tiers.Generic do
-  @moduledoc "The generic tiers (`testing/FR-031`), read by `Axonn.TestKit.Tiers` and `Ops.TierLanes`."
+defmodule AxonnTestKit.Tiers.Generic do
+  @moduledoc "The generic tiers (`testing/FR-031`), read by `AxonnTestKit.Tiers` and `Ops.TierLanes`."
 
   @doc "The entries, one keyword list per tier."
   def entries do

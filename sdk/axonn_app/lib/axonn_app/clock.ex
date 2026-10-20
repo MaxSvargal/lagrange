@@ -6,7 +6,7 @@ defmodule AxonnApp.Clock do
   """
 
   if Application.compile_env(:axonn_app, :test_kit, false) do
-    @kit Axonn.TestKit.Clock
+    @kit AxonnTestKit.Clock
     @doc "Now, in UTC."
     def now, do: apply(@kit, :current, []) || DateTime.utc_now()
   else

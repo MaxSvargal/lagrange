@@ -1,4 +1,4 @@
-defmodule Axonn.TestKit.Config do
+defmodule AxonnTestKit.Config do
   @moduledoc """
   Configuration for one test (`testing/FR-025`): what a product's config
   reader returns in the test process and the processes it starts, and in no
@@ -49,7 +49,7 @@ defmodule Axonn.TestKit.Config do
   @doc false
   @spec override(atom(), term()) :: {:ok, term()} | :unset | :error
   def override(app, key) do
-    Axonn.TestKit.Owner.chain()
+    AxonnTestKit.Owner.chain()
     |> Enum.concat([Process.whereis(@shared)])
     |> Enum.find_value(:error, &overridden(&1, app, key))
   end
@@ -57,7 +57,7 @@ defmodule Axonn.TestKit.Config do
   @doc false
   @spec overrides(atom()) :: map()
   def overrides(app) do
-    Axonn.TestKit.Owner.chain()
+    AxonnTestKit.Owner.chain()
     |> Enum.concat([Process.whereis(@shared)])
     |> Enum.reverse()
     |> Enum.reduce(%{}, &Map.merge(&2, entries(&1, app) || %{}))

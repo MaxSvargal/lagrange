@@ -22,7 +22,7 @@ defmodule Axonn.Promoted.NameTheModelEveryAgentRunsOn.LaunchNamesItsModelTest do
   setup do
     previous = Axonn.Config.get_env(:axonn_model_access, Pins, [])
 
-    Axonn.TestKit.Config.with_config(:axonn_model_access, %{
+    AxonnTestKit.Config.with_config(:axonn_model_access, %{
       Pins =>
         Keyword.merge(previous, model: @default_model, effort: "medium", fallback_model: nil)
     })
@@ -51,7 +51,7 @@ defmodule Axonn.Promoted.NameTheModelEveryAgentRunsOn.LaunchNamesItsModelTest do
   @tag subject: "Axonn.ModelAccess.Cli.Args/alias-is-refused-before-anything"
   test "an alias is refused before anything launches", ctx do
     for alias_name <- ["opus", "sonnet", "haiku", "default"] do
-      Axonn.TestKit.Config.with_config(:axonn_model_access, %{
+      AxonnTestKit.Config.with_config(:axonn_model_access, %{
         Pins => Keyword.put(ctx.previous, :model, alias_name)
       })
 
@@ -62,7 +62,7 @@ defmodule Axonn.Promoted.NameTheModelEveryAgentRunsOn.LaunchNamesItsModelTest do
 
   @tag subject: "Axonn.ModelAccess.Cli.Args/configured-fallback-travels-with-every"
   test "a configured fallback travels with every launch", ctx do
-    Axonn.TestKit.Config.with_config(:axonn_model_access, %{
+    AxonnTestKit.Config.with_config(:axonn_model_access, %{
       Pins =>
         Keyword.merge(ctx.previous,
           model: "claude-opus-5",

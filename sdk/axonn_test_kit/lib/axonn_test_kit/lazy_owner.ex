@@ -1,4 +1,4 @@
-defmodule Axonn.TestKit.LazyOwner do
+defmodule AxonnTestKit.LazyOwner do
   @moduledoc """
   A sandbox owner that holds no connection until the first query reaches it
   (`testing/FR-061`). It shares or allows like `Ecto.Adapters.SQL.Sandbox.start_owner!/2`.

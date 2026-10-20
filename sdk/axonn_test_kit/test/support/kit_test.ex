@@ -2,16 +2,16 @@ defmodule KitTest do
   @moduledoc "The small product the kit's examples test: its readers are the kit's own."
 
   @doc "The greeting the product is configured with."
-  def greeting, do: Axonn.TestKit.Config.get_env(:axonn_test_kit, :greeting)
+  def greeting, do: AxonnTestKit.Config.get_env(:axonn_test_kit, :greeting)
 
   @doc "The region the OS environment names."
-  def region, do: Axonn.TestKit.Env.get("KIT_REGION", "none")
+  def region, do: AxonnTestKit.Env.get("KIT_REGION", "none")
 
   @doc "Now, frozen when the test froze it."
-  def now, do: Axonn.TestKit.Clock.current() || DateTime.utc_now()
+  def now, do: AxonnTestKit.Clock.current() || DateTime.utc_now()
 
   @doc "The mailer port."
-  def mailer, do: Axonn.TestKit.Ports.impl(:mailer) || KitTest.Mailer.Smtp
+  def mailer, do: AxonnTestKit.Ports.impl(:mailer) || KitTest.Mailer.Smtp
 
   @doc "Sends the digest at most once a day and reports it."
   def send_digest(last_sent) do

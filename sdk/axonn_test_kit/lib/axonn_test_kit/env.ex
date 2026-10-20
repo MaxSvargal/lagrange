@@ -1,11 +1,11 @@
-defmodule Axonn.TestKit.Env do
+defmodule AxonnTestKit.Env do
   @moduledoc """
   The OS variables for one test (`testing/FR-049`): what a product's
   environment reader returns in the test process and the processes it
   starts, and in no other test. The node's OS variables are never written.
   """
 
-  alias Axonn.TestKit.Config
+  alias AxonnTestKit.Config
 
   @doc """
   Declares each `{name, value}` of `env` for the calling test, over any

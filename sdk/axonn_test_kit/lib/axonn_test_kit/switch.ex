@@ -1,4 +1,4 @@
-defmodule Axonn.TestKit.Switch do
+defmodule AxonnTestKit.Switch do
   @moduledoc """
   The compile switch a product's readers consult (`testing/FR-056`): under
   `:test`, a product on `axonn_app` must set `config :axonn_app, test_kit: true`,

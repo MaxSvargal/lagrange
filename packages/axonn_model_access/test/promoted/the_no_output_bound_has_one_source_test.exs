@@ -41,7 +41,7 @@ defmodule Contract.TheNoOutputBoundHasOneSourceTest do
   # Sync: swaps Axonn.ModelAccess.Bounds
   use ExUnit.Case, async: false
 
-  import Axonn.TestKit.Config, only: [with_config: 2]
+  import AxonnTestKit.Config, only: [with_config: 2]
   @moduletag scenario: "model-access/move-what-is-not-the-cli-out-of-the-cli/S1"
 
   alias Axonn.Engine.Role

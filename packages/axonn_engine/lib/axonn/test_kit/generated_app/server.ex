@@ -25,7 +25,7 @@ if Mix.env() == :test do
 
     @doc false
     def drain(owner) do
-      for pid <- Axonn.TestKit.Owner.members(owner), server?(pid) do
+      for pid <- AxonnTestKit.Owner.members(owner), server?(pid) do
         GenServer.stop(pid, :shutdown, :timer.minutes(2))
       end
 

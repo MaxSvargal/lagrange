@@ -4,7 +4,7 @@ defmodule Axonn.Engine.Clock do
   how much has elapsed, for every engine module that reads either. Bound per
   process like the engine's other ports, so a test moves time with
   `Axonn.Engine.Clock.Fake`. Compiled for `:test`, a clock the test froze
-  with the test kit's `Axonn.TestKit.Clock` is read when no fake is bound.
+  with the test kit's `AxonnTestKit.Clock` is read when no fake is bound.
   """
 
   alias Axonn.Engine.Binding
@@ -39,12 +39,12 @@ defmodule Axonn.Engine.Clock do
   def bound?, do: not is_nil(Binding.lookup({Binding, :clock})) or frozen?()
 
   if Mix.env() == :test do
-    defp unbound_now, do: Axonn.TestKit.Clock.current() || DateTime.utc_now()
+    defp unbound_now, do: AxonnTestKit.Clock.current() || DateTime.utc_now()
 
     defp unbound_monotonic(unit),
-      do: Axonn.TestKit.Clock.monotonic(unit) || System.monotonic_time(unit)
+      do: AxonnTestKit.Clock.monotonic(unit) || System.monotonic_time(unit)
 
-    defp frozen?, do: not is_nil(Axonn.TestKit.Clock.current())
+    defp frozen?, do: not is_nil(AxonnTestKit.Clock.current())
   else
     defp unbound_now, do: DateTime.utc_now()
     defp unbound_monotonic(unit), do: System.monotonic_time(unit)

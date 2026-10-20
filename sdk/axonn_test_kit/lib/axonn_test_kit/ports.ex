@@ -1,4 +1,4 @@
-defmodule Axonn.TestKit.Ports do
+defmodule AxonnTestKit.Ports do
   @moduledoc """
   Port fakes for one test (`testing/FR-056`), on Mox's contract: a fake is
   checked against the port's behaviour when it is bound, and an expected
@@ -60,7 +60,7 @@ defmodule Axonn.TestKit.Ports do
   @doc false
   @spec impl(atom()) :: module() | nil
   def impl(port) do
-    case Axonn.TestKit.Owner.value({__MODULE__, port}) do
+    case AxonnTestKit.Owner.value({__MODULE__, port}) do
       {:ok, impl} -> impl
       :error -> nil
     end
@@ -77,7 +77,7 @@ defmodule Axonn.TestKit.Ports do
     arity = length(args)
 
     candidates =
-      case Axonn.TestKit.Owner.value(@expectations) do
+      case AxonnTestKit.Owner.value(@expectations) do
         {:ok, all} ->
           Enum.filter(all, &(&1.behaviour == behaviour and &1.name == name and &1.arity == arity))
 
@@ -129,7 +129,7 @@ defmodule Axonn.TestKit.Ports do
   end
 
   defp behaviour!(port) do
-    ports = Axonn.TestKit.Config.get_env(:axonn_test_kit, :ports, [])
+    ports = AxonnTestKit.Config.get_env(:axonn_test_kit, :ports, [])
 
     case ports[port] do
       nil ->
@@ -190,7 +190,7 @@ defmodule Axonn.TestKit.Ports do
 
             quote do
               def unquote(name)(unquote_splicing(args)) do
-                Axonn.TestKit.Ports.dispatch(unquote(behaviour), unquote(name), unquote(args))
+                AxonnTestKit.Ports.dispatch(unquote(behaviour), unquote(name), unquote(args))
               end
             end
           end

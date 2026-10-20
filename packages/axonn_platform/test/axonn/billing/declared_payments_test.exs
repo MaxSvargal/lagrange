@@ -15,7 +15,7 @@ defmodule Axonn.Billing.DeclaredPaymentsTest do
 
   @tag subject: "Axonn.Billing/keys-alone-bill-through-declared"
   test "keys alone bill through the declared provider" do
-    Axonn.TestKit.Config.with_config(:axonn, %{
+    AxonnTestKit.Config.with_config(:axonn, %{
       Billing => [secret_key: Secret.new("sk_test_declared")]
     })
 
@@ -26,7 +26,7 @@ defmodule Axonn.Billing.DeclaredPaymentsTest do
 
   @tag subject: "Axonn.Billing/configured-provider-used-instead-declared"
   test "a configured provider is used instead of the declared one" do
-    Axonn.TestKit.Config.with_config(:axonn, %{
+    AxonnTestKit.Config.with_config(:axonn, %{
       Billing => [
         provider: Axonn.Billing.Providers.Fake,
         secret_key: Secret.new("sk_test_declared")
@@ -38,7 +38,7 @@ defmodule Axonn.Billing.DeclaredPaymentsTest do
 
   @tag subject: "Axonn.Billing/no-keys-no-provider-no"
   test "no keys and no provider is no billing" do
-    Axonn.TestKit.Config.with_config(:axonn, %{Billing => []})
+    AxonnTestKit.Config.with_config(:axonn, %{Billing => []})
     assert Billing.provider() == nil
     refute Billing.enabled?()
   end

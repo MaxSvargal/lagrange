@@ -35,7 +35,7 @@ defmodule Axonn.Storage.FilesystemTest do
 
   describe "run_path/1 with a configured root" do
     setup do
-      Axonn.TestKit.Config.with_config(:axonn, %{Filesystem => [root: "/srv/axonn/tenants"]})
+      AxonnTestKit.Config.with_config(:axonn, %{Filesystem => [root: "/srv/axonn/tenants"]})
       :ok
     end
 
@@ -116,7 +116,7 @@ defmodule Axonn.Storage.FilesystemTest do
 
   describe "workspace_path/1" do
     setup do
-      Axonn.TestKit.Config.with_config(:axonn, %{Filesystem => [root: "/srv/axonn/tenants"]})
+      AxonnTestKit.Config.with_config(:axonn, %{Filesystem => [root: "/srv/axonn/tenants"]})
       :ok
     end
 
@@ -197,7 +197,7 @@ defmodule Axonn.Storage.FilesystemTest do
 
     @tag subject: "Axonn.Storage.Filesystem/unconfigured-root-refuses-same-way"
     test "an unconfigured root refuses the same way it does for a run" do
-      Axonn.TestKit.Config.without_config(:axonn, [Filesystem])
+      AxonnTestKit.Config.without_config(:axonn, [Filesystem])
       assert {:error, :storage_root_not_configured} = Filesystem.workspace_path(attribution())
     end
   end
@@ -207,7 +207,7 @@ defmodule Axonn.Storage.FilesystemTest do
       root = Path.join(System.tmp_dir!(), "axonn-door-#{System.unique_integer([:positive])}")
       File.mkdir_p!(root)
       on_exit(fn -> File.chmod(root, 0o700) && File.rm_rf(root) end)
-      Axonn.TestKit.Config.with_config(:axonn, %{Filesystem => [root: root]})
+      AxonnTestKit.Config.with_config(:axonn, %{Filesystem => [root: root]})
       %{root: root}
     end
 
@@ -251,7 +251,7 @@ defmodule Axonn.Storage.FilesystemTest do
 
     @tag subject: "Axonn.Storage.Filesystem/root-configured-refuses-before-touching"
     test "a root that is not configured refuses before touching disk" do
-      Axonn.TestKit.Config.without_config(:axonn, [Filesystem])
+      AxonnTestKit.Config.without_config(:axonn, [Filesystem])
       assert {:error, :storage_root_not_configured} = Filesystem.ensure_workspace(attribution())
     end
   end
@@ -259,14 +259,14 @@ defmodule Axonn.Storage.FilesystemTest do
   describe "run_path/1 without a usable root" do
     @tag subject: "Axonn.Storage.Filesystem/unconfigured-root-refuses-name-rather"
     test "🔒 an unconfigured root refuses by name rather than choosing a temp directory" do
-      Axonn.TestKit.Config.without_config(:axonn, [Filesystem])
+      AxonnTestKit.Config.without_config(:axonn, [Filesystem])
       assert Filesystem.root() == nil
       assert {:error, :storage_root_not_configured} = Filesystem.run_path(attribution())
     end
 
     @tag subject: "Axonn.Storage.Filesystem/empty-root-same-refusal-path"
     test "an empty root is the same refusal, not a path relative to nothing" do
-      Axonn.TestKit.Config.with_config(:axonn, %{Filesystem => [root: ""]})
+      AxonnTestKit.Config.with_config(:axonn, %{Filesystem => [root: ""]})
       assert {:error, :storage_root_not_configured} = Filesystem.run_path(attribution())
     end
 
@@ -275,7 +275,7 @@ defmodule Axonn.Storage.FilesystemTest do
       # The BEAM's working directory is the deployment unit holding the database,
       # billing and model credentials (013). Confining a CLI to a path derived
       # from it points the boundary at exactly what it exists to exclude.
-      Axonn.TestKit.Config.with_config(:axonn, %{Filesystem => [root: "tenant-storage"]})
+      AxonnTestKit.Config.with_config(:axonn, %{Filesystem => [root: "tenant-storage"]})
 
       assert {:error, {:storage_root_not_absolute, "tenant-storage"}} =
                Filesystem.run_path(attribution())
@@ -285,7 +285,7 @@ defmodule Axonn.Storage.FilesystemTest do
   describe "remove_tenant/1" do
     setup do
       root = Path.join(System.tmp_dir!(), "fs-remove-#{System.unique_integer([:positive])}")
-      Axonn.TestKit.Config.with_config(:axonn, %{Filesystem => [root: root]})
+      AxonnTestKit.Config.with_config(:axonn, %{Filesystem => [root: root]})
       on_exit(fn -> File.rm_rf(root) end)
       %{root: root}
     end
@@ -316,7 +316,7 @@ defmodule Axonn.Storage.FilesystemTest do
 
     @tag subject: "Axonn.Storage.Filesystem/ok-root-configured"
     test "is :ok when no root is configured" do
-      Axonn.TestKit.Config.without_config(:axonn, [Filesystem])
+      AxonnTestKit.Config.without_config(:axonn, [Filesystem])
       assert :ok = Filesystem.remove_tenant("tenant-a")
     end
   end

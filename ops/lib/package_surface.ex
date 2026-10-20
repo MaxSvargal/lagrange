@@ -625,8 +625,9 @@ defmodule Ops.PackageSurface do
   @practices_doc "docs/agents/testing-practices.md"
   @readme_start "<!-- surface:start -->"
   @readme_end "<!-- surface:end -->"
-  @kit_call ~r/\b(Axonn\.TestKit(?:\.[A-Z]\w*)*)\.([a-z_]\w*[!?]?)/
-  @kit_use ~r/\buse\s+(Axonn\.TestKit(?:\.[A-Z]\w*)+)/
+  @kit_call ~r/\b(AxonnTestKit(?:\.[A-Z]\w*)*)\.([a-z_]\w*[!?]?)/
+  @kit_use ~r/\buse\s+(AxonnTestKit(?:\.[A-Z]\w*)+)/
+  @any_kit_call ~r/\b((?:[A-Z]\w*\.)*\w*TestKit(?:\.[A-Z]\w*)*)(?:\.([a-z_]\w*[!?]?))?/
 
   @doc """
   The findings of the test kit's surface check (`testing/FR-055`), each
@@ -642,7 +643,7 @@ defmodule Ops.PackageSurface do
     hygiene = Keyword.get_lazy(opts, :hygiene, fn -> hygiene_file(root) end)
     practices = Keyword.get(opts, :practices, Path.join(root, @practices_doc))
     added = Keyword.get_lazy(opts, :added, fn -> added_lines(root) end)
-    source = Path.join(kit, "lib/axonn/test_kit.ex")
+    source = Path.join(kit, "lib/axonn_test_kit.ex")
 
     case surface_rows(source) do
       nil ->
@@ -691,7 +692,7 @@ defmodule Ops.PackageSurface do
   def write_kit_readme(root \\ @root) do
     kit = Path.join(root, @kit_dir)
     readme = Path.join(kit, "README.md")
-    rows = surface_rows(Path.join(kit, "lib/axonn/test_kit.ex"))
+    rows = surface_rows(Path.join(kit, "lib/axonn_test_kit.ex"))
     File.write!(readme, with_table(File.read!(readme), kit_table(rows)))
   end
 
@@ -910,18 +911,21 @@ defmodule Ops.PackageSurface do
            cd: root,
            stderr_to_stdout: true
          ) do
-      {diff, 0} -> parse_added(diff)
+      {diff, 0} -> diff |> parse_diff() |> unrenamed()
       _failed -> []
     end
   end
 
-  defp parse_added(diff) do
+  defp parse_diff(diff) do
     {lines, _state} =
       diff
       |> String.split("\n")
       |> Enum.flat_map_reduce({nil, 0}, fn
         "+++ b/" <> file, {_file, _line} ->
           {[], {file, 0}}
+
+        "--- " <> _, state ->
+          {[], state}
 
         "@@" <> _ = hunk, {file, _line} ->
           [_, start] = Regex.run(~r/\+(\d+)/, hunk)
@@ -930,11 +934,31 @@ defmodule Ops.PackageSurface do
         "+" <> text, {file, line} when not is_nil(file) ->
           {[{file, line, text}], {file, line + 1}}
 
+        "-" <> text, {file, _line} = state when not is_nil(file) ->
+          {[{file, :removed, text}], state}
+
         _other, state ->
           {[], state}
       end)
 
     lines
+  end
+
+  defp unrenamed(lines) do
+    {removed, added} = Enum.split_with(lines, &match?({_, :removed, _}, &1))
+
+    before =
+      MapSet.new(for {file, :removed, text} <- removed, key <- kit_keys(text), do: {file, key})
+
+    Enum.reject(added, fn {file, _line, text} ->
+      keys = kit_keys(text)
+      keys != [] and Enum.all?(keys, &MapSet.member?(before, {file, &1}))
+    end)
+  end
+
+  defp kit_keys(text) do
+    for [_, module | name] <- Regex.scan(@any_kit_call, text),
+        do: {String.replace(module, ~r/^[\w.]*TestKit\.?/, ""), name}
   end
 
   defp readme_findings(kit, rows, root) do
@@ -953,7 +977,7 @@ defmodule Ops.PackageSurface do
             file: relative(readme, root),
             line: nil,
             message:
-              "its surface table is not generated from Axonn.TestKit.surface/0; " <>
+              "its surface table is not generated from AxonnTestKit.surface/0; " <>
                 "run `mix run --no-start -e 'Code.require_file(\"ops/lib/package_surface.ex\"); Ops.PackageSurface.write_kit_readme()'`"
           }
         ]

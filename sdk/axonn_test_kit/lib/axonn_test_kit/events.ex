@@ -1,4 +1,4 @@
-defmodule Axonn.TestKit.Events do
+defmodule AxonnTestKit.Events do
   @moduledoc """
   Waits on the telemetry event that causes a change (`testing/FR-047`):
   `listen/1` attaches a handler for the calling test and detaches it when the
@@ -37,12 +37,12 @@ defmodule Axonn.TestKit.Events do
 
   @doc false
   def forward(event, measurements, metadata, {dest, ref}) do
-    if dest in Axonn.TestKit.Owner.chain() or unowned?(),
+    if dest in AxonnTestKit.Owner.chain() or unowned?(),
       do: send(dest, {event, ref, measurements, metadata})
   end
 
   defp unowned?,
-    do: Process.get(:"$callers", []) == [] and is_nil(Axonn.TestKit.Owner.lookup())
+    do: Process.get(:"$callers", []) == [] and is_nil(AxonnTestKit.Owner.lookup())
 
   @doc """
   Asserts `event` arrives within `timeout` ms with metadata matching
@@ -52,7 +52,7 @@ defmodule Axonn.TestKit.Events do
   defmacro assert_event(event, pattern \\ quote(do: _), timeout \\ @default_timeout) do
     quote do
       event = unquote(event)
-      ref = Axonn.TestKit.Events.listen(event)
+      ref = AxonnTestKit.Events.listen(event)
 
       {_event, _ref, measurements, metadata} =
         ExUnit.Assertions.assert_receive(
@@ -68,7 +68,7 @@ defmodule Axonn.TestKit.Events do
   defmacro refute_event(event, pattern \\ quote(do: _), timeout \\ @default_timeout) do
     quote do
       event = unquote(event)
-      ref = Axonn.TestKit.Events.listen(event)
+      ref = AxonnTestKit.Events.listen(event)
 
       ExUnit.Assertions.refute_receive(
         {^event, ^ref, _measurements, unquote(pattern)},

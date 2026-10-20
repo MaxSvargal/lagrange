@@ -200,13 +200,13 @@ defmodule Axonn.Metering.OffboardingRetentionTest do
 
       under_second_key =
         try do
-          Axonn.TestKit.Config.with_config(:axonn, %{
+          AxonnTestKit.Config.with_config(:axonn, %{
             DeidentifyTenantRecords => [key: "a-completely-different-key-of-sufficient-length!!"]
           })
 
           DeidentifyTenantRecords.surrogate_for(ctx.ref)
         after
-          Axonn.TestKit.Config.with_config(:axonn, %{DeidentifyTenantRecords => original})
+          AxonnTestKit.Config.with_config(:axonn, %{DeidentifyTenantRecords => original})
         end
 
       refute under_first_key == under_second_key,
@@ -273,13 +273,13 @@ defmodule Axonn.Metering.OffboardingRetentionTest do
       # Ash wraps a raise from a `before_action` hook in `Ash.Error.Unknown`;
       # what matters is that finalizing did not succeed.
       try do
-        Axonn.TestKit.Config.with_config(:axonn, %{DeidentifyTenantRecords => [key: nil]})
+        AxonnTestKit.Config.with_config(:axonn, %{DeidentifyTenantRecords => [key: nil]})
 
         assert_raise Ash.Error.Unknown, fn ->
           Tenancy.finalize_offboarding(tenant, actor: ctx.admin)
         end
       after
-        Axonn.TestKit.Config.with_config(:axonn, %{DeidentifyTenantRecords => original})
+        AxonnTestKit.Config.with_config(:axonn, %{DeidentifyTenantRecords => original})
       end
 
       # No per-tenant schema exists, so the store cannot be

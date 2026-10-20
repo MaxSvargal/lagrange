@@ -37,8 +37,8 @@ defmodule Axonn.Mailer.UnisenderGoTest do
 
   setup do
 
-    Axonn.TestKit.State.global_config(:swoosh, api_client: Client)
-    Axonn.TestKit.Config.with_config(:axonn, %{Credential => [key: "property-key"]})
+    AxonnTestKit.State.global_config(:swoosh, api_client: Client)
+    AxonnTestKit.Config.with_config(:axonn, %{Credential => [key: "property-key"]})
 
     on_exit(fn -> :persistent_term.erase({Client, :response}) end)
 
@@ -134,7 +134,7 @@ defmodule Axonn.Mailer.UnisenderGoTest do
 
   @tag subject: "Axonn.Mailer.UnisenderGo/unconfigured-node-refuses-response-having"
   property "🔒 an unconfigured node refuses at every response, having dialled nothing" do
-    Axonn.TestKit.Config.without_config(:axonn, [Credential])
+    AxonnTestKit.Config.without_config(:axonn, [Credential])
 
     check all(response <- answer(), max_runs: 200) do
       # ⚠️ Nothing is put in `:persistent_term`, so the stub would raise if it

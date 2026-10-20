@@ -248,7 +248,7 @@ defmodule Axonn.ModelAccess.DelegatedLaunchTest do
       # A reason alone names the class of problem; the operator acts on the
       # instance, so the detail has to name the binary.
 
-      Axonn.TestKit.Config.with_config(:axonn_model_access, %{
+      AxonnTestKit.Config.with_config(:axonn_model_access, %{
         DelegatedCli => [command: "axonn-definitely-not-a-real-binary"]
       })
 
@@ -304,7 +304,7 @@ defmodule Axonn.ModelAccess.DelegatedLaunchTest do
     setup do
       previous = Axonn.Config.get_env(:axonn_model_access, DelegatedCli, [])
 
-      Axonn.TestKit.Config.with_config(:axonn_model_access, %{
+      AxonnTestKit.Config.with_config(:axonn_model_access, %{
         DelegatedCli => Keyword.put(previous, :command, "sh")
       })
 

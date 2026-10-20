@@ -27,7 +27,7 @@ defmodule Axonn.Promoted.MapTheAgentSystemInTheAdmin.AtlasTest do
         stage -> stage
       end) ++ [%Stage{role: :reviewer, next: :complete}]
 
-    Axonn.TestKit.Config.with_config(:axonn_engine, %{
+    AxonnTestKit.Config.with_config(:axonn_engine, %{
       Atlas => [stages: stages, modules: %{reviewer: Reviewer}]
     })
 
@@ -35,8 +35,8 @@ defmodule Axonn.Promoted.MapTheAgentSystemInTheAdmin.AtlasTest do
       fun.()
     after
       if previous,
-        do: Axonn.TestKit.Config.with_config(:axonn_engine, %{Atlas => previous}),
-        else: Axonn.TestKit.Config.without_config(:axonn_engine, [Atlas])
+        do: AxonnTestKit.Config.with_config(:axonn_engine, %{Atlas => previous}),
+        else: AxonnTestKit.Config.without_config(:axonn_engine, [Atlas])
     end
   end
 

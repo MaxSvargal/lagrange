@@ -1,4 +1,4 @@
-defmodule Axonn.TestKit.Owner do
+defmodule AxonnTestKit.Owner do
   @moduledoc """
   The test a process runs as (`testing/FR-029`). `open/2` makes a process an
   owner; `lookup/0` finds it along `$callers`, `$ancestors` and the owner key
@@ -98,7 +98,7 @@ defmodule Axonn.TestKit.Owner do
     owner = self()
     :ok = open(owner, name(tags))
     ExUnit.Callbacks.on_exit({__MODULE__, owner}, fn -> close(owner) end)
-    _state = Axonn.TestKit.State.setup(tags)
+    _state = AxonnTestKit.State.setup(tags)
     :ok
   end
 

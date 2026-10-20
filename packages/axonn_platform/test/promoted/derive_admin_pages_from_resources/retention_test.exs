@@ -11,7 +11,7 @@ defmodule Axonn.Promoted.DeriveAdminFromResources.RetentionTest do
   scheduled action, as the cron entry `AshOban.config/2` adds would run it.
   """
   use Axonn.Platform.DataCase, async: true
-  import Axonn.TestKit.Config, only: [with_config: 2]
+  import AxonnTestKit.Config, only: [with_config: 2]
   use Oban.Testing, repo: Axonn.Platform.TestRepo
 
   require Ash.Query

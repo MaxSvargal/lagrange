@@ -25,4 +25,4 @@ TestRepo
 
 {:ok, _} = Axonn.Platform.Supervisor.start_link()
 
-Axonn.TestKit.start(repos: [TestRepo], sandbox: :manual)
+AxonnTestKit.start(repos: [TestRepo], sandbox: :manual)

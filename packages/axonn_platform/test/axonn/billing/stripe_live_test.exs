@@ -46,7 +46,7 @@ defmodule Axonn.Billing.Providers.StripeLiveTest do
     assert String.starts_with?(key, ["sk_test_", "rk_test_"]),
            "refusing to run against a live-mode key"
 
-    Axonn.TestKit.Config.with_config(:axonn, %{
+    AxonnTestKit.Config.with_config(:axonn, %{
       Axonn.Billing => [
         provider: Stripe,
         secret_key: Axonn.Billing.Secret.new(key),

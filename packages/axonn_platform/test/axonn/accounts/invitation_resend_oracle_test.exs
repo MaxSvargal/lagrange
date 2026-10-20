@@ -22,7 +22,7 @@ defmodule Axonn.Accounts.InvitationResendOracleTest do
   @reason %{operator_reason: "the invitee lost the mail"}
 
   setup do
-    Axonn.TestKit.Config.with_config(:axonn, operator_password_auth?: true)
+    AxonnTestKit.Config.with_config(:axonn, operator_password_auth?: true)
     %{operator: operator!()}
   end
 

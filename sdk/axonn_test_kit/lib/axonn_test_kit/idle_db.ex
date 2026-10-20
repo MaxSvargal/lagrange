@@ -1,4 +1,4 @@
-defmodule Axonn.TestKit.IdleDb do
+defmodule AxonnTestKit.IdleDb do
   @moduledoc """
   Counts the repo queries each database-case module's tests run and names the
   modules that ran none (`testing/FR-021`).

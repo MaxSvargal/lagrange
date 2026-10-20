@@ -12,7 +12,7 @@ defmodule Axonn.Engine.Roles.Model.OperatorCredentialTest do
   fact a non-prod build can establish about itself.
   """
   use ExUnit.Case, async: true
-  import Axonn.TestKit.Env, only: [with_env: 1]
+  import AxonnTestKit.Env, only: [with_env: 1]
   # guards: fbf70c448, a production run launches the agent CLI with no credential
 
   alias Axonn.ModelAccess.Cli.Invoke

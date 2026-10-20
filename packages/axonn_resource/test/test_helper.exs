@@ -12,4 +12,4 @@ end
 migrations = Path.expand("../priv/test_migrations", __DIR__)
 Ecto.Migrator.run(TestRepo, migrations, :up, all: true, log: false)
 
-Axonn.TestKit.start(repos: [TestRepo], sandbox: :manual)
+AxonnTestKit.start(repos: [TestRepo], sandbox: :manual)

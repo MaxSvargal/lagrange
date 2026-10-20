@@ -166,7 +166,7 @@ defmodule Ops.TestPutEnv do
   defp detail(:shell, _args, _attributes),
     do:
       "calls Mix.shell/1, which every async test shares; " <>
-        "call Axonn.TestKit.Shell.capture/0 for this test's messages"
+        "call AxonnTestKit.Shell.capture/0 for this test's messages"
 
   defp detail({:system, fun}, _args, _attributes) do
     "calls System.#{fun}; declare the variable with with_env/1 or an `env:` tag " <>
@@ -187,6 +187,6 @@ defmodule Ops.TestPutEnv do
 
   defp detail(_app, _args) do
     "calls Application.put_env; in a serial test declare it as a `global_config:` tag, " <>
-      "or Axonn.TestKit.State.global_config/2 for a value built in the test"
+      "or AxonnTestKit.State.global_config/2 for a value built in the test"
   end
 end

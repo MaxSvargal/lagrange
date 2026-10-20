@@ -17,7 +17,7 @@ defmodule Axonn.Promoted.OneCheckoutPerOrganization.OneCheckoutTest do
   """
   # Sync: Sync and real connections: the advisory lock only serialises across connections, and the provider config is node-global.
   use Axonn.Platform.DataCase, async: false
-  import Axonn.TestKit.Config, only: [with_config: 2]
+  import AxonnTestKit.Config, only: [with_config: 2]
 
   @moduletag :real_schemas
 

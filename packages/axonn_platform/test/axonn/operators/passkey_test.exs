@@ -124,7 +124,7 @@ defmodule Axonn.Operators.PasskeyTest do
 
   @tag subject: "Axonn.Operators/last-passkey-operator-password-way"
   test "the last passkey of an operator with no password way in is not removed" do
-    Axonn.TestKit.Config.with_config(:axonn, operator_password_auth?: false)
+    AxonnTestKit.Config.with_config(:axonn, operator_password_auth?: false)
     operator = fresh(operator())
     {:ok, first} = add(operator)
 
@@ -139,7 +139,7 @@ defmodule Axonn.Operators.PasskeyTest do
 
   @tag subject: "Axonn.Operators/two-removals-once-leave-operator"
   test "two removals at once leave the operator one passkey" do
-    Axonn.TestKit.Config.with_config(:axonn, operator_password_auth?: false)
+    AxonnTestKit.Config.with_config(:axonn, operator_password_auth?: false)
     operator = fresh(operator())
     {:ok, first} = add(operator)
     {:ok, second} = add(operator)
@@ -158,12 +158,12 @@ defmodule Axonn.Operators.PasskeyTest do
     operator = fresh(Ash.Seed.update!(operator(), %{hashed_password: Bcrypt.hash_pwd_salt("pw")}))
     {:ok, passkey} = add(operator)
 
-    Axonn.TestKit.Config.with_config(:axonn, operator_password_auth?: false)
+    AxonnTestKit.Config.with_config(:axonn, operator_password_auth?: false)
 
     assert {:error, %Ash.Error.Invalid{}} =
              Operators.remove_operator_passkey(passkey, actor: operator)
 
-    Axonn.TestKit.Config.with_config(:axonn, operator_password_auth?: true)
+    AxonnTestKit.Config.with_config(:axonn, operator_password_auth?: true)
     assert :ok = Operators.remove_operator_passkey(passkey, actor: operator)
   end
 

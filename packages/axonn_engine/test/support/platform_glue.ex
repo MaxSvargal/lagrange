@@ -8,7 +8,7 @@ defmodule Axonn.Engine.Test.PlatformGlue do
   @impl true
   def sandbox(tags) do
     Axonn.Platform.DataCase.setup_sandbox(tags)
-    Axonn.TestKit.IdleDb.track(tags)
+    AxonnTestKit.IdleDb.track(tags)
   end
 
   @impl true

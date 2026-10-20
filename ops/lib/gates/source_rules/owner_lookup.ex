@@ -59,7 +59,7 @@ defmodule Ops.Gates.SourceRules.OwnerLookup do
 
     missing =
       for {wanted, label} <- [
-            {~r/use Axonn\.TestKit\.DataCase/, "does not use Axonn.TestKit.DataCase"},
+            {~r/use AxonnTestKit\.DataCase/, "does not use AxonnTestKit.DataCase"},
             {~r/repo: Axonn\.Repo/, "names no repo: Axonn.Repo"},
             {~r/keep_tables: ~w\(design_skills design_gallery_settings\)/,
              "keeps other tables than design_skills and design_gallery_settings"}
