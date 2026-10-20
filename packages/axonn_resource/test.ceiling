@@ -1,5 +1,5 @@
 # The kernel's test tree (testing/FR-008, testing/FR-009). A count only falls;
 # a raise needs a Ratchet-Raise: trailer.
 lines 1842 # change: derive-races-and-declare-test-state
-sync 1 # change: make-the-framework-tests-open-source-ready
+sync 0 # change: derive-races-and-declare-test-state
 quarantine 0 # change: quarantine-seed-flips-and-key-the-studio-world
