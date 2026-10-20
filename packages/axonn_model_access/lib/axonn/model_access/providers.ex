@@ -22,11 +22,11 @@ defmodule Axonn.ModelAccess.Providers do
   @type getenv :: (String.t() -> String.t() | nil)
 
   @doc """
-  Whether the platform holds what `provider` needs. `getenv` stands in for
-  `System.get_env/1` in tests.
+  Whether the platform holds what `provider` needs. `getenv` reads a variable,
+  `Axonn.ModelAccess.Credentials.get/1` by default.
   """
   @spec configured?(atom(), getenv()) :: boolean()
-  def configured?(provider, getenv \\ &System.get_env/1)
+  def configured?(provider, getenv \\ &Axonn.ModelAccess.Credentials.get/1)
 
   def configured?(:anthropic, _getenv), do: true
 
@@ -47,7 +47,7 @@ defmodule Axonn.ModelAccess.Providers do
   absent value is left out rather than passed empty.
   """
   @spec env(atom(), getenv()) :: [{String.t(), String.t()}]
-  def env(provider, getenv \\ &System.get_env/1)
+  def env(provider, getenv \\ &Axonn.ModelAccess.Credentials.get/1)
 
   def env(:bedrock, getenv),
     do: [{"CLAUDE_CODE_USE_BEDROCK", "1"} | pairs(getenv, ["AWS_REGION" | @aws_credentials])]
