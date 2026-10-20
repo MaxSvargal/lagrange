@@ -296,10 +296,14 @@ if Mix.env() == :test do
     """
     @spec smoke() :: [{module(), atom()}]
     def smoke do
-      for file <- Path.wildcard(Path.join(root(), @journeys)),
+      for file <- files(),
           {module, name} <- declared(file),
           do: {module, :"test journey:#{inspect(module)}/#{name}"}
     end
+
+    @doc "Every journey file under `#{@journeys}`."
+    @spec files() :: [Path.t()]
+    def files, do: Path.wildcard(Path.join(root(), @journeys))
 
     @doc false
     @spec ceiling() :: non_neg_integer()

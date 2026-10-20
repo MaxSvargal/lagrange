@@ -30,6 +30,7 @@ defmodule Axonn.Umbrella.MixProject do
         "test.tiers": :test,
         "test.quarantine": :test,
         "test.durations": :test,
+        "test.generated_deps": :test,
         "test.live": :test,
         "test.properties": :test,
         verify: :test,
@@ -155,6 +156,8 @@ defmodule Axonn.Umbrella.MixProject do
       "test.quarantine": [&test_quarantine/1],
       # The slowest recorded files, or with `--tests` the slowest tests (`testing/FR-050`).
       "test.durations": [&test_durations/1],
+      # Fills the test-generated apps' dependency cache from the registry (`testing/FR-042`).
+      "test.generated_deps": [&generated_deps/1],
       # Real model calls; on request only, never a gate step.
       "test.live": [&test_live/1],
       # Every property at the nightly profile (`verification/FR-019`).
@@ -414,6 +417,7 @@ defmodule Axonn.Umbrella.MixProject do
     compile_shared_build()
     dir = Path.join(System.tmp_dir!(), "axonn-prepush-#{System.system_time(:second)}")
     File.mkdir_p!(dir)
+    lanes = with_generated_deps(lanes, dir)
 
     started = System.monotonic_time(:second)
     Mix.shell().info("Running #{Enum.map_join(lanes, ", ", &elem(&1, 0))} side by side")
@@ -568,6 +572,39 @@ defmodule Axonn.Umbrella.MixProject do
 
   # In a child: `Mix.Task.run("compile")` is a no-op in a VM that already compiled,
   # so a dependency a step before made stale would reach the lanes.
+  # `testing/FR-042`: one dependency cache per run, filled before any lane builds an app.
+  defp with_generated_deps(lanes, dir) do
+    if Enum.any?(lanes, &String.starts_with?(elem(&1, 0), "axonn-machine-global")) do
+      Code.require_file("ops/lib/generated_deps.ex", __DIR__)
+
+      case Ops.GeneratedDeps.fill(Path.join(dir, "generated-deps"), __DIR__) do
+        {:ok, extra} ->
+          Enum.map(lanes, fn {n, d, a, env} -> {n, d, a, extra ++ env} end)
+
+        {:error, output} ->
+          Mix.raise("filling the generated apps' dependency cache failed\n" <> output)
+      end
+    else
+      lanes
+    end
+  end
+
+  defp generated_deps(_args) do
+    Code.require_file("ops/lib/generated_deps.ex", __DIR__)
+
+    dir =
+      System.get_env(Ops.GeneratedDeps.var()) ||
+        Path.join(System.tmp_dir!(), "axonn-generated-deps")
+
+    case Ops.GeneratedDeps.fill(dir, __DIR__) do
+      {:ok, _env} ->
+        Mix.shell().info("generated apps' dependency cache filled at #{dir}")
+
+      {:error, output} ->
+        Mix.raise("filling the generated apps' dependency cache failed\n" <> output)
+    end
+  end
+
   defp compile_shared_build do
     case System.cmd("mix", ["compile"], env: [{"MIX_ENV", "test"}], stderr_to_stdout: true) do
       {_out, 0} -> :ok

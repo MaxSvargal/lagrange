@@ -68,12 +68,13 @@ if Mix.env() == :test do
       glue.pin(root)
       :ok = GeneratedApp.with_locked_deps(root)
       GeneratedApp.with_umbrella_versions(root)
-      GeneratedApp.clone_dependencies(root)
-      deps = GeneratedApp.own_deps(root)
-      env = [{"MIX_ENV", "test"}, {"MIX_DEPS_PATH", deps}] ++ store_env
 
-      case prepare(root, env) do
-        :ok -> {:noreply, serve(state, env)}
+      with {_out, 0, deps_env} <- GeneratedApp.dependencies!(root),
+           env = [{"MIX_ENV", "test"} | deps_env] ++ store_env,
+           :ok <- prepare(root, env) do
+        {:noreply, serve(state, env)}
+      else
+        {output, _status, _env} -> {:noreply, settle(state, {:error, output})}
         {:error, output} -> {:noreply, settle(state, {:error, output})}
       end
     end
@@ -83,7 +84,7 @@ if Mix.env() == :test do
         repo = Macro.camelize(GeneratedApp.app()) <> ".Repo"
         migrate = ~s|mix run --no-deps-check -e 'Ecto.Migrator.run(#{repo}, :up, all: true, log: false)'|
 
-        with {_out, 0} <- GeneratedApp.shell(root, env, GeneratedApp.codegen()),
+        with {_out, 0} <- GeneratedApp.codegen(root, env),
              {_out, 0} <- GeneratedApp.shell(root, env, migrate) do
           :ok
         else

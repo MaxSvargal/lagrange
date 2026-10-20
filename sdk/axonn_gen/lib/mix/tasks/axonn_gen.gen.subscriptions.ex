@@ -28,8 +28,11 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
       |> Igniter.Project.Deps.add_dep({:oban, "~> 2.24"})
       |> Igniter.Project.Deps.add_dep({:ash_oban, "~> 0.8"})
       |> Igniter.Project.Deps.add_dep({:ash_state_machine, "~> 0.2"})
-      |> Igniter.apply_and_fetch_dependencies(yes: true)
+      |> fetch_dependencies()
       |> AxonnGen.Accounts.Igniter.wire(["subscriptions"], &AxonnGen.Subscriptions.wire/3)
     end
+
+    defp fetch_dependencies(%Igniter{assigns: %{test_mode?: true}} = igniter), do: igniter
+    defp fetch_dependencies(igniter), do: Igniter.apply_and_fetch_dependencies(igniter, yes: true)
   end
 end

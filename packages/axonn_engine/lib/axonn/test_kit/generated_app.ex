@@ -13,9 +13,18 @@ if Mix.env() == :test do
 
     import ExUnit.Assertions
 
+    alias Axonn.TestKit.GeneratedApp.DepsCache
     alias Axonn.TestKit.GeneratedApp.Server
 
+    @fill_page "<html><head><title>Shop</title></head><body><main><h1>Shop</h1></main></body></html>"
+    @fill_backend """
+    <html><head><title>Pantry</title></head><body><main data-component="Pantry"><ul>
+    <li data-entity="Jar"><h3 data-field="label">Plum jam</h3></li>
+    </ul></main></body></html>
+    """
+
     @app "tasks"
+    @build [:axonn, :test_kit, :generated_app, :build]
     @test_deps ~w(phoenix_test lazy_html)
     @codegen ~S|mix run --no-deps-check --no-start -e 'Mix.Task.run("ash.codegen", ["contract"])' < /dev/null|
     @renders %{liveview: "live", live: "live", plain: "plain"}
@@ -96,6 +105,36 @@ if Mix.env() == :test do
     @doc "The plan a file set carries, decoded."
     def plan(files), do: glue().plan(Map.fetch!(files, ".axonn/plan.json"))
 
+    @doc "The run's dependency cache for a file set's lockfile, filled when missing."
+    def cache!(files) do
+      dir = tmp("generated-deps")
+
+      try do
+        files
+        |> Map.filter(fn {path, _} ->
+          path in ["mix.exs", "mix.lock"] or String.starts_with?(path, "vendor/")
+        end)
+        |> write_tree(dir)
+
+        with_test_deps(dir)
+        cached!(dir)
+      after
+        File.rm_rf!(dir)
+      end
+    end
+
+    @doc "Fills the run's cache for the lockfiles a page and a backend design render to."
+    def fill_cache! do
+      for html <- [@fill_page, @fill_backend], do: cache!(files!(html, :liveview))
+    end
+
+    defp cached!(dir) do
+      case DepsCache.ensure(dir) do
+        {:error, message} -> raise message
+        {_state, cache} -> cache
+      end
+    end
+
     @doc """
     Writes a file set with `tests` (`path => source`) added and runs the
     tree's suite. Takes the set, or `html` and a blueprint. Returns
@@ -127,19 +166,22 @@ if Mix.env() == :test do
 
           if pin?, do: glue().pin(dir)
           with_test_deps(dir)
-          clone_dependencies(dir)
 
-          env =
-            [{"MIX_ENV", "test"}, {"MIX_DEPS_PATH", Mix.Project.deps_path()}] ++
-              store_env ++ Keyword.get(opts, :env, [])
+          case dependencies!(dir, opts) do
+            {fetched, 0, deps_env} ->
+              env = [{"MIX_ENV", "test"} | deps_env] ++ store_env ++ Keyword.get(opts, :env, [])
 
-          case shell(dir, env, @codegen) do
-            {_out, 0} ->
-              {output, status} = shell(dir, env, "mix test --no-deps-check")
-              {output, status, results(dir)}
+              case codegen(dir, env) do
+                {generated, 0} ->
+                  {output, status} = shell(dir, env, "mix test --no-deps-check")
+                  {fetched <> generated <> output, status, results(dir)}
 
-            {output, status} ->
-              {output, status, %{}}
+                {output, status} ->
+                  {fetched <> output, status, %{}}
+              end
+
+            {fetched, status, _env} ->
+              {fetched, status, %{}}
           end
         end,
         fn -> File.rm_rf!(dir) end
@@ -163,11 +205,11 @@ if Mix.env() == :test do
         fn store_env ->
           write_tree(files, dir)
           with_test_deps(dir)
-          clone_dependencies(dir)
-          env = [{"MIX_ENV", "test"}, {"MIX_DEPS_PATH", Mix.Project.deps_path()}] ++ store_env
+          {_out, 0, deps_env} = dependencies!(dir, opts)
+          env = [{"MIX_ENV", "test"} | deps_env] ++ store_env
           backend? = Map.has_key?(files, "priv/repo/seeds.exs")
 
-          with {_out, 0} <- if(backend?, do: shell(dir, env, @codegen), else: {"", 0}),
+          with {_out, 0} <- if(backend?, do: codegen(dir, env), else: {"", 0}),
                {_out, 0} <- if(backend?, do: shell(dir, env, seed()), else: {"", 0}) do
             System.cmd(
               "mix",
@@ -192,7 +234,7 @@ if Mix.env() == :test do
       in_workspace(
         files,
         true,
-        fn root, mix ->
+        fn root, mix, _env ->
           %{
             gen: &mix.(gen(&1) <> " < /dev/null"),
             rematerialize: fn html, opts ->
@@ -207,20 +249,103 @@ if Mix.env() == :test do
       )
     end
 
-    def workspace!(html, blueprint, fun) when is_binary(html) do
-      files = files!(html, blueprint: blueprint)
+    def workspace!(html, blueprint, fun) when is_binary(html),
+      do: workspace!(html, blueprint, [], fun)
+
+    @doc """
+    `workspace!/3` over `html` on `blueprint`, materialized with `opts[:pages]`
+    when given. Its `probe:` takes an edit of the set, writes it, runs the
+    app's probe as `probe!/3` does and restores the set: `{stdout, status}`.
+    """
+    def workspace!(html, blueprint, opts, fun) when is_binary(html) do
+      files = files!(html, [blueprint: blueprint] ++ Keyword.take(opts, [:pages]))
 
       in_workspace(
         files,
         false,
-        fn root, mix ->
+        fn root, mix, env ->
           %{
             gen: &mix.(gen(&1)),
-            rematerialize: fn -> glue().write_workspace(root, files) end
+            rematerialize: fn -> glue().write_workspace(root, files) end,
+            probe: fn edit -> probe_edited(root, files, edit, mix, env) end
           }
         end,
         fun
       )
+    end
+
+    @doc """
+    `workspace!/4` held open in a process of its own until the calling
+    module's tests end. Call from `setup_all`; returns the workspace map.
+    """
+    def hold_workspace!(html, blueprint, opts \\ []) do
+      parent = self()
+      ref = make_ref()
+      callers = [parent | Process.get(:"$callers", [])]
+
+      holder =
+        spawn(fn ->
+          Process.put(:"$callers", callers)
+          hold(parent, ref, fn fun -> workspace!(html, blueprint, opts, fun) end)
+        end)
+
+      ExUnit.Callbacks.on_exit(fn ->
+        monitor = Process.monitor(holder)
+        send(holder, ref)
+
+        receive do
+          {:DOWN, ^monitor, :process, ^holder, _reason} -> :ok
+        end
+      end)
+
+      receive do
+        {^ref, {:ok, ws}} -> ws
+        {^ref, {:error, error, stacktrace}} -> reraise error, stacktrace
+      end
+    end
+
+    defp hold(parent, ref, open) do
+      open.(fn ws ->
+        send(parent, {ref, {:ok, ws}})
+
+        receive do
+          ^ref -> :ok
+        end
+      end)
+    rescue
+      error -> send(parent, {ref, {:error, error, __STACKTRACE__}})
+    end
+
+    defp probe_edited(root, files, edit, mix, env) do
+      changed = for {path, source} <- edit.(files), files[path] != source, do: {path, source}
+      Enum.each(changed, fn {path, source} -> File.write!(Path.join(root, path), source) end)
+
+      try do
+        seed_once(root, files, mix)
+
+        System.cmd(
+          "mix",
+          ["run", "--no-deps-check", "--no-start", "-e", "AxonnApp.Probe.main()"],
+          cd: root,
+          env: env
+        )
+      after
+        Enum.each(changed, fn {path, _source} ->
+          case files do
+            %{^path => original} -> File.write!(Path.join(root, path), original)
+            _added -> File.rm(Path.join(root, path))
+          end
+        end)
+      end
+    end
+
+    defp seed_once(root, files, mix) do
+      marker = Path.join([root, "_build", ".seeded"])
+
+      if Map.has_key?(files, "priv/repo/seeds.exs") and not File.exists?(marker) do
+        {_out, 0} = mix.(seed())
+        File.touch!(marker)
+      end
     end
 
     defp in_workspace(files, pin?, extra, fun) do
@@ -232,14 +357,13 @@ if Mix.env() == :test do
           if pin?, do: glue().pin(root)
           with_test_deps(root)
           with_umbrella_versions(root)
-          clone_dependencies(root)
-          deps = own_deps(root)
-          env = [{"MIX_ENV", "test"}, {"MIX_DEPS_PATH", deps}] ++ store_env
+          {_out, 0, deps_env} = dependencies!(root)
+          env = [{"MIX_ENV", "test"} | deps_env] ++ store_env
           mix = &shell(root, env, &1)
 
-          {_out, 0} = if backend?(root, files), do: mix.(@codegen), else: {"", 0}
+          {_out, 0} = if backend?(root, files), do: codegen(root, env), else: {"", 0}
 
-          fun.(Map.merge(%{root: root, files: files, mix: mix}, extra.(root, mix)))
+          fun.(Map.merge(%{root: root, files: files, mix: mix}, extra.(root, mix, env)))
         end,
         fn -> File.rm_rf!(root) end
       )
@@ -254,6 +378,25 @@ if Mix.env() == :test do
     defp gen(args),
       do:
         "mix do deps.loadpaths --no-deps-check + deps.compile axonn_gen + axonn_gen.gen." <> args
+
+    @doc "Runs `mix ash.codegen` in `dir` under one unit of the `:ash_codegen` share, when declared."
+    def codegen(dir, env), do: shared(:ash_codegen, fn -> shell(dir, env, @codegen) end)
+
+    defp shared(name, fun) do
+      shares = Axonn.TestKit.Shares
+
+      if Process.whereis(shares) && Map.has_key?(shares.capacities(), name) do
+        task =
+          Task.async(fn ->
+            :ok = shares.claim([name])
+            fun.()
+          end)
+
+        Task.await(task, :infinity)
+      else
+        fun.()
+      end
+    end
 
     defp probe(root, mix) do
       if File.exists?(Path.join([root, "lib", @app, "repo.ex"])) do
@@ -477,6 +620,37 @@ if Mix.env() == :test do
       case File.read(path) do
         {:ok, source} -> source
         {:error, _none} -> ""
+      end
+    end
+
+    @doc """
+    Gives the tree at `dir` its dependencies and returns `{output, status,
+    env}`: with `deps: :run_cache` (the default) a copy of the run's cache
+    and this checkout's build, resolved offline; with `deps: :fetch` the
+    registry's, fetched and compiled.
+    """
+    def dependencies!(dir, opts \\ []) do
+      mode = Keyword.get(opts, :deps, :run_cache)
+      :telemetry.execute(@build, %{system_time: System.system_time()}, %{root: dir, deps: mode})
+      fetched(dir, mode, Keyword.get(opts, :env, []))
+    end
+
+    defp fetched(dir, :run_cache, extra) do
+      clone_dependencies(dir)
+      env = DepsCache.clone_into!(cached!(dir), dir)
+      {output, status} = shell(dir, [{"MIX_ENV", "test"} | env] ++ extra, "mix deps.get")
+      {output, status, env}
+    end
+
+    defp fetched(dir, :fetch, extra) do
+      env = [{"MIX_DEPS_PATH", Path.join(dir, "deps")}]
+      test_env = [{"MIX_ENV", "test"} | env] ++ extra
+
+      with {fetched, 0} <- shell(dir, test_env, "mix deps.get"),
+           {compiled, 0} <- shell(dir, test_env, "mix deps.compile") do
+        {fetched <> compiled, 0, env}
+      else
+        {output, status} -> {output, status, env}
       end
     end
 
