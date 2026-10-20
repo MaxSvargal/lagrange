@@ -15,8 +15,8 @@ defmodule Ops.ProductTests do
   `dir/test/support`, a ceiling, so reported), `idle_db N` (`testing/FR-021`, read
   against `dir/_build/test/idle_db.tsv` when a full run wrote it),
   `machine_global_sync N` (`testing/FR-028`, when `dir/test/shares.exs`
-  declares the shared resources), `polls N` (`testing/FR-047`: poll-helper
-  calls and monotonic-deadline arithmetic), `browser_acts N` (`verification/FR-062`: the
+  declares the shared resources), `polls N` (`testing/FR-047`: the lines
+  `AxonnGen.TestHygiene`'s `polls` row matches), `browser_acts N` (`verification/FR-062`: the
   journey acts that run in a browser) and `wall N` (seconds). Nothing is compiled: readers load this file with
   `Code.require_file/2`.
   """
@@ -55,9 +55,6 @@ defmodule Ops.ProductTests do
   @top_sync ~r/^ {0,2}use\s+[\w.]+.*\basync:\s*false/
   @sync_reason ~r/^\s*#\s*Sync:\s*(.*)$/
   @shares_tag ~r/^[ \t]*@moduletag\s+[^\n]*\bshares:/m
-  @poll ~r/\bEventually\.\w+[!?]?\(|(?<![.\w:])(?:holds\?|value!|eventually|wait_until)\(/
-  @poll_definition ~r/\bdefp?\s+(?:holds\?|value!|eventually|wait_until)\(/
-  @deadline ~r/System\.monotonic_time\([^)]*\)\s*[-+<>]|[-<>]\s*System\.monotonic_time\(/
   @claim_reach ~r/^[ \t]*use\s+(Axonn\.DataCase|AxonnTestKit\.Shares)\b/m
 
   @type finding :: Ops.PackageTests.finding()
@@ -215,14 +212,7 @@ defmodule Ops.ProductTests do
         do: {file, count}
   end
 
-  defp poll_count(source) do
-    calls = length(Regex.scan(@poll, source)) - length(Regex.scan(@poll_definition, source))
-
-    deadlines =
-      source |> String.split("\n") |> Enum.count(&Regex.match?(@deadline, &1))
-
-    max(calls, 0) + deadlines
-  end
+  defp poll_count(source), do: length(AxonnGen.TestHygiene.findings(source, [:polls]))
 
   @doc """
   Every finding over `dir`: each count over its row in `dir/test.ceiling`,
