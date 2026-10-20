@@ -361,7 +361,7 @@ defmodule Ops.Gates do
       ),
       step(
         "package_surface",
-        "a package's unused exports and options, logic as data and stray env reads are reported (`platform/FR-040`..`FR-042`)",
+        "a package's unused exports and options, logic as data, stray env reads and test kit calls off its surface are reported (`platform/FR-040`..`FR-042`, `testing/FR-055`)",
         command: "package_surface",
         scope: "package_surface",
         run: fn _argv -> package_surface() end,

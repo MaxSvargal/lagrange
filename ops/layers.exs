@@ -160,7 +160,8 @@
       "sdk/axonn_gen/",
       "sdk/axonn_app/",
       "sdk/axonn_ai/",
-      "sdk/axonn_payments/"
+      "sdk/axonn_payments/",
+      "sdk/axonn_test_kit/"
     ],
     platform: [
       "packages/axonn_platform/",
