@@ -454,6 +454,8 @@ defmodule Axonn.Umbrella.MixProject do
 
         Mix.shell().info("  #{name}: #{Enum.join(command, " ")} in #{app_dir}, #{log}")
 
+        lane_key = is_list(lane_args) && test_closure().lane_key(app_dir, lane_args)
+
         task =
           Task.async(fn ->
             send(slots, {:take, self()})
@@ -461,6 +463,8 @@ defmodule Axonn.Umbrella.MixProject do
             receive do
               :slot -> :ok
             end
+
+            began = System.monotonic_time(:millisecond)
 
             # The shell writes the log itself: a process a test left behind then holds a
             # file, not a pipe this task would wait on after `mix test` has exited.
@@ -473,6 +477,16 @@ defmodule Axonn.Umbrella.MixProject do
               )
 
             send(slots, {:give, self()})
+
+            if status == 0 and lane_key do
+              Ops.TestClosure.Store.record_duration(
+                Ops.TestClosure.Store.default("."),
+                lane_key,
+                :lane,
+                System.monotonic_time(:millisecond) - began
+              )
+            end
+
             status
           end)
 
@@ -794,8 +808,7 @@ defmodule Axonn.Umbrella.MixProject do
         end
       end
     end)
-    |> Enum.sort_by(fn {predicted, _lane} -> -predicted end)
-    |> Enum.map(&elem(&1, 1))
+    |> test_closure().longest_first(Ops.TestClosure.Store.durations(store, :lane))
   end
 
   defp split(files, app_dir, durations, count) do

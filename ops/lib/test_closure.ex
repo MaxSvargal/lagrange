@@ -711,8 +711,8 @@ defmodule Ops.TestClosure do
     def skipped_dir(store), do: Path.join(Path.dirname(store), "axonn-test-skipped")
 
     @doc """
-    Records `test`'s last wall time under `tier` (`:machine_global` or
-    `:plain`), one file per test and tier beside `store`, so lanes finishing
+    Records `test`'s last wall time under `tier` (`:machine_global`, `:lane`
+    or `:plain`), one file per test and tier beside `store`, so lanes finishing
     together never overwrite each other.
     """
     def record_duration(store, test, tier, ms) do

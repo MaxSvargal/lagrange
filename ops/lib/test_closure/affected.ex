@@ -114,6 +114,25 @@ defmodule Ops.TestClosure.Affected do
     end
   end
 
+  @doc "The key a lane's wall time is recorded under: its app and the test files its `args` name."
+  def lane_key(app_dir, args) do
+    files = args |> Enum.filter(&String.ends_with?(&1, ".exs")) |> Enum.sort()
+    digest = :crypto.hash(:sha256, Enum.intersperse([app_dir | files], 0))
+    "lane:" <> Base.encode16(digest, case: :lower)
+  end
+
+  @doc """
+  The lanes of `predicted`, `[{ms, lane}]`, longest first, each at its wall
+  time in `recorded` (`%{lane_key => ms}`) when its file set ran before.
+  """
+  def longest_first(predicted, recorded) do
+    predicted
+    |> Enum.sort_by(fn {ms, {_name, app_dir, args, _env}} ->
+      -Map.get(recorded, lane_key(app_dir, args), ms)
+    end)
+    |> Enum.map(&elem(&1, 1))
+  end
+
   @doc "Every test file, with the recorder on: the full run's selection."
   def full(root) do
     store = Store.default(root)
