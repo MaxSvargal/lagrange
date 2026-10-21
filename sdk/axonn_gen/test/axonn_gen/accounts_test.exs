@@ -78,6 +78,15 @@ defmodule AxonnGen.AccountsTest do
     assert Accounts.wire(files, "tasks", plan(["accounts"], "account")) == files
   end
 
+  test "a module Igniter moved elsewhere is not written again at its old path" do
+    files = Accounts.wire(@base, "tasks", plan(["accounts"], "account"))
+
+    {controller, files} = Map.pop(files, "lib/tasks_web/controllers/auth_controller.ex")
+    moved = Map.put(files, "lib/tasks_web/auth_controller.ex", controller)
+
+    assert Accounts.wire(moved, "tasks", plan(["accounts"], "account")) == moved
+  end
+
   test "accounts over a visitor app render its operations and page data for the signed-in person" do
     live = &%{plan(&1, "visitor") | render: "live"}
     visitor = Plan.render(live.([]), app: "tasks")

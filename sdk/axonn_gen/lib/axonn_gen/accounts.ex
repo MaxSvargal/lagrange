@@ -55,6 +55,7 @@ defmodule AxonnGen.Accounts do
           "test/#{app}_web/owner_accounts_test.exs" => OwnerSources.test()
         }
         |> Map.new(fn {path, source} -> {path, spell(source, app)} end)
+        |> absent(files)
         |> Map.merge(files)
         |> Backend.wire([
           {:insert, owner_path, "/owner/accounts", "<ul class=\"owner-pages\">\n",
@@ -111,9 +112,21 @@ defmodule AxonnGen.Accounts do
 
     accounts
     |> Map.merge(teams)
-    |> Map.reject(fn {path, _source} -> Map.has_key?(files, path) end)
     |> Map.new(fn {path, source} -> {path, spell(source, app)} end)
+    |> absent(files)
   end
+
+  defp absent(new, files) do
+    defined =
+      for {_path, source} <- files, module <- modules(source), into: MapSet.new(), do: module
+
+    Map.reject(new, fn {path, source} ->
+      Map.has_key?(files, path) or Enum.any?(modules(source), &(&1 in defined))
+    end)
+  end
+
+  defp modules(source),
+    do: for([_, module] <- Regex.scan(~r/^defmodule ([\w.]+) do/m, source), do: module)
 
   defp upgrade(files, app, true) do
     files
