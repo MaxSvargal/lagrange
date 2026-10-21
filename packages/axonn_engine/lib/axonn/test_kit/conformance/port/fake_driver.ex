@@ -15,15 +15,8 @@ if Mix.env() == :test do
 
     @impl true
     def setup_conformance do
-      _ = start(Fake)
+      ExUnit.Callbacks.start_supervised!(Fake)
       %{scope: :fake_scope, thread_id: Ash.UUID.generate()}
-    end
-
-    defp start(fake) do
-      case fake.start_link([]) do
-        {:ok, _pid} -> :ok
-        {:error, {:already_started, _pid}} -> fake.reset()
-      end
     end
 
     @impl true
