@@ -356,12 +356,11 @@ defmodule Axonn.Umbrella.MixProject do
   # since a pass under `--only` says nothing about the file's other tests.
   defp due_tier({name, dir, ["--only", tag], env}, graph, passes, affected) do
     store = Path.join([Path.dirname(passes), "axonn-test-tiers", tag])
-    tagged = ~r/@(?:module|describe)?tag\b[^\n]*\b#{tag}\b/
 
     files =
       for test <- graph.tests,
           Ops.TestClosure.app_dir(test) == dir,
-          Regex.match?(tagged, File.read!(test)),
+          tier_registry().tagged?(File.read!(test), tag),
           do: test
 
     case Ops.TestClosure.unpassed_in(graph, store, files) do
@@ -743,24 +742,31 @@ defmodule Axonn.Umbrella.MixProject do
       orphans -> Mix.raise("no lane runs these selected files:\n  " <> Enum.join(orphans, "\n  "))
     end
 
+    files =
+      Map.new(
+        test_closure().lane_files(lanes, selection, tier_registry().held(".", selection.tests))
+      )
+
+    held =
+      tier_registry().gate([])
+      |> Enum.map(&elem(&1, 0))
+      |> Enum.uniq()
+      |> Enum.flat_map(&["--exclude", "#{&1}"])
+
     Enum.flat_map(lanes, fn {name, app_dir, args, env} ->
-      files =
-        for test <- selection.tests,
-            String.starts_with?(test, app_dir <> "/"),
-            name != "axonn-machine-global" or MapSet.member?(selection.machine_global, test),
-            do: Path.relative_to(test, app_dir)
+      files = files[name]
 
       {count, args, tier} =
         case name do
           "axonn-machine-global" ->
-            {min(machine_global_partitions(partitions), max(lanes_at_once() - 3, 1)), [],
+            {min(machine_global_partitions(partitions), max(lanes_at_once() - 3, 1)), held,
              :machine_global}
 
           name when name in ["axonn", "axonn_web"] ->
-            {partitions, args, :plain}
+            {partitions, args ++ held, :plain}
 
           _ ->
-            {1, args, :plain}
+            {1, args ++ held, :plain}
         end
 
       count = min(count, length(files))

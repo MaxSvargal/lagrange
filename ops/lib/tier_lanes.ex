@@ -42,6 +42,28 @@ defmodule Ops.TierLanes do
         do: {tier[:tag], lane}
   end
 
+  @doc """
+  Each of `tests` (relative to `root`) whose `@moduletag` names a tier with a
+  gate lane here, with that tag: the tier lane runs it, and no plain or
+  machine-global lane does (`testing/FR-074`).
+  """
+  @spec held(Path.t(), [String.t()]) :: %{String.t() => atom()}
+  def held(root, tests) do
+    tags = gate([]) |> Enum.map(&elem(&1, 0)) |> Enum.uniq()
+
+    for test <- tests,
+        source = File.read!(Path.join(root, test)),
+        tag = Enum.find(tags, &Regex.match?(~r/@moduletag\b[^\n]*\b#{&1}\b/, source)),
+        tag,
+        into: %{},
+        do: {test, tag}
+  end
+
+  @doc "Whether `source` tags a module, describe or test with `tag`."
+  @spec tagged?(String.t(), atom() | String.t()) :: boolean()
+  def tagged?(source, tag),
+    do: Regex.match?(~r/@(?:module|describe)?tag\b[^\n]*\b#{tag}\b/, source)
+
   @doc "The `mix test.live` lanes, each with its tag."
   @spec live(list() | (String.t() -> list())) :: [{atom(), lane()}]
   def live(env) do

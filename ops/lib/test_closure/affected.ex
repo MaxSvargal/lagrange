@@ -96,6 +96,24 @@ defmodule Ops.TestClosure.Affected do
       not TestClosure.shares_the_machine?(graph, test)
   end
 
+  @doc """
+  `[{lane, files}]`: each base lane's selected files, relative to its app.
+  The machine-global lane takes only `selection.machine_global`, and no lane
+  takes a file in `held`, which its tier lane runs (`testing/FR-074`).
+  """
+  def lane_files(lanes, selection, held) do
+    for {name, app_dir, _args, _env} <- lanes do
+      files =
+        for test <- selection.tests,
+            String.starts_with?(test, app_dir <> "/"),
+            not is_map_key(held, test),
+            name != "axonn-machine-global" or MapSet.member?(selection.machine_global, test),
+            do: Path.relative_to(test, app_dir)
+
+      {name, files}
+    end
+  end
+
   @doc "Every test file, with the recorder on: the full run's selection."
   def full(root) do
     store = Store.default(root)
