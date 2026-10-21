@@ -28,9 +28,8 @@ defmodule Ops.BoundaryOptOuts do
     |> Path.join("apps/*/lib/**/*.ex")
     |> Path.wildcard()
     |> Enum.sort()
-    |> Enum.flat_map(fn path ->
-      scan(Path.relative_to(path, root), File.read!(path))
-    end)
+    |> Task.async_stream(&scan(Path.relative_to(&1, root), File.read!(&1)), timeout: :infinity)
+    |> Enum.flat_map(fn {:ok, opt_outs} -> opt_outs end)
   end
 
   @doc "Every opt-out under `apps/*/lib` in the commit `ref` of the repository at `root`."
