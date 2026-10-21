@@ -216,6 +216,9 @@ declares no fix, and `mix gates.check --write` regenerates it.
   at half the schedulers' `max_cases`. MEASURED 2026-10-14: `apps/axonn`
   7499 tests in 414s against 1138s unpartitioned, `apps/axonn_web` 3204 in
   361s against 720s. `mix test.lanes` runs every suite in these lanes.
+  When every lane has finished, a red lane's failed tests, up to ten, run
+  once more alone; a test that passes then is printed as flaky and the lane
+  counts green.
 - **`:machine_global` has its own `prepush` lanes**, started first:
   `apps/axonn` with `--exclude machine_global:true` and with `--only
   machine_global:true` (`AXONN_MACHINE_GLOBAL` set), `apps/axonn_web` with

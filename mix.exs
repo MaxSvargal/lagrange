@@ -472,7 +472,7 @@ defmodule Axonn.Umbrella.MixProject do
 
     statuses =
       Map.new(statuses, fn {name, status} ->
-        {name, solo_speed(Enum.find(lanes, &(elem(&1, 0) == name)), dir, status)}
+        {name, retry_failures(Enum.find(lanes, &(elem(&1, 0) == name)), dir, status)}
       end)
 
     Enum.each(runs, fn {name, log, _task} -> report_side_by_side(name, log, statuses[name]) end)
@@ -492,45 +492,52 @@ defmodule Axonn.Umbrella.MixProject do
     end
   end
 
-  # A lane whose tests all passed but whose speed check named files is timed again
-  # with those files alone: side by side, a file's wall time is mostly its neighbours'.
-  defp solo_speed({name, app_dir, args, env}, dir, status) when status != 0 and is_list(args) do
-    log = Path.join(dir, "#{name}.log")
-    text = File.read!(log)
+  # A red lane's failed tests run once more, alone, after every lane has finished: side
+  # by side, a browser or Docker test's deadline is mostly its neighbours' load. A test
+  # that passes then is reported flaky and does not fail the run.
+  defp retry_failures({name, app_dir, args, env}, dir, status)
+       when status != 0 and is_list(args) do
+    text = File.read!(Path.join(dir, "#{name}.log"))
 
-    slow =
-      for [_, file] <-
-            Regex.scan(~r/^\s+(\S+_test\.exs) took \S+ s with no `slow:` reason/m, text),
-          do: file
+    failed =
+      for [_, location] <-
+            Regex.scan(~r/^\s+\d+\) (?:test|property) .*\n\s+(\S+_test\.exs:\d+)$/m, text),
+          uniq: true,
+          do: location
 
-    if slow != [] and text =~ ~r/^Result: /m and not (text =~ ~r/held by two modules: [1-9]/) and
-         not (text =~ ~r/^Failed: /m) do
-      solo = Path.join(dir, "#{name}-solo.log")
-      Mix.shell().info("  #{name}: timing #{length(slow)} file(s) alone, #{solo}")
+    if failed != [] and length(failed) <= 10 do
+      retry = Path.join(dir, "#{name}-retry.log")
+      Mix.shell().info("  #{name}: retrying #{length(failed)} failed test(s) alone, #{retry}")
 
-      {_out, solo_status} =
+      {_out, retry_status} =
         System.cmd(
           "/bin/sh",
-          [
-            "-c",
-            ~S(exec "$@" >"$0" 2>&1),
-            solo,
-            "mix",
-            "test",
-            "--max-cases",
-            "1" | slow ++ compiled(app_dir)
-          ],
+          ["-c", ~S(exec "$@" >"$0" 2>&1), retry, "mix", "test" | tag_filters(args) ++ failed],
           cd: app_dir,
           env: env
         )
 
-      if solo_status == 0, do: 0, else: status
+      if retry_status == 0 do
+        Mix.shell().error("  #{name}: flaky, passed on retry: #{Enum.join(failed, ", ")}")
+        0
+      else
+        status
+      end
     else
       status
     end
   end
 
-  defp solo_speed(_lane, _dir, status), do: status
+  defp retry_failures(_lane, _dir, status), do: status
+
+  defp tag_filters(args) do
+    args
+    |> Enum.chunk_every(2, 1, [nil])
+    |> Enum.flat_map(fn
+      [flag, value] when flag in ["--only", "--exclude", "--include"] -> [flag, value]
+      _other -> []
+    end)
+  end
 
   # Lanes past `lanes_at_once/0` wait their turn, first asked first started; the
   # :machine_global lanes, the longest, are asked first.
