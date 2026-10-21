@@ -13,10 +13,7 @@ defmodule Axonn.Engine.Port.FakeObligationsTest do
   setup do
     AxonnTestKit.Config.with_config(:axonn_engine, [{AgentRuns, adapter: Fake}])
 
-    case Fake.start_link([]) do
-      {:ok, _pid} -> :ok
-      {:error, {:already_started, _pid}} -> Fake.reset()
-    end
+    start_supervised!(Fake)
 
     thread_id = Ash.UUID.generate()
     {:ok, run} = AgentRuns.start_run(thread_id, "hostile", scope: :fake)
