@@ -861,8 +861,6 @@ defmodule Ops.PackageSurface do
         }
   end
 
-  defp on_surface?("@tag :" <> _exunit_tag, _rows), do: true
-
   defp on_surface?("use " <> module, rows),
     do: Enum.any?(rows, &(&1.entry == {:use, Module.concat([module])}))
 

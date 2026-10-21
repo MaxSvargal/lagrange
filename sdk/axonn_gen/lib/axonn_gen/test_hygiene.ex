@@ -112,15 +112,6 @@ defmodule AxonnGen.TestHygiene do
       hint: "on the run, which waits for its stages and leaves other tests' alone",
       anchor: "drain-once",
       since: "let-the-kit-drive-stages"
-    },
-    %{
-      name: :tmp_dir_by_hand,
-      match: {:call, [{System, :tmp_dir!}, {System, :tmp_dir}]},
-      trees: :tests,
-      instead: "@tag :tmp_dir",
-      hint: "and the test's tmp_dir, which ExUnit makes for the test and empties on its next run",
-      anchor: "lifecycle-in-the-test",
-      since: "adopt-standard-test-libraries"
     }
   ]
 

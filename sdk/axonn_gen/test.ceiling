@@ -1,3 +1,2 @@
 # sdk/axonn_gen's test-hygiene rows (testing/FR-053).
 hygiene_support_require 2 # change: hold-every-test-tree-to-one-hygiene-rule-set
-hygiene_tmp_dir_by_hand 1 # change: adopt-standard-test-libraries

@@ -45,7 +45,6 @@ step: a new hit is refused; old hits count under `hygiene_<rule>` in each
 | `internet_host` | a host outside loopback and the reserved names | P9 |
 | `support_require` | `Code.require_file` of a support file | P12 |
 | `stages_drain` | `queue: :stages` | P7 |
-| `tmp_dir_by_hand` | `System.tmp_dir!`, `tmp_dir` | P10 |
 
 ## Enforced today
 
