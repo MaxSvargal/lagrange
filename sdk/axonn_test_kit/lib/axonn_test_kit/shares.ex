@@ -5,6 +5,10 @@ defmodule AxonnTestKit.Shares do
   `name: n` or `name: :exclusive` (the whole capacity); it is granted whole,
   in arrival order, and held until its holder exits.
 
+  A resource declared `{:machine, n}` holds `n` units across every run on the
+  machine (`testing/FR-066`): unit `i` is the directory `<root>/<name>/<i>`
+  holding its run's OS pid, and a unit whose run is gone is free.
+
   `use AxonnTestKit.Shares` claims the module's `shares:` moduletag in
   `setup_all`; a case template calls `claim_tags/1` there to do the same.
   """
@@ -12,6 +16,9 @@ defmodule AxonnTestKit.Shares do
   use GenServer
 
   @type claim :: [atom() | {atom(), pos_integer() | :exclusive}]
+
+  @retry_ms 500
+  @unwritten_ms 10_000
 
   defmacro __using__(_opts) do
     quote do
@@ -21,10 +28,24 @@ defmodule AxonnTestKit.Shares do
     end
   end
 
+  @doc """
+  Starts a server over `resources:`. `machine_root:` is where machine-wide
+  units live: `$AXONN_TEST_SHARES_ROOT`, else `axonn-test-shares` under the
+  system tmp.
+  """
   def start_link(opts) do
-    GenServer.start_link(__MODULE__, Keyword.fetch!(opts, :resources),
+    GenServer.start_link(
+      __MODULE__,
+      {Keyword.fetch!(opts, :resources), Keyword.get_lazy(opts, :machine_root, &machine_root/0)},
       name: Keyword.get(opts, :name, __MODULE__)
     )
+  end
+
+  defp machine_root do
+    case System.get_env("AXONN_TEST_SHARES_ROOT") do
+      root when root in [nil, ""] -> Path.join(System.tmp_dir!(), "axonn-test-shares")
+      root -> root
+    end
   end
 
   @doc """
@@ -35,8 +56,12 @@ defmodule AxonnTestKit.Shares do
   @spec claim_tags(map()) :: :ok
   def claim_tags(tags) do
     case {tags[:shares], Process.get(__MODULE__)} do
-      {claim, _none} when claim in [nil, []] -> :ok
-      {_claim, :claimed} -> :ok
+      {claim, _none} when claim in [nil, []] ->
+        :ok
+
+      {_claim, :claimed} ->
+        :ok
+
       {claim, nil} ->
         :ok = claim(__MODULE__, claim)
         Process.put(__MODULE__, :claimed)
@@ -63,9 +88,10 @@ defmodule AxonnTestKit.Shares do
 
   @doc """
   `resources` with each capacity named in `spec` replaced, `spec` being
-  `"name:n,name:n"` as `AXONN_TEST_SHARES` holds it.
+  `"name:n,name:n"` as `AXONN_TEST_SHARES` holds it. A machine-wide resource
+  stays machine-wide.
   """
-  @spec override(keyword(pos_integer()), String.t() | nil) :: keyword(pos_integer())
+  @spec override(keyword(), String.t() | nil) :: keyword()
   def override(resources, spec) when spec in [nil, ""], do: resources
 
   def override(resources, spec) do
@@ -73,14 +99,39 @@ defmodule AxonnTestKit.Shares do
     |> String.split(",", trim: true)
     |> Enum.reduce(resources, fn pair, acc ->
       [name, n] = pair |> String.trim() |> String.split(":")
-      Keyword.put(acc, String.to_existing_atom(name), String.to_integer(n))
+      name = String.to_existing_atom(name)
+      n = String.to_integer(n)
+
+      case acc[name] do
+        {:machine, _} -> Keyword.put(acc, name, {:machine, n})
+        _ -> Keyword.put(acc, name, n)
+      end
     end)
   end
 
   @impl true
-  def init(resources) do
-    capacity = Map.new(resources)
-    {:ok, %{capacity: capacity, free: capacity, holders: %{}, queue: :queue.new()}}
+  def init({resources, root}) do
+    Process.flag(:trap_exit, true)
+
+    capacity =
+      Map.new(resources, fn
+        {name, {:machine, n}} -> {name, n}
+        {name, n} -> {name, n}
+      end)
+
+    machine = for {name, {:machine, n}} <- resources, into: %{}, do: {name, n}
+
+    {:ok,
+     %{
+       capacity: capacity,
+       free: capacity,
+       holders: %{},
+       units: %{},
+       queue: :queue.new(),
+       machine: machine,
+       root: root,
+       retry: false
+     }}
   end
 
   @impl true
@@ -100,14 +151,25 @@ defmodule AxonnTestKit.Shares do
   @impl true
   def handle_info({:DOWN, _ref, :process, pid, _reason}, state) do
     {held, holders} = Map.pop(state.holders, pid, [])
+    {dirs, units} = Map.pop(state.units, pid, [])
+    Enum.each(dirs, &File.rm_rf/1)
     free = Enum.reduce(held, state.free, fn units, free -> add(free, units) end)
     queue = :queue.filter(fn {waiting, _, _} -> waiting != pid end, state.queue)
-    {:noreply, grant(%{state | free: free, holders: holders, queue: queue})}
+    {:noreply, grant(%{state | free: free, holders: holders, units: units, queue: queue})}
+  end
+
+  def handle_info(:retry, state), do: {:noreply, grant(%{state | retry: false})}
+  def handle_info({:EXIT, _pid, _reason}, state), do: {:noreply, state}
+
+  @impl true
+  def terminate(_reason, state) do
+    state.units |> Map.values() |> List.flatten() |> Enum.each(&File.rm_rf/1)
   end
 
   defp grant(state) do
     with {{:value, {pid, from, units}}, rest} <- :queue.out(state.queue),
-         true <- Enum.all?(units, fn {name, n} -> state.free[name] >= n end) do
+         true <- Enum.all?(units, fn {name, n} -> state.free[name] >= n end),
+         {:ok, dirs} <- take_machine(units, state) do
       unless Map.has_key?(state.holders, pid), do: Process.monitor(pid)
       GenServer.reply(from, :ok)
 
@@ -115,10 +177,102 @@ defmodule AxonnTestKit.Shares do
         state
         | queue: rest,
           free: add(state.free, Map.new(units, fn {name, n} -> {name, -n} end)),
-          holders: Map.update(state.holders, pid, [units], &[units | &1])
+          holders: Map.update(state.holders, pid, [units], &[units | &1]),
+          units: Map.update(state.units, pid, dirs, &(dirs ++ &1))
       })
     else
+      :taken -> schedule_retry(state)
       _ -> state
+    end
+  end
+
+  defp schedule_retry(%{retry: true} = state), do: state
+
+  defp schedule_retry(state) do
+    Process.send_after(self(), :retry, @retry_ms)
+    %{state | retry: true}
+  end
+
+  defp take_machine(units, state) do
+    Enum.reduce_while(units, {:ok, []}, fn {name, n}, {:ok, taken} ->
+      case Map.fetch(state.machine, name) do
+        :error ->
+          {:cont, {:ok, taken}}
+
+        {:ok, capacity} ->
+          case take_units(Path.join(state.root, to_string(name)), capacity, n) do
+            {:ok, dirs} ->
+              {:cont, {:ok, dirs ++ taken}}
+
+            :taken ->
+              Enum.each(taken, &File.rm_rf/1)
+              {:halt, :taken}
+          end
+      end
+    end)
+  end
+
+  defp take_units(dir, capacity, n) do
+    File.mkdir_p!(dir)
+
+    dirs =
+      Enum.reduce_while(0..(capacity - 1), [], fn i, acc ->
+        if length(acc) == n do
+          {:halt, acc}
+        else
+          unit = Path.join(dir, Integer.to_string(i))
+          {:cont, if(take_unit(unit), do: [unit | acc], else: acc)}
+        end
+      end)
+
+    if length(dirs) == n do
+      {:ok, dirs}
+    else
+      Enum.each(dirs, &File.rm_rf/1)
+      :taken
+    end
+  end
+
+  defp take_unit(unit) do
+    case File.mkdir(unit) do
+      :ok ->
+        File.write!(Path.join(unit, "pid"), System.pid())
+        true
+
+      {:error, :eexist} ->
+        if stale?(unit) do
+          File.rm_rf(unit)
+          take_unit_once(unit)
+        else
+          false
+        end
+    end
+  end
+
+  defp take_unit_once(unit) do
+    case File.mkdir(unit) do
+      :ok ->
+        File.write!(Path.join(unit, "pid"), System.pid())
+        true
+
+      {:error, _} ->
+        false
+    end
+  end
+
+  defp stale?(unit) do
+    case File.read(Path.join(unit, "pid")) do
+      {:ok, pid} ->
+        case Integer.parse(String.trim(pid)) do
+          {pid, ""} -> not AxonnTestKit.Database.os_pid_alive?(pid)
+          _ -> true
+        end
+
+      {:error, _} ->
+        case File.stat(unit, time: :posix) do
+          {:ok, %{mtime: mtime}} -> System.os_time(:second) - mtime > div(@unwritten_ms, 1000)
+          {:error, _} -> false
+        end
     end
   end
 
