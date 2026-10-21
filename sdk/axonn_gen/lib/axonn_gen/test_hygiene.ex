@@ -82,8 +82,7 @@ defmodule AxonnGen.TestHygiene do
          ]},
       trees: {:clock, @clock_trees},
       instead: "AxonnTestKit.Clock.freeze/1",
-      hint:
-        "in the test, and read Engine.Clock.now/0 (Engine.now/0 outside the engine)",
+      hint: "in the test, and read Engine.Clock.now/0 (Engine.now/0 outside the engine)",
       anchor: "a-clock-you-move",
       since: "settle-engine-runs-on-a-fake-clock"
     },
@@ -113,6 +112,15 @@ defmodule AxonnGen.TestHygiene do
       hint: "on the run, which waits for its stages and leaves other tests' alone",
       anchor: "drain-once",
       since: "let-the-kit-drive-stages"
+    },
+    %{
+      name: :tmp_dir_by_hand,
+      match: {:call, [{System, :tmp_dir!}, {System, :tmp_dir}]},
+      trees: :tests,
+      instead: "@tag :tmp_dir",
+      hint: "and the test's tmp_dir, which ExUnit makes for the test and empties on its next run",
+      anchor: "lifecycle-in-the-test",
+      since: "adopt-standard-test-libraries"
     }
   ]
 
@@ -284,9 +292,14 @@ defmodule AxonnGen.TestHygiene do
 
   defp excepted?(opts, args) do
     case {opts[:unless_arg], opts[:with_arg], args} do
-      {text, _, [first | _]} when is_binary(text) -> String.contains?(Macro.to_string(first), text)
-      {_, {key, value}, _} -> not Enum.any?(args, &(is_list(&1) and {key, value} in &1))
-      _ -> false
+      {text, _, [first | _]} when is_binary(text) ->
+        String.contains?(Macro.to_string(first), text)
+
+      {_, {key, value}, _} ->
+        not Enum.any?(args, &(is_list(&1) and {key, value} in &1))
+
+      _ ->
+        false
     end
   end
 
