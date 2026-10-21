@@ -165,10 +165,9 @@ declares no fix, and `mix gates.check --write` regenerates it.
   and baseline overflow, in `precommit`, `prepush` and `openspec.check`, is
   printed as a `reported:` finding and the step exits 0; a reviewer reads the
   findings and decides. `mix design.lint --write` lowers and prunes
-  `studio-surface.ceiling` rows; the `domain_graph` step names an edge new or
-  above `ops/baselines/domain_graph.tsv` and `--write-baseline`. Rules, such
-  as a source read, a framework subject or a forbidden domain edge, still
-  block. A raised row needs no trailer.
+  `studio-surface.ceiling` rows. Rules, such as a source read, a framework
+  subject or a forbidden domain edge, still block. A raised row needs no
+  trailer.
 - **Ceilings and baselines merge by row key** (`verification/FR-050`,
   `FR-051`). `.gitattributes` gives every `*.ceiling` and
   `ops/baselines/*.tsv` the `bookkeeping` driver, which `mix setup`
@@ -216,9 +215,8 @@ declares no fix, and `mix gates.check --write` regenerates it.
   at half the schedulers' `max_cases`. MEASURED 2026-10-14: `apps/axonn`
   7499 tests in 414s against 1138s unpartitioned, `apps/axonn_web` 3204 in
   361s against 720s. `mix test.lanes` runs every suite in these lanes.
-  When every lane has finished, a red lane's failed tests, up to ten, run
-  once more alone; a test that passes then is printed as flaky and the lane
-  counts green.
+  Then a red lane's failed tests, up to ten, rerun alone; one that passes
+  is printed as flaky.
 - **`:machine_global` has its own `prepush` lanes**, started first:
   `apps/axonn` with `--exclude machine_global:true` and with `--only
   machine_global:true` (`AXONN_MACHINE_GLOBAL` set), `apps/axonn_web` with
