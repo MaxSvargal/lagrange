@@ -557,12 +557,35 @@ defmodule Ops.Gates do
     name = String.to_atom(gate)
     if name == :prepush, do: System.put_env("AXONN_PREPUSH", "1")
     changed = if name == :precommit, do: :diff, else: nil
-    results = run(list(name), [changed: changed] ++ ledger_opts(name))
+    results = run_gate(name, [changed: changed] ++ ledger_opts(name))
     if Enum.all?(results, &(&1.status in [:ok, :earlier, :unaffected])), do: File.rm(ledger())
     report(gate, results)
   end
 
   def main(argv), do: Mix.raise("usage: mix gates.run precommit|prepush, got #{inspect(argv)}")
+
+  defp run_gate(:prepush, opts) do
+    closure_module()
+    store = Ops.TestClosure.Store.default(@root)
+    started = System.os_time(:second)
+    graph = Ops.TestClosure.Affected.snapshot(@root, store)
+    results = run(list(:prepush), opts)
+
+    case Ops.TestClosure.Affected.moved(graph, store, started) do
+      [] ->
+        :ok
+
+      moved ->
+        Mix.shell().info([
+          :yellow,
+          "changed during prepush, passes not kept:\n  " <> Enum.join(moved, "\n  ")
+        ])
+    end
+
+    results
+  end
+
+  defp run_gate(name, opts), do: run(list(name), opts)
 
   @doc "The prepush steps passed since its last fully green run, which a rerun skips."
   def ledger, do: Path.join(@root, "_build/prepush.passed")
@@ -1009,15 +1032,13 @@ defmodule Ops.Gates do
 
   defp test_system do
     app = Path.join(@root, "apps/axonn")
-
-    if !Code.ensure_loaded?(Ops.TestClosure.Affected),
-      do: Code.require_file("ops/lib/test_closure/affected.ex", @root)
+    closure_module()
 
     {listed, 0} =
       System.cmd("git", ["grep", "-lE", @test_system, "--", "test/*_test.exs"], cd: app)
 
     store = Ops.TestClosure.Store.default(@root)
-    graph = Ops.TestClosure.build(@root, cache: Ops.TestClosure.Affected.cache(store))
+    graph = Ops.TestClosure.Affected.graph(@root, store)
     listed = for file <- String.split(listed), do: Path.join("apps/axonn", file)
 
     case Ops.TestClosure.unpassed_in(graph, store, listed) do
@@ -1186,8 +1207,7 @@ defmodule Ops.Gates do
   defp product_repeat(runs) do
     product_tests_module()
 
-    if !Code.ensure_loaded?(Ops.TestClosure),
-      do: Code.require_file("ops/lib/test_closure.ex", @root)
+    closure_module()
 
     changed_files = Module.concat([Axonn, ChangedFiles])
 
@@ -1195,11 +1215,7 @@ defmodule Ops.Gates do
          {:ok, paths} <- changed_files.list("origin/main") do
       passes = Ops.TestClosure.Store.default(@root)
       steady = Path.join(Path.dirname(passes), "axonn-test-steady")
-
-      graph =
-        Ops.TestClosure.build(@root,
-          cache: Path.join(Path.dirname(passes), "axonn-test-scans.etf")
-        )
+      graph = Ops.TestClosure.Affected.graph(@root, passes)
 
       selected =
         for {test, _because} <- Ops.TestClosure.affected_in(graph, paths),
@@ -1322,6 +1338,11 @@ defmodule Ops.Gates do
 
   defp starved(nil), do: ""
   defp starved(pool), do: " (#{pool})"
+
+  defp closure_module do
+    if !Code.ensure_loaded?(Ops.TestClosure.Affected),
+      do: Code.require_file("ops/lib/test_closure/affected.ex", @root)
+  end
 
   defp product_tests_module do
     package_tests_module()

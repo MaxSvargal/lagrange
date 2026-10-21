@@ -315,7 +315,7 @@ defmodule Axonn.Umbrella.MixProject do
 
     affected = test_closure()
     store = Ops.TestClosure.Store.default(".")
-    graph = Ops.TestClosure.build(".", cache: affected.cache(store))
+    graph = affected.graph(".", store)
     Enum.flat_map(tier_lanes(), &due_tier(&1, graph, store, affected))
   end
 

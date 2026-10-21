@@ -16,16 +16,19 @@ defmodule Ops.TestClosure.Affected do
 
   @switches [since: :string, explain: :boolean, dry_run: :boolean, prune: :boolean]
   @prune_days 30
+  @snapshot {__MODULE__, :snapshot}
 
   @doc """
   `:none`, or `{:run, selection}` with the selected `tests`, the
   `machine_global` ones among them and the `run` file the recorder reads.
+  `opts`: `graph:` the graph to select from (else `graph/2`), `store:` the
+  pass store.
   """
-  def select(root, args) do
-    {opts, _rest} = OptionParser.parse!(args, strict: @switches)
-    store = Store.default(root)
+  def select(root, args, opts \\ []) do
+    {flags, _rest} = OptionParser.parse!(args, strict: @switches)
+    store = opts[:store] || Store.default(root)
 
-    if opts[:prune] do
+    if flags[:prune] do
       steady = Path.join(Path.dirname(store), "axonn-test-steady")
       Mix.shell().info("Pruned #{Store.prune(store, @prune_days)} recorded passes")
       Mix.shell().info("Pruned #{Store.prune(steady, @prune_days)} recorded steady files")
@@ -35,11 +38,12 @@ defmodule Ops.TestClosure.Affected do
       )
     end
 
-    if args == ["--prune"], do: :none, else: select(root, store, opts)
+    if args == ["--prune"],
+      do: :none,
+      else: chosen(opts[:graph] || graph(root, store), store, flags)
   end
 
-  defp select(root, store, opts) do
-    graph = TestClosure.build(root, cache: cache(store))
+  defp chosen(graph, store, opts) do
     chosen = choose(graph, store, opts)
     tests = Enum.map(chosen, &elem(&1, 0))
 
@@ -57,8 +61,50 @@ defmodule Ops.TestClosure.Affected do
   @doc "Every test file, with the recorder on: the full run's selection."
   def full(root) do
     store = Store.default(root)
-    graph = TestClosure.build(root, cache: cache(store))
+    graph = graph(root, store)
     selection(graph, store, graph.tests)
+  end
+
+  @doc """
+  The graph of `root` built now, kept as the one `graph/2` returns for `root`
+  in this VM: every step of a prepush selects and records under the keys of
+  the tree it started on (`testing/FR-073`).
+  """
+  def snapshot(root, store, opts \\ []) do
+    graph = TestClosure.build(Path.expand(root), Keyword.put_new(opts, :cache, cache(store)))
+    :persistent_term.put(@snapshot, graph)
+    graph
+  end
+
+  @doc "The kept snapshot of `root`, else its graph built now."
+  def graph(root, store) do
+    root = Path.expand(root)
+
+    case :persistent_term.get(@snapshot, nil) do
+      %TestClosure.Graph{root: ^root} = graph -> graph
+      _ -> TestClosure.build(root, cache: cache(store))
+    end
+  end
+
+  @doc """
+  The tests whose pass was recorded in `store` under `graph`'s key at or
+  after `since` (POSIX seconds) and whose key has moved since; their passes
+  are dropped.
+  """
+  def moved(graph, store, since, opts \\ []) do
+    recorded =
+      for {test, key} <- TestClosure.keys_in(graph, graph.tests),
+          {:ok, %File.Stat{mtime: mtime}} <- [File.stat(Path.join(store, key), time: :posix)],
+          mtime >= since,
+          do: {test, key}
+
+    now = TestClosure.build(graph.root, Keyword.put_new(opts, :cache, cache(store)))
+    present = MapSet.new(now.tests)
+    current = TestClosure.keys_in(now, for({test, _} <- recorded, test in present, do: test))
+
+    moved = for {test, key} <- recorded, current[test] != key, do: {test, key}
+    Enum.each(moved, fn {_test, key} -> File.rm(Path.join(store, key)) end)
+    moved |> Enum.map(&elem(&1, 0)) |> Enum.sort()
   end
 
   @doc "The closure misses the recorder wrote during a run."
