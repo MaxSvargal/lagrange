@@ -44,6 +44,7 @@ the Coder and `mix axonn_gen.check_tests`, not a failed build.
 | `wall_clock` | `DateTime.utc_now`, `System.os_time` on the engine's run path | P2 |
 | `internet_host` | a host outside loopback and the reserved names | P9 |
 | `support_require` | `Code.require_file` of a support file | P12 |
+| `stages_drain` | `Oban.drain_queue(queue: :stages)` | P7 |
 
 ## Enforced today
 

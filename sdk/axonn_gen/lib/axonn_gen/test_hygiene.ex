@@ -6,8 +6,9 @@ defmodule AxonnGen.TestHygiene do
   platform's `source_rules` gate, its answer to the Coder's test run and
   `mix axonn_gen.check_tests` read these rows. Plain Elixir, no dependency.
 
-  A row's `match` is `{:call, mfas}` or `{:call, mfas, unless_arg: text}` (an
-  AST call, so prose does not count), `{:regex, sources}` or
+  A row's `match` is `{:call, mfas}`, `{:call, mfas, unless_arg: text}` or
+  `{:call, mfas, with_arg: {key, value}}` (an AST call, so prose does not
+  count; `with_arg` keeps calls given that keyword argument), `{:regex, sources}` or
   `{:regex, sources, except: source}`, or `{:host, []}` (a URL whose host is
   public, outside a module, `describe` or test tagged `:integration_reference`).
   `trees` is `:tests` or `{:clock, globs}`.
@@ -103,6 +104,15 @@ defmodule AxonnGen.TestHygiene do
       hint: "or a support module compiled through elixirc_paths(:test)",
       anchor: "compiled-support",
       since: "hold-every-test-tree-to-one-hygiene-rule-set"
+    },
+    %{
+      name: :stages_drain,
+      match: {:call, [{Oban, :drain_queue}], with_arg: {:queue, :stages}},
+      trees: :tests,
+      instead: "Axonn.Engine.Test.settle/2",
+      hint: "on the run, which waits for its stages and leaves other tests' alone",
+      anchor: "drain-once",
+      since: "let-the-kit-drive-stages"
     }
   ]
 
@@ -272,14 +282,13 @@ defmodule AxonnGen.TestHygiene do
   defp call?(_mfas, nil, _fun), do: false
   defp call?(mfas, module, fun), do: Enum.any?(mfas, &(&1 == {module, fun} or &1 == {module, :_}))
 
-  defp excepted?(opts, [first | _]) do
-    case opts[:unless_arg] do
-      nil -> false
-      text -> String.contains?(Macro.to_string(first), text)
+  defp excepted?(opts, args) do
+    case {opts[:unless_arg], opts[:with_arg], args} do
+      {text, _, [first | _]} when is_binary(text) -> String.contains?(Macro.to_string(first), text)
+      {_, {key, value}, _} -> not Enum.any?(args, &(is_list(&1) and {key, value} in &1))
+      _ -> false
     end
   end
-
-  defp excepted?(_opts, []), do: false
 
   defp host_lines(source) do
     with {:ok, tags} <- Code.string_to_quoted(source, columns: false, token_metadata: true),
