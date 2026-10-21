@@ -8,8 +8,7 @@ defmodule Ops.TestClosure.Affected do
 
   With `--since REF`: every test file whose closure holds a file changed
   between `REF` and the working tree. Without: every test file whose key has
-  no recorded pass or whole-file skip, and the `machine_global` files whose closure changed since
-  the upstream base, since those are never recorded.
+  no recorded pass or whole-file skip.
   """
 
   alias Ops.TestClosure
@@ -80,28 +79,15 @@ defmodule Ops.TestClosure.Affected do
   defp choose(graph, store, opts) do
     case opts[:since] do
       nil ->
-        {machine_global, plain} =
-          Enum.split_with(graph.tests, &TestClosure.machine_global?(graph, &1))
-
         skipped =
-          for {test, key} <- TestClosure.keys_in(graph, plain),
+          for {test, key} <- TestClosure.keys_in(graph, graph.tests),
               Store.skipped?(store, key),
               into: MapSet.new(),
               do: test
 
-        unpassed =
-          graph
-          |> TestClosure.unpassed_in(store, Enum.reject(plain, &MapSet.member?(skipped, &1)))
-          |> Enum.map(&{&1, "no recorded pass"})
-
-        changed =
-          case base(graph.root) do
-            nil -> []
-            base -> since(graph, base)
-          end
-
-        machine_global = MapSet.new(machine_global)
-        Enum.sort(unpassed ++ Enum.filter(changed, &MapSet.member?(machine_global, elem(&1, 0))))
+        graph
+        |> TestClosure.unpassed_in(store, Enum.reject(graph.tests, &MapSet.member?(skipped, &1)))
+        |> Enum.map(&{&1, "no recorded pass"})
 
       ref ->
         since(graph, ref)
@@ -127,15 +113,6 @@ defmodule Ops.TestClosure.Affected do
     TestClosure.affected_in(graph, changed, removed: removed)
   end
 
-  defp base(root) do
-    Enum.find_value(["@{upstream}", "origin/main", "main"], fn ref ->
-      case System.cmd("git", ["merge-base", "HEAD", ref], cd: root, stderr_to_stdout: true) do
-        {sha, 0} -> String.trim(sha)
-        _ -> nil
-      end
-    end)
-  end
-
   defp git(root, args) do
     {out, 0} = System.cmd("git", args, cd: root)
     String.split(out, "\n", trim: true)
@@ -159,6 +136,18 @@ defmodule Ops.TestClosure.Affected do
     end)
     |> Enum.sort()
     |> Enum.map(fn {_index, {total, files}} -> {total, Enum.sort(files)} end)
+  end
+
+  @doc """
+  `durations` with each async file in `files` (read under `root`) at its time
+  over `cases`, the `--max-cases` its lane runs with.
+  """
+  def async_weighted(durations, files, root, cases) do
+    for file <- files,
+        ms = durations[file],
+        Regex.match?(~r/\basync:\s*true\b/, File.read!(Path.join(root, file))),
+        into: durations,
+        do: {file, div(ms, cases)}
   end
 
   defp median([]), do: 1000

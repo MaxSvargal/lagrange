@@ -219,21 +219,33 @@ defmodule Axonn.Umbrella.MixProject do
   defp test_lanes(args) do
     if "--full" in args do
       selection = test_closure().full(File.cwd!())
-      test_side_by_side(side_by_side_lanes(args -- ["--full"]), selection)
+      test_side_by_side(recorded(side_by_side_lanes(args -- ["--full"]), selection), selection)
     else
       test_side_by_side(side_by_side_lanes(args), nil)
     end
   end
 
+  # `--gate` adds every open change's graders and the due gate tiers to the same pool.
   defp test_affected(args) do
-    case test_closure().select(File.cwd!(), args) do
-      :none ->
+    gate = if "--gate" in args, do: contract_lanes([]) ++ due_tiers(), else: []
+
+    case {test_closure().select(File.cwd!(), args -- ["--gate"]), gate} do
+      {:none, []} ->
         :ok
 
-      {:run, selection} ->
+      {:none, gate} ->
         Mix.Task.run("compile")
-        test_side_by_side(affected_lanes(selection), selection)
+        test_side_by_side(gate, nil)
+
+      {{:run, selection}, gate} ->
+        Mix.Task.run("compile")
+        test_side_by_side(recorded(affected_lanes(selection), selection) ++ gate, selection)
     end
+  end
+
+  defp recorded(lanes, selection) do
+    for {name, dir, args, env} <- lanes,
+        do: {name, dir, args, [{"AXONN_TEST_PASSES", selection.run} | env]}
   end
 
   defp test_contracts(changes) do
@@ -290,17 +302,21 @@ defmodule Axonn.Umbrella.MixProject do
   end
 
   defp test_tiers(_args) do
+    Mix.Task.run("compile")
+    test_side_by_side(due_tiers(), nil)
+  end
+
+  defp due_tiers do
     unless linux_host?() do
       Mix.shell().info(
         "linux_bind_mount: not run, this host is not Linux and its Docker VM remaps uids across a bind mount"
       )
     end
 
-    Mix.Task.run("compile")
     affected = test_closure()
     store = Ops.TestClosure.Store.default(".")
     graph = Ops.TestClosure.build(".", cache: affected.cache(store))
-    test_side_by_side(Enum.flat_map(tier_lanes(), &due_tier(&1, graph, store, affected)), nil)
+    Enum.flat_map(tier_lanes(), &due_tier(&1, graph, store, affected))
   end
 
   defp test_quarantine(_args) do
@@ -404,16 +420,8 @@ defmodule Axonn.Umbrella.MixProject do
 
   # Lanes side by side, each its own `mix test` and so its own Postgres container, a log
   # per lane; a green lane prints its result line, a red one its log from the first
-  # failure. A `selection` adds the recorder (`AXONN_TEST_PASSES`) to every lane.
+  # failure. A `selection` reports its closure misses.
   defp test_side_by_side(lanes, selection) do
-    lanes =
-      if selection,
-        do:
-          Enum.map(lanes, fn {n, d, a, env} ->
-            {n, d, a, [{"AXONN_TEST_PASSES", selection.run} | env]}
-          end),
-        else: lanes
-
     compile_shared_build()
     dir = Path.join(System.tmp_dir!(), "axonn-prepush-#{System.system_time(:second)}")
     File.mkdir_p!(dir)
@@ -752,7 +760,9 @@ defmodule Axonn.Umbrella.MixProject do
     durations =
       for {test, ms} <- durations, into: %{}, do: {Path.relative_to(test, app_dir), ms}
 
-    test_closure().balanced(files, durations, count)
+    affected = test_closure()
+    weighted = affected.async_weighted(durations, files, app_dir, lane_max_cases())
+    affected.balanced(files, weighted, count)
   end
 
   defp side_by_side_lanes(args) do

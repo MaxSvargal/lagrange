@@ -127,15 +127,13 @@ defmodule Ops.Gates do
     before = Enum.map(gates, & &1.name)
 
     suites =
-      for {name, checks} <- [
-            {"test.affected",
-             "the test files with no recorded pass, in lanes (`testing/FR-003`)"},
-            {"test.contracts", "every open change's contract graders"},
-            {"test.tiers", "the tiers no default run includes"},
-            {"test.quarantine", "the quarantined tests (report)"}
+      for {name, args, checks} <- [
+            {"test.affected", ["--gate"],
+             "the test files with no recorded pass (`testing/FR-003`), every open change's contract graders and the due gate tiers, in one pool of lanes"},
+            {"test.quarantine", [], "the quarantined tests (report)"}
           ] do
         step(name, checks,
-          run: task(name),
+          run: task(name, args),
           needs: before,
           fix: {:edit, "the failing test in the lane log above"}
         )
@@ -1179,9 +1177,9 @@ defmodule Ops.Gates do
     |> elem(0)
   end
 
-  # A file steady under every seed is recorded under its closure key, as a steady
-  # result and as a pass, so neither this step nor `test.affected` runs it again
-  # until something it loads changes. Files that share the machine (machine-global,
+  # A file steady under every seed is recorded as steady under the key of its
+  # closure's test-tree files, and as a pass under its full key: a lib edit reruns
+  # it once in `test.affected`, a test or support edit repeats it here. Files that share the machine (machine-global,
   # `:tmp_dir`, Docker) are left to test.affected, which runs them once.
   @repeat_batch 100
 
@@ -1211,8 +1209,12 @@ defmodule Ops.Gates do
       {global, selected} =
         Enum.split_with(selected, &Ops.TestClosure.shares_the_machine?(graph, &1))
 
-      keys = Ops.TestClosure.keys_in(graph, selected)
-      due = Enum.reject(selected, &Ops.TestClosure.Store.passed?(steady, keys[&1]))
+      keys = %{
+        pass: Ops.TestClosure.keys_in(graph, selected),
+        steady: Ops.TestClosure.keys_in(graph, selected, &Ops.TestClosure.test_tree?/1)
+      }
+
+      due = Enum.reject(selected, &Ops.TestClosure.Store.passed?(steady, keys.steady[&1]))
 
       reports =
         for {app, tests} <- Enum.group_by(due, &Ops.TestClosure.app_dir/1),
@@ -1287,8 +1289,8 @@ defmodule Ops.Gates do
 
     if length(results) == runs do
       for {test, file} <- batch, file not in failed do
-        Ops.TestClosure.Store.record(steady, keys[test])
-        Ops.TestClosure.Store.record(passes, keys[test])
+        Ops.TestClosure.Store.record(steady, keys.steady[test])
+        Ops.TestClosure.Store.record(passes, keys.pass[test])
       end
     end
 

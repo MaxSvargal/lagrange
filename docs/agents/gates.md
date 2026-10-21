@@ -106,9 +106,7 @@ declares no fix, and `mix gates.check --write` regenerates it.
 | `sobelow` | security findings at medium confidence or above | whole |  | edit the finding above; a reviewed false positive gets a row in apps/axonn/SOBELOW-SKIPS.md and its fingerprint in apps/axonn/.sobelow-skips |
 | `package_repeat` | a changed package's suite gives the same outcome under 3 seeds (`testing/FR-009`) | whole | all above | edit the test above: rerun it with the seed shown and remove the order it depends on |
 | `product_repeat` | the product tests this push selects give the same outcome under 3 seeds (`testing/FR-015`) | whole | all above | edit the test above: rerun it with the seed shown and remove the order it depends on |
-| `test.affected` | the test files with no recorded pass, in lanes (`testing/FR-003`) | whole | all above | edit the failing test in the lane log above |
-| `test.contracts` | every open change's contract graders | whole | all above | edit the failing test in the lane log above |
-| `test.tiers` | the tiers no default run includes | whole | all above | edit the failing test in the lane log above |
+| `test.affected` | the test files with no recorded pass (`testing/FR-003`), every open change's contract graders and the due gate tiers, in one pool of lanes | whole | all above | edit the failing test in the lane log above |
 | `test.quarantine` | the quarantined tests (report) | whole | all above | edit the failing test in the lane log above |
 
 `mix openspec.check`:
@@ -188,9 +186,10 @@ declares no fix, and `mix gates.check --write` regenerates it.
 - **`prepush` runs affected tests** (`testing/FR-003`): `mix
   test.affected` runs the test files whose closure key has no recorded pass. `mix test.lanes --full` is the whole tree (`testing/FR-004`),
   the run after a change to `ops/ports.exs` or `Ops.TestClosure`.
-- **`prepush` runs every open change's contract graders**: `mix
-  test.contracts [<change>]`, a lane per app its `contract.yaml` names.
-- **`prepush` runs CI-only tiers**: `mix test.tiers` gives
+- **`prepush` runs every open change's contract graders and the CI-only
+  tiers in the same pool** (`mix test.affected --gate`). `mix
+  test.contracts [<change>]` gives a lane per app its `contract.yaml` names;
+  `mix test.tiers` gives
   `:integration_reference` and `:stripe_live` a lane each, runs
   `:integration_caddy` via `docker/run-routing-tests.sh` and
   `:linux_bind_mount` on Linux, naming skips.

@@ -67,6 +67,12 @@ defmodule Ops.TestClosure do
       Regex.match?(@shares_the_machine, File.read!(Path.join(root, test)))
   end
 
+  @doc "Whether `path` is a test-tree file other than a test helper."
+  def test_tree?(path) do
+    Regex.match?(~r{^(?:apps|packages|sdk)/[^/]+/test/}, path) and
+      Path.basename(path) != "test_helper.exs"
+  end
+
   @doc "The repository-relative app directory a test file runs in."
   def app_dir(test), do: test |> Path.split() |> Enum.take(2) |> Path.join()
 
@@ -153,14 +159,15 @@ defmodule Ops.TestClosure do
     |> MapSet.union(MapSet.new(graph.globals ++ local_globals(graph.root, test)))
   end
 
-  def keys_in(%Graph{root: root} = graph, tests) do
+  @doc "Each test's key, over the closure paths `keep` accepts."
+  def keys_in(%Graph{root: root} = graph, tests, keep \\ fn _path -> true end) do
     chunk = max(div(length(tests), System.schedulers_online()), 1)
 
     tests
     |> Enum.chunk_every(chunk)
     |> Task.async_stream(
       fn tests ->
-        closures = Map.new(tests, &{&1, closure_in(graph, &1)})
+        closures = Map.new(tests, &{&1, MapSet.filter(closure_in(graph, &1), keep)})
 
         missing =
           for {_test, closure} <- closures,

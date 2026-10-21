@@ -10,7 +10,9 @@ defmodule Ops.TestClosure.Recorder do
   directory misses go to.
 
   A file is recorded when the suite finished, at least one of its tests
-  passed, none failed and none is tagged `machine_global`. A file every test
+  passed and none failed. A file holding `machine_global` and plain tests
+  passes in two lanes, each excluding the other's part, and is recorded once
+  both parts have passed. A file every test
   of which was excluded or skipped is recorded as a skip, which `mix
   test.affected` does not select again and which is never a closure miss. Every file a test
   ran in, `machine_global` ones too, has its modules' wall time recorded
@@ -103,12 +105,22 @@ defmodule Ops.TestClosure.Recorder do
 
   defp note(acc, file, outcome, machine_global) do
     file = Path.expand(file)
-    entry = Map.get(acc.files, file, %{passed: 0, failed: 0, skipped: 0, machine_global: false})
+    part = if machine_global in [true, "true"], do: "global", else: "plain"
+
+    entry =
+      Map.get(acc.files, file, %{
+        passed: 0,
+        failed: 0,
+        skipped: 0,
+        parts: MapSet.new(),
+        passed_parts: MapSet.new()
+      })
 
     entry =
       entry
       |> Map.update!(outcome, &(&1 + 1))
-      |> Map.update!(:machine_global, &(&1 or machine_global in [true, "true"]))
+      |> Map.update!(:parts, &MapSet.put(&1, part))
+      |> Map.update!(:passed_parts, &if(outcome == :passed, do: MapSet.put(&1, part), else: &1))
 
     %{acc | files: Map.put(acc.files, file, entry)}
   end
@@ -127,7 +139,7 @@ defmodule Ops.TestClosure.Recorder do
     for {file, entry} <- files,
         entry.passed + entry.failed > 0,
         ms = times[file] do
-      tier = if entry.machine_global, do: :machine_global, else: :plain
+      tier = if "global" in entry.parts, do: :machine_global, else: :plain
       Ops.TestClosure.Store.record_duration(store, Path.relative_to(file, run.root), tier, ms)
     end
 
@@ -148,17 +160,25 @@ defmodule Ops.TestClosure.Recorder do
     for {file, entry} <- files,
         entry.failed == 0,
         entry.passed > 0,
-        not entry.machine_global,
         key = run.keys[file] do
-      Ops.TestClosure.Store.record(store, key)
+      if MapSet.equal?(entry.parts, entry.passed_parts),
+        do: Ops.TestClosure.Store.record(store, key),
+        else: record_parts(store, key, entry)
     end
 
     for {file, entry} <- files,
         entry.failed + entry.passed == 0,
         entry.skipped > 0,
-        not entry.machine_global,
+        "global" not in entry.parts,
         key = run.keys[file] do
       Ops.TestClosure.Store.record_skip(store, key)
     end
+  end
+
+  defp record_parts(store, key, entry) do
+    for part <- entry.passed_parts, do: Ops.TestClosure.Store.record(store, "#{key}.#{part}")
+
+    if Enum.all?(entry.parts, &Ops.TestClosure.Store.passed?(store, "#{key}.#{&1}")),
+      do: Ops.TestClosure.Store.record(store, key)
   end
 end
