@@ -1060,16 +1060,23 @@ defmodule Ops.Gates do
       end
 
     reports =
-      Enum.flat_map(changed, fn dir ->
-        results =
-          Ops.PackageTests.seeded_runs(Path.join(@root, dir), runs,
-            env: [{"MIX_DEPS_PATH", Path.join(@root, "deps")}]
-          )
+      changed
+      |> Task.async_stream(
+        fn dir ->
+          results =
+            Ops.PackageTests.seeded_runs(Path.join(@root, dir), runs,
+              side_by_side: true,
+              env: [{"MIX_DEPS_PATH", Path.join(@root, "deps")}]
+            )
 
-        List.duplicate("  #{dir}: a seed ran no tests", runs - length(results)) ++
-          for %{test: test, seed: seed} <- Ops.PackageTests.differing(results),
-              do: "  #{dir}: #{test} fails with --seed #{seed}"
-      end)
+          List.duplicate("  #{dir}: a seed ran no tests", runs - length(results)) ++
+            for %{test: test, seed: seed} <- Ops.PackageTests.differing(results),
+                do: "  #{dir}: #{test} fails with --seed #{seed}"
+        end,
+        timeout: :infinity,
+        max_concurrency: max(length(changed), 1)
+      )
+      |> Enum.flat_map(fn {:ok, lines} -> lines end)
 
     if reports == [],
       do: Mix.shell().info("package_repeat: #{length(changed)} changed packages steady"),
