@@ -122,9 +122,10 @@ defmodule AxonnTestKit do
   Starts ExUnit for a suite. Options: `repos:`, `tiers:` (the tags it may
   hold), `probes:` (a tag's probe replaced, `fn env -> boolean end`),
   `exunit:` (further `ExUnit.start/1` options), the suite's `reaper:`,
-  `guard:` and `watchdog:` modules, `after:` (a zero-arity function run
-  after the shared steps) and `sandbox:` (the mode each repo's SQL sandbox
-  takes after it, before the mutant loader).
+  `guard:` and `watchdog:` modules, `storage:` (`{app, key, root}`: the run
+  writes under its own folder in `root`, `testing/FR-065`), `after:` (a
+  zero-arity function run after the shared steps) and `sandbox:` (the mode
+  each repo's SQL sandbox takes after it, before the mutant loader).
 
   With `migrations:`, a list of migration directories, the kit gives the
   repos their database (`testing/FR-063`) before anything else and starts
@@ -165,6 +166,7 @@ defmodule AxonnTestKit do
 
     Mix.shell(AxonnTestKit.Shell)
     if closer, do: ExUnit.after_suite(closer)
+    if storage = opts[:storage], do: use_storage(storage)
     if watchdog, do: ExUnit.after_suite(&watchdog.after_suite/1)
     if repos != [] and Code.ensure_loaded?(@idle_db), do: @idle_db.attach(repos)
     if repos != [] and Code.ensure_loaded?(@pool_waits), do: @pool_waits.attach(repos)
@@ -230,6 +232,12 @@ defmodule AxonnTestKit do
     tag not in declared and
       (String.starts_with?(tag, "integration_") or
          Enum.any?(declared, &(String.jaro_distance(&1, tag) >= 0.9)))
+  end
+
+  defp use_storage({app, key, root}) do
+    folder = AxonnTestKit.Storage.provision(root)
+    Application.put_env(app, key, Keyword.put(Application.get_env(app, key, []), :root, folder))
+    ExUnit.after_suite(fn _ -> File.rm_rf(folder) end)
   end
 
   defp start_database(repos, migrations, opts, env) do

@@ -545,7 +545,8 @@ defmodule AxonnTestKit.Database do
     end
   end
 
-  defp os_pid_alive?(pid) do
+  @doc false
+  def os_pid_alive?(pid) do
     match?({_, 0}, System.cmd("kill", ["-0", to_string(pid)], stderr_to_stdout: true))
   end
 
