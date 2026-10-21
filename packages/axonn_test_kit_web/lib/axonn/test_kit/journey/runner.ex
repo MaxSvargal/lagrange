@@ -17,6 +17,8 @@ if Mix.env() == :test do
     """
     import Phoenix.LiveViewTest
 
+    require Logger
+
     alias AxonnWeb.Journey.RunHost
 
     @sessions {__MODULE__, :sessions}
@@ -303,7 +305,14 @@ if Mix.env() == :test do
 
     defp close_sessions do
       for {id, timeout} <- Process.delete(@sessions) || [],
-          do: PlaywrightEx.BrowserContext.close(id, timeout: timeout)
+          do: close_session(id, timeout)
+    end
+
+    defp close_session(id, timeout) do
+      PlaywrightEx.BrowserContext.close(id, timeout: timeout)
+    catch
+      :exit, {:timeout, _call} ->
+        Logger.warning("browser context #{id} did not close within #{timeout} ms")
     end
 
     defp attempt(module, fun, opts, state) do
