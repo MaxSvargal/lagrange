@@ -54,7 +54,7 @@ defmodule Axonn.Accounts.InvitationResendEffectTest do
         token: token,
         password: "operator-horse-battery-staple",
         totp_secret: secret,
-        totp_code: NimbleTOTP.verification_code(secret, time: System.os_time(:second) - 30)
+        totp_code: NimbleTOTP.verification_code(secret, time: System.os_time(:second))
       })
       |> Ash.update()
 

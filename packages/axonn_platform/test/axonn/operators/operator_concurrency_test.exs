@@ -38,7 +38,7 @@ defmodule Axonn.Operators.OperatorConcurrencyTest do
         token: token,
         password: @password,
         totp_secret: secret,
-        totp_code: NimbleTOTP.verification_code(secret, time: System.os_time(:second) - 30)
+        totp_code: NimbleTOTP.verification_code(secret, time: System.os_time(:second))
       })
       |> Ash.update()
 
