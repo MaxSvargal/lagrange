@@ -1389,12 +1389,36 @@ defmodule Ops.Gates do
       "product_repeat: #{app}, #{length(files)} files x #{runs} seeds side by side"
     )
 
-    batches = tests |> Enum.zip(files) |> Enum.chunk_every(@repeat_batch)
+    batches = tests |> Enum.zip(files) |> Enum.chunk_every(repeat_batch_size())
+    env = [{"AXONN_TEST_FRESH_DB", "1"} | assets_decided(app, dir, files)]
+    cases = max(div(System.schedulers_online(), runs * 2), 1)
 
-    for {batch, index} <- Enum.with_index(batches, 1),
-        report <-
-          repeat_batch(app, dir, batch, "#{index}/#{length(batches)}", runs, keys, steady, passes),
-        do: report
+    batches
+    |> Enum.with_index(1)
+    |> Enum.group_by(fn {_batch, index} -> rem(index - 1, 2) end)
+    |> Enum.map(fn {lane, lane_batches} ->
+      Task.async(fn ->
+        for {batch, index} <- lane_batches,
+            report <-
+              repeat_batch(app, dir, batch, "#{index}/#{length(batches)}", runs, keys,
+                steady: steady,
+                passes: passes,
+                env: env,
+                max_cases: cases,
+                first_partition: lane * runs + 1
+              ),
+            do: report
+      end)
+    end)
+    |> Task.await_many(:infinity)
+    |> Enum.concat()
+  end
+
+  defp repeat_batch_size do
+    case Integer.parse(System.get_env("AXONN_REPEAT_BATCH", "")) do
+      {size, ""} when size > 0 -> size
+      _ -> @repeat_batch
+    end
   end
 
   defp assets_decided("apps/axonn_web", dir, files) do
@@ -1412,14 +1436,18 @@ defmodule Ops.Gates do
 
   defp assets_decided(_app, _dir, _files), do: []
 
-  defp repeat_batch(app, dir, batch, label, runs, keys, steady, passes) do
+  defp repeat_batch(app, dir, batch, label, runs, keys, opts) do
     files = Enum.map(batch, &elem(&1, 1))
+    steady = opts[:steady]
+    passes = opts[:passes]
 
     results =
       Ops.PackageTests.seeded_runs(dir, runs,
         files: files,
         side_by_side: true,
-        env: [{"AXONN_TEST_FRESH_DB", "1"} | assets_decided(app, dir, files)],
+        env: opts[:env],
+        max_cases: opts[:max_cases],
+        first_partition: opts[:first_partition],
         progress: &Mix.shell().info("product_repeat: #{app} batch #{label} " <> &1)
       )
 

@@ -194,7 +194,9 @@ declares no fix, and `mix gates.check --write` regenerates it.
   step's name, the failed steps' messages are repeated before the table, and
   every step keys on the closure snapshot taken at the start
   (`testing/FR-073`); a file edited during the run is named under "changed
-  during prepush" and its pass is not kept.
+  during prepush" and its pass is not kept. `product_repeat` runs two
+  batches at once, on partitions 1 to 3 and 4 to 6 at half the
+  `--max-cases`; `AXONN_REPEAT_BATCH` sets the batch size (100).
 - **`prepush` runs every open change's contract graders and the CI-only
   tiers in the same pool** (`mix test.affected --gate`; `--part product`
   leaves them out). `mix

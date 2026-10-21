@@ -246,7 +246,8 @@ defmodule Ops.PackageTests do
   `:files` limits the runs to those files. `:side_by_side` compiles once and
   starts every seed at once, each its own partition, so its own database, and
   its own `TMPDIR` and free endpoint ports, with an even share of the
-  schedulers as `--max-cases`. It leaves out `:tmp_dir` tests: ExUnit puts
+  schedulers as `--max-cases`, or `:max_cases`, from partition `:first_partition`
+  (1 by default). It leaves out `:tmp_dir` tests: ExUnit puts
   their folder at one path under `dir`, which runs side by side would share. `:env` is added to each run's environment, and
   `:progress` receives a line as each seed finishes.
   """
@@ -272,14 +273,15 @@ defmodule Ops.PackageTests do
         {out, status} -> Mix.raise("`mix compile` in #{dir} exited #{status}:\n#{out}")
       end
 
-      cases = to_string(max(div(System.schedulers_online(), runs), 1))
+      cases = to_string(opts[:max_cases] || max(div(System.schedulers_online(), runs), 1))
+      first = Keyword.get(opts, :first_partition, 1)
 
       seeds
-      |> Enum.with_index(1)
+      |> Enum.with_index(first)
       |> Task.async_stream(
         fn {seed, index} ->
           args = ["--no-compile", "--max-cases", cases, "--exclude", "tmp_dir" | files]
-          tmp = Path.join(System.tmp_dir!(), "axonn-seed-#{System.pid()}-#{seed}")
+          tmp = Path.join(System.tmp_dir!(), "axonn-seed-#{System.pid()}-#{index}-#{seed}")
           File.mkdir_p!(tmp)
 
           result =
