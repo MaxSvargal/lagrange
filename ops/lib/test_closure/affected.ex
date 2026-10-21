@@ -1,5 +1,8 @@
 if !Code.ensure_loaded?(Ops.TestClosure), do: Code.require_file("../test_closure.ex", __DIR__)
 
+if !Code.ensure_loaded?(Ops.ProductTests),
+  do: Code.require_file("../product_tests.ex", __DIR__)
+
 defmodule Ops.TestClosure.Affected do
   @moduledoc """
   The selection behind `mix test.affected` (`testing/FR-002`, `testing/FR-003`)
@@ -14,7 +17,13 @@ defmodule Ops.TestClosure.Affected do
   alias Ops.TestClosure
   alias Ops.TestClosure.Store
 
-  @switches [since: :string, explain: :boolean, dry_run: :boolean, prune: :boolean]
+  @switches [
+    since: :string,
+    explain: :boolean,
+    dry_run: :boolean,
+    prune: :boolean,
+    part: :string
+  ]
   @prune_days 30
   @snapshot {__MODULE__, :snapshot}
 
@@ -45,6 +54,22 @@ defmodule Ops.TestClosure.Affected do
 
   defp chosen(graph, store, opts) do
     chosen = choose(graph, store, opts)
+
+    chosen =
+      case opts[:part] do
+        nil ->
+          chosen
+
+        part when part in ["product", "platform"] ->
+          kept =
+            graph |> part(Enum.map(chosen, &elem(&1, 0)), String.to_atom(part)) |> MapSet.new()
+
+          Enum.filter(chosen, &MapSet.member?(kept, elem(&1, 0)))
+
+        part ->
+          Mix.raise("--part is product or platform, got #{inspect(part)}")
+      end
+
     tests = Enum.map(chosen, &elem(&1, 0))
 
     Mix.shell().info("#{length(tests)} of #{length(graph.tests)} test files selected")
@@ -56,6 +81,19 @@ defmodule Ops.TestClosure.Affected do
     end
 
     if opts[:dry_run] || tests == [], do: :none, else: {:run, selection(graph, store, tests)}
+  end
+
+  @doc """
+  `tests` of `graph` in prepush's `part` (`testing/FR-072`): `:product` those
+  of a product app that do not share the machine, which `product_repeat`
+  repeats; `:platform` every other.
+  """
+  def part(graph, tests, :product), do: Enum.filter(tests, &product?(graph, &1))
+  def part(graph, tests, :platform), do: Enum.reject(tests, &product?(graph, &1))
+
+  defp product?(graph, test) do
+    TestClosure.app_dir(test) in Ops.ProductTests.apps() and
+      not TestClosure.shares_the_machine?(graph, test)
   end
 
   @doc "Every test file, with the recorder on: the full run's selection."

@@ -225,9 +225,11 @@ defmodule Axonn.Umbrella.MixProject do
     end
   end
 
-  # `--gate` adds every open change's graders and the due gate tiers to the same pool.
+  # `--gate` adds every open change's graders and the due gate tiers to the same pool,
+  # unless `--part product` narrows the run to the product files.
   defp test_affected(args) do
-    gate = if "--gate" in args, do: contract_lanes([]) ++ due_tiers(), else: []
+    product? = ["--part", "product"] in Enum.chunk_every(args, 2, 1)
+    gate = if "--gate" in args and not product?, do: contract_lanes([]) ++ due_tiers(), else: []
 
     case {test_closure().select(File.cwd!(), args -- ["--gate"]), gate} do
       {:none, []} ->
@@ -423,14 +425,20 @@ defmodule Axonn.Umbrella.MixProject do
   # failure. A `selection` reports its closure misses.
   defp test_side_by_side(lanes, selection) do
     compile_shared_build()
-    dir = Path.join(System.tmp_dir!(), "axonn-prepush-#{System.system_time(:second)}")
+
+    dir =
+      Path.join(
+        System.tmp_dir!(),
+        "axonn-prepush-#{System.system_time(:second)}-#{System.unique_integer([:positive])}"
+      )
+
     File.mkdir_p!(dir)
     lanes = with_generated_deps(lanes, dir)
 
     started = System.monotonic_time(:second)
     Mix.shell().info("Running #{Enum.map_join(lanes, ", ", &elem(&1, 0))} side by side")
 
-    slots = spawn_link(fn -> lane_slots(lanes_at_once(), :queue.new()) end)
+    slots = lane_slots()
 
     runs =
       for {{name, app_dir, lane_args, env}, index} <- Enum.with_index(lanes) do
@@ -465,7 +473,7 @@ defmodule Axonn.Umbrella.MixProject do
                 env: [{"TMPDIR", tmp <> "/"} | env]
               )
 
-            send(slots, :give)
+            send(slots, {:give, self()})
             status
           end)
 
@@ -559,25 +567,53 @@ defmodule Axonn.Umbrella.MixProject do
   end
 
   # Lanes past `lanes_at_once/0` wait their turn, first asked first started; the
-  # :machine_global lanes, the longest, are asked first.
-  defp lane_slots(free, waiting) do
+  # :machine_global lanes, the longest, are asked first. One slot server serves every
+  # side-by-side run in this VM, so prepush's concurrent steps share the limit.
+  defp lane_slots do
+    case Process.whereis(:axonn_lane_slots) do
+      nil ->
+        pid = spawn(fn -> lane_slots(lanes_at_once(), :queue.new(), %{}) end)
+
+        try do
+          Process.register(pid, :axonn_lane_slots)
+          pid
+        rescue
+          ArgumentError ->
+            Process.exit(pid, :kill)
+            Process.whereis(:axonn_lane_slots)
+        end
+
+      pid ->
+        pid
+    end
+  end
+
+  defp lane_slots(free, waiting, held) do
     receive do
       {:take, lane} when free > 0 ->
         send(lane, :slot)
-        lane_slots(free - 1, waiting)
+        lane_slots(free - 1, waiting, Map.put(held, lane, Process.monitor(lane)))
 
       {:take, lane} ->
-        lane_slots(free, :queue.in(lane, waiting))
+        lane_slots(free, :queue.in(lane, waiting), held)
 
-      :give ->
-        case :queue.out(waiting) do
-          {{:value, lane}, waiting} ->
-            send(lane, :slot)
-            lane_slots(free, waiting)
+      {:give, lane} when is_map_key(held, lane) ->
+        Process.demonitor(held[lane], [:flush])
+        hand_on(free, waiting, Map.delete(held, lane))
 
-          {:empty, waiting} ->
-            lane_slots(free + 1, waiting)
-        end
+      {:DOWN, _ref, :process, lane, _reason} when is_map_key(held, lane) ->
+        hand_on(free, waiting, Map.delete(held, lane))
+    end
+  end
+
+  defp hand_on(free, waiting, held) do
+    case :queue.out(waiting) do
+      {{:value, lane}, waiting} ->
+        send(lane, :slot)
+        lane_slots(free, waiting, Map.put(held, lane, Process.monitor(lane)))
+
+      {:empty, waiting} ->
+        lane_slots(free + 1, waiting, held)
     end
   end
 

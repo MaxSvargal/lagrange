@@ -10,9 +10,13 @@ defmodule Ops.Gates do
   """
 
   defmodule Step do
-    @moduledoc "One gate step: what it checks, how to run it, its prerequisites, its diff scope and its fix."
+    @moduledoc """
+    One gate step: what it checks, how to run it, its prerequisites, the steps
+    it starts after (`nil`: the step listed before it), its diff scope and its
+    fix.
+    """
     @enforce_keys [:name, :run, :fix]
-    defstruct [:name, :run, :fix, :command, checks: "", needs: [], scope: nil]
+    defstruct [:name, :run, :fix, :command, checks: "", needs: [], after: nil, scope: nil]
 
     @type fix :: {:run, String.t()} | {:command, String.t()} | {:edit, String.t()} | nil
     @type t :: %__MODULE__{
@@ -22,6 +26,7 @@ defmodule Ops.Gates do
             command: String.t() | nil,
             checks: String.t(),
             needs: [String.t()],
+            after: [String.t()] | nil,
             scope: String.t() | nil
           }
   end
@@ -53,7 +58,9 @@ defmodule Ops.Gates do
               Ops.GraderRefs,
               Ops.Quarantine,
               Ops.PromotedPointers,
-              Ops.TestClosure
+              Ops.TestClosure,
+              Ops.TestClosure.Affected,
+              Ops.TestClosure.Store
             ]}
 
   @doc "The repository root."
@@ -70,15 +77,7 @@ defmodule Ops.Gates do
     [compile | rest] = Enum.map(checks(), &%{&1 | scope: nil})
 
     static =
-      [
-        compile,
-        step("test_system", "the gate tooling's own tests",
-          run: fn _argv -> test_system() end,
-          needs: [@compile_step],
-          fix: {:edit, "the failing test above"}
-        )
-        | rest
-      ] ++
+      [compile | rest] ++
         [
           step("openspec.check", "every OpenSpec and docs process check",
             run: task("openspec.check"),
@@ -101,45 +100,57 @@ defmodule Ops.Gates do
 
     checked = Enum.map(static, & &1.name)
 
-    gates =
-      static ++
-        [
-          step(
-            "package_repeat",
-            "a changed package's suite gives the same outcome under 3 seeds (`testing/FR-009`)",
-            run: fn _argv -> package_repeat(3) end,
-            needs: checked,
-            fix:
-              {:edit,
-               "the test above: rerun it with the seed shown and remove the order it depends on"}
-          ),
-          step(
-            "product_repeat",
-            "the product tests this push selects give the same outcome under 3 seeds (`testing/FR-015`)",
-            run: fn _argv -> product_repeat(3) end,
-            needs: checked,
-            fix:
-              {:edit,
-               "the test above: rerun it with the seed shown and remove the order it depends on"}
-          )
-        ]
+    repeat_fix =
+      {:edit, "the test above: rerun it with the seed shown and remove the order it depends on"}
 
-    before = Enum.map(gates, & &1.name)
+    lane_fix = {:edit, "the failing test in the lane log above"}
 
-    suites =
-      for {name, args, checks} <- [
-            {"test.affected", ["--gate"],
-             "the test files with no recorded pass (`testing/FR-003`), every open change's contract graders and the due gate tiers, in one pool of lanes"},
-            {"test.quarantine", [], "the quarantined tests (report)"}
-          ] do
-        step(name, checks,
-          run: task(name, args),
-          needs: before,
-          fix: {:edit, "the failing test in the lane log above"}
+    tests =
+      for step <- [
+            step("test_system", "the gate tooling's own tests",
+              run: fn _argv -> test_system() end,
+              fix: {:edit, "the failing test above"}
+            ),
+            step(
+              "package_repeat",
+              "a changed package's suite gives the same outcome under 3 seeds (`testing/FR-009`)",
+              run: fn _argv -> package_repeat(3) end,
+              fix: repeat_fix
+            ),
+            step(
+              "product_repeat",
+              "the product tests this push selects give the same outcome under 3 seeds (`testing/FR-015`)",
+              run: fn _argv -> product_repeat(3) end,
+              fix: repeat_fix
+            ),
+            step(
+              "affected_platform",
+              "the package, sdk and machine-sharing test files with no recorded pass (`testing/FR-003`), every open change's contract graders and the due gate tiers",
+              command: "test.affected",
+              run: affected("platform"),
+              fix: lane_fix
+            ),
+            step(
+              "affected_product",
+              "the product test files with no recorded pass once `product_repeat` has recorded its own (`testing/FR-003`)",
+              command: "test.affected --part product",
+              run: affected("product"),
+              after: ["product_repeat"],
+              fix: lane_fix
+            )
+          ],
+          do: %{step | needs: checked, after: step.after || []}
+
+    static ++
+      tests ++
+      [
+        step("test.quarantine", "the quarantined tests (report)",
+          run: task("test.quarantine"),
+          needs: checked,
+          after: Enum.map(tests, & &1.name),
+          fix: lane_fix
         )
-      end
-
-    gates ++ suites
+      ]
   end
 
   def list(:openspec_check) do
@@ -424,41 +435,148 @@ defmodule Ops.Gates do
 
   defp task(name, args \\ []), do: fn argv -> Mix.Task.run(name, args ++ argv) end
 
+  defp affected(part),
+    do: fn argv -> Mix.Task.rerun("test.affected", ["--gate", "--part", part | argv]) end
+
   # -- running ---------------------------------------------------------------
 
   @doc """
-  Runs `steps` in order and returns a result per step. A step runs unless a
-  step it `needs` did not pass. `opts`: `changed:` the changed paths (a scoped
-  step whose scope they cannot affect is `:unaffected`), `:diff` to read them
-  against `HEAD` when each scoped step starts, or `nil` to run every step whole; `planner:` `(scope, paths -> :skip | {:run, argv})`;
-  `passed:` the step names reported `:earlier` without running; `on_result:` called with each result as it lands.
+  Runs `steps` and returns a result per step, in list order. A step starts
+  once every step it `needs` or starts `after` has finished, and runs unless
+  a step it `needs` did not pass; steps ready together run side by side, each
+  output line prefixed with the step's name (`testing/FR-072`). `opts`:
+  `changed:` the changed paths (a scoped step whose scope they cannot affect
+  is `:unaffected`), `:diff` to read them against `HEAD` when each scoped step
+  starts, or `nil` to run every step whole; `planner:` `(scope, paths -> :skip
+  | {:run, argv})`; `passed:` the step names reported `:earlier` without
+  running; `on_result:` called with each result as it lands.
   """
   @spec run([Step.t()], keyword()) :: [Result.t()]
   def run(steps, opts \\ []) do
-    changed = Keyword.get(opts, :changed)
-    planner = Keyword.get(opts, :planner, &diff_plan/2)
-    passed = Keyword.get(opts, :passed, [])
-    on_result = Keyword.get(opts, :on_result, fn _ -> :ok end)
+    ctx = %{
+      changed: Keyword.get(opts, :changed),
+      planner: Keyword.get(opts, :planner, &diff_plan/2),
+      passed: Keyword.get(opts, :passed, []),
+      on_result: Keyword.get(opts, :on_result, fn _ -> :ok end),
+      waits: waits(steps)
+    }
 
-    {results, _} =
-      Enum.map_reduce(steps, %{}, fn step, statuses ->
-        result =
-          if step.name in passed,
-            do: %Result{step: step, status: :earlier},
-            else: run_step(step, statuses, changed, planner)
-
-        on_result.(result)
-        {result, Map.put(statuses, step.name, result.status)}
-      end)
-
-    results
+    done = schedule(steps, %{}, %{}, ctx)
+    Enum.map(steps, &Map.fetch!(done, &1.name))
   end
 
-  defp run_step(step, statuses, changed, planner) do
-    case Enum.filter(step.needs, &(Map.get(statuses, &1) in [:failed, :blocked])) do
-      [] -> plan_step(step, changed, planner)
-      blockers -> %Result{step: step, status: :blocked, blocked_by: blockers}
+  defp waits(steps) do
+    names = MapSet.new(steps, & &1.name)
+
+    steps
+    |> Enum.map_reduce(nil, fn step, previous ->
+      waits = step.needs ++ (step.after || List.wrap(previous))
+      {{step.name, Enum.filter(waits, &MapSet.member?(names, &1))}, step.name}
+    end)
+    |> elem(0)
+    |> Map.new()
+  end
+
+  defp schedule(pending, running, done, ctx) do
+    ready =
+      Enum.filter(pending, fn step -> Enum.all?(ctx.waits[step.name], &is_map_key(done, &1)) end)
+
+    settled = for step <- ready, result = settle(step, done, ctx), do: result
+
+    cond do
+      settled != [] ->
+        done = Enum.reduce(settled, done, &finish(&1, &2, ctx))
+        schedule(pending -- Enum.map(settled, & &1.step), running, done, ctx)
+
+      match?([_], ready) and running == %{} ->
+        [step] = ready
+        done = finish(plan_step(step, ctx.changed, ctx.planner), done, ctx)
+        schedule(pending -- ready, running, done, ctx)
+
+      ready != [] ->
+        running = Map.merge(running, Map.new(ready, &{start(&1, ctx).ref, &1}))
+        schedule(pending -- ready, running, done, ctx)
+
+      running != %{} ->
+        receive do
+          {ref, %Result{} = result} when is_map_key(running, ref) ->
+            Process.demonitor(ref, [:flush])
+            schedule(pending, Map.delete(running, ref), finish(result, done, ctx), ctx)
+        end
+
+      pending == [] ->
+        done
+
+      true ->
+        raise ArgumentError,
+              "steps that wait on each other: #{Enum.map_join(pending, ", ", & &1.name)}"
     end
+  end
+
+  defp settle(step, done, ctx) do
+    blockers = Enum.filter(step.needs, &(done[&1] && done[&1].status in [:failed, :blocked]))
+
+    cond do
+      step.name in ctx.passed -> %Result{step: step, status: :earlier}
+      blockers != [] -> %Result{step: step, status: :blocked, blocked_by: blockers}
+      true -> nil
+    end
+  end
+
+  defp finish(result, done, ctx) do
+    ctx.on_result.(result)
+    Map.put(done, result.step.name, result)
+  end
+
+  defp start(step, ctx) do
+    Task.async(fn ->
+      lines = prefixed(Process.group_leader(), "[#{step.name}] ")
+      Process.group_leader(self(), lines)
+
+      try do
+        plan_step(step, ctx.changed, ctx.planner)
+      after
+        send(lines, {:flush, self()})
+
+        receive do
+          :flushed -> :ok
+        end
+      end
+    end)
+  end
+
+  defp prefixed(target, prefix), do: spawn_link(fn -> prefix_lines(target, prefix, "") end)
+
+  defp prefix_lines(target, prefix, partial) do
+    receive do
+      {:io_request, from, reply_as, {:put_chars, encoding, chars}} ->
+        send(from, {:io_reply, reply_as, :ok})
+        prefix_lines(target, prefix, put_lines(target, prefix, partial, chars, encoding))
+
+      {:io_request, from, reply_as, {:put_chars, encoding, m, f, a}} ->
+        send(from, {:io_reply, reply_as, :ok})
+        prefix_lines(target, prefix, put_lines(target, prefix, partial, apply(m, f, a), encoding))
+
+      {:io_request, _from, _reply_as, _request} = request ->
+        send(target, request)
+        prefix_lines(target, prefix, partial)
+
+      {:flush, from} ->
+        if partial != "", do: IO.write(target, [prefix, partial, "\n"])
+        send(from, :flushed)
+    end
+  end
+
+  defp put_lines(target, prefix, partial, chars, encoding) do
+    text =
+      case :unicode.characters_to_binary(chars, encoding) do
+        text when is_binary(text) -> text
+        _ -> IO.iodata_to_binary(chars)
+      end
+
+    {lines, [rest]} = (partial <> text) |> String.split("\n") |> Enum.split(-1)
+    if lines != [], do: IO.write(target, Enum.map(lines, &[prefix, &1, "\n"]))
+    rest
   end
 
   defp plan_step(%Step{scope: scope} = step, :diff, planner) when is_binary(scope),
@@ -617,6 +735,11 @@ defmodule Ops.Gates do
   @doc "Prints the summary of `results`; raises when a step failed or was skipped."
   def report(gate, results) do
     bad = Enum.filter(results, &(&1.status in [:failed, :blocked]))
+
+    for %Result{status: :failed, message: message, step: step} <- bad,
+        message,
+        do: Mix.shell().error("\n#{step.name} failed:\n#{message}")
+
     Mix.shell().info("\n#{gate}:\n" <> summary(results))
 
     if bad != [] do
@@ -1217,13 +1340,13 @@ defmodule Ops.Gates do
       steady = Path.join(Path.dirname(passes), "axonn-test-steady")
       graph = Ops.TestClosure.Affected.graph(@root, passes)
 
-      selected =
+      affected =
         for {test, _because} <- Ops.TestClosure.affected_in(graph, paths),
             Ops.TestClosure.app_dir(test) in Ops.ProductTests.apps(),
             do: test
 
-      {global, selected} =
-        Enum.split_with(selected, &Ops.TestClosure.shares_the_machine?(graph, &1))
+      selected = Ops.TestClosure.Affected.part(graph, affected, :product)
+      global = affected -- selected
 
       keys = %{
         pass: Ops.TestClosure.keys_in(graph, selected),
