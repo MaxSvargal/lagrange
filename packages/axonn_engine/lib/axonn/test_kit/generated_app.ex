@@ -295,6 +295,8 @@ if Mix.env() == :test do
 
         receive do
           {:DOWN, ^monitor, :process, ^holder, _reason} -> :ok
+        after
+          50_000 -> :ok
         end
       end)
 

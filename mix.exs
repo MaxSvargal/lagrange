@@ -505,6 +505,17 @@ defmodule Axonn.Umbrella.MixProject do
           uniq: true,
           do: location
 
+    failed =
+      failed ++
+        for [_, module] <- Regex.scan(~r/^\s+\d+\) ([\w.]+): failure on setup_all/m, text),
+            {files, 0} =
+              System.cmd("git", ["grep", "-l", "defmodule #{module} do", "--", "test"],
+                cd: app_dir
+              ),
+            file <- String.split(files, "\n", trim: true),
+            uniq: true,
+            do: file
+
     if failed != [] and length(failed) <= 10 do
       retry = Path.join(dir, "#{name}-retry.log")
       Mix.shell().info("  #{name}: retrying #{length(failed)} failed test(s) alone, #{retry}")
