@@ -949,12 +949,12 @@ for each selected file, one changed file that selected it. With
 A test file's key SHALL be a hash over the sorted paths and contents of
 its closure. When a test file passes with no failure, its key SHALL be
 recorded in a store under the repository's git common directory, shared
-by every worktree. A failure, a skip of the whole file, an interrupted run
-and any file tagged `machine_global` SHALL NOT be recorded as a pass. A
-file every test of which the run excluded or skipped SHALL be recorded as
-a skip instead. `mix test.affected` with no `--since` SHALL run every test
-file whose key has neither a recorded pass nor a recorded skip.
-`mix prepush`'s suite step SHALL run that selection.
+by every worktree. A `machine_global` file SHALL be recorded the same way.
+A failure, a skip of the whole file and an interrupted run SHALL NOT be
+recorded as a pass. A file every test of which the run excluded or skipped
+SHALL be recorded as a skip instead. `mix test.affected` with no `--since`
+SHALL run every test file whose key has neither a recorded pass nor a
+recorded skip. `mix prepush`'s suite step SHALL run that selection.
 
 #### Scenario: a recorded pass is not rerun {#testing/FR-003/S1}
 - **WHEN** a test file passed and nothing in its closure changed since
@@ -971,6 +971,10 @@ file whose key has neither a recorded pass nor a recorded skip.
 #### Scenario: another worktree's pass counts {#testing/FR-003/S4}
 - **WHEN** a test file passed in one worktree and a second worktree holds the same closure contents
 - **THEN** the second worktree does not select it
+
+#### Scenario: a machine-global pass is not rerun {#testing/FR-003/S5}
+- **WHEN** a `machine_global` test file passed and nothing in its closure changed since
+- **THEN** `mix test.affected` does not select it
 
 ### Requirement: `testing/FR-004` — a closure that missed a file is reported
 
