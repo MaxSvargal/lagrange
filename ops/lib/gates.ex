@@ -1029,7 +1029,14 @@ defmodule Ops.Gates do
       due ->
         selection = Ops.TestClosure.Affected.selection(graph, store, due)
 
-        env = [{"MIX_ENV", "test"}, {"AXONN_TEST_PASSES", selection.run}]
+        tmp = Path.join(System.tmp_dir!(), "axonn-test-system-#{System.pid()}")
+        File.mkdir_p!(tmp)
+
+        env = [
+          {"MIX_ENV", "test"},
+          {"AXONN_TEST_PASSES", selection.run},
+          {"TMPDIR", tmp <> "/"}
+        ]
 
         {out, status} =
           System.cmd("mix", ["test" | Enum.map(due, &Path.relative_to(&1, "apps/axonn"))],
@@ -1038,6 +1045,8 @@ defmodule Ops.Gates do
             into: "",
             stderr_to_stdout: true
           )
+
+        File.rm_rf(tmp)
 
         IO.write(out)
 
