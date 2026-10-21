@@ -49,7 +49,8 @@ defmodule AxonnTestKit.MixProject do
       {:postgrex, ">= 0.0.0"},
       {:phoenix, "~> 1.8"},
       {:telemetry, "~> 1.2"},
-      {:jason, "~> 1.4"}
+      {:jason, "~> 1.4"},
+      {:mox, "~> 1.2"}
     ]
   end
 end

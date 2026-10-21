@@ -1,14 +1,15 @@
 defmodule AxonnTestKit.Ports do
   @moduledoc """
-  Port fakes for one test (`testing/FR-056`), on Mox's contract: a fake is
-  checked against the port's behaviour when it is bound, and an expected
-  call count is verified when the test ends. A product names its ports'
-  behaviours with `config :axonn_test_kit, ports: [mailer: MyApp.Mailer]`
-  and reads a port through its port reader, which returns the binding the
-  calling test or a test along its callers made.
+  Port fakes for one test (`testing/FR-056`), on Mox: a fake is checked
+  against the port's behaviour when it is bound, and an expected call count
+  is verified when the test ends. A product names its ports' behaviours
+  with `config :axonn_test_kit, ports: [mailer: MyApp.Mailer]` and reads a
+  port through its port reader, which returns the binding the calling test
+  or a test along its callers made.
   """
 
-  @expectations {__MODULE__, :expectations}
+  @server {:global, Mox.Server}
+  @ports {__MODULE__, :ports}
 
   @doc """
   Binds `impl` as `port` for the calling test and the processes it starts.
@@ -32,7 +33,7 @@ defmodule AxonnTestKit.Ports do
   end
 
   @doc """
-  Binds a fake for `port` whose callback runs `fun`, and expects `count`
+  Binds a Mox mock for `port` whose callback runs `fun`, and expects `count`
   calls to it by the time the test ends. `fun` is the callback's body; pass
   `{name, fun}` when the behaviour has two callbacks of `fun`'s arity.
   """
@@ -40,20 +41,14 @@ defmodule AxonnTestKit.Ports do
   def expect_port(port, fun, count) when is_atom(port) and is_integer(count) and count >= 0 do
     behaviour = behaviour!(port)
     {name, fun} = callback!(behaviour, fun)
+    mock = mock!(port, behaviour)
+    owner = self()
 
-    expectation = %{
-      port: port,
-      behaviour: behaviour,
-      name: name,
-      arity: arity(fun),
-      fun: fun,
-      expected: count,
-      counter: :counters.new(2, [:atomics])
-    }
-
-    Process.put(@expectations, Process.get(@expectations, []) ++ [expectation])
-    Process.put({__MODULE__, port}, fake!(behaviour))
-    ExUnit.Callbacks.on_exit(fn -> check!([expectation]) end)
+    Mox.verify_on_exit!()
+    Mox.expect(mock, name, count, fun)
+    Process.put(@ports, Map.put(Process.get(@ports, %{}), mock, port))
+    Process.put({__MODULE__, port}, {mock, owner})
+    ExUnit.Callbacks.on_exit({__MODULE__, mock}, fn -> check!(owner, %{mock => port}) end)
     :ok
   end
 
@@ -61,6 +56,7 @@ defmodule AxonnTestKit.Ports do
   @spec impl(atom()) :: module() | nil
   def impl(port) do
     case AxonnTestKit.Owner.value({__MODULE__, port}) do
+      {:ok, {mock, owner}} -> allow(mock, owner)
       {:ok, impl} -> impl
       :error -> nil
     end
@@ -68,64 +64,54 @@ defmodule AxonnTestKit.Ports do
 
   @doc false
   @spec verify!(pid()) :: :ok
-  def verify!(owner) do
-    owner |> expectations() |> check!()
-  end
+  def verify!(owner), do: check!(owner, ports(owner))
 
-  @doc false
-  def dispatch(behaviour, name, args) do
-    arity = length(args)
-
-    candidates =
-      case AxonnTestKit.Owner.value(@expectations) do
-        {:ok, all} ->
-          Enum.filter(all, &(&1.behaviour == behaviour and &1.name == name and &1.arity == arity))
-
-        :error ->
-          []
-      end
-
-    case Enum.find(candidates, &(:counters.get(&1.counter, 1) < &1.expected)) ||
-           List.last(candidates) do
-      nil ->
-        raise ArgumentError, "no expectation for #{inspect(behaviour)}.#{name}/#{arity}"
-
-      expectation ->
-        :counters.add(expectation.counter, 1, 1)
-        apply(expectation.fun, args)
-    end
-  end
-
-  defp check!(expectations) do
+  defp check!(owner, ports) do
     failed =
-      expectations
-      |> Enum.filter(&(:counters.get(&1.counter, 2) == 0))
-      |> Enum.map(fn expectation ->
-        :counters.put(expectation.counter, 2, 1)
-        {expectation, :counters.get(expectation.counter, 1)}
-      end)
-      |> Enum.reject(fn {expectation, calls} -> calls == expectation.expected end)
+      for {mock, expectations} <- NimbleOwnership.get_owned(@server, owner, %{}),
+          port = ports[mock],
+          port != nil,
+          {{^mock, name, arity}, {total, [_ | _] = pending, _stub}} <- expectations,
+          do: {mock, port, name, arity, total, total - length(pending)}
+
+    for mock <- failed |> Enum.map(&elem(&1, 0)) |> Enum.uniq(), do: settle(owner, mock)
 
     if failed != [] do
       raise ExUnit.AssertionError,
         message:
-          Enum.map_join(failed, "\n", fn {e, calls} ->
-            "port #{inspect(e.port)} expected #{e.expected} call(s) to #{e.name}/#{e.arity}, got #{calls}"
+          Enum.map_join(failed, "\n", fn {_mock, port, name, arity, total, calls} ->
+            "port #{inspect(port)} expected #{total} call(s) to #{name}/#{arity}, got #{calls}"
           end)
     end
 
     :ok
   end
 
-  defp expectations(owner) when owner == self(), do: Process.get(@expectations, [])
+  defp settle(owner, mock) do
+    NimbleOwnership.get_and_update(@server, owner, mock, fn expectations ->
+      {:ok,
+       Map.new(expectations, fn {key, {total, _pending, stub}} -> {key, {total, [], stub}} end)}
+    end)
+  end
 
-  defp expectations(owner) do
+  defp ports(owner) when owner == self(), do: Process.get(@ports, %{})
+
+  defp ports(owner) do
     with {:dictionary, dictionary} <- Process.info(owner, :dictionary),
-         {_key, found} <- List.keyfind(dictionary, @expectations, 0) do
+         {_key, found} <- List.keyfind(dictionary, @ports, 0) do
       found
     else
-      _absent -> []
+      _absent -> %{}
     end
+  end
+
+  defp allow(mock, owner) when owner == self(), do: mock
+
+  defp allow(mock, owner) do
+    if Process.alive?(owner), do: Mox.allow(mock, owner, self())
+    mock
+  rescue
+    ArgumentError -> mock
   end
 
   defp behaviour!(port) do
@@ -179,26 +165,14 @@ defmodule AxonnTestKit.Ports do
 
   defp arity(fun), do: :erlang.fun_info(fun)[:arity]
 
-  defp fake!(behaviour) do
-    fake = Module.concat(__MODULE__.Fake, behaviour)
+  defp mock!(port, behaviour) do
+    {:ok, _started} = Application.ensure_all_started(:mox)
+    mock = Module.concat([__MODULE__.Mock, Macro.camelize(Atom.to_string(port)), behaviour])
 
-    :global.trans({__MODULE__, fake}, fn ->
-      if not Code.ensure_loaded?(fake) do
-        functions =
-          for {name, arity} <- behaviour.behaviour_info(:callbacks) do
-            args = Macro.generate_arguments(arity, __MODULE__)
-
-            quote do
-              def unquote(name)(unquote_splicing(args)) do
-                AxonnTestKit.Ports.dispatch(unquote(behaviour), unquote(name), unquote(args))
-              end
-            end
-          end
-
-        Module.create(fake, functions, Macro.Env.location(__ENV__))
-      end
+    :global.trans({__MODULE__, mock}, fn ->
+      if not Code.ensure_loaded?(mock), do: Mox.defmock(mock, for: behaviour)
     end)
 
-    fake
+    mock
   end
 end

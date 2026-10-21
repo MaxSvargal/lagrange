@@ -82,11 +82,10 @@ defmodule AxonnTestKit.Owner do
   end
 
   defp read(pid, key) when is_pid(pid) do
-    with {:dictionary, dictionary} <- Process.info(pid, :dictionary),
-         {^key, value} <- List.keyfind(dictionary, key, 0) do
-      {:ok, value}
-    else
-      _absent -> nil
+    case Process.info(pid, {:dictionary, key}) do
+      {{:dictionary, ^key}, :undefined} -> nil
+      {{:dictionary, ^key}, value} -> {:ok, value}
+      nil -> nil
     end
   end
 

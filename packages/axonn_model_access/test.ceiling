@@ -5,3 +5,4 @@ sync 5 # change: derive-races-and-declare-test-state
 quarantine 0 # change: quarantine-seed-flips-and-key-the-studio-world
 polls 27 # change: hold-every-test-tree-to-one-hygiene-rule-set
 hygiene_put_env 3 # change: hold-every-test-tree-to-one-hygiene-rule-set
+hygiene_tmp_dir_by_hand 16 # change: adopt-standard-test-libraries
