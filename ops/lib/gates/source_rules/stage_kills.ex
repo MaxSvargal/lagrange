@@ -1,5 +1,5 @@
 defmodule Ops.Gates.SourceRules.StageKills do
-  @moduledoc "A test kills only the stage processes it started (`testing/FR-040`)."
+  @moduledoc "A test kills only the stage processes it started (`testing/FR-040`, `testing/FR-068`)."
 
   import Ops.Gates.SourceRules
 
@@ -21,20 +21,48 @@ defmodule Ops.Gates.SourceRules.StageKills do
     ]
   end
 
-  defp wholesale_kill?({:for, _, args}),
-    do: contains?(args, &processes?/1) and contains?(args, &kill?/1)
+  defp wholesale_kill?({:for, _, args}), do: every_stage_killed?(args)
+
+  defp wholesale_kill?({{:., _, [{:__aliases__, _, [:Enum]}, fun]}, _, args})
+       when fun in [:each, :map],
+       do: every_stage_killed?(args)
 
   defp wholesale_kill?(_node), do: false
 
-  defp processes?(
+  defp every_stage_killed?(args),
+    do: contains?(args, &every_stage?/1) and contains?(args, &kill?/1)
+
+  defp every_stage?(
          {{:., _, [{:__aliases__, _, [:Axonn, :Engine, :StageRunner]}, :processes]}, _, []}
        ),
        do: true
 
-  defp processes?({{:., _, [{:__aliases__, _, [:StageRunner]}, :processes]}, _, []}), do: true
-  defp processes?(_node), do: false
+  defp every_stage?({{:., _, [{:__aliases__, _, [:StageRunner]}, :processes]}, _, []}), do: true
 
-  defp kill?({{:., _, [{:__aliases__, _, [:Process]}, :exit]}, _, [_pid, :kill]}), do: true
+  defp every_stage?(
+         {{:., _, [{:__aliases__, _, [:Task, :Supervisor]}, :children]}, _, [supervisor]}
+       ),
+       do: stage_supervisor?(supervisor)
+
+  defp every_stage?(_node), do: false
+
+  defp stage_supervisor?({:__aliases__, _, parts}),
+    do: Enum.any?(parts, &(&1 == :StageSupervisor))
+
+  defp stage_supervisor?(other), do: contains?(other, &stage_supervisor_name?/1)
+
+  defp stage_supervisor_name?({:__aliases__, _, parts}), do: :StageSupervisor in parts
+  defp stage_supervisor_name?({{:., _, [_, :supervisor]}, _, _args}), do: true
+  defp stage_supervisor_name?(_node), do: false
+
+  defp kill?({{:., _, [{:__aliases__, _, [:Process]}, :exit]}, _, [_pid, _reason]}), do: true
+
+  defp kill?({{:., _, [{:__aliases__, _, [:Task, :Supervisor]}, :terminate_child]}, _, _args}),
+    do: true
+
+  defp kill?({:&, _, [{:/, _, [{{:., _, [{:__aliases__, _, [:Process]}, :exit]}, _, _}, 2]}]}),
+    do: true
+
   defp kill?(_node), do: false
 
   defp contains?(ast, pred) do

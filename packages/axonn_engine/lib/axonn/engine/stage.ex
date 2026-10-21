@@ -307,7 +307,7 @@ defmodule Axonn.Engine.Stage do
       end
 
       filter(expr(run_id == ^arg(:run_id)))
-      prepare(build(sort: [inserted_at: :asc]))
+      prepare(build(sort: [inserted_at: :asc, id: :asc]))
     end
 
     read :lacking_invocations do
