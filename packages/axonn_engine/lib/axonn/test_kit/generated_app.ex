@@ -349,7 +349,8 @@ if Mix.env() == :test do
     end
 
     defp in_workspace(files, pin?, extra, fun) do
-      root = glue().workspace("generated-app-#{System.unique_integer([:positive])}")
+      root =
+        glue().workspace("generated-app-#{System.pid()}-#{System.unique_integer([:positive])}")
 
       with_store(
         fn store_env ->
@@ -494,7 +495,11 @@ if Mix.env() == :test do
 
     @doc false
     def tmp(prefix),
-      do: Path.join(System.tmp_dir!(), "#{prefix}-#{System.unique_integer([:positive])}")
+      do:
+        Path.join(
+          System.tmp_dir!(),
+          "#{prefix}-#{System.pid()}-#{System.unique_integer([:positive])}"
+        )
 
     @doc false
     def shell(dir, env, command) do
