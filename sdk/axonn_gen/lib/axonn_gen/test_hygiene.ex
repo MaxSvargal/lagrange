@@ -109,7 +109,7 @@ defmodule AxonnGen.TestHygiene do
       name: :stages_drain,
       match: {:call, [{Oban, :drain_queue}], with_arg: {:queue, :stages}},
       trees: :tests,
-      instead: "Axonn.Engine.Test.settle/2",
+      instead: "the engine kit's settle/2",
       hint: "on the run, which waits for its stages and leaves other tests' alone",
       anchor: "drain-once",
       since: "let-the-kit-drive-stages"

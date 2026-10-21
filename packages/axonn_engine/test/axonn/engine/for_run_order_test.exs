@@ -39,7 +39,7 @@ defmodule Axonn.Engine.ForRunOrderTest do
   defp copy(table, row) do
     id = Ash.UUIDv7.generate()
 
-    Axonn.Repo.query!(
+    Axonn.Platform.TestRepo.query!(
       "INSERT INTO #{table} SELECT (jsonb_populate_record(NULL::#{table}, to_jsonb(t) || jsonb_build_object('id', $2::uuid))).* FROM #{table} t WHERE id = $1",
       [Ecto.UUID.dump!(row.id), Ecto.UUID.dump!(id)]
     )
@@ -47,6 +47,7 @@ defmodule Axonn.Engine.ForRunOrderTest do
     id
   end
 
+  @tag subject: "Axonn.Engine.Stage/for-run-reads-id-order-ties"
   test "two stages and two gates inserted at one instant read in id order, 20 times", ctx do
     for {table, [first | _] = rows} <- [engine_stages: ctx.stages, engine_gates: ctx.gates] do
       tie(to_string(table), rows)
@@ -60,14 +61,14 @@ defmodule Axonn.Engine.ForRunOrderTest do
   end
 
   defp tie(table, rows) do
-    Axonn.Repo.query!(
+    Axonn.Platform.TestRepo.query!(
       "UPDATE #{table} SET inserted_at = '2026-01-01 00:00:00' WHERE id = ANY($1)",
       [Enum.map(rows, &Ecto.UUID.dump!(&1.id))]
     )
   end
 
   defp touch(table, row) do
-    Axonn.Repo.query!("UPDATE #{table} SET inserted_at = inserted_at WHERE id = $1", [
+    Axonn.Platform.TestRepo.query!("UPDATE #{table} SET inserted_at = inserted_at WHERE id = $1", [
       Ecto.UUID.dump!(row.id)
     ])
   end
