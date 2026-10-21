@@ -3,7 +3,8 @@ defmodule AxonnTestKit.Shares do
   The resources async test modules share, each held to its capacity
   (`testing/FR-027`). A claim names resources as `:name` (one unit),
   `name: n` or `name: :exclusive` (the whole capacity); it is granted whole,
-  in arrival order, and held until its holder exits.
+  and held until its holder exits. The first waiting claim that fits is
+  granted, except on a resource an earlier waiting claim takes whole.
 
   A resource declared `{:machine, n}` holds `n` units across every run on the
   machine (`testing/FR-066`): unit `i` is the directory `<root>/<name>/<i>`
@@ -167,23 +168,42 @@ defmodule AxonnTestKit.Shares do
   end
 
   defp grant(state) do
-    with {{:value, {pid, from, units}}, rest} <- :queue.out(state.queue),
+    {waiting, state, _reserved} =
+      state.queue
+      |> :queue.to_list()
+      |> Enum.reduce({[], state, MapSet.new()}, fn {_pid, _from, units} = claim,
+                                                   {waiting, state, reserved} ->
+        case try_grant(claim, state, reserved) do
+          {:ok, state} -> {waiting, state, reserved}
+          {:wait, state} -> {[claim | waiting], state, reserve(reserved, units, state)}
+        end
+      end)
+
+    %{state | queue: :queue.from_list(Enum.reverse(waiting))}
+  end
+
+  defp try_grant({pid, from, units}, state, reserved) do
+    with false <- Enum.any?(units, fn {name, _n} -> MapSet.member?(reserved, name) end),
          true <- Enum.all?(units, fn {name, n} -> state.free[name] >= n end),
          {:ok, dirs} <- take_machine(units, state) do
       unless Map.has_key?(state.holders, pid), do: Process.monitor(pid)
       GenServer.reply(from, :ok)
 
-      grant(%{
-        state
-        | queue: rest,
-          free: add(state.free, Map.new(units, fn {name, n} -> {name, -n} end)),
-          holders: Map.update(state.holders, pid, [units], &[units | &1]),
-          units: Map.update(state.units, pid, dirs, &(dirs ++ &1))
-      })
+      {:ok,
+       %{
+         state
+         | free: add(state.free, Map.new(units, fn {name, n} -> {name, -n} end)),
+           holders: Map.update(state.holders, pid, [units], &[units | &1]),
+           units: Map.update(state.units, pid, dirs, &(dirs ++ &1))
+       }}
     else
-      :taken -> schedule_retry(state)
-      _ -> state
+      :taken -> {:wait, schedule_retry(state)}
+      _ -> {:wait, state}
     end
+  end
+
+  defp reserve(reserved, units, state) do
+    for {name, n} <- units, n == state.capacity[name], into: reserved, do: name
   end
 
   defp schedule_retry(%{retry: true} = state), do: state
