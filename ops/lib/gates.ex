@@ -125,14 +125,14 @@ defmodule Ops.Gates do
             ),
             step(
               "affected_platform",
-              "the package, sdk and machine-sharing test files with no recorded pass (`testing/FR-003`), every open change's contract graders and the due gate tiers",
+              "other unpassed tests, graders and due tiers (`testing/FR-003`)",
               command: "test.affected",
               run: affected("platform"),
               fix: lane_fix
             ),
             step(
               "affected_product",
-              "the product test files with no recorded pass once `product_repeat` has recorded its own (`testing/FR-003`)",
+              "unpassed product tests (`testing/FR-003`)",
               command: "test.affected --part product",
               run: affected("product"),
               after: ["product_repeat"],

@@ -106,8 +106,8 @@ declares no fix, and `mix gates.check --write` regenerates it.
 | `test_system` | the gate tooling's own tests | whole | all above | edit the failing test above |
 | `package_repeat` | a changed package's suite gives the same outcome under 3 seeds (`testing/FR-009`) | whole | all above | edit the test above: rerun it with the seed shown and remove the order it depends on |
 | `product_repeat` | the product tests this push selects give the same outcome under 3 seeds (`testing/FR-015`) | whole | all above | edit the test above: rerun it with the seed shown and remove the order it depends on |
-| `affected_platform` | the package, sdk and machine-sharing test files with no recorded pass (`testing/FR-003`), every open change's contract graders and the due gate tiers | whole | all above | edit the failing test in the lane log above |
-| `affected_product` | the product test files with no recorded pass once `product_repeat` has recorded its own (`testing/FR-003`) | whole | all above | edit the failing test in the lane log above |
+| `affected_platform` | other unpassed tests, graders and due tiers (`testing/FR-003`) | whole | all above | edit the failing test in the lane log above |
+| `affected_product` | unpassed product tests (`testing/FR-003`) | whole | all above | edit the failing test in the lane log above |
 | `test.quarantine` | the quarantined tests (report) | whole | all above | edit the failing test in the lane log above |
 
 `mix openspec.check`:
@@ -185,21 +185,12 @@ declares no fix, and `mix gates.check --write` regenerates it.
   reviewed false positive is a row in `apps/axonn/SOBELOW-SKIPS.md` and
   `.sobelow-skips`.
 - **`prepush` runs affected tests** (`testing/FR-003`): `mix
-  test.affected` runs the test files whose closure key has no recorded pass. `mix test.lanes --full` is the whole tree (`testing/FR-004`),
+  test.affected` runs the test files whose closure key has no recorded pass,
+  beside other steps (`testing/FR-072`) on one key snapshot
+  (`testing/FR-073`). `mix test.lanes --full` is the whole tree (`testing/FR-004`),
   the run after a change to `ops/ports.exs` or `Ops.TestClosure`.
-- **`prepush` runs its test steps side by side** (`testing/FR-072`): once
-  the checks pass, `test_system`, `package_repeat`, `product_repeat` and
-  `affected_platform` start together, `affected_product` after
-  `product_repeat`, and `test.quarantine` last. Each output line carries its
-  step's name, the failed steps' messages are repeated before the table, and
-  every step keys on the closure snapshot taken at the start
-  (`testing/FR-073`); a file edited during the run is named under "changed
-  during prepush" and its pass is not kept. `product_repeat` runs two
-  batches at once, on partitions 1 to 3 and 4 to 6 at half the
-  `--max-cases`; `AXONN_REPEAT_BATCH` sets the batch size (100).
 - **`prepush` runs every open change's contract graders and the CI-only
-  tiers in the same pool** (`mix test.affected --gate`; `--part product`
-  leaves them out). `mix
+  tiers in the same pool** (`mix test.affected --gate`). `mix
   test.contracts [<change>]` gives a lane per app its `contract.yaml` names;
   `mix test.tiers` gives
   `:integration_reference` and `:stripe_live` a lane each, runs
