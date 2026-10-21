@@ -329,7 +329,7 @@ defmodule AxonnBrowser.BrowserSandbox do
                stderr_to_stdout: true
              ) do
           {_, 0} ->
-            :ok
+            AxonnBrowser.ImagePrune.superseded(image(), run)
 
           {output, status} ->
             {:error, {:recorder_image_build_failed, status, String.slice(output, -2000, 2000)}}

@@ -36,6 +36,11 @@ defmodule AxonnBrowser.EgressProxy do
   * `:resolver`: passed to `AxonnSite.Address.resolve/2`.
   * `:connect`: `(address, port) -> {:ok, :gen_tcp.socket()} | {:error, term}`,
     default `:gen_tcp.connect/4` with an active binary socket.
+  * `:pin`: `{{name, port}, {address, upstream_port}}`. The proxy answers only
+    `name:port`, for `CONNECT` and absolute-form requests alike, and dials
+    `address:upstream_port` with `:connect`, without `AxonnSite.Address`.
+    Every other destination is refused before anything is dialled
+    (`agents/FR-232`).
   * `:tools`: `(method, token, body) -> {status, answer | nil}`. Given, a
     request for `/mcp/<token>` on the proxy's own port is answered by it
     before the address check, which would refuse it as loopback.
@@ -69,7 +74,7 @@ defmodule AxonnBrowser.EgressProxy do
                port: 0,
                handler_module: __MODULE__.Handler,
                handler_options:
-                 Keyword.take(opts, [:label, :destination, :resolver, :connect, :tools]),
+                 Keyword.take(opts, [:label, :destination, :resolver, :connect, :tools, :pin]),
                transport_options: transport(path),
                read_timeout: :infinity
              ] ++ supervisor
@@ -260,8 +265,7 @@ defmodule AxonnBrowser.EgressProxy.Handler do
     label = Keyword.get(opts, :label, "egress")
 
     with {:ok, method, url} <- target(request),
-         {:ok, destination} <-
-           Address.resolve(url, Keyword.take(opts, [:resolver, :destination])),
+         {:ok, destination} <- destination(url, opts),
          {:ok, upstream} <- dial(destination, opts) do
       {:ok, method, upstream}
     else
@@ -281,6 +285,27 @@ defmodule AxonnBrowser.EgressProxy.Handler do
 
       {:error, {:dial, reason}} ->
         {:refused, 502, reason}
+
+      {:error, :not_the_application} ->
+        {:refused, 403, :not_the_application}
+    end
+  end
+
+  defp destination(url, opts) do
+    case Keyword.fetch(opts, :pin) do
+      {:ok, {{name, port}, {address, upstream_port}}} ->
+        case URI.parse(url) do
+          %URI{host: host, port: ^port} when is_binary(host) ->
+            if String.downcase(host) == String.downcase(name),
+              do: {:ok, %{address: address, port: upstream_port}},
+              else: {:error, :not_the_application}
+
+          _other ->
+            {:error, :not_the_application}
+        end
+
+      :error ->
+        Address.resolve(url, Keyword.take(opts, [:resolver, :destination]))
     end
   end
 

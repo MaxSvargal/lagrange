@@ -20,6 +20,9 @@
 // `w<width>-s<percent>.png`, and writes no `pages`. With `{survey: [widths]}`
 // it slices at those widths.
 //
+// With `{app: {port, shots}}` and `--egress <spec>` it loads a run's own
+// application instead (`application.mjs`).
+//
 // ⚠️ The sandbox has no network. Every request is answered from the
 // prefetched map or aborted at once; nothing waits on a timeout. The document
 // is served at DOC_URL rather than set with `setContent`, so it has a real
@@ -30,14 +33,23 @@ import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { HEIGHT } from "./shoot.mjs";
 import { MAX_ELEMENTS, collectFacts } from "./structure.mjs";
+import { renderApplication } from "./application.mjs";
+import { proxyServer } from "./relay.mjs";
 
-const workspace = process.argv[2] ?? "/workspace";
+const workspace = process.argv[2] && !process.argv[2].startsWith("--") ? process.argv[2] : "/workspace";
+const egressAt = process.argv.indexOf("--egress");
+const egress = egressAt > 0 ? process.argv[egressAt + 1] : null;
 const DOC_URL = "https://document.axonn.invalid/";
 
 // Options the platform validated (`Axonn.Design.Port.Tools.RenderPage`);
 // checked again here only so a malformed file cannot name a strange shot.
 const options = JSON.parse(await readFile(join(workspace, "options.json"), "utf8").catch(() => "null"));
 const WIDTHS = [320, 360, 390, 768, 1024, 1280, 1440, 1920, 3840];
+
+if (options?.app) {
+  await renderApplication(workspace, options.app, egress ? await proxyServer(egress) : null, chromium);
+  process.exit(0);
+}
 
 // The survey slices the page top to bottom at one desktop and one phone
 // width: `options.survey` names them, else 1440 and 390.

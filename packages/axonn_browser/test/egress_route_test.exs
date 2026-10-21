@@ -183,6 +183,34 @@ defmodule AxonnBrowser.EgressRouteTest do
     refute Process.alive?(session.egress.proxy)
   end
 
+  @tag subject: "AxonnBrowser.EgressProxy/pinned-egress-reaches-one-application"
+  test "a session opened with a pinned egress reaches its one application and nothing else" do
+    dir = "/tmp/axonn-bs-#{System.unique_integer([:positive])}"
+    File.mkdir_p!(dir)
+
+    {:ok, session} =
+      BrowserSandbox.open(dir,
+        mechanism: Mechanism,
+        owner_ref: "test",
+        run: fn _cmd, _args, _opts -> {"", 0} end,
+        egress: [pin: {{"localhost", 4000}, {{127, 0, 0, 1}, fixture()}}]
+      )
+
+    assert BrowserSandbox.egress(session) == "unix:/workspace/.egress.sock"
+    socket = Path.join(dir, ".egress.sock")
+
+    ask_socket = fn request ->
+      {:ok, conn} = :gen_tcp.connect({:local, socket}, 0, [:binary, active: false], 2_000)
+      :ok = :gen_tcp.send(conn, request)
+      recv_all(conn, "")
+    end
+
+    assert ask_socket.("GET http://localhost:4000/ HTTP/1.1\r\n\r\n") =~ "<h1>fixture</h1>"
+    assert ask_socket.("GET http://site.example/ HTTP/1.1\r\n\r\n") =~ "HTTP/1.1 403"
+
+    BrowserSandbox.close(session, "test")
+  end
+
   @tag subject: "AxonnBrowser.BrowserSandbox.workspace/1/session-opened-without-egress-names"
   test "a session opened without :egress names none" do
     dir = BrowserSandbox.workspace("route-test")
