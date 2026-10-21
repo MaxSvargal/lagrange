@@ -102,13 +102,6 @@ defmodule AxonnTestKit do
       example: "test/examples/quarantine_test.exs"
     },
     %{
-      entry: {Axonn.Engine.Test, :settle, 2},
-      kit: "packages/axonn_engine",
-      practice: "drain-once",
-      replaces: [:stages_drain],
-      example: "test/axonn/engine/settle_test.exs"
-    },
-    %{
       entry: {AxonnTestKit, :start, 1},
       practice: "declared-tiers",
       replaces: [:ad_hoc_excludes],
@@ -120,8 +113,7 @@ defmodule AxonnTestKit do
   The kit's public surface (`testing/FR-055`): one row per entry, naming the
   entry (`{module, function, arity}`, `{:use, module}` or `{:tag, tag}`), the
   practice it serves (an anchor in the framework's testing practices), the
-  hygiene rules it replaces and its example test. A row with `kit:` names
-  the package, from the root, that holds the entry and its example.
+  hygiene rules it replaces and its example test.
   """
   @spec surface() :: [map()]
   def surface, do: @surface

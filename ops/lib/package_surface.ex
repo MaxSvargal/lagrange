@@ -650,6 +650,8 @@ defmodule Ops.PackageSurface do
         []
 
       rows ->
+        rows = rows ++ package_kit_rows(root)
+
         definitions = kit_definitions(kit)
         file = relative(source, root)
 
@@ -692,12 +694,19 @@ defmodule Ops.PackageSurface do
   def write_kit_readme(root \\ @root) do
     kit = Path.join(root, @kit_dir)
     readme = Path.join(kit, "README.md")
-    rows = surface_rows(Path.join(kit, "lib/axonn_test_kit.ex"))
+    rows = surface_rows(Path.join(kit, "lib/axonn_test_kit.ex")) ++ package_kit_rows(root)
     File.write!(readme, with_table(File.read!(readme), kit_table(rows)))
   end
 
   defp location(%{file: file, line: nil}), do: file
   defp location(%{file: file, line: line}), do: "#{file}:#{line}"
+
+  defp package_kit_rows(root) do
+    for source <- Path.wildcard(Path.join(root, "packages/*/lib/axonn/test_kit/test.ex")),
+        kit = source |> Path.relative_to(root) |> Path.split() |> Enum.take(2) |> Path.join(),
+        row <- surface_rows(source) || [],
+        do: Map.put(row, :kit, kit)
+  end
 
   defp surface_rows(source) do
     with true <- File.regular?(source),

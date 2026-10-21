@@ -314,6 +314,19 @@ if Mix.env() == :test do
           do: action.name
     end
 
+    @surface [
+      %{
+        entry: {Axonn.Engine.Test, :settle, 2},
+        practice: "drain-once",
+        replaces: [:stages_drain],
+        example: "test/axonn/engine/settle_test.exs"
+      }
+    ]
+
+    @doc "This kit's rows of the test kit's surface (`testing/FR-055`)."
+    @spec surface() :: [map()]
+    def surface, do: @surface
+
     @doc """
     Drives the report's run on after the test acted on it through the product
     (a gate decided or expired by its own module) and reads it again.
