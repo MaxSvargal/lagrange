@@ -1070,8 +1070,8 @@ defmodule Ops.Gates do
             )
 
           List.duplicate("  #{dir}: a seed ran no tests", runs - length(results)) ++
-            for %{test: test, seed: seed} <- Ops.PackageTests.differing(results),
-                do: "  #{dir}: #{test} fails with --seed #{seed}"
+            for %{test: test, seed: seed} = report <- Ops.PackageTests.differing(results),
+                do: "  #{dir}: #{test} fails with --seed #{seed}\n#{report.detail}"
         end,
         timeout: :infinity,
         max_concurrency: max(length(changed), 1)

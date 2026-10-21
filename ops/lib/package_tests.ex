@@ -72,6 +72,7 @@ defmodule Ops.PackageTests do
   def findings(dir, check, opts \\ [])
 
   def findings(dir, :app_refs, _opts), do: line_scan(dir, sources(dir), &app_ref/1)
+
   def findings(dir, :sleep, _opts) do
     for file <- sources(dir),
         hit <- AxonnGen.TestHygiene.findings(File.read!(Path.join(dir, file)), [:sleep]),
@@ -245,7 +246,8 @@ defmodule Ops.PackageTests do
   `:files` limits the runs to those files. `:side_by_side` compiles once and
   starts every seed at once, each its own partition, so its own database, and
   its own `TMPDIR` and free endpoint ports, with an even share of the
-  schedulers as `--max-cases`. `:env` is added to each run's environment, and
+  schedulers as `--max-cases`. It leaves out `:tmp_dir` tests: ExUnit puts
+  their folder at one path under `dir`, which runs side by side would share. `:env` is added to each run's environment, and
   `:progress` receives a line as each seed finishes.
   """
   @spec repeat(Path.t(), pos_integer(), keyword()) :: [%{test: String.t(), seed: integer()}]
@@ -276,7 +278,7 @@ defmodule Ops.PackageTests do
       |> Enum.with_index(1)
       |> Task.async_stream(
         fn {seed, index} ->
-          args = ["--no-compile", "--max-cases", cases | files]
+          args = ["--no-compile", "--max-cases", cases, "--exclude", "tmp_dir" | files]
           tmp = Path.join(System.tmp_dir!(), "axonn-seed-#{System.pid()}-#{seed}")
           File.mkdir_p!(tmp)
 
@@ -349,11 +351,11 @@ defmodule Ops.PackageTests do
           for(
             {seed, failed} <- results,
             %{} = failure <- [Enum.find(failed, &(&1.test == test))],
-            do: {seed, failure[:pool]}
+            do: {seed, failure[:pool], failure[:detail]}
           ),
         length(failing) < length(results),
-        {seed, pool} = hd(failing),
-        do: %{test: test, seed: seed, pool: pool}
+        {seed, pool, detail} = hd(failing),
+        do: %{test: test, seed: seed, pool: pool, detail: detail}
   end
 
   @doc "The `pool <repo>: ...` line a starved run prints (`testing/FR-062`), or nil."
