@@ -12,7 +12,7 @@ defmodule AxonnTestKit.Events do
       assert_event([:my_app, :job, :done], %{id: ^id})
   """
 
-  @default_timeout 100
+  @default_timeout quote(do: ExUnit.configuration()[:assert_receive_timeout])
 
   @doc """
   Attaches a handler for `event` to the calling test, once per event, and
@@ -45,9 +45,10 @@ defmodule AxonnTestKit.Events do
     do: Process.get(:"$callers", []) == [] and is_nil(AxonnTestKit.Owner.lookup())
 
   @doc """
-  Asserts `event` arrives within `timeout` ms with metadata matching
-  `pattern`, and returns `{measurements, metadata}`. Attaches first when
-  `listen/1` was not called, so only events after this call are seen.
+  Asserts `event` arrives within `timeout` ms (ExUnit's
+  `assert_receive_timeout` by default) with metadata matching `pattern`,
+  and returns `{measurements, metadata}`. Attaches first when `listen/1`
+  was not called, so only events after this call are seen.
   """
   defmacro assert_event(event, pattern \\ quote(do: _), timeout \\ @default_timeout) do
     quote do
