@@ -20,19 +20,18 @@ defmodule Axonn.ModelAccess.UnauthenticatedAvailabilityTest do
   use ExUnit.Case, async: false
   import Axonn.ModelAccess.TestSupport.Config, only: [put_config: 2]
 
-  @moduletag :tmp_dir
-
   alias Axonn.ModelAccess.Cli
   alias Axonn.ModelAccess.Backend
   alias Axonn.ModelAccess.Backend.Availability
   alias Axonn.ModelAccess.Backend.DelegatedCli
   alias Axonn.Storage.Filesystem
 
-  setup %{tmp_dir: tmp_dir} do
+  setup do
     n = System.unique_integer([:positive])
 
-    root = Path.join(tmp_dir, "unauth-availability-#{n}")
+    root = Path.join(System.tmp_dir!(), "unauth-availability-#{n}")
     File.mkdir_p!(root)
+    on_exit(fn -> File.rm_rf(root) end)
     put_config(Filesystem, root: root)
 
     {:ok,

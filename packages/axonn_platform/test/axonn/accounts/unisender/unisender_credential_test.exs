@@ -65,7 +65,7 @@ defmodule Axonn.Accounts.Unisender.UnisenderCredentialTest do
     test "occurs in exactly one module under apps/" do
       readers =
         [
-          Path.join(apps_root(), "apps/**/*.ex"),
+          Path.join(apps_root(), "apps/*/lib/**/*.ex"),
           Path.join(apps_root(), "packages/axonn_platform/lib/**/*.ex")
         ]
         |> Enum.flat_map(&Path.wildcard/1)
