@@ -319,7 +319,18 @@ if Mix.env() == :test do
     (a gate decided or expired by its own module) and reads it again.
     """
     @spec resume(Report.t()) :: Report.t()
-    def resume(%Report{run: run, scope: scope}), do: drive(run, scope)
+    def resume(%Report{run: run, scope: scope}), do: settle(run, scope)
+
+    @doc """
+    Runs the stage work of `run` (a run or its id) until its own stages and
+    jobs are done, and reads it back (`testing/FR-067`). A stage snoozed at a
+    full stage cap runs once a slot frees, within the test's deadline; other
+    tests' stages are not waited on. Past the deadline it raises naming the
+    run, its state and the jobs left.
+    """
+    @spec settle(Run.t() | Ecto.UUID.t(), term()) :: Report.t()
+    def settle(%Run{} = run, scope), do: drive(run, scope)
+    def settle(run_id, scope) when is_binary(run_id), do: settle(fetch_run(run_id), scope)
 
     defp home(pipeline, scope, opts) do
       if Info.conversation?(pipeline) do

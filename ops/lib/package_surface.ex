@@ -653,7 +653,7 @@ defmodule Ops.PackageSurface do
         definitions = kit_definitions(kit)
         file = relative(source, root)
 
-        entry_findings(rows, definitions, kit, practices, file) ++
+        entry_findings(rows, {definitions, kit, root}, practices, file) ++
           hygiene_findings(hygiene, rows, root) ++
           added_findings(added, rows) ++
           readme_findings(kit, rows, root)
@@ -767,16 +767,23 @@ defmodule Ops.PackageSurface do
   defp kit_modules(list, prefix) when is_list(list),
     do: Enum.flat_map(list, &kit_modules(&1, prefix))
 
+  defp kit_modules({_key, value}, prefix), do: kit_modules(value, prefix)
+
   defp kit_modules(_leaf, _prefix), do: []
 
   defp block({:__block__, _, statements}), do: statements
   defp block(statement), do: [statement]
 
-  defp entry_findings(rows, definitions, kit, practices, file) do
+  defp entry_findings(rows, {definitions, kit, root}, practices, file) do
     anchors = if practices && File.regular?(practices), do: File.read!(practices)
 
     Enum.flat_map(rows, fn row ->
       name = entry_name(row.entry)
+
+      {definitions, kit} =
+        if row[:kit],
+          do: {kit_definitions(Path.join(root, row.kit)), Path.join(root, row.kit)},
+          else: {definitions, kit}
 
       doc =
         if documented?(row, definitions), do: [], else: ["#{name} has no doc"]
