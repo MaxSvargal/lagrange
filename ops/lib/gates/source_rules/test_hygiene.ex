@@ -24,6 +24,22 @@ defmodule Ops.Gates.SourceRules.TestHygiene do
   @practices "docs/agents/testing-practices.md"
   @since "hold-every-test-tree-to-one-hygiene-rule-set"
   @permitted %{
+    internet_host: %{
+      "apps/axonn/test/promoted/hold_every_test_tree_to_one_hygiene_rule_set/test_hygiene_test.exs" =>
+        "the hygiene graders write each row's hit into the trees they check"
+    },
+    sleep: %{
+      "apps/axonn/test/promoted/hold_every_test_tree_to_one_hygiene_rule_set/generated_app_advice_test.exs" =>
+        "the hygiene graders write each row's hit into the trees they check",
+      "apps/axonn/test/promoted/hold_every_test_tree_to_one_hygiene_rule_set/test_hygiene_test.exs" =>
+        "the hygiene graders write each row's hit into the trees they check"
+    },
+    support_require: %{
+      "apps/axonn/test/promoted/hold_every_test_tree_to_one_hygiene_rule_set/generated_app_advice_test.exs" =>
+        "the hygiene graders load the gate they grade",
+      "apps/axonn/test/promoted/hold_every_test_tree_to_one_hygiene_rule_set/test_hygiene_test.exs" =>
+        "the hygiene graders load the gate they grade"
+    },
     process_internals: %{
       "apps/axonn_web/test/support/browser_merge.ex" =>
         "the browser client's proxy merges the view's own state"

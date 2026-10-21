@@ -644,8 +644,9 @@ A framework package (the engine, the platform, model access and the resource
 kernel) SHALL carry its own test helper, test repo and fakes. Its tests SHALL
 name no module of an umbrella app or of the app's test support. They SHALL
 need no `.env` file, no app configuration, no network and no service except
-one Postgres named by `DATABASE_URL`. Running `mix test` in the package
-directory on a clean checkout SHALL pass.
+one Postgres, which the test kit starts when none is named
+(`testing/FR-063`). Running `mix test` in the package directory on a clean
+checkout SHALL pass.
 
 #### Scenario: a package test names no app {#testing/FR-006/S1}
 - **WHEN** a framework package's test tree is read
@@ -653,7 +654,7 @@ directory on a clean checkout SHALL pass.
 - **AND** the package's `mix.exs` depends on no umbrella app
 
 #### Scenario: a package suite passes on its own {#testing/FR-006/S2}
-- **WHEN** `mix test` runs in the resource kernel's directory with only `DATABASE_URL` set
+- **WHEN** `mix test` runs in the resource kernel's directory with no database variable set
 - **THEN** it exits 0
 
 ### Requirement: `testing/FR-007` — package tests name no product
@@ -1147,10 +1148,10 @@ that two async tests using it observe only their own state.
 
 ### Requirement: `testing/FR-019` — the test server is tuned for tests and kept in memory
 
-A test run that starts its own server SHALL get a Postgres with `fsync`,
-`synchronous_commit` and `full_page_writes` off and its data directory on a
-tmpfs. A run against a hand-set `AXONN_DB_HOST` SHALL use that server
-unchanged.
+A suite whose database the test kit starts SHALL get a Postgres with
+`fsync`, `synchronous_commit` and `full_page_writes` off and its data
+directory on a tmpfs. A run against a hand-set `AXONN_DB_HOST` or
+`DATABASE_URL` SHALL use that server unchanged.
 
 #### Scenario: a test sees the tuned settings {#testing/FR-019/S1}
 - **WHEN** a database test runs under `mix test` with no `AXONN_DB_HOST` set
@@ -1344,3 +1345,249 @@ remain.
 #### Scenario: the builder's callers moved with no copy left {#testing/FR-056/S5}
 - **WHEN** the builder's and the packages' test support are searched for a module the kit defines
 - **THEN** none is defined there, and every `use Axonn.DataCase` and `with_config/2` caller compiles against the kit
+
+### Requirement: `testing/FR-063` — the test kit starts a suite's database
+
+`AxonnTestKit.start/1` SHALL take the suite's repos and its migration paths
+and, when no `DATABASE_URL` or `AXONN_DB_HOST` names a server, SHALL start or
+reuse the shared test server, give the run its own database and point each
+repo at it before the first test. A framework package, an umbrella app and a
+generated app SHALL each start their database this way, from their own test
+helper. No package's `mix.exs` SHALL reach into an umbrella app to get a
+database. With no server named and no Docker on the machine, the run SHALL
+stop before any test with one line naming what to install or set.
+
+#### Scenario: a package suite gets its database from the kit {#testing/FR-063/S1}
+- **WHEN** a framework package's test helper is read
+- **THEN** it starts through `AxonnTestKit.start/1` with its repos and migration paths
+- **AND** its `mix.exs` names no path under `apps/`
+
+#### Scenario: a suite runs with the developer server stopped {#testing/FR-063/S2}
+- **WHEN** a framework package's suite starts with no `DATABASE_URL` or `AXONN_DB_HOST` set and nothing listening on the developer port
+- **THEN** its repos point at a database on the shared test server, named for this run
+
+#### Scenario: a named server is used as it is {#testing/FR-063/S3}
+- **WHEN** a suite starts with `DATABASE_URL` set
+- **THEN** the kit starts no container, and the repos point at that URL
+
+#### Scenario: no Docker and no server stops the run in one line {#testing/FR-063/S4}
+- **WHEN** the kit provisions with no server named and no `docker` on `PATH`
+- **THEN** the run stops before any test, and the message names Docker and `DATABASE_URL`
+
+### Requirement: `testing/FR-053` — every test tree is held to one hygiene rule set whose existing hits only fall
+
+The patterns a test uses in place of a kit helper SHALL be declared in one
+rule set. Each rule SHALL name:
+- its matcher;
+- the trees it reads;
+- the helper that replaces it;
+- its anchor in the testing-practices doc;
+- the change that introduced it.
+
+The rule set SHALL read every app, package and SDK test tree and the app
+kits' trees. Its rule for direct wall-clock reads SHALL read only the `lib`
+trees declared as having a clock port.
+
+The `source_rules` step SHALL fail on a hit on a line the diff adds. The
+failure SHALL name the file, the line, the rule, the replacing helper and
+the practices-doc anchor.
+
+A hit already in a tree SHALL count against that tree's ceiling row for
+the rule. The step SHALL fail when a count exceeds its row. A row SHALL
+only fall unless the commit raising it carries a `Ratchet-Raise:` trailer.
+
+A site whose subject is the pattern itself SHALL be a permitted entry with
+a reason. A permitted entry that no longer matches SHALL be reported.
+
+A rule another requirement already refuses SHALL be declared once, in this
+set, and SHALL keep that requirement's refusal.
+
+#### Scenario: one table names every rule and its replacement {#testing/FR-053/S1}
+- **WHEN** the rule set is listed
+- **THEN** it holds `sleep`, `polls`, `put_env`, `os_env`, `process_internals`, `wall_clock`, `internet_host` and `support_require`, each with its trees, replacing helper, practices anchor and introducing change, and no other gate step defines any of them
+
+#### Scenario: a new hit in a package test is refused with its replacement {#testing/FR-053/S2}
+- **GIVEN** a diff that adds `:sys.get_state(pid)` to a test file under `packages/axonn_engine/test`
+- **WHEN** the `source_rules` step runs
+- **THEN** it fails naming the file and line, `process_internals`, the public message or event to assert instead, and the practices-doc anchor
+
+#### Scenario: an existing hit is counted, not refused {#testing/FR-053/S3}
+- **GIVEN** a test file holding an `Application.put_env` line the diff does not touch, and a tree whose `hygiene_put_env` row equals its count
+- **WHEN** the `source_rules` step runs
+- **THEN** it passes
+
+#### Scenario: the ceiling only falls {#testing/FR-053/S4}
+- **GIVEN** a diff that removes three `Code.require_file` lines of test support from one app
+- **WHEN** `mix fix` runs
+- **THEN** that app's `hygiene_support_require` row falls by three, and raising it by one without a `Ratchet-Raise:` trailer fails the step
+
+#### Scenario: an SDK tree is read {#testing/FR-053/S5}
+- **GIVEN** a diff that adds `Process.sleep(10)` to a test under `sdk/axonn_gen/test`
+- **WHEN** the `source_rules` step runs
+- **THEN** it fails naming `sleep` and the event assertion to use
+
+#### Scenario: a clock read is refused only where a clock port is declared {#testing/FR-053/S6}
+- **GIVEN** a diff that adds `DateTime.utc_now()` to a module under `packages/axonn_engine/lib`, and another that adds it to a `lib` module in no declared clock tree
+- **WHEN** the `source_rules` step runs
+- **THEN** the first is refused naming the engine clock's function, and the second is not reported
+
+#### Scenario: a public host needs the reference tier {#testing/FR-053/S7}
+- **GIVEN** a diff that adds a request to `https://api.github.com` in a test without the `:integration_reference` tag, a request to `http://127.0.0.1:4001` in another, and the same public host in a test tagged `:integration_reference`
+- **WHEN** the `source_rules` step runs
+- **THEN** only the first is refused, naming the loopback listener or stub transport to use
+
+#### Scenario: a stale permitted site is reported {#testing/FR-053/S8}
+- **GIVEN** a permitted entry for a file that no longer matches its rule
+- **WHEN** the `source_rules` step runs
+- **THEN** it fails naming the entry and saying to drop it
+
+### Requirement: `testing/FR-054` — a generated app's new tests get the same rules as advice that never fails the person's build
+
+The platform SHALL read a generated app's test files with the same
+matchers as `testing/FR-053`, from one module both read. When the Coder
+agent runs a generated app's tests, through its test tool or the proof's
+test check, the answer SHALL list each hygiene finding on a test line the
+Coder's own diff added, with its replacing helper. Each finding SHALL be
+recorded on the run.
+
+No hygiene finding SHALL change the outcome of a tool call, a proof check,
+a build or a deploy. A test line the Coder did not add SHALL produce no
+finding.
+
+A generated app SHALL carry a task that prints the same findings and exits
+with success.
+
+#### Scenario: the Coder sees what to use instead {#testing/FR-054/S1}
+- **GIVEN** a generated app whose Coder diff adds a test with `Process.sleep(200)` and `Application.put_env(:my_app, :mode, :x)`
+- **WHEN** the scripted Coder calls the test tool
+- **THEN** the answer lists both lines with `sleep` and `put_env` and the replacing helpers, after the test results
+
+#### Scenario: a finding never fails the proof {#testing/FR-054/S2}
+- **GIVEN** the app above, whose tests pass
+- **WHEN** the proof's test check runs
+- **THEN** the check passes, and the run records the two findings
+
+#### Scenario: lines the Coder did not add are left alone {#testing/FR-054/S3}
+- **GIVEN** a generated app whose existing tests hold a `Code.require_file` line, and a Coder diff that adds no test line
+- **WHEN** the test tool runs
+- **THEN** the answer lists no hygiene finding
+
+#### Scenario: one matcher module, two readers {#testing/FR-054/S4}
+- **WHEN** the `ops` rule set and the platform's test answer are resolved
+- **THEN** both read the rows of `AxonnGen.TestHygiene`, and `mix axonn_gen.check_tests` in a generated app prints the findings and exits 0
+
+### Requirement: `testing/FR-057` — a new generated app's test tree starts on the framework's test kit
+
+A new generated app's test tree SHALL hold:
+- a data case and a conn case that declare only the app's repo and
+  endpoint on the framework's test kit;
+- test support compiled with the app's test build;
+- a test helper that starts the kit with the app's repos and loads no
+  file.
+
+The app's test configuration SHALL turn on the runtime readers' test
+overlay. The kit SHALL be a test-only dependency. A new app's suite SHALL
+run async by default and SHALL pass twice in a row.
+
+#### Scenario: the helper loads nothing {#testing/FR-057/S1}
+- **WHEN** a new app is generated
+- **THEN** its `test/test_helper.exs` calls `AxonnTestKit.start/1` with its repo and holds no `Code.require_file`, and `test/support` is in its `elixirc_paths(:test)`
+
+#### Scenario: the cases are declarations {#testing/FR-057/S2}
+- **WHEN** a new app's `test/support/data_case.ex` and `conn_case.ex` are read
+- **THEN** each is a `use` of the kit's case naming the app's repo or endpoint, with no sandbox, owner or `on_exit` logic of its own
+
+#### Scenario: the readers and the dependency are wired {#testing/FR-057/S3}
+- **WHEN** a new app's `mix.exs` and `config/test.exs` are read
+- **THEN** `axonn_test_kit` is a dependency `only: :test`, and `config :axonn_app, test_kit: true` is set
+
+#### Scenario: the generated suite runs async and repeatable {#testing/FR-057/S4}
+- **GIVEN** an app generated with an entity, a relation, a page, an operation, accounts and subscriptions, built offline from the run's dependency cache
+- **WHEN** its suite runs twice
+- **THEN** both runs pass, every generated test module is `async: true`, and no test starts a shared-mode sandbox owner
+
+### Requirement: `testing/FR-058` — every generator writes its test in the kit's forms, and an upgrade never rewrites a test the app owns
+
+Each test a generator writes SHALL:
+- use the app's kit case;
+- be async;
+- seed rows through the kit's seed function;
+- test a page without a browser;
+- set config, environment, time and ports only through the kit.
+
+Each such test SHALL produce no finding under the hygiene rule set. The
+code a generator writes SHALL read time, config, environment and ports
+through the runtime readers.
+
+The generated app's guide and the generators' usage rules SHALL name each
+testing practice and the kit entry for it.
+
+An upgrade SHALL add the kit's support, dependency, configuration and
+start call where they are missing. It SHALL keep loading any script helper
+the app still has. It SHALL NOT change a test file.
+
+#### Scenario: each generator's test is clean {#testing/FR-058/S1}
+- **WHEN** every generator writes its test into a fixture app
+- **THEN** each written test uses the app's case with `async: true`, and the hygiene rule set reports no finding over the app's `test/` tree
+
+#### Scenario: rows are seeded, not created by action {#testing/FR-058/S2}
+- **WHEN** the tests the entity, view, list, record-page and operation generators write are read
+- **THEN** each row they set up comes from `seed!/2`, and none calls a create action to set up state
+
+#### Scenario: generated code reads time through the reader {#testing/FR-058/S3}
+- **WHEN** the code the generators write and `AxonnApp.Probe` are searched for direct wall-clock reads
+- **THEN** none is found, and each reads `AxonnApp.Clock.now/0`
+
+#### Scenario: the guides name the practices {#testing/FR-058/S4}
+- **WHEN** a generated app's `AGENTS.md` and `axonn_gen`'s usage rules are rendered
+- **THEN** each has a "Tests" section naming each practice of `docs/agents/testing-practices.md` with its kit entry, in the same order
+
+#### Scenario: an upgrade leaves the app's tests alone {#testing/FR-058/S5}
+- **GIVEN** an app generated before this change, with `test/support/samples.exs`, a hand-edited operation test and a test the person wrote
+- **WHEN** `mix axonn_gen.upgrade` runs and the suite runs
+- **THEN** no file under `test/` other than `test_helper.exs` and new `test/support/*.ex` files changed, `samples.exs` still loads, and the suite passes as before
+
+### Requirement: `testing/FR-065` — a run's files go with the run
+
+When a suite passes a storage root to `AxonnTestKit.start/1`, the kit SHALL
+give the run its own folder under that root, named for the run's OS process,
+and SHALL point the suite's storage at it before the first test. Before the
+run starts, the kit SHALL remove every run folder under the root whose OS
+process is not alive, and every other top-level entry of the root. After the
+suite, the run SHALL remove its own folder. The kit SHALL never remove a
+folder whose OS process is alive, and a failed removal SHALL not fail the run.
+
+#### Scenario: a run writes under its own folder {#testing/FR-065/S1}
+- **WHEN** a suite starts with a storage root
+- **THEN** the configured storage root is a folder under it named for this run's OS process
+
+#### Scenario: a dead run's folder is removed at start {#testing/FR-065/S2}
+- **WHEN** a suite starts and the root holds a folder for an OS process that is gone
+- **THEN** that folder is gone before the first test
+
+#### Scenario: a live run's folder is kept {#testing/FR-065/S3}
+- **WHEN** a suite starts and the root holds a folder for an OS process that is alive
+- **THEN** that folder and its files are still there after the start
+
+#### Scenario: entries from before run folders are removed {#testing/FR-065/S4}
+- **WHEN** a suite starts and the root holds a tenant folder that is not a run folder
+- **THEN** that folder is gone before the first test
+
+### Requirement: `testing/FR-066` — a share can hold across a machine's runs
+
+A resource of `testing/FR-027` SHALL be declarable as machine-wide with a
+capacity. A machine-wide resource SHALL hold that capacity across every run
+on the machine that declares it, so that no more claims hold it at once than
+its capacity, whichever runs they belong to. A claim SHALL wait while the
+machine's units are taken and SHALL be granted when a holder in any run ends.
+A unit held by a run whose OS process is gone SHALL be free.
+
+#### Scenario: two runs share one machine-wide unit {#testing/FR-066/S1}
+- **GIVEN** a machine-wide resource of capacity 1 declared by two runs
+- **WHEN** a module of each run claims it at once
+- **THEN** one holds it and the other starts only after the first has ended
+
+#### Scenario: a dead run's unit is free {#testing/FR-066/S2}
+- **GIVEN** a machine-wide resource of capacity 1 whose unit is recorded for an OS process that is gone
+- **WHEN** a module claims it
+- **THEN** the claim is granted
