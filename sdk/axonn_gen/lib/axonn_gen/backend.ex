@@ -35,7 +35,14 @@ defmodule AxonnGen.Backend do
        import_config "\#{config_env()}.exs"\
        """},
       {:insert, "config/test.exs", "Ecto.Adapters.SQL.Sandbox", ~r/^config :phoenix_test/m,
-       "config :#{app}, #{repo}, pool: Ecto.Adapters.SQL.Sandbox\n\nconfig :phoenix_test"},
+       """
+       config :#{app}, #{repo},
+         pool: Ecto.Adapters.SQL.Sandbox,
+         queue_target: 5_000,
+         queue_interval: 10_000
+
+       config :phoenix_test\
+       """},
       {:insert, "lib/#{app}/application.ex", "#{repo},", "{Phoenix.PubSub,",
        "#{repo},\n      {Phoenix.PubSub,"},
       {:insert, "test/test_helper.exs", "Ecto.Migrator", "AxonnTestKit.start()",
