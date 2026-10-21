@@ -71,9 +71,9 @@ const DOC_URL = "https://document.axonn.invalid/";
 // Past this many rows a page is cut: the diff of a 30 000 px page is not
 // what the operator is looking for, and the PNG would not fit in memory.
 const MAX_HEIGHT = 12_000;
-// The whole run's time, under `Capture.Comparison`'s limit (180 s) with room
-// for the browser's start and the files' writing.
-const DEADLINE_MS = 150_000;
+// The whole run's time, from `Capture.Comparison` (its limit less room for
+// the browser's start and the files' writing).
+const DEADLINE_MS = Number(process.argv[3]) || 150_000;
 const FILM_SCROLL_MS = 250;
 const FILM_PIXEL_THRESHOLD = 0.1;
 const FILM_QUALITY = 80;
@@ -236,9 +236,9 @@ async function judgeCanvases(page, source, sourceFacts, renderedFacts) {
 const timeout = (ms) =>
   new Promise((_, reject) => setTimeout(() => reject(new Error("not compared: the comparison ran out of time")), ms).unref());
 
+const started = performance.timeOrigin;
 const browser = await launch();
 const crops = [];
-const started = Date.now();
 
 try {
   for (const [index, width] of widths.entries()) {
