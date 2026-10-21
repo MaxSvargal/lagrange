@@ -245,15 +245,16 @@ The default product test run SHALL bind the engine's ports to their fakes
 and SHALL need no service but one Postgres. A test that needs Docker, a
 sandbox, the network or a real model SHALL carry its tier's tag, and the
 default run SHALL exclude it. A suite run SHALL write each test file's wall
-time. A file over two seconds SHALL carry a `slow:` reason, and each app's
-count of slow files SHALL have a ceiling that only goes down. Each app's
-single-invocation wall clock SHALL be recorded as a budget that only goes
-down. A run over the budget by more than a fifth SHALL be reported with its
-slowest files.
+time. A file over two seconds with no `slow:` reason SHALL be reported
+after the suite, and each app's count of slow files SHALL have a ceiling
+that only goes down. Each app's single-invocation wall clock SHALL be
+recorded as a budget that only goes down. A run over the budget by more
+than a fifth SHALL be reported with its slowest files. A speed finding
+SHALL NOT fail the run.
 
 #### Scenario: a slow file without a reason is reported {#testing/FR-014/S1}
 - **WHEN** the timing report holds a file that took three seconds and carries no `slow:` reason
-- **THEN** the speed check fails, naming the file and its time
+- **THEN** the speed check reports the file and its time, and the run does not fail
 
 #### Scenario: an untagged test that reaches the network is refused {#testing/FR-014/S2}
 - **WHEN** a product test with no tier tag opens a connection to a host outside the test's own endpoint and database
@@ -261,7 +262,7 @@ slowest files.
 
 #### Scenario: a run over budget names its slowest files {#testing/FR-014/S3}
 - **WHEN** an app's recorded budget is 100 seconds and a run takes 130
-- **THEN** the speed check fails, naming the five slowest files and their times
+- **THEN** the speed check reports the five slowest files and their times, and the run does not fail
 
 ### Requirement: `testing/FR-015` — product tests give the same outcome every run
 

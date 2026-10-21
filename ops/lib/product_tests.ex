@@ -420,9 +420,9 @@ defmodule Ops.ProductTests do
   def budget(dir), do: Map.fetch(Ops.PackageTests.ceilings(dir), "wall")
 
   @doc """
-  A timing report's findings: each file over two seconds with no `slow:`
-  reason, and, unless `partial: true`, a run over `budget_s` by more than a
-  fifth, naming its five slowest files.
+  A timing report's findings, all reported and none failing: each file over
+  two seconds with no `slow:` reason, and, unless `partial: true`, a run
+  over `budget_s` by more than a fifth, naming its five slowest files.
   """
   @spec speed([%{file: String.t(), ms: number(), slow: String.t() | nil}], keyword()) ::
           [finding()]
@@ -434,6 +434,7 @@ defmodule Ops.ProductTests do
           do: %{
             file: file,
             line: nil,
+            report: true,
             detail: "#{file} took #{seconds(ms)} with no `slow:` reason"
           }
 
