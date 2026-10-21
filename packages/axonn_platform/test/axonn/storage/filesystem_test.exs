@@ -13,6 +13,8 @@ defmodule Axonn.Storage.FilesystemTest do
   still look correct.
   """
   use ExUnit.Case, async: true
+
+  @moduletag :tmp_dir
   # guards: agents-roles requirement: the platform chooses the working directory
 
   alias Axonn.Storage.Filesystem
@@ -283,10 +285,9 @@ defmodule Axonn.Storage.FilesystemTest do
   end
 
   describe "remove_tenant/1" do
-    setup do
-      root = Path.join(System.tmp_dir!(), "fs-remove-#{System.unique_integer([:positive])}")
+    setup %{tmp_dir: tmp_dir} do
+      root = Path.join(tmp_dir, "fs-remove-#{System.unique_integer([:positive])}")
       AxonnTestKit.Config.with_config(:axonn, %{Filesystem => [root: root]})
-      on_exit(fn -> File.rm_rf(root) end)
       %{root: root}
     end
 

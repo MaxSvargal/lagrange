@@ -5,22 +5,23 @@ defmodule Axonn.Engine.Roles.Model.Delegated.RawStreamTest do
   costs the run.
   """
   use ExUnit.Case, async: true
+
+  @moduletag :tmp_dir
   # guards: agents-transcript requirement: the raw stream is kept by decision, bounded and swept
 
   import ExUnit.CaptureLog
 
   alias Axonn.Engine.Roles.Model.Delegated.RawStream
 
-  setup do
+  setup %{tmp_dir: tmp_dir} do
     root =
       Path.join([
-        System.tmp_dir!(),
+        tmp_dir,
         "delegated-raw-stream",
         "root-#{System.unique_integer([:positive])}"
       ])
 
     File.mkdir_p!(root)
-    on_exit(fn -> File.rm_rf(root) end)
 
     {:ok, root: root}
   end
