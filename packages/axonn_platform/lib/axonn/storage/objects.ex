@@ -790,7 +790,7 @@ defmodule Axonn.Storage.Objects do
       redirect: false,
       decode_body: request[:decode_body] || false,
       receive_timeout: request[:receive_timeout] || 15_000,
-      retry: if(request[:receive_timeout] || into, do: false, else: :safe_transient),
+      retry: retry(method, body, request[:receive_timeout] || into),
       aws_sigv4: [
         service: :s3,
         region: store.region,
@@ -810,6 +810,14 @@ defmodule Axonn.Storage.Objects do
         {:error, reason}
     end
   end
+
+  defp retry(_method, _body, custom) when not is_nil(custom), do: false
+
+  defp retry(method, body, nil)
+       when method in [:put, :delete] and (is_binary(body) or is_list(body) or is_nil(body)),
+       do: :transient
+
+  defp retry(_method, _body, nil), do: :safe_transient
 
   defp collect_into(collectable) do
     fn {:data, data}, {req, resp} ->
