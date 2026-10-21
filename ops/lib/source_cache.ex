@@ -2,19 +2,23 @@ defmodule Ops.SourceCache do
   @moduledoc """
   Per-file results of the source scans (`Ops.DomainGraph`, `Ops.ContextExports`,
   `Ops.Layers`), keyed by path and the scanning module's own hash and checked
-  against the file's content hash, and kept in `_build/ops_cache.etf` between runs. A whole-tree verdict
-  then re-parses only the files that changed.
+  against the file's content hash. Each scan (module, name and module hash) is kept in its
+  own file under `_build/ops_cache/`, read the first time a run asks for it, so a run reads
+  only the scans it makes and a stale scan costs nothing; a file unread for a week is removed.
   """
 
-  @store Path.expand("../../_build/ops_cache.etf", __DIR__)
+  @store Path.expand("../../_build/ops_cache", __DIR__)
   @table __MODULE__
+  @unread_s 7 * 24 * 3600
 
   @doc "`fun.(source)` for `path`, from the cache when `module`'s scan already read this content."
   def fetch(module, name, path, fun) do
     source = File.read!(path)
-    key = {module, name, module.module_info(:md5), path}
+    scan = {module, name, module.module_info(:md5)}
+    key = {scan, path}
     hash = :crypto.hash(:sha256, source)
     table = table()
+    load(table, scan)
 
     case :ets.lookup(table, key) do
       [{^key, ^hash, value}] ->
@@ -22,26 +26,74 @@ defmodule Ops.SourceCache do
 
       _ ->
         value = fun.(source)
-        :ets.insert(table, {key, hash, value})
-        :ets.insert(table, {:dirty, nil, nil})
+        :ets.insert(table, [{key, hash, value}, {{:dirty, scan}, nil, nil}])
         value
     end
   end
 
-  @doc "Writes the cache when a fetch added to it."
+  @doc "Writes each scan a fetch added to, and removes the files unread for a week."
   def save do
     table = table()
 
-    if :ets.take(table, :dirty) != [] do
-      kept = for {{_, _, _, _}, _, _} = row <- :ets.tab2list(table), do: row
-
-      tmp = "#{@store}.#{System.unique_integer([:positive])}"
-      File.mkdir_p!(Path.dirname(@store))
-      File.write!(tmp, :erlang.term_to_binary(kept))
-      File.rename!(tmp, @store)
+    for {{:dirty, scan}, _, _} <- :ets.match_object(table, {{:dirty, :_}, :_, :_}),
+        :ets.take(table, {:dirty, scan}) != [] do
+      path = file(scan)
+      tmp = "#{path}.#{System.unique_integer([:positive])}"
+      File.mkdir_p!(@store)
+      File.write!(tmp, :erlang.term_to_binary(:ets.match_object(table, {{scan, :_}, :_, :_})))
+      File.rename!(tmp, path)
     end
 
+    cutoff = System.os_time(:second) - @unread_s
+
+    for {:ok, names} <- [File.ls(@store)],
+        name <- names,
+        path = Path.join(@store, name),
+        {:ok, %{mtime: mtime}} <- [File.stat(path, time: :posix)],
+        mtime < cutoff,
+        do: File.rm(path)
+
     :ok
+  end
+
+  defp file(scan) do
+    {module, _name, _md5} = scan
+    hash = Base.url_encode64(:crypto.hash(:md5, :erlang.term_to_binary(scan)), padding: false)
+    Path.join(@store, "#{inspect(module)}-#{hash}.etf")
+  end
+
+  defp load(table, scan) do
+    cond do
+      :ets.member(table, {:loaded, scan}) ->
+        :ok
+
+      :ets.insert_new(table, {{:loading, scan}, nil, nil}) ->
+        try do
+          :ets.insert(table, read(file(scan)))
+        after
+          :ets.insert(table, {{:loaded, scan}, nil, nil})
+        end
+
+      true ->
+        Process.sleep(5)
+        load(table, scan)
+    end
+  end
+
+  defp read(path) do
+    with {:ok, binary} <- File.read(path),
+         {:ok, rows} when is_list(rows) <- safe_decode(binary) do
+      File.touch(path)
+      Enum.filter(rows, fn {{_, file}, _, _} -> File.exists?(file) end)
+    else
+      _ -> []
+    end
+  end
+
+  defp safe_decode(binary) do
+    {:ok, :erlang.binary_to_term(binary)}
+  rescue
+    ArgumentError -> :error
   end
 
   defp table do
@@ -59,11 +111,7 @@ defmodule Ops.SourceCache do
         ArgumentError -> send(parent, :busy)
       else
         true ->
-          staging =
-            :ets.new(:"#{@table}.loading", [:named_table, :public, :set, read_concurrency: true])
-
-          :ets.insert(staging, load())
-          :ets.rename(staging, @table)
+          :ets.new(@table, [:named_table, :public, :set, read_concurrency: true])
           send(parent, :ready)
           Process.sleep(:infinity)
       end
@@ -81,27 +129,5 @@ defmodule Ops.SourceCache do
       Process.whereis(@table) == nil -> create()
       true -> Process.sleep(5) && await()
     end
-  end
-
-  defp load do
-    with {:ok, binary} <- File.read(@store),
-         {:ok, rows} when is_list(rows) <- safe_decode(binary) do
-      present =
-        rows
-        |> Enum.map(fn {{_, _, _, path}, _, _} -> path end)
-        |> Enum.uniq()
-        |> Enum.filter(&File.exists?/1)
-        |> MapSet.new()
-
-      Enum.filter(rows, fn {{_, _, _, path}, _, _} -> MapSet.member?(present, path) end)
-    else
-      _ -> []
-    end
-  end
-
-  defp safe_decode(binary) do
-    {:ok, :erlang.binary_to_term(binary)}
-  rescue
-    ArgumentError -> :error
   end
 end

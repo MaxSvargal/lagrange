@@ -40,11 +40,15 @@ defmodule Ops.Quarantine do
   """
   @spec tags(Path.t()) :: [map()]
   def tags(dir) do
-    for path <- Path.wildcard(Path.join(dir, "test/**/*_test.exs")),
-        source = File.read!(path),
-        String.contains?(source, "quarantine"),
-        entry <- file_tags(Path.relative_to(path, dir), source),
-        do: entry
+    dir
+    |> Path.join("test/**/*_test.exs")
+    |> Path.wildcard()
+    |> Task.async_stream(&{&1, File.read!(&1)}, ordered: true, timeout: :infinity)
+    |> Enum.flat_map(fn {:ok, {path, source}} ->
+      if String.contains?(source, "quarantine"),
+        do: file_tags(Path.relative_to(path, dir), source),
+        else: []
+    end)
   end
 
   defp file_tags(file, source) do
@@ -134,8 +138,13 @@ defmodule Ops.Quarantine do
 
   @doc "The number of quarantined tests under `dir/test`."
   @spec count(Path.t()) :: non_neg_integer()
-  def count(dir) do
-    dir |> tags() |> Enum.flat_map(&Enum.map(&1.tests, fn t -> {&1.file, t.from} end)) |> Enum.uniq() |> length()
+  def count(dir), do: dir |> tags() |> counted()
+
+  defp counted(tags) do
+    tags
+    |> Enum.flat_map(&Enum.map(&1.tests, fn t -> {&1.file, t.from} end))
+    |> Enum.uniq()
+    |> length()
   end
 
   @doc """
@@ -211,7 +220,7 @@ defmodule Ops.Quarantine do
   defp names(%{tests: tests}), do: Enum.map_join(tests, ", ", &~s|"#{&1.name}"|)
 
   defp ceiling(dir, tags) do
-    count = count(dir)
+    count = counted(tags)
     row = Map.get(Ops.PackageTests.ceilings(dir), "quarantine")
 
     if count > 0 and (row == nil or count > row) do
@@ -244,7 +253,9 @@ defmodule Ops.Quarantine do
 
     all =
       for suite <- suites(root),
-          {:over, findings} <- [check(Path.join(root, suite), changed: Map.get(changed, suite, %{}))],
+          {:over, findings} <- [
+            check(Path.join(root, suite), changed: Map.get(changed, suite, %{}))
+          ],
           finding <- findings,
           do: {finding[:report] == true, "  " <> where(suite, finding) <> " " <> finding.detail}
 
@@ -266,12 +277,20 @@ defmodule Ops.Quarantine do
         reduce: %{} do
       acc ->
         file = Path.relative_to(path, suite)
-        update_in(acc, [Access.key(suite, %{}), Access.key(file, MapSet.new())], &MapSet.union(&1, lines))
+
+        update_in(
+          acc,
+          [Access.key(suite, %{}), Access.key(file, MapSet.new())],
+          &MapSet.union(&1, lines)
+        )
     end
   end
 
   defp merge_base(root) do
-    case System.cmd("git", ["merge-base", "origin/main", "HEAD"], cd: root, stderr_to_stdout: true) do
+    case System.cmd("git", ["merge-base", "origin/main", "HEAD"],
+           cd: root,
+           stderr_to_stdout: true
+         ) do
       {out, 0} -> String.trim(out)
       _ -> nil
     end
@@ -297,7 +316,9 @@ defmodule Ops.Quarantine do
         {_, [_, start | count]} when file != nil ->
           start = String.to_integer(start)
           count = String.to_integer(List.first(count, "1"))
-          {Map.update!(acc, file, &MapSet.union(&1, MapSet.new(start..(start + count - 1)//1))), file}
+
+          {Map.update!(acc, file, &MapSet.union(&1, MapSet.new(start..(start + count - 1)//1))),
+           file}
 
         _ ->
           {acc, file}
@@ -320,7 +341,9 @@ defmodule Ops.Quarantine do
       IO.puts("quarantine: #{dir}, #{count(dir)} test(s), exit #{status}")
 
       for tag <- tags, test <- tag.tests do
-        outcome = if Enum.any?(failed, &String.ends_with?(&1, test.name)), do: "failed", else: "passed"
+        outcome =
+          if Enum.any?(failed, &String.ends_with?(&1, test.name)), do: "failed", else: "passed"
+
         release = if outcome == "passed", do: "  (a candidate for release)", else: ""
         IO.puts("  #{test.name} (#{tag.owner}, #{tag.date}): #{outcome}#{release}")
       end
