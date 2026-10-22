@@ -55,7 +55,7 @@ defmodule Axonn.Engine.Gate.Answer do
       declared
       |> taken(action)
       |> Enum.reduce({%{}, []}, fn field, {values, errors} ->
-        case value(field, run, Map.get(params, to_string(field.name))) do
+        case value(field, run, gate, Map.get(params, to_string(field.name))) do
           :omit -> {values, errors}
           {:ok, value} -> {Map.put(values, to_string(field.name), value), errors}
           {:error, message} -> {values, [{field.name, message} | errors]}
@@ -73,7 +73,7 @@ defmodule Axonn.Engine.Gate.Answer do
   defp taken(declared, %{inputs: names}),
     do: Enum.filter(declared.inputs ++ declared.choices, &(&1.name in names))
 
-  defp value(%Dsl.Gate.Input{} = input, run, raw) do
+  defp value(%Dsl.Gate.Input{} = input, run, _gate, raw) do
     given =
       case blank(raw) do
         nil -> Ask.resolve(input.default, run)
@@ -86,8 +86,8 @@ defmodule Axonn.Engine.Gate.Answer do
     end
   end
 
-  defp value(%Dsl.Gate.Choice{} = choice, run, raw) do
-    options = for option <- Ask.resolve(choice.from, run) || [], do: option_id(option)
+  defp value(%Dsl.Gate.Choice{} = choice, run, gate, raw) do
+    options = for option <- Ask.options(choice.from, run, gate) || [], do: option_id(option)
 
     given =
       case blank(raw) do

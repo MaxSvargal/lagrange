@@ -3,7 +3,8 @@ defmodule Axonn.Engine.Pipeline.Dsl.Verifiers.GateAsks do
   A gate's ask is whole (`agents/FR-453`): every gate declares an
   action, its fields have one name each, a `render` module renders, an effect
   names a declared stage or role, an action takes declared fields, and an
-  input's type and constraints resolve in Ash.
+  input's type and constraints resolve in Ash. A flow's gate may also skip,
+  rerun, replace or roll back the step that asks (`agents/FR-476`, `FR-477`).
   """
   use Spark.Dsl.Verifier
 
@@ -19,10 +20,14 @@ defmodule Axonn.Engine.Pipeline.Dsl.Verifiers.GateAsks do
 
   @spec errors(map(), Support.mode()) :: [Spark.Error.DslError.t()]
   def errors(dsl, mode) do
-    stages = for %StageEntity{role: role} <- Verifier.get_entities(dsl, [:pipeline]), do: role
+    flow? = Verifier.get_persisted(dsl, :flow_native?, false)
+
+    stages =
+      for(%StageEntity{role: role} <- Verifier.get_entities(dsl, [:pipeline]), do: role) ++
+        for step <- Verifier.get_persisted(dsl, :flow_steps, []), do: step.name
 
     for %Gate{} = gate <- Verifier.get_entities(dsl, [:gates]),
-        message <- gate_errors(gate, stages, mode),
+        message <- gate_errors(gate, {stages, flow?}, mode),
         do:
           Support.error(dsl, [:gates, :gate, gate.name], "gate #{inspect(gate.name)}: #{message}")
   end
@@ -70,8 +75,12 @@ defmodule Axonn.Engine.Pipeline.Dsl.Verifiers.GateAsks do
 
   defp effect(%{effect: effect}, _stages) when effect in [:resume, :cancel], do: []
   defp effect(%{effect: {:reruns, :origin}}, _stages), do: []
+  defp effect(%{effect: effect}, {_stages, true}) when effect in [:skip, :rollback], do: []
 
-  defp effect(%{name: name, effect: {kind, target}}, stages)
+  defp effect(%{effect: {:rerun, keys}}, {_stages, true}) when is_list(keys), do: []
+  defp effect(%{effect: {:replace, key}}, {_stages, true}) when is_atom(key), do: []
+
+  defp effect(%{name: name, effect: {kind, target}}, {stages, _flow?})
        when kind in [:reruns, :skip_to] and is_atom(target) do
     if target in stages,
       do: [],
@@ -81,7 +90,8 @@ defmodule Axonn.Engine.Pipeline.Dsl.Verifiers.GateAsks do
   defp effect(%{name: name, effect: other}, _stages) do
     [
       "action #{inspect(name)}: effect #{inspect(other)} is not :resume, {:reruns, role}, " <>
-        "{:skip_to, stage} or :cancel"
+        "{:skip_to, stage} or :cancel; a flow's gate may also :skip, {:rerun, keys}, " <>
+        "{:replace, key} or :rollback"
     ]
   end
 

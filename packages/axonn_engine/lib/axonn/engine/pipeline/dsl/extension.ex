@@ -267,7 +267,9 @@ defmodule Axonn.Engine.Pipeline.Dsl.Extension do
       from: [
         type: :any,
         required: true,
-        doc: "`{module, function}` called as `(run)`, answering `%{id, label, preview}` maps."
+        doc:
+          "`{module, function}` called as `(run)`, answering `%{id, label, preview}` maps; " <>
+            "on a flow step's ask, `:upstream` (the steps it reads) or `:variants`."
       ],
       many?: [type: :boolean, default: false],
       default: [type: :any, doc: "`:all`, an option id, or `{module, function}`."],

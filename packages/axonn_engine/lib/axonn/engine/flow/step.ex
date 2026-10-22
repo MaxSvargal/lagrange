@@ -1,8 +1,11 @@
 defmodule Axonn.Engine.Flow.Step do
   @moduledoc """
   A flow's declared step (`agents/FR-461`), and the behaviour a `run:`
-  module implements. A step returns `{:ok, map}`, `{:retry, reason}` or
-  `{:error, reason}`; `compensate/2` receives the step's recorded result.
+  module implements. A step returns `{:ok, map}`, `{:retry, reason}`,
+  `{:error, reason}` or `{:submitted, job_ref}` for a provider job it waits on
+  (`agents/FR-480`); `compensate/2` receives the step's recorded result.
+  `estimate/2` is the cost reserved before the step runs, `status/2` polls a
+  submitted job and `cancel/2` withdraws it.
   """
 
   @model_options for option <- Axonn.Engine.RoleOptions.model(), do: option.name
@@ -31,6 +34,9 @@ defmodule Axonn.Engine.Flow.Step do
               :untested,
               :label,
               :description,
+              :ask,
+              :inputs,
+              :variants,
               :__spark_metadata__,
               shared?: false,
               pure: false,
@@ -42,15 +48,19 @@ defmodule Axonn.Engine.Flow.Step do
             ] ++ Enum.map(@model_options, &{&1, nil})
 
   @type kind :: :step | :map | :wait | :branch | :flow
-  @type result :: {:ok, map()} | {:retry, term()} | {:error, term()}
+  @type result :: {:ok, map()} | {:retry, term()} | {:error, term()} | {:submitted, String.t()}
+  @type status :: :pending | {:done, map(), Decimal.t() | nil} | {:error, term()}
   @type t :: %__MODULE__{}
 
   @callback run(state :: map(), context :: Axonn.Engine.Flow.Context.t()) :: result()
   @callback compensate(result :: map(), context :: Axonn.Engine.Flow.Context.t()) ::
               :ok | result()
   @callback version() :: term()
+  @callback estimate(state :: map(), context :: Axonn.Engine.Flow.Context.t()) :: Decimal.t()
+  @callback status(job_ref :: String.t(), context :: Axonn.Engine.Flow.Context.t()) :: status()
+  @callback cancel(job_ref :: String.t(), context :: Axonn.Engine.Flow.Context.t()) :: :ok
 
-  @optional_callbacks compensate: 2, version: 0
+  @optional_callbacks compensate: 2, version: 0, estimate: 2, status: 2, cancel: 2
 
   @doc "The options that belong to the model executor."
   @spec model_options() :: [atom()]
