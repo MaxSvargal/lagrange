@@ -53,7 +53,8 @@ defmodule Ops.TierLanes do
 
     for test <- tests,
         source = File.read!(Path.join(root, test)),
-        tag = Enum.find(tags, &Regex.match?(~r/@moduletag\b[^\n]*\b#{&1}\b/, source)),
+        named = names(source, [:moduletag]),
+        tag = Enum.find(tags, &(Atom.to_string(&1) in named)),
         tag,
         into: %{},
         do: {test, tag}
@@ -61,8 +62,33 @@ defmodule Ops.TierLanes do
 
   @doc "Whether `source` tags a module, describe or test with `tag`."
   @spec tagged?(String.t(), atom() | String.t()) :: boolean()
-  def tagged?(source, tag),
-    do: Regex.match?(~r/@(?:module|describe)?tag\b[^\n]*\b#{tag}\b/, source)
+  def tagged?(source, tag), do: to_string(tag) in names(source, [:moduletag, :describetag, :tag])
+
+  defp names(source, attributes) do
+    case Code.string_to_quoted(source) do
+      {:ok, ast} ->
+        ast
+        |> Macro.prewalk([], fn
+          {:@, _, [{attribute, _, [value]}]} = node, acc ->
+            {node, if(attribute in attributes, do: tag_names(value) ++ acc, else: acc)}
+
+          node, acc ->
+            {node, acc}
+        end)
+        |> elem(1)
+
+      {:error, _} ->
+        []
+    end
+  end
+
+  defp tag_names(tag) when is_atom(tag), do: [Atom.to_string(tag)]
+  defp tag_names(tags) when is_list(tags), do: Enum.flat_map(tags, &tag_name/1)
+  defp tag_names(_value), do: []
+
+  defp tag_name({key, _value}) when is_atom(key), do: [Atom.to_string(key)]
+  defp tag_name(key) when is_atom(key), do: [Atom.to_string(key)]
+  defp tag_name(_value), do: []
 
   @doc "The `mix test.live` lanes, each with its tag."
   @spec live(list() | (String.t() -> list())) :: [{atom(), lane()}]
