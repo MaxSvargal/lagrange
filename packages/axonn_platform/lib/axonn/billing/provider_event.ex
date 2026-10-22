@@ -1,7 +1,7 @@
 defmodule Axonn.Billing.ProviderEvent do
   @moduledoc """
-  One verified event a payment provider's subscription mirror once received,
-  kept readable for history. Nothing writes it any more.
+  One verified event a payment provider once sent about a subscription,
+  kept readable for history. Read-only.
 
   Not tenant-scoped: it was stored before its customer was resolved to a
   tenant. `tenant_id` is a column the admin filters on.

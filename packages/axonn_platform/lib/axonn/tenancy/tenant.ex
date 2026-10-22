@@ -385,7 +385,7 @@ defmodule Axonn.Tenancy.Tenant do
       Sets the plan from the override, else the live subscription, else free
       (`tenancy/FR-010`, `billing/FR-006`), and re-derives every environment
       the account owns, as `:set_plan` does. Called by the subscription
-      mirror in its own transaction.
+      actions in their own transaction.
       """)
 
       accept([])
