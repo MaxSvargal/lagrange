@@ -2,6 +2,7 @@ defmodule Axonn.Billing.Changes.DeriveTenantPlan do
   @moduledoc """
   After a subscription's state is applied, re-derives the tenant's plan in
   the same transaction, then tells the tenant's open pages once it commits.
+  A removed tenant has no plan to derive (`tenancy/FR-014`).
   """
   use Ash.Resource.Change
 
@@ -9,9 +10,19 @@ defmodule Axonn.Billing.Changes.DeriveTenantPlan do
   def change(changeset, _opts, _context) do
     changeset
     |> Ash.Changeset.after_action(fn _changeset, subscription ->
-      with {:ok, tenant} <- Axonn.Tenancy.get_tenant(subscription.tenant_id, authorize?: false),
-           {:ok, _tenant} <- Axonn.Tenancy.derive_tenant_plan(tenant, authorize?: false) do
-        {:ok, subscription}
+      case Axonn.Tenancy.get_tenant(subscription.tenant_id,
+             authorize?: false,
+             not_found_error?: false
+           ) do
+        {:ok, nil} ->
+          {:ok, subscription}
+
+        {:ok, tenant} ->
+          with {:ok, _tenant} <- Axonn.Tenancy.derive_tenant_plan(tenant, authorize?: false),
+               do: {:ok, subscription}
+
+        error ->
+          error
       end
     end)
     |> Ash.Changeset.after_transaction(fn

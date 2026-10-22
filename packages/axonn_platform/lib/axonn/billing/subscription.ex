@@ -298,6 +298,7 @@ defmodule Axonn.Billing.Subscription do
 
       require_atomic?(false)
       argument(:plan_id, :uuid, allow_nil?: false)
+      change(set_context(%{warn_on_transaction_hooks?: false}))
       change(get_and_lock_for_update())
       change(Axonn.Billing.Changes.ChangePlan)
       change(Axonn.Billing.Changes.DeriveTenantPlan)
@@ -309,6 +310,7 @@ defmodule Axonn.Billing.Subscription do
       )
 
       require_atomic?(false)
+      change(set_context(%{warn_on_transaction_hooks?: false}))
       change(set_attribute(:cancel_at_period_end, true))
       change(Axonn.Billing.Changes.DeriveTenantPlan)
     end
