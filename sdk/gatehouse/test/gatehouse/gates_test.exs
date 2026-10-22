@@ -1,0 +1,188 @@
+defmodule Gatehouse.GatesTest do
+  # Sync: swaps the node-wide Mix shell
+  use ExUnit.Case, async: false
+
+  alias Gatehouse.{Gates, Result, Step}
+
+  setup do
+    shell = Mix.shell()
+    Mix.shell(Mix.Shell.Process)
+    on_exit(fn -> Mix.shell(shell) end)
+  end
+
+  defp pass(name, opts \\ []),
+    do: struct!(Step, [name: name, run: fn _ -> :ok end, fix: {:edit, "x"}] ++ opts)
+
+  defp fail(name, message, opts),
+    do: struct!(Step, [name: name, run: fn _ -> Mix.raise(message) end] ++ opts)
+
+  defp ceiling,
+    do:
+      fail("design.lint", "lib/a.ex lines 55 > 51 allowed",
+        needs: ["compile"],
+        fix: {:edit, "the ceiling row"}
+      )
+
+  defp gettext,
+    do:
+      fail("gettext", "vocabulary.pot is out of date",
+        needs: ["compile"],
+        fix: {:run, "mix gettext.extract --merge"}
+      )
+
+  defp lists, do: %{precommit: [pass("compile"), pass("format")], prepush: [pass("compile")]}
+
+  @tag subject: "Gatehouse.Gates/verification-fr-044-s1-two"
+  test "verification/FR-044/S1 two independent failures are reported in one run" do
+    results = Gates.run([pass("compile"), ceiling(), gettext(), pass("effects.check")])
+
+    assert Enum.map(results, &{&1.step.name, &1.status}) == [
+             {"compile", :ok},
+             {"design.lint", :failed},
+             {"gettext", :failed},
+             {"effects.check", :ok}
+           ]
+
+    error = assert_raise Mix.Error, fn -> Gates.report("precommit", results) end
+    assert error.message =~ "2 failed, 0 skipped: design.lint, gettext"
+    assert_received {:mix_shell, :error, ["lib/a.ex lines 55 > 51 allowed"]}
+    assert_received {:mix_shell, :error, ["vocabulary.pot is out of date"]}
+  end
+
+  @tag subject: "Gatehouse.Gates/verification-fr-044-s2-failed"
+  test "verification/FR-044/S2 a failed compile skips its dependents, naming compile" do
+    compile = fail("compile", "undefined function", fix: {:edit, "the compiler's file:line"})
+    format = pass("format")
+    lint = pass("design.lint", needs: ["compile"])
+    sync = pass("openspec.ash.sync", needs: ["compile"])
+
+    results = Gates.run([compile, format, lint, sync])
+
+    assert Enum.map(results, &{&1.step.name, &1.status, &1.blocked_by}) == [
+             {"compile", :failed, []},
+             {"format", :ok, []},
+             {"design.lint", :blocked, ["compile"]},
+             {"openspec.ash.sync", :blocked, ["compile"]}
+           ]
+
+    assert Gates.summary(results) =~ ~r/design\.lint\s+skipped, compile failed/
+    error = assert_raise Mix.Error, fn -> Gates.report("precommit", results) end
+    assert error.message =~ "1 failed, 2 skipped"
+  end
+
+  @tag subject: "Gatehouse.Gates/step-whose-prerequisite-was-skipped"
+  test "a step whose prerequisite was skipped is skipped too" do
+    results =
+      Gates.run([
+        fail("compile", "x", fix: {:edit, "x"}),
+        pass("a", needs: ["compile"]),
+        pass("b", needs: ["a"])
+      ])
+
+    assert Enum.map(results, & &1.status) == [:failed, :blocked, :blocked]
+  end
+
+  @tag subject: "Gatehouse.Gates/compile-exits-failure-not-end"
+  test "a compile that exits is a failure, not the end of the run" do
+    exiting = struct!(Step, name: "compile", run: fn _ -> exit({:shutdown, 1}) end, fix: nil)
+    results = Gates.run([exiting, pass("format")])
+    assert Enum.map(results, & &1.status) == [:failed, :ok]
+  end
+
+  @tag subject: "Gatehouse.Gates/scoped-step-diff-cannot-affect"
+  test "a scoped step the diff cannot affect is unaffected, and runs with the planner's argv" do
+    seen = self()
+    format = pass("format", scope: "format", run: fn argv -> send(seen, {:argv, argv}) end)
+    lint = pass("design.lint", scope: "design.lint")
+
+    planner = fn
+      "format", ["a.ex"] -> {:run, ["a.ex"]}
+      "design.lint", _ -> :skip
+    end
+
+    results = Gates.run([format, lint], changed: ["a.ex"], planner: planner)
+
+    assert Enum.map(results, & &1.status) == [:ok, :unaffected]
+    assert_received {:argv, ["a.ex"]}
+  end
+
+  @tag subject: "Gatehouse.Gates/passed-earlier"
+  test "a step passed earlier is not run again, and each result is handed on as it lands" do
+    seen = self()
+    compile = pass("compile", run: fn _ -> send(seen, :compiled) end)
+    on_result = &send(seen, {:result, &1.step.name, &1.status})
+
+    results =
+      Gates.run([compile, ceiling(), pass("format")], passed: ["compile"], on_result: on_result)
+
+    assert Enum.map(results, & &1.status) == [:earlier, :failed, :ok]
+    refute_received :compiled
+    assert_received {:result, "compile", :earlier}
+    assert_received {:result, "design.lint", :failed}
+    assert Gates.summary(results) =~ "passed earlier"
+  end
+
+  @tag subject: "Gatehouse.Gates/verification-fr-045-s1-summary"
+  test "verification/FR-045/S1 the summary names each failed step's fix" do
+    results = Gates.run([pass("compile"), ceiling(), gettext()])
+    summary = Gates.summary(results)
+
+    assert summary =~ ~r/design\.lint\s+FAILED.*edit the ceiling row/
+    assert summary =~ ~r/gettext\s+FAILED.*run `mix gettext\.extract --merge`/
+  end
+
+  @tag subject: "Gatehouse.Gates/verification-fr-045-s2-step"
+  test "verification/FR-045/S2 a step with no fix fails gates.check, named" do
+    lists = lists()
+    fixless = %{pass("lint.new") | fix: nil}
+    lists = Map.update!(lists, :precommit, &(&1 ++ [fixless]))
+    doc = "<!-- gates:start -->\n<!-- gates:end -->\n" |> Gatehouse.Table.write_region(lists)
+
+    assert {:error, problems} = Gatehouse.Table.check(lists, doc)
+    assert "precommit step `lint.new` declares no fix" in problems
+  end
+
+  @tag :tmp_dir
+  @tag subject: "Gatehouse.Gates/verification-fr-045-s3-mix"
+  test "verification/FR-045/S3 mix fix extracts gettext and leaves the ceiling file unchanged",
+       %{tmp_dir: dir} do
+    File.write!(Path.join(dir, "studio-surface.ceiling"), "lib/a.ex 51 7 0 0\n")
+
+    gettext = %{gettext() | fix: {:run, "printf extracted > vocabulary.pot"}}
+    results = Gates.run([pass("compile"), ceiling(), gettext])
+
+    assert Gates.apply_fixes(results, cd: dir) == :ok
+
+    assert File.read!(Path.join(dir, "vocabulary.pot")) == "extracted"
+    assert File.read!(Path.join(dir, "studio-surface.ceiling")) == "lib/a.ex 51 7 0 0\n"
+    assert_received {:mix_shell, :info, ["needs you: design.lint: edit " <> _]}
+  end
+
+  @tag subject: "Gatehouse.Gates/fix-plan-runs-each-mechanical"
+  test "fix_plan runs each mechanical fix once, in order" do
+    twice = %{gettext() | name: "gettext again"}
+    results = Gates.run([pass("compile"), gettext(), ceiling(), twice])
+
+    assert Gates.fix_plan(results) ==
+             {["mix gettext.extract --merge"], [{"design.lint", {:edit, "the ceiling row"}}]}
+  end
+
+  @tag subject: "Gatehouse.Gates/verification-fr-046-s1-step"
+  test "verification/FR-046/S1 a step added without regenerating the table fails, named" do
+    lists = lists()
+    doc = Gatehouse.Table.write_region("<!-- gates:start -->\n<!-- gates:end -->\n", lists)
+    assert Gatehouse.Table.check(lists, doc) == :ok
+
+    added = Map.update!(lists, :precommit, &(&1 ++ [pass("lint.new")]))
+
+    assert {:error, [problem]} = Gatehouse.Table.check(added, doc)
+    assert problem =~ "lint.new"
+  end
+
+  @tag subject: "Gatehouse.Gates/result-s-fix-text"
+  test "a result's fix text" do
+    assert Gates.fix_text({:run, "mix format"}) == "run `mix format`"
+    assert Gates.fix_text({:edit, "a.ex:3"}) == "edit a.ex:3"
+    assert %Result{status: :ok} = hd(Gates.run([pass("x")]))
+  end
+end

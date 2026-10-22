@@ -1,0 +1,75 @@
+defmodule Gatehouse.StepsTest do
+  use ExUnit.Case, async: true
+
+  alias Gatehouse.{Finding, Gates, Steps, Table}
+
+  defmodule Found do
+    @moduledoc "Every file holds a sleep."
+    @behaviour Gatehouse.Check
+    def findings(root),
+      do: [
+        %Finding{rule: "sleep", file: Path.join(root, "a_test.exs"), line: 3, message: "no sleep"}
+      ]
+  end
+
+  defmodule Advice do
+    @moduledoc "Advice only."
+    @behaviour Gatehouse.Check
+    def findings(root), do: Found.findings(root)
+    def blocking?, do: false
+  end
+
+  defmodule Clean do
+    @moduledoc "Nothing to find."
+    @behaviour Gatehouse.Check
+    def findings(_root), do: []
+  end
+
+  defmodule Gate do
+    @behaviour Gatehouse.Gate
+    def steps(:checks), do: Steps.build([{:clean, Clean}])
+    def steps(gate), do: Steps.build(Steps.defaults(gate))
+    def tables, do: [{:precommit, :steps, "`mix precommit`"}, {:checks, :checks, "`mix checks`"}]
+  end
+
+  test "a blocking check with findings fails, naming each" do
+    assert {:failed, text} = Gates.run_check(Found, "/r")
+    assert text =~ "/r/a_test.exs:3: sleep: no sleep"
+  end
+
+  test "an advising check prints its findings and passes" do
+    assert {:ok, text} = Gates.run_check(Advice, "/r")
+    assert text =~ "a_test.exs:3"
+    assert Gates.run_check(Clean, "/r") == {:ok, ""}
+  end
+
+  test "a keyword gate builds the built-in steps and check pairs in order" do
+    steps = Gates.steps(:precommit, gates: [precommit: [:compile, :format, {:hygiene, Advice}]])
+    assert Enum.map(steps, & &1.name) == ["compile", "format", "hygiene"]
+    assert Enum.at(steps, 1).scope == "format"
+    assert List.last(steps).checks =~ "Advice"
+  end
+
+  test "with no gates configured, prepush adds the affected tests to precommit's defaults" do
+    names = fn gate -> Enum.map(Gates.steps(gate, []), & &1.name) end
+    assert names.(:precommit) == ["compile", "deps.unlock", "format", "quarantine"]
+    assert names.(:prepush) == names.(:precommit) ++ ["test.affected"]
+  end
+
+  test "a gate module's steps and table sections" do
+    assert [%{name: "clean"}] = Gates.steps(:checks, gates: Gate)
+    sections = Table.sections(Gate)
+    table = Table.table(Table.lists(sections, gates: Gate), sections)
+    assert table =~ "`mix precommit`:\n\n| Step | Checks | Scope | Needs | Fix |"
+
+    assert table =~
+             "| `format` | the formatter would change nothing | diff |  | run `mix format`; `mix fix` runs it |"
+
+    assert table =~
+             "\n`mix checks`:\n\n| Check | Fix |\n|---|---|\n| clean | edit each file:line above |\n"
+  end
+
+  test "an unknown entry fails naming it" do
+    assert_raise ArgumentError, ~r/:nope/, fn -> Steps.build([:nope]) end
+  end
+end

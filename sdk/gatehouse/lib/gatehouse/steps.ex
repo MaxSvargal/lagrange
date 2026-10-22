@@ -1,0 +1,118 @@
+defmodule Gatehouse.Steps do
+  @moduledoc """
+  The built-in steps a keyword `gates:` names: `:compile`, `:"deps.unlock"`,
+  `:format`, `:quarantine`, `:"test.affected"` and `:doc_rules`, plus
+  `{name, check_module}` for a `Gatehouse.Check`.
+  """
+
+  alias Gatehouse.Step
+
+  @compile_step "compile"
+
+  @doc "The default steps of `gate`."
+  def defaults(:prepush), do: defaults(:precommit) ++ [:"test.affected"]
+  def defaults(_gate), do: [:compile, :"deps.unlock", :format, :quarantine]
+
+  @doc "The steps the entries name, in order."
+  @spec build([atom() | {atom() | String.t(), module()}]) :: [Step.t()]
+  def build(entries), do: Enum.map(entries, &step/1)
+
+  @doc "The built-in step an entry names."
+  @spec step(atom() | {atom() | String.t(), module()}) :: Step.t()
+  def step(:compile) do
+    %Step{
+      name: @compile_step,
+      checks: "compiles with warnings as errors",
+      command: "compile --warnings-as-errors",
+      run: task("compile", ["--warnings-as-errors"]),
+      fix: {:edit, "the file and line the compiler above"}
+    }
+  end
+
+  def step(:"deps.unlock") do
+    %Step{
+      name: "deps.unlock",
+      checks: "no unused entry in mix.lock",
+      command: "deps.unlock --check-unused",
+      run: task("deps.unlock", ["--check-unused"]),
+      fix: {:run, "mix deps.unlock --unused"}
+    }
+  end
+
+  def step(:format) do
+    %Step{
+      name: "format",
+      checks: "the formatter would change nothing",
+      command: "format --check-formatted",
+      scope: "format",
+      run: fn argv -> Mix.Task.run("format", ["--check-formatted" | argv]) end,
+      fix: {:run, "mix format"}
+    }
+  end
+
+  def step(:quarantine) do
+    %Step{
+      name: "quarantine",
+      checks: "quarantine tags are owned and dated; the cap is reported",
+      command: "gatehouse.quarantine --check",
+      run: task("gatehouse.quarantine", ["--check"]),
+      fix: {:edit, "fix the test above, drop its tag"}
+    }
+  end
+
+  def step(:"test.affected") do
+    %Step{
+      name: "test.affected",
+      checks: "the tests whose closure the diff reaches, and every unpassed test",
+      command: "gatehouse.affected",
+      run: task("gatehouse.affected"),
+      needs: [@compile_step],
+      fix: {:edit, "the failing test above"}
+    }
+  end
+
+  def step(:doc_rules) do
+    %Step{
+      name: "doc_rules",
+      checks: "every rule in the agent docs cites a check",
+      command: "gatehouse.doc_rules",
+      run: task("gatehouse.doc_rules"),
+      fix: {:edit, "the rule above: cite the check that holds it, or reword it as advice"}
+    }
+  end
+
+  def step({name, check}) when is_atom(check) do
+    %Step{
+      name: to_string(name),
+      checks: summary(check),
+      run: fn _argv -> run_check(name, check) end,
+      fix: {:edit, "each file:line above"}
+    }
+  end
+
+  def step(other), do: raise(ArgumentError, "gates: unknown step #{inspect(other)}")
+
+  defp run_check(name, check) do
+    case Gatehouse.Gates.run_check(check, Gatehouse.Config.root()) do
+      {:ok, ""} ->
+        Mix.shell().info("#{name}: clean")
+
+      {:ok, text} ->
+        Mix.shell().info([:yellow, "#{name}: reported\n", text])
+
+      {:failed, text} ->
+        {:error, "#{name}:\n" <> text}
+    end
+  end
+
+  defp summary(check) do
+    with {:docs_v1, _, _, _, %{"en" => doc}, _, _} <- Code.fetch_docs(check),
+         [line | _] <- String.split(doc, "\n", trim: true) do
+      String.trim_trailing(line, ".")
+    else
+      _ -> inspect(check)
+    end
+  end
+
+  defp task(name, args \\ []), do: fn argv -> Mix.Task.run(name, args ++ argv) end
+end

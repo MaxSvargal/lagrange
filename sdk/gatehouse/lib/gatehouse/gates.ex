@@ -1,0 +1,415 @@
+defmodule Gatehouse.Gates do
+  @moduledoc """
+  Runs a gate's steps and reports every failure in one run: steps ready
+  together run side by side, a step whose prerequisite failed is skipped
+  naming it, and the summary names each failed step's fix. The gate's steps
+  come from `gates:` in `.gatehouse.exs`, a `Gatehouse.Gate` module or a
+  keyword of built-in steps (`Gatehouse.Steps`).
+  """
+
+  alias Gatehouse.{Config, Result, Step}
+
+  @doc """
+  Runs `steps` and returns a result per step, in list order. A step starts
+  once every step it `needs` or starts `after` has finished, and runs unless
+  a step it `needs` did not pass; steps ready together run side by side, each
+  output line prefixed with the step's name (`testing/FR-072`). `opts`:
+  `changed:` the changed paths (a scoped step whose scope they cannot affect
+  is `:unaffected`), `:diff` to read them against `HEAD` when each scoped step
+  starts, or `nil` to run every step whole; `planner:` `(scope, paths -> :skip
+  | {:run, argv})`; `passed:` the step names reported `:earlier` without
+  running; `on_result:` called with each result as it lands.
+  """
+  @spec run([Step.t()], keyword()) :: [Result.t()]
+  def run(steps, opts \\ []) do
+    ctx = %{
+      changed: Keyword.get(opts, :changed),
+      planner: Keyword.get(opts, :planner, &Gatehouse.Planner.Whole.plan/2),
+      passed: Keyword.get(opts, :passed, []),
+      on_result: Keyword.get(opts, :on_result, fn _ -> :ok end),
+      waits: waits(steps)
+    }
+
+    done = schedule(steps, %{}, %{}, ctx)
+    Enum.map(steps, &Map.fetch!(done, &1.name))
+  end
+
+  defp waits(steps) do
+    names = MapSet.new(steps, & &1.name)
+
+    steps
+    |> Enum.map_reduce(nil, fn step, previous ->
+      waits = step.needs ++ (step.after || List.wrap(previous))
+      {{step.name, Enum.filter(waits, &MapSet.member?(names, &1))}, step.name}
+    end)
+    |> elem(0)
+    |> Map.new()
+  end
+
+  defp schedule(pending, running, done, ctx) do
+    ready =
+      Enum.filter(pending, fn step -> Enum.all?(ctx.waits[step.name], &is_map_key(done, &1)) end)
+
+    settled = for step <- ready, result = settle(step, done, ctx), do: result
+
+    cond do
+      settled != [] ->
+        done = Enum.reduce(settled, done, &finish(&1, &2, ctx))
+        schedule(pending -- Enum.map(settled, & &1.step), running, done, ctx)
+
+      match?([_], ready) and running == %{} ->
+        [step] = ready
+        done = finish(plan_step(step, ctx.changed, ctx.planner), done, ctx)
+        schedule(pending -- ready, running, done, ctx)
+
+      ready != [] ->
+        running = Map.merge(running, Map.new(ready, &{start(&1, ctx).ref, &1}))
+        schedule(pending -- ready, running, done, ctx)
+
+      running != %{} ->
+        receive do
+          {ref, %Result{} = result} when is_map_key(running, ref) ->
+            Process.demonitor(ref, [:flush])
+            schedule(pending, Map.delete(running, ref), finish(result, done, ctx), ctx)
+        end
+
+      pending == [] ->
+        done
+
+      true ->
+        raise ArgumentError,
+              "steps that wait on each other: #{Enum.map_join(pending, ", ", & &1.name)}"
+    end
+  end
+
+  defp settle(step, done, ctx) do
+    blockers = Enum.filter(step.needs, &(done[&1] && done[&1].status in [:failed, :blocked]))
+
+    cond do
+      step.name in ctx.passed -> %Result{step: step, status: :earlier}
+      blockers != [] -> %Result{step: step, status: :blocked, blocked_by: blockers}
+      true -> nil
+    end
+  end
+
+  defp finish(result, done, ctx) do
+    ctx.on_result.(result)
+    Map.put(done, result.step.name, result)
+  end
+
+  defp start(step, ctx) do
+    Task.async(fn ->
+      lines = prefixed(Process.group_leader(), "[#{step.name}] ")
+      Process.group_leader(self(), lines)
+
+      try do
+        plan_step(step, ctx.changed, ctx.planner)
+      after
+        send(lines, {:flush, self()})
+
+        receive do
+          :flushed -> :ok
+        end
+      end
+    end)
+  end
+
+  defp prefixed(target, prefix), do: spawn_link(fn -> prefix_lines(target, prefix, "") end)
+
+  defp prefix_lines(target, prefix, partial) do
+    receive do
+      {:io_request, from, reply_as, {:put_chars, encoding, chars}} ->
+        send(from, {:io_reply, reply_as, :ok})
+        prefix_lines(target, prefix, put_lines(target, prefix, partial, chars, encoding))
+
+      {:io_request, from, reply_as, {:put_chars, encoding, m, f, a}} ->
+        send(from, {:io_reply, reply_as, :ok})
+        prefix_lines(target, prefix, put_lines(target, prefix, partial, apply(m, f, a), encoding))
+
+      {:io_request, _from, _reply_as, _request} = request ->
+        send(target, request)
+        prefix_lines(target, prefix, partial)
+
+      {:flush, from} ->
+        if partial != "", do: IO.write(target, [prefix, partial, "\n"])
+        send(from, :flushed)
+    end
+  end
+
+  defp put_lines(target, prefix, partial, chars, encoding) do
+    text =
+      case :unicode.characters_to_binary(chars, encoding) do
+        text when is_binary(text) -> text
+        _ -> IO.iodata_to_binary(chars)
+      end
+
+    {lines, [rest]} = (partial <> text) |> String.split("\n") |> Enum.split(-1)
+    if lines != [], do: IO.write(target, Enum.map(lines, &[prefix, &1, "\n"]))
+    rest
+  end
+
+  defp plan_step(%Step{scope: scope} = step, :diff, planner) when is_binary(scope),
+    do: plan_step(step, changed(), planner)
+
+  defp plan_step(%Step{scope: scope} = step, changed, planner)
+       when is_binary(scope) and is_list(changed) do
+    case planner.(scope, changed) do
+      :skip -> %Result{step: step, status: :unaffected}
+      {:run, argv} -> timed(step, argv)
+    end
+  end
+
+  defp plan_step(step, _changed, _planner), do: timed(step, [])
+
+  defp timed(step, argv) do
+    Mix.shell().info([:cyan, "==> #{step.name}", :reset])
+    started = System.monotonic_time(:millisecond)
+
+    {status, message} =
+      try do
+        case step.run.(argv) do
+          {:error, message} -> {:failed, message}
+          _ -> {:ok, nil}
+        end
+      rescue
+        error -> {:failed, Exception.message(error)}
+      catch
+        :exit, reason -> {:failed, "exited: #{inspect(reason)}"}
+      end
+
+    seconds = (System.monotonic_time(:millisecond) - started) / 1000
+    if message, do: Mix.shell().error(message)
+    %Result{step: step, status: status, seconds: seconds, message: message}
+  end
+
+  @doc "The changed paths against `HEAD`, or `nil` when the diff cannot be read."
+  def changed do
+    case Gatehouse.ChangedFiles.list("HEAD") do
+      {:ok, paths} -> paths
+      _ -> nil
+    end
+  end
+
+  @doc "The results as a table: step, result, seconds and, for a step that did not pass, its fix."
+  @spec summary([Result.t()]) :: String.t()
+  def summary(results) do
+    width = results |> Enum.map(&String.length(&1.step.name)) |> Enum.max(fn -> 4 end)
+
+    rows =
+      Enum.map_join(results, "\n", fn result ->
+        name = String.pad_trailing(result.step.name, width)
+        status = String.pad_trailing(status_text(result), 26)
+
+        seconds =
+          :erlang.float_to_binary(result.seconds / 1, decimals: 1) |> String.pad_leading(6)
+
+        fix = if result.status == :failed, do: "  " <> fix_text(result.step.fix), else: ""
+        String.trim_trailing("  #{name}  #{status}#{seconds}#{fix}")
+      end)
+
+    "#{rows}\n"
+  end
+
+  defp status_text(%Result{status: :blocked, blocked_by: by}),
+    do: "skipped, #{Enum.join(by, ", ")} failed"
+
+  defp status_text(%Result{status: :unaffected}), do: "unaffected by the diff"
+  defp status_text(%Result{status: :failed}), do: "FAILED"
+  defp status_text(%Result{status: :ok}), do: "ok"
+  defp status_text(%Result{status: :earlier}), do: "passed earlier"
+
+  @doc "A fix as text."
+  def fix_text({:run, command}), do: "run `#{command}`"
+  def fix_text({:command, command}), do: "run `#{command}`"
+  def fix_text({:edit, text}), do: "edit #{text}"
+  def fix_text(nil), do: "no fix declared"
+
+  @doc "The steps of `gate` under the project's config."
+  @spec steps(atom(), keyword()) :: [Step.t()]
+  def steps(gate, config \\ Config.read()) do
+    case Keyword.get(config, :gates) do
+      nil -> Gatehouse.Steps.build(Gatehouse.Steps.defaults(gate))
+      module when is_atom(module) -> module.steps(gate)
+      gates when is_list(gates) -> Gatehouse.Steps.build(Keyword.get(gates, gate, []))
+    end
+  end
+
+  @doc "The configured `Gatehouse.Gate` module, or `nil` when `gates:` is a keyword."
+  def module(config \\ Config.read()) do
+    case Keyword.get(config, :gates) do
+      module when is_atom(module) and module != nil ->
+        Code.ensure_loaded(module)
+        module
+
+      _ ->
+        nil
+    end
+  end
+
+  @doc """
+  `{:failed, text}` when `module`'s findings under `root` exist and it is
+  blocking, else `{:ok, text}`; the text lists the findings.
+  """
+  @spec run_check(module(), Path.t()) :: {:ok | :failed, String.t()}
+  def run_check(module, root) do
+    findings = module.findings(root)
+    text = Enum.map_join(findings, "\n", &("  " <> Gatehouse.Finding.describe(&1)))
+
+    cond do
+      findings == [] -> {:ok, ""}
+      Gatehouse.Check.blocking?(module) -> {:failed, text}
+      true -> {:ok, text}
+    end
+  end
+
+  @doc """
+  Runs `gate` and raises naming every failed and skipped step when any did
+  not pass. `precommit` runs scoped by the diff; any other gate runs whole,
+  skipping the steps its ledger records as passed since its last green run.
+  """
+  def main(gate, config \\ Config.read()) do
+    root = Config.root()
+    changed = if gate == :precommit, do: :diff, else: nil
+    planner = Gatehouse.Planner.function(config)
+    opts = [changed: changed, planner: planner] ++ ledger_opts(gate, root)
+    steps = steps(gate, config)
+    run = fn -> run(steps, opts) end
+    module = module(config)
+
+    results =
+      if module && function_exported?(module, :wrap, 2),
+        do: module.wrap(gate, run),
+        else: run.()
+
+    if gate != :precommit and Enum.all?(results, &(&1.status in [:ok, :earlier, :unaffected])),
+      do: File.rm(ledger(gate, root))
+
+    report(Atom.to_string(gate), results)
+  end
+
+  @doc "The steps of `gate` passed since its last fully green run, which a rerun skips."
+  def ledger(gate, root \\ Config.root()), do: Path.join(root, "_build/#{gate}.passed")
+
+  defp ledger_opts(:precommit, _root), do: []
+
+  defp ledger_opts(gate, root) do
+    ledger = ledger(gate, root)
+
+    passed =
+      case File.read(ledger) do
+        {:ok, text} ->
+          text |> String.split("\n", trim: true) |> Enum.uniq() |> List.delete("compile")
+
+        _ ->
+          []
+      end
+
+    if passed != [],
+      do: Mix.shell().info("#{gate}: #{length(passed)} steps passed earlier, skipped")
+
+    [
+      passed: passed,
+      on_result: fn
+        %Result{status: :ok, step: step} ->
+          File.mkdir_p!(Path.dirname(ledger))
+          File.write!(ledger, step.name <> "\n", [:append])
+
+        _ ->
+          :ok
+      end
+    ]
+  end
+
+  @doc "Prints the summary of `results`; raises when a step failed or was skipped."
+  def report(gate, results) do
+    bad = Enum.filter(results, &(&1.status in [:failed, :blocked]))
+
+    for %Result{status: :failed, message: message, step: step} <- bad,
+        message,
+        do: Mix.shell().error("\n#{step.name} failed:\n#{message}")
+
+    Mix.shell().info("\n#{gate}:\n" <> summary(results))
+
+    if bad != [] do
+      auto = results |> fix_plan() |> elem(0)
+
+      hint =
+        if auto == [],
+          do: "",
+          else: "\n`mix fix` runs #{length(auto)} of the fixes: #{Enum.join(auto, "; ")}"
+
+      Mix.raise(
+        "#{gate}: #{Enum.count(bad, &(&1.status == :failed))} failed, " <>
+          "#{Enum.count(bad, &(&1.status == :blocked))} skipped: " <>
+          Enum.map_join(bad, ", ", & &1.step.name) <> hint
+      )
+    end
+
+    :ok
+  end
+
+  @doc """
+  `{commands, manual}`: the `{:run, command}` fixes of the failed steps, in
+  order and once each, and the other failed steps with their fixes.
+  """
+  @spec fix_plan([Result.t()]) :: {[String.t()], [{String.t(), Step.fix()}]}
+  def fix_plan(results) do
+    failed = Enum.filter(results, &(&1.status == :failed))
+
+    commands =
+      for %Result{step: %Step{fix: {:run, command}}} <- failed, uniq: true, do: command
+
+    manual =
+      for %Result{step: %Step{fix: fix, name: name}} <- failed,
+          not match?({:run, _}, fix),
+          do: {name, fix}
+
+    {commands, manual}
+  end
+
+  @doc """
+  `mix gatehouse.fix`: runs `precommit`'s steps scoped by the diff, then the
+  project's own repairs (`c:Gatehouse.Gate.fixes/1`) and the mechanical fix
+  of every step that failed. `--dry-run` prints the commands instead.
+  """
+  def fix(argv, config \\ Config.read()) do
+    results =
+      run(steps(:precommit, config),
+        changed: :diff,
+        planner: Gatehouse.Planner.function(config)
+      )
+
+    Mix.shell().info("\nprecommit:\n" <> summary(results))
+    module = module(config)
+
+    if ("--dry-run" not in argv and module) && function_exported?(module, :fixes, 1),
+      do: module.fixes(argv)
+
+    apply_fixes(results, dry_run: "--dry-run" in argv)
+  end
+
+  @doc """
+  Runs the `{:run, command}` fix of each failed step in `results` from `cd:`
+  (the project root by default) and prints the fixes that need a person.
+  `dry_run: true` prints the commands instead.
+  """
+  def apply_fixes(results, opts \\ []) do
+    cd = Keyword.get_lazy(opts, :cd, &Gatehouse.Config.root/0)
+    {commands, manual} = fix_plan(results)
+
+    for command <- commands do
+      if opts[:dry_run] do
+        Mix.shell().info("would run: #{command}")
+      else
+        Mix.shell().info([:cyan, "==> #{command}", :reset])
+        {output, status} = System.cmd("/bin/sh", ["-c", command], cd: cd, stderr_to_stdout: true)
+        Mix.shell().info(output)
+        if status != 0, do: Mix.shell().error("#{command} exited #{status}")
+      end
+    end
+
+    for {name, fix} <- manual, do: Mix.shell().info("needs you: #{name}: #{fix_text(fix)}")
+    if commands == [] and manual == [], do: Mix.shell().info("fix: nothing to fix")
+    :ok
+  end
+end
