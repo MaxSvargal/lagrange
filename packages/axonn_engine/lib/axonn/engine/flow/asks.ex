@@ -144,16 +144,16 @@ defmodule Axonn.Engine.Flow.Asks do
   the asking step that have run, or the asking step's variants.
   """
   @spec options(:upstream | :variants, map(), map() | nil) :: [map()]
-  def options(_from, _run, nil), do: []
-
-  def options(from, run, gate) do
-    with {:ok, stage} <- Ash.get(Stage, gate.stage_id, authorize?: false),
+  def options(from, run, %{stage_id: stage_id}) when is_binary(stage_id) do
+    with {:ok, stage} <- Ash.get(Stage, stage_id, authorize?: false),
          {:ok, module} <- Pipelines.fetch(run.pipeline) do
       listed(from, run, module, stage)
     else
       _unreadable -> []
     end
   end
+
+  def options(_from, _run, _gate), do: []
 
   defp listed(:upstream, run, module, stage) do
     top = Info.steps(module)
