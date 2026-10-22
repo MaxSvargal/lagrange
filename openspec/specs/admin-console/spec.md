@@ -87,16 +87,18 @@ Every admin response SHALL carry:
 - **WHEN** the sign-in page or any signed-in admin page is requested
 - **THEN** the response carries each header above
 
-### Requirement: `admin-console/FR-005` — operators see billing as the provider reports it, and change it only through the provider
+### Requirement: `admin-console/FR-005` — operators see billing as the platform records it, and change it only through the payment provider
 
-The admin app SHALL list subscriptions with their tenant, plan, status, period and overage so far, filterable by status. Past-due subscriptions SHALL be findable in one filter. It SHALL list provider events with their processing outcome, and a failed event SHALL show its error and offer a retry.
+The admin app SHALL list subscriptions with their tenant, plan, status and period, filterable by status. Past-due subscriptions SHALL be findable in one filter.
+
+It SHALL list the provider events stored before the platform owned subscriptions, read only, with their processing outcome.
 
 Plan changes, cancellations and credits SHALL be item actions that call the provider (`billing/FR-003`), each asking for a reason. None SHALL edit a mirrored field.
 
 #### Scenario: a failed provider event can be retried {#admin-console/FR-005/S1}
 
-- **WHEN** an operator retries a provider event whose processing failed
-- **THEN** it is processed again, and its outcome is shown
+- **WHEN** an operator lists the stored provider events, one of them failed
+- **THEN** each shows its processing outcome, and none is processed again, since the platform processes no provider subscription event
 
 #### Scenario: past-due subscriptions in one filter {#admin-console/FR-005/S2}
 
@@ -279,12 +281,12 @@ An admin page SHALL stay up when it receives an event it cannot act on: an unkno
 
 ### Requirement: `admin-console/FR-015` — a row offers only the actions that can apply to it
 
-An admin list SHALL NOT offer a row an item action that its state rules out. A provider event SHALL offer a retry only when its processing failed. A canceled subscription SHALL offer neither a plan change nor a cancellation. Where a row action is not offered, a crafted request for it SHALL change nothing (`admin-console/FR-003`).
+An admin list SHALL NOT offer a row an item action that its state rules out. A provider event SHALL offer no action, because the platform processes none. A canceled subscription SHALL offer neither a plan change nor a cancellation. Where a row action is not offered, a crafted request for it SHALL change nothing (`admin-console/FR-003`).
 
 #### Scenario: retry is offered on a failed event only {#admin-console/FR-015/S1}
 
-- **WHEN** an operator lists provider events, one failed and one processed
-- **THEN** only the failed one offers a retry, and a crafted retry of the processed one leaves it processed
+- **WHEN** an operator lists provider events
+- **THEN** none offers a retry, and a crafted retry of one changes nothing
 
 #### Scenario: a canceled subscription offers no plan change or cancellation {#admin-console/FR-015/S2}
 
