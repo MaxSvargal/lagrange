@@ -2,7 +2,7 @@ defmodule Axonn.ModelAccess.Images do
   @moduledoc """
   The seam every generated image passes through (`model-access/FR-036`):
   resolve the tenant's `image.generate` profile, fit the size and the aspect
-  to it, ask `Axonn.ModelAccess.Images.Gemini`, meter the call
+  to it, ask `Axonn.ModelAccess.Media` (`model-access/FR-046`), meter the call
   (`metering/FR-027`) and keep the image as the project's asset
   (`assets/FR-011`).
 
@@ -40,7 +40,7 @@ defmodule Axonn.ModelAccess.Images do
 
   @doc "Whether images can be generated on this platform."
   @spec configured?() :: boolean()
-  def configured?, do: Gemini.configured?()
+  def configured?, do: Axonn.ModelAccess.Media.available?(:image)
 
   @doc "Makes one image from `prompt`."
   @spec generate(String.t(), keyword()) :: {:ok, result()} | {:error, error()}
@@ -117,14 +117,14 @@ defmodule Axonn.ModelAccess.Images do
          {:ok, source_bytes, derived_from_id} <- source(source, opts),
          {size, size_note} = size(Keyword.get(opts, :size), settings, model),
          {aspect, aspect_note} = aspect(Keyword.get(opts, :aspect), settings),
-         {:ok, reply} <-
-           Gemini.generate(%{
-             model: model.model,
-             prompt: prompt,
-             size: size,
-             aspect: aspect,
-             source: source_bytes
-           }) do
+         {:ok, %{result: reply}} <-
+           Axonn.ModelAccess.Media.request(
+             :image,
+             %{model: model.model, prompt: prompt, size: size, aspect: aspect, source: source_bytes},
+             tenant_id: tenant_id,
+             project_id: opts[:project_id],
+             finish: false
+           ) do
       :ok = Axonn.ModelAccess.Consumption.record_image(attribution(opts), reply, model)
 
       case store(prompt, reply, model, derived_from_id, opts) do

@@ -172,9 +172,12 @@ defmodule Axonn.ModelAccess.Backend do
   @spec kinds() :: [kind()]
   def kinds, do: @kinds
 
-  @doc "Every row of the guarantee table: the agent kinds, then the single-call rows."
-  @spec rows() :: [row()]
-  def rows, do: @row_names
+  @doc """
+  Every row of the guarantee table: the agent kinds, the single-call rows,
+  then one `:media_<id>` row per routed media provider (`model-access/FR-045`).
+  """
+  @spec rows() :: [row() | atom()]
+  def rows, do: @row_names ++ Map.keys(media_rows())
 
   @doc "Every guarantee the table declares."
   @spec guarantees() :: [atom()]
@@ -182,15 +185,15 @@ defmodule Axonn.ModelAccess.Backend do
 
   @doc "Where `row`'s loop runs."
   @spec loop(row()) :: loop()
-  def loop(row) when row in @row_names, do: @rows[row].loop
+  def loop(row), do: row!(row).loop
 
   @doc "The backend `row`'s consumption records name."
   @spec recorded_as(row()) :: atom()
-  def recorded_as(row) when row in @row_names, do: @rows[row].recorded_as
+  def recorded_as(row), do: row!(row).recorded_as
 
   @doc "The provider `row` reaches."
   @spec provider(row()) :: atom()
-  def provider(row) when row in @row_names, do: @rows[row].provider
+  def provider(row), do: row!(row).provider
 
   @doc "Every backend a consumption record may name: one per row, deduplicated."
   @spec recorded_backends() :: [atom()]
@@ -212,12 +215,42 @@ defmodule Axonn.ModelAccess.Backend do
     end
   end
 
+  def guarantee(row, guarantee) when is_atom(row) do
+    with %{module: provider} <- Map.get(media_rows(), row),
+         true <- guarantee in @guarantee_names do
+      {level, note} = Map.get_lazy(provider.guarantees(), guarantee, fn -> media_default(guarantee) end)
+      %{level: level, note: note}
+    else
+      _ -> nil
+    end
+  end
+
+  defp media_default(:run_ownership), do: {:provided, "one job the platform submits within a run or a request; it owns no run"}
+  defp media_default(:model_identity), do: {:provided, "the provider is named on every job"}
+  defp media_default(:prompt_version), do: {:not_provided, "the caller's prompt is sent as written"}
+  defp media_default(:cancellation), do: {:provided, "the gateway asks the provider to cancel the job"}
+  defp media_default(:cost_cap), do: {:provided, "the run reserves the job's estimate before it is submitted"}
+  defp media_default(_guarantee), do: {:not_provided, "the provider declares nothing for it"}
+
+  defp media_rows do
+    for provider <- Axonn.ModelAccess.Media.providers(),
+        row = Axonn.ModelAccess.Media.backend(provider),
+        row not in @row_names,
+        into: %{},
+        do: {row, %{loop: :none, recorded_as: :platform_tool, provider: String.to_atom(provider.id()), module: provider}}
+  end
+
+  defp row!(row) when row in @row_names, do: @rows[row]
+  defp row!(row), do: Map.fetch!(media_rows(), row)
+
   @doc """
   Every guarantee `row` does not fully provide, for recording onto a run so
   the gap is explicit rather than an absence.
   """
   @spec unmet(row()) :: [{atom(), guarantee()}]
-  def unmet(row) when row in @row_names do
+  def unmet(row) do
+    row!(row)
+
     guarantees()
     |> Enum.map(&{&1, guarantee(row, &1)})
     |> Enum.reject(fn {_name, %{level: level}} -> level == :provided end)
