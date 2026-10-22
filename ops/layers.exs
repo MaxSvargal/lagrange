@@ -3,11 +3,18 @@
 # covers one file. The longest matching path decides; a file no path covers
 # is `:unassigned`.
 #
+# `capability` holds code two products share; it names the platform and the
+# framework, never a product (`platform/FR-045`). `product` is keyed by product
+# name; one product naming another is a violation (`platform/FR-044`). `ceiling`
+# is the violation count the `layers` gate allows; it only goes down
+# (`platform/FR-046`).
+#
 # `public` lists modules outside `ops/contexts.exs` that a product file may
 # name (the shell's components, a package's API). A module a context exports
 # in `ops/contexts.exs` is public already.
 %{
   mode: :blocking,
+  ceiling: 0,
   public: [
     # The engine's behaviours and DSLs a product pipeline implements.
     # Tools, checks, flows, invariants and sources.
@@ -209,23 +216,27 @@
       "apps/axonn_web/lib/axonn_web/controllers/error_html.ex",
       "apps/axonn_web/lib/axonn_web/controllers/error_json.ex"
     ],
-    product: [
-      "apps/axonn/lib/axonn.ex",
-      "apps/axonn/lib/axonn/application.ex",
-      "apps/axonn/lib/axonn/application/",
-      "apps/axonn/lib/axonn/build/",
-      "apps/axonn/lib/axonn/design/",
-      "apps/axonn/lib/axonn/hosting/",
-      "apps/axonn/lib/axonn/release/",
-      "apps/axonn/lib/axonn/release.ex",
-      "apps/axonn/lib/axonn/routing/",
-      "apps/axonn/lib/axonn/studio/",
-      "apps/axonn/lib/axonn/studio.ex",
-      "apps/axonn/lib/mix/",
-      "apps/axonn_admin/lib/axonn_admin_web/product/",
-      "apps/axonn_web/lib/axonn_web/plugs/cold_start.ex",
-      "apps/axonn_web/lib/axonn_web/plugs/front_door.ex",
-      "apps/axonn_web/lib/"
-    ]
+    capability: [],
+    product: %{
+      reelsberry: ["apps/reelsberry/lib/"],
+      axonn: [
+        "apps/axonn/lib/axonn.ex",
+        "apps/axonn/lib/axonn/application.ex",
+        "apps/axonn/lib/axonn/application/",
+        "apps/axonn/lib/axonn/build/",
+        "apps/axonn/lib/axonn/design/",
+        "apps/axonn/lib/axonn/hosting/",
+        "apps/axonn/lib/axonn/release/",
+        "apps/axonn/lib/axonn/release.ex",
+        "apps/axonn/lib/axonn/routing/",
+        "apps/axonn/lib/axonn/studio/",
+        "apps/axonn/lib/axonn/studio.ex",
+        "apps/axonn/lib/mix/",
+        "apps/axonn_admin/lib/axonn_admin_web/product/",
+        "apps/axonn_web/lib/axonn_web/plugs/cold_start.ex",
+        "apps/axonn_web/lib/axonn_web/plugs/front_door.ex",
+        "apps/axonn_web/lib/"
+      ]
+    }
   ]
 }
