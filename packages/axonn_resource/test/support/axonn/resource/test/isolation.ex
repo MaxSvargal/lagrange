@@ -204,6 +204,7 @@ defmodule Axonn.Resource.Test.Isolation do
       |> blank_optionals()
       |> Map.merge(patterned_strings(resource))
       |> Map.merge(random_binaries(resource))
+      |> Map.merge(least_integers(resource))
       |> Map.merge(tenant_columns(resource, tenant))
       |> Map.merge(parents(resource, tenant, depth))
 
@@ -231,6 +232,13 @@ defmodule Axonn.Resource.Test.Isolation do
         value = Enum.find(candidates(), &Regex.match?(pattern, &1)),
         into: %{},
         do: {attribute.name, value}
+  end
+
+  defp least_integers(resource) do
+    for %{allow_nil?: false, default: nil, type: Ash.Type.Integer} = attribute <-
+          Ash.Resource.Info.attributes(resource),
+        into: %{},
+        do: {attribute.name, attribute.constraints[:min] || 0}
   end
 
   defp random_binaries(resource) do
