@@ -308,6 +308,7 @@
       Axonn.Engine.Routes,
       Axonn.Engine.Run.Request.Refused,
       Axonn.Engine.RunArchive,
+      Axonn.Engine.RunStatus,
       Axonn.Engine.RunWorkspace,
       Axonn.Engine.Runtime,
       Axonn.Engine.Runtime.Watcher,
