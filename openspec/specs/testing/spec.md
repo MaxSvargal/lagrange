@@ -1854,3 +1854,88 @@ loading a file by path.
 - **WHEN** root `mix.exs` is read
 - **THEN** `test.affected` runs `gatehouse.affected`, `test.lanes` runs `gatehouse.lanes` and `test.quarantine` runs `gatehouse.quarantine`
 - **AND** root `mix.exs` defines no `test_side_by_side`, `retry_failures` or `partitioned` function
+
+### Requirement: `testing/FR-042` — a generated app in a test builds offline from a run-scoped dependency cache, and a product user's build never does
+
+A gate run SHALL fetch and compile a generated app's dependencies once,
+into a cache keyed on the hash of the generated lockfile. Every generated
+app a test builds SHALL take its dependencies from that cache, with hex in
+offline mode, and SHALL make no request to a package registry. When the
+lockfile's hash changes, the next run SHALL build a new cache; a cache whose
+key does not match SHALL never be used. The cache and the offline mode
+SHALL exist only in the test harness: a project a product user generates,
+builds or deploys SHALL fetch its dependencies as it did before this
+requirement. Exactly one test, on a tier that may reach the internet, SHALL
+fetch a generated app's dependencies from the registry.
+
+#### Scenario: no registry request from a test-generated app {#testing/FR-042/S1}
+- **GIVEN** a filled cache and a registry host that refuses every connection
+- **WHEN** a test builds a generated app and runs its suite
+- **THEN** the build and the suite pass, and no request reached the registry host
+
+#### Scenario: a changed lockfile builds a new cache {#testing/FR-042/S2}
+- **GIVEN** a cache built for one lockfile
+- **WHEN** the generated lockfile changes by one dependency version and the cache step runs
+- **THEN** a second cache keyed on the new hash is built, and an app built afterwards resolves the new version
+
+#### Scenario: a product user's build is untouched {#testing/FR-042/S3}
+- **WHEN** the generated project, its build scripts and the deploy path a product user runs are read
+- **THEN** none sets `HEX_OFFLINE`, names the cache directory or claims the codegen share
+
+#### Scenario: concurrent apps do not share a compile {#testing/FR-042/S4}
+- **GIVEN** four tests that each build a generated app at the same time from one cache
+- **WHEN** each compiles and runs `mix ash.codegen`
+- **THEN** each succeeds, each wrote only under its own build directory, and the cache's files are unchanged
+
+### Requirement: `testing/FR-043` — catalog items, blueprints and plans are tested in one composed app per run, with each item's contribution asserted in-process
+
+Where a test family builds one generated app per catalog item, blueprint
+or billing plan, the items SHALL be composed into one app per run whose
+suite runs once. What each item contributes to the app (the files it
+renders, the resources it declares, the routes it adds) SHALL be asserted
+in-process, without compiling a generated app. A single item's own suite
+SHALL run only when a file in that item's source closure changed since the
+last passing run. No item SHALL be left untested by the composition.
+
+#### Scenario: every item reaches the composed app {#testing/FR-043/S1}
+- **WHEN** the composed catalog app is built
+- **THEN** it holds every catalog item's files, resources and routes, and its suite passes in one run
+
+#### Scenario: a contribution is checked without a build {#testing/FR-043/S2}
+- **GIVEN** a catalog item whose renderer drops one of its declared routes
+- **WHEN** the in-process contribution test runs
+- **THEN** it fails naming the item and the route, without starting a generated app's compile
+
+#### Scenario: an item's own suite follows its sources {#testing/FR-043/S3}
+- **GIVEN** a passing run, then a change to one catalog item's source
+- **WHEN** the catalog tests are selected
+- **THEN** that item's own suite is selected and no other item's is
+
+### Requirement: `testing/FR-079` — the repeat check runs the branch's own tests after the suites and tells load from order
+
+`prepush`'s product repeat check SHALL select only the product test files
+that the branch adds or changes against its merge-base with `origin/main`.
+It SHALL run after `test.affected`, `test.contracts` and `test.tiers`, and
+none of those SHALL wait on it.
+
+Before it reports a test whose outcome differed between seeds, it SHALL
+run that test's file alone with the seed under which the test failed:
+
+- If the test fails alone, it SHALL be reported as depending on the seed, with that seed (`testing/FR-015`).
+- If the test passes alone, it SHALL be reported as load-sensitive, naming its failed assertion. The step SHALL NOT fail on that report, and the file SHALL NOT be recorded as steady.
+
+#### Scenario: a test file the branch did not touch is not repeated {#testing/FR-079/S1}
+- **WHEN** the branch changes one product test file and one `lib` module that 200 other test files load
+- **THEN** the repeat check runs that one test file and no other
+
+#### Scenario: a flake in the repeat check does not skip the suites {#testing/FR-079/S2}
+- **WHEN** the repeat check fails in a prepush run
+- **THEN** `test.affected`, `test.contracts` and `test.tiers` have already run and report their own result, not "skipped"
+
+#### Scenario: a test that passes alone is reported as load-sensitive {#testing/FR-079/S3}
+- **WHEN** a test fails under one seed because a timeout ran out, and passes when its file runs alone with that seed
+- **THEN** the repeat check reports it as load-sensitive with its assertion, does not report it as depending on the seed, and does not fail
+
+#### Scenario: a test that fails alone is reported with its seed {#testing/FR-079/S4}
+- **WHEN** a test fails under one seed and fails again when its file runs alone with that seed
+- **THEN** the repeat check fails and names the test and the seed

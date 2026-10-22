@@ -1176,3 +1176,14 @@ between platform and product pages without a full reload.
 - **THEN** the sidebar still lists site captures, templates and items
 - **AND** each of `/captures`, `/captures/:id`, `/templates`, `/templates/:id`, `/items`, a capture's screenshot and a template's studio handoff still resolves
 - **AND** the module that serves each is defined in a file the layer declaration places in `product`
+
+### Requirement: `admin-console/FR-060` — any product's run section draws the run's swimlanes
+
+The platform admin SHALL provide the run timeline drawing
+`admin-console/FR-028` describes: one row per lane, a row of decision
+pauses, and wall marks on their lane. A product's run section SHALL draw
+it from a timeline it builds, without naming another product.
+
+#### Scenario: a second product's run section draws swimlanes {#admin-console/FR-060/S1}
+- **WHEN** a product's run section renders a timeline with two lanes, one pause and one wall
+- **THEN** the run page shows three rows, the pause on the pause row, and the wall mark on its lane

@@ -1471,6 +1471,32 @@ callback button, so pressing it decides nothing in Telegram.
 - **WHEN** a notification with the action "Review" and the path of a checkpoint reaches Telegram
 - **THEN** the message has one URL button to that path on the release's host, and no callback button
 
+### Requirement: `accounts/FR-047` — any product's members manage the organization and land on its home
+
+The platform SHALL let a product's members list members, invite an
+address, remove a member and rename the organization, with the same
+checks the app builder makes: an address that already belongs or is
+already invited is refused with that reason. Picking, joining or creating
+an organization and accepting an invitation SHALL land the person on the
+home the product declares.
+
+#### Scenario: an invitation in a second product lands on its home {#accounts/FR-047/S1}
+- **GIVEN** a product that declares its home as `/projects`, and an owner of organization O
+- **WHEN** the owner invites an address, invites it again, and the invited person accepts
+- **THEN** the second invitation is refused as already invited, the accept lands on `/projects` bound to O, and O's members list the person
+
+### Requirement: `accounts/FR-048` — notification preferences offer the product's declared subjects
+
+A member's notification preferences SHALL offer exactly the subjects the
+product declares plus the platform's own, and the settings page SHALL
+list them. Setting a preference for any other subject SHALL be refused
+without writing.
+
+#### Scenario: a second product's settings list its subjects and refuse another product's {#accounts/FR-048/S1}
+- **GIVEN** a product that declares `step_waiting` and `run_completed`
+- **WHEN** a member opens notification settings and then sets `environment_stopped`
+- **THEN** the page lists `step_waiting`, `run_completed` and `member_joined` and not `environment_stopped`, and the set is refused with no preference written
+
 ## Declared contract
 
 Generated from the Ash DSL. Never hand-edited — change the resource and run

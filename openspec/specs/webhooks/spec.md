@@ -118,3 +118,14 @@ recorded SHALL be acknowledged and not handled again.
 #### Scenario: billing's provider is an inbound source {#webhooks/FR-004/S3}
 - **WHEN** billing's Stripe provider is asked for its source key and an event's idempotency key
 - **THEN** it implements the behaviour, its key is `stripe`, and the idempotency key is the provider's event id
+
+### Requirement: `webhooks/FR-005` — any product receives its inbound sources
+
+A product SHALL receive the webhooks of the inbound sources its
+declaration lists through the framework's webhook route, with the
+verification, single storage and status codes `webhooks/FR-004` sets.
+
+#### Scenario: a second product takes a verified event and refuses an unknown source {#webhooks/FR-005/S1}
+- **GIVEN** a product whose declaration lists one inbound source and not another
+- **WHEN** the listed source posts a verified event twice, and the unlisted one posts
+- **THEN** both posts of the listed source get `200` and one event is stored, and the unlisted source gets `404`

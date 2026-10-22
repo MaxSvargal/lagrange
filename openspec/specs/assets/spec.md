@@ -491,6 +491,20 @@ unsatisfiable. Each range request SHALL be authorised like any read
 - **WHEN** a person seeks to the middle of a stored video
 - **THEN** the response carries only the requested range, with partial-content status and the object's total size
 
+### Requirement: `assets/FR-022` — any product serves its assets through the framework's byte route
+
+A product SHALL serve an asset's bytes through the framework's byte route
+with the same read, headers, validators and ranges the app builder's
+assets get (`assets/FR-005`, `FR-008`, `FR-010`). A read beyond the
+tenant's own assets SHALL happen only when the product configures one;
+without it, an asset outside the tenant SHALL get the same `404` as one
+that does not exist.
+
+#### Scenario: a second product serves its own asset and refuses another tenant's {#assets/FR-022/S1}
+- **GIVEN** a product with no linked-asset reader, and a stored video asset in tenant A and one in tenant B
+- **WHEN** a member of A requests A's asset, then bytes 0–99 of it, then B's asset
+- **THEN** the first answer is `200` with the derived type and `nosniff`, the second is `206` with 100 bytes, and the third is the same `404` body as an id that names nothing
+
 ## Declared contract
 
 Generated from the Ash DSL. Never hand-edited — change the resource and run
