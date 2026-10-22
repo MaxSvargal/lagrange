@@ -7,6 +7,8 @@ defmodule Ops.Gates.SourceRules.TestHygiene do
   counts every line as added.
   """
 
+  @behaviour Gatehouse.SourceRules
+
   import Ops.Gates.SourceRules, only: [files: 2, lines: 4, rule: 2]
 
   alias AxonnGen.TestHygiene, as: Rows
@@ -70,6 +72,7 @@ defmodule Ops.Gates.SourceRules.TestHygiene do
     }
   }
 
+  @impl true
   def rules do
     memo = make_ref()
 

@@ -8,10 +8,13 @@ defmodule Ops.Gates.SourceRules.ConsumptionRows do
 
   @compile {:no_warn_undefined, Axonn.ModelAccess.Backend}
 
+  @behaviour Gatehouse.SourceRules
+
   import Ops.Gates.SourceRules, only: [files: 2, rule: 2]
 
   @backend Axonn.ModelAccess.Backend
 
+  @impl true
   def rules, do: [rule("consumption_rows", &consumption_rows/1)]
 
   @doc "The findings of `consumption_rows` over `root`."

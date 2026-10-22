@@ -1,6 +1,8 @@
 defmodule Ops.Gates.SourceRules.AdapterReaders do
   @moduledoc "Outside the delegated-CLI driver, the adapter is read only at the sites `model-access/move-what-is-not-the-cli-out-of-the-cli/S4` names (`testing/FR-026`)."
 
+  @behaviour Gatehouse.SourceRules
+
   import Ops.Gates.SourceRules
 
   @adapter_parts [
@@ -28,6 +30,7 @@ defmodule Ops.Gates.SourceRules.AdapterReaders do
     {@engine_harness, :executable_evidence, 0}
   ]
 
+  @impl true
   def rules do
     [
       rule("adapter_readers", fn root ->

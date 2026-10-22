@@ -535,7 +535,8 @@ defmodule Ops.PackageSurface do
     end
   end
 
-  defp problems(package_root, uses) do
+  @doc "The rows, env reads and option count of `package_root` its baseline and ceiling do not hold."
+  def problems(package_root, uses) do
     allowed = package_root |> Path.join(@baseline) |> read_baseline()
     measured = measure(package_root, uses)
 

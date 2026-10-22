@@ -1,0 +1,84 @@
+defmodule Ops.Checks do
+  @moduledoc "Axonn's own checks as `Gatehouse.Check` modules (D7)."
+
+  @doc "`rows` of `%{file:, line:, detail:}` as findings of `rule`, files relative to `root`."
+  def findings(rows, rule, root) do
+    for row <- rows do
+      %Gatehouse.Finding{
+        rule: rule,
+        file: row.file && Path.relative_to(row.file, root),
+        line: row[:line],
+        message: row.detail
+      }
+    end
+  end
+end
+
+defmodule Ops.GateAnswers.Check do
+  @moduledoc "Literal answers no gate declares, and raw `Gates.decide` calls (`testing/FR-034`)."
+  @behaviour Gatehouse.Check
+
+  @impl true
+  def findings(root) do
+    files = root |> Ops.GateAnswers.test_files() |> Enum.filter(&File.exists?/1)
+    answers = Ops.GateAnswers.findings(files, index: Ops.GateAnswers.index_root(root))
+
+    raw =
+      for call <- Ops.GateAnswers.decide_calls(root),
+          not Ops.GateAnswers.decide_allowed?(call.file),
+          do:
+            Map.put(
+              %{call | file: Path.join(root, call.file)},
+              :detail,
+              "calls Gates.decide; answer through the kit's answer/2,3"
+            )
+
+    Ops.Checks.findings(answers ++ raw, "gate_answers", root)
+  end
+end
+
+defmodule Ops.TestPutEnv.Check do
+  @moduledoc "Tests that set the whole run's environment (`testing/FR-039`, `testing/FR-049`)."
+  @behaviour Gatehouse.Check
+
+  @impl true
+  def findings(root) do
+    root
+    |> Ops.TestPutEnv.test_files()
+    |> Ops.TestPutEnv.findings()
+    |> Ops.Checks.findings("test_put_env", root)
+  end
+end
+
+defmodule Ops.JourneyActs.Check do
+  @moduledoc "Journeys whose acts miss a browser or a registered hook (`verification/FR-062`)."
+  @behaviour Gatehouse.Check
+
+  @impl true
+  def findings(root) do
+    []
+    |> Ops.JourneyActs.findings()
+    |> Ops.Checks.findings("journey_acts", root)
+  end
+end
+
+defmodule Ops.PackageSurface.Check do
+  @moduledoc "Each package's surface past its baseline and ceiling, reported (`platform/FR-040`, `testing/FR-059`)."
+  @behaviour Gatehouse.Check
+
+  @impl true
+  def blocking?, do: false
+
+  @impl true
+  def findings(root) do
+    for package <- Ops.PackageSurface.packages(root),
+        uses = Ops.PackageSurface.uses(Ops.PackageSurface.consumer_roots(package, root), package),
+        problem <- Ops.PackageSurface.problems(package, uses) do
+      %Gatehouse.Finding{
+        rule: "package_surface",
+        file: Path.relative_to(package, root),
+        message: problem
+      }
+    end
+  end
+end

@@ -1,6 +1,8 @@
 defmodule Ops.Gates.SourceRules.OutsideCalls do
   @moduledoc "Every outside call goes through `Axonn.Http` or a listed exception (`agents/FR-318/S3`)."
 
+  @behaviour Gatehouse.SourceRules
+
   import Ops.Gates.SourceRules
 
   @http "packages/axonn_platform/lib/axonn/http.ex"
@@ -15,6 +17,7 @@ defmodule Ops.Gates.SourceRules.OutsideCalls do
     "packages/axonn_model_access/lib/axonn/model_access/api/provider/anthropic.ex"
   ]
 
+  @impl true
   def rules do
     calls_req =
       ast(fn

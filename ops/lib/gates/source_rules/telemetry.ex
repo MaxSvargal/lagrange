@@ -12,6 +12,8 @@ defmodule Ops.Gates.SourceRules.Telemetry do
   loaded from the compiled build.
   """
 
+  @behaviour Gatehouse.SourceRules
+
   import Ops.Gates.SourceRules, only: [files: 2, rule: 2]
 
   @declaration_modules [
@@ -36,6 +38,7 @@ defmodule Ops.Gates.SourceRules.Telemetry do
 
   @apps ~w(axonn axonn_web)
 
+  @impl true
   def rules, do: [rule("telemetry_declared", &telemetry_declared/1)]
 
   @doc "The findings of `telemetry_declared` over `root`."

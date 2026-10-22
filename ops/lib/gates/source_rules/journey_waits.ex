@@ -7,6 +7,8 @@ defmodule Ops.Gates.SourceRules.JourneyWaits do
   only shrinks.
   """
 
+  @behaviour Gatehouse.SourceRules
+
   import Ops.Gates.SourceRules, only: [files: 2, rule: 2]
 
   @journeys "apps/axonn_web/test/axonn_web/browser/*_test.exs"
@@ -31,6 +33,7 @@ defmodule Ops.Gates.SourceRules.JourneyWaits do
     "apps/axonn_web/test/promoted/support/widths.ex" => "waits on layout"
   }
 
+  @impl true
   def rules do
     [rule("journey_waits", &check/1)]
   end

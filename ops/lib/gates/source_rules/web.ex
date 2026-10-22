@@ -1,6 +1,8 @@
 defmodule Ops.Gates.SourceRules.Web do
   @moduledoc "The web app's rules about its own source (`testing/FR-026`)."
 
+  @behaviour Gatehouse.SourceRules
+
   import Ops.Gates.SourceRules
 
   @web "apps/axonn_web"
@@ -49,6 +51,7 @@ defmodule Ops.Gates.SourceRules.Web do
 
   @guard "Application.compile_env(:axonn_web, :probe_routes)"
 
+  @impl true
   def rules, do: auth() ++ surfaces() ++ studio() ++ routing()
 
   defp auth do
@@ -108,7 +111,8 @@ defmodule Ops.Gates.SourceRules.Web do
             do: %{
               file: rel,
               line: nil,
-              message: "declares :#{state} for :preview_poll and renders it nowhere (`studio/FR-004`)"
+              message:
+                "declares :#{state} for :preview_poll and renders it nowhere (`studio/FR-004`)"
             }
       end),
       rule("lucide_glyphs", &unknown_glyphs/1),
@@ -187,7 +191,9 @@ defmodule Ops.Gates.SourceRules.Web do
       ),
       rule("one_inspection_panel", fn root ->
         subjects = length(lines(root, @layout, "inspected_subject", text("@inspected_subject")))
-        guarded = length(lines(root, @layout, "inspected_subject_if", text(":if={@inspected_subject}")))
+
+        guarded =
+          length(lines(root, @layout, "inspected_subject_if", text(":if={@inspected_subject}")))
 
         if subjects == guarded + 1,
           do: [],
@@ -195,7 +201,8 @@ defmodule Ops.Gates.SourceRules.Web do
             %{
               file: @layout,
               line: nil,
-              message: "@inspected_subject is read #{subjects} times with #{guarded} :if guards; expected one read beyond them"
+              message:
+                "@inspected_subject is read #{subjects} times with #{guarded} :if guards; expected one read beyond them"
             }
           ]
       end),
@@ -313,7 +320,13 @@ defmodule Ops.Gates.SourceRules.Web do
             do: %{file: rel, line: nil, message: "#{name} is not a glyph in deps/lucide/icons"}
 
       {:error, _} ->
-        [%{file: "deps/lucide/icons", line: nil, message: "the pinned Lucide set is not installed"}]
+        [
+          %{
+            file: "deps/lucide/icons",
+            line: nil,
+            message: "the pinned Lucide set is not installed"
+          }
+        ]
     end
   end
 
@@ -352,7 +365,9 @@ defmodule Ops.Gates.SourceRules.Web do
     vacuous =
       if "select_view" in pressed and "answer_briefing" in pressed,
         do: [],
-        else: [%{file: @lib, line: nil, message: "the press scan found none of the presses it knows"}]
+        else: [
+          %{file: @lib, line: nil, message: "the press scan found none of the presses it knows"}
+        ]
 
     vacuous ++
       for event <- pressed,
@@ -402,9 +417,12 @@ defmodule Ops.Gates.SourceRules.Web do
       {Enum.sort(declared) == Enum.sort(paths.(guarded)),
        "probe routes declared outside the guard: #{inspect(declared -- paths.(guarded))}"},
       {guarded =~ ~s|live "/probe/interaction"|, "the interaction probe is outside every guard"},
-      {guarded =~ ~s|live "/dev/surfaces", SurfacesProbeLive|, "/dev/surfaces is outside every guard"}
+      {guarded =~ ~s|live "/dev/surfaces", SurfacesProbeLive|,
+       "/dev/surfaces is outside every guard"}
     ]
     |> Enum.reject(&elem(&1, 0))
-    |> Enum.map(&%{file: @router, line: nil, message: elem(&1, 1) <> "; it would ship to production"})
+    |> Enum.map(
+      &%{file: @router, line: nil, message: elem(&1, 1) <> "; it would ship to production"}
+    )
   end
 end

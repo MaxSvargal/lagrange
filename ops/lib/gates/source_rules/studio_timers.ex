@@ -1,6 +1,8 @@
 defmodule Ops.Gates.SourceRules.StudioTimers do
   @moduledoc "No studio timer's message writes an assign on a path with no condition on it (`studio/FR-001/S2`, `studio/FR-005/S1`, `testing/FR-026`)."
 
+  @behaviour Gatehouse.SourceRules
+
   import Ops.Gates.SourceRules
 
   @sources [
@@ -8,6 +10,7 @@ defmodule Ops.Gates.SourceRules.StudioTimers do
     "apps/axonn_web/lib/axonn_web/components/studio/**/*.ex"
   ]
 
+  @impl true
   def rules do
     [
       rule("studio_timers", fn root ->

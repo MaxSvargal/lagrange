@@ -1,6 +1,8 @@
 defmodule Ops.Gates.SourceRules.AshWay do
   @moduledoc "Raw `Repo`/`Ecto` access and Ash reads filtered in memory, each only in its permitted files (`testing/FR-026`)."
 
+  @behaviour Gatehouse.SourceRules
+
   import Ops.Gates.SourceRules
 
   @raw_ecto %{
@@ -135,6 +137,7 @@ defmodule Ops.Gates.SourceRules.AshWay do
     :uniq_by
   ]
 
+  @impl true
   def rules do
     [
       only_in(

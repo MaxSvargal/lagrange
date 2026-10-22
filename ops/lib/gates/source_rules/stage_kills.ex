@@ -1,6 +1,8 @@
 defmodule Ops.Gates.SourceRules.StageKills do
   @moduledoc "A test kills only the stage processes it started (`testing/FR-040`, `testing/FR-068`)."
 
+  @behaviour Gatehouse.SourceRules
+
   import Ops.Gates.SourceRules
 
   @tests [
@@ -10,6 +12,7 @@ defmodule Ops.Gates.SourceRules.StageKills do
     "packages/*/test/**/*.exs"
   ]
 
+  @impl true
   def rules do
     [
       forbids(

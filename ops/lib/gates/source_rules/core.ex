@@ -1,6 +1,8 @@
 defmodule Ops.Gates.SourceRules.Core do
   @moduledoc "The core app's and the packages' rules about their own source (`testing/FR-026`)."
 
+  @behaviour Gatehouse.SourceRules
+
   import Ops.Gates.SourceRules
 
   @engine "packages/axonn_engine/lib/axonn/engine/**/*.ex"
@@ -78,6 +80,7 @@ defmodule Ops.Gates.SourceRules.Core do
   @higher [:Accounts, :Billing, :Metering, :Storage, :Hosting, :Operators]
   @paragraph_floor 40
 
+  @impl true
   def rules do
     call_sites() ++ seams() ++ engine() ++ hosting() ++ tenancy() ++ documents()
   end

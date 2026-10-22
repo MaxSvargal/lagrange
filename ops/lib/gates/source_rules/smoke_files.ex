@@ -3,10 +3,13 @@ defmodule Ops.Gates.SourceRules.SmokeFiles do
   Every smoke file holds journeys and nothing else (`verification/FR-061`).
   """
 
+  @behaviour Gatehouse.SourceRules
+
   import Ops.Gates.SourceRules
 
   @smoke "apps/axonn_web/test/axonn_web/journeys/*_smoke_test.exs"
 
+  @impl true
   def rules, do: [rule("smoke_files_hold_journeys", &check/1)]
 
   @doc "The findings of `smoke_files_hold_journeys` over `root`."

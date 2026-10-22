@@ -5,6 +5,8 @@ defmodule Ops.Gates.SourceRules.OwnerLookup do
   framework core (`testing/FR-030`).
   """
 
+  @behaviour Gatehouse.SourceRules
+
   import Ops.Gates.SourceRules
 
   @owner "packages/axonn_resource/lib/axonn/owner.ex"
@@ -12,6 +14,7 @@ defmodule Ops.Gates.SourceRules.OwnerLookup do
   @scan "{apps,packages,sdk}/*/lib/**/*.ex"
   @data_case_logic ~w(Ecto.Adapters.SQL.Sandbox start_owner TRUNCATE pg_tables drain stop_children)
 
+  @impl true
   def rules do
     [
       only_in(
