@@ -50,7 +50,7 @@ defmodule Axonn.Assets.Upload do
   defp refusal(id, constraints, scope) do
     case scope && Assets.get_asset(id, scope: scope) do
       {:ok, asset} -> List.wrap(of(asset, constraints))
-      _missing_or_foreign -> ["#{id} is not a file you can use"]
+      _missing_or_foreign -> ["one of the chosen files is no longer available; choose it again"]
     end
   end
 
