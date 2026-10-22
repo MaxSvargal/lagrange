@@ -32,6 +32,7 @@ defmodule AxonnApp.MixProject do
 
   defp deps do
     [
+      {:gatehouse, path: "../gatehouse", only: :test},
       {:ash, "~> 3.0"},
       {:lazy_html, "~> 0.1", optional: true},
       {:phoenix, "~> 1.8", optional: true},

@@ -50,7 +50,14 @@ defmodule AxonnTestKit.MixProject do
       {:phoenix, "~> 1.8"},
       {:telemetry, "~> 1.2"},
       {:jason, "~> 1.4"},
-      {:mox, "~> 1.2"}
+      {:mox, "~> 1.2"},
+      gatehouse()
     ]
+  end
+
+  defp gatehouse do
+    if File.exists?(Path.expand("../gatehouse/mix.exs", __DIR__)),
+      do: {:gatehouse, path: "../gatehouse", optional: true},
+      else: {:gatehouse, "~> 0.1", optional: true}
   end
 end

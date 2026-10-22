@@ -41,6 +41,7 @@ defmodule AxonnSite.MixProject do
 
   defp deps do
     [
+      {:gatehouse, path: "../../sdk/gatehouse", only: :test},
       {:req, "~> 0.5"},
       {:jason, "~> 1.2"},
       {:lazy_html, "~> 0.1"},

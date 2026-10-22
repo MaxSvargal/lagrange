@@ -42,16 +42,7 @@ defmodule Ops.Lanes do
   def split(_name), do: :single
 
   @impl true
-  def prepare(lanes, dir) do
-    lanes
-    |> with_generated_deps(dir)
-    |> Enum.map(fn {name, app_dir, args, env} ->
-      case List.keyfind(env, "GATEHOUSE_TEST_PASSES", 0) do
-        {_, run} -> {name, app_dir, args, [{"AXONN_TEST_PASSES", run} | env]}
-        nil -> {name, app_dir, args, env}
-      end
-    end)
-  end
+  def prepare(lanes, dir), do: with_generated_deps(lanes, dir)
 
   @impl true
   def compiled("apps/" <> _app), do: ["--no-compile", "--no-deps-check"]

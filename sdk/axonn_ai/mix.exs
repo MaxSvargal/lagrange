@@ -32,6 +32,7 @@ defmodule AxonnAi.MixProject do
 
   defp deps do
     [
+      {:gatehouse, path: "../gatehouse", only: :test},
       {:req, "~> 0.5"},
       {:plug, "~> 1.15"},
       {:jason, "~> 1.4"},

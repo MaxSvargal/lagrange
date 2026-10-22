@@ -59,6 +59,7 @@ defmodule AxonnGen.MixProject do
 
   defp deps do
     [
+      {:gatehouse, path: "../gatehouse", only: :test},
       app(),
       {:igniter, "~> 0.6", optional: true},
       {:ash, "~> 3.0"},

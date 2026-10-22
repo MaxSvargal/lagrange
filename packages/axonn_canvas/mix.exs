@@ -37,6 +37,7 @@ defmodule AxonnCanvas.MixProject do
 
   defp deps do
     [
+      {:gatehouse, path: "../../sdk/gatehouse", only: :test},
       {:jason, "~> 1.2"},
       {:lazy_html, "~> 0.1"},
       {:stream_data, "~> 1.0", only: :test},

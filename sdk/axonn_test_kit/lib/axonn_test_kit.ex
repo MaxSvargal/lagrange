@@ -13,7 +13,7 @@ defmodule AxonnTestKit do
   @idle_db AxonnTestKit.IdleDb
   @pool_waits AxonnTestKit.PoolWaits
   @compile {:no_warn_undefined,
-            [@idle_db, @pool_waits, Ops.TestClosure.Recorder, Ecto.Adapters.SQL.Sandbox]}
+            [@idle_db, @pool_waits, Gatehouse.Tests.Recorder, Ecto.Adapters.SQL.Sandbox]}
 
   @surface [
     %{
@@ -326,21 +326,8 @@ defmodule AxonnTestKit do
       )
 
   defp record(env) do
-    recorder = Ops.TestClosure.Recorder
-
-    cond do
-      !env["AXONN_TEST_PASSES"] ->
-        :ok
-
-      Code.ensure_loaded?(recorder) ->
-        recorder.attach()
-
-      path = Tiers.project_file("ops/lib/test_closure/recorder.ex") ->
-        Code.require_file(path)
-        recorder.attach()
-
-      true ->
-        :ok
-    end
+    if env["GATEHOUSE_TEST_PASSES"] && Code.ensure_loaded?(Gatehouse.Tests.Recorder),
+      do: Gatehouse.Tests.Recorder.attach(),
+      else: :ok
   end
 end

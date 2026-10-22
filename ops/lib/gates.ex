@@ -690,12 +690,12 @@ defmodule Ops.Gates do
   def main(argv), do: Mix.raise("usage: mix gates.run precommit|prepush, got #{inspect(argv)}")
 
   defp run_gate(:prepush, opts) do
-    store = Ops.TestClosure.Store.default(@root)
+    store = Gatehouse.Tests.Store.default(@root)
     started = System.os_time(:second)
-    graph = Ops.TestClosure.Affected.snapshot(@root, store)
+    graph = Gatehouse.Tests.Affected.snapshot(@root, store)
     results = run(list(:prepush), opts)
 
-    case Ops.TestClosure.Affected.moved(graph, store, started) do
+    case Gatehouse.Tests.Affected.moved(graph, store, started) do
       [] ->
         :ok
 
@@ -1143,23 +1143,23 @@ defmodule Ops.Gates do
     {listed, 0} =
       System.cmd("git", ["grep", "-lE", @test_system, "--", "test/*_test.exs"], cd: app)
 
-    store = Ops.TestClosure.Store.default(@root)
-    graph = Ops.TestClosure.Affected.graph(@root, store)
+    store = Gatehouse.Tests.Store.default(@root)
+    graph = Gatehouse.Tests.Affected.graph(@root, store)
     listed = for file <- String.split(listed), do: Path.join("apps/axonn", file)
 
-    case Ops.TestClosure.unpassed_in(graph, store, listed) do
+    case Gatehouse.Tests.Closure.unpassed_in(graph, store, listed) do
       [] ->
         Mix.shell().info("test_system: #{length(listed)} files, every one recorded passing")
 
       due ->
-        selection = Ops.TestClosure.Affected.selection(graph, store, due)
+        selection = Gatehouse.Tests.Affected.selection(graph, store, due)
 
         tmp = Path.join(System.tmp_dir!(), "axonn-test-system-#{System.pid()}")
         File.mkdir_p!(tmp)
 
         env = [
           {"MIX_ENV", "test"},
-          {"AXONN_TEST_PASSES", selection.run},
+          {"GATEHOUSE_TEST_PASSES", selection.run},
           {"TMPDIR", tmp <> "/"}
         ]
 
@@ -1310,27 +1310,27 @@ defmodule Ops.Gates do
 
   defp product_repeat(runs) do
     with {:ok, paths} <- Gatehouse.ChangedFiles.list("origin/main") do
-      passes = Ops.TestClosure.Store.default(@root)
+      passes = Gatehouse.Tests.Store.default(@root)
       steady = Path.join(Path.dirname(passes), "axonn-test-steady")
-      graph = Ops.TestClosure.Affected.graph(@root, passes)
+      graph = Gatehouse.Tests.Affected.graph(@root, passes)
 
       affected =
-        for {test, _because} <- Ops.TestClosure.affected_in(graph, paths),
-            Ops.TestClosure.app_dir(test) in Ops.ProductTests.apps(),
+        for {test, _because} <- Gatehouse.Tests.Closure.affected_in(graph, paths),
+            Gatehouse.Tests.Closure.app_dir(test) in Ops.ProductTests.apps(),
             do: test
 
-      selected = Ops.TestClosure.Affected.part(graph, affected, :product)
+      selected = Gatehouse.Tests.Affected.part(graph, affected, :product)
       global = affected -- selected
 
       keys = %{
-        pass: Ops.TestClosure.keys_in(graph, selected),
-        steady: Ops.TestClosure.keys_in(graph, selected, &Ops.TestClosure.test_tree?/1)
+        pass: Gatehouse.Tests.Closure.keys_in(graph, selected),
+        steady: Gatehouse.Tests.Closure.keys_in(graph, selected, &Gatehouse.Tests.Closure.test_tree?/1)
       }
 
-      due = Enum.reject(selected, &Ops.TestClosure.Store.passed?(steady, keys.steady[&1]))
+      due = Enum.reject(selected, &Gatehouse.Tests.Store.passed?(steady, keys.steady[&1]))
 
       reports =
-        for {app, tests} <- Enum.group_by(due, &Ops.TestClosure.app_dir/1),
+        for {app, tests} <- Enum.group_by(due, &Gatehouse.Tests.Closure.app_dir/1),
             report <- repeat_files(app, tests, runs, keys, steady, passes),
             do: report
 
@@ -1427,8 +1427,8 @@ defmodule Ops.Gates do
 
     if length(results) == runs do
       for {test, file} <- batch, file not in failed do
-        Ops.TestClosure.Store.record(steady, keys.steady[test])
-        Ops.TestClosure.Store.record(passes, keys.pass[test])
+        Gatehouse.Tests.Store.record(steady, keys.steady[test])
+        Gatehouse.Tests.Store.record(passes, keys.pass[test])
       end
     end
 
