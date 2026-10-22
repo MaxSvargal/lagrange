@@ -29,7 +29,12 @@ defmodule Axonn.Product.Dsl do
     schema: [
       name: [type: :atom, required: true],
       sender: [type: :module, required: true, doc: "The module that sends its notification."],
-      default: [type: :boolean, default: false, doc: "Whether it is on before a person answers."]
+      default: [type: :boolean, default: false, doc: "Whether it is on before a person answers."],
+      urgent?: [
+        type: :boolean,
+        default: false,
+        doc: "Whether linking a messenger chat switches it on there (`accounts/FR-045`)."
+      ]
     ]
   }
 

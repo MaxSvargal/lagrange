@@ -2022,6 +2022,91 @@ Then:
   authorize_if: actor is a member of the organization this membership belongs to
 ```
 
+### `Axonn.Accounts.MessengerLink`
+
+**Multitenancy:** none declared. Isolation for this resource is by placement or policy, not by strategy -- see the resource moduledoc for which, and why.
+
+#### Attributes
+
+| Name | Type | Nullable | Public | Default |
+|---|---|---|---|---|
+| `address` | `String` | yes | yes | -- |
+| `channel` | `Atom` | no | yes | -- |
+| `disabled_at` | `UtcDatetimeUsec` | yes | yes | -- |
+| `disabled_reason` | `Atom` | yes | yes | -- |
+| `id` | `UUIDv7` | no | yes | _opaque (function)_ |
+| `linked_at` | `UtcDatetimeUsec` | yes | yes | -- |
+| `token_expires_at` | `UtcDatetimeUsec` | yes | no | -- |
+| `token_hash` | `Binary` | yes | no | -- |
+| `user_id` | `UUID` | no | yes | -- |
+
+#### Identities
+
+- `one_per_channel`: `user_id`, `channel`
+
+#### Relationships
+
+- `user` (`belongs_to`) -> `Axonn.Accounts.User`
+
+#### Actions
+
+- **`offer`** (`create`)
+  - Issues the acting person a one-time token for linking a chat on `channel`, valid for 15 minutes; any chat already linked stays until a new one is. The token is in `__metadata__.token` of the result and nowhere else.
+  - change set_attribute(attribute: `:user_id`, value: `{:_actor, :id}`)
+  - change `Axonn.Accounts.MessengerLink.Changes.IssueToken`(lifetime: `900`)
+  - change `Axonn.Resource.Changes.ReportTenant`
+- **`at_address`** (`read`)
+  - Every enabled link to one chat. Read by the bot's handler and the channel port.
+  - arg `address`: `String`, nullable no
+  - arg `channel`: `Atom`, nullable no
+  - filter `(channel == {:_arg, :channel}) and (address == {:_arg, :address}) and is_nil(disabled_at)`
+- **`by_token`** (`read`)
+  - The link a token was issued for, by the token's hash. Read by the bot's handler.
+  - arg `channel`: `Atom`, nullable no
+  - arg `token_hash`: `Binary`, nullable no
+  - filter `(channel == {:_arg, :channel}) and (token_hash == {:_arg, :token_hash})`
+- **`enabled_for`** (`read`)
+  - One person's enabled links. Read by the notification path, which has no actor.
+  - arg `user_id`: `UUID`, nullable no
+  - filter `(user_id == {:_arg, :user_id}) and not is_nil(address) and is_nil(disabled_at)`
+- **`mine`** (`read`)
+  - The acting person's messenger links.
+  - filter `user_id == {:_actor, :id}`
+- **`disable`** (`update`)
+  - Stops delivery to the linked chat: the person unlinked it, sent /stop, or blocked the bot.
+  - arg `reason`: `Atom`, nullable no
+  - change set_attribute(attribute: `:disabled_at`, value: _opaque (function)_)
+  - change set_attribute(attribute: `:disabled_reason`, value: arg(reason))
+  - change `Axonn.Accounts.MessengerLink.Changes.Broadcast`
+  - change `Axonn.Resource.Changes.ReportTenant`
+- **`link`** (`update`)
+  - Spends an unexpired token and makes `address` the person's chat on the channel, replacing any earlier one, and switches the product's urgent subjects on there.
+  - arg `address`: `String`, nullable no
+  - arg `token`: `String`, nullable no
+  - change `Axonn.Accounts.MessengerLink.Changes.Link`
+  - change `Axonn.Accounts.MessengerLink.Changes.Broadcast`
+  - change `Axonn.Resource.Changes.ReportTenant`
+
+#### Resource-level changes
+
+Applied to every action of the matching type, not to one action.
+
+- validate `Axonn.Accounts.Validations.Declared`(field: `:channel`, among: `:channels`)
+
+#### Policies
+
+```
+When:
+  action == :offer
+Then:
+  authorize_if: relating this.user to the actor
+  
+When:
+  action in [:mine, :disable]
+Then:
+  authorize_if: record.user == actor
+```
+
 ### `Axonn.Accounts.NotificationPreference`
 
 **Multitenancy:** none declared. Isolation for this resource is by placement or policy, not by strategy -- see the resource moduledoc for which, and why.
@@ -2030,6 +2115,7 @@ Then:
 
 | Name | Type | Nullable | Public | Default |
 |---|---|---|---|---|
+| `channel` | `Atom` | no | yes | `:email` |
 | `enabled` | `Boolean` | no | yes | `false` |
 | `id` | `UUIDv7` | no | yes | _opaque (function)_ |
 | `subject` | `Atom` | no | yes | -- |
@@ -2039,7 +2125,7 @@ Then:
 
 #### Identities
 
-- `unique_preference`: `user_id`, `tenant_id`, `subject`, `subject_ref`
+- `unique_preference`: `user_id`, `tenant_id`, `subject`, `subject_ref`, `channel`
 
 #### Relationships
 
@@ -2050,6 +2136,16 @@ Then:
 - **`set`** (`create`)
   - Records one person's answer for one subject in one organization. Setting the same preference again updates that record rather than adding one.
   - change `Axonn.Resource.Changes.ReportTenant`
+- **`switch_on_unless_answered`** (`create`)
+  - Turns one subject on for one channel unless the person already answered for that subject and channel, whose answer stands (`accounts/FR-045`).
+  - change set_attribute(attribute: `:enabled`, value: `true`)
+  - change `Axonn.Resource.Changes.ReportTenant`
+- **`declined_email_for`** (`read`)
+  - Everyone who turned one subject off on email in one organization. Read by the notification path for a subject that is on by default.
+  - arg `subject`: `Atom`, nullable no
+  - arg `subject_ref`: `UUID`, nullable yes
+  - arg `tenant_id`: `UUID`, nullable no
+  - filter `(tenant_id == {:_arg, :tenant_id}) and (subject == {:_arg, :subject}) and (channel == :email) and (enabled == false) and ((is_nil({:_arg, :subject_ref}) and is_nil(subject_ref)) or (subject_ref == {:_arg, :subject_ref}))`
 - **`enabled_for`** (`read`)
   - Everyone who asked to be told about one subject in one organization. Read by the notification path, which has no actor.
   - arg `subject`: `Atom`, nullable no
@@ -2061,12 +2157,24 @@ Then:
   - arg `tenant_id`: `UUID`, nullable no
   - filter `tenant_id == {:_arg, :tenant_id}`
   - prepare build(options: `[sort: [subject: :asc]]`)
+- **`held_by`** (`read`)
+  - One person's answers for one subject in one organization, every channel. Read by the notification path, which has no actor.
+  - arg `subject`: `Atom`, nullable no
+  - arg `subject_ref`: `UUID`, nullable yes
+  - arg `tenant_id`: `UUID`, nullable no
+  - arg `user_id`: `UUID`, nullable no
+  - filter `(user_id == {:_arg, :user_id}) and (tenant_id == {:_arg, :tenant_id}) and (subject == {:_arg, :subject}) and ((is_nil({:_arg, :subject_ref}) and is_nil(subject_ref)) or (subject_ref == {:_arg, :subject_ref}))`
+- **`on_channel`** (`read`)
+  - Every answer the acting person holds on one channel, in every organization.
+  - arg `channel`: `Atom`, nullable no
+  - filter `channel == {:_arg, :channel}`
 
 #### Resource-level changes
 
 Applied to every action of the matching type, not to one action.
 
 - validate `Axonn.Accounts.Validations.Declared`(field: `:subject`, among: `:subjects`)
+- validate `Axonn.Accounts.Validations.Declared`(field: `:channel`, among: `:channels`)
 
 #### Policies
 
