@@ -1855,6 +1855,35 @@ loading a file by path.
 - **THEN** `test.affected` runs `gatehouse.affected`, `test.lanes` runs `gatehouse.lanes` and `test.quarantine` runs `gatehouse.quarantine`
 - **AND** root `mix.exs` defines no `test_side_by_side`, `retry_failures` or `partitioned` function
 
+### Requirement: `testing/FR-079` — the repeat check runs the branch's own tests after the suites and tells load from order
+
+`prepush`'s product repeat check SHALL select only the product test files
+that the branch adds or changes against its merge-base with `origin/main`.
+It SHALL run after `test.affected`, `test.contracts` and `test.tiers`, and
+none of those SHALL wait on it.
+
+Before it reports a test whose outcome differed between seeds, it SHALL
+run that test's file alone with the seed under which the test failed:
+
+- If the test fails alone, it SHALL be reported as depending on the seed, with that seed (`testing/FR-015`).
+- If the test passes alone, it SHALL be reported as load-sensitive, naming its failed assertion. The step SHALL NOT fail on that report, and the file SHALL NOT be recorded as steady.
+
+#### Scenario: a test file the branch did not touch is not repeated {#testing/FR-079/S1}
+- **WHEN** the branch changes one product test file and one `lib` module that 200 other test files load
+- **THEN** the repeat check runs that one test file and no other
+
+#### Scenario: a flake in the repeat check does not skip the suites {#testing/FR-079/S2}
+- **WHEN** the repeat check fails in a prepush run
+- **THEN** `test.affected`, `test.contracts` and `test.tiers` have already run and report their own result, not "skipped"
+
+#### Scenario: a test that passes alone is reported as load-sensitive {#testing/FR-079/S3}
+- **WHEN** a test fails under one seed because a timeout ran out, and passes when its file runs alone with that seed
+- **THEN** the repeat check reports it as load-sensitive with its assertion, does not report it as depending on the seed, and does not fail
+
+#### Scenario: a test that fails alone is reported with its seed {#testing/FR-079/S4}
+- **WHEN** a test fails under one seed and fails again when its file runs alone with that seed
+- **THEN** the repeat check fails and names the test and the seed
+
 ### Requirement: `testing/FR-042` — a generated app in a test builds offline from a run-scoped dependency cache, and a product user's build never does
 
 A gate run SHALL fetch and compile a generated app's dependencies once,
@@ -1910,35 +1939,6 @@ last passing run. No item SHALL be left untested by the composition.
 - **GIVEN** a passing run, then a change to one catalog item's source
 - **WHEN** the catalog tests are selected
 - **THEN** that item's own suite is selected and no other item's is
-
-### Requirement: `testing/FR-079` — the repeat check runs the branch's own tests after the suites and tells load from order
-
-`prepush`'s product repeat check SHALL select only the product test files
-that the branch adds or changes against its merge-base with `origin/main`.
-It SHALL run after `test.affected`, `test.contracts` and `test.tiers`, and
-none of those SHALL wait on it.
-
-Before it reports a test whose outcome differed between seeds, it SHALL
-run that test's file alone with the seed under which the test failed:
-
-- If the test fails alone, it SHALL be reported as depending on the seed, with that seed (`testing/FR-015`).
-- If the test passes alone, it SHALL be reported as load-sensitive, naming its failed assertion. The step SHALL NOT fail on that report, and the file SHALL NOT be recorded as steady.
-
-#### Scenario: a test file the branch did not touch is not repeated {#testing/FR-079/S1}
-- **WHEN** the branch changes one product test file and one `lib` module that 200 other test files load
-- **THEN** the repeat check runs that one test file and no other
-
-#### Scenario: a flake in the repeat check does not skip the suites {#testing/FR-079/S2}
-- **WHEN** the repeat check fails in a prepush run
-- **THEN** `test.affected`, `test.contracts` and `test.tiers` have already run and report their own result, not "skipped"
-
-#### Scenario: a test that passes alone is reported as load-sensitive {#testing/FR-079/S3}
-- **WHEN** a test fails under one seed because a timeout ran out, and passes when its file runs alone with that seed
-- **THEN** the repeat check reports it as load-sensitive with its assertion, does not report it as depending on the seed, and does not fail
-
-#### Scenario: a test that fails alone is reported with its seed {#testing/FR-079/S4}
-- **WHEN** a test fails under one seed and fails again when its file runs alone with that seed
-- **THEN** the repeat check fails and names the test and the seed
 
 ### Requirement: `testing/FR-080` — a promoted grader is a ledger row, not an archived copy
 
