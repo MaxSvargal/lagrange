@@ -56,6 +56,19 @@ defmodule Axonn.Engine.Test.DriveTest do
     assert error.message =~ "stages/shout scheduled"
   end
 
+  @tag subject: "agents/FR-447/stage-processes"
+  test "a stage running is a stage process, and a parked run leaves none",
+       %{scope: scope, supervisor: supervisor} do
+    fill(supervisor)
+    blockers = Enum.filter(Task.Supervisor.children(supervisor), &blocker?/1)
+    assert blockers != []
+    assert Enum.all?(blockers, &(&1 in stage_processes()))
+
+    release(supervisor)
+    assert run(EchoPipeline, "say it", scope: scope).stop == :gate
+    assert stage_processes() == []
+  end
+
   defp fill(supervisor) do
     parent = self()
     spawn(fn -> send(parent, {:filled, start_until_full(supervisor)}) end)
