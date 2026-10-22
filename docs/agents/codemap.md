@@ -94,6 +94,7 @@ and it has its own daisyUI components. Capability: `admin-console`.
 | `openspec/specs/<capability>/` | How the system behaves today |
 | `openspec/changes/` | Work in flight; `archive/` is frozen history |
 | `ops/scripts/` | `run_timeline.exs`, `domain_inventory.exs`, `domain_graph.exs`, `context_exports.exs`, the frozen-corpus checks |
-| `ops/lib/mutation/` | `mix mutate` (`Ops.Mutation`); loaded by the root alias, compiled into no app |
+| `ops/` | `axonn_ops`: Axonn's gates (`Ops.Gates`), planner, source rules and graph sources |
+| `sdk/gatehouse/`, `sdk/gatehouse_openspec/` | The dev tooling the root aliases call (gates, tests, mutation, `Gatehouse.Graph`) and its OpenSpec checks; configured by `.gatehouse.exs` |
 | `.loop/` | What the pawl runner reads |
 | `docs/legacy/` | The frozen Spec Kit corpus; never edit |

@@ -90,7 +90,8 @@ you finish.
 ## Ceilings and baselines do not collide
 
 Concurrent branches raise and lower the same bookkeeping files, so these
-merge by row key, not as text (`ops/scripts/bookkeeping_merge.exs`,
+merge by row key, not as text (`Gatehouse.Bookkeeping`, run by
+`ops/scripts/bookkeeping_merge.exs`,
 registered by `mix setup`; [gates.md](gates.md)). Two branches that touch
 different rows of `studio-surface.ceiling` merge cleanly, and a ceiling row
 both changed takes the lower value of each field. A conflict in

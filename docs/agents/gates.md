@@ -191,7 +191,7 @@ declares no fix, and `mix gates.check --write` regenerates it.
   test.affected` runs the test files whose closure key has no recorded pass,
   beside other steps (`testing/FR-072`) on one key snapshot
   (`testing/FR-073`). `mix test.lanes --full` is the whole tree (`testing/FR-004`),
-  the run after a change to `ops/ports.exs` or `Ops.TestClosure`.
+  the run after a change to `ops/ports.exs` or `Gatehouse.Tests.Closure`.
 - **`prepush` runs every open change's contract graders and the CI-only
   tiers in the same pool** (`mix test.affected --gate`). `mix
   test.contracts [<change>]` gives a lane per app its `contract.yaml` names;
