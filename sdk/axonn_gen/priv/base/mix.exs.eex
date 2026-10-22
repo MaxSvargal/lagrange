@@ -10,7 +10,8 @@ defmodule <%= @otp %>.MixProject do
       elixirc_paths: elixirc_paths(Mix.env()),
       # Without this listener every recompile logs a missing-listener warning.
       listeners: [Phoenix.CodeReloader],
-      deps: deps()
+      deps: deps(),
+      aliases: [precommit: "gatehouse.run precommit", prepush: "gatehouse.run prepush"]
     ]
   end
 

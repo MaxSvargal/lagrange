@@ -59,12 +59,18 @@ defmodule AxonnGen.MixProject do
 
   defp deps do
     [
-      {:gatehouse, path: "../gatehouse", only: :test},
+      gatehouse(),
       app(),
       {:igniter, "~> 0.6", optional: true},
       {:ash, "~> 3.0"},
       {:ex_doc, "~> 0.34", only: :dev, runtime: false}
     ]
+  end
+
+  defp gatehouse do
+    if File.exists?(Path.expand("../gatehouse/mix.exs", __DIR__)),
+      do: {:gatehouse, path: "../gatehouse", optional: true},
+      else: {:gatehouse, "~> 0.1", optional: true}
   end
 
   defp app do

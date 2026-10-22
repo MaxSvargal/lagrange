@@ -1,7 +1,7 @@
 defmodule Mix.Tasks.AxonnGen.CheckTests do
   @example "mix axonn_gen.check_tests"
   @moduledoc """
-  Prints the `AxonnGen.TestHygiene` findings on the test lines changed since
+  Prints the `AxonnGen.TestHygiene.Check` findings on the test lines changed since
   the last commit, each with the test-kit entry to use instead
   (`testing/FR-054`). Outside a git repository every test line counts. It
   advises and always exits 0.
@@ -15,15 +15,14 @@ defmodule Mix.Tasks.AxonnGen.CheckTests do
   use Mix.Task
 
   alias AxonnGen.TestHygiene
+  alias AxonnGen.TestHygiene.Check
 
   @impl Mix.Task
   def run(_argv) do
-    findings = TestHygiene.findings_in(".", added())
+    findings = Check.findings(".", added())
 
     for finding <- findings do
-      Mix.shell().info(
-        "#{finding.file}:#{finding.line}: #{finding.rule}, use #{finding.instead} #{finding.hint}"
-      )
+      Mix.shell().info("#{finding.file}:#{finding.line}: #{finding.rule}, #{finding.message}")
     end
 
     if findings == [], do: Mix.shell().info("No test line bypasses the test kit.")
