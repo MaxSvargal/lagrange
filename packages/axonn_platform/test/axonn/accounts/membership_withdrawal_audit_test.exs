@@ -2,7 +2,7 @@
 # running the day that change was archived. It is here rather than rewritten
 # because nothing else in the suite grades this behaviour: a `git grep` over
 # `apps/*/test` for the actions it exercises matched no other file.
-# `Axonn.OpenspecCheck.ArchivedScenarios` holds the pair together, and
+# `Gatehouse.OpenSpec.ArchivedScenarios` holds the pair together, and
 # the `@tag scenario:` lines below are kept so the criterion each assertion
 # answers stays readable from the test itself.
 

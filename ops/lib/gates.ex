@@ -279,8 +279,7 @@ defmodule Ops.Gates do
 
   defp axonn_check(name, parts, fix: fix) do
     module = Module.concat(parts)
-    tree = Module.concat([Axonn, OpenspecCheck, Tree])
-    %Step{name: name, fix: fix, run: fn _argv -> module.check(tree.load()) end}
+    %Step{name: name, fix: fix, run: fn _argv -> module.check(Gatehouse.OpenSpec.Tree.load()) end}
   end
 
   defp checks do
@@ -928,10 +927,10 @@ defmodule Ops.Gates do
   end
 
   defp repoint do
-    for %{file: file, to: to} <- Ops.PromotedPointers.fix(@root),
+    for %{file: file, to: to} <- Gatehouse.OpenSpec.PromotedPointers.fix(@root),
         do: Mix.shell().info("promoted-to: #{file} -> #{to}")
 
-    case @root |> Ops.GraderRefs.fix() |> Ops.GraderRefs.report() do
+    case @root |> Gatehouse.OpenSpec.GraderRefs.fix() |> Gatehouse.OpenSpec.GraderRefs.report() do
       "" -> :ok
       report -> Mix.shell().info(String.trim_trailing(report))
     end
@@ -1346,8 +1345,9 @@ defmodule Ops.Gates do
         do: Mix.shell().info([:yellow, "  reported: #{where(app, finding)} #{finding.detail}"])
 
     links =
-      for finding <- Ops.ScenarioLinks.for_diff(@root, if(whole?, do: [], else: paths)),
-          do: "  #{finding.file}#{if finding.line, do: ":#{finding.line}"} #{finding.detail}"
+      for finding <-
+            Gatehouse.OpenSpec.ScenarioLinks.for_diff(@root, if(whole?, do: [], else: paths)),
+          do: "  #{finding.file}#{if finding.line, do: ":#{finding.line}"} #{finding.message}"
 
     findings =
       for({app, finding} <- hard, do: "  #{where(app, finding)} #{finding.detail}") ++ links
