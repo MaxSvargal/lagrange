@@ -43,6 +43,11 @@ defmodule Axonn.Billing do
     resource Subscription do
       define(:get_subscription, action: :read, get_by: [:id])
       define(:unended_subscriptions, action: :unended_for_tenant, args: [:tenant_id])
+      define(:start_subscription, action: :start)
+      define(:renew_subscription, action: :renew)
+      define(:change_subscription_plan, action: :change_plan, args: [:plan_id])
+      define(:cancel_subscription, action: :cancel)
+      define(:convert_subscription, action: :convert)
 
       define(:request_subscription_plan_change,
         action: :request_plan_change,
@@ -57,6 +62,17 @@ defmodule Axonn.Billing do
       define(:request_subscription_credit,
         action: :request_credit,
         args: [:subscription_id, :amount, :reason]
+      )
+    end
+
+    resource Axonn.Billing.SubscriptionCharge do
+      define(:open_subscription_charge, action: :open)
+      define(:settle_subscription_charge, action: :settle)
+
+      define(:subscription_charge_by_payment,
+        action: :by_payment,
+        args: [:provider, :ref],
+        get?: true
       )
     end
 
@@ -112,8 +128,9 @@ defmodule Axonn.Billing do
 
   defp declared_payments, do: Axonn.Product.Declaration.identity().payments
 
+  @doc "Whether the release bills: a payments provider, or a provider-owned subscription's provider."
   @spec enabled?() :: boolean()
-  def enabled?, do: provider() != nil
+  def enabled?, do: payments?() or provider() != nil
 
   @doc "The secret provider webhooks are signed with."
   @spec webhook_secret() :: Axonn.Billing.Secret.t() | nil
@@ -247,19 +264,30 @@ defmodule Axonn.Billing do
   end
 
   @doc """
-  Asks the provider to move `subscription` to `plan`. The mirror follows the
-  provider's event.
+  An operator's move of `subscription` to `plan`, audited with `reason`:
+  charged and applied at once for a subscription the platform owns, asked
+  of the provider for one it still owns.
   """
   def request_plan_change(subscription, plan, reason, opts),
     do: request_subscription_plan_change(subscription.id, plan.id, reason, opts)
 
-  @doc "Asks the provider to cancel `subscription`."
+  @doc "An operator's cancellation of `subscription` at its period end, audited with `reason`."
   def request_cancel(subscription, reason, opts),
     do: request_subscription_cancel(subscription.id, reason, opts)
 
-  @doc "Asks the provider to credit the customer `amount` in the minor unit."
+  @doc "An operator's credit of `amount` in the minor unit to `subscription`'s customer."
   def request_credit(subscription, amount, reason, opts),
     do: request_subscription_credit(subscription.id, amount, reason, opts)
+
+  @doc "The platform's own subscriptions (`billing/FR-003`): `Axonn.Billing.Subscriptions`."
+  defdelegate checkout(tenant, plan, return_url, opts), to: Axonn.Billing.Subscriptions
+  defdelegate confirm_checkouts(tenant_id), to: Axonn.Billing.Subscriptions
+  defdelegate checkout_pending?(tenant_id), to: Axonn.Billing.Subscriptions, as: :pending?
+  defdelegate notification(conn), to: Axonn.Billing.Subscriptions
+  defdelegate pay_now(subscription, return_url, opts), to: Axonn.Billing.Subscriptions
+  defdelegate change_plan(subscription, plan), to: Axonn.Billing.Subscriptions
+  defdelegate cancel(subscription), to: Axonn.Billing.Subscriptions
+  defdelegate owned?(subscription), to: Axonn.Billing.Subscriptions
 
   @doc "Credit packs (`billing/FR-022`): `Axonn.Billing.CreditPacks`."
   defdelegate seed_credit_packs(), to: Axonn.Billing.CreditPacks, as: :seed
@@ -269,7 +297,6 @@ defmodule Axonn.Billing do
     to: Axonn.Billing.CreditPacks,
     as: :buy
 
-  defdelegate credit_pack_notification(conn), to: Axonn.Billing.CreditPacks, as: :notification
   defdelegate confirm_credit_purchase(purchase), to: Axonn.Billing.CreditPacks, as: :confirm
   defdelegate open_credit_purchases(tenant_id), to: Axonn.Billing.CreditPacks, as: :open_purchases
   defdelegate credit_balance(tenant_id), to: Axonn.Billing.CreditPacks, as: :balance
@@ -277,6 +304,15 @@ defmodule Axonn.Billing do
   @doc "Whether a payments provider takes this release's payments."
   @spec payments?() :: boolean()
   def payments?, do: not is_nil(Axonn.Billing.Payments.provider())
+
+  @doc "Whether `source` is the payments provider's notification source."
+  @spec payments_source?(String.t()) :: boolean()
+  def payments_source?(source) do
+    case Axonn.Billing.Payments.provider() do
+      nil -> false
+      provider -> provider.id() == source
+    end
+  end
 
   @doc "Where `tenant_id` stands in its period: `Axonn.Billing.PeriodStanding`."
   @spec period_standing(Ash.UUID.t()) ::

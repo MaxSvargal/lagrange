@@ -91,8 +91,8 @@ defmodule Axonn.Billing.Subscription do
       public?(true)
     end
 
+    # A provider-owned subscription's id there; nil for one the platform owns.
     attribute :subscription_ref, :string do
-      allow_nil?(false)
       public?(true)
     end
 
@@ -114,7 +114,45 @@ defmodule Axonn.Billing.Subscription do
 
     # The provider's time of the last event applied: the out-of-order guard.
     attribute :provider_updated_at, :utc_datetime_usec do
+      public?(true)
+    end
+
+    attribute :method_ref, :string do
+      public?(true)
+    end
+
+    attribute :currency, :string do
       allow_nil?(false)
+      public?(true)
+      default("USD")
+    end
+
+    attribute :renewal_attempt, :integer do
+      allow_nil?(false)
+      public?(true)
+      default(1)
+      constraints(min: 1)
+    end
+
+    attribute :cancel_at_period_end, :boolean do
+      allow_nil?(false)
+      public?(true)
+      default(false)
+    end
+
+    attribute :retry_at, :utc_datetime_usec do
+      public?(true)
+    end
+
+    attribute :action_url, :string do
+      public?(true)
+    end
+
+    attribute :failure_reason, :string do
+      public?(true)
+    end
+
+    attribute :converted_at, :utc_datetime_usec do
       public?(true)
     end
 
@@ -172,7 +210,8 @@ defmodule Axonn.Billing.Subscription do
       description("""
       Applies the state a provider event reported. A row that already reflects
       a provider time at or after this event's is left as it is, so events
-      applied in any order end in the newest one's state. Re-derives the
+      applied in any order end in the newest one's state, and a converted
+      row ignores them (`billing/FR-021`). Re-derives the
       tenant's plan in the same transaction and tells the tenant's open pages.
       """)
 
@@ -199,10 +238,95 @@ defmodule Axonn.Billing.Subscription do
         :updated_at
       ])
 
-      upsert_condition(expr(provider_updated_at < upsert_conflict(:provider_updated_at)))
+      upsert_condition(
+        expr(is_nil(converted_at) and provider_updated_at < upsert_conflict(:provider_updated_at))
+      )
+
       return_skipped_upsert?(true)
 
       change(Axonn.Billing.Changes.DeriveTenantPlan)
+    end
+
+    create :start do
+      description("""
+      Starts a subscription from a checkout payment confirmed paid: the plan,
+      the saved method and the first period. Marks that payment's charge paid
+      and re-derives the tenant's plan in the same transaction.
+      """)
+
+      accept([
+        :tenant_id,
+        :plan_id,
+        :provider,
+        :method_ref,
+        :currency,
+        :current_period_start,
+        :current_period_end
+      ])
+
+      argument(:payment_ref, :string, allow_nil?: false)
+
+      change(set_context(%{warn_on_transaction_hooks?: false}))
+      change(set_attribute(:status, :active))
+      change(set_attribute(:renewal_attempt, 1))
+      change(Axonn.Billing.Changes.SettleStartCharge)
+      change(Axonn.Billing.Changes.DeriveTenantPlan)
+    end
+
+    update :renew do
+      description("""
+      Charges the next period once it is due, the plan's price plus the
+      closed period's overage, under a key derived from the period and the
+      attempt. Paid moves the period on; declined makes the subscription
+      past due with the next attempt scheduled; past the grace period it
+      ends. A rerun confirms the charge already made.
+      """)
+
+      require_atomic?(false)
+      accept([:method_ref])
+      change(get_and_lock_for_update())
+      change(Axonn.Billing.Changes.Renew)
+      change(Axonn.Billing.Changes.DeriveTenantPlan)
+    end
+
+    update :change_plan do
+      description("""
+      Moves the subscription to another plan. The prorated difference is
+      charged to the saved method, and the plan changes once it is paid; a
+      declined charge leaves the plan as it was.
+      """)
+
+      require_atomic?(false)
+      argument(:plan_id, :uuid, allow_nil?: false)
+      change(set_context(%{warn_on_transaction_hooks?: false}))
+      change(get_and_lock_for_update())
+      change(Axonn.Billing.Changes.ChangePlan)
+      change(Axonn.Billing.Changes.DeriveTenantPlan)
+    end
+
+    update :cancel do
+      description(
+        "Ends the subscription at the end of its period; its last overage is charged then."
+      )
+
+      require_atomic?(false)
+      change(set_context(%{warn_on_transaction_hooks?: false}))
+      change(set_attribute(:cancel_at_period_end, true))
+      change(Axonn.Billing.Changes.DeriveTenantPlan)
+    end
+
+    update :convert do
+      description("""
+      Takes over a provider-owned subscription at its period end: stops the
+      provider's renewal and keeps its method, currency and period, so the
+      platform charges the next period itself. Converting twice changes
+      nothing.
+      """)
+
+      require_atomic?(false)
+      accept([:method_ref, :currency, :current_period_start, :current_period_end])
+      change(get_and_lock_for_update())
+      change(Axonn.Billing.Changes.Convert)
     end
 
     update :reconcile do
@@ -221,8 +345,9 @@ defmodule Axonn.Billing.Subscription do
 
     action :request_plan_change do
       description("""
-      Asks the provider to move the subscription to another plan. Writes
-      nothing: the mirror follows the provider's event.
+      An operator's move of the subscription to another plan, audited. One
+      the platform owns is charged the prorated difference and moved once it
+      is paid; a declined charge is refused with its reason.
       """)
 
       argument(:subscription_id, :uuid, allow_nil?: false)
@@ -235,8 +360,8 @@ defmodule Axonn.Billing.Subscription do
 
     action :request_cancel do
       description("""
-      Asks the provider to cancel the subscription. Writes nothing: the
-      mirror follows the provider's event.
+      An operator's cancellation, audited: the subscription ends at its
+      period end.
       """)
 
       argument(:subscription_id, :uuid, allow_nil?: false)
@@ -248,8 +373,8 @@ defmodule Axonn.Billing.Subscription do
 
     action :request_credit do
       description("""
-      Asks the provider to credit the customer's balance, in the currency's
-      minor unit. Writes nothing here.
+      An operator's credit to the customer, in the currency's minor unit,
+      audited: refunded from the subscription's latest payment.
       """)
 
       argument(:subscription_id, :uuid, allow_nil?: false)

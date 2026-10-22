@@ -120,10 +120,6 @@ defmodule Axonn.Billing.CreditPacks do
     |> Ash.read!(authorize?: false)
   end
 
-  @doc "Handles the provider's notification for a pack payment: `{status, outcome}`."
-  @spec notification(Plug.Conn.t()) :: {Plug.Conn.status(), term()}
-  def notification(conn), do: Payments.notification(conn, orders())
-
   @doc """
   Confirms the payment of `purchase` with the provider, for the return page,
   so a lost notification leaves no paid pack ungranted.

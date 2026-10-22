@@ -1,26 +1,74 @@
 defmodule Axonn.Billing.Actions.RequestAtProvider do
   @moduledoc """
-  Records an operator's plan change, cancellation or credit as the
-  subscription's `request_at_provider` effect (`platform/FR-021`). Only the
-  audit entry and the effect run are written locally; the subscription mirror
-  moves when the provider's event lands.
+  An operator's plan change, cancellation or credit (`billing/FR-003`,
+  `platform/FR-021`). The audit entry is written first, in the action's
+  transaction, and its id keys the request. A subscription the platform owns
+  goes through `Axonn.Billing.Subscriptions` at once, so a declined charge
+  is answered with its reason and leaves no entry; one a provider still owns
+  is recorded as the `request_at_provider` effect.
 
   What the request needs is resolved first, so a plan with no price is
-  refused before anything is written. The entry and the run share the
-  action's transaction, and the entry's id is the run's key, which the
-  provider receives as its idempotency key on every attempt.
+  refused before anything is written.
   """
   use Ash.Resource.Actions.Implementation
 
   alias Axonn.Billing
+  alias Axonn.Billing.Subscriptions
   alias Axonn.Operators.Operator
   alias Axonn.Resource.Effects
 
   @impl true
   def run(input, _opts, context) do
+    with {:ok, subscription} <-
+           Billing.get_subscription(input.arguments.subscription_id, authorize?: false) do
+      if Subscriptions.owned?(subscription),
+        do: run_owned(input, context, subscription),
+        else: run_at_provider(input, context, subscription)
+    end
+  end
+
+  defp run_owned(input, context, subscription) do
+    with {:ok, request} <- owned_request(input.action.name, subscription, input.arguments),
+         {:ok, key} <- audit(context.actor, input, subscription) do
+      case owned(request, subscription, key) do
+        {:ok, _done} -> :ok
+        {:error, reason} -> {:error, refusal(reason)}
+      end
+    end
+  end
+
+  defp owned_request(:request_plan_change, subscription, %{plan_id: plan_id}) do
+    with {:ok, plan} <- Billing.get_plan(plan_id, authorize?: false) do
+      if Billing.Plan.price(plan, subscription.currency),
+        do: {:ok, {:change_plan, plan}},
+        else: {:error, "plan #{plan.key} has no price in #{subscription.currency}"}
+    end
+  end
+
+  defp owned_request(:request_cancel, _subscription, _arguments), do: {:ok, :cancel}
+
+  defp owned_request(:request_credit, _subscription, %{amount: amount}),
+    do: {:ok, {:credit, amount}}
+
+  defp owned({:change_plan, plan}, subscription, key),
+    do: Subscriptions.change_plan(subscription, plan, DateTime.utc_now(), key: key)
+
+  defp owned(:cancel, subscription, _key), do: Subscriptions.cancel(subscription)
+
+  defp owned({:credit, amount}, subscription, key),
+    do: Subscriptions.credit(subscription, amount, key)
+
+  defp refusal({:declined, reason}), do: "the charge was declined: #{reason}"
+
+  defp refusal({:requires_action, _url}),
+    do: "the charge needs the customer's confirmation; ask them to change the plan in settings"
+
+  defp refusal(:pending), do: "the charge is waiting at the provider; the plan changes once it is paid"
+  defp refusal(:mismatch), do: "the provider's payment does not match the charge"
+  defp refusal(reason), do: reason
+
+  defp run_at_provider(input, context, subscription) do
     with {:ok, provider} <- provider(),
-         {:ok, subscription} <-
-           Billing.get_subscription(input.arguments.subscription_id, authorize?: false),
          {:ok, payload} <- payload(input.action.name, provider, subscription, input.arguments),
          {:ok, key} <- audit(context.actor, input, subscription),
          {:ok, _recorded} <-

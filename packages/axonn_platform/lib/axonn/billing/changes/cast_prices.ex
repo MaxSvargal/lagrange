@@ -1,20 +1,24 @@
 defmodule Axonn.Billing.Changes.CastPrices do
   @moduledoc """
-  Writes `prices` keyed by upper-case ISO 4217 code, each a non-negative
-  integer in the currency's minor unit (`billing/FR-020`).
+  Writes `prices` and `overage_prices` keyed by upper-case ISO 4217 code,
+  each a non-negative integer in the currency's minor unit (`billing/FR-020`,
+  `billing/FR-004`).
   """
   use Ash.Resource.Change
 
   @impl true
-  def change(changeset, _opts, _context) do
-    case Ash.Changeset.fetch_change(changeset, :prices) do
+  def change(changeset, _opts, _context),
+    do: Enum.reduce([:prices, :overage_prices], changeset, &cast_field/2)
+
+  defp cast_field(field, changeset) do
+    case Ash.Changeset.fetch_change(changeset, field) do
       {:ok, prices} when is_map(prices) ->
         case cast(prices) do
           {:ok, cast} ->
-            Ash.Changeset.force_change_attribute(changeset, :prices, cast)
+            Ash.Changeset.force_change_attribute(changeset, field, cast)
 
           {:error, message} ->
-            Ash.Changeset.add_error(changeset, field: :prices, message: message)
+            Ash.Changeset.add_error(changeset, field: field, message: message)
         end
 
       _unchanged ->
