@@ -6,8 +6,7 @@ defmodule Ops.JourneyActs do
   step's `hooks:`, except the hooks `apps/axonn_web/test/journey_hooks.uncovered`
   records. That file only shrinks: a hook it lists that a browser step now names,
   or that is no longer registered, is reported. Reads source and the colocated
-  hook manifest. Not compiled into any application: `Ops.Gates` and the graders
-  load it with `Code.require_file/2`.
+  hook manifest.
   """
 
   @root Path.expand("../..", __DIR__)

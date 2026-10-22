@@ -1,9 +1,7 @@
 defmodule Ops.PromotedPointers do
   @moduledoc """
   Archived `# promoted-to:` pointers whose target is gone, and their repair
-  through git's recorded renames (`testing/FR-023`). Not compiled into any
-  application: `mix openspec.check`, `mix fix` and the graders load it with
-  `Code.require_file/2`.
+  through git's recorded renames (`testing/FR-023`).
   """
 
   @marker "# promoted-to:"

@@ -1,9 +1,7 @@
 defmodule Ops.GraderRefs do
   @moduledoc """
   Graders' `source_of(Module)` references to a module no file defines, and
-  their repair through git's recorded renames (`testing/FR-032`). Not
-  compiled into any application: `mix fix` and the graders load it with
-  `Code.require_file/2`.
+  their repair through git's recorded renames (`testing/FR-032`).
   """
 
   @graders ["openspec/changes/*/contract/*.exs", "apps/*/test/**/*_test.exs"]
@@ -91,7 +89,9 @@ defmodule Ops.GraderRefs do
       out
       |> String.split("\n", trim: true)
       |> Enum.reduce({nil, []}, fn
-        "commit:" <> hash, {_, acc} -> {hash, acc}
+        "commit:" <> hash, {_, acc} ->
+          {hash, acc}
+
         line, {hash, acc} ->
           case String.split(line, "\t") do
             ["R" <> _, from, to] -> {hash, [{hash, from, to} | acc]}
@@ -108,7 +108,8 @@ defmodule Ops.GraderRefs do
 
   defp renamed(module, renames, root, known) do
     Enum.find_value(renames, fn {hash, from, to} ->
-      with {before, 0} <- System.cmd("git", ["show", "#{hash}^:#{from}"], cd: root, stderr_to_stdout: true),
+      with {before, 0} <-
+             System.cmd("git", ["show", "#{hash}^:#{from}"], cd: root, stderr_to_stdout: true),
            true <- Regex.match?(~r/^\s*defmodule\s+#{Regex.escape(module)}\s+do/m, before),
            path = Path.join(root, to),
            true <- File.regular?(path),

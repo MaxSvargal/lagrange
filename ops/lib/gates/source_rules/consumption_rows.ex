@@ -6,6 +6,8 @@ defmodule Ops.Gates.SourceRules.ConsumptionRows do
   (`model-access/FR-052`). The table is loaded from the compiled build.
   """
 
+  @compile {:no_warn_undefined, Axonn.ModelAccess.Backend}
+
   import Ops.Gates.SourceRules, only: [files: 2, rule: 2]
 
   @backend Axonn.ModelAccess.Backend

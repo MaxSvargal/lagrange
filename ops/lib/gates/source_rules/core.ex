@@ -1,6 +1,3 @@
-if !Code.ensure_loaded?(Ops.DomainGraph),
-  do: Code.require_file("../../domain_graph.ex", __DIR__)
-
 defmodule Ops.Gates.SourceRules.Core do
   @moduledoc "The core app's and the packages' rules about their own source (`testing/FR-026`)."
 

@@ -4,9 +4,7 @@ defmodule Ops.GoldenRepair do
   (`testing/FR-033`). A set's committed `manifest.json` lists `volatile:`
   paths; a fresh recording whose items differ from the committed ones only
   at those paths replaces the set, and any other difference leaves the set
-  as it is and is reported by set, item, field and both values. Not
-  compiled into any application: `mix fix --golden` and the graders load it
-  with `Code.require_file/2`.
+  as it is and is reported by set, item, field and both values.
   """
 
   @root Path.expand("../..", __DIR__)

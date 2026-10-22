@@ -1,6 +1,3 @@
-if !Code.ensure_loaded?(Ops.ContextExports), do: Code.require_file("context_exports.ex", __DIR__)
-if !Code.ensure_loaded?(Ops.Gates), do: Code.require_file("gates.ex", __DIR__)
-
 defmodule Ops.ContextBrief do
   @moduledoc """
   What an agent needs to edit one context, read from declarations at run time
@@ -9,8 +6,7 @@ defmodule Ops.ContextBrief do
   requirements whose spec text names its modules, the command for its tests
   and the `precommit` steps that cover its files, each with its fix.
 
-  Loaded by `mix axonn.context.brief` with `Code.require_file/2`; it writes
-  no file.
+  It writes no file.
   """
 
   @root Path.expand("../..", __DIR__)
@@ -268,7 +264,7 @@ defmodule Ops.ContextBrief do
 
   defp planner(root) do
     fn scope, paths ->
-      Module.concat([Axonn, DiffScope]).plan(scope, paths, &File.read(Path.join(root, &1)))
+      Ops.DiffScope.plan(scope, paths, &File.read(Path.join(root, &1)))
     end
   end
 

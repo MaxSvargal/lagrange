@@ -1,8 +1,7 @@
 defmodule Ops.TierLanes do
   @moduledoc """
   `mix test.tiers`' and `mix test.live`' lanes, derived from the tier
-  registry (`testing/FR-031`). Not compiled into any application: `mix.exs`
-  and the graders load it with `Code.require_file/2`.
+  registry (`testing/FR-031`).
   """
 
   @root Path.expand("../..", __DIR__)

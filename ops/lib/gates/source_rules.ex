@@ -1,6 +1,3 @@
-if !Code.ensure_loaded?(Ops.TestKitPaths), do: Code.require_file("../test_kit_paths.ex", __DIR__)
-if !Code.ensure_loaded?(Ops.SourceCache), do: Code.require_file("../source_cache.ex", __DIR__)
-
 defmodule Ops.Gates.SourceRules do
   @moduledoc """
   The rules about source text that tests once read the tree to check, run as
@@ -33,12 +30,9 @@ defmodule Ops.Gates.SourceRules do
   @doc "The glob of every app's and package's `lib/` modules."
   def lib, do: @lib
 
-  @doc "Requires the rule modules when they are not loaded."
+  @doc "Loads the rule modules."
   def load do
-    for name <- @modules,
-        module = Module.concat(__MODULE__, Macro.camelize(name)),
-        !Code.ensure_loaded?(module),
-        do: Code.require_file("source_rules/#{name}.ex", __DIR__)
+    for name <- @modules, do: Code.ensure_loaded!(Module.concat(__MODULE__, Macro.camelize(name)))
 
     :ok
   end

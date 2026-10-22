@@ -6,9 +6,7 @@ defmodule Ops.PackageSurface do
   surface (`testing/FR-055`).
 
   Reads source with `Code.string_to_quoted/2`, never compiled code, so it
-  grades an uncompiled directory. Not compiled into any application:
-  `Ops.Gates`, the root `mix package_surface` alias and the contract graders
-  load it with `Code.require_file/2`.
+  grades an uncompiled directory.
 
   `<package>/surface.baseline` holds `unused <Module>.<name>/<arity>`,
   `option <name>`, `data <file> <form>` and `env <file> <count>` rows;
@@ -997,7 +995,7 @@ defmodule Ops.PackageSurface do
             line: nil,
             message:
               "its surface table is not generated from AxonnTestKit.surface/0; " <>
-                "run `mix run --no-start -e 'Code.require_file(\"ops/lib/package_surface.ex\"); Ops.PackageSurface.write_kit_readme()'`"
+                "run `mix run --no-start -e 'Ops.PackageSurface.write_kit_readme()'`"
           }
         ]
     end

@@ -1,9 +1,3 @@
-if !Code.ensure_loaded?(Ops.SourceCache), do: Code.require_file("source_cache.ex", __DIR__)
-
-if !Code.ensure_loaded?(Ops.DomainGraph) do
-  Code.require_file("domain_graph.ex", __DIR__)
-end
-
 defmodule Ops.ContextExports do
   @moduledoc """
   The public surface of each context, `platform/FR-003`.
@@ -16,10 +10,6 @@ defmodule Ops.ContextExports do
   listed export nothing outside names, and each context whose listed count
   differs from its ceiling in `ops/baselines/context_exports.tsv`
   (`platform/FR-031`).
-
-  Like `Ops.DomainGraph`, it is not compiled into any application:
-  `ops/scripts/context_exports.exs`, the `context_exports` precommit step, and
-  the tests load it with `Code.require_file/2`.
 
   A context is a directory under `apps/axonn/lib/axonn`, plus `Axonn` for the
   modules beside the directories. A file outside every context (`application.ex`,

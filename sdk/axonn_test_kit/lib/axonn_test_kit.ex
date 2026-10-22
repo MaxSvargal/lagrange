@@ -326,11 +326,21 @@ defmodule AxonnTestKit do
       )
 
   defp record(env) do
-    recorder = Tiers.project_file("ops/lib/test_closure/recorder.ex")
+    recorder = Ops.TestClosure.Recorder
 
-    if env["AXONN_TEST_PASSES"] && recorder do
-      Code.require_file(recorder)
-      Ops.TestClosure.Recorder.attach()
+    cond do
+      !env["AXONN_TEST_PASSES"] ->
+        :ok
+
+      Code.ensure_loaded?(recorder) ->
+        recorder.attach()
+
+      path = Tiers.project_file("ops/lib/test_closure/recorder.ex") ->
+        Code.require_file(path)
+        recorder.attach()
+
+      true ->
+        :ok
     end
   end
 end

@@ -1,6 +1,3 @@
-if !Code.ensure_loaded?(Ops.SourceCache), do: Code.require_file("source_cache.ex", __DIR__)
-if !Code.ensure_loaded?(Ops.PackageTests), do: Code.require_file("package_tests.ex", __DIR__)
-
 defmodule Ops.ScenarioLinks do
   @moduledoc """
   Which spec scenarios a live test links, which test keys name nothing

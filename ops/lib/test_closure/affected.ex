@@ -1,8 +1,3 @@
-if !Code.ensure_loaded?(Ops.TestClosure), do: Code.require_file("../test_closure.ex", __DIR__)
-
-if !Code.ensure_loaded?(Ops.ProductTests),
-  do: Code.require_file("../product_tests.ex", __DIR__)
-
 defmodule Ops.TestClosure.Affected do
   @moduledoc """
   The selection behind `mix test.affected` (`testing/FR-002`, `testing/FR-003`)

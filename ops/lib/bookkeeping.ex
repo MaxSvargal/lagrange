@@ -4,8 +4,8 @@ defmodule Ops.Bookkeeping do
   rendering and the three-way merge git runs as the `bookkeeping` merge
   driver (`verification/FR-050`).
 
-  Not compiled into any application: the merge driver runs it under plain
-  `elixir`, so every reader loads this file with `Code.require_file/2`.
+  The merge driver runs under plain `elixir` and loads this file with
+  `Code.require_file/2`.
 
   | file | kind | key |
   |---|---|---|

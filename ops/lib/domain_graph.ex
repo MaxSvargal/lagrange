@@ -1,18 +1,10 @@
-if !Code.ensure_loaded?(Ops.TestKitPaths), do: Code.require_file("test_kit_paths.ex", __DIR__)
-if !Code.ensure_loaded?(Ops.SourceCache), do: Code.require_file("source_cache.ex", __DIR__)
-
 defmodule Ops.DomainGraph do
   @moduledoc """
   The domain reference graph of `apps/axonn/lib/axonn` and the engine and platform packages,
   measured rather than remembered.
 
-  ⚠️ This module is **not compiled into any application**. It lives under
-  `ops/lib` and is loaded with `Code.require_file/2` by
-  `ops/scripts/domain_graph.exs`, which prints the matrix and, with
-  `--check`, is the `domain_graph` precommit step holding the baseline and
-  `forbidden/3`. Compiling it into `axonn` would put a build tool in the release and
-  -- since the measurement attributes a file to a domain by its directory --
-  add a file to the very tree it measures.
+  `ops/scripts/domain_graph.exs` prints the matrix and, with `--check`, is
+  the `domain_graph` precommit step holding the baseline and `forbidden/3`.
 
   `boundary` cannot enforce the graph: it rejects every dependency cycle
   unconditionally and the measured graph has some, and its `use Boundary`

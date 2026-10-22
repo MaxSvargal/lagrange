@@ -1,13 +1,10 @@
-if !Code.ensure_loaded?(Ops.PackageTests), do: Code.require_file("package_tests.ex", __DIR__)
-if !Code.ensure_loaded?(Ops.TestClosure), do: Code.require_file("test_closure.ex", __DIR__)
-
 defmodule Ops.TestOutcomes do
   @moduledoc """
   Where an app test holding a framework or capability-only key belongs
   (`testing/FR-022`): `port:<package>`, `conformance:<port>`, `product`,
   `delete` or `review`, read from the modules its body names directly and
   resolved through `Ops.TestClosure`'s module index. `mix tests.outcomes`
-  writes the rows as a TSV. Not compiled into any application.
+  writes the rows as a TSV.
   """
 
   @columns ~w(file test key outcome package proposed reason)

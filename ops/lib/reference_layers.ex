@@ -2,10 +2,9 @@ defmodule Ops.ReferenceLayers do
   @moduledoc """
   References between resources and between tables point to the same or a
   lower layer of `ops/contexts.exs` (`platform/FR-032`, `platform/FR-033`).
-
-  Not compiled into any application: `ops/scripts/reference_layers.exs` and
-  the `axonn` suite load it with `Code.require_file/2`.
   """
+
+  @compile {:no_warn_undefined, AshPostgres.DataLayer.Info}
 
   @declaration Path.expand("../contexts.exs", __DIR__)
   @ported Path.expand("../ported_references.exs", __DIR__)

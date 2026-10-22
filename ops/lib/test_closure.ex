@@ -7,9 +7,6 @@ defmodule Ops.TestClosure do
   files it names. A test that declares `@moduletag closure: :tree` scans the
   source tree, so its closure holds every source file.
 
-  Not compiled into any application: `mix test.affected`, `mix test.lanes`
-  and the contract graders load it with `Code.require_file/2`.
-
   Every function taking `opts` accepts `ports: %{port => implementation}` in
   place of reading `ops/ports.exs` and the test configuration.
   """

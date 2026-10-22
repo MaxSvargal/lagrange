@@ -3,9 +3,6 @@ defmodule Ops.BoundaryOptOuts do
   The modules that opt out of the boundary checker, counted per app against
   `ops/baselines/boundary_opt_outs.tsv` (`verification/FR-057`). An opt-out
   is a `use Boundary` whose `check:` sets `in: false` or `out: false`.
-
-  Not compiled into any application: readers load this file with
-  `Code.require_file/2`.
   """
 
   @baseline "ops/baselines/boundary_opt_outs.tsv"

@@ -3,8 +3,7 @@ defmodule Ops.GateAnswers do
   The literal actions test code answers a gate with, resolved against the
   gates the bound pipeline declares, and the raw `Gates.decide/4` calls in
   test code (`testing/FR-034`). Reads source, never compiled code, because
-  the test pipelines compile only under `MIX_ENV=test`. Not compiled into any
-  application: `Ops.Gates` and the graders load it with `Code.require_file/2`.
+  the test pipelines compile only under `MIX_ENV=test`.
   """
 
   @root Path.expand("../..", __DIR__)

@@ -1,7 +1,3 @@
-if !Code.ensure_loaded?(Ops.Layers) do
-  Code.require_file("layers.ex", __DIR__)
-end
-
 defmodule Ops.FrameworkVocabulary do
   @moduledoc """
   The words of one product counted in framework source, against the ceilings
@@ -11,9 +7,6 @@ defmodule Ops.FrameworkVocabulary do
   the `:framework` layer. A word counts once per token after identifiers are
   split at underscores and case changes, with its plural. A ceiling only
   falls; a word at zero is forbidden, so any occurrence is over its ceiling.
-
-  Not compiled into any application: readers load this file with
-  `Code.require_file/2`.
   """
 
   @baseline "ops/baselines/framework_vocabulary.tsv"

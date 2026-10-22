@@ -1,9 +1,3 @@
-if !Code.ensure_loaded?(Ops.SourceCache), do: Code.require_file("source_cache.ex", __DIR__)
-
-if !Code.ensure_loaded?(Ops.ContextExports) do
-  Code.require_file("context_exports.ex", __DIR__)
-end
-
 defmodule Ops.Layers do
   @moduledoc """
   The layer of every lib file and the references that cross layers the

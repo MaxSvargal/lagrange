@@ -1,0 +1,64 @@
+[
+  gates: Ops.Gates,
+  planner: Ops.DiffScope,
+  table: "docs/agents/gates.md",
+  docs: [
+    paths: ["CLAUDE.md", "docs/agents/*.md"],
+    count: "docs/agents/rules.count",
+    bytes: "docs/agents/bytes.ceiling",
+    unenforced: "docs/agents/unenforced-rules.ceiling"
+  ],
+  tests: [
+    sources: [
+      "{apps,packages,sdk}/*/{lib,dev,test}/**/*.ex",
+      "{apps,packages,sdk}/*/test/support/**/*.exs",
+      "ops/lib/**/*.ex"
+    ],
+    tests: ["{apps,packages,sdk}/*/test/**/*_test.exs"],
+    exclude: ["**/promoted/**/support/**"],
+    globals: [
+      "mix.lock",
+      "config/**",
+      "{apps,packages}/*/priv/repo/migrations/**",
+      "{apps,packages}/*/priv/repo/splits.exs",
+      "apps/*/test/test_helper.exs"
+    ],
+    app_depth: 2,
+    serial_tags: [:machine_global],
+    shared_tags: [:tmp_dir, :integration_docker, :a11y, :playwright],
+    machine_shared: [
+      AxonnWeb.BrowserCase,
+      AxonnWeb.ResponsivenessConformance,
+      ~r/^\s*use\s+AxonnWeb\.Journey\s*,[^\n]*\bbrowser:\s*true\b/
+    ],
+    ports: "ops/ports.exs",
+    store: "axonn-test-passes",
+    lanes: Ops.Lanes,
+    parts: [product: ["apps/axonn", "apps/axonn_web", "apps/axonn_admin"], platform: :rest]
+  ],
+  bookkeeping: [
+    kinds: [
+      register: ["ops/baselines/pipeline_stages.tsv"],
+      surface: ["**/studio-surface.ceiling"],
+      prose: ["**/prose.ceiling"],
+      bytes: ["**/bytes.ceiling", "**/options.ceiling"],
+      keyed: ["**/test.ceiling"],
+      package_surface: ["packages/*/surface.baseline"],
+      scalar: ["**/*.ceiling"],
+      baseline: ["ops/baselines/*.tsv"]
+    ],
+    hints: %{
+      "ops/baselines/domain_graph.tsv" =>
+        "mix run --no-start ops/scripts/domain_graph.exs --write-baseline"
+    }
+  ],
+  boundary: [baseline: "ops/baselines/boundary_opt_outs.tsv", apps: "apps/*"],
+  mutation: [recorder: Gatehouse.OpenSpec.MutationRecorder],
+  extensions: [Gatehouse.OpenSpec],
+  openspec: [
+    root: "openspec",
+    trees: ["apps", "packages", "sdk"],
+    source_dirs: ["lib", "dev", "priv/repo", "test/support"],
+    unlinked: "ops/baselines/unlinked_scenarios.baseline"
+  ]
+]

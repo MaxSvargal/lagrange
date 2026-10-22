@@ -5,6 +5,8 @@ defmodule Ops.MigrationLayers do
   the migrations by, and the check of each layer's migrations.
   """
 
+  @compile {:no_warn_undefined, AshPostgres.DataLayer.Info}
+
   @layers [
     platform: "packages/axonn_platform",
     model_access: "packages/axonn_model_access",

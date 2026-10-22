@@ -1,5 +1,3 @@
-if !Code.ensure_loaded?(Ops.PackageTests), do: Code.require_file("package_tests.ex", __DIR__)
-
 defmodule Ops.Quarantine do
   @moduledoc """
   A flipping test is quarantined with an owner and a date (`testing/FR-050`):
@@ -8,7 +6,6 @@ defmodule Ops.Quarantine do
   `report/2` runs it in a lane that never fails, and `check/2` refuses a tag
   with no owner or date, one older than 14 days, a count over the app's
   `quarantine` row in `test.ceiling`, and a tag on a test the push changed.
-  Nothing is compiled: readers load this file with `Code.require_file/2`.
   """
 
   @max_age_days 14

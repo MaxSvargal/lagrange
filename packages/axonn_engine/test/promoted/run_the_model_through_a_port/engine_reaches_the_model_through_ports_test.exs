@@ -1,7 +1,3 @@
-if !Code.ensure_loaded?(Ops.DomainGraph) do
-  Code.require_file(Path.expand("../../../../../ops/lib/domain_graph.ex", __DIR__))
-end
-
 defmodule Axonn.Promoted.RunTheModelThroughAPort.EngineReachesTheModelThroughPortsTest do
   @moduledoc """
   Promoted out of the archived change run-the-model-through-a-port.

@@ -1,5 +1,3 @@
-if !Code.ensure_loaded?(Ops.Gates), do: Code.require_file("gates.ex", __DIR__)
-
 defmodule Ops.DocRules do
   @moduledoc """
   Every rule paragraph in `CLAUDE.md` and `docs/agents/*.md` ends with
@@ -11,7 +9,7 @@ defmodule Ops.DocRules do
 
   A rule paragraph is a paragraph or list item outside code fences, tables
   and generated regions whose text says must, never, always, do not or
-  SHALL. Loaded by root `mix.exs` with `Code.require_file/2`.
+  SHALL.
   """
 
   @root Path.expand("../..", __DIR__)

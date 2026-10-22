@@ -45,6 +45,7 @@ defmodule Axonn.Umbrella.MixProject do
 
   defp deps do
     [
+      {:axonn_ops, path: "ops", only: [:dev, :test], runtime: false, env: Mix.env()},
       {:ecto, "~> 3.0"},
       {:ash_postgres, "~> 2.0"},
       {:ash, "~> 3.0"},
@@ -323,7 +324,6 @@ defmodule Axonn.Umbrella.MixProject do
 
   defp test_quarantine(_args) do
     Mix.Task.run("compile")
-    Code.require_file("ops/lib/quarantine.ex")
     root = File.cwd!()
 
     Ops.Quarantine.report(Enum.map(Ops.Quarantine.suites(root), &Path.join(root, &1)),
@@ -333,7 +333,7 @@ defmodule Axonn.Umbrella.MixProject do
   end
 
   defp test_durations(args) do
-    Code.require_file("ops/lib/test_closure.ex")
+    Mix.Task.run("loadpaths")
     store = Ops.TestClosure.Store.default(".")
 
     {label, times} =
@@ -399,7 +399,7 @@ defmodule Axonn.Umbrella.MixProject do
   defp live_lanes, do: Enum.map(tier_registry().live(&suite_env/1), &elem(&1, 1))
 
   defp tier_registry do
-    Code.require_file("ops/lib/tier_lanes.ex")
+    Mix.Task.run("loadpaths")
     Ops.TierLanes
   end
 
@@ -410,12 +410,12 @@ defmodule Axonn.Umbrella.MixProject do
   defp linux_host?, do: :os.type() == {:unix, :linux}
 
   defp test_closure do
-    Code.require_file("ops/lib/test_closure/affected.ex")
+    Mix.Task.run("loadpaths")
     Ops.TestClosure.Affected
   end
 
   defp mutate(args) do
-    Code.require_file("ops/lib/mutation.ex")
+    Mix.Task.run("loadpaths")
     Ops.Mutation.CLI.main(args)
   end
 
@@ -650,8 +650,6 @@ defmodule Axonn.Umbrella.MixProject do
   # `testing/FR-042`: one dependency cache per run, filled before any lane builds an app.
   defp with_generated_deps(lanes, dir) do
     if Enum.any?(lanes, &String.starts_with?(elem(&1, 0), "axonn-machine-global")) do
-      Code.require_file("ops/lib/generated_deps.ex", __DIR__)
-
       case Ops.GeneratedDeps.fill(Path.join(dir, "generated-deps"), __DIR__) do
         {:ok, extra} ->
           Enum.map(lanes, fn {n, d, a, env} -> {n, d, a, extra ++ env} end)
@@ -665,7 +663,7 @@ defmodule Axonn.Umbrella.MixProject do
   end
 
   defp generated_deps(_args) do
-    Code.require_file("ops/lib/generated_deps.ex", __DIR__)
+    Mix.Task.run("loadpaths")
 
     dir =
       System.get_env(Ops.GeneratedDeps.var()) ||
@@ -946,26 +944,22 @@ defmodule Axonn.Umbrella.MixProject do
   defp gates_fix(args), do: apply(load_gates(), :fix, [args])
 
   defp docs_rules(args) do
-    if !Code.ensure_loaded?(Ops.DocRules), do: Code.require_file("ops/lib/doc_rules.ex", __DIR__)
+    Mix.Task.run("loadpaths")
     apply(Ops.DocRules, :main, [args])
   end
 
   defp tests_outcomes(args) do
-    if !Code.ensure_loaded?(Ops.TestOutcomes),
-      do: Code.require_file("ops/lib/test_outcomes.ex", __DIR__)
-
+    Mix.Task.run("loadpaths")
     apply(Ops.TestOutcomes, :main, [args])
   end
 
   defp package_surface(args) do
-    if !Code.ensure_loaded?(Ops.PackageSurface),
-      do: Code.require_file("ops/lib/package_surface.ex", __DIR__)
-
+    Mix.Task.run("loadpaths")
     apply(Ops.PackageSurface, :main, [args])
   end
 
   defp load_gates do
-    if !Code.ensure_loaded?(Ops.Gates), do: Code.require_file("ops/lib/gates.ex", __DIR__)
+    Mix.Task.run("loadpaths")
     Ops.Gates
   end
 

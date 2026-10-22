@@ -1,6 +1,3 @@
-if !Code.ensure_loaded?(AxonnGen.TestHygiene),
-  do: Code.require_file("../../sdk/axonn_gen/lib/axonn_gen/test_hygiene.ex", __DIR__)
-
 defmodule Ops.TestPutEnv do
   @moduledoc """
   The `Application.put_env` calls in test files (`testing/FR-039`) and the
@@ -10,8 +7,7 @@ defmodule Ops.TestPutEnv do
   dependency defines is a fake application's own environment and is not
   reported; neither is a file of a project that cannot read `Axonn.Config`
   (`sdk/*`, and packages that do not depend on `axonn_resource`), nor an OS
-  env write in one of `@os_env_sites`. Reads source. Not compiled into any
-  application: `Ops.Gates` and the graders load it with `Code.require_file/2`.
+  env write in one of `@os_env_sites`. Reads source.
   The calls are the `put_env` and `os_env` rows of `AxonnGen.TestHygiene`.
   """
 
@@ -49,11 +45,11 @@ defmodule Ops.TestPutEnv do
     :axonn_resource,
     :axonn_model_access
   ]
-  @writes (for %{name: name, match: {:call, mfas}} <- AxonnGen.TestHygiene.rules(),
-                name in [:put_env, :os_env],
-                mfa <- mfas,
-                into: %{},
-                do: {mfa, name})
+  @writes for %{name: name, match: {:call, mfas}} <- AxonnGen.TestHygiene.rules(),
+              name in [:put_env, :os_env],
+              mfa <- mfas,
+              into: %{},
+              do: {mfa, name}
   @runtime [:kernel, :stdlib, :elixir, :logger, :ex_unit, :mix, :iex, :eex, :crypto, :ssl, :inets]
 
   @type finding :: %{file: String.t(), line: pos_integer(), detail: String.t()}

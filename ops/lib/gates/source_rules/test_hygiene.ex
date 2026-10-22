@@ -1,6 +1,3 @@
-if !Code.ensure_loaded?(AxonnGen.TestHygiene),
-  do: Code.require_file("../../../../sdk/axonn_gen/lib/axonn_gen/test_hygiene.ex", __DIR__)
-
 defmodule Ops.Gates.SourceRules.TestHygiene do
   @moduledoc """
   `AxonnGen.TestHygiene`'s rows over every test tree (`testing/FR-053`): a hit

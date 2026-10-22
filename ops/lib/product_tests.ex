@@ -1,8 +1,3 @@
-if !Code.ensure_loaded?(Ops.TestKitPaths), do: Code.require_file("test_kit_paths.ex", __DIR__)
-if !Code.ensure_loaded?(Ops.PackageTests), do: Code.require_file("package_tests.ex", __DIR__)
-if !Code.ensure_loaded?(Ops.TestClosure), do: Code.require_file("test_closure.ex", __DIR__)
-if !Code.ensure_loaded?(Ops.JourneyActs), do: Code.require_file("journey_acts.ex", __DIR__)
-
 defmodule Ops.ProductTests do
   @moduledoc """
   What form a product test takes, what it may name, how many of each an app
@@ -17,8 +12,7 @@ defmodule Ops.ProductTests do
   `machine_global_sync N` (`testing/FR-028`, when `dir/test/shares.exs`
   declares the shared resources), `polls N` (`testing/FR-047`: the lines
   `AxonnGen.TestHygiene`'s `polls` row matches), `browser_acts N` (`verification/FR-062`: the
-  journey acts that run in a browser) and `wall N` (seconds). Nothing is compiled: readers load this file with
-  `Code.require_file/2`.
+  journey acts that run in a browser) and `wall N` (seconds).
   """
 
   @apps ["apps/axonn", "apps/axonn_web", "apps/axonn_admin"]

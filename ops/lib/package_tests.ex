@@ -1,16 +1,3 @@
-if !Code.ensure_loaded?(Ops.SourceCache), do: Code.require_file("source_cache.ex", __DIR__)
-
-if !Code.ensure_loaded?(AxonnGen.TestHygiene),
-  do: Code.require_file("../../sdk/axonn_gen/lib/axonn_gen/test_hygiene.ex", __DIR__)
-
-for {module, file} <- [
-      {Ops.ContextExports, "context_exports.ex"},
-      {Ops.FrameworkVocabulary, "framework_vocabulary.ex"}
-    ],
-    !Code.ensure_loaded?(module) do
-  Code.require_file(file, __DIR__)
-end
-
 defmodule Ops.PackageTests do
   @moduledoc """
   Static checks over a test tree: what a framework package's tests may name,
@@ -20,7 +7,6 @@ defmodule Ops.PackageTests do
   `source_rules` enforces (`testing/FR-053`).
 
   A tree is `dir/test`; `dir` holds `test.ceiling` (`lines N`, `sync N`).
-  Nothing is compiled: readers load this file with `Code.require_file/2`.
   """
 
   @packages [

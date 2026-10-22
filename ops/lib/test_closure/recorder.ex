@@ -1,6 +1,3 @@
-if !Code.ensure_loaded?(Ops.TestClosure.Store),
-  do: Code.require_file("../test_closure.ex", __DIR__)
-
 defmodule Ops.TestClosure.Recorder do
   @moduledoc """
   The ExUnit formatter that records passes (`testing/FR-003`) and reports

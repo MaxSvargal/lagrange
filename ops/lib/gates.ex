@@ -9,6 +9,8 @@ defmodule Ops.Gates do
   to edit and what to put there.
   """
 
+  @behaviour Gatehouse.Gate
+
   defmodule Step do
     @moduledoc """
     One gate step: what it checks, how to run it, its prerequisites, the steps
@@ -49,22 +51,12 @@ defmodule Ops.Gates do
   @start "<!-- gates:start -->"
   @stop "<!-- gates:end -->"
   @compile_step "compile"
-  @compile {:no_warn_undefined,
-            [
-              Ops.GateAnswers,
-              Ops.GoldenRepair,
-              Ops.PackageTests,
-              Ops.ProductTests,
-              Ops.GraderRefs,
-              Ops.Quarantine,
-              Ops.PromotedPointers,
-              Ops.TestClosure,
-              Ops.TestClosure.Affected,
-              Ops.TestClosure.Store
-            ]}
 
   @doc "The repository root."
   def root, do: @root
+
+  @impl true
+  def steps(gate), do: gate |> list() |> Enum.map(&struct(Gatehouse.Step, Map.from_struct(&1)))
 
   @doc "The steps of a gate list, in run order."
   @spec list(:precommit | :prepush | :openspec_check) :: [Step.t()]
@@ -613,23 +605,13 @@ defmodule Ops.Gates do
     %Result{step: step, status: status, seconds: seconds, message: message}
   end
 
-  defp diff_plan(scope, paths) do
-    diff_scope = Module.concat([Axonn, DiffScope])
-
-    if Code.ensure_loaded?(diff_scope),
-      do: diff_scope.plan(scope, paths),
-      else: {:run, []}
-  end
+  defp diff_plan(scope, paths), do: Ops.DiffScope.plan(scope, paths)
 
   @doc "The changed paths against `HEAD`, or `nil` when the diff cannot be read."
   def changed do
-    changed_files = Module.concat([Axonn, ChangedFiles])
-
-    with true <- Code.ensure_loaded?(changed_files),
-         {:ok, paths} <- changed_files.list("HEAD") do
-      paths
-    else
-      _ -> nil
+    case Gatehouse.ChangedFiles.list("HEAD") do
+      {:ok, paths} -> paths
+      {:error, _} -> nil
     end
   end
 
@@ -683,7 +665,6 @@ defmodule Ops.Gates do
   def main(argv), do: Mix.raise("usage: mix gates.run precommit|prepush, got #{inspect(argv)}")
 
   defp run_gate(:prepush, opts) do
-    closure_module()
     store = Ops.TestClosure.Store.default(@root)
     started = System.os_time(:second)
     graph = Ops.TestClosure.Affected.snapshot(@root, store)
@@ -806,9 +787,6 @@ defmodule Ops.Gates do
   end
 
   defp golden do
-    if !Code.ensure_loaded?(Ops.GoldenRepair),
-      do: Code.require_file("ops/lib/golden_repair.ex", @root)
-
     case Ops.GoldenRepair.fix() |> Ops.GoldenRepair.report() do
       "" -> :ok
       report -> Mix.shell().info(String.trim_trailing(report))
@@ -816,11 +794,6 @@ defmodule Ops.Gates do
   end
 
   defp lower_hygiene do
-    if !Code.ensure_loaded?(Ops.Gates.SourceRules),
-      do: Code.require_file("ops/lib/gates/source_rules.ex", @root)
-
-    Ops.Gates.SourceRules.load()
-
     for path <- Ops.Gates.SourceRules.TestHygiene.lower(@root),
         do: Mix.shell().info("lowered: #{path}")
   end
@@ -830,14 +803,8 @@ defmodule Ops.Gates do
   end
 
   defp repoint do
-    if !Code.ensure_loaded?(Ops.PromotedPointers),
-      do: Code.require_file("ops/lib/promoted_pointers.ex", @root)
-
     for %{file: file, to: to} <- Ops.PromotedPointers.fix(@root),
         do: Mix.shell().info("promoted-to: #{file} -> #{to}")
-
-    if !Code.ensure_loaded?(Ops.GraderRefs),
-      do: Code.require_file("ops/lib/grader_refs.ex", @root)
 
     case @root |> Ops.GraderRefs.fix() |> Ops.GraderRefs.report() do
       "" -> :ok
@@ -1019,7 +986,6 @@ defmodule Ops.Gates do
 
   defp package_surface do
     surface = Module.concat([Ops, PackageSurface])
-    if !Code.ensure_loaded?(surface), do: Code.require_file("package_surface.ex", __DIR__)
     surface.main([])
   end
 
@@ -1123,8 +1089,6 @@ defmodule Ops.Gates do
   end
 
   defp package_tests(argv) do
-    package_tests_module()
-
     framework = Ops.PackageTests.packages(@root)
     dirs = if argv == [], do: framework, else: Enum.filter(argv, &(&1 in framework))
 
@@ -1155,7 +1119,6 @@ defmodule Ops.Gates do
 
   defp test_system do
     app = Path.join(@root, "apps/axonn")
-    closure_module()
 
     {listed, 0} =
       System.cmd("git", ["grep", "-lE", @test_system, "--", "test/*_test.exs"], cd: app)
@@ -1197,17 +1160,17 @@ defmodule Ops.Gates do
   end
 
   defp package_repeat(runs) do
-    package_tests_module()
     packages = Ops.PackageTests.packages(@root)
 
-    changed_files = Module.concat([Axonn, ChangedFiles])
-
     changed =
-      with true <- Code.ensure_loaded?(changed_files),
-           {:ok, paths} <- changed_files.list("origin/main") do
-        Enum.filter(packages, fn dir -> Enum.any?(paths, &String.starts_with?(&1, dir <> "/")) end)
-      else
-        _ -> packages
+      case Gatehouse.ChangedFiles.list("origin/main") do
+        {:ok, paths} ->
+          Enum.filter(packages, fn dir ->
+            Enum.any?(paths, &String.starts_with?(&1, dir <> "/"))
+          end)
+
+        {:error, _} ->
+          packages
       end
 
     reports =
@@ -1235,8 +1198,6 @@ defmodule Ops.Gates do
   end
 
   defp product_tests(argv) do
-    product_tests_module()
-
     paths = argv -- ["--all"]
     whole? = paths == [] or "--all" in argv
     changed = Enum.group_by(paths, &Ops.PackageTests.owner(&1, Ops.ProductTests.apps()))
@@ -1328,14 +1289,7 @@ defmodule Ops.Gates do
   @repeat_batch 100
 
   defp product_repeat(runs) do
-    product_tests_module()
-
-    closure_module()
-
-    changed_files = Module.concat([Axonn, ChangedFiles])
-
-    with true <- Code.ensure_loaded?(changed_files),
-         {:ok, paths} <- changed_files.list("origin/main") do
+    with {:ok, paths} <- Gatehouse.ChangedFiles.list("origin/main") do
       passes = Ops.TestClosure.Store.default(@root)
       steady = Path.join(Path.dirname(passes), "axonn-test-steady")
       graph = Ops.TestClosure.Affected.graph(@root, passes)
@@ -1373,9 +1327,6 @@ defmodule Ops.Gates do
               Enum.join(reports, "\n")
           )
     else
-      false ->
-        Mix.raise("product_repeat: #{inspect(changed_files)} is not compiled; run `mix compile`")
-
       error ->
         Mix.raise("product_repeat: no diff against origin/main: #{inspect(error)}")
     end
@@ -1490,35 +1441,15 @@ defmodule Ops.Gates do
   defp starved(nil), do: ""
   defp starved(pool), do: " (#{pool})"
 
-  defp closure_module do
-    if !Code.ensure_loaded?(Ops.TestClosure.Affected),
-      do: Code.require_file("ops/lib/test_closure/affected.ex", @root)
-  end
-
-  defp product_tests_module do
-    package_tests_module()
-
-    if !Code.ensure_loaded?(Ops.ProductTests),
-      do: Code.require_file("ops/lib/product_tests.ex", @root)
-
-    if !Code.ensure_loaded?(Ops.ScenarioLinks),
-      do: Code.require_file("ops/lib/scenario_links.ex", @root)
-  end
-
   defp where(dir, %{file: nil}), do: dir
   defp where(dir, %{file: file, line: nil}), do: "#{dir}/#{file}"
   defp where(dir, %{file: file, line: line}), do: "#{dir}/#{file}:#{line}"
 
   defp source_rules do
-    if !Code.ensure_loaded?(Ops.Gates.SourceRules),
-      do: Code.require_file("ops/lib/gates/source_rules.ex", @root)
-
     Ops.Gates.SourceRules.main([])
   end
 
   defp quarantine do
-    if !Code.ensure_loaded?(Ops.Quarantine), do: Code.require_file("ops/lib/quarantine.ex", @root)
-
     {failing, reported} = Ops.Quarantine.main(@root)
 
     for line <- reported, do: Mix.shell().info([:yellow, "  reported:" <> line])
@@ -1530,9 +1461,6 @@ defmodule Ops.Gates do
   end
 
   defp gate_answers(argv) do
-    if !Code.ensure_loaded?(Ops.GateAnswers),
-      do: Code.require_file("ops/lib/gate_answers.ex", @root)
-
     case Ops.GateAnswers.main(argv) do
       [] -> Mix.shell().info("gate_answers: clean")
       findings -> Mix.raise("gate answers report:\n" <> Enum.join(findings, "\n"))
@@ -1540,9 +1468,6 @@ defmodule Ops.Gates do
   end
 
   defp test_put_env(argv) do
-    if !Code.ensure_loaded?(Ops.TestPutEnv),
-      do: Code.require_file("ops/lib/test_put_env.ex", @root)
-
     case Ops.TestPutEnv.main(argv) do
       [] -> Mix.shell().info("test_put_env: clean")
       findings -> Mix.raise("test put_env report:\n" <> Enum.join(findings, "\n"))
@@ -1550,18 +1475,10 @@ defmodule Ops.Gates do
   end
 
   defp journey_acts(argv) do
-    if !Code.ensure_loaded?(Ops.JourneyActs),
-      do: Code.require_file("ops/lib/journey_acts.ex", @root)
-
     case Ops.JourneyActs.main(argv) do
       [] -> Mix.shell().info("journey_acts: clean")
       findings -> Mix.raise("journey acts report:\n" <> Enum.join(findings, "\n"))
     end
-  end
-
-  defp package_tests_module do
-    if !Code.ensure_loaded?(Ops.PackageTests),
-      do: Code.require_file("ops/lib/package_tests.ex", @root)
   end
 
   defp canvas_editor_tests do
