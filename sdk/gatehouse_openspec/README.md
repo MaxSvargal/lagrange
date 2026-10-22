@@ -1,6 +1,6 @@
 # Gatehouse.OpenSpec
 
-The OpenSpec process checks for [gatehouse](../gatehouse): each is a
+The OpenSpec process checks for [gatehouse](https://hexdocs.pm/gatehouse): each is a
 `Gatehouse.Check` over a project's `openspec/` tree, and a gate lists the
 ones it runs.
 

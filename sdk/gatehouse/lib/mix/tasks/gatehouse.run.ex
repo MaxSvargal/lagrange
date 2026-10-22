@@ -1,0 +1,16 @@
+defmodule Mix.Tasks.Gatehouse.Run do
+  @shortdoc "Runs a gate's steps"
+  @moduledoc """
+  Runs the steps of the gate `.gatehouse.exs` names under `gates:`.
+
+      mix gatehouse.run precommit   # the steps the diff reaches
+      mix gatehouse.run prepush     # every step, skipping those passed since the last green run
+
+  It prints a summary and raises naming each failed or skipped step.
+  """
+  use Mix.Task
+
+  @impl Mix.Task
+  def run([gate]), do: Gatehouse.Gates.main(String.to_atom(gate))
+  def run(_args), do: Mix.raise("usage: mix gatehouse.run GATE")
+end
