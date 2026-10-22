@@ -26,6 +26,8 @@ defmodule Axonn.Engine.StageExecution do
   alias Axonn.Engine.StageTools
   alias Axonn.Engine.Workspace
 
+  @silence_continuations 2
+
   # ⚠️ `stage_started` is emitted when the stage row is **created** (the disposition
   # `ensure_stage/4` got from the database), not per attempt: a retry's second one
   # is a duplicate in the history that the port contract's join is tested against.
@@ -126,6 +128,19 @@ defmodule Axonn.Engine.StageExecution do
       end
     else
       :settle
+    end
+  end
+
+  # A silent invocation is continued against its session at most
+  # `@silence_continuations` times; the next silence settles as `:timeout`.
+  defp continuation_verdict(
+         %Context{stage: stage},
+         %{status: :dispatch_expired, expired: :silence},
+         _harness
+       ) do
+    case Pipeline.continuation_bound() do
+      {:ok, bound} when stage.continuations < min(bound, @silence_continuations) -> :continue
+      _spent_or_unconfigured -> :settle
     end
   end
 
