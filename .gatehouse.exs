@@ -54,6 +54,13 @@
   ],
   boundary: [baseline: "ops/baselines/boundary_opt_outs.tsv", apps: "apps/*"],
   mutation: [recorder: Gatehouse.OpenSpec.MutationRecorder],
+  graph: [
+    layers: "ops/layers.exs",
+    contexts: "ops/contexts.exs",
+    baseline: "ops/baselines/domain_graph.tsv",
+    namespace: Axonn,
+    sources: [Ops.DomainGraph, Ops.ContextExports, Ops.ReferenceLayers]
+  ],
   extensions: [Gatehouse.OpenSpec],
   openspec: [
     root: "openspec",

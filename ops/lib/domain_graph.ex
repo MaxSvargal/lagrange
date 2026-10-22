@@ -40,6 +40,8 @@ defmodule Ops.DomainGraph do
   `:"Elixir.Axonn.<Segment>"` atom): the edge is real at run time.
   """
 
+  @behaviour Gatehouse.Graph.Source
+
   @declaration Path.expand("../contexts.exs", __DIR__)
   @external_resource @declaration
 
@@ -74,12 +76,7 @@ defmodule Ops.DomainGraph do
   The edges of `counts` between two ranked contexts whose target ranks equal
   to or above the source, as `[{from, to, count}]` sorted.
   """
-  def upward(counts, ranks) do
-    for {{from, to}, count} <- Enum.sort(counts),
-        is_map_key(ranks, from) and is_map_key(ranks, to),
-        ranks[from] <= ranks[to],
-        do: {from, to, count}
-  end
+  defdelegate upward(counts, ranks), to: Gatehouse.Graph.Contexts
 
   @platform_contexts ~w(Accounts Billing Hosting Metering Operators Repo Storage Tenancy)
 
@@ -159,17 +156,7 @@ defmodule Ops.DomainGraph do
         from = owner(path, root, directories) do
       {path, from}
     end
-    |> Task.async_stream(fn {path, from} -> {from, references(path)} end, timeout: :infinity)
-    |> Enum.reduce(%{}, fn {:ok, {from, references}}, acc ->
-      Enum.reduce(references, acc, fn segment, acc ->
-        case Map.get(segments, segment) do
-          nil -> acc
-          ^from -> acc
-          to -> Map.update(acc, {from, to}, 1, &(&1 + 1))
-        end
-      end)
-    end)
-    |> tap(fn _ -> Gatehouse.SourceCache.save() end)
+    |> Gatehouse.Graph.measure(namespace: Axonn, nodes: segments)
   end
 
   defp owner(path, root, directories) do
@@ -195,13 +182,7 @@ defmodule Ops.DomainGraph do
   `Module.concat/1` over a literal list or `~w` sigil starting with `Axonn`,
   and an atom `:"Elixir.Axonn.<Segment>..."`.
   """
-  def references(path), do: path |> walk() |> Enum.flat_map(&segment/1)
-
-  defp segment({:alias, [:Axonn, segment | _]}), do: [segment]
-  defp segment({:multi, [:Axonn, segment | _], _suffixes}), do: [segment]
-  defp segment({:concat, [:Axonn, segment | _], _complete?}), do: [segment]
-  defp segment({:atom, [:Axonn, segment | _]}), do: [segment]
-  defp segment(_), do: []
+  def references(path), do: path |> walk() |> Gatehouse.Graph.References.segments(Axonn)
 
   @doc """
   Every module name written in `path`, in source order, as tagged name parts:
@@ -215,103 +196,7 @@ defmodule Ops.DomainGraph do
 
   `references/1` and `Ops.ContextExports.references/1` both read this one walk.
   """
-  def walk(path), do: Gatehouse.SourceCache.fetch(__MODULE__, :walk, path, &walk_source/1)
-
-  defp walk_source(source) do
-    ast = Code.string_to_quoted!(source)
-    aliases = local_aliases(ast)
-
-    {_ast, found} =
-      Macro.prewalk(ast, [], fn
-        {{:., _, [{:__aliases__, _, [:Axonn | _] = base}, :{}]}, _, suffixes}, acc ->
-          {nil, [{:multi, base, Enum.flat_map(suffixes, &alias_parts/1)} | acc]}
-
-        {:__aliases__, _meta, [:Axonn, segment | _] = parts} = node, acc when is_atom(segment) ->
-          {node, [{:alias, parts} | acc]}
-
-        {:__aliases__, _meta, [head, next | rest]} = node, acc
-        when is_atom(head) and is_atom(next) and is_map_key(aliases, head) ->
-          {node, [{:via, Map.fetch!(aliases, head) ++ [next | rest]} | acc]}
-
-        {{:., _, [{:__aliases__, _, [:Module]}, :concat]}, _, [parts]} = node, acc ->
-          {node, concat_item(parts) ++ acc}
-
-        atom, acc when is_atom(atom) and not is_nil(atom) and not is_boolean(atom) ->
-          {atom, elixir_atom_item(atom) ++ acc}
-
-        node, acc ->
-          {node, acc}
-      end)
-
-    Enum.reverse(found)
-  end
-
-  defp alias_parts({:__aliases__, _, parts}) when is_list(parts), do: [parts]
-  defp alias_parts(_), do: []
-
-  defp local_aliases(ast) do
-    {_ast, aliases} =
-      Macro.prewalk(ast, %{}, fn
-        {:alias, _, [{:__aliases__, _, [:Axonn | _] = parts}]} = node, acc ->
-          {node, Map.put(acc, List.last(parts), parts)}
-
-        {:alias, _, [{:__aliases__, _, [:Axonn | _] = parts}, [as: {:__aliases__, _, [name]}]]} =
-            node,
-        acc ->
-          {node, Map.put(acc, name, parts)}
-
-        {:alias, _, [{{:., _, [{:__aliases__, _, [:Axonn | _] = base}, :{}]}, _, suffixes}]} =
-            node,
-        acc ->
-          {node,
-           suffixes
-           |> Enum.flat_map(&alias_parts/1)
-           |> Enum.reduce(acc, &Map.put(&2, List.last(&1), base ++ &1))}
-
-        node, acc ->
-          {node, acc}
-      end)
-
-    Map.delete(aliases, :Axonn)
-  end
-
-  defp concat_item({:sigil_w, _, [{:<<>>, _, [words]}, _]}) when is_binary(words) do
-    case String.split(words) do
-      ["Axonn", _ | _] = parts -> [{:concat, Enum.map(parts, &String.to_atom/1), true}]
-      _ -> []
-    end
-  end
-
-  defp concat_item(parts) when is_list(parts) do
-    {literal, rest} =
-      Enum.split_while(parts, fn
-        {:__aliases__, _, names} -> Enum.all?(names, &is_atom/1)
-        part -> is_atom(part)
-      end)
-
-    names =
-      Enum.flat_map(literal, fn
-        {:__aliases__, _, names} -> names
-        atom -> [atom]
-      end)
-
-    case names do
-      [:Axonn, segment | _] when is_atom(segment) -> [{:concat, names, rest == []}]
-      _ -> []
-    end
-  end
-
-  defp concat_item(_), do: []
-
-  defp elixir_atom_item(atom) do
-    case Atom.to_string(atom) do
-      "Elixir.Axonn." <> rest ->
-        [{:atom, [:Axonn | rest |> String.split(".") |> Enum.map(&String.to_atom/1)]}]
-
-      _ ->
-        []
-    end
-  end
+  def walk(path), do: Gatehouse.Graph.References.walk(path, Axonn)
 
   @doc "Total references, edge count, and the mutually-referencing pairs."
   def summary(counts) do
@@ -350,22 +235,11 @@ defmodule Ops.DomainGraph do
     # raises nothing without `--allow-raise`.
     """
 
-    header <>
-      Enum.map_join(Enum.sort(counts), "", fn {{from, to}, count} ->
-        "#{from}\t#{to}\t#{count}\n"
-      end)
+    Gatehouse.Graph.Baseline.write(header, counts)
   end
 
   @doc "Parse `to_baseline/1` output back into a counts map, ignoring `#` lines."
-  def from_baseline(text) do
-    text
-    |> String.split("\n", trim: true)
-    |> Enum.reject(&String.starts_with?(&1, "#"))
-    |> Map.new(fn line ->
-      [from, to, count | _annotation] = String.split(line, "\t")
-      {{from, to}, String.to_integer(count)}
-    end)
-  end
+  defdelegate from_baseline(text), to: Gatehouse.Graph.Baseline, as: :read
 
   @doc """
   `measured` against `baseline`, edge by edge, as `{over, under}` report
@@ -373,21 +247,16 @@ defmodule Ops.DomainGraph do
   `under` each edge below its count or gone. Only `over` fails.
   """
   def check(baseline, measured) do
-    over =
-      for {{from, to}, now} <- Enum.sort(measured),
-          {was} = {Map.get(baseline, {from, to})},
-          is_nil(was) or now > was do
-        edge = "Axonn.#{from} -> Axonn.#{to}"
-        if was, do: "  OVER  #{edge}  #{was} -> #{now}", else: "  NEW   #{edge}  (#{now})"
-      end
+    {over, under} = Gatehouse.Graph.Baseline.compare(baseline, measured)
 
-    under =
-      for {{from, to}, was} <- Enum.sort(baseline),
-          now = Map.get(measured, {from, to}, 0),
-          now < was,
-          do: "  UNDER Axonn.#{from} -> Axonn.#{to}  #{was} -> #{now}"
-
-    {over, under}
+    {for {from, to, was, now} <- over do
+       edge = "Axonn.#{from} -> Axonn.#{to}"
+       if was, do: "  OVER  #{edge}  #{was} -> #{now}", else: "  NEW   #{edge}  (#{now})"
+     end,
+     for(
+       {from, to, was, now} <- under,
+       do: "  UNDER Axonn.#{from} -> Axonn.#{to}  #{was} -> #{now}"
+     )}
   end
 
   @doc """
@@ -423,13 +292,7 @@ defmodule Ops.DomainGraph do
   The baseline `--write-baseline` writes: each edge at the lower of its
   baseline and measured count, vanished edges dropped, new edges left out.
   """
-  def lowered(baseline, measured) do
-    for {edge, was} <- baseline,
-        now = Map.get(measured, edge, 0),
-        now > 0,
-        into: %{},
-        do: {edge, min(was, now)}
-  end
+  defdelegate lowered(baseline, measured), to: Gatehouse.Graph.Baseline
 
   @doc "The eighty-column matrix, as one string."
   def matrix(counts) do
@@ -449,4 +312,7 @@ defmodule Ops.DomainGraph do
 
     Enum.join([header | rows], "\n")
   end
+
+  @impl Gatehouse.Graph.Source
+  def edges(root, _graph), do: for({{from, to}, count} <- measure(root), do: {from, to, count})
 end

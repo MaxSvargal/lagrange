@@ -23,6 +23,8 @@ defmodule Ops.ContextExports do
   @declaration "ops/contexts.exs"
   @ceilings "ops/baselines/context_exports.tsv"
 
+  @behaviour Gatehouse.Graph.Source
+
   @doc "The lib trees whose files are callers, relative to the repository root."
   def callers, do: @callers
 
@@ -36,20 +38,8 @@ defmodule Ops.ContextExports do
   end
 
   @doc "The full module name of every `Axonn` module named in `path`."
-  def references(path), do: path |> Ops.DomainGraph.walk() |> Enum.flat_map(&full_names/1)
-
-  defp full_names({:alias, parts}), do: [Module.concat(parts)]
-  defp full_names({:via, parts}), do: [Module.concat(parts)]
-  defp full_names({:atom, parts}), do: [Module.concat(parts)]
-  defp full_names({:concat, parts, true}), do: [Module.concat(parts)]
-  defp full_names({:concat, _parts, false}), do: []
-
-  defp full_names({:multi, base, suffixes}) do
-    case base do
-      [:Axonn] -> Enum.map(suffixes, &Module.concat([:Axonn | &1]))
-      _ -> Enum.map(suffixes, &Module.concat(base ++ &1))
-    end
-  end
+  def references(path),
+    do: path |> Ops.DomainGraph.walk() |> Gatehouse.Graph.References.full_names(Axonn)
 
   @doc "The context of the real tree that `module` belongs to, or nil."
   def owner(module), do: owner(module, ["Axonn" | Ops.DomainGraph.nodes()] -- ["Application"])
@@ -112,29 +102,7 @@ defmodule Ops.ContextExports do
   end
 
   @doc "The modules `path` defines with `defmodule` or `defprotocol`, nested ones included."
-  def defined(path) do
-    Gatehouse.SourceCache.fetch(
-      __MODULE__,
-      :defined,
-      path,
-      &(&1 |> Code.string_to_quoted!() |> defined([]))
-    )
-  end
-
-  defp defined({definer, _, [{:__aliases__, _, parts}, [do: body]]}, prefix)
-       when definer in [:defmodule, :defprotocol] and is_list(parts) do
-    if Enum.all?(parts, &is_atom/1) do
-      name = prefix ++ parts
-      [Module.concat(name) | defined(body, name)]
-    else
-      defined(body, prefix)
-    end
-  end
-
-  defp defined({left, _, right}, prefix), do: defined(left, prefix) ++ defined(right, prefix)
-  defp defined({left, right}, prefix), do: defined(left, prefix) ++ defined(right, prefix)
-  defp defined(list, prefix) when is_list(list), do: Enum.flat_map(list, &defined(&1, prefix))
-  defp defined(_leaf, _prefix), do: []
+  defdelegate defined(path), to: Gatehouse.Graph.References
 
   defp caller_owner(file, names) do
     root =
@@ -173,15 +141,11 @@ defmodule Ops.ContextExports do
   """
   def exports(declaration, domains \\ domains()) do
     names = Map.keys(declaration)
-    listed = Map.new(declaration, fn {name, entry} -> {name, entry[:exports]} end)
 
-    domains
-    |> generated()
-    |> Enum.group_by(&owner(&1, names))
-    |> Enum.reduce(listed, fn {name, modules}, acc ->
-      Map.update(acc, name, modules, &(&1 ++ modules))
-    end)
-    |> Map.new(fn {name, modules} -> {name, modules |> Enum.uniq() |> Enum.sort()} end)
+    Gatehouse.Graph.Contexts.exports(
+      declaration,
+      domains |> generated() |> Enum.group_by(&owner(&1, names))
+    )
   end
 
   defp generated(domains),
@@ -225,11 +189,7 @@ defmodule Ops.ContextExports do
   @doc "Each listed export that no file outside its context names, sorted."
   def unused(repo_root, declaration) do
     named = repo_root |> measure(Map.keys(declaration)) |> MapSet.new(&elem(&1, 1))
-
-    declaration
-    |> listed()
-    |> Enum.reject(&MapSet.member?(named, &1))
-    |> Enum.sort()
+    Gatehouse.Graph.Contexts.unused(declaration, named)
   end
 
   @doc "Each listed export that `domains` already exports, sorted."
@@ -324,5 +284,22 @@ defmodule Ops.ContextExports do
     """
 
     IO.iodata_to_binary(Code.format_string!(header <> "%{\n" <> entries <> "\n}\n")) <> "\n"
+  end
+
+  @impl Gatehouse.Graph.Source
+  def edges(root, _graph) do
+    names = root |> contexts() |> Map.keys()
+
+    for {{from, module}, count} <-
+          root
+          |> measure(names)
+          |> Enum.frequencies_by(fn {file, module} -> {caller_owner(file, names), module} end),
+        do: {from, module, count}
+  end
+
+  @impl Gatehouse.Graph.Source
+  def exported(root, _graph) do
+    names = root |> contexts() |> Map.keys()
+    domains() |> generated() |> Enum.group_by(&owner(&1, names))
   end
 end

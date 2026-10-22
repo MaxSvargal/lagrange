@@ -10,6 +10,15 @@ defmodule Ops.Layers do
     "sdk/*/lib/**/*.{ex,heex}"
   ]
   @roots [:Axonn, :AxonnWeb, :AxonnAdminWeb]
+  @rules [
+    private: [product: [:framework, :platform, :capability]],
+    upward: [
+      capability: [:product],
+      framework: [:product, :capability],
+      platform: [:product, :capability],
+      library: [:product, :capability, :framework, :platform]
+    ]
+  ]
 
   def declaration(root), do: root |> Path.join("ops/layers.exs") |> Code.eval_file() |> elem(0)
 
@@ -20,39 +29,13 @@ defmodule Ops.Layers do
     |> Enum.sort()
   end
 
-  defp lines(path), do: path |> File.read!() |> :binary.matches("\n") |> length()
-
-  def layer(file, declaration), do: file |> owner(declaration) |> elem(0)
+  def layer(file, declaration), do: Gatehouse.Graph.Layers.layer(file, declaration[:layers])
 
   @doc "The layer of `file` and, for a product file, the product's name."
-  def owner(file, declaration) do
-    for {layer, entry} <- declaration[:layers],
-        {product, paths} <- entries(layer, entry),
-        path <- paths,
-        covers?(path, file) do
-      {String.length(path), {layer, product}}
-    end
-    |> Enum.max(fn -> {0, {:unassigned, nil}} end)
-    |> elem(1)
-  end
+  def owner(file, declaration), do: Gatehouse.Graph.Layers.owner(file, declaration[:layers])
 
-  defp entries(:product, paths) when is_list(paths), do: [{:default, paths}]
-  defp entries(:product, products), do: Enum.to_list(products)
-  defp entries(_layer, paths), do: [{nil, paths}]
-
-  defp covers?(path, file) do
-    if String.ends_with?(path, "/"), do: String.starts_with?(file, path), else: file == path
-  end
-
-  def measure(root, declaration) do
-    zero = Map.new([:unassigned | Keyword.keys(declaration[:layers])], &{&1, 0})
-
-    root
-    |> files()
-    |> Enum.reduce(zero, fn file, acc ->
-      Map.update!(acc, layer(file, declaration), &(&1 + lines(Path.join(root, file))))
-    end)
-  end
+  def measure(root, declaration),
+    do: Gatehouse.Graph.Layers.measure(root, files(root), declaration[:layers])
 
   def references(path) do
     own = Gatehouse.SourceCache.fetch(__MODULE__, :references, path, &web_references/1)
@@ -166,17 +149,5 @@ defmodule Ops.Layers do
   defp statements({:__block__, _, list}), do: list
   defp statements(single), do: [single]
 
-  defp kind({:product, a}, {:product, b}, _) when a != b, do: :sideways
-
-  defp kind({:product, _}, {to, _}, false) when to in [:framework, :platform, :capability],
-    do: :private
-
-  defp kind({from, _}, {:product, _}, _)
-       when from in [:capability, :framework, :platform, :library], do: :upward
-
-  defp kind({from, _}, {:capability, _}, _) when from in [:framework, :platform, :library],
-    do: :upward
-
-  defp kind({:library, _}, {to, _}, _) when to in [:framework, :platform], do: :upward
-  defp kind(_, _, _), do: nil
+  defp kind(from, to, public?), do: Gatehouse.Graph.Layers.kind(from, to, public?, @rules)
 end

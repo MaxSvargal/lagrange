@@ -6,8 +6,8 @@ defmodule Gatehouse.Graph do
   `violations/2`.
 
   `graph:` in `.gatehouse.exs` names the files: `layers:` (a file returning
-  the layer map, or a map holding it under `:layers` with `:public`
-  modules), `contexts:`, `baseline:`, `namespace:` and `sources:`.
+  the layer map, or a map or keyword list holding it under `:layers` with
+  `:public` modules), `contexts:`, `baseline:`, `namespace:` and `sources:`.
   """
 
   alias Gatehouse.Graph.{Baseline, Contexts, References}
@@ -176,7 +176,7 @@ defmodule Gatehouse.Graph do
   @doc """
   `graph:` of `root`'s `.gatehouse.exs` with its files read: `layers:` and
   `public:` from the layer file, `contexts:` and `baseline:` rows, each
-  source's `exports/2` merged under `exports:`.
+  source's `exported/2` merged under `exports:`.
   """
   def config(root \\ Gatehouse.Config.root()) do
     graph = Gatehouse.Config.section(:graph, root)
@@ -194,8 +194,12 @@ defmodule Gatehouse.Graph do
     ]
   end
 
-  defp layer_map(%{layers: layers} = declared), do: {layers, declared[:public] || []}
-  defp layer_map(layers), do: {layers, []}
+  defp layer_map(declared) do
+    case declared[:layers] do
+      nil -> {declared, []}
+      layers -> {layers, declared[:public] || []}
+    end
+  end
 
   defp eval(_root, nil), do: nil
   defp eval(root, path), do: root |> Path.join(path) |> Code.eval_file() |> elem(0)
@@ -212,8 +216,8 @@ defmodule Gatehouse.Graph do
   defp exports(root, graph) do
     for source <- graph[:sources] || [],
         Code.ensure_loaded?(source),
-        function_exported?(source, :exports, 2),
-        {name, modules} <- source.exports(root, graph),
+        function_exported?(source, :exported, 2),
+        {name, modules} <- source.exported(root, graph),
         reduce: %{} do
       acc -> Map.update(acc, name, modules, &(&1 ++ modules))
     end

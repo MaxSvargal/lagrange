@@ -4,6 +4,8 @@ defmodule Ops.ReferenceLayers do
   lower layer of `ops/contexts.exs` (`platform/FR-032`, `platform/FR-033`).
   """
 
+  @behaviour Gatehouse.Graph.Source
+
   @compile {:no_warn_undefined, AshPostgres.DataLayer.Info}
 
   @declaration Path.expand("../contexts.exs", __DIR__)
@@ -92,9 +94,7 @@ defmodule Ops.ReferenceLayers do
   """
   @spec reverse([edge()], (term() -> layer() | nil)) :: [edge()]
   def reverse(references, layer_of) do
-    Enum.filter(references, fn {source, _name, destination} ->
-      rank!(source, layer_of) < rank!(destination, layer_of)
-    end)
+    Gatehouse.Graph.reverse(references, &rank!(&1, layer_of))
   end
 
   @doc """
@@ -128,14 +128,7 @@ defmodule Ops.ReferenceLayers do
   """
   @spec without_ported([edge()], [edge()]) :: [edge()]
   def without_ported(references, ported \\ ported()) do
-    tables =
-      MapSet.new(ported, fn {source, _name, destination} ->
-        {table(source), table(destination)}
-      end)
-
-    Enum.reject(references, fn {source, _name, destination} = reference ->
-      reference in ported or {source, destination} in tables
-    end)
+    Gatehouse.Graph.without_ported(references, ported, &table/1)
   end
 
   defp table(resource), do: AshPostgres.DataLayer.Info.table(resource)
@@ -159,6 +152,26 @@ defmodule Ops.ReferenceLayers do
       :error ->
         raise ArgumentError,
               "#{label(node)} has no layer: declare its context in ops/contexts.exs"
+    end
+  end
+
+  @impl Gatehouse.Graph.Source
+  def edges(_root, _graph) do
+    for {source, _name, destination} <-
+          relationships(Application.get_env(:axonn, :ash_domains, [])),
+        from = context(source),
+        to = context(destination),
+        from != to do
+      {from, to}
+    end
+    |> Enum.frequencies()
+    |> Enum.map(fn {{from, to}, count} -> {from, to, count} end)
+  end
+
+  defp context(module) do
+    case Module.split(module) do
+      ["Axonn", context | _] -> context
+      _ -> "Axonn"
     end
   end
 end
