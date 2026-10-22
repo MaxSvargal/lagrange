@@ -209,6 +209,7 @@
       "apps/axonn_web/lib/axonn_web/controllers/error_json.ex"
     ],
     product: [
+      "apps/reelsberry/lib/",
       "apps/axonn/lib/axonn.ex",
       "apps/axonn/lib/axonn/application.ex",
       "apps/axonn/lib/axonn/application/",
