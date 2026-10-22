@@ -11,7 +11,7 @@ AxonnTestKit.start(
     ),
   template:
     Enum.map(
-      ~w(packages/axonn_platform/lib/axonn/platform_release_database.ex apps/axonn/lib/mix/tasks/axonn.db.roles.ex),
+      ~w(packages/axonn_platform/lib/axonn/platform_release_database.ex packages/axonn_platform/lib/mix/tasks/axonn.db.roles.ex),
       &Path.expand("../../../#{&1}", __DIR__)
     ),
   build:
