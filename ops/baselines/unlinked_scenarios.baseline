@@ -446,10 +446,7 @@ agents/FR-426/S1
 agents/FR-426/S2
 agents/FR-426/S3
 agents/FR-426/S4
-agents/FR-427/S1
-agents/FR-427/S2
 agents/FR-427/S3
-agents/FR-427/S4
 agents/FR-428/S1
 agents/FR-428/S3
 agents/FR-429/S1
@@ -1510,9 +1507,6 @@ operators/FR-014/S6
 platform/FR-001/S1
 platform/FR-001/S2
 platform/FR-001/S3
-platform/FR-002/S1
-platform/FR-002/S2
-platform/FR-002/S3
 platform/FR-002/S4
 platform/FR-003/S1
 platform/FR-003/S2
