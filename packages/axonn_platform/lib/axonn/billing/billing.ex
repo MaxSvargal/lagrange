@@ -69,6 +69,34 @@ defmodule Axonn.Billing do
       define(:record_usage_report, action: :record)
       define(:mark_usage_report_sent, action: :mark_sent)
     end
+
+    resource Axonn.Billing.CreditPack do
+      define(:seed_credit_pack, action: :seed)
+      define(:list_credit_packs, action: :read)
+      define(:update_credit_pack, action: :update)
+    end
+
+    resource Axonn.Billing.CreditPurchase do
+      define(:open_credit_purchase, action: :open)
+      define(:start_credit_purchase, action: :started)
+      define(:mark_credit_purchase_paid, action: :mark_paid)
+
+      define(:credit_purchase_by_payment,
+        action: :by_payment,
+        args: [:provider, :provider_ref],
+        get?: true
+      )
+    end
+
+    resource Axonn.Billing.CreditGrant do
+      define(:grant_credits, action: :grant)
+      define(:draw_credits, action: :draw, args: [:credits])
+      define(:refund_credit_grant, action: :refund, args: [:reason])
+    end
+
+    resource Axonn.Billing.CreditDraw do
+      define(:settle_credit_draw, action: :settle)
+    end
   end
 
   @doc "The provider module, or `nil` when billing is off."
