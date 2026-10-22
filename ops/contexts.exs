@@ -49,7 +49,8 @@
       Axonn.Host,
       Axonn.Json,
       Axonn.Platform.Config,
-      Axonn.Platform.Migrations,
+      Axonn.Platform.Release,
+      Axonn.Platform.Release.Database,
       Axonn.Platform.Repo,
       Axonn.Platform.Supervisor,
       Axonn.Poll,
@@ -430,10 +431,7 @@
   ],
   "Release" => [
     layer: :l3,
-    exports: [
-      Axonn.Release,
-      Axonn.Release.Database
-    ]
+    exports: [Axonn.Release]
   ],
   "Repo" => [layer: :l1, rank: 0, exports: [Axonn.Repo, Axonn.Repo.PoolSize]],
   "Routing" => [
