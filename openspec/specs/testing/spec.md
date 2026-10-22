@@ -83,19 +83,19 @@ shares a package's namespace.
 
 ### Requirement: `testing/FR-023` — a moved test's archived pointer is repaired
 
-When an archived contract file's `# promoted-to:` line names a path that no
-longer exists, and git history records that path as renamed, `mix fix` SHALL
-rewrite the line to the path's latest name. A pointer whose target was
-deleted, or that has no recorded rename, SHALL be left unchanged and stay
-reported by `mix openspec.check`.
+When a promotion ledger row names a live test file that no longer exists, and
+git history records that path as renamed, `mix fix` SHALL rewrite the row's
+live path to the path's latest name. A row whose live file was deleted, or
+has no recorded rename, SHALL be left unchanged and stay reported by
+`mix openspec.check`.
 
 #### Scenario: a renamed target's pointer is rewritten {#testing/FR-023/S1}
-- **WHEN** an archived pointer names a file that was renamed twice in git
-- **THEN** `mix fix` rewrites the pointer to the file's last name, and `mix openspec.check` no longer reports it
+- **WHEN** a ledger row names a live file that was renamed twice in git
+- **THEN** `mix fix` rewrites the row's live path to the file's last name, and `mix openspec.check` no longer reports it
 
 #### Scenario: a deleted target's pointer is left for a person {#testing/FR-023/S2}
-- **WHEN** an archived pointer names a file that git records as deleted
-- **THEN** `mix fix` leaves the line unchanged, and `mix openspec.check` still reports it
+- **WHEN** a ledger row names a live file that git records as deleted
+- **THEN** `mix fix` leaves the row unchanged, and `mix openspec.check` still reports it
 
 ### Requirement: `testing/FR-047` — a test waits on the event that causes a change, and the number of polling waits only falls
 
@@ -1939,3 +1939,43 @@ run that test's file alone with the seed under which the test failed:
 #### Scenario: a test that fails alone is reported with its seed {#testing/FR-079/S4}
 - **WHEN** a test fails under one seed and fails again when its file runs alone with that seed
 - **THEN** the repeat check fails and names the test and the seed
+
+### Requirement: `testing/FR-080` — a promoted grader is a ledger row, not an archived copy
+
+The promotion ledger SHALL hold one row per promoted contract test. Each row
+SHALL give the archived change, the test's path within that change, and the
+live test file that now grades its behaviour. An archived change SHALL keep
+no `contract/` directory. Its `contract.yaml` SHALL remain.
+
+`mix openspec.check` SHALL fail, naming each offending row or path, when:
+- a `test:` path under `contract/` in an archived change's `contract.yaml` has
+  no row;
+- a row's live test file does not exist;
+- a row's archived change directory does not exist;
+- two rows share an archived change and test path;
+- any file remains under an archived change's `contract/` directory.
+
+#### Scenario: a declared test with a resolving row passes {#testing/FR-080/S1}
+- **GIVEN** an archived change whose `contract.yaml` declares `test: contract/a_test.exs`, and no `contract/` directory
+- **WHEN** the ledger has a row for that change and `contract/a_test.exs` naming a live test file that exists
+- **THEN** the archived-scenarios step of `mix openspec.check` passes
+
+#### Scenario: a declared test with no row fails, named {#testing/FR-080/S2}
+- **WHEN** an archived `contract.yaml` declares `test: contract/a_test.exs` and the ledger has no row for it
+- **THEN** the step fails, naming the archived change and `contract/a_test.exs`
+
+#### Scenario: a row naming a missing live test fails, named {#testing/FR-080/S3}
+- **WHEN** a ledger row names a live test file that does not exist
+- **THEN** the step fails, naming the row and the missing path
+
+#### Scenario: a file left in an archived contract directory fails {#testing/FR-080/S4}
+- **WHEN** a file exists under `openspec/changes/archive/<change>/contract/`
+- **THEN** the step fails, naming the file
+
+#### Scenario: a row for an archived change that does not exist fails {#testing/FR-080/S5}
+- **WHEN** a ledger row names an archived change directory that does not exist
+- **THEN** the step fails, naming the row
+
+#### Scenario: two rows with one key fail {#testing/FR-080/S6}
+- **WHEN** two ledger rows name the same archived change and test path
+- **THEN** the step fails, naming the key
