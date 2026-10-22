@@ -70,7 +70,8 @@ defmodule Axonn.Accounts.OrganizationCreationTest do
       assert stored_membership.user_id == user.id
     end
 
-    @tag subject: "Axonn.Accounts.OrganizationCreation/organization-active-reachable-rather-merely"
+    @tag subject:
+           "Axonn.Accounts.OrganizationCreation/organization-active-reachable-rather-merely"
     test "the organization is active, so it is reachable rather than merely present" do
       {user, _password} = Generators.Accounts.user()
 
@@ -262,7 +263,8 @@ defmodule Axonn.Accounts.OrganizationCreationTest do
   end
 
   describe "property 2 - one account, submitted twice (FR-047, second half)" do
-    @tag subject: "Axonn.Accounts.OrganizationCreation/second-submission-returns-first-organization"
+    @tag subject:
+           "Axonn.Accounts.OrganizationCreation/second-submission-returns-first-organization"
     test "the second submission returns the first organization rather than a second one" do
       {user, _password} = Generators.Accounts.user()
       name = unique_name("double-submit")
@@ -615,7 +617,8 @@ defmodule Axonn.Accounts.OrganizationCreationTest do
       assert tenant_schema_count() == schemas_before, "a refused provision created a schema"
     end
 
-    @tag subject: "Axonn.Accounts.OrganizationCreation/operator-provision-charged-anybody-allowance"
+    @tag subject:
+           "Axonn.Accounts.OrganizationCreation/operator-provision-charged-anybody-allowance"
     test "an operator provision is not charged to anybody's allowance" do
       # `created_by_id` is `nil` for every operator path. There is no account to
       # bound, and a bound that refused operator provisioning would be a
@@ -737,7 +740,8 @@ defmodule Axonn.Accounts.OrganizationCreationTest do
     end
 
     @tag criterion: "tenancy/FR-001/S1"
-    @tag subject: "Axonn.Accounts.OrganizationCreation/provisioning-row-nobody-provisioning-wreckage"
+    @tag subject:
+           "Axonn.Accounts.OrganizationCreation/provisioning-row-nobody-provisioning-wreckage"
     test "a provisioning row nobody is provisioning is wreckage, and it is only a row" do
       {user, _password} = Generators.Accounts.user()
       name = unique_name("half-built")
@@ -826,7 +830,8 @@ defmodule Axonn.Accounts.OrganizationCreationTest do
       assert Axonn.Tenancy.Stranded.abandoned_provision?(stored_tenant(wreck.id))
     end
 
-    @tag subject: "Axonn.Accounts.OrganizationCreation/half-provisioned-organization-never-activated"
+    @tag subject:
+           "Axonn.Accounts.OrganizationCreation/half-provisioned-organization-never-activated"
     test "a half-provisioned organization is never activated and served from" do
       {user, _password} = Generators.Accounts.user()
       name = unique_name("never-promoted")
@@ -1015,10 +1020,12 @@ defmodule Axonn.Accounts.OrganizationCreationTest do
       handler = "discard-attribution-#{System.unique_integer([:positive])}"
       test = self()
 
+      [event] = Enum.filter(Axonn.Tenancy.Telemetry.events(), &(List.last(&1) == :lifecycle))
+
       :ok =
         :telemetry.attach(
           handler,
-          [:axonn, :tenancy, :lifecycle],
+          event,
           fn _event, _measurements, metadata, _config ->
             send(test, {:lifecycle, metadata})
           end,
@@ -1072,7 +1079,8 @@ defmodule Axonn.Accounts.OrganizationCreationTest do
       assert OrganizationCreation.refusal(error) == :name_too_long
     end
 
-    @tag subject: "Axonn.Accounts.OrganizationCreation/control-formatting-characters-refused-passed"
+    @tag subject:
+           "Axonn.Accounts.OrganizationCreation/control-formatting-characters-refused-passed"
     test "control and formatting characters are refused, not passed to PostgreSQL" do
       {user, _password} = Generators.Accounts.user()
       before = organization_count()
@@ -1264,7 +1272,8 @@ defmodule Axonn.Accounts.OrganizationCreationTest do
       assert user_id == user.id
     end
 
-    @tag subject: "Axonn.Accounts.OrganizationCreation/infrastructure-failure-emits-failed-refusal"
+    @tag subject:
+           "Axonn.Accounts.OrganizationCreation/infrastructure-failure-emits-failed-refusal"
     test "an infrastructure failure emits :failed, and is not a refusal" do
       # ⚠️ An account that does not exist. The grant's `user_id` is a real
       # foreign key, so this fails inside `adopt/3`, past every refusal, and
