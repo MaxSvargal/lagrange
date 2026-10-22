@@ -130,6 +130,9 @@
     # The web foundation a product route mounts: internal endpoint, auth, plugs,
     # hooks, gettext and formatting.
     AxonnWeb,
+    AxonnWeb.AssetController,
+    AxonnWeb.AssetController.ByteRange,
+    AxonnWeb.AssetController.ChunkedResponse,
     AxonnWeb.Auth.IdentityForm,
     AxonnWeb.Auth.ResetForm,
     AxonnWeb.AuthController,
@@ -158,7 +161,8 @@
     AxonnWeb.Plugs.UnchangedSession,
     AxonnWeb.Telemetry,
     AxonnWeb.TenantSession,
-    AxonnWeb.Validator
+    AxonnWeb.Validator,
+    AxonnWeb.WebhookController
   ],
   layers: [
     library: [
@@ -215,11 +219,14 @@
       "apps/axonn_web/lib/axonn_web/telemetry.ex",
       "apps/axonn_web/lib/axonn_web/tenant_session.ex",
       "apps/axonn_web/lib/axonn_web/validator.ex",
+      "apps/axonn_web/lib/axonn_web/controllers/asset_controller.ex",
+      "apps/axonn_web/lib/axonn_web/controllers/asset_controller/",
       "apps/axonn_web/lib/axonn_web/controllers/auth_controller.ex",
       "apps/axonn_web/lib/axonn_web/controllers/confirmation_controller.ex",
       "apps/axonn_web/lib/axonn_web/controllers/confirmation_html.ex",
       "apps/axonn_web/lib/axonn_web/controllers/error_html.ex",
-      "apps/axonn_web/lib/axonn_web/controllers/error_json.ex"
+      "apps/axonn_web/lib/axonn_web/controllers/error_json.ex",
+      "apps/axonn_web/lib/axonn_web/controllers/webhook_controller.ex"
     ],
     capability: [],
     product: %{
