@@ -1,7 +1,7 @@
 defmodule Gatehouse.OpenSpec.PendingGraders do
   @moduledoc """
   A grader a contract run leaves out carries `@tag pending: "<task> ..."`
-  naming an unticked task of its own change; an archived contract carries none.
+  naming an unticked task of its own change.
   """
 
   @behaviour Gatehouse.Check
@@ -17,18 +17,10 @@ defmodule Gatehouse.OpenSpec.PendingGraders do
   @doc "The pending tags of an already read `tree` with no open task, as findings."
   @spec tree_findings(Tree.t()) :: [Finding.t()]
   def tree_findings(%Tree{root: root} = tree) do
-    open =
-      for change <- tree.changes,
-          {file, reason} <- tags(root, change.dir),
-          !open_task?(change.tasks, reason),
-          do:
-            finding(file, "`pending: #{inspect(reason)}` names no unticked task of #{change.id}")
-
-    archived =
-      for {file, reason} <- tags(root, Path.join(Tree.changes_dir(tree.dir), "archive/*")),
-          do: finding(file, "`pending: #{inspect(reason)}` in an archived change")
-
-    open ++ archived
+    for change <- tree.changes,
+        {file, reason} <- tags(root, change.dir),
+        !open_task?(change.tasks, reason),
+        do: finding(file, "`pending: #{inspect(reason)}` names no unticked task of #{change.id}")
   end
 
   defp finding(file, message), do: %Finding{rule: "pending graders", file: file, message: message}

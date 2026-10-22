@@ -127,7 +127,7 @@ declares no fix, and `mix gates.check --write` regenerates it.
 | scenario links | edit each finding printed above: key a test by the scenario id, or fix the key's module or function; an unlinked scenario may take a row in ops/baselines/unlinked_scenarios.baseline |
 | docs.refs | edit each doc line printed above: point the reference at code that exists |
 | docs.links | edit each doc line printed above: point the link at a file and anchor that exist |
-| archived scenarios promoted | edit each archived test printed above: `mix fix` for a rename, else a `# promoted-to:` line |
+| archived scenarios promoted | edit each finding printed above: `mix fix` for a renamed live test, else a row in openspec/promoted.tsv naming the live test, and no file left under an archived contract/ |
 | tier table | run `mix openspec.check --write-tier-table` |
 | debugging doc | edit docs/agents/debugging.md where it no longer matches the code printed above |
 | gates.check | run `mix gates.check --write` |

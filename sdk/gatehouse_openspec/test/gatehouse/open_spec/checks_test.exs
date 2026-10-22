@@ -135,7 +135,7 @@ defmodule Gatehouse.OpenSpec.ChecksTest do
   end
 
   describe "pending graders" do
-    test "a pending grader passes naming an unticked task, and fails naming a ticked one or archived",
+    test "a pending grader passes naming an unticked task, and fails naming a ticked one",
          %{tmp_dir: root} do
       grader = ~s|  @tag pending: "2.1: waits on the drop"\n  test "x" do\n  end\n|
 
@@ -149,11 +149,6 @@ defmodule Gatehouse.OpenSpec.ChecksTest do
       put(root, "openspec/changes/open/contract/x_test.exs", String.replace(grader, "2.1", "2.2"))
       assert [finding] = PendingGraders.findings(root)
       assert finding.message =~ "names no unticked task of open"
-
-      put(root, "openspec/changes/open/contract/x_test.exs", "")
-      put(root, "openspec/changes/archive/2026-01-01-old/contract/y_test.exs", grader)
-      assert [finding] = PendingGraders.findings(root)
-      assert finding.message =~ "in an archived change"
     end
   end
 
