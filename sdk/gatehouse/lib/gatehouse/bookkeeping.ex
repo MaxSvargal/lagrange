@@ -16,6 +16,7 @@ defmodule Gatehouse.Bookkeeping do
   | `:package_surface` | the row; an `env` row, `env <file>` |
   | `:baseline` | the tab-separated columns before the count |
   | `:register` | the row; rows only join |
+  | `:ledger` | the first two tab-separated columns |
 
   A data row may end in `# change: <id>`, naming the change that wrote it.
   The merge driver runs under plain `elixir`, so the section is read from
@@ -28,7 +29,15 @@ defmodule Gatehouse.Bookkeeping do
   @defaults [kinds: [keyed: ["**/test.ceiling"], scalar: ["**/*.ceiling"]], hints: %{}]
 
   @type kind ::
-          :surface | :bytes | :prose | :keyed | :scalar | :baseline | :register | :package_surface
+          :surface
+          | :bytes
+          | :prose
+          | :keyed
+          | :scalar
+          | :baseline
+          | :register
+          | :ledger
+          | :package_surface
   @type settings :: %{kinds: [{kind(), Regex.t()}], globs: [String.t()], hints: map()}
   @type row :: %{
           key: String.t(),
@@ -161,6 +170,13 @@ defmodule Gatehouse.Bookkeeping do
   defp key_values(:package_surface, body), do: {body, []}
   defp key_values(:register, body), do: {body, []}
 
+  defp key_values(:ledger, body) do
+    case String.split(body, "\t", parts: 3) do
+      [change, test, live] -> {change <> "\t" <> test, [live]}
+      _ -> {body, []}
+    end
+  end
+
   defp key_values(:baseline, body) do
     parts = String.split(body, "\t")
 
@@ -201,7 +217,7 @@ defmodule Gatehouse.Bookkeeping do
   be settled carry markers of length `marker`. A row changed on one side
   takes that side; on both sides, a count (a scalar ceiling, or a
   `test.ceiling` row other than `wall`) takes ours + theirs - base, any other
-  ceiling takes the lower value of each field, and a baseline conflicts. Comment lines changed on both sides keep
+  ceiling takes the lower value of each field, and a baseline or ledger row conflicts. Comment lines changed on both sides keep
   both sides' lines. Rows keep the order of `ours`; when both
   sides are sorted by key, so is the result.
   """

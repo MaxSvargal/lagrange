@@ -10,7 +10,8 @@ defmodule Gatehouse.BookkeepingTest do
       prose: ["**/prose.ceiling"],
       keyed: ["**/test.ceiling"],
       scalar: ["**/*.ceiling"],
-      baseline: ["baselines/*.tsv"]
+      baseline: ["baselines/*.tsv"],
+      ledger: ["promoted.tsv"]
     ],
     hints: %{"graph.tsv" => "mix graph --write-baseline"}
   ]
@@ -128,6 +129,45 @@ defmodule Gatehouse.BookkeepingTest do
 
     assert text =~
              "<<<<<<< ours\nDesign\tEngine\t170\n=======\nDesign\tEngine\t165\n>>>>>>> theirs; re-measure: mix graph --write-baseline\n"
+  end
+
+  @ledger "promoted.tsv"
+  @ledger_base "# change\ttest\tlive\na\tcontract/x_test.exs\ttest/x_test.exs\n"
+
+  test "two branches that each add a ledger row merge to both rows", %{settings: s} do
+    ours = @ledger_base <> "a\tcontract/y_test.exs\ttest/b_test.exs\n"
+    theirs = @ledger_base <> "a\tcontract/z_test.exs\ttest/c_test.exs\n"
+
+    assert {:ok, text} = Bookkeeping.merge(@ledger, @ledger_base, ours, theirs, 7, s)
+
+    assert text ==
+             @ledger_base <>
+               "a\tcontract/y_test.exs\ttest/b_test.exs\na\tcontract/z_test.exs\ttest/c_test.exs\n"
+  end
+
+  test "two branches that repoint one ledger row conflict on that row", %{settings: s} do
+    base = @ledger_base <> "a\tcontract/y_test.exs\ttest/y_test.exs\n"
+
+    ours =
+      edit(
+        base,
+        "a\tcontract/x_test.exs\ttest/x_test.exs",
+        "a\tcontract/x_test.exs\tours_test.exs"
+      )
+
+    theirs =
+      edit(
+        base,
+        "a\tcontract/x_test.exs\ttest/x_test.exs",
+        "a\tcontract/x_test.exs\ttheirs_test.exs"
+      )
+
+    assert {:conflict, text} = Bookkeeping.merge(@ledger, base, ours, theirs, 7, s)
+    assert markers(text) == 1
+    assert text =~ "a\tcontract/y_test.exs\ttest/y_test.exs\n"
+
+    assert text =~
+             "<<<<<<< ours\na\tcontract/x_test.exs\tours_test.exs\n=======\na\tcontract/x_test.exs\ttheirs_test.exs\n>>>>>>>"
   end
 
   test "parse and render round-trip byte for byte", %{settings: s} do

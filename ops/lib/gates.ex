@@ -197,7 +197,7 @@ defmodule Ops.Gates do
       spec_check("archived scenarios promoted", Gatehouse.OpenSpec.ArchivedScenarios,
         fix:
           {:edit,
-           "each archived test printed above: `mix fix` for a rename, else a `# promoted-to:` line"}
+           "each finding above: `mix fix` for a rename, else a row in openspec/promoted.tsv"}
       ),
       axonn_check("tier table", [Axonn, OpenspecCheck, TierTable],
         fix: {:run, "mix openspec.check --write-tier-table"}
@@ -298,17 +298,13 @@ defmodule Ops.Gates do
         scope: "lint.comments",
         run: task("lint.comments"),
         needs: [@compile_step],
-        fix:
-          {:edit,
-           "each file:line above: delete the comment or say what is true now"}
+        fix: {:edit, "each file:line above: delete the comment or say what is true now"}
       ),
       step("lint.template_comments", "base-template comments speak about the application",
         scope: "lint.template_comments",
         run: task("lint.template_comments"),
         needs: [@compile_step],
-        fix:
-          {:edit,
-           "each file:line above: rewrite as a one-line rule, or delete it"}
+        fix: {:edit, "each file:line above: rewrite as a one-line rule, or delete it"}
       ),
       step("gettext", "the gettext catalogue holds every msgid (`studio/FR-189`)",
         command: "gettext.extract --check-up-to-date",
@@ -552,8 +548,8 @@ defmodule Ops.Gates do
   end
 
   defp repoint do
-    for %{file: file, to: to} <- Gatehouse.OpenSpec.PromotedPointers.fix(@root),
-        do: Mix.shell().info("promoted-to: #{file} -> #{to}")
+    for %{change: change, test: test, to: to} <- Gatehouse.OpenSpec.PromotedPointers.fix(@root),
+        do: Mix.shell().info("promoted: #{change} #{test} -> #{to}")
 
     case @root |> Gatehouse.OpenSpec.GraderRefs.fix() |> Gatehouse.OpenSpec.GraderRefs.report() do
       "" -> :ok
@@ -928,7 +924,6 @@ defmodule Ops.Gates do
   @doc "The changed `*_test.exs` files that exist under a product app's `test/`."
   @spec repeat_selection([String.t()], Path.t()) :: [String.t()]
   def repeat_selection(changed, root) do
-
     for path <- Enum.sort(Enum.uniq(changed)),
         String.ends_with?(path, "_test.exs"),
         Enum.any?(Ops.ProductTests.apps(), &String.starts_with?(path, &1 <> "/test/")),

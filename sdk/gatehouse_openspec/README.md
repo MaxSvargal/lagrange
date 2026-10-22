@@ -31,7 +31,7 @@ The package claims `openspec:` in `.gatehouse.exs`:
 | `Gatehouse.OpenSpec.Status` | a change whose `status:` is missing, unknown or contradicts its tasks |
 | `Gatehouse.OpenSpec.ContractTestLocation` | a contract test filed where its change could edit it |
 | `Gatehouse.OpenSpec.PendingGraders` | a `pending:` tag naming no open task |
-| `Gatehouse.OpenSpec.ArchivedScenarios` | an archived scenario test with no, or a dangling, `# promoted-to:` line |
+| `Gatehouse.OpenSpec.ArchivedScenarios` | an archived contract test with no `promoted.tsv` row, a row naming a missing file, or a file left under an archived `contract/` |
 | `Gatehouse.OpenSpec.ScenarioLinks` | a scenario no test keys, and a test key naming nothing |
 | `Gatehouse.OpenSpec.GraderRefs` | a grader's `source_of(Module)` naming a module no file defines |
 

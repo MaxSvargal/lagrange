@@ -1,8 +1,3 @@
-# This file graded contract scenarios for `join-by-a-verified-email-domain`
-# and stopped running the day that change was archived. Joining by a verified email domain are
-# new in that change, so nothing else in the suite grades this behaviour.
-# `Gatehouse.OpenSpec.ArchivedScenarios` holds the pair together.
-
 defmodule Axonn.Accounts.JoinByDomainTest do
   @moduledoc """
   `accounts/FR-014` -- joining by a verified domain is the joiner's own act,

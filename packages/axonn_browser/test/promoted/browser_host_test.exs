@@ -1,10 +1,3 @@
-# Promoted on 2026-09-26 from the archived change's contract grader
-# openspec/changes/archive/2026-09-26-let-the-designer-find-pictures-and-see-its-page/contract/browser_host_test.exs.
-# A scenario test stops running the day its change is archived. S2 (a render
-# on a browser root) is also graded by test/axonn/design/browser_sandbox_test.exs,
-# but no live test reads the order and confinement of `ops/host/provision.sh`'s
-# `mod_browser` (S1), so the file itself is the promotion target.
-
 defmodule Axonn.Promoted.LetTheDesignerFindPicturesAndSeeItsPage.BrowserHostTest do
   @moduledoc """
   Promoted out of the archived change `let-the-designer-find-pictures-and-see-its-page`.
