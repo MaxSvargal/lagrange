@@ -32,7 +32,8 @@ defmodule Axonn.Billing.Subscriptions do
   def checkout(tenant, plan, return_url, opts \\ []) do
     currency = Billing.currency()
 
-    with provider when not is_nil(provider) <- Payments.provider() || {:error, :payments_disabled},
+    with :ok <- unsubscribed(tenant.id),
+         {:ok, provider} <- payments_provider(),
          amount when is_integer(amount) and amount > 0 <-
            Plan.price(plan, currency) || {:error, :unpriced} do
       Axonn.AdvisoryLock.with_lock(Subscription, lock(tenant.id), fn ->
@@ -44,6 +45,13 @@ defmodule Axonn.Billing.Subscriptions do
           {:ok, redirect}
         end
       end)
+    end
+  end
+
+  defp payments_provider do
+    case Payments.provider() do
+      nil -> {:error, :payments_disabled}
+      provider -> {:ok, provider}
     end
   end
 
@@ -120,13 +128,21 @@ defmodule Axonn.Billing.Subscriptions do
 
   @doc """
   Reads the payment of each checkout `tenant_id` left at the provider, for
-  the return page: a paid one starts the subscription even when the
-  provider's notification is late, and one the tenant left unpaid is
+  the return page: a paid one starts or renews the subscription even when
+  the provider's notification is late, and one the tenant left unpaid is
   abandoned, so the page shows no pending upgrade.
   """
   @spec confirm_checkouts(Ash.UUID.t()) :: :ok
   def confirm_checkouts(tenant_id) do
-    for %{ref: ref} = charge <- pending_starts(tenant_id), is_binary(ref) do
+    hosted =
+      SubscriptionCharge
+      |> Ash.Query.filter(state == :pending and not is_nil(ref))
+      |> Ash.Query.sort(inserted_at: :desc)
+      |> Ash.Query.limit(10)
+      |> Ash.Query.set_tenant(tenant_id)
+      |> Ash.read!(authorize?: false)
+
+    for %{ref: ref} = charge <- hosted do
       case Payments.payment(ref) do
         {:ok, %{status: :canceled}} -> settle(charge, %{state: :abandoned})
         {:ok, %{status: :succeeded}} -> Payments.confirm(ref, orders())
@@ -193,11 +209,20 @@ defmodule Axonn.Billing.Subscriptions do
   defp paid(%SubscriptionCharge{kind: :start} = charge, payment), do: start(charge, payment)
 
   defp paid(%SubscriptionCharge{} = charge, payment) do
-    with {:ok, charge} <- settle(charge, %{state: :paid}),
-         {:ok, subscription} <- Ash.get(Subscription, charge.subscription_id, authorize?: false) do
-      case charge.kind do
-        :renewal -> apply_renewal(subscription, Map.get(payment, :method))
-        :plan_change -> Billing.change_subscription_plan(subscription, charge.plan_id, authorize?: false)
+    with {:ok, subscription} <- Ash.get(Subscription, charge.subscription_id, authorize?: false) do
+      if charge.kind == :renewal and
+           DateTime.compare(charge.period_start, subscription.current_period_end) == :lt do
+        refund(charge, payment, "refunded: the period was already paid")
+      else
+        with {:ok, charge} <- settle(charge, %{state: :paid}) do
+          case charge.kind do
+            :renewal ->
+              apply_renewal(subscription, Map.get(payment, :method))
+
+            :plan_change ->
+              Billing.change_subscription_plan(subscription, charge.plan_id, authorize?: false)
+          end
+        end
       end
     end
   end
@@ -217,7 +242,7 @@ defmodule Axonn.Billing.Subscriptions do
     end)
     |> case do
       :refund ->
-        refund(charge, payment)
+        refund(charge, payment, "refunded: the organization was already subscribed")
 
       result ->
         Billing.broadcast(charge.tenant_id)
@@ -244,12 +269,74 @@ defmodule Axonn.Billing.Subscriptions do
     )
   end
 
-  defp refund(charge, payment) do
+  defp refund(charge, payment, reason) do
     money = %{amount: charge.amount, currency: charge.currency}
 
     with {:ok, _refund} <- Payments.refund(payment.ref, money, "refund-#{charge.id}") do
-      settle(charge, %{state: :abandoned, reason: "refunded: the organization was already subscribed"})
+      settle(charge, %{state: :abandoned, reason: reason})
     end
+  end
+
+  @doc """
+  Starts the provider's hosted checkout of what a past-due `subscription`
+  owes for its next period, saving the method it is paid with for later
+  renewals (`billing/FR-006`). Paying renews the subscription; coming back
+  lands on `return_url`. `{:error, :nothing_due}` when it is not past due.
+  """
+  @spec pay_now(Subscription.t(), String.t(), keyword()) :: {:ok, String.t()} | {:error, term()}
+  def pay_now(subscription, return_url, opts \\ [])
+
+  def pay_now(%Subscription{status: :past_due} = subscription, return_url, opts) do
+    with {:ok, subscription} <-
+           Ash.get(Subscription, subscription.id, load: [:plan], authorize?: false),
+         {:ok, due} <- renewal_charge(subscription),
+         {:ok, charge} <- pay_now_charge(subscription, due),
+         {:ok, %{ref: ref, redirect: redirect}} <-
+           Payments.checkout(pay_now_order(charge, subscription, opts), return_url,
+             save_method: true
+           ),
+         {:ok, _charge} <- settle(charge, %{ref: ref}) do
+      {:ok, redirect}
+    end
+  end
+
+  def pay_now(%Subscription{}, _return_url, _opts), do: {:error, :nothing_due}
+
+  defp pay_now_charge(subscription, due) do
+    Billing.open_subscription_charge(
+      %{
+        tenant_id: subscription.tenant_id,
+        subscription_id: subscription.id,
+        kind: :renewal,
+        plan_id: due.plan_id,
+        key: "paynow-" <> Ash.UUID.generate(),
+        period_start: due.period_start,
+        attempt: due.attempt,
+        amount: due.amount,
+        overage_credits: due.overage_credits,
+        overage_amount: due.overage_amount,
+        currency: due.currency,
+        provider: Payments.provider().id()
+      },
+      tenant: subscription.tenant_id,
+      authorize?: false
+    )
+  end
+
+  defp pay_now_order(charge, subscription, opts) do
+    %{
+      id: charge.id,
+      currency: charge.currency,
+      total_cents: charge.amount,
+      lines: [
+        %{
+          name: "#{subscription.plan.key} plan, monthly; #{description(charge)}",
+          unit_cents: charge.amount,
+          quantity: 1
+        }
+      ],
+      email: Keyword.get(opts, :email)
+    }
   end
 
   @doc "The end of a monthly period starting at `start`."

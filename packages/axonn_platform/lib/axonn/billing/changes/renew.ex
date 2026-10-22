@@ -26,7 +26,10 @@ defmodule Axonn.Billing.Changes.Renew do
         else: changeset
     end)
     |> Ash.Changeset.after_action(fn _changeset, subscription ->
-      with {:ok, _job} <- Subscriptions.schedule(subscription), do: {:ok, subscription}
+      case Subscriptions.schedule(subscription) do
+        {:error, error} -> {:error, error}
+        _scheduled -> {:ok, subscription}
+      end
     end)
   end
 
@@ -36,7 +39,8 @@ defmodule Axonn.Billing.Changes.Renew do
     SubscriptionCharge
     |> Ash.Query.filter(
       subscription_id == ^subscription.id and kind == :renewal and period_start == ^period_start and
-        (state == :paid or attempt == ^subscription.renewal_attempt)
+        (state == :paid or
+           (attempt == ^subscription.renewal_attempt and string_starts_with(key, "sub-")))
     )
     |> Ash.Query.sort(paid_at: :asc_nils_last, attempt: :desc)
     |> Ash.Query.limit(1)

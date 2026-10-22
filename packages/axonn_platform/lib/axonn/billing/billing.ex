@@ -283,6 +283,7 @@ defmodule Axonn.Billing do
   defdelegate confirm_checkouts(tenant_id), to: Axonn.Billing.Subscriptions
   defdelegate checkout_pending?(tenant_id), to: Axonn.Billing.Subscriptions, as: :pending?
   defdelegate notification(conn), to: Axonn.Billing.Subscriptions
+  defdelegate pay_now(subscription, return_url, opts), to: Axonn.Billing.Subscriptions
 
   @doc "Credit packs (`billing/FR-022`): `Axonn.Billing.CreditPacks`."
   defdelegate seed_credit_packs(), to: Axonn.Billing.CreditPacks, as: :seed
