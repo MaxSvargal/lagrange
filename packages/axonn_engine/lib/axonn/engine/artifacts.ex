@@ -402,7 +402,7 @@ defmodule Axonn.Engine.Artifacts do
         with {:ok, value} <- cast(declaration, value),
              {:ok, attrs, id} <- envelope(run, declaration, value),
              {:ok, artifact} <- write(run, source, declaration, attrs, id, opts) do
-          announce(artifact)
+          if run.state not in Engine.Run.terminal_states(), do: announce(artifact)
           {:ok, artifact}
         end
 
