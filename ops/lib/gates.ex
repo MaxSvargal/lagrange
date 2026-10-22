@@ -217,7 +217,7 @@ defmodule Ops.Gates do
         needs: [@compile_step],
         fix:
           {:edit,
-           "each file:line above: delete the comment or say what is true now; history goes in the OpenSpec change"}
+           "each file:line above: delete the comment or say what is true now"}
       ),
       step("lint.template_comments", "base-template comments speak about the application",
         scope: "lint.template_comments",
@@ -225,7 +225,7 @@ defmodule Ops.Gates do
         needs: [@compile_step],
         fix:
           {:edit,
-           "each file:line above: rewrite as a one-line rule for the application, or delete it"}
+           "each file:line above: rewrite as a one-line rule, or delete it"}
       ),
       step("gettext", "the gettext catalogue holds every msgid (`studio/FR-189`)",
         command: "gettext.extract --check-up-to-date",
@@ -250,7 +250,7 @@ defmodule Ops.Gates do
       ),
       step(
         "package_tests",
-        "a framework package's tests stay standalone, keyed and unhurried; its test.ceiling overflow is reported (`testing/FR-006` to `FR-010`)",
+        "a framework package's tests stay standalone, keyed and unhurried; overflow is reported (`testing/FR-006` to `FR-010`)",
         scope: "package_tests",
         run: fn argv -> package_tests(argv) end,
         fix: {:edit, "each file:line above; a reported ceiling overflow needs no edit"}
@@ -277,7 +277,7 @@ defmodule Ops.Gates do
       ),
       step(
         "test_put_env",
-        "a test declares its config and OS env, never `Application.put_env` or `System.put_env` (`testing/FR-039`, `testing/FR-049`)",
+        "a test declares its config and OS env, never `put_env` (`testing/FR-039`, `testing/FR-049`)",
         scope: "test_put_env",
         run: fn argv -> test_put_env(argv) end,
         fix:
@@ -370,7 +370,7 @@ defmodule Ops.Gates do
       ),
       step(
         "package_surface",
-        "a package's unused exports and options, logic as data, stray env reads and test kit calls off its surface are reported (`platform/FR-040`..`FR-042`, `testing/FR-055`)",
+        "a package's unused exports and options, logic as data, stray env reads and kit calls off its surface are reported (`platform/FR-040`..`FR-042`, `testing/FR-055`)",
         command: "package_surface",
         scope: "package_surface",
         run: fn _argv -> package_surface() end,
@@ -378,7 +378,7 @@ defmodule Ops.Gates do
       ),
       step(
         "effects.check",
-        "external calls and after-commit enqueues from a resource change past the allowance are reported (`platform/FR-023`)",
+        "external calls and after-commit enqueues from a resource change past the allowance (`platform/FR-023`)",
         run: task("effects.check"),
         needs: [@compile_step],
         fix:
@@ -404,11 +404,11 @@ defmodule Ops.Gates do
       ),
       step(
         "lint.untested_actions",
-        "the product's write actions no test calls stay within their ceiling (`testing/FR-077`)",
+        "untested write actions stay within a ceiling (`testing/FR-077`)",
         scope: "lint.untested_actions",
         run: task("lint.untested_actions"),
         needs: [@compile_step],
-        fix: {:edit, "each action above: write a test that calls it and asserts its outcome"}
+        fix: {:edit, "each action above: test it"}
       ),
       step(
         "usage_rules",
@@ -428,7 +428,7 @@ defmodule Ops.Gates do
         needs: [@compile_step],
         fix:
           {:edit,
-           "the resource above, or generate its migration with `mix ash.codegen <name>` and the project's `--domains`, `--snapshot-path` and `--migration-path`"}
+           "the resource above, or run `mix ash.codegen <name>` with the project's `--domains`, `--snapshot-path`, `--migration-path`"}
       ),
       step("openspec.ash.sync", "derived spec zones match the resources",
         command: "openspec.ash.sync --check",
