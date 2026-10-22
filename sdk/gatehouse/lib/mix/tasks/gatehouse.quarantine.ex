@@ -26,8 +26,22 @@ defmodule Mix.Tasks.Gatehouse.Quarantine do
   def run([]) do
     Mix.Task.run("compile")
     root = Gatehouse.Config.root()
-    Quarantine.report(Enum.map(Quarantine.suites(root), &Path.join(root, &1)))
+    Quarantine.report(Enum.map(Quarantine.suites(root), &Path.join(root, &1)), suite_opts(root))
   end
 
   def run(_args), do: Mix.raise("usage: mix gatehouse.quarantine [--check]")
+
+  defp suite_opts(root) do
+    case Gatehouse.Tests.Settings.get(root).lanes do
+      nil ->
+        []
+
+      table ->
+        Code.ensure_loaded!(table)
+
+        for {key, fun} <- [args: :compiled, env: :suite_env],
+            function_exported?(table, fun, 1),
+            do: {key, &apply(table, fun, [Path.relative_to(&1, root)])}
+    end
+  end
 end

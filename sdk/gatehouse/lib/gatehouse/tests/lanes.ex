@@ -36,6 +36,9 @@ defmodule Gatehouse.Tests.Lanes do
     @doc "The args a lane in `dir` adds so it runs on the shared build."
     @callback compiled(dir :: Path.t()) :: [String.t()]
 
+    @doc "The env a suite in `dir` runs with outside a lane, as the quarantine lane does."
+    @callback suite_env(dir :: Path.t()) :: [{String.t(), String.t()}]
+
     @doc "The selected tests a tier lane runs instead, `%{test => true}`."
     @callback held(root :: Path.t(), tests :: [Path.t()]) :: map()
 
@@ -57,6 +60,7 @@ defmodule Gatehouse.Tests.Lanes do
 
     @optional_callbacks prepare: 2,
                         compiled: 1,
+                        suite_env: 1,
                         held: 2,
                         held_tags: 0,
                         gate_lanes: 1,

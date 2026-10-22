@@ -70,7 +70,7 @@ defmodule Ops.Gates do
   @impl true
   def wrap(:prepush, run) do
     System.put_env("AXONN_PREPUSH", "1")
-    run_gate(:prepush, run)
+    run.()
   end
 
   def wrap(_gate, run), do: run.()
@@ -689,14 +689,11 @@ defmodule Ops.Gates do
 
   def main(argv), do: Mix.raise("usage: mix gates.run precommit|prepush, got #{inspect(argv)}")
 
-  defp run_gate(:prepush, opts) when is_list(opts),
-    do: run_gate(:prepush, fn -> run(list(:prepush), opts) end)
-
-  defp run_gate(:prepush, run) do
+  defp run_gate(:prepush, opts) do
     store = Ops.TestClosure.Store.default(@root)
     started = System.os_time(:second)
     graph = Ops.TestClosure.Affected.snapshot(@root, store)
-    results = run.()
+    results = run(list(:prepush), opts)
 
     case Ops.TestClosure.Affected.moved(graph, store, started) do
       [] ->
