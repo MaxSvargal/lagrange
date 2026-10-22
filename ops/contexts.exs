@@ -27,6 +27,7 @@
       Axonn.Accounts.Notification.Channel,
       Axonn.Accounts.Notification.Mail,
       Axonn.Accounts.Notification.Telegram,
+      Axonn.Accounts.Organization,
       Axonn.Accounts.OrganizationCreation,
       Axonn.Accounts.PasswordReset,
       Axonn.Accounts.PlatformRoles,
