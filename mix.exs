@@ -136,7 +136,7 @@ defmodule Axonn.Umbrella.MixProject do
       # The gate table in docs/agents/gates.md against `Ops.Gates`; `--write` regenerates it.
       "gates.check": ["gatehouse.table"],
       # Each rule in CLAUDE.md and docs/agents cites its check or counts as unenforced.
-      "docs.rules": [&docs_rules/1],
+      "docs.rules": ["gatehouse.doc_rules"],
       # Each package's surface against its baseline (`platform/FR-040`); `--write` rewrites it.
       package_surface: [&package_surface/1],
       # Where each app test holding a framework or capability-only key belongs (`testing/FR-022`).
@@ -156,7 +156,7 @@ defmodule Axonn.Umbrella.MixProject do
       # The quarantined tests, report-only: never fails (`testing/FR-050`).
       "test.quarantine": [&test_quarantine/1],
       # The slowest recorded files, or with `--tests` the slowest tests (`testing/FR-050`).
-      "test.durations": [&test_durations/1],
+      "test.durations": ["gatehouse.durations"],
       # Fills the test-generated apps' dependency cache from the registry (`testing/FR-042`).
       "test.generated_deps": [&generated_deps/1],
       # Real model calls; on request only, never a gate step.
@@ -326,25 +326,12 @@ defmodule Axonn.Umbrella.MixProject do
     Mix.Task.run("compile")
     root = File.cwd!()
 
-    Ops.Quarantine.report(Enum.map(Ops.Quarantine.suites(root), &Path.join(root, &1)),
+    quarantine = Gatehouse.Tests.Quarantine
+
+    quarantine.report(Enum.map(quarantine.suites(root), &Path.join(root, &1)),
       args: fn dir -> compiled(Path.relative_to(dir, root)) end,
       env: fn dir -> suite_env(Path.relative_to(dir, root)) end
     )
-  end
-
-  defp test_durations(args) do
-    Mix.Task.run("loadpaths")
-    store = Ops.TestClosure.Store.default(".")
-
-    {label, times} =
-      if "--tests" in args,
-        do: {"test", Ops.TestClosure.Store.test_durations(store)},
-        else: {"file", Ops.TestClosure.Store.durations(store, :plain)}
-
-    times
-    |> Enum.sort_by(&elem(&1, 1), :desc)
-    |> Enum.take(25)
-    |> Enum.each(fn {name, ms} -> Mix.shell().info("#{ms} ms  #{label}  #{name}") end)
   end
 
   defp test_live(_args) do
@@ -937,11 +924,6 @@ defmodule Axonn.Umbrella.MixProject do
       end
 
     excerpt |> Enum.join() |> String.replace_invalid()
-  end
-
-  defp docs_rules(args) do
-    Mix.Task.run("loadpaths")
-    apply(Ops.DocRules, :main, [args])
   end
 
   defp tests_outcomes(args) do
