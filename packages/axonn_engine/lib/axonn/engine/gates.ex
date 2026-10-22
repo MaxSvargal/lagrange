@@ -125,7 +125,7 @@ defmodule Axonn.Engine.Gates do
   defp answer(gate, run, action, inputs, opts) do
     if Keyword.get(opts, :answered, false),
       do: Answer.as_given(gate, run, action, inputs),
-      else: Answer.cast(gate, run, action, inputs)
+      else: Answer.cast(gate, run, action, inputs, opts[:scope])
   end
 
   defp recorded(decision, record),

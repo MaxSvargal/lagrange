@@ -15,17 +15,18 @@ defmodule Axonn.Engine.Gate.Answer do
   @doc """
   The declared action named `action` and the decision it records:
   `"action"` and each value under its string name, dumped for storage. A
-  `nil` action is the gate's first declared one.
+  `nil` action is the gate's first declared one. `scope` is handed to a
+  field type that checks its value against the answerer's tenant.
   """
-  @spec cast(map(), map(), atom() | String.t() | nil, map()) ::
+  @spec cast(map(), map(), atom() | String.t() | nil, map(), term()) ::
           {:ok, Dsl.Gate.Action.t(), map()} | {:error, InvalidAnswer.t()}
-  def cast(gate, run, action, params) do
+  def cast(gate, run, action, params, scope \\ nil) do
     params = stringified(params)
     declared = Pipelines.gate_declaration(run, gate.kind)
 
     with {:ok, chosen} <- chosen(gate, declared, action) do
       drop_undeclared(gate, declared, params)
-      read(gate, run, declared, chosen, params)
+      read(gate, run, declared, chosen, params, scope)
     end
   end
 
@@ -49,8 +50,8 @@ defmodule Axonn.Engine.Gate.Answer do
 
   defp stringified(params), do: Map.new(params, fn {key, value} -> {to_string(key), value} end)
 
-  defp read(gate, run, declared, action, params) do
-    case Fields.cast(taken(declared, action), params, run: run, gate: gate) do
+  defp read(gate, run, declared, action, params, scope) do
+    case Fields.cast(taken(declared, action), params, run: run, gate: gate, scope: scope) do
       {:ok, values} -> {:ok, action, Map.put(values, "action", to_string(action.name))}
       {:error, errors} -> {:error, invalid(gate, action.name, errors)}
     end

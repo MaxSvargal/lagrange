@@ -10,6 +10,14 @@ defmodule Axonn.Engine.Test.StartFlows.Bodies.Priced do
   def run(state, context), do: {:ok, %{"text" => "#{context.step} of #{state["input"]["topic"]}"}}
 end
 
+defmodule Axonn.Engine.Test.StartFlows.Bodies.Post do
+  @moduledoc "Posts the file the cut before it holds (`agents/FR-483`)."
+  @behaviour Axonn.Engine.Flow.Step
+
+  @impl true
+  def run(state, _context), do: {:ok, %{"posted" => state["clip_cut"]["file"]}}
+end
+
 defmodule Axonn.Engine.Test.StartFlows.Brief do
   @moduledoc """
   A flow a person starts from a form: a duration from 5 to 60 and an
@@ -57,6 +65,7 @@ defmodule Axonn.Engine.Test.StartFlows.Clip do
   use Axonn.Engine.Flow
 
   alias Axonn.Engine.Test.AskFlows.Bodies.Write
+  alias Axonn.Engine.Test.StartFlows.Bodies.Post
 
   pipeline_name(:flow_start_clip)
   conversation(false)
@@ -84,6 +93,6 @@ defmodule Axonn.Engine.Test.StartFlows.Clip do
 
   flow do
     step(:clip_cut, run: Write, ask: :clip_review, label: "Cutting", description: "Cuts the clip.")
-    step(:clip_post, run: Write, inputs: [:clip_cut], label: "Posting", description: "Posts the cut.")
+    step(:clip_post, run: Post, inputs: [:clip_cut], label: "Posting", description: "Posts the cut.")
   end
 end
