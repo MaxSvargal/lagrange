@@ -117,8 +117,8 @@ defmodule AxonnGen.TestHygiene do
       name: :oban_testing_use,
       match: {:regex, [~S/(?m)^[ \t]*use Oban\.Testing,\s*repo: Axonn\.Repo\b/]},
       trees: :tests,
-      instead: "the case template",
-      hint: "(Axonn.DataCase, AxonnWeb.ConnCase or AxonnAdminWeb.ConnCase), which declares it",
+      instead: "use AxonnTestKit.DataCase",
+      hint: "through the product case template (Axonn.DataCase or a ConnCase), which declares it",
       anchor: "owner-per-test",
       since: "declare-test-setup-once"
     }
