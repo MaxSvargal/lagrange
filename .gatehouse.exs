@@ -39,6 +39,7 @@
   bookkeeping: [
     kinds: [
       register: ["ops/baselines/pipeline_stages.tsv"],
+      ledger: ["openspec/promoted.tsv"],
       surface: ["**/studio-surface.ceiling"],
       prose: ["**/prose.ceiling"],
       bytes: ["**/bytes.ceiling", "**/options.ceiling"],
