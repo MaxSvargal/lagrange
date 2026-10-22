@@ -74,7 +74,7 @@ defmodule Ops.Gates do
   end
 
   def list(:prepush) do
-    [compile | rest] = Enum.map(checks(), &%{&1 | scope: nil})
+    [compile | rest] = checks()
 
     static =
       [compile | rest] ++
@@ -104,24 +104,13 @@ defmodule Ops.Gates do
       {:edit, "the test above: rerun it with the seed shown and remove the order it depends on"}
 
     lane_fix = {:edit, "the failing test in the lane log above"}
+    suites = ["test_system", "affected_platform", "affected_product"]
 
     tests =
       for step <- [
             step("test_system", "the gate tooling's own tests",
               run: fn _argv -> test_system() end,
               fix: {:edit, "the failing test above"}
-            ),
-            step(
-              "package_repeat",
-              "a changed package's suite gives the same outcome under 3 seeds (`testing/FR-009`)",
-              run: fn _argv -> package_repeat(3) end,
-              fix: repeat_fix
-            ),
-            step(
-              "product_repeat",
-              "the product tests this push selects give the same outcome under 3 seeds (`testing/FR-015`)",
-              run: fn _argv -> product_repeat(3) end,
-              fix: repeat_fix
             ),
             step(
               "affected_platform",
@@ -135,8 +124,21 @@ defmodule Ops.Gates do
               "unpassed product tests (`testing/FR-003`)",
               command: "test.affected --part product",
               run: affected("product"),
-              after: ["product_repeat"],
               fix: lane_fix
+            ),
+            step(
+              "package_repeat",
+              "a changed package's suite gives the same outcome under 3 seeds (`testing/FR-009`)",
+              run: fn _argv -> package_repeat(3) end,
+              after: suites,
+              fix: repeat_fix
+            ),
+            step(
+              "product_repeat",
+              "the product test files this push changed give the same outcome under 3 seeds (`testing/FR-015`)",
+              run: fn _argv -> product_repeat(3) end,
+              after: suites,
+              fix: repeat_fix
             )
           ],
           do: %{step | needs: checked, after: step.after || []}
@@ -456,15 +458,15 @@ defmodule Ops.Gates do
   `changed:` the changed paths (a scoped step whose scope they cannot affect
   is `:unaffected`), `:diff` to read them against `HEAD` when each scoped step
   starts, or `nil` to run every step whole; `planner:` `(scope, paths -> :skip
-  | {:run, argv})`; `passed:` the step names reported `:earlier` without
-  running; `on_result:` called with each result as it lands.
+  | {:run, argv})`; `passed:` the step names, or a `(step -> boolean)`, reported `:earlier`
+  without running; `on_result:` called with each result as it lands.
   """
   @spec run([Step.t()], keyword()) :: [Result.t()]
   def run(steps, opts \\ []) do
     ctx = %{
       changed: Keyword.get(opts, :changed),
       planner: Keyword.get(opts, :planner, &diff_plan/2),
-      passed: Keyword.get(opts, :passed, []),
+      passed: passed_fun(Keyword.get(opts, :passed, [])),
       on_result: Keyword.get(opts, :on_result, fn _ -> :ok end),
       waits: waits(steps)
     }
@@ -521,11 +523,14 @@ defmodule Ops.Gates do
     end
   end
 
+  defp passed_fun(passed) when is_function(passed, 1), do: passed
+  defp passed_fun(names) when is_list(names), do: &(&1.name in names)
+
   defp settle(step, done, ctx) do
     blockers = Enum.filter(step.needs, &(done[&1] && done[&1].status in [:failed, :blocked]))
 
     cond do
-      step.name in ctx.passed -> %Result{step: step, status: :earlier}
+      ctx.passed.(step) -> %Result{step: step, status: :earlier}
       blockers != [] -> %Result{step: step, status: :blocked, blocked_by: blockers}
       true -> nil
     end
@@ -683,19 +688,19 @@ defmodule Ops.Gates do
     name = String.to_atom(gate)
     if name == :prepush, do: System.put_env("AXONN_PREPUSH", "1")
     changed = if name == :precommit, do: :diff, else: nil
-    results = run_gate(name, [changed: changed] ++ ledger_opts(name))
+    results = run_gate(name, changed: changed)
     if Enum.all?(results, &(&1.status in [:ok, :earlier, :unaffected])), do: File.rm(ledger())
     report(gate, results)
   end
 
   def main(argv), do: Mix.raise("usage: mix gates.run precommit|prepush, got #{inspect(argv)}")
 
-  defp run_gate(:prepush, opts) do
+  defp run_gate(:prepush, _opts) do
     closure_module()
     store = Ops.TestClosure.Store.default(@root)
     started = System.os_time(:second)
     graph = Ops.TestClosure.Affected.snapshot(@root, store)
-    results = run(list(:prepush), opts)
+    results = run_with_ledger(list(:prepush), ledger(), root: @root)
 
     case Ops.TestClosure.Affected.moved(graph, store, started) do
       [] ->
@@ -716,28 +721,95 @@ defmodule Ops.Gates do
   @doc "The prepush steps passed since its last fully green run, which a rerun skips."
   def ledger, do: Path.join(@root, "_build/prepush.passed")
 
-  defp ledger_opts(:precommit), do: []
+  @doc """
+  Runs `steps` as `run/2` does, reporting `:earlier` each step `ledger`
+  records as passed on a tree this one cannot have changed for it, and
+  appending `name<TAB>tree` for each step that passes (`verification/FR-061`).
+  `root:` the repository whose tree is hashed; `planner:` as for `run/2`.
+  """
+  @spec run_with_ledger([Step.t()], Path.t(), keyword()) :: [Result.t()]
+  def run_with_ledger(steps, ledger, opts \\ []) do
+    root = Keyword.get(opts, :root, @root)
+    planner = Keyword.get(opts, :planner, &diff_plan/2)
+    tree = tree_hash(root)
+    recorded = read_ledger(ledger)
+    passed = &passed_earlier?(&1, recorded, tree, root, planner)
+    earlier = Enum.count(steps, passed)
 
-  defp ledger_opts(:prepush) do
-    passed =
-      case File.read(ledger()) do
-        {:ok, text} ->
-          text |> String.split("\n", trim: true) |> Enum.uniq() |> List.delete("compile")
+    if earlier > 0,
+      do: Mix.shell().info("prepush: #{earlier} steps passed earlier on this tree, skipped")
 
-        _ ->
-          []
-      end
+    File.mkdir_p!(Path.dirname(ledger))
 
-    if passed != [],
-      do: Mix.shell().info("prepush: #{length(passed)} steps passed earlier, skipped")
-
-    [
+    run(steps,
       passed: passed,
       on_result: fn
-        %Result{status: :ok, step: step} -> File.write!(ledger(), step.name <> "\n", [:append])
-        _ -> :ok
+        %Result{status: :ok, step: %Step{name: name}}
+        when name != @compile_step and tree != nil ->
+          File.write!(ledger, "#{name}\t#{tree}\n", [:append])
+
+        _ ->
+          :ok
       end
-    ]
+    )
+  end
+
+  @doc """
+  The hash of the working tree at `root`, tracked and untracked files and
+  no ignored ones, written through a copy of the index so the real one is
+  untouched; `nil` when git cannot write it.
+  """
+  def tree_hash(root \\ @root) do
+    with {index, 0} <-
+           System.cmd("git", ~w(rev-parse --path-format=absolute --git-path index), cd: root) do
+      copy = Path.join(System.tmp_dir!(), "gates-index-#{System.unique_integer([:positive])}")
+
+      try do
+        if File.exists?(String.trim(index)), do: File.cp!(String.trim(index), copy)
+        env = [{"GIT_INDEX_FILE", copy}]
+
+        with {_, 0} <- System.cmd("git", ~w(add -A), cd: root, env: env, stderr_to_stdout: true),
+             {tree, 0} <- System.cmd("git", ["write-tree"], cd: root, env: env) do
+          String.trim(tree)
+        else
+          _ -> nil
+        end
+      after
+        File.rm(copy)
+      end
+    else
+      _ -> nil
+    end
+  end
+
+  defp read_ledger(ledger) do
+    case File.read(ledger) do
+      {:ok, text} ->
+        for line <- String.split(text, "\n", trim: true),
+            [name, tree] <- [String.split(line, "\t")],
+            name != @compile_step and tree != "" do
+          {name, tree}
+        end
+        |> Enum.group_by(&elem(&1, 0), &elem(&1, 1))
+
+      {:error, _} ->
+        %{}
+    end
+  end
+
+  defp passed_earlier?(%Step{name: name, scope: scope}, recorded, tree, root, planner) do
+    trees = Map.get(recorded, name, [])
+
+    tree != nil and
+      (tree in trees or
+         (is_binary(scope) and Enum.any?(trees, &unaffected?(scope, &1, tree, root, planner))))
+  end
+
+  defp unaffected?(scope, from, to, root, planner) do
+    case System.cmd("git", ["diff", "--name-only", from, to], cd: root, stderr_to_stdout: true) do
+      {out, 0} -> planner.(scope, String.split(out, "\n", trim: true)) == :skip
+      _ -> false
+    end
   end
 
   @doc "Prints the summary of `results`; raises when a step failed or was skipped."
@@ -888,7 +960,7 @@ defmodule Ops.Gates do
     Enum.map_join([precommit: "`mix precommit`", prepush: "`mix prepush`"], "\n", fn {key, title} ->
       rows =
         Enum.map_join(lists[key], "\n", fn step ->
-          scoped = if step.scope, do: "diff", else: "whole"
+          scoped = if key == :precommit and step.scope, do: "diff", else: "whole"
           needs = if step.needs == [], do: "", else: needs_text(step.needs)
 
           "| `#{step.name}` | #{step.checks} | #{scoped} | #{needs} | #{cell(fix_cell(key, step.fix))} |"
@@ -1350,10 +1422,7 @@ defmodule Ops.Gates do
       steady = Path.join(Path.dirname(passes), "axonn-test-steady")
       graph = Ops.TestClosure.Affected.graph(@root, passes)
 
-      affected =
-        for {test, _because} <- Ops.TestClosure.affected_in(graph, paths),
-            Ops.TestClosure.app_dir(test) in Ops.ProductTests.apps(),
-            do: test
+      affected = repeat_selection(paths, @root)
 
       selected = Ops.TestClosure.Affected.part(graph, affected, :product)
       global = affected -- selected
@@ -1389,6 +1458,18 @@ defmodule Ops.Gates do
       error ->
         Mix.raise("product_repeat: no diff against origin/main: #{inspect(error)}")
     end
+  end
+
+  @doc "The changed `*_test.exs` files that exist under a product app's `test/`."
+  @spec repeat_selection([String.t()], Path.t()) :: [String.t()]
+  def repeat_selection(changed, root) do
+    product_tests_module()
+
+    for path <- Enum.sort(Enum.uniq(changed)),
+        String.ends_with?(path, "_test.exs"),
+        Enum.any?(Ops.ProductTests.apps(), &String.starts_with?(path, &1 <> "/test/")),
+        File.regular?(Path.join(root, path)),
+        do: path
   end
 
   defp repeat_files(app, tests, runs, keys, steady, passes) do
@@ -1482,10 +1563,15 @@ defmodule Ops.Gates do
           Enum.all?(results, fn {_seed, other} -> Enum.any?(other, &(&1.test == test)) end),
           do: "  #{app}: #{test} fails under every seed, --seed #{seed} among them"
 
+    %{seeded: seeded, load: load} =
+      Ops.PackageTests.settle(dir, results, env: [{"AXONN_TEST_FRESH_DB", "1"}])
+
+    for entry <- load, do: Mix.shell().info(Ops.PackageTests.load_line(entry))
+
     reports =
       unstarted ++
         always ++
-        for %{test: test, seed: seed} = differing <- Ops.PackageTests.differing(results),
+        for %{test: test, seed: seed} = differing <- seeded,
             do: "  #{app}: #{test} fails with --seed #{seed}#{starved(differing[:pool])}"
 
     if reports != [] do
