@@ -1,21 +1,11 @@
 defmodule Axonn.ModelAccess.TestSupport.Config do
   @moduledoc "Overrides one module's application config for the length of a test."
 
-  import ExUnit.Callbacks, only: [on_exit: 1]
-
-  @doc "Merges `overrides` into `key`'s config and restores the previous value on exit."
+  @doc "Merges `overrides` into `key`'s config for the calling test (`with_config/2`)."
   def put_config(key, overrides) do
     app = config_app(key)
-    previous = Axonn.Config.get_env(app, key)
-
-    Application.put_env(app, key, Keyword.merge(previous || [], overrides))
-
-    on_exit(fn ->
-      case previous do
-        nil -> Application.delete_env(app, key)
-        config -> Application.put_env(app, key, config)
-      end
-    end)
+    current = Axonn.Config.get_env(app, key) || []
+    AxonnTestKit.Config.with_config(app, [{key, Keyword.merge(current, overrides)}])
   end
 
   defp config_app(key) do
