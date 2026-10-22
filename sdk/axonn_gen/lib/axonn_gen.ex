@@ -66,15 +66,17 @@ defmodule AxonnGen do
   @doc """
   The `mix.exs` entries of a generated application: `axonn_app` in every
   environment, `axonn_gen` in dev and test (`platform/FR-014`) and
-  `axonn_test_kit` in test (`testing/FR-057`), each
-  by relative path to its copy under `vendor/` (`platform/FR-015`).
+  `axonn_test_kit` in test (`testing/FR-057`) and `gatehouse` in dev and
+  test (`verification/FR-066`), each by relative path to its copy under
+  `vendor/` (`platform/FR-015`).
   """
   @spec dependencies() :: [String.t()]
   def dependencies,
     do: [
       ~s({:axonn_app, path: "vendor/axonn_app"}),
       ~s({:axonn_gen, path: "vendor/axonn_gen", only: [:dev, :test], runtime: false}),
-      ~s({:axonn_test_kit, path: "vendor/axonn_test_kit", only: :test})
+      ~s({:axonn_test_kit, path: "vendor/axonn_test_kit", only: :test}),
+      ~s({:gatehouse, path: "vendor/gatehouse", only: [:dev, :test], runtime: false})
     ]
 
   @reserved ~w(do end fn true false nil when and or not in catch rescue after else)
