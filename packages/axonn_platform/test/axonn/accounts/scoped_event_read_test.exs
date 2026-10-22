@@ -1,11 +1,3 @@
-# This file graded a contract scenario for `organization-settings` and stopped
-# running the day that change was archived. It is here rather than rewritten
-# because nothing else in the suite grades this behaviour: a `git grep` over
-# `apps/*/test` for the actions it exercises matched no other file.
-# `Gatehouse.OpenSpec.ArchivedScenarios` holds the pair together, and
-# the `@tag scenario:` lines below are kept so the criterion each assertion
-# answers stays readable from the test itself.
-
 defmodule Axonn.Accounts.ScopedEventReadTest do
   @moduledoc """
   `accounts/FR-003/S2` — the scoped read of the audit log returns every act of

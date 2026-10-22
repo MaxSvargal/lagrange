@@ -197,7 +197,7 @@ defmodule Ops.Gates do
       spec_check("archived scenarios promoted", Gatehouse.OpenSpec.ArchivedScenarios,
         fix:
           {:edit,
-           "each finding printed above: `mix fix` for a renamed live test, else a row in openspec/promoted.tsv naming the live test, and no file left under an archived contract/"}
+           "each finding above: `mix fix` for a rename, else a row in openspec/promoted.tsv"}
       ),
       axonn_check("tier table", [Axonn, OpenspecCheck, TierTable],
         fix: {:run, "mix openspec.check --write-tier-table"}

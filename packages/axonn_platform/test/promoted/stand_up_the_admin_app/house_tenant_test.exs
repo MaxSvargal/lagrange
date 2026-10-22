@@ -1,8 +1,3 @@
-# Promoted on 2026-10-01 from the archived change's contract grader
-# openspec/changes/archive/2026-10-01-stand-up-the-admin-app/contract/house_tenant_test.exs.
-# A scenario test stops running the day its change is archived, so the
-# file itself is the promotion target.
-
 defmodule Axonn.Promoted.StandUpTheAdminApp.HouseTenantTest do
   @moduledoc """
   `operators/FR-005/S1` -- work an operator starts runs as the house tenant.

@@ -1,8 +1,3 @@
-# Promoted on 2026-10-01 from the archived change's contract grader
-# openspec/changes/archive/2026-10-01-bill-tenants-for-plans-and-tokens/contract/period_totals_test.exs.
-# A scenario test stops running the day its change is archived, so the
-# file itself is the promotion target.
-
 Code.require_file("support/billing.exs", __DIR__)
 
 defmodule Axonn.Promoted.BillTenantsForPlansAndTokens.Billing.PeriodTotalsTest do
