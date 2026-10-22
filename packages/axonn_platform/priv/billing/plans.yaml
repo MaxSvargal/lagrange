@@ -8,7 +8,8 @@
 #
 # `key` and `tier` are one of `Axonn.Tenancy.Plans.keys/0`. `included_tokens`
 # is the allowance per billing period; the settings page shows it in credits
-# of 50 000 tokens. A plan with no `monthly_price_usd` is sold by contact.
+# of 50 000 tokens. `prices` is the monthly price per ISO 4217 currency in its
+# minor unit (2500 is 25.00 USD); a plan with no `prices` is sold by contact.
 #
 # `provider_refs` maps a provider's key to that provider's ids for the plan.
 # For Stripe, `price` is the recurring price and `meter_price` the metered
@@ -22,7 +23,7 @@ usd_per_credit: 0.25
 plans:
   - key: free
     tier: free
-    monthly_price_usd: 0
+    prices: {USD: 0}
     included_tokens: 5000000
     features:
       - 100 credits a month
@@ -32,7 +33,7 @@ plans:
 
   - key: pro
     tier: pro
-    monthly_price_usd: 25
+    prices: {USD: 2500}
     included_tokens: 50000000
     features:
       - 1,000 credits a month
@@ -45,7 +46,7 @@ plans:
 
   - key: business
     tier: business
-    monthly_price_usd: 50
+    prices: {USD: 5000}
     included_tokens: 200000000
     features:
       - Everything in Pro

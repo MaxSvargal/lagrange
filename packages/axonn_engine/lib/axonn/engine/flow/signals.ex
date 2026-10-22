@@ -85,6 +85,9 @@ defmodule Axonn.Engine.Flow.Signals do
   defp narrow(query, %{"child_run_id" => child}),
     do: Ash.Query.filter(query, fragment("(?->'payload'->>'child_run_id')", payload) == ^child)
 
+  defp narrow(query, %{"job_ref" => ref}),
+    do: Ash.Query.filter(query, fragment("(?->'payload'->>'job_ref')", payload) == ^ref)
+
   defp locked(run_id) do
     Run
     |> Ash.Query.filter(id == ^run_id)
@@ -98,7 +101,9 @@ defmodule Axonn.Engine.Flow.Signals do
 
   defp last_result(run_id) do
     Stage
-    |> Ash.Query.filter(run_id == ^run_id and not is_nil(finished_at) and is_nil(item))
+    |> Ash.Query.filter(
+      run_id == ^run_id and not is_nil(finished_at) and is_nil(item) and is_nil(variant)
+    )
     |> Ash.Query.sort(inserted_at: :desc, id: :desc)
     |> Ash.Query.limit(1)
     |> Ash.Query.select([:id])

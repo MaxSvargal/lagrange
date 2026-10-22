@@ -32,7 +32,7 @@ defmodule Axonn.Product.Declaration do
       identity: Info.identity(product),
       subjects: Info.subjects(product),
       subject_names: Info.subject_names(product),
-      channels: Info.channels(product),
+      channels: Enum.filter(Info.channels(product), &available?/1),
       kinds: Enum.map(Info.kinds(product), & &1.name),
       meters: Info.meters(product),
       sources: Info.sources(product),
@@ -67,8 +67,28 @@ defmodule Axonn.Product.Declaration do
   def sender(subject), do: Enum.find_value(subjects(), &(&1.name == subject && &1.sender))
 
   @doc false
+  @spec default?(atom()) :: boolean()
+  def default?(subject), do: Enum.any?(subjects(), &(&1.name == subject && &1.default))
+
+  @doc "The subjects linking a messenger chat switches on there (`accounts/FR-045`)."
+  @spec urgent_subjects() :: [atom()]
+  def urgent_subjects, do: for(%{urgent?: true, name: name} <- subjects(), do: name)
+
+  @doc false
   @spec adapter(atom()) :: module() | nil
   def adapter(channel), do: Enum.find_value(get().channels, &(&1.name == channel && &1.adapter))
+
+  @doc """
+  The channels a preference may name: email, and each declared channel whose
+  adapter is available in this release.
+  """
+  @spec channel_names() :: [atom()]
+  def channel_names, do: Enum.uniq([:email | Enum.map(get().channels, & &1.name)])
+
+  defp available?(%{adapter: adapter}) do
+    Code.ensure_loaded(adapter)
+    not function_exported?(adapter, :available?, 0) or adapter.available?()
+  end
 
   @doc "The guidance kinds, in the order a person is asked."
   @spec kinds() :: [atom()]

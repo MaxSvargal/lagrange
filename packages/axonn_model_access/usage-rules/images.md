@@ -13,8 +13,9 @@ config :axonn_model_access, Axonn.ModelAccess.Images.Gemini,
 
 - Put this in `config/runtime.exs`. Without a key, `Images.configured?/0` is
   `false` and every call answers `{:error, :not_configured}`.
-- `Axonn.ModelAccess.Images.Gemini` is the only module that calls the
-  provider. Never call it, or any image API, directly: the call would be
+- `Axonn.ModelAccess.Media` is the only module that calls a media provider;
+  `Images.Gemini` binds `AxonnMedia.Providers.Gemini` to its credential.
+  Never call a provider, or any media API, directly: the call would be
   neither metered nor stored.
 - The image provider is a platform tool, not an agent backend. Never use it
   to run a model conversation.
@@ -58,3 +59,22 @@ Phoenix.PubSub.subscribe(Axonn.ModelAccess.Config.pubsub(), Images.topic(project
 - `count` is 1 to 4.
 - After a reconnect, read `Images.running_batches(project_id)` instead of
   keeping batch state in the process.
+
+## Video, speech, avatars and transcription
+
+```elixir
+alias Axonn.ModelAccess.Media
+
+Media.available?(:video) || Media.sentence(:video)
+
+case Media.request(:video, %{prompt: "A lighthouse at dusk", seconds: 6}, tenant_id: tenant_id, project_id: project_id) do
+  {:ok, %{asset: asset}} -> {:ok, asset}
+  {:ok, {:submitted, job}} -> {:waiting, job.id}
+  {:error, reason} -> {:error, reason}
+end
+```
+
+- Route a modality with `config :axonn_model_access, Axonn.ModelAccess.Media, routes: %{video: {Provider, opts}}`;
+  an unrouted modality is absent: `Media.tools/0` leaves its tool out.
+- Pass `run:` and `stage:` from a run: the estimate is reserved first and settled from the provider's count.
+- A submitted job ends through its provider's webhook (`media_<provider>`) or the poller; the run gets the `:job` signal.

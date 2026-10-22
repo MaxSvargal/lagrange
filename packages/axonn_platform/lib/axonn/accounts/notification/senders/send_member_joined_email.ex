@@ -45,7 +45,14 @@ defmodule Axonn.Accounts.Notification.Senders.SendMemberJoinedEmail do
     |> to(to_string(recipient.email))
     |> subject("#{member_email} joined #{organization}")
     |> html_body(body(organization, member_email, url))
-    |> Channel.deliver("member joined notification for #{member_email}")
+    |> Channel.deliver("member joined notification for #{member_email}",
+      recipient: %{
+        user_id: recipient.id,
+        tenant_id: tenant_id,
+        subject: :member_joined,
+        subject_ref: nil
+      }
+    )
   end
 
   defp body(organization, member_email, url) do

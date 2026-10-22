@@ -6,7 +6,10 @@ defmodule Axonn.Engine.Flow.Dsl.Verifiers.StepsResolve do
   tool; a pure step declares no `compensate:`; a model option sits only
   on a step the model executor runs; and a step's `requires`, `ensures` and
   `invariant` name a `{module, function}` or a remote capture
-  (`verification/FR-002`).
+  (`verification/FR-002`). An `ask:` names a declared gate, `inputs:` name
+  earlier steps, and `variants:` sits on a top-level step whose gate offers
+  a choice from `:variants` (`agents/FR-476`, `agents/FR-479`). A start
+  form declares each field name once (`agents/FR-482`).
   """
   use Spark.Dsl.Verifier
 
@@ -15,7 +18,7 @@ defmodule Axonn.Engine.Flow.Dsl.Verifiers.StepsResolve do
   alias Spark.Dsl.Verifier
 
   @impl Spark.Dsl.Verifier
-  def verify(dsl), do: dsl |> errors(:compiled) |> Support.verdict()
+  def verify(dsl), do: Support.verdict(errors(dsl, :compiled) ++ form(dsl))
 
   @spec errors(map(), Support.mode()) :: [Spark.Error.DslError.t()]
   def errors(dsl, mode) do
@@ -24,6 +27,7 @@ defmodule Axonn.Engine.Flow.Dsl.Verifiers.StepsResolve do
     if Verifier.get_persisted(dsl, :flow_native?, false) do
       names = MapSet.new(steps, & &1.name)
       tools = MapSet.new(Verifier.get_entities(dsl, [:tools]), & &1.name)
+      gates = Map.new(Verifier.get_entities(dsl, [:gates]), &{&1.name, &1})
 
       steps
       |> Enum.with_index()
@@ -31,7 +35,8 @@ defmodule Axonn.Engine.Flow.Dsl.Verifiers.StepsResolve do
         earlier = steps |> Enum.take(index) |> MapSet.new(& &1.name)
 
         own(dsl, step, names, earlier, {tools, mode}) ++
-          Enum.flat_map(step.steps, &body(dsl, &1, {tools, mode}))
+          asks(dsl, step, gates, earlier) ++
+          Enum.flat_map(step.steps, &(body(dsl, &1, {tools, mode}) ++ child_asks(dsl, &1, gates)))
       end)
     else
       []
@@ -51,6 +56,50 @@ defmodule Axonn.Engine.Flow.Dsl.Verifiers.StepsResolve do
         target not in [nil, :complete],
         not MapSet.member?(names, target) do
       error(dsl, step, "#{option} names #{inspect(target)}, which is no step of this flow")
+    end
+  end
+
+  defp asks(dsl, step, gates, earlier) do
+    ask(dsl, step, gates) ++ inputs(dsl, step, earlier) ++ variants(dsl, step, gates)
+  end
+
+  defp child_asks(dsl, %Step{variants: count} = step, gates) when is_integer(count),
+    do:
+      [error(dsl, step, "variants: runs a top-level step, not a map's body")] ++
+        ask(dsl, step, gates)
+
+  defp child_asks(dsl, step, gates), do: ask(dsl, step, gates)
+
+  defp ask(_dsl, %Step{ask: nil}, _gates), do: []
+
+  defp ask(dsl, %Step{ask: kind} = step, gates) do
+    if Map.has_key?(gates, kind),
+      do: [],
+      else: [error(dsl, step, "ask names #{inspect(kind)}, which no gate declares")]
+  end
+
+  defp inputs(_dsl, %Step{inputs: nil}, _earlier), do: []
+
+  defp inputs(dsl, %Step{inputs: inputs} = step, earlier) do
+    for input <- inputs, not MapSet.member?(earlier, input) do
+      error(dsl, step, "inputs names #{inspect(input)}, which is no earlier step")
+    end
+  end
+
+  defp variants(_dsl, %Step{variants: nil}, _gates), do: []
+
+  defp variants(dsl, %Step{variants: _count, ask: nil} = step, _gates),
+    do: [error(dsl, step, "variants: needs an ask: whose gate chooses one of them")]
+
+  defp variants(dsl, %Step{ask: kind} = step, gates) do
+    case gates do
+      %{^kind => %{choices: choices}} ->
+        if Enum.any?(choices, &(&1.from == :variants)),
+          do: [],
+          else: [error(dsl, step, "gate #{inspect(kind)} offers no choice from: :variants")]
+
+      _undeclared ->
+        []
     end
   end
 
@@ -199,6 +248,18 @@ defmodule Axonn.Engine.Flow.Dsl.Verifiers.StepsResolve do
     if function_exported?(resource, :spark_dsl_config, 0),
       do: resource |> Spark.Dsl.Extension.get_entities([:actions]) |> Enum.map(& &1.name),
       else: []
+  end
+
+  defp form(dsl) do
+    for {name, count} <-
+          dsl |> Verifier.get_entities([:start_form]) |> Enum.frequencies_by(& &1.name),
+        count > 1 do
+      Support.error(
+        dsl,
+        [:start_form, name],
+        "start_form: field #{inspect(name)} is declared more than once"
+      )
+    end
   end
 
   defp error(dsl, step, message),

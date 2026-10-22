@@ -22,13 +22,23 @@ defmodule Ops.Layers do
 
   defp lines(path), do: path |> File.read!() |> :binary.matches("\n") |> length()
 
-  def layer(file, declaration) do
-    for {layer, paths} <- declaration[:layers], path <- paths, covers?(path, file) do
-      {String.length(path), layer}
+  def layer(file, declaration), do: file |> owner(declaration) |> elem(0)
+
+  @doc "The layer of `file` and, for a product file, the product's name."
+  def owner(file, declaration) do
+    for {layer, entry} <- declaration[:layers],
+        {product, paths} <- entries(layer, entry),
+        path <- paths,
+        covers?(path, file) do
+      {String.length(path), {layer, product}}
     end
-    |> Enum.max(fn -> {0, :unassigned} end)
+    |> Enum.max(fn -> {0, {:unassigned, nil}} end)
     |> elem(1)
   end
+
+  defp entries(:product, paths) when is_list(paths), do: [{:default, paths}]
+  defp entries(:product, products), do: Enum.to_list(products)
+  defp entries(_layer, paths), do: [{nil, paths}]
 
   defp covers?(path, file) do
     if String.ends_with?(path, "/"), do: String.starts_with?(file, path), else: file == path
@@ -95,7 +105,7 @@ defmodule Ops.Layers do
       for {file, modules, _} <- parsed,
           module <- modules,
           into: %{},
-          do: {module, layer(file, declaration)}
+          do: {module, owner(file, declaration)}
 
     exported =
       for {_name, modules} <- Ops.ContextExports.exports(contexts, domains(root, files)),
@@ -104,7 +114,7 @@ defmodule Ops.Layers do
           do: module
 
     for {file, _, references} <- parsed,
-        from = layer(file, declaration),
+        from = owner(file, declaration),
         module <- references,
         kind = kind(from, Map.get(defined, module), MapSet.member?(exported, module)),
         kind != nil,
@@ -156,8 +166,17 @@ defmodule Ops.Layers do
   defp statements({:__block__, _, list}), do: list
   defp statements(single), do: [single]
 
-  defp kind(:product, to, false) when to in [:framework, :platform], do: :private
-  defp kind(from, :product, _) when from in [:framework, :platform, :library], do: :upward
-  defp kind(:library, to, _) when to in [:framework, :platform], do: :upward
+  defp kind({:product, a}, {:product, b}, _) when a != b, do: :sideways
+
+  defp kind({:product, _}, {to, _}, false) when to in [:framework, :platform, :capability],
+    do: :private
+
+  defp kind({from, _}, {:product, _}, _)
+       when from in [:capability, :framework, :platform, :library], do: :upward
+
+  defp kind({from, _}, {:capability, _}, _) when from in [:framework, :platform, :library],
+    do: :upward
+
+  defp kind({:library, _}, {to, _}, _) when to in [:framework, :platform], do: :upward
   defp kind(_, _, _), do: nil
 end

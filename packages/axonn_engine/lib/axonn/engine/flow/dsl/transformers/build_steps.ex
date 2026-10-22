@@ -3,7 +3,8 @@ defmodule Axonn.Engine.Flow.Dsl.Transformers.BuildSteps do
   Builds the steps of `agents/FR-461`: a pipeline's stages as `:step` steps,
   or a `flow` section's steps with their executors and successors settled.
   A flow's steps become its stages and roles, each role carrying its step's
-  words (`agents/FR-473`), and a flow declaring no route
+  words (`agents/FR-473`), each step reads the earlier steps its `inputs`
+  name, every earlier one by default (`agents/FR-478`), and a flow declaring no route
   gets one named after it that starts at its first step.
   """
   use Spark.Dsl.Transformer
@@ -65,14 +66,25 @@ defmodule Axonn.Engine.Flow.Dsl.Transformers.BuildSteps do
     names = Enum.map(declared, & &1.name)
     following = Enum.zip(names, Enum.drop(names, 1) ++ [:complete]) |> Map.new()
 
-    for step <- declared do
+    for {step, index} <- Enum.with_index(declared) do
+      inputs = step.inputs || Enum.take(names, index)
+
       %{
         step
         | role: step.name,
           executor: executor(step),
+          inputs: inputs,
           next: step.next || if(step.kind == :branch, do: nil, else: following[step.name]),
           steps:
-            for(child <- step.steps, do: %{child | role: child.name, executor: executor(child)})
+            for(
+              child <- step.steps,
+              do: %{
+                child
+                | role: child.name,
+                  executor: executor(child),
+                  inputs: child.inputs || inputs
+              }
+            )
       }
     end
   end

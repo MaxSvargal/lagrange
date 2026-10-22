@@ -29,7 +29,7 @@ defmodule Axonn.Engine.Budget do
   alias Axonn.Engine.TenantAdmission
 
   @kind :budget_reached
-  @lifters [:person, :operator, :upgrade, :renewal]
+  @lifters [:person, :operator, :upgrade, :renewal, :purchase]
 
   @type limit :: :run_budget | :plan_allowance
 
@@ -247,7 +247,7 @@ defmodule Axonn.Engine.Budget do
 
   ## Options
 
-    * `:lifted_by` (required) -- `:person`, `:operator`, `:upgrade` or `:renewal`
+    * `:lifted_by` (required) -- `:person`, `:operator`, `:upgrade`, `:renewal` or `:purchase`
     * `:scope` -- the lifter's; its actor is recorded
     * `:amount_usd`, `:reason`
   """
@@ -349,11 +349,12 @@ defmodule Axonn.Engine.Budget do
 
   @doc """
   Lifts every run of `tenant_id` parked at the hard limit once the tenant
-  has left it, as `by` (a plan change or the period's renewal). Each
+  has left it, as `by` (a plan change, the period's renewal or a credit
+  pack's purchase). Each
   lift is its own; a failed one is logged and the rest go on.
   """
-  @spec lift_parked(Ash.UUID.t(), :upgrade | :renewal) :: :ok
-  def lift_parked(tenant_id, by) when by in [:upgrade, :renewal] do
+  @spec lift_parked(Ash.UUID.t(), :upgrade | :renewal | :purchase) :: :ok
+  def lift_parked(tenant_id, by) when by in [:upgrade, :renewal, :purchase] do
     case Meter.period_standing(tenant_id) do
       {:ok, %{hard_limit?: false}} -> lift_each(parked_at_limit(tenant_id), by)
       _still_at_limit_or_unreadable -> :ok

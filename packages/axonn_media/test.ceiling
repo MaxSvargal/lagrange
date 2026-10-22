@@ -1,0 +1,2 @@
+# packages/axonn_media's test-hygiene rows (testing/FR-053).
+hygiene_support_require 2 # change: generate-media-through-model-access

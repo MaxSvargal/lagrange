@@ -81,7 +81,7 @@ defmodule Axonn.Promoted.PlanChangeMovesBothPrices.ChangePlanItemsTest do
       %{
         key: key,
         tier: :pro,
-        monthly_price_usd: 75,
+        prices: %{"USD" => 7500},
         included_tokens: 5_000,
         provider_refs: %{"stripe" => refs}
       },

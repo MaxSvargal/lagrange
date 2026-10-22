@@ -1734,6 +1734,93 @@ Then:
   authorize_if: actor.configures_agents? == true
 ```
 
+### `Axonn.ModelAccess.MediaJob`
+
+**Multitenancy:** `:attribute`, attribute `:tenant_id`.
+
+#### Attributes
+
+| Name | Type | Nullable | Public | Default |
+|---|---|---|---|---|
+| `asset_id` | `UUID` | yes | yes | -- |
+| `cost` | `Integer` | yes | yes | -- |
+| `estimate` | `Integer` | no | yes | -- |
+| `id` | `UUIDv7` | no | yes | _opaque (function)_ |
+| `inserted_at` | `UtcDatetimeUsec` | no | no | _opaque (function)_ |
+| `job_ref` | `String` | yes | yes | -- |
+| `modality` | `Atom` | no | yes | -- |
+| `operation` | `Atom` | no | yes | -- |
+| `poll_at` | `UtcDatetimeUsec` | yes | yes | -- |
+| `project_id` | `UUID` | yes | yes | -- |
+| `provider` | `String` | no | yes | -- |
+| `reason` | `String` | yes | yes | -- |
+| `run_id` | `UUID` | yes | yes | -- |
+| `stage` | `String` | yes | yes | -- |
+| `status` | `Atom` | no | yes | `:submitted` |
+| `tenant_id` | `UUID` | no | yes | -- |
+| `updated_at` | `UtcDatetimeUsec` | no | no | _opaque (function)_ |
+
+#### Actions
+
+- **`poll_overdue`** (`action`) -- **escape hatch:** generic (`Ash.Resource.Action.ImplementationFunction`)
+  - Asks each overdue job's provider for its status; the `:poll` schedule calls it.
+- **`submit`** (`create`)
+  - Records a job the provider accepted, with its reservation's estimate.
+  - change `Axonn.Resource.Changes.ReportTenant`
+- **`by_ref`** (`read`)
+  - The job `provider` knows as `job_ref`, in any tenant: a webhook names none.
+  - arg `job_ref`: `String`, nullable no
+  - arg `provider`: `String`, nullable no
+  - filter `(provider == {:_arg, :provider}) and (job_ref == {:_arg, :job_ref})`
+- **`overdue`** (`read`)
+  - Open jobs past their poll time, in any tenant.
+  - filter `(status in [:submitted, :running]) and (poll_at < now())`
+  - prepare build(options: `[sort: [poll_at: :asc], limit: 200]`)
+- **`read`** (`read`, primary)
+  - The tenant's media jobs.
+- **`complete`** (`update`)
+  - An open job ends with its result stored as `asset_id` and its cost.
+  - validate one_of(attribute: `:status`, values: `[:submitted, :running]`)
+  - change set_attribute(attribute: `:status`, value: `:succeeded`)
+  - change `Axonn.Resource.Changes.ReportTenant`
+- **`fail`** (`update`)
+  - An open job ends failed, or cancelled when `reason` is "cancelled".
+  - arg `reason`: `String`, nullable no
+  - validate one_of(attribute: `:status`, values: `[:submitted, :running]`)
+  - change set_attribute(attribute: `:reason`, value: arg(reason))
+  - change atomic(attribute: `:status`, expr: `if {:_arg, :reason} == "cancelled" do   :cancelled else   :failed end`, cast_atomic?: `true`)
+  - change `Axonn.Resource.Changes.ReportTenant`
+
+#### Resource-level changes
+
+Applied to every action of the matching type, not to one action.
+
+- change `Axonn.Resource.Changes.Audit`
+
+#### Policies
+
+```
+When:
+  actor.platform_admin? == true
+Then:
+  authorize_if: always true
+  
+When:
+  actor is an enabled operator
+Then:
+  authorize_if: always true
+  
+When:
+  AshOban is performing this interaction
+Then:
+  authorize_if: always true
+  
+When:
+  action.type == :read
+Then:
+  authorize_if: tenant_id == {:_context, :tenant_id}
+```
+
 ### `Axonn.ModelAccess.PlanCap`
 
 **Multitenancy:** none declared. Isolation for this resource is by placement or policy, not by strategy -- see the resource moduledoc for which, and why.

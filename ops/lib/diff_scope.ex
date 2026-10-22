@@ -18,6 +18,7 @@ defmodule Ops.DiffScope do
   | `lint.examples`   | is an `.ex` under `apps/*/lib` or `packages/*/lib`; a changed `untested.ceiling` or `*_examples_test.exs` runs it whole | those files |
   | `lint.tautology`  | is an `.ex` under `apps/*/lib` or `packages/*/lib`, or a `*_examples_test.exs` | the tree  |
   | `lint.max_runs`   | is an `.exs` under `apps/*/test`, `packages/*/test` or `sdk/*/test`, or is `max_runs.ceiling` | the tree |
+  | `lint.untested_actions` | is an `.ex` under `apps/*/lib`, an `.ex`/`.exs` under `apps/*/test`, or is `untested_actions.ceiling` | the tree |
   | `domain_graph`    | is under `apps/*/lib`, `packages/*/lib` or `sdk/*/lib`, or is the graph's baseline, module or `ops/contexts.exs` | the graph |
   | `reference_layers` | is under `apps/*/lib`, `packages/*/lib` or `sdk/*/lib`, or is `ops/contexts.exs` or the check's module or script | the domains |
   | `boundary_opt_outs` | is an `.ex` under `apps/*/lib`, or is the baseline, its module or its script | the tree |
@@ -38,7 +39,7 @@ defmodule Ops.DiffScope do
 
   @behaviour Gatehouse.Planner
 
-  @steps ~w(gettext format lint.comments lint.template_comments design.lint assets.stale vendor_tailwind canvas_editor lint.examples lint.tautology lint.max_runs domain_graph reference_layers boundary_opt_outs package_surface usage_rules package_tests product_tests gate_answers test_put_env journey_acts source_rules ash_codegen)
+  @steps ~w(gettext format lint.comments lint.template_comments design.lint assets.stale vendor_tailwind canvas_editor lint.examples lint.tautology lint.max_runs lint.untested_actions domain_graph reference_layers boundary_opt_outs package_surface usage_rules package_tests product_tests gate_answers test_put_env journey_acts source_rules ash_codegen)
 
   @gettext_call ~r/\b(?:d|n|dn|p|dp|pn|dpn)?gettext(?:_noop)?\b/
 
@@ -88,6 +89,8 @@ defmodule Ops.DiffScope do
   @companion ~r{\Aapps/[^/]+/test/.+_examples_test\.exs\z}
 
   @test_source ~r{\A(apps|packages|sdk)/[^/]+/test/.+\.exs\z|\Aapps/[^/]+/max_runs\.ceiling\z}
+
+  @untested_actions ~r{\Aapps/[^/]+/(?:lib/.+\.ex|test/.+\.exs?)\z|\Aapps/axonn/untested_actions\.ceiling\z}
 
   @assets ~r{\A(?:apps/axonn_web/assets/|apps/axonn_web/priv/static/|config/|packages/canvas-editor/)}
 
@@ -158,6 +161,10 @@ defmodule Ops.DiffScope do
     do: when_any(paths, &(Regex.match?(@lib_source, &1) or Regex.match?(@companion, &1)))
 
   def plan("lint.max_runs", paths, _read), do: when_any(paths, &Regex.match?(@test_source, &1))
+
+  def plan("lint.untested_actions", paths, _read),
+    do: when_any(paths, &Regex.match?(@untested_actions, &1))
+
   def plan("domain_graph", paths, _read), do: when_any(paths, &Regex.match?(@domain_graph, &1))
 
   def plan("context_exports", paths, _read),

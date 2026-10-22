@@ -370,6 +370,48 @@ defmodule Axonn.ModelAccess.Consumption do
   end
 
   @doc """
+  Records one ended media job (`metering/FR-027`, `model-access/FR-049`): a
+  `:requests` row under `<modality>_generation`, priced `usd`, with the
+  provider's own count in its detail. Keyed on the job, so a replay is one
+  record. Never raises: a failure becomes an `AccountingGap`.
+  """
+  @spec record_media(map(), Decimal.t(), AxonnMedia.Cost.t()) :: :ok
+  def record_media(job, usd, %AxonnMedia.Cost{unit: unit, count: count}) do
+    Metering.enqueue_unit(%{
+      source: "#{job.modality}_generation",
+      key_origin: :platform_synthesized,
+      tenant_ref: to_string(job.tenant_id),
+      project_ref: job.project_id && to_string(job.project_id),
+      run_ref: job.run_id && to_string(job.run_id),
+      stage_ref: job.stage,
+      backend_kind: :platform_tool,
+      backend_ref: job.provider,
+      funding_source: :platform_supplied,
+      measurement: :platform_observed,
+      measurement_detail: "#{count} #{unit}",
+      occurred_at: DateTime.utc_now(),
+      unit: :requests,
+      quantity: Decimal.new(1),
+      amount: usd,
+      currency: "USD",
+      source_event_id: "#{job.id}:requests"
+    })
+
+    :ok
+  rescue
+    error ->
+      Logger.error("metering: recording a media job raised: #{Exception.message(error)}")
+
+      _ =
+        MeteringWriter.gap(
+          %{source: "#{job.modality}_generation", tenant_ref: to_string(job.tenant_id)},
+          error
+        )
+
+      :ok
+  end
+
+  @doc """
   An image generation's price: `{usd, credits}`, USD rounded half-up to 6
   places and credits to 4.
   """

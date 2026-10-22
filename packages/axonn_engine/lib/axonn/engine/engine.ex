@@ -281,6 +281,8 @@ defmodule Axonn.Engine do
       define(:list_stages_lacking_invocations, action: :lacking_invocations)
       define(:record_step, action: :record_step)
       define(:settle_step, action: :settle_step)
+      define(:mark_stale, action: :mark_stale)
+      define(:record_job, action: :record_job, args: [:job_ref])
       define(:role_performance, action: :role_performance, args: [:from, :to, :split])
       define(:stage_performance, action: :stage_performance, args: [:from, :to, :split])
       define(:continue_stage, action: :continue)

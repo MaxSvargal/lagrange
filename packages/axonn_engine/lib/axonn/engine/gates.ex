@@ -36,6 +36,7 @@ defmodule Axonn.Engine.Gates do
   alias Axonn.Engine.Gate.Ask
   alias Axonn.Engine.Gate.InvalidAnswer
   alias Axonn.Engine.Events
+  alias Axonn.Engine.Flow.Asks
   alias Axonn.Engine.Pipeline
   alias Axonn.Engine.Pipelines
   alias Axonn.Engine.Stage
@@ -124,7 +125,7 @@ defmodule Axonn.Engine.Gates do
   defp answer(gate, run, action, inputs, opts) do
     if Keyword.get(opts, :answered, false),
       do: Answer.as_given(gate, run, action, inputs),
-      else: Answer.cast(gate, run, action, inputs)
+      else: Answer.cast(gate, run, action, inputs, opts[:scope])
   end
 
   defp recorded(decision, record),
@@ -140,7 +141,7 @@ defmodule Axonn.Engine.Gates do
     with {:ok, gate} <- fetch(gate_id, opts),
          :ok <- still_open(gate),
          {:ok, run} <- fetch_run(gate.run_id, opts) do
-      case Ask.of(run, gate.kind, run) do
+      case Ask.of(run, gate.kind, run, gate) do
         nil -> {:error, {:no_ask, gate.kind}}
         ask -> {:ok, %{ask | gate_id: gate.id}}
       end
@@ -173,13 +174,17 @@ defmodule Axonn.Engine.Gates do
   end
 
   defp by(gate, action, decision, opts) do
-    with {:ok, gate} <-
+    with {:ok, origin_stage} <- fetch_stage(gate.stage_id, opts),
+         {:ok, run} <- fetch_run(gate.run_id, opts),
+         asked? = Asks.asked?(run, origin_stage, gate),
+         decision = if(asked?, do: Asks.attributed(decision, opts), else: decision),
+         {:ok, gate} <-
            settle(gate, opts, fn ->
              Engine.decide_gate(gate, decision, %{}, AshOpts.take(opts))
-           end),
-         {:ok, origin_stage} <- fetch_stage(gate.stage_id, opts),
-         {:ok, run} <- fetch_run(gate.run_id, opts) do
-      effect(action.effect, gate, run, origin_stage, decision, opts)
+           end) do
+      if asked? and action.effect != :cancel,
+        do: Asks.effect(action.effect, gate, run, origin_stage, decision, opts),
+        else: effect(action.effect, gate, run, origin_stage, decision, opts)
     end
   end
 
@@ -579,14 +584,18 @@ defmodule Axonn.Engine.Gates do
   #
   # ⚠️ `Axonn.Engine.Admission.occupy/2` does not consult the cap. See it for
   # why a person's decision is not queued behind another thread's volume.
-  defp resumed(run, params, opts) do
+  @doc false
+  @spec resumed(Run.t(), map(), keyword()) :: {:ok, Run.t()} | {:error, term()}
+  def resumed(run, params, opts) do
     with {:ok, run} <- Engine.resume_run(run, params, AshOpts.take(opts)),
          :ok <- Admission.occupy(run, AshOpts.take(opts)) do
       {:ok, run}
     end
   end
 
-  defp emit_decided(gate, detail, opts) do
+  @doc false
+  @spec emit_decided(Gate.t(), map(), keyword()) :: {:ok, term()} | {:error, term()}
+  def emit_decided(gate, detail, opts) do
     Engine.emit_run_event(
       %{
         run_id: gate.run_id,

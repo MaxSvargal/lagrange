@@ -90,6 +90,22 @@ defmodule Axonn.ModelAccess.BackendTest do
       end
     end
 
+    @tag subject: "Axonn.ModelAccess.Backend/media-provider-row-total"
+    test "a routed media provider is a row of its own, total over the guarantees" do
+      AxonnTestKit.Config.with_config(:axonn_model_access, %{
+        Axonn.ModelAccess.Media => [routes: %{video: {AxonnMedia.Providers.Fake, []}}]
+      })
+
+      assert :media_fake in Backend.rows()
+      assert Backend.loop(:media_fake) == :none
+      assert Backend.recorded_as(:media_fake) == :platform_tool
+
+      for name <- Backend.guarantees() do
+        assert %{level: level, note: note} = Backend.guarantee(:media_fake, name)
+        assert level in [:provided, :self_reported, :not_provided] and note != ""
+      end
+    end
+
     @tag subject: "Axonn.ModelAccess.Backend/run-ownership-provided-both-negotiable"
     test "run ownership is provided by both, and is not negotiable (FR-004)" do
       for kind <- Backend.kinds() do

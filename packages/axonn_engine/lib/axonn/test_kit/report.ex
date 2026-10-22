@@ -3,7 +3,7 @@ if Mix.env() == :test do
     @moduledoc """
     What a driven run reached (`agents/FR-447`): the run, its stages in order,
     its check verdicts, its open gate if any, its declared artifacts, its
-    events, and why the kit stopped driving it: the run `:ended`, parked at a
+    events, each flow step's state and answers (`agents/FR-481`), and why the kit stopped driving it: the run `:ended`, parked at a
     `:gate`, waits on a `:signal` or a `:timer`, or reached the bound role of
     `{:until, role}` (nil when it was not driven).
     """
@@ -20,7 +20,8 @@ if Mix.env() == :test do
       verdicts: [],
       gates: [],
       artifacts: [],
-      events: []
+      events: [],
+      steps: []
     ]
 
     @type t :: %__MODULE__{
@@ -32,6 +33,7 @@ if Mix.env() == :test do
             gates: [Engine.Gate.t()],
             artifacts: [Engine.Artifact.t()],
             events: [Engine.RunEvent.t()],
+            steps: [Axonn.Engine.Steps.entry()],
             stop: stop() | nil
           }
 
@@ -62,6 +64,7 @@ if Mix.env() == :test do
         events: events
       }
 
+      report = %{report | steps: Axonn.Engine.Steps.state(report)}
       :ok = Axonn.Engine.Test.CoverageFormatter.collect(report)
       report
     end

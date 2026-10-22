@@ -46,7 +46,7 @@ defmodule Axonn.Promoted.OneCheckoutPerOrganization.OneCheckoutTest do
       %{
         key: key,
         tier: :pro,
-        monthly_price_usd: 25,
+        prices: %{"USD" => 2500},
         included_tokens: 1_000,
         provider_refs: %{
           "fake" => %{"price" => "price_#{key}", "meter_price" => "meter_#{key}"},

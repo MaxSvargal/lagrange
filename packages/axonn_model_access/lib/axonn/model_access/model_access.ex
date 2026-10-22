@@ -125,5 +125,13 @@ defmodule Axonn.ModelAccess do
       define(:current_plan_caps, action: :current)
       define(:plan_cap_history, action: :history)
     end
+
+    resource Axonn.ModelAccess.MediaJob do
+      define(:submit_media_job, action: :submit)
+      define(:media_job_by_ref, action: :by_ref, args: [:provider, :job_ref])
+      define(:overdue_media_jobs, action: :overdue)
+      define(:complete_media_job, action: :complete)
+      define(:fail_media_job, action: :fail, args: [:reason])
+    end
   end
 end

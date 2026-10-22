@@ -97,6 +97,11 @@ defmodule Axonn.Assets.Asset do
 
     policy action_type(:read) do
       authorize_if(expr(tenant_id == ^context(:tenant_id)))
+      authorize_if(Axonn.Assets.Checks.PublishedInLibrary)
+    end
+
+    policy action([:publish, :withdraw]) do
+      authorize_if(Axonn.Operators.Checks.ActorIsOperatorAccount)
     end
 
     # On a create there is no persisted row to filter against, so the project's
@@ -207,6 +212,10 @@ defmodule Axonn.Assets.Asset do
     attribute(:poster_key, :string, public?: true)
 
     attribute(:upload_id, :string, public?: true)
+
+    attribute(:collection, :string, public?: true)
+    attribute(:published_at, :utc_datetime_usec, public?: true)
+    attribute(:withdrawn_at, :utc_datetime_usec, public?: true)
     attribute(:declared_size, :integer, public?: true, constraints: [min: 0])
 
     create_timestamp(:inserted_at)
@@ -276,6 +285,30 @@ defmodule Axonn.Assets.Asset do
       pagination(offset?: true, default_limit: 60, required?: false, countable: false)
     end
 
+    read :staff_library do
+      description("""
+      One collection of the staff library (`assets/FR-020`): the house
+      tenant's stored assets published in it and not withdrawn, from every
+      tenant, newest first.
+      """)
+
+      multitenancy(:bypass)
+
+      argument :collection, :string do
+        allow_nil?(false)
+        constraints(min_length: 1)
+      end
+
+      filter(
+        expr(
+          collection == ^arg(:collection) and state == :stored and not is_nil(published_at) and
+            is_nil(withdrawn_at)
+        )
+      )
+
+      prepare(build(sort: [published_at: :desc, id: :desc]))
+    end
+
     read :for_variant do
       description("The asset holding one design variant's document, in any state.")
       get?(true)
@@ -291,9 +324,10 @@ defmodule Axonn.Assets.Asset do
       description("""
       One stored asset by id, whatever its tenant. The tenant filter is
       bypassed on purpose, and the read policy still holds a caller that
-      authorizes to its own tenant's rows: a caller that reads across tenants
-      does so with authorization off, after deciding the reader may see this
-      asset (`assets/FR-009`).
+      authorizes to its own tenant's rows and published library assets
+      (`assets/FR-020`): a caller that reads across tenants otherwise does so
+      with authorization off, after deciding the reader may see this asset
+      (`assets/FR-009`).
       """)
 
       multitenancy(:bypass)
@@ -544,6 +578,40 @@ defmodule Axonn.Assets.Asset do
           Axonn.Assets.poster_key(changeset.data)
         )
       end)
+    end
+
+    update :publish do
+      description("""
+      Publishes a stored house asset into a library collection
+      (`assets/FR-020`); an operator's studio account only.
+      """)
+
+      accept([])
+
+      argument :collection, :string do
+        allow_nil?(false)
+        constraints(min_length: 1)
+      end
+
+      validate(attribute_equals(:state, :stored))
+
+      change(set_attribute(:collection, arg(:collection)))
+      change(set_attribute(:published_at, &DateTime.utc_now/0))
+      change(set_attribute(:withdrawn_at, nil))
+    end
+
+    update :withdraw do
+      description("""
+      Takes a published asset out of its collection (`assets/FR-020/S3`); an
+      operator's studio account only.
+      """)
+
+      accept([])
+
+      validate(present(:published_at))
+      validate(absent(:withdrawn_at))
+
+      change(set_attribute(:withdrawn_at, &DateTime.utc_now/0))
     end
 
     destroy :discard do

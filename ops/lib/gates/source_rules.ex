@@ -8,7 +8,7 @@ defmodule Ops.Gates.SourceRules do
 
   @root Path.expand("../../..", __DIR__)
   @lib "{apps,packages}/*/lib/**/*.ex"
-  @modules ~w(core web ash_way adapter_readers studio_timers telemetry consumption_rows owner_lookup outside_calls smoke_files journey_waits stage_kills test_hygiene)
+  @modules ~w(core web ash_way adapter_readers studio_timers telemetry consumption_rows owner_lookup outside_calls smoke_files journey_waits stage_kills test_hygiene platform_mechanics)
   @rules [
     Ops.Gates.SourceRules.Core,
     Ops.Gates.SourceRules.Web,
@@ -22,7 +22,8 @@ defmodule Ops.Gates.SourceRules do
     Ops.Gates.SourceRules.SmokeFiles,
     Ops.Gates.SourceRules.JourneyWaits,
     Ops.Gates.SourceRules.StageKills,
-    Ops.Gates.SourceRules.TestHygiene
+    Ops.Gates.SourceRules.TestHygiene,
+    Ops.Gates.SourceRules.PlatformMechanics
   ]
 
   @doc "The glob of every app's and package's `lib/` modules."
