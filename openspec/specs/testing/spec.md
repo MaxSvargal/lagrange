@@ -1704,3 +1704,54 @@ SHALL NOT also run in the plain or machine-global lanes of the same prepush.
 - **GIVEN** a test file tagged `:integration_reference`, and the gate lanes listed for a prepush
 - **WHEN** the plain and machine-global lanes' files are listed
 - **THEN** the file is in none of them, and it is in the `integration_reference` tier lane
+
+### Requirement: `testing/FR-069` — every product case template is built on the kit's case and honours its declared share claims
+
+Each product case template SHALL be built on the test kit's matching case:
+its data case, its conn case, and the web and admin conn cases. Each SHALL
+add only that product's ports, context and sign-in. Every case template
+SHALL claim the shares a module declares before the module's first test,
+as `testing/FR-027` requires of the kit's own cases.
+
+#### Scenario: a web module's share claim is held {#testing/FR-069/S1}
+- **GIVEN** a resource of capacity 1, and a web conn-case module that claims it
+- **WHEN** a data-case module claiming the same resource starts while the web module's tests run
+- **THEN** the data-case module starts only after the web module has ended
+
+#### Scenario: an admin module's share claim is held {#testing/FR-069/S2}
+- **GIVEN** a resource of capacity 1, and an admin conn-case module that claims it
+- **WHEN** another module claiming it starts while the admin module's tests run
+- **THEN** it starts only after the admin module has ended
+
+### Requirement: `testing/FR-070` — a test-support module is defined once across a product's test trees, and support is compiled, not loaded by path
+
+Test support SHALL be compiled with its test tree. A support script SHALL
+NOT be loaded into a test by path, except a fixture that is the test's
+input. A module name SHALL be defined at most once across the test trees
+whose support one test build compiles together. A second definition SHALL
+fail compilation of the test build, naming both files.
+
+#### Scenario: a duplicated support module fails the build {#testing/FR-070/S1}
+- **GIVEN** a support module defined in the core app's test support
+- **WHEN** a web test support file defines a module with the same name
+- **THEN** compiling the web test build fails, naming both files
+
+#### Scenario: a promoted support script is compiled {#testing/FR-070/S2}
+- **WHEN** a promoted test reaches a helper in its change's support directory
+- **THEN** the helper is a compiled module, and the test file holds no `Code.require_file` line for it
+
+### Requirement: `testing/FR-071` — the kit's seeded rows do not collide on unique attributes
+
+The test kit's seed helper SHALL give each seeded row a value of its own for
+each required attribute that an identity covers, unless the test passes
+that value. Two seeds of one resource in one test, or in two concurrent
+tests, SHALL both succeed.
+
+#### Scenario: two seeds of a resource with a unique required name both succeed {#testing/FR-071/S1}
+- **GIVEN** a resource with a required string attribute covered by an identity
+- **WHEN** a test seeds two rows of it without passing that attribute
+- **THEN** both rows are written, with different values for the attribute
+
+#### Scenario: a value the test passes is kept {#testing/FR-071/S2}
+- **WHEN** a test seeds a row passing the attribute's value
+- **THEN** the row holds exactly that value
