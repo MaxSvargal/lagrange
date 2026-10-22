@@ -9,11 +9,7 @@ AxonnTestKit.start(
       ~w(packages/axonn_platform packages/axonn_model_access packages/axonn_engine apps/axonn),
       &Path.expand("../../../#{&1}/priv/repo/migrations", __DIR__)
     ),
-  template:
-    Enum.map(
-      ~w(apps/axonn/lib/axonn/release/database.ex apps/axonn/lib/mix/tasks/axonn.db.roles.ex),
-      &Path.expand("../../../#{&1}", __DIR__)
-    ),
+  template: Axonn.Platform.Release.Template.files(),
   build:
     AxonnTestKit.Database.mix_build(
       Path.expand("../../../apps/axonn", __DIR__),
