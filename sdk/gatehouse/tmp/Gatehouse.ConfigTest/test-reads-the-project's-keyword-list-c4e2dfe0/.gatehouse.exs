@@ -1,1 +1,0 @@
-[table: "docs/gates.md", tests: [store: "passes"]]
