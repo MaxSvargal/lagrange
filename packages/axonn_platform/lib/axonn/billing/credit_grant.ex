@@ -40,6 +40,10 @@ defmodule Axonn.Billing.CreditGrant do
     end
   end
 
+  operator_access do
+    sensitive_actions([:refund])
+  end
+
   tenant_isolation do
     isolated?(true)
   end
@@ -139,7 +143,10 @@ defmodule Axonn.Billing.CreditGrant do
     end
 
     read :spendable do
-      description("The tenant's unexpired, unrefunded grants with credits left, soonest-expiring first.")
+      description(
+        "The tenant's unexpired, unrefunded grants with credits left, soonest-expiring first."
+      )
+
       argument(:now, :utc_datetime_usec, allow_nil?: false)
       filter(expr(credits_left > 0 and is_nil(refunded_at) and expires_at > ^arg(:now)))
       prepare(build(sort: [expires_at: :asc, inserted_at: :asc]))
