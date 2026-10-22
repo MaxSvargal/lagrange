@@ -35,6 +35,17 @@ defmodule Ops.Gates.SourceRules.TestHygiene do
       "apps/axonn/test/promoted/hold_every_test_tree_to_one_hygiene_rule_set/test_hygiene_test.exs" =>
         "the hygiene graders write each row's hit into the trees they check"
     },
+    support_require: %{
+      "packages/axonn_browser/test/test_helper.exs" =>
+        "loads the mutant `GATEHOUSE_MUTANT` names",
+      "packages/axonn_canvas/test/test_helper.exs" => "loads the mutant `GATEHOUSE_MUTANT` names",
+      "packages/axonn_fonts/test/test_helper.exs" => "loads the mutant `GATEHOUSE_MUTANT` names",
+      "packages/axonn_site/test/test_helper.exs" => "loads the mutant `GATEHOUSE_MUTANT` names",
+      "sdk/axonn_ai/test/test_helper.exs" => "loads the mutant `GATEHOUSE_MUTANT` names",
+      "sdk/axonn_app/test/test_helper.exs" => "loads the mutant `GATEHOUSE_MUTANT` names",
+      "sdk/axonn_gen/test/test_helper.exs" => "loads the mutant `GATEHOUSE_MUTANT` names",
+      "sdk/axonn_payments/test/test_helper.exs" => "loads the mutant `GATEHOUSE_MUTANT` names"
+    },
     polls: %{
       "apps/axonn/test/promoted/let_the_kit_drive_stages/kit_settles_stages_test.exs" =>
         "the stage-cap graders time how long the kit's settle waits",

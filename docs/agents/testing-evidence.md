@@ -61,7 +61,7 @@ nothing for the diff against `main`) plans one mutant per site of nine
 operators (comparison, arithmetic, boolean, guard, default return, pipe
 stage, tag swap, literal, branch), runs a baseline of the test files whose
 closure holds the file, then each mutant compiled over the original through
-`AXONN_MUTANT` in its own process group under a timeout. The source tree is
+`GATEHOUSE_MUTANT` in its own process group under a timeout. The source tree is
 never written. `--dry-run` prints the plan; `--report` writes counts to
 `_build/mutation/report.json`. A survivor means the suite asserts your
 implementation rather than the requirement: the fix is a better oracle, not

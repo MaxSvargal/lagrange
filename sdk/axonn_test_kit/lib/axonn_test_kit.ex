@@ -173,7 +173,7 @@ defmodule AxonnTestKit do
     record(env)
     if fun = opts[:after], do: fun.()
     if mode = opts[:sandbox], do: Enum.each(repos, &Ecto.Adapters.SQL.Sandbox.mode(&1, mode))
-    if mutant = env["AXONN_MUTANT"], do: Code.require_file(mutant)
+    if mutant = env["GATEHOUSE_MUTANT"], do: Code.require_file(mutant)
     :ok
   end
 

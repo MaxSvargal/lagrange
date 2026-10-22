@@ -1,14 +1,14 @@
 defmodule Ops.Mutation.Catch do
   @moduledoc """
   An ExUnit formatter a mutant's prelude adds: it writes the first failing
-  test's file, line and name as JSON to the path in `AXONN_MUTANT_CATCH`
+  test's file, line and name as JSON to the path in `GATEHOUSE_MUTANT_CATCH`
   (`verification/FR-023`).
   """
 
   use GenServer
 
   @impl true
-  def init(_opts), do: {:ok, System.get_env("AXONN_MUTANT_CATCH")}
+  def init(_opts), do: {:ok, System.get_env("GATEHOUSE_MUTANT_CATCH")}
 
   @impl true
   def handle_cast({:test_finished, %{__struct__: ExUnit.Test, state: {kind, _}} = test}, path)

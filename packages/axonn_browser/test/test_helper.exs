@@ -9,4 +9,4 @@ ExUnit.start(exclude: if(docker?, do: [], else: [:integration_docker]))
 
 Gatehouse.Tests.Recorder.attach()
 
-if mutant = System.get_env("AXONN_MUTANT"), do: Code.require_file(mutant)
+if mutant = System.get_env("GATEHOUSE_MUTANT"), do: Code.require_file(mutant)

@@ -1,7 +1,7 @@
 defmodule Ops.TestClosure.Recorder do
   @moduledoc """
   The ExUnit formatter that records passes (`testing/FR-003`) and reports
-  closure misses (`testing/FR-004`). `AXONN_TEST_PASSES`, or the `:run`
+  closure misses (`testing/FR-004`). `GATEHOUSE_TEST_PASSES`, or the `:run`
   option, names the run file `mix test.affected` and `mix test.lanes --full`
   write: the store, each test file's key computed before the run, and the
   directory misses go to.
@@ -18,9 +18,9 @@ defmodule Ops.TestClosure.Recorder do
   """
   use GenServer
 
-  @doc "Adds the recorder to ExUnit's formatters when `AXONN_TEST_PASSES` is set."
+  @doc "Adds the recorder to ExUnit's formatters when `GATEHOUSE_TEST_PASSES` is set."
   def attach do
-    if System.get_env("AXONN_TEST_PASSES") do
+    if System.get_env("GATEHOUSE_TEST_PASSES") do
       formatters = ExUnit.configuration()[:formatters] || [ExUnit.CLIFormatter]
       ExUnit.configure(formatters: formatters ++ [__MODULE__])
     end
@@ -31,7 +31,7 @@ defmodule Ops.TestClosure.Recorder do
   @impl GenServer
   def init(opts) do
     run =
-      (opts[:run] || System.fetch_env!("AXONN_TEST_PASSES"))
+      (opts[:run] || System.fetch_env!("GATEHOUSE_TEST_PASSES"))
       |> File.read!()
       |> :erlang.binary_to_term()
 

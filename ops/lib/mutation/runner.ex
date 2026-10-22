@@ -2,7 +2,7 @@ defmodule Ops.Mutation.Runner do
   @moduledoc """
   Runs planned mutants (`verification/FR-023`, `verification/FR-028`): the
   test files whose closure holds the mutated file, a baseline run first,
-  then each mutant loaded over the original through `AXONN_MUTANT`, in its
+  then each mutant loaded over the original through `GATEHOUSE_MUTANT`, in its
   own process group under a timeout, side by side up to `jobs:`. The
   source tree is never written.
   """
@@ -141,8 +141,8 @@ defmodule Ops.Mutation.Runner do
 
     env = fn app ->
       [
-        {"AXONN_MUTANT", prelude},
-        {"AXONN_MUTANT_CATCH", catch_path},
+        {"GATEHOUSE_MUTANT", prelude},
+        {"GATEHOUSE_MUTANT_CATCH", catch_path},
         {"TMPDIR", Path.join(dir, "tmp")}
         | base_env(root, app, dir, extra)
       ]
@@ -224,7 +224,7 @@ defmodule Ops.Mutation.Runner do
         {"MIX_ENV", "test"},
         {"AXONN_TEST_FRESH_DB", "1"},
         {"MUTATION_PIDFILE", Path.join(dir, "pid-#{System.unique_integer([:positive])}")},
-        {"AXONN_TEST_PASSES", false},
+        {"GATEHOUSE_TEST_PASSES", false},
         {"AXONN_DB_HOST", false},
         {"MIX_BUILD_PATH", false},
         {"MIX_BUILD_ROOT", false},
