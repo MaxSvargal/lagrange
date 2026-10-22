@@ -142,7 +142,7 @@ defmodule Axonn.Umbrella.MixProject do
       # Where each app test holding a framework or capability-only key belongs (`testing/FR-022`).
       "tests.outcomes": [&tests_outcomes/1],
       # Runs precommit, then the mechanical fix of each failed step; never raises a ceiling.
-      fix: [&gates_fix/1],
+      fix: ["gatehouse.fix"],
       # Every suite in lanes at once, the first three in partitions: apps/axonn less
       # :machine_global, :machine_global, apps/axonn_web with the browser tier required and
       # :a11y and :soak on, then every other app and package with a test suite.
@@ -939,8 +939,6 @@ defmodule Axonn.Umbrella.MixProject do
     excerpt |> Enum.join() |> String.replace_invalid()
   end
 
-  defp gates_fix(args), do: apply(load_gates(), :fix, [args])
-
   defp docs_rules(args) do
     Mix.Task.run("loadpaths")
     apply(Ops.DocRules, :main, [args])
@@ -954,11 +952,6 @@ defmodule Axonn.Umbrella.MixProject do
   defp package_surface(args) do
     Mix.Task.run("loadpaths")
     apply(Ops.PackageSurface, :main, [args])
-  end
-
-  defp load_gates do
-    Mix.Task.run("loadpaths")
-    Ops.Gates
   end
 
   defp usage_rules do
