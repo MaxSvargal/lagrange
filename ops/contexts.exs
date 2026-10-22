@@ -494,7 +494,6 @@
       Axonn.Tenancy.ListActiveTenants,
       Axonn.Tenancy.Stranded,
       Axonn.Tenancy.TenantName,
-      Axonn.Tenancy.Workers.AllTenantsWorker,
       Axonn.Tenancy.Workers.PurgeTenant,
       Axonn.Tenancy.Workers.TenantWorker
     ]
