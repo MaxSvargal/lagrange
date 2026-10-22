@@ -402,8 +402,13 @@ map from row key to value. A row changed on
 one side only SHALL take that side's value; a row added on one side SHALL
 be kept; a row removed on one side and unchanged on the other SHALL be
 removed. A row changed on both sides SHALL take the value the file's rule
-prescribes: the lower value for a ceiling's numeric fields, and for a
-baseline, a conflict. Comment lines changed on both sides SHALL keep both
+prescribes:
+
+- for a count (every row of a `:scalar` ceiling, and every row of a `test.ceiling` except `wall`): each numeric field as ours + theirs − base, where base is 0 when the base lacks the row, floored at 0;
+- for any other ceiling numeric field: the lower value;
+- for a baseline: a conflict.
+
+Comment lines changed on both sides SHALL keep both
 sides' lines. The merged file SHALL keep the current branch's row order,
 sorted by key when both sides are, and SHALL contain no conflict marker
 unless a row could not be settled, in which
@@ -415,12 +420,16 @@ exit non-zero.
 - **THEN** the merge succeeds and the result holds both raised rows
 
 #### Scenario: both sides change one ceiling row {#verification/FR-050/S2}
-- **WHEN** both sides change the same ceiling row to different values
+- **WHEN** both sides change the same `studio-surface.ceiling` row to different values
 - **THEN** the merge succeeds with the lower value of each field
 
 #### Scenario: both sides change one baseline row {#verification/FR-050/S3}
 - **WHEN** both sides change the same `domain_graph.tsv` row to different values
 - **THEN** the driver exits non-zero and only that row carries conflict markers
+
+#### Scenario: both sides change one count {#verification/FR-050/S4}
+- **WHEN** `test.ceiling` has `hand_written 583` at the base, ours lowers it to `582` and theirs raises it to `584`
+- **THEN** the merge succeeds with `hand_written 583`, and a `wall` row changed on both sides takes the lower value
 
 ### Requirement: `verification/FR-051` — every clone merges bookkeeping the same way
 
@@ -1073,3 +1082,34 @@ a journey file or its support.
 - **GIVEN** a journey support file with a recursive wait on a monotonic deadline
 - **WHEN** `precommit` runs
 - **THEN** it fails naming the file, the line and the page wait to use
+
+### Requirement: `verification/FR-069` — a prepush rerun skips only what the change cannot affect
+
+`mix prepush` SHALL record each step that passed together with the hash of
+the working tree it ran on. That tree holds tracked and untracked files and
+leaves ignored ones out. A rerun SHALL report a recorded step as passed
+earlier only when one of these holds:
+
+- the current tree's hash equals the recorded one;
+- the step has a diff scope, and every path that differs between the
+  recorded tree and the current one is a path that scope would skip.
+
+Every other recorded step SHALL run again. A step with no diff scope SHALL
+run again on any difference. `compile` SHALL never be recorded. A ledger
+line that carries no tree hash SHALL be ignored, so the step runs.
+
+#### Scenario: a merge after a partial run reruns the steps it touches {#verification/FR-069/S1}
+- **WHEN** prepush recorded `format` and `source_rules` as passed, then a merge of `main` changes an `.ex` file, and prepush runs again
+- **THEN** `format` and `source_rules` run again and neither is reported as passed earlier
+
+#### Scenario: fixing the failed step keeps unrelated steps skipped {#verification/FR-069/S2}
+- **WHEN** prepush recorded `gettext` as passed and failed `lint.comments`, and the only edit before the rerun is a comment in one `.ex` file outside every gettext source
+- **THEN** `gettext` is reported as passed earlier and `lint.comments` runs
+
+#### Scenario: an unchanged tree skips every recorded step {#verification/FR-069/S3}
+- **WHEN** prepush runs twice with no change to the working tree between the runs
+- **THEN** every step recorded by the first run is reported as passed earlier on the second
+
+#### Scenario: a name-only ledger skips nothing {#verification/FR-069/S4}
+- **WHEN** `_build/prepush.passed` holds step names written before this requirement, with no tree hash
+- **THEN** prepush runs every step

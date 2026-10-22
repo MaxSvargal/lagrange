@@ -936,3 +936,29 @@ sign-in behaviour.
 - **THEN** the application, the endpoint, the router and the front door and cold start plugs are product
 - **AND** the base module, the identity announcement, the sandbox hook and the scope plug are framework
 - **AND** the base module's verified routes use the endpoint and router configured for it
+
+### Requirement: `platform/FR-047` — a layer owns its migrations
+
+Every migration and resource snapshot SHALL live in the Mix project that defines
+the resources whose tables it changes. A migration SHALL change only the tables
+of one project's resources. A release SHALL list its migration paths in the
+order platform, model access, engine, product, and SHALL run them in version
+order.
+
+#### Scenario: a migration touches one project's tables {#platform/FR-047/S1}
+- **WHEN** every migration in every project is checked for the tables it changes
+- **THEN** each changes only tables of resources its own project defines
+
+#### Scenario: an existing database sees nothing new {#platform/FR-047/S2}
+- **GIVEN** a database migrated before the split
+- **WHEN** the release migrates after the split
+- **THEN** no migration runs, and `schema_migrations` holds every listed version
+
+### Requirement: `platform/FR-048` — a product's database holds no other product's tables
+
+A product release's database SHALL be created from the platform's, model
+access's, the engine's and that product's migrations only.
+
+#### Scenario: the fixture product's database has no app-builder tables {#platform/FR-048/S1}
+- **WHEN** a database is migrated with the fixture product's migration paths
+- **THEN** it holds the platform and engine tables and none of the app builder's

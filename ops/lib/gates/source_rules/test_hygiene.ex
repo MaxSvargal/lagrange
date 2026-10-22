@@ -43,6 +43,14 @@ defmodule Ops.Gates.SourceRules.TestHygiene do
         "the stage-cap graders load the gate they grade",
       "apps/axonn/test/promoted/overlap_the_prepush_steps/prepush_schedule_test.exs" =>
         "the prepush graders load the gate they grade",
+      "apps/axonn/test/promoted/stop_false_greens_and_reds_in_the_gates/count_merge_test.exs" =>
+        "the merge graders load the bookkeeping they grade",
+      "apps/axonn/test/promoted/stop_false_greens_and_reds_in_the_gates/prepush_ledger_test.exs" =>
+        "the prepush graders load the gate they grade",
+      "apps/axonn/test/promoted/stop_false_greens_and_reds_in_the_gates/repeat_load_test.exs" =>
+        "the repeat graders load the step they grade",
+      "apps/axonn/test/promoted/stop_false_greens_and_reds_in_the_gates/repeat_selection_test.exs" =>
+        "the prepush graders load the gate they grade",
       "apps/axonn/test/promoted/overlap_the_prepush_steps/prepush_snapshot_test.exs" =>
         "the prepush graders load the gate they grade",
       "apps/axonn/test/promoted/overlap_the_prepush_steps/tier_once_test.exs" =>
