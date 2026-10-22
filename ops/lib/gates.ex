@@ -58,6 +58,31 @@ defmodule Ops.Gates do
   @impl true
   def steps(gate), do: gate |> list() |> Enum.map(&struct(Gatehouse.Step, Map.from_struct(&1)))
 
+  @impl true
+  def tables do
+    [
+      {:precommit, :steps, "`mix precommit`"},
+      {:prepush, :steps, "`mix prepush`"},
+      {:openspec_check, :checks, "`mix openspec.check`"}
+    ]
+  end
+
+  @impl true
+  def wrap(:prepush, run) do
+    System.put_env("AXONN_PREPUSH", "1")
+    run_gate(:prepush, run)
+  end
+
+  def wrap(_gate, run), do: run.()
+
+  @impl true
+  def fixes(argv) do
+    repoint()
+    lower_hygiene()
+    write_tier_table()
+    if "--golden" in argv, do: golden()
+  end
+
   @doc "The steps of a gate list, in run order."
   @spec list(:precommit | :prepush | :openspec_check) :: [Step.t()]
   def list(:precommit) do
@@ -664,11 +689,14 @@ defmodule Ops.Gates do
 
   def main(argv), do: Mix.raise("usage: mix gates.run precommit|prepush, got #{inspect(argv)}")
 
-  defp run_gate(:prepush, opts) do
+  defp run_gate(:prepush, opts) when is_list(opts),
+    do: run_gate(:prepush, fn -> run(list(:prepush), opts) end)
+
+  defp run_gate(:prepush, run) do
     store = Ops.TestClosure.Store.default(@root)
     started = System.os_time(:second)
     graph = Ops.TestClosure.Affected.snapshot(@root, store)
-    results = run(list(:prepush), opts)
+    results = run.()
 
     case Ops.TestClosure.Affected.moved(graph, store, started) do
       [] ->
@@ -776,12 +804,7 @@ defmodule Ops.Gates do
     results = run(list(:precommit), changed: :diff)
     Mix.shell().info("\nprecommit:\n" <> summary(results))
 
-    if "--dry-run" not in argv do
-      repoint()
-      lower_hygiene()
-      write_tier_table()
-      if "--golden" in argv, do: golden()
-    end
+    if "--dry-run" not in argv, do: fixes(argv)
 
     apply_fixes(results, dry_run: "--dry-run" in argv)
   end

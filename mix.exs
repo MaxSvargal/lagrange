@@ -134,7 +134,7 @@ defmodule Axonn.Umbrella.MixProject do
       # Each layer's domains against its own snapshots and migrations (`platform/FR-047`).
       "ash.codegen": [&Mix.Task.run("cmd", ["--app", "axonn", "mix", "ash.codegen" | &1])],
       # The gate table in docs/agents/gates.md against `Ops.Gates`; `--write` regenerates it.
-      "gates.check": [&gates_check/1],
+      "gates.check": ["gatehouse.table"],
       # Each rule in CLAUDE.md and docs/agents cites its check or counts as unenforced.
       "docs.rules": [&docs_rules/1],
       # Each package's surface against its baseline (`platform/FR-040`); `--write` rewrites it.
@@ -940,7 +940,6 @@ defmodule Axonn.Umbrella.MixProject do
   end
 
   defp gates(_args, gate), do: apply(load_gates(), :main, [[gate]])
-  defp gates_check(args), do: apply(load_gates(), :check_main, [args])
   defp gates_fix(args), do: apply(load_gates(), :fix, [args])
 
   defp docs_rules(args) do
