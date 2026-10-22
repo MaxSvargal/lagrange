@@ -110,8 +110,7 @@ defmodule Axonn.Tenancy.FairEngineTest do
     test "a quiet tenant is not blocked by a 50-job backlog enqueued first", ctx do
       # ⚠️ One batch, all at the same priority, loud first. This is the shape an
       # enqueue-time priority scheme cannot fix -- every job in a single pass
-      # reads the same depth -- and it is the shape
-      # `AllTenantsWorker` (`all_tenants_worker.ex:28-36`) actually produces.
+      # reads the same depth -- and it is the shape a tenant fan-out produces.
       insert(ctx.queue, ctx.loud, 50)
       insert(ctx.queue, ctx.quiet, 1)
       insert(ctx.queue, ctx.mid, 3)

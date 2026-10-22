@@ -201,7 +201,6 @@ unused Axonn.Tenancy.Telemetry.events/0
 unused Axonn.Tenancy.TenantName.max_length/0
 unused Axonn.Tenancy.TenantName.message/1
 unused Axonn.Tenancy.TenantName.validate/1
-unused Axonn.Tenancy.Workers.AllTenantsWorker.fan_out/2
 unused Axonn.Tenancy.Workers.PurgeTenant.job/3
 unused Axonn.Tenancy.Workers.StrandedTenantDiscard.job/2
 unused Axonn.Tenancy.provision_claim_seconds/0
