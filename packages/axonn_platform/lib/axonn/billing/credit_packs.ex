@@ -107,6 +107,17 @@ defmodule Axonn.Billing.CreditPacks do
     }
   end
 
+  @doc "`tenant_id`'s purchases started at the provider and not yet paid, newest first."
+  @spec open_purchases(Ash.UUID.t()) :: [CreditPurchase.t()]
+  def open_purchases(tenant_id) do
+    CreditPurchase
+    |> Ash.Query.filter(state == :open and not is_nil(provider_ref))
+    |> Ash.Query.sort(inserted_at: :desc)
+    |> Ash.Query.limit(10)
+    |> Ash.Query.set_tenant(tenant_id)
+    |> Ash.read!(authorize?: false)
+  end
+
   @doc "Handles the provider's notification for a pack payment: `{status, outcome}`."
   @spec notification(Plug.Conn.t()) :: {Plug.Conn.status(), term()}
   def notification(conn), do: Payments.notification(conn, orders())
@@ -115,7 +126,8 @@ defmodule Axonn.Billing.CreditPacks do
   Confirms the payment of `purchase` with the provider, for the return page,
   so a lost notification leaves no paid pack ungranted.
   """
-  @spec confirm(CreditPurchase.t()) :: {:ok, AxonnPayments.Notification.outcome()} | {:error, term()}
+  @spec confirm(CreditPurchase.t()) ::
+          {:ok, AxonnPayments.Notification.outcome()} | {:error, term()}
   def confirm(%CreditPurchase{provider_ref: ref}) when is_binary(ref),
     do: Payments.confirm(ref, orders())
 
