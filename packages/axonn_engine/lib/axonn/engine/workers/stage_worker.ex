@@ -480,13 +480,13 @@ defmodule Axonn.Engine.Workers.StageWorker do
   """
   @spec queued?(String.t(), atom()) :: boolean()
   def queued?(run_id, role) when is_binary(run_id) and is_atom(role) do
-    workers = [inspect(__MODULE__), "Axonn.Agents.Workers.RunStageWorker"]
+    worker = inspect(__MODULE__)
     role = to_string(role)
 
     Axonn.Resource.repo().exists?(
       from(j in Oban.Job,
         where:
-          j.worker in ^workers and
+          j.worker == ^worker and
             j.state in ["available", "scheduled", "retryable"] and
             fragment("?->>'run_id' = ?", j.args, ^run_id) and
             fragment("?->>'role' = ?", j.args, ^role)
