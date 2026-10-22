@@ -23,7 +23,7 @@ and `axonn_payments`, and on no umbrella app and not on `axonn_engine`.
 - `Axonn.Operators`: platform staff, who sign in to the admin app and are
   never `Axonn.Accounts.User`s.
 - `Axonn.Billing`: plans, subscriptions and the payment provider boundary,
-  `Axonn.Billing.Provider`.
+  `AxonnPayments.Provider`.
 - `Axonn.Metering`: the ledger of what was consumed, on whose behalf, and
   the spend bounds.
 - `Axonn.Assets` and `Axonn.Storage`: a project's files in the object
@@ -104,7 +104,7 @@ defmodule MyApp.Product do
   identity do
     name("My App")
     currency(:usd)
-    payments(Axonn.Billing.Providers.Stripe)
+    payments(AxonnPayments.Providers.Stripe)
   end
 
   notifications do
@@ -117,7 +117,7 @@ defmodule MyApp.Product do
   end
 
   inbound do
-    source(:stripe, verifier: Axonn.Billing.Providers.Stripe)
+    source(:telegram, verifier: MyApp.Inbound.Telegram)
   end
 end
 ```

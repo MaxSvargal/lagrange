@@ -21,7 +21,7 @@ defmodule Axonn.Product.Dsl do
       currency: [type: :atom, required: true, doc: "The default currency, as `:usd`."],
       payments: [
         type: :module,
-        doc: "The payment provider: an `AxonnPayments.Provider`, or an `Axonn.Billing.Provider`."
+        doc: "The payment provider: an `AxonnPayments.Provider`."
       ]
     ]
   }

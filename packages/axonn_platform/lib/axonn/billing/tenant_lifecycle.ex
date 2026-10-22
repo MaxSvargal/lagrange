@@ -1,8 +1,7 @@
 defmodule Axonn.Billing.TenantLifecycle do
   @moduledoc """
   Billing's part of a tenant's lifecycle (`platform/FR-013`): the plan of a
-  live subscription, ending subscriptions at offboarding, and refusing to
-  finalize while the provider has not confirmed them canceled
+  live subscription, and ending subscriptions at offboarding
   (`tenancy/FR-010`, `tenancy/FR-014`).
   """
   @behaviour Axonn.Tenancy.Lifecycle
@@ -29,23 +28,6 @@ defmodule Axonn.Billing.TenantLifecycle do
     case EndSubscriptions.enqueue(tenant.id) do
       {:ok, _job} -> :ok
       {:error, error} -> {:error, error}
-    end
-  end
-
-  @impl true
-  def offboarded(tenant) do
-    if is_nil(Billing.provider()) do
-      :ok
-    else
-      case Billing.unended_subscriptions!(tenant.id, authorize?: false) do
-        [] ->
-          :ok
-
-        [first | _] ->
-          {:refuse,
-           "subscription #{first.subscription_ref} is #{first.status} at the provider; " <>
-             "cancellation was requested, and finalizing can be repeated once the provider confirms it"}
-      end
     end
   end
 end

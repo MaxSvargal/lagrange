@@ -1,33 +1,24 @@
 # Billing and metering
 
-## Money moves only at the provider
+## Money moves only at the payments provider
 
-- The provider is the product's declared `payments` module, switched on by
-  its credentials:
-
-  ```elixir
-  config :axonn, Axonn.Billing,
-    secret_key: Axonn.Billing.Secret.new(System.fetch_env!("STRIPE_SECRET_KEY")),
-    webhook_secret: Axonn.Billing.Secret.new(System.fetch_env!("STRIPE_WEBHOOK_SECRET"))
-  ```
-
-  With no key, billing is off: every tenant keeps its plan and nothing is
-  reported. Treat `{:error, :billing_disabled}` as a normal answer.
-- Wrap a provider credential in `Axonn.Billing.Secret`. Only the provider
-  module calls `Axonn.Billing.Secret.reveal/1`.
-- Send people to `Axonn.Billing.checkout_url/5` and
-  `Axonn.Billing.portal_url/3`. A live subscription answers
-  `{:error, :already_subscribed}`.
-- Change, cancel or credit with `Axonn.Billing.request_plan_change/4`,
-  `request_cancel/3` and `request_credit/4`. The local subscription follows
-  the provider's signed event; never write it yourself.
+- The provider is the product's declared `payments` module
+  (`AxonnPayments.Provider`), switched on by its credentials. With none,
+  billing is off: every tenant keeps its plan and nothing is charged.
+  Treat `{:error, :billing_disabled}` as a normal answer.
+- The platform owns the subscription: status, plan, period and the saved
+  payment method. Start, renew, change and cancel it through
+  `Axonn.Billing.Subscriptions`; never write the row yourself.
+- Wrap a provider credential in `Axonn.Billing.Secret`.
+- Change, cancel or credit with the `request_subscription_plan_change`,
+  `request_subscription_cancel` and `request_subscription_credit` actions.
+  They run at once, audited, and only on a subscription the platform owns.
 
 ## A second provider is one module
 
-Implement every `Axonn.Billing.Provider` callback. Return events in the
-platform's shape (`ref`, `type`, `occurred_at`, `customer_ref`,
-`subscription`) with `status` mapped to `trialing`, `active`, `past_due`,
-`canceled` or `incomplete`. Pass every write's idempotency key to the
+Implement `AxonnPayments.Provider`: hosted checkout that saves a method,
+verified payment notifications, an off-session charge of the saved method,
+reading a payment, and refund. Pass every charge's idempotency key to the
 provider.
 
 ## The ledger is append-only and survives offboarding

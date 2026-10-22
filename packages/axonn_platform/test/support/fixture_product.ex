@@ -6,7 +6,6 @@ defmodule Axonn.Platform.Test.FixtureProduct do
     name("Fixture")
     theme(:fixture)
     currency(:usd)
-    payments(Axonn.Billing.Providers.Stripe)
   end
 
   notifications do
@@ -35,7 +34,7 @@ defmodule Axonn.Platform.Test.FixtureProduct do
   end
 
   inbound do
-    source(:stripe, verifier: Axonn.Billing.Providers.Stripe)
+    source(:telegram, verifier: Axonn.Accounts.Notification.Telegram.Updates)
   end
 
   capabilities do

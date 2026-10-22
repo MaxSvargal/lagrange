@@ -1,19 +1,12 @@
 defmodule Axonn.Billing.Subscription do
   @moduledoc """
-  A mirror of a tenant's subscription at the payment provider.
+  A tenant's subscription, which the platform owns (`billing/FR-003`): its
+  plan, status, period and saved payment method change only through
+  `start`, `renew`, `change_plan`, `cancel` and the operator's requests.
 
-  `apply_provider_state` is an upsert on `(provider, subscription_ref)`
-  that skips a row already at or past the event's provider time, so a late
-  event never rolls the mirror back. `reconcile` writes the state the
-  provider answered when an event tied with the stored one
-  (`billing/FR-013`). Both re-derive the tenant's plan in the same
-  transaction.
-
-  Operator plan changes, cancellations and credits only ask the provider;
-  the mirror moves when the provider's event lands.
-
-  The row has no foreign key to its tenant and remains after the tenant is
-  removed (`tenancy/FR-014`).
+  A row converted from a Stripe-owned subscription (`convert`) keeps its
+  `subscription_ref`. The row has no foreign key to its tenant and remains
+  after the tenant is removed (`tenancy/FR-014`).
   """
   use Ash.Resource,
     otp_app: :axonn,
@@ -21,7 +14,7 @@ defmodule Axonn.Billing.Subscription do
     data_layer: AshPostgres.DataLayer,
     fragments: [Axonn.Resource.PlatformRepo],
     authorizers: [Ash.Policy.Authorizer],
-    extensions: [Axonn.Resource.OperatorAccess, Axonn.Resource, Axonn.Resource.Effects]
+    extensions: [Axonn.Resource.OperatorAccess, Axonn.Resource]
 
   @statuses [:trialing, :active, :past_due, :canceled, :incomplete]
 
@@ -68,16 +61,6 @@ defmodule Axonn.Billing.Subscription do
     kept("tenancy/FR-014: invoices and disputes stay resolvable")
   end
 
-  # Recorded by `Axonn.Billing.Actions.RequestAtProvider`, keyed by the
-  # request's audit entry.
-  effects do
-    effect(:request_at_provider,
-      on: [:request_plan_change, :request_cancel, :request_credit],
-      run: Axonn.Billing.Effects.RequestAtProvider,
-      retry: 8
-    )
-  end
-
   attributes do
     uuid_v7_primary_key(:id)
 
@@ -109,11 +92,6 @@ defmodule Axonn.Billing.Subscription do
 
     attribute :current_period_end, :utc_datetime_usec do
       allow_nil?(false)
-      public?(true)
-    end
-
-    # The provider's time of the last event applied: the out-of-order guard.
-    attribute :provider_updated_at, :utc_datetime_usec do
       public?(true)
     end
 
@@ -172,20 +150,12 @@ defmodule Axonn.Billing.Subscription do
       define_attribute?(false)
       public?(true)
     end
-
-    # The overage reports of this subscription's current period.
-    has_many :period_usage_reports, Axonn.Billing.UsageReport do
-      source_attribute(:tenant_id)
-      destination_attribute(:tenant_id)
-      filter(expr(period_start == parent(current_period_start)))
-      public?(true)
-    end
   end
 
   actions do
     read :read do
       primary?(true)
-      description("The tenant's subscriptions as the provider last reported them.")
+      description("The tenant's subscriptions.")
 
       pagination(
         keyset?: true,
@@ -197,54 +167,13 @@ defmodule Axonn.Billing.Subscription do
     end
 
     read :unended_for_tenant do
-      description("The organization's subscriptions the provider has not confirmed canceled.")
+      description("The organization's subscriptions not yet canceled.")
 
       argument :tenant_id, :uuid do
         allow_nil?(false)
       end
 
       filter(expr(tenant_id == ^arg(:tenant_id) and status != :canceled))
-    end
-
-    create :apply_provider_state do
-      description("""
-      Applies the state a provider event reported. A row that already reflects
-      a provider time at or after this event's is left as it is, so events
-      applied in any order end in the newest one's state, and a converted
-      row ignores them (`billing/FR-021`). Re-derives the
-      tenant's plan in the same transaction and tells the tenant's open pages.
-      """)
-
-      accept([
-        :tenant_id,
-        :provider,
-        :subscription_ref,
-        :status,
-        :plan_id,
-        :current_period_start,
-        :current_period_end,
-        :provider_updated_at
-      ])
-
-      upsert?(true)
-      upsert_identity(:unique_ref)
-
-      upsert_fields([
-        :status,
-        :plan_id,
-        :current_period_start,
-        :current_period_end,
-        :provider_updated_at,
-        :updated_at
-      ])
-
-      upsert_condition(
-        expr(is_nil(converted_at) and provider_updated_at < upsert_conflict(:provider_updated_at))
-      )
-
-      return_skipped_upsert?(true)
-
-      change(Axonn.Billing.Changes.DeriveTenantPlan)
     end
 
     create :start do
@@ -329,20 +258,6 @@ defmodule Axonn.Billing.Subscription do
       change(Axonn.Billing.Changes.Convert)
     end
 
-    update :reconcile do
-      description("""
-      Applies the state the provider answered when asked for the subscription,
-      for an event that tied with the stored one. Leaves the stored provider
-      time as it is, so a later event still orders against it. Re-derives the
-      tenant's plan in the same transaction and tells the tenant's open pages.
-      """)
-
-      require_atomic?(false)
-      accept([:status, :plan_id, :current_period_start, :current_period_end])
-
-      change(Axonn.Billing.Changes.DeriveTenantPlan)
-    end
-
     action :request_plan_change do
       description("""
       An operator's move of the subscription to another plan, audited. One
@@ -388,14 +303,6 @@ defmodule Axonn.Billing.Subscription do
 
   identities do
     identity(:unique_ref, [:provider, :subscription_ref], all_tenants?: true)
-  end
-
-  aggregates do
-    max :overage_so_far, :period_usage_reports, :cumulative_tokens do
-      description("The period's overage as last reported to the provider, in tokens.")
-      public?(true)
-      default(0)
-    end
   end
 
   calculations do

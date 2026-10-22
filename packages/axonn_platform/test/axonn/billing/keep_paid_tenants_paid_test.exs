@@ -33,11 +33,9 @@ defmodule Axonn.Billing.KeepPaidTenantsPaidTest do
   end
 
   setup do
-    AxonnTestKit.Config.with_config(:axonn, %{
-      Axonn.Billing => [provider: Axonn.Billing.Providers.Fake]
-    })
-
-    Axonn.Billing.Providers.Fake.reset()
+    AxonnTestKit.Config.with_config(:axonn, [
+      {Axonn.Billing.Payments, provider: AxonnPayments.Providers.Fake}
+    ])
   end
 
   @tag subject: "Axonn.Billing/tenant-paid-before-billing-still"

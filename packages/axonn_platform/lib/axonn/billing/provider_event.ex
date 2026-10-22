@@ -1,15 +1,10 @@
 defmodule Axonn.Billing.ProviderEvent do
   @moduledoc """
-  One verified event from a payment provider, stored before it is processed.
+  One verified event a payment provider's subscription mirror once received,
+  kept readable for history. Nothing writes it any more.
 
-  `receive` is an upsert on `(provider, event_ref)` that changes nothing on
-  conflict, so a replayed delivery is one row and one processing job. It
-  enqueues `Axonn.Billing.Workers.ProcessEvent` in the same transaction.
-  Processing sets `outcome` and, on failure, `error`; `retry` sends a failed
-  event through processing again.
-
-  Not tenant-scoped: the event is stored before processing resolves the
-  customer to a tenant. `tenant_id` is filled in then, as an admin filter.
+  Not tenant-scoped: it was stored before its customer was resolved to a
+  tenant. `tenant_id` is a column the admin filters on.
   """
   use Ash.Resource,
     otp_app: :axonn,
@@ -118,40 +113,6 @@ defmodule Axonn.Billing.ProviderEvent do
         max_page_size: 250,
         required?: false
       )
-    end
-
-    create :receive do
-      description("""
-      Stores a verified event and enqueues its processing, in one transaction.
-      A replay of a stored event changes nothing and enqueues nothing.
-      """)
-
-      accept([:provider, :event_ref, :event_type, :payload, :occurred_at])
-      upsert?(true)
-      upsert_identity(:unique_event)
-      upsert_fields([])
-      upsert_condition(expr(false))
-      return_skipped_upsert?(true)
-
-      change(Axonn.Billing.Changes.EnqueueProcessing)
-    end
-
-    update :retry do
-      description("""
-      Sends a stored event through processing again, as when the plan it
-      names has since been seeded.
-      """)
-
-      accept([])
-      require_atomic?(false)
-      change(set_attribute(:outcome, :received))
-      change(set_attribute(:error, nil))
-      change(Axonn.Billing.Changes.EnqueueProcessing)
-    end
-
-    update :settle do
-      description("Records what processing made of the event.")
-      accept([:outcome, :error, :tenant_id])
     end
   end
 

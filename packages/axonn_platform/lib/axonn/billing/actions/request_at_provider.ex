@@ -2,10 +2,10 @@ defmodule Axonn.Billing.Actions.RequestAtProvider do
   @moduledoc """
   An operator's plan change, cancellation or credit (`billing/FR-003`,
   `platform/FR-021`). The audit entry is written first, in the action's
-  transaction, and its id keys the request. A subscription the platform owns
-  goes through `Axonn.Billing.Subscriptions` at once, so a declined charge
-  is answered with its reason and leaves no entry; one a provider still owns
-  is recorded as the `request_at_provider` effect.
+  transaction, and its id keys the request. It goes through
+  `Axonn.Billing.Subscriptions` at once, so a declined charge is answered
+  with its reason and leaves no entry. A subscription the platform does not
+  own is refused.
 
   What the request needs is resolved first, so a plan with no price is
   refused before anything is written.
@@ -15,7 +15,6 @@ defmodule Axonn.Billing.Actions.RequestAtProvider do
   alias Axonn.Billing
   alias Axonn.Billing.Subscriptions
   alias Axonn.Operators.Operator
-  alias Axonn.Resource.Effects
 
   @impl true
   def run(input, _opts, context) do
@@ -23,7 +22,7 @@ defmodule Axonn.Billing.Actions.RequestAtProvider do
            Billing.get_subscription(input.arguments.subscription_id, authorize?: false) do
       if Subscriptions.owned?(subscription),
         do: run_owned(input, context, subscription),
-        else: run_at_provider(input, context, subscription)
+        else: {:error, "the subscription is not owned by the platform"}
     end
   end
 
@@ -66,49 +65,6 @@ defmodule Axonn.Billing.Actions.RequestAtProvider do
   defp refusal(:pending), do: "the charge is waiting at the provider; the plan changes once it is paid"
   defp refusal(:mismatch), do: "the provider's payment does not match the charge"
   defp refusal(reason), do: reason
-
-  defp run_at_provider(input, context, subscription) do
-    with {:ok, provider} <- provider(),
-         {:ok, payload} <- payload(input.action.name, provider, subscription, input.arguments),
-         {:ok, key} <- audit(context.actor, input, subscription),
-         {:ok, _recorded} <-
-           Effects.enqueue(subscription, :request_at_provider, input.action.name,
-             key: key,
-             payload: payload
-           ) do
-      :ok
-    end
-  end
-
-  defp provider do
-    case Billing.provider() do
-      nil -> {:error, "billing is not configured"}
-      provider -> {:ok, provider}
-    end
-  end
-
-  defp payload(:request_plan_change, provider, subscription, %{plan_id: plan_id}) do
-    with {:ok, plan} <- Billing.get_plan(plan_id, authorize?: false),
-         {:ok, refs} <- refs(plan, provider) do
-      {:ok, %{call: "change_plan", ref: subscription.subscription_ref, refs: refs}}
-    end
-  end
-
-  defp payload(:request_cancel, _provider, subscription, _arguments),
-    do: {:ok, %{call: "cancel", ref: subscription.subscription_ref}}
-
-  defp payload(:request_credit, _provider, subscription, %{amount: amount}) do
-    with {:ok, account} <- Billing.account_for(subscription.tenant_id) do
-      {:ok, %{call: "credit", ref: account.customer_ref, amount: amount}}
-    end
-  end
-
-  defp refs(plan, provider) do
-    case get_in(plan.provider_refs, [provider.key()]) do
-      %{"price" => price} = refs when is_binary(price) -> {:ok, refs}
-      _none -> {:error, "plan #{plan.key} has no price at #{provider.key()}"}
-    end
-  end
 
   defp audit(%Operator{} = operator, input, subscription) do
     %{

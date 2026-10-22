@@ -7,16 +7,13 @@ defmodule Axonn.Promoted.BillTenantsForPlansAndTokens.Billing.PlanOverrideTest d
   `tenancy/FR-010/S2` -- clearing an override with no active subscription
   makes the tenant free.
   """
-  # Sync: binds the node-global billing provider config.
-  use Axonn.Platform.DataCase, async: false
+  use Axonn.Platform.DataCase, async: true
 
-  alias Axonn.Billing.Providers.Fake
   alias Axonn.Platform.TestSupport.Generators
   alias Axonn.Promoted.BillTenantsForPlansAndTokens.Billing.Support
 
   setup do
-    Support.use_provider(Fake)
-
+    Support.use_payments()
     %{
       tenant: Generators.Tenancy.active_tenant(),
       plan: Support.plan!(),
@@ -34,7 +31,7 @@ defmodule Axonn.Promoted.BillTenantsForPlansAndTokens.Billing.PlanOverrideTest d
                  actor: admin
                )
 
-      assert {:ok, _} = Support.deliver!(t, p, :canceled)
+      Support.set_status!(t, :canceled)
 
       tenant = Support.tenant!(t)
       assert tenant.plan == :pro

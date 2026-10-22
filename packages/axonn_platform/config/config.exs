@@ -76,12 +76,6 @@ if config_env() == :test do
     disable_after: 15,
     req_options: [plug: {Req.Test, Axonn.Webhooks.Delivery}, retry: false]
 
-  config :axonn, Axonn.Webhooks.Inbound,
-    sources: %{
-      "stripe" => [module: Axonn.Billing.Providers.Stripe],
-      "fake" => [module: Axonn.Billing.Providers.Fake]
-    }
-
   config :axonn, Axonn.Metering.Bounds,
     deduplication_window_ms: 7 * 24 * 60 * 60 * 1_000,
     retention_ms: :indefinite

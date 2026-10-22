@@ -41,7 +41,6 @@ defmodule Axonn.Product.DeclarationTest do
   test "platform services read the product through the cache" do
     assert Axonn.Accounts.GuidancePreference.kinds() == Declaration.kinds()
     assert Axonn.Metering.meters() == Declaration.meters()
-    assert Axonn.Webhooks.Inbound.source("stripe") == Axonn.Billing.Providers.Stripe
   end
 
   @tag subject: "Axonn.Product.Info/identity-home-declared-or-root"

@@ -63,10 +63,7 @@
   "Billing" => [
     layer: :l1,
     rank: 5,
-    exports: [
-      Axonn.Billing.Providers.Stripe,
-      Axonn.Billing.Providers.Stripe.Request
-    ]
+    exports: [Axonn.Billing.Providers.Stripe.Request]
   ],
   "Build" => [
     layer: :l3,

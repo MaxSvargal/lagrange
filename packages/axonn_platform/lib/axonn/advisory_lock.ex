@@ -7,9 +7,7 @@ defmodule Axonn.AdvisoryLock do
   Callers: hosting (a repair of one sandbox, the open host requests of one
   project), the design product (openings on one conversation or one variant,
   the next template position),
-  `Axonn.Tenancy.Changes.LockHouse` (the house tenant's provisioning) and
-  `Axonn.Billing.UsageReporter` (the next overage report of one tenant's
-  period).
+  `Axonn.Tenancy.Changes.LockHouse` (the house tenant's provisioning).
 
   ## ⚠️ `pg_advisory_xact_lock`, never the session variant
 

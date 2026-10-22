@@ -195,7 +195,7 @@ declares no fix, and `mix gates.check --write` regenerates it.
   tiers in the same pool** (`mix test.affected --gate`). `mix
   test.contracts [<change>]` gives a lane per app its `contract.yaml` names;
   `mix test.tiers` gives
-  `:integration_reference` and `:stripe_live` a lane each, runs
+  `:integration_reference` a lane, runs
   `:integration_caddy` via `docker/run-routing-tests.sh` and
   `:linux_bind_mount` on Linux, naming skips.
 - **No gate calls a model**; only `mix test.live` runs `:integration_cli`.

@@ -81,16 +81,4 @@ defmodule Axonn.Promoted.DeliverSignedWebhooks.InboundTest do
     Testing.run_effects()
     refute_received {:handled, _event}
   end
-
-  @tag subject: "webhooks/FR-004/billing-s-stripe-provider-is-the"
-  test "billing's Stripe provider is the stripe inbound source" do
-    stripe = Axonn.Billing.Providers.Stripe
-
-    behaviours =
-      stripe.module_info(:attributes) |> Keyword.get_values(:behaviour) |> List.flatten()
-
-    assert Axonn.Webhooks.Inbound in behaviours
-    assert stripe.key() == "stripe"
-    assert stripe.idempotency_key(%{"id" => "evt_1Q2w3E"}) == "evt_1Q2w3E"
-  end
 end

@@ -1,15 +1,8 @@
 defmodule Axonn.Billing.UsageReport do
   @moduledoc """
-  One overage report for a tenant's billing period.
-
-  `cumulative_tokens` is the period's overage at report time and
-  `reported_tokens` the difference sent. The idempotency key derives from the
-  tenant, the period and that cumulative figure alone, so reruns and
-  concurrent runs share it: one row, and the provider deduplicates.
-
-  The row is written before the provider call; `sent_at` stays nil until the
-  provider takes it. The next run repeats an unsent row exactly, so a crash
-  before `sent_at` is never re-reported inside a larger figure.
+  One overage report a tenant's billing period once sent to the provider's
+  meter, kept readable for history. Nothing writes it any more: overage is a
+  line of the renewal charge (`billing/FR-004`).
   """
   use Ash.Resource,
     otp_app: :axonn,
@@ -98,26 +91,6 @@ defmodule Axonn.Billing.UsageReport do
         required?: false
       )
     end
-
-    create :record do
-      description("""
-      Records one overage report. A second report with the same key is the
-      same report: it is kept once and the caller is told it was skipped.
-      """)
-
-      accept([:tenant_id, :period_start, :cumulative_tokens, :reported_tokens, :idempotency_key])
-      upsert?(true)
-      upsert_identity(:unique_key)
-      upsert_fields([])
-      upsert_condition(expr(false))
-      return_skipped_upsert?(true)
-    end
-
-    update :mark_sent do
-      description("Records that the provider took the report.")
-      accept([])
-      change(set_attribute(:sent_at, &DateTime.utc_now/0))
-    end
   end
 
   identities do
@@ -127,7 +100,6 @@ defmodule Axonn.Billing.UsageReport do
   multitenancy do
     strategy(:attribute)
     attribute(:tenant_id)
-    # The hourly report reads every subscribed tenant's reports.
     global?(true)
   end
 end

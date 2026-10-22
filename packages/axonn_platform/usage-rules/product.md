@@ -11,7 +11,7 @@ defmodule MyApp.Product do
     name("My App")
     theme(:my_app)
     currency(:usd)
-    payments(Axonn.Billing.Providers.Stripe)
+    payments(AxonnPayments.Providers.Stripe)
   end
 
   notifications do
@@ -28,7 +28,7 @@ defmodule MyApp.Product do
   end
 
   inbound do
-    source(:stripe, verifier: Axonn.Billing.Providers.Stripe)
+    source(:telegram, verifier: MyApp.Inbound.Telegram)
   end
 
   capabilities do
@@ -38,7 +38,7 @@ end
 ```
 
 - `identity` needs `name` and `currency`. `payments` names an
-  `Axonn.Billing.Provider`. `home` is where a person lands after picking,
+  `AxonnPayments.Provider`; left out, billing takes the first provider offered in the currency. `home` is where a person lands after picking,
   joining or creating an organization (default `"/"`).
 - A meter's unit is one of `Axonn.Product.units/0` (`:token`, `:request`,
   `:megabyte`).

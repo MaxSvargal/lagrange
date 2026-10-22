@@ -1,64 +1,30 @@
 Code.require_file("support/billing.exs", __DIR__)
 
-defmodule Axonn.Promoted.BillTenantsForPlansAndTokens.Billing.SubscriptionMirrorTest do
+defmodule Axonn.Promoted.BillTenantsForPlansAndTokens.Billing.SubscriptionWritesTest do
   @moduledoc """
-  `billing/FR-003/S1` -- an operator's plan change is a request to the
-  provider; the mirrored plan moves only when the provider's confirmation is
-  applied.
-  `billing/FR-006/S1` -- past due keeps paid terms; only the provider's
-  cancellation takes them away.
+  `billing/FR-006/S1` -- past due keeps paid terms; only the cancellation
+  takes them away.
+  The subscription's writes are the platform's own; none is an operator's or
+  a tenant's to call.
   """
-  # Sync: binds the node-global billing provider config.
-  use Axonn.Platform.DataCase, async: false
+  use Axonn.Platform.DataCase, async: true
 
-  alias Axonn.Billing.Providers.Fake
   alias Axonn.Platform.TestSupport.Generators
   alias Axonn.Promoted.BillTenantsForPlansAndTokens.Billing.Support
 
   setup do
-    Support.use_provider(Fake)
+    Support.use_payments()
     %{tenant: Generators.Tenancy.active_tenant(), plan: Support.plan!()}
   end
 
-  describe "billing/FR-003/S1" do
-    @tag subject: "Axonn.Billing/provider-is-asked-and-mirror"
-    test "the provider is asked, and the mirror waits for its event", %{tenant: t, plan: p} do
-      subscription = Support.subscribe!(t, p)
-      bigger = Support.plan!("scale", 50_000)
+  @tag subject: "Axonn.Billing.Subscription/subscription-has-no-write-operator"
+  test "the subscription has no write an operator or tenant could call" do
+    writes =
+      for action <- Ash.Resource.Info.actions(Axonn.Billing.Subscription),
+          action.type in [:create, :update, :destroy],
+          do: action.name
 
-      assert :ok =
-               Axonn.Billing.request_plan_change(subscription, bigger, "customer asked",
-                 actor: Generators.Accounts.platform_admin()
-               )
-
-      Axonn.Resource.Effects.Testing.run_effects()
-      assert [{:change_plan, [ref, refs, _key]}] = Fake.calls(:change_plan)
-      assert ref == subscription.subscription_ref
-      assert refs == bigger.provider_refs["fake"]
-
-      assert Support.subscription!(t).plan_id == p.id
-
-      assert {:ok, _} = Support.deliver!(t, bigger, :active)
-      assert Support.subscription!(t).plan_id == bigger.id
-    end
-
-    @tag subject: "Axonn.Billing.Subscription/subscription-has-no-write-operator"
-    test "the subscription has no write an operator or tenant could call" do
-      writes =
-        for action <- Ash.Resource.Info.actions(Axonn.Billing.Subscription),
-            action.type in [:create, :update, :destroy],
-            do: action.name
-
-      assert writes == [
-               :apply_provider_state,
-               :start,
-               :renew,
-               :change_plan,
-               :cancel,
-               :convert,
-               :reconcile
-             ]
-    end
+    assert writes == [:start, :renew, :change_plan, :cancel, :convert]
   end
 
   describe "billing/FR-006/S1" do
@@ -67,11 +33,10 @@ defmodule Axonn.Promoted.BillTenantsForPlansAndTokens.Billing.SubscriptionMirror
       Support.subscribe!(t, p)
       assert Support.tenant!(t).plan == :pro
 
-      assert {:ok, _} = Support.deliver!(t, p, :past_due)
-      assert Support.subscription!(t).status == :past_due
+      assert Support.set_status!(t, :past_due).status == :past_due
       assert Support.tenant!(t).plan == :pro
 
-      assert {:ok, _} = Support.deliver!(t, p, :canceled)
+      Support.set_status!(t, :canceled)
       assert Support.tenant!(t).plan == :free
     end
   end

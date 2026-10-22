@@ -1,14 +1,9 @@
 defmodule Axonn.Billing.Workers.EndSubscriptions do
   @moduledoc """
   Ends every subscription of an organization that is being offboarded and
-  is not yet canceled (`tenancy/FR-014`). One the platform owns is canceled
-  at its period end, so it is never charged for another period; one a
-  provider still owns is canceled there, and its mirror moves when the
-  provider's event is applied.
-
-  The provider's key is fixed per subscription, so a retry after a lost
-  answer is the same cancellation. An error fails the attempt and Oban
-  retries it; it never fails the offboarding.
+  is not yet canceled (`tenancy/FR-014`). Each is canceled at its period
+  end, so it is never charged for another period. An error fails the
+  attempt and Oban retries it; it never fails the offboarding.
 
   Unique on the tenant while waiting or running.
   """
@@ -41,15 +36,10 @@ defmodule Axonn.Billing.Workers.EndSubscriptions do
   defp unended(tenant_id), do: Billing.unended_subscriptions!(tenant_id, authorize?: false)
 
   defp end_subscription(subscription) do
-    cond do
-      Billing.owned?(subscription) ->
-        with {:ok, _canceled} <- Billing.cancel(subscription), do: :ok
-
-      provider = Billing.provider() ->
-        provider.cancel(subscription.subscription_ref, "offboard-" <> subscription.id)
-
-      true ->
-        :ok
+    if Billing.owned?(subscription) do
+      with {:ok, _canceled} <- Billing.cancel(subscription), do: :ok
+    else
+      :ok
     end
   end
 end

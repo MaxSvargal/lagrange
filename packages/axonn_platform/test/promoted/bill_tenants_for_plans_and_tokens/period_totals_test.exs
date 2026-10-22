@@ -7,8 +7,7 @@ defmodule Axonn.Promoted.BillTenantsForPlansAndTokens.Billing.PeriodTotalsTest d
   `metering/FR-023/S2` -- platform-funded and own-credential consumption are
   totalled separately.
   """
-  # Sync: binds the node-global billing provider config.
-  use Axonn.Platform.DataCase, async: false
+  use Axonn.Platform.DataCase, async: true
 
   alias Axonn.Platform.TestSupport.Generators
   alias Axonn.Promoted.BillTenantsForPlansAndTokens.Billing.Support

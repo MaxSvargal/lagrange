@@ -1,21 +1,11 @@
 defmodule Axonn.Billing do
   @moduledoc """
-  Plans, the tenant's subscription at a payment provider, and overage
-  reporting.
+  Plans, the tenant's subscription, credit packs and the period's standing.
 
-  Money moves only at the provider. The platform stores opaque references,
-  mirrors what the provider's signed events say, and reports platform-funded
-  tokens above a plan's allowance with an idempotency key. The provider is a
-  module implementing `Axonn.Billing.Provider`: the product's declared
-  `payments`, switched on by its credentials in runtime configuration,
-
-      config :axonn, Axonn.Billing,
-        secret_key: %Axonn.Billing.Secret{},
-        webhook_secret: %Axonn.Billing.Secret{}
-
-  A configured `provider:` is used instead of the declared one. With neither
-  a provider nor a key configured billing is off: the webhook route answers
-  404, nothing is reported, and every tenant keeps its plan.
+  The platform owns the subscription (`billing/FR-003`) and the payments
+  provider (`Axonn.Billing.Payments`) only moves money. With no payments
+  provider set up billing is off: the webhook route answers 404 and every
+  tenant keeps its plan.
   """
   use Ash.Domain, otp_app: :axonn
 
@@ -23,11 +13,7 @@ defmodule Axonn.Billing do
 
   alias Axonn.Billing.BillingAccount
   alias Axonn.Billing.Plan
-  alias Axonn.Billing.ProviderEvent
   alias Axonn.Billing.Subscription
-
-  @checkout_lock_namespace 0x4158_4E32
-  @checkout_blocking_statuses [:active, :past_due, :trialing, :incomplete]
 
   resources do
     resource Plan do
@@ -36,9 +22,7 @@ defmodule Axonn.Billing do
       define(:get_plan, action: :read, get_by: [:id])
     end
 
-    resource BillingAccount do
-      define(:record_billing_account, action: :ensure)
-    end
+    resource BillingAccount
 
     resource Subscription do
       define(:get_subscription, action: :read, get_by: [:id])
@@ -76,15 +60,8 @@ defmodule Axonn.Billing do
       )
     end
 
-    resource ProviderEvent do
-      define(:receive_provider_event, action: :receive)
-      define(:retry_provider_event, action: :retry)
-    end
-
-    resource Axonn.Billing.UsageReport do
-      define(:record_usage_report, action: :record)
-      define(:mark_usage_report_sent, action: :mark_sent)
-    end
+    resource Axonn.Billing.ProviderEvent
+    resource Axonn.Billing.UsageReport
 
     resource Axonn.Billing.CreditPack do
       define(:seed_credit_pack, action: :seed)
@@ -115,28 +92,11 @@ defmodule Axonn.Billing do
     end
   end
 
-  @doc "The provider module, or `nil` when billing is off."
-  @spec provider() :: module() | nil
-  def provider do
-    config = config()
-
-    case Keyword.fetch(config, :provider) do
-      {:ok, provider} -> provider
-      :error -> if Keyword.has_key?(config, :secret_key), do: declared_payments()
-    end
-  end
-
-  defp declared_payments, do: Axonn.Product.Declaration.identity().payments
-
-  @doc "Whether the release bills: a payments provider, or a provider-owned subscription's provider."
+  @doc "Whether the release bills: a payments provider takes its payments."
   @spec enabled?() :: boolean()
-  def enabled?, do: payments?() or provider() != nil
+  def enabled?, do: payments?()
 
-  @doc "The secret provider webhooks are signed with."
-  @spec webhook_secret() :: Axonn.Billing.Secret.t() | nil
-  def webhook_secret, do: Keyword.get(config(), :webhook_secret)
-
-  @doc "The provider's API key."
+  @doc "The Stripe API key `Axonn.Billing.Conversion` reads provider-owned subscriptions with."
   @spec secret_key() :: Axonn.Billing.Secret.t() | nil
   def secret_key, do: Keyword.get(config(), :secret_key)
 
@@ -155,118 +115,9 @@ defmodule Axonn.Billing do
         {:billing_changed, tenant_id}
       )
 
-  @doc "Stores one verified provider event for `Axonn.Billing.Workers.ProcessEvent`."
-  @spec store_event(String.t(), map()) :: {:ok, ProviderEvent.t()} | {:error, term()}
-  def store_event(provider_key, event) do
-    receive_provider_event(
-      %{
-        provider: provider_key,
-        event_ref: event.ref,
-        event_type: event.type,
-        occurred_at: event.occurred_at,
-        # Stored as the JSON it is read back as.
-        payload: event |> Jason.encode!() |> Jason.decode!()
-      },
-      authorize?: false
-    )
-  end
-
-  @doc """
-  The tenant's customer at the configured provider, created there on first
-  use.
-  """
-  @spec ensure_account(Axonn.Tenancy.Tenant.t(), keyword()) ::
-          {:ok, BillingAccount.t()} | {:error, term()}
-  def ensure_account(tenant, opts \\ []) do
-    with {:ok, provider} <- configured() do
-      case account_for(tenant.id) do
-        {:ok, account} ->
-          {:ok, account}
-
-        {:error, :no_account} ->
-          with {:ok, customer_ref} <- provider.create_customer(tenant) do
-            record_billing_account(
-              %{tenant_id: tenant.id, provider: provider.key(), customer_ref: customer_ref},
-              Keyword.merge([tenant: tenant.id, authorize?: false], opts)
-            )
-          end
-      end
-    end
-  end
-
-  @doc "The tenant's customer at the configured provider, if it has one."
-  @spec account_for(Ash.UUID.t()) :: {:ok, BillingAccount.t()} | {:error, :no_account | term()}
-  def account_for(tenant_id) do
-    with {:ok, provider} <- configured() do
-      BillingAccount
-      |> Ash.Query.filter(provider == ^provider.key())
-      |> Ash.Query.set_tenant(tenant_id)
-      |> Ash.read_one(authorize?: false)
-      |> case do
-        {:ok, nil} -> {:error, :no_account}
-        other -> other
-      end
-    end
-  end
-
-  defp configured do
-    case provider() do
-      nil -> {:error, :billing_disabled}
-      provider -> {:ok, provider}
-    end
-  end
-
-  @doc """
-  The provider's hosted checkout for `plan`: paying returns to `success_url`,
-  leaving returns to `cancel_url`.
-
-  An organization with a live subscription (`billing/FR-016`) is refused with
-  `{:error, :already_subscribed}` before anything is created at the provider.
-  The check and the provider call run under one lock per organization.
-  """
-  @spec checkout_url(Axonn.Tenancy.Tenant.t(), Plan.t(), String.t(), String.t(), keyword()) ::
-          {:ok, String.t()} | {:error, term()}
-  def checkout_url(tenant, plan, success_url, cancel_url, opts \\ [])
-      when is_binary(success_url) and is_binary(cancel_url) do
-    with {:ok, provider} <- configured() do
-      Axonn.AdvisoryLock.with_lock(
-        Subscription,
-        {@checkout_lock_namespace, to_string(tenant.id)},
-        fn ->
-          with :ok <- ensure_unsubscribed(tenant.id),
-               {:ok, account} <- ensure_account(tenant, opts),
-               %{} = refs <- Map.get(plan.provider_refs, provider.key(), {:error, :no_price}) do
-            provider.checkout_url(account.customer_ref, refs, success_url, cancel_url)
-          end
-        end
-      )
-    end
-  end
-
-  defp ensure_unsubscribed(tenant_id) do
-    live? =
-      Subscription
-      |> Ash.Query.filter(status in ^@checkout_blocking_statuses)
-      |> Ash.Query.set_tenant(tenant_id)
-      |> Ash.exists?(authorize?: false)
-
-    if live?, do: {:error, :already_subscribed}, else: :ok
-  end
-
-  @doc "The provider's customer portal, returning to `return_url`."
-  @spec portal_url(Axonn.Tenancy.Tenant.t(), String.t(), keyword()) ::
-          {:ok, String.t()} | {:error, term()}
-  def portal_url(tenant, return_url, opts \\ []) do
-    with {:ok, provider} <- configured(),
-         {:ok, account} <- ensure_account(tenant, opts) do
-      provider.portal_url(account.customer_ref, return_url)
-    end
-  end
-
   @doc """
   An operator's move of `subscription` to `plan`, audited with `reason`:
-  charged and applied at once for a subscription the platform owns, asked
-  of the provider for one it still owns.
+  charged and applied at once.
   """
   def request_plan_change(subscription, plan, reason, opts),
     do: request_subscription_plan_change(subscription.id, plan.id, reason, opts)
@@ -343,7 +194,7 @@ defmodule Axonn.Billing do
         tenant_id in ^tenant_ids and status in [:active, :past_due, :trialing] and
           not is_nil(current_period_start) and not is_nil(current_period_end)
       )
-      |> Ash.Query.sort(provider_updated_at: :asc)
+      |> Ash.Query.sort(inserted_at: :asc)
       |> Ash.Query.select([:tenant_id, :current_period_start, :current_period_end])
       |> Ash.read!(authorize?: false)
       # Bounded by the ids asked for (a page of tenants); sorted oldest first
@@ -371,7 +222,7 @@ defmodule Axonn.Billing do
   def current_subscription(tenant_id, opts \\ [authorize?: false]) do
     Subscription
     |> Ash.Query.filter(status in [:active, :past_due, :trialing])
-    |> Ash.Query.sort(provider_updated_at: :desc)
+    |> Ash.Query.sort(inserted_at: :desc)
     |> Ash.Query.limit(1)
     |> Ash.Query.load(:plan)
     |> Ash.Query.set_tenant(tenant_id)
@@ -525,11 +376,4 @@ defmodule Axonn.Billing do
   """
   @spec sales_contact() :: String.t() | nil
   def sales_contact, do: Axonn.Config.get_env(:axonn, :sales_contact_url)
-
-  @doc """
-  Reports every subscribed tenant's overage to the provider. Run hourly by
-  `Axonn.Billing.Workers.ReportUsage`.
-  """
-  @spec report_usage() :: :ok
-  def report_usage, do: Axonn.Billing.UsageReporter.run()
 end
