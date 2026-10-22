@@ -18,7 +18,7 @@ defmodule Axonn.Tenancy.Changes.EmitLifecycleTelemetry do
 
     Ash.Changeset.after_action(changeset, fn _changeset, tenant ->
       :telemetry.execute(
-        [:axonn, :tenancy, :lifecycle],
+        [:axonn, :tenancy, :transitioned],
         %{count: 1},
         %{
           event: event,

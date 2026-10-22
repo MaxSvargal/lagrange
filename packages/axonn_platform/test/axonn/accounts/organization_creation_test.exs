@@ -934,7 +934,7 @@ defmodule Axonn.Accounts.OrganizationCreationTest do
       # is in `config/config.exs`; this is the code it names.
       assert :ok = Axonn.Tenancy.Workers.TenancyReconciler.perform(%Oban.Job{args: %{}})
 
-      assert_receive {:telemetry, [:axonn, :tenancy, :stranded_tenant], _measurements,
+      assert_receive {:telemetry, [:axonn, :tenancy, :tenant_stranded], _measurements,
                       %{tenant_id: reported, conditions: conditions}}
                      when reported == wreck.id
 
@@ -1020,7 +1020,7 @@ defmodule Axonn.Accounts.OrganizationCreationTest do
       handler = "discard-attribution-#{System.unique_integer([:positive])}"
       test = self()
 
-      [event] = Enum.filter(Axonn.Tenancy.Telemetry.events(), &(List.last(&1) == :lifecycle))
+      [event] = Enum.filter(Axonn.Tenancy.Telemetry.events(), &(List.last(&1) == :transitioned))
 
       :ok =
         :telemetry.attach(

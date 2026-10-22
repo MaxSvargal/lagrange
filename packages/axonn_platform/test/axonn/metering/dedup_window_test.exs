@@ -223,7 +223,7 @@ defmodule Axonn.Metering.DedupWindowTest do
     [event] =
       Enum.filter(
         Axonn.Metering.Workers.MeteringWriter.events(),
-        &(List.last(&1) == :late_rereport)
+        &(List.last(&1) == :late_rereported)
       )
 
     :telemetry.attach(
