@@ -20,7 +20,7 @@ if config_env() == :test do
   config :axonn, :pipelines, [Axonn.Engine.Test.CausePipeline]
 end
 
-if config_env() == :test and Mix.Project.config()[:app] in [:axonn_engine, :axonn_test_kit_web] do
+if config_env() == :test and Mix.Project.config()[:app] in [:axonn_engine, :axonn_test_kit_web, :reelsberry] do
   import_config "../../axonn_platform/config/config.exs"
 
   config :axonn_engine, Axonn.Engine.Test, glue: Axonn.Engine.Test.PlatformGlue

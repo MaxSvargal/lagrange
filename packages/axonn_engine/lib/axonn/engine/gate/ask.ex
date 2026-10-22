@@ -43,17 +43,17 @@ defmodule Axonn.Engine.Gate.Ask do
   The Ask of gate `kind` declared by `pipeline` (or the engine), resolved
   against `run`; `nil` when the gate declares no action.
   """
-  @spec of(Pipelines.pipeline(), atom(), map()) :: t() | nil
-  def of(pipeline, kind, run) do
+  @spec of(Pipelines.pipeline(), atom(), map(), map() | nil) :: t() | nil
+  def of(pipeline, kind, run, open \\ nil) do
     case Pipelines.gate_declaration(pipeline, kind) do
-      %Dsl.Gate{actions: [_ | _]} = gate -> build(gate, run)
+      %Dsl.Gate{actions: [_ | _]} = gate -> build(gate, run, open)
       _no_ask -> nil
     end
   end
 
-  defp build(gate, run) do
+  defp build(gate, run, open) do
     inputs = Enum.map(gate.inputs, &input(&1, run))
-    choices = Enum.map(gate.choices, &choice(&1, run))
+    choices = Enum.map(gate.choices, &choice(&1, run, open))
     fields = Enum.map(gate.inputs ++ gate.choices, & &1.name)
 
     %__MODULE__{
@@ -79,8 +79,8 @@ defmodule Axonn.Engine.Gate.Ask do
     }
   end
 
-  defp choice(%Dsl.Gate.Choice{} = choice, run) do
-    options = Enum.map(resolve(choice.from, run) || [], &option/1)
+  defp choice(%Dsl.Gate.Choice{} = choice, run, open) do
+    options = Enum.map(options(choice.from, run, open) || [], &option/1)
 
     default =
       case choice.default do
@@ -117,6 +117,17 @@ defmodule Axonn.Engine.Gate.Ask do
   end
 
   defp field(map, key), do: Map.get(map, key, Map.get(map, Atom.to_string(key)))
+
+  @doc """
+  A choice's options: a flow step's `:upstream` steps or `:variants`, read
+  from the open gate's stage (`agents/FR-478`, `agents/FR-479`), or `from`
+  resolved against the run.
+  """
+  @spec options(term(), map(), map() | nil) :: [map()] | nil
+  def options(from, run, open) when from in [:upstream, :variants],
+    do: Axonn.Engine.Flow.Asks.options(from, run, open)
+
+  def options(from, run, _open), do: resolve(from, run)
 
   @doc "A declared `{module, function}` called with the run, or the value itself."
   @spec resolve(term(), map()) :: term()

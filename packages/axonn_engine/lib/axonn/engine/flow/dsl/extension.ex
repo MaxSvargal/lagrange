@@ -24,6 +24,17 @@ defmodule Axonn.Engine.Flow.Dsl.Extension do
     ]
   ]
 
+  @ask_schema [
+    ask: [
+      type: :atom,
+      doc: "A gate of the `gates` section the step parks on once it finishes (`agents/FR-476`)."
+    ],
+    inputs: [
+      type: {:list, :atom},
+      doc: "The earlier steps whose results the step reads; every earlier step when absent."
+    ]
+  ]
+
   @step_schema [
                  name: [type: :atom, required: true],
                  run: [type: :atom, doc: "A module implementing `Axonn.Engine.Flow.Step`."],
@@ -59,8 +70,18 @@ defmodule Axonn.Engine.Flow.Dsl.Extension do
                    doc:
                      "The step's paths, drawn from `:ok`, `{:retry, reason}` and `{:error, reason}`."
                  ],
-                 untested: [type: :string, doc: "Why the step has no examples."]
-               ] ++ @words_schema ++ @model_schema
+                 untested: [type: :string, doc: "Why the step has no examples."],
+                 variants: [
+                   type: :pos_integer,
+                   doc: "Runs the step this many times on distinct seeds and asks which to keep."
+                 ],
+                 every: [
+                   type: :pos_integer,
+                   default: 60_000,
+                   doc: "Milliseconds between polls of a submitted job."
+                 ],
+                 deadline: [type: :pos_integer, doc: "Milliseconds a submitted job may take."]
+               ] ++ @ask_schema ++ @words_schema ++ @model_schema
 
   @step %Spark.Dsl.Entity{
     name: :step,
@@ -83,9 +104,13 @@ defmodule Axonn.Engine.Flow.Dsl.Extension do
         name: [type: :atom, required: true],
         over: [type: :any, required: true, doc: "`{step, key}`: the list to map over."],
         max_concurrency: [type: :pos_integer, default: 4],
+        max: [
+          type: :pos_integer,
+          doc: "The most items a start's estimate counts when the input does not fix them."
+        ],
         attempts: [type: :pos_integer, default: 3],
         next: [type: :atom]
-      ] ++ @words_schema
+      ] ++ @ask_schema ++ @words_schema
   }
 
   @wait %Spark.Dsl.Entity{
@@ -143,8 +168,19 @@ defmodule Axonn.Engine.Flow.Dsl.Extension do
     entities: [@step, @map, @wait, @branch, @child]
   }
 
+  @start_form %Spark.Dsl.Section{
+    name: :start_form,
+    describe:
+      "The form a person starts the flow from (`agents/FR-482`), in the inputs and choices of a gate.",
+    schema: [
+      title: [type: :string, doc: "What the catalog calls the flow."],
+      description: [type: :string, default: ""]
+    ],
+    entities: Axonn.Engine.Pipeline.Dsl.Extension.fields()
+  }
+
   use Spark.Dsl.Extension,
-    sections: [@flow],
+    sections: [@flow, @start_form],
     transformers: [Dsl.Transformers.BuildSteps, Dsl.Transformers.Check],
     verifiers: [Dsl.Verifiers.StepsResolve]
 end

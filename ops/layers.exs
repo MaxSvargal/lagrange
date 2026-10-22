@@ -92,6 +92,7 @@
     AxonnWeb.Shell.CapabilityTier,
     AxonnWeb.Shell.Composer,
     AxonnWeb.Shell.CoreComponents,
+    AxonnWeb.Shell.Declarations,
     AxonnWeb.Shell.Draft,
     AxonnWeb.Shell.Gate,
     AxonnWeb.Shell.Guide,

@@ -57,6 +57,9 @@ defmodule Axonn.Engine.Meter.Fake do
   @impl true
   def token_units, do: [:input_tokens, :output_tokens]
 
+  @impl true
+  def usd_per_credit, do: Decimal.new("0.01")
+
   defp table do
     case :ets.whereis(@table) do
       :undefined ->

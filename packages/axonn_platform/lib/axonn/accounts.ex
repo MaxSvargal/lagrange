@@ -187,15 +187,39 @@ defmodule Axonn.Accounts do
       define(:release_idempotency_key, action: :release)
     end
 
+    resource Axonn.Accounts.MessengerLink do
+      define(:offer_messenger_link, action: :offer, args: [:channel])
+      define(:my_messenger_links, action: :mine)
+      define(:link_messenger, action: :link, args: [:token, :address])
+      define(:disable_messenger_link, action: :disable, args: [:reason])
+
+      # Read with `authorize?: false` by the bot's handler and the channel
+      # port: neither has an actor.
+      define(:messenger_link_by_token, action: :by_token, args: [:channel, :token_hash])
+      define(:messenger_links_at, action: :at_address, args: [:channel, :address])
+      define(:messenger_links_enabled_for, action: :enabled_for, args: [:user_id])
+    end
+
     resource Axonn.Accounts.NotificationPreference do
       define(:set_notification_preference, action: :set)
       define(:notification_preferences_in, action: :for_actor, args: [:tenant_id])
+      define(:my_notification_answers_on, action: :on_channel, args: [:channel])
 
       # Called by `Axonn.Accounts.Notification` with `authorize?: false`: a
       # worker has no actor, and the question is whom the platform promised to
       # tell.
       define(:notification_recipients_for,
         action: :enabled_for,
+        args: [:tenant_id, :subject, :subject_ref]
+      )
+
+      define(:notification_answers_of,
+        action: :held_by,
+        args: [:user_id, :tenant_id, :subject, :subject_ref]
+      )
+
+      define(:notification_email_declined_for,
+        action: :declined_email_for,
         args: [:tenant_id, :subject, :subject_ref]
       )
     end

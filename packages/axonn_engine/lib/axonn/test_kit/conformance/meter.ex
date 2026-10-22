@@ -82,6 +82,10 @@ if Mix.env() == :test do
             assert Enum.any?(plans, &(not @adapter.paid_plan?(&1)))
           end
 
+          test "a credit is worth a positive amount" do
+            assert Decimal.gt?(@adapter.usd_per_credit(), 0)
+          end
+
           test "token units are atoms" do
             units = @adapter.token_units()
             assert units != [] and Enum.all?(units, &is_atom/1)

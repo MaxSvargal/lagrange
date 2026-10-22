@@ -58,7 +58,7 @@ defmodule Axonn.Metering.SpendAuthorization do
     attribute :lifted_by, :atom do
       allow_nil?(false)
       public?(true)
-      constraints(one_of: [:person, :operator, :upgrade, :renewal])
+      constraints(one_of: [:person, :operator, :upgrade, :renewal, :purchase])
     end
 
     # The person or operator who lifted; nil for a plan change or a renewal,

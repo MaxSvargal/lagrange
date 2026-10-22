@@ -227,6 +227,13 @@ defmodule Axonn.Engine.Stage do
     attribute(:key, :string, public?: true)
     attribute(:reused_from_stage_id, :uuid, public?: true)
 
+    # A flow step a rollback left behind (`agents/FR-478`), the variant a
+    # `variants:` step ran (`agents/FR-479`), and the provider job a step
+    # waits on (`agents/FR-480`).
+    attribute(:stale_at, :utc_datetime_usec, public?: true)
+    attribute(:variant, :integer, public?: true)
+    attribute(:job_ref, :string, public?: true)
+
     # The stage's open reservations against its run's budget: what a
     # reclaimed lease settles in full (`metering/FR-034`).
     attribute :reserved_usd, :decimal do
@@ -384,11 +391,27 @@ defmodule Axonn.Engine.Stage do
         :deadline_at,
         :checks,
         :started_at,
-        :finished_at
+        :finished_at,
+        :key,
+        :reused_from_stage_id,
+        :variant
       ])
 
       argument(:output, :map)
       change(Axonn.Engine.Changes.RecordStageProducts)
+    end
+
+    update :mark_stale do
+      description("Marks a flow step stale after a rollback upstream of it (`agents/FR-478`).")
+      accept([])
+      change(set_attribute(:stale_at, &Axonn.Engine.Clock.now/0))
+    end
+
+    update :record_job do
+      description("Records the provider job an open flow step waits on (`agents/FR-480`).")
+      accept([])
+      argument(:job_ref, :string, allow_nil?: false)
+      change(set_attribute(:job_ref, arg(:job_ref)))
     end
 
     update :settle_step do
@@ -397,7 +420,7 @@ defmodule Axonn.Engine.Stage do
       children finish, a `wait` stage on each check.
       """)
 
-      accept([:input, :outcome, :finished_at, :checks, :wake_at])
+      accept([:input, :outcome, :finished_at, :checks, :wake_at, :deadline_at])
       require_atomic?(false)
       argument(:output, :map)
       change(Axonn.Engine.Changes.RecordStageProducts)
@@ -618,7 +641,7 @@ defmodule Axonn.Engine.Stage do
     # `pass` is part of it: the planner's two passes are two rows of one role
     # on the same attempt. `nils_distinct?: false`, so a role with one pass
     # still has one row per attempt.
-    identity(:one_attempt_per_role, [:run_id, :role, :pass, :attempt, :item],
+    identity(:one_attempt_per_role, [:run_id, :role, :pass, :attempt, :item, :variant],
       nils_distinct?: false
     )
   end

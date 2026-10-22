@@ -29,7 +29,8 @@ defmodule Axonn.Webhooks.Inbound do
   end
 
   @spec receive(String.t(), binary(), [{String.t(), String.t()}]) ::
-          {:ok, :accepted | :duplicate} | {:error, :not_found | :unverified | term()}
+          {:ok, :accepted | :duplicate}
+          | {:error, :not_found | :unauthorized | :unverified | term()}
   def receive(source, raw_body, headers) when is_binary(source) and is_binary(raw_body) do
     with {:ok, module, secret} <- lookup(source),
          :ok <- verify(module, raw_body, headers, secret),
@@ -63,6 +64,7 @@ defmodule Axonn.Webhooks.Inbound do
   defp verify(module, raw_body, headers, secret) do
     case module.verify(raw_body, headers, secret) do
       :ok -> :ok
+      {:error, :unauthorized} -> {:error, :unauthorized}
       {:error, _reason} -> {:error, :unverified}
     end
   end
