@@ -70,8 +70,9 @@ defmodule Axonn.Assets do
         not_found_error?: false
       )
 
-      # One stored asset, whatever its tenant. Read with authorization off by
-      # a caller that has decided the reader may see it.
+      # One stored asset, whatever its tenant. Authorised, it answers the
+      # caller's own asset or a published library one (`assets/FR-020`); with
+      # authorization off, any asset a caller has decided the reader may see.
       define(:read_stored_asset,
         action: :stored_any_tenant,
         args: [:id],
@@ -87,6 +88,9 @@ defmodule Axonn.Assets do
       define(:list_assets_for_project, action: :for_project, args: [:project_id])
 
       define(:library_assets, action: :library, args: [:project_id, :kind, :q])
+      define(:staff_library, action: :staff_library, args: [:collection])
+      define(:publish_asset, action: :publish, args: [:collection])
+      define(:withdraw_asset, action: :withdraw)
 
       define(:reserve_upload, action: :reserve_upload, args: [:filename, :declared_size])
       define(:confirm_upload, action: :confirm_upload)
