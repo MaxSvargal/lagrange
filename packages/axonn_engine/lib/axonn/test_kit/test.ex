@@ -345,6 +345,14 @@ if Mix.env() == :test do
     def settle(%Run{} = run, scope), do: drive(run, scope)
     def settle(run_id, scope) when is_binary(run_id), do: settle(fetch_run(run_id), scope)
 
+    @doc """
+    Every process running a stage on this node: the stage waiters and the
+    role processes. A run that ended or parked leaves none, so a test of
+    one asserts this is `[]`.
+    """
+    @spec stage_processes() :: [pid()]
+    defdelegate stage_processes, to: Axonn.Engine.StageRunner, as: :processes
+
     defp home(pipeline, scope, opts) do
       if Info.conversation?(pipeline) do
         project =
