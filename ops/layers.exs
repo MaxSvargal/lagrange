@@ -121,6 +121,8 @@
     AxonnWeb.Shell.ResizeHandle,
     AxonnWeb.Shell.SettingsCard,
     AxonnWeb.Shell.SettingsLayout,
+    AxonnWeb.Shell.Settings.Members,
+    AxonnWeb.Shell.Settings.Notifications,
     AxonnWeb.Shell.State,
     AxonnWeb.Shell.Suggestions,
     AxonnWeb.Shell.Tiers,
