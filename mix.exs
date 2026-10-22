@@ -38,7 +38,8 @@ defmodule Axonn.Umbrella.MixProject do
         "axonn.test.db": :test,
         "lint.examples": :test,
         "lint.tautology": :test,
-        "lint.max_runs": :test
+        "lint.max_runs": :test,
+        "lint.untested_actions": :test
       ]
     ]
   end

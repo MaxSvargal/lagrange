@@ -105,15 +105,6 @@ defmodule AxonnGen.TestHygiene do
       since: "hold-every-test-tree-to-one-hygiene-rule-set"
     },
     %{
-      name: :stages_drain,
-      match: {:call, [{Oban, :drain_queue}], with_arg: {:queue, :stages}},
-      trees: :tests,
-      instead: "Engine.Test.settle/2",
-      hint: "on the run, which waits for its stages and leaves other tests' alone",
-      anchor: "drain-once",
-      since: "let-the-kit-drive-stages"
-    },
-    %{
       name: :oban_testing_use,
       match: {:regex, [~S/(?m)^[ \t]*use Oban\.Testing,\s*repo: Axonn\.Repo\b/]},
       trees: :tests,

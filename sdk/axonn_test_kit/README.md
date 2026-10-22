@@ -45,5 +45,6 @@ its example under `test/examples/`. Anything not listed is internal.
 | `AxonnTestKit.Seed.seed!/2` | seed-state-directly | `action_chains` | `test/examples/seed_test.exs` |
 | `@tag :quarantine` | quarantine-with-an-owner | `retry`, `skip` | `test/examples/quarantine_test.exs` |
 | `AxonnTestKit.start/1` | declared-tiers | `ad_hoc_excludes` | `test/test_helper.exs` |
-| `Axonn.Engine.Test.settle/2` | drain-once | `stages_drain` | `test/axonn/engine/settle_test.exs` |
+| `Axonn.Engine.Test.settle/2` | drain-once | `platform_mechanics` | `test/axonn/engine/settle_test.exs` |
+| `Axonn.Platform.Test.settle/1` | drain-once | `platform_mechanics` | `test/axonn/test_kit/settle_test.exs` |
 <!-- surface:end -->
