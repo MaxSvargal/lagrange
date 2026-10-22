@@ -243,6 +243,86 @@ defmodule Axonn.Billing.Subscription do
       change(Axonn.Billing.Changes.DeriveTenantPlan)
     end
 
+    create :start do
+      description("""
+      Starts a subscription from a checkout payment confirmed paid: the plan,
+      the saved method and the first period. Marks that payment's charge paid
+      and re-derives the tenant's plan in the same transaction.
+      """)
+
+      accept([
+        :tenant_id,
+        :plan_id,
+        :provider,
+        :method_ref,
+        :currency,
+        :current_period_start,
+        :current_period_end
+      ])
+
+      argument(:payment_ref, :string, allow_nil?: false)
+
+      change(set_context(%{warn_on_transaction_hooks?: false}))
+      change(set_attribute(:status, :active))
+      change(set_attribute(:renewal_attempt, 1))
+      change(Axonn.Billing.Changes.SettleStartCharge)
+      change(Axonn.Billing.Changes.DeriveTenantPlan)
+    end
+
+    update :renew do
+      description("""
+      Charges the next period once it is due, the plan's price plus the
+      closed period's overage, under a key derived from the period and the
+      attempt. Paid moves the period on; declined makes the subscription
+      past due with the next attempt scheduled; past the grace period it
+      ends. A rerun confirms the charge already made.
+      """)
+
+      require_atomic?(false)
+      accept([:method_ref])
+      change(get_and_lock_for_update())
+      change(Axonn.Billing.Changes.Renew)
+      change(Axonn.Billing.Changes.DeriveTenantPlan)
+    end
+
+    update :change_plan do
+      description("""
+      Moves the subscription to another plan. The prorated difference is
+      charged to the saved method, and the plan changes once it is paid; a
+      declined charge leaves the plan as it was.
+      """)
+
+      require_atomic?(false)
+      argument(:plan_id, :uuid, allow_nil?: false)
+      change(get_and_lock_for_update())
+      change(Axonn.Billing.Changes.ChangePlan)
+      change(Axonn.Billing.Changes.DeriveTenantPlan)
+    end
+
+    update :cancel do
+      description(
+        "Ends the subscription at the end of its period; its last overage is charged then."
+      )
+
+      require_atomic?(false)
+      change(set_attribute(:cancel_at_period_end, true))
+      change(Axonn.Billing.Changes.DeriveTenantPlan)
+    end
+
+    update :convert do
+      description("""
+      Takes over a provider-owned subscription at its period end: stops the
+      provider's renewal and keeps its method, currency and period, so the
+      platform charges the next period itself. Converting twice changes
+      nothing.
+      """)
+
+      require_atomic?(false)
+      accept([:method_ref, :currency, :current_period_start, :current_period_end])
+      change(get_and_lock_for_update())
+      change(Axonn.Billing.Changes.Convert)
+    end
+
     update :reconcile do
       description("""
       Applies the state the provider answered when asked for the subscription,

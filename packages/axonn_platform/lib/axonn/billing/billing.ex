@@ -43,6 +43,11 @@ defmodule Axonn.Billing do
     resource Subscription do
       define(:get_subscription, action: :read, get_by: [:id])
       define(:unended_subscriptions, action: :unended_for_tenant, args: [:tenant_id])
+      define(:start_subscription, action: :start)
+      define(:renew_subscription, action: :renew)
+      define(:change_subscription_plan, action: :change_plan, args: [:plan_id])
+      define(:cancel_subscription, action: :cancel)
+      define(:convert_subscription, action: :convert)
 
       define(:request_subscription_plan_change,
         action: :request_plan_change,
@@ -123,8 +128,9 @@ defmodule Axonn.Billing do
 
   defp declared_payments, do: Axonn.Product.Declaration.identity().payments
 
+  @doc "Whether the release bills: a payments provider, or a provider-owned subscription's provider."
   @spec enabled?() :: boolean()
-  def enabled?, do: provider() != nil
+  def enabled?, do: payments?() or provider() != nil
 
   @doc "The secret provider webhooks are signed with."
   @spec webhook_secret() :: Axonn.Billing.Secret.t() | nil
@@ -271,6 +277,12 @@ defmodule Axonn.Billing do
   @doc "Asks the provider to credit the customer `amount` in the minor unit."
   def request_credit(subscription, amount, reason, opts),
     do: request_subscription_credit(subscription.id, amount, reason, opts)
+
+  @doc "The platform's own subscriptions (`billing/FR-003`): `Axonn.Billing.Subscriptions`."
+  defdelegate checkout(tenant, plan, return_url, opts), to: Axonn.Billing.Subscriptions
+  defdelegate confirm_checkouts(tenant_id), to: Axonn.Billing.Subscriptions
+  defdelegate checkout_pending?(tenant_id), to: Axonn.Billing.Subscriptions, as: :pending?
+  defdelegate notification(conn), to: Axonn.Billing.Subscriptions
 
   @doc "Credit packs (`billing/FR-022`): `Axonn.Billing.CreditPacks`."
   defdelegate seed_credit_packs(), to: Axonn.Billing.CreditPacks, as: :seed
