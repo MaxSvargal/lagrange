@@ -1,0 +1,37 @@
+# Gatehouse
+
+Gates for a Mix project. A gate is a list of named steps; each step runs a
+command, names the steps it needs and says how to fix what it reports.
+`mix gatehouse.run precommit` runs the steps a diff reaches side by side,
+prints a summary and records what passed.
+
+```elixir
+{:gatehouse, "~> 0.1", only: [:dev, :test], runtime: false}
+```
+
+The project's `.gatehouse.exs` holds its config, read like `.credo.exs`:
+
+```elixir
+[
+  gates: [
+    precommit: [:compile, :"deps.unlock", :format, :quarantine],
+    prepush: [:compile, :"deps.unlock", :format, :quarantine, :"test.affected"]
+  ],
+  tests: [sources: ["lib/**/*.ex"], tests: ["test/**/*_test.exs"], globals: ["config/*.exs", "mix.lock"]]
+]
+```
+
+`gates:` takes either that keyword of built-in step names and
+`{name, check_module}` pairs, or a module implementing `Gatehouse.Gate`.
+
+| Task | Does |
+| --- | --- |
+| `mix gatehouse.run GATE` | runs a gate's steps |
+| `mix gatehouse.fix` | runs the fixes of the steps that failed |
+| `mix gatehouse.table` | writes or checks the gate table in a doc |
+| `mix gatehouse.affected` | runs the tests whose source closure a diff reaches |
+| `mix gatehouse.lanes` | runs test lanes side by side |
+| `mix gatehouse.quarantine` | runs quarantined tests and checks their tags |
+| `mix gatehouse.durations` | prints recorded test durations |
+| `mix gatehouse.mutate` | mutates the clauses a diff touches |
+| `mix gatehouse.doc_rules` | checks that each rule in the agent docs cites a check |

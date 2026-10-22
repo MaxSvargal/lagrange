@@ -1,0 +1,1 @@
+[extensions: [Gatehouse.ConfigTest.Extension], extra: [nope: 1]]

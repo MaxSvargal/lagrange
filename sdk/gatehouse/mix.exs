@@ -1,0 +1,30 @@
+defmodule Gatehouse.MixProject do
+  use Mix.Project
+
+  @version "0.1.0"
+
+  def project do
+    [
+      app: :gatehouse,
+      version: @version,
+      elixir: "~> 1.18",
+      start_permanent: false,
+      deps: deps(),
+      description:
+        "Gates for a Mix project: named steps with needs, diff scope and fix plans, " <>
+          "test selection by source closure, mutation runs and source rules.",
+      package: [
+        licenses: ["MIT"],
+        links: %{},
+        files: ~w(lib mix.exs README.md usage-rules.md CHANGELOG.md LICENSE)
+      ],
+      docs: [main: "readme", extras: ["README.md", "usage-rules.md", "CHANGELOG.md"]]
+    ]
+  end
+
+  def application, do: [extra_applications: [:logger]]
+
+  defp deps do
+    [{:ex_doc, "~> 0.34", only: :dev, runtime: false}]
+  end
+end
