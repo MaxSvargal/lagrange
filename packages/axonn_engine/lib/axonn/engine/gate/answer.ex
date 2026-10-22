@@ -103,7 +103,7 @@ defmodule Axonn.Engine.Gate.Answer do
     do: if(choice.optional?, do: :omit, else: {:error, "is required"})
 
   defp picked(%{many?: true}, options, given) do
-    ids = given |> List.wrap() |> Enum.map(&to_string/1)
+    ids = given |> List.wrap() |> Enum.map(&to_string/1) |> Enum.reject(&(&1 == ""))
 
     case Enum.reject(ids, &(&1 in options)) do
       [] -> {:ok, ids}
