@@ -29,7 +29,7 @@ defmodule Gatehouse.Table do
       {gate, :steps, title} ->
         rows =
           Enum.map_join(lists[gate], "\n", fn step ->
-            scoped = if step.scope, do: "diff", else: "whole"
+            scoped = if gate == :precommit and step.scope, do: "diff", else: "whole"
             needs = if step.needs == [], do: "", else: needs_text(step.needs)
 
             "| `#{step.name}` | #{step.checks} | #{scoped} | #{needs} | #{cell(fix_cell(gate, step.fix))} |"

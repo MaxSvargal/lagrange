@@ -23,6 +23,12 @@ defmodule AxonnTestKit do
       example: "test/examples/data_case_test.exs"
     },
     %{
+      entry: {:use, AxonnTestKit.Shares},
+      practice: "owner-per-test",
+      replaces: [:shared_mode],
+      example: "test/examples/shares_test.exs"
+    },
+    %{
       entry: {:use, AxonnTestKit.ConnCase},
       practice: "lowest-layer",
       replaces: [:browser_test],

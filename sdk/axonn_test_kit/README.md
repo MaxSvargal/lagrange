@@ -31,6 +31,7 @@ its example under `test/examples/`. Anything not listed is internal.
 | Entry | Practice | Replaces | Example |
 | --- | --- | --- | --- |
 | `use AxonnTestKit.DataCase` | owner-per-test | `shared_mode`, `on_exit_teardown` | `test/examples/data_case_test.exs` |
+| `use AxonnTestKit.Shares` | owner-per-test | `shared_mode` | `test/examples/shares_test.exs` |
 | `use AxonnTestKit.ConnCase` | lowest-layer | `browser_test` | `test/examples/conn_case_test.exs` |
 | `AxonnTestKit.Config.with_config/2` | explicit-collaborators | `put_env` | `test/examples/with_config_test.exs` |
 | `AxonnTestKit.Config.without_config/2` | explicit-collaborators | `put_env` | `test/examples/with_config_test.exs` |

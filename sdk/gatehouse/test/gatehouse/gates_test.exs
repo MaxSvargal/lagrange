@@ -185,4 +185,68 @@ defmodule Gatehouse.GatesTest do
     assert Gates.fix_text({:edit, "a.ex:3"}) == "edit a.ex:3"
     assert %Result{status: :ok} = hd(Gates.run([pass("x")]))
   end
+
+  defp repo do
+    repo = Path.join(System.tmp_dir!(), "gates-tree-#{System.unique_integer([:positive])}")
+    on_exit(fn -> File.rm_rf!(repo) end)
+    File.mkdir_p!(repo)
+    File.write!(Path.join(repo, ".gitignore"), "ignored.txt\n_build/\n")
+    File.write!(Path.join(repo, "a.txt"), "a\n")
+    git = &System.cmd("git", &1, cd: repo, stderr_to_stdout: true)
+
+    for args <- [~w(init -q), ~w(add -A), ~w(-c user.email=t@t -c user.name=T commit -q -m a)],
+        do: {_, 0} = git.(args)
+
+    {repo, git}
+  end
+
+  @tag subject: "Gatehouse.Gates/tree-hash"
+  test "the tree hash counts untracked files, leaves ignored ones out and leaves the index alone" do
+    {repo, git} = repo()
+    clean = Gates.tree_hash(repo)
+    File.write!(Path.join(repo, "ignored.txt"), "x\n")
+    assert Gates.tree_hash(repo) == clean
+
+    File.write!(Path.join(repo, "new.txt"), "n\n")
+    {staged, 0} = git.(~w(diff --cached --stat))
+    assert Gates.tree_hash(repo) != clean
+    assert git.(~w(diff --cached --stat)) == {staged, 0}
+    assert {"?? new.txt\n", 0} = git.(~w(status --porcelain))
+  end
+
+  @tag subject: "Gatehouse.Gates/ledger-keyed-on-tree-and-scope"
+  test "a ledger skips a step passed on this tree, or on one its scope cannot see change" do
+    {repo, _git} = repo()
+    ledger = Path.join(repo, "_build/prepush.passed")
+    steps = [pass("compile"), pass("whole"), pass("scoped", scope: "lint")]
+    planner = fn "lint", paths -> if "lib.ex" in paths, do: {:run, []}, else: :skip end
+
+    assert Enum.map(
+             Gates.run_with_ledger(steps, ledger, root: repo, planner: planner),
+             & &1.status
+           ) ==
+             [:ok, :ok, :ok]
+
+    assert Enum.map(
+             Gates.run_with_ledger(steps, ledger, root: repo, planner: planner),
+             & &1.status
+           ) ==
+             [:ok, :earlier, :earlier]
+
+    File.write!(Path.join(repo, "notes.md"), "n\n")
+
+    assert Enum.map(
+             Gates.run_with_ledger(steps, ledger, root: repo, planner: planner),
+             & &1.status
+           ) ==
+             [:ok, :ok, :earlier]
+
+    File.write!(Path.join(repo, "lib.ex"), "x\n")
+
+    assert Enum.map(
+             Gates.run_with_ledger(steps, ledger, root: repo, planner: planner),
+             & &1.status
+           ) ==
+             [:ok, :ok, :ok]
+  end
 end

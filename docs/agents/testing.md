@@ -21,7 +21,7 @@ registry for the tiers, `mix.exs`'s aliases for the gates. Where these pages dis
 | iterating inside one app | `mix test --exclude machine_global:true` from that app | 109.0s / 2192 tests in `apps/axonn`, MEASURED 2026-09-03 |
 | about to commit | `mix precommit` | 2.07s on a clean tree, MEASURED 2026-09-26 |
 | checking what a diff can break | `mix test.affected --since main` | the tests whose closure holds a changed file; `--dry-run --explain` says why |
-| about to push to `main` | `mix prepush` | steps in `mix.exs` ([`gates.md`](gates.md) says why). The whole tree took 1678s, MEASURED 2026-09-26 |
+| about to push to `main` | `mix prepush` | static steps, then the suites, then the seed repeats ([`gates.md`](gates.md) says why). The whole tree took 1678s, MEASURED 2026-09-26 |
 | after changing `ops/ports.exs` or `Gatehouse.Tests.Closure` | `mix test.lanes --full` | every suite; records passes and fails on a closure miss |
 | touching the sandbox or generation | `mix test --only machine_global:true` | ~250s, needs Docker |
 

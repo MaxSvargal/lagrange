@@ -28,6 +28,8 @@ defmodule Ops.PackageTests do
   defdelegate over(dir, counts), to: SuiteChecks
   defdelegate report(dir), to: SuiteChecks
   defdelegate differing(results), to: SuiteChecks
+  defdelegate settle(dir, results, opts \\ []), to: SuiteChecks
+  defdelegate load_line(entry), to: SuiteChecks
   defdelegate pool_line(out), to: SuiteChecks
   defdelegate tests(dir, opts \\ []), to: SuiteChecks
   defdelegate duplicates(tests), to: SuiteChecks

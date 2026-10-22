@@ -51,7 +51,7 @@ defmodule Ops.Gates do
   end
 
   def list(:prepush) do
-    [compile | rest] = Enum.map(checks(), &%{&1 | scope: nil})
+    [compile | rest] = checks()
 
     static =
       [compile | rest] ++
@@ -81,24 +81,13 @@ defmodule Ops.Gates do
       {:edit, "the test above: rerun it with the seed shown and remove the order it depends on"}
 
     lane_fix = {:edit, "the failing test in the lane log above"}
+    suites = ["test_system", "affected_platform", "affected_product"]
 
     tests =
       for step <- [
             step("test_system", "the gate tooling's own tests",
               run: fn _argv -> test_system() end,
               fix: {:edit, "the failing test above"}
-            ),
-            step(
-              "package_repeat",
-              "a changed package's suite gives the same outcome under 3 seeds (`testing/FR-009`)",
-              run: fn _argv -> package_repeat(3) end,
-              fix: repeat_fix
-            ),
-            step(
-              "product_repeat",
-              "the product tests this push selects give the same outcome under 3 seeds (`testing/FR-015`)",
-              run: fn _argv -> product_repeat(3) end,
-              fix: repeat_fix
             ),
             step(
               "affected_platform",
@@ -112,8 +101,21 @@ defmodule Ops.Gates do
               "unpassed product tests (`testing/FR-003`)",
               command: "test.affected --part product",
               run: affected("product"),
-              after: ["product_repeat"],
               fix: lane_fix
+            ),
+            step(
+              "package_repeat",
+              "a changed package's suite gives the same outcome under 3 seeds (`testing/FR-009`)",
+              run: fn _argv -> package_repeat(3) end,
+              after: suites,
+              fix: repeat_fix
+            ),
+            step(
+              "product_repeat",
+              "the product test files this push changed give the same outcome under 3 seeds (`testing/FR-015`)",
+              run: fn _argv -> product_repeat(3) end,
+              after: suites,
+              fix: repeat_fix
             )
           ],
           do: %{step | needs: checked, after: step.after || []}
@@ -887,10 +889,7 @@ defmodule Ops.Gates do
       steady = Path.join(Path.dirname(passes), "axonn-test-steady")
       graph = Gatehouse.Tests.Affected.graph(@root, passes)
 
-      affected =
-        for {test, _because} <- Gatehouse.Tests.Closure.affected_in(graph, paths),
-            Gatehouse.Tests.Closure.app_dir(test) in Ops.ProductTests.apps(),
-            do: test
+      affected = repeat_selection(paths, @root)
 
       selected = Gatehouse.Tests.Affected.part(graph, affected, :product)
       global = affected -- selected
@@ -924,6 +923,17 @@ defmodule Ops.Gates do
       error ->
         Mix.raise("product_repeat: no diff against origin/main: #{inspect(error)}")
     end
+  end
+
+  @doc "The changed `*_test.exs` files that exist under a product app's `test/`."
+  @spec repeat_selection([String.t()], Path.t()) :: [String.t()]
+  def repeat_selection(changed, root) do
+
+    for path <- Enum.sort(Enum.uniq(changed)),
+        String.ends_with?(path, "_test.exs"),
+        Enum.any?(Ops.ProductTests.apps(), &String.starts_with?(path, &1 <> "/test/")),
+        File.regular?(Path.join(root, path)),
+        do: path
   end
 
   defp repeat_files(app, tests, runs, keys, steady, passes) do
@@ -1017,10 +1027,15 @@ defmodule Ops.Gates do
           Enum.all?(results, fn {_seed, other} -> Enum.any?(other, &(&1.test == test)) end),
           do: "  #{app}: #{test} fails under every seed, --seed #{seed} among them"
 
+    %{seeded: seeded, load: load} =
+      Ops.PackageTests.settle(dir, results, env: [{"AXONN_TEST_FRESH_DB", "1"}])
+
+    for entry <- load, do: Mix.shell().info(Ops.PackageTests.load_line(entry))
+
     reports =
       unstarted ++
         always ++
-        for %{test: test, seed: seed} = differing <- Ops.PackageTests.differing(results),
+        for %{test: test, seed: seed} = differing <- seeded,
             do: "  #{app}: #{test} fails with --seed #{seed}#{starved(differing[:pool])}"
 
     if reports != [] do

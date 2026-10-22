@@ -320,7 +320,45 @@ defmodule Gatehouse.Tests.SuiteChecks do
           ),
         length(failing) < length(results),
         {seed, pool, detail} = hd(failing),
-        do: %{test: test, seed: seed, pool: pool, detail: detail}
+        do: %{test: test, seed: seed, pool: pool, detail: detail, file: file(results, seed, test)}
+  end
+
+  @doc """
+  Splits `differing/1` of `results` by rerunning each test's file alone under
+  its failing seed (`testing/FR-079`): `seeded` failed alone too, `load` passed
+  alone. `:env` as in `seeded_runs/3`.
+  """
+  @spec settle(Path.t(), [{integer(), [map()]}], keyword()) :: %{seeded: [map()], load: [map()]}
+  def settle(dir, results, opts \\ []) do
+    env = [{"MIX_ENV", "test"} | Keyword.get(opts, :env, [])]
+
+    {load, seeded} =
+      results
+      |> differing()
+      |> Enum.split_with(fn %{test: test, seed: seed, file: file} ->
+        case run_once(dir, seed, [file], env) do
+          {:ok, failures, _pool} -> not Enum.any?(failures, &(&1.test == test))
+          {:error, _} -> false
+        end
+      end)
+
+    %{seeded: seeded, load: load}
+  end
+
+  @doc "The line printed for a `load` entry of `settle/3`."
+  def load_line(%{test: test, seed: seed, detail: detail}) do
+    first =
+      (detail || "")
+      |> String.split("\n")
+      |> Enum.map(&String.trim/1)
+      |> Enum.find("", &(&1 != ""))
+
+    "load-sensitive: #{test} under --seed #{seed}: #{first}"
+  end
+
+  defp file(results, seed, test) do
+    {_, failures} = List.keyfind(results, seed, 0)
+    Enum.find_value(failures, &(&1.test == test && &1[:file]))
   end
 
   @doc "The `pool <repo>: ...` line a starved run prints, or nil."

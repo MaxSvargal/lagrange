@@ -9,6 +9,8 @@ defmodule Gatehouse.Gates do
 
   alias Gatehouse.{Config, Result, Step}
 
+  @compile_step "compile"
+
   @doc """
   Runs `steps` and returns a result per step, in list order. A step starts
   once every step it `needs` or starts `after` has finished, and runs unless
@@ -17,15 +19,15 @@ defmodule Gatehouse.Gates do
   `changed:` the changed paths (a scoped step whose scope they cannot affect
   is `:unaffected`), `:diff` to read them against `HEAD` when each scoped step
   starts, or `nil` to run every step whole; `planner:` `(scope, paths -> :skip
-  | {:run, argv})`; `passed:` the step names reported `:earlier` without
-  running; `on_result:` called with each result as it lands.
+  | {:run, argv})`; `passed:` the step names, or a `(step -> boolean)`, reported `:earlier`
+  without running; `on_result:` called with each result as it lands.
   """
   @spec run([Step.t()], keyword()) :: [Result.t()]
   def run(steps, opts \\ []) do
     ctx = %{
       changed: Keyword.get(opts, :changed),
       planner: Keyword.get(opts, :planner, &Gatehouse.Planner.Whole.plan/2),
-      passed: Keyword.get(opts, :passed, []),
+      passed: passed_fun(Keyword.get(opts, :passed, [])),
       on_result: Keyword.get(opts, :on_result, fn _ -> :ok end),
       waits: waits(steps)
     }
@@ -82,11 +84,14 @@ defmodule Gatehouse.Gates do
     end
   end
 
+  defp passed_fun(passed) when is_function(passed, 1), do: passed
+  defp passed_fun(names) when is_list(names), do: &(&1.name in names)
+
   defp settle(step, done, ctx) do
     blockers = Enum.filter(step.needs, &(done[&1] && done[&1].status in [:failed, :blocked]))
 
     cond do
-      step.name in ctx.passed -> %Result{step: step, status: :earlier}
+      ctx.passed.(step) -> %Result{step: step, status: :earlier}
       blockers != [] -> %Result{step: step, status: :blocked, blocked_by: blockers}
       true -> nil
     end
@@ -265,16 +270,20 @@ defmodule Gatehouse.Gates do
   @doc """
   Runs `gate` and raises naming every failed and skipped step when any did
   not pass. `precommit` runs scoped by the diff; any other gate runs whole,
-  skipping the steps its ledger records as passed since its last green run,
+  skipping the steps its ledger records as passed on a tree this one cannot
+  have changed for them (`run_with_ledger/3`),
   inside a test-closure snapshot when the project configures `tests:`.
   """
   def main(gate, config \\ Config.read()) do
     root = Config.root()
     changed = if gate == :precommit, do: :diff, else: nil
     planner = Gatehouse.Planner.function(config)
-    opts = [changed: changed, planner: planner] ++ ledger_opts(gate, root)
     steps = steps(gate, config)
-    run = fn -> run(steps, opts) end
+
+    run =
+      if gate == :precommit,
+        do: fn -> run(steps, changed: changed, planner: planner) end,
+        else: fn -> run_with_ledger(steps, ledger(gate, root), root: root, planner: planner) end
 
     run =
       if gate != :precommit and Keyword.has_key?(config, :tests),
@@ -297,34 +306,98 @@ defmodule Gatehouse.Gates do
   @doc "The steps of `gate` passed since its last fully green run, which a rerun skips."
   def ledger(gate, root \\ Config.root()), do: Path.join(root, "_build/#{gate}.passed")
 
-  defp ledger_opts(:precommit, _root), do: []
+  @doc """
+  Runs `steps` as `run/2` does, reporting `:earlier` each step `ledger`
+  records as passed on a tree this one cannot have changed for it, and
+  appending `name<TAB>tree` for each step that passes (`verification/FR-061`).
+  `root:` the repository whose tree is hashed; `planner:` as for `run/2`.
+  """
+  @spec run_with_ledger([Step.t()], Path.t(), keyword()) :: [Result.t()]
+  def run_with_ledger(steps, ledger, opts \\ []) do
+    root = Keyword.get(opts, :root, Config.root())
+    planner = Keyword.get(opts, :planner, &Gatehouse.Planner.Whole.plan/2)
+    tree = tree_hash(root)
+    recorded = read_ledger(ledger)
+    passed = &passed_earlier?(&1, recorded, tree, root, planner)
+    earlier = Enum.count(steps, passed)
 
-  defp ledger_opts(gate, root) do
-    ledger = ledger(gate, root)
+    if earlier > 0,
+      do:
+        Mix.shell().info(
+          "#{Path.basename(ledger, ".passed")}: #{earlier} steps passed earlier on this tree, skipped"
+        )
 
-    passed =
-      case File.read(ledger) do
-        {:ok, text} ->
-          text |> String.split("\n", trim: true) |> Enum.uniq() |> List.delete("compile")
+    File.mkdir_p!(Path.dirname(ledger))
 
-        _ ->
-          []
-      end
-
-    if passed != [],
-      do: Mix.shell().info("#{gate}: #{length(passed)} steps passed earlier, skipped")
-
-    [
+    run(steps,
       passed: passed,
       on_result: fn
-        %Result{status: :ok, step: step} ->
-          File.mkdir_p!(Path.dirname(ledger))
-          File.write!(ledger, step.name <> "\n", [:append])
+        %Result{status: :ok, step: %Step{name: name}}
+        when name != @compile_step and tree != nil ->
+          File.write!(ledger, "#{name}\t#{tree}\n", [:append])
 
         _ ->
           :ok
       end
-    ]
+    )
+  end
+
+  @doc """
+  The hash of the working tree at `root`, tracked and untracked files and
+  no ignored ones, written through a copy of the index so the real one is
+  untouched; `nil` when git cannot write it.
+  """
+  def tree_hash(root \\ Config.root()) do
+    with {index, 0} <-
+           System.cmd("git", ~w(rev-parse --path-format=absolute --git-path index), cd: root) do
+      copy = Path.join(System.tmp_dir!(), "gates-index-#{System.unique_integer([:positive])}")
+
+      try do
+        if File.exists?(String.trim(index)), do: File.cp!(String.trim(index), copy)
+        env = [{"GIT_INDEX_FILE", copy}]
+
+        with {_, 0} <- System.cmd("git", ~w(add -A), cd: root, env: env, stderr_to_stdout: true),
+             {tree, 0} <- System.cmd("git", ["write-tree"], cd: root, env: env) do
+          String.trim(tree)
+        else
+          _ -> nil
+        end
+      after
+        File.rm(copy)
+      end
+    else
+      _ -> nil
+    end
+  end
+
+  defp read_ledger(ledger) do
+    case File.read(ledger) do
+      {:ok, text} ->
+        for line <- String.split(text, "\n", trim: true),
+            [name, tree] <- [String.split(line, "\t")],
+            name != @compile_step and tree != "" do
+          {name, tree}
+        end
+        |> Enum.group_by(&elem(&1, 0), &elem(&1, 1))
+
+      {:error, _} ->
+        %{}
+    end
+  end
+
+  defp passed_earlier?(%Step{name: name, scope: scope}, recorded, tree, root, planner) do
+    trees = Map.get(recorded, name, [])
+
+    tree != nil and
+      (tree in trees or
+         (is_binary(scope) and Enum.any?(trees, &unaffected?(scope, &1, tree, root, planner))))
+  end
+
+  defp unaffected?(scope, from, to, root, planner) do
+    case System.cmd("git", ["diff", "--name-only", from, to], cd: root, stderr_to_stdout: true) do
+      {out, 0} -> planner.(scope, String.split(out, "\n", trim: true)) == :skip
+      _ -> false
+    end
   end
 
   @doc "Prints the summary of `results`; raises when a step failed or was skipped."

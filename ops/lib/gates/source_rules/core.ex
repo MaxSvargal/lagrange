@@ -83,7 +83,7 @@ defmodule Ops.Gates.SourceRules.Core do
 
   @impl true
   def rules do
-    call_sites() ++ seams() ++ engine() ++ hosting() ++ tenancy() ++ documents()
+    call_sites() ++ seams() ++ engine() ++ hosting() ++ tenancy() ++ billing() ++ documents()
   end
 
   defp call_sites do
@@ -346,6 +346,20 @@ defmodule Ops.Gates.SourceRules.Core do
                 "Tenancy names Axonn.#{segment}; participants are configured (`platform/FR-013`)"
             }
       end)
+    ]
+  end
+
+  defp billing do
+    [
+      forbids(
+        "billing_names_no_provider",
+        [
+          "packages/axonn_platform/lib/axonn/billing/payments.ex",
+          "packages/axonn_platform/lib/axonn/billing/billing.ex"
+        ],
+        text(["YooKassa", "Providers.Stripe", "Providers.Fake"]),
+        "names a payment provider; the release configures one (`billing/FR-001`)"
+      )
     ]
   end
 

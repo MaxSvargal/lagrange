@@ -310,6 +310,8 @@ defmodule Axonn.Storage.Objects do
   defp declared_fits(_size, _limit), do: :ok
 
   defp advance(key, content_type, part, state, opts) do
+    :erlang.garbage_collect()
+
     with {:ok, upload} <- ensure_upload(state.upload, key, content_type, opts),
          number = state.number + 1,
          {:ok, etag} <- upload_part(key, upload.id, number, state.pending, opts) do

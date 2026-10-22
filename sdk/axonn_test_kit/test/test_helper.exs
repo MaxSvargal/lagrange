@@ -1,4 +1,7 @@
-{:ok, _started} = Supervisor.start_link([KitTest.Endpoint], strategy: :one_for_one)
+{:ok, _started} =
+  Supervisor.start_link([KitTest.Endpoint, {AxonnTestKit.Shares, resources: [kit_port: 1]}],
+    strategy: :one_for_one
+  )
 
 AxonnTestKit.start(
   repos: [KitTest.Repo],

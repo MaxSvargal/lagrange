@@ -106,10 +106,10 @@ declares no fix, and `mix gates.check --write` regenerates it.
 | `sandbox.prewarm_audit` | the generated apps' template lock against OSV | whole | `compile` | edit the advisory above: bump the template lock in range |
 | `sobelow` | security findings at medium confidence or above | whole |  | edit the finding above; a reviewed false positive gets a row in apps/axonn/SOBELOW-SKIPS.md and its fingerprint in apps/axonn/.sobelow-skips |
 | `test_system` | the gate tooling's own tests | whole | all above | edit the failing test above |
-| `package_repeat` | a changed package's suite gives the same outcome under 3 seeds (`testing/FR-009`) | whole | all above | edit the test above: rerun it with the seed shown and remove the order it depends on |
-| `product_repeat` | the product tests this push selects give the same outcome under 3 seeds (`testing/FR-015`) | whole | all above | edit the test above: rerun it with the seed shown and remove the order it depends on |
 | `affected_platform` | other unpassed tests, graders and due tiers (`testing/FR-003`) | whole | all above | edit the failing test in the lane log above |
 | `affected_product` | unpassed product tests (`testing/FR-003`) | whole | all above | edit the failing test in the lane log above |
+| `package_repeat` | a changed package's suite gives the same outcome under 3 seeds (`testing/FR-009`) | whole | all above | edit the test above: rerun it with the seed shown and remove the order it depends on |
+| `product_repeat` | the product test files this push changed give the same outcome under 3 seeds (`testing/FR-015`) | whole | all above | edit the test above: rerun it with the seed shown and remove the order it depends on |
 | `test.quarantine` | the quarantined tests (report) | whole | all above | edit the failing test in the lane log above |
 
 `mix openspec.check`:
@@ -151,7 +151,9 @@ declares no fix, and `mix gates.check --write` regenerates it.
   mechanical fix. `--dry-run` prints the commands. (check: apps/axonn/test/mix_tasks/gates_test.exs)
 - **Steps marked `diff` are scoped to the diff** (`Ops.DiffScope`, fed
   by `Gatehouse.ChangedFiles`); when the diff cannot be read, a step runs whole.
-  `prepush` runs every step whole.
+  `prepush` runs every step whole; a rerun skips a step that passed on the
+  same working tree, or on one whose differences its scope skips
+  (`verification/FR-069`, `_build/prepush.passed`).
 - **Only a Claude Code session's commit runs `precommit`**, via the `elixir`
   plugin's hook; `.githooks/` has `commit-msg` and `pre-push`.
 - **`test` is not in `precommit`:** the suite made each commit wait minutes.
@@ -173,7 +175,8 @@ declares no fix, and `mix gates.check --write` regenerates it.
 - **Ceilings and baselines merge by row key** (`verification/FR-050`,
   `FR-051`). `.gitattributes` gives every `*.ceiling` and
   `ops/baselines/*.tsv` the `bookkeeping` driver, which `mix setup`
-  registers. A ceiling row both sides changed takes the lower of each field; a baseline row both sides changed conflicts, and its marker names
+  registers. A ceiling row both sides changed adds if it is a count (ours +
+  theirs - base), else takes the lower of each field; a baseline row both sides changed conflicts, and its marker names
   the command that re-measures it.
 
 ### Push
@@ -191,7 +194,10 @@ declares no fix, and `mix gates.check --write` regenerates it.
   test.affected` runs the test files whose closure key has no recorded pass,
   beside other steps (`testing/FR-072`) on one key snapshot
   (`testing/FR-073`). `mix test.lanes --full` is the whole tree (`testing/FR-004`),
-  the run after a change to `ops/ports.exs` or `Gatehouse.Tests.Closure`.
+  the run after a change to `ops/ports.exs` or `Gatehouse.Tests.Closure`. The seed
+  repeats follow the suites and take only the test files the push changed;
+  `load-sensitive:` names a test that passed alone under its seed, and fails
+  nothing (`testing/FR-079`).
 - **`prepush` runs every open change's contract graders and the CI-only
   tiers in the same pool** (`mix test.affected --gate`). `mix
   test.contracts [<change>]` gives a lane per app its `contract.yaml` names;
