@@ -21,6 +21,7 @@ defmodule Axonn.Platform.Test.SettleTest do
 
   alias Axonn.Platform.Test.SettleTest.Hop
 
+  @tag subject: "Axonn.Platform.Test.settle/chain-across-two-queues"
   test "a chain of jobs across two queues settles in one call" do
     reply = self() |> :erlang.term_to_binary() |> Base.encode64()
     {:ok, _} = Oban.insert(Hop.new(%{"reply" => reply, "hops" => 3}))
@@ -29,6 +30,7 @@ defmodule Axonn.Platform.Test.SettleTest do
     assert_received :settled
   end
 
+  @tag subject: "Axonn.Platform.Test.settle/scheduled-job-left"
   test "a job scheduled later is left" do
     {:ok, job} = Oban.insert(Hop.new(%{"hops" => 0, "reply" => ""}, schedule_in: 3_600))
 
