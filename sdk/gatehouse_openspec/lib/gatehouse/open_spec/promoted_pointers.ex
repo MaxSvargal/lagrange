@@ -1,13 +1,9 @@
 defmodule Gatehouse.OpenSpec.PromotedPointers do
   @moduledoc """
-  Archived `# promoted-to:` pointers whose target is gone, and their repair
-  through git's recorded renames (`testing/FR-023`).
+  The promotion ledger, `<root>/promoted.tsv`: one `change<TAB>test<TAB>live`
+  row per archived contract test (`testing/FR-080`). Its rows whose live test
+  is gone, and their repair through git's recorded renames (`testing/FR-023`).
   """
-
-  @marker "# promoted-to:"
-
-  @doc "The glob of archived scenario tests under an OpenSpec `dir`."
-  def pattern(dir), do: Path.join(dir, "changes/archive/*/contract/*_test.exs")
 
   @type row :: %{change: String.t(), test: String.t(), live: String.t(), line: pos_integer()}
 
@@ -36,50 +32,43 @@ defmodule Gatehouse.OpenSpec.PromotedPointers do
     end
   end
 
-  @type pointer :: %{file: String.t(), target: String.t()}
-
-  @doc "Each archived pointer under `root` whose target does not exist."
-  @spec stale(Path.t(), String.t() | nil) :: [pointer()]
+  @doc "Each ledger row under `root` whose live test does not exist."
+  @spec stale(Path.t(), String.t() | nil) :: [row()]
   def stale(root, dir \\ nil) do
     dir = dir || Gatehouse.OpenSpec.settings(root)[:root]
 
-    for file <- root |> Path.join(pattern(dir)) |> Path.wildcard() |> Enum.sort(),
-        target = target(file),
-        target != nil,
-        not File.exists?(Path.join(root, target)),
-        do: %{file: Path.relative_to(file, root), target: target}
+    for %{} = row <- read(root, dir),
+        not File.exists?(Path.join(root, row.live)),
+        do: row
   end
 
   @doc """
-  Rewrites each stale pointer to its target's latest name in git's renames,
-  and returns the pointers it rewrote. A target with no recorded rename, or
-  whose last name is gone too, is left as it is.
+  Rewrites each stale row's live path to its latest name in git's renames,
+  and returns the rows it rewrote. A path with no recorded rename, or whose
+  last name is gone too, is left as it is.
   """
-  @spec fix(Path.t(), String.t() | nil) :: [%{file: String.t(), from: String.t(), to: String.t()}]
+  @spec fix(Path.t(), String.t() | nil) :: [
+          %{change: String.t(), test: String.t(), from: String.t(), to: String.t()}
+        ]
   def fix(root, dir \\ nil) do
+    dir = dir || Gatehouse.OpenSpec.settings(root)[:root]
+
     case stale(root, dir) do
       [] ->
         []
 
-      pointers ->
+      rows ->
         renames = renames(root)
 
-        for %{file: file, target: target} <- pointers,
-            to = follow(renames, target, MapSet.new([target])),
-            to != target,
-            File.exists?(Path.join(root, to)) do
-          rewrite(Path.join(root, file), to)
-          %{file: file, from: target, to: to}
-        end
-    end
-  end
+        moved =
+          for row <- rows,
+              to = follow(renames, row.live, MapSet.new([row.live])),
+              to != row.live,
+              File.exists?(Path.join(root, to)),
+              do: %{change: row.change, test: row.test, from: row.live, to: to, line: row.line}
 
-  @doc "The path an archived contract test's first line promotes it to, or `nil`."
-  @spec target(Path.t()) :: String.t() | nil
-  def target(path) do
-    case path |> File.read!() |> String.split("\n", parts: 2) |> hd() do
-      @marker <> target -> String.trim(target)
-      _no_marker -> nil
+        if moved != [], do: rewrite(Path.join(root, ledger(dir)), moved)
+        Enum.map(moved, &Map.delete(&1, :line))
     end
   end
 
@@ -109,8 +98,19 @@ defmodule Gatehouse.OpenSpec.PromotedPointers do
     end)
   end
 
-  defp rewrite(file, to) do
-    [_first | rest] = file |> File.read!() |> String.split("\n")
-    File.write!(file, Enum.join(["#{@marker} #{to}" | rest], "\n"))
+  defp rewrite(file, moved) do
+    by_line = Map.new(moved, &{&1.line, &1})
+
+    file
+    |> File.read!()
+    |> String.split("\n")
+    |> Enum.with_index(1)
+    |> Enum.map_join("\n", fn {text, line} ->
+      case by_line do
+        %{^line => row} -> Enum.join([row.change, row.test, row.to], "\t")
+        _ -> text
+      end
+    end)
+    |> then(&File.write!(file, &1))
   end
 end
