@@ -171,12 +171,117 @@ defmodule Ops.Gates do
   end
 
   def list(:openspec_check) do
-    for {name, run, fix} <- openspec_check_module().checks() do
-      %Step{name: name, run: run, fix: fix}
-    end
+    [
+      spec_check("change shape", Gatehouse.OpenSpec.ChangeShape,
+        fix:
+          {:edit,
+           "each directory printed above: give it a .openspec.yaml or move it out of openspec/changes/"}
+      ),
+      axonn_check("consumers", [Axonn, OpenspecCheck, Consumers],
+        fix:
+          {:edit,
+           "each draft printed above: a `level:` in .openspec.yaml, and at `level: platform` a `## Consumers` section in proposal.md (two consumers, the first a path that exists, `Cost:` and `Escape hatch:`), or `one (incubating)`"}
+      ),
+      spec_check("openspec validate", Gatehouse.OpenSpec.Validity,
+        fix: {:edit, "the change file and line `openspec validate --all` printed above"}
+      ),
+      spec_check("openspec.ids.check", Gatehouse.OpenSpec.Ids,
+        fix:
+          {:edit,
+           "the colliding id printed above in the open change; `mix openspec.id.next` gives a free one"}
+      ),
+      spec_check("openspec.status.check", Gatehouse.OpenSpec.Status,
+        fix:
+          {:edit, "each change printed above: its status in tasks.md must match its ticked tasks"}
+      ),
+      axonn_check("openspec.evidence --check", [Mix, Tasks, Openspec, Evidence],
+        fix:
+          {:edit,
+           "each tasks.md line printed above: a Fault-injection and Caught-by pair, a mutate record, or `{no-behavior: reason}`"}
+      ),
+      axonn_check("mutants.check", [Mix, Tasks, Mutants, Check],
+        fix:
+          {:edit,
+           "each record printed above: rerun its `mix mutate --record` or kill the surviving mutant"}
+      ),
+      spec_check("contract test location", Gatehouse.OpenSpec.ContractTestLocation,
+        fix: {:edit, "each contract test printed above: move it to the path it names"}
+      ),
+      axonn_check("change files", [Axonn, OpenspecCheck, ChangeFiles],
+        fix:
+          {:edit, "each file printed above: delete it, or move it under contract/ or evidence/"}
+      ),
+      spec_check("pending graders", Gatehouse.OpenSpec.PendingGraders,
+        fix:
+          {:edit,
+           "each grader printed above: name an unticked task of its change in `pending:`, or drop the tag"}
+      ),
+      spec_check("scenario links", Gatehouse.OpenSpec.ScenarioLinks,
+        fix:
+          {:edit,
+           "each finding printed above: key a test by the scenario id, or fix the key's module or function; an unlinked scenario may take a row in ops/baselines/unlinked_scenarios.baseline"}
+      ),
+      %Step{
+        name: "docs.refs",
+        run: task("docs.refs"),
+        fix: {:edit, "each doc line printed above: point the reference at code that exists"}
+      },
+      %Step{
+        name: "docs.links",
+        run: task("docs.links"),
+        fix:
+          {:edit, "each doc line printed above: point the link at a file and anchor that exist"}
+      },
+      spec_check("archived scenarios promoted", Gatehouse.OpenSpec.ArchivedScenarios,
+        fix:
+          {:edit,
+           "each archived test printed above: `mix fix` for a rename, else a `# promoted-to:` line"}
+      ),
+      axonn_check("tier table", [Axonn, OpenspecCheck, TierTable],
+        fix: {:run, "mix openspec.check --write-tier-table"}
+      ),
+      axonn_check("debugging doc", [Axonn, OpenspecCheck, DebuggingDoc],
+        fix: {:edit, "docs/agents/debugging.md where it no longer matches the code printed above"}
+      ),
+      %Step{
+        name: "gates.check",
+        run: task("gates.check"),
+        fix: {:run, "mix gates.check --write"}
+      },
+      %Step{
+        name: "docs.rules",
+        run: task("docs.rules"),
+        fix:
+          {:edit,
+           "each rule printed above: end it with `(check: <gate step or tracked path>)` or `(unenforced)`"}
+      },
+      axonn_check("bookkeeping.attributes", [Axonn, OpenspecCheck, BookkeepingAttributes],
+        fix:
+          {:edit,
+           "`.gitattributes`: give each file printed above the `merge=bookkeeping` attribute"}
+      )
+    ]
   end
 
-  defp openspec_check_module, do: Module.concat([Mix, Tasks, Openspec, Check])
+  defp spec_check(name, check, fix: fix) do
+    %Step{
+      name: name,
+      fix: fix,
+      run: fn _argv ->
+        case Gatehouse.Gates.run_check(check, Gatehouse.Config.root()) do
+          {:ok, ""} -> :ok
+          {:ok, text} -> Mix.shell().info([:yellow, "#{name}: reported\n", text])
+          {:failed, text} -> {:error, text}
+        end
+      end
+    }
+  end
+
+  defp axonn_check(name, parts, fix: fix) do
+    module = Module.concat(parts)
+    tree = Module.concat([Axonn, OpenspecCheck, Tree])
+    %Step{name: name, fix: fix, run: fn _argv -> module.check(tree.load()) end}
+  end
 
   defp checks do
     [
@@ -1324,7 +1429,8 @@ defmodule Ops.Gates do
 
       keys = %{
         pass: Gatehouse.Tests.Closure.keys_in(graph, selected),
-        steady: Gatehouse.Tests.Closure.keys_in(graph, selected, &Gatehouse.Tests.Closure.test_tree?/1)
+        steady:
+          Gatehouse.Tests.Closure.keys_in(graph, selected, &Gatehouse.Tests.Closure.test_tree?/1)
       }
 
       due = Enum.reject(selected, &Gatehouse.Tests.Store.passed?(steady, keys.steady[&1]))

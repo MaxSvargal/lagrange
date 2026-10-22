@@ -165,6 +165,9 @@ defmodule Axonn.Umbrella.MixProject do
       "test.properties": [&lane_set(&1, "properties")],
       # On demand only, never a gate step (`verification/FR-020`).
       mutate: ["gatehouse.mutate"],
+      "openspec.ids.check": ["gatehouse.openspec.ids"],
+      "openspec.status.check": ["gatehouse.openspec.status"],
+      "openspec.id.next": ["gatehouse.openspec.id_next"],
       # T0, the agent loop's gate 30.
       verify: [
         "format --check-formatted",

@@ -59,6 +59,7 @@
     root: "openspec",
     trees: ["apps", "packages", "sdk"],
     source_dirs: ["lib", "dev", "priv/repo", "test/support"],
+    sources: ["ops/lib"],
     unlinked: "ops/baselines/unlinked_scenarios.baseline"
   ]
 ]
