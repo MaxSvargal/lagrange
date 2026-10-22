@@ -15,7 +15,7 @@ first, which links here by anchor.
 | P4 {#explicit-collaborators} | Pass config and collaborators explicitly; fake a port behind its behaviour | `Config.with_config/2`, `Ports.stub_port/2`, `Ports.expect_port/3` | `Application.put_env` in a test | https://dashbit.co/blog/mocks-and-explicit-contracts |
 | P5 {#explicit-environment} | Inject credentials; read the OS environment in one place | `Env.with_env/1`; `inject-credentials-not-os-env` | `System.put_env`, `System.delete_env` | https://dashbit.co/blog/mocks-and-explicit-contracts |
 | P6 {#owner-per-test} | Let spawned processes inherit the test's sandbox owner | `DataCase`; `$callers`, `Sandbox.allow/3` | `shared: true` owners, `async: false` for the database | https://hexdocs.pm/ecto_sql/Ecto.Adapters.SQL.Sandbox.html |
-| P7 {#drain-once} | Run one job with `perform_job/3`; drain once | `Engine.Test.settle/2` | `drain_queue` in loops | https://hexdocs.pm/oban/Oban.Testing.html |
+| P7 {#drain-once} | Run one job with `perform_job/3`; drain once | `Engine.Test.settle/2`, `Platform.Test.settle/1` | `drain_queue` in loops | https://hexdocs.pm/oban/Oban.Testing.html |
 | P8 {#seed-state-directly} | Seed state directly; walk an action only when it is under test | `Seed.seed!/2`; `Generators` (`testing-fixtures.md`) | multi-action setup chains | https://hexdocs.pm/ash/testing.html |
 | P9 {#hermetic} | Keep a test hermetic: no internet, no registry, expensive fixtures built once | loopback hosts from `wait-on-events-and-loopback-hosts`; `build-generated-apps-offline-and-once`; `capture-once-and-replay-the-fixture` | real hosts, per-test `mix deps.get`, per-test captures | https://testing.googleblog.com/2017/04/where-do-our-flaky-tests-come-from.html |
 | P10 {#lifecycle-in-the-test} | Tie lifecycle to the test | `start_supervised!/1`, `@tag :tmp_dir`; `on_exit` only for the rest | `spawn` plus `on_exit` teardown, `System.tmp_dir` with `File.rm_rf` | https://hexdocs.pm/ex_unit/ExUnit.Callbacks.html |
@@ -44,8 +44,12 @@ step: a new hit is refused; old hits count under `hygiene_<rule>` in each
 | `wall_clock` | `DateTime.utc_now`, `System.os_time` on the engine's run path | P2 |
 | `internet_host` | a host outside loopback and the reserved names | P9 |
 | `support_require` | `Code.require_file` of a support file | P12 |
-| `stages_drain` | `queue: :stages` | P7 |
 | `oban_testing_use` | `use Oban.Testing` on the product repo in a product test file | P6 |
+
+A product test reaches a package's queue, worker or process only through
+the package's kit or public API (P7): the `platform_mechanics` source rule
+reports a new reach and counts old ones under `platform_mechanics` in each
+app's `test.ceiling`.
 
 ## Enforced today
 

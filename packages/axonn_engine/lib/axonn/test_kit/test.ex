@@ -318,7 +318,7 @@ if Mix.env() == :test do
       %{
         entry: {Axonn.Engine.Test, :settle, 2},
         practice: "drain-once",
-        replaces: [:stages_drain],
+        replaces: [:platform_mechanics],
         example: "test/axonn/engine/settle_test.exs"
       }
     ]

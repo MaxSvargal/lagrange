@@ -821,7 +821,9 @@ defmodule Ops.Gates do
 
     Ops.Gates.SourceRules.load()
 
-    for path <- Ops.Gates.SourceRules.TestHygiene.lower(@root),
+    for path <-
+          Ops.Gates.SourceRules.TestHygiene.lower(@root) ++
+            Ops.Gates.SourceRules.PlatformMechanics.lower(@root),
         do: Mix.shell().info("lowered: #{path}")
   end
 
