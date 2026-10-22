@@ -29,16 +29,32 @@ defmodule Ops.Gates.SourceRules.TestHygiene do
         "the hygiene graders write each row's hit into the trees they check"
     },
     sleep: %{
+      "apps/axonn/test/promoted/let_the_kit_drive_stages/kit_settles_stages_test.exs" =>
+        "the stage-cap graders hold slots with sleeping stages",
       "apps/axonn/test/promoted/hold_every_test_tree_to_one_hygiene_rule_set/generated_app_advice_test.exs" =>
         "the hygiene graders write each row's hit into the trees they check",
       "apps/axonn/test/promoted/hold_every_test_tree_to_one_hygiene_rule_set/test_hygiene_test.exs" =>
         "the hygiene graders write each row's hit into the trees they check"
     },
     support_require: %{
+      "apps/axonn/test/promoted/let_the_kit_drive_stages/kit_settles_stages_test.exs" =>
+        "the stage-cap graders load the gate they grade",
+      "apps/axonn/test/promoted/overlap_the_prepush_steps/prepush_schedule_test.exs" =>
+        "the prepush graders load the gate they grade",
+      "apps/axonn/test/promoted/overlap_the_prepush_steps/prepush_snapshot_test.exs" =>
+        "the prepush graders load the gate they grade",
+      "apps/axonn/test/promoted/overlap_the_prepush_steps/tier_once_test.exs" =>
+        "the prepush graders load the gate they grade",
       "apps/axonn/test/promoted/hold_every_test_tree_to_one_hygiene_rule_set/generated_app_advice_test.exs" =>
         "the hygiene graders load the gate they grade",
       "apps/axonn/test/promoted/hold_every_test_tree_to_one_hygiene_rule_set/test_hygiene_test.exs" =>
         "the hygiene graders load the gate they grade"
+    },
+    polls: %{
+      "apps/axonn/test/promoted/let_the_kit_drive_stages/kit_settles_stages_test.exs" =>
+        "the stage-cap graders time how long the kit's settle waits",
+      "apps/axonn/test/promoted/overlap_the_prepush_steps/prepush_schedule_test.exs" =>
+        "the prepush graders time two steps to show they overlap"
     },
     process_internals: %{
       "apps/axonn_web/test/support/browser_merge.ex" =>

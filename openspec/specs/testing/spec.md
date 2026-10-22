@@ -289,10 +289,13 @@ with other modules of the same run by name, each claimed as one unit or as the
 whole resource. Before the module's first test the run SHALL grant all of its
 claims together, holding each resource to its capacity, and SHALL keep them
 until the module's last test has ended or its process has died. A module whose
-claims do not fit SHALL wait, in the order it asked, and SHALL NOT hold any
-part of its claim while it waits. A name that is not a declared resource
-SHALL fail the module, naming the declared resources. One run SHALL be able to
-set a resource's capacity without editing a file.
+claims do not fit SHALL wait, and SHALL NOT hold any part of its claim while
+it waits. A waiting claim SHALL NOT delay a later claim that fits, except that
+units of a resource SHALL be held back for the oldest waiting exclusive claim
+on it, so that claim is granted once the resource's current holders end. A
+name that is not a declared resource SHALL fail the module, naming the
+declared resources. One run SHALL be able to set a resource's capacity
+without editing a file.
 
 #### Scenario: claims beyond capacity wait {#testing/FR-027/S1}
 - **GIVEN** a resource of capacity 2 and three modules that each claim one unit of it
@@ -324,6 +327,16 @@ set a resource's capacity without editing a file.
 #### Scenario: a plain-case module holds its claim while its tests run {#testing/FR-027/S7}
 - **WHEN** a module on the plain case with the shares kit declares an exclusive claim
 - **THEN** none of that resource is free while its tests run
+
+#### Scenario: a blocked claim does not hold back a free resource {#testing/FR-027/S8}
+- **GIVEN** resource A fully held, a module waiting for a unit of A, and resource B free
+- **WHEN** a later module claims a unit of B
+- **THEN** the later module is granted B at once, while the first keeps waiting
+
+#### Scenario: an exclusive claim is not starved by later unit claims {#testing/FR-027/S9}
+- **GIVEN** a resource of capacity 2 with one unit held, and a module waiting to claim it exclusively
+- **WHEN** later modules keep claiming single units of it
+- **THEN** none of them is granted a unit until the exclusive claim has been granted and released
 
 ### Requirement: `testing/FR-028` — a machine-global module's serial reason names a declared resource
 
@@ -1595,3 +1608,99 @@ A unit held by a run whose OS process is gone SHALL be free.
 - **GIVEN** a machine-wide resource of capacity 1 whose unit is recorded for an OS process that is gone
 - **WHEN** a module claims it
 - **THEN** the claim is granted
+
+### Requirement: `testing/FR-067` — a test settles stage work through the kit, which waits through the shared stage cap on its own run only
+
+A test or a test helper SHALL settle a run's stage work through the
+engine test kit. It SHALL NOT drain the stage queue itself.
+
+The kit's settle SHALL behave as follows:
+- It runs a stage job that was snoozed because the node's stage cap was
+  full once a slot frees, within the test's deadline.
+- It treats the run as settled only when that run's own stages and jobs
+  are done, whatever other tests' stages are doing.
+- When the deadline passes, it fails naming the run, its state and the
+  jobs left.
+
+Hand drains of the stage queue in app test trees SHALL be counted, and the
+count SHALL have a ceiling that only goes down. A test whose subject is the
+queue itself keeps its drain with a stated reason.
+
+#### Scenario: a full cap does not change the outcome {#testing/FR-067/S1}
+- **GIVEN** another process holds both of the node's stage slots for 2 seconds
+- **WHEN** a test starts a one-stage run and settles it through the kit
+- **THEN** the run ends with its stage run once, and the settle returns once a slot frees, without the test retrying
+
+#### Scenario: another test's stage does not hold the settle {#testing/FR-067/S2}
+- **GIVEN** a stage owned by another test that keeps running for 10 seconds
+- **WHEN** a test settles its own one-stage run through the kit
+- **THEN** the settle returns as soon as that run's stage is done, well before the other stage ends
+
+#### Scenario: a new hand drain is reported {#testing/FR-067/S3}
+- **WHEN** an app test file adds a drain of the stage queue
+- **THEN** precommit reports the hand-drain count above its ceiling, naming the file and line
+
+### Requirement: `testing/FR-068` — a stage a test started ends with the test, and no test stops another test's stages
+
+When a test ends, every stage process it started, directly or through a
+process running as the test, SHALL be stopped before the next test
+starts. No test or test helper SHALL stop every stage process on the node.
+
+#### Scenario: a left-running stage frees its slot {#testing/FR-068/S1}
+- **GIVEN** a test that starts two stages which keep running after its last assertion
+- **WHEN** the test ends and the next test starts a run
+- **THEN** both slots are free for the next test, and no stage of the ended test is alive
+
+#### Scenario: stopping every stage is refused {#testing/FR-068/S2}
+- **WHEN** a test file stops each child of the node's stage supervisor
+- **THEN** precommit fails naming the file and line, and points to stopping the stages the test started
+
+### Requirement: `testing/FR-072` — prepush runs independent steps at the same time and reports as a serial run would
+
+Prepush SHALL start a step as soon as every step whose result it reads has
+finished, rather than after the step listed before it. A step SHALL NOT run
+a test file that a concurrent step is running in the same prepush. Prepush
+SHALL report every step's failures, SHALL exit non-zero when any step
+failed, and SHALL print each step's own time and the run's total.
+
+#### Scenario: independent steps overlap {#testing/FR-072/S1}
+- **GIVEN** two steps that read no result of each other, each taking at least one second
+- **WHEN** prepush runs them
+- **THEN** their running intervals overlap, and the total is less than the sum of the two
+
+#### Scenario: every failure is reported {#testing/FR-072/S2}
+- **GIVEN** two concurrent steps that both fail
+- **WHEN** prepush finishes
+- **THEN** it exits non-zero and names both steps' failures
+
+#### Scenario: a file is not run by two concurrent steps {#testing/FR-072/S3}
+- **WHEN** the repeat step and the affected step run at the same time
+- **THEN** no test file appears in both steps' selections
+
+### Requirement: `testing/FR-073` — prepush records passes under the tree it started on
+
+Prepush SHALL compute every pass key from the tree as it was when prepush
+started, and every step SHALL read that one set of keys. A file whose
+closure changed on disk while prepush ran SHALL get no recorded pass from
+that run, and prepush SHALL name it at the end. The change SHALL NOT fail
+the run.
+
+#### Scenario: a file edited during prepush is named and not recorded {#testing/FR-073/S1}
+- **GIVEN** a prepush whose first step is running
+- **WHEN** a test file in the selection is edited before prepush ends
+- **THEN** prepush names that file at the end, its pass is not recorded, and the other files' passes are
+
+#### Scenario: steps share one set of keys {#testing/FR-073/S2}
+- **GIVEN** a file that the repeat step recorded as passing in this prepush
+- **WHEN** the affected step selects files in the same prepush
+- **THEN** that file is not selected
+
+### Requirement: `testing/FR-074` — a test held by a tier's gate lane runs once per prepush
+
+A test tagged with a tier that has a gate lane SHALL run in that lane and
+SHALL NOT also run in the plain or machine-global lanes of the same prepush.
+
+#### Scenario: a tier test is not in the plain pool {#testing/FR-074/S1}
+- **GIVEN** a test file tagged `:integration_reference`, and the gate lanes listed for a prepush
+- **WHEN** the plain and machine-global lanes' files are listed
+- **THEN** the file is in none of them, and it is in the `integration_reference` tier lane
