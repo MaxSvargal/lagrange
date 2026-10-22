@@ -2,7 +2,8 @@ defmodule Axonn.Accounts.Validations.Declared do
   @moduledoc """
   Refuses a write whose `field` holds a value the release's product does not
   declare (`platform/FR-035/S3`). `among: :subjects` checks notification
-  subjects, `among: :kinds` guidance kinds. A stored value is never checked,
+  subjects, `among: :channels` their channels (`accounts/FR-041`), `among:
+  :kinds` guidance kinds. A stored value is never checked,
   so a row the product stopped declaring still reads.
   """
   use Ash.Resource.Validation
@@ -11,9 +12,9 @@ defmodule Axonn.Accounts.Validations.Declared do
 
   @impl true
   def init(opts) do
-    if is_atom(opts[:field]) and opts[:among] in [:subjects, :kinds],
+    if is_atom(opts[:field]) and opts[:among] in [:subjects, :channels, :kinds],
       do: {:ok, opts},
-      else: {:error, "expects field: atom and among: :subjects or :kinds"}
+      else: {:error, "expects field: atom and among: :subjects, :channels or :kinds"}
   end
 
   @impl true
@@ -36,5 +37,6 @@ defmodule Axonn.Accounts.Validations.Declared do
   end
 
   defp declared(:subjects), do: Declaration.subject_names()
+  defp declared(:channels), do: Declaration.channel_names()
   defp declared(:kinds), do: Declaration.kinds()
 end
