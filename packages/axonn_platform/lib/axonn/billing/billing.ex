@@ -264,17 +264,18 @@ defmodule Axonn.Billing do
   end
 
   @doc """
-  Asks the provider to move `subscription` to `plan`. The mirror follows the
-  provider's event.
+  An operator's move of `subscription` to `plan`, audited with `reason`:
+  charged and applied at once for a subscription the platform owns, asked
+  of the provider for one it still owns.
   """
   def request_plan_change(subscription, plan, reason, opts),
     do: request_subscription_plan_change(subscription.id, plan.id, reason, opts)
 
-  @doc "Asks the provider to cancel `subscription`."
+  @doc "An operator's cancellation of `subscription` at its period end, audited with `reason`."
   def request_cancel(subscription, reason, opts),
     do: request_subscription_cancel(subscription.id, reason, opts)
 
-  @doc "Asks the provider to credit the customer `amount` in the minor unit."
+  @doc "An operator's credit of `amount` in the minor unit to `subscription`'s customer."
   def request_credit(subscription, amount, reason, opts),
     do: request_subscription_credit(subscription.id, amount, reason, opts)
 
@@ -284,6 +285,9 @@ defmodule Axonn.Billing do
   defdelegate checkout_pending?(tenant_id), to: Axonn.Billing.Subscriptions, as: :pending?
   defdelegate notification(conn), to: Axonn.Billing.Subscriptions
   defdelegate pay_now(subscription, return_url, opts), to: Axonn.Billing.Subscriptions
+  defdelegate change_plan(subscription, plan), to: Axonn.Billing.Subscriptions
+  defdelegate cancel(subscription), to: Axonn.Billing.Subscriptions
+  defdelegate owned?(subscription), to: Axonn.Billing.Subscriptions
 
   @doc "Credit packs (`billing/FR-022`): `Axonn.Billing.CreditPacks`."
   defdelegate seed_credit_packs(), to: Axonn.Billing.CreditPacks, as: :seed

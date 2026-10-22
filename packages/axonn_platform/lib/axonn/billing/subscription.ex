@@ -339,8 +339,9 @@ defmodule Axonn.Billing.Subscription do
 
     action :request_plan_change do
       description("""
-      Asks the provider to move the subscription to another plan. Writes
-      nothing: the mirror follows the provider's event.
+      An operator's move of the subscription to another plan, audited. One
+      the platform owns is charged the prorated difference and moved once it
+      is paid; a declined charge is refused with its reason.
       """)
 
       argument(:subscription_id, :uuid, allow_nil?: false)
@@ -353,8 +354,8 @@ defmodule Axonn.Billing.Subscription do
 
     action :request_cancel do
       description("""
-      Asks the provider to cancel the subscription. Writes nothing: the
-      mirror follows the provider's event.
+      An operator's cancellation, audited: the subscription ends at its
+      period end.
       """)
 
       argument(:subscription_id, :uuid, allow_nil?: false)
@@ -366,8 +367,8 @@ defmodule Axonn.Billing.Subscription do
 
     action :request_credit do
       description("""
-      Asks the provider to credit the customer's balance, in the currency's
-      minor unit. Writes nothing here.
+      An operator's credit to the customer, in the currency's minor unit,
+      audited: refunded from the subscription's latest payment.
       """)
 
       argument(:subscription_id, :uuid, allow_nil?: false)

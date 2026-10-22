@@ -376,7 +376,9 @@ defmodule Axonn.Billing.Subscriptions do
          DateTime.compare(now, subscription.retry_at) != :lt)
   end
 
-  defp owned?(subscription),
+  @doc "Whether the platform, not a provider, renews `subscription`."
+  @spec owned?(Subscription.t()) :: boolean()
+  def owned?(subscription),
     do: is_nil(subscription.subscription_ref) or not is_nil(subscription.converted_at)
 
   defp renewal_charge(subscription) do
@@ -535,18 +537,27 @@ defmodule Axonn.Billing.Subscriptions do
   for what is left of the period is charged to the saved method, and the
   plan changes once that charge is paid. A change that costs nothing applies
   at once. A charge not paid leaves the plan as it was and answers
-  `{:declined, reason}`, `{:requires_action, url}` or `:pending`.
+  `{:declined, reason}`, `{:requires_action, url}` or `:pending`. `opts`:
+  `key` names the request in the charge's key, for one an operator made.
   """
-  @spec change_plan(Subscription.t(), Plan.t(), DateTime.t()) ::
+  @spec change_plan(Subscription.t(), Plan.t(), DateTime.t(), keyword()) ::
           {:ok, Subscription.t()} | {:error, term()}
-  def change_plan(%Subscription{} = subscription, %Plan{} = plan, now \\ DateTime.utc_now()) do
+  def change_plan(
+        %Subscription{} = subscription,
+        %Plan{} = plan,
+        now \\ DateTime.utc_now(),
+        opts \\ []
+      ) do
     with {:ok, subscription} <- Ash.get(Subscription, subscription.id, load: [:plan], authorize?: false) do
       case upgrade_amount(subscription, plan, now) do
         0 ->
           Billing.change_subscription_plan(subscription, plan.id, authorize?: false)
 
         amount ->
-          key_id = "#{subscription.id}-plan-#{subscription.plan_id}-#{plan.id}"
+          key_id =
+            Keyword.get_lazy(opts, :key, fn ->
+              "#{subscription.id}-plan-#{subscription.plan_id}-#{plan.id}"
+            end)
 
           with {:ok, charge} <- plan_change_charge(subscription, plan, amount, key_id),
                {:ok, charge} <- charge(charge, subscription, key_id) do
@@ -612,6 +623,33 @@ defmodule Axonn.Billing.Subscriptions do
   @spec cancel(Subscription.t()) :: {:ok, Subscription.t()} | {:error, term()}
   def cancel(%Subscription{} = subscription),
     do: Billing.cancel_subscription(subscription, authorize?: false)
+
+  @doc """
+  Credits `amount` back to the customer of `subscription`, as a refund of
+  its latest paid charge under `key`. More than that charge took is refused.
+  """
+  @spec credit(Subscription.t(), pos_integer(), String.t()) :: {:ok, map()} | {:error, term()}
+  def credit(%Subscription{} = subscription, amount, key) do
+    SubscriptionCharge
+    |> Ash.Query.filter(subscription_id == ^subscription.id and state == :paid and not is_nil(ref))
+    |> Ash.Query.sort(paid_at: :desc)
+    |> Ash.Query.limit(1)
+    |> Ash.Query.set_tenant(subscription.tenant_id)
+    |> Ash.read_one(authorize?: false)
+    |> case do
+      {:ok, %SubscriptionCharge{amount: paid} = charge} when paid >= amount ->
+        Payments.refund(charge.ref, %{amount: amount, currency: charge.currency}, "credit-#{key}")
+
+      {:ok, %SubscriptionCharge{amount: paid}} ->
+        {:error, "the latest payment was #{paid}; credit at most that"}
+
+      {:ok, nil} ->
+        {:error, "the subscription has no payment to credit"}
+
+      {:error, error} ->
+        {:error, error}
+    end
+  end
 
   @doc """
   Renews every subscription due at `now` and records consumption that
