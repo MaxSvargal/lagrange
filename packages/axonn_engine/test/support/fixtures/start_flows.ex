@@ -48,3 +48,42 @@ defmodule Axonn.Engine.Test.StartFlows.Brief do
     )
   end
 end
+
+defmodule Axonn.Engine.Test.StartFlows.Clip do
+  @moduledoc """
+  A flow started from an uploaded video, whose cut a person can replace
+  with a file of their own (`agents/FR-483`).
+  """
+  use Axonn.Engine.Flow
+
+  alias Axonn.Engine.Test.AskFlows.Bodies.Write
+
+  pipeline_name(:flow_start_clip)
+  conversation(false)
+  capacity(holds_tenant_slot?: false)
+
+  start_form do
+    title("Cut a clip")
+    description("A clip cut from a video.")
+
+    input(:clip, Axonn.Assets.Upload,
+      constraints: [accept: ["video/*"], max_bytes: 1_000_000],
+      label: "Video"
+    )
+  end
+
+  gates do
+    gate :clip_review do
+      label("Waiting for you to review the cut")
+      description("The cut is ready and waits for a person.")
+      input(:file, Axonn.Assets.Upload, constraints: [accept: ["video/*"]], label: "File")
+      action(:approve, label: "Approve", style: :primary, inputs: [])
+      action(:swap, label: "Use my file", inputs: [:file], effect: {:replace, :file})
+    end
+  end
+
+  flow do
+    step(:clip_cut, run: Write, ask: :clip_review, label: "Cutting", description: "Cuts the clip.")
+    step(:clip_post, run: Write, inputs: [:clip_cut], label: "Posting", description: "Posts the cut.")
+  end
+end
