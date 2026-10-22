@@ -1,0 +1,109 @@
+defmodule Gatehouse.OpenSpec.Tree do
+  @moduledoc """
+  The OpenSpec tree read once, for every check over it. Paths are relative
+  to the project root.
+
+  * `entries` -- every directory under `changes/` except `archive`,
+    whether or not it holds a `.openspec.yaml`.
+  * `changes` -- the entries that do, each with its `.openspec.yaml` body, its
+    `tasks.md` body (or `nil`) and its delta specs.
+  * `specs` -- `specs/*/spec.md`, as `{capability, path, body}`.
+  * `archived_deltas` -- `changes/archive/*/specs/*/spec.md`, as
+    `{change, path, body}`, oldest first.
+  """
+
+  defstruct root: ".",
+            dir: "openspec",
+            present?: false,
+            entries: [],
+            changes: [],
+            specs: [],
+            archived_deltas: []
+
+  @type change :: %{
+          id: String.t(),
+          dir: String.t(),
+          yaml_path: String.t(),
+          yaml: String.t(),
+          tasks_path: String.t(),
+          tasks: String.t() | nil,
+          deltas: [{String.t(), String.t(), String.t()}]
+        }
+
+  @type t :: %__MODULE__{
+          root: Path.t(),
+          dir: String.t(),
+          present?: boolean(),
+          entries: [String.t()],
+          changes: [change()],
+          specs: [{String.t(), String.t(), String.t()}],
+          archived_deltas: [{String.t(), String.t(), String.t()}]
+        }
+
+  @doc "Reads the tree under `root`, at the `openspec:` section's `root`."
+  @spec load(Path.t(), keyword()) :: t()
+  def load(root \\ Gatehouse.Config.root(), settings \\ nil) do
+    settings = settings || Gatehouse.OpenSpec.settings(root)
+    dir = settings[:root]
+    changes = changes_dir(dir)
+
+    if File.dir?(Path.join(root, changes)) do
+      entries =
+        Path.join(root, changes)
+        |> File.ls!()
+        |> Enum.reject(&(&1 == "archive"))
+        |> Enum.filter(&File.dir?(Path.join([root, changes, &1])))
+        |> Enum.sort()
+
+      %__MODULE__{
+        root: root,
+        dir: dir,
+        present?: true,
+        entries: entries,
+        changes: entries |> Enum.map(&change(root, changes, &1)) |> Enum.reject(&is_nil/1),
+        specs: read_all(root, Path.join(dir, "specs/*/spec.md"), -2),
+        archived_deltas: read_all(root, Path.join(changes, "archive/*/specs/*/spec.md"), -4)
+      }
+    else
+      %__MODULE__{root: root, dir: dir}
+    end
+  end
+
+  @doc "The changes directory under an OpenSpec `dir`."
+  def changes_dir(dir), do: Path.join(dir, "changes")
+
+  defp change(root, changes, id) do
+    dir = Path.join(changes, id)
+    yaml_path = Path.join(dir, ".openspec.yaml")
+    tasks_path = Path.join(dir, "tasks.md")
+
+    if File.exists?(Path.join(root, yaml_path)) do
+      %{
+        id: id,
+        dir: dir,
+        yaml_path: yaml_path,
+        yaml: File.read!(Path.join(root, yaml_path)),
+        tasks_path: tasks_path,
+        tasks: read(root, tasks_path),
+        deltas: read_all(root, Path.join(dir, "specs/*/spec.md"), -2)
+      }
+    end
+  end
+
+  defp read(root, path) do
+    case File.read(Path.join(root, path)) do
+      {:ok, body} -> body
+      {:error, _} -> nil
+    end
+  end
+
+  defp read_all(root, pattern, index) do
+    root
+    |> Path.join(pattern)
+    |> Path.wildcard()
+    |> Enum.sort()
+    |> Enum.map(fn path ->
+      {path |> Path.split() |> Enum.at(index), Path.relative_to(path, root), File.read!(path)}
+    end)
+  end
+end

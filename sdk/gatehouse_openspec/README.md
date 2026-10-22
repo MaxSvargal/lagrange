@@ -1,0 +1,43 @@
+# Gatehouse.OpenSpec
+
+The OpenSpec process checks for [gatehouse](../gatehouse): each is a
+`Gatehouse.Check` over a project's `openspec/` tree, and a gate lists the
+ones it runs.
+
+```elixir
+{:gatehouse_openspec, "~> 0.1", only: [:dev, :test], runtime: false}
+```
+
+The package claims `openspec:` in `.gatehouse.exs`:
+
+```elixir
+[
+  extensions: [Gatehouse.OpenSpec],
+  openspec: [
+    root: "openspec",
+    trees: ["."],
+    source_dirs: ["lib", "test/support"],
+    unlinked: "unlinked_scenarios.baseline"
+  ],
+  mutation: [recorder: Gatehouse.OpenSpec.MutationRecorder]
+]
+```
+
+| Check | Finds |
+| --- | --- |
+| `Gatehouse.OpenSpec.ChangeShape` | a directory under `changes/` with no `.openspec.yaml` |
+| `Gatehouse.OpenSpec.Validity` | a change or spec `openspec validate --all` rejects |
+| `Gatehouse.OpenSpec.Ids` | a requirement id claimed twice |
+| `Gatehouse.OpenSpec.Status` | a change whose `status:` is missing, unknown or contradicts its tasks |
+| `Gatehouse.OpenSpec.ContractTestLocation` | a contract test filed where its change could edit it |
+| `Gatehouse.OpenSpec.PendingGraders` | a `pending:` tag naming no open task |
+| `Gatehouse.OpenSpec.ArchivedScenarios` | an archived scenario test with no, or a dangling, `# promoted-to:` line |
+| `Gatehouse.OpenSpec.ScenarioLinks` | a scenario no test keys, and a test key naming nothing |
+| `Gatehouse.OpenSpec.GraderRefs` | a grader's `source_of(Module)` naming a module no file defines |
+
+| Task | Does |
+| --- | --- |
+| `mix gatehouse.openspec.check` | runs every check above in order |
+| `mix gatehouse.openspec.ids` | lists requirement id collisions |
+| `mix gatehouse.openspec.status` | lists, or fixes, change statuses |
+| `mix gatehouse.openspec.id_next CAPABILITY` | prints the next free requirement id |

@@ -38,9 +38,20 @@ defmodule Gatehouse.Mutation.CLI do
 
   def main(argv, root \\ File.cwd!()) do
     case OptionParser.parse(argv, strict: @switches) do
-      {parsed, [], []} -> execute(parsed, root)
+      {parsed, [], []} -> parsed |> validate!(root) |> execute(root)
       {_, rest, invalid} -> usage!("unknown arguments: #{inspect(rest ++ invalid)}")
     end
+  end
+
+  defp validate!(parsed, root) do
+    asked = Keyword.take(parsed, @recorder_flags)
+    recorder = if asked != [], do: Gatehouse.Mutation.settings(root)[:recorder]
+
+    if recorder && Code.ensure_loaded?(recorder) && function_exported?(recorder, :validate, 1) do
+      with {:error, message} <- recorder.validate(asked), do: usage!(message)
+    end
+
+    parsed
   end
 
   defp usage!(message), do: Mix.raise("mix gatehouse.mutate: #{message}\n\n" <> @moduledoc)

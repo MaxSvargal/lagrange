@@ -1,0 +1,70 @@
+defmodule Gatehouse.OpenSpec do
+  @moduledoc """
+  The OpenSpec process checks (`verification/FR-068`). Claims `openspec:`
+  in `.gatehouse.exs`:
+
+  * `root` -- the OpenSpec directory, `"openspec"` by default.
+  * `trees` -- directories that are, or hold, projects with a `test/`
+    directory (`["."]` for a single project, `["apps"]` for an umbrella).
+  * `source_dirs` -- each project's directories a test key may name a
+    module in; `sources` -- further directories under the root.
+  * `unlinked` -- the baseline of scenarios no test keys yet.
+  * `validate` -- the command that validates the tree, `tolerated_invalid`
+    the names it may reject.
+  * `statuses` and `renames` -- the `status:` vocabulary, and the words
+    `mix gatehouse.openspec.status --fix` rewrites.
+  * `graders` -- globs of the files whose `source_of(Module)` references
+    are checked; `misfiled_contracts` and `tolerated_contracts` -- globs
+    of contract tests filed outside their change, and those let stand.
+  * `mutate` -- the command a survivor's task names.
+  """
+
+  @behaviour Gatehouse.Config.Section
+
+  @defaults [
+    root: "openspec",
+    trees: ["."],
+    source_dirs: ["lib", "test/support"],
+    sources: [],
+    unlinked: nil,
+    validate: ["openspec", "validate", "--all", "--no-interactive"],
+    tolerated_invalid: [],
+    statuses: ~w(draft approved in-progress verified archived),
+    renames: %{"proposed" => "draft", "complete" => "in-progress"},
+    graders: nil,
+    misfiled_contracts: [],
+    tolerated_contracts: [],
+    mutate: "mix gatehouse.mutate"
+  ]
+
+  @impl true
+  def key, do: :openspec
+
+  @impl true
+  def validate(section), do: Keyword.validate!(section, @defaults)
+
+  @doc "The `openspec:` section under `root` with its defaults filled in."
+  def settings(root \\ Gatehouse.Config.root()) do
+    settings = validate(Gatehouse.Config.section(:openspec, root))
+
+    Keyword.update!(settings, :graders, fn
+      nil -> [Path.join(settings[:root], "changes/*/contract/*.exs")]
+      globs -> globs
+    end)
+  end
+
+  @doc "The checks `mix gatehouse.openspec.check` runs, in order."
+  def checks do
+    [
+      Gatehouse.OpenSpec.ChangeShape,
+      Gatehouse.OpenSpec.Validity,
+      Gatehouse.OpenSpec.Ids,
+      Gatehouse.OpenSpec.Status,
+      Gatehouse.OpenSpec.ContractTestLocation,
+      Gatehouse.OpenSpec.PendingGraders,
+      Gatehouse.OpenSpec.ScenarioLinks,
+      Gatehouse.OpenSpec.ArchivedScenarios,
+      Gatehouse.OpenSpec.GraderRefs
+    ]
+  end
+end
