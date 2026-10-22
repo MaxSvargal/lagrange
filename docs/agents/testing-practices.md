@@ -45,7 +45,7 @@ step: a new hit is refused; old hits count under `hygiene_<rule>` in each
 | `internet_host` | a host outside loopback and the reserved names | P9 |
 | `support_require` | `Code.require_file` of a support file | P12 |
 | `stages_drain` | `queue: :stages` | P7 |
-| `oban_testing_use` | `use Oban.Testing` on the product repo in a product test file | P6 |
+| `oban_testing_use` | `use Oban.Testing` in a test | P6 |
 
 ## Enforced today
 
