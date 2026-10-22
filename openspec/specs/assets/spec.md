@@ -505,6 +505,25 @@ that does not exist.
 - **WHEN** a member of A requests A's asset, then bytes 0–99 of it, then B's asset
 - **THEN** the first answer is `200` with the derived type and `nosniff`, the second is `206` with 100 bytes, and the third is the same `404` body as an id that names nothing
 
+### Requirement: `assets/FR-023` — every download keeps its file's name
+
+Every response that hands a person a file SHALL name it with an
+RFC 6266 disposition: an ASCII `filename` with quotes, backslashes and
+control bytes removed or escaped, and a UTF-8 `filename*` carrying the
+name exactly. This SHALL hold for a stored asset, a run's deliverable and
+a zip of several. Whether the file is
+rendered in place or saved stays the decision `assets/FR-008` makes.
+
+#### Scenario: an asset with a Cyrillic name downloads under it {#assets/FR-023/S1}
+- **GIVEN** a stored PDF asset whose file name is `обложка.pdf`
+- **WHEN** a member of its tenant downloads it
+- **THEN** the response is an attachment whose `filename*` decodes to `обложка.pdf`, and whose `filename` is ASCII
+
+#### Scenario: a name cannot split the header {#assets/FR-023/S2}
+- **GIVEN** a stored asset whose file name contains a quote, a backslash and a line break
+- **WHEN** it is downloaded
+- **THEN** the response carries one `content-disposition` header, and no other header is added by the name
+
 ## Declared contract
 
 Generated from the Ash DSL. Never hand-edited — change the resource and run
