@@ -112,6 +112,15 @@ defmodule AxonnGen.TestHygiene do
       hint: "on the run, which waits for its stages and leaves other tests' alone",
       anchor: "drain-once",
       since: "let-the-kit-drive-stages"
+    },
+    %{
+      name: :oban_testing_use,
+      match: {:regex, [~S/(?m)^[ \t]*use Oban\.Testing,\s*repo: Axonn\.Repo\b/]},
+      trees: :tests,
+      instead: "use AxonnTestKit.DataCase",
+      hint: "through the product case template (Axonn.DataCase or a ConnCase), which declares it",
+      anchor: "owner-per-test",
+      since: "declare-test-setup-once"
     }
   ]
 

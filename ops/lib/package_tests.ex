@@ -200,12 +200,33 @@ defmodule Ops.PackageTests do
     dir |> sources() |> Enum.map(&line_total(dir, &1)) |> Enum.sum()
   end
 
-  @doc "The test files under `dir/test` that `use` a case with `async: false`."
+  @doc """
+  The `*_test.exs` files under `dir/test` whose code `use`s a `…Case` with
+  `async: false`; a heredoc or a support script does not count.
+  """
   def sync_count(dir) do
-    Enum.count(sources(dir), fn file ->
-      Enum.any?(lines(dir, file), &Regex.match?(@sync_use, &1))
-    end)
+    dir
+    |> sources()
+    |> Enum.filter(&String.ends_with?(&1, "_test.exs"))
+    |> Enum.count(&sync_case?(dir |> Path.join(&1) |> File.read!()))
   end
+
+  defp sync_case?(source) do
+    case Code.string_to_quoted(source) do
+      {:ok, ast} ->
+        ast
+        |> Macro.prewalk(false, fn node, found -> {node, found or sync_use?(node)} end)
+        |> elem(1)
+
+      {:error, _} ->
+        source |> String.split("\n") |> Enum.any?(&Regex.match?(@sync_use, &1))
+    end
+  end
+
+  defp sync_use?({:use, _, [{:__aliases__, _, parts}, opts]}) when is_list(opts),
+    do: String.ends_with?(Atom.to_string(List.last(parts)), "Case") and opts[:async] == false
+
+  defp sync_use?(_node), do: false
 
   @doc """
   Each count of `counts` over its row in `dir/test.ceiling`, as findings

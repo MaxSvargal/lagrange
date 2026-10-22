@@ -4,7 +4,7 @@ defmodule Axonn.Engine.Test.GeneratorRows do
   the action accepts pinned (`testing/FR-005`).
   """
 
-  @fixture_keys [:scope, :actor, :authorize?, :project]
+  @fixture_keys [:scope, :actor, :authorize?, :project, :environment, :artifact]
 
   @doc """
   Builds and stores a row of `resource` through `action`. `inputs` may hold

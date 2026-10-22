@@ -22,13 +22,13 @@ defmodule Ops.Gates.SourceRules.JourneyWaits do
     "apps/axonn_web/test/axonn_web/browser/transcript_test.exs" => "waits on server-side state",
     "apps/axonn_web/test/axonn_web/browser/canvas_editor_test.exs" =>
       "waits on the host's own bridge state",
-    "apps/axonn_web/test/promoted/build_a_native_canvas_editor/support/canvas.exs" =>
+    "apps/axonn_web/test/promoted/build_a_native_canvas_editor/support/canvas.ex" =>
       "locates frames and the bridge",
-    "apps/axonn_web/test/promoted/place_images_in_the_editor/support/images.exs" =>
+    "apps/axonn_web/test/promoted/place_images_in_the_editor/support/images.ex" =>
       "waits on server-side state",
-    "apps/axonn_web/test/promoted/support/canvas_pointer.exs" => "waits on pointer geometry",
-    "apps/axonn_web/test/promoted/support/tailwind_design.exs" => "waits on server-side state",
-    "apps/axonn_web/test/promoted/support/widths.exs" => "waits on layout"
+    "apps/axonn_web/test/promoted/support/canvas_pointer.ex" => "waits on pointer geometry",
+    "apps/axonn_web/test/promoted/support/tailwind_design.ex" => "waits on server-side state",
+    "apps/axonn_web/test/promoted/support/widths.ex" => "waits on layout"
   }
 
   def rules do

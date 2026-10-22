@@ -60,6 +60,13 @@ defmodule Ops.Gates.SourceRules.TestHygiene do
       "apps/axonn_web/test/support/browser_merge.ex" =>
         "the browser client's proxy merges the view's own state"
     },
+    oban_testing_use: %{
+      "apps/axonn/test/support/data_case.ex" => "the case template that declares it",
+      "apps/axonn_web/test/support/conn_case.ex" => "the case template that declares it",
+      "apps/axonn_admin/test/support/conn_case.ex" => "the case template that declares it",
+      "apps/axonn_web/test/axonn_web/browser/studio_shell_test.exs" =>
+        "a browser helper module beside the test, on no case template"
+    },
     wall_clock: %{
       "packages/axonn_engine/lib/axonn/engine/clock.ex" =>
         "the engine clock is the one reader of the wall clock"

@@ -4,7 +4,6 @@ defmodule Axonn.Engine.Test.SharedHelpers do
   module uses with `import Axonn.Engine.Test.SharedHelpers, only: [...]`.
   """
 
-  import ExUnit.Callbacks, only: [on_exit: 1]
   import Ecto.Query, only: [from: 2]
 
   alias Axonn.Engine
@@ -125,20 +124,6 @@ defmodule Axonn.Engine.Test.SharedHelpers do
     end
   rescue
     ArgumentError -> :axonn
-  end
-
-  def put_config(key, overrides) do
-    app = config_app(key)
-    previous = Axonn.Config.get_env(app, key)
-
-    Application.put_env(app, key, Keyword.merge(previous || [], overrides))
-
-    on_exit(fn ->
-      case previous do
-        nil -> Application.delete_env(app, key)
-        config -> Application.put_env(app, key, config)
-      end
-    end)
   end
 
   def reload(record), do: Ash.get!(record.__struct__, record.id, authorize?: false)
