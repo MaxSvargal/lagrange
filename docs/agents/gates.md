@@ -151,7 +151,9 @@ declares no fix, and `mix gates.check --write` regenerates it.
   mechanical fix. `--dry-run` prints the commands. (check: apps/axonn/test/mix_tasks/gates_test.exs)
 - **Steps marked `diff` are scoped to the diff** (`Axonn.DiffScope`, fed
   by `Axonn.ChangedFiles`); when the diff cannot be read, a step runs whole.
-  `prepush` runs every step whole.
+  `prepush` runs every step whole; a rerun skips a step that passed on the
+  same working tree, or on one whose differences its scope skips
+  (`verification/FR-069`, `_build/prepush.passed`).
 - **Only a Claude Code session's commit runs `precommit`**, via the `elixir`
   plugin's hook; `.githooks/` has `commit-msg` and `pre-push`.
 - **`test` is not in `precommit`:** the suite made each commit wait minutes.
