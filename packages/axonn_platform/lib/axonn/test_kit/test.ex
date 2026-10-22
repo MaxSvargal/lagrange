@@ -51,8 +51,9 @@ if Mix.env() == :test do
 
       cond do
         ran == 0 -> :ok
-        System.monotonic_time(:millisecond) >= deadline -> raise left_message(queues)
-        true -> settle(queues, deadline)
+        System.monotonic_time(:millisecond) < deadline -> settle(queues, deadline)
+        left(queues) == [] -> :ok
+        true -> raise left_message(left(queues))
       end
     end
 
@@ -63,18 +64,19 @@ if Mix.env() == :test do
       |> Enum.sum()
     end
 
-    defp left_message(queues) do
+    defp left(queues) do
       names = Enum.map(queues, &Atom.to_string/1)
 
-      left =
-        Oban.Repo.all(
-          Oban.config(),
-          from(j in Oban.Job,
-            where: j.state == "available" and j.queue in ^names,
-            select: {j.queue, j.worker}
-          )
+      Oban.Repo.all(
+        Oban.config(),
+        from(j in Oban.Job,
+          where: j.state == "available" and j.queue in ^names,
+          select: {j.queue, j.worker}
         )
+      )
+    end
 
+    defp left_message(left) do
       "Axonn.Platform.Test.settle/1: the deadline passed with jobs left: " <>
         (left
          |> Enum.group_by(&elem(&1, 0), &elem(&1, 1))

@@ -177,7 +177,7 @@ defmodule Axonn.Engine.Test.AskFlows.Write do
       description: "Writes the text."
     )
 
-    step(:publish, run: B.Write, label: "Publishing", description: "Publishes the text.")
+    step(:post, run: B.Write, label: "Posting", description: "Posts the text.")
   end
 end
 

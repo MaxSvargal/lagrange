@@ -30,6 +30,15 @@ defmodule Axonn.Platform.Test.SettleTest do
     assert_received :settled
   end
 
+  @tag subject: "Axonn.Platform.Test.settle/last-pass-past-deadline"
+  test "a pass that empties the queues past the deadline settles" do
+    reply = self() |> :erlang.term_to_binary() |> Base.encode64()
+    {:ok, _} = Oban.insert(Hop.new(%{"reply" => reply, "hops" => 0}))
+
+    assert :ok = Axonn.Platform.Test.settle(deadline_ms: 0)
+    assert_received :settled
+  end
+
   @tag subject: "Axonn.Platform.Test.settle/scheduled-job-left"
   test "a job scheduled later is left" do
     {:ok, job} = Oban.insert(Hop.new(%{"hops" => 0, "reply" => ""}, schedule_in: 3_600))

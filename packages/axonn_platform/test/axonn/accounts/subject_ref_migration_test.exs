@@ -59,7 +59,7 @@ defmodule Axonn.Accounts.SubjectRefMigrationTest do
     %{tenant: tenant, project_id: project_id}
   end
 
-  @tag subject: "Axonn.Accounts/rows-their-unique-index-recipients"
+  @tag subject: "Axonn.Accounts/rows-survive-a-subject-ref-rollback"
   test "rows, their unique index and recipients survive a rollback and a forward run", ctx do
     before = {rows("subject_ref", ctx.tenant.id), recipients(ctx)}
     assert [report_failed: [_], report_ready: [_], member_joined: [_, _]] = elem(before, 1)
