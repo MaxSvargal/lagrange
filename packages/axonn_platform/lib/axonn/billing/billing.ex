@@ -297,7 +297,6 @@ defmodule Axonn.Billing do
     to: Axonn.Billing.CreditPacks,
     as: :buy
 
-  defdelegate credit_pack_notification(conn), to: Axonn.Billing.CreditPacks, as: :notification
   defdelegate confirm_credit_purchase(purchase), to: Axonn.Billing.CreditPacks, as: :confirm
   defdelegate open_credit_purchases(tenant_id), to: Axonn.Billing.CreditPacks, as: :open_purchases
   defdelegate credit_balance(tenant_id), to: Axonn.Billing.CreditPacks, as: :balance
@@ -305,6 +304,15 @@ defmodule Axonn.Billing do
   @doc "Whether a payments provider takes this release's payments."
   @spec payments?() :: boolean()
   def payments?, do: not is_nil(Axonn.Billing.Payments.provider())
+
+  @doc "Whether `source` is the payments provider's notification source."
+  @spec payments_source?(String.t()) :: boolean()
+  def payments_source?(source) do
+    case Axonn.Billing.Payments.provider() do
+      nil -> false
+      provider -> provider.id() == source
+    end
+  end
 
   @doc "Where `tenant_id` stands in its period: `Axonn.Billing.PeriodStanding`."
   @spec period_standing(Ash.UUID.t()) ::
