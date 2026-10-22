@@ -2,7 +2,8 @@ if Mix.env() == :test do
   defmodule Axonn.TestKit.GeneratedApp.DepsCache do
     @moduledoc """
     The run's dependency cache for test-generated apps (`testing/FR-042`):
-    one directory per lockfile, named by the SHA-256 of its bytes, holding
+    one directory per lockfile and the `mix.exs` files that resolve against
+    it, named by the SHA-256 of their bytes, holding
     the locked dependencies' sources and a hex home whose registry cache
     lets a generated app's `mix deps.get` resolve with `HEX_OFFLINE=1`.
     """
@@ -22,9 +23,14 @@ if Mix.env() == :test do
       end
     end
 
-    @doc "The cache key of a lockfile's bytes."
-    @spec key(binary()) :: String.t()
-    def key(lock), do: :crypto.hash(:sha256, lock) |> Base.encode16(case: :lower)
+    @doc "The cache key of a lockfile's and its manifests' bytes."
+    @spec key(iodata()) :: String.t()
+    def key(bytes), do: :crypto.hash(:sha256, bytes) |> Base.encode16(case: :lower)
+
+    defp manifests(app_root) do
+      [Path.join(app_root, "mix.lock"), Path.join(app_root, "mix.exs")] ++
+        Enum.sort(Path.wildcard(Path.join(app_root, "vendor/*/mix.exs")))
+    end
 
     @doc """
     The cache for the project at `app_root`, built when no cache holds its
@@ -34,8 +40,7 @@ if Mix.env() == :test do
     """
     @spec ensure(Path.t(), keyword()) :: {:built | :reused, Path.t()} | {:error, String.t()}
     def ensure(app_root, opts \\ []) do
-      lock = File.read!(Path.join(app_root, "mix.lock"))
-      key = key(lock)
+      key = app_root |> manifests() |> Enum.map(&File.read!/1) |> key()
       dir = Path.join(Keyword.get_lazy(opts, :root, &root/0), key)
 
       if whole?(dir) do

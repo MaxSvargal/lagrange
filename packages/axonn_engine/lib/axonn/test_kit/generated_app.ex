@@ -643,9 +643,9 @@ if Mix.env() == :test do
     end
 
     defp fetched(dir, :run_cache, extra) do
-      clone_dependencies(dir)
       env = DepsCache.clone_into!(cached!(dir), dir)
       {output, status} = shell(dir, [{"MIX_ENV", "test"} | env] ++ extra, "mix deps.get")
+      clone_dependencies(dir)
       {output, status, env}
     end
 
