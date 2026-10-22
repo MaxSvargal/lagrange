@@ -45,7 +45,7 @@ defmodule Ops.Layers do
   end
 
   def references(path) do
-    own = Ops.SourceCache.fetch(__MODULE__, :references, path, &web_references/1)
+    own = Gatehouse.SourceCache.fetch(__MODULE__, :references, path, &web_references/1)
     Enum.uniq(Ops.ContextExports.references(path) ++ own)
   end
 
@@ -112,13 +112,14 @@ defmodule Ops.Layers do
       {kind, file, module}
     end
     |> Enum.sort()
-    |> tap(fn _ -> Ops.SourceCache.save() end)
+    |> tap(fn _ -> Gatehouse.SourceCache.save() end)
   end
 
   @doc "Each `Ash.Domain` under `files` with the resources its `resources` block lists, read from source."
   def domains(root, files) do
     for file <- files,
-        domain <- Ops.SourceCache.fetch(__MODULE__, :domains, Path.join(root, file), &domains/1),
+        domain <-
+          Gatehouse.SourceCache.fetch(__MODULE__, :domains, Path.join(root, file), &domains/1),
         do: domain
   end
 

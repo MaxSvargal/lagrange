@@ -14,7 +14,7 @@ defmodule Ops.Gates.SourceRules.Telemetry do
 
   @behaviour Gatehouse.SourceRules
 
-  import Ops.Gates.SourceRules, only: [files: 2, rule: 2]
+  import Gatehouse.SourceRules, only: [files: 2, rule: 2]
 
   @declaration_modules [
     Axonn.Accounts.Telemetry,

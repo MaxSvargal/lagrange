@@ -9,6 +9,9 @@ defmodule Ops.TestKitPaths do
 
   @test_kit ~r{(^|/)packages/[^/]+/lib/axonn/test_kit/|(^|/)packages/axonn_test_kit_web/lib/|(^|/)sdk/axonn_test_kit/lib/}
 
+  @doc "The pattern of a package test kit path."
+  def pattern, do: @test_kit
+
   @doc "Whether `path`, relative or absolute, is a package test kit file."
   def test_kit?(path), do: Regex.match?(@test_kit, path)
 end

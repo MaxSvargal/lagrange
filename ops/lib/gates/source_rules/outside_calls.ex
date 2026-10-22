@@ -3,7 +3,8 @@ defmodule Ops.Gates.SourceRules.OutsideCalls do
 
   @behaviour Gatehouse.SourceRules
 
-  import Ops.Gates.SourceRules
+  import Gatehouse.SourceRules
+  import Ops.Gates.SourceRules, only: [lib: 0]
 
   @http "packages/axonn_platform/lib/axonn/http.ex"
   @permitted [

@@ -65,7 +65,7 @@ defmodule Ops.ScenarioLinks do
           do: finding(:baselined_linked, @baseline, nil, "#{id} is linked now; remove its row")
 
     keyed = key_findings(tests, known, definitions(root, cache?))
-    if cache?, do: Ops.SourceCache.save()
+    if cache?, do: Gatehouse.SourceCache.save()
     unlinked ++ stale ++ baselined_linked ++ keyed
   end
 
@@ -252,7 +252,7 @@ defmodule Ops.ScenarioLinks do
   # -- definitions -----------------------------------------------------------
 
   defp read_declared(file, true),
-    do: Ops.SourceCache.fetch(__MODULE__, :declared, file, &declared/1)
+    do: Gatehouse.SourceCache.fetch(__MODULE__, :declared, file, &declared/1)
 
   defp read_declared(file, _cache), do: file |> File.read!() |> declared()
 

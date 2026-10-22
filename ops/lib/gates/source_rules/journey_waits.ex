@@ -9,7 +9,7 @@ defmodule Ops.Gates.SourceRules.JourneyWaits do
 
   @behaviour Gatehouse.SourceRules
 
-  import Ops.Gates.SourceRules, only: [files: 2, rule: 2]
+  import Gatehouse.SourceRules, only: [files: 2, rule: 2]
 
   @journeys "apps/axonn_web/test/axonn_web/browser/*_test.exs"
   @poll ~r/\bEventually\.\w+[!?]?\(|(?<![.\w:])(?:holds\?|value!|eventually|wait_until)\(/

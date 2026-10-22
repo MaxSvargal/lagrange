@@ -3,7 +3,8 @@ defmodule Ops.Gates.SourceRules.Core do
 
   @behaviour Gatehouse.SourceRules
 
-  import Ops.Gates.SourceRules
+  import Gatehouse.SourceRules
+  import Ops.Gates.SourceRules, only: [lib: 0]
 
   @engine "packages/axonn_engine/lib/axonn/engine/**/*.ex"
   @session "packages/axonn_platform/lib/axonn/storage/workspace/session.ex"

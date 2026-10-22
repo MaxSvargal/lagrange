@@ -9,7 +9,7 @@ defmodule Ops.Gates.SourceRules.TestHygiene do
 
   @behaviour Gatehouse.SourceRules
 
-  import Ops.Gates.SourceRules, only: [files: 2, lines: 4, rule: 2]
+  import Gatehouse.SourceRules, only: [files: 2, lines: 4, rule: 2]
 
   alias AxonnGen.TestHygiene, as: Rows
 

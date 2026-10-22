@@ -168,7 +168,7 @@ defmodule Ops.DomainGraph do
         end
       end)
     end)
-    |> tap(fn _ -> Ops.SourceCache.save() end)
+    |> tap(fn _ -> Gatehouse.SourceCache.save() end)
   end
 
   defp owner(path, root, directories) do
@@ -214,7 +214,7 @@ defmodule Ops.DomainGraph do
 
   `references/1` and `Ops.ContextExports.references/1` both read this one walk.
   """
-  def walk(path), do: Ops.SourceCache.fetch(__MODULE__, :walk, path, &walk_source/1)
+  def walk(path), do: Gatehouse.SourceCache.fetch(__MODULE__, :walk, path, &walk_source/1)
 
   defp walk_source(source) do
     ast = Code.string_to_quoted!(source)

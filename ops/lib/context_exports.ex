@@ -98,7 +98,7 @@ defmodule Ops.ContextExports do
         MapSet.member?(defined, module) or compiled_from_lib?(module),
         do: {file, module}
   after
-    Ops.SourceCache.save()
+    Gatehouse.SourceCache.save()
   end
 
   defp compiled_from_lib?(module) do
@@ -113,7 +113,7 @@ defmodule Ops.ContextExports do
 
   @doc "The modules `path` defines with `defmodule` or `defprotocol`, nested ones included."
   def defined(path) do
-    Ops.SourceCache.fetch(
+    Gatehouse.SourceCache.fetch(
       __MODULE__,
       :defined,
       path,

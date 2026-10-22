@@ -433,7 +433,7 @@ defmodule Ops.PackageTests do
   end
 
   defp read_tests(path, file, true),
-    do: Ops.SourceCache.fetch(__MODULE__, :tests, path, &file_tests(&1, file))
+    do: Gatehouse.SourceCache.fetch(__MODULE__, :tests, path, &file_tests(&1, file))
 
   defp read_tests(path, file, _cache), do: path |> File.read!() |> file_tests(file)
 

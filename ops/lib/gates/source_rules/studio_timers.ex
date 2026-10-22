@@ -3,7 +3,7 @@ defmodule Ops.Gates.SourceRules.StudioTimers do
 
   @behaviour Gatehouse.SourceRules
 
-  import Ops.Gates.SourceRules
+  import Gatehouse.SourceRules
 
   @sources [
     "apps/axonn_web/lib/axonn_web/live/studio*.ex",

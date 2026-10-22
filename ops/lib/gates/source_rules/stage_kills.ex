@@ -3,7 +3,7 @@ defmodule Ops.Gates.SourceRules.StageKills do
 
   @behaviour Gatehouse.SourceRules
 
-  import Ops.Gates.SourceRules
+  import Gatehouse.SourceRules
 
   @tests [
     "apps/*/test/**/*.ex",

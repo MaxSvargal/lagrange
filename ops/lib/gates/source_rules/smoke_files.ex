@@ -5,7 +5,7 @@ defmodule Ops.Gates.SourceRules.SmokeFiles do
 
   @behaviour Gatehouse.SourceRules
 
-  import Ops.Gates.SourceRules
+  import Gatehouse.SourceRules
 
   @smoke "apps/axonn_web/test/axonn_web/journeys/*_smoke_test.exs"
 

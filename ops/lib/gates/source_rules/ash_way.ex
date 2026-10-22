@@ -3,7 +3,8 @@ defmodule Ops.Gates.SourceRules.AshWay do
 
   @behaviour Gatehouse.SourceRules
 
-  import Ops.Gates.SourceRules
+  import Gatehouse.SourceRules
+  import Ops.Gates.SourceRules, only: [lib: 0]
 
   @raw_ecto %{
     "apps/axonn/lib/axonn/design/capture/runs.ex" =>

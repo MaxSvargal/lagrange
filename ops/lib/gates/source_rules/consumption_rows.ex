@@ -10,7 +10,7 @@ defmodule Ops.Gates.SourceRules.ConsumptionRows do
 
   @behaviour Gatehouse.SourceRules
 
-  import Ops.Gates.SourceRules, only: [files: 2, rule: 2]
+  import Gatehouse.SourceRules, only: [files: 2, rule: 2]
 
   @backend Axonn.ModelAccess.Backend
 

@@ -3,7 +3,7 @@ defmodule Ops.Gates.SourceRules.Web do
 
   @behaviour Gatehouse.SourceRules
 
-  import Ops.Gates.SourceRules
+  import Gatehouse.SourceRules
 
   @web "apps/axonn_web"
   @lib "apps/axonn_web/lib/axonn_web"

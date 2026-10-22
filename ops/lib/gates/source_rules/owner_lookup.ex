@@ -7,7 +7,7 @@ defmodule Ops.Gates.SourceRules.OwnerLookup do
 
   @behaviour Gatehouse.SourceRules
 
-  import Ops.Gates.SourceRules
+  import Gatehouse.SourceRules
 
   @owner "packages/axonn_resource/lib/axonn/owner.ex"
   @data_case "apps/axonn/test/support/data_case.ex"

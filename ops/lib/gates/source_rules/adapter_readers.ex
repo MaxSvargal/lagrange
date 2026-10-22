@@ -3,7 +3,8 @@ defmodule Ops.Gates.SourceRules.AdapterReaders do
 
   @behaviour Gatehouse.SourceRules
 
-  import Ops.Gates.SourceRules
+  import Gatehouse.SourceRules
+  import Ops.Gates.SourceRules, only: [lib: 0]
 
   @adapter_parts [
     [:Axonn, :ModelAccess, :Cli, :Args],
