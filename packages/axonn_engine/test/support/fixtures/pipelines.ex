@@ -31,7 +31,7 @@ defmodule Axonn.Engine.Test.Pipelines do
       Axonn.Engine.Test.AskFlows.Chain,
       Axonn.Engine.Test.AskFlows.Variants,
       Axonn.Engine.Test.AskFlows.Jobs,
-      Axonn.Engine.Test.StartFlows.Brief,
+      Axonn.Engine.Test.StartFlows.Reel,
       Axonn.Engine.Test.StartFlows.Clip
     ],
     retired: []

@@ -1,12 +1,12 @@
 defmodule Axonn.Engine.Test.StartFlows.Bodies.Priced do
-  @moduledoc "A step estimated at 10 credits as `brief_draft` and 5 as `brief_finish` (`agents/FR-484`)."
+  @moduledoc "A step estimated at 10 credits as `reel_draft` and 5 as `reel_finish` (`agents/FR-484`)."
   @behaviour Axonn.Engine.Flow.Step
 
   @impl true
   def estimate(_state, context),
     do:
       Decimal.mult(
-        %{brief_draft: 10, brief_finish: 5}[context.step],
+        %{reel_draft: 10, reel_finish: 5}[context.step],
         Axonn.Engine.Meter.usd_per_credit()
       )
 
@@ -22,7 +22,7 @@ defmodule Axonn.Engine.Test.StartFlows.Bodies.Post do
   def run(state, _context), do: {:ok, %{"posted" => state["clip_cut"]["file"]}}
 end
 
-defmodule Axonn.Engine.Test.StartFlows.Brief do
+defmodule Axonn.Engine.Test.StartFlows.Reel do
   @moduledoc """
   A flow a person starts from a form: a duration from 5 to 60 and an
   optional topic, then a step of three variants and one more step
@@ -33,19 +33,19 @@ defmodule Axonn.Engine.Test.StartFlows.Brief do
 
   alias Axonn.Engine.Test.StartFlows.Bodies.Priced
 
-  pipeline_name(:flow_start_brief)
+  pipeline_name(:flow_start_reel)
   conversation(false)
   capacity(holds_tenant_slot?: false)
 
   start_form do
     title("Make a reel")
-    description("A short reel from a brief.")
+    description("A short reel on a topic.")
     input(:duration, :integer, constraints: [min: 5, max: 60], label: "Duration")
     input(:topic, :string, optional?: true, label: "Topic")
   end
 
   flow do
-    step(:brief_draft,
+    step(:reel_draft,
       run: Priced,
       variants: 3,
       ask: :step_pick,
@@ -53,7 +53,7 @@ defmodule Axonn.Engine.Test.StartFlows.Brief do
       description: "Drafts three versions."
     )
 
-    step(:brief_finish,
+    step(:reel_finish,
       run: Priced,
       label: "Finishing",
       description: "Finishes the chosen draft."

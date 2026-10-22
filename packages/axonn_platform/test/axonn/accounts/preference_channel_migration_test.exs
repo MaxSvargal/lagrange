@@ -62,7 +62,7 @@ defmodule Axonn.Accounts.PreferenceChannelMigrationTest do
     %{tenant: tenant, project_id: project_id}
   end
 
-  @tag subject: "Axonn.Accounts/rows-their-unique-index-recipients"
+  @tag subject: "Axonn.Accounts/email-rows-survive-a-channel-rollback"
   test "email rows, their unique index and recipients survive a rollback and a forward run",
        ctx do
     before = recipients(ctx)
