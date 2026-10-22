@@ -403,6 +403,14 @@ defmodule Ops.Gates do
         fix: {:edit, "each file:line above: drop the literal or state its reason in a comment"}
       ),
       step(
+        "lint.untested_actions",
+        "the product's write actions no test calls stay within their ceiling (`testing/FR-077`)",
+        scope: "lint.untested_actions",
+        run: task("lint.untested_actions"),
+        needs: [@compile_step],
+        fix: {:edit, "each action above: write a test that calls it and asserts its outcome"}
+      ),
+      step(
         "usage_rules",
         "the generated skills match the usage rules they come from (`verification/FR-055`)",
         command: "usage_rules.sync --check",
