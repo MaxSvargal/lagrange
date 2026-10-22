@@ -45,10 +45,12 @@ defmodule Axonn.Billing.CreditPacks do
   @doc "The packs priced in `currency` (default the release's), fewest credits first."
   @spec offered(String.t()) :: [CreditPack.t()]
   def offered(currency \\ Billing.currency()) do
+    code = AxonnPayments.Money.normalize(currency)
+
     CreditPack
+    |> Ash.Query.filter(not is_nil(prices[^code]))
     |> Ash.Query.sort(credits: :asc, key: :asc)
     |> Ash.read!(authorize?: false)
-    |> Enum.filter(&is_integer(CreditPack.price(&1, currency)))
   end
 
   @doc """

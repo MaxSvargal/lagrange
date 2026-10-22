@@ -261,6 +261,23 @@ defmodule Axonn.Billing do
   def request_credit(subscription, amount, reason, opts),
     do: request_subscription_credit(subscription.id, amount, reason, opts)
 
+  @doc "Credit packs (`billing/FR-022`): `Axonn.Billing.CreditPacks`."
+  defdelegate seed_credit_packs(), to: Axonn.Billing.CreditPacks, as: :seed
+  defdelegate offered_credit_packs(), to: Axonn.Billing.CreditPacks, as: :offered
+
+  defdelegate buy_credit_pack(tenant_id, pack_key, return_url, opts),
+    to: Axonn.Billing.CreditPacks,
+    as: :buy
+
+  defdelegate credit_pack_notification(conn), to: Axonn.Billing.CreditPacks, as: :notification
+  defdelegate confirm_credit_purchase(purchase), to: Axonn.Billing.CreditPacks, as: :confirm
+  defdelegate open_credit_purchases(tenant_id), to: Axonn.Billing.CreditPacks, as: :open_purchases
+  defdelegate credit_balance(tenant_id), to: Axonn.Billing.CreditPacks, as: :balance
+
+  @doc "Whether a payments provider takes this release's payments."
+  @spec payments?() :: boolean()
+  def payments?, do: not is_nil(Axonn.Billing.Payments.provider())
+
   @doc "Where `tenant_id` stands in its period: `Axonn.Billing.PeriodStanding`."
   @spec period_standing(Ash.UUID.t()) ::
           {:ok, Axonn.Billing.PeriodStanding.t()} | {:error, term()}
@@ -439,7 +456,9 @@ defmodule Axonn.Billing do
   @spec format_price(non_neg_integer(), String.t() | atom()) :: String.t()
   def format_price(amount, currency) when is_integer(amount) do
     code = AxonnPayments.Money.normalize(currency)
-    value = amount |> AxonnPayments.Money.to_decimal_string(code) |> String.replace(~r/\.0+\z/, "")
+
+    value =
+      amount |> AxonnPayments.Money.to_decimal_string(code) |> String.replace(~r/\.0+\z/, "")
 
     case code do
       "USD" -> "$" <> value
