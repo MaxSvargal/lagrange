@@ -129,7 +129,7 @@ defmodule Axonn.Umbrella.MixProject do
       setup: [&install_git_hooks/1, &install_merge_driver/1, "deps.get", "cmd mix setup"],
       # The product on every commit, and on trunk push the product, process and
       # suites: the steps and their fixes are `Ops.Gates`, the table docs/agents/gates.md.
-      precommit: [&gates(&1, "precommit")],
+      precommit: ["gatehouse.run precommit"],
       prepush: [&gates(&1, "prepush")],
       # Each layer's domains against its own snapshots and migrations (`platform/FR-047`).
       "ash.codegen": [&Mix.Task.run("cmd", ["--app", "axonn", "mix", "ash.codegen" | &1])],
