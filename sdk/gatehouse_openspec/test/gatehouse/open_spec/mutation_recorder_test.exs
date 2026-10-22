@@ -67,6 +67,8 @@ defmodule Gatehouse.OpenSpec.MutationRecorderTest do
     ]
   end
 
+  @tag subject: "verification/FR-025/a-killed-mutant-is-written-under"
+
   test "a killed mutant is written under its task", %{tasks: tasks} do
     assert :ok = MutationRecorder.write(tasks, "2.1", @killed)
 
@@ -78,6 +80,8 @@ defmodule Gatehouse.OpenSpec.MutationRecorderTest do
            ]
   end
 
+  @tag subject: "verification/FR-025/recording-a-task-twice-leaves-one"
+
   test "recording a task twice leaves one record and the other tasks untouched", %{tasks: tasks} do
     assert :ok = MutationRecorder.write(tasks, "2.1", @killed)
     assert :ok = MutationRecorder.write(tasks, "2.1", @killed)
@@ -88,11 +92,15 @@ defmodule Gatehouse.OpenSpec.MutationRecorderTest do
     assert block(tasks, "2.2") == ["- [ ] 2.2 Label sizes.", ""]
   end
 
+  @tag subject: "verification/FR-025/a-survivor-or-an-unknown-task"
+
   test "a survivor or an unknown task writes nothing", %{tasks: tasks} do
     assert {:error, :not_killed} = MutationRecorder.write(tasks, "2.1", @survivor)
     assert {:error, :no_task} = MutationRecorder.write(tasks, "9.9", @killed)
     assert File.read!(tasks) == @tasks
   end
+
+  @tag subject: "verification/FR-026/a-survivor-is-accepted-under-a"
 
   test "a survivor is accepted under a task with its reason, and never without one", %{
     tasks: tasks
@@ -105,6 +113,8 @@ defmodule Gatehouse.OpenSpec.MutationRecorderTest do
     assert line =~ "lib/demo/limits.ex:9 -- comparison"
     assert line =~ "decoration"
   end
+
+  @tag subject: "verification/FR-026/a-survivor-becomes-an-open-task"
 
   test "a survivor becomes an open task under a Survivors section", %{tasks: tasks} do
     assert {:ok, "3.1"} = MutationRecorder.to_task(tasks, @survivor, "mix mutate")

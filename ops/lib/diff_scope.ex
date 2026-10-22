@@ -64,7 +64,7 @@ defmodule Ops.DiffScope do
 
   @context_exports ~r{\A(?:(?:apps|packages|sdk)/[^/]+/lib/|ops/contexts\.exs\z|ops/baselines/context_exports\.tsv\z|ops/lib/context_exports\.ex\z|ops/scripts/context_exports\.exs\z)}
   @reference_layers ~r{\A(?:(?:apps|packages|sdk)/[^/]+/lib/|ops/contexts\.exs\z|ops/lib/reference_layers\.ex\z|ops/scripts/reference_layers\.exs\z)}
-  @boundary_opt_outs ~r{\A(?:apps/[^/]+/lib/.+\.ex\z|ops/baselines/boundary_opt_outs\.tsv\z|ops/lib/boundary_opt_outs\.ex\z|ops/scripts/boundary_opt_outs\.exs\z)}
+  @boundary_opt_outs ~r{\A(?:apps/[^/]+/lib/.+\.ex\z|ops/baselines/boundary_opt_outs\.tsv\z|sdk/gatehouse/lib/gatehouse/boundary_opt_outs\.ex\z|ops/scripts/boundary_opt_outs\.exs\z)}
 
   @package_surface ~r{\A(?:packages/|(?:apps|sdk)/[^/]+/(?:lib|test|dev)/.+\.exs?\z|ops/lib/package_surface\.ex\z)}
 
@@ -75,7 +75,7 @@ defmodule Ops.DiffScope do
 
   @product_test ~r{\Aapps/(?:axonn|axonn_web|axonn_admin)/(?:test/.+\.exs|test\.ceiling|overlap\.baseline)\z}
   @product_tests_tool ~r{\Aops/lib/(?:product_tests|package_tests)\.ex\z}
-  @scenario_input ~r{\A(?:openspec/specs/|openspec/changes/(?!archive/)[^/]+/specs/|ops/baselines/unlinked_scenarios\.baseline\z|ops/lib/scenario_links\.ex\z|(?:apps|packages|sdk)/[^/]+/(?:test|lib|dev|priv/repo)/)}
+  @scenario_input ~r{\A(?:openspec/specs/|openspec/changes/(?!archive/)[^/]+/specs/|ops/baselines/unlinked_scenarios\.baseline\z|(?:apps|packages|sdk)/[^/]+/(?:test|lib|dev|priv/repo)/)}
 
   @source_rules ~r{\A(?:(?:apps|packages|sdk)/[^/]+/(?:lib|test)/|(?:apps|packages|sdk)/[^/]+/test\.ceiling\z|apps/[^/]+/(?:dev|assets/js)/|apps/axonn/priv/design/frontend_design/|apps/axonn/test/axonn/engine/event_kind_test\.exs\z|ops/baselines/engine_product_words\.tsv\z|ops/lib/gates/source_rules|ops/lib/domain_graph\.ex\z)}
 

@@ -1,9 +1,9 @@
 defmodule Ops.ProductTests do
   @moduledoc """
-  What form a product test takes, what it may name, how many of each an app
-  holds against its `test.ceiling`, and how long its run took
-  (`testing/FR-011` to `FR-015`). The duplicate-key and sync scans are
-  `Ops.PackageTests`'; sleeps are `source_rules`' (`testing/FR-053`).
+  What form a product test takes, what it may name and how many of each an
+  app holds against its `test.ceiling` (`testing/FR-011` to `FR-015`);
+  `Gatehouse.Tests.Speed` times its run. The duplicate-key and sync scans
+  are `Ops.PackageTests`'; sleeps are `source_rules`' (`testing/FR-053`).
 
   An app is `dir/test`; `dir/test.ceiling` holds `hand_written N`,
   `unkeyed N`, `slow N`, `sync N`, `support_lines N` (the lines under
@@ -17,9 +17,6 @@ defmodule Ops.ProductTests do
 
   @apps ["apps/axonn", "apps/axonn_web", "apps/axonn_admin"]
   @counted ["hand_written", "slow", "sync", "support_lines", "polls", "browser_acts"]
-  @slow_ms 2_000
-  @wall_margin 1.2
-  @slowest 5
 
   @forms [
     companion: ~r/^[ \t]*use\s+Axonn\.Examples\b/m,
@@ -377,7 +374,7 @@ defmodule Ops.ProductTests do
 
   defp slow_files(dir, sources) do
     tagged = Enum.filter(sources, &Regex.match?(@slow_tag, read(dir, &1)))
-    Enum.uniq(tagged ++ MapSet.to_list(slow_baseline(dir)))
+    Enum.uniq(tagged ++ MapSet.to_list(Gatehouse.Tests.Speed.slow_baseline(dir)))
   end
 
   defp named(dir, key, changed) do
@@ -409,116 +406,6 @@ defmodule Ops.ProductTests do
     if narrowed == [], do: [nil], else: narrowed
   end
 
-  @doc "The app's recorded single-invocation wall clock, in seconds."
-  @spec budget(Path.t()) :: {:ok, pos_integer()} | :error
-  def budget(dir), do: Map.fetch(Ops.PackageTests.ceilings(dir), "wall")
-
-  @doc """
-  A timing report's findings, all reported and none failing: each file over
-  two seconds with no `slow:` reason, and, unless `partial: true`, a run
-  over `budget_s` by more than a fifth, naming its five slowest files.
-  """
-  @spec speed([%{file: String.t(), ms: number(), slow: String.t() | nil}], keyword()) ::
-          [finding()]
-  def speed(rows, opts) do
-    files =
-      for %{file: file, ms: ms} = row <- rows,
-          ms > @slow_ms,
-          row[:slow] in [nil, ""],
-          do: %{
-            file: file,
-            line: nil,
-            report: true,
-            detail: "#{file} took #{seconds(ms)} with no `slow:` reason"
-          }
-
-    budget = Keyword.fetch!(opts, :budget_s)
-    wall = Keyword.fetch!(opts, :wall_s)
-
-    run =
-      if !opts[:partial] and wall > budget * @wall_margin do
-        slowest =
-          rows
-          |> Enum.sort_by(& &1.ms, :desc)
-          |> Enum.take(@slowest)
-          |> Enum.map_join(", ", &"#{&1.file} (#{seconds(&1.ms)})")
-
-        [
-          %{
-            file: nil,
-            line: nil,
-            report: true,
-            detail: "the run took #{wall} s against a #{budget} s budget; slowest: #{slowest}"
-          }
-        ]
-      else
-        []
-      end
-
-    files ++ run
-  end
-
-  defp seconds(ms), do: :erlang.float_to_binary(ms / 1000, decimals: 1) <> " s"
-
-  @doc """
-  Reads the timing report `path` as `{rows, wall_s}`, keeping the app's own
-  test files: a grader run from outside the app is recorded by absolute path.
-  """
-  def report(path) do
-    %{"files" => files, "wall_ms" => wall_ms} = JSON.decode!(File.read!(path))
-
-    rows =
-      for f <- files,
-          Path.type(f["file"]) == :relative,
-          do: %{file: f["file"], ms: f["ms"], slow: f["slow"]}
-
-    {rows, wall_ms / 1000}
-  end
-
-  @doc """
-  The post-suite check an app's `test_helper.exs` runs: reads the timing
-  report and prints the speed findings. Returns them.
-  """
-  def after_suite(dir, path, partial?) do
-    with true <- File.exists?(path),
-         {:ok, budget} <- budget(dir) do
-      {rows, wall} = report(path)
-      known = slow_baseline(dir)
-      rows = Enum.map(rows, &if(&1.file in known, do: %{&1 | slow: "slow.baseline"}, else: &1))
-      findings = speed(rows, budget_s: budget, wall_s: Float.round(wall, 1), partial: partial?)
-
-      if findings != [] do
-        IO.puts(
-          :stderr,
-          "\nspeed (testing/FR-014):\n" <> Enum.map_join(findings, "\n", &("  " <> &1.detail))
-        )
-      end
-
-      findings
-    else
-      _ -> []
-    end
-  end
-
-  @doc """
-  The files `dir/slow.baseline` names: measured over two seconds alone before
-  their app had a reason for each. The list only shrinks.
-  """
-  @spec slow_baseline(Path.t()) :: MapSet.t(String.t())
-  def slow_baseline(dir) do
-    case File.read(Path.join(dir, "slow.baseline")) do
-      {:ok, text} ->
-        for line <- String.split(text, "\n"),
-            line = line |> String.replace(~r/#.*/, "") |> String.trim(),
-            line != "",
-            into: MapSet.new(),
-            do: line
-
-      {:error, _none} ->
-        MapSet.new()
-    end
-  end
-
   # -- framework namespaces --------------------------------------------------
 
   defp framework_modules(root) do
@@ -538,7 +425,7 @@ defmodule Ops.ProductTests do
       |> Path.wildcard()
       |> Enum.map(&Path.relative_to(&1, root))
 
-    for {parts, paths} <- Ops.TestClosure.defs(root, paths),
+    for {parts, paths} <- Gatehouse.Tests.Closure.defs(root, paths),
         package = Enum.find_value(paths, &package_of/1),
         into: %{},
         do: {Enum.map_join(parts, ".", &Atom.to_string/1), package}

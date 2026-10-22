@@ -16,6 +16,8 @@ defmodule Gatehouse.Mutation.ScopeTest do
 
   defp plan(root, opts), do: Gatehouse.Mutation.plan(root, Fixture.opts(opts))
 
+  @tag subject: "verification/FR-021/an-edit-to-one-function-mutates"
+
   test "an edit to one function mutates that function and no other", %{root: root} do
     Fixture.edit!(root, Fixture.limits_path(), "n > 100", "n > 99")
 
@@ -25,6 +27,8 @@ defmodule Gatehouse.Mutation.ScopeTest do
     assert Enum.all?(mutants, &(&1.file == Fixture.limits_path()))
     assert Enum.all?(mutants, &(&1.module == Demo.Limits and &1.function == {:label, 1}))
   end
+
+  @tag subject: "verification/FR-021/a-named-function-module-or-file"
 
   test "a named function, module or file is mutated whatever the diff says", %{root: root} do
     by_function = plan(root, function: "Demo.Limits.adult?/1")
@@ -39,6 +43,8 @@ defmodule Gatehouse.Mutation.ScopeTest do
     functions = by_file |> Enum.map(& &1.function) |> Enum.uniq() |> Enum.sort()
     assert functions == [{:adult?, 1}, {:countdown, 1}, {:label, 1}]
   end
+
+  @tag subject: "verification/FR-021/a-tree-with-no-change-against"
 
   test "a tree with no change against its base has no mutant", %{root: root} do
     assert plan(root, base: "HEAD") == []
@@ -75,6 +81,8 @@ defmodule Gatehouse.Mutation.OperatorsTest do
     mutants |> Enum.filter(&(&1.function == function)) |> Enum.map(& &1.operator) |> MapSet.new()
   end
 
+  @tag subject: "verification/FR-022/every-operator-mutates-the-construct-it"
+
   test "every operator mutates the construct it names", %{mutants: mutants} do
     for {function, operator} <- @expected do
       found = operators(mutants, function)
@@ -85,6 +93,8 @@ defmodule Gatehouse.Mutation.OperatorsTest do
       assert :default_return in found, "#{inspect(function)} has a default_return mutant"
     end
   end
+
+  @tag subject: "verification/FR-022/a-mutant-names-its-line-and"
 
   test "a mutant names its line and the code it replaced and put in", %{
     mutants: mutants,
@@ -128,6 +138,7 @@ defmodule Gatehouse.Mutation.RunTest do
   alias Gatehouse.MutationFixture, as: Fixture
 
   @moduletag timeout: 300_000
+  @moduletag slow: "one run of the fixture project's suite per mutant of Demo.Limits"
 
   setup_all do
     root = Fixture.write!("run")
@@ -190,6 +201,8 @@ defmodule Gatehouse.Mutation.RunTest do
     Gatehouse.Mutation.CLI.main(argv, root)
   end
 
+  @tag subject: "verification/FR-023/flipping-a-tested-comparison-is-killed"
+
   test "flipping a tested comparison is killed by the test that checks it", ctx do
     [flip] =
       Enum.filter(
@@ -207,6 +220,8 @@ defmodule Gatehouse.Mutation.RunTest do
     assert flip.caught_by.test =~ "eighteen is adult and seventeen is not"
   end
 
+  @tag subject: "verification/FR-023/a-mutant-that-loops-forever-is"
+
   test "a mutant that loops forever is stopped and counted as a timeout", ctx do
     assert Enum.any?(
              ctx.mutants,
@@ -216,6 +231,8 @@ defmodule Gatehouse.Mutation.RunTest do
     assert ctx.elapsed < 240_000
   end
 
+  @tag subject: "verification/FR-023/a-module-no-test-loads-has"
+
   test "a module no test loads has every mutant uncovered and runs no test", ctx do
     mutate(ctx.root, ["--module", "Demo.Shapes"])
 
@@ -223,6 +240,8 @@ defmodule Gatehouse.Mutation.RunTest do
     assert Enum.any?(lines, &(&1 =~ ~r/^\d+ mutants: \d+ uncovered$/)), inspect(lines)
     refute Enum.any?(lines, &(&1 =~ ~r/killed|survived|timeout/))
   end
+
+  @tag subject: "verification/FR-024/a-mutant-of-an-untested-branch"
 
   test "a mutant of an untested branch survives and is reported with its place", ctx do
     line = Fixture.line_of(ctx.root, Fixture.limits_path(), "n > 100")
@@ -245,11 +264,15 @@ defmodule Gatehouse.Mutation.RunTest do
     assert report =~ "Demo.Limits.label/1"
   end
 
+  @tag subject: "verification/FR-028/a-run-leaves-every-source-file"
+
   test "a run leaves every source file and the git status as they were", ctx do
     assert Enum.any?(ctx.mutants, &(&1.outcome == :killed))
     assert ctx.source_after
     assert ctx.status_after
   end
+
+  @tag subject: "verification/FR-027/the-report-counts-each-outcome-per"
 
   test "the report counts each outcome per module and scores caught over scored", ctx do
     count = fn outcome -> Enum.count(ctx.mutants, &(&1.outcome == outcome)) end
@@ -269,6 +292,8 @@ defmodule Gatehouse.Mutation.RunTest do
     assert Gatehouse.Mutation.Report.score(uncovered) == 0.5,
            "uncovered mutants score as not caught"
   end
+
+  @tag subject: "verification/FR-027/a-run-writes-the-default-report"
 
   test "a run writes the default report only when asked", _ctx do
     root = Fixture.write!("report")

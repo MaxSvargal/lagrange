@@ -3,7 +3,7 @@ defmodule Ops.TestOutcomes do
   Where an app test holding a framework or capability-only key belongs
   (`testing/FR-022`): `port:<package>`, `conformance:<port>`, `product`,
   `delete` or `review`, read from the modules its body names directly and
-  resolved through `Ops.TestClosure`'s module index. `mix tests.outcomes`
+  resolved through `Gatehouse.Tests.Closure`'s module index. `mix tests.outcomes`
   writes the rows as a TSV.
   """
 
@@ -29,7 +29,7 @@ defmodule Ops.TestOutcomes do
   """
   @spec candidates(Path.t()) :: [String.t()]
   def candidates(root) do
-    modules = package_modules(Ops.TestClosure.build(root, ports: %{}))
+    modules = package_modules(Gatehouse.Tests.Closure.build(root, ports: %{}))
 
     for app <- ["apps/axonn", "apps/axonn_web", "apps/axonn_admin"],
         dir = Path.join(root, app),
@@ -47,7 +47,7 @@ defmodule Ops.TestOutcomes do
   """
   @spec classify(Path.t(), [String.t()], keyword()) :: [row()]
   def classify(root, files, opts \\ []) do
-    graph = Ops.TestClosure.build(root, ports: %{})
+    graph = Gatehouse.Tests.Closure.build(root, ports: %{})
     modules = package_modules(graph)
 
     index = %{

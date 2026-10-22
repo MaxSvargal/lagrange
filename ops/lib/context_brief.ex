@@ -257,7 +257,7 @@ defmodule Ops.ContextBrief do
       %{
         step: step.name,
         scope: if(step.scope, do: "diff", else: "whole"),
-        fix: Ops.Gates.fix_text(step.fix)
+        fix: Gatehouse.Gates.fix_text(step.fix)
       }
     end
   end
