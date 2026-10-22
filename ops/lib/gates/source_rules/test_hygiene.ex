@@ -50,7 +50,9 @@ defmodule Ops.Gates.SourceRules.TestHygiene do
       "apps/axonn/test/promoted/hold_every_test_tree_to_one_hygiene_rule_set/generated_app_advice_test.exs" =>
         "the hygiene graders load the gate they grade",
       "apps/axonn/test/promoted/hold_every_test_tree_to_one_hygiene_rule_set/test_hygiene_test.exs" =>
-        "the hygiene graders load the gate they grade"
+        "the hygiene graders load the gate they grade",
+      "apps/axonn/test/promoted/test_the_product_through_the_kit/platform_reach_test.exs" =>
+        "the platform-reach graders load the gate they grade"
     },
     polls: %{
       "apps/axonn/test/promoted/let_the_kit_drive_stages/kit_settles_stages_test.exs" =>
