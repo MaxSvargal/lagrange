@@ -89,10 +89,10 @@ defmodule AxonnTestKit.Database do
 
   @doc """
   A `build:` that runs `mix args` in `dir` with the template's server and
-  name in `AXONN_DB_*` and `AXONN_TEST_DB_*`.
+  name in `AXONN_DB_*` and `AXONN_TEST_DB_*`, plus `env`.
   """
-  @spec mix_build(Path.t(), [String.t()]) :: (String.t() -> :ok)
-  def mix_build(dir, args) do
+  @spec mix_build(Path.t(), [String.t()], [{String.t(), String.t()}]) :: (String.t() -> :ok)
+  def mix_build(dir, args, env \\ []) do
     fn url ->
       %URI{port: port, path: "/" <> database} = URI.parse(url)
       port = to_string(port)
@@ -106,6 +106,7 @@ defmodule AxonnTestKit.Database do
         {"AXONN_DB_SUPERUSER", "postgres"},
         {"AXONN_DB_SUPERPASS", "postgres"},
         {"MIX_ENV", "test"}
+        | env
       ]
 
       {_, status} = System.cmd("mix", args, cd: dir, env: env, into: IO.binstream(:stdio, :line))
