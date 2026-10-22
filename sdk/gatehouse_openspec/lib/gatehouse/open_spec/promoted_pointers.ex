@@ -9,6 +9,33 @@ defmodule Gatehouse.OpenSpec.PromotedPointers do
   @doc "The glob of archived scenario tests under an OpenSpec `dir`."
   def pattern(dir), do: Path.join(dir, "changes/archive/*/contract/*_test.exs")
 
+  @type row :: %{change: String.t(), test: String.t(), live: String.t(), line: pos_integer()}
+
+  @doc "The promotion ledger under an OpenSpec `dir`."
+  def ledger(dir), do: Path.join(dir, "promoted.tsv")
+
+  @doc """
+  The ledger's rows under `root`, in file order, with `{:malformed, line}`
+  for a line that is not three tab-separated columns. A missing ledger has
+  no rows.
+  """
+  @spec read(Path.t(), String.t()) :: [row() | {:malformed, pos_integer()}]
+  def read(root, dir) do
+    case File.read(Path.join(root, ledger(dir))) do
+      {:ok, body} ->
+        for {text, line} <- body |> String.split("\n") |> Enum.with_index(1),
+            text != "" and not String.starts_with?(text, "#") do
+          case String.split(text, "\t") do
+            [change, test, live] -> %{change: change, test: test, live: live, line: line}
+            _ -> {:malformed, line}
+          end
+        end
+
+      {:error, _} ->
+        []
+    end
+  end
+
   @type pointer :: %{file: String.t(), target: String.t()}
 
   @doc "Each archived pointer under `root` whose target does not exist."

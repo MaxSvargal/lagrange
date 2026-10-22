@@ -68,28 +68,69 @@ defmodule Gatehouse.OpenSpec.ChecksTest do
   end
 
   describe "archived scenarios" do
-    @dir "openspec/changes/archive/2026-01-01-old/contract"
+    @archived "openspec/changes/archive/2026-01-01-old"
 
-    test "a test with a resolving promotion line passes", %{tmp_dir: root} do
+    setup %{tmp_dir: root} do
+      put(root, "#{@archived}/contract.yaml", """
+      scenarios:
+        - id: shop/FR-001/S1
+          test: contract/a_test.exs
+      """)
+
       put(root, "test/live_test.exs", "")
-      put(root, "#{@dir}/a_test.exs", "# promoted-to: test/live_test.exs\n")
+      :ok
+    end
+
+    defp ledger(root, rows),
+      do:
+        put(
+          root,
+          "openspec/promoted.tsv",
+          "# change\ttest\tlive\n" <> Enum.map_join(rows, &(Enum.join(&1, "\t") <> "\n"))
+        )
+
+    test "a declared test with a resolving row passes", %{tmp_dir: root} do
+      ledger(root, [["2026-01-01-old", "contract/a_test.exs", "test/live_test.exs"]])
 
       assert ArchivedScenarios.findings(root) == []
     end
 
-    test "a test with no promotion line fails, named", %{tmp_dir: root} do
-      put(root, "#{@dir}/a_test.exs", "defmodule A do\nend\n")
-
+    test "a declared test with no row fails, naming the change and the test", %{tmp_dir: root} do
       assert [finding] = ArchivedScenarios.findings(root)
-      assert finding.file == "#{@dir}/a_test.exs"
-      assert finding.message =~ "no `# promoted-to:` line"
+      assert finding.file == "#{@archived}/contract.yaml"
+      assert finding.message =~ "2026-01-01-old declares contract/a_test.exs with no row"
     end
 
-    test "a dangling promotion line fails, naming the target", %{tmp_dir: root} do
-      put(root, "#{@dir}/a_test.exs", "# promoted-to: test/gone_test.exs\n")
+    test "a row naming a missing live test fails at its line", %{tmp_dir: root} do
+      ledger(root, [["2026-01-01-old", "contract/a_test.exs", "test/gone_test.exs"]])
 
       assert [finding] = ArchivedScenarios.findings(root)
+      assert {finding.file, finding.line} == {"openspec/promoted.tsv", 2}
       assert finding.message =~ "promoted to test/gone_test.exs, which does not exist"
+    end
+
+    test "a row for a missing change, a repeated key and a malformed line each fail",
+         %{tmp_dir: root} do
+      ledger(root, [
+        ["2026-01-01-old", "contract/a_test.exs", "test/live_test.exs"],
+        ["2026-01-01-old", "contract/a_test.exs", "test/live_test.exs"],
+        ["2026-01-02-never", "contract/b_test.exs", "test/live_test.exs"],
+        ["one column"]
+      ])
+
+      assert messages(ArchivedScenarios.findings(root)) == [
+               "openspec/promoted.tsv:5: archived scenarios: is not `change<TAB>test<TAB>live`",
+               "openspec/promoted.tsv:4: archived scenarios: 2026-01-02-never contract/b_test.exs names an archived change that does not exist",
+               "openspec/promoted.tsv:3: archived scenarios: 2026-01-01-old contract/a_test.exs has more than one row"
+             ]
+    end
+
+    test "any file left under an archived contract/ fails, named", %{tmp_dir: root} do
+      ledger(root, [["2026-01-01-old", "contract/a_test.exs", "test/live_test.exs"]])
+      put(root, "#{@archived}/contract/support/world.exs", "")
+
+      assert [finding] = ArchivedScenarios.findings(root)
+      assert finding.file == "#{@archived}/contract/support/world.exs"
     end
   end
 
