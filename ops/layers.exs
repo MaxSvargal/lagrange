@@ -139,6 +139,8 @@
     AxonnWeb.FrontDoorAuthOverrides,
     AxonnWeb.Gettext,
     AxonnWeb.IdentityAnnouncement,
+    AxonnWeb.InvitationController,
+    AxonnWeb.InvitationHTML,
     AxonnWeb.InternalEndpoint,
     AxonnWeb.Interaction,
     AxonnWeb.Layouts,
@@ -148,6 +150,8 @@
     AxonnWeb.Live.SandboxHook,
     AxonnWeb.Live.ScopeHook,
     AxonnWeb.LiveUserAuth,
+    AxonnWeb.OrganizationController,
+    AxonnWeb.OrganizationHTML,
     AxonnWeb.Plugs.BackgroundAnswer,
     AxonnWeb.Plugs.BindOrganization,
     AxonnWeb.Plugs.LoadScope,
@@ -219,7 +223,13 @@
       "apps/axonn_web/lib/axonn_web/controllers/confirmation_controller.ex",
       "apps/axonn_web/lib/axonn_web/controllers/confirmation_html.ex",
       "apps/axonn_web/lib/axonn_web/controllers/error_html.ex",
-      "apps/axonn_web/lib/axonn_web/controllers/error_json.ex"
+      "apps/axonn_web/lib/axonn_web/controllers/error_json.ex",
+      "apps/axonn_web/lib/axonn_web/controllers/invitation_controller.ex",
+      "apps/axonn_web/lib/axonn_web/controllers/invitation_html.ex",
+      "apps/axonn_web/lib/axonn_web/controllers/invitation_html/",
+      "apps/axonn_web/lib/axonn_web/controllers/organization_controller.ex",
+      "apps/axonn_web/lib/axonn_web/controllers/organization_html.ex",
+      "apps/axonn_web/lib/axonn_web/controllers/organization_html/"
     ],
     capability: [],
     product: %{
