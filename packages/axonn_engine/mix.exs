@@ -49,6 +49,8 @@ defmodule AxonnEngine.MixProject do
       {:ash_state_machine, "~> 0.2"},
       {:ash_oban, "~> 0.8"},
       {:ash_json_api, "~> 1.4"},
+      # `ash_json_api` compiles `AshJsonApi.OpenApi`, which its POST handling calls, only with this.
+      {:open_api_spex, "~> 3.16"},
       {:oban, "~> 2.19"},
       {:phoenix_pubsub, "~> 2.1"},
       {:jason, "~> 1.2"},
