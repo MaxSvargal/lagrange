@@ -130,7 +130,7 @@ defmodule Axonn.Umbrella.MixProject do
       # The product on every commit, and on trunk push the product, process and
       # suites: the steps and their fixes are `Ops.Gates`, the table docs/agents/gates.md.
       precommit: ["gatehouse.run precommit"],
-      prepush: [&gates(&1, "prepush")],
+      prepush: ["gatehouse.run prepush"],
       # Each layer's domains against its own snapshots and migrations (`platform/FR-047`).
       "ash.codegen": [&Mix.Task.run("cmd", ["--app", "axonn", "mix", "ash.codegen" | &1])],
       # The gate table in docs/agents/gates.md against `Ops.Gates`; `--write` regenerates it.
@@ -939,7 +939,6 @@ defmodule Axonn.Umbrella.MixProject do
     excerpt |> Enum.join() |> String.replace_invalid()
   end
 
-  defp gates(_args, gate), do: apply(load_gates(), :main, [[gate]])
   defp gates_fix(args), do: apply(load_gates(), :fix, [args])
 
   defp docs_rules(args) do
