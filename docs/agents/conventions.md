@@ -133,7 +133,7 @@ what a first one already runs. Two checks hold it:
   | `model-access` | `Axonn.ModelAccess` | Credential, plus domain-module escape hatches |
   | `design` | `Axonn.Design` | Variant |
   | `assets` | `Axonn.Assets` | Asset, Tag, AssetTag (`store-project-assets` 3.1) |
-  | `billing` | `Axonn.Billing` | Plan, Subscription, SubscriptionCharge, CreditPack and their grants; BillingAccount, ProviderEvent and UsageReport are read-only history. The platform owns subscriptions and charges through `AxonnPayments` (`own-subscriptions-through-payments`) |
+  | `billing` | `Axonn.Billing` | Plan, Subscription, SubscriptionCharge, CreditPack; ProviderEvent, UsageReport: history; paid via `AxonnPayments` (`own-subscriptions-through-payments`) |
   | `operators` | `Axonn.Operators` | Operator, Token, AuditEvent: the platform's own staff, not customers (`stand-up-the-admin-app`) |
 
   Domain-less capabilities are prose-primary, graded by their scenarios
