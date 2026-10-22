@@ -7,7 +7,9 @@ defmodule Axonn.Billing.Plan do
   allowance per billing period, shown in credits (`Axonn.Tenancy.Plans`);
   tokens above it are overage. `prices` maps an ISO 4217 code to the monthly
   price in that currency's minor unit, `%{"USD" => 2500, "RUB" => 250000}`
-  (`billing/FR-020`); a plan with no prices is sold by contact. `provider_refs`
+  (`billing/FR-020`); a plan with no prices is sold by contact.
+  `overage_prices` maps a code to the price of one credit past the allowance
+  in the same unit (`billing/FR-004`); a currency it lacks bills no overage. `provider_refs`
   maps a provider key to its references for the plan,
   `%{"stripe" => %{"price" => "price_…", "meter_price" => "price_…"}}`.
 
@@ -70,6 +72,12 @@ defmodule Axonn.Billing.Plan do
       default(%{})
     end
 
+    attribute :overage_prices, :map do
+      allow_nil?(false)
+      public?(true)
+      default(%{})
+    end
+
     attribute :features, {:array, :string} do
       allow_nil?(false)
       public?(true)
@@ -112,7 +120,7 @@ defmodule Axonn.Billing.Plan do
       one row, carrying the file's latest values.
       """)
 
-      accept([:key, :tier, :included_tokens, :prices, :features, :provider_refs])
+      accept([:key, :tier, :included_tokens, :prices, :overage_prices, :features, :provider_refs])
       change(Axonn.Billing.Changes.CastPrices)
       upsert?(true)
       upsert_identity(:unique_key)
@@ -121,6 +129,7 @@ defmodule Axonn.Billing.Plan do
         :tier,
         :included_tokens,
         :prices,
+        :overage_prices,
         :features,
         :provider_refs,
         :updated_at
@@ -131,6 +140,11 @@ defmodule Axonn.Billing.Plan do
   @doc "The plan's monthly price in `currency`'s minor unit, or nil when it has none."
   @spec price(t(), String.t() | atom()) :: non_neg_integer() | nil
   def price(%__MODULE__{prices: prices}, currency),
+    do: Map.get(prices, AxonnPayments.Money.normalize(currency))
+
+  @doc "The price of one overage credit in `currency`'s minor unit, or nil when it has none."
+  @spec overage_price(t(), String.t() | atom()) :: non_neg_integer() | nil
+  def overage_price(%__MODULE__{overage_prices: prices}, currency),
     do: Map.get(prices, AxonnPayments.Money.normalize(currency))
 
   identities do

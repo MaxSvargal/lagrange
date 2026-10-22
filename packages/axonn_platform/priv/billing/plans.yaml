@@ -10,11 +10,11 @@
 # is the allowance per billing period; the settings page shows it in credits
 # of 50 000 tokens. `prices` is the monthly price per ISO 4217 currency in its
 # minor unit (2500 is 25.00 USD); a plan with no `prices` is sold by contact.
+# `overage_prices` is the price of one credit past the allowance, in the same
+# unit, added to the next renewal charge; a currency it lacks bills no overage.
 #
 # `provider_refs` maps a provider's key to that provider's ids for the plan.
-# For Stripe, `price` is the recurring price and `meter_price` the metered
-# overage price. Fill them with the ids from your Stripe account: a seed
-# that leaves them empty keeps the ones already stored.
+# A seed that leaves them empty keeps the ones already stored.
 # `usd_per_credit` is what one credit is worth in US dollars.
 # A generated image's price is converted to credits at this rate
 # (`billing/FR-010`).
@@ -34,6 +34,7 @@ plans:
   - key: pro
     tier: pro
     prices: {USD: 2500}
+    overage_prices: {USD: 25}
     included_tokens: 50000000
     features:
       - 1,000 credits a month
@@ -47,6 +48,7 @@ plans:
   - key: business
     tier: business
     prices: {USD: 5000}
+    overage_prices: {USD: 25}
     included_tokens: 200000000
     features:
       - Everything in Pro
