@@ -1,0 +1,180 @@
+defmodule Gatehouse.Tests.Recorder do
+  @moduledoc """
+  The ExUnit formatter that records passes and reports closure misses.
+  `GATEHOUSE_TEST_PASSES`, or the `:run` option, names the run file `mix
+  gatehouse.affected` and `mix gatehouse.lanes --full` write: the store, each test file's key computed before the run, and the
+  directory misses go to.
+
+  A file is recorded when the suite finished, at least one of its tests
+  passed and none failed. A file holding `machine_global` and plain tests
+  passes in two lanes, each excluding the other's part, and is recorded once
+  both parts have passed. A file every test
+  of which was excluded or skipped is recorded as a skip, which `mix
+  gatehouse.affected` does not select again and which is never a closure miss. Every file a test
+  ran in, `machine_global` ones too, has its modules' wall time recorded
+  (`Gatehouse.Tests.Store.record_duration/4`); each test that passed or failed has its own
+  (`Gatehouse.Tests.Store.record_test_durations/3`).
+  """
+  use GenServer
+
+  @doc "Adds the recorder to ExUnit's formatters when `GATEHOUSE_TEST_PASSES` is set."
+  def attach do
+    if System.get_env("GATEHOUSE_TEST_PASSES") do
+      formatters = ExUnit.configuration()[:formatters] || [ExUnit.CLIFormatter]
+      ExUnit.configure(formatters: formatters ++ [__MODULE__])
+    end
+
+    :ok
+  end
+
+  @impl GenServer
+  def init(opts) do
+    run =
+      (opts[:run] || System.fetch_env!("GATEHOUSE_TEST_PASSES"))
+      |> File.read!()
+      |> :erlang.binary_to_term()
+
+    {:ok, %{run: run, files: %{}, started: %{}, times: %{}, tests: %{}, interrupted?: false}}
+  end
+
+  @impl GenServer
+  def handle_cast({:test_finished, %ExUnit.Test{tags: tags, state: state} = test}, acc) do
+    outcome = outcome(state)
+
+    {:noreply,
+     acc |> note(tags[:file], outcome, tags[:machine_global]) |> time_test(test, outcome)}
+  end
+
+  def handle_cast({:module_started, %ExUnit.TestModule{name: name}}, acc) do
+    {:noreply, put_in(acc.started[name], System.monotonic_time(:millisecond))}
+  end
+
+  def handle_cast(
+        {:module_finished, %ExUnit.TestModule{name: name, file: file, state: state}},
+        acc
+      ) do
+    {started, acc} = pop_in(acc.started[name])
+    acc = time(acc, file, started)
+
+    case state do
+      {:failed, _} -> {:noreply, note(acc, file, :failed, false)}
+      _ -> {:noreply, acc}
+    end
+  end
+
+  def handle_cast({:sigquit, _}, acc), do: {:noreply, %{acc | interrupted?: true}}
+
+  def handle_cast({:suite_finished, _times}, %{interrupted?: false} = acc) do
+    finish(acc)
+    {:noreply, acc}
+  end
+
+  def handle_cast(_event, acc), do: {:noreply, acc}
+
+  defp outcome(nil), do: :passed
+  defp outcome({:failed, _}), do: :failed
+  defp outcome({:invalid, _}), do: :failed
+  defp outcome(_skipped_or_excluded), do: :skipped
+
+  defp time_test(acc, %{tags: %{file: file}} = test, outcome)
+       when is_binary(file) and outcome in [:passed, :failed] and is_integer(test.time) do
+    file = Path.expand(file)
+    ms = div(test.time, 1000)
+
+    update_in(
+      acc.tests,
+      &Map.update(&1, file, %{test.name => ms}, fn t -> Map.put(t, test.name, ms) end)
+    )
+  end
+
+  defp time_test(acc, _test, _outcome), do: acc
+
+  defp time(acc, nil, _started), do: acc
+  defp time(acc, _file, nil), do: acc
+
+  defp time(acc, file, started) do
+    elapsed = System.monotonic_time(:millisecond) - started
+    %{acc | times: Map.update(acc.times, Path.expand(file), elapsed, &(&1 + elapsed))}
+  end
+
+  defp note(acc, nil, _outcome, _machine_global), do: acc
+
+  defp note(acc, file, outcome, machine_global) do
+    file = Path.expand(file)
+    part = if machine_global in [true, "true"], do: "global", else: "plain"
+
+    entry =
+      Map.get(acc.files, file, %{
+        passed: 0,
+        failed: 0,
+        skipped: 0,
+        parts: MapSet.new(),
+        passed_parts: MapSet.new()
+      })
+
+    entry =
+      entry
+      |> Map.update!(outcome, &(&1 + 1))
+      |> Map.update!(:parts, &MapSet.put(&1, part))
+      |> Map.update!(:passed_parts, &if(outcome == :passed, do: MapSet.put(&1, part), else: &1))
+
+    %{acc | files: Map.put(acc.files, file, entry)}
+  end
+
+  defp finish(%{run: run, files: files, times: times, tests: tests}) do
+    store = run.store
+
+    for {file, named} <- tests do
+      Gatehouse.Tests.Store.record_test_durations(
+        store,
+        Path.relative_to(file, run.root),
+        Map.new(named, fn {name, ms} -> {to_string(name), ms} end)
+      )
+    end
+
+    for {file, entry} <- files,
+        entry.passed + entry.failed > 0,
+        ms = times[file] do
+      tier = if "global" in entry.parts, do: :machine_global, else: :plain
+      Gatehouse.Tests.Store.record_duration(store, Path.relative_to(file, run.root), tier, ms)
+    end
+
+    failed_keys =
+      for {file, %{failed: failed}} <- files, failed > 0, key = run.keys[file], do: {file, key}
+
+    misses = Gatehouse.Tests.Store.misses(store, Enum.map(failed_keys, &elem(&1, 1)))
+
+    missed =
+      for {file, key} <- failed_keys, key in misses, do: Path.relative_to(file, run.root)
+
+    if missed != [] do
+      File.mkdir_p!(run.misses)
+      path = Path.join(run.misses, "#{System.unique_integer([:positive])}-#{:os.getpid()}")
+      File.write!(path, Enum.map(missed, &[&1, ?\n]))
+    end
+
+    for {file, entry} <- files,
+        entry.failed == 0,
+        entry.passed > 0,
+        key = run.keys[file] do
+      if MapSet.equal?(entry.parts, entry.passed_parts),
+        do: Gatehouse.Tests.Store.record(store, key),
+        else: record_parts(store, key, entry)
+    end
+
+    for {file, entry} <- files,
+        entry.failed + entry.passed == 0,
+        entry.skipped > 0,
+        "global" not in entry.parts,
+        key = run.keys[file] do
+      Gatehouse.Tests.Store.record_skip(store, key)
+    end
+  end
+
+  defp record_parts(store, key, entry) do
+    for part <- entry.passed_parts, do: Gatehouse.Tests.Store.record(store, "#{key}.#{part}")
+
+    if Enum.all?(entry.parts, &Gatehouse.Tests.Store.passed?(store, "#{key}.#{&1}")),
+      do: Gatehouse.Tests.Store.record(store, key)
+  end
+end

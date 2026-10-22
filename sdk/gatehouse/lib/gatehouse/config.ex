@@ -23,8 +23,20 @@ defmodule Gatehouse.Config do
   @doc "The keys `.gatehouse.exs` may hold, before extensions."
   def keys, do: @keys
 
-  @doc "The project root: the `:gatehouse, :root` application env, else the working directory."
-  def root, do: Application.get_env(:gatehouse, :root) || File.cwd!()
+  @doc """
+  The project root: the `:gatehouse, :root` application env, else the
+  nearest directory at or above the working directory holding
+  `.gatehouse.exs`, else the working directory.
+  """
+  def root, do: Application.get_env(:gatehouse, :root) || find(File.cwd!())
+
+  defp find(dir) do
+    cond do
+      File.regular?(Path.join(dir, @file_name)) -> dir
+      Path.dirname(dir) == dir -> File.cwd!()
+      true -> find(Path.dirname(dir))
+    end
+  end
 
   @doc "The path of `.gatehouse.exs` under `root`."
   def path(root \\ root()), do: Path.join(root, @file_name)

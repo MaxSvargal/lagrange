@@ -265,7 +265,8 @@ defmodule Gatehouse.Gates do
   @doc """
   Runs `gate` and raises naming every failed and skipped step when any did
   not pass. `precommit` runs scoped by the diff; any other gate runs whole,
-  skipping the steps its ledger records as passed since its last green run.
+  skipping the steps its ledger records as passed since its last green run,
+  inside a test-closure snapshot when the project configures `tests:`.
   """
   def main(gate, config \\ Config.read()) do
     root = Config.root()
@@ -274,6 +275,12 @@ defmodule Gatehouse.Gates do
     opts = [changed: changed, planner: planner] ++ ledger_opts(gate, root)
     steps = steps(gate, config)
     run = fn -> run(steps, opts) end
+
+    run =
+      if gate != :precommit and Keyword.has_key?(config, :tests),
+        do: fn -> Gatehouse.Tests.Affected.around(gate, root, run) end,
+        else: run
+
     module = module(config)
 
     results =

@@ -1,0 +1,142 @@
+defmodule Gatehouse.Tests.Settings do
+  @moduledoc """
+  The `tests:` section of `.gatehouse.exs`, compiled: which files are
+  sources, tests and globals, how deep a test's own app directory sits, the
+  tags that make a test serial or keep it off a shared machine, the ports
+  file, the pass store's name, the lane table and the parts a gate splits
+  the selection into.
+  """
+
+  defstruct [
+    :root,
+    :source,
+    :test,
+    :exclude,
+    :global,
+    :serial,
+    :shared,
+    :tree,
+    app_depth: 0,
+    serial_tags: [],
+    ports: nil,
+    store: "gatehouse-test-passes",
+    lanes: nil,
+    parts: [],
+    suites: "test.ceiling"
+  ]
+
+  @keys [
+    sources: ["{lib,test}/**/*.ex", "test/support/**/*.exs"],
+    tests: ["test/**/*_test.exs"],
+    exclude: [],
+    globals: ["mix.lock", "config/**"],
+    app_depth: 0,
+    serial_tags: [],
+    shared_tags: [:tmp_dir],
+    machine_shared: [],
+    ports: nil,
+    store: "gatehouse-test-passes",
+    lanes: nil,
+    parts: [],
+    suites: "test.ceiling"
+  ]
+
+  @doc "The settings of the project at `root`, cached until its `.gatehouse.exs` changes."
+  def get(root \\ Gatehouse.Config.root()) do
+    root = Path.expand(root)
+    stamp = File.stat(Gatehouse.Config.path(root), time: :posix)
+    key = {__MODULE__, root}
+
+    case :persistent_term.get(key, nil) do
+      {^stamp, settings} ->
+        settings
+
+      _ ->
+        settings = build(root, Gatehouse.Config.section(:tests, root))
+        :persistent_term.put(key, {stamp, settings})
+        settings
+    end
+  end
+
+  @doc "The settings `section` gives the project at `root`."
+  def build(root, section) do
+    section = Keyword.validate!(section, @keys)
+
+    %__MODULE__{
+      root: root,
+      source: Gatehouse.Glob.to_regex(section[:sources]),
+      test: Gatehouse.Glob.to_regex(section[:tests]),
+      exclude: Gatehouse.Glob.to_regex(section[:exclude]),
+      global: Gatehouse.Glob.to_regex(section[:globals]),
+      serial: tag_regex(section[:serial_tags], :exact),
+      shared: shared_regex(section[:shared_tags], section[:machine_shared]),
+      tree: ~r/@moduletag\s*\(?\s*closure:\s*:tree\b/,
+      app_depth: section[:app_depth],
+      serial_tags: section[:serial_tags],
+      ports: section[:ports],
+      store: section[:store],
+      lanes: section[:lanes],
+      parts: section[:parts],
+      suites: section[:suites]
+    }
+  end
+
+  @doc "Whether `path` is a source file."
+  def source?(s, path), do: Regex.match?(s.source, path)
+
+  @doc "Whether `path` is a test file."
+  def test?(s, path), do: Regex.match?(s.test, path) and not Regex.match?(s.exclude, path)
+
+  @doc "Whether `path` is a global: its change selects every test."
+  def global?(s, path), do: Regex.match?(s.global, path)
+
+  @doc "The app directory a test file runs in, `\"\"` for a single project."
+  def app_dir(s, test), do: test |> Path.split() |> Enum.take(s.app_depth) |> join()
+
+  @doc "`rel` under the app directory `app`."
+  def in_app("", rel), do: rel
+  def in_app(app, rel), do: Path.join(app, rel)
+
+  @doc "Whether `path` lies in an app's test tree and is not its test helper."
+  def test_tree?(s, path) do
+    match?(["test" | _], path |> Path.split() |> Enum.drop(s.app_depth)) and
+      Path.basename(path) != "test_helper.exs"
+  end
+
+  defp join([]), do: ""
+  defp join(parts), do: Path.join(parts)
+
+  defp tag_regex([], _), do: ~r/(?!)/
+
+  defp tag_regex(tags, :exact) do
+    names = Enum.map_join(tags, "|", &Regex.escape(Atom.to_string(&1)))
+
+    Regex.compile!(
+      "@(?:module|describe)?tag\\s*\\(?\\s*(?::(?:#{names})\\b|(?:#{names}):\\s*true)"
+    )
+  end
+
+  defp shared_regex(tags, modules) do
+    names = Enum.map_join(tags, "|", &Regex.escape(Atom.to_string(&1)))
+
+    tagged =
+      if tags == [],
+        do: [],
+        else: [
+          "@(?:module|describe)?tag\\s*\\(?\\s*(?::(?:#{names})\\b|(?:#{names}):\\s*+(?!false\\b))"
+        ]
+
+    used =
+      for entry <- modules do
+        case entry do
+          %Regex{source: source} -> source
+          module when is_atom(module) -> "^\\s*use\\s+#{Regex.escape(inspect(module))}\\b"
+        end
+      end
+
+    Regex.compile!(
+      Enum.join(tagged ++ [~S{System\.cmd\(\s*"mix",\s*\["test"}] ++ used, "|"),
+      "m"
+    )
+  end
+end

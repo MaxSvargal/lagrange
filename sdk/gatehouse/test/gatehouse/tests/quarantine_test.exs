@@ -1,0 +1,229 @@
+defmodule Gatehouse.Tests.QuarantineTest do
+  use ExUnit.Case, async: true
+
+  import ExUnit.CaptureIO
+
+  alias Gatehouse.Tests.Quarantine
+  alias Gatehouse.Tests.Store
+
+  @today ~D[2026-10-20]
+
+  @moduletag :tmp_dir
+
+  defp put(dir, name, body) do
+    path = Path.join([dir, "test", name])
+    File.mkdir_p!(Path.dirname(path))
+    File.write!(path, body)
+  end
+
+  defp quarantined(name, tag, test) do
+    """
+    defmodule #{name} do
+      use ExUnit.Case, async: true
+
+      #{tag}
+      test "#{test}" do
+        assert true
+      end
+    end
+    """
+  end
+
+  describe "a quarantined flip does not block a push" do
+    test "the report-only lane runs the test, prints it, and never fails", %{tmp_dir: dir} do
+      File.write!(Path.join(dir, "mix.exs"), """
+      defmodule Flip.MixProject do
+        use Mix.Project
+        def project, do: [app: :flip, version: "0.1.0", deps: []]
+      end
+      """)
+
+      put(dir, "test_helper.exs", "ExUnit.start(exclude: [:quarantine])\n")
+
+      put(dir, "flip_test.exs", """
+      defmodule FlipTest do
+        use ExUnit.Case, async: true
+
+        #{"@tag"} quarantine: {"max", ~D[2026-10-20]}
+        test "flips under one seed" do
+          assert false
+        end
+
+        test "stays steady" do
+          assert true
+        end
+      end
+      """)
+
+      excludes = Enum.flat_map(Quarantine.exclude(), &["--exclude", to_string(&1)])
+      env = [{"MIX_ENV", "test"}]
+
+      assert {_blocking, 0} =
+               System.cmd("mix", ["test" | excludes], cd: dir, env: env, stderr_to_stdout: true)
+
+      printed = capture_io(fn -> assert :ok = Quarantine.report([dir]) end)
+
+      assert printed =~ "flips under one seed"
+      assert printed =~ "max"
+      assert printed =~ "2026-10-20"
+      assert printed =~ "failed"
+    end
+  end
+
+  describe "an old or ownerless tag is refused" do
+    test "each is named with what it lacks", %{tmp_dir: dir} do
+      File.write!(Path.join(dir, "test.ceiling"), "quarantine 3\n")
+
+      put(
+        dir,
+        "old_test.exs",
+        quarantined("OldTest", ~S|@tag quarantine: {"max", ~D[2026-10-05]}|, "an old flip")
+      )
+
+      put(
+        dir,
+        "ownerless_test.exs",
+        quarantined("OwnerlessTest", "@tag quarantine: true", "an ownerless flip")
+      )
+
+      put(
+        dir,
+        "fresh_test.exs",
+        quarantined("FreshTest", ~S|@tag quarantine: {"max", ~D[2026-10-19]}|, "a fresh flip")
+      )
+
+      assert {:over, findings} = Quarantine.check(dir, today: @today)
+      details = Enum.map(findings, & &1.detail)
+
+      assert Enum.any?(details, &(&1 =~ "an old flip" and &1 =~ "15 days"))
+      assert Enum.any?(details, &(&1 =~ "an ownerless flip" and &1 =~ "owner"))
+      refute Enum.any?(details, &(&1 =~ "a fresh flip"))
+    end
+
+    test "a tag on a test the push also changed is refused", %{tmp_dir: dir} do
+      File.write!(Path.join(dir, "test.ceiling"), "quarantine 1\n")
+
+      put(
+        dir,
+        "moved_test.exs",
+        quarantined(
+          "MovedTest",
+          ~S|@tag quarantine: {"max", ~D[2026-10-20]}|,
+          "a flip that was also edited"
+        )
+      )
+
+      tag_only = %{"test/moved_test.exs" => MapSet.new([4])}
+      body = %{"test/moved_test.exs" => MapSet.new([4, 6])}
+
+      assert {:ok, []} = Quarantine.check(dir, today: @today, changed: tag_only)
+      assert {:over, findings} = Quarantine.check(dir, today: @today, changed: body)
+
+      assert Enum.any?(
+               findings,
+               &(&1.detail =~ "a flip that was also edited" and &1.detail =~ "changed")
+             )
+    end
+  end
+
+  describe "the count is capped" do
+    test "one more quarantined test than the row fails, naming app, row and both counts", %{
+      tmp_dir: dir
+    } do
+      File.write!(Path.join(dir, "test.ceiling"), "quarantine 1\n")
+      tag = ~S|@tag quarantine: {"max", ~D[2026-10-20]}|
+
+      put(dir, "a_test.exs", quarantined("ATest", tag, "first"))
+      assert {:ok, []} = Quarantine.check(dir, today: @today)
+
+      put(dir, "b_test.exs", quarantined("BTest", tag, "second"))
+      assert {:over, findings} = Quarantine.check(dir, today: @today)
+
+      assert Enum.any?(findings, fn finding ->
+               finding.detail =~ "quarantine 2 > 1" and finding.detail =~ Path.basename(dir)
+             end)
+    end
+
+    test "a module tag counts each test it covers", %{tmp_dir: dir} do
+      File.write!(Path.join(dir, "test.ceiling"), "quarantine 1\n")
+
+      put(dir, "module_test.exs", """
+      defmodule ModuleTest do
+        use ExUnit.Case, async: true
+        #{"@moduletag"} quarantine: {"max", ~D[2026-10-20]}
+
+        test "one", do: assert(true)
+        test "two", do: assert(true)
+      end
+      """)
+
+      assert {:over, findings} = Quarantine.check(dir, today: @today)
+      assert Enum.any?(findings, &(&1.detail =~ "quarantine 2 > 1"))
+    end
+
+    test "no row at all is a ceiling of zero", %{tmp_dir: dir} do
+      put(
+        dir,
+        "a_test.exs",
+        quarantined("ATest", ~S|@tag quarantine: {"max", ~D[2026-10-20]}|, "first")
+      )
+
+      assert {:over, findings} = Quarantine.check(dir, today: @today)
+      assert Enum.any?(findings, &(&1.detail =~ "quarantine 1 > no row"))
+    end
+  end
+
+  describe "each test has a duration" do
+    test "the store holds the file's time and each of its three tests' times", %{tmp_dir: dir} do
+      store = Path.join(dir, "shop-test-passes")
+      run = Path.join(dir, "run.etf")
+      file = Path.join(dir, "test/three_test.exs")
+
+      File.write!(
+        run,
+        :erlang.term_to_binary(%{
+          root: dir,
+          store: store,
+          misses: Path.join(dir, "misses"),
+          keys: %{}
+        })
+      )
+
+      {:ok, recorder} = GenServer.start_link(Gatehouse.Tests.Recorder, run: run)
+      module = Shop.Three
+
+      GenServer.cast(recorder, {:module_started, %ExUnit.TestModule{name: module, file: file}})
+
+      for {name, micros} <- [{:"test one", 3_000}, {:"test two", 5_000}, {:"test three", 7_000}] do
+        test = %ExUnit.Test{
+          name: name,
+          module: module,
+          tags: %{file: file},
+          state: nil,
+          time: micros
+        }
+
+        GenServer.cast(recorder, {:test_finished, test})
+      end
+
+      GenServer.cast(
+        recorder,
+        {:module_finished, %ExUnit.TestModule{name: module, file: file, state: nil}}
+      )
+
+      GenServer.cast(recorder, {:suite_finished, %{}})
+      :sys.get_state(recorder)
+
+      assert Map.has_key?(
+               Store.durations(store, :plain),
+               "test/three_test.exs"
+             )
+
+      times = Store.test_durations(store)
+
+      assert map_size(times) == 3
+      assert Enum.sort(Map.values(times)) == [3, 5, 7]
+      assert Enum.all?(Map.keys(times), &(&1 =~ "three_test.exs"))
+    end
+  end
+end

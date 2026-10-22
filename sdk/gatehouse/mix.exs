@@ -10,6 +10,7 @@ defmodule Gatehouse.MixProject do
       elixir: "~> 1.18",
       start_permanent: false,
       deps: deps(),
+      test_ignore_filters: [&String.starts_with?(&1, ["test/support/", "test/fixtures/"])],
       description:
         "Gates for a Mix project: named steps with needs, diff scope and fix plans, " <>
           "test selection by source closure, mutation runs and source rules.",

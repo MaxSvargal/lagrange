@@ -1,0 +1,154 @@
+defmodule Gatehouse.Tests.ClosureTest do
+  use ExUnit.Case, async: true
+
+  alias Gatehouse.Fixture
+  alias Gatehouse.Tests.Closure
+  alias Gatehouse.Tests.Store
+
+  @a "test/shop/hosting/a_test.exs"
+  @tests ~w(test/shop/hosting/a_test.exs test/shop/hosting/c_test.exs test/shop/engine/store_test.exs)
+
+  setup do
+    root = Fixture.write!("closure_project", "closure")
+    on_exit(fn -> File.rm_rf!(root) end)
+    %{root: root, store: Path.join(root, ".store/shop-test-passes")}
+  end
+
+  defp closure(root, test), do: Closure.closure(root, test, ports: Fixture.ports())
+  defp affected(root, changed), do: Closure.affected(root, changed, ports: Fixture.ports())
+
+  defp selected(root, changed),
+    do: root |> affected(changed) |> Enum.map(&elem(&1, 0)) |> Enum.sort()
+
+  defp key(root, test), do: Closure.key(root, test, ports: Fixture.ports())
+  defp unpassed(root, store), do: Closure.unpassed(root, store, ports: Fixture.ports())
+
+  describe "the closure" do
+    test "holds what a test references, transitively, and nothing else", %{root: root} do
+      closure = closure(root, @a)
+
+      assert @a in closure
+      assert "lib/shop/hosting/a.ex" in closure
+      assert "lib/shop/hosting/b.ex" in closure
+      refute "lib/shop/hosting/c.ex" in closure
+    end
+
+    test "crosses a port to its configured fake and not its real adapter", %{root: root} do
+      closure = closure(root, "test/shop/engine/store_test.exs")
+
+      assert "lib/shop/engine/store.ex" in closure
+      assert "dev/fakes/engine/store/fake.ex" in closure
+      refute "lib/shop/release/ports/store.ex" in closure
+      refute "lib/shop/hosting/c.ex" in closure
+    end
+
+    test "holds the configured globals and the project's own mix.exs and helper", %{root: root} do
+      File.write!(Path.join(root, "mix.exs"), "defmodule Shop.MixProject do\nend\n")
+      closure = closure(root, "test/shop/hosting/c_test.exs")
+
+      for global <- ~w(mix.lock config/config.exs config/test.exs
+                       priv/repo/migrations/20260101000000_init.exs mix.exs) do
+        assert global in closure, "#{global} is missing from the closure"
+      end
+    end
+
+    test "a literal naming a project file or a glob of them is an edge to those files",
+         %{root: root} do
+      File.write!(Path.join(root, "docs/rules.ceiling"), "1\n")
+
+      File.write!(
+        Path.join(root, "lib/shop/hosting/d.ex"),
+        ~s|defmodule Shop.Hosting.D do\n  def go, do: {"docs/rules.ceiling", "docs/*.md", "/no/such.txt"}\nend\n|
+      )
+
+      File.write!(
+        Path.join(root, "test/shop/hosting/d_test.exs"),
+        ~s|defmodule Shop.Hosting.DTest do\n  use ExUnit.Case\n  test "d", do: Shop.Hosting.D.go()\nend\n|
+      )
+
+      closure = closure(root, "test/shop/hosting/d_test.exs")
+
+      assert "docs/rules.ceiling" in closure
+      assert "docs/readme.md" in closure
+      refute "docs/readme.md" in closure(root, "test/shop/hosting/c_test.exs")
+    end
+
+    test "reads the serial tag from the configuration", %{root: root} do
+      graph = Closure.build(root, ports: Fixture.ports())
+      refute Closure.machine_global?(graph, "test/shop/hosting/c_test.exs")
+
+      File.write!(
+        Path.join(root, ".gatehouse.exs"),
+        "[tests: [tests: [\"test/**/*_test.exs\"], serial_tags: [:machine_global]]]\n"
+      )
+
+      graph = Closure.build(root, ports: Fixture.ports())
+      assert Closure.machine_global?(graph, "test/shop/hosting/c_test.exs")
+      assert Closure.shares_the_machine?(graph, "test/shop/hosting/c_test.exs")
+      refute Closure.machine_global?(graph, @a)
+    end
+  end
+
+  describe "the selection" do
+    test "a change to a module selects the test that loads it and no other", %{root: root} do
+      assert selected(root, ["lib/shop/hosting/b.ex"]) == [@a]
+    end
+
+    test "a change under config selects every test file", %{root: root} do
+      assert selected(root, ["config/test.exs"]) == Enum.sort(@tests)
+    end
+
+    test "a change to a document selects nothing", %{root: root} do
+      assert selected(root, ["docs/readme.md"]) == []
+    end
+
+    test "each selected test names a changed file in its closure", %{root: root} do
+      assert affected(root, ["lib/shop/hosting/b.ex", "docs/readme.md"]) ==
+               [{@a, "lib/shop/hosting/b.ex"}]
+    end
+  end
+
+  describe "recorded passes" do
+    test "a file whose closure is unchanged since its pass is not selected", ctx do
+      :ok = Store.record(ctx.store, key(ctx.root, @a))
+      refute @a in unpassed(ctx.root, ctx.store)
+    end
+
+    test "a change outside the closure keeps the key", ctx do
+      before = key(ctx.root, @a)
+
+      File.write!(Path.join(ctx.root, "lib/shop/hosting/c.ex"), "defmodule Shop.Hosting.C do\nend\n")
+      assert key(ctx.root, @a) == before
+
+      File.write!(Path.join(ctx.root, "lib/shop/hosting/b.ex"), "defmodule Shop.Hosting.B do\nend\n")
+      refute key(ctx.root, @a) == before
+    end
+
+    test "a file with no recorded pass is selected again", ctx do
+      refute Store.passed?(ctx.store, key(ctx.root, @a))
+      assert @a in unpassed(ctx.root, ctx.store)
+    end
+
+    test "a second tree with the same contents shares the pass", ctx do
+      other = Fixture.write!("closure_project", "closure-other")
+      on_exit(fn -> File.rm_rf!(other) end)
+
+      :ok = Store.record(ctx.store, key(ctx.root, @a))
+
+      assert key(other, @a) == key(ctx.root, @a)
+      refute @a in unpassed(other, ctx.store)
+    end
+
+    test "a failure under a key that has a recorded pass is a miss", ctx do
+      passed = key(ctx.root, @a)
+      :ok = Store.record(ctx.store, passed)
+
+      assert Store.misses(ctx.store, [passed, "never-recorded"]) == [passed]
+    end
+
+    test "skips, durations and the scan cache sit beside the store under its prefix", ctx do
+      assert Store.skipped_dir(ctx.store) == Path.join(Path.dirname(ctx.store), "shop-test-skipped")
+      assert Store.beside(ctx.store, "steady") == Path.join(Path.dirname(ctx.store), "shop-test-steady")
+    end
+  end
+end
