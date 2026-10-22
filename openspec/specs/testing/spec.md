@@ -1979,3 +1979,14 @@ no `contract/` directory. Its `contract.yaml` SHALL remain.
 #### Scenario: two rows with one key fail {#testing/FR-080/S6}
 - **WHEN** two ledger rows name the same archived change and test path
 - **THEN** the step fails, naming the key
+
+### Requirement: `testing/FR-078` — a template database is built from the platform
+
+The platform package SHALL provide the files that name a template
+database and the command that builds it. A suite outside the app builder
+SHALL build its template database from them without naming a path in the
+app builder.
+
+#### Scenario: a second product's suite builds its template without the builder {#testing/FR-078/S1}
+- **WHEN** a product's test helper starts the kit with the platform's template files and build
+- **THEN** the template holds the platform's tables, a test reads a tenant table through the product's repository, and no template file or build directory is under `apps/axonn`

@@ -1002,3 +1002,56 @@ access's, the engine's and that product's migrations only.
 #### Scenario: the fixture product's database has no app-builder tables {#platform/FR-048/S1}
 - **WHEN** a database is migrated with the fixture product's migration paths
 - **THEN** it holds the platform and engine tables and none of the app builder's
+
+### Requirement: `platform/FR-050` — a product's release sets up its database from the platform's helpers
+
+The platform SHALL provide release helpers that act on the product's
+configured repository:
+- roles, migrations, ownership, verification and rollback;
+- the operator commands;
+- a runner that runs named steps in order.
+
+A product's own release SHALL set up its database with these helpers and
+no app-builder module. The runner SHALL stop non-zero at the first failing
+step and name it.
+
+#### Scenario: a product with no builder sets up its database {#platform/FR-050/S1}
+- **GIVEN** a product with its own repository and release module and no app-builder module
+- **WHEN** its setup runs against an empty database with a superuser given
+- **THEN** the app role exists, every platform migration has run, ownership and the `PUBLIC` revoke hold, and verify reports ok
+
+#### Scenario: the runner stops at the first failing step {#platform/FR-050/S2}
+- **GIVEN** a product's setup listing the platform's steps and then two steps of its own, the first of which fails
+- **WHEN** setup runs
+- **THEN** the platform's steps have run, the failing step is named, the second step has not run, and setup exits non-zero
+
+### Requirement: `platform/FR-051` — operator Mix tasks act on the product's repository
+
+Every product SHALL have the operator Mix tasks, under the same names,
+and each SHALL run against the repository the product configures:
+- database roles, ownership and preflight;
+- migrate;
+- operator create, enable and disable;
+- tenant purge and role grant;
+- plan seed;
+- agent configuration export, import and resolve.
+
+#### Scenario: a second product's migrate task migrates its repository {#platform/FR-051/S1}
+- **GIVEN** a product whose configured repository is not the app builder's
+- **WHEN** an operator runs the migrate task and then the operator-create task for an email
+- **THEN** that repository holds every platform migration and the operator, and the app builder's database is untouched
+
+### Requirement: `platform/FR-052` — a product boots the platform from one list
+
+The platform SHALL provide the list of processes every product starts:
+- its repository and PubSub;
+- the job queue over the product's domains;
+- the platform, engine and model-access supervisors;
+- interrupted-step resume, observability and authentication.
+
+A product's own application SHALL start that list and add its own
+processes. The list SHALL hold none of the app builder's processes.
+
+#### Scenario: a second product starts the platform without the builder's processes {#platform/FR-052/S1}
+- **WHEN** a product's application starts the platform's list with its own repository
+- **THEN** the platform, engine and model-access supervisors are running and no hosting, design or build process is
