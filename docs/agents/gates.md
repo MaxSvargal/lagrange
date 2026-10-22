@@ -91,7 +91,7 @@ declares no fix, and `mix gates.check --write` regenerates it.
 | `domain_graph` | no forbidden context edge; an edge past its baseline is reported (`verification/FR-043`) | whole | `compile` | edit the forbidden edge above: call the export; a reported edge is recorded with `--write-baseline --allow-raise` |
 | `reference_layers` | no relationship points to a higher layer (`platform/FR-032`) | whole | `compile` | edit the relationship above: invert it, or hold the id as data |
 | `context_exports` | names only exports; a list off its ceiling is reported (`platform/FR-003`) | whole | `compile` | edit the reference above: name an export, or list it in ops/contexts.exs |
-| `layers` | no wrong-way layer reference once blocking (`platform/FR-025`) | whole | `compile` | edit the reference above: name a lower layer's public module |
+| `layers` | no wrong-way layer reference above the ceiling (`platform/FR-025`, `platform/FR-046`) | whole | `compile` | edit the reference above: name a lower layer's public module |
 | `boundary_opt_outs` | boundary opt-outs past an app's row are reported (`verification/FR-057`) | whole | `compile` | edit the module above: declare its Boundary `deps:` and `exports:` instead |
 | `package_surface` | a package's unused exports and options, logic as data, stray env reads and test kit calls off its surface are reported (`platform/FR-040`..`FR-042`, `testing/FR-055`) | whole |  | edit the export, option or read above: use, hide or delete it |
 | `effects.check` | external calls and after-commit enqueues from a resource change past the allowance are reported (`platform/FR-023`) | whole | `compile` | edit each file:line above: declare it in the resource's `effects`; drop stale baseline lines |

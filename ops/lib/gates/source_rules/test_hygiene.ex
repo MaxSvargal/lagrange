@@ -37,6 +37,8 @@ defmodule Ops.Gates.SourceRules.TestHygiene do
         "the hygiene graders write each row's hit into the trees they check"
     },
     support_require: %{
+      "apps/axonn/test/platform/shared_layers_test.exs" =>
+        "the layer graders load the layer engine they grade",
       "apps/axonn/test/promoted/let_the_kit_drive_stages/kit_settles_stages_test.exs" =>
         "the stage-cap graders load the gate they grade",
       "apps/axonn/test/promoted/overlap_the_prepush_steps/prepush_schedule_test.exs" =>

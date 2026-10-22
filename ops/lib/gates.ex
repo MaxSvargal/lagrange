@@ -349,7 +349,7 @@ defmodule Ops.Gates do
       ),
       step(
         "layers",
-        "no wrong-way layer reference once blocking (`platform/FR-025`)",
+        "no wrong-way layer reference above the ceiling (`platform/FR-025`, `platform/FR-046`)",
         command: "run --no-start ops/scripts/layers.exs check",
         run: fn _argv ->
           Mix.Task.rerun("run", ["--no-start", "ops/scripts/layers.exs", "check"])
