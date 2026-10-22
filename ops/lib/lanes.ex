@@ -81,7 +81,7 @@ defmodule Ops.Lanes do
   def suite_env(_suite), do: lane_env()
 
   @doc """
-  A lane per app the graders' `contract.yaml` scenarios name, `axonn` for a
+  A lane per app or package the graders' `contract.yaml` scenarios name, `axonn` for a
   grader no scenario names. `changes` narrows the run to those change ids;
   with none, a draft's graders and a contract's fixtures stay out.
   """
@@ -101,10 +101,15 @@ defmodule Ops.Lanes do
     |> Enum.group_by(&Map.get(apps, &1, "axonn"))
     |> Enum.sort()
     |> Enum.map(fn {app, files} ->
-      app_env = if app == "axonn_web", do: web_env(env), else: env
+      dir =
+        if File.dir?(Path.join(@root, "packages/" <> app)),
+          do: "packages/" <> app,
+          else: "apps/" <> app
 
-      {"contracts-" <> app, "apps/" <> app,
-       ["--exclude", "pending" | Enum.map(files, &("../../" <> &1))], app_env}
+      app_env = if app == "axonn_web", do: web_env(env), else: suite_env(dir)
+
+      {"contracts-" <> app, dir, ["--exclude", "pending" | Enum.map(files, &("../../" <> &1))],
+       app_env}
     end)
   end
 
