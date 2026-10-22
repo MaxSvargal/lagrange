@@ -107,7 +107,8 @@ defmodule Axonn.Billing.Workers.ProcessEvent do
   end
 
   defp tied?(row, event, state) do
-    DateTime.compare(row.provider_updated_at, event.occurred_at) == :eq and
+    is_nil(row.converted_at) and
+      DateTime.compare(row.provider_updated_at, event.occurred_at) == :eq and
       not same_state?(row, state)
   end
 

@@ -210,7 +210,8 @@ defmodule Axonn.Billing.Subscription do
       description("""
       Applies the state a provider event reported. A row that already reflects
       a provider time at or after this event's is left as it is, so events
-      applied in any order end in the newest one's state. Re-derives the
+      applied in any order end in the newest one's state, and a converted
+      row ignores them (`billing/FR-021`). Re-derives the
       tenant's plan in the same transaction and tells the tenant's open pages.
       """)
 
@@ -237,7 +238,10 @@ defmodule Axonn.Billing.Subscription do
         :updated_at
       ])
 
-      upsert_condition(expr(provider_updated_at < upsert_conflict(:provider_updated_at)))
+      upsert_condition(
+        expr(is_nil(converted_at) and provider_updated_at < upsert_conflict(:provider_updated_at))
+      )
+
       return_skipped_upsert?(true)
 
       change(Axonn.Billing.Changes.DeriveTenantPlan)
