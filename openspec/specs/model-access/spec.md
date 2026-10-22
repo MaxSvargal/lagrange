@@ -1577,6 +1577,121 @@ the table does not declare.
 - **WHEN** every module that writes a consumption record is searched for the backend it names
 - **THEN** each names a row of the guarantee table
 
+### Requirement: `model-access/FR-045` — a media provider is a library behind one asynchronous behaviour
+
+Every media provider SHALL implement one behaviour, with these operations:
+
+- estimate a request's cost;
+- submit a job;
+- read a job's status;
+- cancel a job;
+- verify and parse the provider's webhook;
+- fetch a job's result.
+
+Each provider SHALL declare the operations it offers per modality, and a
+request for an operation it does not declare SHALL be refused before it
+is sent. A provider that answers at once SHALL answer `submit` with the
+result. A
+provider module SHALL NOT depend on any Axonn application module, and
+SHALL take its credential as an argument, never from the environment. Each
+provider SHALL name its endpoint in one module. A fake provider SHALL
+complete, fail or time out a job on command, and SHALL pass the same
+behaviour tests as every real provider.
+
+#### Scenario: the fake passes the shared behaviour tests {#model-access/FR-045/S1}
+- **WHEN** the behaviour's shared test suite runs against the fake and against each real provider with recorded responses
+- **THEN** all pass the same cases: submit, status, completion, failure, cancel, webhook verification and a refused signature
+
+#### Scenario: a provider compiles without Axonn {#model-access/FR-045/S2}
+- **WHEN** the media package is compiled on its own
+- **THEN** it compiles with no Axonn application on the path
+
+### Requirement: `model-access/FR-046` — one gateway routes every media modality, and a modality without a credential is absent
+
+Every media request SHALL go through one gateway. The gateway SHALL take
+the modality (image, video, speech, avatar or transcription, which is
+speech to text and returns word timings), the operation (`generate`,
+`remove_background` or `transcribe`), the tenant and the request, and
+route it to the provider the tenant's profile names for that modality.
+The image calls of `model-access/FR-036` SHALL go through it, with their
+outcomes unchanged.
+
+A modality with no configured credential SHALL be absent:
+
+- its tools are offered to no agent;
+- every control that would use it says the modality is not configured on
+  this deployment;
+- a run completes without it, where its flow allows.
+
+A missing credential, a refusal, a safety block and an unreachable provider
+SHALL each reach the caller as a sentence it can act on.
+
+#### Scenario: an unconfigured modality is not offered {#model-access/FR-046/S1}
+- **WHEN** video has no credential and image does
+- **THEN** a run's tools list `generate_image` and not `generate_video`, and the shell's video control says video is not configured
+
+#### Scenario: images keep their behaviour through the gateway {#model-access/FR-046/S2}
+- **WHEN** the image calls of `model-access/FR-036` run through the gateway
+- **THEN** each of FR-036's scenarios gives the same outcome as before
+
+#### Scenario: a request names its operation {#model-access/FR-046/S3}
+- **WHEN** a request for the image operation `remove_background` goes to a provider that declares only `generate`, and a request for `transcribe` goes to a configured transcription provider
+- **THEN** the first is refused before it is sent, and the second returns word timings
+
+### Requirement: `model-access/FR-047` — a media job is recorded, and its webhook completes it once
+
+Each submitted request SHALL be recorded as a job of its tenant, holding:
+
+- its modality, operation and provider;
+- the provider's job reference;
+- its status;
+- its estimate and its actual cost;
+- the run and step that asked for it, if any.
+
+A provider's webhook SHALL be received as an inbound source the product
+declares (`webhooks/FR-004`), and SHALL be verified by that provider's
+module before anything is read from it. An unverified call SHALL be refused and logged,
+changing nothing. A verified webhook SHALL update its job. If the job
+belongs to a run, the gateway SHALL send the run the signal for that job
+(`agents/FR-480`). A webhook for an unknown or finished job SHALL be
+acknowledged and ignored. A job whose webhook does not arrive SHALL be
+completed by polling its status.
+
+#### Scenario: a forged webhook changes nothing {#model-access/FR-047/S1}
+- **WHEN** a webhook for a pending job arrives with a bad signature
+- **THEN** it is refused, the job stays pending, and the refusal is logged with the provider
+
+#### Scenario: a duplicate webhook completes the job once {#model-access/FR-047/S2}
+- **WHEN** the same verified completion arrives twice
+- **THEN** the job completes once, its result is stored once, and the run receives one signal
+
+### Requirement: `model-access/FR-048` — a provider reads inputs by short-lived URL, and results stream into assets
+
+An input a provider must fetch SHALL be given to it as a presigned read of
+that one object (`assets/FR-005`), issued by the gateway alone and valid
+for at most 15 minutes. No other module SHALL issue one. A result SHALL be
+streamed from the provider into an asset of the job's tenant
+(`assets/FR-015`), and SHALL NOT be held whole in memory. The asset SHALL
+record the job that produced it.
+
+#### Scenario: a large result streams into an asset {#model-access/FR-048/S1}
+- **WHEN** the fake provider completes a job with a 500 MB result
+- **THEN** the result is stored as an asset of the job's tenant, recording the job, and the gateway's process memory stays under a fixed bound
+
+### Requirement: `model-access/FR-049` — a media call's cost is known before submit and settled from the provider's count
+
+Before submitting, the gateway SHALL price the request with the provider's
+estimate, in the platform's cost units. A run SHALL reserve that estimate
+before the job is submitted, as it reserves any call. When the job ends,
+the cost SHALL be settled from the provider's own reported usage, and
+metered under its modality, as `metering/FR-027` meters images. A job that
+fails or is cancelled SHALL release its reservation and be metered only
+for what the provider reports it charged.
+
+#### Scenario: a failed job releases its reservation {#model-access/FR-049/S1}
+- **WHEN** a run submits a video job that the fake provider fails and reports no charge for
+- **THEN** the run's reservation for it is released, nothing is metered, and the run's spend is unchanged
+
 ## Where the reasoning lives
 
 | Question | Read |
