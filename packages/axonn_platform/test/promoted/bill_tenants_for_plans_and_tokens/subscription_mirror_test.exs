@@ -49,7 +49,15 @@ defmodule Axonn.Promoted.BillTenantsForPlansAndTokens.Billing.SubscriptionMirror
             action.type in [:create, :update, :destroy],
             do: action.name
 
-      assert writes == [:apply_provider_state, :reconcile]
+      assert writes == [
+               :apply_provider_state,
+               :start,
+               :renew,
+               :change_plan,
+               :cancel,
+               :convert,
+               :reconcile
+             ]
     end
   end
 

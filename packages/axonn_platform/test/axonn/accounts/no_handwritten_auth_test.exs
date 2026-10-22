@@ -76,9 +76,17 @@ defmodule Axonn.Accounts.NoHandwrittenAuthTest do
   # revoked through its own row (`ApiToken`'s `:revoke` sets `revoked_at`,
   # which `Secret.authenticate/1` refuses), not through `Axonn.Accounts.Token`,
   # whose JWTs it never was.
+  #
+  # A messenger link token (`accounts/FR-040`) binds a chat to a person who is
+  # already signed in: spent once, expiring, stored only as a SHA-256. It never
+  # signs anyone in.
   @randomness_exceptions %{
     "packages/axonn_platform/lib/axonn/accounts/api_token/secret.ex" =>
-      :bearer_api_key_hashed_at_rest
+      :bearer_api_key_hashed_at_rest,
+    "packages/axonn_platform/lib/axonn/accounts/messenger_link.ex" =>
+      :one_time_chat_link_hashed_at_rest,
+    "packages/axonn_platform/lib/axonn/accounts/messenger_link/changes/issue_token.ex" =>
+      :one_time_chat_link_hashed_at_rest
   }
 
   defp source_files(dir) do

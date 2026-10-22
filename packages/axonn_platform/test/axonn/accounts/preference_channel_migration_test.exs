@@ -140,7 +140,10 @@ defmodule Axonn.Accounts.PreferenceChannelMigrationTest do
   end
 
   defp source do
-    if Code.ensure_loaded?(@migration), do: [{@version, @migration}], else: @migrations
+    unless Code.ensure_loaded?(@migration),
+      do: Code.compile_file(Path.join(@migrations, "#{@version}_notify_through_telegram.exs"))
+
+    [{@version, @migration}]
   end
 
   defp migrate(direction) do

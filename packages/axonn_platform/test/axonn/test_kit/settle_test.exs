@@ -21,6 +21,11 @@ defmodule Axonn.Platform.Test.SettleTest do
 
   alias Axonn.Platform.Test.SettleTest.Hop
 
+  setup do
+    Repo.delete_all(Oban.Job)
+    :ok
+  end
+
   @tag subject: "Axonn.Platform.Test.settle/chain-across-two-queues"
   test "a chain of jobs across two queues settles in one call" do
     reply = self() |> :erlang.term_to_binary() |> Base.encode64()
