@@ -21,9 +21,7 @@ violation.
 ## Which gate runs what
 
 `Ops.Gates` (`ops/lib/gates.ex`) names the steps, their prerequisites, their
-diff scope and their fixes; this is why they sit where they do
-(`check-the-product-at-commit-and-the-process-at-push`). The table below is
-generated from it: `mix gates.check` fails when the two differ or when a step
+diff scope and their fixes. The table below is generated from it: `mix gates.check` fails when the two differ or when a step
 declares no fix, and `mix gates.check --write` regenerates it.
 
 <!-- gates:start -->
@@ -143,20 +141,19 @@ declares no fix, and `mix gates.check --write` regenerates it.
   a warm `_build` and guards a defect in the diff.
 - **One run reports every failure, each with its fix.** A failed step does
   not stop the run; a step whose prerequisite failed is skipped, naming it;
-  the run ends with the table of steps, results, seconds and fixes, then
-  exits non-zero (`verification/FR-044`). A step's message names
+  it ends with a table of steps, results, seconds and fixes and exits
+  non-zero (`verification/FR-044`). A step's message names
   the file and line to edit (`verification/FR-045`).
 - **`mix fix` runs the mechanical fixes.** It runs `precommit`'s steps, then
-  each failed step's `run` fix, and prints the fixes that need a person. Raising a ceiling is never a
+  each failed step's `run` fix, and prints those that need a person. Raising a ceiling is never a
   mechanical fix. `--dry-run` prints the commands. (check: apps/axonn/test/mix_tasks/gates_test.exs)
 - **Steps marked `diff` are scoped to the diff** (`Axonn.DiffScope`, fed
   by `Axonn.ChangedFiles`); when the diff cannot be read, a step runs whole.
-  `prepush` runs every step whole; a rerun skips a step that passed on the
-  same working tree, or on one whose differences its scope skips
-  (`verification/FR-069`, `_build/prepush.passed`).
+  `prepush` runs steps whole; a rerun skips one that passed on the same
+  tree, or on one its scope cannot tell apart (`verification/FR-069`).
 - **Only a Claude Code session's commit runs `precommit`**, via the `elixir`
   plugin's hook; `.githooks/` has `commit-msg` and `pre-push`.
-- **`test` is not in `precommit`:** the suite made each commit wait minutes.
+- **`test` is not in `precommit`:** the suite took minutes per commit.
 - **Every step is a check, never a mutation.** `mix format` and `mix
   deps.unlock --unused` rewrite the tree and exit 0, so as steps they cannot
   fail. (check: apps/axonn/test/mix_tasks/openspec_check_wiring_test.exs)
@@ -167,37 +164,32 @@ declares no fix, and `mix gates.check --write` regenerates it.
 
 - **A ceiling only reports** (`testing/FR-059`). Every ceiling
   and baseline overflow, in `precommit`, `prepush` and `openspec.check`, is
-  printed as a `reported:` finding and the step exits 0; a reviewer reads the
-  findings and decides. `mix design.lint --write` lowers and prunes
+  printed as a `reported:` finding and the step exits 0. `mix design.lint --write` lowers and prunes
   `studio-surface.ceiling` rows. Rules, such as a source read, a framework
-  subject or a forbidden domain edge, still block. A raised row needs no
-  trailer.
+  subject or a forbidden domain edge, still block.
 - **Ceilings and baselines merge by row key** (`verification/FR-050`,
   `FR-051`). `.gitattributes` gives every `*.ceiling` and
   `ops/baselines/*.tsv` the `bookkeeping` driver, which `mix setup`
-  registers. A ceiling row both sides changed adds if it is a count (ours +
-  theirs - base), else takes the lower of each field; a baseline row both sides changed conflicts, and its marker names
-  the command that re-measures it.
+  registers. A ceiling row both sides changed sums a count (ours + theirs -
+  base), else takes each field's lower; a baseline row both sides changed
+  conflicts, its marker naming the command that re-measures it.
 
 ### Push
 
 - **`mix openspec.check` checks the process, once per push**: OpenSpec shape
-  and validity, ids, `status:`, evidence, fault-injection records,
-  contract-test location, `docs.refs`, `docs.links`, `docs.rules`, archived
-  scenario promotion, the tier table in `testing.md`, `debugging.md` and the
-  gate table above. `.githooks/pre-push` runs it for a push to any other
+  and validity, ids, `status:`, evidence, fault records, contract-test
+  location, the `docs.*` checks, archived scenario promotion, and the tables
+  in `testing.md`, `debugging.md` and above. `.githooks/pre-push` runs it for a push to any other
   branch, `prepush` for a push to `main`, and `verify` too.
-- **Sobelow runs in `prepush`**, failing at medium confidence or above. A
-  reviewed false positive is a row in `apps/axonn/SOBELOW-SKIPS.md` and
-  `.sobelow-skips`.
+- **Sobelow runs in `prepush`**, failing at medium confidence or above.
 - **`prepush` runs affected tests** (`testing/FR-003`): `mix
   test.affected` runs the test files whose closure key has no recorded pass,
   beside other steps (`testing/FR-072`) on one key snapshot
   (`testing/FR-073`). `mix test.lanes --full` is the whole tree (`testing/FR-004`),
   the run after a change to `ops/ports.exs` or `Ops.TestClosure`. The seed
-  repeats follow the suites and take only the test files the push changed;
-  `load-sensitive:` names a test that passed alone under its seed, and fails
-  nothing (`testing/FR-079`).
+  repeats follow the suites, on the test files the push changed; one that
+  passes alone under its seed is `load-sensitive:`, not failed
+  (`testing/FR-079`).
 - **`prepush` runs every open change's contract graders and the CI-only
   tiers in the same pool** (`mix test.affected --gate`). `mix
   test.contracts [<change>]` gives a lane per app its `contract.yaml` names;
@@ -209,12 +201,10 @@ declares no fix, and `mix gates.check --write` regenerates it.
 - **`pre-push` checks the workflow files first**: GitHub runs no job from a
   workflow file it refuses (`test/repo_drift_test.sh`).
 - **`pre-push` unsets git's hook environment** (`GIT_DIR`,
-  `GIT_INDEX_FILE`), which would point the suites' temporary repositories at
-  this one.
-- **A push to `main` needs ssh keepalives**, or it dies with exit 141 and no
-  error while `prepush` runs. Push with `GIT_SSH_COMMAND="ssh -o
-  ServerAliveInterval=20 -o ServerAliveCountMax=200"`, then check that `git
-  rev-list --count origin/main..HEAD` is 0.
+  `GIT_INDEX_FILE`), which would aim the suites' scratch repositories here.
+- **A push to `main` needs ssh keepalives** (`ServerAliveInterval=20`,
+  `ServerAliveCountMax=200`), or it dies with exit 141 and no error; then
+  check `git rev-list --count origin/main..HEAD` is 0.
 
 ### Lanes
 
@@ -236,10 +226,10 @@ declares no fix, and `mix gates.check --write` regenerates it.
   `partitioned/2` in `mix.exs`). A selected test file under no lane fails
   the step naming it.
 - **Each app runs its own `test` alias, in its own directory**, with
-  `--suite-dir`; `prepush` shells out once per lane, with a log per lane.
+  `--suite-dir`; `prepush` shells out once per lane, each with its log.
 - **`apps/axonn_web`'s `test` builds assets only when the run needs them**:
-  `mix axonn_web.test.assets` builds when a bundle is stale or the run
-  selects a browser test. `mix setup` fetches the npm tree and
+  `mix axonn_web.test.assets`, when a bundle is stale or the run selects a
+  browser test. `mix setup` fetches the npm tree and
   `chromium-headless-shell`; `mix test` never downloads. (check:
   apps/axonn_web/test/mix/assets_step_test.exs)
 - **The build lock is keyed on the path string.** The two apps share one
