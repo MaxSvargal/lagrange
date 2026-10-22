@@ -7,10 +7,13 @@ defmodule Ops.TestOutcomes do
   (`testing/FR-022`): `port:<package>`, `conformance:<port>`, `product`,
   `delete` or `review`, read from the modules its body names directly and
   resolved through `Ops.TestClosure`'s module index. `mix tests.outcomes`
-  writes the rows as a TSV. Not compiled into any application.
+  writes the rows as a TSV. With `--reaches` it classifies every test in the
+  files that reach package runtime (`testing/FR-075`) and writes each test's
+  reaches, its body's and its local helpers', in the `reaches` column. Not
+  compiled into any application.
   """
 
-  @columns ~w(file test key outcome package proposed reason)
+  @columns ~w(file test key outcome package proposed reason reaches)
   @capability "agents-runs/"
 
   @type row :: %{
@@ -20,7 +23,8 @@ defmodule Ops.TestOutcomes do
           outcome: String.t(),
           package: String.t(),
           proposed: String.t(),
-          reason: String.t()
+          reason: String.t(),
+          reaches: String.t()
         }
 
   @doc "The TSV columns, in order."
@@ -46,7 +50,8 @@ defmodule Ops.TestOutcomes do
   @doc """
   One row per test in `files` (relative to `root`) whose key is a framework
   module's or capability-only. `ports:` overrides the wired adapters, as
-  `%{port => implementation}`.
+  `%{port => implementation}`. `reaches:` (the `PlatformMechanics` tables)
+  takes every test in `files` and fills its `reaches` column.
   """
   @spec classify(Path.t(), [String.t()], keyword()) :: [row()]
   def classify(root, files, opts \\ []) do
@@ -63,14 +68,39 @@ defmodule Ops.TestOutcomes do
 
     keys = package_keys(root)
     keyed = keyed_tests(root, files)
+    tables = opts[:reaches]
 
     for file <- files,
         source = File.read!(Path.join(root, file)),
         keyed = Map.get(keyed, file, %{}),
-        test <- tests(source),
-        key = Map.get(keyed, test.line),
-        key != nil and held?(key, modules),
-        do: row(file, test, key, index, keys)
+        found = file_reaches(source, tables),
+        test <- with_rest(tests(source), found),
+        key = Map.get(keyed, test.line) || "",
+        tables != nil or held?(key, modules),
+        do: row(file, test, key, Map.put(index, :reaches, in_test(found, test)), keys)
+  end
+
+  @outside "(outside a test)"
+
+  defp with_rest(tests, []), do: tests
+
+  defp with_rest(tests, found) do
+    covered = Enum.flat_map(tests, &in_test(found, &1))
+
+    case Enum.map(found -- covered, &{&1.line, &1.line}) do
+      [] -> tests
+      spans -> tests ++ [%{name: @outside, line: nil, refs: [], spans: spans}]
+    end
+  end
+
+  defp file_reaches(_source, nil), do: []
+
+  defp file_reaches(source, tables), do: mechanics(:reaches, [source, tables])
+
+  defp mechanics(fun, args), do: apply(Ops.Gates.SourceRules.PlatformMechanics, fun, args)
+
+  defp in_test(found, test) do
+    Enum.filter(found, fn r -> Enum.any?(test.spans, fn {a, b} -> r.line in a..b end) end)
   end
 
   defp held?(key, modules) when is_binary(key),
@@ -79,7 +109,12 @@ defmodule Ops.TestOutcomes do
   defp held?(_key, _modules), do: false
 
   defp row(file, test, key, %{modules: modules} = index, keys) do
-    found = test.refs |> Enum.map(&kind(&1, index)) |> Enum.reject(&is_nil/1)
+    reaches = Map.get(index, :reaches, [])
+
+    found =
+      Enum.reject(Enum.map(test.refs, &kind(&1, index)), &is_nil/1) ++
+        for r <- reaches, r.kind == :queue, do: {:package, "packages/" <> r.package, r.name}
+
     slug = slug(key, test.name)
 
     base = %{
@@ -89,7 +124,8 @@ defmodule Ops.TestOutcomes do
       outcome: "",
       package: "",
       proposed: "",
-      reason: ""
+      reason: "",
+      reaches: Enum.map_join(reaches, "; ", &"#{&1.kind} #{&1.name} (#{&1.package})")
     }
 
     product = for {:product, m} <- found, do: m
@@ -401,7 +437,7 @@ defmodule Ops.TestOutcomes do
     case Code.string_to_quoted(source, columns: false) do
       {:ok, ast} ->
         {aliases, funs} = scan(ast)
-        collect(ast, aliases, funs, [])
+        collect(ast, aliases, {funs, def_spans(ast)}, [])
 
       _ ->
         []
@@ -464,9 +500,20 @@ defmodule Ops.TestOutcomes do
   defp fun_name({name, _, nil}) when is_atom(name), do: name
   defp fun_name(_), do: nil
 
-  defp collect({kind, meta, [name | body]}, aliases, funs, acc)
+  defp collect({kind, meta, [name | body]}, aliases, {funs, spans}, acc)
        when kind in [:test, :property] and body != [] do
-    [%{name: text(name), line: meta[:line], refs: refs(body, aliases, funs)} | acc]
+    {refs, called} = refs_in(body, aliases, funs, MapSet.new())
+    own = {meta[:line], last_line(body, meta[:line])}
+
+    [
+      %{
+        name: text(name),
+        line: meta[:line],
+        refs: Enum.uniq(refs),
+        spans: [own | Enum.flat_map(called, &Map.get(spans, &1, []))]
+      }
+      | acc
+    ]
   end
 
   defp collect({_form, _, args}, aliases, funs, acc) when is_list(args),
@@ -483,9 +530,34 @@ defmodule Ops.TestOutcomes do
   defp text(name) when is_binary(name), do: name
   defp text(name), do: Macro.to_string(name)
 
-  defp refs(body, aliases, funs) do
-    {refs, _seen} = refs_in(body, aliases, funs, MapSet.new())
-    Enum.uniq(refs)
+  defp def_spans(ast) do
+    {_, spans} =
+      Macro.prewalk(ast, %{}, fn
+        {kind, meta, [head | rest]} = node, acc when kind in [:def, :defp] ->
+          case fun_name(head) do
+            nil ->
+              {node, acc}
+
+            name ->
+              span = {meta[:line], last_line(rest, meta[:line])}
+              {node, Map.update(acc, name, [span], &[span | &1])}
+          end
+
+        node, acc ->
+          {node, acc}
+      end)
+
+    spans
+  end
+
+  defp last_line(ast, line) do
+    {_, last} =
+      Macro.prewalk(ast, line || 0, fn
+        {_, meta, _} = node, acc when is_list(meta) -> {node, max(acc, meta[:line] || acc)}
+        node, acc -> {node, acc}
+      end)
+
+    last
   end
 
   defp refs_in(body, aliases, funs, seen) do
@@ -563,13 +635,28 @@ defmodule Ops.TestOutcomes do
 
   @doc "`mix tests.outcomes [--out PATH] [FILE...]`: classifies and writes the table."
   def main(argv) do
-    {opts, files} = OptionParser.parse!(argv, strict: [out: :string])
+    {opts, files} = OptionParser.parse!(argv, strict: [out: :string, reaches: :boolean])
     root = File.cwd!()
-    files = if files == [], do: candidates(root), else: files
-    rows = classify(root, files)
-    out = opts[:out] || "outcomes.tsv"
+    {files, classify_opts, default_out} = mode(root, files, opts[:reaches])
+    rows = classify(root, files, classify_opts)
+    out = opts[:out] || default_out
     write(rows, out)
     Mix.shell().info("tests.outcomes: #{length(rows)} rows in #{out}: #{inspect(counts(rows))}")
     rows
+  end
+
+  defp mode(root, files, true) do
+    if !Code.ensure_loaded?(Ops.Gates.SourceRules),
+      do: Code.require_file("gates/source_rules.ex", __DIR__)
+
+    apply(Ops.Gates.SourceRules, :load, [])
+    scan = if files == [], do: mechanics(:scan, [root]), else: Map.from_keys(files, [])
+
+    {scan |> Map.keys() |> Enum.sort(), [reaches: mechanics(:tables, [root])],
+     "openspec/changes/test-the-product-through-the-kit/outcomes.tsv"}
+  end
+
+  defp mode(root, files, _reaches) do
+    {if(files == [], do: candidates(root), else: files), [], "outcomes.tsv"}
   end
 end
