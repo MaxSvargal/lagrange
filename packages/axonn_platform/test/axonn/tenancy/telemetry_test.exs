@@ -40,7 +40,7 @@ defmodule Axonn.Tenancy.TelemetryTest do
       {:ok, tenant} =
         Tenancy.provision_tenant("tel-#{System.unique_integer([:positive])}", actor: admin)
 
-      assert_receive {:telemetry, [:axonn, :tenancy, :lifecycle], _,
+      assert_receive {:telemetry, [:axonn, :tenancy, :transitioned], _,
                       %{event: :provisioned, tenant_id: tenant_id}}
 
       assert tenant_id == tenant.id
@@ -50,16 +50,16 @@ defmodule Axonn.Tenancy.TelemetryTest do
     test "each transition emits its own event", %{admin: admin} do
       tenant = Ash.Generator.generate(Generators.Tenancy.tenant())
       {:ok, tenant} = Tenancy.activate_tenant(tenant, actor: admin)
-      assert_receive {:telemetry, [:axonn, :tenancy, :lifecycle], _, %{event: :activated}}
+      assert_receive {:telemetry, [:axonn, :tenancy, :transitioned], _, %{event: :activated}}
 
       {:ok, tenant} = Tenancy.suspend_tenant(tenant, "reason", actor: admin)
-      assert_receive {:telemetry, [:axonn, :tenancy, :lifecycle], _, %{event: :suspended}}
+      assert_receive {:telemetry, [:axonn, :tenancy, :transitioned], _, %{event: :suspended}}
 
       {:ok, tenant} = Tenancy.resume_tenant(tenant, actor: admin)
-      assert_receive {:telemetry, [:axonn, :tenancy, :lifecycle], _, %{event: :resumed}}
+      assert_receive {:telemetry, [:axonn, :tenancy, :transitioned], _, %{event: :resumed}}
 
       {:ok, _} = Tenancy.offboard_tenant(tenant, actor: admin)
-      assert_receive {:telemetry, [:axonn, :tenancy, :lifecycle], _, %{event: :offboarding}}
+      assert_receive {:telemetry, [:axonn, :tenancy, :transitioned], _, %{event: :offboarding}}
     end
   end
 

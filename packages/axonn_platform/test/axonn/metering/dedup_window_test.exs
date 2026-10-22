@@ -220,9 +220,15 @@ defmodule Axonn.Metering.DedupWindowTest do
   defp attach do
     test_pid = self()
 
+    [event] =
+      Enum.filter(
+        Axonn.Metering.Workers.MeteringWriter.events(),
+        &(List.last(&1) == :late_rereported)
+      )
+
     :telemetry.attach(
       "late-rereport-#{System.unique_integer([:positive])}",
-      [:axonn, :metering, :late_rereport],
+      event,
       fn _event, measurements, metadata, _config ->
         send(test_pid, {:late_rereport, measurements, metadata})
       end,

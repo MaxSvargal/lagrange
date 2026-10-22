@@ -42,9 +42,11 @@ defmodule Axonn.Engine.ConvergeSlotsTest do
       handler = "converge-#{uid()}"
       test = self()
 
+      [event] = Enum.filter(Axonn.Engine.Telemetry.events(), &(List.last(&1) == :reconciled))
+
       :telemetry.attach(
         handler,
-        [:axonn, :engine, :reconciled],
+        event,
         fn _event, measurements, _meta, _config -> send(test, {:reconciled, measurements}) end,
         nil
       )

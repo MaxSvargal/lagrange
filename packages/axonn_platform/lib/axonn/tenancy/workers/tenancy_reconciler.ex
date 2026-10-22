@@ -12,7 +12,7 @@ defmodule Axonn.Tenancy.Workers.TenancyReconciler do
   `Axonn.Tenancy.Stranded.stranded?/1` (never `abandoned_provision?/1`), and
   `:discard_stranded` re-checks them plus an actor.
 
-      [:axonn, :tenancy, :stranded_tenant]   one per row, with its conditions
+      [:axonn, :tenancy, :tenant_stranded]   one per row, with its conditions
       [:axonn, :tenancy, :reconciled]        one per sweep, with the counts
 
   The per-sweep event tells "nothing stranded" from "never ran". Its counts are

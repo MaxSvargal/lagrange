@@ -146,7 +146,7 @@ defmodule Axonn.Tenancy do
 
       Enum.each(stranded, fn {tenant, conditions} ->
         :telemetry.execute(
-          [:axonn, :tenancy, :stranded_tenant],
+          [:axonn, :tenancy, :tenant_stranded],
           %{count: 1},
           %{
             tenant_id: tenant.id,
