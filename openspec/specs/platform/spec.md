@@ -621,8 +621,9 @@ SHALL each be an in-umbrella package under `packages/`: `axonn_site`,
 no `Axonn.` module. What it needs from the platform SHALL come through
 an argument or a behaviour that the caller fills. A package SHALL NOT
 depend on Ash, Ecto, Postgrex, Oban or Phoenix, or on an umbrella app,
-so its own suite runs with no database. `ops/layers.exs` SHALL declare
-each package `library`.
+so its own suite runs with no database. Its only path dependencies SHALL
+be other packages and, for its tests, the `gatehouse` kit under `sdk/`.
+`ops/layers.exs` SHALL declare each package `library`.
 
 The three egress proxies SHALL be one proxy in `axonn_browser`, so one
 address policy decides every request a confined browser or CLI makes.
@@ -635,7 +636,7 @@ address policy decides every request a confined browser or CLI makes.
 #### Scenario: a library depends on nothing that needs a database {#platform/FR-039/S2}
 - **WHEN** each package's `mix.exs` is read
 - **THEN** it depends on none of `ash`, `ash_postgres`, `ecto`, `ecto_sql`, `postgrex`, `oban`, `phoenix` and `phoenix_live_view`, and on no umbrella app
-- **AND** a path dependency points only at another package under `packages/`
+- **AND** a path dependency points only at another package under `packages/` or at `sdk/gatehouse`
 - **AND** the package has its own `test/test_helper.exs`
 
 #### Scenario: the layer declaration holds each library {#platform/FR-039/S3}
