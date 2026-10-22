@@ -21,7 +21,7 @@ defmodule Axonn.Billing.PeriodStanding do
         }
 
   # The free allowance when no billing plan row is seeded.
-  @free_credits 30
+  @free_credits 100
 
   @spec of(Ash.UUID.t()) :: {:ok, t()} | {:error, term()}
   def of(tenant_id) do
