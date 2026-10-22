@@ -1,0 +1,171 @@
+defmodule Gatehouse.DocRulesTest do
+  use ExUnit.Case, async: true
+
+  alias Gatehouse.DocRules
+  alias Gatehouse.Fixture
+
+  @testing "docs/testing.md"
+
+  setup do
+    root = Fixture.write!("docs_project", "docs")
+    {_, 0} = System.cmd("git", ["init", "-q"], cd: root)
+    {_, 0} = System.cmd("git", ["add", "-A"], cd: root)
+    on_exit(fn -> File.rm_rf!(root) end)
+    %{root: root}
+  end
+
+  defp known(ref), do: ref in ["lint.comments", "test/a_test.exs"]
+
+  defp with_paragraph(docs, path, paragraph) do
+    List.keyreplace(
+      docs,
+      path,
+      0,
+      {path, elem(List.keyfind(docs, path, 0), 1) <> "\n" <> paragraph <> "\n"}
+    )
+  end
+
+  defp last_line(docs, path),
+    do: docs |> List.keyfind(path, 0) |> elem(1) |> String.split("\n") |> length()
+
+  test "the docs are the configured globs, in order", %{root: root} do
+    assert DocRules.paths(root) == ["AGENTS.md", @testing]
+  end
+
+  test "an uncited rule fails, naming the file and line", %{root: root} do
+    docs = DocRules.docs(root)
+    known? = DocRules.repo_known(root)
+    assert DocRules.check(docs, known?) == :ok
+
+    added = with_paragraph(docs, @testing, "A migration must never drop a column in place.")
+    line = last_line(added, @testing) - 1
+
+    assert {:error, [problem]} = DocRules.check(added, known?)
+    assert problem =~ "#{@testing}:#{line}:"
+    assert problem =~ "(unenforced)"
+  end
+
+  test "a gate step, a known ref and a tracked file resolve; others dangle", %{root: root} do
+    known? = DocRules.repo_known(root)
+    assert known?.("format")
+    assert known?.("doc_rules")
+    assert known?.("lint.comments")
+    assert known?.("test/a_test.exs:3")
+    assert known?.("test")
+    refute known?.("lint.nothing")
+  end
+
+  test "a citation of a step that does not exist fails, naming it" do
+    docs = [{"docs/x.md", "Comments must earn their place. (check: lint.nothing)\n"}]
+
+    assert {:error, [problem]} = DocRules.check(docs, &known/1)
+    assert problem =~ "docs/x.md:1: `(check: lint.nothing)` names no gate step"
+  end
+
+  test "an unenforced tag over the ceiling is reported, naming the ceiling file", %{root: root} do
+    docs = DocRules.docs(root)
+    ceiling = DocRules.ceiling(root)
+    added = with_paragraph(docs, @testing, "Never leave a job unscheduled. (unenforced)")
+
+    assert DocRules.check(added, DocRules.repo_known(root)) == :ok
+    {_problems, count} = DocRules.findings(added, DocRules.repo_known(root))
+    note = DocRules.ceiling_note(count, ceiling, "docs/unenforced.ceiling")
+    assert note =~ "#{ceiling + 1} `(unenforced)` rules"
+    assert note =~ "docs/unenforced.ceiling"
+  end
+
+  test "only rules count: code fences, tables, headings and generated regions are not paragraphs" do
+    text = """
+    # Never a heading
+
+    ```
+    you must not read this
+    ```
+
+    | must | never |
+
+    <!-- gates:start -->
+    a step must run
+    <!-- gates:end -->
+
+    Plain prose with no rule word.
+
+    - An item that must
+      run across two lines. (unenforced)
+    """
+
+    assert [%{line: 15, last: 16, text: text}] = DocRules.rules(text)
+    assert DocRules.citation(text) == :unenforced
+  end
+
+  test "a citation is the paragraph's last text; anything else is none" do
+    assert DocRules.citation("Do not. (check: a, b)") == {:check, ["a", "b"]}
+    assert DocRules.citation("Do not. (unenforced)") == :unenforced
+    assert DocRules.citation("Do not (unenforced) here.") == nil
+    assert DocRules.citation("Do not. (see the docs)") == nil
+  end
+
+  test "a dropped rule is reported until the count changes, printing both numbers", %{
+    root: root
+  } do
+    docs = DocRules.docs(root)
+    recorded = DocRules.recorded_count(root)
+    assert DocRules.guard(docs, recorded) == []
+
+    {path, text} = List.keyfind(docs, @testing, 0)
+    [rule | _] = DocRules.rules(text)
+
+    dropped =
+      text
+      |> String.split("\n")
+      |> Enum.with_index(1)
+      |> Enum.reject(fn {_, n} -> n in rule.line..rule.last end)
+      |> Enum.map_join("\n", &elem(&1, 0))
+
+    docs = List.keyreplace(docs, path, 0, {path, dropped})
+
+    assert [problem] = DocRules.guard(docs, recorded, "docs/rules.count")
+    assert problem =~ "#{recorded - 1} rules counted, #{recorded} recorded in docs/rules.count"
+    assert DocRules.guard(docs, recorded - 1) == []
+  end
+
+  test "a file over its row or with no row is reported", %{root: root} do
+    ceilings = DocRules.byte_ceilings(root)
+    assert DocRules.byte_notes(DocRules.docs(root), ceilings) == []
+
+    grown = with_paragraph(DocRules.docs(root), @testing, String.duplicate("Prose. ", 40))
+    size = byte_size(elem(List.keyfind(grown, @testing, 0), 1))
+    assert [note] = DocRules.byte_notes(grown, ceilings, "docs/bytes.ceiling")
+    assert note =~ "#{@testing}: #{size} bytes, over its row of 200 in docs/bytes.ceiling"
+
+    added = DocRules.docs(root) ++ [{"docs/new.md", "# New\n"}]
+    assert [note] = DocRules.byte_notes(added, ceilings, "docs/bytes.ceiling")
+    assert note =~ "docs/new.md: 6 bytes and no row in docs/bytes.ceiling"
+  end
+
+  test "--write lowers rows and the ceiling and never raises them" do
+    text = "# bytes\nCLAUDE.md 500\ndocs/a.md 300\ndocs/gone.md 9\n"
+    lowered = DocRules.lower_bytes(text, %{"CLAUDE.md" => 420, "docs/a.md" => 350})
+
+    assert lowered == "# bytes\nCLAUDE.md 420\ndocs/a.md 300\n"
+    assert DocRules.read_bytes(lowered) == %{"CLAUDE.md" => 420, "docs/a.md" => 300}
+
+    assert DocRules.lower_ceiling("# comment\n68\n", 60) == "# comment\n60\n"
+    assert DocRules.lower_ceiling("# comment\n68\n", 70) == "# comment\n68\n"
+  end
+
+  test "main reports, writes and raises on an uncited rule", %{root: root} do
+    Mix.shell(Mix.Shell.Process)
+    on_exit(fn -> Mix.shell(Mix.Shell.IO) end)
+
+    DocRules.main(["--write"], root)
+    assert_received {:mix_shell, :info, ["doc_rules: every rule names its check" <> _]}
+    assert File.read!(Path.join(root, "docs/bytes.ceiling")) =~ "AGENTS.md 69\n"
+
+    File.write!(Path.join(root, "AGENTS.md"), "You must cite.\n")
+
+    assert_raise Mix.Error, ~r/AGENTS.md:1: a rule with neither/, fn ->
+      DocRules.main([], root)
+    end
+  end
+end
