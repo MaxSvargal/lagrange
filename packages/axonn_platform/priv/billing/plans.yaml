@@ -15,8 +15,8 @@
 # For Stripe, `price` is the recurring price and `meter_price` the metered
 # overage price. Fill them with the ids from your Stripe account: a seed
 # that leaves them empty keeps the ones already stored.
-# `usd_per_credit` is what one credit is worth in US dollars: Pro's $25 for its
-# 100 credits. A generated image's price is converted to credits at this rate
+# `usd_per_credit` is what one credit is worth in US dollars.
+# A generated image's price is converted to credits at this rate
 # (`billing/FR-010`).
 usd_per_credit: 0.25
 
@@ -24,9 +24,9 @@ plans:
   - key: free
     tier: free
     prices: {USD: 0}
-    included_tokens: 1500000
+    included_tokens: 5000000
     features:
-      - 30 credits a month
+      - 100 credits a month
       - Public projects
       - Unlimited collaborators
     provider_refs: {}
@@ -34,9 +34,9 @@ plans:
   - key: pro
     tier: pro
     prices: {USD: 2500}
-    included_tokens: 5000000
+    included_tokens: 50000000
     features:
-      - 100 credits a month
+      - 1,000 credits a month
       - Private projects
       - Custom domains
       - Remove the Axonn badge
@@ -47,9 +47,10 @@ plans:
   - key: business
     tier: business
     prices: {USD: 5000}
-    included_tokens: 5000000
+    included_tokens: 200000000
     features:
       - Everything in Pro
+      - 4,000 credits a month
       - SSO
       - Opt out of data training
       - Roles and permissions
@@ -57,7 +58,7 @@ plans:
 
   - key: enterprise
     tier: enterprise
-    included_tokens: 25000000
+    included_tokens: 1000000000
     features:
       - Everything in Business
       - Custom allowance and pricing

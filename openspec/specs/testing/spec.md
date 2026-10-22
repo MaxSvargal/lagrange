@@ -1755,3 +1755,74 @@ tests, SHALL both succeed.
 #### Scenario: a value the test passes is kept {#testing/FR-071/S2}
 - **WHEN** a test seeds a row passing the attribute's value
 - **THEN** the row holds exactly that value
+
+### Requirement: `testing/FR-075` — a product test reaches package runtime only through the kit
+
+A product app's test SHALL drive work that a framework package owns only
+through that package's test kit or its public API. Package-owned runtime
+is:
+- an Oban queue that a package's worker declares;
+- a package's Oban worker, named in a drain, enqueue assertion or
+  `perform_job`;
+- a process module a package defines (a GenServer, Supervisor or
+  Registry), named directly.
+
+The product app's own workers and queues are not package-owned.
+
+Reaches in product test trees SHALL be counted per file and line, and the
+count SHALL have a ceiling that only goes down (`testing/FR-059`). Each
+reported reach SHALL name the queue, worker or module, the package that
+defines it and the kit call to use instead. A file listed with a stated
+reason is not counted.
+
+#### Scenario: a new reach into package runtime is reported {#testing/FR-075/S1}
+- **WHEN** a product test file adds a drain of a queue that only a package's worker declares
+- **THEN** precommit reports the reach count above its ceiling, naming the file and line, the queue, the package and the kit call to use instead
+
+#### Scenario: the product's own worker is not a reach {#testing/FR-075/S2}
+- **WHEN** a product test calls `perform_job` on a worker the product app defines
+- **THEN** the reach count does not change
+
+#### Scenario: a call through the kit is not a reach {#testing/FR-075/S3}
+- **WHEN** a product test settles a run through the engine test kit and a package's jobs through the platform test kit
+- **THEN** the reach count does not change
+
+### Requirement: `testing/FR-076` — the platform kit settles a package's background jobs in one call
+
+The platform test kit SHALL run, in one call, the jobs that the calling
+test's work left on the platform package's queues, including jobs those
+jobs enqueue on another of its queues. It SHALL NOT run a job scheduled
+for later than the test's clock. When the call's deadline passes with
+jobs still left, it SHALL fail naming the queues and the workers left.
+
+#### Scenario: chained platform jobs settle in one call {#testing/FR-076/S1}
+- **GIVEN** a test whose work enqueues a job on one platform queue, and that job enqueues another on a second platform queue
+- **WHEN** the test calls the platform kit's settle once
+- **THEN** both jobs have run, and the outcome they record is visible to the test
+
+#### Scenario: a scheduled job stays scheduled {#testing/FR-076/S2}
+- **GIVEN** a platform job scheduled one hour after the test's clock
+- **WHEN** the test calls the platform kit's settle
+- **THEN** that job has not run
+
+#### Scenario: a job that never finishes is named {#testing/FR-076/S3}
+- **GIVEN** a platform job that re-enqueues itself on every run
+- **WHEN** the test calls the platform kit's settle with a 200 ms deadline
+- **THEN** the call fails, naming the queue and the worker left
+
+### Requirement: `testing/FR-077` — a product write action has a test caller
+
+Every code-interface function of a product domain whose action creates,
+updates, destroys or runs a generic action SHALL be called by at least
+one test. The functions SHALL be read from the domains' code interfaces,
+not from source text. Uncalled functions SHALL be counted, and the count
+SHALL have a ceiling that only goes down (`testing/FR-059`). Each one SHALL
+be reported with its domain, function and action.
+
+#### Scenario: a new uncalled write action is reported {#testing/FR-077/S1}
+- **WHEN** a product domain gains a code-interface function for a create action and no test calls it
+- **THEN** precommit reports the untested-actions count above its ceiling, naming the domain, the function and the action
+
+#### Scenario: a read interface is not counted {#testing/FR-077/S2}
+- **WHEN** a product domain gains a code-interface function for a read action and no test calls it
+- **THEN** the untested-actions count does not change

@@ -35,7 +35,7 @@ defmodule Axonn.Billing.PeriodStanding do
         }
 
   # The free allowance when no billing plan row is seeded.
-  @free_credits 30
+  @free_credits 100
 
   @doc "`tenant_id`'s standing; `force: true` settles the draw even with no grant."
   @spec of(Ash.UUID.t(), keyword()) :: {:ok, t()} | {:error, term()}

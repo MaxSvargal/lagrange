@@ -147,13 +147,13 @@ defmodule Axonn.ModelAccess.Cli.Env do
   @doc """
   The names that place the child's scratch, which a caller may not supply.
 
-  `pinned_env/1` sets `CLAUDE_CODE_TMPDIR` inside the per-tenant home, and
-  `invocation_env/2` drops it from the caller's set: a caller that could set it
-  could move every scratch directory the child derives outside the confinement
-  boundary.
+  `pinned_env/1` sets `CLAUDE_CODE_TMPDIR` and `TMPPREFIX` inside the
+  per-tenant home, and `invocation_env/2` drops them from the caller's set: a
+  caller that could set them could move every scratch directory the child
+  derives outside the confinement boundary.
   """
   @spec scratch_env_vars() :: [String.t()]
-  def scratch_env_vars, do: ["CLAUDE_CODE_TMPDIR"]
+  def scratch_env_vars, do: ["CLAUDE_CODE_TMPDIR", "TMPPREFIX"]
 
   # The CLI's own memory, off. Its path is keyed by the git root of the child's
   # directory, not the directory itself, so where tenant storage sits inside a
@@ -314,10 +314,12 @@ defmodule Axonn.ModelAccess.Cli.Env do
   The environment the CLI needs, stated rather than inherited.
 
   With `:home` (the per-tenant home) this sets `PATH`, `HOME`,
-  `CLAUDE_CONFIG_DIR`, `TMPDIR` and `CLAUDE_CODE_TMPDIR` plus the delegation
-  bounds. `HOME` and `CLAUDE_CONFIG_DIR` are each sufficient alone, but with
-  neither the CLI falls back to the operator's `~/.claude`, is denied, and
-  exits 0 silently. `TMPDIR` keeps scratch out of the shared `/tmp`. Without
+  `CLAUDE_CONFIG_DIR`, `TMPDIR`, `CLAUDE_CODE_TMPDIR` and `TMPPREFIX` plus the
+  delegation bounds. `HOME` and `CLAUDE_CONFIG_DIR` are each sufficient alone,
+  but with neither the CLI falls back to the operator's `~/.claude`, is denied,
+  and exits 0 silently. `TMPDIR` keeps scratch out of the shared `/tmp`.
+  `TMPPREFIX` does the same for zsh, which ignores `TMPDIR` and writes
+  here-document files under `/tmp/zsh`, denied by the confinement. Without
   `:home` only `PATH` and the bounds are returned, enough for a non-CLI launch.
 
   Where the host has a toolchain (macOS `/usr/bin` stubs that are unreachable
@@ -344,6 +346,7 @@ defmodule Axonn.ModelAccess.Cli.Env do
           {"CLAUDE_CONFIG_DIR", Path.join(home, ".claude")},
           {"TMPDIR", Path.join(home, "tmp")},
           {"CLAUDE_CODE_TMPDIR", Path.join(home, "tmp")},
+          {"TMPPREFIX", Path.join([home, "tmp", "zsh"])},
           {@no_memory_env_name, "1"}
           | @fan_out_env
         ] ++ bubblewrap_env(opts)
