@@ -3,7 +3,8 @@ defmodule AxonnTestKit.Seed do
   Rows for a test without walking the actions that make them in production
   (`testing/FR-055`): every attribute a row cannot be saved without gets a
   sample value, the test's own values go over them, and the row is written
-  through `Ash.Seed`, so no action, change or policy runs.
+  through `Ash.Seed`, so no action, change or policy runs. An attribute an
+  identity covers gets a fresh value each time (`testing/FR-071`).
   """
 
   @doc "Writes one `resource` row with `attrs` over a sample of each required attribute."
@@ -15,10 +16,12 @@ defmodule AxonnTestKit.Seed do
   @doc false
   @spec required(Ash.Resource.t()) :: map()
   def required(resource) do
+    unique = resource |> Ash.Resource.Info.identities() |> Enum.flat_map(& &1.keys)
+
     for attribute <- Ash.Resource.Info.public_attributes(resource),
         required?(attribute),
         into: %{},
-        do: {attribute.name, sample(attribute)}
+        do: {attribute.name, sample(attribute, attribute.name in unique)}
   end
 
   defp required?(%{allow_nil?: false, default: nil, generated?: false, primary_key?: false}),
@@ -26,10 +29,14 @@ defmodule AxonnTestKit.Seed do
 
   defp required?(_optional), do: false
 
-  defp sample(%{type: Ash.Type.Atom, constraints: constraints}),
+  defp sample(%{type: Ash.Type.Atom, constraints: constraints}, _unique?),
     do: hd(constraints[:one_of] || [:sample])
 
-  defp sample(%{type: type}), do: value(type)
+  defp sample(%{type: type}, true) when type in [Ash.Type.String, Ash.Type.CiString],
+    do: "sample-#{System.unique_integer([:positive])}"
+
+  defp sample(%{type: Ash.Type.Integer}, true), do: System.unique_integer([:positive])
+  defp sample(%{type: type}, _unique?), do: value(type)
 
   defp value(Ash.Type.Integer), do: 1
   defp value(Ash.Type.Float), do: 1.5
