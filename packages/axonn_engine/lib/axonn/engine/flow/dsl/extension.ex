@@ -104,6 +104,10 @@ defmodule Axonn.Engine.Flow.Dsl.Extension do
         name: [type: :atom, required: true],
         over: [type: :any, required: true, doc: "`{step, key}`: the list to map over."],
         max_concurrency: [type: :pos_integer, default: 4],
+        max: [
+          type: :pos_integer,
+          doc: "The most items a start's estimate counts when the input does not fix them."
+        ],
         attempts: [type: :pos_integer, default: 3],
         next: [type: :atom]
       ] ++ @ask_schema ++ @words_schema

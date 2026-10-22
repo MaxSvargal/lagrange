@@ -2,7 +2,7 @@ defmodule Axonn.Engine.Meter do
   @moduledoc """
   May a run spend, and the record that it did (`agents/FR-442`): a run's
   spend, its tenant's standing in the period, the budget lifts recorded
-  against it, and the plans a profile layer may name.
+  against it, the plans a profile layer may name, and what a credit is worth.
 
   `config :axonn_engine, Axonn.Engine, meter:` names the implementation;
   `resources: [consumption: ..., consumption_table: ...]` names the
@@ -20,6 +20,7 @@ defmodule Axonn.Engine.Meter do
   @callback plans() :: [atom()]
   @callback paid_plan?(plan :: term()) :: boolean()
   @callback token_units() :: [atom()]
+  @callback usd_per_credit() :: Decimal.t()
 
   @resources Application.compile_env(:axonn_engine, [Axonn.Engine, :resources], [])
 
@@ -41,6 +42,9 @@ defmodule Axonn.Engine.Meter do
   def plans, do: call(:plans, [])
   def paid_plan?(plan), do: call(:paid_plan?, [plan])
   def token_units, do: call(:token_units, [])
+
+  @doc "What one credit, the unit a person buys, is worth in US dollars."
+  def usd_per_credit, do: call(:usd_per_credit, [])
 
   defp call(callback, args), do: Axonn.Engine.Binding.call(:meter, callback, args)
 end

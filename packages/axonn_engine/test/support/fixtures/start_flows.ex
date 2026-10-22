@@ -1,10 +1,14 @@
 defmodule Axonn.Engine.Test.StartFlows.Bodies.Priced do
-  @moduledoc "A step estimated at 10 as `brief_draft` and 5 as `brief_finish` (`agents/FR-484`)."
+  @moduledoc "A step estimated at 10 credits as `brief_draft` and 5 as `brief_finish` (`agents/FR-484`)."
   @behaviour Axonn.Engine.Flow.Step
 
   @impl true
   def estimate(_state, context),
-    do: Decimal.new(%{brief_draft: 10, brief_finish: 5}[context.step])
+    do:
+      Decimal.mult(
+        %{brief_draft: 10, brief_finish: 5}[context.step],
+        Axonn.Engine.Meter.usd_per_credit()
+      )
 
   @impl true
   def run(state, context), do: {:ok, %{"text" => "#{context.step} of #{state["input"]["topic"]}"}}
@@ -92,7 +96,18 @@ defmodule Axonn.Engine.Test.StartFlows.Clip do
   end
 
   flow do
-    step(:clip_cut, run: Write, ask: :clip_review, label: "Cutting", description: "Cuts the clip.")
-    step(:clip_post, run: Post, inputs: [:clip_cut], label: "Posting", description: "Posts the cut.")
+    step(:clip_cut,
+      run: Write,
+      ask: :clip_review,
+      label: "Cutting",
+      description: "Cuts the clip."
+    )
+
+    step(:clip_post,
+      run: Post,
+      inputs: [:clip_cut],
+      label: "Posting",
+      description: "Posts the cut."
+    )
   end
 end

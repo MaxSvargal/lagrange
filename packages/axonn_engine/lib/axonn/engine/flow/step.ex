@@ -37,6 +37,7 @@ defmodule Axonn.Engine.Flow.Step do
               :ask,
               :inputs,
               :variants,
+              :max,
               :__spark_metadata__,
               shared?: false,
               pure: false,
