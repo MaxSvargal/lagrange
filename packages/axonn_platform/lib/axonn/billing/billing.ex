@@ -60,6 +60,17 @@ defmodule Axonn.Billing do
       )
     end
 
+    resource Axonn.Billing.SubscriptionCharge do
+      define(:open_subscription_charge, action: :open)
+      define(:settle_subscription_charge, action: :settle)
+
+      define(:subscription_charge_by_payment,
+        action: :by_payment,
+        args: [:provider, :ref],
+        get?: true
+      )
+    end
+
     resource ProviderEvent do
       define(:receive_provider_event, action: :receive)
       define(:retry_provider_event, action: :retry)

@@ -91,8 +91,8 @@ defmodule Axonn.Billing.Subscription do
       public?(true)
     end
 
+    # A provider-owned subscription's id there; nil for one the platform owns.
     attribute :subscription_ref, :string do
-      allow_nil?(false)
       public?(true)
     end
 
@@ -114,7 +114,45 @@ defmodule Axonn.Billing.Subscription do
 
     # The provider's time of the last event applied: the out-of-order guard.
     attribute :provider_updated_at, :utc_datetime_usec do
+      public?(true)
+    end
+
+    attribute :method_ref, :string do
+      public?(true)
+    end
+
+    attribute :currency, :string do
       allow_nil?(false)
+      public?(true)
+      default("USD")
+    end
+
+    attribute :renewal_attempt, :integer do
+      allow_nil?(false)
+      public?(true)
+      default(1)
+      constraints(min: 1)
+    end
+
+    attribute :cancel_at_period_end, :boolean do
+      allow_nil?(false)
+      public?(true)
+      default(false)
+    end
+
+    attribute :retry_at, :utc_datetime_usec do
+      public?(true)
+    end
+
+    attribute :action_url, :string do
+      public?(true)
+    end
+
+    attribute :failure_reason, :string do
+      public?(true)
+    end
+
+    attribute :converted_at, :utc_datetime_usec do
       public?(true)
     end
 
