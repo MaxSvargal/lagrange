@@ -1666,7 +1666,7 @@ defmodule Axonn.Engine.Run do
 
       argument :lifted_by, :atom do
         allow_nil?(false)
-        constraints(one_of: [:person, :operator, :upgrade, :renewal])
+        constraints(one_of: [:person, :operator, :upgrade, :renewal, :purchase])
       end
 
       argument :reason, :string do

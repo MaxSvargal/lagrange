@@ -158,7 +158,8 @@ defmodule Axonn.Billing.UsageReporter do
              period_end,
              authorize?: false
            ) do
-      overage = max(totals.platform_supplied - subscription.plan.included_tokens, 0)
+      _ = Axonn.Billing.PeriodStanding.of(subscription.tenant_id)
+      overage = overage(totals, subscription, period_start)
       diff = overage - already
 
       cond do
@@ -254,12 +255,21 @@ defmodule Axonn.Billing.UsageReporter do
       with {:ok, totals} <-
              Axonn.Metering.period_totals(to_string(tenant_id), from, to, authorize?: false),
            {:ok, reports} <- reports(tenant_id, from) do
-        overage = max(totals.platform_supplied - subscription.plan.included_tokens, 0)
+        overage = overage(totals, subscription, from)
         tail = overage - Enum.sum_by(reports, & &1.reported_tokens)
         if tail > 0, do: record_tail_gap(tenant_id, from, to, tail)
         :ok
       end
     end)
+  end
+
+  # Tokens past the allowance less the credits grants paid (`billing/FR-023`).
+  defp overage(totals, subscription, period_start) do
+    drawn =
+      Axonn.Billing.CreditPacks.drawn(subscription.tenant_id, period_start) *
+        Axonn.Tenancy.Plans.tokens_per_credit()
+
+    max(totals.platform_supplied - subscription.plan.included_tokens - drawn, 0)
   end
 
   defp record_tail_gap(tenant_id, period_start, period_end, tokens) do
