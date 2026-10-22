@@ -1,0 +1,1 @@
+x = Thing.call()

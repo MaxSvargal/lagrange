@@ -1,0 +1,116 @@
+defmodule Gatehouse.SourceRulesTest do
+  use ExUnit.Case, async: true
+
+  alias Gatehouse.SourceRules
+
+  defmodule Rules do
+    @behaviour Gatehouse.SourceRules
+    import Gatehouse.SourceRules
+
+    def rules do
+      [
+        forbids("no_sleep", "lib/**/*.ex", text("Process.sleep("), "use a message, not a sleep"),
+        rule("reported", fn _root -> [%{file: "x.ex", line: 1, message: "m", report: true}] end)
+      ]
+    end
+  end
+
+  defp put(dir, rel, body) do
+    path = Path.join(dir, rel)
+    File.mkdir_p!(Path.dirname(path))
+    File.write!(path, body)
+  end
+
+  describe "the rule kinds" do
+    @tag subject: "Gatehouse.SourceRules/only-in-names-stray-when-exact"
+    @tag :tmp_dir
+    test "only_in names a stray and, when exact, a permitted file that stopped matching", %{
+      tmp_dir: dir
+    } do
+      put(dir, "lib/a.ex", "x = Thing.call()")
+      put(dir, "lib/b.ex", "x = Thing.call()")
+      put(dir, "lib/c.ex", "x = 1")
+
+      rule =
+        SourceRules.only_in(
+          "r",
+          "lib/*.ex",
+          SourceRules.text("Thing.call("),
+          ["lib/a.ex", "lib/c.ex"],
+          "m",
+          exact: true
+        )
+
+      assert [%{file: "lib/b.ex", line: 1}, %{file: "lib/c.ex", line: nil}] = rule.check.(dir)
+    end
+
+    @tag subject: "Gatehouse.SourceRules/requires-counts-missing-file-finding"
+    @tag :tmp_dir
+    test "requires counts, and a missing file is a finding", %{tmp_dir: dir} do
+      put(dir, "lib/a.ex", "go()\ngo()")
+
+      assert SourceRules.requires("r", "lib/a.ex", SourceRules.text("go("), "m").check.(dir) == []
+
+      assert [_] =
+               SourceRules.requires("r", "lib/a.ex", SourceRules.text("go("), "m", 1).check.(dir)
+
+      assert [_] =
+               SourceRules.requires("r", "lib/none.ex", SourceRules.text("go("), "m").check.(dir)
+    end
+
+    @tag subject: "Gatehouse.SourceRules/code-1-skips-moduledoc-comments-keeping"
+    test "code/1 skips the moduledoc and comments, keeping line numbers" do
+      source =
+        ~s'defmodule A do\n  @moduledoc """\n  Wax.x\n  """\n  # Wax.y\n  def f, do: Wax.z()\nend\n'
+
+      assert SourceRules.code(SourceRules.re(~r/\bWax\./)).(source) == [6]
+    end
+
+    @tag subject: "Gatehouse.SourceRules/ast-1-sees-calls-not-prose"
+    test "ast/1 sees calls, not prose" do
+      matcher = SourceRules.ast(&match?({{:., _, [{:__aliases__, _, [:Req]}, :get]}, _, _}, &1))
+
+      assert matcher.(~s|@moduledoc "use `Req.get/1`"\nReq.get(url)|) == [2]
+      assert matcher.("# Req.get(url)\n:ok") == []
+    end
+
+    @tag subject: "Gatehouse.SourceRules/section-3-offsets-its-lines-missing"
+    test "section/3 offsets its lines, and a missing marker is a finding" do
+      matcher = SourceRules.section("start", "stop", SourceRules.text("bad"))
+
+      assert matcher.("a\nstart\nbad\nstop\nbad") == [3]
+      assert matcher.("a\nbad") == [1]
+      assert SourceRules.section("start", nil, SourceRules.text("bad")).("start\n\nbad") == [3]
+    end
+  end
+
+  describe "running rule modules" do
+    @tag :tmp_dir
+    test "each finding carries its rule, and excluded paths are not scanned", %{tmp_dir: dir} do
+      put(dir, "lib/a.ex", "Process.sleep(1)")
+      put(dir, "lib/kit/b.ex", "Process.sleep(1)")
+
+      assert [%{rule: "no_sleep", file: "lib/a.ex"}, %{rule: "no_sleep", file: "lib/kit/b.ex"}, _] =
+               SourceRules.findings([Rules], dir)
+
+      assert [%{file: "lib/a.ex"}] =
+               SourceRules.findings([Rules], dir, "no_sleep", exclude: ~r{/kit/})
+
+      assert SourceRules.names([Rules]) == ["no_sleep", "reported"]
+    end
+
+    @tag :tmp_dir
+    test "main raises naming the hard findings, and only prints the reported ones", %{
+      tmp_dir: dir
+    } do
+      put(dir, "lib/a.ex", "Process.sleep(1)")
+      shell = Mix.shell()
+      Mix.shell(Mix.Shell.Process)
+      on_exit(fn -> Mix.shell(shell) end)
+
+      error = assert_raise Mix.Error, fn -> SourceRules.main([Rules], dir) end
+      assert error.message =~ "source_rules: 1 findings"
+      assert error.message =~ "lib/a.ex:1: no_sleep: use a message"
+    end
+  end
+end
