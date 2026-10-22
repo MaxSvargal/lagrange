@@ -122,6 +122,13 @@ defmodule Axonn.Umbrella.MixProject do
     path |> to_string() |> String.replace_prefix("$RELEASE_LIB/", "$ROOT/lib/") |> to_charlist()
   end
 
+  defp in_axonn(task, args) do
+    case System.cmd("mix", [task | args], cd: "apps/axonn", into: IO.stream()) do
+      {_, 0} -> :ok
+      {_, status} -> Mix.raise("mix #{task} in apps/axonn exited with #{status}")
+    end
+  end
+
   defp aliases do
     [
       # Installs the git hooks, fetches the root's own deps (`usage_rules`, `foundry`),
@@ -132,7 +139,12 @@ defmodule Axonn.Umbrella.MixProject do
       precommit: [&gates(&1, "precommit")],
       prepush: [&gates(&1, "prepush")],
       # Each layer's domains against its own snapshots and migrations (`platform/FR-047`).
-      "ash.codegen": [&Mix.Task.run("cmd", ["--app", "axonn", "mix", "ash.codegen" | &1])],
+      "ash.codegen": [&in_axonn("ash.codegen", &1)],
+      "ecto.migrate": [&in_axonn("ecto.migrate", &1)],
+      "ecto.rollback": [&in_axonn("ecto.rollback", &1)],
+      "ecto.migrations": [&in_axonn("ecto.migrations", &1)],
+      "ecto.setup": [&in_axonn("ecto.setup", &1)],
+      "ecto.reset": [&in_axonn("ecto.reset", &1)],
       # The gate table in docs/agents/gates.md against `Ops.Gates`; `--write` regenerates it.
       "gates.check": [&gates_check/1],
       # Each rule in CLAUDE.md and docs/agents cites its check or counts as unenforced.
