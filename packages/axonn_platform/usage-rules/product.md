@@ -38,7 +38,8 @@ end
 ```
 
 - `identity` needs `name` and `currency`. `payments` names an
-  `Axonn.Billing.Provider`.
+  `Axonn.Billing.Provider`. `home` is where a person lands after picking,
+  joining or creating an organization (default `"/"`).
 - A meter's unit is one of `Axonn.Product.units/0` (`:token`, `:request`,
   `:megabyte`).
 - Never declare a subject or guidance kind the platform owns

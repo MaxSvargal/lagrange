@@ -59,6 +59,7 @@
     AxonnAdminWeb.RunSection,
     AxonnAdminWeb.ScreenGuard,
     AxonnAdminWeb.StepUp,
+    AxonnAdminWeb.Swimlanes,
     AxonnAdminWeb.TenantSection,
     # The shell's UI kit, the components every product page renders with.
     AxonnWeb.Shell.UI.ActionButton,
@@ -121,6 +122,8 @@
     AxonnWeb.Shell.ResizeHandle,
     AxonnWeb.Shell.SettingsCard,
     AxonnWeb.Shell.SettingsLayout,
+    AxonnWeb.Shell.Settings.Members,
+    AxonnWeb.Shell.Settings.Notifications,
     AxonnWeb.Shell.State,
     AxonnWeb.Shell.Suggestions,
     AxonnWeb.Shell.Tiers,
@@ -130,6 +133,9 @@
     # The web foundation a product route mounts: internal endpoint, auth, plugs,
     # hooks, gettext and formatting.
     AxonnWeb,
+    AxonnWeb.AssetController,
+    AxonnWeb.AssetController.ByteRange,
+    AxonnWeb.AssetController.ChunkedResponse,
     AxonnWeb.Auth.IdentityForm,
     AxonnWeb.Auth.ResetForm,
     AxonnWeb.AuthController,
@@ -139,6 +145,8 @@
     AxonnWeb.FrontDoorAuthOverrides,
     AxonnWeb.Gettext,
     AxonnWeb.IdentityAnnouncement,
+    AxonnWeb.InvitationController,
+    AxonnWeb.InvitationHTML,
     AxonnWeb.InternalEndpoint,
     AxonnWeb.Interaction,
     AxonnWeb.Layouts,
@@ -148,6 +156,8 @@
     AxonnWeb.Live.SandboxHook,
     AxonnWeb.Live.ScopeHook,
     AxonnWeb.LiveUserAuth,
+    AxonnWeb.OrganizationController,
+    AxonnWeb.OrganizationHTML,
     AxonnWeb.Plugs.BackgroundAnswer,
     AxonnWeb.Plugs.BindOrganization,
     AxonnWeb.Plugs.LoadScope,
@@ -158,7 +168,8 @@
     AxonnWeb.Plugs.UnchangedSession,
     AxonnWeb.Telemetry,
     AxonnWeb.TenantSession,
-    AxonnWeb.Validator
+    AxonnWeb.Validator,
+    AxonnWeb.WebhookController
   ],
   layers: [
     library: [
@@ -215,11 +226,20 @@
       "apps/axonn_web/lib/axonn_web/telemetry.ex",
       "apps/axonn_web/lib/axonn_web/tenant_session.ex",
       "apps/axonn_web/lib/axonn_web/validator.ex",
+      "apps/axonn_web/lib/axonn_web/controllers/asset_controller.ex",
+      "apps/axonn_web/lib/axonn_web/controllers/asset_controller/",
       "apps/axonn_web/lib/axonn_web/controllers/auth_controller.ex",
       "apps/axonn_web/lib/axonn_web/controllers/confirmation_controller.ex",
       "apps/axonn_web/lib/axonn_web/controllers/confirmation_html.ex",
       "apps/axonn_web/lib/axonn_web/controllers/error_html.ex",
-      "apps/axonn_web/lib/axonn_web/controllers/error_json.ex"
+      "apps/axonn_web/lib/axonn_web/controllers/error_json.ex",
+      "apps/axonn_web/lib/axonn_web/controllers/invitation_controller.ex",
+      "apps/axonn_web/lib/axonn_web/controllers/invitation_html.ex",
+      "apps/axonn_web/lib/axonn_web/controllers/invitation_html/",
+      "apps/axonn_web/lib/axonn_web/controllers/organization_controller.ex",
+      "apps/axonn_web/lib/axonn_web/controllers/organization_html.ex",
+      "apps/axonn_web/lib/axonn_web/controllers/organization_html/",
+      "apps/axonn_web/lib/axonn_web/controllers/webhook_controller.ex"
     ],
     capability: [],
     product: %{
