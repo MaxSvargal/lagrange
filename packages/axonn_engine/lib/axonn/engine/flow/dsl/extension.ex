@@ -164,8 +164,19 @@ defmodule Axonn.Engine.Flow.Dsl.Extension do
     entities: [@step, @map, @wait, @branch, @child]
   }
 
+  @start_form %Spark.Dsl.Section{
+    name: :start_form,
+    describe:
+      "The form a person starts the flow from (`agents/FR-482`), in the inputs and choices of a gate.",
+    schema: [
+      title: [type: :string, doc: "What the catalog calls the flow."],
+      description: [type: :string, default: ""]
+    ],
+    entities: Axonn.Engine.Pipeline.Dsl.Extension.fields()
+  }
+
   use Spark.Dsl.Extension,
-    sections: [@flow],
+    sections: [@flow, @start_form],
     transformers: [Dsl.Transformers.BuildSteps, Dsl.Transformers.Check],
     verifiers: [Dsl.Verifiers.StepsResolve]
 end

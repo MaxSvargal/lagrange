@@ -30,7 +30,8 @@ defmodule Axonn.Engine.Test.Pipelines do
       Axonn.Engine.Test.AskFlows.Write,
       Axonn.Engine.Test.AskFlows.Chain,
       Axonn.Engine.Test.AskFlows.Variants,
-      Axonn.Engine.Test.AskFlows.Jobs
+      Axonn.Engine.Test.AskFlows.Jobs,
+      Axonn.Engine.Test.StartFlows.Brief
     ],
     retired: []
 end

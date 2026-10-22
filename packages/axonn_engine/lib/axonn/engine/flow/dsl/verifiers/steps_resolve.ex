@@ -8,7 +8,8 @@ defmodule Axonn.Engine.Flow.Dsl.Verifiers.StepsResolve do
   `invariant` name a `{module, function}` or a remote capture
   (`verification/FR-002`). An `ask:` names a declared gate, `inputs:` name
   earlier steps, and `variants:` sits on a top-level step whose gate offers
-  a choice from `:variants` (`agents/FR-476`, `agents/FR-479`).
+  a choice from `:variants` (`agents/FR-476`, `agents/FR-479`). A start
+  form declares each field name once (`agents/FR-482`).
   """
   use Spark.Dsl.Verifier
 
@@ -17,7 +18,7 @@ defmodule Axonn.Engine.Flow.Dsl.Verifiers.StepsResolve do
   alias Spark.Dsl.Verifier
 
   @impl Spark.Dsl.Verifier
-  def verify(dsl), do: dsl |> errors(:compiled) |> Support.verdict()
+  def verify(dsl), do: Support.verdict(errors(dsl, :compiled) ++ form(dsl))
 
   @spec errors(map(), Support.mode()) :: [Spark.Error.DslError.t()]
   def errors(dsl, mode) do
@@ -63,7 +64,9 @@ defmodule Axonn.Engine.Flow.Dsl.Verifiers.StepsResolve do
   end
 
   defp child_asks(dsl, %Step{variants: count} = step, gates) when is_integer(count),
-    do: [error(dsl, step, "variants: runs a top-level step, not a map's body")] ++ ask(dsl, step, gates)
+    do:
+      [error(dsl, step, "variants: runs a top-level step, not a map's body")] ++
+        ask(dsl, step, gates)
 
   defp child_asks(dsl, step, gates), do: ask(dsl, step, gates)
 
@@ -245,6 +248,18 @@ defmodule Axonn.Engine.Flow.Dsl.Verifiers.StepsResolve do
     if function_exported?(resource, :spark_dsl_config, 0),
       do: resource |> Spark.Dsl.Extension.get_entities([:actions]) |> Enum.map(& &1.name),
       else: []
+  end
+
+  defp form(dsl) do
+    for {name, count} <-
+          dsl |> Verifier.get_entities([:start_form]) |> Enum.frequencies_by(& &1.name),
+        count > 1 do
+      Support.error(
+        dsl,
+        [:start_form, name],
+        "start_form: field #{inspect(name)} is declared more than once"
+      )
+    end
   end
 
   defp error(dsl, step, message),

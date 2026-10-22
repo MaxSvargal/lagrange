@@ -1,5 +1,5 @@
 defmodule Axonn.Engine.Flow.Info do
-  @moduledoc "Reads a flow's steps (`agents/FR-461`); a pipeline's stages read as `:step` steps."
+  @moduledoc "Reads a flow's steps (`agents/FR-461`), a pipeline's stages read as `:step` steps, and its start form."
 
   alias Axonn.Engine.Flow.Step
 
@@ -28,4 +28,21 @@ defmodule Axonn.Engine.Flow.Info do
   @spec map_of(module() | map(), atom()) :: Step.t() | nil
   def map_of(dsl, name),
     do: Enum.find(steps(dsl), fn step -> Enum.any?(step.steps, &(&1.name == name)) end)
+
+  @doc "The flow's start form, or `nil` for a flow that declares none (`agents/FR-482`)."
+  @spec form(module() | map()) ::
+          %{title: String.t() | nil, description: String.t(), fields: [struct()]} | nil
+  def form(dsl) do
+    case Spark.Dsl.Extension.get_entities(dsl, [:start_form]) do
+      [] ->
+        nil
+
+      fields ->
+        %{
+          title: Spark.Dsl.Extension.get_opt(dsl, [:start_form], :title),
+          description: Spark.Dsl.Extension.get_opt(dsl, [:start_form], :description, ""),
+          fields: fields
+        }
+    end
+  end
 end

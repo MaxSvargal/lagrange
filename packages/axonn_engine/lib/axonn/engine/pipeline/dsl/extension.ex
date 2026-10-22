@@ -541,4 +541,7 @@ defmodule Axonn.Engine.Pipeline.Dsl.Extension do
       Dsl.Verifiers.CapabilitiesDeclared,
       Dsl.Verifiers.GateAsks
     ]
+
+  @doc false
+  def fields, do: [@gate_input, @gate_choice]
 end
