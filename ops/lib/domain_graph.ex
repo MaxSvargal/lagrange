@@ -6,10 +6,11 @@ defmodule Ops.DomainGraph do
   `ops/scripts/domain_graph.exs` prints the matrix and, with `--check`, is
   the `domain_graph` precommit step holding the baseline and `forbidden/3`.
 
-  `boundary` cannot enforce the graph: it rejects every dependency cycle
-  unconditionally and the measured graph has some, and its `use Boundary`
-  macro collides with `Spark.Dsl` over the `@opts` module attribute on every
-  `Ash.Domain` module. `check/2` is the enforcement instead
+  `boundary` cannot enforce the graph: it reports a cycle as a compile
+  warning with no allow list or baseline, it has no baseline or ranks, and
+  its membership by module-name prefix would put a context's boundary on its
+  `Ash.Domain` module, where `use Boundary` and `use Ash.Domain` both set
+  `@opts`. `check/2` is the enforcement instead
   (`verification/FR-043`): a new edge, or an edge over its baseline count,
   fails with the edge named; an edge under its count passes and names the
   command that lowers the baseline.
