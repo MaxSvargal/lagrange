@@ -51,7 +51,7 @@ defmodule Axonn.Promoted.BillTenantsForPlansAndTokens.Billing.Support do
       %{
         key: key,
         tier: :pro,
-        monthly_price_usd: 25,
+        prices: %{"USD" => 2500},
         included_tokens: included,
         provider_refs: %{"fake" => %{"price" => "price_#{key}", "meter_price" => "meter_#{key}"}}
       },

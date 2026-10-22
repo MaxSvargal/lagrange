@@ -362,18 +362,78 @@ defmodule Axonn.Billing do
   @doc """
   The sold paid plans a free tenant may upgrade to, cheapest first and the
   plans sold by contact last. A row whose key is not a sold plan (a retired
-  one a subscription still names) is not offered.
+  one a subscription still names) is not offered, nor is a plan with prices
+  but none in `opts[:currency]`, the release's currency by default
+  (`billing/FR-020`).
   """
   @spec upgrade_plans(keyword()) :: [Plan.t()]
   def upgrade_plans(opts \\ []) do
+    {currency, opts} = Keyword.pop_lazy(opts, :currency, &currency/0)
     sold = for key <- Axonn.Tenancy.Plans.keys(), key != :free, do: Atom.to_string(key)
 
-    list_plans!(
-      Keyword.put(opts, :query,
-        filter: [key: [in: sold]],
-        sort: [monthly_price_usd: :asc_nils_last, key: :asc]
-      )
-    )
+    opts
+    |> Keyword.put(:query, filter: [key: [in: sold]], sort: [key: :asc])
+    |> list_plans!()
+    |> Enum.filter(&offered?(&1, currency))
+    |> Enum.sort_by(&{Plan.price(&1, currency) == nil, Plan.price(&1, currency)})
+  end
+
+  @doc "Whether `plan` is offered in `currency`: priced in it, or sold by contact."
+  @spec offered?(Plan.t(), String.t() | atom()) :: boolean()
+  def offered?(plan, currency), do: sold_by_contact?(plan) or Plan.price(plan, currency) != nil
+
+  @doc """
+  The price-list rows with prices but none in `currency`, which no tenant is
+  offered and the operator's admin lists as unpriced (`billing/FR-020`).
+  """
+  @spec unpriced_plans(String.t() | atom()) :: [Plan.t()]
+  def unpriced_plans(currency) do
+    code = AxonnPayments.Money.normalize(currency)
+
+    [authorize?: false, query: [sort: [key: :asc]]]
+    |> list_plans!()
+    |> Enum.filter(&(not sold_by_contact?(&1) and Plan.price(&1, code) == nil))
+  end
+
+  @doc "Whether `plan` carries no list price and is sold by contact (`billing/FR-009`)."
+  @spec sold_by_contact?(Plan.t()) :: boolean()
+  def sold_by_contact?(%Plan{prices: prices}), do: prices == %{}
+
+  @doc "The currency the release sells in, from the product declaration: `\"USD\"`."
+  @spec currency(map()) :: String.t()
+  def currency(identity \\ Axonn.Product.Declaration.identity()),
+    do: AxonnPayments.Money.normalize(identity.currency)
+
+  @doc """
+  `amount` minor units of `currency` as a person reads them, in the
+  currency's own format and never converted: `$25`, `2 900 ₽`, `10.50 CHF`.
+  """
+  @spec format_price(non_neg_integer(), String.t() | atom()) :: String.t()
+  def format_price(amount, currency) when is_integer(amount) do
+    code = AxonnPayments.Money.normalize(currency)
+    value = amount |> AxonnPayments.Money.to_decimal_string(code) |> String.replace(~r/\.0+\z/, "")
+
+    case code do
+      "USD" -> "$" <> value
+      "EUR" -> "€" <> value
+      "GBP" -> "£" <> value
+      "RUB" -> group(value) <> " ₽"
+      _other -> value <> " " <> code
+    end
+  end
+
+  defp group(value) do
+    [whole | fraction] = String.split(value, ".")
+
+    grouped =
+      whole
+      |> String.reverse()
+      |> String.graphemes()
+      |> Enum.chunk_every(3)
+      |> Enum.map_join(" ", &Enum.join/1)
+      |> String.reverse()
+
+    Enum.join([grouped | fraction], ",")
   end
 
   @doc """

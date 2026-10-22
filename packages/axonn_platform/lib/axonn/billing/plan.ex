@@ -5,8 +5,9 @@ defmodule Axonn.Billing.Plan do
   `tier` is what `Axonn.Tenancy.Tenant.plan` becomes while a subscription to
   this plan is active or past due. `included_tokens` is the platform-funded
   allowance per billing period, shown in credits (`Axonn.Tenancy.Plans`);
-  tokens above it are overage. A plan with no `monthly_price_usd` is sold by
-  contact. `provider_refs`
+  tokens above it are overage. `prices` maps an ISO 4217 code to the monthly
+  price in that currency's minor unit, `%{"USD" => 2500, "RUB" => 250000}`
+  (`billing/FR-020`); a plan with no prices is sold by contact. `provider_refs`
   maps a provider key to its references for the plan,
   `%{"stripe" => %{"price" => "price_…", "meter_price" => "price_…"}}`.
 
@@ -63,10 +64,10 @@ defmodule Axonn.Billing.Plan do
       constraints(min: 0)
     end
 
-    attribute :monthly_price_usd, :decimal do
-      allow_nil?(true)
+    attribute :prices, :map do
+      allow_nil?(false)
       public?(true)
-      constraints(min: 0)
+      default(%{})
     end
 
     attribute :features, {:array, :string} do
@@ -83,6 +84,12 @@ defmodule Axonn.Billing.Plan do
 
     create_timestamp(:inserted_at)
     update_timestamp(:updated_at)
+  end
+
+  calculations do
+    calculate :unpriced?, :boolean, Axonn.Billing.Calculations.Unpriced do
+      public?(true)
+    end
   end
 
   actions do
@@ -105,20 +112,26 @@ defmodule Axonn.Billing.Plan do
       one row, carrying the file's latest values.
       """)
 
-      accept([:key, :tier, :included_tokens, :monthly_price_usd, :features, :provider_refs])
+      accept([:key, :tier, :included_tokens, :prices, :features, :provider_refs])
+      change(Axonn.Billing.Changes.CastPrices)
       upsert?(true)
       upsert_identity(:unique_key)
 
       upsert_fields([
         :tier,
         :included_tokens,
-        :monthly_price_usd,
+        :prices,
         :features,
         :provider_refs,
         :updated_at
       ])
     end
   end
+
+  @doc "The plan's monthly price in `currency`'s minor unit, or nil when it has none."
+  @spec price(t(), String.t() | atom()) :: non_neg_integer() | nil
+  def price(%__MODULE__{prices: prices}, currency),
+    do: Map.get(prices, AxonnPayments.Money.normalize(currency))
 
   identities do
     identity(:unique_key, [:key])
