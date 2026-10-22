@@ -1,0 +1,184 @@
+defmodule Gatehouse.Graph.References do
+  @moduledoc """
+  The module names a source file writes under one namespace, read off the
+  AST so docs, comments and strings never count (`verification/FR-067`),
+  and the modules a file defines.
+  """
+
+  alias Gatehouse.SourceCache
+
+  @doc """
+  Every module name under `namespace` written in `path`, in source order, as
+  tagged name parts:
+
+    * `{:alias, parts}` -- an alias starting with `namespace`;
+    * `{:multi, base, suffixes}` -- `alias Namespace.X.{A, B.C}`;
+    * `{:concat, parts, complete?}` -- `Module.concat/1` over a list or `~w`,
+      with its literal leading parts and whether every part was literal;
+    * `{:atom, parts}` -- an `:"Elixir.Namespace..."` atom;
+    * `{:via, parts}` -- `A.B` where `A` is a local alias of a `namespace` module.
+  """
+  def walk(path, namespace) do
+    namespace = head(namespace)
+    SourceCache.fetch(__MODULE__, {:walk, namespace}, path, &walk_source(&1, namespace))
+  end
+
+  @doc "The full module name of every `walk/2` item, as `Module.concat/1` gives it."
+  def full_names(items, namespace), do: Enum.flat_map(items, &full_name(&1, head(namespace)))
+
+  defp full_name({:alias, parts}, _namespace), do: [Module.concat(parts)]
+  defp full_name({:via, parts}, _namespace), do: [Module.concat(parts)]
+  defp full_name({:atom, parts}, _namespace), do: [Module.concat(parts)]
+  defp full_name({:concat, parts, true}, _namespace), do: [Module.concat(parts)]
+  defp full_name({:concat, _parts, false}, _namespace), do: []
+
+  defp full_name({:multi, base, suffixes}, namespace) do
+    case base do
+      [^namespace] -> Enum.map(suffixes, &Module.concat([namespace | &1]))
+      _ -> Enum.map(suffixes, &Module.concat(base ++ &1))
+    end
+  end
+
+  @doc "The segment after `namespace` of every `walk/2` item that has one."
+  def segments(items, namespace), do: Enum.flat_map(items, &segment(&1, head(namespace)))
+
+  defp head(namespace) do
+    case Atom.to_string(namespace) do
+      "Elixir." <> name -> String.to_atom(name)
+      _ -> namespace
+    end
+  end
+
+  defp segment({:alias, [namespace, segment | _]}, namespace), do: [segment]
+  defp segment({:multi, [namespace, segment | _], _suffixes}, namespace), do: [segment]
+  defp segment({:concat, [namespace, segment | _], _complete?}, namespace), do: [segment]
+  defp segment({:atom, [namespace, segment | _]}, namespace), do: [segment]
+  defp segment(_item, _namespace), do: []
+
+  defp walk_source(source, namespace) do
+    ast = Code.string_to_quoted!(source)
+    aliases = local_aliases(ast, namespace)
+
+    {_ast, found} =
+      Macro.prewalk(ast, [], fn
+        {{:., _, [{:__aliases__, _, [^namespace | _] = base}, :{}]}, _, suffixes}, acc ->
+          {nil, [{:multi, base, Enum.flat_map(suffixes, &alias_parts/1)} | acc]}
+
+        {:__aliases__, _meta, [^namespace, segment | _] = parts} = node, acc
+        when is_atom(segment) ->
+          {node, [{:alias, parts} | acc]}
+
+        {:__aliases__, _meta, [head, next | rest]} = node, acc
+        when is_atom(head) and is_atom(next) and is_map_key(aliases, head) ->
+          {node, [{:via, Map.fetch!(aliases, head) ++ [next | rest]} | acc]}
+
+        {{:., _, [{:__aliases__, _, [:Module]}, :concat]}, _, [parts]} = node, acc ->
+          {node, concat_item(parts, namespace) ++ acc}
+
+        atom, acc when is_atom(atom) and not is_nil(atom) and not is_boolean(atom) ->
+          {atom, elixir_atom_item(atom, namespace) ++ acc}
+
+        node, acc ->
+          {node, acc}
+      end)
+
+    Enum.reverse(found)
+  end
+
+  defp alias_parts({:__aliases__, _, parts}) when is_list(parts), do: [parts]
+  defp alias_parts(_), do: []
+
+  defp local_aliases(ast, namespace) do
+    {_ast, aliases} =
+      Macro.prewalk(ast, %{}, fn
+        {:alias, _, [{:__aliases__, _, [^namespace | _] = parts}]} = node, acc ->
+          {node, Map.put(acc, List.last(parts), parts)}
+
+        {:alias, _,
+         [{:__aliases__, _, [^namespace | _] = parts}, [as: {:__aliases__, _, [name]}]]} =
+            node,
+        acc ->
+          {node, Map.put(acc, name, parts)}
+
+        {:alias, _, [{{:., _, [{:__aliases__, _, [^namespace | _] = base}, :{}]}, _, suffixes}]} =
+            node,
+        acc ->
+          {node,
+           suffixes
+           |> Enum.flat_map(&alias_parts/1)
+           |> Enum.reduce(acc, &Map.put(&2, List.last(&1), base ++ &1))}
+
+        node, acc ->
+          {node, acc}
+      end)
+
+    Map.delete(aliases, namespace)
+  end
+
+  defp concat_item({:sigil_w, _, [{:<<>>, _, [words]}, _]}, namespace) when is_binary(words) do
+    head = Atom.to_string(namespace)
+
+    case String.split(words) do
+      [^head, _ | _] = parts -> [{:concat, Enum.map(parts, &String.to_atom/1), true}]
+      _ -> []
+    end
+  end
+
+  defp concat_item(parts, namespace) when is_list(parts) do
+    {literal, rest} =
+      Enum.split_while(parts, fn
+        {:__aliases__, _, names} -> Enum.all?(names, &is_atom/1)
+        part -> is_atom(part)
+      end)
+
+    names =
+      Enum.flat_map(literal, fn
+        {:__aliases__, _, names} -> names
+        atom -> [atom]
+      end)
+
+    case names do
+      [^namespace, segment | _] when is_atom(segment) -> [{:concat, names, rest == []}]
+      _ -> []
+    end
+  end
+
+  defp concat_item(_parts, _namespace), do: []
+
+  defp elixir_atom_item(atom, namespace) do
+    prefix = "Elixir.#{namespace}."
+
+    case Atom.to_string(atom) do
+      ^prefix <> rest ->
+        [{:atom, [namespace | rest |> String.split(".") |> Enum.map(&String.to_atom/1)]}]
+
+      _ ->
+        []
+    end
+  end
+
+  @doc "The modules `path` defines with `defmodule` or `defprotocol`, nested ones included."
+  def defined(path) do
+    SourceCache.fetch(
+      __MODULE__,
+      :defined,
+      path,
+      &(&1 |> Code.string_to_quoted!() |> defined([]))
+    )
+  end
+
+  defp defined({definer, _, [{:__aliases__, _, parts}, [do: body]]}, prefix)
+       when definer in [:defmodule, :defprotocol] and is_list(parts) do
+    if Enum.all?(parts, &is_atom/1) do
+      name = prefix ++ parts
+      [Module.concat(name) | defined(body, name)]
+    else
+      defined(body, prefix)
+    end
+  end
+
+  defp defined({left, _, right}, prefix), do: defined(left, prefix) ++ defined(right, prefix)
+  defp defined({left, right}, prefix), do: defined(left, prefix) ++ defined(right, prefix)
+  defp defined(list, prefix) when is_list(list), do: Enum.flat_map(list, &defined(&1, prefix))
+  defp defined(_leaf, _prefix), do: []
+end
