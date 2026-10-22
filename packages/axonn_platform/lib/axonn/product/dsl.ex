@@ -13,6 +13,11 @@ defmodule Axonn.Product.Dsl do
     schema: [
       name: [type: :string, required: true, doc: "The product's name, as a person reads it."],
       theme: [type: :atom, doc: "The theme the product's pages render in."],
+      home: [
+        type: :string,
+        default: "/",
+        doc: "Where a person lands after picking, joining or creating an organization."
+      ],
       currency: [type: :atom, required: true, doc: "The default currency, as `:usd`."],
       payments: [
         type: :module,
