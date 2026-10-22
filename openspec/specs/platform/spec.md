@@ -472,11 +472,13 @@ generated code, or a check the platform runs inside an application, names.
 `axonn_app` SHALL NOT depend on Igniter or on `axonn_gen`. Neither package
 SHALL depend on an Axonn package or name an `Axonn.` module, and each SHALL
 define modules only under its own root (`AxonnGen`, `AxonnApp`). The
-catalog SHALL run a generator item as `mix axonn_gen.gen.<id>`.
+catalog SHALL run a generator item as `mix axonn_gen.gen.<id>`. A generated
+application's `.gatehouse.exs` MAY name an `AxonnGen` check, since its
+gates run in development and test only (`verification/FR-066`).
 
 #### Scenario: generated code names only the runtime library {#platform/FR-014/S1}
 - **WHEN** an application with an entity and an operation is generated, and the SDK names in its files are collected
-- **THEN** none is an `AxonnKit.` or `AxonnGen.` name, and each `AxonnApp.` name is a module `axonn_app` defines
+- **THEN** none outside `.gatehouse.exs` is an `AxonnKit.` or `AxonnGen.` name, and each `AxonnApp.` name is a module `axonn_app` defines
 
 #### Scenario: the runtime library has no Igniter dependency {#platform/FR-014/S2}
 - **WHEN** `axonn_app`'s dependencies and source are read

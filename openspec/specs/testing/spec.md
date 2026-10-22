@@ -1826,3 +1826,31 @@ be reported with its domain, function and action.
 #### Scenario: a read interface is not counted {#testing/FR-077/S2}
 - **WHEN** a product domain gains a code-interface function for a read action and no test calls it
 - **THEN** the untested-actions count does not change
+
+### Requirement: `testing/FR-064` — test selection, recording and lanes come from the framework package
+
+The test closure, the recorded-pass store, the affected selection, the
+recorder, the side-by-side lanes with their retry and the quarantine SHALL
+live in `sdk/gatehouse` under `Gatehouse.Tests`. They SHALL take a
+project's source, test and global-file globs, its serial tags, its store
+name and its lane table from `.gatehouse.exs`. Axonn's `.gatehouse.exs`
+SHALL keep the store name `axonn-test-passes`, so passes recorded before
+the move still select. The recorder SHALL be attached by
+`AxonnTestKit.start/1` when the `gatehouse` dependency is loaded and
+`GATEHOUSE_TEST_PASSES` is set. It SHALL be attached by no test helper
+loading a file by path.
+
+#### Scenario: Axonn's selection is configured, not coded {#testing/FR-064/S1}
+- **WHEN** the root `.gatehouse.exs` is read
+- **THEN** its `tests:` entry names the source, test and global globs and the store name `axonn-test-passes`
+- **AND** no file under `sdk/gatehouse/lib/gatehouse/tests` holds a path regex naming `apps`, `packages` or `sdk`
+
+#### Scenario: the kit attaches the recorder from the dependency {#testing/FR-064/S2}
+- **WHEN** `sdk/axonn_test_kit/lib` and every `test/test_helper.exs` under `packages/` and `sdk/` are read
+- **THEN** none names `ops/lib/test_closure/recorder.ex` or `Ops.TestClosure.Recorder`
+- **AND** `AxonnTestKit` attaches `Gatehouse.Tests.Recorder`, and `sdk/axonn_test_kit/mix.exs` declares `gatehouse` as `optional: true`
+
+#### Scenario: the lane aliases call the package {#testing/FR-064/S3}
+- **WHEN** root `mix.exs` is read
+- **THEN** `test.affected` runs `gatehouse.affected`, `test.lanes` runs `gatehouse.lanes` and `test.quarantine` runs `gatehouse.quarantine`
+- **AND** root `mix.exs` defines no `test_side_by_side`, `retry_failures` or `partitioned` function

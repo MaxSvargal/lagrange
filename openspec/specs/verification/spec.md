@@ -131,7 +131,8 @@ SHALL be `mix usage_rules.sync --yes`, which `mix fix` runs.
 ### Requirement: `verification/FR-056` — the agent docs report their rule count and byte size
 
 `docs.rules` SHALL report, without failing, a number of rule blocks
-`Ops.DocRules` finds in `CLAUDE.md` and `docs/agents/*.md` that differs from
+`Gatehouse.DocRules` finds in the docs `.gatehouse.exs` names under
+`docs:` (for Axonn, `CLAUDE.md` and `docs/agents/*.md`) that differs from
 the number in `docs/agents/rules.count`, naming both numbers. It SHALL
 report, without failing, any of those files larger than its row in
 `docs/agents/bytes.ceiling` or with no row, naming the file, its size and
@@ -1073,3 +1074,136 @@ a journey file or its support.
 - **GIVEN** a journey support file with a recursive wait on a monotonic deadline
 - **WHEN** `precommit` runs
 - **THEN** it fails naming the file, the line and the page wait to use
+
+### Requirement: `verification/FR-064` — the gate tools are a framework package any project configures
+
+The generic gate tools SHALL live in the framework package `sdk/gatehouse`.
+That package SHALL depend on nothing beyond Elixir, Mix and ExUnit, and no
+file under its `lib` SHALL name an `Axonn`, `AxonnWeb` or `Ops` module or an
+`apps/`, `packages/` or `ops/` path. It SHALL read a project's settings from
+`.gatehouse.exs` at the project root, and only in `Gatehouse.Config`. A
+project's gate steps SHALL come from the module that file names under
+`gates:`, which implements the `Gatehouse.Gate` behaviour. A check that
+reports findings SHALL implement `Gatehouse.Check`, and the diff planner
+SHALL implement `Gatehouse.Planner`. Every public module of the package
+SHALL carry a `@moduledoc`, and its `mix.exs` SHALL list the files a hex
+package ships.
+
+#### Scenario: the package names no product {#verification/FR-064/S1}
+- **WHEN** every file under `sdk/gatehouse/lib` and `sdk/gatehouse/mix.exs` is read
+- **THEN** none names `Axonn`, `AxonnWeb`, `Ops.`, `apps/`, `packages/` or `ops/`
+- **AND** `mix.exs` declares no dependency other than `ex_doc` for `:dev`
+
+#### Scenario: Axonn's gates plug in through the config file {#verification/FR-064/S2}
+- **WHEN** the root `.gatehouse.exs` is read and the module it names under `gates:` is loaded
+- **THEN** that module is `Ops.Gates` and declares `@behaviour Gatehouse.Gate`
+- **AND** its `steps(:precommit)` returns `Gatehouse.Step` structs with the same names, in the same order, as the table in `docs/agents/gates.md`
+
+#### Scenario: every public module is documented {#verification/FR-064/S3}
+- **WHEN** each module compiled from `sdk/gatehouse/lib` is inspected
+- **THEN** each has a `@moduledoc` that is not `false`, or is a Mix task with a `@shortdoc`
+
+### Requirement: `verification/FR-065` — no tool is loaded by path
+
+No file under `apps/`, `packages/`, `sdk/` or `ops/lib`, and no root
+`mix.exs` or `.gatehouse.exs`, SHALL call `Code.require_file` on a file
+under `ops/lib`. Root `mix.exs` and every umbrella app that uses `Ops.*`
+SHALL take `ops/` as the path dependency `:axonn_ops` with
+`only: [:dev, :test], runtime: false`. `ops/mix.exs` SHALL take `gatehouse`
+the same way. The `precommit`, `prepush` and `fix` aliases SHALL run
+`gatehouse.run precommit`, `gatehouse.run prepush` and `gatehouse.fix`.
+
+#### Scenario: nothing path-loads ops code {#verification/FR-065/S1}
+- **WHEN** every tracked `.ex` and `.exs` file under `apps/`, `packages/`, `sdk/` and `ops/lib`, and root `mix.exs`, is read
+- **THEN** none calls `Code.require_file` with a path containing `ops/lib`
+
+#### Scenario: ops is a dev and test dependency {#verification/FR-065/S2}
+- **WHEN** root `mix.exs`, `apps/axonn/mix.exs` and `ops/mix.exs` are read
+- **THEN** the first two declare `{:axonn_ops, path: ..., only: [:dev, :test], runtime: false}`
+- **AND** `ops/mix.exs` declares `{:gatehouse, path: ..., only: [:dev, :test], runtime: false}`
+
+#### Scenario: the gate aliases call the package {#verification/FR-065/S3}
+- **WHEN** root `mix.exs` is read
+- **THEN** `precommit` runs `gatehouse.run precommit`, `prepush` runs `gatehouse.run prepush` and `fix` runs `gatehouse.fix`
+
+### Requirement: `verification/FR-066` — a generated app has precommit and prepush from the package
+
+`AxonnGen.dependencies/0` SHALL include
+`{:gatehouse, path: "vendor/gatehouse", only: [:dev, :test], runtime: false}`,
+and the build's release SHALL vendor `gatehouse` beside the other framework
+packages. A generated app SHALL get a `.gatehouse.exs` and the aliases
+`precommit: "gatehouse.run precommit"` and
+`prepush: "gatehouse.run prepush"`. Its precommit SHALL run, in order:
+compile with warnings as errors, unused-dependency check, format check,
+the test-hygiene check and quarantine. Its prepush SHALL run the same steps
+over the whole tree, then the affected tests. In a generated app the
+test-hygiene step SHALL print its findings and SHALL NOT fail the gate
+(`testing/FR-054`: a generated app gets advice, never a refusal).
+
+#### Scenario: the scaffold depends on the package {#verification/FR-066/S1}
+- **WHEN** `AxonnGen.dependencies/0` is called and the release's package list is read
+- **THEN** the list holds the `gatehouse` entry with `only: [:dev, :test], runtime: false`
+- **AND** the release vendors `gatehouse`
+
+#### Scenario: a generated app's gates are the default set {#verification/FR-066/S2}
+- **WHEN** `priv/base/.gatehouse.exs.eex` and `priv/base/mix.exs.eex` in `sdk/axonn_gen` are read
+- **THEN** the config names the steps `compile`, `deps.unlock`, `format`, `test_hygiene` and `quarantine` for precommit, and adds `test.affected` for prepush
+- **AND** `mix.exs.eex` holds the `precommit` and `prepush` aliases
+
+#### Scenario: a hygiene finding in a generated app is advice {#verification/FR-066/S3}
+- **WHEN** the generated app's `test_hygiene` step runs over a test that calls `Process.sleep/1`
+- **THEN** the step prints the file, line and replacement, and its result is `:ok`
+
+### Requirement: `verification/FR-067` — the layer and context-graph engine is `Gatehouse.Graph`
+
+The layer map, context ranks and exports, module-reference measurement,
+edge baseline and migration parser SHALL live in `sdk/gatehouse` as
+`Gatehouse.Graph`, which SHALL name no `Ash`, `Spark` or `Foundry` module.
+`Gatehouse.Graph.violations/2` SHALL be public and pure: given edges and a
+graph config, it SHALL return `Gatehouse.Finding` structs without reading
+files. Edge sources beyond the AST SHALL plug in through
+`Gatehouse.Graph.Source`, listed under `graph:` in `.gatehouse.exs`.
+Axonn's `Ops.Layers`, `Ops.DomainGraph` and `Ops.ContextExports` SHALL
+call it with Axonn's data.
+
+#### Scenario: the engine names no framework {#verification/FR-067/S1}
+- **WHEN** every file under `sdk/gatehouse/lib/gatehouse/graph` and `sdk/gatehouse/lib/gatehouse/graph.ex` is read
+- **THEN** none names `Ash`, `Spark` or `Foundry`
+
+#### Scenario: a rank violation is found from given edges {#verification/FR-067/S2}
+- **WHEN** `Gatehouse.Graph.violations/2` is called with one edge from context `Shop.Orders` (rank 1) to `Shop.Basket` (rank 2) of one layer, and one edge back
+- **THEN** one finding names the edge `Shop.Orders -> Shop.Basket` and none names `Shop.Basket -> Shop.Orders`
+
+#### Scenario: Axonn configures the engine {#verification/FR-067/S3}
+- **WHEN** the root `.gatehouse.exs` is read
+- **THEN** `graph:` names `ops/layers.exs`, `ops/contexts.exs` and `ops/baselines/domain_graph.tsv`
+
+### Requirement: `verification/FR-068` — the OpenSpec process checks are the `gatehouse_openspec` package's, configured by paths
+
+The scenario-to-test links, grader `source_of` references, `promoted-to:`
+pointers, archived-scenario promotion, change shape, change status and
+requirement-id checks, and the mutation recorder that writes into a
+change's `tasks.md`, SHALL live in the framework package
+`sdk/gatehouse_openspec` under `Gatehouse.OpenSpec`. That package SHALL
+depend on `gatehouse` and nothing else beyond `ex_doc` for `:dev`, SHALL
+name no `Axonn`, `AxonnWeb` or `Ops` module and no `apps/`, `packages/` or
+`ops/` path, and SHALL read its paths from `openspec:` in `.gatehouse.exs`,
+a key it claims through `Gatehouse.Config.Section`. Axonn's
+`openspec.check` SHALL run these checks through
+`Ops.Gates.steps(:openspec_check)`, and `ops/lib` and
+`apps/axonn/dev/mix_tasks` SHALL hold no copy of them. The ceiling and
+baseline merge driver SHALL stay in `gatehouse`.
+
+#### Scenario: the package names no product {#verification/FR-068/S1}
+- **WHEN** every file under `sdk/gatehouse_openspec/lib` and `sdk/gatehouse_openspec/mix.exs` is read
+- **THEN** none names `Axonn`, `AxonnWeb`, `Ops.`, `apps/`, `packages/` or `ops/`
+- **AND** `mix.exs` declares `gatehouse` and no dependency other than `ex_doc` for `:dev`
+
+#### Scenario: Axonn configures the package and keeps no copy {#verification/FR-068/S2}
+- **WHEN** the root `.gatehouse.exs` is read and `ops/lib` and `apps/axonn/dev/mix_tasks` are listed
+- **THEN** `extensions:` names `Gatehouse.OpenSpec` and `openspec:` names `ops/baselines/unlinked_scenarios.baseline`
+- **AND** none of `ops/lib/{scenario_links,grader_refs,promoted_pointers}.ex`, `ops/lib/mutation/record.ex`, `apps/axonn/dev/mix_tasks/openspec.ids.check.ex`, `openspec.status.check.ex` or `openspec_check/{tree,archived_scenarios,scenario_links}.ex` exists
+
+#### Scenario: an unlinked scenario is found in a fixture project {#verification/FR-068/S3}
+- **WHEN** `Gatehouse.OpenSpec.ScenarioLinks.findings/1` runs over a project whose `.gatehouse.exs` names its trees and an empty baseline, with one spec scenario `{#shop/FR-001/S1}` no test keys and one `{#shop/FR-001/S2}` a test tags
+- **THEN** one finding names `shop/FR-001/S1` and none names `shop/FR-001/S2`

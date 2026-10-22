@@ -28,6 +28,8 @@ defmodule Ops.Gates.SourceRules.TestHygiene do
         "the hygiene graders write each row's hit into the trees they check"
     },
     sleep: %{
+      "apps/axonn/test/promoted/extract_the_dev_tooling_into_the_framework/generated_app_gates_test.exs" =>
+        "the generated-app gate graders write a sleeping test for the hygiene check to find",
       "apps/axonn/test/promoted/let_the_kit_drive_stages/kit_settles_stages_test.exs" =>
         "the stage-cap graders hold slots with sleeping stages",
       "apps/axonn/test/promoted/hold_every_test_tree_to_one_hygiene_rule_set/generated_app_advice_test.exs" =>
