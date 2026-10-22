@@ -102,6 +102,7 @@
       Axonn.Build.RunSnapshot
     ]
   ],
+  "Deliverables" => [layer: :l2, exports: []],
   "Design" => [
     layer: :l3,
     exports: [

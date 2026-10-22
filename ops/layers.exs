@@ -38,6 +38,8 @@
     # Billing's plan and subscription a product's pricing page reads.
     Axonn.Billing.Plan,
     Axonn.Billing.Subscription,
+    # The Telegram update verifier a product's webhook source names.
+    Axonn.Accounts.Notification.Telegram.Updates,
     # The admin endpoint's telemetry a product's dashboard mounts.
     AxonnAdminWeb.Telemetry,
     # The admin page kit a product's admin pages render and act with.
