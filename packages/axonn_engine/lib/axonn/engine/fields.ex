@@ -97,10 +97,27 @@ defmodule Axonn.Engine.Fields do
     end
   end
 
-  defp checked(type, value, constraints, scope) do
-    type = Ash.Type.get_type(type)
+  defp checked(type, value, constraints, scope),
+    do: check(Ash.Type.get_type(type), value, constraints, scope)
 
-    if Code.ensure_loaded?(type) and function_exported?(type, :checked, 3),
+  defp check({:array, type}, values, constraints, scope) when is_list(values) do
+    items = Keyword.get(constraints, :items, [])
+
+    values
+    |> Enum.reduce_while({:ok, []}, fn value, {:ok, checked} ->
+      case check(type, value, items, scope) do
+        {:ok, value} -> {:cont, {:ok, [value | checked]}}
+        error -> {:halt, error}
+      end
+    end)
+    |> case do
+      {:ok, checked} -> {:ok, Enum.reverse(checked)}
+      error -> error
+    end
+  end
+
+  defp check(type, value, constraints, scope) do
+    if is_atom(type) and Code.ensure_loaded?(type) and function_exported?(type, :checked, 3),
       do: type.checked(value, constraints, scope),
       else: {:ok, value}
   end
