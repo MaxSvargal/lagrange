@@ -29,9 +29,12 @@ defmodule AxonnGen.Extensions do
   @doc "The extension callback of a generated Repo, indented for its module body."
   @spec repo_callbacks() :: String.t()
   def repo_callbacks do
-    """
-      @impl true
-      def installed_extensions, do: #{inspect(installed())}
-    """
+    callback =
+      "def installed_extensions, do: #{inspect(installed())}"
+      |> Code.format_string!()
+      |> IO.iodata_to_binary()
+      |> String.replace("\n", "\n  ")
+
+    "  @impl true\n  #{callback}\n"
   end
 end

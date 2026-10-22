@@ -216,7 +216,10 @@ defmodule AxonnGen.Operations do
       end
 
       defp ignored(params, inputs) do
-        case Enum.reject(Map.keys(params) -- (inputs ++ @carried), &String.starts_with?(&1, "_unused_")) do
+        case Enum.reject(
+               Map.keys(params) -- (inputs ++ @carried),
+               &String.starts_with?(&1, "_unused_")
+             ) do
           [] -> :ok
           names -> Logger.warning("operation ignored: " <> Enum.join(names, ", "))
         end
@@ -263,7 +266,12 @@ defmodule AxonnGen.Operations do
       defp reach?(resource, id, {:owners, owners}) do
         case Ash.get(resource, id) do
           {:ok, record} ->
-            case for(key <- [:visitor_id, :user_id], owner <- [Map.get(record, key)], owner, do: owner) do
+            case for(
+                   key <- [:visitor_id, :user_id],
+                   owner <- [Map.get(record, key)],
+                   owner,
+                   do: owner
+                 ) do
               [] -> true
               owned -> Enum.any?(owned, &(&1 in owners))
             end
@@ -290,7 +298,11 @@ defmodule AxonnGen.Operations do
 
         if Ash.Resource.Info.attribute(resource, :sample_of) && owner != %{} &&
              not owns?(resource, owner) do
-          for sample <- resource |> Ash.Query.new() |> Ash.Query.do_filter(visitor_id: [is_nil: true]) |> Ash.read!() do
+          for sample <-
+                resource
+                |> Ash.Query.new()
+                |> Ash.Query.do_filter(visitor_id: [is_nil: true])
+                |> Ash.read!() do
             Ash.Seed.seed!(resource, copied(resource, sample, owner))
           end
         end

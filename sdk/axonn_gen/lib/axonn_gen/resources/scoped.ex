@@ -170,7 +170,7 @@ defmodule AxonnGen.Resources.Scoped do
             end
         """
 
-        if declared == "\n",
+        if declared == "",
           do: "\n  relationships do\n" <> user <> "  end\n",
           else: String.replace(declared, "  relationships do\n", "  relationships do\n" <> user)
     end

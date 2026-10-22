@@ -136,15 +136,16 @@ defmodule AxonnGen.Backend do
         do: [socket_dir: db_host],
         else: [hostname: db_host]
 
-    config :#{app}, #{repo},
-      db_address ++
-        [
-          port: String.to_integer(System.fetch_env!("AXONN_DB_PORT")),
-          database: System.fetch_env!("AXONN_DB_NAME"),
-          username: System.fetch_env!("AXONN_DB_USER"),
-          password: System.fetch_env!("AXONN_DB_PASSWORD"),
-          pool_size: 5
-        ]
+    config :#{app},
+           #{repo},
+           db_address ++
+             [
+               port: String.to_integer(System.fetch_env!("AXONN_DB_PORT")),
+               database: System.fetch_env!("AXONN_DB_NAME"),
+               username: System.fetch_env!("AXONN_DB_USER"),
+               password: System.fetch_env!("AXONN_DB_PASSWORD"),
+               pool_size: 5
+             ]
     """
   end
 end

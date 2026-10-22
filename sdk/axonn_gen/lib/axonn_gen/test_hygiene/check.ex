@@ -17,12 +17,12 @@ defmodule AxonnGen.TestHygiene.Check do
   @doc "The findings on the lines of `added`, `%{path => MapSet | :all}` relative to `root`."
   def findings(root, added) do
     for finding <- TestHygiene.findings_in(root, added) do
-      %Gatehouse.Finding{
+      struct(Gatehouse.Finding,
         rule: to_string(finding.rule),
         file: finding.file,
         line: finding.line,
         message: "use #{finding.instead} #{finding.hint}"
-      }
+      )
     end
   end
 

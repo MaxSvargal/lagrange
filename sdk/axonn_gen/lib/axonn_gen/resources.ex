@@ -330,7 +330,7 @@ defmodule AxonnGen.Resources do
   defp default(value), do: "      default #{inspect(value)}\n"
 
   @doc false
-  def relationships(_app, []), do: "\n"
+  def relationships(_app, []), do: ""
 
   def relationships(app, relations) do
     declared =
