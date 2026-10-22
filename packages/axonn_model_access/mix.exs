@@ -85,6 +85,7 @@ defmodule AxonnModelAccess.MixProject do
       {:axonn_engine, path: "../axonn_engine", env: Mix.env()},
       {:axonn_platform, path: "../axonn_platform", env: Mix.env()},
       {:axonn_resource, path: "../axonn_resource", env: Mix.env()},
+      {:axonn_media, path: "../axonn_media"},
       {:ash, "~> 3.0"},
       {:picosat_elixir, "~> 0.2"},
       {:ash_postgres, "~> 2.0"},
