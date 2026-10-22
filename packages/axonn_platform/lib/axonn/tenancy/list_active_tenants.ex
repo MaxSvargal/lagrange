@@ -1,8 +1,7 @@
 defmodule Axonn.Tenancy.ListActiveTenants do
   @moduledoc """
   `AshOban.ListTenants` backed by `Axonn.Tenancy.list_active_tenants/1`, the
-  same source `Axonn.Tenancy.Workers.AllTenantsWorker` uses, so trigger and worker
-  fan-outs agree on who is active.
+  source every tenant fan-out uses, so they agree on who is active.
   """
 
   @behaviour AshOban.ListTenants

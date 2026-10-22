@@ -1,9 +1,8 @@
 defmodule Axonn.Tenancy.ListActiveTenantsTest do
   @moduledoc """
-  The set of active tenants an
-  `AshOban` trigger fans out across and the set `Axonn.Tenancy.Workers.AllTenantsWorker`
-  fans a periodic worker across must be the SAME source, not two queries that
-  happen to agree today.
+  The set of active tenants an `AshOban` trigger fans out across must come
+  from `Axonn.Tenancy.list_active_tenants/1`, not a second query that happens
+  to agree today.
 
   ## Why this is not a runtime comparison
 
@@ -17,13 +16,12 @@ defmodule Axonn.Tenancy.ListActiveTenantsTest do
   fixture and diverge only later, in production, the moment the two queries'
   filters drift -- silently, because nothing here would have caught it.
 
-  So this asserts on the SOURCE, not the OUTPUT: both
+  So this asserts on the SOURCE, not the OUTPUT:
   `Axonn.Tenancy.ListActiveTenants.list_tenants/1` (the `AshOban.ListTenants`
-  callback every trigger's `oban do` block declares, D6/5b.1) and
-  `Axonn.Tenancy.Workers.AllTenantsWorker.perform/1` must contain, in their own
-  compiled code, a call to the exact MFA `Axonn.Tenancy.list_active_tenants/1`.
-  If either is rewritten to build its own query instead of calling that
-  function -- even one that returns identical rows today -- this fails,
+  callback every trigger's `oban do` block declares, D6/5b.1) must contain,
+  in its own compiled code, a call to the exact MFA
+  `Axonn.Tenancy.list_active_tenants/1`. If it is rewritten to build its own
+  query instead of calling that function -- even one that returns identical rows today -- this fails,
   because the call this test looks for is gone from the abstract code,
   regardless of what the rewritten query happens to return.
   """
@@ -45,25 +43,8 @@ defmodule Axonn.Tenancy.ListActiveTenantsTest do
              Every AshOban trigger's `oban do` block declares
              `list_tenants(Axonn.Tenancy.ListActiveTenants)` on the strength of
              this module being backed by the one shared query. If this module now
-             builds its own query, or calls something else, the trigger's tenant
-             set and AllTenantsWorker's tenant set are no longer guaranteed to
-             agree -- they are two enumerations that happen to match today.
-             """
-    end
-
-    @tag subject: "Axonn.Tenancy/axonn-tenancy-workers-alltenantsworker-calls"
-    test "Axonn.Tenancy.Workers.AllTenantsWorker calls it" do
-      calls = mfas_called_by(Axonn.Tenancy.Workers.AllTenantsWorker)
-
-      assert @shared_source in calls,
-             """
-             Axonn.Tenancy.Workers.AllTenantsWorker.perform/1 no longer calls
-             Axonn.Tenancy.list_active_tenants/1.
-
-             This is the worker's own fan-out source (`fan_out_shape` test suite,
-             `scheduled_work_test.exs`). If it now builds its own query instead of
-             calling the shared function, its tenant set is a second, independent
-             enumeration -- exactly what this test exists to catch.
+             builds its own query, or calls something else, the triggers' tenant
+             set is a second enumeration that happens to match today.
              """
     end
 
@@ -78,7 +59,9 @@ defmodule Axonn.Tenancy.ListActiveTenantsTest do
       # inline here, because `mix test` compiles a module defined inside a
       # `test/*.exs` file in memory -- no `.beam` file on disk for
       # `:code.which/1` to find -- while `test/support` compiles to a real one.
-      refute @shared_source in mfas_called_by(Axonn.Platform.TestSupport.FakeIndependentTenantEnumeration)
+      refute @shared_source in mfas_called_by(
+               Axonn.Platform.TestSupport.FakeIndependentTenantEnumeration
+             )
     end
   end
 

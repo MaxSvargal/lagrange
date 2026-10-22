@@ -465,6 +465,7 @@ defmodule Axonn.Tenancy.Tenant do
       validate(Axonn.Tenancy.Validations.OperatorReason)
       validate(Axonn.Tenancy.Validations.ConfirmsName)
 
+      change({Axonn.Resource.Changes.RequireState, state: [:active, :suspended]})
       change(transition_state(:offboarding))
       change(SetStateChangedAt)
       change({EmitLifecycleTelemetry, event: :offboarding})

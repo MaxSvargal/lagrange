@@ -4,10 +4,8 @@ defmodule Axonn.Engine.Scheduling.ConvergenceIsEnqueuedOncePerActiveTenantTest d
 
   `Axonn.Tenancy.ListActiveTenants` (`AshOban.ListTenants`, declared once per
   resource's `oban do ... end` block) is backed by
-  `Axonn.Tenancy.list_active_tenants/1` -- the identical source
-  `Axonn.Tenancy.Workers.AllTenantsWorker` fans a periodic worker out across, so a
-  trigger's tenant fan-out and that worker's cannot name a different set of
-  active tenants (task 5b.2).
+  `Axonn.Tenancy.list_active_tenants/1`, the source every tenant fan-out
+  uses (task 5b.2).
 
   ## One job per record, from its own tenant's pass
 

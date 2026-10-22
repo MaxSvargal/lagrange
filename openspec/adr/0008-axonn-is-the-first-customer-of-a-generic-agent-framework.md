@@ -51,10 +51,10 @@ No L1 directory references an L2 or L3 module: none, enforced by
 (`ops/baselines/domain_graph.tsv`; `ops/contexts.exs` assigns every directory a layer).
 `Axonn.Accounts.GuidancePreference` still lists product gate kinds as atoms
 (`:design_selection`, `:page_collection`). Inside L2, `ModelAccess` and the
-engine name each other, which blocks lifting either alone. `ModelAccess`
-names the design product twice, for image placement (`Design.Slug`,
-`Design.Reference.Fetch`): the one L2-to-L3 edge, with no test holding
-L2-to-L3 at zero yet (OPEN-038). Two resources in
+engine name each other, which blocks lifting either alone. (Corrected
+2026-10-23: `ModelAccess` named the design product for image placement until
+`move-image-placement-into-design` moved it into `Design`; the domain graph
+baseline now holds no `ModelAccess` to `Design` edge, OPEN-038.) Two resources in
 the engine's domain are not engine: `ProjectPlan` belongs to the build
 product and `ClientError` to the shell; they wait in `Axonn.Engine`, under
 owner-neutral tables, until their owner has a domain. These are recorded
@@ -223,7 +223,7 @@ build on each other, and the order they archive in; code landed out of it
 | 6 | `make-checks-first-class` | A check is a declared verdict on an artifact, recorded per run. A stage's `after:` and its preconditions are checks. A failing check feeds the next stage or a gate; it does not fail a person's run |
 | 7 | `run-a-stage-with-a-tool` | An executor is a declared behaviour with an identity and a version. The model harness is one executor; a tool executor runs a stage with no model (a render, a build step, a transcode) |
 | 8 | `key-artifacts-by-their-inputs` | An artifact's key is derived from the executor, the profile and the keys of its inputs (`Axonn.Engine.Key`). A type whose producer is deterministic may opt into reuse within one tenant. A model stage is produced again by default, so a retry gives the person a new result |
-| 9 | `replay-runs-from-recordings` | Every executor call is recorded under its `Axonn.Engine.Key`. This generalises the test `CassetteDriver`, renamed `RecordingDriver`, and the golden set replay (`agents/FR-284`), so evals run offline |
+| 9 | `replay-runs-from-recordings` | A recorded run's calls are recorded under their `Axonn.Engine.Key`; a recording replays only within its own tenant, plus house golden sets for operators (corrected 2026-10-23, OPEN-035). This generalises the test `CassetteDriver`, renamed `RecordingDriver`, and the golden set replay (`agents/FR-284`), so evals run offline |
 | 10 | `hold-a-run-to-its-budget` | A run has a budget, estimated before each stage. Reaching it parks the run at a gate the person can lift; it does not fail the run |
 
 After those changes:

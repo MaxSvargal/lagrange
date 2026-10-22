@@ -359,6 +359,10 @@ defmodule Axonn.Engine.Run do
     end
   end
 
+  preparations do
+    prepare(Axonn.Engine.Tenants.OnlyWhileActive, on: [:read, :action])
+  end
+
   json_api do
     type("run")
 

@@ -107,6 +107,10 @@ defmodule Axonn.Engine.Gate do
     end
   end
 
+  preparations do
+    prepare(Axonn.Engine.Tenants.OnlyWhileActive, on: [:read, :action])
+  end
+
   # Isolated on a column of its own (`strategy: attribute` on `tenant_id`),
   # unlike `Stage` and `RunEvent`, which reach the tenant through their run.
   #

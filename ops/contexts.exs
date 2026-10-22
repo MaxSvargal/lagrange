@@ -317,6 +317,7 @@
       Axonn.Engine.Suggestions,
       Axonn.Engine.Supervisor,
       Axonn.Engine.Tenants,
+      Axonn.Engine.Tenants.OnlyWhileActive,
       Axonn.Engine.TerminalCause,
       Axonn.Engine.Tool,
       Axonn.Engine.Tool.Context,
