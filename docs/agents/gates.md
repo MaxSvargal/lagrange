@@ -175,7 +175,8 @@ declares no fix, and `mix gates.check --write` regenerates it.
 - **Ceilings and baselines merge by row key** (`verification/FR-050`,
   `FR-051`). `.gitattributes` gives every `*.ceiling` and
   `ops/baselines/*.tsv` the `bookkeeping` driver, which `mix setup`
-  registers. A ceiling row both sides changed takes the lower of each field; a baseline row both sides changed conflicts, and its marker names
+  registers. A ceiling row both sides changed adds if it is a count (ours +
+  theirs - base), else takes the lower of each field; a baseline row both sides changed conflicts, and its marker names
   the command that re-measures it.
 
 ### Push

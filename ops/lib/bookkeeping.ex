@@ -61,7 +61,7 @@ defmodule Ops.Bookkeeping do
     end
   end
 
-  @doc "Whether a change on both sides of a merge is settled by taking the lower value."
+  @doc "Whether a change on both sides of a merge is settled rather than left in conflict."
   def ceiling?(path), do: kind(path) in [:surface, :bytes, :prose, :keyed, :scalar]
 
   @doc """
@@ -169,8 +169,9 @@ defmodule Ops.Bookkeeping do
   The three-way merge of one file as rows keyed by what they measure:
   `{:ok, text}`, or `{:conflict, text}` where only the rows that could not
   be settled carry markers of length `marker`. A row changed on one side
-  takes that side; on both sides, a ceiling takes the lower value of each
-  field and a baseline conflicts. Comment lines changed on both sides keep
+  takes that side; on both sides, a count (a scalar ceiling, or a
+  `test.ceiling` row other than `wall`) takes ours + theirs - base, any other
+  ceiling takes the lower value of each field, and a baseline conflicts. Comment lines changed on both sides keep
   both sides' lines. Rows keep the order of `ours`; when both
   sides are sorted by key, so is the result.
   """
@@ -230,6 +231,7 @@ defmodule Ops.Bookkeeping do
       same?(ours, theirs) -> ours || theirs
       same?(ours, base) -> theirs
       same?(theirs, base) -> ours
+      count?(kind, ours || theirs) -> add(kind, base, ours, theirs)
       kind in [:surface, :bytes, :prose, :keyed, :scalar] -> lower(kind, ours, theirs)
       true -> {:conflict, {ours, theirs}}
     end
@@ -239,6 +241,46 @@ defmodule Ops.Bookkeeping do
   defp same?(nil, _), do: false
   defp same?(_, nil), do: false
   defp same?(a, b), do: a.values == b.values and a.change == b.change
+
+  defp count?(:scalar, _row), do: true
+  defp count?(:keyed, row), do: row.key != "wall"
+  defp count?(_kind, _row), do: false
+
+  defp add(_kind, _base, nil, row), do: row
+  defp add(_kind, _base, row, nil), do: row
+
+  defp add(kind, base, ours, theirs) do
+    was = if base, do: base.values, else: Enum.map(ours.values, fn _ -> "0" end)
+    higher = if first_number(theirs.values) > first_number(ours.values), do: theirs, else: ours
+
+    values =
+      [ours.values, theirs.values, was, higher.values]
+      |> Enum.zip_with(fn [a, b, c, kept] ->
+        case Enum.map([a, b, c], &integer_or_number/1) do
+          [x, y, z] when is_number(x) and is_number(y) and is_number(z) ->
+            render_number(max(0, x + y - z))
+
+          _ ->
+            kept
+        end
+      end)
+
+    if values == higher.values,
+      do: higher,
+      else: %{higher | values: values, line: line(kind, higher.key, values, higher.change)}
+  end
+
+  defp first_number(values), do: Enum.find_value(values, 0, &integer_or_number/1)
+
+  defp integer_or_number(value) do
+    case Integer.parse(value) do
+      {integer, ""} -> integer
+      _ -> number(value)
+    end
+  end
+
+  defp render_number(value) when is_integer(value), do: Integer.to_string(value)
+  defp render_number(value), do: :erlang.float_to_binary(value * 1.0, [:short])
 
   defp lower(_kind, nil, row), do: row
   defp lower(_kind, row, nil), do: row
