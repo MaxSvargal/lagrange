@@ -48,6 +48,7 @@
       Axonn.ChallengeToken,
       Axonn.Host,
       Axonn.Json,
+      Axonn.Platform.Application,
       Axonn.Platform.Config,
       Axonn.Platform.Release,
       Axonn.Platform.Release.Database,
@@ -394,8 +395,7 @@
       Axonn.ModelAccess.Images,
       Axonn.ModelAccess.Images.Gemini,
       Axonn.ModelAccess.Pins,
-      Axonn.ModelAccess.Seed,
-      Axonn.ModelAccess.Supervisor
+      Axonn.ModelAccess.Seed
     ]
   ],
   "Operators" => [

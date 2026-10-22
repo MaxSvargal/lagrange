@@ -2,7 +2,7 @@
 # number when its context lists fewer; raising one is a reviewed decision.
 Accounts	16	# change: notify-through-telegram
 Assets	1
-Axonn	12	# change: move-release-and-operator-tasks-to-the-platform
+Axonn	13	# change: move-release-and-operator-tasks-to-the-platform
 Billing	2	# change: refine-the-platform-and-framework
 Build	32	# change: move-the-product-out-of-the-engine
 Deliverables	0
@@ -13,7 +13,7 @@ Hosting	37	# change: refine-the-platform-and-framework
 Http	2
 Mailer	2
 Metering	2
-ModelAccess	13
+ModelAccess	12
 Observability	0
 Operators	8
 Passkeys	6

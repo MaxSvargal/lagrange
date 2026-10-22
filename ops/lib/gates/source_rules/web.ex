@@ -65,8 +65,14 @@ defmodule Ops.Gates.SourceRules.Web do
       requires(
         "one_auth_supervisor",
         @axonn_application,
-        text("{AshAuthentication.Supervisor, [otp_app: :axonn]}"),
-        "Axonn.Application no longer starts {AshAuthentication.Supervisor, [otp_app: :axonn]}"
+        text("Axonn.Platform.Application.children(Axonn.Repo"),
+        "Axonn.Application no longer starts the platform list, which holds the one AshAuthentication.Supervisor"
+      ),
+      requires(
+        "one_auth_supervisor",
+        @axonn_application,
+        text("otp_app: :axonn\n"),
+        "Axonn.Application no longer passes otp_app: :axonn to the platform list's AshAuthentication.Supervisor"
       ),
       forbids(
         "one_auth_supervisor",
