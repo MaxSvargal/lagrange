@@ -1364,6 +1364,113 @@ page. An action SHALL never make a decision without that page.
 - **WHEN** a notification with the action "Review" and the path of a checkpoint is delivered by email
 - **THEN** the mail holds one link to that path on the release's host, and the path asks for the person's session
 
+### Requirement: `accounts/FR-040` — a person links a Telegram chat with a one-time link, and the link is theirs alone
+
+When the release sets a Telegram bot, a person's settings SHALL offer a
+link to the bot carrying a one-time token that expires after 15 minutes.
+When Telegram reports `/start` with an unexpired, unused token from a
+private chat, that chat SHALL become the person's Telegram address. The
+token SHALL then be spent, and the person's open settings page SHALL show
+the link without a reload. A spent, expired or unknown token SHALL get a
+reply in the bot saying the link has expired, and SHALL link nothing.
+Linking again SHALL replace the person's previous chat. A release with no
+bot SHALL offer no Telegram option on any page.
+
+#### Scenario: a fresh token links the chat {#accounts/FR-040/S1}
+- **WHEN** a person opens the bot link from settings and Telegram reports `/start` with its token from a private chat
+- **THEN** that chat is the person's Telegram address, and the open settings page shows it as linked
+
+#### Scenario: a token works once {#accounts/FR-040/S2}
+- **WHEN** a second chat sends `/start` with a token another chat has already used
+- **THEN** nothing is linked, the second chat is told the link has expired, and the first link stands
+
+#### Scenario: no bot, no option {#accounts/FR-040/S3}
+- **WHEN** a release without a bot token renders the settings page
+- **THEN** the page shows no Telegram option
+
+### Requirement: `accounts/FR-041` — a person chooses per subject which channels reach them
+
+A notification preference SHALL name a channel as well as a subject. A
+notification SHALL be delivered on every channel the person enabled for
+its subject, and on email when the person has no record for that subject.
+A channel the person has not linked SHALL be offered in settings only as
+a prompt to link it. A preference SHALL name only a channel the release
+has an adapter for; a stored channel the release no longer has SHALL
+still read, and SHALL deliver nothing.
+
+#### Scenario: Telegram only {#accounts/FR-041/S1}
+- **WHEN** a person who enabled Telegram and disabled email for a subject is notified of it
+- **THEN** one Telegram message is sent and no email
+
+#### Scenario: no record means email {#accounts/FR-041/S2}
+- **WHEN** a person with a linked chat and no preference for a subject is notified of it
+- **THEN** one email is sent and no Telegram message
+
+#### Scenario: a channel without an adapter is refused on write and tolerated on read {#accounts/FR-041/S3}
+- **WHEN** a release configured with email alone is asked to save a Telegram preference, and holds an older Telegram preference row
+- **THEN** the save is refused naming the channel, the older row reads without error, and its subject is delivered by email
+
+### Requirement: `accounts/FR-043` — a blocked bot or `/stop` unlinks, and the person's subjects fall back to email
+
+When Telegram answers a send with the bot blocked or the chat gone, or
+the person sends `/stop`, the link SHALL be disabled with that reason.
+While the person has no enabled link, every subject they had on Telegram
+SHALL go by email, and the message that failed SHALL be sent by email
+once. The person SHALL be able to unlink from settings, with the same
+effect.
+
+#### Scenario: a blocked bot falls back to email {#accounts/FR-043/S1}
+- **WHEN** a Telegram send to a person's chat is answered with 403 "bot was blocked by the user"
+- **THEN** the link is disabled with reason `blocked`, the same notification is emailed once, and the next one for that subject is emailed
+
+#### Scenario: `/stop` unlinks {#accounts/FR-043/S2}
+- **WHEN** the person sends `/stop` to the bot
+- **THEN** the link is disabled with reason `stopped`, the bot confirms once, and settings shows Telegram as not linked
+
+### Requirement: `accounts/FR-044` — Telegram updates are accepted only with the bot's secret
+
+Telegram updates SHALL arrive through the inbound webhook source
+`telegram`. An update without the secret token header the release set
+when registering the webhook SHALL be refused with 401, and SHALL change
+nothing. An update SHALL be handled once by its `update_id`.
+
+#### Scenario: a forged update changes nothing {#accounts/FR-044/S1}
+- **WHEN** a request with a valid `/start` token but a wrong secret header arrives
+- **THEN** it is answered 401 and nothing is linked
+
+#### Scenario: a repeated update is handled once {#accounts/FR-044/S2}
+- **WHEN** Telegram delivers the same `update_id` twice
+- **THEN** the second delivery is acknowledged and changes nothing
+
+### Requirement: `accounts/FR-045` — linking a chat switches it on for the subjects the product marks urgent
+
+When a person links a chat, every subject the product declares urgent
+SHALL be enabled on that channel for the person in each of their
+organizations, unless the person already has a record for that subject
+and channel. The link confirmation SHALL list those subjects, each with
+a switch to turn it off. Other subjects SHALL keep their channels. A
+product that declares no urgent subject SHALL change no preference on
+link.
+
+#### Scenario: an urgent subject goes to the new chat {#accounts/FR-045/S1}
+- **WHEN** a person with no preferences links a chat in a release whose product marks `step_waiting` urgent
+- **THEN** `step_waiting` is enabled on Telegram and still on email, the confirmation lists it with a switch, and every other subject is unchanged
+
+#### Scenario: a choice the person made stands {#accounts/FR-045/S2}
+- **WHEN** a person who disabled Telegram for `step_waiting` unlinks and links again
+- **THEN** `step_waiting` stays disabled on Telegram
+
+### Requirement: `accounts/FR-046` — Telegram shows a notification's action as a URL button
+
+A notification delivered on Telegram that carries an action
+(`accounts/FR-042`) SHALL show it as one button that opens the action's
+path on the release's host. The button SHALL be a URL button and never a
+callback button, so pressing it decides nothing in Telegram.
+
+#### Scenario: a checkpoint button opens the checkpoint {#accounts/FR-046/S1}
+- **WHEN** a notification with the action "Review" and the path of a checkpoint reaches Telegram
+- **THEN** the message has one URL button to that path on the release's host, and no callback button
+
 ## Declared contract
 
 Generated from the Ash DSL. Never hand-edited — change the resource and run

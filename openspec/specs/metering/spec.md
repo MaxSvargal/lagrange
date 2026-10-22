@@ -504,20 +504,26 @@ run SHALL count at that call's reservation, never at zero.
 
 ### Requirement: `metering/FR-036` — a tenant's period standing decides the hard limit, and only a plan with no paid overage has one
 
-A tenant's standing for its current period SHALL be its credits used against
-the credits its plan includes, both read from metering's period totals. A
-tenant SHALL be at its hard limit when its plan bills no overage and its
-credits used reach its included credits. A plan that bills overage SHALL have
-no hard limit; its runs are bounded by their run budgets alone. A past-due
-tenant keeps its paid plan's terms (`billing/FR-006`).
+A tenant's standing for its current period SHALL be its credits used
+against the credits it may spend. Those are its plan's included credits
+plus the credits left in its unexpired grants (`billing/FR-023`), all read
+from metering's period totals and billing's grants. A tenant SHALL be at
+its hard limit when its plan bills no overage and its credits used reach
+the credits it may spend. A plan that bills overage SHALL have no hard
+limit; its runs are bounded by their run budgets alone. A past-due tenant
+keeps its paid plan's terms (`billing/FR-006`).
 
 #### Scenario: a free tenant past its allowance is at its hard limit {#metering/FR-036/S1}
-- **WHEN** a free tenant has used 30 of its 30 included credits this period
+- **WHEN** a free tenant with no grants has used 30 of its 30 included credits this period
 - **THEN** it is at its hard limit, and its standing names the renewal date
 
 #### Scenario: a paid tenant past its allowance is not {#metering/FR-036/S2}
 - **WHEN** a pro tenant has used more credits than its plan includes
 - **THEN** it is not at its hard limit
+
+#### Scenario: a grant moves the hard limit {#metering/FR-036/S3}
+- **WHEN** a free tenant has used its 30 included credits and holds a grant with 500 credits left
+- **THEN** it is not at its hard limit, and its standing shows 500 credits left
 
 ### Requirement: `metering/FR-037` — a lift is a recorded spend authorisation
 

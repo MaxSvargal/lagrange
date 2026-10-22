@@ -7,12 +7,27 @@ How the platform charges tenants: a recurring plan with an included token allowa
 
 ### Requirement: `billing/FR-001` — the domain speaks to providers only through the provider interface
 
-Every exchange with a payment provider (verifying and decoding a webhook, creating a customer, starting checkout, changing or cancelling a subscription, reporting usage, opening the billing portal) SHALL go through one provider interface. No billing record, action or screen SHALL name a provider-specific concept outside the provider's implementation and the per-provider references it stores. A provider's own ids SHALL be stored as references keyed by provider, so one plan can carry prices at more than one provider.
+Every exchange with a payment provider SHALL go through the payments
+package's one provider interface. That covers:
+
+- verifying and decoding a notification;
+- starting a checkout that saves a payment method;
+- charging a saved method;
+- reading a payment;
+- refunding.
+
+Subscriptions, renewal and plan change are not here: the platform owns
+them in `own-subscriptions-through-payments`.
+
+No billing record, action or screen SHALL name a provider-specific concept
+outside the provider's implementation and the per-provider references it
+stores. A provider's own ids SHALL be stored as references keyed by
+provider.
 
 #### Scenario: a second provider needs no domain change {#billing/FR-001/S1}
 
 - **WHEN** a test provider implementing the interface is configured in place of the first provider
-- **THEN** checkout, webhook processing, subscription mirroring and usage reporting all work against it without any other change
+- **THEN** checkout that saves a method, notification processing, a charge of the saved method, reading a payment and refund all work against it without any other change
 
 ### Requirement: `billing/FR-002` — a provider event is stored once and processed once
 
@@ -102,29 +117,35 @@ Provider API keys and webhook secrets SHALL be read from the environment at runt
 - **WHEN** the platform starts with no provider configured
 - **THEN** it serves normally, no usage is reported, and studio settings says billing is not available
 
-### Requirement: `billing/FR-008` — the price list is four named plans with a price, an allowance and features
+### Requirement: `billing/FR-008` — the price list is the product's named plans, each with prices, an allowance and features
 
-The platform SHALL sell four plans, named in one place and in this order:
-Free, Pro, Business and Enterprise. Every list of plans the platform shows or
-validates SHALL be that list.
+A product SHALL sell the plans it seeds, named in one place and in its
+order. Every list of plans the platform shows or validates for that
+product SHALL be that list. The app builder seeds Free, Pro, Business and
+Enterprise, in that order.
 
-Seeding the price list SHALL write each of the four plans with its monthly
-price, its allowance and its features. Enterprise SHALL carry no list price;
-it is sold by contact. The allowance SHALL be stated in credits, and a credit
-SHALL be a fixed number of metered tokens, so the allowance a person reads
-and the tokens the meter counts are the same quantity. Provider references
-SHALL be left for the operator to fill, and a value the operator filled
-SHALL survive a later seed that leaves it empty.
+Seeding the price list SHALL write each plan with:
+
+- its price in each currency it is sold in;
+- its allowance;
+- its features.
+
+A plan sold by contact SHALL carry no list price. The allowance SHALL be
+stated in credits, and a credit SHALL be a fixed number of metered tokens,
+so the allowance a person reads and the tokens the meter counts are the
+same quantity. Provider references SHALL be left for the operator to fill,
+and a value the operator filled SHALL survive a later seed that leaves it
+empty.
 
 #### Scenario: seeding twice leaves the four plans once {#billing/FR-008/S1}
 
-- **WHEN** the price list is seeded twice
+- **WHEN** the builder's price list is seeded twice
 - **THEN** there is one row for each of Free, Pro, Business and Enterprise
-- **AND** each carries the seed file's price, allowance and features
+- **AND** each carries the seed file's prices, allowance and features
 
 #### Scenario: Enterprise has no list price {#billing/FR-008/S2}
 
-- **WHEN** the price list is seeded
+- **WHEN** the builder's price list is seeded
 - **THEN** Free costs nothing, Pro and Business carry a monthly price
 - **AND** Enterprise carries none
 
@@ -378,3 +399,67 @@ Why: after the window the provider no longer deduplicates the key, so a resend o
 
 - **WHEN** a usage report written less than 24 hours ago is not confirmed sent and its period has ended
 - **THEN** nothing is sent for it and one accounting gap names it
+
+### Requirement: `billing/FR-022` — a product sells credit packs, and a paid pack is a grant
+
+A product SHALL sell the credit packs it seeds. Each pack has a key, a
+number of credits, a price per currency and a validity in months. Buying
+a pack SHALL go through the product's provider, on its hosted payment
+page. When the payment is confirmed paid, the platform SHALL create
+exactly one grant for the tenant, holding:
+
+- the credits bought;
+- the credits left;
+- the date it expires;
+- the payment that paid for it.
+
+A payment confirmed twice SHALL still make one grant. A pack with no
+price in the product's currency SHALL NOT be offered.
+
+#### Scenario: a confirmed payment makes one grant {#billing/FR-022/S1}
+- **WHEN** a tenant buys a 1,000-credit pack and the provider's notification arrives twice
+- **THEN** the tenant has one grant of 1,000 credits, expiring at the end of the pack's validity
+
+### Requirement: `billing/FR-023` — credits are spent from the allowance, then grants by expiry, then overage
+
+A tenant's consumption in a period SHALL be drawn, in order, from:
+
+1. its plan's included credits;
+2. its unexpired grants, the soonest-expiring first;
+3. overage, where its plan bills overage.
+
+A grant's credits left SHALL never go below zero. An expired grant's
+credits left SHALL no longer count. Buying a pack while a run is parked at
+`:budget_reached` SHALL lift that gate, recorded as a lift by purchase
+(`metering/FR-037`), and the run SHALL continue.
+
+#### Scenario: grants are spent soonest-expiring first {#billing/FR-023/S1}
+- **WHEN** a tenant past its allowance holds grants expiring in March and in June, and spends 100 credits
+- **THEN** the March grant's credits left fall by 100 and the June grant's are unchanged
+
+#### Scenario: a purchase resumes a parked run {#billing/FR-023/S2}
+- **WHEN** a run is parked at `:budget_reached` and the tenant buys a pack
+- **THEN** the gate is lifted with the purchase as its reason and the run continues
+
+### Requirement: `billing/FR-025` — a refunded pack takes back only its unspent credits
+
+Refunding a pack's payment SHALL reduce its grant's credits left to zero
+and record the refund on the grant. Credits already spent from it SHALL
+stay spent and SHALL NOT be charged again. An operator's refund SHALL
+require a reason.
+
+#### Scenario: a partly spent pack is refunded {#billing/FR-025/S1}
+- **WHEN** an operator refunds a 1,000-credit pack of which 300 credits are spent, giving a reason
+- **THEN** the grant has 0 credits left, the refund and its reason are recorded, and the tenant's consumption is unchanged
+
+### Requirement: `billing/FR-020` — a plan is priced per currency, and the product chooses the currency and provider
+
+A plan SHALL carry its price as minor units per ISO 4217 currency. A product
+SHALL sell in the currency and through the provider its declaration names.
+A plan with no price in that currency SHALL NOT be offered, and SHALL be
+listed in the operator's admin as unpriced. Amounts SHALL be shown in the
+currency's own format and never converted.
+
+#### Scenario: one plan sells in two currencies {#billing/FR-020/S1}
+- **WHEN** a plan carries a USD and a RUB price, and two releases name USD/Stripe and RUB/YooKassa
+- **THEN** each release offers the plan at its own price through its own provider, and neither shows the other's amount

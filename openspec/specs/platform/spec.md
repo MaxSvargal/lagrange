@@ -936,3 +936,40 @@ sign-in behaviour.
 - **THEN** the application, the endpoint, the router and the front door and cold start plugs are product
 - **AND** the base module, the identity announcement, the sandbox hook and the scope plug are framework
 - **AND** the base module's verified routes use the endpoint and router configured for it
+
+### Requirement: `platform/FR-044` — a product never names another product
+
+Each product SHALL be its own layer in the layer declaration. A reference from
+a file of one product to a module another product defines SHALL be a
+`:sideways` violation, naming the file and the module.
+
+#### Scenario: a sideways reference is a violation {#platform/FR-044/S1}
+- **GIVEN** two product layers, `a` and `b`
+- **WHEN** a file of `a` names a module of `b`
+- **THEN** the layer check reports a `:sideways` violation naming the file and the module
+
+### Requirement: `platform/FR-045` — a capability is shared below the products
+
+The layer declaration SHALL have a `capability` layer. A capability file SHALL
+NOT name a product module. A product file MAY name a capability module that
+the capability lists as public.
+
+#### Scenario: a capability naming a product is upward {#platform/FR-045/S1}
+- **WHEN** a capability file names a product module
+- **THEN** the layer check reports an `:upward` violation
+
+#### Scenario: a product naming a capability's public module passes {#platform/FR-045/S2}
+- **WHEN** a product file names a module the capability lists as public
+- **THEN** the layer check reports nothing for it
+
+### Requirement: `platform/FR-046` — layer violations only go down
+
+The layer check SHALL compare the violation count with a recorded ceiling and
+fail when the count exceeds it. When the ceiling is zero, the declaration's mode
+SHALL be `:blocking`. A raise of the ceiling SHALL need a `Ratchet-Raise:`
+trailer on its commit.
+
+#### Scenario: a new violation fails the gate {#platform/FR-046/S1}
+- **GIVEN** a ceiling of 67 and 67 violations
+- **WHEN** a change adds one upward reference
+- **THEN** the `layers` gate fails, naming the new violation

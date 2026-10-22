@@ -52,10 +52,13 @@ defmodule Ops.GateAnswers do
   @doc "The pipelines declared in `paths`, each with its names and gates."
   @spec index([Path.t()]) :: index()
   def index(paths) do
-    for path <- paths,
-        text = File.read!(path),
-        String.contains?(text, "gates do"),
-        {module, entry} <- pipelines(text),
+    texts = Enum.map(paths, &File.read!/1)
+    mixins = texts |> Enum.filter(&String.contains?(&1, "gates do")) |> mixins()
+    markers = ["gates do" | Map.keys(mixins)]
+
+    for text <- texts,
+        String.contains?(text, markers),
+        {module, entry} <- pipelines(text, mixins),
         into: %{},
         do: {module, entry}
   end
@@ -145,25 +148,55 @@ defmodule Ops.GateAnswers do
     if String.contains?(text, "gates do"), do: Map.new(pipelines(text)), else: %{}
   end
 
-  defp pipelines(text) do
-    case Code.string_to_quoted(text, columns: false, emit_warnings: false) do
-      {:ok, ast} -> modules(ast, [])
+  defp pipelines(text, mixins \\ %{}) do
+    case quoted(text) do
+      {:ok, ast} -> modules(ast, [], mixins)
       {:error, _} -> []
     end
   end
 
-  defp modules({:defmodule, _, [{:__aliases__, _, parts}, [do: body]]}, prefix) do
-    name = prefix ++ parts
-    nested = body |> children() |> Enum.flat_map(&modules(&1, name))
+  defp quoted(text), do: Code.string_to_quoted(text, columns: false, emit_warnings: false)
 
-    case gates(body) do
+  defp mixins(texts) do
+    for text <- texts,
+        {:ok, ast} <- [quoted(text)],
+        {name, body} <- module_bodies(ast, []),
+        {:defmacro, _, [{:__using__, _, _}, [do: {:quote, _, [[do: block]]}]]} <- children(body),
+        gates = gates(block),
+        gates != [],
+        into: %{},
+        do: {name, gates}
+  end
+
+  defp module_bodies({:defmodule, _, [{:__aliases__, _, parts}, [do: body]]}, prefix) do
+    name = prefix ++ parts
+    [{dotted(name), body} | body |> children() |> Enum.flat_map(&module_bodies(&1, name))]
+  end
+
+  defp module_bodies({:__block__, _, nodes}, prefix),
+    do: Enum.flat_map(nodes, &module_bodies(&1, prefix))
+
+  defp module_bodies(_other, _prefix), do: []
+
+  defp modules({:defmodule, _, [{:__aliases__, _, parts}, [do: body]]}, prefix, mixins) do
+    name = prefix ++ parts
+    nested = body |> children() |> Enum.flat_map(&modules(&1, name, mixins))
+
+    used =
+      for {:use, _, [{:__aliases__, _, used} | _]} <- children(body),
+          gate <- Map.get(mixins, dotted(used), []),
+          do: gate
+
+    case gates(body) ++ used do
       [] -> nested
       gates -> [{dotted(name), %{names: names(body), gates: gates}} | nested]
     end
   end
 
-  defp modules({:__block__, _, nodes}, prefix), do: Enum.flat_map(nodes, &modules(&1, prefix))
-  defp modules(_other, _prefix), do: []
+  defp modules({:__block__, _, nodes}, prefix, mixins),
+    do: Enum.flat_map(nodes, &modules(&1, prefix, mixins))
+
+  defp modules(_other, _prefix, _mixins), do: []
 
   defp children({:__block__, _, nodes}), do: nodes
   defp children(node), do: [node]
