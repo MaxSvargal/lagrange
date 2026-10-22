@@ -2,9 +2,12 @@ defmodule Axonn.Accounts.Notification do
   @moduledoc """
   The one place that answers "who wants to be told about this?".
 
-  Every sender and worker must get the same answer. Absence and off mean the
-  same thing, so the read itself carries the rule: `:enabled_for` filters on
-  `enabled == true`.
+  Every sender and worker must get the same answer. A person is told of a
+  subject on every channel they turned on for it (`accounts/FR-041`). With
+  no answer on email, a subject the product declares `default: true` goes by
+  email and any other subject does not. A channel the release has no adapter
+  for, or that the person has no enabled link on, goes by email instead
+  (`accounts/FR-043`).
 
   `authorize?: false`: a worker has no actor, and the question is "whom did
   the platform promise to tell". Nothing here is reachable from a surface.
@@ -23,11 +26,12 @@ defmodule Axonn.Accounts.Notification do
   require Logger
 
   alias Axonn.Accounts.User
+  alias Axonn.Product.Declaration
 
   @type subject :: atom()
 
   @doc """
-  Every user to mail about `subject` in `tenant_id`.
+  Every user to tell about `subject` in `tenant_id`, on any channel.
 
   `subject_ref` is what the subject is about, as its sender names it (a
   project id for the builder's subjects), or `nil` for a subject that is not
@@ -40,7 +44,7 @@ defmodule Axonn.Accounts.Notification do
   """
   @spec recipients(Ash.UUID.t(), subject(), Ash.UUID.t() | nil, keyword()) :: [User.t()]
   def recipients(tenant_id, subject, subject_ref, opts \\ []) do
-    if subject in Axonn.Product.Declaration.subject_names() do
+    if subject in Declaration.subject_names() do
       declared_recipients(tenant_id, subject, subject_ref, opts)
     else
       skip_once(subject)
@@ -61,14 +65,15 @@ defmodule Axonn.Accounts.Notification do
     excluded = opts |> Keyword.get(:except, []) |> List.wrap() |> MapSet.new()
 
     with {:ok, preferences} <- enabled_preferences(tenant_id, subject, subject_ref),
-         {:ok, members} <- member_ids(tenant_id) do
+         {:ok, memberships} <- memberships(tenant_id, subject),
+         {:ok, by_default} <- by_default(memberships, tenant_id, subject, subject_ref) do
+      members = MapSet.new(memberships, & &1.user_id)
+
       preferences
-      |> Enum.filter(fn preference ->
-        MapSet.member?(members, preference.user_id) and
-          not MapSet.member?(excluded, preference.user_id)
-      end)
+      |> Enum.filter(&MapSet.member?(members, &1.user_id))
       |> Enum.map(& &1.user)
-      |> Enum.reject(&is_nil/1)
+      |> Enum.concat(by_default)
+      |> Enum.reject(&(is_nil(&1) or MapSet.member?(excluded, &1.id)))
       |> Enum.uniq_by(& &1.id)
     else
       {:error, reason} ->
@@ -93,10 +98,53 @@ defmodule Axonn.Accounts.Notification do
 
   # The platform's own read of an organization's grants, unauthorized as in
   # `Axonn.Accounts.TenantLifecycle`.
-  defp member_ids(tenant_id) do
-    case Axonn.Accounts.memberships_in(tenant_id, authorize?: false) do
-      {:ok, memberships} -> {:ok, MapSet.new(memberships, & &1.user_id)}
-      {:error, reason} -> {:error, reason}
+  defp memberships(tenant_id, subject) do
+    load = if Declaration.default?(subject), do: [:user], else: []
+    Axonn.Accounts.memberships_in(tenant_id, authorize?: false, load: load)
+  end
+
+  defp by_default(memberships, tenant_id, subject, subject_ref) do
+    if Declaration.default?(subject) do
+      with {:ok, declined} <-
+             Axonn.Accounts.notification_email_declined_for(tenant_id, subject, subject_ref,
+               authorize?: false
+             ) do
+        declined = MapSet.new(declined, & &1.user_id)
+        {:ok, for(m <- memberships, not MapSet.member?(declined, m.user_id), do: m.user)}
+      end
+    else
+      {:ok, []}
+    end
+  end
+
+  @doc false
+  @spec channels(Ash.UUID.t(), Ash.UUID.t(), subject(), Ash.UUID.t() | nil) ::
+          [{atom(), String.t() | nil}]
+  def channels(user_id, tenant_id, subject, subject_ref) do
+    with {:ok, answers} <-
+           Axonn.Accounts.notification_answers_of(user_id, tenant_id, subject, subject_ref,
+             authorize?: false
+           ),
+         {:ok, links} <- Axonn.Accounts.messenger_links_enabled_for(user_id, authorize?: false) do
+      answers = Map.new(answers, &{&1.channel, &1.enabled})
+      addresses = Map.new(links, &{&1.channel, &1.address})
+      available = Declaration.channel_names()
+      email? = Map.get(answers, :email, Declaration.default?(subject))
+
+      messengers =
+        for {channel, true} <- answers, channel != :email do
+          address = channel in available && Map.get(addresses, channel)
+          if address, do: {channel, address}, else: {:email, nil}
+        end
+
+      Enum.uniq(if(email?, do: [{:email, nil}], else: []) ++ messengers)
+    else
+      {:error, reason} ->
+        Logger.warning(
+          "notification channels for #{inspect(subject)} could not be read: #{inspect(reason)}"
+        )
+
+        [{:email, nil}]
     end
   end
 end
