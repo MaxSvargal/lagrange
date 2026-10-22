@@ -394,11 +394,42 @@ defmodule Axonn.ModelAccess.DelegatedTenantHomeTest do
           home: Launch.agent_home(storage_path(ctx))
         )
 
+      pinned = Map.new(Env.pinned_env(home: Launch.agent_home(storage_path(ctx))))
+
       for name <- Env.scratch_env_vars() do
         effective = env |> Enum.filter(fn {n, _} -> n == name end) |> List.last()
 
-        assert effective == {name, Path.join(Launch.agent_home(storage_path(ctx)), "tmp")},
+        assert effective == {name, pinned[name]},
                "the child received #{inspect(effective)} for #{name}, not the platform's value"
+      end
+    end
+
+    @tag subject: "Axonn.ModelAccess.Cli.Launch/shell-here-documents-write-inside-home"
+    test "a shell here-document writes its temp file inside the home", ctx do
+      home = Launch.prepare_agent_home!(storage_path(ctx))
+      env = Env.pinned_env(home: home, toolchain: nil)
+
+      assert String.starts_with?(Map.new(env)["TMPPREFIX"], Path.join(home, "tmp") <> "/"), """
+      zsh ignores `TMPDIR` and writes here-documents under `TMPPREFIX`, which
+      defaults to `/tmp/zsh`, outside the permit path.
+      """
+
+      zsh = System.find_executable("zsh")
+      sandbox_exec = System.find_executable("sandbox-exec")
+
+      if zsh && sandbox_exec do
+        target = Path.join(home, "written.txt")
+        profile = ~s|(version 1)(allow default)(deny file-write* (subpath "/private/tmp"))|
+        script = "cat > #{target} <<'EOF'\nwritten\nEOF"
+
+        {output, status} =
+          System.cmd(sandbox_exec, ["-p", profile, zsh, "-c", script],
+            env: [{"PATH", "/usr/bin:/bin"} | env],
+            stderr_to_stdout: true
+          )
+
+        assert {status, output} == {0, ""}
+        assert File.read!(target) == "written\n"
       end
     end
 
