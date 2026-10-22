@@ -14,7 +14,10 @@ defmodule Axonn.Product.Dsl do
       name: [type: :string, required: true, doc: "The product's name, as a person reads it."],
       theme: [type: :atom, doc: "The theme the product's pages render in."],
       currency: [type: :atom, required: true, doc: "The default currency, as `:usd`."],
-      payments: [type: :module, doc: "The payment provider, an `Axonn.Billing.Provider`."]
+      payments: [
+        type: :module,
+        doc: "The payment provider: an `AxonnPayments.Provider`, or an `Axonn.Billing.Provider`."
+      ]
     ]
   }
 
