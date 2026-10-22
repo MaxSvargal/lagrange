@@ -21,9 +21,7 @@ violation.
 ## Which gate runs what
 
 `Ops.Gates` (`ops/lib/gates.ex`) names the steps, their prerequisites, their
-diff scope and their fixes; this is why they sit where they do
-(`check-the-product-at-commit-and-the-process-at-push`). The table below is
-generated from it: `mix gates.check` fails when the two differ or when a step
+diff scope and their fixes. The table below is generated from it: `mix gates.check` fails when the two differ or when a step
 declares no fix, and `mix gates.check --write` regenerates it.
 
 <!-- gates:start -->
@@ -166,8 +164,7 @@ declares no fix, and `mix gates.check --write` regenerates it.
 ### Ratchets
 
 - **A ceiling only reports** (`testing/FR-059`). Every ceiling
-  and baseline overflow, in `precommit`, `prepush` and `openspec.check`, is
-  printed as a `reported:` finding and the step exits 0; a reviewer reads the
+  and baseline overflow, in every gate, is printed as a `reported:` finding and the step exits 0; a reviewer reads the
   findings and decides. `mix design.lint --write` lowers and prunes
   `studio-surface.ceiling` rows. Rules, such as a source read, a framework
   subject or a forbidden domain edge, still block. A raised row needs no
@@ -181,15 +178,11 @@ declares no fix, and `mix gates.check --write` regenerates it.
 
 ### Push
 
-- **`mix openspec.check` checks the process, once per push**: OpenSpec shape
-  and validity, ids, `status:`, evidence, fault-injection records,
-  contract-test location, `docs.refs`, `docs.links`, `docs.rules`, archived
-  scenario promotion, the tier table in `testing.md`, `debugging.md` and the
-  gate table above. `.githooks/pre-push` runs it for a push to any other
+- **`mix openspec.check` checks the process, once per push**: each check in
+  its table above. `.githooks/pre-push` runs it for a push to any other
   branch, `prepush` for a push to `main`, and `verify` too.
-- **Sobelow runs in `prepush`**, failing at medium confidence or above. A
-  reviewed false positive is a row in `apps/axonn/SOBELOW-SKIPS.md` and
-  `.sobelow-skips`.
+- **Sobelow runs in `prepush`**; its row above names where a reviewed false
+  positive goes.
 - **`prepush` runs affected tests** (`testing/FR-003`): `mix
   test.affected` runs the test files whose closure key has no recorded pass,
   beside other steps (`testing/FR-072`) on one key snapshot
