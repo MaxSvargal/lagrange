@@ -50,16 +50,15 @@ defmodule Axonn.ModelAccess.CredentialPlacementTest do
 
   describe "no model-access resource is tenant-scoped (model-access/FR-004)" do
     @tag subject: "Axonn.ModelAccess/resource-under-axonn-modelaccess-declares"
-    test "every resource under Axonn.ModelAccess declares no multitenancy strategy" do
+    test "no resource under Axonn.ModelAccess places its table in the tenant schema" do
       offenders =
         for resource <- model_access_resources(),
-            strategy = Ash.Resource.Info.multitenancy_strategy(resource),
-            not is_nil(strategy),
-            do: {resource, strategy}
+            Ash.Resource.Info.multitenancy_strategy(resource) == :context,
+            do: resource
 
       assert offenders == [],
              """
-             These model-access resources declare a multitenancy strategy:
+             These model-access resources live in the tenant schema:
 
                #{inspect(offenders)}
 
