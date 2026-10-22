@@ -1,0 +1,73 @@
+defmodule Gatehouse.Tests.LanesTest do
+  use ExUnit.Case, async: false
+
+  alias Gatehouse.Fixture
+  alias Gatehouse.Tests.Lanes
+
+  @moduletag timeout: 300_000
+
+  defmodule Table do
+    @behaviour Gatehouse.Tests.Lanes.Table
+
+    @impl true
+    def base_lanes do
+      env = [{"MIX_ENV", "test"}]
+
+      [
+        {"one", "one", [], env},
+        {"two", "two", [], env},
+        {"two-serial", "two", ["--only", "serial"], env}
+      ]
+    end
+
+    @impl true
+    def split("one"), do: :partitioned
+    def split("two-serial"), do: :serial
+    def split(_name), do: :single
+
+    @impl true
+    def partitions, do: 2
+
+    @impl true
+    def named_lanes("first", _args), do: [hd(base_lanes())]
+  end
+
+  setup do
+    Mix.shell(Mix.Shell.Process)
+    on_exit(fn -> Mix.shell(Mix.Shell.IO) end)
+    root = Fixture.write!("lanes_project", "lanes")
+    {_, 0} = System.cmd("git", ["init", "-q"], cd: root)
+    on_exit(fn -> File.rm_rf!(root) end)
+    %{root: root}
+  end
+
+  test "partitions the partitioned lanes, puts the serial ones first and splits them further" do
+    names = Table |> Lanes.side_by_side_lanes([]) |> Enum.map(&elem(&1, 0))
+    assert names == ~w(two-serial-1of3 two-serial-2of3 two-serial-3of3 one-1of2 one-2of2 two)
+
+    assert [{"one", "one", ["--trace"], _}, {"two", "two", ["--trace"], _}] =
+             Lanes.side_by_side_lanes(Table, ["--trace"])
+  end
+
+  test "--dry-run prints each lane with its env and runs nothing", %{root: root} do
+    assert :ok = Lanes.main(["--dry-run", "--set", "first"], root: root, table: Table)
+    assert_received {:mix_shell, :info, ["one: mix test in one MIX_ENV=test"]}
+  end
+
+  test "runs two lanes side by side and retries a failure alone", %{root: root} do
+    lanes = [
+      {"one", "one", [], [{"MIX_ENV", "test"}]},
+      {"two", "two", [], [{"MIX_ENV", "test"}]}
+    ]
+
+    assert :ok = Lanes.run(lanes, nil, root: root, compile: false)
+
+    assert_received {:mix_shell, :info, ["Running one, two side by side"]}
+    assert_received {:mix_shell, :info, ["  two: retrying 1 failed test(s) alone, " <> _]}
+
+    assert_received {:mix_shell, :error,
+                     ["  two: flaky, passed on retry: test/flaky_test.exs:" <> _]}
+
+    assert_received {:mix_shell, :info, ["  one: Result: 1 passed"]}
+  end
+end

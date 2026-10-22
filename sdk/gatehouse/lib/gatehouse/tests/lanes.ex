@@ -1,0 +1,599 @@
+defmodule Gatehouse.Tests.Lanes do
+  @moduledoc """
+  Test lanes side by side: each lane its own `mix test` in its own
+  directory, a log per lane, a limited number at once, a red lane's failed
+  tests retried alone. The lanes come from the `tests: [lanes:]` module, a
+  `Gatehouse.Tests.Lanes.Table`.
+
+  A lane is `{name, dir, args, env}`, `args` a `mix test` argument list or
+  `{:script, path}`.
+  """
+
+  alias Gatehouse.Tests.Affected
+  alias Gatehouse.Tests.Settings
+  alias Gatehouse.Tests.Store
+
+  @type lane ::
+          {String.t(), Path.t(), [String.t()] | {:script, Path.t()}, [{String.t(), String.t()}]}
+
+  defmodule Table do
+    @moduledoc "The lane table of a project: its base lanes and how each splits."
+
+    @doc "One lane or more per suite, before partitioning."
+    @callback base_lanes() :: [Gatehouse.Tests.Lanes.lane()]
+
+    @doc """
+    How the base lane `name` splits: `:partitioned` into the run's partitions,
+    `:serial` the lane that takes only machine-global files and splits half
+    again as far, `:single` not at all.
+    """
+    @callback split(name :: String.t()) :: :partitioned | :serial | :single
+
+    @doc "The lanes the run prepares under `dir` before any starts."
+    @callback prepare(lanes :: [Gatehouse.Tests.Lanes.lane()], dir :: Path.t()) ::
+                [Gatehouse.Tests.Lanes.lane()]
+
+    @doc "The args a lane in `dir` adds so it runs on the shared build."
+    @callback compiled(dir :: Path.t()) :: [String.t()]
+
+    @doc "The selected tests a tier lane runs instead, `%{test => true}`."
+    @callback held(root :: Path.t(), tests :: [Path.t()]) :: map()
+
+    @doc "The tags every affected lane excludes, each run by a tier lane of its own."
+    @callback held_tags() :: [String.t()]
+
+    @doc "The lanes `--gate` adds to an affected run with `args`."
+    @callback gate_lanes(args :: [String.t()]) :: [Gatehouse.Tests.Lanes.lane()]
+
+    @doc "The lanes the named set `name` runs, given `args`."
+    @callback named_lanes(name :: String.t(), args :: [String.t()]) ::
+                [Gatehouse.Tests.Lanes.lane()]
+
+    @doc "How many lanes run at once."
+    @callback at_once() :: pos_integer()
+
+    @doc "How many partitions a partitioned lane splits into."
+    @callback partitions() :: pos_integer()
+
+    @optional_callbacks prepare: 2,
+                        compiled: 1,
+                        held: 2,
+                        held_tags: 0,
+                        gate_lanes: 1,
+                        named_lanes: 2,
+                        at_once: 0,
+                        partitions: 0
+  end
+
+  @doc "The lane table module of the project at `root`."
+  def table(root \\ Gatehouse.Config.root()) do
+    case Settings.get(root).lanes do
+      nil -> Mix.raise("tests: [lanes:] names no lane table in .gatehouse.exs")
+      module -> Code.ensure_loaded!(module)
+    end
+  end
+
+  @doc """
+  `mix gatehouse.lanes`: every base lane, partitioned. `--full` records passes
+  and fails on a closure miss; `--set NAME` runs the table's named lanes;
+  `--dry-run` prints the lanes and their env and runs nothing. Other args
+  replace every lane's args.
+  """
+  def main(args, opts \\ []) do
+    root = Keyword.get(opts, :root, Gatehouse.Config.root())
+    table = Keyword.get_lazy(opts, :table, fn -> table(root) end)
+    {dry_run?, args} = {"--dry-run" in args, args -- ["--dry-run"]}
+
+    {lanes, selection} =
+      case args do
+        ["--set", name | rest] ->
+          {call(table, :named_lanes, [name, rest], []), nil}
+
+        _ ->
+          if "--full" in args do
+            selection = Affected.full(root)
+            {recorded(side_by_side_lanes(table, args -- ["--full"]), selection), selection}
+          else
+            {side_by_side_lanes(table, args), nil}
+          end
+      end
+
+    cond do
+      dry_run? -> print(lanes)
+      lanes == [] -> Mix.shell().info("lanes: none to run")
+      true -> run(lanes, selection, Keyword.merge([root: root, table: table], opts))
+    end
+  end
+
+  @doc """
+  `mix gatehouse.affected`: the selected tests in the table's lanes; `--gate`
+  adds the table's gate lanes to the same pool.
+  """
+  def affected(args, opts \\ []) do
+    root = Keyword.get(opts, :root, Gatehouse.Config.root())
+    table = Keyword.get_lazy(opts, :table, fn -> table(root) end)
+    gate = if "--gate" in args, do: call(table, :gate_lanes, [args -- ["--gate"]], []), else: []
+    opts = Keyword.merge([root: root, table: table], opts)
+
+    case {Affected.select(root, args -- ["--gate"]), gate} do
+      {:none, []} ->
+        :ok
+
+      {:none, gate} ->
+        Mix.Task.run("compile")
+        run(gate, nil, opts)
+
+      {{:run, selection}, gate} ->
+        Mix.Task.run("compile")
+        run(recorded(affected_lanes(table, root, selection), selection) ++ gate, selection, opts)
+    end
+  end
+
+  @doc "Prints each lane with its directory, args and env."
+  def print(lanes) do
+    for {name, dir, args, env} <- lanes do
+      command =
+        case args do
+          {:script, script} -> script
+          args -> Enum.join(["mix", "test" | args], " ")
+        end
+
+      env = Enum.map_join(env, " ", fn {key, value} -> "#{key}=#{value}" end)
+      Mix.shell().info("#{name}: #{command} in #{dir} #{env}")
+    end
+
+    :ok
+  end
+
+  @doc "`lanes` each with the run file of `selection` in its env, so its passes are recorded."
+  def recorded(lanes, selection) do
+    for {name, dir, args, env} <- lanes,
+        do: {name, dir, args, [{"GATEHOUSE_TEST_PASSES", selection.run} | env]}
+  end
+
+  defp call(table, function, args, default) do
+    if function_exported?(table, function, length(args)),
+      do: apply(table, function, args),
+      else: default
+  end
+
+  @doc """
+  Runs `lanes` side by side, each its own `mix test`, a log per lane; a green
+  lane prints its result line, a red one its log from the first failure. A
+  `selection` reports its closure misses. Options: `root:`, `table:`,
+  `compile: false` to skip compiling the shared build first.
+  """
+  def run(lanes, selection, opts \\ []) do
+    root = Keyword.get(opts, :root, Gatehouse.Config.root())
+    table = opts[:table]
+    if Keyword.get(opts, :compile, true), do: compile_shared_build(root)
+
+    dir =
+      Path.join(
+        System.tmp_dir!(),
+        "gatehouse-lanes-#{System.system_time(:second)}-#{System.unique_integer([:positive])}"
+      )
+
+    File.mkdir_p!(dir)
+    lanes = if table, do: call(table, :prepare, [lanes, dir], lanes), else: lanes
+
+    started = System.monotonic_time(:second)
+    Mix.shell().info("Running #{Enum.map_join(lanes, ", ", &elem(&1, 0))} side by side")
+
+    slots = lane_slots(at_once(table))
+
+    runs =
+      for {{name, app_dir, lane_args, env}, index} <- Enum.with_index(lanes) do
+        log = Path.join(dir, "#{name}.log")
+        tmp = Path.join(dir, "t#{index}")
+        File.mkdir_p!(tmp)
+
+        command =
+          case lane_args do
+            {:script, script} -> [script]
+            args -> ["mix", "test" | args ++ compiled(table, app_dir)]
+          end
+
+        Mix.shell().info("  #{name}: #{Enum.join(command, " ")} in #{app_dir}, #{log}")
+
+        lane_key = is_list(lane_args) && Affected.lane_key(app_dir, lane_args)
+
+        task =
+          Task.async(fn ->
+            send(slots, {:take, self()})
+
+            receive do
+              :slot -> :ok
+            end
+
+            began = System.monotonic_time(:millisecond)
+
+            {_out, status} =
+              System.cmd(
+                "/bin/sh",
+                ["-c", ~S(exec "$@" >"$0" 2>&1), log | command],
+                cd: Path.expand(app_dir, root),
+                env: [{"TMPDIR", tmp <> "/"} | env]
+              )
+
+            send(slots, {:give, self()})
+
+            if status == 0 and is_binary(lane_key) do
+              Store.record_duration(
+                Store.default(root),
+                lane_key,
+                :lane,
+                System.monotonic_time(:millisecond) - began
+              )
+            end
+
+            status
+          end)
+
+        {name, log, task}
+      end
+
+    statuses =
+      runs
+      |> Enum.map(fn {name, _log, task} -> {name, task} end)
+      |> await_side_by_side(started, [])
+      |> Map.new()
+
+    statuses =
+      Map.new(statuses, fn {name, status} ->
+        {name, retry_failures(Enum.find(lanes, &(elem(&1, 0) == name)), root, dir, status)}
+      end)
+
+    Enum.each(runs, fn {name, log, _task} -> report_side_by_side(name, log, statuses[name]) end)
+
+    failed = for {name, _log, _task} <- runs, statuses[name] != 0, do: name
+    misses = if selection, do: Affected.misses(selection), else: []
+
+    Enum.each(
+      misses,
+      &Mix.shell().error("  closure miss: #{&1} failed under a key that had passed")
+    )
+
+    cond do
+      failed != [] -> Mix.raise("the suite failed in: #{Enum.join(failed, ", ")}")
+      misses != [] -> Mix.raise("#{length(misses)} closure miss(es)")
+      true -> :ok
+    end
+  end
+
+  defp retry_failures({name, app_dir, args, env}, root, dir, status)
+       when status != 0 and is_list(args) do
+    text = File.read!(Path.join(dir, "#{name}.log"))
+    cd = Path.expand(app_dir, root)
+
+    failed =
+      for [_, location] <-
+            Regex.scan(~r/^\s+\d+\) (?:test|property) .*\n\s+(\S+_test\.exs:\d+)$/m, text),
+          uniq: true,
+          do: location
+
+    failed =
+      failed ++
+        for [_, module] <- Regex.scan(~r/^\s+\d+\) ([\w.]+): failure on setup_all/m, text),
+            {files, 0} =
+              System.cmd("git", ["grep", "-l", "defmodule #{module} do", "--", "test"], cd: cd),
+            file <- String.split(files, "\n", trim: true),
+            uniq: true,
+            do: file
+
+    if failed != [] and length(failed) <= 10 do
+      retry = Path.join(dir, "#{name}-retry.log")
+      Mix.shell().info("  #{name}: retrying #{length(failed)} failed test(s) alone, #{retry}")
+
+      {_out, retry_status} =
+        System.cmd(
+          "/bin/sh",
+          ["-c", ~S(exec "$@" >"$0" 2>&1), retry, "mix", "test" | tag_filters(args) ++ failed],
+          cd: cd,
+          env: env
+        )
+
+      if retry_status == 0 do
+        Mix.shell().error("  #{name}: flaky, passed on retry: #{Enum.join(failed, ", ")}")
+        0
+      else
+        status
+      end
+    else
+      status
+    end
+  end
+
+  defp retry_failures(_lane, _root, _dir, status), do: status
+
+  defp tag_filters(args) do
+    args
+    |> Enum.chunk_every(2, 1, [nil])
+    |> Enum.flat_map(fn
+      [flag, value] when flag in ["--only", "--exclude", "--include"] -> [flag, value]
+      _other -> []
+    end)
+  end
+
+  defp lane_slots(at_once) do
+    case Process.whereis(:gatehouse_lane_slots) do
+      nil ->
+        pid = spawn(fn -> lane_slots(at_once, :queue.new(), %{}) end)
+
+        try do
+          Process.register(pid, :gatehouse_lane_slots)
+          pid
+        rescue
+          ArgumentError ->
+            Process.exit(pid, :kill)
+            Process.whereis(:gatehouse_lane_slots)
+        end
+
+      pid ->
+        pid
+    end
+  end
+
+  defp lane_slots(free, waiting, held) do
+    receive do
+      {:take, lane} when free > 0 ->
+        send(lane, :slot)
+        lane_slots(free - 1, waiting, Map.put(held, lane, Process.monitor(lane)))
+
+      {:take, lane} ->
+        lane_slots(free, :queue.in(lane, waiting), held)
+
+      {:give, lane} when is_map_key(held, lane) ->
+        Process.demonitor(held[lane], [:flush])
+        hand_on(free, waiting, Map.delete(held, lane))
+
+      {:DOWN, _ref, :process, lane, _reason} when is_map_key(held, lane) ->
+        hand_on(free, waiting, Map.delete(held, lane))
+    end
+  end
+
+  defp hand_on(free, waiting, held) do
+    case :queue.out(waiting) do
+      {{:value, lane}, waiting} ->
+        send(lane, :slot)
+        lane_slots(free, waiting, Map.put(held, lane, Process.monitor(lane)))
+
+      {:empty, waiting} ->
+        lane_slots(free + 1, waiting, held)
+    end
+  end
+
+  @doc "How many lanes run at once: the table's count, else `GATEHOUSE_TEST_LANES`, else half the schedulers."
+  def at_once(table) do
+    if table && function_exported?(table, :at_once, 0),
+      do: table.at_once(),
+      else: env_count("GATEHOUSE_TEST_LANES", max(div(System.schedulers_online(), 2), 2))
+  end
+
+  @doc "How many partitions a lane splits into: the table's count, else `GATEHOUSE_TEST_PARTITIONS`, else 4."
+  def partitions(table) do
+    if table && function_exported?(table, :partitions, 0),
+      do: table.partitions(),
+      else: env_count("GATEHOUSE_TEST_PARTITIONS", 4)
+  end
+
+  defp env_count(name, default) do
+    case Integer.parse(System.get_env(name, "")) do
+      {count, ""} when count > 0 -> count
+      _unset -> default
+    end
+  end
+
+  defp compiled(nil, _dir), do: []
+  defp compiled(table, dir), do: call(table, :compiled, [dir], [])
+
+  defp compile_shared_build(root) do
+    case System.cmd("mix", ["compile"],
+           cd: root,
+           env: [{"MIX_ENV", "test"}],
+           stderr_to_stdout: true
+         ) do
+      {_out, 0} -> :ok
+      {out, _status} -> Mix.raise("compile before the lanes failed\n" <> out)
+    end
+  end
+
+  @doc """
+  The selected files of each base lane's directory, split across as many
+  lanes as its partitions by recorded duration, each lane its own
+  `MIX_TEST_PARTITION`, longest first. A lane with no file is dropped; the
+  serial lane takes only the machine-global files, by name, and leaves three
+  slots to the other lanes.
+  """
+  def affected_lanes(table, root, selection) do
+    partitions = partitions(table)
+    lanes = table.base_lanes()
+    dirs = lanes |> Enum.map(&elem(&1, 1)) |> Enum.uniq()
+    store = Store.default(root)
+
+    serial =
+      Enum.find_value(lanes, fn {name, _, _, _} -> table.split(name) == :serial && name end)
+
+    durations = %{
+      machine_global: Store.durations(store, :machine_global),
+      plain: Store.durations(store, :plain)
+    }
+
+    case Enum.reject(selection.tests, fn test ->
+           Enum.any?(dirs, &String.starts_with?(test, &1 <> "/"))
+         end) do
+      [] -> :ok
+      orphans -> Mix.raise("no lane runs these selected files:\n  " <> Enum.join(orphans, "\n  "))
+    end
+
+    held_tests = call(table, :held, [root, selection.tests], %{})
+    files = Map.new(Affected.lane_files(lanes, selection, held_tests, serial))
+    held = Enum.flat_map(call(table, :held_tags, [], []), &["--exclude", "#{&1}"])
+
+    Enum.flat_map(lanes, fn {name, app_dir, args, env} ->
+      files = files[name]
+
+      {count, args, tier} =
+        case table.split(name) do
+          :serial ->
+            {min(serial_partitions(partitions), max(at_once(table) - 3, 1)), held,
+             :machine_global}
+
+          :partitioned ->
+            {partitions, args ++ held, :plain}
+
+          :single ->
+            {1, args ++ held, :plain}
+        end
+
+      count = min(count, length(files))
+
+      if count == 0 do
+        []
+      else
+        groups = split(files, root, app_dir, durations[tier], count)
+
+        for {{predicted, files}, index} <- Enum.with_index(groups, 1) do
+          lane = if count == 1, do: name, else: "#{name}-#{index}of#{count}"
+
+          Mix.shell().info(
+            "  #{lane}: #{length(files)} files, predicted #{div(predicted, 1000)} s"
+          )
+
+          lane_args =
+            if count == 1,
+              do: args ++ files,
+              else: args ++ ["--max-cases", "#{lane_max_cases()}" | files]
+
+          lane_env = if count == 1, do: env, else: [{"MIX_TEST_PARTITION", "#{index}"} | env]
+
+          {predicted, {lane, app_dir, lane_args, lane_env}}
+        end
+      end
+    end)
+    |> Affected.longest_first(Store.durations(store, :lane))
+  end
+
+  defp split(files, root, app_dir, durations, count) do
+    durations =
+      for {test, ms} <- durations, into: %{}, do: {Path.relative_to(test, app_dir), ms}
+
+    weighted =
+      Affected.async_weighted(durations, files, Path.expand(app_dir, root), lane_max_cases())
+
+    Affected.balanced(files, weighted, count)
+  end
+
+  @doc """
+  Every base lane, a partitioned one split into the run's partitions and the
+  serial one half again as far, the serial lanes first. `args` other than
+  none replace every lane's args, one lane per directory.
+  """
+  def side_by_side_lanes(table, args) do
+    partitions = partitions(table)
+    lanes = table.base_lanes()
+
+    if args == [] do
+      lanes
+      |> Enum.flat_map(fn {name, _app_dir, _args, _env} = lane ->
+        case table.split(name) do
+          :serial -> partitioned(lane, serial_partitions(partitions))
+          :partitioned -> partitioned(lane, partitions)
+          :single -> [lane]
+        end
+      end)
+      |> Enum.sort_by(fn {name, _app_dir, _args, _env} -> not serial?(table, lanes, name) end)
+    else
+      lanes
+      |> Enum.map(fn {name, app_dir, _args, env} -> {name, app_dir, args, env} end)
+      |> Enum.uniq_by(fn {_name, app_dir, _args, _env} -> app_dir end)
+    end
+  end
+
+  defp serial?(table, lanes, name) do
+    Enum.any?(lanes, fn {base, _, _, _} ->
+      table.split(base) == :serial and String.starts_with?(name, base)
+    end)
+  end
+
+  @doc "One lane per ExUnit partition, each with its own `MIX_TEST_PARTITION`."
+  def partitioned(lane, 1), do: [lane]
+
+  def partitioned({name, app_dir, args, env}, count) do
+    for index <- 1..count do
+      {"#{name}-#{index}of#{count}", app_dir,
+       args ++ ["--partitions", "#{count}", "--max-cases", "#{lane_max_cases()}"],
+       [{"MIX_TEST_PARTITION", "#{index}"} | env]}
+    end
+  end
+
+  defp lane_max_cases, do: max(div(System.schedulers_online(), 2), 2)
+
+  defp serial_partitions(1), do: 1
+  defp serial_partitions(partitions), do: div(partitions * 3, 2)
+
+  defp await_side_by_side([], _started, done), do: done
+
+  defp await_side_by_side(pending, started, done) do
+    results =
+      pending
+      |> Enum.map(fn {_app, task} -> task end)
+      |> Task.yield_many(60_000)
+      |> Map.new()
+
+    {finished, running} = Enum.split_with(pending, fn {_app, task} -> results[task] != nil end)
+
+    done =
+      done ++
+        Enum.map(finished, fn {app, task} ->
+          case results[task] do
+            {:ok, status} -> {app, status}
+            {:exit, reason} -> {app, reason}
+          end
+        end)
+
+    unless running == [] do
+      elapsed = System.monotonic_time(:second) - started
+
+      Mix.shell().info(
+        "  [#{elapsed}s] still running: #{Enum.map_join(running, ", ", &elem(&1, 0))}"
+      )
+    end
+
+    await_side_by_side(running, started, done)
+  end
+
+  defp report_side_by_side(lane, log, 0) do
+    Mix.shell().info("  #{lane}: #{result_line(log)}")
+  end
+
+  defp report_side_by_side(lane, log, status) do
+    Mix.shell().error("  #{lane} FAILED (#{inspect(status)}), full log at #{log}\n")
+    Mix.shell().error(failure_excerpt(log))
+  end
+
+  @result_line ~r/^(Result:|Finished in |\d+ (doctests?, )?(propert(y|ies), )?tests?, \d+ failures?)/
+
+  defp result_line(log) do
+    log
+    |> File.stream!()
+    |> Enum.filter(&Regex.match?(@result_line, &1))
+    |> List.last()
+    |> case do
+      nil -> "green, but printed no result line -- see #{log}"
+      line -> String.trim(line)
+    end
+  end
+
+  defp failure_excerpt(log) do
+    lines = log |> File.stream!() |> Enum.to_list()
+
+    excerpt =
+      case Enum.find_index(lines, &Regex.match?(~r/^\s+1\) (test|property|doctest)/, &1)) do
+        nil -> Enum.take(lines, -60)
+        index -> Enum.slice(lines, index, 200)
+      end
+
+    excerpt |> Enum.join() |> String.replace_invalid()
+  end
+end

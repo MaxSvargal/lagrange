@@ -117,10 +117,18 @@ defmodule Gatehouse.Tests.ClosureTest do
     test "a change outside the closure keeps the key", ctx do
       before = key(ctx.root, @a)
 
-      File.write!(Path.join(ctx.root, "lib/shop/hosting/c.ex"), "defmodule Shop.Hosting.C do\nend\n")
+      File.write!(
+        Path.join(ctx.root, "lib/shop/hosting/c.ex"),
+        "defmodule Shop.Hosting.C do\nend\n"
+      )
+
       assert key(ctx.root, @a) == before
 
-      File.write!(Path.join(ctx.root, "lib/shop/hosting/b.ex"), "defmodule Shop.Hosting.B do\nend\n")
+      File.write!(
+        Path.join(ctx.root, "lib/shop/hosting/b.ex"),
+        "defmodule Shop.Hosting.B do\nend\n"
+      )
+
       refute key(ctx.root, @a) == before
     end
 
@@ -147,8 +155,11 @@ defmodule Gatehouse.Tests.ClosureTest do
     end
 
     test "skips, durations and the scan cache sit beside the store under its prefix", ctx do
-      assert Store.skipped_dir(ctx.store) == Path.join(Path.dirname(ctx.store), "shop-test-skipped")
-      assert Store.beside(ctx.store, "steady") == Path.join(Path.dirname(ctx.store), "shop-test-steady")
+      assert Store.skipped_dir(ctx.store) ==
+               Path.join(Path.dirname(ctx.store), "shop-test-skipped")
+
+      assert Store.beside(ctx.store, "steady") ==
+               Path.join(Path.dirname(ctx.store), "shop-test-steady")
     end
   end
 end
