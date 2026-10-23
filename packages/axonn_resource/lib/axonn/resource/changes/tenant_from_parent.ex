@@ -5,7 +5,8 @@ defmodule Axonn.Resource.Changes.TenantFromParent do
 
   Added by `Axonn.Resource.Transformers.TenantFromParent` to every create
   action of a resource that declares `from` in `tenant_content`. The key is
-  forced on the changeset, so a caller's input never decides it.
+  forced on the changeset, so a caller's input never decides it. A parent
+  in another organization than the action's is refused.
   """
   use Ash.Resource.Change
 
@@ -29,7 +30,18 @@ defmodule Axonn.Resource.Changes.TenantFromParent do
          {:ok, parent_key} <- Axonn.Resource.Info.tenant_content_key(relationship.destination),
          parent when not is_nil(parent) <-
            Axonn.Scope.Checks.parent(changeset, relationship.destination, parent_id) do
-      Ash.Changeset.force_change_attribute(changeset, opts[:key], Map.fetch!(parent, parent_key))
+      key = Map.fetch!(parent, parent_key)
+
+      case Axonn.Scope.Checks.scope_tenant(changeset) do
+        {:ok, tenant_id} when tenant_id != key ->
+          Ash.Changeset.add_error(changeset,
+            field: relationship.source_attribute,
+            message: "belongs to another organization"
+          )
+
+        _same_or_unscoped ->
+          Ash.Changeset.force_change_attribute(changeset, opts[:key], key)
+      end
     else
       _absent -> changeset
     end
