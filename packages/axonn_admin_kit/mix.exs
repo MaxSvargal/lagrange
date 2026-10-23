@@ -64,6 +64,7 @@ defmodule AxonnAdminKit.MixProject do
       {:telemetry_poller, "~> 1.0"},
       {:jason, "~> 1.2"},
       {:gatehouse, path: "../../sdk/gatehouse", only: :test},
+      {:axonn_test_kit, path: "../../sdk/axonn_test_kit", only: :test},
       {:lazy_html, ">= 0.1.0", only: :test}
     ]
   end
