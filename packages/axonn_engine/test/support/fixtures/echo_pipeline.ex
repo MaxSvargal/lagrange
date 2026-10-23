@@ -51,12 +51,29 @@ defmodule Axonn.Engine.Test.EchoPipeline do
     route(:echo, start: :shout)
   end
 
+  lifecycle do
+    module(Axonn.Engine.Test.EchoLifecycle)
+  end
+
   gates do
     gate :echo_ack do
       label("Waiting for you to acknowledge the echo")
       description("The echo said the instruction once and waits before saying it again.")
       as(:buttons)
       action(:approve, label: "Acknowledge", style: :primary)
+    end
+  end
+end
+
+defmodule Axonn.Engine.Test.EchoLifecycle do
+  @moduledoc "Parks nothing, or refuses to when the calling test says so."
+  @behaviour Axonn.Engine.Lifecycle
+
+  @impl true
+  def on_pause(_run_id, _opts) do
+    case Process.get({__MODULE__, :on_pause}) do
+      nil -> {:ok, []}
+      refusal -> refusal
     end
   end
 end
