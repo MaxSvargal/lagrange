@@ -1,4 +1,4 @@
-# guards: unstated -- a brief's attached files reach the model as content blocks on the first user message
+# guards: unstated -- a prompt's attached files reach the model as content blocks on the first user message
 defmodule Axonn.ModelAccess.Cli.ReferencesTest do
   use ExUnit.Case, async: true
 
@@ -24,7 +24,7 @@ defmodule Axonn.ModelAccess.Cli.ReferencesTest do
   @tag subject: "Axonn.ModelAccess.Cli.References/pdf-is-document-block"
   test "a PDF is a document block and text is inlined" do
     assert [_caption, %{"type" => "document", "source" => %{"media_type" => "application/pdf"}}] =
-             References.content("application/pdf", "brief.pdf", "%PDF")
+             References.content("application/pdf", "report.pdf", "%PDF")
 
     assert [%{"type" => "text", "text" => text}] =
              References.content("text/plain", "notes.txt", "hello")
@@ -54,15 +54,15 @@ defmodule Axonn.ModelAccess.Cli.ReferencesTest do
 
   @tag subject: "Axonn.ModelAccess.Cli.Stream/user-message-carries-references"
   test "the first user message is the prompt alone, or the prompt then the references" do
-    plain = "Make a landing page" |> Stream.user_message() |> Jason.encode!() |> Jason.decode!()
-    assert plain["message"]["content"] == "Make a landing page"
+    plain = "Summarize the report" |> Stream.user_message() |> Jason.encode!() |> Jason.decode!()
+    assert plain["message"]["content"] == "Summarize the report"
 
     blocks = References.content("image/png", "logo.png", "png-bytes")
 
     with_files =
-      "Make a landing page" |> Stream.user_message(blocks) |> Jason.encode!() |> Jason.decode!()
+      "Summarize the report" |> Stream.user_message(blocks) |> Jason.encode!() |> Jason.decode!()
 
-    assert [%{"type" => "text", "text" => "Make a landing page"} | ^blocks] =
+    assert [%{"type" => "text", "text" => "Summarize the report"} | ^blocks] =
              with_files["message"]["content"]
   end
 end
