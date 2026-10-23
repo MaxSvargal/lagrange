@@ -4,7 +4,7 @@ config :<%= @app %>, <%= @web %>.Endpoint,
   http: [ip: {0, 0, 0, 0}, port: <%= @port %>],
   check_origin: false,
   code_reloader: true,
-  debug_errors: true,
+  debug_errors: false,
   secret_key_base: String.duplicate("a", 64),<%= if @live? do %>
   watchers: [esbuild: {Esbuild, :install_and_run, [:<%= @app %>, ~w(--sourcemap=inline --watch)]}],<% end %>
   live_reload: [
