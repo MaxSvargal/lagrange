@@ -18,9 +18,12 @@ defmodule AxonnPayments.Stripe do
   set `plug: AxonnPayments.Fake` there.
   """
 
-  @version "2024-06-20"
+  @version "2025-08-27.basil"
+  @api_base "https://api.stripe.com"
 
   @hundredfold ~w(ISK UGX)
+
+  alias AxonnPayments.Http
 
   @type mode :: :not_set_up | :test | :live
   @type line :: %{
@@ -30,6 +33,28 @@ defmodule AxonnPayments.Stripe do
           optional(:currency) => String.t()
         }
   @type order :: %{id: String.t(), currency: String.t(), lines: [line()]}
+
+  @doc "The pinned API version."
+  @spec version() :: String.t()
+  def version, do: @version
+
+  @doc """
+  The options every request to Stripe under `key` starts from: the API's
+  base URL, bearer auth, the pinned `stripe-version`, no retry, and
+  `config :axonn_payments, :req_options` merged last.
+  """
+  @spec request_options(String.t() | nil) :: keyword()
+  def request_options(key) do
+    Keyword.merge(
+      [
+        base_url: @api_base,
+        auth: {:bearer, key || ""},
+        headers: [{"stripe-version", @version}],
+        retry: false
+      ],
+      Application.get_env(:axonn_payments, :req_options, [])
+    )
+  end
 
   @doc "What the configured key lets a checkout do."
   @spec mode() :: mode()
@@ -57,9 +82,10 @@ defmodule AxonnPayments.Stripe do
   def create_session(order, success_url, cancel_url, opts \\ []) do
     key = Keyword.get(opts, :key) || "checkout-" <> order.id
 
-    with {:ok, request} <- request() do
-      request
-      |> Req.post(
+    with {:ok, base} <- request() do
+      :stripe
+      |> Http.request(base,
+        method: :post,
         url: "/v1/checkout/sessions",
         form:
           [
@@ -70,7 +96,6 @@ defmodule AxonnPayments.Stripe do
           ] ++ email(opts[:email]) ++ save_method(opts[:save_method]) ++ line_items(order),
         headers: [{"idempotency-key", key}]
       )
-      |> answer()
       |> case do
         {:ok, %{"id" => id, "url" => url}} -> {:ok, %{id: id, url: url}}
         {:ok, other} -> {:error, {:unexpected, other}}
@@ -83,10 +108,8 @@ defmodule AxonnPayments.Stripe do
   @spec retrieve_session(String.t()) ::
           {:ok, map()} | {:error, :not_set_up | term()}
   def retrieve_session(id) when is_binary(id) do
-    with {:ok, request} <- request() do
-      request
-      |> Req.get(url: "/v1/checkout/sessions/" <> URI.encode(id, &URI.char_unreserved?/1))
-      |> answer()
+    with {:ok, base} <- request() do
+      Http.request(:stripe, base, method: :get, url: "/v1/checkout/sessions/" <> URI.encode(id, &URI.char_unreserved?/1))
     end
   end
 
@@ -98,15 +121,14 @@ defmodule AxonnPayments.Stripe do
   def refund(session_id, amount, key) when is_integer(amount) and amount > 0 do
     with {:ok, %{"payment_intent" => intent} = session} when is_binary(intent) <-
            retrieve_session(session_id),
-         {:ok, request} <- request(),
+         {:ok, base} <- request(),
          {:ok, %{"id" => id}} <-
-           request
-           |> Req.post(
+           Http.request(:stripe, base,
+             method: :post,
              url: "/v1/refunds",
              form: [{"payment_intent", intent}, {"amount", stripe_amount(amount, session["currency"] || "")}],
              headers: [{"idempotency-key", key}]
-           )
-           |> answer() do
+           ) do
       {:ok, id}
     else
       {:ok, other} -> {:error, {:unexpected, other}}
@@ -117,10 +139,8 @@ defmodule AxonnPayments.Stripe do
   @doc "The refund `id`, as Stripe has it now."
   @spec retrieve_refund(String.t()) :: {:ok, map()} | {:error, term()}
   def retrieve_refund(id) when is_binary(id) do
-    with {:ok, request} <- request() do
-      request
-      |> Req.get(url: "/v1/refunds/" <> URI.encode(id, &URI.char_unreserved?/1))
-      |> answer()
+    with {:ok, base} <- request() do
+      Http.request(:stripe, base, method: :get, url: "/v1/refunds/" <> URI.encode(id, &URI.char_unreserved?/1))
     end
   end
 
@@ -133,9 +153,9 @@ defmodule AxonnPayments.Stripe do
           {:ok, map()} | {:error, term()}
   def charge_intent(customer, method, amount, currency, reference, key)
       when is_integer(amount) and amount > 0 do
-    with {:ok, request} <- request() do
-      request
-      |> Req.post(
+    with {:ok, base} <- request() do
+      Http.request(:stripe, base,
+        method: :post,
         url: "/v1/payment_intents",
         form: [
           {"amount", stripe_amount(amount, currency)},
@@ -148,17 +168,14 @@ defmodule AxonnPayments.Stripe do
         ],
         headers: [{"idempotency-key", key}]
       )
-      |> answer()
     end
   end
 
   @doc "The PaymentIntent `id`, as Stripe has it now."
   @spec retrieve_intent(String.t()) :: {:ok, map()} | {:error, term()}
   def retrieve_intent(id) when is_binary(id) do
-    with {:ok, request} <- request() do
-      request
-      |> Req.get(url: "/v1/payment_intents/" <> URI.encode(id, &URI.char_unreserved?/1))
-      |> answer()
+    with {:ok, base} <- request() do
+      Http.request(:stripe, base, method: :get, url: "/v1/payment_intents/" <> URI.encode(id, &URI.char_unreserved?/1))
     end
   end
 
@@ -194,10 +211,6 @@ defmodule AxonnPayments.Stripe do
   defp email(email) when is_binary(email) and email != "", do: [{"customer_email", email}]
   defp email(_none), do: []
 
-  defp answer({:ok, %Req.Response{status: 200, body: %{} = body}}), do: {:ok, body}
-  defp answer({:ok, response}), do: {:error, {:stripe, response.status, response.body}}
-  defp answer({:error, reason}), do: {:error, reason}
-
   defp line_items(order) do
     order.lines
     |> Enum.with_index()
@@ -219,16 +232,7 @@ defmodule AxonnPayments.Stripe do
         {:error, :not_set_up}
 
       {_mode, key} ->
-        {:ok,
-         [
-           base_url: "https://api.stripe.com",
-           auth: {:bearer, key},
-           headers: [{"stripe-version", @version}],
-           retry: false,
-           receive_timeout: 15_000
-         ]
-         |> Keyword.merge(Application.get_env(:axonn_payments, :req_options, []))
-         |> Req.new()}
+        {:ok, request_options(key)}
     end
   end
 

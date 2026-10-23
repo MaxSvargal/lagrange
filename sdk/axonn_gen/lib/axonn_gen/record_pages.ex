@@ -182,13 +182,10 @@ defmodule AxonnGen.RecordPages do
         do: members(String.replace_suffix(web, "Web", "")),
         else: ""
 
-    helpers =
-      for need <- [:person, :member, :user_id], need in needs, into: "", do: PageData.helper(need)
-
     """
     defmodule #{web}.Records do
       @moduledoc "Each record page's assigns: the record, read as its list is, and the rows that belong to it; nil when it is not the reader's to read."
-
+    #{PageData.imports(needs)}
       defmodule NotFound do
         defexception message: "not found", plug_status: 404
       end
@@ -201,7 +198,7 @@ defmodule AxonnGen.RecordPages do
       rescue
         _error -> []
       end
-    #{if :as in needs, do: as(), else: ""}#{helpers}#{members}end
+    #{members}end
     """
   end
 
@@ -284,14 +281,6 @@ defmodule AxonnGen.RecordPages do
       end
 
       defp members(_who), do: []
-    """
-  end
-
-  defp as do
-    """
-
-      defp as(nil, _read, _filter), do: []
-      defp as(scope, read, filter), do: records(&read.(&1 ++ scope), filter)
     """
   end
 
