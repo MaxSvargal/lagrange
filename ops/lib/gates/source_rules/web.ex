@@ -7,11 +7,12 @@ defmodule Ops.Gates.SourceRules.Web do
 
   @web "apps/axonn_web"
   @lib "apps/axonn_web/lib/axonn_web"
+  @kit_lib "packages/axonn_web_kit/lib/axonn_web"
   @router "#{@lib}/router.ex"
   @endpoint "#{@lib}/endpoint.ex"
   @pane "#{@lib}/live/studio/element_pane.ex"
   @layout "#{@lib}/live/studio/layout.ex"
-  @scope_hook "#{@lib}/live/scope_hook.ex"
+  @scope_hook "#{@kit_lib}/live/scope_hook.ex"
   @probe "#{@web}/dev/probes/interaction_probe_live.ex"
   @axonn_application "apps/axonn/lib/axonn/application.ex"
 
@@ -124,10 +125,10 @@ defmodule Ops.Gates.SourceRules.Web do
       rule("lucide_glyphs", &unknown_glyphs/1),
       forbids(
         "kit_draws_no_svg",
-        "#{@lib}/shell/ui/*.ex",
+        "#{@kit_lib}/shell/ui/*.ex",
         re(~r/<svg(?![\w-])/),
         "a kit module inlines an <svg>; draw the glyph with icon/1 (`studio/FR-264/S1`)",
-        skip: ["#{@lib}/shell/ui/progress_circle.ex"]
+        skip: ["#{@kit_lib}/shell/ui/progress_circle.ex"]
       )
     ]
   end
@@ -319,7 +320,12 @@ defmodule Ops.Gates.SourceRules.Web do
           |> Enum.concat(Enum.map(filled, &(&1 <> "-filled")))
           |> MapSet.new()
 
-        for rel <- files(root, ["#{@web}/lib/**/*.{ex,exs,heex}", "#{@web}/assets/js/**/*.js"]),
+        for rel <-
+              files(root, [
+                "#{@web}/lib/**/*.{ex,exs,heex}",
+                "#{@web}/assets/js/**/*.js",
+                "#{@kit_lib}/**/*.{ex,exs,heex}"
+              ]),
             [name] <- Regex.scan(~r/lucide-[a-z0-9-]+/, File.read!(Path.join(root, rel))),
             not MapSet.member?(glyphs, String.replace_prefix(name, "lucide-", "")),
             uniq: true,
@@ -344,7 +350,7 @@ defmodule Ops.Gates.SourceRules.Web do
     templates =
       files(root, [
         "#{@lib}/components/studio/**/*.ex",
-        "#{@lib}/shell/transcript*.ex",
+        "#{@kit_lib}/shell/transcript*.ex",
         "#{@lib}/live/studio/**/*.ex",
         "#{@lib}/live/studio_live.ex",
         "#{@lib}/live/home_live.ex"
@@ -361,7 +367,7 @@ defmodule Ops.Gates.SourceRules.Web do
     routed = Enum.map(@routed_parents, &"#{@lib}/live/studio/#{&1}.ex")
 
     handled_by_clause =
-      files(root, "#{@web}/lib/**/*.ex")
+      files(root, ["#{@web}/lib/**/*.ex", "#{@kit_lib}/**/*.ex"])
       |> Enum.reject(&(&1 in routed))
       |> Enum.flat_map(
         &Regex.scan(~r/(?:handle_event|own_event)\(\s*"([^"]+)"/, File.read!(Path.join(root, &1)))
