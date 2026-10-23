@@ -8,6 +8,7 @@ defmodule AxonnBrowser.BrowserSandboxTest do
   """
   # Sync: the browser root is application configuration.
   use ExUnit.Case, async: false
+  @moduletag :tmp_dir
 
   alias AxonnBrowser.BrowserSandbox
 
@@ -41,13 +42,9 @@ defmodule AxonnBrowser.BrowserSandboxTest do
     end
   end
 
-  setup do
+  setup %{tmp_dir: root} do
     previous = Application.get_env(:axonn_browser, BrowserSandbox)
     on_exit(fn -> restore(previous) end)
-
-    root = Path.join(System.tmp_dir!(), "browser-root-#{System.unique_integer([:positive])}")
-    File.mkdir_p!(root)
-    on_exit(fn -> File.rm_rf!(root) end)
 
     {:ok, root: root}
   end

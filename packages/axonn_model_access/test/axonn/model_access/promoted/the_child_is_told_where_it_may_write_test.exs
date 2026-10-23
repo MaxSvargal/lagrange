@@ -21,17 +21,14 @@ defmodule Promoted.TheChildIsToldWhereItMayWriteTest do
   """
 
   use ExUnit.Case, async: true
+  @moduletag :tmp_dir
 
   alias Axonn.ModelAccess.Cli.Args
   alias Axonn.ModelAccess.Cli.Env
 
   @flag "--append-system-prompt"
 
-  setup do
-    home = Path.join(System.tmp_dir!(), "fr022-s5-#{System.unique_integer([:positive])}")
-    File.mkdir_p!(home)
-    on_exit(fn -> File.rm_rf!(home) end)
-
+  setup %{tmp_dir: home} do
     tmpdir =
       [home: home]
       |> Env.pinned_env()

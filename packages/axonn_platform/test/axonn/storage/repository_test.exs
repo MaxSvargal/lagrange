@@ -77,13 +77,10 @@ defmodule Axonn.Storage.RepositoryTest do
 
   describe "outside the configured storage root" do
     @tag subject: "Axonn.Storage.Repository/refuses-directory-under-create-one"
-    test "refuses a directory that is not under it, and does not create one there" do
-      outside =
-        Path.join(System.tmp_dir!(), "axonn-outside-#{System.unique_integer([:positive])}")
-
-      File.mkdir_p!(outside)
-      on_exit(fn -> File.rm_rf!(outside) end)
-
+    @tag :tmp_dir
+    test "refuses a directory that is not under it, and does not create one there", %{
+      tmp_dir: outside
+    } do
       assert {:error, _refusal} = Repository.ensure(outside)
 
       refute File.exists?(Path.join(outside, ".git")),

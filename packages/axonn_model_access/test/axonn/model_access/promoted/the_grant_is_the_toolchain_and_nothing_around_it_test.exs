@@ -20,13 +20,11 @@ defmodule Promoted.TheGrantIsTheToolchainAndNothingAroundItTest do
   """
 
   use ExUnit.Case, async: true
+  @moduletag :tmp_dir
 
   alias Axonn.ModelAccess.Cli.Launch
 
-  setup do
-    permit = Path.join(System.tmp_dir!(), "fr022-s3-#{System.unique_integer([:positive])}")
-    File.mkdir_p!(permit)
-    on_exit(fn -> File.rm_rf!(permit) end)
+  setup %{tmp_dir: permit} do
     %{permit: permit}
   end
 

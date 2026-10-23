@@ -20,14 +20,11 @@ defmodule Promoted.AToolchainTheRunCouldRewriteIsRefusedTest do
   """
 
   use ExUnit.Case, async: true
+  @moduletag :tmp_dir
 
   alias Axonn.ModelAccess.Cli.Launch
 
-  setup do
-    permit = Path.join(System.tmp_dir!(), "fr022-s2-#{System.unique_integer([:positive])}")
-    File.mkdir_p!(permit)
-    on_exit(fn -> File.rm_rf!(permit) end)
-
+  setup %{tmp_dir: permit} do
     # A toolchain-shaped tree this run owns: it carries a regular file under
     # `usr/bin`, so it is refused for its OWNERSHIP and not for being empty.
     mine = Path.join(permit, "toolchain")

@@ -18,6 +18,7 @@ defmodule Axonn.ModelAccess.UnauthenticatedAvailabilityTest do
   """
   # Sync: swaps node-wide application config through `put_config/2`.
   use ExUnit.Case, async: false
+  @moduletag :tmp_dir
   import Axonn.ModelAccess.TestSupport.Config, only: [put_config: 2]
 
   alias Axonn.ModelAccess.Cli
@@ -26,12 +27,9 @@ defmodule Axonn.ModelAccess.UnauthenticatedAvailabilityTest do
   alias Axonn.ModelAccess.Backend.DelegatedCli
   alias Axonn.Storage.Filesystem
 
-  setup do
+  setup %{tmp_dir: root} do
     n = System.unique_integer([:positive])
 
-    root = Path.join(System.tmp_dir!(), "unauth-availability-#{n}")
-    File.mkdir_p!(root)
-    on_exit(fn -> File.rm_rf(root) end)
     put_config(Filesystem, root: root)
 
     {:ok,

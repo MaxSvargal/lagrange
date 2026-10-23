@@ -1,6 +1,7 @@
 defmodule Mix.Tasks.AxonnGen.UpgradeTest do
   # Sync: Igniter reads the project from the working directory, which the test changes
   use ExUnit.Case, async: false
+  @moduletag :tmp_dir
 
   alias Mix.Tasks.AxonnGen.Upgrade
 
@@ -38,14 +39,11 @@ defmodule Mix.Tasks.AxonnGen.UpgradeTest do
     """
   end
 
-  setup do
-    root = Path.join(System.tmp_dir!(), "axonn-gen-upgrade-#{System.unique_integer([:positive])}")
+  setup %{tmp_dir: root} do
     cwd = File.cwd!()
-    File.mkdir_p!(root)
 
     on_exit(fn ->
       File.cd!(cwd)
-      File.rm_rf!(root)
     end)
 
     %{root: root, cwd: cwd}
