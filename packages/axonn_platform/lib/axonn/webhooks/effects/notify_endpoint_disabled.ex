@@ -5,6 +5,7 @@ defmodule Axonn.Webhooks.Effects.NotifyEndpointDisabled do
   import Swoosh.Email
 
   alias Axonn.Accounts.IdentityMail
+  alias Axonn.Accounts.Notification.Mail
 
   @impl true
   def run(%{"id" => id, "tenant_id" => tenant_id}, _context) do
@@ -23,15 +24,34 @@ defmodule Axonn.Webhooks.Effects.NotifyEndpointDisabled do
   defp mail(nil, _endpoint), do: {:ok, :no_user}
 
   defp mail(user, endpoint) do
+    locale = user.locale
+    subject = subject(locale)
+
     new()
     |> to(to_string(user.email))
-    |> subject("A webhook endpoint was disabled")
-    |> html_body("""
+    |> subject(subject)
+    |> Mail.frame(locale, subject, body(locale, endpoint))
+    |> IdentityMail.deliver_later()
+  end
+
+  defp subject(:ru), do: "Адрес вебхука отключён"
+  defp subject(_en), do: "A webhook endpoint was disabled"
+
+  defp body(:ru, endpoint) do
+    """
+    <p>Доставки на <strong>#{endpoint.url}</strong> не удались
+    #{endpoint.failure_count} раз подряд, поэтому адрес отключён.</p>
+    <p>Пропущенные доставки сохранены. Включите адрес, когда он снова начнёт
+    отвечать, и повторите нужные доставки.</p>
+    """
+  end
+
+  defp body(_en, endpoint) do
+    """
     <p>Deliveries to <strong>#{endpoint.url}</strong> failed
     #{endpoint.failure_count} times in a row, so the endpoint was disabled.</p>
     <p>The deliveries it missed are kept. Enable the endpoint once it answers,
     and replay the ones you need.</p>
-    """)
-    |> IdentityMail.deliver_later()
+    """
   end
 end
