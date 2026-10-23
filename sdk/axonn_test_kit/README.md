@@ -41,6 +41,8 @@ its example under `test/examples/`. Anything not listed is internal.
 | `AxonnTestKit.Events.listen/1` | wait-on-events | `polls`, `sleep` | `test/examples/events_test.exs` |
 | `AxonnTestKit.Events.assert_event/2` | wait-on-events | `polls`, `sleep` | `test/examples/events_test.exs` |
 | `AxonnTestKit.Events.refute_event/2` | wait-on-events | `polls`, `sleep` | `test/examples/events_test.exs` |
+| `AxonnTestKit.Queries.capture_queries/2` | wait-on-events | `hand_attached_query_handler` | `test/examples/queries_test.exs` |
+| `AxonnTestKit.Queries.trace_queries/2` | wait-on-events | `hand_attached_query_handler` | `test/examples/queries_test.exs` |
 | `AxonnTestKit.Ports.stub_port/2` | explicit-collaborators | `process_internals`, `put_env` | `test/examples/ports_test.exs` |
 | `AxonnTestKit.Ports.expect_port/3` | explicit-collaborators | `process_internals`, `put_env` | `test/examples/ports_test.exs` |
 | `AxonnTestKit.Seed.seed!/2` | seed-state-directly | `action_chains` | `test/examples/seed_test.exs` |

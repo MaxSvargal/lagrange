@@ -83,6 +83,18 @@ defmodule AxonnTestKit do
       example: "test/examples/events_test.exs"
     },
     %{
+      entry: {AxonnTestKit.Queries, :capture_queries, 2},
+      practice: "wait-on-events",
+      replaces: [:hand_attached_query_handler],
+      example: "test/examples/queries_test.exs"
+    },
+    %{
+      entry: {AxonnTestKit.Queries, :trace_queries, 2},
+      practice: "wait-on-events",
+      replaces: [:hand_attached_query_handler],
+      example: "test/examples/queries_test.exs"
+    },
+    %{
       entry: {AxonnTestKit.Ports, :stub_port, 2},
       practice: "explicit-collaborators",
       replaces: [:process_internals, :put_env],
