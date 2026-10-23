@@ -140,6 +140,26 @@ defmodule Axonn.Scope do
   end
 
   @doc """
+  The option list for a system site: one that holds a tenant id and no
+  scope -- a worker, the recorder, a sweep.
+
+  `tenant:` is what `multitenancy strategy :attribute` reads, `context:` is
+  what the policies read, and `authorize?: false` says this is the platform
+  acting, not a person. A site that holds a scope passes `scope: scope`
+  instead.
+
+  It does not build a scope: `for_tenant/2` re-reads the tenant and refuses a
+  suspended one, and a system site must still be able to close a suspended
+  tenant's work.
+
+      iex> Axonn.Scope.system_opts("t-1")
+      [tenant: "t-1", context: %{tenant_id: "t-1"}, authorize?: false]
+  """
+  @spec system_opts(Ash.UUID.t() | String.t()) :: keyword()
+  def system_opts(tenant_id),
+    do: [tenant: tenant_id, context: %{tenant_id: tenant_id}, authorize?: false]
+
+  @doc """
   The tenant identifier this scope names. Useful for telemetry and job args.
   """
   @spec tenant_id(t()) :: Ash.UUID.t()

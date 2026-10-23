@@ -422,6 +422,27 @@ outside a trigger job SHALL be unaffected.
 - **WHEN** an operator reads a suspended tenant's expired open gates with the trigger's read action
 - **THEN** the gates are returned
 
+### Requirement: `tenancy/FR-019` — a tenant job ends without retrying when its tenant cannot be served
+
+A job that works on one tenant's data SHALL resolve its tenant from its own
+arguments on every attempt. When the tenant does not exist, or is not
+active, the job SHALL be cancelled rather than retried and SHALL change
+nothing. A job that keeps a person's finished work, or tells them about it,
+SHALL instead still run for a suspended tenant, and SHALL be cancelled only
+when the tenant does not exist or is being offboarded.
+
+#### Scenario: a suspended tenant's held brief is not started {#tenancy/FR-019/S1}
+- **WHEN** the job that starts a conversation's held brief runs after its tenant is suspended
+- **THEN** the job is cancelled, not retried, and the brief is still held
+
+#### Scenario: a suspended tenant's finished design is still kept {#tenancy/FR-019/S2}
+- **WHEN** the job that keeps a completed design as an asset runs after its tenant is suspended
+- **THEN** the design is stored as an asset of its project
+
+#### Scenario: a job for a tenant that does not exist is cancelled {#tenancy/FR-019/S3}
+- **WHEN** either job runs with a tenant id that names no tenant
+- **THEN** the job is cancelled with the tenant not found
+
 ## Declared contract
 
 Generated from the Ash DSL. Never hand-edited — change the resource and run
