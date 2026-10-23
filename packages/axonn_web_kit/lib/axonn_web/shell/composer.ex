@@ -386,7 +386,7 @@ defmodule AxonnWeb.Shell.Composer do
               id="studio-composer-tags"
               data-part="composer-tags"
               phx-update="ignore"
-              aria-hidden="true"
+              data-remove-label={gettext("Remove")}
               hidden
               class="ax-composer-tags pointer-events-none absolute overflow-hidden"
             >
@@ -592,6 +592,25 @@ defmodule AxonnWeb.Shell.Composer do
               alt=""
               class="max-h-[75dvh] max-w-full rounded-lg object-contain"
             />
+            <div
+              data-part="viewer-file"
+              hidden
+              class="flex min-h-48 flex-col items-center justify-center gap-ax-100 px-ax-400 text-muted-foreground"
+            >
+              <.icon name="lucide-file" class="size-12" />
+              <span
+                data-part="viewer-file-name"
+                class={"max-w-full truncate text-foreground #{Type.at(:label)}"}
+              ></span>
+              <a
+                data-part="viewer-file-link"
+                target="_blank"
+                rel="noopener"
+                class={"ax-transition underline underline-offset-2 hover:text-foreground ax-focus #{Type.at(:body)}"}
+              >
+                {gettext("Open the file")}
+              </a>
+            </div>
             <button
               type="button"
               data-viewer="prev"
@@ -611,9 +630,31 @@ defmodule AxonnWeb.Shell.Composer do
           </div>
         </div>
       </dialog>
+      <%!-- The page-wide drop surface and the field's paste route into the
+            same upload as the file control. --%>
+      <div
+        id="studio-composer-file-drop"
+        data-part="composer-file-drop"
+        data-upload={@upload.name}
+        data-active="false"
+        popover="manual"
+        phx-hook=".FileDrop"
+        phx-update="ignore"
+        aria-hidden="true"
+        class="pointer-events-none fixed inset-0 m-0 flex h-dvh max-h-none w-dvw max-w-none items-center justify-center border-0 bg-background/55 bg-linear-to-br from-primary/10 via-transparent to-positive/10 p-0 text-foreground opacity-0 backdrop-blur-md transition-opacity duration-entrance data-[active=true]:opacity-100"
+      >
+        <div class="flex flex-col items-center gap-ax-150 rounded-panel bg-card/80 px-ax-400 py-ax-300 shadow-floating">
+          <.icon name="lucide-file-up" class="size-10 text-muted-foreground" />
+          <p class={Type.at(:title)}>{gettext("Drop the file to attach it to the message")}</p>
+        </div>
+      </div>
       <%!-- No run-level errors here: they go to `TranscriptPane.note/3`. The
         field's own refusals stay in `.form_message` above. --%>
     </div>
+    <script :type={Phoenix.LiveView.ColocatedHook} name=".FileDrop">
+      import hook from "@/js/studio/composer/file_drop.js";
+      export default hook;
+    </script>
     <script :type={Phoenix.LiveView.ColocatedHook} name=".AttachmentViewer">
       import hook from "@/js/studio/composer/attachment_viewer.js";
       export default hook;

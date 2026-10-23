@@ -15,6 +15,9 @@ defmodule AxonnWeb.Auth.IdentityForm do
 
   With a studio relying party configured, the sign-in form also offers
   passkeys through the browser's autofill (`accounts/FR-028`).
+
+  A sign-in is asked of `AxonnWeb.Auth.Throttle` first, by address and the
+  `client` the parent passes, and each refused password is counted there.
   """
   use AxonnWeb, :live_component
 
@@ -22,6 +25,7 @@ defmodule AxonnWeb.Auth.IdentityForm do
   alias Axonn.Accounts.ConfirmationResend
   alias Axonn.Accounts.User
   alias AxonnWeb.Auth.Refusal
+  alias AxonnWeb.Auth.Throttle
 
   @fields %{
     sign_in: [:email, :password],
@@ -167,9 +171,16 @@ defmodule AxonnWeb.Auth.IdentityForm do
   end
 
   defp submit(:sign_in, params, socket) do
-    case sign_in(params) do
-      {:ok, _user} ->
-        assign(socket, :trigger_action, true)
+    client = socket.assigns[:client] || "unknown"
+
+    with :ok <- Throttle.check_sign_in(params["email"], client),
+         {:ok, _user} <- sign_in(params) do
+      assign(socket, :trigger_action, true)
+    else
+      {:limited, seconds} ->
+        socket
+        |> assign(:errors, %{})
+        |> assign(:refusal, Throttle.message(seconds))
 
       {:error, error} ->
         if Refusal.unconfirmed?(error) do
@@ -178,6 +189,7 @@ defmodule AxonnWeb.Auth.IdentityForm do
           send(self(), {:identity_unconfirmed, address})
           socket
         else
+          Throttle.sign_in_failed(params["email"], client)
           refuse(socket, error)
         end
     end

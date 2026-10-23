@@ -93,7 +93,7 @@ defmodule AxonnWeb.Shell.LandingArrangement do
           <%!-- Submit creates project and conversation without navigating.
               Keep it identical to the docked form. --%>
           {render_slot(@panel)}
-          {@panel == [] && render_slot(@composer)}
+          {if @panel == [], do: render_slot(@composer)}
         </div>
 
         <%!-- The index: two plain lists at the foot, side by side at the column

@@ -88,7 +88,6 @@ defmodule AxonnWeb.Shell.Chat do
 
   slot :gate, doc: "The open gate the conversation answers, inside the scroller."
   slot :briefing, doc: "The open briefing gate's form, inside the scroller after the transcript."
-  slot :host_requests, doc: "The open host requests' cards, above the composer dock."
   slot :offers, doc: "Offers beside the input, after the suggestions."
   slot :composer, doc: "The docked composer."
 
@@ -178,7 +177,6 @@ defmodule AxonnWeb.Shell.Chat do
           export default hook;
         </script>
 
-        {render_slot(@host_requests)}
         <div data-part="composer-dock" class="shrink-0 p-ax-100">
           <Suggestions.suggestions entries={@suggestions} />
           {render_slot(@offers)}

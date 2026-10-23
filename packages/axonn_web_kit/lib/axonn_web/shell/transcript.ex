@@ -18,6 +18,7 @@ defmodule AxonnWeb.Shell.Transcript do
 
   import AxonnWeb.Shell.CoreComponents, only: [icon: 1]
 
+  alias AxonnWeb.Shell.MessageAttachments
   alias AxonnWeb.Shell.Panes
   alias AxonnWeb.Shell.PartialJson
   alias AxonnWeb.Shell.PartialMarkdown
@@ -224,7 +225,10 @@ defmodule AxonnWeb.Shell.Transcript do
   # named an addressee in it.
   def transcript_row(%{event: %{kind: :person_prompt, payload: %{"lines" => lines}}} = assigns)
       when is_list(lines) do
-    assigns = assign(assigns, :lines, lines)
+    assigns =
+      assigns
+      |> assign(:lines, lines)
+      |> assign(:attachments, Presenter.field(assigns.event.payload, "attachments") || [])
 
     ~H"""
     <div
@@ -251,6 +255,7 @@ defmodule AxonnWeb.Shell.Transcript do
           </span>
         </div>
       </div>
+      <MessageAttachments.list attachments={@attachments} />
     </div>
     """
   end
@@ -261,6 +266,14 @@ defmodule AxonnWeb.Shell.Transcript do
       assigns
       |> assign(:message, Presenter.field(assigns.event.payload, "message") || %{})
       |> assign(:fork_run, Presenter.field(assigns.event.payload, "fork_run"))
+
+    assigns =
+      assign(
+        assigns,
+        :attachments,
+        Presenter.field(assigns.event.payload, "attachments") || assigns.message[:attachments] ||
+          []
+      )
 
     ~H"""
     <%!-- `bg-card` keeps the bubble's edge against the shell. `phx-no-format`
@@ -276,6 +289,7 @@ defmodule AxonnWeb.Shell.Transcript do
         class="ax-bubble w-fit bg-card px-ax-300 py-ax-200 shadow-surface-xs text-chat whitespace-pre-wrap break-words text-foreground-secondary"
         phx-no-format
       >{Presenter.field(@event.payload, "text")}</div>
+      <MessageAttachments.list attachments={@attachments} />
       <%!-- Where the sentence went, in the chip's words. --%>
       <p
         :if={@message[:addressee]}

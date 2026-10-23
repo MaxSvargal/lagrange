@@ -25,7 +25,15 @@ defmodule Ops.Gates.SourceRules.TestHygiene do
   @permitted %{
     internet_host: %{
       "apps/axonn/test/promoted/hold_every_test_tree_to_one_hygiene_rule_set/test_hygiene_test.exs" =>
-        "the hygiene graders write each row's hit into the trees they check"
+        "the hygiene graders write each row's hit into the trees they check",
+      "apps/axonn/test/promoted/take_payments_through_ameriabank/ameriabank_bindings_test.exs" =>
+        "the bank's SOAP namespace URIs, never dialed",
+      "apps/axonn/test/promoted/take_payments_through_ameriabank/support/ameriabank_bank_stub.ex" =>
+        "the bank's SOAP namespace URIs, never dialed"
+    },
+    put_env: %{
+      "apps/axonn/test/promoted/take_payments_through_ameriabank/support/ameriabank_env.ex" =>
+        "axonn_payments reads :providers and :fake from the node's env, which no per-process config reaches"
     },
     sleep: %{
       "apps/axonn/test/promoted/extract_the_dev_tooling_into_the_framework/generated_app_gates_test.exs" =>

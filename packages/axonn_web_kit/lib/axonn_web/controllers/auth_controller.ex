@@ -15,10 +15,12 @@ defmodule AxonnWeb.AuthController do
 
   alias Axonn.Accounts.ConfirmationLinkHandoff
   alias Axonn.Accounts.ConfirmationResend
+  alias Axonn.Accounts.Locale
   alias Axonn.Accounts.PasswordReset
   alias Axonn.Accounts.Telemetry
   alias AxonnWeb.Auth.Refusal
   alias AxonnWeb.Auth.ResetForm
+  alias AxonnWeb.Auth.Throttle
   alias AxonnWeb.IdentityAnnouncement
 
   # The address a registration in flight was started with.
@@ -188,7 +190,9 @@ defmodule AxonnWeb.AuthController do
       ConfirmationResend.resend(user)
       wait_for_confirmation(conn, to_string(user.email))
     else
-      _refused -> refuse(conn, activity, reason)
+      _refused ->
+        Throttle.sign_in_failed(address, Throttle.client(conn))
+        refuse(conn, activity, reason)
     end
   end
 
@@ -317,14 +321,17 @@ defmodule AxonnWeb.AuthController do
     redirect(conn, to: ~p"/?identity=#{form}")
   end
 
-  @doc "The reset request posted without JavaScript; see `AxonnWeb.Auth.ResetForm`."
+  @doc """
+  The reset request posted without JavaScript; see `AxonnWeb.Auth.ResetForm`.
+  `AxonnWeb.Auth.Throttle` has counted it by the time it arrives.
+  """
   def request_reset(conn, params) do
     address = get_in(params, ["user", "email"]) || ""
 
-    case PasswordReset.request(address) do
-      sent when sent in [:ok, :deferred] ->
+    case PasswordReset.request(address, conn.assigns[:locale] || Locale.default()) do
+      :ok ->
         conn
-        |> put_flash(:info, ResetForm.outcome_message(sent))
+        |> put_flash(:info, ResetForm.outcome_message(:ok))
         |> redirect(to: ~p"/?identity=sign-in")
 
       refused ->

@@ -663,37 +663,25 @@ defmodule AxonnWeb.Shell.Wording do
 
   defp dropped_check(_), do: gettext("Dropped a check that was wrong")
 
-  # Deliberation gets its own sentence with the harness's `estimated_tokens`
-  # (a running total for the current thinking block), said as an estimate, so
-  # a stalled-looking lane shows the model is working.
-  #
-  # The reasoning itself is unavailable: the CLI ships every `thinking_delta`
-  # empty (see `Axonn.ModelAccess.Cli.Events.block_output/1`).
   defp harness(payload, panes) do
-    # ⚠️ `raw/2`, not `get/2`: `get/2` stringifies whatever it finds so a reader
-    # can put it in a sentence, and this is the one field that has to stay a
-    # number long enough to be grouped and to be rejected when it is not one.
-    case {get(payload, "subtype"), raw(payload, "estimated_tokens")} do
-      {"thinking_tokens", tokens} when is_integer(tokens) and tokens > 0 ->
-        gettext("Thinking (~%{count} tokens)", count: number(tokens))
-
-      {"thinking_tokens", _unstated} ->
+    case get(payload, "subtype") do
+      "thinking_tokens" ->
         gettext("Thinking")
 
-      {"api_retry", _tokens} ->
+      "api_retry" ->
         retry(payload)
 
-      {"compact_boundary", _tokens} ->
+      "compact_boundary" ->
         gettext("Condensed the earlier conversation to keep going")
 
-      {"variant_ended", _tokens} ->
+      "variant_ended" ->
         Panes.label(panes, {:harness_subtype, "variant_ended"}) ||
           gettext("A candidate stopped before it finished")
 
-      {nil, _tokens} ->
+      nil ->
         gettext("Agent session update")
 
-      {subtype, _tokens} ->
+      subtype ->
         gettext("Agent session: %{subtype}", subtype: humanise(subtype))
     end
   end
@@ -759,18 +747,6 @@ defmodule AxonnWeb.Shell.Wording do
     else
       _final -> ""
     end
-  end
-
-  # Thousands separated, because the estimate reaches five figures on a long
-  # deliberation and "12480" is a number a reader has to count the digits of.
-  defp number(count) when is_integer(count) do
-    count
-    |> Integer.to_string()
-    |> String.graphemes()
-    |> Enum.reverse()
-    |> Enum.chunk_every(3)
-    |> Enum.map_join(",", &Enum.join/1)
-    |> String.reverse()
   end
 
   defp stage(payload), do: stage_word(get(payload, "role"))

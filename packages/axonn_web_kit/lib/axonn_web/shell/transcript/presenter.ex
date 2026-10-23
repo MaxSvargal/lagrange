@@ -260,10 +260,16 @@ defmodule AxonnWeb.Shell.Transcript.Presenter do
      events |> rows() |> Enum.map(&Map.put(&1, :source?, true))}
   end
 
-  defp history_rows(%{run: run, events: events}),
+  defp history_rows(%{run: run, events: events} = entry),
     do:
-      {prompt_row(%{"text" => run.instruction, "fork_run" => run.id}, "prompt-#{run.id}"),
-       rows(events)}
+      {%{"text" => run.instruction, "fork_run" => run.id}
+       |> with_attachments(entry)
+       |> prompt_row("prompt-#{run.id}"), rows(events)}
+
+  defp with_attachments(payload, %{attachments: [_ | _] = attachments}),
+    do: Map.put(payload, "attachments", attachments)
+
+  defp with_attachments(payload, _entry), do: payload
 
   defp build(events, ctx) do
     {annotated, seg} = events |> Enum.with_index() |> annotate(@no_segments)

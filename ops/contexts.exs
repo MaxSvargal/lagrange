@@ -213,6 +213,7 @@
     exports: [
       Axonn.Engine.Admission,
       Axonn.Engine.Artifacts,
+      Axonn.Engine.Attachments,
       Axonn.Engine.Atlas,
       Axonn.Engine.Atlas.Context,
       Axonn.Engine.Atlas.Live,

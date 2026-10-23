@@ -38,7 +38,7 @@ defmodule Axonn.AshActionSpansTest do
   @probe_action :get_by_email
   @probe_resource Axonn.Accounts.User
 
-  @tag subject: "Axonn.Observability.AshTracer/read-action-produces-ash-telemetry"
+  @tag subject: "Axonn/read-action-produces-ash-telemetry"
   test "a read action produces an Ash telemetry span" do
     handler = "ash-action-span-#{System.unique_integer([:positive])}"
     test_pid = self()

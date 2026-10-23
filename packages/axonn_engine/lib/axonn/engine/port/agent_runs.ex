@@ -60,12 +60,14 @@ defmodule Axonn.Engine.Port.AgentRuns do
   One run and everything it has emitted, as `c:thread_history/2` returns it.
   `unread?` is a run older than `:recent`, returned with no events.
   `source?` is a run of the fork's source, read with `:lineage`.
+  `message_id` is the message the run was started from, if any.
   """
   @type run_history :: %{
           required(:run) => RunView.t(),
           required(:events) => [EventView.t()],
           required(:unread?) => boolean(),
-          optional(:source?) => boolean()
+          optional(:source?) => boolean(),
+          optional(:message_id) => String.t() | nil
         }
 
   @doc """

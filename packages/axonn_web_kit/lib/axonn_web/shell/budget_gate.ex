@@ -2,8 +2,9 @@ defmodule AxonnWeb.Shell.BudgetGate do
   @moduledoc """
   Draws the `:budget_reached` gate's Ask (`agents/FR-426`). Under the run's
   own budget it offers the declared continue; at the plan's hard limit it
-  names the upgrade and the renewal date instead. The upgrade path and the
-  date's wording come from the product.
+  names that limit, the period's figures and the ways on: an upgrade where
+  the deployment sells one, and the reset moment. The paths and the moment's
+  wording come from the product.
   """
   use Phoenix.Component
   use Gettext, backend: AxonnWeb.Gettext
@@ -16,7 +17,9 @@ defmodule AxonnWeb.Shell.BudgetGate do
   attr :on_decide, :string, required: true
   attr :target, :any, default: nil
   attr :upgrade_path, :string, required: true
+  attr :usage_path, :string, default: nil
   attr :date, :any, default: &Date.to_string/1, doc: "formats `renews_on`"
+  attr :moment, :any, default: nil, doc: "formats `renews_at`; `date` of its day when nil"
 
   def render(%{facts: nil} = assigns), do: ~H""
 
@@ -53,22 +56,52 @@ defmodule AxonnWeb.Shell.BudgetGate do
           {gettext("The run could not continue. Try again.")}
         </p>
       <% else %>
-        <p>
-          {gettext("You've used this month's included credits.")}
-          <.link
-            data-part="upgrade"
-            navigate={@upgrade_path}
-            class="underline underline-offset-2"
-          >
-            {gettext("Upgrade to keep going now")}
-          </.link>
-          <span :if={@facts.renews_on}>
-            {gettext("or this run continues on")}
-            <span data-part="renews-on">{@date.(@facts.renews_on)}</span>.
-          </span>
+        <p data-part="limit-reason">
+          {limit_sentence(@facts)}
+          {gettext("That limit paused this run, not the run's own budget.")}
         </p>
+        <ul data-part="ways-on" class="flex list-disc flex-col gap-ax-50 pl-ax-200">
+          <li :if={@facts[:upgrade?] != false}>
+            <.link data-part="upgrade" navigate={@upgrade_path} class="underline underline-offset-2">
+              {gettext("Upgrade or buy credits")}
+            </.link>
+            {gettext("to keep going now.")}
+          </li>
+          <li :if={@facts[:upgrade?] == false} data-part="no-upgrade">
+            {gettext(
+              "Upgrading is not available on this deployment: Axonn sets this organization's plan, so there is nothing to buy here."
+            )}
+          </li>
+          <li :if={@facts.renews_on}>
+            {gettext("Credits reset on")}
+            <span data-part="renews-on">{renews(assigns)}</span>{gettext(
+              ", and this run continues then."
+            )}
+          </li>
+          <li :if={@usage_path}>
+            <.link data-part="usage" navigate={@usage_path} class="underline underline-offset-2">
+              {gettext("See what used the credits")}
+            </.link>
+          </li>
+        </ul>
       <% end %>
     </div>
     """
   end
+
+  defp limit_sentence(%{period_included: included} = facts) when is_integer(included) do
+    gettext(
+      "This organization has used %{used} of the %{included} credits its plan includes this period.",
+      used: facts[:period_used] || included,
+      included: included
+    )
+  end
+
+  defp limit_sentence(_facts),
+    do: gettext("This organization has used the credits its plan includes this period.")
+
+  defp renews(%{moment: moment, facts: %{renews_at: %DateTime{} = at}}) when is_function(moment),
+    do: moment.(at)
+
+  defp renews(%{date: date, facts: facts}), do: date.(facts.renews_on)
 end

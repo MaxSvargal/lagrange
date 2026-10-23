@@ -39,7 +39,9 @@ defmodule Axonn.Engine.Roles.Model.Prose do
   `Axonn.Engine.Roles.Model.ToolCalls`. Any other next block, or the end of the
   invocation, releases it as prose. Text is followed even when the call carries
   no `"text"` block, so a structured call's labels are read too. Every block
-  start flushes the text before it.
+  start, and every whole `assistant` message, flushes every block's buffer
+  before the rows that event writes: a backend that streams no block starts
+  still ends its prose before its tool calls.
 
   ## ⚠️ This accumulates no usage, and reads nothing but the deltas
 
@@ -283,29 +285,52 @@ defmodule Axonn.Engine.Roles.Model.Prose do
          state,
          blocks
        ) do
+    tool? = match?(%{"content_block" => %{"type" => "tool_use"}}, start)
+    close(identity, phase, state, blocks, tool?, true)
+    mark_opened(start, state)
+  end
+
+  defp boundary(
+         %{"type" => "assistant", "message" => %{"content" => content}},
+         identity,
+         phase,
+         state,
+         blocks
+       )
+       when is_list(content) do
+    tool? = Enum.any?(content, &match?(%{"type" => "tool_use"}, &1))
+    close(identity, phase, state, blocks, tool?, tool?)
+  end
+
+  defp boundary(_event, _identity, _phase, _state, _blocks), do: :ok
+
+  defp close(identity, phase, state, blocks, tool?, release_held?) do
     now = Axonn.Engine.Clock.monotonic_time(:millisecond)
     key = state_key("text")
     {pending, _last_flush} = read(state, key, now)
     {kept, held} = split_held(pending, line_start?(state))
+    label = held != "" and tool? && Harness.tool_label(held)
 
-    label =
-      (held != "" and match?(%{"content_block" => %{"type" => "tool_use"}}, start)) &&
-        Harness.tool_label(held)
+    Enum.each(blocks -- ["text"], &flush_block(&1, identity, phase, state))
 
-    :ets.insert(state, {key, "", now})
-    :ets.insert(state, {@line_start_key, true})
+    cond do
+      label ->
+        :ets.insert(state, {key, "", now})
+        :ets.insert(state, {@line_start_key, true})
+        :ets.insert(state, {:pending_label, label})
+        emit(identity, kept, phase, "text", blocks, state)
 
-    if label do
-      :ets.insert(state, {:pending_label, label})
-      emit(identity, kept, phase, "text", blocks, state)
-    else
-      emit(identity, pending, phase, "text", blocks, state)
+      release_held? ->
+        :ets.insert(state, {key, "", now})
+        :ets.insert(state, {@line_start_key, true})
+        emit(identity, pending, phase, "text", blocks, state)
+
+      true ->
+        :ets.insert(state, {key, held, now})
+        if kept != "", do: :ets.insert(state, {@line_start_key, String.ends_with?(kept, "\n")})
+        emit(identity, kept, phase, "text", blocks, state)
     end
-
-    mark_opened(start, state)
   end
-
-  defp boundary(_event, _identity, _phase, _state, _blocks), do: :ok
 
   defp buffer(deltas, block, identity, phase, state, blocks) do
     now = Axonn.Engine.Clock.monotonic_time(:millisecond)

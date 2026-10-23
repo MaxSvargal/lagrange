@@ -40,11 +40,14 @@ defmodule Axonn.Accounts.Notification.Senders.SendMemberJoinedEmail do
     organization = Mail.organization_name(tenant_id)
     url = Mail.organization_notifications_url()
 
+    locale = recipient.locale
+
     new()
     |> from(Mail.from_address())
     |> to(to_string(recipient.email))
-    |> subject("#{member_email} joined #{organization}")
-    |> html_body(body(organization, member_email, url))
+    |> subject(subject(locale, organization, member_email))
+    |> html_body(body(locale, organization, member_email, url))
+    |> Mail.put_language(locale)
     |> Channel.deliver("member joined notification for #{member_email}",
       recipient: %{
         user_id: recipient.id,
@@ -55,10 +58,22 @@ defmodule Axonn.Accounts.Notification.Senders.SendMemberJoinedEmail do
     )
   end
 
-  defp body(organization, member_email, url) do
+  defp subject(:ru, organization, member_email),
+    do: "#{member_email} присоединяется к #{organization}"
+
+  defp subject(_en, organization, member_email), do: "#{member_email} joined #{organization}"
+
+  defp body(:ru, organization, member_email, url) do
+    """
+    <p><strong>#{member_email}</strong> принимает приглашение и теперь состоит
+    в <strong>#{organization}</strong>.</p>
+    """ <> Mail.because(:ru, "Кто-то присоединяется", url)
+  end
+
+  defp body(_en, organization, member_email, url) do
     """
     <p><strong>#{member_email}</strong> accepted an invitation and is now a
     member of <strong>#{organization}</strong>.</p>
-    """ <> Mail.because(@label, url)
+    """ <> Mail.because(:en, @label, url)
   end
 end

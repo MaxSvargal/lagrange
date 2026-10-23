@@ -416,13 +416,23 @@ defmodule AxonnWeb.Shell.Live.TranscriptPane do
         # ⚠️ Re-established from the run's own row after a reload: it is the same
         # string `prompt/2` showed on submit, because the composer's text is the
         # run's `instruction`.
-        |> prompt(%{"text" => run.instruction, "fork_run" => run.id})
+        |> prompt(prompt_of(latest))
       end
     else
       # A conversation with no runs, or a run the scope cannot read. Neither is
       # an error to show: the first is the ordinary state of a new
       # conversation, and the second is the policy doing its job.
       _none -> socket
+    end
+  end
+
+  defp prompt_of(%{run: run} = entry) do
+    case Map.get(entry, :attachments, []) do
+      [] ->
+        %{"text" => run.instruction, "fork_run" => run.id}
+
+      attachments ->
+        %{"text" => run.instruction, "fork_run" => run.id, "attachments" => attachments}
     end
   end
 
@@ -620,7 +630,7 @@ defmodule AxonnWeb.Shell.Live.TranscriptPane do
   defp messages(scope, thread_id, ids) do
     query = [
       filter: [id: [in: ids]],
-      select: [:id, :fate, :explicit?, :interpretation, :gate_id, :send_id]
+      select: [:id, :fate, :explicit?, :interpretation, :gate_id, :send_id, :options]
     ]
 
     case Axonn.Engine.list_messages_for_thread(thread_id, scope: scope, query: query) do
@@ -669,7 +679,8 @@ defmodule AxonnWeb.Shell.Live.TranscriptPane do
             addressee: addressee(row, message, names),
             progress: progress(message),
             answer: answer(message),
-            offer?: live? and offered?(message)
+            offer?: live? and offered?(message),
+            attachments: attachments_of(message.options)
           })
       end
     end)
@@ -738,8 +749,55 @@ defmodule AxonnWeb.Shell.Live.TranscriptPane do
            thread_id,
            [scope: socket.assigns.scope, thread: open && open.thread, lineage: true] ++ opts
          ) do
-      {:ok, runs} -> {:ok, runs}
+      {:ok, runs} -> {:ok, with_attachments(runs, socket.assigns.scope, thread_id)}
       {:error, _reason} -> :none
+    end
+  end
+
+  # The files each run's brief carried, from its message, in one read.
+  defp with_attachments(runs, scope, thread_id) do
+    ids = for %{message_id: id} <- runs, is_binary(id), do: id
+    options = message_options(scope, thread_id, Enum.uniq(ids))
+
+    Enum.map(runs, fn entry ->
+      case options |> Map.get(Map.get(entry, :message_id)) |> attachments_of() do
+        [] -> entry
+        attachments -> Map.put(entry, :attachments, attachments)
+      end
+    end)
+  end
+
+  defp message_options(_scope, _thread_id, []), do: %{}
+
+  defp message_options(scope, thread_id, ids) do
+    query = [filter: [id: [in: ids]], select: [:id, :options]]
+
+    case Axonn.Engine.list_messages_for_thread(thread_id, scope: scope, query: query) do
+      {:ok, messages} -> Map.new(messages, &{&1.id, &1.options})
+      {:error, _refused} -> %{}
+    end
+  end
+
+  defp attachments_of(%{"attachments" => [_ | _] = attachments}), do: attachments
+  defp attachments_of(_options), do: []
+
+  @doc """
+  Puts the files a sentence carried on the person's turn, so they show on the
+  keystroke that sent it.
+  """
+  @spec attach(Phoenix.LiveView.Socket.t(), [map()]) :: Phoenix.LiveView.Socket.t()
+  def attach(socket, []), do: socket
+
+  def attach(socket, attachments) do
+    case socket.assigns.transcript_prompt do
+      %{} = prompt ->
+        prompt(socket, Map.put(prompt, "attachments", attachments))
+
+      text when is_binary(text) ->
+        prompt(socket, %{"text" => text, "attachments" => attachments})
+
+      nil ->
+        socket
     end
   end
 

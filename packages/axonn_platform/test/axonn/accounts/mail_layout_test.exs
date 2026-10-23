@@ -1,0 +1,64 @@
+defmodule Axonn.Accounts.MailLayoutTest do
+  @moduledoc """
+  `Axonn.Accounts.MailLayout`: one frame for every product mail, in the mail's
+  language, and that language reaching the provider through the queue.
+  """
+  use Axonn.Platform.DataCase, async: true
+  use Oban.Testing, repo: Axonn.Platform.TestRepo
+  # guards: BUG-025, system mails were unstyled and mixed English into Russian
+
+  import Swoosh.TestAssertions
+
+  alias Axonn.Accounts.IdentityMail
+  alias Axonn.Accounts.MailLayout
+  alias Axonn.Mailer.UnisenderGo
+  alias Swoosh.Email
+
+  defp framed(locale) do
+    Email.new(to: "person@example.test", from: {"Axonn", "mail@example.test"}, subject: "Title")
+    |> MailLayout.put(
+      locale,
+      "Title <b>",
+      "<p>Body&nbsp;text</p>",
+      {"Open", "https://example.test/x?a=1&b=2"}
+    )
+  end
+
+  test "draws the title, body and one button, escaped, with a plain-text twin" do
+    email = framed(:en)
+
+    assert email.html_body =~ ~s(<html lang="en">)
+    assert email.html_body =~ "Title &lt;b&gt;"
+    assert email.html_body =~ "<p>Body&nbsp;text</p>"
+    assert email.html_body =~ ~s(href="https://example.test/x?a=1&b=2")
+    assert email.html_body =~ "If the button does not work"
+    assert email.text_body =~ "Open: https://example.test/x?a=1&b=2"
+    refute email.text_body =~ "<p>"
+  end
+
+  test "Russian mail has Russian frame words and is marked for the provider" do
+    email = framed(:ru)
+
+    assert email.html_body =~ ~s(<html lang="ru">)
+    assert email.html_body =~ "Если кнопка не открывается"
+    refute email.html_body =~ "If the button does not work"
+    assert MailLayout.language(email) == :ru
+    assert UnisenderGo.message(email)["global_language"] == "ru"
+  end
+
+  test "an unmarked mail is in the default language and sends none" do
+    email =
+      Email.new(to: "person@example.test", from: {"Axonn", "mail@example.test"}, subject: "Hi")
+
+    assert MailLayout.language(email) == :en
+    refute Map.has_key?(UnisenderGo.message(email), "global_language")
+  end
+
+  test "the language survives the identity mail queue" do
+    assert {:ok, job} = framed(:ru) |> IdentityMail.deliver_later()
+    assert job.args["language"] == "ru"
+
+    assert :ok = perform_job(IdentityMail, job.args)
+    assert_email_sent(fn email -> assert email.provider_options[:global_language] == "ru" end)
+  end
+end

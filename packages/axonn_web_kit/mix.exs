@@ -58,6 +58,7 @@ defmodule AxonnWebKit.MixProject do
       {:ash_authentication_phoenix, "~> 2.0"},
       {:ecto_sql, "~> 3.13"},
       {:gettext, "~> 1.0"},
+      {:hammer, "~> 7.0"},
       {:jason, "~> 1.2"},
       {:mdex, "~> 0.13"},
       {:telemetry_metrics, "~> 1.0"},

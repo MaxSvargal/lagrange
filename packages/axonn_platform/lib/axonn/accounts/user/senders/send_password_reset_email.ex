@@ -9,6 +9,8 @@ defmodule Axonn.Accounts.User.Senders.SendPasswordResetEmail do
 
   alias Axonn.Accounts.IdentityMail
   alias Axonn.Accounts.IdentityUrl
+  alias Axonn.Accounts.Locale
+  alias Axonn.Accounts.MailLayout, as: Layout
 
   # `IdentityMail.deliver_later/1`, never `Mailer.deliver!/1`: this runs inside
   # the transaction, where a failing mailer would roll the account back.
@@ -16,33 +18,55 @@ defmodule Axonn.Accounts.User.Senders.SendPasswordResetEmail do
   @impl true
   def send(user, token, _) do
     user
-    |> build(token)
+    |> build(token, Locale.current(user.locale))
     |> IdentityMail.deliver_later()
 
     :ok
   end
 
   @doc """
-  The message itself, without a delivery decision.
+  The message itself, in `locale`, without a delivery decision.
 
-  Public because `Axonn.Accounts.PasswordReset` sends the same email
-  synchronously, and the two paths must not drift apart.
+  Public because `Axonn.Accounts.PasswordReset` sends the same email, and the
+  two paths must not drift apart.
   """
-  @spec build(struct(), String.t()) :: Swoosh.Email.t()
-  def build(user, token) do
+  @spec build(struct(), String.t(), Locale.t()) :: Swoosh.Email.t()
+  def build(user, token, locale \\ Locale.default()) do
+    # `IdentityUrl`, not `url(~p"...")`: `:axonn` has no Phoenix endpoint.
+    url = IdentityUrl.absolute("/password-reset/#{URI.encode(to_string(token))}")
+    copy = copy(locale)
+
     new()
     |> to(to_string(user.email))
-    |> subject("Reset your password")
-    |> html_body(body(token: token))
+    |> subject(copy.subject)
+    |> Layout.put(locale, copy.title, copy.body, {copy.button, url})
   end
 
-  # `IdentityUrl`, not `url(~p"...")`: `:axonn` has no Phoenix endpoint.
-  defp body(params) do
-    url = IdentityUrl.absolute("/password-reset/#{URI.encode(to_string(params[:token]))}")
+  defp copy(:ru) do
+    %{
+      subject: "Сброс пароля",
+      title: "Сбросьте пароль",
+      button: "Сбросить пароль",
+      body: """
+      <p>Мы получили запрос на сброс пароля для вашего аккаунта. Нажмите кнопку
+      ниже и задайте новый пароль.</p>
+      <p>Если вы не запрашивали сброс, просто проигнорируйте это письмо: пароль
+      останется прежним.</p>
+      """
+    }
+  end
 
-    """
-    <p>Click this link to reset your password:</p>
-    <p><a href="#{url}">#{url}</a></p>
-    """
+  defp copy(_en) do
+    %{
+      subject: "Reset your password",
+      title: "Reset your password",
+      button: "Reset password",
+      body: """
+      <p>We received a request to reset the password for your account. Press the
+      button below to choose a new one.</p>
+      <p>If you did not ask for this, ignore this email: your password stays as
+      it is.</p>
+      """
+    }
   end
 end

@@ -57,6 +57,7 @@ defmodule AxonnWeb.Live.LocaleHook do
       end
 
     Gettext.put_locale(AxonnWeb.Gettext, Atom.to_string(locale))
+    Locale.put_current(locale)
 
     {:cont,
      socket

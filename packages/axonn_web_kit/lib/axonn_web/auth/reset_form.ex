@@ -6,27 +6,24 @@ defmodule AxonnWeb.Auth.ResetForm do
 
   ## Why a replacement and not an override
 
-  The library's form answers every submission with one flash, because the
-  action behind it answers every submission with `:ok`. It does not even show
-  the form's own errors -- `handle_event("submit", ...)` debug-logs them, blanks
-  the form and puts the same flash. There is no override that can make it say
-  three different things, so the component itself is replaced. It renders the
-  outcome **inline, inside the card**, rather than as the corner toast the flash
-  produced: the message belongs next to the button that was just pressed.
+  The library's form does not show the form's own errors, nor a refusal:
+  `handle_event("submit", ...)` debug-logs them, blanks the form and puts a
+  flash. This component renders the outcome **inline, inside the card**,
+  next to the button that was just pressed.
 
-  ## ⚠️ This form discloses whether an address is registered
-
-  `Axonn.Accounts.PasswordReset` is an account-enumeration oracle by design --
-  see its moduledoc. This component is the surface that exposes it, and
-  "no account" is rendered here in as many words. If that decision is
-  revisited, both halves have to change together.
+  The answer is the same whether or not an account has the address
+  (`Axonn.Accounts.PasswordReset`). Only a request `AxonnWeb.Auth.Throttle`
+  holds back, counted by address and the `client` the parent passes, or one
+  that could not be queued, is answered differently.
   """
 
   use AxonnWeb, :live_component
 
   @overridden_component AshAuthentication.Phoenix.Components.Password.ResetForm
 
+  alias Axonn.Accounts.Locale
   alias Axonn.Accounts.PasswordReset
+  alias AxonnWeb.Auth.Throttle
   alias AxonnWeb.Shell.UI.Button
   alias AxonnWeb.Shell.UI.Form
   alias AxonnWeb.Shell.UI.Input
@@ -68,7 +65,7 @@ defmodule AxonnWeb.Auth.ResetForm do
         class={override(@overrides, :form_class)}
       >
         <Form.form_item class={override(@overrides, :field_class)}>
-          <Form.form_label field={form[:email]}>Email</Form.form_label>
+          <Form.form_label field={form[:email]}>{gettext("Email")}</Form.form_label>
           <Input.input field={form[:email]} type="email" autocomplete="username" required />
           <Form.form_message field={form[:email]} />
         </Form.form_item>
@@ -100,12 +97,14 @@ defmodule AxonnWeb.Auth.ResetForm do
     {:noreply, assign(socket, form: form(socket, params(params)))}
   end
 
-  # ⚠️ Synchronous on purpose: `PasswordReset.request/1` waits for the mail
-  # provider, so "we sent it" never rests on an enqueued job. The cost is a
-  # LiveView held for one API call; nothing else in the app delivers this way.
   def handle_event("submit", params, socket) do
     params = params(params)
-    outcome = PasswordReset.request(Map.get(params, "email", ""))
+    address = Map.get(params, "email", "")
+
+    outcome =
+      with :ok <- Throttle.reset(address, socket.assigns[:client] || "unknown") do
+        PasswordReset.request(address, locale())
+      end
 
     {:noreply,
      socket
@@ -114,6 +113,13 @@ defmodule AxonnWeb.Auth.ResetForm do
   end
 
   defp params(params), do: Map.get(params, "user", %{})
+
+  defp locale do
+    case Locale.match(Gettext.get_locale(AxonnWeb.Gettext)) do
+      {:ok, locale} -> locale
+      _unknown -> Locale.default()
+    end
+  end
 
   defp blank_form(id, email),
     do: to_form(%{"email" => email || ""}, as: :user, id: form_id(id))
@@ -149,24 +155,18 @@ defmodule AxonnWeb.Auth.ResetForm do
     end)
   end
 
-  defp outcome_class(accepted) when accepted in [:ok, :deferred],
-    do: "mt-4 text-sm text-on-positive"
-
+  defp outcome_class(:ok), do: "mt-4 text-sm text-on-positive"
   defp outcome_class(_), do: "mt-4 text-sm text-on-destructive"
 
   @doc false
   def outcome_message(:ok),
-    do: "Password reset instructions are on their way. Check your inbox."
+    do:
+      gettext(
+        "If an account exists for that address, password reset instructions are on their way. Check your inbox."
+      )
 
-  def outcome_message(:deferred),
-    do: "Password reset instructions are on their way. They may take longer than usual to arrive."
+  def outcome_message({:limited, seconds}), do: Throttle.message(seconds)
 
-  def outcome_message({:error, :no_account}),
-    do: "No account is registered with that email address."
-
-  # Everything else is a provider that refused the message or could not be
-  # reached. The person did nothing wrong and re-typing the address will not
-  # help, so the message says so rather than blaming the input.
   def outcome_message({:error, _reason}),
-    do: "We could not send the email just now. Please try again in a few minutes."
+    do: gettext("We could not send the email just now. Please try again in a few minutes.")
 end

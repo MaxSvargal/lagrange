@@ -33,6 +33,7 @@ defmodule AxonnWeb.Plugs.Locale do
   def call(conn, _opts) do
     locale = resolve(conn)
     Gettext.put_locale(AxonnWeb.Gettext, Atom.to_string(locale))
+    Locale.put_current(locale)
 
     conn
     |> assign(:locale, locale)
