@@ -58,6 +58,14 @@ defmodule Axonn.Engine.Gate do
         where: "state = 'open'",
         message: "this run already has an open decision gate"
       )
+
+      # `:expired_and_open`, read once per tenant by the `:expire` trigger.
+      # AshPostgres prefixes `tenant_id`.
+      index([:expires_at],
+        name: "engine_gates_open_expiry",
+        where: "state = 'open'",
+        concurrently: true
+      )
     end
   end
 
