@@ -183,6 +183,7 @@ defmodule Axonn.Engine.Roles.Model do
           )
           |> with_profile(resolved)
           |> web_fetch(context, resolved)
+          |> Axonn.Engine.Attachments.put(context.run)
 
         # ⚠️ A resumed session already holds the brief and the plan; re-sending
         # the execute prompt would make a half-done coder start over.

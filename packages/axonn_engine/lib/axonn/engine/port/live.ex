@@ -102,7 +102,7 @@ defmodule Axonn.Engine.Port.Live do
     end
   end
 
-  @fields [:tenant_id, :events_archived_at | RunView.fields()]
+  @fields [:tenant_id, :events_archived_at, :message_id | RunView.fields()]
 
   defp runs_query(opts) do
     case Keyword.fetch(opts, :only) do
@@ -157,7 +157,8 @@ defmodule Axonn.Engine.Port.Live do
       run: RunView.from_run(run),
       events: Enum.map(run.events, &EventView.from_event/1),
       unread?: false,
-      source?: run.thread_id != thread_id
+      source?: run.thread_id != thread_id,
+      message_id: run.message_id
     }
   end
 
@@ -166,7 +167,8 @@ defmodule Axonn.Engine.Port.Live do
       run: RunView.from_run(run),
       events: [],
       unread?: true,
-      source?: run.thread_id != thread_id
+      source?: run.thread_id != thread_id,
+      message_id: run.message_id
     }
 
   # ⚠️ The thread is read first, as in `thread_history/2`: otherwise another
