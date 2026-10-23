@@ -171,6 +171,7 @@ defmodule AxonnTestKit do
     env = System.get_env()
     check_tags!(Path.wildcard("test/**/*_test.exs"))
     repos = Keyword.get(opts, :repos, [])
+    if repos != [], do: AxonnTestKit.Queries.listen(repos)
     closer = if migrations = opts[:migrations], do: start_database(repos, migrations, opts, env)
     {reaper, guard, watchdog} = {opts[:reaper], opts[:guard], opts[:watchdog]}
 

@@ -9,7 +9,8 @@ defmodule AxonnTestKit.Queries do
       refute Enum.any?(queries, &(&1 =~ "engine_run_events"))
 
   `:telemetry.attach/4` is global, so an async test reads only the queries its
-  own process issued unless `from:` says otherwise.
+  own process issued unless `from:` says otherwise. It listens to the query
+  event of every repo `AxonnTestKit.start/1` was given.
   """
 
   @event [:axonn, :repo, :query]
@@ -28,8 +29,9 @@ defmodule AxonnTestKit.Queries do
   the default, is the calling process; `:callers` adds the processes it
   started; a pid is that process, such as a LiveView's; `:any` is every
   process), `settle:` (milliseconds to wait for a query still in flight when
-  `fun` returns; 0 for `:self`, 50 otherwise) and `event:` (the repo's query
-  event, `[:axonn, :repo, :query]`).
+  `fun` returns; 0 for `:self`, 50 otherwise) and `event:` (a repo's query
+  event, or a list of them; by default the suite's repos', else
+  `[:axonn, :repo, :query]`).
   """
   @spec capture_queries((-> term()), keyword()) :: [String.t()]
   def capture_queries(fun, opts \\ []) do
@@ -44,9 +46,9 @@ defmodule AxonnTestKit.Queries do
     from = Keyword.get(opts, :from, :self)
 
     :ok =
-      :telemetry.attach(
+      :telemetry.attach_many(
         handler,
-        Keyword.get(opts, :event, @event),
+        opts |> Keyword.get_lazy(:event, &events/0) |> events(),
         &__MODULE__.forward/4,
         {self(), handler, from}
       )
@@ -60,6 +62,20 @@ defmodule AxonnTestKit.Queries do
 
     {result, drain(handler, Keyword.get_lazy(opts, :settle, fn -> settle(from) end), [])}
   end
+
+  @doc false
+  @spec listen([module()]) :: :ok
+  def listen(repos),
+    do:
+      :persistent_term.put(
+        __MODULE__,
+        Enum.map(repos, &(&1.config()[:telemetry_prefix] ++ [:query]))
+      )
+
+  defp events, do: :persistent_term.get(__MODULE__, [@event])
+
+  defp events([name | _] = event) when is_atom(name), do: [event]
+  defp events(events), do: events
 
   @doc false
   def forward(_event, _measurements, metadata, {test, handler, from}) do
