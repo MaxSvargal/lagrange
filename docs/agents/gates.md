@@ -41,6 +41,8 @@ declares no fix, and `mix gates.check --write` regenerates it.
 | `gettext` | the gettext catalogue holds every msgid (`studio/FR-189`) | diff | `compile` | run `cd apps/axonn_web && mix gettext.extract --merge`; `mix fix` runs it |
 | `canvas_editor` | the editor engine's own node tests | diff |  | edit the failing test above, under packages/canvas-editor/ |
 | `source_rules` | the rules about source text (`testing/FR-026`) | diff | `compile` | edit each file:line above, or permit it in its rule |
+| `shellcheck` | shell scripts pass shellcheck at warning severity | diff |  | edit each file:line shellcheck printed above |
+| `skill_budget` | model-invoked skill descriptions stay within 560 words; the router names every typed skill | diff |  | edit the skill above: shorten its description, set `disable-model-invocation: true`, or name it in .claude/skills/axonn/SKILL.md |
 | `package_tests` | a framework package's tests stay standalone, keyed and unhurried; overflow is reported (`testing/FR-006` to `FR-010`) | diff |  | edit each file:line above; a reported ceiling overflow needs no edit |
 | `product_tests` | framework form, keyed, sync reason; a test.ceiling overflow is reported (`testing/FR-011`..`FR-015`) | diff |  | edit each file:line above; a reported ceiling overflow needs no edit |
 | `quarantine` | quarantine tags are owned and dated; the cap is reported (`testing/FR-050`) | whole |  | edit fix the test above, drop its tag |
@@ -79,6 +81,8 @@ declares no fix, and `mix gates.check --write` regenerates it.
 | `gettext` | the gettext catalogue holds every msgid (`studio/FR-189`) | whole | `compile` | run `cd apps/axonn_web && mix gettext.extract --merge` |
 | `canvas_editor` | the editor engine's own node tests | whole |  | edit the failing test above, under packages/canvas-editor/ |
 | `source_rules` | the rules about source text (`testing/FR-026`) | whole | `compile` | edit each file:line above, or permit it in its rule |
+| `shellcheck` | shell scripts pass shellcheck at warning severity | whole |  | edit each file:line shellcheck printed above |
+| `skill_budget` | model-invoked skill descriptions stay within 560 words; the router names every typed skill | whole |  | edit the skill above: shorten its description, set `disable-model-invocation: true`, or name it in .claude/skills/axonn/SKILL.md |
 | `package_tests` | a framework package's tests stay standalone, keyed and unhurried; overflow is reported (`testing/FR-006` to `FR-010`) | whole |  | edit each file:line above; a reported ceiling overflow needs no edit |
 | `product_tests` | framework form, keyed, sync reason; a test.ceiling overflow is reported (`testing/FR-011`..`FR-015`) | whole |  | edit each file:line above; a reported ceiling overflow needs no edit |
 | `quarantine` | quarantine tags are owned and dated; the cap is reported (`testing/FR-050`) | whole |  | edit fix the test above, drop its tag |
@@ -133,6 +137,18 @@ declares no fix, and `mix gates.check --write` regenerates it.
 | gates.check | run `mix gates.check --write` |
 | docs.rules | edit each rule printed above: end it with `(check: <gate step or tracked path>)` or `(unenforced)` |
 | bookkeeping.attributes | edit `.gitattributes`: give each file printed above the `merge=bookkeeping` attribute |
+
+`mix gatehouse.run nightly`:
+
+| Step | Checks | Scope | Needs | Fix |
+|---|---|---|---|---|
+| `test.properties` | every property at the nightly run count (`verification/FR-019`) | whole |  | edit the property above: rerun it with the seed shown |
+
+`mix gatehouse.run live`:
+
+| Step | Checks | Scope | Needs | Fix |
+|---|---|---|---|---|
+| `test.live` | the tests that call the real agent CLI | whole |  | edit the failing test in the lane log above |
 <!-- gates:end -->
 
 ### Commit
@@ -199,8 +215,6 @@ declares no fix, and `mix gates.check --write` regenerates it.
   `:integration_caddy` via `docker/run-routing-tests.sh` and
   `:linux_bind_mount` on Linux, naming skips.
 - **No gate calls a model**; only `mix test.live` runs `:integration_cli`.
-- **`pre-push` checks the workflow files first**: GitHub runs no job from a
-  workflow file it refuses (`test/repo_drift_test.sh`).
 - **`pre-push` unsets git's hook environment** (`GIT_DIR`,
   `GIT_INDEX_FILE`), which would point the suites' temporary repositories at
   this one.
