@@ -42,7 +42,8 @@
     Axonn.Accounts.Notification.Telegram.Updates,
     # The admin endpoint's telemetry a product's dashboard mounts.
     AxonnAdminWeb.Telemetry,
-    # The admin page kit a product's admin pages render and act with.
+    # The admin kit a product mounts and its admin pages render and act with.
+    AxonnAdminKit.Endpoint,
     AxonnAdminWeb,
     AxonnAdminWeb.AdminLayout,
     AxonnAdminWeb.CustomerOrigins,
@@ -196,11 +197,11 @@
     ],
     platform: [
       "packages/axonn_platform/",
-      "packages/axonn_model_access/",
-      "apps/axonn_admin/lib/"
+      "packages/axonn_model_access/"
     ],
     framework: [
       "packages/axonn_engine/",
+      "packages/axonn_admin_kit/",
       "packages/axonn_observability/",
       "packages/axonn_test_kit_web/",
       "packages/axonn_web_kit/",
@@ -263,7 +264,7 @@
         "apps/axonn/lib/axonn/studio/",
         "apps/axonn/lib/axonn/studio.ex",
         "apps/axonn/lib/mix/",
-        "apps/axonn_admin/lib/axonn_admin_web/product/",
+        "apps/axonn_admin/lib/",
         "apps/axonn_web/lib/axonn_web/plugs/cold_start.ex",
         "apps/axonn_web/lib/axonn_web/plugs/front_door.ex",
         "apps/axonn_web/lib/"

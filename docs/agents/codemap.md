@@ -72,11 +72,10 @@ Mix tasks: operator tasks (seeds, db roles, operators) are in `lib/mix/tasks/`; 
 | `assets/` | JS. Hooks are colocated with their components |
 | `dev/` | Probe LiveViews for browser tests, plus `design.lint`, `lint.comments`, `docs.refs`, `docs.links` |
 
-## `apps/axonn_admin` — the operator console (`AxonnAdminWeb.*`)
+## `apps/axonn_admin` — Axonn's operator console (`AxonnAdminWeb.*`)
 
-There is one LiveView per resource under `live/` (tenants, users, runs, templates,
-captures, plans, audit, …). It may not depend on `axonn_web` (see `mix.exs`),
-and it has its own daisyUI components. Capability: `admin-console`.
+Axonn's mount of the admin kit (`endpoint.ex`) and its pages under `product/`.
+It may not depend on `axonn_web`. Capability: `admin-console`.
 
 ## Outside `apps/`
 
@@ -91,6 +90,7 @@ and it has its own daisyUI components. Capability: `admin-console`.
 | `sdk/axonn_app/` | The tenant SDK's runtime (`platform/FR-014`): the database extensions, the probe and the wiring check; no Igniter |
 | `sdk/axonn_ai/`, `sdk/axonn_payments/` | The tenant SDK's runtime packages, installed as catalog items from their `priv/items/`; no `sdk/` package depends on Axonn (`platform/FR-011`) |
 | `packages/axonn_test_kit_web/` | The web test kits (`testing/FR-036`): `AxonnWeb.Journey`, `AxonnWeb.Surface.Test`, `Axonn.Examples.Routes`; options in `config :axonn_test_kit_web` |
+| `packages/axonn_admin_kit/` | The operator console a product mounts (`AxonnAdminKit.Endpoint`): platform pages, operator auth, the `ProductAdmin` DSL |
 | `packages/axonn_observability/` | Telemetry derived from declarations (`observability/FR-001`..`FR-009`): names, the event catalog, `metrics/0`, rollups, alert rules and objectives, the Ash tracer, the health sweep, queue depth, step cost, funnel events; the emit primitives and the `observability` section are in `packages/axonn_resource`. `test/`: the domain, span, objectives and rollup tests over the platform's test repo; the tests that need product fixtures stay in `apps/axonn/test/axonn/observability` |
 | `packages/axonn_web_kit/` | Web code both apps share: downloads, security headers, origins, live revocation, passkey JS |
 | `openspec/specs/<capability>/` | How the system behaves today |

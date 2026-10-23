@@ -1,0 +1,115 @@
+defmodule AxonnAdminWeb.TenantLive.Suspend do
+  @moduledoc """
+  Stops the tenant being served. Its members see "This organization is
+  suspended." and never the reason, which is for the audit log alone.
+  """
+  use AxonnAdminWeb.ItemAction,
+    action: :suspend,
+    label: "Suspend",
+    icon: "hero-pause-circle"
+end
+
+defmodule AxonnAdminWeb.TenantLive.Resume do
+  @moduledoc "Returns a suspended tenant to service."
+  use AxonnAdminWeb.ItemAction,
+    action: :resume,
+    label: "Resume",
+    icon: "hero-play-circle"
+end
+
+defmodule AxonnAdminWeb.TenantLive.Offboard do
+  @moduledoc """
+  Begins the tenant's teardown. The operator types the
+  organization's name exactly, so a slip of the row cannot end the wrong one.
+  """
+  use AxonnAdminWeb.ItemAction,
+    action: :offboard,
+    label: "Offboard",
+    icon: "hero-archive-box-x-mark"
+
+  @impl Backpex.ItemAction
+  def confirm(_assigns) do
+    "Offboarding stops the organization being served at once and begins its " <>
+      "teardown: its projects, designs and data are removed when teardown " <>
+      "finishes, and its members lose access. Type the organization's name " <>
+      "and say why. The reason goes into the audit log."
+  end
+
+  def extra_fields do
+    [
+      confirm_name: %{
+        module: Backpex.Fields.Text,
+        label: "Organization name, typed exactly",
+        type: :string
+      }
+    ]
+  end
+end
+
+defmodule AxonnAdminWeb.TenantLive.OverridePlan do
+  @moduledoc """
+  Fixes the tenant's plan whatever its subscription says, until cleared. The
+  reason is shown beside the plan and goes into the audit log.
+  """
+  use AxonnAdminWeb.ItemAction,
+    action: :override_plan,
+    label: "Set plan",
+    icon: "hero-adjustments-horizontal"
+
+  @impl Backpex.ItemAction
+  def confirm(_assigns) do
+    "The plan you choose applies whatever the subscription says, until you " <>
+      "clear it. Say why. The reason is shown beside the plan and goes into " <>
+      "the audit log."
+  end
+
+  def extra_fields do
+    [
+      plan: %{
+        module: Backpex.Fields.Select,
+        label: "Plan",
+        type: :string,
+        prompt: "Choose a plan",
+        options: fn _assigns ->
+          for key <- Axonn.Tenancy.Plans.keys(),
+              do: {Axonn.Tenancy.Plans.label(key), Atom.to_string(key)}
+        end
+      }
+    ]
+  end
+end
+
+defmodule AxonnAdminWeb.TenantLive.ClearPlanOverride do
+  @moduledoc """
+  Removes the operator's plan override, so the plan follows the subscription
+  again.
+  """
+  use AxonnAdminWeb.ItemAction,
+    action: :clear_plan_override,
+    label: "Clear plan override",
+    icon: "hero-x-circle"
+
+  @impl Backpex.ItemAction
+  def confirm(_assigns) do
+    "The plan follows the subscription again. Say why. The reason goes into " <>
+      "the audit log."
+  end
+end
+
+defmodule AxonnAdminWeb.TenantLive.Resend do
+  @moduledoc """
+  Replaces a pending invitation's link with a fresh one and mails it.
+  Offered on the tenant's page.
+  """
+  use AxonnAdminWeb.ItemAction,
+    action: :resend,
+    label: "Resend",
+    icon: "hero-paper-airplane"
+end
+
+defmodule AxonnAdminWeb.TenantLive.Open do
+  @moduledoc """
+  Opens `AxonnAdminWeb.TenantLive.Page` in place of Backpex's generic show.
+  """
+  use AxonnAdminWeb.OpenAction, path: "/tenants"
+end
