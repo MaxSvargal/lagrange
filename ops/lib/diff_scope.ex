@@ -30,7 +30,9 @@ defmodule Ops.DiffScope do
   | `test_put_env`    | is a `*_test.exs` under `apps/*/test`, `packages/*/test` or `sdk/*/test`, or an `.ex` under `apps/*/test/support` or `packages/*/test/support`; a changed check module runs it whole | those files |
   | `journey_acts`    | is a journey test under `apps/axonn_web/test/axonn_web/browser` or `journeys`, the hook baseline, an `.ex` under `apps/axonn_web/lib`, the journey kit, or the check's module | the tree |
   | `ash_codegen`     | is under a migration-owning project's `lib/`, `priv/resource_snapshots/` or `priv/repo/migrations/`; a changed `config/` runs it whole | those projects |
-  | `source_rules`    | is under `apps/*/lib`, `apps/*/dev`, `apps/*/assets/js`, `packages/*/lib` or `sdk/*/lib`, a `test/` tree or `test.ceiling` of any app, package or sdk, the vendored design skill, the event-kind table's test, or is a rule module | the tree |
+  | `source_rules`    | is under `apps/*/lib`, `apps/*/dev`, `apps/*/assets/js`, `packages/*/lib` or `sdk/*/lib`, a `test/` tree or `test.ceiling` of any app, package or sdk, the vendored design skill, the event-kind table's test, a `.sh`, or is a rule module | the tree |
+  | `shellcheck`      | is a `.sh` outside `docs/legacy/` that still exists, or is the script | those files |
+  | `skill_budget`    | is under `.claude/skills/`, or is `ops/lib/checks.ex` | the skills |
 
   A deleted `.ex`/`.exs` triggers `gettext`: its msgids may have left the
   catalogue, and its text is gone. Changed paths come from
@@ -39,7 +41,7 @@ defmodule Ops.DiffScope do
 
   @behaviour Gatehouse.Planner
 
-  @steps ~w(gettext format lint.comments lint.template_comments design.lint assets.stale vendor_tailwind canvas_editor lint.examples lint.tautology lint.max_runs lint.untested_actions domain_graph reference_layers boundary_opt_outs package_surface usage_rules package_tests product_tests gate_answers test_put_env journey_acts source_rules ash_codegen)
+  @steps ~w(gettext format lint.comments lint.template_comments design.lint assets.stale vendor_tailwind canvas_editor lint.examples lint.tautology lint.max_runs lint.untested_actions domain_graph reference_layers boundary_opt_outs package_surface usage_rules package_tests product_tests gate_answers test_put_env journey_acts source_rules shellcheck skill_budget ash_codegen)
 
   @gettext_call ~r/\b(?:d|n|dn|p|dp|pn|dpn)?gettext(?:_noop)?\b/
 
@@ -78,7 +80,7 @@ defmodule Ops.DiffScope do
   @product_tests_tool ~r{\Aops/lib/(?:product_tests|package_tests)\.ex\z}
   @scenario_input ~r{\A(?:openspec/specs/|openspec/changes/(?!archive/)[^/]+/specs/|ops/baselines/unlinked_scenarios\.baseline\z|(?:apps|packages|sdk)/[^/]+/(?:test|lib|dev|priv/repo)/)}
 
-  @source_rules ~r{\A(?:(?:apps|packages|sdk)/[^/]+/(?:lib|test)/|(?:apps|packages|sdk)/[^/]+/test\.ceiling\z|apps/[^/]+/(?:dev|assets/js)/|apps/axonn/priv/design/frontend_design/|apps/axonn/test/axonn/engine/event_kind_test\.exs\z|ops/baselines/engine_product_words\.tsv\z|ops/lib/gates/source_rules|ops/lib/domain_graph\.ex\z)}
+  @source_rules ~r{\A(?:(?:apps|packages|sdk)/[^/]+/(?:lib|test)/|(?:apps|packages|sdk)/[^/]+/test\.ceiling\z|apps/[^/]+/(?:dev|assets/js)/|apps/axonn/priv/design/frontend_design/|apps/axonn/test/axonn/engine/event_kind_test\.exs\z|ops/baselines/engine_product_words\.tsv\z|ops/lib/gates/source_rules|ops/lib/domain_graph\.ex\z|.+\.sh\z)}
 
   @codegen_source ~r{\A(packages/(?:axonn_platform|axonn_model_access|axonn_engine)|apps/axonn)/(?:lib/|priv/resource_snapshots/|priv/repo/migrations/)}
 
@@ -182,6 +184,23 @@ defmodule Ops.DiffScope do
   def plan("usage_rules", paths, _read), do: when_any(paths, &Regex.match?(@usage_rules, &1))
 
   def plan("source_rules", paths, _read), do: when_any(paths, &Regex.match?(@source_rules, &1))
+
+  def plan("shellcheck", paths, read) do
+    if "ops/scripts/shellcheck.sh" in paths do
+      {:run, []}
+    else
+      paths
+      |> Enum.filter(
+        &(String.ends_with?(&1, ".sh") and not String.starts_with?(&1, "docs/legacy/"))
+      )
+      |> Enum.filter(&match?({:ok, _}, read.(&1)))
+      |> run_on()
+    end
+  end
+
+  def plan("skill_budget", paths, _read),
+    do:
+      when_any(paths, &(String.starts_with?(&1, ".claude/skills/") or &1 == "ops/lib/checks.ex"))
 
   def plan("ash_codegen", paths, _read) do
     dirs = for path <- paths, [_, dir] <- [Regex.run(@codegen_source, path)], uniq: true, do: dir

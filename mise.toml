@@ -1,7 +1,7 @@
 # The toolchain this repository is built with, stated once (`deployment/FR-004`).
 #
 # Every consumer READS this file rather than restating it: `mise install` on a
-# developer machine, `jdx/mise-action` in `.github/workflows/`, and
+# developer machine and in every `.gitlab-ci.yml` job, and
 # `ops/host/provision.sh`'s `mod_toolchain` on the production host.
 # `openspec/changes/migrate-from-a-release-not-a-mix-task/contract/toolchain_pin_test.exs`
 # fails on a second declaration anywhere in the tracked tree.

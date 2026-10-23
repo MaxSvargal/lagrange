@@ -172,7 +172,7 @@ defmodule Axonn.Umbrella.MixProject do
       "test.durations": ["gatehouse.durations"],
       # Fills the test-generated apps' dependency cache from the registry (`testing/FR-042`).
       "test.generated_deps": [&generated_deps/1],
-      # Real model calls; on request only, never a gate step.
+      # Real model calls; on request or the `live` gate, never precommit or prepush.
       "test.live": [&lane_set(&1, "live")],
       # Every property at the nightly profile (`verification/FR-019`).
       "test.properties": [&lane_set(&1, "properties")],
