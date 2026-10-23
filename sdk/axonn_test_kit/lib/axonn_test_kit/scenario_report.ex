@@ -1,4 +1,4 @@
-defmodule Axonn.Verify.ScenarioReport do
+defmodule AxonnTestKit.ScenarioReport do
   @moduledoc """
   An `ExUnit` formatter that writes one TSV row per test, naming the scenario
   each test carries, for `mix openspec.ash.verify` and `mix verify.change`.
@@ -23,7 +23,7 @@ defmodule Axonn.Verify.ScenarioReport do
   configuration); unset, it records nothing. Rows are appended, because an
   umbrella `mix test` starts one formatter per app.
 
-      LOOP_REPORT=.loop/runs/report.tsv mix test --formatter Axonn.Verify.ScenarioReport
+      LOOP_REPORT=.loop/runs/report.tsv mix test --formatter AxonnTestKit.ScenarioReport
   """
   use GenServer
 
