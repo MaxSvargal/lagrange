@@ -11,10 +11,16 @@ defmodule Axonn.Resource.Changes.ReadParent do
   ⚠️ Load-bearing: it always replaces whatever `:axonn_parent` the caller's
   context held, and removes it when the foreign key is unset, so a caller
   cannot name a parent's owner.
+
+  ⚠️ The row is not whole: it carries the primary key, the keys its children
+  hang off and are owned through, and `@kept`, the fields the checks reading it
+  ask for. A check reading another parent field adds it there.
   """
   use Ash.Resource.Change
 
   require Ash.Query
+
+  @kept [:tenant_id, :owner_ref, :state]
 
   @impl true
   def init(opts) do
@@ -37,23 +43,53 @@ defmodule Axonn.Resource.Changes.ReadParent do
   @impl true
   def change(changeset, opts, _context) do
     relationship = Ash.Resource.Info.relationship(changeset.resource, opts[:relationship])
-    parent_id = Ash.Changeset.get_attribute(changeset, relationship.source_attribute)
+    parent_id = parent_id(changeset, relationship)
 
-    case read(relationship, parent_id) do
-      {:ok, row} -> keep(changeset, relationship.destination, parent_id, row)
-      :none -> %{changeset | context: Map.delete(changeset.context, :axonn_parent)}
+    put(changeset, relationship, parent_id, read(relationship, List.wrap(parent_id)))
+  end
+
+  @impl true
+  def batch_change([], _opts, _context), do: []
+
+  def batch_change([first | _] = changesets, opts, _context) do
+    relationship = Ash.Resource.Info.relationship(first.resource, opts[:relationship])
+    parent_ids = Enum.map(changesets, &parent_id(&1, relationship))
+    rows = read(relationship, parent_ids |> Enum.reject(&is_nil/1) |> Enum.uniq())
+
+    Enum.zip_with(changesets, parent_ids, &put(&1, relationship, &2, rows))
+  end
+
+  defp parent_id(changeset, relationship),
+    do: Ash.Changeset.get_attribute(changeset, relationship.source_attribute)
+
+  defp put(changeset, relationship, parent_id, {:ok, rows}) when not is_nil(parent_id),
+    do: keep(changeset, relationship.destination, parent_id, Map.get(rows, parent_id))
+
+  defp put(changeset, _relationship, _parent_id, _unread),
+    do: %{changeset | context: Map.delete(changeset.context, :axonn_parent)}
+
+  defp read(_relationship, []), do: {:ok, %{}}
+
+  defp read(%{destination: resource, destination_attribute: attribute} = relationship, ids) do
+    resource
+    |> Ash.Query.filter(^Ash.Expr.ref(attribute) in ^ids)
+    |> Ash.Query.select(fields(relationship))
+    |> Ash.read(authorize?: false)
+    |> case do
+      {:ok, rows} -> {:ok, Map.new(rows, &{Map.fetch!(&1, attribute), &1})}
+      {:error, _error} -> :error
     end
   end
 
-  defp read(_relationship, nil), do: :none
+  defp fields(%{destination: resource, destination_attribute: attribute}) do
+    key =
+      case Axonn.Resource.Info.tenant_content_key(resource) do
+        {:ok, key} -> [key]
+        _none -> []
+      end
 
-  defp read(relationship, parent_id) do
-    relationship.destination
-    |> Ash.Query.filter(^Ash.Expr.ref(relationship.destination_attribute) == ^parent_id)
-    |> Ash.read_one(authorize?: false)
-    |> case do
-      {:ok, row} -> {:ok, row}
-      {:error, _error} -> :none
-    end
+    (Ash.Resource.Info.primary_key(resource) ++ [attribute | key] ++ @kept)
+    |> Enum.uniq()
+    |> Enum.filter(&Ash.Resource.Info.attribute(resource, &1))
   end
 end

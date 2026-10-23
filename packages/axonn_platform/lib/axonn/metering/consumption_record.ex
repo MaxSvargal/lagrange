@@ -43,6 +43,14 @@ defmodule Axonn.Metering.ConsumptionRecord do
         where: "run_ref IS NOT NULL",
         concurrently: true
       )
+
+      # One application's platform-funded month, which the AI gateway sums on
+      # every request (`metering/FR-028`).
+      index([:tenant_ref, :project_ref, :occurred_at],
+        name: "consumption_records_platform_project",
+        where: "funding_source = 'platform_supplied' AND project_ref IS NOT NULL",
+        concurrently: true
+      )
     end
   end
 
