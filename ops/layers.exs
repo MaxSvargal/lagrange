@@ -9,6 +9,10 @@
 # is the violation count the `layers` gate allows; it only goes down
 # (`platform/FR-046`).
 #
+# A package's role is the layer that names its directory (`platform/FR-011`).
+# `tenant_runtime` and `platform_client` sit below `framework` and above
+# `library`; a tenant application installs only those three.
+#
 # `public` lists modules outside `ops/contexts.exs` that a product file may
 # name (the shell's components, a package's API). A module a context exports
 # in `ops/contexts.exs` is public already.
@@ -188,13 +192,17 @@
       "packages/axonn_media/",
       "packages/axonn_browser/",
       "packages/axonn_canvas/",
-      "sdk/axonn_gen/",
-      "sdk/axonn_app/",
-      "sdk/axonn_ai/",
-      "sdk/axonn_payments/",
-      "sdk/axonn_test_kit/",
-      "sdk/gatehouse/",
+      "packages/axonn_payments/",
+      "packages/axonn_test_kit/",
+      "packages/gatehouse/",
       "packages/gatehouse_openspec/"
+    ],
+    tenant_runtime: [
+      "packages/axonn_app/",
+      "packages/axonn_gen/"
+    ],
+    platform_client: [
+      "packages/axonn_ai/"
     ],
     platform: [
       "packages/axonn_platform/",
