@@ -39,8 +39,23 @@ defmodule AxonnTestKit.ConnCase do
       @endpoint unquote(endpoint)
       import Plug.Conn
       import Phoenix.ConnTest
+      import AxonnTestKit.ConnCase, only: [as_owner: 2]
       unquote(DataCase.imports())
     end
+  end
+
+  @doc "Sends the conn with the owner area's password, read from `app`'s config."
+  @spec as_owner(Plug.Conn.t(), atom()) :: Plug.Conn.t()
+  def as_owner(conn, app) do
+    password =
+      AxonnTestKit.Config.get_env(app, :owner_password) ||
+        raise ArgumentError, "#{inspect(app)} has no :owner_password configured"
+
+    Plug.Conn.put_req_header(
+      conn,
+      "authorization",
+      Plug.BasicAuth.encode_basic_auth("owner", password)
+    )
   end
 
   @doc false

@@ -18,6 +18,8 @@ defmodule Axonn.Assets.ReferencedProvenanceTest do
   """
   use Axonn.Platform.DataCase, async: true
 
+  import Axonn.TestKit.Context, only: [scope_for: 1]
+
   alias Axonn.Assets
   alias Axonn.Platform.TestSupport.Generators
 
@@ -26,9 +28,11 @@ defmodule Axonn.Assets.ReferencedProvenanceTest do
   setup do
     tenant = Generators.Tenancy.active_tenant()
     other = Generators.Tenancy.active_tenant()
-    {:ok, scope} = Axonn.Scope.for_tenant(tenant.id)
-    {:ok, other_scope} = Axonn.Scope.for_tenant(other.id)
-    project = Axonn.Platform.TestSupport.Projects.project(owner_ref: tenant.id, name: "provenance")
+    scope = scope_for(tenant.id)
+    other_scope = scope_for(other.id)
+
+    project =
+      Axonn.Platform.TestSupport.Projects.project(owner_ref: tenant.id, name: "provenance")
 
     %{tenant: tenant, other: other, scope: scope, other_scope: other_scope, project: project}
   end

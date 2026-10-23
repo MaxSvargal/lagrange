@@ -2,6 +2,8 @@ defmodule Axonn.Engine.GateRacesTest do
   @moduledoc "One winner on each guarded `Axonn.Engine.Gate` transition, and on an expiry against a decision (`testing/FR-038`)."
   use Axonn.Engine.Test.Case, async: true
 
+  import Axonn.TestKit.Context, only: [scope_for: 1]
+
   use Axonn.Resource.Test.Transitions,
     resource: Axonn.Engine.Gate,
     callers: 8,
@@ -17,7 +19,7 @@ defmodule Axonn.Engine.GateRacesTest do
   @doc "An open gate on a run of its own tenant."
   def seed(Axonn.Engine.Gate, state: :open) do
     tenant = Generators.Tenancy.active_tenant()
-    {:ok, scope} = Axonn.Scope.for_tenant(tenant.id)
+    scope = scope_for(tenant.id)
     project = Generators.Projects.project(owner_ref: tenant.id, name: "gate-race")
     thread = Engine.open_thread!(tenant.id, project.id, %{title: "race"}, scope: scope)
 

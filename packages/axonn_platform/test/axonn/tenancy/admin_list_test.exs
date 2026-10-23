@@ -10,6 +10,8 @@ defmodule Axonn.Tenancy.AdminListTest do
   """
   use Axonn.Platform.DataCase, async: true
 
+  import AxonnTestKit.Queries, only: [capture_queries: 1]
+
   require Ash.Query
 
   alias Axonn.Metering
@@ -68,36 +70,6 @@ defmodule Axonn.Tenancy.AdminListTest do
     |> Ash.read!(actor: operator)
   end
 
-  defp count_queries(fun) do
-    handler = {__MODULE__, System.unique_integer([:positive])}
-    test = self()
-
-    :telemetry.attach(
-      handler,
-      [:axonn, :repo, :query],
-      fn _event, _measurements, _metadata, _config ->
-        if self() == test, do: send(test, {handler, :query})
-      end,
-      nil
-    )
-
-    try do
-      fun.()
-    after
-      :telemetry.detach(handler)
-    end
-
-    count(handler, 0)
-  end
-
-  defp count(handler, n) do
-    receive do
-      {^handler, :query} -> count(handler, n + 1)
-    after
-      0 -> n
-    end
-  end
-
   @tag subject: "Axonn.Operators/search-matches-member-email-tenant"
   test "the search matches a member's email or the tenant's name, and nothing else",
        %{operator: operator} do
@@ -143,8 +115,8 @@ defmodule Axonn.Tenancy.AdminListTest do
     for tenant <- tenants, do: consume(tenant, 10)
     ids = Enum.map(tenants, & &1.id)
 
-    small = count_queries(fn -> read(Enum.take(ids, 5), operator) end)
-    large = count_queries(fn -> assert length(read(ids, operator)) == 50 end)
+    small = length(capture_queries(fn -> read(Enum.take(ids, 5), operator) end))
+    large = length(capture_queries(fn -> assert length(read(ids, operator)) == 50 end))
 
     assert large == small, "5 tenants took #{small} queries, 50 took #{large}"
   end

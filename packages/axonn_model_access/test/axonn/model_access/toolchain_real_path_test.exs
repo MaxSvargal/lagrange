@@ -18,19 +18,18 @@ defmodule Axonn.ModelAccess.ToolchainRealPathTest do
   """
 
   use ExUnit.Case, async: true
+  @moduletag :tmp_dir
   # guards: c967d7ef6, a symlinked toolchain was judged and named by its link
 
   alias Axonn.ModelAccess.Cli.Launch
 
-  setup do
-    permit = Path.join(System.tmp_dir!(), "toolchain-link-#{System.unique_integer([:positive])}")
+  setup %{tmp_dir: permit} do
     target = Path.join(permit, "toolchain")
     File.mkdir_p!(Path.join(target, "usr/bin"))
     File.write!(Path.join(target, "usr/bin/git"), "#!/bin/sh\nexit 0\n")
 
     link = Path.join(permit, "toolchain_link")
     :ok = File.ln_s(target, link)
-    on_exit(fn -> File.rm_rf!(permit) end)
 
     %{permit: permit, link: link}
   end

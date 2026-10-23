@@ -15,6 +15,8 @@ defmodule Axonn.Engine.LatestEventOfKindTest do
   use Axonn.Engine.Test.DataCase, async: true
   # guards: a06fe39c8, two announcement hooks read the newest event of a kind differently
 
+  import Axonn.TestKit.Context, only: [tenant_opts: 1]
+
   alias Axonn.Engine
   alias Axonn.Engine.Events
   alias Axonn.Engine.Test.Generators
@@ -22,7 +24,7 @@ defmodule Axonn.Engine.LatestEventOfKindTest do
   setup do
     tenant_id = Ash.UUID.generate()
     project = Generators.Projects.project(owner_ref: tenant_id, name: "latest-of-kind")
-    scope = [context: %{tenant_id: tenant_id}]
+    scope = tenant_opts(tenant_id)
     thread = Engine.open_thread!(tenant_id, project.id, %{title: "t"}, scope)
 
     run =

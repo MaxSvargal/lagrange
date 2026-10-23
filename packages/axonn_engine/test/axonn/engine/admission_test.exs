@@ -17,6 +17,8 @@ defmodule Axonn.Engine.AdmissionTest do
       "it eventually ran" passes against a starving implementation.
   """
   use Axonn.Engine.Test.DataCase, async: true
+
+  import Axonn.TestKit.Context, only: [scope_for: 1]
   import Axonn.Engine.Test.SharedHelpers, only: [reload: 1]
 
   alias Axonn.Engine
@@ -356,7 +358,7 @@ defmodule Axonn.Engine.AdmissionTest do
     @tag subject: "Axonn.Engine/tenant-cannot-read-another-tenant"
     test "a tenant cannot read another tenant's admission row", ctx do
       other = Generators.Tenancy.active_tenant()
-      {:ok, other_scope} = Axonn.Scope.for_tenant(other.id)
+      other_scope = scope_for(other.id)
 
       {:ok, _row} = Admission.open(ctx.tenant.id, scope: ctx.scope)
 
@@ -477,7 +479,7 @@ defmodule Axonn.Engine.AdmissionTest do
 
   defp other_tenant do
     tenant = Generators.Tenancy.active_tenant()
-    {:ok, scope} = Axonn.Scope.for_tenant(tenant.id)
+    scope = scope_for(tenant.id)
     project = Generators.Projects.project(owner_ref: tenant.id, name: "admission-other")
     %{tenant: tenant, scope: scope, project: project}
   end

@@ -21,6 +21,8 @@ defmodule Axonn.Engine.DeferredFanOutTest do
   use Axonn.Engine.Test.DataCase, async: true
   # guards: b64124aad, a decision is announced on the bus before its transaction commits
 
+  import Axonn.TestKit.Context, only: [tenant_opts: 1]
+
   alias Axonn.Engine
   alias Axonn.Engine.Events
   alias Axonn.Engine.RunEvent
@@ -35,7 +37,7 @@ defmodule Axonn.Engine.DeferredFanOutTest do
   setup do
     tenant_id = Ash.UUID.generate()
     project = Generators.Projects.project(owner_ref: tenant_id, name: "deferred-fan-out")
-    scope = [context: %{tenant_id: tenant_id}]
+    scope = tenant_opts(tenant_id)
     thread = Engine.open_thread!(tenant_id, project.id, %{title: "t"}, scope)
 
     run =

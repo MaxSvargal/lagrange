@@ -14,6 +14,8 @@ defmodule Axonn.Assets.MaterializationTest do
   """
   use Axonn.Platform.DataCase, async: true
 
+  import Axonn.TestKit.Context, only: [scope_for: 1]
+
   alias Axonn.Assets
   alias Axonn.Assets.Materialization
   alias Axonn.Storage.Filesystem
@@ -46,7 +48,7 @@ defmodule Axonn.Assets.MaterializationTest do
     on_exit(fn -> File.rm_rf!(root) end)
 
     tenant = Generators.Tenancy.active_tenant()
-    {:ok, scope} = Axonn.Scope.for_tenant(tenant.id)
+    scope = scope_for(tenant.id)
 
     project =
       Axonn.Platform.TestSupport.Projects.project(owner_ref: tenant.id, name: "materialization")
@@ -178,7 +180,7 @@ defmodule Axonn.Assets.MaterializationTest do
       {:ok, mine} = store(ctx, "notes.md", @notes)
 
       other = Generators.Tenancy.active_tenant()
-      {:ok, other_scope} = Axonn.Scope.for_tenant(other.id)
+      other_scope = scope_for(other.id)
 
       other_project =
         Axonn.Platform.TestSupport.Projects.project(owner_ref: other.id, name: "theirs")

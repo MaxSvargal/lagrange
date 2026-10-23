@@ -208,7 +208,7 @@ defmodule AxonnGen.Accounts.OwnerSources do
       end
 
       defp owner do
-        put_req_header(build_conn(), "authorization", Plug.BasicAuth.encode_basic_auth("owner", Application.fetch_env!(:my_app, :owner_password)))
+        as_owner(build_conn(), :my_app)
       end
 
       defp sign_up(email, password), do: submit_as(email, password, "/sign-up", "Sign up")

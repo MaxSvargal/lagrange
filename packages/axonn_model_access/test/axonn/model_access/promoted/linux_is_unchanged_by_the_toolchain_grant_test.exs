@@ -19,16 +19,14 @@ defmodule Promoted.LinuxIsUnchangedByTheToolchainGrantTest do
   """
 
   use ExUnit.Case, async: true
+  @moduletag :tmp_dir
 
   alias Axonn.ModelAccess.Cli.Env
   alias Axonn.ModelAccess.Cli.Launch
 
   @pinned_path "/usr/bin:/bin:/usr/sbin:/sbin"
 
-  setup do
-    permit = Path.join(System.tmp_dir!(), "fr022-linux-#{System.unique_integer([:positive])}")
-    File.mkdir_p!(permit)
-    on_exit(fn -> File.rm_rf!(permit) end)
+  setup %{tmp_dir: permit} do
     %{permit: permit, absent: [Path.join(permit, "nowhere"), Path.join(permit, "also-nowhere")]}
   end
 

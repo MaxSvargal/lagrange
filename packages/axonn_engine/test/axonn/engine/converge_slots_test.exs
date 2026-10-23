@@ -13,6 +13,8 @@ defmodule Axonn.Engine.ConvergeSlotsTest do
   # guards: agents-runs requirement: the tenant counter moves and can be reconciled
   use ExUnitProperties
 
+  import Axonn.TestKit.Context, only: [scope_for: 1]
+
   alias Axonn.Engine
   alias Axonn.Engine.Admission
   alias Axonn.Engine.TenantAdmission
@@ -67,7 +69,7 @@ defmodule Axonn.Engine.ConvergeSlotsTest do
 
   defp tenant_with(counter, holds) do
     tenant = Generators.Tenancy.active_tenant()
-    {:ok, scope} = Axonn.Scope.for_tenant(tenant.id)
+    scope = scope_for(tenant.id)
     project = Generators.Projects.project(owner_ref: tenant.id, name: "converge-#{uid()}")
     {:ok, _admission} = Admission.open(tenant.id, authorize?: false)
 

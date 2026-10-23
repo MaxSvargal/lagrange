@@ -293,7 +293,7 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
           seed!(#{inspect(resource)}, %{name: "Ada", email: "ada@example.com", message: "Hello there"})
 
           conn
-          |> put_req_header("authorization", owner_credentials())
+          |> as_owner(:#{app})
           |> visit("/owner/messages")
           |> assert_has(".messages", text: "Hello there")
           |> assert_has(".messages", text: "ada@example.com")
@@ -309,13 +309,6 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
           |> fill_in("Email", with: email)
           |> fill_in("Message", with: "Hello there")
           |> click_button("Send")
-        end
-
-        defp owner_credentials do
-          Plug.BasicAuth.encode_basic_auth(
-            "owner",
-            Application.fetch_env!(:#{app}, :owner_password)
-          )
         end
       end
       """

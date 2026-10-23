@@ -6,6 +6,8 @@ defmodule Axonn.Engine.ASecondJobForAHandedOffStageTest do
   """
   use Axonn.Engine.Test.DataCase, async: true
 
+  import Axonn.TestKit.Context, only: [scope_for: 1]
+
   import Ecto.Query, only: [from: 2]
 
   alias Axonn.Engine
@@ -62,7 +64,7 @@ defmodule Axonn.Engine.ASecondJobForAHandedOffStageTest do
 
   defp running_run do
     tenant = Generators.Tenancy.active_tenant()
-    {:ok, scope} = Axonn.Scope.for_tenant(tenant.id)
+    scope = scope_for(tenant.id)
     uid = System.unique_integer([:positive])
     project = Generators.Projects.project(owner_ref: tenant.id, name: "handed-off-#{uid}")
     thread = Engine.open_thread!(tenant.id, project.id, %{title: "t-#{uid}"}, scope: scope)

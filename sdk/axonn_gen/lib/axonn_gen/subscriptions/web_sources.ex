@@ -498,7 +498,7 @@ defmodule AxonnGen.Subscriptions.WebSources do
         |> Ash.update!(authorize?: false)
 
         conn
-        |> put_req_header("authorization", Plug.BasicAuth.encode_basic_auth("owner", Application.fetch_env!(:my_app, :owner_password)))
+        |> as_owner(:my_app)
         |> visit("/owner/subscribers")
         |> assert_has("tbody tr", text: subscriber)
         |> assert_has("tbody tr", text: "listed-plan")

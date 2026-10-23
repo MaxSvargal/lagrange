@@ -22,6 +22,8 @@ defmodule Axonn.Engine.SettleMessageTest do
   use Axonn.Engine.Test.DataCase, async: true
   use ExUnitProperties
 
+  import Axonn.TestKit.Context, only: [scope_for: 1]
+
   alias Axonn.Engine
   alias Axonn.Engine.Directives
   alias Axonn.Engine.Events
@@ -145,7 +147,7 @@ defmodule Axonn.Engine.SettleMessageTest do
 
   defp fixture do
     tenant = Generators.Tenancy.active_tenant()
-    {:ok, scope} = Axonn.Scope.for_tenant(tenant.id)
+    scope = scope_for(tenant.id)
     project = Generators.Projects.project(owner_ref: tenant.id, name: "settle")
     thread = Engine.open_thread!(tenant.id, project.id, %{title: "settle"}, scope: scope)
     ctx = %{tenant: tenant, scope: [scope: scope], thread: thread, project: project}

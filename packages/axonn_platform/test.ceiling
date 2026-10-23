@@ -6,3 +6,4 @@ quarantine 0 # change: quarantine-seed-flips-and-key-the-studio-world
 polls 6 # change: hold-every-test-tree-to-one-hygiene-rule-set
 hygiene_put_env 12 # change: hold-every-test-tree-to-one-hygiene-rule-set
 hygiene_support_require 14 # change: hold-every-test-tree-to-one-hygiene-rule-set
+hygiene_tmp_dir 2 # change: consolidate-test-boilerplate

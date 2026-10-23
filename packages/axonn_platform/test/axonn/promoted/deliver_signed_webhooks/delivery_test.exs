@@ -9,6 +9,8 @@ defmodule Axonn.Promoted.DeliverSignedWebhooks.DeliveryTest do
   """
   use Axonn.Platform.DataCase, async: true
 
+  import Axonn.TestKit.Context, only: [scope_for: 2]
+
   require Ash.Query
 
   alias Axonn.Resource.Effects.Testing
@@ -23,7 +25,7 @@ defmodule Axonn.Promoted.DeliverSignedWebhooks.DeliveryTest do
     tenant = Generators.Tenancy.active_tenant()
     {user, _password} = Generators.Accounts.user()
     Generators.Accounts.membership(user, tenant)
-    {:ok, scope} = Axonn.Scope.for_tenant(tenant, actor: user)
+    scope = scope_for(tenant, user)
     %{tenant: tenant, scope: scope}
   end
 

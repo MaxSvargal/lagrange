@@ -24,6 +24,8 @@ defmodule Axonn.Assets.AcceptedBytesDecidedFromContentTest do
   """
   use Axonn.Platform.DataCase, async: true
 
+  import Axonn.TestKit.Context, only: [scope_for: 1]
+
   # ⚠️ A moduletag, not a per-test tag: under `--only scenario:<id>` an
   # untagged test does not run, so a tag on one test would grade that test and
   # report the whole scenario green.
@@ -50,7 +52,7 @@ defmodule Axonn.Assets.AcceptedBytesDecidedFromContentTest do
 
   setup do
     tenant = Generators.Tenancy.active_tenant()
-    {:ok, scope} = Axonn.Scope.for_tenant(tenant.id)
+    scope = scope_for(tenant.id)
     project = Projects.project(owner_ref: tenant.id, name: "content-oracle")
 
     %{scope: scope, project: project, store: start_store()}

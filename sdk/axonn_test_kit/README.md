@@ -41,10 +41,14 @@ its example under `test/examples/`. Anything not listed is internal.
 | `AxonnTestKit.Events.listen/1` | wait-on-events | `polls`, `sleep` | `test/examples/events_test.exs` |
 | `AxonnTestKit.Events.assert_event/2` | wait-on-events | `polls`, `sleep` | `test/examples/events_test.exs` |
 | `AxonnTestKit.Events.refute_event/2` | wait-on-events | `polls`, `sleep` | `test/examples/events_test.exs` |
+| `AxonnTestKit.Queries.capture_queries/2` | wait-on-events | `hand_attached_query_handler` | `test/examples/queries_test.exs` |
+| `AxonnTestKit.Queries.trace_queries/2` | wait-on-events | `hand_attached_query_handler` | `test/examples/queries_test.exs` |
 | `AxonnTestKit.Ports.stub_port/2` | explicit-collaborators | `process_internals`, `put_env` | `test/examples/ports_test.exs` |
 | `AxonnTestKit.Ports.expect_port/3` | explicit-collaborators | `process_internals`, `put_env` | `test/examples/ports_test.exs` |
 | `AxonnTestKit.Seed.seed!/2` | seed-state-directly | `action_chains` | `test/examples/seed_test.exs` |
 | `@tag :quarantine` | quarantine-with-an-owner | `retry`, `skip` | `test/examples/quarantine_test.exs` |
+| `AxonnTestKit.ConnCase.as_owner/2` | lowest-layer | `basic_auth_header` | `test/examples/as_owner_test.exs` |
+| `@tag :tmp_dir` | lifecycle-in-the-test | `tmp_dir` | `test/examples/tmp_dir_test.exs` |
 | `AxonnTestKit.start/1` | declared-tiers | `ad_hoc_excludes` | `test/test_helper.exs` |
 | `Axonn.Engine.Test.settle/2` | drain-once | `platform_mechanics` | `test/axonn/engine/settle_test.exs` |
 | `Axonn.Platform.Test.settle/1` | drain-once | `platform_mechanics` | `test/axonn/test_kit/settle_test.exs` |

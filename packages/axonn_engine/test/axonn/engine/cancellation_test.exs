@@ -5,6 +5,8 @@ defmodule Axonn.Engine.CancellationTest do
   # guards: unstated -- an inactive tenant has its running runs stopped
   use Oban.Testing, repo: Axonn.Platform.TestRepo
 
+  import Axonn.TestKit.Context, only: [scope_for: 1]
+
   alias Axonn.Engine
   alias Axonn.Engine.Run
   alias Axonn.Engine.Cancellation
@@ -15,7 +17,7 @@ defmodule Axonn.Engine.CancellationTest do
 
   setup do
     tenant = Generators.Tenancy.active_tenant()
-    {:ok, scope} = Axonn.Scope.for_tenant(tenant.id)
+    scope = scope_for(tenant.id)
     project = Generators.Projects.project(owner_ref: tenant.id, name: "cancel-test")
 
     {:ok, tenant: tenant, scope: scope, project: project}

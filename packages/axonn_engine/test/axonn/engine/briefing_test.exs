@@ -12,13 +12,15 @@ defmodule Axonn.Engine.BriefingTest do
   use Axonn.Engine.Test.DataCase, async: true
   # guards: unstated -- an unbriefed run is admitted and reads as unbriefed, not as failed
 
+  import Axonn.TestKit.Context, only: [tenant_opts: 1]
+
   alias Axonn.Engine
   alias Axonn.Engine.Test.Generators
 
   setup do
     tenant_id = Ash.UUID.generate()
     project = Generators.Projects.project(owner_ref: tenant_id, name: "briefing")
-    scope = [context: %{tenant_id: tenant_id}]
+    scope = tenant_opts(tenant_id)
     thread = Engine.open_thread!(tenant_id, project.id, %{title: "briefing"}, scope)
 
     %{tenant_id: tenant_id, project: project, thread: thread, scope: scope}

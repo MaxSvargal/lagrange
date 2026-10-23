@@ -15,6 +15,8 @@ defmodule Axonn.Assets.CrossTenantAttachmentTest do
   """
   use Axonn.Platform.DataCase, async: true
 
+  import Axonn.TestKit.Context, only: [scope_for: 1]
+
   alias Axonn.Assets
   alias Axonn.Storage.Objects
   alias Axonn.Platform.TestSupport.Generators
@@ -112,8 +114,10 @@ defmodule Axonn.Assets.CrossTenantAttachmentTest do
 
   defp tenant_with_asset(label) do
     tenant = Generators.Tenancy.active_tenant()
-    {:ok, scope} = Axonn.Scope.for_tenant(tenant.id)
-    project = Axonn.Platform.TestSupport.Projects.project(owner_ref: tenant.id, name: "assets-#{label}")
+    scope = scope_for(tenant.id)
+
+    project =
+      Axonn.Platform.TestSupport.Projects.project(owner_ref: tenant.id, name: "assets-#{label}")
 
     asset =
       Assets.reserve_asset!(

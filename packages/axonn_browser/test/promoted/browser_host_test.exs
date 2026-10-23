@@ -14,6 +14,7 @@ defmodule Axonn.Promoted.LetTheDesignerFindPicturesAndSeeItsPage.BrowserHostTest
   """
   # Sync: S2 sets the browser package's host root in its application env.
   use ExUnit.Case, async: false
+  @moduletag :tmp_dir
 
   alias AxonnBrowser.BrowserSandbox
 
@@ -49,10 +50,7 @@ defmodule Axonn.Promoted.LetTheDesignerFindPicturesAndSeeItsPage.BrowserHostTest
   end
 
   describe "deployment/FR-027/S2" do
-    setup do
-      root =
-        Path.join(System.tmp_dir!(), "contract-browser-#{System.unique_integer([:positive])}")
-
+    setup %{tmp_dir: root} do
       File.mkdir_p!(Path.join([root, "node_modules", "playwright"]))
 
       previous = Application.get_env(:axonn_browser, BrowserSandbox)
@@ -67,8 +65,6 @@ defmodule Axonn.Promoted.LetTheDesignerFindPicturesAndSeeItsPage.BrowserHostTest
         if previous,
           do: Application.put_env(:axonn_browser, BrowserSandbox, previous),
           else: Application.delete_env(:axonn_browser, BrowserSandbox)
-
-        File.rm_rf!(root)
       end)
 
       {:ok, root: root}

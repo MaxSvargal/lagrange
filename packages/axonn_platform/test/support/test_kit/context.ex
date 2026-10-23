@@ -75,10 +75,26 @@ defmodule Axonn.TestKit.Context do
   def tenant(_context, _option), do: Generators.Tenancy.active_tenant()
 
   @doc false
-  def scope(%{tenant: tenant}, option) do
-    {:ok, scope} = Axonn.Scope.for_tenant(tenant.id, actor: actor(option))
+  def scope(%{tenant: tenant}, option), do: scope_for(tenant, option)
+
+  @doc """
+  A scope for `tenant` (a tenant or its id). `actor` is nil, `:normal_actor`,
+  `:platform_admin` or an actor.
+  """
+  @spec scope_for(struct() | String.t(), term()) :: Axonn.Scope.t()
+  def scope_for(tenant, actor \\ nil) do
+    {:ok, scope} = Axonn.Scope.for_tenant(tenant, actor: actor(actor))
     scope
   end
+
+  @doc "The Ash options that scope a call to `tenant` (a tenant or its id)."
+  @spec tenant_opts(struct() | String.t()) :: keyword()
+  def tenant_opts(%{id: id}), do: tenant_opts(id)
+  def tenant_opts(id) when is_binary(id), do: [context: %{tenant_id: id}]
+
+  @doc "`tenant_opts/1` acting as `actor` (the values `scope_for/2` takes)."
+  @spec tenant_opts(struct() | String.t(), term()) :: keyword()
+  def tenant_opts(tenant, actor), do: [actor: actor(actor)] ++ tenant_opts(tenant)
 
   @doc false
   def member(%{tenant: tenant}, _option) do
@@ -90,4 +106,5 @@ defmodule Axonn.TestKit.Context do
   defp actor(nil), do: nil
   defp actor(:normal_actor), do: Generators.Accounts.normal_actor()
   defp actor(:platform_admin), do: Generators.Accounts.platform_admin()
+  defp actor(actor), do: actor
 end

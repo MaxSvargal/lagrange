@@ -31,13 +31,14 @@ defmodule Axonn.Engine.Scheduling.ExpiryAndAConcurrentDecisionStillHaveOneWinner
   # guards: agents-runs requirement: a transition is settled by the update's own filter
   use Oban.Testing, repo: Axonn.Platform.TestRepo
 
+  import Axonn.TestKit.Context, only: [scope_for: 1]
+
   alias Axonn.Engine
   alias Axonn.Engine.Gates
   alias Axonn.Engine.Test.Generators
   alias Axonn.Engine.Test.Triggers
 
-  @tag subject:
-         "Axonn.Engine.Gates/decision-lands-first-wins-race"
+  @tag subject: "Axonn.Engine.Gates/decision-lands-first-wins-race"
   test "a decision that lands first wins the race; the trigger's expiry is cancelled, not retried" do
     {gate, run} = open_expired_gate("s3")
 
@@ -64,8 +65,7 @@ defmodule Axonn.Engine.Scheduling.ExpiryAndAConcurrentDecisionStillHaveOneWinner
     refute Engine.get_run!(run.id, authorize?: false).state == :expired
   end
 
-  @tag subject:
-         "Axonn.Engine.Gates/expiry-built-read-taken-before"
+  @tag subject: "Axonn.Engine.Gates/expiry-built-read-taken-before"
   test "an expiry built from a read taken before the decision is refused by the row's current state" do
     {gate, run} = open_expired_gate("s3-stale")
     read_while_open = Engine.get_gate!(gate.id, authorize?: false)
@@ -96,7 +96,7 @@ defmodule Axonn.Engine.Scheduling.ExpiryAndAConcurrentDecisionStillHaveOneWinner
 
   defp open_expired_gate(label) do
     tenant = Generators.Tenancy.active_tenant()
-    {:ok, scope} = Axonn.Scope.for_tenant(tenant.id)
+    scope = scope_for(tenant.id)
     project = Generators.Projects.project(owner_ref: tenant.id, name: label)
     thread = Engine.open_thread!(tenant.id, project.id, %{title: label}, scope: scope)
 

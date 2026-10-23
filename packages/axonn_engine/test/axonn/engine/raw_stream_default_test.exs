@@ -12,6 +12,8 @@ defmodule Axonn.Engine.RawStreamDefaultTest do
   use Axonn.Engine.Test.DataCase, async: true
   # guards: agents-transcript requirement: the raw stream is kept by decision, bounded and swept
 
+  import Axonn.TestKit.Context, only: [scope_for: 1]
+
   alias Axonn.Engine
   alias Axonn.Engine.Test.Generators
 
@@ -91,7 +93,7 @@ defmodule Axonn.Engine.RawStreamDefaultTest do
   end
 
   defp admit(tenant, extra \\ %{}) do
-    {:ok, scope} = Axonn.Scope.for_tenant(tenant.id)
+    scope = scope_for(tenant.id)
 
     project =
       Generators.Projects.project(

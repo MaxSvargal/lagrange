@@ -83,6 +83,18 @@ defmodule AxonnTestKit do
       example: "test/examples/events_test.exs"
     },
     %{
+      entry: {AxonnTestKit.Queries, :capture_queries, 2},
+      practice: "wait-on-events",
+      replaces: [:hand_attached_query_handler],
+      example: "test/examples/queries_test.exs"
+    },
+    %{
+      entry: {AxonnTestKit.Queries, :trace_queries, 2},
+      practice: "wait-on-events",
+      replaces: [:hand_attached_query_handler],
+      example: "test/examples/queries_test.exs"
+    },
+    %{
       entry: {AxonnTestKit.Ports, :stub_port, 2},
       practice: "explicit-collaborators",
       replaces: [:process_internals, :put_env],
@@ -106,6 +118,19 @@ defmodule AxonnTestKit do
       practice: "quarantine-with-an-owner",
       replaces: [:retry, :skip],
       example: "test/examples/quarantine_test.exs"
+    },
+    %{
+      entry: {AxonnTestKit.ConnCase, :as_owner, 2},
+      practice: "lowest-layer",
+      replaces: [:basic_auth_header],
+      example: "test/examples/as_owner_test.exs"
+    },
+    %{
+      entry: {:tag, :tmp_dir},
+      doc: AxonnTestKit.DataCase,
+      practice: "lifecycle-in-the-test",
+      replaces: [:tmp_dir],
+      example: "test/examples/tmp_dir_test.exs"
     },
     %{
       entry: {AxonnTestKit, :start, 1},

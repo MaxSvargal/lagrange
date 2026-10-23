@@ -1,0 +1,99 @@
+defmodule AxonnTestKit.Queries do
+  @moduledoc """
+  The repo queries a piece of work issues (`testing/FR-055`): `capture_queries/2`
+  returns their SQL, `trace_queries/2` returns the work's result with each
+  query's process, source, SQL, params and result. The handler detaches when
+  the work ends, so nothing leaks into the next test.
+
+      queries = capture_queries(fn -> Studio.list_projects(scope) end)
+      refute Enum.any?(queries, &(&1 =~ "engine_run_events"))
+
+  `:telemetry.attach/4` is global, so an async test reads only the queries its
+  own process issued unless `from:` says otherwise.
+  """
+
+  @event [:axonn, :repo, :query]
+
+  @type from :: :self | :callers | :any | pid()
+  @type query :: %{
+          pid: pid(),
+          source: String.t() | nil,
+          sql: String.t() | nil,
+          params: [term()] | nil,
+          result: term()
+        }
+
+  @doc """
+  The SQL of every query `fun` issued, in order. Options: `from:` (`:self`,
+  the default, is the calling process; `:callers` adds the processes it
+  started; a pid is that process, such as a LiveView's; `:any` is every
+  process), `settle:` (milliseconds to wait for a query still in flight when
+  `fun` returns; 0 for `:self`, 50 otherwise) and `event:` (the repo's query
+  event, `[:axonn, :repo, :query]`).
+  """
+  @spec capture_queries((-> term()), keyword()) :: [String.t()]
+  def capture_queries(fun, opts \\ []) do
+    {_result, queries} = trace_queries(fun, opts)
+    Enum.map(queries, & &1.sql)
+  end
+
+  @doc "`{result, queries}`: what `fun` returned and each query it issued, as `capture_queries/2` reads them."
+  @spec trace_queries((-> result), keyword()) :: {result, [query()]} when result: term()
+  def trace_queries(fun, opts \\ []) do
+    handler = {__MODULE__, make_ref()}
+    from = Keyword.get(opts, :from, :self)
+
+    :ok =
+      :telemetry.attach(
+        handler,
+        Keyword.get(opts, :event, @event),
+        &__MODULE__.forward/4,
+        {self(), handler, from}
+      )
+
+    result =
+      try do
+        fun.()
+      after
+        :telemetry.detach(handler)
+      end
+
+    {result, drain(handler, Keyword.get_lazy(opts, :settle, fn -> settle(from) end), [])}
+  end
+
+  @doc false
+  def forward(_event, _measurements, metadata, {test, handler, from}) do
+    if issued_by?(from, test) do
+      send(
+        test,
+        {handler,
+         %{
+           pid: self(),
+           source: metadata[:source],
+           sql: metadata[:query],
+           params: metadata[:params],
+           result: metadata[:result]
+         }}
+      )
+    end
+  end
+
+  defp issued_by?(:self, test), do: self() == test
+
+  defp issued_by?(:callers, test),
+    do: self() == test or test in List.wrap(Process.get(:"$callers"))
+
+  defp issued_by?(:any, _test), do: true
+  defp issued_by?(pid, _test) when is_pid(pid), do: self() == pid
+
+  defp settle(:self), do: 0
+  defp settle(_from), do: 50
+
+  defp drain(handler, wait, acc) do
+    receive do
+      {^handler, query} -> drain(handler, wait, [query | acc])
+    after
+      wait -> Enum.reverse(acc)
+    end
+  end
+end

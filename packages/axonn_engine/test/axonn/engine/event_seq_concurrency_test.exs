@@ -62,6 +62,8 @@ defmodule Axonn.Engine.EventSeqConcurrencyTest do
   # Sync: the sweep truncates every public table.
   use Axonn.Engine.Test.DataCase, async: false
   # guards: agents-transcript requirement: sequence numbers are allocated under a row lock
+
+  import Axonn.TestKit.Context, only: [tenant_opts: 1]
   @moduletag :real_schemas
 
   alias Axonn.Engine
@@ -72,7 +74,7 @@ defmodule Axonn.Engine.EventSeqConcurrencyTest do
 
   setup do
     tenant_id = Ash.UUID.generate()
-    scope = [context: %{tenant_id: tenant_id}]
+    scope = tenant_opts(tenant_id)
 
     project = Generators.Projects.project(owner_ref: tenant_id, name: "seq-conc")
     thread = Engine.open_thread!(tenant_id, project.id, %{title: "seq"}, scope)

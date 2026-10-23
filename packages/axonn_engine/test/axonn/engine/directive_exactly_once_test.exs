@@ -41,6 +41,8 @@ defmodule Axonn.Engine.DirectiveExactlyOnceTest do
   use Axonn.Engine.Test.DataCase, async: false
   use ExUnitProperties
 
+  import Axonn.TestKit.Context, only: [tenant_opts: 1]
+
   @moduletag :real_schemas
 
   alias Axonn.Engine
@@ -111,7 +113,7 @@ defmodule Axonn.Engine.DirectiveExactlyOnceTest do
   # and "nothing is left pending" would stop meaning anything.
   defp fixture do
     tenant_id = Ash.UUID.generate()
-    scope = [context: %{tenant_id: tenant_id}]
+    scope = tenant_opts(tenant_id)
 
     project = Generators.Projects.project(owner_ref: tenant_id, name: "directive-once")
     thread = Engine.open_thread!(tenant_id, project.id, %{title: "directives"}, scope)

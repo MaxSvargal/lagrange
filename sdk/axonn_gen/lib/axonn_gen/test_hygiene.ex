@@ -112,6 +112,15 @@ defmodule AxonnGen.TestHygiene do
       hint: "through the product's case template, which declares it",
       anchor: "owner-per-test",
       since: "declare-test-setup-once"
+    },
+    %{
+      name: :tmp_dir,
+      match: {:call, [{System, :tmp_dir!}, {System, :tmp_dir}]},
+      trees: :tests,
+      instead: "@tag :tmp_dir",
+      hint: "and read the tmp_dir key of the test context; ExUnit makes one per test",
+      anchor: "lifecycle-in-the-test",
+      since: "consolidate-test-boilerplate"
     }
   ]
 

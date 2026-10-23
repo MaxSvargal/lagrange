@@ -4,6 +4,8 @@ defmodule Axonn.Engine.Test.SharedHelpers do
   module uses with `import Axonn.Engine.Test.SharedHelpers, only: [...]`.
   """
 
+  import Axonn.TestKit.Context, only: [scope_for: 1]
+
   import Ecto.Query, only: [from: 2]
 
   alias Axonn.Engine
@@ -12,7 +14,7 @@ defmodule Axonn.Engine.Test.SharedHelpers do
 
   def abandoned_run(label) do
     tenant = Generators.Tenancy.active_tenant()
-    {:ok, scope} = Axonn.Scope.for_tenant(tenant.id)
+    scope = scope_for(tenant.id)
     project = Generators.Projects.project(owner_ref: tenant.id, name: label)
     thread = Engine.open_thread!(tenant.id, project.id, %{title: label}, scope: scope)
 

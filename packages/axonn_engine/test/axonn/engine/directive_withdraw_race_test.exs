@@ -9,6 +9,8 @@ defmodule Axonn.Engine.DirectiveWithdrawRaceTest do
   # Sync: the sweep truncates every public table.
   use Axonn.Engine.Test.DataCase, async: false
 
+  import Axonn.TestKit.Context, only: [tenant_opts: 1]
+
   @moduletag :real_schemas
   @moduletag timeout: 300_000
 
@@ -89,7 +91,7 @@ defmodule Axonn.Engine.DirectiveWithdrawRaceTest do
 
   defp fixture do
     tenant_id = Ash.UUID.generate()
-    scope = [context: %{tenant_id: tenant_id}]
+    scope = tenant_opts(tenant_id)
 
     project = Generators.Projects.project(owner_ref: tenant_id, name: "directive-withdraw")
     thread = Engine.open_thread!(tenant_id, project.id, %{title: "withdraw"}, scope)
