@@ -61,7 +61,7 @@ defmodule Axonn.Promoted.ResumeSuspendedJobsAndCheckQueues.ResumeSuspendedJobsTe
   defp insert_note!(tenant, body),
     do: Oban.insert!(NoteWriter.new(%{"tenant_id" => tenant.id, "body" => body}))
 
-  defp drain(queue), do: Oban.drain_queue(queue: queue, with_safety: false)
+  defp drain(queue), do: Oban.drain_queue(queue: queue, with_safety: false, with_scheduled: true)
 
   defp state(job), do: Repo.one!(from(j in Oban.Job, where: j.id == ^job.id, select: j.state))
 

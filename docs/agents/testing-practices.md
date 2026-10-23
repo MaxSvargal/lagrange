@@ -28,9 +28,9 @@ order; "Reach for" names the `AxonnTestKit.surface/0` entry first.
 ## Anti-patterns
 
 `AxonnGen.TestHygiene` holds one row per rule, read by the `source_rules`
-step: a new hit is refused; old hits count under `hygiene_<rule>` in each
-`test.ceiling`. In a generated app they only advise the Coder and
-`mix axonn_gen.check_tests`.
+step: a new hit is refused, old hits count under `hygiene_<rule>` in each
+`test.ceiling`. A generated app's
+`mix axonn_gen.check_tests` only advises.
 
 | Rule row | Pattern | Practice |
 | --- | --- | --- |
@@ -41,9 +41,9 @@ step: a new hit is refused; old hits count under `hygiene_<rule>` in each
 | `process_internals` | `:sys.get_state`, `:sys.replace_state`, `:erlang.trace`, `:dbg` | P11 |
 | `wall_clock` | `DateTime.utc_now`, `System.os_time` on the engine's run path | P2 |
 | `internet_host` | a host outside loopback and the reserved names | P9 |
-| `support_require` | `Code.require_file` of a support file | P12 |
-| `oban_testing_use` | `use Oban.Testing` in a test | P6 |
-| `tmp_dir` | `System.tmp_dir!`, `System.tmp_dir` in a test | P10 |
+| `support_require` | `Code.require_file` of support code | P12 |
+| `oban_testing_use` | `use Oban.Testing` | P6 |
+| `tmp_dir` | `System.tmp_dir!`, `System.tmp_dir` | P10 |
 
 Source rule `platform_mechanics` counts reaches into a package's
 queues, workers, processes past its kit (P7).

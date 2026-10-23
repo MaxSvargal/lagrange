@@ -5,7 +5,12 @@ defmodule KitTest.Examples.QueriesTest do
 
   defp query(sql, source \\ "kit_subscribers"),
     do:
-      :telemetry.execute([:axonn, :repo, :query], %{}, %{query: sql, source: source, params: []})
+      :telemetry.execute([:kit_test, :repo, :query], %{}, %{
+        repo: KitTest.Repo,
+        query: sql,
+        source: source,
+        params: []
+      })
 
   test "capture_queries lists the SQL the work issued, in order" do
     assert capture_queries(fn ->

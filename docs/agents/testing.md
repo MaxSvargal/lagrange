@@ -44,18 +44,18 @@ default, turned on by one switch, declared once in the registry
 
 | Tag | Needs | Turned on by | Modules | Runs in |
 | --- | --- | --- | --- | --- |
-| `:machine_global` | the whole Postgres cluster to itself | on by default; excluded under `MIX_TEST_PARTITION` unless `AXONN_MACHINE_GLOBAL=1` | 40 | `prepush` own lanes, `ci.yml` own shard, `nightly.yml` unsharded |
-| `:integration_docker` | a Docker daemon | probed — `docker info` answers 0 | 17 | both `ci.yml` suites, `nightly.yml` |
-| `:integration_cli` | the real agent CLI | `AXONN_INTEGRATION_CLI=1` | 10 | `mix test.live` on request; `nightly.yml` dispatch |
+| `:machine_global` | the whole Postgres cluster to itself | on by default; excluded under `MIX_TEST_PARTITION` unless `AXONN_MACHINE_GLOBAL=1` | 40 | `prepush` own lanes |
+| `:integration_docker` | a Docker daemon | probed — `docker info` answers 0 | 17 | `prepush` suites |
+| `:integration_cli` | the real agent CLI | `AXONN_INTEGRATION_CLI=1` | 10 | `mix test.live` on request; the `live` gate, nightly |
 | `:ameriabank` | AmeriaBank's public test merchant and its `AMERIABANK_*` credentials in `.env` | `mix test.live` | 1 | `mix test.live` on request |
-| `:integration_caddy` | a real Caddy admin socket | probed, after `docker compose --profile routing up -d` | 4 | `prepush` through `docker/run-routing-tests.sh` (`mix test.tiers`), `nightly.yml` routing job |
-| `:integration_reference` | the public internet | `AXONN_INTEGRATION_REFERENCE=1` | 1 | `prepush` tier lane (`mix test.tiers`), `nightly.yml` `continue-on-error` |
-| `:linux_bind_mount` | a bind mount that does not remap uids — Linux, not Docker Desktop's VM | probed — `:os.type()` is `{:unix, :linux}` | 1 | `prepush` tier lane on Linux only, `ci.yml` machine-global shard, `nightly.yml` unsharded |
+| `:integration_caddy` | a real Caddy admin socket | probed, after `docker compose --profile routing up -d` | 4 | `prepush` through `docker/run-routing-tests.sh` (`mix test.tiers`) |
+| `:integration_reference` | the public internet | `AXONN_INTEGRATION_REFERENCE=1` | 1 | `prepush` tier lane (`mix test.tiers`) |
+| `:linux_bind_mount` | a bind mount that does not remap uids — Linux, not Docker Desktop's VM | probed — `:os.type()` is `{:unix, :linux}` | 1 | `prepush` tier lane on Linux only |
 | `:production_host` | the provisioned production host | probed — `/etc/axonn/production-host`, the file `ops/host/provision.sh` places | 14 | `ops/host/graders.sh`, on the host |
-| `:playwright` | a browser driver AND the Chromium build that driver pins | probed (driver, then `browsers.json` against the registry) / `AXONN_REQUIRE_BROWSER` | 16 | `prepush` web lane (required), `ci.yml` web job |
-| `:a11y` | a browser driver | `AXONN_A11Y=1` | 2 | `prepush` web lane, `ci.yml` web job |
+| `:playwright` | a browser driver AND the Chromium build that driver pins | probed (driver, then `browsers.json` against the registry) / `AXONN_REQUIRE_BROWSER` | 16 | `prepush` web lane (required) |
+| `:a11y` | a browser driver | `AXONN_A11Y=1` | 2 | `prepush` web lane |
 | `:record_golden` | nothing outside the suite; it rewrites committed fixtures | `AXONN_RECORD_GOLDEN=1` | 1 | `mix fix --golden` (`Ops.GoldenRepair`), its diff reviewed and committed |
-| `:soak` | nothing — time | `AXONN_SOAK=1` | 1 | `prepush` web lane, `ci.yml` web job |
+| `:soak` | nothing — time | `AXONN_SOAK=1` | 1 | `prepush` web lane |
 | `:network` | hosts outside the run; no network guard | `AXONN_TEST_NETWORK=1` | 2 | by hand |
 | `:model` | a model provider; no network guard | `AXONN_TEST_MODEL=1` | 0 | by hand |
 | `:quarantine` | nothing (it flips) | `--only quarantine` | 1 | `prepush` report-only step `test.quarantine` |

@@ -23,65 +23,7 @@ defmodule Mix.Tasks.AxonnGen.UpgradeTest do
   end
   """
 
-  @client_address ~S'''
-  defmodule TestWeb.ClientAddress do
-    @moduledoc """
-    The address a request came from (`design/FR-336`): the connection's
-    peer, or, when that peer is a trusted proxy, the last address of its
-    `X-Forwarded-For`. Trusted proxies are
-    `config :test, :trusted_proxies`, CIDR strings; unset, loopback and
-    the private networks.
-    """
-
-    import Bitwise
-
-    @private ~w(127.0.0.0/8 10.0.0.0/8 172.16.0.0/12 192.168.0.0/16 ::1/128 fc00::/7)
-
-    def client(%Plug.Conn{remote_ip: peer} = conn) do
-      with true <- Enum.any?(trusted(), &in_range?(peer, &1)),
-           [_ | _] = forwarded <- forwarded(conn),
-           {:ok, address} <- forwarded |> List.last() |> parse() do
-        address
-      else
-        _peer_is_the_client -> peer
-      end
-    end
-
-    defp in_range?(address, range) do
-      {base, bits} =
-        case String.split(range, "/", parts: 2) do
-          [base, bits] -> {base, String.to_integer(bits)}
-          [base] -> {base, nil}
-        end
-
-      with {:ok, base} <- parse(base),
-           true <- tuple_size(base) == tuple_size(address) do
-        width = tuple_size(address) * if(tuple_size(address) == 4, do: 8, else: 16)
-        shift = width - (bits || width)
-        bsr(to_integer(address), shift) == bsr(to_integer(base), shift)
-      else
-        _other -> false
-      end
-    end
-
-    defp forwarded(conn) do
-      conn
-      |> Plug.Conn.get_req_header("x-forwarded-for")
-      |> Enum.flat_map(&String.split(&1, ","))
-      |> Enum.map(&String.trim/1)
-      |> Enum.reject(&(&1 == ""))
-    end
-
-    defp parse(text), do: text |> String.to_charlist() |> :inet.parse_strict_address()
-
-    defp to_integer({a, b, c, d}), do: (a <<< 24) + (b <<< 16) + (c <<< 8) + d
-
-    defp to_integer(address) when tuple_size(address) == 8,
-      do: address |> Tuple.to_list() |> Enum.reduce(0, &((&2 <<< 16) + &1))
-
-    defp trusted, do: Application.get_env(:test, :trusted_proxies, @private)
-  end
-  '''
+  @client_address File.read!(Path.expand("../../fixtures/client_address_1_1.txt", __DIR__))
 
   @page_data """
   defmodule TestWeb.PageData do

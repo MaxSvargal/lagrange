@@ -13,13 +13,6 @@ while read -r _local_ref _local_sha remote_ref _remote_sha; do
   esac
 done
 
-# ⚠️ Every push: GitHub runs no job from a workflow file it refuses, and CI cannot see that.
-echo "pre-push: workflow files"
-bash test/repo_drift_test.sh workflows workflows_detect || {
-  echo "pre-push: a workflow file would be REFUSED by GitHub -- every job in it would stop running" >&2
-  exit 1
-}
-
 # ⚠️ Inherited, git's hook variables point every child `git` (tests' repos) at this index.
 unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR
 unset GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES

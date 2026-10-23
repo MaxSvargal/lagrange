@@ -11,6 +11,7 @@ defmodule AxonnGen.Accounts do
   alias AxonnGen.Accounts.{OwnerSources, Sources, TeamSources}
   alias AxonnGen.{Backend, Plan}
 
+  @client_address_1_1 "c1e87f428efe605334c3fdc155bb2c35fcac2c45191bd7787c6119619b666167"
   @visitor_shaped ~r/def run\(_unknown, _params, _visitor\)|def load\(page, _?visitor_id\b/
 
   @doc "`files`, as `path => contents`, wired for the accounts and organizations `plan` needs."
@@ -330,6 +331,23 @@ defmodule AxonnGen.Accounts do
           {path, source}
       end
     end)
+  end
+
+  @doc """
+  Whether `content` is the `ClientAddress` 1.1 generated for the `web`
+  module of `app`, unedited, so the 1.2 upgrade replaces it.
+  """
+  @spec generated_client_address?(String.t(), String.t(), String.t()) :: boolean()
+  def generated_client_address?(content, web, app) do
+    generic = content |> String.replace(web, "MyAppWeb") |> String.replace(":#{app},", ":my_app,")
+    fingerprint(generic) == @client_address_1_1
+  end
+
+  defp fingerprint(content) do
+    formatted = content |> Code.format_string!() |> IO.iodata_to_binary()
+    :sha256 |> :crypto.hash(formatted) |> Base.encode16(case: :lower)
+  rescue
+    _unparsed -> nil
   end
 
   @doc "`source`, written for `my_app`, spelled for `app`."

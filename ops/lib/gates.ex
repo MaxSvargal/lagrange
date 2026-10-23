@@ -23,7 +23,9 @@ defmodule Ops.Gates do
     [
       {:precommit, :steps, "`mix precommit`"},
       {:prepush, :steps, "`mix prepush`"},
-      {:openspec_check, :checks, "`mix openspec.check`"}
+      {:openspec_check, :checks, "`mix openspec.check`"},
+      {:nightly, :steps, "`mix gatehouse.run nightly`"},
+      {:live, :steps, "`mix gatehouse.run live`"}
     ]
   end
 
@@ -44,7 +46,7 @@ defmodule Ops.Gates do
   end
 
   @doc "The steps of a gate list, in run order."
-  @spec list(:precommit | :prepush | :openspec_check) :: [Step.t()]
+  @spec list(:precommit | :prepush | :openspec_check | :nightly | :live) :: [Step.t()]
   def list(:precommit) do
     checks()
     |> Enum.reject(&(&1.name in ["packages compile alone", "layers"]))
@@ -130,6 +132,24 @@ defmodule Ops.Gates do
           fix: lane_fix
         )
       ]
+  end
+
+  def list(:nightly) do
+    [
+      step("test.properties", "every property at the nightly run count (`verification/FR-019`)",
+        run: task("test.properties"),
+        fix: {:edit, "the property above: rerun it with the seed shown"}
+      )
+    ]
+  end
+
+  def list(:live) do
+    [
+      step("test.live", "the tests that call the real agent CLI",
+        run: task("test.live"),
+        fix: {:edit, "the failing test in the lane log above"}
+      )
+    ]
   end
 
   def list(:openspec_check) do
@@ -326,6 +346,21 @@ defmodule Ops.Gates do
         run: fn _argv -> source_rules() end,
         needs: [@compile_step],
         fix: {:edit, "each file:line above, or permit it in its rule"}
+      ),
+      step("shellcheck", "shell scripts pass shellcheck at warning severity",
+        command: "ops/scripts/shellcheck.sh",
+        scope: "shellcheck",
+        run: fn argv -> shellcheck(argv) end,
+        fix: {:edit, "each file:line shellcheck printed above"}
+      ),
+      step(
+        "skill_budget",
+        "model-invoked skill descriptions stay within #{Ops.SkillBudget.Check.ceiling()} words; the router names every typed skill",
+        scope: "skill_budget",
+        run: fn _argv -> check(Ops.SkillBudget.Check) end,
+        fix:
+          {:edit,
+           "the skill above: shorten its description, set `disable-model-invocation: true`, or name it in .claude/skills/axonn/SKILL.md"}
       ),
       step(
         "package_tests",
@@ -675,6 +710,23 @@ defmodule Ops.Gates do
       end
     else
       Mix.shell().info([:yellow, "#{script} not found; frozen corpus check skipped"])
+    end
+  end
+
+  defp shellcheck(paths) do
+    case System.cmd(Path.join(@root, "ops/scripts/shellcheck.sh"), paths,
+           stderr_to_stdout: true,
+           cd: @root
+         ) do
+      {output, 0} -> Mix.shell().info(output)
+      {output, _} -> Mix.raise(output)
+    end
+  end
+
+  defp check(module) do
+    case Gatehouse.Gates.run_check(module, @root) do
+      {:ok, text} -> Mix.shell().info(text)
+      {:failed, text} -> Mix.raise(text)
     end
   end
 

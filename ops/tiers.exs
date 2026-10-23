@@ -6,16 +6,16 @@ defmodule Ops.Tiers do
     [
       [
         tag: :machine_global,
-        runs_in: "`prepush` own lanes, `ci.yml` own shard, `nightly.yml` unsharded",
+        runs_in: "`prepush` own lanes",
         lane: :own
       ],
       [
         tag: :integration_docker,
-        runs_in: "both `ci.yml` suites, `nightly.yml`"
+        runs_in: "`prepush` suites"
       ],
       [
         tag: :integration_cli,
-        runs_in: "`mix test.live` on request; `nightly.yml` dispatch",
+        runs_in: "`mix test.live` on request; the `live` gate, nightly",
         lane: {:live, ["apps/axonn", "apps/axonn_web", "packages/axonn_model_access"]}
       ],
       [
@@ -27,11 +27,11 @@ defmodule Ops.Tiers do
       ],
       [
         tag: :playwright,
-        runs_in: "`prepush` web lane (required), `ci.yml` web job"
+        runs_in: "`prepush` web lane (required)"
       ],
       [
         tag: :a11y,
-        runs_in: "`prepush` web lane, `ci.yml` web job"
+        runs_in: "`prepush` web lane"
       ],
       [
         tag: :record_golden,
@@ -39,14 +39,13 @@ defmodule Ops.Tiers do
       ],
       [
         tag: :soak,
-        runs_in: "`prepush` web lane, `ci.yml` web job"
+        runs_in: "`prepush` web lane"
       ],
       [
         tag: :integration_caddy,
         needs: "a real Caddy admin socket",
         turned_on: "probed, after `docker compose --profile routing up -d`",
-        runs_in:
-          "`prepush` through `docker/run-routing-tests.sh` (`mix test.tiers`), `nightly.yml` routing job",
+        runs_in: "`prepush` through `docker/run-routing-tests.sh` (`mix test.tiers`)",
         probe: fn _env ->
           match?(
             {:ok, %File.Stat{type: :other}},
@@ -59,7 +58,7 @@ defmodule Ops.Tiers do
         tag: :integration_reference,
         needs: "the public internet",
         turned_on: "`AXONN_INTEGRATION_REFERENCE=1`",
-        runs_in: "`prepush` tier lane (`mix test.tiers`), `nightly.yml` `continue-on-error`",
+        runs_in: "`prepush` tier lane (`mix test.tiers`)",
         switch: "AXONN_INTEGRATION_REFERENCE",
         lane: {:gate, ["apps/axonn"]}
       ],
@@ -67,8 +66,7 @@ defmodule Ops.Tiers do
         tag: :linux_bind_mount,
         needs: "a bind mount that does not remap uids — Linux, not Docker Desktop's VM",
         turned_on: "probed — `:os.type()` is `{:unix, :linux}`",
-        runs_in:
-          "`prepush` tier lane on Linux only, `ci.yml` machine-global shard, `nightly.yml` unsharded",
+        runs_in: "`prepush` tier lane on Linux only",
         probe: fn _env -> :os.type() == {:unix, :linux} end,
         lane: {:gate, ["apps/axonn"]},
         lane_os: {:unix, :linux},

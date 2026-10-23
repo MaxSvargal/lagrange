@@ -238,11 +238,11 @@ accepts a build, and refuses every sandbox. The installer is the only component
 positioned to catch that, because it is the only one that knows what it just
 tried to do.
 
-⚠️ **A configuration file saying a facility is enabled is not a probe.** CI
-already carries the shape of this bug: `.github/workflows/ci.yml` runs
-`sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0` because the
-runner image sets it the other way, and a `sysctl.d` drop-in that is written but
-never reloaded produces a file that reads correct and a kernel that is not.
+⚠️ **A configuration file saying a facility is enabled is not a probe.** A CI
+runner image that sets `kernel.apparmor_restrict_unprivileged_userns=1` needs
+`sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0` on every run,
+and a `sysctl.d` drop-in that is written but never reloaded produces a file
+that reads correct and a kernel that is not.
 
 #### Scenario: a host that cannot confine is not a provisioned host {#deployment/FR-006/S1}
 
@@ -256,8 +256,6 @@ never reloaded produces a file that reads correct and a kernel that is not.
 - **WHEN** the provisioning run is executed a second time against a host it
   already provisioned
 - **THEN** it makes no change and reports success
-
----
 
 ### Requirement: `deployment/FR-007` — what differs between the build and the run is resolved at run time
 
@@ -532,7 +530,7 @@ own state.
 ⚠️ **The obvious hardening move and the required one point in opposite
 directions, and both are one sysctl.** Ubuntu 24.04 ships
 `kernel.apparmor_restrict_unprivileged_userns=1`, which blocks
-`bwrap --unshare-user`; `.github/workflows/ci.yml` works around it by setting
+`bwrap --unshare-user`; a CI runner on that image works around it by setting
 it to `0` on every run, MEASURED as 93 failed tests without it. Setting it to
 `0` host-wide lifts the restriction for every binary on the machine — including
 anything tenant code manages to execute. The narrow form is an AppArmor profile
@@ -555,8 +553,6 @@ does — or rather, records the truth, which is the problem.
   user namespace
 - **THEN** the attempt is refused
 - **AND** `bwrap --unshare-user` still succeeds
-
----
 
 ### Requirement: `deployment/FR-016` — a secret reaches a process without passing through a file anything else can read
 
@@ -866,35 +862,6 @@ fixed it.
 
 ---
 
-### Requirement: `deployment/FR-025` — the gate does not get weaker by moving
-
-Every check the previous pipeline ran MUST run in the new one, at the same
-trigger, with the same exclusions. A check that is dropped MUST be dropped by a
-recorded decision, not by a job that was not carried over.
-
-A pipeline migration is the easiest place in a project to lose coverage,
-because the evidence of loss is an absence and the signal is green. This
-repository has a specific instance already: two `env:` keys in one job mapping
-made GitHub reject the whole file, `jobs.total_count` was zero on every branch,
-and the run still rendered as an ordinary red X — read as "CI is red" for six
-days rather than "CI is off".
-
-#### Scenario: every previous job has a successor {#deployment/FR-025/S1}
-
-- **WHEN** the new pipeline definition is compared against the previous ones
-- **THEN** every job, matrix entry and scheduled run has a successor or a
-  recorded decision to drop it
-- **AND** the test exclusions and tier switches are unchanged
-
-#### Scenario: the old pipeline is removed only after the new one has run green {#deployment/FR-025/S2}
-
-- **WHEN** the previous pipeline definitions are removed
-- **THEN** the new pipeline has already completed a full green run on the same
-  commit
-- **AND** at no point does the repository have no gate
-
----
-
 ### Requirement: `deployment/FR-026` — a failed deployment leaves the previous release serving
 
 The deploy stage MUST verify the new release answers before it is considered
@@ -923,3 +890,27 @@ misconfiguration.
 - **WHEN** a rollback is performed
 - **THEN** it completes without compiling anything
 - **AND** the restored release reports the commit it was built from
+
+### Requirement: `deployment/FR-025` — CI runs the gates developers run
+
+`.gitlab-ci.yml` MUST be the only pipeline definition. Each of its checking
+jobs MUST run one gate a developer runs — `mix precommit`, `mix prepush` or
+`mix gatehouse.run <gate>` for a gate `Ops.Gates` lists — after setup
+commands only. A check that CI would run and no gate runs MUST become a gate
+step first. The one exception is `conformance`, which runs an external kit's
+suite against the pinned pawl.
+
+A job with its own script drifts from the check a developer runs, and its
+failure cannot be reproduced locally with one command.
+
+#### Scenario: every checking job runs a gate {#deployment/FR-025/S1}
+
+- **WHEN** each `gate`-stage job of `.gitlab-ci.yml` other than `conformance`
+  is read
+- **THEN** it runs a gate command `Ops.Gates.tables/0` names
+- **AND** every other `mix` command it runs is a setup task
+
+#### Scenario: GitLab is the only pipeline {#deployment/FR-025/S2}
+
+- **WHEN** the repository is read
+- **THEN** there is no `.github/workflows/` and no `ops/ci/successors.yml`
