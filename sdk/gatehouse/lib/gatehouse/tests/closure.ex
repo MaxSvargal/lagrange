@@ -138,6 +138,23 @@ defmodule Gatehouse.Tests.Closure do
     |> group()
   end
 
+  @doc "Each of the `paths` under `root` with the module names it references."
+  def names(root, paths) do
+    paths
+    |> Task.async_stream(&{&1, parse(Path.join(root, &1)).refs},
+      ordered: false,
+      timeout: :infinity
+    )
+    |> Map.new(fn {:ok, pair} -> pair end)
+  end
+
+  @doc "The paths defining `parts`, or its longest defined prefix, in `defs`."
+  def resolve(parts, defs) do
+    parts
+    |> prefixes()
+    |> Enum.find_value([], &Map.get(defs, &1))
+  end
+
   defp list(root) do
     files =
       if File.exists?(Path.join(root, ".git")) do
@@ -300,12 +317,6 @@ defmodule Gatehouse.Tests.Closure do
     pairs
     |> Enum.group_by(&elem(&1, 0), &elem(&1, 1))
     |> Map.new(fn {key, values} -> {key, values |> Enum.uniq() |> Enum.sort()} end)
-  end
-
-  defp resolve(parts, defs) do
-    parts
-    |> prefixes()
-    |> Enum.find_value([], &Map.get(defs, &1))
   end
 
   defp prefixes([_] = parts), do: [parts]
