@@ -27,6 +27,18 @@ secrets:
       the checkout says so.
     works_without: true
     pattern: '\b(?:test|live)_[A-Za-z0-9_-]{20,}\b'
+  - name: AMERIABANK_CLIENT_ID
+    needed_for: >
+      Taking payment in dram through AmeriaBank: the merchant's ClientID
+      from the bank. Without it, the username and the password, checkout
+      offers the other providers.
+    works_without: true
+  - name: AMERIABANK_USERNAME
+    needed_for: Taking payment through AmeriaBank, with the ClientID and password.
+    works_without: true
+  - name: AMERIABANK_PASSWORD
+    needed_for: Taking payment through AmeriaBank, with the ClientID and username.
+    works_without: true
 settings:
   - name: YOOKASSA_VAT_CODE
     describes: >
@@ -35,7 +47,20 @@ settings:
   - name: PAYMENT_PROVIDERS
     describes: >
       Which providers the checkout offers and in what order, as a comma list
-      of stripe and yookassa. Unset, every configured one is offered.
+      of stripe, yookassa and ameriabank. Unset, every configured one is
+      offered.
+  - name: AMERIABANK_MODE
+    describes: >
+      test or live. test (the default) sends payments to AmeriaBank's test
+      server, which takes exactly 10 AMD whatever the order's total; live
+      takes the order's amount with live credentials.
+  - name: AMERIABANK_BINDINGS
+    describes: >
+      true once AmeriaBank has enabled saved cards for the merchant, so
+      subscriptions renew through AmeriaBank. Unset, plans priced in dram
+      are not offered.
+  - name: AMERIABANK_LANGUAGE
+    describes: The language of AmeriaBank's payment page, am, ru or en. Unset, en.
   - name: PAYMENTS_FAKE
     describes: >
       true lets the deployed application take test payments on its own page
@@ -45,6 +70,14 @@ hosts:
     port: 443
   - host: api.yookassa.ru
     port: 443
+  - host: servicestest.ameriabank.am
+    port: 443
+  - host: services.ameriabank.am
+    port: 443
+  - host: testpayments.ameriabank.am
+    port: 443
+  - host: payments.ameriabank.am
+    port: 443
 webhooks:
   - path: /webhooks/stripe
     secret: STRIPE_WEBHOOK_SECRET
@@ -53,3 +86,5 @@ next_steps:
     say: "Connect Stripe in settings to take real payments."
   - id: payments_yookassa
     say: "Add your YooKassa shop id and secret key in settings to take payments in rubles."
+  - id: payments_ameriabank
+    say: "Add your AmeriaBank merchant credentials in settings to take payments in dram. Set AMERIABANK_MODE to live with your live credentials."

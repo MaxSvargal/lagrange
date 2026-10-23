@@ -9,7 +9,7 @@ defmodule AxonnPayments.Provider do
   anything paid: `AxonnPayments.Notification` does, from `payment/1`.
 
   Which providers exist is `config :axonn_payments, :providers`, a list or
-  a comma list of ids (`PAYMENT_PROVIDERS`), Stripe then YooKassa when
+  a comma list of ids (`PAYMENT_PROVIDERS`), Stripe, YooKassa then AmeriaBank when
   unset. A provider is offered when its secrets are set and it takes the
   order's currency. The fake provider is offered only when no real one is
   and `config :axonn_payments, :fake` is true.
@@ -37,7 +37,8 @@ defmodule AxonnPayments.Provider do
           required(:currency) => String.t(),
           required(:description) => String.t(),
           optional(:reference) => String.t(),
-          optional(:email) => String.t() | nil
+          optional(:email) => String.t() | nil,
+          optional(:return_url) => String.t() | nil
         }
 
   @callback id() :: String.t()
@@ -69,23 +70,43 @@ defmodule AxonnPayments.Provider do
               | {:declined, String.t()}
               | {:error, term()}
 
-  @optional_callbacks start: 4, charge: 3
+  @callback recurring?() :: boolean()
+  @callback notifies?() :: boolean()
+
+  @optional_callbacks start: 4, charge: 3, recurring?: 0, notifies?: 0
 
   @doc """
   Whether `provider` saves a payment method at a first payment and charges
-  it later (design D2): `start/4` and `charge/3`.
+  it later (design D2): `start/4` and `charge/3`, unless its `recurring?/0`
+  says the merchant cannot.
   """
   @spec recurring?(module()) :: boolean()
   def recurring?(provider) do
     Code.ensure_loaded?(provider) and function_exported?(provider, :charge, 3) and
-      function_exported?(provider, :start, 4)
+      function_exported?(provider, :start, 4) and
+      (not function_exported?(provider, :recurring?, 0) or provider.recurring?())
+  end
+
+  @doc """
+  Whether `provider` sends a notification when a payment settles. One that
+  does not (its `notifies?/0` says so) is known paid only by asking it, so
+  a payment it reports started may already be paid.
+  """
+  @spec notifies?(module()) :: boolean()
+  def notifies?(provider) do
+    not (Code.ensure_loaded?(provider) and function_exported?(provider, :notifies?, 0) and
+           not provider.notifies?())
   end
 
   @doc "The providers a subscription in `currency` offers: those `offered/1` names that recur."
   @spec recurring(String.t()) :: [module()]
   def recurring(currency), do: Enum.filter(offered(currency), &recurring?/1)
 
-  @real [AxonnPayments.Providers.Stripe, AxonnPayments.Providers.YooKassa]
+  @real [
+    AxonnPayments.Providers.Stripe,
+    AxonnPayments.Providers.YooKassa,
+    AxonnPayments.Providers.AmeriaBank
+  ]
   @fakes [AxonnPayments.Providers.Fake]
 
   @doc "Every provider the package has."

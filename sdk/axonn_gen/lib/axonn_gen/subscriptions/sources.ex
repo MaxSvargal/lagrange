@@ -799,7 +799,7 @@ defmodule AxonnGen.Subscriptions.Sources do
         record_by_id(charge.id, %{action_url: url})
 
         failed!(subscription, now, :action,
-          "Your bank asks you to confirm the payment for the #{Plans.title(plan)} plan.",
+          "Confirm the payment for the #{Plans.title(plan)} plan on your bank's page. You can use another card there.",
           "/billing/pay/" <> charge.id
         )
       end
@@ -863,7 +863,8 @@ defmodule AxonnGen.Subscriptions.Sources do
           currency: charge.currency,
           ref: charge.ref,
           description: Plans.title(plan) <> " plan",
-          email: email(charge.subscriber_id)
+          email: email(charge.subscriber_id),
+          return_url: MyAppWeb.Endpoint.url() <> "/billing"
         }
       end
 

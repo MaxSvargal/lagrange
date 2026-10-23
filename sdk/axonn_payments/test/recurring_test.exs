@@ -56,8 +56,11 @@ defmodule AxonnPayments.RecurringTest do
     test "the following period end is strictly after the given time" do
       anchor = at("2026-01-15T00:00:00Z")
 
-      assert Period.following(anchor, at("2026-01-15T00:00:00Z"), "month") == at("2026-02-15T00:00:00Z")
-      assert Period.following(anchor, at("2026-04-20T00:00:00Z"), "month") == at("2026-05-15T00:00:00Z")
+      assert Period.following(anchor, at("2026-01-15T00:00:00Z"), "month") ==
+               at("2026-02-15T00:00:00Z")
+
+      assert Period.following(anchor, at("2026-04-20T00:00:00Z"), "month") ==
+               at("2026-05-15T00:00:00Z")
     end
   end
 
@@ -92,7 +95,10 @@ defmodule AxonnPayments.RecurringTest do
         Application.delete_env(:axonn_payments, :yookassa)
       end)
 
-      for {key, value} <- [secret_key: "sk_test_x", yookassa: [shop_id: "1", secret_key: "test_x"]] do
+      for {key, value} <- [
+            secret_key: "sk_test_x",
+            yookassa: [shop_id: "1", secret_key: "test_x"]
+          ] do
         Clock.reset()
         assert {:ok, _later} = Clock.travel(86_400)
         Application.put_env(:axonn_payments, key, value)
@@ -107,6 +113,13 @@ defmodule AxonnPayments.RecurringTest do
   end
 
   describe "renewal" do
+    test "the charge's return address reaches the provider" do
+      charge = Map.put(charge(saved_method()), :return_url, "https://app.example/billing")
+
+      assert {:paid, _charge} = Renewal.step(Fake, charge, recorder())
+      assert [%{return_url: "https://app.example/billing"}] = Fake.charges()
+    end
+
     test "a period is charged once, even when its answer is lost" do
       method = saved_method()
       Fake.fail_next(:charge)
@@ -136,7 +149,9 @@ defmodule AxonnPayments.RecurringTest do
     test "a declined charge and one that needs the customer say so" do
       method = saved_method()
       Fake.next_charges(:declined, 1)
-      assert {:declined, _charge, "card_declined"} = Renewal.step(Fake, charge(method), recorder())
+
+      assert {:declined, _charge, "card_declined"} =
+               Renewal.step(Fake, charge(method), recorder())
 
       Fake.next_charges(:requires_action, 1)
 
@@ -163,12 +178,21 @@ defmodule AxonnPayments.RecurringTest do
 
     test "the subscriber's email reaches the provider, for its receipt" do
       provider = __MODULE__.Asking
-      assert {:declined, _charge, "asked"} = Renewal.step(provider, Map.put(charge("m"), :email, "payer@example.com"), recorder())
+
+      assert {:declined, _charge, "asked"} =
+               Renewal.step(
+                 provider,
+                 Map.put(charge("m"), :email, "payer@example.com"),
+                 recorder()
+               )
+
       assert_received {:charged, %{email: "payer@example.com", amount: 900}}
     end
 
     test "without a payment method nothing is charged" do
-      assert {:declined, _charge, "no payment method"} = Renewal.step(Fake, charge(nil), recorder())
+      assert {:declined, _charge, "no payment method"} =
+               Renewal.step(Fake, charge(nil), recorder())
+
       assert Fake.charges() == []
     end
 
@@ -177,8 +201,13 @@ defmodule AxonnPayments.RecurringTest do
       period_end = at("2026-02-01T00:00:00Z")
 
       assert Renewal.retry_at(1, failed, period_end) == at("2026-02-02T00:00:00Z")
-      assert Renewal.retry_at(2, at("2026-02-02T00:00:00Z"), period_end) == at("2026-02-05T00:00:00Z")
-      assert Renewal.retry_at(3, at("2026-02-05T00:00:00Z"), period_end) == Renewal.lapses_at(period_end)
+
+      assert Renewal.retry_at(2, at("2026-02-02T00:00:00Z"), period_end) ==
+               at("2026-02-05T00:00:00Z")
+
+      assert Renewal.retry_at(3, at("2026-02-05T00:00:00Z"), period_end) ==
+               Renewal.lapses_at(period_end)
+
       assert Renewal.lapses_at(period_end) == at("2026-02-08T00:00:00Z")
     end
 

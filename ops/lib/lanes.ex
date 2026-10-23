@@ -78,6 +78,7 @@ defmodule Ops.Lanes do
   @impl true
   def suite_env("apps/axonn_web"), do: web_env(lane_env())
   def suite_env("packages/" <> _), do: [{"MIX_DEPS_PATH", deps()} | lane_env()]
+  def suite_env("sdk/" <> _), do: [{"MIX_DEPS_PATH", deps()} | lane_env()]
   def suite_env(_suite), do: lane_env()
 
   @doc """

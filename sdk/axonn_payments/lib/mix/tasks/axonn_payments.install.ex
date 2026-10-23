@@ -59,7 +59,10 @@ if Code.ensure_loaded?(Igniter) do
         order: AxonnGen.resource(igniter, Order),
         line: AxonnGen.resource(igniter, OrderLine),
         refund: AxonnGen.resource(igniter, OrderRefund),
-        payments: Module.concat(prefix, Payments)
+        number: AxonnGen.resource(igniter, OrderNumber),
+        payments: Module.concat(prefix, Payments),
+        numbers: Module.concat(prefix, Payments.OrderNumbers),
+        sweep: Module.concat(prefix, Payments.Sweep)
       }
     end
 
@@ -73,10 +76,32 @@ if Code.ensure_loaded?(Igniter) do
       |> AxonnGen.create_module(n.line, order_line(n.line))
       |> AxonnGen.create_module(n.order, order(n))
       |> AxonnGen.create_module(n.refund, order_refund(n))
+      |> AxonnGen.create_module(n.number, order_number(n))
       |> Ash.Domain.Igniter.add_resource_reference(n.domain, n.order)
       |> Ash.Domain.Igniter.add_resource_reference(n.domain, n.refund)
+      |> Ash.Domain.Igniter.add_resource_reference(n.domain, n.number)
       |> interfaces(n)
       |> AxonnGen.create_module(n.payments, payments(n, cart?))
+      |> AxonnGen.create_module(n.numbers, order_numbers(n))
+      |> AxonnGen.create_module(n.sweep, sweep(n))
+      |> AxonnGen.insert(
+        "lib/#{n.app}/application.ex",
+        "Payments.Sweep",
+        "#{inspect(n.repo)},\n",
+        "#{inspect(n.repo)},\n      #{inspect(n.sweep)},\n"
+      )
+      |> AxonnGen.insert(
+        "config/config.exs",
+        "order_numbers:",
+        ~S|import_config "#{config_env()}.exs"|,
+        """
+        config :axonn_payments,
+          order_numbers: #{inspect(n.numbers)},
+          app_name: #{inspect(inspect(n.prefix))}
+
+        import_config "\#{config_env()}.exs"\
+        """
+      )
       |> AxonnGen.create_module(Module.concat(n.web_module, Checkout), component(web))
       |> AxonnGen.create_module(
         Module.concat(n.web_module, CheckoutController),
@@ -152,6 +177,20 @@ if Code.ensure_loaded?(Igniter) do
           ]
       end
       """)
+      |> AxonnGen.append("config/runtime.exs", "AMERIABANK_CLIENT_ID", """
+
+      if config_env() != :test do
+        config :axonn_payments,
+          ameriabank: [
+            client_id: System.get_env("AMERIABANK_CLIENT_ID"),
+            username: System.get_env("AMERIABANK_USERNAME"),
+            password: System.get_env("AMERIABANK_PASSWORD"),
+            mode: System.get_env("AMERIABANK_MODE"),
+            bindings: System.get_env("AMERIABANK_BINDINGS"),
+            language: System.get_env("AMERIABANK_LANGUAGE")
+          ]
+      end
+      """)
       |> AxonnGen.append("config/runtime.exs", "PAYMENT_PROVIDERS", """
 
       if config_env() != :test do
@@ -166,9 +205,13 @@ if Code.ensure_loaded?(Igniter) do
         req_options: [plug: AxonnPayments.Fake],
         webhook_secret: "whsec_test_application"
       """)
+      |> AxonnGen.append("config/test.exs", "Payments.Sweep", """
+
+      config :#{n.app}, #{inspect(n.sweep)}, enabled: false
+      """)
       |> AxonnGen.create_module(
         Module.concat(n.web_module, CheckoutTest),
-        test(n.app, web, inspect(n.repo)),
+        test(n.app, web, inspect(n.repo), inspect(n.payments)),
         :test
       )
     end
@@ -235,7 +278,9 @@ if Code.ensure_loaded?(Igniter) do
           "define :get_order_by_payment, action: :by_payment, args: [:provider, :ref]",
         get_order_by_checkout:
           "define :get_order_by_checkout, action: :by_checkout, args: [:token]",
-        list_orders: "define :list_orders, action: :newest_first"
+        list_orders: "define :list_orders, action: :newest_first",
+        list_unsettled_orders: "define :list_unsettled_orders, action: :unsettled, args: [:now]",
+        schedule_order_check: "define :schedule_order_check, action: :schedule_check"
       ]
       |> Enum.reduce(igniter, fn {name, definition}, igniter ->
         Ash.Domain.Igniter.add_new_code_interface(igniter, n.domain, n.order, name, definition)
@@ -249,6 +294,15 @@ if Code.ensure_loaded?(Igniter) do
         ]
         |> Enum.reduce(igniter, fn {name, definition}, igniter ->
           Ash.Domain.Igniter.add_new_code_interface(igniter, n.domain, n.refund, name, definition)
+        end)
+      end)
+      |> then(fn igniter ->
+        [
+          take_order_number: "define :take_order_number, action: :take",
+          current_order_number: "define :current_order_number, action: :current, args: [:key]"
+        ]
+        |> Enum.reduce(igniter, fn {name, definition}, igniter ->
+          Ash.Domain.Igniter.add_new_code_interface(igniter, n.domain, n.number, name, definition)
         end)
       end)
     end
@@ -336,7 +390,21 @@ if Code.ensure_loaded?(Igniter) do
 
           update :start_payment do
             description "Records the payment a provider opened for the order."
-            accept [:provider, :provider_ref, :payment_url, :attempt, :stripe_session_id]
+            accept [
+              :provider,
+              :provider_ref,
+              :payment_url,
+              :attempt,
+              :stripe_session_id,
+              :payment_started_at,
+              :next_check_at,
+              :earlier_refs
+            ]
+          end
+
+          update :schedule_check do
+            description "Records when the order's payments and refunds are next asked about."
+            accept [:next_check_at, :earlier_refs]
           end
 
           update :mark_paid do
@@ -377,6 +445,13 @@ if Code.ensure_loaded?(Igniter) do
                      (provider == ^arg(:provider) and provider_ref == ^arg(:ref)) or
                        (^arg(:provider) == "stripe" and stripe_session_id == ^arg(:ref))
                    )
+          end
+
+          read :unsettled do
+            description "Orders whose payments or refunds are due to be asked about again."
+            argument :now, :utc_datetime_usec, allow_nil?: false
+            filter expr(not is_nil(next_check_at) and next_check_at <= ^arg(:now))
+            prepare build(sort: [next_check_at: :asc], load: [:refunds])
           end
 
           read :by_checkout do
@@ -429,6 +504,13 @@ if Code.ensure_loaded?(Igniter) do
           attribute :checkout_token, :string
           attribute :stripe_session_id, :string, public?: true
           attribute :paid_at, :utc_datetime_usec, public?: true
+          attribute :payment_started_at, :utc_datetime_usec
+          attribute :next_check_at, :utc_datetime_usec
+
+          attribute :earlier_refs, {:array, :map} do
+            allow_nil? false
+            default []
+          end
 
           create_timestamp :inserted_at, public?: true
         end
@@ -450,6 +532,170 @@ if Code.ensure_loaded?(Igniter) do
           identity :unique_stripe_session, [:stripe_session_id]
           identity :unique_payment, [:provider, :provider_ref]
           identity :unique_checkout, [:checkout_token]
+        end
+      end
+      """
+    end
+
+    defp order_number(n) do
+      """
+      defmodule #{inspect(n.number)} do
+        @moduledoc \"\"\"
+        The order numbers a provider that keys payments by an integer takes
+        (`design/FR-433`): one per key and generation, and a number once
+        taken is never taken again.
+        \"\"\"
+
+        use Ash.Resource,
+          otp_app: :#{n.app},
+          domain: #{inspect(n.domain)},
+          data_layer: AshPostgres.DataLayer
+
+        postgres do
+          table "order_numbers"
+          repo #{inspect(n.repo)}
+        end
+
+        actions do
+          defaults [:read]
+
+          create :take do
+            description "Takes `number` for generation `generation` of `key`."
+            accept [:key, :generation, :number]
+          end
+
+          read :current do
+            description "The key's newest number."
+            get? true
+            argument :key, :string, allow_nil?: false
+            filter expr(key == ^arg(:key))
+            prepare build(sort: [generation: :desc], limit: 1)
+          end
+        end
+
+        attributes do
+          uuid_primary_key :id
+          attribute :key, :string, allow_nil?: false, public?: true
+
+          attribute :generation, :integer do
+            allow_nil? false
+            public? true
+            constraints min: 0
+          end
+
+          attribute :number, :integer do
+            allow_nil? false
+            public? true
+            constraints min: 1, max: 2_147_483_647
+          end
+
+          create_timestamp :taken_at, public?: true
+        end
+
+        identities do
+          identity :unique_number, [:number]
+          identity :one_number_per_generation, [:key, :generation]
+        end
+      end
+      """
+    end
+
+    defp order_numbers(n) do
+      domain = inspect(n.domain)
+
+      """
+      defmodule #{inspect(n.numbers)} do
+        @moduledoc "`AxonnPayments.OrderNumbers` over `#{inspect(n.number)}` (`design/FR-433`)."
+
+        @behaviour AxonnPayments.OrderNumbers
+
+        @max 2_147_483_647
+        @tries 5
+
+        @impl true
+        def number(key) do
+          case current(key) do
+            {:ok, row} ->
+              {:ok, row.number, {:existing, row.taken_at}}
+
+            :none ->
+              case take(key, 0, @tries) do
+                {:ok, row, :new} -> {:ok, row.number, :new}
+                {:ok, row, :existing} -> {:ok, row.number, {:existing, row.taken_at}}
+                error -> error
+              end
+          end
+        end
+
+        @impl true
+        def renumber(key) do
+          generation =
+            case current(key) do
+              {:ok, row} -> row.generation + 1
+              :none -> 0
+            end
+
+          with {:ok, row, _taken} <- take(key, generation, @tries), do: {:ok, row.number}
+        end
+
+        defp take(_key, _generation, 0), do: {:error, :order_numbers_exhausted}
+
+        defp take(key, generation, tries) do
+          attrs = %{key: key, generation: generation, number: :rand.uniform(@max)}
+
+          case #{domain}.take_order_number(attrs) do
+            {:ok, row} ->
+              {:ok, row, :new}
+
+            {:error, _taken} ->
+              case current(key) do
+                {:ok, row} when row.generation >= generation -> {:ok, row, :existing}
+                _not_yet -> take(key, generation, tries - 1)
+              end
+          end
+        end
+
+        defp current(key) do
+          case #{domain}.current_order_number(key) do
+            {:ok, row} -> {:ok, row}
+            {:error, _none} -> :none
+          end
+        end
+      end
+      """
+    end
+
+    defp sweep(n) do
+      """
+      defmodule #{inspect(n.sweep)} do
+        @moduledoc \"\"\"
+        Runs `#{inspect(n.payments)}.reconfirm_due/0` every minute
+        (`design/FR-434`). `config :#{n.app}, #{inspect(n.sweep)}, enabled: false`
+        leaves it to the caller.
+        \"\"\"
+
+        use GenServer
+
+        @every :timer.minutes(1)
+
+        def start_link(opts), do: GenServer.start_link(__MODULE__, opts, name: __MODULE__)
+
+        @impl true
+        def init(_opts) do
+          if Application.get_env(:#{n.app}, __MODULE__, [])[:enabled] == false,
+            do: :ignore,
+            else: {:ok, schedule(nil)}
+        end
+
+        @impl true
+        def handle_info(:sweep, state) do
+          #{inspect(n.payments)}.reconfirm_due()
+          {:noreply, schedule(state)}
+        end
+
+        defp schedule(state) do
+          Process.send_after(self(), :sweep, @every)
+          state
         end
       end
       """
@@ -499,7 +745,7 @@ if Code.ensure_loaded?(Igniter) do
           read :pending do
             description "Refunds the provider has not settled yet, with their orders."
             filter expr(state == :pending)
-            prepare build(load: [:order])
+            prepare build(load: [:order], sort: [n: :asc])
           end
         end
 
@@ -591,8 +837,13 @@ if Code.ensure_loaded?(Igniter) do
 
         require Logger
 
+        alias AxonnPayments.Clock
         alias AxonnPayments.Notification
         alias AxonnPayments.Provider
+
+        @first_check 60
+        @max_gap 3600
+        @window 25 * 3600
 
         @type line :: %{
                 name: String.t(),
@@ -680,6 +931,10 @@ if Code.ensure_loaded?(Igniter) do
         \"\"\"
         def pay(%{state: :paid} = order, _provider, _return_url), do: {:done, order}
 
+        def pay(%{total_cents: 0} = order, _provider, _return_url) do
+          with {:ok, order} <- #{domain}.mark_order_paid(order, "none", "none"), do: {:done, order}
+        end
+
         def pay(order, provider, return_url) do
           if order.provider == provider.id() and is_binary(order.payment_url),
             do: resume(order, provider, return_url),
@@ -713,6 +968,8 @@ if Code.ensure_loaded?(Igniter) do
             lines: Enum.map(order.lines, &Map.take(&1, [:name, :unit_cents, :quantity]))
           }
 
+          now = Clock.now()
+
           with {:ok, %{ref: ref, redirect: url}} <-
                  provider.start(payment, return_url, Provider.key(payment)),
                {:ok, _order} <-
@@ -721,17 +978,152 @@ if Code.ensure_loaded?(Igniter) do
                    provider_ref: ref,
                    payment_url: url,
                    attempt: attempt,
-                   stripe_session_id: if(provider.id() == "stripe", do: ref)
+                   stripe_session_id: if(provider.id() == "stripe", do: ref),
+                   payment_started_at: now,
+                   next_check_at: DateTime.add(now, @first_check, :second),
+                   earlier_refs: earlier_refs(order, now)
                  }) do
             {:ok, url}
           end
         end
 
-        @doc "Asks the provider of order `id` whether it is paid: `{:paid | :unpaid, order}`."
+        defp earlier_refs(%{provider_ref: nil} = order, now), do: live(order.earlier_refs, now)
+
+        defp earlier_refs(order, now) do
+          replaced = %{
+            "provider" => order.provider,
+            "ref" => order.provider_ref,
+            "started_at" => DateTime.to_iso8601(order.payment_started_at || order.inserted_at)
+          }
+
+          live([replaced | order.earlier_refs], now)
+        end
+
+        defp live(refs, now), do: Enum.filter(refs, &(DateTime.diff(now, started_at(&1)) <= @window))
+
+        defp started_at(%{"started_at" => %DateTime{} = at}), do: at
+
+        defp started_at(%{"started_at" => at}) do
+          {:ok, at, _offset} = DateTime.from_iso8601(at)
+          at
+        end
+
+        @doc \"\"\"
+        Asks again about every order whose check is due (`design/FR-434`):
+        each payment it started that has not settled, then its pending
+        refunds, and schedules its next check. One order's failure is logged
+        and never stops the others.
+        \"\"\"
+        def reconfirm_due(now \\\\ Clock.now()) do
+          for order <- #{domain}.list_unsettled_orders!(now) do
+            try do
+              reconfirm(order, now)
+            rescue
+              error -> Logger.error("order \#{order.id} could not be checked: \#{Exception.message(error)}")
+            end
+          end
+
+          :ok
+        end
+
+        defp reconfirm(order, now) do
+          open = order |> refs() |> live(now) |> Enum.filter(&(asked(order, &1) == :open))
+          waiting? = refunds_waiting?(order)
+
+          #{domain}.schedule_order_check(order, %{
+            next_check_at: next_check(order, open, waiting?, now),
+            earlier_refs: Enum.reject(open, &(&1["ref"] == order.provider_ref))
+          })
+        end
+
+        defp refs(%{state: :pending, provider_ref: ref} = order) when is_binary(ref) do
+          current = %{
+            "provider" => order.provider,
+            "ref" => ref,
+            "started_at" => order.payment_started_at || order.inserted_at
+          }
+
+          [current | order.earlier_refs]
+        end
+
+        defp refs(order), do: order.earlier_refs
+
+        defp asked(order, %{"provider" => id, "ref" => ref}) do
+          with {:ok, provider} <- Provider.fetch(id),
+               true <- provider.configured?() do
+            case provider.payment(ref) do
+              {:ok, %{status: :succeeded}} ->
+                case Notification.confirm(provider, ref, orders()) do
+                  {:ok, _outcome} -> :done
+                  {:error, _unreachable} -> :open
+                end
+
+              {:ok, %{status: :canceled}} ->
+                :done
+
+              _pending_or_unreachable ->
+                :open
+            end
+          else
+            _not_configured ->
+              Logger.warning("order \#{order.id}: \#{id} is not configured, so its payment cannot be confirmed")
+              :open
+          end
+        end
+
+        defp refunds_waiting?(order) do
+          pending = order.refunds |> Enum.filter(&(&1.state == :pending)) |> Enum.sort_by(& &1.n)
+
+          case {pending, Provider.fetch(order.provider)} do
+            {[], _provider} ->
+              false
+
+            {pending, {:ok, provider}} ->
+              pending
+              |> Enum.map(&settle_refund(provider, order, &1))
+              |> Enum.any?(&(not match?({:ok, %{state: state}} when state != :pending, &1)))
+
+            {_pending, :error} ->
+              true
+          end
+        end
+
+        defp next_check(order, open, waiting?, now) do
+          gap = order.payment_started_at |> Kernel.||(now) |> then(&DateTime.diff(now, &1)) |> max(@first_check) |> min(@max_gap)
+
+          payment =
+            case open do
+              [] ->
+                nil
+
+              open ->
+                ends = open |> Enum.map(&DateTime.add(started_at(&1), @window, :second)) |> Enum.max(DateTime)
+
+                if DateTime.compare(now, ends) == :lt,
+                  do: Enum.min([DateTime.add(now, gap, :second), ends], DateTime)
+              end
+
+          refund = if waiting?, do: DateTime.add(now, gap, :second)
+
+          case Enum.reject([payment, refund], &is_nil/1) do
+            [] -> nil
+            times -> Enum.min(times, DateTime)
+          end
+        end
+
+        @doc \"\"\"
+        Asks the provider of order `id` whether it is paid: `{:paid | :confirming
+        | :unpaid, order}`. `:confirming` is a payment that a provider sending
+        no notifications still reports started, which may be paid already.
+        \"\"\"
         def confirm_order(id) do
           case get(id) do
-            {:ok, order} -> {status(confirm(order)), order}
-            :error -> {:unpaid, nil}
+            {:ok, order} ->
+              order = confirm(order)
+              {status(order), order}
+
+            :error ->
+              {:unpaid, nil}
           end
         end
 
@@ -762,6 +1154,18 @@ if Code.ensure_loaded?(Igniter) do
         defp confirm(order), do: order
 
         defp status(%{state: :paid}), do: :paid
+
+        defp status(%{provider: id, provider_ref: ref}) when is_binary(ref) do
+          with {:ok, provider} <- Provider.fetch(id),
+               false <- Provider.notifies?(provider),
+               {:ok, %{status: status}} when status in [:pending, :waiting_for_capture] <-
+                 provider.payment(ref) do
+            :confirming
+          else
+            _unpaid -> :unpaid
+          end
+        end
+
         defp status(_order), do: :unpaid
 
         @doc \"\"\"
@@ -777,7 +1181,14 @@ if Code.ensure_loaded?(Igniter) do
                {:ok, provider} <- Provider.fetch(order.provider),
                {n, ""} <- Integer.parse(to_string(n)),
                {:ok, refund} <- numbered(order, n, amount) do
-            settle_refund(provider, order, refund)
+            case settle_refund(provider, order, refund) do
+              {:error, reason} = error ->
+                unless refused?(reason), do: check_soon(order)
+                error
+
+              settled ->
+                settled
+            end
           else
             {:error, reason} -> {:error, reason}
             _invalid -> {:error, :not_refundable}
@@ -810,6 +1221,13 @@ if Code.ensure_loaded?(Igniter) do
           end
         end
 
+        defp check_soon(order) do
+          soon = DateTime.add(Clock.now(), @first_check, :second)
+
+          if is_nil(order.next_check_at) or DateTime.compare(order.next_check_at, soon) == :gt,
+            do: #{domain}.schedule_order_check(order, %{next_check_at: soon})
+        end
+
         defp refundable(order, amount) do
           amount = amount |> to_string() |> String.trim() |> String.replace(",", ".")
 
@@ -836,7 +1254,19 @@ if Code.ensure_loaded?(Igniter) do
           do: {:ok, refund}
 
         defp settle_refund(provider, order, %{provider_ref: nil} = refund) do
-          money = %{amount: refund.amount_cents, currency: order.currency}
+          {:ok, %{refunds: refunds}} = #{domain}.get_order(order.id, load: [:refunds])
+          earlier = Enum.filter(refunds, &(&1.n < refund.n and &1.state != :canceled))
+
+          if Enum.any?(earlier, &is_nil(&1.provider_ref)),
+            do: {:error, :earlier_refund_pending},
+            else: send_refund(provider, order, refund, Enum.sum(Enum.map(earlier, & &1.amount_cents)))
+        end
+
+        defp settle_refund(provider, _order, refund),
+          do: settle_refund(provider, nil, refund, refund.provider_ref)
+
+        defp send_refund(provider, order, refund, refunded) do
+          money = %{amount: refund.amount_cents, currency: order.currency, refunded: refunded}
 
           case provider.refund(order.provider_ref, money, Provider.refund_key(order, refund.n)) do
             {:ok, ref} ->
@@ -848,9 +1278,6 @@ if Code.ensure_loaded?(Igniter) do
               {:error, reason}
           end
         end
-
-        defp settle_refund(provider, _order, refund),
-          do: settle_refund(provider, nil, refund, refund.provider_ref)
 
         defp settle_refund(provider, _order, refund, ref) do
           state =
@@ -1038,7 +1465,10 @@ if Code.ensure_loaded?(Igniter) do
             <h2>Thank you. Your order is paid.</h2>
             <.lines :if={@order} lines={@order.lines} currency={@order.currency} />
           </div>
-          <div :if={@status != :paid} class="order-status unpaid" role="status">
+          <div :if={@status == :confirming} class="order-status confirming" role="status">
+            <h2>Your payment is being confirmed. This page updates by itself.</h2>
+          </div>
+          <div :if={@status not in [:paid, :confirming]} class="order-status unpaid" role="status">
             <h2>The payment did not complete.</h2>
             <p><a href="/checkout">Back to checkout</a></p>
           </div>
@@ -1143,6 +1573,11 @@ if Code.ensure_loaded?(Igniter) do
               |> put_flash(:error, "That way to pay is not available. Please choose another.")
               |> redirect(to: "/checkout")
 
+            {:error, :amount_not_accepted} ->
+              conn
+              |> put_flash(:error, "This order cannot be paid this way. Please choose another way to pay.")
+              |> redirect(to: "/checkout")
+
             {:error, reason} ->
               Logger.warning("checkout could not open a payment: \#{inspect(reason)}")
 
@@ -1151,6 +1586,8 @@ if Code.ensure_loaded?(Igniter) do
               |> redirect(to: "/checkout")
           end
         end
+
+        defp chosen(%{total_cents: 0}, _id), do: {:ok, nil}
 
         defp chosen(order, id) do
           case {Payments.offered(order.currency), id} do
@@ -1231,6 +1668,7 @@ if Code.ensure_loaded?(Igniter) do
         def show(assigns) do
           ~H\"\"\"
           <main class="order-confirmation">
+            <meta :if={@status == :confirming} http-equiv="refresh" content="10" />
             <h1>Your order</h1>
             <#{web}.Checkout.notice mode={@mode} />
             <#{web}.Checkout.order_status status={@status} order={@order} />
@@ -1462,6 +1900,12 @@ if Code.ensure_loaded?(Igniter) do
               {:error, :stale} ->
                 put_flash(conn, :error, "This order was refunded meanwhile. Check it and try again.")
 
+              {:error, :earlier_refund_pending} ->
+                put_flash(conn, :info, "This refund is sent once the previous one is.")
+
+              {:error, :awaiting_settlement} ->
+                put_flash(conn, :info, "The bank settles the payment first; the refund is sent then.")
+
               {:error, _reason} ->
                 put_flash(conn, :error, "The refund could not be made. Please try again later.")
             end
@@ -1527,7 +1971,7 @@ if Code.ensure_loaded?(Igniter) do
       """
     end
 
-    defp test(app, web, repo) do
+    defp test(app, web, repo, payments) do
       """
       defmodule #{web}.CheckoutTest do
         use ExUnit.Case, async: false
@@ -1792,6 +2236,110 @@ if Code.ensure_loaded?(Igniter) do
 
           intent = Fake.session(session["id"])["payment_intent"]
           assert [%{"amount" => 500}, %{"amount" => 500}] = Enum.filter(Fake.refunds(), &(&1["payment_intent"] == intent))
+
+          assert %{rows: [["succeeded"], ["succeeded"]]} =
+                   #{repo}.query!("select state from order_refunds where order_id::text = $1 order by n", [id])
+        end
+
+        defp fake_provider! do
+          Application.delete_env(:axonn_payments, :secret_key)
+          Application.put_env(:axonn_payments, :fake, true)
+          on_exit(fn -> Application.delete_env(:axonn_payments, :fake) end)
+          "/payments/fake/" <> ref = token() |> submit() |> redirected_to(302)
+          ref
+        end
+
+        defp checks(ref) do
+          %{rows: [[id, state, paid_at, started_at, next_check_at]]} =
+            #{repo}.query!(
+              "select id::text, state, paid_at, payment_started_at, next_check_at from orders where provider_ref = $1",
+              [ref]
+            )
+
+          %{id: id, state: state, paid_at: paid_at, started_at: started_at, next_check_at: next_check_at}
+        end
+
+        defp utc(%NaiveDateTime{} = at), do: DateTime.from_naive!(at, "Etc/UTC")
+
+        test "a payment still started reads as being confirmed, and the sweep pays it once" do
+          ref = fake_provider!()
+          %{id: id} = checks(ref)
+
+          html = build_conn() |> get("/order-confirmation?order=" <> id) |> html_response(200)
+          assert html =~ "Your payment is being confirmed. This page updates by itself."
+          assert html =~ ~s(http-equiv="refresh")
+          refute html =~ "Back to checkout"
+
+          {:ok, _paid} = AxonnPayments.Providers.Fake.pay(ref)
+          assert :ok = #{payments}.reconfirm_due(DateTime.add(DateTime.utc_now(), 120, :second))
+          assert %{state: "paid", paid_at: %NaiveDateTime{} = paid_at, next_check_at: nil} = checks(ref)
+
+          assert build_conn() |> get("/order-confirmation?order=" <> id) |> html_response(200) =~ "Your order is paid"
+          assert %{paid_at: ^paid_at} = checks(ref)
+        end
+
+        test "an abandoned payment is asked at most hourly and never after 25 hours" do
+          ref = fake_provider!()
+          %{started_at: started_at, next_check_at: first} = checks(ref)
+          started_at = utc(started_at)
+          assert DateTime.diff(utc(first), started_at) == 60
+
+          times =
+            Stream.unfold(utc(first), fn
+              nil ->
+                nil
+
+              at ->
+                :ok = #{payments}.reconfirm_due(at)
+                next = checks(ref).next_check_at
+                {at, next && utc(next)}
+            end)
+            |> Enum.take(100)
+
+          assert length(times) < 100
+          assert times == Enum.sort(times, DateTime)
+          assert Enum.all?(Enum.zip(times, tl(times)), fn {a, b} -> DateTime.diff(b, a) <= 3600 end)
+          assert DateTime.diff(List.last(times), started_at) <= 25 * 3600
+          assert DateTime.diff(List.last(times), started_at) > 24 * 3600
+          assert %{state: "pending", next_check_at: nil} = checks(ref)
+        end
+
+        test "an order number is one per key, and a renumbered key gets one no key held" do
+          numbers = #{payments}.OrderNumbers
+          {:ok, n, :new} = numbers.number("order-a-1")
+          assert {:ok, ^n, {:existing, %DateTime{}}} = numbers.number("order-a-1")
+          {:ok, m, :new} = numbers.number("order-b-1")
+          assert m != n
+          {:ok, r} = numbers.renumber("order-a-1")
+          assert r not in [n, m]
+          assert {:ok, ^r, {:existing, _taken}} = numbers.number("order-a-1")
+
+          taken =
+            1..20
+            |> Enum.map(fn _ -> Task.async(fn -> numbers.number("order-c-1") end) end)
+            |> Enum.map(&Task.await/1)
+
+          assert [{:ok, c, _}] = Enum.uniq_by(taken, fn {:ok, number, _} -> number end)
+          assert c not in [n, m, r]
+        end
+
+        test "a refund waits for the one before it to be sent" do
+          session = checkout!()
+          Fake.pay(session["id"])
+          id = order_id(session["id"])
+          build_conn() |> get("/order-confirmation?order=" <> id) |> html_response(200)
+          owner = fn -> as_owner(build_conn(), :#{app}) end
+          intent = Fake.session(session["id"])["payment_intent"]
+
+          Fake.answer_next_refund(409)
+          owner.() |> post("/owner/orders/\#{id}/refund", %{"amount" => "5,00", "n" => "0"})
+          conn = owner.() |> post("/owner/orders/\#{id}/refund", %{"amount" => "5,00", "n" => "1"})
+
+          assert Phoenix.Flash.get(conn.assigns.flash, :info) =~ "once the previous one is"
+          assert [%{"amount" => 500}] = Enum.filter(Fake.refunds(), &(&1["payment_intent"] == intent))
+
+          assert owner.() |> get("/owner/orders") |> html_response(200)
+          assert [_first, _second] = Enum.filter(Fake.refunds(), &(&1["payment_intent"] == intent))
 
           assert %{rows: [["succeeded"], ["succeeded"]]} =
                    #{repo}.query!("select state from order_refunds where order_id::text = $1 order by n", [id])

@@ -1192,8 +1192,8 @@ call it with Axonn's data.
 The scenario-to-test links, grader `source_of` references, `promoted-to:`
 pointers, archived-scenario promotion, change shape, change status and
 requirement-id checks, and the mutation recorder that writes into a
-change's `tasks.md`, SHALL live in the framework package
-`sdk/gatehouse_openspec` under `Gatehouse.OpenSpec`. That package SHALL
+change's `tasks.md`, SHALL live in the standalone library package
+`packages/gatehouse_openspec` under `Gatehouse.OpenSpec`. That package SHALL
 depend on `gatehouse` and nothing else beyond `ex_doc` for `:dev`, SHALL
 name no `Axonn`, `AxonnWeb` or `Ops` module and no `apps/`, `packages/` or
 `ops/` path, and SHALL read its paths from `openspec:` in `.gatehouse.exs`,
@@ -1204,7 +1204,7 @@ a key it claims through `Gatehouse.Config.Section`. Axonn's
 baseline merge driver SHALL stay in `gatehouse`.
 
 #### Scenario: the package names no product {#verification/FR-068/S1}
-- **WHEN** every file under `sdk/gatehouse_openspec/lib` and `sdk/gatehouse_openspec/mix.exs` is read
+- **WHEN** every file under `packages/gatehouse_openspec/lib` and `packages/gatehouse_openspec/mix.exs` is read
 - **THEN** none names `Axonn`, `AxonnWeb`, `Ops.`, `apps/`, `packages/` or `ops/`
 - **AND** `mix.exs` declares `gatehouse` and no dependency other than `ex_doc` for `:dev`
 
@@ -1247,3 +1247,18 @@ line that carries no tree hash SHALL be ignored, so the step runs.
 #### Scenario: a name-only ledger skips nothing {#verification/FR-069/S4}
 - **WHEN** `_build/prepush.passed` holds step names written before this requirement, with no tree hash
 - **THEN** prepush runs every step
+
+### Requirement: `verification/FR-070` — a requirement id ADDED twice is reported with the next free id
+
+When two open changes ADD one requirement id, or a change ADDs an id a
+spec already holds, `openspec.check` SHALL fail with a finding that names
+the id, every change that claims it, and the next free id of its
+namespace. The next free id SHALL be one past the highest id of that
+namespace on any requirement heading in the specs, the open changes or
+the archive. Several collisions in one namespace SHALL be given
+consecutive ids.
+
+#### Scenario: two changes ADD the same platform ids {#verification/FR-070/S1}
+- **WHEN** `platform` holds `platform/FR-054`, `publish-packages-to-hex` ADDs `platform/FR-055` and `FR-056`, and `split-the-framework-into-its-own-repo` ADDs `platform/FR-055`, `FR-056` and `FR-057`
+- **THEN** one finding names `platform/FR-055`, both changes and `next free: platform/FR-058`
+- **AND** one names `platform/FR-056`, both changes and `next free: platform/FR-059`

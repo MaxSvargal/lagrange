@@ -1,0 +1,191 @@
+defmodule Gatehouse.PackageSurfaceTest do
+  @moduledoc """
+  `platform/FR-040/S1` -- an export only its own package calls is reported.
+  `platform/FR-040/S2` -- a DSL option no consumer sets is reported.
+  `platform/FR-040/S3` -- the check holds a package to its baseline and ceiling.
+  `platform/FR-041/S1` -- an evaluator in a package is reported.
+  `platform/FR-041/S2` -- a rule held as data is reported.
+  `platform/FR-042/S1` -- a read outside the Config module is reported.
+  """
+  use ExUnit.Case, async: true
+
+  import ExUnit.CaptureIO
+
+  alias Gatehouse.PackageSurface
+
+  @moduletag :tmp_dir
+
+  defp write(root, rel, body) do
+    path = Path.join(root, rel)
+    File.mkdir_p!(Path.dirname(path))
+    File.write!(path, body)
+  end
+
+  defp package(tmp, files) do
+    root = Path.join(tmp, "pkg")
+    Enum.each(files, fn {rel, body} -> write(root, rel, body) end)
+    root
+  end
+
+  defp consumer(tmp, body) do
+    root = Path.join(tmp, "app")
+    write(root, "lib/app.ex", body)
+    [root]
+  end
+
+  @exports %{
+    "lib/pkg.ex" => """
+    defmodule Pkg do
+      @behaviour Pkg.Handler
+      def used(x), do: x
+      def unused, do: :ok
+      def internal, do: :ok
+      @impl true
+      def handle(x), do: x
+    end
+    """,
+    "lib/pkg/user.ex" => """
+    defmodule Pkg.User do
+      def go, do: Pkg.internal()
+    end
+    """,
+    "test/pkg_test.exs" => """
+    defmodule PkgTest do
+      def t, do: Pkg.unused()
+    end
+    """
+  }
+
+  @tag subject: "platform/FR-040/unused-2-names-the-exports-no"
+  test "unused/2 names the exports no consumer calls", %{tmp_dir: tmp} do
+    root = package(tmp, @exports)
+    consumers = consumer(tmp, "defmodule App do\n  def go, do: Pkg.used(1)\nend\n")
+
+    unused = PackageSurface.unused(root, consumers)
+
+    assert {Pkg, :internal, 0} in unused
+    assert {Pkg, :unused, 0} in unused
+    refute Enum.any?(unused, fn {m, f, _} -> m == Pkg and f in [:used, :handle] end)
+  end
+
+  @dsl """
+  defmodule Pkg.Dsl do
+    @step %Spark.Dsl.Entity{
+      name: :step,
+      target: Pkg.Step,
+      schema: [
+        retries: [type: :integer],
+        backoff: [type: :integer]
+      ]
+    }
+    @steps %Spark.Dsl.Section{name: :steps, entities: [@step]}
+    use Spark.Dsl.Extension, sections: [@steps]
+  end
+  """
+
+  @tag subject: "platform/FR-040/unused-options-2-names-the-options"
+  test "unused_options/2 names the options no consumer sets", %{tmp_dir: tmp} do
+    root = package(tmp, %{"lib/pkg/dsl.ex" => @dsl})
+
+    consumers =
+      consumer(
+        tmp,
+        "defmodule App.Flow do\n  steps do\n    step :a do\n      retries 3\n    end\n  end\nend\n"
+      )
+
+    assert Enum.sort(PackageSurface.options(root)) == [:backoff, :retries]
+    assert PackageSurface.unused_options(root, consumers) == [:backoff]
+  end
+
+  @tag subject: "platform/FR-040/check-2-passes-within-the-baseline"
+  test "check/2 passes within the baseline and reports outside it", %{tmp_dir: tmp} do
+    root =
+      package(tmp, %{
+        "lib/pkg.ex" => "defmodule Pkg do\n  def used, do: :ok\n  def spare, do: :ok\nend\n",
+        "lib/pkg/dsl.ex" => @dsl,
+        "surface.baseline" => "unused Pkg.spare/0\noption backoff\n",
+        "options.ceiling" => "options 2\n"
+      })
+
+    consumers =
+      consumer(tmp, "defmodule App do\n  def go, do: Pkg.used()\n  def f, do: (retries 3)\nend\n")
+
+    assert PackageSurface.check(root, consumers) == :ok
+
+    write(root, "lib/pkg/extra.ex", "defmodule Pkg.Extra do\n  def lonely, do: :ok\nend\n")
+    assert reported(fn -> PackageSurface.check(root, consumers) end) =~ "Pkg.Extra.lonely/0"
+
+    File.rm!(Path.join(root, "lib/pkg/extra.ex"))
+    write(root, "options.ceiling", "options 1\n")
+    assert reported(fn -> PackageSurface.check(root, consumers) end) =~ "options.ceiling"
+  end
+
+  defp reported(fun), do: capture_io(fn -> assert fun.() == :ok end)
+
+  @tag subject: "platform/FR-041/logic-as-data-1-names-evaluator"
+  test "logic_as_data/1 names evaluator calls and not parsing", %{tmp_dir: tmp} do
+    root =
+      package(tmp, %{
+        "lib/pkg/eval.ex" =>
+          "defmodule Pkg.Eval do\n  def run(s), do: Code.eval_string(s)\nend\n",
+        "lib/pkg/parse.ex" =>
+          "defmodule Pkg.Parse do\n  def run(s), do: Code.string_to_quoted!(s)\nend\n"
+      })
+
+    found = PackageSurface.logic_as_data(root)
+
+    assert Enum.any?(found, fn {file, _line, form} ->
+             file == "lib/pkg/eval.ex" and form =~ "Code.eval_string"
+           end)
+
+    refute Enum.any?(found, fn {file, _, _} -> file == "lib/pkg/parse.ex" end)
+  end
+
+  @tag subject: "platform/FR-041/logic-as-data-1-names-rules"
+  test "logic_as_data/1 names rules held as data and not plain fields", %{tmp_dir: tmp} do
+    root =
+      package(tmp, %{
+        "lib/pkg/policy.ex" => """
+        defmodule Pkg.Policy do
+          use Ash.Resource
+
+          attributes do
+            attribute :rules, :map
+            attribute :name, :string
+          end
+        end
+        """,
+        "lib/pkg/dsl.ex" => """
+        defmodule Pkg.Dsl do
+          @gate %Spark.Dsl.Entity{name: :gate, target: Pkg.Gate, schema: [condition: [type: :string]]}
+        end
+        """
+      })
+
+    forms = Enum.map(PackageSurface.logic_as_data(root), fn {_, _, form} -> form end)
+
+    assert "attribute rules" in forms
+    assert "option condition" in forms
+    refute "attribute name" in forms
+  end
+
+  @tag subject: "platform/FR-042/env-reads-1-names-reads-outside"
+  test "env_reads/1 names reads outside the Config module", %{tmp_dir: tmp} do
+    root =
+      package(tmp, %{
+        "lib/pkg/config.ex" => """
+        defmodule Pkg.Config do
+          def get(key), do: Application.get_env(:pkg, key, nil)
+        end
+        """,
+        "lib/pkg/worker.ex" => """
+        defmodule Pkg.Worker do
+          def a, do: Application.fetch_env!(:pkg, :a)
+          def b, do: Pkg.Config.get(:b)
+        end
+        """
+      })
+
+    assert [{"lib/pkg/worker.ex", 2}] = PackageSurface.env_reads(root)
+  end
+end

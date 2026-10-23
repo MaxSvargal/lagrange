@@ -8,11 +8,12 @@ defmodule AxonnPayments.MixProject do
       app: :axonn_payments,
       version: @version,
       elixir: "~> 1.17",
+      elixirc_paths: elixirc_paths(Mix.env()),
       start_permanent: false,
       deps: deps(),
       lockfile: lockfile(),
       description:
-        "Orders and subscription charges paid through Stripe or YooKassa: a payment " <>
+        "Orders and subscription charges paid through Stripe, YooKassa or AmeriaBank: a payment " <>
           "counts only once the payment fetched from its provider confirms it.",
       package: [
         licenses: ["MIT"],
@@ -27,7 +28,10 @@ defmodule AxonnPayments.MixProject do
     ]
   end
 
-  def application, do: [extra_applications: [:logger, :crypto]]
+  def application, do: [extra_applications: [:logger, :crypto, :xmerl]]
+
+  defp elixirc_paths(:test), do: ["lib", "test/support"]
+  defp elixirc_paths(_env), do: ["lib"]
 
   defp lockfile do
     umbrella = Path.expand("../../mix.lock", __DIR__)
@@ -46,17 +50,19 @@ defmodule AxonnPayments.MixProject do
         AxonnPayments.RemoteIp
       ],
       Subscriptions: [AxonnPayments.Renewal, AxonnPayments.Period, AxonnPayments.Proration],
-      Providers: [AxonnPayments.Provider, AxonnPayments.Stripe, ~r/^AxonnPayments\.Providers\./],
-      Testing: [AxonnPayments.Fake, AxonnPayments.Clock]
+      Providers: [AxonnPayments.Provider, AxonnPayments.OrderNumbers, AxonnPayments.Stripe, ~r/^AxonnPayments\.Providers\./],
+      Testing: [AxonnPayments.Fake, AxonnPayments.Clock, AxonnPayments.Config]
     ]
   end
 
   defp deps do
     [
       {:gatehouse, path: "../gatehouse", only: :test},
+      {:axonn_test_kit, path: "../axonn_test_kit", only: :test},
       {:req, "~> 0.5"},
       {:plug, "~> 1.15"},
       {:jason, "~> 1.4"},
+      {:decimal, "~> 2.0 or ~> 3.0"},
       {:igniter, "~> 0.6", optional: true},
       kit(),
       {:ex_doc, "~> 0.34", only: :dev, runtime: false}

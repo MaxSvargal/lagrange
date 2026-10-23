@@ -39,7 +39,8 @@
 A provider implements `AxonnPayments.Provider`: `id/0`, `name/0`,
 `configured?/0`, `mode/0`, `currencies/0`, `start/3,4`, `notification/3`,
 `refused_status/0`, `payment/1`, `refund/3`, `refund_status/1`,
-`secrets/0`, `hosts/0`, `charge/3`. Outcomes:
+`secrets/0`, `hosts/0`, `charge/3`, and optionally `recurring?/0` and
+`notifies?/0`. Outcomes:
 
 - `start`: `{:ok, %{ref:, redirect:}}` or `{:error, reason}`;
 - `notification`: `{:ok, ref}`, `:ignore` or `{:error, :unverified}`;
@@ -58,12 +59,27 @@ A provider implements `AxonnPayments.Provider`: `id/0`, `name/0`,
   `STRIPE_WEBHOOK_SECRET`).
 - `yookassa: [shop_id:, secret_key:, vat_code:]`; with `vat_code` set,
   payments carry a receipt and need the buyer's email.
-- `providers`: ids in order (`PAYMENT_PROVIDERS`); unset, Stripe then
-  YooKassa.
+- `ameriabank: [client_id:, username:, password:, mode:, bindings:,
+  language:]` (`AMERIABANK_*`); AmeriaBank also needs `order_numbers`, an
+  `AxonnPayments.OrderNumbers` source, and opens its description with
+  `app_name`. Test mode takes exactly 10 AMD; a ref carries its mode, so a
+  started payment stays on the host it began on.
+- `providers`: ids in order (`PAYMENT_PROVIDERS`); unset, Stripe, YooKassa,
+  then AmeriaBank.
 - `fake`: offers `AxonnPayments.Providers.Fake` while no real provider is
   configured.
-- `req_options`, `yookassa_req_options`: merged into every request.
+- `req_options`, `yookassa_req_options`, `ameriabank_req_options`: merged
+  into every request.
 - `trusted_proxies`: CIDRs whose forwarded address is believed.
+
+## Confirming a started payment
+
+A provider whose `notifies?/0` is false (AmeriaBank, the fake) never tells
+the application of a payment: an installed application asks again through
+`<App>.Payments.reconfirm_due/0`, which `<App>.Payments.Sweep` runs every
+minute, for 25 hours after each payment started. Its return page reads
+`:confirming`, not unpaid, while such a provider reports the payment
+started.
 
 ## Fake and Clock
 

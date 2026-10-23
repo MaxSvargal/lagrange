@@ -137,7 +137,7 @@ MEASURED 2026-09-10, the sync report names nine capabilities -- accounts, agents
 
 ### Per-step overhead
 
-MEASURED 2026-10-16 with `ops/scripts/flow_overhead.exs` (from `apps/axonn`: `mix test ../../ops/scripts/flow_overhead.exs`), 200 runs per case, medians divided by five steps. Inserts and jobs count the admission too (thread, run row).
+MEASURED 2026-10-16 with `packages/axonn_engine/test/bench/flow_overhead.exs` (from `packages/axonn_engine`: `mix test test/bench/flow_overhead.exs`), 200 runs per case, medians divided by five steps. Inserts and jobs count the admission too (thread, run row).
 
 | Case | Engine | ms per step | Inserts per step | Oban jobs per step |
 | --- | --- | --- | --- | --- |
@@ -153,7 +153,7 @@ The four flows rows were taken back to back in one run on 2026-10-16. Pure steps
 
 ## The Ash tracer's overhead (`observability/FR-001`)
 
-MEASURED 2026-10-17 with `ops/scripts/tracer_overhead.exs` (from `apps/axonn`: `mix test ../../ops/scripts/tracer_overhead.exs`): the median of 10,000 `Ash.read!` calls of one `FunnelEvent` row, with and without `Axonn.Observability.AshTracer`, interleaved in blocks of 1,000.
+MEASURED 2026-10-17 with `apps/axonn/test/bench/tracer_overhead.exs` (from `apps/axonn`: `mix test test/bench/tracer_overhead.exs`): the median of 10,000 `Ash.read!` calls of one `FunnelEvent` row, with and without `Axonn.Observability.AshTracer`, interleaved in blocks of 1,000.
 
 | Run | With | Without | Overhead |
 | --- | --- | --- | --- |

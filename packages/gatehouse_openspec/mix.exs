@@ -1,0 +1,35 @@
+defmodule Gatehouse.OpenSpec.MixProject do
+  use Mix.Project
+
+  @version "0.1.0"
+
+  def project do
+    [
+      app: :gatehouse_openspec,
+      version: @version,
+      elixir: "~> 1.18",
+      start_permanent: false,
+      deps: deps(),
+      test_ignore_filters: [&String.starts_with?(&1, ["test/support/", "test/fixtures/"])],
+      description:
+        "OpenSpec process checks for gatehouse: change shape, validity, requirement ids, " <>
+          "status, scenario-to-test links, promoted pointers, grader references and the " <>
+          "mutation recorder that writes into a change's tasks.md.",
+      package: [
+        licenses: ["MIT"],
+        links: %{},
+        files: ~w(lib mix.exs README.md usage-rules.md CHANGELOG.md LICENSE)
+      ],
+      docs: [main: "readme", extras: ["README.md", "usage-rules.md", "CHANGELOG.md"]]
+    ]
+  end
+
+  def application, do: [extra_applications: [:logger]]
+
+  defp deps do
+    [
+      {:gatehouse, path: "../../sdk/gatehouse"},
+      {:ex_doc, "~> 0.34", only: :dev, runtime: false}
+    ]
+  end
+end

@@ -2,7 +2,7 @@
 # carry. One tab-separated `from`, `to`, `count` line per cross-domain
 # edge, from `apps/axonn/lib/axonn`, counted off the AST.
 #
-#     mix run --no-start ops/scripts/domain_graph.exs --write-baseline
+#     mix ops.domain_graph --write-baseline
 #
 # lowers every count to the measured one and drops vanished edges. It
 # raises nothing without `--allow-raise`.
