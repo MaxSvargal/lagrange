@@ -12,6 +12,7 @@ defmodule Axonn.Engine.Tenants do
   @callback fetch(id :: term()) :: {:ok, tenant()} | {:error, term()}
   @callback fetch!(id :: term(), fields :: [atom()]) :: tenant()
   @callback active() :: [term()]
+  @callback active?(id :: term()) :: boolean()
   @callback house_tenant_id() :: term() | nil
   @callback ensure(id :: term(), name :: String.t()) :: term()
   @callback operator(id :: term()) :: {:ok, struct()} | {:error, term()}
@@ -28,6 +29,9 @@ defmodule Axonn.Engine.Tenants do
   @doc "The ids of the tenants whose runs may proceed."
   def active, do: call(:active, [])
 
+  @doc "Whether the tenant `id`'s runs may proceed."
+  def active?(id), do: call(:active?, [id])
+
   @doc "The house tenant's id, or `nil` when there is none yet."
   def house_tenant_id, do: call(:house_tenant_id, [])
 
@@ -43,10 +47,13 @@ defmodule Axonn.Engine.Tenants do
   defp call(callback, args), do: Axonn.Engine.Binding.call(:tenants, callback, args)
 
   defmodule ListActive do
-    @moduledoc "`AshOban.ListTenants` over `Axonn.Engine.Tenants.active/0` (`agents/FR-442`)."
+    @moduledoc """
+    `AshOban.ListTenants` over `Axonn.Engine.Tenants.active/0`, kept per node
+    by `Axonn.Engine.Tenants.ActiveCache` (`agents/FR-442`, `tenancy/FR-018`).
+    """
     @behaviour AshOban.ListTenants
 
     @impl AshOban.ListTenants
-    def list_tenants(_opts), do: Axonn.Engine.Tenants.active()
+    def list_tenants(_opts), do: Axonn.Engine.Tenants.ActiveCache.active()
   end
 end
