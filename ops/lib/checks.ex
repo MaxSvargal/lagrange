@@ -18,14 +18,18 @@ defmodule Ops.GateAnswers.Check do
   @moduledoc "Literal answers no gate declares, and raw `Gates.decide` calls (`testing/FR-034`)."
   @behaviour Gatehouse.Check
 
+  @compile {:no_warn_undefined, Axonn.Engine.GateAnswers}
+
+  alias Axonn.Engine.GateAnswers
+
   @impl true
   def findings(root) do
-    files = root |> Ops.GateAnswers.test_files() |> Enum.filter(&File.exists?/1)
-    answers = Ops.GateAnswers.findings(files, index: Ops.GateAnswers.index_root(root))
+    files = root |> GateAnswers.test_files() |> Enum.filter(&File.exists?/1)
+    answers = GateAnswers.findings(files, index: GateAnswers.index_root(root))
 
     raw =
-      for call <- Ops.GateAnswers.decide_calls(root),
-          not Ops.GateAnswers.decide_allowed?(call.file),
+      for call <- GateAnswers.decide_calls(root),
+          not GateAnswers.decide_allowed?(call.file),
           do:
             Map.put(
               %{call | file: Path.join(root, call.file)},

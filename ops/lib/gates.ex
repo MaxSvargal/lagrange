@@ -1116,12 +1116,7 @@ defmodule Ops.Gates do
     end
   end
 
-  defp gate_answers(argv) do
-    case Ops.GateAnswers.main(argv) do
-      [] -> Mix.shell().info("gate_answers: clean")
-      findings -> Mix.raise("gate answers report:\n" <> Enum.join(findings, "\n"))
-    end
-  end
+  defp gate_answers(argv), do: Mix.Task.rerun("axonn.engine.gate_answers", argv)
 
   defp test_put_env(argv) do
     case Ops.TestPutEnv.main(argv) do

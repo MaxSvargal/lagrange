@@ -69,7 +69,7 @@ defmodule Ops.DiffScope do
   @reference_layers ~r{\A(?:(?:apps|packages|sdk)/[^/]+/lib/|ops/contexts\.exs\z|ops/lib/reference_layers\.ex\z|ops/scripts/reference_layers\.exs\z)}
   @boundary_opt_outs ~r{\A(?:apps/[^/]+/lib/.+\.ex\z|ops/baselines/boundary_opt_outs\.tsv\z|sdk/gatehouse/lib/gatehouse/boundary_opt_outs\.ex\z|ops/scripts/boundary_opt_outs\.exs\z)}
 
-  @package_surface ~r{\A(?:packages/|(?:apps|sdk)/[^/]+/(?:lib|test|dev)/.+\.exs?\z|ops/lib/package_surface\.ex\z)}
+  @package_surface ~r{\A(?:packages/|(?:apps|sdk)/[^/]+/(?:lib|test|dev)/.+\.exs?\z|ops/lib/kit_surface\.ex\z)}
 
   @usage_rules ~r{\A(?:mix\.(?:exs|lock)\z|(?:packages|sdk)/[^/]+/(?:usage-rules\.md\z|usage-rules/|lib/mix/tasks/)|\.claude/skills/)}
 
@@ -237,7 +237,10 @@ defmodule Ops.DiffScope do
     tests = Enum.filter(paths, &Regex.match?(@gate_answer_test, &1))
 
     cond do
-      Enum.any?(paths, &(&1 == "ops/lib/gate_answers.ex" or gate_source?(&1, read))) ->
+      Enum.any?(
+        paths,
+        &(&1 == "packages/axonn_engine/lib/axonn/engine/gate_answers.ex" or gate_source?(&1, read))
+      ) ->
         {:run, []}
 
       tests == [] ->

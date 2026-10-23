@@ -54,7 +54,7 @@ the destinations of upward `belongs_to`s (`environment_resource:`,
 `project_resource:`, `member_resource:`). `Ops.DomainGraph.upward/2` reports
 an upward edge; the baseline test fails on one outside its allowance.
 
-Mix tasks: operator tasks (seeds, db roles, operators) are in `lib/mix/tasks/`; process tasks (`openspec.*`, `mutants.*`, `verify.change`, `axonn.run.trace`, diff scoping for `precommit`) in `dev/mix_tasks/`; test infrastructure (`axonn.test.container`, `axonn.test.db`) in `test/mix_tasks/`.
+Mix tasks: operator tasks (seeds, db roles, operators) are in `lib/mix/tasks/`; process tasks (`openspec.*`, `mutants.*`, `verify.change`, `axonn.run.trace`, `axonn.run.timeline`, diff scoping for `precommit`) in `dev/mix_tasks/`; test infrastructure (`axonn.test.container`, `axonn.test.db`) in `test/mix_tasks/`.
 
 ## `apps/axonn_web` — the studio (`AxonnWeb.*`)
 
@@ -94,7 +94,7 @@ and it has its own daisyUI components. Capability: `admin-console`.
 | `packages/axonn_web_kit/` | Web code both apps share: downloads, security headers, origins, live revocation, passkey JS |
 | `openspec/specs/<capability>/` | How the system behaves today |
 | `openspec/changes/` | Work in flight; `archive/` is frozen history |
-| `ops/scripts/` | `run_timeline.exs`, `domain_inventory.exs`, `domain_graph.exs`, `context_exports.exs`, the frozen-corpus checks |
+| `ops/scripts/` | `domain_inventory.exs`, `domain_graph.exs`, `context_exports.exs`, the frozen-corpus checks |
 | `ops/` | `axonn_ops`: Axonn's gates (`Ops.Gates`), planner, source rules and graph sources |
 | `sdk/gatehouse/`, `packages/gatehouse_openspec/` | The dev tooling the root aliases call (gates, tests, mutation, `Gatehouse.Graph`) and its OpenSpec checks; configured by `.gatehouse.exs` |
 | `.loop/` | What the pawl runner reads |
