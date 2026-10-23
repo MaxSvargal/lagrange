@@ -346,6 +346,7 @@ defmodule Axonn.Tenancy.Tenant do
       change(SetStateChangedAt)
       change({EmitLifecycleTelemetry, event: :resumed})
       change(BroadcastStateChange)
+      change(Axonn.Tenancy.Changes.QueueResumedJobs)
     end
 
     update :set_plan do

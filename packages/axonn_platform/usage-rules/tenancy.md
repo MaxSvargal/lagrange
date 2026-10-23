@@ -43,6 +43,9 @@ MyApp.Workers.Reindex.new(%{tenant_id: tenant.id, project_id: project.id})
 - A job that keeps or reports work a person already has (storing their
   design, a failure mail) takes `mode: :system`: it still runs for a
   suspended tenant and gets `Axonn.Scope.system_opts/1` instead of a scope.
+- A job a suspension cancelled runs again when the tenant resumes, once,
+  unless an offboarding came first. A periodic sweep whose next pass covers
+  the tenant takes `resume: false`; `:system` jobs default to it.
 
 ## Join the lifecycle through configuration
 
