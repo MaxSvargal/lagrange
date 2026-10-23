@@ -1227,21 +1227,20 @@ defmodule Axonn.Engine.Flow.Runner do
     |> Ash.Query.filter(
       run_id == ^run_id and not is_nil(finished_at) and is_nil(item) and is_nil(variant)
     )
-    |> Ash.Query.sort(inserted_at: :asc)
+    |> Ash.Query.distinct([:role])
+    |> Ash.Query.distinct_sort(inserted_at: :desc, id: :desc)
     |> Ash.Query.select([:id, :role, :step_kind])
     |> Ash.read!(authorize?: false)
-    |> Engine.load_stage_products()
-    |> Enum.reduce(%{"input" => run.input}, fn stage, state ->
-      Map.put(state, to_string(stage.role), result_of(stage))
+    |> then(fn stages ->
+      outputs = stages |> Enum.map(& &1.id) |> Engine.stage_products_of(:output)
+
+      Map.new(stages, &{to_string(&1.role), result_of(&1.step_kind, outputs[&1.id])})
     end)
+    |> then(&Map.merge(%{"input" => run.input}, &1))
   end
 
-  defp result_of(%Stage{step_kind: kind} = stage) do
-    case {kind, Engine.stage_product(stage, :output)} do
-      {:map, %{"results" => results}} -> results
-      {_kind, output} -> output
-    end
-  end
+  defp result_of(:map, %{"results" => results}), do: results
+  defp result_of(_kind, output), do: output
 
   defp put_new(map, _key, nil), do: map
   defp put_new(map, key, value), do: Map.put(map, key, value)
