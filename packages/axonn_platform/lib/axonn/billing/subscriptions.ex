@@ -508,8 +508,19 @@ defmodule Axonn.Billing.Subscriptions do
       amount: charge.amount,
       currency: charge.currency,
       ref: charge.ref,
-      description: description(charge)
+      description: description(charge),
+      return_url: billing_page()
     }
+  end
+
+  defp billing_page do
+    case Axonn.Config.get_env(:axonn, :identity_base_url) do
+      url when is_binary(url) and url != "" ->
+        String.trim_trailing(url, "/") <> "/workspace/organization/settings?section=billing"
+
+      _unset ->
+        nil
+    end
   end
 
   defp description(%{kind: :plan_change}), do: "Plan change"
