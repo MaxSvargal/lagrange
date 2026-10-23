@@ -42,7 +42,8 @@ defmodule Axonn.Engine.Pause do
 
   @doc """
   Parks `run` on a `:paused` gate and returns the gate. The run is parked as
-  part of opening it; a caller that wants the parked run reads it back.
+  part of opening it; a caller that wants the parked run reads it back. Work
+  that does not park is logged, and the pause still holds (`studio/FR-421`).
 
   ## Options
 
@@ -69,15 +70,23 @@ defmodule Axonn.Engine.Pause do
       #
       # Work that refuses to park comes back as an error; the gate stays open
       # either way, so the run is parked whatever this says.
-      with {:ok, _parked} <-
-             Pipelines.call(
-               Pipelines.lifecycle(),
-               :on_pause,
-               [run.id, AshOpts.take_or_unauthorized(opts)],
-               {:ok, []}
-             ) do
-        {:ok, gate}
+      case Pipelines.call(
+             Pipelines.lifecycle(),
+             :on_pause,
+             [run.id, AshOpts.take_or_unauthorized(opts)],
+             {:ok, []}
+           ) do
+        {:ok, _parked} ->
+          :ok
+
+        {:error, reason} ->
+          Logger.warning(
+            "agents: run #{run.id} paused, but its work did not park: " <>
+              inspect(reason)
+          )
       end
+
+      {:ok, gate}
     end
   end
 
