@@ -42,7 +42,7 @@ defmodule AxonnMedia.MixProject do
 
   defp deps do
     [
-      {:gatehouse, path: "../../sdk/gatehouse", only: :test},
+      {:gatehouse, path: "../../packages/gatehouse", only: :test},
       {:req, "~> 0.5"},
       {:jason, "~> 1.2"},
       {:plug, "~> 1.15", only: :test}

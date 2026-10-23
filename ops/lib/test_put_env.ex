@@ -6,7 +6,7 @@ defmodule Ops.TestPutEnv do
   declaration that replaces it. A call on an application no project or
   dependency defines is a fake application's own environment and is not
   reported; neither is a file of a project that cannot read `Axonn.Config`
-  (`sdk/*`, and packages that do not depend on `axonn_resource`), nor an OS
+  (a package that depends on neither `axonn_resource` nor `axonn_platform`), nor an OS
   env write in one of `@os_env_sites`. Reads source.
   The calls are the `put_env` and `os_env` rows of `AxonnGen.TestHygiene`.
   """
@@ -15,7 +15,6 @@ defmodule Ops.TestPutEnv do
   @tests [
     "apps/*/test/**/*_test.exs",
     "packages/*/test/**/*_test.exs",
-    "sdk/*/test/**/*_test.exs",
     "apps/*/test/support/**/*.ex",
     "packages/*/test/support/**/*.ex"
   ]
@@ -147,7 +146,7 @@ defmodule Ops.TestPutEnv do
 
   defp known_apps do
     projects =
-      ["deps/*", "apps/*", "packages/*", "sdk/*"]
+      ["deps/*", "apps/*", "packages/*"]
       |> Enum.flat_map(&Path.wildcard(Path.join(@root, &1)))
       |> Enum.map(&String.to_atom(Path.basename(&1)))
 

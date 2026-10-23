@@ -109,7 +109,8 @@ no reason to copy code or narrow a change. The home is the first that fits:
 1. an existing package of the code's layer (`ops/layers.exs`);
 2. a new `packages/axonn_<name>` copied from `packages/axonn_media`, its
    path listed under its layer in `ops/layers.exs`;
-3. `sdk/`, for code a tenant application installs.
+3. a new package in a `library`, `tenant_runtime` or `platform_client`
+   role, for code a tenant application installs.
 
 `apps/axonn_web` is no shared home (`axonn_admin` takes it in tests only):
 web code two apps share goes to a package on `plug`.
@@ -187,19 +188,19 @@ Two checks hold it:
   `@tag criterion: "..."` so coverage is computable and repeat failures are
   fingerprintable.
 - Migrations: `mix ash.codegen <descriptive_lower_snake_case>`.
-- Two package trees, split by who installs them
-  (`give-tenant-apps-their-own-package-tree`):
-  - `packages/` is Axonn's own, layered as ADR 0008. A `library` package
-    takes its own root (`AxonnMedia`); the rest live under `Axonn.*`.
-    Products stay in `apps/`.
-  - `sdk/` is what a tenant application installs. Generated code names
-    only `AxonnApp` modules (`platform/FR-014`), and an application depends
-    on them by `AxonnGen.dependencies/0`. Their names are written into
-    tenant source: treat them as public API and change them only
-    additively.
-  - Axonn may depend on `sdk/`; an `sdk/` package depends on no Axonn
-    package and names no `Axonn.*` module. It meets the platform over
-    HTTP only.
+- One package tree, `packages/`; a package's role is the `ops/layers.exs`
+  layer that names its directory (`platform/FR-011`):
+  - `framework` and `platform` packages are Axonn's own, layered as ADR 0008.
+    A `library` package takes its own root (`AxonnMedia`); the rest live
+    under `Axonn.*`. Products stay in `apps/`.
+  - `library`, `tenant_runtime` and `platform_client` packages are what a
+    tenant application installs. Generated code names only `AxonnApp`
+    modules (`platform/FR-014`), and an application depends on them by
+    `AxonnGen.dependencies/0`. Their names are written into tenant source:
+    treat them as public API and change them only additively.
+  - An installable package depends on no framework or platform package and
+    no app, and names no `Axonn.*` module. It meets the platform over HTTP
+    only.
 
 ## Elixir conventions
 

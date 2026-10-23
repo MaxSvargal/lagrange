@@ -16,7 +16,7 @@ defmodule Axonn.Billing.OneKeyRuleTest do
 
   @umbrella Path.expand("../../../../..", __DIR__)
   @prefixes ~w(sk_live_ rk_live_ sk_test_ rk_test_)
-  @rule "sdk/axonn_payments/lib/axonn_payments/key.ex"
+  @rule "packages/axonn_payments/lib/axonn_payments/key.ex"
 
   describe "billing/FR-012/S2" do
     @tag subject: "Axonn.Billing/mode-1-answers-one-three"
@@ -44,7 +44,7 @@ defmodule Axonn.Billing.OneKeyRuleTest do
     @tag subject: "Axonn.Billing/module-rule-matches-secret-key"
     test "no module but the rule matches on a secret-key prefix" do
       offenders =
-        ["apps/*/lib/**/*.ex", "packages/*/lib/**/*.ex", "sdk/*/lib/**/*.ex"]
+        ["apps/*/lib/**/*.ex", "packages/*/lib/**/*.ex"]
         |> Enum.flat_map(&Path.wildcard(Path.join(@umbrella, &1)))
         |> Enum.map(&Path.relative_to(&1, @umbrella))
         |> Enum.reject(&(&1 == @rule))

@@ -23,7 +23,7 @@ defmodule Ops.Tiers do
         needs: "AmeriaBank's public test merchant and its `AMERIABANK_*` credentials in `.env`",
         turned_on: "`mix test.live`",
         runs_in: "`mix test.live` on request",
-        lane: {:live, ["sdk/axonn_payments"]}
+        lane: {:live, ["packages/axonn_payments"]}
       ],
       [
         tag: :playwright,

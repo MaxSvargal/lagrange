@@ -42,8 +42,8 @@ defmodule AxonnResource.MixProject do
 
   defp deps do
     [
-      {:gatehouse, path: "../../sdk/gatehouse", only: :test},
-      {:axonn_test_kit, path: "../../sdk/axonn_test_kit", only: :test},
+      {:gatehouse, path: "../../packages/gatehouse", only: :test},
+      {:axonn_test_kit, path: "../../packages/axonn_test_kit", only: :test},
       {:ash, "~> 3.0"},
       {:ash_postgres, "~> 2.0"},
       {:ash_state_machine, "~> 0.2", only: :test},

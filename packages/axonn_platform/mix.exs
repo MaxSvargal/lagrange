@@ -73,10 +73,10 @@ defmodule AxonnPlatform.MixProject do
 
   defp deps do
     [
-      {:gatehouse, path: "../../sdk/gatehouse", only: :test},
-      {:axonn_test_kit, path: "../../sdk/axonn_test_kit", only: :test},
+      {:gatehouse, path: "../../packages/gatehouse", only: :test},
+      {:axonn_test_kit, path: "../../packages/axonn_test_kit", only: :test},
       {:axonn_resource, path: "../axonn_resource", env: Mix.env()},
-      {:axonn_payments, path: "../../sdk/axonn_payments"},
+      {:axonn_payments, path: "../../packages/axonn_payments"},
       {:ash, "~> 3.0"},
       {:picosat_elixir, "~> 0.2"},
       {:ash_postgres, "~> 2.0"},

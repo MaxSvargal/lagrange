@@ -29,6 +29,10 @@ defmodule Ops.ProductTests do
   @browser ~r/^[ \t]*(@moduletag\s+(:playwright\b|\[?[^\n]*\bplaywright:\s*true)|use\s+AxonnWeb\.BrowserCase\b)/m
   @slow_tag ~r/^[ \t]*@moduletag\s+[^\n]*\bslow:\s*"[^"]*\S[^"]*"/m
   @grader ~r{(^|/)openspec/changes/[^/]+/contract/}
+  @source_reads %{
+    "test/promoted/split_the_kit_into_generator_and_runtime/split_the_kit_into_generator_and_runtime_test.exs" =>
+      "`platform/FR-014` reads `axonn_app` and `axonn_gen` source; it was outside this check while they lived under `sdk/`"
+  }
   @source_read ~r/\b(File\.(read!?|stream!|ls!?|exists\?|regular\?)|Path\.wildcard)\(/
   @tree ~S{(lib|test|dev)(/|"|\b)}
   @repo_path Regex.compile!(
@@ -75,8 +79,8 @@ defmodule Ops.ProductTests do
   end
 
   @doc """
-  `:framework_subject`: a test whose subject key names a module a framework
-  package's `lib` defines, matched exactly on the key's module part.
+  `:framework_subject`: a test whose subject key names a module a `framework`
+  or `platform` package's `lib` defines, matched exactly on the key's module part.
   `:browser`: a module that drives a browser outside a
   `use AxonnWeb.Journey, smoke: true`. `:source_read`: a line that reads, or binds for a read, a
   path under an app's or package's `lib/`, `test/` or `dev/` (`testing/FR-026`).
@@ -119,6 +123,7 @@ defmodule Ops.ProductTests do
 
   def findings(dir, :source_read, _opts) do
     for file <- test_files(dir),
+        not Map.has_key?(@source_reads, file),
         source = read(dir, file),
         {rooted, named} = path_attributes(source),
         reads? = Regex.match?(@source_read, source),
@@ -419,11 +424,14 @@ defmodule Ops.ProductTests do
   end
 
   defp build_framework_modules(root) do
+    declaration = Ops.Layers.declaration(root)
+
     paths =
       root
       |> Path.join("packages/*/lib/**/*.ex")
       |> Path.wildcard()
       |> Enum.map(&Path.relative_to(&1, root))
+      |> Enum.filter(&(Ops.Layers.layer(&1, declaration) in [:framework, :platform]))
 
     for {parts, paths} <- Gatehouse.Tests.Closure.defs(root, paths),
         package = Enum.find_value(paths, &package_of/1),

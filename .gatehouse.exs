@@ -10,11 +10,11 @@
   ],
   tests: [
     sources: [
-      "{apps,packages,sdk}/*/{lib,dev,test}/**/*.ex",
-      "{apps,packages,sdk}/*/test/support/**/*.exs",
+      "{apps,packages}/*/{lib,dev,test}/**/*.ex",
+      "{apps,packages}/*/test/support/**/*.exs",
       "ops/lib/**/*.ex"
     ],
-    tests: ["{apps,packages,sdk}/*/test/**/*_test.exs"],
+    tests: ["{apps,packages}/*/test/**/*_test.exs"],
     exclude: ["**/promoted/**/support/**"],
     globals: [
       "mix.lock",
@@ -65,7 +65,7 @@
   extensions: [Gatehouse.OpenSpec],
   openspec: [
     root: "openspec",
-    trees: ["apps", "packages", "sdk"],
+    trees: ["apps", "packages"],
     source_dirs: ["lib", "dev", "priv/repo", "test/support"],
     sources: ["ops/lib"],
     unlinked: "ops/baselines/unlinked_scenarios.baseline"

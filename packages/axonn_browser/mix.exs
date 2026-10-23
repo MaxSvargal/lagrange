@@ -41,7 +41,7 @@ defmodule AxonnBrowser.MixProject do
 
   defp deps do
     [
-      {:gatehouse, path: "../../sdk/gatehouse", only: :test},
+      {:gatehouse, path: "../../packages/gatehouse", only: :test},
       {:axonn_site, path: "../axonn_site", env: Mix.env()},
       {:ex_sandbox,
        github: "FoundryStack/ex_sandbox",

@@ -42,7 +42,7 @@ defmodule AxonnWebKit.MixProject do
 
   defp deps do
     [
-      {:gatehouse, path: "../../sdk/gatehouse", only: :test},
+      {:gatehouse, path: "../../packages/gatehouse", only: :test},
       {:plug, "~> 1.15"},
       {:phoenix, "~> 1.8.7"},
       {:phoenix_live_view, "~> 1.2"},

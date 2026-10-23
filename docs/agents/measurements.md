@@ -62,7 +62,7 @@ out. The instruction won.
 
 ### The overlap registry ("Examples and contracts")
 
-MEASURED 2026-10-16, loading every `*_test.exs` of `apps/*/test` and `sdk/axonn_gen/test`: 12073 tests, 10951 unkeyed, 217 keys held twice: 208 within one module, 9 across modules. The cross-module keys were merged or re-keyed by 2026-10-17 and the baseline dropped. MEASURED 2026-10-19, the same load: `apps/axonn` 7479 tests, 83 unkeyed, 67 keys shared within one module (mostly a `for` loop's cases), none across modules; `apps/axonn_web` 3382 tests, 33 unkeyed, none shared. So only a key two modules hold fails `prepush` (SCR-001).
+MEASURED 2026-10-16, loading every `*_test.exs` of `apps/*/test` and `packages/axonn_gen/test`: 12073 tests, 10951 unkeyed, 217 keys held twice: 208 within one module, 9 across modules. The cross-module keys were merged or re-keyed by 2026-10-17 and the baseline dropped. MEASURED 2026-10-19, the same load: `apps/axonn` 7479 tests, 83 unkeyed, 67 keys shared within one module (mostly a `for` loop's cases), none across modules; `apps/axonn_web` 3382 tests, 33 unkeyed, none shared. So only a key two modules hold fails `prepush` (SCR-001).
 
 ### Routing's suite before its companions ("Examples and contracts")
 

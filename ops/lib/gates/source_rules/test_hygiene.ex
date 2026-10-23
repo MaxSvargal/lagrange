@@ -17,7 +17,7 @@ defmodule Ops.Gates.SourceRules.TestHygiene do
     "apps/*/test/**/*.{ex,exs}",
     "apps/*/dev/test_kit/**/*.ex",
     "packages/*/test/**/*.{ex,exs}",
-    "sdk/*/test/**/*.{ex,exs}"
+    "packages/*/test/**/*.{ex,exs}"
   ]
   @product_apps ["apps/axonn", "apps/axonn_web", "apps/axonn_admin"]
   @practices "docs/agents/testing-practices.md"
@@ -54,10 +54,10 @@ defmodule Ops.Gates.SourceRules.TestHygiene do
       "packages/axonn_site/test/test_helper.exs" => "loads the mutant `GATEHOUSE_MUTANT` names",
       "packages/axonn_web_kit/test/test_helper.exs" =>
         "loads the mutant `GATEHOUSE_MUTANT` names",
-      "sdk/axonn_ai/test/test_helper.exs" => "loads the mutant `GATEHOUSE_MUTANT` names",
-      "sdk/axonn_app/test/test_helper.exs" => "loads the mutant `GATEHOUSE_MUTANT` names",
-      "sdk/axonn_gen/test/test_helper.exs" => "loads the mutant `GATEHOUSE_MUTANT` names",
-      "sdk/axonn_payments/test/test_helper.exs" => "loads the mutant `GATEHOUSE_MUTANT` names",
+      "packages/axonn_ai/test/test_helper.exs" => "loads the mutant `GATEHOUSE_MUTANT` names",
+      "packages/axonn_app/test/test_helper.exs" => "loads the mutant `GATEHOUSE_MUTANT` names",
+      "packages/axonn_gen/test/test_helper.exs" => "loads the mutant `GATEHOUSE_MUTANT` names",
+      "packages/axonn_payments/test/test_helper.exs" => "loads the mutant `GATEHOUSE_MUTANT` names",
       "apps/axonn/test/axonn/engine/drop_the_old_engine_names_migration_test.exs" =>
         "loads the migration module, which a migrated database has not compiled",
       "apps/axonn/test/axonn/hosting/availability_backfill_test.exs" =>
