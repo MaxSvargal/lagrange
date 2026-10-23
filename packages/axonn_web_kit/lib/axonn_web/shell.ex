@@ -1,0 +1,10 @@
+defmodule AxonnWeb.Shell do
+  @moduledoc """
+  The studio shell (`studio/FR-401`): the product-neutral studio a product
+  draws its screens with. Its modules name the engine, the shared resource
+  and tracing modules and `AxonnWeb.Gettext`, and nothing of a product;
+  routes, paths, account data and product panes reach it as assigns, slots
+  and registered modules.
+  """
+  use Boundary, deps: [AxonnWeb], exports: :all
+end

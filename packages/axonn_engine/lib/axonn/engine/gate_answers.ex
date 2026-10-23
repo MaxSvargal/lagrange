@@ -12,21 +12,18 @@ defmodule Axonn.Engine.GateAnswers do
     "apps/*/dev/**/*.ex",
     "apps/*/test/support/**/*.ex",
     "packages/*/lib/**/*.ex",
-    "packages/*/test/support/**/*.ex",
-    "sdk/*/lib/**/*.ex"
+    "packages/*/test/support/**/*.ex"
   ]
   @tests [
     "apps/*/test/**/*_test.exs",
-    "packages/*/test/**/*_test.exs",
-    "sdk/*/test/**/*_test.exs"
+    "packages/*/test/**/*_test.exs"
   ]
   @test_code [
     "apps/*/test/**/*.{ex,exs}",
     "packages/*/test/**/*.{ex,exs}",
-    "sdk/*/test/**/*.{ex,exs}",
     "apps/*/dev/test_kit/**/*.ex",
     "packages/*/lib/axonn/test_kit/**/*.ex",
-    "sdk/axonn_test_kit/lib/**/*.ex"
+    "packages/axonn_test_kit/lib/**/*.ex"
   ]
   @kits [
     "/dev/test_kit/",

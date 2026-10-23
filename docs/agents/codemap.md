@@ -60,23 +60,20 @@ Mix tasks: operator tasks (seeds, db roles, operators) are in `lib/mix/tasks/`; 
 
 | Path | What lives there |
 |---|---|
-| `router.ex`, `endpoint.ex` | The main origin. `gallery_*`, `frame_*` and `internal_*` are separate endpoints and routers for preview isolation and internal calls |
+| `router.ex`, `endpoint.ex` | The main origin. `gallery_*`, `frame_*` and `internal_router.ex` are separate endpoints and routers for preview isolation and internal calls; the internal endpoint is the kit's |
 | `live/studio_live.ex` | The single studio LiveView: the rail and its arrangements |
 | `live/studio/*_pane.ex` | Socket state per region (`canvas_pane`, `transcript_pane`, `run_pane`, …); events are handled here |
-| `components/studio/` | Function components and pure presenters for those regions; they never reference `AxonnWeb.Live.*` (`boundary` enforces it) |
-| `shell/` | The studio shell (`AxonnWeb.Shell.*`, `studio/FR-401`): the UI kit in `shell/ui/`, core components, type and tiers, the product-neutral studio parts. Names no product module |
-| `components/layouts/` | Axonn's layouts |
+| `components/studio/` | Function components and pure presenters for those regions; they never reference `AxonnWeb.Live.*` |
+| `vocabulary_messages.ex`, `declaration_messages.ex` | The msgids of the kit's vocabulary and declaration labels, so `gettext.extract` keeps them |
 | `api/` | The v1 HTTP API at `/api/v1` (`api`): AshJsonApi routes and the OpenAPI document (`router.ex`, `open_api.ex`, `actions.ex`), the bearer, request bound and `Idempotency-Key` plugs, JSON:API errors (`errors.ex`, `refusal.ex`, `body_parser.ex`), the run event stream and gate answers (`run_events_controller.ex`, `gate_answer_controller.ex`). Baseline: `priv/api/v1/open_api.json` |
 | `live/home_live.ex` | The front door and sign-in |
-| `interaction.ex` | Every studio interaction and its responsiveness tier |
 | `assets/` | JS. Hooks are colocated with their components |
 | `dev/` | Probe LiveViews for browser tests, plus `design.lint`, `lint.comments`, `docs.refs`, `docs.links` |
 
-## `apps/axonn_admin` — the operator console (`AxonnAdminWeb.*`)
+## `apps/axonn_admin` — Axonn's operator console (`AxonnAdminWeb.*`)
 
-There is one LiveView per resource under `live/` (tenants, users, runs, templates,
-captures, plans, audit, …). It may not depend on `axonn_web` (see `mix.exs`),
-and it has its own daisyUI components. Capability: `admin-console`.
+Axonn's mount of the admin kit (`endpoint.ex`) and its pages under `product/`.
+It may not depend on `axonn_web`. Capability: `admin-console`.
 
 ## Outside `apps/`
 
@@ -87,16 +84,17 @@ and it has its own daisyUI components. Capability: `admin-console`.
 | `packages/axonn_engine/` | The run engine, product-agnostic (`agents/FR-391`, `agents/FR-450`). `lib/axonn/engine/`: threads, `Run` and its stages, leases, gates and pause, the pipeline reader (`pipeline.ex`, `pipelines.ex`, `registry.ex`), the role runtime and model harness (`roles/`, `harness/`), the AgentRuns port (`port/`), Oban workers, `config.ex`, `supervisor.ex`, and what a product writes against: the pipeline DSL (`pipeline/dsl.ex`), the seam behaviours (`lifecycle.ex`, `restorable.ex`, `prompt_source.ex`, `profile_source.ex`, `observer.ex`), `check.ex`, `tool.ex`, `declaration.ex`. `lib/axonn/tracing*`: Tracing. `dev/fakes/`: the port fakes. `lib/axonn/test_kit/` (test env only): the test kit, `conformance/`, `examples*` and the generated-app harness (`generated_app*`); `test/support/fixtures/`: the standalone registry. Names no `apps/` module |
 | `packages/axonn_resource/lib/axonn/verification/`, `resource/verification/` | The check runtime (`Axonn.Verification.Runtime`, `Violated`, `Recorder`) and the `verification` section that attaches `ensures` to actions |
 | `packages/axonn_resource/lib/axonn/resource/effects*` | The `effects` section, the outbox port, `Testing` (`run_effects/0`, `assert_effect/2`) and `mix effects.check` with its allowance `ops/baselines/effects_check.tsv` |
-| `sdk/axonn_gen/` | The tenant SDK's generator (`AxonnGen`): `mix axonn_gen.new`, the `axonn_gen.gen.<id>` item generators (`lib/axonn_gen/items/<id>/item.yaml`), the plan builders, `mix axonn_gen.upgrade`; Build and Design call it, tenant apps take it as a dev and test dependency |
-| `sdk/axonn_app/` | The tenant SDK's runtime (`platform/FR-014`): the database extensions, the probe and the wiring check; no Igniter |
-| `sdk/axonn_ai/`, `sdk/axonn_payments/` | The tenant SDK's runtime packages, installed as catalog items from their `priv/items/`; no `sdk/` package depends on Axonn (`platform/FR-011`) |
+| `packages/axonn_gen/` | The tenant SDK's generator (`AxonnGen`): `mix axonn_gen.new`, the `axonn_gen.gen.<id>` item generators (`lib/axonn_gen/items/<id>/item.yaml`), the plan builders, `mix axonn_gen.upgrade`; Build and Design call it, tenant apps take it as a dev and test dependency |
+| `packages/axonn_app/` | The tenant SDK's runtime (`platform/FR-014`): the database extensions, the probe and the wiring check; no Igniter |
+| `packages/axonn_ai/`, `packages/axonn_payments/` | The tenant SDK's runtime packages, installed as catalog items from their `priv/items/`; no installable package depends on Axonn (`platform/FR-011`) |
 | `packages/axonn_test_kit_web/` | The web test kits (`testing/FR-036`): `AxonnWeb.Journey`, `AxonnWeb.Surface.Test`, `Axonn.Examples.Routes`; options in `config :axonn_test_kit_web` |
+| `packages/axonn_admin_kit/` | The operator console a product mounts (`AxonnAdminKit.Endpoint`): platform pages, operator auth, the `ProductAdmin` DSL |
 | `packages/axonn_observability/` | Telemetry derived from declarations (`observability/FR-001`..`FR-009`): names, the event catalog, `metrics/0`, rollups, alert rules and objectives, the Ash tracer, the health sweep, queue depth, step cost, funnel events; the emit primitives and the `observability` section are in `packages/axonn_resource`. `test/`: the domain, span, objectives and rollup tests over the platform's test repo; the tests that need product fixtures stay in `apps/axonn/test/axonn/observability` |
-| `packages/axonn_web_kit/` | Web code both apps share: downloads, security headers, origins, live revocation, passkey JS |
+| `packages/axonn_web_kit/` | The web framework (`AxonnWeb.*` base and `AxonnWebKit.*`): `axonn_web.ex` (`use AxonnWeb, :live_view` …), the studio shell `lib/axonn_web/shell/` (`studio/FR-401`; UI kit in `shell/ui/`, names no product module), sign-in and passkeys (`auth/`, `auth_controller.ex`, `live/passkeys_live.ex`), organizations and invitations controllers, `plugs/`, live hooks, `interaction.ex` (every studio interaction and its tier), layouts, the internal endpoint, `gettext.ex` (reads `apps/axonn_web/priv/gettext`); downloads, security headers, origins, live revocation, passkey JS. `~p` paths verify against the router `config :axonn_web, AxonnWeb, router:` names (`AxonnWebKit.Routes`) |
 | `openspec/specs/<capability>/` | How the system behaves today |
 | `openspec/changes/` | Work in flight; `archive/` is frozen history |
 | `ops/scripts/` | The git merge driver `bookkeeping_merge.exs`, the frozen-corpus check, `shellcheck.sh` |
 | `ops/` | `axonn_ops`: Axonn's gates (`Ops.Gates`), planner, source rules and graph sources; the `mix ops.*` tasks (`ops.domain_graph`, `ops.context_exports`, `ops.layers`, `ops.reference_layers`, `ops.domain_inventory`) |
-| `sdk/gatehouse/`, `packages/gatehouse_openspec/` | The dev tooling the root aliases call (gates, tests, mutation, `Gatehouse.Graph`) and its OpenSpec checks; configured by `.gatehouse.exs` |
+| `packages/gatehouse/`, `packages/gatehouse_openspec/` | The dev tooling the root aliases call (gates, tests, mutation, `Gatehouse.Graph`) and its OpenSpec checks; configured by `.gatehouse.exs` |
 | `.loop/` | What the pawl runner reads |
 | `docs/legacy/` | The frozen Spec Kit corpus; never edit |

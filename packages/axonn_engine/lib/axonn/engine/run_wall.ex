@@ -42,6 +42,7 @@ defmodule Axonn.Engine.RunWall do
       # The period reads (`agents/FR-292`) select walls by when they were
       # detected.
       index([:detected_at])
+      index([:kind, :detected_at], name: "engine_run_walls_kind_detected_at_index", concurrently: true)
     end
   end
 

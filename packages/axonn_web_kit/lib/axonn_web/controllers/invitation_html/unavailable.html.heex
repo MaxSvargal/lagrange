@@ -1,0 +1,16 @@
+<Layouts.flash_group flash={@flash} />
+
+<main id="invitation-unavailable" class="mx-auto max-w-xl px-4 py-16">
+  <h1 class="text-2xl font-bold">{gettext("This invitation is not available")}</h1>
+  <p class="mt-2 text-sm text-muted-foreground">
+    {gettext(
+      "You are signed in as %{email}. If the invitation was sent to another address, sign in with that one.",
+      email: @email
+    )}
+  </p>
+  <p class="mt-4 text-sm text-muted-foreground">
+    <.link navigate={~p"/organizations"} id="to-organizations">
+      {gettext("Go to your organizations")}
+    </.link>
+  </p>
+</main>

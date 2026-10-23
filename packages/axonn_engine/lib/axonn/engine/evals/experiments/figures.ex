@@ -7,10 +7,10 @@ defmodule Axonn.Engine.Evals.Experiments.Figures do
   A wall the person caused (`stopped_by_person`, `directive_mid_run`,
   `rerun_after_end`) is not an engine wall.
   """
+  import Ecto.Query, only: [from: 2]
   require Ash.Query
 
   alias Axonn.Engine.Run
-  alias Axonn.Engine.RunWall
 
   @consumption Axonn.Engine.Meter.consumption()
 
@@ -30,14 +30,65 @@ defmodule Axonn.Engine.Evals.Experiments.Figures do
 
   @doc "Per arm id, the projects' rows of the arms' finished live runs."
   @spec for_arms([Ash.UUID.t()]) :: %{Ash.UUID.t() => [project()]}
-  def for_arms(arm_ids) do
-    runs = runs(arm_ids)
-    ids = Enum.map(runs, & &1.id)
-    walled = walled(ids)
-    costs = run_costs(ids)
+  def for_arms(arm_ids), do: arm_ids |> runs() |> by_project(arm_ids)
 
+  @doc """
+  Each finished live run of `arm_ids`, one grouped statement: its arm,
+  project and state, whether an engine wall stopped it, and its summed cost
+  in USD.
+  """
+  @spec runs([Ash.UUID.t()]) :: [
+          %{
+            id: Ash.UUID.t(),
+            arm_id: Ash.UUID.t(),
+            project_id: Ash.UUID.t(),
+            state: atom(),
+            walled?: boolean(),
+            cost: float()
+          }
+        ]
+  def runs([]), do: []
+
+  def runs(arm_ids) do
+    from(r in "engine_runs",
+      left_join: c in ^Axonn.Engine.Meter.consumption_table(),
+      on: c.run_ref == fragment("?::text", r.id) and not is_nil(c.amount),
+      where:
+        r.experiment_arm_id in ^Enum.map(arm_ids, &Ecto.UUID.dump!/1) and r.origin == "live" and
+          r.state in ^Enum.map(Run.terminal_states(), &to_string/1),
+      group_by: r.id,
+      select: %{
+        id: r.id,
+        arm_id: r.experiment_arm_id,
+        project_id: r.project_id,
+        state: r.state,
+        walled?:
+          fragment(
+            "EXISTS (SELECT 1 FROM engine_run_walls AS w WHERE w.run_id = ? AND NOT w.code = ANY(?))",
+            r.id,
+            type(^Enum.map(@person_walls, &to_string/1), {:array, :string})
+          ),
+        cost: sum(c.amount)
+      }
+    )
+    |> Axonn.Resource.repo().all()
+    |> Enum.map(fn run ->
+      %{
+        run
+        | id: Ecto.UUID.load!(run.id),
+          arm_id: Ecto.UUID.load!(run.arm_id),
+          project_id: Ecto.UUID.load!(run.project_id),
+          state: String.to_existing_atom(run.state),
+          cost: if(run.cost, do: Decimal.to_float(run.cost), else: 0.0)
+      }
+    end)
+  end
+
+  @doc "`runs/1`'s rows as `for_arms/1` reads them: per arm id, a row per project."
+  @spec by_project([map()], [Ash.UUID.t()]) :: %{Ash.UUID.t() => [project()]}
+  def by_project(runs, arm_ids) do
     runs
-    |> Enum.group_by(& &1.experiment_arm_id)
+    |> Enum.group_by(& &1.arm_id)
     |> Map.new(fn {arm_id, arm_runs} ->
       {arm_id,
        arm_runs
@@ -46,31 +97,13 @@ defmodule Axonn.Engine.Evals.Experiments.Figures do
          %{
            project_id: project_id,
            runs: length(project_runs),
-           walled: Enum.count(project_runs, &MapSet.member?(walled, &1.id)),
+           walled: Enum.count(project_runs, & &1.walled?),
            failed: Enum.count(project_runs, &(&1.state == :failed)),
-           median_cost: median(Enum.map(project_runs, &Map.get(costs, &1.id, 0.0)))
+           median_cost: median(Enum.map(project_runs, & &1.cost))
          }
        end)}
     end)
     |> then(&Map.merge(Map.new(arm_ids, fn id -> {id, []} end), &1))
-  end
-
-  defp runs(arm_ids) do
-    Run
-    |> Ash.Query.filter(
-      experiment_arm_id in ^arm_ids and origin == :live and
-        state in ^Run.terminal_states()
-    )
-    |> Ash.Query.select([:id, :project_id, :experiment_arm_id, :state])
-    |> Ash.read!(authorize?: false)
-  end
-
-  defp walled(run_ids) do
-    RunWall
-    |> Ash.Query.filter(run_id in ^run_ids and code not in ^@person_walls)
-    |> Ash.Query.select([:run_id])
-    |> Ash.read!(authorize?: false)
-    |> MapSet.new(& &1.run_id)
   end
 
   @doc "Each run's summed consumption cost in USD, by run id as a string."

@@ -1,0 +1,57 @@
+defmodule Axonn.Engine.Tenants.ActiveCache do
+  @moduledoc """
+  `Axonn.Engine.Tenants.active/0`, kept per node for `ttl_ms` (30 s) in an
+  ETS table this process owns, for the `AshOban` tenant fan-out
+  (`tenancy/FR-018`). A tenant suspended within the window gets one more
+  scheduled job, which `Axonn.Engine.Tenants.OnlyWhileActive` cancels.
+
+  `config :axonn_engine, Axonn.Engine.Tenants.ActiveCache, ttl_ms: 0` reads
+  on every call; so does a node that does not start the table.
+  """
+  use GenServer
+
+  @table __MODULE__
+  @ttl_ms 30_000
+
+  @doc false
+  def start_link(_opts), do: GenServer.start_link(__MODULE__, nil, name: __MODULE__)
+
+  @impl true
+  def init(nil) do
+    :ets.new(@table, [:named_table, :public, :set, read_concurrency: true])
+    {:ok, nil}
+  end
+
+  @doc "The active tenant ids, at most `ttl_ms` old. `opts`: `ttl_ms`."
+  @spec active(keyword()) :: [term()]
+  def active(opts \\ []) do
+    ttl = Keyword.get_lazy(opts, :ttl_ms, &ttl_ms/0)
+    now = System.monotonic_time(:millisecond)
+
+    case lookup() do
+      {at, ids} when ttl > 0 and now - at < ttl -> ids
+      _stale -> keep(now, Axonn.Engine.Tenants.active())
+    end
+  end
+
+  defp lookup do
+    case :ets.lookup(@table, :active) do
+      [{:active, at, ids}] -> {at, ids}
+      [] -> nil
+    end
+  rescue
+    ArgumentError -> nil
+  end
+
+  defp keep(now, ids) do
+    :ets.insert(@table, {:active, now, ids})
+    ids
+  rescue
+    ArgumentError -> ids
+  end
+
+  defp ttl_ms,
+    do:
+      Application.get_env(:axonn_engine, __MODULE__, [])
+      |> Keyword.get(:ttl_ms, @ttl_ms)
+end

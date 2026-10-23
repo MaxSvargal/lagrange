@@ -196,7 +196,7 @@ defmodule Axonn.Resource.TenantOwnedTest do
     assert [%{fields: [:tenant_id, :id]}] = AshPostgres.DataLayer.Info.custom_indexes(module)
   end
 
-  @tag scenario: "platform/FR-054/S1"
+  @tag subject: "platform/FR-054/a-caller-reads-and-changes-only-its-own"
   test "a caller reads and changes only its own tenant's rows" do
     [mine, theirs] = [Ash.UUID.generate(), Ash.UUID.generate()]
 
@@ -250,7 +250,7 @@ defmodule Axonn.Resource.TenantOwnedTest do
              Axonn.Resource.Info.tenant_content_kept(module)
   end
 
-  @tag scenario: "platform/FR-054/S2"
+  @tag subject: "platform/FR-054/running-the-transformer-a-second-time-adds"
   test "running the transformer a second time adds nothing" do
     {:ok, once} = compile("")
 

@@ -1,0 +1,28 @@
+<main
+  id="confirming-email"
+  class="flex min-h-dvh items-center justify-center bg-background text-foreground"
+>
+  <.form
+    for={%{}}
+    as={:user}
+    action={~p"/auth/user/confirm_new_user"}
+    method="post"
+    data-auto-submit
+    class="flex flex-col items-center gap-ax-300"
+  >
+    <input type="hidden" name="confirm" value={@token} />
+    <span
+      aria-hidden="true"
+      class="size-5 animate-spin rounded-full border-2 border-muted-foreground/30 border-t-foreground"
+    ></span>
+    <p role="status" class="text-sm text-muted-foreground">Signing you in…</p>
+    <noscript>
+      <button
+        type="submit"
+        class="inline-flex h-control-200 items-center rounded-lg px-ax-400 text-sm font-medium ax-control ax-control-accent text-primary-foreground ax-focus"
+      >
+        Continue
+      </button>
+    </noscript>
+  </.form>
+</main>

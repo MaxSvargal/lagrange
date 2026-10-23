@@ -24,6 +24,7 @@ defmodule Axonn.Accounts.MailLayoutTest do
     )
   end
 
+  @tag subject: "Axonn.Accounts.MailLayout/draws-title-body-and-one-button"
   test "draws the title, body and one button, escaped, with a plain-text twin" do
     email = framed(:en)
 
@@ -36,6 +37,7 @@ defmodule Axonn.Accounts.MailLayoutTest do
     refute email.text_body =~ "<p>"
   end
 
+  @tag subject: "Axonn.Accounts.MailLayout/russian-mail-has-russian-frame-words"
   test "Russian mail has Russian frame words and is marked for the provider" do
     email = framed(:ru)
 
@@ -46,6 +48,7 @@ defmodule Axonn.Accounts.MailLayoutTest do
     assert UnisenderGo.message(email)["global_language"] == "ru"
   end
 
+  @tag subject: "Axonn.Accounts.MailLayout/unmarked-mail-is-in-the-default-language"
   test "an unmarked mail is in the default language and sends none" do
     email =
       Email.new(to: "person@example.test", from: {"Axonn", "mail@example.test"}, subject: "Hi")
@@ -54,6 +57,7 @@ defmodule Axonn.Accounts.MailLayoutTest do
     refute Map.has_key?(UnisenderGo.message(email), "global_language")
   end
 
+  @tag subject: "Axonn.Accounts.MailLayout/language-survives-the-identity-mail-queue"
   test "the language survives the identity mail queue" do
     assert {:ok, job} = framed(:ru) |> IdentityMail.deliver_later()
     assert job.args["language"] == "ru"

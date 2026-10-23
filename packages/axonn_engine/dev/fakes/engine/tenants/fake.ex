@@ -44,6 +44,9 @@ defmodule Axonn.Engine.Tenants.Fake do
     do: for({{:tenant, id}, %{state: :active}} <- :ets.tab2list(table()), do: id)
 
   @impl true
+  def active?(id), do: match?([{_key, %{state: :active}}], :ets.lookup(table(), {:tenant, id}))
+
+  @impl true
   def house_tenant_id do
     Enum.find_value(:ets.tab2list(table()), fn
       {{:tenant, id}, %{house?: true}} -> id

@@ -1,0 +1,33 @@
+<Layouts.flash_group flash={@flash} />
+
+<main id="choose-organization" class="mx-auto max-w-xl px-4 py-16">
+  <h1 class="text-2xl font-bold">Choose an organization</h1>
+  <p class="mt-2 text-sm text-muted-foreground">
+    This session will act in one organization. Another session may be in a different one.
+  </p>
+
+  <ul class="mt-8 space-y-3">
+    <li :for={organization <- @organizations} id={"organization-#{organization.tenant_id}"}>
+      <.form
+        for={%{}}
+        action={~p"/organizations/#{organization.tenant_id}"}
+        method="post"
+        id={"bind-#{organization.tenant_id}"}
+      >
+        <button
+          type="submit"
+          class="w-full rounded border border-input px-4 py-3 text-left hover:bg-wash-hover"
+        >
+          <span class="font-medium">{organization.name}</span>
+          <span :if={organization.state != :active} class="ml-2 text-xs text-muted-foreground">
+            {organization.state}
+          </span>
+        </button>
+      </.form>
+    </li>
+  </ul>
+
+  <.join_offers offers={assigns[:offers] || []} />
+
+  <.create_organization_form form={@creation_form} error={assigns[:creation_error]} />
+</main>

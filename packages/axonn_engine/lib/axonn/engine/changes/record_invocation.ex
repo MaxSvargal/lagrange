@@ -292,32 +292,36 @@ defmodule Axonn.Engine.Changes.RecordInvocation do
   defp earlier(_stage, nil), do: %{cost_usd: nil, turns: nil}
 
   defp earlier(stage, session) do
-    rows =
+    sums =
       Invocation
       |> Ash.Query.filter(run_id == ^stage.run_id and session_ref == ^session)
-      |> Ash.Query.select([:cost_usd, :turns])
-      |> Ash.read!(authorize?: false)
+      |> Ash.aggregate!(
+        [{:cost_usd, :sum, field: :cost_usd}, {:turns, :sum, field: :turns}],
+        authorize?: false
+      )
 
     legacy = legacy(stage, session)
 
     %{
-      cost_usd: Enum.reduce(rows, legacy.cost_usd, &add_decimal(&2, &1.cost_usd)),
-      turns: Enum.reduce(rows, legacy.turns, &add_int(&2, &1.turns))
+      cost_usd: add_decimal(legacy.cost_usd, sums.cost_usd),
+      turns: add_int(legacy.turns, sums.turns)
     }
   end
 
   defp legacy(stage, session) do
     Stage
-    |> Ash.Query.for_read(:for_run, %{run_id: stage.run_id}, authorize?: false)
-    |> Ash.Query.select([:id, :account_sessions])
-    |> Ash.read!(authorize?: false)
-    |> Enum.map(fn row -> Map.get(row.account_sessions || %{}, session, %{}) end)
-    |> Enum.reduce(%{cost_usd: nil, turns: nil}, fn figures, acc ->
-      %{
-        cost_usd: max_decimal(acc.cost_usd, decimal(figures["cost_usd"])),
-        turns: max_int(acc.turns, figures["turns"])
-      }
-    end)
+    |> Ash.Query.filter(run_id == ^stage.run_id)
+    |> Ash.aggregate!(
+      [
+        {:cost_usd, :max,
+         expr: expr(fragment("(? -> ? ->> 'cost_usd')::numeric", account_sessions, ^session)),
+         expr_type: :decimal},
+        {:turns, :max,
+         expr: expr(fragment("(? -> ? ->> 'turns')::numeric::bigint", account_sessions, ^session)),
+         expr_type: :integer}
+      ],
+      authorize?: false
+    )
   end
 
   defp turns(nil, _earlier, messages), do: messages
@@ -352,12 +356,4 @@ defmodule Axonn.Engine.Changes.RecordInvocation do
   defp add_int(nil, b), do: b
   defp add_int(a, nil), do: a
   defp add_int(a, b), do: a + b
-
-  defp max_decimal(nil, b), do: b
-  defp max_decimal(a, nil), do: a
-  defp max_decimal(a, b), do: Decimal.max(a, b)
-
-  defp max_int(nil, b), do: b
-  defp max_int(a, nil), do: a
-  defp max_int(a, b), do: max(a, b)
 end

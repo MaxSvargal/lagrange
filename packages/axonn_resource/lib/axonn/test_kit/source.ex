@@ -5,7 +5,7 @@ if Mix.env() == :test do
     file the module was compiled from, resolved against this checkout.
     """
 
-    @roots ~w(apps packages sdk ops)
+    @roots ~w(apps packages ops)
 
     @doc false
     @spec source_of(module()) :: String.t()

@@ -28,7 +28,7 @@ defmodule Gatehouse.OpenSpec.MixProject do
 
   defp deps do
     [
-      {:gatehouse, path: "../../sdk/gatehouse"},
+      {:gatehouse, path: "../../packages/gatehouse"},
       {:ex_doc, "~> 0.34", only: :dev, runtime: false}
     ]
   end
