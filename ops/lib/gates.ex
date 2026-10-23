@@ -429,10 +429,10 @@ defmodule Ops.Gates do
       step(
         "domain_graph",
         "no forbidden context edge; an edge past its baseline is reported (`verification/FR-043`)",
-        command: "run --no-start ops/scripts/domain_graph.exs --check",
+        command: "ops.domain_graph --check",
         scope: "domain_graph",
         run: fn _argv ->
-          Mix.Task.rerun("run", ["--no-start", "ops/scripts/domain_graph.exs", "--check"])
+          Mix.Task.rerun("ops.domain_graph", ["--check"])
         end,
         needs: [@compile_step],
         fix:
@@ -442,10 +442,10 @@ defmodule Ops.Gates do
       step(
         "reference_layers",
         "no relationship points to a higher layer (`platform/FR-032`)",
-        command: "run --no-start ops/scripts/reference_layers.exs --check",
+        command: "ops.reference_layers --check",
         scope: "reference_layers",
         run: fn _argv ->
-          Mix.Task.rerun("run", ["--no-start", "ops/scripts/reference_layers.exs", "--check"])
+          Mix.Task.rerun("ops.reference_layers", ["--check"])
         end,
         needs: [@compile_step],
         fix: {:edit, "the relationship above: invert it, or hold the id as data"}
@@ -453,10 +453,10 @@ defmodule Ops.Gates do
       step(
         "context_exports",
         "names only exports; a list off its ceiling is reported (`platform/FR-003`)",
-        command: "run --no-start ops/scripts/context_exports.exs",
+        command: "ops.context_exports",
         scope: "context_exports",
         run: fn _argv ->
-          Mix.Task.rerun("run", ["--no-start", "ops/scripts/context_exports.exs"])
+          Mix.Task.rerun("ops.context_exports", [])
         end,
         needs: [@compile_step],
         fix: {:edit, "the reference above: name an export, or list it in ops/contexts.exs"}
@@ -464,9 +464,9 @@ defmodule Ops.Gates do
       step(
         "layers",
         "no wrong-way layer reference above the ceiling (`platform/FR-025`, `platform/FR-046`)",
-        command: "run --no-start ops/scripts/layers.exs check",
+        command: "ops.layers check",
         run: fn _argv ->
-          Mix.Task.rerun("run", ["--no-start", "ops/scripts/layers.exs", "check"])
+          Mix.Task.rerun("ops.layers", ["check"])
         end,
         needs: [@compile_step],
         fix: {:edit, "the reference above: name a lower layer's public module"}
@@ -474,10 +474,10 @@ defmodule Ops.Gates do
       step(
         "boundary_opt_outs",
         "boundary opt-outs past an app's row are reported (`verification/FR-057`)",
-        command: "run --no-start ops/scripts/boundary_opt_outs.exs",
+        command: "gatehouse.boundary_opt_outs",
         scope: "boundary_opt_outs",
         run: fn _argv ->
-          Mix.Task.rerun("run", ["--no-start", "ops/scripts/boundary_opt_outs.exs"])
+          Mix.Task.rerun("gatehouse.boundary_opt_outs", [])
         end,
         needs: [@compile_step],
         fix: {:edit, "the module above: declare its Boundary `deps:` and `exports:` instead"}
@@ -610,8 +610,8 @@ defmodule Ops.Gates do
   end
 
   defp package_surface do
-    surface = Module.concat([Ops, PackageSurface])
-    surface.main([])
+    Gatehouse.PackageSurface.main([], @root)
+    Ops.KitSurface.main()
   end
 
   # A subprocess: the sync's `--check` halts the VM when it would write.
@@ -1116,12 +1116,7 @@ defmodule Ops.Gates do
     end
   end
 
-  defp gate_answers(argv) do
-    case Ops.GateAnswers.main(argv) do
-      [] -> Mix.shell().info("gate_answers: clean")
-      findings -> Mix.raise("gate answers report:\n" <> Enum.join(findings, "\n"))
-    end
-  end
+  defp gate_answers(argv), do: Mix.Task.rerun("axonn.engine.gate_answers", argv)
 
   defp test_put_env(argv) do
     case Ops.TestPutEnv.main(argv) do
