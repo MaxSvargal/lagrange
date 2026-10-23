@@ -175,4 +175,8 @@ defmodule Axonn.Tenancy do
   # is a member of, and wreckage has no members. Only `tenants` is read, never
   # a tenant's data.
   defp operator_read(opts), do: Keyword.put(opts, :authorize?, false)
+
+  @doc "The Oban crontab of this context's sweeps."
+  @spec crontab() :: [{String.t(), module()}]
+  def crontab, do: [{"*/15 * * * *", Axonn.Tenancy.Workers.TenancyReconciler}]
 end

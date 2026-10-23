@@ -4,35 +4,6 @@ defmodule Axonn.Platform.Application do
   (`platform/FR-052`).
   """
 
-  @queues [
-    tenant_work: 10,
-    stages: 10,
-    run_reconcile: 1,
-    experiments: 1,
-    trigger_convergence: 4,
-    notifications: 5,
-    identity_mail: 2,
-    effects: 5,
-    metering_write: 10,
-    billing_events: 2,
-    tenancy_reconcile: 1,
-    tenant_purge: 1,
-    content_backfill: 1,
-    hosting_reconcile: 1
-  ]
-
-  @crontab [
-    {"* * * * *", Axonn.Engine.Workers.RunReconcileWorker},
-    {"* * * * *", Axonn.Engine.Workers.BudgetLiftWorker},
-    {"*/15 * * * *", Axonn.Tenancy.Workers.TenancyReconciler},
-    {"*/15 * * * *", Axonn.Engine.Evals.Experiments.GuardrailWorker},
-    {"*/15 * * * *", Axonn.Accounts.Workers.PasskeyChallengeExpiryWorker},
-    {"*/15 * * * *", Axonn.Operators.Workers.PasskeyChallengeExpiryWorker},
-    {"17 4 * * *", Axonn.Engine.Workers.RawCaptureSweepWorker},
-    {"47 4 * * *", Axonn.Engine.Workers.CompactRunHistoryWorker},
-    {"13 * * * *", Axonn.Billing.Workers.RenewalSweep}
-  ]
-
   @doc """
   The checks a product runs before its tree starts: tracing attached when
   configured, the delegated CLI launchable where agents run, and a stop
@@ -54,16 +25,18 @@ defmodule Axonn.Platform.Application do
   @spec oban_config(module(), keyword()) :: keyword()
   def oban_config(repo, overrides \\ []) do
     {queues, overrides} = Keyword.pop(overrides, :queues, [])
+    platform = Axonn.Platform.Config.jobs()
+    engine = Axonn.Engine.Config.jobs()
 
     Keyword.merge(
       [
         repo: repo,
         engine: Axonn.Tenancy.FairEngine,
-        queues: Keyword.merge(@queues, queues),
+        queues: Keyword.merge(platform[:queues] ++ engine[:queues], queues),
         plugins: [
           {Oban.Plugins.Pruner, max_age: 60 * 60 * 24 * 3},
           {Oban.Plugins.Lifeline, rescue_after: :timer.hours(2)},
-          {Oban.Plugins.Cron, crontab: @crontab}
+          {Oban.Plugins.Cron, crontab: platform[:crontab] ++ engine[:crontab]}
         ]
       ],
       overrides

@@ -30,4 +30,26 @@ defmodule Axonn.Platform.Config do
   @doc "The Oban instance the platform enqueues on."
   @spec oban() :: atom()
   def oban, do: Keyword.get(all(), :oban, Oban)
+
+  @doc "The Oban queues the platform's workers run on, and its contexts' crontab."
+  @spec jobs() :: [queues: keyword(), crontab: [{String.t(), module()}]]
+  def jobs do
+    [
+      queues: [
+        tenant_work: 10,
+        notifications: 5,
+        identity_mail: 2,
+        effects: 5,
+        metering_write: 10,
+        billing_events: 2,
+        tenancy_reconcile: 1,
+        tenant_purge: 1,
+        content_backfill: 1,
+        hosting_reconcile: 1
+      ],
+      crontab:
+        Axonn.Tenancy.crontab() ++
+          Axonn.Accounts.crontab() ++ Axonn.Operators.crontab() ++ Axonn.Billing.crontab()
+    ]
+  end
 end
