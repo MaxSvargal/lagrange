@@ -133,7 +133,16 @@ defmodule AxonnPayments.Providers.Fake do
             :requires_action -> {:requires_action, ref, "/payments/fake/" <> ref}
           end
 
-        taken = %{ref: ref, method: method, amount: amount, currency: payment.currency, status: status, key: key, at: Clock.now()}
+        taken = %{
+          ref: ref,
+          method: method,
+          amount: amount,
+          currency: payment.currency,
+          status: status,
+          key: key,
+          at: Clock.now(),
+          return_url: Map.get(charge, :return_url)
+        }
 
         :ets.insert(table(), [
           {{:payment, ref}, payment},

@@ -4,7 +4,8 @@ defmodule AxonnPayments.Renewal do
 
   A charge is a map with `id`, `subscription_id`, `period_start`,
   `attempt`, `method`, `amount`, `currency`, `ref` and, optionally,
-  `description` and the subscriber's `email` for a receipt. `step/3` charges it
+  `description`, the subscriber's `email` for a receipt and the
+  `return_url` a provider's own payment page sends them back to. `step/3` charges it
   with a key derived from its period and attempt, unless it already has a
   provider `ref`, records the `ref` through `record` before asking the
   provider how it went, and answers what the provider says:
@@ -40,7 +41,8 @@ defmodule AxonnPayments.Renewal do
           required(:currency) => String.t(),
           required(:ref) => String.t() | nil,
           optional(:description) => String.t(),
-          optional(:email) => String.t() | nil
+          optional(:email) => String.t() | nil,
+          optional(:return_url) => String.t() | nil
         }
   @type outcome ::
           {:paid, charge()}
@@ -72,7 +74,8 @@ defmodule AxonnPayments.Renewal do
       currency: charge.currency,
       description: Map.get(charge, :description) || "Subscription",
       reference: to_string(charge.id),
-      email: Map.get(charge, :email)
+      email: Map.get(charge, :email),
+      return_url: Map.get(charge, :return_url)
     }
 
     case provider.charge(method, request, key(charge.subscription_id, charge.period_start, charge.attempt)) do

@@ -7,12 +7,16 @@ defmodule AxonnPayments.Providers.AmeriaBank do
   ask it. Credentials go only in the JSON body the protocol requires.
 
   A ref is `"<m>.<PaymentID>.<expires_unix>"`, `m` the mode (`t` or `l`)
-  the payment was started in, which picks the host every later call uses.
+  the payment was started in, which picks the host every later call uses;
+  a charge has no page, so its ref is `"<m>.<PaymentID>"`.
 
   Config: `config :axonn_payments, :ameriabank, client_id: ..., username: ...,
   password: ..., mode: "test" | "live", language: "am" | "ru" | "en"`;
   `unsettled_codes` lists the `RefundPayment` codes for a payment not yet
-  settled (none until the bank names them, so they read as errors).
+  settled (none until the bank names them, so they read as errors);
+  `bindings: "true"` once the bank enables saved cards for the merchant
+  (`design/FR-435`), and `binding_gone_codes` lists the
+  `MakeBindingPayment` codes for a saved card the bank no longer holds.
   `:ameriabank_req_options` is merged into every request, and
   `:app_name` opens the description the bank shows the buyer.
   """
@@ -24,6 +28,13 @@ defmodule AxonnPayments.Providers.AmeriaBank do
   alias AxonnPayments.{Config, Http, Money}
 
   @hosts %{test: "servicestest.ameriabank.am", live: "services.ameriabank.am"}
+  @soap_hosts %{test: "testpayments.ameriabank.am", live: "payments.ameriabank.am"}
+  @soap_path "/Admin/webservice/TransactionsInformationService.svc"
+  @soap_action "http://payments.ameriabank.am/ITransactionsInformationService/ITransactionsInformationService/GetTransactionList"
+  @soap_cap 5_000_000
+  @yerevan_offset 4 * 3600
+  @binding_payment_type 6
+  @retryable_codes ["0-1", "550", "20", "400", ""]
   @max_order_number 2_147_483_647
   @timeout 1200
   @grace 900
@@ -60,7 +71,11 @@ defmodule AxonnPayments.Providers.AmeriaBank do
   def secrets, do: ["AMERIABANK_CLIENT_ID", "AMERIABANK_USERNAME", "AMERIABANK_PASSWORD"]
 
   @impl true
-  def hosts, do: @hosts |> Map.values() |> Enum.sort() |> Enum.map(&(&1 <> ":443"))
+  def hosts,
+    do: (Map.values(@hosts) ++ Map.values(@soap_hosts)) |> Enum.sort() |> Enum.map(&(&1 <> ":443"))
+
+  @impl true
+  def recurring?, do: to_string(config()[:bindings]) == "true"
 
   @impl true
   def refused_status, do: 200
@@ -69,13 +84,24 @@ defmodule AxonnPayments.Providers.AmeriaBank do
   def notification(_raw_body, _headers, _ip), do: :ignore
 
   @impl true
-  def start(order, return_url, key) do
+  def start(order, return_url, key), do: start(order, return_url, key, [])
+
+  @impl true
+  def start(order, return_url, key, opts) do
+    holder = if Keyword.get(opts, :save_method, false), do: holder_id(key)
+    begin(order, return_url, key, holder)
+  end
+
+  defp holder_id(key),
+    do: "axonn-" <> binary_part(Base.encode16(:crypto.hash(:sha256, key), case: :lower), 0, 32)
+
+  defp begin(order, return_url, key, holder) do
     mode = mode()
 
     with :ok <- payable(order),
          {:ok, credentials} <- credentials_or_error(),
          {:ok, number} <- order_number(key),
-         {:ok, id} <- init(mode, credentials, order, return_url, number) do
+         {:ok, id} <- init(mode, credentials, order, return_url, number, holder) do
       case foreign(mode, credentials, id, order) do
         nil ->
           {:ok, %{ref: ref(mode, id), redirect: page(mode, id)}}
@@ -86,7 +112,7 @@ defmodule AxonnPayments.Providers.AmeriaBank do
           )
 
           with {:ok, number} <- renumbered(key),
-               {:ok, id} <- init(mode, credentials, order, return_url, number) do
+               {:ok, id} <- init(mode, credentials, order, return_url, number, holder) do
             if foreign(mode, credentials, id, order) == nil,
               do: {:ok, %{ref: ref(mode, id), redirect: page(mode, id)}},
               else: {:error, :order_number_collision}
@@ -116,7 +142,7 @@ defmodule AxonnPayments.Providers.AmeriaBank do
     end
   end
 
-  defp init(mode, {client_id, username, password}, order, return_url, number) do
+  defp init(mode, {client_id, username, password}, order, return_url, number, holder) do
     body = %{
       ClientID: client_id,
       Username: username,
@@ -129,6 +155,8 @@ defmodule AxonnPayments.Providers.AmeriaBank do
       Opaque: opaque(order),
       Timeout: @timeout
     }
+
+    body = if holder, do: Map.put(body, :CardHolderID, holder), else: body
 
     case post(mode, "InitPayment", body) do
       {:ok, %{"PaymentID" => id} = answer} when is_binary(id) and id != "" ->
@@ -176,7 +204,8 @@ defmodule AxonnPayments.Providers.AmeriaBank do
          status: status(details["OrderStatus"], ref),
          amount: amount,
          currency: currency,
-         order_id: order_id(details["Opaque"])
+         order_id: order_id(details["Opaque"]),
+         method: present(details["CardHolderID"])
        }}
     end
   end
@@ -195,6 +224,217 @@ defmodule AxonnPayments.Providers.AmeriaBank do
       _bank -> {amount, currency}
     end
   end
+
+  @impl true
+  def charge(method, %{amount: amount} = charge, key) do
+    mode = mode()
+    order = %{id: Map.get(charge, :reference) || key, total_cents: amount, lines: []}
+
+    with {:ok, return_url} <- return_url(charge),
+         :ok <- amd(charge),
+         :ok <- payable(order),
+         {:ok, credentials} <- credentials_or_error(),
+         {:ok, number, taken} <- charge_number(key),
+         :none <- earlier(mode, credentials, number, taken) do
+      bind(mode, credentials, method, charge, order, return_url, number, key)
+    end
+  end
+
+  defp return_url(%{return_url: url}) when is_binary(url) and url != "", do: {:ok, url}
+  defp return_url(_charge), do: {:error, :return_url_required}
+
+  defp amd(%{currency: currency}) do
+    if Money.normalize(currency) == "AMD", do: :ok, else: {:error, :currency_not_accepted}
+  end
+
+  defp charge_number(key) do
+    case order_numbers() do
+      nil ->
+        {:error, :not_set_up}
+
+      source ->
+        with {:ok, n, taken} <- source.number(key),
+             {:ok, n} <- in_range({:ok, n, taken}),
+             do: {:ok, n, taken}
+    end
+  end
+
+  defp earlier(_mode, _credentials, _number, :new), do: :none
+
+  defp earlier(mode, credentials, number, {:existing, %DateTime{} = taken_at}) do
+    from = DateTime.add(taken_at, -60, :second)
+    to = DateTime.add(DateTime.utc_now(), 60, :second)
+
+    case transactions(mode, credentials, from, to) do
+      {:ok, rows} ->
+        case Enum.find(rows, &(&1["OrderID"] == Integer.to_string(number))) do
+          nil ->
+            :none
+
+          %{"RespCode" => "00" <> _rest, "PaymentID" => id} when id != "" ->
+            {:ok, charge_ref(mode, id)}
+
+          row ->
+            {:declined, row["ErrorMessage"] || row["RespCode"] || "declined"}
+        end
+
+      {:error, reason} ->
+        Logger.warning(
+          "AmeriaBank charge #{number} may have been sent before and its transactions could not be read; nothing was charged"
+        )
+
+        {:error, reason}
+    end
+  end
+
+  defp bind(mode, {client_id, username, password}, method, charge, order, return_url, number, key) do
+    body = %{
+      ClientID: client_id,
+      Username: username,
+      Password: password,
+      CardHolderID: method,
+      Amount: amount(mode, order.total_cents),
+      Currency: "051",
+      Description: String.slice(Map.get(charge, :description) || description(order), 0, @description_max),
+      OrderID: number,
+      BackURL: back_url(return_url),
+      PaymentType: @binding_payment_type,
+      Opaque: opaque(order)
+    }
+
+    case post(mode, "MakeBindingPayment", body) do
+      {:ok, answer} ->
+        id = answer["PaymentID"]
+
+        cond do
+          not blank?(answer["AcsUrl"]) ->
+            action(order, return_url, key, method)
+
+          code(answer) in binding_gone_codes() ->
+            Logger.warning(
+              "AmeriaBank no longer holds saved card #{method}; the subscriber is asked to pay on the bank's page"
+            )
+
+            action(order, return_url, key, method)
+
+          code(answer) == "00" and is_binary(id) and id != "" ->
+            {:ok, charge_ref(mode, id)}
+
+          code(answer) in ["00" | @retryable_codes] ->
+            {:error, refusal(answer)}
+
+          true ->
+            {:declined, answer["ResponseMessage"] || code(answer)}
+        end
+
+      {:error, _reason} = error ->
+        error
+    end
+  end
+
+  defp action(order, return_url, key, method) do
+    case begin(order, return_url, key <> "/action", method) do
+      {:ok, %{ref: ref, redirect: page}} -> {:requires_action, ref, page}
+      {:error, _reason} = error -> error
+    end
+  end
+
+  defp binding_gone_codes, do: Enum.map(config()[:binding_gone_codes] || [], &to_string/1)
+
+  defp transactions(mode, {client_id, username, password}, from, to) do
+    envelope =
+      ~s(<s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/"><s:Header>) <>
+        ~s(<Action s:mustUnderstand="1" xmlns="http://schemas.microsoft.com/ws/2005/05/addressing/none">) <>
+        @soap_action <>
+        ~s(</Action></s:Header><s:Body>) <>
+        ~s(<GetTransactionList xmlns="http://payments.ameriabank.am/ITransactionsInformationService">) <>
+        ~s(<transclient xmlns:d4p1="payments.ameriabank.am/TransactionClient" ) <>
+        ~s(xmlns:i="http://www.w3.org/2001/XMLSchema-instance">) <>
+        "<d4p1:ClientID>#{escape(client_id)}</d4p1:ClientID>" <>
+        "<d4p1:EndDate>#{yerevan(to)}</d4p1:EndDate>" <>
+        "<d4p1:Password>#{escape(password)}</d4p1:Password>" <>
+        "<d4p1:StartDate>#{yerevan(from)}</d4p1:StartDate>" <>
+        "<d4p1:Username>#{escape(username)}</d4p1:Username>" <>
+        "</transclient></GetTransactionList></s:Body></s:Envelope>"
+
+    base =
+      [base_url: "https://" <> @soap_hosts[mode], decoders: false]
+      |> Keyword.merge(Config.get_env(:ameriabank_req_options, []))
+
+    call = [
+      method: :post,
+      url: @soap_path,
+      body: envelope,
+      headers: [{"content-type", "text/xml; charset=utf-8"}, {"soapaction", @soap_action}]
+    ]
+
+    case Http.request(:ameriabank, base, call, cap: @soap_cap) do
+      {:error, {:ameriabank, status, body}} when status in 200..299 and is_binary(body) ->
+        rows(body)
+
+      {:error, {:ameriabank, status, _body}} ->
+        {:error, {:ameriabank, status, nil}}
+
+      {:ok, _map} ->
+        {:error, {:ameriabank, :unreadable_transactions}}
+
+      {:error, _reason} = error ->
+        error
+    end
+  end
+
+  defp yerevan(%DateTime{} = at),
+    do: at |> DateTime.add(@yerevan_offset, :second) |> Calendar.strftime("%Y/%m/%d %H:%M")
+
+  defp escape(value) do
+    value
+    |> String.replace("&", "&amp;")
+    |> String.replace("<", "&lt;")
+    |> String.replace(">", "&gt;")
+    |> String.replace("\"", "&quot;")
+    |> String.replace("'", "&apos;")
+  end
+
+  @fields ~w(OrderID PaymentID RespCode ErrorMessage)
+
+  defp rows(xml) do
+    options = [
+      :disallow_entities,
+      :skip_external_dtd,
+      external_entities: :none,
+      event_fun: &row_event/3,
+      event_state: {[], nil, nil}
+    ]
+
+    case :xmerl_sax_parser.stream(xml, options) do
+      {:ok, {rows, nil, nil}, _rest} when is_list(rows) -> {:ok, rows}
+      _refused -> {:error, {:ameriabank, :unreadable_transactions}}
+    end
+  catch
+    _kind, _reason -> {:error, {:ameriabank, :unreadable_transactions}}
+  end
+
+  defp row_event(_event, _location, {:refused, _reason} = state), do: state
+  defp row_event({:startDTD, _name, _public, _system}, _location, _state), do: {:refused, :dtd}
+
+  defp row_event({:startElement, _uri, ~c"PaymentFields", _qname, _attrs}, _location, {rows, nil, nil}),
+    do: {rows, %{}, nil}
+
+  defp row_event({:startElement, _uri, name, _qname, _attrs}, _location, {rows, %{} = row, nil}) do
+    field = List.to_string(name)
+    if field in @fields, do: {rows, row, {field, []}}, else: {rows, row, nil}
+  end
+
+  defp row_event({:characters, chars}, _location, {rows, row, {field, acc}}),
+    do: {rows, row, {field, [acc | chars]}}
+
+  defp row_event({:endElement, _uri, ~c"PaymentFields", _qname}, _location, {rows, %{} = row, _field}),
+    do: {rows ++ [row], nil, nil}
+
+  defp row_event({:endElement, _uri, _name, _qname}, _location, {rows, row, {field, acc}}),
+    do: {rows, Map.put(row, field, acc |> IO.chardata_to_string() |> String.trim()), nil}
+
+  defp row_event(_event, _location, state), do: state
 
   @impl true
   def refund(ref, %{amount: amount} = money, _key) do
@@ -395,6 +635,8 @@ defmodule AxonnPayments.Providers.AmeriaBank do
     expires = DateTime.utc_now() |> DateTime.add(@timeout + @grace, :second) |> DateTime.to_unix()
     "#{letter(mode)}.#{id}.#{expires}"
   end
+
+  defp charge_ref(mode, id), do: "#{letter(mode)}.#{id}"
 
   defp page(mode, id),
     do: "https://#{@hosts[mode]}/VPOS/Payments/Pay?" <> URI.encode_query(id: id, lang: language())
