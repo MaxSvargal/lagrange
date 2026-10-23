@@ -71,8 +71,9 @@ defmodule AxonnPayments.Provider do
               | {:error, term()}
 
   @callback recurring?() :: boolean()
+  @callback notifies?() :: boolean()
 
-  @optional_callbacks start: 4, charge: 3, recurring?: 0
+  @optional_callbacks start: 4, charge: 3, recurring?: 0, notifies?: 0
 
   @doc """
   Whether `provider` saves a payment method at a first payment and charges
@@ -84,6 +85,17 @@ defmodule AxonnPayments.Provider do
     Code.ensure_loaded?(provider) and function_exported?(provider, :charge, 3) and
       function_exported?(provider, :start, 4) and
       (not function_exported?(provider, :recurring?, 0) or provider.recurring?())
+  end
+
+  @doc """
+  Whether `provider` sends a notification when a payment settles. One that
+  does not (its `notifies?/0` says so) is known paid only by asking it, so
+  a payment it reports started may already be paid.
+  """
+  @spec notifies?(module()) :: boolean()
+  def notifies?(provider) do
+    not (Code.ensure_loaded?(provider) and function_exported?(provider, :notifies?, 0) and
+           not provider.notifies?())
   end
 
   @doc "The providers a subscription in `currency` offers: those `offered/1` names that recur."

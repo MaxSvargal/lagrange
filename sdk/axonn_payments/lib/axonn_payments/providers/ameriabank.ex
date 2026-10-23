@@ -84,6 +84,9 @@ defmodule AxonnPayments.Providers.AmeriaBank do
   def notification(_raw_body, _headers, _ip), do: :ignore
 
   @impl true
+  def notifies?, do: false
+
+  @impl true
   def start(order, return_url, key), do: start(order, return_url, key, [])
 
   @impl true

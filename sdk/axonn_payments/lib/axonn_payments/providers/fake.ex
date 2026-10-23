@@ -84,6 +84,9 @@ defmodule AxonnPayments.Providers.Fake do
   def notification(_raw_body, _headers, _ip), do: :ignore
 
   @impl true
+  def notifies?, do: false
+
+  @impl true
   def payment(ref) do
     with true <- configured?(),
          false <- take_failure(:payment),
