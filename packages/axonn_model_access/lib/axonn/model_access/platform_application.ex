@@ -50,6 +50,9 @@ defmodule Axonn.Platform.Application do
   Options: `:oban`, the Oban config (default `oban_config/2` over
   `config :<otp_app>, Oban`), and `:otp_app`, the app whose resources
   authenticate and whose Oban config is read (default the repo's).
+
+  Raises when a registered flow's step names a queue `:oban` does not run
+  (`agents/FR-494`).
   """
   @spec children(module(), [module()], keyword()) :: [
           Supervisor.child_spec() | {module(), term()} | module()
@@ -61,6 +64,8 @@ defmodule Axonn.Platform.Application do
       Keyword.get_lazy(opts, :oban, fn ->
         oban_config(repo, Axonn.Config.get_env(otp_app, Oban, []))
       end)
+
+    if is_list(oban[:queues]), do: :ok = Axonn.Engine.Flow.Runner.verify_queues!(oban[:queues])
 
     [
       repo,
