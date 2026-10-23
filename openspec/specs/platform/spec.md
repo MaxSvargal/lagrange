@@ -1041,12 +1041,55 @@ and each SHALL run against the repository the product configures:
 The platform SHALL provide the list of processes every product starts:
 - its repository and PubSub;
 - the job queue over the product's domains;
+- the repository's pool-size check;
 - the platform, engine and model-access supervisors;
 - interrupted-step resume, observability and authentication.
 
 A product's own application SHALL start that list and add its own
 processes. The list SHALL hold none of the app builder's processes.
 
+The platform SHALL also provide:
+- the checks every product runs before its tree starts: tracing, the
+  delegated CLI guard and the stop grace;
+- a default job config on the product's repository with every queue a
+  platform, engine or model-access worker names, and the platform's and
+  engine's sweeps. A product's own job config MUST merge into it, a
+  queue at a time.
+
 #### Scenario: a second product starts the platform without the builder's processes {#platform/FR-052/S1}
 - **WHEN** a product's application starts the platform's list with its own repository
 - **THEN** the platform, engine and model-access supervisors are running and no hosting, design or build process is
+
+#### Scenario: the default job config runs every package worker {#platform/FR-052/S2}
+- **GIVEN** a product with its own repository and a job config that adds one queue and changes one limit
+- **WHEN** it builds the platform's default job config
+- **THEN** every queue a platform, engine or model-access worker names is there, the added queue and the changed limit are there, the rest keep their defaults, and every scheduled sweep names a loaded worker
+
+#### Scenario: a product runs the boot checks with no builder config {#platform/FR-052/S3}
+- **GIVEN** a product with no app-builder module or config
+- **WHEN** it runs the platform's boot checks
+- **THEN** they pass
+
+### Requirement: `platform/FR-053` — the engine's ports run over the platform without the builder
+
+The platform SHALL implement the engine's store, meter, tenants and
+workspace ports over its own contexts, so a product that runs flows
+configures only its project resource and its hooks:
+- `hosting:`, the module that provisions projects, environments, network
+  grants and sandboxes;
+- `run_failure:`, the module told when a run fails.
+
+A product with no hosting hook SHALL get an answer from every hosting call:
+a refusal for a write, an empty list for a read, and no sandbox. A run
+failure with no hook SHALL be logged and SHALL NOT fail the run's
+settlement.
+
+#### Scenario: a product with no hosting hook gets answers, not a crash {#platform/FR-053/S1}
+- **GIVEN** a product that configures no hooks
+- **WHEN** the engine asks the workspace port to create a project, list environments, decide a host and run a command in a sandbox, and tells the tenants port that a run failed
+- **THEN** the writes are refused with a reason, the list is empty, the host is refused, no sandbox runs, and the failure is reported unnotified
+
+#### Scenario: a configured hook answers the engine {#platform/FR-053/S2}
+- **GIVEN** a product whose `hosting:` and `run_failure:` hooks are its own modules
+- **WHEN** the engine asks the workspace port to create a project and tells the tenants port that a run failed
+- **THEN** the product's hosting module creates the project and its run-failure module receives the failure
