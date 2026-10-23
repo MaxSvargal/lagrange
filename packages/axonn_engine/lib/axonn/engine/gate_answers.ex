@@ -1,4 +1,4 @@
-defmodule Ops.GateAnswers do
+defmodule Axonn.Engine.GateAnswers do
   @moduledoc """
   The literal actions test code answers a gate with, resolved against the
   gates the bound pipeline declares, and the raw `Gates.decide/4` calls in
@@ -6,7 +6,6 @@ defmodule Ops.GateAnswers do
   the test pipelines compile only under `MIX_ENV=test`.
   """
 
-  @root Path.expand("../..", __DIR__)
   @declaration "Axonn.Engine.Declaration"
   @sources [
     "apps/*/lib/**/*.ex",
@@ -64,11 +63,11 @@ defmodule Ops.GateAnswers do
 
   @doc "The index of every pipeline under `root`."
   @spec index_root(Path.t()) :: index()
-  def index_root(root \\ @root), do: root |> glob(@sources) |> index()
+  def index_root(root \\ File.cwd!()), do: root |> glob(@sources) |> index()
 
   @doc "The `*_test.exs` files under `root`."
   @spec test_files(Path.t()) :: [Path.t()]
-  def test_files(root \\ @root), do: glob(root, @tests)
+  def test_files(root \\ File.cwd!()), do: glob(root, @tests)
 
   @doc """
   Each literal answer in `files` no gate of the bound pipeline declares.
@@ -87,7 +86,7 @@ defmodule Ops.GateAnswers do
 
   @doc "Each `Gates.decide` call in test code under `root`, its file relative to `root`."
   @spec decide_calls(Path.t()) :: [%{file: String.t(), line: pos_integer()}]
-  def decide_calls(root \\ @root) do
+  def decide_calls(root \\ File.cwd!()) do
     for path <- glob(root, @test_code),
         String.contains?(File.read!(path), ".decide("),
         {:ok, ast} <- [parse(path)],
@@ -104,21 +103,22 @@ defmodule Ops.GateAnswers do
 
   @doc """
   The precommit step: `argv` is the changed test files, or empty for every
-  test file. Returns the findings as lines, raw `Gates.decide` calls included.
+  test file under `root`. Returns the findings as lines, raw `Gates.decide`
+  calls included.
   """
-  @spec main([String.t()]) :: [String.t()]
-  def main(argv) do
-    files = if argv == [], do: test_files(), else: Enum.map(argv, &Path.expand(&1, @root))
+  @spec main([String.t()], Path.t()) :: [String.t()]
+  def main(argv, root \\ File.cwd!()) do
+    files = if argv == [], do: test_files(root), else: Enum.map(argv, &Path.expand(&1, root))
     files = Enum.filter(files, &File.exists?/1)
-    index = index_root()
+    index = index_root(root)
 
     answers =
       for finding <- findings(files, index: index),
-          do: "  #{Path.relative_to(finding.file, @root)}:#{finding.line} #{finding.detail}"
+          do: "  #{Path.relative_to(finding.file, root)}:#{finding.line} #{finding.detail}"
 
     raw =
       for file <- files,
-          relative = Path.relative_to(file, @root),
+          relative = Path.relative_to(file, root),
           not decide_allowed?(relative),
           String.contains?(File.read!(file), ".decide("),
           {:ok, ast} <- [parse(file)],

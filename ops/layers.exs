@@ -193,20 +193,18 @@
       "sdk/axonn_payments/",
       "sdk/axonn_test_kit/",
       "sdk/gatehouse/",
-      "sdk/gatehouse_openspec/"
+      "packages/gatehouse_openspec/"
     ],
     platform: [
       "packages/axonn_platform/",
-      "packages/axonn_model_access/",
-      "apps/axonn/lib/axonn/repo/",
-      "apps/axonn/lib/axonn/repo.ex"
+      "packages/axonn_model_access/"
     ],
     framework: [
       "packages/axonn_engine/",
       "packages/axonn_admin_kit/",
+      "packages/axonn_observability/",
       "packages/axonn_test_kit_web/",
       "packages/axonn_web_kit/",
-      "apps/axonn/lib/axonn/observability/",
       "apps/axonn_web/lib/axonn_web.ex",
       "apps/axonn_web/lib/axonn_web/auth/",
       "apps/axonn_web/lib/axonn_web/auth_overrides.ex",
@@ -261,6 +259,7 @@
         "apps/axonn/lib/axonn/hosting/",
         "apps/axonn/lib/axonn/release/",
         "apps/axonn/lib/axonn/release.ex",
+        "apps/axonn/lib/axonn/repo.ex",
         "apps/axonn/lib/axonn/routing/",
         "apps/axonn/lib/axonn/studio/",
         "apps/axonn/lib/axonn/studio.ex",

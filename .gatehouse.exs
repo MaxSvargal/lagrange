@@ -50,7 +50,7 @@
     ],
     hints: %{
       "ops/baselines/domain_graph.tsv" =>
-        "mix run --no-start ops/scripts/domain_graph.exs --write-baseline"
+        "mix ops.domain_graph --write-baseline"
     }
   ],
   boundary: [baseline: "ops/baselines/boundary_opt_outs.tsv", apps: "apps/*"],

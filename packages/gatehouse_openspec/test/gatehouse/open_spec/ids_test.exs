@@ -1,7 +1,7 @@
 defmodule Gatehouse.OpenSpec.IdsTest do
   use ExUnit.Case, async: true
 
-  alias Gatehouse.OpenSpec.{Ids, Tree}
+  alias Gatehouse.OpenSpec.{Ids, Tree, TreeFixture}
 
   @moduletag :tmp_dir
 
@@ -201,6 +201,68 @@ defmodule Gatehouse.OpenSpec.IdsTest do
       spec("studio-composer", "### Requirement: `x/FR-001` — the composer rule\n")
 
       assert [%{message: "x/FR-001" <> _}] = Ids.findings(root())
+    end
+  end
+
+  describe "findings on an ADDED collision" do
+    # `publish-packages-to-hex` and `split-the-framework-into-its-own-repo`
+    # both ADDED `platform/FR-055` and `FR-056`; the publish change took
+    # `FR-058` and `FR-059` by hand.
+    @tag scenario: "verification/FR-070/S1"
+    test "name both changes, the id and the next free ids of the namespace" do
+      spec("platform", "### Requirement: `platform/FR-054` — the last held rule\n")
+
+      change("publish-packages-to-hex", "platform", """
+      ## ADDED Requirements
+
+      ### Requirement: `platform/FR-055` — a published package is ready to publish
+
+      ### Requirement: `platform/FR-056` — a release publishes in dependency order
+      """)
+
+      change("split-the-framework-into-its-own-repo", "platform", """
+      ## ADDED Requirements
+
+      ### Requirement: `platform/FR-055` — no framework or platform code lives in an app
+
+      ### Requirement: `platform/FR-056` — a package depends on nothing outside the package tree
+
+      ### Requirement: `platform/FR-057` — the framework does not carry the product's name
+      """)
+
+      assert TreeFixture.messages(Ids.findings(root())) == [
+               "requirement ids: platform/FR-055  claimed by publish-packages-to-hex, " <>
+                 "split-the-framework-into-its-own-repo; next free: platform/FR-058",
+               "requirement ids: platform/FR-056  claimed by publish-packages-to-hex, " <>
+                 "split-the-framework-into-its-own-repo; next free: platform/FR-059"
+             ]
+    end
+
+    test "an id the spec holds names the next free one past the archive" do
+      spec("studio", "### Requirement: `studio/FR-058` Draw the rail\n")
+
+      TreeFixture.put(
+        root(),
+        "openspec/changes/archive/2026-01-01-old/specs/studio/spec.md",
+        added("`studio/FR-061` Archived and not yet promoted")
+      )
+
+      change("first", "studio", added("`studio/FR-058` Draw the rail differently"))
+
+      assert [
+               %{
+                 message:
+                   "studio/FR-058  ADDED by first, already held by the spec; next free: studio/FR-062"
+               }
+             ] =
+               Ids.findings(root())
+    end
+
+    test "a change-scoped id names no next free one" do
+      change("first", "studio", added("`016-FR-061d` Edit on the canvas"))
+      change("second", "studio", added("`016-FR-061d` Edit in the panel"))
+
+      assert [%{message: "016-FR-061d  claimed by first, second"}] = Ids.findings(root())
     end
   end
 
