@@ -165,11 +165,26 @@ defmodule Axonn.Engine.Roles.PromptSections do
   defp unsent(sections, directives, nil, _context), do: {sections, directives, ""}
 
   defp unsent(sections, directives, sent, context) do
-    delivered = MapSet.new(List.wrap(sent["directives"]))
     changed = Enum.reject(sections, fn {name, text} -> sent[name] == digest(text) end)
-    fresh = Enum.reject(directives, &MapSet.member?(delivered, directive_digest(&1)))
     lead = if changed == [], do: "", else: changed_lead(context)
-    {changed, fresh, lead}
+    {changed, fresh(directives, sent), lead}
+  end
+
+  defp fresh(directives, sent) do
+    delivered = MapSet.new(List.wrap(sent["directives"]))
+    Enum.reject(directives, &MapSet.member?(delivered, directive_digest(&1)))
+  end
+
+  @doc "The messages of the directives `build/3` sends `phase` of `context`."
+  @spec sent_message_ids(Context.t(), atom()) :: [String.t()]
+  def sent_message_ids(%Context{} = context, phase) do
+    directives =
+      case sent(context, phase) do
+        nil -> directives(context)
+        sent -> fresh(directives(context), sent)
+      end
+
+    for %{"message_id" => id} <- directives, is_binary(id), do: id
   end
 
   defp sent(%Context{stage: %{sent_sections: sent}} = context, :execute) when is_map(sent) do

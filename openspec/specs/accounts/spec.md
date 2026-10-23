@@ -1145,7 +1145,7 @@ The relying-party id and origin SHALL come from the deployment's configured stud
 
 When the mail provider answers that its daily sending limit has been reached, the message SHALL remain due. It SHALL NOT be treated as a refusal (`accounts/FR-009`) and SHALL NOT be lost, and it SHALL NOT be retried straight away, because waiting is what changes the answer: it is held for later, at least an hour apart, and not counted against the attempts that bound an ordinary retry. A message that is still limited when it is two days old SHALL end, and the end SHALL be logged with the recipient and the verdict as a refusal is. A refused credential (`accounts/FR-009`) is held the same way, for the same two days. A refusal of the request itself SHALL stay a refusal.
 
-A person who asked for a message and is waiting on it (a password-reset request) SHALL be told that the instructions are on their way, SHALL NOT be told that the message could not be sent, and the message SHALL be queued for later.
+A person who asked for a message and is waiting on it (a password-reset request) SHALL be told that the instructions are on their way, SHALL NOT be told that the message could not be sent, and the message SHALL be queued for later. The answer to a reset request SHALL be the same whether or not the address has an account and whatever the provider answers, so it tells nothing about either.
 
 Why: the provider's daily-limit answer was classified as a refusal, so the job was cancelled and the message lost; the five quick attempts of a retry end in minutes, so even a retry could not outlast a daily limit. The person who asked for a reset was then told to try again in a few minutes, and a retry in a few minutes meets the same limit.
 
@@ -1161,8 +1161,8 @@ Why: the provider's daily-limit answer was classified as a refusal, so the job w
 
 #### Scenario: a person waiting on the mail is told it is queued {#accounts/FR-036/S3}
 
-- **WHEN** a password-reset request is made while the provider answers its daily limit
-- **THEN** the request is answered as deferred, not as failed, and the mail is queued to be sent at least an hour later
+- **WHEN** a password-reset request is made for a registered address while the provider answers its daily limit
+- **THEN** the request is answered as a request for an unregistered address is, not as failed, and the mail is queued to be sent at least an hour later
 
 #### Scenario: any other refusal is still a refusal {#accounts/FR-036/S4}
 
@@ -1496,6 +1496,42 @@ without writing.
 - **GIVEN** a product that declares `step_waiting` and `run_completed`
 - **WHEN** a member opens notification settings and then sets `environment_stopped`
 - **THEN** the page lists `step_waiting`, `run_completed` and `member_joined` and not `environment_stopped`, and the set is refused with no preference written
+
+### Requirement: `accounts/FR-049` — repeated sign-in, reset and registration attempts are held back for a while
+
+Every sign-in, password-reset request and registration SHALL be counted, through the forms and when posted directly alike, and an attempt past a limit SHALL be refused before it is tried, with the time to wait stated in seconds or whole minutes. A refused attempt SHALL NOT be counted. Nothing SHALL be held back for longer than an hour.
+
+The limits SHALL be:
+
+| Attempt | Per address and client | Per address | Per client |
+|---|---|---|---|
+| sign-in | 5 a minute, 10 in 15 minutes, 20 an hour | 50 an hour | 200 an hour |
+| reset request | 1 a minute, 3 in 15 minutes | 5 an hour | 50 an hour |
+| registration | -- | -- | 10 in 15 minutes, 20 an hour |
+
+The client SHALL be the connecting address, or, when the connection comes from the host's own front proxy, the address that proxy appended to `x-forwarded-for`. A forwarded address from any other peer SHALL be ignored.
+
+A browser that has signed in to an address SHALL be remembered for a year in a signed cookie, and the per-address limit SHALL NOT apply to it, so others guessing at an address cannot lock its owner out. A sign-in that proves the password SHALL clear that address's counts.
+
+#### Scenario: the sixth sign-in a minute is held back {#accounts/FR-049/S1}
+
+- **WHEN** one client tries to sign in to one address six times within a minute
+- **THEN** the sixth is refused with a wait of at most a minute, without being tried, and a sign-in to that address from another client is still tried
+
+#### Scenario: a direct post is held back as the form is {#accounts/FR-049/S2}
+
+- **WHEN** a client has used up its reset requests for an address and posts another to the reset route directly
+- **THEN** it is answered with a `retry-after` header and the wait, and no second reset mail is queued
+
+#### Scenario: the owner's browser is not locked out by strangers {#accounts/FR-049/S3}
+
+- **WHEN** an address has had fifty sign-ins from other clients within the hour, and a browser that signed in to it before tries again
+- **THEN** that browser's sign-in is tried
+
+#### Scenario: a forwarded address is believed only from the front proxy {#accounts/FR-049/S4}
+
+- **WHEN** a request carrying `x-forwarded-for: 203.0.113.9` connects from the loopback address, and another carrying the same header connects from `198.51.100.2`
+- **THEN** the first is counted as `203.0.113.9` and the second as `198.51.100.2`
 
 ## Declared contract
 
@@ -2562,6 +2598,7 @@ Then:
   - arg `password`: `String`, nullable no
   - arg `password_confirmation`: `String`, nullable no
   - change set_attribute(attribute: `:email`, value: arg(email))
+  - change set_attribute(attribute: `:locale`, value: _opaque (function)_)
   - validate match(attribute: `:email`, message: `"must match ~r/^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$/"`, match: _opaque (Spark.Regex.cache/2)_)
   - validate `Axonn.Accounts.User.Validations.NotOperatorAccount`(check: `:address`)
   - change `AshAuthentication.Strategy.Password.HashPasswordChange`

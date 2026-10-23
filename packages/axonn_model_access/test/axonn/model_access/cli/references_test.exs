@@ -41,15 +41,40 @@ defmodule Axonn.ModelAccess.Cli.ReferencesTest do
     assert text =~ "photo.avif"
   end
 
-  @tag subject: "Axonn.ModelAccess.Cli.References/put-skips-without-run-or-resume"
-  test "put/1 pops the attachments and adds nothing without them or on resume" do
+  @tag subject: "Axonn.ModelAccess.Cli.References/put-skips-without-attachments"
+  test "put/1 adds nothing without attachments" do
     assert References.put(model: "m") == [model: "m"]
+    assert References.put(model: "m", reference_attachments: nil) == [model: "m"]
+  end
 
-    attachments = {"tenant", [%{"id" => "a1", "filename" => "logo.png"}]}
+  # guards: BUG-027 -- an attachment never blows the model's request limits
+  @tag subject: "Axonn.ModelAccess.Cli.References/over-cap-named-too-large"
+  test "an image past its cap or the message's budget is named too large, and spends nothing" do
+    big = :binary.copy("x", 5 * 1024 * 1024 + 1)
 
-    assert References.put(reference_attachments: attachments, resume_session_id: "s") == [
-             resume_session_id: "s"
-           ]
+    assert {[%{"type" => "text", "text" => said}], 100} =
+             References.within("image/png", "huge.png", big, 100)
+
+    assert said =~ "huge.png"
+    assert said =~ "too large to include"
+
+    assert {[_caption, %{"type" => "document"}], 6} =
+             References.within("application/pdf", "a.pdf", "%PDF", 10)
+
+    assert {[%{"text" => "The person attached b.pdf, but it is too large to include."}], 3} =
+             References.within("application/pdf", "b.pdf", "%PDF", 3)
+  end
+
+  # guards: BUG-027 -- a long text file is cut to the budget, not inlined whole
+  @tag subject: "Axonn.ModelAccess.Cli.References/text-cut-to-fit"
+  test "a text file past what is left is cut on a character boundary" do
+    assert {[%{"text" => text}], 1} = References.within("text/plain", "n.txt", "abcdé", 5)
+
+    assert text =~ "first 4 bytes"
+    assert String.ends_with?(text, "abcd")
+
+    assert {[%{"text" => whole}], 4} = References.within("text/plain", "n.txt", "hello", 9)
+    assert String.ends_with?(whole, "hello")
   end
 
   @tag subject: "Axonn.ModelAccess.Cli.Stream/user-message-carries-references"

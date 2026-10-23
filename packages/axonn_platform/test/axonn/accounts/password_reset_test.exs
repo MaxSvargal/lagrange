@@ -31,10 +31,11 @@ defmodule Axonn.Accounts.PasswordResetTest do
   end
 
   @tag subject: "Axonn.Accounts.PasswordReset/registered-address-sent-reset-link"
-  test "🔒 a registered address is queued the reset link in the asked language" do
+  test "🔒 a registered address is queued the reset link in the account's language" do
     {user, _password} = Generators.Accounts.user()
+    user = Ash.Seed.update!(user, %{locale: :ru})
 
-    assert :ok = PasswordReset.request(to_string(user.email), :ru)
+    assert :ok = PasswordReset.request(to_string(user.email), :en)
     assert [:ok] = perform_queued()
 
     assert [job] =

@@ -22,7 +22,7 @@ defmodule Axonn.Billing do
       define(:get_plan, action: :read, get_by: [:id])
     end
 
-    resource BillingAccount
+    resource(BillingAccount)
 
     resource Subscription do
       define(:get_subscription, action: :read, get_by: [:id])
@@ -60,14 +60,15 @@ defmodule Axonn.Billing do
       )
     end
 
-    resource Axonn.Billing.ProviderEvent
+    resource(Axonn.Billing.ProviderEvent)
 
     resource Axonn.Billing.OrderNumber do
       define(:take_order_number, action: :take)
       define(:renumber_order_number, action: :renumber)
       define(:current_order_number, action: :current, args: [:key])
     end
-    resource Axonn.Billing.UsageReport
+
+    resource(Axonn.Billing.UsageReport)
 
     resource Axonn.Billing.CreditPack do
       define(:seed_credit_pack, action: :seed)
@@ -186,30 +187,34 @@ defmodule Axonn.Billing do
 
   @doc """
   The current billing period of each of `tenant_ids`, in one query: the live
-  subscription's `[current_period_start, current_period_end)`, or the calendar
-  month for a tenant without one (the period the usage section reports on).
-  Keyed by tenant id.
+  subscription's `[current_period_start, current_period_end)` while the
+  release bills and that period has not ended, or else the calendar month
+  (the period the usage section reports on). Keyed by tenant id.
   """
   @spec current_periods([Ash.UUID.t()]) :: %{Ash.UUID.t() => {DateTime.t(), DateTime.t()}}
   def current_periods([]), do: %{}
 
   def current_periods(tenant_ids) do
-    live =
-      Subscription
-      |> Ash.Query.filter(
-        tenant_id in ^tenant_ids and status in [:active, :past_due, :trialing] and
-          not is_nil(current_period_start) and not is_nil(current_period_end)
-      )
-      |> Ash.Query.sort(inserted_at: :asc)
-      |> Ash.Query.select([:tenant_id, :current_period_start, :current_period_end])
-      |> Ash.read!(authorize?: false)
-      # Bounded by the ids asked for (a page of tenants); sorted oldest first
-      # so the newest live subscription of a tenant is the one `Map.new` keeps,
-      # as `current_subscription/2` would pick it.
-      |> Map.new(&{&1.tenant_id, {&1.current_period_start, &1.current_period_end}})
-
+    live = if enabled?(), do: subscription_periods(tenant_ids), else: %{}
     month = calendar_month()
     Map.new(tenant_ids, &{&1, Map.get(live, &1, month)})
+  end
+
+  defp subscription_periods(tenant_ids) do
+    now = DateTime.utc_now()
+
+    Subscription
+    |> Ash.Query.filter(
+      tenant_id in ^tenant_ids and status in [:active, :past_due, :trialing] and
+        not is_nil(current_period_start) and current_period_end > ^now
+    )
+    |> Ash.Query.sort(inserted_at: :asc)
+    |> Ash.Query.select([:tenant_id, :current_period_start, :current_period_end])
+    |> Ash.read!(authorize?: false)
+    # Bounded by the ids asked for (a page of tenants); sorted oldest first
+    # so the newest live subscription of a tenant is the one `Map.new` keeps,
+    # as `current_subscription/2` would pick it.
+    |> Map.new(&{&1.tenant_id, {&1.current_period_start, &1.current_period_end}})
   end
 
   @doc "The calendar month now falls in, half-open."

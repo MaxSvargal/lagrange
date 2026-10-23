@@ -13,6 +13,7 @@ defmodule Axonn.Accounts.Notification.Senders.SendMemberJoinedEmail do
   """
   import Swoosh.Email
 
+  alias Axonn.Accounts.MailLayout
   alias Axonn.Accounts.Notification.Channel
   alias Axonn.Accounts.Notification.Mail
   alias Axonn.Accounts.User
@@ -65,15 +66,15 @@ defmodule Axonn.Accounts.Notification.Senders.SendMemberJoinedEmail do
 
   defp body(:ru, organization, member_email, url) do
     """
-    <p><strong>#{member_email}</strong> принимает приглашение и теперь состоит
-    в <strong>#{organization}</strong>.</p>
+    <p><strong>#{MailLayout.escape(member_email)}</strong> принимает приглашение и теперь состоит
+    в <strong>#{MailLayout.escape(organization)}</strong>.</p>
     """ <> Mail.because(:ru, "Кто-то присоединяется", url)
   end
 
   defp body(_en, organization, member_email, url) do
     """
-    <p><strong>#{member_email}</strong> accepted an invitation and is now a
-    member of <strong>#{organization}</strong>.</p>
+    <p><strong>#{MailLayout.escape(member_email)}</strong> accepted an invitation and is now a
+    member of <strong>#{MailLayout.escape(organization)}</strong>.</p>
     """ <> Mail.because(:en, @label, url)
   end
 end

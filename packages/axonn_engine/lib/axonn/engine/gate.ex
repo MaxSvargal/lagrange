@@ -321,6 +321,23 @@ defmodule Axonn.Engine.Gate do
       change(atomic_update(:decided_at, expr(now())))
     end
 
+    update :amend do
+      description("""
+      Replaces the decision of a decided gate, for a choice a person may change
+      before anything acts on it. `state = :decided` goes into the update's own
+      filter, as on `:decide`.
+      """)
+
+      argument :decision, :map do
+        allow_nil?(false)
+      end
+
+      require_atomic?(false)
+
+      change({Axonn.Resource.Changes.RequireState, state: :decided})
+      change(atomic_update(:decision, expr(^arg(:decision))))
+    end
+
     update :answer do
       description("""
       Answers the open gate with `decision` and resumes its run, through the

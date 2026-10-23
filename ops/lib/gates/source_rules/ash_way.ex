@@ -7,6 +7,10 @@ defmodule Ops.Gates.SourceRules.AshWay do
   import Ops.Gates.SourceRules, only: [lib: 0]
 
   @raw_ecto %{
+    "apps/axonn/lib/axonn/studio/organization.ex" =>
+      "usage analytics sum consumption per day, run and model with a GROUP BY " <>
+        "and filtered aggregates, which an Ash read cannot spell; the query names " <>
+        "the scope's tenant itself",
     "apps/axonn/lib/axonn/design/capture/runs.ex" =>
       "cancels a run's queued stage jobs with `Oban.cancel_all_jobs/1`, which " <>
         "takes an Ecto query; no Ash resource owns `oban_jobs`",

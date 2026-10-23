@@ -5,6 +5,7 @@ defmodule Axonn.Webhooks.Effects.NotifyEndpointDisabled do
   import Swoosh.Email
 
   alias Axonn.Accounts.IdentityMail
+  alias Axonn.Accounts.MailLayout
   alias Axonn.Accounts.Notification.Mail
 
   @impl true
@@ -39,7 +40,7 @@ defmodule Axonn.Webhooks.Effects.NotifyEndpointDisabled do
 
   defp body(:ru, endpoint) do
     """
-    <p>Доставки на <strong>#{endpoint.url}</strong> не удались
+    <p>Доставки на <strong>#{MailLayout.escape(endpoint.url)}</strong> не удались
     #{endpoint.failure_count} раз подряд, поэтому адрес отключён.</p>
     <p>Пропущенные доставки сохранены. Включите адрес, когда он снова начнёт
     отвечать, и повторите нужные доставки.</p>
@@ -48,7 +49,7 @@ defmodule Axonn.Webhooks.Effects.NotifyEndpointDisabled do
 
   defp body(_en, endpoint) do
     """
-    <p>Deliveries to <strong>#{endpoint.url}</strong> failed
+    <p>Deliveries to <strong>#{MailLayout.escape(endpoint.url)}</strong> failed
     #{endpoint.failure_count} times in a row, so the endpoint was disabled.</p>
     <p>The deliveries it missed are kept. Enable the endpoint once it answers,
     and replay the ones you need.</p>

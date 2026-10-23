@@ -23,6 +23,7 @@
       Axonn.Accounts.IdentityMail,
       Axonn.Accounts.IdentityUrl,
       Axonn.Accounts.Locale,
+      Axonn.Accounts.MailLayout,
       Axonn.Accounts.Notification,
       Axonn.Accounts.Notification.Channel,
       Axonn.Accounts.Notification.Mail,
