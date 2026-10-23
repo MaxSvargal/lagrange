@@ -66,6 +66,22 @@ defmodule Axonn.Engine.Roles.PromptDeltaTest do
     end
   end
 
+  # guards: BUG-027 -- a steer's files ride the turn that delivers it
+  @tag subject: "Axonn.Engine.Roles.PromptSections.sent_message_ids/2#resumed"
+  test "a resumed turn names the messages of only the directives it sends" do
+    old = Map.put(directive("old"), "message_id", "m-old")
+    new = Map.put(directive("new"), "message_id", "m-new")
+
+    {_sent, digests} =
+      PromptSections.build(@base, context(%{"directives" => [old]}, nil), :execute)
+
+    resumed = context(%{"directives" => [old, new]}, digests)
+
+    assert PromptSections.sent_message_ids(resumed, :execute) == ["m-new"]
+    assert PromptSections.sent_message_ids(context(%{"directives" => [old, new]}, nil), :execute) ==
+             ["m-old", "m-new"]
+  end
+
   defp sections(input) do
     context = context(input, nil)
 

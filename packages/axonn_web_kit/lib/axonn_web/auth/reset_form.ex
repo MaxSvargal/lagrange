@@ -13,7 +13,7 @@ defmodule AxonnWeb.Auth.ResetForm do
 
   The answer is the same whether or not an account has the address
   (`Axonn.Accounts.PasswordReset`). Only a request `AxonnWeb.Auth.Throttle`
-  holds back, counted by address and the `client` the parent passes, or one
+  holds back, counted by address and the `client` source the parent passes, or one
   that could not be queued, is answered differently.
   """
 
@@ -102,7 +102,7 @@ defmodule AxonnWeb.Auth.ResetForm do
     address = Map.get(params, "email", "")
 
     outcome =
-      with :ok <- Throttle.reset(address, socket.assigns[:client] || "unknown") do
+      with :ok <- Throttle.reset(address, socket.assigns[:client]) do
         PasswordReset.request(address, locale())
       end
 

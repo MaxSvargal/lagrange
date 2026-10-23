@@ -2,7 +2,8 @@ defmodule AxonnWeb.Shell.MessageAttachments do
   @moduledoc """
   The files a sent message carried, under its bubble (`studio/FR-028`): a
   thumbnail for an image, an icon and the name otherwise. Each opens the
-  composer's attachment viewer, paged across this message's files.
+  composer's attachment viewer, paged across this message's files; one the
+  project no longer holds is named as removed.
   """
   use Phoenix.Component
   use Gettext, backend: AxonnWeb.Gettext
@@ -32,7 +33,17 @@ defmodule AxonnWeb.Shell.MessageAttachments do
         data-part="message-attachment"
         data-asset-id={attachment["id"]}
       >
+        <span
+          :if={attachment["removed"]}
+          data-part="message-attachment-removed"
+          title={attachment["filename"]}
+          class={"flex items-center gap-ax-75 rounded-lg border border-dashed border-input p-ax-50 pe-ax-100 text-muted-foreground #{Type.at(:prose)}"}
+        >
+          <.icon name="lucide-file-x" class="size-5 shrink-0" />
+          {gettext("File removed")}
+        </span>
         <button
+          :if={!attachment["removed"]}
           type="button"
           data-attachment-view
           data-attachment-src={"/workspace/assets/#{attachment["id"]}"}

@@ -46,6 +46,20 @@ defmodule AxonnWeb.Shell.MessageAttachmentsTest do
              "brief.pdf"
   end
 
+  # guards: BUG-027 -- a removed file says so instead of drawing a broken image
+  @tag subject: "AxonnWeb.Shell.MessageAttachments/removed-file-named"
+  test "a file the project no longer holds is a removed chip, not a preview" do
+    html =
+      draw([
+        %{"id" => "a1", "filename" => "logo.png", "media_type" => "image/png", "removed" => true}
+      ])
+
+    assert html |> LazyHTML.query("[data-part=message-attachment-removed]") |> LazyHTML.text() =~
+             "File removed"
+
+    assert html |> LazyHTML.query("[data-attachment-view], img") |> Enum.count() == 0
+  end
+
   @tag subject: "AxonnWeb.Shell.MessageAttachments/no-files-nothing-drawn"
   test "a message without files draws nothing" do
     assert draw([]) |> LazyHTML.query("[data-part=message-attachments]") |> Enum.count() == 0

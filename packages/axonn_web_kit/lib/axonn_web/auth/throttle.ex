@@ -1,13 +1,19 @@
 defmodule AxonnWeb.Auth.Throttle do
   @moduledoc """
-  Slows password guessing and reset-mail flooding: failed sign-ins and reset
-  requests are counted per address and client, per address and per client, in
+  Slows password guessing, reset-mail flooding and bulk registration: every
+  attempt is counted per address and client, per address and per client, in
   fixed windows that lengthen as the count grows. Past a limit the attempt is
-  refused with the time left until it may be tried again; nothing is held
-  longer than an hour.
+  refused, uncounted, with the time left until every exceeded window ends;
+  nothing is held longer than an hour.
+
+  A browser that has signed in to an address is remembered in a signed
+  cookie, and the per-address limit does not apply to it, so strangers
+  guessing at an address cannot lock its owner out. A successful sign-in
+  clears the address's counts.
 
   Both front-door forms ask it, and as a plug in front of the strategy routes
-  it refuses the same requests posted directly.
+  it refuses the same requests posted directly. With `:recall` it copies the
+  remembered addresses into the session, where a LiveView reads them.
   """
   @behaviour Plug
 
@@ -21,47 +27,106 @@ defmodule AxonnWeb.Auth.Throttle do
     use Hammer, backend: :ets
   end
 
+  defmodule Source do
+    @moduledoc "Who an attempt comes from: the client address and the addresses its browser has signed in to."
+    defstruct client: "unknown", known: []
+
+    @type t :: %__MODULE__{client: String.t(), known: [String.t()]}
+  end
+
   @minute 60_000
   @hour 60 * @minute
 
-  @sign_in [
-    {:pair, @minute, 5},
-    {:pair, 15 * @minute, 10},
-    {:pair, @hour, 20},
-    {:address, @hour, 50},
-    {:client, @hour, 200}
-  ]
+  @tiers %{
+    sign_in: [
+      {:pair, @minute, 5},
+      {:pair, 15 * @minute, 10},
+      {:pair, @hour, 20},
+      {:address, @hour, 50},
+      {:client, @hour, 200}
+    ],
+    reset: [
+      {:pair, @minute, 1},
+      {:pair, 15 * @minute, 3},
+      {:address, @hour, 5},
+      {:client, @hour, 50}
+    ],
+    register: [
+      {:client, 15 * @minute, 10},
+      {:client, @hour, 20}
+    ]
+  }
 
-  @reset [
-    {:pair, @minute, 1},
-    {:pair, 15 * @minute, 3},
-    {:address, @hour, 5},
-    {:client, @hour, 50}
-  ]
+  @cookie "_axonn_known"
+  @session_key "known_addresses"
+  @remembered 5
+  @year 365 * 24 * 60 * 60
 
   @typedoc "Whether an attempt may go ahead, or how many seconds until it may."
   @type verdict :: :ok | {:limited, pos_integer()}
 
-  @doc "Whether a sign-in to `address` from `client` may be tried now."
-  @spec check_sign_in(String.t() | nil, String.t()) :: verdict()
-  def check_sign_in(address, client), do: check(:sign_in, @sign_in, address, client)
+  @doc "Counts a sign-in to `address` from `source`, and whether it may be tried now."
+  @spec sign_in(String.t() | nil, Source.t() | nil) :: verdict()
+  def sign_in(address, source), do: attempt(:sign_in, address, source)
 
-  @doc "Counts a sign-in to `address` from `client` that was refused."
-  @spec sign_in_failed(String.t() | nil, String.t()) :: :ok
-  def sign_in_failed(address, client) do
-    Enum.each(@sign_in, fn {tier, scale, _limit} ->
-      Counter.inc(key(:sign_in, tier, address, client, scale), scale)
-    end)
+  @doc "Counts a reset request for `address` from `source`, and whether it may go ahead."
+  @spec reset(String.t() | nil, Source.t() | nil) :: verdict()
+  def reset(address, source), do: attempt(:reset, address, source)
+
+  @doc "Counts a registration from `source`, and whether it may go ahead."
+  @spec register(Source.t() | nil) :: verdict()
+  def register(source), do: attempt(:register, nil, source)
+
+  @doc "Clears the sign-in counts of `address` once its password was proven."
+  @spec proven(String.t() | nil, Source.t() | nil) :: :ok
+  def proven(address, source) do
+    source = source || %Source{}
+
+    for {tier, scale, _limit} <- @tiers.sign_in, tier != :client do
+      Counter.set(key(:sign_in, tier, address, source.client, scale), scale, 0)
+    end
+
+    :ok
   end
 
-  @doc "Counts a reset request for `address` from `client`, and whether it may go ahead."
-  @spec reset(String.t() | nil, String.t()) :: verdict()
-  def reset(address, client) do
-    with :ok <- check(:reset, @reset, address, client) do
-      Enum.each(@reset, fn {tier, scale, _limit} ->
-        Counter.inc(key(:reset, tier, address, client, scale), scale)
-      end)
-    end
+  @doc """
+  After a sign-in, reset or confirmation that admitted `address`: clears its
+  counts and remembers this browser as one that signs in to it.
+  """
+  @spec admitted(Plug.Conn.t(), String.t() | nil) :: Plug.Conn.t()
+  def admitted(conn, address) when is_binary(address) do
+    conn = fetch_cookies(conn, signed: [@cookie])
+    proven(address, source(conn))
+
+    known =
+      [digest(address) | List.delete(known(conn), digest(address))] |> Enum.take(@remembered)
+
+    conn
+    |> put_resp_cookie(@cookie, known,
+      sign: true,
+      max_age: @year,
+      same_site: "Lax",
+      http_only: true
+    )
+    |> put_session(@session_key, known)
+  end
+
+  def admitted(conn, _address), do: conn
+
+  @doc "Where a request's attempt comes from."
+  @spec source(Plug.Conn.t()) :: Source.t()
+  def source(%Plug.Conn{} = conn) do
+    conn = fetch_cookies(conn, signed: [@cookie])
+    %Source{client: client(conn.remote_ip, conn.req_headers), known: known(conn)}
+  end
+
+  @doc "Where a LiveView's attempt comes from: its peer data, `x_headers` and session."
+  @spec source(map() | nil, [{String.t(), String.t()}] | nil, map()) :: Source.t()
+  def source(peer, x_headers, session) do
+    %Source{
+      client: client(peer && peer[:address], x_headers || []),
+      known: valid_known(session[@session_key])
+    }
   end
 
   @doc "The sentence telling a person how long to wait."
@@ -82,25 +147,74 @@ defmodule AxonnWeb.Auth.Throttle do
     )
   end
 
-  @doc "The client address a request or a socket's peer data names."
-  @spec client(Plug.Conn.t() | map() | nil) :: String.t()
-  def client(%Plug.Conn{remote_ip: ip}), do: format(ip)
-  def client(%{address: ip}), do: format(ip)
-  def client(_unknown), do: "unknown"
-
-  defp format(ip) when is_tuple(ip), do: ip |> :inet.ntoa() |> to_string()
-  defp format(_ip), do: "unknown"
-
-  defp check(action, tiers, address, client) do
-    Enum.reduce_while(tiers, :ok, fn {tier, scale, limit}, :ok ->
-      case Counter.get(key(action, tier, address, client, scale), scale) do
-        count when count >= limit -> {:halt, {:limited, retry(scale)}}
-        _count -> {:cont, :ok}
-      end
-    end)
+  # The front proxy shares the host, so only a loopback peer is believed
+  # about the client: the last `x-forwarded-for` hop is the one it appended.
+  defp client(ip, headers) when is_tuple(ip) do
+    with true <- loopback?(ip),
+         {_name, value} <- List.keyfind(headers, "x-forwarded-for", 0),
+         hop = value |> String.split(",") |> List.last() |> String.trim(),
+         {:ok, forwarded} <- :inet.parse_strict_address(String.to_charlist(hop)) do
+      format(forwarded)
+    else
+      _direct -> format(ip)
+    end
   end
 
-  defp retry(scale), do: max(div(scale - rem(System.system_time(:millisecond), scale), 1_000), 1)
+  defp client(_ip, _headers), do: "unknown"
+
+  defp loopback?({127, _, _, _}), do: true
+  defp loopback?({0, 0, 0, 0, 0, 0, 0, 1}), do: true
+  defp loopback?({0, 0, 0, 0, 0, 0xFFFF, high, _low}), do: Bitwise.bsr(high, 8) == 127
+  defp loopback?(_remote), do: false
+
+  defp format(ip), do: ip |> :inet.ntoa() |> to_string()
+
+  defp known(conn), do: valid_known(conn.cookies[@cookie])
+
+  defp valid_known(list) when is_list(list), do: Enum.filter(list, &is_binary/1)
+  defp valid_known(_none), do: []
+
+  defp digest(address),
+    do:
+      :crypto.hash(:sha256, normalize(address))
+      |> binary_part(0, 16)
+      |> Base.url_encode64(padding: false)
+
+  defp attempt(action, address, source) do
+    source = source || %Source{}
+    tiers = Enum.reject(@tiers[action], &skipped?(&1, address, source))
+
+    case waits(tiers, action, address, source, &over/3) do
+      [] -> tiers |> waits(action, address, source, &hit/3) |> verdict()
+      waits -> verdict(waits)
+    end
+  end
+
+  defp skipped?({:address, _scale, _limit}, address, source),
+    do: is_binary(address) and digest(address) in source.known
+
+  defp skipped?(_tier, _address, _source), do: false
+
+  defp waits(tiers, action, address, source, measure) do
+    for {tier, scale, limit} <- tiers,
+        wait = measure.(key(action, tier, address, source.client, scale), scale, limit),
+        do: wait
+  end
+
+  defp over(key, scale, limit) do
+    if Counter.get(key, scale) >= limit,
+      do: scale - rem(System.system_time(:millisecond), scale)
+  end
+
+  defp hit(key, scale, limit) do
+    case Counter.hit(key, scale, limit) do
+      {:allow, _count} -> nil
+      {:deny, ms} -> ms
+    end
+  end
+
+  defp verdict([]), do: :ok
+  defp verdict(waits), do: {:limited, max(div(Enum.max(waits) + 999, 1_000), 1)}
 
   defp key(action, :pair, address, client, scale),
     do: {action, :pair, normalize(address), client, scale}
@@ -119,6 +233,16 @@ defmodule AxonnWeb.Auth.Throttle do
   def init(opts), do: opts
 
   @impl Plug
+  def call(conn, :recall) do
+    conn = fetch_cookies(conn, signed: [@cookie])
+
+    case {known(conn), get_session(conn, @session_key)} do
+      {[], _held} -> conn
+      {known, known} -> conn
+      {known, _held} -> put_session(conn, @session_key, known)
+    end
+  end
+
   def call(%Plug.Conn{method: "POST"} = conn, _opts) do
     case route(conn.path_info) do
       nil -> conn
@@ -129,21 +253,15 @@ defmodule AxonnWeb.Auth.Throttle do
   def call(conn, _opts), do: conn
 
   defp route(["auth", "user", "password", "sign_in"]), do: :sign_in
+  defp route(["auth", "user", "password", "register"]), do: :register
   defp route(["auth", "user", "password", "reset_request"]), do: :reset
   defp route(["reset"]), do: :reset
   defp route(_path), do: nil
 
   defp guard(conn, form) do
     address = get_in(conn.body_params, ["user", "email"])
-    client = client(conn)
 
-    verdict =
-      case form do
-        :sign_in -> check_sign_in(address, client)
-        :reset -> reset(address, client)
-      end
-
-    case verdict do
+    case attempt(form, address, source(conn)) do
       :ok ->
         conn
 
@@ -152,8 +270,11 @@ defmodule AxonnWeb.Auth.Throttle do
         |> put_resp_header("retry-after", Integer.to_string(seconds))
         |> put_flash(:identity_error, message(seconds))
         |> then(&if(is_binary(address), do: put_flash(&1, :identity_email, address), else: &1))
-        |> redirect(to: "/?identity=#{if form == :sign_in, do: "sign-in", else: "reset"}")
+        |> redirect(to: "/?identity=#{form_param(form)}")
         |> halt()
     end
   end
+
+  defp form_param(:sign_in), do: "sign-in"
+  defp form_param(form), do: Atom.to_string(form)
 end

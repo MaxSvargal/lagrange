@@ -20,6 +20,7 @@ defmodule AxonnWeb.Shell.Live.TranscriptPane.Host do
   @callback answer(facts :: map()) :: [%{text: String.t(), target: String.t() | nil}]
   @callback answered_here(role :: atom() | String.t()) :: String.t()
   @callback send_anyway(role :: atom() | String.t()) :: String.t()
+  @callback held_assets(scope :: term(), ids :: [String.t()]) :: [String.t()]
   @callback follow(Phoenix.LiveView.Socket.t(), run_id :: String.t() | nil, delivered :: term()) ::
               Phoenix.LiveView.Socket.t()
 

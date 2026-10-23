@@ -76,16 +76,16 @@ defmodule Axonn.Accounts.Notification.Mail do
   def because(:ru, label, url) do
     """
     <p>Вы получили это письмо, потому что у вас включено уведомление
-    «<strong>#{label}</strong>». Изменить настройку можно здесь:</p>
-    <p><a href="#{url}">#{url}</a></p>
+    «<strong>#{MailLayout.escape(label)}</strong>». Изменить настройку можно здесь:</p>
+    <p><a href="#{MailLayout.escape(url)}">#{MailLayout.escape(url)}</a></p>
     """
   end
 
   def because(_en, label, url) do
     """
-    <p>You are receiving this because your <strong>#{label}</strong> notification
+    <p>You are receiving this because your <strong>#{MailLayout.escape(label)}</strong> notification
     preference is on. You can change it here:</p>
-    <p><a href="#{url}">#{url}</a></p>
+    <p><a href="#{MailLayout.escape(url)}">#{MailLayout.escape(url)}</a></p>
     """
   end
 

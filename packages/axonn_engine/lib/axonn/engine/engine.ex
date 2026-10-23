@@ -267,6 +267,7 @@ defmodule Axonn.Engine do
       define(:open_gate_for_run, action: :open_for_run, args: [:run_id], get?: true)
       define(:list_expired_open_gates, action: :expired_and_open)
       define(:decide_gate, action: :decide, args: [:decision])
+      define(:amend_gate_decision, action: :amend, args: [:decision])
       define(:answer_gate, action: :answer, args: [:decision])
       define(:reject_gate, action: :reject, args: [:disposition])
       define(:expire_gate, action: :expire)

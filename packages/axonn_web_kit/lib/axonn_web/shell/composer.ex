@@ -286,9 +286,7 @@ defmodule AxonnWeb.Shell.Composer do
                 padding and the one focus indicator; the field draws none. No
                 border: `shadow-surface-xl` rings the edge. `rounded-panel` and
                 `p-ax-200` are concentric; change both or neither. --%>
-          <%!-- The drop target is the whole block, since a smaller one drops
-                the file on the page. It shares `@upload.ref` with the file
-                control, so both meet the same upload and limits. --%>
+          <%!-- The whole block is the drop target, sharing `@upload.ref`. --%>
           <div
             id={@panel_id}
             data-part="composer-block"
@@ -483,9 +481,8 @@ defmodule AxonnWeb.Shell.Composer do
                     ]
                   }
                 >
-                  <%!-- `inverse` keeps the accent unspent. `disabled` is right
-                        here, unlike voice: an empty brief is a real refusal.
-                        The span slides; the button keeps its own transition. --%>
+                  <%!-- `inverse` keeps the accent unspent. An empty brief or
+                        a file still arriving disables it. --%>
                   <span class="ax-send-slide flex">
                     <Button.button
                       type="submit"
@@ -493,7 +490,8 @@ defmodule AxonnWeb.Shell.Composer do
                       size="icon-sm"
                       id="studio-composer-submit"
                       data-part="composer-submit"
-                      disabled={String.trim(@composer_prompt || "") == ""}
+                      data-uploading={uploading?(@upload)}
+                      disabled={String.trim(@composer_prompt || "") == "" or uploading?(@upload)}
                       class="shrink-0"
                     >
                       <.icon name="lucide-arrow-up" class="size-4" />
@@ -736,6 +734,8 @@ defmodule AxonnWeb.Shell.Composer do
 
   # Derived from the stem: what shows before the hook mounts.
   defp placeholder_at_rest, do: placeholder_stem() <> "..."
+
+  defp uploading?(upload), do: Enum.any?(upload.entries, &(&1.valid? and not &1.done?))
 
   defp placeholder_copy,
     do: Phoenix.json_library().encode!(%{stem: placeholder_stem(), tails: placeholder_tails()})

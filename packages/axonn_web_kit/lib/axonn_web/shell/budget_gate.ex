@@ -3,7 +3,8 @@ defmodule AxonnWeb.Shell.BudgetGate do
   Draws the `:budget_reached` gate's Ask (`agents/FR-426`). Under the run's
   own budget it offers the declared continue; at the plan's hard limit it
   names that limit, the period's figures and the ways on: an upgrade where
-  the deployment sells one, and the reset moment. The paths and the moment's
+  the deployment sells one, and the reset moment. Once the organization has
+  left that limit (`limit: :limit_left`) it offers the continue again. The paths and the moment's
   wording come from the product.
   """
   use Phoenix.Component
@@ -32,12 +33,15 @@ defmodule AxonnWeb.Shell.BudgetGate do
       role="status"
       class={"mt-ax-100 flex flex-col gap-ax-100 rounded-md border border-border bg-muted/40 px-ax-125 py-ax-100 #{Type.at(:prose)}"}
     >
-      <%= if @facts.limit == :run_budget do %>
-        <p>
+      <%= if @facts.limit != :plan_allowance do %>
+        <p :if={@facts.limit == :run_budget}>
           {gettext("This run has used %{used} of its %{total} credits.",
             used: @facts.used,
             total: @facts.total
           )}
+        </p>
+        <p :if={@facts.limit == :limit_left} data-part="limit-left">
+          {gettext("This organization has credits again, so this run can continue now.")}
         </p>
         <div>
           <Button.button
@@ -49,7 +53,9 @@ defmodule AxonnWeb.Shell.BudgetGate do
             phx-value-action="continue"
             phx-target={@target}
           >
-            {gettext("Continue — up to %{more} more", more: @facts.more)}
+            {if @facts.limit == :limit_left,
+              do: gettext("Continue now"),
+              else: gettext("Continue — up to %{more} more", more: @facts.more)}
           </Button.button>
         </div>
         <p :if={@error} data-part="gate-error" class="text-destructive">

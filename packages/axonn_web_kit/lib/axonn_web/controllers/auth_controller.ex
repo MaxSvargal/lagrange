@@ -65,6 +65,7 @@ defmodule AxonnWeb.AuthController do
     |> delete_session(:return_to)
     |> delete_session("offer_passkey")
     |> store_in_session(user)
+    |> Throttle.admitted(user && to_string(user.email))
     |> assign(:current_user, user)
     |> put_flash(:info, "You are now signed in")
     |> json(%{redirect: return_to})
@@ -88,6 +89,7 @@ defmodule AxonnWeb.AuthController do
     |> delete_session(:return_to)
     |> offer_passkey(activity)
     |> store_in_session(user)
+    |> Throttle.admitted(user && to_string(user.email))
     |> assign(:current_user, user)
     |> put_flash(:info, message)
     |> redirect(to: return_to)
@@ -191,7 +193,6 @@ defmodule AxonnWeb.AuthController do
       wait_for_confirmation(conn, to_string(user.email))
     else
       _refused ->
-        Throttle.sign_in_failed(address, Throttle.client(conn))
         refuse(conn, activity, reason)
     end
   end

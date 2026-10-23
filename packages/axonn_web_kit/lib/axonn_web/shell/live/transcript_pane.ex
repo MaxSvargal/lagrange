@@ -27,6 +27,7 @@ defmodule AxonnWeb.Shell.Live.TranscriptPane do
   alias AxonnWeb.Shell.Live.RunFeed
   alias AxonnWeb.Shell.Plan
   alias AxonnWeb.Shell.Transcript.Presenter
+  alias AxonnWeb.Shell.Live.TranscriptPane.Attachments
   alias AxonnWeb.Shell.Live.TranscriptPane.Feed
   alias AxonnWeb.Shell.Live.TranscriptPane.Host
   alias AxonnWeb.Shell.Live.TranscriptPane.TurnBody
@@ -634,8 +635,11 @@ defmodule AxonnWeb.Shell.Live.TranscriptPane do
     ]
 
     case Axonn.Engine.list_messages_for_thread(thread_id, scope: scope, query: query) do
-      {:ok, messages} -> messages |> with_gate_kinds(scope) |> Map.new(&{&1.id, &1})
-      {:error, _refused} -> %{}
+      {:ok, messages} ->
+        messages |> with_gate_kinds(scope) |> Attachments.mark(scope) |> Map.new(&{&1.id, &1})
+
+      {:error, _refused} ->
+        %{}
     end
   end
 
@@ -680,7 +684,7 @@ defmodule AxonnWeb.Shell.Live.TranscriptPane do
             progress: progress(message),
             answer: answer(message),
             offer?: live? and offered?(message),
-            attachments: attachments_of(message.options)
+            attachments: Attachments.of(message.options)
           })
       end
     end)
@@ -749,37 +753,10 @@ defmodule AxonnWeb.Shell.Live.TranscriptPane do
            thread_id,
            [scope: socket.assigns.scope, thread: open && open.thread, lineage: true] ++ opts
          ) do
-      {:ok, runs} -> {:ok, with_attachments(runs, socket.assigns.scope, thread_id)}
+      {:ok, runs} -> {:ok, Attachments.of_runs(runs, socket.assigns.scope, thread_id)}
       {:error, _reason} -> :none
     end
   end
-
-  # The files each run's brief carried, from its message, in one read.
-  defp with_attachments(runs, scope, thread_id) do
-    ids = for %{message_id: id} <- runs, is_binary(id), do: id
-    options = message_options(scope, thread_id, Enum.uniq(ids))
-
-    Enum.map(runs, fn entry ->
-      case options |> Map.get(Map.get(entry, :message_id)) |> attachments_of() do
-        [] -> entry
-        attachments -> Map.put(entry, :attachments, attachments)
-      end
-    end)
-  end
-
-  defp message_options(_scope, _thread_id, []), do: %{}
-
-  defp message_options(scope, thread_id, ids) do
-    query = [filter: [id: [in: ids]], select: [:id, :options]]
-
-    case Axonn.Engine.list_messages_for_thread(thread_id, scope: scope, query: query) do
-      {:ok, messages} -> Map.new(messages, &{&1.id, &1.options})
-      {:error, _refused} -> %{}
-    end
-  end
-
-  defp attachments_of(%{"attachments" => [_ | _] = attachments}), do: attachments
-  defp attachments_of(_options), do: []
 
   @doc """
   Puts the files a sentence carried on the person's turn, so they show on the

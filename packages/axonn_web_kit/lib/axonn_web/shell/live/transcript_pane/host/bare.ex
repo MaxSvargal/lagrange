@@ -24,5 +24,7 @@ defmodule AxonnWeb.Shell.Live.TranscriptPane.Host.Bare do
   @impl true
   def send_anyway(role), do: "Send to the #{role} anyway"
   @impl true
+  def held_assets(_scope, ids), do: ids
+  @impl true
   def follow(socket, _run_id, _delivered), do: socket
 end

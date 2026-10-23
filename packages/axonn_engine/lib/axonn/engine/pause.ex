@@ -227,7 +227,7 @@ defmodule Axonn.Engine.Pause do
 
     with {:ok, items} <- Pipelines.call(lifecycle, :paused_items, [run_id, ash], {:ok, []}),
          instruction = told(items, sentence, opts),
-         {:ok, _resumed} <- map_items(items, lifecycle, instruction, ash) do
+         {:ok, _resumed} <- map_items(items, lifecycle, instruction, heard(ash, opts)) do
       :ok
     else
       {:error, reason} ->
@@ -239,13 +239,29 @@ defmodule Axonn.Engine.Pause do
     end
   end
 
-  defp map_items(items, lifecycle, instruction, ash) do
+  defp map_items(items, lifecycle, instruction, heard) do
     Enum.reduce_while(items, {:ok, []}, fn item, {:ok, resumed} ->
-      case Pipelines.call(lifecycle, :resume_item, [item, instruction.(item), ash], {:ok, item}) do
+      said = instruction.(item)
+
+      case Pipelines.call(lifecycle, :resume_item, [item, said, heard.(item, said)], {:ok, item}) do
         {:ok, item} -> {:cont, {:ok, [item | resumed]}}
         {:error, reason} -> {:halt, {:error, reason}}
       end
     end)
+  end
+
+  # The options each item resumes with: the message of the sentence it hears,
+  # so the files that sentence carried reach the item's model.
+  defp heard(ash, opts) do
+    messages =
+      Map.new(Keyword.get(opts, :addressed) || [], fn {id, _said, message_id} ->
+        {id, message_id}
+      end)
+
+    fn
+      _item, nil -> ash
+      item, _said -> Keyword.put(ash, :message_id, Map.get(messages, item.id, opts[:message_id]))
+    end
   end
 
   # Which sentence each item hears. An item not addressed hears `nil`, never a

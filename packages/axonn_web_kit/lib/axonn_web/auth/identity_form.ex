@@ -16,8 +16,8 @@ defmodule AxonnWeb.Auth.IdentityForm do
   With a studio relying party configured, the sign-in form also offers
   passkeys through the browser's autofill (`accounts/FR-028`).
 
-  A sign-in is asked of `AxonnWeb.Auth.Throttle` first, by address and the
-  `client` the parent passes, and each refused password is counted there.
+  A sign-in or registration is counted by `AxonnWeb.Auth.Throttle` first,
+  against the `client` source the parent passes.
   """
   use AxonnWeb, :live_component
 
@@ -160,27 +160,26 @@ defmodule AxonnWeb.Auth.IdentityForm do
   end
 
   defp submit(:register, params, socket) do
-    case create(params) do
-      {:ok, user} ->
-        send(self(), {:identity_registered, to_string(user.email)})
-        socket
-
-      {:error, error} ->
-        refuse(socket, error)
+    with :ok <- Throttle.register(socket.assigns[:client]),
+         {:ok, user} <- create(params) do
+      send(self(), {:identity_registered, to_string(user.email)})
+      socket
+    else
+      {:limited, seconds} -> limited(socket, seconds)
+      {:error, error} -> refuse(socket, error)
     end
   end
 
   defp submit(:sign_in, params, socket) do
-    client = socket.assigns[:client] || "unknown"
+    source = socket.assigns[:client]
 
-    with :ok <- Throttle.check_sign_in(params["email"], client),
+    with :ok <- Throttle.sign_in(params["email"], source),
          {:ok, _user} <- sign_in(params) do
+      Throttle.proven(params["email"], source)
       assign(socket, :trigger_action, true)
     else
       {:limited, seconds} ->
-        socket
-        |> assign(:errors, %{})
-        |> assign(:refusal, Throttle.message(seconds))
+        limited(socket, seconds)
 
       {:error, error} ->
         if Refusal.unconfirmed?(error) do
@@ -189,10 +188,15 @@ defmodule AxonnWeb.Auth.IdentityForm do
           send(self(), {:identity_unconfirmed, address})
           socket
         else
-          Throttle.sign_in_failed(params["email"], client)
           refuse(socket, error)
         end
     end
+  end
+
+  defp limited(socket, seconds) do
+    socket
+    |> assign(:errors, %{})
+    |> assign(:refusal, Throttle.message(seconds))
   end
 
   defp refuse(socket, error) do

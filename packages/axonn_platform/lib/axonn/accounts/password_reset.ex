@@ -18,7 +18,8 @@ defmodule Axonn.Accounts.PasswordReset do
   alias AshAuthentication.Strategy.Password
 
   @doc """
-  Queue password reset instructions for `email`, written in `locale`.
+  Queue password reset instructions for `email`, written in the account's
+  stored language, else in `locale`.
 
   `:ok` whether or not an account has that address; `{:error, reason}` only
   when the request could not be queued.
@@ -46,7 +47,7 @@ defmodule Axonn.Accounts.PasswordReset do
          {:ok, token} <- token(user),
          {:ok, _job} <-
            user
-           |> SendPasswordResetEmail.build(token, locale(args))
+           |> SendPasswordResetEmail.build(token, user.locale || locale(args))
            |> IdentityMail.deliver_later() do
       :ok
     end
