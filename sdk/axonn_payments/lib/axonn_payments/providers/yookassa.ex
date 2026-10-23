@@ -14,7 +14,7 @@ defmodule AxonnPayments.Providers.YooKassa do
 
   require Logger
 
-  alias AxonnPayments.Money
+  alias AxonnPayments.{Http, Money}
 
   @events ["payment.succeeded", "payment.canceled", "payment.waiting_for_capture"]
   @ranges [
@@ -79,7 +79,7 @@ defmodule AxonnPayments.Providers.YooKassa do
 
     with {:ok, req} <- request(),
          {:ok, payment} <-
-           answer(Req.post(req, url: "/v3/payments", json: body, headers: key(key))) do
+           Http.request(:yookassa, req, method: :post, url: "/v3/payments", json: body, headers: key(key)) do
       case payment do
         %{"id" => ref, "confirmation" => %{"confirmation_url" => url}} ->
           {:ok, %{ref: ref, redirect: url}}
@@ -113,7 +113,7 @@ defmodule AxonnPayments.Providers.YooKassa do
   @impl true
   def payment(ref) do
     with {:ok, req} <- request(),
-         {:ok, payment} <- answer(Req.get(req, url: "/v3/payments/" <> segment(ref))) do
+         {:ok, payment} <- Http.request(:yookassa, req, method: :get, url: "/v3/payments/" <> segment(ref)) do
       currency = get_in(payment, ["amount", "currency"])
 
       {:ok,
@@ -155,7 +155,7 @@ defmodule AxonnPayments.Providers.YooKassa do
       end
 
     with {:ok, req} <- request(),
-         {:ok, payment} <- answer(Req.post(req, url: "/v3/payments", json: body, headers: key(key))) do
+         {:ok, payment} <- Http.request(:yookassa, req, method: :post, url: "/v3/payments", json: body, headers: key(key)) do
       case payment do
         %{"status" => "canceled"} = payment ->
           {:declined, get_in(payment, ["cancellation_details", "reason"]) || "declined"}
@@ -178,7 +178,7 @@ defmodule AxonnPayments.Providers.YooKassa do
 
     with {:ok, req} <- request(),
          {:ok, %{"id" => id}} <-
-           answer(Req.post(req, url: "/v3/refunds", json: body, headers: key(key))) do
+           Http.request(:yookassa, req, method: :post, url: "/v3/refunds", json: body, headers: key(key)) do
       {:ok, id}
     end
   end
@@ -186,7 +186,7 @@ defmodule AxonnPayments.Providers.YooKassa do
   @impl true
   def refund_status(refund_ref) do
     with {:ok, req} <- request(),
-         {:ok, refund} <- answer(Req.get(req, url: "/v3/refunds/" <> segment(refund_ref))) do
+         {:ok, refund} <- Http.request(:yookassa, req, method: :get, url: "/v3/refunds/" <> segment(refund_ref)) do
       {:ok,
        case refund["status"] do
          "succeeded" -> :succeeded
@@ -280,10 +280,6 @@ defmodule AxonnPayments.Providers.YooKassa do
 
   defp segment(id), do: URI.encode(id, &URI.char_unreserved?/1)
 
-  defp answer({:ok, %Req.Response{status: 200, body: %{} = body}}), do: {:ok, body}
-  defp answer({:ok, response}), do: {:error, {:yookassa, response.status, response.body}}
-  defp answer({:error, reason}), do: {:error, reason}
-
   defp request do
     case credentials() do
       nil ->
@@ -293,12 +289,9 @@ defmodule AxonnPayments.Providers.YooKassa do
         {:ok,
          [
            base_url: "https://api.yookassa.ru",
-           auth: {:basic, shop_id <> ":" <> secret_key},
-           retry: false,
-           receive_timeout: 15_000
+           auth: {:basic, shop_id <> ":" <> secret_key}
          ]
-         |> Keyword.merge(Application.get_env(:axonn_payments, :yookassa_req_options, []))
-         |> Req.new()}
+         |> Keyword.merge(Application.get_env(:axonn_payments, :yookassa_req_options, []))}
     end
   end
 

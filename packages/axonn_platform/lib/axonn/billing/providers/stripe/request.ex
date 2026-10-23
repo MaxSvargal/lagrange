@@ -2,19 +2,15 @@ defmodule Axonn.Billing.Providers.Stripe.Request do
   @moduledoc """
   The one request the platform makes to Stripe, for its own billing and for a
   person's connected account (`billing/FR-002`, `sandbox/FR-244`,
-  `agents/FR-318`): one pinned `Stripe-Version`, bearer auth, through
-  `Axonn.Http`, and one error shape.
+  `agents/FR-318`): `AxonnPayments.Stripe.request_options/1`'s pinned
+  `Stripe-Version` and bearer auth, through `Axonn.Http`, and one error shape.
   """
-
-  @api_base "https://api.stripe.com"
-  # The pinned API version is a name, not a date. lint.comments:allow
-  @version "2025-08-27.basil"
 
   @type error :: {:stripe, non_neg_integer(), String.t() | non_neg_integer()} | Exception.t()
 
   @doc "The pinned API version."
   @spec version() :: String.t()
-  def version, do: @version
+  defdelegate version, to: AxonnPayments.Stripe
 
   @doc """
   Calls Stripe. `opts`: `:base_url` (the API by default), `:form`, `:params`,
@@ -23,17 +19,14 @@ defmodule Axonn.Billing.Providers.Stripe.Request do
   @spec request(atom(), String.t(), String.t() | nil, keyword()) ::
           {:ok, term()} | {:error, error()}
   def request(method, path, key, opts \\ []) do
-    headers =
-      [{"stripe-version", @version}] ++
-        List.wrap(opts[:idempotency_key] && {"idempotency-key", opts[:idempotency_key]})
+    base = AxonnPayments.Stripe.request_options(key)
 
-    [
-      method: method,
-      base_url: Keyword.get(opts, :base_url, @api_base),
-      url: path,
-      headers: headers,
-      auth: {:bearer, key || ""}
-    ]
+    base
+    |> Keyword.update!(
+      :headers,
+      &(&1 ++ List.wrap(opts[:idempotency_key] && {"idempotency-key", opts[:idempotency_key]}))
+    )
+    |> Keyword.merge(method: method, base_url: Keyword.get(opts, :base_url, base[:base_url]), url: path)
     |> Keyword.merge(for {k, v} <- Keyword.take(opts, [:form, :params]), v != nil, do: {k, v})
     |> Keyword.merge(Keyword.get(opts, :req_options, []))
     |> then(&Axonn.Http.request(__MODULE__, &1))
