@@ -1,0 +1,18 @@
+<Layouts.flash_group flash={@flash} />
+
+<main id="no-organizations" class="mx-auto max-w-xl px-4 py-16">
+  <h1 class="text-2xl font-bold">You are not in an organization yet</h1>
+  <p class="mt-2 text-sm text-muted-foreground">
+    Your account exists and you are signed in. Nothing is missing and nothing failed —
+    there is simply no organization for this session to act in.
+  </p>
+  <p class="mt-4 text-sm text-muted-foreground">
+    There are three ways out of here: create one below, be invited to one by someone
+    already in it, or join one that admits your email domain. An invitation or an
+    organization you may join appears on this page.
+  </p>
+
+  <.join_offers offers={assigns[:offers] || []} />
+
+  <.create_organization_form form={@creation_form} error={assigns[:creation_error]} />
+</main>

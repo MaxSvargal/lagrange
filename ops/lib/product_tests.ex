@@ -31,7 +31,7 @@ defmodule Ops.ProductTests do
   @grader ~r{(^|/)openspec/changes/[^/]+/contract/}
   @source_reads %{
     "test/promoted/split_the_kit_into_generator_and_runtime/split_the_kit_into_generator_and_runtime_test.exs" =>
-      "`platform/FR-014` reads `axonn_app` and `axonn_gen` source; it was outside this check while they lived under `sdk/`"
+      "`platform/FR-014` reads `axonn_app` and `axonn_gen` source; it was outside this check while they lived under `packages/`"
   }
   @source_read ~r/\b(File\.(read!?|stream!|ls!?|exists\?|regular\?)|Path\.wildcard)\(/
   @tree ~S{(lib|test|dev)(/|"|\b)}
@@ -51,6 +51,8 @@ defmodule Ops.ProductTests do
   @sync_reason ~r/^\s*#\s*Sync:\s*(.*)$/
   @shares_tag ~r/^[ \t]*@moduletag\s+[^\n]*\bshares:/m
   @claim_reach ~r/^[ \t]*use\s+(Axonn\.DataCase|AxonnTestKit\.Shares)\b/m
+
+  @case_templates [:ConnCase, :DataCase]
 
   @type finding :: Ops.PackageTests.finding()
 
@@ -79,8 +81,11 @@ defmodule Ops.ProductTests do
   end
 
   @doc """
-  `:framework_subject`: a test whose subject key names a module a `framework`
-  or `platform` package's `lib` defines, matched exactly on the key's module part.
+  `:framework_subject`: a test whose subject key names a module the `lib` of a
+  package outside the `library`, `tenant_runtime` and `platform_client` roles
+  defines, matched exactly on the key's module part, in a file that names no
+  module a product app's `lib` or test support defines other than its
+  `ConnCase` or `DataCase`.
   `:browser`: a module that drives a browser outside a
   `use AxonnWeb.Journey, smoke: true`. `:source_read`: a line that reads, or binds for a read, a
   path under an app's or package's `lib/`, `test/` or `dev/` (`testing/FR-026`).
@@ -97,9 +102,12 @@ defmodule Ops.ProductTests do
           is_binary(key),
           do: {test, key}
 
-    modules = if keyed == [], do: %{}, else: framework_modules(opts[:root] || root_of(dir))
+    root = opts[:root] || root_of(dir)
+    modules = if keyed == [], do: %{}, else: framework_modules(root)
+    product = if keyed == [], do: MapSet.new(), else: needs_product(dir, root, keyed)
 
     for {test, key} <- keyed,
+        not MapSet.member?(product, test.file),
         module = module_part(key),
         package = Map.get(modules, module),
         do: %{
@@ -424,19 +432,70 @@ defmodule Ops.ProductTests do
   end
 
   defp build_framework_modules(root) do
-    declaration = Ops.Layers.declaration(root)
+    layers = root |> Path.join("ops/layers.exs") |> File.exists?()
+    declaration = if layers, do: Ops.Layers.declaration(root), else: [layers: []]
 
     paths =
       root
       |> Path.join("packages/*/lib/**/*.ex")
       |> Path.wildcard()
       |> Enum.map(&Path.relative_to(&1, root))
-      |> Enum.filter(&(Ops.Layers.layer(&1, declaration) in [:framework, :platform]))
+      |> Enum.reject(&(Ops.Layers.layer(&1, declaration) in [:library, :tenant_runtime, :platform_client]))
 
     for {parts, paths} <- Gatehouse.Tests.Closure.defs(root, paths),
         package = Enum.find_value(paths, &package_of/1),
         into: %{},
         do: {Enum.map_join(parts, ".", &Atom.to_string/1), package}
+  end
+
+  defp needs_product(dir, root, keyed) do
+    app = Path.relative_to(Path.expand(dir), Path.expand(root))
+    files = keyed |> Enum.map(fn {test, _key} -> test.file end) |> Enum.uniq()
+    names = Gatehouse.Tests.Closure.names(root, Enum.map(files, &Path.join(app, &1)))
+    {defs, product} = owned_defs(root)
+
+    for file <- files,
+        parts <- Map.get(names, Path.join(app, file), []),
+        Enum.any?(Gatehouse.Tests.Closure.resolve(parts, defs), &MapSet.member?(product, &1)),
+        into: MapSet.new(),
+        do: file
+  end
+
+  defp owned_defs(root) do
+    key = {__MODULE__, :owned_defs, root}
+
+    with nil <- :persistent_term.get(key, nil) do
+      defs = build_owned_defs(root)
+      :persistent_term.put(key, defs)
+      defs
+    end
+  end
+
+  defp build_owned_defs(root) do
+    product_globs = ["apps/*/lib/**/*.ex", "apps/*/test/**/*.ex"]
+
+    expand = fn globs ->
+      globs
+      |> Enum.flat_map(&Path.wildcard(Path.join(root, &1)))
+      |> Enum.map(&Path.relative_to(&1, root))
+    end
+
+    product_paths = expand.(product_globs)
+
+    defs =
+      Gatehouse.Tests.Closure.defs(root, expand.(["packages/*/lib/**/*.ex"]) ++ product_paths)
+
+    product_paths = MapSet.new(product_paths)
+
+    product =
+      for {parts, paths} <- defs,
+          List.last(parts) not in @case_templates,
+          path <- paths,
+          MapSet.member?(product_paths, path),
+          into: MapSet.new(),
+          do: path
+
+    {defs, product}
   end
 
   defp package_of(path) do

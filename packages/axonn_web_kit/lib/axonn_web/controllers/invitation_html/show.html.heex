@@ -1,0 +1,35 @@
+<Layouts.flash_group flash={@flash} />
+
+<main id="invitation" data-state={@state} class="mx-auto max-w-xl px-4 py-16">
+  <h1 class="text-2xl font-bold">
+    {gettext("Join %{organization}", organization: @organization)}
+  </h1>
+  <p :if={@inviter} class="mt-2 text-sm text-muted-foreground" data-part="inviter">
+    {gettext("%{inviter} invited you to this organization.", inviter: @inviter)}
+  </p>
+
+  <%= if @state == :pending do %>
+    <p class="mt-2 text-sm text-muted-foreground" data-part="expiry">
+      {gettext("The invitation expires on %{date}.", date: readable(@invitation.expires_at))}
+    </p>
+    <.form
+      for={%{}}
+      action={~p"/invitations/#{@invitation.id}/accept"}
+      method="post"
+      id="accept-invitation"
+    >
+      <Button.button type="submit" id="accept-invitation-submit" class="mt-6">
+        {gettext("Accept and open %{organization}", organization: @organization)}
+      </Button.button>
+    </.form>
+  <% else %>
+    <p class="mt-4 text-sm" role="status" data-part="state-message">
+      {state_message(@state)}
+    </p>
+    <p class="mt-4 text-sm text-muted-foreground">
+      <.link navigate={~p"/organizations"} id="to-organizations">
+        {gettext("Go to your organizations")}
+      </.link>
+    </p>
+  <% end %>
+</main>
