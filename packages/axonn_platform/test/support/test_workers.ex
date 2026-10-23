@@ -42,3 +42,16 @@ defmodule Axonn.Platform.TestSupport.FlakyNoteWriter do
     end
   end
 end
+
+defmodule Axonn.Platform.TestSupport.SystemNoteWriter do
+  @moduledoc "A `mode: :system` worker that writes one note into the tenant its args name."
+  use Axonn.Tenancy.Workers.TenantWorker, queue: :tenant_work, mode: :system
+
+  @impl true
+  def perform_scoped(%Oban.Job{args: args}, opts) do
+    case Axonn.Platform.TestSupport.Notes.create_note(args["body"], opts) do
+      {:ok, note} -> {:ok, note.id}
+      {:error, reason} -> {:error, reason}
+    end
+  end
+end

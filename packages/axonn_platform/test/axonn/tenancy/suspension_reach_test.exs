@@ -21,6 +21,7 @@ defmodule Axonn.Tenancy.SuspensionReachTest do
   alias Axonn.Platform.TestSupport.Generators
   alias Axonn.Platform.TestSupport.NoteWriter
   alias Axonn.Platform.TestSupport.Notes
+  alias Axonn.Platform.TestSupport.SystemNoteWriter
 
   setup do
     %{admin: Generators.Accounts.platform_admin()}
@@ -93,6 +94,37 @@ defmodule Axonn.Tenancy.SuspensionReachTest do
 
       assert {:cancel, :tenant_offboarding} =
                perform_job(NoteWriter, %{"tenant_id" => tenant.id, "body" => "doomed"})
+    end
+  end
+
+  describe "system-mode jobs (tenancy/FR-019)" do
+    @tag subject: "tenancy/FR-019/S2"
+    test "a system-mode job still runs for a suspended tenant", %{admin: admin} do
+      {tenant, _scope} = Generators.Tenancy.tenant_with_scope()
+      {:ok, tenant} = Tenancy.suspend_tenant(tenant, "unpaid", actor: admin)
+
+      assert {:ok, _id} =
+               perform_job(SystemNoteWriter, %{"tenant_id" => tenant.id, "body" => "kept"})
+
+      {:ok, tenant} = Tenancy.resume_tenant(tenant, actor: admin)
+      {:ok, scope} = Scope.for_tenant(tenant)
+      {:ok, notes} = Notes.list_notes(scope: scope)
+      assert Enum.map(notes, & &1.body) == ["kept"]
+    end
+
+    @tag subject: "tenancy/FR-019/S3"
+    test "a system-mode job for a missing or offboarding tenant is cancelled", %{admin: admin} do
+      assert {:cancel, :tenant_not_found} =
+               perform_job(SystemNoteWriter, %{
+                 "tenant_id" => Ash.UUID.generate(),
+                 "body" => "lost"
+               })
+
+      {tenant, _scope} = Generators.Tenancy.tenant_with_scope()
+      {:ok, tenant} = Tenancy.offboard_tenant(tenant, actor: admin)
+
+      assert {:cancel, :tenant_offboarding} =
+               perform_job(SystemNoteWriter, %{"tenant_id" => tenant.id, "body" => "doomed"})
     end
   end
 

@@ -26,18 +26,29 @@ defmodule Axonn.Tenancy.Workers.TenantWorker do
   Enqueue with a tenant reference — it is mandatory:
 
       MyWorker.new(%{tenant_id: tenant.id, thing_id: id}) |> Oban.insert()
+
+  ## `mode: :system`
+
+  A job that keeps work a person already has, or tells them about it, must
+  still run for a suspended tenant. `use ..., mode: :system` runs it for an
+  `active` or `suspended` tenant, passing `Axonn.Scope.system_opts/1` in
+  place of a scope, since a scope always names an active tenant. A missing,
+  provisioning or offboarding tenant is still cancelled.
   """
 
   @doc """
   Runs the job with an established tenant scope.
 
-  Called only when `args` resolved to an `active` tenant. Every tenant-scoped
-  call inside must pass `scope:`.
+  Called only when `args` resolved to an `active` tenant, or a `suspended` one
+  under `mode: :system`. Every tenant-scoped call inside must pass `scope:`,
+  or the system options it was handed.
   """
-  @callback perform_scoped(Oban.Job.t(), Axonn.Scope.t()) ::
+  @callback perform_scoped(Oban.Job.t(), Axonn.Scope.t() | keyword()) ::
               :ok | {:ok, term()} | {:error, term()} | {:cancel, term()}
 
   defmacro __using__(opts) do
+    {mode, opts} = Keyword.pop(opts, :mode, :active)
+
     quote do
       use Oban.Worker, unquote(opts)
 
@@ -45,7 +56,7 @@ defmodule Axonn.Tenancy.Workers.TenantWorker do
 
       @impl Oban.Worker
       def perform(%Oban.Job{} = job) do
-        Axonn.Tenancy.Workers.TenantWorker.run(__MODULE__, job)
+        Axonn.Tenancy.Workers.TenantWorker.run(__MODULE__, job, unquote(mode))
       end
 
       defoverridable perform: 1
@@ -53,11 +64,11 @@ defmodule Axonn.Tenancy.Workers.TenantWorker do
   end
 
   @doc false
-  def run(module, %Oban.Job{args: args} = job) do
+  def run(module, %Oban.Job{args: args} = job, mode \\ :active) do
     # Built fresh here, on every attempt, from args alone.
-    case Axonn.Scope.from_job_args(args) do
+    case resolve(args, mode) do
       {:ok, scope} ->
-        emit(:executed, %{worker: module, tenant_id: Axonn.Scope.tenant_id(scope)})
+        emit(:executed, %{worker: module, tenant_id: tenant_id(scope)})
         module.perform_scoped(job, scope)
 
       {:error, reason} ->
@@ -68,6 +79,27 @@ defmodule Axonn.Tenancy.Workers.TenantWorker do
         {:cancel, reason}
     end
   end
+
+  defp resolve(args, :active), do: Axonn.Scope.from_job_args(args)
+
+  defp resolve(args, :system) do
+    source = Axonn.Config.fetch_env!(:axonn_resource, :tenant_source)
+
+    with id when is_binary(id) <- args["tenant_id"] || args[:tenant_id],
+         {:ok, tenant} <- source.fetch(id) do
+      case source.state(tenant) do
+        state when state in [:active, :suspended] -> {:ok, Axonn.Scope.system_opts(tenant.id)}
+        :provisioning -> {:error, :tenant_provisioning}
+        :offboarding -> {:error, :tenant_offboarding}
+      end
+    else
+      :error -> {:error, :tenant_not_found}
+      _no_tenant -> {:error, :tenant_not_determinable}
+    end
+  end
+
+  defp tenant_id(%Axonn.Scope{} = scope), do: Axonn.Scope.tenant_id(scope)
+  defp tenant_id(opts), do: Keyword.fetch!(opts, :tenant)
 
   # Every job's tenant attribution is observable, as is the reason a job was
   # refused before executing.
