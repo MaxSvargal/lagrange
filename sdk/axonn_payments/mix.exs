@@ -13,7 +13,7 @@ defmodule AxonnPayments.MixProject do
       deps: deps(),
       lockfile: lockfile(),
       description:
-        "Orders and subscription charges paid through Stripe or YooKassa: a payment " <>
+        "Orders and subscription charges paid through Stripe, YooKassa or AmeriaBank: a payment " <>
           "counts only once the payment fetched from its provider confirms it.",
       package: [
         licenses: ["MIT"],
@@ -51,16 +51,18 @@ defmodule AxonnPayments.MixProject do
       ],
       Subscriptions: [AxonnPayments.Renewal, AxonnPayments.Period, AxonnPayments.Proration],
       Providers: [AxonnPayments.Provider, AxonnPayments.OrderNumbers, AxonnPayments.Stripe, ~r/^AxonnPayments\.Providers\./],
-      Testing: [AxonnPayments.Fake, AxonnPayments.Clock]
+      Testing: [AxonnPayments.Fake, AxonnPayments.Clock, AxonnPayments.Config]
     ]
   end
 
   defp deps do
     [
       {:gatehouse, path: "../gatehouse", only: :test},
+      {:axonn_test_kit, path: "../axonn_test_kit", only: :test},
       {:req, "~> 0.5"},
       {:plug, "~> 1.15"},
       {:jason, "~> 1.4"},
+      {:decimal, "~> 2.0 or ~> 3.0"},
       {:igniter, "~> 0.6", optional: true},
       kit(),
       {:ex_doc, "~> 0.34", only: :dev, runtime: false}
