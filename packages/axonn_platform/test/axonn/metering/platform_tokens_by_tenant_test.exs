@@ -1,7 +1,7 @@
 defmodule Axonn.Metering.PlatformTokensByTenantTest do
   @moduledoc """
   `Axonn.Metering.platform_tokens_by_tenant/1` sums each tenant over its own
-  period in one grouped statement whose size does not grow with the page
+  period in one grouped statement whose size does not grow with the tenants asked for
   (`admin-console/FR-006`).
   """
   use Axonn.Platform.DataCase, async: true
@@ -69,19 +69,19 @@ defmodule Axonn.Metering.PlatformTokensByTenantTest do
            }
   end
 
-  @tag subject: "Axonn.Metering/a-page-of-250-tenants-is-one"
-  test "a page of 250 tenants is one statement the size of a page of one" do
+  @tag subject: "Axonn.Metering/250-tenants-are-one-statement"
+  test "250 tenants are one statement the size of one tenant's" do
     now = DateTime.utc_now()
     period = {DateTime.add(now, -30, :day), now}
 
     [one] = capture_queries(fn -> Metering.platform_tokens_by_tenant(%{tenant() => period}) end)
 
-    [page] =
+    [many] =
       capture_queries(fn ->
         Metering.platform_tokens_by_tenant(Map.new(1..250, fn _ -> {tenant(), period} end))
       end)
 
-    assert byte_size(page) == byte_size(one)
-    assert byte_size(page) < 2_000
+    assert byte_size(many) == byte_size(one)
+    assert byte_size(many) < 2_000
   end
 end
