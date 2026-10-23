@@ -22,6 +22,7 @@ defmodule Axonn.Engine.Performance do
   import Ash.Expr, only: [expr: 1]
   require Ash.Query
   require Ash.Sort
+  require Ecto.Query
 
   alias Axonn.Engine.Ids
   alias Axonn.Engine.Run
@@ -231,6 +232,37 @@ defmodule Axonn.Engine.Performance do
   @spec of_origins(Ash.Query.t(), :run | :via_run, [atom()]) :: Ash.Query.t()
   def of_origins(query, :run, origins), do: Ash.Query.filter(query, origin in ^origins)
   def of_origins(query, :via_run, origins), do: Ash.Query.filter(query, run.origin in ^origins)
+
+  @doc "How long one performance read may run before it is abandoned."
+  @spec timeout() :: pos_integer()
+  def timeout, do: :timer.seconds(10)
+
+  @doc "A performance action's read options: its context's, bounded by `timeout/0`."
+  @spec read_opts(map()) :: keyword()
+  def read_opts(context), do: context |> Ash.Context.to_opts() |> Keyword.put(:timeout, timeout())
+
+  @doc """
+  Adds to `query`'s select, for each `{name, p, field}`, the `p` percentile
+  of `field` over the group's rows, `nil` over none. `field` names a column
+  of the query's subquery.
+  """
+  @spec select_percentiles(Ecto.Query.t(), [{atom(), float(), atom()}]) :: Ecto.Query.t()
+  def select_percentiles(query, percentiles) do
+    Enum.reduce(percentiles, query, fn {name, p, field}, query ->
+      Ecto.Query.select_merge(query, [f], %{
+        ^name =>
+          fragment(
+            "percentile_cont(?::float8) WITHIN GROUP (ORDER BY ?::float8)",
+            ^p,
+            field(f, ^field)
+          )
+      })
+    end)
+  end
+
+  @doc "Runs a figures query, bounded by `timeout/0`."
+  @spec all(Ecto.Query.t()) :: {:ok, [map()]}
+  def all(query), do: {:ok, Axonn.Resource.repo().all(query, timeout: timeout())}
 
   @doc "`part / whole`, or `nil` when there is no whole to divide."
   @spec ratio(number() | Decimal.t() | nil, number() | nil) :: float() | Decimal.t() | nil
