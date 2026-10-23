@@ -47,6 +47,7 @@ default, turned on by one switch, declared once in the registry
 | `:machine_global` | the whole Postgres cluster to itself | on by default; excluded under `MIX_TEST_PARTITION` unless `AXONN_MACHINE_GLOBAL=1` | 40 | `prepush` own lanes, `ci.yml` own shard, `nightly.yml` unsharded |
 | `:integration_docker` | a Docker daemon | probed — `docker info` answers 0 | 17 | both `ci.yml` suites, `nightly.yml` |
 | `:integration_cli` | the real agent CLI | `AXONN_INTEGRATION_CLI=1` | 10 | `mix test.live` on request; `nightly.yml` dispatch |
+| `:ameriabank` | AmeriaBank's public test merchant and its `AMERIABANK_*` credentials in `.env` | `mix test.live` | 1 | `mix test.live` on request |
 | `:integration_caddy` | a real Caddy admin socket | probed, after `docker compose --profile routing up -d` | 4 | `prepush` through `docker/run-routing-tests.sh` (`mix test.tiers`), `nightly.yml` routing job |
 | `:integration_reference` | the public internet | `AXONN_INTEGRATION_REFERENCE=1` | 1 | `prepush` tier lane (`mix test.tiers`), `nightly.yml` `continue-on-error` |
 | `:linux_bind_mount` | a bind mount that does not remap uids — Linux, not Docker Desktop's VM | probed — `:os.type()` is `{:unix, :linux}` | 1 | `prepush` tier lane on Linux only, `ci.yml` machine-global shard, `nightly.yml` unsharded |
@@ -57,7 +58,7 @@ default, turned on by one switch, declared once in the registry
 | `:soak` | nothing — time | `AXONN_SOAK=1` | 1 | `prepush` web lane, `ci.yml` web job |
 | `:network` | hosts outside the run; no network guard | `AXONN_TEST_NETWORK=1` | 2 | by hand |
 | `:model` | a model provider; no network guard | `AXONN_TEST_MODEL=1` | 0 | by hand |
-| `:quarantine` | nothing (it flips) | `--only quarantine` | 0 | `prepush` report-only step `test.quarantine` |
+| `:quarantine` | nothing (it flips) | `--only quarantine` | 1 | `prepush` report-only step `test.quarantine` |
 
 Modules counts the modules, `describe`s and tests carrying the tag, through
 one level of `use` and smoke journeys; `mix openspec.check` checks it.
