@@ -51,6 +51,8 @@
       Axonn.Json,
       Axonn.Platform.Application,
       Axonn.Platform.Config,
+      Axonn.Platform.Ports.Hosting,
+      Axonn.Platform.Ports.Unhosted,
       Axonn.Platform.Release,
       Axonn.Platform.Release.Database,
       Axonn.Platform.Repo,
@@ -368,8 +370,7 @@
       Axonn.Hosting.StatusWatcher,
       Axonn.Hosting.StripeConnect,
       Axonn.Hosting.Workers.ColdStartWorker,
-      Axonn.Hosting.Workers.DeploymentWorker,
-      Axonn.Hosting.Workers.NotifyRunFailureWorker
+      Axonn.Hosting.Workers.DeploymentWorker
     ]
   ],
   "Mailer" => [layer: :l1, rank: 0, exports: [Axonn.Mailer, Axonn.Mailer.Identity]],
