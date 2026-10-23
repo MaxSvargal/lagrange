@@ -1247,3 +1247,18 @@ line that carries no tree hash SHALL be ignored, so the step runs.
 #### Scenario: a name-only ledger skips nothing {#verification/FR-069/S4}
 - **WHEN** `_build/prepush.passed` holds step names written before this requirement, with no tree hash
 - **THEN** prepush runs every step
+
+### Requirement: `verification/FR-070` — a requirement id ADDED twice is reported with the next free id
+
+When two open changes ADD one requirement id, or a change ADDs an id a
+spec already holds, `openspec.check` SHALL fail with a finding that names
+the id, every change that claims it, and the next free id of its
+namespace. The next free id SHALL be one past the highest id of that
+namespace on any requirement heading in the specs, the open changes or
+the archive. Several collisions in one namespace SHALL be given
+consecutive ids.
+
+#### Scenario: two changes ADD the same platform ids {#verification/FR-070/S1}
+- **WHEN** `platform` holds `platform/FR-054`, `publish-packages-to-hex` ADDs `platform/FR-055` and `FR-056`, and `split-the-framework-into-its-own-repo` ADDs `platform/FR-055`, `FR-056` and `FR-057`
+- **THEN** one finding names `platform/FR-055`, both changes and `next free: platform/FR-058`
+- **AND** one names `platform/FR-056`, both changes and `next free: platform/FR-059`
