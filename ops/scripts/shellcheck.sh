@@ -17,7 +17,7 @@
 #
 # MEASURED 2026-08-26 with `koalaman/shellcheck:stable` across every tracked
 # `.sh`: 18 findings at `warning`, of which ONE was real -- an `rm -rf
-# "$ROOT/$DIR"` in `test/loop_scenario_oracle_test.sh` where an empty `ROOT`
+# "$ROOT/$DIR"` in a test script where an empty `ROOT`
 # would have targeted an absolute path outside the repository. At `info` there
 # are 99, mostly SC2086 and SC2016, and many of them deliberate. Gating on 99
 # findings that are 98% noise trains everyone to ignore the gate.
@@ -28,7 +28,7 @@
 #
 # ## What this does not replace
 #
-# `test/shell_lint_test.sh` covers two idioms shellcheck does not flag, and both
+# `Ops.Gates.SourceRules.Shell` covers two idioms shellcheck does not flag, and both
 # were found here by writing something that used them and watching it lie:
 # `cmd | grep -q PAT` under `pipefail` reporting a match as a non-match via
 # SIGPIPE at 141, and `stat -f '%...'` probed before `stat -c`, which on GNU
