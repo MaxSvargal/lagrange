@@ -15,6 +15,8 @@ defmodule Ops.MigrationLayers do
     product: "apps/axonn"
   ]
 
+  @migrated_by [{:product, "packages/axonn_observability"}]
+
   @infrastructure %{
     "oban_jobs" => :platform,
     "oban_peers" => :platform,
@@ -110,7 +112,7 @@ defmodule Ops.MigrationLayers do
   defp layer_of(resource) do
     source = to_string(resource.__info__(:compile)[:source])
 
-    Enum.find_value(@layers, fn {layer, dir} ->
+    Enum.find_value(@layers ++ @migrated_by, fn {layer, dir} ->
       if String.contains?(source, "/" <> dir <> "/"), do: layer
     end) || raise "no layer for #{inspect(resource)} at #{source}"
   end

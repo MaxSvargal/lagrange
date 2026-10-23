@@ -49,7 +49,8 @@ defmodule Ops.DomainGraph do
   @package_roots [
     "packages/axonn_engine/lib/axonn",
     "packages/axonn_platform/lib/axonn",
-    "packages/axonn_model_access/lib/axonn"
+    "packages/axonn_model_access/lib/axonn",
+    "packages/axonn_observability/lib/axonn"
   ]
 
   @doc """

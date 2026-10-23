@@ -50,12 +50,12 @@
       Axonn.Host,
       Axonn.Json,
       Axonn.Platform.Application,
+      Axonn.Repo,
       Axonn.Platform.Config,
       Axonn.Platform.Ports.Hosting,
       Axonn.Platform.Ports.Unhosted,
       Axonn.Platform.Release,
       Axonn.Platform.Release.Database,
-      Axonn.Platform.Repo,
       Axonn.Platform.Repo.PoolSize,
       Axonn.Platform.Supervisor,
       Axonn.Poll,
@@ -437,7 +437,6 @@
     layer: :l3,
     exports: [Axonn.Release]
   ],
-  "Repo" => [layer: :l1, rank: 0, exports: [Axonn.Repo]],
   "Routing" => [
     layer: :l3,
     capability: "app-hosting",

@@ -12,8 +12,7 @@ defmodule Axonn.Engine.GateAnswers do
     "apps/*/dev/**/*.ex",
     "apps/*/test/support/**/*.ex",
     "packages/*/lib/**/*.ex",
-    "packages/*/test/support/**/*.ex",
-    "packages/*/lib/**/*.ex"
+    "packages/*/test/support/**/*.ex"
   ]
   @tests [
     "apps/*/test/**/*_test.exs",
