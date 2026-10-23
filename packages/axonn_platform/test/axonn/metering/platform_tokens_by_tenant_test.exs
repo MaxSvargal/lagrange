@@ -34,6 +34,7 @@ defmodule Axonn.Metering.PlatformTokensByTenantTest do
 
   defp tenant, do: "tenant-#{System.unique_integer([:positive])}"
 
+  @tag subject: "Axonn.Metering/each-tenant-sums-its-own-period-s"
   test "each tenant sums its own period's platform tokens and tool credits" do
     now = DateTime.utc_now()
     [a, b, idle] = [tenant(), tenant(), tenant()]
@@ -68,6 +69,7 @@ defmodule Axonn.Metering.PlatformTokensByTenantTest do
            }
   end
 
+  @tag subject: "Axonn.Metering/a-page-of-250-tenants-is-one"
   test "a page of 250 tenants is one statement the size of a page of one" do
     now = DateTime.utc_now()
     period = {DateTime.add(now, -30, :day), now}

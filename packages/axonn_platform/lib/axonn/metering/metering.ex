@@ -66,6 +66,28 @@ defmodule Axonn.Metering do
     %{agents: agents, images: images, image_count: totals.images, used: agents + images}
   end
 
+  @doc "The run `run_ref`'s tokens and cost per model, by model, in one grouped query."
+  @spec run_totals_by_model(String.t()) :: [
+          %{model: String.t() | nil, tokens: Decimal.t() | nil, cost: Decimal.t() | nil}
+        ]
+  def run_totals_by_model(run_ref) do
+    import Ecto.Query
+
+    token_units = Enum.map(Axonn.Metering.ConsumptionRecord.token_units(), &to_string/1)
+
+    from(r in "consumption_records",
+      where: r.run_ref == ^run_ref,
+      group_by: r.model_ref,
+      order_by: r.model_ref,
+      select: %{
+        model: r.model_ref,
+        tokens: filter(sum(r.quantity), r.unit in ^token_units),
+        cost: sum(r.amount)
+      }
+    )
+    |> Axonn.Resource.repo().all()
+  end
+
   @doc """
   Platform-funded tokens per tenant, each over its own half-open period, in
   one query: agents' token rows plus platform tools' credits in tokens, as
