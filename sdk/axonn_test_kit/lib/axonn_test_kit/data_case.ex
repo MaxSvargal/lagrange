@@ -7,6 +7,8 @@ defmodule AxonnTestKit.DataCase do
   `context:` (a `{module, function}` whose map the test receives). With
   `imports: true`, the default, the case imports the kit's surface into each
   test module; a case with its own `using` block passes `imports: false`.
+  A test needing a scratch directory tags itself `@tag :tmp_dir` and reads the
+  `tmp_dir` key of its context.
   """
 
   alias Ecto.Adapters.SQL

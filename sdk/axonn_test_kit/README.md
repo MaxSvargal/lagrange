@@ -47,6 +47,7 @@ its example under `test/examples/`. Anything not listed is internal.
 | `AxonnTestKit.Ports.expect_port/3` | explicit-collaborators | `process_internals`, `put_env` | `test/examples/ports_test.exs` |
 | `AxonnTestKit.Seed.seed!/2` | seed-state-directly | `action_chains` | `test/examples/seed_test.exs` |
 | `@tag :quarantine` | quarantine-with-an-owner | `retry`, `skip` | `test/examples/quarantine_test.exs` |
+| `@tag :tmp_dir` | lifecycle-in-the-test | `tmp_dir` | `test/examples/tmp_dir_test.exs` |
 | `AxonnTestKit.start/1` | declared-tiers | `ad_hoc_excludes` | `test/test_helper.exs` |
 | `Axonn.Engine.Test.settle/2` | drain-once | `platform_mechanics` | `test/axonn/engine/settle_test.exs` |
 | `Axonn.Platform.Test.settle/1` | drain-once | `platform_mechanics` | `test/axonn/test_kit/settle_test.exs` |

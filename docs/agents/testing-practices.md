@@ -43,6 +43,7 @@ step: a new hit is refused; old hits count under `hygiene_<rule>` in each
 | `internet_host` | a host outside loopback and the reserved names | P9 |
 | `support_require` | `Code.require_file` of a support file | P12 |
 | `oban_testing_use` | `use Oban.Testing` in a test | P6 |
+| `tmp_dir` | `System.tmp_dir!`, `System.tmp_dir` in a test | P10 |
 
 Source rule `platform_mechanics` counts reaches into a package's
 queues, workers, processes past its kit (P7).

@@ -120,6 +120,13 @@ defmodule AxonnTestKit do
       example: "test/examples/quarantine_test.exs"
     },
     %{
+      entry: {:tag, :tmp_dir},
+      doc: AxonnTestKit.DataCase,
+      practice: "lifecycle-in-the-test",
+      replaces: [:tmp_dir],
+      example: "test/examples/tmp_dir_test.exs"
+    },
+    %{
       entry: {AxonnTestKit, :start, 1},
       practice: "declared-tiers",
       replaces: [:ad_hoc_excludes],
