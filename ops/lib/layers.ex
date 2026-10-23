@@ -6,7 +6,6 @@ defmodule Ops.Layers do
 
   @globs [
     "apps/*/lib/**/*.{ex,heex}",
-    "packages/*/lib/**/*.{ex,heex}",
     "packages/*/lib/**/*.{ex,heex}"
   ]
   @roots [:Axonn, :AxonnWeb, :AxonnAdminWeb]

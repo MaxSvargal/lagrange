@@ -9,7 +9,7 @@ defmodule Mix.Tasks.Gatehouse.BoundaryOptOuts do
       mix gatehouse.boundary_opt_outs --write
 
   With no flag it lists each opt-out and reports (exit 0) when an app counts
-  more than its row in `ops/baselines/boundary_opt_outs.tsv`, naming the
+  more than its row in the `boundary:` baseline, naming the
   opt-outs `HEAD` does not hold. `--write` lowers rows and never raises one;
   a raise is a hand edit.
   """

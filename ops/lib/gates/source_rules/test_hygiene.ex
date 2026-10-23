@@ -16,7 +16,6 @@ defmodule Ops.Gates.SourceRules.TestHygiene do
   @tests [
     "apps/*/test/**/*.{ex,exs}",
     "apps/*/dev/test_kit/**/*.ex",
-    "packages/*/test/**/*.{ex,exs}",
     "packages/*/test/**/*.{ex,exs}"
   ]
   @product_apps ["apps/axonn", "apps/axonn_web", "apps/axonn_admin"]

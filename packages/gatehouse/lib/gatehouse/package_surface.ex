@@ -10,7 +10,13 @@ defmodule Gatehouse.PackageSurface do
   `<package>/surface.baseline` holds `unused <Module>.<name>/<arity>`,
   `option <name>`, `data <file> <form>` and `env <file> <count>` rows;
   `<package>/options.ceiling` holds `options <n>`. Both only shrink.
+
+  The `package_surface:` section of `.gatehouse.exs`: `packages:` (a glob of
+  the package directories, `.` for a single project) and `consumers:` (globs
+  of the directories whose `lib`, `test` and `dev` call them).
   """
+
+  alias Gatehouse.Config
 
   @baseline "surface.baseline"
   @ceiling "options.ceiling"
@@ -20,27 +26,33 @@ defmodule Gatehouse.PackageSurface do
   @data_types [:string, :map, :term]
   @dsl_structs [[:Spark, :Dsl, :Entity], [:Spark, :Dsl, :Section]]
 
+  @settings [packages: ".", consumers: []]
+
   @type mfa_row :: {module(), atom(), non_neg_integer()}
 
-  @doc "Each package directory under `repo_root`: `packages/*` with a `mix.exs`."
+  @doc "The `package_surface:` section of the project at `root`, with its defaults."
+  def settings(root),
+    do: :package_surface |> Config.section(root) |> Keyword.validate!(@settings)
+
+  @doc "Each package directory under `repo_root`: the `packages:` glob's directories with a `mix.exs`."
   def packages(repo_root \\ File.cwd!()) do
     repo_root
-    |> Path.join("packages/*/mix.exs")
+    |> Path.join(settings(repo_root)[:packages] <> "/mix.exs")
     |> Path.wildcard()
     |> Enum.map(&Path.dirname/1)
     |> Enum.sort()
   end
 
-  @doc "The consumer roots of `package`: every app and every other package under `repo_root`."
+  @doc "The consumer roots of `package`: the `consumers:` directories under `repo_root` other than `package`."
   def consumer_roots(package, repo_root \\ File.cwd!()) do
-    apps = Path.wildcard(Path.join(repo_root, "apps/*/{lib,test,dev}"))
-
-    others =
-      for dir <- Path.wildcard(Path.join(repo_root, "packages/*/{lib,test,dev}")),
-          Path.dirname(dir) != Path.expand(package),
+    roots =
+      for glob <- settings(repo_root)[:consumers],
+          dir <- Path.wildcard(Path.join(repo_root, glob <> "/{lib,test,dev}")),
+          Path.expand(Path.dirname(dir)) != Path.expand(package),
+          uniq: true,
           do: dir
 
-    Enum.sort(apps ++ others)
+    Enum.sort(roots)
   end
 
   # -- exports ---------------------------------------------------------------

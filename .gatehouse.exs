@@ -57,6 +57,7 @@
     baseline: "ops/baselines/boundary_opt_outs.tsv",
     apps: "{apps,packages}/*"
   ],
+  package_surface: [packages: "packages/*", consumers: ["apps/*", "packages/*"]],
   mutation: [recorder: Gatehouse.OpenSpec.MutationRecorder],
   graph: [
     layers: "ops/layers.exs",

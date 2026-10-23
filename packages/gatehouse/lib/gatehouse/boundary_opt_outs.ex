@@ -93,7 +93,7 @@ defmodule Gatehouse.BoundaryOptOuts do
   end
 
   defp declarations(text) do
-    for [{offset, _length}] <- Regex.scan(~r/\buse Boundary\b/, text, return: :index) do
+    for [{offset, _length}] <- Regex.scan(~r/^[ \t]*\Kuse Boundary\b/m, text, return: :index) do
       rest = binary_part(text, offset, byte_size(text) - offset)
       [first | more] = String.split(rest, "\n")
       continued = Enum.take_while(more, &Regex.match?(~r/\A\s{4,}\S/, &1))

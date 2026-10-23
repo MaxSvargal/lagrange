@@ -15,6 +15,7 @@ defmodule Gatehouse.Config do
     :tests,
     :bookkeeping,
     :boundary,
+    :package_surface,
     :graph,
     :mutation,
     :extensions
