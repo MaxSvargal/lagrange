@@ -43,7 +43,8 @@ defmodule Axonn.ModelAccess.Cli.Stream do
     :cd,
     :capture_raw_stream?,
     :raw_sink,
-    :raw_record
+    :raw_record,
+    :references
   ]
 
   # Compile-time: `Mix` is not loaded in a release.
@@ -115,7 +116,7 @@ defmodule Axonn.ModelAccess.Cli.Stream do
         Port.open({:spawn_executable, Axonn.ModelAccess.Cli.Launch.wrapper_path()}, port_opts)
 
       # The instruction is the first message on the channel, never an argument.
-      :ok = Input.line(input, user_message(prompt))
+      :ok = Input.line(input, user_message(prompt, Keyword.get(opts, :references, [])))
 
       # Closed in `after` so every exit, including a crash, flushes the sink.
       sink = open_sink(opts, storage_path)
@@ -130,10 +131,18 @@ defmodule Axonn.ModelAccess.Cli.Stream do
   end
 
   # Type first, as the harness writes its own messages.
-  defp user_message(prompt) do
+  @doc false
+  def user_message(prompt, references \\ [])
+
+  def user_message(prompt, []), do: user_line(prompt)
+
+  def user_message(prompt, references),
+    do: user_line([%{"type" => "text", "text" => prompt} | references])
+
+  defp user_line(content) do
     Jason.OrderedObject.new([
       {"type", "user"},
-      {"message", Jason.OrderedObject.new([{"role", "user"}, {"content", prompt}])}
+      {"message", Jason.OrderedObject.new([{"role", "user"}, {"content", content}])}
     ])
   end
 
