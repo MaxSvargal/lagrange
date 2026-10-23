@@ -204,10 +204,10 @@ defmodule Axonn.Storage.FilesystemTest do
   end
 
   describe "ensure_workspace/1" do
-    setup do
-      root = Path.join(System.tmp_dir!(), "axonn-door-#{System.unique_integer([:positive])}")
+    setup %{tmp_dir: tmp_dir} do
+      root = Path.join(tmp_dir, "door")
       File.mkdir_p!(root)
-      on_exit(fn -> File.chmod(root, 0o700) && File.rm_rf(root) end)
+      on_exit(fn -> File.chmod(root, 0o700) end)
       AxonnTestKit.Config.with_config(:axonn, %{Filesystem => [root: root]})
       %{root: root}
     end
