@@ -21,6 +21,17 @@ defmodule Axonn.Metering.Actions.PeriodTotals do
   @impl true
   def run(input, _opts, _context) do
     %{tenant_ref: tenant_ref, from: from, to: to} = input.arguments
+
+    with {:ok, sums} <- sums(tenant_ref, from, to), do: {:ok, totals(sums)}
+  end
+
+  @doc """
+  The raw sums `totals/1` derives from, over `[from, to)`. `inserted: {after,
+  before}` counts only the rows inserted in `[after, before)`, either end
+  `nil` for open; two such sums add (`add/2`) to the sum of their union.
+  """
+  @spec sums(String.t(), DateTime.t(), DateTime.t(), keyword()) :: {:ok, map()} | {:error, term()}
+  def sums(tenant_ref, from, to, opts \\ []) do
     token_units = ConsumptionRecord.token_units()
 
     agents =
@@ -48,15 +59,28 @@ defmodule Axonn.Metering.Actions.PeriodTotals do
 
     ConsumptionRecord
     |> Ash.Query.filter(tenant_ref == ^tenant_ref and occurred_at >= ^from and occurred_at < ^to)
+    |> inserted(Keyword.get(opts, :inserted, {nil, nil}))
     |> Ash.aggregate(aggregates, authorize?: false)
     |> case do
-      {:ok, sums} -> {:ok, totals(sums)}
+      {:ok, sums} -> {:ok, Map.new(sums, fn {key, sum} -> {key, decimal(sum)} end)}
       error -> error
     end
   end
 
-  defp totals(sums) do
-    credits = Decimal.new(sums[:image_credits] || 0)
+  defp inserted(query, {after_at, before_at}) do
+    query
+    |> then(&if after_at, do: Ash.Query.filter(&1, inserted_at >= ^after_at), else: &1)
+    |> then(&if before_at, do: Ash.Query.filter(&1, inserted_at < ^before_at), else: &1)
+  end
+
+  @doc "Two `sums/4` added, key by key."
+  @spec add(map(), map()) :: map()
+  def add(a, b), do: Map.merge(a, b, fn _key, x, y -> Decimal.add(x, y) end)
+
+  @doc "The period's totals from its `sums/4`."
+  @spec totals(map()) :: map()
+  def totals(sums) do
+    credits = sums[:image_credits] || Decimal.new(0)
     image_tokens = credit_tokens(credits)
 
     @sources
@@ -65,7 +89,7 @@ defmodule Axonn.Metering.Actions.PeriodTotals do
     |> Map.merge(%{
       image_tokens: image_tokens,
       image_credits: credits,
-      images: sums[:images] || 0
+      images: to_integer(sums[:images])
     })
   end
 
@@ -73,6 +97,10 @@ defmodule Axonn.Metering.Actions.PeriodTotals do
   @spec credit_tokens(Decimal.t()) :: non_neg_integer()
   def credit_tokens(credits),
     do: credits |> Decimal.mult(Plans.tokens_per_credit()) |> to_integer()
+
+  defp decimal(nil), do: Decimal.new(0)
+  defp decimal(%Decimal{} = sum), do: sum
+  defp decimal(sum) when is_integer(sum), do: Decimal.new(sum)
 
   defp to_integer(nil), do: 0
   defp to_integer(%Decimal{} = sum), do: sum |> Decimal.round(0, :down) |> Decimal.to_integer()

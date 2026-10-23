@@ -67,6 +67,21 @@ defmodule Axonn.Metering do
   end
 
   @doc """
+  `period_totals/4` of `tenant_ref` over `[from, to)` for the standing,
+  counting only the recent rows on each read (`metering/FR-038`,
+  `Axonn.Metering.PeriodSums`). `opts`: `now`, `recent_ms`.
+  """
+  @spec standing_totals(String.t(), DateTime.t(), DateTime.t(), keyword()) ::
+          {:ok, map()} | {:error, term()}
+  def standing_totals(tenant_ref, from, to, opts \\ []) do
+    with {:ok, sums} <- Axonn.Metering.PeriodSums.of(tenant_ref, from, to, opts),
+         do: {:ok, Axonn.Metering.Actions.PeriodTotals.totals(sums)}
+  end
+
+  @doc "The process that keeps `standing_totals/4`'s sums, for the platform supervisor."
+  def child_spec(opts), do: Axonn.Metering.PeriodSums.child_spec(opts)
+
+  @doc """
   Platform-funded tokens per tenant, each over its own half-open period, in
   one query: agents' token rows plus platform tools' credits in tokens, as
   `Axonn.Metering.Actions.PeriodTotals` counts them. `periods` maps a

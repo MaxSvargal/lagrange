@@ -38,7 +38,7 @@ defmodule Axonn.Engine.ConvergeSlotsTest do
       expected =
         Enum.map(tenants, fn {counter, holds} ->
           tenant = tenant_with(counter, holds)
-          {tenant.id, Enum.count(holds, & &1)}
+          {tenant.id, counter, Enum.count(holds, & &1)}
         end)
 
       handler = "converge-#{uid()}"
@@ -56,14 +56,14 @@ defmodule Axonn.Engine.ConvergeSlotsTest do
       assert :ok = RunReconcileWorker.perform(%Oban.Job{args: %{}})
       :telemetry.detach(handler)
 
-      for {tenant_id, holders} <- expected do
+      for {tenant_id, _counter, holders} <- expected do
         assert counter(tenant_id) == holders
       end
 
       # `slots:` is the number of tenants whose counter the pass rewrote:
-      # every row, the earlier iterations' included.
-      rows = Repo.aggregate("engine_tenant_admissions", :count)
-      assert_receive {:reconciled, %{slots: ^rows}}
+      # only the wrong ones, the earlier iterations' already right.
+      wrong = Enum.count(expected, fn {_id, counter, holders} -> counter != holders end)
+      assert_receive {:reconciled, %{slots: ^wrong}}
     end
   end
 

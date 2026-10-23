@@ -54,6 +54,19 @@ defmodule Axonn.Engine.StageProducts do
     Enum.map(stages, &keep(&1, Map.get(products, &1.id, empty())))
   end
 
+  @doc "Each stage's `field` product by stage id, in one read of that type only."
+  @spec of([Ecto.UUID.t()], field()) :: %{Ecto.UUID.t() => map()}
+  def of([], _field), do: %{}
+
+  def of(ids, field) when field in @fields do
+    Artifact
+    |> Ash.Query.filter(stage_id in ^ids and type == ^type(field))
+    |> Ash.Query.select([:stage_id, :content])
+    |> Ash.Query.sort(id: :asc)
+    |> Ash.read!(authorize?: false)
+    |> Map.new(&{&1.stage_id, &1.content})
+  end
+
   @doc "`stage` with its products kept on it, read when it keeps none."
   @spec loaded(map()) :: map()
   def loaded(%{__metadata__: %{products: _}} = stage), do: stage

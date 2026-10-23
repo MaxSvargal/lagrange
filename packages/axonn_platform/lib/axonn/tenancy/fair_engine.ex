@@ -11,11 +11,14 @@ defmodule Axonn.Tenancy.FairEngine do
   `fetch_jobs/3` orders the available jobs by
 
       row_number() over (
-        partition by coalesce(args->>'tenant_id', args->>'tenant', args->>'capture_id')
+        partition by coalesce(args->>'tenant_id', args->>'tenant', args->>'capture_id', '')
         order by priority, scheduled_at, id
       ), priority, scheduled_at, id
 
-  so it takes every tenant's first job, then every second, and so on.
+  so it takes every tenant's first job, then every second, and so on. It
+  ranks only each waiting tenant's first `demand` jobs, found through the
+  partial index `oban_jobs_fair_fetch`, so a fetch reads the tenants waiting,
+  not the backlog (`tenancy/FR-020`).
 
   Site captures all run as the one house tenant and their jobs carry the
   capture instead, so each capture is its
@@ -27,10 +30,12 @@ defmodule Axonn.Tenancy.FairEngine do
   and within one tenant `priority` still orders the jobs.
 
   Two keys: `AshOban` writes the tenant under `tenant`, the rest under
-  `tenant_id`. Jobs with neither compete as one `NULL` pseudo-tenant.
+  `tenant_id`. Jobs with neither compete as one `''` pseudo-tenant.
 
-  `state = 'available'` is checked in the CTE and again on the locking select:
-  overlapping snapshots can see a row another producer just claimed.
+  A producer locks up to `demand` rows of each waiting tenant and claims
+  `demand` of them; the rest are free again when its transaction commits.
+  `SKIP LOCKED` rechecks `state = 'available'` on each row it locks, so a
+  row another producer just claimed is not taken twice.
 
   `snooze_job/3` passes `Basic` the row's stored `meta`, so a snooze keeps what
   `perform/1` wrote (such as the engine's stage worker's wait
@@ -42,6 +47,8 @@ defmodule Axonn.Tenancy.FairEngine do
 
   alias Oban.{Config, Engines.Basic, Job, Repo}
 
+  @key "coalesce(args->>'tenant_id', args->>'tenant', args->>'capture_id', '')"
+
   @impl Oban.Engine
   def fetch_jobs(_conf, %{paused: true} = meta, _running), do: {:ok, {meta, []}}
 
@@ -51,27 +58,39 @@ defmodule Axonn.Tenancy.FairEngine do
   def fetch_jobs(%Config{} = conf, %{} = meta, running) do
     demand = meta.limit - map_size(running)
 
-    # The rank lives in a CTE and the lock on the outer select: Postgres
-    # refuses `FOR UPDATE` near a window function. Raw SQL, because neither
-    # the window clause nor `FOR UPDATE OF <alias>` has an Ecto expression.
+    # Each tenant's first `demand` unlocked jobs are locked inside the
+    # `LATERAL`, so concurrent producers take disjoint rows; the rank sits a
+    # level above, as Postgres refuses `FOR UPDATE` next to a window function.
+    # Raw SQL, because neither the recursive skip scan, the window clause nor
+    # a locking `LATERAL` has an Ecto expression. Each scan step and each
+    # tenant's pick is one probe of `oban_jobs_fair_fetch`.
     subset_sql = """
-    with ranked as (
-      select id,
-             row_number() over (
-               partition by coalesce(args->>'tenant_id', args->>'tenant', args->>'capture_id')
-               order by priority, scheduled_at, id
-             ) as rnk,
-             priority, scheduled_at
-      from #{table(conf)}
-      where state = 'available' and queue = $1
+    with recursive keys(k) as (
+      (select #{@key} from #{table(conf)}
+       where state = 'available' and queue = $1
+       order by 1 limit 1)
+      union all
+      select (select #{@key} from #{table(conf)}
+              where state = 'available' and queue = $1 and #{@key} > keys.k
+              order by 1 limit 1)
+      from keys
+      where keys.k is not null
     )
-    select j.id
-    from #{table(conf)} j
-    join ranked r on r.id = j.id
-    where j.state = 'available' and j.attempt < j.max_attempts
-    order by r.rnk, r.priority, r.scheduled_at, j.id
+    select top.id
+    from keys
+    cross join lateral (
+      select id, priority, scheduled_at
+      from #{table(conf)}
+      where state = 'available' and queue = $1 and #{@key} = keys.k
+        and attempt < max_attempts
+      order by priority, scheduled_at, id
+      limit $2
+      for update skip locked
+    ) top
+    where keys.k is not null
+    order by row_number() over (partition by keys.k order by top.priority, top.scheduled_at, top.id),
+             top.priority, top.scheduled_at, top.id
     limit $2
-    for update of j skip locked
     """
 
     Repo.transaction(conf, fn ->

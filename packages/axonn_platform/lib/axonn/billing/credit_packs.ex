@@ -226,7 +226,9 @@ defmodule Axonn.Billing.CreditPacks do
     |> Ash.read!(authorize?: false)
   end
 
-  defp spendable(tenant_id, now) do
+  @doc "`tenant_id`'s unexpired, unrefunded grants, soonest-expiring first."
+  @spec spendable(Ash.UUID.t(), DateTime.t()) :: [CreditGrant.t()]
+  def spendable(tenant_id, now \\ DateTime.utc_now()) do
     CreditGrant
     |> Ash.Query.for_read(:spendable, %{now: now})
     |> Ash.Query.set_tenant(tenant_id)
@@ -238,31 +240,46 @@ defmodule Axonn.Billing.CreditPacks do
   `period_start`, `past_credits` in all, against its grants: what grew since
   the last settlement is drawn from the soonest-expiring grant first,
   spilling to the next; what no grant covers is left to overage or the hard
-  limit. A tenant with no spendable grant writes nothing unless `force:
-  true`, which a new grant's purchase passes so the grant covers only
-  consumption after it. `opts`: `now`, `force`.
+  limit. Answers the credits left in the grants after it. Nothing grown, or
+  no spendable grant without `force: true`, takes no lock and writes
+  nothing; `force` is what a new grant's purchase passes, so the grant
+  covers only consumption after it. `opts`: `now`, `force`, `grants` (the
+  spendable grants, when the caller already read them).
   """
-  @spec draw(Ash.UUID.t(), DateTime.t(), non_neg_integer(), keyword()) :: :ok | {:error, term()}
+  @spec draw(Ash.UUID.t(), DateTime.t(), non_neg_integer(), keyword()) ::
+          {:ok, non_neg_integer()} | {:error, term()}
   def draw(tenant_id, period_start, past_credits, opts \\ []) do
     now = Keyword.get_lazy(opts, :now, &DateTime.utc_now/0)
+    grants = Keyword.get_lazy(opts, :grants, fn -> spendable(tenant_id, now) end)
+    force? = Keyword.get(opts, :force, false)
 
-    if Keyword.get(opts, :force, false) or spendable(tenant_id, now) != [] do
+    if (force? or grants != []) and owed?(tenant_id, period_start, past_credits, force?) do
       Axonn.AdvisoryLock.with_lock(
         CreditDraw,
         {@draw_lock_namespace, "#{tenant_id}|#{DateTime.to_iso8601(period_start)}"},
         fn -> settle(tenant_id, period_start, past_credits, now) end
       )
     else
-      :ok
+      {:ok, Enum.sum_by(grants, & &1.credits_left)}
+    end
+  end
+
+  # Read without the lock: a stale draw can only make it lock, never skip.
+  defp owed?(tenant_id, period_start, past_credits, force?) do
+    case settled(tenant_id, period_start) do
+      %CreditDraw{accounted_credits: accounted} -> past_credits > accounted
+      _none -> force? or past_credits > 0
     end
   end
 
   defp settle(tenant_id, period_start, past_credits, now) do
     settled = settled(tenant_id, period_start)
     due = past_credits - settled.accounted_credits
+    grants = spendable(tenant_id, now)
+    left = Enum.sum_by(grants, & &1.credits_left)
 
-    with true <- due > 0 || :ok,
-         {:ok, drawn} <- draw_from(spendable(tenant_id, now), due, 0),
+    with true <- due > 0 || {:ok, left},
+         {:ok, drawn} <- draw_from(grants, due, 0),
          {:ok, _draw} <-
            Billing.settle_credit_draw(
              %{
@@ -274,7 +291,7 @@ defmodule Axonn.Billing.CreditPacks do
              tenant: tenant_id,
              authorize?: false
            ) do
-      :ok
+      {:ok, left - drawn}
     end
   end
 
