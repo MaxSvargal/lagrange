@@ -91,7 +91,7 @@ and it has its own daisyUI components. Capability: `admin-console`.
 | `sdk/axonn_app/` | The tenant SDK's runtime (`platform/FR-014`): the database extensions, the probe and the wiring check; no Igniter |
 | `sdk/axonn_ai/`, `sdk/axonn_payments/` | The tenant SDK's runtime packages, installed as catalog items from their `priv/items/`; no `sdk/` package depends on Axonn (`platform/FR-011`) |
 | `packages/axonn_test_kit_web/` | The web test kits (`testing/FR-036`): `AxonnWeb.Journey`, `AxonnWeb.Surface.Test`, `Axonn.Examples.Routes`; options in `config :axonn_test_kit_web` |
-| `packages/axonn_web_kit/` | The web code `axonn_web` and `axonn_admin` share, on Plug and Phoenix only: `AxonnWebKit.Download` (dispositions, ranged and zip streams), `SecurityHeaders` and `CSP`, `Origin`, `LiveAuth.revocable/2`; `assets/js/passkey/`, the passkey ceremonies both apps import |
+| `packages/axonn_web_kit/` | Web code both apps share: downloads, security headers, origins, live revocation, passkey JS |
 | `openspec/specs/<capability>/` | How the system behaves today |
 | `openspec/changes/` | Work in flight; `archive/` is frozen history |
 | `ops/scripts/` | `run_timeline.exs`, `domain_inventory.exs`, `domain_graph.exs`, `context_exports.exs`, the frozen-corpus checks |
