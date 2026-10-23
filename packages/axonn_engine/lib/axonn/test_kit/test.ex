@@ -466,7 +466,7 @@ if Mix.env() == :test do
     end
 
     defp drain_round(run_id, rounds, deadline, scheduled?, until, mode) do
-      ran = drain(due(scheduled?, mode), not scheduled? and is_nil(until))
+      ran = drain(run_id, due(scheduled?, mode), not scheduled? and is_nil(until))
 
       cond do
         await_waiters(run_id) -> settle(run_id, rounds - 1, deadline, false, until, mode)
@@ -534,8 +534,10 @@ if Mix.env() == :test do
       end)
     end
 
-    defp drain(with_scheduled, recursion?) do
-      Enum.reduce(@queues, 0, fn queue, ran ->
+    defp drain(run_id, with_scheduled, recursion?) do
+      queues = Enum.uniq(@queues ++ Enum.map(jobs_left(run_id), &String.to_existing_atom(&1.queue)))
+
+      Enum.reduce(queues, 0, fn queue, ran ->
         drained =
           Oban.drain_queue(
             queue: queue,
@@ -603,7 +605,8 @@ if Mix.env() == :test do
         Oban.config(),
         from(j in Oban.Job,
           where:
-            j.queue in ^queues and j.state in ["available", "scheduled", "retryable"] and
+            (j.queue in ^queues or j.worker == ^inspect(StageWorker)) and
+              j.state in ["available", "scheduled", "retryable"] and
               fragment("?->>'run_id' = ?", j.args, ^run_id),
           order_by: j.scheduled_at
         )

@@ -32,7 +32,8 @@
       Axonn.Accounts.PasswordReset,
       Axonn.Accounts.PlatformRoles,
       Axonn.Accounts.Telemetry,
-      Axonn.Accounts.VerifyEmailDomain
+      Axonn.Accounts.VerifyEmailDomain,
+      Axonn.Accounts.Workers.PasskeyChallengeExpiryWorker
     ]
   ],
   "Application" => [layer: :l3, exports: []],
@@ -51,9 +52,12 @@
       Axonn.Json,
       Axonn.Platform.Application,
       Axonn.Platform.Config,
+      Axonn.Platform.Ports.Hosting,
+      Axonn.Platform.Ports.Unhosted,
       Axonn.Platform.Release,
       Axonn.Platform.Release.Database,
       Axonn.Platform.Repo,
+      Axonn.Platform.Repo.PoolSize,
       Axonn.Platform.Supervisor,
       Axonn.Poll,
       Axonn.Secrets,
@@ -63,7 +67,7 @@
   "Billing" => [
     layer: :l1,
     rank: 5,
-    exports: [Axonn.Billing.Providers.Stripe.Request]
+    exports: [Axonn.Billing.Providers.Stripe.Request, Axonn.Billing.Workers.RenewalSweep]
   ],
   "Build" => [
     layer: :l3,
@@ -226,6 +230,7 @@
       Axonn.Engine.Directives,
       Axonn.Engine.Escalation,
       Axonn.Engine.Evals.Experiments,
+      Axonn.Engine.Evals.Experiments.GuardrailWorker,
       Axonn.Engine.Evals.Experiments.Results,
       Axonn.Engine.Evals.Replays,
       Axonn.Engine.Evals.Replays.Command,
@@ -324,6 +329,10 @@
       Axonn.Engine.Transitions,
       Axonn.Engine.Waiting,
       Axonn.Engine.Walls,
+      Axonn.Engine.Workers.BudgetLiftWorker,
+      Axonn.Engine.Workers.CompactRunHistoryWorker,
+      Axonn.Engine.Workers.RawCaptureSweepWorker,
+      Axonn.Engine.Workers.RunReconcileWorker,
       Axonn.Engine.Workers.StageWorker,
       Axonn.Engine.Workspace
     ]
@@ -368,8 +377,7 @@
       Axonn.Hosting.StatusWatcher,
       Axonn.Hosting.StripeConnect,
       Axonn.Hosting.Workers.ColdStartWorker,
-      Axonn.Hosting.Workers.DeploymentWorker,
-      Axonn.Hosting.Workers.NotifyRunFailureWorker
+      Axonn.Hosting.Workers.DeploymentWorker
     ]
   ],
   "Mailer" => [layer: :l1, rank: 0, exports: [Axonn.Mailer, Axonn.Mailer.Identity]],
@@ -409,7 +417,8 @@
       Axonn.Operators.Commands,
       Axonn.Operators.Permissions,
       Axonn.Operators.Totp,
-      Axonn.Operators.Validations.HouseWorkOnly
+      Axonn.Operators.Validations.HouseWorkOnly,
+      Axonn.Operators.Workers.PasskeyChallengeExpiryWorker
     ]
   ],
   "Passkeys" => [
@@ -433,7 +442,7 @@
     layer: :l3,
     exports: [Axonn.Release]
   ],
-  "Repo" => [layer: :l1, rank: 0, exports: [Axonn.Repo, Axonn.Repo.PoolSize]],
+  "Repo" => [layer: :l1, rank: 0, exports: [Axonn.Repo]],
   "Routing" => [
     layer: :l3,
     capability: "app-hosting",
@@ -486,6 +495,7 @@
     layer: :l1,
     rank: 1,
     exports: [
+      Axonn.Tenancy.FairEngine,
       Axonn.Tenancy.FoundingBound,
       Axonn.Tenancy.Lifecycle,
       Axonn.Tenancy.Plans,
@@ -493,6 +503,7 @@
       Axonn.Tenancy.Stranded,
       Axonn.Tenancy.TenantName,
       Axonn.Tenancy.Workers.PurgeTenant,
+      Axonn.Tenancy.Workers.TenancyReconciler,
       Axonn.Tenancy.Workers.TenantWorker
     ]
   ],

@@ -45,7 +45,7 @@ defmodule Axonn.Engine.Roles.Model.Guard do
 
   @doc """
   `verify!/0` when this node is expected to launch agents, and nothing when it
-  is not. `Axonn.Application.start/2` calls THIS one.
+  is not. `Axonn.Platform.Application.boot!/0` calls THIS one.
 
   ⚠️ The gate is here rather than inside `verify!/0`, which answers only
   whether this node can run the backend; a policy switch inside it would give

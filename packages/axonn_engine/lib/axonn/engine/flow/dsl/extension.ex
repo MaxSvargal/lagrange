@@ -80,7 +80,11 @@ defmodule Axonn.Engine.Flow.Dsl.Extension do
                    default: 60_000,
                    doc: "Milliseconds between polls of a submitted job."
                  ],
-                 deadline: [type: :pos_integer, doc: "Milliseconds a submitted job may take."]
+                 deadline: [type: :pos_integer, doc: "Milliseconds a submitted job may take."],
+                 queue: [
+                   type: :atom,
+                   doc: "The Oban queue the step's job runs on; the stage worker's when unset."
+                 ]
                ] ++ @ask_schema ++ @words_schema ++ @model_schema
 
   @step %Spark.Dsl.Entity{
