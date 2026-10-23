@@ -192,7 +192,7 @@
       "sdk/axonn_payments/",
       "sdk/axonn_test_kit/",
       "sdk/gatehouse/",
-      "sdk/gatehouse_openspec/"
+      "packages/gatehouse_openspec/"
     ],
     platform: [
       "packages/axonn_platform/",
