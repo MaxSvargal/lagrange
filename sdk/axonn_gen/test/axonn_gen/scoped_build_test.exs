@@ -42,10 +42,8 @@ defmodule AxonnGen.ScopedBuildTest do
 
     refute resource =~ "visitor_id"
 
-    assert files["lib/tasks_web/page_data.ex"] =~
-             "do: [actor: user, tenant: organization]"
-
-    assert files["lib/tasks_web/page_data.ex"] =~ "deals: as(member(who),"
+    assert files["lib/tasks_web/page_data.ex"] =~ "import AxonnApp.Who, only: [as: 2, member: 1]"
+    assert files["lib/tasks_web/page_data.ex"] =~ "deals: records(as(member(who),"
     assert files["lib/tasks_web/operations.ex"] =~ "do: act.(actor: user, tenant: organization)"
     assert files["lib/tasks_web/operations.ex"] =~ "Ash.destroy([action: :delete_deal] ++ scope)"
 
@@ -60,7 +58,7 @@ defmodule AxonnGen.ScopedBuildTest do
     assert resource =~ "change relate_actor(:user)"
     assert resource =~ "authorize_if relates_to_actor_via(:user)"
     assert resource =~ "belongs_to :user, Tasks.Accounts.User"
-    assert files["lib/tasks_web/page_data.ex"] =~ "deals: as(person(who),"
+    assert files["lib/tasks_web/page_data.ex"] =~ "deals: records(as(person(who),"
 
     assert files["test/tasks_web/operations/update_deal_test.exs"] =~
              "aimed at another account's row, it changes nothing"

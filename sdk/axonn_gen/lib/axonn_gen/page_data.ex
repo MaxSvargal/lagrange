@@ -30,7 +30,7 @@ defmodule AxonnGen.PageData do
     """
     defmodule #{inspect(web)}.PageData do
       @moduledoc "The assigns every page renders from: its records, read for the person or visitor, and no refusal."
-    #{views_attribute(views)}#{lists_attribute(lists)}
+    #{imports(needs)}#{views_attribute(views)}#{lists_attribute(lists)}
       def load(page, #{if reads =~ "who", do: "who", else: "_who"}#{view_param(views, lists)}) do
         %{
           page: page,
@@ -38,7 +38,7 @@ defmodule AxonnGen.PageData do
           values: %{}#{view_assign(views)}#{reads}
         }#{listing_call(lists, views)}
       end
-    #{reload(views, lists, "who")}#{if entities == [], do: "", else: scoped_helpers(needs, views, lists) <> records(views, lists)}end
+    #{reload(views, lists, "who")}#{if entities == [], do: "", else: records(views, lists)}end
     """
   end
 
@@ -46,10 +46,10 @@ defmodule AxonnGen.PageData do
   def scoped_read(domain, table, entity, written?) do
     case {Plan.scope(entity), entity["follows"], written?} do
       {"organization", _follows, _written} ->
-        {"as(member(who), fn opts -> #{domain}.list_#{table}(opts) end)", [:as, :member]}
+        {"records(as(member(who), fn opts -> #{domain}.list_#{table}(opts) end))", [:as, :member]}
 
       {"account", _follows, _written} ->
-        {"as(person(who), fn opts -> #{domain}.list_#{table}(opts) end)", [:as, :person]}
+        {"records(as(person(who), fn opts -> #{domain}.list_#{table}(opts) end))", [:as, :person]}
 
       {_visitor, "account", true} ->
         {"records(fn query -> #{domain}.list_#{table}_for_person(who.visitor_id, user_id(who), query) end)",
@@ -64,55 +64,13 @@ defmodule AxonnGen.PageData do
     end
   end
 
-  @helpers [
-    as: """
+  @arities [as: 2, person: 1, member: 1, user_id: 1]
 
-      defp as(nil, _read), do: []
-      defp as(scope, read), do: records(&read.(&1 ++ scope))
-    """,
-    person: """
-
-      defp person(%{user: %{} = user}), do: [actor: user]
-      defp person(_who), do: nil
-    """,
-    member: """
-
-      defp member(%{user: %{} = user, organization_id: organization}) when is_binary(organization),
-        do: [actor: user, tenant: organization]
-
-      defp member(_who), do: nil
-    """,
-    user_id: """
-
-      defp user_id(%{user: %{id: id}}), do: id
-      defp user_id(_who), do: nil
-    """
-  ]
-
-  @doc false
-  def helper(need), do: Keyword.fetch!(@helpers, need)
-
-  defp scoped_helpers(needs, _views, lists) when lists != %{} do
-    for {need, source} <- @helpers, MapSet.member?(needs, need), into: "" do
-      if need != :as,
-        do: source,
-        else: """
-
-          defp as(nil, _read, _filter, _list), do: []
-          defp as(scope, read, filter, list), do: records(&read.(&1 ++ scope), filter, list)
-        """
-    end
-  end
-
-  defp scoped_helpers(needs, views, _lists) do
-    for {need, source} <- @helpers, MapSet.member?(needs, need), into: "" do
-      if views == %{} or need != :as,
-        do: source,
-        else: """
-
-          defp as(nil, _read, _filter), do: []
-          defp as(scope, read, filter), do: records(&read.(&1 ++ scope), filter)
-        """
+  @doc "The `import AxonnApp.Who` line for the helpers in `needs`, or none."
+  def imports(needs) do
+    case for({name, arity} <- @arities, name in needs, do: "#{name}: #{arity}") do
+      [] -> ""
+      names -> "\n  import AxonnApp.Who, only: [#{Enum.join(names, ", ")}]\n"
     end
   end
 

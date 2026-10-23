@@ -8,6 +8,8 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
     `axonn_kit` dependency with `AxonnGen.dependencies/0` and removes
     `vendor/axonn_kit`. An application with none of these is left as it is.
     From 1.0 to 1.1 it puts the tests on `axonn_test_kit` (`to_test_kit/2`).
+    From 1.1 to 1.2 it puts the generated client address and scope helpers on
+    `axonn_app` (`to_runtime_helpers/2`).
 
     ```bash
     #{@example}
@@ -40,7 +42,130 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
     end
 
     @doc "The upgrade steps, by the version they lead to."
-    def upgrades, do: %{"1.0.0" => [&from_kit/2], "1.1.0" => [&to_test_kit/2]}
+    def upgrades,
+      do: %{
+        "1.0.0" => [&from_kit/2],
+        "1.1.0" => [&to_test_kit/2],
+        "1.2.0" => [&to_runtime_helpers/2]
+      }
+
+    @client_address "c1e87f428efe605334c3fdc155bb2c35fcac2c45191bd7787c6119619b666167"
+
+    @who [
+      as: [
+        ~S"defp as(nil, _read), do: [] defp as(scope, read), do: records(&read.(&1 ++ scope))",
+        ~S"defp as(nil, _read, _filter), do: [] defp as(scope, read, filter), do: records(&read.(&1 ++ scope), filter)",
+        ~S"defp as(nil, _read, _filter, _list), do: [] defp as(scope, read, filter, list), do: records(&read.(&1 ++ scope), filter, list)"
+      ],
+      person: [~S"defp person(%{user: %{} = user}), do: [actor: user] defp person(_who), do: nil"],
+      member: [
+        ~S"defp member(%{user: %{} = user, organization_id: organization}) when is_binary(organization), do: [actor: user, tenant: organization] defp member(_who), do: nil"
+      ],
+      user_id: [~S"defp user_id(%{user: %{id: id}}), do: id defp user_id(_who), do: nil"]
+    ]
+
+    @doc """
+    Puts the generated runtime helpers on `axonn_app` (`design/FR-336`): a
+    generated `ClientAddress` becomes one call to `AxonnApp.RemoteIp`, and
+    the generated `as`, `person`, `member` and `user_id` of page data,
+    record pages and operations become an `AxonnApp.Who` import, each `as`
+    call passing its read to `records`. A file or helper edited since it was
+    generated is left as it is.
+    """
+    def to_runtime_helpers(igniter, _opts) do
+      dir = AxonnGen.web_dir(igniter)
+
+      igniter
+      |> client_address(dir <> "/client_address.ex")
+      |> who(dir <> "/page_data.ex")
+      |> who(dir <> "/records.ex")
+      |> who(dir <> "/operations.ex")
+    end
+
+    defp client_address(igniter, path) do
+      app = AxonnGen.app(igniter)
+      web = inspect(AxonnGen.web(igniter))
+
+      edit_source(igniter, path, fn content ->
+        generic =
+          content |> String.replace(web, "MyAppWeb") |> String.replace(":#{app},", ":my_app,")
+
+        if fingerprint(generic) == @client_address,
+          do: AxonnGen.Accounts.spell(AxonnGen.Accounts.Sources.client_address(), to_string(app)),
+          else: content
+      end)
+    end
+
+    defp fingerprint(content) do
+      formatted = content |> Code.format_string!() |> IO.iodata_to_binary()
+      :sha256 |> :crypto.hash(formatted) |> Base.encode16(case: :lower)
+    rescue
+      _unparsed -> nil
+    end
+
+    defp who(igniter, path) do
+      edit_source(igniter, path, fn content ->
+        {content, names} =
+          for {name, sources} <- @who, source <- sources, reduce: {content, []} do
+            {content, names} ->
+              pattern = helper_pattern(source)
+
+              if content =~ pattern,
+                do: {String.replace(content, pattern, ""), [name | names]},
+                else: {content, names}
+          end
+
+        case names |> Enum.uniq() |> Enum.reverse() do
+          [] -> content
+          names -> content |> as_calls(:as in names) |> import_who(names)
+        end
+      end)
+    end
+
+    defp helper_pattern(source) do
+      body =
+        source
+        |> String.split(~r/\s+/)
+        |> Enum.map_join("\\s+", &Regex.escape/1)
+
+      Regex.compile!("\\n(?:[ \\t]*\\n)?[ \\t]*" <> body <> "[ \\t]*(?=\\n)")
+    end
+
+    defp as_calls(content, false), do: content
+
+    defp as_calls(content, true) do
+      Regex.replace(
+        ~r/\bas\(\s*((?:person|member)\(who\)),\s*(fn opts ->.*?end)/s,
+        content,
+        "records(as(\\1, \\2)"
+      )
+    end
+
+    defp import_who(content, names) do
+      arities = [as: 2, person: 1, member: 1, user_id: 1]
+      only = Enum.map_join(names, ", ", &"#{&1}: #{arities[&1]}")
+      line = "\n  import AxonnApp.Who, only: [#{only}]\n"
+      moduledoc = ~r/^  @moduledoc (?:"""\n.*?\n  """|"(?:[^"\\]|\\.)*")\n/ms
+
+      if content =~ moduledoc,
+        do: Regex.replace(moduledoc, content, &(&1 <> line), global: false),
+        else: Regex.replace(~r/^defmodule .* do\n/m, content, &(&1 <> line), global: false)
+    end
+
+    defp edit_source(igniter, path, edit) do
+      if Igniter.exists?(igniter, path) do
+        Igniter.update_file(igniter, path, fn source ->
+          content = Rewrite.Source.get(source, :content)
+          edited = edit.(content)
+
+          if edited == content,
+            do: source,
+            else: Rewrite.Source.update(source, :content, edited)
+        end)
+      else
+        igniter
+      end
+    end
 
     @doc """
     Puts the tests on `axonn_test_kit` (`testing/FR-058`): its case templates

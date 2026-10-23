@@ -171,7 +171,7 @@ defmodule AxonnGen.RecordPagesTest do
       assert records =~ "def company(id, who) do"
 
       assert records =~
-               "as(member(who), fn opts -> Crm.Content.list_companies(opts) end, id: id)"
+               "records(as(member(who), fn opts -> Crm.Content.list_companies(opts) end), id: id)"
 
       assert records =~ "_not_found -> nil"
 

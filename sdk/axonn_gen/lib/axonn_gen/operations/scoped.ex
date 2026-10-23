@@ -144,6 +144,12 @@ defmodule AxonnGen.Operations.Scoped do
     scoped? = Enum.any?(operations, &(&1.scope in ["account", "organization"]))
     changes? = Enum.any?(operations, &(&1.kind != :create))
 
+    user_id? =
+      Enum.any?(
+        operations,
+        &(&1[:follows] == "account" or &1.scope not in ["account", "organization"])
+      )
+
     """
     defmodule #{inspect(web)}.Operations do
       @moduledoc \"\"\"
@@ -155,7 +161,7 @@ defmodule AxonnGen.Operations.Scoped do
       \"\"\"
 
       require Logger
-    #{if changes?, do: ~s(\n  @not_yours "That record is not yours to change."), else: ""}
+    #{if user_id?, do: "  import AxonnApp.Who, only: [user_id: 1]\n", else: ""}#{if changes?, do: ~s(\n  @not_yours "That record is not yours to change."), else: ""}
       @not_allowed "You are not allowed to do that."
     #{if scoped?, do: ~s(  @sign_in "Sign in to do that."\n), else: ""}  @failed "This could not be saved. Please try again."
     """
@@ -170,8 +176,6 @@ defmodule AxonnGen.Operations.Scoped do
 
     visitors? = Enum.any?(operations, &(&1.scope not in ["account", "organization"]))
 
-    follows? = Enum.any?(operations, &(&1[:follows] == "account"))
-
     owned? =
       Enum.any?(scopes, fn {scope, kind} ->
         scope in ["account", "organization"] and kind != :create
@@ -182,8 +186,7 @@ defmodule AxonnGen.Operations.Scoped do
       if(has?.("organization"), do: as_member(), else: ""),
       if(owned?, do: owned(), else: ""),
       if(visitor?, do: visitors() <> AxonnGen.Operations.adopted(), else: ""),
-      if(visitors?, do: owners(), else: ""),
-      if(follows? or visitors?, do: user_id(), else: "")
+      if(visitors?, do: owners(), else: "")
     ]
     |> Enum.join()
   end
@@ -245,14 +248,6 @@ defmodule AxonnGen.Operations.Scoped do
     """
 
       defp owners(who), do: Enum.reject([who.visitor_id, user_id(who)], &is_nil/1)
-    """
-  end
-
-  defp user_id do
-    """
-
-      defp user_id(%{user: %{id: id}}), do: id
-      defp user_id(_who), do: nil
     """
   end
 
