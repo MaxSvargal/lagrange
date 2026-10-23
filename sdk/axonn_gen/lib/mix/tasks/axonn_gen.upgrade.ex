@@ -49,8 +49,6 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
         "1.2.0" => [&to_runtime_helpers/2]
       }
 
-    @client_address "c1e87f428efe605334c3fdc155bb2c35fcac2c45191bd7787c6119619b666167"
-
     @who [
       as: [
         ~S"defp as(nil, _read), do: [] defp as(scope, read), do: records(&read.(&1 ++ scope))",
@@ -87,20 +85,10 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
       web = inspect(AxonnGen.web(igniter))
 
       edit_source(igniter, path, fn content ->
-        generic =
-          content |> String.replace(web, "MyAppWeb") |> String.replace(":#{app},", ":my_app,")
-
-        if fingerprint(generic) == @client_address,
+        if AxonnGen.Accounts.generated_client_address?(content, web, to_string(app)),
           do: AxonnGen.Accounts.spell(AxonnGen.Accounts.Sources.client_address(), to_string(app)),
           else: content
       end)
-    end
-
-    defp fingerprint(content) do
-      formatted = content |> Code.format_string!() |> IO.iodata_to_binary()
-      :sha256 |> :crypto.hash(formatted) |> Base.encode16(case: :lower)
-    rescue
-      _unparsed -> nil
     end
 
     defp who(igniter, path) do
