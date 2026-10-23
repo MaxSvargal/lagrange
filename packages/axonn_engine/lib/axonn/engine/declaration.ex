@@ -403,7 +403,7 @@ defmodule Axonn.Engine.Declaration do
     end
 
     gate :budget_reached do
-      label("You reached this run's spending limit — waiting for you to continue")
+      label("This run paused at a credit limit — waiting for you")
 
       description("""
       The run's next call did not fit what it had left to spend, or the
