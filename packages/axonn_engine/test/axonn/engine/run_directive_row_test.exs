@@ -21,6 +21,8 @@ defmodule Axonn.Engine.RunDirectiveRowTest do
   """
   use Axonn.Engine.Test.DataCase, async: true
 
+  import Axonn.TestKit.Context, only: [scope_for: 1]
+
   alias Axonn.Engine
   alias Axonn.Engine.Test.Generators
 
@@ -111,7 +113,7 @@ defmodule Axonn.Engine.RunDirectiveRowTest do
       directive = address(ctx, "only ours")
 
       other = Generators.Tenancy.active_tenant()
-      {:ok, other_scope} = Axonn.Scope.for_tenant(other.id)
+      other_scope = scope_for(other.id)
 
       assert Engine.list_pending_directives!(ctx.run.id, scope: other_scope) == []
       assert Engine.list_run_directives!(scope: other_scope) == []

@@ -8,13 +8,15 @@ defmodule Axonn.Engine.ClientErrorTest do
   use Axonn.Engine.Test.DataCase, async: true
   use ExUnitProperties
 
+  import Axonn.TestKit.Context, only: [scope_for: 2]
+
   alias Axonn.Engine.ClientError
   alias Axonn.Engine.ClientError.ReportShape
   alias Axonn.Engine.Test.Generators
 
   defp scope do
     {tenant, _admin_scope} = Generators.Tenancy.tenant_with_scope()
-    {:ok, scope} = Axonn.Scope.for_tenant(tenant, actor: Generators.Accounts.normal_actor())
+    scope = scope_for(tenant, :normal_actor)
     {tenant, scope}
   end
 

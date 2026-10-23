@@ -23,12 +23,13 @@ defmodule Axonn.Engine.Scheduling.TriggersConvergeWithoutAnActorTest do
   # guards: agents-runs requirement: convergence runs with no actor, never silently refused
   use Oban.Testing, repo: Axonn.Platform.TestRepo
 
+  import Axonn.TestKit.Context, only: [scope_for: 1]
+
   alias Axonn.Engine
   alias Axonn.Engine.Test.Generators
   alias Axonn.Engine.Test.Triggers
 
-  @tag subject:
-         "Axonn.Engine/trigger-s-worker-converges-record"
+  @tag subject: "Axonn.Engine/trigger-s-worker-converges-record"
   test "the trigger's worker converges a record with no actor at all" do
     run = abandoned_run("s6-trigger")
 
@@ -44,8 +45,7 @@ defmodule Axonn.Engine.Scheduling.TriggersConvergeWithoutAnActorTest do
     assert reloaded.terminal_cause == :cancelled_thread_deleted
   end
 
-  @tag subject:
-         "Axonn.Engine/same-cancel-action-called-ordinary"
+  @tag subject: "Axonn.Engine/same-cancel-action-called-ordinary"
   test "the same :cancel action, called the ordinary way with no actor, is refused" do
     run = abandoned_run("s6-ordinary")
 
@@ -69,7 +69,7 @@ defmodule Axonn.Engine.Scheduling.TriggersConvergeWithoutAnActorTest do
   # exists to converge.
   defp abandoned_run(label) do
     tenant = Generators.Tenancy.active_tenant()
-    {:ok, scope} = Axonn.Scope.for_tenant(tenant.id)
+    scope = scope_for(tenant.id)
     project = Generators.Projects.project(owner_ref: tenant.id, name: label)
     thread = Engine.open_thread!(tenant.id, project.id, %{title: label}, scope: scope)
 

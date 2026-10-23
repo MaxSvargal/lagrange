@@ -13,6 +13,8 @@ defmodule Axonn.Engine.AuthorizationOutcomesTest do
   use Axonn.Engine.Test.DataCase, async: true
   # guards: unstated -- declaring tenant isolation on an agents resource moves no auth outcome
 
+  import Axonn.TestKit.Context, only: [tenant_opts: 1]
+
   alias Axonn.Engine
   alias Axonn.Engine.Run
   alias Axonn.Engine.Gate
@@ -219,8 +221,8 @@ defmodule Axonn.Engine.AuthorizationOutcomesTest do
     setup do
       tenant_id = Ash.UUID.generate()
       other_tenant_id = Ash.UUID.generate()
-      scope = [context: %{tenant_id: tenant_id}]
-      other_scope = [context: %{tenant_id: other_tenant_id}]
+      scope = tenant_opts(tenant_id)
+      other_scope = tenant_opts(other_tenant_id)
 
       project = Generators.Projects.project(owner_ref: tenant_id, name: "outcomes")
       thread = Engine.open_thread!(tenant_id, project.id, %{title: "outcomes"}, scope)

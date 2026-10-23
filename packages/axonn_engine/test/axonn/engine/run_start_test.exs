@@ -12,6 +12,8 @@ defmodule Axonn.Engine.RunStartTest do
   # guards: unstated -- a run starts at the first role, in its thread, with no sandbox
   use Oban.Testing, repo: Axonn.Platform.TestRepo
 
+  import Axonn.TestKit.Context, only: [scope_for: 1]
+
   alias Axonn.Engine
   alias Axonn.Engine.Run
   alias Axonn.Engine.Port.AgentRuns
@@ -53,7 +55,7 @@ defmodule Axonn.Engine.RunStartTest do
       # ⚠️ Refused, not "returns nothing": an empty-list policy filter would let a
       # caller start a run on a thread it cannot see.
       other_tenant = Generators.Tenancy.active_tenant()
-      {:ok, other_scope} = Axonn.Scope.for_tenant(other_tenant.id)
+      other_scope = scope_for(other_tenant.id)
 
       assert {:error, _reason} =
                AgentRuns.start_run(ctx.thread.id, @instruction, scope: other_scope)

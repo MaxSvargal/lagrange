@@ -16,6 +16,8 @@ defmodule Axonn.Engine.DurableEventsTest do
   use Axonn.Engine.Test.DataCase, async: true
   # guards: unstated -- a run's history is append-only, ordered per run, with one terminal event
 
+  import Axonn.TestKit.Context, only: [tenant_opts: 1]
+
   alias Axonn.Engine
   alias Axonn.Engine.Events
   alias Axonn.Engine.RunEvent
@@ -25,7 +27,7 @@ defmodule Axonn.Engine.DurableEventsTest do
     tenant_id = Ash.UUID.generate()
     other_tenant_id = Ash.UUID.generate()
     project = Generators.Projects.project(owner_ref: tenant_id, name: "events-test")
-    scope = [context: %{tenant_id: tenant_id}]
+    scope = tenant_opts(tenant_id)
 
     thread = Engine.open_thread!(tenant_id, project.id, %{title: "t"}, scope)
 

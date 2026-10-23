@@ -56,6 +56,8 @@ defmodule Axonn.Engine.Scheduling.AGateThatCannotExpireIsDiscardedNotRetriedFore
   one is an ordinary suite test.
   """
   use Axonn.Engine.Test.DataCase, async: true
+
+  import Axonn.TestKit.Context, only: [scope_for: 1]
   import Axonn.Engine.Test.SharedHelpers, only: [backdate!: 1]
   # guards: agents-runs requirement: a record that cannot converge is bounded and countable
   use Oban.Testing, repo: Axonn.Platform.TestRepo
@@ -83,8 +85,7 @@ defmodule Axonn.Engine.Scheduling.AGateThatCannotExpireIsDiscardedNotRetriedFore
   # module.
 
   describe "the trigger (this change)" do
-    @tag subject:
-           "Axonn.Engine/job-can-no-longer-apply"
+    @tag subject: "Axonn.Engine/job-can-no-longer-apply"
     test "a job that can no longer apply is cancelled once, not retried forever" do
       {_tenant, _run, gate} = open_expired_gate("s1-trigger")
       trigger = AshOban.Info.oban_trigger(Axonn.Engine.Gate, :expire)
@@ -133,7 +134,7 @@ defmodule Axonn.Engine.Scheduling.AGateThatCannotExpireIsDiscardedNotRetriedFore
 
   defp open_expired_gate(label) do
     tenant = Generators.Tenancy.active_tenant()
-    {:ok, scope} = Axonn.Scope.for_tenant(tenant.id)
+    scope = scope_for(tenant.id)
     project = Generators.Projects.project(owner_ref: tenant.id, name: label)
     thread = Engine.open_thread!(tenant.id, project.id, %{title: label}, scope: scope)
 

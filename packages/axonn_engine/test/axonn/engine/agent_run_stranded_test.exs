@@ -18,6 +18,8 @@ defmodule Axonn.Engine.AgentRunStrandedTest do
   use Axonn.Engine.Test.DataCase, async: false
   use ExUnitProperties
 
+  import Axonn.TestKit.Context, only: [scope_for: 1]
+
   # ⚠️ Earned by ONE test: `🔒 run concurrently against a live cancellation`.
   @moduletag :real_schemas
 
@@ -423,7 +425,7 @@ defmodule Axonn.Engine.AgentRunStrandedTest do
   # context.
   defp context do
     tenant = Generators.Tenancy.active_tenant()
-    {:ok, scope} = Axonn.Scope.for_tenant(tenant.id)
+    scope = scope_for(tenant.id)
     project = Generators.Projects.project(owner_ref: tenant.id, name: "stranded-test")
 
     %{tenant: tenant, scope: scope, project: project}

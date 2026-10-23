@@ -26,6 +26,8 @@ defmodule Axonn.Metering.CrossTenantTest do
   """
   use Axonn.Platform.DataCase, async: true
 
+  import Axonn.TestKit.Context, only: [tenant_opts: 2]
+
   alias Axonn.Metering
   alias Axonn.Metering.{AccountingGap, ConsumptionRecord}
   alias Axonn.Platform.TestSupport.Generators
@@ -51,7 +53,11 @@ defmodule Axonn.Metering.CrossTenantTest do
             {"accounting gaps", &Metering.list_accounting_gaps!/1}
           ] do
         refs =
-          ctx.tenant_a |> scope_for() |> list_fun.() |> Enum.map(& &1.tenant_ref) |> Enum.uniq()
+          ctx.tenant_a
+          |> tenant_opts(:normal_actor)
+          |> list_fun.()
+          |> Enum.map(& &1.tenant_ref)
+          |> Enum.uniq()
 
         assert ctx.tenant_a in refs,
                "#{label}: a tenant cannot read its own rows -- the refutation below " <>
@@ -75,10 +81,10 @@ defmodule Axonn.Metering.CrossTenantTest do
         # caller that the id names a real row, which is itself a cross-tenant
         # signal even when the body is withheld.
         assert {:error, %Ash.Error.Invalid{errors: [%Ash.Error.Query.NotFound{}]}} =
-                 Ash.get(resource, theirs.id, scope_for(ctx.tenant_a)),
+                 Ash.get(resource, theirs.id, tenant_opts(ctx.tenant_a, :normal_actor)),
                "#{label}: tenant A fetched tenant B's row by id"
 
-        assert {:ok, _} = Ash.get(resource, mine.id, scope_for(ctx.tenant_a)),
+        assert {:ok, _} = Ash.get(resource, mine.id, tenant_opts(ctx.tenant_a, :normal_actor)),
                "#{label}: a tenant cannot fetch its own row by id"
       end
     end
@@ -122,7 +128,7 @@ defmodule Axonn.Metering.CrossTenantTest do
       assert {:error, %Ash.Error.Forbidden{}} =
                Metering.record_accounting_gap(
                  %{tenant_ref: ctx.tenant_a, reason: :write_failed},
-                 scope_for(ctx.tenant_a)
+                 tenant_opts(ctx.tenant_a, :normal_actor)
                )
     end
 
@@ -130,7 +136,10 @@ defmodule Axonn.Metering.CrossTenantTest do
     test "a tenant cannot record consumption, for itself or another tenant", ctx do
       for target <- [ctx.tenant_a, ctx.tenant_b] do
         assert {:error, %Ash.Error.Forbidden{}} =
-                 Metering.record_consumption(consumption_attrs(target), scope_for(ctx.tenant_a)),
+                 Metering.record_consumption(
+                   consumption_attrs(target),
+                   tenant_opts(ctx.tenant_a, :normal_actor)
+                 ),
                "tenant A recorded consumption for #{target}"
       end
     end
@@ -173,11 +182,5 @@ defmodule Axonn.Metering.CrossTenantTest do
       measurement: :self_reported,
       quantity: Decimal.new(10)
     }
-  end
-
-  # A non-admin actor (denies the bypass) plus the tenant context the policy
-  # filters on. Both halves matter.
-  defp scope_for(tenant_ref) do
-    [actor: Generators.Accounts.normal_actor(), context: %{tenant_id: tenant_ref}]
   end
 end

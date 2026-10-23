@@ -12,6 +12,8 @@ defmodule Axonn.Engine.AStaleRunWriteIsRefusedTest do
   use Axonn.Engine.Test.DataCase, async: true
   # guards: agents-runs requirement: a transition is settled by the update's own filter
 
+  import Axonn.TestKit.Context, only: [scope_for: 1]
+
   alias Axonn.Engine
   alias Axonn.Engine.Test.Generators
 
@@ -33,7 +35,7 @@ defmodule Axonn.Engine.AStaleRunWriteIsRefusedTest do
 
   defp running_run do
     tenant = Generators.Tenancy.active_tenant()
-    {:ok, scope} = Axonn.Scope.for_tenant(tenant.id)
+    scope = scope_for(tenant.id)
     project = Generators.Projects.project(owner_ref: tenant.id, name: "stale-run")
     thread = Engine.open_thread!(tenant.id, project.id, %{title: "stale-run"}, scope: scope)
 

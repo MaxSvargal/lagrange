@@ -22,6 +22,8 @@ defmodule Axonn.ModelAccess.CredentialTest do
   """
   use Axonn.Platform.DataCase, async: true
 
+  import Axonn.TestKit.Context, only: [tenant_opts: 2]
+
   require Ash.Query
 
   alias Axonn.ModelAccess
@@ -29,10 +31,6 @@ defmodule Axonn.ModelAccess.CredentialTest do
   alias Axonn.Platform.TestSupport.Generators
 
   @sentinel "fake-key-sentinel-DO-NOT-LEAK-#{:erlang.phash2(:crypto.strong_rand_bytes(16))}"
-
-  defp tenant_scope(tenant_ref) do
-    [actor: Generators.Accounts.normal_actor(), context: %{tenant_id: tenant_ref}]
-  end
 
   defp register(tenant_ref, opts \\ []) do
     ModelAccess.register_credential!(
@@ -42,7 +40,7 @@ defmodule Axonn.ModelAccess.CredentialTest do
         secret: Keyword.get(opts, :secret, @sentinel),
         funding_source: Keyword.get(opts, :funding_source, :tenant)
       },
-      tenant_scope(tenant_ref)
+      tenant_opts(tenant_ref, :normal_actor)
     )
   end
 
@@ -86,7 +84,7 @@ defmodule Axonn.ModelAccess.CredentialTest do
     test "it round-trips back to the original secret", %{tenant_a: a} do
       credential = register(a)
 
-      reloaded = ModelAccess.get_credential!(credential.id, tenant_scope(a))
+      reloaded = ModelAccess.get_credential!(credential.id, tenant_opts(a, :normal_actor))
 
       assert reloaded.secret == @sentinel,
              "the secret did not survive the encrypt/decrypt round trip -- a " <>
@@ -122,7 +120,7 @@ defmodule Axonn.ModelAccess.CredentialTest do
     test "inspecting a loaded credential does not reveal it", %{tenant_a: a} do
       credential = register(a)
 
-      printed = inspect(ModelAccess.get_credential!(credential.id, tenant_scope(a)))
+      printed = inspect(ModelAccess.get_credential!(credential.id, tenant_opts(a, :normal_actor)))
 
       refute String.contains?(printed, @sentinel),
              "the secret appeared in inspect output. This is where credentials " <>
@@ -166,7 +164,7 @@ defmodule Axonn.ModelAccess.CredentialTest do
             secret: @sentinel,
             funding_source: :tenant
           },
-          tenant_scope(a)
+          tenant_opts(a, :normal_actor)
         )
 
       refute String.contains?(inspect(error), @sentinel)
@@ -228,7 +226,7 @@ defmodule Axonn.ModelAccess.CredentialTest do
                    secret: "sk-second",
                    funding_source: :tenant
                  },
-                 tenant_scope(a)
+                 tenant_opts(a, :normal_actor)
                )
 
       assert Exception.message(error) =~ ~r/already been taken|unique/i
@@ -257,7 +255,11 @@ defmodule Axonn.ModelAccess.CredentialTest do
       credential = register(a)
 
       rotated =
-        ModelAccess.rotate_credential!(credential, %{secret: "sk-rotated"}, tenant_scope(a))
+        ModelAccess.rotate_credential!(
+          credential,
+          %{secret: "sk-rotated"},
+          tenant_opts(a, :normal_actor)
+        )
 
       assert rotated.id == credential.id,
              "rotation created a new row -- the superseded secret is still in the " <>
@@ -268,15 +270,15 @@ defmodule Axonn.ModelAccess.CredentialTest do
       assert [_only_one] =
                Credential
                |> Ash.Query.filter(tenant_ref == ^a and provider == "anthropic")
-               |> Ash.read!(tenant_scope(a))
+               |> Ash.read!(tenant_opts(a, :normal_actor))
     end
   end
 
   describe "🔒 revoked and expired are distinguishable (T060) (015-FR-005)" do
     @tag subject: "Axonn.ModelAccess/revoking-expiring-set-different-statuses"
     test "revoking and expiring set different statuses", %{tenant_a: a, tenant_b: b} do
-      revoked = ModelAccess.revoke_credential!(register(a), tenant_scope(a))
-      expired = ModelAccess.expire_credential!(register(b), tenant_scope(b))
+      revoked = ModelAccess.revoke_credential!(register(a), tenant_opts(a, :normal_actor))
+      expired = ModelAccess.expire_credential!(register(b), tenant_opts(b, :normal_actor))
 
       assert revoked.status == :revoked
       assert expired.status == :expired
@@ -294,7 +296,8 @@ defmodule Axonn.ModelAccess.CredentialTest do
       register(a)
       register(b)
 
-      refs = ModelAccess.list_credentials!(tenant_scope(a)) |> Enum.map(& &1.tenant_ref)
+      refs =
+        ModelAccess.list_credentials!(tenant_opts(a, :normal_actor)) |> Enum.map(& &1.tenant_ref)
 
       assert refs == [a],
              "a tenant scope read a credential it does not own -- these rows share " <>
@@ -332,10 +335,11 @@ defmodule Axonn.ModelAccess.CredentialTest do
                ModelAccess.rotate_credential(
                  credential,
                  %{secret: "sk-attacker-controlled"},
-                 tenant_scope(b)
+                 tenant_opts(b, :normal_actor)
                )
 
-      assert ModelAccess.get_credential!(credential.id, tenant_scope(a)).secret == @sentinel
+      assert ModelAccess.get_credential!(credential.id, tenant_opts(a, :normal_actor)).secret ==
+               @sentinel
     end
 
     @tag subject: "Axonn.ModelAccess/tenant-b-revoke-tenant-credential"
@@ -343,9 +347,10 @@ defmodule Axonn.ModelAccess.CredentialTest do
       credential = register(a)
 
       assert {:error, %Ash.Error.Forbidden{}} =
-               ModelAccess.revoke_credential(credential, tenant_scope(b))
+               ModelAccess.revoke_credential(credential, tenant_opts(b, :normal_actor))
 
-      assert ModelAccess.get_credential!(credential.id, tenant_scope(a)).status == :active
+      assert ModelAccess.get_credential!(credential.id, tenant_opts(a, :normal_actor)).status ==
+               :active
     end
 
     @tag subject: "Axonn.ModelAccess/scope-tenant-reads-nothing"
@@ -383,7 +388,7 @@ defmodule Axonn.ModelAccess.CredentialTest do
                      secret: "sk-x",
                      funding_source: observed
                    },
-                   tenant_scope(a)
+                   tenant_opts(a, :normal_actor)
                  )
       end
     end

@@ -48,14 +48,11 @@ defmodule Axonn.ModelAccess.CredentialProblemTest do
   """
   use Axonn.Platform.DataCase, async: true
 
+  import Axonn.TestKit.Context, only: [tenant_opts: 2]
+
   alias Axonn.ModelAccess
   alias Axonn.ModelAccess.Backend
   alias Axonn.ModelAccess.CredentialProblem
-  alias Axonn.Platform.TestSupport.Generators
-
-  defp tenant_scope(tenant_ref) do
-    [actor: Generators.Accounts.normal_actor(), context: %{tenant_id: tenant_ref}]
-  end
 
   defp register(tenant_ref, opts \\ []) do
     ModelAccess.register_credential!(
@@ -65,7 +62,7 @@ defmodule Axonn.ModelAccess.CredentialProblemTest do
         secret: "fake-key-t060-#{System.unique_integer([:positive])}",
         funding_source: :tenant
       },
-      tenant_scope(tenant_ref)
+      tenant_opts(tenant_ref, :normal_actor)
     )
   end
 
@@ -77,7 +74,7 @@ defmodule Axonn.ModelAccess.CredentialProblemTest do
     @tag subject: "Axonn.ModelAccess/revoked-credential-reported-revoked-absent"
     test "🔒 a REVOKED credential is reported as revoked, not as absent", ctx do
       cred = register(ctx.tenant)
-      ModelAccess.revoke_credential!(cred, tenant_scope(ctx.tenant))
+      ModelAccess.revoke_credential!(cred, tenant_opts(ctx.tenant, :normal_actor))
 
       assert {:credential_problem, report} =
                ModelAccess.credential_problem(ctx.tenant, "anthropic")
@@ -90,7 +87,7 @@ defmodule Axonn.ModelAccess.CredentialProblemTest do
     @tag subject: "Axonn.ModelAccess/expired-credential-reported-expired-revoked"
     test "🔒 an EXPIRED credential is reported as expired, not as revoked", ctx do
       cred = register(ctx.tenant)
-      ModelAccess.expire_credential!(cred, tenant_scope(ctx.tenant))
+      ModelAccess.expire_credential!(cred, tenant_opts(ctx.tenant, :normal_actor))
 
       assert {:credential_problem, report} =
                ModelAccess.credential_problem(ctx.tenant, "anthropic")
@@ -124,7 +121,7 @@ defmodule Axonn.ModelAccess.CredentialProblemTest do
     @tag subject: "Axonn.ModelAccess/provider-report-left-caller-remember"
     test "🔒 the provider is on the report, not left for the caller to remember", ctx do
       register(ctx.tenant, provider: "openai")
-      |> ModelAccess.revoke_credential!(tenant_scope(ctx.tenant))
+      |> ModelAccess.revoke_credential!(tenant_opts(ctx.tenant, :normal_actor))
 
       assert {:credential_problem, report} =
                ModelAccess.credential_problem(ctx.tenant, "openai")
@@ -140,7 +137,7 @@ defmodule Axonn.ModelAccess.CredentialProblemTest do
       # ⚠️ Guards a hardcoded provider string, which would satisfy the test
       # above while naming the wrong provider for every other one.
       register(ctx.tenant, provider: "google")
-      |> ModelAccess.revoke_credential!(tenant_scope(ctx.tenant))
+      |> ModelAccess.revoke_credential!(tenant_opts(ctx.tenant, :normal_actor))
 
       assert {:credential_problem, %{provider: "google"}} =
                ModelAccess.credential_problem(ctx.tenant, "google")
@@ -152,7 +149,7 @@ defmodule Axonn.ModelAccess.CredentialProblemTest do
       # told exactly that. Reporting the problem provider-wide would stop work
       # that could have run.
       register(ctx.tenant, provider: "anthropic")
-      |> ModelAccess.revoke_credential!(tenant_scope(ctx.tenant))
+      |> ModelAccess.revoke_credential!(tenant_opts(ctx.tenant, :normal_actor))
 
       register(ctx.tenant, provider: "openai")
 
@@ -165,7 +162,7 @@ defmodule Axonn.ModelAccess.CredentialProblemTest do
     @tag subject: "Axonn.ModelAccess/report-carries-operator-facing-detail"
     test "🔒 the report carries an operator-facing detail naming the provider", ctx do
       register(ctx.tenant, provider: "anthropic")
-      |> ModelAccess.expire_credential!(tenant_scope(ctx.tenant))
+      |> ModelAccess.expire_credential!(tenant_opts(ctx.tenant, :normal_actor))
 
       assert {:credential_problem, report} =
                ModelAccess.credential_problem(ctx.tenant, "anthropic")
@@ -191,9 +188,9 @@ defmodule Axonn.ModelAccess.CredentialProblemTest do
           secret: secret,
           funding_source: :tenant
         },
-        tenant_scope(ctx.tenant)
+        tenant_opts(ctx.tenant, :normal_actor)
       )
-      |> ModelAccess.revoke_credential!(tenant_scope(ctx.tenant))
+      |> ModelAccess.revoke_credential!(tenant_opts(ctx.tenant, :normal_actor))
 
       assert {:credential_problem, report} =
                ModelAccess.credential_problem(ctx.tenant, "anthropic")
@@ -207,7 +204,7 @@ defmodule Axonn.ModelAccess.CredentialProblemTest do
     @tag subject: "Axonn.ModelAccess/problem-reported-availability-surface-treats"
     test "🔒 the problem is reported, and no availability surface treats it as the run's", ctx do
       register(ctx.tenant)
-      |> ModelAccess.revoke_credential!(tenant_scope(ctx.tenant))
+      |> ModelAccess.revoke_credential!(tenant_opts(ctx.tenant, :normal_actor))
 
       assert {:credential_problem, %CredentialProblem{status: :revoked, provider: "anthropic"}} =
                ModelAccess.credential_problem(ctx.tenant, "anthropic"),
@@ -221,7 +218,7 @@ defmodule Axonn.ModelAccess.CredentialProblemTest do
     @tag subject: "Axonn.ModelAccess/maps-failure-reason-run-records"
     test "🔒 it maps onto NO failure reason, so no run records it as a defect", ctx do
       register(ctx.tenant)
-      |> ModelAccess.revoke_credential!(tenant_scope(ctx.tenant))
+      |> ModelAccess.revoke_credential!(tenant_opts(ctx.tenant, :normal_actor))
 
       assert {:credential_problem, report} =
                ModelAccess.credential_problem(ctx.tenant, "anthropic"),

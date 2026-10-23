@@ -22,6 +22,8 @@ defmodule Axonn.Assets.AssetBytesRoundTripTest do
   """
   use Axonn.Platform.DataCase, async: true
 
+  import Axonn.TestKit.Context, only: [scope_for: 1]
+
   # ⚠️ A moduletag, not a per-test tag: under `--only scenario:<id>` an
   # untagged test does not run, so a tag on one test would grade that test and
   # report the whole scenario green.
@@ -38,8 +40,10 @@ defmodule Axonn.Assets.AssetBytesRoundTripTest do
 
   setup do
     tenant = Generators.Tenancy.active_tenant()
-    {:ok, scope} = Axonn.Scope.for_tenant(tenant.id)
-    project = Axonn.Platform.TestSupport.Projects.project(owner_ref: tenant.id, name: "round-trip")
+    scope = scope_for(tenant.id)
+
+    project =
+      Axonn.Platform.TestSupport.Projects.project(owner_ref: tenant.id, name: "round-trip")
 
     %{tenant: tenant, scope: scope, project: project}
   end

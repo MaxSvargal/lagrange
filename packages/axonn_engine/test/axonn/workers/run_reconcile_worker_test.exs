@@ -14,6 +14,8 @@ defmodule Axonn.Engine.Workers.RunReconcileWorkerTest do
   # guards: unstated -- the sweep cancels exactly the live runs of tenants that are not active
   use ExUnitProperties
 
+  import Axonn.TestKit.Context, only: [scope_for: 1]
+
   alias Axonn.Engine
   alias Axonn.Engine.Run
   alias Axonn.Engine.Workers.RunReconcileWorker
@@ -50,7 +52,7 @@ defmodule Axonn.Engine.Workers.RunReconcileWorkerTest do
 
   defp run(place, started?) do
     tenant = Generators.Tenancy.active_tenant()
-    {:ok, scope} = Axonn.Scope.for_tenant(tenant.id)
+    scope = scope_for(tenant.id)
     project = Generators.Projects.project(owner_ref: tenant.id, name: "reconcile-#{uid()}")
     thread = Engine.open_thread!(tenant.id, project.id, %{title: "t-#{uid()}"}, scope: scope)
 

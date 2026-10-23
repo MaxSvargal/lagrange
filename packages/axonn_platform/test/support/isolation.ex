@@ -4,13 +4,15 @@ defmodule Axonn.Platform.TestSupport.Isolation do
   `platform/FR-007`): its tenants and the platform resources it excepts, each
   with a reason.
   """
+
+  import Axonn.TestKit.Context, only: [scope_for: 2]
   @behaviour Axonn.Resource.Test.Isolation
 
   @impl true
   def scope do
     tenant = Axonn.Platform.TestSupport.Generators.Tenancy.active_tenant()
     actor = Axonn.Platform.TestSupport.Generators.Accounts.normal_actor()
-    {:ok, scope} = Axonn.Scope.for_tenant(tenant, actor: actor)
+    scope = scope_for(tenant, actor)
     scope
   end
 

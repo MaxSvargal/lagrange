@@ -2,6 +2,8 @@ defmodule Axonn.Engine.ReplySuggestionTest do
   @moduledoc "A run's suggestions are its tenant's alone, and the newest set is its own (`agents/FR-293`)."
   use Axonn.Engine.Test.DataCase, async: true
 
+  import Axonn.TestKit.Context, only: [scope_for: 1]
+
   alias Axonn.Engine
   alias Axonn.Engine.Test.Generators
 
@@ -12,7 +14,7 @@ defmodule Axonn.Engine.ReplySuggestionTest do
   end
 
   defp scope! do
-    {:ok, scope} = Axonn.Scope.for_tenant(Generators.Tenancy.active_tenant().id)
+    scope = scope_for(Generators.Tenancy.active_tenant().id)
     scope
   end
 

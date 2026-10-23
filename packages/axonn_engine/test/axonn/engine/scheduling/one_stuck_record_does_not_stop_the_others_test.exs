@@ -19,12 +19,13 @@ defmodule Axonn.Engine.Scheduling.OneStuckRecordDoesNotStopTheOthersTest do
   # guards: agents-runs requirement: a record that cannot converge is bounded and countable
   use Oban.Testing, repo: Axonn.Platform.TestRepo
 
+  import Axonn.TestKit.Context, only: [scope_for: 1]
+
   alias Axonn.Engine
   alias Axonn.Engine.Test.Generators
   alias Axonn.Engine.Test.Triggers
 
-  @tag subject:
-         "Axonn.Engine/gate-cannot-converge-does-not"
+  @tag subject: "Axonn.Engine/gate-cannot-converge-does-not"
   test "a gate that cannot converge does not block the others from converging" do
     stuck = open_expired_gate("s2-stuck")
     ok_a = open_expired_gate("s2-ok-a")
@@ -56,7 +57,7 @@ defmodule Axonn.Engine.Scheduling.OneStuckRecordDoesNotStopTheOthersTest do
 
   defp open_expired_gate(label) do
     tenant = Generators.Tenancy.active_tenant()
-    {:ok, scope} = Axonn.Scope.for_tenant(tenant.id)
+    scope = scope_for(tenant.id)
     project = Generators.Projects.project(owner_ref: tenant.id, name: label)
     thread = Engine.open_thread!(tenant.id, project.id, %{title: label}, scope: scope)
 
