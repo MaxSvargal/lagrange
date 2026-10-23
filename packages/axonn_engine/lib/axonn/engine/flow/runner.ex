@@ -41,10 +41,11 @@ defmodule Axonn.Engine.Flow.Runner do
 
   @doc """
   Raises unless every queue a step of `flows` names is among `queues`, the
-  keys of a product's Oban `queues:` (`agents/FR-494`).
+  keys of a product's Oban `queues:` (`agents/FR-494`). A product whose
+  configured registry is not loaded has no flows to check.
   """
   @spec verify_queues!(keyword(), [module()]) :: :ok
-  def verify_queues!(queues, flows \\ Pipelines.declared()) do
+  def verify_queues!(queues, flows \\ registered_flows()) do
     missing =
       for flow <- flows,
           %Step{queue: queue} = step <- Info.all_steps(flow),
@@ -58,6 +59,11 @@ defmodule Axonn.Engine.Flow.Runner do
             "no Oban queue runs these flow steps; add each queue to the product's " <>
               "Oban `queues:`:\n  " <> Enum.join(missing, "\n  ")
     end
+  end
+
+  defp registered_flows do
+    registry = Axonn.Engine.Config.get(:pipelines)
+    if registry && Code.ensure_loaded?(registry), do: Pipelines.declared(), else: []
   end
 
   @doc """
