@@ -102,8 +102,19 @@ enforced by `pawl run`, not by this file.
 
 ### Package code is extracted, not invented
 
-Principle XIII: code moves into `packages/*` when a second product needs
-what a first one already runs. Two checks hold it:
+Principle XIII: code moves into a package when a second app or product
+needs what a first one already runs. A missing package is made, so it is
+no reason to copy code or narrow a change. The home is the first that fits:
+
+1. an existing package of the code's layer (`ops/layers.exs`);
+2. a new `packages/axonn_<name>` copied from `packages/axonn_media`, its
+   path listed under its layer in `ops/layers.exs`;
+3. `sdk/`, for code a tenant application installs.
+
+`apps/axonn_web` is no shared home (`axonn_admin` takes it in tests only):
+web code two apps share goes to a package on `plug`.
+
+Two checks hold it:
 
 - `mix openspec.check` (`Axonn.OpenspecCheck.Consumers`): a
   `level: platform` draft's proposal names two consumers, the first by a
@@ -178,21 +189,14 @@ what a first one already runs. Two checks hold it:
 - Migrations: `mix ash.codegen <descriptive_lower_snake_case>`.
 - Two package trees, split by who installs them
   (`give-tenant-apps-their-own-package-tree`):
-  - `packages/` is Axonn's own, layered as ADR 0008: `axonn_resource`
-    (`Axonn.Resource.*`, `Axonn.Scope`) and `axonn_platform` (L1),
-    `axonn_engine` (L2, the framework: pipeline DSL, behaviours a product
-    implements, runtime). Modules live under `Axonn.*`. Products stay in
-    `apps/` (L3).
-  - `sdk/` is what a tenant application installs: `axonn_app` (`AxonnApp`,
-    the runtime: database extensions, the probe and the wiring check; no
-    Igniter), `axonn_gen` (`AxonnGen`, the generators and `mix
-    axonn_gen.upgrade`, a dev and test dependency; Build calls it too),
-    `axonn_ai` (`AxonnAi`, the client of the platform's AI gateway) and
-    `axonn_payments` (`AxonnPayments`). Generated code names only
-    `AxonnApp` modules (`platform/FR-014`), and an application depends on
-    both by `AxonnGen.dependencies/0`. Each takes its own root because its
-    names are written into tenant source; treat them as public API and
-    change them only additively.
+  - `packages/` is Axonn's own, layered as ADR 0008. A `library` package
+    takes its own root (`AxonnMedia`); the rest live under `Axonn.*`.
+    Products stay in `apps/`.
+  - `sdk/` is what a tenant application installs. Generated code names
+    only `AxonnApp` modules (`platform/FR-014`), and an application depends
+    on them by `AxonnGen.dependencies/0`. Their names are written into
+    tenant source: treat them as public API and change them only
+    additively.
   - Axonn may depend on `sdk/`; an `sdk/` package depends on no Axonn
     package and names no `Axonn.*` module. It meets the platform over
     HTTP only.
