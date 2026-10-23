@@ -46,7 +46,7 @@ defmodule Axonn.Assets.Asset do
     data_layer: AshPostgres.DataLayer,
     fragments: [Axonn.Resource.PlatformRepo],
     authorizers: [Ash.Policy.Authorizer],
-    extensions: [Axonn.Resource, Axonn.Resource.OperatorAccess, AshOban]
+    extensions: [Axonn.Resource, Axonn.Resource.TenantOwned, Axonn.Resource.OperatorAccess, AshOban]
 
   # Exported so a test can assert totality over them rather than restating the
   # list.
@@ -79,7 +79,6 @@ defmodule Axonn.Assets.Asset do
     table("assets")
 
     custom_indexes do
-      index([:tenant_id, :id], name: "assets_tenant_id_id_index", concurrently: true)
       index([:project_id], name: "assets_project_id_index", all_tenants?: true)
     end
   end
@@ -114,26 +113,6 @@ defmodule Axonn.Assets.Asset do
          owner: :owner_ref}
       )
     end
-
-    policy action_type(:update) do
-      authorize_if(expr(tenant_id == ^context(:tenant_id)))
-    end
-
-    policy action_type(:destroy) do
-      authorize_if(expr(tenant_id == ^context(:tenant_id)))
-    end
-  end
-
-  # This resource's rows belong to one tenant,
-  # and the read policy above is the enforcement. The declaration is checked --
-  # `Axonn.Resource.Verifiers.TenantIsolation` refuses to compile a resource
-  # that claims this and has no policy a reader can grade as saying it.
-  tenant_isolation do
-    isolated?(true)
-  end
-
-  tenant_content do
-    key(:tenant_id)
   end
 
   oban do
@@ -150,11 +129,6 @@ defmodule Axonn.Assets.Asset do
 
   attributes do
     uuid_v7_primary_key(:id)
-
-    attribute :tenant_id, :uuid do
-      allow_nil?(false)
-      public?(true)
-    end
 
     # A uuid rather than a declared relationship: the column is what the
     # contract can decide. The `belongs_to` is in the relationships block and
@@ -628,10 +602,5 @@ defmodule Axonn.Assets.Asset do
 
   identities do
     identity(:one_per_variant, [:variant_id])
-  end
-
-  multitenancy do
-    strategy(:attribute)
-    attribute(:tenant_id)
   end
 end

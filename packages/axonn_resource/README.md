@@ -20,8 +20,9 @@ The Ash resource kernel of an Axonn platform:
   funnel steps and run edits, with `Axonn.Resource.Span` and
   `Axonn.Resource.Feed`.
 
-The checks declare and verify; none injects a policy. See the usage
-rules for how to adopt each.
+The checks declare and verify. `Axonn.Resource` itself injects nothing;
+isolation is adopted by naming `Axonn.Resource.TenantOwned`. See the
+usage rules for how to adopt each.
 
 ## License
 

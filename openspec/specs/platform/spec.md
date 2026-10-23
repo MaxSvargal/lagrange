@@ -1093,3 +1093,45 @@ settlement.
 - **GIVEN** a product whose `hosting:` and `run_failure:` hooks are its own modules
 - **WHEN** the engine asks the workspace port to create a project and tells the tenants port that a run failed
 - **THEN** the product's hosting module creates the project and its run-failure module receives the failure
+
+### Requirement: `platform/FR-054` — a resource adopts its tenant plumbing by naming one extension
+
+A resource whose rows belong to one tenant SHALL be able to adopt its
+tenant plumbing by naming one extension beside `Axonn.Resource`. The
+plumbing is:
+- a required `tenant_id`;
+- attribute multitenancy on it;
+- an index on `[:tenant_id, :id]` for a Postgres resource;
+- a read, update and destroy policy that each authorize only the caller's
+  tenant's rows;
+- the declaration that the resource is tenant-isolated, keyed by
+  `tenant_id`.
+
+`Axonn.Resource` itself SHALL add none of this. A resource that names
+nothing keeps exactly what it writes.
+
+Each element the resource writes itself SHALL win, and adopting twice SHALL
+add nothing the first adoption did not. The added policies SHALL come after
+any operator bypass, so an operator keeps the reach the bypass grants. The
+tenant isolation check SHALL grade the policies the resource ends up with,
+whether written or added.
+
+#### Scenario: naming the extension gives the resource its plumbing {#platform/FR-054/S1}
+- **GIVEN** a resource that names the extension and writes only a create policy
+- **WHEN** it compiles, and callers of two tenants read, update and destroy its rows
+- **THEN** its policies, attribute, multitenancy and declarations equal those of the same resource written by hand, a Postgres resource gets the `[:tenant_id, :id]` index, and each caller reaches only its own tenant's rows
+
+#### Scenario: what the resource writes itself wins {#platform/FR-054/S2}
+- **GIVEN** a resource that names the extension and writes its own read policy, a global multitenancy and its own content declaration
+- **WHEN** it compiles, and when the adoption runs a second time
+- **THEN** its own read policy, global multitenancy and content declaration stand, update and destroy policies are added, and the second run adds nothing
+
+#### Scenario: the isolation check grades the merged policies {#platform/FR-054/S3}
+- **GIVEN** a resource that names the extension, and a later step that removes the tenant policies it added
+- **WHEN** the resource compiles
+- **THEN** the build fails, naming the resource's `isolated?(true)` claim
+
+#### Scenario: the extension is refused without the resource extension {#platform/FR-054/S4}
+- **GIVEN** a resource that names the extension but not `Axonn.Resource`
+- **WHEN** it compiles
+- **THEN** the build fails, naming `Axonn.Resource`

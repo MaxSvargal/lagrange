@@ -21,7 +21,7 @@ end
 - Never write those bypasses by hand, and never add them through a
   fragment: a fragment's policies land after the resource's own, where a
   bypass short-circuits nothing.
-- `Axonn.Resource` injects no policy. A platform catalog or hosting
+- `Axonn.Resource` itself injects nothing. A platform catalog or hosting
   record that must not gain an operator bypass does not adopt this
   extension.
 - `sensitive_actions` puts a `forbid_unless` on the configured
