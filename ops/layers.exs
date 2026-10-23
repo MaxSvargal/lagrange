@@ -197,8 +197,6 @@
     platform: [
       "packages/axonn_platform/",
       "packages/axonn_model_access/",
-      "apps/axonn/lib/axonn/repo/",
-      "apps/axonn/lib/axonn/repo.ex",
       "apps/axonn_admin/lib/"
     ],
     framework: [
@@ -260,6 +258,7 @@
         "apps/axonn/lib/axonn/hosting/",
         "apps/axonn/lib/axonn/release/",
         "apps/axonn/lib/axonn/release.ex",
+        "apps/axonn/lib/axonn/repo.ex",
         "apps/axonn/lib/axonn/routing/",
         "apps/axonn/lib/axonn/studio/",
         "apps/axonn/lib/axonn/studio.ex",
