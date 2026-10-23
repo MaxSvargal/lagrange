@@ -8,7 +8,8 @@ defmodule Axonn.Accounts.IdentityMail do
   inserts an `Oban.Job`: a rolled-back transaction takes the job with it, and a
   failed delivery never takes the account.
 
-  The job carries only `to`, `subject`, `html` and `text`, not a serialised
+  The job carries only `to`, `subject`, `html`, `text` and the mail's
+  language, when it has one, not a serialised
   struct. The worker rebuilds the email and applies
   `Axonn.Mailer.Identity.from/0` at delivery time, so no queued job carries a
   stale sender.
@@ -76,13 +77,17 @@ defmodule Axonn.Accounts.IdentityMail do
       "html" => email.html_body,
       "text" => email.text_body
     }
+    |> put_language(email.provider_options[:global_language])
   end
+
+  defp put_language(args, nil), do: args
+  defp put_language(args, language), do: Map.put(args, "language", language)
 
   @doc """
   Deliver `email` synchronously and report what the provider answered.
 
-  For the password-reset form, where the person is told "we sent it". Never
-  call this from inside a transaction.
+  For a caller that tells the person "we sent it". Never call this from inside
+  a transaction.
 
   `:ok` means the adapter accepted the message. `:deferred` means the provider
   is at its daily limit and the message is queued for later. Every other
@@ -204,7 +209,13 @@ defmodule Axonn.Accounts.IdentityMail do
     |> Email.subject(Map.get(args, "subject") || "")
     |> put_body(:html, Map.get(args, "html"))
     |> put_body(:text, Map.get(args, "text"))
+    |> restore_language(Map.get(args, "language"))
   end
+
+  defp restore_language(email, nil), do: email
+
+  defp restore_language(email, language),
+    do: Email.put_provider_option(email, :global_language, language)
 
   defp recipients(args) do
     args

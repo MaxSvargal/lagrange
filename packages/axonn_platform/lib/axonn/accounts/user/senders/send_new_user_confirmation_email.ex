@@ -10,6 +10,8 @@ defmodule Axonn.Accounts.User.Senders.SendNewUserConfirmationEmail do
   alias Axonn.Accounts.ConfirmationLinkHandoff
   alias Axonn.Accounts.IdentityMail
   alias Axonn.Accounts.IdentityUrl
+  alias Axonn.Accounts.Locale
+  alias Axonn.Accounts.MailLayout, as: Layout
 
   # `IdentityMail.deliver_later/1`, never `Mailer.deliver!/1`: this runs inside
   # the transaction, where a failing mailer would roll the account back.
@@ -19,11 +21,13 @@ defmodule Axonn.Accounts.User.Senders.SendNewUserConfirmationEmail do
     # `IdentityUrl`, not `url(~p"...")`: `:axonn` has no Phoenix endpoint.
     url = IdentityUrl.absolute("/confirm_new_user/#{URI.encode(to_string(token))}")
     hand_to_registrant(user, url, opts)
+    locale = Locale.current(user.locale)
+    copy = copy(locale, opts)
 
     new()
     |> to(to_string(user.email))
-    |> subject(subject(opts))
-    |> html_body(body(url, opts))
+    |> subject(copy.subject)
+    |> Layout.put(locale, copy.title, copy.body, {copy.button, url})
     |> IdentityMail.deliver_later()
 
     :ok
@@ -45,28 +49,61 @@ defmodule Axonn.Accounts.User.Senders.SendNewUserConfirmationEmail do
   # `:identity_link` means an OAuth2/OIDC sign-in matching this account's email
   # asks to be linked. Confirming grants that login access, so the copy says
   # plainly who is asking.
-  defp subject(opts) do
+  defp copy(:ru, opts) do
     case opts[:confirmation_type] do
-      :identity_link -> "Confirm linking your #{opts[:provider]} login"
-      _ -> "Confirm your email address"
+      :identity_link ->
+        %{
+          subject: "Подтвердите привязку входа через #{opts[:provider]}",
+          title: "Привязка входа через #{opts[:provider]}",
+          button: "Подтвердить привязку",
+          body: """
+          <p>Кто-то вошёл через #{Layout.escape(opts[:provider])} с вашим адресом
+          почты и хочет привязать этот вход к вашему аккаунту.</p>
+          <p>Если это были вы, подтвердите привязку. Если нет, проигнорируйте
+          письмо: ничего не изменится.</p>
+          """
+        }
+
+      _ ->
+        %{
+          subject: "Подтвердите адрес почты",
+          title: "Подтвердите адрес почты",
+          button: "Подтвердить адрес",
+          body: """
+          <p>Спасибо за регистрацию. Подтвердите, что это ваш адрес, и аккаунт
+          будет готов к работе.</p>
+          <p>Если вы не создавали аккаунт, проигнорируйте это письмо.</p>
+          """
+        }
     end
   end
 
-  defp body(url, opts) do
+  defp copy(_en, opts) do
     case opts[:confirmation_type] do
       :identity_link ->
-        """
-        <p>Someone signed in with #{opts[:provider]} using your email address
-        and wants to link it to your account.</p>
-        <p>If this was you, confirm here: <a href="#{url}">#{url}</a></p>
-        <p>If it wasn't you, ignore this email - nothing has changed.</p>
-        """
+        %{
+          subject: "Confirm linking your #{opts[:provider]} login",
+          title: "Link your #{opts[:provider]} login",
+          button: "Confirm linking",
+          body: """
+          <p>Someone signed in with #{Layout.escape(opts[:provider])} using your
+          email address and wants to link it to your account.</p>
+          <p>If this was you, confirm here. If it wasn't you, ignore this email -
+          nothing has changed.</p>
+          """
+        }
 
       _ ->
-        """
-        <p>Click this link to confirm your email:</p>
-        <p><a href="#{url}">#{url}</a></p>
-        """
+        %{
+          subject: "Confirm your email address",
+          title: "Confirm your email address",
+          button: "Confirm address",
+          body: """
+          <p>Thanks for signing up. Confirm that this address is yours and your
+          account is ready to use.</p>
+          <p>If you did not create an account, ignore this email.</p>
+          """
+        }
     end
   end
 end

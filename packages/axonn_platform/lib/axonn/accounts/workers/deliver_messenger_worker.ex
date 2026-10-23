@@ -34,7 +34,8 @@ defmodule Axonn.Accounts.Workers.DeliverMessengerWorker do
         "from" => address(mail.from),
         "to" => Enum.map(mail.to, &address/1),
         "subject" => mail.subject,
-        "html_body" => mail.html_body
+        "html_body" => mail.html_body,
+        "language" => mail.provider_options[:global_language]
       }
     }
     |> new(schedule_in: seconds)
@@ -62,7 +63,11 @@ defmodule Axonn.Accounts.Workers.DeliverMessengerWorker do
     |> to(Enum.map(m["to"], &List.to_tuple/1))
     |> subject(m["subject"])
     |> html_body(m["html_body"])
+    |> language(m["language"])
   end
+
+  defp language(email, nil), do: email
+  defp language(email, language), do: put_provider_option(email, :global_language, language)
 
   defp address({name, address}), do: [name, address]
   defp address(address) when is_binary(address), do: ["", address]
