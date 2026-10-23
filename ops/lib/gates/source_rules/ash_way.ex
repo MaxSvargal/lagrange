@@ -86,7 +86,10 @@ defmodule Ops.Gates.SourceRules.AshWay do
         "`attempted_at` and `args->>'flow'`; no Ash resource owns `oban_jobs`",
     "apps/axonn/lib/axonn/observability/queue_depth.ex" =>
       "one grouped count of waiting `Oban.Job` rows per queue and state for the " <>
-        "queue-depth poller; no Ash resource owns `oban_jobs`"
+        "queue-depth poller; no Ash resource owns `oban_jobs`",
+    "packages/axonn_platform/lib/axonn/tenancy/workers/resume_suspended_jobs.ex" =>
+      "retries a tenant's `Oban.Job` rows a suspension cancelled, by `args->>'tenant_id'` " <>
+        "and the last error, with `Oban.retry_all_jobs/2`; no Ash resource owns `oban_jobs`"
   }
 
   @read_then_filter %{

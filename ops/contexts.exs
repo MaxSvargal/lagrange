@@ -32,8 +32,7 @@
       Axonn.Accounts.PasswordReset,
       Axonn.Accounts.PlatformRoles,
       Axonn.Accounts.Telemetry,
-      Axonn.Accounts.VerifyEmailDomain,
-      Axonn.Accounts.Workers.PasskeyChallengeExpiryWorker
+      Axonn.Accounts.VerifyEmailDomain
     ]
   ],
   "Application" => [layer: :l3, exports: []],
@@ -67,7 +66,7 @@
   "Billing" => [
     layer: :l1,
     rank: 5,
-    exports: [Axonn.Billing.Providers.Stripe.Request, Axonn.Billing.Workers.RenewalSweep]
+    exports: [Axonn.Billing.Providers.Stripe.Request]
   ],
   "Build" => [
     layer: :l3,
@@ -230,7 +229,6 @@
       Axonn.Engine.Directives,
       Axonn.Engine.Escalation,
       Axonn.Engine.Evals.Experiments,
-      Axonn.Engine.Evals.Experiments.GuardrailWorker,
       Axonn.Engine.Evals.Experiments.Results,
       Axonn.Engine.Evals.Replays,
       Axonn.Engine.Evals.Replays.Command,
@@ -329,10 +327,6 @@
       Axonn.Engine.Transitions,
       Axonn.Engine.Waiting,
       Axonn.Engine.Walls,
-      Axonn.Engine.Workers.BudgetLiftWorker,
-      Axonn.Engine.Workers.CompactRunHistoryWorker,
-      Axonn.Engine.Workers.RawCaptureSweepWorker,
-      Axonn.Engine.Workers.RunReconcileWorker,
       Axonn.Engine.Workers.StageWorker,
       Axonn.Engine.Workspace
     ]
@@ -417,8 +411,7 @@
       Axonn.Operators.Commands,
       Axonn.Operators.Permissions,
       Axonn.Operators.Totp,
-      Axonn.Operators.Validations.HouseWorkOnly,
-      Axonn.Operators.Workers.PasskeyChallengeExpiryWorker
+      Axonn.Operators.Validations.HouseWorkOnly
     ]
   ],
   "Passkeys" => [
@@ -503,7 +496,6 @@
       Axonn.Tenancy.Stranded,
       Axonn.Tenancy.TenantName,
       Axonn.Tenancy.Workers.PurgeTenant,
-      Axonn.Tenancy.Workers.TenancyReconciler,
       Axonn.Tenancy.Workers.TenantWorker
     ]
   ],

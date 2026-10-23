@@ -376,4 +376,8 @@ defmodule Axonn.Billing do
   """
   @spec sales_contact() :: String.t() | nil
   def sales_contact, do: Axonn.Config.get_env(:axonn, :sales_contact_url)
+
+  @doc "The Oban crontab of this context's sweeps."
+  @spec crontab() :: [{String.t(), module()}]
+  def crontab, do: [{"13 * * * *", Axonn.Billing.Workers.RenewalSweep}]
 end

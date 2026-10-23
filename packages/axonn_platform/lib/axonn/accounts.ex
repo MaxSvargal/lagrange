@@ -224,4 +224,8 @@ defmodule Axonn.Accounts do
       )
     end
   end
+
+  @doc "The Oban crontab of this context's sweeps."
+  @spec crontab() :: [{String.t(), module()}]
+  def crontab, do: [{"*/15 * * * *", Axonn.Accounts.Workers.PasskeyChallengeExpiryWorker}]
 end

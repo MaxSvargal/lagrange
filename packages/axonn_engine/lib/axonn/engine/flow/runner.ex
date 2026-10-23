@@ -40,6 +40,27 @@ defmodule Axonn.Engine.Flow.Runner do
   @admission_wait_seconds 5
 
   @doc """
+  Raises unless every queue a step of `flows` names is among `queues`, the
+  keys of a product's Oban `queues:` (`agents/FR-494`).
+  """
+  @spec verify_queues!(keyword(), [module()]) :: :ok
+  def verify_queues!(queues, flows \\ Pipelines.declared()) do
+    missing =
+      for flow <- flows,
+          %Step{queue: queue} = step <- Info.all_steps(flow),
+          queue != nil and not Keyword.has_key?(queues, queue),
+          do: "#{inspect(flow)} step #{inspect(step.name)} names queue #{inspect(queue)}"
+
+    if missing == [] do
+      :ok
+    else
+      raise ArgumentError,
+            "no Oban queue runs these flow steps; add each queue to the product's " <>
+              "Oban `queues:`:\n  " <> Enum.join(missing, "\n  ")
+    end
+  end
+
+  @doc """
   Enqueues the job that runs `run_id` from `step`. Options: `:attempt`,
   `:item` (a map child's index), `:variant`, `:patch` (inputs an answer
   overrides), `:sweep` (pass finished steps on rather than stop at them),

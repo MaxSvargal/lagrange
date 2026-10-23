@@ -388,4 +388,8 @@ defmodule Axonn.Operators do
       define(:record_audit_event, action: :record)
     end
   end
+
+  @doc "The Oban crontab of this context's sweeps."
+  @spec crontab() :: [{String.t(), module()}]
+  def crontab, do: [{"*/15 * * * *", Axonn.Operators.Workers.PasskeyChallengeExpiryWorker}]
 end

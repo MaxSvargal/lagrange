@@ -34,6 +34,15 @@ defmodule Axonn.Tenancy.Workers.TenantWorker do
   `active` or `suspended` tenant, passing `Axonn.Scope.system_opts/1` in
   place of a scope, since a scope always names an active tenant. A missing,
   provisioning or offboarding tenant is still cancelled.
+
+  ## `resume:`
+
+  A job cancelled because its tenant was suspended, `{:cancel,
+  :tenant_suspended}`, runs again when the tenant is resumed
+  (`Axonn.Tenancy.Workers.ResumeSuspendedJobs`, `tenancy/FR-019`). It
+  defaults to `true` in the default mode and `false` under `mode: :system`,
+  which suspension does not cancel. A periodic sweep whose next pass covers
+  the missed one takes `resume: false`.
   """
 
   @doc """
@@ -48,6 +57,7 @@ defmodule Axonn.Tenancy.Workers.TenantWorker do
 
   defmacro __using__(opts) do
     {mode, opts} = Keyword.pop(opts, :mode, :active)
+    {resume?, opts} = Keyword.pop(opts, :resume, mode == :active)
 
     quote do
       use Oban.Worker, unquote(opts)
@@ -59,9 +69,19 @@ defmodule Axonn.Tenancy.Workers.TenantWorker do
         Axonn.Tenancy.Workers.TenantWorker.run(__MODULE__, job, unquote(mode))
       end
 
+      @doc false
+      def __resume_after_suspension__, do: unquote(resume?)
+
       defoverridable perform: 1
     end
   end
+
+  @doc "Whether `module` is a `TenantWorker` whose suspended jobs run again on resume."
+  @spec resumes?(module()) :: boolean()
+  def resumes?(module),
+    do:
+      function_exported?(module, :__resume_after_suspension__, 0) and
+        module.__resume_after_suspension__()
 
   @doc false
   def run(module, %Oban.Job{args: args} = job, mode \\ :active) do
