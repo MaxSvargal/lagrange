@@ -20,11 +20,13 @@ defmodule Axonn.Platform.Application do
   The Oban config of a product on `repo`: every queue a platform, engine or
   model-access worker names, the fair engine, pruning, rescue and the
   platform's and engine's sweeps. `overrides` sets any key; its `queues:`
-  merge into the defaults, so a product adds a queue or changes a limit.
+  merge into the defaults, so a product adds a queue or changes a limit, and
+  its `crontab:` adds to the packages' schedules.
   """
   @spec oban_config(module(), keyword()) :: keyword()
   def oban_config(repo, overrides \\ []) do
     {queues, overrides} = Keyword.pop(overrides, :queues, [])
+    {crontab, overrides} = Keyword.pop(overrides, :crontab, [])
     platform = Axonn.Platform.Config.jobs()
     engine = Axonn.Engine.Config.jobs()
 
@@ -32,11 +34,11 @@ defmodule Axonn.Platform.Application do
       [
         repo: repo,
         engine: Axonn.Tenancy.FairEngine,
-        queues: Keyword.merge(platform[:queues] ++ engine[:queues], queues),
+        queues: platform[:queues] |> Keyword.merge(engine[:queues]) |> Keyword.merge(queues),
         plugins: [
           {Oban.Plugins.Pruner, max_age: 60 * 60 * 24 * 3},
           {Oban.Plugins.Lifeline, rescue_after: :timer.hours(2)},
-          {Oban.Plugins.Cron, crontab: platform[:crontab] ++ engine[:crontab]}
+          {Oban.Plugins.Cron, crontab: platform[:crontab] ++ engine[:crontab] ++ crontab}
         ]
       ],
       overrides
