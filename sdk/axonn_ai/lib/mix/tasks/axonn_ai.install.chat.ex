@@ -692,10 +692,8 @@ if Code.ensure_loaded?(Igniter) do
           |> say("Is there parking?")
           |> assert_has("[data-chat=message][data-role=assistant]", text: "OK.", timeout: 5_000)
 
-          password = Application.fetch_env!(:my_app, :owner_password)
-
           Phoenix.ConnTest.build_conn()
-          |> Plug.Conn.put_req_header("authorization", Plug.BasicAuth.encode_basic_auth("owner", password))
+          |> AxonnTestKit.ConnCase.as_owner(:my_app)
           |> visit("/owner/chats")
           |> assert_has("[data-chat=conversation]", text: "Is there parking?")
 

@@ -1534,6 +1534,7 @@ if Code.ensure_loaded?(Igniter) do
 
         import Phoenix.ConnTest
         import Plug.Conn, only: [put_req_header: 3]
+        import AxonnTestKit.ConnCase, only: [as_owner: 2]
 
         alias AxonnPayments.Fake
 
@@ -1758,8 +1759,7 @@ if Code.ensure_loaded?(Igniter) do
           Fake.pay(session["id"])
           id = order_id(session["id"])
           build_conn() |> get("/order-confirmation?order=" <> id) |> html_response(200)
-          password = Application.fetch_env!(:#{app}, :owner_password)
-          owner = fn -> put_req_header(build_conn(), "authorization", Plug.BasicAuth.encode_basic_auth("owner", password)) end
+          owner = fn -> as_owner(build_conn(), :#{app}) end
 
           for _press <- 1..2 do
             assert owner.() |> post("/owner/orders/\#{id}/refund", %{"amount" => "5,00", "n" => "0"}) |> redirected_to(302)
@@ -1782,8 +1782,7 @@ if Code.ensure_loaded?(Igniter) do
           Fake.pay(session["id"])
           id = order_id(session["id"])
           build_conn() |> get("/order-confirmation?order=" <> id) |> html_response(200)
-          password = Application.fetch_env!(:#{app}, :owner_password)
-          owner = fn -> put_req_header(build_conn(), "authorization", Plug.BasicAuth.encode_basic_auth("owner", password)) end
+          owner = fn -> as_owner(build_conn(), :#{app}) end
 
           for {status, n} <- [{409, 0}, {429, 1}] do
             Fake.answer_next_refund(status)
@@ -1799,11 +1798,10 @@ if Code.ensure_loaded?(Igniter) do
         end
 
         test "the payments page names each provider's secrets and exact notification address" do
-          password = Application.fetch_env!(:#{app}, :owner_password)
 
           html =
             build_conn()
-            |> put_req_header("authorization", Plug.BasicAuth.encode_basic_auth("owner", password))
+            |> as_owner(:#{app})
             |> put_req_header("x-forwarded-proto", "https")
             |> put_req_header("x-forwarded-host", "shop.example.com")
             |> get("/owner/payments")
@@ -1818,11 +1816,10 @@ if Code.ensure_loaded?(Igniter) do
 
         test "the owner reads orders, their provider and their state" do
           checkout!()
-          password = Application.fetch_env!(:#{app}, :owner_password)
 
           html =
             build_conn()
-            |> put_req_header("authorization", Plug.BasicAuth.encode_basic_auth("owner", password))
+            |> as_owner(:#{app})
             |> get("/owner/orders")
             |> html_response(200)
 

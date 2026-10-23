@@ -120,6 +120,12 @@ defmodule AxonnTestKit do
       example: "test/examples/quarantine_test.exs"
     },
     %{
+      entry: {AxonnTestKit.ConnCase, :as_owner, 2},
+      practice: "lowest-layer",
+      replaces: [:basic_auth_header],
+      example: "test/examples/as_owner_test.exs"
+    },
+    %{
       entry: {:tag, :tmp_dir},
       doc: AxonnTestKit.DataCase,
       practice: "lifecycle-in-the-test",

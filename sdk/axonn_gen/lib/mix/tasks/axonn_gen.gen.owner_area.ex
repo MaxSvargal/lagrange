@@ -117,7 +117,7 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
 
         test "the owner opens the owner area with the password" do
           build_conn()
-          |> put_req_header("authorization", Plug.BasicAuth.encode_basic_auth("owner", password()))
+          |> as_owner(:#{app})
           |> visit("/owner")
           |> assert_has("h1", text: "Owner area")
         end
@@ -131,8 +131,6 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
 
           assert build_conn() |> get("/owner") |> response(403)
         end
-
-        defp password, do: Application.fetch_env!(:#{app}, :owner_password)
       end
       """
     end
