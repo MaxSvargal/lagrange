@@ -706,3 +706,29 @@ defmodule Axonn.Engine.Test.Flows.Observed do
     slo(:fetch, p95: 500)
   end
 end
+
+defmodule Axonn.Engine.Test.Flows.Queued do
+  @moduledoc "A step on the stage worker's queue, then one on its own (`agents/FR-494`)."
+  use Axonn.Engine.Flow
+
+  alias Axonn.Engine.Test.Flows.Bodies, as: B
+
+  pipeline_name(:flow_queued)
+  conversation(false)
+  capacity(holds_tenant_slot?: false)
+
+  flow do
+    step(:prepare,
+      run: B.Mark,
+      label: "Preparing",
+      description: "Prepares the command."
+    )
+
+    step(:command,
+      run: B.Mark,
+      queue: :commands,
+      label: "Running the command",
+      description: "Runs the command on its own queue."
+    )
+  end
+end

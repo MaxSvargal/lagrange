@@ -42,8 +42,9 @@ defmodule Axonn.Engine.Flow.Runner do
   @doc """
   Enqueues the job that runs `run_id` from `step`. Options: `:attempt`,
   `:item` (a map child's index), `:variant`, `:patch` (inputs an answer
-  overrides), `:sweep` (pass finished steps on rather than stop at them) and
-  `:at`, when the engine's clock makes it due.
+  overrides), `:sweep` (pass finished steps on rather than stop at them),
+  `:at`, when the engine's clock makes it due, and `:queue`, else the step's
+  own `queue:` (`agents/FR-494`).
   """
   @spec enqueue(String.t(), atom(), keyword()) :: {:ok, Oban.Job.t()} | {:error, term()}
   def enqueue(run_id, step, opts \\ []) do
@@ -62,13 +63,31 @@ defmodule Axonn.Engine.Flow.Runner do
 
     case opts[:at] do
       nil ->
-        args |> StageWorker.new() |> Axonn.Tracing.insert_job()
+        args |> StageWorker.new(queue(run_id, step, opts)) |> Axonn.Tracing.insert_job()
 
       %DateTime{} = at ->
         args
         |> Map.put("due_at", DateTime.to_iso8601(at))
-        |> StageWorker.new(scheduled_at: at)
+        |> StageWorker.new([scheduled_at: at] ++ queue(run_id, step, opts))
         |> Axonn.Tracing.insert_job()
+    end
+  end
+
+  defp queue(run_id, step, opts) do
+    case Keyword.fetch(opts, :queue) do
+      {:ok, queue} -> [queue: queue]
+      :error -> step_queue(run_id, step)
+    end
+  end
+
+  defp step_queue(run_id, step) do
+    with {:ok, %Run{} = run} <- Ash.get(Run, run_id, authorize?: false),
+         {:ok, module} <- module(run),
+         {:ok, %Step{queue: queue}} when is_atom(queue) and not is_nil(queue) <-
+           step(module, to_string(step)) do
+      [queue: queue]
+    else
+      _default -> []
     end
   end
 
