@@ -431,6 +431,13 @@ nothing. A job that keeps a person's finished work, or tells them about it,
 SHALL instead still run for a suspended tenant, and SHALL be cancelled only
 when the tenant does not exist or is being offboarded.
 
+A job cancelled because its tenant was suspended SHALL run again once the
+tenant is resumed, unless its kind is declared not to resume (a periodic
+sweep whose next pass covers it). It SHALL run once however often the
+tenant is resumed afterwards, and once when the same work was queued again
+during the suspension. An offboarding or removed tenant's cancelled job
+SHALL never run again.
+
 #### Scenario: a suspended tenant's held brief is not started {#tenancy/FR-019/S1}
 - **WHEN** the job that starts a conversation's held brief runs after its tenant is suspended
 - **THEN** the job is cancelled, not retried, and the brief is still held
@@ -442,6 +449,16 @@ when the tenant does not exist or is being offboarded.
 #### Scenario: a job for a tenant that does not exist is cancelled {#tenancy/FR-019/S3}
 - **WHEN** either job runs with a tenant id that names no tenant
 - **THEN** the job is cancelled with the tenant not found
+
+#### Scenario: a job a suspension cancelled runs once after the resume {#tenancy/FR-019/S4}
+- **GIVEN** a tenant's job cancelled because the tenant was suspended
+- **WHEN** the tenant is resumed, then suspended and resumed again
+- **THEN** the job has run, and its work was done once
+
+#### Scenario: an offboarded tenant's cancelled job is never run {#tenancy/FR-019/S5}
+- **GIVEN** a tenant's job cancelled because the tenant was suspended
+- **WHEN** the tenant is offboarded and the resumed-work pass runs for it
+- **THEN** the pass is cancelled and the job stays cancelled
 
 ## Declared contract
 
