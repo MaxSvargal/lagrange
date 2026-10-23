@@ -31,12 +31,12 @@ defmodule Gatehouse.PackageSurface do
     |> Enum.sort()
   end
 
-  @doc "The consumer roots of `package`: every app and every other package and sdk under `repo_root`."
+  @doc "The consumer roots of `package`: every app and every other package under `repo_root`."
   def consumer_roots(package, repo_root \\ File.cwd!()) do
     apps = Path.wildcard(Path.join(repo_root, "apps/*/{lib,test,dev}"))
 
     others =
-      for dir <- Path.wildcard(Path.join(repo_root, "{packages,sdk}/*/{lib,test,dev}")),
+      for dir <- Path.wildcard(Path.join(repo_root, "packages/*/{lib,test,dev}")),
           Path.dirname(dir) != Path.expand(package),
           do: dir
 

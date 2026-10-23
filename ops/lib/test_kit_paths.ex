@@ -2,12 +2,12 @@ defmodule Ops.TestKitPaths do
   @moduledoc """
   The package test kits (`testing/FR-036`): `lib/axonn/test_kit/` in a package,
   the whole of `packages/axonn_test_kit_web/lib` and the whole of
-  `sdk/axonn_test_kit/lib`. They compile in the test env only, so the scans of
+  `packages/axonn_test_kit/lib`. They compile in the test env only, so the scans of
   shipped `lib` code (the domain graph, context exports, source rules,
   framework subjects) leave them out.
   """
 
-  @test_kit ~r{(^|/)packages/[^/]+/lib/axonn/test_kit/|(^|/)packages/axonn_test_kit_web/lib/|(^|/)sdk/axonn_test_kit/lib/}
+  @test_kit ~r{(^|/)packages/[^/]+/lib/axonn/test_kit/|(^|/)packages/axonn_test_kit_web/lib/|(^|/)packages/axonn_test_kit/lib/}
 
   @doc "The pattern of a package test kit path."
   def pattern, do: @test_kit

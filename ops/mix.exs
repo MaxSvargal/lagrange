@@ -19,9 +19,9 @@ defmodule Axonn.Ops.MixProject do
 
   defp deps do
     [
-      {:gatehouse, path: "../sdk/gatehouse", only: [:dev, :test], runtime: false},
+      {:gatehouse, path: "../packages/gatehouse", only: [:dev, :test], runtime: false},
       {:gatehouse_openspec, path: "../packages/gatehouse_openspec", only: [:dev, :test], runtime: false},
-      {:axonn_gen, path: "../sdk/axonn_gen", only: [:dev, :test], runtime: false}
+      {:axonn_gen, path: "../packages/axonn_gen", only: [:dev, :test], runtime: false}
     ]
   end
 end

@@ -41,7 +41,7 @@ defmodule AxonnFonts.MixProject do
 
   defp deps do
     [
-      {:gatehouse, path: "../../sdk/gatehouse", only: :test},
+      {:gatehouse, path: "../../packages/gatehouse", only: :test},
       {:axonn_site, path: "../axonn_site", env: Mix.env()},
       {:jason, "~> 1.2"},
       {:lazy_html, "~> 0.1"},

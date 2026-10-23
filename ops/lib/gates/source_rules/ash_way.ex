@@ -118,6 +118,10 @@ defmodule Ops.Gates.SourceRules.AshWay do
   }
 
   @read_then_filter %{
+    "packages/axonn_app/lib/axonn_app/probe.ex" =>
+      "the probe seeds a generated app's resource it knows only at run time; " <>
+        "`Enum.filter/2` keeps the visitor's own row without assuming the " <>
+        "resource's read action takes a filter",
     "apps/axonn/lib/axonn/design/invariants/capture_disagrees_with_run.ex" =>
       "`Enum.filter/2` compares each capture with its run, which the engine " <>
         "owns and the capture names by id only; no relationship crosses",

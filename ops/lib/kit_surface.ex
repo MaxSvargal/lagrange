@@ -10,7 +10,7 @@ defmodule Ops.KitSurface do
   alias Gatehouse.PackageSurface
 
   @root Path.expand("../..", __DIR__)
-  @kit_dir "sdk/axonn_test_kit"
+  @kit_dir "packages/axonn_test_kit"
   @practices_doc "docs/agents/testing-practices.md"
   @readme_start "<!-- surface:start -->"
   @readme_end "<!-- surface:end -->"
@@ -226,7 +226,7 @@ defmodule Ops.KitSurface do
 
   defp hygiene_file(root) do
     root
-    |> Path.join("{apps,packages,sdk}/*/lib/**/test_hygiene.ex")
+    |> Path.join("{apps,packages}/*/lib/**/test_hygiene.ex")
     |> Path.wildcard()
     |> List.first()
   end
