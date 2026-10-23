@@ -1192,8 +1192,8 @@ call it with Axonn's data.
 The scenario-to-test links, grader `source_of` references, `promoted-to:`
 pointers, archived-scenario promotion, change shape, change status and
 requirement-id checks, and the mutation recorder that writes into a
-change's `tasks.md`, SHALL live in the framework package
-`sdk/gatehouse_openspec` under `Gatehouse.OpenSpec`. That package SHALL
+change's `tasks.md`, SHALL live in the standalone library package
+`packages/gatehouse_openspec` under `Gatehouse.OpenSpec`. That package SHALL
 depend on `gatehouse` and nothing else beyond `ex_doc` for `:dev`, SHALL
 name no `Axonn`, `AxonnWeb` or `Ops` module and no `apps/`, `packages/` or
 `ops/` path, and SHALL read its paths from `openspec:` in `.gatehouse.exs`,
@@ -1204,7 +1204,7 @@ a key it claims through `Gatehouse.Config.Section`. Axonn's
 baseline merge driver SHALL stay in `gatehouse`.
 
 #### Scenario: the package names no product {#verification/FR-068/S1}
-- **WHEN** every file under `sdk/gatehouse_openspec/lib` and `sdk/gatehouse_openspec/mix.exs` is read
+- **WHEN** every file under `packages/gatehouse_openspec/lib` and `packages/gatehouse_openspec/mix.exs` is read
 - **THEN** none names `Axonn`, `AxonnWeb`, `Ops.`, `apps/`, `packages/` or `ops/`
 - **AND** `mix.exs` declares `gatehouse` and no dependency other than `ex_doc` for `:dev`
 
