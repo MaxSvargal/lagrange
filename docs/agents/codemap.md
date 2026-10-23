@@ -94,8 +94,8 @@ and it has its own daisyUI components. Capability: `admin-console`.
 | `packages/axonn_web_kit/` | Web code both apps share: downloads, security headers, origins, live revocation, passkey JS |
 | `openspec/specs/<capability>/` | How the system behaves today |
 | `openspec/changes/` | Work in flight; `archive/` is frozen history |
-| `ops/scripts/` | `domain_inventory.exs`, `domain_graph.exs`, `context_exports.exs`, the frozen-corpus checks |
-| `ops/` | `axonn_ops`: Axonn's gates (`Ops.Gates`), planner, source rules and graph sources |
+| `ops/scripts/` | The git merge driver `bookkeeping_merge.exs`, the frozen-corpus check, `shellcheck.sh` |
+| `ops/` | `axonn_ops`: Axonn's gates (`Ops.Gates`), planner, source rules and graph sources; the `mix ops.*` tasks (`ops.domain_graph`, `ops.context_exports`, `ops.layers`, `ops.reference_layers`, `ops.domain_inventory`) |
 | `sdk/gatehouse/`, `packages/gatehouse_openspec/` | The dev tooling the root aliases call (gates, tests, mutation, `Gatehouse.Graph`) and its OpenSpec checks; configured by `.gatehouse.exs` |
 | `.loop/` | What the pawl runner reads |
 | `docs/legacy/` | The frozen Spec Kit corpus; never edit |

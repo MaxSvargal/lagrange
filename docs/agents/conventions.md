@@ -250,7 +250,7 @@ Two checks hold it:
   listing a module nothing outside names, fails. Each context's listed count
   equals its ceiling in `ops/baselines/context_exports.tsv`; lower it when
   the list shrinks (`platform/FR-031`).
-  `mix run --no-start ops/scripts/context_exports.exs` prints all of these. (check: context_exports)
+  `mix ops.context_exports` prints all of these. (check: context_exports)
 - An Ash relationship or a foreign key never points to a higher layer
   (`platform/FR-032`, `platform/FR-033`). (check: reference_layers)
 
@@ -381,7 +381,7 @@ its `--write` task, and a raise needs no trailer.
 - A studio file under every cap in the header of
   `apps/axonn_web/studio-surface.ceiling` needs no row.
 - When a number falls, lower the row: `mix design.lint --write` for the
-  studio ceiling, `mix run --no-start ops/scripts/domain_graph.exs
+  studio ceiling, `mix ops.domain_graph
   --write-baseline` for the domain graph.
 
 ## Testing
