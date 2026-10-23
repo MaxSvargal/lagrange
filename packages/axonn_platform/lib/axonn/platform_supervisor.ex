@@ -1,8 +1,8 @@
 defmodule Axonn.Platform.Supervisor do
   @moduledoc """
   The platform's processes (`platform/FR-010`): its task supervisor, the
-  confirmation-link handoff table and the workspace sessions. The host starts
-  it after its repo, PubSub and Oban.
+  confirmation-link handoff table, metering's period sums table and the
+  workspace sessions. The host starts it after its repo, PubSub and Oban.
   """
 
   use Supervisor
@@ -15,6 +15,7 @@ defmodule Axonn.Platform.Supervisor do
     children = [
       {Task.Supervisor, name: Axonn.Platform.TaskSupervisor},
       Axonn.Accounts.ConfirmationLinkHandoff,
+      Axonn.Metering,
       {Registry, keys: :unique, name: Axonn.Storage.Workspace.Session.Registry},
       {DynamicSupervisor,
        strategy: :one_for_one, name: Axonn.Storage.Workspace.Session.Supervisor}
