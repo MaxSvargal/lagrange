@@ -16,6 +16,16 @@ defmodule Ops.Gates.SourceRules.AshWay do
     "packages/axonn_platform/lib/axonn/metering/actions/run_spend.ex" =>
       "one aggregate over a run's consumption records and its stages' open " <>
         "reservations; no Ash aggregate spans the two domains",
+    "packages/axonn_platform/lib/axonn/metering/metering.ex" =>
+      "`platform_tokens_by_tenant/1` sums a page of tenants, each over its own " <>
+        "period, grouped by tenant in one statement; an Ash aggregate cannot group",
+    "packages/axonn_engine/lib/axonn/engine/evals/experiments/figures.ex" =>
+      "`runs/1` reads an experiment's finished runs with each one's engine-wall " <>
+        "flag and summed cost, grouped by run in one statement; an Ash read " <>
+        "cannot sum another domain's rows per row",
+    "packages/axonn_engine/lib/axonn/engine/evals/experiments/results.ex" =>
+      "each arm's duration percentiles and wall counts by code, grouped by arm " <>
+        "in one statement each; an Ash aggregate cannot group",
     "packages/axonn_engine/lib/axonn/engine/validations/declared_by.ex" =>
       "reads one run's pipeline column inside a child row's validation; " <>
         "an Ash read there would run the run's policies under the child's actor",
@@ -83,6 +93,10 @@ defmodule Ops.Gates.SourceRules.AshWay do
     "apps/axonn/lib/axonn/build/first_pass.ex" =>
       "a read-only share over `engine_stages` with a subquery anti-join; " <>
         "an operator report, no row is loaded",
+    "apps/axonn/lib/axonn/build/run_snapshot.ex" =>
+      "counts a read run's tool calls by stage and tool name, and sums its " <>
+        "consumption by stage and unit, each in one grouped statement; an Ash " <>
+        "aggregate cannot group, and one per key is the 2026-10-23 outage's shape",
     "apps/axonn/lib/axonn/build/hand_written.ex" =>
       "a read-only report over `engine_run_events` and `engine_stages` " <>
         "selecting two columns of an unbounded window, which no read action returns",

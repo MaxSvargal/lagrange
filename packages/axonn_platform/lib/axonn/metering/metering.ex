@@ -66,6 +66,28 @@ defmodule Axonn.Metering do
     %{agents: agents, images: images, image_count: totals.images, used: agents + images}
   end
 
+  @doc "The run `run_ref`'s tokens and cost per model, by model, in one grouped query."
+  @spec run_totals_by_model(String.t()) :: [
+          %{model: String.t() | nil, tokens: Decimal.t() | nil, cost: Decimal.t() | nil}
+        ]
+  def run_totals_by_model(run_ref) do
+    import Ecto.Query
+
+    token_units = Enum.map(Axonn.Metering.ConsumptionRecord.token_units(), &to_string/1)
+
+    from(r in "consumption_records",
+      where: r.run_ref == ^run_ref,
+      group_by: r.model_ref,
+      order_by: r.model_ref,
+      select: %{
+        model: r.model_ref,
+        tokens: filter(sum(r.quantity), r.unit in ^token_units),
+        cost: sum(r.amount)
+      }
+    )
+    |> Axonn.Resource.repo().all()
+  end
+
   @doc """
   `period_totals/4` of `tenant_ref` over `[from, to)` for the standing,
   counting only the recent rows on each read (`metering/FR-038`,
@@ -93,52 +115,43 @@ defmodule Axonn.Metering do
   def platform_tokens_by_tenant(periods) when map_size(periods) == 0, do: %{}
 
   def platform_tokens_by_tenant(periods) do
-    require Ash.Expr
-    require Ash.Query
+    import Ecto.Query
 
-    token_units = Axonn.Metering.ConsumptionRecord.token_units()
-    refs = Enum.with_index(periods)
+    {refs, bounds} = Enum.unzip(periods)
+    {froms, tos} = Enum.unzip(bounds)
+    token_units = Enum.map(Axonn.Metering.ConsumptionRecord.token_units(), &to_string/1)
 
-    # Aggregate names are atoms; `t0`..`tN` and `c0`..`cN` are bounded by the
-    # page size, and the same names are reused by every page.
-    aggregates =
-      for {{ref, {from, to}}, index} <- refs,
-          aggregate <- [
-            {:"t#{index}", :sum,
-             field: :quantity,
-             default: 0,
-             query: [
-               filter:
-                 Ash.Expr.expr(
-                   tenant_ref == ^ref and occurred_at >= ^from and occurred_at < ^to and
-                     unit in ^token_units and backend_kind != :platform_tool
-                 )
-             ]},
-            {:"c#{index}", :sum,
-             field: :credits,
-             default: 0,
-             query: [
-               filter:
-                 Ash.Expr.expr(
-                   tenant_ref == ^ref and occurred_at >= ^from and occurred_at < ^to and
-                     unit == :requests and backend_kind == :platform_tool
-                 )
-             ]}
-          ],
-          do: aggregate
-
-    {:ok, sums} =
-      Axonn.Metering.ConsumptionRecord
-      |> Ash.Query.filter(
-        tenant_ref in ^Map.keys(periods) and funding_source == :platform_supplied
+    sums =
+      from(r in "consumption_records",
+        join:
+          p in fragment(
+            "SELECT * FROM unnest(?::text[], ?::timestamp[], ?::timestamp[]) AS p(ref, from_at, to_at)",
+            type(^refs, {:array, :string}),
+            type(^froms, {:array, :utc_datetime_usec}),
+            type(^tos, {:array, :utc_datetime_usec})
+          ),
+        on: r.tenant_ref == p.ref and r.occurred_at >= p.from_at and r.occurred_at < p.to_at,
+        where:
+          r.tenant_ref in ^refs and r.funding_source == "platform_supplied" and
+            r.occurred_at >= ^Enum.min(froms, DateTime) and
+            r.occurred_at < ^Enum.max(tos, DateTime),
+        group_by: r.tenant_ref,
+        select:
+          {r.tenant_ref,
+           filter(
+             sum(r.quantity),
+             r.unit in ^token_units and r.backend_kind != "platform_tool"
+           ), filter(sum(r.credits), r.unit == "requests" and r.backend_kind == "platform_tool")}
       )
-      |> Ash.aggregate(aggregates, authorize?: false)
+      |> Axonn.Resource.repo().all()
+      |> Map.new(fn {ref, tokens, credits} -> {ref, {tokens, credits}} end)
 
-    Map.new(refs, fn {{ref, _period}, index} ->
-      credits = Decimal.new(sums[:"c#{index}"] || 0)
+    Map.new(refs, fn ref ->
+      {tokens, credits} = Map.get(sums, ref, {nil, nil})
 
       {ref,
-       to_tokens(sums[:"t#{index}"]) + Axonn.Metering.Actions.PeriodTotals.credit_tokens(credits)}
+       to_tokens(tokens) +
+         Axonn.Metering.Actions.PeriodTotals.credit_tokens(credits || Decimal.new(0))}
     end)
   end
 
