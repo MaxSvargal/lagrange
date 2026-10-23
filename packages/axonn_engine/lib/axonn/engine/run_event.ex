@@ -133,6 +133,17 @@ defmodule Axonn.Engine.RunEvent do
         message: "this run has already emitted its terminal event"
       )
 
+      index([:inserted_at],
+        name: "engine_run_events_compensation_failed_recent",
+        where: "kind = 'compensation_failed'",
+        concurrently: true
+      )
+
+      index([:run_id, :inserted_at],
+        name: "engine_run_events_run_id_inserted_at_index",
+        concurrently: true
+      )
+
       index([:stage_id],
         name: "engine_run_events_tool_calls_by_stage",
         where: "kind = 'tool_call'",
