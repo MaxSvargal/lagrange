@@ -13,6 +13,7 @@ defmodule Axonn.Assets.MaterializationTest do
   update them.
   """
   use Axonn.Platform.DataCase, async: true
+  @moduletag :tmp_dir
 
   import Axonn.TestKit.Context, only: [scope_for: 1]
 
@@ -29,9 +30,8 @@ defmodule Axonn.Assets.MaterializationTest do
   @secret "SECRET-MATERIALIZATION-4f2a"
   @endpoint "http://garage.invalid:9002"
 
-  setup do
-    root =
-      Path.join(System.tmp_dir!(), "assets-materialization-#{System.unique_integer([:positive])}")
+  setup %{tmp_dir: tmp_dir} do
+    root = Path.join(tmp_dir, "root")
 
     AxonnTestKit.Config.with_config(:axonn, %{Filesystem => [root: root]})
 
@@ -44,8 +44,6 @@ defmodule Axonn.Assets.MaterializationTest do
         secret_access_key: @secret
       ]
     })
-
-    on_exit(fn -> File.rm_rf!(root) end)
 
     tenant = Generators.Tenancy.active_tenant()
     scope = scope_for(tenant.id)

@@ -7,6 +7,7 @@ defmodule Axonn.ModelAccess.SystemPromptArgsTest do
   shared a system prompt and the provider cached none of it.
   """
   use ExUnit.Case, async: true
+  @moduletag :tmp_dir
 
   alias Axonn.Engine.Prompt.Boundary
   alias Axonn.ModelAccess.Cli.Args
@@ -21,12 +22,14 @@ defmodule Axonn.ModelAccess.SystemPromptArgsTest do
     end
   end
 
-  defp home, do: Path.join(System.tmp_dir!(), "fr279-#{System.unique_integer([:positive])}")
+  defp home(tmp_dir), do: Path.join(tmp_dir, "home-#{System.unique_integer([:positive])}")
 
   @tag subject: "Axonn.ModelAccess.Cli.Args/boundary-note-holds-path-run"
-  test "🔒 the boundary note holds no path of the run's, and is the same for every run" do
-    first = home()
-    second = home()
+  test "🔒 the boundary note holds no path of the run's, and is the same for every run", %{
+    tmp_dir: tmp_dir
+  } do
+    first = home(tmp_dir)
+    second = home(tmp_dir)
 
     note = statement(Args.pinned_config_args(home: first))
 
@@ -40,13 +43,14 @@ defmodule Axonn.ModelAccess.SystemPromptArgsTest do
   end
 
   @tag subject: "Axonn.ModelAccess.Cli.Args/names-variable-child-env-pins"
-  test "it names the variable the child's env pins, so it still says where" do
-    assert statement(Args.pinned_config_args(home: home())) =~ "`$TMPDIR`"
+  test "it names the variable the child's env pins, so it still says where", %{tmp_dir: tmp_dir} do
+    assert statement(Args.pinned_config_args(home: home(tmp_dir))) =~ "`$TMPDIR`"
   end
 
   @tag subject: "Axonn.ModelAccess.Cli.Args/system-layers-lead-boundary-note"
-  test "🔒 the system layers lead, the boundary note closes" do
-    args = Args.pinned_config_args(home: home(), system: ["preamble", "You are the Coder."])
+  test "🔒 the system layers lead, the boundary note closes", %{tmp_dir: tmp_dir} do
+    args =
+      Args.pinned_config_args(home: home(tmp_dir), system: ["preamble", "You are the Coder."])
 
     assert statement(args) == "preamble\n\nYou are the Coder.\n\n" <> Boundary.statement()
   end
