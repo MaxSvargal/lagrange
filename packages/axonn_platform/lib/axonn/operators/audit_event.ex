@@ -29,6 +29,12 @@ defmodule Axonn.Operators.AuditEvent do
     custom_indexes do
       index([:operator_id, :inserted_at])
       index([:tenant_id, :inserted_at])
+      index([:inserted_at], name: "operator_audit_events_inserted_at_index", concurrently: true)
+
+      index([:action, :inserted_at],
+        name: "operator_audit_events_action_inserted_at_index",
+        concurrently: true
+      )
     end
   end
 

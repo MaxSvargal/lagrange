@@ -13,6 +13,8 @@ defmodule AxonnAdminWeb.ExperimentLive.Page do
   """
   use AxonnAdminWeb, :live_view
 
+  require Logger
+
   on_mount {AxonnAdminWeb.AgentWriter, :guard}
 
   alias Axonn.Engine
@@ -30,6 +32,7 @@ defmodule AxonnAdminWeb.ExperimentLive.Page do
     "conclude" => {"Conclude", [:stopped]}
   }
   @act_order ~w(start pause resume stop conclude)
+  @settle_ms 1_500
 
   @impl true
   def mount(%{"id" => id}, _session, socket) do
@@ -44,9 +47,15 @@ defmodule AxonnAdminWeb.ExperimentLive.Page do
          |> assign(
            page_title: "Experiment #{experiment.key}",
            live_resource: nil,
-           dialog: nil
+           dialog: nil,
+           experiment: experiment,
+           results: nil,
+           results_error: false,
+           reading?: false,
+           stale?: false,
+           settling: nil
          )
-         |> load(experiment)}
+         |> read_results()}
 
       {:error, _not_found} ->
         {:ok,
@@ -56,28 +65,47 @@ defmodule AxonnAdminWeb.ExperimentLive.Page do
     end
   end
 
-  defp load(socket, experiment) do
-    results = Results.for_experiment(experiment)
+  defp read_results(%{assigns: %{reading?: true}} = socket), do: assign(socket, stale?: true)
 
-    assign(socket,
-      experiment: experiment,
-      results: results
-    )
+  defp read_results(socket) do
+    if connected?(socket) do
+      experiment = socket.assigns.experiment
+
+      socket
+      |> assign(reading?: true, stale?: false)
+      |> start_async(:results, fn -> Results.for_experiment(experiment) end)
+    else
+      socket
+    end
   end
 
   defp reload(socket) do
-    load(
-      socket,
+    experiment =
       Engine.get_experiment!(socket.assigns.experiment.id, actor: socket.assigns.current_user)
-    )
+
+    socket |> assign(experiment: experiment) |> read_results()
+  end
+
+  @impl true
+  def handle_async(:results, {:ok, results}, socket) do
+    socket = assign(socket, results: results, results_error: false, reading?: false)
+    {:noreply, if(socket.assigns.stale?, do: read_results(socket), else: socket)}
+  end
+
+  def handle_async(:results, {:exit, reason}, socket) do
+    Logger.warning("experiment results read failed: #{inspect(reason)}")
+    {:noreply, assign(socket, results_error: true, reading?: false, stale?: false)}
   end
 
   @impl true
   def handle_info(
         {:experiment, _event, %{id: id}},
-        %{assigns: %{experiment: %{id: id}}} = socket
+        %{assigns: %{experiment: %{id: id}, settling: nil}} = socket
       ),
-      do: {:noreply, reload(socket)}
+      do: {:noreply, assign(socket, settling: Process.send_after(self(), :settled, @settle_ms))}
+
+  def handle_info(:settled, socket),
+    do: {:noreply, socket |> assign(settling: nil) |> reload()}
 
   def handle_info(_message, socket), do: {:noreply, socket}
 
@@ -205,7 +233,14 @@ defmodule AxonnAdminWeb.ExperimentLive.Page do
           </form>
         </.card>
 
-        <.card id="arms" title="Arms">
+        <div :if={@results_error} id="results-error" role="alert" class="alert alert-warning">
+          The figures could not be read. Reload the page to try again.
+        </div>
+        <p :if={is_nil(@results) and not @results_error} id="results-loading" class="text-sm">
+          Reading the figures…
+        </p>
+
+        <.card :if={@results} id="arms" title="Arms">
           <p :if={@results.arms == []} class="text-base-content/60">No arm yet.</p>
           <div :if={@results.arms != []} class="overflow-x-auto">
             <.table
@@ -241,7 +276,7 @@ defmodule AxonnAdminWeb.ExperimentLive.Page do
           </div>
         </.card>
 
-        <.card id="guardrails" title="Guardrails">
+        <.card :if={@results} id="guardrails" title="Guardrails">
           <p :if={@results.guardrails == []} class="text-base-content/60">
             A guardrail needs a control arm and a treatment arm.
           </p>

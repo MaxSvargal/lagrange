@@ -26,6 +26,7 @@ defmodule AxonnAdminWeb.PromptLive do
              refusal: "Only an operator who configures agents may publish a prompt."}}
 
   require Ash.Query
+  require Logger
 
   alias Axonn.Engine
   alias Axonn.Engine.Prompt
@@ -132,18 +133,31 @@ defmodule AxonnAdminWeb.PromptLive do
 
   defp stringify(methods), do: Map.new(methods, fn {call, text} -> {to_string(call), text} end)
 
-  defp assign_stages(%{assigns: %{role: nil}} = socket), do: assign(socket, stages: [])
+  defp assign_stages(%{assigns: %{role: nil}} = socket),
+    do: assign(socket, stages: [], stages_error: false)
 
   defp assign_stages(%{assigns: %{role: role, current_user: operator}} = socket) do
+    socket = assign(socket, stages: [], stages_error: false)
+
+    if connected?(socket),
+      do: start_async(socket, :stages, fn -> recent_stages(role, operator) end),
+      else: socket
+  end
+
+  defp recent_stages(role, operator) do
     Axonn.Engine.Stage
     |> Ash.Query.filter(role == ^role)
     |> Ash.Query.sort(inserted_at: :desc)
     |> Ash.Query.limit(@recent_stages)
-    |> Ash.read(actor: operator)
-    |> case do
-      {:ok, stages} -> assign(socket, stages: stages)
-      {:error, _error} -> assign(socket, stages: [])
-    end
+    |> Ash.read!(actor: operator)
+  end
+
+  @impl true
+  def handle_async(:stages, {:ok, stages}, socket), do: {:noreply, assign(socket, stages: stages)}
+
+  def handle_async(:stages, {:exit, reason}, socket) do
+    Logger.warning("recent stages read failed: #{inspect(reason)}")
+    {:noreply, assign(socket, stages_error: true)}
   end
 
   ## Events
@@ -426,6 +440,9 @@ defmodule AxonnAdminWeb.PromptLive do
             <.button>Preview</.button>
           </.form>
 
+          <p :if={@stages_error} id="stages-error" class="text-sm text-warning">
+            The recent stages could not be read; preview names each slot.
+          </p>
           <p :if={@preview_error} id="preview-error" class="text-error">{@preview_error}</p>
 
           <div :if={@preview} id="preview" class="space-y-3">

@@ -32,6 +32,7 @@ defmodule Axonn.Engine.Workers.RunReconcileWorker do
   """
   use Oban.Worker, queue: :run_reconcile, max_attempts: 3
 
+  require Ash.Query
   require Logger
 
   import Ash.Expr, only: [expr: 1]
@@ -57,17 +58,20 @@ defmodule Axonn.Engine.Workers.RunReconcileWorker do
     :ok
   end
 
-  # The live runs whose tenant is not an active one.
-  #
-  # ⚠️ Tested against the active set, not a list of suspended tenants, so a run
-  # whose tenant row is gone entirely is caught too.
+  # The live runs whose tenant is not an active one, asked of each live
+  # run's own tenant, so a run whose tenant row is gone entirely is caught too.
   defp cancel_inactive_tenants do
-    active = Axonn.Engine.Tenants.active()
-    inactive = expr(tenant_id not in ^active)
-
-    case Engine.list_live_runs(query: [filter: inactive], authorize?: false) do
-      {:ok, runs} ->
-        Enum.count(runs, &cancel(&1, :cancelled_tenant_inactive))
+    with {:ok, tenants} <- live_tenants(),
+         [_ | _] = inactive <- Enum.reject(tenants, &Axonn.Engine.Tenants.active?/1),
+         {:ok, runs} <-
+           Engine.list_live_runs(
+             query: [filter: expr(tenant_id in ^inactive)],
+             authorize?: false
+           ) do
+      Enum.count(runs, &cancel(&1, :cancelled_tenant_inactive))
+    else
+      [] ->
+        0
 
       {:error, reason} ->
         Logger.warning("agents: reconcile could not sweep inactive tenants: #{inspect(reason)}")
@@ -75,7 +79,20 @@ defmodule Axonn.Engine.Workers.RunReconcileWorker do
     end
   end
 
-  # Sets every tenant's `active_runs` to the number of its runs that
+  defp live_tenants do
+    with {:ok, runs} <-
+           Engine.list_live_runs(
+             query: [
+               filter: expr(not is_nil(tenant_id)),
+               distinct: [:tenant_id],
+               select: [:tenant_id]
+             ],
+             authorize?: false
+           ),
+         do: {:ok, Enum.map(runs, & &1.tenant_id)}
+  end
+
+  # Sets each wrong `active_runs` to the number of its tenant's runs that
   # actually hold a slot, in one `UPDATE`, so a run starting or ending mid-pass
   # is not counted against a stale read.
   #
@@ -83,10 +100,18 @@ defmodule Axonn.Engine.Workers.RunReconcileWorker do
   # `Axonn.Engine.Admission.claim/2` and `:start`, or a failed decrement in
   # `Axonn.Engine.Changes.ReleaseTenantSlot`, leaves it high.
   #
-  # Returns the number of tenants rewritten: every tenant with a row, since the
-  # write is unconditional (`Admission.reconcile/2`).
+  # Returns the number of tenants rewritten: those whose counter differed.
   defp converge_slots do
-    case Ash.bulk_update(TenantAdmission, :converge, %{},
+    wrong =
+      TenantAdmission
+      |> Ash.Query.filter(
+        active_runs !=
+          count(Axonn.Engine.Run,
+            filter: expr(tenant_id == parent(tenant_id) and holds_tenant_slot? == true)
+          )
+      )
+
+    case Ash.bulk_update(wrong, :converge, %{},
            strategy: :atomic,
            authorize?: false,
            return_records?: true,

@@ -38,6 +38,17 @@ defmodule Axonn.Engine.Stage do
     # started in.
     custom_indexes do
       index([:started_at])
+
+      index([:role, "inserted_at DESC"],
+        name: "engine_stages_role_inserted_at_desc",
+        concurrently: true
+      )
+
+      index([:manifest_digest],
+        name: "engine_stages_by_manifest_digest",
+        where: "manifest_digest IS NOT NULL",
+        concurrently: true
+      )
     end
   end
 

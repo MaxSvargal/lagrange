@@ -14,6 +14,7 @@ defmodule AxonnAdminWeb.AgentProfileLive do
   on_mount {AxonnAdminWeb.AgentWriter, :guard}
 
   require Ash.Query
+  require Logger
 
   alias Axonn.Engine.Atlas
   alias Axonn.Engine.Profiles
@@ -92,19 +93,33 @@ defmodule AxonnAdminWeb.AgentProfileLive do
 
   defp assign_metrics(socket) do
     %{subject: subject, current_user: operator} = socket.assigns
+    socket = assign(socket, metrics: :loading, tool_calls: [])
+
+    if connected?(socket),
+      do: start_async(socket, :metrics, fn -> metrics_row(subject, operator) end),
+      else: socket
+  end
+
+  defp metrics_row(subject, operator) do
     to = DateTime.utc_now()
 
-    row =
-      with role when not is_nil(role) <- Subjects.role(subject),
-           {:ok, rows} <-
-             Axonn.Engine.stage_performance(DateTime.add(to, -30, :day), to, nil, actor: operator),
-           %{} = row <- Enum.find(rows, &(&1.role == role)) do
-        row
-      else
-        _none -> nil
-      end
+    with role when not is_nil(role) <- Subjects.role(subject),
+         {:ok, rows} <-
+           Axonn.Engine.stage_performance(DateTime.add(to, -30, :day), to, nil, actor: operator),
+         %{} = row <- Enum.find(rows, &(&1.role == role)) do
+      row
+    else
+      _none -> nil
+    end
+  end
 
-    assign(socket, metrics: row, tool_calls: (row && Map.get(row, :tools)) || [])
+  @impl true
+  def handle_async(:metrics, {:ok, row}, socket),
+    do: {:noreply, assign(socket, metrics: row, tool_calls: (row && Map.get(row, :tools)) || [])}
+
+  def handle_async(:metrics, {:exit, reason}, socket) do
+    Logger.warning("agent metrics read failed: #{inspect(reason)}")
+    {:noreply, assign(socket, metrics: :error)}
   end
 
   # The history read sorts by layer and then version, newest first, so each
@@ -841,11 +856,17 @@ defmodule AxonnAdminWeb.AgentProfileLive do
 
   defp metrics(assigns) do
     ~H"""
+    <p :if={@metrics == :loading} id="metrics-loading" class="text-sm text-base-content/60">
+      Reading the last 30 days…
+    </p>
+    <div :if={@metrics == :error} id="metrics-error" role="alert" class="alert alert-warning">
+      The last 30 days could not be read. Reload the page to try again.
+    </div>
     <p :if={is_nil(@metrics)} id="no-metrics" class="text-sm text-base-content/60">
       No stage of this agent ran in the last 30 days.
     </p>
     <dl
-      :if={@metrics}
+      :if={is_map(@metrics)}
       id="agent-metrics"
       class="grid gap-x-6 gap-y-1 sm:grid-cols-[12rem_1fr] text-sm"
     >

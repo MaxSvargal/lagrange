@@ -7,6 +7,10 @@ defmodule Axonn.Operators.Audit do
 
   alias Axonn.Operators.Operator
 
+  @unnamed ~w(read template_saved sign_in sign_in_failed locked step_up_failed
+              passkey_counter_regressed add_passkey remove_passkey studio_handoff
+              request_plan_change request_cancel request_credit)
+
   @doc """
   Records that `operator` opened `page` for `tenant_id` (nil for a page no
   tenant owns). Once per hour: a reread within the hour writes nothing.
@@ -26,5 +30,25 @@ defmodule Axonn.Operators.Audit do
       {:ok, _event} -> :ok
       {:error, error} -> {:error, error}
     end
+  end
+
+  @doc """
+  Every action an entry can name, sorted: the writes of each resource that
+  adopts `Axonn.Resource.OperatorAccess` and of an operator, and the acts
+  recorded by name: sign-ins, passkeys, reads, saves and billing requests.
+  """
+  @spec actions() :: [String.t()]
+  def actions do
+    actions =
+      for {app, _description, _version} <- Application.loaded_applications(),
+          domain <- Application.get_env(app, :ash_domains, []),
+          resource <- Ash.Domain.Info.resources(domain),
+          resource == Operator or Axonn.Resource.OperatorAccess in Spark.extensions(resource),
+          %{type: type, name: name} <- Ash.Resource.Info.actions(resource),
+          type != :read,
+          into: MapSet.new(@unnamed),
+          do: to_string(name)
+
+    Enum.sort(actions)
   end
 end

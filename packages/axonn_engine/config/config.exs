@@ -16,6 +16,7 @@ end
 
 if config_env() == :test do
   config :axonn_engine, Axonn.Engine, pipelines: Axonn.Engine.Test.Pipelines
+  config :axonn_engine, Axonn.Engine.Tenants.ActiveCache, ttl_ms: 0
 
   config :axonn, :pipelines, [Axonn.Engine.Test.CausePipeline]
 end

@@ -23,6 +23,11 @@ defmodule Axonn.Webhooks.Delivery do
 
     custom_indexes do
       index([:endpoint_id, :status], all_tenants?: true)
+      index([:inserted_at],
+        name: "webhook_deliveries_inserted_at_index",
+        all_tenants?: true,
+        concurrently: true
+      )
       index([:tenant_id, :id], name: "webhook_deliveries_tenant_id_id_index", concurrently: true)
     end
   end

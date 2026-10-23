@@ -86,8 +86,27 @@ defmodule Axonn.Platform.Release do
   @spec migrate() :: {:ok, [integer()]}
   def migrate do
     load()
-    {:ok, applied, _apps} = Ecto.Migrator.with_repo(repo(), &Axonn.Platform.Migrations.migrate/1)
+
+    {:ok, applied, _apps} =
+      Ecto.Migrator.with_repo(repo(), fn repo ->
+        unbounded(repo, &Axonn.Platform.Migrations.migrate(repo, nil, dynamic_repo: &1))
+      end)
+
     {:ok, applied}
+  end
+
+  # The application role's `statement_timeout` (ops/host/provision.sh) bounds
+  # the application's statements; a migration may outrun it, so it runs on a
+  # pool of its own that lifts it.
+  defp unbounded(repo, fun) do
+    parameters = Keyword.put(repo.config()[:parameters] || [], :statement_timeout, "0")
+    {:ok, pid} = repo.start_link(name: nil, pool_size: 2, parameters: parameters)
+
+    try do
+      fun.(pid)
+    after
+      Supervisor.stop(pid)
+    end
   end
 
   @doc """
@@ -99,10 +118,15 @@ defmodule Axonn.Platform.Release do
     load()
 
     {:ok, reverted, _apps} =
-      Ecto.Migrator.with_repo(
-        repo,
-        &Ecto.Migrator.run(&1, Axonn.Platform.Migrations.paths(&1), :down, to: version)
-      )
+      Ecto.Migrator.with_repo(repo, fn repo ->
+        unbounded(
+          repo,
+          &Ecto.Migrator.run(repo, Axonn.Platform.Migrations.paths(repo), :down,
+            to: version,
+            dynamic_repo: &1
+          )
+        )
+      end)
 
     {:ok, reverted}
   end
@@ -275,10 +299,17 @@ defmodule Axonn.Platform.Release do
 
   defp step(name, fun) do
     case fun.() do
-      {:ok, lines} when is_list(lines) -> IO.puts("setup: #{name} ok -- #{Enum.join(lines, "; ")}")
-      {:ok, detail} -> IO.puts("setup: #{name} ok -- #{detail}")
-      {:skipped, why} -> IO.puts("setup: #{name} skipped -- #{why}")
-      {:error, reason} -> fail(name, format_reason(reason))
+      {:ok, lines} when is_list(lines) ->
+        IO.puts("setup: #{name} ok -- #{Enum.join(lines, "; ")}")
+
+      {:ok, detail} ->
+        IO.puts("setup: #{name} ok -- #{detail}")
+
+      {:skipped, why} ->
+        IO.puts("setup: #{name} skipped -- #{why}")
+
+      {:error, reason} ->
+        fail(name, format_reason(reason))
     end
   rescue
     error -> fail(name, Exception.format(:error, error, __STACKTRACE__))

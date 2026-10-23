@@ -1,12 +1,9 @@
 defmodule AxonnAdminWeb.AuditLive.Filters do
   @moduledoc """
-  The audit log's three select filters. Each one's options are read through
-  Ash as the signed-in operator, so a screen without an operator lists none.
+  The audit log's three select filters. Operators and tenants are read
+  through Ash as the signed-in operator, and actions are the declared set, so
+  a screen without an operator lists none.
   """
-
-  require Ash.Query
-
-  alias Axonn.Operators.AuditEvent
 
   @doc "Every operator, by email."
   def operator_options(assigns) do
@@ -17,44 +14,20 @@ defmodule AxonnAdminWeb.AuditLive.Filters do
     |> Enum.map(&{to_string(&1.email), &1.id})
   end
 
-  @doc """
-  The tenants named by `resource`'s rows, sorted by name. `resource` is a
-  resource or query with a `tenant_id`; the audit log by default.
-  """
-  def tenant_options(assigns, resource \\ AuditEvent) do
-    ids =
-      resource
-      |> Ash.Query.filter(not is_nil(tenant_id))
-      |> Ash.Query.distinct(:tenant_id)
-      |> Ash.Query.select([:tenant_id])
-      |> read(assigns)
-      |> Enum.map(& &1.tenant_id)
-
-    case ids do
-      [] ->
-        []
-
-      ids ->
-        Axonn.Tenancy.Tenant
-        |> Ash.Query.filter(id in ^ids)
-        |> Ash.Query.select([:id, :name])
-        |> Ash.Query.sort(:name)
-        |> read(assigns)
-        |> Enum.map(&{&1.name, &1.id})
-    end
-  end
-
-  @doc "The actions the log holds."
-  def action_options(assigns) do
-    AuditEvent
-    |> Ash.Query.distinct(:action)
-    |> Ash.Query.select([:action])
+  @doc "Every tenant, by name."
+  def tenant_options(assigns) do
+    Axonn.Tenancy.Tenant
+    |> Ash.Query.select([:id, :name])
+    |> Ash.Query.sort(:name)
     |> read(assigns)
-    # One row per action, so sorting in memory sorts a handful.
-    |> Enum.map(& &1.action)
-    |> Enum.sort()
-    |> Enum.map(&{&1, &1})
+    |> Enum.map(&{&1.name, &1.id})
   end
+
+  @doc "Every action an entry can name."
+  def action_options(%{current_user: %Axonn.Operators.Operator{}}),
+    do: Enum.map(Axonn.Operators.Audit.actions(), &{&1, &1})
+
+  def action_options(_assigns), do: []
 
   defp read(query, %{current_user: %Axonn.Operators.Operator{} = operator}) do
     case Ash.read(query, actor: operator) do

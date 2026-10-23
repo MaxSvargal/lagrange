@@ -28,6 +28,7 @@ if Mix.env() == :test do
             assert {:ok, %{id: ^id, name: ^name}} = @adapter.fetch(id)
             assert %{name: ^name} = @adapter.fetch!(id, [:name])
             assert id in @adapter.active()
+            assert @adapter.active?(id)
 
             assert ^id = @adapter.ensure(id, "Renamed")
             assert {:ok, %{name: ^name}} = @adapter.fetch(id)
@@ -36,6 +37,7 @@ if Mix.env() == :test do
           @tag subject: "Axonn.Engine.Tenants#unknown/#{inspect(@adapter)}"
           test "an unknown tenant or operator is refused" do
             assert {:error, _} = @adapter.fetch(Ash.UUIDv7.generate())
+            refute @adapter.active?(Ash.UUIDv7.generate())
             assert {:error, _} = @adapter.operator(Ash.UUIDv7.generate())
 
             assert {:error, _} =

@@ -28,8 +28,8 @@ defmodule AxonnAdminWeb.RunLive.Page do
   """
   use AxonnAdminWeb, :live_view
 
-  import Ash.Expr, only: [expr: 1]
   require Ash.Query
+  require Logger
 
   alias Axonn.Engine.Run
   alias Axonn.Engine.ClientError
@@ -38,7 +38,6 @@ defmodule AxonnAdminWeb.RunLive.Page do
   alias Axonn.Engine.Profiles.Loader
   alias Axonn.Engine.RunEvent
   alias Axonn.Engine.TerminalCause
-  alias Axonn.Metering.ConsumptionRecord
   alias Axonn.Operators.Audit
   alias AxonnAdminWeb.AgentsLive.Provenance
   alias AxonnAdminWeb.Format
@@ -66,9 +65,6 @@ defmodule AxonnAdminWeb.RunLive.Page do
     case Ash.get(Run, id, actor: operator, load: [:thread, :kind]) do
       {:ok, run} ->
         if connected?(socket), do: Audit.record_read(operator, "/runs/#{run.id}", run.tenant_id)
-        sections = sections(run, operator)
-        report = report(sections)
-        now = resolved_now(run, report)
 
         {:ok,
          socket
@@ -77,20 +73,24 @@ defmodule AxonnAdminWeb.RunLive.Page do
            live_resource: ThreadLive,
            run: run,
            facts: Axonn.Engine.run_facts(run, actor: operator),
-           report: report,
-           now: now,
-           tier_warnings: tier_warnings(now),
-           sections: sections,
            arm: arm(run, operator),
            gates: read(gates(run), operator),
            client_errors: read(client_errors(run), operator),
-           consumption: consumption(run, operator),
-           artifacts: artifacts(run, operator),
-           reused: reused(run, operator),
+           loaded?: false,
+           load_error: false,
+           report: report([]),
+           now: %{},
+           tier_warnings: %{},
+           sections: [],
+           consumption: [],
+           artifacts: [],
+           reused: %{},
+           compare_ids: nil,
            compare: nil
          )
          |> stream_configure(:events, dom_id: &"event-#{&1.seq}")
-         |> events_after(nil)}
+         |> events_after(nil)
+         |> load_page()}
 
       {:error, _not_found} ->
         {:ok,
@@ -98,6 +98,41 @@ defmodule AxonnAdminWeb.RunLive.Page do
          |> put_flash(:error, "That run does not exist.")
          |> push_navigate(to: ~p"/threads")}
     end
+  end
+
+  defp load_page(socket) do
+    %{run: run, current_user: operator} = socket.assigns
+
+    if connected?(socket),
+      do: start_async(socket, :page, fn -> page(run, operator) end),
+      else: socket
+  end
+
+  defp page(run, operator) do
+    sections = sections(run, operator)
+    report = report(sections)
+    now = resolved_now(run, report)
+
+    %{
+      sections: sections,
+      report: report,
+      now: now,
+      tier_warnings: tier_warnings(now),
+      consumption: Axonn.Metering.run_totals_by_model(to_string(run.id)),
+      artifacts: artifacts(run, operator),
+      reused: reused(run, operator)
+    }
+  end
+
+  @impl true
+  def handle_async(:page, {:ok, page}, socket) do
+    socket = socket |> assign(page) |> assign(loaded?: true)
+    {:noreply, assign(socket, :compare, compare_of(socket.assigns))}
+  end
+
+  def handle_async(:page, {:exit, reason}, socket) do
+    Logger.warning("run page read failed: #{inspect(reason)}")
+    {:noreply, assign(socket, load_error: true)}
   end
 
   # The report's first page of events is not shown: the page streams its
@@ -218,40 +253,6 @@ defmodule AxonnAdminWeb.RunLive.Page do
     |> Ash.Query.limit(@errors)
   end
 
-  # Tokens and cost per model, summed by the database: a run can make many
-  # calls, and the page needs one line per model. The models come from one
-  # DISTINCT read, a handful of rows.
-  defp consumption(run, operator) do
-    of_run = Ash.Query.filter(ConsumptionRecord, run_ref == ^to_string(run.id))
-    token_units = ConsumptionRecord.token_units()
-
-    models =
-      of_run
-      |> Ash.Query.distinct(:model_ref)
-      |> Ash.Query.select([:model_ref])
-      |> read(operator)
-      |> Enum.map(& &1.model_ref)
-
-    for model <- models do
-      totals =
-        of_run
-        |> Ash.Query.filter(model_ref == ^model)
-        |> Ash.aggregate(
-          [
-            {:tokens, :sum, field: :quantity, query: [filter: expr(unit in ^token_units)]},
-            {:cost, :sum, field: :amount}
-          ],
-          actor: operator
-        )
-        |> case do
-          {:ok, totals} -> totals
-          {:error, _error} -> %{tokens: nil, cost: nil}
-        end
-
-      Map.put(totals, :model, model)
-    end
-  end
-
   # One run's rows: a handful of stages and gates, a page of events.
   defp read(query, operator) do
     case Ash.read(query, actor: operator) do
@@ -297,8 +298,8 @@ defmodule AxonnAdminWeb.RunLive.Page do
 
   defp artifact_row(artifact, run) do
     {preview, error} =
-      case Axonn.Engine.Artifacts.read(artifact) do
-        {:ok, _held} -> {safe_preview(artifact, run), nil}
+      case Axonn.Engine.Artifacts.held(artifact) do
+        :ok -> {safe_preview(artifact, run), nil}
         {:error, reason} -> {nil, reason}
       end
 
@@ -346,12 +347,15 @@ defmodule AxonnAdminWeb.RunLive.Page do
   end
 
   @impl true
-  def handle_params(%{"compare" => ids}, _uri, socket) when is_binary(ids) do
-    %{artifacts: rows, run: run} = socket.assigns
-    {:noreply, assign(socket, :compare, compare(rows, run, ids))}
+  def handle_params(params, _uri, socket) do
+    socket = assign(socket, :compare_ids, params["compare"])
+    {:noreply, assign(socket, :compare, compare_of(socket.assigns))}
   end
 
-  def handle_params(_params, _uri, socket), do: {:noreply, assign(socket, :compare, nil)}
+  defp compare_of(%{compare_ids: ids, artifacts: rows, run: run}) when is_binary(ids),
+    do: compare(rows, run, ids)
+
+  defp compare_of(_assigns), do: nil
 
   @impl true
   def handle_event("more-events", _params, %{assigns: %{events_next: nil}} = socket),
@@ -411,85 +415,93 @@ defmodule AxonnAdminWeb.RunLive.Page do
           </p>
         </.page_header>
 
-        <div
-          :for={section <- @sections}
-          :if={section.html || section.failed?}
-          id={"run-section-#{section.name}"}
-          class="space-y-6"
-        >
-          <p :if={section.failed?} data-section-failed class="text-sm text-error">
-            The {section.name} section could not be drawn; the error is in the log.
-          </p>
-          {section.html}
+        <div :if={@load_error} id="run-load-error" role="alert" class="alert alert-warning">
+          This run's report could not be read. Reload the page to try again.
         </div>
+        <p :if={not @loaded? and not @load_error} id="run-loading" class="text-sm">
+          Reading the run's report…
+        </p>
 
-        <.card :if={escalations(@run) != []} id="run-escalations" title="Escalations">
-          <p
-            :for={entry <- escalations(@run)}
-            data-escalation={entry["stage_id"]}
-            data-suppressed={to_string(entry["suppressed"] == true)}
-            class="text-sm"
+        <div :if={@loaded?} class="space-y-6">
+          <div
+            :for={section <- @sections}
+            :if={section.html || section.failed?}
+            id={"run-section-#{section.name}"}
+            class="space-y-6"
           >
-            {escalation_line(entry)}
-          </p>
-        </.card>
-
-        <.card title="Artifacts">
-          <p :if={@artifacts == []} class="text-base-content/60">No artifact recorded.</p>
-          <div id="artifacts" class="space-y-3">
-            <section
-              :for={{stage_id, rows} <- artifact_groups(@artifacts)}
-              data-stage={stage_id || "admission"}
-              class="space-y-1"
-            >
-              <h3 class="text-sm font-semibold">
-                {if stage_id, do: stage_name(@report["stages"], stage_id), else: "Admission"}
-              </h3>
-              <p
-                :for={reuse <- List.wrap(@reused[stage_id])}
-                data-reused
-                data-cost={to_string(reuse.cost)}
-                class="text-sm text-base-content/70"
-              >
-                Reused from
-                <.link
-                  :if={reuse.source_run_id}
-                  navigate={~p"/runs/#{reuse.source_run_id}"}
-                  class="link"
-                >
-                  run {Links.short(reuse.source_run_id)}
-                </.link>
-                · {Format.usd(reuse.cost)}
-              </p>
-              <div
-                :for={row <- rows}
-                id={"artifact-#{row.id}"}
-                data-artifact={row.id}
-                data-artifact-type={row.type}
-                class="flex flex-wrap items-baseline gap-2 text-sm"
-              >
-                <span class="font-medium">{row.label}</span>
-                <span :if={row.preview && !row.error}>{row.preview}</span>
-                <span :if={row.error} class="text-error">could not be read</span>
-                <span :if={is_nil(row.preview) || row.error} class="font-mono text-base-content/70">
-                  {row.digest}<span :if={row.byte_size}> · {row.byte_size} bytes</span>
-                </span>
-                <button
-                  :if={row.artifact.key && is_nil(row.artifact.forgotten_at)}
-                  type="button"
-                  phx-click="forget"
-                  phx-value-id={row.id}
-                  data-forget
-                  class="btn btn-ghost btn-xs"
-                >
-                  Forget
-                </button>
-              </div>
-            </section>
+            <p :if={section.failed?} data-section-failed class="text-sm text-error">
+              The {section.name} section could not be drawn; the error is in the log.
+            </p>
+            {section.html}
           </div>
-          <div :if={@compare} data-artifact-diff class="mt-4 space-y-1">
-            <h3 class="text-sm font-semibold">{@compare.label}: compared</h3>
-            <pre class="text-xs"><div
+
+          <.card :if={escalations(@run) != []} id="run-escalations" title="Escalations">
+            <p
+              :for={entry <- escalations(@run)}
+              data-escalation={entry["stage_id"]}
+              data-suppressed={to_string(entry["suppressed"] == true)}
+              class="text-sm"
+            >
+              {escalation_line(entry)}
+            </p>
+          </.card>
+
+          <.card title="Artifacts">
+            <p :if={@artifacts == []} class="text-base-content/60">No artifact recorded.</p>
+            <div id="artifacts" class="space-y-3">
+              <section
+                :for={{stage_id, rows} <- artifact_groups(@artifacts)}
+                data-stage={stage_id || "admission"}
+                class="space-y-1"
+              >
+                <h3 class="text-sm font-semibold">
+                  {if stage_id, do: stage_name(@report["stages"], stage_id), else: "Admission"}
+                </h3>
+                <p
+                  :for={reuse <- List.wrap(@reused[stage_id])}
+                  data-reused
+                  data-cost={to_string(reuse.cost)}
+                  class="text-sm text-base-content/70"
+                >
+                  Reused from
+                  <.link
+                    :if={reuse.source_run_id}
+                    navigate={~p"/runs/#{reuse.source_run_id}"}
+                    class="link"
+                  >
+                    run {Links.short(reuse.source_run_id)}
+                  </.link>
+                  · {Format.usd(reuse.cost)}
+                </p>
+                <div
+                  :for={row <- rows}
+                  id={"artifact-#{row.id}"}
+                  data-artifact={row.id}
+                  data-artifact-type={row.type}
+                  class="flex flex-wrap items-baseline gap-2 text-sm"
+                >
+                  <span class="font-medium">{row.label}</span>
+                  <span :if={row.preview && !row.error}>{row.preview}</span>
+                  <span :if={row.error} class="text-error">could not be read</span>
+                  <span :if={is_nil(row.preview) || row.error} class="font-mono text-base-content/70">
+                    {row.digest}<span :if={row.byte_size}> · {row.byte_size} bytes</span>
+                  </span>
+                  <button
+                    :if={row.artifact.key && is_nil(row.artifact.forgotten_at)}
+                    type="button"
+                    phx-click="forget"
+                    phx-value-id={row.id}
+                    data-forget
+                    class="btn btn-ghost btn-xs"
+                  >
+                    Forget
+                  </button>
+                </div>
+              </section>
+            </div>
+            <div :if={@compare} data-artifact-diff class="mt-4 space-y-1">
+              <h3 class="text-sm font-semibold">{@compare.label}: compared</h3>
+              <pre class="text-xs"><div
                 :for={{kind, line} <- @compare.lines}
                 data-line={kind}
                 class={[
@@ -497,199 +509,200 @@ defmodule AxonnAdminWeb.RunLive.Page do
                   kind == :removed && "text-error"
                 ]}
               >{line}</div></pre>
-          </div>
-        </.card>
+            </div>
+          </.card>
 
-        <.card title="Stages">
-          <p :if={@report["stages"] == []} class="text-base-content/60">No stage started.</p>
-          <div id="stages" class="space-y-4">
-            <article
-              :for={stage <- @report["stages"]}
-              id={"stage-#{stage["id"]}"}
-              data-role={stage["role"]}
-              class="rounded-box border border-base-300 p-4 space-y-3"
-            >
-              <header class="flex flex-wrap items-baseline gap-3">
-                <h3 class="font-semibold">{stage["role"]} · attempt {stage["attempt"]}</h3>
-                <span class="text-sm">{outcome(stage["outcome"])}</span>
-                <span :if={@reused[stage["id"]]} class="badge badge-sm" data-reused>Reused</span>
-                <span class="text-sm text-base-content/70">
-                  {Format.precise(at(stage["started_at"]))} · took {took(
-                    at(stage["started_at"]),
-                    at(stage["finished_at"])
-                  )}
-                </span>
-                <span :if={stage["self_check"]} class="text-sm text-base-content/70">
-                  Self-check: {stage["self_check"]}
-                </span>
-                <.link
-                  :if={stage["role"] in ~w(briefer planner coder verifier)}
-                  navigate={~p"/runs/#{@run.id}/stages/#{stage["id"]}/context"}
-                  class="link text-sm"
-                  data-context
-                >
-                  What the model saw
-                </.link>
-              </header>
-
-              <div :if={stage["walls"] != []} class="flex flex-wrap gap-2" data-stage-walls>
-                <span :for={code <- stage["walls"]} class="badge badge-warning" data-wall={code}>
-                  {code}
-                </span>
-              </div>
-
-              <div data-manifest>
-                <p :if={stage["manifest"] in [nil, %{}]} class="text-sm text-base-content/60">
-                  No manifest recorded.
-                </p>
-                <p :if={stage["manifest_digest"]} class="text-sm">
-                  Configuration
+          <.card title="Stages">
+            <p :if={@report["stages"] == []} class="text-base-content/60">No stage started.</p>
+            <div id="stages" class="space-y-4">
+              <article
+                :for={stage <- @report["stages"]}
+                id={"stage-#{stage["id"]}"}
+                data-role={stage["role"]}
+                class="rounded-box border border-base-300 p-4 space-y-3"
+              >
+                <header class="flex flex-wrap items-baseline gap-3">
+                  <h3 class="font-semibold">{stage["role"]} · attempt {stage["attempt"]}</h3>
+                  <span class="text-sm">{outcome(stage["outcome"])}</span>
+                  <span :if={@reused[stage["id"]]} class="badge badge-sm" data-reused>Reused</span>
+                  <span class="text-sm text-base-content/70">
+                    {Format.precise(at(stage["started_at"]))} · took {took(
+                      at(stage["started_at"]),
+                      at(stage["finished_at"])
+                    )}
+                  </span>
+                  <span :if={stage["self_check"]} class="text-sm text-base-content/70">
+                    Self-check: {stage["self_check"]}
+                  </span>
                   <.link
-                    navigate={~p"/runs?#{%{digest: stage["manifest_digest"]}}"}
-                    class="link font-mono"
-                    data-digest={stage["manifest_digest"]}
+                    :if={stage["role"] in ~w(briefer planner coder verifier)}
+                    navigate={~p"/runs/#{@run.id}/stages/#{stage["id"]}/context"}
+                    class="link text-sm"
+                    data-context
                   >
-                    {String.slice(stage["manifest_digest"], 0, 12)}
+                    What the model saw
                   </.link>
+                </header>
+
+                <div :if={stage["walls"] != []} class="flex flex-wrap gap-2" data-stage-walls>
+                  <span :for={code <- stage["walls"]} class="badge badge-warning" data-wall={code}>
+                    {code}
+                  </span>
+                </div>
+
+                <div data-manifest>
+                  <p :if={stage["manifest"] in [nil, %{}]} class="text-sm text-base-content/60">
+                    No manifest recorded.
+                  </p>
+                  <p :if={stage["manifest_digest"]} class="text-sm">
+                    Configuration
+                    <.link
+                      navigate={~p"/runs?#{%{digest: stage["manifest_digest"]}}"}
+                      class="link font-mono"
+                      data-digest={stage["manifest_digest"]}
+                    >
+                      {String.slice(stage["manifest_digest"], 0, 12)}
+                    </.link>
+                  </p>
+                  <table :if={stage["manifest"] not in [nil, %{}]} class="table table-xs">
+                    <thead>
+                      <tr>
+                        <th>Call</th><th>Model</th><th>Reported</th><th>Effort</th><th>Tools</th><th>
+                          Instructions
+                        </th><th>Harness</th><th>Explain: ran with · resolves to now</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr :for={{call, entry} <- calls(stage["manifest"])} data-call={call}>
+                        <td>{call}</td>
+                        <td data-field="model">{entry["model"] || "—"}</td>
+                        <td>{entry["reported_model"] || "—"}</td>
+                        <td data-field="effort">{entry["effort"] || "—"}</td>
+                        <td data-field="tools">{tools(entry["tools"])}</td>
+                        <td data-field="instruction_digest" class="font-mono">
+                          {short_digest(entry["instruction_digest"])}
+                        </td>
+                        <td data-field="harness_version">{entry["harness_version"] || "—"}</td>
+                        <td data-field="explain">
+                          <span :if={!entry["subject"]}>—</span>
+                          <dl :if={entry["subject"]} class="space-y-1 text-xs">
+                            <div :for={{field, source} <- explained()} data-explain={field}>
+                              <dt class="inline font-semibold">{field}:</dt>
+                              <dd class="inline" data-ran>
+                                {Provenance.value(entry[field])} · {ran_source(entry, source)}
+                              </dd>
+                              <dd class="text-base-content/70" data-now>
+                                now {now_value(@now[{stage["id"], call}], field)} · {now_source(
+                                  @now[{stage["id"], call}],
+                                  source
+                                )}
+                              </dd>
+                            </div>
+                            <div
+                              :if={@tier_warnings[{stage["id"], call}]}
+                              data-tier-warning
+                              class="text-warning"
+                            >
+                              now prompt {@tier_warnings[{stage["id"], call}]}
+                            </div>
+                          </dl>
+                        </td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+
+                <dl class="grid grid-cols-2 gap-x-4 gap-y-1 text-sm sm:grid-cols-4" data-account>
+                  <dt class="text-base-content/60">Tokens in / out</dt>
+                  <dd>
+                    {count(stage["account"]["input_tokens"])} / {count(
+                      stage["account"]["output_tokens"]
+                    )}
+                  </dd>
+                  <dt class="text-base-content/60">Cache read / write</dt>
+                  <dd>
+                    {count(stage["account"]["cache_read_tokens"])} / {count(
+                      stage["account"]["cache_write_tokens"]
+                    )}
+                  </dd>
+                  <dt class="text-base-content/60">
+                    {if recorded?(@report), do: "Cost (recorded)", else: "Cost"}
+                  </dt>
+                  <dd data-cost-basis={if recorded?(@report), do: "recorded", else: "spent"}>
+                    {Format.usd(stage["account"]["cost_usd"])}
+                  </dd>
+                  <dt class="text-base-content/60">Turns</dt>
+                  <dd>{count(stage["account"]["turns"])}</dd>
+                  <dt class="text-base-content/60">API time</dt>
+                  <dd>{ms(stage["account"]["duration_ms"])}</dd>
+                  <dt class="text-base-content/60">Tool calls</dt>
+                  <dd>{count(stage["account"]["tool_calls"])}{unreported(stage["account"])}</dd>
+                </dl>
+
+                <p :if={stage["tools"] != []} class="text-sm" data-tools>
+                  <span
+                    :for={tool <- stage["tools"]}
+                    class="mr-3"
+                    data-tool={tool["name"]}
+                  >{tool["name"]} × {tool["calls"]}</span>
                 </p>
-                <table :if={stage["manifest"] not in [nil, %{}]} class="table table-xs">
-                  <thead>
-                    <tr>
-                      <th>Call</th><th>Model</th><th>Reported</th><th>Effort</th><th>Tools</th><th>
-                        Instructions
-                      </th><th>Harness</th><th>Explain: ran with · resolves to now</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    <tr :for={{call, entry} <- calls(stage["manifest"])} data-call={call}>
-                      <td>{call}</td>
-                      <td data-field="model">{entry["model"] || "—"}</td>
-                      <td>{entry["reported_model"] || "—"}</td>
-                      <td data-field="effort">{entry["effort"] || "—"}</td>
-                      <td data-field="tools">{tools(entry["tools"])}</td>
-                      <td data-field="instruction_digest" class="font-mono">
-                        {short_digest(entry["instruction_digest"])}
-                      </td>
-                      <td data-field="harness_version">{entry["harness_version"] || "—"}</td>
-                      <td data-field="explain">
-                        <span :if={!entry["subject"]}>—</span>
-                        <dl :if={entry["subject"]} class="space-y-1 text-xs">
-                          <div :for={{field, source} <- explained()} data-explain={field}>
-                            <dt class="inline font-semibold">{field}:</dt>
-                            <dd class="inline" data-ran>
-                              {Provenance.value(entry[field])} · {ran_source(entry, source)}
-                            </dd>
-                            <dd class="text-base-content/70" data-now>
-                              now {now_value(@now[{stage["id"], call}], field)} · {now_source(
-                                @now[{stage["id"], call}],
-                                source
-                              )}
-                            </dd>
-                          </div>
-                          <div
-                            :if={@tier_warnings[{stage["id"], call}]}
-                            data-tier-warning
-                            class="text-warning"
-                          >
-                            now prompt {@tier_warnings[{stage["id"], call}]}
-                          </div>
-                        </dl>
-                      </td>
-                    </tr>
-                  </tbody>
-                </table>
-              </div>
+              </article>
+            </div>
+          </.card>
 
-              <dl class="grid grid-cols-2 gap-x-4 gap-y-1 text-sm sm:grid-cols-4" data-account>
-                <dt class="text-base-content/60">Tokens in / out</dt>
-                <dd>
-                  {count(stage["account"]["input_tokens"])} / {count(
-                    stage["account"]["output_tokens"]
-                  )}
-                </dd>
-                <dt class="text-base-content/60">Cache read / write</dt>
-                <dd>
-                  {count(stage["account"]["cache_read_tokens"])} / {count(
-                    stage["account"]["cache_write_tokens"]
-                  )}
-                </dd>
-                <dt class="text-base-content/60">
-                  {if recorded?(@report), do: "Cost (recorded)", else: "Cost"}
-                </dt>
-                <dd data-cost-basis={if recorded?(@report), do: "recorded", else: "spent"}>
-                  {Format.usd(stage["account"]["cost_usd"])}
-                </dd>
-                <dt class="text-base-content/60">Turns</dt>
-                <dd>{count(stage["account"]["turns"])}</dd>
-                <dt class="text-base-content/60">API time</dt>
-                <dd>{ms(stage["account"]["duration_ms"])}</dd>
-                <dt class="text-base-content/60">Tool calls</dt>
-                <dd>{count(stage["account"]["tool_calls"])}{unreported(stage["account"])}</dd>
-              </dl>
+          <.card id="walls" title="Walls">
+            <p :if={@report["walls"] == []} class="text-base-content/60">None hit.</p>
+            <ol :if={@report["walls"] != []} class="space-y-1 text-sm">
+              <li
+                :for={wall <- @report["walls"]}
+                id={"wall-#{wall["id"]}"}
+                data-wall={wall["code"]}
+                class="flex flex-wrap gap-3"
+              >
+                <span class="w-40 text-base-content/60">
+                  {Format.precise(at(wall["detected_at"]))}
+                </span>
+                <span class="font-medium">{wall["code"]}</span>
+                <.link :if={wall["stage_id"]} href={"#stage-#{wall["stage_id"]}"} class="link">
+                  {stage_name(@report["stages"], wall["stage_id"])}
+                </.link>
+                <span :if={is_nil(wall["stage_id"])} class="text-base-content/60">the run</span>
+                <.link :if={wall_seq(wall)} href={"#event-#{wall_seq(wall)}"} class="link">
+                  event {wall_seq(wall)}
+                </.link>
+              </li>
+            </ol>
+          </.card>
 
-              <p :if={stage["tools"] != []} class="text-sm" data-tools>
-                <span
-                  :for={tool <- stage["tools"]}
-                  class="mr-3"
-                  data-tool={tool["name"]}
-                >{tool["name"]} × {tool["calls"]}</span>
-              </p>
-            </article>
-          </div>
-        </.card>
-
-        <.card id="walls" title="Walls">
-          <p :if={@report["walls"] == []} class="text-base-content/60">None hit.</p>
-          <ol :if={@report["walls"] != []} class="space-y-1 text-sm">
-            <li
-              :for={wall <- @report["walls"]}
-              id={"wall-#{wall["id"]}"}
-              data-wall={wall["code"]}
-              class="flex flex-wrap gap-3"
+          <.card :if={@gates != []} id="gates" title="Gates">
+            <.table
+              id="gates-rows"
+              rows={@gates}
+              class="table table-sm"
+              row_attrs={fn gate -> %{"id" => "gate-#{gate.id}"} end}
             >
-              <span class="w-40 text-base-content/60">
-                {Format.precise(at(wall["detected_at"]))}
-              </span>
-              <span class="font-medium">{wall["code"]}</span>
-              <.link :if={wall["stage_id"]} href={"#stage-#{wall["stage_id"]}"} class="link">
-                {stage_name(@report["stages"], wall["stage_id"])}
-              </.link>
-              <span :if={is_nil(wall["stage_id"])} class="text-base-content/60">the run</span>
-              <.link :if={wall_seq(wall)} href={"#event-#{wall_seq(wall)}"} class="link">
-                event {wall_seq(wall)}
-              </.link>
-            </li>
-          </ol>
-        </.card>
+              <:col :let={gate} label="Kind">{gate.kind}</:col>
+              <:col :let={gate} label="Opened">{Format.precise(gate.inserted_at)}</:col>
+              <:col :let={gate} label="Decided">{Format.precise(gate.decided_at) || "—"}</:col>
+              <:col :let={gate} label="Expires">{Format.precise(gate.expires_at) || "—"}</:col>
+            </.table>
+          </.card>
 
-        <.card :if={@gates != []} id="gates" title="Gates">
-          <.table
-            id="gates-rows"
-            rows={@gates}
-            class="table table-sm"
-            row_attrs={fn gate -> %{"id" => "gate-#{gate.id}"} end}
-          >
-            <:col :let={gate} label="Kind">{gate.kind}</:col>
-            <:col :let={gate} label="Opened">{Format.precise(gate.inserted_at)}</:col>
-            <:col :let={gate} label="Decided">{Format.precise(gate.decided_at) || "—"}</:col>
-            <:col :let={gate} label="Expires">{Format.precise(gate.expires_at) || "—"}</:col>
-          </.table>
-        </.card>
-
-        <.card id="consumption" title="Consumption">
-          <p :if={@consumption == []} class="text-base-content/60">Nothing metered.</p>
-          <.table
-            :if={@consumption != []}
-            id="consumption-rows"
-            rows={@consumption}
-            class="table table-sm"
-            row_attrs={fn row -> %{"data-model" => row.model} end}
-          >
-            <:col :let={row} label="Model">{row.model || "unknown"}</:col>
-            <:col :let={row} label="Tokens">{decimal(row.tokens, 0)}</:col>
-            <:col :let={row} label="Cost">{decimal(row.cost, 2)}</:col>
-          </.table>
-        </.card>
+          <.card id="consumption" title="Consumption">
+            <p :if={@consumption == []} class="text-base-content/60">Nothing metered.</p>
+            <.table
+              :if={@consumption != []}
+              id="consumption-rows"
+              rows={@consumption}
+              class="table table-sm"
+              row_attrs={fn row -> %{"data-model" => row.model} end}
+            >
+              <:col :let={row} label="Model">{row.model || "unknown"}</:col>
+              <:col :let={row} label="Tokens">{decimal(row.tokens, 0)}</:col>
+              <:col :let={row} label="Cost">{decimal(row.cost, 2)}</:col>
+            </.table>
+          </.card>
+        </div>
 
         <.card id="client-errors" title="Browser errors">
           <p :if={@client_errors == []} class="text-base-content/60">None recorded.</p>

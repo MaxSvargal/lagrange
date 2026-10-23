@@ -15,6 +15,8 @@ defmodule AxonnAdminWeb.PerformanceLive do
   """
   use AxonnAdminWeb, :live_view
 
+  require Logger
+
   alias Axonn.Engine.TerminalCause
   alias AxonnAdminWeb.Format
 
@@ -56,23 +58,54 @@ defmodule AxonnAdminWeb.PerformanceLive do
     from = DateTime.add(to, -days, :day)
     operator = socket.assigns.current_user
 
-    runs = figures(Axonn.Engine.run_performance(from, to, by, actor: operator))
-
     {:noreply,
-     assign(socket,
+     socket
+     |> assign(
        periods: @periods,
        splits: @splits,
        period: period,
        split: split,
        by: by,
-       runs: runs,
-       roles: figures(Axonn.Engine.role_performance(from, to, by, actor: operator)),
-       arms: arms(by, runs, operator),
+       runs: :loading,
+       roles: :loading,
+       arms: %{},
        stage_splits: @stage_splits,
        stage_split: stage_split,
        stages_by: stages_by,
-       stage_rows: figures(Axonn.Engine.stage_performance(from, to, stages_by, actor: operator))
-     )}
+       stage_rows: :loading
+     )
+     |> read(:runs, fn ->
+       runs = figures(Axonn.Engine.run_performance(from, to, by, actor: operator))
+       {runs, arms(by, runs, operator)}
+     end)
+     |> read(:roles, fn ->
+       figures(Axonn.Engine.role_performance(from, to, by, actor: operator))
+     end)
+     |> read(:stage_rows, fn ->
+       figures(Axonn.Engine.stage_performance(from, to, stages_by, actor: operator))
+     end)}
+  end
+
+  # Each section's figures are read off the LiveView process, so a slow or
+  # failed read shows in its section and the page stays up. A new period or
+  # split abandons the reads still running for the old one.
+  defp read(socket, key, fun) do
+    socket
+    |> cancel_async(key)
+    |> start_async(key, fun)
+  end
+
+  @impl true
+  def handle_async(:runs, {:ok, {runs, arms}}, socket),
+    do: {:noreply, assign(socket, runs: runs, arms: arms)}
+
+  def handle_async(key, {:ok, rows}, socket), do: {:noreply, assign(socket, key, rows)}
+
+  def handle_async(key, {:exit, reason}, socket) do
+    Logger.warning("performance: the #{key} figures failed: #{inspect(reason)}")
+
+    {:noreply,
+     assign(socket, key, {:error, "These figures could not be read; reload to try again."})}
   end
 
   # The arm groups' names, "key of experiment", read once for the page.
@@ -130,6 +163,7 @@ defmodule AxonnAdminWeb.PerformanceLive do
         </.page_header>
 
         <.card id="run-figures" title="Runs">
+          <p :if={@runs == :loading} class="text-base-content/60">Loading…</p>
           <p :if={match?({:error, _}, @runs)} class="text-error">{elem(@runs, 1)}</p>
           <.table
             :if={match?({:ok, _}, @runs)}
@@ -161,6 +195,7 @@ defmodule AxonnAdminWeb.PerformanceLive do
         </.card>
 
         <.card id="role-figures" title="Stages by role">
+          <p :if={@roles == :loading} class="text-base-content/60">Loading…</p>
           <p :if={match?({:error, _}, @roles)} class="text-error">{elem(@roles, 1)}</p>
           <.table
             :if={match?({:ok, _}, @roles)}
@@ -194,6 +229,7 @@ defmodule AxonnAdminWeb.PerformanceLive do
               </.link>
             </div>
           </div>
+          <p :if={@stage_rows == :loading} class="text-base-content/60">Loading…</p>
           <p :if={match?({:error, _}, @stage_rows)} class="text-error">{elem(@stage_rows, 1)}</p>
           <div :if={match?({:ok, _}, @stage_rows)} class="overflow-x-auto">
             <.table

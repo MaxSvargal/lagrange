@@ -22,6 +22,13 @@ defmodule Axonn.Engine.Test.PlatformTenants do
   def active, do: Tenancy.ListActiveTenants.list_tenants([])
 
   @impl true
+  def active?(id) do
+    Tenant
+    |> Ash.Query.filter(id == ^id and state == :active)
+    |> Ash.exists?(authorize?: false)
+  end
+
+  @impl true
   def house_tenant_id do
     Tenant
     |> Ash.Query.filter(house? == true)

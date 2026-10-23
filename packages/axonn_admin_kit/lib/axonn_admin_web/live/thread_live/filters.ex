@@ -2,7 +2,7 @@ defmodule AxonnAdminWeb.ThreadLive.Filters do
   @moduledoc "The thread list's filters."
 
   defmodule Tenant do
-    @moduledoc "Filters threads by their tenant. Tenants with no thread are not offered."
+    @moduledoc "Filters threads by their tenant."
     use AshBackpex.Filters.Select
 
     @impl Backpex.Filter
@@ -12,8 +12,7 @@ defmodule AxonnAdminWeb.ThreadLive.Filters do
     def prompt, do: "Any tenant"
 
     @impl Backpex.Filters.Select
-    def options(assigns),
-      do: AxonnAdminWeb.AuditLive.Filters.tenant_options(assigns, Axonn.Engine.Thread)
+    def options(assigns), do: AxonnAdminWeb.AuditLive.Filters.tenant_options(assigns)
   end
 
   defmodule Started do

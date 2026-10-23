@@ -16,6 +16,16 @@ defmodule Ops.Gates.SourceRules.AshWay do
     "packages/axonn_platform/lib/axonn/metering/actions/run_spend.ex" =>
       "one aggregate over a run's consumption records and its stages' open " <>
         "reservations; no Ash aggregate spans the two domains",
+    "packages/axonn_platform/lib/axonn/metering/metering.ex" =>
+      "`platform_tokens_by_tenant/1` sums a page of tenants, each over its own " <>
+        "period, grouped by tenant in one statement; an Ash aggregate cannot group",
+    "packages/axonn_engine/lib/axonn/engine/evals/experiments/figures.ex" =>
+      "`runs/1` reads an experiment's finished runs with each one's engine-wall " <>
+        "flag and summed cost, grouped by run in one statement; an Ash read " <>
+        "cannot sum another domain's rows per row",
+    "packages/axonn_engine/lib/axonn/engine/evals/experiments/results.ex" =>
+      "each arm's duration percentiles and wall counts by code, grouped by arm " <>
+        "in one statement each; an Ash aggregate cannot group",
     "packages/axonn_engine/lib/axonn/engine/validations/declared_by.ex" =>
       "reads one run's pipeline column inside a child row's validation; " <>
         "an Ash read there would run the run's policies under the child's actor",
@@ -28,6 +38,17 @@ defmodule Ops.Gates.SourceRules.AshWay do
     "packages/axonn_engine/lib/axonn/engine/performance/percentile.ex" =>
       "an `AshPostgres.CustomAggregate`, whose callback returns an `Ecto.Query.dynamic` " <>
         "by contract; the aggregate itself is declared on the resource",
+    "packages/axonn_engine/lib/axonn/engine/performance.ex" =>
+      "runs the performance page's grouped percentile reads with a timeout; " <>
+        "no Ash aggregate groups by a column, and one aggregate per group grew " <>
+        "the statement past 100 KB",
+    "packages/axonn_engine/lib/axonn/engine/performance/roles.ex" =>
+      "per-role percentiles in one GROUP BY over a query compiled from an Ash " <>
+        "filter via `Ash.Query.data_layer_query/1`; no Ash aggregate groups by a column",
+    "packages/axonn_engine/lib/axonn/engine/performance/stages.ex" =>
+      "per-role (and per-digest) stage figures in one GROUP BY over queries " <>
+        "compiled from Ash filters via `Ash.Query.data_layer_query/1`; no Ash " <>
+        "aggregate groups by a column",
     "packages/axonn_engine/lib/axonn/engine/teardown.ex" =>
       "cancels `Oban.Job` rows by `args->>'run_id'`; no Ash resource owns `oban_jobs`",
     "packages/axonn_platform/lib/axonn/tenancy/fair_engine.ex" =>
@@ -72,6 +93,10 @@ defmodule Ops.Gates.SourceRules.AshWay do
     "apps/axonn/lib/axonn/build/first_pass.ex" =>
       "a read-only share over `engine_stages` with a subquery anti-join; " <>
         "an operator report, no row is loaded",
+    "apps/axonn/lib/axonn/build/run_snapshot.ex" =>
+      "counts a read run's tool calls by stage and tool name, and sums its " <>
+        "consumption by stage and unit, each in one grouped statement; an Ash " <>
+        "aggregate cannot group, and one per key is the 2026-10-23 outage's shape",
     "apps/axonn/lib/axonn/build/hand_written.ex" =>
       "a read-only report over `engine_run_events` and `engine_stages` " <>
         "selecting two columns of an unbounded window, which no read action returns",

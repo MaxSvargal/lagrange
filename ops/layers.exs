@@ -46,6 +46,8 @@
     Axonn.Accounts.Notification.Telegram.Updates,
     # The admin endpoint's telemetry a product's dashboard mounts.
     AxonnAdminWeb.Telemetry,
+    # The /agents/live snapshot feed a product supervises.
+    AxonnAdminWeb.AtlasLive.Feed,
     # The admin kit a product mounts and its admin pages render and act with.
     AxonnAdminKit.Endpoint,
     AxonnAdminWeb,
