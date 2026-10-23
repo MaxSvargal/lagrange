@@ -813,14 +813,19 @@ Then:
   authorize_if: always true
   
 When:
+  action.type == :create
+Then:
+  authorize_if: the scope's tenant owns both the asset and the tag
+  
+When:
   action.type == :read
 Then:
   authorize_if: tenant_id == {:_context, :tenant_id}
   
 When:
-  action.type == :create
+  action.type == :update
 Then:
-  authorize_if: the scope's tenant owns both the asset and the tag
+  authorize_if: tenant_id == {:_context, :tenant_id}
   
 When:
   action.type == :destroy
@@ -884,14 +889,14 @@ Then:
   authorize_if: always true
   
 When:
-  action.type == :read
-Then:
-  authorize_if: tenant_id == {:_context, :tenant_id}
-  
-When:
   action.type == :create
 Then:
   authorize_if: the tenant_id written is the scope's own
+  
+When:
+  action.type == :read
+Then:
+  authorize_if: tenant_id == {:_context, :tenant_id}
   
 When:
   action.type == :update

@@ -49,6 +49,34 @@ too, on a resource carrying the attribute it names.
 - `Axonn.Resource.Info.tenant_isolation_isolated?/1` answers `true`,
   `false`, `:by_check` or `nil`. Compare with `== true`; never negate it.
 
+## Adopting it by name
+
+A resource whose rows belong to one tenant names
+`Axonn.Resource.TenantOwned` beside `Axonn.Resource`:
+
+```elixir
+use Ash.Resource,
+  domain: MyApp.Catalog,
+  data_layer: AshPostgres.DataLayer,
+  authorizers: [Ash.Policy.Authorizer],
+  extensions: [Axonn.Resource, Axonn.Resource.TenantOwned]
+```
+
+It adds the `tenant_id` attribute (`allow_nil?(false)`), `multitenancy`
+on that attribute, the `[:tenant_id, :id]` index, the recognised policy
+for `:read`, `:update` and `:destroy`, `isolated?(true)` and
+`tenant_content key(:tenant_id)`.
+
+- What the resource writes itself wins: a `tenant_id` attribute, a
+  `multitenancy` block, that index, a policy whose condition names the
+  action type, an `isolated?` declaration or a `tenant_content` key.
+- The policies authorize the tenant's own updates and destroys. Write a
+  policy for the type to refuse them.
+- The policies come after any `OperatorAccess` bypass, and the verifier
+  grades the list the resource ends up with.
+- A resource that needs `global?(true)`, `isolated?(false)` or
+  `:by_check` writes its own block for it.
+
 ## Creates
 
 A filter expression compares only the caller's input on a create: no row

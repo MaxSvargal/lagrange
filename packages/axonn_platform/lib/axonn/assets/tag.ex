@@ -32,65 +32,23 @@ defmodule Axonn.Assets.Tag do
     data_layer: AshPostgres.DataLayer,
     fragments: [Axonn.Resource.PlatformRepo],
     authorizers: [Ash.Policy.Authorizer],
-    extensions: [Axonn.Resource, Axonn.Resource.OperatorAccess]
+    extensions: [Axonn.Resource, Axonn.Resource.TenantOwned, Axonn.Resource.OperatorAccess]
 
   postgres do
     table("asset_tags_vocabulary")
-
-    custom_indexes do
-      index([:tenant_id, :id],
-        name: "asset_tags_vocabulary_tenant_id_id_index",
-        concurrently: true
-      )
-    end
   end
 
   policies do
-    # The platform-admin bypass -- the "explicitly authorized admin path",
-    # reachable only by an actor that names itself an admin
-    # and never by ambient scope -- is prepended here by
-    # `Axonn.Resource.OperatorAccess`. See that module for why it cannot be a
-    # fragment, and `Axonn.Resource.OperatorAccessCaptureTest` for what moving
-    # it out of this file is asserted to leave unchanged.
-    policy action_type(:read) do
-      authorize_if(expr(tenant_id == ^context(:tenant_id)))
-    end
-
     # ⚠️ Caller input on both sides of the comparison is enough here: the
     # equality check is a hole only for a row that points at another owned row,
     # and this one points at nothing.
     policy action_type(:create) do
       authorize_if(Axonn.Assets.Checks.ClaimsOwnTenant)
     end
-
-    policy action_type(:update) do
-      authorize_if(expr(tenant_id == ^context(:tenant_id)))
-    end
-
-    policy action_type(:destroy) do
-      authorize_if(expr(tenant_id == ^context(:tenant_id)))
-    end
-  end
-
-  # This resource's rows belong to one tenant,
-  # and the read policy above is the enforcement. The declaration is checked --
-  # `Axonn.Resource.Verifiers.TenantIsolation` refuses to compile a resource
-  # that claims this and has no policy a reader can grade as saying it.
-  tenant_isolation do
-    isolated?(true)
-  end
-
-  tenant_content do
-    key(:tenant_id)
   end
 
   attributes do
     uuid_v7_primary_key(:id)
-
-    attribute :tenant_id, :uuid do
-      allow_nil?(false)
-      public?(true)
-    end
 
     attribute :name, :string do
       allow_nil?(false)
@@ -151,10 +109,5 @@ defmodule Axonn.Assets.Tag do
     # ⚠️ No `pre_check_with`: it breaks atomic
     # updates, and a check-then-act races where the database cannot.
     identity(:one_row_per_word, [:tenant_id, :name])
-  end
-
-  multitenancy do
-    strategy(:attribute)
-    attribute(:tenant_id)
   end
 end

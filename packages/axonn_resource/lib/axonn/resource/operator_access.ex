@@ -36,7 +36,8 @@ defmodule Axonn.Resource.OperatorAccess do
   * Some `Axonn.Resource` adopters (platform catalogs, hosting records) must
     not gain an operator bypass; a shared transformer would
     widen authorization under the guise of de-duplication.
-  * `Axonn.Resource` deliberately injects no policy.
+  * `Axonn.Resource` itself injects nothing; isolation is adopted by naming
+    `Axonn.Resource.TenantOwned`.
 
   Adoption is therefore explicit and per-resource: a resource that wants both
   extensions names both.

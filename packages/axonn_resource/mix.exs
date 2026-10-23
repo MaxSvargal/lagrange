@@ -62,6 +62,7 @@ defmodule AxonnResource.MixProject do
           Axonn.Resource,
           Axonn.Resource.Info,
           Axonn.Resource.TenantIsolation,
+          Axonn.Resource.TenantOwned,
           Axonn.Resource.PlatformRepo,
           Axonn.Resource.Changes.TenantFromParent,
           Axonn.Resource.Changes.ReadParent

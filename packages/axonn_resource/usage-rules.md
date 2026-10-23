@@ -3,8 +3,9 @@
 The Ash resource kernel of an Axonn platform: every persisted resource
 says whether it is tenant-isolated, reads and writes through a tenant
 scope, and guards its state transitions. The checks run at compile time
-and fail the build; they declare and verify, and never inject a policy
-for you.
+and fail the build. `Axonn.Resource` declares and verifies and injects
+nothing; a resource adopts its tenant plumbing by naming
+`Axonn.Resource.TenantOwned`.
 
 ## Every resource
 
@@ -55,7 +56,7 @@ end
 ## Sub-rules
 
 - `axonn_resource:tenant_isolation`: the three declarations, the policy
-  spelling, `tenant_content`.
+  spelling, `tenant_content`, `TenantOwned`.
 - `axonn_resource:scope`: building a scope, its errors, create-time
   ownership checks.
 - `axonn_resource:state_guard`: `RequireState` and the `StateGuard`

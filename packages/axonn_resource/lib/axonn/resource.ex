@@ -126,8 +126,9 @@ defmodule Axonn.Resource do
   A `Spark.Dsl.Extension`: a resource says, once, whether it is
   tenant-isolated, and `Axonn.Resource.Verifiers.TenantIsolation` checks the
   claim at compile time. Without it, a resource that forgot to filter on its
-  tenant looks like one that decided not to. It declares and checks; it never
-  injects a policy.
+  tenant looks like one that decided not to. It declares and checks.
+  `Axonn.Resource` itself injects nothing; isolation is adopted by naming
+  `Axonn.Resource.TenantOwned`.
 
       use Ash.Resource,
         domain: MyApp.Catalog,
