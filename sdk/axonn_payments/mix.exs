@@ -8,6 +8,7 @@ defmodule AxonnPayments.MixProject do
       app: :axonn_payments,
       version: @version,
       elixir: "~> 1.17",
+      elixirc_paths: elixirc_paths(Mix.env()),
       start_permanent: false,
       deps: deps(),
       lockfile: lockfile(),
@@ -29,6 +30,9 @@ defmodule AxonnPayments.MixProject do
 
   def application, do: [extra_applications: [:logger, :crypto]]
 
+  defp elixirc_paths(:test), do: ["lib", "test/support"]
+  defp elixirc_paths(_env), do: ["lib"]
+
   defp lockfile do
     umbrella = Path.expand("../../mix.lock", __DIR__)
     if File.regular?(umbrella), do: umbrella, else: "mix.lock"
@@ -46,7 +50,7 @@ defmodule AxonnPayments.MixProject do
         AxonnPayments.RemoteIp
       ],
       Subscriptions: [AxonnPayments.Renewal, AxonnPayments.Period, AxonnPayments.Proration],
-      Providers: [AxonnPayments.Provider, AxonnPayments.Stripe, ~r/^AxonnPayments\.Providers\./],
+      Providers: [AxonnPayments.Provider, AxonnPayments.OrderNumbers, AxonnPayments.Stripe, ~r/^AxonnPayments\.Providers\./],
       Testing: [AxonnPayments.Fake, AxonnPayments.Clock]
     ]
   end
