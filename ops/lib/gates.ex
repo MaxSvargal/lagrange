@@ -610,8 +610,8 @@ defmodule Ops.Gates do
   end
 
   defp package_surface do
-    surface = Module.concat([Ops, PackageSurface])
-    surface.main([])
+    Gatehouse.PackageSurface.main([], @root)
+    Ops.KitSurface.main()
   end
 
   # A subprocess: the sync's `--check` halts the VM when it would write.
