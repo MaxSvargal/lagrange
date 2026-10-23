@@ -9,6 +9,13 @@ defmodule Axonn.Accounts.Token do
 
   postgres do
     table("tokens")
+
+    custom_indexes do
+      index([:subject, :purpose, :created_at],
+        name: "tokens_subject_purpose_created_at_index",
+        concurrently: true
+      )
+    end
   end
 
   policies do

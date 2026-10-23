@@ -231,6 +231,12 @@ defmodule Axonn.Engine.Run do
 
       index([:inserted_at], name: "engine_runs_inserted_at")
 
+      index([:id],
+        name: "engine_runs_stage_lease_held",
+        where: "stage_lease_holder IS NOT NULL",
+        concurrently: true
+      )
+
       index([:parent_run_id],
         name: "engine_runs_children",
         where: "parent_run_id IS NOT NULL"
