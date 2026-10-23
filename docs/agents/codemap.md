@@ -72,11 +72,13 @@ Mix tasks: operator tasks (seeds, db roles, operators) are in `lib/mix/tasks/`; 
 | `assets/` | JS. Hooks are colocated with their components |
 | `dev/` | Probe LiveViews for browser tests, plus `design.lint`, `lint.comments`, `docs.refs`, `docs.links` |
 
-## `apps/axonn_admin` — the operator console (`AxonnAdminWeb.*`)
+## `apps/axonn_admin` — Axonn's operator console (`AxonnAdminWeb.*`)
 
-There is one LiveView per resource under `live/` (tenants, users, runs, templates,
-captures, plans, audit, …). It may not depend on `axonn_web` (see `mix.exs`),
-and it has its own daisyUI components. Capability: `admin-console`.
+Axonn's mount of `packages/axonn_admin_kit`: `endpoint.ex` (`use AxonnAdminKit.Endpoint`
+with the router, `AxonnAdminWeb.Product.Admin` and the customer endpoints),
+`application.ex`, and Axonn's own pages, router and sections under
+`axonn_admin_web/product/`. It may not depend on `axonn_web` (see `mix.exs`).
+Its tests cover the kit too, since the kit runs only mounted. Capability: `admin-console`.
 
 ## Outside `apps/`
 
@@ -91,6 +93,7 @@ and it has its own daisyUI components. Capability: `admin-console`.
 | `sdk/axonn_app/` | The tenant SDK's runtime (`platform/FR-014`): the database extensions, the probe and the wiring check; no Igniter |
 | `sdk/axonn_ai/`, `sdk/axonn_payments/` | The tenant SDK's runtime packages, installed as catalog items from their `priv/items/`; no `sdk/` package depends on Axonn (`platform/FR-011`) |
 | `packages/axonn_test_kit_web/` | The web test kits (`testing/FR-036`): `AxonnWeb.Journey`, `AxonnWeb.Surface.Test`, `Axonn.Examples.Routes`; options in `config :axonn_test_kit_web` |
+| `packages/axonn_admin_kit/` | The operator console a product mounts (`admin-console/FR-059`): `AxonnAdminKit.Endpoint` (the mount and its callbacks), `AxonnAdminWeb.Routes`, `Pages`, one LiveView per platform resource under `live/`, operator auth and step-up, the `ProductAdmin` declaration, daisyUI components. Kit `~p` paths verify against `AxonnAdminKit.Router`. `config :axonn_admin_kit, endpoint:` names the mount |
 | `packages/axonn_web_kit/` | Web code both apps share: downloads, security headers, origins, live revocation, passkey JS |
 | `openspec/specs/<capability>/` | How the system behaves today |
 | `openspec/changes/` | Work in flight; `archive/` is frozen history |
