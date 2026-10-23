@@ -1,0 +1,21 @@
+defmodule AxonnWeb.Shell.Viewers.Unreadable do
+  @moduledoc "What a viewer draws when the artifact's bytes cannot be read (`studio/FR-408`)."
+  use Phoenix.Component
+  use Gettext, backend: AxonnWeb.Gettext
+
+  attr :artifact, :map, required: true
+
+  def unreadable(assigns) do
+    ~H"""
+    <p
+      data-part="artifact"
+      data-type={@artifact.type}
+      data-artifact={@artifact.id}
+      data-state="unreadable"
+      class="text-muted-foreground"
+    >
+      {dgettext("vocabulary", "This file could not be read.")}
+    </p>
+    """
+  end
+end

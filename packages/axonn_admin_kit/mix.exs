@@ -48,7 +48,7 @@ defmodule AxonnAdminKit.MixProject do
       {:axonn_engine, path: "../axonn_engine", env: Mix.env()},
       {:axonn_model_access, path: "../axonn_model_access", env: Mix.env()},
       {:axonn_observability, path: "../axonn_observability", env: Mix.env()},
-      {:axonn_web_kit, path: "../axonn_web_kit"},
+      {:axonn_web_kit, path: "../axonn_web_kit", env: Mix.env()},
       {:phoenix, "~> 1.8.7"},
       {:phoenix_html, "~> 4.1"},
       {:phoenix_live_view, "~> 1.2"},

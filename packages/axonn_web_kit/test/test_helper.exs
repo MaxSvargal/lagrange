@@ -3,6 +3,7 @@ ExUnit.start()
 {:ok, _} =
   Supervisor.start_link(
     [
+      TwMerge.Cache,
       {Phoenix.PubSub, name: AxonnWebKit.PubSub},
       {AxonnWebKit.TestEndpoint,
        secret_key_base: String.duplicate("k", 64),
