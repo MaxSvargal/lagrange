@@ -644,7 +644,7 @@ defmodule AxonnWeb.Shell.Composer do
         class="pointer-events-none fixed inset-0 m-0 flex h-dvh max-h-none w-dvw max-w-none items-center justify-center border-0 bg-background/55 bg-linear-to-br from-primary/10 via-transparent to-positive/10 p-0 text-foreground opacity-0 backdrop-blur-md transition-opacity duration-entrance data-[active=true]:opacity-100"
       >
         <div class="flex flex-col items-center gap-ax-150 rounded-panel bg-card/80 px-ax-400 py-ax-300 shadow-floating">
-          <.icon name="lucide-file-up" class="size-10 text-muted-foreground" />
+          <.icon name="lucide-file-up" class="size-10" />
           <p class={Type.at(:title)}>{gettext("Drop the file to attach it to the message")}</p>
         </div>
       </div>
