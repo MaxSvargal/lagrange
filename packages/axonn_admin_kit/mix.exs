@@ -8,7 +8,7 @@ defmodule AxonnAdminKit.MixProject do
       app: :axonn_admin_kit,
       version: @version,
       elixir: "~> 1.18",
-      elixirc_paths: ["lib"],
+      elixirc_paths: elixirc_paths(Mix.env()),
       elixirc_options: [no_warn_undefined: [Axonn.Observability]],
       start_permanent: false,
       deps: deps(),
@@ -26,6 +26,9 @@ defmodule AxonnAdminKit.MixProject do
       docs: [main: "readme", extras: ["README.md"]]
     ]
   end
+
+  defp elixirc_paths(:test), do: ["lib", "test/support"]
+  defp elixirc_paths(_env), do: ["lib"]
 
   def application, do: [extra_applications: [:logger]]
 
@@ -59,7 +62,9 @@ defmodule AxonnAdminKit.MixProject do
       {:eqrcode, "~> 0.2"},
       {:telemetry_metrics, "~> 1.0"},
       {:telemetry_poller, "~> 1.0"},
-      {:jason, "~> 1.2"}
+      {:jason, "~> 1.2"},
+      {:gatehouse, path: "../../sdk/gatehouse", only: :test},
+      {:lazy_html, ">= 0.1.0", only: :test}
     ]
   end
 end
