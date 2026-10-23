@@ -19,49 +19,49 @@ defmodule AxonnWeb.Shell.PartialJsonTest do
   # shape: the first three are the opening bytes of any role reply, the rest are
   # taken from Designer and Clarifier replies.
   describe "design D1's table" do
-    @tag subject: "studio/alone-empty-object"
+    @tag subject: "AxonnWeb.Shell.PartialJson/alone-empty-object"
     test "`{` alone is an empty object" do
       assert decode("{") == %{}
     end
 
-    @tag subject: "studio/key-only-started-not-field"
+    @tag subject: "AxonnWeb.Shell.PartialJson/key-only-started-not-field"
     test "a key that has only started is not a field" do
       assert decode(~s({"su)) == %{}
     end
 
-    @tag subject: "studio/key-colon-no-value-yet"
+    @tag subject: "AxonnWeb.Shell.PartialJson/key-colon-no-value-yet"
     test "a key with a colon and no value yet is not a field" do
       assert decode(~s({"summary": )) == %{}
     end
 
-    @tag subject: "studio/value-string-only-started-kept"
+    @tag subject: "AxonnWeb.Shell.PartialJson/value-string-only-started-kept"
     test "a value string that has only started is kept and closed" do
       assert decode(~s({"summary": "A single-view todo app for ca)) ==
                %{"summary" => "A single-view todo app for ca"}
     end
 
-    @tag subject: "studio/partial-value-inside-nested-object"
+    @tag subject: "AxonnWeb.Shell.PartialJson/partial-value-inside-nested-object"
     test "a partial value inside a nested object inside a list is kept" do
       assert decode(~s({"summary": "done", "surfaces": [{"name": "Task li)) ==
                %{"summary" => "done", "surfaces" => [%{"name" => "Task li"}]}
     end
 
-    @tag subject: "studio/escaped-quote-not-mistaken-closing"
+    @tag subject: "AxonnWeb.Shell.PartialJson/escaped-quote-not-mistaken-closing"
     test "an escaped quote is not mistaken for the closing quote" do
       assert decode(~S({"summary": "esc \" inside)) == %{"summary" => ~s(esc " inside)}
     end
 
-    @tag subject: "studio/trailing-comma-cut-back-last"
+    @tag subject: "AxonnWeb.Shell.PartialJson/trailing-comma-cut-back-last"
     test "a trailing comma is cut back to the last settled member" do
       assert decode(~s({"summary": "done", )) == %{"summary" => "done"}
     end
 
-    @tag subject: "studio/partial-value-string-keeps-only"
+    @tag subject: "AxonnWeb.Shell.PartialJson/partial-value-string-keeps-only"
     test "a partial value string keeps only the text, not the punctuation around it" do
       assert decode(~s({"a": [1, 2, )) == %{"a" => [1, 2]}
     end
 
-    @tag subject: "studio/three-levels-container-closed-behind"
+    @tag subject: "AxonnWeb.Shell.PartialJson/three-levels-container-closed-behind"
     test "three levels of container are closed behind a partial value" do
       assert decode(~s({"a": {"b": {"c": "deep par)) ==
                %{"a" => %{"b" => %{"c" => "deep par"}}}
@@ -73,7 +73,7 @@ defmodule AxonnWeb.Shell.PartialJsonTest do
   # a different number, and showing it would put a value on the transcript that
   # the reply never said.
   @tag criterion: "studio/FR-016/S6"
-  @tag subject: "studio/incomplete-number-cut-not-kept"
+  @tag subject: "AxonnWeb.Shell.PartialJson/incomplete-number-cut-not-kept"
   test "an incomplete number is cut, not kept" do
     assert decode(~s({"summary": "done", "count": 12)) == %{"summary" => "done"}
 
@@ -84,23 +84,23 @@ defmodule AxonnWeb.Shell.PartialJsonTest do
   end
 
   describe "nothing readable yet" do
-    @tag subject: "studio/empty-prefix-no-reply"
+    @tag subject: "AxonnWeb.Shell.PartialJson/empty-prefix-no-reply"
     test "an empty prefix has no reply in it" do
       assert PartialJson.complete("") == :error
     end
 
-    @tag subject: "studio/whitespace-alone-no-reply"
+    @tag subject: "AxonnWeb.Shell.PartialJson/whitespace-alone-no-reply"
     test "whitespace alone has no reply in it" do
       assert PartialJson.complete("   \n  ") == :error
     end
 
-    @tag subject: "studio/non-binary-not-prefix"
+    @tag subject: "AxonnWeb.Shell.PartialJson/non-binary-not-prefix"
     test "a non-binary is not a prefix" do
       assert PartialJson.complete(nil) == :error
     end
   end
 
-  @tag subject: "studio/settled-reply-survives-completer-unchanged"
+  @tag subject: "AxonnWeb.Shell.PartialJson/settled-reply-survives-completer-unchanged"
   test "a settled reply survives the completer unchanged" do
     settled = ~s({"summary": "done", "surfaces": [{"name": "List", "elements": ["a", "b"]}]})
 
@@ -122,7 +122,7 @@ defmodule AxonnWeb.Shell.PartialJsonTest do
       %{reply: String.trim(File.read!(fixture_path()))}
     end
 
-    @tag subject: "studio/either-readable-honestly-unreadable"
+    @tag subject: "AxonnWeb.Shell.PartialJson/either-readable-honestly-unreadable"
     test "is either readable or honestly unreadable", %{reply: reply} do
       for length <- 0..byte_size(reply) do
         prefix = binary_part(reply, 0, length)
@@ -143,7 +143,7 @@ defmodule AxonnWeb.Shell.PartialJsonTest do
       end
     end
 
-    @tag subject: "studio/never-says-anything-settled-reply"
+    @tag subject: "AxonnWeb.Shell.PartialJson/never-says-anything-settled-reply"
     test "never says anything the settled reply does not", %{reply: reply} do
       settled = Jason.decode!(reply)
 
@@ -185,7 +185,7 @@ defmodule AxonnWeb.Shell.PartialJsonTest do
   # flushes do not, but this suite cuts at every byte and a future producer that
   # sliced its buffer would too -- and the answer must still be text, not a
   # crash.
-  @tag subject: "studio/prefix-cut-inside-multi-byte"
+  @tag subject: "AxonnWeb.Shell.PartialJson/prefix-cut-inside-multi-byte"
   test "a prefix cut inside a multi-byte codepoint is still readable" do
     reply = ~s({"summary": "réponse — dône"})
 
@@ -209,29 +209,29 @@ defmodule AxonnWeb.Shell.PartialJsonTest do
   describe "a fenced reply" do
     @bare ~s({"summary": "done", "surfaces": [{"name": "List"}]})
 
-    @tag subject: "studio/reads-same-bare-once-settled"
+    @tag subject: "AxonnWeb.Shell.PartialJson/reads-same-bare-once-settled"
     test "reads the same as the bare one once settled" do
       assert decode("```json\n" <> @bare <> "\n```") == decode(@bare)
     end
 
-    @tag subject: "studio/reads-same-behind-fence-no"
+    @tag subject: "AxonnWeb.Shell.PartialJson/reads-same-behind-fence-no"
     test "reads the same behind a fence with no language" do
       assert decode("```\n" <> @bare <> "\n```") == decode(@bare)
     end
 
-    @tag subject: "studio/reads-same-while-closing-fence"
+    @tag subject: "AxonnWeb.Shell.PartialJson/reads-same-while-closing-fence"
     test "reads the same while the closing fence is still missing" do
       assert decode("```json\n" <> @bare) == decode(@bare)
     end
 
-    @tag subject: "studio/opening-fence-nothing-after-no"
+    @tag subject: "AxonnWeb.Shell.PartialJson/opening-fence-nothing-after-no"
     test "an opening fence with nothing after it has no reply in it" do
       assert PartialJson.complete("```") == :error
       assert PartialJson.complete("```js") == :error
       assert PartialJson.complete("```json\n") == :error
     end
 
-    @tag subject: "studio/prefix-fenced-reply-reads-prefix"
+    @tag subject: "AxonnWeb.Shell.PartialJson/prefix-fenced-reply-reads-prefix"
     test "every prefix of the fenced reply reads as a prefix of the bare one" do
       fenced = "```json\n" <> @bare <> "\n```"
 

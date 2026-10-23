@@ -1,6 +1,6 @@
 defmodule Axonn.Engine.Test.ToolFivePipeline do
   @moduledoc """
-  Five tool stages in a row, the baseline `ops/scripts/flow_overhead.exs`
+  Five tool stages in a row, the baseline `test/bench/flow_overhead.exs`
   times (`agents/FR-469`). Registered in `config/test.exs` only.
   """
   use Axonn.Engine.Pipeline.Dsl

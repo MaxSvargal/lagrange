@@ -27,6 +27,8 @@ defmodule Gatehouse.OpenSpec.PromotedPointersTest do
 
   defp ledger(root), do: File.read!(Path.join(root, @ledger))
 
+  @tag subject:
+         "Gatehouse.OpenSpec.PromotedPointers/promoted-pointers-a-renamed-target-s-pointer-is-rewritten"
   test "a renamed target's row is rewritten to its last name, and no other line", %{
     tmp_dir: root
   } do
@@ -49,6 +51,8 @@ defmodule Gatehouse.OpenSpec.PromotedPointersTest do
     assert PromotedPointers.stale(root) == []
   end
 
+  @tag subject:
+         "Gatehouse.OpenSpec.PromotedPointers/promoted-pointers-a-deleted-target-s-pointer-is-left"
   test "a deleted target's row is left and still reported", %{tmp_dir: root} do
     git(root, ["rm", "-q", "test/promoted/a_test.exs"])
     commit(root, "delete")

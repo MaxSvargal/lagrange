@@ -245,6 +245,7 @@
       Axonn.Engine.Flow.Step,
       Axonn.Engine.Gate.Ask,
       Axonn.Engine.Gate.InvalidAnswer,
+      Axonn.Engine.GateAnswers,
       Axonn.Engine.GateKind,
       Axonn.Engine.Gates,
       Axonn.Engine.Harness,

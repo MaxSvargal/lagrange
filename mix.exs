@@ -258,7 +258,8 @@ defmodule Axonn.Umbrella.MixProject do
 
   defp package_surface(args) do
     Mix.Task.run("loadpaths")
-    apply(Ops.PackageSurface, :main, [args])
+    apply(Gatehouse.PackageSurface, :main, [args])
+    apply(Ops.KitSurface, :main, [])
   end
 
   defp usage_rules do

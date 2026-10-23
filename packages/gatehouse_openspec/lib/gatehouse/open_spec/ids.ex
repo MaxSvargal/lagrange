@@ -13,8 +13,10 @@ defmodule Gatehouse.OpenSpec.Ids do
   * held by two spec files, reported once as this shape.
 
   When the spec holds the id, the change renumbers; when only in-flight
-  changes contest it, the earliest `created:` keeps it.
-  `mix gatehouse.openspec.id_next` hands out a free one.
+  changes contest it, the earliest `created:` keeps it. The finding for an
+  ADDED collision names the next free id of its namespace, counting every
+  heading in the specs, the open changes and the archive, as
+  `mix gatehouse.openspec.id_next` does.
   """
 
   @behaviour Gatehouse.Check
@@ -32,8 +34,44 @@ defmodule Gatehouse.OpenSpec.Ids do
   @doc "The collisions of an already read `tree`, as findings."
   @spec tree_findings(Tree.t()) :: [Finding.t()]
   def tree_findings(%Tree{} = tree) do
-    for collision <- collisions(tree),
-        do: %Finding{rule: "requirement ids", message: describe(collision)}
+    tree
+    |> collisions()
+    |> Enum.map_reduce(%{}, fn collision, next ->
+      {hint, next} = next_free(tree, collision, next)
+      {%Finding{rule: "requirement ids", message: describe(collision) <> hint}, next}
+    end)
+    |> elem(0)
+  end
+
+  defp next_free(tree, {id, shape, _}, next) when shape in [:two_changes, :also_in_spec] do
+    case String.split(id, "/FR-") do
+      [namespace, _] ->
+        n = Map.get_lazy(next, namespace, fn -> highest(tree, namespace) + 1 end)
+        free = "#{namespace}/FR-#{String.pad_leading("#{n}", 3, "0")}"
+        {"; next free: #{free}", Map.put(next, namespace, n + 1)}
+
+      _ ->
+        {"", next}
+    end
+  end
+
+  defp next_free(_tree, _collision, next), do: {"", next}
+
+  defp highest(tree, namespace) do
+    bodies =
+      Enum.map(tree.specs ++ tree.archived_deltas, &elem(&1, 2)) ++
+        Enum.map(deltas(tree), &elem(&1, 2))
+
+    bodies
+    |> Enum.flat_map(&all_titles/1)
+    |> Enum.flat_map(&ids/1)
+    |> Enum.flat_map(fn id ->
+      with [^namespace, number] <- String.split(id, "/FR-"),
+           {n, _} <- Integer.parse(number),
+           do: [n],
+           else: (_ -> [])
+    end)
+    |> Enum.max(fn -> 0 end)
   end
 
   @doc """
