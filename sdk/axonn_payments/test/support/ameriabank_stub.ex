@@ -4,7 +4,9 @@ defmodule AxonnPayments.Test.AmeriaBankStub do
   `Req.Test` stub named after this module, for tests.
 
   Started under the test's supervisor. A payment is empty (`OrderStatus` "0") until `settle/2` merges fields into
-  its details. `fail/1` makes every later request answer that HTTP status.
+  its details; `preset/1` queues fields for the payments the next
+  `InitPayment`s create. `fail/1` makes every later request answer that
+  HTTP status.
   Every request is kept, oldest first, in `calls/0`, with its host and raw
   body.
   """
@@ -14,7 +16,22 @@ defmodule AxonnPayments.Test.AmeriaBankStub do
   def start do
     ExUnit.Callbacks.start_supervised!(%{
       id: @name,
-      start: {Agent, :start_link, [fn -> %{calls: [], payments: %{}, next: 1, fail: nil} end, [name: @name]]}
+      start:
+        {Agent, :start_link,
+         [
+           fn ->
+             %{
+               calls: [],
+               payments: %{},
+               next: 1,
+               fail: nil,
+               presets: [],
+               refund_code: "00",
+               drop: nil
+             }
+           end,
+           [name: @name]
+         ]}
     })
 
     Req.Test.stub(@name, &answer/1)
@@ -36,6 +53,14 @@ defmodule AxonnPayments.Test.AmeriaBankStub do
       )
 
   def fail(status), do: Agent.update(@name, &%{&1 | fail: status})
+
+  def preset(fields), do: Agent.update(@name, &%{&1 | presets: &1.presets ++ [fields]})
+
+  def reset, do: Agent.update(@name, &%{&1 | calls: [], payments: %{}})
+
+  def refund_code(code), do: Agent.update(@name, &%{&1 | refund_code: code})
+
+  def drop_after(operation), do: Agent.update(@name, &%{&1 | drop: operation})
 
   defp answer(conn) do
     {:ok, raw, conn} = Plug.Conn.read_body(conn)
@@ -69,7 +94,16 @@ defmodule AxonnPayments.Test.AmeriaBankStub do
           "ResponseCode" => "00"
         }
 
-        {id, %{state | payments: Map.put(state.payments, id, details), next: state.next + 1}}
+        {preset, presets} = List.pop_at(state.presets, 0, %{})
+        details = Map.merge(details, preset)
+
+        {id,
+         %{
+           state
+           | payments: Map.put(state.payments, id, details),
+             next: state.next + 1,
+             presets: presets
+         }}
       end)
 
     Req.Test.json(conn, %{"PaymentID" => id, "ResponseCode" => 1, "ResponseMessage" => "OK"})
@@ -82,8 +116,37 @@ defmodule AxonnPayments.Test.AmeriaBankStub do
     end
   end
 
+  defp route(conn, "/VPOS/api/VPOS/RefundPayment", %{"PaymentID" => id, "Amount" => amount}) do
+    case Agent.get(@name, & &1.refund_code) do
+      "00" ->
+        settle(id, %{"RefundedAmount" => Decimal.add(refunded(id), amount)})
+        dropped(conn, "RefundPayment", %{"ResponseCode" => "00", "ResponseMessage" => "OK"})
+
+      code ->
+        Req.Test.json(conn, %{"ResponseCode" => code, "ResponseMessage" => "Refused"})
+    end
+  end
+
+  defp route(conn, "/VPOS/api/VPOS/CancelPayment", %{"PaymentID" => id}) do
+    settle(id, %{"OrderStatus" => "3"})
+    Req.Test.json(conn, %{"ResponseCode" => "00", "ResponseMessage" => "OK"})
+  end
+
   defp route(conn, _path, _body),
     do: conn |> Plug.Conn.put_status(404) |> Req.Test.json(%{"Message" => "not found"})
+
+  defp refunded(id) do
+    case Agent.get(@name, & &1.payments[id]["RefundedAmount"]) do
+      %Decimal{} = amount -> amount
+      _none -> Decimal.new(0)
+    end
+  end
+
+  defp dropped(conn, operation, answer) do
+    if Agent.get_and_update(@name, &{&1.drop == operation, %{&1 | drop: nil}}),
+      do: Req.Test.transport_error(conn, :closed),
+      else: Req.Test.json(conn, answer)
+  end
 
   defp number({field, %Decimal{} = value}),
     do: {field, Jason.Fragment.new(Decimal.to_string(value, :normal))}

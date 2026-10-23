@@ -680,6 +680,10 @@ if Code.ensure_loaded?(Igniter) do
         \"\"\"
         def pay(%{state: :paid} = order, _provider, _return_url), do: {:done, order}
 
+        def pay(%{total_cents: 0} = order, _provider, _return_url) do
+          with {:ok, order} <- #{domain}.mark_order_paid(order, "none", "none"), do: {:done, order}
+        end
+
         def pay(order, provider, return_url) do
           if order.provider == provider.id() and is_binary(order.payment_url),
             do: resume(order, provider, return_url),
@@ -1143,6 +1147,11 @@ if Code.ensure_loaded?(Igniter) do
               |> put_flash(:error, "That way to pay is not available. Please choose another.")
               |> redirect(to: "/checkout")
 
+            {:error, :amount_not_accepted} ->
+              conn
+              |> put_flash(:error, "This order cannot be paid this way. Please choose another way to pay.")
+              |> redirect(to: "/checkout")
+
             {:error, reason} ->
               Logger.warning("checkout could not open a payment: \#{inspect(reason)}")
 
@@ -1151,6 +1160,8 @@ if Code.ensure_loaded?(Igniter) do
               |> redirect(to: "/checkout")
           end
         end
+
+        defp chosen(%{total_cents: 0}, _id), do: {:ok, nil}
 
         defp chosen(order, id) do
           case {Payments.offered(order.currency), id} do

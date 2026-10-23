@@ -11,6 +11,8 @@ defmodule AxonnPayments.Providers.AmeriaBank do
 
   Config: `config :axonn_payments, :ameriabank, client_id: ..., username: ...,
   password: ..., mode: "test" | "live", language: "am" | "ru" | "en"`;
+  `unsettled_codes` lists the `RefundPayment` codes for a payment not yet
+  settled (none until the bank names them, so they read as errors).
   `:ameriabank_req_options` is merged into every request, and
   `:app_name` opens the description the bank shows the buyer.
   """
@@ -26,6 +28,9 @@ defmodule AxonnPayments.Providers.AmeriaBank do
   @timeout 1200
   @grace 900
   @description_max 125
+  @whole_dram true
+  @test_amount 1000
+  @void_window 72 * 3600
   @languages ["am", "ru", "en"]
 
   @impl true
@@ -67,35 +72,92 @@ defmodule AxonnPayments.Providers.AmeriaBank do
   def start(order, return_url, key) do
     mode = mode()
 
-    with {:ok, {client_id, username, password}} <- credentials_or_error(),
-         {:ok, number} <- order_number(key) do
-      body = %{
-        ClientID: client_id,
-        Username: username,
-        Password: password,
-        Amount: amount(order.total_cents),
-        Currency: "051",
-        Description: description(order),
-        OrderID: number,
-        BackURL: back_url(return_url),
-        Opaque: opaque(order),
-        Timeout: @timeout
-      }
+    with :ok <- payable(order),
+         {:ok, credentials} <- credentials_or_error(),
+         {:ok, number} <- order_number(key),
+         {:ok, id} <- init(mode, credentials, order, return_url, number) do
+      case foreign(mode, credentials, id, order) do
+        nil ->
+          {:ok, %{ref: ref(mode, id), redirect: page(mode, id)}}
 
-      case post(mode, "InitPayment", body) do
-        {:ok, %{"PaymentID" => id} = answer} when is_binary(id) and id != "" ->
-          if code(answer) == "1",
-            do: {:ok, %{ref: ref(mode, id), redirect: page(mode, id)}},
-            else: {:error, refusal(answer)}
+        opaque ->
+          Logger.warning(
+            "AmeriaBank order number #{number} already names a paid payment (#{inspect(opaque)}); renumbering"
+          )
 
-        {:ok, answer} ->
-          {:error, refusal(answer)}
-
-        {:error, _reason} = error ->
-          error
+          with {:ok, number} <- renumbered(key),
+               {:ok, id} <- init(mode, credentials, order, return_url, number) do
+            if foreign(mode, credentials, id, order) == nil,
+              do: {:ok, %{ref: ref(mode, id), redirect: page(mode, id)}},
+              else: {:error, :order_number_collision}
+          end
       end
     end
   end
+
+  defp payable(%{total_cents: 0}), do: {:error, :nothing_to_pay}
+
+  defp payable(%{total_cents: cents} = order) when @whole_dram and rem(cents, 100) != 0 do
+    Logger.warning("AmeriaBank takes whole dram only; price #{product(order)} in whole dram")
+
+    {:error, :amount_not_accepted}
+  end
+
+  defp payable(_order), do: :ok
+
+  defp product(order) do
+    case for(
+           %{name: name, unit_cents: cents} <- Map.get(order, :lines, []),
+           rem(cents, 100) != 0,
+           do: name
+         ) do
+      [] -> "order #{order.id}"
+      names -> Enum.join(names, ", ")
+    end
+  end
+
+  defp init(mode, {client_id, username, password}, order, return_url, number) do
+    body = %{
+      ClientID: client_id,
+      Username: username,
+      Password: password,
+      Amount: amount(mode, order.total_cents),
+      Currency: "051",
+      Description: description(order),
+      OrderID: number,
+      BackURL: back_url(return_url),
+      Opaque: opaque(order),
+      Timeout: @timeout
+    }
+
+    case post(mode, "InitPayment", body) do
+      {:ok, %{"PaymentID" => id} = answer} when is_binary(id) and id != "" ->
+        if code(answer) == "1", do: {:ok, id}, else: {:error, refusal(answer)}
+
+      {:ok, answer} ->
+        {:error, refusal(answer)}
+
+      {:error, _reason} = error ->
+        error
+    end
+  end
+
+  defp foreign(mode, {_client_id, username, password}, id, order) do
+    case post(mode, "GetPaymentDetails", %{PaymentID: id, Username: username, Password: password}) do
+      {:ok, details} ->
+        opaque = details["Opaque"]
+
+        if empty?(details) or order_id(opaque) == to_string(order.id), do: nil, else: opaque || ""
+
+      {:error, _unreachable} ->
+        nil
+    end
+  end
+
+  defp empty?(details),
+    do: blank?(details["Opaque"]) and to_string(details["OrderStatus"]) in ["", "0"]
+
+  defp blank?(value), do: value in [nil, ""]
 
   @impl true
   def payment(ref) do
@@ -107,23 +169,172 @@ defmodule AxonnPayments.Providers.AmeriaBank do
              Username: username,
              Password: password
            }) do
-      currency = currency(details["Currency"])
+      {amount, currency} = reported(mode, details)
 
       {:ok,
        %{
          status: status(details["OrderStatus"], ref),
-         amount: minor(details["Amount"], currency),
+         amount: amount,
          currency: currency,
          order_id: order_id(details["Opaque"])
        }}
     end
   end
 
-  @impl true
-  def refund(_ref, _money, _key), do: {:error, :not_supported}
+  defp reported(mode, details) do
+    currency = currency(details["Currency"])
+    amount = minor(details["Amount"], currency)
+
+    with :test <- mode,
+         {@test_amount, "AMD"} <- {amount, currency},
+         {:ok, %{"v" => 1, "o" => o, "a" => a, "c" => c}}
+         when is_binary(o) and is_integer(a) and is_binary(c) <-
+           Jason.decode(details["Opaque"] || "") do
+      {a, c}
+    else
+      _bank -> {amount, currency}
+    end
+  end
 
   @impl true
-  def refund_status(_refund_ref), do: {:error, :not_supported}
+  def refund(ref, %{amount: amount} = money, _key) do
+    refunded = Map.get(money, :refunded, 0)
+
+    with {:ok, mode, id} <- parse_ref(ref),
+         {:ok, credentials} <- credentials_or_error(),
+         {:ok, details} <- details(mode, credentials, id),
+         {:ok, before, target} <- bank_refund(mode, details, refunded, amount) do
+      done = "#{letter(mode)}.#{id}/#{target}"
+
+      case minor(details["RefundedAmount"], "AMD") || 0 do
+        ^target ->
+          {:ok, done}
+
+        ^before ->
+          send_refund(
+            mode,
+            credentials,
+            id,
+            ref,
+            target - before,
+            refunded,
+            amount,
+            details,
+            done
+          )
+
+        total ->
+          Logger.error(
+            "AmeriaBank payment #{id} shows #{total} refunded, not the #{before} refunded here; " <>
+              "a refund was made elsewhere, so nothing was sent"
+          )
+
+          {:error, {:refunded_elsewhere, total}}
+      end
+    end
+  end
+
+  @impl true
+  def refund_status(refund_ref) do
+    with [_ref, m, id, target] <-
+           Regex.run(~r{^([tl])\.([^/]+)/(void|\d+)$}, to_string(refund_ref)),
+         {:ok, credentials} <- credentials_or_error(),
+         mode = if(m == "t", do: :test, else: :live),
+         {:ok, details} <- details(mode, credentials, id) do
+      done? =
+        case target do
+          "void" -> to_string(details["OrderStatus"]) == "3"
+          target -> (minor(details["RefundedAmount"], "AMD") || 0) >= String.to_integer(target)
+        end
+
+      {:ok, if(done?, do: :succeeded, else: :pending)}
+    else
+      nil -> {:error, {:ameriabank, :bad_ref}}
+      {:error, _reason} = error -> error
+    end
+  end
+
+  defp details(mode, {_client_id, username, password}, id),
+    do: post(mode, "GetPaymentDetails", %{PaymentID: id, Username: username, Password: password})
+
+  defp bank_refund(:live, _details, refunded, amount), do: {:ok, refunded, refunded + amount}
+
+  defp bank_refund(:test, details, refunded, amount) do
+    case Jason.decode(details["Opaque"] || "") do
+      {:ok, %{"v" => 1, "a" => total}} when is_integer(total) and total > 0 ->
+        scale = &div(@test_amount * &1, total)
+        {:ok, scale.(refunded), scale.(refunded + amount)}
+
+      _foreign ->
+        {:error, {:ameriabank, :no_order_total}}
+    end
+  end
+
+  defp send_refund(_mode, _credentials, _id, _ref, 0, _refunded, _amount, _details, done),
+    do: {:ok, done}
+
+  defp send_refund(mode, credentials, id, ref, step, refunded, amount, details, done) do
+    {_client_id, username, password} = credentials
+
+    answer =
+      post(mode, "RefundPayment", %{
+        PaymentID: id,
+        Username: username,
+        Password: password,
+        Amount: Jason.Fragment.new(Money.to_decimal_string(step, "AMD"))
+      })
+
+    case answer do
+      {:ok, answer} ->
+        cond do
+          code(answer) == "00" ->
+            {:ok, done}
+
+          code(answer) in unsettled_codes() and refunded == 0 and whole?(mode, details, amount) and
+              voidable?(ref) ->
+            void(mode, credentials, id)
+
+          code(answer) in unsettled_codes() ->
+            {:error, :awaiting_settlement}
+
+          true ->
+            {:error, refusal(answer)}
+        end
+
+      {:error, _reason} = error ->
+        error
+    end
+  end
+
+  defp whole?(mode, details, amount) do
+    {total, _currency} = reported(mode, details)
+    total == amount
+  end
+
+  defp voidable?(ref) do
+    case Regex.run(~r/\.(\d+)$/, ref) do
+      [_suffix, expires] ->
+        started = String.to_integer(expires) - @timeout - @grace
+        DateTime.to_unix(DateTime.utc_now()) - started < @void_window
+
+      nil ->
+        false
+    end
+  end
+
+  defp void(mode, {_client_id, username, password}, id) do
+    case post(mode, "CancelPayment", %{PaymentID: id, Username: username, Password: password}) do
+      {:ok, answer} ->
+        if code(answer) == "00",
+          do: {:ok, "#{letter(mode)}.#{id}/void"},
+          else: {:error, refusal(answer)}
+
+      {:error, _reason} = error ->
+        error
+    end
+  end
+
+  defp unsettled_codes, do: Enum.map(config()[:unsettled_codes] || [], &to_string/1)
 
   defp order_number(key) do
     case order_numbers() do
@@ -132,14 +343,32 @@ defmodule AxonnPayments.Providers.AmeriaBank do
 
       source ->
         case source.number(key) do
-          {:ok, n, _taken} when is_integer(n) and n >= 1 and n <= @max_order_number -> {:ok, n}
-          {:ok, n, _taken} -> {:error, {:order_number_out_of_range, n}}
-          {:error, _reason} = error -> error
+          {:ok, _n, {:existing, %DateTime{} = taken_at}} = taken ->
+            if DateTime.diff(DateTime.utc_now(), taken_at) > @timeout,
+              do: renumbered(key),
+              else: in_range(taken)
+
+          taken ->
+            in_range(taken)
         end
     end
   end
 
-  defp amount(cents), do: Jason.Fragment.new(Money.to_decimal_string(cents, "AMD"))
+  defp renumbered(key) do
+    case order_numbers().renumber(key) do
+      {:ok, n} -> in_range({:ok, n, :new})
+      {:error, _reason} = error -> error
+    end
+  end
+
+  defp in_range({:ok, n, _taken}) when is_integer(n) and n >= 1 and n <= @max_order_number,
+    do: {:ok, n}
+
+  defp in_range({:ok, n, _taken}), do: {:error, {:order_number_out_of_range, n}}
+  defp in_range({:error, _reason} = error), do: error
+
+  defp amount(:test, _cents), do: Jason.Fragment.new(Money.to_decimal_string(@test_amount, "AMD"))
+  defp amount(:live, cents), do: Jason.Fragment.new(Money.to_decimal_string(cents, "AMD"))
 
   defp description(order) do
     prefix =
@@ -178,11 +407,21 @@ defmodule AxonnPayments.Providers.AmeriaBank do
     end
   end
 
+  defp expired?(ref) do
+    case Regex.run(~r/\.(\d+)$/, ref) do
+      [_suffix, expires] -> String.to_integer(expires) < DateTime.to_unix(DateTime.utc_now())
+      nil -> false
+    end
+  end
+
   defp letter(:test), do: "t"
   defp letter(:live), do: "l"
 
   defp status(order_status, ref) do
     case to_string(order_status) do
+      code when code in ["", "0"] ->
+        if expired?(ref), do: :canceled, else: :pending
+
       "2" ->
         :succeeded
 
