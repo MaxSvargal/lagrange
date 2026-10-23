@@ -201,9 +201,9 @@
     ],
     framework: [
       "packages/axonn_engine/",
+      "packages/axonn_observability/",
       "packages/axonn_test_kit_web/",
       "packages/axonn_web_kit/",
-      "apps/axonn/lib/axonn/observability/",
       "apps/axonn_web/lib/axonn_web.ex",
       "apps/axonn_web/lib/axonn_web/auth/",
       "apps/axonn_web/lib/axonn_web/auth_overrides.ex",

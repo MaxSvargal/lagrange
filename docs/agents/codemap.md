@@ -24,7 +24,7 @@ Rows marked (P) are in `packages/axonn_platform/lib/axonn`, the rest in
 | `storage/` (P) | 12 | The only module that runs `git` (`repository.ex`), workspaces, object storage, content sniffing | none |
 | `verification/` (P) | 3 | Recorded check violations (`Axonn.Verification.Violation`) and the platform recorder | `verification` |
 | `effects/` + `effects.ex` (P) | 6 | The transactional outbox of declared side effects (`platform/FR-021`): `Run` rows, their `RunEffect` job, retention (`:prune`); the `effects` section is in `packages/axonn_resource` | `platform` |
-| `observability/` | 10 | Telemetry derived from declarations (`observability/FR-001`..`FR-009`): names, the event catalog, `metrics/0`, alert rules, the Ash tracer, the health sweep, funnel events; the emit primitives and the `observability` section are in `packages/axonn_resource` | `observability` |
+| `observability/` | — | Not here: `packages/axonn_observability` (below); its tables' migrations and snapshots stay in `apps/axonn/priv` | `observability` |
 | `webhooks/` + `webhooks.ex` (P) | 15 | Signed outbound webhooks and verified inbound ones (`webhooks/FR-001`..`FR-004`): endpoints, deliveries and their `:deliver_webhook` effect, signing, inbound sources and receipts; the engine's outward events are `engine/event_catalogue.ex` | `webhooks` |
 | `http/` + `http.ex` (P) | 2 | The capped HTTP client (`Axonn.Http`) and where an outbound request may go (`http/destination.ex`) | none |
 | `assets/` (P) | 9 | Project assets and tags | `assets` |
@@ -91,6 +91,7 @@ and it has its own daisyUI components. Capability: `admin-console`.
 | `sdk/axonn_app/` | The tenant SDK's runtime (`platform/FR-014`): the database extensions, the probe and the wiring check; no Igniter |
 | `sdk/axonn_ai/`, `sdk/axonn_payments/` | The tenant SDK's runtime packages, installed as catalog items from their `priv/items/`; no `sdk/` package depends on Axonn (`platform/FR-011`) |
 | `packages/axonn_test_kit_web/` | The web test kits (`testing/FR-036`): `AxonnWeb.Journey`, `AxonnWeb.Surface.Test`, `Axonn.Examples.Routes`; options in `config :axonn_test_kit_web` |
+| `packages/axonn_observability/` | Telemetry derived from declarations (`observability/FR-001`..`FR-009`): names, the event catalog, `metrics/0`, rollups, alert rules and objectives, the Ash tracer, the health sweep, queue depth, step cost, funnel events; the emit primitives and the `observability` section are in `packages/axonn_resource`. `test/`: the domain, span, objectives and rollup tests over the platform's test repo; the tests that need product fixtures stay in `apps/axonn/test/axonn/observability` |
 | `packages/axonn_web_kit/` | Web code both apps share: downloads, security headers, origins, live revocation, passkey JS |
 | `openspec/specs/<capability>/` | How the system behaves today |
 | `openspec/changes/` | Work in flight; `archive/` is frozen history |
