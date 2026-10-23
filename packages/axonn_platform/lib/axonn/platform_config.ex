@@ -11,6 +11,10 @@ defmodule Axonn.Platform.Config do
   @spec all() :: keyword()
   def all, do: Axonn.Config.get_env(@app, Axonn.Platform, [])
 
+  @doc "Every key `app` configures."
+  @spec all_env(atom()) :: keyword()
+  def all_env(app), do: Application.get_all_env(app)
+
   @doc "The repo every platform resource and query writes through."
   @spec repo() :: module()
   defdelegate repo, to: Axonn.Resource

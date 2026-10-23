@@ -59,7 +59,7 @@ defmodule Axonn.Tracing do
   @doc """
   Attaches tracing when the configuration asks for it; otherwise does nothing.
 
-  Called once from `Axonn.Application.start/2`.
+  Called once from `Axonn.Platform.Application.boot!/0`.
   """
   @spec setup() :: :ok
   def setup do

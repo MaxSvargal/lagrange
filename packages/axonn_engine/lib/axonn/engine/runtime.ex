@@ -153,7 +153,7 @@ defmodule Axonn.Engine.Runtime do
 
   @doc """
   Raises unless `stop_grace_ms/0` is above the driver's own escalation,
-  `interrupt_grace_ms + exit_grace_ms`. `Axonn.Application.start/2` calls it.
+  `interrupt_grace_ms + exit_grace_ms`. `Axonn.Platform.Application.boot!/0` calls it.
 
   ⚠️ A watcher that kills before the driver has closed and waited out its
   child ends the turn with no `result`, so a stop that could have been metered

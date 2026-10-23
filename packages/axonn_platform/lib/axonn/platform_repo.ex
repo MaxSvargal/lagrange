@@ -4,7 +4,8 @@ defmodule Axonn.Platform.Repo do
   (`platform/FR-047`): `use Axonn.Platform.Repo, otp_app: :app`.
 
   `pool_size: Module` replaces a configured `pool_size: :derived` with
-  `Module.default()`; a configured `{m, f, a}` pool size is replaced with its
+  `Module.default(otp_app: app)`, as `Axonn.Platform.Repo.PoolSize` derives
+  it; a configured `{m, f, a}` pool size is replaced with its
   result.
   """
 
@@ -28,7 +29,8 @@ defmodule Axonn.Platform.Repo do
       end
 
       if unquote(pool_size) do
-        defp __pool_size__(:derived), do: unquote(pool_size).default()
+        defp __pool_size__(:derived),
+          do: unquote(pool_size).default(otp_app: unquote(otp_app))
       end
 
       defp __pool_size__({m, f, a}), do: apply(m, f, a)

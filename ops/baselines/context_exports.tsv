@@ -1,29 +1,29 @@
 # The ceiling of each context's listed exports (platform/FR-031). Lower a
 # number when its context lists fewer; raising one is a reviewed decision.
-Accounts	17	# change: share-the-organization-surface
+Accounts	18	# change: run-the-engine-without-the-builder
 Assets	1
-Axonn	15	# change: run-the-engine-without-the-builder
+Axonn	16	# change: run-the-engine-without-the-builder
 Billing	2	# change: refine-the-platform-and-framework
-Build	31	# change: run-the-engine-without-the-builder
+Build	32	# change: move-the-product-out-of-the-engine
 Deliverables	0
 Design	92	# change: open-a-design-in-its-own-tab
 Effects	0
-Engine	116	# change: refine-the-platform-and-framework
-Hosting	37	# change: refine-the-platform-and-framework
+Engine	123	# change: run-the-engine-without-the-builder
+Hosting	36	# change: run-the-engine-without-the-builder
 Http	2
 Mailer	2
 Metering	2
 ModelAccess	12
 Observability	0
-Operators	8
+Operators	9	# change: run-the-engine-without-the-builder
 Passkeys	6
 Product	3	# change: refine-the-platform-and-framework
 Release	1
-Repo	2
+Repo	1
 Routing	12
 Storage	8
 Studio	10	# change: move-the-product-out-of-the-engine
-Tenancy	9
+Tenancy	10	# change: run-the-engine-without-the-builder
 Tracing	1
 Verification	1	# change: refine-the-platform-and-framework
 Webhooks	1

@@ -193,9 +193,20 @@ defmodule Ops.Gates.SourceRules.Core do
       ),
       requires(
         "tracing_wired",
-        "apps/axonn/lib/axonn/application.ex",
+        "packages/axonn_model_access/lib/axonn/model_access/platform_application.ex",
         ast(&match?({{:., _, [{:__aliases__, _, [:Axonn, :Tracing]}, :setup]}, _, []}, &1)),
-        "Axonn.Application.start/2 no longer calls Axonn.Tracing.setup/0"
+        "Axonn.Platform.Application.boot!/0 no longer calls Axonn.Tracing.setup/0"
+      ),
+      requires(
+        "tracing_wired",
+        "apps/axonn/lib/axonn/application.ex",
+        ast(
+          &match?(
+            {{:., _, [{:__aliases__, _, [:Axonn, :Platform, :Application]}, :boot!]}, _, []},
+            &1
+          )
+        ),
+        "Axonn.Application.start/2 no longer calls Axonn.Platform.Application.boot!/0"
       ),
       requires(
         "agent_kit_generator",
