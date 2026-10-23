@@ -9,13 +9,15 @@ defmodule AxonnWebKit.MixProject do
       version: @version,
       elixir: "~> 1.18",
       elixirc_paths: elixirc_paths(Mix.env()),
+      compilers: [:boundary, :phoenix_live_view] ++ Mix.compilers(),
       start_permanent: false,
       deps: deps(),
       lockfile: lockfile(),
       deps_path: deps_path(),
       description:
-        "The web code two Axonn apps share: streamed downloads, security headers, " <>
-          "endpoint origins, live session revocation and the passkey ceremony JS.",
+        "The web framework an Axonn product mounts: the studio shell, sign-in, " <>
+          "organizations and invitations, plugs and live hooks, the internal endpoint, " <>
+          "streamed downloads, security headers and the passkey ceremony JS.",
       package: [
         licenses: ["MIT"],
         links: %{},
@@ -43,11 +45,34 @@ defmodule AxonnWebKit.MixProject do
   defp deps do
     [
       {:gatehouse, path: "../../sdk/gatehouse", only: :test},
+      {:axonn_resource, path: "../axonn_resource", env: Mix.env()},
+      {:axonn_engine, path: "../axonn_engine", env: Mix.env()},
+      {:axonn_platform, path: "../axonn_platform", env: Mix.env()},
       {:plug, "~> 1.15"},
       {:phoenix, "~> 1.8.7"},
+      {:phoenix_ecto, "~> 4.5"},
+      {:phoenix_html, "~> 4.1"},
       {:phoenix_live_view, "~> 1.2"},
+      {:ash, "~> 3.0"},
+      {:ash_authentication, "~> 4.0"},
+      {:ash_authentication_phoenix, "~> 2.0"},
+      {:ecto_sql, "~> 3.13"},
+      {:gettext, "~> 1.0"},
+      {:hammer, "~> 7.0"},
+      {:jason, "~> 1.2"},
+      {:mdex, "~> 0.13"},
+      {:telemetry_metrics, "~> 1.0"},
+      {:tw_merge, "~> 0.1"},
+      {:boundary, "~> 0.10", runtime: false},
+      {:lucide,
+       github: "lucide-icons/lucide",
+       tag: "1.48.0",
+       sparse: "icons",
+       app: false,
+       compile: false,
+       depth: 1},
       {:lazy_html, ">= 0.1.0", only: :test},
-      {:stream_data, "~> 1.0", only: :test}
+      {:stream_data, "~> 1.0"}
     ]
   end
 end

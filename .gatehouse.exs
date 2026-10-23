@@ -53,7 +53,10 @@
         "mix ops.domain_graph --write-baseline"
     }
   ],
-  boundary: [baseline: "ops/baselines/boundary_opt_outs.tsv", apps: "apps/*"],
+  boundary: [
+    baseline: "ops/baselines/boundary_opt_outs.tsv",
+    apps: "{apps,packages}/*"
+  ],
   mutation: [recorder: Gatehouse.OpenSpec.MutationRecorder],
   graph: [
     layers: "ops/layers.exs",

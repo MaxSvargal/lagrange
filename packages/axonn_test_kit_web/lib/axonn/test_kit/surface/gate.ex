@@ -534,10 +534,9 @@ if Mix.env() == :test do
       gettext = AxonnWeb.Surface.Test.gettext()
 
       path =
-        Application.app_dir(
-          gettext.__gettext__(:otp_app),
-          Path.join(gettext.__gettext__(:priv), "#{locale}/LC_MESSAGES/#{domain}.po")
-        )
+        gettext.__gettext__(:priv)
+        |> Path.expand(Application.app_dir(gettext.__gettext__(:otp_app)))
+        |> Path.join("#{locale}/LC_MESSAGES/#{domain}.po")
 
       with true <- File.exists?(path),
            {:ok, messages} <- Expo.PO.parse_file(path) do

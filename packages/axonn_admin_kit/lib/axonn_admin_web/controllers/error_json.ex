@@ -1,0 +1,9 @@
+defmodule AxonnAdminWeb.ErrorJSON do
+  @moduledoc """
+  Renders JSON errors as `%{errors: %{detail: status message}}`.
+  """
+
+  def render(template, _assigns) do
+    %{errors: %{detail: Phoenix.Controller.status_message_from_template(template)}}
+  end
+end
