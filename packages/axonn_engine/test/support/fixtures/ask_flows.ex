@@ -239,7 +239,7 @@ defmodule Axonn.Engine.Test.AskFlows.Jobs do
       run: B.Job,
       every: 1_000,
       deadline: 10_000,
-      label: "Rendering",
+      label: "Awaiting render",
       description: "Waits for the provider's render."
     )
 

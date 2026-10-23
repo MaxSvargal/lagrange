@@ -20,7 +20,7 @@ Tests stand on `axonn_test_kit`: its cases, helpers and tiers, one practice to a
 - **wait-on-events**: `listen/1`, then `assert_event/2` or `refute_event/2`, never a poll.
 - **explicit-collaborators**: `with_config/2` and `without_config/2` instead of `Application.put_env`; `stub_port/2` and `expect_port/3` for a collaborator behind a port.
 - **explicit-environment**: `with_env/1` instead of `System.put_env`.
-- **owner-per-test**: `DataCase` checks out a sandbox owner per test, so every module is `async: true`; never shared mode.
+- **owner-per-test**: `DataCase` checks out a sandbox owner per test, so every module is `async: true`; never shared mode. A resource async modules share is claimed with `use Shares` and a `shares:` moduletag.
 - **seed-state-directly**: `seed!/2` writes the rows a test starts from, not a chain of actions.
 - **quarantine-with-an-owner**: a flaky test gets `@tag :quarantine` with its owner, never a retry or a skip.
 - **declared-tiers**: `test/test_helper.exs` calls `start/1`; a slow or external test carries its tier's tag.

@@ -49,7 +49,7 @@ defmodule Axonn.Engine.Test.StartFlows.Reel do
       run: Priced,
       variants: 3,
       ask: :step_pick,
-      label: "Drafting",
+      label: "Drafting versions",
       description: "Drafts three versions."
     )
 
@@ -106,7 +106,7 @@ defmodule Axonn.Engine.Test.StartFlows.Clip do
     step(:clip_post,
       run: Post,
       inputs: [:clip_cut],
-      label: "Posting",
+      label: "Sharing",
       description: "Posts the cut."
     )
   end

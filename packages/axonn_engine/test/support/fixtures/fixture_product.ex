@@ -29,7 +29,7 @@ defmodule Axonn.Engine.Test.FixtureProduct do
   roles do
     role(:report_writer,
       module: Axonn.Engine.Test.FixtureProduct.Writer,
-      label: "Writing",
+      label: "Writing the report",
       description: "Writes the report the instruction asks for."
     )
 

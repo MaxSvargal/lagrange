@@ -40,14 +40,14 @@ defmodule Gatehouse.Graph.Migrations do
   defp def_body(_), do: []
 
   @sql [
-    ~r/ALTER\s+TABLE\s+(?:IF\s+EXISTS\s+)?(?:ONLY\s+)?"?(?:public"?\."?)?(\w+)/i,
-    ~r/CREATE\s+(?:UNIQUE\s+)?INDEX\s+(?:CONCURRENTLY\s+)?(?:IF\s+NOT\s+EXISTS\s+)?(?:"?\w+"?\s+)?ON\s+(?:ONLY\s+)?"?(?:public"?\."?)?(\w+)/i,
-    ~r/CREATE\s+TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?"?(?:public"?\."?)?(\w+)/i,
-    ~r/DROP\s+TABLE\s+(?:IF\s+EXISTS\s+)?"?(?:public"?\."?)?(\w+)/i,
-    ~r/(?:CREATE|DROP)\s+(?:OR\s+REPLACE\s+)?TRIGGER\s+(?:IF\s+EXISTS\s+)?"?\w+"?\s+(?:(?:BEFORE|AFTER|INSTEAD\s+OF)\s+[\w\s,]+?\s+)?ON\s+"?(?:public"?\."?)?(\w+)/i,
+    ~r/ALTER\s+TABLE\s+(?>(?:IF\s+EXISTS\s+)?)(?:ONLY\s+)?"?(?:public"?\."?)?(\w+)/i,
+    ~r/CREATE\s+(?:UNIQUE\s+)?INDEX\s+(?:CONCURRENTLY\s+)?(?>(?:IF\s+NOT\s+EXISTS\s+)?)(?:"?\w+"?\s+)?ON\s+(?:ONLY\s+)?"?(?:public"?\."?)?(\w+)/i,
+    ~r/CREATE\s+TABLE\s+(?>(?:IF\s+NOT\s+EXISTS\s+)?)"?(?:public"?\."?)?(\w+)/i,
+    ~r/DROP\s+TABLE\s+(?>(?:IF\s+EXISTS\s+)?)"?(?:public"?\."?)?(\w+)/i,
+    ~r/(?:CREATE|DROP)\s+(?:OR\s+REPLACE\s+)?TRIGGER\s+(?>(?:IF\s+EXISTS\s+)?)"?\w+"?\s+(?:(?:BEFORE|AFTER|INSTEAD\s+OF)\s+[\w\s,]+?\s+)?ON\s+"?(?:public"?\."?)?(\w+)/i,
     ~r/COMMENT\s+ON\s+(?:TABLE|COLUMN)\s+"?(?:public"?\."?)?(\w+)/i,
     ~r/TRUNCATE\s+(?:TABLE\s+)?"?(?:public"?\."?)?(\w+)/i,
-    ~r/(?:CREATE|DROP)\s+(?:OR\s+REPLACE\s+)?VIEW\s+(?:IF\s+EXISTS\s+)?"?(?:public"?\."?)?(\w+)/i
+    ~r/(?:CREATE|DROP)\s+(?:OR\s+REPLACE\s+)?VIEW\s+(?>(?:IF\s+EXISTS\s+)?)"?(?:public"?\."?)?(\w+)/i
   ]
 
   @dml_sql [
@@ -57,8 +57,8 @@ defmodule Gatehouse.Graph.Migrations do
   ]
 
   @index_sql [
-    ~r/DROP\s+INDEX\s+(?:CONCURRENTLY\s+)?(?:IF\s+EXISTS\s+)?"?(?:public"?\."?)?(\w+)/i,
-    ~r/ALTER\s+INDEX\s+(?:IF\s+EXISTS\s+)?"?(?:public"?\."?)?(\w+)/i
+    ~r/DROP\s+INDEX\s+(?:CONCURRENTLY\s+)?(?>(?:IF\s+EXISTS\s+)?)"?(?:public"?\."?)?(\w+)/i,
+    ~r/ALTER\s+INDEX\s+(?>(?:IF\s+EXISTS\s+)?)"?(?:public"?\."?)?(\w+)/i
   ]
 
   @platform_sql [

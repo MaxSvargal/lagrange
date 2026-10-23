@@ -21,7 +21,7 @@ defmodule Axonn.Metering.Workers.MeteringWriter do
   duplicating the list.
   """
   @spec events() :: [[atom()]]
-  def events, do: [[:axonn, :metering, :late_rereport], [:axonn, :metering, :priced]]
+  def events, do: [[:axonn, :metering, :late_rereported], [:axonn, :metering, :priced]]
 
   @impl Oban.Worker
   def perform(%Oban.Job{args: args, attempt: attempt, max_attempts: max_attempts}) do
@@ -63,7 +63,7 @@ defmodule Axonn.Metering.Workers.MeteringWriter do
   defp note_late_rereport(record, attrs) do
     if Metering.late_rereport?(record) do
       :telemetry.execute(
-        [:axonn, :metering, :late_rereport],
+        [:axonn, :metering, :late_rereported],
         %{window_ms: Metering.Bounds.deduplication_window_ms()},
         %{
           source: attrs[:source],
