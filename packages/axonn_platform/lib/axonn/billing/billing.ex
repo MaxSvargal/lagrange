@@ -61,6 +61,12 @@ defmodule Axonn.Billing do
     end
 
     resource Axonn.Billing.ProviderEvent
+
+    resource Axonn.Billing.OrderNumber do
+      define(:take_order_number, action: :take)
+      define(:renumber_order_number, action: :renumber)
+      define(:current_order_number, action: :current, args: [:key])
+    end
     resource Axonn.Billing.UsageReport
 
     resource Axonn.Billing.CreditPack do
