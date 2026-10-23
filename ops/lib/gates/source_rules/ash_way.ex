@@ -28,6 +28,17 @@ defmodule Ops.Gates.SourceRules.AshWay do
     "packages/axonn_engine/lib/axonn/engine/performance/percentile.ex" =>
       "an `AshPostgres.CustomAggregate`, whose callback returns an `Ecto.Query.dynamic` " <>
         "by contract; the aggregate itself is declared on the resource",
+    "packages/axonn_engine/lib/axonn/engine/performance.ex" =>
+      "runs the performance page's grouped percentile reads with a timeout; " <>
+        "no Ash aggregate groups by a column, and one aggregate per group grew " <>
+        "the statement past 100 KB",
+    "packages/axonn_engine/lib/axonn/engine/performance/roles.ex" =>
+      "per-role percentiles in one GROUP BY over a query compiled from an Ash " <>
+        "filter via `Ash.Query.data_layer_query/1`; no Ash aggregate groups by a column",
+    "packages/axonn_engine/lib/axonn/engine/performance/stages.ex" =>
+      "per-role (and per-digest) stage figures in one GROUP BY over queries " <>
+        "compiled from Ash filters via `Ash.Query.data_layer_query/1`; no Ash " <>
+        "aggregate groups by a column",
     "packages/axonn_engine/lib/axonn/engine/teardown.ex" =>
       "cancels `Oban.Job` rows by `args->>'run_id'`; no Ash resource owns `oban_jobs`",
     "packages/axonn_platform/lib/axonn/tenancy/fair_engine.ex" =>

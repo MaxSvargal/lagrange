@@ -13,10 +13,12 @@ defmodule Axonn.Engine.Performance.Stages do
     * `tools`, the tools most called, as `%{name:, calls:}`.
 
   Everything is computed in the database, filtered on
-  `engine_stages.started_at` (indexed): each stage's account summed from its
-  invocations, a replayed call left out (`agents/FR-436`), walls from `RunWall` and tool calls from the counts each stage
-  recorded with its account (`StageToolCount`), with no join to consumption. A figure of an empty
-  group is `nil`, never `0`.
+  `engine_stages.started_at` (indexed), in statements grouped by role (and
+  digest): each stage's account summed from its invocations once, a replayed
+  call left out (`agents/FR-436`), walls from `RunWall` and tool calls from
+  the counts each stage recorded with its account (`StageToolCount`), with no
+  join to consumption. A figure of an empty group is `nil`, never `0`. Only
+  the platform admin reaches the action, so the reads apply no row policy.
 
   A stage with no manifest (recorded before manifests existed) counts toward
   its role, and under the split it groups under digest `nil`, "no
@@ -25,11 +27,14 @@ defmodule Axonn.Engine.Performance.Stages do
   use Ash.Resource.Actions.Implementation
 
   import Ash.Expr, only: [expr: 1]
+
+  import Ecto.Query,
+    only: [from: 2, exclude: 2, group_by: 3, select: 3, select_merge: 3, subquery: 1]
+
   require Ash.Query
 
   alias Axonn.Engine.Invocation
   alias Axonn.Engine.Performance
-  alias Axonn.Engine.Performance.Percentile
   alias Axonn.Engine.Pipelines
   alias Axonn.Engine.Role
   alias Axonn.Engine.Stage
@@ -39,12 +44,15 @@ defmodule Axonn.Engine.Performance.Stages do
   @tokens ~w(input_tokens output_tokens cache_read_tokens cache_write_tokens)a
   @medians [:cost_usd, :turns, :tool_calls]
   @tools_shown 5
+  @summed_figures @tokens ++ @medians
+  @percentiles [{:p50_ms, 0.5, :duration}, {:p95_ms, 0.95, :duration}] ++
+                 Enum.flat_map(@tokens, &[{:"p50_#{&1}", 0.5, &1}, {:"p95_#{&1}", 0.95, &1}]) ++
+                 Enum.map(@medians, &{:"p50_#{&1}", 0.5, &1})
 
   @impl true
-  def run(input, _opts, context) do
+  def run(input, _opts, _context) do
     %{from: from, to: to} = input.arguments
     split = Map.get(input.arguments, :split)
-    opts = Ash.Context.to_opts(context)
     pipeline = Pipelines.name(input.arguments[:pipeline])
 
     period = %{
@@ -55,11 +63,11 @@ defmodule Axonn.Engine.Performance.Stages do
       roles: Enum.filter(Role.values(), &Pipelines.declares?(pipeline, :role, &1))
     }
 
-    with {:ok, groups} <- groups(split, period, opts),
-         {:ok, codes} <- codes(period, opts),
-         {:ok, tools} <- tool_names(period, opts),
-         {:ok, rows} <-
-           Performance.each_group(groups, &group(&1, split, period, codes, tools, opts)) do
+    with {:ok, stages} <- stage_figures(period, split),
+         {:ok, walled} <- walled(period, split),
+         {:ok, walls} <- wall_counts(period, split),
+         {:ok, tools} <- tool_calls(period, split) do
+      rows = rows(split, period.roles, stages, walled, walls, tools)
       {:ok, rows ++ empty_roles(split, rows, period.roles)}
     end
   end
@@ -102,49 +110,6 @@ defmodule Axonn.Engine.Performance.Stages do
     end
   end
 
-  # The digests of the stages started in the period: a handful of rows, one
-  # per configuration the period ran.
-  defp groups(nil, _period, _opts), do: {:ok, [:all]}
-
-  defp groups(:manifest, period, opts) do
-    period
-    |> stages()
-    |> Ash.Query.distinct(:manifest_digest)
-    |> Ash.Query.select([:manifest_digest])
-    |> Ash.read(opts)
-    |> case do
-      {:ok, rows} -> {:ok, rows |> Enum.map(& &1.manifest_digest) |> Enum.sort()}
-      error -> error
-    end
-  end
-
-  # The wall codes met by the period's stages; bounded by the code table.
-  defp codes(period, opts) do
-    period
-    |> walls()
-    |> Ash.Query.distinct(:code)
-    |> Ash.Query.select([:code])
-    |> Ash.read(opts)
-    |> case do
-      {:ok, rows} -> {:ok, rows |> Enum.map(& &1.code) |> Enum.sort()}
-      error -> error
-    end
-  end
-
-  # The tool names the period's stages called; bounded by the tools a role
-  # is granted, so one row per name.
-  defp tool_names(period, opts) do
-    period
-    |> tool_counts()
-    |> Ash.Query.distinct(:tool)
-    |> Ash.Query.select([:tool])
-    |> Ash.read(opts)
-    |> case do
-      {:ok, rows} -> {:ok, rows |> Enum.map(& &1.tool) |> Enum.sort()}
-      error -> error
-    end
-  end
-
   defp stages(period) do
     Stage
     |> Ash.Query.filter(
@@ -172,128 +137,151 @@ defmodule Axonn.Engine.Performance.Stages do
     |> Performance.of_origins(:via_run, period.origins)
   end
 
-  defp group(digest, split, period, codes, tools, opts) do
-    with {:ok, stage_figures} <-
-           Ash.aggregate(within(stages(period), digest), stage_aggregates(), opts),
-         {:ok, wall_figures} <- wall_figures(digest, period, codes, opts),
-         {:ok, tool_figures} <- tool_figures(digest, period, tools, opts) do
-      figures = Map.merge(stage_figures, Map.merge(wall_figures, tool_figures))
+  # Each stage's account summed from its invocations once, by one join, then
+  # the percentiles over each role (and digest): the statement's size does
+  # not grow with the roles, figures, wall codes or tools.
+  defp stage_figures(period, split) do
+    with {:ok, stages} <- Ash.Query.data_layer_query(stages(period)) do
+      stages =
+        stages
+        |> exclude(:select)
+        |> select([s], %{
+          id: s.id,
+          role: s.role,
+          manifest_digest: s.manifest_digest,
+          started_at: s.started_at,
+          finished_at: s.finished_at
+        })
 
-      rows =
-        for role <- period.roles,
-            split == nil or (figures[name(role, :stages)] || 0) > 0 do
-          row(role, figures, codes, tools, label(split, digest))
-        end
+      per_stage =
+        Enum.reduce(
+          @summed_figures,
+          from(s in subquery(stages),
+            left_join: i in "engine_invocations",
+            on: i.stage_id == s.id and i.origin != "replayed",
+            group_by: [s.id, s.role, s.manifest_digest, s.started_at, s.finished_at],
+            select: %{
+              role: s.role,
+              manifest_digest: s.manifest_digest,
+              finished: not is_nil(s.finished_at),
+              duration:
+                fragment("extract(epoch from (? - ?)) * 1000", s.finished_at, s.started_at)
+            }
+          ),
+          &select_merge(&2, [_s, i], %{^&1 => sum(field(i, ^&1))})
+        )
 
-      {:ok, rows}
+      from(f in subquery(per_stage),
+        group_by: f.role,
+        select: %{role: f.role, stages: count(), completed: filter(count(), f.finished)}
+      )
+      |> Performance.select_percentiles(@percentiles)
+      |> by_digest(split)
+      |> Performance.all()
     end
   end
 
-  defp within(query, :all), do: query
-  defp within(query, nil), do: Ash.Query.filter(query, is_nil(manifest_digest))
-  defp within(query, digest), do: Ash.Query.filter(query, manifest_digest == ^digest)
+  defp by_digest(query, nil), do: query
 
-  defp stage_aggregates do
-    Enum.flat_map(Role.values(), fn role ->
-      on_role = [filter: expr(role == ^role)]
+  defp by_digest(query, :manifest) do
+    query
+    |> group_by([f], f.manifest_digest)
+    |> select_merge([f], %{manifest_digest: f.manifest_digest})
+  end
 
-      [
-        {name(role, :stages), :count, query: on_role},
-        {name(role, :completed), :count,
-         query: [filter: expr(role == ^role and not is_nil(finished_at))]},
-        {name(role, :p50_ms), :custom, percentile(0.5, :duration, on_role)},
-        {name(role, :p95_ms), :custom, percentile(0.95, :duration, on_role)}
-      ] ++
-        Enum.flat_map(@tokens, fn kind ->
-          [
-            {name(role, :"p50_#{kind}"), :custom, percentile(0.5, {:invoked, kind}, on_role)},
-            {name(role, :"p95_#{kind}"), :custom, percentile(0.95, {:invoked, kind}, on_role)}
-          ]
-        end) ++
-        Enum.map(
-          @medians,
-          &{name(role, :"p50_#{&1}"), :custom, percentile(0.5, {:invoked, &1}, on_role)}
-        )
+  defp walled(period, split) do
+    on_stage(walls(period), [:stage_id], split, fn query ->
+      select(query, [w, s], %{role: s.role, walled: count(w.stage_id, :distinct)})
     end)
   end
 
-  defp percentile(p, of, on_role),
-    do: [type: :float, implementation: {Percentile, p: p, of: of}, query: on_role]
-
-  defp wall_figures(digest, period, codes, opts) do
-    in_period = period |> walls() |> stage_within(digest)
-
-    aggregates =
-      Enum.flat_map(Role.values(), fn role ->
-        [
-          {name(role, :walled), :count,
-           field: :stage_id, uniq?: true, query: [filter: expr(stage.role == ^role)]}
-          | for code <- codes do
-              {wall_name(role, code), :count,
-               query: [filter: expr(stage.role == ^role and code == ^code)]}
-            end
-        ]
-      end)
-
-    Ash.aggregate(in_period, aggregates, opts)
+  defp wall_counts(period, split) do
+    on_stage(walls(period), [:stage_id, :code], split, fn query ->
+      query
+      |> group_by([w], w.code)
+      |> select([w, s], %{role: s.role, code: w.code, count: count()})
+    end)
   end
 
-  defp stage_within(query, :all), do: query
-  defp stage_within(query, nil), do: Ash.Query.filter(query, is_nil(stage.manifest_digest))
-
-  defp stage_within(query, digest),
-    do: Ash.Query.filter(query, stage.manifest_digest == ^digest)
-
-  defp tool_figures(_digest, _period, [], _opts), do: {:ok, %{}}
-
-  defp tool_figures(digest, period, tools, opts) do
-    in_period = period |> tool_counts() |> stage_within(digest)
-
-    aggregates =
-      for role <- Role.values(), {tool, index} <- Enum.with_index(tools) do
-        {tool_name(role, index), :sum,
-         field: :calls, query: [filter: expr(stage.role == ^role and tool == ^tool)]}
-      end
-
-    Ash.aggregate(in_period, aggregates, opts)
+  defp tool_calls(period, split) do
+    on_stage(tool_counts(period), [:stage_id, :tool, :calls], split, fn query ->
+      query
+      |> group_by([t], t.tool)
+      |> select([t, s], %{role: s.role, tool: t.tool, calls: type(sum(t.calls), :integer)})
+    end)
   end
 
-  defp row(role, figures, codes, tools, label) do
-    stages = figures[name(role, :stages)] || 0
-    walled = figures[name(role, :walled)] || 0
-
-    medians =
-      Map.new(
-        [:p50_ms, :p95_ms] ++
-          Enum.flat_map(@tokens, &[:"p50_#{&1}", :"p95_#{&1}"]) ++
-          Enum.map(@medians, &:"p50_#{&1}"),
-        &{&1, figures[name(role, &1)]}
+  # The period's rows of a stage's child, grouped by the stage's role (and
+  # digest under the split).
+  defp on_stage(query, fields, split, figures) do
+    with {:ok, rows} <- Ash.Query.data_layer_query(query) do
+      from(r in subquery(rows |> exclude(:select) |> select([r], map(r, ^fields))),
+        join: s in Stage,
+        on: s.id == r.stage_id,
+        group_by: s.role
       )
+      |> figures.()
+      |> stage_digest(split)
+      |> Performance.all()
+    end
+  end
 
-    walls =
-      for code <- codes,
-          (figures[wall_name(role, code)] || 0) > 0,
-          into: %{},
-          do: {code, figures[wall_name(role, code)]}
+  defp stage_digest(query, nil), do: query
 
-    # The period's tool names, a bounded handful: ranked here, after the
-    # database counted them.
+  defp stage_digest(query, :manifest) do
+    query
+    |> group_by([_r, s], s.manifest_digest)
+    |> select_merge([_r, s], %{manifest_digest: s.manifest_digest})
+  end
+
+  defp rows(split, roles, stages, walled, walls, tools) do
+    stages = Map.new(stages, &{key(&1), &1})
+    walled = Map.new(walled, &{key(&1), &1.walled})
+    walls = Enum.group_by(walls, &key/1, &{&1.code, &1.count})
+    tools = Enum.group_by(tools, &key/1, &%{name: &1.tool, calls: &1.calls})
+
+    for {role, digest} = key <- keys(split, roles, stages) do
+      row(
+        role,
+        Map.get(stages, key, %{}),
+        Map.get(walled, key, 0),
+        Map.new(Map.get(walls, key, [])),
+        Map.get(tools, key, []),
+        label(split, digest)
+      )
+    end
+  end
+
+  defp key(row), do: {row.role, row[:manifest_digest]}
+
+  # Every declared role without the split; under it, each role and digest
+  # the period's stages ran, by digest.
+  defp keys(nil, roles, _stages), do: Enum.map(roles, &{&1, nil})
+
+  defp keys(:manifest, roles, stages) do
+    order = roles |> Enum.with_index() |> Map.new()
+
+    stages
+    |> Map.keys()
+    |> Enum.filter(fn {role, _digest} -> Map.has_key?(order, role) end)
+    |> Enum.sort_by(fn {role, digest} -> {digest, order[role]} end)
+  end
+
+  defp row(role, figures, walled, walls, tools, label) do
+    stages = figures[:stages] || 0
+
     top =
       tools
-      |> Enum.with_index()
-      |> Enum.map(fn {tool, index} ->
-        %{name: tool, calls: figures[tool_name(role, index)] || 0}
-      end)
       |> Enum.filter(&(&1.calls > 0))
       |> Enum.sort_by(&{-&1.calls, &1.name})
       |> Enum.take(@tools_shown)
 
     label
-    |> Map.merge(medians)
+    |> Map.merge(Map.new(@percentiles, fn {figure, _p, _of} -> {figure, figures[figure]} end))
     |> Map.merge(%{
       role: role,
       stages: stages,
-      completed: figures[name(role, :completed)] || 0,
+      completed: figures[:completed] || 0,
       walled_stages: walled,
       wall_rate: Performance.ratio(walled, stages),
       walls: walls,
@@ -312,13 +300,9 @@ defmodule Axonn.Engine.Performance.Stages do
     present = MapSet.new(rows, & &1.role)
 
     for role <- roles, not MapSet.member?(present, role) do
-      row(role, %{}, [], [], %{manifest_digest: nil})
+      row(role, %{}, 0, %{}, [], %{manifest_digest: nil})
     end
   end
 
-  # The aggregate names. Roles, figures and wall codes are closed sets of
-  # atoms; a tool name is free text, so it is named by its index instead.
   defp name(role, figure), do: :"#{role}__#{figure}"
-  defp wall_name(role, code), do: :"#{role}__wall__#{code}"
-  defp tool_name(role, index), do: :"#{role}__tool__#{index}"
 end

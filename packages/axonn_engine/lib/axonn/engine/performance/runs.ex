@@ -31,7 +31,7 @@ defmodule Axonn.Engine.Performance.Runs do
     split = Map.get(input.arguments, :split)
     origins = Performance.origins(input.arguments)
     pipeline = Pipelines.name(input.arguments[:pipeline])
-    opts = Ash.Context.to_opts(context)
+    opts = Performance.read_opts(context)
 
     with {:ok, groups} <- groups(split, pipeline, from, to, opts) do
       Performance.each_group(

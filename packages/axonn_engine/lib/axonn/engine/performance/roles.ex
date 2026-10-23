@@ -4,16 +4,16 @@ defmodule Axonn.Engine.Performance.Roles do
   p95 of the duration of the stages started in the period, and the retry
   rate -- attempts past the first over the runs that ran the role.
 
-  One `Ash.aggregate` per group: each role's figures are aggregates filtered
-  on the role, so the database groups them in one `SELECT`.
+  One `SELECT` per group of the split, grouped by role: its size does not
+  grow with the roles. Only the platform admin reaches the action, so the
+  read applies no row policy.
   """
   use Ash.Resource.Actions.Implementation
 
-  import Ash.Expr, only: [expr: 1]
+  import Ecto.Query, only: [from: 2, exclude: 2, select: 3, subquery: 1]
   require Ash.Query
 
   alias Axonn.Engine.Performance
-  alias Axonn.Engine.Performance.Percentile
   alias Axonn.Engine.Role
   alias Axonn.Engine.Stage
 
@@ -22,14 +22,14 @@ defmodule Axonn.Engine.Performance.Roles do
     %{from: from, to: to} = input.arguments
     split = Map.get(input.arguments, :split)
     origins = Performance.origins(input.arguments)
-    opts = Ash.Context.to_opts(context)
+    opts = Performance.read_opts(context)
 
     with {:ok, groups} <- Performance.groups(split, from, to, opts) do
-      Performance.each_group(groups, &group(&1, split, {from, to, origins}, opts))
+      Performance.each_group(groups, &group(&1, split, {from, to, origins}))
     end
   end
 
-  defp group(key, split, {from, to, origins}, opts) do
+  defp group(key, split, {from, to, origins}) do
     query =
       Stage
       |> Ash.Query.filter(
@@ -38,41 +38,44 @@ defmodule Axonn.Engine.Performance.Roles do
       |> Performance.of_origins(:via_run, origins)
       |> Performance.within(:via_run, split, key)
 
-    with {:ok, figures} <- Ash.aggregate(query, aggregates(), opts) do
-      {:ok, Enum.map(Role.values(), &row(&1, figures, Performance.label(split, key)))}
+    with {:ok, stages} <- Ash.Query.data_layer_query(query),
+         {:ok, figures} <- figures(stages) do
+      figures = Map.new(figures, &{&1.role, &1})
+      {:ok, Enum.map(Role.values(), &row(&1, figures[&1] || %{}, Performance.label(split, key)))}
     end
   end
 
-  defp aggregates do
-    Enum.flat_map(Role.values(), fn role ->
-      on_role = [filter: expr(role == ^role)]
+  defp figures(stages) do
+    stages =
+      stages
+      |> exclude(:select)
+      |> select([s], %{
+        role: s.role,
+        run_id: s.run_id,
+        attempt: s.attempt,
+        duration: fragment("extract(epoch from (? - ?)) * 1000", s.finished_at, s.started_at)
+      })
 
-      [
-        {name(role, :stages), :count, query: on_role},
-        {name(role, :runs), :count, field: :run_id, uniq?: true, query: on_role},
-        {name(role, :retried), :count, query: [filter: expr(role == ^role and attempt > 1)]},
-        {name(role, :p50), :custom, percentile(0.5, on_role)},
-        {name(role, :p95), :custom, percentile(0.95, on_role)}
-      ]
-    end)
+    from(s in subquery(stages),
+      group_by: s.role,
+      select: %{
+        role: s.role,
+        stages: count(),
+        runs: count(s.run_id, :distinct),
+        retried: filter(count(), s.attempt > 1)
+      }
+    )
+    |> Performance.select_percentiles([{:p50_ms, 0.5, :duration}, {:p95_ms, 0.95, :duration}])
+    |> Performance.all()
   end
-
-  defp percentile(p, on_role),
-    do: [type: :float, implementation: {Percentile, p: p}, query: on_role]
 
   defp row(role, figures, label) do
-    runs = figures[name(role, :runs)]
-
     Map.merge(label, %{
       role: role,
-      stages: figures[name(role, :stages)] || 0,
-      p50_ms: figures[name(role, :p50)],
-      p95_ms: figures[name(role, :p95)],
-      retry_rate: Performance.ratio(figures[name(role, :retried)], runs)
+      stages: figures[:stages] || 0,
+      p50_ms: figures[:p50_ms],
+      p95_ms: figures[:p95_ms],
+      retry_rate: Performance.ratio(figures[:retried], figures[:runs])
     })
   end
-
-  # The aggregate names: roles are a closed set, so these atoms are too.
-  defp name(role, figure) when figure in [:stages, :runs, :retried, :p50, :p95],
-    do: :"#{role}_#{figure}"
 end
