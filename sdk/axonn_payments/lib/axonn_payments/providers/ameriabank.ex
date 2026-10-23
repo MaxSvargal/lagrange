@@ -18,7 +18,8 @@ defmodule AxonnPayments.Providers.AmeriaBank do
   (`design/FR-435`), and `binding_gone_codes` lists the
   `MakeBindingPayment` codes for a saved card the bank no longer holds.
   `:ameriabank_req_options` is merged into every request, and
-  `:app_name` opens the description the bank shows the buyer.
+  `:app_name` opens the description the bank shows the buyer when it is
+  printable ASCII; the bank shows other text as question marks.
   """
 
   @behaviour AxonnPayments.Provider
@@ -38,7 +39,7 @@ defmodule AxonnPayments.Providers.AmeriaBank do
   @max_order_number 2_147_483_647
   @timeout 1200
   @grace 900
-  @description_max 125
+  @description_max 100
   @whole_dram true
   @test_amount 1000
   @void_window 72 * 3600
@@ -72,7 +73,8 @@ defmodule AxonnPayments.Providers.AmeriaBank do
 
   @impl true
   def hosts,
-    do: (Map.values(@hosts) ++ Map.values(@soap_hosts)) |> Enum.sort() |> Enum.map(&(&1 <> ":443"))
+    do:
+      (Map.values(@hosts) ++ Map.values(@soap_hosts)) |> Enum.sort() |> Enum.map(&(&1 <> ":443"))
 
   @impl true
   def recurring?, do: to_string(config()[:bindings]) == "true"
@@ -298,7 +300,7 @@ defmodule AxonnPayments.Providers.AmeriaBank do
       CardHolderID: method,
       Amount: amount(mode, order.total_cents),
       Currency: "051",
-      Description: String.slice(Map.get(charge, :description) || description(order), 0, @description_max),
+      Description: description(order, Map.get(charge, :description)),
       OrderID: number,
       BackURL: back_url(return_url),
       PaymentType: @binding_payment_type,
@@ -346,10 +348,7 @@ defmodule AxonnPayments.Providers.AmeriaBank do
 
   defp transactions(mode, {client_id, username, password}, from, to) do
     envelope =
-      ~s(<s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/"><s:Header>) <>
-        ~s(<Action s:mustUnderstand="1" xmlns="http://schemas.microsoft.com/ws/2005/05/addressing/none">) <>
-        @soap_action <>
-        ~s(</Action></s:Header><s:Body>) <>
+      ~s(<s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/"><s:Body>) <>
         ~s(<GetTransactionList xmlns="http://payments.ameriabank.am/ITransactionsInformationService">) <>
         ~s(<transclient xmlns:d4p1="payments.ameriabank.am/TransactionClient" ) <>
         ~s(xmlns:i="http://www.w3.org/2001/XMLSchema-instance">) <>
@@ -420,8 +419,12 @@ defmodule AxonnPayments.Providers.AmeriaBank do
   defp row_event(_event, _location, {:refused, _reason} = state), do: state
   defp row_event({:startDTD, _name, _public, _system}, _location, _state), do: {:refused, :dtd}
 
-  defp row_event({:startElement, _uri, ~c"PaymentFields", _qname, _attrs}, _location, {rows, nil, nil}),
-    do: {rows, %{}, nil}
+  defp row_event(
+         {:startElement, _uri, ~c"PaymentFields", _qname, _attrs},
+         _location,
+         {rows, nil, nil}
+       ),
+       do: {rows, %{}, nil}
 
   defp row_event({:startElement, _uri, name, _qname, _attrs}, _location, {rows, %{} = row, nil}) do
     field = List.to_string(name)
@@ -431,8 +434,12 @@ defmodule AxonnPayments.Providers.AmeriaBank do
   defp row_event({:characters, chars}, _location, {rows, row, {field, acc}}),
     do: {rows, row, {field, [acc | chars]}}
 
-  defp row_event({:endElement, _uri, ~c"PaymentFields", _qname}, _location, {rows, %{} = row, _field}),
-    do: {rows ++ [row], nil, nil}
+  defp row_event(
+         {:endElement, _uri, ~c"PaymentFields", _qname},
+         _location,
+         {rows, %{} = row, _field}
+       ),
+       do: {rows ++ [row], nil, nil}
 
   defp row_event({:endElement, _uri, _name, _qname}, _location, {rows, row, {field, acc}}),
     do: {rows, Map.put(row, field, acc |> IO.chardata_to_string() |> String.trim()), nil}
@@ -613,14 +620,17 @@ defmodule AxonnPayments.Providers.AmeriaBank do
   defp amount(:test, _cents), do: Jason.Fragment.new(Money.to_decimal_string(@test_amount, "AMD"))
   defp amount(:live, cents), do: Jason.Fragment.new(Money.to_decimal_string(cents, "AMD"))
 
-  defp description(order) do
-    prefix =
-      case Config.get_env(:app_name) do
-        name when is_binary(name) and name != "" -> name <> " order "
-        _unset -> "Order "
+  defp description(order, text \\ nil) do
+    id = String.slice(to_string(order.id), 0, 8)
+
+    text =
+      case {text, Config.get_env(:app_name)} do
+        {text, _name} when is_binary(text) and text != "" -> text
+        {_none, name} when is_binary(name) and name != "" -> name <> " order " <> id
+        _unset -> "Order " <> id
       end
 
-    String.slice(prefix <> String.slice(to_string(order.id), 0, 8), 0, @description_max)
+    if text =~ ~r/\A[ -~]+\z/, do: String.slice(text, 0, @description_max), else: "Order " <> id
   end
 
   defp back_url(url) do

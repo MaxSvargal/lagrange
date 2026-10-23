@@ -234,7 +234,7 @@ defmodule AxonnPayments.Providers.AmeriaBankBindingsTest do
       assert [_one] = AmeriaBankStub.calls("MakeBindingPayment")
     end
 
-    test "the credentials are escaped in the envelope" do
+    test "the credentials are escaped in an envelope the bank accepts" do
       ameriabank(password: "a<b&c")
       AmeriaBankStub.drop_after("MakeBindingPayment")
       {:error, _lost} = AmeriaBank.charge(@method, request(), "esc-1")
@@ -242,6 +242,7 @@ defmodule AxonnPayments.Providers.AmeriaBankBindingsTest do
 
       [soap] = Enum.filter(AmeriaBankStub.calls(), &(&1.path =~ "TransactionsInformationService"))
       assert soap.raw =~ "<d4p1:Password>a&lt;b&amp;c</d4p1:Password>"
+      refute soap.raw =~ "mustUnderstand"
     end
   end
 

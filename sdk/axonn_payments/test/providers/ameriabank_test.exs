@@ -393,6 +393,19 @@ defmodule AxonnPayments.Providers.AmeriaBankTest do
         refute description =~ "@buyer.example"
       end
     end
+
+    test "a name the bank cannot show falls back to the order number" do
+      id = String.slice(@order.id, 0, 8)
+
+      for {name, key, shown} <- [
+            {"Tasks", "order-d-latin", "Tasks order " <> id},
+            {"Բարև խանութ", "order-d-armenian", "Order " <> id}
+          ] do
+        with_config(:axonn_payments, app_name: name)
+        {:ok, _started} = AmeriaBank.start(@order, "https://shop.example/r", key)
+        assert List.last(AmeriaBankStub.calls("InitPayment")).body["Description"] == shown
+      end
+    end
   end
 
   test "a payment whose Opaque names nothing of ours names a foreign order, never none" do
