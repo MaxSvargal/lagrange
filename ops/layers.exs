@@ -44,6 +44,8 @@
     Axonn.Billing.Subscription,
     # The Telegram update verifier a product's webhook source names.
     Axonn.Accounts.Notification.Telegram.Updates,
+    # The repository macro a product's repo uses.
+    Axonn.Platform.Repo,
     # The admin endpoint's telemetry a product's dashboard mounts.
     AxonnAdminWeb.Telemetry,
     # The /agents/live snapshot feed a product supervises.

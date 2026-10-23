@@ -74,8 +74,9 @@ defmodule Axonn.AdvisoryLock do
   @doc """
   Runs `fun` holding `lock` as a session-level lock on one checked-out
   connection, with no transaction opened, and returns what `fun` returned.
-  `opts`: `timeout`, how long to wait for the lock, in milliseconds (15 s);
-  past it the result is `{:error, :lock_timeout}`.
+  `opts`: `timeout`, how long the lock wait and `fun` together may hold the
+  connection, in milliseconds (15 s); a lock not taken within it is
+  `{:error, :lock_timeout}`.
   """
   @spec with_session_lock(lock(), (-> result), keyword()) :: result | {:error, :lock_timeout}
         when result: term()
@@ -85,19 +86,22 @@ defmodule Axonn.AdvisoryLock do
     args = [namespace, key(id)]
     timeout = Keyword.get(opts, :timeout, 15_000)
 
-    repo.checkout(fn ->
-      case repo.query("SELECT pg_advisory_lock($1, $2)", args, timeout: timeout) do
-        {:ok, _locked} ->
-          try do
-            fun.()
-          after
-            repo.query("SELECT pg_advisory_unlock($1, $2)", args)
-          end
+    repo.checkout(
+      fn ->
+        case repo.query("SELECT pg_advisory_lock($1, $2)", args, timeout: timeout) do
+          {:ok, _locked} ->
+            try do
+              fun.()
+            after
+              repo.query("SELECT pg_advisory_unlock($1, $2)", args)
+            end
 
-        {:error, _timeout} ->
-          {:error, :lock_timeout}
-      end
-    end)
+          {:error, _timeout} ->
+            {:error, :lock_timeout}
+        end
+      end,
+      timeout: timeout
+    )
   end
 
   @doc """
