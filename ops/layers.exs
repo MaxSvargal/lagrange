@@ -138,12 +138,6 @@
     AxonnWeb.Auth.ResetForm,
     AxonnWeb.AuthController,
     AxonnWeb.AuthOverrides,
-    AxonnWeb.Download,
-    AxonnWeb.Download.ByteRange,
-    AxonnWeb.Download.ChunkedResponse,
-    AxonnWeb.Download.Zip,
-    AxonnWeb.Download.ZipSink,
-    AxonnWeb.EndpointOrigin,
     AxonnWeb.Format,
     AxonnWeb.FrontDoorAuthOverrides,
     AxonnWeb.Gettext,
@@ -172,7 +166,17 @@
     AxonnWeb.Telemetry,
     AxonnWeb.TenantSession,
     AxonnWeb.Validator,
-    AxonnWeb.WebhookController
+    AxonnWeb.WebhookController,
+    # The web kit both apps' endpoints, controllers and live views call.
+    AxonnWebKit.CSP,
+    AxonnWebKit.Download,
+    AxonnWebKit.Download.ByteRange,
+    AxonnWebKit.Download.ChunkedResponse,
+    AxonnWebKit.Download.Zip,
+    AxonnWebKit.Download.ZipSink,
+    AxonnWebKit.LiveAuth,
+    AxonnWebKit.Origin,
+    AxonnWebKit.SecurityHeaders
   ],
   layers: [
     library: [
@@ -200,6 +204,7 @@
     framework: [
       "packages/axonn_engine/",
       "packages/axonn_test_kit_web/",
+      "packages/axonn_web_kit/",
       "apps/axonn/lib/axonn/observability/",
       "apps/axonn_web/lib/axonn_web.ex",
       "apps/axonn_web/lib/axonn_web/auth/",
@@ -208,7 +213,6 @@
       "apps/axonn_web/lib/axonn_web/components/layouts/",
       "apps/axonn_web/lib/axonn_web/shell/",
       "apps/axonn_web/lib/axonn_web/shell.ex",
-      "apps/axonn_web/lib/axonn_web/endpoint_origin.ex",
       "apps/axonn_web/lib/axonn_web/format.ex",
       "apps/axonn_web/lib/axonn_web/front_door_auth_overrides.ex",
       "apps/axonn_web/lib/axonn_web/gettext.ex",

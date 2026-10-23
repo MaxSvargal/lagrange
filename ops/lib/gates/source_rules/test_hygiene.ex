@@ -44,6 +44,8 @@ defmodule Ops.Gates.SourceRules.TestHygiene do
       "packages/axonn_canvas/test/test_helper.exs" => "loads the mutant `GATEHOUSE_MUTANT` names",
       "packages/axonn_fonts/test/test_helper.exs" => "loads the mutant `GATEHOUSE_MUTANT` names",
       "packages/axonn_site/test/test_helper.exs" => "loads the mutant `GATEHOUSE_MUTANT` names",
+      "packages/axonn_web_kit/test/test_helper.exs" =>
+        "loads the mutant `GATEHOUSE_MUTANT` names",
       "sdk/axonn_ai/test/test_helper.exs" => "loads the mutant `GATEHOUSE_MUTANT` names",
       "sdk/axonn_app/test/test_helper.exs" => "loads the mutant `GATEHOUSE_MUTANT` names",
       "sdk/axonn_gen/test/test_helper.exs" => "loads the mutant `GATEHOUSE_MUTANT` names",

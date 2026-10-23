@@ -2,7 +2,7 @@
 # `mix docs.rules --write` lowers rows.
 CLAUDE.md 6629
 docs/agents/baseline-and-collisions.md 5345
-docs/agents/codemap.md 11566
+docs/agents/codemap.md 11690
 docs/agents/conventions.md 21688
 docs/agents/debugging.md 11043
 docs/agents/domain.md 3817
