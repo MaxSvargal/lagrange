@@ -2,7 +2,7 @@
 # `mix gatehouse.openspec.bytes --write` lowers rows.
 openspec/specs/accounts/spec.md 83995
 openspec/specs/admin-console/spec.md 66922
-openspec/specs/agents-briefing/spec.md 44250
+openspec/specs/agents-briefing/spec.md 43505
 openspec/specs/agents-roles/spec.md 128969
 openspec/specs/agents-runs/spec.md 245503
 openspec/specs/agents-transcript/spec.md 37804
