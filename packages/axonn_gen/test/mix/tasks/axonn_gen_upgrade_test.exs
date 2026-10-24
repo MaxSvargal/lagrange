@@ -203,4 +203,41 @@ defmodule Mix.Tasks.AxonnGen.UpgradeTest do
     assert page_data =~ "import AxonnApp.Who, only: [as: 2, member: 1]"
     assert page_data =~ "defp user_id(_who), do: :anonymous"
   end
+
+  defp endpoint(plug),
+    do: """
+    defmodule TestWeb.Endpoint do
+      if code_reloading? do
+        plug Phoenix.LiveReloader
+        #{plug}
+      end
+    end
+    """
+
+  @dev "import Config\n\n\nconfig :test, TestWeb.Endpoint,\n  code_reloader: true,\n  debug_errors: true\n"
+
+  defp reloader_upgraded(root, files),
+    do: upgraded(root, Map.put(files, "mix.exs", mix_exs("")), &Upgrade.to_last_good_build/2)
+
+  test "the dev endpoint keeps the last good build and shows no debug page", %{root: root} do
+    changed =
+      reloader_upgraded(root, %{
+        "lib/test_web/endpoint.ex" => endpoint("plug Phoenix.CodeReloader"),
+        "config/dev.exs" => @dev
+      })
+
+    assert changed["lib/test_web/endpoint.ex"] ==
+             endpoint("plug Phoenix.CodeReloader, reloader: &AxonnApp.LastGoodBuild.reload/2")
+
+    assert changed["config/dev.exs"] ==
+             String.replace(@dev, "debug_errors: true", "debug_errors: false")
+  end
+
+  test "an edited code reloader plug and dev config are left as they are", %{root: root} do
+    assert reloader_upgraded(root, %{
+             "lib/test_web/endpoint.ex" =>
+               endpoint("plug Phoenix.CodeReloader, reloader: &TestWeb.Reload.reload/2"),
+             "config/dev.exs" => String.replace(@dev, "true\n", "false\n")
+           }) == %{}
+  end
 end

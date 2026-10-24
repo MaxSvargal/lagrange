@@ -9,7 +9,8 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
     `vendor/axonn_kit`. An application with none of these is left as it is.
     From 1.0 to 1.1 it puts the tests on `axonn_test_kit` (`to_test_kit/2`).
     From 1.1 to 1.2 it puts the generated client address and scope helpers on
-    `axonn_app` (`to_runtime_helpers/2`).
+    `axonn_app` (`to_runtime_helpers/2`). From 1.2 to 1.3 the dev endpoint
+    keeps the last good build and shows no debug page (`to_last_good_build/2`).
 
     ```bash
     #{@example}
@@ -46,8 +47,36 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
       do: %{
         "1.0.0" => [&from_kit/2],
         "1.1.0" => [&to_test_kit/2],
-        "1.2.0" => [&to_runtime_helpers/2]
+        "1.2.0" => [&to_runtime_helpers/2],
+        "1.3.0" => [&to_last_good_build/2]
       }
+
+    @bare_reloader ~r/^([ \t]*)plug Phoenix\.CodeReloader[ \t]*$/m
+    @debug_errors ~r/^([ \t]*)debug_errors: true\b/m
+
+    @doc """
+    Keeps the last good build serving in the dev endpoint (`studio/FR-419`):
+    a bare `plug Phoenix.CodeReloader` gets `AxonnApp.LastGoodBuild.reload/2`
+    as its reloader, and `debug_errors: true` in `config/dev.exs` becomes
+    `false`. An edited line is left as it is.
+    """
+    def to_last_good_build(igniter, _opts) do
+      igniter
+      |> edit_source(
+        AxonnGen.web_dir(igniter) <> "/endpoint.ex",
+        fn content ->
+          Regex.replace(
+            @bare_reloader,
+            content,
+            "\\1plug Phoenix.CodeReloader, reloader: &AxonnApp.LastGoodBuild.reload/2"
+          )
+        end, format?: false)
+      |> edit_source(
+        "config/dev.exs",
+        &Regex.replace(@debug_errors, &1, "\\1debug_errors: false"),
+        format?: false
+      )
+    end
 
     @who [
       as: [
@@ -140,16 +169,21 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
         else: Regex.replace(~r/^defmodule .* do\n/m, content, &(&1 <> line), global: false)
     end
 
-    defp edit_source(igniter, path, edit) do
+    defp edit_source(igniter, path, edit, opts \\ []) do
       if Igniter.exists?(igniter, path) do
-        Igniter.update_file(igniter, path, fn source ->
-          content = Rewrite.Source.get(source, :content)
-          edited = edit.(content)
+        Igniter.update_file(
+          igniter,
+          path,
+          fn source ->
+            content = Rewrite.Source.get(source, :content)
+            edited = edit.(content)
 
-          if edited == content,
-            do: source,
-            else: Rewrite.Source.update(source, :content, edited)
-        end)
+            if edited == content,
+              do: source,
+              else: Rewrite.Source.update(source, :content, edited)
+          end,
+          opts
+        )
       else
         igniter
       end

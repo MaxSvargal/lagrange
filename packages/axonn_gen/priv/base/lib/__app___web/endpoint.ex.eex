@@ -27,7 +27,7 @@ defmodule <%= @web %>.Endpoint do
 
   if code_reloading? do
     plug Phoenix.LiveReloader
-    plug Phoenix.CodeReloader
+    plug Phoenix.CodeReloader, reloader: &AxonnApp.LastGoodBuild.reload/2
   end
 
   plug Plug.RequestId

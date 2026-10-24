@@ -94,6 +94,11 @@ defmodule AxonnWeb.Shell.Rail do
     2.3/4.2); `nil` with none selected, which hides rename.
     """
 
+  attr :float?, :boolean,
+    default: false,
+    doc:
+      "`studio/FR-420`: drawn over the arrangement at every tier, so a toggle never resizes it."
+
   slot :beneath, doc: "D96: the agent chat, beneath the project tree."
 
   slot :footer,
@@ -123,31 +128,8 @@ defmodule AxonnWeb.Shell.Rail do
       data-rail="closed"
       data-rail-tab="agent"
       phx-toggle-sidebar={collapse_command()}
-      class={
-        [
-          # ⚠️ `ax-rail-reveal`, not `ax-transition`: only a discrete-`display`
-          # transition keeps the fade visible both ways while the region leaves
-          # the layout. See `app.css`.
-          "group peer ax-rail-reveal absolute inset-y-0 left-0 z-30 flex min-h-0 w-64 shrink-0 flex-col",
-          "border-r border-border bg-card shadow-floating",
-          "data-[rail=closed]:hidden data-[state=collapsed]:hidden data-[state=collapsed]:opacity-0",
-          Tiers.at(:columns, [
-            "static",
-            "z-auto",
-            # On the pasteboard at the tier; below it an overlay, so it keeps
-            # the card ground, border and shadow.
-            "shadow-none",
-            "bg-transparent",
-            "border-0",
-            "data-[state=expanded]:flex",
-            # Collapsed, it stays laid out and eases its width shut.
-            "data-[state=collapsed]:flex",
-            # `studio-ui-polish` 5.3, `studio/FR-038/S2`/`S4`: `--ax-rail-w`,
-            # clamped in `app.css`; below the tier the overlay is `w-64`.
-            "ax-rail-width"
-          ])
-        ]
-      }
+      data-float={@float? && "true"}
+      class={sidebar_class(@float?)}
     >
       <%!-- `studio/FR-036`: the rail heading -- mark,
             open project, panel toggle, collapse.
@@ -753,6 +735,47 @@ defmodule AxonnWeb.Shell.Rail do
       />
     </button>
     """
+  end
+
+  # `studio/FR-420`: floating, the rail keeps the overlay at every tier and
+  # slides out, so the arrangement under it is never resized.
+  defp sidebar_class(true) do
+    [
+      "group peer ax-rail-float absolute inset-y-0 left-0 z-30 flex min-h-0 shrink-0 flex-col",
+      "border-r border-border bg-card shadow-floating",
+      "data-[rail=closed]:hidden data-[state=collapsed]:hidden data-[state=collapsed]:opacity-0",
+      Tiers.at(:columns, [
+        "data-[state=expanded]:flex",
+        "data-[state=collapsed]:flex",
+        "data-[state=collapsed]:-translate-x-full"
+      ])
+    ]
+  end
+
+  defp sidebar_class(false) do
+    [
+      # ⚠️ `ax-rail-reveal`, not `ax-transition`: only a discrete-`display`
+      # transition keeps the fade visible both ways while the region leaves
+      # the layout. See `app.css`.
+      "group peer ax-rail-reveal absolute inset-y-0 left-0 z-30 flex min-h-0 w-64 shrink-0 flex-col",
+      "border-r border-border bg-card shadow-floating",
+      "data-[rail=closed]:hidden data-[state=collapsed]:hidden data-[state=collapsed]:opacity-0",
+      Tiers.at(:columns, [
+        "static",
+        "z-auto",
+        # On the pasteboard at the tier; below it an overlay, so it keeps
+        # the card ground, border and shadow.
+        "shadow-none",
+        "bg-transparent",
+        "border-0",
+        "data-[state=expanded]:flex",
+        # Collapsed, it stays laid out and eases its width shut.
+        "data-[state=collapsed]:flex",
+        # `studio-ui-polish` 5.3, `studio/FR-038/S2`/`S4`: `--ax-rail-w`,
+        # clamped in `app.css`; below the tier the overlay is `w-64`.
+        "ax-rail-width"
+      ])
+    ]
   end
 
   # Heading triggers read as text, ghost-style (a dropdown trigger is not a

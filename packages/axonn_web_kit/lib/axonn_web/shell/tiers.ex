@@ -95,6 +95,7 @@ defmodule AxonnWeb.Shell.Tiers do
       # trigger lies over the strip it leaves instead of taking a place in the
       # row.
       "data-[state=collapsed]:flex" => "md:data-[state=collapsed]:flex",
+      "data-[state=collapsed]:-translate-x-full" => "md:data-[state=collapsed]:-translate-x-full",
       "absolute" => "md:absolute",
       "top-0" => "md:top-0",
       "left-0" => "md:left-0",
