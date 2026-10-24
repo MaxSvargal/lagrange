@@ -51,4 +51,18 @@ defmodule Axonn.Engine.Flow.StepRegisterTest do
     assert finding =~ "Gone.Flow is gone"
     assert {^rows, []} = StepRegister.check(rows, [], [Gone.Flow])
   end
+
+  @tag subject: "Axonn.Engine.Flow.StepRegister#skips-fragments"
+  test "a Spark fragment beside a flow is not read as one" do
+    flow = compile(S3, "")
+
+    [{fragment, _binary}] =
+      Code.compile_string("""
+      defmodule #{inspect(__MODULE__)}.S3.Fragment do
+        use Spark.Dsl.Fragment, of: Ash.Resource
+      end
+      """)
+
+    assert StepRegister.flows([fragment, flow]) == [flow]
+  end
 end

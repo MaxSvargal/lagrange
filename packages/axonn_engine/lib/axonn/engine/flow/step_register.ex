@@ -79,7 +79,7 @@ defmodule Axonn.Engine.Flow.StepRegister do
   @spec flows([module()]) :: [module()]
   def flows(modules) do
     Enum.filter(modules, fn module ->
-      Code.ensure_loaded?(module) and function_exported?(module, :spark_dsl_config, 0) and
+      Code.ensure_loaded?(module) and function_exported?(module, :spark_is, 0) and
         Info.native?(module)
     end)
   end
