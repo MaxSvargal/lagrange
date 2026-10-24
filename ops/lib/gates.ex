@@ -203,6 +203,11 @@ defmodule Ops.Gates do
           {:edit,
            "each finding printed above: key a test by the scenario id, or fix the key's module or function; an unlinked scenario may take a row in ops/baselines/unlinked_scenarios.baseline"}
       ),
+      spec_check("spec bytes", Gatehouse.OpenSpec.SpecBytes,
+        fix:
+          {:edit,
+           "each spec printed above: shorten it, or add or raise its row in openspec/specs/bytes.ceiling in the same commit; `mix gatehouse.openspec.bytes --write` lowers rows"}
+      ),
       %Step{
         name: "docs.refs",
         run: task("docs.refs"),

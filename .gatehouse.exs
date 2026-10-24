@@ -72,6 +72,7 @@
     trees: ["apps", "packages"],
     source_dirs: ["lib", "dev", "priv/repo", "test/support"],
     sources: ["ops/lib"],
-    unlinked: "ops/baselines/unlinked_scenarios.baseline"
+    unlinked: "ops/baselines/unlinked_scenarios.baseline",
+    bytes: "openspec/specs/bytes.ceiling"
   ]
 ]

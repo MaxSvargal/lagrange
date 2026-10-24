@@ -9,6 +9,7 @@ defmodule Gatehouse.OpenSpec do
   * `source_dirs` -- each project's directories a test key may name a
     module in; `sources` -- further directories under the root.
   * `unlinked` -- the baseline of scenarios no test keys yet.
+  * `bytes` -- the byte ceiling of each living `spec.md`.
   * `validate` -- the command that validates the tree, `tolerated_invalid`
     the names it may reject.
   * `statuses` and `renames` -- the `status:` vocabulary, and the words
@@ -27,6 +28,7 @@ defmodule Gatehouse.OpenSpec do
     source_dirs: ["lib", "test/support"],
     sources: [],
     unlinked: nil,
+    bytes: nil,
     validate: ["openspec", "validate", "--all", "--no-interactive"],
     tolerated_invalid: [],
     statuses: ~w(draft approved in-progress verified archived),
@@ -63,6 +65,7 @@ defmodule Gatehouse.OpenSpec do
       Gatehouse.OpenSpec.ContractTestLocation,
       Gatehouse.OpenSpec.PendingGraders,
       Gatehouse.OpenSpec.ScenarioLinks,
+      Gatehouse.OpenSpec.SpecBytes,
       Gatehouse.OpenSpec.ArchivedScenarios,
       Gatehouse.OpenSpec.GraderRefs
     ]
