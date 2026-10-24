@@ -4,7 +4,9 @@ defmodule Axonn.Engine.Flow.Resume do
   (`agents/FR-461`, `sandbox/FR-115`). A step job counts as interrupted when
   it is `executing` and was attempted before this node booted. The step
   runs again with its attempt one past the dead one, so a body that cannot
-  repeat itself reads `context.attempt` and fails.
+  repeat itself reads `context.attempt` and fails. A step the deployed flow
+  no longer resolves is re-enqueued all the same, so the runner ends its run
+  visibly (`agents/FR-543`).
   """
 
   import Ecto.Query
@@ -34,8 +36,9 @@ defmodule Axonn.Engine.Flow.Resume do
   end
 
   defp resume(%Oban.Job{id: id, args: args}) do
+    step = args["role"]
+
     with :ok <- Oban.cancel_job(id),
-         {:ok, step} <- step(args["role"]),
          {:ok, _job} <-
            Runner.enqueue(args["run_id"], step,
              attempt: (args["attempt"] || 1) + 1,
@@ -49,14 +52,6 @@ defmodule Axonn.Engine.Flow.Resume do
         false
     end
   end
-
-  defp step(role) when is_binary(role) do
-    {:ok, String.to_existing_atom(role)}
-  rescue
-    ArgumentError -> {:error, {:unknown_step, role}}
-  end
-
-  defp step(role), do: {:error, {:unknown_step, role}}
 
   defp node_booted_at do
     {up_ms, _since_last} = :erlang.statistics(:wall_clock)
