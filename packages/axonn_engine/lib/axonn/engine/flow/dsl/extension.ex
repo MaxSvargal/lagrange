@@ -24,6 +24,14 @@ defmodule Axonn.Engine.Flow.Dsl.Extension do
     ]
   ]
 
+  @was_schema [
+    was: [
+      type: {:list, :atom},
+      default: [],
+      doc: "The names the step had before; runs recorded under them resume here (`agents/FR-543`)."
+    ]
+  ]
+
   @ask_schema [
     ask: [
       type: :atom,
@@ -85,7 +93,7 @@ defmodule Axonn.Engine.Flow.Dsl.Extension do
                    type: :atom,
                    doc: "The Oban queue the step's job runs on; the stage worker's when unset."
                  ]
-               ] ++ @ask_schema ++ @words_schema ++ @model_schema
+               ] ++ @ask_schema ++ @words_schema ++ @was_schema ++ @model_schema
 
   @step %Spark.Dsl.Entity{
     name: :step,
@@ -114,7 +122,7 @@ defmodule Axonn.Engine.Flow.Dsl.Extension do
         ],
         attempts: [type: :pos_integer, default: 3],
         next: [type: :atom]
-      ] ++ @ask_schema ++ @words_schema
+      ] ++ @ask_schema ++ @words_schema ++ @was_schema
   }
 
   @wait %Spark.Dsl.Entity{
@@ -133,7 +141,7 @@ defmodule Axonn.Engine.Flow.Dsl.Extension do
         on_deadline: [type: :atom, doc: "The step a run past the deadline continues at."],
         attempts: [type: :pos_integer, default: 3],
         next: [type: :atom]
-      ] ++ @words_schema
+      ] ++ @words_schema ++ @was_schema
   }
 
   @branch %Spark.Dsl.Entity{
@@ -147,7 +155,7 @@ defmodule Axonn.Engine.Flow.Dsl.Extension do
         name: [type: :atom, required: true],
         when: [type: :keyword_list, required: true, doc: "`[step: {module, function}]`."],
         else: [type: :atom, required: true]
-      ] ++ @words_schema
+      ] ++ @words_schema ++ @was_schema
   }
 
   @child %Spark.Dsl.Entity{
@@ -163,13 +171,24 @@ defmodule Axonn.Engine.Flow.Dsl.Extension do
         parent: [type: {:in, [:cancel, :detach]}, default: :cancel],
         attempts: [type: :pos_integer, default: 3],
         next: [type: :atom]
-      ] ++ @words_schema
+      ] ++ @words_schema ++ @was_schema
+  }
+
+  @retire %Spark.Dsl.Entity{
+    name: :retire,
+    describe: "A step the flow no longer has; runs recorded at it resume at `resume_at` (`agents/FR-543`).",
+    target: Dsl.Retire,
+    args: [:name],
+    schema: [
+      name: [type: :atom, required: true],
+      resume_at: [type: :atom, required: true, doc: "The step those runs continue at."]
+    ]
   }
 
   @flow %Spark.Dsl.Section{
     name: :flow,
     describe: "The steps of the flow, in run order.",
-    entities: [@step, @map, @wait, @branch, @child]
+    entities: [@step, @map, @wait, @branch, @child, @retire]
   }
 
   @start_form %Spark.Dsl.Section{

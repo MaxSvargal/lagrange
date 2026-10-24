@@ -5,6 +5,8 @@ defmodule Axonn.Engine.Registry do
   reads every pipeline beside `Axonn.Engine.Declaration`, raises on a registry
   error so the host's build stops, and defines one zero-arity function per
   table. `Axonn.Engine.Pipelines` reads the configured one at run time.
+  `retired_flows:` names the flows deleted whole, whose register rows the
+  `flow steps` gate accepts (`agents/FR-544`).
   """
 
   alias Axonn.Engine.Pipeline.Info
@@ -40,6 +42,9 @@ defmodule Axonn.Engine.Registry do
         @doc false
         def unquote(key)(), do: unquote(Macro.escape(value))
       end
+
+      @doc false
+      def retired_flows, do: unquote(Keyword.get(opts, :retired_flows, []))
     end
   end
 

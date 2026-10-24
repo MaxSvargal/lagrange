@@ -46,6 +46,7 @@ declares no fix, and `mix gates.check --write` regenerates it.
 | `package_tests` | a framework package's tests stay standalone, keyed and unhurried; overflow is reported (`testing/FR-006` to `FR-010`) | diff |  |  | edit each file:line above; a reported ceiling overflow needs no edit |
 | `product_tests` | framework form, keyed, sync reason; a test.ceiling overflow is reported (`testing/FR-011`..`FR-015`) | diff |  |  | edit each file:line above; a reported ceiling overflow needs no edit |
 | `quarantine` | quarantine tags are owned and dated; the cap is reported (`testing/FR-050`) | whole |  |  | edit fix the test above, drop its tag |
+| `flow_steps` | every step name a flow held still resolves (`agents/FR-544`) | whole |  |  | edit add the `was:` or `retire` the report names |
 | `gate_answers` | test gate answers are declared, via the kit (`testing/FR-034`) | diff |  |  | edit each file:line above: a declared action, `refuses: true` or answer/3 |
 | `test_put_env` | a test declares its config and OS env, never `put_env` (`testing/FR-039`, `testing/FR-049`) | diff |  |  | edit each file:line above: a `config:` tag or with_config/2; an `env:` tag or with_env/1 |
 | `journey_acts` | a smoke journey holds an act that needs a browser, and each client hook is named by one (`verification/FR-062`) | diff | `compile` |  | edit the journey above: `needs: :browser` on the act that does, or `hooks: [...]` naming the hook |
@@ -87,6 +88,7 @@ declares no fix, and `mix gates.check --write` regenerates it.
 | `package_tests` | a framework package's tests stay standalone, keyed and unhurried; overflow is reported (`testing/FR-006` to `FR-010`) | whole |  |  | edit each file:line above; a reported ceiling overflow needs no edit |
 | `product_tests` | framework form, keyed, sync reason; a test.ceiling overflow is reported (`testing/FR-011`..`FR-015`) | whole |  |  | edit each file:line above; a reported ceiling overflow needs no edit |
 | `quarantine` | quarantine tags are owned and dated; the cap is reported (`testing/FR-050`) | whole |  |  | edit fix the test above, drop its tag |
+| `flow_steps` | every step name a flow held still resolves (`agents/FR-544`) | whole |  |  | edit add the `was:` or `retire` the report names |
 | `gate_answers` | test gate answers are declared, via the kit (`testing/FR-034`) | whole |  |  | edit each file:line above: a declared action, `refuses: true` or answer/3 |
 | `test_put_env` | a test declares its config and OS env, never `put_env` (`testing/FR-039`, `testing/FR-049`) | whole |  |  | edit each file:line above: a `config:` tag or with_config/2; an `env:` tag or with_env/1 |
 | `journey_acts` | a smoke journey holds an act that needs a browser, and each client hook is named by one (`verification/FR-062`) | whole | `compile` |  | edit the journey above: `needs: :browser` on the act that does, or `hooks: [...]` naming the hook |

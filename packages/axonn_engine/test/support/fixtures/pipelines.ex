@@ -27,6 +27,7 @@ defmodule Axonn.Engine.Test.Pipelines do
       Axonn.Engine.Test.Flows.Drifting,
       Axonn.Engine.Test.Flows.Observed,
       Axonn.Engine.Test.Flows.Queued,
+      Axonn.Engine.Test.Flows.Versions.V1,
       Axonn.Engine.Test.AskFlows.Scripts,
       Axonn.Engine.Test.AskFlows.Write,
       Axonn.Engine.Test.AskFlows.Chain,

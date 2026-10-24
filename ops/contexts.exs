@@ -245,6 +245,8 @@
       Axonn.Engine.Flow.Resume,
       Axonn.Engine.Flow.Runner,
       Axonn.Engine.Flow.Step,
+      Axonn.Engine.Flow.Stranded,
+      Axonn.Engine.Flow.StepRegister,
       Axonn.Engine.Gate.Ask,
       Axonn.Engine.Gate.InvalidAnswer,
       Axonn.Engine.GateAnswers,

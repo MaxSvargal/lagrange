@@ -315,6 +315,16 @@ defmodule Axonn.Engine.Declaration do
       """
     )
 
+    cause(:flow_changed,
+      label: "The process changed in an update, so this run could not go on; start it again",
+      description: """
+      A deploy removed or renamed the step or flow a run was at, and no
+      `was:` or `retire` declared where it continues (`agents/FR-543`). The
+      ending names the flow and the step. Nothing faulted: the flow-steps
+      gate refuses such a change before it ships.
+      """
+    )
+
     cause(:attempts_exhausted,
       label: "The platform ran out of attempts",
       description: """

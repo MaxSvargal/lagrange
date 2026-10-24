@@ -732,3 +732,98 @@ defmodule Axonn.Engine.Test.Flows.Queued do
     )
   end
 end
+
+defmodule Axonn.Engine.Test.Flows.Versions.V1 do
+  @moduledoc "Version 1 of a flow a deploy changes under its runs (`agents/FR-543`)."
+  use Axonn.Engine.Flow
+
+  alias Axonn.Engine.Test.Flows.Bodies, as: B
+
+  pipeline_name(:flow_versions)
+  conversation(false)
+  capacity(holds_tenant_slot?: false)
+
+  flow do
+    step(:draft,
+      run: B.Mark,
+      shared?: true,
+      label: "Drafting",
+      description: "Drafts the instruction without calling a model."
+    )
+
+    wait(:review, on: {:signal, :reviewed})
+    step(:enrich, run: B.Mark)
+    step(:publish, run: B.Mark)
+  end
+end
+
+defmodule Axonn.Engine.Test.Flows.Versions.Renamed do
+  @moduledoc "Version 2: `review` is `approve` (`agents/FR-543/S1`)."
+  use Axonn.Engine.Flow
+
+  alias Axonn.Engine.Test.Flows.Bodies, as: B
+
+  pipeline_name(:flow_versions)
+  conversation(false)
+  capacity(holds_tenant_slot?: false)
+
+  flow do
+    step(:draft,
+      run: B.Mark,
+      shared?: true,
+      label: "Drafting",
+      description: "Drafts the instruction without calling a model."
+    )
+
+    wait(:approve, on: {:signal, :reviewed}, was: [:review])
+    step(:enrich, run: B.Mark)
+    step(:publish, run: B.Mark)
+  end
+end
+
+defmodule Axonn.Engine.Test.Flows.Versions.Retired do
+  @moduledoc "Version 3: `enrich` is retired into `publish` (`agents/FR-543/S2`)."
+  use Axonn.Engine.Flow
+
+  alias Axonn.Engine.Test.Flows.Bodies, as: B
+
+  pipeline_name(:flow_versions)
+  conversation(false)
+  capacity(holds_tenant_slot?: false)
+
+  flow do
+    step(:draft,
+      run: B.Mark,
+      shared?: true,
+      label: "Drafting",
+      description: "Drafts the instruction without calling a model."
+    )
+
+    wait(:approve, on: {:signal, :reviewed}, was: [:review])
+    step(:publish, run: B.Mark)
+    retire(:enrich, resume_at: :publish)
+  end
+end
+
+defmodule Axonn.Engine.Test.Flows.Versions.Dropped do
+  @moduledoc "Version 3 without a declaration for `enrich` (`agents/FR-543/S3`)."
+  use Axonn.Engine.Flow
+
+  alias Axonn.Engine.Test.Flows.Bodies, as: B
+
+  pipeline_name(:flow_versions)
+  conversation(false)
+  capacity(holds_tenant_slot?: false)
+
+  flow do
+    step(:draft,
+      run: B.Mark,
+      shared?: true,
+      label: "Drafting",
+      description: "Drafts the instruction without calling a model."
+    )
+
+    wait(:approve, on: {:signal, :reviewed}, was: [:review])
+    step(:publish, run: B.Mark)
+  end
+end

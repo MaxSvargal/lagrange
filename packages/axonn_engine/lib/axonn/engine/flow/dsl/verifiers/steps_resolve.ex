@@ -9,7 +9,9 @@ defmodule Axonn.Engine.Flow.Dsl.Verifiers.StepsResolve do
   (`verification/FR-002`). An `ask:` names a declared gate, `inputs:` name
   earlier steps, and `variants:` sits on a top-level step whose gate offers
   a choice from `:variants` (`agents/FR-476`, `agents/FR-479`). A start
-  form declares each field name once (`agents/FR-482`).
+  form declares each field name once (`agents/FR-482`). A name in a `was:`
+  or a `retire` belongs to one declaration and no current step, and a
+  `retire` resumes at a step (`agents/FR-543`).
   """
   use Spark.Dsl.Verifier
 
@@ -38,6 +40,7 @@ defmodule Axonn.Engine.Flow.Dsl.Verifiers.StepsResolve do
           asks(dsl, step, gates, earlier) ++
           Enum.flat_map(step.steps, &(body(dsl, &1, {tools, mode}) ++ child_asks(dsl, &1, gates)))
       end)
+      |> Enum.concat(former(dsl))
     else
       []
     end
@@ -260,6 +263,41 @@ defmodule Axonn.Engine.Flow.Dsl.Verifiers.StepsResolve do
         "start_form: field #{inspect(name)} is declared more than once"
       )
     end
+  end
+
+  defp former(dsl) do
+    steps = Enum.flat_map(Verifier.get_persisted(dsl, :flow_steps, []), &[&1 | &1.steps])
+    retired = Verifier.get_persisted(dsl, :flow_retired, [])
+    current = MapSet.new(steps, & &1.name)
+
+    owners =
+      for(step <- steps, name <- step.was, do: {name, "step #{inspect(step.name)}"}) ++
+        for retire <- retired, do: {retire.name, "retire #{inspect(retire.name)}"}
+
+    taken =
+      for {name, [_, _ | _] = holders} <- Enum.group_by(owners, &elem(&1, 0), &elem(&1, 1)) do
+        Support.error(
+          dsl,
+          [:flow, name],
+          "#{inspect(name)} is a former name of #{Enum.join(holders, " and ")}"
+        )
+      end
+
+    current_names =
+      for {name, holder} <- owners, MapSet.member?(current, name) do
+        Support.error(dsl, [:flow, name], "#{holder} names #{inspect(name)}, a current step")
+      end
+
+    targets =
+      for retire <- retired, not MapSet.member?(current, retire.resume_at) do
+        Support.error(
+          dsl,
+          [:flow, retire.name],
+          "retire #{inspect(retire.name)} resumes at #{inspect(retire.resume_at)}, which is no step of this flow"
+        )
+      end
+
+    taken ++ current_names ++ targets
   end
 
   defp error(dsl, step, message),

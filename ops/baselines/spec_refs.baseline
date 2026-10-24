@@ -4,6 +4,7 @@
 Axonn.Nowhere.Thing
 Demo.Limits.label/1
 Pkg.Config
+Fixture.Flow
 Pkg.Config.get/1
 Pkg.Worker
 Shop.Basket

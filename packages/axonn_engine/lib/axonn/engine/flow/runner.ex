@@ -73,7 +73,8 @@ defmodule Axonn.Engine.Flow.Runner do
   `:at`, when the engine's clock makes it due, and `:queue`, else the step's
   own `queue:` (`agents/FR-494`).
   """
-  @spec enqueue(String.t(), atom(), keyword()) :: {:ok, Oban.Job.t()} | {:error, term()}
+  @spec enqueue(String.t(), atom() | String.t(), keyword()) ::
+          {:ok, Oban.Job.t()} | {:error, term()}
   def enqueue(run_id, step, opts \\ []) do
     args =
       %{
@@ -110,8 +111,9 @@ defmodule Axonn.Engine.Flow.Runner do
   defp step_queue(run_id, step) do
     with {:ok, %Run{} = run} <- Ash.get(Run, run_id, authorize?: false),
          {:ok, module} <- module(run),
-         {:ok, %Step{queue: queue}} when is_atom(queue) and not is_nil(queue) <-
-           step(module, to_string(step)) do
+         name when is_atom(name) and not is_nil(name) <- known_atom(to_string(step)),
+         {_kind, %Step{queue: queue}} when is_atom(queue) and not is_nil(queue) <-
+           Info.resolve(module, name) do
       [queue: queue]
     else
       _default -> []
@@ -155,8 +157,7 @@ defmodule Axonn.Engine.Flow.Runner do
     with {:ok, run} <- fetch(args["run_id"]),
          :due <- due(args),
          {:ok, scope} <- RoleContext.scope_for(run),
-         {:ok, module} <- module(run),
-         {:ok, step} <- step(module, args["role"]),
+         {:ok, module, step} <- resolve(run, args["role"], scope),
          {:ok, run} <- ensure_running(run, step.name, scope) do
       patch = args["patch"] || %{}
 
@@ -170,7 +171,7 @@ defmodule Axonn.Engine.Flow.Runner do
         patch: patch,
         sweep: args["sweep"] == true,
         first: step,
-        state: run |> state() |> patched(patch, args["variant"])
+        state: run |> state(module) |> patched(patch, args["variant"])
       }
 
       dispatch(ctx, step)
@@ -205,13 +206,28 @@ defmodule Axonn.Engine.Flow.Runner do
     end
   end
 
-  defp step(module, role) do
-    with name when is_atom(name) <- known_atom(role),
-         {:ok, step} <- Info.step(module, name) do
-      {:ok, step}
+  defp resolve(run, role, scope) do
+    with {:ok, module} <- module(run),
+         name when is_atom(name) and not is_nil(name) <- known_atom(role),
+         {kind, step} when kind in [:step, :resume_at] <- Info.resolve(module, name) do
+      {:ok, module, step}
     else
-      _unknown -> {:cancel, {:unknown_step, role}}
+      _unresolved -> flow_changed(run, role, scope)
     end
+  end
+
+  defp flow_changed(run, role, scope) do
+    flow = run.pipeline && Atom.to_string(run.pipeline)
+
+    {:ok, _failed} =
+      Engine.fail_run(
+        run,
+        :flow_changed,
+        %{detail: %{"flow" => flow, "step" => role}},
+        scope: scope
+      )
+
+    {:cancel, {:flow_changed, flow, role}}
   end
 
   defp known_atom(role) when is_binary(role) do
@@ -258,7 +274,7 @@ defmodule Axonn.Engine.Flow.Runner do
   end
 
   defp dispatch(ctx, step) do
-    case stage(ctx.run.id, step.name, ctx.item, ctx.variant) do
+    case stage(ctx.run.id, step, ctx.item, ctx.variant) do
       %Stage{finished_at: %DateTime{}, stale_at: nil, attempt: attempt} = stage
       when attempt >= ctx.attempt ->
         if ctx.sweep, do: proceed(ctx, step, stage), else: :ok
@@ -479,7 +495,7 @@ defmodule Axonn.Engine.Flow.Runner do
   defp reserve(_ctx, _step, _started), do: {:ok, nil}
 
   defp open_stage(ctx, step, started) do
-    case stage(ctx.run.id, step.name, ctx.item, ctx.variant) do
+    case stage(ctx.run.id, step, ctx.item, ctx.variant) do
       %Stage{finished_at: nil, step_kind: :step, attempt: attempt} = open
       when attempt == ctx.attempt ->
         open
@@ -732,8 +748,8 @@ defmodule Axonn.Engine.Flow.Runner do
   end
 
   defp compensate(ctx, %Stage{role: role} = stage) do
-    case Info.step(ctx.module, role) do
-      {:ok, %Step{compensate: module} = step} when not is_nil(module) ->
+    case Info.resolve(ctx.module, role) do
+      {:step, %Step{compensate: module} = step} when not is_nil(module) ->
         compensate(ctx, step, stage, 1)
 
       _nothing_to_undo ->
@@ -1204,9 +1220,11 @@ defmodule Axonn.Engine.Flow.Runner do
     end
   end
 
-  defp stage(run_id, role, item, variant) do
+  defp stage(run_id, %Step{name: name, was: was}, item, variant) do
+    roles = [name | was]
+
     Stage
-    |> Ash.Query.filter(run_id == ^run_id and role == ^role)
+    |> Ash.Query.filter(run_id == ^run_id and role in ^roles)
     |> at_item(item)
     |> at_variant(variant)
     |> Ash.Query.sort(attempt: :desc, inserted_at: :desc)
@@ -1220,7 +1238,7 @@ defmodule Axonn.Engine.Flow.Runner do
   defp at_variant(query, nil), do: Ash.Query.filter(query, is_nil(variant))
   defp at_variant(query, variant), do: Ash.Query.filter(query, variant == ^variant)
 
-  defp state(run) do
+  defp state(run, module) do
     run_id = run.id
 
     Stage
@@ -1234,9 +1252,16 @@ defmodule Axonn.Engine.Flow.Runner do
     |> then(fn stages ->
       outputs = stages |> Enum.map(& &1.id) |> Engine.stage_products_of(:output)
 
-      Map.new(stages, &{to_string(&1.role), result_of(&1.step_kind, outputs[&1.id])})
+      Map.new(stages, &{current_name(module, &1.role), result_of(&1.step_kind, outputs[&1.id])})
     end)
     |> then(&Map.merge(%{"input" => run.input}, &1))
+  end
+
+  defp current_name(module, role) do
+    case Info.resolve(module, role) do
+      {:step, step} -> to_string(step.name)
+      _other -> to_string(role)
+    end
   end
 
   defp result_of(:map, %{"results" => results}), do: results

@@ -20,6 +20,34 @@ defmodule Axonn.Engine.Flow.Info do
     end
   end
 
+  @doc """
+  The step `name` reads as after a deploy (`agents/FR-543`): `{:step, step}`
+  for a current name or one in a step's `was:`, `{:resume_at, step}` for a
+  retired name, else `:error`.
+  """
+  @spec resolve(module() | map(), atom()) :: {:step, Step.t()} | {:resume_at, Step.t()} | :error
+  def resolve(dsl, name) do
+    steps = all_steps(dsl)
+
+    case Enum.find(steps, &(&1.name == name)) || Enum.find(steps, &(name in &1.was)) do
+      %Step{} = step -> {:step, step}
+      nil -> retired(dsl, steps, name)
+    end
+  end
+
+  defp retired(dsl, steps, name) do
+    with %{resume_at: target} <- Enum.find(retired(dsl), &(&1.name == name)),
+         %Step{} = step <- Enum.find(steps, &(&1.name == target)) do
+      {:resume_at, step}
+    else
+      _unresolved -> :error
+    end
+  end
+
+  @doc "The flow's `retire` declarations."
+  @spec retired(module() | map()) :: [Axonn.Engine.Flow.Dsl.Retire.t()]
+  def retired(dsl), do: Spark.Dsl.Extension.get_persisted(dsl, :flow_retired, [])
+
   @doc "Every step, a map's children after their map."
   @spec all_steps(module() | map()) :: [Step.t()]
   def all_steps(dsl), do: Enum.flat_map(steps(dsl), &[&1 | &1.steps])

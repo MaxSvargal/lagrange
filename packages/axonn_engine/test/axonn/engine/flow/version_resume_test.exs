@@ -1,0 +1,63 @@
+defmodule Axonn.Engine.Flow.VersionResumeTest do
+  @moduledoc "`agents/FR-543`: a run goes on under its flow's next version, or ends visibly."
+  # Sync: swaps the registry the stages queue reads and binds a global telemetry handler.
+  use Axonn.Engine.Test.DataCase, async: false
+
+  alias Axonn.Engine.Flow.Conformance
+  alias Axonn.Engine.Test
+  alias Axonn.Engine.Test.Flows.Versions
+
+  @moduletag given: [:tenant, scope: :platform_admin]
+  @parked [at: :enrich, signals: [reviewed: %{}]]
+
+  setup do
+    test = self()
+    id = {__MODULE__, make_ref()}
+
+    :telemetry.attach(
+      id,
+      [:axonn, :test, :flow_body],
+      fn _event, _measure, meta, _ -> send(test, {:hit, meta.step}) end,
+      nil
+    )
+
+    on_exit(fn ->
+      :telemetry.detach(id)
+      Test.until(nil)
+    end)
+
+    :ok
+  end
+
+  defp hits do
+    receive do
+      {:hit, step} -> [step | hits()]
+    after
+      0 -> []
+    end
+  end
+
+  @tag subject: "agents/FR-543/S1"
+  test "a renamed step resumes, and the step before it is not run again", %{scope: scope} do
+    done = Conformance.assert_renamed(Versions.V1, Versions.Renamed, scope: scope, signal: {:reviewed, %{}})
+
+    assert hits() == [:draft, :enrich, :publish]
+    assert Enum.frequencies_by(done.stages, & &1.role) ==
+             %{draft: 1, review: 1, enrich: 1, publish: 1}
+  end
+
+  @tag subject: "agents/FR-543/S2"
+  test "a job naming a retired step resumes at the step its retire names", %{scope: scope} do
+    Conformance.assert_retired(Versions.V1, Versions.Retired, @parked ++ [scope: scope])
+
+    assert hits() == [:draft, :publish]
+  end
+
+  @tag subject: "agents/FR-543/S3"
+  test "a job naming a step no declaration resolves fails its run with :flow_changed",
+       %{scope: scope} do
+    Conformance.assert_dropped(Versions.V1, Versions.Dropped, @parked ++ [scope: scope])
+
+    assert hits() == [:draft]
+  end
+end
