@@ -70,6 +70,7 @@ defmodule Gatehouse.OpenSpec do
       Gatehouse.OpenSpec.PendingGraders,
       Gatehouse.OpenSpec.ScenarioLinks,
       Gatehouse.OpenSpec.SpecBytes,
+      Gatehouse.OpenSpec.ArchiveIndex,
       Gatehouse.OpenSpec.ObligationLock,
       Gatehouse.OpenSpec.SpecRefs,
       Gatehouse.OpenSpec.ArchivedScenarios,

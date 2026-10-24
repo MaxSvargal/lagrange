@@ -211,6 +211,9 @@ defmodule Ops.Gates do
           {:edit,
            "each spec printed above only if you want it shorter; `mix gatehouse.openspec.bytes --write` lowers rows"}
       ),
+      spec_check("archive index", Gatehouse.OpenSpec.ArchiveIndex,
+        fix: {:run, "mix gatehouse.openspec.archive_index --write"}
+      ),
       spec_check("obligation lock", Gatehouse.OpenSpec.ObligationLock,
         fix:
           {:edit,

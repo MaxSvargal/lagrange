@@ -39,7 +39,7 @@
   bookkeeping: [
     kinds: [
       register: ["ops/baselines/pipeline_stages.tsv"],
-      ledger: ["openspec/promoted.tsv"],
+      ledger: ["openspec/promoted.tsv", "openspec/changes/archive/INDEX.tsv"],
       lock: ["openspec/specs/obligations.lock"],
       surface: ["**/studio-surface.ceiling"],
       prose: ["**/prose.ceiling"],
@@ -51,6 +51,7 @@
     ],
     hints: %{
       "openspec/specs/obligations.lock" => "mix gatehouse.openspec.lock --write",
+      "openspec/changes/archive/INDEX.tsv" => "mix gatehouse.openspec.archive_index --write",
       "ops/baselines/domain_graph.tsv" =>
         "mix ops.domain_graph --write-baseline"
     }
