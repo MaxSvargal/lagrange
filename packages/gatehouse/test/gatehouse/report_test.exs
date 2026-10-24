@@ -59,7 +59,14 @@ defmodule Gatehouse.ReportTest do
       git!(root, ~w(-c user.email=t@t -c user.name=t commit -q -m c))
     end
 
-    shares = Report.shares(root, 56, &String.starts_with?(&1, "ops/baselines/"))
+    shares =
+      Report.shares(
+        root,
+        56,
+        &String.starts_with?(&1, "ops/baselines/"),
+        &String.starts_with?(&1, "packages/p/lib/")
+      )
+
     assert shares == {26, 33, 100}
     assert Report.render([], facts(shares: shares)) =~ "26% process-only, 33% library"
   end

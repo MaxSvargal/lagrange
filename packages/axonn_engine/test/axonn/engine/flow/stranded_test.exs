@@ -1,5 +1,5 @@
 defmodule Axonn.Engine.Flow.StrandedTest do
-  @moduledoc "`agents/FR-543`: the flow runs a deploy left running with no job, and their ending."
+  @moduledoc "`agents/FR-543`: the flow runs a new version left running with no job, and their ending."
   # Sync: reads every stage job in the shared queue.
   use Axonn.Engine.Test.DataCase, async: false
 

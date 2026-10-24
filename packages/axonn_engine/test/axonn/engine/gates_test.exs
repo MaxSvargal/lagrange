@@ -211,7 +211,7 @@ defmodule Axonn.Engine.GatesTest do
 
     @tag subject: "Axonn.Engine.Pause.request/2/open-gate-is-paused"
     test "a pause whose work does not park still pauses", ctx do
-      Process.put({Axonn.Engine.Test.EchoLifecycle, :on_pause}, {:error, :lane_not_parked})
+      Process.put({Axonn.Engine.Test.EchoLifecycle, :on_pause}, {:error, :work_not_parked})
 
       assert {:ok, gate} = Axonn.Engine.Pause.request(ctx.run, scope: ctx.scope)
       assert Engine.get_gate!(gate.id, scope: ctx.scope).kind == :paused

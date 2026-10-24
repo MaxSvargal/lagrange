@@ -83,11 +83,11 @@ defmodule Gatehouse.Report do
   @doc """
   `{process_only, library, total}` over the non-merge commits of the last
   `days` at `root`: process-only when every path is under `openspec/` or
-  `docs/` or is bookkeeping, library when a path is under `packages/*/lib`.
+  `docs/` or is bookkeeping, library when `library?` holds for a path.
   """
-  @spec shares(Path.t(), pos_integer(), (String.t() -> boolean())) ::
+  @spec shares(Path.t(), pos_integer(), (String.t() -> boolean()), (String.t() -> boolean())) ::
           {non_neg_integer(), non_neg_integer(), non_neg_integer()}
-  def shares(root, days, bookkeeping?) do
+  def shares(root, days, bookkeeping?, library?) do
     {out, 0} =
       System.cmd(
         "git",
@@ -108,7 +108,7 @@ defmodule Gatehouse.Report do
 
     library =
       Enum.count(commits, fn paths ->
-        Enum.any?(paths, &Regex.match?(~r{^packages/[^/]+/lib/}, &1))
+        Enum.any?(paths, library?)
       end)
 
     {process, library, length(commits)}
@@ -170,7 +170,8 @@ defmodule Gatehouse.Report do
 
     facts = [
       unenforced: unenforced(root),
-      shares: shares(root, days, &(Bookkeeping.kind(&1, settings) != nil)),
+      shares:
+        shares(root, days, &(Bookkeeping.kind(&1, settings) != nil), library?(root, config)),
       since: rows |> Enum.map(& &1.time) |> Enum.min(DateTime, fn -> nil end) |> since()
     ]
 
@@ -178,6 +179,14 @@ defmodule Gatehouse.Report do
     |> proposals(guards, DateTime.utc_now(), days)
     |> render(facts)
     |> Mix.shell().info()
+  end
+
+  defp library?(root, config) do
+    libs =
+      for dir <- Path.wildcard(Path.join(root, config[:package_surface][:packages] || "")),
+          do: Path.relative_to(dir, root) <> "/lib/"
+
+    fn path -> String.starts_with?(path, libs) end
   end
 
   defp since(nil), do: nil

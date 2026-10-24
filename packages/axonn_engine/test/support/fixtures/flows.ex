@@ -734,7 +734,7 @@ defmodule Axonn.Engine.Test.Flows.Queued do
 end
 
 defmodule Axonn.Engine.Test.Flows.Versions.V1 do
-  @moduledoc "Version 1 of a flow a deploy changes under its runs (`agents/FR-543`)."
+  @moduledoc "Version 1 of a flow that changes under its runs (`agents/FR-543`)."
   use Axonn.Engine.Flow
 
   alias Axonn.Engine.Test.Flows.Bodies, as: B
@@ -751,9 +751,21 @@ defmodule Axonn.Engine.Test.Flows.Versions.V1 do
       description: "Drafts the instruction without calling a model."
     )
 
-    wait(:review, on: {:signal, :reviewed})
-    step(:enrich, run: B.Mark)
-    step(:publish, run: B.Mark)
+    wait(:review,
+      on: {:signal, :reviewed},
+      label: "Waiting for review",
+      description: "Holds the run until a reviewer signals."
+    )
+    step(:enrich,
+      run: B.Mark,
+      label: "Enriching",
+      description: "Adds detail to the draft without calling a model."
+    )
+    step(:publish,
+      run: B.Mark,
+      label: "Publishing the draft",
+      description: "Marks the draft published without calling a model."
+    )
   end
 end
 
@@ -775,14 +787,27 @@ defmodule Axonn.Engine.Test.Flows.Versions.Renamed do
       description: "Drafts the instruction without calling a model."
     )
 
-    wait(:approve, on: {:signal, :reviewed}, was: [:review])
-    step(:enrich, run: B.Mark)
-    step(:publish, run: B.Mark)
+    wait(:approve,
+      on: {:signal, :reviewed},
+      was: [:review],
+      label: "Waiting for approval",
+      description: "Holds the run until an approver signals."
+    )
+    step(:enrich,
+      run: B.Mark,
+      label: "Enriching",
+      description: "Adds detail to the draft without calling a model."
+    )
+    step(:publish,
+      run: B.Mark,
+      label: "Publishing the draft",
+      description: "Marks the draft published without calling a model."
+    )
   end
 end
 
 defmodule Axonn.Engine.Test.Flows.Versions.Retired do
-  @moduledoc "Version 3: `enrich` is retired into `publish` (`agents/FR-543/S2`)."
+  @moduledoc "Version 3: `enrich` is retired into the last step (`agents/FR-543/S2`)."
   use Axonn.Engine.Flow
 
   alias Axonn.Engine.Test.Flows.Bodies, as: B
@@ -799,8 +824,17 @@ defmodule Axonn.Engine.Test.Flows.Versions.Retired do
       description: "Drafts the instruction without calling a model."
     )
 
-    wait(:approve, on: {:signal, :reviewed}, was: [:review])
-    step(:publish, run: B.Mark)
+    wait(:approve,
+      on: {:signal, :reviewed},
+      was: [:review],
+      label: "Waiting for approval",
+      description: "Holds the run until an approver signals."
+    )
+    step(:publish,
+      run: B.Mark,
+      label: "Publishing the draft",
+      description: "Marks the draft published without calling a model."
+    )
     retire(:enrich, resume_at: :publish)
   end
 end
@@ -823,7 +857,16 @@ defmodule Axonn.Engine.Test.Flows.Versions.Dropped do
       description: "Drafts the instruction without calling a model."
     )
 
-    wait(:approve, on: {:signal, :reviewed}, was: [:review])
-    step(:publish, run: B.Mark)
+    wait(:approve,
+      on: {:signal, :reviewed},
+      was: [:review],
+      label: "Waiting for approval",
+      description: "Holds the run until an approver signals."
+    )
+    step(:publish,
+      run: B.Mark,
+      label: "Publishing the draft",
+      description: "Marks the draft published without calling a model."
+    )
   end
 end

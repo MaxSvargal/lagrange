@@ -297,7 +297,7 @@ defmodule Axonn.Engine.TerminalCauseTest do
                # `agents-runs/FR-091`: a count ran out, not a clock.
                :continuations_exhausted,
                :escalated,
-               # A deploy left a run's step unresolved (`agents/FR-543`).
+               # A new flow version left a run's step unresolved (`agents/FR-543`).
                :flow_changed,
                :gate_expired,
                :not_implemented,
