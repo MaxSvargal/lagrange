@@ -27,14 +27,7 @@ Admitting members to this question MUST NOT admit anyone to any other read of
 the same records. Every read that is authorized today MUST remain authorized to
 exactly the actors it is authorized to today.
 
-⚠️ **This is a widening, and the narrow version already had a reason.**
-`Axonn.Accounts.Membership`'s moduledoc records that its read policy is what
-stops `read :for_tenant` — which exists for offboarding, not for people —
-becoming a member roster, and that no create or destroy policy was written
-because "writing a permissive policy now, ahead of the action it is meant to
-authorize, would be guessing at a check nothing performs". The check now exists.
-The widening is therefore scoped to the question that needed it and to nothing
-else, which is what the second scenario asserts.
+Evidence: [2026-09-10-organization-settings](../../changes/archive/2026-09-10-organization-settings/specs/accounts/spec.md).
 
 Every member of an organization is admitted equally. There is no role, and this
 requirement MUST NOT be read as establishing one.
@@ -133,16 +126,7 @@ A member of an organization SHALL be able to read the accounts behind the grants
 referencing that organization. Someone who is not a member of that organization
 SHALL learn nothing from the same request.
 
-⚠️ **This requirement is the accepted half of a trade**, recorded in SCR-001 and
-decided by the owner rather than by the implementer. `accounts/FR-001` gives a
-member the organization's grants; a grant carries a `user_id` and nothing else a
-person recognises, and `Axonn.Accounts.User`'s read policy admits an account to
-itself alone — so the roster it authorises cannot say who is on it. Closing that
-gap means a member can read a fellow member's email address. The narrower
-alternatives were considered and rejected in the SCR: an anonymous roster cannot
-answer "did I already invite this person", and reconstructing identities from
-the invitation trail discloses the same address by a longer route while missing
-every member who did not arrive by invitation.
+Evidence: [2026-09-10-organization-settings](../../changes/archive/2026-09-10-organization-settings/specs/accounts/spec.md).
 
 `Axonn.Accounts.User` is the resource authentication itself reads. Admitting
 members to this question MUST NOT admit anyone to any other read of it — not to
@@ -183,10 +167,7 @@ A signed-in session that holds no brief MUST reach the destination it reaches
 today: the organization surface when the session is bound to none, the
 workspace when it is bound to one. This change adds a case; it removes none.
 
-⚠️ **The refusals below the front door are unchanged and are not this
-address's to pre-empt.** A session naming an organization it no longer belongs
-to is still refused where it is refused now. The front door decides which door
-to knock on, not whether it opens.
+Evidence: [2026-09-15-let-a-visitor-type-before-signing-in](../../changes/archive/2026-09-15-let-a-visitor-type-before-signing-in/specs/accounts/spec.md).
 
 #### Scenario: a visitor is served, not redirected {#accounts/FR-015/S1}
 - **WHEN** a request with no session reaches the root address, with or without
@@ -379,12 +360,7 @@ for the same reason: the two are halves of one identity, and a deployment that
 could configure the link but not the sender would mail working links from a
 domain it does not own.
 
-⚠️ **A sending identity is not decoration.** Receiving mail servers judge the
-`From` domain against its published SPF, DKIM and DMARC records, and a message
-claiming a domain whose records do not authorize the sender is the definition of
-the thing spam filters exist to reject. So an unconfigured sending identity is a
-misconfiguration to be refused, not a default to be guessed — there is no address
-this platform may silently claim.
+Evidence: [2026-09-16-deliver-identity-mail-through-unisender](../../changes/archive/2026-09-16-deliver-identity-mail-through-unisender/specs/accounts/spec.md).
 
 The three senders exist because the copy differs, not because the identity does.
 Nothing in this requirement gives a sender its own address; a future one that
@@ -539,19 +515,7 @@ strategy, whether it presents itself at registration or at a later sign-in, and
 the refusal MUST say that the address is unconfirmed rather than that the
 credentials are wrong.
 
-⚠️ **BREAKING, and it is not a side effect of the surface work.** Registration
-currently stores a session for the new account in the same act that creates it.
-That makes "we sent you an email, this panel is waiting" a lie told to somebody
-who is already signed in — the wait `studio/FR-211` describes would have no end
-because the visit was admitted before it began. The gate is what makes the
-waiting state a real state.
-
-⚠️ **Why this is prose rather than a contract line.** The gate is an option on
-the password strategy. The contract's vocabulary reaches attributes, actions
-and action arguments; it has no key for a strategy, and `mix
-openspec.ash.verify` refuses a key it cannot grade rather than accepting one it
-would grade as nothing. So the claim is stated here and graded by scenario. It
-is a residue of introspection, not a restatement of it.
+Evidence: [2026-09-16-morph-the-front-door-composer-into-identity](../../changes/archive/2026-09-16-morph-the-front-door-composer-into-identity/specs/accounts/spec.md).
 
 A confirmed address MUST be admitted exactly as before. The gate refuses one
 state, not everybody: an account created before this change, whose address is
@@ -631,17 +595,7 @@ here so the next reader finds it stated rather than inferred: the platform has
 no mail service it can rely on yet, and an account nobody can confirm is an
 account nobody can use.
 
-⚠️ **On, this flag removes the proof that the person holds the address.**
-`accounts/FR-017` gates sign-in behind a confirmed address. The proof behind
-that gate is possession of the mailbox — only somebody reading that inbox has
-the link. Handing the link to whoever submitted the form replaces that proof
-with "completed a second step in the same browser", which anybody can do for
-any address, including an address belonging to someone else. Anything the
-platform decides from a confirmed address inherits that weakening; a
-membership granted by matching an address domain would be grantable by anybody
-who can type that domain. This is the cost of the default above, and it is
-recorded rather than mitigated because it is the operator's decision, to be
-reversed by hand.
+Evidence: [2026-09-16-morph-the-front-door-composer-into-identity](../../changes/archive/2026-09-16-morph-the-front-door-composer-into-identity/specs/accounts/spec.md).
 
 The token MUST reach the surface that submitted the registration and nothing
 else. It MUST NOT travel on `accounts/FR-018`'s announcement channel, which
@@ -707,15 +661,7 @@ consequences: one authorizes a publicly-trusted certificate, the other admits
 people into an organization. A zone whose records cannot be told apart is a
 zone whose owner cannot revoke one without guessing about the other.
 
-**A member MAY claim only the domain their own confirmed address is at.**
-⚠️ This is the constraint that makes the feature safe to give to every member,
-and it exists because `studio/FR-026` establishes that there is no role: every
-member of an organization sees the same controls, so the claim control is
-reachable by all of them. Without this constraint a member who controls any
-domain at all could verify it and admit people of their own choosing into an
-organization they merely belong to. With it, the widest available act is
-admitting other people who already hold an address at the domain the acting
-member's own address is at.
+Evidence: [2026-09-21-join-by-a-verified-email-domain](../../changes/archive/2026-09-21-join-by-a-verified-email-domain/specs/accounts/spec.md).
 
 The refusal MUST name the domain rather than accept the claim and ignore it. A
 claim that is stored but can never verify is a row that will be waited on.

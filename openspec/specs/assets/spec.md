@@ -23,9 +23,7 @@ that was unsafe and never the value — the discipline
 :tenant_ref}}`, for the same reason: the value is attacker-controlled and the
 error is read by an operator.
 
-⚠️ This is the whole of tenant isolation for bytes. The rows are policy-isolated
-(`Axonn.Hosting.Project`'s trade), and the objects are prefix-isolated. There is
-no third mechanism underneath these two.
+Evidence: [2026-10-20-name-the-platform-contexts](../../changes/archive/2026-10-20-name-the-platform-contexts/specs/assets/spec.md).
 
 #### Scenario: a key is confined to its tenant {#assets/FR-001/S1}
 - **WHEN** an asset's storage location is derived
@@ -48,11 +46,7 @@ SVG MUST be refused whatever its bytes and whatever it is called. An SVG is a
 script-bearing document; the change records the reasoning, and the refusal is a
 named outcome a person sees rather than a silent drop.
 
-⚠️ **Stated limitation: metadata is retained.** An accepted image keeps whatever
-it arrived with, EXIF and GPS included, and anyone permitted to read the asset
-can read that. Stripping it needs an image library this change deliberately does
-not adopt. This sentence exists so the limitation is a recorded decision rather
-than something found later.
+Evidence: [2026-09-01-store-project-assets](../../changes/archive/2026-09-01-store-project-assets/specs/assets/spec.md).
 
 #### Scenario: the name does not decide {#assets/FR-002/S1}
 - **WHEN** a file whose bytes are an accepted image arrives under a name and
@@ -151,11 +145,7 @@ starts and then discovers its assets has a window in which the same brief
 behaves two different ways depending on timing, which is worse than not
 having the files at all.
 
-⚠️ What a run is entitled to is the **project's** stored assets, not the
-ones attached to the brief that started it. A file a builder attached three
-briefs ago is still a file the project holds. Entitlement is a permission
-question and attachment is an authorship one, and keeping them the same
-question is how a second, quieter permission model gets built by accident.
+Evidence: [2026-09-12-attach-files-to-a-brief](../../changes/archive/2026-09-12-attach-files-to-a-brief/specs/assets/spec.md).
 
 #### Scenario: another tenant's asset is refused {#assets/FR-005/S1}
 - **WHEN** a reader requests the bytes of an asset belonging to a tenant other
@@ -239,9 +229,7 @@ carrying an asset MUST:
 - carry no ambient authority — a response body that a reader's browser executes
   MUST NOT be able to act as the signed-in person.
 
-⚠️ The accepted set and the render-inline set are two decisions, not one. A
-format may be safe to store and unsafe to render, and conflating them is how a
-store becomes an execution surface.
+Evidence: [2026-09-01-store-project-assets](../../changes/archive/2026-09-01-store-project-assets/specs/assets/spec.md).
 
 #### Scenario: the derived type is what is declared {#assets/FR-008/S1}
 - **WHEN** an asset is served whose filename claims a different type from its

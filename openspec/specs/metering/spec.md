@@ -157,8 +157,7 @@ source was established, the write MUST become an `AccountingGap`, never a row de
 to `:platform_supplied`. A caller MUST NOT be able to declare its own: billing that the
 caller can assert is billing the platform cannot audit.
 
-⚠️ `015-FR-024` describes one function's return value; this one describes the column,
-which is where the consequence lands.
+Evidence: [2026-09-17-remediate-architecture-review](../../changes/archive/2026-09-17-remediate-architecture-review/specs/metering/spec.md).
 
 #### Scenario: an unestablished funder is a gap, not a default {#metering/FR-003/S1}
 
@@ -201,9 +200,7 @@ both.
 A refused call SHALL still answer its caller with a refusal the caller can
 act on. It SHALL NOT raise into the person's request.
 
-⚠️ This exists because an accounting gap is a statement that consumption
-happened and is unknown. Written for a call that never launched, it is false,
-and the operator reconciling gaps pursues nothing.
+Evidence: [2026-09-26-invoke-and-meter-a-delegated-call-in-one-place](../../changes/archive/2026-09-26-invoke-and-meter-a-delegated-call-in-one-place/specs/metering/spec.md).
 
 #### Scenario: a design variant refused before launch leaves no gap {#metering/FR-022/S1}
 
@@ -414,7 +411,7 @@ A run the harness reports as using no key, in a launch that carried none of the 
 
 A funder that neither observation establishes remains an accounting gap and is never defaulted (`metering/FR-003`).
 
-⚠️ The harness reports `none` both for a host logged in by subscription and for a run on an OAuth token the platform supplied. Reading `none` as subscription alone recorded all of the platform's production spend as a subscription's, and no total that bills or reports platform spend saw it.
+Evidence: [2026-10-13-platform-credential-spend-is-platform-spend](../../changes/archive/2026-10-13-platform-credential-spend-is-platform-spend/specs/metering/spec.md).
 
 #### Scenario: a run on the platform's OAuth token is platform spend {#metering/FR-030/S1}
 

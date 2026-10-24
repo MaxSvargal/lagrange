@@ -357,9 +357,7 @@ models delegate more readily than the ones this pipeline was measured against.
 The platform SHALL pin both bounds into the child's environment rather than ask
 for restraint in a prompt.
 
-⚠️ These bounds are a budget, not a safety boundary. Confinement is what stops an
-agent reaching outside its workspace; this stops one run from spending a tenant's
-capacity on a tree of delegates.
+Evidence: [2026-09-02-capture-the-whole-cli-stream](../../changes/archive/2026-09-02-capture-the-whole-cli-stream/specs/model-access/spec.md).
 
 #### Scenario: an invocation asks for every stream it intends to read {#model-access/FR-013/S1}
 
@@ -467,11 +465,7 @@ points — outside the profile — and the shell tool fails on every call while 
 invocation itself launches, authenticates and streams normally. That failure
 mode is the worst available: the run looks healthy and does no work.
 
-⚠️ The remedy is relocation, never widening. Granting the child's default
-location back would hand a run every other tenant's — and every other project's
-— scratch on the same host, which is precisely what confining it to a per-tenant
-`HOME` was for. A scratch path that cannot be relocated is a finding to record
-and stop on.
+Evidence: [2026-09-02-relocate-the-cli-scratch-paths](../../changes/archive/2026-09-02-relocate-the-cli-scratch-paths/specs/model-access/spec.md).
 
 #### Scenario: the child's scratch sits inside its own storage {#model-access/FR-016/S1}
 
@@ -508,12 +502,7 @@ from a composed child environment. The assertion MUST be made against the
 composed environment a launch would actually use, not against the builder's
 intent.
 
-⚠️ **The reason this is stated as a requirement and not left to the
-construction:** a child holding `Bash` — or any tool granted later — reads its
-own environment. The boundary is not that the child has no reason to look; it is
-that there is nothing there to find. That is worth a named test per credential,
-because the cost of the test is one line and the cost of its absence is a
-credential in a transcript.
+Evidence: [2026-09-09-hold-the-refero-token-server-side](../../changes/archive/2026-09-09-hold-the-refero-token-server-side/specs/model-access/spec.md).
 
 #### Scenario: the research credential is not in a child environment {#model-access/FR-019/S1}
 
@@ -772,11 +761,7 @@ accounting, the model a launch is pinned to, the confinement note a confined
 prompt ends with — outside any backend adapter, and adapters SHALL read them on the
 same terms as every other caller.
 
-⚠️ `openspec/adr/0004-a-backend-adapter-is-read-not-inhabited.md` is the
-decision this follows from, and it draws the line the other way round too: an
-adapter MAY be read for what it observes about the provider — a binary's hash,
-its version, the environment variable names it forwards. What it must not be is
-the place a platform concept lives.
+Evidence: [2026-10-08-keep-platform-text-out-of-the-cli-adapter](../../changes/archive/2026-10-08-keep-platform-text-out-of-the-cli-adapter/specs/model-access/spec.md).
 
 #### Scenario: the no-output bound is read, not owned {#model-access/FR-021/S1}
 
@@ -835,22 +820,7 @@ whose only qualification is that a tool call failed without it.
 `model-access/FR-016` stands unchanged: the remedy for a path the child WRITES
 is relocation, never widening.
 
-⚠️ **This is the read-and-execute half, and it is a different thing from
-`FR-016`'s write half.** The confinement already grants the host's programs
-read-only — the ordinary program directories are in the runtime read set, and
-no write is granted anywhere outside the child's own permit path. What was
-missing is that on some hosts those directories do not hold the programs; they
-hold stubs. The toolchain is admitted because it is in the same class as the
-program directories already admitted, not because a call failed without it.
-
 Evidence: [2026-09-21-reach-the-host-toolchain-under-confinement](../../changes/archive/2026-09-21-reach-the-host-toolchain-under-confinement/specs/model-access/spec.md).
-
-⚠️ **Pinning the stub's own search variable is not the remedy.** MEASURED: it
-makes the stub resolve, and the stub then writes a cache file into a
-system-derived temporary directory that the child's temporary-directory setting
-does not move and the profile denies, so every invocation emits a write error
-before doing its work. Naming the real toolchain on the child's own lookup path
-costs nothing and leaves nothing in the transcript for a model to misread.
 
 ⚠️ **A denial the child cannot read is a denial it repeats.** The child SHALL
 be told, in the invocation the platform composes, where it may write. A tool

@@ -16,8 +16,8 @@ package's one provider interface. That covers:
 - reading a payment;
 - refunding.
 
-Subscriptions, renewal and plan change are not here: the platform owns
-them in `own-subscriptions-through-payments`.
+Subscriptions, renewal and plan change are not here: the platform spec owns
+them.
 
 No billing record, action or screen SHALL name a provider-specific concept
 outside the provider's implementation and the per-provider references it

@@ -94,12 +94,7 @@ the release MUST connect as the least-privileged of them.
 | `axonn_app` | read and write platform tables, run migrations | create or drop databases or roles |
 | `axonn_provisioner` | create and drop sandbox databases and roles | read platform control-plane data |
 
-⚠️ **A superuser passes every test in this repository while violating this.**
-That is the reason the requirement is stated at deployment rather than left to
-the roles task: a production install configured with a superuser is green
-everywhere and separated nowhere. `013-FR-015a`'s Finding V1 names one concrete
-cost — a superuser connection still succeeds when the pool is exhausted, so a
-deployment that runs as one has hidden a failure mode it actually has.
+Evidence: [2026-09-21-migrate-from-a-release-not-a-mix-task](../../changes/archive/2026-09-21-migrate-from-a-release-not-a-mix-task/specs/deployment/spec.md).
 
 #### Scenario: the release credential is refused database creation {#deployment/FR-003/S1}
 
@@ -152,12 +147,7 @@ in it and then prints that password. In dev that is a convenience; against a
 production database it is "an account with known credentials — the whole of an
 authentication bypass, seeded by whoever mistyped `MIX_ENV`".
 
-⚠️ **The hazard is not that the seed runs.** A release has no `Mix.env()`, so
-the script cannot execute there at all. The hazard is a later well-meant
-`Axonn.Release.seed/0` that reimplements it "properly" with an `ADMIN_PASSWORD`
-read from the environment — a second path to a state the product already
-reaches, differing only in that its credential passes through an environment
-file, a deploy log and a process listing.
+Evidence: [2026-09-21-migrate-from-a-release-not-a-mix-task](../../changes/archive/2026-09-21-migrate-from-a-release-not-a-mix-task/specs/deployment/spec.md).
 
 A platform operator (`operators/FR-002`) is not a user, and creating one is not
 a database step. The release MAY expose a command that creates an operator, but
@@ -238,11 +228,7 @@ accepts a build, and refuses every sandbox. The installer is the only component
 positioned to catch that, because it is the only one that knows what it just
 tried to do.
 
-⚠️ **A configuration file saying a facility is enabled is not a probe.** A CI
-runner image that sets `kernel.apparmor_restrict_unprivileged_userns=1` needs
-`sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0` on every run,
-and a `sysctl.d` drop-in that is written but never reloaded produces a file
-that reads correct and a kernel that is not.
+Evidence: [2026-10-23-run-ci-through-the-gates](../../changes/archive/2026-10-23-run-ci-through-the-gates/specs/deployment/spec.md).
 
 #### Scenario: a host that cannot confine is not a provisioned host {#deployment/FR-006/S1}
 
@@ -270,12 +256,6 @@ Evidence: [2026-10-08-stand-up-the-production-host](../../changes/archive/2026-1
 |---|---|---|
 | `config :axonn, :sandbox_database` | `config/config.exs:133` | `username: "axonn_provisioner"`, `password: "provisioner"` |
 | `AXONN_SANDBOX_MECHANISMS` | `config/config.exs:197` | whatever the build shell held |
-
-⚠️ The second is the one that hides. An unset mechanism registry is `%{}`, and
-a platform with an empty registry refuses every sandbox — which is
-`ex_sandbox`'s designed behaviour, correct on a host that genuinely cannot
-confine, and indistinguishable from a host that can. A node built in the wrong
-shell is inert in a way that reads as a kernel problem.
 
 The first is not subtle, only quiet: a literal password in a compiled artifact
 is the same password on every host that runs it.
@@ -307,14 +287,7 @@ network route to any address belonging to the host in order to do it. On a
 single-box deployment the connection is a unix socket bind-mounted into the
 sandbox.
 
-⚠️ **The allowlist is not an option here, and this is the reasoning rather than
-a preference.** `ExSandbox.Egress.HostAliases` discovers, from the running
-kernel, every address that *is* this host, and classifies a match as
-`:host_alias` — which beats `:rfc1918_private` precisely so that "it is a
-private address" cannot be the argument for reaching it. pgbouncer co-located on
-this box is therefore refused by construction, and the only way to allowlist it
-is to widen `HostAliases` — removing the check that stops a sandbox dialing the
-platform's own listeners in order to let it dial one of them.
+Evidence: [2026-10-08-stand-up-the-production-host](../../changes/archive/2026-10-08-stand-up-the-production-host/specs/deployment/spec.md).
 
 The socket is also the seam the architecture already names.
 `Axonn.Hosting.DataStore`'s moduledoc records that the sandbox database server
@@ -371,12 +344,7 @@ Caddy MUST NOT accept connections until the endpoint its `ask` directive queries
 is answering. The ordering MUST be enforced by the service manager, not by the
 order an operator types commands.
 
-⚠️ **The failure has no error page.** On-demand TLS asks before it issues, and a
-gate that does not answer means Caddy refuses the hostname *during the TLS
-handshake* — so a visitor gets a failed connection with no HTTP response at all,
-and an operator watching for a 502 sees nothing. `ops/caddy/Caddyfile` records
-this at the `ask` directive; this requirement is what makes the record
-operational.
+Evidence: [2026-10-08-stand-up-the-production-host](../../changes/archive/2026-10-08-stand-up-the-production-host/specs/deployment/spec.md).
 
 The gate is `AxonnWeb.InternalEndpoint`, bound to `127.0.0.1:4001` by
 `config/config.exs`, with `AxonnWeb.InternalEndpoint.Guard` refusing to boot on
@@ -494,15 +462,7 @@ rule, and the named rules MUST be exactly SSH, `:80` and `:443`. The firewall
 MUST be in place *before* the egress graders run, and those graders' passing
 after it is the evidence that it did not break confinement.
 
-⚠️ **This is the ordering that catches the defect, and it is easy to get
-backwards.** `FR-009`'s graders passing on an unfirewalled host say nothing
-about the host that will exist tomorrow. Sandbox egress is a userspace path —
-`pasta` attaches the namespace, the redirect is installed *inside* the
-sandbox's own netns with `nsenter -t <holder> -n nft`, and the relay accepts on
-the host — so a host ruleset and a sandbox ruleset are separate namespaces and
-a host `flush ruleset` does not touch a running sandbox. That separation makes
-the firewall *probably* harmless, which is precisely the kind of claim that has
-to be measured instead of reasoned about.
+Evidence: [2026-10-08-stand-up-the-production-host](../../changes/archive/2026-10-08-stand-up-the-production-host/specs/deployment/spec.md).
 
 #### Scenario: nothing unnamed is reachable {#deployment/FR-014/S1}
 
@@ -527,18 +487,7 @@ and `/dev/net/tun` present, and MUST permit the unprivileged user namespace
 `ExSandbox.Hardening.tier/0` produces, which is recorded into each sandbox's
 own state.
 
-⚠️ **The obvious hardening move and the required one point in opposite
-directions, and both are one sysctl.** Ubuntu 24.04 ships
-`kernel.apparmor_restrict_unprivileged_userns=1`, which blocks
-`bwrap --unshare-user`; a CI runner on that image works around it by setting
-it to `0` on every run, MEASURED as 93 failed tests without it. Setting it to
-`0` host-wide lifts the restriction for every binary on the machine — including
-anything tenant code manages to execute. The narrow form is an AppArmor profile
-granting `userns create` to `bwrap` alone, keeping the restriction on for
-everything else. ⚠️ Disabling AppArmor entirely is the other direction of the
-same mistake: it makes `bwrap` work *and* makes `tier/0` report `no LSM`, so
-every sandbox launched afterwards records that this host enforces less than it
-does — or rather, records the truth, which is the problem.
+Evidence: [2026-10-23-run-ci-through-the-gates](../../changes/archive/2026-10-23-run-ci-through-the-gates/specs/deployment/spec.md).
 
 #### Scenario: the tier a sandbox records names real enforcement {#deployment/FR-015/S1}
 
@@ -569,10 +518,7 @@ allowlist, and refuses a `granted_env` carrying any of `SECRET`, `PASSWORD`,
 covers is the other half — how the value reaches the platform in the first
 place — where nothing in the codebase is positioned to enforce anything.
 
-⚠️ A command line is not private. An inline `VAR=value cmd` lands in `sh`'s
-argv, which is world-readable through `/proc`; this is how an operator's OAuth
-token once reached a transcript, and the same mechanism applies to a database
-password typed into a provisioning run.
+Evidence: [2026-10-08-stand-up-the-production-host](../../changes/archive/2026-10-08-stand-up-the-production-host/specs/deployment/spec.md).
 
 #### Scenario: no secret is readable by an account that does not need it {#deployment/FR-016/S1}
 
@@ -738,10 +684,7 @@ unrelated jobs that happen to run in order. The failure is quiet: both stages
 go green, and the thing serving traffic was never the thing anything asserted
 against.
 
-⚠️ **"The deploy job checks out the same ref" is not the same claim.** A branch
-moves. If the deploy stage resolves a ref rather than receiving a commit, a push
-that lands between the two stages ships an untested tree with a green pipeline
-above it.
+Evidence: [2026-10-20-build-the-platform-on-the-box-it-runs-on](../../changes/archive/2026-10-20-build-the-platform-on-the-box-it-runs-on/specs/deployment/spec.md).
 
 #### Scenario: the running node names the commit that was tested {#deployment/FR-020/S1}
 
@@ -771,10 +714,7 @@ weakness in it. What makes it safe to run on a production host is that the
 production host's secrets are not reachable from where it runs, and this is a
 property to be tested rather than arranged and believed.
 
-⚠️ **Both directions matter.** A build account that cannot read secrets but can
-restart the platform is a denial-of-service primitive for anyone who can open a
-merge request. A deploy account with a general `sudo` is the same account as
-root with extra steps.
+Evidence: [2026-10-20-build-the-platform-on-the-box-it-runs-on](../../changes/archive/2026-10-20-build-the-platform-on-the-box-it-runs-on/specs/deployment/spec.md).
 
 #### Scenario: pipeline code cannot read the platform's secrets {#deployment/FR-021/S1}
 
@@ -849,10 +789,7 @@ same place the pipeline's untrusted code runs.
 The pipeline MUST read Elixir, OTP and Node versions from the repository's
 single pin, and MUST NOT restate any of them.
 
-`migrate-from-a-release-not-a-mix-task` establishes `mise.toml` as that pin
-precisely because the versions were literals at three points in a CI file. A
-migration that copies the literals into a new CI file has moved the defect, not
-fixed it.
+Evidence: [2026-10-20-build-the-platform-on-the-box-it-runs-on](../../changes/archive/2026-10-20-build-the-platform-on-the-box-it-runs-on/specs/deployment/spec.md).
 
 #### Scenario: changing the pin changes what the pipeline builds under {#deployment/FR-024/S1}
 
@@ -873,10 +810,7 @@ already reported. The deployment is not the restart; it is the restart plus the
 proof, and without the second half the first half is an outage with a green
 checkmark above it.
 
-⚠️ **"The unit started" is not the proof.** systemd reports a process that
-executed, which for the BEAM is true well before the endpoint accepts a
-connection — and true forever for a node that boots and then refuses a
-misconfiguration.
+Evidence: [2026-10-20-build-the-platform-on-the-box-it-runs-on](../../changes/archive/2026-10-20-build-the-platform-on-the-box-it-runs-on/specs/deployment/spec.md).
 
 #### Scenario: a release that does not answer is rolled back {#deployment/FR-026/S1}
 
