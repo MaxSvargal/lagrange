@@ -42,10 +42,10 @@ So a skill cannot mark a change `ready-for-agent` by preference. It reads
 
 ## `wontfix`
 
-OpenSpec has no rejected state, and archiving is barred for a change that never verified.
+OpenSpec has no rejected state, and archiving is barred for an unverified change.
 `openspec/questions/README.md` carries the procedure under "Deciding against a change":
 delete `openspec/changes/<change-id>/`, then open an answered question recording the
-decision, with `change: backlog` and an `Applied to` section naming the deleted change id. (unenforced)
+decision, with `change: backlog` and an `Applied to` section naming the deleted change id.
 
 A decision that lands in no artifact exists only in someone's memory, which is why the
 deletion alone is not the record.

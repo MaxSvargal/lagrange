@@ -1,10 +1,8 @@
 # Axonn — project conventions
 
 The detail behind the rules `openspec/config.yaml` injects: stack, layout,
-naming, Elixir and web conventions. `openspec/principles.md` states what must
-be complied with. `config.yaml`'s `context:` and `rules:` reach every artifact
-prompt and this file does not: rely on `config.yaml` for what you cannot
-afford to miss. (unenforced)
+naming, Elixir and web conventions. `openspec/principles.md` states what binds. `config.yaml`'s `context:` and `rules:` reach every artifact
+prompt and this file does not: rely on `config.yaml` for what you cannot afford to miss.
 
 Axonn is a multi-tenant platform where agents generate designs and turn them
 into working full-stack applications, running untrusted generated code for
@@ -60,7 +58,7 @@ docs/legacy/               # finished migration runbooks and version history
    capability; zero candidates named is a failing record.
 
 The clarification budget and the Non-Goals rule are in `config.yaml`'s
-`rules.proposal`, which binds an agent that never opens this file. (unenforced)
+`rules.proposal`, which binds even an agent that skips this file.
 
 ### Write the SHALL in the body, not only in the header
 
@@ -70,9 +68,7 @@ sentence in the body too. (check: openspec validate)
 
 ⚠️ **Eleven archived requirements carry no RFC-2119 keyword** (seven in
 the `agents-*` siblings, four in `model-access`). A capability
-spec is amended only by archiving a change, never by direct edit, so they
-stand, and a repo-wide `openspec validate` gate is scoped to ERROR. A new
-delta that trips the warning is a defect. (unenforced)
+spec is amended only by archiving a change, so they stand, and a repo-wide `openspec validate` gate is scoped to ERROR. A new delta that trips the warning is a defect.
 
 ### A requirement's heading is `### Requirement: `
 
@@ -131,8 +127,7 @@ Two checks hold it:
 - Change ids: kebab-case, verb-led — `add-custom-domains`, not `domains` or `wip`.
 - Capability directories are named for what they cover. Eleven are declarative and
   match a domain kebab-cased; the rest own no resource. For the declarative eleven,
-  `config/config.exs`'s `ash_domains` is the authoritative list — do not invent
-  one: (unenforced)
+  `config/config.exs`'s `ash_domains` is the authoritative list:
 
   | Capability | Domain | Notes |
   |---|---|---|
@@ -170,14 +165,12 @@ Two checks hold it:
   `design-catalog`: the database is the template catalog; the seed only adds
   a missing slug and reports a changed shipped document as drift. A
   template is one or more pages, its digest derived from them.
-  `design-gallery`: every page is previewed from the gallery origin only,
-  never inline on Studio's or the admin's. An item listing never edits an
-  item: `Axonn.Design.Items` answers what a run may be given. (unenforced)
+  `design-gallery`: every page is previewed from the gallery origin only, not inline on Studio's or the admin's. An item listing only reads items: `Axonn.Design.Items` answers what a run may be given.
 
   There is no `preview`, `storage`, `adapters`, `observability` or
-  `verification` capability; do not seed one without a change. (unenforced)
+  `verification` capability; seeding one takes a change.
 - Requirement and scenario IDs are namespaced and **permanent**: `008-FR-013a`
-  keeps its prefix wherever it lands. Never renumber. (unenforced)
+  keeps its prefix wherever it lands. See [`domain.md`](domain.md).
 - Two ID namespaces exist, and picking the wrong one falsifies the record:
   - `NNN-FR-xxx` — a Spec Kit spec stated it; the OpenSpec spec carries it
     forward unchanged.
@@ -185,8 +178,8 @@ Two checks hold it:
     stated in the capability spec. Matches the scenario addressing form already
     in use (`{#capability/requirement/S2}`).
 
-  Never attach a `NNN-` number to a requirement that spec did not make.
-  `openspec/CROSSOVER.md` reads the same distinction. (unenforced)
+  A `NNN-` number belongs only to a requirement that spec made.
+  `openspec/CROSSOVER.md` reads the same distinction.
 - Scenario ids are addressable: `{#capability/requirement/S2}`, and tests tag
   `@tag criterion: "..."` so coverage is computable and repeat failures are
   fingerprintable.
@@ -207,14 +200,13 @@ Two checks hold it:
 
 ## Elixir conventions
 
-- Domain behavior through code interfaces, never hand-built queries at call sites. (unenforced)
+- Domain behavior through code interfaces, never hand-built queries at call sites. (check: source_rules)
 - The database filters, sorts, counts and limits, never Elixir. `Ash.read!` or
   a `list_*` interface piped into `Enum.filter`/`sort_by`/`count`/`take` on the
   rows' fields is the anti-pattern Ash's
   [Working with LLMs](https://hexdocs.pm/ash/working-with-llms.html) guide
   names. Use a read action's filter, a preparation, an aggregate, a calculation
-  or `exists/2` instead. Load relationships with `load:`, never `Ash.get` in a
-  loop. (unenforced)
+  or `exists/2` instead. Load relationships with `load:`, never `Ash.get` in a loop. (check: source_rules)
 - No raw `Repo`/`Ecto.Query` against a table an Ash resource owns. It bypasses
   policies and tenancy, and it decays silently when the resource changes.
   `Oban.Job` is fine. A counted bulk delete compiles its `WHERE` from a read
@@ -234,7 +226,7 @@ Two checks hold it:
   load the `ash-framework` skill first. Touching LiveView, HEEx, components,
   controllers or forms: load `phoenix-framework`. They hold the upstream usage
   rules, kept out of `CLAUDE.md` because they cost ~16k tokens in every session.
-- HTTP goes through `Req`. Never add `:httpoison`, `:tesla` or `:httpc`. (unenforced)
+- HTTP goes through `Req`. Never add `:httpoison`, `:tesla` or `:httpc`. (check: source_rules)
 - A side effect of a write (mail, a provider call, a storage delete, a job
   for another system) is declared in the resource's `effects` section, never
   called from a change, a validation or an `after_transaction` hook through
@@ -316,7 +308,7 @@ Styling and assets:
 - Only the `app.js` and `app.css` bundles exist. Import vendor code into them.
   Page JavaScript is a colocated hook
   (`<script :type={Phoenix.LiveView.ColocatedHook}>`), never a plain inline
-  `<script>`. (unenforced)
+  `<script>`. (check: source_rules)
 - Use `<.icon name="lucide-...">` and `<.input>` from `core_components.ex`.
   `icon/1` refuses a name outside the pinned Lucide set, takes its colour from
   its container, and is `aria-hidden`.
@@ -348,7 +340,7 @@ Browser errors and the frame origin:
   errors leave by `postMessage` to the Studio page that frames it, and Studio
   sends them over its own LiveView socket as `client_error`
   (`AxonnWeb.Shell.Live.ErrorPane`). Never add an intake route to the frame
-  origin: agent-authored script runs there. (unenforced)
+  origin: agent-authored script runs there. (check: apps/axonn_web/test/axonn_web/controllers/frame_controller_test.exs:21)
 - The reporters: `assets/js/inspector/frame.js` in a design's frame (`fault`,
   `console_error`); `priv/scaffold/inspector.js` in a materialized
   application, inlined only behind the dev-only `:studio_inspector` flag, so

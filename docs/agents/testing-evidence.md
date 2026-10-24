@@ -161,6 +161,4 @@ worked examples. (unenforced)
   it.** Baseline against `main`, prove the failure pre-exists (a detached
   worktree at HEAD with none of your work), report it, do not fix it. See
   [`baseline-and-collisions.md`](baseline-and-collisions.md). (unenforced)
-* **Never weaken a test to make a gate pass.** No deleted tests, loosened
-  assertions, regenerated snapshots or `--no-verify`. When a guard fails
-  after you widened what it guards, widen the guard. (unenforced)
+* **A weakened test is a failed gate.** See [`issue-tracker.md`](issue-tracker.md).

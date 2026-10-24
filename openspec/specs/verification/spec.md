@@ -1432,3 +1432,48 @@ to its change through the index.
 #### Scenario: a search for a requirement id finds no archive path {#verification/FR-077/S1}
 - **WHEN** `rg -l 'verification/FR-045'` runs from the repository root
 - **THEN** no path under `openspec/changes/archive/` is listed, and `rg -l --no-ignore-dot 'verification/FR-045' openspec/changes/archive` lists the archived changes that name it
+
+### Requirement: `verification/FR-078` — every gate run records each step's outcome
+
+Every run of a gate SHALL append, for each step that ran, its time, gate,
+step name, outcome (`ok`, `failed`, `unaffected`, `blocked`) and seconds to
+a ledger that all worktrees of one checkout share and that is never
+committed. A failure to write the ledger SHALL be printed and SHALL NOT
+change the gate's result.
+
+#### Scenario: a failing step is recorded {#verification/FR-078/S1}
+- **GIVEN** two worktrees of one checkout
+- **WHEN** `precommit` runs in each, and the format step fails in the second
+- **THEN** the shared ledger holds both runs' rows, and the second run's format row reads `failed`
+
+#### Scenario: an unwritable ledger does not change the gate {#verification/FR-078/S2}
+- **GIVEN** a ledger path that cannot be written
+- **WHEN** a gate whose steps all pass runs
+- **THEN** it prints that the ledger was not written and exits 0
+
+### Requirement: `verification/FR-079` — a report proposes demotions from eight weeks of catches
+
+A report SHALL read the ledger over the last eight weeks and list, per
+step, its catches (runs where it failed), runs, total seconds, and a
+proposed home. A step with no catch in the window SHALL be proposed for
+demotion one tier (precommit to prepush, prepush to nightly) or deletion
+from nightly, unless it declares that it guards isolation or security. A
+step with fewer than eight weeks of rows SHALL be proposed to stay. The
+report SHALL also give, over the same window, the share of non-merge commits
+that touched only specs, docs or ceilings and baselines, and the share that
+touched a package's `lib`. The report SHALL change no gate list.
+
+#### Scenario: a silent step is proposed for demotion {#verification/FR-079/S1}
+- **GIVEN** a ledger in which a precommit step ran 400 times over eight weeks and never failed
+- **WHEN** the report runs
+- **THEN** it proposes moving that step to prepush, with its runs and seconds, and the gate lists are unchanged
+
+#### Scenario: a silent isolation step stays {#verification/FR-079/S2}
+- **GIVEN** a step that declares it guards isolation and never failed in eight weeks
+- **WHEN** the report runs
+- **THEN** it proposes the step stay, naming the exemption
+
+#### Scenario: the report gives the process share {#verification/FR-079/S3}
+- **GIVEN** eight weeks of history with 100 non-merge commits, 26 touching only `openspec/`, `docs/` or ceilings and baselines, and 33 touching `packages/*/lib`
+- **WHEN** the report runs
+- **THEN** it prints 26% process-only and 33% library

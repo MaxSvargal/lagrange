@@ -258,8 +258,8 @@ declares no fix, and `mix gates.check --write` regenerates it.
   `chromium-headless-shell`; `mix test` never downloads. (check:
   apps/axonn_web/test/mix/assets_step_test.exs)
 - **The build lock is keyed on the path string.** The two apps share one
-  `_build` safely; worktrees that symlink one `_build` do not, so clone it
-  with `cp -Rc`. (unenforced)
+  `_build` safely; worktrees that symlink one `_build` collide, so clone it
+  with `cp -Rc`.
 
 ### Loop
 

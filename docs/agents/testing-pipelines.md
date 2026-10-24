@@ -195,12 +195,10 @@ Flow steps join the same kit with `Axonn.Engine.Flow`.
 A run's `executor_mode` (`agents/FR-419`–`FR-423`) is `:live` by default.
 `:record` keeps each executor call's reply and workspace effects as an
 `:executor_recording` artifact under the call's request key; `:replay`
-(admitted only with `origin: :replay`) serves those recordings and never
-calls the executor. A call whose key has no recording ends the run with
-`:recording_missing`; the terminal event's `detail` names the key, the
-nearest recorded key and the components that differ (`request` for a changed
-prompt). A replayed invocation has `origin: :replayed`, reports the recorded
-cost, never opens a budget call and is left out of `tenant_spend`. (unenforced)
+(admitted only with `origin: :replay`) serves them instead of the executor. A call whose key has no recording ends the run with
+`:recording_missing`; its `detail` names the key, the nearest recorded key and the
+differing components. A replayed invocation has `origin: :replayed`, reports the recorded
+cost, opens no budget call and is not in `tenant_spend`. (check: apps/axonn/test/promoted/replay_runs_from_recordings/record_and_replay_test.exs:96)
 
 * **Record.** `mix axonn.experiment.replay --mode record` admits each pair's
   runs in `:record`; `--mode recorded --from REPLAY_ID` replays one at zero

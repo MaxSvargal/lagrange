@@ -1,21 +1,21 @@
 # Domain Docs
 
 How the engineering skills should consume this repo's domain documentation. The
-documentation already exists, under `openspec/`. Do not build a second copy of it. (unenforced)
+documentation already exists, under `openspec/`. It needs no second copy.
 
 ## Before exploring, read these — in this order
 
 1. **`openspec/principles.md`** — binding. Twelve principles. Where anything else
    conflicts with it, it wins.
 2. **`openspec/config.yaml`** — the injected seam. Its `context:` block is delivered
-   into every artifact prompt, so it carries the rules an agent must not miss: the
+   into every artifact prompt, so it carries the rules an agent cannot afford to miss: the
    read-only set, blast radius to autonomy, the capability list, the ID namespaces.
    `docs/agents/conventions.md` elaborates the rest: stack, layout, naming and ID
-   detail in full, Elixir conventions, gate tiers. (unenforced)
+   detail in full, Elixir conventions, gate tiers.
 3. **The Ash resources themselves**, under `apps/axonn/lib/axonn/<Domain>/`. **The DSL is
    the specification.** Attributes, types, constraints, identities, relationships, actions,
-   policies, multitenancy and state machines are declared, never described. Read the
-   declaration before you read prose about it. (unenforced)
+   policies, multitenancy and state machines are declared, not described. Read the
+   declaration before you read prose about it.
 4. **`openspec/specs/<capability>/`** — the source of truth for current behavior, carrying
    only the residue the DSL cannot express: cross-resource invariants, timing and
    propagation, quota semantics, sandbox lifecycle, generation pipeline behavior.

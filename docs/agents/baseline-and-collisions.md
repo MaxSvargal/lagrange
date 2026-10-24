@@ -50,9 +50,8 @@ duplicate work.
 
 ## Rule 2 — an out-of-scope failure belongs to the change that owns it
 
-Report it; do not fold a fix for it into the change you are running. `tasks.md`
-for `studio-chat-and-canvas-fidelity` said so in writing, in the task that
-uncovered the failures: (unenforced)
+Report it, and keep a fix for it out of the change you are running. `tasks.md`
+for `studio-chat-and-canvas-fidelity` said so in writing, in the task that uncovered the failures:
 
 > Run `mix test --exclude integration_docker` in `apps/axonn_web` and in
 > `apps/axonn`, and **report any failure that predates this change rather than

@@ -15,11 +15,9 @@ of the closure in `$(git rev-parse --git-common-dir)/axonn-test-passes`,
 shared by every worktree, and a file whose key has a pass does not rerun. A
 failure is never recorded; a file holding `machine_global` and plain tests
 is recorded once both its lanes passed; a file whose every test was excluded
-is recorded as a skip and not rerun. A module named only at run time is outside the closure: `mix
-test.lanes --full` reports a file that fails under a key that had passed;
-name the module where the parse sees it. A grader that scans a source tree
-declares `@moduletag closure: :tree`. `mix test.affected --prune` drops keys
-older than 30 days. (unenforced)
+is recorded as a skip. A module named only at run time is outside the
+closure (`mix test.lanes --full` reports it); name it where the parse sees it. A grader that scans a source tree
+declares `@moduletag closure: :tree`. `mix test.affected --prune` drops keys older than 30 days. (check: apps/axonn/test/promoted/select_tests_by_what_they_load/affected_test.exs:32)
 
 `.githooks/pre-push` runs `prepush` only for a push to `refs/heads/main` (or
 `master`); every other push gets `mix openspec.check`. `mix setup` installs
@@ -53,7 +51,7 @@ graded against `idle_db` in `test.ceiling`.
 ⚠️ **The database is not the only shared resource.** `apps/axonn_web`'s
 endpoint port is hashed from the checkout and `MIX_TEST_PARTITION`
 (`config/test.exs`) unless `AXONN_WEB_TEST_PORT` sets it; two suites on
-one port fail with `:eaddrinuse` or in unrelated modules. (unenforced)
+one port fail with `:eaddrinuse` or in unrelated modules.
 
 ⚠️ **A worktree needs its own `_build`, cloned, not symlinked.** Mix's
 build lock is keyed on the build path string, symlinks unresolved, so
@@ -84,7 +82,7 @@ false` would run in no shard at all.
   `test_helper.exs` passes `timeout:`; the only `@tag timeout:` is `900_000`
   on six `:integration_docker` modules. The slowest untiered test is 8.7 s in
   `apps/axonn` and 14.9 s in `apps/axonn_web`, so the headroom is a ceiling
-  working as intended ("Measure; never assert a speed"). (unenforced)
+  working as intended ("Measure", above).
 * **`setup_all` is not bounded by the tag.** The tag bounds the test body
   only.
 * **`trace: true` sets the timeout to `:infinity`**, and `--slowest N`

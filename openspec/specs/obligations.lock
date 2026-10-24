@@ -5703,6 +5703,13 @@ verification/FR-076	48e3a2baddc3
 	verification/FR-076/S2	9905ff758f4f
 verification/FR-077	94cda83e9ade
 	verification/FR-077/S1	ac5798a83c66
+verification/FR-078	d9ce57b9d2ed
+	verification/FR-078/S1	9383a96792a6
+	verification/FR-078/S2	935fd649e211
+verification/FR-079	6b35a5640d79
+	verification/FR-079/S1	9921d5c70788
+	verification/FR-079/S2	eb948f04b638
+	verification/FR-079/S3	1092314a748f
 verification/FR-080	289cda5086d1
 	verification/FR-080/S1	761f8746e000
 	verification/FR-080/S2	574eb006564e

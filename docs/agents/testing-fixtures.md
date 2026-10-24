@@ -19,8 +19,8 @@ instant is. The `:real_schemas` criterion is in `data_case.ex`:
   away.
 * It costs a ~20 ms teardown sweep per test; `DataCase` raises on it with
   `async: true` (the mode and the truncate are repo-global).
-* Do not tag a read-to-write window that is a `Process.sleep/1` outside the
-  connection (`AdmissionConcurrencyTest`). (unenforced)
+* A read-to-write window that is a `Process.sleep/1` outside the connection
+  (`AdmissionConcurrencyTest`) takes no tag.
 
 Identity attributes in tests need globally unique values, not
 `"test@example.com"`.
@@ -131,43 +131,39 @@ test per guarded action, eight callers from the guarded state, one
 success and the rest refused naming the state (`testing/FR-038`). A trigger
 raced against a decision is `race(:expire, :decide, one_winner: true, run:
 {Pipeline, prompt})` in an `Axonn.Engine.Test.Case` module. Write a race by
-hand only when it asserts more than the winner. (unenforced)
+hand only when it asserts more than the winner.
 
 ## Clean up what escapes the transaction
 
-`on_exit` covers every ending ExUnit controls, never a beam killed at the shell:
+`on_exit` covers every ending ExUnit controls, not a beam killed at the shell:
 `docker` is a client of a daemon that outlives it. Anything a test creates
-outside the transaction needs a sweep at suite start as well as an
-`on_exit`. (unenforced)
+outside the transaction needs a sweep at suite start as well as an `on_exit`.
 
 * **Narrower than the label.** `ex_sandbox.mechanism=docker` also matches a
   developer's sandboxes; use a mount under `System.tmp_dir!/0` plus an age floor.
-* **It must not fail the run:** a red suite over an unremovable volume is
-  worse than the leak. (unenforced)
+* **It must not fail the run:** a red suite over an unremovable volume is worse than the leak. (check: apps/axonn/test/mix/tasks/axonn_test_container_volumes_test.exs:69)
 
 ## Traps
 
 * Spawn once per subject (`testing/FR-052`): a git repository through
   `Axonn.TestSupport.GitTemplate`, a mix task under `Mix.Shell.Process`, the
-  agent CLI as `Axonn.TestSupport.ScriptedCli`. (unenforced)
+  agent CLI as `Axonn.TestSupport.ScriptedCli`.
 * `Code.eval_file` on a `mix.lock` gives atom keys and a deprecation warning
   per entry. Scan it with `~r/\{:hex,\s*:([a-z_0-9]+),\s*"([^"]+)"/`.
 * `test/support/` is compiled only under `MIX_ENV=test`; `lib/` cannot
   reference it.
 * `mix prepush` recurses the umbrella and `apps/axonn`'s helper leaves the
   pool in `:manual`; a later app's seed then raises
-  `DBConnection.OwnershipError` before `ExUnit.start/1` and its tests never
-  run. Set `:auto` around a seed, then restore. (unenforced)
-* Test support for a pipeline step must do what the step does
-  (`ReferenceReady` opens a designer stage create-or-resume). (unenforced)
+  `DBConnection.OwnershipError` before `ExUnit.start/1` and none of its tests run. Set `:auto` around a seed, then restore.
+* Test support for a pipeline step does what the step does
+  (`ReferenceReady` opens a designer stage create-or-resume).
 * A production tag, image name or route used as an arbitrary test string
   makes `git grep` report a pin that nothing pins.
 * An `apps/axonn_web` failure naming a new module each run moves with load
   (a process outliving its test mid-query); a module red alone is a real
-  defect. (unenforced)
-* A long-lived reader must call `Axonn.Owner.adopt(carried, drain: module)`;
+  defect.
+* A long-lived reader calls `Axonn.Owner.adopt(carried, drain: module)`;
   the owner calls `module.drain(owner)` at the test's end.
-  (unenforced)
 * The owner stops what registered under it or carries it in `$callers`.
   (check: apps/axonn/test/promoted/carry_the_test_owner_through_every_process/owner_test.exs)
 * `Axonn.Design.Variant.Recorder` is a boot singleton holding one sandbox

@@ -56,7 +56,7 @@ bake digest; each file keeps one `:cold_image` test that builds it fresh.
 * **Call `System.find_executable/1` first.** `System.cmd/3` raises
   `ErlangError :enoent` for a missing binary, and from `test_helper.exs`
   that stops every test in the app.
-* **A missing dependency must not take down runs that never use it.** The
+* **A missing dependency takes down only the runs that use it.** The
   agent-CLI guard is off only in `config/test.exs`, and only when the run has
   not asked for the tier; tests that need the binary call
   `System.find_executable/1` themselves. (unenforced)

@@ -129,6 +129,13 @@ defmodule Ops.Gates.SourceRules.Web do
         re(~r/<svg(?![\w-])/),
         "a kit module inlines an <svg>; draw the glyph with icon/1 (`studio/FR-264/S1`)",
         skip: ["#{@kit_lib}/shell/ui/progress_circle.ex"]
+      ),
+      forbids(
+        "page_script_is_a_colocated_hook",
+        ["#{@lib}/**/*.{ex,heex}", "#{@kit_lib}/**/*.{ex,heex}"],
+        re(~r/^[ \t]*<script(?![^>]*(?:ColocatedHook|\bsrc=))[\s>]/m),
+        "an inline <script>; write page JavaScript as `<script :type={Phoenix.LiveView.ColocatedHook}>`",
+        skip: ["#{@kit_lib}/components/layouts/root.html.heex"]
       )
     ]
   end
