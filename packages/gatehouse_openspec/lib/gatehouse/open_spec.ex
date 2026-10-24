@@ -10,6 +10,7 @@ defmodule Gatehouse.OpenSpec do
     module in; `sources` -- further directories under the root.
   * `unlinked` -- the baseline of scenarios no test keys yet.
   * `bytes` -- the byte ceiling of each living `spec.md`.
+  * `lock` -- the obligation lock of the living requirements.
   * `validate` -- the command that validates the tree, `tolerated_invalid`
     the names it may reject.
   * `statuses` and `renames` -- the `status:` vocabulary, and the words
@@ -29,6 +30,7 @@ defmodule Gatehouse.OpenSpec do
     sources: [],
     unlinked: nil,
     bytes: nil,
+    lock: nil,
     validate: ["openspec", "validate", "--all", "--no-interactive"],
     tolerated_invalid: [],
     statuses: ~w(draft approved in-progress verified archived),
@@ -66,6 +68,7 @@ defmodule Gatehouse.OpenSpec do
       Gatehouse.OpenSpec.PendingGraders,
       Gatehouse.OpenSpec.ScenarioLinks,
       Gatehouse.OpenSpec.SpecBytes,
+      Gatehouse.OpenSpec.ObligationLock,
       Gatehouse.OpenSpec.ArchivedScenarios,
       Gatehouse.OpenSpec.GraderRefs
     ]

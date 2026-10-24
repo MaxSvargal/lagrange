@@ -208,6 +208,11 @@ defmodule Ops.Gates do
           {:edit,
            "each spec printed above: shorten it, or add or raise its row in openspec/specs/bytes.ceiling in the same commit; `mix gatehouse.openspec.bytes --write` lowers rows"}
       ),
+      spec_check("obligation lock", Gatehouse.OpenSpec.ObligationLock,
+        fix:
+          {:edit,
+           "each requirement printed above: restore its obligation, or run `mix gatehouse.openspec.lock --write` in the same commit when the change means it"}
+      ),
       %Step{
         name: "docs.refs",
         run: task("docs.refs"),

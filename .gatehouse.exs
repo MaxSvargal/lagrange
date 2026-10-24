@@ -73,6 +73,7 @@
     source_dirs: ["lib", "dev", "priv/repo", "test/support"],
     sources: ["ops/lib"],
     unlinked: "ops/baselines/unlinked_scenarios.baseline",
-    bytes: "openspec/specs/bytes.ceiling"
+    bytes: "openspec/specs/bytes.ceiling",
+    lock: "openspec/specs/obligations.lock"
   ]
 ]

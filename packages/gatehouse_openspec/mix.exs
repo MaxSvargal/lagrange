@@ -29,6 +29,7 @@ defmodule Gatehouse.OpenSpec.MixProject do
   defp deps do
     [
       {:gatehouse, path: "../../packages/gatehouse"},
+      {:stream_data, "~> 1.0", only: :test},
       {:ex_doc, "~> 0.34", only: :dev, runtime: false}
     ]
   end
