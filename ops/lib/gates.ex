@@ -181,6 +181,9 @@ defmodule Ops.Gates do
           {:edit,
            "each tasks.md line printed above: a Fault-injection and Caught-by pair, a mutate record, or `{no-behavior: reason}`"}
       ),
+      axonn_check("openspec.hygiene --check", [Mix, Tasks, Openspec, Hygiene],
+        fix: {:run, "mix openspec.hygiene"}
+      ),
       axonn_check("mutants.check", [Mix, Tasks, Mutants, Check],
         fix:
           {:edit,

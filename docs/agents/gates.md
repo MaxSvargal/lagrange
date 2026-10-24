@@ -124,6 +124,7 @@ declares no fix, and `mix gates.check --write` regenerates it.
 | openspec.ids.check | edit the colliding id printed above in the open change; `mix openspec.id.next` gives a free one |
 | openspec.status.check | edit each change printed above: its status in tasks.md must match its ticked tasks |
 | openspec.evidence --check | edit each tasks.md line printed above: a Fault-injection and Caught-by pair, a mutate record, or `{no-behavior: reason}` |
+| openspec.hygiene --check | run `mix openspec.hygiene` |
 | mutants.check | edit each record printed above: rerun its `mix mutate --record` or kill the surviving mutant |
 | contract test location | edit each contract test printed above: move it to the path it names |
 | change files | edit each file printed above: delete it, or move it under contract/ or evidence/ |

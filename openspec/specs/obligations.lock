@@ -482,158 +482,11 @@ agents-roles: A gate nobody can answer is never opened, and one that empties is 
 	agents/unanswerable-gate/S1	d7ede7301967
 	agents/unanswerable-gate/S2	74488bbe0f80
 	agents/unanswerable-gate/S3	19143fa3ac77
-agents-roles: A job that cannot name its role ends the run it was dispatched for	7df6e4e5b8dd
-	an unknown role ends the run rather than stalling it	d1b507c0f9f2
-agents-roles: A role is told what its environment can and cannot do	c61b54fe983f
-	a role that cannot build is told so	7dce176a86ac
-	the statement is not a seam	e3dce47d0c4e
 agents-roles: A stage a run has not reached cannot be executed	cdf308d048e8
 	agents/briefing-order/S1	36f90cd652d9
-agents-roles: A stage never opens its own gate, and never provisions	ea553d7c79fa
-	a refused gate does not admit a stage	bf54f3b780b9
-	no stage provisions a sandbox	df56880ba0e7
-agents-roles: An agent invocation runs where the project's files are	e632d55d1d53
-	The invocation sees the project	3a10e63f5959
-	No workspace is a refusal, not an empty directory	9823eae09cc3
-agents-roles: An agent's reach is bounded by the workspace it was given	1a81703386f3
-	The workspace is reachable and its parent is not	247140d90d20
-agents-roles: Contention for a run's home is not the role's failure	f6d88058eab8
-	a retry arriving during a live invocation does not kill the run	b5f5f68d0e26
-	contention produces no accounting gap	a715b287670f
-agents-roles: One number bounds a stage, and the driver owns it	3aaffe10e7c9
-	a stage longer than the framework default completes	c548858db534
-	an expired bound is named as an expired bound	2a7180be6ec6
-agents-roles: The Planner plans against the materialized design	7cff23a41284
-	a materialized run's prompts name the design	6eb3e09a9635
-	a run with no materialized design plans as before	1040e25f1f29
-	the handoff's fact reaches the resumed stage	7b2affd9335d
-agents-roles: The fullstack stage runs against a workspace that already holds the application	fa061823c49f
-	the workspace holds the application	c22d213e9b3c
-	an empty workspace is refused, not entered	cc261dee0d27
-agents-roles: The last role in the pipeline is a role, not a gap	81c229469f77
-	the verifying role runs and returns a verdict	d6527bb3112d
-	a negative verdict is not a failed stage	75965648ddff
-	a repair attempt is told what failed and what it is repairing	3f3ab490853c
-	an empty repair brief is refused at both ends	67e192e9f336
-	the loop is bounded by configuration, not by a default	8a7cbe0aa6be
-agents-roles: The platform chooses the working directory, never the caller	2032d3c61d7b
-	A caller-supplied working directory is refused	3f8c63bee005
-	The directory is derived, not stored	9e2886f4f7a9
 agents-roles: a gate names the decision it is waiting on	329bf194e8ab
 	agents/a-gate-names-its-decision/S1	2999eb67b35d
 	agents/a-gate-names-its-decision/S2	5c73edc1ff5a
-agents-runs: A harness failure names itself	dd78d21f2173
-	an unauthenticated harness says so	6e30a6c135af
-	a killed child reports the signal	f9eceb5ed96d
-	a confinement denial names the path	9d4a0f709232
-agents-runs: A periodic convergence that nothing schedules SHALL fail the build	fd6f5d3b1b7a
-	a convergence declared with nothing to run it is caught	da4c6d49d388
-	a scheduled convergence is not reported as unscheduled	76d987019c37
-agents-runs: A record that cannot converge SHALL be bounded and countable	6281ca067e59
-	a record that can never converge stops being retried	33374a94668d
-	one stuck record does not stop the others	47ff2838a215
-	a failure is not reported as success	873c476ead4d
-agents-runs: A refused transition and a stale record are one refusal	903a4d2279aa
-	an unrecognised error is not reported as a refusal	c2afc6f5c639
-agents-runs: A terminal event commits with the transition that caused it	e3b0c44298fc
-	a rolled-back termination announces nothing	862d3a7179b1
-agents-runs: A terminated run accepts nothing further	452188c4b484
-	a late transcript event is refused	e83c1ff85260
-	a terminated run leaves nothing running	8970a21f32da
-	the turn the reap interrupted stays on the ledger	731cc8308f63
-agents-runs: A transition is settled by the update's own filter	9f27e26b80c6
-	a sweep and a decision race for one open gate	d1b47dc1f23e
-agents-runs: A worker that gives up on a run records the ending before it stops	eb861dbc3907
-	a worker that cancels its job ends the run first	14c559218915
-	exhausting attempts is its own ending	186874d33ecc
-	nothing is left mid-flight	cd32a117eeb0
-agents-runs: An admitted run and a running run are distinguishable	84c1907c970e
-	admitted is not the same as running	7ec4a59a066d
-	the distinction survives to the surface	34e1b8d1389a
-agents-runs: Convergence SHALL be enqueued one tenant at a time	b5b1a626a416
-	convergence is enqueued per tenant	87fda75cac20
-	one tenant's failure does not stop another's	00146ecce16c
-	a convergence with no source of tenants fails the build	551ba56614cf
-agents-runs: Convergence SHALL run without an actor and SHALL NOT be silently refused	2b1d79254a2d
-	convergence proceeds with no actor	10094b9a6e22
-	a refused convergence is a failure, not a no-op	1d5466614460
-agents-runs: Deleting a thread cancels its runs, and a sweep catches the rest	e3b0c44298fc
-	a run admitted during the deletion window is still cancelled	3c315377fd7b
-agents-runs: Every run reaches a terminal state, and a sweep is what guarantees it	d1f10398b4b0
-	a run with nothing holding it open is ended	e6887d4373b4
-	a run waiting at a question is left alone	6f192562e66c
-	the slot is released with the run	d3563bcfbc05
-	sweeping twice ends it once	6175ce75e123
-	another tenant's pass does not strand a run waiting at a question	27a1b5dd7891
-	a run whose transcript is still moving is left alone	6291f843560e
-agents-runs: Opening a gate parks the run in the same operation	e3b0c44298fc
-	a gate never exists beside a still-running run	f0ccaba09ebc
-agents-runs: The tenant counter moves and can be reconciled	e3b0c44298fc
-	the counter agrees with the runs holding slots	163e04d29057
-	a tenant at its cap admits no further run	1e194ee4bbf2
-agents-transcript: A model output says which kind of block it came from	ea8318e1a11f
-	reasoning and prose are both recorded, and are distinguishable	e7acacb2872f
-	a signature is not mistaken for output	26148e3f9d23
-	withheld reasoning is visible as withheld	cd3efcae7939
-	an event with no block reads as text	0c76e2322b5c
-agents-transcript: A reply's envelope is not a thing the run said	1f0867820745
-	a structured reply leaves no prose behind	7b98a28ee5d4
-	the rest of the call is recorded unchanged	a685b97d02f4
-	a call whose reply is prose is unaffected	aae48642053e
-agents-transcript: A run working through tools has a way to say something	1a23359755eb
-	a stage that produces no prose still speaks	7f7f61271525
-	a call that says something is recorded as a call	19147efdd5f3
-	narration decides nothing	79df39a7f9fe
-agents-transcript: A run's ending records what the harness said about it	92f780955c1e
-	a disagreement between the platform and the harness is legible	8a3db509e5b6
-	a denied permission survives into the record	7d34ca5ae4ce
-	cost stays where cost is reconciled	027b691279c5
-agents-transcript: A stage says what it is doing in words a non-engineer can read	89648af19237
-	a person watching a run can say what is happening	7281ab8b1fcc
-	the statement is what the reader reads	9e538aa0ce45
-	the statement is replaced, not accumulated	4e9f412b5643
-	nothing depends on the wording	12c4956db0f8
-	every role is asked for waiting lines	f875aa367aa9
-	the lines reach the reader with the plan	b23388df9c42
-	a later stage replaces an earlier stage's lines	cac1d555f811
-	a run out of bounds is still a run	6d30b5967daa
-	nothing branches on the lines	23916ab2005c
-agents-transcript: A sub-agent's work is attributed to the call that spawned it	6c535b1eda53
-	a sub-agent's answer is nested under the call that asked for it	3d07ca84d516
-	the delegating call is recognised under either name	bbb0fae8a51e
-	sub-agent output does not drown the run	31835d98ad61
-agents-transcript: A tool appears in the transcript while it is still running	9ac0dadc3a86
-	a slow tool is visible while it is slow	61d28e0e3e88
-	announcing and completing a call yields one row	2cc083dc3ad9
-	argument fragments are not stored	aba9dff75081
-agents-transcript: A transcript event must say enough to be read unambiguously	a77ad5f4446e
-	a tool call that does not report its outcome is refused	383d7501e88d
-	an empty model output is refused rather than counted	bc73a4475795
-	atom keys are checked the same as string keys	4bb1863c3243
-	a harness event that does not say which announcement it is	6f4b10276a4b
-	an unrecognised block kind is refused	d8baf0e17d38
-agents-transcript: Concurrent producers within one stage do not share a streaming identity	a368c868bfb2
-	two producers streaming into one stage keep separate rows	252bf3328e51
-	a stage with one producer is unchanged	559baffaafbe
-agents-transcript: Keeping the raw undecoded stream is a decision, bounded and swept	ed9f537d25aa
-	nobody turned it on, so nothing is kept	19f6559e2462
-	a credential in the stream does not reach the file	4266ee3c7f37
-	an expired record is swept without being asked for	361495cd8061
-agents-transcript: Recording a run may never fail the run it records	05b66cbf8593
-	a defective absorber costs a row, not the run	2f5873c11522
-	a refused payload does not end the invocation	6a798b4b21c4
-	a crash still flushes what was buffered	6411546009e7
-agents-transcript: The harness's own lifecycle is part of the transcript	f00fdcf7639d
-	a retrying invocation is audible while it retries	0dd8376107bd
-	a compaction is recorded where it happened	ad5a4b269e71
-	hearing a retry does not change what the platform does	b4172ec62592
-	a model that goes quiet to think says so	43ed6ad50d09
-	deliberation does not become a row per token	73219ec2b8dd
-	another announcement in the same interval is not suppressed	a4dfc3fd2622
-agents-transcript: Transcript sequence numbers are allocated under a row lock	96edc669965a
-	concurrent emitters produce a strict order	6a0fffc56f1f
-	agents/FR-434/S1	169abfef13f3
-	agents/FR-434/S2	9a58d319d038
 agents/FR-001	438c9f14edf6
 	agents/FR-001/S1	f8858e530708
 agents/FR-002	89ade191d9f9
@@ -1538,27 +1391,174 @@ agents/FR-493	14494c3b4b8e
 agents/FR-494	4c072d082d8d
 	agents/FR-494/S1	2866c8740c45
 	agents/FR-494/S2	9d7689a3b965
-agents: A closed vocabulary SHALL be declared exactly once	6b788368757b
-	the roles are declared in one place	e0609e8981e9
-	a second declaration is refused	fd48ba772e70
-agents: A resource SHALL state whether it is tenant-isolated	9e3a1dfd9b1a
-	a resource claiming isolation without carrying it fails to compile	3cf4b31e004f
-	a resource carrying a tenant identifier must answer	6db0bcdebccc
-	a declared non-isolated resource compiles	db2bff50c249
-	a reason cannot be empty	f40b64333a4f
-agents: Every value in a vocabulary SHALL carry the text a person reads	b9b348337a3a
-	every value has a label and a description	a3d1b182e93a
-	a value added without text is refused	315ba0e3efa2
-	a person-facing surface renders the label	b4dc1e09f988
-agents: Existing rows SHALL read back as the values they were written as	969df187bc5e
-	rows written before the change are unchanged	636907ab53a9
-	every value that existed still exists	4c41175ef41b
-	accepted input is a superset, and it is named	dc67bed9a048
-agents: Narrowing an action to part of a vocabulary SHALL survive	63741ffc03f9
-	a run cannot fail with the success cause	3c0cc9abefdb
-	a run cannot be cancelled with a non-cancellation cause	a317adbe01b2
-agents: One invariant SHALL have one spelling, and a second SHALL be named	3639ce72bb61
-	a differently-spelled isolation is named	bd05e9572a6f
+agents/FR-495	e632d55d1d53
+	agents/FR-495/S1	3a10e63f5959
+	agents/FR-495/S2	9823eae09cc3
+agents/FR-496	2032d3c61d7b
+	agents/FR-496/S1	3f8c63bee005
+	agents/FR-496/S2	9e2886f4f7a9
+agents/FR-497	1a81703386f3
+	agents/FR-497/S1	247140d90d20
+agents/FR-498	81c229469f77
+	agents/FR-498/S1	d6527bb3112d
+	agents/FR-498/S2	75965648ddff
+	agents/FR-498/S3	3f3ab490853c
+	agents/FR-498/S4	67e192e9f336
+	agents/FR-498/S5	8a7cbe0aa6be
+agents/FR-499	c61b54fe983f
+	agents/FR-499/S1	7dce176a86ac
+	agents/FR-499/S2	e3dce47d0c4e
+agents/FR-500	7df6e4e5b8dd
+	agents/FR-500/S1	d1b507c0f9f2
+agents/FR-501	3aaffe10e7c9
+	agents/FR-501/S1	c548858db534
+	agents/FR-501/S2	2a7180be6ec6
+agents/FR-502	f6d88058eab8
+	agents/FR-502/S1	b5f5f68d0e26
+	agents/FR-502/S2	a715b287670f
+agents/FR-503	fa061823c49f
+	agents/FR-503/S1	c22d213e9b3c
+	agents/FR-503/S2	cc261dee0d27
+agents/FR-504	ea553d7c79fa
+	agents/FR-504/S1	bf54f3b780b9
+	agents/FR-504/S2	df56880ba0e7
+agents/FR-505	7cff23a41284
+	agents/FR-505/S1	6eb3e09a9635
+	agents/FR-505/S2	1040e25f1f29
+	agents/FR-505/S3	7b2affd9335d
+agents/FR-506	9f27e26b80c6
+	agents/FR-506/S1	d1b47dc1f23e
+agents/FR-507	903a4d2279aa
+	agents/FR-507/S1	c2afc6f5c639
+agents/FR-508	e3b0c44298fc
+	agents/FR-508/S1	163e04d29057
+	agents/FR-508/S2	1e194ee4bbf2
+agents/FR-509	e3b0c44298fc
+	agents/FR-509/S1	862d3a7179b1
+agents/FR-510	e3b0c44298fc
+	agents/FR-510/S1	f0ccaba09ebc
+agents/FR-511	e3b0c44298fc
+	agents/FR-511/S1	3c315377fd7b
+agents/FR-512	fd6f5d3b1b7a
+	agents/FR-512/S1	da4c6d49d388
+	agents/FR-512/S2	76d987019c37
+agents/FR-513	6281ca067e59
+	agents/FR-513/S1	33374a94668d
+	agents/FR-513/S2	47ff2838a215
+	agents/FR-513/S3	873c476ead4d
+agents/FR-514	2b1d79254a2d
+	agents/FR-514/S1	10094b9a6e22
+	agents/FR-514/S2	1d5466614460
+agents/FR-515	b5b1a626a416
+	agents/FR-515/S1	87fda75cac20
+	agents/FR-515/S2	00146ecce16c
+	agents/FR-515/S3	551ba56614cf
+agents/FR-516	d1f10398b4b0
+	agents/FR-516/S1	e6887d4373b4
+	agents/FR-516/S2	6f192562e66c
+	agents/FR-516/S3	d3563bcfbc05
+	agents/FR-516/S4	6175ce75e123
+	agents/FR-516/S5	27a1b5dd7891
+	agents/FR-516/S6	6291f843560e
+agents/FR-517	eb861dbc3907
+	agents/FR-517/S1	14c559218915
+	agents/FR-517/S2	186874d33ecc
+	agents/FR-517/S3	cd32a117eeb0
+agents/FR-518	84c1907c970e
+	agents/FR-518/S1	7ec4a59a066d
+	agents/FR-518/S2	34e1b8d1389a
+agents/FR-519	452188c4b484
+	agents/FR-519/S1	e83c1ff85260
+	agents/FR-519/S2	8970a21f32da
+	agents/FR-519/S3	731cc8308f63
+agents/FR-520	dd78d21f2173
+	agents/FR-520/S1	6e30a6c135af
+	agents/FR-520/S2	f9eceb5ed96d
+	agents/FR-520/S3	9d4a0f709232
+agents/FR-521	96edc669965a
+	agents/FR-521/S3	6a0fffc56f1f
+	agents/FR-434/S1	169abfef13f3
+	agents/FR-434/S2	9a58d319d038
+agents/FR-522	a77ad5f4446e
+	agents/FR-522/S1	383d7501e88d
+	agents/FR-522/S2	bc73a4475795
+	agents/FR-522/S3	4bb1863c3243
+	agents/FR-522/S4	6f4b10276a4b
+	agents/FR-522/S5	d8baf0e17d38
+agents/FR-523	ea8318e1a11f
+	agents/FR-523/S1	e7acacb2872f
+	agents/FR-523/S2	26148e3f9d23
+	agents/FR-523/S3	cd3efcae7939
+	agents/FR-523/S4	0c76e2322b5c
+agents/FR-524	a368c868bfb2
+	agents/FR-524/S1	252bf3328e51
+	agents/FR-524/S2	559baffaafbe
+agents/FR-525	f00fdcf7639d
+	agents/FR-525/S1	0dd8376107bd
+	agents/FR-525/S2	ad5a4b269e71
+	agents/FR-525/S3	b4172ec62592
+	agents/FR-525/S4	43ed6ad50d09
+	agents/FR-525/S5	73219ec2b8dd
+	agents/FR-525/S6	a4dfc3fd2622
+agents/FR-526	6c535b1eda53
+	agents/FR-526/S1	3d07ca84d516
+	agents/FR-526/S2	bbb0fae8a51e
+	agents/FR-526/S3	31835d98ad61
+agents/FR-527	92f780955c1e
+	agents/FR-527/S1	8a3db509e5b6
+	agents/FR-527/S2	7d34ca5ae4ce
+	agents/FR-527/S3	027b691279c5
+agents/FR-528	89648af19237
+	agents/FR-528/S1	7281ab8b1fcc
+	agents/FR-528/S2	9e538aa0ce45
+	agents/FR-528/S3	4e9f412b5643
+	agents/FR-528/S4	12c4956db0f8
+	agents/FR-528/S5	f875aa367aa9
+	agents/FR-528/S6	b23388df9c42
+	agents/FR-528/S7	cac1d555f811
+	agents/FR-528/S8	6d30b5967daa
+	agents/FR-528/S9	23916ab2005c
+agents/FR-529	9ac0dadc3a86
+	agents/FR-529/S1	61d28e0e3e88
+	agents/FR-529/S2	2cc083dc3ad9
+	agents/FR-529/S3	aba9dff75081
+agents/FR-530	ed9f537d25aa
+	agents/FR-530/S1	19f6559e2462
+	agents/FR-530/S2	4266ee3c7f37
+	agents/FR-530/S3	361495cd8061
+agents/FR-531	05b66cbf8593
+	agents/FR-531/S1	2f5873c11522
+	agents/FR-531/S2	6a798b4b21c4
+	agents/FR-531/S3	6411546009e7
+agents/FR-532	1f0867820745
+	agents/FR-532/S1	7b98a28ee5d4
+	agents/FR-532/S2	a685b97d02f4
+	agents/FR-532/S3	aae48642053e
+agents/FR-533	1a23359755eb
+	agents/FR-533/S1	7f7f61271525
+	agents/FR-533/S2	19147efdd5f3
+	agents/FR-533/S3	79df39a7f9fe
+agents/FR-534	9e3a1dfd9b1a
+	agents/FR-534/S1	3cf4b31e004f
+	agents/FR-534/S2	6db0bcdebccc
+	agents/FR-534/S3	db2bff50c249
+	agents/FR-534/S4	f40b64333a4f
+agents/FR-535	3639ce72bb61
+	agents/FR-535/S1	bd05e9572a6f
+agents/FR-536	6b788368757b
+	agents/FR-536/S1	e0609e8981e9
+	agents/FR-536/S2	fd48ba772e70
+agents/FR-537	b9b348337a3a
+	agents/FR-537/S1	a3d1b182e93a
+	agents/FR-537/S2	315ba0e3efa2
+	agents/FR-537/S3	b4dc1e09f988
+agents/FR-538	63741ffc03f9
+	agents/FR-538/S1	3c0cc9abefdb
+	agents/FR-538/S2	a317adbe01b2
+agents/FR-539	969df187bc5e
+	agents/FR-539/S1	636907ab53a9
+	agents/FR-539/S2	4c41175ef41b
+	agents/FR-539/S3	dc67bed9a048
 api/FR-001	da50b22f5bc1
 	api/FR-001/S1	6b2ee85ffe24
 api/FR-002	ffa4c4d670f6
@@ -1786,21 +1786,6 @@ deployment/FR-031	8121c04589fe
 	deployment/FR-031/S2	6f74608a571d
 	deployment/FR-031/S3	2976e95bd60b
 	deployment/FR-031/S4	3d66182f8d6f
-design-lanes: A variant outlives its monitor, so the sweep is the guarantee	f646c6e76cab
-	a recorder restart does not strand a variant	a96f8c21b964
-	a variant whose run has ended does not stream forever	16c58fcb9e3f
-	a slow producer is not swept	67ce6a654ecc
-design-lanes: Closing an abandoned variant SHALL close what is watching it	de921addb48c
-	closing the variant closes its stream	63df233da082
-	the closure says it was the platform's	23aaf19e8c80
-	one variant that cannot be closed does not strand the others	cf1a32561e5e
-design-lanes: The staleness bound SHALL belong to the read, not to its caller	5f4431dc3b16
-	the read selects abandoned variants with nothing supplied	95d93b618554
-	changing the backend's deadline changes the selection	8d7483b43f59
-	a producer still within the deadline is not selected	0ed288244518
-design-research: A reference SHALL be captured or refused, never both	62f17bf38e87
-	A captured reference cannot be refused	4df645e9d392
-	A refused reference cannot be captured	5c37e18d99f7
 design/FR-001	36f6f5910062
 	design/FR-001/S1	4a68dc9ec820
 	design/FR-001/S2	257706e76473
@@ -2888,14 +2873,29 @@ design/FR-435	093dc2fcf3e0
 	design/FR-435/S2	2ad9172bf0f2
 	design/FR-435/S3	eadb261e3afd
 	design/FR-435/S4	15924dbf41e1
-design: A variant's lifecycle SHALL be owned by its own domain	d5d141af9497
-	The guard does not cross a capability boundary	9162e9a7979b
-	Concurrency is not lost when the guard moves	efd2ff73dfff
-design: A variant's terminal states SHALL agree with the view that names them	9f75d99b0e7d
-	A terminal state with no way to reach it fails the build	5aaed4dc418e
-design: Declaring tenant isolation SHALL NOT change what is authorized	167e4f2d0f0d
-	adopting the declaration changes no outcome	0c48318bb4cc
-	no resource gains or loses a policy	5d055b35effb
+design/FR-436	5f4431dc3b16
+	design/FR-436/S1	95d93b618554
+	design/FR-436/S2	8d7483b43f59
+	design/FR-436/S3	0ed288244518
+design/FR-437	de921addb48c
+	design/FR-437/S1	63df233da082
+	design/FR-437/S2	23aaf19e8c80
+	design/FR-437/S3	cf1a32561e5e
+design/FR-438	f646c6e76cab
+	design/FR-438/S1	a96f8c21b964
+	design/FR-438/S2	16c58fcb9e3f
+	design/FR-438/S3	67ce6a654ecc
+design/FR-439	62f17bf38e87
+	design/FR-439/S1	4df645e9d392
+	design/FR-439/S2	5c37e18d99f7
+design/FR-440	167e4f2d0f0d
+	design/FR-440/S1	0c48318bb4cc
+	design/FR-440/S2	5d055b35effb
+design/FR-441	d5d141af9497
+	design/FR-441/S1	9162e9a7979b
+	design/FR-441/S2	efd2ff73dfff
+design/FR-442	9f75d99b0e7d
+	design/FR-442/S1	5aaed4dc418e
 metering/FR-001	daca8e3302d6
 	metering/FR-001/S1	aeb1e34522ce
 metering/FR-002	d7e6c1038a6c
@@ -3130,10 +3130,10 @@ model-access/FR-051	b7da6fc1e825
 model-access/FR-052	0a01736e329c
 	model-access/FR-052/S1	71d452d8eed6
 	model-access/FR-052/S2	d899af1178de
-model-access: Retiring a credential SHALL be terminal	75b71a6263f1
-	Revoking a revoked credential is refused	3b69257a0f94
-	Expiring a revoked credential is refused	906b61a8dc0f
-	A retired credential cannot return to active	4d6ae49c9b79
+model-access/FR-053	75b71a6263f1
+	model-access/FR-053/S1	3b69257a0f94
+	model-access/FR-053/S2	906b61a8dc0f
+	model-access/FR-053/S3	4d6ae49c9b79
 observability/FR-001	84a3f51c56a2
 	observability/FR-001/S1	7a25c0f07617
 	observability/FR-001/S2	3934ac3f2cca
@@ -3471,10 +3471,20 @@ routing/FR-051	eddabcaa5349
 	routing/FR-051/S2	fbb36c4e7b62
 routing/FR-052	96a296faae60
 	routing/FR-052/S1	a706ce2dab62
-routing: A registration's status SHALL NOT be writable as an attribute	ad5251d323ed
-	No action accepts the status attribute	e6499273af38
-	Withdrawing a registration is a named transition	ca6698617446
-	A released registration is not re-attached in place	ee5dd88d1259
+routing/FR-053	ad5251d323ed
+	routing/FR-053/S1	e6499273af38
+	routing/FR-053/S2	ca6698617446
+	routing/FR-053/S3	ee5dd88d1259
+routing/FR-054	2c41c2340fc4
+	routing/FR-054/S1	51a2646821e2
+	routing/FR-054/S2	6e1406a4c17f
+	routing/FR-054/S3	2fc140f47540
+routing/FR-055	deed37dc3b25
+	routing/FR-055/S1	ce30acab053e
+	routing/FR-055/S2	2d062ed96c2a
+	routing/FR-055/S3	392103cea462
+	routing/FR-055/S4	9b65d9f2340b
+	routing/FR-055/S5	a8f03689deba
 routing: A tenant-supplied hostname SHALL NOT authorize certificate issuance until the platform has evidence that the hostname is directed at that registration's own environment	4523c105431b
 	routing/custom-domain-authorized-only-when-verified/S1	3a4b17b6d102
 	routing/custom-domain-authorized-only-when-verified/S2	fc845d455b7c
@@ -3488,16 +3498,6 @@ routing: An unverified registration SHALL NOT hold a hostname indefinitely	c5ca6
 	routing/unverified-registration-expires/S3	e2388f4816b6
 routing: The authorization decision SHALL NOT become slower	d08cbdfec4d9
 	routing/authorization-decision-no-slower/S1	0ea1f26aa9c0
-routing: The platform SHALL observe request activity per hostname without entering the request path	deed37dc3b25
-	Observed activity is recorded against the sandbox	ce30acab053e
-	The observation time is the interval's, not the writer's	2d062ed96c2a
-	No activity observed leaves the record unchanged	392103cea462
-	An unreadable proxy is reported, not treated as silence	9b65d9f2340b
-	Observing activity does not disturb route reconciliation	a8f03689deba
-routing: The uncertain-registration refusal SHALL name a state the system can produce	2c41c2340fc4
-	An uncertain registration is refused authorization	51a2646821e2
-	A registration is never observed pending	6e1406a4c17f
-	The producerless state is declared, not removed	2fc140f47540
 sandbox/FR-001	7425d629c951
 	sandbox/FR-001/S1	ff93f0577e95
 sandbox/FR-101	a9b67b506a24
@@ -3682,74 +3682,74 @@ sandbox/FR-256	8bea20970219
 sandbox/FR-257	ad4a734aeb3d
 	sandbox/FR-257/S1	ce6a256b4e85
 	sandbox/FR-257/S2	4cd23239ac99
-sandbox: A gateway's lifecycle SHALL be declared, not implied	1700670b6fc2
-	A draining gateway is not readmitted	6fe22b5437b2
-	Losing a gateway is legal from every state	56889ced0e23
-	Draining is still refused from a state that is not available	4a6566e2271d
-sandbox: A mechanism reports the confinement it constructs	943db54664a0
-	A mechanism constructs what the host cannot	00d3a5dc7d83
-	A mechanism that declares nothing is gated as before	1845057c466b
-sandbox: A refusal names a remedy that exists on this host	d45c252ec4e9
-	A host with a container runtime is told how to register one	a75526428dea
-	A host with nothing available says so plainly	8a6a245dd2ba
-sandbox: A request for a stopped on-demand sandbox SHALL start it	ec047304e537
-	A request to a stopped sandbox starts it	508d5854dc0b
-	A request for an unknown hostname is not a cold start	0a41b63b9ed9
-	The platform does not proxy the tenant's request	dad09e9ec3c8
-	An always-running sandbox the infrastructure took down is started, not reported	c822715fccd6
-	A stopped always-running sandbox is not started by this path	daf8bc4c79d2
-sandbox: A sandbox that cannot restrict egress does not run tenant code	c21ab693a790
-	Egress from a started sandbox fails	9537614233fb
-sandbox: A sandbox that has served no request for its environment's idle timeout SHALL be stopped	4769a8e84008
-	An idle on-demand sandbox is stopped	9d222f3188b8
-	A sandbox that is still being used is not stopped	0da129eccfe0
-	An always-running sandbox is never stopped for idleness	b319e32d5911
-	Each environment's own timeout applies	8f39d0a5cc67
-sandbox: A sandbox whose store is gone is reported, not silently carried	2af761d3cf02
-	A recorded sandbox has no data store	cfa0d4f35b3b
-sandbox: A workspace is a history from the moment it exists	0b21c080a9a0
-	an empty workspace already has a history	15b3a67f3076
-	one history, two writers	1ec04a7d2125
-	a host that cannot keep a history is refused at startup	89ddf9212aeb
-sandbox: Admission SHALL keep the gate that is not about state	4bd29cdbc58a
-	An unhardened gateway is refused admission	93d6e0bf1918
-sandbox: An absent or stale activity signal SHALL NOT be read as idleness	9772ff0b1876
-	A sandbox that has never been requested is not stopped for it	9164dea874e5
-	A failed observation does not stop anything	ddaf2d92e7fa
-sandbox: An environment SHALL declare its purpose, and its purpose SHALL NOT be inferred from its name	0c8d1bbdd40f
-	A purpose is declared at creation	76bb1e03f108
-	An environment created without a purpose is a development environment	3f16da9fab52
-	A name that reads like a purpose does not set the purpose	830fab5784c3
-sandbox: An orphan is reclaimed only after a grace period it survives	ddbf01901f4d
-	The grace period has not elapsed	6af204857954
-	The grace period has elapsed	fa0f97ee8bac
-	The orphan is claimed before the grace period ends	1b9826810ec2
-	Reclamation fails	5db3ecf5fcfb
-sandbox: An undeclared capability is refused, never assumed	d84c7002505a
-	A partial declaration still refuses	a3e0b685feaf
-sandbox: Declaring tenant isolation SHALL NOT change what is authorized	167e4f2d0f0d
-	adopting the declaration changes no outcome	0c48318bb4cc
-	no resource gains or loses a policy	5d055b35effb
-sandbox: Reclamation is off until an operator turns it on	8595121f0bb4
-	Reclamation is not enabled	eb64c39b8281
-	An operator asks what would be reclaimed	5fe702fa2912
-sandbox: Registration stays explicit, with no default mechanism	70b0981deee9
-	An unnamed mechanism is not used	d68ffaf8857a
-sandbox: Storage the registry cannot name is reclaimed, not left standing	7076f6b2efa0
-	A data store with no sandbox is found	adefff22f4b6
-	A recorded sandbox keeps its store	090ece7fb8d5
-	The pass runs twice over the same orphan	7f0eb5fa258b
-sandbox: The idle timeout SHALL be configurable, with a platform default	299192d5e803
-	The platform default applies to an environment that names no timeout	d42c6189945e
-	An operator can change the default without a migration	cff47d27fbd1
-sandbox: Whether a sandbox stops when idle SHALL be derived from the environment's purpose and the account's plan, not chosen	d55215b99324
-	Production on a paid account is always running	2565ff44573e
-	Production on a free account stops when idle	11ff093d9940
-	Development and staging stop when idle on any plan	d835bbe48101
-	Availability mode cannot be supplied by a caller	426766ed647f
-	Changing an environment's purpose re-derives its availability	337ae97d574d
-	The idle timeout stays the operator's choice	da751abdacbe
-	The derivation satisfies the existing timeout rules	d61d1f92b290
+sandbox/FR-260	943db54664a0
+	sandbox/FR-260/S1	00d3a5dc7d83
+	sandbox/FR-260/S2	1845057c466b
+sandbox/FR-261	d84c7002505a
+	sandbox/FR-261/S1	a3e0b685feaf
+sandbox/FR-262	c21ab693a790
+	sandbox/FR-262/S1	9537614233fb
+sandbox/FR-263	70b0981deee9
+	sandbox/FR-263/S1	d68ffaf8857a
+sandbox/FR-264	d45c252ec4e9
+	sandbox/FR-264/S1	a75526428dea
+	sandbox/FR-264/S2	8a6a245dd2ba
+sandbox/FR-265	167e4f2d0f0d
+	sandbox/FR-265/S1	0c48318bb4cc
+	sandbox/FR-265/S2	5d055b35effb
+sandbox/FR-266	1700670b6fc2
+	sandbox/FR-266/S1	6fe22b5437b2
+	sandbox/FR-266/S2	56889ced0e23
+	sandbox/FR-266/S3	4a6566e2271d
+sandbox/FR-267	4bd29cdbc58a
+	sandbox/FR-267/S1	93d6e0bf1918
+sandbox/FR-268	7076f6b2efa0
+	sandbox/FR-268/S1	adefff22f4b6
+	sandbox/FR-268/S2	090ece7fb8d5
+	sandbox/FR-268/S3	7f0eb5fa258b
+sandbox/FR-269	ddbf01901f4d
+	sandbox/FR-269/S1	6af204857954
+	sandbox/FR-269/S2	fa0f97ee8bac
+	sandbox/FR-269/S3	1b9826810ec2
+	sandbox/FR-269/S4	5db3ecf5fcfb
+sandbox/FR-270	8595121f0bb4
+	sandbox/FR-270/S1	eb64c39b8281
+	sandbox/FR-270/S2	5fe702fa2912
+sandbox/FR-271	2af761d3cf02
+	sandbox/FR-271/S1	cfa0d4f35b3b
+sandbox/FR-272	0c8d1bbdd40f
+	sandbox/FR-272/S1	76bb1e03f108
+	sandbox/FR-272/S2	3f16da9fab52
+	sandbox/FR-272/S3	830fab5784c3
+sandbox/FR-273	d55215b99324
+	sandbox/FR-273/S1	2565ff44573e
+	sandbox/FR-273/S2	11ff093d9940
+	sandbox/FR-273/S3	d835bbe48101
+	sandbox/FR-273/S4	426766ed647f
+	sandbox/FR-273/S5	337ae97d574d
+	sandbox/FR-273/S6	da751abdacbe
+	sandbox/FR-273/S7	d61d1f92b290
+sandbox/FR-274	4769a8e84008
+	sandbox/FR-274/S1	9d222f3188b8
+	sandbox/FR-274/S2	0da129eccfe0
+	sandbox/FR-274/S3	b319e32d5911
+	sandbox/FR-274/S4	8f39d0a5cc67
+sandbox/FR-275	9772ff0b1876
+	sandbox/FR-275/S1	9164dea874e5
+	sandbox/FR-275/S2	ddaf2d92e7fa
+sandbox/FR-276	299192d5e803
+	sandbox/FR-276/S1	d42c6189945e
+	sandbox/FR-276/S2	cff47d27fbd1
+sandbox/FR-277	ec047304e537
+	sandbox/FR-277/S1	508d5854dc0b
+	sandbox/FR-277/S2	0a41b63b9ed9
+	sandbox/FR-277/S3	dad09e9ec3c8
+	sandbox/FR-277/S4	c822715fccd6
+	sandbox/FR-277/S5	daf8bc4c79d2
+sandbox/FR-278	0b21c080a9a0
+	sandbox/FR-278/S1	15b3a67f3076
+	sandbox/FR-278/S2	1ec04a7d2125
+	sandbox/FR-278/S3	89ddf9212aeb
 studio-composer: Every briefing field is answerable in words, whatever it offers	da6d3d18af5f
 	studio/briefing-options/S2	9fa047bf4814
 studio-composer: Only the audience accepts more than one selection	9ad907829a15
@@ -5116,15 +5116,15 @@ tenancy/FR-019	4e7122682e6f
 	tenancy/FR-019/S3	392a1b7b207d
 	tenancy/FR-019/S4	ce5d810d1062
 	tenancy/FR-019/S5	ad487cf82ba0
-tenancy: An account SHALL carry a plan, set by the platform and never by the tenant	d11dae7f9ae0
-	A new account is on the free plan	899a4ff972bc
-	A tenant cannot change its own plan	a3992f1c63e1
-	A confirmed subscription sets the plan	3e6121b9e2e7
-tenancy: Changing an account's plan SHALL take effect on its environments	3e3997ccbdd4
-	An upgrade stops production environments being stopped	01d17f435aef
-	A downgrade makes production environments stoppable	28a82b6604d9
-	A plan change leaves non-production environments alone	8aa965829c55
-	A plan change does not disturb a running sandbox directly	70a7f31a1576
+tenancy/FR-021	d11dae7f9ae0
+	tenancy/FR-021/S1	899a4ff972bc
+	tenancy/FR-021/S2	a3992f1c63e1
+	tenancy/FR-021/S3	3e6121b9e2e7
+tenancy/FR-022	3e3997ccbdd4
+	tenancy/FR-022/S1	01d17f435aef
+	tenancy/FR-022/S2	28a82b6604d9
+	tenancy/FR-022/S3	8aa965829c55
+	tenancy/FR-022/S4	70a7f31a1576
 testing/FR-001	af00ceb52f1f
 	testing/FR-001/S1	0d919c7d83b6
 	testing/FR-001/S2	b405f27daa09

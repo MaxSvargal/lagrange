@@ -631,7 +631,7 @@ line, or a terminal line that reports none, SHALL be read as having had none.
   denied tool calls
 - **THEN** the call is not refused for a permission failure
 
-### Requirement: Retiring a credential SHALL be terminal
+### Requirement: `model-access/FR-053` — Retiring a credential SHALL be terminal
 
 A credential is `:active`, `:revoked` or `:expired`. Revocation and expiry are
 retirements. A retired credential SHALL NOT be retired again, by either route.
@@ -642,20 +642,20 @@ name `:active` on the path that retires a credential. Separate actions stop the
 value being named; they do not stop a second retirement overwriting the record
 of the first, which is the fact an operator investigating a leaked key needs.
 
-#### Scenario: Revoking a revoked credential is refused
+#### Scenario: Revoking a revoked credential is refused {#model-access/FR-053/S1}
 
 - **WHEN** a credential in `:revoked` is revoked
 - **THEN** the write is refused
 - **AND** the original retirement is unchanged
 
-#### Scenario: Expiring a revoked credential is refused
+#### Scenario: Expiring a revoked credential is refused {#model-access/FR-053/S2}
 
 - **WHEN** a credential in `:revoked` is expired
 - **THEN** the write is refused
 - **AND** the credential does not silently become `:expired`, which would erase
   that it was deliberately revoked
 
-#### Scenario: A retired credential cannot return to active
+#### Scenario: A retired credential cannot return to active {#model-access/FR-053/S3}
 
 - **WHEN** any action is attempted that would move a retired credential back to
   `:active`

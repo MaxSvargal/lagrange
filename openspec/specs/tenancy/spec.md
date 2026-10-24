@@ -19,7 +19,7 @@ The structure lives in `Axonn.Tenancy` and is derived by
      is empty. Updated 2026-09-17 when `remediate-architecture-review` was
      archived. -->
 
-### Requirement: An account SHALL carry a plan, set by the platform and never by the tenant
+### Requirement: `tenancy/FR-021` — An account SHALL carry a plan, set by the platform and never by the tenant
 
 A tenant SHALL carry a plan drawn from a closed set. It SHALL be writable only
 through a platform action; no tenant-facing path SHALL set or change it.
@@ -35,38 +35,38 @@ An account whose plan has never been set SHALL be on the free plan. There is no
 unclassified state: a plan the platform cannot determine is one it must be safe
 to be wrong about, and free is the value whose consequences are bounded.
 
-#### Scenario: A new account is on the free plan
+#### Scenario: A new account is on the free plan {#tenancy/FR-021/S1}
 - **WHEN** a tenant is created
 - **THEN** its plan is free
 
-#### Scenario: A tenant cannot change its own plan
+#### Scenario: A tenant cannot change its own plan {#tenancy/FR-021/S2}
 - **WHEN** a tenant actor attempts to set a plan through any action available to it
 - **THEN** the attempt is refused
 
-#### Scenario: A confirmed subscription sets the plan
+#### Scenario: A confirmed subscription sets the plan {#tenancy/FR-021/S3}
 - **WHEN** the provider's confirmation of an active subscription to a paid plan is applied for a tenant with no override
 - **THEN** the tenant's plan is paid
 
-### Requirement: Changing an account's plan SHALL take effect on its environments
+### Requirement: `tenancy/FR-022` — Changing an account's plan SHALL take effect on its environments
 
 A plan change that leaves the account's environments running on the old terms
 has changed nothing that matters. Every environment belonging to the account
 SHALL have its availability re-derived as part of the change.
 
-#### Scenario: An upgrade stops production environments being stopped
+#### Scenario: An upgrade stops production environments being stopped {#tenancy/FR-022/S1}
 - **WHEN** an account with a production environment moves from the free plan to a paid one
 - **THEN** that environment's availability mode is always-running
 
-#### Scenario: A downgrade makes production environments stoppable
+#### Scenario: A downgrade makes production environments stoppable {#tenancy/FR-022/S2}
 - **WHEN** an account with a production environment moves from a paid plan to the free one
 - **THEN** that environment's availability mode is on-demand
 - **AND** it becomes eligible for the idle sweep
 
-#### Scenario: A plan change leaves non-production environments alone
+#### Scenario: A plan change leaves non-production environments alone {#tenancy/FR-022/S3}
 - **WHEN** an account's plan changes in either direction
 - **THEN** the availability mode of its development and staging environments is unchanged
 
-#### Scenario: A plan change does not disturb a running sandbox directly
+#### Scenario: A plan change does not disturb a running sandbox directly {#tenancy/FR-022/S4}
 - **WHEN** an account's plan changes
 - **THEN** no sandbox is stopped as part of the plan change itself
 - **AND** any stop that follows is the idle sweep's, on the ordinary terms
