@@ -11,6 +11,7 @@ defmodule Gatehouse.OpenSpec do
   * `unlinked` -- the baseline of scenarios no test keys yet.
   * `bytes` -- the byte ceiling of each living `spec.md`.
   * `lock` -- the obligation lock of the living requirements.
+  * `refs` -- the baseline of backticked names a living spec may leave unresolved.
   * `validate` -- the command that validates the tree, `tolerated_invalid`
     the names it may reject.
   * `statuses` and `renames` -- the `status:` vocabulary, and the words
