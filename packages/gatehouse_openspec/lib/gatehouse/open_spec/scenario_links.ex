@@ -119,6 +119,25 @@ defmodule Gatehouse.OpenSpec.ScenarioLinks do
 
   # -- keys ------------------------------------------------------------------
 
+  @doc """
+  Each of `ids` with the `{file, line}` of every test under the `trees:` whose
+  key is the id or starts with it and `/`.
+  """
+  @spec linking_tests(Path.t(), [String.t()]) :: %{String.t() => [{Path.t(), pos_integer()}]}
+  def linking_tests(root, ids) do
+    tests = tests(root, Gatehouse.OpenSpec.settings(root), false)
+
+    Map.new(ids, fn id ->
+      linking =
+        for test <- tests,
+            Enum.any?(literal_keys(test), &(&1 == id or String.starts_with?(&1, id <> "/"))),
+            uniq: true,
+            do: {test.file, test.line}
+
+      {id, linking}
+    end)
+  end
+
   defp linked_ids(tests) do
     for test <- tests,
         key <- literal_keys(test),
