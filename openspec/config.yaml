@@ -44,7 +44,8 @@ context: |
   attributes, constraints, identities, actions, arguments, relationships,
   policies and multitenancy. Two consequences:
 
-    - `ash-derived` zones are written by `mix openspec.ash.sync` only
+    - `ash-derived` zones, in each capability's `contract.md`, are written by
+      `mix openspec.ash.sync` only
       (`pawl hook derived-zone` refuses a hand edit).
     - Never restate a declared fact in prose. If `mix openspec.ash.sync` can
       derive it, writing it again is a defect (Principle III exclusivity), not

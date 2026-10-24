@@ -160,7 +160,7 @@ Two checks hold it:
   `design-gallery`, `design-pages`, `design-materialization`,
   `design-research`, `design-catalog`, `design-lanes`, `design-capture`,
   and `agents-briefing`, `agents-transcript`, `agents-roles`, `agents-runs`.
-  The parent keeps its Purpose, Non-Goals, the derived region and the
+  The parent keeps its Purpose, Non-Goals, its `contract.md` and the
   requirements about the domain's resources; a new requirement goes to the
   sibling whose code owns its behaviour.
 
