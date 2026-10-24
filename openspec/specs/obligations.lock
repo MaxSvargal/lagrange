@@ -5669,6 +5669,24 @@ verification/FR-069	e9f94c6af197
 	verification/FR-069/S4	43b9d39f5f57
 verification/FR-070	30e8bb88298f
 	verification/FR-070/S1	5de5fa30a071
+verification/FR-071	e43d5f1a276a
+	verification/FR-071/S1	3a16528fe8bf
+	verification/FR-071/S2	fcc1acefbea9
+	verification/FR-071/S3	1a619e19c333
+verification/FR-072	c7491c0e753c
+	verification/FR-072/S1	136ab34afb8e
+	verification/FR-072/S2	77874b694c86
+	verification/FR-072/S3	eab9e3a5cfc5
+	verification/FR-072/S4	6350a9cb27db
+	verification/FR-072/S5	2dc6ea55908b
+verification/FR-073	8273cb0a134e
+	verification/FR-073/S1	740db50bc90b
+	verification/FR-073/S2	ff5525494e19
+	verification/FR-073/S3	fe178fb7c886
+verification/FR-074	c9b768e7f1c4
+	verification/FR-074/S1	98c4a7d38869
+	verification/FR-074/S2	b055e585c4ab
+	verification/FR-074/S3	4fdacb484fa7
 webhooks/FR-001	077343a52305
 	webhooks/FR-001/S1	e842e7774f16
 	webhooks/FR-001/S2	25374243ad0c

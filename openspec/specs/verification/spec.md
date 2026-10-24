@@ -1262,3 +1262,97 @@ consecutive ids.
 - **WHEN** `platform` holds `platform/FR-054`, `publish-packages-to-hex` ADDs `platform/FR-055` and `FR-056`, and `split-the-framework-into-its-own-repo` ADDs `platform/FR-055`, `FR-056` and `FR-057`
 - **THEN** one finding names `platform/FR-055`, both changes and `next free: platform/FR-058`
 - **AND** one names `platform/FR-056`, both changes and `next free: platform/FR-059`
+
+### Requirement: `verification/FR-071` — every capability spec stays under its byte ceiling
+
+The spec check SHALL fail when an `openspec/specs/<cap>/spec.md` is larger
+than its row in `openspec/specs/bytes.ceiling`, or has no row, naming the
+file, its size and its ceiling. Its `--write` SHALL lower a row to the
+file's size and SHALL never raise one.
+
+#### Scenario: a spec over its ceiling fails {#verification/FR-071/S1}
+- **WHEN** `openspec/specs/billing/spec.md` grows past its row in `bytes.ceiling`
+- **THEN** the check fails and names the file, its size and its ceiling
+
+#### Scenario: a new capability needs a row {#verification/FR-071/S2}
+- **WHEN** a capability spec is added with no row in `bytes.ceiling`
+- **THEN** the check fails and names the file
+
+#### Scenario: write only lowers {#verification/FR-071/S3}
+- **WHEN** `--write` runs with one spec shrunk and another grown
+- **THEN** the shrunk spec's row falls to its size and the grown spec's row is unchanged
+
+### Requirement: `verification/FR-072` — an obligation changes only with its lock row
+
+`openspec/specs/obligations.lock` SHALL hold one row per living requirement
+id: a digest of the requirement's normative sentences (those containing
+MUST, SHALL, SHOULD or REQUIRED, whitespace normalised, outside
+`ash-derived` regions), and for each of its scenarios its id and a digest
+of its WHEN, THEN and AND clauses. The check SHALL
+fail on any requirement whose text disagrees with its row, any row naming
+no requirement, and any requirement with no row, naming each id. Its
+`--write` SHALL rewrite the lock from the specs. Body text outside
+normative sentences SHALL NOT affect a row.
+
+#### Scenario: a reworded obligation fails until the lock changes {#verification/FR-072/S1}
+- **WHEN** one word of a MUST sentence in a requirement is changed and the lock is not
+- **THEN** the check fails and names that requirement id
+
+#### Scenario: rationale moves freely {#verification/FR-072/S2}
+- **WHEN** a paragraph with no normative word is deleted from a requirement body
+- **THEN** the check passes with the lock unchanged
+
+#### Scenario: a dropped scenario fails {#verification/FR-072/S3}
+- **WHEN** a scenario is removed from a requirement and the lock is not changed
+- **THEN** the check fails and names that requirement id
+
+#### Scenario: a trimmed scenario clause fails until the lock changes {#verification/FR-072/S4}
+- **WHEN** a THEN clause of a scenario is shortened and the lock is not changed
+- **THEN** the check fails and names that requirement id
+
+#### Scenario: the lock is a function of the text {#verification/FR-072/S5}
+- **WHEN** any requirement body has its non-normative sentences reordered, rewrapped or removed
+- **THEN** `--write` produces a byte-identical lock
+
+### Requirement: `verification/FR-073` — a living spec names only what exists
+
+`openspec.check` SHALL fail on a backticked Elixir module name, or a
+backticked repository path, in `openspec/specs/**` that resolves to no
+module defined in the tree and no tracked file, naming the spec, the line
+and the reference. A path with a glob SHALL resolve when the glob matches a
+tracked file. A reference listed in `ops/baselines/spec_refs.baseline`
+SHALL pass, and a baseline row that now resolves or appears in no spec
+SHALL fail as stale.
+
+#### Scenario: a removed module fails its spec {#verification/FR-073/S1}
+- **WHEN** a spec names `Axonn.Nowhere.Thing` in backticks and no module of that name is defined
+- **THEN** `openspec.check` fails and names the spec, the line and `Axonn.Nowhere.Thing`
+
+#### Scenario: a moved file fails its spec {#verification/FR-073/S2}
+- **WHEN** a spec names `apps/axonn/lib/axonn/gone.ex` in backticks and no tracked file has that path
+- **THEN** `openspec.check` fails and names the reference
+
+#### Scenario: a resolved baseline row is stale {#verification/FR-073/S3}
+- **WHEN** a row in `spec_refs.baseline` names a module that is now defined
+- **THEN** `openspec.check` fails and asks for the row to be removed
+
+### Requirement: `verification/FR-074` — the derived contract lives beside the spec, not in it
+
+`mix openspec.ash.sync` SHALL write each declarative capability's
+`ash-derived` region to `openspec/specs/<cap>/contract.md`, between the
+same fence markers, and SHALL leave `spec.md` holding one line that points
+to that file and no `ash-derived` region. `--check` SHALL fail when either
+file differs from what the DSL derives, including a `spec.md` that still
+holds a region.
+
+#### Scenario: sync writes the sidecar {#verification/FR-074/S1}
+- **WHEN** `mix openspec.ash.sync` runs on a capability whose spec.md holds a derived region
+- **THEN** the region is in `contract.md` between `ash-derived` fences, and `spec.md` holds the pointer line and no fence
+
+#### Scenario: a region left in spec.md fails the check {#verification/FR-074/S2}
+- **WHEN** a `spec.md` holds an `ash-derived` fence
+- **THEN** `mix openspec.ash.sync --check` fails and names the file
+
+#### Scenario: the sidecar follows the DSL {#verification/FR-074/S3}
+- **WHEN** a resource gains an attribute and `contract.md` is not regenerated
+- **THEN** `mix openspec.ash.sync --check` fails and names `contract.md`
