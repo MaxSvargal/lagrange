@@ -1,8 +1,9 @@
 # Axonn — project conventions
 
-The detail behind the rules `openspec/config.yaml` injects: stack, layout,
-naming, Elixir and web conventions. `openspec/principles.md` states what binds. `config.yaml`'s `context:` and `rules:` reach every artifact
-prompt and this file does not: rely on `config.yaml` for what you cannot afford to miss.
+The detail behind the rules `openspec/config.yaml` injects: stack, layout, naming,
+Elixir and web conventions. `openspec/principles.md` states what binds.
+`config.yaml`'s `context:` and `rules:` reach every artifact prompt and this file does
+not: rely on `config.yaml` for what you cannot afford to miss.
 
 Axonn is a multi-tenant platform where agents generate designs and turn them
 into working full-stack applications, running untrusted generated code for
@@ -66,9 +67,10 @@ The clarification budget and the Non-Goals rule are in `config.yaml`'s
 appears only in its `### Requirement:` header. Put a `SHALL` or `MUST`
 sentence in the body too. (check: openspec validate)
 
-⚠️ **Eleven archived requirements carry no RFC-2119 keyword** (seven in
-the `agents-*` siblings, four in `model-access`). A capability
-spec is amended only by archiving a change, so they stand, and a repo-wide `openspec validate` gate is scoped to ERROR. A new delta that trips the warning is a defect.
+⚠️ **Eleven archived requirements carry no RFC-2119 keyword** (seven in the `agents-*`
+siblings, four in `model-access`). A spec changes only by archiving, so they stand,
+and a repo-wide `openspec validate` gate is scoped to ERROR. A new delta that trips
+the warning is a defect.
 
 ### A requirement's heading is `### Requirement: `
 
@@ -162,10 +164,11 @@ Two checks hold it:
   requirements about the domain's resources; a new requirement goes to the
   sibling whose code owns its behaviour.
 
-  `design-catalog`: the database is the template catalog; the seed only adds
-  a missing slug and reports a changed shipped document as drift. A
-  template is one or more pages, its digest derived from them.
-  `design-gallery`: every page is previewed from the gallery origin only, not inline on Studio's or the admin's. An item listing only reads items: `Axonn.Design.Items` answers what a run may be given.
+  `design-catalog`: the database is the template catalog; the seed only adds a missing
+  slug and reports a changed shipped document as drift. A template is one or more
+  pages, its digest derived from them. `design-gallery`: every page is previewed from
+  the gallery origin only, not inline on Studio's or the admin's. An item listing only
+  reads items: `Axonn.Design.Items` answers what a run may be given.
 
   There is no `preview`, `storage`, `adapters`, `observability` or
   `verification` capability; seeding one takes a change.
@@ -200,13 +203,15 @@ Two checks hold it:
 
 ## Elixir conventions
 
-- Domain behavior through code interfaces, never hand-built queries at call sites. (check: source_rules)
-- The database filters, sorts, counts and limits, never Elixir. `Ash.read!` or
-  a `list_*` interface piped into `Enum.filter`/`sort_by`/`count`/`take` on the
-  rows' fields is the anti-pattern Ash's
-  [Working with LLMs](https://hexdocs.pm/ash/working-with-llms.html) guide
-  names. Use a read action's filter, a preparation, an aggregate, a calculation
-  or `exists/2` instead. Load relationships with `load:`, never `Ash.get` in a loop. (check: source_rules)
+- Domain behavior through code interfaces, never hand-built queries at call sites.
+  (check: source_rules)
+- The database filters, sorts, counts and limits, never Elixir. `Ash.read!` or a
+  `list_*` interface piped into `Enum.filter`/`sort_by`/`count`/`take` on the rows'
+  fields is the anti-pattern Ash's
+  [Working with LLMs](https://hexdocs.pm/ash/working-with-llms.html) guide names. Use
+  a read action's filter, a preparation, an aggregate, a calculation or `exists/2`
+  instead. Load relationships with `load:`, never `Ash.get` in a loop.
+  (check: source_rules)
 - No raw `Repo`/`Ecto.Query` against a table an Ash resource owns. It bypasses
   policies and tenancy, and it decays silently when the resource changes.
   `Oban.Job` is fine. A counted bulk delete compiles its `WHERE` from a read
@@ -226,7 +231,8 @@ Two checks hold it:
   load the `ash-framework` skill first. Touching LiveView, HEEx, components,
   controllers or forms: load `phoenix-framework`. They hold the upstream usage
   rules, kept out of `CLAUDE.md` because they cost ~16k tokens in every session.
-- HTTP goes through `Req`. Never add `:httpoison`, `:tesla` or `:httpc`. (check: source_rules)
+- HTTP goes through `Req`. Never add `:httpoison`, `:tesla` or `:httpc`.
+  (check: source_rules)
 - A side effect of a write (mail, a provider call, a storage delete, a job
   for another system) is declared in the resource's `effects` section, never
   called from a change, a validation or an `after_transaction` hook through
@@ -335,12 +341,12 @@ Gates:
 
 Browser errors and the frame origin:
 
-- The frame origin (`AxonnWeb.FrameEndpoint`) stays write-free: no session,
-  no parsers, no route that accepts a report (`studio/FR-152`). A preview's
-  errors leave by `postMessage` to the Studio page that frames it, and Studio
-  sends them over its own LiveView socket as `client_error`
-  (`AxonnWeb.Shell.Live.ErrorPane`). Never add an intake route to the frame
-  origin: agent-authored script runs there. (check: apps/axonn_web/test/axonn_web/controllers/frame_controller_test.exs:21)
+- The frame origin (`AxonnWeb.FrameEndpoint`) stays write-free: no session, no
+  parsers, no route that accepts a report (`studio/FR-152`). A preview's errors leave
+  by `postMessage` to the Studio page that frames it, and Studio sends them over its
+  own LiveView socket as `client_error` (`AxonnWeb.Shell.Live.ErrorPane`). Never add
+  an intake route to the frame origin: agent-authored script runs there.
+  (check: apps/axonn_web/test/axonn_web/controllers/frame_controller_test.exs:21)
 - The reporters: `assets/js/inspector/frame.js` in a design's frame (`fault`,
   `console_error`); `priv/scaffold/inspector.js` in a materialized
   application, inlined only behind the dev-only `:studio_inspector` flag, so

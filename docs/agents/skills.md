@@ -65,8 +65,9 @@ Split work by concurrency, not by the task list.
 - Work that runs in order on shared files (one change's task groups,
   anything editing `app.css` or the kit) goes to ONE implementer, first
   group to last, one commit per group.
-- Spawn a separate agent only for real parallelism (disjoint files, or its
-  own worktree for graders red on HEAD), or when independence is the point (the verifier is not the author).
+- Spawn a separate agent only for real parallelism (disjoint files, or its own
+  worktree for graders red on HEAD), or when independence is the point (the
+  verifier is not the author).
 - If the next piece of work starts only after the current agent finishes,
   extend that agent's scope.
 - At most two agents at once (`openspec/config.yaml`'s `apply`); only the
@@ -98,9 +99,10 @@ Plugins are enabled all-or-nothing, so the ban is a path guard, not an
 uninstall.
 
 **Caveman is typed, off by default.** It trims the replies a person reads, a
-small share of a session's tokens beside the context re-read every turn. Turn it
-on for long runs and status updates; it leaves alone commit messages, OpenSpec artifacts, sub-agent briefs and files, which agents and people read
-later in full.
+small share of a session's tokens beside the context re-read every turn. Turn
+it on for long runs and status updates; commit messages, OpenSpec artifacts,
+sub-agent briefs and files stay in full prose: agents and people read them in
+full.
 
 ## Corpus control
 
@@ -116,7 +118,8 @@ Process is `docs/METHODOLOGY.md` and `.loop/`; artifacts are
 being changed wins.
 
 Each topic lives in one file; everywhere else links.
-`ai-delivery-management/references/evidence-base.md` carries delivery claims only, not loop-engineering claims.
+`ai-delivery-management/references/evidence-base.md` carries delivery claims
+only, not loop-engineering claims.
 
 | Event | Review |
 |:---|:---|
@@ -126,4 +129,5 @@ Each topic lives in one file; everywhere else links.
 | Provider pricing change | `pawl:docs/explanation/economics.md` |
 | Quarterly | `ai-delivery-management/references/evidence-base.md` — newer editions of annual reports |
 
-**Known debt:** the skills have no evals; their triggering is untested. Every table here is reasoning, not measurement.
+**Known debt:** the skills have no evals; their triggering is untested. Every
+table here is reasoning, not measurement.

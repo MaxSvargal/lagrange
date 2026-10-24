@@ -161,4 +161,4 @@ worked examples. (unenforced)
   it.** Baseline against `main`, prove the failure pre-exists (a detached
   worktree at HEAD with none of your work), report it, do not fix it. See
   [`baseline-and-collisions.md`](baseline-and-collisions.md). (unenforced)
-* **A weakened test is a failed gate.** See [`issue-tracker.md`](issue-tracker.md).
+* **Weakening a test to pass:** see [`issue-tracker.md`](issue-tracker.md).

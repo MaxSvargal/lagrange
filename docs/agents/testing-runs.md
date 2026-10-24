@@ -7,17 +7,20 @@ run hangs, or before recording a speed. The run table is in
 ## What reruns
 
 **A test file runs when what it loads changed** (`testing/FR-001` to
-`FR-004`). `Gatehouse.Tests.Closure` gives each test file a closure: the test, every
-file defining a module it names (transitively), `mix.lock`, `config/`, the
-migrations and the test helpers. A port in `ops/ports.exs` is crossed only to
-the implementation `config/test.exs` names. A pass is recorded under the hash
-of the closure in `$(git rev-parse --git-common-dir)/axonn-test-passes`,
-shared by every worktree, and a file whose key has a pass does not rerun. A
-failure is never recorded; a file holding `machine_global` and plain tests
-is recorded once both its lanes passed; a file whose every test was excluded
-is recorded as a skip. A module named only at run time is outside the
-closure (`mix test.lanes --full` reports it); name it where the parse sees it. A grader that scans a source tree
-declares `@moduletag closure: :tree`. `mix test.affected --prune` drops keys older than 30 days. (check: apps/axonn/test/promoted/select_tests_by_what_they_load/affected_test.exs:32)
+`FR-004`). `Gatehouse.Tests.Closure` gives each test file a closure: the
+test, every file defining a module it names (transitively), `mix.lock`,
+`config/`, the migrations and the test helpers. A port in `ops/ports.exs` is
+crossed only to the implementation `config/test.exs` names. A pass is
+recorded under the hash of the closure in
+`$(git rev-parse --git-common-dir)/axonn-test-passes`, shared by every
+worktree, and a file whose key has a pass does not rerun. A failure is never
+recorded; a file holding `machine_global` and plain tests is recorded once
+both its lanes passed; a file whose every test was excluded is recorded as a
+skip. A module named only at run time is outside the closure
+(`mix test.lanes --full` reports it); name it where the parse sees it. A
+grader that scans a source tree declares `@moduletag closure: :tree`.
+`mix test.affected --prune` drops keys older than 30 days.
+(check: apps/axonn/test/promoted/select_tests_by_what_they_load/affected_test.exs:32)
 
 `.githooks/pre-push` runs `prepush` only for a push to `refs/heads/main` (or
 `master`); every other push gets `mix openspec.check`. `mix setup` installs
@@ -82,7 +85,7 @@ false` would run in no shard at all.
   `test_helper.exs` passes `timeout:`; the only `@tag timeout:` is `900_000`
   on six `:integration_docker` modules. The slowest untiered test is 8.7 s in
   `apps/axonn` and 14.9 s in `apps/axonn_web`, so the headroom is a ceiling
-  working as intended ("Measure", above).
+  working as intended (the section above).
 * **`setup_all` is not bounded by the tag.** The tag bounds the test body
   only.
 * **`trace: true` sets the timeout to `:infinity`**, and `--slowest N`

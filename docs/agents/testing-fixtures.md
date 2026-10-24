@@ -20,7 +20,7 @@ instant is. The `:real_schemas` criterion is in `data_case.ex`:
 * It costs a ~20 ms teardown sweep per test; `DataCase` raises on it with
   `async: true` (the mode and the truncate are repo-global).
 * A read-to-write window that is a `Process.sleep/1` outside the connection
-  (`AdmissionConcurrencyTest`) takes no tag.
+  (`AdmissionConcurrencyTest`) needs no tag.
 
 Identity attributes in tests need globally unique values, not
 `"test@example.com"`.
@@ -141,7 +141,9 @@ outside the transaction needs a sweep at suite start as well as an `on_exit`.
 
 * **Narrower than the label.** `ex_sandbox.mechanism=docker` also matches a
   developer's sandboxes; use a mount under `System.tmp_dir!/0` plus an age floor.
-* **It must not fail the run:** a red suite over an unremovable volume is worse than the leak. (check: apps/axonn/test/mix/tasks/axonn_test_container_volumes_test.exs:69)
+* **It must not fail the run:** a red suite over an unremovable volume is worse
+  than the leak.
+  (check: apps/axonn/test/mix/tasks/axonn_test_container_volumes_test.exs:69)
 
 ## Traps
 
@@ -152,9 +154,10 @@ outside the transaction needs a sweep at suite start as well as an `on_exit`.
   per entry. Scan it with `~r/\{:hex,\s*:([a-z_0-9]+),\s*"([^"]+)"/`.
 * `test/support/` is compiled only under `MIX_ENV=test`; `lib/` cannot
   reference it.
-* `mix prepush` recurses the umbrella and `apps/axonn`'s helper leaves the
-  pool in `:manual`; a later app's seed then raises
-  `DBConnection.OwnershipError` before `ExUnit.start/1` and none of its tests run. Set `:auto` around a seed, then restore.
+* `mix prepush` recurses the umbrella and `apps/axonn`'s helper leaves the pool
+  in `:manual`; a later app's seed raises `DBConnection.OwnershipError` before
+  `ExUnit.start/1` and none of its tests run. Set `:auto` around a seed and
+  restore.
 * Test support for a pipeline step does what the step does
   (`ReferenceReady` opens a designer stage create-or-resume).
 * A production tag, image name or route used as an arbitrary test string
