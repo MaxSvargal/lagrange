@@ -28,7 +28,8 @@ lint.comments)
 **A scenario is linked when a test key is its id or begins `<id>/`.** The key
 is `@tag subject:` or `scenario:`, or a `describe` or test name. A key naming
 only a requirement links none of its scenarios, and an interpolated key links
-by its literal prefix. A living scenario with no test is listed in
+by its literal prefix. One test covering several scenarios takes a list,
+`@tag subject: ["<id>/S1", "<id>/S2"]`; each key links its scenario. A living scenario with no test is listed in
 `ops/baselines/unlinked_scenarios.baseline`; a linked one is removed from it.
 (check: product_tests)
 
