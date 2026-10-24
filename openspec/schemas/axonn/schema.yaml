@@ -162,6 +162,12 @@ artifacts:
         in design.md; a requirement states the rule. What slips into a delta
         is cut to a pointer by `mix openspec.evidence` after archive.
 
+      Say it once: a requirement's body states each obligation in one SHALL
+      sentence, and its scenarios carry the cases. Do not restate the body in
+      a scenario, or argue for the rule in the body; a reason stays only as one
+      sentence on a non-obvious choice. A requirement with more than five
+      normative sentences is a split candidate (`mix openspec.hygiene` warns).
+
       Quick test: if the implementation can change without changing externally
       visible behavior, it likely does not belong in the spec.
 
