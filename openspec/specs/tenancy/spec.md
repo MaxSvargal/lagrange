@@ -11,13 +11,7 @@ The structure lives in `Axonn.Tenancy` and is derived by
 <!-- Prose here carries only what the DSL cannot express; anything restating a
      declared attribute, constraint, identity, action, policy or state is a
      defect under Principle III rather than coverage. Requirements arrive with
-     the changes that need them.
-
-     This comment used to say the section was deliberately empty and that
-     `openspec validate` would fail on it by design. Neither is true since
-     requirements arrived here, and `@tolerated_openspec_failures` in `mix.exs`
-     is empty. Updated 2026-09-17 when `remediate-architecture-review` was
-     archived. -->
+     the changes that need them. -->
 
 ### Requirement: `tenancy/FR-021` — An account SHALL carry a plan, set by the platform and never by the tenant
 
@@ -169,12 +163,8 @@ Members of a suspended tenant SHALL be told the organization is suspended when t
 Two organizations founded by different accounts MAY have the same name. Two
 organizations founded by the same account MUST NOT.
 
-The reason: a name is how a member tells their own organizations apart. It is
-not an address. Nothing routes, bills or authorizes by an organization's name.
-A platform-wide uniqueness rule therefore makes every account compete for
-"Default" and "Acme", and it forces the platform to found organizations under
-invented names (`accounts/FR-016`). It also tells an outsider which names are
-already taken, which is information about other tenants.
+The reason: a name is how a member tells their own organizations apart.
+Nothing routes, bills or authorizes by an organization's name.
 
 Entering an existing organization by submitting its name MUST still be limited
 to that organization's members and its founder. Scoping uniqueness to the
