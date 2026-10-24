@@ -65,12 +65,14 @@ defmodule Ops.Gates do
           ),
           step("sandbox.prewarm_audit", "the generated apps' template lock against OSV",
             run: task("sandbox.prewarm_audit"),
+            guards: :security,
             needs: [@compile_step],
             fix: {:edit, "the advisory above: bump the template lock in range"}
           ),
           step("sobelow", "security findings at medium confidence or above",
             command: "cmd --app axonn mix sobelow --skip --exit medium",
             run: task("cmd", ~w(--app axonn mix sobelow --skip --exit medium)),
+            guards: :security,
             fix:
               {:edit,
                "the finding above; a reviewed false positive gets a row in apps/axonn/SOBELOW-SKIPS.md and its fingerprint in apps/axonn/.sobelow-skips"}
@@ -96,6 +98,7 @@ defmodule Ops.Gates do
               "other unpassed tests, graders and due tiers (`testing/FR-003`)",
               command: "test.affected",
               run: affected("platform"),
+              guards: :isolation,
               fix: lane_fix
             ),
             step(
@@ -103,6 +106,7 @@ defmodule Ops.Gates do
               "unpassed product tests (`testing/FR-003`)",
               command: "test.affected --part product",
               run: affected("product"),
+              guards: :isolation,
               fix: lane_fix
             ),
             step(
@@ -317,6 +321,7 @@ defmodule Ops.Gates do
       step("frozen corpus", "nothing under docs/legacy/ changed",
         command: "ops/scripts/check-frozen-corpus.sh",
         run: fn _argv -> frozen_corpus() end,
+        guards: :security,
         fix: {:command, "git restore --source=HEAD --staged --worktree docs/legacy"}
       ),
       step("assets.stale", "built bundles are newer than their sources",
@@ -370,6 +375,7 @@ defmodule Ops.Gates do
         "the rules about source text (`testing/FR-026`)",
         scope: "source_rules",
         run: fn _argv -> source_rules() end,
+        guards: :security,
         needs: [@compile_step],
         fix: {:edit, "each file:line above, or permit it in its rule"}
       ),

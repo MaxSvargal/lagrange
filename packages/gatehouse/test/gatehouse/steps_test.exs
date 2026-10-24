@@ -60,13 +60,20 @@ defmodule Gatehouse.StepsTest do
     assert [%{name: "clean"}] = Gates.steps(:checks, gates: Gate)
     sections = Table.sections(Gate)
     table = Table.table(Table.lists(sections, gates: Gate), sections)
-    assert table =~ "`mix precommit`:\n\n| Step | Checks | Scope | Needs | Fix |"
+    assert table =~ "`mix precommit`:\n\n| Step | Checks | Scope | Needs | Guards | Fix |"
 
     assert table =~
-             "| `format` | the formatter would change nothing | diff |  | run `mix format`; `mix fix` runs it |"
+             "| `format` | the formatter would change nothing | diff |  |  | run `mix format`; `mix fix` runs it |"
 
     assert table =~
              "\n`mix checks`:\n\n| Check | Fix |\n|---|---|\n| clean | edit each file:line above |\n"
+  end
+
+  @tag subject: "verification/FR-079/guards-column"
+  test "a step's guards fill its table cell" do
+    guarded = %Gatehouse.Step{name: "matrix", run: & &1, fix: {:edit, "x"}, guards: :isolation}
+    table = Table.table(%{precommit: [guarded], prepush: []})
+    assert table =~ "| `matrix` |  | whole |  | isolation | edit x |"
   end
 
   test "an unknown entry fails naming it" do

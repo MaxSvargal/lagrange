@@ -2,7 +2,7 @@ defmodule Gatehouse.Table do
   @moduledoc """
   The gate table a doc holds between `<!-- gates:start -->` and
   `<!-- gates:end -->`: each gate's steps with what they check, their scope,
-  needs and fix. `mix gatehouse.table` writes or checks it.
+  needs, what they guard and fix. `mix gatehouse.table` writes or checks it.
   """
 
   alias Gatehouse.{Config, Gates, Step}
@@ -32,10 +32,10 @@ defmodule Gatehouse.Table do
             scoped = if gate == :precommit and step.scope, do: "diff", else: "whole"
             needs = if step.needs == [], do: "", else: needs_text(step.needs)
 
-            "| `#{step.name}` | #{step.checks} | #{scoped} | #{needs} | #{cell(fix_cell(gate, step.fix))} |"
+            "| `#{step.name}` | #{step.checks} | #{scoped} | #{needs} | #{step.guards} | #{cell(fix_cell(gate, step.fix))} |"
           end)
 
-        "#{title}:\n\n| Step | Checks | Scope | Needs | Fix |\n|---|---|---|---|---|\n#{rows}\n"
+        "#{title}:\n\n| Step | Checks | Scope | Needs | Guards | Fix |\n|---|---|---|---|---|---|\n#{rows}\n"
 
       {gate, :checks, title} ->
         "#{title}:\n\n| Check | Fix |\n|---|---|\n" <>

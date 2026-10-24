@@ -1,15 +1,16 @@
 defmodule Gatehouse.Step do
   @moduledoc """
   One gate step: what it checks, how to run it, its prerequisites, the steps
-  it starts after (`nil`: the step listed before it), its diff scope and its
-  fix.
+  it starts after (`nil`: the step listed before it), its diff scope, its
+  fix, and what it guards (`:isolation` or `:security`, which keeps it off
+  a demotion report).
 
   A fix is `{:run, command}`, a command with no judgment that `mix
   gatehouse.fix` runs; `{:command, command}`, one a person decides to run; or
   `{:edit, text}`, where to edit and what to put there.
   """
   @enforce_keys [:name, :run, :fix]
-  defstruct [:name, :run, :fix, :command, checks: "", needs: [], after: nil, scope: nil]
+  defstruct [:name, :run, :fix, :command, checks: "", needs: [], after: nil, scope: nil, guards: nil]
 
   @type fix :: {:run, String.t()} | {:command, String.t()} | {:edit, String.t()} | nil
   @type t :: %__MODULE__{
@@ -20,6 +21,7 @@ defmodule Gatehouse.Step do
           checks: String.t(),
           needs: [String.t()],
           after: [String.t()] | nil,
-          scope: String.t() | nil
+          scope: String.t() | nil,
+          guards: :isolation | :security | nil
         }
 end
