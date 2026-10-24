@@ -300,6 +300,7 @@ defmodule Gatehouse.Gates do
     if gate != :precommit and Enum.all?(results, &(&1.status in [:ok, :earlier, :unaffected])),
       do: File.rm(ledger(gate, root))
 
+    Gatehouse.Catches.record(root, Atom.to_string(gate), results)
     report(Atom.to_string(gate), results)
   end
 
