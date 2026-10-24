@@ -209,7 +209,7 @@ defmodule Ops.Gates do
       spec_check("spec bytes", Gatehouse.OpenSpec.SpecBytes,
         fix:
           {:edit,
-           "a reported spec needs no edit; `mix gatehouse.openspec.bytes --write` lowers rows"}
+           "each spec printed above only if you want it shorter; `mix gatehouse.openspec.bytes --write` lowers rows"}
       ),
       spec_check("obligation lock", Gatehouse.OpenSpec.ObligationLock,
         fix:
