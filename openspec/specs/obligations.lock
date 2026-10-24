@@ -5183,6 +5183,7 @@ testing/FR-016	e49ead665d76
 	testing/FR-016/S3	a346dc9f9d9d
 	testing/FR-016/S4	be9ac41cd756
 	testing/FR-016/S5	7cec2f22dca4
+	testing/FR-016/S6	2c529e5633b7
 testing/FR-017	187503facc0a
 	testing/FR-017/S1	0e9019d6a7f6
 	testing/FR-017/S2	19c24ff9b532
@@ -5459,6 +5460,12 @@ testing/FR-080	93fe6ff23619
 	testing/FR-080/S4	0b7bfeb7462b
 	testing/FR-080/S5	bb2ec565e7be
 	testing/FR-080/S6	267c7c28c4b7
+testing/FR-084	09861f392f93
+	testing/FR-084/S1	b17cd9161613
+	testing/FR-084/S2	6fbd0571228e
+testing/FR-085	c41ee12f4385
+	testing/FR-085/S1	1633bf3255ce
+	testing/FR-085/S2	d277027e7946
 verification/FR-001	80421b0b491d
 	verification/FR-001/S1	57d3ac6ea7b5
 	verification/FR-001/S2	6f14e231d5d5

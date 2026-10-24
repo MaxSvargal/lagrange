@@ -1042,7 +1042,8 @@ configuration.
 
 A scenario SHALL be linked when a test in an app or package test tree carries
 a subject key equal to the scenario's id, or starting with the id followed by
-`/`. Tests in archived changes do not link anything.
+`/`. A test MAY carry a list of keys; each key links its scenario. Tests in
+archived changes do not link anything.
 
 A scenario in a living spec with no linked test SHALL be reported, unless the
 unlinked-scenario baseline holds its id. That baseline SHALL only shrink:
@@ -1072,6 +1073,10 @@ living spec and no active change holds SHALL be reported.
 #### Scenario: an archived contract test links nothing {#testing/FR-016/S5}
 - **WHEN** the only test naming a scenario sits in an archived change's contract directory
 - **THEN** the scenario is reported as unlinked
+
+#### Scenario: a list of keys links every scenario in it {#testing/FR-016/S6}
+- **WHEN** one live test is keyed with a list of two scenario ids
+- **THEN** both scenarios count as linked and neither is reported as held by two tests
 
 ### Requirement: `testing/FR-017` — a subject key names something real
 
@@ -1990,3 +1995,36 @@ app builder.
 #### Scenario: a second product's suite builds its template without the builder {#testing/FR-078/S1}
 - **WHEN** a product's test helper starts the kit with the platform's template files and build
 - **THEN** the template holds the platform's tables, a test reads a tenant table through the product's repository, and no template file or build directory is under `apps/axonn`
+
+### Requirement: `testing/FR-084` — a rule decidable from one module's declaration is a compile-time verifier
+
+A rule that decides, from one module's DSL declaration alone, whether
+that declaration is allowed SHALL be enforced by a verifier of the DSL
+that declares it. A declaration breaking it SHALL fail compilation with a
+message naming the module, the DSL path and the fix. The rule's test SHALL
+assert the refusal on a fixture module and the acceptance of a valid one.
+
+#### Scenario: a breaking declaration fails to compile with its fix {#testing/FR-084/S1}
+- **GIVEN** a rule moved into a verifier
+- **WHEN** a module declares what the rule forbids and is compiled
+- **THEN** compilation fails naming the module, the DSL path and the fix
+
+#### Scenario: the verifier's test uses fixtures {#testing/FR-084/S2}
+- **WHEN** the verifier's test runs
+- **THEN** it compiles one fixture that breaks the rule and sees the refusal, and one that keeps it and sees it compile, without reading any other module of the tree
+
+### Requirement: `testing/FR-085` — tests that enforce a declaration rule from outside are counted and only fall
+
+A check SHALL list each test file that reads a module's DSL introspection
+or scans source syntax to enforce a declaration rule and is not a
+verifier's fixture test, against a baseline. A file not in the baseline
+and a baseline row whose file no longer enforces a rule from outside
+SHALL be reported. The check SHALL never fail a gate.
+
+#### Scenario: a new rule test is reported {#testing/FR-085/S1}
+- **WHEN** a new test file enforces a declaration rule by introspection and the baseline does not list it
+- **THEN** the check reports the file and passes
+
+#### Scenario: a moved rule leaves the baseline {#testing/FR-085/S2}
+- **WHEN** a baselined file's rule moves into a verifier and the file is deleted
+- **THEN** the check reports the stale row until it is removed, and passes
