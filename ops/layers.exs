@@ -147,6 +147,7 @@
     AxonnWeb.Auth.ResetForm,
     AxonnWeb.Auth.Throttle,
     AxonnWeb.Auth.Throttle.Counter,
+    AxonnWeb.Auth.Throttle.Source,
     AxonnWeb.AuthController,
     AxonnWeb.AuthOverrides,
     AxonnWeb.Format,
