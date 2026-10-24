@@ -41,16 +41,16 @@ defmodule Axonn.Engine.Flow.VersionResumeTest do
   test "a renamed step resumes, and the step before it is not run again", %{scope: scope} do
     done = Conformance.assert_renamed(Versions.V1, Versions.Renamed, scope: scope, signal: {:reviewed, %{}})
 
-    assert hits() == [:draft, :enrich, :publish]
+    assert hits() == [:outline, :enrich, :publish]
     assert Enum.frequencies_by(done.stages, & &1.role) ==
-             %{draft: 1, review: 1, enrich: 1, publish: 1}
+             %{outline: 1, review: 1, enrich: 1, publish: 1}
   end
 
   @tag subject: "agents/FR-543/S2"
   test "a job naming a retired step resumes at the step its retire names", %{scope: scope} do
     Conformance.assert_retired(Versions.V1, Versions.Retired, @parked ++ [scope: scope])
 
-    assert hits() == [:draft, :publish]
+    assert hits() == [:outline, :publish]
   end
 
   @tag subject: "agents/FR-543/S3"
@@ -58,6 +58,6 @@ defmodule Axonn.Engine.Flow.VersionResumeTest do
        %{scope: scope} do
     Conformance.assert_dropped(Versions.V1, Versions.Dropped, @parked ++ [scope: scope])
 
-    assert hits() == [:draft]
+    assert hits() == [:outline]
   end
 end

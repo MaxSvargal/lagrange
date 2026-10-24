@@ -115,7 +115,7 @@ flow_start_reel	reel_draft
 flow_start_reel	reel_finish
 flow_start_clip	clip_cut
 flow_start_clip	clip_post
-flow_versions	draft
+flow_versions	outline
 flow_versions	review
 flow_versions	enrich
 flow_versions	publish

@@ -744,11 +744,10 @@ defmodule Axonn.Engine.Test.Flows.Versions.V1 do
   capacity(holds_tenant_slot?: false)
 
   flow do
-    step(:draft,
+    step(:outline,
       run: B.Mark,
-      shared?: true,
-      label: "Drafting",
-      description: "Drafts the instruction without calling a model."
+      label: "Outlining",
+      description: "Outlines the instruction without calling a model."
     )
 
     wait(:review,
@@ -780,11 +779,10 @@ defmodule Axonn.Engine.Test.Flows.Versions.Renamed do
   capacity(holds_tenant_slot?: false)
 
   flow do
-    step(:draft,
+    step(:outline,
       run: B.Mark,
-      shared?: true,
-      label: "Drafting",
-      description: "Drafts the instruction without calling a model."
+      label: "Outlining",
+      description: "Outlines the instruction without calling a model."
     )
 
     wait(:approve,
@@ -817,11 +815,10 @@ defmodule Axonn.Engine.Test.Flows.Versions.Retired do
   capacity(holds_tenant_slot?: false)
 
   flow do
-    step(:draft,
+    step(:outline,
       run: B.Mark,
-      shared?: true,
-      label: "Drafting",
-      description: "Drafts the instruction without calling a model."
+      label: "Outlining",
+      description: "Outlines the instruction without calling a model."
     )
 
     wait(:approve,
@@ -850,11 +847,10 @@ defmodule Axonn.Engine.Test.Flows.Versions.Dropped do
   capacity(holds_tenant_slot?: false)
 
   flow do
-    step(:draft,
+    step(:outline,
       run: B.Mark,
-      shared?: true,
-      label: "Drafting",
-      description: "Drafts the instruction without calling a model."
+      label: "Outlining",
+      description: "Outlines the instruction without calling a model."
     )
 
     wait(:approve,
