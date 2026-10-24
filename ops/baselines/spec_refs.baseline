@@ -1,0 +1,34 @@
+# Backticked names in openspec/specs/** that name nothing on purpose, one per line.
+
+# Illustrative: fixtures and examples in scenarios.
+Axonn.Nowhere.Thing
+Demo.Limits.label/1
+Pkg.Config
+Pkg.Config.get/1
+Pkg.Worker
+Shop.Basket
+Shop.Orders
+apps/axonn/lib/axonn/gone.ex
+apps/axonn/lib/axonn/webhooks
+apps/axonn/lib/axonn/webhooks/
+docs/agents/new-topic.md
+packages/axonn_engine/lib/axonn/engine/x.ex
+
+# Absent by requirement: the spec says it must not exist.
+Axonn.Agents
+Axonn.Agents.Workers.RunStageWorker
+Axonn.ImageGeneration
+Axonn.Workers
+AxonnWeb.Components.Studio.PageCollection
+AxonnWeb.Live.Studio.PageCollectionPane
+Ops.TestClosure.Recorder
+apps/axonn/dev/mix_tasks/openspec.ids.check.ex
+openspec/specs/hosting/
+ops/baselines/engine_product_words.tsv
+ops/ci/successors.yml
+ops/lib/mutation/record.ex
+ops/lib/test_closure/recorder.ex
+ops/lib/{scenario_links,grader_refs,promoted_pointers}.ex
+
+# Drift: the requirement no longer holds and needs a change of its own.
+apps/axonn/test/axonn/design/port/boundary_test.exs

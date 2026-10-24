@@ -73,7 +73,7 @@ defined, and metering SHALL NOT reach through an adapter to obtain them.
 ⚠️ This is prose because the DSL cannot say it. `ConsumptionRecord`'s columns and
 their closed sets are declared and generated in `contract.md`; what is *not* declarable is
 **where the vocabulary those columns speak comes from**. Before
-`move-what-is-not-the-cli-out-of-the-cli`, `Axonn.Metering.Handler` asked a
+`move-what-is-not-the-cli-out-of-the-cli`, `Axonn.Metering` asked a
 delegated-CLI adapter what a funding source is and how to read a usage figure — a
 domain reaching through a provider adapter for a platform concept. See
 `openspec/adr/0004-a-backend-adapter-is-read-not-inhabited.md`.

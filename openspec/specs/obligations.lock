@@ -500,7 +500,7 @@ agents-roles: An agent's reach is bounded by the workspace it was given	1a817033
 agents-roles: Contention for a run's home is not the role's failure	f6d88058eab8
 	a retry arriving during a live invocation does not kill the run	b5f5f68d0e26
 	contention produces no accounting gap	a715b287670f
-agents-roles: One number bounds a stage, and the driver owns it	7a9a0a4e3dfa
+agents-roles: One number bounds a stage, and the driver owns it	3aaffe10e7c9
 	a stage longer than the framework default completes	c548858db534
 	an expired bound is named as an expired bound	2a7180be6ec6
 agents-roles: The Planner plans against the materialized design	7cff23a41284
@@ -1336,13 +1336,13 @@ agents/FR-426	28dc1a7151d0
 	agents/FR-426/S2	b3c61483a3be
 	agents/FR-426/S3	2ab7ccf5c16b
 	agents/FR-426/S4	b103caaad465
-agents/FR-427	1ea3adacdb2c
+agents/FR-427	17439778a274
 	agents/FR-427/S1	26459faf7562
 	agents/FR-427/S2	c71b022f2dd8
 	agents/FR-427/S3	cc6b1c626d66
 	agents/FR-427/S4	e5054605cf13
-agents/FR-428	5f4ce7a3f68a
-	agents/FR-428/S1	297b1e2fc280
+agents/FR-428	1c949d06effe
+	agents/FR-428/S1	acf2ddb89157
 	agents/FR-428/S2	d59b6586e368
 	agents/FR-428/S3	3dc38a523629
 agents/FR-429	53c032acf282
@@ -1506,7 +1506,7 @@ agents/FR-474	602dd84b2437
 	agents/FR-474/S4	2f2f0804de7e
 agents/FR-475	826ae0a2737f
 	agents/FR-475/S1	ccfbc22b1b3f
-	agents/FR-475/S2	da8b8e2b414d
+	agents/FR-475/S2	5c91525cf5dd
 	agents/FR-475/S3	0bb9d07c8a20
 agents/FR-476	f63f493c9e5d
 	agents/FR-476/S1	28edb220bac9
@@ -3019,7 +3019,7 @@ model-access/FR-020	d1c43c224d41
 	model-access/FR-020/S3	378e37b5759c
 	model-access/FR-020/S4	bac6ec8f0e78
 model-access/FR-021	fb3f490231a0
-	model-access/FR-021/S1	720d44430610
+	model-access/FR-021/S1	15f58750a821
 	model-access/FR-021/S2	81e87f2a1d05
 	model-access/FR-021/S3	367d10d4caa4
 	model-access/FR-021/S4	706a223df163
@@ -3344,7 +3344,7 @@ platform/FR-036	be4489073f29
 	platform/FR-036/S2	10181fb609cc
 platform/FR-037	93bdc980eb83
 	platform/FR-037/S1	e0a8df2aa34d
-platform/FR-038	ec854548fafe
+platform/FR-038	7b3699a17ec7
 	platform/FR-038/S1	f5c858d8838f
 	platform/FR-038/S2	d7e4643a0a1a
 	platform/FR-038/S3	edb16842edef
@@ -3769,7 +3769,7 @@ studio/FR-002	8df65aaf60b4
 studio/FR-003	a19721016575
 	studio/FR-003/S1	9f4ae7807323
 	studio/FR-003/S2	628a08778253
-studio/FR-004	181587b20871
+studio/FR-004	79031a1193ac
 	studio/FR-004/S1	54dcffc565c9
 	studio/FR-004/S2	a5d1b98cb446
 	studio/FR-004/S3	d97a3827a987
@@ -4995,7 +4995,7 @@ studio/FR-392	66d076ed5b42
 	studio/FR-392/S1	7c1ce0fb5675
 	studio/FR-392/S2	4a17156199f0
 	studio/FR-392/S3	983148216a95
-studio/FR-393	d9302fb89475
+studio/FR-393	ac47f0a90784
 	studio/FR-393/S1	8b445c3be4f3
 	studio/FR-393/S2	c09d3e4d9fa6
 	studio/FR-393/S3	2ca533c9ebce
@@ -5044,7 +5044,7 @@ studio/FR-406	44ccb709b41b
 	studio/FR-406/S1	74358511cfea
 	studio/FR-406/S2	6430a5e1193c
 	studio/FR-406/S3	71bb558b7132
-studio/FR-407	3ada8bbc1d53
+studio/FR-407	8052f9999e09
 	studio/FR-407/S1	57bff31afd94
 	studio/FR-407/S2	c833ffee812a
 studio/FR-408	ed56b55cba3c
@@ -5055,7 +5055,7 @@ studio/FR-410	fca9530898eb
 	studio/FR-410/S1	b960f27eff92
 studio/FR-411	366169da70cd
 	studio/FR-411/S1	54125803e4f0
-studio/FR-415	574e5e36d9fe
+studio/FR-415	bbf09e8cd44f
 	studio/FR-415/S1	905d32ab1eac
 studio/FR-416	4453a8601756
 	studio/FR-416/S1	7dfe0070b9d5
@@ -5620,7 +5620,7 @@ verification/FR-056	f27b7674985e
 verification/FR-057	48d15271ecbb
 	verification/FR-057/S1	fb0f734b82e1
 	verification/FR-057/S2	fcb3c7b08768
-	verification/FR-057/S3	1c36f0570df4
+	verification/FR-057/S3	c31d332611c8
 verification/FR-058	05600701b435
 	verification/FR-058/S1	ec8e73705935
 	verification/FR-058/S2	1a01ae977300

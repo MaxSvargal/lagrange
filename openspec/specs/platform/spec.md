@@ -690,7 +690,7 @@ derived from `Axonn.Hosting` SHALL be written into it.
 
 ### Requirement: `platform/FR-038` — the engine's source holds no product prompt, module or item word
 
-The engine's source, `apps/axonn/lib/axonn/engine`, SHALL hold only code
+The engine's source, `packages/axonn_engine/lib/axonn/engine`, SHALL hold only code
 and prompts that any pipeline uses. A prompt, module or worker that one
 product uses SHALL live with that product, and the product SHALL load
 its own prompts. The engine SHALL name the units a flow fans out over as

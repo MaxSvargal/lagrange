@@ -65,7 +65,7 @@ credential value off.
 `credential_funding_source/2` MUST return `{:ok, :platform | :tenant}` or `:error`.
 
 A caller MUST NOT read `:error` as `:platform`. An unestablished funder becomes an
-accounting gap, never a defaulted row — the same rule `Axonn.Metering.Handler` states for
+accounting gap, never a defaulted row — the same rule `Axonn.Metering` states for
 its own writes.
 
 #### Scenario: an unestablished funder is an error, not a default {#model-access/015-FR-024/S1}
@@ -727,7 +727,7 @@ toward the total that is refused.
 A tool set stated at launch is a boundary only if the child cannot obtain,
 through some other mechanism, a capability the set does not name.
 
-MEASURED and recorded in `Axonn.ModelAccess.Backend.DelegatedCli.Args`: the flag
+MEASURED and recorded in `Axonn.ModelAccess.Cli.Args`: the flag
 that pins the built-in **tool** set does not pin the built-in **agent** set. A
 child launched with every configuration source pinned still reported five
 agents. An agent is launched with a tool set of its own, which is not derived
@@ -782,7 +782,7 @@ the place a platform concept lives.
 
 - **WHEN** a module needs the no-output deadline
 - **THEN** it reads it from `model-access`
-- **AND** `Axonn.ModelAccess.Backend.DelegatedCli` reads it the same way
+- **AND** `Axonn.ModelAccess.Cli` reads it the same way
 - **AND** no module outside the delegated-CLI driver names the adapter to get it
 
 #### Scenario: funding and usage are model-access vocabulary {#model-access/FR-021/S2}
@@ -1698,8 +1698,7 @@ for what the provider reports it charged.
 |---|---|
 | Why the credential is the only resource here | `Axonn.ModelAccess` moduledoc |
 | Why the guarantee table is data rather than prose | `Axonn.ModelAccess.Backend` |
-| Why `MuonTrap.Daemon` corrupts the stream | `Axonn.ModelAccess.Backend.DelegatedCli` |
-| Why usage is read from telemetry, not return values | `Axonn.ModelAccess.Backend.DirectApi` |
+| Why `MuonTrap.Daemon` corrupts the stream | `Axonn.ModelAccess.Cli.Events` |
 | Why the placement test exists at all | `credential_placement_test.exs` |
 
 ## Declared contract

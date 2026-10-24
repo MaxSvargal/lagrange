@@ -172,7 +172,7 @@ no opt-out.
 - **THEN** the app's row falls by one and no row rises
 
 #### Scenario: the shell has none {#verification/FR-057/S3}
-- **WHEN** the baseline check reads `apps/axonn_web/lib/axonn_web/shell/`
+- **WHEN** the baseline check reads `packages/axonn_web_kit/lib/axonn_web/shell/`
 - **THEN** it finds no opt-out module there
 
 ### Requirement: `verification/FR-020` — mutation testing runs only when asked

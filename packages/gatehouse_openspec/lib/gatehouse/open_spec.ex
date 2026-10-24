@@ -31,6 +31,7 @@ defmodule Gatehouse.OpenSpec do
     unlinked: nil,
     bytes: nil,
     lock: nil,
+    refs: nil,
     validate: ["openspec", "validate", "--all", "--no-interactive"],
     tolerated_invalid: [],
     statuses: ~w(draft approved in-progress verified archived),
@@ -69,6 +70,7 @@ defmodule Gatehouse.OpenSpec do
       Gatehouse.OpenSpec.ScenarioLinks,
       Gatehouse.OpenSpec.SpecBytes,
       Gatehouse.OpenSpec.ObligationLock,
+      Gatehouse.OpenSpec.SpecRefs,
       Gatehouse.OpenSpec.ArchivedScenarios,
       Gatehouse.OpenSpec.GraderRefs
     ]

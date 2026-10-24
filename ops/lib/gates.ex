@@ -213,6 +213,11 @@ defmodule Ops.Gates do
           {:edit,
            "each requirement printed above: restore its obligation, or run `mix gatehouse.openspec.lock --write` in the same commit when the change means it"}
       ),
+      spec_check("spec refs", Gatehouse.OpenSpec.SpecRefs,
+        fix:
+          {:edit,
+           "each ref printed above: point it at the module or file that exists now, or drop it; a name absent on purpose takes a row in ops/baselines/spec_refs.baseline"}
+      ),
       %Step{
         name: "docs.refs",
         run: task("docs.refs"),
