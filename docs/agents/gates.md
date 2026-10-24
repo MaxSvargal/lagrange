@@ -130,7 +130,7 @@ declares no fix, and `mix gates.check --write` regenerates it.
 | change files | edit each file printed above: delete it, or move it under contract/ or evidence/ |
 | pending graders | edit each grader printed above: name an unticked task of its change in `pending:`, or drop the tag |
 | scenario links | edit each finding printed above: key a test by the scenario id, or fix the key's module or function; an unlinked scenario may take a row in ops/baselines/unlinked_scenarios.baseline |
-| spec bytes | edit a reported spec needs no edit; `mix gatehouse.openspec.bytes --write` lowers rows |
+| spec bytes | edit each spec printed above only if you want it shorter; `mix gatehouse.openspec.bytes --write` lowers rows |
 | obligation lock | edit each requirement printed above: restore its obligation, or run `mix gatehouse.openspec.lock --write` in the same commit when the change means it |
 | spec refs | edit each ref printed above: point it at the module or file that exists now, or drop it; a name absent on purpose takes a row in ops/baselines/spec_refs.baseline |
 | docs.refs | edit each doc line printed above: point the reference at code that exists |
