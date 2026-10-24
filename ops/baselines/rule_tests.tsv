@@ -6,7 +6,6 @@ apps/axonn/test/axonn/design/phase_is_the_one_writer_test.exs
 apps/axonn/test/axonn/design/planning_guard_test.exs
 apps/axonn/test/axonn/engine/vocabularies/the_roles_are_declared_in_exactly_one_place_test.exs
 apps/axonn/test/axonn/resource/operator_access_capture_test.exs
-apps/axonn/test/axonn/resource/primary_keys_are_time_ordered_test.exs
 apps/axonn/test/axonn/resource/tenant_isolation/adopting_the_extension_changes_no_authorization_outcome_test.exs
 apps/axonn/test/axonn/resource/tenant_isolation_listing_test.exs
 apps/axonn/test/axonn/routing/authorization_schedule_test.exs

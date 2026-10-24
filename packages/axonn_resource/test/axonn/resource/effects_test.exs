@@ -57,7 +57,7 @@ defmodule Axonn.Resource.EffectsTest do
       end
 
       attributes do
-        uuid_primary_key(:id)
+        uuid_v7_primary_key(:id)
       end
 
       actions do

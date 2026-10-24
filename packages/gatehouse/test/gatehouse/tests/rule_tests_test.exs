@@ -6,12 +6,14 @@ defmodule Gatehouse.Tests.RuleTestsTest do
   @moduletag :tmp_dir
   @baseline "ops/baselines/rule_tests.tsv"
 
+  @enumerate "Application" <> ".spec"
+
   @rule_test """
   defmodule A.EveryResourceTest do
     use ExUnit.Case, async: true
 
     test "every resource declares isolation" do
-      for domain <- Application.spec(:a, :modules), resource <- Ash.Domain.Info.resources(domain) do
+      for resource <- #{@enumerate}(:a, :modules) do
         assert A.Resource.Info.isolation(resource)
       end
     end

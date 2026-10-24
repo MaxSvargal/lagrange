@@ -165,7 +165,8 @@ defmodule Axonn.Resource do
       Axonn.Resource.Verifiers.Observability,
       Axonn.Resource.Verifiers.TenantIsolation,
       Axonn.Resource.Verifiers.TenantContent,
-      Axonn.Resource.Verifiers.StateGuard
+      Axonn.Resource.Verifiers.StateGuard,
+      Axonn.Resource.Verifiers.TimeOrderedKey
     ]
 
   @doc "The repo `config :axonn_resource, :repo` names (`agents/FR-442`)."
