@@ -69,7 +69,7 @@ appears only in its `### Requirement:` header. Put a `SHALL` or `MUST`
 sentence in the body too. (check: openspec validate)
 
 ⚠️ **Eleven archived requirements carry no RFC-2119 keyword** (seven in
-`agents-runs` and `agents-transcript`, four in `model-access`). A capability
+the `agents-*` siblings, four in `model-access`). A capability
 spec is amended only by archiving a change, never by direct edit, so they
 stand, and a repo-wide `openspec validate` gate is scoped to ERROR. A new
 delta that trips the warning is a defect. (unenforced)
@@ -109,7 +109,8 @@ no reason to copy code or narrow a change. The home is the first that fits:
 1. an existing package of the code's layer (`ops/layers.exs`);
 2. a new `packages/axonn_<name>` copied from `packages/axonn_media`, its
    path listed under its layer in `ops/layers.exs`;
-3. `sdk/`, for code a tenant application installs.
+3. a new package in a `library`, `tenant_runtime` or `platform_client`
+   role, for code a tenant application installs.
 
 `apps/axonn_web` is no shared home (`axonn_admin` takes it in tests only):
 web code two apps share goes to a package on `plug`.
@@ -120,7 +121,7 @@ Two checks hold it:
   `level: platform` draft's proposal names two consumers, the first by a
   file that exists, with `Cost:` and `Escape hatch:` lines, or says
   `one (incubating)` and names no `packages/<name>/lib` path.
-- `mix package_surface`, a `precommit` step (`Ops.PackageSurface`): no new
+- `mix package_surface`, a `precommit` step (`Gatehouse.PackageSurface`, the kit half `Ops.KitSurface`): no new
   export or option that nothing outside the package uses, no rules held as
   data, and `Application` env read only in the package's Config module,
   against `packages/*/surface.baseline` and `options.ceiling`.
@@ -155,11 +156,12 @@ Two checks hold it:
   openspec.id.next studio` mints the next id). `deployment` and
   `admin-console` (`apps/axonn_admin`) are domain-less too.
 
-  `design` and `agents` have siblings sharing the parent's namespace:
+  `design`, `agents` and `sandbox` have siblings sharing the parent's namespace:
   `design-gallery`, `design-pages`, `design-materialization`,
   `design-research`, `design-catalog`, `design-lanes`, `design-capture`,
-  and `agents-briefing`, `agents-transcript`, `agents-roles`, `agents-runs`.
-  The parent keeps its Purpose, Non-Goals, the derived region and the
+  `agents-briefing`, `agents-transcript`, `agents-roles`, `agents-runs`,
+  `agents-flows`, `agents-records`, and `sandbox-deployments`.
+  The parent keeps its Purpose, Non-Goals, its `contract.md` and the
   requirements about the domain's resources; a new requirement goes to the
   sibling whose code owns its behaviour.
 
@@ -187,19 +189,19 @@ Two checks hold it:
   `@tag criterion: "..."` so coverage is computable and repeat failures are
   fingerprintable.
 - Migrations: `mix ash.codegen <descriptive_lower_snake_case>`.
-- Two package trees, split by who installs them
-  (`give-tenant-apps-their-own-package-tree`):
-  - `packages/` is Axonn's own, layered as ADR 0008. A `library` package
-    takes its own root (`AxonnMedia`); the rest live under `Axonn.*`.
-    Products stay in `apps/`.
-  - `sdk/` is what a tenant application installs. Generated code names
-    only `AxonnApp` modules (`platform/FR-014`), and an application depends
-    on them by `AxonnGen.dependencies/0`. Their names are written into
-    tenant source: treat them as public API and change them only
-    additively.
-  - Axonn may depend on `sdk/`; an `sdk/` package depends on no Axonn
-    package and names no `Axonn.*` module. It meets the platform over
-    HTTP only.
+- One package tree, `packages/`; a package's role is the `ops/layers.exs`
+  layer that names its directory (`platform/FR-011`):
+  - `framework` and `platform` packages are Axonn's own, layered as ADR 0008.
+    A `library` package takes its own root (`AxonnMedia`); the rest live
+    under `Axonn.*`. Products stay in `apps/`.
+  - `library`, `tenant_runtime` and `platform_client` packages are what a
+    tenant application installs. Generated code names only `AxonnApp`
+    modules (`platform/FR-014`), and an application depends on them by
+    `AxonnGen.dependencies/0`. Their names are written into tenant source:
+    treat them as public API and change them only additively.
+  - An installable package depends on no framework or platform package and
+    no app, and names no `Axonn.*` module. It meets the platform over HTTP
+    only.
 
 ## Elixir conventions
 
@@ -250,7 +252,7 @@ Two checks hold it:
   listing a module nothing outside names, fails. Each context's listed count
   equals its ceiling in `ops/baselines/context_exports.tsv`; lower it when
   the list shrinks (`platform/FR-031`).
-  `mix run --no-start ops/scripts/context_exports.exs` prints all of these. (check: context_exports)
+  `mix ops.context_exports` prints all of these. (check: context_exports)
 - An Ash relationship or a foreign key never points to a higher layer
   (`platform/FR-032`, `platform/FR-033`). (check: reference_layers)
 
@@ -381,7 +383,7 @@ its `--write` task, and a raise needs no trailer.
 - A studio file under every cap in the header of
   `apps/axonn_web/studio-surface.ceiling` needs no row.
 - When a number falls, lower the row: `mix design.lint --write` for the
-  studio ceiling, `mix run --no-start ops/scripts/domain_graph.exs
+  studio ceiling, `mix ops.domain_graph
   --write-baseline` for the domain graph.
 
 ## Testing

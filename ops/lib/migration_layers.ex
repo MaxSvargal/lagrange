@@ -1,8 +1,7 @@
 defmodule Ops.MigrationLayers do
   @moduledoc """
   The project each migration's statements change the tables of
-  (`platform/FR-047`): the classifier `ops/scripts/split_migrations.exs` split
-  the migrations by, and the check of each layer's migrations.
+  (`platform/FR-047`), and the check of each layer's migrations.
   """
 
   @behaviour Gatehouse.Graph.Source
@@ -15,6 +14,8 @@ defmodule Ops.MigrationLayers do
     engine: "packages/axonn_engine",
     product: "apps/axonn"
   ]
+
+  @migrated_by [{:product, "packages/axonn_observability"}]
 
   @infrastructure %{
     "oban_jobs" => :platform,
@@ -111,7 +112,7 @@ defmodule Ops.MigrationLayers do
   defp layer_of(resource) do
     source = to_string(resource.__info__(:compile)[:source])
 
-    Enum.find_value(@layers, fn {layer, dir} ->
+    Enum.find_value(@layers ++ @migrated_by, fn {layer, dir} ->
       if String.contains?(source, "/" <> dir <> "/"), do: layer
     end) || raise "no layer for #{inspect(resource)} at #{source}"
   end

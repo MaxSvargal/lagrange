@@ -44,7 +44,8 @@ context: |
   attributes, constraints, identities, actions, arguments, relationships,
   policies and multitenancy. Two consequences:
 
-    - `ash-derived` zones are written by `mix openspec.ash.sync` only
+    - `ash-derived` zones, in each capability's `contract.md`, are written by
+      `mix openspec.ash.sync` only
       (`pawl hook derived-zone` refuses a hand edit).
     - Never restate a declared fact in prose. If `mix openspec.ash.sync` can
       derive it, writing it again is a defect (Principle III exclusivity), not
@@ -245,6 +246,10 @@ operations:
         dated incident narrative the archive copied into the living spec with
         a pointer to the archived change; `mix openspec.check` fails until it
         has run.
+      - Then run `mix gatehouse.openspec.lock --write` and commit the lock
+        with the archive: its diff names each requirement the archive changed.
+        A spec the archive grew past its row in `openspec/specs/bytes.ceiling`
+        fails `mix openspec.check`; raise the row in the same commit.
       - Merging the archived change to `main` does not authorize pushing it
         to the remote origin. Never push unless the user explicitly asks in
         that turn, archive-and-merge included.

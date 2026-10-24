@@ -11,7 +11,7 @@ defmodule Ops.Gates.SourceRules.OwnerLookup do
 
   @owner "packages/axonn_resource/lib/axonn/owner.ex"
   @data_case "apps/axonn/test/support/data_case.ex"
-  @scan "{apps,packages,sdk}/*/lib/**/*.ex"
+  @scan "{apps,packages}/*/lib/**/*.ex"
   @data_case_logic ~w(Ecto.Adapters.SQL.Sandbox start_owner TRUNCATE pg_tables drain stop_children)
 
   @impl true

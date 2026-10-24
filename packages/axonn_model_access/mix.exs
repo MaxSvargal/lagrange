@@ -81,8 +81,8 @@ defmodule AxonnModelAccess.MixProject do
 
   defp deps do
     [
-      {:gatehouse, path: "../../sdk/gatehouse", only: :test},
-      {:axonn_test_kit, path: "../../sdk/axonn_test_kit", only: :test},
+      {:gatehouse, path: "../../packages/gatehouse", only: :test},
+      {:axonn_test_kit, path: "../../packages/axonn_test_kit", only: :test},
       {:axonn_engine, path: "../axonn_engine", env: Mix.env()},
       {:axonn_platform, path: "../axonn_platform", env: Mix.env()},
       {:axonn_resource, path: "../axonn_resource", env: Mix.env()},

@@ -7,13 +7,10 @@ Capability directory for the `Axonn.ModelAccess` domain.
 `Axonn.ModelAccess` answers two questions: **how the platform reaches a model provider,
 and on whose credential.**
 
-Most of it is not a resource, and that ratio is the point. One resource
+Most of it is not a resource. One resource
 (`Axonn.ModelAccess.Credential`) covers the part that needs durable, queryable,
 policy-guarded storage. Everything else is behaviour over external processes and HTTP —
 two backends and three domain-module functions that introspection cannot see at all.
-
-So the derived contract below is short and this prose is long. That is the expected shape
-for a capability whose substance is a seam rather than a schema.
 
 ## Non-Goals
 
@@ -28,17 +25,15 @@ for a capability whose substance is a seam rather than a schema.
 
 ## Requirements
 
-Two ID namespaces appear below, and the difference is not cosmetic.
+Two ID namespaces appear below.
 
 A `015-` prefix means `specs/015-model-access/spec.md` stated that requirement and this
 file carries it forward unchanged. A `model-access/` prefix means the requirement has **no
-Spec Kit predecessor** — it was found while building, and this file is where it is first
-stated. Attaching a `015-` number to one of those would credit `015` with a decision it
-never made, which is how a requirement corpus starts lying about its own history.
+Spec Kit predecessor**.
 
 Residue only. Anything the DSL declares — the credential's attributes, its
 `unique_tenant_provider` identity, the `status == :active` filter on `funding_for`, the
-tenant-scoping policy — lives in the derived contract below and is not restated here.
+tenant-scoping policy — lives in the derived contract (`contract.md`) and is not restated here.
 
 ### Requirement: `015-FR-005` — a credential value has nowhere to travel
 
@@ -65,7 +60,7 @@ credential value off.
 `credential_funding_source/2` MUST return `{:ok, :platform | :tenant}` or `:error`.
 
 A caller MUST NOT read `:error` as `:platform`. An unestablished funder becomes an
-accounting gap, never a defaulted row — the same rule `Axonn.Metering.Handler` states for
+accounting gap, never a defaulted row — the same rule `Axonn.Metering` states for
 its own writes.
 
 #### Scenario: an unestablished funder is an error, not a default {#model-access/015-FR-024/S1}
@@ -190,15 +185,10 @@ capture its progress as run state as it arrives (`015-FR-016`), which together r
 streaming, cancellable invocation rather than a synchronous one.
 
 `model-access/FR-002`: it MUST NOT lose or corrupt bytes from the event stream it observes.
-Neither `015` requirement implies byte integrity, and the failure below is silent, so it is
-stated as a requirement in its own right rather than assumed to follow.
 
 `MuonTrap.Daemon` is the obvious implementation and MUST NOT be used. MEASURED: its
 256-byte inter-chunk buffer means a line split across two reads loses bytes from its
-middle — 500 + 500 bytes forming one line emit **756**. The truncated head is concatenated
-with the next chunk, so the line is corrupt while still looking well-formed, and whether it
-happens at all depends on where the OS split the pipe read. Streamed JSON events are far
-longer than 256 bytes, so this is the normal path, not an edge case.
+middle — 500 + 500 bytes forming one line emit **756**.
 
 The alternatives do not exist: `:into` is `MuonTrap.cmd/3`-only, `cmd/3` is synchronous so
 it can neither stream nor be cancelled, and `:logger_fun` runs after the splitter and
@@ -240,7 +230,7 @@ Model consumption MUST be measured by telemetry, never by inspecting a return va
 
 Wrapping cannot work: `ash_ai` discards usage before returning, and one prompt action makes
 **N+1 model calls** across two code paths — N tool-loop iterations plus one
-`generate_object/4`. A return-value inspection sees none of them.
+`generate_object/4`.
 
 Attribution MUST ride inside the `telemetry:` option rather than as free-standing request
 options. MEASURED: `req_llm` reads request options through a fixed 17-key allowlist and
@@ -266,12 +256,11 @@ oversight.
 
 Tenancy is schema-per-tenant and offboarding runs `DROP SCHEMA … CASCADE`, which would
 delete the record of a tenant-supplied credential while the credential itself keeps working
-at the provider. **Deleting the evidence is not revocation.** Because these rows are not
+at the provider. Because these rows are not
 schema-isolated, the resource's policies are load-bearing rather than defensive.
 
 This is not an exception carved out for one resource: **no resource in this codebase
-declares a multitenancy strategy**, each for a recorded reason of its own. `Axonn.Metering`
-and `Axonn.Hosting` document the identical trade-off.
+declares a multitenancy strategy**, each for a recorded reason of its own.
 
 `test/axonn/model_access/credential_placement_test.exs` holds the decision in place,
 because nothing else would fail if it were reversed — a tenant offboarded with no
@@ -343,8 +332,7 @@ The delegated backend SHALL pin every flag that determines what the child
 reports, and SHALL NOT leave any of them to the host's configuration, the
 operator's environment, or a caller's options.
 
-A backend that reads only part of what it asked for is a bug; a backend that
-reads part of what it did **not** ask for is impossible. Every requirement in
+Every requirement in
 `agents` about reasoning, harness lifecycle and sub-agent turns depends on the
 child having been told to send them, and the flag that forwards a sub-agent's
 text is off unless asked for.
@@ -357,9 +345,7 @@ models delegate more readily than the ones this pipeline was measured against.
 The platform SHALL pin both bounds into the child's environment rather than ask
 for restraint in a prompt.
 
-⚠️ These bounds are a budget, not a safety boundary. Confinement is what stops an
-agent reaching outside its workspace; this stops one run from spending a tenant's
-capacity on a tree of delegates.
+Evidence: [2026-09-02-capture-the-whole-cli-stream](../../changes/archive/2026-09-02-capture-the-whole-cli-stream/specs/model-access/spec.md).
 
 #### Scenario: an invocation asks for every stream it intends to read {#model-access/FR-013/S1}
 
@@ -384,9 +370,7 @@ capacity on a tree of delegates.
 The delegated backend SHALL refuse to launch a child older than the minimum
 version whose output it knows how to read, and SHALL name the version it needs.
 
-Today no floor exists. The version is read only to cross-check against the host's,
-so an older child launches, silently sends less, and the platform records a run
-with no sub-agent output and no indication that any was missing. The failure mode
+The failure mode
 of a missing floor is not an error; it is a quieter transcript that looks
 complete.
 
@@ -464,14 +448,9 @@ file, and the child keeps a per-user scratchpad, a plugin cache, a control
 socket and download staging beside it. All of them hang off one setting. If the
 platform does not name that setting, the child writes them where its own default
 points — outside the profile — and the shell tool fails on every call while the
-invocation itself launches, authenticates and streams normally. That failure
-mode is the worst available: the run looks healthy and does no work.
+invocation itself launches, authenticates and streams normally.
 
-⚠️ The remedy is relocation, never widening. Granting the child's default
-location back would hand a run every other tenant's — and every other project's
-— scratch on the same host, which is precisely what confining it to a per-tenant
-`HOME` was for. A scratch path that cannot be relocated is a finding to record
-and stop on.
+Evidence: [2026-09-02-relocate-the-cli-scratch-paths](../../changes/archive/2026-09-02-relocate-the-cli-scratch-paths/specs/model-access/spec.md).
 
 #### Scenario: the child's scratch sits inside its own storage {#model-access/FR-016/S1}
 
@@ -508,12 +487,7 @@ from a composed child environment. The assertion MUST be made against the
 composed environment a launch would actually use, not against the builder's
 intent.
 
-⚠️ **The reason this is stated as a requirement and not left to the
-construction:** a child holding `Bash` — or any tool granted later — reads its
-own environment. The boundary is not that the child has no reason to look; it is
-that there is nothing there to find. That is worth a named test per credential,
-because the cost of the test is one line and the cost of its absence is a
-credential in a transcript.
+Evidence: [2026-09-09-hold-the-refero-token-server-side](../../changes/archive/2026-09-09-hold-the-refero-token-server-side/specs/model-access/spec.md).
 
 #### Scenario: the research credential is not in a child environment {#model-access/FR-019/S1}
 
@@ -541,8 +515,7 @@ SHALL show that a secret is stored. It MUST NOT render the stored value, any
 prefix or suffix of it, its length, or any other function of it, at any point
 after it is submitted.
 
-`015-FR-005` already establishes that no public function returns a credential
-record, and this requirement does not restate it. What it adds is the rule for
+What it adds is the rule for
 the one path that legitimately handles the value — the form the person types it
 into. MEASURED, and recorded in `Axonn.ModelAccess.Credential`'s own moduledoc:
 the resource's redaction does not cover a changeset in flight. A form that
@@ -568,11 +541,6 @@ MUST NOT require, or offer, sight of the value being replaced.
 A surface that offers revocation SHALL state that revoking takes effect for
 subsequent work, and SHALL NOT imply that it cancels work already running under
 the credential.
-
-`015-FR-003` makes a revoked credential report unavailability before capacity is
-consumed. That is a statement about what starts next, not about what is already
-started, and a control labelled as though it stops everything makes a promise
-the platform does not keep.
 
 Revocation and expiry are different facts and MUST remain distinguishable on the
 surface: one was a decision someone made, the other is time passing.
@@ -631,31 +599,29 @@ line, or a terminal line that reports none, SHALL be read as having had none.
   denied tool calls
 - **THEN** the call is not refused for a permission failure
 
-### Requirement: Retiring a credential SHALL be terminal
+### Requirement: `model-access/FR-053` — Retiring a credential SHALL be terminal
 
 A credential is `:active`, `:revoked` or `:expired`. Revocation and expiry are
 retirements. A retired credential SHALL NOT be retired again, by either route.
 
-The resource already reasons about this and reaches for half of the mechanism:
-revocation and expiry are separate actions specifically so that no caller can
-name `:active` on the path that retires a credential. Separate actions stop the
+Separate actions stop the
 value being named; they do not stop a second retirement overwriting the record
 of the first, which is the fact an operator investigating a leaked key needs.
 
-#### Scenario: Revoking a revoked credential is refused
+#### Scenario: Revoking a revoked credential is refused {#model-access/FR-053/S1}
 
 - **WHEN** a credential in `:revoked` is revoked
 - **THEN** the write is refused
 - **AND** the original retirement is unchanged
 
-#### Scenario: Expiring a revoked credential is refused
+#### Scenario: Expiring a revoked credential is refused {#model-access/FR-053/S2}
 
 - **WHEN** a credential in `:revoked` is expired
 - **THEN** the write is refused
 - **AND** the credential does not silently become `:expired`, which would erase
   that it was deliberately revoked
 
-#### Scenario: A retired credential cannot return to active
+#### Scenario: A retired credential cannot return to active {#model-access/FR-053/S3}
 
 - **WHEN** any action is attempted that would move a retired credential back to
   `:active`
@@ -682,10 +648,7 @@ through to the no-terminal-event residue — a child that never started and a
 child that stopped talking call for opposite operator responses, and the residue
 asserts the second.
 
-The instruction MUST NOT travel as an argument. MEASURED 2026-09-16 in
-production: a ~300 KB instruction as the one argument after `-p` was under the
-total this platform refuses above and was refused by the kernel as a single
-string, so a total-size check alone passes invocations the host will not start.
+The instruction MUST NOT travel as an argument.
 It MUST be delivered on the child's standard input, and any single argument that
 remains MUST be refused before launch when it reaches the per-string ceiling.
 
@@ -727,10 +690,8 @@ toward the total that is refused.
 A tool set stated at launch is a boundary only if the child cannot obtain,
 through some other mechanism, a capability the set does not name.
 
-MEASURED and recorded in `Axonn.ModelAccess.Backend.DelegatedCli.Args`: the flag
-that pins the built-in **tool** set does not pin the built-in **agent** set. A
-child launched with every configuration source pinned still reported five
-agents. An agent is launched with a tool set of its own, which is not derived
+MEASURED and recorded in `Axonn.ModelAccess.Cli.Args`: the flag
+that pins the built-in **tool** set does not pin the built-in **agent** set. An agent is launched with a tool set of its own, which is not derived
 from its parent's.
 
 A narrowed tool set MUST therefore be verified by attempting to exceed it
@@ -772,17 +733,13 @@ accounting, the model a launch is pinned to, the confinement note a confined
 prompt ends with — outside any backend adapter, and adapters SHALL read them on the
 same terms as every other caller.
 
-⚠️ `openspec/adr/0004-a-backend-adapter-is-read-not-inhabited.md` is the
-decision this follows from, and it draws the line the other way round too: an
-adapter MAY be read for what it observes about the provider — a binary's hash,
-its version, the environment variable names it forwards. What it must not be is
-the place a platform concept lives.
+Evidence: [2026-10-08-keep-platform-text-out-of-the-cli-adapter](../../changes/archive/2026-10-08-keep-platform-text-out-of-the-cli-adapter/specs/model-access/spec.md).
 
 #### Scenario: the no-output bound is read, not owned {#model-access/FR-021/S1}
 
 - **WHEN** a module needs the no-output deadline
 - **THEN** it reads it from `model-access`
-- **AND** `Axonn.ModelAccess.Backend.DelegatedCli` reads it the same way
+- **AND** `Axonn.ModelAccess.Cli` reads it the same way
 - **AND** no module outside the delegated-CLI driver names the adapter to get it
 
 #### Scenario: funding and usage are model-access vocabulary {#model-access/FR-021/S2}
@@ -835,22 +792,7 @@ whose only qualification is that a tool call failed without it.
 `model-access/FR-016` stands unchanged: the remedy for a path the child WRITES
 is relocation, never widening.
 
-⚠️ **This is the read-and-execute half, and it is a different thing from
-`FR-016`'s write half.** The confinement already grants the host's programs
-read-only — the ordinary program directories are in the runtime read set, and
-no write is granted anywhere outside the child's own permit path. What was
-missing is that on some hosts those directories do not hold the programs; they
-hold stubs. The toolchain is admitted because it is in the same class as the
-program directories already admitted, not because a call failed without it.
-
 Evidence: [2026-09-21-reach-the-host-toolchain-under-confinement](../../changes/archive/2026-09-21-reach-the-host-toolchain-under-confinement/specs/model-access/spec.md).
-
-⚠️ **Pinning the stub's own search variable is not the remedy.** MEASURED: it
-makes the stub resolve, and the stub then writes a cache file into a
-system-derived temporary directory that the child's temporary-directory setting
-does not move and the profile denies, so every invocation emits a write error
-before doing its work. Naming the real toolchain on the child's own lookup path
-costs nothing and leaves nothing in the transcript for a model to misread.
 
 ⚠️ **A denial the child cannot read is a denial it repeats.** The child SHALL
 be told, in the invocation the platform composes, where it may write. A tool
@@ -915,12 +857,7 @@ reset MUST preserve the harness's own session transcripts, and MUST preserve
 nothing else the child left behind.**
 
 A transcript is the conversation itself: it is what the harness reads when it is
-asked to resume a session, and it is the only copy. Deleting it and then asking
-the harness to resume that session asks for a conversation the platform removed
-milliseconds earlier. The refusal that comes back is a failed invocation with no
-assistant text, which reaches the person as the agent failing to finish its
-step — so a platform that deletes it has no continuations at all, whatever its
-rows and its command lines say.
+asked to resume a session, and it is the only copy.
 
 Evidence: [2026-09-26-resume-the-session-the-harness-named](../../changes/archive/2026-09-26-resume-the-session-the-harness-named/specs/model-access/spec.md).
 
@@ -1440,7 +1377,7 @@ The invocation SHALL answer as halted with the caller's reason and every event t
 
 A caller that halts SHALL be answered within the interrupt grace plus the exit grace, whatever the child does.
 
-Why: a halted turn ended by killing the port leaves an `:unmeterable` row for work the harness had accounted for by the time it was told to stop. The person's usage section then shows no tokens for a design that was built and delivered.
+Why: a halted turn ended by killing the port leaves an `:unmeterable` row for work the harness had accounted for by the time it was told to stop.
 
 #### Scenario: a halted turn is metered from the harness's terminal event {#model-access/FR-041/S1}
 
@@ -1698,357 +1635,9 @@ for what the provider reports it charged.
 |---|---|
 | Why the credential is the only resource here | `Axonn.ModelAccess` moduledoc |
 | Why the guarantee table is data rather than prose | `Axonn.ModelAccess.Backend` |
-| Why `MuonTrap.Daemon` corrupts the stream | `Axonn.ModelAccess.Backend.DelegatedCli` |
-| Why usage is read from telemetry, not return values | `Axonn.ModelAccess.Backend.DirectApi` |
+| Why `MuonTrap.Daemon` corrupts the stream | `Axonn.ModelAccess.Cli.Events` |
 | Why the placement test exists at all | `credential_placement_test.exs` |
 
 ## Declared contract
 
-Generated from the Ash DSL. Never hand-edited — change the resource and run
-`mix openspec.ash.sync`.
-
-<!-- ash-derived:start domain=Axonn.ModelAccess -->
-
-_Generated by `mix openspec.ash.sync` from the Ash DSL. Do not edit._
-
-**Domain:** `Axonn.ModelAccess`
-
-### `Axonn.ModelAccess.Credential`
-
-**Multitenancy:** none declared. Isolation for this resource is by placement or policy, not by strategy -- see the resource moduledoc for which, and why.
-
-#### Attributes
-
-| Name | Type | Nullable | Public | Default |
-|---|---|---|---|---|
-| `funding_source` | `Atom` | no | yes | -- |
-| `id` | `UUIDv7` | no | yes | _opaque (function)_ |
-| `inserted_at` | `UtcDatetimeUsec` | no | no | _opaque (function)_ |
-| `provider` | `String` | no | yes | -- |
-| `secret` | `AshSandbox.EncryptedSecret` | no | yes | -- |
-| `status` | `Atom` | no | yes | `:active` |
-| `tenant_ref` | `String` | no | yes | -- |
-| `updated_at` | `UtcDatetimeUsec` | no | no | _opaque (function)_ |
-
-#### Identities
-
-- `unique_active_tenant_provider`: `tenant_ref`, `provider`
-
-#### Actions
-
-- **`register`** (`create`)
-  - Records the credential a tenant supplies for one provider.
-  - change `Axonn.Resource.Changes.ReportTenant`
-- **`any_status_for`** (`read`)
-  - Any credential held for one tenant/provider pair, revoked and expired ones included.
-  - arg `provider`: `String`, nullable no
-  - arg `tenant_ref`: `String`, nullable no
-  - filter `(tenant_ref == {:_arg, :tenant_ref}) and (provider == {:_arg, :provider})`
-- **`funding_for`** (`read`)
-  - The active credential funding one tenant's use of one provider.
-  - arg `provider`: `String`, nullable no
-  - arg `tenant_ref`: `String`, nullable no
-  - filter `(tenant_ref == {:_arg, :tenant_ref}) and (provider == {:_arg, :provider}) and (status == :active)`
-- **`read`** (`read`, primary)
-  - Every credential the actor's scope may see.
-- **`expire`** (`update`)
-  - Retires a credential the provider itself ended; it funds nothing afterwards.
-  - change `AshStateMachine.BuiltinChanges.TransitionState`(target: `:expired`)
-  - change `Axonn.Resource.Changes.ReportTenant`
-- **`revoke`** (`update`)
-  - Retires a credential deliberately; it funds nothing afterwards.
-  - change `AshStateMachine.BuiltinChanges.TransitionState`(target: `:revoked`)
-  - change `Axonn.Resource.Changes.ReportTenant`
-- **`rotate`** (`update`)
-  - Replaces the secret of an active credential in place, keeping the row.
-  - validate attribute_equals(attribute: `:status`, value: `:active`)
-  - change `Axonn.Resource.Changes.ReportTenant`
-
-#### Resource-level changes
-
-Applied to every action of the matching type, not to one action.
-
-- change `Axonn.Resource.Changes.Audit`
-- prepare build(ensure_selected: `[ok: :status]`)
-
-#### Policies
-
-```
-When:
-  actor.platform_admin? == true
-Then:
-  authorize_if: always true
-  
-When:
-  actor is an enabled operator
-Then:
-  authorize_if: always true
-  
-When:
-  always true
-Then:
-  authorize_if: tenant_ref == {:_context, :tenant_id}
-```
-
-### `Axonn.ModelAccess.ImageModel`
-
-**Multitenancy:** none declared. Isolation for this resource is by placement or policy, not by strategy -- see the resource moduledoc for which, and why.
-
-#### Attributes
-
-| Name | Type | Nullable | Public | Default |
-|---|---|---|---|---|
-| `author_id` | `UUID` | yes | yes | -- |
-| `digest` | `String` | no | yes | -- |
-| `enabled` | `Boolean` | no | yes | `true` |
-| `id` | `UUIDv7` | no | yes | _opaque (function)_ |
-| `input_usd_per_mtok` | `Decimal` | no | yes | -- |
-| `inserted_at` | `UtcDatetimeUsec` | no | no | _opaque (function)_ |
-| `label` | `String` | no | yes | -- |
-| `markup` | `Decimal` | no | yes | `Decimal.new("1")` |
-| `model` | `String` | no | yes | -- |
-| `note` | `String` | yes | yes | -- |
-| `output_image_usd_per_mtok` | `Decimal` | no | yes | -- |
-| `output_text_usd_per_mtok` | `Decimal` | no | yes | -- |
-| `sizes` | `{:array, Ash.Type.Atom}` | no | yes | -- |
-| `version` | `Integer` | no | yes | -- |
-
-#### Identities
-
-- `one_version_per_model`: `model`, `version`
-
-#### Actions
-
-- **`publish`** (`create`)
-  - Publishes an image model's prices, sizes and markup as its next version.
-  - change `Axonn.Engine.Profiles.Changes.Version`(content: `[:label, :enabled, :sizes, :input_usd_per_mtok, :output_text_usd_per_mtok, :output_image_usd_per_mtok, :markup]`, key: `[:model]`)
-  - change `Axonn.Operators.Changes.Audit`
-  - change `Axonn.Resource.Changes.ReportTenant`
-- **`current`** (`read`)
-  - The newest version of every image model.
-  - filter `not exists(Axonn.ModelAccess.ImageModel, ((model == parent(model)) and (version > parent(version))))`
-  - prepare build(options: `[sort: [model: :asc]]`)
-- **`history`** (`read`)
-  - Every version of every image model, newest first.
-  - prepare build(options: `[sort: [model: :asc, version: :desc]]`)
-- **`read`** (`read`, primary)
-  - Every version of every image model, for operators.
-
-#### Policies
-
-```
-When:
-  action.type == :read
-Then:
-  authorize_if: actor is an enabled operator
-  
-When:
-  action.type == :create
-Then:
-  forbid_unless: actor is an enabled operator
-  authorize_if: actor.configures_agents? == true
-```
-
-### `Axonn.ModelAccess.MediaJob`
-
-**Multitenancy:** `:attribute`, attribute `:tenant_id`.
-
-#### Attributes
-
-| Name | Type | Nullable | Public | Default |
-|---|---|---|---|---|
-| `asset_id` | `UUID` | yes | yes | -- |
-| `cost` | `Integer` | yes | yes | -- |
-| `estimate` | `Integer` | no | yes | -- |
-| `id` | `UUIDv7` | no | yes | _opaque (function)_ |
-| `inserted_at` | `UtcDatetimeUsec` | no | no | _opaque (function)_ |
-| `job_ref` | `String` | yes | yes | -- |
-| `modality` | `Atom` | no | yes | -- |
-| `operation` | `Atom` | no | yes | -- |
-| `poll_at` | `UtcDatetimeUsec` | yes | yes | -- |
-| `project_id` | `UUID` | yes | yes | -- |
-| `provider` | `String` | no | yes | -- |
-| `reason` | `String` | yes | yes | -- |
-| `run_id` | `UUID` | yes | yes | -- |
-| `stage` | `String` | yes | yes | -- |
-| `status` | `Atom` | no | yes | `:submitted` |
-| `tenant_id` | `UUID` | no | yes | -- |
-| `updated_at` | `UtcDatetimeUsec` | no | no | _opaque (function)_ |
-
-#### Actions
-
-- **`poll_overdue`** (`action`) -- **escape hatch:** generic (`Ash.Resource.Action.ImplementationFunction`)
-  - Asks each overdue job's provider for its status; the `:poll` schedule calls it.
-- **`submit`** (`create`)
-  - Records a job the provider accepted, with its reservation's estimate.
-  - change `Axonn.Resource.Changes.ReportTenant`
-- **`by_ref`** (`read`)
-  - The job `provider` knows as `job_ref`, in any tenant: a webhook names none.
-  - arg `job_ref`: `String`, nullable no
-  - arg `provider`: `String`, nullable no
-  - filter `(provider == {:_arg, :provider}) and (job_ref == {:_arg, :job_ref})`
-- **`overdue`** (`read`)
-  - Open jobs past their poll time, in any tenant.
-  - filter `(status in [:submitted, :running]) and (poll_at < now())`
-  - prepare build(options: `[sort: [poll_at: :asc], limit: 200]`)
-- **`read`** (`read`, primary)
-  - The tenant's media jobs.
-- **`complete`** (`update`)
-  - An open job ends with its result stored as `asset_id` and its cost.
-  - validate one_of(attribute: `:status`, values: `[:submitted, :running]`)
-  - change set_attribute(attribute: `:status`, value: `:succeeded`)
-  - change `Axonn.Resource.Changes.ReportTenant`
-- **`fail`** (`update`)
-  - An open job ends failed, or cancelled when `reason` is "cancelled".
-  - arg `reason`: `String`, nullable no
-  - validate one_of(attribute: `:status`, values: `[:submitted, :running]`)
-  - change set_attribute(attribute: `:reason`, value: arg(reason))
-  - change atomic(attribute: `:status`, expr: `if {:_arg, :reason} == "cancelled" do   :cancelled else   :failed end`, cast_atomic?: `true`)
-  - change `Axonn.Resource.Changes.ReportTenant`
-
-#### Resource-level changes
-
-Applied to every action of the matching type, not to one action.
-
-- change `Axonn.Resource.Changes.Audit`
-
-#### Policies
-
-```
-When:
-  actor.platform_admin? == true
-Then:
-  authorize_if: always true
-  
-When:
-  actor is an enabled operator
-Then:
-  authorize_if: always true
-  
-When:
-  AshOban is performing this interaction
-Then:
-  authorize_if: always true
-  
-When:
-  action.type == :read
-Then:
-  authorize_if: tenant_id == {:_context, :tenant_id}
-```
-
-### `Axonn.ModelAccess.PlanCap`
-
-**Multitenancy:** none declared. Isolation for this resource is by placement or policy, not by strategy -- see the resource moduledoc for which, and why.
-
-#### Attributes
-
-| Name | Type | Nullable | Public | Default |
-|---|---|---|---|---|
-| `author_id` | `UUID` | no | yes | -- |
-| `digest` | `String` | no | yes | -- |
-| `id` | `UUIDv7` | no | yes | _opaque (function)_ |
-| `inserted_at` | `UtcDatetimeUsec` | no | no | _opaque (function)_ |
-| `max_effort` | `String` | no | yes | -- |
-| `max_tier` | `Atom` | no | yes | -- |
-| `note` | `String` | no | yes | -- |
-| `plan` | `Atom` | no | yes | -- |
-| `rolled_back_from` | `Integer` | yes | yes | -- |
-| `run_budget_usd` | `Decimal` | yes | yes | -- |
-| `stage_budget_usd` | `Decimal` | yes | yes | -- |
-| `version` | `Integer` | no | yes | -- |
-
-#### Identities
-
-- `one_version_per_plan`: `plan`, `version`
-
-#### Actions
-
-- **`publish`** (`create`)
-  - Sets a plan's caps, as its next version.
-  - change `Axonn.Engine.Profiles.Changes.Validate`
-  - change `Axonn.Engine.Profiles.Changes.Version`(content: `[:max_tier, :max_effort, :stage_budget_usd, :run_budget_usd]`, key: `[:plan]`)
-  - change `Axonn.Operators.Changes.Audit`
-  - change `Axonn.Resource.Changes.ReportTenant`
-- **`current`** (`read`)
-  - The newest caps of every plan that has them.
-  - filter `not exists(Axonn.ModelAccess.PlanCap, ((plan == parent(plan)) and (version > parent(version))))`
-  - prepare build(options: `[sort: [plan: :asc]]`)
-- **`history`** (`read`)
-  - Every version of every plan's caps, newest first.
-  - prepare build(options: `[sort: [plan: :asc, version: :desc]]`)
-- **`read`** (`read`, primary)
-  - Every version of every row, for operators.
-
-#### Policies
-
-```
-When:
-  action.type == :read
-Then:
-  authorize_if: actor is an enabled operator
-  
-When:
-  action.type == :create
-Then:
-  forbid_unless: actor is an enabled operator
-  authorize_if: actor.configures_agents? == true
-```
-
-### `Axonn.ModelAccess.Tier`
-
-**Multitenancy:** none declared. Isolation for this resource is by placement or policy, not by strategy -- see the resource moduledoc for which, and why.
-
-#### Attributes
-
-| Name | Type | Nullable | Public | Default |
-|---|---|---|---|---|
-| `author_id` | `UUID` | no | yes | -- |
-| `backend` | `Atom` | no | yes | `:delegated_cli` |
-| `digest` | `String` | no | yes | -- |
-| `id` | `UUIDv7` | no | yes | _opaque (function)_ |
-| `inserted_at` | `UtcDatetimeUsec` | no | no | _opaque (function)_ |
-| `model` | `String` | no | yes | -- |
-| `name` | `Atom` | no | yes | -- |
-| `note` | `String` | no | yes | -- |
-| `provider` | `Atom` | no | yes | -- |
-| `rolled_back_from` | `Integer` | yes | yes | -- |
-| `version` | `Integer` | no | yes | -- |
-
-#### Identities
-
-- `one_version_per_tier`: `name`, `version`
-
-#### Actions
-
-- **`publish`** (`create`)
-  - Binds a tier to a model on a provider and a backend kind, as its next version, if the catalog accepts it.
-  - change `Axonn.Engine.Profiles.Changes.Validate`
-  - change `Axonn.Engine.Profiles.Changes.Version`(content: `[:model, :provider, :backend]`, key: `[:name]`)
-  - change `Axonn.Operators.Changes.Audit`
-  - change `Axonn.Resource.Changes.ReportTenant`
-- **`current`** (`read`)
-  - The newest binding of every tier that has one.
-  - filter `not exists(Axonn.ModelAccess.Tier, ((name == parent(name)) and (version > parent(version))))`
-  - prepare build(options: `[sort: [name: :asc]]`)
-- **`history`** (`read`)
-  - Every version of every tier's binding, newest first.
-  - prepare build(options: `[sort: [name: :asc, version: :desc]]`)
-- **`read`** (`read`, primary)
-  - Every version of every row, for operators.
-
-#### Policies
-
-```
-When:
-  action.type == :read
-Then:
-  authorize_if: actor is an enabled operator
-  
-When:
-  action.type == :create
-Then:
-  forbid_unless: actor is an enabled operator
-  authorize_if: actor.configures_agents? == true
-```
-
-<!-- ash-derived:end -->
+The declared contract is in [`contract.md`](contract.md), generated by `mix openspec.ash.sync` from the Ash DSL.

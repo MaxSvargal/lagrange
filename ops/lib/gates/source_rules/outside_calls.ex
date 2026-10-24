@@ -15,7 +15,9 @@ defmodule Ops.Gates.SourceRules.OutsideCalls do
     "apps/axonn/lib/mix/tasks/axonn.design.refresh_font_catalog.ex",
     "apps/axonn/lib/mix/tasks/design.vendor_tailwind.ex",
     "apps/axonn/lib/axonn/hosting/ai_gateway.ex",
-    "packages/axonn_model_access/lib/axonn/model_access/api/provider/anthropic.ex"
+    "packages/axonn_model_access/lib/axonn/model_access/api/provider/anthropic.ex",
+    "packages/axonn_ai/lib/axonn_ai/gateway.ex",
+    "packages/axonn_payments/lib/axonn_payments/http.ex"
   ]
 
   @impl true

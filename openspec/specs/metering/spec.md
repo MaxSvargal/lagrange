@@ -4,26 +4,15 @@
 The authoritative account of what was consumed, what it cost, and on whose
 behalf — kept in the platform's public schema so it outlives the tenant it
 describes, and isolated by policy rather than by placement. The structure lives
-in `Axonn.Metering` and is derived by `mix openspec.ash.sync`; this prose
-carries only what the DSL cannot say.
+in `Axonn.Metering` and is derived by `mix openspec.ash.sync`.
 
 ## Requirements
-
-<!-- Deliberately empty. This capability was seeded by
-     `seed-every-capability-spec` so that `mix openspec.ash.sync --check`
-     grades it, not because a requirement was waiting to be written. Prose here
-     carries only what the DSL cannot express; anything restating a declared
-     attribute, constraint, identity, action, policy or state is a defect under
-     Principle III rather than coverage. Requirements arrive with the changes
-     that need them. -->
 
 ### Requirement: `metering/FR-001` — a tenant reads its own consumption and no one else's
 
 A tenant scope SHALL be able to read the consumption records referencing it, and
 SHALL read no record referencing another tenant.
 
-The isolation already exists and this requirement does not restate it; what is
-new is that a builder-facing surface is the first thing to depend on it.
 `Axonn.Metering.ConsumptionRecord`'s moduledoc notes that a defect here exposes
 every other tenant's spend, which is why the assertion is written as a frozen
 test rather than left to the policy being present.
@@ -70,13 +59,7 @@ The terms metering uses to say **on whose behalf** a model call was funded and
 supplies the observation that populates them; it SHALL NOT be the place they are
 defined, and metering SHALL NOT reach through an adapter to obtain them.
 
-⚠️ This is prose because the DSL cannot say it. `ConsumptionRecord`'s columns and
-their closed sets are declared and generated below; what is *not* declarable is
-**where the vocabulary those columns speak comes from**. Before
-`move-what-is-not-the-cli-out-of-the-cli`, `Axonn.Metering.Handler` asked a
-delegated-CLI adapter what a funding source is and how to read a usage figure — a
-domain reaching through a provider adapter for a platform concept. See
-`openspec/adr/0004-a-backend-adapter-is-read-not-inhabited.md`.
+See `openspec/adr/0004-a-backend-adapter-is-read-not-inhabited.md`.
 
 #### Scenario: attribution and usage terms come from model-access {#metering/FR-006/S1}
 
@@ -147,9 +130,7 @@ by a test that drives calls past it.
 
 ### Requirement: `metering/FR-003` — the funder is observed, never assumed
 
-`015-FR-024` states this rule about `credential_funding_source/2`'s return value. This
-requirement states it about the column: the funding source is read from what the harness
-reported about the call it actually made, and there is no default for it.
+`015-FR-024` states this rule about `credential_funding_source/2`'s return value.
 
 A consumption record's `funding_source` MUST come from an observation of the invocation
 — the harness's own report of which credential it authenticated with. Where no funding
@@ -157,8 +138,7 @@ source was established, the write MUST become an `AccountingGap`, never a row de
 to `:platform_supplied`. A caller MUST NOT be able to declare its own: billing that the
 caller can assert is billing the platform cannot audit.
 
-⚠️ `015-FR-024` describes one function's return value; this one describes the column,
-which is where the consequence lands.
+Evidence: [2026-09-17-remediate-architecture-review](../../changes/archive/2026-09-17-remediate-architecture-review/specs/metering/spec.md).
 
 #### Scenario: an unestablished funder is a gap, not a default {#metering/FR-003/S1}
 
@@ -201,9 +181,7 @@ both.
 A refused call SHALL still answer its caller with a refusal the caller can
 act on. It SHALL NOT raise into the person's request.
 
-⚠️ This exists because an accounting gap is a statement that consumption
-happened and is unknown. Written for a call that never launched, it is false,
-and the operator reconciling gaps pursues nothing.
+Evidence: [2026-09-26-invoke-and-meter-a-delegated-call-in-one-place](../../changes/archive/2026-09-26-invoke-and-meter-a-delegated-call-in-one-place/specs/metering/spec.md).
 
 #### Scenario: a design variant refused before launch leaves no gap {#metering/FR-022/S1}
 
@@ -353,7 +331,7 @@ A new per-token record that carries a price SHALL still be refused when it is wr
 
 An accounting gap written because a consumption unit could not be written SHALL carry the reference of the run that unit belonged to, on every path that writes one: a unit whose durable write was refused on its last attempt, a unit the queue refused, and a recording that failed while it was being made. A unit that names no run, or a run reference the gap cannot hold, SHALL still produce a gap, without the run.
 
-Consumption that was lost is found by the run that spent it. A gap with no run states that something was lost and cannot be reconciled with anything.
+Consumption that was lost is found by the run that spent it.
 
 #### Scenario: an exhausted write names its run {#metering/FR-032/S1}
 
@@ -414,7 +392,7 @@ A run the harness reports as using no key, in a launch that carried none of the 
 
 A funder that neither observation establishes remains an accounting gap and is never defaulted (`metering/FR-003`).
 
-⚠️ The harness reports `none` both for a host logged in by subscription and for a run on an OAuth token the platform supplied. Reading `none` as subscription alone recorded all of the platform's production spend as a subscription's, and no total that bills or reports platform spend saw it.
+Evidence: [2026-10-13-platform-credential-spend-is-platform-spend](../../changes/archive/2026-10-13-platform-credential-spend-is-platform-spend/specs/metering/spec.md).
 
 #### Scenario: a run on the platform's OAuth token is platform spend {#metering/FR-030/S1}
 
@@ -441,7 +419,7 @@ A delegated turn that the platform interrupted because its run reached a termina
 
 A turn that completed on its own after its run reached a terminal state is not billed: it SHALL be recorded as one accounting gap that names the run and carries the harness's identity, as before.
 
-Why: the interrupt is how the platform ends the turn on the run's behalf, and the harness's terminal event is the only measurement there is. Writing a gap with no figure for it loses a number the harness gave, and a gap names nothing the operator can settle without reading the harness's own line.
+Why: the interrupt is how the platform ends the turn on the run's behalf, and the harness's terminal event is the only measurement there is.
 
 #### Scenario: an interrupted turn of an ended run is recorded with its usage {#metering/FR-033/S1}
 
@@ -544,283 +522,4 @@ its own authorisations.
 
 ## Declared contract
 
-Generated from the Ash DSL. Never hand-edited — change the resource and run
-`mix openspec.ash.sync`.
-
-<!-- ash-derived:start domain=Axonn.Metering -->
-
-_Generated by `mix openspec.ash.sync` from the Ash DSL. Do not edit._
-
-**Domain:** `Axonn.Metering`
-
-### `Axonn.Metering.AccountingGap`
-
-**Multitenancy:** none declared. Isolation for this resource is by placement or policy, not by strategy -- see the resource moduledoc for which, and why.
-
-#### Attributes
-
-| Name | Type | Nullable | Public | Default |
-|---|---|---|---|---|
-| `id` | `UUIDv7` | no | yes | _opaque (function)_ |
-| `inserted_at` | `UtcDatetimeUsec` | no | no | _opaque (function)_ |
-| `occurred_at` | `UtcDatetimeUsec` | no | yes | -- |
-| `reason` | `Atom` | no | yes | -- |
-| `reason_detail` | `String` | yes | yes | -- |
-| `run_ref` | `String` | yes | yes | -- |
-| `source` | `String` | yes | yes | -- |
-| `source_event_id` | `String` | yes | yes | -- |
-| `tenant_ref` | `String` | yes | yes | -- |
-
-#### Actions
-
-- **`record`** (`create`)
-  - Writes down consumption that happened and could not be recorded, so an under-recorded account is detectable rather than silent. The caller supplies a reason from the closed set plus whatever attribution survived the failure; `occurred_at` is stamped with the current time only when the caller did not supply one, because the caller knows when the consumption happened and this changeset only knows when the gap was noticed. 
-  - change set_attribute(attribute: `:occurred_at`, value: _opaque (function)_, new?: `true`)
-  - change `Axonn.Metering.Changes.DeidentifyLateWrite`
-  - change `Axonn.Resource.Changes.ReportTenant`
-- **`read`** (`read`, primary)
-  - The caller's tenant's accounting gaps: one row per unit of consumption that happened and could not be recorded. 
-- **`deidentify`** (`update`)
-  - Rewrites the tenant reference at offboarding and reaches nothing else. A gap is the metering row most easily forgotten, because it is the record of one not existing — it carries a tenant reference all the same, so it is scrubbed with the rest. 
-  - change `Axonn.Resource.Changes.ReportTenant`
-
-#### Resource-level changes
-
-Applied to every action of the matching type, not to one action.
-
-- change `Axonn.Resource.Changes.Audit`
-- validate present(attributes: `[:tenant_ref]`, exactly: `1`) when attribute_does_not_equal(attribute: `:reason`, value: `:unidentifiable_unit`)
-
-#### Policies
-
-```
-When:
-  actor.platform_admin? == true
-Then:
-  authorize_if: always true
-  
-When:
-  actor is an enabled operator
-Then:
-  authorize_if: always true
-  
-When:
-  action.type == :read
-Then:
-  authorize_if: tenant_ref == {:_context, :tenant_id}
-  
-When:
-  action.type in [:create, :update, :destroy]
-Then:
-  forbid_unless: actor.platform_admin? == true
-  authorize_if: always true
-```
-
-### `Axonn.Metering.ConsumptionRecord`
-
-**Multitenancy:** none declared. Isolation for this resource is by placement or policy, not by strategy -- see the resource moduledoc for which, and why.
-
-#### Attributes
-
-| Name | Type | Nullable | Public | Default |
-|---|---|---|---|---|
-| `amount` | `Decimal` | yes | yes | -- |
-| `backend_kind` | `Atom` | no | yes | -- |
-| `backend_ref` | `String` | yes | yes | -- |
-| `call` | `String` | yes | yes | -- |
-| `credits` | `Decimal` | yes | yes | -- |
-| `currency` | `String` | yes | yes | -- |
-| `funding_source` | `Atom` | no | yes | -- |
-| `id` | `UUIDv7` | no | yes | _opaque (function)_ |
-| `inserted_at` | `UtcDatetimeUsec` | no | no | _opaque (function)_ |
-| `key_origin` | `Atom` | no | yes | -- |
-| `measurement` | `Atom` | no | yes | -- |
-| `measurement_detail` | `String` | yes | yes | -- |
-| `model_ref` | `String` | yes | yes | -- |
-| `occurred_at` | `UtcDatetimeUsec` | no | yes | -- |
-| `period_end` | `UtcDatetimeUsec` | yes | yes | -- |
-| `period_start` | `UtcDatetimeUsec` | yes | yes | -- |
-| `project_ref` | `String` | yes | yes | -- |
-| `prompt_version` | `String` | yes | yes | -- |
-| `quantity` | `Decimal` | yes | yes | -- |
-| `run_ref` | `String` | yes | yes | -- |
-| `source` | `String` | no | yes | -- |
-| `source_event_id` | `String` | no | yes | -- |
-| `stage_ref` | `String` | yes | yes | -- |
-| `tenant_deidentified` | `Boolean` | no | yes | `false` |
-| `tenant_ref` | `String` | no | yes | -- |
-| `unit` | `Atom` | no | yes | -- |
-
-#### Identities
-
-- `unique_consumption_unit`: `source`, `source_event_id`
-
-#### Actions
-
-- **`period_totals`** (`action`) -- **escape hatch:** generic (`Axonn.Metering.Actions.PeriodTotals`)
-  - One tenant's token consumption over the half-open `[from, to)`, summed per funding source in one query (`metering/FR-023`). 
-  - arg `from`: `UtcDatetimeUsec`, nullable no
-  - arg `tenant_ref`: `String`, nullable no
-  - arg `to`: `UtcDatetimeUsec`, nullable no
-- **`record`** (`create`)
-  - Records one unit of consumption, idempotently. A re-report of the same unit collapses onto the stored row rather than duplicating it or raising, and the caller learns which happened from the write's upsert metadata. A re-report arriving outside the stated deduplication window is a third, distinguishable outcome that leaves the stored quantity alone — the window is measured against the platform's own `inserted_at`, never the caller-supplied `occurred_at`, which a backdated report could otherwise walk past. 
-  - change set_attribute(attribute: `:occurred_at`, value: _opaque (function)_, new?: `true`)
-  - change `Axonn.Metering.Changes.DeidentifyLateWrite`
-  - change `Axonn.Resource.Changes.ReportTenant`
-- **`read`** (`read`, primary)
-  - The caller's tenant's consumption: what was used, how much of it, and what it cost. 
-- **`deidentify`** (`update`)
-  - Rewrites the tenant reference and marks the row de-identified at offboarding. It is the only update this resource has and it can reach exactly those two columns, neither of them financial: what was consumed stays unrevisable after the fact. 
-  - change `Axonn.Resource.Changes.ReportTenant`
-
-#### Resource-level changes
-
-Applied to every action of the matching type, not to one action.
-
-- change `Axonn.Resource.Changes.Audit`
-- validate present(attributes: `[:quantity]`, exactly: `1`) when attribute_does_not_equal(attribute: `:measurement`, value: `:unmeterable`)
-- validate present(attributes: `[:quantity]`, exactly: `0`) when attribute_equals(attribute: `:measurement`, value: `:unmeterable`)
-- validate present(attributes: `[:amount, :currency, :credits]`, exactly: `0`) when one_of(attribute: `:unit`, values: `[:embedding_tokens, :input_tokens, :output_tokens, :cached_input_tokens, :cache_creation_tokens, :reasoning_tokens, :image_output_tokens]`)
-
-#### Policies
-
-```
-When:
-  actor.platform_admin? == true
-Then:
-  authorize_if: always true
-  
-When:
-  actor is an enabled operator
-Then:
-  authorize_if: always true
-  
-When:
-  action.type == :read
-Then:
-  authorize_if: tenant_ref == {:_context, :tenant_id}
-  
-When:
-  action == :period_totals
-Then:
-  authorize_if: the totalled tenant is the caller's tenant
-  
-When:
-  action.type in [:create, :update, :destroy]
-Then:
-  forbid_unless: actor.platform_admin? == true
-  authorize_if: always true
-```
-
-### `Axonn.Metering.OffboardedTenant`
-
-**Multitenancy:** none declared. Isolation for this resource is by placement or policy, not by strategy -- see the resource moduledoc for which, and why.
-
-#### Attributes
-
-| Name | Type | Nullable | Public | Default |
-|---|---|---|---|---|
-| `id` | `UUIDv7` | no | yes | _opaque (function)_ |
-| `inserted_at` | `UtcDatetimeUsec` | no | no | _opaque (function)_ |
-| `surrogate` | `String` | no | yes | -- |
-
-#### Identities
-
-- `unique_surrogate`: `surrogate`
-
-#### Actions
-
-- **`mark`** (`create`)
-  - Records that the tenant behind `surrogate` was offboarded. Idempotent: marking it again is the same row. 
-  - change `Axonn.Resource.Changes.ReportTenant`
-- **`read`** (`read`, primary)
-  - Every offboarded tenant's surrogate. Platform-side only.
-
-#### Resource-level changes
-
-Applied to every action of the matching type, not to one action.
-
-- change `Axonn.Resource.Changes.Audit`
-
-#### Policies
-
-```
-When:
-  actor.platform_admin? == true
-Then:
-  authorize_if: always true
-  
-When:
-  actor is an enabled operator
-Then:
-  authorize_if: always true
-  
-When:
-  always true
-Then:
-  forbid_if: always true
-```
-
-### `Axonn.Metering.SpendAuthorization`
-
-**Multitenancy:** none declared. Isolation for this resource is by placement or policy, not by strategy -- see the resource moduledoc for which, and why.
-
-#### Attributes
-
-| Name | Type | Nullable | Public | Default |
-|---|---|---|---|---|
-| `actor_ref` | `String` | yes | yes | -- |
-| `amount_usd` | `Decimal` | no | yes | -- |
-| `id` | `UUIDv7` | no | yes | _opaque (function)_ |
-| `inserted_at` | `UtcDatetimeUsec` | no | no | _opaque (function)_ |
-| `lifted_by` | `Atom` | no | yes | -- |
-| `occurred_at` | `UtcDatetimeUsec` | no | yes | -- |
-| `reason` | `String` | yes | yes | -- |
-| `run_ref` | `String` | no | yes | -- |
-| `tenant_ref` | `String` | no | yes | -- |
-
-#### Actions
-
-- **`record`** (`create`)
-  - Records one lift of a run's budget.
-  - change set_attribute(attribute: `:occurred_at`, value: _opaque (function)_, new?: `true`)
-  - change `Axonn.Metering.Changes.DeidentifyLateWrite`
-  - change `Axonn.Resource.Changes.ReportTenant`
-- **`read`** (`read`, primary)
-  - The caller's tenant's spend authorisations, one per lift.
-- **`deidentify`** (`update`)
-  - Rewrites the tenant reference at offboarding and forgets who lifted.
-  - change `Axonn.Resource.Changes.ReportTenant`
-
-#### Resource-level changes
-
-Applied to every action of the matching type, not to one action.
-
-- change `Axonn.Resource.Changes.Audit`
-
-#### Policies
-
-```
-When:
-  actor.platform_admin? == true
-Then:
-  authorize_if: always true
-  
-When:
-  actor is an enabled operator
-Then:
-  authorize_if: always true
-  
-When:
-  action.type == :read
-Then:
-  authorize_if: tenant_ref == {:_context, :tenant_id}
-  
-When:
-  action.type in [:create, :update, :destroy]
-Then:
-  forbid_unless: actor.platform_admin? == true
-  authorize_if: always true
-```
-
-<!-- ash-derived:end -->
+The declared contract is in [`contract.md`](contract.md), generated by `mix openspec.ash.sync` from the Ash DSL.

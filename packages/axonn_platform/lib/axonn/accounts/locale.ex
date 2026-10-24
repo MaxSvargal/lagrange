@@ -25,4 +25,12 @@ defmodule Axonn.Accounts.Locale do
   @doc "The language a person reads when nothing says otherwise."
   @spec default() :: :en
   def default, do: :en
+
+  @doc "Records `locale` as the language of the request this process serves."
+  @spec put_current(t()) :: t() | nil
+  def put_current(locale), do: Process.put(__MODULE__, locale)
+
+  @doc "The language `put_current/1` recorded in this process, or `fallback`."
+  @spec current(t() | nil) :: t()
+  def current(fallback \\ nil), do: Process.get(__MODULE__) || fallback || default()
 end

@@ -1,7 +1,8 @@
 defmodule Axonn.Engine.Atlas.Live do
   @moduledoc """
   What runs on this node now: queues, harness processes, stage leases,
-  sandboxes and the last day's invariant walls (`admin-console/FR-027`).
+  sandboxes and the last day's invariant walls, the latest 200
+  (`admin-console/FR-027`).
   Read-only platform work, so its reads span tenants.
   """
   import Ecto.Query
@@ -21,6 +22,7 @@ defmodule Axonn.Engine.Atlas.Live do
   ]
 
   @default_late_after 120
+  @walls 200
 
   @type t :: %{
           at: DateTime.t(),
@@ -220,6 +222,8 @@ defmodule Axonn.Engine.Atlas.Live do
     RunWall
     |> Ash.Query.filter(kind == :invariant and detected_at >= ^since)
     |> Ash.Query.sort(detected_at: :desc)
+    |> Ash.Query.limit(@walls)
+    |> Ash.Query.select([:run_id, :code, :detected_at, :repaired_at])
     |> Ash.read!(authorize?: false)
     |> Enum.map(
       &%{

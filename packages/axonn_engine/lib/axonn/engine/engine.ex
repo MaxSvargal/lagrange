@@ -267,6 +267,7 @@ defmodule Axonn.Engine do
       define(:open_gate_for_run, action: :open_for_run, args: [:run_id], get?: true)
       define(:list_expired_open_gates, action: :expired_and_open)
       define(:decide_gate, action: :decide, args: [:decision])
+      define(:amend_gate_decision, action: :amend, args: [:decision])
       define(:answer_gate, action: :answer, args: [:decision])
       define(:reject_gate, action: :reject, args: [:disposition])
       define(:expire_gate, action: :expire)
@@ -429,6 +430,12 @@ defmodule Axonn.Engine do
   @doc "The stages with their products read in one query (`agents/FR-436`)."
   @spec load_stage_products([Axonn.Engine.Stage.t()]) :: [Axonn.Engine.Stage.t()]
   defdelegate load_stage_products(stages), to: Axonn.Engine.StageProducts, as: :load
+
+  @doc "Each stage's `field` product by stage id, read for that field only (`agents/FR-436`)."
+  @spec stage_products_of([Ecto.UUID.t()], Axonn.Engine.StageProducts.field()) :: %{
+          Ecto.UUID.t() => map()
+        }
+  defdelegate stage_products_of(ids, field), to: Axonn.Engine.StageProducts, as: :of
 
   @doc "The environment a run works in, from its hosting attachment (`agents/FR-435`)."
   @spec run_environment_id(Axonn.Engine.Run.t()) :: Ecto.UUID.t() | nil

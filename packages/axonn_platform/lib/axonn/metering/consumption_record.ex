@@ -34,11 +34,21 @@ defmodule Axonn.Metering.ConsumptionRecord do
       index([:tenant_ref, :currency, :occurred_at], name: "consumption_records_reconcile")
       # A period's totals, across currencies.
       index([:tenant_ref, :occurred_at], name: "consumption_records_period")
+      # The rows a standing has not counted yet (`metering/FR-038`).
+      index([:tenant_ref, :inserted_at], name: "consumption_records_recent", concurrently: true)
       # One run's rows, and its models: the operator's run page
       # (`admin-console/FR-055`). A row with no run is left out.
       index([:run_ref, :model_ref],
         name: "consumption_records_by_run",
         where: "run_ref IS NOT NULL",
+        concurrently: true
+      )
+
+      # One application's platform-funded month, which the AI gateway sums on
+      # every request (`metering/FR-028`).
+      index([:tenant_ref, :project_ref, :occurred_at],
+        name: "consumption_records_platform_project",
+        where: "funding_source = 'platform_supplied' AND project_ref IS NOT NULL",
         concurrently: true
       )
     end

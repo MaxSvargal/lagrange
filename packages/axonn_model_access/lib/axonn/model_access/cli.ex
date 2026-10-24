@@ -41,6 +41,8 @@ defmodule Axonn.ModelAccess.Cli do
       Answering `{:halt, reason}` ends the child, and the invocation is
       interrupted with `{:halted, reason}`.
     * `:deadline_ms` — overrides `Cli.Events.no_output_deadline_ms/0`.
+    * `:reference_attachments` -- `{tenant_id, summaries}` of the files the
+      brief carried, sent on the first message (`Axonn.ModelAccess.Cli.References`).
     * `:tools`, `:session_id`, `:resume_session_id`, `:max_turns`,
       `:max_budget_usd` — passed to `Cli.Args.invocation_args/2`.
 
@@ -50,7 +52,11 @@ defmodule Axonn.ModelAccess.Cli do
   @impl Axonn.ModelAccess.Cli.Driver
   def invoke(prompt, %{storage_path: storage_path} = paths, opts) when is_binary(prompt) do
     # Filled first so a platform credential is among the redacted secrets.
-    opts = opts |> Invoke.with_provider() |> Invoke.opts(Invoke.credential_sources())
+    opts =
+      opts
+      |> Axonn.ModelAccess.Cli.References.put()
+      |> Invoke.with_provider()
+      |> Invoke.opts(Invoke.credential_sources())
 
     with :ok <- refuse_supplied_storage_path(opts),
          :ok <- refuse_supplied_cd(opts) do

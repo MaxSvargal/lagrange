@@ -10,11 +10,11 @@
   ],
   tests: [
     sources: [
-      "{apps,packages,sdk}/*/{lib,dev,test}/**/*.ex",
-      "{apps,packages,sdk}/*/test/support/**/*.exs",
+      "{apps,packages}/*/{lib,dev,test}/**/*.ex",
+      "{apps,packages}/*/test/support/**/*.exs",
       "ops/lib/**/*.ex"
     ],
-    tests: ["{apps,packages,sdk}/*/test/**/*_test.exs"],
+    tests: ["{apps,packages}/*/test/**/*_test.exs"],
     exclude: ["**/promoted/**/support/**"],
     globals: [
       "mix.lock",
@@ -40,6 +40,7 @@
     kinds: [
       register: ["ops/baselines/pipeline_stages.tsv"],
       ledger: ["openspec/promoted.tsv"],
+      lock: ["openspec/specs/obligations.lock"],
       surface: ["**/studio-surface.ceiling"],
       prose: ["**/prose.ceiling"],
       bytes: ["**/bytes.ceiling", "**/options.ceiling"],
@@ -49,11 +50,16 @@
       baseline: ["ops/baselines/*.tsv"]
     ],
     hints: %{
+      "openspec/specs/obligations.lock" => "mix gatehouse.openspec.lock --write",
       "ops/baselines/domain_graph.tsv" =>
-        "mix run --no-start ops/scripts/domain_graph.exs --write-baseline"
+        "mix ops.domain_graph --write-baseline"
     }
   ],
-  boundary: [baseline: "ops/baselines/boundary_opt_outs.tsv", apps: "apps/*"],
+  boundary: [
+    baseline: "ops/baselines/boundary_opt_outs.tsv",
+    apps: "{apps,packages}/*"
+  ],
+  package_surface: [packages: "packages/*", consumers: ["apps/*", "packages/*"]],
   mutation: [recorder: Gatehouse.OpenSpec.MutationRecorder],
   graph: [
     layers: "ops/layers.exs",
@@ -65,9 +71,12 @@
   extensions: [Gatehouse.OpenSpec],
   openspec: [
     root: "openspec",
-    trees: ["apps", "packages", "sdk"],
+    trees: ["apps", "packages"],
     source_dirs: ["lib", "dev", "priv/repo", "test/support"],
     sources: ["ops/lib"],
-    unlinked: "ops/baselines/unlinked_scenarios.baseline"
+    unlinked: "ops/baselines/unlinked_scenarios.baseline",
+    bytes: "openspec/specs/bytes.ceiling",
+    lock: "openspec/specs/obligations.lock",
+    refs: "ops/baselines/spec_refs.baseline"
   ]
 ]

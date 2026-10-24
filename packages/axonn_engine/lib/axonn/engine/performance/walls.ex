@@ -20,7 +20,7 @@ defmodule Axonn.Engine.Performance.Walls do
   @impl true
   def run(input, _opts, context) do
     %{from: from, to: to} = input.arguments
-    opts = Ash.Context.to_opts(context)
+    opts = Performance.read_opts(context)
 
     in_period =
       RunWall

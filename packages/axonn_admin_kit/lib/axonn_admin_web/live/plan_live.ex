@@ -1,0 +1,33 @@
+defmodule AxonnAdminWeb.PlanLive do
+  @moduledoc """
+  `/billing/plans`: the platform's price list, read-only. Plans are seeded
+  from `priv/billing/plans.yaml` with `mix axonn.billing.seed_plans`, so the
+  list matches the provider's prices by construction.
+  """
+  use AxonnAdminWeb.LiveResource
+
+  backpex do
+    resource Axonn.Billing.Plan
+    layout {AxonnAdminWeb.AdminLayout, :admin}
+    singular_name "Plan"
+    plural_name "Plans"
+    load [:unpriced?]
+    init_order %{by: :included_tokens, direction: :asc}
+
+    fields do
+      field :key
+      field :tier
+
+      field :included_tokens do
+        label "Included tokens per period"
+      end
+
+      field :unpriced? do
+        module Backpex.Fields.Boolean
+        label "Unpriced in the release's currency"
+      end
+
+      field :updated_at
+    end
+  end
+end

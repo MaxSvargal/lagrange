@@ -19,6 +19,13 @@ defmodule Ops.Tiers do
         lane: {:live, ["apps/axonn", "apps/axonn_web", "packages/axonn_model_access"]}
       ],
       [
+        tag: :ameriabank,
+        needs: "AmeriaBank's public test merchant and its `AMERIABANK_*` credentials in `.env`",
+        turned_on: "`mix test.live`",
+        runs_in: "`mix test.live` on request",
+        lane: {:live, ["packages/axonn_payments"]}
+      ],
+      [
         tag: :playwright,
         runs_in: "`prepush` web lane (required)"
       ],

@@ -1,2 +1,0 @@
-# sdk/axonn_app's test-hygiene rows (testing/FR-053).
-hygiene_support_require 2 # change: hold-every-test-tree-to-one-hygiene-rule-set

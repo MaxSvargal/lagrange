@@ -80,6 +80,12 @@ defmodule Axonn.Assets.Asset do
 
     custom_indexes do
       index([:project_id], name: "assets_project_id_index", all_tenants?: true)
+      # `:abandoned`'s sweep: the reserved rows only, oldest first.
+      index([:inserted_at],
+        name: "assets_reserved_inserted_at",
+        where: "state = 'reserved'",
+        all_tenants?: true
+      )
     end
   end
 

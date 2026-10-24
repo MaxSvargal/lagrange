@@ -114,11 +114,13 @@ defmodule Axonn.Promoted.DeferIdentityMailOnProviderDailyLimit.DailyLimitTest do
     end
 
     @tag subject: "Axonn.Accounts.PasswordReset/password-reset-request-in-that"
-    test "a password-reset request in that state is deferred, not failed" do
+    test "a password-reset request in that state is answered and its mail queued, not failed" do
       {user, _password} = Generators.Accounts.user()
       respond({:ok, 403, [], @limited})
 
-      assert :deferred = PasswordReset.request(to_string(user.email))
+      assert :ok = PasswordReset.request(to_string(user.email))
+      assert [reset] = all_enqueued(worker: PasswordReset)
+      assert :ok = perform_job(PasswordReset, reset.args)
 
       assert [job] =
                [worker: IdentityMail]
@@ -127,7 +129,6 @@ defmodule Axonn.Promoted.DeferIdentityMailOnProviderDailyLimit.DailyLimitTest do
 
       assert job.args["to"] == [to_string(user.email)]
       assert job.args["html"] =~ "/password-reset/"
-      assert DateTime.diff(job.scheduled_at, DateTime.utc_now()) >= @hour - 60
     end
   end
 

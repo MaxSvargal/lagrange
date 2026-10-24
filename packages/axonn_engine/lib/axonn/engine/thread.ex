@@ -33,6 +33,7 @@ defmodule Axonn.Engine.Thread do
       # A project's threads are listed on every visit, and `project_id` has no
       # index of its own: without this the list scans every thread.
       index([:project_id], name: "engine_threads_by_project")
+      index([:inserted_at], name: "engine_threads_inserted_at_index", concurrently: true)
       index([:forked_from_thread_id], name: "engine_threads_by_fork_source")
     end
   end

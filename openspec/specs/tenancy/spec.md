@@ -11,15 +11,9 @@ The structure lives in `Axonn.Tenancy` and is derived by
 <!-- Prose here carries only what the DSL cannot express; anything restating a
      declared attribute, constraint, identity, action, policy or state is a
      defect under Principle III rather than coverage. Requirements arrive with
-     the changes that need them.
+     the changes that need them. -->
 
-     This comment used to say the section was deliberately empty and that
-     `openspec validate` would fail on it by design. Neither is true since
-     requirements arrived here, and `@tolerated_openspec_failures` in `mix.exs`
-     is empty. Updated 2026-09-17 when `remediate-architecture-review` was
-     archived. -->
-
-### Requirement: An account SHALL carry a plan, set by the platform and never by the tenant
+### Requirement: `tenancy/FR-021` — An account SHALL carry a plan, set by the platform and never by the tenant
 
 A tenant SHALL carry a plan drawn from a closed set. It SHALL be writable only
 through a platform action; no tenant-facing path SHALL set or change it.
@@ -35,38 +29,38 @@ An account whose plan has never been set SHALL be on the free plan. There is no
 unclassified state: a plan the platform cannot determine is one it must be safe
 to be wrong about, and free is the value whose consequences are bounded.
 
-#### Scenario: A new account is on the free plan
+#### Scenario: A new account is on the free plan {#tenancy/FR-021/S1}
 - **WHEN** a tenant is created
 - **THEN** its plan is free
 
-#### Scenario: A tenant cannot change its own plan
+#### Scenario: A tenant cannot change its own plan {#tenancy/FR-021/S2}
 - **WHEN** a tenant actor attempts to set a plan through any action available to it
 - **THEN** the attempt is refused
 
-#### Scenario: A confirmed subscription sets the plan
+#### Scenario: A confirmed subscription sets the plan {#tenancy/FR-021/S3}
 - **WHEN** the provider's confirmation of an active subscription to a paid plan is applied for a tenant with no override
 - **THEN** the tenant's plan is paid
 
-### Requirement: Changing an account's plan SHALL take effect on its environments
+### Requirement: `tenancy/FR-022` — Changing an account's plan SHALL take effect on its environments
 
 A plan change that leaves the account's environments running on the old terms
 has changed nothing that matters. Every environment belonging to the account
 SHALL have its availability re-derived as part of the change.
 
-#### Scenario: An upgrade stops production environments being stopped
+#### Scenario: An upgrade stops production environments being stopped {#tenancy/FR-022/S1}
 - **WHEN** an account with a production environment moves from the free plan to a paid one
 - **THEN** that environment's availability mode is always-running
 
-#### Scenario: A downgrade makes production environments stoppable
+#### Scenario: A downgrade makes production environments stoppable {#tenancy/FR-022/S2}
 - **WHEN** an account with a production environment moves from a paid plan to the free one
 - **THEN** that environment's availability mode is on-demand
 - **AND** it becomes eligible for the idle sweep
 
-#### Scenario: A plan change leaves non-production environments alone
+#### Scenario: A plan change leaves non-production environments alone {#tenancy/FR-022/S3}
 - **WHEN** an account's plan changes in either direction
 - **THEN** the availability mode of its development and staging environments is unchanged
 
-#### Scenario: A plan change does not disturb a running sandbox directly
+#### Scenario: A plan change does not disturb a running sandbox directly {#tenancy/FR-022/S4}
 - **WHEN** an account's plan changes
 - **THEN** no sandbox is stopped as part of the plan change itself
 - **AND** any stop that follows is the idle sweep's, on the ordinary terms
@@ -169,12 +163,8 @@ Members of a suspended tenant SHALL be told the organization is suspended when t
 Two organizations founded by different accounts MAY have the same name. Two
 organizations founded by the same account MUST NOT.
 
-The reason: a name is how a member tells their own organizations apart. It is
-not an address. Nothing routes, bills or authorizes by an organization's name.
-A platform-wide uniqueness rule therefore makes every account compete for
-"Default" and "Acme", and it forces the platform to found organizations under
-invented names (`accounts/FR-016`). It also tells an outsider which names are
-already taken, which is information about other tenants.
+The reason: a name is how a member tells their own organizations apart.
+Nothing routes, bills or authorizes by an organization's name.
 
 Entering an existing organization by submitting its name MUST still be limited
 to that organization's members and its founder. Scoping uniqueness to the
@@ -462,201 +452,4 @@ SHALL never run again.
 
 ## Declared contract
 
-Generated from the Ash DSL. Never hand-edited — change the resource and run
-`mix openspec.ash.sync`.
-
-<!-- ash-derived:start domain=Axonn.Tenancy -->
-
-_Generated by `mix openspec.ash.sync` from the Ash DSL. Do not edit._
-
-**Domain:** `Axonn.Tenancy`
-
-### `Axonn.Tenancy.Tenant`
-
-**Multitenancy:** none declared. Isolation for this resource is by placement or policy, not by strategy -- see the resource moduledoc for which, and why.
-
-#### Attributes
-
-| Name | Type | Nullable | Public | Default |
-|---|---|---|---|---|
-| `capture_raw_stream_by_default?` | `Boolean` | no | yes | `false` |
-| `created_by_id` | `UUID` | yes | yes | -- |
-| `house?` | `Boolean` | no | yes | `false` |
-| `id` | `UUIDv7` | no | yes | _opaque (function)_ |
-| `inserted_at` | `UtcDatetimeUsec` | no | no | _opaque (function)_ |
-| `name` | `String` | no | yes | -- |
-| `plan` | `Atom` | no | yes | `:free` |
-| `plan_override` | `Atom` | yes | yes | -- |
-| `plan_override_reason` | `String` | yes | yes | -- |
-| `provision_claim_expires_at` | `UtcDatetimeUsec` | yes | no | -- |
-| `state` | `Atom` | no | no | `:provisioning` |
-| `state_changed_at` | `UtcDatetimeUsec` | yes | yes | -- |
-| `suspended_reason` | `String` | yes | yes | -- |
-| `updated_at` | `UtcDatetimeUsec` | no | no | _opaque (function)_ |
-
-#### Identities
-
-- `unique_house`: `house?`
-- `unique_name`: `created_by_id`, `name`
-
-#### Relationships
-
-- `memberships` (`has_many`) -> `Axonn.Accounts.Membership`
-
-#### Actions
-
-- **`provision`** (`create`)
-  - Creates the tenant row. It issues no DDL (`tenancy/FR-001`).  ⚠️ It runs inside a transaction: there are no tenant schemas (`openspec/adr/0003-two-planes-two-logical-databases.md`), so there is no second half to disagree with the row and no DDL that would need to run outside one.  A row that is inserted and then abandoned before `activate` is still possible, because the caller may die between the two. That is safe by construction -- an un-`active` tenant yields no scope -- and `Axonn.Tenancy.Workers.TenancyReconciler` sweeps it (017 `FR-052`). 
-  - arg `created_by_id`: `UUID`, nullable yes
-  - validate `Axonn.Tenancy.Validations.WithinFoundingBound`
-  - change set_attribute(attribute: `:created_by_id`, value: arg(created_by_id))
-  - change `Axonn.Tenancy.Changes.HoldProvisionClaim`
-  - change `Axonn.Tenancy.Changes.SetStateChangedAt`
-  - change `Axonn.Tenancy.Changes.EmitLifecycleTelemetry`(event: `:provisioned`)
-  - change `Axonn.Resource.Changes.ReportTenant`
-- **`provision_house`** (`create`)
-  - Returns the house tenant, provisioning and activating it named "Axonn" (or "Axonn house" when an organization holds that name) when there is none (`tenancy/FR-009`). Idempotent under concurrency: the insert is an upsert on the partial unique index, so a second caller gets the first caller's row. 
-  - change `Axonn.Tenancy.Changes.LockHouse`
-  - change `Axonn.Tenancy.Changes.HouseName`
-  - change set_attribute(attribute: `:house?`, value: `true`)
-  - change `Axonn.Tenancy.Changes.SetStateChangedAt`
-  - change `Axonn.Tenancy.Changes.ActivateHouse`
-  - change `Axonn.Resource.Changes.ReportTenant`
-- **`discard_stranded`** (`destroy`)
-  - Removes a `provisioning` row whose provisioning never finished (017 `FR-052`, `FR-055`).  ⚠️ **This is not offboarding and must never become a shortcut to it.** `:finalize_offboarding` withdraws memberships and de-identifies metering records, because it removes an organization people were working in. This one removes a row nobody ever reached: no members, nothing served, and nothing to de-identify.  What it exists for is `FR-052`'s first half. A provision that dies after its insert leaves a row that holds its name against everybody -- including the account that just tried to use it, which is told the name is taken by an organization that does not work and that nobody owns. Removing the row is what makes the name available again.  The guard is `Axonn.Tenancy.Validations.IsStranded`, on the action rather than in this paragraph. `FR-055` is that requirement, and this action's first version is the reason it was written. 
-  - validate `Axonn.Tenancy.Validations.IsStranded`
-  - change `Axonn.Tenancy.Changes.EmitLifecycleTelemetry`(event: `:discarded`)
-  - change `Axonn.Resource.Changes.ReportTenant`
-- **`finalize_offboarding`** (`destroy`)
-  - Runs the lifecycle's `offboarded` step (each participant may refuse, and a refusal changes nothing), queues the purge of the tenant's content (`tenancy/FR-015`), and then destroys the row.  ⚠️ **There is no per-tenant schema to drop** (`tenancy/FR-001`, `openspec/adr/0003-two-planes-two-logical-databases.md`). Content goes through `Axonn.Tenancy.Workers.PurgeTenant` after commit. Metering, identity and authorization evidence outlives the tenant that generated it, which is what the three resource `placement_test.exs` files assert. 
-  - change `Axonn.Tenancy.Changes.RunLifecycle`(step: `:offboarded`)
-  - change `Axonn.Tenancy.Changes.QueuePurge`
-  - change `Axonn.Resource.Changes.ReportTenant`
-- **`active`** (`read`)
-  - Only tenants whose store is ready to serve (FR-005b).
-  - filter `state == :active`
-- **`read`** (`read`, primary)
-  - The caller's own tenant row, and no other. This resource defines tenants, so the scope it is read under is the only row it may return. 
-- **`activate`** (`update`)
-  - Marks the store ready to serve. Only from `provisioning` (FR-023d).
-  - change `AshStateMachine.BuiltinChanges.TransitionState`(target: `:active`)
-  - change `Axonn.Tenancy.Changes.SetStateChangedAt`
-  - change `Axonn.Tenancy.Changes.EmitLifecycleTelemetry`(event: `:activated`)
-  - change `Axonn.Tenancy.Changes.BroadcastStateChange`
-  - change `Axonn.Resource.Changes.ReportTenant`
-- **`clear_plan_override`** (`update`)
-  - Removes the operator's override; the plan follows the subscription again, or is free without one (`tenancy/FR-010/S2`). 
-  - arg `reason`: `String`, nullable yes
-  - validate `Axonn.Tenancy.Validations.NotHouse`
-  - change set_attribute(attribute: `:plan_override`, value: `nil`)
-  - change set_attribute(attribute: `:plan_override_reason`, value: `nil`)
-  - change `Axonn.Tenancy.Changes.DerivePlan`
-  - change `Axonn.Tenancy.Changes.RunLifecycle`(step: `:plan_changed`)
-  - change `Axonn.Resource.Changes.ReportTenant`
-- **`derive_plan`** (`update`)
-  - Sets the plan from the override, else the live subscription, else free (`tenancy/FR-010`, `billing/FR-006`), and re-derives every environment the account owns, as `:set_plan` does. Called by the subscription actions in their own transaction. 
-  - change `Axonn.Tenancy.Changes.DerivePlan`
-  - change `Axonn.Tenancy.Changes.RunLifecycle`(step: `:plan_changed`)
-  - change `Axonn.Resource.Changes.ReportTenant`
-- **`offboard`** (`update`)
-  - Begins teardown. The store still exists until `finalize_offboarding`. An operator gives a reason and types the tenant's name; the system actor needs neither (`admin-console/FR-008`). 
-  - arg `confirm_name`: `String`, nullable yes
-  - arg `reason`: `String`, nullable yes
-  - validate `Axonn.Tenancy.Validations.NotHouse`
-  - validate `Axonn.Tenancy.Validations.OperatorReason`
-  - validate `Axonn.Tenancy.Validations.ConfirmsName`
-  - change `Axonn.Resource.Changes.RequireState`(state: `[:active, :suspended]`)
-  - change `AshStateMachine.BuiltinChanges.TransitionState`(target: `:offboarding`)
-  - change `Axonn.Tenancy.Changes.SetStateChangedAt`
-  - change `Axonn.Tenancy.Changes.EmitLifecycleTelemetry`(event: `:offboarding`)
-  - change `Axonn.Tenancy.Changes.BroadcastStateChange`
-  - change `Axonn.Tenancy.Changes.RunLifecycle`(step: `:offboarding`)
-  - change `Axonn.Resource.Changes.ReportTenant`
-- **`override_plan`** (`update`)
-  - An operator fixes the plan regardless of the subscription, with a reason shown wherever the plan is (`tenancy/FR-010/S1`). 
-  - arg `plan`: `Atom`, nullable no
-  - arg `reason`: `String`, nullable no
-  - validate `Axonn.Tenancy.Validations.NotHouse`
-  - change set_attribute(attribute: `:plan_override`, value: arg(plan))
-  - change set_attribute(attribute: `:plan_override_reason`, value: arg(reason))
-  - change `Axonn.Tenancy.Changes.DerivePlan`
-  - change `Axonn.Tenancy.Changes.RunLifecycle`(step: `:plan_changed`)
-  - change `Axonn.Resource.Changes.ReportTenant`
-- **`rename`** (`update`)
-  - Renames the organization from its settings (`accounts/FR-016`, `studio/FR-026`). Any member may; the name follows `Axonn.Tenancy.TenantName` and stays unique per founder. 
-  - change `Axonn.Resource.Changes.ReportTenant`
-- **`resume`** (`update`)
-  - Returns a suspended tenant to service. An operator gives a reason, which the audit records; the system actor needs none (`tenancy/FR-011`). 
-  - arg `reason`: `String`, nullable yes
-  - validate `Axonn.Tenancy.Validations.NotHouse`
-  - validate `Axonn.Tenancy.Validations.OperatorReason`
-  - change `AshStateMachine.BuiltinChanges.TransitionState`(target: `:active`)
-  - change set_attribute(attribute: `:suspended_reason`, value: `nil`)
-  - change `Axonn.Tenancy.Changes.SetStateChangedAt`
-  - change `Axonn.Tenancy.Changes.EmitLifecycleTelemetry`(event: `:resumed`)
-  - change `Axonn.Tenancy.Changes.BroadcastStateChange`
-  - change `Axonn.Tenancy.Changes.QueueResumedJobs`
-  - change `Axonn.Resource.Changes.ReportTenant`
-- **`set_plan`** (`update`)
-  - Moves the account onto a plan, and re-derives the availability of every environment it owns in the same transaction.  A plan change that left the account's environments running on the old terms would have changed nothing that matters, so the fan-out is part of the action rather than a follow-up somebody remembers. It stops no sandbox: a downgraded account's production sandbox becomes on-demand and is then stopped by the ordinary idle sweep, when it is idle, on the ordinary terms. 
-  - arg `plan`: `Atom`, nullable no
-  - validate `Axonn.Tenancy.Validations.NotHouse`
-  - change set_attribute(attribute: `:plan`, value: arg(plan))
-  - change `Axonn.Tenancy.Changes.RunLifecycle`(step: `:plan_changed`)
-  - change `Axonn.Resource.Changes.ReportTenant`
-- **`suspend`** (`update`)
-  - Stops the tenant being served. Broadcasts so open connections and queued work learn about it, not only subsequent requests (FR-005b). 
-  - arg `reason`: `String`, nullable no
-  - validate `Axonn.Tenancy.Validations.NotHouse`
-  - change `AshStateMachine.BuiltinChanges.TransitionState`(target: `:suspended`)
-  - change set_attribute(attribute: `:suspended_reason`, value: arg(reason))
-  - change `Axonn.Tenancy.Changes.SetStateChangedAt`
-  - change `Axonn.Tenancy.Changes.EmitLifecycleTelemetry`(event: `:suspended`)
-  - change `Axonn.Tenancy.Changes.BroadcastStateChange`
-  - change `Axonn.Resource.Changes.ReportTenant`
-
-#### Resource-level changes
-
-Applied to every action of the matching type, not to one action.
-
-- change `Axonn.Resource.Changes.Audit`
-- change `Axonn.Tenancy.Changes.NormalizeName`
-- validate `Axonn.Tenancy.Validations.NameIsWellFormed`
-- prepare build(ensure_selected: `[ok: :state]`)
-
-#### Policies
-
-```
-When:
-  actor.platform_admin? == true
-Then:
-  authorize_if: always true
-  
-When:
-  action in [:override_plan, :clear_plan_override, :suspend, :offboard] and actor is an enabled operator
-Then:
-  forbid_unless: actor confirmed a second factor in the last 10 minutes
-  authorize_if: always true
-  
-When:
-  actor is an enabled operator
-Then:
-  authorize_if: always true
-  
-When:
-  action == :rename
-Then:
-  authorize_if: exists(memberships, user_id == {:_actor, :id})
-  
-When:
-  action.type in [:create, :update, :destroy]
-Then:
-  authorize_if: actor.platform_admin? == true
-  
-When:
-  action.type == :read
-Then:
-  authorize_if: id == {:_context, :tenant_id}
-```
-
-<!-- ash-derived:end -->
+The declared contract is in [`contract.md`](contract.md), generated by `mix openspec.ash.sync` from the Ash DSL.

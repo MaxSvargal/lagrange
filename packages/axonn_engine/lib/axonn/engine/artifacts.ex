@@ -245,6 +245,18 @@ defmodule Axonn.Engine.Artifacts do
 
   def read(%Artifact{}), do: {:error, :no_content}
 
+  @doc "`:ok` when `artifact`'s content can be read, asking the store for an object's head only."
+  @spec held(Artifact.t()) :: :ok | {:error, term()}
+  def held(%Artifact{storage: storage}) when storage in [:inline, :record], do: :ok
+
+  def held(%Artifact{storage: :object, ref: ref}) when is_binary(ref) do
+    with {:ok, _head} <- Axonn.Engine.Store.head(ref), do: :ok
+  rescue
+    error -> {:error, error}
+  end
+
+  def held(%Artifact{}), do: {:error, :no_content}
+
   @doc """
   Streams an `:object` artifact's bytes into `into` (a file stream, a hashing
   collector, a chunked response) and answers the collected result.

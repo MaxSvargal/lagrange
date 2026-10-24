@@ -52,7 +52,13 @@ defmodule Ops.Gates.SourceRules.Core do
         "readiness gate, not a reference fetch, and no designer names its address",
     "packages/axonn_model_access/lib/axonn/model_access/api/provider/anthropic.ex" =>
       "streams the model's reply as server-sent events while it arrives, " <>
-        "which Axonn.Http's capped body cannot"
+        "which Axonn.Http's capped body cannot",
+    "packages/axonn_ai/lib/axonn_ai/gateway.ex" =>
+      "a tenant application's client of the platform's gateway; an " <>
+        "installable package may not depend on Axonn.Http (`platform/FR-011`)",
+    "packages/axonn_payments/lib/axonn_payments/http.ex" =>
+      "a tenant application's seam to its payment provider, with its own " <>
+        "body cap; an installable package may not depend on Axonn.Http (`platform/FR-011`)"
   }
 
   @clients [:Req, :HTTPoison, :Tesla, :Finch, :Mint, :Mojito]
@@ -210,7 +216,7 @@ defmodule Ops.Gates.SourceRules.Core do
       ),
       requires(
         "agent_kit_generator",
-        "sdk/axonn_gen/lib/mix/tasks/axonn_gen.gen.contact.ex",
+        "packages/axonn_gen/lib/mix/tasks/axonn_gen.gen.contact.ex",
         text("defmodule"),
         "the contact generator is no longer in the kit (`design/FR-319`)"
       ),

@@ -1,7 +1,7 @@
 defmodule Axonn.Engine.Supervisor do
   @moduledoc """
   The engine's processes (`agents/FR-452`): its task supervisor, the prompt
-  version cache, the run and stage registries, the stage leases and runner,
+  version cache, the active tenants' cache, the run and stage registries, the stage leases and runner,
   and the role supervisor. The host starts it after its PubSub and Oban.
   """
 
@@ -15,6 +15,7 @@ defmodule Axonn.Engine.Supervisor do
     children = [
       {Task.Supervisor, name: Axonn.Engine.TaskSupervisor},
       Axonn.Engine.Prompt.Versions,
+      Axonn.Engine.Tenants.ActiveCache,
       {Registry, keys: :unique, name: Axonn.Engine.Runtime},
       {Registry, keys: :unique, name: Axonn.Engine.StageRunner.Registry},
       Axonn.Engine.StageLeases,

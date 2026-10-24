@@ -58,6 +58,14 @@ defmodule Axonn.Engine.Gate do
         where: "state = 'open'",
         message: "this run already has an open decision gate"
       )
+
+      # `:expired_and_open`, read once per tenant by the `:expire` trigger.
+      # AshPostgres prefixes `tenant_id`.
+      index([:expires_at],
+        name: "engine_gates_open_expiry",
+        where: "state = 'open'",
+        concurrently: true
+      )
     end
   end
 
@@ -319,6 +327,23 @@ defmodule Axonn.Engine.Gate do
       change({Axonn.Resource.Changes.RequireState, state: :open})
       change(atomic_update(:decision, expr(^arg(:decision))))
       change(atomic_update(:decided_at, expr(now())))
+    end
+
+    update :amend do
+      description("""
+      Replaces the decision of a decided gate, for a choice a person may change
+      before anything acts on it. `state = :decided` goes into the update's own
+      filter, as on `:decide`.
+      """)
+
+      argument :decision, :map do
+        allow_nil?(false)
+      end
+
+      require_atomic?(false)
+
+      change({Axonn.Resource.Changes.RequireState, state: :decided})
+      change(atomic_update(:decision, expr(^arg(:decision))))
     end
 
     update :answer do

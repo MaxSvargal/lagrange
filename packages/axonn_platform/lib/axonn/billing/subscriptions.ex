@@ -27,6 +27,11 @@ defmodule Axonn.Billing.Subscriptions do
   `return_url`. An organization with a live subscription is refused with
   `:already_subscribed`; a checkout left open for the same plan is reused.
   `opts`: `email` for the provider's receipt.
+
+  The provider is asked with no transaction open (`billing/FR-027`): which
+  pending starts it canceled is read first, the charge is chosen under the
+  tenant's lock and committed, then the provider starts the checkout, keyed
+  by the charge, so two checkouts sharing a charge share its session.
   """
   @spec checkout(map(), Plan.t(), String.t(), keyword()) :: {:ok, String.t()} | {:error, term()}
   def checkout(tenant, plan, return_url, opts \\ []) do
@@ -35,16 +40,17 @@ defmodule Axonn.Billing.Subscriptions do
     with :ok <- unsubscribed(tenant.id),
          {:ok, provider} <- payments_provider(),
          amount when is_integer(amount) and amount > 0 <-
-           Plan.price(plan, currency) || {:error, :unpriced} do
-      Axonn.AdvisoryLock.with_lock(Subscription, lock(tenant.id), fn ->
-        with :ok <- unsubscribed(tenant.id),
-             {:ok, charge} <- start_charge(tenant.id, plan, provider.id(), amount, currency),
-             {:ok, %{ref: ref, redirect: redirect}} <-
-               Payments.checkout(order(charge, plan, opts), return_url, save_method: true),
-             {:ok, _charge} <- settle(charge, %{ref: ref}) do
-          {:ok, redirect}
-        end
-      end)
+           Plan.price(plan, currency) || {:error, :unpriced},
+         canceled = canceled_starts(tenant.id),
+         {:ok, charge} <-
+           Axonn.AdvisoryLock.with_lock(Subscription, lock(tenant.id), fn ->
+             with :ok <- unsubscribed(tenant.id),
+                  do: start_charge(tenant.id, plan, provider.id(), amount, currency, canceled)
+           end),
+         {:ok, %{ref: ref, redirect: redirect}} <-
+           Payments.checkout(order(charge, plan, opts), return_url, save_method: true),
+         {:ok, _charge} <- settle(charge, %{ref: ref}) do
+      {:ok, redirect}
     end
   end
 
@@ -66,13 +72,13 @@ defmodule Axonn.Billing.Subscriptions do
     |> Ash.exists?(authorize?: false)
   end
 
-  defp start_charge(tenant_id, plan, provider_id, amount, currency) do
+  defp start_charge(tenant_id, plan, provider_id, amount, currency, canceled) do
     reusable =
       tenant_id
       |> pending_starts()
       |> Enum.reject(fn charge ->
         if charge.plan_id == plan.id and charge.amount == amount and charge.currency == currency and
-             open?(charge) do
+             not MapSet.member?(canceled, charge.id) do
           false
         else
           settle(charge, %{state: :abandoned})
@@ -99,6 +105,10 @@ defmodule Axonn.Billing.Subscriptions do
           authorize?: false
         )
     end
+  end
+
+  defp canceled_starts(tenant_id) do
+    for charge <- pending_starts(tenant_id), not open?(charge), into: MapSet.new(), do: charge.id
   end
 
   defp open?(%SubscriptionCharge{ref: nil}), do: true
@@ -351,7 +361,8 @@ defmodule Axonn.Billing.Subscriptions do
   """
   @spec renew(Subscription.t(), DateTime.t()) :: {:ok, Subscription.t()} | {:error, term()}
   def renew(%Subscription{} = subscription, now \\ DateTime.utc_now()) do
-    with {:ok, subscription} <- Ash.get(Subscription, subscription.id, load: [:plan], authorize?: false) do
+    with {:ok, subscription} <-
+           Ash.get(Subscription, subscription.id, load: [:plan], authorize?: false) do
       if due?(subscription, now) do
         with {:ok, charge} <- renewal_charge(subscription),
              {:ok, _charge} <- charge(charge, subscription, subscription.id),
@@ -508,8 +519,19 @@ defmodule Axonn.Billing.Subscriptions do
       amount: charge.amount,
       currency: charge.currency,
       ref: charge.ref,
-      description: description(charge)
+      description: description(charge),
+      return_url: billing_page()
     }
+  end
+
+  defp billing_page do
+    case Axonn.Config.get_env(:axonn, :identity_base_url) do
+      url when is_binary(url) and url != "" ->
+        String.trim_trailing(url, "/") <> "/workspace/organization/settings?section=billing"
+
+      _unset ->
+        nil
+    end
   end
 
   defp description(%{kind: :plan_change}), do: "Plan change"
@@ -548,7 +570,8 @@ defmodule Axonn.Billing.Subscriptions do
         now \\ DateTime.utc_now(),
         opts \\ []
       ) do
-    with {:ok, subscription} <- Ash.get(Subscription, subscription.id, load: [:plan], authorize?: false) do
+    with {:ok, subscription} <-
+           Ash.get(Subscription, subscription.id, load: [:plan], authorize?: false) do
       case upgrade_amount(subscription, plan, now) do
         0 ->
           Billing.change_subscription_plan(subscription, plan.id, authorize?: false)
@@ -631,7 +654,9 @@ defmodule Axonn.Billing.Subscriptions do
   @spec credit(Subscription.t(), pos_integer(), String.t()) :: {:ok, map()} | {:error, term()}
   def credit(%Subscription{} = subscription, amount, key) do
     SubscriptionCharge
-    |> Ash.Query.filter(subscription_id == ^subscription.id and state == :paid and not is_nil(ref))
+    |> Ash.Query.filter(
+      subscription_id == ^subscription.id and state == :paid and not is_nil(ref)
+    )
     |> Ash.Query.sort(paid_at: :desc)
     |> Ash.Query.limit(1)
     |> Ash.Query.set_tenant(subscription.tenant_id)
@@ -732,7 +757,11 @@ defmodule Axonn.Billing.Subscriptions do
   @doc "Schedules `subscription`'s renewal job for its next due time."
   @spec schedule(Subscription.t()) :: {:ok, Oban.Job.t()} | :ok | {:error, term()}
   def schedule(%Subscription{status: status} = subscription) when status in [:active, :past_due],
-    do: Workers.Renew.schedule(subscription.id, subscription.retry_at || subscription.current_period_end)
+    do:
+      Workers.Renew.schedule(
+        subscription.id,
+        subscription.retry_at || subscription.current_period_end
+      )
 
   def schedule(%Subscription{}), do: :ok
 

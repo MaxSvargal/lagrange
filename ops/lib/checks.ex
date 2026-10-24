@@ -18,14 +18,18 @@ defmodule Ops.GateAnswers.Check do
   @moduledoc "Literal answers no gate declares, and raw `Gates.decide` calls (`testing/FR-034`)."
   @behaviour Gatehouse.Check
 
+  @compile {:no_warn_undefined, Axonn.Engine.GateAnswers}
+
+  alias Axonn.Engine.GateAnswers
+
   @impl true
   def findings(root) do
-    files = root |> Ops.GateAnswers.test_files() |> Enum.filter(&File.exists?/1)
-    answers = Ops.GateAnswers.findings(files, index: Ops.GateAnswers.index_root(root))
+    files = root |> GateAnswers.test_files() |> Enum.filter(&File.exists?/1)
+    answers = GateAnswers.findings(files, index: GateAnswers.index_root(root))
 
     raw =
-      for call <- Ops.GateAnswers.decide_calls(root),
-          not Ops.GateAnswers.decide_allowed?(call.file),
+      for call <- GateAnswers.decide_calls(root),
+          not GateAnswers.decide_allowed?(call.file),
           do:
             Map.put(
               %{call | file: Path.join(root, call.file)},
@@ -59,27 +63,6 @@ defmodule Ops.JourneyActs.Check do
     []
     |> Ops.JourneyActs.findings()
     |> Ops.Checks.findings("journey_acts", root)
-  end
-end
-
-defmodule Ops.PackageSurface.Check do
-  @moduledoc "Each package's surface past its baseline and ceiling, reported (`platform/FR-040`, `testing/FR-059`)."
-  @behaviour Gatehouse.Check
-
-  @impl true
-  def blocking?, do: false
-
-  @impl true
-  def findings(root) do
-    for package <- Ops.PackageSurface.packages(root),
-        uses = Ops.PackageSurface.uses(Ops.PackageSurface.consumer_roots(package, root), package),
-        problem <- Ops.PackageSurface.problems(package, uses) do
-      %Gatehouse.Finding{
-        rule: "package_surface",
-        file: Path.relative_to(package, root),
-        message: problem
-      }
-    end
   end
 end
 

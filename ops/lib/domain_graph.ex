@@ -3,7 +3,7 @@ defmodule Ops.DomainGraph do
   The domain reference graph of `apps/axonn/lib/axonn` and the engine and platform packages,
   measured rather than remembered.
 
-  `ops/scripts/domain_graph.exs` prints the matrix and, with `--check`, is
+  `mix ops.domain_graph` prints the matrix and, with `--check`, is
   the `domain_graph` precommit step holding the baseline and `forbidden/3`.
 
   `boundary` cannot enforce the graph: it reports a cycle as a compile
@@ -49,7 +49,8 @@ defmodule Ops.DomainGraph do
   @package_roots [
     "packages/axonn_engine/lib/axonn",
     "packages/axonn_platform/lib/axonn",
-    "packages/axonn_model_access/lib/axonn"
+    "packages/axonn_model_access/lib/axonn",
+    "packages/axonn_observability/lib/axonn"
   ]
 
   @doc """
@@ -229,7 +230,7 @@ defmodule Ops.DomainGraph do
     # carry. One tab-separated `from`, `to`, `count` line per cross-domain
     # edge, from `#{@source_root}`, counted off the AST.
     #
-    #     mix run --no-start ops/scripts/domain_graph.exs --write-baseline
+    #     mix ops.domain_graph --write-baseline
     #
     # lowers every count to the measured one and drops vanished edges. It
     # raises nothing without `--allow-raise`.
@@ -265,7 +266,7 @@ defmodule Ops.DomainGraph do
   lowers the baseline when an edge fell.
   """
   def verdict(baseline, measured) do
-    command = "mix run --no-start ops/scripts/domain_graph.exs --write-baseline"
+    command = "mix ops.domain_graph --write-baseline"
     path = "ops/baselines/domain_graph.tsv"
 
     case check(baseline, measured) do

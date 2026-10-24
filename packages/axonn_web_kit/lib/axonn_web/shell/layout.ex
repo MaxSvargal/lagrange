@@ -1,0 +1,213 @@
+defmodule AxonnWeb.Shell.Layout do
+  @moduledoc """
+  The studio surface's frame (`studio/FR-035`): the one `<div id="studio">`,
+  the rail and its resize edge, the workspace column with its header and the
+  arrangement card, the inspector's column, and the hooks that own the
+  surface's client-only display state. Everything drawn inside is a slot.
+
+  ⚠️ The `.ClientState` hook stays here: a `.` hook name resolves against
+  the declaring module, so the rail would reset on every patch elsewhere.
+
+  Press-drawn controls name `AxonnWeb.Shell.Layout.Optimistic`; draft fields `.Draft`.
+  """
+  use Phoenix.Component
+
+  alias AxonnWeb.Shell.CapabilityTier
+  alias AxonnWeb.Shell.Live.ClientScope
+  alias AxonnWeb.Shell.Rail
+  alias AxonnWeb.Shell.ResizeHandle
+  alias AxonnWeb.Shell.Tiers
+
+  attr :locale, :atom, default: nil, doc: "The language the surface states it renders in."
+
+  attr :view, :atom,
+    default: nil,
+    doc: "The open workspace view, stated on the root and the card."
+
+  attr :arrangement, :atom, required: true, doc: "Which arrangement the card holds."
+  attr :busy?, :boolean, default: false, doc: "Whether the card's content is still being read."
+
+  attr :capability_tier, :any,
+    default: nil,
+    doc: "The session's tier, kept current by its reporter."
+
+  attr :client_scope, :map,
+    default: nil,
+    doc: "The person and workspace the browser keys its display choices by."
+
+  attr :client_project, :string,
+    default: nil,
+    doc: "The open project's id, which scopes the code tree's folds."
+
+  slot :before, doc: "Hidden machinery at the surface root, such as an upload form."
+  slot :rail, required: true, doc: "The rail, the row's first member."
+  slot :notice, doc: "A notice above the header."
+  slot :header, doc: "The header, flash and connection indication."
+  slot :card, doc: "The arrangement drawn on the card."
+
+  slot :inspector,
+    doc: """
+    The inspection panel, the row's third member. Its resize edge renders only
+    with it, so a handle never resizes nothing.
+    """
+
+  slot :overlays, doc: "Fixed overlays mounted outside the panned arrangement."
+
+  def layout(assigns) do
+    ~H"""
+    <%!-- A row, not a column: the rail reaches the top of the surface and the
+          workspace's chrome starts where the workspace does. `relative`
+          positions the rail's base-tier overlay. The chrome ground is
+          `bg-sidebar`; the rail and the header paint none of their own.
+          `data-view` is here as well as on the card, so a rule can select the
+          chrome by view without `:has()`. `lang` because a language switch
+          does not re-render the root layout (`studio/FR-190`). --%>
+    <div
+      id="studio"
+      lang={@locale}
+      phx-hook=".ClientState"
+      data-guides
+      {ClientScope.attributes(%{client_scope: @client_scope})}
+      data-client-project={@client_project}
+      class={
+        # ⚠️ `h-dvh`, not `h-screen`: `100vh` on mobile is the viewport with
+        # its toolbars retracted, so the document would scroll by the toolbar's
+        # height.
+        "relative flex h-dvh bg-sidebar"
+      }
+      data-view={@view}
+    >
+      <%!-- `studio/FR-170`. The only source of `"capability-tier:viewport"`;
+            without it a builder who drags the window across 1024px keeps the
+            tier they connected at. `hidden` is safe: the hook reads
+            `window.innerWidth` and never measures itself. One per page. --%>
+      <div id="studio-error-reporter" phx-hook=".ErrorReporter" hidden></div>
+      <CapabilityTier.viewport_reporter
+        id="studio-capability-tier"
+        tier={@capability_tier}
+        class="hidden"
+      />
+      {render_slot(@before)}
+      {render_slot(@rail)}
+      <%!-- `studio/FR-038`. The rail's edge, a sibling of the `<aside>` so it
+            sits on the boundary it moves. The width is client-owned
+            (`027-FR-010`), written as `--ax-rail-w` and clamped in `app.css`;
+            `hidden` at the base tier, where the rail is an overlay. --%>
+      <ResizeHandle.resize_handle
+        id="studio-rail-resize"
+        data-part="rail-resize"
+        target="studio-sidebar"
+        property="--ax-rail-w"
+        edge="inline-end"
+        label="Resize the navigation column"
+        class={
+          [
+            # ⚠️ **The hit area is not the line.** The element is `w-ax-200`, a
+            # target a pointer can land on before `setPointerCapture` takes over;
+            # the one-pixel rule is the `after:` pseudo-element down its middle.
+            #
+            # ⚠️ `-mx-ax-85` cancels the handle's width, so it overlaps the
+            # boundary instead of inserting a gutter. `-mx-ax-75` leaves a strip
+            # of shell ground that reads as a black rule beside the card.
+            "relative z-20 hidden w-ax-200 shrink-0 cursor-col-resize touch-none select-none",
+            "-mx-ax-85 bg-transparent",
+            "after:absolute after:inset-y-0 after:left-1/2 after:w-px after:-translate-x-1/2",
+            "after:bg-transparent after:transition-colors after:content-['']",
+            "hover:after:bg-border data-[dragging]:after:bg-ring",
+            "focus-visible:after:bg-ring focus-visible:outline-none",
+            # Laid out in both states at the column tier, so the row's
+            # geometry does not step when the column eases shut; collapsed it
+            # is only invisible, which also takes it out of reach.
+            Tiers.at(:columns, ["block", "peer-data-[state=collapsed]:invisible"])
+          ]
+        }
+      />
+      <Rail.rail_expand_trigger />
+      <%!-- The workspace column. The gutter is on the wrapper below, not inside
+            the card: padding outside the card lets the ground around it show. --%>
+      <div data-part="workspace-column" class="flex min-h-0 min-w-0 flex-1 flex-col">
+        <%!-- The one control drawn outside the rail. Below the column tier the
+              rail is a dismissed overlay, so its opener cannot be inside it;
+              not in the header, because the landing draws no header bar. --%>
+        <div class={[
+          "flex shrink-0 items-center px-ax-300 pt-ax-100",
+          Tiers.at(:columns, "hidden")
+        ]}>
+          <Rail.rail_overlay_trigger />
+        </div>
+
+        {render_slot(@notice)}
+        {render_slot(@header)}
+
+        <%!-- ⚠️ `min-h-0` lets this column shrink, so the chrome never
+              scrolls off screen; `pb` only, the header row has `py`. --%>
+        <div class="flex min-h-0 min-w-0 flex-1 flex-col pr-ax-100 pb-ax-100">
+          <%!-- The card every arrangement is drawn on, keeping its own scroll.
+                No border: elevation alone (`shadow-ground`) separates it, and a
+                shadow-drawn corner needs `rounded-xl`. `bg-canvas` sits one
+                rung above the chrome. --%>
+          <div
+            id="studio-arrangement"
+            aria-busy={@busy? && "true"}
+            class="flex min-h-0 min-w-0 flex-1 flex-col overflow-auto rounded-xl bg-canvas shadow-ground"
+            data-arrangement={@arrangement}
+            data-view={@view}
+          >
+            {render_slot(@card)}
+          </div>
+        </div>
+      </div>
+
+      <%!-- The inspection panel's edge, the rail handle's mirror. Below the
+            `:inspector` tier the panel floats over the canvas, so there is no
+            width to take. --%>
+      <ResizeHandle.resize_handle
+        :if={@inspector != []}
+        id="studio-inspector-resize"
+        data-part="inspector-resize"
+        target="studio-panel"
+        property="--ax-inspector-w"
+        edge="inline-start"
+        label="Resize the inspection panel"
+        class={[
+          "relative z-20 hidden w-ax-200 shrink-0 cursor-col-resize touch-none select-none",
+          "-mx-ax-75 bg-transparent",
+          "after:absolute after:inset-y-0 after:left-1/2 after:w-px after:-translate-x-1/2",
+          "after:bg-transparent after:transition-colors after:content-['']",
+          "hover:after:bg-border data-[dragging]:after:bg-ring",
+          "focus-visible:after:bg-ring focus-visible:outline-none",
+          Tiers.at(:inspector, "block")
+        ]}
+      />
+      {render_slot(@inspector)}
+    </div>
+
+    {render_slot(@overlays)}
+
+    <%!-- The one owner of client-only display state, kept off the server and
+          the address. A hook, not `JS.toggle_attribute/1` alone: the patcher
+          resets server-rendered attributes on every patch and rejoin, so the
+          hook re-applies the builder's choice. Controls dispatch
+          `axonn:client-state`; choices are kept per person and workspace in
+          `localStorage` (studio/FR-333). --%>
+    <script :type={Phoenix.LiveView.ColocatedHook} name=".ClientState">
+      import hook from "@/js/studio/layout/client_state.js";
+      export default hook;
+    </script>
+    <%!-- A card select, a view switch or a directory expand, drawn at the
+          press and settled on the server's reply (studio/FR-334). --%>
+    <script :type={Phoenix.LiveView.ColocatedHook} name=".Optimistic">
+      import hook from "@/js/studio/optimistic_hook.js";
+      export default hook;
+    </script>
+    <script :type={Phoenix.LiveView.ColocatedHook} name=".Draft">
+      import hook from "@/js/studio/draft/draft_hook.js";
+      export default hook;
+    </script>
+    <script :type={Phoenix.LiveView.ColocatedHook} name=".ErrorReporter">
+      import hook from "@/js/studio/error_reporter.js";
+      export default hook;
+    </script>
+    """
+  end
+end

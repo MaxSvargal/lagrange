@@ -30,9 +30,6 @@ defmodule Ops.Lanes do
 
       "packages/" <> name = dir ->
         [{name, dir, [], [{"MIX_DEPS_PATH", deps()} | env]}]
-
-      "sdk/" <> name = dir ->
-        [{name, dir, [], [{"MIX_DEPS_PATH", deps()} | env]}]
     end)
   end
 
@@ -190,7 +187,7 @@ defmodule Ops.Lanes do
 
   defp test_dirs do
     @root
-    |> Path.join("{apps,packages,sdk}/*/test/test_helper.exs")
+    |> Path.join("{apps,packages}/*/test/test_helper.exs")
     |> Path.wildcard()
     |> Enum.map(&(&1 |> Path.dirname() |> Path.dirname() |> Path.relative_to(@root)))
     |> Enum.sort()

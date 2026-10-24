@@ -20,6 +20,8 @@ defmodule Axonn.Accounts.Notification.Mail do
   require Logger
 
   alias Axonn.Accounts.IdentityUrl
+  alias Axonn.Accounts.Locale
+  alias Axonn.Accounts.MailLayout
   alias Axonn.Mailer
   alias Axonn.Mailer.Identity
   alias Axonn.Tenancy.Tenant
@@ -65,16 +67,36 @@ defmodule Axonn.Accounts.Notification.Mail do
   end
 
   @doc """
-  The paragraph naming the switch that produced a mail and where to change it.
+  The paragraph naming the switch that produced a mail and where to change it,
+  in `locale`.
   """
-  @spec because(String.t(), String.t()) :: String.t()
-  def because(label, url) do
+  @spec because(Locale.t(), String.t(), String.t()) :: String.t()
+  def because(locale \\ Locale.default(), label, url)
+
+  def because(:ru, label, url) do
     """
-    <p>You are receiving this because your <strong>#{label}</strong> notification
-    preference is on. You can change it here:</p>
-    <p><a href="#{url}">#{url}</a></p>
+    <p>Вы получили это письмо, потому что у вас включено уведомление
+    «<strong>#{MailLayout.escape(label)}</strong>». Изменить настройку можно здесь:</p>
+    <p><a href="#{MailLayout.escape(url)}">#{MailLayout.escape(url)}</a></p>
     """
   end
+
+  def because(_en, label, url) do
+    """
+    <p>You are receiving this because your <strong>#{MailLayout.escape(label)}</strong> notification
+    preference is on. You can change it here:</p>
+    <p><a href="#{MailLayout.escape(url)}">#{MailLayout.escape(url)}</a></p>
+    """
+  end
+
+  @doc "Marks `email` as written in `locale`; `deliver/3` draws it in that language."
+  @spec put_language(Swoosh.Email.t(), Locale.t()) :: Swoosh.Email.t()
+  defdelegate put_language(email, locale), to: MailLayout
+
+  @doc "Draws `email` in the product's mail frame, as `deliver/3` does."
+  @spec frame(Swoosh.Email.t(), Locale.t(), String.t(), String.t(), MailLayout.action()) ::
+          Swoosh.Email.t()
+  defdelegate frame(email, locale, title, body, action \\ nil), to: MailLayout, as: :put
 
   @doc """
   What to call a thing that has a name, falling back to its identifier.
@@ -86,8 +108,10 @@ defmodule Axonn.Accounts.Notification.Mail do
   def named(_no_name, ref), do: to_string(ref)
 
   @doc """
-  Delivers `email`, logging and returning `:ok` when delivery fails. An
-  `action:` is appended as one link to its path on the release's host.
+  Delivers `email` in the product's mail frame, in the language
+  `put_language/2` marked it with, logging and returning `:ok` when delivery
+  fails. An `action:` becomes the mail's button, to its path on the release's
+  host.
 
   Never raises: what the mail is about is already committed, notifying must not
   undo it, and a raise in a worker would retry a delivery that may have
@@ -96,7 +120,16 @@ defmodule Axonn.Accounts.Notification.Mail do
   @impl Axonn.Accounts.Notification.Channel
   @spec deliver(Swoosh.Email.t(), String.t(), keyword()) :: :ok
   def deliver(%Swoosh.Email{} = email, description, opts \\ []) do
-    case email |> with_action(opts[:action]) |> Mailer.deliver() do
+    framed =
+      MailLayout.put(
+        email,
+        MailLayout.language(email),
+        email.subject || "",
+        email.html_body || "",
+        action(opts[:action])
+      )
+
+    case Mailer.deliver(framed) do
       {:ok, _metadata} ->
         :ok
 
@@ -107,19 +140,6 @@ defmodule Axonn.Accounts.Notification.Mail do
     end
   end
 
-  defp with_action(email, nil), do: email
-
-  defp with_action(email, %{label: label, path: path}) do
-    url = IdentityUrl.absolute(path)
-    link = ~s(<p><a href="#{url}">#{escape(label)}</a></p>\n)
-    Swoosh.Email.html_body(email, (email.html_body || "") <> link)
-  end
-
-  defp escape(text) do
-    text
-    |> String.replace("&", "&amp;")
-    |> String.replace("<", "&lt;")
-    |> String.replace(">", "&gt;")
-    |> String.replace("\"", "&quot;")
-  end
+  defp action(nil), do: nil
+  defp action(%{label: label, path: path}), do: {label, IdentityUrl.absolute(path)}
 end

@@ -37,7 +37,10 @@ defmodule Axonn.Billing.PeriodStanding do
   # The free allowance when no billing plan row is seeded.
   @free_credits 100
 
-  @doc "`tenant_id`'s standing; `force: true` settles the draw even with no grant."
+  @doc """
+  `tenant_id`'s standing. `opts`: `force: true` settles the draw even with
+  no grant; `now`.
+  """
   @spec of(Ash.UUID.t(), keyword()) :: {:ok, t()} | {:error, term()}
   def of(tenant_id, opts \\ []) do
     with {:ok, tenant} <- Axonn.Tenancy.get_tenant(tenant_id, authorize?: false) do
@@ -46,10 +49,9 @@ defmodule Axonn.Billing.PeriodStanding do
       {from, to} = Map.fetch!(Billing.current_periods([tenant_id]), tenant_id)
       per_credit = Plans.tokens_per_credit()
       included = included_credits(tenant, subscription, plan, per_credit)
-      used = used_credits(tenant_id, from, to, per_credit)
+      used = used_credits(tenant_id, from, to, per_credit, opts)
       past = if is_integer(included), do: max(used - included, 0), else: 0
-      settle(tenant_id, from, past, opts)
-      grants = CreditPacks.balance(tenant_id)
+      grants = settle(tenant_id, from, past, opts)
 
       {:ok,
        %__MODULE__{
@@ -71,18 +73,23 @@ defmodule Axonn.Billing.PeriodStanding do
     end
   end
 
+  # Answers the credits left in the grants.
   defp settle(tenant_id, from, past, opts) do
-    case CreditPacks.draw(tenant_id, from, past, opts) do
-      :ok ->
-        :ok
+    now = Keyword.get_lazy(opts, :now, &DateTime.utc_now/0)
+    grants = CreditPacks.spendable(tenant_id, now)
+
+    case CreditPacks.draw(tenant_id, from, past, Keyword.merge(opts, now: now, grants: grants)) do
+      {:ok, left} ->
+        left
 
       {:error, reason} ->
         Logger.warning("billing: credits of #{tenant_id} not drawn: #{inspect(reason)}")
+        Enum.sum_by(grants, & &1.credits_left)
     end
   end
 
-  defp used_credits(tenant_id, from, to, per_credit) do
-    case Metering.period_totals(to_string(tenant_id), from, to, authorize?: false) do
+  defp used_credits(tenant_id, from, to, per_credit, opts) do
+    case Metering.standing_totals(to_string(tenant_id), from, to, Keyword.take(opts, [:now])) do
       {:ok, totals} -> Metering.credits(totals, per_credit).used
       {:error, _unreadable} -> 0
     end

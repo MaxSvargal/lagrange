@@ -1,0 +1,198 @@
+defmodule Gatehouse.OpenSpec.SpecRefs do
+  @moduledoc """
+  A backticked module name or repository path in a living spec names
+  something that exists (`verification/FR-073`). A module resolves when it
+  is a run of segments of a module the source directories define, as
+  `ScenarioLinks.definitions/3` reads them (the module, a namespace over it,
+  or an alias of it), or when it is loaded beside the check (a
+  dependency's); a path when it is a tracked file, a directory holding one,
+  or a glob matching one. Fenced code and `ash-derived` regions are skipped.
+  A ref in the `refs:` baseline passes, and a row that resolves, or that no
+  living spec or active change's spec names, is stale. With no `refs:` setting the check finds nothing.
+  """
+
+  @behaviour Gatehouse.Check
+
+  alias Gatehouse.Finding
+  alias Gatehouse.OpenSpec.ScenarioLinks
+
+  @inline ~r/`([^`\n]+)`/
+  @module ~r/\A%?(?<module>[A-Z]\w*(?:\.[A-Z]\w*)+)(?:\.[a-z_]\w*[?!]?(?:\/\d+)?)?(?:\{\})?\z/
+  @path ~r/\A[\w.-]+\/[\w.\/*{},?-]*\z/
+
+  @impl true
+  def findings(root) do
+    settings = Gatehouse.OpenSpec.settings(root)
+
+    case settings[:refs] do
+      nil -> []
+      file -> findings(root, settings, file)
+    end
+  end
+
+  defp findings(root, settings, file) do
+    baseline = baseline(root, file)
+    refs = refs(root, settings[:root])
+    resolves? = resolver(root, settings)
+
+    stale =
+      for {ref, path, line} <- refs,
+          ref not in baseline,
+          not resolves?.(ref),
+          do: %Finding{
+            rule: "spec refs",
+            file: path,
+            line: line,
+            message: "`#{ref}` names nothing in the tree"
+          }
+
+    named = MapSet.new(refs ++ refs(root, Path.join(settings[:root], "changes/*")), &elem(&1, 0))
+
+    rows =
+      for row <- Enum.sort(baseline),
+          resolves?.(row) or row not in named,
+          do: %Finding{
+            rule: "spec refs",
+            file: file,
+            message:
+              "`#{row}` #{if resolves?.(row), do: "now resolves", else: "is named by no spec"}; remove the row"
+          }
+
+    stale ++ rows
+  end
+
+  @doc "Each checked ref in the living specs under `root`, as `{ref, path, line}`."
+  @spec refs(Path.t(), String.t()) :: [{String.t(), String.t(), pos_integer()}]
+  def refs(root, dir) do
+    for path <- Enum.sort(Path.wildcard(Path.join([root, dir, "specs/**/*.md"]))),
+        {line, n} <- path |> File.read!() |> prose(),
+        [_, ref] <- Regex.scan(@inline, line),
+        ref = String.trim(ref),
+        kind(ref) != nil,
+        do: {ref, Path.relative_to(path, root), n}
+  end
+
+  defp prose(text) do
+    text
+    |> String.split("\n")
+    |> Enum.with_index(1)
+    |> Enum.reduce({[], nil}, fn {line, n}, {acc, inside} ->
+      trimmed = String.trim_leading(line)
+
+      cond do
+        inside == nil and String.starts_with?(trimmed, "```") ->
+          {acc, :fence}
+
+        inside == :fence and String.starts_with?(trimmed, "```") ->
+          {acc, nil}
+
+        inside == nil and String.starts_with?(trimmed, "<!-- ash-derived:start") ->
+          {acc, :derived}
+
+        inside == :derived and String.starts_with?(trimmed, "<!-- ash-derived:end") ->
+          {acc, nil}
+
+        inside != nil ->
+          {acc, inside}
+
+        true ->
+          {[{line, n} | acc], nil}
+      end
+    end)
+    |> elem(0)
+    |> Enum.reverse()
+  end
+
+  defp kind(ref) do
+    cond do
+      match = Regex.named_captures(@module, ref) ->
+        {:module, match["module"]}
+
+      Regex.match?(@path, ref) and top_dir?(ref) ->
+        {:path, String.replace(ref, ~r/(:\d+)+\z/, "")}
+
+      true ->
+        nil
+    end
+  end
+
+  defp top_dir?(ref), do: not String.contains?(ref, "://") and not String.starts_with?(ref, ".")
+
+  @doc "Whether a ref resolves under `root`."
+  @spec resolver(Path.t(), keyword()) :: (String.t() -> boolean())
+  def resolver(root, settings) do
+    cache? = Path.expand(root) == Path.expand(Gatehouse.Config.root())
+
+    modules =
+      root
+      |> ScenarioLinks.definitions(cache?, settings)
+      |> Map.keys()
+      |> Enum.flat_map(&namespaces/1)
+      |> MapSet.new()
+
+    tracked = tracked(root)
+    tops = MapSet.new(tracked, &(&1 |> Path.split() |> hd()))
+
+    fn ref ->
+      case kind(ref) do
+        {:module, module} ->
+          MapSet.member?(modules, module) or loaded?(module)
+
+        {:path, path} ->
+          not MapSet.member?(tops, path |> Path.split() |> hd()) or path?(root, path, tracked)
+
+        nil ->
+          true
+      end
+    end
+  end
+
+  defp namespaces(module) do
+    parts = String.split(module, ".")
+    count = length(parts)
+
+    for from <- 0..(count - 1), n <- 1..(count - from) do
+      parts |> Enum.slice(from, n) |> Enum.join(".")
+    end
+  end
+
+  defp loaded?(module), do: Code.ensure_loaded?(Module.concat([module]))
+
+  defp path?(root, path, tracked) do
+    if String.contains?(path, ["*", "{", "?"]) do
+      root |> Path.join(path) |> Path.wildcard() |> Enum.any?()
+    else
+      path = String.trim_trailing(path, "/")
+      MapSet.member?(tracked, path)
+    end
+  end
+
+  defp tracked(root) do
+    case System.cmd("git", ["ls-files"], cd: root, stderr_to_stdout: true) do
+      {out, 0} ->
+        files = String.split(out, "\n", trim: true)
+        MapSet.new(files ++ Enum.flat_map(files, &parents/1))
+
+      _ ->
+        MapSet.new()
+    end
+  end
+
+  defp parents(path) do
+    path |> Path.dirname() |> Stream.iterate(&Path.dirname/1) |> Enum.take_while(&(&1 != "."))
+  end
+
+  defp baseline(root, file) do
+    case File.read(Path.join(root, file)) do
+      {:ok, text} ->
+        for line <- String.split(text, "\n"),
+            line = String.trim(line),
+            line != "" and not String.starts_with?(line, "#"),
+            into: MapSet.new(),
+            do: line
+
+      {:error, _} ->
+        MapSet.new()
+    end
+  end
+end

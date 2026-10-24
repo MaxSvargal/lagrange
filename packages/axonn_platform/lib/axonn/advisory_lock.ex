@@ -9,11 +9,13 @@ defmodule Axonn.AdvisoryLock do
   the next template position),
   `Axonn.Tenancy.Changes.LockHouse` (the house tenant's provisioning).
 
-  ## ⚠️ `pg_advisory_xact_lock`, never the session variant
+  ## ⚠️ `pg_advisory_xact_lock`, unless the work is slow
 
   The transaction-scoped lock is released by the commit or the rollback,
-  including the rollback a raise produces. `pg_advisory_lock` would need an
-  unlock on every exit path, and the path that matters is the one that raised.
+  including the rollback a raise produces. `with_session_lock/3` is for work
+  that takes longer than a transaction should stay open (`sandbox/FR-259`):
+  it unlocks in an `after`, and a process that dies holding it has its
+  connection disconnected by `DBConnection`, which releases the lock.
 
   A caller already inside a transaction gets Ecto's nested one, and the lock is
   then held to the outermost commit.
@@ -67,6 +69,39 @@ defmodule Axonn.AdvisoryLock do
       {:ok, {:done, value}} -> value
       {:error, reason} -> {:error, reason}
     end
+  end
+
+  @doc """
+  Runs `fun` holding `lock` as a session-level lock on one checked-out
+  connection, with no transaction opened, and returns what `fun` returned.
+  `opts`: `timeout`, how long the lock wait and `fun` together may hold the
+  connection, in milliseconds (15 s); a lock not taken within it is
+  `{:error, :lock_timeout}`.
+  """
+  @spec with_session_lock(lock(), (-> result), keyword()) :: result | {:error, :lock_timeout}
+        when result: term()
+  def with_session_lock({namespace, id}, fun, opts \\ [])
+      when is_integer(namespace) and is_binary(id) and is_function(fun, 0) do
+    repo = Axonn.Resource.repo()
+    args = [namespace, key(id)]
+    timeout = Keyword.get(opts, :timeout, 15_000)
+
+    repo.checkout(
+      fn ->
+        case repo.query("SELECT pg_advisory_lock($1, $2)", args, timeout: timeout) do
+          {:ok, _locked} ->
+            try do
+              fun.()
+            after
+              repo.query("SELECT pg_advisory_unlock($1, $2)", args)
+            end
+
+          {:error, _timeout} ->
+            {:error, :lock_timeout}
+        end
+      end,
+      timeout: timeout
+    )
   end
 
   @doc """

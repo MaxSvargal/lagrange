@@ -14,7 +14,7 @@ defmodule Axonn.Engine.Tenants.OnlyWhileActive do
 
   @impl true
   def prepare(subject, _opts, _context) do
-    if trigger_job?(subject) and subject.tenant not in Axonn.Engine.Tenants.active(),
+    if trigger_job?(subject) and not Axonn.Engine.Tenants.active?(subject.tenant),
       do: stop(subject),
       else: subject
   end

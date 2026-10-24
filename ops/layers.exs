@@ -9,6 +9,10 @@
 # is the violation count the `layers` gate allows; it only goes down
 # (`platform/FR-046`).
 #
+# A package's role is the layer that names its directory (`platform/FR-011`).
+# `tenant_runtime` and `platform_client` sit below `framework` and above
+# `library`; a tenant application installs only those three.
+#
 # `public` lists modules outside `ops/contexts.exs` that a product file may
 # name (the shell's components, a package's API). A module a context exports
 # in `ops/contexts.exs` is public already.
@@ -40,9 +44,14 @@
     Axonn.Billing.Subscription,
     # The Telegram update verifier a product's webhook source names.
     Axonn.Accounts.Notification.Telegram.Updates,
+    # The repository macro a product's repo uses.
+    Axonn.Platform.Repo,
     # The admin endpoint's telemetry a product's dashboard mounts.
     AxonnAdminWeb.Telemetry,
-    # The admin page kit a product's admin pages render and act with.
+    # The /agents/live snapshot feed a product supervises.
+    AxonnAdminWeb.AtlasLive.Feed,
+    # The admin kit a product mounts and its admin pages render and act with.
+    AxonnAdminKit.Endpoint,
     AxonnAdminWeb,
     AxonnAdminWeb.AdminLayout,
     AxonnAdminWeb.CustomerOrigins,
@@ -136,6 +145,9 @@
     AxonnWeb.AssetController,
     AxonnWeb.Auth.IdentityForm,
     AxonnWeb.Auth.ResetForm,
+    AxonnWeb.Auth.Throttle,
+    AxonnWeb.Auth.Throttle.Counter,
+    AxonnWeb.Auth.Throttle.Source,
     AxonnWeb.AuthController,
     AxonnWeb.AuthOverrides,
     AxonnWeb.Format,
@@ -186,67 +198,28 @@
       "packages/axonn_media/",
       "packages/axonn_browser/",
       "packages/axonn_canvas/",
-      "sdk/axonn_gen/",
-      "sdk/axonn_app/",
-      "sdk/axonn_ai/",
-      "sdk/axonn_payments/",
-      "sdk/axonn_test_kit/",
-      "sdk/gatehouse/",
-      "sdk/gatehouse_openspec/"
+      "packages/axonn_payments/",
+      "packages/axonn_test_kit/",
+      "packages/gatehouse/",
+      "packages/gatehouse_openspec/"
+    ],
+    tenant_runtime: [
+      "packages/axonn_app/",
+      "packages/axonn_gen/"
+    ],
+    platform_client: [
+      "packages/axonn_ai/"
     ],
     platform: [
       "packages/axonn_platform/",
-      "packages/axonn_model_access/",
-      "apps/axonn/lib/axonn/repo/",
-      "apps/axonn/lib/axonn/repo.ex",
-      "apps/axonn_admin/lib/"
+      "packages/axonn_model_access/"
     ],
     framework: [
       "packages/axonn_engine/",
+      "packages/axonn_admin_kit/",
+      "packages/axonn_observability/",
       "packages/axonn_test_kit_web/",
-      "packages/axonn_web_kit/",
-      "apps/axonn/lib/axonn/observability/",
-      "apps/axonn_web/lib/axonn_web.ex",
-      "apps/axonn_web/lib/axonn_web/auth/",
-      "apps/axonn_web/lib/axonn_web/auth_overrides.ex",
-      "apps/axonn_web/lib/axonn_web/components/layouts.ex",
-      "apps/axonn_web/lib/axonn_web/components/layouts/",
-      "apps/axonn_web/lib/axonn_web/shell/",
-      "apps/axonn_web/lib/axonn_web/shell.ex",
-      "apps/axonn_web/lib/axonn_web/format.ex",
-      "apps/axonn_web/lib/axonn_web/front_door_auth_overrides.ex",
-      "apps/axonn_web/lib/axonn_web/gettext.ex",
-      "apps/axonn_web/lib/axonn_web/identity_announcement.ex",
-      "apps/axonn_web/lib/axonn_web/interaction.ex",
-      "apps/axonn_web/lib/axonn_web/interaction/",
-      "apps/axonn_web/lib/axonn_web/internal_endpoint.ex",
-      "apps/axonn_web/lib/axonn_web/internal_endpoint/",
-      "apps/axonn_web/lib/axonn_web/internal_router.ex",
-      "apps/axonn_web/lib/axonn_web/live/locale_hook.ex",
-      "apps/axonn_web/lib/axonn_web/live/membership_hook.ex",
-      "apps/axonn_web/lib/axonn_web/live/passkey_offer.ex",
-      "apps/axonn_web/lib/axonn_web/live/passkeys_live.ex",
-      "apps/axonn_web/lib/axonn_web/live/sandbox_hook.ex",
-      "apps/axonn_web/lib/axonn_web/live/scope_hook.ex",
-      "apps/axonn_web/lib/axonn_web/live_user_auth.ex",
-      "apps/axonn_web/lib/axonn_web/plugs/",
-      "apps/axonn_web/lib/axonn_web/telemetry.ex",
-      "apps/axonn_web/lib/axonn_web/tenant_session.ex",
-      "apps/axonn_web/lib/axonn_web/validator.ex",
-      "apps/axonn_web/lib/axonn_web/controllers/asset_controller.ex",
-      "apps/axonn_web/lib/axonn_web/controllers/asset_controller/",
-      "apps/axonn_web/lib/axonn_web/controllers/auth_controller.ex",
-      "apps/axonn_web/lib/axonn_web/controllers/confirmation_controller.ex",
-      "apps/axonn_web/lib/axonn_web/controllers/confirmation_html.ex",
-      "apps/axonn_web/lib/axonn_web/controllers/error_html.ex",
-      "apps/axonn_web/lib/axonn_web/controllers/error_json.ex",
-      "apps/axonn_web/lib/axonn_web/controllers/invitation_controller.ex",
-      "apps/axonn_web/lib/axonn_web/controllers/invitation_html.ex",
-      "apps/axonn_web/lib/axonn_web/controllers/invitation_html/",
-      "apps/axonn_web/lib/axonn_web/controllers/organization_controller.ex",
-      "apps/axonn_web/lib/axonn_web/controllers/organization_html.ex",
-      "apps/axonn_web/lib/axonn_web/controllers/organization_html/",
-      "apps/axonn_web/lib/axonn_web/controllers/webhook_controller.ex"
+      "packages/axonn_web_kit/"
     ],
     capability: [],
     product: %{
@@ -260,11 +233,12 @@
         "apps/axonn/lib/axonn/hosting/",
         "apps/axonn/lib/axonn/release/",
         "apps/axonn/lib/axonn/release.ex",
+        "apps/axonn/lib/axonn/repo.ex",
         "apps/axonn/lib/axonn/routing/",
         "apps/axonn/lib/axonn/studio/",
         "apps/axonn/lib/axonn/studio.ex",
         "apps/axonn/lib/mix/",
-        "apps/axonn_admin/lib/axonn_admin_web/product/",
+        "apps/axonn_admin/lib/",
         "apps/axonn_web/lib/axonn_web/plugs/cold_start.ex",
         "apps/axonn_web/lib/axonn_web/plugs/front_door.ex",
         "apps/axonn_web/lib/"

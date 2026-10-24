@@ -12,10 +12,10 @@ defmodule Ops.JourneyActs do
   @root Path.expand("../..", __DIR__)
   @tests "apps/axonn_web/test/axonn_web/{browser,journeys}/**/*_test.exs"
   @baseline "apps/axonn_web/test/journey_hooks.uncovered"
-  @manifests [
-    "_build/test/phoenix-colocated/axonn_web/index.js",
-    "_build/dev/phoenix-colocated/axonn_web/index.js"
-  ]
+  @manifests (for env <- ~w(test dev) do
+                for app <- ~w(axonn_web axonn_web_kit),
+                    do: "_build/#{env}/phoenix-colocated/#{app}/index.js"
+              end)
   @verbs [:given, :actor, :visit, :fill, :press, :answer, :expect, :act]
 
   @type act :: %{
@@ -97,13 +97,16 @@ defmodule Ops.JourneyActs do
   @spec acts([Path.t()]) :: [act()]
   def acts(files), do: files |> steps() |> Enum.filter(&(&1.verb == :act))
 
-  @doc "The client hooks the build registered, from the colocated hook manifest under `root`."
+  @doc "The client hooks the build registered, from the colocated hook manifests under `root`."
   @spec registered_hooks(Path.t()) :: [String.t()]
   def registered_hooks(root) do
     @manifests
-    |> Enum.map(&Path.join(root, &1))
-    |> Enum.filter(&File.exists?/1)
-    |> Enum.map(&manifest_hooks/1)
+    |> Enum.map(fn manifests ->
+      manifests
+      |> Enum.map(&Path.join(root, &1))
+      |> Enum.filter(&File.exists?/1)
+      |> Enum.flat_map(&manifest_hooks/1)
+    end)
     |> Enum.max_by(&length/1, fn -> [] end)
     |> Enum.sort()
   end

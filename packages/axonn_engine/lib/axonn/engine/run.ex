@@ -168,10 +168,12 @@ defmodule Axonn.Engine.Run do
       # **outstanding**, not what has accumulated.
       #
       # ⚠️ Without partial indexes each sweep scans every run ever executed, slowing
-      # in proportion to success. These stay the size of the backlog.
-      index([:state],
+      # in proportion to success. These stay the size of the backlog, and lead with
+      # `tenant_id` because each trigger reads them once per tenant.
+      index([:tenant_id, :state],
         name: "engine_runs_live",
-        where: "state NOT IN ('completed', 'failed', 'cancelled', 'expired')"
+        where: "state NOT IN ('completed', 'failed', 'cancelled', 'expired')",
+        concurrently: true
       )
 
       # `agents/FR-291` `rerun_after_end`: an admission looks for the thread's
@@ -200,16 +202,17 @@ defmodule Axonn.Engine.Run do
       index([:thread_id, :inserted_at, :id], name: "engine_runs_by_thread_recent")
       index([:thread_id, :id], name: "engine_runs_thread_id_id_index", concurrently: true)
 
-      # The stranding sweep's set: live runs only. Keyed on `id`, not `updated_at`,
+      # The stranding sweep's set: live runs only. Keyed on `tenant_id, id`, not `updated_at`,
       # so the updates that write `updated_at` stay heap-only; the read re-checks
       # `updated_at` on the heap over the handful of rows in flight.
       #
       # ⚠️ Only `state` is in the predicate. `sandbox_ref IS NULL` and the `NOT EXISTS`
       # clauses are the read's: a predicate that churns on the hot path costs the
       # writes it saves on the reads.
-      index([:id],
+      index([:tenant_id, :id],
         name: "engine_runs_stranded_sweep",
-        where: "state IN ('admitted', 'running', 'awaiting_input')"
+        where: "state IN ('admitted', 'running', 'awaiting_input')",
+        concurrently: true
       )
 
       # For `engine_runs_one_active_per_environment` below: no two concurrent runs
@@ -222,14 +225,22 @@ defmodule Axonn.Engine.Run do
       # ⚠️ `awaiting_input` is included: a parked run resumes into that sandbox.
       #
       # `:lapsed_stages` reads `stage_lease_expires_at < now()` over
-      # running runs every minute; only running runs hold a lease. Keyed on `id`
-      # so a lease renewal stays heap-only; the read re-checks the lease on the heap.
-      index([:id],
+      # running runs every minute; only running runs hold a lease. Keyed on
+      # `tenant_id, id` so a lease renewal stays heap-only; the read re-checks
+      # the lease on the heap.
+      index([:tenant_id, :id],
         name: "engine_runs_stage_lease",
-        where: "state = 'running'"
+        where: "state = 'running'",
+        concurrently: true
       )
 
       index([:inserted_at], name: "engine_runs_inserted_at")
+
+      index([:id],
+        name: "engine_runs_stage_lease_held",
+        where: "stage_lease_holder IS NOT NULL",
+        concurrently: true
+      )
 
       index([:parent_run_id],
         name: "engine_runs_children",

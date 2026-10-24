@@ -6,8 +6,7 @@ defmodule Ops.Layers do
 
   @globs [
     "apps/*/lib/**/*.{ex,heex}",
-    "packages/*/lib/**/*.{ex,heex}",
-    "sdk/*/lib/**/*.{ex,heex}"
+    "packages/*/lib/**/*.{ex,heex}"
   ]
   @roots [:Axonn, :AxonnWeb, :AxonnAdminWeb]
   @rules [
@@ -16,7 +15,9 @@ defmodule Ops.Layers do
       capability: [:product],
       framework: [:product, :capability],
       platform: [:product, :capability],
-      library: [:product, :capability, :framework, :platform]
+      platform_client: [:product, :capability, :framework, :platform],
+      tenant_runtime: [:product, :capability, :framework, :platform, :platform_client],
+      library: [:product, :capability, :framework, :platform, :tenant_runtime, :platform_client]
     ]
   ]
 

@@ -2,7 +2,7 @@
 # carry. One tab-separated `from`, `to`, `count` line per cross-domain
 # edge, from `apps/axonn/lib/axonn`, counted off the AST.
 #
-#     mix run --no-start ops/scripts/domain_graph.exs --write-baseline
+#     mix ops.domain_graph --write-baseline
 #
 # lowers every count to the measured one and drops vanished edges. It
 # raises nothing without `--allow-raise`.
@@ -18,7 +18,6 @@ Application	Hosting	7
 Application	ModelAccess	2
 Application	Observability	1
 Application	Product	1	# change: refine-the-platform-and-framework
-Application	Repo	2
 Application	Routing	5
 Application	Storage	1
 Application	Studio	2
@@ -53,7 +52,6 @@ Design	Http	22
 Design	Metering	1
 Design	ModelAccess	22
 Design	Operators	19
-Design	Repo	6
 Design	Storage	28
 Design	Studio	2
 Design	Tenancy	5
@@ -66,7 +64,6 @@ Hosting	Metering	1
 Hosting	ModelAccess	2
 Hosting	Operators	1
 Hosting	Product	1	# change: refine-the-platform-and-framework
-Hosting	Repo	12
 Hosting	Routing	15
 Hosting	Storage	16
 Hosting	Tenancy	4
@@ -97,7 +94,6 @@ Release	Hosting	5
 Release	Metering	1
 Release	ModelAccess	1
 Release	Operators	9
-Release	Repo	1
 Release	Storage	4
 Release	Tenancy	4
 Routing	Accounts	3

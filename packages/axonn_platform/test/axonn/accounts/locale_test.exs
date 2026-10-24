@@ -24,6 +24,14 @@ defmodule Axonn.Accounts.LocaleTest do
     end
   end
 
+  @tag subject: "Axonn.Accounts/registration-takes-request-language"
+  test "a registration takes the language the request was rendered in" do
+    Locale.put_current(:ru)
+    {user, _password} = Generators.Accounts.user()
+
+    assert user.locale == :ru
+  end
+
   @tag subject: "Axonn.Accounts/account-existed-before-column-reads"
   test "an account that existed before the column reads English" do
     id = Ecto.UUID.generate()

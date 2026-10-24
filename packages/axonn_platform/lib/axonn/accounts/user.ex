@@ -193,7 +193,7 @@ defmodule Axonn.Accounts.User do
     attribute(:confirmed_at, :utc_datetime_usec)
 
     # The language this person reads the product in. Written by
-    # `:change_locale` only.
+    # `:change_locale`, and by registration from the request's language.
     attribute :locale, Axonn.Accounts.Locale do
       allow_nil?(false)
       default(:en)
@@ -537,6 +537,7 @@ defmodule Axonn.Accounts.User do
 
       # Sets the email from the argument
       change(set_attribute(:email, arg(:email)))
+      change(set_attribute(:locale, &Axonn.Accounts.Locale.current/0))
 
       validate(match(:email, ~r/^[^@\s]+@[^@\s]+\.[^@\s]+$/),
         message: "is not an email address"

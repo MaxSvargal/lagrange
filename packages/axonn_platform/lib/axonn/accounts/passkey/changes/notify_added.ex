@@ -10,6 +10,8 @@ defmodule Axonn.Accounts.Passkey.Changes.NotifyAdded do
 
   alias Axonn.Accounts.IdentityMail
   alias Axonn.Accounts.IdentityUrl
+  alias Axonn.Accounts.Locale
+  alias Axonn.Accounts.MailLayout
 
   @impl true
   def change(changeset, _opts, _context) do
@@ -25,13 +27,36 @@ defmodule Axonn.Accounts.Passkey.Changes.NotifyAdded do
   @spec build(struct()) :: Swoosh.Email.t()
   def build(user) do
     url = IdentityUrl.absolute("/account/passkeys")
+    locale = Locale.current(user.locale)
+    copy = copy(locale)
 
     new()
     |> to(to_string(user.email))
-    |> subject("A passkey was added to your account")
-    |> html_body("""
-    <p>A new passkey can now sign in to your account.</p>
-    <p>If you did not add it, remove it at <a href="#{url}">#{url}</a> and change your password.</p>
-    """)
+    |> subject(copy.subject)
+    |> MailLayout.put(locale, copy.title, copy.body, {copy.button, url})
+  end
+
+  defp copy(:ru) do
+    %{
+      subject: "К вашему аккаунту добавлен ключ доступа",
+      title: "Добавлен новый ключ доступа",
+      button: "Открыть ключи доступа",
+      body: """
+      <p>Новый ключ доступа теперь может входить в ваш аккаунт.</p>
+      <p>Если вы его не добавляли, удалите его и смените пароль.</p>
+      """
+    }
+  end
+
+  defp copy(_en) do
+    %{
+      subject: "A passkey was added to your account",
+      title: "A new passkey was added",
+      button: "Review passkeys",
+      body: """
+      <p>A new passkey can now sign in to your account.</p>
+      <p>If you did not add it, remove it and change your password.</p>
+      """
+    }
   end
 end

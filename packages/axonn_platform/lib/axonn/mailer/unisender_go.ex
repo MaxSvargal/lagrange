@@ -105,6 +105,7 @@ defmodule Axonn.Mailer.UnisenderGo do
     }
     |> maybe_put("reply_to", reply_to(email))
     |> maybe_put("headers", headers(email))
+    |> maybe_put("global_language", email.provider_options[:global_language])
   end
 
   defp recipient(name, address) do

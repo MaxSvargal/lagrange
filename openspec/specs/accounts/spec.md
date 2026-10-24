@@ -4,17 +4,9 @@
 Who a person is, which organizations they belong to, and how they come to
 belong — identity, membership, invitation, and the append-only record of what
 happened to an account. The structure lives in `Axonn.Accounts` and is derived
-by `mix openspec.ash.sync`; this prose carries only what the DSL cannot say.
+by `mix openspec.ash.sync`.
 
 ## Requirements
-
-<!-- Deliberately empty. This capability was seeded by
-     `seed-every-capability-spec` so that `mix openspec.ash.sync --check`
-     grades it, not because a requirement was waiting to be written. Prose here
-     carries only what the DSL cannot express; anything restating a declared
-     attribute, constraint, identity, action, policy or state is a defect under
-     Principle III rather than coverage. Requirements arrive with the changes
-     that need them. -->
 
 ### Requirement: `accounts/FR-001` — a member sees their organization's members, and admitting them to that does not admit them to anything else
 
@@ -27,14 +19,7 @@ Admitting members to this question MUST NOT admit anyone to any other read of
 the same records. Every read that is authorized today MUST remain authorized to
 exactly the actors it is authorized to today.
 
-⚠️ **This is a widening, and the narrow version already had a reason.**
-`Axonn.Accounts.Membership`'s moduledoc records that its read policy is what
-stops `read :for_tenant` — which exists for offboarding, not for people —
-becoming a member roster, and that no create or destroy policy was written
-because "writing a permissive policy now, ahead of the action it is meant to
-authorize, would be guessing at a check nothing performs". The check now exists.
-The widening is therefore scoped to the question that needed it and to nothing
-else, which is what the second scenario asserts.
+Evidence: [2026-09-10-organization-settings](../../changes/archive/2026-09-10-organization-settings/specs/accounts/spec.md).
 
 Every member of an organization is admitted equally. There is no role, and this
 requirement MUST NOT be read as establishing one.
@@ -58,8 +43,7 @@ refused, including a member of a different one.
 
 The withdrawal MUST leave a durable record of who withdrew it, from which
 organization, and when — including when the withdrawal removes the last trace of
-the grant itself. `017/FR-017` is the standing requirement; what is new is that
-a person rather than the offboarding path is now performing the act.
+the grant itself. `017/FR-017` is the standing requirement.
 
 The organization a withdrawal concerns MUST NOT be recovered from the withdrawn
 row. A hard destroy carries no attributes and no parameters, so anything read
@@ -109,11 +93,6 @@ organization, whoever issued them, so that two members do not invite the same
 person twice and an unanswered invitation is visible to someone who can act on
 it.
 
-Today an invitation is readable only by the address it names or the member who
-issued it. That is correct for the acceptance path and insufficient for a
-roster: an invitation issued by a member who has since left is otherwise visible
-to nobody.
-
 An invitation's existence MUST NOT be disclosed to anyone outside the
 organization it was issued for.
 
@@ -133,16 +112,7 @@ A member of an organization SHALL be able to read the accounts behind the grants
 referencing that organization. Someone who is not a member of that organization
 SHALL learn nothing from the same request.
 
-⚠️ **This requirement is the accepted half of a trade**, recorded in SCR-001 and
-decided by the owner rather than by the implementer. `accounts/FR-001` gives a
-member the organization's grants; a grant carries a `user_id` and nothing else a
-person recognises, and `Axonn.Accounts.User`'s read policy admits an account to
-itself alone — so the roster it authorises cannot say who is on it. Closing that
-gap means a member can read a fellow member's email address. The narrower
-alternatives were considered and rejected in the SCR: an anonymous roster cannot
-answer "did I already invite this person", and reconstructing identities from
-the invitation trail discloses the same address by a longer route while missing
-every member who did not arrive by invitation.
+Evidence: [2026-09-10-organization-settings](../../changes/archive/2026-09-10-organization-settings/specs/accounts/spec.md).
 
 `Axonn.Accounts.User` is the resource authentication itself reads. Admitting
 members to this question MUST NOT admit anyone to any other read of it — not to
@@ -181,12 +151,9 @@ arrived from.
 
 A signed-in session that holds no brief MUST reach the destination it reaches
 today: the organization surface when the session is bound to none, the
-workspace when it is bound to one. This change adds a case; it removes none.
+workspace when it is bound to one.
 
-⚠️ **The refusals below the front door are unchanged and are not this
-address's to pre-empt.** A session naming an organization it no longer belongs
-to is still refused where it is refused now. The front door decides which door
-to knock on, not whether it opens.
+Evidence: [2026-09-15-let-a-visitor-type-before-signing-in](../../changes/archive/2026-09-15-let-a-visitor-type-before-signing-in/specs/accounts/spec.md).
 
 #### Scenario: a visitor is served, not redirected {#accounts/FR-015/S1}
 - **WHEN** a request with no session reaches the root address, with or without
@@ -210,8 +177,7 @@ not the session holds a brief.
 
 The organization is created rather than asked for because a form asking what
 to call an organization is a question nobody can answer before the first
-project exists. Asking it of someone who has just signed up puts a naming
-decision ahead of the thing they came to do. The name is changed later in the
+project exists. The name is changed later in the
 organization's settings (`studio/FR-026`).
 
 **One exception: an account with a pending domain-join offer.** If an
@@ -274,9 +240,7 @@ A member of an organization SHALL be able to record, for each subject the
 platform can notify about, whether they want to be told. The record belongs to
 the person who holds it: nobody SHALL read another person's records and nobody
 SHALL write them, including another member of the same organization and
-including the member who granted them their membership. `accounts/FR-005` widened
-one question and asserted that it widened no other; this requirement is not that
-widening's second half.
+including the member who granted them their membership.
 
 **Absence MUST mean silence.** A person who holds no record for a subject MUST
 NOT be mailed about it. A platform that mails somebody because a row has not yet
@@ -298,9 +262,7 @@ project — and MUST remain one when the subject is not about a project and no
 project is named. ⚠️ This is called out because the obvious declaration does not
 hold it: a uniqueness rule over a nullable column admits unlimited rows whose
 null makes each pair distinct, so a person could accumulate one duplicate record
-per act of setting exactly the subject that has no project. The observable rule
-is what this requirement fixes; the declaration that delivers it is the
-implementer's problem.
+per act of setting exactly the subject that has no project.
 
 A preference MUST NOT carry a foreign key to the project it names.
 `Axonn.Hosting.Project` records why an owner is referenced by value rather than
@@ -379,17 +341,10 @@ for the same reason: the two are halves of one identity, and a deployment that
 could configure the link but not the sender would mail working links from a
 domain it does not own.
 
-⚠️ **A sending identity is not decoration.** Receiving mail servers judge the
-`From` domain against its published SPF, DKIM and DMARC records, and a message
-claiming a domain whose records do not authorize the sender is the definition of
-the thing spam filters exist to reject. So an unconfigured sending identity is a
-misconfiguration to be refused, not a default to be guessed — there is no address
-this platform may silently claim.
+Evidence: [2026-09-16-deliver-identity-mail-through-unisender](../../changes/archive/2026-09-16-deliver-identity-mail-through-unisender/specs/accounts/spec.md).
 
 The three senders exist because the copy differs, not because the identity does.
-Nothing in this requirement gives a sender its own address; a future one that
-needs to be answerable — a support address a reply should reach — states that as
-its own requirement rather than by hardcoding a second literal.
+Nothing in this requirement gives a sender its own address.
 
 #### Scenario: an identity email carries the configured sender {#accounts/FR-006/S1}
 
@@ -410,13 +365,6 @@ separable outcomes. The account's creation MUST commit whatever the mail
 provider is doing — unreachable, rate-limiting, refusing the credential, or
 simply slow — and the delivery MUST be retried afterwards rather than abandoned
 at the first failure.
-
-This restates in the specification a failure the platform already suffered and
-recorded. `config/runtime.exs` carries the account of it (D73, MEASURED
-2026-08-22): identity mail is sent from an after-action hook that runs inside the
-action's transaction, so a transport that exited rather than returning an error
-rolled the transaction back, and the observable outcome of a broken mail provider
-was **no account at all**, with no error the user or the platform could read.
 
 ⚠️ **The refusal to boot is not the fix and MUST NOT be removed by this
 requirement's satisfaction.** That check catches one shape of the fault — a
@@ -539,19 +487,7 @@ strategy, whether it presents itself at registration or at a later sign-in, and
 the refusal MUST say that the address is unconfirmed rather than that the
 credentials are wrong.
 
-⚠️ **BREAKING, and it is not a side effect of the surface work.** Registration
-currently stores a session for the new account in the same act that creates it.
-That makes "we sent you an email, this panel is waiting" a lie told to somebody
-who is already signed in — the wait `studio/FR-211` describes would have no end
-because the visit was admitted before it began. The gate is what makes the
-waiting state a real state.
-
-⚠️ **Why this is prose rather than a contract line.** The gate is an option on
-the password strategy. The contract's vocabulary reaches attributes, actions
-and action arguments; it has no key for a strategy, and `mix
-openspec.ash.verify` refuses a key it cannot grade rather than accepting one it
-would grade as nothing. So the claim is stated here and graded by scenario. It
-is a residue of introspection, not a restatement of it.
+Evidence: [2026-09-16-morph-the-front-door-composer-into-identity](../../changes/archive/2026-09-16-morph-the-front-door-composer-into-identity/specs/accounts/spec.md).
 
 A confirmed address MUST be admitted exactly as before. The gate refuses one
 state, not everybody: an account created before this change, whose address is
@@ -591,9 +527,7 @@ wait is over (`studio/FR-211`).
 
 The announcement MUST carry **where to go and nothing else**. It MUST NOT carry
 the token that was redeemed, the address it belonged to, the session that was
-created, or any part of a credential. The tab that receives it is, by
-construction, a tab this request cannot authenticate: it was waiting before
-anyone was admitted. Anything in the payload is available to whoever is
+created, or any part of a credential. Anything in the payload is available to whoever is
 listening, so the payload is a destination.
 
 An announcement nobody is listening for MUST be a no-op. Most confirmations are
@@ -626,22 +560,11 @@ used rather than compiled in, so that turning it off is a restart and not a
 rebuild.
 
 Its default is **on in every environment, production included**. That is a
-deliberate, temporary decision taken by the operator on 2026-09-16, recorded
-here so the next reader finds it stated rather than inferred: the platform has
+deliberate, temporary decision taken by the operator on 2026-09-16: the platform has
 no mail service it can rely on yet, and an account nobody can confirm is an
 account nobody can use.
 
-⚠️ **On, this flag removes the proof that the person holds the address.**
-`accounts/FR-017` gates sign-in behind a confirmed address. The proof behind
-that gate is possession of the mailbox — only somebody reading that inbox has
-the link. Handing the link to whoever submitted the form replaces that proof
-with "completed a second step in the same browser", which anybody can do for
-any address, including an address belonging to someone else. Anything the
-platform decides from a confirmed address inherits that weakening; a
-membership granted by matching an address domain would be grantable by anybody
-who can type that domain. This is the cost of the default above, and it is
-recorded rather than mitigated because it is the operator's decision, to be
-reversed by hand.
+Evidence: [2026-09-16-morph-the-front-door-composer-into-identity](../../changes/archive/2026-09-16-morph-the-front-door-composer-into-identity/specs/accounts/spec.md).
 
 The token MUST reach the surface that submitted the registration and nothing
 else. It MUST NOT travel on `accounts/FR-018`'s announcement channel, which
@@ -707,15 +630,7 @@ consequences: one authorizes a publicly-trusted certificate, the other admits
 people into an organization. A zone whose records cannot be told apart is a
 zone whose owner cannot revoke one without guessing about the other.
 
-**A member MAY claim only the domain their own confirmed address is at.**
-⚠️ This is the constraint that makes the feature safe to give to every member,
-and it exists because `studio/FR-026` establishes that there is no role: every
-member of an organization sees the same controls, so the claim control is
-reachable by all of them. Without this constraint a member who controls any
-domain at all could verify it and admit people of their own choosing into an
-organization they merely belong to. With it, the widest available act is
-admitting other people who already hold an address at the domain the acting
-member's own address is at.
+Evidence: [2026-09-21-join-by-a-verified-email-domain](../../changes/archive/2026-09-21-join-by-a-verified-email-domain/specs/accounts/spec.md).
 
 The refusal MUST name the domain rather than accept the claim and ignore it. A
 claim that is stored but can never verify is a row that will be waited on.
@@ -1145,9 +1060,7 @@ The relying-party id and origin SHALL come from the deployment's configured stud
 
 When the mail provider answers that its daily sending limit has been reached, the message SHALL remain due. It SHALL NOT be treated as a refusal (`accounts/FR-009`) and SHALL NOT be lost, and it SHALL NOT be retried straight away, because waiting is what changes the answer: it is held for later, at least an hour apart, and not counted against the attempts that bound an ordinary retry. A message that is still limited when it is two days old SHALL end, and the end SHALL be logged with the recipient and the verdict as a refusal is. A refused credential (`accounts/FR-009`) is held the same way, for the same two days. A refusal of the request itself SHALL stay a refusal.
 
-A person who asked for a message and is waiting on it (a password-reset request) SHALL be told that the instructions are on their way, SHALL NOT be told that the message could not be sent, and the message SHALL be queued for later.
-
-Why: the provider's daily-limit answer was classified as a refusal, so the job was cancelled and the message lost; the five quick attempts of a retry end in minutes, so even a retry could not outlast a daily limit. The person who asked for a reset was then told to try again in a few minutes, and a retry in a few minutes meets the same limit.
+A person who asked for a message and is waiting on it (a password-reset request) SHALL be told that the instructions are on their way, SHALL NOT be told that the message could not be sent, and the message SHALL be queued for later. The answer to a reset request SHALL be the same whether or not the address has an account and whatever the provider answers, so it tells nothing about either.
 
 #### Scenario: the daily limit is held for later {#accounts/FR-036/S1}
 
@@ -1161,8 +1074,8 @@ Why: the provider's daily-limit answer was classified as a refusal, so the job w
 
 #### Scenario: a person waiting on the mail is told it is queued {#accounts/FR-036/S3}
 
-- **WHEN** a password-reset request is made while the provider answers its daily limit
-- **THEN** the request is answered as deferred, not as failed, and the mail is queued to be sent at least an hour later
+- **WHEN** a password-reset request is made for a registered address while the provider answers its daily limit
+- **THEN** the request is answered as a request for an unregistered address is, not as failed, and the mail is queued to be sent at least an hour later
 
 #### Scenario: any other refusal is still a refusal {#accounts/FR-036/S4}
 
@@ -1193,8 +1106,7 @@ a refused request and a rejected recipient stay terminal
 
 A provider outage of a few minutes is the ordinary case, and the person who
 registered during it is waiting on a panel that says mail was sent
-(`studio/FR-211`). Five attempts over about ninety seconds gave up before the
-outage ended and left that person with an account they could not confirm.
+(`studio/FR-211`).
 
 #### Scenario: the schedule outlasts the link {#accounts/FR-032/S1}
 
@@ -1228,7 +1140,7 @@ An invitation SHALL be replaced by a resend at most once (`accounts/FR-023`). A 
 
 The operator who was refused SHALL be told that the invitation was already resent, and the page SHALL show the invitations as they now are.
 
-Why: the operator's page keeps the invitation as it read it, and a resend validated against that copy replaced the invitation a second time and left the first replacement valid. Two links worked and the operator could not tell which one the invitee held.
+Why: the operator's page keeps the invitation as it read it, and a resend validated against that copy replaced the invitation a second time and left the first replacement valid.
 
 #### Scenario: a second resend from a stale copy is refused {#accounts/FR-035/S1}
 
@@ -1264,8 +1176,6 @@ A notification sent from an address the provider has not confirmed is refused by
 ### Requirement: `accounts/FR-033` — a password refused for its length is not also said to differ
 
 A registration or reset whose password is refused SHALL NOT also say the password and its confirmation differ, because the comparison was made against a password that was not accepted. The refusal that names the password SHALL be the one the person is told. A confirmation that is empty SHALL still be asked for, and passwords that differ SHALL still be said to differ once the password itself is acceptable.
-
-This is the case of the requirement that an identity form says what it refused (`accounts/FR-025`) in which two sentences were said and one was false.
 
 #### Scenario: identical short passwords are said to be short {#accounts/FR-033/S1}
 
@@ -1497,1262 +1407,42 @@ without writing.
 - **WHEN** a member opens notification settings and then sets `environment_stopped`
 - **THEN** the page lists `step_waiting`, `run_completed` and `member_joined` and not `environment_stopped`, and the set is refused with no preference written
 
+### Requirement: `accounts/FR-049` — repeated sign-in, reset and registration attempts are held back for a while
+
+Every sign-in, password-reset request and registration SHALL be counted, through the forms and when posted directly alike, and an attempt past a limit SHALL be refused before it is tried, with the time to wait stated in seconds or whole minutes. A refused attempt SHALL NOT be counted. Nothing SHALL be held back for longer than an hour.
+
+The limits SHALL be:
+
+| Attempt | Per address and client | Per address | Per client |
+|---|---|---|---|
+| sign-in | 5 a minute, 10 in 15 minutes, 20 an hour | 50 an hour | 200 an hour |
+| reset request | 1 a minute, 3 in 15 minutes | 5 an hour | 50 an hour |
+| registration | -- | -- | 10 in 15 minutes, 20 an hour |
+
+The client SHALL be the connecting address, or, when the connection comes from the host's own front proxy, the address that proxy appended to `x-forwarded-for`. A forwarded address from any other peer SHALL be ignored.
+
+A browser that has signed in to an address SHALL be remembered for a year in a signed cookie, and the per-address limit SHALL NOT apply to it, so others guessing at an address cannot lock its owner out. A sign-in that proves the password SHALL clear that address's counts.
+
+#### Scenario: the sixth sign-in a minute is held back {#accounts/FR-049/S1}
+
+- **WHEN** one client tries to sign in to one address six times within a minute
+- **THEN** the sixth is refused with a wait of at most a minute, without being tried, and a sign-in to that address from another client is still tried
+
+#### Scenario: a direct post is held back as the form is {#accounts/FR-049/S2}
+
+- **WHEN** a client has used up its reset requests for an address and posts another to the reset route directly
+- **THEN** it is answered with a `retry-after` header and the wait, and no second reset mail is queued
+
+#### Scenario: the owner's browser is not locked out by strangers {#accounts/FR-049/S3}
+
+- **WHEN** an address has had fifty sign-ins from other clients within the hour, and a browser that signed in to it before tries again
+- **THEN** that browser's sign-in is tried
+
+#### Scenario: a forwarded address is believed only from the front proxy {#accounts/FR-049/S4}
+
+- **WHEN** a request carrying `x-forwarded-for: 203.0.113.9` connects from the loopback address, and another carrying the same header connects from `198.51.100.2`
+- **THEN** the first is counted as `203.0.113.9` and the second as `198.51.100.2`
+
 ## Declared contract
 
-Generated from the Ash DSL. Never hand-edited — change the resource and run
-`mix openspec.ash.sync`.
-
-<!-- ash-derived:start domain=Axonn.Accounts -->
-
-_Generated by `mix openspec.ash.sync` from the Ash DSL. Do not edit._
-
-**Domain:** `Axonn.Accounts`
-
-### `Axonn.Accounts.ApiIdempotencyKey`
-
-**Multitenancy:** `:attribute`, attribute `:tenant_id`.
-
-#### Attributes
-
-| Name | Type | Nullable | Public | Default |
-|---|---|---|---|---|
-| `body` | `Binary` | yes | yes | -- |
-| `expires_at` | `UtcDatetimeUsec` | no | yes | -- |
-| `fingerprint` | `Binary` | no | yes | -- |
-| `id` | `UUIDv7` | no | yes | _opaque (function)_ |
-| `key` | `String` | no | yes | -- |
-| `status` | `Integer` | yes | yes | -- |
-| `tenant_id` | `UUID` | no | yes | -- |
-| `token_id` | `UUID` | no | yes | -- |
-
-#### Identities
-
-- `unique_token_key`: `token_id`, `key`
-
-#### Actions
-
-- **`prune_expired`** (`action`) -- **escape hatch:** generic (`Axonn.Resource.Actions.Prune`)
-  - Runs `:prune` in every tenant; the `:prune` schedule calls it.
-- **`claim`** (`create`)
-  - Claims `key` for the token; a second claim of the same key fails on the identity.
-  - change set_attribute(attribute: `:expires_at`, value: _opaque (function)_)
-  - change `Axonn.Resource.Changes.ReportTenant`
-- **`prune`** (`destroy`)
-  - Removes the keys past their lifetime, in every tenant.
-  - change filter(filter: `expires_at <= now()`)
-  - change `Axonn.Resource.Changes.ReportTenant`
-- **`release`** (`destroy`)
-  - Frees the key after a request that failed on the platform's side.
-  - change `Axonn.Resource.Changes.ReportTenant`
-- **`by_key`** (`read`)
-  - The live claim of `key` by the token.
-  - arg `key`: `String`, nullable no
-  - arg `token_id`: `UUID`, nullable no
-  - filter `(token_id == {:_arg, :token_id}) and (key == {:_arg, :key}) and (expires_at > now())`
-- **`read`** (`read`, primary)
-  - The tenant's idempotency keys.
-- **`settle`** (`update`)
-  - Records the answer the claimed request got.
-  - change `Axonn.Resource.Changes.ReportTenant`
-
-#### Policies
-
-```
-When:
-  AshOban is performing this interaction
-Then:
-  authorize_if: action == :prune_expired
-  
-When:
-  action == :prune
-Then:
-  forbid_if: always true
-  
-When:
-  action.type in [:create, :read, :update, :destroy]
-Then:
-  authorize_if: tenant_id == {:_context, :tenant_id}
-```
-
-### `Axonn.Accounts.ApiToken`
-
-**Multitenancy:** `:attribute`, attribute `:tenant_id`.
-
-#### Attributes
-
-| Name | Type | Nullable | Public | Default |
-|---|---|---|---|---|
-| `expires_at` | `UtcDatetimeUsec` | yes | yes | -- |
-| `id` | `UUIDv7` | no | yes | _opaque (function)_ |
-| `inserted_at` | `UtcDatetimeUsec` | no | no | _opaque (function)_ |
-| `last_used_at` | `UtcDatetimeUsec` | yes | yes | -- |
-| `name` | `String` | no | yes | -- |
-| `prefix` | `String` | no | yes | -- |
-| `revoked_at` | `UtcDatetimeUsec` | yes | yes | -- |
-| `scopes` | `{:array, Ash.Type.String}` | no | yes | `[]` |
-| `secret_hash` | `Binary` | no | no | -- |
-| `tenant_id` | `UUID` | no | yes | -- |
-| `user_id` | `UUID` | no | yes | -- |
-
-#### Identities
-
-- `unique_secret_hash`: `secret_hash`
-
-#### Relationships
-
-- `user` (`belongs_to`) -> `Axonn.Accounts.User`
-
-#### Actions
-
-- **`authenticate`** (`action`) -- **escape hatch:** generic (`Ash.Resource.Action.ImplementationFunction`)
-  - The live token a presented secret names: not revoked, not expired. Records `last_used_at` at most once a minute. 
-  - arg `secret`: `String`, nullable no
-- **`issue`** (`create`)
-  - Issues a token for the scope's tenant, held by the acting member. The secret is in `__metadata__.secret` of the result and nowhere else. 
-  - change relate_actor(allow_nil?: `false`, relationship: `:user`)
-  - change `Axonn.Accounts.ApiToken.Changes.GenerateSecret`
-  - change `Axonn.Resource.Changes.ReportTenant`
-- **`by_secret_hash`** (`read`)
-  - The token with this secret hash, in any tenant. Read by `:authenticate` only.
-  - arg `secret_hash`: `Binary`, nullable no
-  - filter `secret_hash == {:_arg, :secret_hash}`
-- **`mine`** (`read`)
-  - The tenant's API tokens, newest first; never a secret.
-  - prepare build(options: `[sort: [inserted_at: :desc]]`)
-- **`read`** (`read`, primary)
-  - API tokens, filtered by the read policy to the scope's tenant.
-- **`revoke`** (`update`)
-  - Revokes the token; it never authenticates again.
-  - change set_attribute(attribute: `:revoked_at`, value: _opaque (function)_)
-  - change `Axonn.Resource.Changes.ReportTenant`
-- **`touch`** (`update`)
-  - Records that the token was just used.
-  - change set_attribute(attribute: `:last_used_at`, value: _opaque (function)_)
-  - change `Axonn.Resource.Changes.ReportTenant`
-
-#### Policies
-
-```
-When:
-  action == :authenticate
-Then:
-  authorize_if: always true
-  
-When:
-  action == :by_secret_hash
-Then:
-  forbid_if: always true
-  
-When:
-  action == :touch
-Then:
-  forbid_if: always true
-  
-When:
-  action == :issue
-Then:
-  authorize_if: actor is a member of the scope's tenant
-  
-When:
-  action.type == :read
-Then:
-  authorize_if: tenant_id == {:_context, :tenant_id}
-  
-When:
-  action == :revoke
-Then:
-  forbid_unless: actor is a member of the scope's tenant
-  authorize_if: tenant_id == {:_context, :tenant_id}
-```
-
-### `Axonn.Accounts.EmailDomainClaim`
-
-**Multitenancy:** none declared. Isolation for this resource is by placement or policy, not by strategy -- see the resource moduledoc for which, and why.
-
-#### Attributes
-
-| Name | Type | Nullable | Public | Default |
-|---|---|---|---|---|
-| `claimed_by_id` | `UUID` | no | yes | -- |
-| `domain` | `CiString` | no | yes | -- |
-| `id` | `UUIDv7` | no | yes | _opaque (function)_ |
-| `inserted_at` | `UtcDatetimeUsec` | no | no | _opaque (function)_ |
-| `joining_enabled` | `Boolean` | no | yes | `false` |
-| `tenant_id` | `UUID` | no | yes | -- |
-| `verification_token` | `String` | no | yes | -- |
-| `verified_at` | `UtcDatetimeUsec` | yes | yes | -- |
-
-#### Identities
-
-- `unique_claim`: `tenant_id`, `domain`
-
-#### Relationships
-
-- `claimed_by` (`belongs_to`) -> `Axonn.Accounts.User`
-
-#### Actions
-
-- **`claim`** (`create`)
-  - Claims an email domain for an organization. The domain must be the tail of the acting member's own confirmed address. The claim starts unverified, with joining off and a fresh token to publish. 
-  - change `Axonn.Accounts.EmailDomainClaim.Changes.NormalizeJoinDomain`
-  - change `Axonn.Accounts.EmailDomainClaim.Changes.SetClaimant`
-  - change `Axonn.Accounts.EmailDomainClaim.Changes.MintJoinToken`
-  - validate `Axonn.Accounts.EmailDomainClaim.Validations.OwnConfirmedDomain`
-  - validate `Axonn.Accounts.Validations.HouseAdmitsOperatorAccounts`
-  - change `Axonn.Resource.Changes.ReportTenant`
-- **`release`** (`destroy`)
-  - Removes a claim. Nobody is admitted through it afterwards; the members it admitted stay members. 
-  - change `Axonn.Resource.Changes.ReportTenant`
-- **`for_tenant`** (`read`)
-  - One organization's claims, by domain, with each one's token and state.
-  - arg `tenant_id`: `UUID`, nullable no
-  - filter `tenant_id == {:_arg, :tenant_id}`
-  - prepare build(options: `[sort: [domain: :asc]]`)
-- **`joinable_for_domain`** (`read`)
-  - The claims on one domain that are both verified and joining-enabled: the organizations a person holding a confirmed address there may be offered. 
-  - arg `domain`: `CiString`, nullable no
-  - filter `(domain == {:_arg, :domain}) and not is_nil(verified_at) and (joining_enabled == true)`
-- **`read`** (`read`, primary)
-  - Every claim. Platform-side only; a member reads `for_tenant`.
-- **`unverified_before`** (`read`)
-  - Claims still unproven that were made before `cutoff`. Read by both sweeps: with a cutoff of now it is every pending claim, with a cutoff of now minus the window it is every expired one. 
-  - arg `cutoff`: `UtcDatetimeUsec`, nullable no
-  - filter `is_nil(verified_at) and (inserted_at < {:_arg, :cutoff})`
-  - prepare build(options: `[sort: [inserted_at: :asc]]`)
-- **`mark_verified`** (`update`)
-  - Records that the claim's own token was found at its label. Sets `verified_at` and nothing else: it does not turn joining on. 
-  - change set_attribute(attribute: `:verified_at`, value: _opaque (function)_)
-  - change `Axonn.Resource.Changes.ReportTenant`
-- **`set_joining`** (`update`)
-  - Turns automatic joining on or off. On an unverified claim this is stored and admits nobody until the claim is proved. 
-  - arg `enabled`: `Boolean`, nullable no
-  - change set_attribute(attribute: `:joining_enabled`, value: arg(enabled))
-  - change `Axonn.Resource.Changes.ReportTenant`
-
-#### Resource-level changes
-
-Applied to every action of the matching type, not to one action.
-
-- change `Axonn.Resource.Changes.Audit`
-
-#### Policies
-
-```
-When:
-  actor.platform_admin? == true
-Then:
-  authorize_if: always true
-  
-When:
-  actor is an enabled operator
-Then:
-  authorize_if: always true
-  
-When:
-  action in [:claim, :for_tenant]
-Then:
-  authorize_if: actor is a member of the organization the request names
-  
-When:
-  action in [:set_joining, :release]
-Then:
-  authorize_if: actor is a member of the organization this claim belongs to
-  
-When:
-  action in [:read, :mark_verified, :unverified_before, :joinable_for_domain]
-Then:
-  forbid_if: always true
-```
-
-### `Axonn.Accounts.Event`
-
-**Multitenancy:** none declared. Isolation for this resource is by placement or policy, not by strategy -- see the resource moduledoc for which, and why.
-
-#### Attributes
-
-| Name | Type | Nullable | Public | Default |
-|---|---|---|---|---|
-| `action` | `Atom` | no | no | -- |
-| `action_type` | `Atom` | no | no | -- |
-| `actor_user_id` | `UUID` | yes | no | -- |
-| `changed_attributes` | `Map` | no | no | `%{}` |
-| `data` | `Map` | no | no | `%{}` |
-| `id` | `UUIDv7` | no | no | _opaque (function)_ |
-| `metadata` | `Map` | no | no | `%{}` |
-| `occurred_at` | `UtcDatetimeUsec` | no | no | _opaque (function)_ |
-| `record_id` | `UUID` | no | no | -- |
-| `resource` | `Atom` | no | no | -- |
-| `version` | `Integer` | no | no | `1` |
-
-#### Actions
-
-- **`replay`** (`action`) -- **escape hatch:** generic (`AshEvents.EventLog.Actions.Replay`)
-  - arg `last_event_id`: `UUIDv7`, nullable yes
-  - arg `point_in_time`: `UtcDatetimeUsec`, nullable yes
-- **`create`** (`create`)
-- **`for_tenant`** (`read`)
-  - Every recorded act concerning one organization, newest first.
-  - arg `tenant_id`: `UUID`, nullable no
-  - filter `fragment("? ->> 'tenant_id'",  metadata) == type({:_arg, :tenant_id},  :string)`
-  - prepare build(options: `[sort: [occurred_at: :desc, id: :desc]]`)
-- **`read`** (`read`, primary)
-  - The whole identity audit log, across every organization. The tenant-scoped view of it is `:for_tenant`; this action is reachable only through the platform-admin bypass. 
-
-#### Resource-level changes
-
-Applied to every action of the matching type, not to one action.
-
-- change `Axonn.Resource.Changes.Audit`
-
-#### Policies
-
-```
-When:
-  actor.platform_admin? == true
-Then:
-  authorize_if: always true
-  
-When:
-  actor is an enabled operator
-Then:
-  authorize_if: always true
-  
-When:
-  action == :for_tenant
-Then:
-  authorize_if: actor is a member of the organization the request names
-```
-
-### `Axonn.Accounts.GuidancePreference`
-
-**Multitenancy:** none declared. Isolation for this resource is by placement or policy, not by strategy -- see the resource moduledoc for which, and why.
-
-#### Attributes
-
-| Name | Type | Nullable | Public | Default |
-|---|---|---|---|---|
-| `id` | `UUIDv7` | no | yes | _opaque (function)_ |
-| `kind` | `Atom` | no | yes | -- |
-| `muted` | `Boolean` | no | yes | `false` |
-| `user_id` | `UUID` | no | yes | -- |
-
-#### Identities
-
-- `unique_kind`: `user_id`, `kind`
-
-#### Relationships
-
-- `user` (`belongs_to`) -> `Axonn.Accounts.User`
-
-#### Actions
-
-- **`set`** (`create`)
-  - Records one person's answer for one kind of guide. Setting the same kind again updates that record rather than adding one.
-  - change `Axonn.Resource.Changes.ReportTenant`
-- **`for_actor`** (`read`)
-  - Every guidance preference the acting person holds.
-  - prepare build(options: `[sort: [kind: :asc]]`)
-
-#### Resource-level changes
-
-Applied to every action of the matching type, not to one action.
-
-- validate `Axonn.Accounts.Validations.Declared`(field: `:kind`, among: `:kinds`)
-
-#### Policies
-
-```
-When:
-  action.type == :read
-Then:
-  authorize_if: user_id == {:_actor, :id}
-  
-When:
-  action.type == :create
-Then:
-  authorize_if: relating this.user to the actor
-```
-
-### `Axonn.Accounts.Invitation`
-
-**Multitenancy:** none declared. Isolation for this resource is by placement or policy, not by strategy -- see the resource moduledoc for which, and why.
-
-#### Attributes
-
-| Name | Type | Nullable | Public | Default |
-|---|---|---|---|---|
-| `accepted_at` | `UtcDatetimeUsec` | yes | yes | -- |
-| `email` | `CiString` | no | yes | -- |
-| `expires_at` | `UtcDatetimeUsec` | no | yes | _opaque (function)_ |
-| `id` | `UUIDv7` | no | yes | _opaque (function)_ |
-| `inserted_at` | `UtcDatetimeUsec` | no | no | _opaque (function)_ |
-| `invited_by_id` | `UUID` | yes | yes | -- |
-| `superseded_by_id` | `UUID` | yes | yes | -- |
-| `tenant_id` | `UUID` | no | yes | -- |
-
-#### Relationships
-
-- `invited_by` (`belongs_to`) -> `Axonn.Accounts.User`
-
-#### Actions
-
-- **`invite`** (`create`) -- **escape hatch:** manual
-  - Invites an email address to one organization (FR-012).
-  - change `AshEvents.Events.Changes.StoreChangesetParams`
-  - change `AshEvents.Events.Changes.ApplyReplayPrimaryKey`
-  - change `AshEvents.Events.ReplayChangeWrapper`(change: `%Ash.Resource.Change{change: {Axonn.Accounts.Invitation.Changes.AttributeIssueToActor, []}, on: nil, only_when_valid?: false, description: nil, always_atomic?: false, where: [], __spark_metadata__: :_elided}`)
-  - change `AshEvents.Events.ReplayChangeWrapper`(change: `%Ash.Resource.Change{change: {Axonn.Accounts.Invitation.Changes.RecordAuditSubject, []}, on: nil, only_when_valid?: false, description: nil, always_atomic?: false, where: [], __spark_metadata__: :_elided}`)
-  - change `AshEvents.Events.ReplayValidationWrapper`(message: `nil`, validation: `%Ash.Resource.Validation{validation: {Axonn.Accounts.Validations.HouseAdmitsOperatorAccounts, []}, module: Axonn.Accounts.Validations.HouseAdmitsOperatorAccounts, opts: [], only_when_valid?: false, description: nil, message: nil, before_action?: false, always_atomic?: false, where: [], on: [], __spark_metadata__: :_elided}`)
-  - change `AshEvents.Events.ReplayChangeWrapper`(change: `%Ash.Resource.Change{change: {Axonn.Resource.Effects.Changes.Record, [effect: :send_invitation]}, on: nil, only_when_valid?: true, description: nil, always_atomic?: false, where: [], __spark_metadata__: :_elided}`)
-  - change `AshEvents.Events.ReplayChangeWrapper`(change: `%Ash.Resource.Change{change: {Axonn.Resource.Changes.ReportTenant, []}, on: nil, only_when_valid?: true, description: nil, always_atomic?: false, where: [], __spark_metadata__: :_elided}`)
-  - change `AshEvents.Events.ReplayChangeWrapper`(change: `%Ash.Resource.Change{change: {Axonn.Resource.Changes.RecordFunnelStep, [funnel: :collaboration, step: :invited]}, on: nil, only_when_valid?: true, description: nil, always_atomic?: false, where: [], __spark_metadata__: :_elided}`)
-  - change `AshEvents.Events.Changes.ApplyChangedAttributes`(replay_config: `[]`)
-- **`reissue`** (`create`) -- **escape hatch:** manual
-  - The replacement row a resend creates (`accounts/FR-023`). Called only by `Changes.Supersede`, inside the resend's transaction; issued by the platform, so no member is recorded, and mailed by its `:send_invitation` effect. 
-  - change `AshEvents.Events.Changes.StoreChangesetParams`
-  - change `AshEvents.Events.Changes.ApplyReplayPrimaryKey`
-  - change `AshEvents.Events.ReplayChangeWrapper`(change: `%Ash.Resource.Change{change: {Axonn.Accounts.Invitation.Changes.RecordAuditSubject, []}, on: nil, only_when_valid?: false, description: nil, always_atomic?: false, where: [], __spark_metadata__: :_elided}`)
-  - change `AshEvents.Events.ReplayChangeWrapper`(change: `%Ash.Resource.Change{change: {Axonn.Resource.Effects.Changes.Record, [effect: :send_invitation]}, on: nil, only_when_valid?: true, description: nil, always_atomic?: false, where: [], __spark_metadata__: :_elided}`)
-  - change `AshEvents.Events.ReplayChangeWrapper`(change: `%Ash.Resource.Change{change: {Axonn.Resource.Changes.ReportTenant, []}, on: nil, only_when_valid?: true, description: nil, always_atomic?: false, where: [], __spark_metadata__: :_elided}`)
-  - change `AshEvents.Events.Changes.ApplyChangedAttributes`(replay_config: `[]`)
-- **`pending_for_email`** (`read`)
-  - Unaccepted, unexpired invitations addressed to one address.
-  - arg `email`: `CiString`, nullable no
-  - filter `(email == {:_arg, :email}) and is_nil(accepted_at) and (expires_at > now())`
-  - prepare build(options: `[sort: [inserted_at: :asc]]`)
-- **`pending_for_tenant`** (`read`)
-  - Unaccepted, unexpired invitations issued for one organization.
-  - arg `tenant_id`: `UUID`, nullable no
-  - filter `(tenant_id == {:_arg, :tenant_id}) and is_nil(accepted_at) and (expires_at > now())`
-  - prepare build(options: `[sort: [inserted_at: :asc]]`)
-- **`read`** (`read`, primary)
-  - Invitations the actor may see: the ones addressed to their email address, and the ones they issued themselves. An organization's pending list is `:pending_for_tenant`. 
-- **`accept`** (`update`) -- **escape hatch:** manual
-  - Accepts an invitation, granting the actor membership (FR-013, FR-014).
-  - change `AshEvents.Events.Changes.StoreChangesetParams`
-  - change `AshEvents.Events.Changes.ApplyReplayPrimaryKey`
-  - change `AshEvents.Events.ReplayValidationWrapper`(message: `nil`, validation: `%Ash.Resource.Validation{validation: {Axonn.Accounts.Invitation.Validations.Acceptable, []}, module: Axonn.Accounts.Invitation.Validations.Acceptable, opts: [], only_when_valid?: false, description: nil, message: nil, before_action?: false, always_atomic?: false, where: [], on: [], __spark_metadata__: :_elided}`)
-  - change `AshEvents.Events.ReplayChangeWrapper`(change: `%Ash.Resource.Change{change: {Axonn.Accounts.Invitation.Changes.ArbitrateSingleUse, []}, on: nil, only_when_valid?: false, description: nil, always_atomic?: false, where: [], __spark_metadata__: :_elided}`)
-  - change `AshEvents.Events.ReplayChangeWrapper`(change: `%Ash.Resource.Change{change: {Ash.Resource.Change.SetAttribute, [value: &DateTime.utc_now/0, attribute: :accepted_at]}, on: nil, only_when_valid?: false, description: nil, always_atomic?: false, where: [], __spark_metadata__: :_elided}`)
-  - change `AshEvents.Events.ReplayChangeWrapper`(change: `%Ash.Resource.Change{change: {Axonn.Accounts.Invitation.Changes.RecordAuditSubject, []}, on: nil, only_when_valid?: false, description: nil, always_atomic?: false, where: [], __spark_metadata__: :_elided}`)
-  - change `AshEvents.Events.ReplayChangeWrapper`(change: `%Ash.Resource.Change{change: {Axonn.Accounts.Invitation.Changes.GrantMembership, []}, on: nil, only_when_valid?: false, description: nil, always_atomic?: false, where: [], __spark_metadata__: :_elided}`)
-  - change `AshEvents.Events.ReplayChangeWrapper`(change: `%Ash.Resource.Change{change: {Axonn.Accounts.Invitation.Changes.ClearJoinExclusion, []}, on: nil, only_when_valid?: false, description: nil, always_atomic?: false, where: [], __spark_metadata__: :_elided}`)
-  - change `AshEvents.Events.ReplayChangeWrapper`(change: `%Ash.Resource.Change{change: {Axonn.Resource.Changes.ReportTenant, []}, on: nil, only_when_valid?: true, description: nil, always_atomic?: false, where: [], __spark_metadata__: :_elided}`)
-  - change `AshEvents.Events.Changes.ApplyChangedAttributes`(replay_config: `[]`)
-- **`resend`** (`update`) -- **escape hatch:** manual
-  - Replaces a pending invitation's link (`accounts/FR-023`): a new invitation for the same address and organization with a fresh expiry, this one expired now and pointed at it, and the new one mailed by its effect. Refused unless pending. An operator's act, with a reason, audited. 
-  - change `AshEvents.Events.Changes.StoreChangesetParams`
-  - change `AshEvents.Events.Changes.ApplyReplayPrimaryKey`
-  - change `AshEvents.Events.ReplayValidationWrapper`(message: `nil`, validation: `%Ash.Resource.Validation{validation: {Axonn.Accounts.Invitation.Validations.Resendable, []}, module: Axonn.Accounts.Invitation.Validations.Resendable, opts: [], only_when_valid?: false, description: nil, message: nil, before_action?: false, always_atomic?: false, where: [], on: [], __spark_metadata__: :_elided}`)
-  - change `AshEvents.Events.ReplayChangeWrapper`(change: `%Ash.Resource.Change{change: {Axonn.Accounts.Invitation.Changes.Supersede, []}, on: nil, only_when_valid?: false, description: nil, always_atomic?: false, where: [], __spark_metadata__: :_elided}`)
-  - change `AshEvents.Events.ReplayChangeWrapper`(change: `%Ash.Resource.Change{change: {Axonn.Accounts.Invitation.Changes.RecordAuditSubject, []}, on: nil, only_when_valid?: false, description: nil, always_atomic?: false, where: [], __spark_metadata__: :_elided}`)
-  - change `AshEvents.Events.ReplayChangeWrapper`(change: `%Ash.Resource.Change{change: {Axonn.Resource.Changes.ReportTenant, []}, on: nil, only_when_valid?: true, description: nil, always_atomic?: false, where: [], __spark_metadata__: :_elided}`)
-  - change `AshEvents.Events.Changes.ApplyChangedAttributes`(replay_config: `[]`)
-
-#### Resource-level changes
-
-Applied to every action of the matching type, not to one action.
-
-- change `Axonn.Resource.Changes.Audit`
-
-#### Policies
-
-```
-When:
-  actor.platform_admin? == true
-Then:
-  authorize_if: always true
-  
-When:
-  actor is an enabled operator
-Then:
-  authorize_if: always true
-  
-When:
-  action == :pending_for_tenant
-Then:
-  authorize_if: actor is a member of the organization the request names
-  
-When:
-  action.type == :read
-Then:
-  authorize_if: email == {:_actor, :email}
-  authorize_if: not is_nil(invited_by_id) and (invited_by_id == {:_actor, :id})
-  
-When:
-  action == :invite
-Then:
-  authorize_if: actor is a member of the organization the request names
-  
-When:
-  action == :accept
-Then:
-  authorize_if: email == {:_actor, :email}
-```
-
-### `Axonn.Accounts.JoinExclusion`
-
-**Multitenancy:** none declared. Isolation for this resource is by placement or policy, not by strategy -- see the resource moduledoc for which, and why.
-
-#### Attributes
-
-| Name | Type | Nullable | Public | Default |
-|---|---|---|---|---|
-| `excluded_at` | `UtcDatetimeUsec` | no | yes | -- |
-| `id` | `UUIDv7` | no | yes | _opaque (function)_ |
-| `tenant_id` | `UUID` | no | yes | -- |
-| `user_id` | `UUID` | no | yes | -- |
-
-#### Identities
-
-- `unique_exclusion`: `user_id`, `tenant_id`
-
-#### Actions
-
-- **`record`** (`create`)
-  - Remembers that a person was withdrawn from an organization. A second withdrawal refreshes the time rather than adding a row. 
-  - change set_attribute(attribute: `:excluded_at`, value: _opaque (function)_)
-  - change `Axonn.Resource.Changes.ReportTenant`
-- **`clear`** (`destroy`)
-  - Lifts an exclusion. What accepting an invitation to the organization does.
-  - change `Axonn.Resource.Changes.ReportTenant`
-- **`for_user_in_tenant`** (`read`)
-  - The exclusion keeping one person from being offered one organization, if any.
-  - arg `tenant_id`: `UUID`, nullable no
-  - arg `user_id`: `UUID`, nullable no
-  - filter `(user_id == {:_arg, :user_id}) and (tenant_id == {:_arg, :tenant_id})`
-- **`read`** (`read`, primary)
-  - Every exclusion. Platform-side only.
-
-#### Resource-level changes
-
-Applied to every action of the matching type, not to one action.
-
-- change `Axonn.Resource.Changes.Audit`
-
-#### Policies
-
-```
-When:
-  actor.platform_admin? == true
-Then:
-  authorize_if: always true
-  
-When:
-  actor is an enabled operator
-Then:
-  authorize_if: always true
-  
-When:
-  always true
-Then:
-  forbid_if: always true
-```
-
-### `Axonn.Accounts.Membership`
-
-**Multitenancy:** none declared. Isolation for this resource is by placement or policy, not by strategy -- see the resource moduledoc for which, and why.
-
-#### Attributes
-
-| Name | Type | Nullable | Public | Default |
-|---|---|---|---|---|
-| `granted_at` | `UtcDatetimeUsec` | no | yes | _opaque (function)_ |
-| `granted_by_id` | `UUID` | yes | yes | -- |
-| `id` | `UUIDv7` | no | yes | _opaque (function)_ |
-| `tenant_id` | `UUID` | no | yes | -- |
-| `user_id` | `UUID` | no | yes | -- |
-
-#### Identities
-
-- `unique_user_tenant`: `user_id`, `tenant_id`
-
-#### Relationships
-
-- `granted_by` (`belongs_to`) -> `Axonn.Accounts.User`
-- `tenant` (`has_one`) -> `Axonn.Tenancy.Tenant`
-- `user` (`belongs_to`) -> `Axonn.Accounts.User`
-
-#### Actions
-
-- **`grant`** (`create`) -- **escape hatch:** manual
-  - Grants a user membership in an organization.
-  - change `AshEvents.Events.Changes.StoreChangesetParams`
-  - change `AshEvents.Events.Changes.ApplyReplayPrimaryKey`
-  - change `AshEvents.Events.ReplayValidationWrapper`(message: `nil`, validation: `%Ash.Resource.Validation{validation: {Axonn.Accounts.Validations.HouseAdmitsOperatorAccounts, [admit: :operator_accounts]}, module: Axonn.Accounts.Validations.HouseAdmitsOperatorAccounts, opts: [admit: :operator_accounts], only_when_valid?: false, description: nil, message: nil, before_action?: false, always_atomic?: false, where: [], on: [], __spark_metadata__: :_elided}`)
-  - change `AshEvents.Events.ReplayChangeWrapper`(change: `%Ash.Resource.Change{change: {Axonn.Accounts.Membership.Changes.AttributeGrantToActor, []}, on: nil, only_when_valid?: false, description: nil, always_atomic?: false, where: [], __spark_metadata__: :_elided}`)
-  - change `AshEvents.Events.ReplayChangeWrapper`(change: `%Ash.Resource.Change{change: {Axonn.Accounts.Membership.Changes.RecordAuditSubject, []}, on: nil, only_when_valid?: false, description: nil, always_atomic?: false, where: [], __spark_metadata__: :_elided}`)
-  - change `AshEvents.Events.ReplayChangeWrapper`(change: `%Ash.Resource.Change{change: {Axonn.Accounts.Membership.Changes.BroadcastMembershipChange, [message: :membership_granted]}, on: nil, only_when_valid?: false, description: nil, always_atomic?: false, where: [], __spark_metadata__: :_elided}`)
-  - change `AshEvents.Events.ReplayChangeWrapper`(change: `%Ash.Resource.Change{change: {Axonn.Resource.Changes.ReportTenant, []}, on: nil, only_when_valid?: true, description: nil, always_atomic?: false, where: [], __spark_metadata__: :_elided}`)
-  - change `AshEvents.Events.Changes.ApplyChangedAttributes`(replay_config: `[]`)
-- **`withdraw`** (`destroy`) -- **escape hatch:** manual
-  - Ends a grant. Emits the audit event that names the organization it ended in.
-  - change `AshEvents.Events.Changes.StoreChangesetParams`
-  - change `AshEvents.Events.Changes.ApplyReplayPrimaryKey`
-  - change `AshEvents.Events.ReplayChangeWrapper`(change: `%Ash.Resource.Change{change: {Axonn.Accounts.Membership.Changes.RecordAuditSubject, []}, on: nil, only_when_valid?: false, description: nil, always_atomic?: false, where: [], __spark_metadata__: :_elided}`)
-  - change `AshEvents.Events.ReplayChangeWrapper`(change: `%Ash.Resource.Change{change: {Axonn.Accounts.Membership.Changes.RecordJoinExclusion, []}, on: nil, only_when_valid?: false, description: nil, always_atomic?: false, where: [], __spark_metadata__: :_elided}`)
-  - change `AshEvents.Events.ReplayChangeWrapper`(change: `%Ash.Resource.Change{change: {Axonn.Accounts.Membership.Changes.BroadcastMembershipChange, [message: :membership_withdrawn]}, on: nil, only_when_valid?: false, description: nil, always_atomic?: false, where: [], __spark_metadata__: :_elided}`)
-  - change `AshEvents.Events.ReplayChangeWrapper`(change: `%Ash.Resource.Change{change: {Axonn.Resource.Changes.ReportTenant, []}, on: nil, only_when_valid?: true, description: nil, always_atomic?: false, where: [], __spark_metadata__: :_elided}`)
-  - change `AshEvents.Events.Changes.ApplyChangedAttributes`(replay_config: `[]`)
-- **`for_tenant`** (`read`)
-  - Every grant referencing one organization.
-  - arg `tenant_id`: `UUID`, nullable no
-  - filter `tenant_id == {:_arg, :tenant_id}`
-  - prepare build(options: `[sort: [granted_at: :asc]]`)
-- **`for_user`** (`read`)
-  - Every organization one user is a member of.
-  - arg `user_id`: `UUID`, nullable no
-  - filter `user_id == {:_arg, :user_id}`
-  - prepare build(options: `[sort: [granted_at: :asc]]`)
-- **`for_user_in_tenant`** (`read`)
-  - The one membership binding a user to an organization, if it exists.
-  - arg `tenant_id`: `UUID`, nullable no
-  - arg `user_id`: `UUID`, nullable no
-  - filter `(user_id == {:_arg, :user_id}) and (tenant_id == {:_arg, :tenant_id})`
-- **`read`** (`read`, primary)
-  - The actor's own grants, and no one else's. An organization's roster is `:roster_for_tenant`. 
-- **`roster_for_tenant`** (`read`)
-  - Every grant referencing one organization, read by a member of it.
-  - arg `tenant_id`: `UUID`, nullable no
-  - filter `tenant_id == {:_arg, :tenant_id}`
-  - prepare build(options: `[sort: [granted_at: :asc]]`)
-- **`ash_events_replay_grant_update`** (`update`)
-  - Auto-generated by AshEvents for replaying grant upsert events onto existing records. Not callable outside of event replay.
-  - validate `AshEvents.Events.Validations.ReplayOnly`
-
-#### Resource-level changes
-
-Applied to every action of the matching type, not to one action.
-
-- change `Axonn.Resource.Changes.Audit`
-
-#### Policies
-
-```
-When:
-  actor.platform_admin? == true
-Then:
-  authorize_if: always true
-  
-When:
-  actor is an enabled operator
-Then:
-  authorize_if: always true
-  
-When:
-  action == :roster_for_tenant
-Then:
-  authorize_if: actor is a member of the organization the request names
-  
-When:
-  action.type == :read
-Then:
-  authorize_if: user_id == {:_actor, :id}
-  
-When:
-  action == :withdraw
-Then:
-  authorize_if: actor is a member of the organization this membership belongs to
-```
-
-### `Axonn.Accounts.MessengerLink`
-
-**Multitenancy:** none declared. Isolation for this resource is by placement or policy, not by strategy -- see the resource moduledoc for which, and why.
-
-#### Attributes
-
-| Name | Type | Nullable | Public | Default |
-|---|---|---|---|---|
-| `address` | `String` | yes | yes | -- |
-| `channel` | `Atom` | no | yes | -- |
-| `disabled_at` | `UtcDatetimeUsec` | yes | yes | -- |
-| `disabled_reason` | `Atom` | yes | yes | -- |
-| `id` | `UUIDv7` | no | yes | _opaque (function)_ |
-| `linked_at` | `UtcDatetimeUsec` | yes | yes | -- |
-| `token_expires_at` | `UtcDatetimeUsec` | yes | no | -- |
-| `token_hash` | `Binary` | yes | no | -- |
-| `user_id` | `UUID` | no | yes | -- |
-
-#### Identities
-
-- `one_per_channel`: `user_id`, `channel`
-
-#### Relationships
-
-- `user` (`belongs_to`) -> `Axonn.Accounts.User`
-
-#### Actions
-
-- **`offer`** (`create`)
-  - Issues the acting person a one-time token for linking a chat on `channel`, valid for 15 minutes; any chat already linked stays until a new one is. The token is in `__metadata__.token` of the result and nowhere else.
-  - change set_attribute(attribute: `:user_id`, value: `{:_actor, :id}`)
-  - change `Axonn.Accounts.MessengerLink.Changes.IssueToken`(lifetime: `900`)
-  - change `Axonn.Resource.Changes.ReportTenant`
-- **`at_address`** (`read`)
-  - Every enabled link to one chat. Read by the bot's handler and the channel port.
-  - arg `address`: `String`, nullable no
-  - arg `channel`: `Atom`, nullable no
-  - filter `(channel == {:_arg, :channel}) and (address == {:_arg, :address}) and is_nil(disabled_at)`
-- **`by_token`** (`read`)
-  - The link a token was issued for, by the token's hash. Read by the bot's handler.
-  - arg `channel`: `Atom`, nullable no
-  - arg `token_hash`: `Binary`, nullable no
-  - filter `(channel == {:_arg, :channel}) and (token_hash == {:_arg, :token_hash})`
-- **`enabled_for`** (`read`)
-  - One person's enabled links. Read by the notification path, which has no actor.
-  - arg `user_id`: `UUID`, nullable no
-  - filter `(user_id == {:_arg, :user_id}) and not is_nil(address) and is_nil(disabled_at)`
-- **`mine`** (`read`)
-  - The acting person's messenger links.
-  - filter `user_id == {:_actor, :id}`
-- **`disable`** (`update`)
-  - Stops delivery to the linked chat: the person unlinked it, sent /stop, or blocked the bot.
-  - arg `reason`: `Atom`, nullable no
-  - change set_attribute(attribute: `:disabled_at`, value: _opaque (function)_)
-  - change set_attribute(attribute: `:disabled_reason`, value: arg(reason))
-  - change `Axonn.Accounts.MessengerLink.Changes.Broadcast`
-  - change `Axonn.Resource.Changes.ReportTenant`
-- **`link`** (`update`)
-  - Spends an unexpired token and makes `address` the person's chat on the channel, replacing any earlier one, and switches the product's urgent subjects on there.
-  - arg `address`: `String`, nullable no
-  - arg `token`: `String`, nullable no
-  - change `Axonn.Accounts.MessengerLink.Changes.Link`
-  - change `Axonn.Accounts.MessengerLink.Changes.Broadcast`
-  - change `Axonn.Resource.Changes.ReportTenant`
-
-#### Resource-level changes
-
-Applied to every action of the matching type, not to one action.
-
-- validate `Axonn.Accounts.Validations.Declared`(field: `:channel`, among: `:channels`)
-
-#### Policies
-
-```
-When:
-  action == :offer
-Then:
-  authorize_if: relating this.user to the actor
-  
-When:
-  action in [:mine, :disable]
-Then:
-  authorize_if: record.user == actor
-```
-
-### `Axonn.Accounts.NotificationPreference`
-
-**Multitenancy:** none declared. Isolation for this resource is by placement or policy, not by strategy -- see the resource moduledoc for which, and why.
-
-#### Attributes
-
-| Name | Type | Nullable | Public | Default |
-|---|---|---|---|---|
-| `channel` | `Atom` | no | yes | `:email` |
-| `enabled` | `Boolean` | no | yes | `false` |
-| `id` | `UUIDv7` | no | yes | _opaque (function)_ |
-| `subject` | `Atom` | no | yes | -- |
-| `subject_ref` | `UUID` | yes | yes | -- |
-| `tenant_id` | `UUID` | no | yes | -- |
-| `user_id` | `UUID` | no | yes | -- |
-
-#### Identities
-
-- `unique_preference`: `user_id`, `tenant_id`, `subject`, `subject_ref`, `channel`
-
-#### Relationships
-
-- `user` (`belongs_to`) -> `Axonn.Accounts.User`
-
-#### Actions
-
-- **`set`** (`create`)
-  - Records one person's answer for one subject in one organization. Setting the same preference again updates that record rather than adding one.
-  - change `Axonn.Resource.Changes.ReportTenant`
-- **`switch_on_unless_answered`** (`create`)
-  - Turns one subject on for one channel unless the person already answered for that subject and channel, whose answer stands (`accounts/FR-045`).
-  - change set_attribute(attribute: `:enabled`, value: `true`)
-  - change `Axonn.Resource.Changes.ReportTenant`
-- **`declined_email_for`** (`read`)
-  - Everyone who turned one subject off on email in one organization. Read by the notification path for a subject that is on by default.
-  - arg `subject`: `Atom`, nullable no
-  - arg `subject_ref`: `UUID`, nullable yes
-  - arg `tenant_id`: `UUID`, nullable no
-  - filter `(tenant_id == {:_arg, :tenant_id}) and (subject == {:_arg, :subject}) and (channel == :email) and (enabled == false) and ((is_nil({:_arg, :subject_ref}) and is_nil(subject_ref)) or (subject_ref == {:_arg, :subject_ref}))`
-- **`enabled_for`** (`read`)
-  - Everyone who asked to be told about one subject in one organization. Read by the notification path, which has no actor.
-  - arg `subject`: `Atom`, nullable no
-  - arg `subject_ref`: `UUID`, nullable yes
-  - arg `tenant_id`: `UUID`, nullable no
-  - filter `(tenant_id == {:_arg, :tenant_id}) and (subject == {:_arg, :subject}) and (enabled == true) and ((is_nil({:_arg, :subject_ref}) and is_nil(subject_ref)) or (subject_ref == {:_arg, :subject_ref}))`
-- **`for_actor`** (`read`)
-  - Every notification preference the acting person holds for one organization.
-  - arg `tenant_id`: `UUID`, nullable no
-  - filter `tenant_id == {:_arg, :tenant_id}`
-  - prepare build(options: `[sort: [subject: :asc]]`)
-- **`held_by`** (`read`)
-  - One person's answers for one subject in one organization, every channel. Read by the notification path, which has no actor.
-  - arg `subject`: `Atom`, nullable no
-  - arg `subject_ref`: `UUID`, nullable yes
-  - arg `tenant_id`: `UUID`, nullable no
-  - arg `user_id`: `UUID`, nullable no
-  - filter `(user_id == {:_arg, :user_id}) and (tenant_id == {:_arg, :tenant_id}) and (subject == {:_arg, :subject}) and ((is_nil({:_arg, :subject_ref}) and is_nil(subject_ref)) or (subject_ref == {:_arg, :subject_ref}))`
-- **`on_channel`** (`read`)
-  - Every answer the acting person holds on one channel, in every organization.
-  - arg `channel`: `Atom`, nullable no
-  - filter `channel == {:_arg, :channel}`
-
-#### Resource-level changes
-
-Applied to every action of the matching type, not to one action.
-
-- validate `Axonn.Accounts.Validations.Declared`(field: `:subject`, among: `:subjects`)
-- validate `Axonn.Accounts.Validations.Declared`(field: `:channel`, among: `:channels`)
-
-#### Policies
-
-```
-When:
-  action.type == :read
-Then:
-  authorize_if: user_id == {:_actor, :id}
-  
-When:
-  action.type == :create
-Then:
-  authorize_if: relating this.user to the actor
-```
-
-### `Axonn.Accounts.Passkey`
-
-**Multitenancy:** none declared. Isolation for this resource is by placement or policy, not by strategy -- see the resource moduledoc for which, and why.
-
-#### Attributes
-
-| Name | Type | Nullable | Public | Default |
-|---|---|---|---|---|
-| `aaguid` | `Binary` | yes | yes | -- |
-| `backed_up?` | `Boolean` | no | yes | `false` |
-| `credential_id` | `Binary` | no | yes | -- |
-| `id` | `UUIDv7` | no | yes | _opaque (function)_ |
-| `inserted_at` | `UtcDatetimeUsec` | no | yes | _opaque (function)_ |
-| `last_used_at` | `UtcDatetimeUsec` | yes | yes | -- |
-| `name` | `String` | no | yes | -- |
-| `public_key` | `Binary` | no | no | -- |
-| `sign_count` | `Integer` | no | no | `0` |
-| `transports` | `{:array, Ash.Type.String}` | yes | yes | -- |
-| `user_id` | `UUID` | no | yes | -- |
-
-#### Identities
-
-- `unique_credential_id`: `credential_id`
-
-#### Relationships
-
-- `user` (`belongs_to`) -> `Axonn.Accounts.User`
-
-#### Actions
-
-- **`register`** (`create`)
-  - Adds a passkey from a verified registration response to a `:register` challenge.
-  - arg `challenge_id`: `UUID`, nullable no
-  - arg `response`: `Map`, nullable no
-  - change `Axonn.Passkeys.Changes.Register`(challenges: `Axonn.Accounts.PasskeyChallenge`, owner: `:user_id`, relying_party: `:studio`, user_verification: `"preferred"`)
-  - change `Axonn.Accounts.Passkey.Changes.NotifyAdded`
-  - change `Axonn.Resource.Changes.ReportTenant`
-- **`remove`** (`destroy`)
-  - Removes a passkey; it no longer signs anyone in.
-  - change `Axonn.Resource.Changes.ReportTenant`
-- **`mine`** (`read`)
-  - The actor's own passkeys, oldest first.
-  - filter `user_id == {:_actor, :id}`
-  - prepare build(options: `[sort: [inserted_at: :asc]]`)
-- **`read`** (`read`, primary)
-  - Every passkey row; policies narrow it to the owner.
-- **`record_use`** (`update`)
-  - Records a verified sign-in: the signature counter, the backup state and the time.
-  - arg `sign_count`: `Integer`, nullable no
-  - change set_attribute(attribute: `:sign_count`, value: arg(sign_count))
-  - change set_attribute(attribute: `:last_used_at`, value: _opaque (function)_)
-  - change `Axonn.Resource.Changes.ReportTenant`
-- **`rename`** (`update`)
-  - Renames a passkey.
-  - change `Axonn.Resource.Changes.ReportTenant`
-
-#### Policies
-
-```
-When:
-  action == :register
-Then:
-  forbid_unless: actor is a customer account
-  authorize_if: always true
-  
-When:
-  action in [:read, :mine, :rename, :remove]
-Then:
-  authorize_if: record.user == actor
-```
-
-### `Axonn.Accounts.PasskeyChallenge`
-
-**Multitenancy:** none declared. Isolation for this resource is by placement or policy, not by strategy -- see the resource moduledoc for which, and why.
-
-#### Attributes
-
-| Name | Type | Nullable | Public | Default |
-|---|---|---|---|---|
-| `ceremony` | `Atom` | no | yes | -- |
-| `challenge` | `Binary` | no | no | -- |
-| `expires_at` | `UtcDatetimeUsec` | no | yes | -- |
-| `id` | `UUIDv7` | no | yes | _opaque (function)_ |
-| `user_id` | `UUID` | yes | yes | -- |
-
-#### Actions
-
-- **`issue`** (`create`)
-  - Issues a single-use challenge for one ceremony.
-  - change `Axonn.Passkeys.Changes.IssueChallenge`
-  - change `Axonn.Resource.Changes.ReportTenant`
-- **`expunge_expired`** (`destroy`)
-  - Deletes the challenges past their lifetime.
-  - change filter(filter: `expires_at <= now()`)
-  - change `Axonn.Resource.Changes.ReportTenant`
-- **`spend`** (`destroy`)
-  - Spends an unexpired challenge, returning it to exactly one caller.
-  - change filter(filter: `expires_at > now()`)
-  - change `Axonn.Resource.Changes.ReportTenant`
-- **`read`** (`read`, primary)
-  - Every challenge row; never member-reachable.
-
-#### Policies
-
-```
-When:
-  always true
-Then:
-  forbid_if: always true
-```
-
-### `Axonn.Accounts.Token`
-
-**Multitenancy:** none declared. Isolation for this resource is by placement or policy, not by strategy -- see the resource moduledoc for which, and why.
-
-#### Attributes
-
-| Name | Type | Nullable | Public | Default |
-|---|---|---|---|---|
-| `created_at` | `UtcDatetimeUsec` | no | no | _opaque (function)_ |
-| `expires_at` | `UtcDatetime` | no | yes | -- |
-| `extra_data` | `Map` | yes | yes | -- |
-| `jti` | `String` | no | yes | -- |
-| `purpose` | `String` | no | yes | -- |
-| `subject` | `String` | no | yes | -- |
-| `updated_at` | `UtcDatetimeUsec` | no | no | _opaque (function)_ |
-
-#### Actions
-
-- **`revoked?`** (`action`) -- **escape hatch:** generic (`AshAuthentication.TokenResource.IsRevoked`)
-  - Returns true if a revocation token is found for the provided token
-  - arg `jti`: `String`, nullable yes
-  - arg `token`: `String`, nullable yes
-- **`revoke_jti`** (`create`)
-  - Revoke a token by JTI. Creates a revocation token corresponding to the provided jti.
-  - arg `jti`: `String`, nullable no
-  - arg `subject`: `String`, nullable no
-  - change `AshAuthentication.TokenResource.RevokeJtiChange`
-- **`revoke_token`** (`create`)
-  - Revoke a token. Creates a revocation token corresponding to the provided token.
-  - arg `token`: `String`, nullable no
-  - change `AshAuthentication.TokenResource.RevokeTokenChange`
-- **`store_confirmation_changes`** (`create`)
-  - arg `token`: `String`, nullable no
-  - change `AshAuthentication.TokenResource.StoreConfirmationChangesChange`
-- **`store_token`** (`create`)
-  - Stores a token used for the provided purpose.
-  - arg `token`: `String`, nullable no
-  - change `AshAuthentication.TokenResource.StoreTokenChange`
-- **`expunge_expired`** (`destroy`)
-  - Deletes expired tokens.
-  - change filter(filter: `expires_at < now()`)
-- **`expired`** (`read`)
-  - Look up all expired tokens.
-  - filter `expires_at < now()`
-- **`get_confirmation_changes`** (`read`)
-  - arg `jti`: `String`, nullable no
-  - prepare `AshAuthentication.TokenResource.GetConfirmationChangesPreparation`
-- **`get_token`** (`read`)
-  - Look up a token by JTI or token, and an optional purpose.
-  - arg `jti`: `String`, nullable yes
-  - arg `purpose`: `String`, nullable yes
-  - arg `token`: `String`, nullable yes
-  - prepare `AshAuthentication.TokenResource.GetTokenPreparation`
-- **`read`** (`read`, primary)
-  - Every token row. Only AshAuthentication reaches it, because its own interaction check is the single bypass this resource's policies admit. 
-- **`read_expired`** (`read`)
-  - filter `expires_at < now()`
-- **`revoke_all_stored_for_subject`** (`update`)
-  - Revokes all stored tokens for a specific subject.
-  - arg `subject`: `String`, nullable no
-  - change `AshAuthentication.TokenResource.RevokeAllStoredForSubjectChange`
-
-#### Policies
-
-```
-When:
-  AshAuthentication is performing this interaction
-Then:
-  authorize_if: always true
-```
-
-### `Axonn.Accounts.User`
-
-**Multitenancy:** none declared. Isolation for this resource is by placement or policy, not by strategy -- see the resource moduledoc for which, and why.
-
-#### Attributes
-
-| Name | Type | Nullable | Public | Default |
-|---|---|---|---|---|
-| `confirmed_at` | `UtcDatetimeUsec` | yes | no | -- |
-| `email` | `CiString` | no | yes | -- |
-| `hashed_password` | `String` | yes | no | -- |
-| `id` | `UUIDv7` | no | yes | _opaque (function)_ |
-| `locale` | `Axonn.Accounts.Locale` | no | yes | `:en` |
-| `operator_id` | `UUID` | yes | yes | -- |
-| `passkey_offer_declined_at` | `UtcDatetimeUsec` | yes | yes | -- |
-| `platform_role` | `Atom` | yes | yes | -- |
-| `sign_in_locked_at` | `UtcDatetimeUsec` | yes | yes | -- |
-| `sign_in_locked_reason` | `String` | yes | yes | -- |
-
-#### Identities
-
-- `unique_email`: `email`
-- `unique_operator`: `operator_id`
-
-#### Relationships
-
-- `memberships` (`has_many`) -> `Axonn.Accounts.Membership`
-- `passkeys` (`has_many`) -> `Axonn.Accounts.Passkey`
-- `session_tokens` (`has_many`) -> `Axonn.Accounts.Token`
-
-#### Actions
-
-- **`log_out_everywhere`** (`action`) -- **escape hatch:** generic (`AshAuthentication.AddOn.LogOutEverywhere.Action`)
-  - arg `user`: `Struct`, nullable no
-- **`request_password_reset_token`** (`action`) -- **escape hatch:** generic (`AshAuthentication.Strategy.Password.RequestPasswordReset`)
-  - Send password reset instructions to a user if they exist.
-  - arg `email`: `CiString`, nullable no
-- **`establish_local_identity`** (`create`)
-  - Create the single local user of a self-contained deployment.
-  - arg `email`: `CiString`, nullable no
-  - arg `password`: `String`, nullable no
-  - change set_attribute(attribute: `:email`, value: arg(email))
-  - change `AshAuthentication.Strategy.Password.HashPasswordChange`(strategy_name: `:password`)
-  - change `Axonn.Resource.Changes.ReportTenant`
-- **`provision_for_operator`** (`create`)
-  - The studio account of one operator (`operators/FR-010`): the reserved address, no password, confirmed, and a membership in the operator's house tenant. Called only by `Axonn.Operators.Changes.ProvisionStudioAccount` and `Axonn.Operators.studio_account/1`; idempotent on `unique_operator`. 
-  - arg `house_tenant_id`: `UUID`, nullable no
-  - arg `operator_id`: `UUID`, nullable no
-  - change set_attribute(attribute: `:operator_id`, value: arg(operator_id))
-  - change `Axonn.Accounts.User.Changes.ProvisionOperatorAccount`
-  - change `Axonn.Resource.Changes.ReportTenant`
-- **`register_with_password`** (`create`)
-  - Register a new user with a email and password.
-  - arg `email`: `CiString`, nullable no
-  - arg `password`: `String`, nullable no
-  - arg `password_confirmation`: `String`, nullable no
-  - change set_attribute(attribute: `:email`, value: arg(email))
-  - validate match(attribute: `:email`, message: `"must match ~r/^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$/"`, match: _opaque (Spark.Regex.cache/2)_)
-  - validate `Axonn.Accounts.User.Validations.NotOperatorAccount`(check: `:address`)
-  - change `AshAuthentication.Strategy.Password.HashPasswordChange`
-  - change `AshAuthentication.GenerateTokenChange`
-  - validate `AshAuthentication.Strategy.Password.PasswordConfirmationValidation`
-  - change `Axonn.Resource.Changes.ReportTenant`
-- **`for_operator`** (`read`)
-  - The studio account of one operator (`operators/FR-010`), if it has one.
-  - arg `operator_id`: `UUID`, nullable no
-  - filter `operator_id == {:_arg, :operator_id}`
-- **`for_shared_organization`** (`read`)
-  - The accounts holding a grant in one organization.
-  - arg `tenant_id`: `UUID`, nullable no
-  - filter `exists(memberships, tenant_id == {:_arg, :tenant_id})`
-  - prepare build(options: `[sort: [email: :asc]]`)
-- **`get_by_email`** (`read`)
-  - Looks up a customer account by its email
-  - arg `email`: `CiString`, nullable no
-  - filter `{:_ref, [], :email} == {:_arg, :email}`
-  - prepare `Axonn.Accounts.User.Preparations.NotOperatorAccount`
-- **`get_by_subject`** (`read`)
-  - Get a user by the subject claim in a JWT
-  - arg `subject`: `String`, nullable no
-  - prepare `Axonn.Accounts.User.Preparations.RefuseLocked`
-  - prepare `AshAuthentication.Preparations.FilterBySubject`
-- **`read`** (`read`, primary)
-  - The actor's own user row, plus the reads AshAuthentication performs while it signs someone in. Users who share an organization with the actor are `:for_shared_organization`. 
-- **`sign_in_with_passkey`** (`read`)
-  - Attempt to sign in with a passkey (`accounts/FR-028`).
-  - arg `challenge_id`: `UUID`, nullable no
-  - arg `response`: `Map`, nullable no
-  - filter `not is_nil(confirmed_at)`
-  - prepare `Axonn.Accounts.User.Preparations.RefuseLocked`
-  - prepare `Axonn.Accounts.User.Preparations.NotOperatorAccount`
-  - prepare `Axonn.Passkeys.Preparations.VerifyPasskey`(strategy: `:passkey`)
-- **`sign_in_with_password`** (`read`)
-  - Attempt to sign in using a email and password.
-  - arg `email`: `CiString`, nullable no
-  - arg `password`: `String`, nullable no
-  - prepare `Axonn.Accounts.User.Preparations.RefuseLocked`
-  - prepare `Axonn.Accounts.User.Preparations.NotOperatorAccount`
-  - prepare `AshAuthentication.Strategy.Password.SignInPreparation`
-- **`sign_in_with_remember_me`** (`read`)
-  - Attempt to sign in using a remember me token.
-  - arg `token`: `String`, nullable no
-  - prepare `Axonn.Accounts.User.Preparations.RefuseLocked`
-  - prepare `Axonn.Accounts.User.Preparations.NotOperatorAccount`
-  - prepare `AshAuthentication.Strategy.RememberMe.SignInPreparation`
-- **`sign_in_with_token`** (`read`)
-  - Attempt to sign in using a short-lived sign in token.
-  - arg `token`: `String`, nullable no
-  - prepare `Axonn.Accounts.User.Preparations.RefuseLocked`
-  - prepare `Axonn.Accounts.User.Preparations.NotOperatorAccount`
-  - prepare `AshAuthentication.Strategy.Password.SignInWithTokenPreparation`
-- **`change_locale`** (`update`)
-  - Sets the language a person reads the product in (`accounts/FR-010`). The person's own choice when they make one in the product, and the browser's request on their first confirmed sign-in; an explicit choice is never overwritten by a later request's header. 
-  - arg `locale`: `Axonn.Accounts.Locale`, nullable no
-  - change set_attribute(attribute: `:locale`, value: arg(locale))
-  - change `Axonn.Resource.Changes.ReportTenant`
-- **`change_password`** (`update`)
-  - Replaces a signed-in account's password, proving possession of the old one first. Accepts no attribute: the current password, the new one and its confirmation are all arguments, the confirmation must match, the current password is checked against the stored hash, and only the hash of the new one is written. Mints no token — the session that called this stays the session it was. 
-  - arg `current_password`: `String`, nullable no
-  - arg `password`: `String`, nullable no
-  - arg `password_confirmation`: `String`, nullable no
-  - validate confirm(field: `:password`, confirmation: `:password_confirmation`)
-  - validate `AshAuthentication.Strategy.Password.PasswordValidation`(password_argument: `:current_password`, strategy_name: `:password`)
-  - change `AshAuthentication.Strategy.Password.HashPasswordChange`(strategy_name: `:password`)
-  - change `Axonn.Resource.Changes.ReportTenant`
-- **`confirm`** (`update`)
-  - Confirms the address the mailed link was sent to, and signs in.
-  - arg `confirm`: `String`, nullable no
-  - validate `Axonn.Accounts.User.Validations.NotLocked`
-  - change `AshAuthentication.AddOn.Confirmation.ConfirmChange`
-  - change `AshAuthentication.GenerateTokenChange`
-  - change `Axonn.Resource.Changes.ReportTenant`
-- **`decline_passkey_offer`** (`update`)
-  - Stops the passkey offer for 90 days, on every browser (`studio/FR-359`).
-  - change set_attribute(attribute: `:passkey_offer_declined_at`, value: _opaque (function)_)
-  - change `Axonn.Resource.Changes.ReportTenant`
-- **`end_operator_sessions`** (`update`)
-  - Ends every session of an operator's studio account when the operator is disabled (`operators/FR-002/S4`): its stored tokens, the handoff tokens among them, are revoked and its open studio views leave. 
-  - validate present(attributes: `[:operator_id]`, exactly: `1`)
-  - change `Axonn.Accounts.User.Changes.EndSessions`
-  - change `Axonn.Resource.Changes.ReportTenant`
-- **`grant_platform_role`** (`update`) -- **escape hatch:** manual
-  - Gives a user a platform role (`accounts/FR-020`). Reachable only from the operator command `mix axonn.accounts.grant_role` and its release counterpart; recorded in `Axonn.Accounts.Event` with the previous role. 
-  - arg `role`: `Atom`, nullable no
-  - change `AshEvents.Events.Changes.StoreChangesetParams`
-  - change `AshEvents.Events.Changes.ApplyReplayPrimaryKey`
-  - change `AshEvents.Events.ReplayChangeWrapper`(change: `%Ash.Resource.Change{change: {Axonn.Accounts.User.Changes.RecordPreviousRole, []}, on: nil, only_when_valid?: false, description: nil, always_atomic?: false, where: [], __spark_metadata__: :_elided}`)
-  - change `AshEvents.Events.ReplayChangeWrapper`(change: `%Ash.Resource.Change{change: {Ash.Resource.Change.SetAttribute, [value: {:_arg, :role}, attribute: :platform_role]}, on: nil, only_when_valid?: false, description: nil, always_atomic?: false, where: [], __spark_metadata__: :_elided}`)
-  - change `AshEvents.Events.ReplayChangeWrapper`(change: `%Ash.Resource.Change{change: {Axonn.Resource.Changes.ReportTenant, []}, on: nil, only_when_valid?: true, description: nil, always_atomic?: false, where: [], __spark_metadata__: :_elided}`)
-  - change `AshEvents.Events.Changes.ApplyChangedAttributes`(replay_config: `[]`)
-- **`lock_sign_in`** (`update`)
-  - Stops a person signing in (`accounts/FR-022`). Sets the lock, revokes every token stored for them in the same transaction so each open session's next request is signed out, and after commit sends their open LiveViews to sign-in. Memberships, projects and designs are untouched. An operator's act, with a reason, audited. 
-  - arg `reason`: `String`, nullable no
-  - change set_attribute(attribute: `:sign_in_locked_at`, value: _opaque (function)_)
-  - change set_attribute(attribute: `:sign_in_locked_reason`, value: arg(reason))
-  - change `Axonn.Accounts.User.Changes.EndSessions`
-  - change `Axonn.Resource.Changes.Audit`
-  - change `Axonn.Resource.Changes.ReportTenant`
-- **`reset_password_with_token`** (`update`)
-  - Sets a new password on the strength of a reset token instead of the old password, for the account that can no longer supply one. The token is validated first, the new password must match its confirmation, only its hash is written, and an authentication token is generated — so a successful reset also signs the account in. 
-  - arg `password`: `String`, nullable no
-  - arg `password_confirmation`: `String`, nullable no
-  - arg `reset_token`: `String`, nullable no
-  - validate `AshAuthentication.Strategy.Password.ResetTokenValidation`
-  - validate `Axonn.Accounts.User.Validations.NotLocked`
-  - validate `Axonn.Accounts.User.Validations.NotOperatorAccount`
-  - validate `AshAuthentication.Strategy.Password.PasswordConfirmationValidation`
-  - change `AshAuthentication.Strategy.Password.HashPasswordChange`
-  - change `AshAuthentication.GenerateTokenChange`
-  - change `Axonn.Accounts.User.Changes.NoteFirstConfirmation`
-  - change `Axonn.Accounts.User.Changes.SignInAfterCommit`
-  - change `Axonn.Resource.Changes.ReportTenant`
-- **`revoke_platform_role`** (`update`) -- **escape hatch:** manual
-  - Takes a user's platform role away (`accounts/FR-020`). Takes effect on the person's next request without signing them out (`accounts/FR-021`). 
-  - change `AshEvents.Events.Changes.StoreChangesetParams`
-  - change `AshEvents.Events.Changes.ApplyReplayPrimaryKey`
-  - change `AshEvents.Events.ReplayChangeWrapper`(change: `%Ash.Resource.Change{change: {Axonn.Accounts.User.Changes.RecordPreviousRole, []}, on: nil, only_when_valid?: false, description: nil, always_atomic?: false, where: [], __spark_metadata__: :_elided}`)
-  - change `AshEvents.Events.ReplayChangeWrapper`(change: `%Ash.Resource.Change{change: {Ash.Resource.Change.SetAttribute, [value: nil, attribute: :platform_role]}, on: nil, only_when_valid?: false, description: nil, always_atomic?: false, where: [], __spark_metadata__: :_elided}`)
-  - change `AshEvents.Events.ReplayChangeWrapper`(change: `%Ash.Resource.Change{change: {Axonn.Resource.Changes.ReportTenant, []}, on: nil, only_when_valid?: true, description: nil, always_atomic?: false, where: [], __spark_metadata__: :_elided}`)
-  - change `AshEvents.Events.Changes.ApplyChangedAttributes`(replay_config: `[]`)
-- **`unlock_sign_in`** (`update`)
-  - Lets a locked person sign in again (`accounts/FR-022`). Sessions the lock ended stay ended. An operator's act, with a reason, audited. 
-  - arg `reason`: `String`, nullable no
-  - change atomic(attribute: `:sign_in_locked_at`, expr: `nil`, cast_atomic?: `true`)
-  - change atomic(attribute: `:sign_in_locked_reason`, expr: `nil`, cast_atomic?: `true`)
-  - change `Axonn.Resource.Changes.Audit`
-  - change `Axonn.Resource.Changes.ReportTenant`
-
-#### Resource-level changes
-
-Applied to every action of the matching type, not to one action.
-
-- change `AshAuthentication.AddOn.Confirmation.ConfirmationHookChange`(strategy_name: `:confirm_new_user`)
-- change `AshAuthentication.AddOn.LogOutEverywhere.OnPasswordChange` when changing(field: `:hashed_password`, touching?: `true`)
-
-#### Policies
-
-```
-When:
-  AshAuthentication is performing this interaction
-Then:
-  authorize_if: always true
-  
-When:
-  action in [:grant_platform_role, :revoke_platform_role]
-Then:
-  authorize_if: actor.platform_role_grant? == true
-  
-When:
-  actor.platform_admin? == true
-Then:
-  authorize_if: always true
-  
-When:
-  action.type == :read
-Then:
-  authorize_if: actor is an enabled operator
-  
-When:
-  action == :lock_sign_in
-Then:
-  forbid_unless: actor confirmed a second factor in the last 10 minutes
-  authorize_if: actor is an enabled operator
-  
-When:
-  action == :unlock_sign_in
-Then:
-  authorize_if: actor is an enabled operator
-  
-When:
-  action == :for_shared_organization
-Then:
-  authorize_if: actor is a member of the organization the request names
-  
-When:
-  action == :change_locale
-Then:
-  authorize_if: id == {:_actor, :id}
-  
-When:
-  action == :decline_passkey_offer
-Then:
-  authorize_if: id == {:_actor, :id}
-  
-When:
-  action.type == :read
-Then:
-  authorize_if: id == {:_actor, :id}
-```
-
-<!-- ash-derived:end -->
+The declared contract is in [`contract.md`](contract.md), generated by `mix openspec.ash.sync` from the Ash DSL.

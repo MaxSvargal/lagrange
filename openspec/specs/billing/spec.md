@@ -16,8 +16,8 @@ package's one provider interface. That covers:
 - reading a payment;
 - refunding.
 
-Subscriptions, renewal and plan change are not here: the platform owns
-them in `own-subscriptions-through-payments`.
+Subscriptions, renewal and plan change are not here: the platform spec owns
+them.
 
 No billing record, action or screen SHALL name a provider-specific concept
 outside the provider's implementation and the per-provider references it
@@ -376,3 +376,32 @@ as a failed payment (`billing/FR-006`), not cancelled.
 - **WHEN** a provider-owned monthly subscription reaches its period end after the conversion is scheduled
 - **THEN** the provider makes no further charge and the platform charges the next period once, under a key derived from that period
 - **AND** the tenant's plan is unchanged throughout
+
+### Requirement: `billing/FR-026` — the platform sells in dram through AmeriaBank, with order numbers it owns
+
+A release whose declaration names AmeriaBank and AMD SHALL sell its plans at
+their AMD price through AmeriaBank (`billing/FR-020`). A checkout, a renewal
+charge and a refund SHALL go through the payments package's provider
+interface (`billing/FR-001`), and the provider's rules SHALL be
+`design/FR-433`, `design/FR-434` and `design/FR-435`.
+
+The platform SHALL hand AmeriaBank order numbers from its own table, one
+per idempotency key, unique across every tenant. Tenants share the
+platform's merchant account, so two tenants with the same number would
+share one bank payment. A number once given to a key SHALL stay that key's
+number across restarts and retries. A key renumbered because the bank
+answered with a payment that names something else SHALL get a number no key
+has held, and the number it replaced SHALL never be handed out again.
+The table SHALL be written and read only by the platform's billing, never
+through a tenant's actor, and its keys SHALL carry no tenant data beyond
+the opaque ids already in the idempotency key.
+
+#### Scenario: a tenant subscribes in dram {#billing/FR-026/S1}
+
+- **WHEN** a release declares AMD and AmeriaBank, a plan carries an AMD
+  price, and an owner subscribes and pays on the bank's page
+- **THEN** the bank received the plan's AMD price under a number from the
+  platform's table, and the subscription is active once the fetched
+  payment matches
+- **AND** a second tenant's checkout in the same minute received a
+  different number

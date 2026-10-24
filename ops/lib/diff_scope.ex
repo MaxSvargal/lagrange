@@ -11,26 +11,26 @@ defmodule Ops.DiffScope do
   | `format`          | is a formatter input that still exists               | those files |
   | `lint.comments`   | is under `apps/*/lib`, `apps/*/test`, `config/` or `.githooks/`, or a `mix.exs`; a changed `prose.ceiling` runs it whole | those paths |
   | `design.lint`     | is under `apps/axonn_web/`                           | the app   |
-  | `lint.template_comments` | is under `sdk/axonn_gen/priv/base/`, or is the guide template or the lint | the base template |
+  | `lint.template_comments` | is under `packages/axonn_gen/priv/base/`, or is the guide template or the lint | the base template |
   | `assets.stale`    | is under `apps/axonn_web/assets/` or `priv/static/`, or `config/` | the app |
   | `vendor_tailwind` | is under `config/` or the vendored build, or is `mix.lock` or the pin's module | the app |
   | `canvas_editor`   | is under `packages/canvas-editor/`                   | the package |
   | `lint.examples`   | is an `.ex` under `apps/*/lib` or `packages/*/lib`; a changed `untested.ceiling` or `*_examples_test.exs` runs it whole | those files |
   | `lint.tautology`  | is an `.ex` under `apps/*/lib` or `packages/*/lib`, or a `*_examples_test.exs` | the tree  |
-  | `lint.max_runs`   | is an `.exs` under `apps/*/test`, `packages/*/test` or `sdk/*/test`, or is `max_runs.ceiling` | the tree |
+  | `lint.max_runs`   | is an `.exs` under `apps/*/test`, `packages/*/test`, or is `max_runs.ceiling` | the tree |
   | `lint.untested_actions` | is an `.ex` under `apps/*/lib`, an `.ex`/`.exs` under `apps/*/test`, or is `untested_actions.ceiling` | the tree |
-  | `domain_graph`    | is under `apps/*/lib`, `packages/*/lib` or `sdk/*/lib`, or is the graph's baseline, module or `ops/contexts.exs` | the graph |
-  | `reference_layers` | is under `apps/*/lib`, `packages/*/lib` or `sdk/*/lib`, or is `ops/contexts.exs` or the check's module or script | the domains |
+  | `domain_graph`    | is under `apps/*/lib`, `packages/*/lib`, or is the graph's baseline, module or `ops/contexts.exs` | the graph |
+  | `reference_layers` | is under `apps/*/lib`, `packages/*/lib`, or is `ops/contexts.exs` or the check's module or script | the domains |
   | `boundary_opt_outs` | is an `.ex` under `apps/*/lib`, or is the baseline, its module or its script | the tree |
-  | `package_surface` | is under a package, or an `.ex`/`.exs` under `apps/*` or `sdk/*`, or is the check's module | the packages |
+  | `package_surface` | is under a package, or an `.ex`/`.exs` under `apps/*` or `packages/*`, or is the check's module | the packages |
   | `usage_rules`     | is the root `mix.exs` or `mix.lock`, a package's `usage-rules.md`, under its `usage-rules/` or `lib/mix/tasks/`, or under `.claude/skills/` | the skills |
   | `package_tests`   | is under a package's `test/` or its `test.ceiling`; a changed check module runs it whole | those packages |
-  | `product_tests`   | is an app's `test/**/*.exs`, `test.ceiling` or `overlap.baseline`, a living spec or an active delta, the unlinked-scenario baseline, or a test or source file of any app, package or sdk; a changed check module adds `--all` | those files |
-  | `gate_answers`    | is a `*_test.exs` under `apps/*/test`, `packages/*/test` or `sdk/*/test`; a changed pipeline source (an `.ex` that declares `gates do`, or is gone) or the check's module runs it whole | those files |
-  | `test_put_env`    | is a `*_test.exs` under `apps/*/test`, `packages/*/test` or `sdk/*/test`, or an `.ex` under `apps/*/test/support` or `packages/*/test/support`; a changed check module runs it whole | those files |
+  | `product_tests`   | is an app's `test/**/*.exs`, `test.ceiling` or `overlap.baseline`, a living spec or an active delta, the unlinked-scenario baseline, or a test or source file of any app or package; a changed check module adds `--all` | those files |
+  | `gate_answers`    | is a `*_test.exs` under `apps/*/test`, `packages/*/test`; a changed pipeline source (an `.ex` that declares `gates do`, or is gone) or the check's module runs it whole | those files |
+  | `test_put_env`    | is a `*_test.exs` under `apps/*/test`, `packages/*/test`, or an `.ex` under `apps/*/test/support` or `packages/*/test/support`; a changed check module runs it whole | those files |
   | `journey_acts`    | is a journey test under `apps/axonn_web/test/axonn_web/browser` or `journeys`, the hook baseline, an `.ex` under `apps/axonn_web/lib`, the journey kit, or the check's module | the tree |
   | `ash_codegen`     | is under a migration-owning project's `lib/`, `priv/resource_snapshots/` or `priv/repo/migrations/`; a changed `config/` runs it whole | those projects |
-  | `source_rules`    | is under `apps/*/lib`, `apps/*/dev`, `apps/*/assets/js`, `packages/*/lib` or `sdk/*/lib`, a `test/` tree or `test.ceiling` of any app, package or sdk, the vendored design skill, the event-kind table's test, a `.sh`, or is a rule module | the tree |
+  | `source_rules`    | is under `apps/*/lib`, `apps/*/dev`, `apps/*/assets/js`, `packages/*/lib`, a `test/` tree or `test.ceiling` of any app or package, the vendored design skill, the event-kind table's test, a `.sh`, or is a rule module | the tree |
   | `shellcheck`      | is a `.sh` outside `docs/legacy/` that still exists, or is the script | those files |
   | `skill_budget`    | is under `.claude/skills/`, or is `ops/lib/checks.ex` | the skills |
 
@@ -57,40 +57,40 @@ defmodule Ops.DiffScope do
 
   @lint_comments ~r{\A(?:apps/[^/]+/(?:lib|test)/|config/|\.githooks/|mix\.exs\z|apps/[^/]+/mix\.exs\z)}
 
-  @template_comments ~r{\A(?:sdk/axonn_gen/priv/base/|apps/axonn/priv/scaffold/AGENTS\.md\.eex\z|apps/axonn/dev/mix_tasks/lint\.template_comments\.ex\z)}
+  @template_comments ~r{\A(?:packages/axonn_gen/priv/base/|apps/axonn/priv/scaffold/AGENTS\.md\.eex\z|apps/axonn/dev/mix_tasks/lint\.template_comments\.ex\z)}
 
   @lib_source ~r{\A(?:apps|packages)/[^/]+/lib/.+\.ex\z}
 
   @untested_ceiling ~r{\Aapps/[^/]+/untested\.ceiling\z}
 
-  @domain_graph ~r{\A(?:(?:apps|packages|sdk)/[^/]+/lib/|ops/baselines/domain_graph\.tsv\z|ops/lib/domain_graph\.ex\z|ops/contexts\.exs\z)}
+  @domain_graph ~r{\A(?:(?:apps|packages)/[^/]+/lib/|ops/baselines/domain_graph\.tsv\z|ops/lib/domain_graph\.ex\z|ops/contexts\.exs\z)}
 
-  @context_exports ~r{\A(?:(?:apps|packages|sdk)/[^/]+/lib/|ops/contexts\.exs\z|ops/baselines/context_exports\.tsv\z|ops/lib/context_exports\.ex\z|ops/scripts/context_exports\.exs\z)}
-  @reference_layers ~r{\A(?:(?:apps|packages|sdk)/[^/]+/lib/|ops/contexts\.exs\z|ops/lib/reference_layers\.ex\z|ops/scripts/reference_layers\.exs\z)}
-  @boundary_opt_outs ~r{\A(?:apps/[^/]+/lib/.+\.ex\z|ops/baselines/boundary_opt_outs\.tsv\z|sdk/gatehouse/lib/gatehouse/boundary_opt_outs\.ex\z|ops/scripts/boundary_opt_outs\.exs\z)}
+  @context_exports ~r{\A(?:(?:apps|packages)/[^/]+/lib/|ops/contexts\.exs\z|ops/baselines/context_exports\.tsv\z|ops/lib/context_exports\.ex\z|ops/lib/mix/tasks/ops\.context_exports\.ex\z)}
+  @reference_layers ~r{\A(?:(?:apps|packages)/[^/]+/lib/|ops/contexts\.exs\z|ops/lib/reference_layers\.ex\z|ops/lib/mix/tasks/ops\.reference_layers\.ex\z)}
+  @boundary_opt_outs ~r{\A(?:apps/[^/]+/lib/.+\.ex\z|ops/baselines/boundary_opt_outs\.tsv\z|packages/gatehouse/lib/gatehouse/boundary_opt_outs\.ex\z|packages/gatehouse/lib/mix/tasks/gatehouse\.boundary_opt_outs\.ex\z)}
 
-  @package_surface ~r{\A(?:packages/|(?:apps|sdk)/[^/]+/(?:lib|test|dev)/.+\.exs?\z|ops/lib/package_surface\.ex\z)}
+  @package_surface ~r{\A(?:packages/|apps/[^/]+/(?:lib|test|dev)/.+\.exs?\z|ops/lib/kit_surface\.ex\z)}
 
-  @usage_rules ~r{\A(?:mix\.(?:exs|lock)\z|(?:packages|sdk)/[^/]+/(?:usage-rules\.md\z|usage-rules/|lib/mix/tasks/)|\.claude/skills/)}
+  @usage_rules ~r{\A(?:mix\.(?:exs|lock)\z|packages/[^/]+/(?:usage-rules\.md\z|usage-rules/|lib/mix/tasks/)|\.claude/skills/)}
 
   @package_test ~r{\A(packages/[^/]+)/(?:test/|test\.ceiling\z)}
   @package_tests_tool ~r{\Aops/(?:lib/package_tests\.ex|lib/framework_vocabulary\.ex|baselines/framework_vocabulary\.tsv)\z}
 
   @product_test ~r{\Aapps/(?:axonn|axonn_web|axonn_admin)/(?:test/.+\.exs|test\.ceiling|overlap\.baseline)\z}
   @product_tests_tool ~r{\Aops/lib/(?:product_tests|package_tests)\.ex\z}
-  @scenario_input ~r{\A(?:openspec/specs/|openspec/changes/(?!archive/)[^/]+/specs/|ops/baselines/unlinked_scenarios\.baseline\z|(?:apps|packages|sdk)/[^/]+/(?:test|lib|dev|priv/repo)/)}
+  @scenario_input ~r{\A(?:openspec/specs/|openspec/changes/(?!archive/)[^/]+/specs/|ops/baselines/unlinked_scenarios\.baseline\z|(?:apps|packages)/[^/]+/(?:test|lib|dev|priv/repo)/)}
 
-  @source_rules ~r{\A(?:(?:apps|packages|sdk)/[^/]+/(?:lib|test)/|(?:apps|packages|sdk)/[^/]+/test\.ceiling\z|apps/[^/]+/(?:dev|assets/js)/|apps/axonn/priv/design/frontend_design/|apps/axonn/test/axonn/engine/event_kind_test\.exs\z|ops/baselines/engine_product_words\.tsv\z|ops/lib/gates/source_rules|ops/lib/domain_graph\.ex\z|.+\.sh\z)}
+  @source_rules ~r{\A(?:(?:apps|packages)/[^/]+/(?:lib|test)/|(?:apps|packages)/[^/]+/test\.ceiling\z|apps/[^/]+/(?:dev|assets/js)/|apps/axonn/priv/design/frontend_design/|apps/axonn/test/axonn/engine/event_kind_test\.exs\z|ops/baselines/engine_product_words\.tsv\z|ops/lib/gates/source_rules|ops/lib/domain_graph\.ex\z|.+\.sh\z)}
 
   @codegen_source ~r{\A(packages/(?:axonn_platform|axonn_model_access|axonn_engine)|apps/axonn)/(?:lib/|priv/resource_snapshots/|priv/repo/migrations/)}
 
-  @gate_answer_test ~r{\A(?:apps|packages|sdk)/[^/]+/test/.+_test\.exs\z}
+  @gate_answer_test ~r{\A(?:apps|packages)/[^/]+/test/.+_test\.exs\z}
   @test_support ~r{\A(?:apps|packages)/[^/]+/test/support/.+\.ex\z}
-  @gate_source ~r{\A(?:(?:apps|packages|sdk)/[^/]+/(?:lib|dev|test/support)/.+\.ex\z)}
+  @gate_source ~r{\A(?:(?:apps|packages)/[^/]+/(?:lib|dev|test/support)/.+\.ex\z)}
 
   @companion ~r{\Aapps/[^/]+/test/.+_examples_test\.exs\z}
 
-  @test_source ~r{\A(apps|packages|sdk)/[^/]+/test/.+\.exs\z|\Aapps/[^/]+/max_runs\.ceiling\z}
+  @test_source ~r{\A(apps|packages)/[^/]+/test/.+\.exs\z|\Aapps/[^/]+/max_runs\.ceiling\z}
 
   @untested_actions ~r{\Aapps/[^/]+/(?:lib/.+\.ex|test/.+\.exs?)\z|\Aapps/axonn/untested_actions\.ceiling\z}
 
@@ -237,7 +237,10 @@ defmodule Ops.DiffScope do
     tests = Enum.filter(paths, &Regex.match?(@gate_answer_test, &1))
 
     cond do
-      Enum.any?(paths, &(&1 == "ops/lib/gate_answers.ex" or gate_source?(&1, read))) ->
+      Enum.any?(
+        paths,
+        &(&1 == "packages/axonn_engine/lib/axonn/engine/gate_answers.ex" or gate_source?(&1, read))
+      ) ->
         {:run, []}
 
       tests == [] ->

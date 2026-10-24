@@ -381,12 +381,12 @@ while the platform's source has a finding.
 
 ### Requirement: `platform/FR-040` — a package's surface has a consumer outside it
 
-`Ops.PackageSurface.unused(package_root, consumer_roots)` SHALL return
+`Gatehouse.PackageSurface.unused(package_root, consumer_roots)` SHALL return
 one `{module, name, arity}` for every public function defined under
 `<package_root>/lib` that no source file under `consumer_roots` calls.
 A function marked `@impl` or `@doc false` is not surface, and a call from
 the package's own `lib` or `test` does not count.
-`Ops.PackageSurface.options(package_root)` SHALL return the option names
+`Gatehouse.PackageSurface.options(package_root)` SHALL return the option names
 in the `schema:` of every `Spark.Dsl.Entity` and `Spark.Dsl.Section` the
 package declares, and `unused_options/2` those no consumer file uses.
 `mix precommit` SHALL fail when a package has an unused export or option
@@ -396,7 +396,7 @@ a raise needs a `Ratchet-Raise:` trailer. `surface.baseline` holds one
 row per line: `unused <Module>.<name>/<arity>`, `option <name>`,
 `data <file> <form>` or `env <file> <count>`, with `<file>` relative to
 the package root. `options.ceiling` holds `options <n>`.
-`Ops.PackageSurface.check(package_root, consumer_roots)` returns `:ok` or
+`Gatehouse.PackageSurface.check(package_root, consumer_roots)` returns `:ok` or
 raises naming every row outside the baseline or over the ceiling.
 
 #### Scenario: an export only its own package calls is reported {#platform/FR-040/S1}
@@ -408,12 +408,12 @@ raises naming every row outside the baseline or over the ceiling.
 - **THEN** `options/1` returns both names and `unused_options/2` returns only `backoff`
 
 #### Scenario: the check holds a package to its baseline and ceiling {#platform/FR-040/S3}
-- **WHEN** `Ops.PackageSurface.check/2` runs over a package with one unused export listed in `surface.baseline`, then with a second unused export added, then with an option over `options.ceiling`
+- **WHEN** `Gatehouse.PackageSurface.check/2` runs over a package with one unused export listed in `surface.baseline`, then with a second unused export added, then with an option over `options.ceiling`
 - **THEN** the first returns `:ok`, and the second and third raise, naming the export and the ceiling
 
 ### Requirement: `platform/FR-041` — a package keeps its behaviour in code
 
-`Ops.PackageSurface.logic_as_data(package_root)` SHALL return one
+`Gatehouse.PackageSurface.logic_as_data(package_root)` SHALL return one
 `{file, line, form}` for every call to `Code.eval_string`,
 `Code.eval_quoted`, `Code.eval_file` or `:erl_eval` under
 `<package_root>/lib`. It SHALL also return one for every DSL schema
@@ -434,7 +434,7 @@ root and `<form>` is a string: the call (`"Code.eval_string"`), or
 
 ### Requirement: `platform/FR-042` — a package reads its environment in one module
 
-`Ops.PackageSurface.env_reads(package_root)` SHALL return one
+`Gatehouse.PackageSurface.env_reads(package_root)` SHALL return one
 `{file, line}`, `<file>` relative to the package root, for every call to `Application.get_env`, `fetch_env`,
 `fetch_env!`, `get_all_env`, `compile_env` or `compile_env!` under
 `<package_root>/lib`, except in the file defining the package's Config
@@ -690,7 +690,7 @@ derived from `Axonn.Hosting` SHALL be written into it.
 
 ### Requirement: `platform/FR-038` — the engine's source holds no product prompt, module or item word
 
-The engine's source, `apps/axonn/lib/axonn/engine`, SHALL hold only code
+The engine's source, `packages/axonn_engine/lib/axonn/engine`, SHALL hold only code
 and prompts that any pipeline uses. A prompt, module or worker that one
 product uses SHALL live with that product, and the product SHALL load
 its own prompts. The engine SHALL name the units a flow fans out over as
@@ -852,7 +852,7 @@ any other path covers one file. When more than one path covers a file,
 the longest one decides. A file that no path covers is `unassigned`.
 
 `Ops.Layers.measure/2` SHALL return the newline count of the lib files
-per layer, `unassigned` included. `ops/scripts/layers.exs measure
+per layer, `unassigned` included. `mix ops.layers measure
 [--root DIR]` SHALL print one `<layer> <lines>` line per layer, so a
 milestone's numbers can be reproduced and appended to the change.
 
@@ -862,7 +862,7 @@ milestone's numbers can be reproduced and appended to the change.
 - **AND** the uncovered file counts as `unassigned`, and test files count for no layer
 
 #### Scenario: the script prints the measure {#platform/FR-024/S2}
-- **WHEN** `ops/scripts/layers.exs measure --root DIR` runs on that tree
+- **WHEN** `mix ops.layers measure --root DIR` runs on that tree
 - **THEN** it exits 0 and prints one `<layer> <lines>` line per layer, with the same numbers
 
 #### Scenario: the umbrella's declaration covers every lib file {#platform/FR-024/S3}
@@ -882,7 +882,7 @@ in full, through an alias, or in any form `platform/FR-003` counts.
 - A framework, platform or library file SHALL NOT name a product module.
 - A library file SHALL NOT name a framework or platform module.
 
-`ops/scripts/layers.exs check [--root DIR]` SHALL print each violation as
+`mix ops.layers check [--root DIR]` SHALL print each violation as
 `<kind> <file> <module>`, where the kind is `private` or `upward`, and
 then `layer violations: <count>`. In `mode: :report` it SHALL exit 0. In
 `mode: :blocking` it SHALL exit non-zero when the count is above 0. The
