@@ -346,4 +346,6 @@ apply:
   tracks: tasks.md
   instruction: |
     Read context files, work through pending tasks, mark complete as you go.
+    Read a cited living requirement with `mix gatehouse.openspec.show <id>`,
+    which prints it with each scenario's linked tests.
     Pause if you hit blockers or need clarification.

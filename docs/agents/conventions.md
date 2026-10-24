@@ -156,6 +156,10 @@ Two checks hold it:
   openspec.id.next studio` mints the next id). `deployment` and
   `admin-console` (`apps/axonn_admin`) are domain-less too.
 
+  `mix gatehouse.openspec.show <id>` prints one requirement or scenario with
+  its linked tests and the active changes that touch it; given a capability
+  it prints one line per requirement. Read it instead of a whole spec.
+
   `design`, `agents` and `sandbox` have siblings sharing the parent's namespace:
   `design-gallery`, `design-pages`, `design-materialization`,
   `design-research`, `design-catalog`, `design-lanes`, `design-capture`,
