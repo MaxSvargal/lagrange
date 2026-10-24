@@ -4,17 +4,9 @@
 Who a person is, which organizations they belong to, and how they come to
 belong — identity, membership, invitation, and the append-only record of what
 happened to an account. The structure lives in `Axonn.Accounts` and is derived
-by `mix openspec.ash.sync`; this prose carries only what the DSL cannot say.
+by `mix openspec.ash.sync`.
 
 ## Requirements
-
-<!-- Deliberately empty. This capability was seeded by
-     `seed-every-capability-spec` so that `mix openspec.ash.sync --check`
-     grades it, not because a requirement was waiting to be written. Prose here
-     carries only what the DSL cannot express; anything restating a declared
-     attribute, constraint, identity, action, policy or state is a defect under
-     Principle III rather than coverage. Requirements arrive with the changes
-     that need them. -->
 
 ### Requirement: `accounts/FR-001` — a member sees their organization's members, and admitting them to that does not admit them to anything else
 
@@ -51,8 +43,7 @@ refused, including a member of a different one.
 
 The withdrawal MUST leave a durable record of who withdrew it, from which
 organization, and when — including when the withdrawal removes the last trace of
-the grant itself. `017/FR-017` is the standing requirement; what is new is that
-a person rather than the offboarding path is now performing the act.
+the grant itself. `017/FR-017` is the standing requirement.
 
 The organization a withdrawal concerns MUST NOT be recovered from the withdrawn
 row. A hard destroy carries no attributes and no parameters, so anything read
@@ -101,11 +92,6 @@ A member SHALL be able to see the invitations outstanding for their
 organization, whoever issued them, so that two members do not invite the same
 person twice and an unanswered invitation is visible to someone who can act on
 it.
-
-Today an invitation is readable only by the address it names or the member who
-issued it. That is correct for the acceptance path and insufficient for a
-roster: an invitation issued by a member who has since left is otherwise visible
-to nobody.
 
 An invitation's existence MUST NOT be disclosed to anyone outside the
 organization it was issued for.
@@ -165,7 +151,7 @@ arrived from.
 
 A signed-in session that holds no brief MUST reach the destination it reaches
 today: the organization surface when the session is bound to none, the
-workspace when it is bound to one. This change adds a case; it removes none.
+workspace when it is bound to one.
 
 Evidence: [2026-09-15-let-a-visitor-type-before-signing-in](../../changes/archive/2026-09-15-let-a-visitor-type-before-signing-in/specs/accounts/spec.md).
 
@@ -191,8 +177,7 @@ not the session holds a brief.
 
 The organization is created rather than asked for because a form asking what
 to call an organization is a question nobody can answer before the first
-project exists. Asking it of someone who has just signed up puts a naming
-decision ahead of the thing they came to do. The name is changed later in the
+project exists. The name is changed later in the
 organization's settings (`studio/FR-026`).
 
 **One exception: an account with a pending domain-join offer.** If an
@@ -255,9 +240,7 @@ A member of an organization SHALL be able to record, for each subject the
 platform can notify about, whether they want to be told. The record belongs to
 the person who holds it: nobody SHALL read another person's records and nobody
 SHALL write them, including another member of the same organization and
-including the member who granted them their membership. `accounts/FR-005` widened
-one question and asserted that it widened no other; this requirement is not that
-widening's second half.
+including the member who granted them their membership.
 
 **Absence MUST mean silence.** A person who holds no record for a subject MUST
 NOT be mailed about it. A platform that mails somebody because a row has not yet
@@ -279,9 +262,7 @@ project — and MUST remain one when the subject is not about a project and no
 project is named. ⚠️ This is called out because the obvious declaration does not
 hold it: a uniqueness rule over a nullable column admits unlimited rows whose
 null makes each pair distinct, so a person could accumulate one duplicate record
-per act of setting exactly the subject that has no project. The observable rule
-is what this requirement fixes; the declaration that delivers it is the
-implementer's problem.
+per act of setting exactly the subject that has no project.
 
 A preference MUST NOT carry a foreign key to the project it names.
 `Axonn.Hosting.Project` records why an owner is referenced by value rather than
@@ -363,9 +344,7 @@ domain it does not own.
 Evidence: [2026-09-16-deliver-identity-mail-through-unisender](../../changes/archive/2026-09-16-deliver-identity-mail-through-unisender/specs/accounts/spec.md).
 
 The three senders exist because the copy differs, not because the identity does.
-Nothing in this requirement gives a sender its own address; a future one that
-needs to be answerable — a support address a reply should reach — states that as
-its own requirement rather than by hardcoding a second literal.
+Nothing in this requirement gives a sender its own address.
 
 #### Scenario: an identity email carries the configured sender {#accounts/FR-006/S1}
 
@@ -386,13 +365,6 @@ separable outcomes. The account's creation MUST commit whatever the mail
 provider is doing — unreachable, rate-limiting, refusing the credential, or
 simply slow — and the delivery MUST be retried afterwards rather than abandoned
 at the first failure.
-
-This restates in the specification a failure the platform already suffered and
-recorded. `config/runtime.exs` carries the account of it (D73, MEASURED
-2026-08-22): identity mail is sent from an after-action hook that runs inside the
-action's transaction, so a transport that exited rather than returning an error
-rolled the transaction back, and the observable outcome of a broken mail provider
-was **no account at all**, with no error the user or the platform could read.
 
 ⚠️ **The refusal to boot is not the fix and MUST NOT be removed by this
 requirement's satisfaction.** That check catches one shape of the fault — a
@@ -555,9 +527,7 @@ wait is over (`studio/FR-211`).
 
 The announcement MUST carry **where to go and nothing else**. It MUST NOT carry
 the token that was redeemed, the address it belonged to, the session that was
-created, or any part of a credential. The tab that receives it is, by
-construction, a tab this request cannot authenticate: it was waiting before
-anyone was admitted. Anything in the payload is available to whoever is
+created, or any part of a credential. Anything in the payload is available to whoever is
 listening, so the payload is a destination.
 
 An announcement nobody is listening for MUST be a no-op. Most confirmations are
@@ -590,8 +560,7 @@ used rather than compiled in, so that turning it off is a restart and not a
 rebuild.
 
 Its default is **on in every environment, production included**. That is a
-deliberate, temporary decision taken by the operator on 2026-09-16, recorded
-here so the next reader finds it stated rather than inferred: the platform has
+deliberate, temporary decision taken by the operator on 2026-09-16: the platform has
 no mail service it can rely on yet, and an account nobody can confirm is an
 account nobody can use.
 
@@ -1093,8 +1062,6 @@ When the mail provider answers that its daily sending limit has been reached, th
 
 A person who asked for a message and is waiting on it (a password-reset request) SHALL be told that the instructions are on their way, SHALL NOT be told that the message could not be sent, and the message SHALL be queued for later. The answer to a reset request SHALL be the same whether or not the address has an account and whatever the provider answers, so it tells nothing about either.
 
-Why: the provider's daily-limit answer was classified as a refusal, so the job was cancelled and the message lost; the five quick attempts of a retry end in minutes, so even a retry could not outlast a daily limit. The person who asked for a reset was then told to try again in a few minutes, and a retry in a few minutes meets the same limit.
-
 #### Scenario: the daily limit is held for later {#accounts/FR-036/S1}
 
 - **WHEN** the provider answers that its daily limit is reached for a queued identity message
@@ -1139,8 +1106,7 @@ a refused request and a rejected recipient stay terminal
 
 A provider outage of a few minutes is the ordinary case, and the person who
 registered during it is waiting on a panel that says mail was sent
-(`studio/FR-211`). Five attempts over about ninety seconds gave up before the
-outage ended and left that person with an account they could not confirm.
+(`studio/FR-211`).
 
 #### Scenario: the schedule outlasts the link {#accounts/FR-032/S1}
 
@@ -1174,7 +1140,7 @@ An invitation SHALL be replaced by a resend at most once (`accounts/FR-023`). A 
 
 The operator who was refused SHALL be told that the invitation was already resent, and the page SHALL show the invitations as they now are.
 
-Why: the operator's page keeps the invitation as it read it, and a resend validated against that copy replaced the invitation a second time and left the first replacement valid. Two links worked and the operator could not tell which one the invitee held.
+Why: the operator's page keeps the invitation as it read it, and a resend validated against that copy replaced the invitation a second time and left the first replacement valid.
 
 #### Scenario: a second resend from a stale copy is refused {#accounts/FR-035/S1}
 
@@ -1210,8 +1176,6 @@ A notification sent from an address the provider has not confirmed is refused by
 ### Requirement: `accounts/FR-033` — a password refused for its length is not also said to differ
 
 A registration or reset whose password is refused SHALL NOT also say the password and its confirmation differ, because the comparison was made against a password that was not accepted. The refusal that names the password SHALL be the one the person is told. A confirmation that is empty SHALL still be asked for, and passwords that differ SHALL still be said to differ once the password itself is acceptable.
-
-This is the case of the requirement that an identity form says what it refused (`accounts/FR-025`) in which two sentences were said and one was false.
 
 #### Scenario: identical short passwords are said to be short {#accounts/FR-033/S1}
 

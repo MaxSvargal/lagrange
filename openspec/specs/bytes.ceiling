@@ -1,6 +1,6 @@
 # Bytes per living spec; mix gatehouse.openspec.bytes fails on a spec over its row or with none.
 # `mix gatehouse.openspec.bytes --write` lowers rows.
-openspec/specs/accounts/spec.md 86788
+openspec/specs/accounts/spec.md 83995
 openspec/specs/admin-console/spec.md 66922
 openspec/specs/agents-briefing/spec.md 44250
 openspec/specs/agents-roles/spec.md 128969
