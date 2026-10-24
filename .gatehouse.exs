@@ -34,7 +34,8 @@
     ports: "ops/ports.exs",
     store: "axonn-test-passes",
     lanes: Ops.Lanes,
-    parts: [product: ["apps/axonn", "apps/axonn_web", "apps/axonn_admin"], platform: :rest]
+    parts: [product: ["apps/axonn", "apps/axonn_web", "apps/axonn_admin"], platform: :rest],
+    rule_tests: "ops/baselines/rule_tests.tsv"
   ],
   bookkeeping: [
     kinds: [

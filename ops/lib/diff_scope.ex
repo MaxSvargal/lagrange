@@ -181,6 +181,14 @@ defmodule Ops.DiffScope do
   def plan("package_surface", paths, _read),
     do: when_any(paths, &Regex.match?(@package_surface, &1))
 
+  def plan("rule_tests", paths, _read),
+    do:
+      when_any(
+        paths,
+        &(Regex.match?(@test_source, &1) or
+            &1 in ["ops/baselines/rule_tests.tsv", "packages/gatehouse/lib/gatehouse/tests/rule_tests.ex"])
+      )
+
   def plan("usage_rules", paths, _read), do: when_any(paths, &Regex.match?(@usage_rules, &1))
 
   def plan("source_rules", paths, _read), do: when_any(paths, &Regex.match?(@source_rules, &1))

@@ -517,6 +517,15 @@ defmodule Ops.Gates do
         fix: {:edit, "the export, option or read above: use, hide or delete it"}
       ),
       step(
+        "rule_tests",
+        "test files that enforce a declaration rule from outside are reported against their baseline (`testing/FR-085`)",
+        scope: "rule_tests",
+        run: fn _argv -> check(Gatehouse.Tests.RuleTests) end,
+        fix:
+          {:edit,
+           "the rule above: move it into its DSL's verifier, or add or remove its row in ops/baselines/rule_tests.tsv"}
+      ),
+      step(
         "effects.check",
         "external calls and after-commit enqueues from a resource change past the allowance (`platform/FR-023`)",
         run: task("effects.check"),

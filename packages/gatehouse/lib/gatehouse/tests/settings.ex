@@ -38,7 +38,8 @@ defmodule Gatehouse.Tests.Settings do
     store: "gatehouse-test-passes",
     lanes: nil,
     parts: [],
-    suites: "test.ceiling"
+    suites: "test.ceiling",
+    rule_tests: nil
   ]
 
   @doc "The settings of the project at `root`, cached until its `.gatehouse.exs` changes."
