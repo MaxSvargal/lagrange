@@ -7,13 +7,10 @@ Capability directory for the `Axonn.ModelAccess` domain.
 `Axonn.ModelAccess` answers two questions: **how the platform reaches a model provider,
 and on whose credential.**
 
-Most of it is not a resource, and that ratio is the point. One resource
+Most of it is not a resource. One resource
 (`Axonn.ModelAccess.Credential`) covers the part that needs durable, queryable,
 policy-guarded storage. Everything else is behaviour over external processes and HTTP —
 two backends and three domain-module functions that introspection cannot see at all.
-
-So the derived contract in `contract.md` is short and this prose is long. That is the expected shape
-for a capability whose substance is a seam rather than a schema.
 
 ## Non-Goals
 
@@ -28,13 +25,11 @@ for a capability whose substance is a seam rather than a schema.
 
 ## Requirements
 
-Two ID namespaces appear below, and the difference is not cosmetic.
+Two ID namespaces appear below.
 
 A `015-` prefix means `specs/015-model-access/spec.md` stated that requirement and this
 file carries it forward unchanged. A `model-access/` prefix means the requirement has **no
-Spec Kit predecessor** — it was found while building, and this file is where it is first
-stated. Attaching a `015-` number to one of those would credit `015` with a decision it
-never made, which is how a requirement corpus starts lying about its own history.
+Spec Kit predecessor**.
 
 Residue only. Anything the DSL declares — the credential's attributes, its
 `unique_tenant_provider` identity, the `status == :active` filter on `funding_for`, the
@@ -190,15 +185,10 @@ capture its progress as run state as it arrives (`015-FR-016`), which together r
 streaming, cancellable invocation rather than a synchronous one.
 
 `model-access/FR-002`: it MUST NOT lose or corrupt bytes from the event stream it observes.
-Neither `015` requirement implies byte integrity, and the failure below is silent, so it is
-stated as a requirement in its own right rather than assumed to follow.
 
 `MuonTrap.Daemon` is the obvious implementation and MUST NOT be used. MEASURED: its
 256-byte inter-chunk buffer means a line split across two reads loses bytes from its
-middle — 500 + 500 bytes forming one line emit **756**. The truncated head is concatenated
-with the next chunk, so the line is corrupt while still looking well-formed, and whether it
-happens at all depends on where the OS split the pipe read. Streamed JSON events are far
-longer than 256 bytes, so this is the normal path, not an edge case.
+middle — 500 + 500 bytes forming one line emit **756**.
 
 The alternatives do not exist: `:into` is `MuonTrap.cmd/3`-only, `cmd/3` is synchronous so
 it can neither stream nor be cancelled, and `:logger_fun` runs after the splitter and
@@ -240,7 +230,7 @@ Model consumption MUST be measured by telemetry, never by inspecting a return va
 
 Wrapping cannot work: `ash_ai` discards usage before returning, and one prompt action makes
 **N+1 model calls** across two code paths — N tool-loop iterations plus one
-`generate_object/4`. A return-value inspection sees none of them.
+`generate_object/4`.
 
 Attribution MUST ride inside the `telemetry:` option rather than as free-standing request
 options. MEASURED: `req_llm` reads request options through a fixed 17-key allowlist and
@@ -266,12 +256,11 @@ oversight.
 
 Tenancy is schema-per-tenant and offboarding runs `DROP SCHEMA … CASCADE`, which would
 delete the record of a tenant-supplied credential while the credential itself keeps working
-at the provider. **Deleting the evidence is not revocation.** Because these rows are not
+at the provider. Because these rows are not
 schema-isolated, the resource's policies are load-bearing rather than defensive.
 
 This is not an exception carved out for one resource: **no resource in this codebase
-declares a multitenancy strategy**, each for a recorded reason of its own. `Axonn.Metering`
-and `Axonn.Hosting` document the identical trade-off.
+declares a multitenancy strategy**, each for a recorded reason of its own.
 
 `test/axonn/model_access/credential_placement_test.exs` holds the decision in place,
 because nothing else would fail if it were reversed — a tenant offboarded with no
@@ -343,8 +332,7 @@ The delegated backend SHALL pin every flag that determines what the child
 reports, and SHALL NOT leave any of them to the host's configuration, the
 operator's environment, or a caller's options.
 
-A backend that reads only part of what it asked for is a bug; a backend that
-reads part of what it did **not** ask for is impossible. Every requirement in
+Every requirement in
 `agents` about reasoning, harness lifecycle and sub-agent turns depends on the
 child having been told to send them, and the flag that forwards a sub-agent's
 text is off unless asked for.
@@ -382,9 +370,7 @@ Evidence: [2026-09-02-capture-the-whole-cli-stream](../../changes/archive/2026-0
 The delegated backend SHALL refuse to launch a child older than the minimum
 version whose output it knows how to read, and SHALL name the version it needs.
 
-Today no floor exists. The version is read only to cross-check against the host's,
-so an older child launches, silently sends less, and the platform records a run
-with no sub-agent output and no indication that any was missing. The failure mode
+The failure mode
 of a missing floor is not an error; it is a quieter transcript that looks
 complete.
 
@@ -462,8 +448,7 @@ file, and the child keeps a per-user scratchpad, a plugin cache, a control
 socket and download staging beside it. All of them hang off one setting. If the
 platform does not name that setting, the child writes them where its own default
 points — outside the profile — and the shell tool fails on every call while the
-invocation itself launches, authenticates and streams normally. That failure
-mode is the worst available: the run looks healthy and does no work.
+invocation itself launches, authenticates and streams normally.
 
 Evidence: [2026-09-02-relocate-the-cli-scratch-paths](../../changes/archive/2026-09-02-relocate-the-cli-scratch-paths/specs/model-access/spec.md).
 
@@ -530,8 +515,7 @@ SHALL show that a secret is stored. It MUST NOT render the stored value, any
 prefix or suffix of it, its length, or any other function of it, at any point
 after it is submitted.
 
-`015-FR-005` already establishes that no public function returns a credential
-record, and this requirement does not restate it. What it adds is the rule for
+What it adds is the rule for
 the one path that legitimately handles the value — the form the person types it
 into. MEASURED, and recorded in `Axonn.ModelAccess.Credential`'s own moduledoc:
 the resource's redaction does not cover a changeset in flight. A form that
@@ -557,11 +541,6 @@ MUST NOT require, or offer, sight of the value being replaced.
 A surface that offers revocation SHALL state that revoking takes effect for
 subsequent work, and SHALL NOT imply that it cancels work already running under
 the credential.
-
-`015-FR-003` makes a revoked credential report unavailability before capacity is
-consumed. That is a statement about what starts next, not about what is already
-started, and a control labelled as though it stops everything makes a promise
-the platform does not keep.
 
 Revocation and expiry are different facts and MUST remain distinguishable on the
 surface: one was a decision someone made, the other is time passing.
@@ -625,9 +604,7 @@ line, or a terminal line that reports none, SHALL be read as having had none.
 A credential is `:active`, `:revoked` or `:expired`. Revocation and expiry are
 retirements. A retired credential SHALL NOT be retired again, by either route.
 
-The resource already reasons about this and reaches for half of the mechanism:
-revocation and expiry are separate actions specifically so that no caller can
-name `:active` on the path that retires a credential. Separate actions stop the
+Separate actions stop the
 value being named; they do not stop a second retirement overwriting the record
 of the first, which is the fact an operator investigating a leaked key needs.
 
@@ -671,10 +648,7 @@ through to the no-terminal-event residue — a child that never started and a
 child that stopped talking call for opposite operator responses, and the residue
 asserts the second.
 
-The instruction MUST NOT travel as an argument. MEASURED 2026-09-16 in
-production: a ~300 KB instruction as the one argument after `-p` was under the
-total this platform refuses above and was refused by the kernel as a single
-string, so a total-size check alone passes invocations the host will not start.
+The instruction MUST NOT travel as an argument.
 It MUST be delivered on the child's standard input, and any single argument that
 remains MUST be refused before launch when it reaches the per-string ceiling.
 
@@ -717,9 +691,7 @@ A tool set stated at launch is a boundary only if the child cannot obtain,
 through some other mechanism, a capability the set does not name.
 
 MEASURED and recorded in `Axonn.ModelAccess.Cli.Args`: the flag
-that pins the built-in **tool** set does not pin the built-in **agent** set. A
-child launched with every configuration source pinned still reported five
-agents. An agent is launched with a tool set of its own, which is not derived
+that pins the built-in **tool** set does not pin the built-in **agent** set. An agent is launched with a tool set of its own, which is not derived
 from its parent's.
 
 A narrowed tool set MUST therefore be verified by attempting to exceed it
@@ -885,12 +857,7 @@ reset MUST preserve the harness's own session transcripts, and MUST preserve
 nothing else the child left behind.**
 
 A transcript is the conversation itself: it is what the harness reads when it is
-asked to resume a session, and it is the only copy. Deleting it and then asking
-the harness to resume that session asks for a conversation the platform removed
-milliseconds earlier. The refusal that comes back is a failed invocation with no
-assistant text, which reaches the person as the agent failing to finish its
-step — so a platform that deletes it has no continuations at all, whatever its
-rows and its command lines say.
+asked to resume a session, and it is the only copy.
 
 Evidence: [2026-09-26-resume-the-session-the-harness-named](../../changes/archive/2026-09-26-resume-the-session-the-harness-named/specs/model-access/spec.md).
 
@@ -1410,7 +1377,7 @@ The invocation SHALL answer as halted with the caller's reason and every event t
 
 A caller that halts SHALL be answered within the interrupt grace plus the exit grace, whatever the child does.
 
-Why: a halted turn ended by killing the port leaves an `:unmeterable` row for work the harness had accounted for by the time it was told to stop. The person's usage section then shows no tokens for a design that was built and delivered.
+Why: a halted turn ended by killing the port leaves an `:unmeterable` row for work the harness had accounted for by the time it was told to stop.
 
 #### Scenario: a halted turn is metered from the harness's terminal event {#model-access/FR-041/S1}
 
