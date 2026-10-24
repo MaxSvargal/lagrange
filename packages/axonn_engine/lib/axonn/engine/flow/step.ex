@@ -41,6 +41,7 @@ defmodule Axonn.Engine.Flow.Step do
               :queue,
               :__spark_metadata__,
               shared?: false,
+              was: [],
               pure: false,
               attempts: 3,
               every: 60_000,

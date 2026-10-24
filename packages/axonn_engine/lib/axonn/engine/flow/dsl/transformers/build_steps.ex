@@ -9,7 +9,9 @@ defmodule Axonn.Engine.Flow.Dsl.Transformers.BuildSteps do
   """
   use Spark.Dsl.Transformer
 
+  alias Axonn.Engine.Flow.Dsl.Retire
   alias Axonn.Engine.Flow.Step
+  alias Axonn.Engine.Pipeline.Dsl.RetiredStage
   alias Axonn.Engine.Pipeline.Dsl.Role
   alias Axonn.Engine.Pipeline.Dsl.Route
   alias Axonn.Engine.Pipeline.Stage
@@ -50,14 +52,17 @@ defmodule Axonn.Engine.Flow.Dsl.Transformers.BuildSteps do
   end
 
   defp native(dsl, declared) do
+    {retired, declared} = Enum.split_with(declared, &match?(%Retire{}, &1))
     steps = settle(declared)
     all = Enum.flat_map(steps, &[&1 | &1.steps])
 
     dsl =
       dsl
       |> Transformer.persist(:flow_steps, steps)
+      |> Transformer.persist(:flow_retired, retired)
       |> Transformer.persist(:flow_native?, true)
       |> Transformer.persist(:stages, Enum.map(all, &stage/1))
+      |> add_former_names(all, retired)
 
     with {:ok, dsl} <- add_roles(dsl, all), do: {:ok, add_route(dsl, steps)}
   end
@@ -108,6 +113,18 @@ defmodule Axonn.Engine.Flow.Dsl.Transformers.BuildSteps do
   defp edge(nil), do: :complete
   defp edge(:complete), do: :complete
   defp edge(name), do: {:role, name}
+
+  defp add_former_names(dsl, steps, retired) do
+    former =
+      for(step <- steps, name <- step.was, do: {name, step.name}) ++
+        for %Retire{name: name, resume_at: resume_at} <- retired, do: {name, resume_at}
+
+    Enum.reduce(former, dsl, fn {name, reads_as}, dsl ->
+      Transformer.add_entity(dsl, [:pipeline], %RetiredStage{name: name, reads_as: reads_as},
+        type: :append
+      )
+    end)
+  end
 
   defp add_roles(dsl, steps) do
     declared = MapSet.new(Transformer.get_entities(dsl, [:roles]), &Map.get(&1, :name))
