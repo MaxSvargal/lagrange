@@ -113,6 +113,9 @@ defmodule Ops.Gates.SourceRules.AshWay do
     "packages/axonn_engine/lib/axonn/engine/flow/resume.ex" =>
       "reads the executing flow-step `Oban.Job` rows a restart interrupted, by " <>
         "`attempted_at` and `args->>'flow'`; no Ash resource owns `oban_jobs`",
+    "packages/axonn_engine/lib/axonn/engine/flow/stranded.ex" =>
+      "reads the run ids of live flow-step `Oban.Job` rows by `args->>'run_id'`; " <>
+        "no Ash resource owns `oban_jobs`",
     "packages/axonn_observability/lib/axonn/observability/queue_depth.ex" =>
       "one grouped count of waiting `Oban.Job` rows per queue and state for the " <>
         "queue-depth poller; no Ash resource owns `oban_jobs`",
