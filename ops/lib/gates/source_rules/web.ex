@@ -185,8 +185,8 @@ defmodule Ops.Gates.SourceRules.Web do
         "one_canvas_writer",
         ["#{@lib}/live/studio*/**/*.ex", "#{@lib}/live/studio_live.ex"],
         re(~r/(assign|update)\([^)]*:(selected_canvas_item|user_edited)/),
-        ["#{@lib}/live/studio/canvas_pane.ex"],
-        "writes the canvas selection or edit marks outside CanvasPane",
+        ["#{@lib}/live/studio/canvas/state.ex"],
+        "writes the canvas selection or edit marks outside Canvas.State",
         exact: true
       ),
       requires(
