@@ -71,6 +71,7 @@ defmodule Gatehouse.OpenSpec do
       Gatehouse.OpenSpec.ScenarioLinks,
       Gatehouse.OpenSpec.SpecBytes,
       Gatehouse.OpenSpec.ArchiveIndex,
+      Gatehouse.OpenSpec.ArchiveBinaries,
       Gatehouse.OpenSpec.ObligationLock,
       Gatehouse.OpenSpec.SpecRefs,
       Gatehouse.OpenSpec.ArchivedScenarios,

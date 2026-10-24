@@ -214,6 +214,11 @@ defmodule Ops.Gates do
       spec_check("archive index", Gatehouse.OpenSpec.ArchiveIndex,
         fix: {:run, "mix gatehouse.openspec.archive_index --write"}
       ),
+      spec_check("archive binaries", Gatehouse.OpenSpec.ArchiveBinaries,
+        fix:
+          {:edit,
+           "each file printed above: record it in its change's evidence/README.md with the revision that holds it, then delete it"}
+      ),
       spec_check("obligation lock", Gatehouse.OpenSpec.ObligationLock,
         fix:
           {:edit,
