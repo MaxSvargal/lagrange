@@ -3,8 +3,10 @@
 openspec/specs/accounts/spec.md 83995
 openspec/specs/admin-console/spec.md 66922
 openspec/specs/agents-briefing/spec.md 43505
+openspec/specs/agents-flows/spec.md 97279
+openspec/specs/agents-records/spec.md 55159
 openspec/specs/agents-roles/spec.md 128969
-openspec/specs/agents-runs/spec.md 245503
+openspec/specs/agents-runs/spec.md 93815
 openspec/specs/agents-transcript/spec.md 36610
 openspec/specs/agents/spec.md 39115
 openspec/specs/api/spec.md 6901
@@ -25,7 +27,8 @@ openspec/specs/observability/spec.md 10194
 openspec/specs/operators/spec.md 33356
 openspec/specs/platform/spec.md 66846
 openspec/specs/routing/spec.md 48100
-openspec/specs/sandbox/spec.md 112734
+openspec/specs/sandbox-deployments/spec.md 51905
+openspec/specs/sandbox/spec.md 61196
 openspec/specs/studio-application/spec.md 35736
 openspec/specs/studio-canvas/spec.md 116164
 openspec/specs/studio-composer/spec.md 92317

@@ -69,7 +69,7 @@ appears only in its `### Requirement:` header. Put a `SHALL` or `MUST`
 sentence in the body too. (check: openspec validate)
 
 ⚠️ **Eleven archived requirements carry no RFC-2119 keyword** (seven in
-`agents-runs` and `agents-transcript`, four in `model-access`). A capability
+the `agents-*` siblings, four in `model-access`). A capability
 spec is amended only by archiving a change, never by direct edit, so they
 stand, and a repo-wide `openspec validate` gate is scoped to ERROR. A new
 delta that trips the warning is a defect. (unenforced)
@@ -156,10 +156,11 @@ Two checks hold it:
   openspec.id.next studio` mints the next id). `deployment` and
   `admin-console` (`apps/axonn_admin`) are domain-less too.
 
-  `design` and `agents` have siblings sharing the parent's namespace:
+  `design`, `agents` and `sandbox` have siblings sharing the parent's namespace:
   `design-gallery`, `design-pages`, `design-materialization`,
   `design-research`, `design-catalog`, `design-lanes`, `design-capture`,
-  and `agents-briefing`, `agents-transcript`, `agents-roles`, `agents-runs`.
+  `agents-briefing`, `agents-transcript`, `agents-roles`, `agents-runs`,
+  `agents-flows`, `agents-records`, and `sandbox-deployments`.
   The parent keeps its Purpose, Non-Goals, its `contract.md` and the
   requirements about the domain's resources; a new requirement goes to the
   sibling whose code owns its behaviour.
