@@ -17,12 +17,6 @@ platform database MUST therefore be invocable through the release's own
 entry points, and a step that exists only as a Mix task MUST be treated as
 absent rather than as available-by-other-means.
 
-This is residue, not restatement: the migrations already exist
-(`apps/axonn/priv/repo/migrations`, 69 of them) and `Ecto.Migrator` already
-knows how to apply them. What no declaration can express is that the *only*
-caller today is `mix ecto.migrate`, which the deployment artifact does not
-contain.
-
 ⚠️ **The bootstrap step is genuinely different and MUST NOT be collapsed into
 the others.** `Mix.Tasks.Axonn.Db.Roles`' own moduledoc records why: it connects
 as a superuser to create `axonn_app`, which is the role the release later
@@ -61,8 +55,7 @@ The read-back is the requirement, not a convenience. `DataStore`'s moduledoc
 records how the gap was found — by running the SQL, not by reviewing it — and
 what made it invisible: PostgreSQL grants `CONNECT` on every database to
 `PUBLIC`, the platform database was created by `mix ecto.create`, and **the
-cross-sandbox half of the guarantee passed the whole time**. Sandbox A really
-was refused from sandbox B. The scenario everyone pictures worked, so a
+cross-sandbox half of the guarantee passed the whole time**. The scenario everyone pictures worked, so a
 deployment that applied the mutation and moved on would look identical whether
 the revoke took or not.
 
@@ -143,9 +136,7 @@ which is the path `017-FR-045` added.
 
 `apps/axonn/priv/repo/seeds.exs` states the reason in its own guard, and it is
 not a style preference: the file creates an account whose password is written
-in it and then prints that password. In dev that is a convenience; against a
-production database it is "an account with known credentials — the whole of an
-authentication bypass, seeded by whoever mistyped `MIX_ENV`".
+in it and then prints that password.
 
 Evidence: [2026-09-21-migrate-from-a-release-not-a-mix-task](../../changes/archive/2026-09-21-migrate-from-a-release-not-a-mix-task/specs/deployment/spec.md).
 
@@ -397,8 +388,7 @@ from nothing else, nginx MUST be stopped and removed rather than merely
 disabled, and every remaining listening socket MUST be one this deployment
 placed.
 
-nginx is currently answering on both ports with HTTP 502, so "the site is up" is
-already true and already worthless as a check. A disabled-but-installed nginx is
+A disabled-but-installed nginx is
 a package that returns on the next `apt` operation that pulls it in, competing
 for a port that Caddy holds only while it is running.
 
@@ -565,7 +555,7 @@ The host MUST apply security updates unattended, and MUST NOT reboot or restart
 the platform's serving unit as part of doing so. A pending restart MUST be
 visible to an operator rather than silent.
 
-Both halves matter and they pull against each other. An unpatched
+An unpatched
 internet-facing host running tenant code is the larger risk, so the updates are
 not optional; an automatic restart of the platform mid-session is an outage
 nobody scheduled, and an automatic reboot re-runs `FR-010`'s ordering at a time
@@ -680,9 +670,7 @@ test stage passed, and the installed artifact MUST carry that commit
 identifier in a form readable from the running node.
 
 A pipeline that tests one tree and builds another is not a gate, it is two
-unrelated jobs that happen to run in order. The failure is quiet: both stages
-go green, and the thing serving traffic was never the thing anything asserted
-against.
+unrelated jobs that happen to run in order.
 
 Evidence: [2026-10-20-build-the-platform-on-the-box-it-runs-on](../../changes/archive/2026-10-20-build-the-platform-on-the-box-it-runs-on/specs/deployment/spec.md).
 
