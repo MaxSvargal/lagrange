@@ -1387,3 +1387,48 @@ non-zero exit.
 #### Scenario: an unknown id names the nearest {#verification/FR-080/S3}
 - **WHEN** the tool is asked for an id no living spec holds
 - **THEN** it exits non-zero naming up to three ids from the same capability closest in number
+
+### Requirement: `verification/FR-075` — the change archive has an index that is never stale
+
+The repository SHALL keep a generated index of `openspec/changes/archive/`,
+one row per archived change: its date, name, level, the capabilities its
+deltas touch, the requirement ids it added, modified, removed or renamed, and
+the first sentence of its proposal's Why. A tool SHALL write the index, never
+a hand. The OpenSpec process check SHALL fail, naming the command that
+rewrites it, when the index differs from what the tool would write.
+
+#### Scenario: a requirement id leads to the change that decided it {#verification/FR-075/S1}
+- **WHEN** a change that adds `verification/FR-900` is archived and the index is rewritten
+- **THEN** the index has one row for that change listing `verification/FR-900` under added, and searching the index for the id returns that row alone
+
+#### Scenario: an archive without its index row fails the check {#verification/FR-075/S2}
+- **WHEN** a change is archived and the index is not rewritten
+- **THEN** the process check fails, naming the missing change and the command that rewrites the index
+
+### Requirement: `verification/FR-076` — an archived change carries text, and its binaries are recoverable from history
+
+An archived change SHALL contain no binary file: an image, a video, a
+compressed archive, or any file git treats as binary. The OpenSpec process
+check SHALL fail, naming each such file, when one is added under
+`openspec/changes/archive/`. A binary removed from an archived change SHALL
+be named, with the revision that last held it, in that change's
+`evidence/README.md`, so that `git show <revision>:<path>` returns its bytes.
+
+#### Scenario: archiving a screenshot is refused {#verification/FR-076/S1}
+- **WHEN** a change whose `evidence/` holds a PNG is archived
+- **THEN** the process check fails, naming the PNG and saying to record it in `evidence/README.md` with the revision that holds it
+
+#### Scenario: a removed binary is recoverable {#verification/FR-076/S2}
+- **WHEN** every row of every archived `evidence/README.md` is resolved with `git show <revision>:<path>`
+- **THEN** each one returns a non-empty blob
+
+### Requirement: `verification/FR-077` — default search leaves the archive out
+
+The repository SHALL list `openspec/changes/archive/` in a root `.ignore` file
+so that ripgrep-based search leaves it out unless asked. The agent docs SHALL
+say how to search the archive on purpose and how to go from a requirement id
+to its change through the index.
+
+#### Scenario: a search for a requirement id finds no archive path {#verification/FR-077/S1}
+- **WHEN** `rg -l 'verification/FR-045'` runs from the repository root
+- **THEN** no path under `openspec/changes/archive/` is listed, and `rg -l --no-ignore-dot 'verification/FR-045' openspec/changes/archive` lists the archived changes that name it
