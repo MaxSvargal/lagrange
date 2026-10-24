@@ -4,26 +4,15 @@
 The authoritative account of what was consumed, what it cost, and on whose
 behalf — kept in the platform's public schema so it outlives the tenant it
 describes, and isolated by policy rather than by placement. The structure lives
-in `Axonn.Metering` and is derived by `mix openspec.ash.sync`; this prose
-carries only what the DSL cannot say.
+in `Axonn.Metering` and is derived by `mix openspec.ash.sync`.
 
 ## Requirements
-
-<!-- Deliberately empty. This capability was seeded by
-     `seed-every-capability-spec` so that `mix openspec.ash.sync --check`
-     grades it, not because a requirement was waiting to be written. Prose here
-     carries only what the DSL cannot express; anything restating a declared
-     attribute, constraint, identity, action, policy or state is a defect under
-     Principle III rather than coverage. Requirements arrive with the changes
-     that need them. -->
 
 ### Requirement: `metering/FR-001` — a tenant reads its own consumption and no one else's
 
 A tenant scope SHALL be able to read the consumption records referencing it, and
 SHALL read no record referencing another tenant.
 
-The isolation already exists and this requirement does not restate it; what is
-new is that a builder-facing surface is the first thing to depend on it.
 `Axonn.Metering.ConsumptionRecord`'s moduledoc notes that a defect here exposes
 every other tenant's spend, which is why the assertion is written as a frozen
 test rather than left to the policy being present.
@@ -70,13 +59,7 @@ The terms metering uses to say **on whose behalf** a model call was funded and
 supplies the observation that populates them; it SHALL NOT be the place they are
 defined, and metering SHALL NOT reach through an adapter to obtain them.
 
-⚠️ This is prose because the DSL cannot say it. `ConsumptionRecord`'s columns and
-their closed sets are declared and generated in `contract.md`; what is *not* declarable is
-**where the vocabulary those columns speak comes from**. Before
-`move-what-is-not-the-cli-out-of-the-cli`, `Axonn.Metering` asked a
-delegated-CLI adapter what a funding source is and how to read a usage figure — a
-domain reaching through a provider adapter for a platform concept. See
-`openspec/adr/0004-a-backend-adapter-is-read-not-inhabited.md`.
+See `openspec/adr/0004-a-backend-adapter-is-read-not-inhabited.md`.
 
 #### Scenario: attribution and usage terms come from model-access {#metering/FR-006/S1}
 
@@ -147,9 +130,7 @@ by a test that drives calls past it.
 
 ### Requirement: `metering/FR-003` — the funder is observed, never assumed
 
-`015-FR-024` states this rule about `credential_funding_source/2`'s return value. This
-requirement states it about the column: the funding source is read from what the harness
-reported about the call it actually made, and there is no default for it.
+`015-FR-024` states this rule about `credential_funding_source/2`'s return value.
 
 A consumption record's `funding_source` MUST come from an observation of the invocation
 — the harness's own report of which credential it authenticated with. Where no funding
@@ -350,7 +331,7 @@ A new per-token record that carries a price SHALL still be refused when it is wr
 
 An accounting gap written because a consumption unit could not be written SHALL carry the reference of the run that unit belonged to, on every path that writes one: a unit whose durable write was refused on its last attempt, a unit the queue refused, and a recording that failed while it was being made. A unit that names no run, or a run reference the gap cannot hold, SHALL still produce a gap, without the run.
 
-Consumption that was lost is found by the run that spent it. A gap with no run states that something was lost and cannot be reconciled with anything.
+Consumption that was lost is found by the run that spent it.
 
 #### Scenario: an exhausted write names its run {#metering/FR-032/S1}
 
@@ -438,7 +419,7 @@ A delegated turn that the platform interrupted because its run reached a termina
 
 A turn that completed on its own after its run reached a terminal state is not billed: it SHALL be recorded as one accounting gap that names the run and carries the harness's identity, as before.
 
-Why: the interrupt is how the platform ends the turn on the run's behalf, and the harness's terminal event is the only measurement there is. Writing a gap with no figure for it loses a number the harness gave, and a gap names nothing the operator can settle without reading the harness's own line.
+Why: the interrupt is how the platform ends the turn on the run's behalf, and the harness's terminal event is the only measurement there is.
 
 #### Scenario: an interrupted turn of an ended run is recorded with its usage {#metering/FR-033/S1}
 
