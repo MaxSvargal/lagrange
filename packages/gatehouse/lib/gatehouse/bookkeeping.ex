@@ -17,6 +17,7 @@ defmodule Gatehouse.Bookkeeping do
   | `:baseline` | the tab-separated columns before the count |
   | `:register` | the row; rows only join |
   | `:ledger` | the first two tab-separated columns |
+  | `:lock` | the tab-separated columns before the digest |
 
   A data row may end in `# change: <id>`, naming the change that wrote it.
   The merge driver runs under plain `elixir`, so the section is read from
@@ -37,6 +38,7 @@ defmodule Gatehouse.Bookkeeping do
           | :baseline
           | :register
           | :ledger
+          | :lock
           | :package_surface
   @type settings :: %{kinds: [{kind(), Regex.t()}], globs: [String.t()], hints: map()}
   @type row :: %{
@@ -177,6 +179,13 @@ defmodule Gatehouse.Bookkeeping do
     end
   end
 
+  defp key_values(:lock, body) do
+    case body |> String.split("\t") |> Enum.reject(&(&1 == "")) do
+      [_ | [_ | _]] = parts -> {Enum.join(Enum.drop(parts, -1), "\t"), [List.last(parts)]}
+      _ -> {body, []}
+    end
+  end
+
   defp key_values(:baseline, body) do
     parts = String.split(body, "\t")
 
@@ -217,7 +226,7 @@ defmodule Gatehouse.Bookkeeping do
   be settled carry markers of length `marker`. A row changed on one side
   takes that side; on both sides, a count (a scalar ceiling, or a
   `test.ceiling` row other than `wall`) takes ours + theirs - base, any other
-  ceiling takes the lower value of each field, and a baseline or ledger row conflicts. Comment lines changed on both sides keep
+  ceiling takes the lower value of each field, and a baseline, ledger or lock row conflicts. Comment lines changed on both sides keep
   both sides' lines. Rows keep the order of `ours`; when both
   sides are sorted by key, so is the result.
   """

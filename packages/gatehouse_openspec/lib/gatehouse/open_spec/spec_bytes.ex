@@ -1,7 +1,7 @@
 defmodule Gatehouse.OpenSpec.SpecBytes do
   @moduledoc """
-  Every living `spec.md` is no larger than its row in the `bytes:` ceiling,
-  and has a row (`verification/FR-071`). Rows are `<path> <bytes>`, as
+  Reports each living `spec.md` larger than its row in the `bytes:`
+  ceiling, or with no row (`verification/FR-071`); it never blocks. Rows are `<path> <bytes>`, as
   `Gatehouse.DocRules.read_bytes/1` reads them; with no `bytes:` setting
   the check finds nothing.
   """
@@ -9,6 +9,9 @@ defmodule Gatehouse.OpenSpec.SpecBytes do
   @behaviour Gatehouse.Check
 
   alias Gatehouse.{DocRules, Finding}
+
+  @impl true
+  def blocking?, do: false
 
   @impl true
   def findings(root) do

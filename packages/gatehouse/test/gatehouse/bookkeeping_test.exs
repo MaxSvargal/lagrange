@@ -11,9 +11,13 @@ defmodule Gatehouse.BookkeepingTest do
       keyed: ["**/test.ceiling"],
       scalar: ["**/*.ceiling"],
       baseline: ["baselines/*.tsv"],
-      ledger: ["promoted.tsv"]
+      ledger: ["promoted.tsv"],
+      lock: ["obligations.lock"]
     ],
-    hints: %{"graph.tsv" => "mix graph --write-baseline"}
+    hints: %{
+      "graph.tsv" => "mix graph --write-baseline",
+      "obligations.lock" => "mix lock --write"
+    }
   ]
 
   @surface "web/surface.ceiling"
@@ -168,6 +172,25 @@ defmodule Gatehouse.BookkeepingTest do
 
     assert text =~
              "<<<<<<< ours\na\tcontract/x_test.exs\tours_test.exs\n=======\na\tcontract/x_test.exs\ttheirs_test.exs\n>>>>>>>"
+  end
+
+  @lock "obligations.lock"
+  @lock_base "# rows\nbilling/FR-009\taaaa\n\tbilling/FR-009/S1\tbbbb\nbilling/FR-011\tcccc\n\tbilling/FR-011/S1\tdddd\n"
+
+  @tag scenario: "verification/FR-050/S5"
+  test "neighbouring lock rows merge cleanly and one id changed twice conflicts alone",
+       %{settings: s} do
+    added = "billing/FR-010\teeee\n\tbilling/FR-010/S1\tffff\n"
+    ours = edit(@lock_base, "billing/FR-011\tcccc\n", added <> "billing/FR-011\tcccc\n")
+    theirs = edit(@lock_base, "billing/FR-011\tcccc", "billing/FR-011\t1111")
+
+    assert {:ok, text} = Bookkeeping.merge(@lock, @lock_base, ours, theirs, 7, s)
+    assert text == edit(ours, "billing/FR-011\tcccc", "billing/FR-011\t1111")
+
+    other = edit(@lock_base, "billing/FR-011\tcccc", "billing/FR-011\t3333")
+    assert {:conflict, text} = Bookkeeping.merge(@lock, @lock_base, theirs, other, 7, s)
+    assert markers(text) == 1
+    assert text =~ "re-measure: mix lock --write"
   end
 
   test "parse and render round-trip byte for byte", %{settings: s} do

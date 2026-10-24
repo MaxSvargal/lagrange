@@ -40,6 +40,7 @@
     kinds: [
       register: ["ops/baselines/pipeline_stages.tsv"],
       ledger: ["openspec/promoted.tsv"],
+      lock: ["openspec/specs/obligations.lock"],
       surface: ["**/studio-surface.ceiling"],
       prose: ["**/prose.ceiling"],
       bytes: ["**/bytes.ceiling", "**/options.ceiling"],
@@ -49,6 +50,7 @@
       baseline: ["ops/baselines/*.tsv"]
     ],
     hints: %{
+      "openspec/specs/obligations.lock" => "mix gatehouse.openspec.lock --write",
       "ops/baselines/domain_graph.tsv" =>
         "mix ops.domain_graph --write-baseline"
     }

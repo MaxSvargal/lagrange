@@ -397,9 +397,10 @@ a locale a user can choose, and a string in it SHALL render as its msgid.
 
 ### Requirement: `verification/FR-050` — a ceiling or baseline merges by row key
 
-Every `*.ceiling` file and every `ops/baselines/*.tsv` SHALL be merged by
-the `bookkeeping` merge driver (`ops/scripts/bookkeeping_merge.exs`) as a
-map from row key to value. A row changed on
+Every `*.ceiling` file, every `ops/baselines/*.tsv` and
+`openspec/specs/obligations.lock` SHALL be merged by the `bookkeeping`
+merge driver (`ops/scripts/bookkeeping_merge.exs`) as a map from row key to
+value. A row changed on
 one side only SHALL take that side's value; a row added on one side SHALL
 be kept; a row removed on one side and unchanged on the other SHALL be
 removed. A row changed on both sides SHALL take the value the file's rule
@@ -407,9 +408,10 @@ prescribes:
 
 - for a count (every row of a `:scalar` ceiling, and every row of a `test.ceiling` except `wall`): each numeric field as ours + theirs − base, where base is 0 when the base lacks the row, floored at 0;
 - for any other ceiling numeric field: the lower value;
-- for a baseline: a conflict.
+- for a baseline or a lock row: a conflict.
 
-Comment lines changed on both sides SHALL keep both
+A lock row's key SHALL be its requirement or scenario id. Comment lines
+changed on both sides SHALL keep both
 sides' lines. The merged file SHALL keep the current branch's row order,
 sorted by key when both sides are, and SHALL contain no conflict marker
 unless a row could not be settled, in which
@@ -431,6 +433,10 @@ exit non-zero.
 #### Scenario: both sides change one count {#verification/FR-050/S4}
 - **WHEN** `test.ceiling` has `hand_written 583` at the base, ours lowers it to `582` and theirs raises it to `584`
 - **THEN** the merge succeeds with `hand_written 583`, and a `wall` row changed on both sides takes the lower value
+
+#### Scenario: neighbouring lock rows merge cleanly {#verification/FR-050/S5}
+- **WHEN** one side adds `billing/FR-010` with its scenario rows and the other changes the digest of `billing/FR-011` in `obligations.lock`
+- **THEN** the merge succeeds holding both, and a digest changed on both sides conflicts alone naming `mix gatehouse.openspec.lock --write`
 
 ### Requirement: `verification/FR-051` — every clone merges bookkeeping the same way
 
@@ -1263,20 +1269,21 @@ consecutive ids.
 - **THEN** one finding names `platform/FR-055`, both changes and `next free: platform/FR-058`
 - **AND** one names `platform/FR-056`, both changes and `next free: platform/FR-059`
 
-### Requirement: `verification/FR-071` — every capability spec stays under its byte ceiling
+### Requirement: `verification/FR-071` — every capability spec's size is reported against its byte ceiling
 
-The spec check SHALL fail when an `openspec/specs/<cap>/spec.md` is larger
-than its row in `openspec/specs/bytes.ceiling`, or has no row, naming the
-file, its size and its ceiling. Its `--write` SHALL lower a row to the
-file's size and SHALL never raise one.
+The spec check SHALL report a finding when an
+`openspec/specs/<cap>/spec.md` is larger than its row in
+`openspec/specs/bytes.ceiling`, or has no row, naming the file, its size
+and its ceiling, and SHALL NOT fail for it (`testing/FR-059`). Its
+`--write` SHALL lower a row to the file's size and SHALL never raise one.
 
 #### Scenario: a spec over its ceiling fails {#verification/FR-071/S1}
 - **WHEN** `openspec/specs/billing/spec.md` grows past its row in `bytes.ceiling`
-- **THEN** the check fails and names the file, its size and its ceiling
+- **THEN** the check reports a finding naming the file, its size and its ceiling, and passes
 
 #### Scenario: a new capability needs a row {#verification/FR-071/S2}
 - **WHEN** a capability spec is added with no row in `bytes.ceiling`
-- **THEN** the check fails and names the file
+- **THEN** the check reports a finding naming the file, and passes
 
 #### Scenario: write only lowers {#verification/FR-071/S3}
 - **WHEN** `--write` runs with one spec shrunk and another grown

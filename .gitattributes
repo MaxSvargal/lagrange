@@ -4,3 +4,4 @@
 ops/baselines/*.tsv    merge=bookkeeping
 packages/*/surface.baseline merge=bookkeeping
 openspec/promoted.tsv  merge=bookkeeping
+openspec/specs/obligations.lock merge=bookkeeping

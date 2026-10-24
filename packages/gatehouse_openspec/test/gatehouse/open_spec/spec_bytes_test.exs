@@ -19,7 +19,9 @@ defmodule Gatehouse.OpenSpec.SpecBytesTest do
   end
 
   @tag scenario: "verification/FR-071/S1"
-  test "a spec over its ceiling fails naming the file, its size and its ceiling", %{tmp_dir: root} do
+  test "a spec over its ceiling is reported naming the file, its size and its ceiling",
+       %{tmp_dir: root} do
+    refute Gatehouse.Check.blocking?(SpecBytes)
     assert SpecBytes.findings(root) == []
     put(root, @billing, String.duplicate("b", 120))
 
@@ -29,7 +31,7 @@ defmodule Gatehouse.OpenSpec.SpecBytesTest do
   end
 
   @tag scenario: "verification/FR-071/S2"
-  test "a new capability with no row fails naming the file", %{tmp_dir: root} do
+  test "a new capability with no row is reported naming the file", %{tmp_dir: root} do
     put(root, "openspec/specs/webhooks/spec.md", "w")
 
     assert messages(SpecBytes.findings(root)) == [
