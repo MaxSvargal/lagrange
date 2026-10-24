@@ -401,6 +401,12 @@ defmodule Ops.Gates do
         fix: {:edit, "fix the test above, drop its tag"}
       ),
       step(
+        "flow_steps",
+        "every step name a flow held still resolves (`agents/FR-544`)",
+        run: fn argv -> Mix.Task.rerun("axonn.engine.flow_steps", argv) end,
+        fix: {:edit, "add the `was:` or `retire` the report names"}
+      ),
+      step(
         "gate_answers",
         "test gate answers are declared, via the kit (`testing/FR-034`)",
         scope: "gate_answers",

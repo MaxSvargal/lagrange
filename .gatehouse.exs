@@ -38,7 +38,7 @@
   ],
   bookkeeping: [
     kinds: [
-      register: ["ops/baselines/pipeline_stages.tsv"],
+      register: ["ops/baselines/pipeline_stages.tsv", "apps/*/priv/flow_steps.register"],
       ledger: ["openspec/promoted.tsv"],
       lock: ["openspec/specs/obligations.lock"],
       surface: ["**/studio-surface.ceiling"],
