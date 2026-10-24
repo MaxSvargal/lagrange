@@ -1363,3 +1363,27 @@ holds a region.
 #### Scenario: the sidecar follows the DSL {#verification/FR-074/S3}
 - **WHEN** a resource gains an attribute and `contract.md` is not regenerated
 - **THEN** `mix openspec.ash.sync --check` fails and names `contract.md`
+
+### Requirement: `verification/FR-080` — a requirement or capability is printed by its id with its linked tests
+
+The tooling SHALL print, for a requirement id, that requirement's header,
+body and scenarios, each scenario followed by the test file and line of
+every live test that links it, and the active changes whose deltas name
+the requirement. For a scenario id it SHALL print that scenario and its
+requirement's header the same way. For a capability name it SHALL print
+one line per requirement with id, title and scenario count. An id or
+name no living spec holds SHALL be answered with the nearest ids and a
+non-zero exit.
+
+#### Scenario: a requirement id prints the requirement and its tests {#verification/FR-080/S1}
+- **GIVEN** a living requirement with two scenarios, one linked by a test and one unlinked
+- **WHEN** the tool is asked for the requirement id
+- **THEN** it prints the requirement, both scenarios, the linking test's file and line under the first, and "unlinked" under the second
+
+#### Scenario: a capability prints its index {#verification/FR-080/S2}
+- **WHEN** the tool is asked for a capability name
+- **THEN** it prints one line per requirement with its id, title and scenario count and nothing of the bodies
+
+#### Scenario: an unknown id names the nearest {#verification/FR-080/S3}
+- **WHEN** the tool is asked for an id no living spec holds
+- **THEN** it exits non-zero naming up to three ids from the same capability closest in number
