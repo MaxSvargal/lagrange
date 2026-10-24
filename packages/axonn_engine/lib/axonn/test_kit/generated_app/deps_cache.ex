@@ -46,7 +46,9 @@ if Mix.env() == :test do
       end
     end
 
-    defp whole?(dir) do
+    @doc "Whether `dir` holds every dependency it lists with at least one file at its top."
+    @spec whole?(Path.t()) :: boolean()
+    def whole?(dir) do
       File.dir?(dir) and
         Enum.all?(ls(Path.join(dir, "deps")), fn name ->
           Enum.any?(
@@ -56,7 +58,9 @@ if Mix.env() == :test do
         end)
     end
 
-    defp discard(dir) do
+    @doc "Moves `dir` aside and removes it, so no reader sees it half deleted."
+    @spec discard(Path.t()) :: :ok
+    def discard(dir) do
       trash = "#{dir}.stale-#{System.unique_integer([:positive])}"
       if File.rename(dir, trash) == :ok, do: File.rm_rf(trash)
       :ok

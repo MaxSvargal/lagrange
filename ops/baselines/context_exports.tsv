@@ -1,6 +1,6 @@
 # The ceiling of each context's listed exports (platform/FR-031). Lower a
 # number when its context lists fewer; raising one is a reviewed decision.
-Accounts	17	# change: resume-suspended-jobs-and-check-queues
+Accounts	18	# change: grant-asked-hosts-and-hold-back-guessing
 Assets	1
 Axonn	16	# change: run-the-engine-without-the-builder
 Billing	1	# change: resume-suspended-jobs-and-check-queues

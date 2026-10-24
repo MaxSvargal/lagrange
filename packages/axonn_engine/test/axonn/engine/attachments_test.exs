@@ -1,7 +1,7 @@
 defmodule Axonn.Engine.AttachmentsTest do
   @moduledoc """
   A launch carries the files of the sentences it delivers, on a resumed
-  session too, and its run's brief files only on a fresh one.
+  session too, and its run's opening files only on a fresh one.
   """
   use Axonn.Engine.Test.DataCase, async: true
   # guards: BUG-027 -- files sent to a running or paused run reach the model
@@ -21,10 +21,10 @@ defmodule Axonn.Engine.AttachmentsTest do
   end
 
   @tag subject: "Axonn.Engine.Attachments/resumed-session-carries-steer-files"
-  test "a resumed launch carries the steer's files and not the brief's", ctx do
-    brief = message!(ctx, "the brief", [file("b1", "brief.png")])
+  test "a resumed launch carries the steer's files and not the opening message's", ctx do
+    opening = message!(ctx, "the opening message", [file("b1", "sketch.png")])
     steer = message!(ctx, "make it blue", [file("s1", "swatch.png")])
-    run = %{message_id: brief.id}
+    run = %{message_id: opening.id}
 
     resumed = Attachments.put([resume_session_id: "s"], run, [steer.id])
     assert {tenant_id, [%{"id" => "s1"}]} = resumed[:reference_attachments]
