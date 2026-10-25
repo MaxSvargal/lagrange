@@ -49,6 +49,14 @@ fun Gatehouse.Bookkeeping.row/2
 fun Gatehouse.Bookkeeping.rows/1
 fun Gatehouse.Bookkeeping.settings/0
 fun Gatehouse.Bookkeeping.settings/1
+fun Gatehouse.BoundaryAdopt.apply_edits/2
+fun Gatehouse.BoundaryAdopt.enable/1
+fun Gatehouse.BoundaryAdopt.plan/2
+fun Gatehouse.BoundaryAdopt.plan/3
+fun Gatehouse.BoundaryAdopt.render/1
+fun Gatehouse.BoundaryAdopt.run/1
+fun Gatehouse.BoundaryAdopt.run/2
+fun Gatehouse.BoundaryAdopt.unclassified/2
 fun Gatehouse.BoundaryOptOuts.app_dirs/0
 fun Gatehouse.BoundaryOptOuts.app_dirs/1
 fun Gatehouse.BoundaryOptOuts.baseline_path/0
@@ -407,6 +415,7 @@ module Gatehouse
 module Gatehouse.Bookkeeping
 module Gatehouse.Bookkeeping.Attributes
 module Gatehouse.Bookkeeping.CLI
+module Gatehouse.BoundaryAdopt
 module Gatehouse.BoundaryOptOuts
 module Gatehouse.Catches
 module Gatehouse.ChangedFiles
@@ -460,6 +469,7 @@ module Gatehouse.Tests.Store
 module Gatehouse.Tests.SuiteChecks
 module Mix.Tasks.Gatehouse.Affected
 module Mix.Tasks.Gatehouse.Api
+module Mix.Tasks.Gatehouse.Boundary.Adopt
 module Mix.Tasks.Gatehouse.BoundaryOptOuts
 module Mix.Tasks.Gatehouse.DocRules
 module Mix.Tasks.Gatehouse.Durations
