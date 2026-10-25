@@ -20,7 +20,12 @@ defmodule AxonnFonts.MixProject do
         links: %{},
         files: ~w(lib priv mix.exs README.md LICENSE)
       ],
-      docs: [main: "readme", extras: ["README.md"]]
+      docs: [
+        main: "readme",
+        extras: ["README.md"],
+        filter_modules: fn _module, meta -> meta[:tier] != :internal end,
+        groups_for_modules: [Extension: &(&1[:tier] == :extension)]
+      ]
     ]
   end
 

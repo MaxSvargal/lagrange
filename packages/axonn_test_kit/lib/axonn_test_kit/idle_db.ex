@@ -8,6 +8,7 @@ defmodule AxonnTestKit.IdleDb do
   any other process counts for it too, since a sync test shares its
   connection. Queries the case's own setup runs before `track/1` do not count.
   """
+  @moduledoc tier: :internal
 
   @table __MODULE__
   @handler "axonn-test-kit-idle-db"

@@ -4,6 +4,7 @@ defmodule Axonn.Verification.Recorder do
   `config :axonn_resource, Axonn.Verification.Runtime, recorder:`. A recorder that
   raises is logged and swallowed by `Axonn.Verification.Runtime`.
   """
+  @moduledoc tier: :extension
 
   @type violation :: %{
           subject: String.t(),
@@ -19,6 +20,7 @@ end
 
 defmodule Axonn.Verification.Recorder.Noop do
   @moduledoc "The default recorder: keeps nothing."
+  @moduledoc tier: :internal
   @behaviour Axonn.Verification.Recorder
 
   @impl true

@@ -19,6 +19,7 @@ defmodule Axonn.Resource.Effects do
   action's changeset, for what the action's arguments carry; recorded by
   hand, the changeset is `nil`.
   """
+  @moduledoc tier: :extension
 
   alias Axonn.Resource.Effects.Declared
 

@@ -4,6 +4,7 @@ defmodule Axonn.Resource.Effects.Verifiers.Declarations do
   outside a transaction, or with a `run:` module lacking `run/2`
   (`platform/FR-021`).
   """
+  @moduledoc tier: :internal
   use Spark.Dsl.Verifier
 
   alias Axonn.Resource.Effects.Declared

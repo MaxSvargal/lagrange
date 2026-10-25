@@ -22,6 +22,7 @@ defmodule AxonnPayments.MixProject do
       ],
       docs: [
         main: "readme",
+        filter_modules: fn _module, meta -> meta[:tier] != :internal end,
         extras: ["README.md", "usage-rules.md"],
         groups_for_modules: groups()
       ]
@@ -40,6 +41,7 @@ defmodule AxonnPayments.MixProject do
 
   defp groups do
     [
+      Extension: &(&1[:tier] == :extension),
       Payments: [
         AxonnPayments,
         AxonnPayments.Money,
@@ -50,7 +52,12 @@ defmodule AxonnPayments.MixProject do
         AxonnPayments.RemoteIp
       ],
       Subscriptions: [AxonnPayments.Renewal, AxonnPayments.Period, AxonnPayments.Proration],
-      Providers: [AxonnPayments.Provider, AxonnPayments.OrderNumbers, AxonnPayments.Stripe, ~r/^AxonnPayments\.Providers\./],
+      Providers: [
+        AxonnPayments.Provider,
+        AxonnPayments.OrderNumbers,
+        AxonnPayments.Stripe,
+        ~r/^AxonnPayments\.Providers\./
+      ],
       Testing: [AxonnPayments.Fake, AxonnPayments.Clock, AxonnPayments.Config]
     ]
   end

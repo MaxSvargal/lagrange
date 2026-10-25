@@ -5,6 +5,7 @@ defmodule AxonnTestKit.Shell do
   messages; every other test prints through `Mix.Shell.IO`, so
   `capture_io/1` keeps working beside it.
   """
+  @moduledoc tier: :internal
 
   @behaviour Mix.Shell
 

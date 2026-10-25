@@ -24,6 +24,7 @@ defmodule Axonn.Resource.Verifiers.StateGuard do
 
   ⚠️ **This verifier only sees resources that adopt `Axonn.Resource`.**
   """
+  @moduledoc tier: :internal
   use Spark.Dsl.Verifier
 
   @compile {:no_warn_undefined, AshStateMachine.Info}

@@ -6,29 +6,35 @@ defmodule Axonn.Resource.Verification do
   (`verification/FR-002`, `verification/FR-004`, `verification/FR-009`,
   `verification/FR-012`, `verification/FR-014`).
   """
+  @moduledoc tier: :extension
 
   defmodule Outcomes do
     @moduledoc "An action's declared paths."
+    @moduledoc tier: :internal
     defstruct [:action, :outcomes, __spark_metadata__: nil]
   end
 
   defmodule Ensures do
     @moduledoc "A `{Module, :fun}` called as `fun(result, changeset_query_or_input)`."
+    @moduledoc tier: :internal
     defstruct [:action, :check, __spark_metadata__: nil]
   end
 
   defmodule Untested do
     @moduledoc "Why an action has no examples."
+    @moduledoc tier: :internal
     defstruct [:action, :reason, __spark_metadata__: nil]
   end
 
   defmodule State do
     @moduledoc "A named set of attribute values an example's `given` builds."
+    @moduledoc tier: :internal
     defstruct [:name, :attributes, __spark_metadata__: nil]
   end
 
   defmodule Transition do
     @moduledoc "The values of `attribute` an action may start from."
+    @moduledoc tier: :internal
     defstruct [:action, :from, :attribute, __spark_metadata__: nil]
   end
 

@@ -8,6 +8,7 @@ defmodule AxonnTestKit.ConnCase do
   With `imports: true`, the default, each test module imports
   `Phoenix.ConnTest`, `Plug.Conn` and the kit's surface and sets `@endpoint`.
   """
+  @moduledoc tier: :internal
 
   alias AxonnTestKit.DataCase
 

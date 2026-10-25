@@ -6,6 +6,7 @@ defmodule Axonn.Resource.Verification.Ensure do
   create, update and destroy a recorded violation is written after the
   transaction, so a rolled-back action keeps it.
   """
+  @moduledoc tier: :internal
 
   alias Axonn.Verification.Runtime
 
@@ -36,6 +37,7 @@ end
 
 defmodule Axonn.Resource.Verification.Ensure.Change do
   @moduledoc "An `ensures` on create, update and destroy (`verification/FR-004`)."
+  @moduledoc tier: :internal
   use Ash.Resource.Change
 
   alias Axonn.Resource.Verification.Ensure
@@ -63,6 +65,7 @@ end
 
 defmodule Axonn.Resource.Verification.Ensure.Preparation do
   @moduledoc "An `ensures` on read and generic actions (`verification/FR-004`)."
+  @moduledoc tier: :internal
   use Ash.Resource.Preparation
 
   alias Axonn.Resource.Verification.Ensure

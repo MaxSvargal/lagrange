@@ -5,6 +5,7 @@ defmodule Axonn.Resource.Effect do
   `:attempt`, `:resource`, `:action` and `:tenant_id`. The key is the
   idempotency key to hand an external service.
   """
+  @moduledoc tier: :extension
 
   @callback run(payload :: map(), context :: map()) :: :ok | {:ok, term()} | {:error, term()}
 end

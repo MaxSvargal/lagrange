@@ -6,6 +6,7 @@ defmodule AxonnTestKit.Seed do
   through `Ash.Seed`, so no action, change or policy runs. An attribute an
   identity covers gets a fresh value each time (`testing/FR-071`).
   """
+  @moduledoc tier: :internal
 
   @doc "Writes one `resource` row with `attrs` over a sample of each required attribute."
   @spec seed!(Ash.Resource.t(), map() | keyword()) :: Ash.Resource.record()

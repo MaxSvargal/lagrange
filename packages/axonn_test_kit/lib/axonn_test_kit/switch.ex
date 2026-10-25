@@ -4,6 +4,7 @@ defmodule AxonnTestKit.Switch do
   `:test`, a product on `axonn_app` must set `config :axonn_app, test_kit: true`,
   or its readers never see a test's overlay.
   """
+  @moduledoc tier: :internal
 
   @doc false
   @spec check!() :: :ok

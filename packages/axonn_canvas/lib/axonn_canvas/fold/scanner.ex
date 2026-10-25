@@ -24,6 +24,7 @@ defmodule AxonnCanvas.Fold.Scanner do
   Each counted start tag gains `data-axonn-fold="#<n>"` directly after its name.
   Everything else in the source is left byte for byte.
   """
+  @moduledoc tier: :internal
 
   @marker "data-axonn-fold"
   @skip ~w(html head body)

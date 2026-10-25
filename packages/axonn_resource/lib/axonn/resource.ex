@@ -154,6 +154,7 @@ defmodule Axonn.Resource do
   `Axonn.Resource.TenantIsolation.classify/1` reads the policies themselves;
   the verifier grades the claim against it.
   """
+  @moduledoc tier: :extension
 
   use Spark.Dsl.Extension,
     sections: [@tenant_isolation, @tenant_content, Axonn.Resource.Objectives.section()],

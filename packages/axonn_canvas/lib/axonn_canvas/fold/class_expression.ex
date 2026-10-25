@@ -8,6 +8,7 @@ defmodule AxonnCanvas.Fold.ClassExpression do
   of the same utility family cannot be told apart without the theme compiler:
   the edit then folds as an inline style, as it always did.
   """
+  @moduledoc tier: :internal
 
   @sizes ~w(xs sm base lg xl 2xl 3xl 4xl 5xl 6xl 7xl 8xl 9xl)
   @weights ~w(thin extralight light normal medium semibold bold extrabold black)

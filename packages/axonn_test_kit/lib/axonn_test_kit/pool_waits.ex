@@ -4,6 +4,7 @@ defmodule AxonnTestKit.PoolWaits do
   checkouts dropped, and prints one line per starved repo after the suite
   (`testing/FR-062`). A query counts for the root of its `$callers`.
   """
+  @moduledoc tier: :internal
 
   @table __MODULE__
   @handler "axonn-test-kit-pool-waits"

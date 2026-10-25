@@ -4,6 +4,7 @@ defmodule Axonn.Owner.Drain do
   (`testing/FR-029`): the test kit calls `drain/1` with the ended test's
   owner instead of stopping the process.
   """
+  @moduledoc tier: :extension
 
   @doc "Finishes and releases what the process holds for `owner`."
   @callback drain(owner :: pid()) :: :ok

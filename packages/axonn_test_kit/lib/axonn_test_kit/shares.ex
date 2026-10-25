@@ -13,6 +13,7 @@ defmodule AxonnTestKit.Shares do
   `use AxonnTestKit.Shares` claims the module's `shares:` moduletag in
   `setup_all`; a case template calls `claim_tags/1` there to do the same.
   """
+  @moduledoc tier: :extension
 
   use GenServer
 

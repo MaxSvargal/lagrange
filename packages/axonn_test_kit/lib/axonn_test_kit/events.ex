@@ -11,6 +11,7 @@ defmodule AxonnTestKit.Events do
       act()
       assert_event([:my_app, :job, :done], %{id: ^id})
   """
+  @moduledoc tier: :internal
 
   @default_timeout quote(do: ExUnit.configuration()[:assert_receive_timeout])
 

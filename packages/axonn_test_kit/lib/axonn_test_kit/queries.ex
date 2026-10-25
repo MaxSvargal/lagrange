@@ -12,6 +12,7 @@ defmodule AxonnTestKit.Queries do
   own process issued unless `from:` says otherwise. It listens to the query
   event of every repo `AxonnTestKit.start/1` was given.
   """
+  @moduledoc tier: :internal
 
   @event [:axonn, :repo, :query]
 

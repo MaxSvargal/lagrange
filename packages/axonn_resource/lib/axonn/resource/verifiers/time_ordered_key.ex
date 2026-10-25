@@ -5,6 +5,7 @@ defmodule Axonn.Resource.Verifiers.TimeOrderedKey do
   marked `sensitive?: true` is a bearer capability and stays random, so it
   does not carry its mint time.
   """
+  @moduledoc tier: :internal
   use Spark.Dsl.Verifier
 
   alias Spark.Dsl.Verifier

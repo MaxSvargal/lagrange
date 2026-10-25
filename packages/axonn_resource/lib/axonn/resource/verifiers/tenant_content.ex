@@ -13,6 +13,7 @@ defmodule Axonn.Resource.Verifiers.TenantContent do
     * `removed_with` sits beside `kept`;
     * `kept` or `unowned_rows` is blank.
   """
+  @moduledoc tier: :internal
   use Spark.Dsl.Verifier
 
   alias Spark.Dsl.Verifier

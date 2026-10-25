@@ -10,6 +10,7 @@ defmodule AxonnTestKit.DataCase do
   A test needing a scratch directory tags itself `@tag :tmp_dir` and reads the
   `tmp_dir` key of its context.
   """
+  @moduledoc tier: :internal
 
   alias Ecto.Adapters.SQL
 

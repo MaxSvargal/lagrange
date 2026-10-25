@@ -32,9 +32,11 @@ defmodule AxonnModelAccess.MixProject do
   defp docs do
     [
       main: "readme",
+      filter_modules: fn _module, meta -> meta[:tier] != :internal end,
       extras: ["README.md", "usage-rules.md" | Path.wildcard("usage-rules/*.md")],
       groups_for_extras: ["Usage rules": ~r/usage-rules/],
       groups_for_modules: [
+        Extension: &(&1[:tier] == :extension),
         Domain: [
           Axonn.ModelAccess,
           Axonn.ModelAccess.CredentialProblem,

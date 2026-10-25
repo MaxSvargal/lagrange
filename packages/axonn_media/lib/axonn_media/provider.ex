@@ -13,6 +13,7 @@ defmodule AxonnMedia.Provider do
   A transcription result carries `:words`, each `%{word:, start:, end:}` in
   seconds.
   """
+  @moduledoc tier: :extension
 
   alias AxonnMedia.Cost
 

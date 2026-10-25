@@ -8,6 +8,7 @@ defmodule Axonn.Resource.Changes.TenantFromParent do
   forced on the changeset, so a caller's input never decides it. A parent
   in another organization than the action's is refused.
   """
+  @moduledoc tier: :internal
   use Ash.Resource.Change
 
   @impl true

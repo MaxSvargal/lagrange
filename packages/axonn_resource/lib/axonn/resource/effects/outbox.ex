@@ -3,6 +3,7 @@ defmodule Axonn.Resource.Effects.Outbox do
   The application's outbox, named by `config :axonn_resource, :effects_outbox`
   (`platform/FR-021`, `platform/FR-004`).
   """
+  @moduledoc tier: :extension
 
   @type entry :: %{
           effect: atom(),
