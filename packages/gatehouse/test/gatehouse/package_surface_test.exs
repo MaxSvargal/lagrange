@@ -9,8 +9,6 @@ defmodule Gatehouse.PackageSurfaceTest do
   """
   use ExUnit.Case, async: true
 
-  import ExUnit.CaptureIO
-
   alias Gatehouse.PackageSurface
 
   @moduletag :tmp_dir
@@ -120,7 +118,11 @@ defmodule Gatehouse.PackageSurfaceTest do
     assert reported(fn -> PackageSurface.check(root, consumers) end) =~ "options.ceiling"
   end
 
-  defp reported(fun), do: capture_io(fn -> assert fun.() == :ok end)
+  defp reported(fun) do
+    assert fun.() == :ok
+    assert_received {:mix_shell, :info, [report]}
+    report
+  end
 
   @tag subject: "platform/FR-041/logic-as-data-1-names-evaluator"
   test "logic_as_data/1 names evaluator calls and not parsing", %{tmp_dir: tmp} do

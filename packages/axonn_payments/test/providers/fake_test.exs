@@ -1,6 +1,7 @@
 # guards: design/FR-334/S5, a fake payment needs no keys and pays nothing in production
 defmodule AxonnPayments.Providers.FakeTest do
-  use ExUnit.Case, async: true
+  # Sync: node_global, app_env -- the fake provider, its :fake switch, the clock offset and the provider keys are shared by the whole run.
+  use ExUnit.Case, async: false
 
   alias AxonnPayments.Provider
   alias AxonnPayments.Providers.Fake

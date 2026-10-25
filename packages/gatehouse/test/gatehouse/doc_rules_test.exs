@@ -155,9 +155,6 @@ defmodule Gatehouse.DocRulesTest do
   end
 
   test "main reports, writes and raises on an uncited rule", %{root: root} do
-    Mix.shell(Mix.Shell.Process)
-    on_exit(fn -> Mix.shell(Mix.Shell.IO) end)
-
     DocRules.main(["--write"], root)
     assert_received {:mix_shell, :info, ["doc_rules: every rule names its check" <> _]}
     assert File.read!(Path.join(root, "docs/bytes.ceiling")) =~ "AGENTS.md 69\n"
