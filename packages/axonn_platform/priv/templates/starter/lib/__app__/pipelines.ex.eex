@@ -1,0 +1,7 @@
+defmodule <%= @module %>.Pipelines do
+  @moduledoc "Every pipeline a run of <%= @module %> can take."
+  use Axonn.Engine.Registry,
+    default: <%= @module %>.Summarize,
+    pipelines: [<%= @module %>.Summarize],
+    retired: []
+end

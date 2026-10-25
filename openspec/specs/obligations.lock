@@ -3437,6 +3437,9 @@ platform/FR-063	7fff5479c0e8
 	platform/FR-063/S2	792d1321c685
 platform/FR-064	8239a9c59375
 	platform/FR-064/S1	d35be116d7e5
+platform/FR-065	3f1c42d250a7
+	platform/FR-065/S1	f4eb4cc10f3c
+	platform/FR-065/S2	b4f9795b098d
 routing/FR-001	42fb9615017b
 	routing/FR-001/S1	e6d3ac3199d1
 	routing/FR-001/S2	259ba1e4cc9d
@@ -5191,6 +5194,9 @@ tenancy/FR-022	3e3997ccbdd4
 	tenancy/FR-022/S2	28a82b6604d9
 	tenancy/FR-022/S3	8aa965829c55
 	tenancy/FR-022/S4	70a7f31a1576
+tenancy/FR-023	8388e9bc2d6c
+	tenancy/FR-023/S1	08dfcec04d1b
+	tenancy/FR-023/S2	8f5414ec7c90
 testing/FR-001	af00ceb52f1f
 	testing/FR-001/S1	0d919c7d83b6
 	testing/FR-001/S2	b405f27daa09

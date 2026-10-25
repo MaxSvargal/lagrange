@@ -1,0 +1,22 @@
+import Config
+
+config :<%= @app %>, <%= @module %>.Repo,
+  username: System.get_env("DATABASE_USER", "postgres"),
+  password: System.get_env("DATABASE_PASSWORD", "postgres"),
+  hostname: System.get_env("DATABASE_HOST", "localhost"),
+  database: "<%= @app %>_dev",
+  pool_size: 10
+
+config :axonn_engine, Axonn.Engine,
+  harness: Axonn.Engine.Harness.Fake,
+  models: Axonn.Engine.Models.Fake,
+  store: Axonn.Engine.Store.Fake,
+  workspace: Axonn.Engine.Workspace.Fake,
+  tenants: Axonn.Engine.Tenants.Fake,
+  meter: Axonn.Engine.Meter.Fake
+
+config :axonn_engine, Axonn.Engine.Roles.Model, verify_at_boot?: false
+config :axonn, Axonn.Storage.Filesystem, root: Path.expand("../tmp/storage", __DIR__)
+config :axonn, Axonn.Mailer, adapter: Swoosh.Adapters.Local
+config :axonn, token_signing_secret: "dev-only-token-signing-secret-0000"
+config :swoosh, :api_client, false

@@ -25,7 +25,7 @@ defmodule AxonnPlatform.MixProject do
     ]
   end
 
-  def application, do: [extra_applications: [:logger, :crypto]]
+  def application, do: [extra_applications: [:logger, :crypto, :eex]]
 
   defp elixirc_paths(:test), do: ["lib", "dev/standalone", "test/support"]
   defp elixirc_paths(:dev), do: ["lib", "dev/standalone"]
@@ -37,6 +37,7 @@ defmodule AxonnPlatform.MixProject do
       filter_modules: fn _module, meta -> meta[:tier] != :internal end,
       extras:
         ["README.md", "usage-rules.md"] ++
+          ["documentation/getting-started.md"] ++
           Path.wildcard("usage-rules/*.md") ++ Path.wildcard("documentation/dsls/*.md"),
       groups_for_extras: ["Usage rules": ~r/usage-rules/, DSLs: ~r{documentation/dsls}],
       groups_for_modules: [
@@ -102,7 +103,8 @@ defmodule AxonnPlatform.MixProject do
       {:multipart, "~> 0.4"},
       {:slugify, "~> 1.3"},
       {:yaml_elixir, "~> 2.11"},
-      {:telemetry, "~> 1.0"}
+      {:telemetry, "~> 1.0"},
+      {:igniter, "~> 0.6", optional: true}
     ]
   end
 end
