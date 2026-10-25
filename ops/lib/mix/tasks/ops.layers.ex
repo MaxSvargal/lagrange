@@ -41,7 +41,12 @@ defmodule Mix.Tasks.Ops.Layers do
   defp check(root, declaration) do
     violations = Ops.Layers.violations(root, declaration, Ops.ContextExports.contexts(root))
     ceiling = declaration[:ceiling] || if(declaration[:mode] == :blocking, do: 0)
-    for {kind, file, module} <- violations, do: IO.puts("#{kind} #{file} #{inspect(module)}")
+    facades = Ops.Layers.facades(root)
+
+    for {kind, file, module} = violation <- violations do
+      fix = Ops.Layers.fix(violation, facades)
+      IO.puts("#{kind} #{file} #{inspect(module)}" <> if(fix, do: ": #{fix}", else: ""))
+    end
 
     IO.puts("layer violations: #{length(violations)}")
 

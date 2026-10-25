@@ -1,4 +1,5 @@
 defmodule AxonnWeb.Telemetry do
+  @moduledoc "The web endpoint's telemetry poller and Phoenix metrics."
   use Supervisor
   import Telemetry.Metrics
 

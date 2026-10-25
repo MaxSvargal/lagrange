@@ -1,4 +1,5 @@
 defmodule Axonn.Accounts.User do
+  @moduledoc "A person who signs in, with their identity and preferences (`accounts`)."
   use Ash.Resource,
     otp_app: :axonn,
     domain: Axonn.Accounts,
