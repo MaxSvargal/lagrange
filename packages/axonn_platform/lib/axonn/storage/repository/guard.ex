@@ -33,7 +33,7 @@ defmodule Axonn.Storage.Repository.Guard do
   ## ⚠️ Off in `:test` unless the run asks, and that is a measured decision
 
   Recorded in `config/test.exs`: with `Model.Guard`'s equivalent check asked of
-  every node, `docker/compose.isolation.yml` dies in `mix ecto.setup` over a
+  every node, `docker/isolation.sh` dies in `mix ecto.setup` over a
   binary it does not use, and a suite whose whole subject is containment
   reports no census and no gates at all. The same check for git would cause
   the same outage on any image that ships without it.
