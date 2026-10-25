@@ -1,6 +1,6 @@
 defmodule Axonn.Observability.HostDrift do
   @moduledoc """
-  The host's drift summary (`host-provisioning/FR-033`): reads the file the
+  The host's drift summary (`deployment/FR-033`): reads the file the
   `axonn-drift` timer writes and moves the `host.drift` alert, so a hand edit
   reaches the operators by role and task. It changes nothing on the host.
   """

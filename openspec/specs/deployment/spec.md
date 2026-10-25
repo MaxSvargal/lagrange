@@ -836,3 +836,38 @@ failure cannot be reproduced locally with one command.
 
 - **WHEN** the repository is read
 - **THEN** there is no `.github/workflows/` and no `ops/ci/successors.yml`
+
+### Requirement: `deployment/FR-033` — host state is declared in one tree, and drift is found the same day
+
+Every piece of host state the platform depends on (packages, accounts,
+units and slices, kernel settings, firewall, edge, database clusters and
+their roles, storage, release layout) SHALL be declared in one Ansible tree
+in the repository, applied idempotently, and SHALL end with read-backs that
+probe the running system (`deployment/FR-002`, `deployment/FR-006`). A check
+run SHALL report drift without changing anything, and SHALL run on the host
+at least daily; drift SHALL reach the operator as an alert naming the role
+and the task. A second converge on a converged host SHALL change nothing.
+
+#### Scenario: a hand edit on the host is reported {#deployment/FR-033/S1}
+- **GIVEN** a converged host on which someone edits a declared file by hand
+- **WHEN** the daily check runs
+- **THEN** the operator is alerted with the role, the task and the diff, and the file is unchanged by the check
+
+#### Scenario: converging twice changes nothing {#deployment/FR-033/S2}
+- **WHEN** a role is converged twice on a fresh VM with the host's kernel
+- **THEN** the second run reports no change and every read-back passes
+
+### Requirement: `deployment/FR-034` — the platform writes only per-tenant runtime state on its host
+
+At run time the platform SHALL create, change or remove on its host only
+per-tenant runtime state: tenant databases and roles, their credentials,
+sandbox stores and prewarmed images. Its boot checks SHALL read host state
+and refuse to serve when a precondition fails, naming it. They SHALL NOT
+write host state. Host state the platform needs and cannot find SHALL be
+reported as a missing role in the Ansible tree, not created by the
+platform.
+
+#### Scenario: a missing facility stops boot and names the role {#deployment/FR-034/S1}
+- **GIVEN** a host whose sandbox slice is absent
+- **WHEN** the platform boots
+- **THEN** it refuses to serve sandboxes, naming the slice and the role that declares it, and it creates no slice

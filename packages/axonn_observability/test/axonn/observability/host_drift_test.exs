@@ -1,6 +1,6 @@
 defmodule Axonn.Observability.HostDriftTest do
   @moduledoc """
-  `host-provisioning/FR-033/S1`: a drift summary with a change fires
+  `deployment/FR-033/S1`: a drift summary with a change fires
   `host.drift` and names the role and task; a clean one resolves it.
   """
   use Axonn.Observability.DataCase, async: false
@@ -8,7 +8,7 @@ defmodule Axonn.Observability.HostDriftTest do
   alias Axonn.Observability.Alert
   alias Axonn.Observability.HostDrift
 
-  @tag subject: "Axonn.Observability.HostDrift/hand-edit-alerts"
+  @tag subject: "deployment/FR-033/S1"
   @tag :tmp_dir
   test "a hand-edited drop-in fires the alert with its role and task, and a clean pass resolves it",
        %{tmp_dir: dir} do
@@ -26,7 +26,11 @@ defmodule Axonn.Observability.HostDriftTest do
     assert alert.state == :firing
     assert_in_delta alert.burn, 1.0, 0.001
 
-    File.write!(path, ~s({"checked_at": "2026-10-26T03:00:00Z", "changed": 0, "failed": 0, "findings": []}))
+    File.write!(
+      path,
+      ~s({"checked_at": "2026-10-26T03:00:00Z", "changed": 0, "failed": 0, "findings": []})
+    )
+
     HostDrift.evaluate(path: path)
     assert Ash.get!(Alert, %{rule: "host.drift"}, authorize?: false).state == :resolved
   end

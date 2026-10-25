@@ -1793,6 +1793,11 @@ deployment/FR-031	8121c04589fe
 	deployment/FR-031/S2	6f74608a571d
 	deployment/FR-031/S3	2976e95bd60b
 	deployment/FR-031/S4	3d66182f8d6f
+deployment/FR-033	c607df2eb9ad
+	deployment/FR-033/S1	5bd74a74a00b
+	deployment/FR-033/S2	7ca990d41ce9
+deployment/FR-034	f9d5489a8eba
+	deployment/FR-034/S1	14b9d4f8e9bb
 design/FR-001	36f6f5910062
 	design/FR-001/S1	4a68dc9ec820
 	design/FR-001/S2	257706e76473
