@@ -66,6 +66,7 @@ __pycache__/
 .env
 .env.*
 !.env.example
+!docker/.env
 
 # The contained loop's credential, which belongs at ~/.config/pawl.env and not
 # here. Listed anyway: the default path is outside every checkout, so these
