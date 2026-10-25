@@ -45,8 +45,6 @@ openspec/
   questions/               # open clarifications
   templates/               # scr.md, question.md
 docs/agents/conventions.md # this file
-docs/legacy/specify/       # pre-2.0.0 spec corpus, READ ONLY
-docs/legacy/               # finished migration runbooks and version history
 ```
 
 ## Writing a change

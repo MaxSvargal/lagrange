@@ -10,8 +10,8 @@ if Mix.env() == :test do
 
     ## ⚠️ Why this is not the suite testing an easier operation than the real one
 
-    `docs/legacy/specify/README.md`'s first recorded failure mode is a probe that exercises
-    something easier than the real thing and reads green. It is worth saying
+    The first failure mode in `docs/explanation/verify-what-a-check-measures.md`
+    is a probe that exercises something easier than the real thing and reads green. It is worth saying
     plainly why driving emission directly is not an instance of it.
 
     What the suite is checking is the *seam*: given that a run emits, does a

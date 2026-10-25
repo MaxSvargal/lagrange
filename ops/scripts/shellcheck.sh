@@ -55,19 +55,12 @@ IMAGE=${SHELLCHECK_IMAGE:-koalaman/shellcheck:stable}
 #
 # `-z` and `xargs -0`, because a path with a space in it would otherwise arrive
 # as two paths and shellcheck would report both as missing.
-#
-# ⚠️ `docs/legacy/` is excluded, and this is the only exclusion. It holds a
-# frozen copy of third-party Spec Kit tooling that we do not maintain and are
-# removing; editing it would fork someone else's code to satisfy our linter.
-# The count of what was skipped is PRINTED on every run, because an exclusion
-# that grows quietly is how a clean lint stops meaning anything.
-EXCLUDE=':(exclude)docs/legacy/*'
 
 files() {
   if [ $# -gt 0 ]; then
     printf '%s\n' "$@"
   else
-    git ls-files -z -- '*.sh' "$EXCLUDE" | tr '\0' '\n'
+    git ls-files -z -- '*.sh' | tr '\0' '\n'
   fi
 }
 
@@ -77,14 +70,6 @@ if [ -z "$list" ]; then
   exit 1
 fi
 count=$( printf '%s\n' "$list" | wc -l | tr -d ' ' )
-
-skipped=0
-if [ $# -eq 0 ]; then
-  all=$( git ls-files -- '*.sh' | wc -l | tr -d ' ' )
-  skipped=$(( all - count ))
-fi
-
-[ "$skipped" -gt 0 ] && printf '>> %s tracked script(s) excluded: docs/legacy\n' "$skipped"
 
 # The local binary wins when it is there. Docker is the fallback rather than the
 # default because pulling an image on every laptop run is slower than the check.

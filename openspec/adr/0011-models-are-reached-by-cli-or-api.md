@@ -6,7 +6,7 @@
 - **Applies to:** `packages/axonn_model_access`, `Axonn.Hosting.AiGateway`,
   every caller of `Axonn.ModelAccess.Backend`
 - **Supersedes:** D106 (2026-08-23), "calling an LLM over an HTTP API is
-  banned". `docs/legacy/` stays frozen and still carries D106's text; this
+  banned". D106's text is in git history with the Spec Kit corpus; this
   record is where its status is read.
 - **Amends:** ADR 0004's Consequences ("The HTTP-API ban stands") and the
   premise of its rejected alternative D1.
