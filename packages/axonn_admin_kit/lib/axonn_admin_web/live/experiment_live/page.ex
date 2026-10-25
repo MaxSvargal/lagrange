@@ -16,7 +16,7 @@ defmodule AxonnAdminWeb.ExperimentLive.Page do
 
   require Logger
 
-  on_mount {AxonnAdminWeb.AgentWriter, :guard}
+  on_mount({AxonnAdminWeb.AgentWriter, :guard})
 
   alias Axonn.Engine
   alias Axonn.Engine.Evals.Experiments
@@ -219,7 +219,7 @@ defmodule AxonnAdminWeb.ExperimentLive.Page do
 
         <.card :if={@writer? and @dialog} id="dialog">
           <h2 class="card-title">{dialog_title(@dialog)}</h2>
-          <form id="confirm-form" phx-submit="confirm">
+          <form phx-auto-recover="ignore" id="confirm-form" phx-submit="confirm">
             <div :if={@dialog.kind == :arm} class="grid gap-x-4 sm:grid-cols-3">
               <.input name="key" value="" label="Key" />
               <.input name="weight" value="1" type="number" label="Weight" />

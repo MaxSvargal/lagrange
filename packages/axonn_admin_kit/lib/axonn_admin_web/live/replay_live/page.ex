@@ -13,7 +13,7 @@ defmodule AxonnAdminWeb.ReplayLive.Page do
   @moduledoc tier: :internal
   use AxonnAdminWeb, :live_view
 
-  on_mount {AxonnAdminWeb.AgentWriter, {:guard, only: ~w(start confirm)}}
+  on_mount({AxonnAdminWeb.AgentWriter, {:guard, only: ~w(start confirm)}})
 
   alias Axonn.Engine
   alias Axonn.Engine.Evals.Replays
@@ -152,7 +152,12 @@ defmodule AxonnAdminWeb.ReplayLive.Page do
           >
             Confirm the estimate and start
           </.button>
-          <form :if={@writer? and @dialog} id="confirm-form" phx-submit="confirm">
+          <form
+            :if={@writer? and @dialog}
+            phx-auto-recover="ignore"
+            id="confirm-form"
+            phx-submit="confirm"
+          >
             <.input name="reason" value="" label="Reason (required)" />
             <p :if={@dialog.error} id="dialog-error" class="text-error">{@dialog.error}</p>
             <div class="flex gap-2">
@@ -246,7 +251,7 @@ defmodule AxonnAdminWeb.ReplayLive.Page do
     """
   end
 
-  attr :run, :map, default: nil
+  attr(:run, :map, default: nil)
 
   defp run_cell(%{run: nil} = assigns) do
     ~H"""

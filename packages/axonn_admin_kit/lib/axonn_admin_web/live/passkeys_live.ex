@@ -177,6 +177,7 @@ defmodule AxonnAdminWeb.PasskeysLive do
               Added {date(passkey.inserted_at)} · last used {date(passkey.last_used_at)}
             </p>
             <form
+              phx-auto-recover="ignore"
               id={"operator-passkey-rename-#{passkey.id}"}
               phx-submit="rename"
               phx-value-id={passkey.id}

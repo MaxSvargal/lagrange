@@ -21,10 +21,11 @@ defmodule AxonnAdminWeb.PromptLive do
   @moduledoc tier: :internal
   use AxonnAdminWeb, :live_view
 
-  on_mount {AxonnAdminWeb.AgentWriter,
-            {:guard,
-             only: ~w(publish),
-             refusal: "Only an operator who configures agents may publish a prompt."}}
+  on_mount(
+    {AxonnAdminWeb.AgentWriter,
+     {:guard,
+      only: ~w(publish), refusal: "Only an operator who configures agents may publish a prompt."}}
+  )
 
   require Ash.Query
   require Logger
@@ -370,6 +371,7 @@ defmodule AxonnAdminWeb.PromptLive do
 
           <.form
             :if={@writer?}
+            phx-auto-recover="ignore"
             for={%{}}
             as={:publish}
             id="publish-form"
