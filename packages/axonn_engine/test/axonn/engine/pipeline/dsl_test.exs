@@ -77,6 +77,29 @@ defmodule Axonn.Engine.Pipeline.DslTest do
     end
   end
 
+  @tag scenario: "platform/FR-063/S2"
+  test "a stage of an undeclared role names the stage path, the role and the declaration to add" do
+    error =
+      assert_raise Spark.Error.DslError, fn ->
+        compile("""
+        roles do
+          role :writer, label: "Writing", not_implemented: "a probe"
+        end
+
+        pipeline do
+          stage :writer, next: {:role, :ghost}
+          stage :ghost, next: :complete
+        end
+        """)
+      end
+
+    message = Exception.message(error)
+    assert message =~ "pipeline -> stage -> ghost"
+    assert message =~ "role :ghost, which is not declared"
+    assert message =~ "add `role :ghost, label:"
+    assert message =~ "under `roles`"
+  end
+
   @tag subject: "Axonn.Engine.Pipeline.Dsl#successor"
   test "a successor naming a pass no stage declares refuses the build" do
     assert_raise Spark.Error.DslError, ~r/ghost_pass/, fn ->

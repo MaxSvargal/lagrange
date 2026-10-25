@@ -204,6 +204,7 @@ fun Gatehouse.PackageSurface.Api.rows/1
 fun Gatehouse.PackageSurface.check/2
 fun Gatehouse.PackageSurface.consumer_roots/1
 fun Gatehouse.PackageSurface.consumer_roots/2
+fun Gatehouse.PackageSurface.dsl_errors/1
 fun Gatehouse.PackageSurface.env_reads/1
 fun Gatehouse.PackageSurface.exports/1
 fun Gatehouse.PackageSurface.logic_as_data/1
