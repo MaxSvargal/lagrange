@@ -133,7 +133,6 @@ defmodule Axonn.Engine.RunStartTest do
       Oban.drain_queue(queue: :stages)
 
       stored = persisted(run)
-      assert is_nil(stored.sandbox_ref)
       assert is_nil(stored.environment_id)
       assert {:ok, nil} = Axonn.Engine.Workspace.holder_attachment(run.id, [])
 

@@ -142,7 +142,6 @@ defmodule Axonn.Engine.Run do
 
   postgres do
     table("engine_runs")
-    migration_defaults(clients: ~S|["web"]|)
 
     # `agents/FR-398`, `agents/FR-464`: only a house run or a flow run has no
     # thread.
@@ -155,7 +154,6 @@ defmodule Axonn.Engine.Run do
 
     custom_indexes do
       index([:tenant_id, :id], name: "engine_runs_tenant_id_id_index", concurrently: true)
-      index([:project_plan_id], name: "engine_runs_project_plan_id_index")
 
       index([:thread_id],
         name: "engine_runs_one_active_per_thread",
@@ -206,7 +204,7 @@ defmodule Axonn.Engine.Run do
       # so the updates that write `updated_at` stay heap-only; the read re-checks
       # `updated_at` on the heap over the handful of rows in flight.
       #
-      # ⚠️ Only `state` is in the predicate. `sandbox_ref IS NULL` and the `NOT EXISTS`
+      # ⚠️ Only `state` is in the predicate. The held-sandbox check and the `NOT EXISTS`
       # clauses are the read's: a predicate that churns on the hot path costs the
       # writes it saves on the reads.
       index([:tenant_id, :id],
@@ -545,19 +543,6 @@ defmodule Axonn.Engine.Run do
       public?(true)
     end
 
-    # The environment sandbox this run attached to. A string rather
-    # than a foreign key: the workspace hands out an opaque reference and a
-    # run must stay inspectable after the sandbox it names is torn down.
-    attribute(:sandbox_ref, :string, public?: true, constraints: [trim?: false])
-
-    # Decides teardown versus leave-running at cancel. A run that
-    # attached to someone else's sandbox must not destroy it on the way out.
-    attribute :sandbox_provisioned_by_run?, :boolean do
-      allow_nil?(false)
-      public?(true)
-      default(false)
-    end
-
     # Whether this run is holding one of its tenant's concurrent-run slots.
     # Written by `:start` and `:resume`, cleared by
     # `Axonn.Engine.Changes.ReleaseTenantSlot` on every transition that stops
@@ -654,49 +639,6 @@ defmodule Axonn.Engine.Run do
 
     attribute(:release_failure, :string, public?: true, constraints: [trim?: false])
 
-    # What the briefing settled: business, category, audience, and any
-    # assumption made when a question went unanswered. Nullable: an unsettled
-    # briefing is a real state, which `briefed_at` below distinguishes.
-    attribute(:brief, :map, public?: true)
-
-    # When it settled.
-    #
-    # ⚠️ The ordering guarantee is graded against this column, not a stage
-    # transition, so a run that bypassed the stage machinery still fails it.
-    attribute(:briefed_at, :utc_datetime_usec, public?: true)
-
-    attribute :render, :atom do
-      description("How the application renders: `plain` (a website) or `live` (a web app).")
-      public?(true)
-      constraints(one_of: [:plain, :live])
-    end
-
-    attribute :clients, {:array, :atom} do
-      description("The clients the person asked for; `web` is always one, and only it is built.")
-      public?(true)
-      allow_nil?(false)
-      default([:web])
-      constraints(items: [one_of: [:web, :mobile, :desktop]])
-    end
-
-    attribute :items, {:array, :string} do
-      description("The catalog items the briefing chose.")
-      public?(true)
-      allow_nil?(false)
-      default([])
-    end
-
-    # The planner's shape (`agents/FR-333`): the values it accepted, the
-    # reason and the person's words, and what was outranked or dropped.
-    attribute(:shape, :map, public?: true)
-
-    # The design request the person held: the methods they
-    # chose, how many designs, and the template an adapted start adapts,
-    # as `%{"skills", "count", "template"}`. The job that spends it is pruned
-    # after three days; this column lives as long as the run. Null means no
-    # request was ever held, which readers answer as one design.
-    attribute(:design_request, :map, public?: true)
-
     # The sentence this run came from, or nil for a run no sentence started.
     # A plain column rather than a `belongs_to`: nothing reads the message
     # through this record, and `Axonn.Engine.Changes.SettleMessage` settles it
@@ -758,15 +700,6 @@ defmodule Axonn.Engine.Run do
   end
 
   relationships do
-    # The plan revision this run works against (`agents/FR-268`): recorded
-    # before the planner's `settle` stage settles. Nil is "no plan", which
-    # every reader treats as such rather than as an error.
-    belongs_to :project_plan, Axonn.Engine.ProjectPlan do
-      allow_nil?(true)
-      public?(true)
-      attribute_writable?(true)
-    end
-
     # `nil` on a house run (`agents/FR-398`).
     belongs_to :thread, Axonn.Engine.Thread do
       allow_nil?(true)
@@ -1086,7 +1019,7 @@ defmodule Axonn.Engine.Run do
       #
       # Each hold is a real holder: an open gate, an open stage (unless its lease
       # lapsed with no resumes left; an open stage with no lease still holds), an
-      # attached `sandbox_ref`, or a recent `RunEvent` row, which is how a streaming
+      # attached sandbox, or a recent `RunEvent` row, which is how a streaming
       # design fan-out moves.
       #
       # ⚠️ The states are named, not "not terminal": PostgreSQL cannot prove
@@ -1138,68 +1071,6 @@ defmodule Axonn.Engine.Run do
       # The `AshOban` trigger streams this action, which requires keyset
       # pagination.
       pagination(keyset?: true, required?: false)
-    end
-
-    read :lacking_fact_artifacts do
-      description("""
-      Runs after `after_id`, by id, holding a brief, shape, design request or
-      plan revision in a column with no artifact of its type (`agents/FR-435`).
-      """)
-
-      argument(:after_id, :uuid)
-      argument(:limit, :integer, default: 5_000)
-
-      filter(
-        expr(
-          (is_nil(^arg(:after_id)) or id > ^arg(:after_id)) and
-            ((not is_nil(brief) and
-                not exists(
-                  Axonn.Engine.Artifact,
-                  run_id == parent(id) and type == :settled_brief
-                )) or
-               (not is_nil(shape) and
-                  not exists(Axonn.Engine.Artifact, run_id == parent(id) and type == :shape)) or
-               (not is_nil(design_request) and
-                  not exists(
-                    Axonn.Engine.Artifact,
-                    run_id == parent(id) and type == :design_request
-                  )) or
-               (not is_nil(project_plan_id) and
-                  not exists(
-                    Axonn.Engine.Artifact,
-                    run_id == parent(id) and type == :product_plan
-                  )))
-        )
-      )
-
-      prepare(fn query, _context ->
-        query
-        |> Ash.Query.sort(id: :asc)
-        |> Ash.Query.limit(query.arguments[:limit] || 5_000)
-      end)
-    end
-
-    read :holding_environment_columns do
-      description("""
-      Runs after `after_id`, by id, holding an environment or a sandbox in
-      their columns, for the attachment backfill (`agents/FR-435`).
-      """)
-
-      argument(:after_id, :uuid)
-      argument(:limit, :integer, default: 5_000)
-
-      filter(
-        expr(
-          (is_nil(^arg(:after_id)) or id > ^arg(:after_id)) and
-            (not is_nil(environment_id) or not is_nil(sandbox_ref))
-        )
-      )
-
-      prepare(fn query, _context ->
-        query
-        |> Ash.Query.sort(id: :asc)
-        |> Ash.Query.limit(query.arguments[:limit] || 5_000)
-      end)
     end
 
     # Admitted and waiting for capacity. Holds no queue slot, which is
@@ -1870,72 +1741,7 @@ defmodule Axonn.Engine.Run do
       end
 
       validate({Axonn.Engine.Validations.DeclaredFact, kind: :attachment})
-      change({Axonn.Engine.Changes.RecordOnAttachment, fact: :given})
-    end
-
-    # The environment's sandbox this run is working in.
-    #
-    # ⚠️ Both attributes together: `sandbox_provisioned_by_run?` decides whether
-    # cancelling destroys the sandbox, and without it one leaks.
-    update :attach_sandbox do
-      description("""
-      Records the environment's sandbox this run works in.
-      Writes `sandbox_provisioned_by_run?` in the same call, always: that flag
-      decides whether cancellation destroys the sandbox, so a
-      `sandbox_ref` written without it leaves a sandbox this run created running
-      after the run is gone.
-      """)
-
-      require_atomic?(false)
-
-      argument :sandbox_ref, :string do
-        allow_nil?(false)
-        constraints(trim?: false, min_length: 1)
-      end
-
-      argument :provisioned_by_run?, :boolean do
-        allow_nil?(false)
-      end
-
-      change({Axonn.Resource.Changes.RequireState, state: :running})
-      change({Axonn.Engine.Changes.RecordOnAttachment, fact: :sandbox})
-    end
-
-    # What the briefing settled, and when.
-    #
-    # ⚠️ No state guard: the person's answer arrives while the run is parked at a
-    # gate, `:awaiting_input`.
-    update :settle_brief do
-      description("""
-      Records what the briefing settled as the run's `settled_brief` artifact,
-      whose recording time is the run's `briefed_at` (`agents/briefing`).
-      """)
-
-      require_atomic?(false)
-
-      argument :brief, :map do
-        allow_nil?(false)
-      end
-
-      argument :render, :atom do
-        constraints(one_of: [:plain, :live])
-      end
-
-      argument :clients, {:array, :atom} do
-        constraints(items: [one_of: [:web, :mobile, :desktop]])
-      end
-
-      argument(:items, {:array, :string})
-
-      # The planner's shape; a later settle without one keeps it.
-      argument(:shape, :map)
-
-      change(Axonn.Engine.Changes.RecordBuild)
-      change({Axonn.Engine.Changes.RecordRunArtifact, type: :settled_brief})
-
-      change({Axonn.Engine.Changes.RecordRunArtifact, type: :shape},
-        where: [present(:shape)]
-      )
+      change(Axonn.Engine.Changes.RecordOnAttachment)
     end
 
     update :record_escalation do
@@ -1949,78 +1755,6 @@ defmodule Axonn.Engine.Run do
       end
 
       change(set_attribute(:route_facts, arg(:route_facts)))
-    end
-
-    update :record_start do
-      description("""
-      Records the workspace head and the applied migrations when the run's
-      first coder stage starts (`agents/FR-335`).
-      """)
-
-      argument :commit_sha, :string do
-        allow_nil?(false)
-      end
-
-      argument :migrations_before, {:array, :integer} do
-        allow_nil?(false)
-      end
-
-      require_atomic?(false)
-
-      change({Axonn.Engine.Changes.RecordOnAttachment, fact: :start})
-    end
-
-    update :settle_items do
-      description(
-        "Replaces the run's catalog items with the plan's settled list (`design/FR-351`)."
-      )
-
-      require_atomic?(false)
-
-      argument :items, {:array, :string} do
-        allow_nil?(false)
-      end
-
-      change({Axonn.Engine.Changes.RecordRunArtifact, type: :settled_brief})
-    end
-
-    update :record_restore do
-      description("Records what restoring a failed run did (`agents/FR-335`).")
-
-      argument :restore, :map do
-        allow_nil?(false)
-      end
-
-      require_atomic?(false)
-      change({Axonn.Engine.Changes.RecordOnAttachment, fact: :restore})
-    end
-
-    update :work_against_plan do
-      description("""
-      Records the project-plan revision the run works against
-      (`agents/FR-268`). Written by the planner's `settle` pass; a later
-      revision replaces it.
-      """)
-
-      argument :project_plan_id, :uuid do
-        allow_nil?(false)
-      end
-
-      change({Axonn.Engine.Changes.RecordRunArtifact, type: :product_plan})
-    end
-
-    # Records the held design request on the run before its
-    # job is enqueued. A second hold overwrites the first.
-    update :hold_design_request do
-      description("""
-      Records the design request a run holds -- methods, count and template
-      -- so readers read it from the run, never from the job
-      that spends it.
-      """)
-
-      require_atomic?(false)
-      argument(:design_request, :map)
-      change({Axonn.Engine.Changes.RecordRunArtifact, type: :design_request})
     end
 
     # Records that everything this run held has been let go.
