@@ -45,8 +45,6 @@ openspec/
   questions/               # open clarifications
   templates/               # scr.md, question.md
 docs/agents/conventions.md # this file
-docs/legacy/specify/       # pre-2.0.0 spec corpus, READ ONLY
-docs/legacy/               # finished migration runbooks and version history
 ```
 
 ## Writing a change
@@ -181,7 +179,6 @@ Two checks hold it:
     in use (`{#capability/requirement/S2}`).
 
   A `NNN-` number belongs only to a requirement that spec made.
-  `openspec/CROSSOVER.md` reads the same distinction.
 - Scenario ids are addressable: `{#capability/requirement/S2}`, and tests tag
   `@tag criterion: "..."` so coverage is computable and repeat failures are
   fingerprintable.

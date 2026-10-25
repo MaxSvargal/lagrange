@@ -7,7 +7,7 @@
   `Axonn.Tenancy.TenantRolloutState`, `Axonn.Tenancy.Changes.SetSchemaName`,
   `Axonn.Tenancy.Changes.DropTenantSchema`, `Axonn.Workers.RolloutWorker`,
   `Axonn.Tenancy.TenancyReconciler`, `Axonn.Sandbox.DataStore`
-- **Supersedes:** the placement decision in `docs/legacy/specify/002-tenancy/`
+- **Supersedes:** the placement decision in Spec Kit's `002-tenancy`
   (`FR-005`, `FR-023a`–`FR-023d`, `SC-010`) and `017-FR-052`
 
 ## Context

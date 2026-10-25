@@ -3,8 +3,7 @@ defmodule AxonnWeb.LiveUserAuth do
   `on_mount` hooks that put the signed-in user on a LiveView.
 
   ⚠️ This hook establishes the **actor**; `AxonnWeb.Live.ScopeHook` establishes
-  the **tenant**. They compose in that order — user first, scope second
-  (contract `docs/legacy/specify/017-identity-membership/contracts/scope-actor.md`, term 4).
+  the **tenant**. They compose in that order — user first, scope second.
 
   `:current_user` loads the user: the connected mount verifies the session's
   token through `AshAuthentication.Phoenix.LiveSession.on_mount/4`, and the

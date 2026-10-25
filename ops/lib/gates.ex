@@ -318,12 +318,6 @@ defmodule Ops.Gates do
         run: fn argv -> Mix.Task.run("format", ["--check-formatted" | argv]) end,
         fix: {:run, "mix format"}
       ),
-      step("frozen corpus", "nothing under docs/legacy/ changed",
-        command: "ops/scripts/check-frozen-corpus.sh",
-        run: fn _argv -> frozen_corpus() end,
-        guards: :security,
-        fix: {:command, "git restore --source=HEAD --staged --worktree docs/legacy"}
-      ),
       step("assets.stale", "built bundles are newer than their sources",
         command: "axonn_web.assets.stale",
         scope: "assets.stale",
@@ -755,19 +749,6 @@ defmodule Ops.Gates do
         Fix: run `mix gettext.extract --merge` in apps/axonn_web, then translate
         the new msgids in priv/gettext/ru/LC_MESSAGES.
         """)
-    end
-  end
-
-  defp frozen_corpus do
-    script = Path.join(@root, "ops/scripts/check-frozen-corpus.sh")
-
-    if File.exists?(script) do
-      case System.cmd(script, [], stderr_to_stdout: true, cd: @root) do
-        {_, 0} -> :ok
-        {output, _} -> Mix.raise(output)
-      end
-    else
-      Mix.shell().info([:yellow, "#{script} not found; frozen corpus check skipped"])
     end
   end
 

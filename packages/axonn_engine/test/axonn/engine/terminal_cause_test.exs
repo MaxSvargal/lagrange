@@ -18,16 +18,13 @@ defmodule Axonn.Engine.TerminalCauseTest do
   `SC-012` is not a claim about a path. It says **100%** of failure causes are
   distinguishable rather than generic, *across every failure mode in the Edge
   Cases* -- a claim about the whole set, and one that no number of
-  single-cause tests adds up to. Two things can go wrong that they cannot see:
+  single-cause tests adds up to. What they cannot see is a cause added to the
+  set that nothing ever writes, so a promise of distinguishability is made and
+  silently never kept.
 
-    * a cause is added to the set and nothing ever writes it, so a promise of
-      distinguishability is made and silently never kept;
-    * an Edge Case is added to `spec.md` and quietly folded into a cause that
-      already exists, which is `FR-081`'s failure mode with extra steps.
-
-  So the assertions here are over the *set* and over *`spec.md` itself*: the
-  bullets are counted out of the file, every member is driven to an emission,
-  and the mapping between them must stay total in both directions.
+  So the assertions here are over the *set*: every Edge Case has a row, every
+  member is driven to an emission, and the mapping between them must stay total
+  in both directions.
 
   ## `FR-081` is about emission, and that is where this checks
 
@@ -55,12 +52,9 @@ defmodule Axonn.Engine.TerminalCauseTest do
   alias Axonn.Engine.TerminalCause
   alias Axonn.Engine.Test.Generators
 
-  @spec_path Path.expand("../../../../../docs/legacy/specify/007-agent-runtime/spec.md", __DIR__)
-  @external_resource @spec_path
-
   @instruction "add a health endpoint to the gateway"
 
-  # One row per bullet in `spec.md` § *Edge Cases*, in the order they appear.
+  # One row per bullet in `007`'s Edge Cases, in the order that spec gave them.
   #
   # `cause:` -- the run ends, and this member of the closed set says why.
   # `elsewhere:` -- the run does not end here, or ends for an unrelated reason,
@@ -232,28 +226,6 @@ defmodule Axonn.Engine.TerminalCauseTest do
   end
 
   describe "🔒 the Edge Cases are covered, and stay covered (T070, SC-012)" do
-    @tag subject: "Axonn.Engine.TerminalCause/there-row-every-bullet-spec"
-    test "there is a row for every bullet in spec.md" do
-      # ⚠️ Counted out of the file rather than restated. The failure this
-      # catches is an Edge Case being *added* -- a new failure mode arriving
-      # with no cause of its own and no decision recorded that it does not need
-      # one. Restating the count here would agree with itself forever.
-      bullets =
-        @spec_path
-        |> File.read!()
-        |> String.split("### Edge Cases", parts: 2)
-        |> List.last()
-        |> String.split("\n## ", parts: 2)
-        |> List.first()
-        |> String.split("\n")
-        |> Enum.count(&String.starts_with?(&1, "- "))
-
-      assert bullets == length(@edge_cases),
-             "spec.md has #{bullets} Edge Cases and this file classifies " <>
-               "#{length(@edge_cases)}. A new one needs a cause of its own, or " <>
-               "a recorded reason it does not end a run."
-    end
-
     @tag subject: "Axonn.Engine.TerminalCause/each-row-names-cause-names"
     test "each row names a cause or names where the distinction lives, never both" do
       for row <- @edge_cases do

@@ -32,7 +32,6 @@ fails on a difference or a step with no fix.
 | `compile` | compiles with warnings as errors | whole |  |  | edit the file and line the compiler above |
 | `deps.unlock` | no unused entry in mix.lock | whole |  |  | run `mix deps.unlock --unused`; `mix fix` runs it |
 | `format` | the formatter would change nothing | diff |  |  | run `mix format`; `mix fix` runs it |
-| `frozen corpus` | nothing under docs/legacy/ changed | whole |  | security | run `git restore --source=HEAD --staged --worktree docs/legacy` |
 | `assets.stale` | built bundles are newer than their sources | diff | `compile` |  | run `cd apps/axonn_web && mix assets.build && cd ../axonn_admin && mix assets.build`; `mix fix` runs it |
 | `vendor_tailwind` | the vendored Tailwind build matches `config :tailwind` | diff | `compile` |  | run `cd apps/axonn && mix design.vendor_tailwind`; `mix fix` runs it |
 | `design.lint` | design-system rules; the studio and kit ceilings are reported | diff | `compile` |  | edit each file:line above; a ceiling overflow is reported and needs no edit |
@@ -75,7 +74,6 @@ fails on a difference or a step with no fix.
 | `packages compile alone` | kernel packages and the starter product compile alone (`agents/FR-440`, `platform/FR-004`, `platform/FR-065`) | whole |  |  | edit the package file and line the compiler above |
 | `deps.unlock` | no unused entry in mix.lock | whole |  |  | run `mix deps.unlock --unused` |
 | `format` | the formatter would change nothing | whole |  |  | run `mix format` |
-| `frozen corpus` | nothing under docs/legacy/ changed | whole |  | security | run `git restore --source=HEAD --staged --worktree docs/legacy` |
 | `assets.stale` | built bundles are newer than their sources | whole | `compile` |  | run `cd apps/axonn_web && mix assets.build && cd ../axonn_admin && mix assets.build` |
 | `vendor_tailwind` | the vendored Tailwind build matches `config :tailwind` | whole | `compile` |  | run `cd apps/axonn && mix design.vendor_tailwind` |
 | `design.lint` | design-system rules; the studio and kit ceilings are reported | whole | `compile` |  | edit each file:line above; a ceiling overflow is reported and needs no edit |
