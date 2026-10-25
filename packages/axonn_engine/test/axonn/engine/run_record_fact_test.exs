@@ -35,16 +35,16 @@ defmodule Axonn.Engine.RunRecordFactTest do
   test "agents/FR-540/S1 -- a declared fact is recorded and read back in its tenant only", ctx do
     content = %{"goal" => "a bakery site"}
 
-    assert {:ok, _run} = Engine.record_run_artifact(ctx.run, :brief, content, scope: ctx.scope)
+    assert {:ok, _run} = Engine.record_run_artifact(ctx.run, :memo, content, scope: ctx.scope)
 
-    assert %{content: ^content} = Engine.latest_artifact!(ctx.run.id, :brief, scope: ctx.scope)
+    assert %{content: ^content} = Engine.latest_artifact!(ctx.run.id, :memo, scope: ctx.scope)
 
     {:ok, other} =
       Axonn.Scope.for_tenant(Generators.Tenancy.active_tenant(),
         actor: Generators.Accounts.normal_actor()
       )
 
-    refute match?({:ok, %{}}, Engine.latest_artifact(ctx.run.id, :brief, scope: other))
+    refute match?({:ok, %{}}, Engine.latest_artifact(ctx.run.id, :memo, scope: other))
   end
 
   @tag subject: "agents/FR-540/S2"
@@ -57,7 +57,7 @@ defmodule Axonn.Engine.RunRecordFactTest do
 
     message = Exception.message(error)
     assert message =~ ":shape"
-    assert message =~ ":brief"
+    assert message =~ ":memo"
     assert message =~ ":stage_output"
 
     assert types(ctx.run, ctx.scope) == before

@@ -45,7 +45,8 @@ defmodule Ops.MigrationLayers do
     20_261_016_120_000 => :product,
     20_261_016_182_700 => :platform,
     20_261_017_010_000 => :product,
-    20_261_023_090_001 => :product
+    20_261_023_090_001 => :product,
+    20_261_025_062_336 => :engine
   }
 
   @ported_keys %{
