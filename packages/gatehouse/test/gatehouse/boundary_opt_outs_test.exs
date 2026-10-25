@@ -105,4 +105,26 @@ defmodule Gatehouse.BoundaryOptOutsTest do
     capture_io(fn -> BoundaryOptOuts.main(["--write"], root) end)
     assert root |> Path.join("baselines/opt_outs.tsv") |> File.read!() =~ "web\t1\n"
   end
+
+  @wrapped """
+  defmodule Web.Wrapped do
+    use Wrap.Domain,
+      ash: [otp_app: :web],
+      boundary: [check: [in: false, out: false]]
+  end
+  """
+
+  test "a macro that wraps the boundary options counts when `uses:` names it", %{tmp_dir: dir} do
+    File.write!(
+      Path.join(dir, ".gatehouse.exs"),
+      ~s([boundary: [apps: "apps/*", uses: ["Boundary", "Wrap.Domain"]]])
+    )
+
+    File.mkdir_p!(Path.join(dir, "apps/web/lib"))
+    File.write!(Path.join(dir, "apps/web/mix.exs"), "")
+    File.write!(Path.join(dir, "apps/web/lib/wrapped.ex"), @wrapped)
+
+    assert [{"web", "Web.Wrapped", _}] = BoundaryOptOuts.measure(dir)
+    assert BoundaryOptOuts.scan("apps/web/lib/wrapped.ex", @wrapped) == []
+  end
 end

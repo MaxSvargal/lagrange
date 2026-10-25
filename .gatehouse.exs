@@ -59,7 +59,8 @@
   ],
   boundary: [
     baseline: "ops/baselines/boundary_opt_outs.tsv",
-    apps: "{apps,packages}/*"
+    apps: "{apps,packages}/*",
+    uses: ["Boundary", "Axonn.Domain"]
   ],
   package_surface: [packages: "packages/*", consumers: ["apps/*", "packages/*"]],
   mutation: [recorder: Gatehouse.OpenSpec.MutationRecorder],

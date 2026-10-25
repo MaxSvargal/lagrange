@@ -7,9 +7,7 @@ defmodule Axonn.Domain do
   wrong options. This macro applies both and restores each library's options
   before that library's hook runs.
 
-      use Axonn.Domain,
-        ash: [fragments: [...]],
-        boundary: [check: [in: false, out: false]]
+  Declare it as `use Axonn.Domain, ash: [...], boundary: [...]`.
 
   `ash:` goes to `use Ash.Domain` and `boundary:` to `use Boundary`, unchanged.
   `boundary:` defaults to the opt-out; write it out so the opt-out is counted.

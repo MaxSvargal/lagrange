@@ -6,12 +6,14 @@ defmodule Gatehouse.BoundaryOptOuts do
 
   The `boundary:` section of `.gatehouse.exs`: `baseline:` (the file of
   `app<TAB>count` rows) and `apps:` (a glob of the app directories, `.` for
-  a single project). An app is its directory's name.
+  a single project), and `uses:` (the modules whose `use` carries the
+  boundary options, `["Boundary"]` unless a macro wraps it). An app is its
+  directory's name.
   """
 
   alias Gatehouse.Config
 
-  @settings [baseline: "boundary_opt_outs.tsv", apps: "."]
+  @settings [baseline: "boundary_opt_outs.tsv", apps: ".", uses: ["Boundary"]]
   @header """
   # Modules per app whose `use Boundary` sets `check: [in: false` or
   # `out: false` (verification/FR-057). A row only falls.
@@ -46,11 +48,15 @@ defmodule Gatehouse.BoundaryOptOuts do
   @doc "Every opt-out under an app's `lib` in the tree at `root`."
   @spec measure(String.t()) :: [opt_out()]
   def measure(root) do
+    uses = settings(root)[:uses]
+
     root
     |> app_dirs()
     |> Enum.flat_map(&(root |> Path.join(&1) |> Path.join("lib/**/*.ex") |> Path.wildcard()))
     |> Enum.sort()
-    |> Task.async_stream(&scan(Path.relative_to(&1, root), File.read!(&1)), timeout: :infinity)
+    |> Task.async_stream(&scan(Path.relative_to(&1, root), File.read!(&1), uses),
+      timeout: :infinity
+    )
     |> Enum.flat_map(fn {:ok, opt_outs} -> opt_outs end)
   end
 
@@ -59,7 +65,10 @@ defmodule Gatehouse.BoundaryOptOuts do
   def measure_at(root, ref) do
     sources = Gatehouse.Glob.to_regex(lib_glob(settings(root)[:apps]))
 
-    case System.cmd("git", ["grep", "-l", "use Boundary", ref, "--"],
+    uses = settings(root)[:uses]
+    patterns = Enum.flat_map(uses, &["-e", "use " <> &1])
+
+    case System.cmd("git", ["grep", "-l"] ++ patterns ++ [ref, "--"],
            cd: root,
            stderr_to_stdout: true
          ) do
@@ -70,7 +79,7 @@ defmodule Gatehouse.BoundaryOptOuts do
         |> Enum.filter(&Regex.match?(sources, &1))
         |> Enum.flat_map(fn path ->
           {text, 0} = System.cmd("git", ["show", "#{ref}:#{path}"], cd: root)
-          scan(path, text)
+          scan(path, text, uses)
         end)
 
       _none ->
@@ -82,18 +91,24 @@ defmodule Gatehouse.BoundaryOptOuts do
   defp lib_glob(apps), do: apps <> "/lib/**/*.ex"
 
   @doc "The opt-outs one source file declares, at `path` under `<app>/lib`."
-  @spec scan(String.t(), String.t()) :: [opt_out()]
-  def scan(path, text) do
+  @spec scan(String.t(), String.t(), [String.t()]) :: [opt_out()]
+  def scan(path, text, uses \\ ["Boundary"]) do
     app = path |> Path.split() |> Enum.take_while(&(&1 != "lib")) |> List.last() || "."
 
     text
-    |> declarations()
+    |> declarations(uses)
     |> Enum.filter(fn {_offset, declaration} -> Regex.match?(@opt_out, declaration) end)
     |> Enum.map(fn {offset, _declaration} -> {app, module_at(text, offset), path} end)
   end
 
-  defp declarations(text) do
-    for [{offset, _length}] <- Regex.scan(~r/^[ \t]*\Kuse Boundary\b/m, text, return: :index) do
+  defp declarations(text, uses) do
+    use =
+      Regex.compile!(
+        "^[ \\t]*\\Kuse (?:" <> Enum.map_join(uses, "|", &Regex.escape/1) <> ")\\b",
+        "m"
+      )
+
+    for [{offset, _length}] <- Regex.scan(use, text, return: :index) do
       rest = binary_part(text, offset, byte_size(text) - offset)
       [first | more] = String.split(rest, "\n")
       continued = Enum.take_while(more, &Regex.match?(~r/\A\s{4,}\S/, &1))
