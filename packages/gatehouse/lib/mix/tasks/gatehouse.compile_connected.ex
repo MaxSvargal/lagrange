@@ -1,23 +1,23 @@
-defmodule Mix.Tasks.Ops.CompileConnected do
+defmodule Mix.Tasks.Gatehouse.CompileConnected do
   @shortdoc "Reports compile-connected edges past their baseline"
   @moduledoc """
-  The compile-connected edges of each app and package against
-  `ops/baselines/compile_connected.tsv` (`platform/FR-064`), from the
-  repository root:
+  The compile-connected edges of each project against the
+  `compile_connected:` baseline (`platform/FR-064`), from the repository
+  root:
 
-      mix ops.compile_connected                         # reports, exits 0
-      mix ops.compile_connected --write                 # drops gone edges
-      mix ops.compile_connected --write --allow-raise   # accepts new ones
+      mix gatehouse.compile_connected                         # reports, exits 0
+      mix gatehouse.compile_connected --write                 # drops gone edges
+      mix gatehouse.compile_connected --write --allow-raise   # accepts new ones
   """
   use Mix.Task
 
-  alias Ops.CompileConnected
+  alias Gatehouse.CompileConnected
 
   @impl Mix.Task
   def run(argv) do
     Mix.Task.run("compile")
-    root = File.cwd!()
-    path = Path.join(root, CompileConnected.baseline())
+    root = Gatehouse.Config.root()
+    path = Path.join(root, CompileConnected.baseline(root))
 
     accepted =
       case File.read(path) do

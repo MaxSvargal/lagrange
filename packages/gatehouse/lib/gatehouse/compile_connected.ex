@@ -1,21 +1,33 @@
-defmodule Ops.CompileConnected do
+defmodule Gatehouse.CompileConnected do
   @moduledoc """
-  The compile-connected edges of each umbrella app and package
-  (`platform/FR-064`), from `mix xref graph --label compile-connected`,
-  against the accepted edges in `ops/baselines/compile_connected.tsv`. A
-  project with more edges than its rows is a reported finding naming the
-  new ones; the rows only go down.
+  The compile-connected edges of each project (`platform/FR-064`), from
+  `mix xref graph --label compile-connected`, against the accepted edges in a
+  baseline. A project with more edges than its rows is a reported finding
+  naming the new ones; the rows only go down.
+
+  The `compile_connected:` section of `.gatehouse.exs`: `baseline:` (the
+  `project<TAB>source<TAB>sink` file) and `projects:` (a glob of the project
+  directories, each holding a `mix.exs`).
   """
 
-  @baseline "ops/baselines/compile_connected.tsv"
+  alias Gatehouse.Config
+
+  @settings [baseline: "compile_connected.tsv", projects: "{apps,packages}/*"]
 
   @type edge :: {String.t(), String.t()}
 
-  def baseline, do: @baseline
+  @doc "The `compile_connected:` section of the project at `root`, with its defaults."
+  def settings(root \\ Config.root()),
+    do: :compile_connected |> Config.section(root) |> Keyword.validate!(@settings)
+
+  @doc "The baseline's path, relative to `root`."
+  def baseline(root \\ Config.root()), do: settings(root)[:baseline]
 
   @doc "Each project directory under `root` with its compile-connected edges, read from the umbrella build."
   @spec measure(Path.t()) :: %{String.t() => [edge()]}
   def measure(root) do
+    projects = settings(root)[:projects]
+
     env = %{
       "MIX_BUILD_PATH" => Path.join(root, "_build/#{Mix.env()}"),
       "MIX_DEPS_PATH" => Path.join(root, "deps")
@@ -25,7 +37,7 @@ defmodule Ops.CompileConnected do
     System.put_env(env)
 
     try do
-      for mix <- Path.wildcard(Path.join(root, "{apps,packages}/*/mix.exs")),
+      for mix <- Path.wildcard(Path.join([root, projects, "mix.exs"])),
           dir = Path.dirname(mix),
           into: %{} do
         {Path.relative_to(dir, root), dir |> xref() |> parse()}
@@ -111,7 +123,7 @@ defmodule Ops.CompileConnected do
         for {source, sink} <- edges -- allowed,
             do: "#{name(root, project, source)} -> #{name(root, project, sink)}"
 
-      "#{@baseline}: #{project} has #{length(edges)} compile-connected edges > #{length(allowed)}: " <>
+      "#{baseline(root)}: #{project} has #{length(edges)} compile-connected edges > #{length(allowed)}: " <>
         Enum.join(new, ", ")
     end
   end

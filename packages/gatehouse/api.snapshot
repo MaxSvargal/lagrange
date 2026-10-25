@@ -72,6 +72,15 @@ fun Gatehouse.ChangedFiles.list/0
 fun Gatehouse.ChangedFiles.list/1
 fun Gatehouse.ChangedFiles.root/0
 fun Gatehouse.Check.blocking?/1
+fun Gatehouse.CompileConnected.baseline/0
+fun Gatehouse.CompileConnected.baseline/1
+fun Gatehouse.CompileConnected.findings/3
+fun Gatehouse.CompileConnected.measure/1
+fun Gatehouse.CompileConnected.parse/1
+fun Gatehouse.CompileConnected.read/1
+fun Gatehouse.CompileConnected.render/1
+fun Gatehouse.CompileConnected.settings/0
+fun Gatehouse.CompileConnected.settings/1
 fun Gatehouse.Config.get/1
 fun Gatehouse.Config.get/2
 fun Gatehouse.Config.get/3
@@ -230,6 +239,11 @@ fun Gatehouse.Report.proposals/4
 fun Gatehouse.Report.render/2
 fun Gatehouse.Report.rows/1
 fun Gatehouse.Report.shares/4
+fun Gatehouse.SkillBudget.ceiling/0
+fun Gatehouse.SkillBudget.ceiling/1
+fun Gatehouse.SkillBudget.inventory/1
+fun Gatehouse.SkillBudget.settings/0
+fun Gatehouse.SkillBudget.settings/1
 fun Gatehouse.SourceCache.fetch/4
 fun Gatehouse.SourceCache.save/0
 fun Gatehouse.SourceCache.store/0
@@ -418,6 +432,7 @@ module Gatehouse.BoundaryOptOuts
 module Gatehouse.Catches
 module Gatehouse.ChangedFiles
 module Gatehouse.Check
+module Gatehouse.CompileConnected
 module Gatehouse.Config
 module Gatehouse.Config.Section
 module Gatehouse.DocRules
@@ -448,6 +463,7 @@ module Gatehouse.Planner
 module Gatehouse.Planner.Whole
 module Gatehouse.Report
 module Gatehouse.Result
+module Gatehouse.SkillBudget
 module Gatehouse.SourceCache
 module Gatehouse.SourceRules
 module Gatehouse.Step
@@ -469,6 +485,7 @@ module Gatehouse.Tests.SuiteChecks
 module Mix.Tasks.Gatehouse.Affected
 module Mix.Tasks.Gatehouse.Api
 module Mix.Tasks.Gatehouse.BoundaryOptOuts
+module Mix.Tasks.Gatehouse.CompileConnected
 module Mix.Tasks.Gatehouse.DocRules
 module Mix.Tasks.Gatehouse.Durations
 module Mix.Tasks.Gatehouse.Fix

@@ -15,6 +15,8 @@ defmodule Gatehouse.Config do
     :tests,
     :bookkeeping,
     :boundary,
+    :compile_connected,
+    :skill_budget,
     :package_surface,
     :graph,
     :mutation,

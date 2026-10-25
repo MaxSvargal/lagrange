@@ -51,7 +51,7 @@ A lower context offers an extension point and a higher one fills it from
 `config/config.exs`: a tenant's lifecycle (`Axonn.Tenancy.Lifecycle`), Routing's view of environments
 (`Axonn.Routing.Targets`, implemented by `Axonn.Hosting.RoutingTargets`), and
 the destinations of upward `belongs_to`s (`environment_resource:`,
-`project_resource:`, `member_resource:`). `Ops.DomainGraph.upward/2` reports
+`project_resource:`, `member_resource:`). `Gatehouse.Graph.Contexts.upward/2` reports
 an upward edge; the baseline test fails on one outside its allowance.
 
 Mix tasks: operator tasks (seeds, db roles, operators) are in `lib/mix/tasks/`; process tasks (`openspec.*`, `mutants.*`, `verify.change`, `axonn.run.trace`, `axonn.run.timeline`, diff scoping for `precommit`) in `dev/mix_tasks/`; test infrastructure (`axonn.test.container`, `axonn.test.db`) in `test/mix_tasks/`.

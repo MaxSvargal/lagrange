@@ -411,9 +411,9 @@ defmodule Ops.Gates do
       ),
       step(
         "skill_budget",
-        "model-invoked skill descriptions stay within #{Ops.SkillBudget.Check.ceiling()} words; the router names every typed skill",
-        paths: [".claude/skills/**", "ops/lib/checks.ex"],
-        run: fn _argv -> check(Ops.SkillBudget.Check) end,
+        "model-invoked skill descriptions stay within #{Gatehouse.SkillBudget.ceiling(@root)} words; the router names every typed skill",
+        paths: [".claude/skills/**", ".gatehouse.exs"],
+        run: fn _argv -> check(Gatehouse.SkillBudget) end,
         fix:
           {:edit,
            "the skill above: shorten its description, set `disable-model-invocation: true`, or route it in .claude/skills/axonn/SKILL.md"}
@@ -551,7 +551,7 @@ defmodule Ops.Gates do
         command: "ops.layers check",
         run: fn _argv ->
           Mix.Task.rerun("ops.layers", ["check"])
-          Mix.Task.rerun("ops.compile_connected", [])
+          Mix.Task.rerun("gatehouse.compile_connected", [])
         end,
         needs: [@compile_step],
         fix: {:edit, "the reference above: name a lower layer's public module"}
@@ -922,7 +922,7 @@ defmodule Ops.Gates do
 
     all =
       for dir <- dirs,
-          {check, finding} <- Ops.PackageTests.report(Path.join(@root, dir)),
+          {check, finding} <- Gatehouse.Tests.SuiteChecks.report(Path.join(@root, dir)),
           do: {check, dir, finding}
 
     {hard, reported} = Enum.split_with(all, fn {_, _, finding} -> !finding[:report] end)
@@ -999,7 +999,7 @@ defmodule Ops.Gates do
   defp product_tests(argv) do
     paths = argv -- ["--all"]
     whole? = paths == [] or "--all" in argv
-    changed = Enum.group_by(paths, &Ops.PackageTests.owner(&1, Ops.ProductTests.apps()))
+    changed = Enum.group_by(paths, &Gatehouse.Tests.SuiteChecks.owner(&1, Ops.ProductTests.apps()))
 
     apps =
       if whole?, do: Ops.ProductTests.apps(), else: Enum.reject(Map.keys(changed), &is_nil/1)
