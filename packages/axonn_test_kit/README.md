@@ -33,6 +33,9 @@ its example under `test/examples/`. Anything not listed is internal.
 | `use AxonnTestKit.DataCase` | owner-per-test | `shared_mode`, `on_exit_teardown` | `test/examples/data_case_test.exs` |
 | `use AxonnTestKit.Shares` | owner-per-test | `shared_mode` | `test/examples/shares_test.exs` |
 | `use AxonnTestKit.ConnCase` | lowest-layer | `browser_test` | `test/examples/conn_case_test.exs` |
+| `AxonnTestKit.Database.committing_tenant/2` | owner-per-test | `shared_mode` | `test/examples/committing_tenant_test.exs` |
+| `AxonnTestKit.Database.committed/3` | owner-per-test | `shared_mode` | `test/examples/committing_tenant_test.exs` |
+| `AxonnTestKit.Database.delete_tenant!/2` | owner-per-test | `shared_mode` | `test/examples/committing_tenant_test.exs` |
 | `AxonnTestKit.Config.with_config/2` | explicit-collaborators | `put_env` | `test/examples/with_config_test.exs` |
 | `AxonnTestKit.Config.without_config/2` | explicit-collaborators | `put_env` | `test/examples/with_config_test.exs` |
 | `AxonnTestKit.Env.with_env/1` | explicit-environment | `os_env` | `test/examples/with_env_test.exs` |

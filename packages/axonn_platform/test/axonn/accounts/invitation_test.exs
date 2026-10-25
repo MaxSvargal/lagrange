@@ -24,14 +24,13 @@ defmodule Axonn.Accounts.InvitationTest do
   connection, and every `Task` inside it checks out that connection, so the race
   would contend nowhere. Without the tag the second mutant passes every test.
   """
-  # Sync: shared_sandbox -- the :real_schemas sweep truncates every public table.
-  use Axonn.Platform.DataCase, async: false
+    use Axonn.Platform.DataCase, async: true
 
   import Swoosh.TestAssertions
 
   require Ash.Query
 
-  @moduletag :real_schemas
+  @moduletag :committing
 
   alias Axonn.Accounts
   alias Axonn.Accounts.Event
@@ -91,6 +90,7 @@ defmodule Axonn.Accounts.InvitationTest do
 
   defp organization_with_member(_context) do
     tenant = Generators.Tenancy.active_tenant()
+    AxonnTestKit.Database.committing_tenant(Axonn.Platform.TestRepo, tenant.id)
     {inviter, _password} = Generators.Accounts.user()
     Generators.Accounts.membership(inviter, tenant)
 
