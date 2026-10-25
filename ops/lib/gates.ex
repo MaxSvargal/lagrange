@@ -435,7 +435,7 @@ defmodule Ops.Gates do
       ),
       step(
         "test_put_env",
-        "a test declares its config and OS env, never `put_env` (`testing/FR-039`, `testing/FR-049`)",
+        "a test declares its config and OS env, never `put_env` (`testing/FR-039`, `FR-049`)",
         scope: "test_put_env",
         run: fn argv -> test_put_env(argv) end,
         fix:
@@ -507,10 +507,11 @@ defmodule Ops.Gates do
       ),
       step(
         "layers",
-        "no wrong-way layer reference above the ceiling (`platform/FR-025`, `platform/FR-046`)",
+        "wrong-way layer refs past the ceiling fail; new compile-time edges reported (`platform/FR-025`, `FR-046`, `FR-064`)",
         command: "ops.layers check",
         run: fn _argv ->
           Mix.Task.rerun("ops.layers", ["check"])
+          Mix.Task.rerun("ops.compile_connected", [])
         end,
         needs: [@compile_step],
         fix: {:edit, "the reference above: name a lower layer's public module"}
@@ -536,7 +537,7 @@ defmodule Ops.Gates do
       ),
       step(
         "rule_tests",
-        "tests enforcing a declaration rule from outside are reported against a baseline (`testing/FR-085`)",
+        "tests enforcing a declaration rule from outside are reported (`testing/FR-085`)",
         scope: "rule_tests",
         run: fn _argv -> check(Gatehouse.Tests.RuleTests) end,
         fix:

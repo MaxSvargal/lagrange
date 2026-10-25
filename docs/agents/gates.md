@@ -49,7 +49,7 @@ fails on a difference or a step with no fix.
 | `quarantine` | quarantine tags are owned and dated; the cap is reported (`testing/FR-050`) | whole |  |  | edit fix the test above, drop its tag |
 | `flow_steps` | every step name a flow held still resolves (`agents/FR-544`) | whole |  |  | edit add the `was:` or `retire` the report names |
 | `gate_answers` | test gate answers are declared, via the kit (`testing/FR-034`) | diff |  |  | edit each file:line above: a declared action, `refuses: true` or answer/3 |
-| `test_put_env` | a test declares its config and OS env, never `put_env` (`testing/FR-039`, `testing/FR-049`) | diff |  |  | edit each file:line above: a `config:` tag or with_config/2; an `env:` tag or with_env/1 |
+| `test_put_env` | a test declares its config and OS env, never `put_env` (`testing/FR-039`, `FR-049`) | diff |  |  | edit each file:line above: a `config:` tag or with_config/2; an `env:` tag or with_env/1 |
 | `journey_acts` | a smoke journey holds an act that needs a browser, and each client hook is named by one (`verification/FR-062`) | diff | `compile` |  | edit the journey above: `needs: :browser` on the act that does, or `hooks: [...]` naming the hook |
 | `lint.examples` | a changed action has a companion or an untested reason (`verification/FR-009`) | diff | `compile` |  | edit the action above: add its `*_examples_test.exs` companion or an `untested` reason |
 | `lint.tautology` | no ensures or expect runs the action it checks (`verification/FR-006`) | diff | `compile` |  | edit each file:line above: compute the expected value without the action |
@@ -58,7 +58,7 @@ fails on a difference or a step with no fix.
 | `context_exports` | names only exports; a list off its ceiling is reported (`platform/FR-003`) | diff | `compile` |  | edit the reference above: name an export, or list it in ops/contexts.exs |
 | `boundary_opt_outs` | boundary opt-outs past an app's row are reported (`verification/FR-057`) | diff | `compile` |  | edit the module above: declare its Boundary `deps:` and `exports:` instead |
 | `package_surface` | stale API/DSL docs fail; unused exports/options, data logic, env reads, kit calls reported (`platform/FR-040`..`FR-042`, `FR-061`, `FR-063`, `testing/FR-055`) | diff |  |  | edit the export, option or read above: use, hide or delete it |
-| `rule_tests` | tests enforcing a declaration rule from outside are reported against a baseline (`testing/FR-085`) | diff |  |  | edit the rule above: move it into its DSL's verifier, or its row in ops/baselines/rule_tests.tsv |
+| `rule_tests` | tests enforcing a declaration rule from outside are reported (`testing/FR-085`) | diff |  |  | edit the rule above: move it into its DSL's verifier, or its row in ops/baselines/rule_tests.tsv |
 | `effects.check` | external calls and after-commit enqueues from a resource change past the allowance (`platform/FR-023`) | whole | `compile` |  | edit each file:line above: declare it in the resource's `effects`; drop stale baseline lines |
 | `axonn.observability.check` | every metric name reads back to a declaration; ports go through their door (`observability/FR-002`) | whole | `compile` |  | edit each name or file:line above: name a declared target, or call the port via `Binding.call/3` |
 | `lint.max_runs` | a bare `max_runs:` literal past its ceiling is reported (`verification/FR-019`) | diff | `compile` |  | edit each file:line above: drop the literal or state its reason in a comment |
@@ -92,17 +92,17 @@ fails on a difference or a step with no fix.
 | `quarantine` | quarantine tags are owned and dated; the cap is reported (`testing/FR-050`) | whole |  |  | edit fix the test above, drop its tag |
 | `flow_steps` | every step name a flow held still resolves (`agents/FR-544`) | whole |  |  | edit add the `was:` or `retire` the report names |
 | `gate_answers` | test gate answers are declared, via the kit (`testing/FR-034`) | whole |  |  | edit each file:line above: a declared action, `refuses: true` or answer/3 |
-| `test_put_env` | a test declares its config and OS env, never `put_env` (`testing/FR-039`, `testing/FR-049`) | whole |  |  | edit each file:line above: a `config:` tag or with_config/2; an `env:` tag or with_env/1 |
+| `test_put_env` | a test declares its config and OS env, never `put_env` (`testing/FR-039`, `FR-049`) | whole |  |  | edit each file:line above: a `config:` tag or with_config/2; an `env:` tag or with_env/1 |
 | `journey_acts` | a smoke journey holds an act that needs a browser, and each client hook is named by one (`verification/FR-062`) | whole | `compile` |  | edit the journey above: `needs: :browser` on the act that does, or `hooks: [...]` naming the hook |
 | `lint.examples` | a changed action has a companion or an untested reason (`verification/FR-009`) | whole | `compile` |  | edit the action above: add its `*_examples_test.exs` companion or an `untested` reason |
 | `lint.tautology` | no ensures or expect runs the action it checks (`verification/FR-006`) | whole | `compile` |  | edit each file:line above: compute the expected value without the action |
 | `domain_graph` | no forbidden context edge; an edge past its baseline is reported (`verification/FR-043`) | whole | `compile` |  | edit the forbidden edge above: call the export; a reported edge is recorded with `--write-baseline --allow-raise` |
 | `reference_layers` | no relationship points to a higher layer (`platform/FR-032`) | whole | `compile` |  | edit the relationship above: invert it, or hold the id as data |
 | `context_exports` | names only exports; a list off its ceiling is reported (`platform/FR-003`) | whole | `compile` |  | edit the reference above: name an export, or list it in ops/contexts.exs |
-| `layers` | no wrong-way layer reference above the ceiling (`platform/FR-025`, `platform/FR-046`) | whole | `compile` |  | edit the reference above: name a lower layer's public module |
+| `layers` | wrong-way layer refs past the ceiling fail; new compile-time edges reported (`platform/FR-025`, `FR-046`, `FR-064`) | whole | `compile` |  | edit the reference above: name a lower layer's public module |
 | `boundary_opt_outs` | boundary opt-outs past an app's row are reported (`verification/FR-057`) | whole | `compile` |  | edit the module above: declare its Boundary `deps:` and `exports:` instead |
 | `package_surface` | stale API/DSL docs fail; unused exports/options, data logic, env reads, kit calls reported (`platform/FR-040`..`FR-042`, `FR-061`, `FR-063`, `testing/FR-055`) | whole |  |  | edit the export, option or read above: use, hide or delete it |
-| `rule_tests` | tests enforcing a declaration rule from outside are reported against a baseline (`testing/FR-085`) | whole |  |  | edit the rule above: move it into its DSL's verifier, or its row in ops/baselines/rule_tests.tsv |
+| `rule_tests` | tests enforcing a declaration rule from outside are reported (`testing/FR-085`) | whole |  |  | edit the rule above: move it into its DSL's verifier, or its row in ops/baselines/rule_tests.tsv |
 | `effects.check` | external calls and after-commit enqueues from a resource change past the allowance (`platform/FR-023`) | whole | `compile` |  | edit each file:line above: declare it in the resource's `effects`; drop stale baseline lines |
 | `axonn.observability.check` | every metric name reads back to a declaration; ports go through their door (`observability/FR-002`) | whole | `compile` |  | edit each name or file:line above: name a declared target, or call the port via `Binding.call/3` |
 | `lint.max_runs` | a bare `max_runs:` literal past its ceiling is reported (`verification/FR-019`) | whole | `compile` |  | edit each file:line above: drop the literal or state its reason in a comment |
