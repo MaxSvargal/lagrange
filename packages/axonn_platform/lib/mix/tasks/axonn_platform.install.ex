@@ -1,5 +1,6 @@
 if Code.ensure_loaded?(Igniter) do
   defmodule Mix.Tasks.AxonnPlatform.Install do
+  use Boundary, classify_to: Axonn.Platform.Release
     @example "mix igniter.new my_product --install axonn_platform"
     @moduledoc """
     Makes the project a starter product (`platform/FR-065`): the product

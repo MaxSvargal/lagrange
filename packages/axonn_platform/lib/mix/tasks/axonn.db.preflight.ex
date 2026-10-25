@@ -1,4 +1,5 @@
 defmodule Mix.Tasks.Axonn.Db.Preflight do
+  use Boundary, classify_to: Axonn.Platform.Migrations
   @shortdoc "Refuses to start a suite whose database is not accepting connections"
 
   @moduledoc """

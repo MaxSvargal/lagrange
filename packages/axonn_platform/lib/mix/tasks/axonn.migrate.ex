@@ -1,4 +1,5 @@
 defmodule Mix.Tasks.Axonn.Migrate do
+  use Boundary, classify_to: Axonn.Platform.Migrations
   @shortdoc "Migrates the product's repo over every layer's migrations"
 
   @moduledoc """

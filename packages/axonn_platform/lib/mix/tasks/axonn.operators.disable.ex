@@ -1,4 +1,5 @@
 defmodule Mix.Tasks.Axonn.Operators.Disable do
+  use Boundary, classify_to: Axonn.Operators
   @shortdoc "Disables an operator and signs it out everywhere"
 
   @moduledoc """

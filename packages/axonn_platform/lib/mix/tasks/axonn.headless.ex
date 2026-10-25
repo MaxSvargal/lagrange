@@ -1,4 +1,5 @@
 defmodule Mix.Tasks.Axonn.Headless do
+  use Boundary, classify_to: Axonn.Platform.Starter
   @shortdoc "Loads the config with every listener and job queue off"
 
   @moduledoc """

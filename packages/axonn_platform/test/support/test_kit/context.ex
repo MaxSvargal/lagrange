@@ -1,4 +1,5 @@
 defmodule Axonn.TestKit.Context do
+  use Boundary, top_level?: true, check: [in: false, out: false]
   @moduledoc """
   The records a test names with `given:` (`testing/FR-024`), each built after
   its dependencies through the platform's generators.

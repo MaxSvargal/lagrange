@@ -1,4 +1,5 @@
 defmodule Mix.Tasks.Axonn.Db.Roles do
+  use Boundary, classify_to: Axonn.Platform.Migrations
   @shortdoc "Creates the product's application role and database"
 
   @moduledoc """

@@ -1,4 +1,5 @@
 defmodule Mix.Tasks.Axonn.Operators.Enable do
+  use Boundary, classify_to: Axonn.Operators
   @shortdoc "Re-enables an operator and prints a new enrollment link"
 
   @moduledoc """
