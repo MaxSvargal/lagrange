@@ -9,6 +9,7 @@ defmodule AxonnWeb.Live.ScopeHook do
   subscribes to the tenant's topic, so a suspension while connected reaches
   this session rather than waiting for the next request.
   """
+  @moduledoc tier: :internal, facade: AxonnWeb.Shell.Hooks
   import Phoenix.Component, only: [assign: 3, assign_new: 3]
   import Phoenix.LiveView, only: [attach_hook: 4, redirect: 2]
 

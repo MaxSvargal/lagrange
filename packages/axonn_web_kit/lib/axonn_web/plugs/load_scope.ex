@@ -10,6 +10,7 @@ defmodule AxonnWeb.Plugs.LoadScope do
   is halted with a status and an `x-axonn-scope-error` header naming the
   reason.
   """
+  @moduledoc tier: :internal, facade: AxonnWeb.Shell.Router
   @behaviour Plug
 
   import Plug.Conn

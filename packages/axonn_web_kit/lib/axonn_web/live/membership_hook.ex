@@ -22,6 +22,7 @@ defmodule AxonnWeb.Live.MembershipHook do
   `AxonnWeb.Plugs.BindOrganization` put on the conn; the connected mount reads
   it afresh.
   """
+  @moduledoc tier: :internal, facade: AxonnWeb.Shell.Hooks
   import Phoenix.Component, only: [assign: 3, assign_new: 3]
   import Phoenix.LiveView, only: [attach_hook: 4, redirect: 2]
 

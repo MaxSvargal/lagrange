@@ -15,6 +15,7 @@ defmodule AxonnWeb.Plugs.Locale do
   through `String.to_atom/1`. Anything else, malformed or `q=0` resolves to
   `Axonn.Accounts.Locale.default/0` rather than raising.
   """
+  @moduledoc tier: :internal, facade: AxonnWeb.Shell.Router
   @behaviour Plug
 
   import Plug.Conn
