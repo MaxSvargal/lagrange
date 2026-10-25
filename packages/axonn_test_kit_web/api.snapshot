@@ -1,0 +1,24 @@
+# The API of this package (platform/FR-061): `mix gatehouse.api --write` rewrites it.
+fun AxonnWeb.Journey.Runner.needs/1
+fun AxonnWeb.Journey.Runner.placed/1
+fun AxonnWeb.Journey.files/0
+fun AxonnWeb.Journey.lint/1
+fun AxonnWeb.Journey.prepare/3
+fun AxonnWeb.Journey.ratchet/0
+fun AxonnWeb.Journey.session/1
+fun AxonnWeb.Journey.session/2
+fun AxonnWeb.Journey.smoke/0
+fun AxonnWeb.Surface.Test.Gate.check/3
+fun AxonnWeb.Surface.Test.Gate.presentations/0
+fun AxonnWeb.Surface.Test.Gate.translated_in/1
+fun AxonnWeb.Surface.Test.Generators.ask/0
+fun AxonnWeb.Surface.Test.Generators.effects/0
+fun AxonnWeb.Surface.Test.Generators.input_types/0
+module Axonn.Examples.Routes
+module AxonnWeb.Journey
+module AxonnWeb.Journey.RunHost
+module AxonnWeb.Journey.Runner
+module AxonnWeb.Surface.Test
+module AxonnWeb.Surface.Test.Gate
+module AxonnWeb.Surface.Test.Generators
+module AxonnWeb.Surface.Test.Words

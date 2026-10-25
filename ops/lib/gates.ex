@@ -528,7 +528,7 @@ defmodule Ops.Gates do
       ),
       step(
         "package_surface",
-        "a package's unused exports and options, logic as data, stray env reads and off-surface kit calls are reported (`platform/FR-040`..`FR-042`, `testing/FR-055`)",
+        "API off its snapshot fails; unused exports, options, data logic, env reads, kit calls are reported (`platform/FR-040`..`FR-042`, `FR-061`, `testing/FR-055`)",
         command: "package_surface",
         scope: "package_surface",
         run: fn _argv -> package_surface() end,
@@ -663,6 +663,7 @@ defmodule Ops.Gates do
   end
 
   defp package_surface do
+    Mix.Task.rerun("gatehouse.api", [])
     Gatehouse.PackageSurface.main([], @root)
     Ops.KitSurface.main()
   end

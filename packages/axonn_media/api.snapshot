@@ -1,0 +1,27 @@
+# The API of this package (platform/FR-061): `mix gatehouse.api --write` rewrites it.
+callback AxonnMedia.Provider.cancel/2
+callback AxonnMedia.Provider.estimate/2
+callback AxonnMedia.Provider.fetch_result/2
+callback AxonnMedia.Provider.guarantees/0
+callback AxonnMedia.Provider.id/0
+callback AxonnMedia.Provider.operations/0
+callback AxonnMedia.Provider.parse_webhook/2
+callback AxonnMedia.Provider.status/2
+callback AxonnMedia.Provider.submit/2
+callback AxonnMedia.Provider.verify_webhook/3
+fun AxonnMedia.Cost.new/2
+fun AxonnMedia.Provider.modalities/0
+fun AxonnMedia.Provider.offers?/3
+fun AxonnMedia.Provider.submit/3
+fun AxonnMedia.Providers.Fake.charged/1
+fun AxonnMedia.Providers.Fake.complete/1
+fun AxonnMedia.Providers.Fake.complete/2
+fun AxonnMedia.Providers.Fake.fail/2
+fun AxonnMedia.Providers.Fake.fail/3
+fun AxonnMedia.Providers.Fake.time_out/1
+fun AxonnMedia.Providers.Fake.webhook/2
+fun AxonnMedia.Providers.Gemini.aspects/0
+module AxonnMedia.Cost
+module AxonnMedia.Provider
+module AxonnMedia.Providers.Fake
+module AxonnMedia.Providers.Gemini

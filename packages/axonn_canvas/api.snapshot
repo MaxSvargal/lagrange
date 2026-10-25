@@ -1,0 +1,23 @@
+# The API of this package (platform/FR-061): `mix gatehouse.api --write` rewrites it.
+fun AxonnCanvas.Fold.ClassExpression.express/4
+fun AxonnCanvas.Fold.Scanner.mark/1
+fun AxonnCanvas.Fold.Scanner.marker/0
+fun AxonnCanvas.Fold.Scanner.starts/1
+fun AxonnCanvas.Fold.fold/3
+fun AxonnCanvas.Fold.missed/3
+fun AxonnCanvas.Vocabulary.admissible?/1
+fun AxonnCanvas.Vocabulary.asset_id/1
+fun AxonnCanvas.Vocabulary.check/2
+fun AxonnCanvas.Vocabulary.content/0
+fun AxonnCanvas.Vocabulary.insert/1
+fun AxonnCanvas.Vocabulary.move/1
+fun AxonnCanvas.Vocabulary.placed_asset/2
+fun AxonnCanvas.Vocabulary.properties/0
+fun AxonnCanvas.Vocabulary.reduce/2
+fun AxonnCanvas.Vocabulary.rich_text/1
+fun AxonnCanvas.Vocabulary.token/1
+fun AxonnCanvas.Vocabulary.writes/0
+module AxonnCanvas.Fold
+module AxonnCanvas.Fold.ClassExpression
+module AxonnCanvas.Fold.Scanner
+module AxonnCanvas.Vocabulary

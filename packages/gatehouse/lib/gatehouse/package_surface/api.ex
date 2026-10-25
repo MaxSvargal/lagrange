@@ -2,8 +2,8 @@ defmodule Gatehouse.PackageSurface.Api do
   @moduledoc """
   A package's committed API (`platform/FR-061`): `<package>/api.snapshot`
   holds one sorted row per public or extension module (`module M`), public
-  function (`fun M.f/2`), callback (`callback M.c/1`) and DSL section, entity
-  and option (`dsl M section s`, `dsl M entity s.e`, `dsl M option s.e.o`),
+  function (`fun M.f/2`), callback (`callback M.c/1`), and DSL section, entity
+  and option of any module (`dsl M section s`, `dsl M entity s.e`, `dsl M option s.e.o`),
   read from source as `Gatehouse.PackageSurface` reads it.
 
   The check fails when the snapshot differs from its source, and when it
@@ -40,7 +40,7 @@ defmodule Gatehouse.PackageSurface.Api do
           ast = PackageSurface.parse(path),
           ast != nil,
           {module, row} <- callbacks(ast, []) ++ dsl(ast),
-          nameable?.(module),
+          String.starts_with?(row, "dsl ") or nameable?.(module),
           do: row
 
     Enum.sort(Enum.uniq(modules ++ funs ++ declared))
