@@ -35,6 +35,10 @@ defmodule Axonn.Owner do
     @doc "The owner the process `pid` is registered under, or `nil`."
     @spec owner_of(pid()) :: pid() | nil
     defdelegate owner_of(pid), to: Owner
+
+    @doc "Runs `fun` as `caller` and the test it runs as, for one call into a long-lived process."
+    @spec as(pid(), (-> result)) :: result when result: term()
+    defdelegate as(caller, fun), to: Owner
   else
     @doc false
     @spec chain() :: [pid()]
@@ -60,5 +64,9 @@ defmodule Axonn.Owner do
 
     @doc false
     def lookup, do: nil
+
+    @doc "Runs `fun`."
+    @spec as(pid(), (-> result)) :: result when result: term()
+    def as(_caller, fun), do: fun.()
   end
 end
