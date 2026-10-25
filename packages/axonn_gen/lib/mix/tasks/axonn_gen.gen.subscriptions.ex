@@ -1,5 +1,6 @@
 if Code.ensure_loaded?(Igniter.Mix.Task) do
   defmodule Mix.Tasks.AxonnGen.Gen.Subscriptions do
+    use Boundary, classify_to: AxonnGen
     @example "mix axonn_gen.gen.subscriptions"
     @moduledoc """
     Sells the plan's `"plans"` as subscriptions: a pricing page, trials

@@ -9,6 +9,7 @@ defmodule AxonnGen.MixProject do
       version: @version,
       elixir: "~> 1.18",
       start_permanent: false,
+      compilers: [:boundary | Mix.compilers()],
       deps: deps(),
       lockfile: lockfile(),
       description:
@@ -61,6 +62,7 @@ defmodule AxonnGen.MixProject do
 
   defp deps do
     [
+      {:boundary, "~> 0.10", runtime: false},
       gatehouse(),
       app(),
       {:igniter, "~> 0.6", optional: true},

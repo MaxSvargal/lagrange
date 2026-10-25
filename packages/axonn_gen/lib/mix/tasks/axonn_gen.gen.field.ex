@@ -1,5 +1,6 @@
 if Code.ensure_loaded?(Igniter.Mix.Task) do
   defmodule Mix.Tasks.AxonnGen.Gen.Field do
+    use Boundary, classify_to: AxonnGen
     @example "mix axonn_gen.gen.field Task priority:integer"
     @moduledoc """
     Adds a field to an entity of `<App>.Content`, with its migration and a test

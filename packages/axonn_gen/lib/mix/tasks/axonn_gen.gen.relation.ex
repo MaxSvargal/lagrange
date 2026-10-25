@@ -1,5 +1,6 @@
 if Code.ensure_loaded?(Igniter.Mix.Task) do
   defmodule Mix.Tasks.AxonnGen.Gen.Relation do
+    use Boundary, classify_to: AxonnGen
     @example "mix axonn_gen.gen.relation Task note --belongs-to Note"
     @moduledoc """
     Relates two entities of `<App>.Content`. `--belongs-to Note` gives the

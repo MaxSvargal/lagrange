@@ -1,4 +1,5 @@
 defmodule Mix.Tasks.AxonnGen.CheckTests do
+  use Boundary, classify_to: AxonnGen
   @example "mix axonn_gen.check_tests"
   @moduledoc """
   Prints the `AxonnGen.TestHygiene.Check` findings on the test lines changed since

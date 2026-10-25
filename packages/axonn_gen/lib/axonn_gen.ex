@@ -3,6 +3,7 @@ defmodule AxonnGen do
   What the generators share: the application's names, its base, and the
   edits that leave a file unchanged when what they add is already there.
   """
+  use Boundary, check: [in: false, out: false]
 
   @doc "`:app` when pages are LiveViews, `:site` when a controller serves them."
   @spec base(Igniter.t()) :: :app | :site

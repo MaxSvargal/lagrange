@@ -2,12 +2,14 @@
 # `out: false` (verification/FR-057). A row only falls.
 axonn	1
 axonn_admin	0
+axonn_admin_kit	2
 axonn_ai	1
 axonn_app	1
 axonn_browser	1
 axonn_canvas	1
 axonn_engine	8
 axonn_fonts	1
+axonn_gen	1
 axonn_media	1
 axonn_model_access	8
 axonn_observability	1
