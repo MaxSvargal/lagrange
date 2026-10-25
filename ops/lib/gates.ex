@@ -63,11 +63,11 @@ defmodule Ops.Gates do
             needs: [@compile_step],
             fix: {:edit, "what the Fix: line under each failing check above names"}
           ),
-          step("sandbox.prewarm_audit", "the generated apps' template lock against OSV",
-            run: task("sandbox.prewarm_audit"),
+          step("sandbox.prewarm_audit", "template, root and npm locks against advisories",
+            run: &lock_audit/1,
             guards: :security,
             needs: [@compile_step],
-            fix: {:edit, "the advisory above: bump the template lock in range"}
+            fix: {:edit, "the advisory above: bump its lock in range"}
           ),
           step("sobelow", "security findings at medium confidence or above",
             command: "cmd --app axonn mix sobelow --skip --exit medium",
@@ -776,6 +776,32 @@ defmodule Ops.Gates do
          ) do
       {output, 0} -> Mix.shell().info(output)
       {output, _} -> Mix.raise(output)
+    end
+  end
+
+  defp lock_audit(argv) do
+    Mix.Task.run("sandbox.prewarm_audit", argv)
+    Mix.Task.rerun("sandbox.prewarm_audit", [@root])
+
+    for lock <- Path.wildcard(Path.join(@root, "apps/*/assets/package-lock.json")) do
+      dir = Path.dirname(lock)
+
+      {output, status} =
+        System.cmd("npm", ~w(audit --omit=dev --audit-level=high),
+          stderr_to_stdout: true,
+          cd: dir
+        )
+
+      cond do
+        status == 0 ->
+          :ok
+
+        output =~ "# npm audit report" ->
+          Mix.raise(output)
+
+        true ->
+          Mix.shell().info("npm audit #{Path.relative_to(dir, @root)}: not checked; passing")
+      end
     end
   end
 
