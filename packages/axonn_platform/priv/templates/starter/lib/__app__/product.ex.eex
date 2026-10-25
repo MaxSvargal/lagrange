@@ -1,0 +1,9 @@
+defmodule <%= @module %>.Product do
+  @moduledoc "<%= @module %>'s product declaration."
+  use Axonn.Product
+
+  identity do
+    name("<%= @module %>")
+    currency(:usd)
+  end
+end

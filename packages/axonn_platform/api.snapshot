@@ -387,6 +387,9 @@ fun Axonn.Platform.Repo.PoolSize.check/1
 fun Axonn.Platform.Repo.PoolSize.default/0
 fun Axonn.Platform.Repo.PoolSize.default/1
 fun Axonn.Platform.Repo.PoolSize.shortfall/2
+fun Axonn.Platform.Starter.files/1
+fun Axonn.Platform.Starter.files/2
+fun Axonn.Platform.Starter.templates/0
 fun Axonn.Platform.Supervisor.start_link/0
 fun Axonn.Platform.Supervisor.start_link/1
 fun Axonn.Platform.Test.queues/0
@@ -678,6 +681,7 @@ module Axonn.Platform.Release.Database
 module Axonn.Platform.Release.Template
 module Axonn.Platform.Repo
 module Axonn.Platform.Repo.PoolSize
+module Axonn.Platform.Starter
 module Axonn.Platform.Supervisor
 module Axonn.Platform.Test
 module Axonn.Poll
@@ -725,3 +729,4 @@ module Mix.Tasks.Axonn.Operators.Create
 module Mix.Tasks.Axonn.Operators.Disable
 module Mix.Tasks.Axonn.Operators.Enable
 module Mix.Tasks.Axonn.Tenancy.Purge
+module Mix.Tasks.AxonnPlatform.Install

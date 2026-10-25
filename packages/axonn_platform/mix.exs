@@ -25,7 +25,7 @@ defmodule AxonnPlatform.MixProject do
     ]
   end
 
-  def application, do: [extra_applications: [:logger, :crypto]]
+  def application, do: [extra_applications: [:logger, :crypto, :eex]]
 
   defp elixirc_paths(:test), do: ["lib", "dev/standalone", "test/support"]
   defp elixirc_paths(:dev), do: ["lib", "dev/standalone"]
@@ -102,7 +102,8 @@ defmodule AxonnPlatform.MixProject do
       {:multipart, "~> 0.4"},
       {:slugify, "~> 1.3"},
       {:yaml_elixir, "~> 2.11"},
-      {:telemetry, "~> 1.0"}
+      {:telemetry, "~> 1.0"},
+      {:igniter, "~> 0.6", optional: true}
     ]
   end
 end
