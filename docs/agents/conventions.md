@@ -68,9 +68,8 @@ appears only in its `### Requirement:` header. Put a `SHALL` or `MUST`
 sentence in the body too. (check: openspec validate)
 
 ⚠️ **Eleven archived requirements carry no RFC-2119 keyword** (seven in the `agents-*`
-siblings, four in `model-access`). A spec changes only by archiving, so they stand,
-and a repo-wide `openspec validate` gate is scoped to ERROR. A new delta that trips
-the warning is a defect.
+siblings, four in `model-access`); they stand, so `openspec validate` gates on ERROR.
+A new delta that trips the warning is a defect.
 
 ### A requirement's heading is `### Requirement: `
 
