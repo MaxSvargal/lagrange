@@ -176,7 +176,8 @@ defmodule AxonnBrowser.BrowserSandbox do
 
   Options: `:mechanism` (default `ExSandbox.Mechanism.Docker`, or
   `ExSandbox.Mechanism.Beam` on a host with a browser root), `:run` (the
-  `System.cmd/3` stand-in the image check uses), `:owner_ref`, and `:egress`.
+  `System.cmd/3` stand-in the image check uses), `:owner_ref`, `:admission`
+  (over the setting of that name), and `:egress`.
 
   ## `:egress`, the guarded way out
 
@@ -194,11 +195,18 @@ defmodule AxonnBrowser.BrowserSandbox do
   @spec open(String.t(), keyword()) :: {:ok, session()} | {:error, term()}
   def open(dir, opts) do
     mechanism = Keyword.get(opts, :mechanism, default_mechanism())
+    admission = Keyword.get(opts, :admission, settings()[:admission])
 
     with :ok <- ensure_image(Keyword.get(opts, :run, &System.cmd/3)),
          :ok <- stage_runner(dir),
-         {:ok, sandbox, holder} <- provision(mechanism, dir, Keyword.fetch!(opts, :owner_ref)) do
-      session = %{mechanism: mechanism, sandbox: sandbox, dir: dir, admission: holder}
+         {:ok, sandbox, holder} <-
+           provision(mechanism, dir, Keyword.fetch!(opts, :owner_ref), admission) do
+      session = %{
+        mechanism: mechanism,
+        sandbox: sandbox,
+        dir: dir,
+        admission: {admission, holder}
+      }
 
       case Keyword.fetch(opts, :egress) do
         :error -> {:ok, session}
@@ -285,7 +293,7 @@ defmodule AxonnBrowser.BrowserSandbox do
       {:error, reason} -> Logger.warning("#{label}: destroy failed: #{inspect(reason)}")
     end
 
-    discharge(Map.get(session, :admission))
+    discharge(Map.get(session, :admission, {nil, nil}))
     File.rm_rf(dir)
     :ok
   end
@@ -368,7 +376,7 @@ defmodule AxonnBrowser.BrowserSandbox do
     end
   end
 
-  defp provision(mechanism, dir, owner_ref) do
+  defp provision(mechanism, dir, owner_ref, admission) do
     limits = settings()[:limits] || %{}
 
     sandbox = %ExSandbox.Sandbox{
@@ -381,13 +389,13 @@ defmodule AxonnBrowser.BrowserSandbox do
       workspace_path: dir
     }
 
-    with {:ok, holder} <- admit(mechanism, sandbox) do
+    with {:ok, holder} <- admit(admission, mechanism, sandbox) do
       case start(mechanism, sandbox) do
         {:ok, started} ->
           {:ok, started, holder}
 
         {:error, reason} ->
-          discharge(holder)
+          discharge({admission, holder})
           {:error, reason}
       end
     end
@@ -406,15 +414,11 @@ defmodule AxonnBrowser.BrowserSandbox do
     end
   end
 
-  defp admit(mechanism, sandbox) do
-    case settings()[:admission] do
-      nil -> {:ok, nil}
-      admission -> admission.admit(mechanism, sandbox)
-    end
-  end
+  defp admit(nil, _mechanism, _sandbox), do: {:ok, nil}
+  defp admit(admission, mechanism, sandbox), do: admission.admit(mechanism, sandbox)
 
-  defp discharge(nil), do: :ok
-  defp discharge(holder), do: settings()[:admission].discharge(holder)
+  defp discharge({_admission, nil}), do: :ok
+  defp discharge({admission, holder}), do: admission.discharge(holder)
 
   defp settings, do: Application.get_env(:axonn_browser, __MODULE__, [])
 
