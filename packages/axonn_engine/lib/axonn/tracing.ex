@@ -36,6 +36,8 @@ defmodule Axonn.Tracing do
   wants exported (`db.url` is the repo's URL, password included).
   """
 
+  use Boundary, check: [in: false, out: false]
+
   require OpenTelemetry.Tracer
 
   @ecto_prefix [:axonn, :repo]

@@ -1,5 +1,7 @@
 defmodule Axonn.Platform.Ports.Store do
   @moduledoc "`Axonn.Engine.Store` over `Axonn.Storage.Objects` (`agents/FR-442`)."
+
+  use Boundary, top_level?: true, check: [in: false, out: false]
   @behaviour Axonn.Engine.Store
 
   alias Axonn.Storage.Objects

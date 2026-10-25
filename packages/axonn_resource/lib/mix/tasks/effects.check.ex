@@ -1,4 +1,5 @@
 defmodule Mix.Tasks.Effects.Check do
+  use Boundary, classify_to: Axonn.Resource
   @shortdoc "Reports external calls and after-commit enqueues made from a resource change"
 
   @moduledoc """

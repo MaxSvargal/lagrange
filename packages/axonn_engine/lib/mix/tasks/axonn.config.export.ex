@@ -1,4 +1,5 @@
 defmodule Mix.Tasks.Axonn.Config.Export do
+  use Boundary, classify_to: Axonn.Engine
   @shortdoc "Writes the agent configuration as files"
 
   @moduledoc """

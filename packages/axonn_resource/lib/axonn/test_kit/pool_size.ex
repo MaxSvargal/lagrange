@@ -5,6 +5,8 @@ if Mix.env() == :test do
     reserve, unless `AXONN_TEST_POOL_SIZE` sets it.
     """
 
+    use Boundary, top_level?: true, check: [in: false, out: false]
+
     @reserve 8
 
     @doc "The connections kept beyond `max_cases`."

@@ -11,6 +11,8 @@ if Mix.env() == :test do
     its tier; a port with no real adapter suite declares `reason:` instead.
     Paths are from the repository root.
     """
+
+    use Boundary, top_level?: true, check: [in: false, out: false]
     @moduledoc tier: :internal
 
     @type declaration :: %{

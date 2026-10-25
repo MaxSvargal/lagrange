@@ -11,6 +11,7 @@ defmodule AxonnResource.MixProject do
       elixirc_paths: elixirc_paths(Mix.env()),
       start_permanent: false,
       consolidate_protocols: Mix.env() != :test,
+      compilers: [:boundary | Mix.compilers()],
       deps: deps(),
       lockfile: lockfile(),
       deps_path: deps_path(),

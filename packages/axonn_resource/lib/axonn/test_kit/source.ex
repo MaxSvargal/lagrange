@@ -4,6 +4,8 @@ if Mix.env() == :test do
     A grader reads source by module (`testing/FR-032`): `source_of/1` reads the
     file the module was compiled from, resolved against this checkout.
     """
+
+    use Boundary, top_level?: true, check: [in: false, out: false]
     @moduledoc tier: :internal
 
     @roots ~w(apps packages ops)

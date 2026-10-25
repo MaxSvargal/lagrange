@@ -1,4 +1,5 @@
 defmodule Mix.Tasks.Axonn.Engine.FlowSteps do
+  use Boundary, classify_to: Axonn.Engine
   @shortdoc "Registers each flow's step names and fails on one its flow dropped"
 
   @moduledoc """
