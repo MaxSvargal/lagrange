@@ -111,7 +111,7 @@ fails on a difference or a step with no fix.
 | `ash_codegen` | touched projects' snapshots and migrations match their resources (`platform/FR-047`) | whole | `compile` |  | edit the resource above, or run `mix ash.codegen <name>` with the project's domains and paths |
 | `openspec.ash.sync` | derived spec zones match the resources | whole | `compile` |  | run `mix openspec.ash.sync` |
 | `openspec.check` | every OpenSpec and docs process check | whole | `compile` |  | edit what the Fix: line under each failing check above names |
-| `sandbox.prewarm_audit` | the generated apps' template lock against OSV | whole | `compile` | security | edit the advisory above: bump the template lock in range |
+| `sandbox.prewarm_audit` | template, root and npm locks against advisories | whole | `compile` | security | edit the advisory above: bump its lock in range |
 | `sobelow` | security findings at medium confidence or above | whole |  | security | edit the finding above; a reviewed false positive gets a row in apps/axonn/SOBELOW-SKIPS.md and its fingerprint in apps/axonn/.sobelow-skips |
 | `test_system` | the gate tooling's own tests | whole | all above |  | edit the failing test above |
 | `affected_platform` | other unpassed tests, graders and due tiers (`testing/FR-003`) | whole | all above | isolation | edit the failing test in the lane log above |
