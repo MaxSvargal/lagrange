@@ -26,10 +26,6 @@ defmodule Axonn.Engine.Message do
   `tenant_id` is a plain column and isolation rests on policies, as on
   `Axonn.Engine.Thread`. A create is checked against the thread's owner
   (`Axonn.Scope.Checks.OwnsParent`), not the supplied `tenant_id`.
-
-  `variant_id` (a product's) and `environment_id` (the workspace's) are plain
-  columns, not `belongs_to`: a cross-domain edge in the domain graph, and nothing
-  reads through them from here.
   """
   use Ash.Resource,
     domain: Axonn.Engine,
@@ -174,8 +170,6 @@ defmodule Axonn.Engine.Message do
     end
 
     attribute(:role, Role, public?: true)
-    attribute(:variant_id, :uuid, public?: true)
-    attribute(:environment_id, :uuid, public?: true)
 
     attribute :addressee_ref, :uuid do
       public?(true)

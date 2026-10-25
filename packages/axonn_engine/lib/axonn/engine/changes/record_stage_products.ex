@@ -25,7 +25,7 @@ defmodule Axonn.Engine.Changes.RecordStageProducts do
   defp record(_stage, given) when given == %{}, do: :ok
 
   defp record(stage, given) do
-    source = struct(stage, given)
+    source = Map.merge(stage, given)
 
     with {:ok, run} <- Ash.get(Axonn.Engine.Run, stage.run_id, authorize?: false) do
       Enum.reduce_while(given, :ok, fn {field, _value}, :ok ->
