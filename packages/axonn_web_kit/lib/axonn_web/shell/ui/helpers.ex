@@ -1,5 +1,6 @@
 defmodule AxonnWeb.Shell.UI.Helpers do
   @moduledoc false
+  @moduledoc tier: :internal, facade: AxonnWeb.Shell.UI
   use Phoenix.Component
 
   import Phoenix.Component

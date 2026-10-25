@@ -16,6 +16,7 @@ defmodule AxonnWeb.Shell.UI.Badge do
         <.badge variant="outline">Outline</.badge>
       </div>
   """
+  @moduledoc tier: :internal, facade: AxonnWeb.Shell.UI
   use AxonnWeb.Shell.UI, :component
 
   @variants %{

@@ -8,6 +8,7 @@ defmodule AxonnWeb.Shell.UI.ProgressCircle do
   role, since those are zeroed under `prefers-reduced-motion` and a stopped
   spinner reads as hung.
   """
+  @moduledoc tier: :internal, facade: AxonnWeb.Shell.UI
   use AxonnWeb.Shell.UI, :component
 
   @doc """

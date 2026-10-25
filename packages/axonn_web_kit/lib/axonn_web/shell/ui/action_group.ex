@@ -7,6 +7,7 @@ defmodule AxonnWeb.Shell.UI.ActionGroup do
 
   No roving focus: each member is an ordinary button in the Tab sequence.
   """
+  @moduledoc tier: :internal, facade: AxonnWeb.Shell.UI
   use AxonnWeb.Shell.UI, :component
 
   @doc """

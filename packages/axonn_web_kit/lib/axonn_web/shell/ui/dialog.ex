@@ -28,6 +28,7 @@ defmodule AxonnWeb.Shell.UI.Dialog do
   * `:on-open` - Run when the dialog opens (`toggle`).
   * `:on-close` - Run when the dialog closes (`close`).
   """
+  @moduledoc tier: :internal, facade: AxonnWeb.Shell.UI
   use AxonnWeb.Shell.UI, :component
   use Gettext, backend: AxonnWeb.Gettext
 

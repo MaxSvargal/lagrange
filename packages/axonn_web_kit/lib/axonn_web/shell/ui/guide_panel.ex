@@ -18,6 +18,7 @@ defmodule AxonnWeb.Shell.UI.GuidePanel do
   A control inside it carrying `data-guide-points-at="<dom id>"` marks that
   element with `data-guide-target` while it is hovered or focused.
   """
+  @moduledoc tier: :internal, facade: AxonnWeb.Shell.UI
   use AxonnWeb.Shell.UI, :component
 
   # `--ax-motion-guide`, in milliseconds: how long `phx-remove` holds the element.

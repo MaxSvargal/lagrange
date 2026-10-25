@@ -7,6 +7,7 @@ defmodule AxonnWeb.Shell.UI.Separator do
       <.separator orientation="horizontal" />
       <.separator orientation="vertical" class="h-6" />
   """
+  @moduledoc tier: :internal, facade: AxonnWeb.Shell.UI
   use AxonnWeb.Shell.UI, :component
 
   @doc """

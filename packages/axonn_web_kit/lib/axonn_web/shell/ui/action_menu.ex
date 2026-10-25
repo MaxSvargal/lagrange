@@ -24,6 +24,7 @@ defmodule AxonnWeb.Shell.UI.ActionMenu do
         </.action_menu_item>
       </.action_menu>
   """
+  @moduledoc tier: :internal, facade: AxonnWeb.Shell.UI
   use AxonnWeb.Shell.UI, :component
 
   alias AxonnWeb.Shell.UI.ActionButton

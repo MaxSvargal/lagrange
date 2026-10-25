@@ -22,6 +22,7 @@ defmodule AxonnWeb.Shell.UI.Tooltip do
         <.tooltip_content id="help-content">More about this.</.tooltip_content>
       </.tooltip>
   """
+  @moduledoc tier: :internal, facade: AxonnWeb.Shell.UI
   use AxonnWeb.Shell.UI, :component
 
   @doc """

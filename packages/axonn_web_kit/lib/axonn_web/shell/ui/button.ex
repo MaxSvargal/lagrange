@@ -2,6 +2,7 @@ defmodule AxonnWeb.Shell.UI.Button do
   @moduledoc """
   Button component with variants and sizes.
   """
+  @moduledoc tier: :internal, facade: AxonnWeb.Shell.UI
   use AxonnWeb.Shell.UI, :component
 
   # `ax-control` in `assets/css/app.css` draws the button face; each variant

@@ -16,6 +16,7 @@ defmodule AxonnWeb.Shell.UI.ScrollArea do
         </div>
       </.scroll_area>
   """
+  @moduledoc tier: :internal, facade: AxonnWeb.Shell.UI
   use AxonnWeb.Shell.UI, :component
 
   @doc """

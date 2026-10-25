@@ -9,6 +9,7 @@ defmodule AxonnWeb.Shell.UI.Input do
       <.input type="password" placeholder="Enter your password" />
       <.input field={f[:email]} type="email" placeholder="Enter your email" />
   """
+  @moduledoc tier: :internal, facade: AxonnWeb.Shell.UI
   use AxonnWeb.Shell.UI, :component
 
   @doc """

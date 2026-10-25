@@ -25,6 +25,7 @@ defmodule AxonnWeb.Shell.UI.Skeleton do
         </div>
       </div>
   """
+  @moduledoc tier: :internal, facade: AxonnWeb.Shell.UI
   use AxonnWeb.Shell.UI, :component
 
   @doc """

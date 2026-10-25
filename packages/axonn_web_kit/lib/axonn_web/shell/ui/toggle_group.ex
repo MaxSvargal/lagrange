@@ -1,5 +1,6 @@
 defmodule AxonnWeb.Shell.UI.ToggleGroup do
   @moduledoc false
+  @moduledoc tier: :internal, facade: AxonnWeb.Shell.UI
   use AxonnWeb.Shell.UI, :component
 
   @variants %{

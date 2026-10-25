@@ -12,6 +12,7 @@ defmodule AxonnWeb.Shell.UI.Switch do
   * `:on-checked-changed` - Run on the input's `change`, through
     `assets/js/ui/events.js`.
   """
+  @moduledoc tier: :internal, facade: AxonnWeb.Shell.UI
   use AxonnWeb.Shell.UI, :component
 
   @doc """

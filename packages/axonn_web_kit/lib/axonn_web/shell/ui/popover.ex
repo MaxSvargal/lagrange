@@ -24,6 +24,7 @@ defmodule AxonnWeb.Shell.UI.Popover do
   * `:on-open` - Run when the content opens (`toggle`).
   * `:on-close` - Run when the content closes (`toggle`).
   """
+  @moduledoc tier: :internal, facade: AxonnWeb.Shell.UI
   use AxonnWeb.Shell.UI, :component
 
   @doc """

@@ -2,6 +2,7 @@ defmodule AxonnWeb.Shell.UI.Card do
   @moduledoc """
   Card components: a raised container with header, content and footer parts.
   """
+  @moduledoc tier: :internal, facade: AxonnWeb.Shell.UI
   use AxonnWeb.Shell.UI, :component
 
   @doc """

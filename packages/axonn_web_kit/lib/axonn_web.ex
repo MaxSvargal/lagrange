@@ -96,7 +96,7 @@ defmodule AxonnWeb do
 
       # HTML escaping functionality
       import Phoenix.HTML
-      # Core UI components
+      use AxonnWeb.Shell.UI
       import AxonnWeb.Shell.CoreComponents
 
       # Common modules used in templates
