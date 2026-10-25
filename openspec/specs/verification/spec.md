@@ -1490,7 +1490,7 @@ touched a package's `lib`. The report SHALL change no gate list.
 - **THEN** the compile warns naming that module
 
 ### Requirement: `verification/FR-086` — an L1 domain keeps both libraries' options
-A domain declared with the L1 domain macro SHALL keep the options it passes to the Ash domain and the options it passes to the boundary, whatever the order the two libraries apply them.
+A domain declared with the L1 domain macro SHALL keep the options it passes to the Ash domain and the options it passes to the boundary, whatever the order the two libraries apply them, and SHALL pass a `boundary:` option.
 
 #### Scenario: Spark reads the domain's options {#verification/FR-086/S1}
 - **WHEN** a domain is declared with the macro and a `fragments:` or `validate_config_inclusion?:` option
@@ -1500,12 +1500,16 @@ A domain declared with the L1 domain macro SHALL keep the options it passes to t
 - **WHEN** a domain is declared with the macro and `check: [in: false, out: false]`
 - **THEN** the boundary compiler treats the domain as an opt-out boundary
 
+#### Scenario: a domain cannot hide its opt-out {#verification/FR-086/S3}
+- **WHEN** a domain is declared with the macro and no `boundary:` option
+- **THEN** the domain does not compile, and the error names `boundary:`
+
 ### Requirement: `verification/FR-087` — the opt-out baseline counts the L1 domains
-`ops/baselines/boundary_opt_outs.tsv` SHALL hold a row for each app that declares an opt-out boundary, counting the root and each L1 domain, and `precommit` SHALL report an opt-out past its row as `verification/FR-057` does.
+`ops/baselines/boundary_opt_outs.tsv` SHALL hold a row for each app that declares an opt-out boundary under `lib`, counting the root and each L1 domain, and `precommit` SHALL report an opt-out past its row as `verification/FR-057` does.
 
 #### Scenario: a new domain opts out {#verification/FR-087/S1}
 - **WHEN** an L1 domain is added with `check: [in: false, out: false]`
-- **THEN** `precommit` names the domain and the row it exceeds, and passes
+- **THEN** `precommit` fails, naming the domain and the row it exceeds
 
 #### Scenario: a domain takes real dependencies {#verification/FR-087/S2}
 - **WHEN** a domain drops its opt-out for `deps:` and `--write` runs
