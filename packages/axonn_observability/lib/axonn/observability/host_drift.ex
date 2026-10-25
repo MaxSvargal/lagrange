@@ -44,7 +44,10 @@ defmodule Axonn.Observability.HostDrift do
 
       summary ->
         total = summary.changed + summary.failed
-        alert = [authorize?: false] |> then(&Ash.read!(Alert, &1)) |> Enum.find(&(&1.rule == @rule))
+
+        alert =
+          [authorize?: false] |> then(&Ash.read!(Alert, &1)) |> Enum.find(&(&1.rule == @rule))
+
         judged = %{rule: %{name: @rule}, firing?: total > 0, fast_burn: total / 1}
 
         Objectives.transition(alert, judged, now)
@@ -53,7 +56,7 @@ defmodule Axonn.Observability.HostDrift do
   end
 
   defp path,
-    do: Application.get_env(:axonn_observability, :drift_path, "/var/lib/axonn/drift.json")
+    do: Axonn.Config.get_env(:axonn_observability, :drift_path, "/var/lib/axonn/drift.json")
 
   defp count(n) when is_integer(n) and n >= 0, do: n
   defp count(_), do: 0
