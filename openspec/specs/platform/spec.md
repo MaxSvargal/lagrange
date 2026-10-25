@@ -1237,3 +1237,22 @@ do (`verification/FR-050`).
 #### Scenario: a new compile-time edge is caught {#platform/FR-064/S1}
 - **WHEN** a module starts calling another module's macro at compile time, raising the app's count by one
 - **THEN** the check reports a finding naming the two modules and the ceiling, and exits 0 for it
+
+### Requirement: `platform/FR-065` — a generated starter product builds and runs from the public surface alone
+
+The framework SHALL provide an installer that generates a product with a
+product declaration, the platform boot, a repo, one resource and one
+pipeline with one role. The generated product SHALL compile with warnings
+as errors, and its generated tests SHALL drive its pipeline to completion
+with the model-access fake and no network. It SHALL name no module tiered
+internal. The framework's gates SHALL generate and test it, and SHALL fail
+naming the file and module when any of this stops holding.
+
+#### Scenario: a fresh starter runs its pipeline {#platform/FR-065/S1}
+- **WHEN** the installer generates a product into an empty directory against the framework's packages and its tests run
+- **THEN** compilation has no warning, and a run of its pipeline completes with the fake's answer recorded
+
+#### Scenario: an internal module in the starter is caught {#platform/FR-065/S2}
+- **GIVEN** the installer's templates are changed to call a module tiered internal
+- **WHEN** the gate step runs
+- **THEN** it fails naming the generated file and the internal module
