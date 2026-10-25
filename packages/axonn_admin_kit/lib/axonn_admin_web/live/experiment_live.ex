@@ -8,7 +8,7 @@ defmodule AxonnAdminWeb.ExperimentLive do
   @moduledoc tier: :internal
   use AxonnAdminWeb, :live_view
 
-  on_mount {AxonnAdminWeb.AgentWriter, :guard}
+  on_mount({AxonnAdminWeb.AgentWriter, :guard})
 
   alias Axonn.Engine.Routes
   alias AxonnAdminWeb.Format
@@ -108,7 +108,7 @@ defmodule AxonnAdminWeb.ExperimentLive do
         </.page_header>
 
         <.card :if={@writer? and @form} id="define" title="Define an experiment">
-          <.form for={@form} id="define-form" phx-submit="define">
+          <.form phx-auto-recover="ignore" for={@form} id="define-form" phx-submit="define">
             <div class="grid gap-x-4 sm:grid-cols-2">
               <.input field={@form[:key]} label="Key" />
               <.input field={@form[:allocation_percent]} type="number" label="Allocation, %" />

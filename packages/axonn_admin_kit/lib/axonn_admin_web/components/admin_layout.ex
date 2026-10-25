@@ -8,7 +8,7 @@ defmodule AxonnAdminWeb.AdminLayout do
 
   import AxonnAdminWeb.CoreComponents
 
-  embed_templates "admin_layout/*"
+  embed_templates("admin_layout/*")
 
   @doc """
   The step-up prompt a sensitive action opens without a fresh step-up
@@ -16,7 +16,7 @@ defmodule AxonnAdminWeb.AdminLayout do
   they hold one, and a code when they have a TOTP secret. Its events go to the
   screen's guard hook.
   """
-  attr :step_up, :map, required: true
+  attr(:step_up, :map, required: true)
 
   def step_up_prompt(assigns) do
     ~H"""
@@ -53,6 +53,7 @@ defmodule AxonnAdminWeb.AdminLayout do
         </div>
         <form
           :if={@step_up[:code?] != false}
+          phx-auto-recover="ignore"
           id="step-up-form"
           phx-submit="admin:step-up"
           class="space-y-3 pt-2"

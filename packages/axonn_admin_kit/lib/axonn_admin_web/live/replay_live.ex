@@ -9,7 +9,7 @@ defmodule AxonnAdminWeb.ReplayLive do
   @moduledoc tier: :internal
   use AxonnAdminWeb, :live_view
 
-  on_mount {AxonnAdminWeb.AgentWriter, :guard}
+  on_mount({AxonnAdminWeb.AgentWriter, :guard})
 
   alias Axonn.Engine
   alias Axonn.Engine.Evals.Replays
@@ -151,6 +151,7 @@ defmodule AxonnAdminWeb.ReplayLive do
           </div>
           <.form
             :if={@writer? and @golden_form}
+            phx-auto-recover="ignore"
             for={@golden_form}
             id="golden-form"
             phx-submit="publish"
@@ -201,6 +202,7 @@ defmodule AxonnAdminWeb.ReplayLive do
           </div>
           <.form
             :if={@writer? and @prepare_form}
+            phx-auto-recover="ignore"
             for={@prepare_form}
             id="prepare-form"
             phx-submit="prepare"

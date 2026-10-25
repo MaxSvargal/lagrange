@@ -1740,9 +1740,10 @@ deployment/FR-008	b54070348343
 deployment/FR-009	5ed1122336c6
 	deployment/FR-009/S1	202dbee4a8e6
 	deployment/FR-009/S2	40529c489a46
-deployment/FR-010	549aa08dc278
+deployment/FR-010	eab60f08e53b
 	deployment/FR-010/S1	fe4644caf214
-	deployment/FR-010/S2	1c6014b146ba
+	deployment/FR-010/S2	41e340402722
+	deployment/FR-010/S3	15821a6df003
 deployment/FR-011	ab5a56e2a042
 	deployment/FR-011/S1	1810653765fc
 	deployment/FR-011/S2	6218468c96cc
@@ -1770,9 +1771,10 @@ deployment/FR-018	86fda4922ea6
 deployment/FR-019	abc984e2802e
 	deployment/FR-019/S1	669e864c448b
 	deployment/FR-019/S2	862de9dd072b
-deployment/FR-020	dfd167594463
+deployment/FR-020	237497453097
 	deployment/FR-020/S1	81e3f6814690
-	deployment/FR-020/S2	4fec5283b660
+	deployment/FR-020/S2	f7675bf0a456
+	deployment/FR-020/S3	8495c1bc15c5
 deployment/FR-021	deee7f12c0db
 	deployment/FR-021/S1	ef73fc6abf4d
 	deployment/FR-021/S2	bcaa90004e50
@@ -1787,8 +1789,8 @@ deployment/FR-024	f4a78f295b42
 deployment/FR-025	35dfaac27ed8
 	deployment/FR-025/S1	bae5b9c3e909
 	deployment/FR-025/S2	306e27470847
-deployment/FR-026	9aea623e6d23
-	deployment/FR-026/S1	0118d3a7b02b
+deployment/FR-026	dad19fff3f88
+	deployment/FR-026/S1	c6eeb9f470d9
 	deployment/FR-026/S2	792e00d6f46b
 deployment/FR-027	f9c1d0b3d910
 	deployment/FR-027/S1	e464303b5efb
@@ -1811,6 +1813,20 @@ deployment/FR-033	c607df2eb9ad
 	deployment/FR-033/S2	7ca990d41ce9
 deployment/FR-034	f9d5489a8eba
 	deployment/FR-034/S1	14b9d4f8e9bb
+deployment/FR-070	ce4e12106d51
+	deployment/FR-070/S1	d46a608f9822
+	deployment/FR-070/S2	d25e000ae661
+	deployment/FR-070/S3	94488db5766a
+	deployment/FR-070/S4	f5b3dac7315d
+deployment/FR-071	f8147fa28ce4
+	deployment/FR-071/S1	11dd6f70858a
+	deployment/FR-071/S2	2466454f804a
+	deployment/FR-071/S3	6e5caabaa583
+	deployment/FR-071/S4	9f508c7668e5
+deployment/FR-072	2f11cef86de5
+	deployment/FR-072/S1	c6906f652a29
+	deployment/FR-072/S2	62122f9227f1
+	deployment/FR-072/S3	ebf5dc5fa922
 design/FR-001	36f6f5910062
 	design/FR-001/S1	4a68dc9ec820
 	design/FR-001/S2	257706e76473

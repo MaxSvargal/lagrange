@@ -12,7 +12,7 @@ defmodule AxonnAdminWeb.AgentProfileLive do
   @moduledoc tier: :internal
   use AxonnAdminWeb, :live_view
 
-  on_mount {AxonnAdminWeb.AgentWriter, :guard}
+  on_mount({AxonnAdminWeb.AgentWriter, :guard})
 
   require Ash.Query
   require Logger
@@ -546,9 +546,9 @@ defmodule AxonnAdminWeb.AgentProfileLive do
     """
   end
 
-  attr :id, :string, required: true
-  attr :title, :string, required: true
-  slot :inner_block, required: true
+  attr(:id, :string, required: true)
+  attr(:title, :string, required: true)
+  slot(:inner_block, required: true)
 
   defp section(assigns) do
     ~H"""
@@ -561,7 +561,7 @@ defmodule AxonnAdminWeb.AgentProfileLive do
     """
   end
 
-  attr :source, :any, required: true
+  attr(:source, :any, required: true)
 
   defp override(assigns) do
     ~H"""
@@ -581,7 +581,7 @@ defmodule AxonnAdminWeb.AgentProfileLive do
   defp override?(%{scope: scope}), do: scope != :default
   defp override?(_none), do: false
 
-  attr :overview, :any, required: true
+  attr(:overview, :any, required: true)
 
   defp overview(%{overview: nil} = assigns) do
     ~H"""
@@ -626,10 +626,10 @@ defmodule AxonnAdminWeb.AgentProfileLive do
   defp artifact_label({name, part}), do: "#{name}: #{part}"
   defp artifact_label(other), do: inspect(other)
 
-  attr :subject, :string, required: true
-  attr :inherited, :any, required: true
-  attr :writer?, :boolean, required: true
-  attr :form, :any, required: true
+  attr(:subject, :string, required: true)
+  attr(:inherited, :any, required: true)
+  attr(:writer?, :boolean, required: true)
+  attr(:form, :any, required: true)
 
   defp tools(assigns) do
     profile = assigns.inherited.profile
@@ -706,11 +706,11 @@ defmodule AxonnAdminWeb.AgentProfileLive do
     """
   end
 
-  attr :tools, :list, required: true
-  attr :subject, :string, required: true
-  attr :active, :list, required: true
-  attr :default?, :boolean, required: true
-  attr :input, :any, required: true
+  attr(:tools, :list, required: true)
+  attr(:subject, :string, required: true)
+  attr(:active, :list, required: true)
+  attr(:default?, :boolean, required: true)
+  attr(:input, :any, required: true)
 
   defp tool_table(assigns) do
     ~H"""
@@ -768,9 +768,9 @@ defmodule AxonnAdminWeb.AgentProfileLive do
 
   defp refusal(_subject, _tool), do: nil
 
-  attr :layer, :map, required: true
-  attr :writer?, :boolean, required: true
-  attr :authors, :map, required: true
+  attr(:layer, :map, required: true)
+  attr(:writer?, :boolean, required: true)
+  attr(:authors, :map, required: true)
 
   defp layer(assigns) do
     ~H"""
@@ -852,8 +852,8 @@ defmodule AxonnAdminWeb.AgentProfileLive do
     """
   end
 
-  attr :metrics, :any, required: true
-  attr :tool_calls, :list, required: true
+  attr(:metrics, :any, required: true)
+  attr(:tool_calls, :list, required: true)
 
   defp metrics(assigns) do
     ~H"""
@@ -903,8 +903,8 @@ defmodule AxonnAdminWeb.AgentProfileLive do
     end
   end
 
-  attr :dialog, :map, required: true
-  attr :inherited, :any, required: true
+  attr(:dialog, :map, required: true)
+  attr(:inherited, :any, required: true)
 
   defp publish_form(assigns) do
     ~H"""
@@ -981,7 +981,7 @@ defmodule AxonnAdminWeb.AgentProfileLive do
     """
   end
 
-  attr :dialog, :map, required: true
+  attr(:dialog, :map, required: true)
 
   defp note_form(assigns) do
     ~H"""
@@ -993,7 +993,7 @@ defmodule AxonnAdminWeb.AgentProfileLive do
       <p class="text-sm text-base-content/70">
         This publishes a new version; the history only grows.
       </p>
-      <form id="confirm-form" phx-submit="confirm">
+      <form phx-auto-recover="ignore" id="confirm-form" phx-submit="confirm">
         <.input name="note" value="" type="textarea" label="Note (required): why" />
         <p :if={@dialog.error} id="confirm-error" class="text-error">{@dialog.error}</p>
         <div class="flex gap-2">

@@ -9,7 +9,8 @@ defmodule AxonnWeb.Shell.Hooks do
       `{AshAuthentication.Phoenix.LiveSession, {:set_otp_app, otp_app}}`.
     * `:tenant` - the bound organization's scope, the membership watch and the
       passkey offer. After `:member`.
-    * `:locale` - the person's language. Last.
+    * `:locale` - the person's language, then the new-version notice
+      (`AxonnWeb.Live.NewVersionHook`). Last.
     * `:identity` - for AshAuthentication's routes, which keep one hook per
       module: `:sandbox`, the library's two hooks, then `:locale`. Passed as
       `on_mount_prepend:`; the library's own copies run again after it.
@@ -28,7 +29,7 @@ defmodule AxonnWeb.Shell.Hooks do
       {AxonnWeb.Live.MembershipHook, :default},
       {AxonnWeb.Live.PasskeyOffer, :default}
     ],
-    locale: [{AxonnWeb.Live.LocaleHook, :default}]
+    locale: [{AxonnWeb.Live.LocaleHook, :default}, {AxonnWeb.Live.NewVersionHook, :default}]
   }
 
   @stages Map.put(

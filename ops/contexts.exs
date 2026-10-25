@@ -52,7 +52,7 @@
       Axonn.Json,
       Axonn.Platform.Application,
       Axonn.Repo,
-      Axonn.Platform.Config,
+      Axonn.Platform.Config, Axonn.Platform.Drain,
       Axonn.Platform.Ports.Hosting,
       Axonn.Platform.Ports.Unhosted,
       Axonn.Platform.Release,

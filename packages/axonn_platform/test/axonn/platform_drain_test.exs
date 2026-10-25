@@ -1,0 +1,140 @@
+defmodule Axonn.Platform.DrainTest do
+  @moduledoc """
+  A job still executing when the drain window ends is handed back to
+  `available` and no longer runs here (`deployment/FR-071/S4`); the incoming
+  release holds its queues until the outgoing one releases its jobs
+  (`deployment/FR-071/S3`).
+  """
+  # Sync: shared_sandbox -- the test's Oban producer reads the job through the test's sandbox connection.
+  use ExUnit.Case, async: false
+
+  alias Axonn.Platform.TestRepo
+
+  defmodule Blocked do
+    use Oban.Worker, queue: :drain_probe
+
+    @impl Oban.Worker
+    def perform(%Oban.Job{id: id}) do
+      send(Axonn.Platform.DrainTest, {:executing, id})
+
+      receive do
+        :never -> :ok
+      end
+    end
+  end
+
+  @oban Axonn.Platform.DrainTest.Oban
+
+  setup do
+    :ok = Ecto.Adapters.SQL.Sandbox.checkout(TestRepo)
+    Ecto.Adapters.SQL.Sandbox.mode(TestRepo, {:shared, self()})
+    on_exit(&Axonn.Platform.Serving.reset/0)
+
+    start_supervised!(
+      {Oban,
+       name: @oban,
+       repo: TestRepo,
+       queues: [drain_probe: 1],
+       notifier: Oban.Notifiers.PG,
+       peer: false,
+       plugins: false,
+       stage_interval: 50,
+       testing: :disabled}
+    )
+
+    :ok
+  end
+
+  @tag subject: "deployment/FR-071/S4"
+  test "a job still executing at the end of the window is handed back to available" do
+    Process.register(self(), __MODULE__)
+
+    start_supervised!(
+      {Axonn.Platform.Drain,
+       oban: @oban, health_interval_ms: 10, job_window_ms: 200, stage_window_ms: 200, signal: false}
+    )
+
+    {:ok, job} = Oban.insert(@oban, Blocked.new(%{}))
+    assert_receive {:executing, id}, 5_000
+    assert id == job.id
+
+    :ok = stop_supervised(Axonn.Platform.Drain)
+
+    refute Axonn.Platform.Serving.serving?()
+    assert [] == @oban |> Oban.check_all_queues() |> Enum.flat_map(& &1.running)
+    assert TestRepo.get!(Oban.Job, id).state == "available"
+  end
+
+  defmodule Singleton do
+    use Oban.Worker, queue: :drain_singleton
+
+    @impl Oban.Worker
+    def perform(%Oban.Job{id: id}) do
+      running = :ets.update_counter(Axonn.Platform.DrainTest, :running, 1)
+      [{:test, test}] = :ets.lookup(Axonn.Platform.DrainTest, :test)
+      send(test, {:started, id, running, self()})
+
+      receive do
+        :finish -> :ets.update_counter(Axonn.Platform.DrainTest, :running, -1)
+      end
+
+      :ok
+    end
+  end
+
+  @tag subject: "deployment/FR-071/S3"
+  test "the incoming release runs a one-at-a-time queue only after the outgoing one releases it" do
+    :ets.new(__MODULE__, [:named_table, :public])
+    :ets.insert(__MODULE__, [{:running, 0}, {:test, self()}])
+    AxonnTestKit.Config.with_config(:axonn_platform, %{Axonn.Platform.Drain => [start_paused: true]})
+    queue = [repo: TestRepo, notifier: Oban.Notifiers.PG, peer: false, plugins: false, stage_interval: 50]
+
+    start_supervised!(
+      {Oban, [name: :outgoing_oban, node: "a", queues: [drain_singleton: 1], testing: :disabled] ++ queue},
+      id: :outgoing_oban
+    )
+
+    incoming = Axonn.Platform.Drain.paused(name: :incoming_oban, node: "b", queues: [drain_singleton: 1])
+    start_supervised!({Oban, incoming ++ [testing: :disabled] ++ queue}, id: :incoming_oban)
+
+    {:ok, outgoing} =
+      Axonn.Platform.Drain.start_link(
+        name: :outgoing_drain,
+        oban: :outgoing_oban,
+        start_paused: false,
+        health_interval_ms: 10,
+        job_window_ms: 5_000,
+        stage_window_ms: 10,
+        signal: false
+      )
+
+    start_supervised!(
+      {Axonn.Platform.Drain,
+       name: :incoming_drain,
+       oban: :incoming_oban,
+       siblings: fn -> [:"axonn_a@127.0.0.1"] end,
+       health_interval_ms: 10,
+       job_window_ms: 5_000,
+       stage_window_ms: 10,
+       signal: false}
+    )
+
+    {:ok, _} = Oban.insert(:outgoing_oban, Singleton.new(%{n: 1}))
+    {:ok, _} = Oban.insert(:outgoing_oban, Singleton.new(%{n: 2}))
+
+    assert_receive {:started, first, 1, first_pid}, 5_000
+    refute_receive {:started, _, _, _}, 300
+
+    Process.unlink(outgoing)
+    stopping = Task.async(fn -> GenServer.stop(outgoing, :shutdown, :infinity) end)
+    refute_receive {:started, _, _, _}, 300
+
+    send(first_pid, :finish)
+    assert_receive {:started, second, 1, second_pid}, 5_000
+    assert second != first
+    send(second_pid, :finish)
+    assert :ok = Task.await(stopping, 10_000)
+    :ok = stop_supervised(:incoming_drain)
+    :ok = stop_supervised(:incoming_oban)
+  end
+end

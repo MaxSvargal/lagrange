@@ -64,6 +64,7 @@ fails on a difference or a step with no fix.
 | `lint.untested_actions` | untested write actions stay within a ceiling (`testing/FR-077`) | diff | `compile` |  | edit each action above: test it |
 | `usage_rules` | the generated skills match the usage rules they come from (`verification/FR-055`) | diff | `compile` |  | run `mix usage_rules.sync --yes`; `mix fix` runs it |
 | `ash_codegen` | touched projects' snapshots and migrations match their resources (`platform/FR-047`) | diff | `compile` |  | edit the resource above, or run `mix ash.codegen <name>` with the project's domains and paths |
+| `migrations.check` | an added platform migration leaves the schema usable by the serving release (`deployment/FR-072`) | diff | `compile` |  | edit the migration above: expand now and contract in a later deploy, or mark the contracting migration `@contraction true` |
 | `openspec.ash.sync` | derived spec zones match the resources | whole | `compile` |  | run `mix openspec.ash.sync`; `mix fix` runs it |
 
 `mix prepush`:
@@ -107,6 +108,7 @@ fails on a difference or a step with no fix.
 | `lint.untested_actions` | untested write actions stay within a ceiling (`testing/FR-077`) | whole | `compile` |  | edit each action above: test it |
 | `usage_rules` | the generated skills match the usage rules they come from (`verification/FR-055`) | whole | `compile` |  | run `mix usage_rules.sync --yes` |
 | `ash_codegen` | touched projects' snapshots and migrations match their resources (`platform/FR-047`) | whole | `compile` |  | edit the resource above, or run `mix ash.codegen <name>` with the project's domains and paths |
+| `migrations.check` | an added platform migration leaves the schema usable by the serving release (`deployment/FR-072`) | whole | `compile` |  | edit the migration above: expand now and contract in a later deploy, or mark the contracting migration `@contraction true` |
 | `openspec.ash.sync` | derived spec zones match the resources | whole | `compile` |  | run `mix openspec.ash.sync` |
 | `openspec.check` | every OpenSpec and docs process check | whole | `compile` |  | edit what the Fix: line under each failing check above names |
 | `sandbox.prewarm_audit` | template, root and npm locks against advisories | whole | `compile` | security | edit the advisory above: bump its lock in range |

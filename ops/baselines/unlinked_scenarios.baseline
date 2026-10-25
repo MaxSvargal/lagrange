@@ -754,8 +754,6 @@ deployment/FR-008/S1
 deployment/FR-008/S2
 deployment/FR-009/S1
 deployment/FR-009/S2
-deployment/FR-010/S1
-deployment/FR-010/S2
 deployment/FR-011/S1
 deployment/FR-011/S2
 deployment/FR-012/S1
@@ -776,15 +774,11 @@ deployment/FR-019/S1
 deployment/FR-019/S2
 deployment/FR-020/S1
 deployment/FR-020/S2
-deployment/FR-021/S1
-deployment/FR-021/S2
 deployment/FR-021/S3
 deployment/FR-022/S1
 deployment/FR-022/S2
 deployment/FR-023/S1
 deployment/FR-024/S1
-deployment/FR-026/S1
-deployment/FR-026/S2
 deployment/FR-027/S2
 deployment/FR-028/S1
 deployment/FR-029/S1
@@ -792,6 +786,7 @@ deployment/FR-031/S1
 deployment/FR-031/S2
 deployment/FR-031/S3
 deployment/FR-031/S4
+deployment/FR-070/S1
 design/019-FR-034/S1
 design/019-FR-034/S2
 design/021-FR-040/S1

@@ -10,7 +10,7 @@ defmodule AxonnAdminWeb.PlanCapLive do
   @moduledoc tier: :internal
   use AxonnAdminWeb, :live_view
 
-  on_mount {AxonnAdminWeb.AgentWriter, :guard}
+  on_mount({AxonnAdminWeb.AgentWriter, :guard})
 
   alias Axonn.Engine.Profiles.Registry
   alias Axonn.ModelAccess
@@ -155,7 +155,7 @@ defmodule AxonnAdminWeb.PlanCapLive do
 
         <.card :if={@writer? and match?(%{kind: :edit}, @dialog)} id="edit">
           <h2 class="card-title">Publish the {@dialog.form[:plan].value} caps</h2>
-          <.form for={@dialog.form} id="cap-form" phx-submit="publish">
+          <.form phx-auto-recover="ignore" for={@dialog.form} id="cap-form" phx-submit="publish">
             <input type="hidden" name="cap[plan]" value={@dialog.form[:plan].value} />
             <div class="grid gap-x-4 sm:grid-cols-3">
               <.input
@@ -188,7 +188,7 @@ defmodule AxonnAdminWeb.PlanCapLive do
           <h2 class="card-title">
             Roll the {@dialog.row.plan} caps back to v{@dialog.row.version}
           </h2>
-          <form id="confirm-form" phx-submit="confirm">
+          <form phx-auto-recover="ignore" id="confirm-form" phx-submit="confirm">
             <.input name="note" value="" type="textarea" label="Note (required): why" />
             <p :if={@dialog.error} class="text-error">{@dialog.error}</p>
             <div class="flex gap-2">

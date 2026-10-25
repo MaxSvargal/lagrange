@@ -16,7 +16,7 @@ defmodule AxonnAdminWeb.ModelTierLive do
   @moduledoc tier: :internal
   use AxonnAdminWeb, :live_view
 
-  on_mount {AxonnAdminWeb.AgentWriter, :guard}
+  on_mount({AxonnAdminWeb.AgentWriter, :guard})
 
   alias Axonn.Engine.Profiles.Changes.Validate
   alias Axonn.Engine.Profiles.Defaults
@@ -216,7 +216,7 @@ defmodule AxonnAdminWeb.ModelTierLive do
 
         <.card :if={@writer? and match?(%{kind: :rollback}, @dialog)} id="confirm">
           <h2 class="card-title">Roll {@dialog.row.name} back to v{@dialog.row.version}</h2>
-          <form id="confirm-form" phx-submit="confirm">
+          <form phx-auto-recover="ignore" id="confirm-form" phx-submit="confirm">
             <.input name="note" value="" type="textarea" label="Note (required): why" />
             <p :if={@dialog.error} class="text-error">{@dialog.error}</p>
             <div class="flex gap-2">

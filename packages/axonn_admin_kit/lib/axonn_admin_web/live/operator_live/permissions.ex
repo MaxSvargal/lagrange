@@ -153,7 +153,12 @@ defmodule AxonnAdminWeb.OperatorLive.Permissions do
             {if @dialog.direction == :grant, do: "Grant", else: "Revoke"} {@dialog.permission.label}
             <span class="font-normal">for {@dialog.operator.email}</span>
           </h2>
-          <form id="permission-form" phx-submit="permission" class="space-y-3">
+          <form
+            phx-auto-recover="ignore"
+            id="permission-form"
+            phx-submit="permission"
+            class="space-y-3"
+          >
             <input type="hidden" name="operator_id" value={@dialog.operator.id} />
             <input type="hidden" name="flag" value={@dialog.permission.flag} />
             <input type="hidden" name="direction" value={@dialog.direction} />

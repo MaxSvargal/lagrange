@@ -354,6 +354,11 @@ fun Axonn.Platform.Config.oban/0
 fun Axonn.Platform.Config.pubsub/0
 fun Axonn.Platform.Config.repo/0
 fun Axonn.Platform.Config.task_supervisor/0
+fun Axonn.Platform.Drain.Signal.install/0
+fun Axonn.Platform.Drain.begin/0
+fun Axonn.Platform.Drain.child_spec/1
+fun Axonn.Platform.Drain.paused/1
+fun Axonn.Platform.Drain.start_link/1
 fun Axonn.Platform.Release.Database.own/2
 fun Axonn.Platform.Release.Database.revoke_public/1
 fun Axonn.Platform.Release.Database.role/3
@@ -388,6 +393,8 @@ fun Axonn.Platform.Repo.PoolSize.check/1
 fun Axonn.Platform.Repo.PoolSize.default/0
 fun Axonn.Platform.Repo.PoolSize.default/1
 fun Axonn.Platform.Repo.PoolSize.shortfall/2
+fun Axonn.Platform.Serving.serving?/0
+fun Axonn.Platform.Serving.stop/0
 fun Axonn.Platform.Starter.files/1
 fun Axonn.Platform.Starter.files/2
 fun Axonn.Platform.Starter.templates/0
@@ -677,11 +684,14 @@ module Axonn.Passkeys.Changes.Register
 module Axonn.Passkeys.Preparations.VerifyPasskey
 module Axonn.Passkeys.Strategy
 module Axonn.Platform.Config
+module Axonn.Platform.Drain
+module Axonn.Platform.Drain.Signal
 module Axonn.Platform.Release
 module Axonn.Platform.Release.Database
 module Axonn.Platform.Release.Template
 module Axonn.Platform.Repo
 module Axonn.Platform.Repo.PoolSize
+module Axonn.Platform.Serving
 module Axonn.Platform.Starter
 module Axonn.Platform.Supervisor
 module Axonn.Platform.Test

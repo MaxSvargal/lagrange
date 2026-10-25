@@ -333,11 +333,12 @@ fallback that makes a miss into a permit.
 
 Caddy MUST NOT accept connections until the endpoint its `ask` directive queries
 is answering. The ordering MUST be enforced by the service manager, not by the
-order an operator types commands.
+order an operator types commands. Stopping, starting or restarting a platform
+release during a deploy MUST NOT stop or restart the edge.
 
 Evidence: [2026-10-08-stand-up-the-production-host](../../changes/archive/2026-10-08-stand-up-the-production-host/specs/deployment/spec.md).
 
-The gate is `AxonnWeb.InternalEndpoint`, bound to `127.0.0.1:4001` by
+The gate is `AxonnWeb.InternalEndpoint`, bound to a loopback address by
 `config/config.exs`, with `AxonnWeb.InternalEndpoint.Guard` refusing to boot on
 a routable address. The bind is the whole of its protection: Caddy has no
 credential to present mid-handshake.
@@ -352,6 +353,11 @@ credential to present mid-handshake.
 
 - **WHEN** the platform's serving unit fails to start
 - **THEN** the edge does not serve on `:443` with an unanswerable gate
+
+#### Scenario: a deploy leaves the edge running {#deployment/FR-010/S3}
+
+- **WHEN** a deploy starts the new release and stops the old one
+- **THEN** the edge's process and its runtime routes are the same before and after
 
 ---
 
@@ -667,7 +673,9 @@ and SHALL change nothing when there are none.
 
 The release the deploy stage installs MUST be built from the same commit the
 test stage passed, and the installed artifact MUST carry that commit
-identifier in a form readable from the running node.
+identifier in a form readable from the running node. A deploy started by
+hand MUST build exactly a commit, and MUST refuse a working tree with
+changes that commit does not hold.
 
 A pipeline that tests one tree and builds another is not a gate, it is two
 unrelated jobs that happen to run in order.
@@ -686,6 +694,12 @@ Evidence: [2026-10-20-build-the-platform-on-the-box-it-runs-on](../../changes/ar
 - **WHEN** the branch advances after the test stage and before the deploy stage
 - **THEN** the deploy stage builds the original commit, or it refuses
 - **AND** it MUST NOT build whatever the ref now points at
+
+#### Scenario: a hand deploy of a dirty tree is refused {#deployment/FR-020/S3}
+
+- **WHEN** a deploy is started by hand from a checkout with an uncommitted or untracked change
+- **THEN** it refuses before sending anything to the host, naming the changed paths
+- **AND** from a clean checkout it ships the release keyed by that commit, through the pipeline's own activation
 
 ---
 
@@ -790,7 +804,7 @@ Evidence: [2026-10-20-build-the-platform-on-the-box-it-runs-on](../../changes/ar
 ### Requirement: `deployment/FR-026` — a failed deployment leaves the previous release serving
 
 The deploy stage MUST verify the new release answers before it is considered
-deployed, and MUST restore the previous release when it does not. The previous
+deployed, and MUST NOT stop the previous release until it does. The previous
 release MUST remain installed and startable without a rebuild.
 
 A restart that fails leaves nothing serving, and the pipeline that caused it has
@@ -804,7 +818,7 @@ Evidence: [2026-10-20-build-the-platform-on-the-box-it-runs-on](../../changes/ar
 
 - **WHEN** the newly installed release fails to answer within the deploy stage's
   health window
-- **THEN** the previous release is restored and answers
+- **THEN** the previous release is still serving and was never stopped
 - **AND** the pipeline reports failure
 
 #### Scenario: rollback needs no rebuild {#deployment/FR-026/S2}
@@ -871,3 +885,98 @@ platform.
 - **GIVEN** a host whose sandbox slice is absent
 - **WHEN** the platform boots
 - **THEN** it refuses to serve sandboxes, naming the slice and the role that declares it, and it creates no slice
+
+### Requirement: `deployment/FR-070` — a deploy interrupts nobody using the platform
+
+A deploy SHALL start the new release beside the serving one and move
+traffic to it only after it answers its health check, and the edge SHALL
+NOT restart during a deploy. The outgoing release SHALL stop receiving new
+requests before it stops, finish the requests it holds, and close its live
+sessions in batches so that each reconnects to the new release. A
+reconnected session SHALL keep the input the person had typed and not yet
+submitted. When the new release ships different browser assets, a page
+still running the old assets SHALL offer a reload and SHALL NOT force one.
+
+#### Scenario: requests during a deploy all succeed {#deployment/FR-070/S1}
+
+- **GIVEN** a client sending requests through the edge without pause
+- **WHEN** a deploy runs from start to finish
+- **THEN** no request is answered with a 5xx by the edge or the platform
+- **AND** the edge's process is the same before and after the deploy
+
+#### Scenario: a live session moves to the new release with its input {#deployment/FR-070/S2}
+
+- **GIVEN** a signed-in person on a LiveView page who has typed into a form and not submitted it
+- **WHEN** the release serving that page drains
+- **THEN** the page reconnects to the other release without a full page load
+- **AND** the form still holds what the person typed, and submitting it succeeds
+
+#### Scenario: changed assets offer a reload {#deployment/FR-070/S3}
+
+- **GIVEN** a page loaded from a release whose asset digest differs from the release it reconnects to
+- **WHEN** it reconnects
+- **THEN** the page shows a notice offering a reload, and the page is not reloaded until the person chooses it
+
+#### Scenario: a release that never becomes healthy takes no traffic {#deployment/FR-070/S4}
+
+- **WHEN** the new release does not answer its health check within the deploy's health window
+- **THEN** it is stopped, every request in the meantime is served by the release that was serving, and the deploy reports failure
+
+### Requirement: `deployment/FR-071` — two releases serving at once behave as one platform
+
+While two releases run during a deploy, a broadcast published on either
+SHALL reach subscribers on both, including an instruction to end a
+person's sessions. A scheduled job or a job of a queue limited to one at a
+time SHALL NOT run on both at once. A background job or an agent stage
+running on the outgoing release SHALL either finish there within the drain
+window or be handed back for the other release to resume without waiting
+for a lapse longer than that window.
+
+#### Scenario: an ended session ends on both releases {#deployment/FR-071/S1}
+
+- **GIVEN** a person with a live session on the outgoing release
+- **WHEN** their sessions are ended through the incoming release
+- **THEN** the live session on the outgoing release is disconnected
+
+#### Scenario: a run's progress reaches a page on the other release {#deployment/FR-071/S2}
+
+- **GIVEN** an agent stage running on the outgoing release and a person watching that run on a page served by the incoming release
+- **WHEN** the stage records progress
+- **THEN** the page shows it without a reload
+
+#### Scenario: a singleton queue runs once across both releases {#deployment/FR-071/S3}
+
+- **WHEN** both releases run and a job of a queue limited to one at a time is due
+- **THEN** at most one release executes a job of that queue at any moment
+
+#### Scenario: work the outgoing release could not finish is resumed promptly {#deployment/FR-071/S4}
+
+- **GIVEN** a job and an agent stage still running on the outgoing release when its drain window ends
+- **WHEN** it stops
+- **THEN** both are available to the incoming release within a minute of the stop, and neither is run twice concurrently
+
+### Requirement: `deployment/FR-072` — migrations leave the schema usable by the release still serving
+
+A platform migration SHALL be checked before it merges: a drop, a rename,
+a narrowing type change, or an operation the check cannot read SHALL be
+refused unless the migration is marked as a contraction. Setup SHALL
+apply migrations with a lock wait bounded to seconds, SHALL retry a
+migration that could not get its lock, and SHALL bound each statement's
+time. A migration that fails SHALL leave the serving release serving.
+
+#### Scenario: a drop without the contraction mark is refused {#deployment/FR-072/S1}
+
+- **WHEN** a change adds a platform migration that removes a column and is not marked as a contraction
+- **THEN** the gate fails naming the migration and the operation
+- **AND** the same migration marked as a contraction passes
+
+#### Scenario: a migration waits on a lock without blocking traffic {#deployment/FR-072/S2}
+
+- **GIVEN** a transaction holding a lock on a table a migration alters
+- **WHEN** setup runs that migration
+- **THEN** the migration gives up its lock wait within the bound and retries, reads and writes of that table keep succeeding meanwhile, and the migration applies once the lock is free
+
+#### Scenario: a failed migration keeps the old release serving {#deployment/FR-072/S3}
+
+- **WHEN** a migration fails during a deploy
+- **THEN** the new release is not started, the serving release answers throughout, and the deploy reports the failing migration

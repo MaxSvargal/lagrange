@@ -592,6 +592,16 @@ defmodule Ops.Gates do
           {:edit,
            "the resource above, or run `mix ash.codegen <name>` with the project's domains and paths"}
       ),
+      step(
+        "migrations.check",
+        "an added platform migration leaves the schema usable by the serving release (`deployment/FR-072`)",
+        scope: "migrations.check",
+        run: task("migrations.check"),
+        needs: [@compile_step],
+        fix:
+          {:edit,
+           "the migration above: expand now and contract in a later deploy, or mark the contracting migration `@contraction true`"}
+      ),
       step("openspec.ash.sync", "derived spec zones match the resources",
         command: "openspec.ash.sync --check",
         run: task("openspec.ash.sync", ["--check"]),
