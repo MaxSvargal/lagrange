@@ -32,6 +32,7 @@ defmodule Ops.DiffScope do
   | `ash_codegen`     | is under a migration-owning project's `lib/`, `priv/resource_snapshots/` or `priv/repo/migrations/`; a changed `config/` runs it whole | those projects |
   | `source_rules`    | is under `apps/*/lib`, `apps/*/dev`, `apps/*/assets/js`, `packages/*/lib`, a `test/` tree or `test.ceiling` of any app or package, the vendored design skill, the event-kind table's test, a `.sh`, or is a rule module | the tree |
   | `shellcheck`      | is a `.sh` outside `docs/legacy/` that still exists, or is the script | those files |
+  | `ansible_lint`    | is under `ops/ansible/`, or is `ops/scripts/ansible-lint.sh` | the Ansible tree |
   | `skill_budget`    | is under `.claude/skills/`, or is `ops/lib/checks.ex` | the skills |
 
   A deleted `.ex`/`.exs` triggers `gettext`: its msgids may have left the
@@ -41,7 +42,7 @@ defmodule Ops.DiffScope do
 
   @behaviour Gatehouse.Planner
 
-  @steps ~w(gettext format lint.comments lint.template_comments design.lint assets.stale vendor_tailwind canvas_editor lint.examples lint.tautology lint.max_runs lint.untested_actions domain_graph reference_layers boundary_opt_outs package_surface usage_rules package_tests product_tests gate_answers test_put_env journey_acts source_rules shellcheck skill_budget ash_codegen)
+  @steps ~w(gettext format lint.comments lint.template_comments design.lint assets.stale vendor_tailwind canvas_editor lint.examples lint.tautology lint.max_runs lint.untested_actions domain_graph reference_layers boundary_opt_outs package_surface usage_rules package_tests product_tests gate_answers test_put_env journey_acts source_rules shellcheck ansible_lint skill_budget ash_codegen)
 
   @gettext_call ~r/\b(?:d|n|dn|p|dp|pn|dpn)?gettext(?:_noop)?\b/
 
@@ -205,6 +206,13 @@ defmodule Ops.DiffScope do
       |> run_on()
     end
   end
+
+  def plan("ansible_lint", paths, _read),
+    do:
+      when_any(
+        paths,
+        &(String.starts_with?(&1, "ops/ansible/") or &1 == "ops/scripts/ansible-lint.sh")
+      )
 
   def plan("skill_budget", paths, _read),
     do:
