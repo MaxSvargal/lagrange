@@ -51,7 +51,7 @@ default, turned on by one switch, declared once in the registry
 | `:integration_caddy` | a real Caddy admin socket | probed, after `docker compose --profile routing up -d` | 4 | `prepush` through `docker/run-routing-tests.sh` (`mix test.tiers`) |
 | `:integration_reference` | the public internet | `AXONN_INTEGRATION_REFERENCE=1` | 1 | `prepush` tier lane (`mix test.tiers`) |
 | `:linux_bind_mount` | a bind mount that does not remap uids — Linux, not Docker Desktop's VM | probed — `:os.type()` is `{:unix, :linux}` | 1 | `prepush` tier lane on Linux only |
-| `:production_host` | the provisioned production host | probed — `/etc/axonn/production-host`, the file `ops/host/provision.sh` places | 14 | `ops/host/graders.sh`, on the host |
+| `:production_host` | the provisioned production host | probed — `/etc/axonn/production-host`, the file the `platform` role places | 14 | `ops/host/graders.sh`, on the host |
 | `:playwright` | a browser driver AND the Chromium build that driver pins | probed (driver, then `browsers.json` against the registry) / `AXONN_REQUIRE_BROWSER` | 16 | `prepush` web lane (required) |
 | `:a11y` | a browser driver | `AXONN_A11Y=1` | 2 | `prepush` web lane |
 | `:record_golden` | nothing outside the suite; it rewrites committed fixtures | `AXONN_RECORD_GOLDEN=1` | 1 | `mix fix --golden` (`Ops.GoldenRepair`), its diff reviewed and committed |

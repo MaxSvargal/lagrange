@@ -95,7 +95,7 @@ defmodule Axonn.Platform.Release do
     {:ok, applied}
   end
 
-  # The application role's `statement_timeout` (ops/host/provision.sh) bounds
+  # The application role's `statement_timeout` (the `databases` role) bounds
   # the application's statements; a migration may outrun it, so it runs on a
   # pool of its own that lifts it.
   defp unbounded(repo, fun) do

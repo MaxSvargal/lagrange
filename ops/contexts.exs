@@ -357,6 +357,7 @@
       Axonn.Hosting.Hosts,
       Axonn.Hosting.KnownHosts,
       Axonn.Hosting.MaterializedApp,
+      Axonn.Hosting.HostPreconditions,
       Axonn.Hosting.MixCommand,
       Axonn.Hosting.PaymentWebhook,
       Axonn.Hosting.Probe,

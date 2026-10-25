@@ -385,6 +385,12 @@ defmodule Ops.Gates do
         run: fn argv -> shellcheck(argv) end,
         fix: {:edit, "each file:line shellcheck printed above"}
       ),
+      step("ansible_lint", "the Ansible tree passes ansible-lint at the production profile",
+        command: "ops/scripts/ansible-lint.sh",
+        scope: "ansible_lint",
+        run: fn _argv -> ansible_lint() end,
+        fix: {:edit, "each file:line ansible-lint printed above"}
+      ),
       step(
         "skill_budget",
         "model-invoked skill descriptions stay within #{Ops.SkillBudget.Check.ceiling()} words; the router names every typed skill",
@@ -762,6 +768,16 @@ defmodule Ops.Gates do
 
   defp shellcheck(paths) do
     case System.cmd(Path.join(@root, "ops/scripts/shellcheck.sh"), paths,
+           stderr_to_stdout: true,
+           cd: @root
+         ) do
+      {output, 0} -> Mix.shell().info(output)
+      {output, _} -> Mix.raise(output)
+    end
+  end
+
+  defp ansible_lint do
+    case System.cmd(Path.join(@root, "ops/scripts/ansible-lint.sh"), [],
            stderr_to_stdout: true,
            cd: @root
          ) do

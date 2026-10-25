@@ -10,6 +10,7 @@ defmodule Axonn.Observability.Workers.EvaluateObjectives do
   def perform(_job) do
     Axonn.Observability.Health.sweep()
     Axonn.Observability.evaluate_objectives()
+    Axonn.Observability.HostDrift.evaluate()
     :ok
   end
 end
