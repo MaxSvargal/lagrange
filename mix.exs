@@ -152,8 +152,6 @@ defmodule Axonn.Umbrella.MixProject do
       "docs.rules": ["gatehouse.doc_rules"],
       # Each package's surface against its baseline (`platform/FR-040`); `--write` rewrites it.
       package_surface: [&package_surface/1],
-      # Where each app test holding a framework or capability-only key belongs (`testing/FR-022`).
-      "tests.outcomes": [&tests_outcomes/1],
       # Runs precommit, then the mechanical fix of each failed step; never raises a ceiling.
       fix: ["gatehouse.fix"],
       # Every suite in lanes at once, the first three in partitions: apps/axonn less
@@ -250,11 +248,6 @@ defmodule Axonn.Umbrella.MixProject do
   end
 
   defp lane_set(args, name), do: Mix.Task.run("gatehouse.lanes", ["--set", name | args])
-
-  defp tests_outcomes(args) do
-    Mix.Task.run("loadpaths")
-    apply(Ops.TestOutcomes, :main, [args])
-  end
 
   defp package_surface(args) do
     Mix.Task.run("loadpaths")
