@@ -1968,13 +1968,6 @@ design/FR-049	c21ef9489531
 design/FR-051	baea8836891b
 	design/FR-051/S1	b2f09a0953ef
 	design/FR-051/S2	e3c584018e42
-design/FR-052	88db8947eebb
-	design/FR-052/S1	9700e008b652
-	design/FR-052/S2	5e30abac60e0
-	design/FR-052/S3	44e13202973c
-	design/FR-052/S4	b1cee7521530
-	design/FR-052/S5	35c482dbbc70
-	design/FR-052/S6	8a8e5331085c
 design/FR-052	e2218d18a662
 	design/FR-052/S1	da40d4328905
 	design/FR-052/S2	2506222dc040
@@ -2908,6 +2901,13 @@ design/FR-443	a97bd8ce423d
 	design/FR-443/S2	942771f3ccb4
 design/FR-444	f3319ad5b059
 	design/FR-444/S1	500b1eddeecc
+design/FR-445	88db8947eebb
+	design/FR-445/S1	9700e008b652
+	design/FR-445/S2	5e30abac60e0
+	design/FR-445/S3	44e13202973c
+	design/FR-445/S4	b1cee7521530
+	design/FR-445/S5	35c482dbbc70
+	design/FR-445/S6	8a8e5331085c
 metering/FR-001	daca8e3302d6
 	metering/FR-001/S1	aeb1e34522ce
 metering/FR-002	d7e6c1038a6c
@@ -3762,10 +3762,6 @@ sandbox/FR-278	0b21c080a9a0
 	sandbox/FR-278/S1	15b3a67f3076
 	sandbox/FR-278/S2	1ec04a7d2125
 	sandbox/FR-278/S3	89ddf9212aeb
-studio-composer: Every briefing field is answerable in words, whatever it offers	da6d3d18af5f
-	studio/briefing-options/S2	9fa047bf4814
-studio-composer: Only the audience accepts more than one selection	9ad907829a15
-	studio/briefing-options/S3	f8c09f26dfdc
 studio-composer: The briefing form draws the answers the stage offered, and never its own	8f29bb5cb309
 	studio/briefing-options/S1	d99d5af53f2c
 	studio/briefing-options/S2	76818bb6865e
@@ -5098,6 +5094,10 @@ studio/FR-422	eb34134e5330
 studio/FR-423	6d65ed007ad2
 	studio/FR-423/S1	47da69df4d1a
 	studio/FR-423/S2	dff36c6e6cfc
+studio/FR-424	da6d3d18af5f
+	studio/FR-424/S1	9fa047bf4814
+studio/FR-425	9ad907829a15
+	studio/FR-425/S1	f8c09f26dfdc
 tenancy/FR-001	ff7e0a596806
 	tenancy/FR-001/S1	14a65ab17f5a
 	tenancy/FR-001/S2	afc7bb6dc77e
