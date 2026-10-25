@@ -122,9 +122,21 @@ defmodule Axonn.Engine.Performance.Runs do
   end
 
   defp run_in_group(:kind, kind), do: expr(kind == ^kind)
-  defp run_in_group(:render, nil), do: expr(is_nil(render))
-  defp run_in_group(:render, render), do: expr(render == ^render)
-  defp run_in_group(:item, item), do: expr(has(items, ^item))
+
+  defp run_in_group(:render, nil),
+    do: expr(is_nil(fragment("(? ->> 'render')", settled_brief_content)))
+
+  defp run_in_group(:render, render) do
+    render = to_string(render)
+    expr(fragment("(? ->> 'render')", settled_brief_content) == ^render)
+  end
+
+  defp run_in_group(:item, item),
+    do:
+      expr(
+        fragment("coalesce(jsonb_exists(? -> 'items', ?), false)", settled_brief_content, ^item)
+      )
+
   defp run_in_group(:route, route), do: expr(route == ^route)
   defp run_in_group(:arm, arm), do: expr(experiment_arm_id == ^arm)
   defp run_in_group(:stage, role), do: expr(exists(stages, role == ^role))
