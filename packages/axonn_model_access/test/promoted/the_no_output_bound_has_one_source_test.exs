@@ -38,8 +38,7 @@ defmodule Contract.TheNoOutputBoundHasOneSourceTest do
   ceiling must NOT move with them -- asserted below, so the separation cannot quietly
   un-happen.
   """
-  # Sync: swaps Axonn.ModelAccess.Bounds
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   import AxonnTestKit.Config, only: [with_config: 2]
   @moduletag scenario: "model-access/move-what-is-not-the-cli-out-of-the-cli/S1"
