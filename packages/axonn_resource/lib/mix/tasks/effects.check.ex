@@ -9,7 +9,6 @@ defmodule Mix.Tasks.Effects.Check do
 
       mix effects.check
   """
-  @moduledoc tier: :internal
   use Mix.Task
 
   alias Axonn.Resource.Effects.Check

@@ -18,6 +18,7 @@ defmodule Axonn.Accounts.OrganizationCreation.Refused do
   Suspended or offboarded organizations are refused with `Axonn.Scope`'s own
   reasons, unchanged.
   """
+  @moduledoc tier: :internal
   use Splode.Error, fields: [:reason, :name], class: :invalid
 
   @type reason ::

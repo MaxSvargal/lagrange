@@ -6,6 +6,7 @@ defmodule Axonn.Assets.Upload do
   message for both), not yet stored, of a media type `accept` does not
   name, or over `max_bytes`.
   """
+  @moduledoc tier: :internal
   use Ash.Type
 
   alias Axonn.Assets

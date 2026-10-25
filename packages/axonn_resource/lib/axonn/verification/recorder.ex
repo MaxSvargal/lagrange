@@ -20,7 +20,6 @@ end
 
 defmodule Axonn.Verification.Recorder.Noop do
   @moduledoc "The default recorder: keeps nothing."
-  @moduledoc tier: :internal
   @behaviour Axonn.Verification.Recorder
 
   @impl true

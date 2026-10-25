@@ -5,6 +5,7 @@ defmodule Axonn.Tenancy.Changes.ActivateHouse do
   Acts only on a row still `:provisioning`. If a concurrent caller activated
   it first, the stored row is returned.
   """
+  @moduledoc tier: :internal
   use Ash.Resource.Change
 
   @impl true

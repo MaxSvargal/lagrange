@@ -27,6 +27,7 @@ defmodule Axonn.ModelAccess.Backend do
 
     `reason` is `nil` exactly when `available?` is true.
     """
+    @moduledoc tier: :internal
 
     @type reason :: :absent | :unauthenticated | :unsupported_version
 
@@ -49,6 +50,7 @@ defmodule Axonn.ModelAccess.Backend do
     spent, a refusal happens mid-run, and only a refusal is retriable.
     `retriable?` is on the struct so callers cannot re-derive it wrongly.
     """
+    @moduledoc tier: :internal
 
     @type reason :: :rate_limit | :quota | :outage | :authentication
 

@@ -5,6 +5,7 @@ defmodule Axonn.ModelAccess.ProviderInputs do
   step calls the provider, after the scope is checked, and valid for 15
   minutes. Never shown to a person or an agent.
   """
+  @moduledoc tier: :internal
   alias Axonn.Assets
   alias Axonn.Storage.Objects.ProviderGet
 

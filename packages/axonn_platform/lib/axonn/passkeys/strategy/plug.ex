@@ -9,6 +9,7 @@ defmodule Axonn.Passkeys.Strategy.Plug do
   another request writes the session would put back the session it was sent
   with, and lose what the other one held.
   """
+  @moduledoc tier: :internal
 
   import Ash.PlugHelpers, only: [get_actor: 1, get_tenant: 1, get_context: 1]
   import AshAuthentication.Plug.Helpers, only: [store_authentication_result: 2]

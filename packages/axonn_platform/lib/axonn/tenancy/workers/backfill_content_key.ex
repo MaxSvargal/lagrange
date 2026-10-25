@@ -6,6 +6,7 @@ defmodule Axonn.Tenancy.Workers.BackfillContentKey do
   One job per table. Each job fills 5,000 rows in one transaction, ordered by
   the table's primary key, and queues its successor until no null remains.
   """
+  @moduledoc tier: :internal
   use Oban.Worker, queue: :content_backfill, max_attempts: 20
 
   @batch 5_000

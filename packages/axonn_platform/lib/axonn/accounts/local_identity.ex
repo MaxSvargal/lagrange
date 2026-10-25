@@ -19,6 +19,7 @@ defmodule Axonn.Accounts.LocalIdentity do
   `authorize?: false` because no actor exists before the first identity. The
   bypass stays in this module so the hosted deployment's policies stay closed.
   """
+  @moduledoc tier: :internal
 
   alias Axonn.Accounts
   alias Axonn.Accounts.User

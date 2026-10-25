@@ -32,7 +32,6 @@ defmodule AxonnFonts.FontFaces do
   is `"normal"` or `"italic"`, with `oblique` read as italic. Both default the
   way CSS defaults them.
   """
-  @moduledoc tier: :internal
 
   @type source :: %{url: String.t(), format: String.t() | nil}
   @type face :: %{

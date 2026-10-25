@@ -5,6 +5,7 @@ defmodule Axonn.Billing.Conversion do
   Stripe cancel it at period end, and converts the row so `renew` charges
   the next period with that method.
   """
+  @moduledoc tier: :internal
 
   require Ash.Query
 

@@ -11,6 +11,7 @@ defmodule Axonn.Metering.Changes.DeidentifyLateWrite do
   A write whose surrogate cannot be computed (no key configured) is left
   as it is: no tenant can have been offboarded without the key.
   """
+  @moduledoc tier: :internal
   use Ash.Resource.Change
 
   alias Axonn.Metering.Changes.DeidentifyTenantRecords

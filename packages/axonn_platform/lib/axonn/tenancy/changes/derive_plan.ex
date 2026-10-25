@@ -8,6 +8,7 @@ defmodule Axonn.Tenancy.Changes.DerivePlan do
   it is, so turning billing off downgrades nobody. Runs before the action so
   the `plan_changed` step sees the derived plan.
   """
+  @moduledoc tier: :internal
   use Ash.Resource.Change
 
   alias Ash.Changeset

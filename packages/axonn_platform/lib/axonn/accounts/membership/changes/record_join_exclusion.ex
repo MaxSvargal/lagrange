@@ -8,6 +8,7 @@ defmodule Axonn.Accounts.Membership.Changes.RecordJoinExclusion do
   actor; the person and organization come off `changeset.data`. Accepting an
   invitation lifts it (`Axonn.Accounts.Invitation.Changes.ClearJoinExclusion`).
   """
+  @moduledoc tier: :internal
   use Ash.Resource.Change
 
   @impl true

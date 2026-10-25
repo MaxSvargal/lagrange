@@ -5,6 +5,7 @@ defmodule Axonn.Assets.UploadRefused do
   `Axonn.Storage.Objects` refuse with, so a caller words it per reason;
   `Axonn.Assets.upload_refusal/1` pulls it out of an Ash error.
   """
+  @moduledoc tier: :internal
   use Splode.Error, fields: [:reason], class: :invalid
 
   @impl true

@@ -3,6 +3,7 @@ defmodule Axonn.Billing.Changes.Convert do
   Marks a provider-owned subscription converted (`billing/FR-021`); a row
   already converted keeps what it has.
   """
+  @moduledoc tier: :internal
   use Ash.Resource.Change
 
   @impl true

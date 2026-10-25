@@ -10,6 +10,7 @@ defmodule Axonn.Operators.Lockout do
   failures neither lose a count nor lock twice. A row the filter does not
   match is already locked.
   """
+  @moduledoc tier: :internal
 
   require Ash.Query
 

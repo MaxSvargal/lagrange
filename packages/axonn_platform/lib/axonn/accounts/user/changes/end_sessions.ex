@@ -8,6 +8,7 @@ defmodule Axonn.Accounts.User.Changes.EndSessions do
   revoked token is a signed-out session here because the user's token config
   has `require_token_presence_for_authentication? true`.
   """
+  @moduledoc tier: :internal
   use Ash.Resource.Change
 
   alias Axonn.Accounts.Token

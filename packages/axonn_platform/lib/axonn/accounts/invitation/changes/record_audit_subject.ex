@@ -14,6 +14,7 @@ defmodule Axonn.Accounts.Invitation.Changes.RecordAuditSubject do
   rides along so the audit row says whose invitation it was; it is not a
   credential.
   """
+  @moduledoc tier: :internal
   use Ash.Resource.Change
 
   @impl true

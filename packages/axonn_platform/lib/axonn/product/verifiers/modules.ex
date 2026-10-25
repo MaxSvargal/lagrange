@@ -3,6 +3,7 @@ defmodule Axonn.Product.Verifiers.Modules do
   Every module a declaration names exists: the payment provider, each
   subject's sender, each channel's adapter and each source's verifier (`platform/FR-035`).
   """
+  @moduledoc tier: :internal
   use Spark.Dsl.Verifier
 
   alias Axonn.Product.{Channel, Subject}

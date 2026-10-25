@@ -5,6 +5,7 @@ defmodule Axonn.Accounts.Invitation.Validations.Resendable do
   `Refused` reason acceptance would give, so a caller tells them apart the
   same way.
   """
+  @moduledoc tier: :internal
   use Ash.Resource.Validation
 
   alias Axonn.Accounts.Invitation.Refused

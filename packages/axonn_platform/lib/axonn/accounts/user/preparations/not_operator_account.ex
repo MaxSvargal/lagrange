@@ -7,6 +7,7 @@ defmodule Axonn.Accounts.User.Preparations.NotOperatorAccount do
   `get_by_subject` is left alone on purpose: the studio account signs in by
   the operator handoff, and its session resolves through that read.
   """
+  @moduledoc tier: :internal
   use Ash.Resource.Preparation
 
   require Ash.Query

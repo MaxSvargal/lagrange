@@ -4,6 +4,7 @@ defmodule Axonn.Observability.Declarations do
   actions, flows and their steps, checks, gates and tools, effects, ports,
   funnel steps, queues and objectives. Read once and cached.
   """
+  @moduledoc tier: :internal
 
   alias Axonn.Resource.Effects
   alias Axonn.Resource.Objectives

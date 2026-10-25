@@ -5,6 +5,7 @@ defmodule Axonn.Tenancy.Validations.NotHouse do
   A validation rather than a policy: the platform-admin and operator bypasses
   skip every policy, and this rule holds for them too.
   """
+  @moduledoc tier: :internal
   use Ash.Resource.Validation
 
   @impl true

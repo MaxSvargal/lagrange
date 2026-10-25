@@ -4,6 +4,7 @@ defmodule Axonn.Accounts.EmailDomainClaim.Changes.SetClaimant do
   claim's rule is that the domain is the *claimant's own*, and a caller-chosen
   claimant would let the rule be checked against somebody else's address.
   """
+  @moduledoc tier: :internal
   use Ash.Resource.Change
 
   @impl true

@@ -12,6 +12,7 @@ defmodule Axonn.Tenancy.Workers.StrandedTenantDiscard do
   `Axonn.Tenancy.Stranded.stranded?/1` (never `abandoned_provision?/1`) and
   logs and leaves alone a row that is not wreckage.
   """
+  @moduledoc tier: :internal
   # One pending discard per tenant, so a failing row does not gather a job per
   # sweep. `:incomplete` lets a later sweep queue again once a job finishes.
   use Oban.Worker,

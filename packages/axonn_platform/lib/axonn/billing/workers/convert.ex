@@ -3,6 +3,7 @@ defmodule Axonn.Billing.Workers.Convert do
   One provider-owned subscription's conversion (`billing/FR-021`), unique on
   the subscription; a rerun converts nothing twice.
   """
+  @moduledoc tier: :internal
   use Oban.Worker,
     queue: :billing_events,
     max_attempts: 8,

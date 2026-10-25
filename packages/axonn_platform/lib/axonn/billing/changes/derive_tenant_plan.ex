@@ -4,6 +4,7 @@ defmodule Axonn.Billing.Changes.DeriveTenantPlan do
   the same transaction, then tells the tenant's open pages once it commits.
   A removed tenant has no plan to derive (`tenancy/FR-014`).
   """
+  @moduledoc tier: :internal
   use Ash.Resource.Change
 
   @impl true

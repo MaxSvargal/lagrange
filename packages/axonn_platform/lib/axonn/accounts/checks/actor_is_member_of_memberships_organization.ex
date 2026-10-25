@@ -13,6 +13,7 @@ defmodule Axonn.Accounts.Checks.ActorIsMemberOfMembershipsOrganization do
   caller cannot supply. A `SimpleCheck` because deciding needs a lookup of a
   different row (the actor's own grant), which a filter cannot express.
   """
+  @moduledoc tier: :internal
   use Ash.Policy.SimpleCheck
 
   alias Axonn.Accounts.Binding

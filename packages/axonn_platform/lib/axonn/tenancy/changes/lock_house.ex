@@ -6,6 +6,7 @@ defmodule Axonn.Tenancy.Changes.LockHouse do
   would collide on the name index. With the lock, the second insert runs after
   the first commits and its upsert returns the house row.
   """
+  @moduledoc tier: :internal
   use Ash.Resource.Change
 
   # Fixed, not configured: changing it lets running nodes stop excluding each other.

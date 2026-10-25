@@ -8,6 +8,7 @@ defmodule Axonn.Metering.OffboardedTenant do
   transaction that de-identifies the tenant's records; read by
   `Axonn.Metering.Changes.DeidentifyLateWrite` on every metering write.
   """
+  @moduledoc tier: :internal
   use Ash.Resource,
     otp_app: :axonn,
     domain: Axonn.Metering,

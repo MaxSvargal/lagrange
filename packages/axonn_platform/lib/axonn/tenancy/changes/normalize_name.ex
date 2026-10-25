@@ -6,6 +6,7 @@ defmodule Axonn.Tenancy.Changes.NormalizeName do
   Runs only when `:name` changes. A refused name is left as submitted for
   `Axonn.Tenancy.Validations.NameIsWellFormed` to reject.
   """
+  @moduledoc tier: :internal
   use Ash.Resource.Change
 
   alias Axonn.Tenancy.TenantName

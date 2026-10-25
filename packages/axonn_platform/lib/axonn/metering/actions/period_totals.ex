@@ -8,6 +8,7 @@ defmodule Axonn.Metering.Actions.PeriodTotals do
   counted. `platform_supplied` holds both; `image_tokens`, `image_credits`
   and `images` break the platform tools' share out.
   """
+  @moduledoc tier: :internal
   use Ash.Resource.Actions.Implementation
 
   require Ash.Expr

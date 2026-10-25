@@ -9,6 +9,7 @@ defmodule Axonn.ModelAccess.Api.TenantKey do
   on the attribution, in a child's environment, logged or returned past
   `Cli.Invoke`.
   """
+  @moduledoc tier: :internal
 
   alias Axonn.ModelAccess
 

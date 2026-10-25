@@ -5,6 +5,7 @@ defmodule Axonn.Billing.SubscriptionCharge do
   change's prorated difference. `key` is the provider's idempotency key, so
   a charge asked for twice is one row and one payment.
   """
+  @moduledoc tier: :internal
   use Ash.Resource,
     otp_app: :axonn,
     domain: Axonn.Billing,

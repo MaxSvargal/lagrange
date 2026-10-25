@@ -14,6 +14,7 @@ defmodule AxonnPayments.Provider do
   order's currency. The fake provider is offered only when no real one is
   and `config :axonn_payments, :fake` is true.
   """
+  @moduledoc tier: :extension
 
   @type order :: %{
           required(:id) => String.t(),

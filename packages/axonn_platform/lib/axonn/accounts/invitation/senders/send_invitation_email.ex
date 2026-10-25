@@ -14,6 +14,7 @@ defmodule Axonn.Accounts.Invitation.Senders.SendInvitationEmail do
   `:send_invitation` effect (`platform/FR-021`), which retries a failed
   enqueue and records its error.
   """
+  @moduledoc tier: :internal
   import Swoosh.Email
 
   alias Axonn.Accounts.IdentityMail

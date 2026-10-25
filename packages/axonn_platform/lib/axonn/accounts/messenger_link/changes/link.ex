@@ -6,6 +6,7 @@ defmodule Axonn.Accounts.MessengerLink.Changes.Link do
   (`accounts/FR-045`). The urgent subjects now on are in
   `__metadata__.urgent_subjects`.
   """
+  @moduledoc tier: :internal
   use Ash.Resource.Change
 
   alias Axonn.Accounts.MessengerLink

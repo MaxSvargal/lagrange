@@ -6,6 +6,7 @@ defmodule Axonn.Billing.CreditDraw do
   grants paid. Overage is reported net of `drawn_credits`, so a credit is
   never both drawn and billed.
   """
+  @moduledoc tier: :internal
   use Ash.Resource,
     otp_app: :axonn,
     domain: Axonn.Billing,

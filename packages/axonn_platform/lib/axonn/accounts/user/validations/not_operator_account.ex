@@ -6,6 +6,7 @@ defmodule Axonn.Accounts.User.Validations.NotOperatorAccount do
   Both answer as a bad token or a refused address would, never naming the
   account.
   """
+  @moduledoc tier: :internal
   use Ash.Resource.Validation
 
   @impl true

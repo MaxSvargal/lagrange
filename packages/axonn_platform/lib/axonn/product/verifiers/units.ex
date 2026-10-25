@@ -1,5 +1,6 @@
 defmodule Axonn.Product.Verifiers.Units do
   @moduledoc "Every meter counts in a known unit (`platform/FR-035`)."
+  @moduledoc tier: :internal
   use Spark.Dsl.Verifier
 
   alias Axonn.Product.Verifiers.Support

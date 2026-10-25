@@ -4,6 +4,7 @@ defmodule Axonn.Passkeys.Aaguids do
   `passkey-authenticator-aaguids` list in `priv/passkeys/aaguids.json`
   (`accounts/FR-029`).
   """
+  @moduledoc tier: :internal
 
   @key {__MODULE__, :names}
 

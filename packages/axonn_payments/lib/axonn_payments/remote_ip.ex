@@ -10,6 +10,7 @@ defmodule AxonnPayments.RemoteIp do
   of CIDR strings; unset, they are loopback and the private networks the
   platform's proxy reaches an application from.
   """
+  @moduledoc tier: :internal
 
   import Bitwise
 

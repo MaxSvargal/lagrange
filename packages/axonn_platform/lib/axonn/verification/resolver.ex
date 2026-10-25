@@ -8,6 +8,7 @@ defmodule Axonn.Verification.Resolver do
   caller's, such as `Axonn.Accounts.VerifyEmailDomain`.
   Configured with `config :axonn, Axonn.Verification.Resolver, implementation:`.
   """
+  @moduledoc tier: :extension
 
   @doc """
   The chain of CNAME targets `hostname` resolves through, outermost first.

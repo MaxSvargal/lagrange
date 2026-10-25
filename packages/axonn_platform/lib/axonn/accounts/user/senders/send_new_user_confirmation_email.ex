@@ -2,6 +2,7 @@ defmodule Axonn.Accounts.User.Senders.SendNewUserConfirmationEmail do
   @moduledoc """
   Sends an email for a new user to confirm their email address.
   """
+  @moduledoc tier: :internal
 
   use AshAuthentication.Sender
 

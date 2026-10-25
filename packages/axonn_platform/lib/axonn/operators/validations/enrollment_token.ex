@@ -7,6 +7,7 @@ defmodule Axonn.Operators.Validations.EnrollmentToken do
   is the lifetime the platform issued, and revoking the row is how the token is
   spent.
   """
+  @moduledoc tier: :internal
   use Ash.Resource.Validation
 
   alias AshAuthentication.Jwt

@@ -9,6 +9,7 @@ defmodule Axonn.Accounts.Checks.ActorIsCurator do
   A policy may use this only where a requirement grants the role something by
   name.
   """
+  @moduledoc tier: :internal
   use Ash.Policy.SimpleCheck
 
   require Ash.Query

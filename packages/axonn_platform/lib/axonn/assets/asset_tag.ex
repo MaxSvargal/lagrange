@@ -9,6 +9,7 @@ defmodule Axonn.Assets.AssetTag do
   on. That this column, the asset's tenant and the tag's agree is enforced by
   the create policy alone; no database constraint can express it.
   """
+  @moduledoc tier: :internal
   use Ash.Resource,
     domain: Axonn.Assets,
     data_layer: AshPostgres.DataLayer,

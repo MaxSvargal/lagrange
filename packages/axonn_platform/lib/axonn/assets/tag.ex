@@ -27,6 +27,7 @@ defmodule Axonn.Assets.Tag do
   is the whole answer. The place both sides must be checked is the join; see
   `Axonn.Assets.AssetTag`.
   """
+  @moduledoc tier: :internal
   use Ash.Resource,
     domain: Axonn.Assets,
     data_layer: AshPostgres.DataLayer,

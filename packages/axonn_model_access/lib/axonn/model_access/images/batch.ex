@@ -5,6 +5,7 @@ defmodule Axonn.ModelAccess.Images.Batch do
   registered under its project while it runs, and every slot's result is
   broadcast on `topic/1` as `{:image_generated, batch_id, slot, outcome}`.
   """
+  @moduledoc tier: :internal
 
   alias Axonn.ModelAccess.Images
 

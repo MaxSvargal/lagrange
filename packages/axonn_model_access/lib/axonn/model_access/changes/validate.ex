@@ -7,6 +7,7 @@ defmodule Axonn.ModelAccess.Changes.Validate do
       provider;
     * `Axonn.ModelAccess.PlanCap` -- an effort from the catalog.
   """
+  @moduledoc tier: :internal
 
   alias Axonn.Engine.Profiles.Changes.Validate
   alias Axonn.ModelAccess.Catalog

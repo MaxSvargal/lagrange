@@ -4,6 +4,7 @@ defmodule Axonn.Billing.Workers.Renew do
   the subscription while waiting, so rescheduling moves the one job; the
   hourly `RenewalSweep` renews whatever a lost job left due.
   """
+  @moduledoc tier: :internal
   use Oban.Worker,
     queue: :billing_events,
     max_attempts: 10,

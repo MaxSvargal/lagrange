@@ -7,6 +7,7 @@ defmodule Axonn.Billing.Workers.EndSubscriptions do
 
   Unique on the tenant while waiting or running.
   """
+  @moduledoc tier: :internal
   use Oban.Worker,
     queue: :billing_events,
     max_attempts: 20,

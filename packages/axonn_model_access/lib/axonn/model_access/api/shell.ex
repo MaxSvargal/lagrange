@@ -7,6 +7,7 @@ defmodule Axonn.ModelAccess.Api.Shell do
   The port belongs to the calling process, so killing that process closes the
   port and the wrapper ends the command and its descendants.
   """
+  @moduledoc tier: :internal
 
   alias Axonn.ModelAccess.Cli
   alias Axonn.ModelAccess.Cli.Events

@@ -4,6 +4,7 @@ defmodule Axonn.Billing.Calculations.Unpriced do
   it is not offered (`billing/FR-020`). A row with no prices is sold by
   contact, not unpriced.
   """
+  @moduledoc tier: :internal
   use Ash.Resource.Calculation
 
   @impl true

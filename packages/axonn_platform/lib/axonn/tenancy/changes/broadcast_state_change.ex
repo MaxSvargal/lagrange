@@ -5,6 +5,7 @@ defmodule Axonn.Tenancy.Changes.BroadcastStateChange do
   Suspension must reach open connections, such as a mounted LiveView, not only
   new requests. Subscribers use `Axonn.Tenancy.topic/1`.
   """
+  @moduledoc tier: :internal
   use Ash.Resource.Change
 
   @impl true

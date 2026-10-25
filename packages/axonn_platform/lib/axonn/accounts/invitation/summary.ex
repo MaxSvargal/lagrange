@@ -3,6 +3,7 @@ defmodule Axonn.Accounts.Invitation.Summary do
   What an invitation tells its recipient: the organization and who invited
   (`accounts/FR-023`). Shared by the mail and the page that accepts it.
   """
+  @moduledoc tier: :internal
   alias Axonn.Accounts.Invitation
   alias Axonn.Accounts.User
   alias Axonn.Tenancy.Tenant

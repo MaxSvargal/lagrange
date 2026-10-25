@@ -3,6 +3,7 @@ defmodule Axonn.Tenancy.Changes.QueuePurge do
   Queues `Axonn.Tenancy.Workers.PurgeTenant` inside `finalize_offboarding`'s
   transaction, so a refused finalize queues nothing (`tenancy/FR-015`).
   """
+  @moduledoc tier: :internal
   use Ash.Resource.Change
 
   alias Axonn.Tenancy.Workers.PurgeTenant

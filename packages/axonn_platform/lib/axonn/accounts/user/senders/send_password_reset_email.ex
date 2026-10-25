@@ -2,6 +2,7 @@ defmodule Axonn.Accounts.User.Senders.SendPasswordResetEmail do
   @moduledoc """
   Sends a password reset email
   """
+  @moduledoc tier: :internal
 
   use AshAuthentication.Sender
 

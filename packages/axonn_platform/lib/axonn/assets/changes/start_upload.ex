@@ -3,6 +3,7 @@ defmodule Axonn.Assets.Changes.StartUpload do
   Starts the multipart upload under the asset's derived key and records its
   upload id (`assets/FR-016`).
   """
+  @moduledoc tier: :internal
   use Ash.Resource.Change
 
   alias Axonn.Assets.UploadRefused

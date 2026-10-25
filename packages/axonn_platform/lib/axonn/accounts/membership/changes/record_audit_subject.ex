@@ -11,6 +11,7 @@ defmodule Axonn.Accounts.Membership.Changes.RecordAuditSubject do
   membership event. `Ash.Changeset.get_attribute/2` reads the new value or the
   loaded one, which is correct for both.
   """
+  @moduledoc tier: :internal
   use Ash.Resource.Change
 
   @impl true

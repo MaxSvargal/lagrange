@@ -4,6 +4,7 @@ defmodule Axonn.Platform.Ports.Hosting do
   `hooks: [hosting: module]` (`platform/FR-053`): projects, environments,
   sandboxes, network grants and the attachments of the runs that hold them.
   """
+  @moduledoc tier: :extension
 
   @type result(value) :: {:ok, value} | {:error, term()}
 

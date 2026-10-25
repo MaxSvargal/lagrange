@@ -4,6 +4,7 @@ defmodule Axonn.Webhooks.InboundReceipt do
   so a redelivered event is a duplicate and is handled once by the
   `:handle_inbound` effect.
   """
+  @moduledoc tier: :internal
   use Ash.Resource,
     otp_app: :axonn,
     domain: Axonn.Webhooks,

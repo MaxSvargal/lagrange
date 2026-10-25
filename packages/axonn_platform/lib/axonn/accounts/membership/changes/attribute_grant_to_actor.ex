@@ -12,6 +12,7 @@ defmodule Axonn.Accounts.Membership.Changes.AttributeGrantToActor do
   founder and an invitation acceptance names the accepter. `ash_events`
   decides whether to persist an actor the same way.
   """
+  @moduledoc tier: :internal
   use Ash.Resource.Change
 
   alias Axonn.Accounts.User

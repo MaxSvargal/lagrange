@@ -20,6 +20,7 @@ defmodule Axonn.Accounts.Invitation.Validations.Acceptable do
   the scope, so the refusal reuses its state-to-reason mapping instead of a
   copy that could drift.
   """
+  @moduledoc tier: :internal
   use Ash.Resource.Validation
 
   alias Axonn.Accounts.Invitation.Refused

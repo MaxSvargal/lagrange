@@ -20,6 +20,7 @@ defmodule Axonn.Assets.Checks.ClaimsOwnTenant do
   ⚠️ Not for `Axonn.Assets.Asset` or `Axonn.Assets.AssetTag`: they point at owned
   rows, where this check alone is a cross-tenant hole (see `OwnsProject`, `OwnsBothSides`).
   """
+  @moduledoc tier: :internal
   use Ash.Policy.SimpleCheck
 
   alias Axonn.Scope.Checks

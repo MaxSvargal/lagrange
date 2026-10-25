@@ -10,6 +10,7 @@ defmodule Axonn.Billing.Actions.RequestAtProvider do
   What the request needs is resolved first, so a plan with no price is
   refused before anything is written.
   """
+  @moduledoc tier: :internal
   use Ash.Resource.Actions.Implementation
 
   alias Axonn.Billing

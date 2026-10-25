@@ -4,6 +4,7 @@ defmodule Axonn.Observability.Health do
   runs, failed compensations and effect delivery lag, and emits them on
   `[:axonn, :health, :swept]`. It repairs nothing.
   """
+  @moduledoc tier: :internal
 
   require Ash.Query
 

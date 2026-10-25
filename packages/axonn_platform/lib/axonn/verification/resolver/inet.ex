@@ -22,6 +22,7 @@ defmodule Axonn.Verification.Resolver.Inet do
   sweep where it would abort the pass and leave every later registration
   unchecked.
   """
+  @moduledoc tier: :internal
   @behaviour Axonn.Verification.Resolver
 
   @max_hops 8

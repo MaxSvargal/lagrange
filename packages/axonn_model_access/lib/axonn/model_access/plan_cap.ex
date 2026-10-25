@@ -8,6 +8,7 @@ defmodule Axonn.ModelAccess.PlanCap do
   no row has no cap; the shipped seed (`Axonn.ModelAccess.Seed`) writes one
   per plan that clamps nothing.
   """
+  @moduledoc tier: :internal
   use Ash.Resource,
     otp_app: :axonn,
     domain: Axonn.ModelAccess,

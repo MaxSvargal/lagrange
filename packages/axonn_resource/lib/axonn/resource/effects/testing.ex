@@ -3,7 +3,6 @@ defmodule Axonn.Resource.Effects.Testing do
   Test helpers over the outbox (`platform/FR-022`): effects are recorded,
   never run, until a test calls `run_effects/0`.
   """
-  @moduledoc tier: :internal
 
   alias Axonn.Resource.Effects
 

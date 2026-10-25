@@ -4,6 +4,7 @@ defmodule Axonn.Billing.Changes.CastPrices do
   each a non-negative integer in the currency's minor unit (`billing/FR-020`,
   `billing/FR-004`).
   """
+  @moduledoc tier: :internal
   use Ash.Resource.Change
 
   @impl true

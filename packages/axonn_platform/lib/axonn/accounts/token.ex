@@ -1,5 +1,6 @@
 defmodule Axonn.Accounts.Token do
   @moduledoc "The tokens AshAuthentication issues and revokes for a user (`accounts`)."
+  @moduledoc tier: :internal
   use Ash.Resource,
     otp_app: :axonn,
     domain: Axonn.Accounts,

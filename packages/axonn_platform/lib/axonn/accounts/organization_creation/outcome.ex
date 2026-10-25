@@ -27,6 +27,7 @@ defmodule Axonn.Accounts.OrganizationCreation.Outcome do
   `:failed` event names the row a crash may have left. The lookup answers `nil`
   on failure, so the original crash is not replaced.
   """
+  @moduledoc tier: :internal
 
   alias Axonn.Accounts.OrganizationCreation.Refused
   alias Axonn.Accounts.Telemetry

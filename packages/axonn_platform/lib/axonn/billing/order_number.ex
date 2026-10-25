@@ -4,6 +4,7 @@ defmodule Axonn.Billing.OrderNumber do
   (`design/FR-433`): one per key and generation, unique across every
   tenant, and never taken again once taken.
   """
+  @moduledoc tier: :internal
   use Ash.Resource,
     otp_app: :axonn,
     domain: Axonn.Billing,

@@ -5,6 +5,7 @@ defmodule Axonn.Observability.QueueDepth do
   configured queue as
   `[:axonn, :queue, queue]` with `available`, `scheduled` and `retryable`.
   """
+  @moduledoc tier: :internal
 
   import Ecto.Query
 

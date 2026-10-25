@@ -4,6 +4,7 @@ defmodule Axonn.Operators.Changes.LinkHouseTenant do
   `:provision_house` is an upsert on the partial
   unique index, so concurrent creates link the same tenant.
   """
+  @moduledoc tier: :internal
   use Ash.Resource.Change
 
   @impl true

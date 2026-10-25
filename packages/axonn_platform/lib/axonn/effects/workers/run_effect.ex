@@ -3,6 +3,7 @@ defmodule Axonn.Effects.Workers.RunEffect do
   Attempts one effect run (`platform/FR-021`); Oban's backoff paces the
   attempts and the run row records them.
   """
+  @moduledoc tier: :internal
   use Oban.Worker, queue: :effects
 
   alias Axonn.Effects.Attempt

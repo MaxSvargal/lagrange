@@ -11,6 +11,7 @@ defmodule Axonn.Metering.PeriodSums do
   recounts the whole period on every read. Without the table (a host that
   does not start `Axonn.Platform.Supervisor`) every read recounts too.
   """
+  @moduledoc tier: :internal
   use GenServer
 
   alias Axonn.Metering.Actions.PeriodTotals

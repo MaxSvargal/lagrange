@@ -7,6 +7,7 @@ defmodule Axonn.ModelAccess.Consumption do
   Metering keeps the ledger; this module owns every reading that needs the
   agent runtime, the CLI wire or tracing.
   """
+  @moduledoc tier: :internal
 
   require Logger
 

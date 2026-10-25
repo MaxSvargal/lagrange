@@ -10,6 +10,7 @@ defmodule Axonn.Accounts.Invitation.Changes.AttributeIssueToActor do
   `invited_by_id` is a record, never a dependency: acceptance does not read it,
   so the invitation outlives its issuer's membership.
   """
+  @moduledoc tier: :internal
   use Ash.Resource.Change
 
   alias Axonn.Accounts.User

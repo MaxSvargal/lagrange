@@ -3,6 +3,7 @@ defmodule Axonn.Operators.Passkey do
   An operator's passkey (`operators/FR-014`). Sign-in and enrollment write it with
   `authorize?: false`; adding or removing one otherwise needs a fresh step-up.
   """
+  @moduledoc tier: :internal
   use Ash.Resource,
     otp_app: :axonn,
     domain: Axonn.Operators,

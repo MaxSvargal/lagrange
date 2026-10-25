@@ -6,6 +6,7 @@ defmodule Axonn.Accounts.EmailDomainClaim.Validations.OwnConfirmedDomain do
 
   A validation rather than a policy, so it holds under `authorize?: false`.
   """
+  @moduledoc tier: :internal
   use Ash.Resource.Validation
 
   alias Axonn.Accounts.User

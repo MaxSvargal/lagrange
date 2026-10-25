@@ -12,6 +12,7 @@ defmodule Axonn.Tenancy.Changes.HoldProvisionClaim do
   `Axonn.Tenancy.provision_claim_seconds/0`. Nothing refreshes it: a provision
   that outlives the expiry is reported as `:provision_claim_expired`.
   """
+  @moduledoc tier: :internal
   use Ash.Resource.Change
 
   require Logger

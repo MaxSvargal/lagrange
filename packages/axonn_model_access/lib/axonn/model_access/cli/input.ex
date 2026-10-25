@@ -16,6 +16,7 @@ defmodule Axonn.ModelAccess.Cli.Input do
   opens it read-write and unlinks it while holding it: a `cat` whose shell
   opens before the unlink is freed, and one arriving after finds no FIFO.
   """
+  @moduledoc tier: :internal
 
   require Logger
 

@@ -6,6 +6,7 @@ defmodule Axonn.Storage.Objects.Presign do
 
   Options: `:now` (the signing time), `:expires` (seconds, at most 900).
   """
+  @moduledoc tier: :internal
 
   @max_seconds 900
 

@@ -10,6 +10,7 @@ defmodule Axonn.Billing.Payments do
   set, else the product declaration's `payments` when it is a payments
   provider, else the first one the package offers in the release's currency.
   """
+  @moduledoc tier: :internal
 
   alias AxonnPayments.Provider
 

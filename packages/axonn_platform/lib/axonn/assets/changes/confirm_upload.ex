@@ -4,6 +4,7 @@ defmodule Axonn.Assets.Changes.ConfirmUpload do
   type from the leading bytes and a streamed checksum (`assets/FR-016`). A
   refused type deletes the object.
   """
+  @moduledoc tier: :internal
   use Ash.Resource.Change
 
   alias Axonn.Assets.UploadRefused

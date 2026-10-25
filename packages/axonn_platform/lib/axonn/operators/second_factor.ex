@@ -9,6 +9,7 @@ defmodule Axonn.Operators.SecondFactor do
   no read of its own. Sign-in (`Preparations.VerifyTotp`) and step-up
   (`Axonn.Operators.confirm_second_factor/2`) both go through here.
   """
+  @moduledoc tier: :internal
 
   require Ash.Query
 

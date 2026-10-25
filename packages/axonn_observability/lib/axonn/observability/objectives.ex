@@ -4,6 +4,7 @@ defmodule Axonn.Observability.Objectives do
   each window's burn, the budget left over 30 days, and the firing and
   resolving of `Axonn.Observability.Alert`.
   """
+  @moduledoc tier: :internal
 
   require Ash.Query
 

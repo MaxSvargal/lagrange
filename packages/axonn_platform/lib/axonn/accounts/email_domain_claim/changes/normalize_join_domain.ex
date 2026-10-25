@@ -3,6 +3,7 @@ defmodule Axonn.Accounts.EmailDomainClaim.Changes.NormalizeJoinDomain do
   Stores a domain the way it will be compared: trimmed, lower-cased, without a
   leading `@` or a trailing dot. Normalised once on write, as a hostname is.
   """
+  @moduledoc tier: :internal
   use Ash.Resource.Change
 
   @impl true

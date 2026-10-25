@@ -4,6 +4,7 @@ defmodule Axonn.Metering.SpendAuthorization do
   and why (`metering/FR-037`). Kept as billing evidence after the tenant, as
   `Axonn.Metering.ConsumptionRecord` is, and de-identified at offboarding.
   """
+  @moduledoc tier: :internal
   use Ash.Resource,
     domain: Axonn.Metering,
     data_layer: AshPostgres.DataLayer,

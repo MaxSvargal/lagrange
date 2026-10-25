@@ -14,6 +14,7 @@ defmodule Axonn.Accounts.Checks.ActorIsOrganizationMember do
   It delegates to `Binding.member?/2`, which fails toward refusing: any error
   answers `false`.
   """
+  @moduledoc tier: :internal
   use Ash.Policy.SimpleCheck
 
   alias Axonn.Accounts.Binding

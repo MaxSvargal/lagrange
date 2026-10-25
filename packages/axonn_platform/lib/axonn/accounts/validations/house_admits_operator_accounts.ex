@@ -9,6 +9,7 @@ defmodule Axonn.Accounts.Validations.HouseAdmitsOperatorAccounts do
   Runs whatever the actor and with authorization off, so no path into the
   house tenant skips it.
   """
+  @moduledoc tier: :internal
   use Ash.Resource.Validation
 
   require Ash.Query

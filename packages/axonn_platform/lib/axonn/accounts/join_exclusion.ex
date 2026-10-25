@@ -12,6 +12,7 @@ defmodule Axonn.Accounts.JoinExclusion do
   `Invitation`'s `accept` clears it, both with `authorize?: false`;
   `Axonn.Accounts.DomainJoining` reads it the same way.
   """
+  @moduledoc tier: :internal
   use Ash.Resource,
     otp_app: :axonn,
     domain: Axonn.Accounts,

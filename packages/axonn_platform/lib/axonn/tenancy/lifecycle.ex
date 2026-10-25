@@ -10,6 +10,7 @@ defmodule Axonn.Tenancy.Lifecycle do
   A step that runs in an action may also be implemented with a trailing
   keyword list, which carries the action's `:actor`.
   """
+  @moduledoc tier: :extension
 
   @type tenant :: Axonn.Tenancy.Tenant.t()
   @type refusal :: {:refuse, String.t()}

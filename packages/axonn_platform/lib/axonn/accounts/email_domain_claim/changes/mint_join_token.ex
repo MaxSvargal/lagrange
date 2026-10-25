@@ -4,6 +4,7 @@ defmodule Axonn.Accounts.EmailDomainClaim.Changes.MintJoinToken do
   per row, so a record a previous claimant left in the zone proves nothing
   about the claim made after it.
   """
+  @moduledoc tier: :internal
   use Ash.Resource.Change
 
   @impl true

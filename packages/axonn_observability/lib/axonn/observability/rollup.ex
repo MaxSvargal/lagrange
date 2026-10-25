@@ -4,6 +4,7 @@ defmodule Axonn.Observability.Rollup do
   (`observability/FR-005`): a counter's count, a sum's total, a
   distribution's bucket counts or a last value.
   """
+  @moduledoc tier: :internal
   use Ash.Resource,
     domain: Axonn.Observability,
     data_layer: AshPostgres.DataLayer,

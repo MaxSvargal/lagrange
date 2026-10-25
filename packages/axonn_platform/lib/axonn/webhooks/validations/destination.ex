@@ -1,5 +1,6 @@
 defmodule Axonn.Webhooks.Validations.Destination do
   @moduledoc "An endpoint's URL resolves to a public address (`webhooks/FR-002`)."
+  @moduledoc tier: :internal
   use Ash.Resource.Validation
 
   alias Axonn.Http.Destination

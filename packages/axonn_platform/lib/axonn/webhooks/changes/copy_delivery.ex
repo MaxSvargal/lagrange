@@ -1,5 +1,6 @@
 defmodule Axonn.Webhooks.Changes.CopyDelivery do
   @moduledoc "A replay takes its source's endpoint, event id, type and payload (`webhooks/FR-003`)."
+  @moduledoc tier: :internal
   use Ash.Resource.Change
 
   @impl true

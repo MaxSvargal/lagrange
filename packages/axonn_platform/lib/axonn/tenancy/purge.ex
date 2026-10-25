@@ -9,6 +9,7 @@ defmodule Axonn.Tenancy.Purge do
   `kept/0` with its reason. `Axonn.Tenancy.PurgeCoversEveryTenantTableTest`
   holds the derived steps to the schema.
   """
+  @moduledoc tier: :internal
   import Ecto.Query, only: [from: 2]
 
   alias Axonn.Tenancy.Content

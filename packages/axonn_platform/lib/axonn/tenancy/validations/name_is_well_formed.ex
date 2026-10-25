@@ -8,6 +8,7 @@ defmodule Axonn.Tenancy.Validations.NameIsWellFormed do
   predates the rule. The migration
   `20260821150000_repair_malformed_tenant_names` repairs such rows.
   """
+  @moduledoc tier: :internal
   use Ash.Resource.Validation
 
   alias Axonn.Tenancy.TenantName

@@ -5,6 +5,7 @@ defmodule Axonn.Metering.Actions.RunSpend do
   what the ledger priced, a call the ledger could not meter counted at its
   stage's open reservation.
   """
+  @moduledoc tier: :internal
 
   @sql """
   SELECT GREATEST(

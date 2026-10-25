@@ -21,6 +21,7 @@ defmodule Axonn.Accounts.Invitation.Changes.ArbitrateSingleUse do
   `StaleRecord` is translated here into `Refused{reason: :already_accepted}`,
   so a race loser and someone clicking an old link are told the same thing.
   """
+  @moduledoc tier: :internal
   use Ash.Resource.Change
 
   require Ash.Expr

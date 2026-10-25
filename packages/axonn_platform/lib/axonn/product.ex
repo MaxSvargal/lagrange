@@ -4,6 +4,7 @@ defmodule Axonn.Product do
   (`platform/FR-035`). A release names one product in
   `config :axonn, product:`; `Axonn.Product.Info` reads it at run time.
   """
+  @moduledoc tier: :extension
   use Spark.Dsl, default_extensions: [extensions: [Axonn.Product.Dsl]]
 
   @platform_subjects [:member_joined]

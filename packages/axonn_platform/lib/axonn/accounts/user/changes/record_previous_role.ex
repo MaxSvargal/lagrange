@@ -7,6 +7,7 @@ defmodule Axonn.Accounts.User.Changes.RecordPreviousRole do
   of the old one, so without this the log could say "curator" but not "was
   nobody", and a revocation would record only `nil`.
   """
+  @moduledoc tier: :internal
   use Ash.Resource.Change
 
   @impl true

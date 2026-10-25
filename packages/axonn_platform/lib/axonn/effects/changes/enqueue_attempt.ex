@@ -3,6 +3,7 @@ defmodule Axonn.Effects.Changes.EnqueueAttempt do
   Inserts a fresh attempt job for a retried run, in the retry's transaction,
   with the effect's full attempt budget (`platform/FR-021`).
   """
+  @moduledoc tier: :internal
   use Ash.Resource.Change
 
   alias Axonn.Effects.Attempt

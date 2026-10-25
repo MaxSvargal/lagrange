@@ -9,6 +9,7 @@ defmodule Axonn.Operators.Preparations.VerifyTotp do
 
   The code is checked and its step spent by `Axonn.Operators.SecondFactor`.
   """
+  @moduledoc tier: :internal
   use Ash.Resource.Preparation
 
   alias AshAuthentication.Errors.AuthenticationFailed

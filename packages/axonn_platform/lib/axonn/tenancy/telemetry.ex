@@ -13,6 +13,7 @@ defmodule Axonn.Tenancy.Telemetry do
   | `[:axonn, :tenancy, :worker, :executed]` | a `TenantWorker`-based job runs its tenant-scoped work | `Axonn.Tenancy.Workers.TenantWorker` | `worker`, `tenant_id` |
   | `[:axonn, :tenancy, :worker, :refused]` | a `TenantWorker`-based job refuses to run | `Axonn.Tenancy.Workers.TenantWorker` | `worker`, `tenant_id`, `reason` |
   """
+  @moduledoc tier: :internal
 
   @doc """
   Every event the tenancy domain emits, so observers attach without

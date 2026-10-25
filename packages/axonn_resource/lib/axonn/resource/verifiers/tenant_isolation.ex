@@ -44,7 +44,7 @@ defmodule Axonn.Resource.Verifiers.TenantIsolation do
   ⚠️ **This verifier only sees resources that adopt `Axonn.Resource`**; Spark
   cannot check a module that did not opt in, so a separate sweep grades adoption.
   """
-  @moduledoc tier: :internal
+  @moduledoc tier: :extension
   use Spark.Dsl.Verifier
 
   require Logger
