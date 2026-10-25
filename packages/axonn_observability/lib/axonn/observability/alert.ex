@@ -74,6 +74,12 @@ defmodule Axonn.Observability.Alert do
       primary?(true)
     end
 
+    read :firing do
+      description("Firing alerts whose rule starts with `prefix`.")
+      argument(:prefix, :string, allow_nil?: false)
+      filter(expr(state == :firing and like(rule, ^arg(:prefix) <> "%")))
+    end
+
     create :fire do
       description("Marks the rule's alert firing; one transition, one notification.")
       accept([:rule, :burn, :fired_at])

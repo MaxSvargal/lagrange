@@ -38,7 +38,7 @@ defmodule Axonn.Repo.Migrations.DropOldEngineColumns do
   @message [{:variant_id, :uuid}, {:environment_id, :uuid}]
 
   def up do
-    case Axonn.Engine.RunFactsMove.unmoved(repo()) do
+    case unmoved() do
       left when left == %{} ->
         :ok
 
@@ -63,6 +63,12 @@ defmodule Axonn.Repo.Migrations.DropOldEngineColumns do
     alter table(:engine_messages) do
       for {column, type} <- @message, do: remove_if_exists(column, type)
     end
+  end
+
+  defp unmoved do
+    if Code.ensure_loaded?(Axonn.Engine.RunFactsMove),
+      do: apply(Axonn.Engine.RunFactsMove, :unmoved, [repo()]),
+      else: %{}
   end
 
   def down do
