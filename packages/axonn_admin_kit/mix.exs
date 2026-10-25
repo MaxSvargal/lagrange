@@ -13,7 +13,7 @@ defmodule AxonnAdminKit.MixProject do
       deps: deps(),
       lockfile: lockfile(),
       deps_path: deps_path(),
-      compilers: [:phoenix_live_view] ++ Mix.compilers(),
+      compilers: [:boundary, :phoenix_live_view] ++ Mix.compilers(),
       description:
         "The platform's operator console: sign-in, the tenant, run, agent and billing " <>
           "pages, and the declaration a product adds its own pages with.",
@@ -48,6 +48,7 @@ defmodule AxonnAdminKit.MixProject do
 
   defp deps do
     [
+      {:boundary, "~> 0.10", runtime: false},
       {:axonn_resource, path: "../axonn_resource", env: Mix.env()},
       {:axonn_platform, path: "../axonn_platform", env: Mix.env()},
       {:axonn_engine, path: "../axonn_engine", env: Mix.env()},
