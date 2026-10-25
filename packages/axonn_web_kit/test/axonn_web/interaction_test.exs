@@ -54,8 +54,10 @@ defmodule AxonnWeb.InteractionTest do
   end
 
   describe "FR-003 — some tiers are not the author's choice" do
-    @tag subject: "AxonnWeb.Interaction/entry-destroys-data-rebinds-organization"
-    @tag scenario: "studio/FR-430/S2"
+    @tag subject: [
+           "AxonnWeb.Interaction/entry-destroys-data-rebinds-organization",
+           "studio/FR-430/S2"
+         ]
     test "every entry that destroys data, rebinds the organization, changes public reachability or crosses the revocation boundary is :confirmed" do
       violations =
         Interaction.all()
@@ -112,8 +114,7 @@ defmodule AxonnWeb.InteractionTest do
   end
 
   describe "FR-011a — a :local entry must not name a value the server also holds" do
-    @tag subject: "AxonnWeb.Interaction/local-interaction-owned-client"
-    @tag scenario: "studio/FR-431/S2"
+    @tag subject: ["AxonnWeb.Interaction/local-interaction-owned-client", "studio/FR-431/S2"]
     test "every :local interaction is owned by the client" do
       violations = Enum.reject(Interaction.by_tier(:local), &(&1.owner == :client))
 
@@ -136,8 +137,7 @@ defmodule AxonnWeb.InteractionTest do
              """
     end
 
-    @tag subject: "AxonnWeb.Interaction/no-two-entries-claim-value"
-    @tag scenario: "studio/FR-431/S1"
+    @tag subject: ["AxonnWeb.Interaction/no-two-entries-claim-value", "studio/FR-431/S1"]
     test "no two entries claim one value from different sides" do
       # The build already refuses this (`AxonnWeb.Interaction`'s contested-state
       # check). Asserted here too because the build check is the kind that gets
@@ -156,8 +156,7 @@ defmodule AxonnWeb.InteractionTest do
   end
 
   describe "FR-050…FR-053 — the address holds what the builder is looking at, and nothing more" do
-    @tag subject: "AxonnWeb.Interaction/no-local-interaction-address-effect"
-    @tag scenario: "studio/FR-431/S3"
+    @tag subject: ["AxonnWeb.Interaction/no-local-interaction-address-effect", "studio/FR-431/S3"]
     test "no :local interaction has an address effect (FR-012, T041)" do
       # ⚠️ The tier boundary as data: an address change is a round trip
       # (`<.link patch>` locks the control that triggered it), so an interaction
@@ -197,8 +196,7 @@ defmodule AxonnWeb.InteractionTest do
   end
 
   describe "R1 — exactly one tier, and it is a real one" do
-    @tag subject: "AxonnWeb.Interaction/entry-records-exactly-tier-known"
-    @tag scenario: "studio/FR-430/S1"
+    @tag subject: ["AxonnWeb.Interaction/entry-records-exactly-tier-known", "studio/FR-430/S1"]
     test "every entry records exactly one tier from the known set" do
       violations = Enum.reject(Interaction.all(), &(&1.tier in Interaction.tiers()))
       assert violations == [], describe(violations)
