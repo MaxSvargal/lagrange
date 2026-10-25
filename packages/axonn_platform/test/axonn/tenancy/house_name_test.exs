@@ -4,7 +4,8 @@ defmodule Axonn.Tenancy.HouseNameTest do
   organization named "Axonn" -- `ops/host/bootstrap-account.sh`'s default --
   must not stop the first operator being created.
   """
-  use Axonn.Platform.DataCase, async: true
+  # Sync: house_tenant -- the house tenant is one row per database.
+  use Axonn.Platform.DataCase, async: false
 
   alias Axonn.Platform.TestSupport.Generators
 

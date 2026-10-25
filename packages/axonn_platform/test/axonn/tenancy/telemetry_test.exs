@@ -4,7 +4,8 @@ defmodule Axonn.Tenancy.TelemetryTest do
   the tenant it acted on, and every scope refusal names its reason (002 T028,
   SC-009, FR-024, Principle VII).
   """
-  use Axonn.Platform.DataCase, async: true
+  # Sync: node_global -- attaches telemetry handlers that see every process's events.
+  use Axonn.Platform.DataCase, async: false
 
   alias Axonn.Scope
   alias Axonn.Tenancy
