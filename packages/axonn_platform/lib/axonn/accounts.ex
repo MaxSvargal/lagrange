@@ -1,7 +1,8 @@
 defmodule Axonn.Accounts do
   @moduledoc "The accounts domain: users, organizations, memberships, invitations and their tokens (`accounts`)."
-  use Ash.Domain,
-    otp_app: :axonn
+  use Axonn.Domain,
+    ash: [otp_app: :axonn],
+    boundary: [check: [in: false, out: false]]
 
   @doc """
   PubSub topic carrying membership changes for one user.

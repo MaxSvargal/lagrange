@@ -36,7 +36,8 @@ defmodule Axonn.Assets do
   produces a `:reserved` row that no view shows and no route serves, which is
   `assets/FR-004` working rather than a bug.
   """
-  use Ash.Domain
+  use Axonn.Domain,
+    boundary: [check: [in: false, out: false]]
 
   require Logger
 

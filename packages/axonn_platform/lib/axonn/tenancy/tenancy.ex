@@ -9,7 +9,8 @@ defmodule Axonn.Tenancy do
   Implements `Axonn.Scope.TenantSource`, the only source `Axonn.Scope` builds
   a scope from.
   """
-  use Ash.Domain
+  use Axonn.Domain,
+    boundary: [check: [in: false, out: false]]
 
   @behaviour Axonn.Scope.TenantSource
 

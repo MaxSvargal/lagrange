@@ -6,8 +6,9 @@ defmodule Axonn.Operators do
   token store and no strategy, so no customer reset, magic link or session
   reaches an operator.
   """
-  use Ash.Domain,
-    otp_app: :axonn
+  use Axonn.Domain,
+    ash: [otp_app: :axonn],
+    boundary: [check: [in: false, out: false]]
 
   require Ash.Query
 

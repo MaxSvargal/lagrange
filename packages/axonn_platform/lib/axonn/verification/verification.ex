@@ -3,7 +3,9 @@ defmodule Axonn.Verification do
   Violations of declared checks recorded in production (`verification/FR-005`).
   Operators read them; no tenant does.
   """
-  use Ash.Domain, otp_app: :axonn
+  use Axonn.Domain,
+    ash: [otp_app: :axonn],
+    boundary: [check: [in: false, out: false]]
 
   resources do
     resource Axonn.Verification.Violation do

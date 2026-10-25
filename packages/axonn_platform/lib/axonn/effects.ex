@@ -4,7 +4,9 @@ defmodule Axonn.Effects do
   effect and key, the worker that attempts it, and the operator's retry and
   discard.
   """
-  use Ash.Domain, otp_app: :axonn
+  use Axonn.Domain,
+    ash: [otp_app: :axonn],
+    boundary: [check: [in: false, out: false]]
 
   resources do
     resource Axonn.Effects.Run do
