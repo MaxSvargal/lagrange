@@ -272,7 +272,6 @@ defmodule Axonn.Engine do
       define(:get_stage, action: :read, get_by: [:id])
       define(:list_stages, action: :read)
       define(:list_stages_for_run, action: :for_run, args: [:run_id])
-      define(:list_stages_lacking_invocations, action: :lacking_invocations)
       define(:record_step, action: :record_step)
       define(:settle_step, action: :settle_step)
       define(:mark_stale, action: :mark_stale)

@@ -531,8 +531,10 @@ defmodule Axonn.Engine.RunFactsMove do
   end
 
   defp date_artifact(artifact, stage) do
+    repo = Axonn.Resource.repo()
+
     if stage.finished_at do
-      Axonn.Resource.repo().query!(
+      repo.query!(
         "UPDATE engine_artifacts a SET inserted_at = s.finished_at FROM engine_stages s WHERE a.id = $1 AND s.id = a.stage_id",
         [Ecto.UUID.dump!(artifact.id)]
       )

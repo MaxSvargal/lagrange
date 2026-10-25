@@ -160,17 +160,11 @@ defmodule Axonn.Engine.Stage do
 
     # Recorded, not read from wherever the predecessor happened to leave it.
     attribute(:input, :map, public?: true, default: %{})
-    attribute(:output, :map, public?: true)
-
-    # Produced before any execution step.
-    attribute(:plan, :map, public?: true)
 
     attribute :self_check, :atom do
       public?(true)
       constraints(one_of: [:passed, :failed])
     end
-
-    attribute(:self_check_detail, :map, public?: true)
 
     # The same vocabulary as `Run.terminal_cause`, from the same module.
     attribute :outcome, Axonn.Engine.TerminalCause do
@@ -183,32 +177,6 @@ defmodule Axonn.Engine.Stage do
     # "no configuration".
     attribute(:manifest, :map, public?: true)
     attribute(:manifest_digest, :string, public?: true)
-
-    # A coder stage's size facts (`agents/FR-289`), from
-    # `Axonn.Engine.Size`. Nil on other roles.
-    attribute(:size, :map, public?: true)
-
-    # The account: what the harness reported about this stage, summed per
-    # invocation by `Axonn.Engine.Changes.RecordInvocation`. Typed columns, not a
-    # map, so `Performance.Stages` aggregates them in SQL. Nil until the
-    # first invocation reports.
-    attribute(:input_tokens, :integer, public?: true)
-    attribute(:output_tokens, :integer, public?: true)
-    attribute(:cache_read_tokens, :integer, public?: true)
-    attribute(:cache_write_tokens, :integer, public?: true)
-    attribute(:cost_usd, :decimal, public?: true)
-    attribute(:turns, :integer, public?: true)
-    attribute(:tool_calls, :integer, public?: true)
-    attribute(:duration_ms, :integer, public?: true)
-
-    # True once any invocation of the stage ended without a `result` line:
-    # the figures above are then a floor, not the whole.
-    attribute(:unreported, :boolean, public?: true)
-
-    # Session id to the cumulative cost and turns the harness last reported
-    # for it, written before `engine_invocations`; read by
-    # `RecordInvocation` as a session's earlier figures, never written.
-    attribute(:account_sessions, :map, public?: false)
 
     attribute(:started_at, :utc_datetime_usec, public?: true)
     attribute(:finished_at, :utc_datetime_usec, public?: true)
@@ -326,33 +294,6 @@ defmodule Axonn.Engine.Stage do
 
       filter(expr(run_id == ^arg(:run_id)))
       prepare(build(sort: [inserted_at: :asc, id: :asc]))
-    end
-
-    read :lacking_invocations do
-      description("""
-      Stages after `after_id`, by id, holding an account figure in a column
-      with no invocation (`agents/FR-436`).
-      """)
-
-      argument(:after_id, :uuid)
-      argument(:limit, :integer, default: 5_000)
-
-      filter(
-        expr(
-          (is_nil(^arg(:after_id)) or id > ^arg(:after_id)) and
-            (not is_nil(input_tokens) or not is_nil(output_tokens) or
-               not is_nil(cache_read_tokens) or not is_nil(cache_write_tokens) or
-               not is_nil(cost_usd) or not is_nil(turns) or not is_nil(tool_calls) or
-               not is_nil(duration_ms)) and
-            not exists(Axonn.Engine.Invocation, stage_id == parent(id))
-        )
-      )
-
-      prepare(fn query, _context ->
-        query
-        |> Ash.Query.sort(id: :asc)
-        |> Ash.Query.limit(query.arguments[:limit] || 5_000)
-      end)
     end
 
     create :begin do

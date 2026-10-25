@@ -119,7 +119,7 @@ defmodule Axonn.Engine.RunStartTest do
     test "the run records no host", ctx do
       assert {:ok, run} = start(ctx)
 
-      assert is_nil(persisted(run).environment_id),
+      assert is_nil(Axonn.Engine.RunWorkspace.environment_id(persisted(run))),
              "the port chose a host for the run; " <>
                "picking one means a run acting on a host nobody named"
     end
@@ -133,7 +133,7 @@ defmodule Axonn.Engine.RunStartTest do
       Oban.drain_queue(queue: :stages)
 
       stored = persisted(run)
-      assert is_nil(stored.environment_id)
+      assert is_nil(Axonn.Engine.RunWorkspace.environment_id(stored))
       assert {:ok, nil} = Axonn.Engine.Workspace.holder_attachment(run.id, [])
 
       # And the stage really ran, so "no sandbox" is not "nothing happened".

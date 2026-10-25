@@ -74,15 +74,6 @@ defmodule Axonn.Engine.Run.Reads do
         concurrently: true
       )
 
-      # For `engine_runs_one_active_per_environment` below: no two concurrent runs
-      # modify one project environment's sandbox. Two threads can name one
-      # environment, so the thread index does not cover it.
-      #
-      # ⚠️ NULL `environment_id`s are distinct, so runs with no environment (and no
-      # sandbox) never queue behind one another.
-      #
-      # ⚠️ `awaiting_input` is included: a parked run resumes into that sandbox.
-      #
       # `:lapsed_stages` reads `stage_lease_expires_at < now()` over
       # running runs every minute; only running runs hold a lease. Keyed on
       # `tenant_id, id` so a lease renewal stays heap-only; the read re-checks
@@ -118,13 +109,6 @@ defmodule Axonn.Engine.Run.Reads do
       index([:experiment_arm_id],
         name: "engine_runs_experiment_arm",
         where: "experiment_arm_id IS NOT NULL"
-      )
-
-      index([:environment_id],
-        name: "engine_runs_one_active_per_environment",
-        unique: true,
-        where: "state IN ('running', 'awaiting_input')",
-        message: "this environment already has a run in progress"
       )
     end
   end
