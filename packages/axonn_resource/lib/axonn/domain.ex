@@ -10,12 +10,17 @@ defmodule Axonn.Domain do
   Declare it as `use Axonn.Domain, ash: [...], boundary: [...]`.
 
   `ash:` goes to `use Ash.Domain` and `boundary:` to `use Boundary`, unchanged.
-  `boundary:` defaults to the opt-out; write it out so the opt-out is counted.
+  `boundary:` is required, so an opt-out is always written where the ratchet
+  counts it.
   """
 
   defmacro __using__(opts) do
     ash = Keyword.get(opts, :ash, [])
-    boundary = Keyword.get(opts, :boundary, check: [in: false, out: false])
+    boundary =
+      Keyword.get_lazy(opts, :boundary, fn ->
+        raise ArgumentError,
+              "use Axonn.Domain requires `boundary:`; write `boundary: [check: [in: false, out: false]]` to opt out"
+      end)
 
     quote do
       @before_compile {Axonn.Domain, :__restore_ash__}
