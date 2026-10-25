@@ -155,7 +155,7 @@ defmodule Gatehouse.BoundaryAdopt do
     %{
       file: entry.file,
       module: entry.module,
-      line: entry.line,
+      line: entry.body_line,
       indent: entry.indent,
       kind: kind,
       target: target,
@@ -212,12 +212,26 @@ defmodule Gatehouse.BoundaryAdopt do
     %{
       module: name,
       line: meta[:line],
+      body_line: after_moduledoc(statements, lines, meta[:line]),
       indent: meta[:column] - 1,
       editable?: Regex.match?(~r/\bdo\s*(#.*)?$/, Enum.at(lines, meta[:line] - 1)),
       boundary?: Enum.any?(statements, &boundary?/1),
       ash: Enum.find_value(statements, &ash(&1, lines))
     }
   end
+
+  defp after_moduledoc([{:@, meta, [{:moduledoc, _, _}]} | _], lines, _line) do
+    first = meta[:line]
+
+    Enum.find(first..length(lines), first, fn last ->
+      match?(
+        {:ok, _},
+        lines |> Enum.slice((first - 1)..(last - 1)) |> Enum.join("\n") |> Code.string_to_quoted()
+      )
+    end)
+  end
+
+  defp after_moduledoc(_statements, _lines, line), do: line
 
   defp statements({:__block__, _, statements}), do: statements
   defp statements(statement), do: [statement]
@@ -403,9 +417,17 @@ defmodule Gatehouse.BoundaryAdopt do
           {:cont, {:ok, Enum.uniq_by(acc ++ unclassified(out, app), &elem(&1, 0))}}
 
         {out, _} ->
-          {:halt, {:error, "mix #{Enum.join(args, " ")} (#{mix_env}) failed in #{cd}:\n" <> out}}
+          {:halt,
+           {:error,
+            "mix #{Enum.join(args, " ")} (#{mix_env}) failed in #{cd}:\n" <> out <> via_hint(out)}}
       end
     end)
+  end
+
+  defp via_hint(out) do
+    if String.contains?(out, "Unknown dependency"),
+      do: "\n--via host does not depend on the project in this env; pick a host that does\n",
+      else: ""
   end
 
   defp sources(dir, found) do

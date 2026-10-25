@@ -187,14 +187,46 @@ defmodule Gatehouse.BoundaryAdoptTest do
       assert BoundaryAdopt.apply_edits(text, plan.edits) == """
              if Mix.env() == :test do
                defmodule Stray do
-                 use Boundary, top_level?: true, check: [in: false, out: false]
                  @moduledoc false
+                 use Boundary, top_level?: true, check: [in: false, out: false]
                end
              end
 
              defmodule Mix.Tasks.Root.Run do
                use Boundary, classify_to: Stray
                use Mix.Task
+             end
+             """
+    end
+  end
+
+  describe "apply_edits/2 after a heredoc moduledoc" do
+    @tag scenario: "verification/FR-092/S1"
+    test "writes the declaration below the whole @moduledoc" do
+      text = """
+      defmodule Stray do
+        @moduledoc \"\"\"
+        Many lines.
+
+        defmodule Shown do
+        end
+        \"\"\"
+        def f, do: 1
+      end
+      """
+
+      plan = BoundaryAdopt.plan([{"Stray", "lib/a.ex"}], %{"lib/a.ex" => text})
+
+      assert BoundaryAdopt.apply_edits(text, plan.edits) == """
+             defmodule Stray do
+               @moduledoc \"\"\"
+               Many lines.
+
+               defmodule Shown do
+               end
+               \"\"\"
+               use Boundary, top_level?: true, check: [in: false, out: false]
+               def f, do: 1
              end
              """
     end
