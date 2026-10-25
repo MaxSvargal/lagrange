@@ -72,7 +72,7 @@ fails on a difference or a step with no fix.
 | Step | Checks | Scope | Needs | Guards | Fix |
 |---|---|---|---|---|---|
 | `compile` | compiles with warnings as errors | whole |  |  | edit the file and line the compiler above |
-| `packages compile alone` | each kernel package compiles outside the umbrella (`agents/FR-440`, `platform/FR-004`) | whole |  |  | edit the package file and line the compiler above |
+| `packages compile alone` | kernel packages and the starter product compile alone (`agents/FR-440`, `platform/FR-004`, `platform/FR-065`) | whole |  |  | edit the package file and line the compiler above |
 | `deps.unlock` | no unused entry in mix.lock | whole |  |  | run `mix deps.unlock --unused` |
 | `format` | the formatter would change nothing | whole |  |  | run `mix format` |
 | `frozen corpus` | nothing under docs/legacy/ changed | whole |  | security | run `git restore --source=HEAD --staged --worktree docs/legacy` |

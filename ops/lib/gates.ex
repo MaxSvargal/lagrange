@@ -303,7 +303,7 @@ defmodule Ops.Gates do
       ),
       step(
         "packages compile alone",
-        "each kernel package compiles outside the umbrella (`agents/FR-440`, `platform/FR-004`)",
+        "kernel packages and the starter product compile alone (`agents/FR-440`, `platform/FR-004`, `platform/FR-065`)",
         run: fn _argv -> packages_compile_alone() end,
         fix: {:edit, "the package file and line the compiler above"}
       ),
@@ -661,6 +661,8 @@ defmodule Ops.Gates do
         {output, _status} -> Mix.raise("#{package}: compile failed\n" <> output)
       end
     end
+
+    Ops.Starter.check(@root)
   end
 
   defp package_surface do
