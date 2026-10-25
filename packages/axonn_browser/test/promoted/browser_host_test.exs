@@ -12,7 +12,7 @@ defmodule Axonn.Promoted.LetTheDesignerFindPicturesAndSeeItsPage.BrowserHostTest
   with a mechanism that records what it is asked; the confinement itself is
   Linux's.
   """
-  # Sync: S2 sets the browser package's host root in its application env.
+  # Sync: app_env -- S2 sets the browser package's host root in its application env.
   use ExUnit.Case, async: false
   @moduletag :tmp_dir
 

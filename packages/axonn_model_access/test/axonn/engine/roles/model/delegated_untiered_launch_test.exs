@@ -24,8 +24,7 @@ defmodule Axonn.Engine.Roles.Model.Delegated.UntieredLaunchTest do
   the first test and fail the second.
   """
   # keep:needs-lib-seam -- swaps (dynamic:key)
-  # Sync: app_env -- `put_config/2` swaps the storage root and the CLI command, which are global.
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
   import Axonn.ModelAccess.TestSupport.Config, only: [put_config: 2]
   # guards: the real agent CLI does not launch in a test run without its tier
 
