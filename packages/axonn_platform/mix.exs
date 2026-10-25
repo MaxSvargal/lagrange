@@ -12,6 +12,7 @@ defmodule AxonnPlatform.MixProject do
       test_ignore_filters: [~r{promoted/(.*/)?support/}],
       start_permanent: false,
       deps: deps(),
+      aliases: aliases(),
       lockfile: lockfile(),
       description:
         "The Axonn platform: accounts, tenancy, billing, metering, operators, " <>
@@ -74,6 +75,10 @@ defmodule AxonnPlatform.MixProject do
   defp lockfile do
     umbrella = Path.expand("../../mix.lock", __DIR__)
     if File.regular?(umbrella), do: umbrella, else: "mix.lock"
+  end
+
+  defp aliases do
+    [cheat_sheets: ["spark.cheat_sheets --extensions Axonn.Passkeys.Strategy,Axonn.Product.Dsl"]]
   end
 
   defp deps do

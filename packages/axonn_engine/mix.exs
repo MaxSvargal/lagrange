@@ -12,6 +12,7 @@ defmodule AxonnEngine.MixProject do
       test_ignore_filters: [~r{promoted/(.*/)?support/}],
       start_permanent: false,
       deps: deps(),
+      aliases: aliases(),
       lockfile: lockfile(),
       description:
         "The Axonn engine: the pipeline DSL, the behaviours a product implements " <>
@@ -36,8 +37,13 @@ defmodule AxonnEngine.MixProject do
     if File.regular?(umbrella), do: umbrella, else: "mix.lock"
   end
 
+  defp aliases do
+    [cheat_sheets: ["spark.cheat_sheets --extensions Axonn.Engine.Executors.Model.Dsl,Axonn.Engine.Flow.Dsl.Extension,Axonn.Engine.Flow.Observability,Axonn.Engine.Pipeline.Dsl.Extension"]]
+  end
+
   defp deps do
     [
+      {:igniter, "~> 0.6", only: [:dev, :test], runtime: false},
       {:gatehouse, path: "../../packages/gatehouse", only: :test},
       {:axonn_test_kit, path: "../../packages/axonn_test_kit", only: :test},
       {:axonn_resource, path: "../axonn_resource", env: Mix.env()},

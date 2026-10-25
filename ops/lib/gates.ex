@@ -661,9 +661,54 @@ defmodule Ops.Gates do
 
   defp package_surface do
     Mix.Task.rerun("gatehouse.api", [])
-    Mix.Task.rerun("ops.cheat_sheets", ["--check"])
+    cheat_sheets()
     Gatehouse.PackageSurface.main([], @root)
     Ops.KitSurface.main()
+  end
+
+  defp cheat_sheets do
+    for mix <- Path.wildcard(Path.join(@root, "packages/*/mix.exs")),
+        File.read!(mix) =~ "cheat_sheets:" do
+      dir = Path.dirname(mix)
+      package = Path.basename(dir)
+
+      case cheat_sheets_check(dir) do
+        {_output, 0} ->
+          Mix.shell().info("#{package}: cheat sheets match")
+
+        {output, _status} ->
+          Mix.raise(
+            "#{package}: a DSL cheat sheet is stale; run `mix cheat_sheets` in packages/#{package}\n" <>
+              output
+          )
+      end
+    end
+  end
+
+  defp cheat_sheets_check(dir) do
+    env = [{"MIX_ENV", "test"}, {"MIX_DEPS_PATH", Path.join(@root, "deps")}]
+
+    check = fn ->
+      System.cmd("mix", ["cheat_sheets", "--check"], cd: dir, env: env, stderr_to_stdout: true)
+    end
+
+    case check.() do
+      {output, status} when status != 0 ->
+        if output =~ "requires igniter" do
+          System.cmd("mix", ["deps.compile", "spark", "--force"],
+            cd: dir,
+            env: env,
+            stderr_to_stdout: true
+          )
+
+          check.()
+        else
+          {output, status}
+        end
+
+      ok ->
+        ok
+    end
   end
 
   # A subprocess: the sync's `--check` halts the VM when it would write.
