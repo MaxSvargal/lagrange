@@ -1,0 +1,54 @@
+defmodule Gatehouse.Tests.RepeatTest do
+  use ExUnit.Case, async: true
+
+  alias Gatehouse.Tests.Repeat
+
+  @tag :tmp_dir
+  @tag subject: "Gatehouse.Tests.Repeat.selection/4"
+  test "only a changed test file that exists under a product app's test tree is selected",
+       %{tmp_dir: root} do
+    for path <- [
+          "apps/a/test/widget_test.exs",
+          "apps/a/test/promoted/x/support/fixture/test/order_test.exs",
+          "apps/b/test/other_test.exs",
+          "packages/p/test/p_test.exs"
+        ] do
+      File.mkdir_p!(Path.dirname(Path.join(root, path)))
+      File.write!(Path.join(root, path), "")
+    end
+
+    changed = [
+      "apps/a/lib/widget.ex",
+      "apps/a/test/widget_test.exs",
+      "apps/a/test/widget_test.exs",
+      "apps/a/test/gone_test.exs",
+      "apps/a/test/support/helpers.ex",
+      "apps/a/test/promoted/x/support/fixture/test/order_test.exs",
+      "packages/p/test/p_test.exs"
+    ]
+
+    assert Repeat.selection(changed, root, ["apps/a"], ~r{promoted/(.*/)?support/}) ==
+             ["apps/a/test/widget_test.exs"]
+  end
+
+  @tag subject: "Gatehouse.Tests.Repeat.changed_dirs/2"
+  test "a package repeats when a changed path falls under it, and only then" do
+    dirs = ["packages/a", "packages/ab", "packages/c"]
+
+    assert Repeat.changed_dirs(dirs, ["packages/ab/lib/x.ex", "packages/c", "README.md"]) ==
+             ["packages/ab"]
+  end
+
+  @tag subject: "Gatehouse.Tests.Repeat.package_reports/3"
+  test "a seed that ran nothing and a test that follows the seed are each reported" do
+    failure = %{test: "test x (A)", file: "test/a_test.exs", detail: "boom", pool: nil}
+    results = [{1, [failure]}, {2, []}]
+
+    assert Repeat.package_reports("packages/a", 3, results) == [
+             "  packages/a: a seed ran no tests",
+             "  packages/a: test x (A) fails with --seed 1\nboom"
+           ]
+
+    assert Repeat.package_reports("packages/a", 2, [{1, [failure]}, {2, [failure]}]) == []
+  end
+end

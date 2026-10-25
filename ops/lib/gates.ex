@@ -987,42 +987,13 @@ defmodule Ops.Gates do
     end
   end
 
+  @test_ports ~w(AXONN_WEB_TEST_PORT AXONN_FRAME_TEST_PORT AXONN_GALLERY_TEST_PORT)
+
   defp package_repeat(runs) do
-    packages = Ops.PackageTests.packages(@root)
-
-    changed =
-      case Gatehouse.ChangedFiles.list("origin/main") do
-        {:ok, paths} ->
-          Enum.filter(packages, fn dir ->
-            Enum.any?(paths, &String.starts_with?(&1, dir <> "/"))
-          end)
-
-        {:error, _} ->
-          packages
-      end
-
-    reports =
-      changed
-      |> Task.async_stream(
-        fn dir ->
-          results =
-            Ops.PackageTests.seeded_runs(Path.join(@root, dir), runs,
-              side_by_side: true,
-              env: [{"MIX_DEPS_PATH", Path.join(@root, "deps")}]
-            )
-
-          List.duplicate("  #{dir}: a seed ran no tests", runs - length(results)) ++
-            for %{test: test, seed: seed} = report <- Ops.PackageTests.differing(results),
-                do: "  #{dir}: #{test} fails with --seed #{seed}\n#{report.detail}"
-        end,
-        timeout: :infinity,
-        max_concurrency: max(length(changed), 1)
-      )
-      |> Enum.flat_map(fn {:ok, lines} -> lines end)
-
-    if reports == [],
-      do: Mix.shell().info("package_repeat: #{length(changed)} changed packages steady"),
-      else: Mix.raise("tests whose outcome follows the seed:\n" <> Enum.join(reports, "\n"))
+    Gatehouse.Tests.Repeat.packages(@root, Ops.PackageTests.packages(@root), runs,
+      ports: @test_ports,
+      env: [{"MIX_DEPS_PATH", Path.join(@root, "deps")}]
+    )
   end
 
   defp product_tests(argv) do
@@ -1111,107 +1082,28 @@ defmodule Ops.Gates do
     |> elem(0)
   end
 
-  # A file steady under every seed is recorded as steady under the key of its
-  # closure's test-tree files, and as a pass under its full key: a lib edit reruns
-  # it once in `test.affected`, a test or support edit repeats it here. Files that share the machine (machine-global,
-  # `:tmp_dir`, Docker) are left to test.affected, which runs them once.
-  @repeat_batch 100
-
-  defp product_repeat(runs) do
-    with {:ok, paths} <- Gatehouse.ChangedFiles.list("origin/main") do
-      passes = Gatehouse.Tests.Store.default(@root)
-      steady = Path.join(Path.dirname(passes), "axonn-test-steady")
-      graph = Gatehouse.Tests.Affected.graph(@root, passes)
-
-      affected = repeat_selection(paths, @root)
-
-      selected = Gatehouse.Tests.Affected.part(graph, affected, :product)
-      global = affected -- selected
-
-      keys = %{
-        pass: Gatehouse.Tests.Closure.keys_in(graph, selected),
-        steady:
-          Gatehouse.Tests.Closure.keys_in(graph, selected, &Gatehouse.Tests.Closure.test_tree?/1)
-      }
-
-      due = Enum.reject(selected, &Gatehouse.Tests.Store.passed?(steady, keys.steady[&1]))
-
-      reports =
-        for {app, tests} <- Enum.group_by(due, &Gatehouse.Tests.Closure.app_dir/1),
-            report <- repeat_files(app, tests, runs, keys, steady, passes),
-            do: report
-
-      if reports == [],
-        do:
-          Mix.shell().info(
-            "product_repeat: #{length(selected)} selected product tests steady, " <>
-              "#{length(selected) - length(due)} already recorded, " <>
-              "#{length(global)} machine-global left to test.affected"
-          ),
-        else:
-          Mix.raise(
-            "tests that fail under every seed or follow the seed, and batches no seed ran:\n" <>
-              Enum.join(reports, "\n")
-          )
-    else
-      error ->
-        Mix.raise("product_repeat: no diff against origin/main: #{inspect(error)}")
-    end
-  end
-
   @fixture_tests ~r{promoted/(.*/)?support/|/contract/(support|fixtures)/}
 
-  @doc """
-  The changed `*_test.exs` files that exist under a product app's `test/`,
-  but the fixtures its `test_ignore_filters` keep out of the suite.
-  """
-  @spec repeat_selection([String.t()], Path.t()) :: [String.t()]
-  def repeat_selection(changed, root) do
-    for path <- Enum.sort(Enum.uniq(changed)),
-        String.ends_with?(path, "_test.exs"),
-        not Regex.match?(@fixture_tests, path),
-        Enum.any?(Ops.ProductTests.apps(), &String.starts_with?(path, &1 <> "/test/")),
-        File.regular?(Path.join(root, path)),
-        do: path
-  end
-
-  defp repeat_files(app, tests, runs, keys, steady, passes) do
-    dir = Path.join(@root, app)
-    files = Enum.map(tests, &Path.relative_to(&1, app))
-
-    Mix.shell().info(
-      "product_repeat: #{app}, #{length(files)} files x #{runs} seeds side by side"
+  defp product_repeat(runs) do
+    Gatehouse.Tests.Repeat.product(@root, runs,
+      apps: Ops.ProductTests.apps(),
+      ignore: @fixture_tests,
+      ports: @test_ports,
+      env: [{"AXONN_TEST_FRESH_DB", "1"}],
+      batch: repeat_batch_size(),
+      prepare: &assets_decided/3
     )
-
-    batches = tests |> Enum.zip(files) |> Enum.chunk_every(repeat_batch_size())
-    env = [{"AXONN_TEST_FRESH_DB", "1"} | assets_decided(app, dir, files)]
-    cases = max(div(System.schedulers_online(), runs * 2), 1)
-
-    batches
-    |> Enum.with_index(1)
-    |> Enum.group_by(fn {_batch, index} -> rem(index - 1, 2) end)
-    |> Enum.map(fn {lane, lane_batches} ->
-      Task.async(fn ->
-        for {batch, index} <- lane_batches,
-            report <-
-              repeat_batch(app, dir, batch, "#{index}/#{length(batches)}", runs, keys,
-                steady: steady,
-                passes: passes,
-                env: env,
-                max_cases: cases,
-                first_partition: lane * runs + 1
-              ),
-            do: report
-      end)
-    end)
-    |> Task.await_many(:infinity)
-    |> Enum.concat()
   end
+
+  @doc "`Gatehouse.Tests.Repeat.selection/4` over Axonn's product apps."
+  @spec repeat_selection([String.t()], Path.t()) :: [String.t()]
+  def repeat_selection(changed, root),
+    do: Gatehouse.Tests.Repeat.selection(changed, root, Ops.ProductTests.apps(), @fixture_tests)
 
   defp repeat_batch_size do
     case Integer.parse(System.get_env("AXONN_REPEAT_BATCH", "")) do
       {size, ""} when size > 0 -> size
-      _ -> @repeat_batch
+      _ -> 100
     end
   end
 
@@ -1229,65 +1121,6 @@ defmodule Ops.Gates do
   end
 
   defp assets_decided(_app, _dir, _files), do: []
-
-  defp repeat_batch(app, dir, batch, label, runs, keys, opts) do
-    files = Enum.map(batch, &elem(&1, 1))
-    steady = opts[:steady]
-    passes = opts[:passes]
-
-    results =
-      Ops.PackageTests.seeded_runs(dir, runs,
-        files: files,
-        side_by_side: true,
-        env: opts[:env],
-        max_cases: opts[:max_cases],
-        first_partition: opts[:first_partition],
-        progress: &Mix.shell().info("product_repeat: #{app} batch #{label} " <> &1)
-      )
-
-    failed =
-      for {_seed, failures} <- results, %{file: file} <- failures, into: MapSet.new(), do: file
-
-    if length(results) == runs do
-      for {test, file} <- batch, file not in failed do
-        Gatehouse.Tests.Store.record(steady, keys.steady[test])
-        Gatehouse.Tests.Store.record(passes, keys.pass[test])
-      end
-    end
-
-    unstarted =
-      if length(results) < runs,
-        do: ["  #{app} batch #{label}: #{runs - length(results)} of #{runs} seeds ran no tests"],
-        else: []
-
-    always =
-      for {seed, failures} <- Enum.take(results, 1),
-          %{test: test} <- failures,
-          Enum.all?(results, fn {_seed, other} -> Enum.any?(other, &(&1.test == test)) end),
-          do: "  #{app}: #{test} fails under every seed, --seed #{seed} among them"
-
-    %{seeded: seeded, load: load} =
-      Ops.PackageTests.settle(dir, results, env: [{"AXONN_TEST_FRESH_DB", "1"}])
-
-    for entry <- load, do: Mix.shell().info(Ops.PackageTests.load_line(entry))
-
-    reports =
-      unstarted ++
-        always ++
-        for %{test: test, seed: seed} = differing <- seeded,
-            do: "  #{app}: #{test} fails with --seed #{seed}#{starved(differing[:pool])}"
-
-    if reports != [] do
-      Mix.shell().info(
-        "product_repeat: #{app} batch #{label} ran, from #{app}:\n  " <> Enum.join(files, "\n  ")
-      )
-    end
-
-    reports
-  end
-
-  defp starved(nil), do: ""
-  defp starved(pool), do: " (#{pool})"
 
   defp where(dir, %{file: nil}), do: dir
   defp where(dir, %{file: file, line: nil}), do: "#{dir}/#{file}"

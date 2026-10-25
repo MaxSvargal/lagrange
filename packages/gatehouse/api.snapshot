@@ -346,6 +346,12 @@ fun Gatehouse.Tests.Quarantine.report/2
 fun Gatehouse.Tests.Quarantine.suites/1
 fun Gatehouse.Tests.Quarantine.tags/1
 fun Gatehouse.Tests.Recorder.attach/0
+fun Gatehouse.Tests.Repeat.changed_dirs/2
+fun Gatehouse.Tests.Repeat.package_reports/3
+fun Gatehouse.Tests.Repeat.packages/3
+fun Gatehouse.Tests.Repeat.packages/4
+fun Gatehouse.Tests.Repeat.product/3
+fun Gatehouse.Tests.Repeat.selection/4
 fun Gatehouse.Tests.RuleTests.census/1
 fun Gatehouse.Tests.Settings.app_dir/2
 fun Gatehouse.Tests.Settings.build/2
@@ -454,6 +460,7 @@ module Gatehouse.Tests.Lanes
 module Gatehouse.Tests.Lanes.Table
 module Gatehouse.Tests.Quarantine
 module Gatehouse.Tests.Recorder
+module Gatehouse.Tests.Repeat
 module Gatehouse.Tests.RuleTests
 module Gatehouse.Tests.Settings
 module Gatehouse.Tests.Speed
