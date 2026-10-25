@@ -13,7 +13,7 @@ defmodule Gatehouse.Bookkeeping do
   | `:surface`, `:bytes`, `:keyed` | the first word |
   | `:prose` | `kind\\|key`, a `block` row whole |
   | `:scalar` | the file |
-  | `:package_surface` | the row; an `env` row, `env <file>` |
+  | `:package_surface` | the row; an `env` or `dslerror` row, `<kind> <file>` |
   | `:baseline` | the tab-separated columns before the count |
   | `:register` | the row; rows only join |
   | `:ledger` | the first two tab-separated columns |
@@ -162,14 +162,13 @@ defmodule Gatehouse.Bookkeeping do
 
   defp key_values(:scalar, body), do: {"", [body]}
 
-  defp key_values(:package_surface, "env " <> _ = body) do
+  defp key_values(:package_surface, body) do
     case String.split(body) do
-      ["env", file, count] -> {"env " <> file, [count]}
+      [kind, file, count] when kind in ["env", "dslerror"] -> {kind <> " " <> file, [count]}
       _ -> {body, []}
     end
   end
 
-  defp key_values(:package_surface, body), do: {body, []}
   defp key_values(:register, body), do: {body, []}
 
   defp key_values(:ledger, body) do

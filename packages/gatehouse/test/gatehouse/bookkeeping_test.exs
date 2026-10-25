@@ -12,7 +12,8 @@ defmodule Gatehouse.BookkeepingTest do
       scalar: ["**/*.ceiling"],
       baseline: ["baselines/*.tsv"],
       ledger: ["promoted.tsv"],
-      lock: ["obligations.lock"]
+      lock: ["obligations.lock"],
+      package_surface: ["pkg/surface.baseline"]
     ],
     hints: %{
       "graph.tsv" => "mix graph --write-baseline",
@@ -133,6 +134,16 @@ defmodule Gatehouse.BookkeepingTest do
 
     assert text =~
              "<<<<<<< ours\nDesign\tEngine\t170\n=======\nDesign\tEngine\t165\n>>>>>>> theirs; re-measure: mix graph --write-baseline\n"
+  end
+
+  test "both sides change one dslerror row: that row alone conflicts", %{settings: s} do
+    base = "unused Pkg.a/0\ndslerror lib/a.ex 2\nenv lib/b.ex 1\n"
+    ours = edit(base, "dslerror lib/a.ex 2", "dslerror lib/a.ex 1")
+    theirs = edit(base, "dslerror lib/a.ex 2", "dslerror lib/a.ex 3")
+
+    assert {:conflict, text} = Bookkeeping.merge("pkg/surface.baseline", base, ours, theirs, 7, s)
+    assert markers(text) == 1
+    assert text =~ "<<<<<<< ours\ndslerror lib/a.ex 1\n=======\ndslerror lib/a.ex 3\n"
   end
 
   @ledger "promoted.tsv"
