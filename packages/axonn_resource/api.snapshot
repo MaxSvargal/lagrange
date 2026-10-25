@@ -154,6 +154,7 @@ fun Mix.Tasks.Effects.Check.message/2
 module Axonn.AshOpts
 module Axonn.Checksum
 module Axonn.Config
+module Axonn.Domain
 module Axonn.Env
 module Axonn.Owner
 module Axonn.Owner.Drain

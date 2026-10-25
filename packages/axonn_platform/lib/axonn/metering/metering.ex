@@ -21,7 +21,8 @@ defmodule Axonn.Metering do
 
   Meters are the product's declaration (`meters/0`).
   """
-  use Ash.Domain
+  use Axonn.Domain,
+    boundary: [check: [in: false, out: false]]
 
   resources do
     resource Axonn.Metering.ConsumptionRecord do

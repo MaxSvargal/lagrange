@@ -7,7 +7,9 @@ defmodule Axonn.Billing do
   provider set up billing is off: the webhook route answers 404 and every
   tenant keeps its plan.
   """
-  use Ash.Domain, otp_app: :axonn
+  use Axonn.Domain,
+    ash: [otp_app: :axonn],
+    boundary: [check: [in: false, out: false]]
 
   require Ash.Query
 

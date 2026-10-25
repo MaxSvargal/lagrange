@@ -62,6 +62,7 @@ fun Gatehouse.BoundaryOptOuts.measure_at/2
 fun Gatehouse.BoundaryOptOuts.read/1
 fun Gatehouse.BoundaryOptOuts.render/1
 fun Gatehouse.BoundaryOptOuts.scan/2
+fun Gatehouse.BoundaryOptOuts.scan/3
 fun Gatehouse.BoundaryOptOuts.settings/0
 fun Gatehouse.BoundaryOptOuts.settings/1
 fun Gatehouse.BoundaryOptOuts.verdict/4

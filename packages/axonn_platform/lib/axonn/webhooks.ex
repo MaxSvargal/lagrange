@@ -4,7 +4,9 @@ defmodule Axonn.Webhooks do
   `webhooks/FR-004`): a tenant's endpoints, one delivery per event and
   endpoint, and the receipt that makes an inbound event process once.
   """
-  use Ash.Domain, otp_app: :axonn
+  use Axonn.Domain,
+    ash: [otp_app: :axonn],
+    boundary: [check: [in: false, out: false]]
 
   alias Axonn.Webhooks.Delivery
   alias Axonn.Webhooks.Endpoint
