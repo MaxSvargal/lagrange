@@ -42,6 +42,24 @@ defmodule AxonnBrowser.BrowserSandboxTest do
     end
   end
 
+  defmodule Admission do
+    @moduledoc false
+
+    def admit(mechanism, sandbox) do
+      send(self(), {:admitted, mechanism, sandbox.memory_limit_mb})
+
+      case Process.get(:admission_answer, :admit) do
+        :admit -> {:ok, :holder}
+        :refuse -> {:error, :no_capacity}
+      end
+    end
+
+    def discharge(holder) do
+      send(self(), {:discharged, holder})
+      :ok
+    end
+  end
+
   setup %{tmp_dir: root} do
     previous = Application.get_env(:axonn_browser, BrowserSandbox)
     on_exit(fn -> restore(previous) end)
@@ -110,5 +128,40 @@ defmodule AxonnBrowser.BrowserSandboxTest do
 
     assert :ok = BrowserSandbox.close(session, "test")
     refute File.exists?(dir)
+  end
+
+  @tag criterion: "sandbox/FR-283/S1"
+  test "a run is admitted before it starts and gives its room back on close", %{root: root} do
+    host(root)
+    install(root)
+
+    Process.put(:admission_answer, :refuse)
+    refused = BrowserSandbox.workspace("browser-admission-refused")
+
+    assert {:error, :no_capacity} =
+             BrowserSandbox.open(refused,
+               mechanism: Mechanism,
+               owner_ref: "test",
+               admission: Admission
+             )
+
+    assert_received {:admitted, Mechanism, _memory_mb}
+    refute_received {:discharged, _holder}
+
+    Process.put(:admission_answer, :admit)
+    dir = BrowserSandbox.workspace("browser-admission")
+
+    assert {:ok, session} =
+             BrowserSandbox.open(dir,
+               mechanism: Mechanism,
+               owner_ref: "test",
+               admission: Admission
+             )
+
+    assert_received {:admitted, Mechanism, memory_mb} when is_integer(memory_mb)
+    refute_received {:discharged, _holder}
+
+    assert :ok = BrowserSandbox.close(session, "test")
+    assert_received {:discharged, :holder}
   end
 end
