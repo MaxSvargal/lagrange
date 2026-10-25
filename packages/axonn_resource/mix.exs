@@ -46,6 +46,7 @@ defmodule AxonnResource.MixProject do
       {:axonn_test_kit, path: "../../packages/axonn_test_kit", only: :test},
       {:ash, "~> 3.0"},
       {:ash_postgres, "~> 2.0"},
+      {:boundary, "~> 0.10", runtime: false},
       {:ash_state_machine, "~> 0.2", only: :test},
       {:picosat_elixir, "~> 0.2", only: :test},
       {:ex_doc, "~> 0.34", only: :dev, runtime: false, optional: true}
