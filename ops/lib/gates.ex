@@ -1058,11 +1058,17 @@ defmodule Ops.Gates do
     end
   end
 
-  @doc "The changed `*_test.exs` files that exist under a product app's `test/`."
+  @fixture_tests ~r{promoted/(.*/)?support/|/contract/(support|fixtures)/}
+
+  @doc """
+  The changed `*_test.exs` files that exist under a product app's `test/`,
+  but the fixtures its `test_ignore_filters` keep out of the suite.
+  """
   @spec repeat_selection([String.t()], Path.t()) :: [String.t()]
   def repeat_selection(changed, root) do
     for path <- Enum.sort(Enum.uniq(changed)),
         String.ends_with?(path, "_test.exs"),
+        not Regex.match?(@fixture_tests, path),
         Enum.any?(Ops.ProductTests.apps(), &String.starts_with?(path, &1 <> "/test/")),
         File.regular?(Path.join(root, path)),
         do: path

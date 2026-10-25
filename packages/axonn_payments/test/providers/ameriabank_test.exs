@@ -1,6 +1,7 @@
 # guards: design/FR-433, AmeriaBank payments in exact dram under one order number
 defmodule AxonnPayments.Providers.AmeriaBankTest do
-  use ExUnit.Case, async: true
+  # Sync: node_global -- MemoryOrderNumbers and the AmeriaBank stub are named processes shared by the whole run.
+  use ExUnit.Case, async: false
 
   import ExUnit.CaptureLog
   import AxonnTestKit.Config, only: [with_config: 2, without_config: 2]

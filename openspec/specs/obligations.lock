@@ -3823,6 +3823,9 @@ sandbox/FR-278	0b21c080a9a0
 	sandbox/FR-278/S1	15b3a67f3076
 	sandbox/FR-278/S2	1ec04a7d2125
 	sandbox/FR-278/S3	89ddf9212aeb
+sandbox/FR-283	74f343f19869
+	sandbox/FR-283/S1	0e659c12d7a8
+	sandbox/FR-283/S2	0204592c5799
 studio-composer: The briefing form draws the answers the stage offered, and never its own	8f29bb5cb309
 	studio/briefing-options/S1	d99d5af53f2c
 	studio/briefing-options/S2	76818bb6865e

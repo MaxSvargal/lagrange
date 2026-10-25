@@ -372,6 +372,8 @@
       Axonn.Hosting.Publish.Walker,
       Axonn.Hosting.RefusalCollector,
       Axonn.Hosting.Registry,
+      Axonn.Hosting.ReencryptCredentials,
+      Axonn.Hosting.RestoreGaps,
       Axonn.Hosting.Schema,
       Axonn.Hosting.Script,
       Axonn.Hosting.Senders.SendEnvironmentStoppedEmail,

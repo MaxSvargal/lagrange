@@ -92,6 +92,7 @@ fun Axonn.Accounts.Notification.Mail.project_notifications_url/1
 fun Axonn.Accounts.Notification.Mail.put_language/2
 fun Axonn.Accounts.Notification.Telegram.available?/0
 fun Axonn.Accounts.Notification.Telegram.deep_link/1
+fun Axonn.Accounts.Notification.Telegram.operator_chat_id/0
 fun Axonn.Accounts.Notification.Telegram.set_webhook/1
 fun Axonn.Accounts.Notification.Telegram.webhook_secret/0
 fun Axonn.Accounts.Notification.recipients/3

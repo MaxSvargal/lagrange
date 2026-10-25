@@ -17,6 +17,9 @@ fun AxonnTestKit.Database.committing_tenant/1
 fun AxonnTestKit.Database.committing_tenant/2
 fun AxonnTestKit.Database.dead_run_databases/2
 fun AxonnTestKit.Database.delete_tenant!/2
+fun AxonnTestKit.Database.image/0
+fun AxonnTestKit.Database.image/1
+fun AxonnTestKit.Database.image/2
 fun AxonnTestKit.Database.mix_build/2
 fun AxonnTestKit.Database.mix_build/3
 fun AxonnTestKit.Database.open/2

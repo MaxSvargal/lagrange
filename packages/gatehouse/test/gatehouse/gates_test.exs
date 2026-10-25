@@ -3,12 +3,6 @@ defmodule Gatehouse.GatesTest do
 
   alias Gatehouse.{Gates, Result, Step}
 
-  setup do
-    shell = Mix.shell()
-    Mix.shell(Mix.Shell.Process)
-    on_exit(fn -> Mix.shell(shell) end)
-  end
-
   defp pass(name, opts \\ []),
     do: struct!(Step, [name: name, run: fn _ -> :ok end, fix: {:edit, "x"}] ++ opts)
 

@@ -5,7 +5,8 @@ defmodule Axonn.Engine.StageRunnerBootTest do
   child spec carries `max_children: concurrency`, and a cap that is not a
   positive integer refuses to boot.
   """
-  use ExUnit.Case, async: true
+  # Sync: named_process -- swaps the node-wide stage supervisor for a capped one, killing every running stage.
+  use ExUnit.Case, async: false
 
   alias Axonn.Engine.StageRunner
 

@@ -12,7 +12,6 @@ defmodule AxonnTestKit.Database do
   `AXONN_TEST_FRESH_SERVER=1` gives a run a server of its own.
   """
 
-  @image "pgvector/pgvector:pg18"
   @shared_name "axonn-test-pg"
   @server_label "axonn.test.server"
   @owner_label "axonn.test.owner"
@@ -55,6 +54,31 @@ defmodule AxonnTestKit.Database do
   def unavailable do
     "no test database: install Docker so the test kit can start one, " <>
       "or set DATABASE_URL (or AXONN_DB_HOST) to a PostgreSQL server you run"
+  end
+
+  @doc """
+  The server image a run starts: `AXONN_POSTGRES_IMAGE` in `env`, else the
+  same key of the nearest `services.env` above `dir`. Raises naming both when
+  neither exists.
+  """
+  @spec image(map(), Path.t()) :: String.t()
+  def image(env \\ System.get_env(), dir \\ File.cwd!()) do
+    with nil <- env["AXONN_POSTGRES_IMAGE"],
+         path when is_binary(path) <- AxonnTestKit.ServicePin.nearest(dir),
+         image when is_binary(image) <-
+           path
+           |> File.read!()
+           |> AxonnTestKit.ServicePin.parse()
+           |> Map.get("AXONN_POSTGRES_IMAGE") do
+      image
+    else
+      image when is_binary(image) ->
+        image
+
+      _ ->
+        raise "no test database image: set AXONN_POSTGRES_IMAGE, or add " <>
+                "AXONN_POSTGRES_IMAGE to a services.env at or above #{Path.expand(dir)}"
+    end
   end
 
   @doc """
@@ -134,7 +158,7 @@ defmodule AxonnTestKit.Database do
       |> Enum.map(&{Path.basename(&1), read_or_empty(&1)})
       |> Enum.sort()
       |> Enum.map(fn {name, contents} -> [name, 0, contents, 0] end)
-      |> then(&sha256([@image, 0 | &1]))
+      |> then(&sha256([image(), 0 | &1]))
 
     @template_prefix <> binary_part(digest, 0, 16)
   end
@@ -330,7 +354,7 @@ defmodule AxonnTestKit.Database do
         "POSTGRES_PASSWORD=postgres",
         "--entrypoint",
         "sh",
-        @image,
+        image(),
         "-c",
         idle_watch() <> "exec docker-entrypoint.sh postgres \"$@\"",
         name
@@ -696,16 +720,16 @@ defmodule AxonnTestKit.Database do
       {out, status} -> Mix.raise("the docker daemon is not responding (#{status}):\n\n#{out}")
     end
 
-    case System.cmd("docker", ["image", "inspect", @image], stderr_to_stdout: true) do
+    case System.cmd("docker", ["image", "inspect", image()], stderr_to_stdout: true) do
       {_, 0} ->
         :ok
 
       {_, _} ->
-        Mix.shell().info("==> pulling #{@image}, which is not in the local image store")
+        Mix.shell().info("==> pulling #{image()}, which is not in the local image store")
 
-        case System.cmd("docker", ["pull", @image], into: IO.binstream(:stdio, :line)) do
+        case System.cmd("docker", ["pull", image()], into: IO.binstream(:stdio, :line)) do
           {_, 0} -> :ok
-          {_, status} -> Mix.raise("`docker pull #{@image}` failed with status #{status}.")
+          {_, status} -> Mix.raise("`docker pull #{image()}` failed with status #{status}.")
         end
     end
   end

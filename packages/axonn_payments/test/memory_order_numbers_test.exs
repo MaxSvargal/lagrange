@@ -1,5 +1,6 @@
 defmodule AxonnPayments.MemoryOrderNumbersTest do
-  use ExUnit.Case, async: true
+  # Sync: node_global -- AxonnPayments.Test.MemoryOrderNumbers is one named process for the whole run.
+  use ExUnit.Case, async: false
   use ExUnitProperties
 
   alias AxonnPayments.Test.MemoryOrderNumbers

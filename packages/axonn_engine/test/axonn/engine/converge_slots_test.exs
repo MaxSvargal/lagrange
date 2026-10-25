@@ -9,7 +9,8 @@ defmodule Axonn.Engine.ConvergeSlotsTest do
   either to an arbitrary value, and a leaked or lost slot is exactly what
   the pass exists to repair.
   """
-  use Axonn.Engine.Test.DataCase, async: true
+  # Sync: node_global -- the reconcile pass rewrites every counter it can see, the committing tests' tenants included.
+  use Axonn.Engine.Test.DataCase, async: false
   # guards: agents-runs requirement: the tenant counter moves and can be reconciled
   use ExUnitProperties
 

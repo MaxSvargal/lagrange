@@ -6,7 +6,7 @@ defmodule Axonn.Accounts.Notification.Telegram do
   `{:retry_after, seconds}`.
 
   Configured by `config :axonn, Axonn.Accounts.Notification.Telegram,
-  bot_token:, bot_username:, webhook_secret:`; a release without a bot token
+  bot_token:, bot_username:, webhook_secret:, operator_chat_id:`; a release without a bot token
   has no Telegram channel.
   """
   @behaviour Axonn.Accounts.Notification.Channel
@@ -20,6 +20,10 @@ defmodule Axonn.Accounts.Notification.Telegram do
   @doc "Whether this release has a bot."
   @spec available?() :: boolean()
   def available?, do: config(:bot_token) not in [nil, ""]
+
+  @doc "The operator chat that in-app alerts are posted to, or nil (`observability/FR-005`)."
+  @spec operator_chat_id() :: String.t() | nil
+  def operator_chat_id, do: config(:operator_chat_id)
 
   @doc "The bot link that carries `token` to `/start`."
   @spec deep_link(String.t()) :: String.t()

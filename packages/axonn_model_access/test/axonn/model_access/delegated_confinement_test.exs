@@ -501,7 +501,7 @@ defmodule Axonn.ModelAccess.DelegatedConfinementTest do
   # is evaluated against the file that is actually exec'd. Debian merges `/bin`
   # into `/usr/bin` -- `/bin -> usr/bin` -- so the probe's argv reads
   # `/usr/bin/sleep <duration>` and a `^/bin/sleep` anchor matches nothing.
-  # MEASURED 2026-08-23 inside `docker/compose.isolation.yml`, one probe live:
+  # MEASURED 2026-08-23 inside the isolation harness, one probe live:
   #
   #     pgrep -c -f '^/bin/sleep 7201'      -> 0
   #     pgrep -c -f '^/usr/bin/sleep 7201'  -> 1

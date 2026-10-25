@@ -25,6 +25,15 @@ many tenants. Further stacks arrive behind adapters (Principle VI).
 Pin exact versions in `mix.lock` and re-verify compatibility before bumping
 anything the project has flagged as fragile.
 
+Service versions (Postgres, pgvector, pgbouncer, Caddy, mise, Garage and every
+compose or Dockerfile image) are pinned once, in `services.env`; Ansible,
+compose, the Dockerfiles and the test kit read it. Bump with the operator's
+cadence: a security fix within 7 days, other patches monthly in one batch.
+The weekly `services-outdated` GitLab schedule (`SERVICES_OUTDATED=1`) runs
+`mix services.outdated`; red means a pin is behind and the job prints the
+lines to paste. Paste them, run `mix test` on `service_pin_test.exs`, and
+provision once so the read-backs confirm the host.
+
 ## Where things live
 
 ```

@@ -6,10 +6,6 @@ defmodule Gatehouse.CatchesTest do
   @moduletag :tmp_dir
 
   setup %{tmp_dir: dir} do
-    shell = Mix.shell()
-    Mix.shell(Mix.Shell.Process)
-    on_exit(fn -> Mix.shell(shell) end)
-
     main = Path.join(dir, "main")
     File.mkdir_p!(main)
     git!(main, ~w(init -q))
