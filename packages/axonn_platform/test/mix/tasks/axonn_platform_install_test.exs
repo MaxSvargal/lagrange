@@ -1,6 +1,7 @@
 defmodule Mix.Tasks.AxonnPlatform.InstallTest do
   @moduledoc "`mix axonn_platform.install` writes a starter product (`platform/FR-065`)."
-  use ExUnit.Case, async: true
+  # Sync: node_global -- Igniter's project build disturbs the shared Mix and code state the async suites read.
+  use ExUnit.Case, async: false
 
   import Igniter.Test
 
@@ -17,6 +18,7 @@ defmodule Mix.Tasks.AxonnPlatform.InstallTest do
     test/test/summarize_test.exs
   )
 
+  @tag subject: "platform/FR-065/writes-the-declaration-boot-repo-note-and-the-summarize"
   test "writes the declaration, boot, repo, Note and the summarize pipeline" do
     igniter = Igniter.compose_task(test_project(), "axonn_platform.install", [])
 
@@ -31,6 +33,7 @@ defmodule Mix.Tasks.AxonnPlatform.InstallTest do
     assert_creates(igniter, "lib/test/summarize.ex", file_contents("lib/test/summarize.ex"))
   end
 
+  @tag subject: "platform/FR-065/packages-takes-the-frameworks-packages-by-path"
   test "--packages takes the framework's packages by path" do
     test_project()
     |> Igniter.compose_task("axonn_platform.install", ["--packages", "../packages"])
@@ -39,6 +42,7 @@ defmodule Mix.Tasks.AxonnPlatform.InstallTest do
     """)
   end
 
+  @tag subject: "platform/FR-065/the-getting-started-guide-lists-the-installers-files"
   test "the getting-started guide lists exactly the files the installer writes" do
     guide = File.read!(Path.expand("../../../documentation/getting-started.md", __DIR__))
     listed = for [_, path] <- Regex.scan(~r/^\| `([^`]+)` \|/m, guide), do: path

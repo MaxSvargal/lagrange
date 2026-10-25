@@ -36,7 +36,6 @@ defmodule Axonn.Promoted.RunTheSerialTestsAsync.CommittingTenantTest do
   alias AxonnTestKit.Database
 
   @moduletag :committing
-  @moduletag scenario: "testing/FR-083/S1"
 
   defp insert!(tenant, body) do
     Repo.query!("INSERT INTO tenant_notes (id, tenant_id, body, inserted_at) VALUES ($1, $2, $3, now())", [
@@ -51,6 +50,7 @@ defmodule Axonn.Promoted.RunTheSerialTestsAsync.CommittingTenantTest do
     n
   end
 
+  @tag scenario: "testing/FR-083/S1-writers"
   test "two writers race on the test's own tenant and both commit" do
     tenant = Database.committing_tenant(Repo)
     parent = self()
@@ -68,6 +68,7 @@ defmodule Axonn.Promoted.RunTheSerialTestsAsync.CommittingTenantTest do
     assert count(tenant) == 40
   end
 
+  @tag scenario: "testing/FR-083/S1-delete"
   property "deleting a tenant removes its rows and keeps every other tenant's" do
     check all own <- integer(0..8),
               others <- list_of(integer(0..5), min_length: 1, max_length: 4),
