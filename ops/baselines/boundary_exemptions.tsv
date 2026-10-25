@@ -5,6 +5,3 @@ docker/sandbox-prewarm	image build helper, no lib of its own
 spikes/native-clients/*	throwaway spikes, not part of the product
 spikes/native-clients/server/vendor/axonn_kit	vendored copy inside a spike
 apps/axonn/test_fixtures/second_product	test fixture product, compiled only by the tests that use it
-apps/axonn_admin	adopt in wave 2 (run-the-boundary-compiler-in-every-package)
-apps/axonn_web	adopt in wave 2 (run-the-boundary-compiler-in-every-package)
-apps/reelsberry	adopt in wave 2 (run-the-boundary-compiler-in-every-package)
