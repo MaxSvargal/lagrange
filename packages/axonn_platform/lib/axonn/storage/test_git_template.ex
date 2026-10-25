@@ -7,6 +7,7 @@ if Mix.env() == :test do
     `setup {Axonn.Storage.TestGitTemplate, :install}`, then `copy!/1`. The tag
     `template_files` (path => contents) seeds the baseline commit.
     """
+    @moduledoc tier: :internal
 
     @doc false
     def ensured(%{module: module} = context) do

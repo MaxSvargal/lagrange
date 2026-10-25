@@ -20,6 +20,7 @@ defmodule Axonn.Assets.Checks.OwnsBothSides do
   ⚠️ This check is why the join is a resource: a `many_to_many` through an
   unmanaged table has nowhere to hang it.
   """
+  @moduledoc tier: :internal
   use Ash.Policy.SimpleCheck
 
   alias Axonn.Assets.Asset

@@ -1,5 +1,6 @@
 defmodule AxonnWeb.Shell.Live.TranscriptPane.Host.Bare do
   @moduledoc "A host with no product behind it: no template, no steers, no revisions."
+  @moduledoc tier: :internal
   @behaviour AxonnWeb.Shell.Live.TranscriptPane.Host
 
   @impl true

@@ -4,6 +4,7 @@ defmodule Axonn.Operators.Changes.EnrollPasskey do
   transaction (`operators/FR-014`): a response that does not verify fails the
   enrollment and leaves the link usable.
   """
+  @moduledoc tier: :internal
   use Ash.Resource.Change
 
   @impl true

@@ -13,6 +13,7 @@ if Mix.env() == :test do
 
     Other options pass to `ExUnit.Case`.
     """
+    @moduledoc tier: :extension
 
     alias Axonn.Examples.{Derive, Given, Info, Properties, Verifiers}
 

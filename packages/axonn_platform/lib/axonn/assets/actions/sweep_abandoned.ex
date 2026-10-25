@@ -5,6 +5,7 @@ defmodule Axonn.Assets.Actions.SweepAbandoned do
   deleted before the row, as `assets/FR-006` orders a removal. An asset whose
   object the store refused to remove keeps its row for the next sweep.
   """
+  @moduledoc tier: :internal
   use Ash.Resource.Actions.Implementation
 
   require Logger

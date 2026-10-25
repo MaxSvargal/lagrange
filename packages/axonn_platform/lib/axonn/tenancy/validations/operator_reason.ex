@@ -5,6 +5,7 @@ defmodule Axonn.Tenancy.Validations.OperatorReason do
   The operator audit would also refuse, but this error names the action's
   `reason` field, which the admin form shows.
   """
+  @moduledoc tier: :internal
   use Ash.Resource.Validation
 
   @impl true

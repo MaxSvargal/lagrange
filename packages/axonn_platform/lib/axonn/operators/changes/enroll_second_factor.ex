@@ -3,6 +3,7 @@ defmodule Axonn.Operators.Changes.EnrollSecondFactor do
   Stores `:enroll`'s TOTP secret once a code from it is confirmed. The secret is stored encrypted; the confirmed
   code's step is recorded, so that code cannot also sign in.
   """
+  @moduledoc tier: :internal
   use Ash.Resource.Change
 
   alias Axonn.Operators.Totp

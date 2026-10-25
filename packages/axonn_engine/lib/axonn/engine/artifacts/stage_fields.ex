@@ -1,5 +1,6 @@
 defmodule Axonn.Engine.Artifacts.StageFields do
   @moduledoc "Extracts the engine's durable artifact types from a stage's own fields (`agents/FR-439`)."
+  @moduledoc tier: :internal
 
   @doc "The stage's `output` field."
   @spec output(term(), map()) :: {:ok, map()} | :none

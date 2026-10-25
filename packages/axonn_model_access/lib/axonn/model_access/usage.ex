@@ -14,6 +14,7 @@ defmodule Axonn.ModelAccess.Usage do
   `:self_reported` is not `:platform_observed`. `total_cost_usd` is the
   harness's own estimate, so the delegated path is always `:self_reported`.
   """
+  @moduledoc tier: :internal
 
   alias Axonn.ModelAccess.Usage
 

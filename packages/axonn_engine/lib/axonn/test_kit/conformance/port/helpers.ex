@@ -7,6 +7,7 @@ if Mix.env() == :test do
     adapter's message shape would be the live adapter's transport leaking
     into a suite that both adapters have to pass.
     """
+    @moduledoc tier: :internal
 
     alias Axonn.Engine.Port.AgentRuns
     alias Axonn.Engine.Port.Subscription

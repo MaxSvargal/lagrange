@@ -1,8 +1,10 @@
 defmodule AxonnAdminWeb.ClientErrorLive.Filters do
   @moduledoc "The browser error list's filters."
+  @moduledoc tier: :internal
 
   defmodule Tenant do
     @moduledoc "Filters errors by tenant."
+    @moduledoc tier: :internal
     use AshBackpex.Filters.Select
 
     @impl Backpex.Filter

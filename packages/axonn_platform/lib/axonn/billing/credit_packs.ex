@@ -5,6 +5,7 @@ defmodule Axonn.Billing.CreditPacks do
   grant once the payment is confirmed, and the draw that settles a period's
   consumption past the allowance against grants, soonest-expiring first.
   """
+  @moduledoc tier: :internal
 
   require Ash.Query
   require Logger

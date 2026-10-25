@@ -1,5 +1,6 @@
 defmodule Axonn.ModelAccess.Credentials.Env do
   @moduledoc "Credentials read from the OS environment through `Axonn.Env` (`testing/FR-049`)."
+  @moduledoc tier: :internal
   @behaviour Axonn.ModelAccess.Credentials
 
   @impl true

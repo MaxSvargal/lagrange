@@ -1,5 +1,6 @@
 defmodule AxonnAdminWeb.ProductAdmin.Verifiers do
   @moduledoc "Shapes a product admin declaration's error so it names the value and the declaring file."
+  @moduledoc tier: :internal
 
   alias Spark.Dsl.Verifier
 

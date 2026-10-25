@@ -9,6 +9,7 @@ defmodule Axonn.Tenancy.Changes.EmitLifecycleTelemetry do
   `actor_id` is `nil` when the transition had no actor (operator path, worker,
   migration). Only the id travels: an actor struct carries secrets.
   """
+  @moduledoc tier: :internal
   use Ash.Resource.Change
 
   @impl true

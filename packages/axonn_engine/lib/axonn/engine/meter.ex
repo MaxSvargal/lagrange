@@ -8,6 +8,7 @@ defmodule Axonn.Engine.Meter do
   `resources: [consumption: ..., consumption_table: ...]` names the
   consumption resource the engine's figures read and its table, at compile time.
   """
+  @moduledoc tier: :extension
 
   @type standing :: %{required(:hard_limit?) => boolean(), optional(atom()) => term()}
   @type lift :: %{required(:amount_usd) => Decimal.t(), optional(atom()) => term()}

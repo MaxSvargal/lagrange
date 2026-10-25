@@ -14,6 +14,7 @@ defmodule Axonn.Engine.Run.Preparations.OnlyThePassTenant do
   scheduler calls `set_tenant/2` after `for_read/4` while its worker sets it
   first, so only a hook sees the same tenant in both.
   """
+  @moduledoc tier: :internal
 
   use Ash.Resource.Preparation
 

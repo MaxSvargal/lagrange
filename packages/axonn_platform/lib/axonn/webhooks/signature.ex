@@ -3,6 +3,7 @@ defmodule Axonn.Webhooks.Signature do
   Standard Webhooks signing and verification (`webhooks/FR-001`): HMAC-SHA256
   over `id.timestamp.body`, keyed by the base64 part of a `whsec_` secret.
   """
+  @moduledoc tier: :internal
 
   @tolerance 300
 

@@ -17,6 +17,7 @@ defmodule Axonn.Accounts.Invitation.Changes.GrantMembership do
   `:grant` upserts on `(user_id, tenant_id)`, so accepting into an organization
   the user is already in yields exactly one membership.
   """
+  @moduledoc tier: :internal
   use Ash.Resource.Change
 
   require Logger

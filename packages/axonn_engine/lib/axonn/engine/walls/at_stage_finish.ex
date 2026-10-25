@@ -11,6 +11,7 @@ defmodule Axonn.Engine.Walls.AtStageFinish do
   ⚠️ The stage's tool calls are read in pages of `@page` by `seq`, folding as
   it goes: a long coder stage can hold thousands of them.
   """
+  @moduledoc tier: :internal
 
   require Ash.Query
   require Logger

@@ -5,6 +5,7 @@ defmodule AxonnAdminWeb.ClientErrorLive do
   it has one. Read-only: errors are telemetry, purged thirty days after they
   were last seen.
   """
+  @moduledoc tier: :internal
   use AxonnAdminWeb.LiveResource
 
   alias AxonnAdminWeb.ClientErrorLive.Filters

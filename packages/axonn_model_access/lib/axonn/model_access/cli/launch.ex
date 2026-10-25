@@ -10,6 +10,7 @@ defmodule Axonn.ModelAccess.Cli.Launch do
   The child's stdin is a FIFO made by `Axonn.ModelAccess.Cli.Input` and opened
   by the launch shell, because muontrap holds the wrapper's own stdin.
   """
+  @moduledoc tier: :internal
 
   alias Axonn.ModelAccess.Backend
   alias Axonn.ModelAccess.Cli.Env

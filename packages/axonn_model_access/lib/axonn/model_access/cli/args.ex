@@ -6,6 +6,7 @@ defmodule Axonn.ModelAccess.Cli.Args do
   this module's own block (`max_arg_bytes/0`) and the model pins
   (`Axonn.ModelAccess.Pins`).
   """
+  @moduledoc tier: :internal
 
   alias Axonn.Engine.Prompt.Boundary
   alias Axonn.ModelAccess.Pins

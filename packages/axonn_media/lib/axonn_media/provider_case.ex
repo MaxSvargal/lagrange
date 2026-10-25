@@ -10,6 +10,7 @@ defmodule AxonnMedia.ProviderCase do
   A provider that answers at once (`at_once?/0`) is held to the same cases
   in their synchronous form.
   """
+  @moduledoc tier: :internal
 
   import ExUnit.Assertions
 

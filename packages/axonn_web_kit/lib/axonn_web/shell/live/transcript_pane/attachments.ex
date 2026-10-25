@@ -3,6 +3,7 @@ defmodule AxonnWeb.Shell.Live.TranscriptPane.Attachments do
   The files the person's turns carried, read from their messages, each marked
   `"removed"` once the project no longer holds it (`studio/FR-028`).
   """
+  @moduledoc tier: :internal
 
   alias AxonnWeb.Shell.Live.TranscriptPane.Host
 

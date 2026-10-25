@@ -4,6 +4,7 @@ defmodule Axonn.Webhooks.Effects.DeliverWebhook do
   URL, posts the signed event to the approved address, and records the
   outcome on the delivery and the endpoint's run of failures.
   """
+  @moduledoc tier: :internal
   @behaviour Axonn.Resource.Effect
 
   alias Axonn.Http

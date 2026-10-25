@@ -44,6 +44,7 @@ defmodule Axonn.Tenancy.Workers.TenantWorker do
   which suspension does not cancel. A periodic sweep whose next pass covers
   the missed one takes `resume: false`.
   """
+  @moduledoc tier: :extension
 
   @doc """
   Runs the job with an established tenant scope.

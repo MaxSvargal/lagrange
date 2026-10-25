@@ -1,5 +1,6 @@
 defmodule AxonnAdminWeb.SubscriptionLive.ChangePlan do
   @moduledoc "Moves the subscription to another paid plan, charging the prorated difference."
+  @moduledoc tier: :internal
   use AxonnAdminWeb.ItemAction,
     action: :request_plan_change,
     label: "Change plan",
@@ -33,6 +34,7 @@ end
 
 defmodule AxonnAdminWeb.SubscriptionLive.Cancel do
   @moduledoc "Ends the subscription at its period end."
+  @moduledoc tier: :internal
   use AxonnAdminWeb.ItemAction,
     action: :request_cancel,
     label: "Cancel subscription",
@@ -42,6 +44,7 @@ end
 
 defmodule AxonnAdminWeb.SubscriptionLive.Credit do
   @moduledoc "Credits the customer from the latest payment, in the currency's minor unit."
+  @moduledoc tier: :internal
   use AxonnAdminWeb.ItemAction,
     action: :request_credit,
     label: "Credit",

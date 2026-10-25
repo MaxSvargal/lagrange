@@ -22,6 +22,7 @@ defmodule Axonn.Engine.Changes.ReleaseTenantSlot do
   too high is drift that `Axonn.Engine.Workers.RunReconcileWorker` recomputes
   from the flags. It is logged.
   """
+  @moduledoc tier: :internal
   use Ash.Resource.Change
 
   require Ash.Query

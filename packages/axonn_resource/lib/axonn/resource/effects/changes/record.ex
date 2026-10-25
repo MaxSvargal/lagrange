@@ -3,6 +3,7 @@ defmodule Axonn.Resource.Effects.Changes.Record do
   Records one declared effect in the action's transaction, from an
   `after_action` (`platform/FR-021`).
   """
+  @moduledoc tier: :internal
   use Ash.Resource.Change
 
   alias Axonn.Resource.Effects

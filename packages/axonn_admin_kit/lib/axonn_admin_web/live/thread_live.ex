@@ -4,6 +4,7 @@ defmodule AxonnAdminWeb.ThreadLive do
   tenant, start day and latest run's outcome. Read-only. Listing is
   cross-tenant and leaves no audit entry; opening a thread does.
   """
+  @moduledoc tier: :internal
   use AxonnAdminWeb.LiveResource
 
   alias AxonnAdminWeb.ThreadLive.{Filters, Open}

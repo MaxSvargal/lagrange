@@ -5,6 +5,7 @@ defmodule Axonn.Engine.Run.Request do
   both start a run here. A caller inside the platform passes its extra
   options (environment, route, origin, ...) as `context: %{request: opts}`.
   """
+  @moduledoc tier: :internal
   use Ash.Resource.ManualCreate
 
   defmodule Refused do
@@ -76,7 +77,6 @@ defmodule Axonn.Engine.Run.Request do
       origin: Keyword.get(opts, :origin, :live),
       executor_mode: Keyword.get(opts, :executor_mode, :live),
       experiment_arm_id: Keyword.get(opts, :experiment_arm_id),
-      project_plan_id: Keyword.get(opts, :project_plan_id),
       scope_snapshot: snapshot(thread, scope),
       message_id: Keyword.get(opts, :message_id)
     }
@@ -109,7 +109,6 @@ defmodule Axonn.Engine.Run.Request do
       :origin,
       :executor_mode,
       :experiment_arm_id,
-      :project_plan_id,
       :scope_snapshot,
       :message_id,
       :pipeline
@@ -117,6 +116,7 @@ defmodule Axonn.Engine.Run.Request do
     |> Map.reject(fn {key, value} -> key == :pipeline and is_nil(value) end)
     |> Map.merge(%{
       starting_stage: Keyword.get(opts, :starting_stage, role),
+      project_plan_id: Keyword.get(opts, :project_plan_id),
       route_facts: draft.route_facts
     })
     |> Engine.admit_run(scope: scope)

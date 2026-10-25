@@ -3,6 +3,7 @@ defmodule Axonn.Observability.Names do
   Event prefixes and metric names derived from declarations, and the check
   that reads a name back to its declaration (`observability/FR-002`).
   """
+  @moduledoc tier: :internal
 
   alias Axonn.Observability.Declarations
 

@@ -30,6 +30,7 @@ defmodule Axonn.Engine.Changes.Release do
   ⚠️ A step that **raises or exits** counts as `{:error, exception}`: otherwise a raise
   reports a committed ending as failed, or rolls a real ending back over a counter.
   """
+  @moduledoc tier: :internal
 
   require Logger
 

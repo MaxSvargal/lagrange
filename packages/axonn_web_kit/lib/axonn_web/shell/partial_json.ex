@@ -22,6 +22,7 @@ defmodule AxonnWeb.Shell.PartialJson do
   ⚠️ Both outcomes are monotone in the prefix, but the transcript still guards
   on that, since `Jason` refusing a repair would otherwise unshow a field.
   """
+  @moduledoc tier: :internal
 
   @doc """
   Repairs a prefix of a JSON document into one `Jason.decode/1` can read.

@@ -32,6 +32,7 @@ defmodule AxonnWeb.Shell.UI.Tabs do
   To change the selected tab from the server, update the `value` assign and
   let LiveView re-render.
   """
+  @moduledoc tier: :internal, facade: AxonnWeb.Shell.UI
   use AxonnWeb.Shell.UI, :component
 
   @doc """

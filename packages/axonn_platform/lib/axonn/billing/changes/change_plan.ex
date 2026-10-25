@@ -4,6 +4,7 @@ defmodule Axonn.Billing.Changes.ChangePlan do
   prorated charge for this period is paid (`billing/FR-003`); otherwise the
   plan stays and the action fails.
   """
+  @moduledoc tier: :internal
   use Ash.Resource.Change
 
   require Ash.Query

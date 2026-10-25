@@ -27,6 +27,7 @@ if Mix.env() == :test do
     What a real run adds on top of that is a reason for the event, and reasons are
     what `Axonn.Build.Roles.PlannerTest` covers end to end.
     """
+    @moduledoc tier: :internal
 
     @doc """
     Sets up whatever this adapter needs and returns the suite's context.

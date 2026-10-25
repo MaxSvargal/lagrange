@@ -1,5 +1,6 @@
 defmodule Axonn.Accounts.MessengerLink.Changes.IssueToken do
   @moduledoc "Stores a fresh token's hash and expiry, and returns the token once (`accounts/FR-040`)."
+  @moduledoc tier: :internal
   use Ash.Resource.Change
 
   alias Axonn.Accounts.MessengerLink

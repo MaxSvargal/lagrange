@@ -13,6 +13,7 @@ defmodule Axonn.Engine.Changes.CaptureFromTenantDefault do
   A tenant that cannot be read leaves capture off, so a lookup failure can neither
   turn retention on nor fail admission.
   """
+  @moduledoc tier: :internal
   use Ash.Resource.Change
 
   require Logger

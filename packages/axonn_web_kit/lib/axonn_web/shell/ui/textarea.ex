@@ -7,6 +7,7 @@ defmodule AxonnWeb.Shell.UI.Textarea do
       <.textarea field={f[:description]} placeholder="Type your message here" />
       <.textarea rows="6" placeholder="Add your comments" value={@description} />
   """
+  @moduledoc tier: :internal, facade: AxonnWeb.Shell.UI
   use AxonnWeb.Shell.UI, :component
 
   @doc """

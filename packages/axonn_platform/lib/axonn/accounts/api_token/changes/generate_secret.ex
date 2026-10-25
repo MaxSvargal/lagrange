@@ -3,6 +3,7 @@ defmodule Axonn.Accounts.ApiToken.Changes.GenerateSecret do
   Stores a fresh secret's prefix and hash, and returns the secret once in
   the result's `__metadata__.secret` (`accounts/FR-038`).
   """
+  @moduledoc tier: :internal
   use Ash.Resource.Change
 
   alias Axonn.Accounts.ApiToken.Secret

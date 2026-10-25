@@ -4,6 +4,7 @@ defmodule Axonn.Resource.Verification.Transformers.AddEnsures do
   on create, update and destroy, a preparation on read and generic actions
   (`verification/FR-004`).
   """
+  @moduledoc tier: :internal
   use Spark.Dsl.Transformer
 
   alias Axonn.Resource.Verification.{Ensure, Ensures}

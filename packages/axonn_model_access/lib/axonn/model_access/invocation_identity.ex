@@ -11,6 +11,7 @@ defmodule Axonn.ModelAccess.InvocationIdentity do
   synthesize one and say so. It is not a `nil` key, so no `||` can synthesize
   an identity silently.
   """
+  @moduledoc tier: :internal
 
   @origins [:preset, :platform_synthesized, :backend_reported]
 

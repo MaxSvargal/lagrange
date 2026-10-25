@@ -17,6 +17,7 @@ defmodule AxonnWeb.Shell.UI.Checkbox do
         <.checkbox field={@form[:accept_terms]} label="I accept the terms and conditions" />
       </.form>
   """
+  @moduledoc tier: :internal, facade: AxonnWeb.Shell.UI
   use AxonnWeb.Shell.UI, :component
 
   @doc """

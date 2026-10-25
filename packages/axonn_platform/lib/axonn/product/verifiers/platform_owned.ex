@@ -3,6 +3,7 @@ defmodule Axonn.Product.Verifiers.PlatformOwned do
   A product declares no notification subject or guidance kind the platform
   owns (`platform/FR-035/S2`).
   """
+  @moduledoc tier: :internal
   use Spark.Dsl.Verifier
 
   alias Axonn.Product.Channel

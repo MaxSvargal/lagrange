@@ -21,6 +21,7 @@ defmodule Axonn.Engine.Changes.SettleLapsedStage do
   ⚠️ The job is inserted in `after_action`, inside the transaction: a resume
   that lost its job would leave an open stage nobody runs or sweeps.
   """
+  @moduledoc tier: :internal
   use Ash.Resource.Change
 
   require Ash.Expr

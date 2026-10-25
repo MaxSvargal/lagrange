@@ -39,6 +39,7 @@ defmodule Axonn.Resource.PlatformRepo do
   ⚠️ The fragment's entities land **after** the resource's own: harmless for
   `postgres`, fatal for `policies` (see `Axonn.Resource.OperatorAccess`).
   """
+  @moduledoc tier: :extension
 
   use Spark.Dsl.Fragment, of: Ash.Resource, extensions: [AshPostgres.DataLayer]
 

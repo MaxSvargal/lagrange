@@ -8,6 +8,7 @@ defmodule AxonnAdminWeb.HomeLive do
   (`model-access/FR-028/S2`): it runs on its shipped binding until an
   operator binds the tier again.
   """
+  @moduledoc tier: :internal
   use AxonnAdminWeb, :live_view
 
   require Ash.Query

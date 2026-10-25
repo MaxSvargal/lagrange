@@ -35,6 +35,7 @@ defmodule Axonn.Engine.Profiles.Profile do
   reads it. A field a layer leaves out is inherited. A retired field
   (`switches`, the planner's switch) is dropped and logged, never refused.
   """
+  @moduledoc tier: :internal
 
   require Logger
 

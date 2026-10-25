@@ -9,6 +9,7 @@ defmodule AxonnPayments.Http do
   longer than the cap; a request that never got an answer is
   `{:error, exception}`.
   """
+  @moduledoc tier: :internal
 
   require Logger
 

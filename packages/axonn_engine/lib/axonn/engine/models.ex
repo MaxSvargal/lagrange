@@ -8,6 +8,7 @@ defmodule Axonn.Engine.Models do
   The implementation is `config :axonn_engine, Axonn.Engine, models: module`. A
   stage's bounds cross as `%{silence_ms: _, ceiling_ms: _}`.
   """
+  @moduledoc tier: :extension
 
   @type tier :: atom()
   @type bounds :: %{silence_ms: pos_integer(), ceiling_ms: pos_integer() | nil}

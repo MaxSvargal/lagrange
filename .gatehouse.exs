@@ -53,8 +53,8 @@
     hints: %{
       "openspec/specs/obligations.lock" => "mix gatehouse.openspec.lock --write",
       "openspec/changes/archive/INDEX.tsv" => "mix gatehouse.openspec.archive_index --write",
-      "ops/baselines/domain_graph.tsv" =>
-        "mix ops.domain_graph --write-baseline"
+      "ops/baselines/domain_graph.tsv" => "mix ops.domain_graph --write-baseline",
+      "ops/baselines/compile_connected.tsv" => "mix ops.compile_connected --write --allow-raise"
     }
   ],
   boundary: [

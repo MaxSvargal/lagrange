@@ -4,6 +4,7 @@ defmodule Axonn.Observability.Alert do
   resolved, with the burn last measured. A transition to firing records
   `:notify_operators`.
   """
+  @moduledoc tier: :internal
   use Ash.Resource,
     domain: Axonn.Observability,
     data_layer: AshPostgres.DataLayer,

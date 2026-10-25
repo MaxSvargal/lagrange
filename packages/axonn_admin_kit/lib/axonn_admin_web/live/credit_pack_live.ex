@@ -3,6 +3,7 @@ defmodule AxonnAdminWeb.CreditPackLive do
   `/billing/credit-packs`: the credit packs on sale, read-only. Packs are
   seeded at release by `Axonn.Billing.CreditPacks.seed/1`, as plans are.
   """
+  @moduledoc tier: :internal
   use AxonnAdminWeb.LiveResource
 
   backpex do

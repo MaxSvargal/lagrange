@@ -5,6 +5,7 @@ defmodule Axonn.Engine.Pipeline.Dsl.Verifiers.ExecutorsDeclared do
   implements `Axonn.Engine.Tool` with `run/2`, a tool stage carries no
   model-only option, and an `mcp true` tool has its MCP half.
   """
+  @moduledoc tier: :internal
   use Spark.Dsl.Verifier
 
   alias Axonn.Engine.Pipeline.Dsl.StageEntity

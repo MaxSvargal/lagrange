@@ -6,6 +6,7 @@ defmodule Axonn.Storage.Repository.Read do
   Called through `Axonn.Storage.Repository`, whose moduledoc states the rules
   every part keeps.
   """
+  @moduledoc tier: :internal
 
   alias Axonn.Storage.Author
   alias Axonn.Storage.Confinement

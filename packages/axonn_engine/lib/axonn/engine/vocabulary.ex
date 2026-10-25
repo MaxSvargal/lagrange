@@ -7,6 +7,7 @@ defmodule Axonn.Engine.Vocabulary do
   refused. A read is tolerant: any stored value that is an atom reads as one.
   Storage is `:string`.
   """
+  @moduledoc tier: :internal
 
   defmacro __using__(opts) do
     quote bind_quoted: [read: Keyword.fetch!(opts, :read)] do

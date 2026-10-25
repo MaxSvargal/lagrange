@@ -12,6 +12,7 @@ defmodule AxonnAdminKit.Endpoint do
     * `:studio` and `:gallery` -- `{otp_app, endpoint}` of the customer
       endpoints that serve recorded pictures and template previews.
   """
+  @moduledoc tier: :extension
 
   @callback otp_app() :: atom()
   @callback product_admin() :: module()

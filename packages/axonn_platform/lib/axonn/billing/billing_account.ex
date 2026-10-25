@@ -4,6 +4,7 @@ defmodule Axonn.Billing.BillingAccount do
   customer reference. Webhooks name the customer, so event processing
   resolves the tenant through this row.
   """
+  @moduledoc tier: :internal
   use Ash.Resource,
     otp_app: :axonn,
     domain: Axonn.Billing,

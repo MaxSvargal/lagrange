@@ -4,6 +4,7 @@ defmodule Axonn.Operators.Changes.RecordOwnAct do
   action (`create`, `enroll`, `disable`, `enable`), in the action's
   transaction: an entry that fails to write fails the act.
   """
+  @moduledoc tier: :internal
   use Ash.Resource.Change
 
   alias Axonn.Operators.OwnActs

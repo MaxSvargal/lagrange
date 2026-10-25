@@ -27,6 +27,7 @@ defmodule AxonnWeb.Shell.WorkspaceViews do
   re-read on every render, so no client-side selection can be reverted by
   the navigation that changed it.
   """
+  @moduledoc tier: :internal
   use Phoenix.Component
   use Gettext, backend: AxonnWeb.Gettext
 

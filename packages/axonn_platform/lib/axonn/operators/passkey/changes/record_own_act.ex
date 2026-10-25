@@ -3,6 +3,7 @@ defmodule Axonn.Operators.Passkey.Changes.RecordOwnAct do
   Audits adding or removing an operator's passkey as an act on the operator
   (`add_passkey`, `remove_passkey`), in the action's transaction.
   """
+  @moduledoc tier: :internal
   use Ash.Resource.Change
 
   alias Axonn.Operators.OwnActs

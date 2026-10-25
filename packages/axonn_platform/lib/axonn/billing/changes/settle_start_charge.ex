@@ -4,6 +4,7 @@ defmodule Axonn.Billing.Changes.SettleStartCharge do
   links it to the subscription, then schedules its first renewal, in the
   start's transaction (`billing/FR-005`).
   """
+  @moduledoc tier: :internal
   use Ash.Resource.Change
 
   alias Axonn.Billing

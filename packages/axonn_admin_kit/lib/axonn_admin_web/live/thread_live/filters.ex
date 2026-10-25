@@ -1,8 +1,10 @@
 defmodule AxonnAdminWeb.ThreadLive.Filters do
   @moduledoc "The thread list's filters."
+  @moduledoc tier: :internal
 
   defmodule Tenant do
     @moduledoc "Filters threads by their tenant."
+    @moduledoc tier: :internal
     use AshBackpex.Filters.Select
 
     @impl Backpex.Filter
@@ -17,6 +19,7 @@ defmodule AxonnAdminWeb.ThreadLive.Filters do
 
   defmodule Started do
     @moduledoc "Filters threads by the day they started."
+    @moduledoc tier: :internal
     use AshBackpex.Filters.Range
 
     @impl Backpex.Filter
@@ -28,6 +31,7 @@ defmodule AxonnAdminWeb.ThreadLive.Filters do
 
   defmodule Outcome do
     @moduledoc "Filters threads by how their latest run ended, or that it is still going."
+    @moduledoc tier: :internal
     use AshBackpex.Filters.Select
 
     @impl Backpex.Filter

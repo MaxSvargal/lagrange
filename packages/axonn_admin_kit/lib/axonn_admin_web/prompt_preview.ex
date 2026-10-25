@@ -5,6 +5,7 @@ defmodule AxonnAdminWeb.PromptPreview do
   as a draft (`selected`) would send it, part by part, for the page's
   "What a lane of this method is sent" card (`admin-console/FR-051`).
   """
+  @moduledoc tier: :extension
 
   @type part :: %{
           name: atom(),

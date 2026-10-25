@@ -5,6 +5,7 @@ defmodule Axonn.Operators.Changes.ProvisionStudioAccount do
   house tenant `LinkHouseTenant` linked. It never changes a customer account,
   even one at the operator's own address.
   """
+  @moduledoc tier: :internal
   use Ash.Resource.Change
 
   @impl true

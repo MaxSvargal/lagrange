@@ -6,6 +6,7 @@ defmodule Axonn.Engine.Changes.SettleRoute do
   stage alone is on the route that stage implies, decided by `rule` for
   `backfill`. A retired role's starting stage is written as the role it reads as.
   """
+  @moduledoc tier: :internal
   use Ash.Resource.Change
 
   alias Axonn.Engine.Routes

@@ -4,6 +4,7 @@ defmodule Axonn.Scope.TenantSource do
   `config :axonn_resource, :tenant_source`. A tenant is any struct with an
   `id` and an `Ash.ToTenant` implementation.
   """
+  @moduledoc tier: :extension
 
   @type state :: :active | :provisioning | :suspended | :offboarding
 

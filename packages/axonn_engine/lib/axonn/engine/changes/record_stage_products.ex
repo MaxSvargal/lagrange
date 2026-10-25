@@ -4,6 +4,7 @@ defmodule Axonn.Engine.Changes.RecordStageProducts do
   `self_check_detail`, `size` -- as the stage's engine artifacts, inside the
   write's transaction, failing it on a fault (`agents/FR-436`).
   """
+  @moduledoc tier: :internal
   use Ash.Resource.Change
 
   alias Axonn.Engine.Artifacts

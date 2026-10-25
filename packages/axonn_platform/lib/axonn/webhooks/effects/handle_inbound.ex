@@ -1,5 +1,6 @@
 defmodule Axonn.Webhooks.Effects.HandleInbound do
   @moduledoc "Hands a stored inbound event to its source's handler (`webhooks/FR-004`)."
+  @moduledoc tier: :internal
   @behaviour Axonn.Resource.Effect
 
   alias Axonn.Webhooks.Inbound

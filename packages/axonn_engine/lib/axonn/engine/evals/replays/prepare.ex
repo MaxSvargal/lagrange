@@ -6,6 +6,7 @@ defmodule Axonn.Engine.Evals.Replays.Prepare do
   `recorded` replay takes the golden set version and arms of the `record`
   replay it names, and estimates zero (`agents/FR-423`).
   """
+  @moduledoc tier: :internal
   use Ash.Resource.Change
 
   alias Axonn.Engine

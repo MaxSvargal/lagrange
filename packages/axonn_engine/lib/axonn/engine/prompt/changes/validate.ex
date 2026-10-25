@@ -3,6 +3,7 @@ defmodule Axonn.Engine.Prompt.Changes.Validate do
   Refuses a prompt version `Axonn.Engine.Prompt.Publish` finds a problem
   with, before any version is written (`agents/FR-280/S2`).
   """
+  @moduledoc tier: :internal
   use Ash.Resource.Change
 
   alias Axonn.Engine.Prompt.Publish

@@ -6,6 +6,7 @@ defmodule Axonn.Engine.Successor do
   (`agents/FR-444`). Shared by `Axonn.Engine.Continuation` and
   `Axonn.Engine.Fork`; it never touches `run` or `gate`.
   """
+  @moduledoc tier: :internal
 
   alias Axonn.Engine
   alias Axonn.Engine.Admission

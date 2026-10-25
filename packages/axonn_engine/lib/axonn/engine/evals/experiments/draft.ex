@@ -1,5 +1,6 @@
 defmodule Axonn.Engine.Evals.Experiments.Draft do
   @moduledoc "Refuses an arm for an experiment that is no longer a draft (`agents/FR-283`)."
+  @moduledoc tier: :internal
   use Ash.Resource.Validation
 
   @impl true

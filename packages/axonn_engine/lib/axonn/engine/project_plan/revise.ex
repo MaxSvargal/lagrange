@@ -7,6 +7,7 @@ defmodule Axonn.Engine.ProjectPlan.Revise do
   identity; the loser reads the new latest and tries once more, so neither
   revision is lost.
   """
+  @moduledoc tier: :internal
   use Ash.Resource.ManualCreate
 
   alias Axonn.Engine.ProjectPlan

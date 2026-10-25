@@ -1,5 +1,6 @@
 defmodule Axonn.Engine.Pipeline.Dsl.Verifiers.Support do
   @moduledoc "What the pipeline verifiers share: resolving a module and shaping an error."
+  @moduledoc tier: :internal
 
   alias Spark.Dsl.Transformer
 

@@ -4,6 +4,7 @@ defmodule Axonn.Engine.Store do
   run archives, each under a key the platform derives from what it holds.
   `config :axonn_engine, Axonn.Engine, store:` names the implementation.
   """
+  @moduledoc tier: :extension
 
   @type blob :: %{body: binary(), content_type: String.t() | nil}
 

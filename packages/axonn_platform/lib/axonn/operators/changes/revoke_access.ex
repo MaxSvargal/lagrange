@@ -4,6 +4,7 @@ defmodule Axonn.Operators.Changes.RevokeAccess do
   for it, in the action's transaction, and after commit tells its live admin
   sockets to disconnect.
   """
+  @moduledoc tier: :internal
   use Ash.Resource.Change
 
   alias Axonn.Operators.Token

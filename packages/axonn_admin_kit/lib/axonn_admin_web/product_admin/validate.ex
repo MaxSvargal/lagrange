@@ -4,6 +4,7 @@ defmodule AxonnAdminWeb.ProductAdmin.Validate do
   `admin-console/FR-059`, `testing/FR-052`). The verifiers raise one
   `Spark.Error.DslError` per entry.
   """
+  @moduledoc tier: :internal
 
   alias AxonnAdminWeb.ProductAdmin.{Page, Preview, Section}
 

@@ -4,6 +4,7 @@ defmodule AxonnAdminWeb.AuditLive do
   operator, tenant and action. Read-only; the log is append-only in the
   database too. It is cross-tenant, so reading it leaves no audit entry.
   """
+  @moduledoc tier: :internal
   use AxonnAdminWeb.LiveResource
 
   alias AxonnAdminWeb.AuditLive.Filters

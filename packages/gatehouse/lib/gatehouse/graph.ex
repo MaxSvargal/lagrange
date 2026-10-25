@@ -6,8 +6,8 @@ defmodule Gatehouse.Graph do
   `violations/2`.
 
   `graph:` in `.gatehouse.exs` names the files: `layers:` (a file returning
-  the layer map, or a map or keyword list holding it under `:layers` with
-  `:public` modules), `contexts:`, `baseline:`, `namespace:` and `sources:`.
+  the layer map, or a map or keyword list holding it under `:layers`),
+  `contexts:`, `baseline:`, `namespace:` and `sources:`.
   """
 
   alias Gatehouse.Graph.{Baseline, Contexts, References}
@@ -174,31 +174,23 @@ defmodule Gatehouse.Graph do
   defp label(term), do: inspect(term)
 
   @doc """
-  `graph:` of `root`'s `.gatehouse.exs` with its files read: `layers:` and
-  `public:` from the layer file, `contexts:` and `baseline:` rows, each
+  `graph:` of `root`'s `.gatehouse.exs` with its files read: `layers:` from
+  the layer file, `contexts:` and `baseline:` rows, each
   source's `exported/2` merged under `exports:`.
   """
   def config(root \\ Gatehouse.Config.root()) do
     graph = Gatehouse.Config.section(:graph, root)
     declared = eval(root, graph[:layers]) || []
-    {layers, public} = layer_map(declared)
+    layers = declared[:layers] || declared
 
     [
       namespace: graph[:namespace],
       layers: layers,
-      public: public,
       contexts: eval(root, graph[:contexts]) || [],
       baseline: rows(root, graph[:baseline]),
       exports: exports(root, graph),
       sources: graph[:sources] || []
     ]
-  end
-
-  defp layer_map(declared) do
-    case declared[:layers] do
-      nil -> {declared, []}
-      layers -> {layers, declared[:public] || []}
-    end
   end
 
   defp eval(_root, nil), do: nil

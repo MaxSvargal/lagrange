@@ -4,6 +4,7 @@ defmodule Axonn.Engine.Run.Checks.AdmitsOwnFlow do
   A flow run has no thread to own, so the claimed `tenant_id` is the whole
   answer.
   """
+  @moduledoc tier: :internal
   use Ash.Policy.SimpleCheck
 
   alias Axonn.Scope.Checks

@@ -9,6 +9,7 @@ defmodule Axonn.Accounts.GuidancePreference do
   No operator bypass, on purpose: nobody reads or writes another person's
   preferences.
   """
+  @moduledoc tier: :internal
   use Ash.Resource,
     otp_app: :axonn,
     domain: Axonn.Accounts,

@@ -5,6 +5,7 @@ defmodule Axonn.Metering.Checks.TotalsForOwnTenant do
   read policy's `tenant_ref == ^context(:tenant_id)` is restated here against
   the argument.
   """
+  @moduledoc tier: :internal
   use Ash.Policy.SimpleCheck
 
   @impl true

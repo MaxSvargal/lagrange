@@ -10,6 +10,7 @@ defmodule Axonn.Resource.Transformers.TenantFromParent do
   global ones, and authorizes after both, so the head of the action's list
   is the first thing every check reads after.
   """
+  @moduledoc tier: :internal
   use Spark.Dsl.Transformer
 
   alias Spark.Dsl.Transformer

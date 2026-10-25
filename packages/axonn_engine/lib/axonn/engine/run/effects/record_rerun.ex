@@ -4,6 +4,7 @@ defmodule Axonn.Engine.Run.Effects.RecordRerun do
   `rerun_after_end` against the thread's previous run when the person
   started this one within ten minutes of its ending.
   """
+  @moduledoc tier: :internal
   @behaviour Axonn.Resource.Effect
 
   alias Axonn.Engine.Run

@@ -1,17 +1,20 @@
 defmodule Axonn.Resource.Objectives.Slo do
   @moduledoc "One declared objective on an action (`observability/FR-005`)."
+  @moduledoc tier: :internal
   defstruct [:target, :p50, :p90, :p95, :p99, :success, :__spark_metadata__]
   @type t :: %__MODULE__{}
 end
 
 defmodule Axonn.Resource.Objectives.Funnel do
   @moduledoc "One funnel step an action reaches (`observability/FR-008`)."
+  @moduledoc tier: :internal
   defstruct [:name, :step, :on, :__spark_metadata__]
   @type t :: %__MODULE__{}
 end
 
 defmodule Axonn.Resource.Objectives.EditOfRun do
   @moduledoc "An action that edits a run's output (`observability/FR-007`)."
+  @moduledoc tier: :internal
   defstruct [:action, :run, :size, :__spark_metadata__]
   @type t :: %__MODULE__{}
 end
@@ -106,6 +109,7 @@ defmodule Axonn.Resource.Transformers.Observability do
   `RecordFunnelStep` to each action a `funnel` names (`observability/FR-001`,
   `observability/FR-008`).
   """
+  @moduledoc tier: :internal
   use Spark.Dsl.Transformer
 
   alias Axonn.Resource.Changes.RecordFunnelStep
@@ -155,6 +159,7 @@ end
 
 defmodule Axonn.Resource.Verifiers.Observability do
   @moduledoc "Refuses an `slo`, `funnel` or `edit_of_run` on an undeclared action (`observability/FR-005`)."
+  @moduledoc tier: :internal
   use Spark.Dsl.Verifier
 
   alias Spark.Dsl.Verifier
@@ -211,6 +216,7 @@ end
 
 defmodule Axonn.Resource.Changes.ReportTenant do
   @moduledoc "Hands the changeset's `tenant_id` to the open action span (`observability/FR-001`)."
+  @moduledoc tier: :internal
   use Ash.Resource.Change
 
   @impl true
@@ -236,6 +242,7 @@ defmodule Axonn.Resource.Changes.RecordFunnelStep do
   Writes one funnel row in the action's transaction, from an `after_action`
   (`observability/FR-008`), so a rollback removes it with the action.
   """
+  @moduledoc tier: :internal
   use Ash.Resource.Change
 
   @impl true

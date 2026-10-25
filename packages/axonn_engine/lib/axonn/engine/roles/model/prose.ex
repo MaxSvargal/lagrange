@@ -55,6 +55,7 @@ defmodule Axonn.Engine.Roles.Model.Prose do
   so every path here ends `:ok` and logs, as
   `Axonn.Engine.Roles.Model.ToolCalls.absorb/3` does.
   """
+  @moduledoc tier: :internal
 
   require Logger
 

@@ -3,6 +3,7 @@ defmodule Axonn.Engine.Size do
   A coder stage's size facts (`agents/FR-289`), read from its plan, its
   input and the run's request, and the files its execute pass touched.
   """
+  @moduledoc tier: :internal
 
   alias Axonn.Engine.Run
   alias Axonn.Engine.Escalation

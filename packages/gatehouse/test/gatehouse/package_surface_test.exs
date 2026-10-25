@@ -188,4 +188,22 @@ defmodule Gatehouse.PackageSurfaceTest do
 
     assert [{"lib/pkg/worker.ex", 2}] = PackageSurface.env_reads(root)
   end
+
+  @tag subject: "platform/FR-063/dsl-errors-1-names-raises-without-a-path"
+  test "dsl_errors/1 names DslError raises without a path", %{tmp_dir: tmp} do
+    root =
+      package(tmp, %{
+        "lib/pkg/verifier.ex" => """
+        defmodule Pkg.Verifier do
+          alias Spark.Error.DslError
+          def a, do: raise(DslError, message: "no path")
+          def b, do: raise(Spark.Error.DslError, message: "x", path: [:a])
+          def c, do: Spark.Error.DslError.exception(message: "no path")
+        end
+        """
+      })
+
+    assert [{"lib/pkg/verifier.ex", 3}, {"lib/pkg/verifier.ex", 5}] =
+             PackageSurface.dsl_errors(root)
+  end
 end

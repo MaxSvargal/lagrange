@@ -3,6 +3,7 @@ defmodule Axonn.Engine.Executors.Model do
   The model harness as a stage's executor (`agents/FR-414/S1`): the stage's
   role plans, checks and executes through `Axonn.Engine.Roles.Base.run/1`.
   """
+  @moduledoc tier: :internal
   @behaviour Axonn.Engine.Executor
 
   alias Axonn.Engine.Roles.Base

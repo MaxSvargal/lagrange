@@ -8,6 +8,7 @@ defmodule AxonnAdminWeb.AuthController do
   step-up. Every refusal reads the same, whatever was wrong. Sign-out revokes
   the token before dropping the session.
   """
+  @moduledoc tier: :internal
   use AxonnAdminWeb, :controller
   use AshAuthentication.Phoenix.Controller
 

@@ -71,9 +71,13 @@ defmodule AxonnEngine.MixProject do
   defp docs do
     [
       main: "readme",
-      extras: ["README.md", "usage-rules.md" | Path.wildcard("usage-rules/*.md")],
-      groups_for_extras: ["Usage rules": ~r/usage-rules/],
+      filter_modules: fn _module, meta -> meta[:tier] != :internal end,
+      extras:
+        ["README.md", "usage-rules.md"] ++
+          Path.wildcard("usage-rules/*.md") ++ Path.wildcard("documentation/dsls/*.md"),
+      groups_for_extras: ["Usage rules": ~r/usage-rules/, DSLs: ~r{documentation/dsls}],
       groups_for_modules: [
+        Extension: &(&1[:tier] == :extension),
         Pipelines: [
           Axonn.Engine.Pipeline.Dsl,
           Axonn.Engine.Pipeline.Info,

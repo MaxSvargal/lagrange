@@ -7,6 +7,7 @@ if Mix.env() == :test do
     the run's final state checked against `outcome` and its roles against
     `expect roles:`.
     """
+    @moduledoc tier: :internal
 
     alias Axonn.Engine
     alias Axonn.Engine.Flow.Info, as: FlowInfo

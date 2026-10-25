@@ -8,6 +8,7 @@ defmodule Axonn.Engine.Changes.TellPhaseOfExpiry do
   work that did not follow is logged, and the product's invariants catch it
   on the next sweep.
   """
+  @moduledoc tier: :internal
   use Ash.Resource.Change
 
   alias Axonn.Engine.Changes.Release

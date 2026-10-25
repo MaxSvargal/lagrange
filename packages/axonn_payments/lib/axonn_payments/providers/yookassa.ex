@@ -9,6 +9,7 @@ defmodule AxonnPayments.Providers.YooKassa do
   Config: `config :axonn_payments, :yookassa, shop_id: ..., secret_key: ...,
   vat_code: ...`; `:yookassa_req_options` is merged into every request.
   """
+  @moduledoc tier: :internal
 
   @behaviour AxonnPayments.Provider
 

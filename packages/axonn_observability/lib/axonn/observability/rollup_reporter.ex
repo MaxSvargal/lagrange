@@ -5,6 +5,7 @@ defmodule Axonn.Observability.RollupReporter do
   rows (`observability/FR-005`). Funnel rows are counted into
   `axonn.funnel.*.count` at the same flush.
   """
+  @moduledoc tier: :internal
   use GenServer
 
   require Ash.Query

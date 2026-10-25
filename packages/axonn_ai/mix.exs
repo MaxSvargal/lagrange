@@ -19,7 +19,12 @@ defmodule AxonnAi.MixProject do
         links: %{},
         files: ~w(lib priv mix.exs README.md usage-rules.md LICENSE)
       ],
-      docs: [main: "readme", extras: ["README.md", "usage-rules.md"]]
+      docs: [
+        main: "readme",
+        extras: ["README.md", "usage-rules.md"],
+        filter_modules: fn _module, meta -> meta[:tier] != :internal end,
+        groups_for_modules: [Extension: &(&1[:tier] == :extension)]
+      ]
     ]
   end
 

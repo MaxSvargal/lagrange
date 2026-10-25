@@ -7,6 +7,7 @@ if Mix.env() == :test do
         use MyApp.DataCase, async: true
         use Axonn.Engine.Tenants.Conformance, adapter: MyTenants
     """
+    @moduledoc tier: :internal
 
     defmacro __using__(opts) do
       quote bind_quoted: [opts: opts] do

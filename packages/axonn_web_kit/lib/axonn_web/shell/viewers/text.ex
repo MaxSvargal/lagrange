@@ -1,5 +1,6 @@
 defmodule AxonnWeb.Shell.Viewers.Text do
   @moduledoc "The plain-text and Markdown viewers (`studio/FR-408`); raw HTML is escaped, never run."
+  @moduledoc tier: :internal
   use Phoenix.Component
 
   import AxonnWeb.Shell.Viewers.Unreadable, only: [unreadable: 1]

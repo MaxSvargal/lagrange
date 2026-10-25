@@ -3,6 +3,7 @@ defmodule Axonn.Operators.PasskeyChallenge do
   A single-use WebAuthn challenge issued to a browser on the admin origin.
   Spent by `Axonn.Passkeys.Challenges.spend/4`; nothing with an actor reaches it.
   """
+  @moduledoc tier: :internal
   use Ash.Resource,
     otp_app: :axonn,
     domain: Axonn.Operators,

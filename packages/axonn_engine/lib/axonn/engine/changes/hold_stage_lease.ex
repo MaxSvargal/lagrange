@@ -3,6 +3,7 @@ defmodule Axonn.Engine.Changes.HoldStageLease do
   `Stage.hold_lease`: writes `holder`'s lease until `expires_at` on the
   stage's run, where the lapsed-stage sweep reads it (`design/FR-430`).
   """
+  @moduledoc tier: :internal
   use Ash.Resource.Change
 
   alias Axonn.Engine

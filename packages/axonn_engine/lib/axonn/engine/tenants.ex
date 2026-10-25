@@ -6,6 +6,7 @@ defmodule Axonn.Engine.Tenants do
 
   `config :axonn_engine, Axonn.Engine, tenants:` names the implementation.
   """
+  @moduledoc tier: :extension
 
   @type tenant :: %{required(:id) => term(), optional(atom()) => term()}
 
@@ -51,6 +52,7 @@ defmodule Axonn.Engine.Tenants do
     `AshOban.ListTenants` over `Axonn.Engine.Tenants.active/0`, kept per node
     by `Axonn.Engine.Tenants.ActiveCache` (`agents/FR-442`, `tenancy/FR-018`).
     """
+    @moduledoc tier: :internal
     @behaviour AshOban.ListTenants
 
     @impl AshOban.ListTenants

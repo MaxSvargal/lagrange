@@ -4,6 +4,7 @@ defmodule Axonn.Billing.UsageReport do
   meter, kept readable for history. Nothing writes it any more: overage is a
   line of the renewal charge (`billing/FR-004`).
   """
+  @moduledoc tier: :internal
   use Ash.Resource,
     otp_app: :axonn,
     domain: Axonn.Billing,

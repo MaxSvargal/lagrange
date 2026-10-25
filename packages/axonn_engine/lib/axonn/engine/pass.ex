@@ -5,5 +5,6 @@ defmodule Axonn.Engine.Pass do
   `roles` section (`agents/FR-392`). A role with one pass records `nil`.
   The pipeline's verifiers refuse a stage naming a pass it does not declare.
   """
+  @moduledoc tier: :internal
   use Axonn.Engine.Vocabulary, read: :pass_values
 end

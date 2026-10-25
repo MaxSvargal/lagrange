@@ -33,6 +33,7 @@ defmodule Axonn.Engine.Roles.Method do
   sent in the system prompt with the platform preamble, never in a call's
   message (`Axonn.Engine.Prompt`).
   """
+  @moduledoc tier: :extension
 
   alias Axonn.Engine.Prompt.Template
 

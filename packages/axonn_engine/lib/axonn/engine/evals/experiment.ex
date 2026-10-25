@@ -11,6 +11,7 @@ defmodule Axonn.Engine.Evals.Experiment do
   Platform configuration: operators read it; only an operator granted
   `configures_agents?` writes it, and each write is audited with its `reason`.
   """
+  @moduledoc tier: :internal
   use Ash.Resource,
     otp_app: :axonn_engine,
     domain: Axonn.Engine,

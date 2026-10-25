@@ -4,6 +4,7 @@ defmodule Axonn.Accounts.Invitation.Effects.SendInvitation do
   a committed invitation. An invitation accepted or superseded before the
   effect runs is not mailed.
   """
+  @moduledoc tier: :internal
   @behaviour Axonn.Resource.Effect
 
   alias Axonn.Accounts.Invitation

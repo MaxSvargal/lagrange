@@ -29,6 +29,7 @@ defmodule Axonn.Resource.TenantIsolation do
   The policy's `condition` is not graded: isolating on `:read` only counts as
   isolation.
   """
+  @moduledoc tier: :internal
 
   @typedoc "One thing found in a resource's policies that concerns the tenant."
   @type finding :: %{

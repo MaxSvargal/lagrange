@@ -29,6 +29,7 @@ defmodule Axonn.Engine.StageClock do
   make a dead invocation look busy forever, and expiring would kill every stage
   between its plan and its execute.
   """
+  @moduledoc tier: :internal
 
   @typedoc "What the dispatcher is holding the stage to, plus where its clocks stand."
   @type t :: %{

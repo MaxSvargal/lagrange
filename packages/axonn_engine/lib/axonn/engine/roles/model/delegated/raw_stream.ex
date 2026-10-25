@@ -34,6 +34,7 @@ defmodule Axonn.Engine.Roles.Model.Delegated.RawStream do
   never asked for one. Every function here takes it, so the driver's byte path
   has one shape rather than a branch per call.
   """
+  @moduledoc tier: :internal
 
   require Logger
 

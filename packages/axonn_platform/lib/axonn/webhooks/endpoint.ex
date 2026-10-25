@@ -4,6 +4,7 @@ defmodule Axonn.Webhooks.Endpoint do
   secret, the declared event types it takes, and its run of failed attempts
   (`webhooks/FR-003`). Repeated failures disable it and mail the tenant.
   """
+  @moduledoc tier: :internal
   use Ash.Resource,
     otp_app: :axonn,
     domain: Axonn.Webhooks,

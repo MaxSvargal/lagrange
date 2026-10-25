@@ -6,6 +6,7 @@ defmodule Axonn.Accounts.User.Changes.NoteFirstConfirmation do
   Read from the record the action started with: an auto-confirming action
   writes `confirmed_at` on every run, so the returned record cannot say it.
   """
+  @moduledoc tier: :internal
   use Ash.Resource.Change
 
   @impl true

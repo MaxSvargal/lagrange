@@ -5,6 +5,7 @@ defmodule Axonn.Resource.Verification.Verifiers.Declarations do
   carrying both `outcomes` and `untested` (`verification/FR-002`,
   `verification/FR-009`, `verification/FR-012`, `verification/FR-014`).
   """
+  @moduledoc tier: :internal
   use Spark.Dsl.Verifier
 
   alias Axonn.Resource.Verification.{Ensures, Outcomes, State, Transition, Untested}

@@ -18,6 +18,7 @@ defmodule AxonnWeb.Shell.TranscriptRow do
   ⚠️ The `<li>`'s `id`, `data-*` attributes and class are the transcript's DOM
   contract; changing them changes the contract, not just the redraw.
   """
+  @moduledoc tier: :internal
   use Phoenix.LiveComponent
 
   alias AxonnWeb.Shell.Transcript

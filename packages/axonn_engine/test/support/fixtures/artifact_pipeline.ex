@@ -129,3 +129,39 @@ defmodule Axonn.Engine.Test.DurablePipeline do
     route(:durable_probe, start: :keeper)
   end
 end
+
+defmodule Axonn.Engine.Test.FactPipeline do
+  @moduledoc """
+  A pipeline declaring one product fact, `:memo`, and no `:shape`
+  (`agents/FR-540`). Registered in `config/test.exs` only.
+  """
+  use Axonn.Engine.Pipeline.Dsl
+
+  alias Axonn.Engine.Test.ArtifactHooks
+
+  pipeline_name(:fact_probe)
+
+  roles do
+    role(:noter,
+      label: "Noting",
+      description: "Holds the run open while the fact probe records its facts.",
+      not_implemented: "a probe: tests drive its stages"
+    )
+  end
+
+  artifacts do
+    artifact :memo do
+      label("Memo")
+      stored(:inline)
+      extract({ArtifactHooks, :plan})
+    end
+  end
+
+  pipeline do
+    stage(:noter, next: :complete)
+  end
+
+  routes do
+    route(:fact_probe, start: :noter)
+  end
+end

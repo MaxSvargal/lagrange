@@ -14,6 +14,7 @@ defmodule Axonn.Accounts.Invitation.Refused do
   `:tenant_provisioning`, `:tenant_not_found`), as `Axonn.Accounts.Binding`
   does.
   """
+  @moduledoc tier: :internal
   use Splode.Error, fields: [:reason, :invitation_id], class: :invalid
 
   @type reason :: :already_accepted | :superseded | :expired | Axonn.Scope.scope_error()

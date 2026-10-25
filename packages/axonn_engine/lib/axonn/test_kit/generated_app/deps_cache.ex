@@ -6,6 +6,7 @@ if Mix.env() == :test do
     the locked dependencies' sources and a hex home whose registry cache
     lets a generated app's `mix deps.get` resolve with `HEX_OFFLINE=1`.
     """
+    @moduledoc tier: :internal
 
     require Logger
 

@@ -8,6 +8,7 @@ defmodule Axonn.Billing.PeriodStanding do
   working. Reading it settles the period's consumption past the allowance
   against the grants (`billing/FR-023`).
   """
+  @moduledoc tier: :internal
 
   require Logger
 

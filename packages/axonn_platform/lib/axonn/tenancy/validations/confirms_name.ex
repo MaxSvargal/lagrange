@@ -6,6 +6,7 @@ defmodule Axonn.Tenancy.Validations.ConfirmsName do
   only in case. The system actor needs no name. Enforced here, not in the
   admin form, so a crafted event is refused too.
   """
+  @moduledoc tier: :internal
   use Ash.Resource.Validation
 
   @impl true

@@ -7,6 +7,7 @@ defmodule Axonn.Webhooks.Inbound do
   sources: %{key => [module:, secret:]}` adds secrets and further sources,
   and its keys win over the declaration's.
   """
+  @moduledoc tier: :extension
 
   alias Axonn.Webhooks.InboundReceipt
 

@@ -16,6 +16,7 @@ defmodule Axonn.Engine.Changes.ReleaseRunSlot do
   ⚠️ The fairness cursor is not moved: moving it on release would hand the
   next admission back to the thread that just finished.
   """
+  @moduledoc tier: :internal
   use Ash.Resource.Change
 
   require Ash.Expr

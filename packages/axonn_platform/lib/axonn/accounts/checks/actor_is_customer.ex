@@ -3,6 +3,7 @@ defmodule Axonn.Accounts.Checks.ActorIsCustomer do
   Passes a `%Axonn.Accounts.User{}` that is not an operator's studio account
   (`accounts/FR-024`, `accounts/FR-029/S4`).
   """
+  @moduledoc tier: :internal
   use Ash.Policy.SimpleCheck
 
   @impl true

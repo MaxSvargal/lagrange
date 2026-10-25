@@ -1,5 +1,6 @@
 defmodule AxonnAdminWeb.TenantLive.Badges do
   @moduledoc "How the tenant list shows a tenant's owner, plan and state."
+  @moduledoc tier: :internal
   use Phoenix.Component
 
   import AxonnAdminWeb.CoreComponents, only: [status_badge: 1]

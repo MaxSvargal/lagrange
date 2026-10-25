@@ -6,6 +6,7 @@ defmodule Axonn.Engine.ClientError.Changes.ShapeReport do
   report is telemetry about a page that already failed, and refusing it would
   lose the one record of that failure.
   """
+  @moduledoc tier: :internal
   use Ash.Resource.Change
 
   alias Axonn.Engine.ClientError.ReportShape

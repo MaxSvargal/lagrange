@@ -10,6 +10,7 @@ defmodule Axonn.Metering.AccountingGap do
   The closed `reason` set lets gaps be counted, grouped and alerted on;
   anything that does not fit goes in `reason_detail`.
   """
+  @moduledoc tier: :internal
   use Ash.Resource,
     domain: Axonn.Metering,
     data_layer: AshPostgres.DataLayer,

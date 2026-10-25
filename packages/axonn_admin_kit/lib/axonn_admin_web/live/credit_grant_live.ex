@@ -5,6 +5,7 @@ defmodule AxonnAdminWeb.CreditGrantLive do
   credits left and refunds the payment at the provider, with a reason and a
   fresh second factor.
   """
+  @moduledoc tier: :internal
   use AxonnAdminWeb.LiveResource
 
   alias AxonnAdminWeb.CreditGrantLive.Refund
@@ -59,6 +60,7 @@ end
 
 defmodule AxonnAdminWeb.CreditGrantLive.Refund do
   @moduledoc "Takes back a grant's credits left and refunds its payment at the provider."
+  @moduledoc tier: :internal
   use AxonnAdminWeb.ItemAction,
     action: :refund,
     label: "Refund",

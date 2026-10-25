@@ -2,6 +2,7 @@ defmodule Axonn.Accounts.Checks.ActorIsScopeMember do
   @moduledoc """
   The actor is a member of the tenant the scope names (`accounts/FR-039`).
   """
+  @moduledoc tier: :internal
   use Ash.Policy.SimpleCheck
 
   alias Axonn.Accounts.Binding

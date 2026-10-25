@@ -8,6 +8,7 @@ defmodule Axonn.Accounts.User.Preparations.RefuseLocked do
   Declared first on each action, so the filter is in the query before the
   strategy's own preparation reads it.
   """
+  @moduledoc tier: :internal
   use Ash.Resource.Preparation
 
   require Ash.Query

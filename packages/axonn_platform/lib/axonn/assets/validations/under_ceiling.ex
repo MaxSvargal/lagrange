@@ -3,6 +3,7 @@ defmodule Axonn.Assets.Validations.UnderCeiling do
   Refuses a declared size over the asset ceiling before anything is presigned,
   naming the ceiling (`assets/FR-015`).
   """
+  @moduledoc tier: :internal
   use Ash.Resource.Validation
 
   alias Axonn.Assets.UploadRefused

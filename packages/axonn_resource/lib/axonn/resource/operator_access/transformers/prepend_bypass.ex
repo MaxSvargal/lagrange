@@ -11,6 +11,7 @@ defmodule Axonn.Resource.OperatorAccess.Transformers.PrependBypass do
   ⚠️ `type: :prepend` is the whole mechanism: a bypass at the back comes after the
   tenant filter, and the admin reads nothing (see `Axonn.Resource.OperatorAccess`).
   """
+  @moduledoc tier: :internal
   use Spark.Dsl.Transformer
 
   alias Spark.Dsl.Transformer

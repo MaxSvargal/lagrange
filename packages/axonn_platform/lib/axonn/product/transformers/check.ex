@@ -4,6 +4,7 @@ defmodule Axonn.Product.Transformers.Check do
   duplicate, a platform-owned name or an unknown unit fails its compilation
   (`platform/FR-035/S2`). Named modules are checked after compilation.
   """
+  @moduledoc tier: :internal
   use Spark.Dsl.Transformer
 
   alias Axonn.Product.Verifiers

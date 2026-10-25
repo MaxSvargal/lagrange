@@ -3,6 +3,7 @@ defmodule Axonn.Observability.Metadata do
   The closed metadata set every derived event carries (`observability/FR-003`):
   identifiers and bounded values, never content.
   """
+  @moduledoc tier: :internal
 
   @doc "Keeps the allowed keys with bounded values; anything else is dropped or redacted."
   @spec new(map() | keyword()) :: map()

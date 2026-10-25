@@ -11,6 +11,7 @@ defmodule Axonn.Tenancy.Workers.ResumeSuspendedJobs do
   cancelled itself as the resume committed is caught. An offboarding or
   missing tenant's job is cancelled, so nothing of it is retried.
   """
+  @moduledoc tier: :internal
   use Axonn.Tenancy.Workers.TenantWorker,
     queue: :tenancy_reconcile,
     mode: :system,

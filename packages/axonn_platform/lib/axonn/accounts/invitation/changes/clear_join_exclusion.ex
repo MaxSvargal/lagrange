@@ -6,6 +6,7 @@ defmodule Axonn.Accounts.Invitation.Changes.ClearJoinExclusion do
   Inside `accept`'s transaction and after the grant, so an acceptance that
   rolls back leaves the exclusion standing.
   """
+  @moduledoc tier: :internal
   use Ash.Resource.Change
 
   alias Axonn.Accounts

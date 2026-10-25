@@ -4,6 +4,7 @@ defmodule Axonn.Engine.Routes.Check do
   starts at a step of the pipeline that declares it, only a parked route
   starts at none, and a route declares nothing but `start` and `parked`.
   """
+  @moduledoc tier: :internal
 
   @doc """
   Returns `routes`, each a name with a map of settings, when the table is

@@ -8,6 +8,7 @@ defmodule Axonn.Engine.Account do
   the calls of each tool (`agents/FR-292/S4`). No
   `result` line gives `reported: false` and what the lines did show.
   """
+  @moduledoc tier: :internal
 
   require Logger
 

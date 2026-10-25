@@ -15,6 +15,7 @@ defmodule AxonnWeb.LiveUserAuth do
   The order is fixed: `ScopeHook` first would hand an unauthenticated visitor
   a suspended-tenant refusal that discloses the organization's state.
   """
+  @moduledoc tier: :internal, facade: AxonnWeb.Shell.Hooks
 
   import Phoenix.Component
   use AxonnWeb, :verified_routes

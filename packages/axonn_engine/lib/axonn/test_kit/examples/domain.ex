@@ -11,6 +11,7 @@ if Mix.env() == :test do
     runs must pass. Other options pass to `ExUnit.Case`; the suite is async
     unless told otherwise.
     """
+    @moduledoc tier: :internal
 
     alias Axonn.Examples.{Derive, Info, Runner}
     alias Axonn.Resource.Verification

@@ -3,6 +3,7 @@ defmodule Axonn.Engine.Pipeline.Dsl.Verifiers.ArtifactsDeclared do
   Every artifact type a stage or gate names is declared, and no pipeline
   declares a type the engine already names (`agents/FR-400`).
   """
+  @moduledoc tier: :internal
   use Spark.Dsl.Verifier
 
   alias Axonn.Engine.Pipeline.Dsl.Gate

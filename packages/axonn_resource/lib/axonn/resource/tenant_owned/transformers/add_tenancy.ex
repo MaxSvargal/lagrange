@@ -4,6 +4,7 @@ defmodule Axonn.Resource.TenantOwned.Transformers.AddTenancy do
   its tenant plumbing the resource did not write itself (`platform/FR-054`).
   Running it twice changes nothing the first run did not.
   """
+  @moduledoc tier: :internal
   use Spark.Dsl.Transformer
 
   require Ash.Expr

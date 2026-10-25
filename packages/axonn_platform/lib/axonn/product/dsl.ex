@@ -4,6 +4,7 @@ defmodule Axonn.Product.Dsl do
   `notifications`, `guidance`, `meters`, `inbound` and `capabilities`
   (`platform/FR-037`).
   """
+  @moduledoc tier: :internal
 
   alias Axonn.Product.{Capability, Channel, Kind, Meter, Source, Subject, Transformers, Verifiers}
 

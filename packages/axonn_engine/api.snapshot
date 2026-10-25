@@ -1,0 +1,1629 @@
+# The API of this package (platform/FR-061): `mix gatehouse.api --write` rewrites it.
+callback Axonn.Engine.Check.carried/1
+callback Axonn.Engine.Check.escalation/2
+callback Axonn.Engine.Check.failures/1
+callback Axonn.Engine.Check.judge/2
+callback Axonn.Engine.Check.recorded/1
+callback Axonn.Engine.Flow.Step.cancel/2
+callback Axonn.Engine.Flow.Step.compensate/2
+callback Axonn.Engine.Flow.Step.estimate/2
+callback Axonn.Engine.Flow.Step.run/2
+callback Axonn.Engine.Flow.Step.status/2
+callback Axonn.Engine.Flow.Step.version/0
+callback Axonn.Engine.Harness.allow/3
+callback Axonn.Engine.Harness.allows?/2
+callback Axonn.Engine.Harness.block_deltas/1
+callback Axonn.Engine.Harness.blocks/0
+callback Axonn.Engine.Harness.classify_result/1
+callback Axonn.Engine.Harness.command/0
+callback Axonn.Engine.Harness.confine_egress/1
+callback Axonn.Engine.Harness.decode/1
+callback Axonn.Engine.Harness.driver/0
+callback Axonn.Engine.Harness.escalation_ms/0
+callback Axonn.Engine.Harness.event/1
+callback Axonn.Engine.Harness.executable_evidence/0
+callback Axonn.Engine.Harness.flush_interrupts/0
+callback Axonn.Engine.Harness.fold/1
+callback Axonn.Engine.Harness.grant/1
+callback Axonn.Engine.Harness.grant_ceilings/1
+callback Axonn.Engine.Harness.grants_held/0
+callback Axonn.Engine.Harness.interrupt/1
+callback Axonn.Engine.Harness.invoke_metered/5
+callback Axonn.Engine.Harness.lifecycle/1
+callback Axonn.Engine.Harness.lookup/1
+callback Axonn.Engine.Harness.meets_version_floor?/0
+callback Axonn.Engine.Harness.offline_driver/0
+callback Axonn.Engine.Harness.put_stage/2
+callback Axonn.Engine.Harness.reported_version/1
+callback Axonn.Engine.Harness.result_line?/1
+callback Axonn.Engine.Harness.revoke/1
+callback Axonn.Engine.Harness.revoke_run/1
+callback Axonn.Engine.Harness.spawning_tools/0
+callback Axonn.Engine.Harness.spend/2
+callback Axonn.Engine.Harness.start/1
+callback Axonn.Engine.Harness.sub_agent_turns/1
+callback Axonn.Engine.Harness.tenant_funded?/1
+callback Axonn.Engine.Harness.tool_events/1
+callback Axonn.Engine.Harness.tool_label/1
+callback Axonn.Engine.Harness.version/0
+callback Axonn.Engine.Harness.version_floor/0
+callback Axonn.Engine.Invariant.check/1
+callback Axonn.Engine.Invariant.code/0
+callback Axonn.Engine.Invariant.repair/2
+callback Axonn.Engine.Invariant.subjects/1
+callback Axonn.Engine.Lifecycle.on_decision_expired/1
+callback Axonn.Engine.Lifecycle.on_fork/3
+callback Axonn.Engine.Lifecycle.on_pause/2
+callback Axonn.Engine.Lifecycle.on_run_ended/2
+callback Axonn.Engine.Lifecycle.pausable/3
+callback Axonn.Engine.Lifecycle.paused_items/2
+callback Axonn.Engine.Lifecycle.queue_held_brief/2
+callback Axonn.Engine.Lifecycle.resume_item/3
+callback Axonn.Engine.Lifecycle.resumed_input/3
+callback Axonn.Engine.Lifecycle.send_held_brief_now/5
+callback Axonn.Engine.Lifecycle.start_held_brief/2
+callback Axonn.Engine.Mcp.Scope.tools/1
+callback Axonn.Engine.Meter.paid_plan?/1
+callback Axonn.Engine.Meter.period_standing/1
+callback Axonn.Engine.Meter.plan/1
+callback Axonn.Engine.Meter.plans/0
+callback Axonn.Engine.Meter.record_spend_authorization/1
+callback Axonn.Engine.Meter.run_spend/1
+callback Axonn.Engine.Meter.spend_authorizations!/1
+callback Axonn.Engine.Meter.token_units/0
+callback Axonn.Engine.Meter.usd_per_credit/0
+callback Axonn.Engine.Models.accepts_effort?/2
+callback Axonn.Engine.Models.bounds/1
+callback Axonn.Engine.Models.builtin_tools/0
+callback Axonn.Engine.Models.check/2
+callback Axonn.Engine.Models.current_image_models/1
+callback Axonn.Engine.Models.current_plan_caps!/1
+callback Axonn.Engine.Models.current_tiers/1
+callback Axonn.Engine.Models.effort_rank/1
+callback Axonn.Engine.Models.efforts/0
+callback Axonn.Engine.Models.image_aspects/0
+callback Axonn.Engine.Models.image_sizes/0
+callback Axonn.Engine.Models.launch_defaults/0
+callback Axonn.Engine.Models.max_tokens_per_turn/1
+callback Axonn.Engine.Models.pinned/0
+callback Axonn.Engine.Models.problems/1
+callback Axonn.Engine.Models.provider_id/2
+callback Axonn.Engine.Models.rollback/3
+callback Axonn.Engine.Models.selection/1
+callback Axonn.Engine.Models.tier/1
+callback Axonn.Engine.Models.tier_rank/1
+callback Axonn.Engine.Models.tiers/0
+callback Axonn.Engine.Models.usd_per_token/1
+callback Axonn.Engine.Observer.live_registries/0
+callback Axonn.Engine.Observer.live_states/2
+callback Axonn.Engine.Observer.map_node/0
+callback Axonn.Engine.Observer.method_worker/0
+callback Axonn.Engine.Observer.methods/0
+callback Axonn.Engine.Port.AgentRuns.cancel_run/2
+callback Axonn.Engine.Port.AgentRuns.decode_message/2
+callback Axonn.Engine.Port.AgentRuns.delete_thread/2
+callback Axonn.Engine.Port.AgentRuns.latest_run/2
+callback Axonn.Engine.Port.AgentRuns.latest_runs/2
+callback Axonn.Engine.Port.AgentRuns.start_run/3
+callback Axonn.Engine.Port.AgentRuns.subscribe/2
+callback Axonn.Engine.Port.AgentRuns.supply_decision/3
+callback Axonn.Engine.Port.AgentRuns.thread_history/2
+callback Axonn.Engine.Port.AgentRuns.unsubscribe/1
+callback Axonn.Engine.ProfileSource.effort/1
+callback Axonn.Engine.ProfileSource.max_turns/0
+callback Axonn.Engine.ProfileSource.tools/0
+callback Axonn.Engine.Prompt.Fragments.fragments/0
+callback Axonn.Engine.PromptSource.declared/1
+callback Axonn.Engine.PromptSource.fields/0
+callback Axonn.Engine.PromptSource.inputs/2
+callback Axonn.Engine.PromptSource.links/1
+callback Axonn.Engine.PromptSource.measures/2
+callback Axonn.Engine.PromptSource.method_subjects/0
+callback Axonn.Engine.PromptSource.methods/0
+callback Axonn.Engine.PromptSource.partials/0
+callback Axonn.Engine.PromptSource.preamble_assigns/0
+callback Axonn.Engine.PromptSource.said/1
+callback Axonn.Engine.Restorable.applied/1
+callback Axonn.Engine.Restorable.failures/1
+callback Axonn.Engine.Restorable.unwind/2
+callback Axonn.Engine.Roles.PromptSections.section/2
+callback Axonn.Engine.Roles.PromptSections.sections/0
+callback Axonn.Engine.Roles.Role.decide/2
+callback Axonn.Engine.Roles.Role.execute/3
+callback Axonn.Engine.Roles.Role.job/0
+callback Axonn.Engine.Roles.Role.plan/2
+callback Axonn.Engine.Roles.Role.reads/0
+callback Axonn.Engine.Roles.Role.role/0
+callback Axonn.Engine.Roles.Role.self_check/3
+callback Axonn.Engine.Store.artifact_key/1
+callback Axonn.Engine.Store.get/2
+callback Axonn.Engine.Store.head/2
+callback Axonn.Engine.Store.put/4
+callback Axonn.Engine.Store.put_stream/4
+callback Axonn.Engine.Store.run_archive_key/2
+callback Axonn.Engine.Store.stream_to/3
+callback Axonn.Engine.Store.transcript_key/3
+callback Axonn.Engine.Tenants.active/0
+callback Axonn.Engine.Tenants.active?/1
+callback Axonn.Engine.Tenants.ensure/2
+callback Axonn.Engine.Tenants.fetch!/2
+callback Axonn.Engine.Tenants.fetch/1
+callback Axonn.Engine.Tenants.house_tenant_id/0
+callback Axonn.Engine.Tenants.notify_run_failure/1
+callback Axonn.Engine.Tenants.operator/1
+callback Axonn.Engine.Tenants.operator_by_email/1
+callback Axonn.Engine.Tool.call/3
+callback Axonn.Engine.Tool.definition/1
+callback Axonn.Engine.Tool.deterministic?/0
+callback Axonn.Engine.Tool.estimate/2
+callback Axonn.Engine.Tool.executor_id/0
+callback Axonn.Engine.Tool.run/2
+callback Axonn.Engine.Tool.run_scoped/0
+callback Axonn.Engine.Tool.timeout/0
+callback Axonn.Engine.Tool.version/0
+callback Axonn.Engine.Workspace.attach_holder/3
+callback Axonn.Engine.Workspace.backfill_holders/2
+callback Axonn.Engine.Workspace.changed_since/3
+callback Axonn.Engine.Workspace.checkpoint/2
+callback Axonn.Engine.Workspace.create_environment/2
+callback Axonn.Engine.Workspace.create_project/3
+callback Axonn.Engine.Workspace.decide_host/2
+callback Axonn.Engine.Workspace.destroy_sandbox/1
+callback Axonn.Engine.Workspace.detach_holder/2
+callback Axonn.Engine.Workspace.ensure_workspace_for/2
+callback Axonn.Engine.Workspace.execute_in_sandbox/3
+callback Axonn.Engine.Workspace.fetch_commit/3
+callback Axonn.Engine.Workspace.git/3
+callback Axonn.Engine.Workspace.grant_network/2
+callback Axonn.Engine.Workspace.head/1
+callback Axonn.Engine.Workspace.holder_attachment/2
+callback Axonn.Engine.Workspace.keep/5
+callback Axonn.Engine.Workspace.list_environments/1
+callback Axonn.Engine.Workspace.list_installations/2
+callback Axonn.Engine.Workspace.live_sandboxes/0
+callback Axonn.Engine.Workspace.migration_version/1
+callback Axonn.Engine.Workspace.open_host_requests/2
+callback Axonn.Engine.Workspace.person_paths/1
+callback Axonn.Engine.Workspace.person_ranges/2
+callback Axonn.Engine.Workspace.pinned/1
+callback Axonn.Engine.Workspace.platform_author/0
+callback Axonn.Engine.Workspace.project/1
+callback Axonn.Engine.Workspace.publish_ref/3
+callback Axonn.Engine.Workspace.record_holder_restore/3
+callback Axonn.Engine.Workspace.record_holder_sandbox/3
+callback Axonn.Engine.Workspace.record_holder_start/3
+callback Axonn.Engine.Workspace.record_host_request/2
+callback Axonn.Engine.Workspace.registries/0
+callback Axonn.Engine.Workspace.reserve_holder/3
+callback Axonn.Engine.Workspace.restart_preview/1
+callback Axonn.Engine.Workspace.restore/4
+callback Axonn.Engine.Workspace.restore_holder/2
+callback Axonn.Engine.Workspace.run_path/1
+callback Axonn.Engine.Workspace.status/1
+callback Axonn.Engine.Workspace.workspace_for/2
+callback Axonn.Engine.Workspace.workspace_path/1
+dsl Axonn.Engine.Executors.Model.Dsl entity model.role_options
+dsl Axonn.Engine.Executors.Model.Dsl option model.role_options.role
+dsl Axonn.Engine.Executors.Model.Dsl section model
+dsl Axonn.Engine.Flow.Dsl.Extension entity flow.branch
+dsl Axonn.Engine.Flow.Dsl.Extension entity flow.flow
+dsl Axonn.Engine.Flow.Dsl.Extension entity flow.map
+dsl Axonn.Engine.Flow.Dsl.Extension entity flow.map.step
+dsl Axonn.Engine.Flow.Dsl.Extension entity flow.retire
+dsl Axonn.Engine.Flow.Dsl.Extension entity flow.step
+dsl Axonn.Engine.Flow.Dsl.Extension entity flow.wait
+dsl Axonn.Engine.Flow.Dsl.Extension option flow.branch.description
+dsl Axonn.Engine.Flow.Dsl.Extension option flow.branch.else
+dsl Axonn.Engine.Flow.Dsl.Extension option flow.branch.label
+dsl Axonn.Engine.Flow.Dsl.Extension option flow.branch.name
+dsl Axonn.Engine.Flow.Dsl.Extension option flow.branch.shared?
+dsl Axonn.Engine.Flow.Dsl.Extension option flow.branch.was
+dsl Axonn.Engine.Flow.Dsl.Extension option flow.branch.when
+dsl Axonn.Engine.Flow.Dsl.Extension option flow.flow.attempts
+dsl Axonn.Engine.Flow.Dsl.Extension option flow.flow.description
+dsl Axonn.Engine.Flow.Dsl.Extension option flow.flow.flow
+dsl Axonn.Engine.Flow.Dsl.Extension option flow.flow.label
+dsl Axonn.Engine.Flow.Dsl.Extension option flow.flow.name
+dsl Axonn.Engine.Flow.Dsl.Extension option flow.flow.next
+dsl Axonn.Engine.Flow.Dsl.Extension option flow.flow.parent
+dsl Axonn.Engine.Flow.Dsl.Extension option flow.flow.shared?
+dsl Axonn.Engine.Flow.Dsl.Extension option flow.flow.was
+dsl Axonn.Engine.Flow.Dsl.Extension option flow.map.ask
+dsl Axonn.Engine.Flow.Dsl.Extension option flow.map.attempts
+dsl Axonn.Engine.Flow.Dsl.Extension option flow.map.description
+dsl Axonn.Engine.Flow.Dsl.Extension option flow.map.inputs
+dsl Axonn.Engine.Flow.Dsl.Extension option flow.map.label
+dsl Axonn.Engine.Flow.Dsl.Extension option flow.map.max
+dsl Axonn.Engine.Flow.Dsl.Extension option flow.map.max_concurrency
+dsl Axonn.Engine.Flow.Dsl.Extension option flow.map.name
+dsl Axonn.Engine.Flow.Dsl.Extension option flow.map.next
+dsl Axonn.Engine.Flow.Dsl.Extension option flow.map.over
+dsl Axonn.Engine.Flow.Dsl.Extension option flow.map.shared?
+dsl Axonn.Engine.Flow.Dsl.Extension option flow.map.step.ask
+dsl Axonn.Engine.Flow.Dsl.Extension option flow.map.step.attempts
+dsl Axonn.Engine.Flow.Dsl.Extension option flow.map.step.compensate
+dsl Axonn.Engine.Flow.Dsl.Extension option flow.map.step.deadline
+dsl Axonn.Engine.Flow.Dsl.Extension option flow.map.step.description
+dsl Axonn.Engine.Flow.Dsl.Extension option flow.map.step.ensures
+dsl Axonn.Engine.Flow.Dsl.Extension option flow.map.step.every
+dsl Axonn.Engine.Flow.Dsl.Extension option flow.map.step.executor
+dsl Axonn.Engine.Flow.Dsl.Extension option flow.map.step.inputs
+dsl Axonn.Engine.Flow.Dsl.Extension option flow.map.step.invariant
+dsl Axonn.Engine.Flow.Dsl.Extension option flow.map.step.label
+dsl Axonn.Engine.Flow.Dsl.Extension option flow.map.step.name
+dsl Axonn.Engine.Flow.Dsl.Extension option flow.map.step.next
+dsl Axonn.Engine.Flow.Dsl.Extension option flow.map.step.outcomes
+dsl Axonn.Engine.Flow.Dsl.Extension option flow.map.step.pure
+dsl Axonn.Engine.Flow.Dsl.Extension option flow.map.step.queue
+dsl Axonn.Engine.Flow.Dsl.Extension option flow.map.step.requires
+dsl Axonn.Engine.Flow.Dsl.Extension option flow.map.step.run
+dsl Axonn.Engine.Flow.Dsl.Extension option flow.map.step.shared?
+dsl Axonn.Engine.Flow.Dsl.Extension option flow.map.step.untested
+dsl Axonn.Engine.Flow.Dsl.Extension option flow.map.step.variants
+dsl Axonn.Engine.Flow.Dsl.Extension option flow.map.step.was
+dsl Axonn.Engine.Flow.Dsl.Extension option flow.map.was
+dsl Axonn.Engine.Flow.Dsl.Extension option flow.retire.name
+dsl Axonn.Engine.Flow.Dsl.Extension option flow.retire.resume_at
+dsl Axonn.Engine.Flow.Dsl.Extension option flow.step.ask
+dsl Axonn.Engine.Flow.Dsl.Extension option flow.step.attempts
+dsl Axonn.Engine.Flow.Dsl.Extension option flow.step.compensate
+dsl Axonn.Engine.Flow.Dsl.Extension option flow.step.deadline
+dsl Axonn.Engine.Flow.Dsl.Extension option flow.step.description
+dsl Axonn.Engine.Flow.Dsl.Extension option flow.step.ensures
+dsl Axonn.Engine.Flow.Dsl.Extension option flow.step.every
+dsl Axonn.Engine.Flow.Dsl.Extension option flow.step.executor
+dsl Axonn.Engine.Flow.Dsl.Extension option flow.step.inputs
+dsl Axonn.Engine.Flow.Dsl.Extension option flow.step.invariant
+dsl Axonn.Engine.Flow.Dsl.Extension option flow.step.label
+dsl Axonn.Engine.Flow.Dsl.Extension option flow.step.name
+dsl Axonn.Engine.Flow.Dsl.Extension option flow.step.next
+dsl Axonn.Engine.Flow.Dsl.Extension option flow.step.outcomes
+dsl Axonn.Engine.Flow.Dsl.Extension option flow.step.pure
+dsl Axonn.Engine.Flow.Dsl.Extension option flow.step.queue
+dsl Axonn.Engine.Flow.Dsl.Extension option flow.step.requires
+dsl Axonn.Engine.Flow.Dsl.Extension option flow.step.run
+dsl Axonn.Engine.Flow.Dsl.Extension option flow.step.shared?
+dsl Axonn.Engine.Flow.Dsl.Extension option flow.step.untested
+dsl Axonn.Engine.Flow.Dsl.Extension option flow.step.variants
+dsl Axonn.Engine.Flow.Dsl.Extension option flow.step.was
+dsl Axonn.Engine.Flow.Dsl.Extension option flow.wait.attempts
+dsl Axonn.Engine.Flow.Dsl.Extension option flow.wait.deadline
+dsl Axonn.Engine.Flow.Dsl.Extension option flow.wait.description
+dsl Axonn.Engine.Flow.Dsl.Extension option flow.wait.every
+dsl Axonn.Engine.Flow.Dsl.Extension option flow.wait.label
+dsl Axonn.Engine.Flow.Dsl.Extension option flow.wait.name
+dsl Axonn.Engine.Flow.Dsl.Extension option flow.wait.next
+dsl Axonn.Engine.Flow.Dsl.Extension option flow.wait.on
+dsl Axonn.Engine.Flow.Dsl.Extension option flow.wait.on_deadline
+dsl Axonn.Engine.Flow.Dsl.Extension option flow.wait.shared?
+dsl Axonn.Engine.Flow.Dsl.Extension option flow.wait.until
+dsl Axonn.Engine.Flow.Dsl.Extension option flow.wait.was
+dsl Axonn.Engine.Flow.Dsl.Extension option start_form.description
+dsl Axonn.Engine.Flow.Dsl.Extension option start_form.title
+dsl Axonn.Engine.Flow.Dsl.Extension section flow
+dsl Axonn.Engine.Flow.Dsl.Extension section start_form
+dsl Axonn.Engine.Flow.Observability entity observability.slo
+dsl Axonn.Engine.Flow.Observability option observability.slo.p50
+dsl Axonn.Engine.Flow.Observability option observability.slo.p90
+dsl Axonn.Engine.Flow.Observability option observability.slo.p95
+dsl Axonn.Engine.Flow.Observability option observability.slo.p99
+dsl Axonn.Engine.Flow.Observability option observability.slo.success
+dsl Axonn.Engine.Flow.Observability option observability.slo.target
+dsl Axonn.Engine.Flow.Observability section observability
+dsl Axonn.Engine.Pipeline.Dsl.Extension entity artifacts.artifact
+dsl Axonn.Engine.Pipeline.Dsl.Extension entity artifacts.retired_artifact
+dsl Axonn.Engine.Pipeline.Dsl.Extension entity causes.cause
+dsl Axonn.Engine.Pipeline.Dsl.Extension entity checks.check
+dsl Axonn.Engine.Pipeline.Dsl.Extension entity gates.gate
+dsl Axonn.Engine.Pipeline.Dsl.Extension entity gates.gate.action
+dsl Axonn.Engine.Pipeline.Dsl.Extension entity gates.gate.choose
+dsl Axonn.Engine.Pipeline.Dsl.Extension entity gates.gate.input
+dsl Axonn.Engine.Pipeline.Dsl.Extension entity pipeline.retired_stage
+dsl Axonn.Engine.Pipeline.Dsl.Extension entity pipeline.stage
+dsl Axonn.Engine.Pipeline.Dsl.Extension entity profile.layer
+dsl Axonn.Engine.Pipeline.Dsl.Extension entity roles.pass
+dsl Axonn.Engine.Pipeline.Dsl.Extension entity roles.retired_role
+dsl Axonn.Engine.Pipeline.Dsl.Extension entity roles.role
+dsl Axonn.Engine.Pipeline.Dsl.Extension entity routes.route
+dsl Axonn.Engine.Pipeline.Dsl.Extension entity tools.tool
+dsl Axonn.Engine.Pipeline.Dsl.Extension option artifacts.artifact.cast
+dsl Axonn.Engine.Pipeline.Dsl.Extension option artifacts.artifact.description
+dsl Axonn.Engine.Pipeline.Dsl.Extension option artifacts.artifact.diff
+dsl Axonn.Engine.Pipeline.Dsl.Extension option artifacts.artifact.durable
+dsl Axonn.Engine.Pipeline.Dsl.Extension option artifacts.artifact.extract
+dsl Axonn.Engine.Pipeline.Dsl.Extension option artifacts.artifact.fingerprint
+dsl Axonn.Engine.Pipeline.Dsl.Extension option artifacts.artifact.label
+dsl Axonn.Engine.Pipeline.Dsl.Extension option artifacts.artifact.name
+dsl Axonn.Engine.Pipeline.Dsl.Extension option artifacts.artifact.preview
+dsl Axonn.Engine.Pipeline.Dsl.Extension option artifacts.artifact.reason
+dsl Axonn.Engine.Pipeline.Dsl.Extension option artifacts.artifact.reuse
+dsl Axonn.Engine.Pipeline.Dsl.Extension option artifacts.artifact.stored
+dsl Axonn.Engine.Pipeline.Dsl.Extension option artifacts.artifact.supplied
+dsl Axonn.Engine.Pipeline.Dsl.Extension option artifacts.retired_artifact.description
+dsl Axonn.Engine.Pipeline.Dsl.Extension option artifacts.retired_artifact.label
+dsl Axonn.Engine.Pipeline.Dsl.Extension option artifacts.retired_artifact.name
+dsl Axonn.Engine.Pipeline.Dsl.Extension option causes.cause.description
+dsl Axonn.Engine.Pipeline.Dsl.Extension option causes.cause.label
+dsl Axonn.Engine.Pipeline.Dsl.Extension option causes.cause.name
+dsl Axonn.Engine.Pipeline.Dsl.Extension option causes.cause.shared?
+dsl Axonn.Engine.Pipeline.Dsl.Extension option checks.check.blocking
+dsl Axonn.Engine.Pipeline.Dsl.Extension option checks.check.hold_at
+dsl Axonn.Engine.Pipeline.Dsl.Extension option checks.check.implementation
+dsl Axonn.Engine.Pipeline.Dsl.Extension option checks.check.judges
+dsl Axonn.Engine.Pipeline.Dsl.Extension option checks.check.name
+dsl Axonn.Engine.Pipeline.Dsl.Extension option checks.check.records
+dsl Axonn.Engine.Pipeline.Dsl.Extension option checks.check.refuses_on
+dsl Axonn.Engine.Pipeline.Dsl.Extension option checks.check.send_back
+dsl Axonn.Engine.Pipeline.Dsl.Extension option gates.gate.action.effect
+dsl Axonn.Engine.Pipeline.Dsl.Extension option gates.gate.action.inputs
+dsl Axonn.Engine.Pipeline.Dsl.Extension option gates.gate.action.label
+dsl Axonn.Engine.Pipeline.Dsl.Extension option gates.gate.action.name
+dsl Axonn.Engine.Pipeline.Dsl.Extension option gates.gate.action.style
+dsl Axonn.Engine.Pipeline.Dsl.Extension option gates.gate.answer
+dsl Axonn.Engine.Pipeline.Dsl.Extension option gates.gate.as
+dsl Axonn.Engine.Pipeline.Dsl.Extension option gates.gate.choose.default
+dsl Axonn.Engine.Pipeline.Dsl.Extension option gates.gate.choose.from
+dsl Axonn.Engine.Pipeline.Dsl.Extension option gates.gate.choose.label
+dsl Axonn.Engine.Pipeline.Dsl.Extension option gates.gate.choose.many?
+dsl Axonn.Engine.Pipeline.Dsl.Extension option gates.gate.choose.name
+dsl Axonn.Engine.Pipeline.Dsl.Extension option gates.gate.choose.optional?
+dsl Axonn.Engine.Pipeline.Dsl.Extension option gates.gate.conversation
+dsl Axonn.Engine.Pipeline.Dsl.Extension option gates.gate.description
+dsl Axonn.Engine.Pipeline.Dsl.Extension option gates.gate.expires?
+dsl Axonn.Engine.Pipeline.Dsl.Extension option gates.gate.input.constraints
+dsl Axonn.Engine.Pipeline.Dsl.Extension option gates.gate.input.default
+dsl Axonn.Engine.Pipeline.Dsl.Extension option gates.gate.input.label
+dsl Axonn.Engine.Pipeline.Dsl.Extension option gates.gate.input.name
+dsl Axonn.Engine.Pipeline.Dsl.Extension option gates.gate.input.optional?
+dsl Axonn.Engine.Pipeline.Dsl.Extension option gates.gate.input.type
+dsl Axonn.Engine.Pipeline.Dsl.Extension option gates.gate.label
+dsl Axonn.Engine.Pipeline.Dsl.Extension option gates.gate.map
+dsl Axonn.Engine.Pipeline.Dsl.Extension option gates.gate.name
+dsl Axonn.Engine.Pipeline.Dsl.Extension option gates.gate.produces
+dsl Axonn.Engine.Pipeline.Dsl.Extension option gates.gate.render
+dsl Axonn.Engine.Pipeline.Dsl.Extension option gates.gate.shared?
+dsl Axonn.Engine.Pipeline.Dsl.Extension option identity.capacity
+dsl Axonn.Engine.Pipeline.Dsl.Extension option identity.conversation
+dsl Axonn.Engine.Pipeline.Dsl.Extension option identity.default_run_kind
+dsl Axonn.Engine.Pipeline.Dsl.Extension option identity.pipeline_name
+dsl Axonn.Engine.Pipeline.Dsl.Extension option lifecycle.invariants
+dsl Axonn.Engine.Pipeline.Dsl.Extension option lifecycle.module
+dsl Axonn.Engine.Pipeline.Dsl.Extension option lifecycle.restore
+dsl Axonn.Engine.Pipeline.Dsl.Extension option lifecycle.survivors
+dsl Axonn.Engine.Pipeline.Dsl.Extension option observe.module
+dsl Axonn.Engine.Pipeline.Dsl.Extension option pipeline.preflight
+dsl Axonn.Engine.Pipeline.Dsl.Extension option pipeline.retired_stage.description
+dsl Axonn.Engine.Pipeline.Dsl.Extension option pipeline.retired_stage.label
+dsl Axonn.Engine.Pipeline.Dsl.Extension option pipeline.retired_stage.name
+dsl Axonn.Engine.Pipeline.Dsl.Extension option pipeline.retired_stage.reads_as
+dsl Axonn.Engine.Pipeline.Dsl.Extension option pipeline.stage.after
+dsl Axonn.Engine.Pipeline.Dsl.Extension option pipeline.stage.asks
+dsl Axonn.Engine.Pipeline.Dsl.Extension option pipeline.stage.consumes
+dsl Axonn.Engine.Pipeline.Dsl.Extension option pipeline.stage.effects
+dsl Axonn.Engine.Pipeline.Dsl.Extension option pipeline.stage.executor
+dsl Axonn.Engine.Pipeline.Dsl.Extension option pipeline.stage.gate
+dsl Axonn.Engine.Pipeline.Dsl.Extension option pipeline.stage.guard
+dsl Axonn.Engine.Pipeline.Dsl.Extension option pipeline.stage.implementation
+dsl Axonn.Engine.Pipeline.Dsl.Extension option pipeline.stage.ladder
+dsl Axonn.Engine.Pipeline.Dsl.Extension option pipeline.stage.next
+dsl Axonn.Engine.Pipeline.Dsl.Extension option pipeline.stage.opener
+dsl Axonn.Engine.Pipeline.Dsl.Extension option pipeline.stage.pass
+dsl Axonn.Engine.Pipeline.Dsl.Extension option pipeline.stage.preconditions
+dsl Axonn.Engine.Pipeline.Dsl.Extension option pipeline.stage.preflight
+dsl Axonn.Engine.Pipeline.Dsl.Extension option pipeline.stage.produces
+dsl Axonn.Engine.Pipeline.Dsl.Extension option pipeline.stage.proposes
+dsl Axonn.Engine.Pipeline.Dsl.Extension option pipeline.stage.reply
+dsl Axonn.Engine.Pipeline.Dsl.Extension option pipeline.stage.role
+dsl Axonn.Engine.Pipeline.Dsl.Extension option pipeline.stage.salvage
+dsl Axonn.Engine.Pipeline.Dsl.Extension option pipeline.workspace_precondition
+dsl Axonn.Engine.Pipeline.Dsl.Extension option profile.layer.after
+dsl Axonn.Engine.Pipeline.Dsl.Extension option profile.layer.name
+dsl Axonn.Engine.Pipeline.Dsl.Extension option profile.layer.scope
+dsl Axonn.Engine.Pipeline.Dsl.Extension option profile.module
+dsl Axonn.Engine.Pipeline.Dsl.Extension option prompt.fragments
+dsl Axonn.Engine.Pipeline.Dsl.Extension option prompt.module
+dsl Axonn.Engine.Pipeline.Dsl.Extension option roles.pass.description
+dsl Axonn.Engine.Pipeline.Dsl.Extension option roles.pass.label
+dsl Axonn.Engine.Pipeline.Dsl.Extension option roles.pass.name
+dsl Axonn.Engine.Pipeline.Dsl.Extension option roles.pass.shared?
+dsl Axonn.Engine.Pipeline.Dsl.Extension option roles.retired_role.description
+dsl Axonn.Engine.Pipeline.Dsl.Extension option roles.retired_role.label
+dsl Axonn.Engine.Pipeline.Dsl.Extension option roles.retired_role.name
+dsl Axonn.Engine.Pipeline.Dsl.Extension option roles.retired_role.pass
+dsl Axonn.Engine.Pipeline.Dsl.Extension option roles.retired_role.reads_as
+dsl Axonn.Engine.Pipeline.Dsl.Extension option roles.role.description
+dsl Axonn.Engine.Pipeline.Dsl.Extension option roles.role.label
+dsl Axonn.Engine.Pipeline.Dsl.Extension option roles.role.module
+dsl Axonn.Engine.Pipeline.Dsl.Extension option roles.role.name
+dsl Axonn.Engine.Pipeline.Dsl.Extension option roles.role.not_implemented
+dsl Axonn.Engine.Pipeline.Dsl.Extension option roles.role.shared?
+dsl Axonn.Engine.Pipeline.Dsl.Extension option roles.role.unnamed_pass
+dsl Axonn.Engine.Pipeline.Dsl.Extension option routes.route.name
+dsl Axonn.Engine.Pipeline.Dsl.Extension option routes.route.parked
+dsl Axonn.Engine.Pipeline.Dsl.Extension option routes.route.shared?
+dsl Axonn.Engine.Pipeline.Dsl.Extension option routes.route.start
+dsl Axonn.Engine.Pipeline.Dsl.Extension option tools.tool.implementation
+dsl Axonn.Engine.Pipeline.Dsl.Extension option tools.tool.mcp
+dsl Axonn.Engine.Pipeline.Dsl.Extension option tools.tool.name
+dsl Axonn.Engine.Pipeline.Dsl.Extension section artifacts
+dsl Axonn.Engine.Pipeline.Dsl.Extension section causes
+dsl Axonn.Engine.Pipeline.Dsl.Extension section checks
+dsl Axonn.Engine.Pipeline.Dsl.Extension section gates
+dsl Axonn.Engine.Pipeline.Dsl.Extension section identity
+dsl Axonn.Engine.Pipeline.Dsl.Extension section lifecycle
+dsl Axonn.Engine.Pipeline.Dsl.Extension section observe
+dsl Axonn.Engine.Pipeline.Dsl.Extension section pipeline
+dsl Axonn.Engine.Pipeline.Dsl.Extension section profile
+dsl Axonn.Engine.Pipeline.Dsl.Extension section prompt
+dsl Axonn.Engine.Pipeline.Dsl.Extension section roles
+dsl Axonn.Engine.Pipeline.Dsl.Extension section routes
+dsl Axonn.Engine.Pipeline.Dsl.Extension section tools
+fun Axonn.Engine.Admission.claim/2
+fun Axonn.Engine.Admission.occupy/2
+fun Axonn.Engine.Admission.open/2
+fun Axonn.Engine.Admission.reconcile/2
+fun Axonn.Engine.Admission.release/1
+fun Axonn.Engine.Artifacts.consumed/2
+fun Axonn.Engine.Artifacts.declaration/2
+fun Axonn.Engine.Artifacts.declared_types/1
+fun Axonn.Engine.Artifacts.diff/2
+fun Axonn.Engine.Artifacts.diff/3
+fun Axonn.Engine.Artifacts.engine_types/0
+fun Axonn.Engine.Artifacts.held/1
+fun Axonn.Engine.Artifacts.key/3
+fun Axonn.Engine.Artifacts.label/1
+fun Axonn.Engine.Artifacts.label/2
+fun Axonn.Engine.Artifacts.latest/2
+fun Axonn.Engine.Artifacts.latest/3
+fun Axonn.Engine.Artifacts.preview/1
+fun Axonn.Engine.Artifacts.preview/2
+fun Axonn.Engine.Artifacts.produced/2
+fun Axonn.Engine.Artifacts.put_object/2
+fun Axonn.Engine.Artifacts.read/1
+fun Axonn.Engine.Artifacts.record!/3
+fun Axonn.Engine.Artifacts.record_content/3
+fun Axonn.Engine.Artifacts.record_durable/3
+fun Axonn.Engine.Artifacts.record_engine/2
+fun Axonn.Engine.Artifacts.record_finished/2
+fun Axonn.Engine.Artifacts.record_produced/3
+fun Axonn.Engine.Artifacts.record_supplied/2
+fun Axonn.Engine.Artifacts.recorded?/1
+fun Axonn.Engine.Artifacts.stream_object/2
+fun Axonn.Engine.Artifacts.stream_object/3
+fun Axonn.Engine.Atlas.Context.layers/1
+fun Axonn.Engine.Atlas.Context.layers/2
+fun Axonn.Engine.Atlas.Context.layers/3
+fun Axonn.Engine.Atlas.Context.view/3
+fun Axonn.Engine.Atlas.Live.late_after/1
+fun Axonn.Engine.Atlas.Live.snapshot/0
+fun Axonn.Engine.Atlas.Live.snapshot/1
+fun Axonn.Engine.Atlas.Mermaid.default_layers/0
+fun Axonn.Engine.Atlas.Mermaid.layers/0
+fun Axonn.Engine.Atlas.Mermaid.render/1
+fun Axonn.Engine.Atlas.Mermaid.render/2
+fun Axonn.Engine.Atlas.build/0
+fun Axonn.Engine.Atlas.build/1
+fun Axonn.Engine.Atlas.node/2
+fun Axonn.Engine.Atlas.to_json/1
+fun Axonn.Engine.Attachments.of_messages/1
+fun Axonn.Engine.Attachments.put/2
+fun Axonn.Engine.Attachments.put/3
+fun Axonn.Engine.Binding.bind/2
+fun Axonn.Engine.Binding.call/3
+fun Axonn.Engine.Binding.impl/1
+fun Axonn.Engine.Binding.lookup/1
+fun Axonn.Engine.Binding.ports/0
+fun Axonn.Engine.Binding.share/2
+fun Axonn.Engine.Budget.answer/3
+fun Axonn.Engine.Budget.continue_amount/1
+fun Axonn.Engine.Budget.hard_limit?/1
+fun Axonn.Engine.Budget.lift/2
+fun Axonn.Engine.Budget.lift_parked/2
+fun Axonn.Engine.Budget.open_call/2
+fun Axonn.Engine.Budget.park/2
+fun Axonn.Engine.Budget.reserve/3
+fun Axonn.Engine.Budget.settle/4
+fun Axonn.Engine.Budget.settle_run/4
+fun Axonn.Engine.Budget.tenants_at_limit/0
+fun Axonn.Engine.Cancellation.cancel/2
+fun Axonn.Engine.Cancellation.cancel/3
+fun Axonn.Engine.Cancellation.cancel_child_runs/1
+fun Axonn.Engine.Cancellation.cancel_flow_runs/1
+fun Axonn.Engine.Cancellation.cancel_thread_runs/1
+fun Axonn.Engine.Cancellation.cancel_thread_runs/2
+fun Axonn.Engine.ClientError.sources/0
+fun Axonn.Engine.Config.all/0
+fun Axonn.Engine.Config.fetch!/1
+fun Axonn.Engine.Config.get/1
+fun Axonn.Engine.Config.get/2
+fun Axonn.Engine.Config.jobs/0
+fun Axonn.Engine.Config.oban/0
+fun Axonn.Engine.Config.of/1
+fun Axonn.Engine.Config.pipelines/0
+fun Axonn.Engine.Config.port/1
+fun Axonn.Engine.Config.pubsub/0
+fun Axonn.Engine.Config.put/2
+fun Axonn.Engine.Config.queues/0
+fun Axonn.Engine.Config.task_supervisor/0
+fun Axonn.Engine.Continuation.continuable?/2
+fun Axonn.Engine.Continuation.continue/2
+fun Axonn.Engine.Conversation.confirmed_brief/1
+fun Axonn.Engine.Conversation.for_thread/3
+fun Axonn.Engine.Conversation.prompt/1
+fun Axonn.Engine.Conversation.prompt/2
+fun Axonn.Engine.Conversation.said/1
+fun Axonn.Engine.Conversation.same_brief?/2
+fun Axonn.Engine.Conversation.turn/1
+fun Axonn.Engine.Digest.bytes/1
+fun Axonn.Engine.Digest.bytes_final/1
+fun Axonn.Engine.Digest.bytes_init/0
+fun Axonn.Engine.Digest.bytes_update/2
+fun Axonn.Engine.Digest.canonical/1
+fun Axonn.Engine.Directives.abandon_pending/2
+fun Axonn.Engine.Directives.address/4
+fun Axonn.Engine.Directives.deliver/3
+fun Axonn.Engine.Directives.fold/2
+fun Axonn.Engine.Directives.take_pending/2
+fun Axonn.Engine.Directives.withdraw/2
+fun Axonn.Engine.Escalation.at_send_back/2
+fun Axonn.Engine.Escalation.at_send_back/3
+fun Axonn.Engine.Escalation.at_send_back/4
+fun Axonn.Engine.Escalation.bounds/1
+fun Axonn.Engine.Escalation.check/2
+fun Axonn.Engine.Escalation.record/3
+fun Axonn.Engine.Escalation.words/1
+fun Axonn.Engine.Evals.Experiments.GuardrailWorker.act/2
+fun Axonn.Engine.Evals.Experiments.GuardrailWorker.check/1
+fun Axonn.Engine.Evals.Experiments.Results.for_experiment/1
+fun Axonn.Engine.Evals.Experiments.arm_for/1
+fun Axonn.Engine.Evals.Experiments.arm_for/2
+fun Axonn.Engine.Evals.Experiments.pick/3
+fun Axonn.Engine.Evals.Experiments.resolving_arm/1
+fun Axonn.Engine.Evals.Experiments.topic/0
+fun Axonn.Engine.Evals.Replays.Command.run/3
+fun Axonn.Engine.Evals.Replays.Items.check/2
+fun Axonn.Engine.Evals.Replays.Items.house_tenant_id/0
+fun Axonn.Engine.Evals.Replays.Results.for_replay/1
+fun Axonn.Engine.Evals.Replays.describe/1
+fun Axonn.Engine.Evals.Replays.estimate/2
+fun Axonn.Engine.Evals.Replays.estimate/4
+fun Axonn.Engine.Evals.Replays.outcome/1
+fun Axonn.Engine.Evals.Replays.pair_figures/2
+fun Axonn.Engine.Evals.Replays.prepare/3
+fun Axonn.Engine.Evals.Replays.prepare/4
+fun Axonn.Engine.Evals.Replays.route_lines/1
+fun Axonn.Engine.Evals.Replays.start_and_await/2
+fun Axonn.Engine.Evals.Replays.start_and_await/3
+fun Axonn.Engine.EventCatalogue.event_types/0
+fun Axonn.Engine.EventCatalogue.outward/1
+fun Axonn.Engine.EventCatalogue.publish/1
+fun Axonn.Engine.Events.after_commit/1
+fun Axonn.Engine.Events.join/1
+fun Axonn.Engine.Events.subscribe/1
+fun Axonn.Engine.Events.topic/1
+fun Axonn.Engine.Events.transact/2
+fun Axonn.Engine.Events.unsubscribe/1
+fun Axonn.Engine.Executor.Recording.apply_effects/2
+fun Axonn.Engine.Executor.Recording.export/2
+fun Axonn.Engine.Executor.Recording.fail_next_put/1
+fun Axonn.Engine.Executor.Recording.fetch/2
+fun Axonn.Engine.Executor.Recording.for_run/2
+fun Axonn.Engine.Executor.Recording.import/2
+fun Axonn.Engine.Executor.Recording.miss/2
+fun Axonn.Engine.Executor.Recording.patch/3
+fun Axonn.Engine.Executor.Recording.play/1
+fun Axonn.Engine.Executor.Recording.play/2
+fun Axonn.Engine.Executor.Recording.put/4
+fun Axonn.Engine.Executor.Recording.reads_by_tenant/2
+fun Axonn.Engine.Executor.Recording.replay_fixtures/1
+fun Axonn.Engine.Executor.Recording.replay_fixtures/2
+fun Axonn.Engine.Executor.Recording.serve/3
+fun Axonn.Engine.Executor.Recording.snapshot/1
+fun Axonn.Engine.Executors.Model.Info.flatten/1
+fun Axonn.Engine.Executors.Model.Info.role_options/2
+fun Axonn.Engine.Explain.pages/0
+fun Axonn.Engine.Explain.pipeline/1
+fun Axonn.Engine.Explain.reads/0
+fun Axonn.Engine.Explain.reads?/2
+fun Axonn.Engine.Explain.root/0
+fun Axonn.Engine.Explain.stale/1
+fun Axonn.Engine.Explain.write/0
+fun Axonn.Engine.Feed.absorb/2
+fun Axonn.Engine.Feed.cursor/1
+fun Axonn.Engine.Feed.decided?/2
+fun Axonn.Engine.Feed.ended?/1
+fun Axonn.Engine.Feed.init/1
+fun Axonn.Engine.Feed.replay/2
+fun Axonn.Engine.Feed.stage_role/1
+fun Axonn.Engine.Flow.Info.all_steps/1
+fun Axonn.Engine.Flow.Info.form/1
+fun Axonn.Engine.Flow.Info.map_of/2
+fun Axonn.Engine.Flow.Info.native?/1
+fun Axonn.Engine.Flow.Info.resolve/2
+fun Axonn.Engine.Flow.Info.retired/1
+fun Axonn.Engine.Flow.Info.steps/1
+fun Axonn.Engine.Flow.Resume.interrupted/0
+fun Axonn.Engine.Flow.Resume.interrupted/1
+fun Axonn.Engine.Flow.Runner.enqueue/2
+fun Axonn.Engine.Flow.Runner.enqueue/3
+fun Axonn.Engine.Flow.Runner.perform/1
+fun Axonn.Engine.Flow.Runner.start/3
+fun Axonn.Engine.Flow.Runner.verify_queues!/1
+fun Axonn.Engine.Flow.Runner.verify_queues!/2
+fun Axonn.Engine.Flow.Step.model_options/0
+fun Axonn.Engine.Flow.StepRegister.check/3
+fun Axonn.Engine.Flow.StepRegister.flows/1
+fun Axonn.Engine.Flow.StepRegister.read/1
+fun Axonn.Engine.Flow.StepRegister.write/2
+fun Axonn.Engine.Flow.Stranded.finish/1
+fun Axonn.Engine.Flow.Stranded.list/0
+fun Axonn.Engine.Flow.Stranded.report/1
+fun Axonn.Engine.Gate.Answer.cast/4
+fun Axonn.Engine.Gate.Answer.cast/5
+fun Axonn.Engine.Gate.Ask.of/3
+fun Axonn.Engine.Gate.Ask.of/4
+fun Axonn.Engine.Gate.Ask.options/3
+fun Axonn.Engine.Gate.Ask.resolve/2
+fun Axonn.Engine.Gate.dispositions/0
+fun Axonn.Engine.Gate.kinds/0
+fun Axonn.Engine.GateAnswers.decide_allowed?/1
+fun Axonn.Engine.GateAnswers.decide_calls/0
+fun Axonn.Engine.GateAnswers.decide_calls/1
+fun Axonn.Engine.GateAnswers.findings/1
+fun Axonn.Engine.GateAnswers.findings/2
+fun Axonn.Engine.GateAnswers.index/1
+fun Axonn.Engine.GateAnswers.index_root/0
+fun Axonn.Engine.GateAnswers.index_root/1
+fun Axonn.Engine.GateAnswers.main/1
+fun Axonn.Engine.GateAnswers.main/2
+fun Axonn.Engine.GateAnswers.test_files/0
+fun Axonn.Engine.GateAnswers.test_files/1
+fun Axonn.Engine.Gates.ask/1
+fun Axonn.Engine.Gates.ask/2
+fun Axonn.Engine.Gates.carry_on/1
+fun Axonn.Engine.Gates.carry_on/2
+fun Axonn.Engine.Gates.decide/4
+fun Axonn.Engine.Gates.expire/1
+fun Axonn.Engine.Gates.expire/2
+fun Axonn.Engine.Gates.open/2
+fun Axonn.Engine.Gates.open/3
+fun Axonn.Engine.Gates.open_for_run/3
+fun Axonn.Engine.Gates.open_for_run/4
+fun Axonn.Engine.Gates.reject/2
+fun Axonn.Engine.Gates.reject/3
+fun Axonn.Engine.Gates.role_after/1
+fun Axonn.Engine.Gates.wait_seconds/0
+fun Axonn.Engine.Harness.allow/3
+fun Axonn.Engine.Harness.allows?/2
+fun Axonn.Engine.Harness.block_deltas/1
+fun Axonn.Engine.Harness.blocks/0
+fun Axonn.Engine.Harness.classify_result/1
+fun Axonn.Engine.Harness.command/0
+fun Axonn.Engine.Harness.confine_egress/1
+fun Axonn.Engine.Harness.decode/1
+fun Axonn.Engine.Harness.driver/0
+fun Axonn.Engine.Harness.escalation_ms/0
+fun Axonn.Engine.Harness.event/1
+fun Axonn.Engine.Harness.executable_evidence/0
+fun Axonn.Engine.Harness.flush_interrupts/0
+fun Axonn.Engine.Harness.fold/1
+fun Axonn.Engine.Harness.grant/1
+fun Axonn.Engine.Harness.grant_ceilings/1
+fun Axonn.Engine.Harness.grants_held/0
+fun Axonn.Engine.Harness.interrupt/1
+fun Axonn.Engine.Harness.invoke_metered/5
+fun Axonn.Engine.Harness.lifecycle/1
+fun Axonn.Engine.Harness.lookup/1
+fun Axonn.Engine.Harness.meets_version_floor?/0
+fun Axonn.Engine.Harness.offline_driver/0
+fun Axonn.Engine.Harness.put_stage/2
+fun Axonn.Engine.Harness.reported_version/1
+fun Axonn.Engine.Harness.result_line?/1
+fun Axonn.Engine.Harness.revoke/1
+fun Axonn.Engine.Harness.revoke_run/1
+fun Axonn.Engine.Harness.spawning_tools/0
+fun Axonn.Engine.Harness.spend/2
+fun Axonn.Engine.Harness.start/1
+fun Axonn.Engine.Harness.sub_agent_turns/1
+fun Axonn.Engine.Harness.tenant_funded?/1
+fun Axonn.Engine.Harness.tool_events/1
+fun Axonn.Engine.Harness.tool_label/1
+fun Axonn.Engine.Harness.version/0
+fun Axonn.Engine.Harness.version_floor/0
+fun Axonn.Engine.Invariants.after_transition/1
+fun Axonn.Engine.Invariants.apply_rule/2
+fun Axonn.Engine.Invariants.check_run/1
+fun Axonn.Engine.Invariants.codes/0
+fun Axonn.Engine.Invariants.rules/0
+fun Axonn.Engine.Invariants.sweep/1
+fun Axonn.Engine.Invocations.account/2
+fun Axonn.Engine.Invocations.tenant_spend/2
+fun Axonn.Engine.Mcp.failure/1
+fun Axonn.Engine.Mcp.handle/3
+fun Axonn.Engine.Mcp.handle/4
+fun Axonn.Engine.Mcp.image/2
+fun Axonn.Engine.Mcp.run_tool/3
+fun Axonn.Engine.Mcp.text/1
+fun Axonn.Engine.Message.announcement/1
+fun Axonn.Engine.Meter.consumption/0
+fun Axonn.Engine.Meter.paid_plan?/1
+fun Axonn.Engine.Meter.period_standing/1
+fun Axonn.Engine.Meter.plan/1
+fun Axonn.Engine.Meter.plans/0
+fun Axonn.Engine.Meter.record_spend_authorization/1
+fun Axonn.Engine.Meter.run_spend/1
+fun Axonn.Engine.Meter.spend_authorizations!/1
+fun Axonn.Engine.Meter.token_units/0
+fun Axonn.Engine.Meter.usd_per_credit/0
+fun Axonn.Engine.Models.accepts_effort?/2
+fun Axonn.Engine.Models.bounds/1
+fun Axonn.Engine.Models.builtin_tools/0
+fun Axonn.Engine.Models.check/2
+fun Axonn.Engine.Models.current_image_models/1
+fun Axonn.Engine.Models.current_plan_caps!/1
+fun Axonn.Engine.Models.current_tiers/1
+fun Axonn.Engine.Models.effort_rank/1
+fun Axonn.Engine.Models.efforts/0
+fun Axonn.Engine.Models.image_aspects/0
+fun Axonn.Engine.Models.image_sizes/0
+fun Axonn.Engine.Models.launch_defaults/0
+fun Axonn.Engine.Models.max_tokens_per_turn/1
+fun Axonn.Engine.Models.pinned/0
+fun Axonn.Engine.Models.problems/1
+fun Axonn.Engine.Models.provider_id/2
+fun Axonn.Engine.Models.rollback/3
+fun Axonn.Engine.Models.selection/1
+fun Axonn.Engine.Models.silence_ms/0
+fun Axonn.Engine.Models.tier/1
+fun Axonn.Engine.Models.tier_rank/1
+fun Axonn.Engine.Models.tiers/0
+fun Axonn.Engine.Models.usd_per_token/1
+fun Axonn.Engine.Pause.answer/3
+fun Axonn.Engine.Pause.deliver_now/1
+fun Axonn.Engine.Pause.deliver_now/2
+fun Axonn.Engine.Pause.last_delivery!/1
+fun Axonn.Engine.Pause.last_delivery!/2
+fun Axonn.Engine.Pause.paused?/2
+fun Axonn.Engine.Pause.refusal_message/1
+fun Axonn.Engine.Pause.relaunch_gate/2
+fun Axonn.Engine.Pause.request/1
+fun Axonn.Engine.Pause.request/2
+fun Axonn.Engine.Pause.resume/2
+fun Axonn.Engine.Pause.resume/3
+fun Axonn.Engine.Pause.send_now/2
+fun Axonn.Engine.Pause.send_now/3
+fun Axonn.Engine.Pipeline.Info.all_artifacts/1
+fun Axonn.Engine.Pipeline.Info.all_roles/1
+fun Axonn.Engine.Pipeline.Info.artifact/2
+fun Axonn.Engine.Pipeline.Info.artifacts/1
+fun Axonn.Engine.Pipeline.Info.capacity/1
+fun Axonn.Engine.Pipeline.Info.conversation?/1
+fun Axonn.Engine.Pipeline.Info.passes/1
+fun Axonn.Engine.Pipeline.Info.pipeline_name/1
+fun Axonn.Engine.Pipeline.Info.retired_artifacts/1
+fun Axonn.Engine.Pipeline.Info.retired_stages/1
+fun Axonn.Engine.Pipeline.Info.stage_entities/1
+fun Axonn.Engine.Pipeline.Info.stages/1
+fun Axonn.Engine.Pipeline.Info.tool/2
+fun Axonn.Engine.Pipeline.Info.tools/1
+fun Axonn.Engine.Pipeline.after_stage/2
+fun Axonn.Engine.Pipeline.after_stage/3
+fun Axonn.Engine.Pipeline.asks/2
+fun Axonn.Engine.Pipeline.asks/3
+fun Axonn.Engine.Pipeline.capacity/1
+fun Axonn.Engine.Pipeline.carried/0
+fun Axonn.Engine.Pipeline.continuation_bound/0
+fun Axonn.Engine.Pipeline.conversation?/1
+fun Axonn.Engine.Pipeline.design_phase/0
+fun Axonn.Engine.Pipeline.design_phase?/1
+fun Axonn.Engine.Pipeline.effects/1
+fun Axonn.Engine.Pipeline.engine_reads/1
+fun Axonn.Engine.Pipeline.escalate/2
+fun Axonn.Engine.Pipeline.first_pass/1
+fun Axonn.Engine.Pipeline.follow/4
+fun Axonn.Engine.Pipeline.gate_kinds/1
+fun Axonn.Engine.Pipeline.guard/1
+fun Axonn.Engine.Pipeline.handoff_input/2
+fun Axonn.Engine.Pipeline.head/0
+fun Axonn.Engine.Pipeline.head/1
+fun Axonn.Engine.Pipeline.name/1
+fun Axonn.Engine.Pipeline.next_stage/2
+fun Axonn.Engine.Pipeline.open_gate/3
+fun Axonn.Engine.Pipeline.preconditions/1
+fun Axonn.Engine.Pipeline.preconditions/2
+fun Axonn.Engine.Pipeline.preflight/1
+fun Axonn.Engine.Pipeline.preflight/2
+fun Axonn.Engine.Pipeline.repair/5
+fun Axonn.Engine.Pipeline.repairs_to/0
+fun Axonn.Engine.Pipeline.repairs_to/1
+fun Axonn.Engine.Pipeline.reply/1
+fun Axonn.Engine.Pipeline.retired_stages/1
+fun Axonn.Engine.Pipeline.role_after/1
+fun Axonn.Engine.Pipeline.role_after/2
+fun Axonn.Engine.Pipeline.role_names/1
+fun Axonn.Engine.Pipeline.roles_requiring/1
+fun Axonn.Engine.Pipeline.route_names/1
+fun Axonn.Engine.Pipeline.salvage/1
+fun Axonn.Engine.Pipeline.stage_at/2
+fun Axonn.Engine.Pipeline.stage_for/1
+fun Axonn.Engine.Pipeline.stage_for/2
+fun Axonn.Engine.Pipeline.stages/0
+fun Axonn.Engine.Pipeline.stages/1
+fun Axonn.Engine.Pipeline.starting_stage/2
+fun Axonn.Engine.Pipeline.step_after/1
+fun Axonn.Engine.Pipeline.step_after/2
+fun Axonn.Engine.Pipeline.steps_requiring/1
+fun Axonn.Engine.Pipeline.subjects/1
+fun Axonn.Engine.Pipeline.verification_bound/0
+fun Axonn.Engine.Pipelines.artifact_values/0
+fun Axonn.Engine.Pipelines.call/4
+fun Axonn.Engine.Pipelines.capability/3
+fun Axonn.Engine.Pipelines.capacity/1
+fun Axonn.Engine.Pipelines.cause_values/0
+fun Axonn.Engine.Pipelines.check_stage_baseline/1
+fun Axonn.Engine.Pipelines.configured/0
+fun Axonn.Engine.Pipelines.conversation?/1
+fun Axonn.Engine.Pipelines.conversation_gates/0
+fun Axonn.Engine.Pipelines.declarations/0
+fun Axonn.Engine.Pipelines.declared/0
+fun Axonn.Engine.Pipelines.declared_inputs/3
+fun Axonn.Engine.Pipelines.declared_subjects/0
+fun Axonn.Engine.Pipelines.declares?/3
+fun Axonn.Engine.Pipelines.default/0
+fun Axonn.Engine.Pipelines.default_route/0
+fun Axonn.Engine.Pipelines.default_route/1
+fun Axonn.Engine.Pipelines.default_run_kind/0
+fun Axonn.Engine.Pipelines.default_run_kind/1
+fun Axonn.Engine.Pipelines.entities/2
+fun Axonn.Engine.Pipelines.fetch/1
+fun Axonn.Engine.Pipelines.for_run/1
+fun Axonn.Engine.Pipelines.gate_answer/1
+fun Axonn.Engine.Pipelines.gate_declaration/2
+fun Axonn.Engine.Pipelines.gate_expires?/1
+fun Axonn.Engine.Pipelines.gate_values/0
+fun Axonn.Engine.Pipelines.holds_tenant_slot?/1
+fun Axonn.Engine.Pipelines.invariants/0
+fun Axonn.Engine.Pipelines.layer_order/0
+fun Axonn.Engine.Pipelines.layers/0
+fun Axonn.Engine.Pipelines.lifecycle/0
+fun Axonn.Engine.Pipelines.lifecycle/1
+fun Axonn.Engine.Pipelines.map_gates/0
+fun Axonn.Engine.Pipelines.map_gates/1
+fun Axonn.Engine.Pipelines.name/1
+fun Axonn.Engine.Pipelines.names/0
+fun Axonn.Engine.Pipelines.not_implemented/0
+fun Axonn.Engine.Pipelines.observer/0
+fun Axonn.Engine.Pipelines.observer/1
+fun Axonn.Engine.Pipelines.owner/1
+fun Axonn.Engine.Pipelines.pass_values/0
+fun Axonn.Engine.Pipelines.profile_source/0
+fun Axonn.Engine.Pipelines.profile_source/1
+fun Axonn.Engine.Pipelines.prompt_source/0
+fun Axonn.Engine.Pipelines.prompt_source/1
+fun Axonn.Engine.Pipelines.reads_as/1
+fun Axonn.Engine.Pipelines.registry/0
+fun Axonn.Engine.Pipelines.restore/0
+fun Axonn.Engine.Pipelines.restore/1
+fun Axonn.Engine.Pipelines.retired/0
+fun Axonn.Engine.Pipelines.retired_stages/1
+fun Axonn.Engine.Pipelines.role_modules/0
+fun Axonn.Engine.Pipelines.role_values/0
+fun Axonn.Engine.Pipelines.role_where/3
+fun Axonn.Engine.Pipelines.roles_with/2
+fun Axonn.Engine.Pipelines.route_names/0
+fun Axonn.Engine.Pipelines.route_owner/1
+fun Axonn.Engine.Pipelines.routes/1
+fun Axonn.Engine.Pipelines.stage_reads_as/2
+fun Axonn.Engine.Pipelines.stages/0
+fun Axonn.Engine.Pipelines.stages/1
+fun Axonn.Engine.Pipelines.stored_names/0
+fun Axonn.Engine.Pipelines.subjects/1
+fun Axonn.Engine.Pipelines.survivors/0
+fun Axonn.Engine.Pipelines.union!/2
+fun Axonn.Engine.Pipelines.unnamed_passes/0
+fun Axonn.Engine.Pipelines.workspace_precondition/0
+fun Axonn.Engine.Pipelines.workspace_precondition/1
+fun Axonn.Engine.Pipelines.written_roles/0
+fun Axonn.Engine.Port.AgentRuns.absorb/2
+fun Axonn.Engine.Port.AgentRuns.cancel_run/1
+fun Axonn.Engine.Port.AgentRuns.cancel_run/2
+fun Axonn.Engine.Port.AgentRuns.delete_thread/1
+fun Axonn.Engine.Port.AgentRuns.delete_thread/2
+fun Axonn.Engine.Port.AgentRuns.impl/0
+fun Axonn.Engine.Port.AgentRuns.latest_run/1
+fun Axonn.Engine.Port.AgentRuns.latest_run/2
+fun Axonn.Engine.Port.AgentRuns.latest_runs/1
+fun Axonn.Engine.Port.AgentRuns.latest_runs/2
+fun Axonn.Engine.Port.AgentRuns.start_run/2
+fun Axonn.Engine.Port.AgentRuns.start_run/3
+fun Axonn.Engine.Port.AgentRuns.subscribe/1
+fun Axonn.Engine.Port.AgentRuns.subscribe/2
+fun Axonn.Engine.Port.AgentRuns.thread_history/1
+fun Axonn.Engine.Port.AgentRuns.thread_history/2
+fun Axonn.Engine.Port.AgentRuns.unsubscribe/1
+fun Axonn.Engine.Port.EventView.from_data/1
+fun Axonn.Engine.Port.EventView.from_event/1
+fun Axonn.Engine.Port.RunView.fields/0
+fun Axonn.Engine.Port.RunView.from_run/1
+fun Axonn.Engine.Port.RunView.terminal?/1
+fun Axonn.Engine.Port.RunView.terminal_states/0
+fun Axonn.Engine.Profiles.Changes.Validate.platform_tools/0
+fun Axonn.Engine.Profiles.Changes.Validate.problems/1
+fun Axonn.Engine.Profiles.Changes.Validate.refusal/3
+fun Axonn.Engine.Profiles.Changes.Validate.settings_problems/3
+fun Axonn.Engine.Profiles.Context.unavailable/0
+fun Axonn.Engine.Profiles.Context.unavailable/1
+fun Axonn.Engine.Profiles.Defaults.ceiling/1
+fun Axonn.Engine.Profiles.Defaults.fallback_model/0
+fun Axonn.Engine.Profiles.Defaults.for/1
+fun Axonn.Engine.Profiles.Defaults.run_budget_usd/0
+fun Axonn.Engine.Profiles.Defaults.tiers/0
+fun Axonn.Engine.Profiles.Explain.describe/1
+fun Axonn.Engine.Profiles.Explain.lines/1
+fun Axonn.Engine.Profiles.Explain.value/1
+fun Axonn.Engine.Profiles.Files.export/1
+fun Axonn.Engine.Profiles.Files.import/3
+fun Axonn.Engine.Profiles.Files.resolve/2
+fun Axonn.Engine.Profiles.Loader.context/2
+fun Axonn.Engine.Profiles.Loader.layer/1
+fun Axonn.Engine.Profiles.Loader.stale_tiers/0
+fun Axonn.Engine.Profiles.Loader.tiers/0
+fun Axonn.Engine.Profiles.Registry.retire/5
+fun Axonn.Engine.Profiles.Registry.rollback/3
+fun Axonn.Engine.Profiles.Subjects.all/0
+fun Axonn.Engine.Profiles.Subjects.chain/1
+fun Axonn.Engine.Profiles.Subjects.depth/1
+fun Axonn.Engine.Profiles.Subjects.for_call/3
+fun Axonn.Engine.Profiles.Subjects.for_item/1
+fun Axonn.Engine.Profiles.Subjects.items/0
+fun Axonn.Engine.Profiles.Subjects.kind/1
+fun Axonn.Engine.Profiles.Subjects.prompt_subjects/0
+fun Axonn.Engine.Profiles.Subjects.readers/0
+fun Axonn.Engine.Profiles.Subjects.role/1
+fun Axonn.Engine.Profiles.Subjects.roles/0
+fun Axonn.Engine.Profiles.Subjects.step/1
+fun Axonn.Engine.Profiles.Subjects.valid?/1
+fun Axonn.Engine.Profiles.ToolCatalog.builtin/0
+fun Axonn.Engine.Profiles.ToolCatalog.grantable_platform_tools/1
+fun Axonn.Engine.Profiles.ToolCatalog.harness_default/0
+fun Axonn.Engine.Profiles.ToolCatalog.harness_label/1
+fun Axonn.Engine.Profiles.ToolCatalog.platform/0
+fun Axonn.Engine.Profiles.ToolCatalog.refusal/2
+fun Axonn.Engine.Profiles.applicable/3
+fun Axonn.Engine.Profiles.launch_opts/1
+fun Axonn.Engine.Profiles.operator_scopes/0
+fun Axonn.Engine.Profiles.provenance_json/1
+fun Axonn.Engine.Profiles.resolve/2
+fun Axonn.Engine.Profiles.run_budget/2
+fun Axonn.Engine.Profiles.run_scoped/0
+fun Axonn.Engine.Profiles.scope/1
+fun Axonn.Engine.Profiles.scope_ranks/0
+fun Axonn.Engine.Profiles.values_json/1
+fun Axonn.Engine.ProjectPlan.Shape.collected_key/1
+fun Axonn.Engine.ProjectPlan.Shape.contract_shape/0
+fun Axonn.Engine.ProjectPlan.Shape.digest/1
+fun Axonn.Engine.ProjectPlan.Shape.dropped?/1
+fun Axonn.Engine.ProjectPlan.Shape.empty/0
+fun Axonn.Engine.ProjectPlan.Shape.items?/1
+fun Axonn.Engine.ProjectPlan.Shape.key_for_path/1
+fun Axonn.Engine.ProjectPlan.Shape.normalise/1
+fun Axonn.Engine.ProjectPlan.Shape.parts/0
+fun Axonn.Engine.ProjectPlan.Steps.contract_entry/0
+fun Axonn.Engine.ProjectPlan.Steps.contract_entry/1
+fun Axonn.Engine.ProjectPlan.Steps.instruction/1
+fun Axonn.Engine.ProjectPlan.Steps.line/1
+fun Axonn.Engine.ProjectPlan.Steps.normalise/2
+fun Axonn.Engine.ProjectPlan.Steps.put/2
+fun Axonn.Engine.ProjectPlan.apply_changes/2
+fun Axonn.Engine.ProjectPlan.reasons/0
+fun Axonn.Engine.Prompt.Boundary.statement/0
+fun Axonn.Engine.Prompt.Fragment.declaration/1
+fun Axonn.Engine.Prompt.Fragment.render/1
+fun Axonn.Engine.Prompt.Fragment.render/2
+fun Axonn.Engine.Prompt.Fragment.render/3
+fun Axonn.Engine.Prompt.Fragment.render/4
+fun Axonn.Engine.Prompt.Fragment.shipped/1
+fun Axonn.Engine.Prompt.Fragment.subjects/0
+fun Axonn.Engine.Prompt.Preview.diff/2
+fun Axonn.Engine.Prompt.Preview.render/4
+fun Axonn.Engine.Prompt.Preview.source/2
+fun Axonn.Engine.Prompt.Preview.stage_context/2
+fun Axonn.Engine.Prompt.Preview.tokens/1
+fun Axonn.Engine.Prompt.Selected.manifest/1
+fun Axonn.Engine.Prompt.Subject.all/0
+fun Axonn.Engine.Prompt.Subject.declaration/1
+fun Axonn.Engine.Prompt.Subject.partials/0
+fun Axonn.Engine.Prompt.Subject.prompt_only/0
+fun Axonn.Engine.Prompt.Subject.shipped/1
+fun Axonn.Engine.Prompt.Template.loops/1
+fun Axonn.Engine.Prompt.Template.parse!/2
+fun Axonn.Engine.Prompt.Template.parse/1
+fun Axonn.Engine.Prompt.Template.placements/2
+fun Axonn.Engine.Prompt.Template.render!/3
+fun Axonn.Engine.Prompt.Template.render/2
+fun Axonn.Engine.Prompt.Template.split_calls/1
+fun Axonn.Engine.Prompt.Template.tags/0
+fun Axonn.Engine.Prompt.Template.undeclared/2
+fun Axonn.Engine.Prompt.Template.variables/1
+fun Axonn.Engine.Prompt.Versions.fetch/2
+fun Axonn.Engine.Prompt.Versions.parse/1
+fun Axonn.Engine.Prompt.Versions.put/1
+fun Axonn.Engine.Prompt.assemble/4
+fun Axonn.Engine.Prompt.digest/2
+fun Axonn.Engine.Prompt.digest/3
+fun Axonn.Engine.Prompt.message/3
+fun Axonn.Engine.Prompt.message/4
+fun Axonn.Engine.Prompt.preamble/0
+fun Axonn.Engine.Prompt.preamble/1
+fun Axonn.Engine.Prompt.resolved_tier_warning/2
+fun Axonn.Engine.Prompt.roles/0
+fun Axonn.Engine.Prompt.select/2
+fun Axonn.Engine.Prompt.system/1
+fun Axonn.Engine.Prompt.system/2
+fun Axonn.Engine.Prompt.tier_warning/2
+fun Axonn.Engine.Registry.build!/3
+fun Axonn.Engine.Restore.kept_attempt/1
+fun Axonn.Engine.Restore.record_start/1
+fun Axonn.Engine.Restore.run/1
+fun Axonn.Engine.Restore.run/2
+fun Axonn.Engine.Role.current/1
+fun Axonn.Engine.Role.written/0
+fun Axonn.Engine.RoleOptions.all/0
+fun Axonn.Engine.RoleOptions.concerns/0
+fun Axonn.Engine.RoleOptions.defaults/0
+fun Axonn.Engine.RoleOptions.key/1
+fun Axonn.Engine.RoleOptions.model/0
+fun Axonn.Engine.RoleOptions.of/1
+fun Axonn.Engine.RoleOptions.schema/1
+fun Axonn.Engine.RoleOptions.validate/2
+fun Axonn.Engine.RoleOptions.within_ceiling/1
+fun Axonn.Engine.Roles.Base.advance/1
+fun Axonn.Engine.Roles.Base.ask/4
+fun Axonn.Engine.Roles.Base.ask/5
+fun Axonn.Engine.Roles.Base.completion/4
+fun Axonn.Engine.Roles.Base.completion/5
+fun Axonn.Engine.Roles.Base.decide/3
+fun Axonn.Engine.Roles.Base.decide/4
+fun Axonn.Engine.Roles.Base.decision_input/1
+fun Axonn.Engine.Roles.Base.execute_stage/1
+fun Axonn.Engine.Roles.Base.implemented/0
+fun Axonn.Engine.Roles.Base.injection/1
+fun Axonn.Engine.Roles.Base.module_for/1
+fun Axonn.Engine.Roles.Base.not_implemented/0
+fun Axonn.Engine.Roles.Base.planned/4
+fun Axonn.Engine.Roles.Base.run/1
+fun Axonn.Engine.Roles.Context.halted/1
+fun Axonn.Engine.Roles.Context.locale/1
+fun Axonn.Engine.Roles.Context.new/3
+fun Axonn.Engine.Roles.Context.put_run/2
+fun Axonn.Engine.Roles.Context.put_stage/2
+fun Axonn.Engine.Roles.Context.reply/1
+fun Axonn.Engine.Roles.Context.scope_for/1
+fun Axonn.Engine.Roles.Context.with_profiles/1
+fun Axonn.Engine.Roles.Method.check/3
+fun Axonn.Engine.Roles.Method.compile!/2
+fun Axonn.Engine.Roles.Method.compile!/3
+fun Axonn.Engine.Roles.Method.default_slots/0
+fun Axonn.Engine.Roles.Method.digest/2
+fun Axonn.Engine.Roles.Method.digests/1
+fun Axonn.Engine.Roles.Method.passes/1
+fun Axonn.Engine.Roles.Model.Guard.problems/0
+fun Axonn.Engine.Roles.Model.Guard.verify!/0
+fun Axonn.Engine.Roles.Model.Guard.verify_at_boot!/0
+fun Axonn.Engine.Roles.Model.Guard.verify_at_boot?/0
+fun Axonn.Engine.Roles.Model.Guard.version_problems/0
+fun Axonn.Engine.Roles.Model.Harness.Wire.account/1
+fun Axonn.Engine.Roles.Model.Harness.Wire.decode/1
+fun Axonn.Engine.Roles.Model.Harness.Wire.event/1
+fun Axonn.Engine.Roles.Model.Harness.Wire.failed?/1
+fun Axonn.Engine.Roles.Model.Harness.Wire.init/1
+fun Axonn.Engine.Roles.Model.Harness.Wire.init?/1
+fun Axonn.Engine.Roles.Model.Harness.Wire.model_ref/2
+fun Axonn.Engine.Roles.Model.Harness.Wire.permission_denials/1
+fun Axonn.Engine.Roles.Model.Harness.Wire.raw/1
+fun Axonn.Engine.Roles.Model.Harness.Wire.raw_result/1
+fun Axonn.Engine.Roles.Model.Harness.Wire.reply_text/1
+fun Axonn.Engine.Roles.Model.Harness.Wire.result/1
+fun Axonn.Engine.Roles.Model.Harness.Wire.session_id/1
+fun Axonn.Engine.Roles.Model.Harness.Wire.subtype/1
+fun Axonn.Engine.Roles.Model.Harness.absorb/3
+fun Axonn.Engine.Roles.Model.Harness.deliberation_interval_ms/0
+fun Axonn.Engine.Roles.Model.Harness.note/2
+fun Axonn.Engine.Roles.Model.Harness.payload/2
+fun Axonn.Engine.Roles.Model.Identity.decorate/2
+fun Axonn.Engine.Roles.Model.Identity.emit/4
+fun Axonn.Engine.Roles.Model.Identity.from_context/1
+fun Axonn.Engine.Roles.Model.Identity.new/2
+fun Axonn.Engine.Roles.Model.Identity.new/3
+fun Axonn.Engine.Roles.Model.Identity.wrap/1
+fun Axonn.Engine.Roles.Model.Transcript.stream/3
+fun Axonn.Engine.Roles.Model.Transcript.stream/4
+fun Axonn.Engine.Roles.Model.Transcript.streaming/3
+fun Axonn.Engine.Roles.Model.Transcript.streaming/4
+fun Axonn.Engine.Roles.Model.complete/3
+fun Axonn.Engine.Roles.Model.complete/4
+fun Axonn.Engine.Roles.Model.continues_plan?/1
+fun Axonn.Engine.Roles.Model.delegated_attribution/2
+fun Axonn.Engine.Roles.Model.interaction_ref/2
+fun Axonn.Engine.Roles.Model.reply_contracts/0
+fun Axonn.Engine.Roles.OutputContract.form/1
+fun Axonn.Engine.Roles.OutputContract.form/2
+fun Axonn.Engine.Roles.OutputContract.form/3
+fun Axonn.Engine.Roles.OutputContract.form/4
+fun Axonn.Engine.Roles.OutputContract.json_schema/1
+fun Axonn.Engine.Roles.OutputContract.keys/1
+fun Axonn.Engine.Roles.OutputContract.names/1
+fun Axonn.Engine.Roles.OutputContract.new/1
+fun Axonn.Engine.Roles.OutputContract.person_language/1
+fun Axonn.Engine.Roles.OutputContract.person_language/2
+fun Axonn.Engine.Roles.OutputContract.preamble/0
+fun Axonn.Engine.Roles.OutputContract.read/2
+fun Axonn.Engine.Roles.PromptSections.build/3
+fun Axonn.Engine.Roles.PromptSections.held?/3
+fun Axonn.Engine.Roles.PromptSections.sections/1
+fun Axonn.Engine.Roles.PromptSections.sent_message_ids/2
+fun Axonn.Engine.Roles.PromptSections.tool_labels/0
+fun Axonn.Engine.Roles.PromptSections.tool_labels/1
+fun Axonn.Engine.Roles.Reply.decode/1
+fun Axonn.Engine.Roles.Reply.stated?/2
+fun Axonn.Engine.Roles.Reply.stated?/3
+fun Axonn.Engine.Roles.Reply.summary/1
+fun Axonn.Engine.Routes.cast/1
+fun Axonn.Engine.Routes.deciders/0
+fun Axonn.Engine.Routes.declares?/2
+fun Axonn.Engine.Routes.escalated?/1
+fun Axonn.Engine.Routes.for_size/1
+fun Axonn.Engine.Routes.for_starting_stage/1
+fun Axonn.Engine.Routes.names/0
+fun Axonn.Engine.Routes.not_run/2
+fun Axonn.Engine.Routes.origins/0
+fun Axonn.Engine.Routes.reasons/0
+fun Axonn.Engine.Routes.start/1
+fun Axonn.Engine.Routes.start/2
+fun Axonn.Engine.Run.Kind.kinds/0
+fun Axonn.Engine.Run.Request.Refused.message/1
+fun Axonn.Engine.Run.default_stale_before/0
+fun Axonn.Engine.Run.executing_states/0
+fun Axonn.Engine.Run.stage_lease_expiry/0
+fun Axonn.Engine.Run.terminal_states/0
+fun Axonn.Engine.Run.thread_slot_states/0
+fun Axonn.Engine.RunArchive.compact/1
+fun Axonn.Engine.RunArchive.compact/2
+fun Axonn.Engine.RunArchive.read/1
+fun Axonn.Engine.RunArchive.read/2
+fun Axonn.Engine.RunArchive.write/1
+fun Axonn.Engine.RunArchive.write/2
+fun Axonn.Engine.RunEvent.kinds/0
+fun Axonn.Engine.RunFactsMove.move/0
+fun Axonn.Engine.RunFactsMove.move/1
+fun Axonn.Engine.RunFactsMove.report/0
+fun Axonn.Engine.RunFactsMove.report/1
+fun Axonn.Engine.RunFactsMove.unmoved/0
+fun Axonn.Engine.RunFactsMove.unmoved/1
+fun Axonn.Engine.RunStatus.derive/1
+fun Axonn.Engine.RunStatus.equivalent_states/0
+fun Axonn.Engine.RunWall.kinds/0
+fun Axonn.Engine.RunWorkspace.attachment/1
+fun Axonn.Engine.RunWorkspace.environment_id/1
+fun Axonn.Engine.RunWorkspace.needed?/1
+fun Axonn.Engine.RunWorkspace.needed?/2
+fun Axonn.Engine.RunWorkspace.path/1
+fun Axonn.Engine.RunWorkspace.restore/1
+fun Axonn.Engine.RunWorkspace.sandbox_ref/1
+fun Axonn.Engine.RunWorkspace.start_commit_sha/1
+fun Axonn.Engine.RunWorkspace.workspace/1
+fun Axonn.Engine.Runtime.Watcher.interrupt/1
+fun Axonn.Engine.Runtime.Watcher.stopped?/0
+fun Axonn.Engine.Runtime.Watcher.unwatch/1
+fun Axonn.Engine.Runtime.Watcher.watch/1
+fun Axonn.Engine.Runtime.Watcher.watch/2
+fun Axonn.Engine.Runtime.invocation/1
+fun Axonn.Engine.Runtime.last_output_at/1
+fun Axonn.Engine.Runtime.note_output/1
+fun Axonn.Engine.Runtime.register_invocation/1
+fun Axonn.Engine.Runtime.stop/1
+fun Axonn.Engine.Runtime.stop_grace_ms/0
+fun Axonn.Engine.Runtime.stop_topic/1
+fun Axonn.Engine.Runtime.unregister_invocation/1
+fun Axonn.Engine.Runtime.verify_stop_grace!/0
+fun Axonn.Engine.StageRunner.child_spec/1
+fun Axonn.Engine.StageRunner.claim/1
+fun Axonn.Engine.StageRunner.claim/2
+fun Axonn.Engine.StageRunner.config/1
+fun Axonn.Engine.StageRunner.holder/0
+fun Axonn.Engine.StageRunner.leased_elsewhere?/1
+fun Axonn.Engine.StageRunner.processes/0
+fun Axonn.Engine.StageRunner.registry/0
+fun Axonn.Engine.StageRunner.run/3
+fun Axonn.Engine.StageRunner.running/0
+fun Axonn.Engine.StageRunner.running/1
+fun Axonn.Engine.StageRunner.running/2
+fun Axonn.Engine.StageRunner.start/1
+fun Axonn.Engine.StageRunner.start_stage/3
+fun Axonn.Engine.StageRunner.stop/1
+fun Axonn.Engine.StageRunner.stop/2
+fun Axonn.Engine.StageRunner.supervisor/1
+fun Axonn.Engine.StageRunner.supervisor/2
+fun Axonn.Engine.StageTools.fetch_turns/1
+fun Axonn.Engine.StageTools.first_reader?/1
+fun Axonn.Engine.StageTools.granted/1
+fun Axonn.Engine.StageTools.granted/2
+fun Axonn.Engine.StageTools.holding/2
+fun Axonn.Engine.StageTools.web_fetch?/2
+fun Axonn.Engine.Store.artifact_key/1
+fun Axonn.Engine.Store.get/1
+fun Axonn.Engine.Store.get/2
+fun Axonn.Engine.Store.head/1
+fun Axonn.Engine.Store.head/2
+fun Axonn.Engine.Store.put/3
+fun Axonn.Engine.Store.put/4
+fun Axonn.Engine.Store.put_stream/3
+fun Axonn.Engine.Store.put_stream/4
+fun Axonn.Engine.Store.run_archive_key/2
+fun Axonn.Engine.Store.stream_to/2
+fun Axonn.Engine.Store.stream_to/3
+fun Axonn.Engine.Store.transcript_key/3
+fun Axonn.Engine.Suggestions.contract/2
+fun Axonn.Engine.Suggestions.keep/1
+fun Axonn.Engine.Suggestions.key/0
+fun Axonn.Engine.Suggestions.on?/1
+fun Axonn.Engine.Suggestions.record/2
+fun Axonn.Engine.Suggestions.take_rates/2
+fun Axonn.Engine.Supervisor.start_link/0
+fun Axonn.Engine.Supervisor.start_link/1
+fun Axonn.Engine.Telemetry.events/0
+fun Axonn.Engine.TenantAdmission.cap/1
+fun Axonn.Engine.TenantAdmission.default_cap/0
+fun Axonn.Engine.TenantAdmission.held/1
+fun Axonn.Engine.Tenants.ActiveCache.active/0
+fun Axonn.Engine.Tenants.ActiveCache.active/1
+fun Axonn.Engine.Tenants.active/0
+fun Axonn.Engine.Tenants.active?/1
+fun Axonn.Engine.Tenants.ensure/2
+fun Axonn.Engine.Tenants.fetch!/2
+fun Axonn.Engine.Tenants.fetch/1
+fun Axonn.Engine.Tenants.house_tenant_id/0
+fun Axonn.Engine.Tenants.notify_run_failure/1
+fun Axonn.Engine.Tenants.operator/1
+fun Axonn.Engine.Tenants.operator_by_email/1
+fun Axonn.Engine.TerminalCause.cancellations/0
+fun Axonn.Engine.TerminalCause.phrase/1
+fun Axonn.Engine.TerminalCause.recoverable?/1
+fun Axonn.Engine.TerminalCause.recoverable_causes/0
+fun Axonn.Engine.Test.Report.read/2
+fun Axonn.Engine.Test.actions/1
+fun Axonn.Engine.Test.answer/2
+fun Axonn.Engine.Test.answer/3
+fun Axonn.Engine.Test.bind/2
+fun Axonn.Engine.Test.bind_fakes/0
+fun Axonn.Engine.Test.decide/2
+fun Axonn.Engine.Test.decide/3
+fun Axonn.Engine.Test.prompts/1
+fun Axonn.Engine.Test.resume/1
+fun Axonn.Engine.Test.run/3
+fun Axonn.Engine.Test.script/2
+fun Axonn.Engine.Test.settle/2
+fun Axonn.Engine.Test.signal/3
+fun Axonn.Engine.Test.stage_processes/0
+fun Axonn.Engine.Test.start/3
+fun Axonn.Engine.Test.stop_started_by/1
+fun Axonn.Engine.Test.surface/0
+fun Axonn.Engine.Test.tick/2
+fun Axonn.Engine.Test.until/1
+fun Axonn.Engine.Tool.deterministic?/1
+fun Axonn.Engine.Tool.run_scoped/1
+fun Axonn.Engine.Tool.tool?/1
+fun Axonn.Engine.Transitions.refused?/1
+fun Axonn.Engine.Waiting.announce/2
+fun Axonn.Engine.Waiting.start/2
+fun Axonn.Engine.Waiting.stop/1
+fun Axonn.Engine.Walls.Detect.failure_set/1
+fun Axonn.Engine.Walls.Detect.new/1
+fun Axonn.Engine.Walls.Detect.step/2
+fun Axonn.Engine.Walls.Detect.thresholds/0
+fun Axonn.Engine.Walls.Detect.walls/1
+fun Axonn.Engine.Walls.Detect.writing_tools/0
+fun Axonn.Engine.Walls.code?/1
+fun Axonn.Engine.Walls.codes/0
+fun Axonn.Engine.Walls.directive_mid_run/2
+fun Axonn.Engine.Walls.record/1
+fun Axonn.Engine.Walls.rerun_after_end/1
+fun Axonn.Engine.Workers.CompactRunHistoryWorker.idle_days/0
+fun Axonn.Engine.Workers.CompactRunHistoryWorker.idle_since/0
+fun Axonn.Engine.Workers.CompactRunHistoryWorker.idle_since/1
+fun Axonn.Engine.Workers.CompactRunHistoryWorker.idle_since/2
+fun Axonn.Engine.Workers.RawCaptureSweepWorker.captured_before/0
+fun Axonn.Engine.Workers.RawCaptureSweepWorker.captured_before/1
+fun Axonn.Engine.Workers.RawCaptureSweepWorker.captured_before/2
+fun Axonn.Engine.Workers.RawCaptureSweepWorker.retention_days/0
+fun Axonn.Engine.Workers.RawCaptureSweepWorker.sweep_recordings/1
+fun Axonn.Engine.Workers.StageWorker.enqueue/2
+fun Axonn.Engine.Workers.StageWorker.enqueue/3
+fun Axonn.Engine.Workers.StageWorker.enqueue/4
+fun Axonn.Engine.Workers.StageWorker.queued?/2
+fun Axonn.Engine.Workers.StageWorker.quiet_cancel?/1
+fun Axonn.Engine.Workers.StageWorker.settle/2
+fun Axonn.Engine.Workspace.attach_holder/3
+fun Axonn.Engine.Workspace.backfill_holders/2
+fun Axonn.Engine.Workspace.changed_since/2
+fun Axonn.Engine.Workspace.changed_since/3
+fun Axonn.Engine.Workspace.checkpoint/2
+fun Axonn.Engine.Workspace.create_environment/2
+fun Axonn.Engine.Workspace.create_project/3
+fun Axonn.Engine.Workspace.decide_host/2
+fun Axonn.Engine.Workspace.destroy_sandbox/1
+fun Axonn.Engine.Workspace.detach_holder/2
+fun Axonn.Engine.Workspace.ensure_workspace_for/2
+fun Axonn.Engine.Workspace.execute_in_sandbox/2
+fun Axonn.Engine.Workspace.execute_in_sandbox/3
+fun Axonn.Engine.Workspace.fetch_commit/3
+fun Axonn.Engine.Workspace.get_project/1
+fun Axonn.Engine.Workspace.git/2
+fun Axonn.Engine.Workspace.git/3
+fun Axonn.Engine.Workspace.grant_network/2
+fun Axonn.Engine.Workspace.head/1
+fun Axonn.Engine.Workspace.holder_attachment/2
+fun Axonn.Engine.Workspace.keep/5
+fun Axonn.Engine.Workspace.list_environments/1
+fun Axonn.Engine.Workspace.list_installations/2
+fun Axonn.Engine.Workspace.live_sandboxes/0
+fun Axonn.Engine.Workspace.migration_version/1
+fun Axonn.Engine.Workspace.open_host_requests/2
+fun Axonn.Engine.Workspace.person_paths/1
+fun Axonn.Engine.Workspace.person_ranges/2
+fun Axonn.Engine.Workspace.pinned/1
+fun Axonn.Engine.Workspace.platform_author/0
+fun Axonn.Engine.Workspace.project/0
+fun Axonn.Engine.Workspace.publish_ref/3
+fun Axonn.Engine.Workspace.record_holder_restore/3
+fun Axonn.Engine.Workspace.record_holder_sandbox/3
+fun Axonn.Engine.Workspace.record_holder_start/3
+fun Axonn.Engine.Workspace.record_host_request/2
+fun Axonn.Engine.Workspace.registries/0
+fun Axonn.Engine.Workspace.reserve_holder/3
+fun Axonn.Engine.Workspace.restart_preview/1
+fun Axonn.Engine.Workspace.restore/4
+fun Axonn.Engine.Workspace.restore_holder/2
+fun Axonn.Engine.Workspace.run_path/1
+fun Axonn.Engine.Workspace.status/1
+fun Axonn.Engine.Workspace.workspace_for/2
+fun Axonn.Engine.Workspace.workspace_path/1
+fun Axonn.Engine.fork_thread/2
+fun Axonn.Engine.load_stage_products/1
+fun Axonn.Engine.now/0
+fun Axonn.Engine.run_design_request/1
+fun Axonn.Engine.run_design_request/2
+fun Axonn.Engine.run_environment_id/1
+fun Axonn.Engine.run_facts/1
+fun Axonn.Engine.run_facts/2
+fun Axonn.Engine.run_performance!/3
+fun Axonn.Engine.run_performance!/4
+fun Axonn.Engine.run_performance/3
+fun Axonn.Engine.run_performance/4
+fun Axonn.Engine.run_plan_id/1
+fun Axonn.Engine.run_plan_id/2
+fun Axonn.Engine.signal/4
+fun Axonn.Engine.stage_product/2
+fun Axonn.Engine.stage_products_of/2
+fun Axonn.Examples.build_given/2
+fun Axonn.TestKit.GeneratedApp.app/0
+fun Axonn.TestKit.GeneratedApp.assert_passed!/1
+fun Axonn.TestKit.GeneratedApp.cache!/1
+fun Axonn.TestKit.GeneratedApp.codegen/2
+fun Axonn.TestKit.GeneratedApp.count!/2
+fun Axonn.TestKit.GeneratedApp.dependencies!/1
+fun Axonn.TestKit.GeneratedApp.dependencies!/2
+fun Axonn.TestKit.GeneratedApp.esbuild_path/0
+fun Axonn.TestKit.GeneratedApp.files!/2
+fun Axonn.TestKit.GeneratedApp.files!/3
+fun Axonn.TestKit.GeneratedApp.fill_cache!/0
+fun Axonn.TestKit.GeneratedApp.findings/1
+fun Axonn.TestKit.GeneratedApp.hold_workspace!/2
+fun Axonn.TestKit.GeneratedApp.hold_workspace!/3
+fun Axonn.TestKit.GeneratedApp.outcome/2
+fun Axonn.TestKit.GeneratedApp.plan/1
+fun Axonn.TestKit.GeneratedApp.probe!/2
+fun Axonn.TestKit.GeneratedApp.probe!/3
+fun Axonn.TestKit.GeneratedApp.run!/1
+fun Axonn.TestKit.GeneratedApp.run!/2
+fun Axonn.TestKit.GeneratedApp.run!/3
+fun Axonn.TestKit.GeneratedApp.run!/4
+fun Axonn.TestKit.GeneratedApp.tail/1
+fun Axonn.TestKit.GeneratedApp.tail/2
+fun Axonn.TestKit.GeneratedApp.tree/1
+fun Axonn.TestKit.GeneratedApp.workspace!/2
+fun Axonn.TestKit.GeneratedApp.workspace!/3
+fun Axonn.TestKit.GeneratedApp.workspace!/4
+fun Axonn.Tracing.Egress.allowed_attributes/0
+fun Axonn.Tracing.Egress.allowed_events/0
+fun Axonn.Tracing.Egress.scrub/1
+fun Axonn.Tracing.RunIds.ids/1
+fun Axonn.Tracing.RunIds.with_root/2
+fun Axonn.Tracing.active?/0
+fun Axonn.Tracing.add_event/2
+fun Axonn.Tracing.async_nolink/2
+fun Axonn.Tracing.attach/0
+fun Axonn.Tracing.detach/0
+fun Axonn.Tracing.enabled?/0
+fun Axonn.Tracing.insert_job/1
+fun Axonn.Tracing.run_root/1
+fun Axonn.Tracing.set_attributes/1
+fun Axonn.Tracing.setup/0
+fun Axonn.Tracing.start_child/2
+fun Axonn.Tracing.with_span/3
+module Axonn.Engine
+module Axonn.Engine.Admission
+module Axonn.Engine.Artifact
+module Axonn.Engine.Artifacts
+module Axonn.Engine.Atlas
+module Axonn.Engine.Atlas.Context
+module Axonn.Engine.Atlas.Live
+module Axonn.Engine.Atlas.Mermaid
+module Axonn.Engine.Attachments
+module Axonn.Engine.Binding
+module Axonn.Engine.Budget
+module Axonn.Engine.Cancellation
+module Axonn.Engine.Check
+module Axonn.Engine.Check.Context
+module Axonn.Engine.ClientError
+module Axonn.Engine.Config
+module Axonn.Engine.Continuation
+module Axonn.Engine.Conversation
+module Axonn.Engine.Declaration
+module Axonn.Engine.Digest
+module Axonn.Engine.Directives
+module Axonn.Engine.Escalation
+module Axonn.Engine.Evals.ExperimentArm
+module Axonn.Engine.Evals.Experiments
+module Axonn.Engine.Evals.Experiments.GuardrailWorker
+module Axonn.Engine.Evals.Experiments.Results
+module Axonn.Engine.Evals.Replays
+module Axonn.Engine.Evals.Replays.Command
+module Axonn.Engine.Evals.Replays.Items
+module Axonn.Engine.Evals.Replays.Results
+module Axonn.Engine.EventCatalogue
+module Axonn.Engine.Events
+module Axonn.Engine.Executor.Recording
+module Axonn.Engine.Executors.Model.Info
+module Axonn.Engine.Explain
+module Axonn.Engine.Feed
+module Axonn.Engine.Flow
+module Axonn.Engine.Flow.Context
+module Axonn.Engine.Flow.Info
+module Axonn.Engine.Flow.Resume
+module Axonn.Engine.Flow.Runner
+module Axonn.Engine.Flow.Step
+module Axonn.Engine.Flow.StepRegister
+module Axonn.Engine.Flow.Stranded
+module Axonn.Engine.Gate
+module Axonn.Engine.Gate.Answer
+module Axonn.Engine.Gate.Ask
+module Axonn.Engine.Gate.Ask.Action
+module Axonn.Engine.Gate.Ask.Choice
+module Axonn.Engine.Gate.Ask.Input
+module Axonn.Engine.Gate.InvalidAnswer
+module Axonn.Engine.GateAnswers
+module Axonn.Engine.GateKind
+module Axonn.Engine.Gates
+module Axonn.Engine.Harness
+module Axonn.Engine.Harness.Event
+module Axonn.Engine.Harness.Spec
+module Axonn.Engine.HostProject
+module Axonn.Engine.Invariant
+module Axonn.Engine.Invariants
+module Axonn.Engine.Invocations
+module Axonn.Engine.Lifecycle
+module Axonn.Engine.Mcp
+module Axonn.Engine.Mcp.Scope
+module Axonn.Engine.Message
+module Axonn.Engine.Meter
+module Axonn.Engine.Models
+module Axonn.Engine.Observation
+module Axonn.Engine.Observer
+module Axonn.Engine.Pause
+module Axonn.Engine.Pipeline
+module Axonn.Engine.Pipeline.Dsl
+module Axonn.Engine.Pipeline.Info
+module Axonn.Engine.Pipeline.Stage
+module Axonn.Engine.Pipelines
+module Axonn.Engine.Port.AgentRuns
+module Axonn.Engine.Port.EventView
+module Axonn.Engine.Port.RunView
+module Axonn.Engine.ProfileSource
+module Axonn.Engine.Profiles
+module Axonn.Engine.Profiles.Changes.Validate
+module Axonn.Engine.Profiles.Changes.Version
+module Axonn.Engine.Profiles.Context
+module Axonn.Engine.Profiles.Defaults
+module Axonn.Engine.Profiles.Explain
+module Axonn.Engine.Profiles.Files
+module Axonn.Engine.Profiles.Layer
+module Axonn.Engine.Profiles.Loader
+module Axonn.Engine.Profiles.Registry
+module Axonn.Engine.Profiles.Source
+module Axonn.Engine.Profiles.Subjects
+module Axonn.Engine.Profiles.ToolCatalog
+module Axonn.Engine.ProjectPlan
+module Axonn.Engine.ProjectPlan.Shape
+module Axonn.Engine.ProjectPlan.Steps
+module Axonn.Engine.Prompt
+module Axonn.Engine.Prompt.Boundary
+module Axonn.Engine.Prompt.Fragment
+module Axonn.Engine.Prompt.Fragments
+module Axonn.Engine.Prompt.Preview
+module Axonn.Engine.Prompt.Selected
+module Axonn.Engine.Prompt.Subject
+module Axonn.Engine.Prompt.Template
+module Axonn.Engine.Prompt.Versions
+module Axonn.Engine.PromptSource
+module Axonn.Engine.Registry
+module Axonn.Engine.ReplySuggestion
+module Axonn.Engine.Restorable
+module Axonn.Engine.Restore
+module Axonn.Engine.Role
+module Axonn.Engine.RoleOptions
+module Axonn.Engine.Roles.Base
+module Axonn.Engine.Roles.Context
+module Axonn.Engine.Roles.Method
+module Axonn.Engine.Roles.Model
+module Axonn.Engine.Roles.Model.Guard
+module Axonn.Engine.Roles.Model.Harness
+module Axonn.Engine.Roles.Model.Harness.Wire
+module Axonn.Engine.Roles.Model.Identity
+module Axonn.Engine.Roles.Model.Transcript
+module Axonn.Engine.Roles.OutputContract
+module Axonn.Engine.Roles.PromptSections
+module Axonn.Engine.Roles.Reply
+module Axonn.Engine.Roles.Role
+module Axonn.Engine.Routes
+module Axonn.Engine.Run
+module Axonn.Engine.Run.Kind
+module Axonn.Engine.Run.Request.Refused
+module Axonn.Engine.RunArchive
+module Axonn.Engine.RunDirective
+module Axonn.Engine.RunEvent
+module Axonn.Engine.RunFactsMove
+module Axonn.Engine.RunStatus
+module Axonn.Engine.RunWall
+module Axonn.Engine.RunWorkspace
+module Axonn.Engine.Runtime
+module Axonn.Engine.Runtime.Watcher
+module Axonn.Engine.Stage
+module Axonn.Engine.StageExecution
+module Axonn.Engine.StageRunner
+module Axonn.Engine.StageTools
+module Axonn.Engine.Store
+module Axonn.Engine.Suggestions
+module Axonn.Engine.Supervisor
+module Axonn.Engine.Telemetry
+module Axonn.Engine.TenantAdmission
+module Axonn.Engine.Tenants
+module Axonn.Engine.Tenants.ActiveCache
+module Axonn.Engine.Tenants.OnlyWhileActive
+module Axonn.Engine.TerminalCause
+module Axonn.Engine.Test
+module Axonn.Engine.Test.Glue
+module Axonn.Engine.Test.Report
+module Axonn.Engine.Thread
+module Axonn.Engine.Tool
+module Axonn.Engine.Tool.Context
+module Axonn.Engine.Transitions
+module Axonn.Engine.Waiting
+module Axonn.Engine.Walls
+module Axonn.Engine.Walls.Detect
+module Axonn.Engine.Workers.BudgetLiftWorker
+module Axonn.Engine.Workers.CompactRunHistoryWorker
+module Axonn.Engine.Workers.RawCaptureSweepWorker
+module Axonn.Engine.Workers.RunReconcileWorker
+module Axonn.Engine.Workers.StageWorker
+module Axonn.Engine.Workspace
+module Axonn.Examples
+module Axonn.TestKit.GeneratedApp
+module Axonn.Tracing
+module Axonn.Tracing.Egress
+module Axonn.Tracing.RunIds
+module Mix.Tasks.Axonn.Config.Export
+module Mix.Tasks.Axonn.Config.Import
+module Mix.Tasks.Axonn.Config.Resolve
+module Mix.Tasks.Axonn.Engine.FlowSteps
+module Mix.Tasks.Axonn.Engine.GateAnswers

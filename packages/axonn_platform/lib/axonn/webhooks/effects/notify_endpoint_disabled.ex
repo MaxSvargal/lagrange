@@ -1,5 +1,6 @@
 defmodule Axonn.Webhooks.Effects.NotifyEndpointDisabled do
   @moduledoc "Mails a tenant's members that an endpoint was disabled (`webhooks/FR-003`)."
+  @moduledoc tier: :internal
   @behaviour Axonn.Resource.Effect
 
   import Swoosh.Email

@@ -8,6 +8,7 @@ defmodule Axonn.Engine.Harness do
   values that cross are `Axonn.Engine.Harness.Spec`,
   `Axonn.Engine.Harness.Event` and plain data; a credential never does.
   """
+  @moduledoc tier: :extension
 
   alias Axonn.Engine.Harness.Event
   alias Axonn.Engine.Harness.Spec

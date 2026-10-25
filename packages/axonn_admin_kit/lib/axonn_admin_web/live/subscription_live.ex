@@ -7,6 +7,7 @@ defmodule AxonnAdminWeb.SubscriptionLive do
   subscription actions, with a reason. All three are sensitive and ask for a
   fresh second factor.
   """
+  @moduledoc tier: :internal
   use AxonnAdminWeb.LiveResource
 
   alias AxonnAdminWeb.Filters.OneOf

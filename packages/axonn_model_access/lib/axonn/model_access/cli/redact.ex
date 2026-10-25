@@ -7,6 +7,7 @@ defmodule Axonn.ModelAccess.Cli.Redact do
   Pure functions over bytes. `Axonn.ModelAccess.Cli.Stream` calls them
   once the stream has ended, and on each raw line it captures.
   """
+  @moduledoc tier: :internal
 
   # Exactly `@min_redactable_bytes` long, so redaction never lengthens the tail.
   @redaction "[REDACTED]"

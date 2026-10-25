@@ -13,6 +13,7 @@ defmodule Axonn.Accounts.Invitation.Changes.Supersede do
   loser's transaction rolls back, taking its replacement row with it, and is
   refused with the reason the row now shows.
   """
+  @moduledoc tier: :internal
   use Ash.Resource.Change
 
   require Ash.Expr

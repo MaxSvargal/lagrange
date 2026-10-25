@@ -13,6 +13,7 @@ defmodule Axonn.Tenancy.Validations.IsStranded do
 
   A missing actor is refused, since the actor travels on the lifecycle event.
   """
+  @moduledoc tier: :internal
   use Ash.Resource.Validation
 
   alias Axonn.Tenancy.Stranded

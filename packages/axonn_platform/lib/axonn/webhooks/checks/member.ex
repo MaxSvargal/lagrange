@@ -1,5 +1,6 @@
 defmodule Axonn.Webhooks.Checks.Member do
   @moduledoc "The actor is a member of the scope's tenant (`webhooks/FR-002`)."
+  @moduledoc tier: :internal
   use Ash.Policy.SimpleCheck
 
   @impl true

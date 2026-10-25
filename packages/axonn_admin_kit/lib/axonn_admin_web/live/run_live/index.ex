@@ -14,6 +14,7 @@ defmodule AxonnAdminWeb.RunLive.Index do
   Each run links to its page. With no filter the page lists the latest runs.
   The filter is in the URL, so a list can be shared.
   """
+  @moduledoc tier: :internal
   use AxonnAdminWeb, :live_view
 
   require Ash.Query

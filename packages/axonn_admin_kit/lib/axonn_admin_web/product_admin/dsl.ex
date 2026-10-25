@@ -1,5 +1,6 @@
 defmodule AxonnAdminWeb.ProductAdmin.Dsl do
   @moduledoc "The sections of a product's admin declaration: `pages`, `run_sections`, `tenant_sections` and `prompt_previews`."
+  @moduledoc tier: :internal
 
   alias AxonnAdminWeb.ProductAdmin.{Page, Preview, Section, Verifiers}
 

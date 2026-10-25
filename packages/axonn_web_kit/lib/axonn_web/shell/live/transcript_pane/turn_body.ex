@@ -8,6 +8,7 @@ defmodule AxonnWeb.Shell.Live.TranscriptPane.TurnBody do
   deletes them in its own stream. It holds no other state and answers no
   event: row events target the LiveView.
   """
+  @moduledoc tier: :internal
   use Phoenix.LiveComponent
 
   alias AxonnWeb.Shell.Transcript.Presenter

@@ -11,6 +11,7 @@ defmodule Axonn.Engine.Evals.GoldenSet do
   operators read it; only an operator granted `configures_agents?` publishes,
   and each publish is audited with its note as the reason.
   """
+  @moduledoc tier: :internal
   use Ash.Resource,
     otp_app: :axonn_engine,
     domain: Axonn.Engine,

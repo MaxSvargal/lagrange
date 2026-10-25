@@ -19,6 +19,7 @@ defmodule Axonn.Engine.RunEvent.Validations.TranscriptPayload do
   ⚠️ This validates shape, not truthfulness. Nothing here can know whether a
   tool actually failed; what it can do is refuse a row that does not say.
   """
+  @moduledoc tier: :internal
   use Ash.Resource.Validation
 
   alias Axonn.Engine.Harness

@@ -3,6 +3,7 @@ defmodule Axonn.Engine.Executor.Codec.Term do
   A tool's reply as one line, the external term format in Base64
   (`agents/FR-420`).
   """
+  @moduledoc tier: :internal
   @behaviour Axonn.Engine.Executor.Codec
 
   @impl true

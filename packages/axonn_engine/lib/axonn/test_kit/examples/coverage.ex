@@ -4,6 +4,7 @@ if Mix.env() == :test do
     The declarations with outcomes that no loaded companion covers
     (`verification/FR-003`).
     """
+    @moduledoc tier: :internal
 
     alias Axonn.Examples.Info
     alias Axonn.Resource.Verification

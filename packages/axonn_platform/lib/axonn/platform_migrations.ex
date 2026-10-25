@@ -7,6 +7,7 @@ defmodule Axonn.Platform.Migrations do
   The layers are the repo config's `migration_apps`, lowest first, and default
   to the repo's `otp_app`.
   """
+  @moduledoc tier: :internal
 
   @splits_file Path.expand("../../priv/repo/splits.exs", __DIR__)
   @external_resource @splits_file

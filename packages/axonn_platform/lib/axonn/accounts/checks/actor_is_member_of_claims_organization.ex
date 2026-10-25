@@ -6,6 +6,7 @@ defmodule Axonn.Accounts.Checks.ActorIsMemberOfClaimsOrganization do
   Same shape as `ActorIsMemberOfMembershipsOrganization`: the organization is
   read off `changeset.data` so the caller cannot supply it.
   """
+  @moduledoc tier: :internal
   use Ash.Policy.SimpleCheck
 
   alias Axonn.Accounts.Binding

@@ -1,5 +1,6 @@
 defmodule AxonnAdminWeb.AtlasLive.Shared do
   @moduledoc "The atlas for a chosen plan, and the views' shared header (`admin-console/FR-025`)."
+  @moduledoc tier: :internal
   use AxonnAdminWeb, :html
 
   alias Axonn.Engine.Atlas

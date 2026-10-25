@@ -4,6 +4,7 @@ defmodule Axonn.Engine.RunArchive.Lines do
   decodes each line, so a run archive is read without holding its compressed
   bytes (`agents/FR-431`). Collects into `{:ok, rows}` or `{:error, reason}`.
   """
+  @moduledoc tier: :internal
   defstruct []
 
   @type t :: %__MODULE__{}

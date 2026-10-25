@@ -24,6 +24,7 @@ defmodule Axonn.Engine.Manifest do
   `record/2` is the writer and never fails the stage: it rescues and
   logs, and a stage it could not write to simply has no manifest.
   """
+  @moduledoc tier: :internal
 
   require Logger
 

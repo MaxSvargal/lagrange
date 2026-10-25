@@ -1,7 +1,7 @@
 defmodule AxonnCanvas.Fold do
   @moduledoc """
   A design document with a person's edits applied, in `seq` order; the last
-  `kind: :document` edit is the new base (`design/FR-052`).
+  `kind: :document` edit is the new base (`design/FR-445`).
 
   The frame applies the same edits live. This is that operation without a DOM,
   for every reader that needs the design as bytes: materialization, page sets,
@@ -103,7 +103,7 @@ defmodule AxonnCanvas.Fold do
   end
 
   # The last `:document` edit is the new base; the edits before it are inside
-  # the source it carries (`design/FR-052/S2`, `S3`).
+  # the source it carries (`design/FR-445/S2`, `S3`).
   defp rebased(edits, document) do
     case Enum.find_index(Enum.reverse(edits), &(Map.get(&1, :kind) == :document)) do
       nil ->

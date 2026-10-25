@@ -3,6 +3,7 @@ defmodule Axonn.Tenancy.Changes.QueueResumedJobs do
   Queues `Axonn.Tenancy.Workers.ResumeSuspendedJobs` inside `:resume`'s
   transaction, from the moment the suspension began (`tenancy/FR-019`).
   """
+  @moduledoc tier: :internal
   use Ash.Resource.Change
 
   alias Axonn.Tenancy.Workers.ResumeSuspendedJobs

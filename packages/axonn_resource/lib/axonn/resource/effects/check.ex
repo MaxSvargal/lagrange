@@ -10,6 +10,7 @@ defmodule Axonn.Resource.Effects.Check do
   function) for a call on a variable of that name, a provider resolved at
   runtime.
   """
+  @moduledoc tier: :internal
 
   @type finding :: %{file: String.t(), line: pos_integer(), call: String.t(), kind: atom()}
 

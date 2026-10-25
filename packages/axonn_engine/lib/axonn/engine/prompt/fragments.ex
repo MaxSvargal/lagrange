@@ -7,6 +7,7 @@ defmodule Axonn.Engine.Prompt.Fragments do
   section's `fragments`, and `Axonn.Engine.Prompt.Fragment` serves its
   subjects beside the engine's own.
   """
+  @moduledoc tier: :extension
 
   alias Axonn.Engine.Prompt.Shipped
   alias Axonn.Engine.Prompt.Template

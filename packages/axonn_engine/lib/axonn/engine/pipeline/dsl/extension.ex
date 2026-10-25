@@ -4,6 +4,7 @@ defmodule Axonn.Engine.Pipeline.Dsl.Extension do
   passes, its stages, the checks they name, the gates and causes it adds to the
   engine's vocabulary, and the modules behind the run-wide seams.
   """
+  @moduledoc tier: :internal
 
   alias Axonn.Engine.Pipeline.Dsl
 

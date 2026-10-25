@@ -9,6 +9,7 @@ if Mix.env() == :test do
     `Axonn.Engine.Port.LiveConformanceTest` says so where the check would
     otherwise appear to be missing.
     """
+    @moduledoc tier: :internal
     @behaviour Axonn.Engine.Port.Conformance.Driver
 
     alias Axonn.Engine.Port.Fake

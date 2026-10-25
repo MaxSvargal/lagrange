@@ -7,6 +7,7 @@ defmodule Axonn.Engine.Executor.Request do
   `run_values` the run's own values, replaced by placeholder wherever they
   appear before the request is digested.
   """
+  @moduledoc tier: :internal
 
   alias Axonn.Engine.Digest
   alias Axonn.Engine.Key

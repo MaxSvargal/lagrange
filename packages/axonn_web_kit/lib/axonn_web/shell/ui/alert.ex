@@ -23,6 +23,7 @@ defmodule AxonnWeb.Shell.UI.Alert do
         <.alert_description>Your changes have been saved successfully.</.alert_description>
       </.alert>
   """
+  @moduledoc tier: :internal, facade: AxonnWeb.Shell.UI
   use AxonnWeb.Shell.UI, :component
 
   @variants %{

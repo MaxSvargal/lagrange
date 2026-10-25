@@ -1,5 +1,6 @@
 defmodule AxonnWebKit.Download.ZipSink do
   @moduledoc "A chunked response one zip entry's bytes are collected into, tracking the writer. A closed client throws `:closed`, ending the read."
+  @moduledoc tier: :internal
   alias AxonnWebKit.Download.Zip
 
   @enforce_keys [:conn, :zip]

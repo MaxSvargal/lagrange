@@ -44,6 +44,7 @@ defmodule AxonnWeb.Shell.UI do
   To change a component from the server, re-render it: its state is in its
   markup or in the browser's own element state.
   """
+  @moduledoc tier: :extension
 
   def component do
     quote do
@@ -69,6 +70,9 @@ defmodule AxonnWeb.Shell.UI do
 
   defmacro __using__(_) do
     quote do
+      import AxonnWeb.Shell.UI.ActionButton
+      import AxonnWeb.Shell.UI.ActionGroup
+      import AxonnWeb.Shell.UI.ActionMenu
       import AxonnWeb.Shell.UI.Alert
       import AxonnWeb.Shell.UI.Avatar
       import AxonnWeb.Shell.UI.Badge
@@ -79,14 +83,19 @@ defmodule AxonnWeb.Shell.UI do
       import AxonnWeb.Shell.UI.Dialog
       import AxonnWeb.Shell.UI.DropdownMenu
       import AxonnWeb.Shell.UI.Form
+      import AxonnWeb.Shell.UI.GuidePanel
       import AxonnWeb.Shell.UI.Helpers
-      import AxonnWeb.Shell.CoreComponents, only: [icon: 1]
+      import AxonnWeb.Shell.UI.IllustratedMessage
+      import AxonnWeb.Shell.UI.InlineAlert
       import AxonnWeb.Shell.UI.Input
       import AxonnWeb.Shell.UI.Label
       import AxonnWeb.Shell.UI.Popover
       import AxonnWeb.Shell.UI.Progress
+      import AxonnWeb.Shell.UI.ProgressCircle
       import AxonnWeb.Shell.UI.ScrollArea
+      import AxonnWeb.Shell.UI.SegmentedControl
       import AxonnWeb.Shell.UI.Separator
+      import AxonnWeb.Shell.UI.SideNav
       import AxonnWeb.Shell.UI.Skeleton
       import AxonnWeb.Shell.UI.Switch
       import AxonnWeb.Shell.UI.Tabs
@@ -94,6 +103,7 @@ defmodule AxonnWeb.Shell.UI do
       import AxonnWeb.Shell.UI.Toggle
       import AxonnWeb.Shell.UI.ToggleGroup
       import AxonnWeb.Shell.UI.Tooltip
+      import AxonnWeb.Shell.CoreComponents, only: [icon: 1]
     end
   end
 end

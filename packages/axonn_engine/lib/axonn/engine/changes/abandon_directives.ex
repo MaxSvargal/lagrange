@@ -13,6 +13,7 @@ defmodule Axonn.Engine.Changes.AbandonDirectives do
   It never fails the transition: an `{:error, _}` is logged and the ending
   stands. A pending directive on a terminal run is refused delivery anyway.
   """
+  @moduledoc tier: :internal
   use Ash.Resource.Change
 
   alias Axonn.Engine.Changes.Release

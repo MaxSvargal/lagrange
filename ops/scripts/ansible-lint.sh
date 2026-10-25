@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+# Lint ops/ansible at the production profile, under the pins in ops/ansible/tools.pin.
+set -uo pipefail
+
+cd "$(dirname "$0")/../ansible" || exit 1
+
+if ! command -v uv >/dev/null 2>&1; then
+  echo "!! uv is not installed; brew install uv" >&2
+  exit 2
+fi
+
+# shellcheck source=../ansible/tools.pin
+. ./tools.pin
+
+if [ ! -d .collections/ansible_collections ]; then
+  uv tool run --from "ansible-core==${ANSIBLE_CORE}" \
+    ansible-galaxy collection install -r requirements.yml -p .collections >&2 || exit 2
+fi
+
+export ANSIBLE_COLLECTIONS_PATH="$PWD/.collections"
+uv tool run --from "ansible-lint==${ANSIBLE_LINT}" ansible-lint

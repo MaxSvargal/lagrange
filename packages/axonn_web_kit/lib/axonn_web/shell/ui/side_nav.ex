@@ -37,6 +37,7 @@ defmodule AxonnWeb.Shell.UI.SideNav do
   posting `phx-click`: a `<.link patch>` locks the control that triggered it
   until `handle_params/3` comes back.
   """
+  @moduledoc tier: :internal, facade: AxonnWeb.Shell.UI
   use AxonnWeb.Shell.UI, :component
 
   @doc """

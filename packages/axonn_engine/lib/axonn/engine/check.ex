@@ -17,6 +17,7 @@ defmodule Axonn.Engine.Check do
       The engine escalates once per run per `"at"`, and that round is not
       counted against the verification bound.
   """
+  @moduledoc tier: :extension
 
   alias Axonn.Engine.Check.Context
 

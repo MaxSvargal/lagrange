@@ -4,6 +4,7 @@ defmodule Axonn.Engine.StageToolCount do
   each invocation's account by `Axonn.Engine.Changes.RecordInvocation`. The
   performance report's tools most called read these rows, not events.
   """
+  @moduledoc tier: :internal
   use Ash.Resource,
     domain: Axonn.Engine,
     data_layer: AshPostgres.DataLayer,

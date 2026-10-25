@@ -89,6 +89,18 @@ defmodule Axonn.Accounts.NoHandwrittenAuthTest do
       :one_time_chat_link_hashed_at_rest
   }
 
+  # The admin step-up (`operators/FR-008`) signs the time an already signed-in
+  # operator confirmed a second factor, checked against that operator's id and
+  # kept a minute. It signs no one in; revoking the session still ends access.
+  @credential_exceptions %{
+    "packages/axonn_admin_kit/lib/axonn_admin_web/step_up.ex" =>
+      :step_up_time_of_a_signed_in_operator
+  }
+
+  # Dev tooling that runs in a developer's checkout and writes generated apps'
+  # source; neither is a credential path of the platform.
+  @tooling ~w(packages/axonn_gen/ packages/gatehouse/ packages/gatehouse_openspec/)
+
   defp source_files(dir) do
     Path.wildcard(Path.join([@root, "apps", dir, "lib", "**", "*.ex"]))
   end
@@ -96,7 +108,10 @@ defmodule Axonn.Accounts.NoHandwrittenAuthTest do
   defp all_source_files,
     do:
       Enum.flat_map(@app_lib_dirs, &source_files/1) ++
-        Path.wildcard(Path.join([@root, "packages", "*", "lib", "**", "*.ex"]))
+        Enum.reject(
+          Path.wildcard(Path.join([@root, "packages", "*", "lib", "**", "*.ex"])),
+          &String.starts_with?(Path.relative_to(&1, @root), @tooling)
+        )
 
   # Prose discusses these fragments in order to forbid them -- this very file
   # would fail its own search if it were in scope -- so the search runs against
@@ -147,7 +162,14 @@ defmodule Axonn.Accounts.NoHandwrittenAuthTest do
 
   @tag subject: "Axonn.Accounts.Token/first-party-source-hashes-credentials"
   test "no first-party source hashes credentials, mints tokens, or keys a session by identity" do
-    found = offenders(all_source_files(), @handwritten_credentials)
+    for path <- Map.keys(@credential_exceptions) do
+      assert File.exists?(Path.join(@root, path)), "#{path} is excepted but no longer exists"
+    end
+
+    found =
+      all_source_files()
+      |> offenders(@handwritten_credentials)
+      |> Enum.reject(fn {path, _fragment} -> Map.has_key?(@credential_exceptions, path) end)
 
     assert found == [],
            """

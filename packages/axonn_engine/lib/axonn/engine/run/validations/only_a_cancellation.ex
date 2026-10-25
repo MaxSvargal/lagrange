@@ -10,6 +10,7 @@ defmodule Axonn.Engine.Run.Validations.OnlyACancellation do
   The message says the caller picked the wrong action (`:fail`), not which atoms
   would have been allowed.
   """
+  @moduledoc tier: :internal
   use Ash.Resource.Validation
 
   alias Axonn.Engine.TerminalCause

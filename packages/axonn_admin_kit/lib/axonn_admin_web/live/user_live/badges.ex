@@ -1,5 +1,6 @@
 defmodule AxonnAdminWeb.UserLive.Badges do
   @moduledoc "How the user list shows a person's organizations and lock."
+  @moduledoc tier: :internal
   use Phoenix.Component
 
   @doc "The organizations the person belongs to, by name."

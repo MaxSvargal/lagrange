@@ -8,6 +8,7 @@ defmodule Axonn.Operators.OwnActs do
   command passes none. A sign-in by another way than the password passes
   `sign_in_method`, written as `method`.
   """
+  @moduledoc tier: :internal
 
   require Logger
 

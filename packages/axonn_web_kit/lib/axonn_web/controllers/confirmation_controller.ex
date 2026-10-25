@@ -18,6 +18,7 @@ defmodule AxonnWeb.ConfirmationController do
   (`form[data-auto-submit]`); a fetcher running no script confirms nothing.
   The button stays only inside `<noscript>`.
   """
+  @moduledoc tier: :internal
   use AxonnWeb, :controller
 
   def show(conn, %{"token" => token}) do

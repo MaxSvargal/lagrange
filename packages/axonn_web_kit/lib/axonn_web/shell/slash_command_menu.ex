@@ -8,6 +8,7 @@ defmodule AxonnWeb.Shell.SlashCommandMenu do
   `data-trigger`), on the client, so typing never round-trips. The server re-checks a sent command; the offer is a
   convenience, never the authorisation.
   """
+  @moduledoc tier: :internal
   use Phoenix.Component
   use Gettext, backend: AxonnWeb.Gettext
 

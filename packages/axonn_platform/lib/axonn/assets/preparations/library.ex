@@ -1,5 +1,6 @@
 defmodule Axonn.Assets.Preparations.Library do
   @moduledoc "The library's kind and search, as a filter (`studio/FR-326`)."
+  @moduledoc tier: :internal
   use Ash.Resource.Preparation
 
   require Ash.Query

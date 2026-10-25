@@ -1,6 +1,7 @@
 if Mix.env() == :test do
   defmodule Axonn.Examples.Info do
     @moduledoc "Reads a companion's subject and examples, and builds subject keys (`verification/FR-001`)."
+    @moduledoc tier: :internal
 
     @doc false
     @spec companion?(module()) :: boolean()

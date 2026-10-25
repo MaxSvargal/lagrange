@@ -7,6 +7,7 @@ defmodule AxonnWeb.Shell.UI.Progress do
       <.progress value={50} />
       <.progress value={75} class="w-[60%]" />
   """
+  @moduledoc tier: :internal, facade: AxonnWeb.Shell.UI
   use AxonnWeb.Shell.UI, :component
 
   @doc """

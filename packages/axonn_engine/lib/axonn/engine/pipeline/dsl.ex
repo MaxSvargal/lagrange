@@ -5,6 +5,7 @@ defmodule Axonn.Engine.Pipeline.Dsl do
   declaration whose successors, roles or hooks do not resolve;
   `Axonn.Engine.Pipeline.Info` reads it.
   """
+  @moduledoc tier: :extension
   use Spark.Dsl,
     default_extensions: [
       extensions: [

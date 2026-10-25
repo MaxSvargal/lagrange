@@ -37,6 +37,7 @@ defmodule AxonnWeb.Shell.UI.Form do
         </div>
       </.form>
   """
+  @moduledoc tier: :internal, facade: AxonnWeb.Shell.UI
   use AxonnWeb.Shell.UI, :component
 
   alias Phoenix.HTML.FormField

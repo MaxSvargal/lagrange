@@ -3,6 +3,7 @@ defmodule AxonnAdminWeb.SessionController do
   The sign-in page, and the idle clock's keep-alive for busy live pages
   (`AxonnAdminWeb.Plugs.IdleTimeout`).
   """
+  @moduledoc tier: :internal
   use AxonnAdminWeb, :controller
 
   def new(%{assigns: %{current_user: %Axonn.Operators.Operator{}}} = conn, _params),

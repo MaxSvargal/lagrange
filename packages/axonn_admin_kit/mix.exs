@@ -22,7 +22,12 @@ defmodule AxonnAdminKit.MixProject do
         links: %{},
         files: ~w(lib mix.exs README.md LICENSE)
       ],
-      docs: [main: "readme", extras: ["README.md"]]
+      docs: [
+        main: "readme",
+        extras: ["README.md" | Path.wildcard("documentation/dsls/*.md")],
+        filter_modules: fn _module, meta -> meta[:tier] != :internal end,
+        groups_for_modules: [Extension: &(&1[:tier] == :extension)]
+      ]
     ]
   end
 

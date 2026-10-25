@@ -8,6 +8,7 @@ defmodule Axonn.Tenancy.Content do
   `belongs_to` relationships and their references. A reference that cascades
   or nilifies adds no edge.
   """
+  @moduledoc tier: :internal
 
   @type entry :: {module(), atom()}
   @type step :: {module(), atom(), [{module(), atom()}]}

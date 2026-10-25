@@ -7,6 +7,7 @@ defmodule Axonn.Operators.Passkey.Validations.NotLastWayIn do
   Runs in the destroy's transaction after locking the operator's row, so two
   removals for one operator are decided one after the other.
   """
+  @moduledoc tier: :internal
   use Ash.Resource.Validation
 
   require Ash.Query

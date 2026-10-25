@@ -32,6 +32,7 @@ defmodule AxonnWeb.Shell.UI.DropdownMenu do
   * `:on-open` / `:on-close` on the content - Run when it opens or closes (`toggle`).
   * `:on-select` on an item - Run when it is chosen (its `phx-click`).
   """
+  @moduledoc tier: :internal, facade: AxonnWeb.Shell.UI
   use AxonnWeb.Shell.UI, :component
 
   @item_class "ax-row relative flex w-full cursor-default select-none items-center px-2 py-1.5 text-left text-sm ax-wash-hover data-[disabled]:pointer-events-none data-[disabled]:opacity-50"

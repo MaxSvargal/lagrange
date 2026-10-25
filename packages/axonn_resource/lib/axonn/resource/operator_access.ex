@@ -42,6 +42,7 @@ defmodule Axonn.Resource.OperatorAccess do
   Adoption is therefore explicit and per-resource: a resource that wants both
   extensions names both.
   """
+  @moduledoc tier: :extension
 
   @operator_access %Spark.Dsl.Section{
     name: :operator_access,

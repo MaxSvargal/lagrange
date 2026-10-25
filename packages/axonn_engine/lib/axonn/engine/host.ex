@@ -1,5 +1,6 @@
 defmodule Axonn.Engine.Host do
   @moduledoc "The host rows the engine's relationships point at (`agents/FR-450`)."
+  @moduledoc tier: :internal
   use Ash.Domain, validate_config_inclusion?: false
 
   resources do
@@ -49,6 +50,7 @@ defmodule Axonn.Engine.HostConsumption do
   `Axonn.Engine.Meter.consumption_table/0` names, under the host's read rule:
   a tenant reads only its own rows.
   """
+  @moduledoc tier: :internal
   use Ash.Resource,
     domain: Axonn.Engine.Host,
     data_layer: AshPostgres.DataLayer,

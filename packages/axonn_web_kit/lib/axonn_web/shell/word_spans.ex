@@ -32,6 +32,7 @@ defmodule AxonnWeb.Shell.WordSpans do
   ⚠️ `MDEx.Raw` is never escaped, so nothing from a model may reach one; the
   only literals written here are the two constants below.
   """
+  @moduledoc tier: :internal
 
   @class "ax-word"
 

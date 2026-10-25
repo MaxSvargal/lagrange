@@ -4,6 +4,7 @@ defmodule Axonn.Engine.Restorable do
   (`agents/FR-335`), declared as its pipeline's `lifecycle restore`. Every
   callback is optional. `run` is the engine's run row.
   """
+  @moduledoc tier: :extension
   @doc "The migration versions the run's backend has applied."
   @callback applied(run :: struct()) :: [String.t()]
 

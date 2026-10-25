@@ -10,6 +10,7 @@ if Mix.env() == :test do
     `pin/1`, `open_store/1`, `close_store/1`, `plan/1`, `pages/1` and
     `probe_command/0`.
     """
+    @moduledoc tier: :extension
 
     import ExUnit.Assertions
 

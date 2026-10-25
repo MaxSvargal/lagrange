@@ -4,6 +4,7 @@ defmodule Axonn.Operators.Changes.SpendEnrollmentToken do
   The revocation is conditional (`single_use?`), so of two enrollments racing
   on one link exactly one commits.
   """
+  @moduledoc tier: :internal
   use Ash.Resource.Change
 
   alias AshAuthentication.TokenResource

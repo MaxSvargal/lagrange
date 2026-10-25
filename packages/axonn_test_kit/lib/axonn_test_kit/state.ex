@@ -10,6 +10,7 @@ defmodule AxonnTestKit.State do
   process is down. `AxonnTestKit.Owner.start/1` calls `setup/1`; a module
   with no data case says `use AxonnTestKit.State`.
   """
+  @moduledoc tier: :internal
 
   @key {__MODULE__, :watcher}
 

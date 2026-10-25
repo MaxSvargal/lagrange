@@ -16,3 +16,4 @@ unused Axonn.Verification.Runtime.mode/0
 unused Axonn.Verification.Runtime.record/1
 env lib/axonn/config.ex 3
 env lib/axonn/resource/platform_repo.ex 1
+dslerror lib/axonn/resource/tenant_owned/transformers/add_tenancy.ex 1

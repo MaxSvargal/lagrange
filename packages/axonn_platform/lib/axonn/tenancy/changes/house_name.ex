@@ -8,6 +8,7 @@ defmodule Axonn.Tenancy.Changes.HouseName do
   it. Runs in `before_action` after `LockHouse`, so two callers pick the same
   name.
   """
+  @moduledoc tier: :internal
   use Ash.Resource.Change
 
   require Ash.Query

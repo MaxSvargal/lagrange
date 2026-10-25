@@ -20,6 +20,7 @@ defmodule Axonn.Engine.Port.Live do
   lets the transition refuse: reading `state == :open` first loses the race to an
   expiry sweep, and an expired gate must be refused distinguishably.
   """
+  @moduledoc tier: :internal
   @behaviour Axonn.Engine.Port.AgentRuns
 
   alias Axonn.Engine

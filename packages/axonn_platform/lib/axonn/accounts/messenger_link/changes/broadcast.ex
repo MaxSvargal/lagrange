@@ -4,6 +4,7 @@ defmodule Axonn.Accounts.MessengerLink.Changes.Broadcast do
   without a reload (`accounts/FR-040`). Subscribers use
   `Axonn.Accounts.MessengerLink.topic/1`.
   """
+  @moduledoc tier: :internal
   use Ash.Resource.Change
 
   alias Axonn.Accounts.MessengerLink

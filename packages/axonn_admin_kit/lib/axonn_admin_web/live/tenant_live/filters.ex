@@ -1,8 +1,10 @@
 defmodule AxonnAdminWeb.TenantLive.Filters do
   @moduledoc "The tenant list's filters."
+  @moduledoc tier: :internal
 
   defmodule Plan do
     @moduledoc "Filters tenants by the plan they are on."
+    @moduledoc tier: :internal
     use AshBackpex.Filters.Select
 
     @impl Backpex.Filter

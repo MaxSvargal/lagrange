@@ -4,6 +4,7 @@ defmodule Axonn.Engine.Changes.SettlePipeline do
   names, else the one that declares the caller's route, else the default. A
   named pipeline that does not declare the named route refuses the admission.
   """
+  @moduledoc tier: :internal
   use Ash.Resource.Change
 
   alias Axonn.Engine.Pipelines

@@ -5,6 +5,7 @@ defmodule AxonnPayments.Config do
   kit's `with_config/2` is read first; otherwise this is
   `Application.get_env/3`.
   """
+  @moduledoc tier: :internal
 
   if Mix.env() == :test and Code.ensure_loaded?(AxonnTestKit.Config) do
     @doc "The value of `key` under `:axonn_payments`, or `default`."

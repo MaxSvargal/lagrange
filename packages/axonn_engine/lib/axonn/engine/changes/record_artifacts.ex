@@ -7,6 +7,7 @@ defmodule Axonn.Engine.Changes.RecordArtifacts do
   rows `Axonn.Engine.Reuse` writes. The stage's products are the ones it
   recorded, with the ones the finish is given in their place.
   """
+  @moduledoc tier: :internal
   use Ash.Resource.Change
 
   alias Axonn.Engine.Artifacts

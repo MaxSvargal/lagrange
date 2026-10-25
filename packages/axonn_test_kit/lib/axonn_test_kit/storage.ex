@@ -4,6 +4,7 @@ defmodule AxonnTestKit.Storage do
   Folders are named `run-<os pid>-<suffix>`, like the run's database; every
   other entry under the root belongs to a run that is gone.
   """
+  @moduledoc tier: :internal
 
   @doc """
   Removes every entry under `root` but the folders of live runs, then creates

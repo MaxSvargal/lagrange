@@ -3,6 +3,7 @@ defmodule Axonn.Accounts.Passkey do
   A customer's passkey (`accounts/FR-029`). Sign-in reads it with `authorize?: false`;
   every other read and write is the owner's.
   """
+  @moduledoc tier: :internal
   use Ash.Resource,
     otp_app: :axonn,
     domain: Axonn.Accounts,

@@ -4,6 +4,7 @@ defmodule Axonn.Storage.Objects.Digest do
   without holding it (`assets/FR-016`). Collects into
   `%{byte_size: n, checksum: lowercase_hex_sha256}`, as `Axonn.Checksum` names bytes.
   """
+  @moduledoc tier: :internal
   defstruct []
 
   @type t :: %__MODULE__{}

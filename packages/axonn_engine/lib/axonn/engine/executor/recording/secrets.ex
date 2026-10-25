@@ -4,6 +4,7 @@ defmodule Axonn.Engine.Executor.Recording.Secrets do
   against before it is exported (`agents/FR-422`): credential shapes, and the
   exact values of the credentials the platform hands a harness.
   """
+  @moduledoc tier: :internal
 
   @redaction "[REDACTED]"
   @env_names ~w(ANTHROPIC_API_KEY CLAUDE_CODE_OAUTH_TOKEN OPENAI_API_KEY GITHUB_TOKEN)

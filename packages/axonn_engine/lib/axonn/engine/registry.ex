@@ -8,6 +8,7 @@ defmodule Axonn.Engine.Registry do
   `retired_flows:` names the flows deleted whole, whose register rows the
   `flow steps` gate accepts (`agents/FR-544`).
   """
+  @moduledoc tier: :extension
 
   alias Axonn.Engine.Pipeline.Info
   alias Axonn.Engine.Pipelines.Read

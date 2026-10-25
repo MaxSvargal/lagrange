@@ -8,6 +8,7 @@ defmodule Axonn.Resource.Effects.Testing do
 
   defmodule Failed do
     @moduledoc "An effect assertion that did not hold."
+    @moduledoc tier: :internal
     defexception [:message]
   end
 

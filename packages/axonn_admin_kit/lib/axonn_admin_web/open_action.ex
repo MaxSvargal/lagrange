@@ -10,6 +10,7 @@ defmodule AxonnAdminWeb.OpenAction do
   The link is `<path>/<id>`, plus `suffix:` when the page's route has one.
   `icon:` names the heroicon, `hero-eye` by default.
   """
+  @moduledoc tier: :extension
 
   defmacro __using__(opts) do
     path = Keyword.fetch!(opts, :path)

@@ -4,6 +4,7 @@ defmodule Axonn.Engine.Pipeline.Dsl.Verifiers.ArtifactStorage do
   `:unrecorded` carries a reason, `{:record, resource}` names an Ash resource,
   and a durable type is never an object (`agents/FR-399`, `agents/FR-439`).
   """
+  @moduledoc tier: :internal
   use Spark.Dsl.Verifier
 
   alias Axonn.Engine.Pipeline.Dsl.Verifiers.Support

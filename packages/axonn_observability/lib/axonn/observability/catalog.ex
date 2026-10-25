@@ -4,6 +4,7 @@ defmodule Axonn.Observability.Catalog do
   family per declaration, and the hand-written events the configured
   `Telemetry` modules list.
   """
+  @moduledoc tier: :internal
 
   alias Axonn.Observability.Declarations
   alias Axonn.Observability.Names

@@ -1,5 +1,6 @@
 defmodule Axonn.Passkeys.Strategy.Transformer do
   @moduledoc "Completes a `passkey` strategy and requires its sign-in read."
+  @moduledoc tier: :internal
 
   import AshAuthentication.Strategy.Custom.Helpers
   import AshAuthentication.Utils

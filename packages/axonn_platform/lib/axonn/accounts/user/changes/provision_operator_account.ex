@@ -6,6 +6,7 @@ defmodule Axonn.Accounts.User.Changes.ProvisionOperatorAccount do
   The grant is an upsert, so provisioning twice leaves one membership; the
   grant's validation admits the account because it carries an `operator_id`.
   """
+  @moduledoc tier: :internal
   use Ash.Resource.Change
 
   alias Axonn.Accounts.User

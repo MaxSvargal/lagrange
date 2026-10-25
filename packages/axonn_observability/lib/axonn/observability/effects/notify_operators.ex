@@ -4,6 +4,7 @@ defmodule Axonn.Observability.Effects.NotifyOperators do
   enabled operator that an alert fired. The mail names the rule and its
   burn, nothing a tenant wrote.
   """
+  @moduledoc tier: :internal
   @behaviour Axonn.Resource.Effect
 
   import Swoosh.Email

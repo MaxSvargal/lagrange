@@ -5,6 +5,7 @@ defmodule Axonn.Observability.StepCost do
   `[:axonn, :flow, flow, :step, step, :cost]` with `usd`. The flow and step
   come from the record's `stage_ref` through one cached read of the stage.
   """
+  @moduledoc tier: :internal
 
   require Logger
 

@@ -1,5 +1,6 @@
 defmodule Axonn.Engine.Preconditions do
   @moduledoc "Which of a run's declared preconditions it does not meet now (`agents/FR-435`)."
+  @moduledoc tier: :internal
 
   alias Axonn.Engine.Check.Verdict
   alias Axonn.Engine.Checks

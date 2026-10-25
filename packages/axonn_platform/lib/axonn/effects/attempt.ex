@@ -3,6 +3,7 @@ defmodule Axonn.Effects.Attempt do
   One attempt at a run (`platform/FR-021`): resolves the declared target,
   runs it or its bound fake, and records the outcome on the run.
   """
+  @moduledoc tier: :internal
   require Logger
 
   alias Axonn.Effects.Run

@@ -7,6 +7,7 @@ defmodule Axonn.Engine.Start do
   run's input. A product without the hook admits every start.
   `estimate/3` prices a start in credits before the person confirms it.
   """
+  @moduledoc tier: :internal
 
   require Logger
 

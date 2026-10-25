@@ -4,6 +4,7 @@ defmodule Axonn.Engine.Atlas.Artifacts do
   proposes changes to or reads each, read from the pipeline's declaration
   (`agents/FR-278`, `agents/FR-400`, `admin-console/FR-025`).
   """
+  @moduledoc tier: :internal
 
   alias Axonn.Engine.Pipeline.Info
   alias Axonn.Engine.Pipeline.Stage

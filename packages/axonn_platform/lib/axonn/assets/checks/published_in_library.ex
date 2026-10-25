@@ -4,6 +4,7 @@ defmodule Axonn.Assets.Checks.PublishedInLibrary do
   caller scoped to a tenant (`assets/FR-020`). With no house tenant, or no
   scope, it admits nothing.
   """
+  @moduledoc tier: :internal
   use Ash.Policy.FilterCheck
 
   require Ash.Query

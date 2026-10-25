@@ -3,6 +3,7 @@ defmodule Axonn.Observability.AlertRule do
   Alert rules derived from declared objectives, with fast and slow burn
   windows (`observability/FR-005`).
   """
+  @moduledoc tier: :internal
 
   alias Axonn.Observability.Declarations
   alias Axonn.Observability.Names

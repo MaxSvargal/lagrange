@@ -11,6 +11,7 @@ defmodule Axonn.Accounts.Notification.Senders.SendMemberJoinedEmail do
   `:member_joined` names no project, so this sender links to
   `Mail.organization_notifications_url/0`.
   """
+  @moduledoc tier: :internal
   import Swoosh.Email
 
   alias Axonn.Accounts.MailLayout

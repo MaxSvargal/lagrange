@@ -9,6 +9,7 @@ if Mix.env() == :test do
     example and its unset optional attributes nil (`verification/FR-007`,
     `verification/FR-012`).
     """
+    @moduledoc tier: :internal
 
     alias Axonn.Examples.Info
     alias Axonn.Resource.Verification

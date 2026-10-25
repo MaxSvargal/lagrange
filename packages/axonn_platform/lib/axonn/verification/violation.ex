@@ -4,6 +4,7 @@ defmodule Axonn.Verification.Violation do
   verification was recording (`verification/FR-005`). One row per subject,
   check and tenant; a repeat bumps `count` and `last_seen_at`.
   """
+  @moduledoc tier: :internal
   use Ash.Resource,
     domain: Axonn.Verification,
     data_layer: AshPostgres.DataLayer,

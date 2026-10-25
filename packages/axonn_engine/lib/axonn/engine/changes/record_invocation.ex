@@ -26,6 +26,7 @@ defmodule Axonn.Engine.Changes.RecordInvocation do
   `Axonn.Engine.Account.from_lines/1` with the call's identity. With no
   `report`, the action's own arguments are the flat figures of a harness call.
   """
+  @moduledoc tier: :internal
   use Ash.Resource.Change
 
   require Ash.Query

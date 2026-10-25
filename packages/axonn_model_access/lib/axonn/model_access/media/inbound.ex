@@ -12,6 +12,7 @@ defmodule Axonn.ModelAccess.Media.Inbound do
   Declare it with `config :axonn, Axonn.Webhooks.Inbound, sources:
   %{"media_acme" => [module: MyApp.Media.Inbound.Acme, secret: ...]}`.
   """
+  @moduledoc tier: :internal
 
   require Logger
 

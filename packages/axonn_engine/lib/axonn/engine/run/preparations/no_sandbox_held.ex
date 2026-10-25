@@ -3,6 +3,7 @@ defmodule Axonn.Engine.Run.Preparations.NoSandboxHeld do
   Leaves out of a read the runs whose hosting attachment holds a sandbox
   (`agents/FR-435`): a sandbox is a holder, so such a run is not stranded.
   """
+  @moduledoc tier: :internal
 
   use Ash.Resource.Preparation
 

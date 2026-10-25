@@ -60,6 +60,7 @@ defmodule Axonn.Resource.TenantOwned do
   index needs `AshPostgres.DataLayer`; with another data layer no index is
   added.
   """
+  @moduledoc tier: :extension
 
   use Spark.Dsl.Extension,
     transformers: [Axonn.Resource.TenantOwned.Transformers.AddTenancy]

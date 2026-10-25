@@ -5,6 +5,7 @@ defmodule Axonn.Operators.Changes.RecordPermissionAct do
   when there is one, else the operator itself (a release command), the
   operator acted on as target, the permission and the `reason` argument.
   """
+  @moduledoc tier: :internal
   use Ash.Resource.Change
 
   alias Axonn.Operators.Operator

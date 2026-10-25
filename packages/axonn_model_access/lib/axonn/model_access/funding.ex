@@ -20,6 +20,7 @@ defmodule Axonn.ModelAccess.Funding do
   `Axonn.ModelAccess.Consumption.record_delegated/3` maps each term, so a new term here
   needs a clause there.
   """
+  @moduledoc tier: :internal
 
   @sources [:platform, :tenant, :harness_supplied, :unfunded, :unknown]
 

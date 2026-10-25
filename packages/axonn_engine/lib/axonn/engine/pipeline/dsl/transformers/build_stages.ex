@@ -1,5 +1,6 @@
 defmodule Axonn.Engine.Pipeline.Dsl.Transformers.BuildStages do
   @moduledoc "Builds the `%Axonn.Engine.Pipeline.Stage{}` rows, the section `preflight` ahead of each stage's own and `:done` read as `:complete`."
+  @moduledoc tier: :internal
   use Spark.Dsl.Transformer
 
   alias Axonn.Engine.Pipeline.Dsl.StageEntity

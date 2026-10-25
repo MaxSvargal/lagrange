@@ -4,6 +4,7 @@ defmodule AxonnAdminWeb.TenantSection do
   `query/2` gives the query and the actor it is read as, `columns/0` each
   column's label and value. The page reads it a page at a time, as its own.
   """
+  @moduledoc tier: :extension
 
   @callback title() :: String.t()
   @callback empty() :: String.t()

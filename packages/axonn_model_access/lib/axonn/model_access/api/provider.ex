@@ -3,6 +3,7 @@ defmodule Axonn.ModelAccess.Api.Provider do
   A vendor's messages API, as the `:api` kind and the application gateway
   call it (`model-access/FR-052`). One module per vendor names its endpoint.
   """
+  @moduledoc tier: :internal
 
   @type tool_call :: %{id: String.t(), name: String.t(), input: map()}
 

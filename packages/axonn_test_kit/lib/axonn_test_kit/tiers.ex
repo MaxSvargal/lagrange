@@ -6,6 +6,7 @@ defmodule AxonnTestKit.Tiers do
   is on when its `switch:` variable is `1` or `true`, or its `probe:`
   answers true.
   """
+  @moduledoc tier: :internal
 
   @generic {AxonnTestKit.Tiers.Generic, Path.expand("tiers.exs", __DIR__)}
   @fields [:tag, :needs, :turned_on, :runs_in, :switch, :probe]

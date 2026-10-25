@@ -6,6 +6,7 @@ defmodule Axonn.Engine.Flow.Asks do
   mark what read it stale. Called by `Axonn.Engine.Gates` inside the
   decision's transaction, once the gate is decided.
   """
+  @moduledoc tier: :internal
 
   require Ash.Query
 

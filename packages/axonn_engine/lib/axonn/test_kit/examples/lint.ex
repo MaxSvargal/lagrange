@@ -5,6 +5,7 @@ if Mix.env() == :test do
     `untested` reason, and the reasons stay under the app's ceiling
     (`verification/FR-009`).
     """
+    @moduledoc tier: :internal
 
     alias Axonn.Examples.Info
     alias Axonn.Resource.Verification

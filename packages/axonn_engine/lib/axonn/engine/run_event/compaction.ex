@@ -10,6 +10,7 @@ defmodule Axonn.Engine.RunEvent.Compaction do
   | `:handoff` | `content` and `contents` of each of `input.handoff.output.files` |
   | any other | nothing |
   """
+  @moduledoc tier: :internal
 
   @writes ~w(write edit multiedit)
   @bodies ~w(content contents old_string new_string)

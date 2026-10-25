@@ -1,5 +1,6 @@
 defmodule Axonn.Engine.Pipeline.Dsl.Verifiers.SuccessorsDeclared do
   @moduledoc "Every stage's `next` names a declared stage, or ends, parks or loops (`agents/FR-392`)."
+  @moduledoc tier: :internal
   use Spark.Dsl.Verifier
 
   alias Axonn.Engine.Pipeline.Dsl.StageEntity

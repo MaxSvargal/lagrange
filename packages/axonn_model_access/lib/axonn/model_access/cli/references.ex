@@ -6,6 +6,7 @@ defmodule Axonn.ModelAccess.Cli.References do
   budget, is named in a text block rather than dropped, so the model knows it
   was attached.
   """
+  @moduledoc tier: :internal
   require Logger
 
   @images ~w(image/png image/jpeg image/gif image/webp)

@@ -215,21 +215,23 @@ defmodule Gatehouse.PackageSurface do
     Enum.reverse(found)
   end
 
-  defp schema_entries({:@, _, [{name, _, context}]}, attributes) when is_atom(context),
+  @doc false
+  def schema_entries({:@, _, [{name, _, context}]}, attributes) when is_atom(context),
     do: attributes |> Map.get(name, []) |> schema_entries(attributes)
 
-  defp schema_entries({:++, _, [left, right]}, attributes),
+  def schema_entries({:++, _, [left, right]}, attributes),
     do: schema_entries(left, attributes) ++ schema_entries(right, attributes)
 
-  defp schema_entries(list, _attributes) when is_list(list) do
+  def schema_entries(list, _attributes) when is_list(list) do
     for {name, opts} <- list,
         is_atom(name),
         do: {name, if(Keyword.keyword?(opts), do: opts, else: [])}
   end
 
-  defp schema_entries(_other, _attributes), do: []
+  def schema_entries(_other, _attributes), do: []
 
-  defp attributes(ast) do
+  @doc false
+  def attributes(ast) do
     {_, found} =
       Macro.prewalk(ast, %{}, fn
         {:@, _, [{name, _, [value]}]} = node, acc when is_atom(name) ->
@@ -330,6 +332,37 @@ defmodule Gatehouse.PackageSurface do
 
     Enum.sort(found)
   end
+
+  @doc "Each `Spark.Error.DslError` raised under `<package_root>/lib` with no `path:`, as `{file, line}`."
+  @spec dsl_errors(Path.t()) :: [{String.t(), pos_integer()}]
+  def dsl_errors(package_root) do
+    for path <- lib_files(package_root),
+        ast = parse(path),
+        line <- pathless_errors(ast),
+        do: {relative(path, package_root), line}
+  end
+
+  defp pathless_errors(ast) do
+    aliases = aliases(ast)
+    error? = &(resolve(&1, aliases) == [:Spark, :Error, :DslError])
+
+    {_, found} =
+      Macro.prewalk(ast, [], fn
+        {:raise, meta, [{:__aliases__, _, parts}, opts]} = node, acc when is_list(opts) ->
+          {node, if(error?.(parts) and pathless?(opts), do: [meta[:line] | acc], else: acc)}
+
+        {{:., meta, [{:__aliases__, _, parts}, :exception]}, _, [opts]} = node, acc
+        when is_list(opts) ->
+          {node, if(error?.(parts) and pathless?(opts), do: [meta[:line] | acc], else: acc)}
+
+        node, acc ->
+          {node, acc}
+      end)
+
+    Enum.sort(found)
+  end
+
+  defp pathless?(opts), do: Keyword.keyword?(opts) and not Keyword.has_key?(opts, :path)
 
   defp root_parts(package_root) do
     mix = Path.join(package_root, "mix.exs")
@@ -469,7 +502,8 @@ defmodule Gatehouse.PackageSurface do
     Enum.uniq(found)
   end
 
-  defp aliases(ast) do
+  @doc false
+  def aliases(ast) do
     {_, found} =
       Macro.prewalk(ast, %{}, fn
         {:alias, _, [{{:., _, [{:__aliases__, _, base}, :{}]}, _, suffixes} | _]} = node, acc ->
@@ -502,14 +536,15 @@ defmodule Gatehouse.PackageSurface do
     if is_atom(as) and Enum.all?(parts, &is_atom/1), do: Map.put(acc, as, parts), else: acc
   end
 
-  defp resolve([head | rest] = parts, aliases) when is_atom(head) do
+  @doc false
+  def resolve([head | rest] = parts, aliases) when is_atom(head) do
     case Map.fetch(aliases, head) do
       {:ok, full} -> full ++ rest
       :error -> parts
     end
   end
 
-  defp resolve(parts, _aliases), do: parts
+  def resolve(parts, _aliases), do: parts
 
   defp resolve_module(parts, aliases) do
     resolved = resolve(parts, aliases)
@@ -557,6 +592,12 @@ defmodule Gatehouse.PackageSurface do
           do:
             "#{@baseline}: #{file} reads Application env #{count} times, allowed #{Map.get(allowed.env, file, 0)}"
 
+    dsl_errors =
+      for {file, count} <- measured.dsl_errors,
+          count > Map.get(allowed.dsl_errors, file, 0),
+          do:
+            "#{@baseline}: #{file} raises Spark.Error.DslError without `path:` #{count} times, allowed #{Map.get(allowed.dsl_errors, file, 0)}"
+
     ceiling = package_root |> Path.join(@ceiling) |> read_ceiling()
 
     over =
@@ -564,7 +605,7 @@ defmodule Gatehouse.PackageSurface do
         do: ["#{@ceiling}: #{measured.options} options > #{ceiling}"],
         else: []
 
-    rows ++ env ++ over
+    rows ++ env ++ dsl_errors ++ over
   end
 
   defp measure(package_root, uses) do
@@ -582,7 +623,14 @@ defmodule Gatehouse.PackageSurface do
 
     env = package_root |> env_reads() |> Enum.frequencies_by(&elem(&1, 0))
 
-    %{rows: unused ++ options ++ data, env: env, options: length(options(package_root))}
+    dsl_errors = package_root |> dsl_errors() |> Enum.frequencies_by(&elem(&1, 0))
+
+    %{
+      rows: unused ++ options ++ data,
+      env: env,
+      dsl_errors: dsl_errors,
+      options: length(options(package_root))
+    }
   end
 
   defp read_baseline(path) do
@@ -594,13 +642,19 @@ defmodule Gatehouse.PackageSurface do
 
     lines = Enum.reject(lines, &(&1 == "" or String.starts_with?(&1, "#")))
 
-    env =
-      for "env " <> rest <- lines,
-          [file, count] <- [String.split(rest)],
+    counts = fn kind ->
+      for line <- lines,
+          [^kind, file, count] <- [String.split(line)],
           into: %{},
           do: {file, String.to_integer(count)}
+    end
 
-    %{rows: lines |> Enum.reject(&String.starts_with?(&1, "env ")) |> MapSet.new(), env: env}
+    rows =
+      lines
+      |> Enum.reject(&(String.starts_with?(&1, "env ") or String.starts_with?(&1, "dslerror ")))
+      |> MapSet.new()
+
+    %{rows: rows, env: counts.("env"), dsl_errors: counts.("dslerror")}
   end
 
   defp read_ceiling(path) do
@@ -619,9 +673,12 @@ defmodule Gatehouse.PackageSurface do
     env =
       for {file, count} <- Enum.sort(measured.env), do: "env #{file} #{count}"
 
+    dsl_errors =
+      for {file, count} <- Enum.sort(measured.dsl_errors), do: "dslerror #{file} #{count}"
+
     baseline =
       "# Surface rows of this package (platform/FR-040, FR-041, FR-042); they only shrink.\n" <>
-        Enum.map_join(Enum.sort(measured.rows) ++ env, "", &(&1 <> "\n"))
+        Enum.map_join(Enum.sort(measured.rows) ++ env ++ dsl_errors, "", &(&1 <> "\n"))
 
     {baseline, "options #{measured.options}\n"}
   end

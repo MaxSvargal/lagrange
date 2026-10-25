@@ -4,6 +4,7 @@ defmodule Axonn.Engine.Ids do
   over a UUIDv7-keyed table is an id range on its primary key (`agents/FR-435`).
   Exact to the millisecond.
   """
+  @moduledoc tier: :internal
 
   import Kernel, except: [floor: 1]
 

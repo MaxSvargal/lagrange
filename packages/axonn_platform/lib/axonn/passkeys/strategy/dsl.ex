@@ -1,5 +1,6 @@
 defmodule Axonn.Passkeys.Strategy.Dsl do
   @moduledoc "The `passkey` strategy's DSL entity."
+  @moduledoc tier: :internal
 
   @spec dsl :: AshAuthentication.Strategy.Custom.entity()
   def dsl do

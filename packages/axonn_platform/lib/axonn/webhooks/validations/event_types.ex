@@ -1,5 +1,6 @@
 defmodule Axonn.Webhooks.Validations.EventTypes do
   @moduledoc "An endpoint subscribes to declared event types only (`webhooks/FR-002`)."
+  @moduledoc tier: :internal
   use Ash.Resource.Validation
 
   @impl true

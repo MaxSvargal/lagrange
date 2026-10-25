@@ -34,6 +34,7 @@ defmodule AxonnWeb.Live.LocaleHook do
   The re-mount also rebuilds the scope, so a later run records the new
   language.
   """
+  @moduledoc tier: :internal, facade: AxonnWeb.Shell.Hooks
 
   require Logger
 

@@ -5,6 +5,7 @@ defmodule AxonnAdminWeb.ExperimentLive do
   `configures_agents?` also defines a draft here; the experiment's own page
   is `AxonnAdminWeb.ExperimentLive.Page`.
   """
+  @moduledoc tier: :internal
   use AxonnAdminWeb, :live_view
 
   on_mount {AxonnAdminWeb.AgentWriter, :guard}

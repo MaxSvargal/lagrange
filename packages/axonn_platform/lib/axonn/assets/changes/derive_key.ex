@@ -12,6 +12,7 @@ defmodule Axonn.Assets.Changes.DeriveKey do
 
   A refusal from `Objects.key/1` is added to the changeset unchanged.
   """
+  @moduledoc tier: :internal
   use Ash.Resource.Change
 
   alias Axonn.Storage.Objects

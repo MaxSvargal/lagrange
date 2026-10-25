@@ -1,5 +1,6 @@
 defmodule Axonn.Webhooks.Changes.DiscardPending do
   @moduledoc "A disabled endpoint's pending deliveries are discarded, kept for replay (`webhooks/FR-003`)."
+  @moduledoc tier: :internal
   use Ash.Resource.Change
 
   require Ash.Query

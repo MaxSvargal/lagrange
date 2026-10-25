@@ -3,6 +3,7 @@ defmodule Axonn.Engine.Changes.RecordEstimate do
   Writes a call's estimate on its stage (`agents/FR-424`): the basis map,
   with the amount under `estimate_usd`, as JSON-safe strings and numbers.
   """
+  @moduledoc tier: :internal
   use Ash.Resource.Change
 
   @impl true

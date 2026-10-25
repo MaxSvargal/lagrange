@@ -7,6 +7,7 @@ defmodule Axonn.Engine.ClientError.ReportShape do
   than by examples: two reports that differ only in the numbers in them are
   one error, and two that differ in words are two.
   """
+  @moduledoc tier: :internal
 
   # Bytes, not characters: the bound is on what is stored.
   @bounds %{message: 2_048, stack: 16_384, page_url: 2_048, user_agent: 512}

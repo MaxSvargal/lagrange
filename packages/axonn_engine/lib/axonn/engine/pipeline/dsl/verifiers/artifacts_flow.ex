@@ -4,6 +4,7 @@ defmodule Axonn.Engine.Pipeline.Dsl.Verifiers.ArtifactsFlow do
   supplied at admission, or produced by an earlier stage or by the gate an
   earlier stage opens (`agents/FR-400`).
   """
+  @moduledoc tier: :internal
   use Spark.Dsl.Verifier
 
   alias Axonn.Engine.Pipeline.Dsl.StageEntity

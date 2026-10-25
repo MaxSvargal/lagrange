@@ -39,6 +39,7 @@ defmodule AxonnWeb.Shell.UI.ActionButton do
   as often as actions. A selected member takes a neutral fill, not accent, so
   the view's one accent element stays unrivalled.
   """
+  @moduledoc tier: :internal, facade: AxonnWeb.Shell.UI
   use AxonnWeb.Shell.UI, :component
 
   @doc """

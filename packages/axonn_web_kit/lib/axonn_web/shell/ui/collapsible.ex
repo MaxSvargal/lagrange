@@ -33,6 +33,7 @@ defmodule AxonnWeb.Shell.UI.Collapsible do
   * `:on-open` - Run when the collapsible opens.
   * `:on-close` - Run when the collapsible closes.
   """
+  @moduledoc tier: :internal, facade: AxonnWeb.Shell.UI
   use AxonnWeb.Shell.UI, :component
 
   @doc """

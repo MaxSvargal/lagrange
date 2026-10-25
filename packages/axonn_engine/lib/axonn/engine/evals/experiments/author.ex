@@ -1,5 +1,6 @@
 defmodule Axonn.Engine.Evals.Experiments.Author do
   @moduledoc "Sets an experiment's `author_id` to the operator defining it (`agents/FR-283`)."
+  @moduledoc tier: :internal
   use Ash.Resource.Change
 
   @impl true

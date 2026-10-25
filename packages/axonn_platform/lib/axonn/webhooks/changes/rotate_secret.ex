@@ -1,5 +1,6 @@
 defmodule Axonn.Webhooks.Changes.RotateSecret do
   @moduledoc "Keeps the old secret for the overlap and sets a new one (`webhooks/FR-001`)."
+  @moduledoc tier: :internal
   use Ash.Resource.Change
 
   @impl true

@@ -5,6 +5,7 @@ if Mix.env() == :test do
     `*_test.exs` files, which are not `Axonn.Examples` companions, against
     the committed baseline `ops/baselines/hand_made_test_lines.tsv`.
     """
+    @moduledoc tier: :internal
 
     @baseline "ops/baselines/hand_made_test_lines.tsv"
     @tests "apps/axonn/test/axonn"

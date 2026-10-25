@@ -3,6 +3,7 @@ defmodule Axonn.Observability.Metrics do
   The metric list derived from the catalog (`observability/FR-001`): one
   set per declaration, tagged only by bounded values.
   """
+  @moduledoc tier: :internal
 
   import Telemetry.Metrics
 

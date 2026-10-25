@@ -4,6 +4,7 @@ defmodule Axonn.Engine.Declaration do
   artifact types it records, declared in the pipeline DSL beside every
   product's (`agents/FR-392`, `agents/FR-439`). It declares no stage.
   """
+  @moduledoc tier: :extension
   use Axonn.Engine.Pipeline.Dsl
 
   artifacts do

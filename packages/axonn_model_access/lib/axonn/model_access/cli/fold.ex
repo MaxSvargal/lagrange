@@ -13,6 +13,7 @@ defmodule Axonn.ModelAccess.Cli.Fold do
   effects (the raw record, the version floor, `on_event`, closing the input
   after the terminal line) stay in `Stream`.
   """
+  @moduledoc tier: :internal
 
   alias Axonn.Engine.Roles.Model.Harness.Wire
 

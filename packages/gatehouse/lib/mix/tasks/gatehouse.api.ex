@@ -1,0 +1,49 @@
+defmodule Mix.Tasks.Gatehouse.Api do
+  @shortdoc "Checks or rewrites each package's api.snapshot"
+  @moduledoc """
+  Checks each package's `api.snapshot` against its source and changelog
+  (`Gatehouse.PackageSurface.Api`), or rewrites it.
+
+      mix gatehouse.api                    # checks every package
+      mix gatehouse.api --write            # rewrites every package's snapshot
+      mix gatehouse.api --write gatehouse  # rewrites the named packages'
+
+  The packages are the `package_surface: [packages:]` glob of `.gatehouse.exs`.
+  """
+  use Mix.Task
+
+  alias Gatehouse.PackageSurface
+  alias Gatehouse.PackageSurface.Api
+
+  @impl Mix.Task
+  def run(args) do
+    {opts, names} = OptionParser.parse!(args, strict: [write: :boolean])
+    root = Gatehouse.Config.root()
+    packages = root |> PackageSurface.packages() |> select(names)
+
+    if opts[:write] do
+      for package <- packages do
+        File.write!(Path.join(package, "api.snapshot"), Api.render(package))
+        Mix.shell().info("gatehouse.api: wrote #{Path.relative_to(package, root)}/api.snapshot")
+      end
+    else
+      case for(
+             package <- packages,
+             problem <- Api.problems(package),
+             do: "#{Path.relative_to(package, root)}: #{problem}"
+           ) do
+        [] -> Mix.shell().info("gatehouse.api: #{length(packages)} snapshot(s) match")
+        problems -> Mix.raise(Enum.join(problems, "\n"))
+      end
+    end
+  end
+
+  defp select(packages, []), do: packages
+
+  defp select(packages, names) do
+    for name <- names do
+      Enum.find(packages, &(Path.basename(&1) == Path.basename(name))) ||
+        Mix.raise("gatehouse.api: no package #{name}")
+    end
+  end
+end

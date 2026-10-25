@@ -9,6 +9,7 @@ defmodule AxonnAdminWeb.AgentProfileLive do
   `Axonn.Engine.publish_profile_layer/2` or `Axonn.Engine.Profiles.Registry`
   as the operator, so the resource's policy refuses anyone else.
   """
+  @moduledoc tier: :internal
   use AxonnAdminWeb, :live_view
 
   on_mount {AxonnAdminWeb.AgentWriter, :guard}

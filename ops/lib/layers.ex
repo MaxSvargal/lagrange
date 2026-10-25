@@ -2,6 +2,8 @@ defmodule Ops.Layers do
   @moduledoc """
   The layer of every lib file and the references that cross layers the
   wrong way (`platform/FR-024`, `platform/FR-025`), read from `ops/layers.exs`.
+  A product may name a module a context exports or one whose tier is public or
+  extension; a package module with no moduledoc is a violation (`platform/FR-060`).
   """
 
   @globs [
@@ -79,14 +81,16 @@ defmodule Ops.Layers do
       |> Task.async_stream(
         fn file ->
           path = Path.join(root, file)
-          {file, Ops.ContextExports.defined(path), references(path)}
+
+          {file, Ops.ContextExports.defined(path), references(path),
+           Gatehouse.Graph.References.tiers(path)}
         end,
         timeout: :infinity
       )
       |> Enum.map(fn {:ok, row} -> row end)
 
     defined =
-      for {file, modules, _} <- parsed,
+      for {file, modules, _, _} <- parsed,
           module <- modules,
           into: %{},
           do: {module, owner(file, declaration)}
@@ -94,20 +98,50 @@ defmodule Ops.Layers do
     exported =
       for {_name, modules} <- Ops.ContextExports.exports(contexts, domains(root, files)),
           module <- modules,
-          into: MapSet.new(declaration[:public] || []),
+          into: MapSet.new(),
           do: module
 
-    for {file, _, references} <- parsed,
-        from = owner(file, declaration),
-        module <- references,
-        kind = kind(from, Map.get(defined, module), MapSet.member?(exported, module)),
-        kind != nil,
-        uniq: true do
-      {kind, file, module}
-    end
+    tiers = for {_, _, _, tiers} <- parsed, reduce: %{}, do: (acc -> Map.merge(acc, tiers))
+    public? = &(MapSet.member?(exported, &1) or tiers[&1] in [:public, :extension])
+
+    references =
+      for {file, _, references, _} <- parsed,
+          from = owner(file, declaration),
+          module <- references,
+          kind = kind(from, Map.get(defined, module), public?.(module)),
+          kind != nil,
+          uniq: true do
+        {kind, file, module}
+      end
+
+    undocumented =
+      for {"packages/" <> _ = file, _, _, tiers} <- parsed,
+          String.contains?(file, "/lib/"),
+          {module, :undocumented} <- tiers,
+          do: {:undocumented, file, module}
+
+    (references ++ undocumented)
     |> Enum.sort()
     |> tap(fn _ -> Gatehouse.SourceCache.save() end)
   end
+
+  @doc "The facade each module under `root`'s lib trees names beside its tier."
+  def facades(root) do
+    for file <- files(root),
+        String.ends_with?(file, ".ex"),
+        pair <- Gatehouse.Graph.References.facades(Path.join(root, file)),
+        into: %{},
+        do: pair
+  end
+
+  @doc "What to write instead of `violation`, or nil."
+  def fix({:undocumented, _, _}, _facades),
+    do: "write a @moduledoc, with tier: :extension or tier: :internal where it is not public"
+
+  def fix({:private, _, module}, facades),
+    do: if(facade = facades[module], do: "use #{inspect(facade)}")
+
+  def fix(_violation, _facades), do: nil
 
   @doc "Each `Ash.Domain` under `files` with the resources its `resources` block lists, read from source."
   def domains(root, files) do

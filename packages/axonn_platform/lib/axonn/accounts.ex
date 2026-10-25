@@ -1,4 +1,5 @@
 defmodule Axonn.Accounts do
+  @moduledoc "The accounts domain: users, organizations, memberships, invitations and their tokens (`accounts`)."
   use Ash.Domain,
     otp_app: :axonn
 

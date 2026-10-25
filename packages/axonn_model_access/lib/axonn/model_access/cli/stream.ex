@@ -20,6 +20,7 @@ defmodule Axonn.ModelAccess.Cli.Stream do
   answers `{:halted, reason}` once the terminal line is read or the graces end
   (`model-access/FR-041`), and the callback is not called again.
   """
+  @moduledoc tier: :internal
 
   alias Axonn.Engine.Roles.Model.Harness.Wire
   alias Axonn.ModelAccess.Backend.Availability

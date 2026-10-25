@@ -30,6 +30,7 @@ defmodule AxonnWeb.Shell.UI.InlineAlert do
   filled negative panel is a high-attention element, and a view can have one of
   those; an alert is usually not the thing it should be spent on.
   """
+  @moduledoc tier: :internal, facade: AxonnWeb.Shell.UI
   use AxonnWeb.Shell.UI, :component
 
   @roles ~w(neutral informative positive notice negative)

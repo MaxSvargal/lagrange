@@ -1,5 +1,6 @@
 defmodule AxonnWeb.Shell.Viewers.Image do
   @moduledoc "The image viewer (`studio/FR-408`): the image at its own size, linked to the full-size view."
+  @moduledoc tier: :internal
   use Phoenix.Component
   use Gettext, backend: AxonnWeb.Gettext
 

@@ -21,6 +21,7 @@ defmodule AxonnGen.MixProject do
       ],
       docs: [
         main: "readme",
+        filter_modules: fn _module, meta -> meta[:tier] != :internal end,
         extras: ["README.md", "usage-rules.md"],
         groups_for_modules: groups()
       ]
@@ -37,6 +38,7 @@ defmodule AxonnGen.MixProject do
 
   defp groups do
     [
+      Extension: &(&1[:tier] == :extension),
       Generators: [AxonnGen, AxonnGen.Plan, AxonnGen.Build],
       "Generated code": [
         AxonnGen.Base,

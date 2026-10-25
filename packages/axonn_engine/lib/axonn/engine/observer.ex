@@ -5,6 +5,7 @@ defmodule Axonn.Engine.Observer do
   `observe module` (`agents/FR-392`). Every callback is optional: a product
   with no named methods shows none.
   """
+  @moduledoc tier: :extension
 
   @doc "The worker whose queue the product's method stages run on."
   @callback method_worker() :: module()

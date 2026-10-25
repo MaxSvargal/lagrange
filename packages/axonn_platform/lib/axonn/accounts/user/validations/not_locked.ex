@@ -4,6 +4,7 @@ defmodule Axonn.Accounts.User.Validations.NotLocked do
   address confirmation each mint a session token. The link may still be valid;
   the lock alone stands between it and a session.
   """
+  @moduledoc tier: :internal
   use Ash.Resource.Validation
 
   @impl true

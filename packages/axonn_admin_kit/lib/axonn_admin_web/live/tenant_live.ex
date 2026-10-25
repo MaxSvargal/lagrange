@@ -9,6 +9,7 @@ defmodule AxonnAdminWeb.TenantLive do
   transition its state allows, setting the plan while the tenant is active or
   suspended, and clearing it where an override stands.
   """
+  @moduledoc tier: :internal
   use AxonnAdminWeb.LiveResource
 
   alias AxonnAdminWeb.Filters.OneOf

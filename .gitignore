@@ -148,3 +148,6 @@ apps/*/screenshots/
 /.foundry/scenario_traces/
 
 /reference
+
+# Collections the ansible-lint step installs (ops/ansible/requirements.yml)
+/ops/ansible/.collections/

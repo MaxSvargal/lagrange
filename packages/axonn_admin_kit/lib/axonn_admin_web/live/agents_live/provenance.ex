@@ -9,6 +9,7 @@ defmodule AxonnAdminWeb.AgentsLive.Provenance do
   are `Axonn.Engine.Profiles.Explain`'s, which `mix axonn.config.resolve`
   prints too.
   """
+  @moduledoc tier: :internal
 
   alias Axonn.Engine.Profiles.Explain
   alias Axonn.Engine.Profiles.Source

@@ -25,6 +25,7 @@ defmodule AxonnTestKit.ScenarioReport do
 
       LOOP_REPORT=.loop/runs/report.tsv mix test --formatter AxonnTestKit.ScenarioReport
   """
+  @moduledoc tier: :internal
   use GenServer
 
   @impl true

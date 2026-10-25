@@ -9,6 +9,7 @@ defmodule AxonnWeb.Shell.MentionMenu do
   trigger), on the client. The server splits the sent text again against the
   handles it reads then; the offer is a convenience, never the addressing.
   """
+  @moduledoc tier: :internal
   use Phoenix.Component
   use Gettext, backend: AxonnWeb.Gettext
 

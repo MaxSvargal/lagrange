@@ -5,6 +5,7 @@ defmodule Axonn.Engine.Tool do
   `definition/1` and `call/3` are its MCP half, served to a model call by
   the engine's MCP server.
   """
+  @moduledoc tier: :extension
 
   alias Axonn.Engine.Tool.Context
 

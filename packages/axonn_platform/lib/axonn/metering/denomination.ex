@@ -11,6 +11,7 @@ defmodule Axonn.Metering.Denomination do
   Defaulting `nil` to USD loses nothing, since the set has one member;
   leaving it `nil` would make a mismatch undetectable downstream.
   """
+  @moduledoc tier: :internal
 
   @supported ["USD"]
   @default "USD"

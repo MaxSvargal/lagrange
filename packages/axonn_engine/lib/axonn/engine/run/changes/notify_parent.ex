@@ -4,6 +4,7 @@ defmodule Axonn.Engine.Run.Changes.NotifyParent do
   ending has committed (`agents/FR-468`). A parent already over takes no
   signal; a refused signal is logged and never fails the ending.
   """
+  @moduledoc tier: :internal
   use Ash.Resource.Change
 
   alias Axonn.Engine.Events

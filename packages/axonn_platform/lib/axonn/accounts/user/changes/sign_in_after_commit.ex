@@ -4,6 +4,7 @@ defmodule Axonn.Accounts.User.Changes.SignInAfterCommit do
   (`accounts/FR-026`), once `log_out_everywhere` has revoked every token the
   account held, so the new one is not among them.
   """
+  @moduledoc tier: :internal
   use Ash.Resource.Change
 
   @impl true

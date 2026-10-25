@@ -13,6 +13,7 @@ defmodule AxonnWeb.Live.SandboxHook do
   Mounted only when `:sql_sandbox` is configured (`:test` alone). It must run
   before any hook that reads the database, so `AxonnWeb.Router` prepends it.
   """
+  @moduledoc tier: :internal, facade: AxonnWeb.Shell.Hooks
   import Phoenix.Component, only: [assign_new: 3]
   import Phoenix.LiveView, only: [connected?: 1, get_connect_info: 2]
 

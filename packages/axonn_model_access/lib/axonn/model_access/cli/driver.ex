@@ -21,6 +21,7 @@ defmodule Axonn.ModelAccess.Cli.Driver do
   `{:error, term()}` is still valid and still metered with no events: a
   spurious gap can be struck, but unrecorded spend cannot be recovered.
   """
+  @moduledoc tier: :extension
 
   alias Axonn.ModelAccess.Cli.Interruption
 

@@ -3,6 +3,7 @@ defmodule Axonn.Engine.Roles.Model.Estimate do
   What one model call may cost at most (`agents/FR-424`): its resolved turns,
   times the most tokens a turn may produce, times its tier's price per token.
   """
+  @moduledoc tier: :internal
 
   alias Axonn.Engine.Profiles.Defaults
   alias Axonn.Engine.Profiles.Resolved

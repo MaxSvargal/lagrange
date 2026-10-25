@@ -5,6 +5,7 @@ defmodule Axonn.Engine.Pipeline.Dsl.Verifiers.RolesImplemented do
   it has none, every stage runs a declared role and pass, and every
   declared role has a stage (`agents/FR-392`).
   """
+  @moduledoc tier: :internal
   use Spark.Dsl.Verifier
 
   alias Axonn.Engine.Pipeline.Dsl.Pass
@@ -93,19 +94,25 @@ defmodule Axonn.Engine.Pipeline.Dsl.Verifiers.RolesImplemented do
     written = for %Role{retired?: false, name: name} <- roles, do: name
     run = dsl |> run_roles(stages) |> Enum.uniq()
 
-    case {written -- run, run -- written} do
-      {[], []} ->
-        []
+    undeclared =
+      for role <- run -- written do
+        Support.error(
+          dsl,
+          [:pipeline, :stage, role],
+          "stage #{inspect(role)} runs role #{inspect(role)}, which is not declared; add `role #{inspect(role)}, label: \"…\", module: …` under `roles`"
+        )
+      end
 
-      {idle, unknown} ->
-        [
-          Support.error(
-            dsl,
-            [:roles],
-            "the stages and the declared roles disagree: roles with no stage #{inspect(idle)}, stages of undeclared roles #{inspect(unknown)}"
-          )
-        ]
-    end
+    idle =
+      for role <- written -- run do
+        Support.error(
+          dsl,
+          [:roles, :role, role],
+          "role #{inspect(role)} has no stage; add `stage #{inspect(role)}` under `pipeline`, or make it a `retired_role`"
+        )
+      end
+
+    undeclared ++ idle
   end
 
   defp run_roles(dsl, stages) do

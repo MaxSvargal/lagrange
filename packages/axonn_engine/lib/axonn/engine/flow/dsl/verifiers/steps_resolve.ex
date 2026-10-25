@@ -13,6 +13,7 @@ defmodule Axonn.Engine.Flow.Dsl.Verifiers.StepsResolve do
   or a `retire` belongs to one declaration and no current step, and a
   `retire` resumes at a step (`agents/FR-543`).
   """
+  @moduledoc tier: :internal
   use Spark.Dsl.Verifier
 
   alias Axonn.Engine.Flow.Step

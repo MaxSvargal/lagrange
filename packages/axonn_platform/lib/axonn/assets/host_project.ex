@@ -1,5 +1,6 @@
 defmodule Axonn.Assets.Host do
   @moduledoc "The host rows an asset's foreign key points at (`platform/FR-012`)."
+  @moduledoc tier: :internal
   use Ash.Domain, validate_config_inclusion?: false
 
   resources do
@@ -13,6 +14,7 @@ defmodule Axonn.Assets.HostProject do
   `Axonn.Assets.Asset.project_table/0` names. The host's own resource owns,
   migrates and serves that table; a read here is refused.
   """
+  @moduledoc tier: :internal
   use Ash.Resource,
     domain: Axonn.Assets.Host,
     data_layer: AshPostgres.DataLayer,

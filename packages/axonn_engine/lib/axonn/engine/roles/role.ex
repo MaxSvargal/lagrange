@@ -5,6 +5,7 @@ defmodule Axonn.Engine.Roles.Role do
   decision a stage takes on one model reply. The callbacks are pure. `context` is the engine's role context: the run, the
   stage and the scope.
   """
+  @moduledoc tier: :extension
 
   @type verdict :: :passed | :failed
   @type refusal ::

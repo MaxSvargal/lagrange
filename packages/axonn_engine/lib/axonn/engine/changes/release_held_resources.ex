@@ -22,6 +22,7 @@ defmodule Axonn.Engine.Changes.ReleaseHeldResources do
   failure is logged. The sandbox is hosting's to release and retry
   (`sandbox/FR-251`): the ending detaches the run with its release due.
   """
+  @moduledoc tier: :internal
   use Ash.Resource.Change
 
   alias Axonn.Engine.Changes.Release

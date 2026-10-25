@@ -3,6 +3,7 @@ defmodule Axonn.Engine.Flow.Graph do
   A flow's dependency graph (`agents/FR-478`): a step reads the steps its
   `inputs` name, and a map also reads the step it maps over.
   """
+  @moduledoc tier: :internal
 
   alias Axonn.Engine.Flow.Step
 

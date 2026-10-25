@@ -4,6 +4,7 @@ defmodule Axonn.ModelAccess.Credentials do
   the module under `config :axonn_model_access, Axonn.ModelAccess.Credentials`,
   `Credentials.Env` when none is set. `Credentials.None` holds nothing.
   """
+  @moduledoc tier: :internal
 
   @callback fetch(String.t()) :: {:ok, String.t()} | :error
 

@@ -3,6 +3,7 @@ defmodule Axonn.Engine.RunEvent.ToolResult do
   `RunEvent :tool_result`: a settled call's whole result, from the row or from
   the object it was offloaded to (`agents/FR-433`).
   """
+  @moduledoc tier: :internal
   use Ash.Resource.Actions.Implementation
 
   alias Axonn.Engine.RunEvent

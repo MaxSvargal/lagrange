@@ -5,6 +5,7 @@ defmodule Axonn.Accounts.Workers.DeliverMessengerWorker do
   `Axonn.Accounts.Notification.Channel`, so a blocked chat still falls back
   to the mail, carried in the args.
   """
+  @moduledoc tier: :internal
   use Oban.Worker, queue: :notifications, max_attempts: 20
 
   import Swoosh.Email

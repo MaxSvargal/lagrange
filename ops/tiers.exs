@@ -76,7 +76,7 @@ defmodule Ops.Tiers do
         tag: :production_host,
         needs: "the provisioned production host",
         turned_on:
-          "probed — `/etc/axonn/production-host`, the file `ops/host/provision.sh` places",
+          "probed — `/etc/axonn/production-host`, the file the `platform` role places",
         runs_in: "`ops/host/graders.sh`, on the host",
         probe: fn _env -> File.regular?("/etc/axonn/production-host") end
       ],

@@ -7,6 +7,7 @@ defmodule Axonn.Billing.Changes.Renew do
   customer's confirmation keeps its link until the grace period ends; past
   that, unpaid, it ends. Then schedules the next renewal.
   """
+  @moduledoc tier: :internal
   use Ash.Resource.Change
 
   require Ash.Query

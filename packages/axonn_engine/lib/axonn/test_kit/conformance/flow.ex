@@ -29,6 +29,7 @@ if Mix.env() == :test do
     Each check swaps the pipeline registry for its test, so the test is
     `async: false`.
     """
+    @moduledoc tier: :internal
 
     import ExUnit.Assertions
 

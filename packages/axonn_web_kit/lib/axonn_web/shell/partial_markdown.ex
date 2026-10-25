@@ -39,6 +39,7 @@ defmodule AxonnWeb.Shell.PartialMarkdown do
   a non-space and closes after one. A divergence costs one odd frame; settled
   text never comes through this module.
   """
+  @moduledoc tier: :internal
 
   # Fenced code, per CommonMark: three or more backticks or tildes, indented by
   # at most three spaces. A backtick fence's info string may not contain a

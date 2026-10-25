@@ -3,6 +3,7 @@ defmodule AxonnAdminWeb.AtlasLive.Flow do
   `/agents/flow`: one row per handoff key with its producer, the carriers
   that take it forward and its readers (`admin-console/FR-025`).
   """
+  @moduledoc tier: :internal
   use AxonnAdminWeb, :live_view
 
   alias AxonnAdminWeb.AtlasLive.Shared

@@ -6,6 +6,7 @@ defmodule Axonn.ModelAccess.Cli.Env do
   naming what goes in rather than by filtering what the platform holds, and a
   value that cannot be printed safely is never printed.
   """
+  @moduledoc tier: :internal
 
   # Runtime calls only (`Launch` aliases this module): asked for the host
   # toolchain so the confinement profile and `PATH` agree.

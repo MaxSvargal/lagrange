@@ -2,6 +2,7 @@ defmodule Axonn.Tenancy.Changes.SetStateChangedAt do
   @moduledoc """
   Stamps `state_changed_at` on every lifecycle transition.
   """
+  @moduledoc tier: :internal
   use Ash.Resource.Change
 
   @impl true

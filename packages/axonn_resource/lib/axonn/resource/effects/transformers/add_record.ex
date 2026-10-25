@@ -3,6 +3,7 @@ defmodule Axonn.Resource.Effects.Transformers.AddRecord do
   Adds `Axonn.Resource.Effects.Changes.Record` to each action an effect's
   `on:` names (`platform/FR-021`).
   """
+  @moduledoc tier: :internal
   use Spark.Dsl.Transformer
 
   alias Axonn.Resource.Effects.Changes.Record

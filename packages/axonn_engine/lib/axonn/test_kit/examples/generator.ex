@@ -7,6 +7,7 @@ if Mix.env() == :test do
     draw, and an action's input over what it accepts. A `pinned` value, such as
     the tenant key or a required parent, is drawn as itself.
     """
+    @moduledoc tier: :internal
 
     @last_second 4_102_444_799
 

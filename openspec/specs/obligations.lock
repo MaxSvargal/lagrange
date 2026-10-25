@@ -1559,6 +1559,13 @@ agents/FR-539	969df187bc5e
 	agents/FR-539/S1	636907ab53a9
 	agents/FR-539/S2	4c41175ef41b
 	agents/FR-539/S3	dc67bed9a048
+agents/FR-540	5c0441667685
+	agents/FR-540/S1	7dd57bc0f4a8
+	agents/FR-540/S2	b430317cfc99
+agents/FR-541	2d6781000043
+	agents/FR-541/S1	bc15c8d3a0b1
+agents/FR-542	3d1cfe498a94
+	agents/FR-542/S1	97f2df8d3066
 agents/FR-543	82f90624e141
 	agents/FR-543/S1	8b985b74ef86
 	agents/FR-543/S2	067b9959a20c
@@ -1793,6 +1800,11 @@ deployment/FR-031	8121c04589fe
 	deployment/FR-031/S2	6f74608a571d
 	deployment/FR-031/S3	2976e95bd60b
 	deployment/FR-031/S4	3d66182f8d6f
+deployment/FR-033	c607df2eb9ad
+	deployment/FR-033/S1	5bd74a74a00b
+	deployment/FR-033/S2	7ca990d41ce9
+deployment/FR-034	f9d5489a8eba
+	deployment/FR-034/S1	14b9d4f8e9bb
 design/FR-001	36f6f5910062
 	design/FR-001/S1	4a68dc9ec820
 	design/FR-001/S2	257706e76473
@@ -1968,13 +1980,6 @@ design/FR-049	c21ef9489531
 design/FR-051	baea8836891b
 	design/FR-051/S1	b2f09a0953ef
 	design/FR-051/S2	e3c584018e42
-design/FR-052	88db8947eebb
-	design/FR-052/S1	9700e008b652
-	design/FR-052/S2	5e30abac60e0
-	design/FR-052/S3	44e13202973c
-	design/FR-052/S4	b1cee7521530
-	design/FR-052/S5	35c482dbbc70
-	design/FR-052/S6	8a8e5331085c
 design/FR-052	e2218d18a662
 	design/FR-052/S1	da40d4328905
 	design/FR-052/S2	2506222dc040
@@ -2908,6 +2913,13 @@ design/FR-443	a97bd8ce423d
 	design/FR-443/S2	942771f3ccb4
 design/FR-444	f3319ad5b059
 	design/FR-444/S1	500b1eddeecc
+design/FR-445	88db8947eebb
+	design/FR-445/S1	9700e008b652
+	design/FR-445/S2	5e30abac60e0
+	design/FR-445/S3	44e13202973c
+	design/FR-445/S4	b1cee7521530
+	design/FR-445/S5	35c482dbbc70
+	design/FR-445/S6	8a8e5331085c
 metering/FR-001	daca8e3302d6
 	metering/FR-001/S1	aeb1e34522ce
 metering/FR-002	d7e6c1038a6c
@@ -3318,9 +3330,9 @@ platform/FR-024	87df998a30bf
 	platform/FR-024/S1	0fb952d2f172
 	platform/FR-024/S2	4ea5aecba49a
 	platform/FR-024/S3	a0e3a3d8e4cd
-platform/FR-025	c42908ccd863
-	platform/FR-025/S1	b192534e26d3
-	platform/FR-025/S2	7d442e4d4f72
+platform/FR-025	f9c0331a8f38
+	platform/FR-025/S1	d009f1dd7e1c
+	platform/FR-025/S2	4b28cc7044fd
 	platform/FR-025/S3	0d136058933e
 	platform/FR-025/S4	311fa7e462d3
 	platform/FR-025/S5	7e160ff23743
@@ -3409,6 +3421,22 @@ platform/FR-054	94eb2becc339
 	platform/FR-054/S2	aadd355033da
 	platform/FR-054/S3	da8108c49f3d
 	platform/FR-054/S4	bd9a185c8c10
+platform/FR-060	3f7357f69f4f
+	platform/FR-060/S1	4e13cda1d5fd
+	platform/FR-060/S2	2fc09d7c8009
+	platform/FR-060/S3	d9f46f9e9fc5
+platform/FR-061	c412509930e7
+	platform/FR-061/S1	c9406a204f42
+	platform/FR-061/S2	b6d5fd3ab182
+	platform/FR-061/S3	24f691fa0d46
+platform/FR-062	836c64aa21bb
+	platform/FR-062/S1	4c7176c21220
+	platform/FR-062/S2	e42a06a51ac7
+platform/FR-063	7fff5479c0e8
+	platform/FR-063/S1	e006a44518fb
+	platform/FR-063/S2	792d1321c685
+platform/FR-064	8239a9c59375
+	platform/FR-064/S1	d35be116d7e5
 routing/FR-001	42fb9615017b
 	routing/FR-001/S1	e6d3ac3199d1
 	routing/FR-001/S2	259ba1e4cc9d
@@ -3762,10 +3790,6 @@ sandbox/FR-278	0b21c080a9a0
 	sandbox/FR-278/S1	15b3a67f3076
 	sandbox/FR-278/S2	1ec04a7d2125
 	sandbox/FR-278/S3	89ddf9212aeb
-studio-composer: Every briefing field is answerable in words, whatever it offers	da6d3d18af5f
-	studio/briefing-options/S2	9fa047bf4814
-studio-composer: Only the audience accepts more than one selection	9ad907829a15
-	studio/briefing-options/S3	f8c09f26dfdc
 studio-composer: The briefing form draws the answers the stage offered, and never its own	8f29bb5cb309
 	studio/briefing-options/S1	d99d5af53f2c
 	studio/briefing-options/S2	76818bb6865e
@@ -5098,6 +5122,10 @@ studio/FR-422	eb34134e5330
 studio/FR-423	6d65ed007ad2
 	studio/FR-423/S1	47da69df4d1a
 	studio/FR-423/S2	dff36c6e6cfc
+studio/FR-424	da6d3d18af5f
+	studio/FR-424/S1	9fa047bf4814
+studio/FR-425	9ad907829a15
+	studio/FR-425/S1	f8c09f26dfdc
 tenancy/FR-001	ff7e0a596806
 	tenancy/FR-001/S1	14a65ab17f5a
 	tenancy/FR-001/S2	afc7bb6dc77e

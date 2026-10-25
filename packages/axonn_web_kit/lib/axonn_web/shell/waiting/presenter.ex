@@ -4,6 +4,7 @@ defmodule AxonnWeb.Shell.Waiting.Presenter do
   offered, reduced to the ones there is anything to say, and a build's progress
   in words.
   """
+  @moduledoc tier: :internal
 
   use Gettext, backend: AxonnWeb.Gettext
 

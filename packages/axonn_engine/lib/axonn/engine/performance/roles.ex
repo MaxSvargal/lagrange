@@ -8,6 +8,7 @@ defmodule Axonn.Engine.Performance.Roles do
   grow with the roles. Only the platform admin reaches the action, so the
   read applies no row policy.
   """
+  @moduledoc tier: :internal
   use Ash.Resource.Actions.Implementation
 
   import Ecto.Query, only: [from: 2, exclude: 2, select: 3, subquery: 1]

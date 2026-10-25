@@ -17,6 +17,7 @@ defmodule AxonnWeb.Shell.UI.Avatar do
         </.avatar_fallback>
       </.avatar>
   """
+  @moduledoc tier: :internal, facade: AxonnWeb.Shell.UI
   use AxonnWeb.Shell.UI, :component
 
   @doc """

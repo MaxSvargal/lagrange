@@ -5,6 +5,7 @@ if Mix.env() == :test do
     suite reads and prints, when the suite finishes, what each pipeline
     declares that no report reached (`agents/FR-448`).
     """
+    @moduledoc tier: :internal
     use GenServer
 
     alias Axonn.Engine.Test.Coverage

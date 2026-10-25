@@ -9,6 +9,7 @@ defmodule Axonn.Engine.Evals.Experiments.Start do
   of each current layer at that arm's scope, and of each prompt version
   those layers name.
   """
+  @moduledoc tier: :internal
   use Ash.Resource.Change
 
   require Ash.Query

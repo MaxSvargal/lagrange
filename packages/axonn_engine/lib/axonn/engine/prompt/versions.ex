@@ -19,6 +19,7 @@ defmodule Axonn.Engine.Prompt.Versions do
 
   defmodule Loaded do
     @moduledoc "One parsed prompt version: its identity and each call's template."
+    @moduledoc tier: :internal
     @enforce_keys [:subject, :version, :identity, :templates, :sources]
     defstruct [:subject, :version, :identity, :templates, :sources, :tuned_for]
 

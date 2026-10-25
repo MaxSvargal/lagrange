@@ -14,6 +14,7 @@ defmodule Axonn.Operators.Preparations.Throttle do
   that names nobody touches no row. Its entries carry `method: "passkey"`,
   and an admitted passkey writes `sign_in` and clears the count.
   """
+  @moduledoc tier: :internal
   use Ash.Resource.Preparation
 
   require Ash.Query

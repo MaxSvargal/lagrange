@@ -8,6 +8,7 @@ defmodule Axonn.Engine.Evals.Experiments.Guardrails do
   `alpha` 0.05, tuned to `min_runs_per_arm`) on treatment minus control passes
   its threshold.
   """
+  @moduledoc tier: :internal
 
   alias Axonn.Engine.Evals.Experiments.Figures
 

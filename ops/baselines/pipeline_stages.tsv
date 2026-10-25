@@ -121,3 +121,4 @@ flow_versions	enrich
 flow_versions	publish
 flow_queued	prepare
 flow_queued	command
+fact_probe	noter

@@ -21,6 +21,7 @@ defmodule Axonn.Accounts.Membership.Changes.BroadcastMembershipChange do
   receiver decides whether it is bound to that organization. Values come from
   `Ash.Changeset.get_attribute/2`, which works for both actions.
   """
+  @moduledoc tier: :internal
   use Ash.Resource.Change
 
   @messages %{

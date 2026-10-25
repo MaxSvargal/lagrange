@@ -76,7 +76,7 @@ defmodule AxonnWeb.Auth.IdentityForm do
       >
         <div :for={field <- @fields} class={override(@overrides, :field_class)}>
           <label for={form[field].id} class={override(@overrides, :label_class)}>
-            {label(field)}
+            {field_label(field)}
           </label>
           <input
             id={form[field].id}
@@ -291,9 +291,9 @@ defmodule AxonnWeb.Auth.IdentityForm do
     |> Keyword.get(:min_length)
   end
 
-  defp label(:email), do: gettext("Email")
-  defp label(:password), do: gettext("Password")
-  defp label(:password_confirmation), do: gettext("Confirm password")
+  defp field_label(:email), do: gettext("Email")
+  defp field_label(:password), do: gettext("Password")
+  defp field_label(:password_confirmation), do: gettext("Confirm password")
 
   defp input_type(:email), do: "email"
   defp input_type(_password), do: "password"

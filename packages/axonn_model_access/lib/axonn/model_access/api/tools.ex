@@ -8,6 +8,7 @@ defmodule Axonn.ModelAccess.Api.Tools do
   file and shell tool runs through `Axonn.ModelAccess.Api.Shell`, so the
   sandbox, not this module, decides which paths a call reaches.
   """
+  @moduledoc tier: :internal
 
   require Logger
 

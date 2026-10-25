@@ -7,6 +7,7 @@ defmodule Axonn.ModelAccess.MediaJob do
   in one statement, so a second webhook or a poll that races one is refused
   and changes nothing.
   """
+  @moduledoc tier: :internal
   use Ash.Resource,
     domain: Axonn.ModelAccess,
     data_layer: AshPostgres.DataLayer,

@@ -5,6 +5,7 @@ if Mix.env() == :test do
     `verification/FR-007`): its paths, the state and context it runs on, and
     one run of it with its `requires`, `ensures` and `invariant` checked.
     """
+    @moduledoc tier: :internal
 
     alias Axonn.Engine.Clock
     alias Axonn.Engine.Flow.{Checks, Context, Info}

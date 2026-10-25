@@ -1,5 +1,6 @@
 defmodule Axonn.Engine.Pipeline.Dsl.Artifact do
   @moduledoc "A declared artifact type: how it is stored and the hooks that read it (`agents/FR-399`)."
+  @moduledoc tier: :internal
   defstruct [
     :name,
     :label,

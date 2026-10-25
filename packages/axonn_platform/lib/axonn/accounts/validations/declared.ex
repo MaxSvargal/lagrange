@@ -6,6 +6,7 @@ defmodule Axonn.Accounts.Validations.Declared do
   :kinds` guidance kinds. A stored value is never checked,
   so a row the product stopped declaring still reads.
   """
+  @moduledoc tier: :internal
   use Ash.Resource.Validation
 
   alias Axonn.Product.Declaration

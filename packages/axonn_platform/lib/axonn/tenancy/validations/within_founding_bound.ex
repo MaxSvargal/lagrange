@@ -8,6 +8,7 @@ defmodule Axonn.Tenancy.Validations.WithinFoundingBound do
   Does not close the concurrent-provision race (see `FoundingBound`). Passes
   when `created_by_id` is `nil`: there is no account to bound.
   """
+  @moduledoc tier: :internal
   use Ash.Resource.Validation
 
   alias Axonn.Tenancy.FoundingBound

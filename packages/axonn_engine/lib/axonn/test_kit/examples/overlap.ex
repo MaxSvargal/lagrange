@@ -6,6 +6,7 @@ if Mix.env() == :test do
     no key belongs to two modules (`verification/FR-010`). A `pending` test
     holds no key: it waits on its change's open task.
     """
+    @moduledoc tier: :internal
 
     @type test_ref :: {module(), atom()}
 

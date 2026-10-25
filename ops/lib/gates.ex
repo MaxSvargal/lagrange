@@ -385,6 +385,12 @@ defmodule Ops.Gates do
         run: fn argv -> shellcheck(argv) end,
         fix: {:edit, "each file:line shellcheck printed above"}
       ),
+      step("ansible_lint", "the Ansible tree passes ansible-lint, production profile",
+        command: "ops/scripts/ansible-lint.sh",
+        scope: "ansible_lint",
+        run: fn _argv -> ansible_lint() end,
+        fix: {:edit, "each file:line above"}
+      ),
       step(
         "skill_budget",
         "model-invoked skill descriptions stay within #{Ops.SkillBudget.Check.ceiling()} words; the router names every typed skill",
@@ -392,7 +398,7 @@ defmodule Ops.Gates do
         run: fn _argv -> check(Ops.SkillBudget.Check) end,
         fix:
           {:edit,
-           "the skill above: shorten its description, set `disable-model-invocation: true`, or name it in .claude/skills/axonn/SKILL.md"}
+           "the skill above: shorten its description, set `disable-model-invocation: true`, or route it in .claude/skills/axonn/SKILL.md"}
       ),
       step(
         "package_tests",
@@ -429,7 +435,7 @@ defmodule Ops.Gates do
       ),
       step(
         "test_put_env",
-        "a test declares its config and OS env, never `put_env` (`testing/FR-039`, `testing/FR-049`)",
+        "a test declares its config and OS env, never `put_env` (`testing/FR-039`, `FR-049`)",
         scope: "test_put_env",
         run: fn argv -> test_put_env(argv) end,
         fix:
@@ -501,10 +507,11 @@ defmodule Ops.Gates do
       ),
       step(
         "layers",
-        "no wrong-way layer reference above the ceiling (`platform/FR-025`, `platform/FR-046`)",
+        "wrong-way layer refs past the ceiling fail; new compile-time edges reported (`platform/FR-025`, `FR-046`, `FR-064`)",
         command: "ops.layers check",
         run: fn _argv ->
           Mix.Task.rerun("ops.layers", ["check"])
+          Mix.Task.rerun("ops.compile_connected", [])
         end,
         needs: [@compile_step],
         fix: {:edit, "the reference above: name a lower layer's public module"}
@@ -522,7 +529,7 @@ defmodule Ops.Gates do
       ),
       step(
         "package_surface",
-        "a package's unused exports and options, logic as data, stray env reads and kit calls off its surface are reported (`platform/FR-040`..`FR-042`, `testing/FR-055`)",
+        "stale API/DSL docs fail; unused exports/options, data logic, env reads, kit calls reported (`platform/FR-040`..`FR-042`, `FR-061`, `FR-063`, `testing/FR-055`)",
         command: "package_surface",
         scope: "package_surface",
         run: fn _argv -> package_surface() end,
@@ -530,12 +537,12 @@ defmodule Ops.Gates do
       ),
       step(
         "rule_tests",
-        "test files that enforce a declaration rule from outside are reported against their baseline (`testing/FR-085`)",
+        "tests enforcing a declaration rule from outside are reported (`testing/FR-085`)",
         scope: "rule_tests",
         run: fn _argv -> check(Gatehouse.Tests.RuleTests) end,
         fix:
           {:edit,
-           "the rule above: move it into its DSL's verifier, or add or remove its row in ops/baselines/rule_tests.tsv"}
+           "the rule above: move it into its DSL's verifier, or its row in ops/baselines/rule_tests.tsv"}
       ),
       step(
         "effects.check",
@@ -553,7 +560,7 @@ defmodule Ops.Gates do
         needs: [@compile_step],
         fix:
           {:edit,
-           "each name or file:line above: name a declared target, or call the port through `Binding.call/3`"}
+           "each name or file:line above: name a declared target, or call the port via `Binding.call/3`"}
       ),
       step(
         "lint.max_runs",
@@ -582,14 +589,14 @@ defmodule Ops.Gates do
       ),
       step(
         "ash_codegen",
-        "each touched project's snapshots and migrations match its resources (`platform/FR-047`)",
+        "touched projects' snapshots and migrations match their resources (`platform/FR-047`)",
         command: "ash.codegen --check, per project",
         scope: "ash_codegen",
         run: fn argv -> ash_codegen(argv) end,
         needs: [@compile_step],
         fix:
           {:edit,
-           "the resource above, or run `mix ash.codegen <name>` with the project's `--domains`, `--snapshot-path`, `--migration-path`"}
+           "the resource above, or run `mix ash.codegen <name>` with the project's domains and paths"}
       ),
       step("openspec.ash.sync", "derived spec zones match the resources",
         command: "openspec.ash.sync --check",
@@ -657,6 +664,8 @@ defmodule Ops.Gates do
   end
 
   defp package_surface do
+    Mix.Task.rerun("gatehouse.api", [])
+    Mix.Task.rerun("ops.cheat_sheets", ["--check"])
     Gatehouse.PackageSurface.main([], @root)
     Ops.KitSurface.main()
   end
@@ -762,6 +771,16 @@ defmodule Ops.Gates do
 
   defp shellcheck(paths) do
     case System.cmd(Path.join(@root, "ops/scripts/shellcheck.sh"), paths,
+           stderr_to_stdout: true,
+           cd: @root
+         ) do
+      {output, 0} -> Mix.shell().info(output)
+      {output, _} -> Mix.raise(output)
+    end
+  end
+
+  defp ansible_lint do
+    case System.cmd(Path.join(@root, "ops/scripts/ansible-lint.sh"), [],
            stderr_to_stdout: true,
            cd: @root
          ) do

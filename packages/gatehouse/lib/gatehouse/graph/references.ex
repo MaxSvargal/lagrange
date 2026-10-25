@@ -181,4 +181,66 @@ defmodule Gatehouse.Graph.References do
   defp defined({left, right}, prefix), do: defined(left, prefix) ++ defined(right, prefix)
   defp defined(list, prefix) when is_list(list), do: Enum.flat_map(list, &defined(&1, prefix))
   defp defined(_leaf, _prefix), do: []
+
+  @doc """
+  The tier of each module `path` defines outside a `quote` (`platform/FR-060`):
+  `:internal` for `@moduledoc false` or `tier: :internal`, `:extension` for
+  `tier: :extension`, `:public` for any other moduledoc, `:undocumented` for
+  none.
+  """
+  def tiers(path), do: Map.new(moduledocs(path), fn {module, {tier, _}} -> {module, tier} end)
+
+  @doc "The `facade:` each module of `path` names beside its tier: the module to use instead."
+  def facades(path),
+    do: for({module, {_, facade}} <- moduledocs(path), facade, into: %{}, do: {module, facade})
+
+  defp moduledocs(path) do
+    SourceCache.fetch(
+      __MODULE__,
+      :moduledocs,
+      path,
+      &(&1 |> Code.string_to_quoted!() |> tiers([]))
+    )
+  end
+
+  defp tiers({:quote, _, _}, _prefix), do: %{}
+
+  defp tiers({definer, _, [{:__aliases__, _, parts}, [do: body]]}, prefix)
+       when definer in [:defmodule, :defprotocol] and is_list(parts) do
+    if Enum.all?(parts, &is_atom/1) do
+      name = prefix ++ parts
+      Map.put(tiers(body, name), Module.concat(name), tier(statements(body)))
+    else
+      tiers(body, prefix)
+    end
+  end
+
+  defp tiers({left, _, right}, prefix), do: Map.merge(tiers(left, prefix), tiers(right, prefix))
+  defp tiers({left, right}, prefix), do: Map.merge(tiers(left, prefix), tiers(right, prefix))
+
+  defp tiers(list, prefix) when is_list(list),
+    do: list |> Enum.map(&tiers(&1, prefix)) |> Enum.reduce(%{}, &Map.merge(&2, &1))
+
+  defp tiers(_leaf, _prefix), do: %{}
+
+  defp tier(statements) do
+    docs = for {:@, _, [{:moduledoc, _, [doc]}]} <- statements, do: doc
+    meta = Enum.find(docs, [], &Keyword.keyword?/1)
+
+    tier =
+      cond do
+        false in docs -> :internal
+        meta[:tier] in [:internal, :extension] -> meta[:tier]
+        Enum.any?(docs, &(not Keyword.keyword?(&1))) -> :public
+        true -> :undocumented
+      end
+
+    {tier, alias_name(meta[:facade])}
+  end
+
+  defp alias_name({:__aliases__, _, parts}), do: Module.concat(parts)
+  defp alias_name(nil), do: nil
+
+  defp statements({:__block__, _, list}), do: list
+  defp statements(single), do: [single]
 end

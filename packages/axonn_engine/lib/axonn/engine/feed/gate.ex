@@ -4,6 +4,7 @@ defmodule Axonn.Engine.Feed.Gate do
   `ask` is nil when the gate carries no question; a reader draws the gate by
   its kind then.
   """
+  @moduledoc tier: :internal
 
   defstruct [:id, :kind, :stage_id, :ask]
 

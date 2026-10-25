@@ -6,6 +6,7 @@ defmodule Axonn.Accounts.Workers.NotifyMembershipWorker do
   No `unique`: `Axonn.Accounts.Invitation` already refuses a second
   acceptance. `:member_joined` names no project, so `recipients/4` gets `nil`.
   """
+  @moduledoc tier: :internal
   use Oban.Worker,
     queue: :notifications,
     # One attempt: a retry cannot know which recipients were already reached.

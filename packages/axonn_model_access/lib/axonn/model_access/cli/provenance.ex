@@ -5,6 +5,7 @@ defmodule Axonn.ModelAccess.Cli.Provenance do
   Not "what were we configured to run" but "what did this run execute": a
   self-updating `~/.local/bin/claude` symlink makes those differ.
   """
+  @moduledoc tier: :internal
 
   # The config key stays `DelegatedCli`: config and the `persistent_term` cache
   # key below are public surfaces.

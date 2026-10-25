@@ -5,6 +5,7 @@ defmodule AxonnWeb.Plugs.TakePasskeyOffer do
   offer is shown once. `AxonnWeb.Live.PasskeyOffer.session/1` hands it to
   that render's LiveView session.
   """
+  @moduledoc tier: :internal, facade: AxonnWeb.Shell.Router
   import Plug.Conn
 
   def init(opts), do: opts

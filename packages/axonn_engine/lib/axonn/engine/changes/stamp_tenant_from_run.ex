@@ -11,6 +11,7 @@ defmodule Axonn.Engine.Changes.StampTenantFromRun do
   ⚠️ It only fills an ABSENT value: overwriting Ash's stamp from the changeset's tenant
   would turn a cross-tenant reach into a silent success instead of a policy refusal.
   """
+  @moduledoc tier: :internal
   use Ash.Resource.Change
 
   @impl true

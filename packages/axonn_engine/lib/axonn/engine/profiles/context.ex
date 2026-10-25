@@ -9,6 +9,7 @@ defmodule Axonn.Engine.Profiles.LoadedLayer do
   the arm, or for a run-scoped layer the run id. The global layer's key is
   `nil`.
   """
+  @moduledoc tier: :internal
 
   defstruct [:scope, :scope_key, :subject, :settings, version: nil, retired: false]
 
@@ -115,6 +116,7 @@ defmodule Axonn.Engine.Profiles.Resolved do
     * `registry` -- the context's, so the manifest can say it was
       unavailable.
   """
+  @moduledoc tier: :internal
 
   defstruct [
     :subject,

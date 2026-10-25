@@ -1,5 +1,6 @@
 defmodule Axonn.Product.Verifiers.Unique do
   @moduledoc "Each subject, channel, kind, meter and source is declared once (`platform/FR-035`)."
+  @moduledoc tier: :internal
   use Spark.Dsl.Verifier
 
   alias Axonn.Product.Channel

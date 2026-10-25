@@ -4,6 +4,7 @@ defmodule AxonnAdminWeb.ProductAdmin.Verifiers.Paths do
   in a known sidebar group; a tenant section takes no platform section's
   name and is declared once (`admin-console/FR-058`, `admin-console/FR-059`).
   """
+  @moduledoc tier: :internal
   use Spark.Dsl.Verifier
 
   alias AxonnAdminWeb.ProductAdmin.{Validate, Verifiers}

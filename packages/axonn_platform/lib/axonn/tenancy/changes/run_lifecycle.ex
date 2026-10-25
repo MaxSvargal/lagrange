@@ -5,6 +5,7 @@ defmodule Axonn.Tenancy.Changes.RunLifecycle do
   participants read the new plan; `:offboarding` and `:offboarded` run before
   it, and a refusal adds an error that rolls the action back.
   """
+  @moduledoc tier: :internal
   use Ash.Resource.Change
 
   alias Ash.Changeset

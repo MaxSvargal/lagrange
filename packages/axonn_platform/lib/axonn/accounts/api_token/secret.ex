@@ -2,6 +2,7 @@ defmodule Axonn.Accounts.ApiToken.Secret do
   @moduledoc """
   Minting, hashing and checking an API token's secret (`accounts/FR-038`).
   """
+  @moduledoc tier: :internal
   alias Axonn.Accounts.ApiToken
 
   @prefix "axn_"

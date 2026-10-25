@@ -8,6 +8,7 @@ defmodule Axonn.Platform.Repo do
   it; a configured `{m, f, a}` pool size is replaced with its
   result.
   """
+  @moduledoc tier: :extension
 
   defmacro __using__(opts) do
     otp_app = Keyword.fetch!(opts, :otp_app)

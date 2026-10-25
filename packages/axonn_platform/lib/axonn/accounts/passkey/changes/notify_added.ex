@@ -4,6 +4,7 @@ defmodule Axonn.Accounts.Passkey.Changes.NotifyAdded do
   a passkey added from a session that was not the person's is seen. Enqueued
   in the action's transaction.
   """
+  @moduledoc tier: :internal
   use Ash.Resource.Change
 
   import Swoosh.Email

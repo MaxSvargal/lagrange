@@ -7,6 +7,7 @@ defmodule Axonn.Engine.Flow.Step do
   `estimate/2` is the cost reserved before the step runs, `status/2` polls a
   submitted job and `cancel/2` withdraws it.
   """
+  @moduledoc tier: :extension
 
   @model_options for option <- Axonn.Engine.RoleOptions.model(), do: option.name
 

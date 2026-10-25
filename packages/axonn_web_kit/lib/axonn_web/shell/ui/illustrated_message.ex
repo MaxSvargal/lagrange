@@ -29,6 +29,7 @@ defmodule AxonnWeb.Shell.UI.IllustratedMessage do
   already has one -- and setting it at heading size makes an absence the
   loudest thing on the view.
   """
+  @moduledoc tier: :internal, facade: AxonnWeb.Shell.UI
   use AxonnWeb.Shell.UI, :component
 
   @doc """

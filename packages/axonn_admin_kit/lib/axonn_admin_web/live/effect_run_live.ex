@@ -5,6 +5,7 @@ defmodule AxonnAdminWeb.EffectRunLive do
   error; `Retry` makes it pending again with a fresh attempt budget, and
   `Discard` stops it.
   """
+  @moduledoc tier: :internal
   use AxonnAdminWeb.LiveResource
 
   alias AxonnAdminWeb.EffectRunLive.{Discard, Retry}

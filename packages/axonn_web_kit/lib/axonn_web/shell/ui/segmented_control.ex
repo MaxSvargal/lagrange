@@ -27,6 +27,7 @@ defmodule AxonnWeb.Shell.UI.SegmentedControl do
   ⚠️ Every segment is a `<button>` with `aria-checked` in a `radiogroup`, not
   a native radio: it drives a view held in assigns and must not submit.
   """
+  @moduledoc tier: :internal, facade: AxonnWeb.Shell.UI
   use AxonnWeb.Shell.UI, :component
 
   @doc """

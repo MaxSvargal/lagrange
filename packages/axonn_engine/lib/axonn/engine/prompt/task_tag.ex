@@ -8,6 +8,7 @@ defmodule Axonn.Engine.Prompt.TaskTag do
   markers, so the message can be told, on a session that already holds the
   task, that it stands, instead of being sent it again.
   """
+  @moduledoc tier: :internal
 
   alias Solid.Parser
 

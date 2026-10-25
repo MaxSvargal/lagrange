@@ -5,6 +5,7 @@ defmodule Axonn.Operators.Checks.PasswordAuthEnabled do
   On `Operator`'s policies, ahead of the library's bypass, so a crafted POST is
   refused where the credential is checked, not only hidden by the page.
   """
+  @moduledoc tier: :internal
   use Ash.Policy.SimpleCheck
 
   @impl true

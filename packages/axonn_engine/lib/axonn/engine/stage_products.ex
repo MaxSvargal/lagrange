@@ -5,6 +5,7 @@ defmodule Axonn.Engine.StageProducts do
   action returned carries the products it recorded; any other is read once
   and the answer kept on the stage it was read for.
   """
+  @moduledoc tier: :internal
   require Ash.Query
 
   alias Axonn.Engine.Artifact

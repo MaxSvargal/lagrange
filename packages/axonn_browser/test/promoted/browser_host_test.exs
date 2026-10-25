@@ -5,7 +5,7 @@ defmodule Axonn.Promoted.LetTheDesignerFindPicturesAndSeeItsPage.BrowserHostTest
   `deployment/FR-027/S1`, `deployment/FR-027/S2` -- the production
   host's browser, and a release that renders on it.
 
-  S1 reads `ops/host/provision.sh`: its proof is a run as root on a Linux
+  S1 reads the `runtime` role's `browser-build.sh`: its proof is a run as root on a Linux
   host (the archived change's tasks.md 6.1, measured there), which no test
   machine is. What is graded is the order the module keeps and the
   confinement its smoke run asks for. S2 opens a render on a browser root

@@ -11,6 +11,7 @@ defmodule Axonn.Accounts.Notification.Channel do
   (`accounts/FR-043`). `{:retry_after, seconds}` holds
   the message for that long.
   """
+  @moduledoc tier: :extension
 
   alias Axonn.Accounts.Notification
   alias Axonn.Accounts.Workers.DeliverMessengerWorker

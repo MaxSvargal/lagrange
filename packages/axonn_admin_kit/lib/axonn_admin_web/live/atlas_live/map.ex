@@ -5,6 +5,7 @@ defmodule AxonnAdminWeb.AtlasLive.Map do
   a Mermaid diagram with switchable layers, the findings by severity, and one
   card per node with its resolved profile for the chosen plan.
   """
+  @moduledoc tier: :internal
   use AxonnAdminWeb, :live_view
 
   alias Axonn.Engine.Atlas

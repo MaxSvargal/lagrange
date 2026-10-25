@@ -5,6 +5,7 @@ defmodule Axonn.Billing.CreditPurchase do
   started for it. `AxonnPayments.Notification` marks it paid from the
   fetched payment, and only then is the grant made.
   """
+  @moduledoc tier: :internal
   use Ash.Resource,
     otp_app: :axonn,
     domain: Axonn.Billing,

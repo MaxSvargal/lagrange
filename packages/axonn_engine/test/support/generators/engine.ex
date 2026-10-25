@@ -76,34 +76,6 @@ defmodule Axonn.Engine.Test.Generators.Engine do
   end
 
   @doc """
-  Writes `facts` into the run's own columns and nothing else, as a run
-  recorded before its facts became artifacts holds them. A column write is
-  the only way to reach that state: every action records the artifact.
-  """
-  @spec legacy_run_columns(Axonn.Engine.Run.t(), map()) :: :ok
-  def legacy_run_columns(run, facts) do
-    import Ecto.Query, only: [from: 2]
-
-    columns =
-      facts
-      |> Map.take([:brief, :render, :clients, :items, :shape, :design_request])
-      |> Enum.map(fn
-        {:render, render} -> {:render, render && to_string(render)}
-        {:clients, clients} -> {:clients, Enum.map(clients, &to_string/1)}
-        pair -> pair
-      end)
-      |> then(&[{:briefed_at, DateTime.utc_now()} | &1])
-
-    {1, _rows} =
-      Axonn.Platform.TestRepo.update_all(
-        from(r in "engine_runs", where: r.id == type(^run.id, Ecto.UUID)),
-        set: columns
-      )
-
-    :ok
-  end
-
-  @doc """
   Moves `run`'s creation to `at`, as if it had been admitted then: its id
   becomes a UUIDv7 of `at`'s millisecond and its `inserted_at` `at`, and
   every row whose foreign key names the run follows it. A run's creation

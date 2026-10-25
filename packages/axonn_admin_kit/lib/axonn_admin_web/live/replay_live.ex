@@ -6,6 +6,7 @@ defmodule AxonnAdminWeb.ReplayLive do
   prepared replay's own page (`AxonnAdminWeb.ReplayLive.Page`) shows its
   estimate, and nothing starts until it is confirmed there.
   """
+  @moduledoc tier: :internal
   use AxonnAdminWeb, :live_view
 
   on_mount {AxonnAdminWeb.AgentWriter, :guard}

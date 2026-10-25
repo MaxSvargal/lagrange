@@ -8,6 +8,7 @@ defmodule AxonnPayments.OrderNumbers do
   A product configures its source as
   `config :axonn_payments, :order_numbers, Module`.
   """
+  @moduledoc tier: :extension
 
   @doc """
   The key's current number: `:new` when this call took it, or

@@ -6,6 +6,7 @@ defmodule Axonn.Accounts.ApiIdempotencyKey do
   24 hours by default; `:prune` removes the rest on its schedule
   (`platform/FR-026`).
   """
+  @moduledoc tier: :internal
   use Ash.Resource,
     otp_app: :axonn,
     domain: Axonn.Accounts,

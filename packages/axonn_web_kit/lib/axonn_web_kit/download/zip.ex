@@ -10,6 +10,7 @@ defmodule AxonnWebKit.Download.Zip do
       {tail, zip} = Zip.entry_end(zip)
       Zip.finish(zip)
   """
+  @moduledoc tier: :internal
   import Bitwise
 
   @zip64 0xFFFFFFFF
