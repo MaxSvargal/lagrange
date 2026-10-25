@@ -73,7 +73,7 @@ defmodule Axonn.Platform.Application do
       repo,
       {Phoenix.PubSub, name: Axonn.Platform.Config.pubsub()},
       {Task.Supervisor, name: Axonn.TaskSupervisor},
-      {Oban, AshOban.config(domains, oban)},
+      {Oban, domains |> AshOban.config(oban) |> Axonn.Platform.Drain.paused()},
       Supervisor.child_spec({Task, fn -> Axonn.Platform.Repo.PoolSize.check(repo) end},
         id: :repo_pool_check,
         restart: :temporary

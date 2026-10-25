@@ -356,6 +356,7 @@ fun Axonn.Platform.Config.task_supervisor/0
 fun Axonn.Platform.Drain.Signal.install/0
 fun Axonn.Platform.Drain.begin/0
 fun Axonn.Platform.Drain.child_spec/1
+fun Axonn.Platform.Drain.paused/1
 fun Axonn.Platform.Drain.start_link/1
 fun Axonn.Platform.Release.Database.own/2
 fun Axonn.Platform.Release.Database.revoke_public/1
