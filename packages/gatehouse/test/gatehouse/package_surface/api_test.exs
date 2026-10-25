@@ -1,0 +1,119 @@
+defmodule Gatehouse.PackageSurface.ApiTest do
+  @moduledoc """
+  `platform/FR-061/S1` -- an added function only needs the snapshot rewritten.
+  `platform/FR-061/S2` -- a removed function needs a Breaking entry.
+  `platform/FR-061/S3` -- a DSL option rename is a break.
+  """
+  use ExUnit.Case, async: true
+
+  alias Gatehouse.PackageSurface.Api
+
+  @moduletag :tmp_dir
+
+  defp write(root, rel, body) do
+    path = Path.join(root, rel)
+    File.mkdir_p!(Path.dirname(path))
+    File.write!(path, body)
+  end
+
+  defp snapshot!(root), do: write(root, "api.snapshot", Api.render(root))
+
+  defp rows!(root), do: Api.rows(root)
+
+  defp runner(funs) do
+    """
+    defmodule Pkg.Runner do
+      @moduledoc "Runs."
+    #{funs}
+    end
+
+    defmodule Pkg.Helper do
+      @moduledoc "Helps."
+      @moduledoc tier: :internal
+      def help, do: :ok
+    end
+    """
+  end
+
+  defp dsl(option) do
+    """
+    defmodule Pkg.Dsl do
+      @moduledoc "The DSL."
+      @moduledoc tier: :extension
+      @step %Spark.Dsl.Entity{name: :step, target: Pkg.Step, schema: [#{option}: [type: :integer]]}
+      @steps %Spark.Dsl.Section{name: :steps, entities: [@step]}
+      use Spark.Dsl.Extension, sections: [@steps]
+
+      @callback handle(term()) :: term()
+    end
+    """
+  end
+
+  @tag scenario: "platform/FR-061/S1"
+  test "an added function only needs the snapshot rewritten", %{tmp_dir: root} do
+    write(root, "lib/pkg/runner.ex", runner("  def run(a), do: a"))
+    snapshot!(root)
+    previous = rows!(root)
+
+    assert "fun Pkg.Runner.run/1" in previous
+    refute Enum.any?(previous, &String.contains?(&1, "Pkg.Helper"))
+
+    write(root, "lib/pkg/runner.ex", runner("  def run(a), do: a\n  def run(a, b), do: {a, b}"))
+    assert [stale] = Api.problems(root, previous)
+    assert stale =~ "+fun Pkg.Runner.run/2"
+    assert stale =~ "mix gatehouse.api --write"
+
+    snapshot!(root)
+    assert Api.problems(root, previous) == []
+  end
+
+  @tag scenario: "platform/FR-061/S2"
+  test "a removed function needs a Breaking entry naming it", %{tmp_dir: root} do
+    write(root, "lib/pkg/runner.ex", runner("  def run(a), do: a\n  def stop, do: :ok"))
+    snapshot!(root)
+    previous = rows!(root)
+
+    write(root, "lib/pkg/runner.ex", runner("  def stop, do: :ok"))
+    snapshot!(root)
+
+    write(
+      root,
+      "CHANGELOG.md",
+      "# Changelog\n\n## 0.2.0\n\n- Faster.\n\n## 0.1.0\n\n### Breaking\n\n- `run/1`\n"
+    )
+
+    assert [unnamed] = Api.problems(root, previous)
+    assert unnamed =~ "run/1"
+    assert unnamed =~ "CHANGELOG.md"
+
+    write(
+      root,
+      "CHANGELOG.md",
+      "# Changelog\n\n## 0.2.0\n\n### Breaking\n\n- `Pkg.Runner.run/1` is gone; call `stop/0`.\n\n### Added\n\n- Nothing.\n"
+    )
+
+    assert Api.problems(root, previous) == []
+  end
+
+  @tag scenario: "platform/FR-061/S3"
+  test "a DSL option rename is one removed and one added row, and a break", %{tmp_dir: root} do
+    write(root, "lib/pkg/dsl.ex", dsl("retries"))
+    snapshot!(root)
+    previous = rows!(root)
+
+    assert "dsl Pkg.Dsl section steps" in previous
+    assert "dsl Pkg.Dsl entity steps.step" in previous
+    assert "callback Pkg.Dsl.handle/1" in previous
+
+    write(root, "lib/pkg/dsl.ex", dsl("attempts"))
+    snapshot!(root)
+
+    assert rows!(root) -- previous == ["dsl Pkg.Dsl option steps.step.attempts"]
+    assert previous -- rows!(root) == ["dsl Pkg.Dsl option steps.step.retries"]
+    assert [unnamed] = Api.problems(root, previous)
+    assert unnamed =~ "retries"
+
+    write(root, "CHANGELOG.md", "## 0.2.0\n\n### Breaking\n\n- `retries` is now `attempts`.\n")
+    assert Api.problems(root, previous) == []
+  end
+end

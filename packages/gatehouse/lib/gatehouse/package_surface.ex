@@ -215,21 +215,23 @@ defmodule Gatehouse.PackageSurface do
     Enum.reverse(found)
   end
 
-  defp schema_entries({:@, _, [{name, _, context}]}, attributes) when is_atom(context),
+  @doc false
+  def schema_entries({:@, _, [{name, _, context}]}, attributes) when is_atom(context),
     do: attributes |> Map.get(name, []) |> schema_entries(attributes)
 
-  defp schema_entries({:++, _, [left, right]}, attributes),
+  def schema_entries({:++, _, [left, right]}, attributes),
     do: schema_entries(left, attributes) ++ schema_entries(right, attributes)
 
-  defp schema_entries(list, _attributes) when is_list(list) do
+  def schema_entries(list, _attributes) when is_list(list) do
     for {name, opts} <- list,
         is_atom(name),
         do: {name, if(Keyword.keyword?(opts), do: opts, else: [])}
   end
 
-  defp schema_entries(_other, _attributes), do: []
+  def schema_entries(_other, _attributes), do: []
 
-  defp attributes(ast) do
+  @doc false
+  def attributes(ast) do
     {_, found} =
       Macro.prewalk(ast, %{}, fn
         {:@, _, [{name, _, [value]}]} = node, acc when is_atom(name) ->
@@ -469,7 +471,8 @@ defmodule Gatehouse.PackageSurface do
     Enum.uniq(found)
   end
 
-  defp aliases(ast) do
+  @doc false
+  def aliases(ast) do
     {_, found} =
       Macro.prewalk(ast, %{}, fn
         {:alias, _, [{{:., _, [{:__aliases__, _, base}, :{}]}, _, suffixes} | _]} = node, acc ->
@@ -502,14 +505,15 @@ defmodule Gatehouse.PackageSurface do
     if is_atom(as) and Enum.all?(parts, &is_atom/1), do: Map.put(acc, as, parts), else: acc
   end
 
-  defp resolve([head | rest] = parts, aliases) when is_atom(head) do
+  @doc false
+  def resolve([head | rest] = parts, aliases) when is_atom(head) do
     case Map.fetch(aliases, head) do
       {:ok, full} -> full ++ rest
       :error -> parts
     end
   end
 
-  defp resolve(parts, _aliases), do: parts
+  def resolve(parts, _aliases), do: parts
 
   defp resolve_module(parts, aliases) do
     resolved = resolve(parts, aliases)
