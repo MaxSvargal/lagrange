@@ -5831,6 +5831,11 @@ verification/FR-080	289cda5086d1
 	verification/FR-080/S1	761f8746e000
 	verification/FR-080/S2	574eb006564e
 	verification/FR-080/S3	01c23c47affc
+verification/FR-083	7752c484e475
+	verification/FR-083/S1	a46f63bc20b6
+	verification/FR-083/S2	08ffc6a04b06
+verification/FR-084	50d58bbc00d5
+	verification/FR-084/S1	bfa9ab28aa16
 verification/FR-085	cc8e5519f798
 	verification/FR-085/S1	7d64e0a0d108
 	verification/FR-085/S2	7cbc8d013336

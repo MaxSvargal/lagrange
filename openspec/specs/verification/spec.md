@@ -1510,3 +1510,21 @@ A domain declared with the L1 domain macro SHALL keep the options it passes to t
 #### Scenario: a domain takes real dependencies {#verification/FR-087/S2}
 - **WHEN** a domain drops its opt-out for `deps:` and `--write` runs
 - **THEN** the app's row falls by one and no row rises
+
+### Requirement: `verification/FR-083` — a gate step declares the paths it reads
+A gate step SHALL declare the paths it reads as globs, and the default planner SHALL skip the step when the diff touches none of them; a step that must read file content keeps its own planner.
+
+#### Scenario: a diff outside the step's paths {#verification/FR-083/S1}
+- **WHEN** a diff changes only files outside every glob a step declares
+- **THEN** `mix precommit` reports that step as skipped and does not run it
+
+#### Scenario: a diff inside the step's paths {#verification/FR-083/S2}
+- **WHEN** a diff changes one file matching a step's glob
+- **THEN** `mix precommit` runs that step
+
+### Requirement: `verification/FR-084` — the gate tooling's tests live with the tooling
+Every test that exercises a gate-tooling module SHALL live under the tooling's own test directory, not under a product application's test tree.
+
+#### Scenario: a product test tree names no gate-tooling module {#verification/FR-084/S1}
+- **WHEN** the test files under `apps/` are searched for gate-tooling module names
+- **THEN** none is found, and the moved tests pass from `ops/test`

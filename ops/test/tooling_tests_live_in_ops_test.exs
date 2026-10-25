@@ -5,6 +5,7 @@ defmodule Ops.ToolingTestsLiveInOpsTest do
   @root Path.expand("../..", __DIR__)
   @baseline "ops/baselines/ops_tests_in_apps.tsv"
 
+  @tag scenario: "verification/FR-084/S1"
   test "the product test trees name no Ops module beyond the baseline" do
     assert findings(@root) == []
   end

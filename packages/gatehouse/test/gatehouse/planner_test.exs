@@ -67,4 +67,18 @@ defmodule Gatehouse.PlannerTest do
              "#{inspect(step.paths)} on #{inspect(changed)}"
     end
   end
+
+  @tag scenario: "verification/FR-083/S1"
+  test "a diff outside every declared glob skips the step" do
+    step = %Gatehouse.Step{name: "s", run: fn _ -> :ok end, fix: nil, paths: ["ops/ansible/**"]}
+
+    assert Gatehouse.Planner.plan(step, ["README.md", "apps/a/lib/a.ex"], nil) == :skip
+  end
+
+  @tag scenario: "verification/FR-083/S2"
+  test "one changed file under a declared glob runs the step" do
+    step = %Gatehouse.Step{name: "s", run: fn _ -> :ok end, fix: nil, paths: ["ops/ansible/**"]}
+
+    assert Gatehouse.Planner.plan(step, ["README.md", "ops/ansible/site.yml"], nil) == {:run, []}
+  end
 end
