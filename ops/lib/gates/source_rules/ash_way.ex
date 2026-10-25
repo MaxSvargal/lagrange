@@ -77,6 +77,10 @@ defmodule Ops.Gates.SourceRules.AshWay do
       "counted batched DELETEs of a finalized organization's rows; each WHERE " <>
         "is compiled from an Ash filter via `Ash.Query.data_layer_query/1`, " <>
         "plus one migration ledger table no resource owns",
+    "apps/axonn/lib/axonn/hosting/reencrypt_credentials.ex" =>
+      "rewrites the raw ciphertext of every `AshSandbox.EncryptedSecret` column " <>
+        "in one transaction per table; an Ash read decrypts under the current key " <>
+        "only, and an update would run each resource's actions over a key rotation",
     "apps/axonn/lib/axonn/hosting/reap_storage.ex" =>
       "a counted DELETE of settled `OrphanedStore` rows; the resource " <>
         "deliberately declares no read that could own the filter (see its moduledoc)",
