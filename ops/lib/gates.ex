@@ -320,7 +320,12 @@ defmodule Ops.Gates do
       ),
       step("assets.stale", "built bundles are newer than their sources",
         command: "axonn_web.assets.stale",
-        scope: "assets.stale",
+        paths: [
+          "apps/axonn_web/assets/**",
+          "apps/axonn_web/priv/static/**",
+          "config/**",
+          "packages/canvas-editor/**"
+        ],
         run: task("axonn_web.assets.stale"),
         needs: [@compile_step],
         fix:
@@ -328,13 +333,18 @@ defmodule Ops.Gates do
       ),
       step("vendor_tailwind", "the vendored Tailwind build matches `config :tailwind`",
         command: "design.vendor_tailwind --check",
-        scope: "vendor_tailwind",
+        paths: [
+          "config/**",
+          "apps/axonn/priv/design/vendor/**",
+          "mix.lock",
+          "apps/axonn/lib/axonn/design/{vendored_tailwind,skills/output_contract}.ex"
+        ],
         run: task("design.vendor_tailwind", ["--check"]),
         needs: [@compile_step],
         fix: {:run, "cd apps/axonn && mix design.vendor_tailwind"}
       ),
       step("design.lint", "design-system rules; the studio and kit ceilings are reported",
-        scope: "design.lint",
+        paths: ["apps/axonn_web/**"],
         run: task("design.lint"),
         needs: [@compile_step],
         fix: {:edit, "each file:line above; a ceiling overflow is reported and needs no edit"}
@@ -346,7 +356,11 @@ defmodule Ops.Gates do
         fix: {:edit, "each file:line above: delete the comment or say what is true now"}
       ),
       step("lint.template_comments", "base-template comments speak about the application",
-        scope: "lint.template_comments",
+        paths: [
+          "packages/axonn_gen/priv/base/**",
+          "apps/axonn/priv/scaffold/AGENTS.md.eex",
+          "apps/axonn/dev/mix_tasks/lint.template_comments.ex"
+        ],
         run: task("lint.template_comments"),
         needs: [@compile_step],
         fix: {:edit, "each file:line above: rewrite as a one-line rule, or delete it"}
@@ -360,14 +374,24 @@ defmodule Ops.Gates do
       ),
       step("canvas_editor", "the editor engine's own node tests",
         command: "node --test",
-        scope: "canvas_editor",
+        paths: ["packages/canvas-editor/**"],
         run: fn _argv -> canvas_editor_tests() end,
         fix: {:edit, "the failing test above, under packages/canvas-editor/"}
       ),
       step(
         "source_rules",
         "the rules about source text (`testing/FR-026`)",
-        scope: "source_rules",
+        paths: [
+          "{apps,packages}/*/{lib,test}/**",
+          "{apps,packages}/*/test.ceiling",
+          "apps/*/{dev,assets/js}/**",
+          "apps/axonn/priv/design/frontend_design/**",
+          "apps/axonn/test/axonn/engine/event_kind_test.exs",
+          "ops/baselines/engine_product_words.tsv",
+          "ops/lib/gates/source_rules**",
+          "ops/lib/domain_graph.ex",
+          "**/*.sh"
+        ],
         run: fn _argv -> source_rules() end,
         guards: :security,
         needs: [@compile_step],
@@ -381,14 +405,14 @@ defmodule Ops.Gates do
       ),
       step("ansible_lint", "the Ansible tree passes ansible-lint, production profile",
         command: "ops/scripts/ansible-lint.sh",
-        scope: "ansible_lint",
+        paths: ["ops/ansible/**", "ops/scripts/ansible-lint.sh"],
         run: fn _argv -> ansible_lint() end,
         fix: {:edit, "each file:line above"}
       ),
       step(
         "skill_budget",
         "model-invoked skill descriptions stay within #{Ops.SkillBudget.Check.ceiling()} words; the router names every typed skill",
-        scope: "skill_budget",
+        paths: [".claude/skills/**", "ops/lib/checks.ex"],
         run: fn _argv -> check(Ops.SkillBudget.Check) end,
         fix:
           {:edit,
@@ -439,7 +463,13 @@ defmodule Ops.Gates do
       step(
         "journey_acts",
         "a smoke journey holds an act that needs a browser, and each client hook is named by one (`verification/FR-062`)",
-        scope: "journey_acts",
+        paths: [
+          "apps/axonn_web/test/axonn_web/{browser,journeys}/**/*_test.exs",
+          "apps/axonn_web/test/journey_hooks.uncovered",
+          "apps/axonn_web/lib/**/*.ex",
+          "packages/axonn_test_kit_web/lib/**/*.ex",
+          "ops/lib/journey_acts.ex"
+        ],
         run: fn argv -> journey_acts(argv) end,
         needs: [@compile_step],
         fix:
@@ -459,7 +489,7 @@ defmodule Ops.Gates do
       step(
         "lint.tautology",
         "no ensures or expect runs the action it checks (`verification/FR-006`)",
-        scope: "lint.tautology",
+        paths: ["{apps,packages}/*/lib/**/*.ex", "apps/*/test/**/*_examples_test.exs"],
         run: task("lint.tautology"),
         needs: [@compile_step],
         fix: {:edit, "each file:line above: compute the expected value without the action"}
@@ -468,7 +498,12 @@ defmodule Ops.Gates do
         "domain_graph",
         "no forbidden context edge; an edge past its baseline is reported (`verification/FR-043`)",
         command: "ops.domain_graph --check",
-        scope: "domain_graph",
+        paths: [
+          "{apps,packages}/*/lib/**",
+          "ops/baselines/domain_graph.tsv",
+          "ops/lib/domain_graph.ex",
+          "ops/contexts.exs"
+        ],
         run: fn _argv ->
           Mix.Task.rerun("ops.domain_graph", ["--check"])
         end,
@@ -481,7 +516,12 @@ defmodule Ops.Gates do
         "reference_layers",
         "no relationship points to a higher layer (`platform/FR-032`)",
         command: "ops.reference_layers --check",
-        scope: "reference_layers",
+        paths: [
+          "{apps,packages}/*/lib/**",
+          "ops/contexts.exs",
+          "ops/lib/reference_layers.ex",
+          "ops/lib/mix/tasks/ops.reference_layers.ex"
+        ],
         run: fn _argv ->
           Mix.Task.rerun("ops.reference_layers", ["--check"])
         end,
@@ -492,7 +532,13 @@ defmodule Ops.Gates do
         "context_exports",
         "names only exports; a list off its ceiling is reported (`platform/FR-003`)",
         command: "ops.context_exports",
-        scope: "context_exports",
+        paths: [
+          "{apps,packages}/*/lib/**",
+          "ops/contexts.exs",
+          "ops/baselines/context_exports.tsv",
+          "ops/lib/context_exports.ex",
+          "ops/lib/mix/tasks/ops.context_exports.ex"
+        ],
         run: fn _argv ->
           Mix.Task.rerun("ops.context_exports", [])
         end,
@@ -514,7 +560,12 @@ defmodule Ops.Gates do
         "boundary_opt_outs",
         "boundary opt-outs past an app's row are reported (`verification/FR-057`)",
         command: "gatehouse.boundary_opt_outs",
-        scope: "boundary_opt_outs",
+        paths: [
+          "apps/*/lib/**/*.ex",
+          "ops/baselines/boundary_opt_outs.tsv",
+          "packages/gatehouse/lib/gatehouse/boundary_opt_outs.ex",
+          "packages/gatehouse/lib/mix/tasks/gatehouse.boundary_opt_outs.ex"
+        ],
         run: fn _argv ->
           Mix.Task.rerun("gatehouse.boundary_opt_outs", [])
         end,
@@ -525,14 +576,19 @@ defmodule Ops.Gates do
         "package_surface",
         "stale API/DSL docs fail; unused exports/options, data logic, env reads, kit calls reported (`platform/FR-040`..`FR-042`, `FR-061`, `FR-063`, `testing/FR-055`)",
         command: "package_surface",
-        scope: "package_surface",
+        paths: ["packages/**", "apps/*/{lib,test,dev}/**/*.{ex,exs}", "ops/lib/kit_surface.ex"],
         run: fn _argv -> package_surface() end,
         fix: {:edit, "the export, option or read above: use, hide or delete it"}
       ),
       step(
         "rule_tests",
         "tests enforcing a declaration rule from outside are reported (`testing/FR-085`)",
-        scope: "rule_tests",
+        paths: [
+          "{apps,packages}/*/test/**/*.exs",
+          "apps/*/max_runs.ceiling",
+          "ops/baselines/rule_tests.tsv",
+          "packages/gatehouse/lib/gatehouse/tests/rule_tests.ex"
+        ],
         run: fn _argv -> check(Gatehouse.Tests.RuleTests) end,
         fix:
           {:edit,
@@ -559,7 +615,7 @@ defmodule Ops.Gates do
       step(
         "lint.max_runs",
         "a bare `max_runs:` literal past its ceiling is reported (`verification/FR-019`)",
-        scope: "lint.max_runs",
+        paths: ["{apps,packages}/*/test/**/*.exs", "apps/*/max_runs.ceiling"],
         run: task("lint.max_runs"),
         needs: [@compile_step],
         fix: {:edit, "each file:line above: drop the literal or state its reason in a comment"}
@@ -567,7 +623,11 @@ defmodule Ops.Gates do
       step(
         "lint.untested_actions",
         "untested write actions stay within a ceiling (`testing/FR-077`)",
-        scope: "lint.untested_actions",
+        paths: [
+          "apps/*/lib/**/*.ex",
+          "apps/*/test/**/*.{ex,exs}",
+          "apps/axonn/untested_actions.ceiling"
+        ],
         run: task("lint.untested_actions"),
         needs: [@compile_step],
         fix: {:edit, "each action above: test it"}
@@ -576,7 +636,13 @@ defmodule Ops.Gates do
         "usage_rules",
         "the generated skills match the usage rules they come from (`verification/FR-055`)",
         command: "usage_rules.sync --check",
-        scope: "usage_rules",
+        paths: [
+          "mix.{exs,lock}",
+          "packages/*/usage-rules.md",
+          "packages/*/usage-rules/**",
+          "packages/*/lib/mix/tasks/**",
+          ".claude/skills/**"
+        ],
         run: fn _argv -> usage_rules_synced() end,
         needs: [@compile_step],
         fix: {:run, "mix usage_rules.sync --yes"}

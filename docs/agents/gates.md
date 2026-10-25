@@ -174,7 +174,8 @@ fails on a difference or a step with no fix.
   failed step's `run` fix, printing the ones that need a person; raising a
   ceiling never is one. `--dry-run` prints the commands.
   (check: apps/axonn/test/mix_tasks/gates_test.exs)
-- **Steps marked `diff` are scoped to the diff** (`Ops.DiffScope`,
+- **Steps marked `diff` are scoped to the diff** (a step's `paths:` globs,
+  or `Ops.DiffScope` for a step that reads content or narrows its argv;
   `Gatehouse.ChangedFiles`), whole when it cannot be read. `prepush` runs
   every step whole and skips a step that passed on the same tree or one its
   scope ignores the differences of (`verification/FR-069`,
