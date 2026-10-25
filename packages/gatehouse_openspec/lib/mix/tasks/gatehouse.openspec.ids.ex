@@ -1,4 +1,5 @@
 defmodule Mix.Tasks.Gatehouse.Openspec.Ids do
+  use Boundary, classify_to: Gatehouse.OpenSpec
   @shortdoc "Fails when a requirement id is claimed twice"
   @moduledoc """
   Fails when a requirement id is claimed by two in-flight changes, ADDED

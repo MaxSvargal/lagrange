@@ -1,4 +1,5 @@
 defmodule Mix.Tasks.Gatehouse.Graph do
+  use Boundary, classify_to: Gatehouse
   @shortdoc "Checks the edges of the graph: sources against layers, contexts and baseline"
   @moduledoc """
   Prints each finding of `Gatehouse.Graph.violations/2` over the edges of

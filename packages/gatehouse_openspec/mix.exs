@@ -9,6 +9,7 @@ defmodule Gatehouse.OpenSpec.MixProject do
       version: @version,
       elixir: "~> 1.18",
       start_permanent: false,
+      compilers: [:boundary | Mix.compilers()],
       deps: deps(),
       test_ignore_filters: [&String.starts_with?(&1, ["test/support/", "test/fixtures/"])],
       description:
@@ -33,6 +34,7 @@ defmodule Gatehouse.OpenSpec.MixProject do
 
   defp deps do
     [
+      {:boundary, "~> 0.10", runtime: false},
       {:gatehouse, path: "../gatehouse"},
       {:stream_data, "~> 1.0", only: :test},
       {:ex_doc, "~> 0.34", only: :dev, runtime: false}

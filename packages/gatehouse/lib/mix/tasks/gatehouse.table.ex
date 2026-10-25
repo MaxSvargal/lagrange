@@ -1,4 +1,5 @@
 defmodule Mix.Tasks.Gatehouse.Table do
+  use Boundary, classify_to: Gatehouse
   @shortdoc "Writes or checks the gate table in a doc"
   @moduledoc """
   Checks the gate table in the doc `.gatehouse.exs` names under `table:`

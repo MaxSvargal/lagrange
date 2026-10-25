@@ -1,4 +1,5 @@
 defmodule Mix.Tasks.Gatehouse.Openspec.Show do
+  use Boundary, classify_to: Gatehouse.OpenSpec
   @shortdoc "Prints a requirement with its linked tests, or a capability's index"
   @moduledoc """
   Prints one living requirement or scenario with the tests that link each

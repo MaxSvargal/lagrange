@@ -1,4 +1,5 @@
 defmodule Mix.Tasks.Gatehouse.Boundary.Adopt do
+  use Boundary, classify_to: Gatehouse
   @shortdoc "Puts every module of a Mix project in a boundary"
 
   @moduledoc """

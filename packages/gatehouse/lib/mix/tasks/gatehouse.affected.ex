@@ -1,4 +1,5 @@
 defmodule Mix.Tasks.Gatehouse.Affected do
+  use Boundary, classify_to: Gatehouse
   @shortdoc "Runs the tests whose source closure a diff reaches"
   @moduledoc """
   Runs the selected test files in the lanes of the `tests: [lanes:]` table.

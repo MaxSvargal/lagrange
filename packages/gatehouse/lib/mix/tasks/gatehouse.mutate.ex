@@ -1,4 +1,5 @@
 defmodule Mix.Tasks.Gatehouse.Mutate do
+  use Boundary, classify_to: Gatehouse
   @shortdoc "Mutates the clauses a diff touches"
   @moduledoc """
   Mutates the clauses the diff touches, or the module, file or function named,

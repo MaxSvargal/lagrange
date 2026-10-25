@@ -1,4 +1,5 @@
 defmodule Mix.Tasks.Gatehouse.Api do
+  use Boundary, classify_to: Gatehouse
   @shortdoc "Checks or rewrites each package's api.snapshot"
   @moduledoc """
   Checks each package's `api.snapshot` against its source and changelog

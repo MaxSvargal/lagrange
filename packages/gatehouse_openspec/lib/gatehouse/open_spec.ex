@@ -1,4 +1,5 @@
 defmodule Gatehouse.OpenSpec do
+  use Boundary, check: [in: false, out: false]
   @moduledoc """
   The OpenSpec process checks (`verification/FR-068`). Claims `openspec:`
   in `.gatehouse.exs`:

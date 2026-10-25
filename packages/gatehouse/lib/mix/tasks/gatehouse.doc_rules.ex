@@ -1,4 +1,5 @@
 defmodule Mix.Tasks.Gatehouse.DocRules do
+  use Boundary, classify_to: Gatehouse
   @shortdoc "Checks that each rule in the agent docs cites a check"
   @moduledoc """
   Checks the agent docs against the gate steps, the tracked files, the

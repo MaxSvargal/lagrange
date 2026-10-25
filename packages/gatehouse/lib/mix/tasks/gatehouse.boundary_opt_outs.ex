@@ -1,4 +1,5 @@
 defmodule Mix.Tasks.Gatehouse.BoundaryOptOuts do
+  use Boundary, classify_to: Gatehouse
   @shortdoc "Counts boundary opt-outs against their baseline"
 
   @moduledoc """
