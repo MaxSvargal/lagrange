@@ -6,7 +6,7 @@ defmodule Axonn.Promoted.HoldMailWhileItsCredentialIsRefused.CredentialHeldTest 
   The provider is a `Swoosh.ApiClient` answering what the test put in
   `:persistent_term`, which is global, hence `async: false`.
   """
-  # Sync: swaps swoosh.:api_client
+  # Sync: app_env -- swaps swoosh.:api_client
   use Axonn.Platform.DataCase, async: false
   use Oban.Testing, repo: Axonn.Platform.TestRepo
 

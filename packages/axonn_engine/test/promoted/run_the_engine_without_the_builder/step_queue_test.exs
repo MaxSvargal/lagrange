@@ -5,8 +5,7 @@ defmodule Axonn.Promoted.RunTheEngineWithoutTheBuilder.StepQueueTest do
   `agents/FR-494` -- a step that names a job queue runs there, and the rest
   on the stage queue.
   """
-  # Sync: drives the shared stages queue.
-  use Axonn.Engine.Test.DataCase, async: false
+  use Axonn.Engine.Test.DataCase, async: true
 
   import Ecto.Query
 

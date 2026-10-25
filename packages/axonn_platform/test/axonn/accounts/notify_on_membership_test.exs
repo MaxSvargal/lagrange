@@ -18,7 +18,7 @@ defmodule Axonn.Accounts.NotifyOnMembershipTest do
     process, so `set_swoosh_global` is needed; without it every assertion reads
     an empty mailbox and passes. Global mode forbids `async: true`.
   """
-  # Sync: stops and restarts Oban; swoosh global mode.
+  # Sync: node_global -- stops and restarts Oban; swoosh global mode.
   use Axonn.Platform.DataCase, async: false
 
   import Axonn.Platform.TestSupport.Helpers,

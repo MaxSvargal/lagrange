@@ -3,7 +3,7 @@ defmodule Axonn.Engine.Flow.RunnerTest do
   `agents/FR-463`, `agents/FR-465`: a refused undo is recorded and the
   unwinding goes on, and a signal is a log entry kept for a live run only.
   """
-  # Sync: drains the shared stages queue and binds a global telemetry handler.
+  # Sync: node_global -- drains the shared stages queue and binds a global telemetry handler.
   use Axonn.Engine.Test.DataCase, async: false
 
   alias Axonn.Engine.Test

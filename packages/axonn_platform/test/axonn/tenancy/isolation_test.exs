@@ -6,7 +6,7 @@ defmodule Axonn.Tenancy.IsolationTest do
   reach B from A's scope and require the attempt to come back empty (002
   SC-001, SC-002).
   """
-  # Sync: renames the shared store's table for the whole database.
+  # Sync: shared_sandbox -- renames the shared store's table for the whole database.
   use Axonn.Platform.DataCase, async: false
 
   alias Axonn.Scope

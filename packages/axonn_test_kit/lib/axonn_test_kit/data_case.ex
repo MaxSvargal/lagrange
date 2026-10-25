@@ -2,7 +2,8 @@ defmodule AxonnTestKit.DataCase do
   @moduledoc """
   The one data case core (`testing/FR-030`): sandbox taken on the first query
   (`testing/FR-061`), owner record (`testing/FR-029`),
-  `:real_schemas` sweep, idle-database count and shares claim. `use` takes `repo:` (without it, the case opens only the owner record),
+  `:real_schemas` sweep, `:committing` connection outside the sandbox
+  (`testing/FR-083`), idle-database count and shares claim. `use` takes `repo:` (without it, the case opens only the owner record),
   `keep_tables:`, `prepare:` (before the sandbox), `bind:` (after it) and
   `context:` (a `{module, function}` whose map the test receives). With
   `imports: true`, the default, the case imports the kit's surface into each
@@ -76,22 +77,27 @@ defmodule AxonnTestKit.DataCase do
     repo = config[:repo]
     call(config[:prepare], tags)
 
-    if tags[:real_schemas] do
-      if tags[:async], do: raise("`:real_schemas` needs `async: false`")
-      SQL.Sandbox.mode(repo, :auto)
-      if !:persistent_term.get({__MODULE__, repo}, false), do: sweep!(config)
+    cond do
+      tags[:real_schemas] ->
+        if tags[:async], do: raise("`:real_schemas` needs `async: false`")
+        SQL.Sandbox.mode(repo, :auto)
+        if !:persistent_term.get({__MODULE__, repo}, false), do: sweep!(config)
 
-      ExUnit.Callbacks.on_exit(fn ->
-        sweep!(config)
-        SQL.Sandbox.mode(repo, :manual)
-      end)
-    else
-      pid = AxonnTestKit.LazyOwner.start!(repo, shared: not tags[:async])
+        ExUnit.Callbacks.on_exit(fn ->
+          sweep!(config)
+          SQL.Sandbox.mode(repo, :manual)
+        end)
 
-      ExUnit.Callbacks.on_exit(fn ->
-        unless tags[:async], do: SQL.Sandbox.mode(repo, :manual)
-        SQL.Sandbox.stop_owner(pid)
-      end)
+      tags[:committing] ->
+        :ok = SQL.Sandbox.checkout(repo, sandbox: false)
+
+      true ->
+        pid = AxonnTestKit.LazyOwner.start!(repo, shared: not tags[:async])
+
+        ExUnit.Callbacks.on_exit(fn ->
+          unless tags[:async], do: SQL.Sandbox.mode(repo, :manual)
+          SQL.Sandbox.stop_owner(pid)
+        end)
     end
 
     start_owner(tags)

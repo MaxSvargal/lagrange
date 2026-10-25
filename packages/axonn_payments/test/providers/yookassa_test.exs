@@ -1,6 +1,6 @@
 # guards: design/FR-335, YooKassa payments in exact rubles under one key
 defmodule AxonnPayments.Providers.YooKassaTest do
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   alias AxonnPayments.Providers.YooKassa
 

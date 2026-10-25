@@ -59,7 +59,7 @@ defmodule Axonn.Engine.EventSeqConcurrencyTest do
   The naive form is correct in every test that has only one emitter, which is
   every test anyone writes first.
   """
-  # Sync: the sweep truncates every public table.
+  # Sync: shared_sandbox -- the sweep truncates every public table.
   use Axonn.Engine.Test.DataCase, async: false
   # guards: agents-transcript requirement: sequence numbers are allocated under a row lock
 

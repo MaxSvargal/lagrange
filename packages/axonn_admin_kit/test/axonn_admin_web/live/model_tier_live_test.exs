@@ -5,8 +5,7 @@ defmodule AxonnAdminWeb.ModelTierLiveTest do
   as new versions, and rollbacks; read-only for an operator without
   `configures_agents?`.
   """
-  # Sync: publishes the node-global plan caps.
-  use AxonnAdminKit.ConnCase, async: false
+  use AxonnAdminKit.ConnCase, async: true
 
   import Phoenix.LiveViewTest
   import AxonnAdminWeb.OperatorFixtures

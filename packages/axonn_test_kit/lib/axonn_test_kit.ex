@@ -35,6 +35,24 @@ defmodule AxonnTestKit do
       example: "test/examples/conn_case_test.exs"
     },
     %{
+      entry: {AxonnTestKit.Database, :committing_tenant, 2},
+      practice: "owner-per-test",
+      replaces: [:shared_mode],
+      example: "test/examples/committing_tenant_test.exs"
+    },
+    %{
+      entry: {AxonnTestKit.Database, :committed, 3},
+      practice: "owner-per-test",
+      replaces: [:shared_mode],
+      example: "test/examples/committing_tenant_test.exs"
+    },
+    %{
+      entry: {AxonnTestKit.Database, :delete_tenant!, 2},
+      practice: "owner-per-test",
+      replaces: [:shared_mode],
+      example: "test/examples/committing_tenant_test.exs"
+    },
+    %{
       entry: {AxonnTestKit.Config, :with_config, 2},
       practice: "explicit-collaborators",
       replaces: [:put_env],

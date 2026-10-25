@@ -8,8 +8,7 @@ defmodule Axonn.Promoted.OperatorLifecycleCommandsTakeEffect.StudioAccountKeepsI
   The removal is the organization settings' own: `withdraw_membership`, as a
   member of the house tenant makes it.
   """
-  # Sync: every operator shares the one house tenant.
-  use Axonn.Platform.DataCase, async: false
+  use Axonn.Platform.DataCase, async: true
 
   alias Axonn.Accounts
   alias Axonn.Operators

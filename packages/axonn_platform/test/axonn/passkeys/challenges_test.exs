@@ -5,7 +5,7 @@ defmodule Axonn.Passkeys.ChallengesTest do
   serves. The concurrent half needs separate connections, so it runs
   `:real_schemas`.
   """
-  # Sync: the :real_schemas sweep truncates every public table.
+  # Sync: shared_sandbox -- the :real_schemas sweep truncates every public table.
   use Axonn.Platform.DataCase, async: false
   use ExUnitProperties
 

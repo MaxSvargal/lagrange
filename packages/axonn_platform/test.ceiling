@@ -1,7 +1,7 @@
 # The platform's test tree (testing/FR-008, testing/FR-009). A count only falls;
 # an overflow is reported.
 lines 24810  # change: declare-tiers-and-repair-graders
-sync 48 # change: derive-races-and-declare-test-state
+sync 21 # change: run-the-serial-tests-async
 quarantine 0 # change: quarantine-seed-flips-and-key-the-studio-world
 polls 6 # change: hold-every-test-tree-to-one-hygiene-rule-set
 hygiene_put_env 12 # change: hold-every-test-tree-to-one-hygiene-rule-set

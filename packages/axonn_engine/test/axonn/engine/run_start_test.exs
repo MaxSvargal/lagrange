@@ -7,7 +7,7 @@ defmodule Axonn.Engine.RunStartTest do
   ⚠️ `FR-008` names the sandbox resource, not `System.get_env/1`; the OS
   variables rule is `FR-013`.
   """
-  # Sync: draining the stages queue runs every job queued under the shared sandbox.
+  # Sync: shared_sandbox -- draining the stages queue runs every job queued under the shared sandbox.
   use Axonn.Engine.Test.DataCase, async: false
   # guards: unstated -- a run starts at the first role, in its thread, with no sandbox
   use Oban.Testing, repo: Axonn.Platform.TestRepo

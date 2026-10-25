@@ -133,7 +133,7 @@ defmodule Gatehouse.Mutation.RunTest do
 
   One run of `Demo.Limits` (`testing/FR-052`) serves every case.
   """
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   alias Gatehouse.MutationFixture, as: Fixture
 
@@ -309,7 +309,7 @@ defmodule Gatehouse.Mutation.RunTest do
 end
 
 defmodule Gatehouse.Mutation.RecorderTest do
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   alias Gatehouse.MutationFixture, as: Fixture
   alias Gatehouse.Mutation.Report

@@ -11,7 +11,7 @@ defmodule Axonn.Promoted.ManageTenantsFromTheAdmin.ManageTenants.OperatorTransit
   Both are graded on the resource's actions, not on a form: the action is
   where a crafted event with a wrong name would change state.
   """
-  # Sync: flips the node-global operator password flag.
+  # Sync: app_env -- flips the node-global operator password flag.
   use Axonn.Platform.DataCase, async: false
 
   alias Axonn.Tenancy

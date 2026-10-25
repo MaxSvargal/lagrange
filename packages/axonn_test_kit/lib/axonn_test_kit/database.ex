@@ -29,6 +29,13 @@ defmodule AxonnTestKit.Database do
     "shared_buffers=256MB"
   ]
 
+  @tenant_columns ~w(tenant_id owner_ref tenant_ref)
+  @tenant_tables """
+  SELECT c.table_name, c.column_name FROM information_schema.columns c
+  JOIN information_schema.tables t USING (table_schema, table_name)
+  WHERE c.table_schema = 'public' AND t.table_type = 'BASE TABLE' AND c.column_name = ANY($1)
+  """
+
   @type run :: %{url: String.t(), database: String.t(), server: map()}
 
   @doc """
@@ -130,6 +137,76 @@ defmodule AxonnTestKit.Database do
       |> then(&sha256([@image, 0 | &1]))
 
     @template_prefix <> binary_part(digest, 0, 16)
+  end
+
+  @doc """
+  A tenant id for a test whose transactions commit (`testing/FR-083`), new
+  or one the test already created. When the test ends, `delete_tenant!/2`
+  runs for it.
+  """
+  def committing_tenant(repo, tenant_id \\ Ecto.UUID.generate()) do
+    {:ok, _} = Agent.start(fn -> [] end, name: {:global, {__MODULE__, tenant_id}})
+    ExUnit.Callbacks.on_exit(fn -> delete_tenant!(repo, tenant_id) end)
+    tenant_id
+  end
+
+  @doc "Records a committed row of `table` that carries no tenant column, deleted with `tenant_id`."
+  def committed(tenant_id, table, id) do
+    Agent.update({:global, {__MODULE__, tenant_id}}, &[{table, to_string(id)} | &1])
+  end
+
+  @doc """
+  Deletes every row of `repo` whose #{Enum.join(@tenant_columns, ", ")} is
+  `tenant_id`, then its `tenants` row and the rows recorded with
+  `committed/3`, retrying a delete a
+  foreign key holds until the rows referring to it are gone.
+  """
+  def delete_tenant!(repo, tenant_id) do
+    recorded =
+      case GenServer.whereis({:global, {__MODULE__, tenant_id}}) do
+        nil -> []
+        holder -> Agent.get(holder, & &1) |> tap(fn _ -> Agent.stop(holder) end)
+      end
+
+    fn ->
+      :ok = Ecto.Adapters.SQL.Sandbox.checkout(repo, sandbox: false)
+
+      tenant_rows =
+        for [table, column] <-
+              Ecto.Adapters.SQL.query!(repo, @tenant_tables, [@tenant_columns]).rows,
+            do: {~s|DELETE FROM "#{table}" WHERE "#{column}"::text = $1|, [tenant_id]}
+
+      keyed =
+        for {table, id} <- [{"tenants", tenant_id} | recorded],
+            do: {~s|DELETE FROM "#{table}" WHERE id::text = $1|, [id]}
+
+      delete_in_order!(repo, tenant_rows ++ keyed)
+    end
+    |> Task.async()
+    |> Task.await(:infinity)
+  end
+
+  defp delete_in_order!(_repo, []), do: :ok
+
+  defp delete_in_order!(repo, statements) do
+    blocked = Enum.reject(statements, &deleted?(repo, &1))
+
+    if length(blocked) == length(statements),
+      do:
+        raise(
+          "rows a foreign key holds outside the tenant: #{inspect(Enum.map(blocked, &elem(&1, 0)))}"
+        )
+
+    delete_in_order!(repo, blocked)
+  end
+
+  defp deleted?(repo, {sql, params}) do
+    case Ecto.Adapters.SQL.query(repo, sql, params) do
+      {:ok, _} -> true
+      {:error, %Postgrex.Error{postgres: %{code: :foreign_key_violation}}} -> false
+      {:error, %Postgrex.Error{postgres: %{code: :undefined_table}}} -> true
+      {:error, error} -> raise error
+    end
   end
 
   defp named_url(env, host, name) do

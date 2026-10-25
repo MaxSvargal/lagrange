@@ -14,14 +14,13 @@ defmodule Axonn.Engine.AgentRunStrandedTest do
   alone" — is therefore generated rather than asserted once, and so is a
   holder combination nobody thought to write a test for.
   """
-  # Sync: the sweep truncates every public table.
-  use Axonn.Engine.Test.DataCase, async: false
+  use Axonn.Engine.Test.DataCase, async: true
   use ExUnitProperties
 
   import Axonn.TestKit.Context, only: [scope_for: 1]
 
   # ⚠️ Earned by ONE test: `🔒 run concurrently against a live cancellation`.
-  @moduletag :real_schemas
+  @moduletag :committing
 
   require Ash.Query
 
@@ -120,10 +119,15 @@ defmodule Axonn.Engine.AgentRunStrandedTest do
       for attempt <- 1..25 do
         run = held_run(ctx, gate?: false, stage?: false, sandbox?: false)
 
-        strand = Task.async(fn -> Engine.strand_run(run, scope: ctx.scope) end)
+        strand =
+          Task.async(fn ->
+            :ok = Ecto.Adapters.SQL.Sandbox.checkout(Axonn.Platform.TestRepo, sandbox: false)
+            Engine.strand_run(run, scope: ctx.scope)
+          end)
 
         cancel =
           Task.async(fn ->
+            :ok = Ecto.Adapters.SQL.Sandbox.checkout(Axonn.Platform.TestRepo, sandbox: false)
             Engine.cancel_run(run, :cancelled_by_user, %{}, scope: ctx.scope)
           end)
 
@@ -255,6 +259,7 @@ defmodule Axonn.Engine.AgentRunStrandedTest do
     @tag subject: "Axonn.Engine/run-parked-open-gate-survives"
     test "🔒 a run parked at an open gate survives another tenant's pass", ctx do
       _other = Generators.Tenancy.active_tenant()
+      AxonnTestKit.Database.committing_tenant(Axonn.Platform.TestRepo, _other.id)
 
       held = held_run(ctx, gate?: true, stage?: false, sandbox?: false)
       age!(held, 20)
@@ -425,6 +430,7 @@ defmodule Axonn.Engine.AgentRunStrandedTest do
   # context.
   defp context do
     tenant = Generators.Tenancy.active_tenant()
+    AxonnTestKit.Database.committing_tenant(Axonn.Platform.TestRepo, tenant.id)
     scope = scope_for(tenant.id)
     project = Generators.Projects.project(owner_ref: tenant.id, name: "stranded-test")
 

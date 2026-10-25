@@ -31,7 +31,7 @@ defmodule Axonn.ModelAccess.DelegatedDevGrantTest do
   gets the negative control, the runtime-immunity check and the split into a
   testable pure half exactly as the subpath grant does.
   """
-  # Sync: swaps the node-wide `Axonn.ModelAccess.Backend.DelegatedCli` config.
+  # Sync: app_env -- swaps the node-wide `Axonn.ModelAccess.Backend.DelegatedCli` config.
   use Axonn.ModelAccess.TestSupport.DelegatedCliCase, async: false
   import AxonnTestKit.Env, only: [with_env: 1]
 

@@ -6,12 +6,11 @@ defmodule Axonn.Engine.DirectiveWithdrawRaceTest do
   `:real_schemas` for `Axonn.Engine.DirectiveExactlyOnceTest`'s reason: a
   row lock is only contended across two connections.
   """
-  # Sync: the sweep truncates every public table.
-  use Axonn.Engine.Test.DataCase, async: false
+  use Axonn.Engine.Test.DataCase, async: true
 
   import Axonn.TestKit.Context, only: [tenant_opts: 1]
 
-  @moduletag :real_schemas
+  @moduletag :committing
   @moduletag timeout: 300_000
 
   alias Axonn.Engine
@@ -52,6 +51,7 @@ defmodule Axonn.Engine.DirectiveWithdrawRaceTest do
         tasks =
           for side <- [:withdraw, :boundary] do
             Task.async(fn ->
+              :ok = Ecto.Adapters.SQL.Sandbox.checkout(Axonn.Platform.TestRepo, sandbox: false)
               send(parent, {:ready, self()})
 
               receive do
@@ -90,7 +90,7 @@ defmodule Axonn.Engine.DirectiveWithdrawRaceTest do
     do: {:ok, _} = Directives.deliver(ctx.run.id, ctx.scope, &{:ok, &1})
 
   defp fixture do
-    tenant_id = Ash.UUID.generate()
+    tenant_id = AxonnTestKit.Database.committing_tenant(Axonn.Platform.TestRepo)
     scope = tenant_opts(tenant_id)
 
     project = Generators.Projects.project(owner_ref: tenant_id, name: "directive-withdraw")

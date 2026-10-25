@@ -26,7 +26,7 @@ defmodule Axonn.Tenancy.FairEngineLockingTest do
   can select the same rows and both mark them executing -- running a tenant's
   job twice.
   """
-  # Sync: the sweep truncates every public table
+  # Sync: shared_sandbox -- the sweep truncates every public table
   use Axonn.Platform.DataCase, async: false
   # guards: unstated -- concurrent producers skip held rows and never hand out one job twice
 

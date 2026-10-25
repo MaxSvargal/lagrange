@@ -1,6 +1,6 @@
 # guards: design/FR-334, only a fetched payment for the order's amount marks it paid
 defmodule AxonnPayments.NotificationTest do
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   import ExUnit.CaptureLog
 

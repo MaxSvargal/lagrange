@@ -28,7 +28,7 @@ defmodule Gatehouse.Tests.SuiteChecksTest do
   describe "the sync reason" do
     test "async: false with no `# Sync:` line above is refused at its line", %{tmp_dir: dir} do
       put(dir, "test/bare_test.exs", sync_module("bare", ""))
-      put(dir, "test/held_test.exs", sync_module("held", "  # Sync: app_env\n"))
+      put(dir, "test/held_test.exs", sync_module("held", "  # Sync: node_cwd\n"))
 
       assert [%{file: "test/bare_test.exs", line: 2, detail: detail}] =
                SuiteChecks.findings(dir, :sync)
@@ -36,10 +36,30 @@ defmodule Gatehouse.Tests.SuiteChecksTest do
       assert detail =~ "no `# Sync:` reason"
     end
 
+    test "a reason must begin with an intrinsic reason or a resource test/shares.exs declares",
+         %{tmp_dir: dir} do
+      put(dir, "test/shares.exs", "[app_env: :serial]\n")
+      put(dir, "test/free_test.exs", sync_module("free", "  # Sync: fails when run async\n"))
+      put(dir, "test/named_test.exs", sync_module("named", "  # Sync: app_env, node_cwd -- x\n"))
+
+      assert [%{file: "test/free_test.exs", line: 3, detail: detail}] =
+               SuiteChecks.findings(dir, :sync)
+
+      assert detail =~ "compiles_modules, node_cwd, production_host, app_env"
+    end
+
+    test "a module written out by a heredoc is not held to the reason", %{tmp_dir: dir} do
+      written = sync_module("free", "  # Sync: fails when run async\n")
+      put(dir, "test/writer_test.exs", "defmodule A.WriterTest do\n  @source \"\"\"\n#{written}\"\"\"\nend\n")
+
+      assert File.read!(Path.join(dir, "test/writer_test.exs")) =~ "async: false"
+      assert SuiteChecks.findings(dir, :sync) == []
+    end
+
     test "the sync row counts each test file that uses a case with async: false",
          %{tmp_dir: dir} do
       put(dir, "test/bare_test.exs", sync_module("bare", ""))
-      put(dir, "test/held_test.exs", sync_module("held", "  # Sync: app_env\n"))
+      put(dir, "test/held_test.exs", sync_module("held", "  # Sync: node_cwd\n"))
       put(dir, "test.ceiling", "lines 999\nsync 1\n")
 
       assert SuiteChecks.sync_count(dir) == 2
