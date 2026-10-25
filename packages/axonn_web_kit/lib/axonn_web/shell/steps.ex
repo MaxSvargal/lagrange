@@ -3,6 +3,7 @@ defmodule AxonnWeb.Shell.Steps do
   A run's steps with their state and the history of their answers
   (`studio/FR-411`). A stale step is marked and keeps its previous result.
   """
+  @moduledoc tier: :internal
   use Phoenix.Component
   use Gettext, backend: AxonnWeb.Gettext
 

@@ -8,6 +8,7 @@ defmodule AxonnAdminWeb.ImageModelLive do
   Which model a tenant uses, and at what size, is the `image.generate`
   profile, edited on its own agent page.
   """
+  @moduledoc tier: :internal
   use AxonnAdminWeb, :live_view
 
   on_mount {AxonnAdminWeb.AgentWriter, :guard}

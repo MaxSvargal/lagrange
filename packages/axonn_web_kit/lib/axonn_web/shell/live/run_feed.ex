@@ -5,6 +5,7 @@ defmodule AxonnWeb.Shell.Live.RunFeed do
   events are folded in a `:handle_info` hook with no database read, then
   handed to the view's `c:handle_feed/2`.
   """
+  @moduledoc tier: :extension
 
   import Phoenix.Component, only: [assign: 3]
 

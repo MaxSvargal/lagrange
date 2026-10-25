@@ -1,5 +1,6 @@
 defmodule AxonnWeb.Shell.Gate.Fields do
   @moduledoc "The input and choice fields of `AxonnWeb.Shell.Gate`'s generic form."
+  @moduledoc tier: :internal
   use Phoenix.Component
 
   import AxonnWeb.Shell.Declarations, only: [label: 1]

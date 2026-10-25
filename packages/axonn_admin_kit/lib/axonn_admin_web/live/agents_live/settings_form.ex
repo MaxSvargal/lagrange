@@ -12,6 +12,7 @@ defmodule AxonnAdminWeb.AgentsLive.SettingsForm do
   Nothing here judges a value: `Axonn.Engine.Profiles.Changes.Validate`
   refuses on publish and names why, and the form shows that.
   """
+  @moduledoc tier: :internal
 
   @named ~w(tier fallback_tier ladder max_turns tools platform_tools web_fetch)
 

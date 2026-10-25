@@ -3,6 +3,7 @@ defmodule AxonnAdminWeb.AtlasLive.StageContext do
   `/runs/:run_id/stages/:id/context`: a recorded stage's prompt as the
   layers it was assembled from (`admin-console/FR-026`).
   """
+  @moduledoc tier: :internal
   use AxonnAdminWeb, :live_view
 
   alias Axonn.Engine.Atlas.Context

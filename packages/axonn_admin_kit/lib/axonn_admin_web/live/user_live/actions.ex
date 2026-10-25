@@ -3,6 +3,7 @@ defmodule AxonnAdminWeb.UserLive.Lock do
   Stops the person signing in, and ends every session they have open.
   Their memberships are untouched.
   """
+  @moduledoc tier: :internal
   use AxonnAdminWeb.ItemAction,
     action: :lock_sign_in,
     label: "Lock sign-in",
@@ -12,6 +13,7 @@ end
 
 defmodule AxonnAdminWeb.UserLive.Unlock do
   @moduledoc "Lets a locked person sign in again. Sessions the lock ended stay ended."
+  @moduledoc tier: :internal
   use AxonnAdminWeb.ItemAction,
     action: :unlock_sign_in,
     label: "Unlock sign-in",

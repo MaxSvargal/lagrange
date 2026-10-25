@@ -4,6 +4,7 @@ defmodule AxonnWebKit.Download.ByteRange do
   and `If-Range`. Several ranges, another unit, a malformed range or an
   `If-Range` naming other bytes ask for the whole object, as RFC 9110 allows.
   """
+  @moduledoc tier: :internal
 
   @type t :: :full | :unsatisfiable | Range.t()
 

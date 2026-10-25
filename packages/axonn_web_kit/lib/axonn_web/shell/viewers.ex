@@ -4,6 +4,7 @@ defmodule AxonnWeb.Shell.Viewers do
   by media type, exact types before families, and `draw/2` renders it inside
   a wrapper carrying `data-viewer` when markers are on (`studio/FR-406`).
   """
+  @moduledoc tier: :internal
   use Phoenix.Component
 
   alias AxonnWeb.Shell.Viewers.Image

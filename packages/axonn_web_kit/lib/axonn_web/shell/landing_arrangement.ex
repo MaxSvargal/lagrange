@@ -4,6 +4,7 @@ defmodule AxonnWeb.Shell.LandingArrangement do
   the composer in the middle and the organization's recent sessions and
   projects quiet at the foot. `#studio-empty-state` renders only when `@empty?`.
   """
+  @moduledoc tier: :internal
   use Phoenix.Component
   use Gettext, backend: AxonnWeb.Gettext
 

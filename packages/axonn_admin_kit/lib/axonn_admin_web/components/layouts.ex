@@ -3,6 +3,7 @@ defmodule AxonnAdminWeb.Layouts do
   The admin app's root and signed-out layouts. The signed-in shell is
   `AxonnAdminWeb.AdminLayout`.
   """
+  @moduledoc tier: :internal
   use AxonnAdminWeb, :html
 
   embed_templates "layouts/*"

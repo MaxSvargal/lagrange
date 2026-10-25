@@ -11,6 +11,7 @@ defmodule AxonnAdminWeb.OperatorAuth do
   `Axonn.Operators.socket_topic/1` message only makes that quicker on the
   node that heard it.
   """
+  @moduledoc tier: :internal
   import Plug.Conn
   import Phoenix.Controller, only: [redirect: 2]
 

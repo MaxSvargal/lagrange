@@ -1,5 +1,6 @@
 defmodule AxonnAdminWeb.ProductAdmin.Page do
   @moduledoc "A product's declared admin page (`admin-console/FR-059`)."
+  @moduledoc tier: :internal
   defstruct [
     :path,
     :label,

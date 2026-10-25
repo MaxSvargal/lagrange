@@ -13,6 +13,7 @@ defmodule AxonnAdminWeb.PerformanceLive do
   data", never 0%. The period and splits are in the URL, so a view can be
   shared.
   """
+  @moduledoc tier: :internal
   use AxonnAdminWeb, :live_view
 
   require Logger

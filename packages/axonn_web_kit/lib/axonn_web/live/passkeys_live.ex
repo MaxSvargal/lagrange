@@ -5,6 +5,7 @@ defmodule AxonnWeb.Live.PasskeysLive do
   confirmed remove of the signed-in person's passkeys. A ceremony that fails
   or is cancelled leaves the list as it was and says so in `#passkeys-status`.
   """
+  @moduledoc tier: :internal
   use AxonnWeb, :live_view
 
   import AxonnWeb.Shell.UI.Button

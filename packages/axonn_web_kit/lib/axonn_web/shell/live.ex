@@ -6,6 +6,7 @@ defmodule AxonnWeb.Shell.Live do
   `on_mount` puts it on the socket as the `panes` assign.
   `use AxonnWeb.Shell.Live, panes: [...]` defines `panes/0` from the list.
   """
+  @moduledoc tier: :extension
 
   alias AxonnWeb.Shell.Panes
 

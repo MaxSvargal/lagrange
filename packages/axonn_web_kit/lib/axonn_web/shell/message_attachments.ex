@@ -5,6 +5,7 @@ defmodule AxonnWeb.Shell.MessageAttachments do
   composer's attachment viewer, paged across this message's files; one the
   project no longer holds is named as removed.
   """
+  @moduledoc tier: :internal
   use Phoenix.Component
   use Gettext, backend: AxonnWeb.Gettext
 

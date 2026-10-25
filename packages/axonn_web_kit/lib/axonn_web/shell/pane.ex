@@ -6,6 +6,7 @@ defmodule AxonnWeb.Shell.Pane do
   generically, or `nil`. `draw/2` wraps a pane's output, naming the module in
   dev and test; `missing/2` logs, once per key, a kind drawn generically.
   """
+  @moduledoc tier: :extension
   use Phoenix.Component
 
   require Logger

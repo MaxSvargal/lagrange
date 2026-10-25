@@ -5,6 +5,7 @@ defmodule AxonnAdminWeb.OperatorLive do
   changed on `/operators/permissions` (`operators/FR-012`). The list is
   cross-tenant, so reading it leaves no audit entry.
   """
+  @moduledoc tier: :internal
   use AxonnAdminWeb.LiveResource
 
   backpex do

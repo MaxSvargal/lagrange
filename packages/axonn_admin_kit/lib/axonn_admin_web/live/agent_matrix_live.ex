@@ -9,6 +9,7 @@ defmodule AxonnAdminWeb.AgentMatrixLive do
   set it, or the plan cap that clamped it. Each row links to the agent's
   page and its prompt (`admin-console/FR-041`).
   """
+  @moduledoc tier: :internal
   use AxonnAdminWeb, :live_view
 
   alias Axonn.Engine.Profiles

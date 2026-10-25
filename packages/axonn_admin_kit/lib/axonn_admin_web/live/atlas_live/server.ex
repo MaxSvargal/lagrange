@@ -3,6 +3,7 @@ defmodule AxonnAdminWeb.AtlasLive.Server do
   `/agents/live`: queues, harness processes, stage leases, sandboxes and
   the last day's invariant walls, polled every 5 s (`admin-console/FR-027`).
   """
+  @moduledoc tier: :internal
   use AxonnAdminWeb, :live_view
 
   require Logger

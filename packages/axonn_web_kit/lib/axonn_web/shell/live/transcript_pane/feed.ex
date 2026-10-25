@@ -8,6 +8,7 @@ defmodule AxonnWeb.Shell.Live.TranscriptPane.Feed do
   `to_list/1` is O(n): use it only on paths already proportional to the run,
   such as a reload or a person's action.
   """
+  @moduledoc tier: :internal
 
   defstruct rev: [], count: 0, last_seq: nil
 

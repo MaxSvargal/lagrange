@@ -5,6 +5,7 @@ defmodule AxonnAdminWeb.ThreadLive.Page do
   earlier ones a click away (`admin-console/FR-053`). Opening it records
   the operator's read of the thread's tenant, once an hour.
   """
+  @moduledoc tier: :internal
   use AxonnAdminWeb, :live_view
 
   require Ash.Query

@@ -6,6 +6,7 @@ defmodule AxonnAdminWeb.UserLive do
   Lock ends every open session and asks for a fresh code; unlock does not.
   Each row offers only the one that applies.
   """
+  @moduledoc tier: :internal
   use AxonnAdminWeb.LiveResource
 
   alias AxonnAdminWeb.UserLive.{Badges, Lock, Unlock}

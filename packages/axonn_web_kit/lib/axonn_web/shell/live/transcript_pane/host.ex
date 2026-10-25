@@ -6,6 +6,7 @@ defmodule AxonnWeb.Shell.Live.TranscriptPane.Host do
   of `config :axonn_web, AxonnWeb.Shell`, read at runtime; without one,
   `AxonnWeb.Shell.Live.TranscriptPane.Host.Bare` answers.
   """
+  @moduledoc tier: :extension
 
   @typedoc "Where a sentence went, as the host records it."
   @type addressee :: term()

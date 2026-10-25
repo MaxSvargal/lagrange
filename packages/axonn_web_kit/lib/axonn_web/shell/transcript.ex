@@ -13,6 +13,7 @@ defmodule AxonnWeb.Shell.Transcript do
   `AxonnWeb.Shell.Live.TranscriptPane`. The stream unit is the turn, not the
   row, so attribution survives.
   """
+  @moduledoc tier: :internal
   use Phoenix.Component
   use Gettext, backend: AxonnWeb.Gettext
 

@@ -6,6 +6,7 @@ defmodule AxonnAdminWeb.Routes do
   `live_session :operator`, so moving between a platform and a product page
   stays a live navigation.
   """
+  @moduledoc tier: :extension
 
   defmacro __using__(_opts) do
     quote do

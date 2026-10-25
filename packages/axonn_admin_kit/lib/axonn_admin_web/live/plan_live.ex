@@ -4,6 +4,7 @@ defmodule AxonnAdminWeb.PlanLive do
   from `priv/billing/plans.yaml` with `mix axonn.billing.seed_plans`, so the
   list matches the provider's prices by construction.
   """
+  @moduledoc tier: :internal
   use AxonnAdminWeb.LiveResource
 
   backpex do

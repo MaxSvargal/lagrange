@@ -3,6 +3,7 @@ defmodule AxonnAdminWeb.TenantLive.Suspend do
   Stops the tenant being served. Its members see "This organization is
   suspended." and never the reason, which is for the audit log alone.
   """
+  @moduledoc tier: :internal
   use AxonnAdminWeb.ItemAction,
     action: :suspend,
     label: "Suspend",
@@ -11,6 +12,7 @@ end
 
 defmodule AxonnAdminWeb.TenantLive.Resume do
   @moduledoc "Returns a suspended tenant to service."
+  @moduledoc tier: :internal
   use AxonnAdminWeb.ItemAction,
     action: :resume,
     label: "Resume",
@@ -22,6 +24,7 @@ defmodule AxonnAdminWeb.TenantLive.Offboard do
   Begins the tenant's teardown. The operator types the
   organization's name exactly, so a slip of the row cannot end the wrong one.
   """
+  @moduledoc tier: :internal
   use AxonnAdminWeb.ItemAction,
     action: :offboard,
     label: "Offboard",
@@ -51,6 +54,7 @@ defmodule AxonnAdminWeb.TenantLive.OverridePlan do
   Fixes the tenant's plan whatever its subscription says, until cleared. The
   reason is shown beside the plan and goes into the audit log.
   """
+  @moduledoc tier: :internal
   use AxonnAdminWeb.ItemAction,
     action: :override_plan,
     label: "Set plan",
@@ -84,6 +88,7 @@ defmodule AxonnAdminWeb.TenantLive.ClearPlanOverride do
   Removes the operator's plan override, so the plan follows the subscription
   again.
   """
+  @moduledoc tier: :internal
   use AxonnAdminWeb.ItemAction,
     action: :clear_plan_override,
     label: "Clear plan override",
@@ -101,6 +106,7 @@ defmodule AxonnAdminWeb.TenantLive.Resend do
   Replaces a pending invitation's link with a fresh one and mails it.
   Offered on the tenant's page.
   """
+  @moduledoc tier: :internal
   use AxonnAdminWeb.ItemAction,
     action: :resend,
     label: "Resend",
@@ -111,5 +117,6 @@ defmodule AxonnAdminWeb.TenantLive.Open do
   @moduledoc """
   Opens `AxonnAdminWeb.TenantLive.Page` in place of Backpex's generic show.
   """
+  @moduledoc tier: :internal
   use AxonnAdminWeb.OpenAction, path: "/tenants"
 end

@@ -10,6 +10,7 @@ defmodule AxonnWeb.Shell.Layout do
 
   Press-drawn controls name `AxonnWeb.Shell.Layout.Optimistic`; draft fields `.Draft`.
   """
+  @moduledoc tier: :internal
   use Phoenix.Component
 
   alias AxonnWeb.Shell.CapabilityTier

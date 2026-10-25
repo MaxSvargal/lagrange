@@ -4,6 +4,7 @@ defmodule AxonnAdminWeb.AuditLive.Filters do
   through Ash as the signed-in operator, and actions are the declared set, so
   a screen without an operator lists none.
   """
+  @moduledoc tier: :internal
 
   @doc "Every operator, by email."
   def operator_options(assigns) do
@@ -40,6 +41,7 @@ defmodule AxonnAdminWeb.AuditLive.Filters do
 
   defmodule Operator do
     @moduledoc "Filters the audit log by the operator who acted."
+    @moduledoc tier: :internal
     use AshBackpex.Filters.Select
 
     @impl Backpex.Filter
@@ -54,6 +56,7 @@ defmodule AxonnAdminWeb.AuditLive.Filters do
 
   defmodule Tenant do
     @moduledoc "Filters the audit log by the tenant an act named."
+    @moduledoc tier: :internal
     use AshBackpex.Filters.Select
 
     @impl Backpex.Filter
@@ -68,6 +71,7 @@ defmodule AxonnAdminWeb.AuditLive.Filters do
 
   defmodule Action do
     @moduledoc "Filters the audit log by action."
+    @moduledoc tier: :internal
     use AshBackpex.Filters.Select
 
     @impl Backpex.Filter

@@ -44,6 +44,7 @@ defmodule AxonnWeb.Shell.UI do
   To change a component from the server, re-render it: its state is in its
   markup or in the browser's own element state.
   """
+  @moduledoc tier: :extension
 
   def component do
     quote do

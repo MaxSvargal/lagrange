@@ -10,6 +10,7 @@ defmodule AxonnAdminWeb.AgentWriter do
   `:guard` refuses every event but `"cancel"`; `only:` refuses just the
   events named.
   """
+  @moduledoc tier: :internal
   import Phoenix.Component, only: [assign: 3]
   import Phoenix.LiveView, only: [attach_hook: 4, put_flash: 3]
 

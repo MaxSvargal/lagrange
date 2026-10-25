@@ -5,6 +5,7 @@ defmodule AxonnWeb.Auth.Refusal do
   door's forms and `AxonnWeb.AuthController`, so a form posted without
   JavaScript reads the same as one validated over the socket.
   """
+  @moduledoc tier: :internal
 
   use Gettext, backend: AxonnWeb.Gettext
 

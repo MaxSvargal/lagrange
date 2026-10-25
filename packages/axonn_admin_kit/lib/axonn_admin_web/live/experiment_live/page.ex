@@ -11,6 +11,7 @@ defmodule AxonnAdminWeb.ExperimentLive.Page do
   `Axonn.Engine` as the operator, so the resource's policy refuses a crafted
   request from anyone else and the audit log records it.
   """
+  @moduledoc tier: :internal
   use AxonnAdminWeb, :live_view
 
   require Logger

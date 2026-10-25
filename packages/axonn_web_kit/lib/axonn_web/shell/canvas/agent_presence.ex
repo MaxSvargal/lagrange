@@ -4,6 +4,7 @@ defmodule AxonnWeb.Shell.Canvas.AgentPresence do
   card and drift (`studio/FR-294`). Pure and socket-free. The lanes' names
   are the product's; the six tones are the shell's.
   """
+  @moduledoc tier: :internal
 
   @tones ~w(pink cyan orange green yellow turquoise)
 

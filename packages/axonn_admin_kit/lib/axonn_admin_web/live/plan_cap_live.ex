@@ -7,6 +7,7 @@ defmodule AxonnAdminWeb.PlanCapLive do
   An operator granted `configures_agents?` publishes a plan's caps and rolls
   them back to an older version; each is a new version, audited.
   """
+  @moduledoc tier: :internal
   use AxonnAdminWeb, :live_view
 
   on_mount {AxonnAdminWeb.AgentWriter, :guard}

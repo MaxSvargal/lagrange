@@ -5,6 +5,7 @@ defmodule AxonnAdminWeb.ContentSecurityPolicy do
   load only from the admin origin and the admin cannot be framed. Only the
   gallery origin may be framed, for template previews.
   """
+  @moduledoc tier: :internal
   alias AxonnAdminWeb.CustomerOrigins
   alias AxonnWebKit.CSP
 

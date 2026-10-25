@@ -18,6 +18,7 @@ defmodule AxonnAdminWeb.PromptLive do
   the draft with a note, through `Axonn.Engine.publish_prompt_version/2`,
   whose policy refuses anyone else and whose audit records the note.
   """
+  @moduledoc tier: :internal
   use AxonnAdminWeb, :live_view
 
   on_mount {AxonnAdminWeb.AgentWriter,

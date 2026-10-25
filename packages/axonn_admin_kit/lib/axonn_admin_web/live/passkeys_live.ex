@@ -5,6 +5,7 @@ defmodule AxonnAdminWeb.PasskeysLive do
   confirmation. Adding and removing ask for a step-up first when the last one
   is older than 10 minutes; the resource's policy refuses them otherwise.
   """
+  @moduledoc tier: :internal
   use AxonnAdminWeb, :live_view
 
   alias AxonnAdminWeb.ScreenGuard

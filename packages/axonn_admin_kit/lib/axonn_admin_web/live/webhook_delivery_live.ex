@@ -4,6 +4,7 @@ defmodule AxonnAdminWeb.WebhookDeliveryLive do
   status (`webhooks/FR-003`). `Replay` sends a delivery's event again under
   its `webhook-id`.
   """
+  @moduledoc tier: :internal
   use AxonnAdminWeb.LiveResource
 
   alias AxonnAdminWeb.Filters.OneOf

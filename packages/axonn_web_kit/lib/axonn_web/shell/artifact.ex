@@ -4,6 +4,7 @@ defmodule AxonnWeb.Shell.Artifact do
   registered for its type draws it, else the shell's viewer for its media type,
   else a row carrying its type.
   """
+  @moduledoc tier: :internal
   use Phoenix.Component
 
   alias AxonnWeb.Shell.Pane

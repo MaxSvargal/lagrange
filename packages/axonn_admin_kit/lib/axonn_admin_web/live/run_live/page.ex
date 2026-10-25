@@ -26,6 +26,7 @@ defmodule AxonnAdminWeb.RunLive.Page do
   raises is logged and shows a one-line notice, and the rest of the page
   draws. A section's `:report` is the report the stage and wall panels read.
   """
+  @moduledoc tier: :internal
   use AxonnAdminWeb, :live_view
 
   require Ash.Query

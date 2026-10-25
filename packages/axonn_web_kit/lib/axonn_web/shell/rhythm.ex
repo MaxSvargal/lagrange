@@ -35,6 +35,7 @@ defmodule AxonnWeb.Shell.Rhythm do
   ⚠️ This is the stated rule the component files are tested against, written
   independently of them; never derive it from what they currently do.
   """
+  @moduledoc tier: :internal
 
   @typedoc "A nesting context on the Studio surface."
   @type context :: :page | :section | :group | :control

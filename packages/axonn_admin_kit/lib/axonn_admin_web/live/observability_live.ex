@@ -4,6 +4,7 @@ defmodule AxonnAdminWeb.ObservabilityLive do
   resolved alerts, every objective's 30-day budget left and its burns, and
   the health figures and the host's drift summary, read when the page opens.
   """
+  @moduledoc tier: :internal
   use AxonnAdminWeb, :live_view
 
   @dashboard_tabs [{"Metrics", "/dashboard/metrics"}, {"Home", "/dashboard/home"}]

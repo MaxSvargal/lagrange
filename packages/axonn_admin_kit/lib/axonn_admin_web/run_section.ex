@@ -5,6 +5,7 @@ defmodule AxonnAdminWeb.RunSection do
   plus `:run`. A `:report` in the loaded map is the run's report, whose
   stages and walls the page's own panels draw.
   """
+  @moduledoc tier: :extension
 
   require Logger
 

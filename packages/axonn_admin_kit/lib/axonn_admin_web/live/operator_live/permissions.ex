@@ -9,6 +9,7 @@ defmodule AxonnAdminWeb.OperatorLive.Permissions do
   `"item-action"`, which the `:guard` hook retries after a code and refuses
   when a browser sends it.
   """
+  @moduledoc tier: :internal
   use AxonnAdminWeb, :live_view
 
   alias Axonn.Operators.Operator

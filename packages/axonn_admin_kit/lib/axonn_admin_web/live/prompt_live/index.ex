@@ -3,6 +3,7 @@ defmodule AxonnAdminWeb.PromptLive.Index do
   `/agents/prompts`: every prompt subject, its newest published version and
   a link to its page (`admin-console/FR-041`).
   """
+  @moduledoc tier: :internal
   use AxonnAdminWeb, :live_view
 
   alias Axonn.Engine.Prompt.Subject

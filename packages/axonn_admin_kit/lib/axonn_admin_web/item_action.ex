@@ -19,6 +19,7 @@ defmodule AxonnAdminWeb.ItemAction do
   does not adopt `Axonn.Resource.OperatorAccess`. A refused or failed write
   is reported in a flash; each item is its own action.
   """
+  @moduledoc tier: :extension
 
   defmacro __using__(opts) do
     action = Keyword.fetch!(opts, :action)

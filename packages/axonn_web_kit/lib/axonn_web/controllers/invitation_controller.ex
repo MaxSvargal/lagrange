@@ -7,6 +7,7 @@ defmodule AxonnWeb.InvitationController do
   to them. Acceptance binds this session to the organization and lands on the
   product's declared home.
   """
+  @moduledoc tier: :internal
   use AxonnWeb, :controller
 
   alias Axonn.Accounts

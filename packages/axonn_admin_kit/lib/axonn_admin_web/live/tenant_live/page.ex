@@ -15,6 +15,7 @@ defmodule AxonnAdminWeb.TenantLive.Page do
   so the admin's guard hook enforces the offer and step-up
   (`AxonnAdminWeb.LiveResource`).
   """
+  @moduledoc tier: :internal
   use AxonnAdminWeb, :live_view
 
   require Ash.Query

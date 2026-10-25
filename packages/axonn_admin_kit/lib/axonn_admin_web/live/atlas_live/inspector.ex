@@ -5,6 +5,7 @@ defmodule AxonnAdminWeb.AtlasLive.Inspector do
   output contract with each key's readers, hooks and gates, tools and the
   profile layers that set what it runs with.
   """
+  @moduledoc tier: :internal
   use AxonnAdminWeb, :live_view
 
   alias Axonn.Engine.Atlas

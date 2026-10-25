@@ -4,6 +4,7 @@ defmodule AxonnWebKit.Download.ChunkedResponse do
   are sent with the first bytes, so a store that refuses leaves the conn
   unsent for the refusal's own answer.
   """
+  @moduledoc tier: :internal
   @enforce_keys [:conn, :status]
   defstruct [:conn, :status]
 

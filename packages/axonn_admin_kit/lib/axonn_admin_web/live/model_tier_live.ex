@@ -13,6 +13,7 @@ defmodule AxonnAdminWeb.ModelTierLive do
   The CLI fallback model a shipped profile launches with is shown apart: it
   is the environment's configuration, not a tier (`admin-console/FR-035`).
   """
+  @moduledoc tier: :internal
   use AxonnAdminWeb, :live_view
 
   on_mount {AxonnAdminWeb.AgentWriter, :guard}

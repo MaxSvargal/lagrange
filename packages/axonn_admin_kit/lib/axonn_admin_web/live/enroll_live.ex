@@ -9,6 +9,7 @@ defmodule AxonnAdminWeb.EnrollLive do
   render, a URL or the session. Either way the token is spent only when the
   enrollment commits, so a failed attempt keeps the link.
   """
+  @moduledoc tier: :internal
   use AxonnAdminWeb, :live_view
 
   alias AshAuthentication.Jwt

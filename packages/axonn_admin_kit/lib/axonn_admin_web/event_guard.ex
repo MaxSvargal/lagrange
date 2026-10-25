@@ -8,6 +8,7 @@ defmodule AxonnAdminWeb.EventGuard do
   the operator what they had typed. Backpex screens rely on
   `AxonnAdminWeb.LiveResource`'s guard hook instead.
   """
+  @moduledoc tier: :internal
 
   require Logger
 

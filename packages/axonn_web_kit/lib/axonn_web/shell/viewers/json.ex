@@ -1,5 +1,6 @@
 defmodule AxonnWeb.Shell.Viewers.Json do
   @moduledoc "The JSON viewer (`studio/FR-408`): a tree of `<details>`, open to the first level, past it above 1 MB."
+  @moduledoc tier: :internal
   use Phoenix.Component
 
   alias AxonnWeb.Shell.Type

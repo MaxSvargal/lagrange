@@ -3,6 +3,7 @@ defmodule AxonnWeb.InvitationHTML do
   The invitation page's renderings: `#invitation` with a `data-state`, and
   `#invitation-unavailable` (`accounts/FR-023/S1`).
   """
+  @moduledoc tier: :internal
   use AxonnWeb, :html
 
   alias AxonnWeb.Shell.UI.Button

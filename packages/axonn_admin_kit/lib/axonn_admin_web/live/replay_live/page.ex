@@ -10,6 +10,7 @@ defmodule AxonnAdminWeb.ReplayLive.Page do
   The runs are the house tenant's, so a connected mount records the read.
   While the replay runs, the page rereads its pairs every few seconds.
   """
+  @moduledoc tier: :internal
   use AxonnAdminWeb, :live_view
 
   on_mount {AxonnAdminWeb.AgentWriter, {:guard, only: ~w(start confirm)}}

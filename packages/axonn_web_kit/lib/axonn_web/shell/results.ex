@@ -5,6 +5,7 @@ defmodule AxonnWeb.Shell.Results do
   "Download all" when there is more than one, and the items that failed with
   their reasons. `path/1` is the address the completion notification links.
   """
+  @moduledoc tier: :internal
   use Phoenix.Component
   use Gettext, backend: AxonnWeb.Gettext
 

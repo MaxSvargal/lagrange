@@ -3,6 +3,7 @@ defmodule AxonnAdminWeb.ProviderEventLive do
   `/billing/events`: the stored provider events and what processing made of
   each, filterable by outcome. Read-only.
   """
+  @moduledoc tier: :internal
   use AxonnAdminWeb.LiveResource
 
   alias AxonnAdminWeb.Filters.OneOf

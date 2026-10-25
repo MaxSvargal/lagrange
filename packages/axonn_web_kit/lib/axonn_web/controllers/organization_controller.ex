@@ -15,6 +15,7 @@ defmodule AxonnWeb.OrganizationController do
   `AxonnWeb.Plugs.LoadScope`. `create/2` is the way out of the no-membership
   outcome and lands in the new organization.
   """
+  @moduledoc tier: :internal
   use AxonnWeb, :controller
 
   alias Axonn.Accounts.Binding
