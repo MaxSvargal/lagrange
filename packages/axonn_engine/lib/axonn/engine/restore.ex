@@ -24,7 +24,12 @@ defmodule Axonn.Engine.Restore do
          {:ok, root} when is_binary(root) <- workspace(run),
          _captured <- Workspace.checkpoint(root, Workspace.platform_author()),
          {:ok, head} <- Workspace.head(root),
-         {:ok, run} <- Engine.record_run_start(run, head, applied(run), authorize?: false) do
+         {:ok, run} <- Engine.record_run_attachment(
+               run,
+               :start,
+               %{start_commit_sha: head, migrations_before: applied(run)},
+               authorize?: false
+             ) do
       {:ok, run}
     else
       start when is_binary(start) ->
@@ -75,7 +80,7 @@ defmodule Axonn.Engine.Restore do
   defp applied(run), do: Pipelines.call(Pipelines.restore(run), :applied, [run], [])
 
   defp record(run, outcome) do
-    with {:ok, _run} <- Engine.record_run_restore(run, outcome, authorize?: false),
+    with {:ok, _run} <- Engine.record_run_attachment(run, :restore, outcome, authorize?: false),
          {:ok, _event} <-
            Engine.emit_run_event(%{run_id: run.id, kind: :run_restored, payload: outcome},
              authorize?: false
