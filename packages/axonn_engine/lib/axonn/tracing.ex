@@ -53,6 +53,10 @@ defmodule Axonn.Tracing do
   end
 
   @doc "Whether tracing is attached right now. What every helper below asks."
+  @doc "When a span export last succeeded on this node, or `nil`."
+  @spec last_export() :: DateTime.t() | nil
+  defdelegate last_export, to: Axonn.Tracing.Egress
+
   @spec active?() :: boolean()
   def active?, do: :persistent_term.get(@attached, false)
 
