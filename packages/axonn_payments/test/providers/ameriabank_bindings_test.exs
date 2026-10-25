@@ -1,6 +1,7 @@
 # guards: design/FR-435, AmeriaBank renewals from a saved card
 defmodule AxonnPayments.Providers.AmeriaBankBindingsTest do
-  use ExUnit.Case, async: true
+  # Sync: node_global -- MemoryOrderNumbers and the AmeriaBank stub are named processes shared by the whole run.
+  use ExUnit.Case, async: false
 
   import ExUnit.CaptureLog
   import AxonnTestKit.Config, only: [with_config: 2]
