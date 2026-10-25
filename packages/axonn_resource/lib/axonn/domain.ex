@@ -14,6 +14,8 @@ defmodule Axonn.Domain do
   counts it.
   """
 
+  use Boundary, top_level?: true, check: [in: false, out: false]
+
   defmacro __using__(opts) do
     ash = Keyword.get(opts, :ash, [])
     boundary =

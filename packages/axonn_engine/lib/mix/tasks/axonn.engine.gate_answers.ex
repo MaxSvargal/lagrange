@@ -1,4 +1,5 @@
 defmodule Mix.Tasks.Axonn.Engine.GateAnswers do
+  use Boundary, classify_to: Axonn.Engine
   @shortdoc "Checks that tests answer gates with declared actions"
 
   @moduledoc """

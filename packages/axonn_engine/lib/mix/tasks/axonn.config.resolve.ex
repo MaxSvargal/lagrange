@@ -1,4 +1,5 @@
 defmodule Mix.Tasks.Axonn.Config.Resolve do
+  use Boundary, classify_to: Axonn.Engine
   @shortdoc "Prints what an agent subject resolves to, and why"
 
   @moduledoc """

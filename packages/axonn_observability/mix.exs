@@ -10,6 +10,7 @@ defmodule AxonnObservability.MixProject do
       elixir: "~> 1.18",
       elixirc_paths: elixirc_paths(Mix.env()),
       start_permanent: false,
+      compilers: [:boundary | Mix.compilers()],
       deps: deps(),
       lockfile: lockfile(),
       description:
@@ -46,6 +47,7 @@ defmodule AxonnObservability.MixProject do
       {:axonn_resource, path: "../axonn_resource", env: Mix.env()},
       {:axonn_engine, path: "../axonn_engine", env: Mix.env()},
       {:axonn_platform, path: "../axonn_platform", env: Mix.env()},
+      {:boundary, "~> 0.10", runtime: false},
       {:ash, "~> 3.0"},
       {:picosat_elixir, "~> 0.2"},
       {:ash_postgres, "~> 2.0"},

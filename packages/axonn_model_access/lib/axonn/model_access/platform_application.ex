@@ -4,6 +4,8 @@ defmodule Axonn.Platform.Application do
   (`platform/FR-052`).
   """
 
+  use Boundary, top_level?: true, check: [in: false, out: false]
+
   @doc """
   The checks a product runs before its tree starts: tracing attached when
   configured, the delegated CLI launchable where agents run, and a stop

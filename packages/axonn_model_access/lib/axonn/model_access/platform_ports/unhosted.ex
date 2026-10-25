@@ -4,6 +4,8 @@ defmodule Axonn.Platform.Ports.Unhosted do
   (`platform/FR-053`): nothing to list, no sandbox to run in, every host
   refused, and a run holds no environment.
   """
+
+  use Boundary, top_level?: true, check: [in: false, out: false]
   @behaviour Axonn.Platform.Ports.Hosting
 
   @impl true
