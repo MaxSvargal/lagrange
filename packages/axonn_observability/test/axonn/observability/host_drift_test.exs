@@ -3,7 +3,7 @@ defmodule Axonn.Observability.HostDriftTest do
   `deployment/FR-033/S1`: a drift summary with a change fires
   `host.drift` and names the role and task; a clean one resolves it.
   """
-  use Axonn.Observability.DataCase, async: false
+  use Axonn.Observability.DataCase, async: true
 
   alias Axonn.Observability.Alert
   alias Axonn.Observability.HostDrift

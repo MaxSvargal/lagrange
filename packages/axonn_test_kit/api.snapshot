@@ -12,7 +12,11 @@ fun AxonnTestKit.DataCase.setup_sandbox/2
 fun AxonnTestKit.DataCase.start_owner/1
 fun AxonnTestKit.DataCase.sweep!/1
 fun AxonnTestKit.Database.close/1
+fun AxonnTestKit.Database.committed/3
+fun AxonnTestKit.Database.committing_tenant/1
+fun AxonnTestKit.Database.committing_tenant/2
 fun AxonnTestKit.Database.dead_run_databases/2
+fun AxonnTestKit.Database.delete_tenant!/2
 fun AxonnTestKit.Database.mix_build/2
 fun AxonnTestKit.Database.mix_build/3
 fun AxonnTestKit.Database.open/2
@@ -29,6 +33,7 @@ fun AxonnTestKit.Env.with_env/1
 fun AxonnTestKit.Events.listen/1
 fun AxonnTestKit.Owner.adopt/1
 fun AxonnTestKit.Owner.adopt/2
+fun AxonnTestKit.Owner.as/2
 fun AxonnTestKit.Owner.carry/0
 fun AxonnTestKit.Owner.chain/0
 fun AxonnTestKit.Owner.close/1
