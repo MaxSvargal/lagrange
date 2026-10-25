@@ -1,6 +1,5 @@
 defmodule AxonnAdminWeb.Plugs.IdleTimeoutTest do
-  # Sync: the idle settings are global.
-  use AxonnAdminKit.ConnCase, async: false
+  use AxonnAdminKit.ConnCase, async: true
 
   # guards: admin-console/FR-002
 

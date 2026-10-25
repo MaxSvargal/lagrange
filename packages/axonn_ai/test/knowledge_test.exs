@@ -1,5 +1,5 @@
 defmodule AxonnAi.KnowledgeTest do
-  # Sync: AxonnAi.Fake's script and requests are shared by the whole run.
+  # Sync: node_global -- AxonnAi.Fake's script and requests are shared by the whole run.
   use ExUnit.Case, async: false
 
   alias AxonnAi.Fake

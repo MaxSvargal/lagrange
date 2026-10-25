@@ -6,8 +6,7 @@ defmodule Axonn.Accounts.PreferenceChannelMigrationTest do
   the older schema cannot hold, and keeps every email row and who is
   notified. Driven through `Ecto.Migrator` inside the sandbox.
   """
-  # Sync: shared_sandbox -- adds and drops a column of notification_preferences inside the test's transaction.
-  use Axonn.Platform.DataCase, async: false
+  use Axonn.Platform.DataCase, async: true
 
   alias Axonn.Accounts
   alias Axonn.Accounts.Notification

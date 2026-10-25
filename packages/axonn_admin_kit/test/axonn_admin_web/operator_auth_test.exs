@@ -1,6 +1,5 @@
 defmodule AxonnAdminWeb.OperatorAuthTest do
-  # Sync: the operator tick setting is global.
-  use AxonnAdminKit.ConnCase, async: false
+  use AxonnAdminKit.ConnCase, async: true
 
   # guards: an open admin page leaves when its operator's access is revoked, ahead of the standing tick
 

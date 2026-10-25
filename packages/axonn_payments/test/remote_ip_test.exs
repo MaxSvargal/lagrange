@@ -1,6 +1,6 @@
 # guards: design/FR-335, a forwarded address counts only from a trusted proxy
 defmodule AxonnPayments.RemoteIpTest do
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   alias AxonnPayments.RemoteIp
 

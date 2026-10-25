@@ -1,6 +1,6 @@
 # guards: design/FR-435, AmeriaBank renewals from a saved card
 defmodule AxonnPayments.Providers.AmeriaBankBindingsTest do
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   import ExUnit.CaptureLog
   import AxonnTestKit.Config, only: [with_config: 2]

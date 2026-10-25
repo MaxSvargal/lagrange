@@ -25,8 +25,7 @@ defmodule Axonn.Storage.Workspace.RepositoryGrowthTest do
   workspace past 6700 keeps every object loose forever, and no size assertion
   this module can afford would notice.
   """
-  # Sync: node_global -- its many `git commit` subprocesses starve the async pool's git properties.
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
   # guards: unstated -- a checkpoint costs bounded disk, and git packing stays enabled
 
   alias Axonn.Storage.Author
