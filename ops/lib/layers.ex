@@ -98,7 +98,7 @@ defmodule Ops.Layers do
     exported =
       for {_name, modules} <- Ops.ContextExports.exports(contexts, domains(root, files)),
           module <- modules,
-          into: MapSet.new(declaration[:public] || []),
+          into: MapSet.new(),
           do: module
 
     tiers = for {_, _, _, tiers} <- parsed, reduce: %{}, do: (acc -> Map.merge(acc, tiers))
