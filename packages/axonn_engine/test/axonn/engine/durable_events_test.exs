@@ -174,6 +174,7 @@ defmodule Axonn.Engine.DurableEventsTest do
 
   describe "exactly one terminal per run (T007)" do
     @tag subject: "Axonn.Engine/second-terminal-event-refused"
+    @tag scenario: "agents/FR-545/S2"
     test "a second terminal event is refused", ctx do
       assert emit(ctx, :terminal, %{"cause" => "ok"})
 
