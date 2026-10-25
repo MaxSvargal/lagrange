@@ -8,6 +8,7 @@ defmodule Ops.Gates do
   @behaviour Gatehouse.Gate
 
   alias Gatehouse.Step
+  alias Ops.Gates.Runs
 
   @root Path.expand("../..", __DIR__)
   @compile_step "compile"
@@ -39,10 +40,10 @@ defmodule Ops.Gates do
 
   @impl true
   def fixes(argv) do
-    repoint()
-    lower_hygiene()
-    write_tier_table()
-    if "--golden" in argv, do: golden()
+    Runs.repoint()
+    Runs.lower_hygiene()
+    Runs.write_tier_table()
+    if "--golden" in argv, do: Runs.golden()
   end
 
   @doc "The steps of a gate list, in run order."
@@ -64,7 +65,7 @@ defmodule Ops.Gates do
             fix: {:edit, "what the Fix: line under each failing check above names"}
           ),
           step("sandbox.prewarm_audit", "template, root and npm locks against advisories",
-            run: &lock_audit/1,
+            run: &Runs.lock_audit/1,
             guards: :security,
             needs: [@compile_step],
             fix: {:edit, "the advisory above: bump its lock in range"}
@@ -90,7 +91,7 @@ defmodule Ops.Gates do
     tests =
       for step <- [
             step("test_system", "the gate tooling's own tests",
-              run: fn _argv -> test_system() end,
+              run: fn _argv -> Runs.test_system() end,
               fix: {:edit, "the failing test above"}
             ),
             step(
@@ -112,14 +113,14 @@ defmodule Ops.Gates do
             step(
               "package_repeat",
               "a changed package's suite gives the same outcome under 3 seeds (`testing/FR-009`)",
-              run: fn _argv -> package_repeat(3) end,
+              run: fn _argv -> Runs.package_repeat(3) end,
               after: suites,
               fix: repeat_fix
             ),
             step(
               "product_repeat",
               "the product test files this push changed give the same outcome under 3 seeds (`testing/FR-015`)",
-              run: fn _argv -> product_repeat(3) end,
+              run: fn _argv -> Runs.product_repeat(3) end,
               after: suites,
               fix: repeat_fix
             )
@@ -304,7 +305,7 @@ defmodule Ops.Gates do
       step(
         "packages compile alone",
         "kernel packages and the starter product compile alone (`agents/FR-440`, `platform/FR-004`, `platform/FR-065`)",
-        run: fn _argv -> packages_compile_alone() end,
+        run: fn _argv -> Runs.packages_compile_alone() end,
         fix: {:edit, "the package file and line the compiler above"}
       ),
       step("deps.unlock", "no unused entry in mix.lock",
@@ -368,14 +369,14 @@ defmodule Ops.Gates do
       step("gettext", "the gettext catalogue holds every msgid (`studio/FR-189`)",
         command: "gettext.extract --check-up-to-date",
         scope: "gettext",
-        run: fn _argv -> gettext_extracted() end,
+        run: fn _argv -> Runs.gettext_extracted() end,
         needs: [@compile_step],
         fix: {:run, "cd apps/axonn_web && mix gettext.extract --merge"}
       ),
       step("canvas_editor", "the editor engine's own node tests",
         command: "node --test",
         paths: ["packages/canvas-editor/**"],
-        run: fn _argv -> canvas_editor_tests() end,
+        run: fn _argv -> Runs.canvas_editor_tests() end,
         fix: {:edit, "the failing test above, under packages/canvas-editor/"}
       ),
       step(
@@ -392,7 +393,7 @@ defmodule Ops.Gates do
           "ops/lib/domain_graph.ex",
           "**/*.sh"
         ],
-        run: fn _argv -> source_rules() end,
+        run: fn _argv -> Runs.source_rules() end,
         guards: :security,
         needs: [@compile_step],
         fix: {:edit, "each file:line above, or permit it in its rule"}
@@ -400,20 +401,20 @@ defmodule Ops.Gates do
       step("shellcheck", "shell scripts pass shellcheck at warning severity",
         command: "ops/scripts/shellcheck.sh",
         scope: "shellcheck",
-        run: fn argv -> shellcheck(argv) end,
+        run: fn argv -> Runs.shellcheck(argv) end,
         fix: {:edit, "each file:line shellcheck printed above"}
       ),
       step("ansible_lint", "the Ansible tree passes ansible-lint, production profile",
         command: "ops/scripts/ansible-lint.sh",
         paths: ["ops/ansible/**", "ops/scripts/ansible-lint.sh"],
-        run: fn _argv -> ansible_lint() end,
+        run: fn _argv -> Runs.ansible_lint() end,
         fix: {:edit, "each file:line above"}
       ),
       step(
         "skill_budget",
         "model-invoked skill descriptions stay within #{Gatehouse.SkillBudget.ceiling(@root)} words; the router names every typed skill",
-        paths: [".claude/skills/**", ".gatehouse.exs"],
-        run: fn _argv -> check(Gatehouse.SkillBudget) end,
+        paths: [".claude/skills/**", ".gatehouse.exs", "packages/gatehouse/lib/gatehouse/skill_budget.ex"],
+        run: fn _argv -> Runs.check(Gatehouse.SkillBudget) end,
         fix:
           {:edit,
            "the skill above: shorten its description, set `disable-model-invocation: true`, or route it in .claude/skills/axonn/SKILL.md"}
@@ -422,20 +423,20 @@ defmodule Ops.Gates do
         "package_tests",
         "a framework package's tests stay standalone, keyed and unhurried; overflow is reported (`testing/FR-006` to `FR-010`)",
         scope: "package_tests",
-        run: fn argv -> package_tests(argv) end,
+        run: fn argv -> Runs.package_tests(argv) end,
         fix: {:edit, "each file:line above; a reported ceiling overflow needs no edit"}
       ),
       step(
         "product_tests",
         "framework form, keyed, sync reason; a test.ceiling overflow is reported (`testing/FR-011`..`FR-015`)",
         scope: "product_tests",
-        run: fn argv -> product_tests(argv) end,
+        run: fn argv -> Runs.product_tests(argv) end,
         fix: {:edit, "each file:line above; a reported ceiling overflow needs no edit"}
       ),
       step(
         "quarantine",
         "quarantine tags are owned and dated; the cap is reported (`testing/FR-050`)",
-        run: fn _argv -> quarantine() end,
+        run: fn _argv -> Runs.quarantine() end,
         fix: {:edit, "fix the test above, drop its tag"}
       ),
       step(
@@ -448,14 +449,14 @@ defmodule Ops.Gates do
         "gate_answers",
         "test gate answers are declared, via the kit (`testing/FR-034`)",
         scope: "gate_answers",
-        run: fn argv -> gate_answers(argv) end,
+        run: fn argv -> Runs.gate_answers(argv) end,
         fix: {:edit, "each file:line above: a declared action, `refuses: true` or answer/3"}
       ),
       step(
         "test_put_env",
         "a test declares its config and OS env, never `put_env` (`testing/FR-039`, `FR-049`)",
         scope: "test_put_env",
-        run: fn argv -> test_put_env(argv) end,
+        run: fn argv -> Runs.test_put_env(argv) end,
         fix:
           {:edit,
            "each file:line above: a `config:` tag or with_config/2; an `env:` tag or with_env/1"}
@@ -470,7 +471,7 @@ defmodule Ops.Gates do
           "packages/axonn_test_kit_web/lib/**/*.ex",
           "ops/lib/journey_acts.ex"
         ],
-        run: fn argv -> journey_acts(argv) end,
+        run: fn argv -> Runs.journey_acts(argv) end,
         needs: [@compile_step],
         fix:
           {:edit,
@@ -577,7 +578,7 @@ defmodule Ops.Gates do
         "stale API/DSL docs fail; unused exports/options, data logic, env reads, kit calls reported (`platform/FR-040`..`FR-042`, `FR-061`, `FR-063`, `testing/FR-055`)",
         command: "package_surface",
         paths: ["packages/**", "apps/*/{lib,test,dev}/**/*.{ex,exs}", "ops/lib/kit_surface.ex"],
-        run: fn _argv -> package_surface() end,
+        run: fn _argv -> Runs.package_surface() end,
         fix: {:edit, "the export, option or read above: use, hide or delete it"}
       ),
       step(
@@ -589,7 +590,7 @@ defmodule Ops.Gates do
           "ops/baselines/rule_tests.tsv",
           "packages/gatehouse/lib/gatehouse/tests/rule_tests.ex"
         ],
-        run: fn _argv -> check(Gatehouse.Tests.RuleTests) end,
+        run: fn _argv -> Runs.check(Gatehouse.Tests.RuleTests) end,
         fix:
           {:edit,
            "the rule above: move it into its DSL's verifier, or its row in ops/baselines/rule_tests.tsv"}
@@ -643,7 +644,7 @@ defmodule Ops.Gates do
           "packages/*/lib/mix/tasks/**",
           ".claude/skills/**"
         ],
-        run: fn _argv -> usage_rules_synced() end,
+        run: fn _argv -> Runs.usage_rules_synced() end,
         needs: [@compile_step],
         fix: {:run, "mix usage_rules.sync --yes"}
       ),
@@ -652,7 +653,7 @@ defmodule Ops.Gates do
         "touched projects' snapshots and migrations match their resources (`platform/FR-047`)",
         command: "ash.codegen --check, per project",
         scope: "ash_codegen",
-        run: fn argv -> ash_codegen(argv) end,
+        run: fn argv -> Runs.ash_codegen(argv) end,
         needs: [@compile_step],
         fix:
           {:edit,
@@ -673,497 +674,4 @@ defmodule Ops.Gates do
 
   defp affected(part),
     do: fn argv -> Mix.Task.rerun("test.affected", ["--gate", "--part", part | argv]) end
-
-  # -- fixes ----------------------------------------------------------------
-
-  defp golden do
-    case Ops.GoldenRepair.fix() |> Ops.GoldenRepair.report() do
-      "" -> :ok
-      report -> Mix.shell().info(String.trim_trailing(report))
-    end
-  end
-
-  defp lower_hygiene do
-    Ops.Gates.SourceRules.load()
-
-    for path <-
-          Ops.Gates.SourceRules.TestHygiene.lower(@root) ++
-            Ops.Gates.SourceRules.PlatformMechanics.lower(@root),
-        do: Mix.shell().info("lowered: #{path}")
-  end
-
-  defp write_tier_table do
-    if Mix.Task.get("openspec.check"), do: Mix.Task.run("openspec.check", ["--write-tier-table"])
-  end
-
-  defp repoint do
-    for %{change: change, test: test, to: to} <- Gatehouse.OpenSpec.PromotedPointers.fix(@root),
-        do: Mix.shell().info("promoted: #{change} #{test} -> #{to}")
-
-    case @root |> Gatehouse.OpenSpec.GraderRefs.fix() |> Gatehouse.OpenSpec.GraderRefs.report() do
-      "" -> :ok
-      report -> Mix.shell().info(String.trim_trailing(report))
-    end
-  end
-
-  # -- steps that are not tasks ---------------------------------------------
-
-  defp packages_compile_alone do
-    env = [{"MIX_ENV", "test"}, {"MIX_DEPS_PATH", Path.join(@root, "deps")}]
-
-    for package <- ["axonn_engine", "axonn_platform", "axonn_model_access", "axonn_resource"] do
-      case System.cmd("mix", ["compile", "--warnings-as-errors"],
-             cd: Path.join(@root, "packages/" <> package),
-             env: env,
-             stderr_to_stdout: true
-           ) do
-        {_output, 0} -> Mix.shell().info("#{package}: compiles alone")
-        {output, _status} -> Mix.raise("#{package}: compile failed\n" <> output)
-      end
-    end
-
-    Ops.Starter.check(@root)
-  end
-
-  defp package_surface do
-    Mix.Task.rerun("gatehouse.api", [])
-    cheat_sheets()
-    Gatehouse.PackageSurface.main([], @root)
-    Ops.KitSurface.main()
-  end
-
-  defp cheat_sheets do
-    for mix <- Path.wildcard(Path.join(@root, "packages/*/mix.exs")),
-        File.read!(mix) =~ "cheat_sheets:" do
-      dir = Path.dirname(mix)
-      package = Path.basename(dir)
-
-      case cheat_sheets_check(dir) do
-        {_output, 0} ->
-          Mix.shell().info("#{package}: cheat sheets match")
-
-        {output, _status} ->
-          Mix.raise(
-            "#{package}: a DSL cheat sheet is stale; run `mix cheat_sheets` in packages/#{package}\n" <>
-              output
-          )
-      end
-    end
-  end
-
-  defp cheat_sheets_check(dir) do
-    env = [{"MIX_ENV", "test"}, {"MIX_DEPS_PATH", Path.join(@root, "deps")}]
-
-    check = fn ->
-      System.cmd("mix", ["cheat_sheets", "--check"], cd: dir, env: env, stderr_to_stdout: true)
-    end
-
-    case check.() do
-      {output, status} when status != 0 ->
-        if output =~ "requires igniter" do
-          System.cmd("mix", ["deps.compile", "spark", "--force"],
-            cd: dir,
-            env: env,
-            stderr_to_stdout: true
-          )
-
-          check.()
-        else
-          {output, status}
-        end
-
-      ok ->
-        ok
-    end
-  end
-
-  # A subprocess: the sync's `--check` halts the VM when it would write.
-  defp usage_rules_synced do
-    case System.cmd("mix", ["usage_rules.sync", "--check"], cd: @root, stderr_to_stdout: true) do
-      {_, 0} ->
-        :ok
-
-      {output, _} ->
-        Mix.raise("#{output}\nThe skills under .claude/skills/ lag their usage rules.")
-    end
-  end
-
-  # In the app: from the umbrella root, `priv/gettext` resolves against the root.
-  @codegen_projects [
-    {"packages/axonn_platform", :axonn_platform},
-    {"packages/axonn_model_access", :axonn_model_access},
-    {"packages/axonn_engine", :axonn_engine},
-    {"apps/axonn", :axonn}
-  ]
-
-  @doc "Each project that owns migrations, with the app whose `ash_domains` are its own."
-  def codegen_projects, do: @codegen_projects
-
-  @doc "The `mix ash.codegen` arguments that check one project's domains against its own snapshots and migrations."
-  @spec codegen_args(String.t()) :: [String.t()]
-  def codegen_args(dir) do
-    {^dir, app} = List.keyfind(@codegen_projects, dir, 0)
-    lower = for {_, other} <- @codegen_projects, other != :axonn, other != app, do: other
-
-    domains =
-      if app == :axonn,
-        do: Application.get_env(:axonn, :ash_domains, []) -- Enum.flat_map(lower, &domains_of/1),
-        else: domains_of(app)
-
-    [
-      "--check",
-      "--domains",
-      Enum.map_join(domains, ",", &inspect/1),
-      "--snapshot-path",
-      Path.join([@root, dir, "priv/resource_snapshots"]),
-      "--migration-path",
-      Path.join([@root, dir, "priv/repo/migrations"])
-    ]
-  end
-
-  defp domains_of(app), do: Application.get_env(app, :ash_domains, [])
-
-  defp ash_codegen(dirs) do
-    dirs = if dirs == [], do: Enum.map(@codegen_projects, &elem(&1, 0)), else: dirs
-
-    failed =
-      for dir <- dirs, not codegen_current?(dir), do: dir
-
-    if failed == [],
-      do: :ok,
-      else: {:error, "pending code generation in #{Enum.join(failed, ", ")}"}
-  end
-
-  defp codegen_current?(dir) do
-    Mix.shell().info("ash.codegen --check: #{dir}")
-    Mix.Task.get!("ash.codegen").run(codegen_args(dir))
-    true
-  rescue
-    error ->
-      Mix.shell().error(Exception.message(error))
-      false
-  catch
-    :exit, _ -> false
-  end
-
-  defp gettext_extracted do
-    case System.cmd("mix", ["gettext.extract", "--check-up-to-date"],
-           cd: Path.join(@root, "apps/axonn_web"),
-           stderr_to_stdout: true
-         ) do
-      {_, 0} ->
-        :ok
-
-      {output, _} ->
-        Mix.raise("""
-        #{output}
-        Fix: run `mix gettext.extract --merge` in apps/axonn_web, then translate
-        the new msgids in priv/gettext/ru/LC_MESSAGES.
-        """)
-    end
-  end
-
-  defp shellcheck(paths) do
-    case System.cmd(Path.join(@root, "ops/scripts/shellcheck.sh"), paths,
-           stderr_to_stdout: true,
-           cd: @root
-         ) do
-      {output, 0} -> Mix.shell().info(output)
-      {output, _} -> Mix.raise(output)
-    end
-  end
-
-  defp lock_audit(argv) do
-    Mix.Task.run("sandbox.prewarm_audit", argv)
-    Mix.Task.rerun("sandbox.prewarm_audit", [@root])
-
-    for lock <- Path.wildcard(Path.join(@root, "apps/*/assets/package-lock.json")) do
-      dir = Path.dirname(lock)
-
-      {output, status} =
-        System.cmd("npm", ~w(audit --omit=dev --audit-level=high),
-          stderr_to_stdout: true,
-          cd: dir
-        )
-
-      cond do
-        status == 0 ->
-          :ok
-
-        output =~ "# npm audit report" ->
-          Mix.raise(output)
-
-        true ->
-          Mix.shell().info("npm audit #{Path.relative_to(dir, @root)}: not checked; passing")
-      end
-    end
-  end
-
-  defp ansible_lint do
-    case System.cmd(Path.join(@root, "ops/scripts/ansible-lint.sh"), [],
-           stderr_to_stdout: true,
-           cd: @root
-         ) do
-      {output, 0} -> Mix.shell().info(output)
-      {output, _} -> Mix.raise(output)
-    end
-  end
-
-  defp check(module) do
-    case Gatehouse.Gates.run_check(module, @root) do
-      {:ok, text} -> Mix.shell().info(text)
-      {:failed, text} -> Mix.raise(text)
-    end
-  end
-
-  defp package_tests(argv) do
-    framework = Ops.PackageTests.packages(@root)
-    dirs = if argv == [], do: framework, else: Enum.filter(argv, &(&1 in framework))
-
-    all =
-      for dir <- dirs,
-          {check, finding} <- Gatehouse.Tests.SuiteChecks.report(Path.join(@root, dir)),
-          do: {check, dir, finding}
-
-    {hard, reported} = Enum.split_with(all, fn {_, _, finding} -> !finding[:report] end)
-
-    for {check, dir, finding} <- reported,
-        do:
-          Mix.shell().info([
-            :yellow,
-            "  reported: #{where(dir, finding)} #{check}: #{finding.detail}"
-          ])
-
-    findings =
-      for {check, dir, finding} <- hard,
-          do: "  #{where(dir, finding)} #{check}: #{finding.detail}"
-
-    if findings == [],
-      do: Mix.shell().info("package_tests: #{length(dirs)} packages clean"),
-      else: Mix.raise("package tests report:\n" <> Enum.join(findings, "\n"))
-  end
-
-  @test_system ~S"ops/lib/|Ops\.(Gates|TestClosure|ProductTests|PackageTests|Mutation|Bookkeeping|ReferenceLayers)|Mix\.Tasks\.(Axonn\.)?Test\."
-
-  defp test_system do
-    app = Path.join(@root, "apps/axonn")
-
-    {listed, 0} =
-      System.cmd("git", ["grep", "-lE", @test_system, "--", "test/*_test.exs"], cd: app)
-
-    store = Gatehouse.Tests.Store.default(@root)
-    graph = Gatehouse.Tests.Affected.graph(@root, store)
-    listed = for file <- String.split(listed), do: Path.join("apps/axonn", file)
-
-    case Gatehouse.Tests.Closure.unpassed_in(graph, store, listed) do
-      [] ->
-        Mix.shell().info("test_system: #{length(listed)} files, every one recorded passing")
-
-      due ->
-        selection = Gatehouse.Tests.Affected.selection(graph, store, due)
-
-        tmp = Path.join(System.tmp_dir!(), "axonn-test-system-#{System.pid()}")
-        File.mkdir_p!(tmp)
-
-        env = [
-          {"MIX_ENV", "test"},
-          {"GATEHOUSE_TEST_PASSES", selection.run},
-          {"TMPDIR", tmp <> "/"}
-        ]
-
-        {out, status} =
-          System.cmd("mix", ["test" | Enum.map(due, &Path.relative_to(&1, "apps/axonn"))],
-            cd: app,
-            env: env,
-            into: "",
-            stderr_to_stdout: true
-          )
-
-        File.rm_rf(tmp)
-
-        IO.write(out)
-
-        if status != 0, do: Mix.raise("test_system: the tests above failed")
-    end
-  end
-
-  @test_ports ~w(AXONN_WEB_TEST_PORT AXONN_FRAME_TEST_PORT AXONN_GALLERY_TEST_PORT)
-
-  defp package_repeat(runs) do
-    Gatehouse.Tests.Repeat.packages(@root, Ops.PackageTests.packages(@root), runs,
-      ports: @test_ports,
-      env: [{"MIX_DEPS_PATH", Path.join(@root, "deps")}]
-    )
-  end
-
-  defp product_tests(argv) do
-    paths = argv -- ["--all"]
-    whole? = paths == [] or "--all" in argv
-    changed = Enum.group_by(paths, &Gatehouse.Tests.SuiteChecks.owner(&1, Ops.ProductTests.apps()))
-
-    apps =
-      if whole?, do: Ops.ProductTests.apps(), else: Enum.reject(Map.keys(changed), &is_nil/1)
-
-    added = added_lines(paths)
-
-    all =
-      for app <- Enum.sort(apps),
-          dir = Path.join(@root, app),
-          files = for(path <- Map.get(changed, app, []), do: Path.relative_to(path, app)),
-          lines = Map.new(files, &{&1, Map.get(added, Path.join(app, &1), :all)}),
-          finding <- product_findings(dir, lines, whole?),
-          do: {app, finding}
-
-    {hard, reported} = Enum.split_with(all, fn {_, finding} -> !finding[:report] end)
-
-    for {app, finding} <- reported,
-        do: Mix.shell().info([:yellow, "  reported: #{where(app, finding)} #{finding.detail}"])
-
-    links =
-      for finding <-
-            Gatehouse.OpenSpec.ScenarioLinks.for_diff(@root, if(whole?, do: [], else: paths)),
-          do: "  #{finding.file}#{if finding.line, do: ":#{finding.line}"} #{finding.message}"
-
-    findings =
-      for({app, finding} <- hard, do: "  #{where(app, finding)} #{finding.detail}") ++ links
-
-    if findings == [],
-      do: Mix.shell().info("product_tests: #{length(apps)} apps clean"),
-      else: Mix.raise("product tests report:\n" <> Enum.join(findings, "\n"))
-  end
-
-  defp product_findings(dir, lines, whole?) do
-    over =
-      case Ops.ProductTests.check(dir, if(whole?, do: [], else: [changed: Map.keys(lines)])) do
-        {:ok, []} -> []
-        {:over, findings} -> findings
-      end
-
-    scans =
-      for finding <- Ops.PackageTests.findings(dir, :sync),
-          added_line?(Map.get(lines, finding.file), finding.line),
-          do: finding
-
-    over ++ scans
-  end
-
-  defp added_line?(nil, _line), do: false
-  defp added_line?(:all, _line), do: true
-  defp added_line?(lines, line), do: MapSet.member?(lines, line)
-
-  defp added_lines([]), do: %{}
-
-  defp added_lines(paths) do
-    {diff, _status} =
-      System.cmd(
-        "git",
-        ["diff", "--unified=0", "--no-color", "--no-ext-diff", "HEAD", "--" | paths],
-        cd: @root
-      )
-
-    diff
-    |> String.split("\n")
-    |> Enum.reduce({%{}, nil}, fn line, {acc, file} ->
-      case {line, Regex.run(~r/^@@ -\S+ \+(\d+)(?:,(\d+))? @@/, line)} do
-        {"+++ b/" <> path, _} ->
-          {Map.put_new(acc, path, MapSet.new()), path}
-
-        {_, [_, start | count]} when file != nil ->
-          start = String.to_integer(start)
-          count = String.to_integer(List.first(count, "1"))
-
-          {Map.update!(acc, file, &MapSet.union(&1, MapSet.new(start..(start + count - 1)//1))),
-           file}
-
-        _ ->
-          {acc, file}
-      end
-    end)
-    |> elem(0)
-  end
-
-  @fixture_tests ~r{promoted/(.*/)?support/|/contract/(support|fixtures)/}
-
-  defp product_repeat(runs) do
-    Gatehouse.Tests.Repeat.product(@root, runs,
-      apps: Ops.ProductTests.apps(),
-      ignore: @fixture_tests,
-      ports: @test_ports,
-      env: [{"AXONN_TEST_FRESH_DB", "1"}],
-      batch: repeat_batch_size(),
-      prepare: &assets_decided/3
-    )
-  end
-
-  @doc "`Gatehouse.Tests.Repeat.selection/4` over Axonn's product apps."
-  @spec repeat_selection([String.t()], Path.t()) :: [String.t()]
-  def repeat_selection(changed, root),
-    do: Gatehouse.Tests.Repeat.selection(changed, root, Ops.ProductTests.apps(), @fixture_tests)
-
-  defp repeat_batch_size do
-    case Integer.parse(System.get_env("AXONN_REPEAT_BATCH", "")) do
-      {size, ""} when size > 0 -> size
-      _ -> 100
-    end
-  end
-
-  defp assets_decided("apps/axonn_web", dir, files) do
-    case System.cmd("mix", ["axonn_web.test.assets" | files],
-           cd: dir,
-           env: [{"MIX_ENV", "test"}],
-           stderr_to_stdout: true
-         ) do
-      {_out, 0} -> :ok
-      {out, status} -> Mix.raise("`mix axonn_web.test.assets` exited #{status}:\n#{out}")
-    end
-
-    [{"AXONN_WEB_ASSETS_DECIDED", "1"}]
-  end
-
-  defp assets_decided(_app, _dir, _files), do: []
-
-  defp where(dir, %{file: nil}), do: dir
-  defp where(dir, %{file: file, line: nil}), do: "#{dir}/#{file}"
-  defp where(dir, %{file: file, line: line}), do: "#{dir}/#{file}:#{line}"
-
-  defp source_rules do
-    Ops.Gates.SourceRules.main([])
-  end
-
-  defp quarantine do
-    {failing, reported} = Gatehouse.Tests.Quarantine.main(@root)
-
-    for line <- reported, do: Mix.shell().info([:yellow, "  reported:" <> line])
-
-    case failing do
-      [] -> Mix.shell().info("quarantine: clean")
-      findings -> Mix.raise("quarantine report:\n" <> Enum.join(findings, "\n"))
-    end
-  end
-
-  defp gate_answers(argv), do: Mix.Task.rerun("axonn.engine.gate_answers", argv)
-
-  defp test_put_env(argv) do
-    case Ops.TestPutEnv.main(argv) do
-      [] -> Mix.shell().info("test_put_env: clean")
-      findings -> Mix.raise("test put_env report:\n" <> Enum.join(findings, "\n"))
-    end
-  end
-
-  defp journey_acts(argv) do
-    case Ops.JourneyActs.main(argv) do
-      [] -> Mix.shell().info("journey_acts: clean")
-      findings -> Mix.raise("journey acts report:\n" <> Enum.join(findings, "\n"))
-    end
-  end
-
-  defp canvas_editor_tests do
-    package = Path.join(@root, "packages/canvas-editor")
-    tests = Path.wildcard(Path.join(package, "test/*.test.js"))
-
-    case System.cmd("node", ["--test" | tests], cd: package, stderr_to_stdout: true) do
-      {_output, 0} -> Mix.shell().info("canvas_editor: #{length(tests)} test files green")
-      {output, _status} -> Mix.raise("canvas_editor: node --test failed\n" <> output)
-    end
-  end
 end
