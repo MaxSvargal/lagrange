@@ -3330,9 +3330,9 @@ platform/FR-024	87df998a30bf
 	platform/FR-024/S1	0fb952d2f172
 	platform/FR-024/S2	4ea5aecba49a
 	platform/FR-024/S3	a0e3a3d8e4cd
-platform/FR-025	c42908ccd863
-	platform/FR-025/S1	b192534e26d3
-	platform/FR-025/S2	7d442e4d4f72
+platform/FR-025	f9c0331a8f38
+	platform/FR-025/S1	d009f1dd7e1c
+	platform/FR-025/S2	4b28cc7044fd
 	platform/FR-025/S3	0d136058933e
 	platform/FR-025/S4	311fa7e462d3
 	platform/FR-025/S5	7e160ff23743
@@ -3421,6 +3421,22 @@ platform/FR-054	94eb2becc339
 	platform/FR-054/S2	aadd355033da
 	platform/FR-054/S3	da8108c49f3d
 	platform/FR-054/S4	bd9a185c8c10
+platform/FR-060	3f7357f69f4f
+	platform/FR-060/S1	4e13cda1d5fd
+	platform/FR-060/S2	2fc09d7c8009
+	platform/FR-060/S3	d9f46f9e9fc5
+platform/FR-061	c412509930e7
+	platform/FR-061/S1	c9406a204f42
+	platform/FR-061/S2	b6d5fd3ab182
+	platform/FR-061/S3	24f691fa0d46
+platform/FR-062	836c64aa21bb
+	platform/FR-062/S1	4c7176c21220
+	platform/FR-062/S2	e42a06a51ac7
+platform/FR-063	7fff5479c0e8
+	platform/FR-063/S1	e006a44518fb
+	platform/FR-063/S2	792d1321c685
+platform/FR-064	8239a9c59375
+	platform/FR-064/S1	d35be116d7e5
 routing/FR-001	42fb9615017b
 	routing/FR-001/S1	e6d3ac3199d1
 	routing/FR-001/S2	259ba1e4cc9d

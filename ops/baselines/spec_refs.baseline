@@ -7,6 +7,9 @@ Pkg.Config
 Fixture.Flow
 Pkg.Config.get/1
 Pkg.Worker
+Pkg.Public
+Pkg.Behaviour
+Pkg.Helper
 Shop.Basket
 Shop.Orders
 apps/axonn/lib/axonn/gone.ex

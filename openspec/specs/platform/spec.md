@@ -877,8 +877,8 @@ counts whether it names an `Axonn`, `AxonnWeb` or `AxonnAdminWeb` module
 in full, through an alias, or in any form `platform/FR-003` counts.
 
 - A product file SHALL name a framework or platform module only when that
-  module is exported in `ops/contexts.exs` or listed under `public:` in
-  `ops/layers.exs`.
+  module is exported in `ops/contexts.exs`, or is in the public or
+  extension tier of its package (`platform/FR-060`).
 - A framework, platform or library file SHALL NOT name a product module.
 - A library file SHALL NOT name a framework or platform module.
 
@@ -889,11 +889,11 @@ then `layer violations: <count>`. In `mode: :report` it SHALL exit 0. In
 umbrella's declaration SHALL be `:blocking` once the port is complete.
 
 #### Scenario: a product file naming a private platform module is flagged {#platform/FR-025/S1}
-- **WHEN** a product file names an exported platform module, an unexported platform module and a product module
-- **THEN** the only violation is `private`, naming that file and the unexported module
+- **WHEN** a product file names an exported platform module, an internal platform module and a product module
+- **THEN** the only violation is `private`, naming that file and the internal module
 
 #### Scenario: a framework file naming a product module is flagged {#platform/FR-025/S2}
-- **WHEN** an engine file names a product module through an alias, and also names an unexported platform module, and a web shell file names a product `AxonnWeb` module
+- **WHEN** an engine file names a product module through an alias, and also names an internal platform module, and a web shell file names a product `AxonnWeb` module
 - **THEN** both product references are `upward` violations
 - **AND** the engine's reference to the platform module is not a violation
 
@@ -1135,3 +1135,105 @@ whether written or added.
 - **GIVEN** a resource that names the extension but not `Axonn.Resource`
 - **WHEN** it compiles
 - **THEN** the build fails, naming `Axonn.Resource`
+
+### Requirement: `platform/FR-060` — every package module is public, extension or internal, and the tier is read from the module
+
+Every module under a package's `lib` SHALL be in exactly one tier:
+
+- **internal**: its moduledoc metadata says `tier: :internal`, or it sets
+  `@moduledoc false`;
+- **extension**: its moduledoc metadata says `tier: :extension` (a
+  behaviour, a `use` macro or a Spark extension a product implements or
+  declares with);
+- **public**: any other module with a `@moduledoc`.
+
+The layers check SHALL treat a module as nameable from another package or a
+product only when it is public or extension. No hand-kept list of public
+modules SHALL exist beside the tiers. A module with no `@moduledoc` at all
+SHALL be reported, naming the file and the two attributes that place it.
+
+#### Scenario: an internal module named across packages is a violation {#platform/FR-060/S1}
+- **WHEN** a product file names `Pkg.Public`, `Pkg.Behaviour` (`tier: :extension`) and `Pkg.Helper` (`tier: :internal`)
+- **THEN** the only violation is `private Pkg.Helper`
+
+#### Scenario: a module with no moduledoc is placed by its author {#platform/FR-060/S2}
+- **WHEN** a package adds a module with neither `@moduledoc` text nor `@moduledoc false`
+- **THEN** the check fails naming the file and saying to write a moduledoc, with `tier: :extension` or `tier: :internal` where it is not public
+
+#### Scenario: the docs and the check agree {#platform/FR-060/S3}
+- **WHEN** a package's docs are built and its tiers are read
+- **THEN** every module ExDoc lists is public or extension, extension modules are grouped together, and every internal module is absent from the docs
+
+### Requirement: `platform/FR-061` — each package's API is a committed snapshot, and a break is written in its changelog
+
+Each package SHALL commit an `api.snapshot` written by a tool from its
+source: one row per public or extension module, per public function with its
+arity, per callback, and per DSL section, entity and option. The check SHALL
+fail when the snapshot differs from what the tool would write, naming the
+rows and the command that rewrites it. When the rewrite removes or changes a
+row, the package's changelog SHALL carry a `Breaking` entry under its next
+version naming that row; otherwise the check SHALL fail naming the row.
+
+#### Scenario: an added function only needs the snapshot rewritten {#platform/FR-061/S1}
+- **WHEN** a public module gains `run/2` beside `run/1` and the snapshot is rewritten
+- **THEN** the check passes with no changelog entry
+
+#### Scenario: a removed function needs a Breaking entry {#platform/FR-061/S2}
+- **WHEN** a public module's `run/1` is removed and the snapshot is rewritten without a changelog entry
+- **THEN** the check fails naming `run/1` and the changelog
+- **AND** with a `Breaking` entry naming `run/1` it passes
+
+#### Scenario: a DSL option rename is a break {#platform/FR-061/S3}
+- **WHEN** a Spark entity's option `retries` is renamed `attempts`
+- **THEN** the snapshot shows one removed and one added option row, and the check requires a `Breaking` entry for `retries`
+
+### Requirement: `platform/FR-062` — a product draws, routes and mounts the shell through three facades
+
+The web kit SHALL let a product:
+
+- draw every shell component after one `use` of the shell's UI module;
+- mount the shell's browser, authentication and tenant pipelines with one
+  router macro;
+- attach every shell live hook with one `on_mount` module.
+
+The shell's component, plug and live-hook modules SHALL be internal. A
+product SHALL need no other web-kit module to render a page, route it behind
+the shell's sign-in, and run it in a tenant's live session.
+
+#### Scenario: a fixture product renders a signed-in page through the facades alone {#platform/FR-062/S1}
+- **GIVEN** a fixture product whose router, layout and one LiveView name only the three facades
+- **WHEN** a signed-in member opens the page, opens its dialog and switches its tabs
+- **THEN** the page answers inside the member's tenant, the dialog opens, the tab's panel shows, and the layers check reports no violation in the fixture
+
+#### Scenario: a component module is not nameable {#platform/FR-062/S2}
+- **WHEN** a product file names a single shell component module directly
+- **THEN** the layers check reports it as `private`, and its fix names the UI facade
+
+### Requirement: `platform/FR-063` — a package's DSL is documented from its declaration and its errors name the fix
+
+Every Spark extension in a package's extension tier SHALL have a DSL
+reference in the package's docs generated from its declaration, and the
+check SHALL fail when the reference differs from what the generator would
+write. Every DSL error a package raises at compile time SHALL name the DSL
+path it is about and say what to write instead.
+
+#### Scenario: a new option appears in the reference {#platform/FR-063/S1}
+- **WHEN** a Spark entity gains an option and the reference is not regenerated
+- **THEN** the check fails naming the extension and the command that regenerates its reference
+
+#### Scenario: a verifier error points at the line and the fix {#platform/FR-063/S2}
+- **WHEN** a product declares a pipeline whose stage names a role it never declared
+- **THEN** compilation fails with an error naming the `stages` path, the stage, the missing role, and the declaration to add
+
+### Requirement: `platform/FR-064` — compile-time coupling between modules only goes down
+
+Each umbrella app and package SHALL have a ceiling on its count of
+compile-connected dependencies (`mix xref graph --label compile-connected`).
+When the count rises above the ceiling, the check SHALL report it as a
+finding naming the modules whose edges are new, and SHALL NOT fail for it
+(`testing/FR-059`). The ceiling SHALL only go down, as the other ceilings
+do (`verification/FR-050`).
+
+#### Scenario: a new compile-time edge is caught {#platform/FR-064/S1}
+- **WHEN** a module starts calling another module's macro at compile time, raising the app's count by one
+- **THEN** the check reports a finding naming the two modules and the ceiling, and exits 0 for it
