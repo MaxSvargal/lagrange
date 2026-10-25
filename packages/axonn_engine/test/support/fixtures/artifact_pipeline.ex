@@ -132,7 +132,7 @@ end
 
 defmodule Axonn.Engine.Test.FactPipeline do
   @moduledoc """
-  A pipeline declaring one product fact, `:brief`, and no `:shape`
+  A pipeline declaring one product fact, `:memo`, and no `:shape`
   (`agents/FR-540`). Registered in `config/test.exs` only.
   """
   use Axonn.Engine.Pipeline.Dsl
@@ -150,8 +150,8 @@ defmodule Axonn.Engine.Test.FactPipeline do
   end
 
   artifacts do
-    artifact :brief do
-      label("Brief")
+    artifact :memo do
+      label("Memo")
       stored(:inline)
       extract({ArtifactHooks, :plan})
     end
