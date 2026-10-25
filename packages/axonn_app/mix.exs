@@ -9,6 +9,7 @@ defmodule AxonnApp.MixProject do
       version: @version,
       elixir: "~> 1.18",
       start_permanent: false,
+      compilers: [:boundary | Mix.compilers()],
       deps: deps(),
       lockfile: lockfile(),
       description:
@@ -37,6 +38,7 @@ defmodule AxonnApp.MixProject do
 
   defp deps do
     [
+      {:boundary, "~> 0.10", runtime: false},
       {:gatehouse, path: "../gatehouse", only: :test},
       {:ash, "~> 3.0"},
       {:lazy_html, "~> 0.1", optional: true},

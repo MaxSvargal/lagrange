@@ -1,5 +1,6 @@
 if Code.ensure_loaded?(Igniter) do
   defmodule Mix.Tasks.AxonnPayments.Install do
+    use Boundary, classify_to: AxonnPayments
     @example "mix igniter.install axonn_payments"
     @moduledoc """
     Adds one-off payments through the providers `AxonnPayments.Provider`

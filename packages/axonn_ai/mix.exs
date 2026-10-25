@@ -9,6 +9,7 @@ defmodule AxonnAi.MixProject do
       version: @version,
       elixir: "~> 1.17",
       start_permanent: false,
+      compilers: [:boundary | Mix.compilers()],
       deps: deps(),
       lockfile: lockfile(),
       description:
@@ -37,6 +38,7 @@ defmodule AxonnAi.MixProject do
 
   defp deps do
     [
+      {:boundary, "~> 0.10", runtime: false},
       {:gatehouse, path: "../gatehouse", only: :test},
       {:req, "~> 0.5"},
       {:plug, "~> 1.15"},

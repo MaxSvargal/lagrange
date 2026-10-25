@@ -1,5 +1,6 @@
 if Mix.env() == :test do
   defmodule Axonn.Examples.Routes do
+    use Boundary, top_level?: true, check: [in: false, out: false]
     @moduledoc """
     `use Axonn.Examples.Routes, router: R, endpoint: E, case: C, role: role, requires: hooks, sign_in: path`
     derives, for every live route of `R`, a signed-out visit and a signed-in

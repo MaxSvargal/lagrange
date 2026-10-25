@@ -1,5 +1,6 @@
 if Code.ensure_loaded?(Igniter) do
   defmodule Mix.Tasks.AxonnAi.Install.Assistant do
+    use Boundary, classify_to: AxonnAi
     @example "mix axonn_ai.install.assistant"
     @moduledoc """
     Gives the chat tools that act as the person asking (`design/FR-343`):
