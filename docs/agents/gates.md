@@ -15,14 +15,14 @@ The steps are the aliases in `mix.exs`; this page is why they sit where they do.
 | — | nightly | full properties, fuzzing, chaos, soak |
 | — | weekly | fault-injection audit, escape rate, judge calibration |
 
-Compiler warnings are failures. An unexpected migration is a spec
+Compiler warnings fail. An unexpected migration is a spec
 violation.
 
 ## Which gate runs what
 
-`Ops.Gates` (`ops/lib/gates.ex`) names the steps, their prerequisites, their
-diff scope and their fixes. The table below is generated from it: `mix gates.check` fails when the two differ or when a step
-declares no fix, and `mix gates.check --write` regenerates it.
+`Ops.Gates` (`ops/lib/gates.ex`) names each step's prerequisites, scope and
+fix. `mix gates.check --write` generates the table below; `mix gates.check`
+fails on a difference or a step with no fix.
 
 <!-- gates:start -->
 `mix precommit`:
@@ -42,8 +42,8 @@ declares no fix, and `mix gates.check --write` regenerates it.
 | `canvas_editor` | the editor engine's own node tests | diff |  |  | edit the failing test above, under packages/canvas-editor/ |
 | `source_rules` | the rules about source text (`testing/FR-026`) | diff | `compile` | security | edit each file:line above, or permit it in its rule |
 | `shellcheck` | shell scripts pass shellcheck at warning severity | diff |  |  | edit each file:line shellcheck printed above |
-| `ansible_lint` | the Ansible tree passes ansible-lint at the production profile | diff |  |  | edit each file:line ansible-lint printed above |
-| `skill_budget` | model-invoked skill descriptions stay within 560 words; the router names every typed skill | diff |  |  | edit the skill above: shorten its description, set `disable-model-invocation: true`, or name it in .claude/skills/axonn/SKILL.md |
+| `ansible_lint` | the Ansible tree passes ansible-lint, production profile | diff |  |  | edit each file:line above |
+| `skill_budget` | model-invoked skill descriptions stay within 560 words; the router names every typed skill | diff |  |  | edit the skill above: shorten its description, set `disable-model-invocation: true`, or route it in .claude/skills/axonn/SKILL.md |
 | `package_tests` | a framework package's tests stay standalone, keyed and unhurried; overflow is reported (`testing/FR-006` to `FR-010`) | diff |  |  | edit each file:line above; a reported ceiling overflow needs no edit |
 | `product_tests` | framework form, keyed, sync reason; a test.ceiling overflow is reported (`testing/FR-011`..`FR-015`) | diff |  |  | edit each file:line above; a reported ceiling overflow needs no edit |
 | `quarantine` | quarantine tags are owned and dated; the cap is reported (`testing/FR-050`) | whole |  |  | edit fix the test above, drop its tag |
@@ -57,14 +57,14 @@ declares no fix, and `mix gates.check --write` regenerates it.
 | `reference_layers` | no relationship points to a higher layer (`platform/FR-032`) | diff | `compile` |  | edit the relationship above: invert it, or hold the id as data |
 | `context_exports` | names only exports; a list off its ceiling is reported (`platform/FR-003`) | diff | `compile` |  | edit the reference above: name an export, or list it in ops/contexts.exs |
 | `boundary_opt_outs` | boundary opt-outs past an app's row are reported (`verification/FR-057`) | diff | `compile` |  | edit the module above: declare its Boundary `deps:` and `exports:` instead |
-| `package_surface` | a package's unused exports and options, logic as data, stray env reads and kit calls off its surface are reported (`platform/FR-040`..`FR-042`, `testing/FR-055`) | diff |  |  | edit the export, option or read above: use, hide or delete it |
-| `rule_tests` | test files that enforce a declaration rule from outside are reported against their baseline (`testing/FR-085`) | diff |  |  | edit the rule above: move it into its DSL's verifier, or add or remove its row in ops/baselines/rule_tests.tsv |
+| `package_surface` | a package's unused exports and options, logic as data, stray env reads and off-surface kit calls are reported (`platform/FR-040`..`FR-042`, `testing/FR-055`) | diff |  |  | edit the export, option or read above: use, hide or delete it |
+| `rule_tests` | tests enforcing a declaration rule from outside are reported against a baseline (`testing/FR-085`) | diff |  |  | edit the rule above: move it into its DSL's verifier, or its row in ops/baselines/rule_tests.tsv |
 | `effects.check` | external calls and after-commit enqueues from a resource change past the allowance (`platform/FR-023`) | whole | `compile` |  | edit each file:line above: declare it in the resource's `effects`; drop stale baseline lines |
-| `axonn.observability.check` | every metric name reads back to a declaration; ports go through their door (`observability/FR-002`) | whole | `compile` |  | edit each name or file:line above: name a declared target, or call the port through `Binding.call/3` |
+| `axonn.observability.check` | every metric name reads back to a declaration; ports go through their door (`observability/FR-002`) | whole | `compile` |  | edit each name or file:line above: name a declared target, or call the port via `Binding.call/3` |
 | `lint.max_runs` | a bare `max_runs:` literal past its ceiling is reported (`verification/FR-019`) | diff | `compile` |  | edit each file:line above: drop the literal or state its reason in a comment |
 | `lint.untested_actions` | untested write actions stay within a ceiling (`testing/FR-077`) | diff | `compile` |  | edit each action above: test it |
 | `usage_rules` | the generated skills match the usage rules they come from (`verification/FR-055`) | diff | `compile` |  | run `mix usage_rules.sync --yes`; `mix fix` runs it |
-| `ash_codegen` | each touched project's snapshots and migrations match its resources (`platform/FR-047`) | diff | `compile` |  | edit the resource above, or run `mix ash.codegen <name>` with the project's `--domains`, `--snapshot-path`, `--migration-path` |
+| `ash_codegen` | touched projects' snapshots and migrations match their resources (`platform/FR-047`) | diff | `compile` |  | edit the resource above, or run `mix ash.codegen <name>` with the project's domains and paths |
 | `openspec.ash.sync` | derived spec zones match the resources | whole | `compile` |  | run `mix openspec.ash.sync`; `mix fix` runs it |
 
 `mix prepush`:
@@ -85,8 +85,8 @@ declares no fix, and `mix gates.check --write` regenerates it.
 | `canvas_editor` | the editor engine's own node tests | whole |  |  | edit the failing test above, under packages/canvas-editor/ |
 | `source_rules` | the rules about source text (`testing/FR-026`) | whole | `compile` | security | edit each file:line above, or permit it in its rule |
 | `shellcheck` | shell scripts pass shellcheck at warning severity | whole |  |  | edit each file:line shellcheck printed above |
-| `ansible_lint` | the Ansible tree passes ansible-lint at the production profile | whole |  |  | edit each file:line ansible-lint printed above |
-| `skill_budget` | model-invoked skill descriptions stay within 560 words; the router names every typed skill | whole |  |  | edit the skill above: shorten its description, set `disable-model-invocation: true`, or name it in .claude/skills/axonn/SKILL.md |
+| `ansible_lint` | the Ansible tree passes ansible-lint, production profile | whole |  |  | edit each file:line above |
+| `skill_budget` | model-invoked skill descriptions stay within 560 words; the router names every typed skill | whole |  |  | edit the skill above: shorten its description, set `disable-model-invocation: true`, or route it in .claude/skills/axonn/SKILL.md |
 | `package_tests` | a framework package's tests stay standalone, keyed and unhurried; overflow is reported (`testing/FR-006` to `FR-010`) | whole |  |  | edit each file:line above; a reported ceiling overflow needs no edit |
 | `product_tests` | framework form, keyed, sync reason; a test.ceiling overflow is reported (`testing/FR-011`..`FR-015`) | whole |  |  | edit each file:line above; a reported ceiling overflow needs no edit |
 | `quarantine` | quarantine tags are owned and dated; the cap is reported (`testing/FR-050`) | whole |  |  | edit fix the test above, drop its tag |
@@ -101,14 +101,14 @@ declares no fix, and `mix gates.check --write` regenerates it.
 | `context_exports` | names only exports; a list off its ceiling is reported (`platform/FR-003`) | whole | `compile` |  | edit the reference above: name an export, or list it in ops/contexts.exs |
 | `layers` | no wrong-way layer reference above the ceiling (`platform/FR-025`, `platform/FR-046`) | whole | `compile` |  | edit the reference above: name a lower layer's public module |
 | `boundary_opt_outs` | boundary opt-outs past an app's row are reported (`verification/FR-057`) | whole | `compile` |  | edit the module above: declare its Boundary `deps:` and `exports:` instead |
-| `package_surface` | a package's unused exports and options, logic as data, stray env reads and kit calls off its surface are reported (`platform/FR-040`..`FR-042`, `testing/FR-055`) | whole |  |  | edit the export, option or read above: use, hide or delete it |
-| `rule_tests` | test files that enforce a declaration rule from outside are reported against their baseline (`testing/FR-085`) | whole |  |  | edit the rule above: move it into its DSL's verifier, or add or remove its row in ops/baselines/rule_tests.tsv |
+| `package_surface` | a package's unused exports and options, logic as data, stray env reads and off-surface kit calls are reported (`platform/FR-040`..`FR-042`, `testing/FR-055`) | whole |  |  | edit the export, option or read above: use, hide or delete it |
+| `rule_tests` | tests enforcing a declaration rule from outside are reported against a baseline (`testing/FR-085`) | whole |  |  | edit the rule above: move it into its DSL's verifier, or its row in ops/baselines/rule_tests.tsv |
 | `effects.check` | external calls and after-commit enqueues from a resource change past the allowance (`platform/FR-023`) | whole | `compile` |  | edit each file:line above: declare it in the resource's `effects`; drop stale baseline lines |
-| `axonn.observability.check` | every metric name reads back to a declaration; ports go through their door (`observability/FR-002`) | whole | `compile` |  | edit each name or file:line above: name a declared target, or call the port through `Binding.call/3` |
+| `axonn.observability.check` | every metric name reads back to a declaration; ports go through their door (`observability/FR-002`) | whole | `compile` |  | edit each name or file:line above: name a declared target, or call the port via `Binding.call/3` |
 | `lint.max_runs` | a bare `max_runs:` literal past its ceiling is reported (`verification/FR-019`) | whole | `compile` |  | edit each file:line above: drop the literal or state its reason in a comment |
 | `lint.untested_actions` | untested write actions stay within a ceiling (`testing/FR-077`) | whole | `compile` |  | edit each action above: test it |
 | `usage_rules` | the generated skills match the usage rules they come from (`verification/FR-055`) | whole | `compile` |  | run `mix usage_rules.sync --yes` |
-| `ash_codegen` | each touched project's snapshots and migrations match its resources (`platform/FR-047`) | whole | `compile` |  | edit the resource above, or run `mix ash.codegen <name>` with the project's `--domains`, `--snapshot-path`, `--migration-path` |
+| `ash_codegen` | touched projects' snapshots and migrations match their resources (`platform/FR-047`) | whole | `compile` |  | edit the resource above, or run `mix ash.codegen <name>` with the project's domains and paths |
 | `openspec.ash.sync` | derived spec zones match the resources | whole | `compile` |  | run `mix openspec.ash.sync` |
 | `openspec.check` | every OpenSpec and docs process check | whole | `compile` |  | edit what the Fix: line under each failing check above names |
 | `sandbox.prewarm_audit` | the generated apps' template lock against OSV | whole | `compile` | security | edit the advisory above: bump the template lock in range |
@@ -183,7 +183,7 @@ declares no fix, and `mix gates.check --write` regenerates it.
   `_build/prepush.passed`).
 - **Only a Claude Code session's commit runs `precommit`**, via the `elixir`
   plugin's hook; `.githooks/` has `commit-msg` and `pre-push`.
-- **`test` is not in `precommit`:** the suite made each commit wait minutes.
+- **`test` is not in `precommit`**: it made each commit wait minutes.
 - **Every step is a check, never a mutation**: `mix format` or `mix
   deps.unlock --unused` as a step could not fail. (check: apps/axonn/test/mix_tasks/openspec_check_wiring_test.exs)
 - **No step runs twice on one path** (commit, push, trunk push, loop);
@@ -222,8 +222,7 @@ declares no fix, and `mix gates.check --write` regenerates it.
   `docker/run-routing-tests.sh`, `:linux_bind_mount` on Linux, naming skips.
 - **No gate calls a model**; only `mix test.live` runs `:integration_cli`.
 - **`pre-push` unsets git's hook environment** (`GIT_DIR`,
-  `GIT_INDEX_FILE`), which would point the suites' temporary repositories at
-  this one.
+  `GIT_INDEX_FILE`), which would aim the suites' scratch repositories here.
 - **A push to `main` needs ssh keepalives**, or it dies silently with exit
   141 during `prepush`: `GIT_SSH_COMMAND="ssh -o ServerAliveInterval=20 -o
   ServerAliveCountMax=200"`, then `git rev-list --count origin/main..HEAD`
