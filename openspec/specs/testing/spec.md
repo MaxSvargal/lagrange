@@ -2028,3 +2028,59 @@ SHALL be reported. The check SHALL never fail a gate.
 #### Scenario: a moved rule leaves the baseline {#testing/FR-085/S2}
 - **WHEN** a baselined file's rule moves into a verifier and the file is deleted
 - **THEN** the check reports the stale row until it is removed, and passes
+
+### Requirement: `testing/FR-081` — every serial test module gives a reason from a closed list, and their number only falls
+
+An `async: false` test module in any test tree of the repository SHALL carry
+a `# Sync:` line whose reason begins with a declared shared resource
+(`testing/FR-027`) or one of the intrinsic reasons: `compiles_modules` (it
+defines modules in the node's code server), `node_cwd` (it changes the node's
+working directory), `production_host` (it grades the one production host).
+The test check SHALL refuse any other reason, naming the file and line and
+listing the accepted ones. The number of `async: false` modules across all
+trees SHALL be held by a ceiling that only falls, reported per tree; an
+overflow is a finding and SHALL NOT fail the check (`testing/FR-059`).
+
+#### Scenario: a free-text reason is refused {#testing/FR-081/S1}
+- **WHEN** a package test module is `async: false` with `# Sync: fails when run async`
+- **THEN** the check fails naming the file and line and the accepted reasons
+
+#### Scenario: an intrinsic reason passes {#testing/FR-081/S2}
+- **WHEN** a module that defines fixture modules at runtime is `async: false` with `# Sync: compiles_modules`
+- **THEN** the check passes it
+
+#### Scenario: a new serial module over the ceiling is reported {#testing/FR-081/S3}
+- **WHEN** a module with an accepted reason is added to a tree already at its ceiling
+- **THEN** the check reports a finding naming the tree, the count and the ceiling, and exits 0 for it
+
+### Requirement: `testing/FR-082` — a call into a process the application started runs as the calling test
+
+When a test, or a process running as a test (`testing/FR-029`), calls a
+long-lived process the application started, that process SHALL read the
+calling test's configuration overrides and port bindings while it handles
+that call, and the test's sandbox connection for any query it makes during
+the call. Between calls, and for calls from other tests, it SHALL read its
+own defaults or the other caller's. A build for `:prod` SHALL contain no
+such lookup.
+
+#### Scenario: two async tests reach one launcher with different drivers {#testing/FR-082/S1}
+- **GIVEN** two async tests that bind different fake drivers for the application's launcher
+- **WHEN** each asks the launcher to start a sandbox at the same time
+- **THEN** each request reaches its own test's fake driver, and neither sees the other's
+
+#### Scenario: a production build has no lookup {#testing/FR-082/S2}
+- **WHEN** the platform is compiled for `:prod`
+- **THEN** no long-lived process module contains the call-scoped owner lookup
+
+### Requirement: `testing/FR-083` — a test that commits cleans up only the tenants it created
+
+A test that runs outside the SQL sandbox so that its transactions commit
+SHALL create its own tenants and, when it ends, SHALL delete only rows that
+belong to those tenants, and rows it created that belong to no tenant,
+by key. It SHALL NOT truncate or delete rows it did not create. Such a test
+SHALL be able to run beside async sandboxed tests.
+
+#### Scenario: a concurrency test runs beside an async test {#testing/FR-083/S1}
+- **GIVEN** an async sandboxed test reading its own tenant's rows, and a committing concurrency test racing two writers on its own tenant
+- **WHEN** both run at the same time
+- **THEN** both pass, and after the concurrency test ends no row of its tenants remains and every row of other tenants does

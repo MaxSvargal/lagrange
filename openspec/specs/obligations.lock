@@ -5526,6 +5526,15 @@ testing/FR-080	93fe6ff23619
 	testing/FR-080/S4	0b7bfeb7462b
 	testing/FR-080/S5	bb2ec565e7be
 	testing/FR-080/S6	267c7c28c4b7
+testing/FR-081	94dac065a1ca
+	testing/FR-081/S1	e3b9ed4e2623
+	testing/FR-081/S2	7bc6cf35f874
+	testing/FR-081/S3	5d55789cc27f
+testing/FR-082	3e29cbdf65a4
+	testing/FR-082/S1	9c26a8058b55
+	testing/FR-082/S2	ce446990fd25
+testing/FR-083	380ff048e235
+	testing/FR-083/S1	b8858d8bf461
 testing/FR-084	09861f392f93
 	testing/FR-084/S1	b17cd9161613
 	testing/FR-084/S2	6fbd0571228e
