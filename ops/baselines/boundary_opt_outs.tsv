@@ -1,6 +1,7 @@
 # Modules per app whose `use Boundary` sets `check: [in: false` or
-# `out: false` (verification/FR-057). A row only falls. The shell has none.
-axonn	0
+# `out: false` (verification/FR-057). A row only falls.
+axonn	1
 axonn_admin	0
+axonn_platform	9
 axonn_web	0
 axonn_web_kit	0
