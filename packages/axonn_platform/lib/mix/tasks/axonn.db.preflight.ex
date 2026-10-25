@@ -26,6 +26,9 @@ defmodule Mix.Tasks.Axonn.Db.Preflight do
   compose service and wait for it -- opt in, so the operator who wants that
   convenience has said so, and the one who does not gets a command to copy.
 
+  The compose file is `config :axonn_platform, :dev_compose` (a path from the
+  repository root). Unset, nothing is started and the task only reports.
+
   ## Scope
 
   `apps/axonn`'s own suite does not need this: `mix axonn.test.container`
@@ -43,7 +46,6 @@ defmodule Mix.Tasks.Axonn.Db.Preflight do
   # pool -- the thing this task exists to check before it happens.
   @requirements ["app.config"]
 
-  @compose "docker/compose.dev.yml"
   @service "postgres"
   @connect_timeout 2_000
   @autostart_timeout 60_000
@@ -59,7 +61,7 @@ defmodule Mix.Tasks.Axonn.Db.Preflight do
         :ok
 
       {:error, reason} ->
-        if System.get_env("AXONN_DB_AUTOSTART") in ~w(1 true) do
+        if Axonn.Env.get("AXONN_DB_AUTOSTART") in ~w(1 true) do
           autostart(host, port, reason)
         else
           Mix.raise(unreachable_message(host, port, reason))
@@ -82,9 +84,10 @@ defmodule Mix.Tasks.Axonn.Db.Preflight do
   end
 
   defp autostart(host, port, reason) do
-    root = repo_root()
+    compose = Axonn.Config.get_env(:axonn_platform, :dev_compose)
+    root = compose && repo_root(compose)
 
-    if is_nil(root) or not File.exists?(Path.join(root, @compose)) do
+    if is_nil(root) do
       Mix.raise(unreachable_message(host, port, reason))
     end
 
@@ -97,10 +100,10 @@ defmodule Mix.Tasks.Axonn.Db.Preflight do
       """)
     end
 
-    Mix.shell().info("==> starting the #{@service} service from #{@compose}")
+    Mix.shell().info("==> starting the #{@service} service from #{compose}")
 
     {out, status} =
-      System.cmd("docker", ["compose", "-f", @compose, "up", "-d", @service],
+      System.cmd("docker", ["compose", "-f", compose, "up", "-d", @service],
         cd: root,
         stderr_to_stdout: true
       )
@@ -111,12 +114,12 @@ defmodule Mix.Tasks.Axonn.Db.Preflight do
 
     # ⚠️ Polls the port rather than trusting `up -d`: Postgres refuses TCP during
     # its init scripts while accepting unix-socket connections.
-    wait_for(host, port)
+    wait_for(host, port, compose)
   end
 
   # ⚠️ A deadline, not a countdown: an attempt costs anywhere from microseconds
   # (`:econnrefused`) to the full connect timeout (a port that stalls).
-  defp wait_for(host, port) do
+  defp wait_for(host, port, compose) do
     fn ->
       case reachable?(host, port) do
         :ok -> {:halt, :ok}
@@ -130,16 +133,16 @@ defmodule Mix.Tasks.Axonn.Db.Preflight do
         :ok
 
       {:timeout, _refused} ->
-        exhausted(host, port)
+        exhausted(host, port, compose)
     end
   end
 
-  defp exhausted(host, port) do
+  defp exhausted(host, port, compose) do
     Mix.raise("""
     Started the #{@service} service, but #{host}:#{port} never began accepting
     connections within #{div(@autostart_timeout, 1_000)}s.
 
-        docker compose -f #{@compose} logs #{@service}
+        docker compose -f #{compose} logs #{@service}
     """)
   end
 
@@ -147,8 +150,8 @@ defmodule Mix.Tasks.Axonn.Db.Preflight do
   # `__DIR__`, which is a compile-time path and is wrong for anyone who moved
   # or vendored the checkout. Returns nil rather than raising, so the caller
   # can fall back to the message that needs no root at all.
-  defp repo_root do
-    Enum.find(ancestors(File.cwd!()), &File.exists?(Path.join(&1, @compose)))
+  defp repo_root(compose) do
+    Enum.find(ancestors(File.cwd!()), &File.exists?(Path.join(&1, compose)))
   end
 
   defp ancestors(dir) do
@@ -167,6 +170,24 @@ defmodule Mix.Tasks.Axonn.Db.Preflight do
   defp describe(:timeout), do: "no response within #{div(@connect_timeout, 1_000)}s"
   defp describe(reason), do: :inet.format_error(reason)
 
+  defp start_hint do
+    case Axonn.Config.get_env(:axonn_platform, :dev_compose) do
+      nil ->
+        "Start the database this suite is configured for."
+
+      compose ->
+        """
+        Start the development server, from the repository root:
+
+            docker compose -f #{compose} up -d #{@service}
+
+        Or have this step start it for you, every run:
+
+            AXONN_DB_AUTOSTART=1 mix test
+        """
+    end
+  end
+
   defp unreachable_message(host, port, reason) do
     """
     Nothing is accepting connections on #{host}:#{port} (#{describe(reason)}).
@@ -174,13 +195,7 @@ defmodule Mix.Tasks.Axonn.Db.Preflight do
     The product's repo is configured for that address, so every test that touches the
     database will fail, and none of them will say why.
 
-    Start the development server, from the repository root:
-
-        docker compose -f #{@compose} up -d #{@service}
-
-    Or have this step start it for you, every run:
-
-        AXONN_DB_AUTOSTART=1 mix test
+    #{start_hint()}
 
     Or point the suite somewhere else, from a file rather than the command line
     (`AXONN_DB_PASS` lives beside these, and a value on a command line is in
