@@ -30,6 +30,7 @@ defmodule Ops.DiffScope do
   | `test_put_env`    | is a `*_test.exs` under `apps/*/test`, `packages/*/test`, or an `.ex` under `apps/*/test/support` or `packages/*/test/support`; a changed check module runs it whole | those files |
   | `journey_acts`    | is a journey test under `apps/axonn_web/test/axonn_web/browser` or `journeys`, the hook baseline, an `.ex` under `apps/axonn_web/lib`, the journey kit, or the check's module | the tree |
   | `ash_codegen`     | is under a migration-owning project's `lib/`, `priv/resource_snapshots/` or `priv/repo/migrations/`; a changed `config/` runs it whole | those projects |
+  | `migrations.check` | is under an app's or package's `priv/repo/migrations/`, or is the task | the migrations added against `main` |
   | `source_rules`    | is under `apps/*/lib`, `apps/*/dev`, `apps/*/assets/js`, `packages/*/lib`, a `test/` tree or `test.ceiling` of any app or package, the vendored design skill, the event-kind table's test, a `.sh`, or is a rule module | the tree |
   | `shellcheck`      | is a `.sh` that still exists, or is the script | those files |
   | `ansible_lint`    | is under `ops/ansible/`, or is `ops/scripts/ansible-lint.sh` | the Ansible tree |
@@ -42,7 +43,7 @@ defmodule Ops.DiffScope do
 
   @behaviour Gatehouse.Planner
 
-  @steps ~w(gettext format lint.comments lint.template_comments design.lint assets.stale vendor_tailwind canvas_editor lint.examples lint.tautology lint.max_runs lint.untested_actions domain_graph reference_layers boundary_opt_outs package_surface usage_rules package_tests product_tests gate_answers test_put_env journey_acts source_rules shellcheck ansible_lint skill_budget ash_codegen)
+  @steps ~w(gettext format lint.comments lint.template_comments design.lint assets.stale vendor_tailwind canvas_editor lint.examples lint.tautology lint.max_runs lint.untested_actions domain_graph reference_layers boundary_opt_outs package_surface usage_rules package_tests product_tests gate_answers test_put_env journey_acts source_rules shellcheck ansible_lint skill_budget ash_codegen migrations.check)
 
   @gettext_call ~r/\b(?:d|n|dn|p|dp|pn|dpn)?gettext(?:_noop)?\b/
 
@@ -84,6 +85,8 @@ defmodule Ops.DiffScope do
   @source_rules ~r{\A(?:(?:apps|packages)/[^/]+/(?:lib|test)/|(?:apps|packages)/[^/]+/test\.ceiling\z|apps/[^/]+/(?:dev|assets/js)/|apps/axonn/priv/design/frontend_design/|apps/axonn/test/axonn/engine/event_kind_test\.exs\z|ops/baselines/engine_product_words\.tsv\z|ops/lib/gates/source_rules|ops/lib/domain_graph\.ex\z|.+\.sh\z)}
 
   @codegen_source ~r{\A(packages/(?:axonn_platform|axonn_model_access|axonn_engine)|apps/axonn)/(?:lib/|priv/resource_snapshots/|priv/repo/migrations/)}
+
+  @migration_source ~r{\A(?:apps|packages)/[^/]+/priv/repo/migrations/}
 
   @gate_answer_test ~r{\A(?:apps|packages)/[^/]+/test/.+_test\.exs\z}
   @test_support ~r{\A(?:apps|packages)/[^/]+/test/support/.+\.ex\z}
@@ -225,6 +228,13 @@ defmodule Ops.DiffScope do
       true -> {:run, Enum.sort(dirs)}
     end
   end
+
+  def plan("migrations.check", paths, _read),
+    do:
+      when_any(
+        paths,
+        &(Regex.match?(@migration_source, &1) or &1 == "apps/axonn/dev/mix_tasks/migrations.check.ex")
+      )
 
   def plan("package_tests", paths, _read) do
     dirs = for path <- paths, [_, dir] <- [Regex.run(@package_test, path)], uniq: true, do: dir
