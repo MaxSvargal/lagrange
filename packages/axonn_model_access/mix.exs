@@ -91,7 +91,7 @@ defmodule AxonnModelAccess.MixProject do
       {:picosat_elixir, "~> 0.2"},
       {:ash_postgres, "~> 2.0"},
       {:ash_state_machine, "~> 0.2"},
-      {:ash_sandbox, "~> 0.1"},
+      {:ash_sandbox, "~> 0.2"},
       {:ex_sandbox,
        github: "FoundryStack/ex_sandbox",
        ref: "3e4458d3e810fd52e11f569e678ad6618b634e76",
