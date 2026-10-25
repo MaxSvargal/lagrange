@@ -16,6 +16,8 @@ defmodule Axonn.Platform.Release do
   env files, deploy logs and `ps`.
   """
 
+  require Logger
+
   alias Axonn.Platform.Release.Database
 
   @type step :: {String.t(), (-> step_result())}
@@ -89,24 +91,49 @@ defmodule Axonn.Platform.Release do
 
     {:ok, applied, _apps} =
       Ecto.Migrator.with_repo(repo(), fn repo ->
-        unbounded(repo, &Axonn.Platform.Migrations.migrate(repo, nil, dynamic_repo: &1))
+        run_bounded(repo, &Axonn.Platform.Migrations.migrate(repo, nil, dynamic_repo: &1))
       end)
 
     {:ok, applied}
   end
 
-  # The application role's `statement_timeout` (the `databases` role) bounds
-  # the application's statements; a migration may outrun it, so it runs on a
-  # pool of its own that lifts it.
-  defp unbounded(repo, fun) do
-    parameters = Keyword.put(repo.config()[:parameters] || [], :statement_timeout, "0")
-    {:ok, pid} = repo.start_link(name: nil, pool_size: 2, parameters: parameters)
+  @lock_attempts 6
+
+  @doc false
+  @spec run_bounded(module(), (pid() -> result)) :: result when result: term()
+  def run_bounded(repo, fun) do
+    parameters =
+      Keyword.merge(repo.config()[:parameters] || [],
+        statement_timeout: "15min",
+        lock_timeout: "5s"
+      )
+
+    {:ok, pid} =
+      repo.start_link(
+        name: nil,
+        pool: DBConnection.ConnectionPool,
+        pool_size: 2,
+        parameters: parameters
+      )
 
     try do
-      fun.(pid)
+      retry_lock_waits(fn -> fun.(pid) end, 1)
     after
       Supervisor.stop(pid)
     end
+  end
+
+  defp retry_lock_waits(fun, attempt) do
+    fun.()
+  rescue
+    error in Postgrex.Error ->
+      if error.postgres[:code] == :lock_not_available and attempt < @lock_attempts do
+        Logger.warning("migration lock wait gave up (attempt #{attempt}); retrying")
+        Process.sleep(attempt * 1_000)
+        retry_lock_waits(fun, attempt + 1)
+      else
+        reraise error, __STACKTRACE__
+      end
   end
 
   @doc """
@@ -119,7 +146,7 @@ defmodule Axonn.Platform.Release do
 
     {:ok, reverted, _apps} =
       Ecto.Migrator.with_repo(repo, fn repo ->
-        unbounded(
+        run_bounded(
           repo,
           &Ecto.Migrator.run(repo, Axonn.Platform.Migrations.paths(repo), :down,
             to: version,
