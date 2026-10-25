@@ -221,6 +221,8 @@ fun Gatehouse.PackageSurface.unused_options/2
 fun Gatehouse.PackageSurface.uses/1
 fun Gatehouse.PackageSurface.uses/2
 fun Gatehouse.Planner.function/1
+fun Gatehouse.Planner.plan/3
+fun Gatehouse.Planner.scoped?/1
 fun Gatehouse.Report.main/1
 fun Gatehouse.Report.main/2
 fun Gatehouse.Report.proposals/3
