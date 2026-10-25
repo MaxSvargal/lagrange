@@ -50,7 +50,7 @@ defmodule Axonn.Promoted.RunTheSerialTestsAsync.CommittingTenantTest do
     n
   end
 
-  @tag scenario: "testing/FR-083/S1-writers"
+  @tag subject: "testing/FR-083/concurrent-writers-keep-their-rows"
   test "two writers race on the test's own tenant and both commit" do
     tenant = Database.committing_tenant(Repo)
     parent = self()
@@ -68,7 +68,7 @@ defmodule Axonn.Promoted.RunTheSerialTestsAsync.CommittingTenantTest do
     assert count(tenant) == 40
   end
 
-  @tag scenario: "testing/FR-083/S1-delete"
+  @tag subject: "testing/FR-083/delete-removes-only-own-tenants"
   property "deleting a tenant removes its rows and keeps every other tenant's" do
     check all own <- integer(0..8),
               others <- list_of(integer(0..5), min_length: 1, max_length: 4),
