@@ -37,6 +37,7 @@ defmodule AxonnPlatform.MixProject do
       filter_modules: fn _module, meta -> meta[:tier] != :internal end,
       extras:
         ["README.md", "usage-rules.md"] ++
+          ["documentation/getting-started.md"] ++
           Path.wildcard("usage-rules/*.md") ++ Path.wildcard("documentation/dsls/*.md"),
       groups_for_extras: ["Usage rules": ~r/usage-rules/, DSLs: ~r{documentation/dsls}],
       groups_for_modules: [

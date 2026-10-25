@@ -39,6 +39,13 @@ defmodule Mix.Tasks.AxonnPlatform.InstallTest do
     """)
   end
 
+  test "the getting-started guide lists exactly the files the installer writes" do
+    guide = File.read!(Path.expand("../../../documentation/getting-started.md", __DIR__))
+    listed = for [_, path] <- Regex.scan(~r/^\| `([^`]+)` \|/m, guide), do: path
+
+    assert Enum.sort(listed) == Enum.sort(Map.keys(Axonn.Platform.Starter.files("my_product")))
+  end
+
   defp file_contents(path),
     do: Map.fetch!(Axonn.Platform.Starter.files("test"), path)
 end
