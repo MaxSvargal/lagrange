@@ -13,6 +13,7 @@ defmodule Axonn.Engine.Changes.CancelThreadRuns do
   `Axonn.Engine.Workers.RunReconcileWorker`, is the guarantee; this hook is the
   fast path that makes deletion feel immediate.
   """
+  @moduledoc tier: :internal
   use Ash.Resource.Change
 
   alias Axonn.Engine.Cancellation

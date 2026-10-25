@@ -5,6 +5,7 @@ defmodule Axonn.Engine.Changes.ReserveEnvironment do
   (`agents/FR-435`): the run keeps them while it waits to start, without
   holding the environment.
   """
+  @moduledoc tier: :internal
   use Ash.Resource.Change
 
   alias Axonn.Engine.Changes.HoldEnvironment

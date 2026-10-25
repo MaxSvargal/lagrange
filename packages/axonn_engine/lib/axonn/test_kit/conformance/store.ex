@@ -8,6 +8,7 @@ if Mix.env() == :test do
         use ExUnit.Case, async: true
         use Axonn.Engine.Store.Conformance, adapter: MyStore, opts: :my_opts
     """
+    @moduledoc tier: :internal
 
     defmacro __using__(opts) do
       quote bind_quoted: [opts: opts] do

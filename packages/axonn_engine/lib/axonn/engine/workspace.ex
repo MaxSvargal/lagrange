@@ -8,6 +8,7 @@ defmodule Axonn.Engine.Workspace do
   `resources: [project: ...]` names the project resource the engine's rows
   belong to, read at compile time.
   """
+  @moduledoc tier: :extension
 
   @type root :: String.t()
   @type attribution :: map()

@@ -9,6 +9,7 @@ defmodule Axonn.Engine.Validations.RunHome do
   `:admit_flow` (`agents/FR-464`): a flow has no conversation and runs in
   the tenant that admits it.
   """
+  @moduledoc tier: :internal
   use Ash.Resource.Validation
 
   alias Axonn.Engine.Pipelines

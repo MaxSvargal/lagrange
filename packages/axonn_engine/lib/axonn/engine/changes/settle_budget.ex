@@ -5,6 +5,7 @@ defmodule Axonn.Engine.Changes.SettleBudget do
   budget the caller names is kept only below that figure, so a caller can
   narrow a run and never widen it.
   """
+  @moduledoc tier: :internal
   use Ash.Resource.Change
 
   alias Axonn.Engine.Profiles

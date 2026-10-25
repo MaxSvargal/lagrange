@@ -4,6 +4,7 @@ defmodule Axonn.Engine.Invocation do
   (`agents/FR-438`), written by `Axonn.Engine.Changes.RecordInvocation` in the
   stage's `:record_account` transaction. Never updated.
   """
+  @moduledoc tier: :internal
   use Ash.Resource,
     domain: Axonn.Engine,
     data_layer: AshPostgres.DataLayer,

@@ -6,6 +6,7 @@ defmodule Axonn.Engine.PromptSource do
   that role none, and one with no named methods or answer fields has none.
   `run` is the engine's run row.
   """
+  @moduledoc tier: :extension
 
   @doc "The names of the inputs a stage of `role` is given from the product."
   @callback declared(role :: atom()) :: [String.t()]

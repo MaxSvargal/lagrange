@@ -7,6 +7,7 @@ defmodule Axonn.Engine.Evals.Experiments.Figures do
   A wall the person caused (`stopped_by_person`, `directive_mid_run`,
   `rerun_after_end`) is not an engine wall.
   """
+  @moduledoc tier: :internal
   import Ecto.Query, only: [from: 2]
   require Ash.Query
 

@@ -4,6 +4,7 @@ defmodule Axonn.Engine.Run.Changes.CancelChildren do
   cancellation, failure or stranding has committed (`agents/FR-468`). A
   detached child runs on.
   """
+  @moduledoc tier: :internal
   use Ash.Resource.Change
 
   alias Axonn.Engine.Cancellation

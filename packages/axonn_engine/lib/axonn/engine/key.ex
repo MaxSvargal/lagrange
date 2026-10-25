@@ -4,6 +4,7 @@ defmodule Axonn.Engine.Key do
   digest over named components, kept beside them so two keys can say which
   components they differ in.
   """
+  @moduledoc tier: :internal
 
   alias Axonn.Engine.Digest
 

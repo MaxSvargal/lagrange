@@ -42,6 +42,7 @@ defmodule Axonn.Engine.Port.AgentRuns do
   Configuration, and `Port.Live` is the default. The in-memory fake lives in
   `test/support`, so no other build can bind it.
   """
+  @moduledoc tier: :extension
 
   alias Axonn.Engine.Port.EventView
   alias Axonn.Engine.Port.RunView

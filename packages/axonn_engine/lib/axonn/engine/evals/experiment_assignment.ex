@@ -8,6 +8,7 @@ defmodule Axonn.Engine.Evals.ExperimentAssignment do
   Isolated by its `tenant_id`, like the run it is read for; operators read it
   through the admin bypass.
   """
+  @moduledoc tier: :internal
   use Ash.Resource,
     otp_app: :axonn_engine,
     domain: Axonn.Engine,

@@ -4,6 +4,7 @@ defmodule Axonn.Engine.Pipelines.Read do
   one pipeline's tables, and the union of one section across pipelines
   (`agents/FR-394`).
   """
+  @moduledoc tier: :internal
 
   alias Axonn.Engine.Executors.Model.Info, as: Model
   alias Axonn.Engine.Pipeline.Dsl

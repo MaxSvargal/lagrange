@@ -9,6 +9,7 @@ if Mix.env() == :test do
     expiry and the decision concurrently, and asserts that one changed the run
     and the other was refused.
     """
+    @moduledoc tier: :internal
 
     alias Axonn.Engine
     alias Axonn.Engine.Gates

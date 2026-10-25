@@ -25,6 +25,7 @@ defmodule Axonn.Engine.Teardown do
   A `completed` or `failed` run keeps the sandbox it provisioned, so a person
   can look at what the run left.
   """
+  @moduledoc tier: :internal
 
   require Logger
 

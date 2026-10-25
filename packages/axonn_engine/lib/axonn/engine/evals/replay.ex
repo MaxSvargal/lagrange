@@ -10,6 +10,7 @@ defmodule Axonn.Engine.Evals.Replay do
   `configures_agents?` prepares or starts one, and each act is audited with
   its `reason`.
   """
+  @moduledoc tier: :internal
   use Ash.Resource,
     otp_app: :axonn_engine,
     domain: Axonn.Engine,

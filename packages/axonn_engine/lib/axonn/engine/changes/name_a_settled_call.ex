@@ -12,6 +12,7 @@ defmodule Axonn.Engine.Changes.NameASettledCall do
   ⚠️ Only a SETTLE with a missing or empty name. An invoke without one, or a settle
   with no `tool_use_id`, is still refused. Runs before the validation.
   """
+  @moduledoc tier: :internal
   use Ash.Resource.Change
 
   require Logger

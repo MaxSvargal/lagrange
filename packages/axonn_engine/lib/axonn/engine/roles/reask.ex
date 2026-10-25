@@ -27,6 +27,7 @@ defmodule Axonn.Engine.Roles.Reask do
   this module builds. A caller that wants to say something different about an
   exhausted bound says it about that outcome, where it knows what the bound was.
   """
+  @moduledoc tier: :internal
 
   @typedoc "One attempt's outcome: whatever the caller's ask-and-read produced."
   @type outcome :: term()

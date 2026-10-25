@@ -3,6 +3,7 @@ defmodule Axonn.Engine.RunEvent.Validations.DeclaredKind do
   Refuses an event, or a read by kind, whose kind is not one of
   `Axonn.Engine.RunEvent.kinds/0`.
   """
+  @moduledoc tier: :internal
   use Ash.Resource.Validation
 
   @impl true

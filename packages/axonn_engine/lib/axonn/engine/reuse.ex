@@ -5,6 +5,7 @@ defmodule Axonn.Engine.Reuse do
   `agents/FR-408`). A hit finishes the stage with them and its executor is
   never called; anything doubtful is a miss and the stage runs.
   """
+  @moduledoc tier: :internal
   require Logger
 
   alias Axonn.Engine

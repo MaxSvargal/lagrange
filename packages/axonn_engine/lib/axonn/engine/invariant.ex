@@ -10,6 +10,7 @@ defmodule Axonn.Engine.Invariant do
   A repair is an ordinary transition through the record's single writer,
   never a write of its own, so the repaired state is itself checked.
   """
+  @moduledoc tier: :extension
 
   @typedoc "Where to look: one tenant's live work, or one run's."
   @type scope :: {:tenant, String.t()} | {:run, String.t()}

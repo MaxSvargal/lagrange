@@ -4,6 +4,7 @@ if Mix.env() == :test do
     Counts written and derived examples, `setup` escapes and `untested`
     reasons across companions (`verification/FR-011`, `verification/FR-013`).
     """
+    @moduledoc tier: :internal
 
     alias Axonn.Examples.Info
     alias Axonn.Resource.Verification

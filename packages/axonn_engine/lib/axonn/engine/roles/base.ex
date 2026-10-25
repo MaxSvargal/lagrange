@@ -18,6 +18,7 @@ defmodule Axonn.Engine.Roles.Base do
   and its `outcome` are recorded (see `Axonn.Engine.Stage`). Re-planning would be
   invisible and cost money.
   """
+  @moduledoc tier: :extension
 
   alias Axonn.Engine
   alias Axonn.Engine.Escalation

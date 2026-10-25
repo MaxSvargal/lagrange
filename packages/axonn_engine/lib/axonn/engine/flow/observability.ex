@@ -4,9 +4,11 @@ defmodule Axonn.Engine.Flow.Observability do
   whole run or on one step. The verifier refuses an `slo` on an undeclared
   step and a success ratio outside (0, 1).
   """
+  @moduledoc tier: :internal
 
   defmodule Slo do
     @moduledoc "One declared objective (`observability/FR-005`)."
+    @moduledoc tier: :internal
     defstruct [:target, :p50, :p90, :p95, :p99, :success, :__spark_metadata__]
 
     @type t :: %__MODULE__{}
@@ -50,6 +52,7 @@ end
 
 defmodule Axonn.Engine.Flow.Observability.Verifier do
   @moduledoc "Refuses an `slo` on an undeclared step or with a ratio outside (0, 1) (`observability/FR-005`)."
+  @moduledoc tier: :internal
   use Spark.Dsl.Verifier
 
   alias Spark.Dsl.Verifier

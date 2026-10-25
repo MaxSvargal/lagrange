@@ -3,6 +3,7 @@ defmodule Axonn.Engine.Run.Reads do
   The run's reads, the indexes they scan, its aggregates and its calculation
   (`agents/FR-542`).
   """
+  @moduledoc tier: :internal
   use Spark.Dsl.Fragment,
     of: Ash.Resource,
     extensions: [AshPostgres.DataLayer]

@@ -1,5 +1,6 @@
 defmodule Axonn.Engine.Pipeline.Dsl.Gate.Choice do
   @moduledoc "A pick among options a gate reads from the run (`agents/FR-453`)."
+  @moduledoc tier: :internal
   defstruct [
     :name,
     :label,

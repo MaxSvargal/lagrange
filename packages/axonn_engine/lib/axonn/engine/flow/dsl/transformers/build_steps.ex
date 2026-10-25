@@ -7,6 +7,7 @@ defmodule Axonn.Engine.Flow.Dsl.Transformers.BuildSteps do
   name, every earlier one by default (`agents/FR-478`), and a flow declaring no route
   gets one named after it that starts at its first step.
   """
+  @moduledoc tier: :internal
   use Spark.Dsl.Transformer
 
   alias Axonn.Engine.Flow.Dsl.Retire

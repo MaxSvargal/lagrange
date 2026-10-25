@@ -4,6 +4,7 @@ defmodule Axonn.Engine.Profiles.Layers do
   registered pipeline declares after the one it names (`agents/FR-275`,
   `agents/FR-428`).
   """
+  @moduledoc tier: :internal
 
   alias Axonn.Engine.Pipelines
 

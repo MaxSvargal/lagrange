@@ -48,6 +48,7 @@ defmodule Axonn.Engine.Roles.Model.ToolCalls do
   so every path here ends `:ok` and logs. The bytes are acknowledged before
   the callback runs, so a slow write delays the next decode, not flow control.
   """
+  @moduledoc tier: :internal
 
   require Logger
 

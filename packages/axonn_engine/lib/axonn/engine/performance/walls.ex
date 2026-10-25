@@ -8,6 +8,7 @@ defmodule Axonn.Engine.Performance.Walls do
   the code table), then every figure is one aggregate of a single
   `Ash.aggregate`, so the database groups them in one `SELECT`.
   """
+  @moduledoc tier: :internal
   use Ash.Resource.Actions.Implementation
 
   import Ash.Expr, only: [expr: 1]

@@ -20,6 +20,7 @@ defmodule Axonn.Engine.Changes.ExpireRunWithGate do
   `Axonn.Resource.Changes.RequireState` guard decides whether the gate expiry
   is legitimate.
   """
+  @moduledoc tier: :internal
   use Ash.Resource.Change
 
   alias Axonn.Engine

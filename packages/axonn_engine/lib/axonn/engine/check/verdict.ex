@@ -4,6 +4,7 @@ defmodule Axonn.Engine.Check.Verdict do
   (`agents/FR-410`). A verdict not run carries the `reason`; the others carry
   the `report`.
   """
+  @moduledoc tier: :internal
   defstruct [
     :check,
     :verdict,

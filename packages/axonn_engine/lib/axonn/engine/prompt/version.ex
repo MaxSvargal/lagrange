@@ -13,6 +13,7 @@ defmodule Axonn.Engine.Prompt.Version do
   Platform configuration, with no tenant text: only operators read it, and
   only an operator granted `configures_agents?` publishes.
   """
+  @moduledoc tier: :internal
   use Ash.Resource,
     otp_app: :axonn_engine,
     domain: Axonn.Engine,

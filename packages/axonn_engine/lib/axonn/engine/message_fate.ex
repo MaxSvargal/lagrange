@@ -8,6 +8,7 @@ defmodule Axonn.Engine.MessageFate do
   calculation could read, so a derived fate would cover only half of them.
   `Axonn.Engine.Message` holds the transitions between these values.
   """
+  @moduledoc tier: :internal
   use Ash.Type.Enum,
     values: [
       pending: [

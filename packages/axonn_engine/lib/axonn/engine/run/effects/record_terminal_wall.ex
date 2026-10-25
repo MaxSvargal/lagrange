@@ -15,6 +15,7 @@ defmodule Axonn.Engine.Run.Effects.RecordTerminalWall do
   not a stage's: the run row names the role it ended in, which goes in the
   facts, but not the stage row.
   """
+  @moduledoc tier: :internal
   @behaviour Axonn.Resource.Effect
 
   alias Axonn.Engine.Run

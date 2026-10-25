@@ -1,5 +1,6 @@
 defmodule Axonn.Engine.Feed.Stage do
   @moduledoc "One stage of a run as `Axonn.Engine.Feed` holds it (`agents/FR-460`)."
+  @moduledoc tier: :internal
 
   defstruct [:id, :role, :attempt, :outcome, status: :running]
 

@@ -14,6 +14,7 @@ defmodule Axonn.Engine.Changes.Announce do
   the fan-out can be lost, and a reconnecting subscriber reads the row from
   PostgreSQL.
   """
+  @moduledoc tier: :internal
 
   require Logger
 

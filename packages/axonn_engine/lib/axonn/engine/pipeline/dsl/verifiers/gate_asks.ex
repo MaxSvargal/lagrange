@@ -6,6 +6,7 @@ defmodule Axonn.Engine.Pipeline.Dsl.Verifiers.GateAsks do
   input's type and constraints resolve in Ash. A flow's gate may also skip,
   rerun, replace or roll back the step that asks (`agents/FR-476`, `FR-477`).
   """
+  @moduledoc tier: :internal
   use Spark.Dsl.Verifier
 
   alias Axonn.Engine.Pipeline.Dsl.Gate

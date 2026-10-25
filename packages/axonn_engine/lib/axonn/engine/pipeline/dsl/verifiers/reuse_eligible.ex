@@ -5,6 +5,7 @@ defmodule Axonn.Engine.Pipeline.Dsl.Verifiers.ReuseEligible do
   deterministic executor, from a stage with no gate, ask, opener or after
   check that produces no recorded type that is never reused.
   """
+  @moduledoc tier: :internal
   use Spark.Dsl.Verifier
 
   alias Axonn.Engine.Pipeline.Dsl.Artifact

@@ -4,6 +4,7 @@ defmodule Axonn.Engine.Flow.Checks do
   `Axonn.Verification.Runtime.check/5` under the step's subject key
   (`verification/FR-005`).
   """
+  @moduledoc tier: :internal
 
   alias Axonn.Engine.Flow.Step
   alias Axonn.Verification.Runtime

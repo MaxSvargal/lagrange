@@ -11,6 +11,7 @@ defmodule Axonn.Engine.Changes.ReleaseStageLease do
   ⚠️ An atomic set, never a changed attribute: Ash skips an attribute equal
   to the loaded value, and a run loaded before the take reads nil.
   """
+  @moduledoc tier: :internal
   use Ash.Resource.Change
 
   @impl true

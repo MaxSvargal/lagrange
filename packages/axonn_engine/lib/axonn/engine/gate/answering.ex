@@ -4,6 +4,7 @@ defmodule Axonn.Engine.Gate.Answering do
   first declared action, and resumes its run (`api/FR-005`). The resumed run
   is in the result's `__metadata__.run`.
   """
+  @moduledoc tier: :internal
   use Ash.Resource.ManualUpdate
 
   alias Axonn.Engine.Gates

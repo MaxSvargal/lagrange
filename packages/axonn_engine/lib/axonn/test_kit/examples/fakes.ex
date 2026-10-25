@@ -6,6 +6,7 @@ if Mix.env() == :test do
     namespace of the product's per-context generators. An example's script for a
     port maps the fake's keys to their scripts (`verification/FR-007`).
     """
+    @moduledoc tier: :internal
 
     @doc "Resets the calling test's scripts in every configured fake, then scripts the example's `fakes`."
     @spec prepare([{module(), term()}]) :: :ok

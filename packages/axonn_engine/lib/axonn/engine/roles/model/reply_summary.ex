@@ -14,6 +14,7 @@ defmodule Axonn.Engine.Roles.Model.ReplySummary do
   refused the first input, contributes only what extends the sentence
   already drawn.
   """
+  @moduledoc tier: :internal
 
   require Logger
 

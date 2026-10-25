@@ -22,6 +22,7 @@ defmodule Axonn.Engine.Roles.PromptSections do
   session before. A stage with no digests recorded is sent
   every section.
   """
+  @moduledoc tier: :extension
 
   alias Axonn.Engine.Conversation
   alias Axonn.Engine.Pipeline.Dsl.Verifiers.CapabilitiesDeclared

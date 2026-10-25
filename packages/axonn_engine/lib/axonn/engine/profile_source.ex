@@ -6,6 +6,7 @@ defmodule Axonn.Engine.ProfileSource do
   gets no turn bound and the default tools, and a subject a role declares no
   effort or turn bound.
   """
+  @moduledoc tier: :extension
 
   @doc "The turns a method stage may take, which is also the ceiling any layer may give it."
   @callback max_turns() :: pos_integer()

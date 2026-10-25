@@ -40,6 +40,7 @@ defmodule Axonn.Engine.Roles.Model.SubAgents do
   `{:error, {:on_event_raised, _}}` **and reaps the child**, so
   every path here ends in `:ok` and says so in the log.
   """
+  @moduledoc tier: :internal
 
   require Logger
 

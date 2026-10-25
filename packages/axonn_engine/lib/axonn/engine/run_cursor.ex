@@ -4,6 +4,7 @@ defmodule Axonn.Engine.RunCursor do
   `Axonn.Engine.Changes.EmitRunEvent` so allocating a `seq` locks this row and
   never the run's.
   """
+  @moduledoc tier: :internal
   use Ash.Resource,
     domain: Axonn.Engine,
     data_layer: AshPostgres.DataLayer,

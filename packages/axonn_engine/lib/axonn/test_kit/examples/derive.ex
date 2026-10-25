@@ -8,6 +8,7 @@ if Mix.env() == :test do
     input a `forbid_if` policy names, and each state the action may not
     start from (`verification/FR-013`, `verification/FR-014`).
     """
+    @moduledoc tier: :internal
 
     alias Axonn.Examples.{Generated, Given}
     alias Axonn.Resource.Verification

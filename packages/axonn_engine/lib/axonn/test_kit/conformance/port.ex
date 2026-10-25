@@ -53,6 +53,7 @@ if Mix.env() == :test do
     constraint accepts the atom; it proves nothing about the four pieces between
     the write and a reader, each of which can reject an unknown kind on its own.
     """
+    @moduledoc tier: :internal
 
     defmacro __using__(opts) do
       quote bind_quoted: [opts: opts] do

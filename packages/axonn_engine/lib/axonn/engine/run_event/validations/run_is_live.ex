@@ -19,6 +19,7 @@ defmodule Axonn.Engine.RunEvent.Validations.RunIsLive do
   so it shares the one read the ownership check and the tenant fill use
   (`tenancy/FR-017`).
   """
+  @moduledoc tier: :internal
   use Ash.Resource.Validation
 
   alias Axonn.Engine.Run

@@ -5,6 +5,7 @@ if Mix.env() == :test do
     started it and stopped with its OS process, database and tree when that
     test ends (`testing/FR-037`).
     """
+    @moduledoc tier: :internal
 
     use GenServer
 

@@ -3,6 +3,7 @@ defmodule Axonn.Engine.Changes.ForkFrom do
   Records a fork's source on the new thread (`agents/FR-443`), refusing a
   source run outside the named thread, tenant or project.
   """
+  @moduledoc tier: :internal
   use Ash.Resource.Change
 
   alias Axonn.Engine

@@ -4,6 +4,7 @@ defmodule Axonn.Engine.Executor.Recording.Export do
   (`agents/FR-422/S3`, `agents/FR-422/S4`, `agents/FR-423`): house-tenant runs
   only, and nothing at all when any line holds a deny-listed value.
   """
+  @moduledoc tier: :internal
   require Logger
 
   alias Axonn.Engine

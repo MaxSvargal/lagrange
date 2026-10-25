@@ -3,6 +3,7 @@ defmodule Axonn.Engine.Executors.Model.Dsl do
   The model executor's `model` section (`agents/FR-461`): `role_options`
   per role, the one place a role's model options are declared.
   """
+  @moduledoc tier: :internal
 
   alias Axonn.Engine.Executors.Model.RoleOptions
 

@@ -3,6 +3,7 @@ defmodule Axonn.Engine.Changes.HoldTenantSlot do
   Records whether a starting or resuming run holds a tenant slot: its
   pipeline's `holds_tenant_slot?` (`agents/FR-397`).
   """
+  @moduledoc tier: :internal
   use Ash.Resource.Change
 
   alias Axonn.Engine.Pipelines

@@ -6,6 +6,7 @@ defmodule Axonn.Engine.Fork do
   never written; the product links its own rows through its lifecycle's
   `on_fork/3`.
   """
+  @moduledoc tier: :internal
 
   alias Axonn.Engine
   alias Axonn.Engine.Events

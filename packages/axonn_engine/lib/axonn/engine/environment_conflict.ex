@@ -5,6 +5,7 @@ defmodule Axonn.Engine.EnvironmentConflict do
   unique index refuses. Called by
   `Axonn.Engine.Workers.StageWorker.contended/4`.
   """
+  @moduledoc tier: :internal
 
   @doc """
   Whether `reason` is an environment conflict.

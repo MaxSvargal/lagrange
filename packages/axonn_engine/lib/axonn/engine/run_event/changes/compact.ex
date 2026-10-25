@@ -1,5 +1,6 @@
 defmodule Axonn.Engine.RunEvent.Changes.Compact do
   @moduledoc "`RunEvent :compact`'s payload, from `Axonn.Engine.RunEvent.Compaction` (`agents/FR-431`)."
+  @moduledoc tier: :internal
   use Ash.Resource.Change
 
   alias Axonn.Engine.RunEvent.Compaction

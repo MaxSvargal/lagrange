@@ -1,5 +1,6 @@
 defmodule Axonn.Engine.Pipeline.Dsl.Verifiers.OneProducer do
   @moduledoc "Every artifact type has one author: one role, or one gate (`agents/FR-400`)."
+  @moduledoc tier: :internal
   use Spark.Dsl.Verifier
 
   alias Axonn.Engine.Pipeline.Dsl.Gate

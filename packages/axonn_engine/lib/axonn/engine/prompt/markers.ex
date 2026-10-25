@@ -8,6 +8,7 @@ defmodule Axonn.Engine.Prompt.Markers do
   be confused with what a template or a person wrote. `fill/3` removes every
   one of them: nothing marked ever reaches a model.
   """
+  @moduledoc tier: :internal
 
   @open ""
   @close ""

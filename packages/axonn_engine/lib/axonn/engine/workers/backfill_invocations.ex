@@ -5,6 +5,7 @@ defmodule Axonn.Engine.Workers.BackfillInvocations do
   stage id, each batch re-enqueuing the next until none is left. A stage
   with any invocation is skipped, so a second pass writes nothing.
   """
+  @moduledoc tier: :internal
   use Oban.Worker, queue: :stages, max_attempts: 3
 
   alias Axonn.Engine

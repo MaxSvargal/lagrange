@@ -5,6 +5,7 @@ if Mix.env() == :test do
     example `expect` the subject action computes (`verification/FR-006`).
     Reads source, never modules.
     """
+    @moduledoc tier: :internal
 
     alias Axonn.Examples.Info
 

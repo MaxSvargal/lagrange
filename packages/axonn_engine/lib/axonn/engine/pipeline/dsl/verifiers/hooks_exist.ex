@@ -5,6 +5,7 @@ defmodule Axonn.Engine.Pipeline.Dsl.Verifiers.HooksExist do
 
   A hook module must not read the pipeline at compile time: the check loads it.
   """
+  @moduledoc tier: :internal
   use Spark.Dsl.Verifier
 
   alias Axonn.Engine.Pipeline.Dsl.Gate

@@ -6,6 +6,7 @@ if Mix.env() == :test do
     any pipeline in the test's process to its end or its first open gate, on a
     fake engine clock unless the test owns the clock or asks for the real one.
     """
+    @moduledoc tier: :extension
 
     import Ecto.Query, only: [from: 2]
 

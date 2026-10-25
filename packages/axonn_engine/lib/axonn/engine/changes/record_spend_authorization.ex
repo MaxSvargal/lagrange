@@ -4,6 +4,7 @@ defmodule Axonn.Engine.Changes.RecordSpendAuthorization do
   transaction that raises the budget (`metering/FR-037`), so no lift is
   without its record.
   """
+  @moduledoc tier: :internal
   use Ash.Resource.Change
 
   @impl true

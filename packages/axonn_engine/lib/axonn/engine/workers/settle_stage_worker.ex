@@ -16,6 +16,7 @@ defmodule Axonn.Engine.Workers.SettleStageWorker do
   No uniqueness: one waiter inserts one of these, once, in the transaction
   that gives its lease back.
   """
+  @moduledoc tier: :internal
   use Oban.Worker, queue: :stages, max_attempts: 3
 
   alias Axonn.Engine.Workers.StageWorker

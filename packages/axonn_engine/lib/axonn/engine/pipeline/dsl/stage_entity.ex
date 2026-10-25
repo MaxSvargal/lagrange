@@ -1,5 +1,6 @@
 defmodule Axonn.Engine.Pipeline.Dsl.StageEntity do
   @moduledoc "A `stage` as declared, before the section's preflight joins it."
+  @moduledoc tier: :internal
   defstruct [
     :role,
     :pass,

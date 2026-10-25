@@ -6,6 +6,7 @@ defmodule Axonn.Engine.Clock do
   `Axonn.Engine.Clock.Fake`. Compiled for `:test`, a clock the test froze
   with the test kit's `AxonnTestKit.Clock` is read when no fake is bound.
   """
+  @moduledoc tier: :internal
 
   alias Axonn.Engine.Binding
 
@@ -59,6 +60,7 @@ defmodule Axonn.Engine.Clock.Fake do
   through `Axonn.Owner.chain/0`. Its monotonic time starts at the system's when bound
   and moves only with `advance/1`.
   """
+  @moduledoc tier: :internal
   @behaviour Axonn.Engine.Clock
 
   alias Axonn.Engine.Binding

@@ -3,6 +3,7 @@ defmodule Axonn.Engine.Executor.Codec.Stream do
   The model harness's reply as its stream lines, NDJSON, played back through
   `Axonn.Engine.Executor.Recording.play/2` (`agents/FR-420`).
   """
+  @moduledoc tier: :internal
   @behaviour Axonn.Engine.Executor.Codec
 
   alias Axonn.Engine.Executor.Recording

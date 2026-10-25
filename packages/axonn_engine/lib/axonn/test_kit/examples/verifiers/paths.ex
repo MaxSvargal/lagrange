@@ -8,6 +8,7 @@ if Mix.env() == :test do
     that every named state is declared (`verification/FR-001`,
     `verification/FR-002`, `verification/FR-012`).
     """
+    @moduledoc tier: :internal
 
     alias Axonn.Examples.{Info, Step}
     alias Axonn.Resource.Verification

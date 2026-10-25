@@ -11,6 +11,7 @@ if Mix.env() == :test do
     its tier; a port with no real adapter suite declares `reason:` instead.
     Paths are from the repository root.
     """
+    @moduledoc tier: :internal
 
     @type declaration :: %{
             port: atom(),

@@ -3,6 +3,7 @@ defmodule Axonn.Engine.Pipeline.Dsl.Gate do
   A declared gate kind, its words, who answers it, and what it asks
   (`agents/FR-453`).
   """
+  @moduledoc tier: :internal
   defstruct [
     :name,
     :label,

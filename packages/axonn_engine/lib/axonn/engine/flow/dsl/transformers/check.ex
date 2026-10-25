@@ -4,6 +4,7 @@ defmodule Axonn.Engine.Flow.Dsl.Transformers.Check do
   raises there (`agents/FR-461`). A module not yet loaded is left to the
   verifier's own pass after compilation.
   """
+  @moduledoc tier: :internal
   use Spark.Dsl.Transformer
 
   alias Axonn.Engine.Flow.Dsl.Transformers.BuildSteps

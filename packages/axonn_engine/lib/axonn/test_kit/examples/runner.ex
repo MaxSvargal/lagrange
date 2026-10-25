@@ -8,6 +8,7 @@ if Mix.env() == :test do
     A `steps` example drives its flow through `Axonn.Engine.Test` and asserts
     the run's final state and the roles it ran (`verification/FR-035`).
     """
+    @moduledoc tier: :internal
 
     alias Axonn.Engine.Clock
     alias Axonn.Examples.{Fakes, Given, Info, Step, Steps}

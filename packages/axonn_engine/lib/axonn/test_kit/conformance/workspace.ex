@@ -7,6 +7,7 @@ if Mix.env() == :test do
         use ExUnit.Case, async: true
         use Axonn.Engine.Workspace.Conformance, adapter: MyWorkspace
     """
+    @moduledoc tier: :internal
 
     defmacro __using__(opts) do
       quote bind_quoted: [opts: opts] do

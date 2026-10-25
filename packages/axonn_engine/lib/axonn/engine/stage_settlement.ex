@@ -8,6 +8,7 @@ defmodule Axonn.Engine.StageSettlement do
   `Axonn.Engine.StageExecution` answered. A duplicate hand-off event is stopped
   only by the guard in `hand_off/4`.
   """
+  @moduledoc tier: :internal
 
   alias Axonn.Engine
   alias Axonn.Engine.Check.Context, as: CheckContext

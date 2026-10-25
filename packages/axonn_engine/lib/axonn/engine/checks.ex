@@ -12,6 +12,7 @@ defmodule Axonn.Engine.Checks do
   reads no check by its product's name: a failure is a repair, a hold, an end
   or a continuation by what the declaration says.
   """
+  @moduledoc tier: :internal
 
   require Logger
 

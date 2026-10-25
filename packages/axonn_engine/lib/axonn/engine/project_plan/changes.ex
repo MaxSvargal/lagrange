@@ -9,6 +9,7 @@ defmodule Axonn.Engine.ProjectPlan.Changes do
   `"part"`, or in the one part that holds it. A dropped page or feature
   keeps its key, marked `"dropped"`; elsewhere a drop removes the item.
   """
+  @moduledoc tier: :internal
 
   alias Axonn.Engine.ProjectPlan.Shape
 

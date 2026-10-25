@@ -17,6 +17,7 @@ defmodule Axonn.Deliverables do
   `verify!/3` checks each type against what the flow produces and each
   placeholder against the start form and the map keys.
   """
+  @moduledoc tier: :internal
 
   alias Axonn.Deliverables.Naming
 

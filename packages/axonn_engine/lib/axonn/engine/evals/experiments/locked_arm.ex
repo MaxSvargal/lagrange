@@ -3,6 +3,7 @@ defmodule Axonn.Engine.Evals.Experiments.LockedArm do
   Refuses a profile layer for an arm whose experiment is running or paused
   (`agents/FR-283/S4`): the arm's runs keep the settings locked at start.
   """
+  @moduledoc tier: :internal
   use Ash.Resource.Change
 
   require Ash.Query

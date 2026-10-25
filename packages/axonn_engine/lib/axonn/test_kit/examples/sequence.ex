@@ -8,6 +8,7 @@ if Mix.env() == :test do
     actions as commands, `Axonn.Examples.Derive`'s transition table as the
     model and the stored row as the invariant's witness.
     """
+    @moduledoc tier: :internal
 
     alias Axonn.Examples.{Derive, Generator, Given, Info, Properties, Runner}
     alias Axonn.Resource.Verification

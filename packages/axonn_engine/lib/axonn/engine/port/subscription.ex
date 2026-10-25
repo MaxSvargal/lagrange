@@ -23,6 +23,7 @@ defmodule Axonn.Engine.Port.Subscription do
   operation. `seq` is allocated and inserted in one transaction, so a permanent skip
   cannot happen; if it ever does, a growing `pending` is the loud symptom.
   """
+  @moduledoc tier: :internal
 
   alias Axonn.Engine.Port.EventView
 

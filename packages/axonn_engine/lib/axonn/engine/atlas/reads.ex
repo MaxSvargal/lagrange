@@ -4,6 +4,7 @@ defmodule Axonn.Engine.Atlas.Reads do
   to hold `reads/0` to the code (`agents/FR-278`). A `# reads: a.b`
   comment declares an access the tree cannot show.
   """
+  @moduledoc tier: :internal
 
   alias Axonn.Engine.Pipeline
 

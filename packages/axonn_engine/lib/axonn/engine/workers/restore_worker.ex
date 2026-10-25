@@ -1,5 +1,6 @@
 defmodule Axonn.Engine.Workers.RestoreWorker do
   @moduledoc "Restores a failed run's workspace (`agents/FR-335`); see `Axonn.Engine.Restore`."
+  @moduledoc tier: :internal
   use Oban.Worker, queue: :stages, max_attempts: 3, unique: [keys: [:run_id]]
 
   @doc false

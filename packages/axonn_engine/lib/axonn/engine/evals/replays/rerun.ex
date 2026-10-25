@@ -5,6 +5,7 @@ defmodule Axonn.Engine.Evals.Replays.Rerun do
   thread of its own, in an executor mode. A `recorded` replay and the golden
   set fixtures repeat runs through it, and `await/2` drives them to their end.
   """
+  @moduledoc tier: :internal
   require Ash.Query
   require Logger
 

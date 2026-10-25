@@ -4,6 +4,7 @@ defmodule Axonn.Engine.Pipeline.Dsl.Transformers.Check do
   one raises there. A hook module not yet loaded is left to the verifiers'
   own pass after compilation.
   """
+  @moduledoc tier: :internal
   use Spark.Dsl.Transformer
 
   alias Axonn.Engine.Pipeline.Dsl.Transformers.BuildStages

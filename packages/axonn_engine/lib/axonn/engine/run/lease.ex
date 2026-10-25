@@ -1,5 +1,6 @@
 defmodule Axonn.Engine.Run.Lease do
   @moduledoc "The run's stage lease: taking, holding, renewing and settling it (`agents/FR-542`)."
+  @moduledoc tier: :internal
   use Spark.Dsl.Fragment,
     of: Ash.Resource
 

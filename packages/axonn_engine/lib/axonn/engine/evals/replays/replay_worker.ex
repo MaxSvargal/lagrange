@@ -13,6 +13,7 @@ defmodule Axonn.Engine.Evals.Replays.ReplayWorker do
   A `recorded` replay starts each run of the `record` replay it names again,
   as that run was started, in `replay` (`agents/FR-423`).
   """
+  @moduledoc tier: :internal
   use Oban.Worker,
     queue: :experiments,
     max_attempts: 5,

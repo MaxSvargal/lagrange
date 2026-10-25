@@ -10,6 +10,7 @@ defmodule Axonn.Engine.Changes.LogStrand do
 
   After the transaction, so a strand that rolls back logs nothing.
   """
+  @moduledoc tier: :internal
   use Ash.Resource.Change
 
   require Logger

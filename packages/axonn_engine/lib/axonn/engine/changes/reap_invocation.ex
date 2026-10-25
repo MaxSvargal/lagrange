@@ -16,6 +16,7 @@ defmodule Axonn.Engine.Changes.ReapInvocation do
 
   It never fails the transition (`Axonn.Engine.Changes.Release`'s posture).
   """
+  @moduledoc tier: :internal
   use Ash.Resource.Change
 
   alias Axonn.Engine.Changes.Release

@@ -10,6 +10,7 @@ defmodule Axonn.Engine.Run.Validations.NotASuccess do
   ⚠️ The refusal comes at validation time, not cast time: both are `Ash.Error.Invalid`
   naming `terminal_cause`, which is what every call site matches on.
   """
+  @moduledoc tier: :internal
   use Ash.Resource.Validation
 
   @impl true

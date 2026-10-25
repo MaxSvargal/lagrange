@@ -8,6 +8,7 @@ defmodule Axonn.Engine.Pipeline.Dsl.Verifiers.CapabilitiesDeclared do
   Whether a stage's `ladder` is configured is the engine's to check, against
   its own configuration.
   """
+  @moduledoc tier: :internal
   use Spark.Dsl.Verifier
 
   alias Axonn.Engine.Executors.Model.Info, as: Model

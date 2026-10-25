@@ -8,6 +8,7 @@ defmodule Axonn.Engine.Pipeline.Dsl.Verifiers.ChecksDeclared do
   under `config :axonn, :pipelines` declares it: those are the causes a run
   can end with.
   """
+  @moduledoc tier: :internal
   use Spark.Dsl.Verifier
 
   alias Axonn.Engine.Pipeline.Dsl.Cause

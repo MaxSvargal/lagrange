@@ -1,5 +1,6 @@
 defmodule Axonn.Engine.Pipeline.Dsl.CheckEntity do
   @moduledoc "A declared check: what it judges, who judges it and what its failure does."
+  @moduledoc tier: :internal
   defstruct [
     :name,
     :judges,

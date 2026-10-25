@@ -7,6 +7,7 @@ if Mix.env() == :test do
     read a seeded row in a state the action may start from
     (`verification/FR-059`).
     """
+    @moduledoc tier: :internal
 
     alias Axonn.Examples.{Derive, Given}
     alias Axonn.Platform.TestSupport.Generators.Accounts

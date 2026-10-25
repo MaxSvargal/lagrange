@@ -1,5 +1,6 @@
 defmodule Axonn.Engine.Changes.ForgetReuses do
   @moduledoc "Forgets every reuse of a forgotten artifact in its transaction (`agents/FR-408`)."
+  @moduledoc tier: :internal
   use Ash.Resource.Change
 
   require Ash.Query

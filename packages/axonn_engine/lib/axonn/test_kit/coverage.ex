@@ -4,6 +4,7 @@ if Mix.env() == :test do
     The declarations of a pipeline no driven run reached (`agents/FR-448`):
     stages by role, checks by verdict, gates by kind, artifacts by type.
     """
+    @moduledoc tier: :internal
 
     alias Axonn.Engine.Pipeline.Info
     alias Axonn.Engine.Test.Report

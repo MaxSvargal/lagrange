@@ -4,6 +4,7 @@ defmodule Axonn.Engine.Steps do
   (`agents/FR-481`): a fold over the run's stages and gates, read by the
   live feed, the shell and `Axonn.Engine.Test.Report`.
   """
+  @moduledoc tier: :internal
 
   alias Axonn.Engine.Flow.Info
   alias Axonn.Engine.Pipelines

@@ -4,6 +4,7 @@ if Mix.env() == :test do
     The clock a test controls (`testing/FR-009`): freezes `Axonn.Engine.Clock`
     for the calling process and the processes it starts, and moves it on.
     """
+    @moduledoc tier: :internal
 
     alias Axonn.Engine.Clock
 

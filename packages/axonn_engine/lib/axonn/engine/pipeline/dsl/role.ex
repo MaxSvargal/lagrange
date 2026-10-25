@@ -1,5 +1,6 @@
 defmodule Axonn.Engine.Pipeline.Dsl.Role do
   @moduledoc "A declared role, or a retired one rows still carry."
+  @moduledoc tier: :internal
   defstruct [
               :name,
               :module,

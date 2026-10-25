@@ -8,6 +8,7 @@ if Mix.env() == :test do
     built or is not run (`verification/FR-059`). A test key held by two
     modules fails the run under `AXONN_PREPUSH`.
     """
+    @moduledoc tier: :internal
     use GenServer
 
     alias Axonn.Examples.{Coverage, Overlap, Report}

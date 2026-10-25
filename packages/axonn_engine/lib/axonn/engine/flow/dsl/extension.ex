@@ -7,6 +7,7 @@ defmodule Axonn.Engine.Flow.Dsl.Extension do
   step's `requires`, `ensures`, `invariant`, `outcomes` and `untested` are
   its contract (`verification/FR-002`, `verification/FR-005`).
   """
+  @moduledoc tier: :internal
 
   alias Axonn.Engine.Flow.Dsl
   alias Axonn.Engine.Flow.Step

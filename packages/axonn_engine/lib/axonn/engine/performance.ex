@@ -19,6 +19,7 @@ defmodule Axonn.Engine.Performance do
   ⚠️ The model split is by run. Metering keeps a run as a `run_ref`, not a
   stage, so a run that called two models counts in both groups.
   """
+  @moduledoc tier: :internal
   import Ash.Expr, only: [expr: 1]
   require Ash.Query
   require Ash.Sort

@@ -4,6 +4,7 @@ defmodule Axonn.Engine.Validations.DeclaredBy do
   (`agents/FR-394`). `fields:` lists `{attribute, :role | :gate}` pairs; the
   pipeline is the changeset's own on a run, and its run's otherwise.
   """
+  @moduledoc tier: :internal
   use Ash.Resource.Validation
 
   import Ecto.Query, only: [from: 2]

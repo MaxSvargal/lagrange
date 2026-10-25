@@ -6,6 +6,7 @@ defmodule Axonn.Engine.Changes.RecordRunArtifact do
   type's extract hook over the run and the action's arguments; a pipeline
   that does not declare `type` records nothing.
   """
+  @moduledoc tier: :internal
   use Ash.Resource.Change
 
   alias Axonn.Engine.Artifacts

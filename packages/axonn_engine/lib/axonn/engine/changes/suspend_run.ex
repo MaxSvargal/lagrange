@@ -22,6 +22,7 @@ defmodule Axonn.Engine.Changes.SuspendRun do
   is not `:running`, while failing the suspension over a queue write would leave
   the gate closed and the run executing past the point a person was meant to decide.
   """
+  @moduledoc tier: :internal
   use Ash.Resource.Change
 
   alias Axonn.Engine.Changes.Announce

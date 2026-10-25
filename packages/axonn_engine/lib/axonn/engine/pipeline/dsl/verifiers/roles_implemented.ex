@@ -5,6 +5,7 @@ defmodule Axonn.Engine.Pipeline.Dsl.Verifiers.RolesImplemented do
   it has none, every stage runs a declared role and pass, and every
   declared role has a stage (`agents/FR-392`).
   """
+  @moduledoc tier: :internal
   use Spark.Dsl.Verifier
 
   alias Axonn.Engine.Pipeline.Dsl.Pass

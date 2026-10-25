@@ -38,6 +38,7 @@ defmodule Axonn.Engine.Changes.EmitTerminalEvent do
   `authorize?: false`: the enclosing action already authorized the termination, and a
   run ended by the reconciler, which has no tenant actor, must still emit.
   """
+  @moduledoc tier: :internal
   use Ash.Resource.Change
 
   require Logger

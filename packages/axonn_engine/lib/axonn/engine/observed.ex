@@ -6,6 +6,7 @@ defmodule Axonn.Engine.Observed do
   names the engine: its flows' declarations, the run facts the health sweep
   counts, and the flow and step a stage ran.
   """
+  @moduledoc tier: :internal
 
   @typedoc "One flow's declared names, as metric names point at them."
   @type flow :: %{

@@ -5,6 +5,7 @@ if Mix.env() == :test do
     database sandbox, a tenant with its scope, and a project. The app names
     its implementation under `config :axonn_engine, Axonn.Engine.Test, glue:`.
     """
+    @moduledoc tier: :extension
 
     @doc "Checks the test's database sandbox out, as `tags` ask."
     @callback sandbox(tags :: map()) :: term()

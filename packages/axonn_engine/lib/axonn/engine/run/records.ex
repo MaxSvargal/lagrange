@@ -1,5 +1,6 @@
 defmodule Axonn.Engine.Run.Records do
   @moduledoc "The run's generic records: an artifact, an attachment fact and its escalation (`agents/FR-540`)."
+  @moduledoc tier: :internal
   use Spark.Dsl.Fragment,
     of: Ash.Resource
 

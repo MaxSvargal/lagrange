@@ -4,6 +4,7 @@ defmodule Axonn.Engine.Changes.FitBudget do
   the update's own expression, so a reservation that does not fit with
   those already held writes nothing and fails as stale.
   """
+  @moduledoc tier: :internal
   use Ash.Resource.Change
 
   require Ash.Expr

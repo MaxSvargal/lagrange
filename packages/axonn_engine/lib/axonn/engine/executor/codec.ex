@@ -4,6 +4,7 @@ defmodule Axonn.Engine.Executor.Codec do
   (`agents/FR-420`). A reply that is not worth serving encodes to `:skip`
   and its call stays unrecorded.
   """
+  @moduledoc tier: :internal
 
   @callback encode(result :: term()) :: {:ok, [String.t()]} | :skip
   @callback decode(lines :: [String.t()]) :: term()

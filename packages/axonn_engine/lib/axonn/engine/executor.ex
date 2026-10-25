@@ -4,6 +4,7 @@ defmodule Axonn.Engine.Executor do
   the model harness or a declared tool, resolved from the stage's `executor`
   option. The stage path asks this module and never the executor's kind.
   """
+  @moduledoc tier: :internal
 
   require Logger
 

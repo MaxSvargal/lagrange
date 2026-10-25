@@ -4,6 +4,7 @@ defmodule Axonn.Engine.Validations.DeclaredFact do
   declare, naming it and the declared ones (`agents/FR-540`). `kind:` is
   `:artifact` (the `type` argument) or `:attachment` (the `key` argument).
   """
+  @moduledoc tier: :internal
   use Ash.Resource.Validation
 
   alias Axonn.Engine.Artifacts

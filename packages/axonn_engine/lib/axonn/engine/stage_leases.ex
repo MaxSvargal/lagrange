@@ -21,6 +21,7 @@ defmodule Axonn.Engine.StageLeases do
   ⚠️ It boots after `Oban` and before `Axonn.Engine.StageRunner`'s
   supervisor, so a shutdown stops the stages before it expires their leases.
   """
+  @moduledoc tier: :internal
   use GenServer
 
   require Logger

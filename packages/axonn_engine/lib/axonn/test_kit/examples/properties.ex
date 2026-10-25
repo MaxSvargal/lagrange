@@ -7,6 +7,7 @@ if Mix.env() == :test do
     derives from its declared outcomes and `ensures`, and a failure printed as
     a ready `example`.
     """
+    @moduledoc tier: :internal
 
     alias Axonn.Engine.Flow.Checks
     alias Axonn.Examples.{Generator, Given, Info, Runner, Step}

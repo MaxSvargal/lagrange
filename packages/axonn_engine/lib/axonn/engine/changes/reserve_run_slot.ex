@@ -23,6 +23,7 @@ defmodule Axonn.Engine.Changes.ReserveRunSlot do
   The cursor moves in the same statement: a second write would let two admissions
   read the old cursor and pick the same thread.
   """
+  @moduledoc tier: :internal
   use Ash.Resource.Change
 
   alias Ash.Error.Changes.InvalidArgument

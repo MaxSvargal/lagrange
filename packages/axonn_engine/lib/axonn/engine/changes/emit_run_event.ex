@@ -26,6 +26,7 @@ defmodule Axonn.Engine.Changes.EmitRunEvent do
   ⚠️ The `(run_id, seq)` identity on `Axonn.Engine.RunEvent` is the independent check:
   if this module is wrong, the second insert fails loudly.
   """
+  @moduledoc tier: :internal
   use Ash.Resource.Change
 
   alias Axonn.Engine.{Events, Run, RunCursor}

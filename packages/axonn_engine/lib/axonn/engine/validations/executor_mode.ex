@@ -4,6 +4,7 @@ defmodule Axonn.Engine.Validations.ExecutorMode do
   a replay serves no person, so a person's run never replays. A run admitted
   in `:record` must belong to the house tenant (`agents/FR-420/S4`).
   """
+  @moduledoc tier: :internal
   use Ash.Resource.Validation
 
   @impl true

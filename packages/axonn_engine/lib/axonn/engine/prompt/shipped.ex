@@ -5,6 +5,7 @@ defmodule Axonn.Engine.Prompt.Shipped do
   calls differ from its declaration, or a call that reads a variable it does
   not declare fails the build.
   """
+  @moduledoc tier: :internal
 
   alias Axonn.Engine.Prompt.Template
 

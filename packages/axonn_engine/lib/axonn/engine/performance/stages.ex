@@ -24,6 +24,7 @@ defmodule Axonn.Engine.Performance.Stages do
   its role, and under the split it groups under digest `nil`, "no
   configuration". The split never applies to run figures.
   """
+  @moduledoc tier: :internal
   use Ash.Resource.Actions.Implementation
 
   import Ash.Expr, only: [expr: 1]

@@ -18,6 +18,7 @@ defmodule Axonn.Engine.Prompt.Publish do
   Pure, so the admin's form and `mix axonn.config.import` call it before
   publishing.
   """
+  @moduledoc tier: :internal
 
   alias Axonn.Engine.Prompt.Subject
   alias Axonn.Engine.Prompt.Template

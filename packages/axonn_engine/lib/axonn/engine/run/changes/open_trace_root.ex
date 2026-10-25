@@ -3,6 +3,7 @@ defmodule Axonn.Engine.Run.Changes.OpenTraceRoot do
   Opens an admitted run's root span, whose trace id is the run id
   (`observability/FR-004`, `Axonn.Tracing.run_root/1`).
   """
+  @moduledoc tier: :internal
   use Ash.Resource.Change
 
   @impl true

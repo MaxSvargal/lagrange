@@ -19,6 +19,7 @@ defmodule Axonn.Engine.Prompt.Files do
   the same validation and audit apply. Every file is validated first: one
   refusal publishes nothing and names the subject.
   """
+  @moduledoc tier: :internal
 
   alias Axonn.Engine
   alias Axonn.Engine.Prompt.Publish

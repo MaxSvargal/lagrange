@@ -7,6 +7,7 @@ defmodule Axonn.Engine.Lifecycle do
   `run` is the engine's run row, `gate` its gate row and `scope` the
   person's tenant scope.
   """
+  @moduledoc tier: :extension
   @doc "Parks the product's own work for a run the person stopped."
   @callback on_pause(run_id :: String.t(), opts :: keyword()) ::
               {:ok, term()} | {:error, term()}

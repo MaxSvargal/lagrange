@@ -7,6 +7,7 @@ defmodule Axonn.Engine.Roles.OutputContract.Key do
   used in a module attribute of the module that defines it inline, and the
   contracts are module attributes on the roles.
   """
+  @moduledoc tier: :internal
 
   @type t :: %__MODULE__{
           name: String.t(),

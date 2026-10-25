@@ -5,6 +5,7 @@ defmodule Axonn.Engine.Run.Request do
   both start a run here. A caller inside the platform passes its extra
   options (environment, route, origin, ...) as `context: %{request: opts}`.
   """
+  @moduledoc tier: :internal
   use Ash.Resource.ManualCreate
 
   defmodule Refused do

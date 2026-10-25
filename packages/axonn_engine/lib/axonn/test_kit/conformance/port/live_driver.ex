@@ -13,6 +13,7 @@ if Mix.env() == :test do
     what the driver emits, and nothing arrives from a stage that happened to make
     progress mid-assertion.
     """
+    @moduledoc tier: :internal
     @behaviour Axonn.Engine.Port.Conformance.Driver
 
     require Ash.Query

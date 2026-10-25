@@ -9,6 +9,7 @@ defmodule Axonn.Engine.Performance.Runs do
   join the completed runs' consumption records; failed turns count messages.
   A failed chat turn is an `:undelivered` message.
   """
+  @moduledoc tier: :internal
   use Ash.Resource.Actions.Implementation
 
   import Ash.Expr, only: [expr: 1]

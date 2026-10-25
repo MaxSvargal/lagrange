@@ -3,6 +3,7 @@ defmodule Axonn.Engine.Run.Lifecycle do
   The run's states, admissions and transitions, the sweeps that end it, their
   effects and the terminal tail (`agents/FR-542`).
   """
+  @moduledoc tier: :internal
   use Spark.Dsl.Fragment,
     of: Ash.Resource,
     extensions: [AshStateMachine, AshOban, Axonn.Resource.Effects]

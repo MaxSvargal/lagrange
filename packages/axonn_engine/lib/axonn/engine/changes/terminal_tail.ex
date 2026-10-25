@@ -15,6 +15,7 @@ defmodule Axonn.Engine.Changes.TerminalTail do
   inside. Placed anywhere else, without `tail_of`, it keeps its reason: the
   change needs the row as it was, and an atomic update has none.
   """
+  @moduledoc tier: :internal
 
   @doc "The atomic answer: `:ok` outside the tail's actions, `{:not_atomic, reason}` inside."
   @spec atomic(Ash.Changeset.t(), keyword(), String.t()) :: :ok | {:not_atomic, String.t()}

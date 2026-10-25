@@ -25,6 +25,7 @@ defmodule Axonn.Engine.Changes.SettleMessage do
   `authorize?: false`: the destination's own policy already decided the caller
   may make this write, and a stage worker carries no scope to ask again with.
   """
+  @moduledoc tier: :internal
   use Ash.Resource.Change
 
   alias Axonn.Engine.Message

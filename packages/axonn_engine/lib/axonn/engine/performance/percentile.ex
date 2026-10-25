@@ -13,6 +13,7 @@ defmodule Axonn.Engine.Performance.Percentile do
     * `:of` -- `{:span, from, to}`, the milliseconds between two timestamps
       of the row (a run's `started_at` and `terminated_at`).
   """
+  @moduledoc tier: :internal
   use AshPostgres.CustomAggregate
 
   require Ecto.Query

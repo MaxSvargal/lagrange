@@ -5,6 +5,7 @@ defmodule Axonn.Engine.Fields do
   checked against its options, and a missing one takes its resolved default.
   Gate answers and start forms read their fields through it.
   """
+  @moduledoc tier: :internal
 
   alias Axonn.Engine.Gate.Ask
   alias Axonn.Engine.Pipeline.Dsl

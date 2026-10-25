@@ -4,6 +4,7 @@ defmodule Axonn.Engine.Flow do
   pipeline's sections, a `flow` section of steps, and the model executor's
   `model` section. `Axonn.Engine.Flow.Info` reads the steps.
   """
+  @moduledoc tier: :extension
   use Spark.Dsl,
     default_extensions: [
       extensions: [

@@ -4,6 +4,7 @@ defmodule Axonn.Engine.Run.Changes.SettleFlow do
   the one its flow declares under the flow's own name, and its instruction is
   that name.
   """
+  @moduledoc tier: :internal
   use Ash.Resource.Change
 
   alias Axonn.Engine.Pipelines

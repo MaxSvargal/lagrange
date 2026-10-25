@@ -4,6 +4,7 @@ defmodule Axonn.Engine.Changes.RecordOnAttachment do
   hosting attachment in the same transaction (`agents/FR-540`): its sandbox,
   its start or its restore. A run with no attachment records nothing there.
   """
+  @moduledoc tier: :internal
   use Ash.Resource.Change
 
   alias Axonn.Engine.Changes.HoldEnvironment

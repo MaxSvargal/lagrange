@@ -5,6 +5,7 @@ defmodule Axonn.Engine.Flow.Signals do
   for one gets a check job. A `wait for: {:signal, name}` takes the oldest
   signal of that name no earlier wait took.
   """
+  @moduledoc tier: :internal
 
   require Ash.Query
 

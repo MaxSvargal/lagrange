@@ -11,6 +11,7 @@ defmodule Axonn.Engine.StageLease do
   ⚠️ Query-based bulk updates only: Ash drops the filter clauses a loaded
   record answers, so a stale record would take a live lease.
   """
+  @moduledoc tier: :internal
 
   require Ash.Query
 

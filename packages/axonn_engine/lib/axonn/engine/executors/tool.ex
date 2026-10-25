@@ -4,6 +4,7 @@ defmodule Axonn.Engine.Executors.Tool do
   `agents/FR-417`): the stage's consumed artifacts in, its declared products
   out, no model, bounded by the tool's own timeout.
   """
+  @moduledoc tier: :internal
   @behaviour Axonn.Engine.Executor
 
   require Logger

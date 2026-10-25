@@ -5,6 +5,7 @@ defmodule Axonn.Engine.Changes.LeaveEnvironment do
   sandbox to hosting's release sweep; a run that ends otherwise keeps it for
   the person to look at. A failed detach is logged and never fails the end.
   """
+  @moduledoc tier: :internal
   use Ash.Resource.Change
 
   alias Axonn.Engine.Changes.HoldEnvironment

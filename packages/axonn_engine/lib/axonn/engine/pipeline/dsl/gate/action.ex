@@ -3,6 +3,7 @@ defmodule Axonn.Engine.Pipeline.Dsl.Gate.Action do
   A way to answer a gate and where it sends the run (`agents/FR-453`): an
   effect is `:resume`, `{:reruns, role}`, `{:skip_to, stage}` or `:cancel`.
   """
+  @moduledoc tier: :internal
   defstruct [
     :name,
     :label,

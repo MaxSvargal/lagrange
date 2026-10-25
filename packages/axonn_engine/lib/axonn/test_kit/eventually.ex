@@ -1,6 +1,7 @@
 if Mix.env() == :test do
   defmodule Axonn.Test do
     @moduledoc "Waiting in a test without sleeping (`testing/FR-009`)."
+    @moduledoc tier: :internal
 
     @budget_ms 2_000
     @step_ms 20

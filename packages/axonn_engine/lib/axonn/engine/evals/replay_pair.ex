@@ -8,6 +8,7 @@ defmodule Axonn.Engine.Evals.ReplayPair do
   operator granted `configures_agents?` opens one, and any operator records
   a preference (`admin-console/FR-031`), audited.
   """
+  @moduledoc tier: :internal
   use Ash.Resource,
     otp_app: :axonn_engine,
     domain: Axonn.Engine,

@@ -4,6 +4,7 @@ defmodule Axonn.Engine.Run.Effects.RestoreRun do
   `Axonn.Engine.Workers.RestoreWorker` for a run whose failing end has
   committed.
   """
+  @moduledoc tier: :internal
   @behaviour Axonn.Resource.Effect
 
   alias Axonn.Engine.Workers.RestoreWorker

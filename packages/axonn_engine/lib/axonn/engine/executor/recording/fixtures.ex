@@ -7,6 +7,7 @@ defmodule Axonn.Engine.Executor.Recording.Fixtures do
   recorded one. Keys name their tenant, so the runs start in a tenant with
   the recorded house tenant's id, made when the database has none.
   """
+  @moduledoc tier: :internal
   require Ash.Query
 
   alias Axonn.Engine.Evals.Replays
