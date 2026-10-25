@@ -7,34 +7,15 @@ defmodule Ops.Gates.SourceRules.Telemetry do
   `@prefix [...]`; and `@prefix ++ suffix` or a bare 0-arity call, which state
   no length and are skipped.
 
-  `@declaration_modules` is listed by hand: discovery would pass by
-  construction for a new emitter that forgot to declare. The modules are
-  loaded from the compiled build.
+  The declaring modules are listed by hand in `ops/seams.exs`: discovery
+  would pass by construction for a new emitter that forgot to declare. The
+  modules are loaded from the compiled build.
   """
 
   @behaviour Gatehouse.SourceRules
 
   import Gatehouse.SourceRules, only: [files: 2, rule: 2]
-
-  @declaration_modules [
-    Axonn.Accounts.Telemetry,
-    Axonn.Routing.Telemetry,
-    Axonn.Studio.Telemetry,
-    Axonn.Tenancy.Telemetry,
-    Axonn.Hosting.Telemetry,
-    Axonn.Engine.Telemetry,
-    Axonn.Design.Lanes,
-    Axonn.Studio.Workspace.Watcher,
-    Axonn.Metering.Workers.MeteringWriter,
-    Axonn.Observability.Health,
-    Axonn.Observability.Catalog,
-    Axonn.Routing.Verification,
-    AxonnWeb.Shell.CapabilityTier,
-    AxonnWeb.Interaction.Telemetry,
-    AxonnWeb.Live.Studio.Derived,
-    AxonnWeb.OpenDesignController,
-    AxonnWeb.Shell.Redraw
-  ]
+  import Ops.Gates.SourceRules, only: [seam: 1]
 
   @apps ~w(axonn axonn_web)
 
@@ -61,7 +42,7 @@ defmodule Ops.Gates.SourceRules.Telemetry do
               file: file,
               line: line,
               message:
-                "#{inspect(name)} is declared by no events/0 in @declaration_modules; add the event or its module"
+                "#{inspect(name)} is declared by no events/0 in the telemetry_declared row of ops/seams.exs; add the event or its module"
             }
     end
   end
@@ -72,7 +53,7 @@ defmodule Ops.Gates.SourceRules.Telemetry do
     for ebin <- Path.wildcard(Path.join(root, "_build/#{env}/lib/*/ebin")),
         do: Code.prepend_path(ebin)
 
-    Enum.reduce_while(@declaration_modules, [], fn module, acc ->
+    Enum.reduce_while(seam("telemetry_declared"), [], fn module, acc ->
       if Code.ensure_loaded?(module) and function_exported?(module, :events, 0),
         do: {:cont, acc ++ module.events()},
         else: {:halt, {:error, module}}

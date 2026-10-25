@@ -5,7 +5,8 @@ defmodule Axonn.SourceRulesTest do
   Ops.Gates.SourceRules.load()
 
   alias Ops.Gates.SourceRules
-  alias Ops.Gates.SourceRules.{AdapterReaders, AshWay, Core, StudioTimers}
+  alias Ops.Gates.ProductRules.{AdapterReaders, StudioTimers}
+  alias Ops.Gates.SourceRules.{AshWay, Core}
 
   defp put(dir, rel, body) do
     path = Path.join(dir, rel)
@@ -153,10 +154,21 @@ defmodule Axonn.SourceRulesTest do
 
     @tag subject: "Ops.Gates.SourceRules/mechanism-ref-parsing-named-comparing-not"
     test "mechanism_ref: parsing is named, comparing is not" do
-      assert Core.parses_mechanism_ref("x = String.split(record.mechanism_ref, \":\")") == [1]
-      assert Core.parses_mechanism_ref("if r.mechanism_ref =~ ~r/x/, do: 1") == [1]
-      assert Core.parses_mechanism_ref("# String.split(mechanism_ref, \":\")") == []
-      assert Core.parses_mechanism_ref("MapSet.member?(live, r.mechanism_ref)") == []
+      assert Ops.Gates.ProductRules.Core.parses_mechanism_ref(
+               "x = String.split(record.mechanism_ref, \":\")"
+             ) == [1]
+
+      assert Ops.Gates.ProductRules.Core.parses_mechanism_ref(
+               "if r.mechanism_ref =~ ~r/x/, do: 1"
+             ) == [1]
+
+      assert Ops.Gates.ProductRules.Core.parses_mechanism_ref(
+               "# String.split(mechanism_ref, \":\")"
+             ) == []
+
+      assert Ops.Gates.ProductRules.Core.parses_mechanism_ref(
+               "MapSet.member?(live, r.mechanism_ref)"
+             ) == []
     end
 
     @tag subject: "Ops.Gates.SourceRules/adapter-s-readers-through-alias-as"

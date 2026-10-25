@@ -1,4 +1,4 @@
-defmodule Ops.Gates.SourceRules.JourneyWaits do
+defmodule Ops.Gates.ProductRules.JourneyWaits do
   @moduledoc """
   A journey waits in the page, not in a host loop (`verification/FR-063`). The
   browser journey files and the support they `Code.require_file` hold no

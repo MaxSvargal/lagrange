@@ -1,4 +1,4 @@
-defmodule Ops.Gates.SourceRules.ConsumptionRows do
+defmodule Ops.Gates.ProductRules.ConsumptionRows do
   @moduledoc """
   Every module under `lib/` that writes a consumption record names its
   `backend_kind:` as a row of `Axonn.ModelAccess.Backend`'s table, either

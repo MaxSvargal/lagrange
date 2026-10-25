@@ -128,10 +128,8 @@ defmodule Axonn.Promoted.HoldEveryTestTreeToOneHygieneRuleSet.TestHygieneTest do
   end
 
   defp rule_modules do
-    Path.join(@root, "ops/lib/gates/source_rules/*.ex")
-    |> Path.wildcard()
-    |> Enum.map(&Module.concat(SourceRules, Macro.camelize(Path.basename(&1, ".ex"))))
-    |> Enum.filter(&Code.ensure_loaded?/1)
+    SourceRules.load()
+    SourceRules.modules()
   end
 
   describe "a new hit in a package test" do

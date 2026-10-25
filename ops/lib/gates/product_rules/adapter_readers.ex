@@ -1,4 +1,4 @@
-defmodule Ops.Gates.SourceRules.AdapterReaders do
+defmodule Ops.Gates.ProductRules.AdapterReaders do
   @moduledoc "Outside the delegated-CLI driver, the adapter is read only at the sites `model-access/move-what-is-not-the-cli-out-of-the-cli/S4` names (`testing/FR-026`)."
 
   @behaviour Gatehouse.SourceRules

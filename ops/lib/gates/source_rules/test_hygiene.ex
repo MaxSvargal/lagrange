@@ -57,7 +57,8 @@ defmodule Ops.Gates.SourceRules.TestHygiene do
       "packages/axonn_ai/test/test_helper.exs" => "loads the mutant `GATEHOUSE_MUTANT` names",
       "packages/axonn_app/test/test_helper.exs" => "loads the mutant `GATEHOUSE_MUTANT` names",
       "packages/axonn_gen/test/test_helper.exs" => "loads the mutant `GATEHOUSE_MUTANT` names",
-      "packages/axonn_payments/test/test_helper.exs" => "loads the mutant `GATEHOUSE_MUTANT` names",
+      "packages/axonn_payments/test/test_helper.exs" =>
+        "loads the mutant `GATEHOUSE_MUTANT` names",
       "apps/axonn/test/axonn/engine/drop_the_old_engine_names_migration_test.exs" =>
         "loads the migration module, which a migrated database has not compiled",
       "apps/axonn/test/axonn/hosting/availability_backfill_test.exs" =>

@@ -1,4 +1,4 @@
-defmodule Ops.Gates.SourceRules.SmokeFiles do
+defmodule Ops.Gates.ProductRules.SmokeFiles do
   @moduledoc """
   Every smoke file holds journeys and nothing else (`verification/FR-061`).
   """

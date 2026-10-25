@@ -1,4 +1,4 @@
-defmodule Ops.Gates.SourceRules.StudioTimers do
+defmodule Ops.Gates.ProductRules.StudioTimers do
   @moduledoc "No studio timer's message writes an assign on a path with no condition on it (`studio/FR-001/S2`, `studio/FR-005/S1`, `testing/FR-026`)."
 
   @behaviour Gatehouse.SourceRules

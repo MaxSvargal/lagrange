@@ -1,4 +1,4 @@
-defmodule Ops.Gates.SourceRules.Web do
+defmodule Ops.Gates.ProductRules.Web do
   @moduledoc "The web app's rules about its own source (`testing/FR-026`)."
 
   @behaviour Gatehouse.SourceRules

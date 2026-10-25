@@ -1,14 +1,12 @@
-# The files each framework seam rule permits, read by Ops.Gates.SourceRules.seam/1
-# (`testing/FR-026`); a reason, where a file has one, says why it may.
+# The files each framework seam rule permits, and the modules that declare
+# telemetry events, read by Ops.Gates.SourceRules.seam/1 (`testing/FR-026`); a
+# reason, where a file has one, says why it may.
 %{
   "repository_writers" => [
     "packages/axonn_platform/lib/axonn/storage/workspace/session.ex"
   ],
   "one_metering_seam" => [
     "packages/axonn_model_access/lib/axonn/model_access/cli/invoke.ex"
-  ],
-  "one_reference_search" => [
-    "apps/axonn/lib/axonn/design/reference/candidates.ex"
   ],
   "one_webauthn_seam" => [
     "packages/axonn_platform/lib/axonn/passkeys.ex"
@@ -46,13 +44,6 @@
       "a tenant application's seam to its payment provider, with its own " <>
         "body cap; an installable package may not depend on Axonn.Http (`platform/FR-011`)"
   },
-  "refero_endpoint" => [
-    "apps/axonn/lib/axonn/design/refero/http.ex"
-  ],
-  "unfence_callers" => [
-    "apps/axonn/lib/axonn/design/materializer/document.ex",
-    "apps/axonn/lib/axonn/design/materializer/instrumentation.ex"
-  ],
   "one_prose_payload" => [
     "packages/axonn_engine/lib/axonn/engine/roles/model/prose.ex"
   ],
@@ -73,9 +64,6 @@
     "packages/axonn_engine/lib/axonn/engine/routes/check.ex",
     "packages/axonn_engine/lib/axonn/engine/run_workspace.ex",
     "packages/axonn_engine/lib/axonn/engine/stage_tools.ex"
-  ],
-  "one_document_boundary" => [
-    "apps/axonn/lib/axonn/design/materializer/document.ex"
   ],
   "raw_ecto" => %{
     "apps/axonn_web/lib/axonn_web/plugs/health.ex" =>
@@ -246,5 +234,24 @@
   ],
   "owner_lookup_confined" => [
     "packages/axonn_resource/lib/axonn/owner.ex"
+  ],
+  "telemetry_declared" => [
+    Axonn.Accounts.Telemetry,
+    Axonn.Routing.Telemetry,
+    Axonn.Studio.Telemetry,
+    Axonn.Tenancy.Telemetry,
+    Axonn.Hosting.Telemetry,
+    Axonn.Engine.Telemetry,
+    Axonn.Design.Lanes,
+    Axonn.Studio.Workspace.Watcher,
+    Axonn.Metering.Workers.MeteringWriter,
+    Axonn.Observability.Health,
+    Axonn.Observability.Catalog,
+    Axonn.Routing.Verification,
+    AxonnWeb.Shell.CapabilityTier,
+    AxonnWeb.Interaction.Telemetry,
+    AxonnWeb.Live.Studio.Derived,
+    AxonnWeb.OpenDesignController,
+    AxonnWeb.Shell.Redraw
   ]
 }

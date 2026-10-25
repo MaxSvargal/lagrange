@@ -390,6 +390,7 @@ defmodule Ops.Gates do
           "apps/axonn/test/axonn/engine/event_kind_test.exs",
           "ops/baselines/engine_product_words.tsv",
           "ops/lib/gates/source_rules**",
+          "ops/lib/gates/product_rules/**",
           "ops/seams.exs",
           "ops/test/**",
           "ops/lib/domain_graph.ex",
