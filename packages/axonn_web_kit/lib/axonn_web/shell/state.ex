@@ -122,6 +122,7 @@ defmodule AxonnWeb.Shell.State do
     absent: {:unavailable, "No sandbox — never started"},
     provisioned: {:partial, "Provisioned — not started yet"},
     starting: {:in_progress, "Starting"},
+    waiting_for_capacity: {:partial, "Waiting for room — starts on its own"},
     running: {:terminal_success, "Running"},
     stopping: {:in_progress, "Stopping"},
     stopped: {:terminal_success, "Stopped"},
