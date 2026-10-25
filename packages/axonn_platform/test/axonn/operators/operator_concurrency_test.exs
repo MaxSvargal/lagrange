@@ -7,12 +7,13 @@ defmodule Axonn.Operators.OperatorConcurrencyTest do
     * callers provisioning the house tenant at once all get one row
       (`tenancy/FR-009`).
   """
-    use Axonn.Platform.DataCase, async: true
+  # Sync: shared_sandbox -- the :real_schemas sweep truncates every public table.
+  use Axonn.Platform.DataCase, async: false
 
   # Both oracles race writers at one row, which needs real connections: the
   # sandbox's single shared connection serialises them, and a lost update or
   # a second insert could not happen.
-  @moduletag :committing
+  @moduletag :real_schemas
 
   require Ash.Query
 
