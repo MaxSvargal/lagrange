@@ -179,7 +179,6 @@ Two checks hold it:
     in use (`{#capability/requirement/S2}`).
 
   A `NNN-` number belongs only to a requirement that spec made.
-  `openspec/CROSSOVER.md` reads the same distinction.
 - Scenario ids are addressable: `{#capability/requirement/S2}`, and tests tag
   `@tag criterion: "..."` so coverage is computable and repeat failures are
   fingerprintable.
