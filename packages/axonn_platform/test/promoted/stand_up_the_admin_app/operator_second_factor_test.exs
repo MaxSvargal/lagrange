@@ -16,7 +16,7 @@ defmodule Axonn.Promoted.StandUpTheAdminApp.OperatorSecondFactorTest do
   FR-007/S1 moves the clock by writing `locked_until` into the past, as 15
   minutes would.
   """
-  # Sync: flips the node-global operator password flag.
+  # Sync: app_env -- flips the node-global operator password flag.
   use Axonn.Platform.DataCase, async: false
 
   alias Axonn.Operators.Checks.RecentSecondFactor

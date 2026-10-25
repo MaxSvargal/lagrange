@@ -24,7 +24,7 @@ defmodule Axonn.Accounts.InvitationTest do
   connection, and every `Task` inside it checks out that connection, so the race
   would contend nowhere. Without the tag the second mutant passes every test.
   """
-  # Sync: the :real_schemas sweep truncates every public table.
+  # Sync: shared_sandbox -- the :real_schemas sweep truncates every public table.
   use Axonn.Platform.DataCase, async: false
 
   import Swoosh.TestAssertions

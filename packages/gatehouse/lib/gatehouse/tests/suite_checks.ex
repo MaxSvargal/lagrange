@@ -1,15 +1,17 @@
 defmodule Gatehouse.Tests.SuiteChecks do
   @moduledoc """
   Static checks over a test tree and the seeded repeat check: an
-  unexplained `async: false`, a key two tests hold, a private path, address
-  or credential, and the rows of `dir/test.ceiling` (`lines N`, `sync N`,
+  `async: false` whose `# Sync:` reason names no accepted resource
+  (`testing/FR-081`), a key two tests hold, a private path, address or
+  credential, and the rows of `dir/test.ceiling` (`lines N`, `sync N`,
   `unkeyed N`, `quarantine N`). A tree is `dir/test`.
   """
 
   @checks [:overlap, :sync, :private]
   @source_exts ~w(.ex .exs)
   @sync_use ~r/^\s*use\s+[\w.]+.*\basync:\s*false/
-  @sync_reason ~r/^\s*#\s*Sync:\s*\S/
+  @sync_reason ~r/^\s*#\s*Sync:\s*(\S.*)$/
+  @intrinsic_reasons ~w(compiles_modules node_cwd production_host)
   @credentials [
     ~r/sk-ant-[A-Za-z0-9_\-]{8,}/,
     ~r/sk-[A-Za-z0-9]{32,}/,
@@ -46,10 +48,14 @@ defmodule Gatehouse.Tests.SuiteChecks do
   def findings(dir, :private, _opts), do: line_scan(dir, text_files(dir), &private/1)
 
   def findings(dir, :sync, _opts) do
+    accepted = sync_reasons(dir)
+
     for file <- sources(dir),
         lines = lines(dir, file),
-        {line, n} <- unexplained_sync(lines),
-        do: %{file: file, line: n, detail: "async: false with no `# Sync:` reason above: #{line}"}
+        {line, n, reason} <- serial_uses(lines),
+        detail = sync_detail(line, reason, accepted),
+        detail != nil,
+        do: %{file: file, line: n, detail: detail}
   end
 
   def findings(dir, :overlap, opts) do
@@ -585,15 +591,44 @@ defmodule Gatehouse.Tests.SuiteChecks do
         do: %{file: file, line: n, detail: detail}
   end
 
-  defp unexplained_sync(lines) do
-    lines
-    |> Enum.with_index(1)
-    |> Enum.filter(fn {line, _} -> Regex.match?(@sync_use, line) end)
-    |> Enum.reject(fn {_line, n} ->
+  @doc """
+  The names a `# Sync:` reason may begin with (`testing/FR-081`): the
+  intrinsic reasons and the resources `dir/test/shares.exs` declares.
+  """
+  @spec sync_reasons(Path.t()) :: [String.t()]
+  def sync_reasons(dir) do
+    path = Path.join(dir, "test/shares.exs")
+
+    declared =
+      if File.exists?(path),
+        do: path |> Code.eval_file() |> elem(0) |> Keyword.keys() |> Enum.map(&Atom.to_string/1),
+        else: []
+
+    Enum.uniq(@intrinsic_reasons ++ declared)
+  end
+
+  defp serial_uses(lines) do
+    for {line, n} <- Enum.with_index(lines, 1), Regex.match?(@sync_use, line) do
       above = lines |> Enum.take(n - 1) |> Enum.reverse() |> Enum.find(&(String.trim(&1) != ""))
-      above != nil and Regex.match?(@sync_reason, above)
-    end)
-    |> Enum.map(fn {line, n} -> {String.trim(line), n} end)
+
+      reason =
+        case above && Regex.run(@sync_reason, above) do
+          [_, reason] -> String.trim(reason)
+          _ -> nil
+        end
+
+      {String.trim(line), n, reason}
+    end
+  end
+
+  defp sync_detail(line, nil, _accepted),
+    do: "async: false with no `# Sync:` reason above: #{line}"
+
+  defp sync_detail(_line, reason, accepted) do
+    names = reason |> String.split("--", parts: 2) |> hd() |> String.split(",") |> Enum.map(&String.trim/1)
+
+    unless Enum.all?(names, &(&1 in accepted)),
+      do: "a `# Sync:` reason must begin with #{Enum.join(accepted, ", ")}: #{reason}"
   end
 
   defp private(line) do

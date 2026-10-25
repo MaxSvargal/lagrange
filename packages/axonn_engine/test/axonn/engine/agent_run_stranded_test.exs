@@ -14,7 +14,7 @@ defmodule Axonn.Engine.AgentRunStrandedTest do
   alone" — is therefore generated rather than asserted once, and so is a
   holder combination nobody thought to write a test for.
   """
-  # Sync: the sweep truncates every public table.
+  # Sync: shared_sandbox -- the sweep truncates every public table.
   use Axonn.Engine.Test.DataCase, async: false
   use ExUnitProperties
 

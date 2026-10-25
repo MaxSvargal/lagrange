@@ -3,7 +3,7 @@ defmodule Axonn.Accounts.IdentityMailTest do
   `Axonn.Accounts.IdentityMail` enqueues the fields that vary and applies the
   sending identity at delivery (`accounts/FR-009`).
   """
-  # Sync: the stub binds the node-wide Swoosh :api_client.
+  # Sync: app_env -- the stub binds the node-wide Swoosh :api_client.
   use Axonn.Platform.DataCase, async: false
   use Oban.Testing, repo: Axonn.Platform.TestRepo
 

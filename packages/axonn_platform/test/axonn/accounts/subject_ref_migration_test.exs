@@ -5,7 +5,7 @@ defmodule Axonn.Accounts.SubjectRefMigrationTest do
   its unique index and who is notified. Driven through `Ecto.Migrator` inside
   the sandbox.
   """
-  # Sync: renames a column of notification_preferences inside the test's transaction.
+  # Sync: shared_sandbox -- renames a column of notification_preferences inside the test's transaction.
   use Axonn.Platform.DataCase, async: false
 
   alias Axonn.Accounts

@@ -16,7 +16,7 @@ defmodule Axonn.Mailer.UnisenderGoTest do
 
   ⚠️ `async: false`: binding a `Swoosh.ApiClient` is global state.
   """
-  # Sync: swaps the node-wide Swoosh :api_client.
+  # Sync: app_env -- swaps the node-wide Swoosh :api_client.
   use ExUnit.Case, async: false
   use ExUnitProperties
 

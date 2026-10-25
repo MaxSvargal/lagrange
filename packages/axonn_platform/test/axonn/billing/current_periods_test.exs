@@ -1,6 +1,6 @@
 defmodule Axonn.Billing.CurrentPeriodsTest do
   @moduledoc "`Axonn.Billing.current_periods/1`: a live subscription's period, or else the calendar month."
-  # Sync: the payments provider is set node-wide.
+  # Sync: app_env -- the payments provider is set node-wide.
   use Axonn.Platform.DataCase, async: false
 
   import AxonnTestKit.Config, only: [with_config: 2]

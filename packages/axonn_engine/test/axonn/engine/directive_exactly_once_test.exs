@@ -37,7 +37,7 @@ defmodule Axonn.Engine.DirectiveExactlyOnceTest do
   * **Each taker got its sentences oldest first.** The person's order, which
     the lock must not shuffle.
   """
-  # Sync: the sweep truncates every public table.
+  # Sync: shared_sandbox -- the sweep truncates every public table.
   use Axonn.Engine.Test.DataCase, async: false
   use ExUnitProperties
 

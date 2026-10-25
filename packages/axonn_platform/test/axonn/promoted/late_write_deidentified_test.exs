@@ -16,7 +16,7 @@ defmodule Axonn.Promoted.LateMeteringWriteStaysDeidentified.LateWriteDeidentifie
   the Tenancy actions, and the job is drained afterwards. Every assertion
   reads a stored row back by the identifiers a caller could still hold.
   """
-  # Sync: finalize runs the metering de-identification key
+  # Sync: node_global -- finalize runs the metering de-identification key
   use Axonn.Platform.DataCase, async: false
 
   require Ash.Query

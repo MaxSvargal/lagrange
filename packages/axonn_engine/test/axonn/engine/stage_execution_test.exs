@@ -3,7 +3,7 @@ defmodule Axonn.Engine.StageExecutionTest do
   A tool stage on the one stage path (`agents/FR-416`): its clock, its retry,
   and one run through `StageWorker`, on `Axonn.Engine.Test.ReusePipeline`.
   """
-  # Sync: drains the node's :stages queue, which other tests enqueue into.
+  # Sync: node_global -- drains the node's :stages queue, which other tests enqueue into.
   use Axonn.Engine.Test.DataCase, async: false
 
   require Ash.Query

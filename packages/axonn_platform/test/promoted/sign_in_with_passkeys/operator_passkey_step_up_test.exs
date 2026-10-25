@@ -9,7 +9,7 @@ defmodule Axonn.Promoted.SignInWithPasskeys.OperatorPasskeyStepUpTest do
   response})`, judged by a sensitive action's own policy:
   `Axonn.Accounts.lock_sign_in/3`.
   """
-  # Sync: flips the node-global operator password flag.
+  # Sync: app_env -- flips the node-global operator password flag.
   use Axonn.Platform.DataCase, async: false
 
   @moduletag app: :axonn

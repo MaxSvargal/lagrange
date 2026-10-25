@@ -6,7 +6,7 @@ defmodule Axonn.Engine.DirectiveWithdrawRaceTest do
   `:real_schemas` for `Axonn.Engine.DirectiveExactlyOnceTest`'s reason: a
   row lock is only contended across two connections.
   """
-  # Sync: the sweep truncates every public table.
+  # Sync: shared_sandbox -- the sweep truncates every public table.
   use Axonn.Engine.Test.DataCase, async: false
 
   import Axonn.TestKit.Context, only: [tenant_opts: 1]

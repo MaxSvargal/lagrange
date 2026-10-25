@@ -16,7 +16,7 @@ defmodule Axonn.ModelAccess.UnauthenticatedAvailabilityTest do
   `Backend.Refusal`, and `pre_launch_refusal?/1` claims it -- which is what stops
   `Axonn.Engine.Roles.Model` recording a gap against it.
   """
-  # Sync: swaps node-wide application config through `put_config/2`.
+  # Sync: app_env -- swaps node-wide application config through `put_config/2`.
   use ExUnit.Case, async: false
   @moduletag :tmp_dir
   import Axonn.ModelAccess.TestSupport.Config, only: [put_config: 2]

@@ -1,6 +1,6 @@
 defmodule Axonn.Engine.CancellationTest do
   @moduledoc "Stopping runs: a named cause, no work left queued, and one ending however often it is asked for (007 T043-T050)."
-  # Sync: the reconcile sweep and the abandoned trigger run over every tenant's runs.
+  # Sync: node_global -- the reconcile sweep and the abandoned trigger run over every tenant's runs.
   use Axonn.Engine.Test.DataCase, async: false
   # guards: unstated -- an inactive tenant has its running runs stopped
   use Oban.Testing, repo: Axonn.Platform.TestRepo
