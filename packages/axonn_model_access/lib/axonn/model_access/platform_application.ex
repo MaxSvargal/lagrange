@@ -81,6 +81,7 @@ defmodule Axonn.Platform.Application do
       Axonn.Platform.Supervisor,
       Axonn.Engine.Supervisor,
       Axonn.ModelAccess.Supervisor,
+      {Axonn.Platform.Drain, stages: fn -> Axonn.Engine.StageRunner.running() end},
       Supervisor.child_spec({Task, &resume_interrupted_steps/0},
         id: :resume_interrupted_steps,
         restart: :temporary
