@@ -390,6 +390,8 @@ defmodule Ops.Gates do
           "apps/axonn/test/axonn/engine/event_kind_test.exs",
           "ops/baselines/engine_product_words.tsv",
           "ops/lib/gates/source_rules**",
+          "ops/seams.exs",
+          "ops/test/**",
           "ops/lib/domain_graph.ex",
           "**/*.sh"
         ],
@@ -413,7 +415,11 @@ defmodule Ops.Gates do
       step(
         "skill_budget",
         "model-invoked skill descriptions stay within #{Gatehouse.SkillBudget.ceiling(@root)} words; the router names every typed skill",
-        paths: [".claude/skills/**", ".gatehouse.exs", "packages/gatehouse/lib/gatehouse/skill_budget.ex"],
+        paths: [
+          ".claude/skills/**",
+          ".gatehouse.exs",
+          "packages/gatehouse/lib/gatehouse/skill_budget.ex"
+        ],
         run: fn _argv -> Runs.check(Gatehouse.SkillBudget) end,
         fix:
           {:edit,

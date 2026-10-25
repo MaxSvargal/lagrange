@@ -4,14 +4,13 @@ defmodule Ops.Gates.SourceRules.Core do
   @behaviour Gatehouse.SourceRules
 
   import Gatehouse.SourceRules
-  import Ops.Gates.SourceRules, only: [lib: 0]
+  import Ops.Gates.SourceRules, only: [lib: 0, seam: 1]
 
   @engine "packages/axonn_engine/lib/axonn/engine/**/*.ex"
   @session "packages/axonn_platform/lib/axonn/storage/workspace/session.ex"
   @invoke "packages/axonn_model_access/lib/axonn/model_access/cli/invoke.ex"
   @candidates "apps/axonn/lib/axonn/design/reference/candidates.ex"
   @passkeys "packages/axonn_platform/lib/axonn/passkeys.ex"
-  @document "apps/axonn/lib/axonn/design/materializer/document.ex"
   @fetch "packages/axonn_site/lib/axonn_site/fetch.ex"
   @mcp "packages/axonn_engine/lib/axonn/engine/mcp.ex"
   @tenancy "packages/axonn_platform/lib/axonn/tenancy"
@@ -27,61 +26,8 @@ defmodule Ops.Gates.SourceRules.Core do
   @owned ~w(pipeline.ex pipeline/**/*.ex stage_settlement.ex roles/role.ex
             check.ex check/**/*.ex checks.ex executors/**/*.ex)
 
-  @http_seam %{
-    "packages/axonn_platform/lib/axonn/http.ex" =>
-      "the service seam: one timeout, one body cap and one error shape for " <>
-        "every port's Http adapter",
-    "packages/axonn_platform/lib/axonn/storage/objects.ex" =>
-      "speaks S3 through ReqS3's signing steps; the store is this " <>
-        "platform's own bucket, not a service a person names",
-    "apps/axonn/lib/axonn/routing/caddy_client.ex" =>
-      "writes routes to the edge proxy's admin API over a unix socket, which " <>
-        "Finch dials and Axonn.Http's options do not; it is this platform's " <>
-        "own proxy, not an outside service",
-    "apps/axonn/lib/mix/tasks/axonn.design.refresh_font_catalog.ex" =>
-      "an operator's mix task that refreshes a checked-in catalog; it never " <>
-        "runs in the product",
-    "apps/axonn/lib/mix/tasks/design.vendor_tailwind.ex" =>
-      "an operator's mix task that vendors a pinned build into the tree; it " <>
-        "never runs in the product",
-    "packages/axonn_site/lib/axonn_site/fetch.ex" =>
-      "the seam itself: it connects to the address `Address.resolve/2` " <>
-        "returned, follows redirects by hand and caps the body",
-    "apps/axonn/lib/axonn/hosting/probe.ex" =>
-      "polls a generated app this platform is running on loopback; it is a " <>
-        "readiness gate, not a reference fetch, and no designer names its address",
-    "packages/axonn_model_access/lib/axonn/model_access/api/provider/anthropic.ex" =>
-      "streams the model's reply as server-sent events while it arrives, " <>
-        "which Axonn.Http's capped body cannot",
-    "packages/axonn_ai/lib/axonn_ai/gateway.ex" =>
-      "a tenant application's client of the platform's gateway; an " <>
-        "installable package may not depend on Axonn.Http (`platform/FR-011`)",
-    "packages/axonn_payments/lib/axonn_payments/http.ex" =>
-      "a tenant application's seam to its payment provider, with its own " <>
-        "body cap; an installable package may not depend on Axonn.Http (`platform/FR-011`)"
-  }
-
   @clients [:Req, :HTTPoison, :Tesla, :Finch, :Mint, :Mojito]
   @erlang_clients [:httpc, :hackney, :gun, :ibrowse]
-
-  @pipeline_readers ~w(
-    apps/axonn/lib/axonn/studio/workers/send_held_brief_now_worker.ex
-    apps/axonn/lib/axonn/studio/workers/start_held_brief_worker.ex
-    packages/axonn_engine/lib/axonn/engine/atlas.ex
-    packages/axonn_engine/lib/axonn/engine/atlas/live.ex
-    packages/axonn_engine/lib/axonn/engine/changes/tell_phase_of_expiry.ex
-    packages/axonn_engine/lib/axonn/engine/conversation.ex
-    packages/axonn_engine/lib/axonn/engine/pause.ex
-    packages/axonn_engine/lib/axonn/engine/pipeline.ex
-    packages/axonn_engine/lib/axonn/engine/profiles/defaults.ex
-    packages/axonn_engine/lib/axonn/engine/profiles/subjects.ex
-    packages/axonn_engine/lib/axonn/engine/prompt.ex
-    packages/axonn_engine/lib/axonn/engine/prompt/subject.ex
-    packages/axonn_engine/lib/axonn/engine/restore.ex
-    packages/axonn_engine/lib/axonn/engine/routes/check.ex
-    packages/axonn_engine/lib/axonn/engine/run_workspace.ex
-    packages/axonn_engine/lib/axonn/engine/stage_tools.ex
-  )
 
   @writers ~w(ensure commit build merge fetch_commit publish_ref checkout_slot)
   @higher [:Accounts, :Billing, :Metering, :Storage, :Hosting, :Operators]
@@ -100,7 +46,7 @@ defmodule Ops.Gates.SourceRules.Core do
         "repository_writers",
         ["apps/axonn/lib/**/*.ex", "apps/axonn_web/lib/**/*.ex", "packages/*/lib/**/*.ex"],
         code(re(writer)),
-        [@session],
+        seam("repository_writers"),
         "writes a repository outside the workspace session; route it through #{@session} (`accounts/FR-030`)",
         skip: ["packages/axonn_platform/lib/axonn/storage/repository.ex"]
       ),
@@ -108,21 +54,21 @@ defmodule Ops.Gates.SourceRules.Core do
         "one_metering_seam",
         lib(),
         code(re(~r/(?<!def |@spec )record_delegated\(/)),
-        [@invoke],
+        seam("one_metering_seam"),
         "records delegated consumption outside #{@invoke} (`accounts/FR-030`)"
       ),
       only_in(
         "one_reference_search",
         lib(),
         code(re(~r/Discovery\.search\(/)),
-        [@candidates],
+        seam("one_reference_search"),
         "searches for references outside #{@candidates} (`accounts/FR-030`)"
       ),
       only_in(
         "one_webauthn_seam",
         lib(),
         code(re(~r/\bWax\.|\bCBOR\./)),
-        [@passkeys],
+        seam("one_webauthn_seam"),
         "speaks WebAuthn outside #{@passkeys} (`accounts/FR-030`)"
       )
     ] ++
@@ -152,7 +98,7 @@ defmodule Ops.Gates.SourceRules.Core do
         "http_seam",
         lib(),
         ast(&http_node?/1),
-        @http_seam,
+        seam("http_seam"),
         "reaches the network without Axonn.Http or AxonnSite.Fetch (`agents/FR-318`)",
         exact: true
       ),
@@ -166,7 +112,7 @@ defmodule Ops.Gates.SourceRules.Core do
         "refero_endpoint",
         "{apps,packages}/*/lib/**/*.{ex,exs}",
         text("api.refero.design"),
-        ["apps/axonn/lib/axonn/design/refero/http.ex"],
+        seam("refero_endpoint"),
         "names Refero's address; reach it through Axonn.Design.Refero.Research (`design/FR-056/S3`)",
         exact: true
       ),
@@ -174,7 +120,7 @@ defmodule Ops.Gates.SourceRules.Core do
         "unfence_callers",
         lib(),
         text("unfence("),
-        [@document, "apps/axonn/lib/axonn/design/materializer/instrumentation.ex"],
+        seam("unfence_callers"),
         "calls `unfence/1`, which has one caller",
         exact: true
       ),
@@ -182,7 +128,7 @@ defmodule Ops.Gates.SourceRules.Core do
         "one_prose_payload",
         lib(),
         re(~r/Prose\.(opening_)?payload\(/),
-        ["packages/axonn_engine/lib/axonn/engine/roles/model/prose.ex"],
+        seam("one_prose_payload"),
         "builds a streaming payload; streaming text goes through Prose.buffer_text/5 (`agents/FR-432`)"
       ),
       requires(
@@ -243,7 +189,7 @@ defmodule Ops.Gates.SourceRules.Core do
         re(
           ~r/Pipeline\.(stages|head)\(\)|Pipelines\.(lifecycle|restore|prompt_source|profile_source|observer|workspace_precondition|stages)\(\)/
         ),
-        @pipeline_readers,
+        seam("pipeline_readers"),
         "reads the default pipeline; pass the run's pipeline instead",
         exact: true
       ),
@@ -392,7 +338,7 @@ defmodule Ops.Gates.SourceRules.Core do
         "one_document_boundary",
         lib(),
         text(["<!doctype\\s+html", "<\\/html\\s*>"]),
-        [@document],
+        seam("one_document_boundary"),
         "anchors on a document opener; only Axonn.Design.Materializer.Document does",
         exact: true
       ),

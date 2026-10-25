@@ -8,6 +8,7 @@ defmodule Ops.Gates.SourceRules do
 
   @root Path.expand("../../..", __DIR__)
   @lib "{apps,packages}/*/lib/**/*.ex"
+  @seams Path.join(@root, "ops/seams.exs")
   @modules ~w(core web ash_way adapter_readers studio_timers telemetry consumption_rows owner_lookup outside_calls smoke_files journey_waits stage_kills test_hygiene platform_mechanics shell)
   @rules [
     Ops.Gates.SourceRules.Core,
@@ -29,6 +30,12 @@ defmodule Ops.Gates.SourceRules do
 
   @doc "The glob of every app's and package's `lib/` modules."
   def lib, do: @lib
+
+  @doc "The files the seam rule `name` permits, from `ops/seams.exs`."
+  def seam(name) do
+    {seams, _binding} = Code.eval_file(@seams)
+    Map.fetch!(seams, name)
+  end
 
   @doc "Loads the rule modules."
   def load do

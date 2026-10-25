@@ -8,6 +8,7 @@ defmodule Ops.Gates.SourceRules.OwnerLookup do
   @behaviour Gatehouse.SourceRules
 
   import Gatehouse.SourceRules
+  import Ops.Gates.SourceRules, only: [seam: 1]
 
   @owner "packages/axonn_resource/lib/axonn/owner.ex"
   @data_case "apps/axonn/test/support/data_case.ex"
@@ -21,7 +22,7 @@ defmodule Ops.Gates.SourceRules.OwnerLookup do
         "owner_lookup_confined",
         @scan,
         text([~s(:"$callers"), ~s(:"$ancestors")]),
-        [@owner],
+        seam("owner_lookup_confined"),
         "walks $callers or $ancestors; read the test owner through Axonn.Owner.lookup/0"
       ),
       rule("owner_lookup_test_only", &test_only/1),
