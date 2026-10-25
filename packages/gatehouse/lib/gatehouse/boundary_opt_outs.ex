@@ -13,7 +13,13 @@ defmodule Gatehouse.BoundaryOptOuts do
 
   alias Gatehouse.Config
 
-  @settings [baseline: "boundary_opt_outs.tsv", apps: ".", uses: ["Boundary"]]
+  @settings [
+    baseline: "boundary_opt_outs.tsv",
+    apps: ".",
+    uses: ["Boundary"],
+    exemptions: "boundary_exemptions.tsv",
+    roots: "{apps,packages}/*"
+  ]
   @header """
   # Modules per app whose `use Boundary` sets `check: [in: false` or
   # `out: false` (verification/FR-057). A row only falls.
