@@ -9,7 +9,8 @@ defmodule Axonn.Resource.Test.Transitions do
         seed: {MySeeds, :seed},
         inputs: %{stop: %{reason: "race"}}
 
-  defines one test per guarded action, named with the action. `seed` is
+  defines one test per guarded action that leaves the state it requires,
+  named with the action; one that keeps it, an amend, has no single winner. `seed` is
   called with the resource and a keyword of the state attribute and state,
   and returns a row in that state; without one the row is from Ash.Seed.
   `inputs` maps an action to its inputs.
@@ -44,15 +45,29 @@ defmodule Axonn.Resource.Test.Transitions do
     end
   end
 
-  @doc "Each action `resource` guards with `RequireState`, with the states it requires."
+  @doc "Each action `resource` guards with `RequireState` and that writes the state, with the states it requires."
   @spec guarded(module()) :: [{atom(), [atom()]}]
   def guarded(resource) do
+    attribute = RequireState.state_attribute(resource)
+
     for %{type: :update, name: name, changes: changes} <- Ash.Resource.Info.actions(resource),
         states <- [required(changes)],
-        states != [] do
+        states != [],
+        Enum.any?(changes, &writes?(&1, attribute)) do
       {name, states}
     end
   end
+
+  defp writes?(%Ash.Resource.Change{change: {module, opts}}, attribute) do
+    case module do
+      AshStateMachine.BuiltinChanges.TransitionState -> true
+      Ash.Resource.Change.SetAttribute -> opts[:attribute] == attribute
+      Ash.Resource.Change.Atomic -> opts[:attribute] == attribute
+      _other -> false
+    end
+  end
+
+  defp writes?(_change, _attribute), do: false
 
   defp required(changes) do
     Enum.flat_map(changes, fn
