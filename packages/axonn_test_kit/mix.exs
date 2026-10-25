@@ -30,7 +30,7 @@ defmodule AxonnTestKit.MixProject do
     ]
   end
 
-  def application, do: [extra_applications: [:logger, :ex_unit]]
+  def application, do: [extra_applications: [:logger, :ex_unit, :inets, :ssl]]
 
   defp elixirc_paths(:test), do: ["lib", "test/support"]
   defp elixirc_paths(_env), do: ["lib"]
