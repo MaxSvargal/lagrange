@@ -2,7 +2,7 @@ defmodule Axonn.Tenancy.FairFetchIndexTest do
   @moduledoc """
   `tenancy/FR-020`: the fair fetch's scan probes `oban_jobs_fair_fetch`.
   """
-  use Axonn.DataCase, async: true
+  use Axonn.Platform.DataCase, async: true
 
   @tag subject: "Axonn.Tenancy.FairEngine.fetch_jobs/3"
   test "the migrated database holds the partial fetch-order index over available jobs" do
