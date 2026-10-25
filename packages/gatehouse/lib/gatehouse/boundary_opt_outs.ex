@@ -13,13 +13,21 @@ defmodule Gatehouse.BoundaryOptOuts do
 
   alias Gatehouse.Config
 
-  @settings [baseline: "boundary_opt_outs.tsv", apps: ".", uses: ["Boundary"]]
+  @settings [
+    baseline: "boundary_opt_outs.tsv",
+    apps: ".",
+    uses: ["Boundary"],
+    exemptions: "boundary_exemptions.tsv",
+    roots: "{apps,packages}/*"
+  ]
   @header """
   # Modules per app whose `use Boundary` sets `check: [in: false` or
   # `out: false` (verification/FR-057). A row only falls.
   """
   @opt_out ~r/\bcheck:\s*\[[^\]]*\b(?:in|out):\s*false/
   @defmodule ~r/^\s*defmodule\s+([\w.]+)\s+do\b/m
+  @heredoc ~r/("""|''')[ \t]*\n(.*?)\n[ \t]*\1/s
+  @sources ~w(lib dev test/support)
 
   @type opt_out :: {app :: String.t(), module :: String.t(), file :: String.t()}
 
@@ -45,14 +53,18 @@ defmodule Gatehouse.BoundaryOptOuts do
     end
   end
 
-  @doc "Every opt-out under an app's `lib` in the tree at `root`."
+  @doc "Every opt-out under an app's `lib`, `dev` and `test/support` in the tree at `root`."
   @spec measure(String.t()) :: [opt_out()]
   def measure(root) do
     uses = settings(root)[:uses]
 
     root
     |> app_dirs()
-    |> Enum.flat_map(&(root |> Path.join(&1) |> Path.join("lib/**/*.ex") |> Path.wildcard()))
+    |> Enum.flat_map(fn app ->
+      for source <- @sources,
+          file <- root |> Path.join(app) |> Path.join(source <> "/**/*.ex") |> Path.wildcard(),
+          do: file
+    end)
     |> Enum.sort()
     |> Task.async_stream(&scan(Path.relative_to(&1, root), File.read!(&1), uses),
       timeout: :infinity
@@ -60,10 +72,11 @@ defmodule Gatehouse.BoundaryOptOuts do
     |> Enum.flat_map(fn {:ok, opt_outs} -> opt_outs end)
   end
 
-  @doc "Every opt-out under an app's `lib` in the commit `ref` of the repository at `root`."
+  @doc "Every opt-out under an app's `lib`, `dev` and `test/support` in the commit `ref` of the repository at `root`."
   @spec measure_at(String.t(), String.t()) :: [opt_out()]
   def measure_at(root, ref) do
-    sources = Gatehouse.Glob.to_regex(lib_glob(settings(root)[:apps]))
+    sources =
+      Enum.map(@sources, &Gatehouse.Glob.to_regex(source_glob(settings(root)[:apps], &1)))
 
     uses = settings(root)[:uses]
     patterns = Enum.flat_map(uses, &["-e", "use " <> &1])
@@ -76,7 +89,7 @@ defmodule Gatehouse.BoundaryOptOuts do
         out
         |> String.split("\n", trim: true)
         |> Enum.map(&String.replace_prefix(&1, ref <> ":", ""))
-        |> Enum.filter(&Regex.match?(sources, &1))
+        |> Enum.filter(fn path -> Enum.any?(sources, &Regex.match?(&1, path)) end)
         |> Enum.flat_map(fn path ->
           {text, 0} = System.cmd("git", ["show", "#{ref}:#{path}"], cd: root)
           scan(path, text, uses)
@@ -87,13 +100,18 @@ defmodule Gatehouse.BoundaryOptOuts do
     end
   end
 
-  defp lib_glob("."), do: "lib/**/*.ex"
-  defp lib_glob(apps), do: apps <> "/lib/**/*.ex"
+  defp source_glob(".", source), do: source <> "/**/*.ex"
+  defp source_glob(apps, source), do: apps <> "/" <> source <> "/**/*.ex"
 
-  @doc "The opt-outs one source file declares, at `path` under `<app>/lib`."
+  @doc """
+  The opt-outs one source file declares, at `path` under an app's source
+  directory; `uses` defaults to the project's `boundary: [uses:]`.
+  """
   @spec scan(String.t(), String.t(), [String.t()]) :: [opt_out()]
-  def scan(path, text, uses \\ ["Boundary"]) do
-    app = path |> Path.split() |> Enum.take_while(&(&1 != "lib")) |> List.last() || "."
+  def scan(path, text, uses \\ settings()[:uses]) do
+    app =
+      path |> Path.split() |> Enum.take_while(&(&1 not in ["lib", "dev", "test"])) |> List.last() ||
+        "."
 
     text
     |> declarations(uses)
@@ -119,12 +137,19 @@ defmodule Gatehouse.BoundaryOptOuts do
   defp module_at(text, offset) do
     text
     |> binary_part(0, offset)
+    |> blank_heredocs()
     |> then(&Regex.scan(@defmodule, &1))
     |> List.last()
     |> case do
       [_, module] -> module
       nil -> "(no module)"
     end
+  end
+
+  defp blank_heredocs(text) do
+    Regex.replace(@heredoc, text, fn _all, delimiter, body ->
+      delimiter <> "\n" <> String.replace(body, ~r/\S/, " ") <> "\n" <> delimiter
+    end)
   end
 
   @doc "Opt-outs per app, every app at `root` included at zero."

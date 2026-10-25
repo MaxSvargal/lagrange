@@ -5,6 +5,8 @@ defmodule Axonn.Platform.Ports.Tenants do
   to the product's `hooks: [run_failure: module]`, whose `notify/1` queues
   the message; with none it is logged.
   """
+
+  use Boundary, top_level?: true, check: [in: false, out: false]
   @behaviour Axonn.Engine.Tenants
 
   require Ash.Query

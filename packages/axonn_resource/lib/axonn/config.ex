@@ -8,6 +8,8 @@ defmodule Axonn.Config do
   `fetch_env!/2`.
   """
 
+  use Boundary, top_level?: true, check: [in: false, out: false]
+
   if Mix.env() == :test do
     @doc "The value of `key` under `app`, or `default`."
     @spec get_env(atom(), term(), term()) :: term()

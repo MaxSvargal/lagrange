@@ -6,6 +6,8 @@ defmodule Axonn.Platform.Ports.Workspace do
   product's `hooks: [hosting: module]`, an `Axonn.Platform.Ports.Hosting`,
   else to `Axonn.Platform.Ports.Unhosted`.
   """
+
+  use Boundary, top_level?: true, check: [in: false, out: false]
   @behaviour Axonn.Engine.Workspace
 
   alias Axonn.Storage.Filesystem

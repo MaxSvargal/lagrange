@@ -1,4 +1,5 @@
 defmodule Axonn.Slug do
+  use Boundary, top_level?: true, check: [in: false, out: false]
   @moduledoc """
   The hyphenated slug files and records are named by. Callers that cap
   the length or need a fallback for an empty slug apply it to the result.

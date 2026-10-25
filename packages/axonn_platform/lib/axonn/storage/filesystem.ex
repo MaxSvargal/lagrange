@@ -1,4 +1,5 @@
 defmodule Axonn.Storage.Filesystem do
+  use Boundary, top_level?: true, check: [in: false, out: false]
   @moduledoc """
   Where one run's files live on this host (`022` FR-005).
 

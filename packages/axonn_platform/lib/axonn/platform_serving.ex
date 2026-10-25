@@ -1,4 +1,5 @@
 defmodule Axonn.Platform.Serving do
+  use Boundary, top_level?: true, check: [in: false, out: false]
   @moduledoc """
   Whether this node takes new traffic (`deployment/FR-070`). It serves from
   boot until a drain starts; the edge's health check reads it through

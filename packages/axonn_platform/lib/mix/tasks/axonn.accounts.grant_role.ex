@@ -1,4 +1,5 @@
 defmodule Mix.Tasks.Axonn.Accounts.GrantRole do
+  use Boundary, classify_to: Axonn.Accounts
   @shortdoc "Grants or revokes a user's platform role"
 
   @moduledoc """

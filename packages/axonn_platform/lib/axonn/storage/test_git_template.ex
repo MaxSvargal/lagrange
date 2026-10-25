@@ -1,5 +1,6 @@
 if Mix.env() == :test do
   defmodule Axonn.Storage.TestGitTemplate do
+  use Boundary, top_level?: true, check: [in: false, out: false]
     @moduledoc """
     A workspace as `Axonn.Storage.Workspace.Session.ensure/1` leaves an empty
     directory, built once per test module and copied into each test

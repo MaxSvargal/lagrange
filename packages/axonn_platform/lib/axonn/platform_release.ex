@@ -1,4 +1,5 @@
 defmodule Axonn.Platform.Release do
+  use Boundary, top_level?: true, check: [in: false, out: false]
   @moduledoc """
   The release helpers every product's release module composes
   (`platform/FR-050`), reachable from an extracted release with no Mix.

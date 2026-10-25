@@ -1,4 +1,5 @@
 defmodule Axonn.Platform.Migrations do
+  use Boundary, top_level?: true, check: [in: false, out: false]
   @moduledoc """
   Migrates a release's repo over each layer's `priv/repo/migrations`, marking
   the parts of a split migration as applied where the database applied the

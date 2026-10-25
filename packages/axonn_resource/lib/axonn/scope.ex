@@ -24,6 +24,8 @@ defmodule Axonn.Scope do
   tenant; that raise is the enforcement.
   """
 
+  use Boundary, check: [in: false, out: false]
+
   @type scope_error ::
           :tenant_not_determinable
           | :tenant_not_found

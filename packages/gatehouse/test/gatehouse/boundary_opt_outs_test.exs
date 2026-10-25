@@ -45,7 +45,7 @@ defmodule Gatehouse.BoundaryOptOutsTest do
       tree(dir, %{"apps/web/lib/web/kept.ex" => @kept, "apps/web/lib/web/fresh.ex" => @fresh})
 
     opt_outs = BoundaryOptOuts.measure(root)
-    previous = BoundaryOptOuts.scan("apps/web/lib/web/kept.ex", @kept)
+    previous = BoundaryOptOuts.scan("apps/web/lib/web/kept.ex", @kept, ["Boundary"])
     baseline = BoundaryOptOuts.read("web\t1\n")
     counts = BoundaryOptOuts.counts(root, opt_outs)
 
@@ -114,6 +114,53 @@ defmodule Gatehouse.BoundaryOptOutsTest do
   end
   """
 
+  @documented ~S'''
+  defmodule Web.Documented do
+    @moduledoc """
+    Shown in the docs:
+
+        defmodule Other do
+        end
+    """
+    use Boundary, top_level?: true, check: [in: false, out: false]
+  end
+  '''
+
+  @tag scenario: "verification/FR-091/S2"
+  test "a defmodule shown in a moduledoc is not the enclosing module" do
+    assert [{".", "Web.Documented", "lib/documented.ex"}] =
+             BoundaryOptOuts.scan("lib/documented.ex", @documented, ["Boundary"])
+  end
+
+  @tag scenario: "verification/FR-091/S3"
+  test "dev and test/support are scanned beside lib", %{tmp_dir: dir} do
+    root =
+      tree(dir, %{
+        "apps/web/lib/web/kept.ex" => @kept,
+        "apps/web/dev/fake.ex" => String.replace(@kept, "Web.Kept", "Web.Fake"),
+        "apps/web/test/support/helper.ex" => String.replace(@kept, "Web.Kept", "Web.Helper"),
+        "apps/web/test/other_test.exs" => String.replace(@kept, "Web.Kept", "Web.NotScanned")
+      })
+
+    for args <- [["init", "-q"], ["add", "-A"]], do: {_, 0} = System.cmd("git", args, cd: root)
+    {_, 0} = System.cmd("git", ~w(-c user.name=t -c user.email=t@t commit -q -m tree), cd: root)
+
+    expected = ["Web.Fake", "Web.Helper", "Web.Kept"]
+
+    assert root |> BoundaryOptOuts.measure() |> Enum.map(&elem(&1, 1)) |> Enum.sort() == expected
+
+    assert root
+           |> BoundaryOptOuts.measure_at("HEAD")
+           |> Enum.map(&elem(&1, 1))
+           |> Enum.sort() == expected
+
+    assert BoundaryOptOuts.counts(root, BoundaryOptOuts.measure(root)) == %{
+             "web" => 3,
+             "core" => 0
+           }
+  end
+
+  @tag scenario: "verification/FR-091/S1"
   test "a macro that wraps the boundary options counts when `uses:` names it", %{tmp_dir: dir} do
     File.write!(
       Path.join(dir, ".gatehouse.exs"),
@@ -125,6 +172,40 @@ defmodule Gatehouse.BoundaryOptOutsTest do
     File.write!(Path.join(dir, "apps/web/lib/wrapped.ex"), @wrapped)
 
     assert [{"web", "Web.Wrapped", _}] = BoundaryOptOuts.measure(dir)
-    assert BoundaryOptOuts.scan("apps/web/lib/wrapped.ex", @wrapped) == []
+
+    assert [{"web", "Web.Wrapped", _}] =
+             BoundaryOptOuts.scan("apps/web/lib/wrapped.ex", @wrapped, ["Wrap.Domain"])
+  end
+end
+
+defmodule Gatehouse.BoundaryOptOutsSettingsTest do
+  use ExUnit.Case, async: false
+
+  alias Gatehouse.BoundaryOptOuts
+
+  @moduletag :tmp_dir
+
+  @wrapped """
+  defmodule Web.Wrapped do
+    use Wrap.Domain,
+      boundary: [check: [in: false, out: false]]
+  end
+  """
+
+  @tag scenario: "verification/FR-091/S1"
+  test "scan takes `uses:` from the project's settings unless passed", %{tmp_dir: dir} do
+    File.write!(
+      Path.join(dir, ".gatehouse.exs"),
+      ~s([boundary: [uses: ["Boundary", "Wrap.Domain"]]])
+    )
+
+    cwd = File.cwd!()
+    File.cd!(dir)
+    on_exit(fn -> File.cd!(cwd) end)
+
+    assert [{".", "Web.Wrapped", "lib/wrapped.ex"}] =
+             BoundaryOptOuts.scan("lib/wrapped.ex", @wrapped)
+
+    assert BoundaryOptOuts.scan("lib/wrapped.ex", @wrapped, ["Boundary"]) == []
   end
 end

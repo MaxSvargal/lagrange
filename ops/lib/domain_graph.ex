@@ -6,14 +6,13 @@ defmodule Ops.DomainGraph do
   `mix ops.domain_graph` prints the matrix and, with `--check`, is
   the `domain_graph` precommit step holding the baseline and `forbidden/3`.
 
-  `boundary` cannot enforce the graph: it reports a cycle as a compile
-  warning with no allow list or baseline, it has no baseline or ranks, and
-  its membership by module-name prefix would put a context's boundary on its
-  `Ash.Domain` module, where `use Boundary` and `use Ash.Domain` both set
-  `@opts`. `check/2` is the enforcement instead
-  (`verification/FR-043`): a new edge, or an edge over its baseline count,
-  fails with the edge named; an edge under its count passes and names the
-  command that lowers the baseline.
+  `boundary` runs beside it, not instead (`verification/FR-085`): every L1
+  domain is an opt-out boundary and the compiler checks only the project it
+  compiles. It has no baseline or ranks, and it reports a cycle as a compile
+  warning (three pairs today, all among Build, Design and Studio). `check/2`
+  is the enforcement (`verification/FR-043`): a new edge, or an edge over its
+  baseline count, fails with the edge named; an edge under its count passes
+  and names the command that lowers the baseline.
 
   ## Why the AST and not the text
 

@@ -4,7 +4,9 @@ defmodule Axonn.Platform.Standalone do
   the project an asset belongs to, which `config :axonn, Axonn.Assets.Asset, project_resource:`
   names when no host does.
   """
-  use Ash.Domain, validate_config_inclusion?: false
+  use Axonn.Domain,
+    ash: [validate_config_inclusion?: false],
+    boundary: [top_level?: true, check: [in: false, out: false]]
 
   resources do
     resource Axonn.Platform.Standalone.Project

@@ -38,6 +38,13 @@ end
   carries the actor, the tenant and the `tenant_id` context the policies
   compare against; a hand-built `tenant:` or `context:` misses one of them.
 
+## An L1 domain
+
+An L1 domain declares `use Axonn.Domain, ash: [...], boundary: [...]`, never
+`use Ash.Domain` and `use Boundary` side by side (each overwrites the other's
+options). `boundary:` is required: write `[check: [in: false, out: false]]`
+to opt out, so the opt-out is counted by `mix gatehouse.boundary_opt_outs`.
+
 ## Configuration (`config :axonn_resource`)
 
 - `repo`: the platform repo.

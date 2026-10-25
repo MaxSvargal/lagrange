@@ -19,11 +19,11 @@ defmodule Axonn.Resource.BoundaryTest do
 
   ## Why a test and not `use Boundary`
 
-  Same answer as `Axonn.DomainGraphBaselineTest`, and its moduledoc has the
-  measurement: `Boundary.Checker.errors/2` calls `cycles/1` unconditionally
-  and this umbrella's measured graph has eight mutually-referencing pairs, so
-  turning `boundary` on inside `apps/axonn` is a red build before a single new
-  violation exists.
+  The compiler does not run in `packages/axonn_resource`, and
+  `Boundary.Checker.errors/2` calls `cycles/1` unconditionally, so real
+  `deps:` between `apps/axonn`'s contexts stay a red build while Build,
+  Design and Studio reference each other (`Axonn.LibraryBoundaryTest`
+  has the measurement).
 
   ⚠️ The check reads the **AST**, not the text. Both the extension's moduledoc
   and this change's design name real resources -- `Axonn.Engine.Run`,

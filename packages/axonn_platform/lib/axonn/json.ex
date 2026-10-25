@@ -1,4 +1,5 @@
 defmodule Axonn.Json do
+  use Boundary, top_level?: true, check: [in: false, out: false]
   @moduledoc """
   Reading a JSON object out of an HTTP response body, which a client may hand
   over still encoded or already decoded.

@@ -1,4 +1,5 @@
 defmodule Mix.Tasks.Axonn.Db.Own do
+  use Boundary, classify_to: Axonn.Platform.Migrations
   @shortdoc "Transfers platform table ownership to the application role"
 
   @moduledoc """

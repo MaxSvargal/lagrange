@@ -24,7 +24,10 @@ defmodule Axonn.Engine do
   The code interfaces below are the whole public surface; a caller reaching for
   `Ash.Changeset.for_create/3` here has put business logic outside an action.
   """
-  use Ash.Domain, extensions: [AshJsonApi.Domain]
+
+  use Axonn.Domain,
+    ash: [extensions: [AshJsonApi.Domain]],
+    boundary: [check: [in: false, out: false]]
 
   resources do
     resource Axonn.Engine.Thread do

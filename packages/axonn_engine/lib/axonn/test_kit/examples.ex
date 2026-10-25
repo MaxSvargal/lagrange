@@ -13,6 +13,8 @@ if Mix.env() == :test do
 
     Other options pass to `ExUnit.Case`.
     """
+
+    use Boundary, check: [in: false, out: false]
     @moduledoc tier: :extension
 
     alias Axonn.Examples.{Derive, Given, Info, Properties, Verifiers}

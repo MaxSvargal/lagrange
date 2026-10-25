@@ -1,6 +1,8 @@
 if Mix.env() == :test do
   defmodule Axonn.Test do
     @moduledoc "Waiting in a test without sleeping (`testing/FR-009`)."
+
+    use Boundary, check: [in: false, out: false]
     @moduledoc tier: :internal
 
     @budget_ms 2_000
