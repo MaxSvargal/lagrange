@@ -144,6 +144,7 @@ fun Axonn.Accounts.socket_topic/1
 fun Axonn.Accounts.topic/1
 fun Axonn.AdvisoryLock.key/1
 fun Axonn.AdvisoryLock.lock!/2
+fun Axonn.AdvisoryLock.try_with_session_lock/2
 fun Axonn.AdvisoryLock.with_lock/3
 fun Axonn.AdvisoryLock.with_lock/4
 fun Axonn.AdvisoryLock.with_session_lock/2

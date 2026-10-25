@@ -105,6 +105,32 @@ defmodule Axonn.AdvisoryLock do
   end
 
   @doc """
+  `with_session_lock/3` that does not wait: `{:error, :locked}` when another
+  session holds `lock`.
+  """
+  @spec try_with_session_lock(lock(), (-> result)) :: result | {:error, :locked}
+        when result: term()
+  def try_with_session_lock({namespace, id}, fun)
+      when is_integer(namespace) and is_binary(id) and is_function(fun, 0) do
+    repo = Axonn.Resource.repo()
+    args = [namespace, key(id)]
+
+    repo.checkout(fn ->
+      case repo.query!("SELECT pg_try_advisory_lock($1, $2)", args) do
+        %{rows: [[true]]} ->
+          try do
+            fun.()
+          after
+            repo.query("SELECT pg_advisory_unlock($1, $2)", args)
+          end
+
+        %{rows: [[false]]} ->
+          {:error, :locked}
+      end
+    end)
+  end
+
+  @doc """
   Takes the lock inside the transaction the caller is already in, and holds it
   to that transaction's end. For a change running in an action's
   `before_action`, whose transaction the action opened.
