@@ -26,7 +26,11 @@ defmodule Axonn.Tracing.Egress do
 
   @behaviour :otel_exporter_traces
 
+  require Logger
   require Record
+
+  @last_export {__MODULE__, :last_export}
+  @failing {__MODULE__, :failing}
 
   Record.defrecordp(:span, Record.extract(:span, from_lib: "opentelemetry/include/otel_span.hrl"))
 
@@ -137,12 +141,41 @@ defmodule Axonn.Tracing.Egress do
     scrubbed =
       :ets.new(__MODULE__, [:ets.info(spans, :type), keypos: :ets.info(spans, :keypos)])
 
-    try do
-      :ets.foldl(fn span, acc -> :ets.insert(scrubbed, scrub(span)) && acc end, :ok, spans)
-      module.export(scrubbed, resource, state)
-    after
-      :ets.delete(scrubbed)
+    result =
+      try do
+        :ets.foldl(fn span, acc -> :ets.insert(scrubbed, scrub(span)) && acc end, :ok, spans)
+        module.export(scrubbed, resource, state)
+      catch
+        _kind, _reason -> :error
+      after
+        :ets.delete(scrubbed)
+      end
+
+    record(result)
+  end
+
+  @doc "When an export last succeeded on this node, or `nil`."
+  @spec last_export() :: DateTime.t() | nil
+  def last_export do
+    case :persistent_term.get(@last_export, nil) do
+      nil -> nil
+      seconds -> DateTime.from_unix!(seconds)
     end
+  end
+
+  defp record(:ok) do
+    :persistent_term.put(@last_export, System.os_time(:second))
+    :persistent_term.put(@failing, false)
+    :ok
+  end
+
+  defp record(failure) do
+    unless :persistent_term.get(@failing, false) do
+      :persistent_term.put(@failing, true)
+      Logger.warning("trace export failed; spans are dropped until the collector answers")
+    end
+
+    failure
   end
 
   @impl true
