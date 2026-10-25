@@ -1,5 +1,6 @@
 if Code.ensure_loaded?(Igniter.Mix.Task) do
   defmodule Mix.Tasks.AxonnGen.Gen.Backend do
+    use Boundary, classify_to: AxonnGen
     @example "mix axonn_gen.gen.backend"
     @moduledoc """
     Gives an application its database: the Ash and AshPostgres dependencies,

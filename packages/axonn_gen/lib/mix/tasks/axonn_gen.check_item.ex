@@ -1,4 +1,5 @@
 defmodule Mix.Tasks.AxonnGen.CheckItem do
+  use Boundary, classify_to: AxonnGen
   @example "mix axonn_gen.check_item packages/axonn_payments"
   @moduledoc """
   Checks a runtime package for the catalog (`design/FR-319`): nothing under

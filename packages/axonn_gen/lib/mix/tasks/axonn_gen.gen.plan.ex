@@ -1,5 +1,6 @@
 if Code.ensure_loaded?(Igniter.Mix.Task) do
   defmodule Mix.Tasks.AxonnGen.Gen.Plan do
+    use Boundary, classify_to: AxonnGen
     @example "mix axonn_gen.gen.plan .axonn/plan.json"
     @moduledoc """
     Applies every entity and operation of a plan file the application does not

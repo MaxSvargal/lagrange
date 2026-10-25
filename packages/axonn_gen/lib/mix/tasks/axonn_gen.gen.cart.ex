@@ -1,5 +1,6 @@
 if Code.ensure_loaded?(Igniter.Mix.Task) do
   defmodule Mix.Tasks.AxonnGen.Gen.Cart do
+    use Boundary, classify_to: AxonnGen
     @example "mix axonn_gen.gen.cart"
     @moduledoc """
     Adds products and a cart: the `Product` resource in `<App>.Content`, a

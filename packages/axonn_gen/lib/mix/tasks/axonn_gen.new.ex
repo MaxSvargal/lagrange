@@ -1,4 +1,5 @@
 defmodule Mix.Tasks.AxonnGen.New do
+  use Boundary, classify_to: AxonnGen
   @example "mix axonn_gen.new shop --render live --app shop"
   @moduledoc """
   Writes a new application from the base template, with one home page
@@ -69,7 +70,10 @@ defmodule Mix.Tasks.AxonnGen.New do
     for {package, root} <- [axonn_app: app, axonn_gen: gen, axonn_test_kit: kit],
         relative <-
           @top ++
-            Enum.map(Path.wildcard(Path.join(root, "{lib,priv}/**/*")), &Path.relative_to(&1, root)),
+            Enum.map(
+              Path.wildcard(Path.join(root, "{lib,priv}/**/*")),
+              &Path.relative_to(&1, root)
+            ),
         source = Path.join(root, relative),
         File.regular?(source),
         into: %{},
