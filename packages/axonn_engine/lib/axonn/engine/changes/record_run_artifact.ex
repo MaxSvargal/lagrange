@@ -3,7 +3,9 @@ defmodule Axonn.Engine.Changes.RecordRunArtifact do
   Records the run's `type` artifact, inside the write's transaction, failing
   it on a fault (`agents/FR-435`): from the product facts the run's artifacts
   hold, with the facts the action's arguments give in their place. A
-  pipeline that does not declare `type` records nothing.
+  pipeline that does not declare `type` records nothing. With no `type:`
+  option it records the `content` argument as the `type` argument's
+  artifact (`agents/FR-540`).
   """
   use Ash.Resource.Change
 
@@ -14,25 +16,45 @@ defmodule Axonn.Engine.Changes.RecordRunArtifact do
 
   @impl Ash.Resource.Change
   def change(changeset, opts, _context) do
-    type = Keyword.fetch!(opts, :type)
+    case Keyword.fetch(opts, :type) do
+      {:ok, type} -> from_facts(changeset, type)
+      :error -> given(changeset)
+    end
+  end
 
+  @impl Ash.Resource.Change
+  def atomic(changeset, opts, context), do: {:ok, change(changeset, opts, context)}
+
+  defp given(changeset) do
+    type = Ash.Changeset.get_argument(changeset, :type)
+    content = Ash.Changeset.get_argument(changeset, :content)
+
+    Ash.Changeset.after_action(changeset, fn _changeset, run ->
+      case Artifacts.record_content(run, type, content) do
+        {:ok, _artifact} -> {:ok, run}
+        {:error, reason} -> {:error, not_recorded(type, reason)}
+      end
+    end)
+  end
+
+  defp from_facts(changeset, type) do
     Ash.Changeset.after_action(changeset, fn changeset, run ->
       with {:ok, _declaration} <- Artifacts.declaration(run, type),
            source = source(run, changeset),
            {:error, reason} <- Artifacts.record_durable(source, source, type) do
-        {:error,
-         Ash.Error.Changes.InvalidChanges.exception(
-           fields: [type],
-           message: "the #{type} artifact was not recorded: #{inspect(reason)}"
-         )}
+        {:error, not_recorded(type, reason)}
       else
         _recorded_or_undeclared -> {:ok, run}
       end
     end)
   end
 
-  @impl Ash.Resource.Change
-  def atomic(changeset, opts, context), do: {:ok, change(changeset, opts, context)}
+  defp not_recorded(type, reason) do
+    Ash.Error.Changes.InvalidChanges.exception(
+      fields: [type],
+      message: "the #{type} artifact was not recorded: #{inspect(reason)}"
+    )
+  end
 
   defp source(run, changeset) do
     given =

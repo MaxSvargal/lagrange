@@ -1831,6 +1831,48 @@ defmodule Axonn.Engine.Run do
       change(set_attribute(:stage_lease_expires_at, nil))
     end
 
+    # ⚠️ No state guard: a product records facts while the run is parked at a
+    # gate, and after it ends.
+    update :record_artifact do
+      description("""
+      Records `content` as the run's newest `type` artifact; refuses a type
+      neither the run's pipeline nor the engine declares (`agents/FR-540`).
+      """)
+
+      require_atomic?(false)
+
+      argument :type, :atom do
+        allow_nil?(false)
+      end
+
+      argument :content, :map do
+        allow_nil?(false)
+      end
+
+      validate({Axonn.Engine.Validations.DeclaredFact, kind: :artifact})
+      change(Axonn.Engine.Changes.RecordRunArtifact)
+    end
+
+    update :record_attachment do
+      description("""
+      Records `value` under `key` on the run's hosting attachment; refuses a
+      key the attachment does not declare (`agents/FR-540`).
+      """)
+
+      require_atomic?(false)
+
+      argument :key, :atom do
+        allow_nil?(false)
+      end
+
+      argument :value, :map do
+        allow_nil?(false)
+      end
+
+      validate({Axonn.Engine.Validations.DeclaredFact, kind: :attachment})
+      change({Axonn.Engine.Changes.RecordOnAttachment, fact: :given})
+    end
+
     # The environment's sandbox this run is working in.
     #
     # ⚠️ Both attributes together: `sandbox_provisioned_by_run?` decides whether

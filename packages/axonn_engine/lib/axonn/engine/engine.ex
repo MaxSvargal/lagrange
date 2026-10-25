@@ -103,6 +103,8 @@ defmodule Axonn.Engine do
       define(:advance_run, action: :advance, args: [:current_stage])
       define(:attach_sandbox, action: :attach_sandbox, args: [:sandbox_ref, :provisioned_by_run?])
       define(:release_run, action: :release)
+      define(:record_run_artifact, action: :record_artifact, args: [:type, :content])
+      define(:record_run_attachment, action: :record_attachment, args: [:key, :value])
       define(:settle_brief, action: :settle_brief, args: [:brief])
       define(:hold_design_request, action: :hold_design_request, args: [:design_request])
       define(:list_runs_lacking_fact_artifacts, action: :lacking_fact_artifacts)

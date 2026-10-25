@@ -7,6 +7,7 @@ defmodule Axonn.Engine.Test.Pipelines do
       Axonn.Engine.Test.FixtureProduct,
       Axonn.Engine.Test.DurablePipeline,
       Axonn.Engine.Test.ArtifactPipeline,
+      Axonn.Engine.Test.FactPipeline,
       Axonn.Engine.Test.ReusePipeline,
       Axonn.Engine.Test.AskPipeline,
       Axonn.Engine.Test.ToolFivePipeline,

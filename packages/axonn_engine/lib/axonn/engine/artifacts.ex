@@ -31,6 +31,42 @@ defmodule Axonn.Engine.Artifacts do
     end
   end
 
+  @doc "Every type `run` may record: its pipeline's, then the engine's."
+  @spec declared_types(Pipelines.pipeline()) :: [atom()]
+  def declared_types(run),
+    do: Enum.uniq(Enum.map(pipeline_artifacts(run), & &1.name) ++ engine_types())
+
+  @doc """
+  Records `content` as the run's newest `type` artifact, inside the caller's
+  transaction, without the type's extract hook: the content is the value. A
+  `{:record, _}` type takes `%{"id" => id, "digest" => digest}`.
+  """
+  @spec record_content(Engine.Run.t(), atom(), map()) :: {:ok, Artifact.t()} | {:error, term()}
+  def record_content(run, type, content) do
+    with {:ok, declaration} <- declared(run, type),
+         {:ok, value} <- cast(declaration, record_value(declaration, content)),
+         {:ok, attrs, id} <- envelope(run, declaration, value),
+         {:ok, artifact} <- write(run, run, declaration, attrs, id, authorize?: false) do
+      if run.state not in Engine.Run.terminal_states(), do: announce(artifact)
+      {:ok, artifact}
+    end
+  rescue
+    error -> {:error, error}
+  end
+
+  defp declared(run, type) do
+    case declaration(run, type) do
+      {:ok, declaration} -> {:ok, declaration}
+      :error -> {:error, {:undeclared_artifact, type}}
+    end
+  end
+
+  defp record_value(%Dsl.Artifact{stored: {:record, _resource}}, content) do
+    {content["id"] || content[:id], content["digest"] || content[:digest]}
+  end
+
+  defp record_value(_declaration, content), do: content
+
   defp pipeline_artifact(run, type) do
     case Pipelines.fetch(run) do
       {:ok, module} -> Info.artifact(module, type)
