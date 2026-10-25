@@ -26,6 +26,8 @@ defmodule AxonnWeb.InternalEndpoint do
   """
   use Phoenix.Endpoint, otp_app: :axonn_web
 
+  plug AxonnWebKit.Serving
+
   # ⚠️ Without this plug the gate refuses EVERY hostname, tenant registrations
   # included.
   #

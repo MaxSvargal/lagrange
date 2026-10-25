@@ -27,6 +27,8 @@ defmodule AxonnAdminKit.Endpoint do
     quote do
       use Phoenix.Endpoint, otp_app: unquote(otp_app)
 
+      plug AxonnWebKit.Serving
+
       @behaviour AxonnAdminKit.Endpoint
 
       @impl AxonnAdminKit.Endpoint
