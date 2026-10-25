@@ -6,8 +6,7 @@ defmodule Axonn.Promoted.OperatorLifecycleCommandsTakeEffect.OperatorStandingTes
   A session opened before the disable holds the struct it loaded, whatever the
   disable did to the row and the tokens, so the check reads the row.
   """
-  # Sync: house_tenant -- every operator shares the one house tenant.
-  use Axonn.Platform.DataCase, async: false
+  use Axonn.Platform.DataCase, async: true
 
   alias Axonn.Operators.AuditEvent
 

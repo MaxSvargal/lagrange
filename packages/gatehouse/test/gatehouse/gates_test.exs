@@ -1,6 +1,5 @@
 defmodule Gatehouse.GatesTest do
-  # Sync: swaps the node-wide Mix shell
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   alias Gatehouse.{Gates, Result, Step}
 

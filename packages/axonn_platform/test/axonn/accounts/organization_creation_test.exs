@@ -25,8 +25,7 @@ defmodule Axonn.Accounts.OrganizationCreationTest do
   `tenant_schema_count/0` reads `pg_namespace`, which an open transaction does
   not hide, so it needs no tag either.
   """
-  # Sync: node_global -- attaches telemetry handlers that see every process's organization events.
-  use Axonn.Platform.DataCase, async: false
+  use Axonn.Platform.DataCase, async: true
   import Axonn.Platform.TestSupport.Helpers, only: [stored_tenant: 1]
 
   require Ash.Query
