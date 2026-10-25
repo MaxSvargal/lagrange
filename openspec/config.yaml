@@ -247,7 +247,7 @@ operations:
         a pointer to the archived change; `mix openspec.check` fails until it
         has run.
       - Then run `mix gatehouse.openspec.lock --write` and commit the lock
-        with the archive: its diff names each requirement the archive changed.
+        with the archive; its diff names each requirement the archive changed.
         A spec the archive grew past its row in `openspec/specs/bytes.ceiling`
         fails `mix openspec.check`; raise the row in the same commit.
       - Merging the archived change to `main` does not authorize pushing it

@@ -20,7 +20,7 @@ Tests stand on `axonn_test_kit`: its cases, helpers and tiers, one practice to a
 - **wait-on-events**: `listen/1`, then `assert_event/2` or `refute_event/2`, never a poll; `capture_queries/2` and `trace_queries/2` (import `AxonnTestKit.Queries`) read the queries a call ran.
 - **explicit-collaborators**: `with_config/2` and `without_config/2` instead of `Application.put_env`; `stub_port/2` and `expect_port/3` for a collaborator behind a port.
 - **explicit-environment**: `with_env/1` instead of `System.put_env`.
-- **owner-per-test**: `DataCase` checks out a sandbox owner per test, so every module is `async: true`; never shared mode. A resource async modules share is claimed with `use Shares` and a `shares:` moduletag.
+- **owner-per-test**: `DataCase` checks out a sandbox owner per test, so every module is `async: true`; never shared mode. A resource async modules share is claimed with `use Shares` and a `shares:` moduletag. A test that commits uses `committing_tenant/2`, `committed/3` and `delete_tenant!/2` (`AxonnTestKit.Database`) so it deletes only its own tenants.
 - **seed-state-directly**: `seed!/2` writes the rows a test starts from, not a chain of actions.
 - **lifecycle-in-the-test**: a test needing a scratch directory is tagged `@tag :tmp_dir` and reads `tmp_dir` from its context, never `System.tmp_dir!` and `File.rm_rf`.
 - **quarantine-with-an-owner**: a flaky test gets `@tag :quarantine` with its owner, never a retry or a skip.
