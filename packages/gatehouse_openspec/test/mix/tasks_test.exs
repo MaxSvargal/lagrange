@@ -1,4 +1,5 @@
 defmodule Gatehouse.OpenSpec.MixTasksTest do
+  # Sync: app_env, node_global -- it sets the :gatehouse root env and the node's Mix.shell.
   use ExUnit.Case, async: false
 
   import ExUnit.CaptureIO

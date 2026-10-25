@@ -1,5 +1,5 @@
 defmodule Mix.Tasks.AxonnGen.UpgradeTest do
-  # Sync: Igniter reads the project from the working directory, which the test changes
+  # Sync: node_cwd -- Igniter reads the project from the working directory, which the test changes
   use ExUnit.Case, async: false
   @moduletag :tmp_dir
 

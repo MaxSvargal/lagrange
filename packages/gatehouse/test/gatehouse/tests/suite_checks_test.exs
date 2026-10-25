@@ -48,6 +48,14 @@ defmodule Gatehouse.Tests.SuiteChecksTest do
       assert detail =~ "compiles_modules, node_cwd, production_host, app_env"
     end
 
+    test "a module written out by a heredoc is not held to the reason", %{tmp_dir: dir} do
+      written = sync_module("free", "  # Sync: fails when run async\n")
+      put(dir, "test/writer_test.exs", "defmodule A.WriterTest do\n  @source \"\"\"\n#{written}\"\"\"\nend\n")
+
+      assert File.read!(Path.join(dir, "test/writer_test.exs")) =~ "async: false"
+      assert SuiteChecks.findings(dir, :sync) == []
+    end
+
     test "the sync row counts each test file that uses a case with async: false",
          %{tmp_dir: dir} do
       put(dir, "test/bare_test.exs", sync_module("bare", ""))

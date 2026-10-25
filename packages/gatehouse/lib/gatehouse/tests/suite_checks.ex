@@ -52,7 +52,7 @@ defmodule Gatehouse.Tests.SuiteChecks do
 
     for file <- sources(dir),
         lines = lines(dir, file),
-        {line, n, reason} <- serial_uses(lines),
+        {line, n, reason} <- serial_uses(lines, code_lines(lines)),
         detail = sync_detail(line, reason, accepted),
         detail != nil,
         do: %{file: file, line: n, detail: detail}
@@ -607,8 +607,28 @@ defmodule Gatehouse.Tests.SuiteChecks do
     Enum.uniq(@intrinsic_reasons ++ declared)
   end
 
-  defp serial_uses(lines) do
-    for {line, n} <- Enum.with_index(lines, 1), Regex.match?(@sync_use, line) do
+  defp code_lines(lines) do
+    case lines |> Enum.join("\n") |> Code.string_to_quoted() do
+      {:ok, ast} ->
+        ast
+        |> Macro.prewalk(MapSet.new(), fn
+          {:use, meta, [_, opts]} = node, acc when is_list(opts) ->
+            {node, if(opts[:async] == false, do: MapSet.put(acc, meta[:line]), else: acc)}
+
+          node, acc ->
+            {node, acc}
+        end)
+        |> elem(1)
+
+      {:error, _} ->
+        nil
+    end
+  end
+
+  defp serial_uses(lines, code) do
+    for {line, n} <- Enum.with_index(lines, 1),
+        Regex.match?(@sync_use, line),
+        code == nil or MapSet.member?(code, n) do
       above = lines |> Enum.take(n - 1) |> Enum.reverse() |> Enum.find(&(String.trim(&1) != ""))
 
       reason =

@@ -1,4 +1,5 @@
 defmodule Gatehouse.Tests.LanesTest do
+  # Sync: node_global -- it swaps the node's Mix.shell.
   use ExUnit.Case, async: false
 
   alias Gatehouse.Fixture
