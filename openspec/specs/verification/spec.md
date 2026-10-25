@@ -1477,3 +1477,36 @@ touched a package's `lib`. The report SHALL change no gate list.
 - **GIVEN** eight weeks of history with 100 non-merge commits, 26 touching only `openspec/`, `docs/` or ceilings and baselines, and 33 touching `packages/*/lib`
 - **WHEN** the report runs
 - **THEN** it prints 26% process-only and 33% library
+
+### Requirement: `verification/FR-085` — the boundary compiler runs without a warning
+`apps/axonn` SHALL compile with the boundary compiler enabled and SHALL report no boundary warning in dev, test or prod; every module is in a boundary, directly or by `classify_to`.
+
+#### Scenario: a clean compile {#verification/FR-085/S1}
+- **WHEN** `apps/axonn` is compiled from scratch in dev, test and prod
+- **THEN** no "not included in any boundary" warning is printed
+
+#### Scenario: a new module outside the `Axonn` prefix {#verification/FR-085/S2}
+- **WHEN** a module outside the `Axonn` prefix is added with no boundary or `classify_to`
+- **THEN** the compile warns naming that module
+
+### Requirement: `verification/FR-086` — an L1 domain keeps both libraries' options
+A domain declared with the L1 domain macro SHALL keep the options it passes to the Ash domain and the options it passes to the boundary, whatever the order the two libraries apply them.
+
+#### Scenario: Spark reads the domain's options {#verification/FR-086/S1}
+- **WHEN** a domain is declared with the macro and a `fragments:` or `validate_config_inclusion?:` option
+- **THEN** Spark reports the domain as an `Ash.Domain` with those options, and the module's persisted `Boundary` attribute holds the boundary's options
+
+#### Scenario: the boundary sees its own options {#verification/FR-086/S2}
+- **WHEN** a domain is declared with the macro and `check: [in: false, out: false]`
+- **THEN** the boundary compiler treats the domain as an opt-out boundary
+
+### Requirement: `verification/FR-087` — the opt-out baseline counts the L1 domains
+`ops/baselines/boundary_opt_outs.tsv` SHALL hold a row for each app that declares an opt-out boundary, counting the root and each L1 domain, and `precommit` SHALL report an opt-out past its row as `verification/FR-057` does.
+
+#### Scenario: a new domain opts out {#verification/FR-087/S1}
+- **WHEN** an L1 domain is added with `check: [in: false, out: false]`
+- **THEN** `precommit` names the domain and the row it exceeds, and passes
+
+#### Scenario: a domain takes real dependencies {#verification/FR-087/S2}
+- **WHEN** a domain drops its opt-out for `deps:` and `--write` runs
+- **THEN** the app's row falls by one and no row rises
