@@ -35,8 +35,10 @@ defmodule AxonnPlatform.MixProject do
     [
       main: "readme",
       filter_modules: fn _module, meta -> meta[:tier] != :internal end,
-      extras: ["README.md", "usage-rules.md" | Path.wildcard("usage-rules/*.md")],
-      groups_for_extras: ["Usage rules": ~r/usage-rules/],
+      extras:
+        ["README.md", "usage-rules.md"] ++
+          Path.wildcard("usage-rules/*.md") ++ Path.wildcard("documentation/dsls/*.md"),
+      groups_for_extras: ["Usage rules": ~r/usage-rules/, DSLs: ~r{documentation/dsls}],
       groups_for_modules: [
         Extension: &(&1[:tier] == :extension),
         Product: ~r/^Axonn\.Product(\.(?!Verifiers\.|Transformers\.)|$)/,
