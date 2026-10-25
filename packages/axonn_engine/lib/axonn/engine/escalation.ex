@@ -151,7 +151,7 @@ defmodule Axonn.Engine.Escalation do
     else
       facts = Map.update(run.route_facts || %{}, "escalations", [trigger], &(&1 ++ [trigger]))
 
-      case Engine.note_route_facts(run, facts, ash) do
+      case Engine.record_run_escalation(run, facts, ash) do
         {:ok, run} ->
           run
 

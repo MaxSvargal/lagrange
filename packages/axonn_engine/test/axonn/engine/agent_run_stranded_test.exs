@@ -451,7 +451,12 @@ defmodule Axonn.Engine.AgentRunStrandedTest do
     # parks the run, so the row in hand is stale afterwards and the attach
     # would be refused for the wrong reason.
     if holders[:sandbox?] do
-      Engine.attach_sandbox!(run, "sandbox-#{run.id}", true, scope: ctx.scope)
+      Engine.record_run_attachment!(
+        run,
+        :sandbox,
+        %{sandbox_ref: "sandbox-#{run.id}", provisioned?: true},
+        scope: ctx.scope
+      )
     end
 
     if holders[:gate?] do

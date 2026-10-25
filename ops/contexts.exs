@@ -98,6 +98,7 @@
       Axonn.Build.Proof.NotExercised,
       Axonn.Build.RenderErrors,
       Axonn.Build.Renders,
+      Axonn.Build.RunFacts,
       Axonn.Build.RunPlan,
       Axonn.Build.RunPlan.Phases,
       Axonn.Build.RunPlan.Typical,

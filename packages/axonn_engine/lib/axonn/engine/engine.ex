@@ -113,7 +113,7 @@ defmodule Axonn.Engine do
       define(:record_run_start, action: :record_start, args: [:commit_sha, :migrations_before])
       define(:settle_items, action: :settle_items, args: [:items])
       define(:record_run_restore, action: :record_restore, args: [:restore])
-      define(:note_route_facts, action: :note_route_facts, args: [:route_facts])
+      define(:record_run_escalation, action: :record_escalation, args: [:route_facts])
     end
 
     resource Axonn.Engine.ProjectPlan do

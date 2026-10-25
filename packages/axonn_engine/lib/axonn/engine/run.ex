@@ -1938,7 +1938,7 @@ defmodule Axonn.Engine.Run do
       )
     end
 
-    update :note_route_facts do
+    update :record_escalation do
       description("""
       Replaces the run's route facts: the switches read at start, and the
       escalations recorded since (`agents/FR-289`).
