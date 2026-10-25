@@ -16,24 +16,6 @@ defmodule Ops.PackageTests do
   @checks [:app_refs, :vocabulary | SuiteChecks.checks()]
   @source_exts ~w(.ex .exs)
   @app_ref ~r/\b(AxonnWeb|AxonnAdminWeb|Axonn\.DataCase|Axonn\.TestSupport|Axonn\.ConnCase)\b|(?<![\w])\.env(?![\w(])/
-  @ports ~w(AXONN_WEB_TEST_PORT AXONN_FRAME_TEST_PORT AXONN_GALLERY_TEST_PORT)
-
-  defdelegate split(findings), to: SuiteChecks
-  defdelegate owner(path, dirs), to: SuiteChecks
-  defdelegate ceilings(dir), to: SuiteChecks
-  defdelegate ceiling(dir), to: SuiteChecks
-  defdelegate counts(dir), to: SuiteChecks
-  defdelegate line_count(dir), to: SuiteChecks
-  defdelegate sync_count(dir), to: SuiteChecks
-  defdelegate over(dir, counts), to: SuiteChecks
-  defdelegate report(dir), to: SuiteChecks
-  defdelegate differing(results), to: SuiteChecks
-  defdelegate settle(dir, results, opts \\ []), to: SuiteChecks
-  defdelegate load_line(entry), to: SuiteChecks
-  defdelegate pool_line(out), to: SuiteChecks
-  defdelegate tests(dir, opts \\ []), to: SuiteChecks
-  defdelegate duplicates(tests), to: SuiteChecks
-  defdelegate unkeyed(tests), to: SuiteChecks
 
   @doc "The checks `findings/2` runs."
   def checks, do: @checks
@@ -78,13 +60,6 @@ defmodule Ops.PackageTests do
   end
 
   def findings(dir, check, opts), do: SuiteChecks.findings(dir, check, opts)
-
-  @doc "`Gatehouse.Tests.SuiteChecks.repeat/3` with Axonn's endpoint ports."
-  def repeat(dir, runs, opts \\ []), do: dir |> seeded_runs(runs, opts) |> differing()
-
-  @doc "`Gatehouse.Tests.SuiteChecks.seeded_runs/3` with Axonn's endpoint ports."
-  def seeded_runs(dir, runs, opts \\ []),
-    do: SuiteChecks.seeded_runs(dir, runs, Keyword.put_new(opts, :ports, @ports))
 
   # -- the line scans --------------------------------------------------------
 

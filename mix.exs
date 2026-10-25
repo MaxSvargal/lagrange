@@ -152,8 +152,6 @@ defmodule Axonn.Umbrella.MixProject do
       "docs.rules": ["gatehouse.doc_rules"],
       # Each package's surface against its baseline (`platform/FR-040`); `--write` rewrites it.
       package_surface: [&package_surface/1],
-      # Where each app test holding a framework or capability-only key belongs (`testing/FR-022`).
-      "tests.outcomes": [&tests_outcomes/1],
       # Runs precommit, then the mechanical fix of each failed step; never raises a ceiling.
       fix: ["gatehouse.fix"],
       # Every suite in lanes at once, the first three in partitions: apps/axonn less
@@ -161,6 +159,8 @@ defmodule Axonn.Umbrella.MixProject do
       # :a11y and :soak on, then every other app and package with a test suite.
       # `--full` records passes and fails on a closure miss (`testing/FR-004`).
       "test.lanes": ["gatehouse.lanes"],
+      # A bare `mix test` runs the gate tooling's own suite in `ops/` too (`verification/FR-084`).
+      test: [&ops_test/1, "test"],
       # The tests whose closure changed, in the same lanes (`testing/FR-002`).
       "test.affected": ["gatehouse.affected"],
       # Open changes' contract graders, all or the named change ids.
@@ -249,12 +249,16 @@ defmodule Axonn.Umbrella.MixProject do
     end
   end
 
-  defp lane_set(args, name), do: Mix.Task.run("gatehouse.lanes", ["--set", name | args])
-
-  defp tests_outcomes(args) do
-    Mix.Task.run("loadpaths")
-    apply(Ops.TestOutcomes, :main, [args])
+  defp ops_test(_args) do
+    if System.argv() == ["test"] do
+      case System.cmd("mix", ["test"], cd: "ops", env: [{"MIX_ENV", "test"}], into: IO.stream()) do
+        {_, 0} -> :ok
+        {_, status} -> Mix.raise("mix test in ops exited with #{status}")
+      end
+    end
   end
+
+  defp lane_set(args, name), do: Mix.Task.run("gatehouse.lanes", ["--set", name | args])
 
   defp package_surface(args) do
     Mix.Task.run("loadpaths")

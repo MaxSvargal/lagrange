@@ -92,7 +92,7 @@ defmodule Gatehouse.Tests.Settings do
   def global?(s, path), do: Regex.match?(s.global, path)
 
   @doc "The app directory a test file runs in, `\"\"` for a single project."
-  def app_dir(s, test), do: test |> Path.split() |> Enum.take(s.app_depth) |> join()
+  def app_dir(s, test), do: s |> app_parts(test) |> join()
 
   @doc "`rel` under the app directory `app`."
   def in_app("", rel), do: rel
@@ -100,9 +100,12 @@ defmodule Gatehouse.Tests.Settings do
 
   @doc "Whether `path` lies in an app's test tree and is not its test helper."
   def test_tree?(s, path) do
-    match?(["test" | _], path |> Path.split() |> Enum.drop(s.app_depth)) and
+    match?(["test" | _], path |> Path.split() |> Enum.drop(length(app_parts(s, path)))) and
       Path.basename(path) != "test_helper.exs"
   end
+
+  defp app_parts(s, path),
+    do: path |> Path.split() |> Enum.take(s.app_depth) |> Enum.take_while(&(&1 != "test"))
 
   defp join([]), do: ""
   defp join(parts), do: Path.join(parts)

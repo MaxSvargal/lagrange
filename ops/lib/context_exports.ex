@@ -39,7 +39,7 @@ defmodule Ops.ContextExports do
 
   @doc "The full module name of every `Axonn` module named in `path`."
   def references(path),
-    do: path |> Ops.DomainGraph.walk() |> Gatehouse.Graph.References.full_names(Axonn)
+    do: path |> Ops.DomainGraph.walk() |> Gatehouse.Graph.References.full_names(Ops.DomainGraph.namespace())
 
   @doc "The context of the real tree that `module` belongs to, or nil."
   def owner(module), do: owner(module, ["Axonn" | Ops.DomainGraph.nodes()] -- ["Application"])
@@ -70,7 +70,7 @@ defmodule Ops.ContextExports do
 
     parsed =
       paths
-      |> Task.async_stream(&{&1, MapSet.new(defined(&1)), references(&1)},
+      |> Task.async_stream(&{&1, MapSet.new(Gatehouse.Graph.References.defined(&1)), references(&1)},
         ordered: true,
         timeout: :infinity
       )
@@ -100,9 +100,6 @@ defmodule Ops.ContextExports do
       _ -> false
     end
   end
-
-  @doc "The modules `path` defines with `defmodule` or `defprotocol`, nested ones included."
-  defdelegate defined(path), to: Gatehouse.Graph.References
 
   defp caller_owner(file, names) do
     root =

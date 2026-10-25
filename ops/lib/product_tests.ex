@@ -97,7 +97,7 @@ defmodule Ops.ProductTests do
 
   def findings(dir, :framework_subject, opts) do
     keyed =
-      for test <- Ops.PackageTests.tests(dir),
+      for test <- Gatehouse.Tests.SuiteChecks.tests(dir),
           key <- test.keys || [],
           is_binary(key),
           do: {test, key}
@@ -183,9 +183,9 @@ defmodule Ops.ProductTests do
 
     %{
       "hand_written" => Enum.count(forms, &(&1.form == :hand_written)),
-      "unkeyed" => length(Ops.PackageTests.unkeyed(Ops.PackageTests.tests(dir))),
+      "unkeyed" => length(Gatehouse.Tests.SuiteChecks.unkeyed(Gatehouse.Tests.SuiteChecks.tests(dir))),
       "slow" => length(slow_files(dir, sources)),
-      "sync" => Ops.PackageTests.sync_count(dir),
+      "sync" => Gatehouse.Tests.SuiteChecks.sync_count(dir),
       "support_lines" => dir |> support_files() |> Enum.map(&line_total(dir, &1)) |> Enum.sum(),
       "polls" => dir |> polls() |> Map.values() |> Enum.sum(),
       "browser_acts" => dir |> browser_acts() |> Map.values() |> Enum.sum()
@@ -228,7 +228,7 @@ defmodule Ops.ProductTests do
   """
   @spec check(Path.t(), keyword()) :: {:ok, []} | {:over, [finding()]}
   def check(dir, opts \\ []) do
-    ceilings = Ops.PackageTests.ceilings(dir)
+    ceilings = Gatehouse.Tests.SuiteChecks.ceilings(dir)
     counts = counts(dir)
 
     over =

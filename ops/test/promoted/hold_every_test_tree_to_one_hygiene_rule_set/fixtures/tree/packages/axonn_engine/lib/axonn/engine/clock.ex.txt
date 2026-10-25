@@ -1,0 +1,3 @@
+defmodule Axonn.Engine.Clock do
+  def now, do: DateTime.utc_now()
+end

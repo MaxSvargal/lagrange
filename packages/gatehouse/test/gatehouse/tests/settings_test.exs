@@ -23,6 +23,9 @@ defmodule Gatehouse.Tests.SettingsTest do
     assert Settings.test_tree?(deep, "apps/a/test/support/case.ex")
     refute Settings.test_tree?(deep, "apps/a/test/test_helper.exs")
     assert Settings.test_tree?(flat, "test/a_test.exs")
+    assert Settings.app_dir(deep, "tools/test/a_test.exs") == "tools"
+    assert Settings.test_tree?(deep, "tools/test/a_test.exs")
+    refute Settings.test_tree?(deep, "tools/lib/test.ex")
   end
 
   test "a test is excluded by the exclude globs" do

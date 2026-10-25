@@ -1,8 +1,7 @@
 defmodule Axonn.Tenancy.HouseNameTest do
   @moduledoc """
   The house tenant's name (`tenancy/FR-009`, `Changes.HouseName`). A customer
-  organization named "Axonn" -- `ops/host/bootstrap-account.sh`'s default --
-  must not stop the first operator being created.
+  organization named "Axonn" must not stop the first operator being created.
   """
   # Sync: house_tenant -- the house tenant is one row per database.
   use Axonn.Platform.DataCase, async: false

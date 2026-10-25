@@ -73,6 +73,15 @@ fun Gatehouse.ChangedFiles.list/0
 fun Gatehouse.ChangedFiles.list/1
 fun Gatehouse.ChangedFiles.root/0
 fun Gatehouse.Check.blocking?/1
+fun Gatehouse.CompileConnected.baseline/0
+fun Gatehouse.CompileConnected.baseline/1
+fun Gatehouse.CompileConnected.findings/3
+fun Gatehouse.CompileConnected.measure/1
+fun Gatehouse.CompileConnected.parse/1
+fun Gatehouse.CompileConnected.read/1
+fun Gatehouse.CompileConnected.render/1
+fun Gatehouse.CompileConnected.settings/0
+fun Gatehouse.CompileConnected.settings/1
 fun Gatehouse.Config.get/1
 fun Gatehouse.Config.get/2
 fun Gatehouse.Config.get/3
@@ -222,6 +231,8 @@ fun Gatehouse.PackageSurface.unused_options/2
 fun Gatehouse.PackageSurface.uses/1
 fun Gatehouse.PackageSurface.uses/2
 fun Gatehouse.Planner.function/1
+fun Gatehouse.Planner.plan/3
+fun Gatehouse.Planner.scoped?/1
 fun Gatehouse.Report.main/1
 fun Gatehouse.Report.main/2
 fun Gatehouse.Report.proposals/3
@@ -229,6 +240,11 @@ fun Gatehouse.Report.proposals/4
 fun Gatehouse.Report.render/2
 fun Gatehouse.Report.rows/1
 fun Gatehouse.Report.shares/4
+fun Gatehouse.SkillBudget.ceiling/0
+fun Gatehouse.SkillBudget.ceiling/1
+fun Gatehouse.SkillBudget.inventory/1
+fun Gatehouse.SkillBudget.settings/0
+fun Gatehouse.SkillBudget.settings/1
 fun Gatehouse.SourceCache.fetch/4
 fun Gatehouse.SourceCache.save/0
 fun Gatehouse.SourceCache.store/0
@@ -345,6 +361,12 @@ fun Gatehouse.Tests.Quarantine.report/2
 fun Gatehouse.Tests.Quarantine.suites/1
 fun Gatehouse.Tests.Quarantine.tags/1
 fun Gatehouse.Tests.Recorder.attach/0
+fun Gatehouse.Tests.Repeat.changed_dirs/2
+fun Gatehouse.Tests.Repeat.package_reports/3
+fun Gatehouse.Tests.Repeat.packages/3
+fun Gatehouse.Tests.Repeat.packages/4
+fun Gatehouse.Tests.Repeat.product/3
+fun Gatehouse.Tests.Repeat.selection/4
 fun Gatehouse.Tests.RuleTests.census/1
 fun Gatehouse.Tests.Settings.app_dir/2
 fun Gatehouse.Tests.Settings.build/2
@@ -411,6 +433,7 @@ module Gatehouse.BoundaryOptOuts
 module Gatehouse.Catches
 module Gatehouse.ChangedFiles
 module Gatehouse.Check
+module Gatehouse.CompileConnected
 module Gatehouse.Config
 module Gatehouse.Config.Section
 module Gatehouse.DocRules
@@ -441,6 +464,7 @@ module Gatehouse.Planner
 module Gatehouse.Planner.Whole
 module Gatehouse.Report
 module Gatehouse.Result
+module Gatehouse.SkillBudget
 module Gatehouse.SourceCache
 module Gatehouse.SourceRules
 module Gatehouse.Step
@@ -453,6 +477,7 @@ module Gatehouse.Tests.Lanes
 module Gatehouse.Tests.Lanes.Table
 module Gatehouse.Tests.Quarantine
 module Gatehouse.Tests.Recorder
+module Gatehouse.Tests.Repeat
 module Gatehouse.Tests.RuleTests
 module Gatehouse.Tests.Settings
 module Gatehouse.Tests.Speed
@@ -461,6 +486,7 @@ module Gatehouse.Tests.SuiteChecks
 module Mix.Tasks.Gatehouse.Affected
 module Mix.Tasks.Gatehouse.Api
 module Mix.Tasks.Gatehouse.BoundaryOptOuts
+module Mix.Tasks.Gatehouse.CompileConnected
 module Mix.Tasks.Gatehouse.DocRules
 module Mix.Tasks.Gatehouse.Durations
 module Mix.Tasks.Gatehouse.Fix

@@ -12,16 +12,18 @@
     sources: [
       "{apps,packages}/*/{lib,dev,test}/**/*.ex",
       "{apps,packages}/*/test/support/**/*.exs",
-      "ops/lib/**/*.ex"
+      "ops/lib/**/*.ex",
+      "ops/test/support/**/*.ex"
     ],
-    tests: ["{apps,packages}/*/test/**/*_test.exs"],
+    tests: ["{apps,packages}/*/test/**/*_test.exs", "ops/test/**/*_test.exs"],
     exclude: ["**/promoted/**/support/**"],
     globals: [
       "mix.lock",
       "config/**",
       "{apps,packages}/*/priv/repo/migrations/**",
       "{apps,packages}/*/priv/repo/splits.exs",
-      "apps/*/test/test_helper.exs"
+      "apps/*/test/test_helper.exs",
+      "ops/test/test_helper.exs"
     ],
     app_depth: 2,
     serial_tags: [:machine_global],
@@ -54,9 +56,11 @@
       "openspec/specs/obligations.lock" => "mix gatehouse.openspec.lock --write",
       "openspec/changes/archive/INDEX.tsv" => "mix gatehouse.openspec.archive_index --write",
       "ops/baselines/domain_graph.tsv" => "mix ops.domain_graph --write-baseline",
-      "ops/baselines/compile_connected.tsv" => "mix ops.compile_connected --write --allow-raise"
+      "ops/baselines/compile_connected.tsv" => "mix gatehouse.compile_connected --write --allow-raise"
     }
   ],
+  compile_connected: [baseline: "ops/baselines/compile_connected.tsv"],
+  skill_budget: [router: ".claude/skills/axonn/SKILL.md", marketplaces: ["pawl"]],
   boundary: [
     baseline: "ops/baselines/boundary_opt_outs.tsv",
     apps: "{apps,packages}/*",
@@ -74,7 +78,7 @@
   extensions: [Gatehouse.OpenSpec],
   openspec: [
     root: "openspec",
-    trees: ["apps", "packages"],
+    trees: ["apps", "packages", "ops"],
     source_dirs: ["lib", "dev", "priv/repo", "test/support"],
     sources: ["ops/lib"],
     unlinked: "ops/baselines/unlinked_scenarios.baseline",

@@ -1,0 +1,18 @@
+defmodule Axonn.Promoted.RunTheModelThroughAPort.EngineReachesTheModelThroughPortsTest do
+  @moduledoc """
+  Promoted out of the archived change run-the-model-through-a-port.
+
+  `agents/FR-441/S1` -- the engine names no `Axonn.ModelAccess` module.
+  `agents/FR-441/S2` -- the configured adapters implement the two ports.
+  `agents/FR-441/S3` -- an invocation runs on the fake harness with no OS process.
+  """
+  use ExUnit.Case, async: true
+
+  defp repo_root, do: Path.expand("../../../..", __DIR__)
+
+  @tag subject: "agents/FR-441/no-module-under-axonn-engine"
+  test "no module under Axonn.Engine references ModelAccess" do
+    measured = Ops.DomainGraph.measure(repo_root())
+    assert Map.get(measured, {"Engine", "ModelAccess"}, 0) == 0
+  end
+end

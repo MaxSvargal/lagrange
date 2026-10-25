@@ -1,0 +1,224 @@
+defmodule Gatehouse.Tests.Repeat do
+  @moduledoc """
+  The seed-repeat runs a push makes (`testing/FR-009`, `FR-015`, `FR-079`):
+  each changed package's suite, and each changed test file of a product app,
+  under several seeds side by side; a test whose outcome follows the seed
+  fails the step.
+
+  Options shared by both: `:ports` (endpoint port variables each run gets
+  free values for) and `:env` (added to each run and to the reruns that
+  settle a differing test).
+  """
+
+  alias Gatehouse.Tests.{Affected, Closure, Store, SuiteChecks}
+
+  @batch 100
+
+  @doc """
+  Repeats the suite of each of `dirs` (relative to `root`) that a changed
+  path since `base` falls under, every one when the diff cannot be read;
+  raises naming each test whose outcome follows the seed.
+  """
+  def packages(root, dirs, runs, opts \\ []) do
+    changed =
+      case Gatehouse.ChangedFiles.list(Keyword.get(opts, :base, "origin/main")) do
+        {:ok, paths} -> changed_dirs(dirs, paths)
+        {:error, _} -> dirs
+      end
+
+    reports =
+      changed
+      |> Task.async_stream(
+        fn dir ->
+          results =
+            SuiteChecks.seeded_runs(Path.join(root, dir), runs,
+              side_by_side: true,
+              ports: Keyword.get(opts, :ports, []),
+              env: Keyword.get(opts, :env, [])
+            )
+
+          package_reports(dir, runs, results)
+        end,
+        timeout: :infinity,
+        max_concurrency: max(length(changed), 1)
+      )
+      |> Enum.flat_map(fn {:ok, lines} -> lines end)
+
+    if reports == [],
+      do: Mix.shell().info("package_repeat: #{length(changed)} changed packages steady"),
+      else: Mix.raise("tests whose outcome follows the seed:\n" <> Enum.join(reports, "\n"))
+  end
+
+  @doc "The members of `dirs` that some path in `paths` falls under."
+  def changed_dirs(dirs, paths),
+    do: Enum.filter(dirs, fn dir -> Enum.any?(paths, &String.starts_with?(&1, dir <> "/")) end)
+
+  @doc "The report lines for one package's seeded `results` of `runs` seeds."
+  def package_reports(dir, runs, results) do
+    List.duplicate("  #{dir}: a seed ran no tests", runs - length(results)) ++
+      for %{test: test, seed: seed} = report <- SuiteChecks.differing(results),
+          do: "  #{dir}: #{test} fails with --seed #{seed}\n#{report.detail}"
+  end
+
+  @doc """
+  The changed `*_test.exs` files that exist under one of `apps`' `test/`,
+  but those `ignore` (a regex: fixtures the suite keeps out) matches.
+  """
+  @spec selection([String.t()], Path.t(), [String.t()], Regex.t()) :: [String.t()]
+  def selection(changed, root, apps, ignore) do
+    for path <- Enum.sort(Enum.uniq(changed)),
+        String.ends_with?(path, "_test.exs"),
+        not Regex.match?(ignore, path),
+        Enum.any?(apps, &String.starts_with?(path, &1 <> "/test/")),
+        File.regular?(Path.join(root, path)),
+        do: path
+  end
+
+  @doc """
+  Repeats the product test files `selection/4` picks from the diff since
+  `origin/main`, batch by batch; a file steady under every seed is recorded
+  steady under its test-tree key and passing under its full key, so a lib
+  edit reruns it once in `test.affected` and a test edit repeats it here.
+  Files that share the machine are left to `test.affected`.
+
+  Options besides the shared ones: `:apps`, `:ignore` (as in `selection/4`),
+  `:batch` (files per run, default #{@batch}) and `:prepare`, called as
+  `prepare.(app, dir, files)` before an app's batches and returning extra env.
+  """
+  def product(root, runs, opts) do
+    case Gatehouse.ChangedFiles.list("origin/main") do
+      {:ok, paths} -> product_on(root, runs, paths, opts)
+      error -> Mix.raise("product_repeat: no diff against origin/main: #{inspect(error)}")
+    end
+  end
+
+  defp product_on(root, runs, paths, opts) do
+    passes = Store.default(root)
+    steady = Store.beside(passes, "steady")
+    graph = Affected.graph(root, passes)
+
+    affected = selection(paths, root, Keyword.fetch!(opts, :apps), Keyword.fetch!(opts, :ignore))
+
+    selected = Affected.part(graph, affected, :product)
+    global = affected -- selected
+
+    keys = %{
+      pass: Closure.keys_in(graph, selected),
+      steady: Closure.keys_in(graph, selected, &Closure.test_tree?/1)
+    }
+
+    due = Enum.reject(selected, &Store.passed?(steady, keys.steady[&1]))
+    stores = %{steady: steady, passes: passes}
+
+    reports =
+      for {app, tests} <- Enum.group_by(due, &Closure.app_dir/1),
+          report <- files(root, app, tests, runs, keys, stores, opts),
+          do: report
+
+    if reports == [],
+      do:
+        Mix.shell().info(
+          "product_repeat: #{length(selected)} selected product tests steady, " <>
+            "#{length(selected) - length(due)} already recorded, " <>
+            "#{length(global)} machine-global left to test.affected"
+        ),
+      else:
+        Mix.raise(
+          "tests that fail under every seed or follow the seed, and batches no seed ran:\n" <>
+            Enum.join(reports, "\n")
+        )
+  end
+
+  defp files(root, app, tests, runs, keys, stores, opts) do
+    dir = Path.join(root, app)
+    files = Enum.map(tests, &Path.relative_to(&1, app))
+
+    Mix.shell().info(
+      "product_repeat: #{app}, #{length(files)} files x #{runs} seeds side by side"
+    )
+
+    batches = tests |> Enum.zip(files) |> Enum.chunk_every(Keyword.get(opts, :batch, @batch))
+    prepare = Keyword.get(opts, :prepare, fn _app, _dir, _files -> [] end)
+    env = Keyword.get(opts, :env, []) ++ prepare.(app, dir, files)
+    cases = max(div(System.schedulers_online(), runs * 2), 1)
+
+    batches
+    |> Enum.with_index(1)
+    |> Enum.group_by(fn {_batch, index} -> rem(index - 1, 2) end)
+    |> Enum.map(fn {lane, lane_batches} ->
+      Task.async(fn ->
+        for {batch, index} <- lane_batches,
+            report <-
+              batch(app, dir, batch, "#{index}/#{length(batches)}", runs, keys,
+                stores: stores,
+                env: env,
+                settle_env: Keyword.get(opts, :env, []),
+                ports: Keyword.get(opts, :ports, []),
+                max_cases: cases,
+                first_partition: lane * runs + 1
+              ),
+            do: report
+      end)
+    end)
+    |> Task.await_many(:infinity)
+    |> Enum.concat()
+  end
+
+  defp batch(app, dir, batch, label, runs, keys, opts) do
+    files = Enum.map(batch, &elem(&1, 1))
+    %{steady: steady, passes: passes} = opts[:stores]
+
+    results =
+      SuiteChecks.seeded_runs(dir, runs,
+        files: files,
+        side_by_side: true,
+        ports: opts[:ports],
+        env: opts[:env],
+        max_cases: opts[:max_cases],
+        first_partition: opts[:first_partition],
+        progress: &Mix.shell().info("product_repeat: #{app} batch #{label} " <> &1)
+      )
+
+    failed =
+      for {_seed, failures} <- results, %{file: file} <- failures, into: MapSet.new(), do: file
+
+    if length(results) == runs do
+      for {test, file} <- batch, file not in failed do
+        Store.record(steady, keys.steady[test])
+        Store.record(passes, keys.pass[test])
+      end
+    end
+
+    unstarted =
+      if length(results) < runs,
+        do: ["  #{app} batch #{label}: #{runs - length(results)} of #{runs} seeds ran no tests"],
+        else: []
+
+    always =
+      for {seed, failures} <- Enum.take(results, 1),
+          %{test: test} <- failures,
+          Enum.all?(results, fn {_seed, other} -> Enum.any?(other, &(&1.test == test)) end),
+          do: "  #{app}: #{test} fails under every seed, --seed #{seed} among them"
+
+    %{seeded: seeded, load: load} = SuiteChecks.settle(dir, results, env: opts[:settle_env])
+
+    for entry <- load, do: Mix.shell().info(SuiteChecks.load_line(entry))
+
+    reports =
+      unstarted ++
+        always ++
+        for %{test: test, seed: seed} = differing <- seeded,
+            do: "  #{app}: #{test} fails with --seed #{seed}#{starved(differing[:pool])}"
+
+    if reports != [] do
+      Mix.shell().info(
+        "product_repeat: #{app} batch #{label} ran, from #{app}:\n  " <> Enum.join(files, "\n  ")
+      )
+    end
+
+    reports
+  end
+
+  defp starved(nil), do: ""
+  defp starved(pool), do: " (#{pool})"
+end
