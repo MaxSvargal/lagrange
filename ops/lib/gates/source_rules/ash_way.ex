@@ -11,6 +11,9 @@ defmodule Ops.Gates.SourceRules.AshWay do
       "usage analytics sum consumption per day, run and model with a GROUP BY " <>
         "and filtered aggregates, which an Ash read cannot spell; the query names " <>
         "the scope's tenant itself",
+    "apps/axonn/lib/axonn/hosting/workers/await_capacity.ex" =>
+      "finds and wakes its own queued `Oban.Job` rows (`Oban.retry_all_jobs/1` " <>
+        "takes an Ecto query); no Ash resource owns `oban_jobs`",
     "apps/axonn/lib/axonn/design/capture/runs.ex" =>
       "cancels a run's queued stage jobs with `Oban.cancel_all_jobs/1`, which " <>
         "takes an Ecto query; no Ash resource owns `oban_jobs`",
