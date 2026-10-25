@@ -7,6 +7,8 @@ defmodule Ops.Gates.SourceRules.AshWay do
   import Ops.Gates.SourceRules, only: [lib: 0]
 
   @raw_ecto %{
+    "apps/axonn_web/lib/axonn_web/plugs/health.ex" =>
+      "`SELECT 1` against the platform repo is the health answer; it reads no resource",
     "apps/axonn/lib/axonn/studio/organization.ex" =>
       "usage analytics sum consumption per day, run and model with a GROUP BY " <>
         "and filtered aggregates, which an Ash read cannot spell; the query names " <>

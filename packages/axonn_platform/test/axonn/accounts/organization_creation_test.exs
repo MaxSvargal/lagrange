@@ -1011,10 +1011,23 @@ defmodule Axonn.Accounts.OrganizationCreationTest do
       refute is_nil(stored_tenant(stranded.id))
     end
 
+    @tag subject: "Axonn.Accounts.OrganizationCreation/refuses-another-account-s-discard"
+    test "refuses an actor from another account" do
+      {user, _password} = Generators.Accounts.user()
+      {stranger, _password} = Generators.Accounts.user()
+      stranded = strand(user, unique_name("not-yours"))
+
+      # mutant: drop the actor check from `IsStranded` -> red on this test.
+      assert {:error, _error} =
+               Axonn.Tenancy.discard_stranded_tenant(stranded, actor: stranger, authorize?: false)
+
+      refute is_nil(stored_tenant(stranded.id)),
+             "another account's actor destroyed a stranded organization it did not create"
+    end
+
     @tag subject: "Axonn.Accounts.OrganizationCreation/records-caused-go-through"
     test "records who caused it when it does go through" do
       {user, _password} = Generators.Accounts.user()
-      {stranger, _password} = Generators.Accounts.user()
       stranded = strand(user, unique_name("attributed"))
 
       handler = "discard-attribution-#{System.unique_integer([:positive])}"
@@ -1034,16 +1047,25 @@ defmodule Axonn.Accounts.OrganizationCreationTest do
 
       on_exit(fn -> :telemetry.detach(handler) end)
 
-      # A stranger, deliberately. A stranded row belongs to nobody -- that is
-      # what `FR-052` means by the name coming free -- so this is allowed, and
-      # `FR-055`'s requirement is that it be attributable rather than forbidden.
-      assert :ok =
-               Axonn.Tenancy.discard_stranded_tenant(stranded, actor: stranger, authorize?: false)
+      assert :ok = Axonn.Tenancy.discard_stranded_tenant(stranded, actor: user, authorize?: false)
 
       assert_receive {:lifecycle, %{event: :discarded, actor_id: actor_id}}
 
-      assert actor_id == stranger.id,
-             "a cross-account discard was recorded with no account attached to it"
+      assert actor_id == user.id, "a discard was recorded with no account attached to it"
+    end
+
+    @tag subject: "Axonn.Accounts.OrganizationCreation/platform-sweep-discards-any-account-s"
+    test "the platform sweep discards any account's stranded row" do
+      {user, _password} = Generators.Accounts.user()
+      stranded = strand(user, unique_name("swept"))
+
+      assert :ok =
+               Axonn.Tenancy.discard_stranded_tenant(stranded,
+                 actor: %{id: :tenancy_reconciler, platform_admin?: true},
+                 authorize?: false
+               )
+
+      assert is_nil(stored_tenant(stranded.id))
     end
   end
 
