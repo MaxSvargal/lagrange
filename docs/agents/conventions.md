@@ -183,6 +183,16 @@ Two checks hold it:
   `@tag criterion: "..."` so coverage is computable and repeat failures are
   fingerprintable.
 - Migrations: `mix ash.codegen <descriptive_lower_snake_case>`.
+- A platform migration expands; it never removes what the serving release
+  still reads (`deployment/FR-072`). During a deploy the old release serves
+  on the new schema. A column's removal ships in two deploys: the first
+  stops reading and writing it (drop it from the resource with
+  `migration_ignore_attributes`, or keep the attribute unused), the second
+  adds the migration that removes it, with `@contraction true` in the
+  module. A rename is add, backfill, switch reads, then that contraction. A
+  type change is a contraction too. An index on an existing table is created
+  `concurrently: true`, with `@disable_ddl_transaction true` and
+  `@disable_migration_lock true`. (check: migrations.check)
 - One package tree, `packages/`; a package's role is the `ops/layers.exs`
   layer that names its directory (`platform/FR-011`):
   - `framework` and `platform` packages are Axonn's own, layered as ADR 0008.
