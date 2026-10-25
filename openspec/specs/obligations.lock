@@ -1706,6 +1706,12 @@ billing/FR-025	ab5b1386880a
 	billing/FR-025/S1	ad16e4859ba5
 billing/FR-026	e528ef9914c0
 	billing/FR-026/S1	954dd4a0cf41
+billing/FR-027	0de504d802b4
+	billing/FR-027/S1	1cae6c573f49
+	billing/FR-027/S2	29dc024e99f2
+billing/FR-028	56e820c1d6fe
+	billing/FR-028/S1	c61a6248dec5
+	billing/FR-028/S2	bbbf2453af1d
 deployment/FR-001	f46347e8a3b0
 	deployment/FR-001/S1	1ab365092172
 	deployment/FR-001/S2	5c05760d9003
@@ -2989,6 +2995,10 @@ metering/FR-036	eb9ae3812f80
 metering/FR-037	6a5799039258
 	metering/FR-037/S1	4425c852392a
 	metering/FR-037/S2	c467329ef301
+metering/FR-038	17bab8d16b02
+	metering/FR-038/S1	80aebcdea8a6
+	metering/FR-038/S2	d8c2872ced21
+	metering/FR-038/S3	ae3b02b79c4b
 model-access/FR-001	e73d83d0832c
 	model-access/FR-001/S1	d0bce9bb47f6
 model-access/FR-003	111a5ea48e14
@@ -3437,6 +3447,9 @@ platform/FR-063	7fff5479c0e8
 	platform/FR-063/S2	792d1321c685
 platform/FR-064	8239a9c59375
 	platform/FR-064/S1	d35be116d7e5
+platform/FR-065	3f1c42d250a7
+	platform/FR-065/S1	f4eb4cc10f3c
+	platform/FR-065/S2	b4f9795b098d
 routing/FR-001	42fb9615017b
 	routing/FR-001/S1	e6d3ac3199d1
 	routing/FR-001/S2	259ba1e4cc9d
@@ -3722,6 +3735,10 @@ sandbox/FR-256	8bea20970219
 sandbox/FR-257	ad4a734aeb3d
 	sandbox/FR-257/S1	ce6a256b4e85
 	sandbox/FR-257/S2	4cd23239ac99
+sandbox/FR-259	04552d7c08a0
+	sandbox/FR-259/S1	fdfd095d81d1
+	sandbox/FR-259/S2	e21065c42b42
+	sandbox/FR-259/S3	1c51b46a54fc
 sandbox/FR-260	943db54664a0
 	sandbox/FR-260/S1	00d3a5dc7d83
 	sandbox/FR-260/S2	1845057c466b
@@ -5182,6 +5199,9 @@ tenancy/FR-019	4e7122682e6f
 	tenancy/FR-019/S3	392a1b7b207d
 	tenancy/FR-019/S4	ce5d810d1062
 	tenancy/FR-019/S5	ad487cf82ba0
+tenancy/FR-020	56d31c20f4e2
+	tenancy/FR-020/S1	4b65fd69d5b0
+	tenancy/FR-020/S2	00d95676232e
 tenancy/FR-021	d11dae7f9ae0
 	tenancy/FR-021/S1	899a4ff972bc
 	tenancy/FR-021/S2	a3992f1c63e1
@@ -5191,6 +5211,9 @@ tenancy/FR-022	3e3997ccbdd4
 	tenancy/FR-022/S2	28a82b6604d9
 	tenancy/FR-022/S3	8aa965829c55
 	tenancy/FR-022/S4	70a7f31a1576
+tenancy/FR-023	8388e9bc2d6c
+	tenancy/FR-023/S1	08dfcec04d1b
+	tenancy/FR-023/S2	8f5414ec7c90
 testing/FR-001	af00ceb52f1f
 	testing/FR-001/S1	0d919c7d83b6
 	testing/FR-001/S2	b405f27daa09
@@ -5526,6 +5549,15 @@ testing/FR-080	93fe6ff23619
 	testing/FR-080/S4	0b7bfeb7462b
 	testing/FR-080/S5	bb2ec565e7be
 	testing/FR-080/S6	267c7c28c4b7
+testing/FR-081	94dac065a1ca
+	testing/FR-081/S1	e3b9ed4e2623
+	testing/FR-081/S2	7bc6cf35f874
+	testing/FR-081/S3	5d55789cc27f
+testing/FR-082	3e29cbdf65a4
+	testing/FR-082/S1	9c26a8058b55
+	testing/FR-082/S2	ce446990fd25
+testing/FR-083	380ff048e235
+	testing/FR-083/S1	b8858d8bf461
 testing/FR-084	09861f392f93
 	testing/FR-084/S1	b17cd9161613
 	testing/FR-084/S2	6fbd0571228e

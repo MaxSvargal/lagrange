@@ -3,7 +3,7 @@ defmodule Axonn.Engine.GatesTest do
   Decision gates, end to end: a gate parks a run, survives a platform restart
   (`FR-051`), and a sweep racing a decision fails with a specific cause (`FR-081`).
   """
-  # Sync: restarts the engine runtime and counts the stage supervisor's children.
+  # Sync: node_global -- restarts the engine runtime and counts the stage supervisor's children.
   use Axonn.Engine.Test.DataCase, async: false
   use Oban.Testing, repo: Axonn.Platform.TestRepo
   import Axonn.Engine.Test.SharedHelpers, only: [backdate!: 1]

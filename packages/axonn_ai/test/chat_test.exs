@@ -1,4 +1,5 @@
 defmodule AxonnAi.ChatTest do
+  # Sync: node_global -- AxonnAi.Fake's script and the limiter are shared by the whole run.
   use ExUnit.Case, async: false
 
   alias AxonnAi.Chat

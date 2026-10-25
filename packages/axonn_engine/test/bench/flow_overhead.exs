@@ -7,7 +7,7 @@
 #     FLOW_OVERHEAD_RUNS=50 mix test test/bench/flow_overhead.exs
 
 defmodule Axonn.Engine.Bench.FlowOverhead do
-  # Sync: a timing run, measured without other tests' load
+  # Sync: node_global -- a timing run, measured without other tests' load
   use Axonn.Engine.Test.DataCase, async: false
 
   alias Axonn.Engine.Test

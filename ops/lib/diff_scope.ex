@@ -31,7 +31,7 @@ defmodule Ops.DiffScope do
   | `journey_acts`    | is a journey test under `apps/axonn_web/test/axonn_web/browser` or `journeys`, the hook baseline, an `.ex` under `apps/axonn_web/lib`, the journey kit, or the check's module | the tree |
   | `ash_codegen`     | is under a migration-owning project's `lib/`, `priv/resource_snapshots/` or `priv/repo/migrations/`; a changed `config/` runs it whole | those projects |
   | `source_rules`    | is under `apps/*/lib`, `apps/*/dev`, `apps/*/assets/js`, `packages/*/lib`, a `test/` tree or `test.ceiling` of any app or package, the vendored design skill, the event-kind table's test, a `.sh`, or is a rule module | the tree |
-  | `shellcheck`      | is a `.sh` outside `docs/legacy/` that still exists, or is the script | those files |
+  | `shellcheck`      | is a `.sh` that still exists, or is the script | those files |
   | `ansible_lint`    | is under `ops/ansible/`, or is `ops/scripts/ansible-lint.sh` | the Ansible tree |
   | `skill_budget`    | is under `.claude/skills/`, or is `ops/lib/checks.ex` | the skills |
 
@@ -199,9 +199,7 @@ defmodule Ops.DiffScope do
       {:run, []}
     else
       paths
-      |> Enum.filter(
-        &(String.ends_with?(&1, ".sh") and not String.starts_with?(&1, "docs/legacy/"))
-      )
+      |> Enum.filter(&String.ends_with?(&1, ".sh"))
       |> Enum.filter(&match?({:ok, _}, read.(&1)))
       |> run_on()
     end

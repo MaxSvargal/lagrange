@@ -8,7 +8,7 @@ defmodule Axonn.Promoted.IdentityMailKeepsTryingWhileItsLinkLives.IdentityMailRe
   off the worker the way Oban reads it: `max_attempts` from the changeset the
   worker builds, the wait from `backoff/1`.
   """
-  # Sync: swaps swoosh.:api_client
+  # Sync: app_env -- swaps swoosh.:api_client
   use Axonn.Platform.DataCase, async: false
   use Oban.Testing, repo: Axonn.Platform.TestRepo
 

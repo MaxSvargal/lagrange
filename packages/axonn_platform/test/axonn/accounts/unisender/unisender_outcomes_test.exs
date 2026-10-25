@@ -15,7 +15,7 @@ defmodule Axonn.Accounts.Unisender.UnisenderOutcomesTest do
   the retry decision is Oban's and `{:cancel, _}` versus `{:error, _}` is where
   it is taken.
   """
-  # Sync: the stub binds the node-wide Swoosh :api_client.
+  # Sync: app_env -- the stub binds the node-wide Swoosh :api_client.
   use Axonn.Platform.DataCase, async: false
   use Oban.Testing, repo: Axonn.Platform.TestRepo
 

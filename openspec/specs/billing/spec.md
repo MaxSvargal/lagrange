@@ -405,3 +405,32 @@ the opaque ids already in the idempotency key.
   payment matches
 - **AND** a second tenant's checkout in the same minute received a
   different number
+
+### Requirement: `billing/FR-028` — a standing read writes and locks only when something is owed
+
+Reading a tenant's period standing SHALL read its spendable grants once,
+and SHALL take the draw's lock and write a draw only when the period's
+consumption past the allowance has grown since the last draw. A draw
+SHALL still settle exactly what grew, once, under the lock.
+
+#### Scenario: nothing owed writes nothing {#billing/FR-028/S1}
+- **WHEN** a tenant holding a grant has used less than its allowance and its standing is read
+- **THEN** no credit draw is written and the grant's credits are unchanged
+
+#### Scenario: what grew is drawn once {#billing/FR-028/S2}
+- **WHEN** a free tenant holding a 500-credit grant is 7 credits past its allowance and its standing is read twice
+- **THEN** the grant has 493 credits left after both reads, and both standings show 493
+
+### Requirement: `billing/FR-027` — the payment provider is called with no transaction open
+
+Starting a subscription's checkout SHALL record its charge and commit
+before it asks the provider, and SHALL record the provider's answer after.
+Two checkouts of one plan started together SHALL share one charge.
+
+#### Scenario: the provider is asked outside a transaction {#billing/FR-027/S1}
+- **WHEN** an unsubscribed tenant starts a checkout of a priced plan
+- **THEN** the provider's start runs with no database transaction open, and the charge records the provider's reference
+
+#### Scenario: a repeated checkout reuses its charge {#billing/FR-027/S2}
+- **WHEN** a tenant starts a checkout of one plan twice
+- **THEN** one pending start charge exists for it

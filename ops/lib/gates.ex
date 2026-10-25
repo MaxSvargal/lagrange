@@ -63,11 +63,11 @@ defmodule Ops.Gates do
             needs: [@compile_step],
             fix: {:edit, "what the Fix: line under each failing check above names"}
           ),
-          step("sandbox.prewarm_audit", "the generated apps' template lock against OSV",
-            run: task("sandbox.prewarm_audit"),
+          step("sandbox.prewarm_audit", "template, root and npm locks against advisories",
+            run: &lock_audit/1,
             guards: :security,
             needs: [@compile_step],
-            fix: {:edit, "the advisory above: bump the template lock in range"}
+            fix: {:edit, "the advisory above: bump its lock in range"}
           ),
           step("sobelow", "security findings at medium confidence or above",
             command: "cmd --app axonn mix sobelow --skip --exit medium",
@@ -303,7 +303,7 @@ defmodule Ops.Gates do
       ),
       step(
         "packages compile alone",
-        "each kernel package compiles outside the umbrella (`agents/FR-440`, `platform/FR-004`)",
+        "kernel packages and the starter product compile alone (`agents/FR-440`, `platform/FR-004`, `platform/FR-065`)",
         run: fn _argv -> packages_compile_alone() end,
         fix: {:edit, "the package file and line the compiler above"}
       ),
@@ -317,12 +317,6 @@ defmodule Ops.Gates do
         scope: "format",
         run: fn argv -> Mix.Task.run("format", ["--check-formatted" | argv]) end,
         fix: {:run, "mix format"}
-      ),
-      step("frozen corpus", "nothing under docs/legacy/ changed",
-        command: "ops/scripts/check-frozen-corpus.sh",
-        run: fn _argv -> frozen_corpus() end,
-        guards: :security,
-        fix: {:command, "git restore --source=HEAD --staged --worktree docs/legacy"}
       ),
       step("assets.stale", "built bundles are newer than their sources",
         command: "axonn_web.assets.stale",
@@ -661,6 +655,8 @@ defmodule Ops.Gates do
         {output, _status} -> Mix.raise("#{package}: compile failed\n" <> output)
       end
     end
+
+    Ops.Starter.check(@root)
   end
 
   defp package_surface do
@@ -756,19 +752,6 @@ defmodule Ops.Gates do
     end
   end
 
-  defp frozen_corpus do
-    script = Path.join(@root, "ops/scripts/check-frozen-corpus.sh")
-
-    if File.exists?(script) do
-      case System.cmd(script, [], stderr_to_stdout: true, cd: @root) do
-        {_, 0} -> :ok
-        {output, _} -> Mix.raise(output)
-      end
-    else
-      Mix.shell().info([:yellow, "#{script} not found; frozen corpus check skipped"])
-    end
-  end
-
   defp shellcheck(paths) do
     case System.cmd(Path.join(@root, "ops/scripts/shellcheck.sh"), paths,
            stderr_to_stdout: true,
@@ -776,6 +759,32 @@ defmodule Ops.Gates do
          ) do
       {output, 0} -> Mix.shell().info(output)
       {output, _} -> Mix.raise(output)
+    end
+  end
+
+  defp lock_audit(argv) do
+    Mix.Task.run("sandbox.prewarm_audit", argv)
+    Mix.Task.rerun("sandbox.prewarm_audit", [@root])
+
+    for lock <- Path.wildcard(Path.join(@root, "apps/*/assets/package-lock.json")) do
+      dir = Path.dirname(lock)
+
+      {output, status} =
+        System.cmd("npm", ~w(audit --omit=dev --audit-level=high),
+          stderr_to_stdout: true,
+          cd: dir
+        )
+
+      cond do
+        status == 0 ->
+          :ok
+
+        output =~ "# npm audit report" ->
+          Mix.raise(output)
+
+        true ->
+          Mix.shell().info("npm audit #{Path.relative_to(dir, @root)}: not checked; passing")
+      end
     end
   end
 

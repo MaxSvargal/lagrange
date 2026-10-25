@@ -4,7 +4,8 @@ defmodule AxonnTestKit.Owner do
   owner; `lookup/0` finds it along `$callers`, `$ancestors` and the owner key
   a carrier put, and registers the caller under it; `close/1` drains or stops
   what registered under it, logging each process it stopped. `value/1` reads
-  a test's overlay along the same chain.
+  a test's overlay along the same chain. `as/2` runs one call of a process
+  the application started as the test that made it.
   """
 
   require Logger
@@ -62,6 +63,50 @@ defmodule AxonnTestKit.Owner do
       owner -> register(owner, Keyword.get(opts, :drain))
     end
   end
+
+  @doc """
+  Runs `fun` in the calling process as `caller` and the test it runs as
+  (`testing/FR-082`): for the call, `chain/0`, configuration overrides and
+  the SQL sandbox resolve to `caller` first. Restored after `fun` returns or
+  raises; nothing is registered under the test.
+  """
+  @spec as(pid(), (-> result)) :: result when result: term()
+  def as(caller, fun) when is_pid(caller) and is_function(fun, 0) do
+    callers = Process.get(:"$callers")
+    cached = Process.get(@key)
+    pushed = [caller | callers_of(caller)]
+    Process.put(:"$callers", Enum.uniq(pushed ++ List.wrap(callers)))
+
+    case owner_for(caller, pushed) do
+      nil -> Process.delete(@key)
+      owner -> Process.put(@key, owner)
+    end
+
+    try do
+      fun.()
+    after
+      restore(:"$callers", callers)
+      restore(@key, cached)
+    end
+  end
+
+  defp callers_of(pid) do
+    case Process.info(pid, {:dictionary, :"$callers"}) do
+      {{:dictionary, :"$callers"}, pids} when is_list(pids) -> pids
+      _none -> []
+    end
+  end
+
+  defp owner_for(caller, pushed) do
+    cond do
+      :ets.whereis(@table) == :undefined -> nil
+      owner = owner_of(caller) -> owner
+      true -> Enum.find(pushed, &owner?/1)
+    end
+  end
+
+  defp restore(key, nil), do: Process.delete(key)
+  defp restore(key, value), do: Process.put(key, value)
 
   @doc "The owner the process `pid` is registered under, or `nil`."
   @spec owner_of(pid()) :: pid() | nil

@@ -3,7 +3,7 @@ defmodule Axonn.Operators.PasskeyTest do
   An operator's own passkeys: adding and removing one needs a fresh step-up,
   and the last way in is never removed (`operators/FR-014/S5`, `/S6`).
   """
-  # Sync: the password flag is node-wide, and two concurrent removals share the sandbox.
+  # Sync: app_env -- the password flag is node-wide, and two concurrent removals share the sandbox.
   use Axonn.Platform.DataCase, async: false
 
   require Ash.Query

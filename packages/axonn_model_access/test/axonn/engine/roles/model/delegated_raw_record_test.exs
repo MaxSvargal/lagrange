@@ -27,8 +27,7 @@ defmodule Axonn.Engine.Roles.Model.Delegated.RawRecordTest do
       unchanged.
   """
   # keep:needs-lib-seam -- swaps (dynamic:key)
-  # Sync: `put_config/2` swaps the storage root and the CLI command, which are global.
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
   import Axonn.ModelAccess.TestSupport.Config, only: [put_config: 2]
   # guards: agents-transcript requirement: the raw stream is kept by decision, bounded and swept
 

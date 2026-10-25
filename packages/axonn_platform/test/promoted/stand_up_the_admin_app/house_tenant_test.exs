@@ -13,7 +13,7 @@ defmodule Axonn.Promoted.StandUpTheAdminApp.HouseTenantTest do
   wrong tenant. The run is also metered here, through the production seam,
   with the attribution a run carries.
   """
-  # Sync: flips the node-global operator password flag.
+  # Sync: app_env -- flips the node-global operator password flag.
   use Axonn.Platform.DataCase, async: false
 
   require Ash.Query

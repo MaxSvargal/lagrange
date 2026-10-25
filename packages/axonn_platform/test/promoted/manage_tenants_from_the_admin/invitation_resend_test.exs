@@ -9,7 +9,7 @@ defmodule Axonn.Promoted.ManageTenantsFromTheAdmin.ManageTenants.InvitationResen
   The invitation's id is its link, so "the original link" is the
   original row, accepted by the invited account as the admin would.
   """
-  # Sync: flips the node-global operator password flag.
+  # Sync: app_env -- flips the node-global operator password flag.
   use Axonn.Platform.DataCase, async: false
 
   alias Axonn.Accounts

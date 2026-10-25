@@ -15,7 +15,7 @@ defmodule Axonn.Promoted.MakeInvitationResendSingleUse.SecondResendTest do
   tasks of S2, so S2 pins the outcome; the row lock that decides a true
   overlap is the one `ArbitrateSingleUse` already relies on.
   """
-  # Sync: flips the node-global operator password flag.
+  # Sync: app_env -- flips the node-global operator password flag.
   use Axonn.Platform.DataCase, async: false
   use Oban.Testing, repo: Axonn.Platform.TestRepo
 

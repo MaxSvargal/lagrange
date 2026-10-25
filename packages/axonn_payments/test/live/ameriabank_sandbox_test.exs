@@ -6,7 +6,7 @@ defmodule AxonnPayments.Live.AmeriaBankSandboxTest do
   AMERIABANK_PASSWORD. Runs only under `mix test.live`.
   """
 
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   import AxonnTestKit.Config, only: [with_config: 2]
 

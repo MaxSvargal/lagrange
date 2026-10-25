@@ -396,6 +396,7 @@ fun Gatehouse.Tests.SuiteChecks.settle/2
 fun Gatehouse.Tests.SuiteChecks.settle/3
 fun Gatehouse.Tests.SuiteChecks.split/1
 fun Gatehouse.Tests.SuiteChecks.sync_count/1
+fun Gatehouse.Tests.SuiteChecks.sync_reasons/1
 fun Gatehouse.Tests.SuiteChecks.tests/1
 fun Gatehouse.Tests.SuiteChecks.tests/2
 fun Gatehouse.Tests.SuiteChecks.unkeyed/1

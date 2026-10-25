@@ -22,7 +22,7 @@ defmodule Axonn.Accounts.OrganizationCreationExitsTest do
   `:refused` telling the person the organization is "still being prepared":
   per `FR-048` a refusal is an answer, and this is a failure.
   """
-  # Sync: revokes INSERT on memberships for the shared database role.
+  # Sync: shared_sandbox -- revokes INSERT on memberships for the shared database role.
   use Axonn.Platform.DataCase, async: false
 
   require Ash.Query

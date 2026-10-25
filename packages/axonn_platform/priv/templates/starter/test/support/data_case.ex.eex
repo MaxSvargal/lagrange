@@ -1,0 +1,4 @@
+defmodule <%= @module %>.DataCase do
+  @moduledoc "The case of a test that reads or writes <%= @module %>'s database."
+  use AxonnTestKit.DataCase, repo: <%= @module %>.Repo
+end

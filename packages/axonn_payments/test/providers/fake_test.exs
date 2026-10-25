@@ -1,6 +1,6 @@
 # guards: design/FR-334/S5, a fake payment needs no keys and pays nothing in production
 defmodule AxonnPayments.Providers.FakeTest do
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   alias AxonnPayments.Provider
   alias AxonnPayments.Providers.Fake

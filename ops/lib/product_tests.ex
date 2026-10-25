@@ -50,7 +50,7 @@ defmodule Ops.ProductTests do
   @top_sync ~r/^ {0,2}use\s+[\w.]+.*\basync:\s*false/
   @sync_reason ~r/^\s*#\s*Sync:\s*(.*)$/
   @shares_tag ~r/^[ \t]*@moduletag\s+[^\n]*\bshares:/m
-  @claim_reach ~r/^[ \t]*use\s+(Axonn\.DataCase|AxonnTestKit\.Shares)\b/m
+  @claim_reach ~r/^[ \t]*use\s+(Axonn\.DataCase|AxonnTestKit\.Shares|AxonnWeb\.ConnCase|AxonnAdminWeb\.ConnCase)\b/m
 
   @case_templates [:ConnCase, :DataCase]
 
@@ -314,7 +314,7 @@ defmodule Ops.ProductTests do
                 file: file,
                 line: line_of(source, hd(hit)),
                 detail:
-                  "declares `shares:` but neither uses Axonn.DataCase nor AxonnTestKit.Shares, " <>
+                  "declares `shares:` but uses no claiming case template nor AxonnTestKit.Shares, " <>
                     "so nothing claims them"
               }
 

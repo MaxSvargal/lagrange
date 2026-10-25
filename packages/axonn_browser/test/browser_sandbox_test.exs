@@ -6,7 +6,7 @@ defmodule AxonnBrowser.BrowserSandboxTest do
   the `runtime` role's browser smoke run; here the mechanism is a
   stand-in that records what it was asked.
   """
-  # Sync: the browser root is application configuration.
+  # Sync: app_env -- the browser root is application configuration.
   use ExUnit.Case, async: false
   @moduletag :tmp_dir
 

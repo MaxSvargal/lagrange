@@ -1,4 +1,5 @@
 defmodule AxonnAi.GatewayTest do
+  # Sync: node_global, app_env -- AxonnAi.Fake's requests and the :req_options env are shared by the whole run.
   use ExUnit.Case, async: false
 
   alias AxonnAi.Fake

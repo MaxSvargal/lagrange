@@ -1,0 +1,4 @@
+defmodule <%= @module %>.Repo do
+  @moduledoc "<%= @module %>'s repository."
+  use Axonn.Platform.Repo, otp_app: :<%= @app %>
+end

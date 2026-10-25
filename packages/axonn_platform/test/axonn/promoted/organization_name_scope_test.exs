@@ -5,7 +5,7 @@ defmodule Axonn.Promoted.OrganizationNameScopeTest do
   `tenancy/FR-013`: an organization's name is unique to the account that
   founded it.
   """
-  # Sync: founds organizations by a name shared across accounts
+  # Sync: node_global -- founds organizations by a name shared across accounts
   use Axonn.Platform.DataCase, async: false
 
   alias Axonn.Accounts

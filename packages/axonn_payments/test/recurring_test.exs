@@ -1,5 +1,6 @@
 # guards: design/FR-340, periods, proration and one charge per period
 defmodule AxonnPayments.RecurringTest do
+  # Sync: node_global, app_env -- the fake provider and its :fake switch are shared by the whole run.
   use ExUnit.Case, async: false
 
   alias AxonnPayments.{Clock, Period, Proration, Renewal}

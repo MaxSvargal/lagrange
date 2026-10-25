@@ -10,7 +10,7 @@ defmodule Axonn.Accounts.InvitationPendingForTenantAcceptedTest do
   `Axonn.Accounts.InvitationPendingForTenantTest` covers everything that does
   not need one, which is nine of the ten assertions.
   """
-  # Sync: the :real_schemas sweep truncates every public table.
+  # Sync: shared_sandbox -- the :real_schemas sweep truncates every public table.
   use Axonn.Platform.DataCase, async: false
 
   @moduletag :real_schemas

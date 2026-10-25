@@ -1,6 +1,6 @@
 defmodule Axonn.Engine.Flow.VersionResumeTest do
   @moduledoc "`agents/FR-543`: a run goes on under its flow's next version, or ends visibly."
-  # Sync: swaps the registry the stages queue reads and binds a global telemetry handler.
+  # Sync: node_global -- swaps the registry the stages queue reads and binds a global telemetry handler.
   use Axonn.Engine.Test.DataCase, async: false
 
   alias Axonn.Engine.Flow.Conformance

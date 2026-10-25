@@ -1,5 +1,6 @@
 # guards: design/FR-334, Stripe Checkout behind the provider interface
 defmodule AxonnPayments.Providers.StripeTest do
+  # Sync: node_global, app_env -- AxonnPayments.Fake and the provider keys are shared by the whole run.
   use ExUnit.Case, async: false
 
   alias AxonnPayments.Fake

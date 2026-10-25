@@ -17,8 +17,7 @@ defmodule Axonn.Engine.RunStatusTest do
   -- out-of-order arrival, a terminal failure with no prior
   `stage_finished`, a run parked at a gate.
   """
-  # Sync: Axonn.Engine.Port.Fake is one named store every user resets.
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
   # guards: unstated -- every run state maps to one studio status, and an unknown one to unknown
   use ExUnitProperties
 

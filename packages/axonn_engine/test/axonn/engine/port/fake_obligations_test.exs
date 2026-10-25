@@ -1,6 +1,6 @@
 defmodule Axonn.Engine.Port.FakeObligationsTest do
   @moduledoc "The fake agent-runs port can produce every hostile case the port contract names, not only the happy path."
-  # Sync: the fake adapter is one named process that every test here resets.
+  # Sync: named_process -- the fake adapter is one named process that every test here resets.
   use ExUnit.Case, async: false
   # guards: the fake agent-runs port can emit every hostile case the port contract names
 

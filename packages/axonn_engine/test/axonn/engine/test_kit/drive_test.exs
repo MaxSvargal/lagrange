@@ -4,7 +4,7 @@ defmodule Axonn.Engine.Test.DriveTest do
   raises on a run it could not settle, and moves a stage snoozed at the
   stage cap by the engine's clock.
   """
-  # Sync: fills the echo pipeline's node-wide stage supervisor
+  # Sync: node_global -- fills the echo pipeline's node-wide stage supervisor and counts its children.
   use Axonn.Engine.Test.Case, async: false
 
   alias Axonn.Engine.Clock

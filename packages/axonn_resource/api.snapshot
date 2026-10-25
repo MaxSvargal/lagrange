@@ -73,6 +73,7 @@ fun Axonn.Env.get/1
 fun Axonn.Env.get/2
 fun Axonn.Owner.adopt/1
 fun Axonn.Owner.adopt/2
+fun Axonn.Owner.as/2
 fun Axonn.Owner.carry/0
 fun Axonn.Resource.Binding.lookup/1
 fun Axonn.Resource.Changes.ReadParent.keep/4

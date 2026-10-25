@@ -11,7 +11,7 @@ defmodule Axonn.Accounts.Unisender.UnisenderCredentialTest do
   error into a job's `errors` column verbatim would write the key into a table
   operators read and paste.
   """
-  # Sync: the stub binds the node-wide Swoosh :api_client.
+  # Sync: app_env -- the stub binds the node-wide Swoosh :api_client.
   use ExUnit.Case, async: false
 
   alias Axonn.Mailer.UnisenderGo
