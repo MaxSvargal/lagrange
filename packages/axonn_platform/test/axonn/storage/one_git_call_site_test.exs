@@ -40,10 +40,18 @@ defmodule Axonn.Storage.OneGitCallSiteTest do
     ~r/:spawn_executable[^)]*\bgit\b/
   ]
 
+  # Dev tooling that runs git on the developer's own checkout, never on a
+  # tenant's workspace, which is what `Confinement` guards.
+  @tooling ~w(packages/axonn_gen/ packages/gatehouse/ packages/gatehouse_openspec/)
+
   defp source_files do
     Enum.flat_map(@scanned_apps, fn app ->
       Path.wildcard(Path.join([@root, "apps", app, "lib", "**", "*.ex"]))
-    end) ++ Path.wildcard(Path.join([@root, "packages", "*", "lib", "**", "*.ex"]))
+    end) ++
+      Enum.reject(
+        Path.wildcard(Path.join([@root, "packages", "*", "lib", "**", "*.ex"])),
+        &String.starts_with?(Path.relative_to(&1, @root), @tooling)
+      )
   end
 
   # Prose about the forbidden fragments is not a call site -- this file's own
