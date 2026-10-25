@@ -99,6 +99,66 @@ defmodule Gatehouse.BoundaryAdoptTest do
 
       assert [%{module: "Mix.Tasks.App.Run", target: "App"}] = plan.edits
     end
+
+    @tag scenario: "verification/FR-092/S3"
+    test "a module with no editable defmodule is listed, and its file gets no edit" do
+      sources = %{
+        "lib/made.ex" => "for name <- [Weird.Made] do\n  defmodule name do\n  end\nend\n",
+        "lib/short.ex" => "defmodule Weird.Short, do: def(hi, do: :ok)\n"
+      }
+
+      plan =
+        BoundaryAdopt.plan(
+          [{"Weird.Made", "lib/made.ex"}, {"Weird.Short", "lib/short.ex"}],
+          sources
+        )
+
+      assert plan.edits == []
+
+      assert [{"Weird.Made", "lib/made.ex", _}, {"Weird.Short", "lib/short.ex", _}] =
+               plan.unplaced
+    end
+
+    @tag scenario: "verification/FR-092/S3"
+    test "an Ash domain root takes the wrapper form, or is listed when there is none" do
+      text = """
+      defmodule App.Engine do
+        @moduledoc "x"
+        use Ash.Domain,
+          extensions: [AshJsonApi.Domain]
+
+        resources do
+        end
+      end
+      """
+
+      sources = %{"lib/engine.ex" => text, "lib/x.ex" => "defmodule App.Engine.X do\nend\n"}
+      found = [{"App.Engine", "lib/engine.ex"}, {"App.Engine.X", "lib/x.ex"}]
+
+      plan = BoundaryAdopt.plan(found, sources, wrapper: "Axonn.Domain")
+
+      assert BoundaryAdopt.apply_edits(text, plan.edits) == """
+             defmodule App.Engine do
+               @moduledoc "x"
+               use Axonn.Domain,
+                 ash: [extensions: [AshJsonApi.Domain]],
+                 boundary: [check: [in: false, out: false]]
+
+               resources do
+               end
+             end
+             """
+
+      assert %{edits: [], unplaced: [{"App.Engine", "lib/engine.ex", reason}]} =
+               BoundaryAdopt.plan(found, sources)
+
+      assert reason =~ "Ash.Domain"
+
+      resource = %{"lib/r.ex" => "defmodule R do\n  use Ash.Resource\nend\n"}
+
+      assert %{edits: [], unplaced: [{"R", "lib/r.ex", _}]} =
+               BoundaryAdopt.plan([{"R", "lib/r.ex"}], resource, wrapper: "Axonn.Domain")
+    end
   end
 
   describe "apply_edits/2" do
@@ -276,6 +336,31 @@ defmodule Gatehouse.BoundaryAdoptTest do
       assert {:ok, again} = BoundaryAdopt.run(dir, env: env(dir))
       assert again.edits == [] and again.mix_exs == [] and again.remaining == []
       assert tree(dir) == adopted
+    end
+
+    @tag scenario: "verification/FR-092/S3"
+    test "a module it cannot place is listed with its path and its file is untouched",
+         %{tmp_dir: dir} do
+      made = "for name <- [Weird.Made] do\n  defmodule name do\n    def hi, do: :ok\n  end\nend\n"
+
+      project(dir, Map.put(@files, "lib/made.ex", made))
+
+      assert {:ok, result} = BoundaryAdopt.run(dir, env: env(dir))
+      assert [{"Weird.Made", "lib/made.ex", _}] = result.unplaced
+      assert result.remaining == [{"Weird.Made", "lib/made.ex"}]
+      assert File.read!(Path.join(dir, "lib/made.ex")) == made
+      assert BoundaryAdopt.render(result) =~ "lib/made.ex  Weird.Made"
+    end
+
+    @tag scenario: "verification/FR-092/S2"
+    test "a dry run prints the plan and leaves the tree as it was", %{tmp_dir: dir} do
+      project(dir, @files)
+      before = tree(dir)
+
+      assert {:ok, result} = BoundaryAdopt.run(dir, env: env(dir), dry_run: true)
+      assert length(result.edits) == 5
+      assert tree(dir) == before
+      assert BoundaryAdopt.render(result) =~ "lib/one.ex  One  stray"
     end
   end
 end
