@@ -3,7 +3,7 @@ defmodule AxonnBrowser.BrowserSandboxTest do
   The host-browser half of `AxonnBrowser.BrowserSandbox`: what a production
   host with no Docker (`AXONN_BROWSER_ROOT`) is told to run, and what it finds
   in the run directory. The confinement itself is Linux's and is proved by
-  `ops/host/provision.sh` `mod_browser`'s smoke run; here the mechanism is a
+  the `runtime` role's browser smoke run; here the mechanism is a
   stand-in that records what it was asked.
   """
   # Sync: the browser root is application configuration.
