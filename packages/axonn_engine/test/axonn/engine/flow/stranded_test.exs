@@ -1,7 +1,6 @@
 defmodule Axonn.Engine.Flow.StrandedTest do
   @moduledoc "`agents/FR-543`: the flow runs a new version left running with no job, and their ending."
-  # Sync: node_global -- reads every stage job in the shared queue.
-  use Axonn.Engine.Test.DataCase, async: false
+  use Axonn.Engine.Test.DataCase, async: true
 
   import Ecto.Query
 

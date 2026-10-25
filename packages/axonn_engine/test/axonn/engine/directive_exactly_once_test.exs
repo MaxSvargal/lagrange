@@ -37,13 +37,12 @@ defmodule Axonn.Engine.DirectiveExactlyOnceTest do
   * **Each taker got its sentences oldest first.** The person's order, which
     the lock must not shuffle.
   """
-  # Sync: shared_sandbox -- the sweep truncates every public table.
-  use Axonn.Engine.Test.DataCase, async: false
+  use Axonn.Engine.Test.DataCase, async: true
   use ExUnitProperties
 
   import Axonn.TestKit.Context, only: [tenant_opts: 1]
 
-  @moduletag :real_schemas
+  @moduletag :committing
 
   alias Axonn.Engine
   alias Axonn.Engine.Directives
@@ -72,6 +71,7 @@ defmodule Axonn.Engine.DirectiveExactlyOnceTest do
         1..takers
         |> Task.async_stream(
           fn _taker ->
+            :ok = Ecto.Adapters.SQL.Sandbox.checkout(Axonn.Platform.TestRepo, sandbox: false)
             # ⚠️ `Axonn.Engine.Events.transact/2` and not
             # `Axonn.Platform.TestRepo.transaction/1`: a transaction Ash did not open leaves
             # `:ash_started_transaction?` unset, so the marks' notifications are
@@ -112,7 +112,7 @@ defmodule Axonn.Engine.DirectiveExactlyOnceTest do
   # so a run reused across cases would carry the previous case's delivered rows
   # and "nothing is left pending" would stop meaning anything.
   defp fixture do
-    tenant_id = Ash.UUID.generate()
+    tenant_id = AxonnTestKit.Database.committing_tenant(Axonn.Platform.TestRepo)
     scope = tenant_opts(tenant_id)
 
     project = Generators.Projects.project(owner_ref: tenant_id, name: "directive-once")

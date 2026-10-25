@@ -8,7 +8,8 @@ defmodule Axonn.Engine.ForRunOrderTest do
   alias Axonn.Engine.Stage
 
   setup ctx do
-    thread = Engine.open_thread!(ctx.tenant.id, ctx.project.id, %{title: "order"}, scope: ctx.scope)
+    thread =
+      Engine.open_thread!(ctx.tenant.id, ctx.project.id, %{title: "order"}, scope: ctx.scope)
 
     run =
       %{
@@ -24,7 +25,10 @@ defmodule Axonn.Engine.ForRunOrderTest do
 
     stages =
       for role <- [:shout, :say],
-          do: Engine.begin_stage!(%{run_id: run.id, role: role, attempt: 1, input: %{}}, scope: ctx.scope)
+          do:
+            Engine.begin_stage!(%{run_id: run.id, role: role, attempt: 1, input: %{}},
+              scope: ctx.scope
+            )
 
     {:ok, gate} = Gates.open(hd(stages), :echo_ack, scope: ctx.scope)
 
@@ -68,9 +72,12 @@ defmodule Axonn.Engine.ForRunOrderTest do
   end
 
   defp touch(table, row) do
-    Axonn.Platform.TestRepo.query!("UPDATE #{table} SET inserted_at = inserted_at WHERE id = $1", [
-      Ecto.UUID.dump!(row.id)
-    ])
+    Axonn.Platform.TestRepo.query!(
+      "UPDATE #{table} SET inserted_at = inserted_at WHERE id = $1",
+      [
+        Ecto.UUID.dump!(row.id)
+      ]
+    )
   end
 
   defp ids(resource, run) do

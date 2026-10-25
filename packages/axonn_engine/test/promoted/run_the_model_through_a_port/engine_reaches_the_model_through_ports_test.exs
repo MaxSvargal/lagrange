@@ -6,8 +6,7 @@ defmodule Axonn.Promoted.RunTheModelThroughAPort.EngineReachesTheModelThroughPor
   `agents/FR-441/S2` -- the configured adapters implement the two ports.
   `agents/FR-441/S3` -- an invocation runs on the fake harness with no OS process.
   """
-  # Sync: app_env -- swaps the :axonn Axonn.Engine harness config
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   import AxonnTestKit.Config, only: [with_config: 2]
 

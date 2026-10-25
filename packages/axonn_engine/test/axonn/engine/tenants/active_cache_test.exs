@@ -3,8 +3,7 @@ defmodule Axonn.Engine.Tenants.ActiveCacheTest do
   `tenancy/FR-018`: the tenant fan-out's active list is read at most once
   per `ttl_ms` per node.
   """
-  # Sync: node_global -- the table is node-wide, and another test's read would refresh it.
-  use Axonn.Engine.Test.DataCase, async: false
+  use Axonn.Engine.Test.DataCase, async: true
   # guards: tenancy/FR-018 -- the fan-out's list is kept, the trigger's own check is not
 
   alias Axonn.Engine.Tenants.ActiveCache
