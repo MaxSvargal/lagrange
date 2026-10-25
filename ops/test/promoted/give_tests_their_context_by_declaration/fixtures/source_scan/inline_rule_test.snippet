@@ -1,0 +1,7 @@
+defmodule A.InlineRuleTest do
+  use ExUnit.Case, async: true
+
+  test "it holds" do
+    assert File.read!(Path.join(__DIR__, "../lib/a/thing.ex")) != ""
+  end
+end

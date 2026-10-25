@@ -159,6 +159,8 @@ defmodule Axonn.Umbrella.MixProject do
       # :a11y and :soak on, then every other app and package with a test suite.
       # `--full` records passes and fails on a closure miss (`testing/FR-004`).
       "test.lanes": ["gatehouse.lanes"],
+      # A bare `mix test` runs the gate tooling's own suite in `ops/` too (`verification/FR-084`).
+      test: [&ops_test/1, "test"],
       # The tests whose closure changed, in the same lanes (`testing/FR-002`).
       "test.affected": ["gatehouse.affected"],
       # Open changes' contract graders, all or the named change ids.
@@ -244,6 +246,15 @@ defmodule Axonn.Umbrella.MixProject do
 
       {:error, output} ->
         Mix.raise("filling the generated apps' dependency cache failed\n" <> output)
+    end
+  end
+
+  defp ops_test(_args) do
+    if System.argv() == ["test"] do
+      case System.cmd("mix", ["test"], cd: "ops", env: [{"MIX_ENV", "test"}], into: IO.stream()) do
+        {_, 0} -> :ok
+        {_, status} -> Mix.raise("mix test in ops exited with #{status}")
+      end
     end
   end
 

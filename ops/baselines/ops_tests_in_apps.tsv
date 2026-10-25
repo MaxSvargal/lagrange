@@ -1,0 +1,24 @@
+# Test files under apps/ that still name an `Ops.` module: each needs the
+# product's compiled modules, its test kit or its database, which `ops/test`
+# does not load (verification/FR-084). A row only falls.
+apps/axonn/test/mix_tasks/context_brief_test.exs	2
+apps/axonn/test/mix_tasks/openspec_check_test.exs	2
+apps/axonn/test/mix_tasks/services_outdated_test.exs	2
+apps/axonn/test/platform/migration_layers_test.exs	1
+apps/axonn/test/platform/reference_layers_test.exs	1
+apps/axonn/test/platform/starter_product_test.exs	3
+apps/axonn/test/promoted/derive_races_and_declare_test_state/test_state_test.exs	1
+apps/axonn/test/promoted/give_each_context_a_public_surface/context_surface_test.exs	10
+apps/axonn/test/promoted/hold_every_test_tree_to_one_hygiene_rule_set/generated_app_advice_test.exs	2
+apps/axonn/test/promoted/keep_table_references_one_way/reference_layers_test.exs	1
+apps/axonn/test/promoted/let_the_kit_drive_stages/kit_settles_stages_test.exs	2
+apps/axonn/test/promoted/name_the_engine/engine_is_named_test.exs	3
+apps/axonn/test/promoted/overlap_the_prepush_steps/overlap_the_prepush_steps_test.exs	2
+apps/axonn/test/promoted/publish_the_test_kit_as_one_surface/kit_surface_test.exs	3
+apps/axonn/test/promoted/replace_spawned_tools_with_in_process_calls/spawned_tools_test.exs	2
+apps/axonn/test/promoted/run_ci_through_the_gates/ci_runs_the_gates_test.exs	1
+apps/axonn/test/promoted/store_large_objects_directly/store_large_objects_directly_test.exs	2
+apps/axonn/test/promoted/wait_on_events_and_loopback_hosts/events_test.exs	7
+apps/axonn_admin/test/promoted/move_the_product_admin_pages_to_the_product/product_admin_pages_test.exs	9
+apps/axonn_web/test/promoted/demote_journey_acts_to_liveview/journey_acts_test.exs	3
+apps/axonn_web/test/promoted/trigger_liveview_redraws_and_seed_screens/redraw_test.exs	2

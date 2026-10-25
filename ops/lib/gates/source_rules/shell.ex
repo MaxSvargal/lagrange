@@ -5,7 +5,8 @@ defmodule Ops.Gates.SourceRules.Shell do
 
   import Gatehouse.SourceRules
 
-  @scripts [".claude/hooks/*.sh", ".loop/*.sh", "docker/*.sh", "ops/**/*.sh"]
+  @operator ["ops/*.sh", "ops/{ansible,caddy,ci,deploy,dev,host,scripts}/**/*.sh"]
+  @scripts [".claude/hooks/*.sh", ".loop/*.sh", "docker/*.sh" | @operator]
   @pipefail ~r/^\s*set\s+-[a-z]*o\s+pipefail/m
   @early_grep ~r/\|\s*grep(?:\s+-[A-Za-z]+)*?\s+-[A-Za-z]*[qm]/
   @stat_format ~r/stat\s+-f\s+.?%/
@@ -29,7 +30,7 @@ defmodule Ops.Gates.SourceRules.Shell do
       ),
       forbids(
         "bash3_operator_scripts",
-        "ops/**/*.sh",
+        @operator,
         code_lines(&Regex.match?(@bash4, &1)),
         "bash 4 only; macOS runs /bin/bash 3.2"
       )
