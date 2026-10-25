@@ -10,8 +10,6 @@ defmodule Gatehouse.Tests.AffectedTest do
   @c "test/shop/hosting/c_test.exs"
 
   setup do
-    Mix.shell(Mix.Shell.Process)
-    on_exit(fn -> Mix.shell(Mix.Shell.IO) end)
     root = Fixture.write!("closure_project", "affected")
     on_exit(fn -> File.rm_rf!(root) end)
     store = Path.join(root, ".store/shop-test-passes")

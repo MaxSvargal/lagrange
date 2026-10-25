@@ -182,11 +182,6 @@ defmodule Gatehouse.Mutation.RunTest do
     }
   end
 
-  setup do
-    Mix.shell(Mix.Shell.Process)
-    on_exit(fn -> Mix.shell(Mix.Shell.IO) end)
-  end
-
   defp of?(mutant, name), do: match?({^name, _}, mutant.function)
 
   defp shell_lines do
@@ -325,8 +320,6 @@ defmodule Gatehouse.Mutation.RecorderTest do
   end
 
   setup do
-    Mix.shell(Mix.Shell.Process)
-    on_exit(fn -> Mix.shell(Mix.Shell.IO) end)
     root = Fixture.write!("recorder")
     on_exit(fn -> File.rm_rf!(root) end)
     %{root: root}

@@ -104,9 +104,6 @@ defmodule Gatehouse.SourceRulesTest do
       tmp_dir: dir
     } do
       put(dir, "lib/a.ex", "Process.sleep(1)")
-      shell = Mix.shell()
-      Mix.shell(Mix.Shell.Process)
-      on_exit(fn -> Mix.shell(shell) end)
 
       error = assert_raise Mix.Error, fn -> SourceRules.main([Rules], dir) end
       assert error.message =~ "source_rules: 1 findings"
