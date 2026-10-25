@@ -2,7 +2,7 @@ defmodule AxonnAdminWeb.ObservabilityLive do
   @moduledoc """
   `/observability` (`observability/FR-009`): firing and recently
   resolved alerts, every objective's 30-day budget left and its burns, and
-  the health figures, read when the page opens.
+  the health figures and the host's drift summary, read when the page opens.
   """
   use AxonnAdminWeb, :live_view
 
@@ -17,6 +17,7 @@ defmodule AxonnAdminWeb.ObservabilityLive do
        alerts: Axonn.Observability.alerts(),
        objectives: Axonn.Observability.objectives(),
        health: Axonn.Observability.health(),
+       drift: Axonn.Observability.HostDrift.read(),
        dashboard_tabs: @dashboard_tabs
      )}
   end
@@ -105,6 +106,17 @@ defmodule AxonnAdminWeb.ObservabilityLive do
               <dd class="text-2xl">{seconds(@health.effect_delivery_lag_ms)}</dd>
             </div>
           </dl>
+          <div :if={@drift} id="host-drift" class="mt-4">
+            <p class="text-sm text-base-content/70">
+              Host drift, checked {@drift.checked_at}: {@drift.changed} changed, {@drift.failed} failed
+            </p>
+            <ul class="mt-2 space-y-2">
+              <li :for={finding <- @drift.findings} class="text-sm">
+                <span class="font-mono">{finding["role"]} / {finding["task"]}</span>
+                <pre :if={finding["diff"]} class="overflow-x-auto text-xs">{finding["diff"]}</pre>
+              </li>
+            </ul>
+          </div>
         </.card>
       </div>
     </Layouts.admin>

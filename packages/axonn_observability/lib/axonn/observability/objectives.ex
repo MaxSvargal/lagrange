@@ -105,15 +105,16 @@ defmodule Axonn.Observability.Objectives do
     |> Ash.read!(authorize?: false)
   end
 
-  defp transition(nil, %{firing?: true} = judged, now), do: fire(judged, now)
+  @doc false
+  def transition(nil, %{firing?: true} = judged, now), do: fire(judged, now)
 
-  defp transition(%Alert{state: :resolved}, %{firing?: true} = judged, now),
+  def transition(%Alert{state: :resolved}, %{firing?: true} = judged, now),
     do: fire(judged, now)
 
-  defp transition(%Alert{state: :firing} = alert, %{firing?: true} = judged, _now),
+  def transition(%Alert{state: :firing} = alert, %{firing?: true} = judged, _now),
     do: Axonn.Observability.observe_alert!(alert, %{burn: judged.fast_burn}, authorize?: false)
 
-  defp transition(%Alert{state: :firing} = alert, %{firing?: false} = judged, now),
+  def transition(%Alert{state: :firing} = alert, %{firing?: false} = judged, now),
     do:
       Axonn.Observability.resolve_alert!(
         alert,
@@ -121,7 +122,7 @@ defmodule Axonn.Observability.Objectives do
         authorize?: false
       )
 
-  defp transition(_alert, _judged, _now), do: :ok
+  def transition(_alert, _judged, _now), do: :ok
 
   defp fire(judged, now),
     do:
