@@ -89,4 +89,23 @@ defmodule Axonn.Engine.Flow.RunnerTest do
     assert Test.resume(waiting).run.state == :cancelled
     assert Test.resume(other).run.state == :waiting
   end
+
+  @tag subject: "Axonn.Engine.Flow.Runner/state-takes-latest-attempt"
+  test "a step reads the later result of a role that finished twice", %{scope: scope} do
+    first = Test.run(Axonn.Engine.Test.Flows.Checkpoint, %{}, scope: scope)
+    assert {:flaky, %{"step" => "side"}} in hits()
+
+    again =
+      Axonn.Engine.begin_stage!(
+        %{run_id: first.run.id, role: :side, attempt: 2, input: %{}},
+        scope: scope
+      )
+
+    Axonn.Engine.finish_stage!(again, :ok, %{output: %{"step" => "later"}}, scope: scope)
+
+    done = Test.tick(first, 600_000)
+
+    assert done.run.state == :completed
+    assert {:flaky, %{"step" => "later"}} in hits()
+  end
 end
