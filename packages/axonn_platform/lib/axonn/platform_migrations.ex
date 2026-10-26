@@ -13,6 +13,7 @@ defmodule Axonn.Platform.Migrations do
   @splits_file Path.expand("../../priv/repo/splits.exs", __DIR__)
   @external_resource @splits_file
   @splits @splits_file |> Code.eval_file() |> elem(0)
+  @contraction ~r/^\s*@contraction\s+true\b/m
 
   @doc "Each split migration's version and the versions split from it."
   @spec splits() :: %{integer() => [integer()]}
@@ -35,6 +36,45 @@ defmodule Axonn.Platform.Migrations do
     paths = paths || paths(repo)
     mark_splits(repo, paths, opts)
     Ecto.Migrator.run(repo, paths, :up, Keyword.put(opts, :all, true))
+  end
+
+  @doc """
+  `migrate/3` in two passes when a pending migration is
+  marked `@contraction true`: the pending ones before it, then `moves`, then
+  the rest, so a contraction's guard finds the data already moved. Answers
+  `moves`' error without applying the contraction.
+  """
+  @spec migrate_moving(Ecto.Repo.t(), [Path.t()] | nil, (-> :ok | {:error, term()}), keyword()) ::
+          {:ok, [integer()]} | {:error, term()}
+  def migrate_moving(repo, paths, moves, opts \\ []) do
+    paths = paths || paths(repo)
+    mark_splits(repo, paths, opts)
+
+    with {:ok, before} <- before_contraction(repo, paths, moves, opts) do
+      {:ok, before ++ Ecto.Migrator.run(repo, paths, :up, Keyword.put(opts, :all, true))}
+    end
+  end
+
+  defp before_contraction(repo, paths, moves, opts) do
+    case pending_contraction(repo, paths, opts) do
+      nil ->
+        {:ok, []}
+
+      version ->
+        before = Ecto.Migrator.run(repo, paths, :up, Keyword.put(opts, :to, version - 1))
+        with :ok <- moves.(), do: {:ok, before}
+    end
+  end
+
+  defp pending_contraction(repo, paths, opts) do
+    applied = MapSet.new(Ecto.Migrator.migrated_versions(repo, opts))
+
+    paths
+    |> files()
+    |> Enum.reject(fn {version, _file} -> MapSet.member?(applied, version) end)
+    |> Enum.filter(fn {_version, file} -> Regex.match?(@contraction, File.read!(file)) end)
+    |> Enum.map(&elem(&1, 0))
+    |> Enum.min(fn -> nil end)
   end
 
   @doc """
@@ -74,10 +114,12 @@ defmodule Axonn.Platform.Migrations do
     end
   end
 
-  defp listed(paths) do
+  defp listed(paths), do: Enum.map(files(paths), &elem(&1, 0))
+
+  defp files(paths) do
     for path <- paths,
         file <- Path.wildcard(Path.join(path, "*.exs")),
         [_, version] <- [Regex.run(~r/^(\d+)_/, Path.basename(file))],
-        do: String.to_integer(version)
+        do: {String.to_integer(version), file}
   end
 end

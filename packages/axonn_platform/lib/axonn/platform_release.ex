@@ -84,18 +84,23 @@ defmodule Axonn.Platform.Release do
 
   @doc """
   Applies every pending migration of each layer the repo's `migration_apps`
-  names (`platform/FR-047`), with the repo started only for the run.
+  names (`platform/FR-047`), with the repo started only for the run, calling
+  `moves` before the first pending contraction
+  (`Axonn.Platform.Migrations.migrate_moving/4`).
   """
-  @spec migrate() :: {:ok, [integer()]}
-  def migrate do
+  @spec migrate((-> :ok | {:error, term()})) :: {:ok, [integer()]} | {:error, term()}
+  def migrate(moves \\ fn -> :ok end) do
     load()
 
-    {:ok, applied, _apps} =
+    {:ok, result, _apps} =
       Ecto.Migrator.with_repo(repo(), fn repo ->
-        run_bounded(repo, &Axonn.Platform.Migrations.migrate(repo, nil, dynamic_repo: &1))
+        run_bounded(
+          repo,
+          &Axonn.Platform.Migrations.migrate_moving(repo, nil, moves, dynamic_repo: &1)
+        )
       end)
 
-    {:ok, applied}
+    result
   end
 
   @lock_attempts 6
@@ -164,15 +169,16 @@ defmodule Axonn.Platform.Release do
   def steps do
     [
       {"roles", &roles/0},
-      {"migrate",
-       fn ->
-         {:ok, applied} = migrate()
-         {:ok, "#{length(applied)} migration(s) applied"}
-       end},
+      {"migrate", fn -> migrated(migrate()) end},
       {"own", &own/0},
       {"verify", &verify/0}
     ]
   end
+
+  @doc "A `migrate/1` result as a step result."
+  @spec migrated({:ok, [integer()]} | {:error, term()}) :: step_result()
+  def migrated({:ok, applied}), do: {:ok, "#{length(applied)} migration(s) applied"}
+  def migrated(error), do: error
 
   @doc """
   Runs `steps` in order and prints each result as `setup: NAME ok|skipped`.

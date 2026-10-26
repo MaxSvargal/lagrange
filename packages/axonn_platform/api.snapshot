@@ -380,6 +380,8 @@ fun Axonn.Platform.Release.fmt/1
 fun Axonn.Platform.Release.grant_role/2
 fun Axonn.Platform.Release.grant_role_message/3
 fun Axonn.Platform.Release.migrate/0
+fun Axonn.Platform.Release.migrate/1
+fun Axonn.Platform.Release.migrated/1
 fun Axonn.Platform.Release.operator_command/1
 fun Axonn.Platform.Release.own/0
 fun Axonn.Platform.Release.repo/0
