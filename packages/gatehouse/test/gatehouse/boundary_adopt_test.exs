@@ -161,6 +161,38 @@ defmodule Gatehouse.BoundaryAdoptTest do
     end
   end
 
+  describe "plan/3 against other projects' roots" do
+    @tag scenario: "verification/FR-092/S4"
+    test "a shared root is not hinted where a checked boundary already sits under it" do
+      sources = %{
+        "lib/a.ex" => "defmodule Ns.A do\nend\n",
+        "lib/b.ex" => "defmodule Ns.B do\nend\n"
+      }
+
+      found = [{"Ns.A", "lib/a.ex"}, {"Ns.B", "lib/b.ex"}]
+
+      assert BoundaryAdopt.plan(found, sources).hints == [{"Ns", 2}]
+
+      kept = "defmodule Ns.Live.Kept do\n  use Boundary, deps: []\nend\n"
+      assert BoundaryAdopt.plan(found, Map.put(sources, "lib/k.ex", kept)).hints == []
+    end
+
+    @tag scenario: "verification/FR-092/S4"
+    test "a classify_to naming no boundary of the project is listed, left unedited" do
+      sources = %{
+        "lib/root.ex" => "defmodule App do\n  use Boundary, top_level?: true\nend\n",
+        "lib/t.ex" =>
+          "defmodule Mix.Tasks.App.Run do\n  use Boundary, classify_to: Elsewhere\nend\n"
+      }
+
+      plan = BoundaryAdopt.plan([], sources)
+
+      assert [{"Mix.Tasks.App.Run", "lib/t.ex", reason}] = plan.unplaced
+      assert reason =~ "classify_to Elsewhere names no boundary"
+      assert plan.edits == []
+    end
+  end
+
   describe "apply_edits/2" do
     @tag scenario: "verification/FR-092/S1"
     test "writes each declaration under its defmodule at the module's indentation" do
