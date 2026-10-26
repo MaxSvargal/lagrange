@@ -186,7 +186,10 @@ export function createEditor({ document: doc, adapter, notify = null }) {
     try { answer = await promise } catch (error) { answer = { instruction: String(error && error.message ? error.message : error) } }
     if (answer && answer.instruction) {
       say(answer.instruction)
-      if (undoable) { history.discard(entry) }
+      if (undoable) {
+        history.discard(entry)
+        emit({ kind: "discard", of: entry.op.kind })
+      }
       return answer
     }
     if (answer && answer.head !== undefined) { entry.head = answer.head }
@@ -653,6 +656,7 @@ export function createEditor({ document: doc, adapter, notify = null }) {
     refresh: () => schedule(),
     undo,
     redo,
+    editing: () => text.active(),
     // Applies an already recorded op to the page, with no write and no step.
     replay: (op) => ops.apply(op, host),
     perform: (op) => perform(op, { element: host.resolve(op.address) }),
