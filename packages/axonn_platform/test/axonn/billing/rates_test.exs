@@ -37,9 +37,15 @@ defmodule Axonn.Billing.RatesTest do
   end
 
   @tag subject: "Axonn.Billing.Rates.convert/4/same-currency"
-  test "the same currency converts at 1" do
-    assert {:ok, 2000, rate} = Rates.convert(2000, "USD", "usd", %{})
+  test "the same currency converts at 1, cents kept" do
+    assert {:ok, 1999, rate} = Rates.convert(1999, "USD", "usd", %{})
     assert Decimal.eq?(rate, 1)
+  end
+
+  @tag subject: "Axonn.Billing.Rates.convert/4/minor-units"
+  test "a currency charged in cents keeps them" do
+    assert {:ok, 1840, _rate} =
+             Rates.convert(2000, "USD", "EUR", %{{"USD", "EUR"} => Decimal.new("0.92")})
   end
 
   @tag subject: "Axonn.Billing.Rates.parse/1/operator-spec"

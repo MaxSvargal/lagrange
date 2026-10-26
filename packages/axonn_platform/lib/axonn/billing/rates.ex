@@ -8,6 +8,8 @@ defmodule Axonn.Billing.Rates do
 
   alias AxonnPayments.Money
 
+  @whole_units ~w(AMD)
+
   @doc "The configured rates as `%{{from, to} => Decimal}`; a malformed pair is skipped."
   @spec all() :: %{{String.t(), String.t()} => Decimal.t()}
   def all do
@@ -40,7 +42,8 @@ defmodule Axonn.Billing.Rates do
 
   @doc """
   `amount` minor units of `from` in minor units of `to`, rounded half-up to
-  whole major units of `to`: `{:ok, amount, rate}`, or `:no_rate`.
+  the smallest unit `to` is charged in (whole dram for AMD):
+  `{:ok, amount, rate}`, or `:no_rate`.
   """
   @spec convert(integer(), String.t(), String.t(), map()) ::
           {:ok, integer(), Decimal.t()} | :no_rate
@@ -50,15 +53,23 @@ defmodule Axonn.Billing.Rates do
         :no_rate
 
       rate ->
-        major =
+        step = step(to)
+
+        units =
           amount
           |> Decimal.new()
           |> Decimal.div(unit(from))
           |> Decimal.mult(rate)
+          |> Decimal.mult(unit(to))
+          |> Decimal.div(step)
           |> Decimal.round(0, :half_up)
 
-        {:ok, major |> Decimal.mult(unit(to)) |> Decimal.to_integer(), rate}
+        {:ok, units |> Decimal.mult(step) |> Decimal.to_integer(), rate}
     end
+  end
+
+  defp step(currency) do
+    if Money.normalize(currency) in @whole_units, do: unit(currency), else: Decimal.new(1)
   end
 
   defp unit(currency), do: Decimal.new(Integer.pow(10, Money.exponent(Money.normalize(currency))))
