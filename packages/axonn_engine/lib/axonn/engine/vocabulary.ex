@@ -4,7 +4,9 @@ defmodule Axonn.Engine.Vocabulary do
   holds, read when called rather than when the type compiles
   (`agents/FR-475`). `use Axonn.Engine.Vocabulary, read: :role_values` names
   the registry table. A write is checked: input the registry does not list is
-  refused. A read is tolerant: any stored value that is an atom reads as one.
+  refused. A read is tolerant: a listed word reads through the registry, so
+  before the module that declares it loads, and any other stored atom reads
+  as one.
   Storage is `:string`.
   """
   @moduledoc tier: :internal
@@ -56,7 +58,8 @@ defmodule Axonn.Engine.Vocabulary do
       def cast_input(value, _constraints), do: match(value)
 
       @impl Ash.Type
-      defdelegate cast_stored(value, constraints), to: Ash.Type.Atom
+      def cast_stored(value, constraints),
+        do: Axonn.Engine.Vocabulary.cast_stored(vocabulary(), value, constraints)
 
       @impl Ash.Type
       defdelegate dump_to_native(value, constraints), to: Ash.Type.Atom
@@ -95,6 +98,15 @@ defmodule Axonn.Engine.Vocabulary do
       is_map_key(details, value) -> {:ok, value}
       is_binary(value) and is_map_key(strings, value) -> {:ok, Map.fetch!(strings, value)}
       true -> fold(folded, value)
+    end
+  end
+
+  @doc "A stored `value`: a listed word by its string, anything else as `Ash.Type.Atom` reads it."
+  @spec cast_stored(map(), term(), keyword()) :: {:ok, atom() | nil} | :error
+  def cast_stored(%{strings: strings}, value, constraints) do
+    case is_binary(value) and Map.fetch(strings, value) do
+      {:ok, atom} -> {:ok, atom}
+      _unlisted -> Ash.Type.Atom.cast_stored(value, constraints)
     end
   end
 
