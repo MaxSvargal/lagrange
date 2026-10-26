@@ -233,6 +233,21 @@ fails on a difference or a step with no fix.
   ServerAliveCountMax=200"`, then `git rev-list --count origin/main..HEAD`
   is 0.
 
+### Host build
+
+The step `prewarm_lock` fails a template, `mise.toml` or `prewarm-build.sh`
+change until `mix axonn_gen.prewarm.lock --write` regenerates the sandbox
+image's lock (`design/FR-179`). On the host, `axonn-as` runs a command as
+another account (the build account for a checkout and its release), and a
+path the build account does not own fails the rehearsal naming it.
+
+The rehearsal is `molecule test -s push_deploy`, run by hand and not in
+`precommit` (`deployment/FR-078`). Its data is the sanitized export that
+`axonn-rehearsal-export`, in the `backups` role once
+`axonn_rehearsal_recipient` is set, leaves as
+`/var/lib/axonn/rehearsal/latest.dump.age` by running
+`Axonn.Release.rehearsal_export/1` on a scratch restore (`deployment/FR-085`).
+
 ### Lanes
 
 - **The suites run side by side, the app suites in partitions**, each lane
