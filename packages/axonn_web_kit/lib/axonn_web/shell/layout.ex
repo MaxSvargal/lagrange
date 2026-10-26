@@ -137,10 +137,13 @@ defmodule AxonnWeb.Shell.Layout do
         <%!-- The one control drawn outside the rail. Below the column tier the
               rail is a dismissed overlay, so its opener cannot be inside it;
               not in the header, because the landing draws no header bar. --%>
-        <div class={[
-          "flex shrink-0 items-center px-ax-300 pt-ax-100",
-          Tiers.at(:columns, "hidden")
-        ]}>
+        <div
+          :if={@arrangement != :project}
+          class={[
+            "flex shrink-0 items-center px-ax-300 pt-ax-100",
+            Tiers.at(:columns, "hidden")
+          ]}
+        >
           <Rail.rail_overlay_trigger />
         </div>
 
@@ -165,6 +168,19 @@ defmodule AxonnWeb.Shell.Layout do
           </div>
           <.inspector_dock :if={@inspector != []}>{render_slot(@inspector)}</.inspector_dock>
         </div>
+        <%!-- `studio/FR-532/S1`: below the column tier the open project's chat
+              is a sheet over the canvas, opened and closed from this bar. --%>
+        <nav
+          :if={@arrangement == :project}
+          data-part="bottom-bar"
+          aria-label={gettext("Workspace")}
+          class={[
+            "ax-bottom-bar flex shrink-0 items-start justify-center",
+            Tiers.at(:columns, "hidden")
+          ]}
+        >
+          <Rail.rail_sheet_toggle />
+        </nav>
       </div>
     </div>
 
@@ -231,6 +247,20 @@ defmodule AxonnWeb.Shell.Layout do
           "focus-visible:after:bg-ring focus-visible:outline-none",
           Tiers.at(:columns, "block")
         ]}
+      />
+      <%!-- `studio/FR-537/S1`: below the column tier the dock is a bottom
+            sheet; its top edge resizes it and a swipe down collapses it. --%>
+      <ResizeHandle.resize_handle
+        id="studio-inspector-sheet-resize"
+        data-part="sheet-resize"
+        target="studio-inspector-dock"
+        property="--ax-dock-h"
+        edge="block-start"
+        orientation="horizontal"
+        label={gettext("Resize the editor")}
+        data-collapse-attribute="data-dock"
+        data-collapse-value="collapsed"
+        class={["ax-sheet-grip", Tiers.at(:columns, "hidden")]}
       />
       <div data-part="inspector-dock-body" class="flex min-h-0 min-w-0 flex-1">
         {render_slot(@inner_block)}

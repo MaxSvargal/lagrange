@@ -56,4 +56,29 @@ defmodule AxonnWeb.Shell.InspectorDockTest do
     assert attribute(doc, "#studio-inspector-resize", "data-collapse-value") == "collapsed"
     assert attribute(doc, "#studio-inspector-expand", "phx-click") =~ ~s(["open"])
   end
+
+  @tag subject: "AxonnWeb.Shell.Layout/inspector-sheet"
+  test "below the column tier the dock is a sheet with a grip that collapses it (studio/FR-537/S1, BUG-047)" do
+    doc = render_layout(true)
+    grip = "#studio-inspector-dock > #studio-inspector-sheet-resize"
+
+    assert attribute(doc, grip, "class") =~ "ax-sheet-grip"
+    assert attribute(doc, grip, "class") =~ "md:hidden"
+    assert attribute(doc, grip, "data-edge") == "block-start"
+    assert attribute(doc, grip, "data-property") == "--ax-dock-h"
+    assert attribute(doc, grip, "data-target") == "studio-inspector-dock"
+    assert attribute(doc, grip, "data-collapse-attribute") == "data-dock"
+    assert attribute(doc, grip, "data-collapse-value") == "collapsed"
+  end
+
+  @tag subject: "AxonnWeb.Shell.Layout/bottom-bar"
+  test "the project arrangement has a bottom bar that toggles the chat sheet (studio/FR-532/S1, BUG-045)" do
+    doc = render_layout(false)
+
+    assert attribute(doc, "[data-part=bottom-bar]", "class") =~ "md:hidden"
+    click = attribute(doc, "[data-part=bottom-bar] #studio-rail-sheet-toggle", "phx-click")
+    assert click =~ "data-rail"
+    assert click =~ ~s(["closed","open"])
+    assert doc |> LazyHTML.query("#studio-rail-overlay-trigger") |> Enum.to_list() == []
+  end
 end
