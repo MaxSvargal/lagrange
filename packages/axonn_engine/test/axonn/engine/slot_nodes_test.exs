@@ -41,9 +41,8 @@ defmodule Axonn.Engine.SlotNodesTest do
         longnames: true,
         host: ~c"127.0.0.1",
         connection: :standard_io,
-        args:
-          [~c"-setcookie", ~c"slots#{unique}"] ++
-            Enum.map(String.split(flags), &String.to_charlist/1)
+        args: [~c"-setcookie", ~c"slots#{unique}"],
+        env: [{~c"ERL_ZFLAGS", String.to_charlist(flags)}]
       })
 
     :ok = :peer.call(peer, :code, :add_paths, [:code.get_path()])
@@ -70,7 +69,7 @@ defmodule Axonn.Engine.SlotNodesTest do
     [_, flags] =
       Regex.run(~r/^ERL_ZFLAGS="(.*)"$/m, File.read!(Path.join(@slots, "slot-#{slot}.env")))
 
-    flags
+    String.replace(flags, ~S(\"), ~S("))
   end
 
   defp relayed(subscriber, broadcaster, topic, message) do
