@@ -268,6 +268,24 @@ defmodule AxonnWeb.Shell.Rail do
         <%!-- `studio/FR-036/S1`, `studio/FR-036/S4`: last in the row. `ms-auto`
               is on the panel toggle so the pair sits together at the end. --%>
         <.rail_collapse_trigger />
+        <Button.button
+          id="studio-rail-overlay-close"
+          type="button"
+          variant="ghost"
+          size="icon-sm"
+          aria-controls="studio-sidebar"
+          phx-click={
+            JS.dispatch("axonn:client-state",
+              to: "#studio",
+              detail: %{target: "studio-sidebar", attribute: "data-rail", values: ["closed"]}
+            )
+          }
+          data-part="rail-overlay-close"
+          aria-label={gettext("Close")}
+          class={["inline-flex", Tiers.at(:columns, "hidden")]}
+        >
+          <.icon name="lucide-x" class="size-4" />
+        </Button.button>
       </header>
 
       <%!-- `studio/FR-164`, `studio/FR-164/S4`:
