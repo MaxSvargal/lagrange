@@ -103,6 +103,18 @@ test("undoing a step whose write was refused sends no reversal", async () => {
   assert.deepEqual(calls.revert, [])
 })
 
+test("a refused write is announced as a discarded step", async () => {
+  const { editor, doc } = editorOver(["div", { id: "a" }, "x"], {
+    commit: () => Promise.resolve({ instruction: "no" })
+  })
+  const seen = []
+  doc.addEventListener("canvas-editor:op", ({ detail }) => seen.push(detail.kind))
+  const made = editor.perform(ops.resize("a", { width: "10px" }))
+  await made.entry.pending
+  assert.deepEqual(seen, ["resize", "discard"])
+  assert.equal(editor.history.canUndo(), false)
+})
+
 test("a pointer resting on the same target does no work", () => {
   const { doc, calls, find } = editorOver(["div", { id: "a" }, ["span", {}, "x"]])
   const target = find("a").firstElementChild

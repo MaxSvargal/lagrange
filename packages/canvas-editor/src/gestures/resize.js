@@ -9,14 +9,16 @@ const sign = (handle) => ({
 
 // The sides a handle drag writes, from the start size and the pointer delta;
 // a side the handle does not move is left out. With `keep`, the other side
-// follows at the start ratio, a corner by the larger of its two scales.
+// follows at the start ratio, a corner by the scale further from 1.
 export function fit({ handle, width, height, dx, dy, keep = false }) {
   const { x, y } = sign(handle)
   const w = x ? Math.max(1, width + x * dx) : undefined
   const h = y ? Math.max(1, height + y * dy) : undefined
   if (!keep || width <= 0 || height <= 0) { return { width: w, height: h } }
   if (x && y) {
-    const scale = Math.max(w / width, h / height, 1 / width, 1 / height)
+    const sx = w / width
+    const sy = h / height
+    const scale = Math.max(Math.abs(sx - 1) >= Math.abs(sy - 1) ? sx : sy, 1 / width, 1 / height)
     return { width: width * scale, height: height * scale }
   }
   if (x) { return { width: w, height: Math.max(1, (w * height) / width) } }
