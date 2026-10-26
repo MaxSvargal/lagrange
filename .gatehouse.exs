@@ -6,7 +6,13 @@
     paths: ["CLAUDE.md", "docs/agents/*.md"],
     count: "docs/agents/rules.count",
     bytes: "docs/agents/bytes.ceiling",
-    unenforced: "docs/agents/unenforced-rules.ceiling"
+    unenforced: "docs/agents/unenforced-rules.ceiling",
+    forbidden: [
+      {"docs/how-to/**/*.md", "^\\s*ansible-playbook ",
+       "run a host action through its `mix host.*` task, not ansible-playbook"},
+      {"docs/how-to/**/*.md", "[a-z]+@[0-9]+\\.[0-9]+\\.[0-9]+\\.[0-9]+",
+       "name no host address: `mix host.*` takes it from the inventory"}
+    ]
   ],
   tests: [
     sources: [
@@ -56,7 +62,8 @@
       "openspec/specs/obligations.lock" => "mix gatehouse.openspec.lock --write",
       "openspec/changes/archive/INDEX.tsv" => "mix gatehouse.openspec.archive_index --write",
       "ops/baselines/domain_graph.tsv" => "mix ops.domain_graph --write-baseline",
-      "ops/baselines/compile_connected.tsv" => "mix gatehouse.compile_connected --write --allow-raise"
+      "ops/baselines/compile_connected.tsv" =>
+        "mix gatehouse.compile_connected --write --allow-raise"
     }
   ],
   compile_connected: [baseline: "ops/baselines/compile_connected.tsv"],

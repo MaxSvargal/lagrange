@@ -21,7 +21,7 @@
 #
 # Usage, from the workstation:
 #
-#     packages/axonn_host/priv/bin/pg-upgrade.sh --push max@130.17.18.224 [--to 18] [--apply]
+#     mix host.pg_upgrade [--to 18] [--apply]
 #
 # On the host, as root:
 #
