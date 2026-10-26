@@ -13,6 +13,12 @@ test("a corner dragged with Shift scales both sides together", () => {
   assert.deepEqual(fit({ ...base, handle: "ne", dx: 40, dy: -10, keep: true }), { width: 240, height: 120 })
 })
 
+test("a corner dragged with Shift can shrink along one axis", () => {
+  assert.deepEqual(fit({ ...base, handle: "se", dx: -40, dy: 0, keep: true }), { width: 160, height: 80 })
+  assert.deepEqual(fit({ ...base, handle: "se", dx: 0, dy: -20, keep: true }), { width: 160, height: 80 })
+  assert.deepEqual(fit({ ...base, handle: "se", dx: -999, dy: 0, keep: true }), { width: 2, height: 1 })
+})
+
 test("a corner without Shift moves the two sides on their own", () => {
   assert.deepEqual(fit({ ...base, handle: "se", dx: 40, dy: 5 }), { width: 240, height: 105 })
 })
