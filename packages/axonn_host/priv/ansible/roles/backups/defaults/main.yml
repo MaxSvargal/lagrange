@@ -26,6 +26,13 @@ axonn_backup_slice_memory_max: 1G
 axonn_backup_state_dir: /var/lib/axonn-backup
 axonn_backup_platform_unit: axonn.service
 axonn_backup_drill_dir: /var/lib/axonn/drill
+axonn_backup_rehearsal_dir: /var/lib/axonn/rehearsal
+axonn_backup_rehearsal_port: 5690
+axonn_backup_rehearsal_database: axonn_prod
+axonn_backup_rehearsal_env: /etc/axonn/axonn.env
+axonn_backup_release_current: /opt/axonn/deployed/current
+axonn_rehearsal_recipient: ""
+axonn_rehearsal_credential_key: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
 
 axonn_backup_rclone_env: /etc/axonn/backup-rclone.env
 
@@ -43,6 +50,8 @@ axonn_backup_units:
   - {name: tenants-diff, signal: backup-tenants, description: Differential backup of the tenants cluster, user: postgres, calendar: "Mon..Sat *-*-* 02:45:00 UTC", exec: "pgbackrest --stanza=tenants --type=diff backup && pgbackrest --stanza=tenants expire"}
   - {name: restore-drill, signal: restore-drill, description: Restore both clusters into scratch and compare them with production, calendar: "Sun *-*-1..7 04:00:00 UTC", exec: /usr/local/sbin/axonn-restore-drill}
   - {name: wal-archive, signal: wal-archive, description: WAL archive health check, calendar: "*-*-* *:00/5:00 UTC", exec: /usr/local/sbin/axonn-wal-archive-check}
+
+axonn_backup_rehearsal_units: "{{ [{'name': 'rehearsal-export', 'signal': 'rehearsal-export', 'description': 'Export the newest platform backup, sanitized, for the rehearsal', 'calendar': '*-*-* 05:00:00 UTC', 'exec': '/usr/local/sbin/axonn-rehearsal-export'}] if axonn_rehearsal_recipient | length > 0 else [] }}"
 
 axonn_backup_secrets:
   - {name: BACKUP_ACCESS_KEY_ID, gen: "printf 'GK%s' \"$(openssl rand -hex 12)\""}

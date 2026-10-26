@@ -22,7 +22,7 @@
     owner: root
     group: root
     mode: "0755"
-  loop: [axonn-backup-signal, axonn-wal-archive-check, axonn-restore, axonn-restore-drill]
+  loop: [axonn-backup-signal, axonn-wal-archive-check, axonn-restore, axonn-restore-drill, axonn-rehearsal-export]
 
 - name: The signal unit
   ansible.builtin.template:
@@ -40,7 +40,7 @@
     owner: root
     group: root
     mode: "0644"
-  loop: "{{ axonn_backup_units | product(['service', 'timer']) | list }}"
+  loop: "{{ (axonn_backup_units + axonn_backup_rehearsal_units) | product(['service', 'timer']) | list }}"
   loop_control:
     label: "{{ item.0.name }}.{{ item.1 }}"
   notify: Reload systemd
@@ -53,6 +53,6 @@
     name: "axonn-backup-{{ item.name }}.timer"
     enabled: true
     state: started
-  loop: "{{ axonn_backup_units }}"
+  loop: "{{ axonn_backup_units + axonn_backup_rehearsal_units }}"
   loop_control:
     label: "{{ item.name }}"
