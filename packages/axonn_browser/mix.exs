@@ -50,7 +50,7 @@ defmodule AxonnBrowser.MixProject do
       {:axonn_site, path: "../axonn_site", env: Mix.env()},
       {:ex_sandbox,
        github: "FoundryStack/ex_sandbox",
-       ref: "cf0b8ad891b0eff9b1052c8319a6a5cdd0bea00d",
+       ref: "9206591e24b010bcf5e76e4b220c40794437da69",
        override: true},
       {:thousand_island, "~> 1.5"},
       {:jason, "~> 1.2"},
