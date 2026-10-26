@@ -1583,3 +1583,14 @@ Every Mix project under `apps/` and `packages/` that has a `lib` directory SHALL
 #### Scenario: a hint or a classification that would not hold is not offered {#verification/FR-092/S4}
 - **WHEN** a namespace has a checked boundary below it, or a Mix task's `classify_to` names a module that is no boundary of the project
 - **THEN** the tool offers no shared root for that namespace and lists the task as not placed, naming the target
+
+### Requirement: `verification/FR-100` — the gettext step sees every msgid the app and the web kit call
+The precommit `gettext` step SHALL fail when the web app's catalogue lacks a msgid that `apps/axonn_web` or `packages/axonn_web_kit` calls, and `mix gettext.extract` in `apps/axonn_web` SHALL write that msgid back with a reference relative to the umbrella root for a kit file.
+
+#### Scenario: a missing msgid fails the step {#verification/FR-100/S1}
+- **WHEN** one msgid called from the app and one called from the kit are deleted from `default.pot` and the precommit `gettext` step runs
+- **THEN** the step fails naming `priv/gettext/default.pot`
+
+#### Scenario: extraction restores the catalogue {#verification/FR-100/S2}
+- **WHEN** `mix gettext.extract` then runs in `apps/axonn_web` in dev
+- **THEN** `default.pot` is byte for byte what it was before the deletion

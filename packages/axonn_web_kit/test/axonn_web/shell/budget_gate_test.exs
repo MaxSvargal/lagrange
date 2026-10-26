@@ -48,7 +48,7 @@ defmodule AxonnWeb.Shell.BudgetGateTest do
     assert text(doc, ~s|[data-part="ways-on"]|) =~ "Upgrade or buy credits"
   end
 
-  @tag subject: "AxonnWeb.Shell.BudgetGate/closes"
+  @tag subject: ["AxonnWeb.Shell.BudgetGate/closes", "studio/FR-536/S1"]
   test "only the notice with no continue closes, so Continue stays reachable (studio/FR-536/S1, S2)" do
     close = &(render_gate(&1) |> LazyHTML.query(~s|[data-part="gate-close"]|) |> Enum.to_list())
 

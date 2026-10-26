@@ -29,7 +29,7 @@ defmodule AxonnWeb.Shell.InspectorDockTest do
   defp attribute(doc, selector, name),
     do: doc |> LazyHTML.query(selector) |> LazyHTML.attribute(name) |> List.first()
 
-  @tag subject: "AxonnWeb.Shell.Layout/inspector-dock"
+  @tag subject: ["AxonnWeb.Shell.Layout/inspector-dock", "studio/FR-530/S2"]
   test "the editor floats in a dock over the card, not beside it (studio/FR-530/S2, BUG-031)" do
     doc = render_layout(true)
 
@@ -45,7 +45,7 @@ defmodule AxonnWeb.Shell.InspectorDockTest do
              []
   end
 
-  @tag subject: "AxonnWeb.Shell.Layout/inspector-collapses"
+  @tag subject: ["AxonnWeb.Shell.Layout/inspector-collapses", "studio/FR-531/S1"]
   test "a resize released below half the minimum collapses the dock to its toolbar (studio/FR-531/S1)" do
     doc = render_layout(true)
 
@@ -57,7 +57,7 @@ defmodule AxonnWeb.Shell.InspectorDockTest do
     assert attribute(doc, "#studio-inspector-expand", "phx-click") =~ ~s(["open"])
   end
 
-  @tag subject: "AxonnWeb.Shell.Layout/inspector-sheet"
+  @tag subject: ["AxonnWeb.Shell.Layout/inspector-sheet", "studio/FR-537/S1"]
   test "below the column tier the dock is a sheet with a grip that collapses it (studio/FR-537/S1, BUG-047)" do
     doc = render_layout(true)
     grip = "#studio-inspector-dock > #studio-inspector-sheet-resize"
@@ -71,7 +71,7 @@ defmodule AxonnWeb.Shell.InspectorDockTest do
     assert attribute(doc, grip, "data-collapse-value") == "collapsed"
   end
 
-  @tag subject: "AxonnWeb.Shell.Layout/bottom-bar"
+  @tag subject: ["AxonnWeb.Shell.Layout/bottom-bar", "studio/FR-532/S1"]
   test "the project arrangement has a bottom bar that toggles the chat sheet (studio/FR-532/S1, BUG-045)" do
     doc = render_layout(false)
 
