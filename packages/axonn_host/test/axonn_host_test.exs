@@ -60,6 +60,16 @@ defmodule AxonnHostTest do
     end
   end
 
+  describe "deployment/FR-083/S1: a second product deploys with data alone" do
+    @tag timeout: 300_000
+    test "the demo product is built, sealed and current from its own data", %{tmp_dir: work} do
+      assert {:ok, report} = AxonnHost.Rehearse.run(AxonnHost.Rehearse.fixture("demo"), work)
+
+      assert report.release == "demo"
+      assert report.current == report.sha
+    end
+  end
+
   describe "load/1" do
     test "a host.exs without a release is refused", %{tmp_dir: root} do
       put(root, "ops/host.exs", "%{}")
