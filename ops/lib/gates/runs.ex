@@ -2,6 +2,7 @@ defmodule Ops.Gates.Runs do
   @moduledoc "The step and fix bodies `Ops.Gates` names that are not a single Mix task (`verification/FR-044`)."
 
   @root Path.expand("../../..", __DIR__)
+  @boundary_warning ~r/^.*warning: .*(?:not included in any boundary|forbidden reference|is not exported by its owner boundary|unknown boundary).*$/m
 
   def golden do
     case Ops.GoldenRepair.fix() |> Ops.GoldenRepair.report() do
@@ -30,6 +31,49 @@ defmodule Ops.Gates.Runs do
     case @root |> Gatehouse.OpenSpec.GraderRefs.fix() |> Gatehouse.OpenSpec.GraderRefs.report() do
       "" -> :ok
       report -> Mix.shell().info(String.trim_trailing(report))
+    end
+  end
+
+  @doc """
+  Compiles each package in `dirs` (every covered package when empty) and fails
+  on a boundary warning, naming its module; then checks coverage
+  (`verification/FR-089`, `FR-090`). A package that does not compile alone is
+  reported as unchecked.
+  """
+  def boundary_packages(dirs, root \\ @root) do
+    env = [{"MIX_ENV", "test"}, {"MIX_DEPS_PATH", Path.join(root, "deps")}]
+
+    results =
+      for project <- Gatehouse.BoundaryCoverage.covered(root),
+          String.starts_with?(project, "packages/"),
+          dirs == [] or project in dirs do
+        {output, status} =
+          System.cmd("mix", ["compile", "--force"],
+            cd: Path.join(root, project),
+            env: env,
+            stderr_to_stdout: true
+          )
+
+        {project, status, Regex.scan(@boundary_warning, output) |> Enum.map(&hd/1)}
+      end
+
+    for {project, status, []} <- results,
+        status != 0,
+        do: Mix.shell().info("boundary.packages: #{project} does not compile alone; unchecked")
+
+    failures =
+      for {project, _status, [_ | _] = lines} <- results,
+          do: "#{project}:\n" <> Enum.map_join(lines, "\n", &("  " <> String.trim(&1)))
+
+    coverage =
+      case Gatehouse.BoundaryCoverage.verdict(root) do
+        {:ok, _report} -> []
+        {:error, report} -> [report]
+      end
+
+    case failures ++ coverage do
+      [] -> Mix.shell().info("boundary.packages: clean")
+      problems -> Mix.raise("boundary.packages report:\n" <> Enum.join(problems, "\n"))
     end
   end
 
@@ -324,7 +368,9 @@ defmodule Ops.Gates.Runs do
   def product_tests(argv) do
     paths = argv -- ["--all"]
     whole? = paths == [] or "--all" in argv
-    changed = Enum.group_by(paths, &Gatehouse.Tests.SuiteChecks.owner(&1, Ops.ProductTests.apps()))
+
+    changed =
+      Enum.group_by(paths, &Gatehouse.Tests.SuiteChecks.owner(&1, Ops.ProductTests.apps()))
 
     apps =
       if whole?, do: Ops.ProductTests.apps(), else: Enum.reject(Map.keys(changed), &is_nil/1)

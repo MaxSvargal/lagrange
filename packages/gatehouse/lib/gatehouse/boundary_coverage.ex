@@ -41,13 +41,24 @@ defmodule Gatehouse.BoundaryCoverage do
     |> Enum.sort()
   end
 
+  @doc "The projects, relative to `root`, that enable the boundary compiler."
+  @spec covered(String.t()) :: [String.t()]
+  def covered(root \\ Config.root()), do: covered(root, projects(root, rows(root)))
+
+  defp covered(root, projects),
+    do: Enum.filter(projects, &covered?(File.read!(Path.join([root, &1, "mix.exs"]))))
+
+  defp rows(root) do
+    path = Path.join(root, exemptions_path(root))
+    if File.regular?(path), do: read(File.read!(path)), else: []
+  end
+
   @doc "`{:ok, report}` when every project is covered or exempt with a reason, else `{:error, report}`."
   @spec verdict(String.t()) :: {:ok | :error, String.t()}
   def verdict(root \\ Config.root()) do
-    path = Path.join(root, exemptions_path(root))
-    rows = if File.regular?(path), do: read(File.read!(path)), else: []
+    rows = rows(root)
     projects = projects(root, rows)
-    covered = Enum.filter(projects, &covered?(File.read!(Path.join([root, &1, "mix.exs"]))))
+    covered = covered(root, projects)
     exempt = for {pattern, reason} <- rows, reason != "", do: pattern
 
     stale =

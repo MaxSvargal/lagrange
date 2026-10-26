@@ -19,6 +19,7 @@ defmodule Ops.DiffScope do
   | `test_put_env`    | is a `*_test.exs` under `apps/*/test`, `packages/*/test`, or an `.ex` under `apps/*/test/support` or `packages/*/test/support`; a changed check module runs it whole | those files |
   | `ash_codegen`     | is under a migration-owning project's `lib/`, `priv/resource_snapshots/` or `priv/repo/migrations/`; a changed `config/` runs it whole | those projects |
   | `shellcheck`      | is a `.sh` that still exists, or is the script | those files |
+  | `boundary.packages` | is a package's `lib/` file or `mix.exs`; the exemption file or the coverage check runs it whole | those packages |
 
   A deleted `.ex`/`.exs` triggers `gettext`: its msgids may have left the
   catalogue, and its text is gone. Changed paths come from
@@ -27,7 +28,7 @@ defmodule Ops.DiffScope do
 
   @behaviour Gatehouse.Planner
 
-  @steps ~w(gettext format lint.comments lint.examples shellcheck package_tests product_tests gate_answers test_put_env ash_codegen)
+  @steps ~w(gettext format lint.comments lint.examples shellcheck package_tests product_tests gate_answers test_put_env ash_codegen boundary.packages)
 
   @gettext_call ~r/\b(?:d|n|dn|p|dp|pn|dpn)?gettext(?:_noop)?\b/
 
@@ -53,6 +54,9 @@ defmodule Ops.DiffScope do
   @product_test ~r{\Aapps/(?:axonn|axonn_web|axonn_admin)/(?:test/.+\.exs|test\.ceiling|overlap\.baseline)\z}
   @product_tests_tool ~r{\Aops/lib/(?:product_tests|package_tests)\.ex\z}
   @scenario_input ~r{\A(?:openspec/specs/|openspec/changes/(?!archive/)[^/]+/specs/|ops/baselines/unlinked_scenarios\.baseline\z|(?:apps|packages)/[^/]+/(?:test|lib|dev|priv/repo)/)}
+
+  @boundary_package ~r{\A(packages/[^/]+)/(?:lib/|mix\.exs\z)}
+  @boundary_whole ~r{\A(?:ops/baselines/boundary_exemptions\.tsv|packages/gatehouse/lib/gatehouse/boundary_coverage\.ex)\z}
 
   @codegen_source ~r{\A(packages/(?:axonn_platform|axonn_model_access|axonn_engine)|apps/axonn)/(?:lib/|priv/resource_snapshots/|priv/repo/migrations/)}
 
@@ -166,6 +170,17 @@ defmodule Ops.DiffScope do
 
       true ->
         {:run, tests}
+    end
+  end
+
+  def plan("boundary.packages", paths, _read) do
+    dirs =
+      for path <- paths, [_, dir] <- [Regex.run(@boundary_package, path)], uniq: true, do: dir
+
+    cond do
+      Enum.any?(paths, &Regex.match?(@boundary_whole, &1)) -> {:run, []}
+      dirs == [] -> :skip
+      true -> {:run, Enum.sort(dirs)}
     end
   end
 

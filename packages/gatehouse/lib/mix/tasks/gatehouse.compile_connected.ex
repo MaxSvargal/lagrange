@@ -9,6 +9,7 @@ defmodule Mix.Tasks.Gatehouse.CompileConnected do
       mix gatehouse.compile_connected --write                 # drops gone edges
       mix gatehouse.compile_connected --write --allow-raise   # accepts new ones
   """
+  use Boundary, classify_to: Gatehouse
   use Mix.Task
 
   alias Gatehouse.CompileConnected

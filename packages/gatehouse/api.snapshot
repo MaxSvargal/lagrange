@@ -57,6 +57,8 @@ fun Gatehouse.BoundaryAdopt.render/1
 fun Gatehouse.BoundaryAdopt.run/1
 fun Gatehouse.BoundaryAdopt.run/2
 fun Gatehouse.BoundaryAdopt.unclassified/2
+fun Gatehouse.BoundaryCoverage.covered/0
+fun Gatehouse.BoundaryCoverage.covered/1
 fun Gatehouse.BoundaryCoverage.verdict/0
 fun Gatehouse.BoundaryCoverage.verdict/1
 fun Gatehouse.BoundaryOptOuts.app_dirs/0

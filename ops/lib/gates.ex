@@ -581,6 +581,14 @@ defmodule Ops.Gates do
         fix: {:edit, "the module above: declare its Boundary `deps:` and `exports:` instead"}
       ),
       step(
+        "boundary.packages",
+        "each package compiles with warnings as errors, and every project runs the boundary compiler (`verification/FR-089`, `FR-090`)",
+        scope: "boundary.packages",
+        run: &Runs.boundary_packages/1,
+        needs: [@compile_step],
+        fix: {:edit, "the module above: put it in a boundary, or give the project an exemption row"}
+      ),
+      step(
         "package_surface",
         "stale API/DSL docs fail; unused exports/options, data logic, env reads, kit calls reported (`platform/FR-040`..`FR-042`, `FR-061`, `FR-063`, `testing/FR-055`)",
         command: "package_surface",
