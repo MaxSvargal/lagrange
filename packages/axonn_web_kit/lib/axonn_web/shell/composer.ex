@@ -414,11 +414,15 @@ defmodule AxonnWeb.Shell.Composer do
               validates count and width independently, from the same ranges. --%>
             <div
               data-part="composer-footer"
-              class="flex items-center justify-between gap-ax-100"
+              class="flex flex-wrap items-end justify-between gap-ax-100"
             >
-              <%!-- Wrapped so leading controls stay together while
-                    `justify-between` pins the trailing cluster. --%>
-              <div data-part="composer-actions" class="flex min-w-0 items-center gap-ax-75">
+              <%!-- `studio/FR-534`: the controls wrap onto another line in a
+                    narrow column; `ms-auto` keeps the trailing cluster at the
+                    end of whichever line it lands on. --%>
+              <div
+                data-part="composer-actions"
+                class="flex min-w-0 flex-wrap items-center gap-ax-75"
+              >
                 <%!-- The input's label, so the platform supplies keyboard and
                       assistive behaviour; the input is `sr-only` to stay
                       focusable. Accepted kinds and size come from the upload
@@ -448,7 +452,7 @@ defmodule AxonnWeb.Shell.Composer do
                 data-trailing={@trailing}
                 data-run-in-flight={to_string(@run_in_flight?)}
                 data-run-paused={to_string(@run_paused?)}
-                class="group/trailing flex shrink-0 items-center"
+                class="group/trailing ms-auto flex shrink-0 items-center"
               >
                 <%!-- `aria-disabled` and a title, never `disabled`, so the
                       control stays reachable and announces itself
@@ -514,6 +518,7 @@ defmodule AxonnWeb.Shell.Composer do
                   phx-click="stop_run"
                   id="studio-composer-stop"
                   data-part="composer-stop"
+                  title={if @sending?, do: gettext("Stop"), else: gettext("Pause the build")}
                   class="shrink-0"
                 >
                   <.icon name="lucide-square-filled" class="size-3.5" />
