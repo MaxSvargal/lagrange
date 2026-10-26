@@ -245,6 +245,7 @@ fun AxonnGen.router/1
 fun AxonnGen.sample/1
 fun AxonnGen.web/1
 fun AxonnGen.web_dir/1
+fun Mix.Tasks.AxonnGen.Prewarm.Lock.lock/3
 fun Mix.Tasks.AxonnGen.Upgrade.to_last_good_build/2
 fun Mix.Tasks.AxonnGen.Upgrade.to_runtime_helpers/2
 fun Mix.Tasks.AxonnGen.Upgrade.to_test_kit/2
@@ -300,4 +301,5 @@ module Mix.Tasks.AxonnGen.Gen.Plan
 module Mix.Tasks.AxonnGen.Gen.Relation
 module Mix.Tasks.AxonnGen.Gen.Subscriptions
 module Mix.Tasks.AxonnGen.New
+module Mix.Tasks.AxonnGen.Prewarm.Lock
 module Mix.Tasks.AxonnGen.Upgrade
