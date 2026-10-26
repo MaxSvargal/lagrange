@@ -189,7 +189,10 @@
         "queue-depth poller; no Ash resource owns `oban_jobs`",
     "packages/axonn_platform/lib/axonn/tenancy/workers/resume_suspended_jobs.ex" =>
       "retries a tenant's `Oban.Job` rows a suspension cancelled, by `args->>'tenant_id'` " <>
-        "and the last error, with `Oban.retry_all_jobs/2`; no Ash resource owns `oban_jobs`"
+        "and the last error, with `Oban.retry_all_jobs/2`; no Ash resource owns `oban_jobs`",
+    "apps/reelsberry/lib/reelsberry/media/queue.ex" =>
+      "reads a command step's `Oban.Job` row by `args->>'run_id'` and `args->>'role'` " <>
+        "to report `waiting`; no Ash resource owns `oban_jobs`"
   },
   "read_then_filter" => %{
     "packages/axonn_app/lib/axonn_app/probe.ex" =>
