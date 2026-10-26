@@ -2,6 +2,27 @@
 // moves, one step when it is released.
 import { px } from "../dom.js"
 
+const sign = (handle) => ({
+  x: handle.includes("e") ? 1 : handle.includes("w") ? -1 : 0,
+  y: handle.includes("s") ? 1 : handle.startsWith("n") ? -1 : 0
+})
+
+// The sides a handle drag writes, from the start size and the pointer delta;
+// a side the handle does not move is left out. With `keep`, the other side
+// follows at the start ratio, a corner by the larger of its two scales.
+export function fit({ handle, width, height, dx, dy, keep = false }) {
+  const { x, y } = sign(handle)
+  const w = x ? Math.max(1, width + x * dx) : undefined
+  const h = y ? Math.max(1, height + y * dy) : undefined
+  if (!keep || width <= 0 || height <= 0) { return { width: w, height: h } }
+  if (x && y) {
+    const scale = Math.max(w / width, h / height, 1 / width, 1 / height)
+    return { width: width * scale, height: height * scale }
+  }
+  if (x) { return { width: w, height: Math.max(1, (w * height) / width) } }
+  return { width: Math.max(1, (h * width) / height), height: h }
+}
+
 export function createResize({ doc, overlay, selected, onResize, onStart, onEnd }) {
   const view = doc.defaultView
   let session = null
@@ -10,13 +31,17 @@ export function createResize({ doc, overlay, selected, onResize, onStart, onEnd 
     if (!session || event.pointerId !== session.id) { return }
     event.preventDefault()
     event.stopImmediatePropagation()
-    const { el, handle, start, width, height } = session
-    const dx = event.clientX - start.x
-    const dy = event.clientY - start.y
-    if (handle.includes("e")) { el.style.width = px(Math.max(1, width + dx)) }
-    if (handle.includes("w")) { el.style.width = px(Math.max(1, width - dx)) }
-    if (handle.includes("s")) { el.style.height = px(Math.max(1, height + dy)) }
-    if (handle.startsWith("n")) { el.style.height = px(Math.max(1, height - dy)) }
+    const { el, handle, start, width, height, before } = session
+    const next = fit({ handle, width, height, dx: event.clientX - start.x, dy: event.clientY - start.y, keep: event.shiftKey })
+    session.touched = []
+    for (const side of ["width", "height"]) {
+      if (next[side] === undefined) {
+        el.style[side] = before[side]
+      } else {
+        el.style[side] = px(next[side])
+        session.touched.push(side)
+      }
+    }
     session.moved = true
   }
 
@@ -33,10 +58,9 @@ export function createResize({ doc, overlay, selected, onResize, onStart, onEnd 
     if (!session || event.pointerId !== session.id) { return }
     event.preventDefault()
     event.stopImmediatePropagation()
-    const { el, before, moved, handle } = session
+    const { el, before, moved, touched } = session
     const size = {}
-    if (/[ew]/.test(handle)) { size.width = el.style.width }
-    if (/[ns]/.test(handle)) { size.height = el.style.height }
+    for (const side of touched) { size[side] = el.style[side] }
     stop()
     if (moved) { onResize(el, size, before) }
   }
@@ -67,7 +91,8 @@ export function createResize({ doc, overlay, selected, onResize, onStart, onEnd 
         width: parseFloat(cs.width) || el.getBoundingClientRect().width,
         height: parseFloat(cs.height) || el.getBoundingClientRect().height,
         before: { width: el.style.width, height: el.style.height, left: el.style.left, top: el.style.top },
-        moved: false
+        moved: false,
+        touched: []
       }
       try { event.target.setPointerCapture(event.pointerId) } catch (_gone) {}
       overlay.state("resizing", handle)

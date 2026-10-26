@@ -111,6 +111,34 @@ const CSS = `
 
 export const HANDLES = ["nw", "n", "ne", "e", "se", "s", "sw", "w"]
 
+export const HANDLE_SIZE = 8
+const SMALL = 32
+const MIN_HANDLE = 5
+
+// Where the handles of a selection's rect go: the size shrinks with the
+// element, below `SMALL` they stand outside the box, and an edge handle is left
+// out when its side cannot hold one.
+export function handleLayout(rect) {
+  const { left, top, width, height } = rect
+  const smaller = Math.min(width, height)
+  const size = Math.max(MIN_HANDLE, Math.min(HANDLE_SIZE, Math.round(smaller / 4)))
+  const outside = smaller < SMALL
+  const gap = outside ? size / 2 + 1 : 0
+  const right = left + width
+  const bottom = top + height
+  const middleX = left + width / 2
+  const middleY = top + height / 2
+  const wide = width >= size * 4
+  const tall = height >= size * 4
+  const points = {
+    nw: [left - gap, top - gap], ne: [right + gap, top - gap],
+    se: [right + gap, bottom + gap], sw: [left - gap, bottom + gap]
+  }
+  if (wide) { points.n = [middleX, top - gap]; points.s = [middleX, bottom + gap] }
+  if (tall) { points.e = [right + gap, middleY]; points.w = [left - gap, middleY] }
+  return { size, outside, points }
+}
+
 const CURSORS = { nw: "nwse-resize", se: "nwse-resize", ne: "nesw-resize", sw: "nesw-resize", n: "ns-resize", s: "ns-resize", e: "ew-resize", w: "ew-resize" }
 
 export function createOverlay(doc, { onHandle } = {}) {
@@ -467,20 +495,21 @@ export function createOverlay(doc, { onHandle } = {}) {
       mirror("selected", rect ? address ?? "" : null)
       mirror("selected-label", rect ? text : null)
       mirror("selected-box", box(rect))
-      const points = rect && resizable ? {
-        nw: [rect.left, rect.top], n: [rect.left + rect.width / 2, rect.top], ne: [rect.left + rect.width, rect.top],
-        e: [rect.left + rect.width, rect.top + rect.height / 2], se: [rect.left + rect.width, rect.top + rect.height],
-        s: [rect.left + rect.width / 2, rect.top + rect.height], sw: [rect.left, rect.top + rect.height],
-        w: [rect.left, rect.top + rect.height / 2]
-      } : null
+      const layout = rect && resizable ? handleLayout(rect) : null
+      const shown = layout ? HANDLES.filter((name) => layout.points[name]) : []
       handles.forEach((handle, i) => {
-        if (!points) { handle.style.display = "none"; return }
-        const [x, y] = points[HANDLES[i]]
+        const at = layout && layout.points[HANDLES[i]]
+        if (!at) { handle.style.display = "none"; return }
         handle.style.display = "block"
-        handle.style.left = `${x}px`
-        handle.style.top = `${y}px`
+        handle.style.left = `${at[0]}px`
+        handle.style.top = `${at[1]}px`
+        handle.style.width = `${layout.size}px`
+        handle.style.height = `${layout.size}px`
+        handle.style.margin = `${-layout.size / 2}px 0 0 ${-layout.size / 2}px`
       })
-      mirror("handles", points ? HANDLES.length : null)
+      mirror("handles", layout ? shown.length : null)
+      mirror("handle-size", layout ? layout.size : null)
+      mirror("handles-outside", layout && layout.outside ? "" : null)
     },
 
     group(rects) {

@@ -10,6 +10,7 @@ const INLINE_LEAVES = new Set(["span", "a", "strong", "em", "b", "i", "u", "s", 
 
 export function createDrag({ doc, overlay, address, editable, onMove, onOffset, onStart, onEnd }) {
   const view = doc.defaultView
+  const origins = new WeakMap()
   let session = null
 
   const positioned = (el) => ["absolute", "fixed"].includes(view.getComputedStyle(el).position)
@@ -19,12 +20,13 @@ export function createDrag({ doc, overlay, address, editable, onMove, onOffset, 
     INLINE_LEAVES.has(el.localName) ||
     (el.children.length === 0 && (el.textContent || "").trim() !== "")
 
-  const containerAt = (x, y, dragged) => {
+  const containerAt = (x, y) => {
+    const { movers, homes } = session
     for (const el of doc.elementsFromPoint(x, y)) {
-      if (el === overlay.host || el === dragged || dragged.contains(el)) { continue }
+      if (el === overlay.host || movers.some((m) => m === el || m.contains(el))) { continue }
       if (el === doc.documentElement) { break }
       if (!editable(el) && el !== doc.body) { continue }
-      if (leaf(el)) { continue }
+      if (leaf(el) && !homes.includes(el)) { continue }
       return el
     }
     return doc.body
@@ -43,7 +45,7 @@ export function createDrag({ doc, overlay, address, editable, onMove, onOffset, 
     return { left, top, width: Math.max(0, rect.right - side("Right") - left), height: Math.max(0, rect.bottom - side("Bottom") - top) }
   }
 
-  const siblings = (el, dragged) => Array.from(el.children).filter((c) => c !== dragged && c !== overlay.host)
+  const siblings = (el, skip) => Array.from(el.children).filter((c) => !skip.includes(c) && c !== overlay.host)
 
   const geometry = (el, dragged, deep) => {
     const kids = siblings(el, dragged)
@@ -75,13 +77,15 @@ export function createDrag({ doc, overlay, address, editable, onMove, onOffset, 
   }
 
   const track = () => {
-    const { el, pointer } = session
-    if (session.offset) {
-      el.style.left = px(session.offset.left + pointer.x - session.start.x)
-      el.style.top = px(session.offset.top + pointer.y - session.start.y)
+    const { pointer, movers } = session
+    if (session.offsets) {
+      for (const each of session.offsets) {
+        each.el.style.left = px(each.left + pointer.x - session.start.x)
+        each.el.style.top = px(each.top + pointer.y - session.start.y)
+      }
       return
     }
-    const box = geometry(containerAt(pointer.x, pointer.y, el), el, true)
+    const box = geometry(containerAt(pointer.x, pointer.y), movers, true)
     const slot = resolveDrop(pointer, box)
     const target = slot.box.el
     session.slot = { el: target, index: slot.index, axis: slot.axis, address: address(target) }
@@ -106,10 +110,18 @@ export function createDrag({ doc, overlay, address, editable, onMove, onOffset, 
     session.active = true
     overlay.state("dragging", address(session.el) ?? "")
     try { session.el.setPointerCapture(session.id) } catch (_gone) {}
-    if (positioned(session.el)) {
-      const cs = view.getComputedStyle(session.el)
-      session.before = { width: session.el.style.width, height: session.el.style.height, left: session.el.style.left, top: session.el.style.top }
-      session.offset = { left: parseFloat(cs.left) || 0, top: parseFloat(cs.top) || 0 }
+    const free = positioned(session.el)
+    session.movers = session.group.filter((m) => positioned(m) === free)
+    if (free) {
+      session.offsets = session.movers.map((m) => {
+        const cs = view.getComputedStyle(m)
+        return {
+          el: m,
+          left: parseFloat(cs.left) || 0,
+          top: parseFloat(cs.top) || 0,
+          before: { width: m.style.width, height: m.style.height, left: m.style.left, top: m.style.top }
+        }
+      })
     }
     if (onStart) { onStart(session.el) }
     session.scroll = view.requestAnimationFrame(autoscroll)
@@ -131,24 +143,31 @@ export function createDrag({ doc, overlay, address, editable, onMove, onOffset, 
     if (!session || event.pointerId !== session.id) { return }
     event.preventDefault()
     event.stopImmediatePropagation()
-    const { el, active, slot, offset, before } = session
-    if (active && offset) {
-      const left = el.style.left
-      const top = el.style.top
+    const { active, slot, offsets, movers, onTap } = session
+    if (!active && onTap) {
       finish()
-      onOffset(el, { left, top }, before)
+      onTap()
+      return
+    }
+    if (active && offsets) {
+      const moved = offsets.map((each) => ({ el: each.el, position: { left: each.el.style.left, top: each.el.style.top }, before: each.before }))
+      finish()
+      onOffset(moved)
       return
     }
     finish()
-    if (active && slot && slot.address != null) { onMove(el, slot) }
+    if (active && slot && slot.address != null) {
+      for (const m of movers) { origins.set(m, m.parentElement) }
+      onMove(movers, slot)
+    }
   }
 
   const cancel = () => {
     if (!session) { return }
-    if (session.offset && session.before) {
-      session.el.style.left = session.before.left
-      session.el.style.top = session.before.top
-      if (session.el.getAttribute("style") === "") { session.el.removeAttribute("style") }
+    for (const each of session.offsets || []) {
+      each.el.style.left = each.before.left
+      each.el.style.top = each.before.top
+      if (each.el.getAttribute("style") === "") { each.el.removeAttribute("style") }
     }
     finish()
   }
@@ -156,9 +175,22 @@ export function createDrag({ doc, overlay, address, editable, onMove, onOffset, 
   return {
     active: () => Boolean(session && session.active),
 
-    arm(el, event) {
+    arm(el, event, selection = [el], onTap = null) {
       if (session) { finish() }
-      session = { el, id: event.pointerId, start: { x: event.clientX, y: event.clientY }, pointer: { x: event.clientX, y: event.clientY }, active: false }
+      const group = selection.includes(el) ? selection.slice() : [el]
+      group.sort((a, b) => (a === b ? 0 : a.compareDocumentPosition(b) & 4 ? -1 : 1))
+      const homes = group.flatMap((m) => [m.parentElement, origins.get(m)]).filter(Boolean)
+      session = {
+        el,
+        group,
+        movers: group,
+        homes,
+        onTap,
+        id: event.pointerId,
+        start: { x: event.clientX, y: event.clientY },
+        pointer: { x: event.clientX, y: event.clientY },
+        active: false
+      }
       view.addEventListener("pointermove", move, true)
       view.addEventListener("pointerup", up, true)
       view.addEventListener("pointercancel", cancel, true)
