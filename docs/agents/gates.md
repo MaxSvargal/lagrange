@@ -215,7 +215,7 @@ fails on a difference or a step with no fix.
   runs the files whose closure key has no recorded pass, beside other steps
   (`testing/FR-072`) on one key snapshot (`testing/FR-073`). `mix test.lanes
   --full` is the whole tree (`testing/FR-004`), run after a change to
-  `ops/ports.exs` or `Gatehouse.Tests.Closure`. Seed repeats then take the
+  `ops/engine_ports.exs` or `Gatehouse.Tests.Closure`. Seed repeats then take the
   files the push changed; `load-sensitive:` marks one that passed alone under
   its seed and fails nothing (`testing/FR-079`).
 - **`prepush` runs the open changes' contract graders and the CI-only tiers

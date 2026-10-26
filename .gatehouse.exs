@@ -33,7 +33,7 @@
       AxonnWeb.ResponsivenessConformance,
       ~r/^\s*use\s+AxonnWeb\.Journey\s*,[^\n]*\bbrowser:\s*true\b/
     ],
-    ports: "ops/ports.exs",
+    ports: "ops/engine_ports.exs",
     store: "axonn-test-passes",
     lanes: Ops.Lanes,
     parts: [product: ["apps/axonn", "apps/axonn_web", "apps/axonn_admin"], platform: :rest],
