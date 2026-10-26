@@ -1398,6 +1398,9 @@ agents/FR-480	9db92095bddb
 	agents/FR-480/S2	0dca5cc542bc
 agents/FR-481	41eac44e8873
 	agents/FR-481/S1	cf486010ab1f
+agents/FR-489	3726a95e5eae
+	agents/FR-489/S1	887e245a35cc
+	agents/FR-489/S2	83d9211480d5
 agents/FR-490	1387732c6d5e
 	agents/FR-490/S1	cad1310c4de7
 	agents/FR-490/S2	b7ae6c083db3
@@ -1677,6 +1680,10 @@ assets/FR-017	04ca75a9698e
 	assets/FR-017/S1	418fe79efbdf
 assets/FR-018	13176ca64fca
 	assets/FR-018/S1	fba8d8e55969
+assets/FR-019	531d9b9092d9
+	assets/FR-019/S1	b6fb0f5a2676
+	assets/FR-019/S2	93c2eb016a6b
+	assets/FR-019/S3	dd6f99798d9e
 assets/FR-022	31c91e33eed0
 	assets/FR-022/S1	74f7a6ded945
 assets/FR-023	4f97202f1981
@@ -5229,6 +5236,9 @@ studio/FR-410	fca9530898eb
 	studio/FR-410/S1	b960f27eff92
 studio/FR-411	366169da70cd
 	studio/FR-411/S1	54125803e4f0
+studio/FR-413	4bc89c850cc4
+	studio/FR-413/S1	99a9abe4653c
+	studio/FR-413/S2	6d4858702b7b
 studio/FR-415	bbf09e8cd44f
 	studio/FR-415/S1	905d32ab1eac
 studio/FR-416	4453a8601756
