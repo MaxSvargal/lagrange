@@ -1301,25 +1301,23 @@ defmodule AxonnWeb.Shell.Transcript.Presenter do
            "part" => "send-now",
            "event" => "send_pending_now",
            "id" => run_id,
-           "label" => "Interrupt and send now"
+           "label" => gettext("Interrupt and send now")
          }
        ]
 
   defp send_now(_settled), do: []
 
-  defp directive_sentence(%{undelivered_at: %DateTime{}} = directive),
-    do: "The run ended before #{role_word(directive)} could be given this."
+  defp directive_sentence(%{undelivered_at: %DateTime{}}),
+    do: gettext("The run ended before this message could be passed on.")
 
   defp directive_sentence(%{delivered_at: %DateTime{}}), do: nil
   defp directive_sentence(%{withdrawn_at: %DateTime{}}), do: nil
 
-  defp directive_sentence(directive),
-    do: String.capitalize(role_word(directive), :default) <> " gets this at its next opportunity."
+  defp directive_sentence(_pending),
+    do: gettext("This message is passed on at the next opportunity.")
 
   defp directive_tone(%{undelivered_at: %DateTime{}}), do: :refusal
   defp directive_tone(_pending_or_delivered), do: :outcome
-
-  defp role_word(directive), do: word(directive, :role)
 
   defp word(directive, key) do
     case directive |> Map.get(:__metadata__, %{}) |> Map.get(:words, %{}) |> Map.get(key) do
