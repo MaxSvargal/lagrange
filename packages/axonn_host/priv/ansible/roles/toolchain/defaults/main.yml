@@ -1,3 +1,4 @@
 axonn_toolchain_tools: [erlang, elixir, node]
 axonn_toolchain_owner: axonn
 axonn_toolchain_root: /opt/axonn
+axonn_toolchain_as: /usr/local/bin/axonn-as

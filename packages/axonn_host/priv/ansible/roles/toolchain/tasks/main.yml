@@ -136,6 +136,14 @@
     - "'erlang' in axonn_toolchain_tools"
     - not ansible_check_mode
 
+- name: The helper that runs a command as an account under the pinned toolchain
+  ansible.builtin.template:
+    src: axonn-as.j2
+    dest: "{{ axonn_toolchain_as }}"
+    owner: root
+    group: root
+    mode: "0755"
+
 - name: The wrapper that runs a command under the pinned toolchain
   ansible.builtin.template:
     src: axonn-mise.j2

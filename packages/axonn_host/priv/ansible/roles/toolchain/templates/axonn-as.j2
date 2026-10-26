@@ -1,0 +1,43 @@
+#!/usr/bin/env bash
+# Managed by ops/ansible (role toolchain).
+#
+# Run a command as a host account under the pinned toolchain:
+#   axonn-as ACCOUNT COMMAND...      under mise
+#   axonn-as -n ACCOUNT COMMAND...   without mise, for git and the like
+#
+# The account's groups and HOME come from the passwd database. mise's data
+# and config are shared and read-only; its state and cache live under the
+# account's own HOME, so nothing under another account's home is written.
+set -euo pipefail
+
+die() { printf 'axonn-as: %s\n' "$*" >&2; exit 2; }
+
+plain=0
+if [ "${1:-}" = "-n" ]; then plain=1; shift; fi
+[ $# -ge 2 ] || die "usage: axonn-as [-n] ACCOUNT COMMAND..."
+account="$1"; shift
+
+entry="$(getent passwd "$account")" || die "no account $account"
+home="$(printf '%s\n' "$entry" | cut -d: -f6)"
+[ -n "$home" ] || die "account $account has no home"
+
+env_vars=(
+  "MISE_DATA_DIR={{ axonn_mise_data }}"
+  "MISE_GLOBAL_CONFIG_FILE={{ axonn_mise_config }}"
+  "MISE_STATE_DIR=$home/.local/state/mise"
+  "MISE_CACHE_DIR=$home/.cache/mise"
+  "MISE_YES=1"
+)
+
+if [ "$(id -u)" -eq 0 ]; then
+  switch=(setpriv --reuid "$account" --regid "$account" --init-groups --reset-env)
+elif [ "$(id -un)" = "$account" ]; then
+  switch=(env "HOME=$home")
+else
+  die "run as root to become $account"
+fi
+
+if [ "$plain" -eq 1 ]; then
+  exec "${switch[@]}" env "HOME=$home" "$@"
+fi
+exec "${switch[@]}" env "HOME=$home" "${env_vars[@]}" mise exec -- "$@"

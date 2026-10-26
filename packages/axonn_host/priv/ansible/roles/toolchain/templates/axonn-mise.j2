@@ -1,11 +1,5 @@
 #!/usr/bin/env bash
-# Managed by ops/ansible (role base, toolchain).
+# Managed by ops/ansible (role toolchain).
 #
-# Run a command under the pinned toolchain:  axonn-mise mix release
-set -euo pipefail
-export MISE_DATA_DIR={{ axonn_mise_data }}
-export MISE_GLOBAL_CONFIG_FILE={{ axonn_mise_config }}
-export HOME=${HOME:-/opt/axonn}
-export MISE_STATE_DIR=$HOME/.local/state/mise
-export MISE_CACHE_DIR=$HOME/.cache/mise
-exec mise exec -- "$@"
+# Run a command under the pinned toolchain as the calling account:  axonn-mise mix release
+exec {{ axonn_toolchain_as }} "$(id -un)" "$@"
