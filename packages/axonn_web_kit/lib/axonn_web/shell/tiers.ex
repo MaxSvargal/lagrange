@@ -53,6 +53,7 @@ defmodule AxonnWeb.Shell.Tiers do
       "block" => "md:block",
       "hidden" => "md:hidden",
       "data-[state=expanded]:flex" => "md:data-[state=expanded]:flex",
+      "data-[rail=closed]:visible" => "md:data-[rail=closed]:visible",
       "data-[conversations=closed]:block" => "md:data-[conversations=closed]:block",
       "shadow-none" => "md:shadow-none",
       "shadow-ground" => "md:shadow-ground",

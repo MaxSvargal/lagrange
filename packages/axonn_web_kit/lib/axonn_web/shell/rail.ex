@@ -743,8 +743,9 @@ defmodule AxonnWeb.Shell.Rail do
     [
       "group peer ax-rail-float absolute inset-y-0 left-0 z-30 flex min-h-0 shrink-0 flex-col",
       "border-r border-border bg-card shadow-floating",
-      "data-[rail=closed]:hidden data-[state=collapsed]:hidden data-[state=collapsed]:opacity-0",
+      "data-[rail=closed]:invisible data-[state=collapsed]:hidden data-[state=collapsed]:opacity-0",
       Tiers.at(:columns, [
+        "data-[rail=closed]:visible",
         "data-[state=expanded]:flex",
         "data-[state=collapsed]:flex",
         "data-[state=collapsed]:-translate-x-full"
@@ -759,8 +760,9 @@ defmodule AxonnWeb.Shell.Rail do
       # the layout. See `app.css`.
       "group peer ax-rail-reveal absolute inset-y-0 left-0 z-30 flex min-h-0 w-64 shrink-0 flex-col",
       "border-r border-border bg-card shadow-floating",
-      "data-[rail=closed]:hidden data-[state=collapsed]:hidden data-[state=collapsed]:opacity-0",
+      "data-[rail=closed]:invisible data-[state=collapsed]:hidden data-[state=collapsed]:opacity-0",
       Tiers.at(:columns, [
+        "data-[rail=closed]:visible",
         "static",
         "z-auto",
         # On the pasteboard at the tier; below it an overlay, so it keeps
