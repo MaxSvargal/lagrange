@@ -26,7 +26,7 @@ export function createEditor({ document: doc, adapter, notify = null }) {
   let selectedAddress = null
   let group = []
   let frame = null
-  const pendings = new Set()
+  const pendings = new Map()
   const drafts = new Map()
   let prompting = null
 
@@ -108,9 +108,9 @@ export function createEditor({ document: doc, adapter, notify = null }) {
     overlay.select(selected ? rectOf(selected) : null, selected ? label(selected) : null, selectedAddress,
       { resizable: Boolean(selected) && group.length === 0 && selected !== doc.body && !text.active() })
     overlay.group(group.map(rectOf))
-    overlay.pending([...pendings].flatMap((address) => {
+    overlay.pending([...pendings].flatMap(([address, label]) => {
       const el = adapter.resolve(address)[0]
-      return el && el.isConnected ? [{ address, rect: rectOf(el) }] : []
+      return el && el.isConnected ? [{ address, label, rect: rectOf(el) }] : []
     }))
   }
 
@@ -427,6 +427,8 @@ export function createEditor({ document: doc, adapter, notify = null }) {
       text: draft.text,
       notice: draft.notice,
       unavailable: prompt.unavailable,
+      send: prompt.send,
+      hint: prompt.hint,
       input: (value, choice) => { draft.text = value; draft.choice = choice },
       close: (value, choice) => {
         draft.text = value
@@ -459,10 +461,10 @@ export function createEditor({ document: doc, adapter, notify = null }) {
 
   // Veils `target` (an element or an address) as pending until cleared; it
   // stays selectable.
-  const setPending = (target, on) => {
+  const setPending = (target, on, label) => {
     const address = typeof target === "string" ? target : target ? adapter.address(target) : null
     if (address == null) { return }
-    if (on) { pendings.add(address) } else { pendings.delete(address) }
+    if (on) { pendings.set(address, label || null) } else { pendings.delete(address) }
     schedule()
   }
 
@@ -656,6 +658,6 @@ export function createEditor({ document: doc, adapter, notify = null }) {
     perform: (op) => perform(op, { element: host.resolve(op.address) }),
     editText,
     setPending,
-    pending: () => [...pendings]
+    pending: () => [...pendings.keys()]
   }
 }

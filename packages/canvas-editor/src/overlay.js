@@ -99,7 +99,14 @@ const CSS = `
 .menu .choices button[aria-pressed="true"] { color: #2383e2; background: rgba(35,131,226,.12); }
 .menu .said { color: #eb5757; }
 .menu .hint { color: rgba(55,53,47,.5); font-size: 12px; }
+.menu .send { all: unset; box-sizing: border-box; align-self: flex-end; height: 28px; padding: 0 12px; border-radius: 6px;
+  cursor: pointer; color: #fff; background: #2383e2; font-weight: 500; }
+.menu .send:hover { background: #1b6ec2; }
 .menu [hidden] { display: none !important; }
+.veil::after { content: attr(data-label); position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+  max-width: 90%; padding: 2px 8px; border-radius: 999px; background: #111827; color: #fff;
+  font: 500 12px/18px system-ui, sans-serif; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.veil:not([data-label])::after { content: none; }
 .veil { background: rgba(255,255,255,.45); outline: 2px dashed #2383e2; outline-offset: -2px;
   background-image: linear-gradient(90deg, transparent, rgba(35,131,226,.18), transparent);
   background-size: 200% 100%; animation: veil 1.2s linear infinite; }
@@ -285,8 +292,19 @@ export function createOverlay(doc, { onHandle } = {}) {
   menu.appendChild(choiceRow)
   const hint = doc.createElement("div")
   hint.className = "hint"
-  hint.textContent = "⌘↵ to send · Esc to close"
+  hint.textContent = "↵ to send · Shift+↵ for a new line · Esc to close"
   menu.appendChild(hint)
+  const send = doc.createElement("button")
+  send.type = "button"
+  send.className = "send"
+  send.textContent = "Send"
+  send.addEventListener("mousedown", (event) => { event.preventDefault(); event.stopPropagation() })
+  send.addEventListener("click", (event) => {
+    event.preventDefault()
+    event.stopPropagation()
+    closePrompt("submit")
+  })
+  menu.appendChild(send)
   let promptState = null
   const shield = (event) => { event.stopPropagation() }
   menu.addEventListener("pointerdown", shield)
@@ -339,9 +357,9 @@ export function createOverlay(doc, { onHandle } = {}) {
   field.addEventListener("keydown", (event) => {
     event.stopPropagation()
     if (event.key === "Escape") { event.preventDefault(); closePrompt("close"); return }
-    if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) {
+    if (event.key === "Enter" && !event.shiftKey && !event.isComposing) {
       event.preventDefault()
-      if (field.value.trim() !== "") { closePrompt("submit") }
+      closePrompt("submit")
     }
   })
 
@@ -551,6 +569,9 @@ export function createOverlay(doc, { onHandle } = {}) {
       said.hidden = !(spec.unavailable || spec.notice)
       field.hidden = Boolean(spec.unavailable)
       hint.hidden = Boolean(spec.unavailable)
+      send.hidden = Boolean(spec.unavailable)
+      send.textContent = spec.send || "Send"
+      hint.textContent = spec.hint || "↵ to send · Shift+↵ for a new line · Esc to close"
       field.placeholder = spec.placeholder || ""
       field.setAttribute("aria-label", spec.placeholder || spec.id)
       field.value = spec.text || ""
@@ -568,7 +589,10 @@ export function createOverlay(doc, { onHandle } = {}) {
     // `entries` are `{address, rect}` of the elements the host marked pending.
     pending(entries) {
       while (veils.length < entries.length) { veils.push(part("box veil")) }
-      veils.forEach((el, i) => place(el, entries[i] ? entries[i].rect : null))
+      veils.forEach((el, i) => {
+        place(el, entries[i] ? entries[i].rect : null)
+        if (entries[i] && entries[i].label) { el.setAttribute("data-label", entries[i].label) } else { el.removeAttribute("data-label") }
+      })
       mirror("pending", entries.length > 0 ? entries.map((e) => e.address).join(" ") : null)
     },
 
