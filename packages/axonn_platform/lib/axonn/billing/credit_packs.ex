@@ -68,6 +68,7 @@ defmodule Axonn.Billing.CreditPacks do
     with {:ok, pack} <- pack(pack_key),
          amount when is_integer(amount) <- CreditPack.price(pack, currency) || {:error, :unpriced},
          provider when not is_nil(provider) <- Payments.provider() || {:error, :payments_disabled},
+         {:ok, price} <- Payments.price(provider, amount, currency),
          {:ok, purchase} <-
            Billing.open_credit_purchase(
              %{
@@ -75,8 +76,11 @@ defmodule Axonn.Billing.CreditPacks do
                pack_key: pack.key,
                credits: pack.credits,
                validity_months: pack.validity_months,
-               total_cents: amount,
-               currency: currency
+               total_cents: price.amount,
+               currency: price.currency,
+               list_amount: price.list_amount,
+               list_currency: price.list_currency,
+               rate: price.rate
              },
              tenant: tenant_id,
              authorize?: false

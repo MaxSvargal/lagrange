@@ -41,11 +41,12 @@ defmodule Axonn.Billing.Subscriptions do
          {:ok, provider} <- payments_provider(),
          amount when is_integer(amount) and amount > 0 <-
            Plan.price(plan, currency) || {:error, :unpriced},
+         {:ok, price} <- Payments.price(provider, amount, currency),
          canceled = canceled_starts(tenant.id),
          {:ok, charge} <-
            Axonn.AdvisoryLock.with_lock(Subscription, lock(tenant.id), fn ->
              with :ok <- unsubscribed(tenant.id),
-                  do: start_charge(tenant.id, plan, provider.id(), amount, currency, canceled)
+                  do: start_charge(tenant.id, plan, provider.id(), price, canceled)
            end),
          {:ok, %{ref: ref, redirect: redirect}} <-
            Payments.checkout(order(charge, plan, opts), return_url, save_method: true),
@@ -72,13 +73,13 @@ defmodule Axonn.Billing.Subscriptions do
     |> Ash.exists?(authorize?: false)
   end
 
-  defp start_charge(tenant_id, plan, provider_id, amount, currency, canceled) do
+  defp start_charge(tenant_id, plan, provider_id, price, canceled) do
     reusable =
       tenant_id
       |> pending_starts()
       |> Enum.reject(fn charge ->
-        if charge.plan_id == plan.id and charge.amount == amount and charge.currency == currency and
-             not MapSet.member?(canceled, charge.id) do
+        if charge.plan_id == plan.id and charge.amount == price.amount and
+             charge.currency == price.currency and not MapSet.member?(canceled, charge.id) do
           false
         else
           settle(charge, %{state: :abandoned})
@@ -92,15 +93,13 @@ defmodule Axonn.Billing.Subscriptions do
 
       [] ->
         Billing.open_subscription_charge(
-          %{
+          Map.merge(price, %{
             tenant_id: tenant_id,
             kind: :start,
             plan_id: plan.id,
             key: "start-" <> Ash.UUID.generate(),
-            amount: amount,
-            currency: currency,
             provider: provider_id
-          },
+          }),
           tenant: tenant_id,
           authorize?: false
         )
@@ -269,7 +268,7 @@ defmodule Axonn.Billing.Subscriptions do
         plan_id: charge.plan_id,
         provider: payment.provider,
         method_ref: Map.get(payment, :method),
-        currency: charge.currency,
+        currency: charge.list_currency || charge.currency,
         current_period_start: now,
         current_period_end: next_period_end(now),
         payment_ref: payment.ref
@@ -326,6 +325,9 @@ defmodule Axonn.Billing.Subscriptions do
         overage_credits: due.overage_credits,
         overage_amount: due.overage_amount,
         currency: due.currency,
+        list_amount: due.list_amount,
+        list_currency: due.list_currency,
+        rate: due.rate,
         provider: Payments.provider().id()
       },
       tenant: subscription.tenant_id,
@@ -403,24 +405,42 @@ defmodule Axonn.Billing.Subscriptions do
         do: 0,
         else: Plan.price(plan, subscription.currency) || 0
 
-    Billing.open_subscription_charge(
-      %{
-        tenant_id: subscription.tenant_id,
-        subscription_id: subscription.id,
-        kind: :renewal,
-        plan_id: plan.id,
-        key: Renewal.key(subscription.id, period_start, attempt),
-        period_start: period_start,
-        attempt: attempt,
-        amount: price + overage,
-        overage_credits: credits,
-        overage_amount: overage,
-        currency: subscription.currency,
-        provider: subscription.provider
-      },
-      tenant: subscription.tenant_id,
-      authorize?: false
-    )
+    with {:ok, charged} <- charged(subscription, price + overage) do
+      Billing.open_subscription_charge(
+        Map.merge(charged, %{
+          tenant_id: subscription.tenant_id,
+          subscription_id: subscription.id,
+          kind: :renewal,
+          plan_id: plan.id,
+          key: Renewal.key(subscription.id, period_start, attempt),
+          period_start: period_start,
+          attempt: attempt,
+          overage_credits: credits,
+          overage_amount: overage,
+          provider: subscription.provider
+        }),
+        tenant: subscription.tenant_id,
+        authorize?: false
+      )
+    end
+  end
+
+  # `amount` of the subscription's listed currency as its provider charges it.
+  defp charged(subscription, amount) do
+    case AxonnPayments.Provider.fetch(subscription.provider) do
+      {:ok, provider} ->
+        Payments.price(provider, amount, subscription.currency)
+
+      :error ->
+        {:ok,
+         %{
+           amount: amount,
+           currency: subscription.currency,
+           list_amount: nil,
+           list_currency: nil,
+           rate: nil
+         }}
+    end
   end
 
   # Counted once per period, on its first attempt; later attempts charge the
@@ -624,22 +644,22 @@ defmodule Axonn.Billing.Subscriptions do
 
     attempt = declined + 1
 
-    Billing.open_subscription_charge(
-      %{
-        tenant_id: subscription.tenant_id,
-        subscription_id: subscription.id,
-        kind: :plan_change,
-        plan_id: plan.id,
-        key: Renewal.key(key_id, period_start, attempt),
-        period_start: period_start,
-        attempt: attempt,
-        amount: amount,
-        currency: subscription.currency,
-        provider: subscription.provider
-      },
-      tenant: subscription.tenant_id,
-      authorize?: false
-    )
+    with {:ok, charged} <- charged(subscription, amount) do
+      Billing.open_subscription_charge(
+        Map.merge(charged, %{
+          tenant_id: subscription.tenant_id,
+          subscription_id: subscription.id,
+          kind: :plan_change,
+          plan_id: plan.id,
+          key: Renewal.key(key_id, period_start, attempt),
+          period_start: period_start,
+          attempt: attempt,
+          provider: subscription.provider
+        }),
+        tenant: subscription.tenant_id,
+        authorize?: false
+      )
+    end
   end
 
   @doc "Ends `subscription` at its period end; the last overage is charged then."

@@ -109,6 +109,19 @@ defmodule Axonn.Billing.SubscriptionCharge do
       public?(true)
     end
 
+    attribute :list_amount, :integer do
+      public?(true)
+      constraints(min: 0)
+    end
+
+    attribute :list_currency, :string do
+      public?(true)
+    end
+
+    attribute :rate, :decimal do
+      public?(true)
+    end
+
     attribute :provider, :string do
       allow_nil?(false)
       public?(true)
@@ -183,6 +196,9 @@ defmodule Axonn.Billing.SubscriptionCharge do
         :overage_credits,
         :overage_amount,
         :currency,
+        :list_amount,
+        :list_currency,
+        :rate,
         :provider
       ])
 

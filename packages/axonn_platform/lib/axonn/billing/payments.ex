@@ -22,9 +22,58 @@ defmodule Axonn.Billing.Payments do
         provider
 
       :error ->
-        if payments_provider?(identity.payments),
+        currency = Axonn.Billing.currency(identity)
+
+        if payments_provider?(identity.payments) and sells?(identity.payments, currency),
           do: identity.payments,
-          else: identity |> Axonn.Billing.currency() |> Provider.offered() |> List.first()
+          else: currency |> Provider.offered() |> List.first()
+    end
+  end
+
+  @doc "Whether `provider` takes `currency`, or a currency the operator has a rate to (`billing/FR-020`)."
+  @spec sells?(module(), String.t()) :: boolean()
+  def sells?(provider, currency), do: match?({:ok, _price}, price(provider, 0, currency))
+
+  @doc """
+  `amount` minor units of the listed `currency` as `provider` charges them:
+  unchanged when it takes `currency`, else converted at the operator's rate
+  into the first currency it takes that has one, with the listed amount,
+  its currency and the rate kept beside it (`billing/FR-020`).
+  """
+  @spec price(module(), non_neg_integer(), String.t()) ::
+          {:ok,
+           %{
+             amount: non_neg_integer(),
+             currency: String.t(),
+             list_amount: non_neg_integer() | nil,
+             list_currency: String.t() | nil,
+             rate: Decimal.t() | nil
+           }}
+          | {:error, :no_rate}
+  def price(provider, amount, currency) do
+    currency = AxonnPayments.Money.normalize(currency)
+
+    if Provider.takes?(provider, currency) do
+      {:ok, %{amount: amount, currency: currency, list_amount: nil, list_currency: nil, rate: nil}}
+    else
+      rates = Axonn.Billing.Rates.all()
+
+      Enum.find_value(provider.currencies(), {:error, :no_rate}, fn to ->
+        case Axonn.Billing.Rates.convert(amount, currency, to, rates) do
+          {:ok, charged, rate} ->
+            {:ok,
+             %{
+               amount: charged,
+               currency: to,
+               list_amount: amount,
+               list_currency: currency,
+               rate: rate
+             }}
+
+          :no_rate ->
+            nil
+        end
+      end)
     end
   end
 

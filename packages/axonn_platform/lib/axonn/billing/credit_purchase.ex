@@ -74,6 +74,19 @@ defmodule Axonn.Billing.CreditPurchase do
       public?(true)
     end
 
+    attribute :list_amount, :integer do
+      public?(true)
+      constraints(min: 0)
+    end
+
+    attribute :list_currency, :string do
+      public?(true)
+    end
+
+    attribute :rate, :decimal do
+      public?(true)
+    end
+
     attribute :state, :atom do
       allow_nil?(false)
       public?(true)
@@ -123,7 +136,17 @@ defmodule Axonn.Billing.CreditPurchase do
 
     create :open do
       description("An order for a pack, at the pack's credits, validity and price now.")
-      accept([:tenant_id, :pack_key, :credits, :validity_months, :total_cents, :currency])
+      accept([
+        :tenant_id,
+        :pack_key,
+        :credits,
+        :validity_months,
+        :total_cents,
+        :currency,
+        :list_amount,
+        :list_currency,
+        :rate
+      ])
     end
 
     update :started do

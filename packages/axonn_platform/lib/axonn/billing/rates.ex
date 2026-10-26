@@ -1,0 +1,65 @@
+defmodule Axonn.Billing.Rates do
+  @moduledoc """
+  The operator's exchange rates (`billing/FR-020`), from
+  `config :axonn, Axonn.Billing.Rates, rates: "USD:AMD=365,USD:EUR=0.92"`,
+  and the one conversion every charge and purchase uses.
+  """
+  @moduledoc tier: :internal
+
+  alias AxonnPayments.Money
+
+  @doc "The configured rates as `%{{from, to} => Decimal}`; a malformed pair is skipped."
+  @spec all() :: %{{String.t(), String.t()} => Decimal.t()}
+  def all do
+    :axonn
+    |> Axonn.Config.get_env(__MODULE__, [])
+    |> Keyword.get(:rates)
+    |> parse()
+  end
+
+  @doc false
+  @spec parse(String.t() | nil) :: %{{String.t(), String.t()} => Decimal.t()}
+  def parse(nil), do: %{}
+
+  def parse(spec) when is_binary(spec) do
+    for pair <- String.split(spec, ",", trim: true),
+        [from, to, rate] <- [String.split(String.trim(pair), ~r/[:=]/)],
+        {rate, ""} <- [Decimal.parse(rate)],
+        Decimal.gt?(rate, 0),
+        into: %{},
+        do: {{Money.normalize(from), Money.normalize(to)}, rate}
+  end
+
+  @doc "The rate from `from` to `to`: 1 when they are the same, nil when none is set."
+  @spec rate(String.t(), String.t(), map()) :: Decimal.t() | nil
+  def rate(from, to, rates \\ all()) do
+    from = Money.normalize(from)
+    to = Money.normalize(to)
+    if from == to, do: Decimal.new(1), else: Map.get(rates, {from, to})
+  end
+
+  @doc """
+  `amount` minor units of `from` in minor units of `to`, rounded half-up to
+  whole major units of `to`: `{:ok, amount, rate}`, or `:no_rate`.
+  """
+  @spec convert(integer(), String.t(), String.t(), map()) ::
+          {:ok, integer(), Decimal.t()} | :no_rate
+  def convert(amount, from, to, rates \\ all()) when is_integer(amount) do
+    case rate(from, to, rates) do
+      nil ->
+        :no_rate
+
+      rate ->
+        major =
+          amount
+          |> Decimal.new()
+          |> Decimal.div(unit(from))
+          |> Decimal.mult(rate)
+          |> Decimal.round(0, :half_up)
+
+        {:ok, major |> Decimal.mult(unit(to)) |> Decimal.to_integer(), rate}
+    end
+  end
+
+  defp unit(currency), do: Decimal.new(Integer.pow(10, Money.exponent(Money.normalize(currency))))
+end
