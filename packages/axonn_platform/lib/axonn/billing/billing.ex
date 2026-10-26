@@ -234,6 +234,11 @@ defmodule Axonn.Billing do
     {start, DateTime.shift(start, month: 1)}
   end
 
+  @doc "The tenant's subscription charge `id`, or `{:error, _}` when it has none by that id."
+  @spec get_charge(Ash.UUID.t(), Ash.UUID.t()) :: {:ok, Axonn.Billing.SubscriptionCharge.t()} | {:error, term()}
+  def get_charge(tenant_id, id),
+    do: Ash.get(Axonn.Billing.SubscriptionCharge, id, tenant: tenant_id, authorize?: false)
+
   @doc """
   The tenant's live subscription (active or past due), with its plan, or
   `nil`.
