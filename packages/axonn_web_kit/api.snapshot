@@ -194,8 +194,6 @@ fun AxonnWeb.Shell.Rail.Presenter.new_session_draft/2
 fun AxonnWeb.Shell.Rail.Presenter.ordered_projects/1
 fun AxonnWeb.Shell.Rail.Presenter.ordered_sessions/1
 fun AxonnWeb.Shell.Rail.Presenter.project_label/2
-fun AxonnWeb.Shell.Rail.Presenter.recent_sessions/2
-fun AxonnWeb.Shell.Rail.Presenter.session_count_label/1
 fun AxonnWeb.Shell.Rail.Presenter.session_label/1
 fun AxonnWeb.Shell.Rail.Presenter.untitled/0
 fun AxonnWeb.Shell.Rail.rail/1

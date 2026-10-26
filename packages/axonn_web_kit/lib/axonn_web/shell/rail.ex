@@ -630,7 +630,7 @@ defmodule AxonnWeb.Shell.Rail do
               kind="project"
               id={@view.project.id}
               label={@view.project.name}
-              reveal="group-hover/side-nav-heading:opacity-100"
+              reveal="group-hover/side-nav-heading:opacity-100 group-hover/side-nav-heading:pointer-events-auto"
             />
           </span>
         </span>
@@ -700,7 +700,7 @@ defmodule AxonnWeb.Shell.Rail do
           kind="session"
           id={@conversation.thread.id}
           label={Presenter.session_label(@conversation)}
-          reveal="group-hover/side-nav-item:opacity-100"
+          reveal="group-hover/side-nav-item:opacity-100 group-hover/side-nav-item:pointer-events-auto"
         />
       </:action>
     </SideNav.side_nav_item>
@@ -725,7 +725,7 @@ defmodule AxonnWeb.Shell.Rail do
   attr :label, :string, required: true
   attr :reveal, :string, required: true, doc: "The group-hover class that shows it at rest."
 
-  # The pin: hidden at rest, shown on hover, focus, or when pinned.
+  # The pin: hidden and inert at rest with a pointer, shown on hover, focus, when pinned, or on touch.
   defp pin_toggle(assigns) do
     ~H"""
     <button
@@ -739,8 +739,9 @@ defmodule AxonnWeb.Shell.Rail do
       aria-label={gettext("Pin %{name}", name: @label)}
       class={[
         "group/pin ax-transition ax-focus inline-flex size-6 items-center justify-center rounded-sm",
-        "text-muted-foreground opacity-0 ax-wash-hover hover:text-foreground",
-        "focus-visible:opacity-100 aria-pressed:opacity-100",
+        "text-muted-foreground opacity-0 pointer-events-none ax-wash-hover hover:text-foreground",
+        "focus-visible:opacity-100 aria-pressed:opacity-100 aria-pressed:pointer-events-auto",
+        "[@media(hover:none)]:opacity-100 [@media(hover:none)]:pointer-events-auto",
         @reveal
       ]}
     >
