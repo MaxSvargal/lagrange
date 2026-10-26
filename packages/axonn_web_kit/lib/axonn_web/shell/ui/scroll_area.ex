@@ -36,9 +36,9 @@ defmodule AxonnWeb.Shell.UI.ScrollArea do
 
   def scroll_area(assigns) do
     ~H"""
-    <div class={classes(["relative overflow-hidden", @class])}>
+    <div class={classes(["relative flex flex-col overflow-hidden", @class])}>
       <div
-        class="ax-focus-room rounded-[inherit] h-full w-full overflow-y-auto overflow-x-hidden"
+        class="ax-focus-room rounded-[inherit] h-full min-h-0 w-full flex-1 overflow-y-auto overflow-x-hidden"
         {@rest}
       >
         <div style="min-width: 100%;">

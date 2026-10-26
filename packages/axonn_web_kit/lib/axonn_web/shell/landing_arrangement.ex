@@ -1,25 +1,17 @@
 defmodule AxonnWeb.Shell.LandingArrangement do
   @moduledoc """
-  The landing arrangement: the arrangement with no project open. A greeting,
-  the composer in the middle and the organization's recent sessions and
-  projects quiet at the foot. `#studio-empty-state` renders only when `@empty?`.
+  The landing arrangement: the arrangement with no project open. A greeting
+  and the composer in the middle (`studio/FR-550`: no index; the rail lists
+  projects and sessions). `#studio-empty-state` renders only when `@empty?`.
   """
   @moduledoc tier: :internal
   use Phoenix.Component
   use Gettext, backend: AxonnWeb.Gettext
 
-  import AxonnWeb.Shell.CoreComponents, only: [icon: 1]
-
-  alias AxonnWeb.Shell.Rail.Presenter
   alias AxonnWeb.Shell.Rhythm
-  alias AxonnWeb.Shell.Tiers
   alias AxonnWeb.Shell.Type
 
   attr :empty?, :boolean, required: true
-
-  attr :projects, :list,
-    default: [],
-    doc: "The organization's project views, the rail's; recent sessions derive from it."
 
   attr :logo, :map,
     default: %{},
@@ -41,20 +33,9 @@ defmodule AxonnWeb.Shell.LandingArrangement do
     `studio/FR-215/S1` grades that morphdom keeps ONE node across states.
     """
 
-  # Rows per index list. Uncapped, the index pushes the composer off-screen;
-  # the badge and rail still reach every row.
-  @index_limit 6
-
   def landing_arrangement(assigns) do
-    # Session labels and ordering: `Rail.Presenter`.
-    assigns =
-      assigns
-      |> assign(:recent_sessions, Presenter.recent_sessions(assigns.projects, @index_limit))
-      |> assign(:listed_projects, Enum.take(assigns.projects, @index_limit))
-
     ~H"""
-    <%!-- Centred bounded brief column, composer in the middle, existing
-          sessions/projects quiet at the foot. `isolate` gives the glyph field
+    <%!-- Centred bounded brief column, composer in the middle. `isolate` gives the glyph field
           backdrop's negative z a stacking context. Not `justify-center`: it
           clips tall content. --%>
     <div
@@ -63,14 +44,12 @@ defmodule AxonnWeb.Shell.LandingArrangement do
       class="ax-landing-wash relative isolate flex min-h-full shrink-0 flex-col"
     >
       <canvas id="studio-landing-glyphfield" phx-hook=".Glyphfield" phx-update="ignore" />
-      <%!-- The first window: brief column and index, one scroller tall
-            (`app.css`). --%>
+      <%!-- The first window: the brief column, one scroller tall (`app.css`). --%>
       <div
         data-part="landing-first-window"
         class={["flex flex-1 shrink-0 flex-col", Rhythm.inset(:page), Rhythm.gap(:section)]}
       >
-        <%!-- `my-auto` centres vertically and pins the index to the foot;
-            `self-center` centres horizontally. --%>
+        <%!-- `my-auto` centres vertically; `self-center` horizontally. --%>
         <div class={["my-auto flex w-full max-w-2xl flex-col self-center", Rhythm.gap(:section)]}>
           <%!-- `<h1>` because the message is the view here. --%>
           <div
@@ -97,93 +76,6 @@ defmodule AxonnWeb.Shell.LandingArrangement do
           {if @panel == [], do: render_slot(@composer)}
         </div>
 
-        <%!-- The index: two plain lists at the foot, side by side at the column
-            tier. `shrink-0` keeps it pinned; without it a squeezed layout
-            takes room from it first. Breakpoints come from `Tiers`. --%>
-        <div
-          :if={!@empty? and @projects != []}
-          id="studio-landing-index"
-          data-part="landing-index"
-          class={[
-            "flex w-full shrink-0 flex-col",
-            Tiers.at(:columns, "flex-row"),
-            Rhythm.gap(:section)
-          ]}
-        >
-          <%!-- Recent sessions, derived from `@projects` (`Rail.Presenter`). --%>
-          <section
-            :if={@recent_sessions != []}
-            id="studio-landing-sessions"
-            data-part="landing-sessions"
-            class={["flex min-w-0 flex-1 flex-col", Rhythm.gap(:control)]}
-            aria-labelledby="studio-landing-sessions-heading"
-          >
-            <h2
-              id="studio-landing-sessions-heading"
-              class={"#{Type.at(:detail)} ax-landing-ink-muted"}
-            >
-              {gettext("Recent sessions")}
-            </h2>
-            <ul class="flex flex-col">
-              <li :for={entry <- @recent_sessions}>
-                <%!-- The rail's own event; `StudioLive` resolves the project. --%>
-                <button
-                  type="button"
-                  phx-click="select_conversation"
-                  phx-value-conversation-id={entry.conversation.thread.id}
-                  data-part="landing-session"
-                  data-conversation-id={entry.conversation.thread.id}
-                  class={[
-                    "ax-transition ax-focus flex w-full min-w-0 items-center gap-ax-100 py-ax-75",
-                    "text-left ax-landing-ink-muted hover:ax-landing-ink focus-visible:ax-landing-ink",
-                    Type.at(:prose)
-                  ]}
-                >
-                  <.icon name="lucide-message-square" class="size-4 shrink-0" />
-                  <%!-- `flex-1` on both halves, or a long project name
-                      truncates the session name at 375px. --%>
-                  <span class="min-w-0 flex-1 truncate">{Presenter.session_label(entry.conversation)}</span>
-                  <span class="min-w-0 flex-1 truncate text-right">{entry.project.name}</span>
-                </button>
-              </li>
-            </ul>
-          </section>
-
-          <%!-- Projects, capped at `@index_limit`; same `select_project` event as the rail. --%>
-          <section
-            id="studio-landing-projects"
-            data-part="landing-projects"
-            class={["flex min-w-0 flex-1 flex-col", Rhythm.gap(:control)]}
-            aria-labelledby="studio-landing-projects-heading"
-          >
-            <h2
-              id="studio-landing-projects-heading"
-              class={"#{Type.at(:detail)} ax-landing-ink-muted"}
-            >
-              {gettext("Projects")}
-            </h2>
-            <ul class="flex flex-col">
-              <li :for={view <- @listed_projects}>
-                <button
-                  type="button"
-                  phx-click="select_project"
-                  phx-value-project-id={view.project.id}
-                  data-part="landing-project"
-                  data-project-id={view.project.id}
-                  class={[
-                    "ax-transition ax-focus flex w-full min-w-0 items-center gap-ax-100 py-ax-75",
-                    "text-left ax-landing-ink-muted hover:ax-landing-ink focus-visible:ax-landing-ink",
-                    Type.at(:prose)
-                  ]}
-                >
-                  <.icon name="lucide-folder" class="size-4 shrink-0" />
-                  <span class="min-w-0 flex-1 truncate">{view.project.name}</span>
-                  <span class="shrink-0">{Presenter.session_count_label(view.conversations)}</span>
-                </button>
-              </li>
-            </ul>
-          </section>
-        </div>
       </div>
     </div>
     <script :type={Phoenix.LiveView.ColocatedHook} name=".Glyphfield">

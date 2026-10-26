@@ -1,9 +1,7 @@
 defmodule AxonnWeb.Shell.Rail.Presenter do
   @moduledoc """
-  Pure mapping behind `AxonnWeb.Shell.Rail` and
-  the product's landing arrangement: activity order and the
-  words both lists name projects and sessions with. One module, so the rail and
-  the landing index cannot call the same session two different things.
+  Pure mapping behind `AxonnWeb.Shell.Rail`: activity order and the words it
+  names projects and sessions with.
   """
 
   use Gettext, backend: AxonnWeb.Gettext
@@ -20,20 +18,6 @@ defmodule AxonnWeb.Shell.Rail.Presenter do
   @doc "One project's sessions, newest activity first."
   @spec ordered_sessions([map()]) :: [map()]
   def ordered_sessions(conversations), do: Enum.sort_by(conversations, &activity/1, :desc)
-
-  @doc """
-  The organization's `limit` newest sessions across every project, each with
-  its project: a session's name alone does not say where it is.
-  """
-  @spec recent_sessions([map()], pos_integer()) :: [%{conversation: map(), project: map()}]
-  def recent_sessions(projects, limit) do
-    projects
-    |> Enum.flat_map(fn view ->
-      Enum.map(view.conversations, &%{conversation: &1, project: view.project})
-    end)
-    |> Enum.sort_by(&activity(&1.conversation), :desc)
-    |> Enum.take(limit)
-  end
 
   @doc "The open project's name, found in the list drawn beside it so the two agree."
   @spec project_label([map()], term()) :: String.t()
@@ -82,12 +66,6 @@ defmodule AxonnWeb.Shell.Rail.Presenter do
   @doc "What a name field shows when empty."
   @spec untitled() :: String.t()
   def untitled, do: gettext("Untitled conversation")
-
-  @doc "A session count in words: never \"1 sessions\"."
-  @spec session_count_label([map()]) :: String.t()
-  def session_count_label([]), do: "No sessions yet"
-  def session_count_label([_one]), do: "1 session"
-  def session_count_label(conversations), do: "#{length(conversations)} sessions"
 
   # The newest session's `updated_at`: when a builder last did something there.
   defp project_activity(%{conversations: conversations}),
