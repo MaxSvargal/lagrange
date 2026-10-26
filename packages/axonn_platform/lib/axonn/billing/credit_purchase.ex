@@ -102,6 +102,13 @@ defmodule Axonn.Billing.CreditPurchase do
       public?(true)
     end
 
+    attribute :test, :boolean do
+      description("Whether the provider took it in test mode, moving no money.")
+      allow_nil?(false)
+      default(false)
+      public?(true)
+    end
+
     attribute :paid_at, :utc_datetime_usec do
       public?(true)
     end
@@ -136,6 +143,7 @@ defmodule Axonn.Billing.CreditPurchase do
 
     create :open do
       description("An order for a pack, at the pack's credits, validity and price now.")
+
       accept([
         :tenant_id,
         :pack_key,
@@ -151,7 +159,9 @@ defmodule Axonn.Billing.CreditPurchase do
 
     update :started do
       description("Records the provider's payment started for the order.")
+      require_atomic?(false)
       accept([:provider, :provider_ref])
+      change(Axonn.Billing.Changes.MarkTest)
     end
 
     update :mark_paid do
@@ -165,6 +175,7 @@ defmodule Axonn.Billing.CreditPurchase do
       validate(attribute_equals(:state, :open), message: "is already paid")
       change(set_attribute(:state, :paid))
       change(set_attribute(:paid_at, &DateTime.utc_now/0))
+      change(Axonn.Billing.Changes.MarkTest)
     end
   end
 

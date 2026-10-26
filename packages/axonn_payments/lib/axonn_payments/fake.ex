@@ -5,7 +5,12 @@ defmodule AxonnPayments.Fake do
 
   It answers `POST /v1/checkout/sessions` (one session per idempotency key)
   and `GET /v1/checkout/sessions/:id`. A session is `"unpaid"` until
-  `pay/1`; `event/2` is the signed webhook request Stripe would then send.
+  `pay/1`, or until it is paid on `AxonnPayments.Fake.Checkout`, its
+  hosted page; `event/2` is the signed webhook request Stripe would then
+  send, and `deliver/2` posts it to the address `deliver_to/1` names, in
+  the background, as Stripe does. A session paid by
+  bank debit is `"complete"` but `"unpaid"` after `process/1`, until
+  `settle/1` pays it and delivers `checkout.session.async_payment_succeeded`.
   `POST /v1/refunds` refunds a paid session's payment intent once per
   idempotency key, `"succeeded"` at once, and `GET /v1/refunds/:id` reads
   it; `refunds/0` lists them and `answer_next_refund/1` fails the next. A
@@ -136,12 +141,23 @@ defmodule AxonnPayments.Fake do
           {400, %{"error" => %{"type" => "invalid_request_error", "code" => "resource_missing"}}}
 
         code = take(:decline) ->
-          status = if code == "authentication_required", do: "requires_action", else: "requires_payment_method"
+          status =
+            if code == "authentication_required",
+              do: "requires_action",
+              else: "requires_payment_method"
+
           intent = %{intent | "status" => status}
           :ets.insert(table(), {{:intent, id}, intent})
 
           {402,
-           %{"error" => %{"type" => "card_error", "code" => code, "decline_code" => code, "payment_intent" => intent}}}
+           %{
+             "error" => %{
+               "type" => "card_error",
+               "code" => code,
+               "decline_code" => code,
+               "payment_intent" => intent
+             }
+           }}
 
         true ->
           :ets.insert(table(), {{:intent, id}, intent})
@@ -242,6 +258,50 @@ defmodule AxonnPayments.Fake do
     session
   end
 
+  @doc "Completes session `id` with its payment still processing, as a bank debit leaves it."
+  @spec process(String.t()) :: map()
+  def process(id) do
+    session =
+      Map.merge(session(id), %{
+        "status" => "complete",
+        "payment_intent" => "pi_test_fake_" <> String.replace_prefix(id, "cs_test_fake_", "")
+      })
+
+    :ets.insert(table(), {{:session, id}, session})
+    session
+  end
+
+  @doc "Pays processing session `id` and delivers `checkout.session.async_payment_succeeded`."
+  @spec settle(String.t()) :: map()
+  def settle(id) do
+    session = pay(id)
+    deliver(id, "checkout.session.async_payment_succeeded")
+    session
+  end
+
+  @doc """
+  Posts the signed `type` event for session `id` to the `deliver_to/1`
+  address, when set, from a process of its own: the caller does not wait
+  for the application to answer.
+  """
+  @spec deliver(String.t(), String.t()) :: :ok
+  def deliver(id, type) do
+    with url when is_binary(url) <- lookup(:webhook_url) do
+      {body, signature} = event(id, type: type)
+
+      Task.start(fn ->
+        AxonnPayments.Http.request(:fake, [],
+          method: :post,
+          url: url,
+          body: body,
+          headers: [{"content-type", "application/json"}, {"stripe-signature", signature}]
+        )
+      end)
+    end
+
+    :ok
+  end
+
   @doc """
   The webhook request Stripe would send for session `id`: `{body,
   signature}`, signed with `secret` (the configured `:webhook_secret` by
@@ -270,7 +330,21 @@ defmodule AxonnPayments.Fake do
     {body, AxonnPayments.Webhook.sign(body, secret, at)}
   end
 
-  @doc "Forgets every session."
+  @doc "Points new sessions' `url` at `base`, where `AxonnPayments.Fake.Checkout` is served."
+  @spec checkout_at(String.t()) :: :ok
+  def checkout_at(base) when is_binary(base) do
+    :ets.insert(table(), {:checkout_url, base})
+    :ok
+  end
+
+  @doc "Names the address `deliver/2` posts webhook events to."
+  @spec deliver_to(String.t()) :: :ok
+  def deliver_to(url) when is_binary(url) do
+    :ets.insert(table(), {:webhook_url, url})
+    :ok
+  end
+
+  @doc "Forgets every session and both addresses."
   @spec reset() :: :ok
   def reset do
     :ets.delete_all_objects(table())
@@ -293,7 +367,7 @@ defmodule AxonnPayments.Fake do
     session = %{
       "id" => id,
       "object" => "checkout.session",
-      "url" => "https://checkout.stripe.com/c/pay/" <> id,
+      "url" => checkout_url() <> "/c/pay/" <> id,
       "client_reference_id" => form["client_reference_id"],
       "success_url" => String.replace(form["success_url"] || "", "{CHECKOUT_SESSION_ID}", id),
       "cancel_url" => form["cancel_url"],
@@ -328,6 +402,8 @@ defmodule AxonnPayments.Fake do
     if key, do: :ets.insert(table(), {{:refund_key, key}, id})
     refund
   end
+
+  defp checkout_url, do: lookup(:checkout_url) || "https://checkout.stripe.com"
 
   defp lookup(key) do
     case :ets.lookup(table(), key) do

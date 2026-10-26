@@ -131,6 +131,13 @@ defmodule Axonn.Billing.SubscriptionCharge do
       public?(true)
     end
 
+    attribute :test, :boolean do
+      description("Whether the provider took it in test mode, moving no money.")
+      allow_nil?(false)
+      default(false)
+      public?(true)
+    end
+
     attribute :state, :atom do
       allow_nil?(false)
       public?(true)
@@ -202,6 +209,7 @@ defmodule Axonn.Billing.SubscriptionCharge do
         :provider
       ])
 
+      change(Axonn.Billing.Changes.MarkTest)
       upsert?(true)
       upsert_identity(:unique_key)
       upsert_fields([:updated_at])

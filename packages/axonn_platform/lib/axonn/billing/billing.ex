@@ -145,7 +145,11 @@ defmodule Axonn.Billing do
   defdelegate checkout_pending?(tenant_id), to: Axonn.Billing.Subscriptions, as: :pending?
   defdelegate notification(conn), to: Axonn.Billing.Subscriptions
   defdelegate pay_now(subscription, return_url, opts), to: Axonn.Billing.Subscriptions
-  defdelegate change_plan(subscription, plan), to: Axonn.Billing.Subscriptions
+
+  defdelegate change_plan(subscription, plan, now \\ DateTime.utc_now(), opts \\ []),
+    to: Axonn.Billing.Subscriptions
+
+  defdelegate upgrade_amount(subscription, plan, now), to: Axonn.Billing.Subscriptions
   defdelegate cancel(subscription), to: Axonn.Billing.Subscriptions
   defdelegate owned?(subscription), to: Axonn.Billing.Subscriptions
   defdelegate prepaid?(subscription), to: Axonn.Billing.Subscriptions
@@ -165,6 +169,9 @@ defmodule Axonn.Billing do
   defdelegate confirm_credit_purchase(purchase), to: Axonn.Billing.CreditPacks, as: :confirm
   defdelegate open_credit_purchases(tenant_id), to: Axonn.Billing.CreditPacks, as: :open_purchases
   defdelegate credit_balance(tenant_id), to: Axonn.Billing.CreditPacks, as: :balance
+
+  @doc "`tenant_id`'s unexpired, unrefunded credit grants, soonest-expiring first."
+  defdelegate spendable_credits(tenant_id), to: Axonn.Billing.CreditPacks, as: :spendable
 
   @doc "Whether a payments provider takes this release's payments."
   @spec payments?() :: boolean()
@@ -406,10 +413,11 @@ defmodule Axonn.Billing do
   @typedoc "One row of an organization's payment history."
   @type payment :: %{
           at: DateTime.t(),
-          what: String.t(),
+          item: {:plan, String.t()} | {:credits, pos_integer()},
           amount: String.t(),
           provider: String.t() | nil,
           state: :paid | :requires_action,
+          test: boolean(),
           pay_url: String.t() | nil
         }
 
@@ -428,7 +436,7 @@ defmodule Axonn.Billing do
       |> Ash.Query.set_tenant(tenant_id)
       |> Ash.read!(authorize?: false)
       |> Enum.map(fn charge ->
-        payment(charge, charge, "#{plans[charge.plan_id]} plan", charge.state, charge.action_url)
+        payment(charge, charge, {:plan, plans[charge.plan_id]}, charge.state, charge.action_url)
       end)
 
     packs =
@@ -438,19 +446,20 @@ defmodule Axonn.Billing do
       |> Ash.read!(authorize?: false)
       |> Enum.map(fn purchase ->
         priced = Map.put(purchase, :amount, purchase.total_cents)
-        payment(purchase, priced, "#{purchase.credits} credits", :paid, nil)
+        payment(purchase, priced, {:credits, purchase.credits}, :paid, nil)
       end)
 
     Enum.sort_by(charges ++ packs, & &1.at, {:desc, DateTime})
   end
 
-  defp payment(record, priced, what, state, pay_url) do
+  defp payment(record, priced, item, state, pay_url) do
     %{
       at: record.paid_at || record.inserted_at,
-      what: what,
+      item: item,
       amount: format_charge(priced),
       provider: provider_name(record.provider),
       state: state,
+      test: record.test,
       pay_url: pay_url
     }
   end
