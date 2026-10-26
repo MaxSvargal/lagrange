@@ -194,6 +194,10 @@ defmodule AxonnWeb.Shell.Composer do
     default: false,
     doc: "Whether a sentence this tab sent is still being read; the corner offers stop."
 
+  attr :building?, :boolean,
+    default: true,
+    doc: "Whether the coder is the role at work, so the stop names the build rather than the run."
+
   attr :run_paused?, :boolean,
     default: false,
     doc: """
@@ -237,6 +241,7 @@ defmodule AxonnWeb.Shell.Composer do
           assigns.composer_prompt
         )
       )
+      |> assign(:stop_label, stop_label(assigns.sending?, assigns.building?))
 
     ~H"""
     <div
@@ -518,13 +523,11 @@ defmodule AxonnWeb.Shell.Composer do
                   phx-click="stop_run"
                   id="studio-composer-stop"
                   data-part="composer-stop"
-                  title={if @sending?, do: gettext("Stop"), else: gettext("Pause the build")}
+                  title={@stop_label}
                   class="shrink-0"
                 >
                   <.icon name="lucide-square-filled" class="size-3.5" />
-                  <span class="sr-only">
-                    {if @sending?, do: gettext("Stop"), else: gettext("Pause the build")}
-                  </span>
+                  <span class="sr-only">{@stop_label}</span>
                 </Button.button>
                 <%!-- Resumes a paused build with no sentence; typing turns the
                       corner back into a send that resumes with it. Hence the
@@ -696,6 +699,10 @@ defmodule AxonnWeb.Shell.Composer do
     </div>
     """
   end
+
+  defp stop_label(true, _building?), do: gettext("Stop")
+  defp stop_label(false, true), do: gettext("Pause the build")
+  defp stop_label(false, false), do: gettext("Pause the run")
 
   defp trailing_control(true, in_flight?, paused?, activity, prompt) do
     if String.trim(prompt || "") == "",
