@@ -31,10 +31,14 @@ defmodule Ops.Gates.SourceRules.TestHygiene do
         "the bank's SOAP namespace URIs, never dialed"
     },
     put_env: %{
+      "apps/axonn/test/promoted/stand_up_the_production_host/support/host_grader.ex" =>
+        "ExSandbox reads its Beam config from the node's env, which no per-process config reaches",
       "apps/axonn/test/promoted/take_payments_through_ameriabank/support/ameriabank_env.ex" =>
         "axonn_payments reads :providers and :fake from the node's env, which no per-process config reaches"
     },
     sleep: %{
+      "apps/axonn/test/promoted/stand_up_the_production_host/stand_up_the_production_host_test.exs" =>
+        "the memory drills wait on the kernel's reclaim, which sends no event",
       "apps/axonn/test/promoted/extract_the_dev_tooling_into_the_framework/generated_app_gates_test.exs" =>
         "the generated-app gate graders write a sleeping test for the hygiene check to find",
       "apps/axonn/test/promoted/let_the_kit_drive_stages/kit_settles_stages_test.exs" =>
@@ -56,7 +60,8 @@ defmodule Ops.Gates.SourceRules.TestHygiene do
       "packages/axonn_ai/test/test_helper.exs" => "loads the mutant `GATEHOUSE_MUTANT` names",
       "packages/axonn_app/test/test_helper.exs" => "loads the mutant `GATEHOUSE_MUTANT` names",
       "packages/axonn_gen/test/test_helper.exs" => "loads the mutant `GATEHOUSE_MUTANT` names",
-      "packages/axonn_payments/test/test_helper.exs" => "loads the mutant `GATEHOUSE_MUTANT` names",
+      "packages/axonn_payments/test/test_helper.exs" =>
+        "loads the mutant `GATEHOUSE_MUTANT` names",
       "apps/axonn/test/axonn/engine/drop_the_old_engine_names_migration_test.exs" =>
         "loads the migration module, which a migrated database has not compiled",
       "apps/axonn/test/axonn/hosting/availability_backfill_test.exs" =>
