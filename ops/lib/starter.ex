@@ -72,7 +72,9 @@ defmodule Ops.Starter do
     for lib <- File.ls!(Path.join(root, "_build/test/lib")),
         File.dir?(Path.join(root, "deps/" <> lib)),
         not File.exists?(Path.join(target, lib)) do
-      File.cp_r!(Path.join(root, "_build/test/lib/" <> lib), Path.join(target, lib))
+      File.cp_r!(Path.join(root, "_build/test/lib/" <> lib), Path.join(target, lib),
+        dereference_symlinks: true
+      )
     end
   end
 
