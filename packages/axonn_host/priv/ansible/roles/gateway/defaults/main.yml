@@ -21,14 +21,6 @@ axonn_gateway_forbidden:
   - {path: /etc/postgresql, what: a database cluster}
   - {path: /var/lib/postgresql, what: a database cluster}
 
-axonn_mise_keyring: /etc/apt/keyrings/mise-archive-keyring.gpg
-axonn_mise_list: /etc/apt/sources.list.d/mise.list
-axonn_mise_config: /etc/axonn/mise.toml
-axonn_mise_data: /opt/axonn/mise
-axonn_pin_file: "{{ axonn_repo_root }}/mise.toml"
-axonn_pin_text: "{{ lookup('ansible.builtin.file', axonn_pin_file) }}"
-axonn_erlang_version: "{{ axonn_pin_text | regex_search('(?m)^\\s*erlang\\s*=\\s*\"([^\"]*)\"', '\\1') | first }}"
-axonn_elixir_version: "{{ axonn_pin_text | regex_search('(?m)^\\s*elixir\\s*=\\s*\"([^\"]*)\"', '\\1') | first }}"
 
 axonn_gateway_prewarm: {}
 

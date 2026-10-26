@@ -152,8 +152,7 @@ ssh -o BatchMode=yes "$ADMIN_USER@$HOST" 'mkdir -p ~/axonn-host'
 printf '  ok    ops/ansible and the files the roles place\n'
 
 step "installing the pinned Ansible"
-ANSIBLE_CORE="$(sed -n 's/^ANSIBLE_CORE=//p' "$REPO_ROOT/ops/ansible/tools.pin")"
-[ -n "$ANSIBLE_CORE" ] || die "ops/ansible/tools.pin names no ANSIBLE_CORE"
+. "$REPO_ROOT/packages/axonn_host/priv/bin/pins.sh" || die "no ANSIBLE_CORE pin"
 ssh -o BatchMode=yes -t "$ADMIN_USER@$HOST" \
 	"sudo apt-get install -y pipx >/dev/null && sudo PIPX_HOME=/opt/pipx PIPX_BIN_DIR=/usr/local/bin pipx install --force ansible-core==$ANSIBLE_CORE >/dev/null && cd axonn-host/ops/ansible && sudo ansible-galaxy collection install -r requirements.yml -p .collections >/dev/null"
 

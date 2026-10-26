@@ -5,6 +5,7 @@
   vars_files:
     - "{{ lookup('env', 'AXONN_HOST_ANSIBLE') }}/inventory/group_vars/all/services.yml"
     - "{{ lookup('env', 'AXONN_HOST_ANSIBLE') }}/inventory/group_vars/all/budget.yml"
+    - "{{ lookup('env', 'AXONN_HOST_ANSIBLE') }}/inventory/group_vars/all/toolchain.yml"
     - "{{ lookup('env', 'AXONN_HOST_ANSIBLE') }}/inventory/group_vars/gateway.yml"
   vars:
     axonn_repo_root: "{{ lookup('env', 'AXONN_REPO_ROOT') }}"

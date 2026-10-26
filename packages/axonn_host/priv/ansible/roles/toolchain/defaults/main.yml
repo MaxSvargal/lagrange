@@ -1,0 +1,3 @@
+axonn_toolchain_tools: [erlang, elixir, node]
+axonn_toolchain_owner: axonn
+axonn_toolchain_root: /opt/axonn

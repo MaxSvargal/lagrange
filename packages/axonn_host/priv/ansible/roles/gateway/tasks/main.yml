@@ -15,7 +15,11 @@
   tags: [gateway_launcher]
 
 - name: The runtime toolchain
-  ansible.builtin.import_tasks: toolchain.yml
+  ansible.builtin.import_role:
+    name: toolchain
+  vars:
+    axonn_toolchain_tools: [erlang, elixir]
+    axonn_toolchain_owner: root
   tags: [gateway_toolchain]
 
 - name: Prebuilt sandbox dependency set

@@ -1,0 +1,15 @@
+# Managed by ops/ansible (role base, toolchain).
+#
+# Copied from the repository's mise.toml. A release built by a
+# different OTP than CI grades against is a mismatch nobody sees until a
+# NIF or the distribution protocol refuses at runtime.
+[tools]
+{% for tool in axonn_toolchain_tools %}
+{{ tool }} = "{{ axonn_toolchain_pins[tool] }}"
+{% endfor %}
+
+[env]
+# Headless server. wx pulls an X11 stack onto a box that serves HTTP, and
+# javac pulls a JDK for a jinterface nobody here uses.
+KERL_CONFIGURE_OPTIONS = "--without-javac --without-wx --without-debugger --without-observer --without-et"
+KERL_BUILD_DOCS = "no"

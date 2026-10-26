@@ -9,8 +9,9 @@ if ! command -v uv >/dev/null 2>&1; then
   exit 2
 fi
 
-# shellcheck source=../ansible/tools.pin
-. ./tools.pin
+REPO_ROOT="$(cd ../.. && pwd)"
+# shellcheck source=../../packages/axonn_host/priv/bin/pins.sh
+. "$REPO_ROOT/packages/axonn_host/priv/bin/pins.sh" || exit 2
 
 if [ ! -d .collections/ansible_collections ]; then
   uv tool run --from "ansible-core==${ANSIBLE_CORE}" \
