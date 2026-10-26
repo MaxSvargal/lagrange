@@ -479,6 +479,33 @@ unsatisfiable. Each range request SHALL be authorised like any read
 - **WHEN** a person seeks to the middle of a stored video
 - **THEN** the response carries only the requested range, with partial-content status and the object's total size
 
+### Requirement: `assets/FR-019` — a download streams under its file name, and a zip of several is built as it streams
+
+A person SHALL be able to download a deliverable they may read through
+the Studio byte path (`assets/FR-005`), as an attachment named by its
+file name, encoded for non-ASCII names, with byte ranges honoured. A
+person SHALL be able to download several deliverables as one zip.
+
+The zip SHALL be written to the response as it is read from storage,
+with the node's memory bounded independent of the total size, and
+nothing staged in storage. Every entry SHALL be authorised when it is
+added. An entry the person may no longer read SHALL be left out, and
+the zip SHALL still open with every other entry. An entry whose bytes
+cannot be read from storage SHALL end the response, and no further bytes
+SHALL be sent.
+
+#### Scenario: a non-ASCII name survives {#assets/FR-019/S1}
+- **WHEN** a person downloads a deliverable named `Чайник-wb.mp4`
+- **THEN** the response is an attachment whose `filename*` decodes to `Чайник-wb.mp4`
+
+#### Scenario: a large zip stays within memory {#assets/FR-019/S2}
+- **WHEN** a person downloads all of a run's deliverables, totalling 5 GB
+- **THEN** the zip opens with every file intact, and the node's memory stays under a fixed bound throughout
+
+#### Scenario: another tenant's run is refused {#assets/FR-019/S3}
+- **WHEN** a person asks for the zip of another tenant's run
+- **THEN** the request is refused like a missing run, and no byte is sent
+
 ### Requirement: `assets/FR-022` — any product serves its assets through the framework's byte route
 
 A product SHALL serve an asset's bytes through the framework's byte route
