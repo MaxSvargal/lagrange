@@ -65,9 +65,6 @@ defmodule Axonn.Engine.Run.Request do
       tenant_id: thread.tenant_id,
       thread_id: thread.id,
       project_id: thread.project_id,
-      # ⚠️ From the caller, never picked from the thread: a project has many
-      # environments, and a project with several arrives here as `nil`.
-      environment_id: Keyword.get(opts, :environment_id),
       instruction: instruction,
       route: Keyword.get_lazy(opts, :route, fn -> Pipelines.default_route(opts[:pipeline]) end),
       pipeline: Keyword.get(opts, :pipeline),
@@ -101,7 +98,6 @@ defmodule Axonn.Engine.Run.Request do
       :tenant_id,
       :thread_id,
       :project_id,
-      :environment_id,
       :instruction,
       :route,
       :route_decided_by,
@@ -115,6 +111,9 @@ defmodule Axonn.Engine.Run.Request do
     ])
     |> Map.reject(fn {key, value} -> key == :pipeline and is_nil(value) end)
     |> Map.merge(%{
+      # ⚠️ From the caller, never picked from the thread: a project has many
+      # environments, and a project with several arrives here as `nil`.
+      environment_id: Keyword.get(opts, :environment_id),
       starting_stage: Keyword.get(opts, :starting_stage, role),
       project_plan_id: Keyword.get(opts, :project_plan_id),
       route_facts: draft.route_facts

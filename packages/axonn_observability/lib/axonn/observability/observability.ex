@@ -25,6 +25,7 @@ defmodule Axonn.Observability do
 
     resource Alert do
       define(:fire_alert, action: :fire)
+      define(:firing_alerts, action: :firing, args: [:prefix])
       define(:observe_alert, action: :observe)
       define(:resolve_alert, action: :resolve)
     end

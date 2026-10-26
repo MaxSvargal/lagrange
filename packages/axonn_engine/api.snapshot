@@ -1436,6 +1436,7 @@ fun Axonn.TestKit.GeneratedApp.workspace!/3
 fun Axonn.TestKit.GeneratedApp.workspace!/4
 fun Axonn.Tracing.Egress.allowed_attributes/0
 fun Axonn.Tracing.Egress.allowed_events/0
+fun Axonn.Tracing.Egress.last_export/0
 fun Axonn.Tracing.Egress.scrub/1
 fun Axonn.Tracing.RunIds.ids/1
 fun Axonn.Tracing.RunIds.with_root/2
@@ -1446,6 +1447,7 @@ fun Axonn.Tracing.attach/0
 fun Axonn.Tracing.detach/0
 fun Axonn.Tracing.enabled?/0
 fun Axonn.Tracing.insert_job/1
+fun Axonn.Tracing.last_export/0
 fun Axonn.Tracing.run_root/1
 fun Axonn.Tracing.set_attributes/1
 fun Axonn.Tracing.setup/0

@@ -88,13 +88,11 @@ defmodule Axonn.Engine.ArtifactsTest do
         pipeline: :durable_probe
       }
 
-      stage = %Engine.Stage{
-        id: stage_id,
-        run_id: run.id,
-        role: :keeper,
-        outcome: :ok,
-        output: %{"explode" => "kept"}
-      }
+      stage =
+        Map.merge(
+          %Engine.Stage{id: stage_id, run_id: run.id, role: :keeper, outcome: :ok},
+          %{output: %{"explode" => "kept"}}
+        )
 
       assert :ok = Artifacts.record_produced(run, stage, nil)
 
