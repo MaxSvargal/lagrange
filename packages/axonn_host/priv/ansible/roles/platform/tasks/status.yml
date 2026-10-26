@@ -1,0 +1,7 @@
+- name: The status reader
+  ansible.builtin.copy:
+    src: axonn-status
+    dest: /usr/local/bin/axonn-status
+    owner: root
+    group: root
+    mode: "0755"
