@@ -101,11 +101,7 @@ defmodule AxonnWeb.Shell.Rail do
 
   slot :beneath, doc: "D96: the agent chat, beneath the project tree."
 
-  slot :footer,
-    doc: """
-    Bottom of the column: the account cluster (`FR-002`..`FR-006`, `FR-004`)
-    on the header-less landing arrangement only, so its ids stay unique.
-    """
+  slot :account, doc: "`studio/FR-552`: the account control, beside the logo in the heading."
 
   def rail(assigns) do
     ~H"""
@@ -138,7 +134,7 @@ defmodule AxonnWeb.Shell.Rail do
            --%>
       <header
         data-part="rail-heading"
-        class="flex shrink-0 items-center gap-ax-50 py-ax-100 pe-ax-75 ps-ax-200"
+        class="flex shrink-0 items-center gap-ax-100 py-ax-200 pe-ax-75 ps-ax-200"
       >
         <%!-- `studio/FR-036/S1`: the logo, a link home. With no project open
               (`studio/FR-009`, `studio/FR-010/S3`) the full logo names the
@@ -150,7 +146,7 @@ defmodule AxonnWeb.Shell.Rail do
           aria-label="Axonn"
           class={[
             "flex shrink-0 items-center rounded-md",
-            if(@open_project_id, do: "size-5 justify-center", else: "me-auto")
+            if(@open_project_id, do: "size-5 justify-center", else: @account == [] && "me-auto")
           ]}
         >
           <img :if={@open_project_id} src={@logo.mark} alt="" class="size-5" />
@@ -167,6 +163,9 @@ defmodule AxonnWeb.Shell.Rail do
             class="hidden w-20 dark:block"
           />
         </.link>
+        <div :if={@account != []} class={["flex shrink-0", !@open_project_id && "me-auto"]}>
+          {render_slot(@account)}
+        </div>
 
         <DropdownMenu.dropdown_menu
           :if={@open_project_id}
@@ -510,17 +509,6 @@ defmodule AxonnWeb.Shell.Rail do
         {render_slot(@beneath)}
       </div>
 
-      <%!-- No separator above the footer.
-
-            ⚠️ `mt-auto` on the footer pins it to the bottom; removing it floats
-            the avatar up against the list. --%>
-      <div
-        :if={@footer != []}
-        data-part="rail-footer"
-        class="mt-auto flex shrink-0 items-center p-ax-100"
-      >
-        {render_slot(@footer)}
-      </div>
     </aside>
     """
   end
