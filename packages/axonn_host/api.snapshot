@@ -1,6 +1,11 @@
 # The API of this package (platform/FR-061): `mix gatehouse.api --write` rewrites it.
 fun AxonnHost.Inventory.resolve/2
 fun AxonnHost.Inventory.resolve/3
+fun AxonnHost.Logs.command/3
+fun AxonnHost.Molecule.run/3
+fun AxonnHost.Molecule.run/4
+fun AxonnHost.Molecule.scenario/3
+fun AxonnHost.Molecule.scenarios/2
 fun AxonnHost.Rehearse.fixture/1
 fun AxonnHost.Rehearse.run/2
 fun AxonnHost.Tools.ensure/2
@@ -14,7 +19,10 @@ fun AxonnHost.priv/0
 fun AxonnHost.roles_path/2
 module AxonnHost
 module AxonnHost.Inventory
+module AxonnHost.Logs
+module AxonnHost.Molecule
 module AxonnHost.Rehearse
 module AxonnHost.Tools
 module Mix.Tasks.Host.Converge
+module Mix.Tasks.Host.Logs
 module Mix.Tasks.Host.Rehearse
