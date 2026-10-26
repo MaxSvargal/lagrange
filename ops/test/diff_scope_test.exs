@@ -210,6 +210,18 @@ defmodule Ops.DiffScopeTest do
     assert plan("ansible_lint", ["ops/host/deploy.sh", "mix.exs"], read) == :skip
   end
 
+  @tag subject: "Ops.DiffScope/prewarm-lock-runs-on-its-inputs"
+  test "the prewarm lock check runs when the prebuilt inputs, the pin or the build script change" do
+    read = fn _ -> {:ok, ""} end
+
+    for path <- ~w(docker/sandbox-prewarm/mix.exs docker/sandbox-prewarm/mix.lock mise.toml
+                   ops/ansible/roles/runtime/files/prewarm-build.sh) do
+      assert plan("prewarm_lock", [path], read) == {:run, []}
+    end
+
+    assert plan("prewarm_lock", ["ops/host/deploy.sh"], read) == :skip
+  end
+
   @tag subject: "Ops.DiffScope/skill-budget-runs-on-skills"
   test "the skill budget runs when a skill or its check changes" do
     read = fn _ -> {:ok, ""} end

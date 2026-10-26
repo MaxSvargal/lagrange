@@ -414,6 +414,19 @@ defmodule Ops.Gates do
         fix: {:edit, "each file:line above"}
       ),
       step(
+        "prewarm_lock",
+        "the prebuilt dependency lock is the one the host's build leaves unchanged (`design/FR-179`)",
+        command: "axonn_gen.prewarm.lock",
+        paths: [
+          "docker/sandbox-prewarm/**",
+          "mise.toml",
+          "ops/ansible/roles/runtime/files/prewarm-build.sh",
+          "apps/axonn/lib/axonn/design/materializer/scaffold.ex"
+        ],
+        run: fn _argv -> Runs.prewarm_lock() end,
+        fix: {:run, "mix axonn_gen.prewarm.lock --write"}
+      ),
+      step(
         "skill_budget",
         "model-invoked skill descriptions stay within #{Gatehouse.SkillBudget.ceiling(@root)} words; the router names every typed skill",
         paths: [
