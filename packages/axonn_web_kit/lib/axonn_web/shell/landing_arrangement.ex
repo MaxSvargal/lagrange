@@ -95,15 +95,16 @@ defmodule AxonnWeb.Shell.LandingArrangement do
 
   defp greeting(assigns) do
     ~H"""
-    <a
+    <.dynamic_tag
       :if={@logo != %{}}
+      tag_name={if @logo[:href], do: "a", else: "div"}
       data-part="landing-logo"
-      href={@logo[:href]}
+      {if @logo[:href], do: [href: @logo.href], else: []}
       class="ax-focus mb-ax-300 w-20 rounded-md"
     >
       <img :if={@logo[:light]} src={@logo.light} alt={@logo.alt} class="w-full dark:hidden" />
       <img :if={@logo[:dark]} src={@logo.dark} alt={@logo.alt} class="hidden w-full dark:block" />
-    </a>
+    </.dynamic_tag>
     <h1
       data-part="landing-greeting"
       data-tone={elem(@greeting, 1)}
