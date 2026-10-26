@@ -301,6 +301,26 @@ defmodule Axonn.SourceRulesTest do
     end
   end
 
+  describe "the host package" do
+    @tag subject: "Ops.Gates.SourceRules.HostPackage/names-no-product"
+    @tag :tmp_dir
+    test "a product name in the package's roles, scripts or lib is named; its tests and the product's roles are not",
+         %{tmp_dir: dir} do
+      put(dir, "packages/axonn_host/priv/ansible/roles/base/templates/a.j2", "{{ root }}/apps/x\n")
+      put(dir, "packages/axonn_host/priv/bin/release.sh", "echo reelsberry\n")
+      put(dir, "packages/axonn_host/lib/axonn_host.ex", "@tags ~w(sandbox_prewarm)\n")
+      put(dir, "packages/axonn_host/priv/ansible/roles/base/tasks/main.yml", "- name: neutral\n")
+      put(dir, "packages/axonn_host/test/stub_test.exs", "reelsberry\n")
+      put(dir, "ops/ansible/roles/ci/tasks/main.yml", "- name: tenant_storage\n")
+
+      assert files(SourceRules.findings(dir, "host_package_names_no_product")) == [
+               "packages/axonn_host/lib/axonn_host.ex",
+               "packages/axonn_host/priv/ansible/roles/base/templates/a.j2",
+               "packages/axonn_host/priv/bin/release.sh"
+             ]
+    end
+  end
+
   describe "form recovery" do
     @tag subject: "Ops.Gates.ProductRules.FormRecovery/unrecoverable-live-form"
     @tag :tmp_dir

@@ -36,3 +36,6 @@ ops/lib/{scenario_links,grader_refs,promoted_pointers}.ex
 
 # Drift: the requirement no longer holds and needs a change of its own.
 apps/axonn/test/axonn/design/port/boundary_test.exs
+
+# Renamed to ops/engine_ports.exs by tidy-the-host-tooling-before-packaging; the spec follows when a change next edits it.
+ops/ports.exs
