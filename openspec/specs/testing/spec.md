@@ -1896,11 +1896,13 @@ into a cache keyed on the hash of the generated lockfile. Every generated
 app a test builds SHALL take its dependencies from that cache, with hex in
 offline mode, and SHALL make no request to a package registry. When the
 lockfile's hash changes, the next run SHALL build a new cache; a cache whose
-key does not match SHALL never be used. The cache and the offline mode
-SHALL exist only in the test harness: a project a product user generates,
-builds or deploys SHALL fetch its dependencies as it did before this
-requirement. Exactly one test, on a tier that may reach the internet, SHALL
-fetch a generated app's dependencies from the registry.
+key does not match SHALL never be used. The cache SHALL exist only in the
+test harness, and a project a product user generates, builds or deploys
+SHALL still reach the registry whenever it needs to: hex's offline mode
+appears in a product path only as a first attempt that falls back to the
+same fetch online (`sandbox/FR-290`). Exactly one test, on a tier that may
+reach the internet, SHALL fetch a generated app's dependencies from the
+registry.
 
 #### Scenario: no registry request from a test-generated app {#testing/FR-042/S1}
 - **GIVEN** a filled cache and a registry host that refuses every connection
@@ -1914,7 +1916,7 @@ fetch a generated app's dependencies from the registry.
 
 #### Scenario: a product user's build is untouched {#testing/FR-042/S3}
 - **WHEN** the generated project, its build scripts and the deploy path a product user runs are read
-- **THEN** none sets `HEX_OFFLINE`, names the cache directory or claims the codegen share
+- **THEN** none names the cache directory or claims the codegen share, and each `HEX_OFFLINE` it sets is followed by `||` and the same command run online
 
 #### Scenario: concurrent apps do not share a compile {#testing/FR-042/S4}
 - **GIVEN** four tests that each build a generated app at the same time from one cache

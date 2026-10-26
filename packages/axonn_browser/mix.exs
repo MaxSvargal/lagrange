@@ -10,7 +10,6 @@ defmodule AxonnBrowser.MixProject do
       elixir: "~> 1.18",
       elixirc_paths: elixirc_paths(Mix.env()),
       start_permanent: false,
-      compilers: [:boundary | Mix.compilers()],
       deps: deps(),
       lockfile: lockfile(),
       deps_path: deps_path(),
@@ -47,12 +46,11 @@ defmodule AxonnBrowser.MixProject do
 
   defp deps do
     [
-      {:boundary, "~> 0.10", runtime: false},
       {:gatehouse, path: "../../packages/gatehouse", only: :test},
       {:axonn_site, path: "../axonn_site", env: Mix.env()},
       {:ex_sandbox,
        github: "FoundryStack/ex_sandbox",
-       ref: "9206591e24b010bcf5e76e4b220c40794437da69",
+       ref: "84d642f132dc9d932955b4685ce7257ee6966a0d",
        override: true},
       {:thousand_island, "~> 1.5"},
       {:jason, "~> 1.2"},

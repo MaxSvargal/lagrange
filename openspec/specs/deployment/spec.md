@@ -538,7 +538,23 @@ so that the platform's serving unit is the last thing on the host to be killed.
 A sandbox exceeding its cgroup limit MUST be killed by that limit rather than
 by global pressure.
 
-Evidence: [2026-10-08-stand-up-the-production-host](../../changes/archive/2026-10-08-stand-up-the-production-host/specs/deployment/spec.md).
+The platform's serving unit and the platform database MUST each hold a
+memory floor that the kernel does not reclaim while other units have memory
+to give, and all sandboxes together MUST be held under one cap below what is
+left. The floors and caps MUST be derived from the host's measured memory in
+one place, and provisioning MUST refuse a budget whose floors exceed the
+host. No sandbox process MUST start with the platform's out-of-memory
+protection: a sandbox's score MUST be above every platform unit's, read back
+from a running sandbox. Sustained memory pressure MUST be acted on by
+killing within the sandbox or build slices before the host is exhausted.
+A sandbox nearing its own cap MUST be throttled and reclaimed before it is
+killed, and its pages unused for a while MUST be allowed into a bounded,
+compressed swap. Under pressure inside the sandbox slice, an always-running
+environment's sandbox MUST be reclaimed after on-demand ones. The sandbox
+slice's share MUST be derived in the same budget, and provisioning MUST NOT
+lower a running slice's limits below what its sandboxes use.
+
+Evidence: .
 
 #### Scenario: the platform outlives the thing that exhausted memory {#deployment/FR-017/S1}
 
@@ -553,7 +569,41 @@ Evidence: [2026-10-08-stand-up-the-production-host](../../changes/archive/2026-1
 - **THEN** it is killed by the cgroup limit
 - **AND** no other process on the host is killed
 
----
+#### Scenario: many sandboxes within their limits cannot starve the platform {#deployment/FR-017/S3}
+
+- **GIVEN** enough sandboxes that each stays under its own limit while together they exceed the sandbox cap
+- **WHEN** they allocate at the same time
+- **THEN** sandboxes are killed or throttled within the sandbox slice
+- **AND** the platform's serving unit keeps answering and its database loses no backend
+
+#### Scenario: a sandbox does not inherit the platform's protection {#deployment/FR-017/S4}
+
+- **WHEN** provisioning reads the out-of-memory score of a process inside a running sandbox
+- **THEN** it is higher than the score of the platform's serving unit and of the platform database
+- **AND** provisioning reports failure naming the sandbox when it is not
+
+#### Scenario: a budget that does not fit is refused {#deployment/FR-017/S5}
+
+- **WHEN** provisioning runs on a host whose measured memory is smaller than the sum of the floors
+- **THEN** it reports failure naming the floors and the host's memory, and changes no unit
+
+#### Scenario: a sandbox nearing its cap slows before it is killed {#deployment/FR-017/S6}
+
+- **WHEN** tenant code in a sandbox allocates past the sandbox's soft limit and stays under its cap
+- **THEN** the sandbox is throttled and keeps running
+- **AND** its scope reports `memory.events` `high` above zero and `oom_kill` at zero
+
+#### Scenario: an on-demand sandbox gives memory back first {#deployment/FR-017/S7}
+
+- **GIVEN** an always-running and an on-demand sandbox in a slice at its soft limit
+- **WHEN** the kernel reclaims within the slice
+- **THEN** the on-demand sandbox loses resident memory before the always-running one drops below its floor
+
+#### Scenario: provisioning does not shrink a slice in use {#deployment/FR-017/S8}
+
+- **GIVEN** a sandbox slice using more memory than the budget's computed soft limit
+- **WHEN** provisioning runs in `--check`
+- **THEN** it reports failure naming the slice's use and the computed limit, and changes no unit
 
 ### Requirement: `deployment/FR-018` — security updates install themselves; restarts stay deliberate
 
@@ -980,3 +1030,13 @@ time. A migration that fails SHALL leave the serving release serving.
 
 - **WHEN** a migration fails during a deploy
 - **THEN** the new release is not started, the serving release answers throughout, and the deploy reports the failing migration
+
+### Requirement: `deployment/FR-073` — production stops idle sandboxes
+
+The production environment SHALL enable the idle sweep (`sandbox/FR-274`),
+and provisioning SHALL report failure naming the switch when a converged
+production environment leaves it off.
+
+#### Scenario: a provisioned production host runs the idle sweep {#deployment/FR-073/S1}
+- **WHEN** provisioning renders the production environment
+- **THEN** it sets the idle sweep's switch on

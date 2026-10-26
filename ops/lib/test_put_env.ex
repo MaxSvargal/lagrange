@@ -33,7 +33,8 @@ defmodule Ops.TestPutEnv do
     "apps/axonn/test/axonn/routing/reconcile_schedule_test.exs",
     "apps/axonn/test/axonn/tracing_wired_test.exs",
     "apps/axonn/test/contract/maintenance_switches_test.exs",
-    "apps/axonn/test/promoted/prewarm_a_beam_sandbox_from_the_host/beam_prewarm_config_test.exs"
+    "apps/axonn/test/promoted/prewarm_a_beam_sandbox_from_the_host/beam_prewarm_config_test.exs",
+    "apps/axonn/test/promoted/size_sandboxes_by_use/idle_stop_enabled_test.exs"
   ]
 
   @ours [
