@@ -23,19 +23,21 @@ defmodule AxonnWeb.Shell.SettingsCard do
   alias AxonnWeb.Shell.UI.Separator
   alias AxonnWeb.Shell.UI.Switch
 
-  attr :slug, :string, required: true, doc: "The section's `data-region` value."
-  attr :title, :string, required: true
-  attr :description, :string, default: nil, doc: "One line under the title."
+  attr(:slug, :string, required: true, doc: "The section's `data-region` value.")
+  attr(:title, :string, required: true)
+  attr(:description, :string, default: nil, doc: "One line under the title.")
 
-  attr :statement, :string,
+  attr(:statement, :string,
     default: nil,
     doc: "The one sentence the section opens with, under the heading."
+  )
 
-  attr :mechanism, :string,
+  attr(:mechanism, :string,
     default: nil,
     doc: ~S|`"none"` where the platform holds no mechanism for this subject.|
+  )
 
-  slot :inner_block, required: true
+  slot(:inner_block, required: true)
 
   @doc """
   One section, the only one in the document.
@@ -80,18 +82,18 @@ defmodule AxonnWeb.Shell.SettingsCard do
     """
   end
 
-  attr :title, :string, default: nil, doc: "The card's own heading, above it."
-  attr :class, :any, default: nil
+  attr(:title, :string, default: nil, doc: "The card's own heading, above it.")
+  attr(:class, :any, default: nil)
 
   slot :row, doc: "One row. The slot's content is the control, aligned right." do
-    attr :label, :string, required: true
-    attr :detail, :string
-    attr :unbuilt, :boolean, required: true
+    attr(:label, :string, required: true)
+    attr(:detail, :string)
+    attr(:unbuilt, :boolean, required: true)
 
-    attr :hint, :string
+    attr(:hint, :string)
   end
 
-  slot :inner_block, doc: "Markup a row cannot express -- a form, an error, a list."
+  slot(:inner_block, doc: "Markup a row cannot express -- a form, an error, a list.")
 
   @doc """
   A card grouping related rows; the heading sits above it, not inside.
@@ -128,19 +130,21 @@ defmodule AxonnWeb.Shell.SettingsCard do
     """
   end
 
-  attr :label, :string, required: true
-  attr :detail, :string, default: nil, doc: "What the row's subject actually does."
-  attr :unbuilt, :boolean, default: false, doc: "Whether this row's control does nothing."
+  attr(:label, :string, required: true)
+  attr(:detail, :string, default: nil, doc: "What the row's subject actually does.")
+  attr(:unbuilt, :boolean, default: false, doc: "Whether this row's control does nothing.")
 
-  attr :hint, :string,
+  attr(:hint, :string,
     default: nil,
     doc: "For an unbuilt row: what a developer needs to know to build it."
+  )
 
-  attr :label_for, :string,
+  attr(:label_for, :string,
     default: nil,
     doc: "The id of the field this row's label names, where the control is one."
+  )
 
-  slot :control, doc: "The control, aligned to the right. Empty for a stated-only row."
+  slot(:control, doc: "The control, aligned to the right. Empty for a stated-only row.")
 
   @doc """
   One row: subject left, control right. `unbuilt` renders only the marker; the
@@ -185,7 +189,7 @@ defmodule AxonnWeb.Shell.SettingsCard do
     """
   end
 
-  attr :hint, :string, default: nil
+  attr(:hint, :string, default: nil)
 
   # Private so no marker renders apart from its row. The hint goes in `title`.
   defp unbuilt_marker(assigns) do
@@ -209,13 +213,13 @@ defmodule AxonnWeb.Shell.SettingsCard do
     "settings-#{section}-" <>
       (label
        |> String.downcase()
-       |> String.replace(~r/[^a-z0-9]+/, "-")
+       |> String.replace(~r/[^\p{L}\p{N}]+/u, "-")
        |> String.trim("-"))
   end
 
-  attr :control, :any, required: true, doc: "A tagged control. See `settings_control/1`."
-  attr :id, :string, required: true
-  attr :target, :any, default: nil, doc: "`phx-target` for a `:live_switch`'s press."
+  attr(:control, :any, required: true, doc: "A tagged control. See `settings_control/1`.")
+  attr(:id, :string, required: true)
+  attr(:target, :any, default: nil, doc: "`phx-target` for a `:live_switch`'s press.")
 
   @doc """
   Renders every settings-row control from a tag:

@@ -19,78 +19,90 @@ defmodule AxonnWeb.Shell.Chat do
   alias AxonnWeb.Shell.UI.Separator
   alias AxonnWeb.Shell.Waiting
 
-  attr :selected_conversation_id, :string, default: nil
-  attr :lanes, :list, default: [], doc: "The lanes the transcript draws its turns in."
+  attr(:selected_conversation_id, :string, default: nil)
+  attr(:lanes, :list, default: [], doc: "The lanes the transcript draws its turns in.")
 
-  attr :run_activity, :atom,
+  attr(:run_activity, :atom,
     default: :ended,
     doc: """
     What the run on screen is doing: `AxonnWeb.Shell.Live.Activity`'s
     `:working`, `:awaiting_decision` or `:ended`. The waiting line runs only
     while it is `:working`.
     """
+  )
 
-  attr :sending?, :boolean,
+  attr(:sending?, :boolean,
     default: false,
     doc: "Whether a sentence this tab sent is still being read."
+  )
 
-  attr :revising?, :boolean,
+  attr(:revising?, :boolean,
     default: false,
     doc: "Whether a design revision of this conversation is still streaming."
+  )
 
-  attr :run_paused?, :boolean,
+  attr(:run_paused?, :boolean,
     default: false,
     doc: """
     Whether the run on screen is parked on a `:paused` gate. A third state
     beside `run_activity`, derived from the run's own open gate so it survives
     a reload.
     """
+  )
 
-  attr :forked_from, :map,
+  attr(:forked_from, :map,
     default: nil,
     doc: "The conversation this one was forked from, `%{id:, title:}`, or `nil`."
+  )
 
-  attr :transcript_turns, :any,
+  attr(:transcript_turns, :any,
     required: true,
     doc: "The selected conversation's latest run, in turns, as a stream."
+  )
 
-  attr :transcript_empty?, :boolean,
+  attr(:transcript_empty?, :boolean,
     default: false,
     doc: "Whether that feed has nothing in it. A stream cannot be asked."
+  )
 
-  attr :transcript_earlier?, :boolean,
+  attr(:transcript_earlier?, :boolean,
     default: false,
     doc: "Whether earlier runs' replies are still unread (`agents/FR-431/S5`)."
+  )
 
-  attr :transcript_template, :map, default: nil, doc: "`studio/FR-237/S1`, for the transcript."
+  attr(:transcript_template, :map, default: nil, doc: "`studio/FR-237/S1`, for the transcript.")
 
-  attr :transcript_waiting, :list,
+  attr(:transcript_waiting, :list,
     default: nil,
     doc: """
     `studio/FR-071`: the stage in flight's own waiting lines, or `nil` when no
     stage has offered any. `nil` is the generic state and not an absence.
     """
+  )
 
-  attr :build_progress, :map,
+  attr(:build_progress, :map,
     default: nil,
     doc: "`studio/FR-394`: how far the application's build has come, drawn on the waiting line."
+  )
 
-  attr :suggestions, :list,
+  attr(:suggestions, :list,
     default: [],
     doc: "`studio/FR-289`: the row of suggestions above the composer, or `[]`."
+  )
 
-  slot :banner, doc: "A banner above the plan, such as the template being edited."
+  slot(:banner, doc: "A banner above the plan, such as the template being edited.")
 
-  slot :plan,
+  slot(:plan,
     doc: """
     The run's plan, pinned above the transcript and outside its scroller, with
     a separator under it. Fill it only when there is a plan to draw.
     """
+  )
 
-  slot :gate, doc: "The open gate the conversation answers, inside the scroller."
-  slot :briefing, doc: "The open briefing gate's form, inside the scroller after the transcript."
-  slot :offers, doc: "Offers beside the input, after the suggestions."
-  slot :composer, doc: "The docked composer."
+  slot(:gate, doc: "The open gate the conversation answers, inside the scroller.")
+  slot(:briefing, doc: "The open briefing gate's form, inside the scroller after the transcript.")
+  slot(:offers, doc: "Offers beside the input, after the suggestions.")
+  slot(:composer, doc: "The docked composer.")
 
   def chat(assigns) do
     ~H"""
@@ -150,7 +162,7 @@ defmodule AxonnWeb.Shell.Chat do
                 role="status"
                 class={"mt-ax-100 rounded-md border border-border bg-muted/40 px-ax-125 py-ax-100 #{Type.at(:prose)} text-muted-foreground"}
               >
-                Paused. Resume it, or send a message and this build carries on from here.
+                {gettext("Paused. Resume it, or send a message and this build carries on from here.")}
               </div>
               {render_slot(@gate)}
               {render_slot(@briefing)}
@@ -185,7 +197,7 @@ defmodule AxonnWeb.Shell.Chat do
         </div>
       </div>
       <p :if={!@selected_conversation_id} class={"p-ax-100 #{Type.at(:prose)} text-muted-foreground"}>
-        No conversation selected.
+        {gettext("No conversation selected.")}
       </p>
     </section>
     """

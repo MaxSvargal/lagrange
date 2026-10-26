@@ -32,6 +32,7 @@ defmodule AxonnWeb.Shell.CapabilityTier do
   control yet (recorded in `tasks.md`).
   """
   use Phoenix.Component
+  use Gettext, backend: AxonnWeb.Gettext
 
   alias AxonnWeb.Shell.UI.Alert
 
@@ -41,26 +42,36 @@ defmodule AxonnWeb.Shell.CapabilityTier do
   # FR-008a: viewing tier; FR-008b: editing tier. Both listed so the totality
   # test sees every capability placed.
   @capabilities [
-    %{id: :navigation, tier: :viewing, label: "Navigation", requirement: "FR-008a"},
-    %{id: :projects, tier: :viewing, label: "Projects", requirement: "FR-008a"},
-    %{id: :conversations, tier: :viewing, label: "Conversations", requirement: "FR-008a"},
+    %{id: :navigation, tier: :viewing, label: gettext_noop("Navigation"), requirement: "FR-008a"},
+    %{id: :projects, tier: :viewing, label: gettext_noop("Projects"), requirement: "FR-008a"},
+    %{
+      id: :conversations,
+      tier: :viewing,
+      label: gettext_noop("Conversations"),
+      requirement: "FR-008a"
+    },
     %{
       id: :run_progress,
       tier: :viewing,
-      label: "Run progress and status",
+      label: gettext_noop("Run progress and status"),
       requirement: "FR-008a"
     },
-    %{id: :previews, tier: :viewing, label: "Page previews", requirement: "FR-008a"},
+    %{
+      id: :previews,
+      tier: :viewing,
+      label: gettext_noop("Page previews"),
+      requirement: "FR-008a"
+    },
     %{
       id: :canvas,
       tier: :editing,
-      label: "Canvas panning and zooming",
+      label: gettext_noop("Canvas panning and zooming"),
       requirement: "FR-040"
     },
     %{
       id: :inspector,
       tier: :viewing,
-      label: "The element inspector",
+      label: gettext_noop("The element inspector"),
       requirement: "FR-060…FR-067"
     }
   ]
@@ -140,10 +151,10 @@ defmodule AxonnWeb.Shell.CapabilityTier do
 
   ⚠️ Studio uses the two parts separately; see `viewport_reporter/1`.
   """
-  attr :tier, :atom, required: true, values: [:viewing, :editing]
-  attr :width_px, :integer, default: nil
-  attr :id, :string, default: "capability-tier"
-  attr :class, :string, default: nil
+  attr(:tier, :atom, required: true, values: [:viewing, :editing])
+  attr(:width_px, :integer, default: nil)
+  attr(:id, :string, default: "capability-tier")
+  attr(:class, :string, default: nil)
 
   def capability_tier(assigns) do
     ~H"""
@@ -165,10 +176,10 @@ defmodule AxonnWeb.Shell.CapabilityTier do
 
   ⚠️ One per page (each pushes every resize); never beside `capability_tier/1`.
   """
-  attr :tier, :atom, required: true, values: [:viewing, :editing]
-  attr :id, :string, default: "capability-tier"
-  attr :class, :string, default: nil
-  slot :inner_block
+  attr(:tier, :atom, required: true, values: [:viewing, :editing])
+  attr(:id, :string, default: "capability-tier")
+  attr(:class, :string, default: nil)
+  slot(:inner_block)
 
   def viewport_reporter(assigns) do
     ~H"""
@@ -194,15 +205,16 @@ defmodule AxonnWeb.Shell.CapabilityTier do
 
       <.tier_statement tier={@capability_tier} width_px={@viewport_width_px} />
   """
-  attr :tier, :atom, required: true, values: [:viewing, :editing]
-  attr :width_px, :integer, default: nil
+  attr(:tier, :atom, required: true, values: [:viewing, :editing])
+  attr(:width_px, :integer, default: nil)
 
-  attr :class, :string,
+  attr(:class, :string,
     default: nil,
     doc: """
     Classes for the box, not the always-rendered (and at editing, empty) live
     region.
     """
+  )
 
   def tier_statement(assigns) do
     assigns =
@@ -221,14 +233,14 @@ defmodule AxonnWeb.Shell.CapabilityTier do
         class={"bg-muted p-ax-300 text-muted-foreground #{@class}"}
       >
         <Alert.alert_title class="mb-ax-75 text-foreground">
-          Some capabilities need a wider window
+          {gettext("Some capabilities need a wider window")}
         </Alert.alert_title>
         <Alert.alert_description data-part="tier-reason">
           {statement(@width_px, @threshold_px)}
         </Alert.alert_description>
         <ul class="mt-ax-100 list-disc pl-ax-350">
           <li :for={capability <- @unavailable} data-capability={capability.id}>
-            {capability.label}
+            {Gettext.gettext(AxonnWeb.Gettext, capability.label)}
           </li>
         </ul>
       </Alert.alert>
@@ -238,11 +250,13 @@ defmodule AxonnWeb.Shell.CapabilityTier do
 
   # Capabilities render as a list, not joined prose, which reads badly as it grows.
   defp statement(nil, threshold_px) do
-    "These need a window at least #{threshold_px} pixels wide:"
+    gettext("These need a window at least %{threshold} pixels wide:", threshold: threshold_px)
   end
 
   defp statement(width_px, threshold_px) do
-    "This window is #{width_px} pixels wide. " <>
-      "These need at least #{threshold_px} pixels:"
+    gettext("This window is %{width} pixels wide. These need at least %{threshold} pixels:",
+      width: width_px,
+      threshold: threshold_px
+    )
   end
 end

@@ -1155,7 +1155,7 @@ defmodule AxonnWeb.Shell.Transcript.Presenter do
         "part" => "reading-not-this",
         "event" => "reading_not_this",
         "id" => to_string(id),
-        "label" => "Not this"
+        "label" => gettext("Not this")
       }
     ]
 
@@ -1175,12 +1175,12 @@ defmodule AxonnWeb.Shell.Transcript.Presenter do
   defp revision_state(_still_streaming), do: :streaming
 
   defp generic_revision(:complete, true),
-    do: "The revision is done. A later revision shows instead."
+    do: gettext("The revision is done. A later revision shows instead.")
 
-  defp generic_revision(:complete, false), do: "The revision is done."
-  defp generic_revision(:withdrawn, _replaced), do: "You took this back."
-  defp generic_revision(:failed, _replaced), do: "The revision failed. Nothing changed."
-  defp generic_revision(:streaming, _replaced), do: "Revising."
+  defp generic_revision(:complete, false), do: gettext("The revision is done.")
+  defp generic_revision(:withdrawn, _replaced), do: gettext("You took this back.")
+  defp generic_revision(:failed, _replaced), do: gettext("The revision failed. Nothing changed.")
+  defp generic_revision(:streaming, _replaced), do: gettext("Revising.")
 
   defp failure_detail(%{reason: %{} = reason}) do
     case Map.get(reason, "detail") do

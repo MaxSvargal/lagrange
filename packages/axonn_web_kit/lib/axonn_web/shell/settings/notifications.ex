@@ -4,31 +4,34 @@ defmodule AxonnWeb.Shell.Settings.Notifications do
   product declares (`accounts/FR-048`).
   """
   use Phoenix.Component
+  use Gettext, backend: AxonnWeb.Gettext
 
   alias Axonn.Product.Declaration
   alias AxonnWeb.Shell.SettingsCard
 
   @slug "organization-notifications"
 
-  @wording %{
-    member_joined: %{
-      label: "Someone joins",
-      detail: "Mail me when an invitation to this organization is accepted."
-    }
-  }
-
-  attr :preferences, :map, required: true, doc: "`enabled` by subject, for the acting member."
-  attr :except, :list, default: [], doc: "Declared subjects another surface offers."
-  attr :wording, :map, default: %{}, doc: "`%{label, detail}` by subject."
-  attr :inert_rows, :list, default: [], doc: "Marked rows with a `:control` tag and `:hint`."
-  attr :description, :string, default: "What this organization is told, and who is told."
+  attr(:preferences, :map, required: true, doc: "`enabled` by subject, for the acting member.")
+  attr(:except, :list, default: [], doc: "Declared subjects another surface offers.")
+  attr(:wording, :map, default: %{}, doc: "`%{label, detail}` by subject.")
+  attr(:inert_rows, :list, default: [], doc: "Marked rows with a `:control` tag and `:hint`.")
+  attr(:description, :string, default: nil)
 
   @doc """
   The switch shows the acting member's own stored preference; it is not an
   organization policy. A subject with no wording is named after its atom.
   """
   def notifications(assigns) do
-    wording = Map.merge(@wording, assigns.wording)
+    wording =
+      Map.merge(
+        %{
+          member_joined: %{
+            label: gettext("Someone joins"),
+            detail: gettext("Mail me when an invitation to this organization is accepted.")
+          }
+        },
+        assigns.wording
+      )
 
     rows =
       (Declaration.subject_names() -- assigns.except)
@@ -37,7 +40,7 @@ defmodule AxonnWeb.Shell.Settings.Notifications do
 
     cards =
       SettingsCard.resolve_controls(
-        [%{title: "Email", rows: rows}],
+        [%{title: gettext("Email"), rows: rows}],
         &SettingsCard.notification_control(&1, assigns.preferences)
       )
 
@@ -46,6 +49,10 @@ defmodule AxonnWeb.Shell.Settings.Notifications do
     assigns =
       assigns
       |> assign(:slug, @slug)
+      |> assign(
+        :description,
+        assigns.description || gettext("What this organization is told, and who is told.")
+      )
       |> assign(:cards, cards)
       |> assign(:statement, if(partial?, do: SettingsCard.statement_for(cards)))
       |> assign(:mechanism, if(partial?, do: "partial"))
@@ -53,7 +60,7 @@ defmodule AxonnWeb.Shell.Settings.Notifications do
     ~H"""
     <SettingsCard.settings_section
       slug={@slug}
-      title="Notifications"
+      title={gettext("Notifications")}
       description={@description}
       statement={@statement}
       mechanism={@mechanism}

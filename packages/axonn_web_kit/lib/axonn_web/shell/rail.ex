@@ -50,35 +50,39 @@ defmodule AxonnWeb.Shell.Rail do
   alias AxonnWeb.Shell.Tiers
   alias Phoenix.LiveView.JS
 
-  attr :loading?, :boolean,
+  attr(:loading?, :boolean,
     default: false,
     doc: "`studio/FR-298`: the first response's frame, before the projects are read."
+  )
 
-  attr :projects, :list, required: true, doc: "The org's projects, as the product lists them."
-  attr :open_project_id, :string, default: nil
-  attr :selected_conversation_id, :string, default: nil
+  attr(:projects, :list, required: true, doc: "The org's projects, as the product lists them.")
+  attr(:open_project_id, :string, default: nil)
+  attr(:selected_conversation_id, :string, default: nil)
 
-  attr :create_conversation_form, :any,
+  attr(:create_conversation_form, :any,
     default: nil,
     doc: "`Axonn.Engine.Thread` `:open` form (`studio-chat-first-surface` 2.3)."
+  )
 
-  attr :create_conversation_error, :string, default: nil
+  attr(:create_conversation_error, :string, default: nil)
 
-  attr :home_path, :string, default: "/", doc: "Where the logo leads."
+  attr(:home_path, :string, default: "/", doc: "Where the logo leads.")
 
-  attr :new_project_path, :string,
+  attr(:new_project_path, :string,
     default: "/workspace/studio",
     doc: "Where New project patches to."
+  )
 
-  attr :logo, :map,
+  attr(:logo, :map,
     default: %{
       mark: "/images/logo.svg",
       light: "/images/logo_on_light.svg",
       dark: "/images/logo_on_dark.svg"
     },
     doc: "The mark beside an open project, and the full logo on light and dark grounds."
+  )
 
-  attr :rail_state, :string,
+  attr(:rail_state, :string,
     values: ~w(expanded collapsed),
     default: "expanded",
     doc: """
@@ -88,25 +92,28 @@ defmodule AxonnWeb.Shell.Rail do
     ⚠️ A default, not a memory: after first render the client owns it
     (`studio-surface-system` 4.1, `.ClientState`).
     """
+  )
 
-  attr :rename_conversation_form, :any,
+  attr(:rename_conversation_form, :any,
     default: nil,
     doc: """
     The selected conversation's `:rename` form (`studio-chat-first-surface`
     2.3/4.2); `nil` with none selected, which hides rename.
     """
+  )
 
-  attr :float?, :boolean,
+  attr(:float?, :boolean,
     default: false,
     doc:
       "`studio/FR-420`: drawn over the arrangement at every tier, so a toggle never resizes it."
+  )
 
-  attr :archived, :map, default: nil, doc: "`studio/FR-591`: the opened archive, or `nil`."
-  attr :rail_delete, :map, default: nil, doc: "`studio/FR-592`: the item a delete asks about."
+  attr(:archived, :map, default: nil, doc: "`studio/FR-591`: the opened archive, or `nil`.")
+  attr(:rail_delete, :map, default: nil, doc: "`studio/FR-592`: the item a delete asks about.")
 
-  slot :beneath, doc: "D96: the agent chat, beneath the project tree."
+  slot(:beneath, doc: "D96: the agent chat, beneath the project tree.")
 
-  slot :account, doc: "`studio/FR-552`: the account control, beside the logo in the heading."
+  slot(:account, doc: "`studio/FR-552`: the account control, beside the logo in the heading.")
 
   def rail(assigns) do
     ~H"""
@@ -433,7 +440,7 @@ defmodule AxonnWeb.Shell.Rail do
                   type="submit"
                   variant="outline"
                   size="sm"
-                  phx-disable-with="Starting…"
+                  phx-disable-with={gettext("Starting…")}
                   id="studio-create-conversation-submit"
                   class="w-full"
                 >
@@ -496,7 +503,7 @@ defmodule AxonnWeb.Shell.Rail do
                   type="submit"
                   variant="outline"
                   size="sm"
-                  phx-disable-with="Saving…"
+                  phx-disable-with={gettext("Saving…")}
                   id="studio-rename-conversation-submit"
                   class="w-full"
                 >
@@ -536,9 +543,9 @@ defmodule AxonnWeb.Shell.Rail do
     """
   end
 
-  attr :projects, :list, required: true, doc: "As `rail/1`'s."
-  attr :open_project_id, :string, default: nil
-  attr :selected_conversation_id, :string, default: nil
+  attr(:projects, :list, required: true, doc: "As `rail/1`'s.")
+  attr(:open_project_id, :string, default: nil)
+  attr(:selected_conversation_id, :string, default: nil)
 
   @doc """
   Every project with its sessions, as one navigation rendered in both
@@ -599,9 +606,9 @@ defmodule AxonnWeb.Shell.Rail do
     """
   end
 
-  attr :view, :map, required: true
-  attr :open_project_id, :string, default: nil
-  attr :selected_conversation_id, :string, default: nil
+  attr(:view, :map, required: true)
+  attr(:open_project_id, :string, default: nil)
+  attr(:selected_conversation_id, :string, default: nil)
 
   defp project_group(assigns) do
     assigns =
@@ -679,9 +686,9 @@ defmodule AxonnWeb.Shell.Rail do
     """
   end
 
-  attr :conversation, :map, required: true
-  attr :source, :map, default: nil, doc: "The conversation this one was forked from, or `nil`."
-  attr :selected_conversation_id, :string, default: nil
+  attr(:conversation, :map, required: true)
+  attr(:source, :map, default: nil, doc: "The conversation this one was forked from, or `nil`.")
+  attr(:selected_conversation_id, :string, default: nil)
 
   defp session_row(assigns) do
     ~H"""
@@ -745,10 +752,10 @@ defmodule AxonnWeb.Shell.Rail do
       "[&:is([data-pinned]~*):is([data-client-member]:not([data-pinned])~*)]:block"
     ]
 
-  attr :kind, :string, required: true, values: ~w(project session)
-  attr :id, :string, required: true
-  attr :label, :string, required: true
-  attr :reveal, :string, required: true, doc: "The group-hover class that shows it at rest."
+  attr(:kind, :string, required: true, values: ~w(project session))
+  attr(:id, :string, required: true)
+  attr(:label, :string, required: true)
+  attr(:reveal, :string, required: true, doc: "The group-hover class that shows it at rest.")
 
   # The pin: hidden and inert at rest with a pointer, shown on hover, focus, when pinned, or on touch.
   defp pin_toggle(assigns) do
@@ -879,8 +886,8 @@ defmodule AxonnWeb.Shell.Rail do
   Collapses and restores the rail column. Present only at and above
   `Tiers.min_width(:columns)`; below it `rail_overlay_trigger/1` applies.
   """
-  attr :class, :any, default: nil, doc: "Placement, from the row that holds it."
-  attr :rest, :global
+  attr(:class, :any, default: nil, doc: "Placement, from the row that holds it.")
+  attr(:rest, :global)
 
   def rail_collapse_trigger(assigns) do
     ~H"""
@@ -911,7 +918,7 @@ defmodule AxonnWeb.Shell.Rail do
   ⚠️ Must be a direct sibling of the `<aside>`: `peer-data-[state=…]` is a
   sibling combinator.
   """
-  attr :rest, :global
+  attr(:rest, :global)
 
   def rail_expand_trigger(assigns) do
     ~H"""
@@ -947,7 +954,7 @@ defmodule AxonnWeb.Shell.Rail do
   Rendered by the shell, since the closed rail
   cannot hold its own opener.
   """
-  attr :rest, :global
+  attr(:rest, :global)
 
   def rail_overlay_trigger(assigns) do
     ~H"""
@@ -970,7 +977,7 @@ defmodule AxonnWeb.Shell.Rail do
   end
 
   @doc "`studio/FR-532/S1`: opens and closes the chat sheet from the bottom bar."
-  attr :rest, :global
+  attr(:rest, :global)
 
   def rail_sheet_toggle(assigns) do
     ~H"""

@@ -19,6 +19,7 @@ defmodule AxonnWeb.Shell.UI.Avatar do
   """
   @moduledoc tier: :internal, facade: AxonnWeb.Shell.UI
   use AxonnWeb.Shell.UI, :component
+  use Gettext, backend: AxonnWeb.Gettext
 
   @doc """
   Renders an avatar container.
@@ -41,9 +42,9 @@ defmodule AxonnWeb.Shell.UI.Avatar do
 
       <.avatar class="h-16 w-16">...</.avatar>
   """
-  attr :class, :any, default: nil
-  attr :rest, :global
-  slot :inner_block, required: false
+  attr(:class, :any, default: nil)
+  attr(:rest, :global)
+  slot(:inner_block, required: false)
 
   def avatar(assigns) do
     ~H"""
@@ -75,8 +76,8 @@ defmodule AxonnWeb.Shell.UI.Avatar do
       <.avatar_image src="/images/profile.jpg" alt="User profile" />
       <.avatar_image src={@user.avatar_url} alt={@user.name} class="border-2" />
   """
-  attr :class, :string, default: nil
-  attr :rest, :global, include: ~w(alt src)
+  attr(:class, :string, default: nil)
+  attr(:rest, :global, include: ~w(alt src))
 
   def avatar_image(assigns) do
     ~H"""
@@ -108,9 +109,9 @@ defmodule AxonnWeb.Shell.UI.Avatar do
         <.icon name="lucide-user" class="size-5" />
       </.avatar_fallback>
   """
-  attr :class, :any, default: nil
-  attr :rest, :global
-  slot :inner_block, required: false
+  attr(:class, :any, default: nil)
+  attr(:rest, :global)
+  slot(:inner_block, required: false)
 
   def avatar_fallback(assigns) do
     ~H"""
@@ -132,9 +133,9 @@ defmodule AxonnWeb.Shell.UI.Avatar do
   content to a circle. Place both inside a `relative` box; this hangs from
   that box's lower edge.
   """
-  attr :admin?, :boolean, required: true
-  attr :class, :any, default: nil
-  attr :rest, :global
+  attr(:admin?, :boolean, required: true)
+  attr(:class, :any, default: nil)
+  attr(:rest, :global)
 
   def avatar_badge(assigns) do
     ~H"""
@@ -151,7 +152,7 @@ defmodule AxonnWeb.Shell.UI.Avatar do
       }
       {@rest}
     >
-      Admin
+      {gettext("Admin")}
     </span>
     """
   end

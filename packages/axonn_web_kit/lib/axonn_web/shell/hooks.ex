@@ -42,7 +42,15 @@ defmodule AxonnWeb.Shell.Hooks do
               ] ++ @stages.locale
           )
 
-  def session(conn), do: AxonnWeb.Live.PasskeyOffer.session(conn)
+  def session(conn) do
+    Enum.reduce(hooks(:tenant), %{}, fn {hook, _arg}, session ->
+      Code.ensure_loaded(hook)
+
+      if function_exported?(hook, :session, 1),
+        do: Map.merge(session, hook.session(conn)),
+        else: session
+    end)
+  end
 
   @doc "The `{module, argument}` hooks `stage` runs, in order."
   def hooks(stage), do: Map.fetch!(@stages, stage)

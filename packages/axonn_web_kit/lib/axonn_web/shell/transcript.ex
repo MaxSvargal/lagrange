@@ -41,29 +41,34 @@ defmodule AxonnWeb.Shell.Transcript do
     end
   end
 
-  attr :turns, :any,
+  attr(:turns, :any,
     required: true,
     doc: "`@streams.transcript_turns`, or any enumerable of `{dom_id, turn}`."
+  )
 
-  attr :empty?, :boolean,
+  attr(:empty?, :boolean,
     default: false,
     doc: "`socket.assigns.transcript_empty?`. A stream cannot be asked."
+  )
 
-  attr :lanes, :list,
+  attr(:lanes, :list,
     default: [],
     doc: "The product's lane names, in order, for each turn's tone (`AgentPresence.tone/2`)."
+  )
 
-  attr :panes, :any,
+  attr(:panes, :any,
     default: nil,
     doc: "The product's `AxonnWeb.Shell.Panes` registry, for rows a pane draws."
+  )
 
-  attr :template, :map,
+  attr(:template, :map,
     default: nil,
     doc: """
     `studio/FR-237/S1`: the gallery template the conversation started from,
     `%{slug:, digest:, title:}`, or
     `nil`. Drawn above the first message.
     """
+  )
 
   @doc """
   The selected conversation's run, drawn.
@@ -182,8 +187,8 @@ defmodule AxonnWeb.Shell.Transcript do
 
   # One row, dispatched on `kind`. Called as a plain function, never as
   # component syntax, which would add a compile cycle with `TranscriptRow`.
-  attr :event, :map, required: true, doc: "One row of `Presenter.folded/1`."
-  attr :panes, :any, default: nil, doc: "The product's pane registry, or `nil`."
+  attr(:event, :map, required: true, doc: "One row of `Presenter.folded/1`.")
+  attr(:panes, :any, default: nil, doc: "The product's pane registry, or `nil`.")
 
   @doc false
   # Labels come from the kind, never the payload, so a model cannot name
@@ -297,7 +302,9 @@ defmodule AxonnWeb.Shell.Transcript do
         data-part="message-addressee"
         class={"#{Type.at(:annotation)} text-muted-foreground"}
       >
-        {if @message[:explicit?], do: "You sent this to", else: "Sent to"} {@message[:addressee]}
+        {if @message[:explicit?],
+          do: gettext("You sent this to %{addressee}", addressee: @message[:addressee]),
+          else: gettext("Sent to %{addressee}", addressee: @message[:addressee])}
       </p>
       <button
         :if={@fork_run}
@@ -472,8 +479,8 @@ defmodule AxonnWeb.Shell.Transcript do
     """
   end
 
-  attr :target, :string, required: true, doc: "`canvas`, or the id of the element to scroll to."
-  attr :text, :string, required: true
+  attr(:target, :string, required: true, doc: "`canvas`, or the id of the element to scroll to.")
+  attr(:text, :string, required: true)
 
   defp note_target(%{target: "canvas"} = assigns) do
     ~H"""
@@ -503,9 +510,9 @@ defmodule AxonnWeb.Shell.Transcript do
     """
   end
 
-  attr :event, :map, required: true, doc: "The `:tool_call` row being drawn."
+  attr(:event, :map, required: true, doc: "The `:tool_call` row being drawn.")
 
-  attr :grouped, :boolean, default: false, doc: "Inside a tool group, whose body is the card."
+  attr(:grouped, :boolean, default: false, doc: "Inside a tool group, whose body is the card.")
 
   defp tool_call_row(assigns) do
     status = Presenter.field(assigns.event.payload, "status")
@@ -645,7 +652,7 @@ defmodule AxonnWeb.Shell.Transcript do
     """
   end
 
-  attr :said, :string, required: true, doc: "What the narrating call said."
+  attr(:said, :string, required: true, doc: "What the narrating call said.")
 
   defp narration_prose(assigns) do
     ~H"""
@@ -660,13 +667,14 @@ defmodule AxonnWeb.Shell.Transcript do
 
   # A sub-agent's turn, collapsed by default so it does not push the role's
   # own answer off screen. Its own `Collapsible` root, keyed by the event.
-  attr :event, :map, required: true, doc: "The sub-agent's own `:model_output` row."
-  attr :view, :any, required: true, doc: "The row's `prose_view/2` answer."
-  attr :parent, :string, required: true, doc: "The `tool_use_id` of the call that spawned it."
+  attr(:event, :map, required: true, doc: "The sub-agent's own `:model_output` row.")
+  attr(:view, :any, required: true, doc: "The row's `prose_view/2` answer.")
+  attr(:parent, :string, required: true, doc: "The `tool_use_id` of the call that spawned it.")
 
-  attr :role, :string,
+  attr(:role, :string,
     default: nil,
     doc: "The name the spawning call recorded, if it recorded one."
+  )
 
   defp sub_agent_turn(assigns) do
     ~H"""
@@ -687,10 +695,10 @@ defmodule AxonnWeb.Shell.Transcript do
         >
           <%!-- The name the spawning call recorded, never the model's claim. --%>
           <span data-part="sub-agent-name" class="font-medium text-foreground">
-            {@role || "sub-agent"}
+            {@role || gettext("sub-agent")}
           </span>
           <span data-part="sub-agent-hint" class="text-muted-foreground">
-            answered
+            {gettext("answered")}
           </span>
         </Collapsible.collapsible_trigger>
         <Collapsible.collapsible_content
@@ -710,8 +718,8 @@ defmodule AxonnWeb.Shell.Transcript do
     """
   end
 
-  attr :event, :map, required: true, doc: "The `:model_output` row being drawn."
-  attr :view, :any, required: true, doc: "The row's `prose_view/2` answer."
+  attr(:event, :map, required: true, doc: "The `:model_output` row being drawn.")
+  attr(:view, :any, required: true, doc: "The row's `prose_view/2` answer.")
 
   defp role_prose(assigns) do
     ~H"""
@@ -736,9 +744,9 @@ defmodule AxonnWeb.Shell.Transcript do
 
   # Roles reply in JSON, drawn as the thing it describes, never raw braces.
   # Generic over the shape, so an unlisted reply shape still draws.
-  attr :view, :any, required: true, doc: "One `prose_view/2` answer."
-  attr :run_id, :string, required: true, doc: "The opening event's run, for the row's stable id."
-  attr :seq, :integer, required: true, doc: "The opening event's seq, for the row's stable id."
+  attr(:view, :any, required: true, doc: "One `prose_view/2` answer.")
+  attr(:run_id, :string, required: true, doc: "The opening event's run, for the row's stable id.")
+  attr(:seq, :integer, required: true, doc: "The opening event's seq, for the row's stable id.")
 
   defp prose(%{view: {:markdown, text, :settled}} = assigns) do
     assigns = assign(assigns, :text, text)
@@ -772,7 +780,7 @@ defmodule AxonnWeb.Shell.Transcript do
   # A JSON reply not yet closed, drawn as a state rather than half an object.
   defp prose(%{view: {:writing, true, _text}} = assigns) do
     ~H"""
-    <p data-part="prose-writing" class="text-muted-foreground">Writing…</p>
+    <p data-part="prose-writing" class="text-muted-foreground">{gettext("Writing…")}</p>
     """
   end
 
@@ -793,7 +801,7 @@ defmodule AxonnWeb.Shell.Transcript do
           class="ax-focus ax-transition rounded-sm text-left"
         >
           <span class="font-medium text-foreground">
-            This reply did not parse — show what the model sent
+            {gettext("This reply did not parse — show what the model sent")}
           </span>
         </Collapsible.collapsible_trigger>
         <Collapsible.collapsible_content
@@ -816,7 +824,7 @@ defmodule AxonnWeb.Shell.Transcript do
     <div data-part="prose-structured" data-arriving="true" class="flex flex-col gap-ax-200">
       <.json_node value={@value} />
       <p data-part="prose-arriving" class={"#{Type.at(:annotation)} text-muted-foreground"}>
-        Still writing…
+        {gettext("Still writing…")}
       </p>
     </div>
     """
@@ -833,7 +841,7 @@ defmodule AxonnWeb.Shell.Transcript do
   end
 
   # A map draws as a `<dl>`: values vary too much in height for a table.
-  attr :value, :any, required: true, doc: "One decoded JSON value, drawn as the thing it is."
+  attr(:value, :any, required: true, doc: "One decoded JSON value, drawn as the thing it is.")
 
   defp json_node(%{value: value} = assigns) when is_map(value) do
     assigns = assign(assigns, :pairs, ordered(value))
@@ -858,7 +866,7 @@ defmodule AxonnWeb.Shell.Transcript do
 
   defp json_node(%{value: []} = assigns) do
     ~H"""
-    <p class="text-muted-foreground">None.</p>
+    <p class="text-muted-foreground">{gettext("None.")}</p>
     """
   end
 

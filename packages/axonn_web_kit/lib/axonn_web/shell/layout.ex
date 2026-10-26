@@ -24,41 +24,46 @@ defmodule AxonnWeb.Shell.Layout do
   alias AxonnWeb.Shell.UI.Button
   alias Phoenix.LiveView.JS
 
-  attr :locale, :atom, default: nil, doc: "The language the surface states it renders in."
+  attr(:locale, :atom, default: nil, doc: "The language the surface states it renders in.")
 
-  attr :view, :atom,
+  attr(:view, :atom,
     default: nil,
     doc: "The open workspace view, stated on the root and the card."
+  )
 
-  attr :arrangement, :atom, required: true, doc: "Which arrangement the card holds."
-  attr :busy?, :boolean, default: false, doc: "Whether the card's content is still being read."
+  attr(:arrangement, :atom, required: true, doc: "Which arrangement the card holds.")
+  attr(:busy?, :boolean, default: false, doc: "Whether the card's content is still being read.")
 
-  attr :capability_tier, :any,
+  attr(:capability_tier, :any,
     default: nil,
     doc: "The session's tier, kept current by its reporter."
+  )
 
-  attr :client_scope, :map,
+  attr(:client_scope, :map,
     default: nil,
     doc: "The person and workspace the browser keys its display choices by."
+  )
 
-  attr :client_project, :string,
+  attr(:client_project, :string,
     default: nil,
     doc: "The open project's id, which scopes the code tree's folds."
+  )
 
-  slot :before, doc: "Hidden machinery at the surface root, such as an upload form."
-  slot :rail, required: true, doc: "The rail, the row's first member."
-  slot :notice, doc: "A notice above the header."
-  slot :header, doc: "The header, flash and connection indication."
-  slot :card, doc: "The arrangement drawn on the card."
+  slot(:before, doc: "Hidden machinery at the surface root, such as an upload form.")
+  slot(:rail, required: true, doc: "The rail, the row's first member.")
+  slot(:notice, doc: "A notice above the header.")
+  slot(:header, doc: "The header, flash and connection indication.")
+  slot(:card, doc: "The arrangement drawn on the card.")
 
-  slot :inspector,
+  slot(:inspector,
     doc: """
     The inspection panel, floated over the card in a dock with its resize edge
     (`studio/FR-530/S2`). The dock renders only with it, so a handle never
     resizes nothing.
     """
+  )
 
-  slot :overlays, doc: "Fixed overlays mounted outside the panned arrangement."
+  slot(:overlays, doc: "Fixed overlays mounted outside the panned arrangement.")
 
   def layout(assigns) do
     ~H"""
@@ -107,7 +112,7 @@ defmodule AxonnWeb.Shell.Layout do
         target="studio-sidebar"
         property="--ax-rail-w"
         edge="inline-end"
-        label="Resize the navigation column"
+        label={gettext("Resize the navigation column")}
         class={
           [
             # ⚠️ **The hit area is not the line.** The element is `w-ax-200`, a
@@ -213,7 +218,7 @@ defmodule AxonnWeb.Shell.Layout do
     """
   end
 
-  slot :inner_block, required: true
+  slot(:inner_block, required: true)
 
   # `studio/FR-530/S2`, `studio/FR-531/S1`: the editor floats over the card on
   # the right and slides in; a resize released below half its minimum collapses
@@ -234,7 +239,7 @@ defmodule AxonnWeb.Shell.Layout do
         target="studio-panel"
         property="--ax-inspector-w"
         edge="inline-start"
-        label="Resize the inspection panel"
+        label={gettext("Resize the inspection panel")}
         data-collapse-target="studio-inspector-dock"
         data-collapse-attribute="data-dock"
         data-collapse-value="collapsed"

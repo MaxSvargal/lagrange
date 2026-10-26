@@ -45,6 +45,7 @@ defmodule AxonnWeb.Shell.Plan do
   from the same rows.
   """
   use Phoenix.Component
+  use Gettext, backend: AxonnWeb.Gettext
 
   import AxonnWeb.Shell.CoreComponents, only: [icon: 1]
 
@@ -56,10 +57,6 @@ defmodule AxonnWeb.Shell.Plan do
 
   @type item :: %{text: String.t(), status: :pending | :active | :done}
 
-  # The words a person reads when a role planned in a shape nobody taught this
-  # module to lay out. A sentence and not a label: it names what happened and
-  # what is missing, which is what makes it reportable.
-  @unrecognised "This run made a plan in a shape we could not lay out."
   @type checklist :: %{
           items: [item()],
           done: non_neg_integer(),
@@ -180,7 +177,7 @@ defmodule AxonnWeb.Shell.Plan do
     case stage_items(staged) do
       [] ->
         if Enum.any?(staged, &planned?/1) do
-          tally([%{text: @unrecognised, status: :pending}], false, false)
+          tally([%{text: unrecognised(), status: :pending}], false, false)
         else
           nil
         end
@@ -228,6 +225,8 @@ defmodule AxonnWeb.Shell.Plan do
   """
   @spec readable_keys() :: [String.t()]
   def readable_keys, do: @plan_keys
+
+  defp unrecognised, do: gettext("This run made a plan in a shape we could not lay out.")
 
   defp steps(payload) do
     plan = field(payload, "plan")
@@ -323,7 +322,7 @@ defmodule AxonnWeb.Shell.Plan do
   @doc """
   The pinned plan panel. Draws nothing when `checklist` is `nil`.
   """
-  attr :checklist, :map, default: nil, doc: "`checklist/1`'s result, or `nil`."
+  attr(:checklist, :map, default: nil, doc: "`checklist/1`'s result, or `nil`.")
 
   def plan_pin(assigns) do
     ~H"""
@@ -350,7 +349,7 @@ defmodule AxonnWeb.Shell.Plan do
           class="ax-focus flex w-full items-center gap-ax-100 rounded-sm"
         >
           <span data-part="plan-title" class={"shrink-0 #{Type.at(:label)} text-foreground"}>
-            Plan
+            {gettext("Plan")}
           </span>
           <%!-- The bar is the glanceable half and the count is the exact one.
               Both, because "most of the way through" and "6 of 7" are
@@ -364,7 +363,7 @@ defmodule AxonnWeb.Shell.Plan do
             data-part="plan-progress"
             value={percent(@checklist)}
             class="min-w-0 flex-1"
-            aria-label="Plan progress"
+            aria-label={gettext("Plan progress")}
           />
           <span
             :if={@checklist.laid_out?}
@@ -378,10 +377,14 @@ defmodule AxonnWeb.Shell.Plan do
           <span
             :if={@checklist.laid_out? and not @checklist.reported?}
             data-part="plan-derived"
-            title="No per-item completion was reported. Progress is derived from the run's own stage progression."
+            title={
+              gettext(
+                "No per-item completion was reported. Progress is derived from the run's own stage progression."
+              )
+            }
             class={"shrink-0 #{Type.at(:annotation)} text-muted-foreground"}
           >
-            derived
+            {gettext("derived")}
           </span>
           <span class="contents text-muted-foreground">
             <.icon
@@ -466,7 +469,7 @@ defmodule AxonnWeb.Shell.Plan do
             property="--ax-plan-h"
             edge="block-end"
             orientation="horizontal"
-            label="Resize the plan"
+            label={gettext("Resize the plan")}
             class={[
               "group/resize relative -mx-ax-200 -mb-ax-100 flex h-ax-200 cursor-row-resize touch-none select-none items-center justify-center",
               "after:absolute after:inset-x-0 after:top-1/2 after:h-px after:-translate-y-1/2",
