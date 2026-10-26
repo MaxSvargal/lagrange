@@ -321,12 +321,12 @@ defmodule AxonnWeb.Shell.Transcript do
     <div
       data-part="platform-note"
       data-tone={Presenter.field(@event.payload, "tone")}
-      class={"ax-arrive flex gap-ax-100 border-l-2 pl-ax-200 #{Type.at(:prose)} text-foreground data-[tone=refusal]:border-destructive data-[tone=outcome]:border-border"}
+      class={"ax-arrive flex flex-wrap gap-ax-100 border-l-2 pl-ax-200 #{Type.at(:prose)} text-foreground data-[tone=refusal]:border-destructive data-[tone=outcome]:border-border"}
     >
       <span data-part="platform-note-author" class="shrink-0 font-medium">
         {gettext("Axonn")}
       </span>
-      <span data-part="platform-note-text" class="min-w-0 break-words">
+      <span data-part="platform-note-text" class="min-w-0 flex-1 basis-48 break-words">
         <.note_target
           :if={Presenter.field(@event.payload, "target")}
           target={Presenter.field(@event.payload, "target")}
