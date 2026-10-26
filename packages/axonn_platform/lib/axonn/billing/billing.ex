@@ -148,6 +148,11 @@ defmodule Axonn.Billing do
   defdelegate change_plan(subscription, plan), to: Axonn.Billing.Subscriptions
   defdelegate cancel(subscription), to: Axonn.Billing.Subscriptions
   defdelegate owned?(subscription), to: Axonn.Billing.Subscriptions
+  defdelegate prepaid?(subscription), to: Axonn.Billing.Subscriptions
+  defdelegate open_renewal(subscription), to: Axonn.Billing.Subscriptions
+  defdelegate next_plan(subscription), to: Axonn.Billing.Subscriptions
+  defdelegate payments_provider(), to: Axonn.Billing.Payments, as: :provider
+  defdelegate payments_providers(), to: Axonn.Billing.Payments, as: :offered
 
   @doc "Credit packs (`billing/FR-022`): `Axonn.Billing.CreditPacks`."
   defdelegate seed_credit_packs(), to: Axonn.Billing.CreditPacks, as: :seed
@@ -382,6 +387,21 @@ defmodule Axonn.Billing do
         format_price(list, list_currency) <> " · " <> format_price(charge.amount, charge.currency)
 
   def format_charge(charge), do: format_price(charge.amount, charge.currency)
+
+  @doc """
+  `amount` of the release's `currency` as `provider` (the default one when
+  nil) charges it: `$20 · 7 300 ֏` when it converts, `$20` when it does not
+  (`billing/FR-020`).
+  """
+  @spec format_offer(non_neg_integer(), String.t(), module() | nil) :: String.t()
+  def format_offer(amount, currency \\ currency(), provider \\ nil) do
+    with provider when not is_nil(provider) <- provider || Axonn.Billing.Payments.provider(),
+         {:ok, charged} <- Axonn.Billing.Payments.price(provider, amount, currency) do
+      format_charge(charged)
+    else
+      _none -> format_price(amount, currency)
+    end
+  end
 
   @typedoc "One row of an organization's payment history."
   @type payment :: %{

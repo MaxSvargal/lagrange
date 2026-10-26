@@ -32,6 +32,7 @@ defmodule AxonnWeb.Plugs.BindOrganization do
     case get_session(conn, "tenant_id") do
       nil ->
         conn
+        |> remember_path()
         |> redirect(to: "/organizations")
         |> halt()
 
@@ -44,6 +45,11 @@ defmodule AxonnWeb.Plugs.BindOrganization do
   end
 
   def call(conn, _opts), do: conn
+
+  defp remember_path(%{method: "GET"} = conn),
+    do: put_session(conn, :return_to, Phoenix.Controller.current_path(conn))
+
+  defp remember_path(conn), do: conn
 
   # Mirrors `AxonnWeb.Plugs.LoadScope`'s refusal: a status plus a header
   # naming the reason.

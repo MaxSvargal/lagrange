@@ -235,7 +235,6 @@ defmodule AxonnWeb.AuthController do
 
   defp wait_for_confirmation(conn, address) do
     conn
-    |> delete_session(:return_to)
     |> put_session(@pending, address)
     |> carry_confirmation_link(address)
     |> redirect(to: ~p"/")

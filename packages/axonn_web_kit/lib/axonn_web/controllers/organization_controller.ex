@@ -178,9 +178,12 @@ defmodule AxonnWeb.OrganizationController do
       {:ok, _scope} ->
         announce(user, previous, tenant_id)
 
+        return_to = get_session(conn, :return_to) || Declaration.identity().home
+
         conn
         |> AxonnWeb.TenantSession.bind(tenant_id)
-        |> redirect(to: Declaration.identity().home)
+        |> delete_session(:return_to)
+        |> redirect(to: return_to)
 
       {:error, reason} ->
         # `Binding.bind/2` already emitted the refusal event. The creation form
