@@ -186,6 +186,9 @@ fun AxonnWeb.Shell.Plan.new/0
 fun AxonnWeb.Shell.Plan.plan_pin/1
 fun AxonnWeb.Shell.Plan.read/1
 fun AxonnWeb.Shell.Plan.readable_keys/0
+fun AxonnWeb.Shell.Rail.Archive.archived_entry/1
+fun AxonnWeb.Shell.Rail.Archive.delete_dialog/1
+fun AxonnWeb.Shell.Rail.Archive.row_menu/1
 fun AxonnWeb.Shell.Rail.Changes.flush/2
 fun AxonnWeb.Shell.Rail.Changes.fold/3
 fun AxonnWeb.Shell.Rail.Changes.init/1
@@ -343,6 +346,7 @@ module AxonnWeb.Shell.Pane
 module AxonnWeb.Shell.Panes
 module AxonnWeb.Shell.Plan
 module AxonnWeb.Shell.Rail
+module AxonnWeb.Shell.Rail.Archive
 module AxonnWeb.Shell.Rail.Changes
 module AxonnWeb.Shell.Rail.Presenter
 module AxonnWeb.Shell.Redraw

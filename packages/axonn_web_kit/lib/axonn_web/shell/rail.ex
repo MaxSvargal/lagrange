@@ -35,6 +35,7 @@ defmodule AxonnWeb.Shell.Rail do
   import AxonnWeb.Shell.UI.Input
 
   alias AxonnWeb.Shell.Draft
+  alias AxonnWeb.Shell.Rail.Archive
   alias AxonnWeb.Shell.Rail.Presenter
   alias AxonnWeb.Shell.Type
   alias AxonnWeb.Shell.UI.ActionMenu
@@ -98,6 +99,9 @@ defmodule AxonnWeb.Shell.Rail do
     default: false,
     doc:
       "`studio/FR-420`: drawn over the arrangement at every tier, so a toggle never resizes it."
+
+  attr :archived, :map, default: nil, doc: "`studio/FR-591`: the opened archive, or `nil`."
+  attr :rail_delete, :map, default: nil, doc: "`studio/FR-592`: the item a delete asks about."
 
   slot :beneath, doc: "D96: the agent chat, beneath the project tree."
 
@@ -369,7 +373,10 @@ defmodule AxonnWeb.Shell.Rail do
             open_project_id={@open_project_id}
             selected_conversation_id={@selected_conversation_id}
           />
+          <Archive.archived_entry :if={@projects != [] or @archived} archived={@archived} />
         </ScrollArea.scroll_area>
+
+        <Archive.delete_dialog target={@rail_delete} />
 
         <%!-- ⚠️ Each dialog is a closed `<dialog>` until a menu item opens it;
               the forms stay in the DOM for `Phoenix.LiveViewTest`. --%>
@@ -623,9 +630,17 @@ defmodule AxonnWeb.Shell.Rail do
             ]}
           >
             <.icon name="lucide-folder" class="size-4 shrink-0" />
-            <span class="min-w-0 flex-1 truncate pe-ax-400">{@view.project.name}</span>
+            <span class="min-w-0 flex-1 truncate pe-ax-400 group-hover/side-nav-heading:pe-ax-700">
+              {@view.project.name}
+            </span>
           </button>
           <span class="absolute inset-y-0 end-ax-50 flex items-center">
+            <Archive.row_menu
+              kind="project"
+              id={@view.project.id}
+              label={@view.project.name}
+              reveal="group-hover/side-nav-heading:opacity-100 group-hover/side-nav-heading:pointer-events-auto"
+            />
             <.pin_toggle
               kind="project"
               id={@view.project.id}
@@ -685,7 +700,7 @@ defmodule AxonnWeb.Shell.Rail do
         "text-muted-foreground"
       ]}
     >
-      <span class="block truncate pe-ax-400">
+      <span class="block truncate pe-ax-400 group-hover/side-nav-item:pe-ax-700">
         {Presenter.session_label(@conversation)}
       </span>
       <span
@@ -696,6 +711,12 @@ defmodule AxonnWeb.Shell.Rail do
         {gettext("Fork of %{title}", title: @source.title)}
       </span>
       <:action>
+        <Archive.row_menu
+          kind="conversation"
+          id={@conversation.thread.id}
+          label={Presenter.session_label(@conversation)}
+          reveal="group-hover/side-nav-item:opacity-100 group-hover/side-nav-item:pointer-events-auto"
+        />
         <.pin_toggle
           kind="session"
           id={@conversation.thread.id}
