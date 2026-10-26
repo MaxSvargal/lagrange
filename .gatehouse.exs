@@ -76,7 +76,13 @@
       "ops/{ansible,caddy,ci,deploy,dev,host,scripts}/**/*.sh",
       "packages/axonn_host/priv/**/*.sh"
     ],
-    scripts: [".claude/hooks/*.sh", ".loop/*.sh", "docker/*.sh"]
+    scripts: [".claude/hooks/*.sh", ".loop/*.sh", "docker/*.sh"],
+    accounts: [
+      "ops/{host,deploy}/**/*.sh",
+      "packages/axonn_host/priv/bin/**/*.sh",
+      "ops/ansible/roles/*/tasks/**/*.yml",
+      "packages/axonn_host/priv/ansible/roles/*/tasks/**/*.yml"
+    ]
   ],
   graph: [
     layers: "ops/layers.exs",

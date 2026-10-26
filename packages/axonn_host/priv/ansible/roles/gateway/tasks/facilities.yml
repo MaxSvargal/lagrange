@@ -91,7 +91,7 @@
 - name: A user scope with a memory limit, as the gateway account
   ansible.builtin.shell:
     cmd: >-
-      runuser -u {{ axonn_gateway_account }} -- env XDG_RUNTIME_DIR=/run/user/{{ axonn_gateway_uid }}
+      /usr/local/bin/axonn-as -n {{ axonn_gateway_account }} env XDG_RUNTIME_DIR=/run/user/{{ axonn_gateway_uid }}
       systemd-run --user --scope --quiet -p MemoryMax=64M --
       sh -c 'cat "/sys/fs/cgroup$(cut -d: -f3 </proc/self/cgroup)/memory.max"'
     executable: /bin/bash

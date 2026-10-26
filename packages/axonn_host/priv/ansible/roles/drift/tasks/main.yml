@@ -7,7 +7,7 @@
     path: "{{ axonn_drift_summary | dirname }}"
     state: directory
     owner: root
-    group: axonn
+    group: "{{ axonn_accounts.serve.name }}"
     mode: "0751"
   tags: [drift]
 

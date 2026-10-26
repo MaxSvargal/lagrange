@@ -9,7 +9,12 @@ defmodule Gatehouse.SourceRules.ShellTest do
   [
     shell: [
       operator: ["ops/*.sh", "ops/host/**/*.sh"],
-      scripts: ["docker/*.sh"]
+      scripts: ["docker/*.sh"],
+      accounts: [
+        "ops/{host,deploy}/**/*.sh",
+        "packages/axonn_host/priv/bin/*.sh",
+        "ops/ansible/roles/*/tasks/**/*.yml"
+      ]
     ]
   ]
   """
@@ -23,6 +28,73 @@ defmodule Gatehouse.SourceRules.ShellTest do
   defp findings(dir, name),
     do:
       [Gatehouse.SourceRules.Shell] |> SourceRules.findings(dir, name, []) |> Enum.map(& &1.file)
+
+  describe "deployment/FR-075/S2: a restated account name is refused" do
+    @tag subject: "Gatehouse.SourceRules.Shell/account-name-literal"
+    test "an assigned account name is named, a map read and a logger tag are not", %{tmp_dir: dir} do
+      put(dir, ".gatehouse.exs", @config)
+      put(dir, "ops/host/a.sh", "BUILD_USER=axonn-ci\n")
+      put(dir, "ops/host/b.sh", "PROBE_ACCOUNT=\"${PROBE_ACCOUNT:-axonn}\"\n")
+
+      put(
+        dir,
+        "ops/host/c.sh",
+        "BUILD_USER=\"$AXONN_BUILD_USER\"\nlogger -t axonn-deploy x\nACCOUNTS_ENV=/etc/axonn/accounts.env\n"
+      )
+
+      put(dir, "ops/deploy/release.sh", "export DEPLOY_USER=axonn-deploy\n")
+
+      put(
+        dir,
+        "ops/ansible/roles/r/tasks/main.yml",
+        "    owner: axonn-gw\n    group: \"{{ x }}\"\n"
+      )
+
+      put(dir, "ops/other/d.sh", "BUILD_USER=axonn-ci\n")
+
+      assert findings(dir, "account_name_literal") == [
+               "ops/ansible/roles/r/tasks/main.yml",
+               "ops/deploy/release.sh",
+               "ops/host/a.sh",
+               "ops/host/b.sh"
+             ]
+    end
+  end
+
+  describe "deployment/FR-076/S2: a raw account switch is refused" do
+    @tag subject: "Gatehouse.SourceRules.Shell/raw-account-switch"
+    test "setpriv by name, sudo -u and runuser -u are named; numeric ids and distribution accounts are not",
+         %{tmp_dir: dir} do
+      put(dir, ".gatehouse.exs", @config)
+      put(dir, "ops/host/a.sh", "setpriv --reuid=\"$BUILD_USER\" --regid=x cmd\n")
+      put(dir, "ops/host/b.sh", "sudo -n -u build -H git status\n")
+      put(dir, "ops/deploy/release.sh", "runuser -u axonn -- cmd\n")
+      put(dir, "packages/axonn_host/priv/bin/c.sh", "runuser -u alerts -- cmd\n")
+      put(dir, "ops/ansible/roles/r/tasks/main.yml", "  command: runuser -u {{ acct }} -- id\n")
+
+      put(
+        dir,
+        "ops/host/ok1.sh",
+        "setpriv --reuid=1000 --regid=1000 id\nREQUIRED=\"nft setpriv\"\n"
+      )
+
+      put(dir, "ops/host/ok2.sh", "runuser -u postgres -- psql\nsudo -n install -d x\n")
+
+      put(
+        dir,
+        "ops/host/ok3.sh",
+        "# setpriv --reuid=axonn\n/usr/local/bin/axonn-as -n axonn cmd\n"
+      )
+
+      assert findings(dir, "raw_account_switch") == [
+               "ops/ansible/roles/r/tasks/main.yml",
+               "ops/deploy/release.sh",
+               "ops/host/a.sh",
+               "ops/host/b.sh",
+               "packages/axonn_host/priv/bin/c.sh"
+             ]
+    end
+  end
 
   describe "deployment/FR-084/S1: a product's scripts are covered by its own globs" do
     @tag subject: "Gatehouse.SourceRules.Shell/early-grep-under-pipefail"

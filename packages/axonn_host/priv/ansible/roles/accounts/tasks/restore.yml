@@ -22,7 +22,7 @@
     path: "{{ axonn_secrets_dir }}"
     state: directory
     owner: root
-    group: axonn
+    group: "{{ axonn_accounts.serve.name }}"
     mode: "0750"
 
 - name: Each escrowed secret file written from the escrow
@@ -39,8 +39,8 @@
   ansible.builtin.copy:
     content: "{{ axonn_escrow_names | select('match', '^ENV[.]') | map('regex_replace', '^ENV[.]', '') | zip(axonn_escrow_names | select('match', '^ENV[.]') | map('extract', axonn_escrow.secrets)) | map('join', '=') | join('\n') }}\n"
     dest: "{{ axonn_restore_env_file }}"
-    owner: axonn
-    group: axonn
+    owner: "{{ axonn_accounts.serve.name }}"
+    group: "{{ axonn_accounts.serve.name }}"
     mode: "0600"
     force: false
   no_log: true
