@@ -37,6 +37,7 @@ defmodule AxonnWeb.Shell.BudgetGate do
       class={"relative mt-ax-100 flex flex-col gap-ax-100 rounded-md border border-border bg-muted/40 py-ax-100 pr-ax-400 pl-ax-125 #{Type.at(:prose)}"}
     >
       <button
+        :if={@facts.limit == :plan_allowance}
         type="button"
         data-part="gate-close"
         aria-label={gettext("Close")}
