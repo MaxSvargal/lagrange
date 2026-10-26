@@ -223,8 +223,6 @@ defmodule Axonn.Engine.Run do
       public?(true)
     end
 
-    attribute(:environment_id, :uuid, public?: true)
-
     # A flow run's input (`agents/FR-464`), read by its steps as `state["input"]`.
     attribute :input, :map do
       allow_nil?(false)
@@ -272,11 +270,6 @@ defmodule Axonn.Engine.Run do
     attribute :failed_stage, Axonn.Engine.Role do
       public?(true)
     end
-
-    # `agents/FR-335`: where the run started and what a failure restores.
-    attribute(:start_commit_sha, :string, public?: true)
-    attribute(:migrations_before, {:array, :integer}, public?: true)
-    attribute(:restore, :map, public?: true)
 
     # The type carries a label and description for every cause, so the surfaces
     # that show a run's ending never humanize the atom.
@@ -371,14 +364,6 @@ defmodule Axonn.Engine.Run do
     # When this run's events were archived and compacted (`agents/FR-431`):
     # set, its full stream is read from `Axonn.Engine.RunArchive`.
     attribute(:events_archived_at, :utc_datetime_usec, public?: true)
-
-    attribute(:released_at, :utc_datetime_usec, public?: true)
-
-    attribute(:release_attempts, :integer, allow_nil?: false, default: 0, public?: true)
-
-    attribute(:release_retry_at, :utc_datetime_usec, public?: true)
-
-    attribute(:release_failure, :string, public?: true, constraints: [trim?: false])
 
     # The sentence this run came from, or nil for a run no sentence started.
     # A plain column rather than a `belongs_to`: nothing reads the message

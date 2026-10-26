@@ -89,6 +89,10 @@ defmodule Ops.Gates.SourceRules.TestHygiene do
       "apps/axonn_web/test/axonn_web/browser/studio_shell_test.exs" =>
         "a browser helper module beside the test, on no case template"
     },
+    os_env: %{
+      "apps/axonn/test/contract/maintenance_switches_test.exs" =>
+        "reads config/runtime.exs, which reads the switches from the OS environment"
+    },
     wall_clock: %{
       "packages/axonn_engine/lib/axonn/engine/clock.ex" =>
         "the engine clock is the one reader of the wall clock"

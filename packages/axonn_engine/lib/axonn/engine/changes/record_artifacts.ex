@@ -59,7 +59,7 @@ defmodule Axonn.Engine.Changes.RecordArtifacts do
   defp finished(run, stage, false), do: Artifacts.record_finished(run, stage)
   defp finished(run, stage, true), do: Artifacts.record_engine(run, stage)
 
-  defp source(stage), do: struct(stage, StageProducts.all(stage))
+  defp source(stage), do: Map.merge(stage, StageProducts.all(stage))
 
   defp run(stage), do: Ash.get(Axonn.Engine.Run, stage.run_id, authorize?: false)
 end

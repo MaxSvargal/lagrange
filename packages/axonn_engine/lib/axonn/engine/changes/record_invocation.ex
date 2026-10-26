@@ -9,8 +9,7 @@ defmodule Axonn.Engine.Changes.RecordInvocation do
   The harness's `total_cost_usd` and `num_turns` are cumulative over a
   resumed session, and `usage` is not. So a call's cost and turns are the
   reported figure less the session's earlier figures in the run: the sum of
-  its earlier rows plus what `account_sessions` held before rows existed.
-  Turns are cross-checked against the call's own assistant messages, and the
+  its earlier rows. Turns are cross-checked against the call's own assistant messages, and the
   smaller is kept. Tokens, tool calls and duration are the call's own.
 
   A call with no `result` line records what it saw (its tool calls) and is
@@ -285,8 +284,7 @@ defmodule Axonn.Engine.Changes.RecordInvocation do
 
   defp origin(_none), do: :live
 
-  # The session's figures before this call: its earlier rows in the run,
-  # plus what `account_sessions` held for it before rows existed.
+  # The session's figures before this call: its earlier rows in the run.
   #
   # ⚠️ `authorize?: false` reads only rows of the run this stage belongs to,
   # which the caller was already authorized to update.
@@ -301,28 +299,7 @@ defmodule Axonn.Engine.Changes.RecordInvocation do
         authorize?: false
       )
 
-    legacy = legacy(stage, session)
-
-    %{
-      cost_usd: add_decimal(legacy.cost_usd, sums.cost_usd),
-      turns: add_int(legacy.turns, sums.turns)
-    }
-  end
-
-  defp legacy(stage, session) do
-    Stage
-    |> Ash.Query.filter(run_id == ^stage.run_id)
-    |> Ash.aggregate!(
-      [
-        {:cost_usd, :max,
-         expr: expr(fragment("(? -> ? ->> 'cost_usd')::numeric", account_sessions, ^session)),
-         expr_type: :decimal},
-        {:turns, :max,
-         expr: expr(fragment("(? -> ? ->> 'turns')::numeric::bigint", account_sessions, ^session)),
-         expr_type: :integer}
-      ],
-      authorize?: false
-    )
+    %{cost_usd: sums.cost_usd, turns: sums.turns}
   end
 
   defp turns(nil, _earlier, messages), do: messages
@@ -349,12 +326,4 @@ defmodule Axonn.Engine.Changes.RecordInvocation do
   defp decimal(n) when is_integer(n), do: Decimal.new(n)
   defp decimal(n) when is_float(n), do: Decimal.from_float(n)
   defp decimal(n) when is_binary(n), do: Decimal.new(n)
-
-  defp add_decimal(nil, b), do: b
-  defp add_decimal(a, nil), do: a
-  defp add_decimal(a, b), do: Decimal.add(a, b)
-
-  defp add_int(nil, b), do: b
-  defp add_int(a, nil), do: a
-  defp add_int(a, b), do: a + b
 end
