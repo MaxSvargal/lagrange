@@ -1,4 +1,5 @@
 defmodule Axonn.Secrets do
+  use Boundary, top_level?: true, check: [in: false, out: false]
   @moduledoc """
   Supplies AshAuthentication's token signing secrets: the configured secret
   for users, and a key derived from it for operators.

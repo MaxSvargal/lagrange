@@ -153,18 +153,19 @@ defmodule Gatehouse.Gates do
     rest
   end
 
-  defp plan_step(%Step{scope: scope} = step, :diff, planner) when is_binary(scope),
-    do: plan_step(step, changed(), planner)
+  defp plan_step(step, changed, planner) do
+    scoped? = Gatehouse.Planner.scoped?(step)
+    changed = if changed == :diff and scoped?, do: changed(), else: changed
 
-  defp plan_step(%Step{scope: scope} = step, changed, planner)
-       when is_binary(scope) and is_list(changed) do
-    case planner.(scope, changed) do
-      :skip -> %Result{step: step, status: :unaffected}
-      {:run, argv} -> timed(step, argv)
+    if scoped? and is_list(changed) do
+      case Gatehouse.Planner.plan(step, changed, planner) do
+        :skip -> %Result{step: step, status: :unaffected}
+        {:run, argv} -> timed(step, argv)
+      end
+    else
+      timed(step, [])
     end
   end
-
-  defp plan_step(step, _changed, _planner), do: timed(step, [])
 
   defp timed(step, argv) do
     Mix.shell().info([:cyan, "==> #{step.name}", :reset])
@@ -386,18 +387,22 @@ defmodule Gatehouse.Gates do
     end
   end
 
-  defp passed_earlier?(%Step{name: name, scope: scope}, recorded, tree, root, planner) do
+  defp passed_earlier?(%Step{name: name} = step, recorded, tree, root, planner) do
     trees = Map.get(recorded, name, [])
 
     tree != nil and
       (tree in trees or
-         (is_binary(scope) and Enum.any?(trees, &unaffected?(scope, &1, tree, root, planner))))
+         (Gatehouse.Planner.scoped?(step) and
+            Enum.any?(trees, &unaffected?(step, &1, tree, root, planner))))
   end
 
-  defp unaffected?(scope, from, to, root, planner) do
+  defp unaffected?(step, from, to, root, planner) do
     case System.cmd("git", ["diff", "--name-only", from, to], cd: root, stderr_to_stdout: true) do
-      {out, 0} -> planner.(scope, String.split(out, "\n", trim: true)) == :skip
-      _ -> false
+      {out, 0} ->
+        Gatehouse.Planner.plan(step, String.split(out, "\n", trim: true), planner) == :skip
+
+      _ ->
+        false
     end
   end
 

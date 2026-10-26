@@ -1,4 +1,5 @@
 defmodule Mix.Tasks.Gatehouse.Durations do
+  use Boundary, classify_to: Gatehouse
   @shortdoc "Prints recorded test durations"
   @moduledoc """
   Prints the 25 slowest recorded test files, or with `--tests` the 25 slowest

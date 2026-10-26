@@ -1,6 +1,8 @@
 defmodule Axonn.Verification.Violated do
   @moduledoc "A check that does not hold, raised in `:assert` mode (`verification/FR-004`)."
 
+  use Boundary, top_level?: true, check: [in: false, out: false]
+
   use Splode.Error, fields: [:subject, :check, :function, :example], class: :unknown
 
   @impl true

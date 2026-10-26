@@ -1443,6 +1443,96 @@ A browser that has signed in to an address SHALL be remembered for a year in a s
 - **WHEN** a request carrying `x-forwarded-for: 203.0.113.9` connects from the loopback address, and another carrying the same header connects from `198.51.100.2`
 - **THEN** the first is counted as `203.0.113.9` and the second as `198.51.100.2`
 
+### Requirement: `accounts/FR-050` — binding to an organization is refused to a non-member by every path
+
+A session SHALL be bound to one organization at a time. Binding to an
+organization the user is not a member of SHALL be refused by every path that
+can bind: the request pipeline, a hand-constructed request and a socket
+reconnect. The refusal SHALL never fall back to another organization.
+
+#### Scenario: a hand-constructed request naming a non-membered organization is refused {#accounts/FR-050/S1}
+- **WHEN** a signed-in user names an organization they are not a member of
+- **THEN** the request is refused and the session stays unbound
+
+#### Scenario: a reconnect after the membership was withdrawn is refused {#accounts/FR-050/S2}
+- **WHEN** a membership is withdrawn while the user's socket is down and the socket reconnects
+- **THEN** the reconnect is refused and no scope is built
+
+### Requirement: `accounts/FR-051` — the default organization is decided by the number of memberships
+
+When the session names no organization, a single membership SHALL bind
+without asking, none SHALL refuse with a stated outcome and not a default,
+and several SHALL leave the choice to the person.
+
+#### Scenario: a single membership binds {#accounts/FR-051/S1}
+- **WHEN** a user with exactly one membership has no organization named in the session
+- **THEN** that organization is the default
+
+#### Scenario: no membership is refused, not defaulted {#accounts/FR-051/S2}
+- **WHEN** a user with no membership has no organization named in the session
+- **THEN** the binding is refused as `no_memberships` and nothing is created
+
+#### Scenario: several memberships ask {#accounts/FR-051/S3}
+- **WHEN** a user with several memberships has no organization named in the session
+- **THEN** the binding is refused as `organization_not_chosen`
+
+### Requirement: `accounts/FR-052` — switching organizations leaves nothing of the old one reachable
+
+Binding is per session. After a session switches from one organization to
+another, nothing of the first SHALL be reachable from it, and two sessions of
+one user bound to two organizations SHALL not see each other's data.
+
+#### Scenario: the old organization's project is not reachable by its identifier {#accounts/FR-052/S1}
+- **WHEN** a session switches from organization A to B and requests A's project by its identifier
+- **THEN** the project is not served
+
+#### Scenario: two sessions of one user do not cross {#accounts/FR-052/S2}
+- **WHEN** one user holds a session bound to A and another bound to B
+- **THEN** each sees only its own organization's data
+
+### Requirement: `accounts/FR-053` — a withdrawn membership stops an open session
+
+Withdrawing a membership SHALL stop the user's open session in that
+organization within five seconds, without a reload. An organization leaving
+`active` SHALL stop it with a reason distinct from a withdrawal. Sessions
+bound to another organization SHALL be unaffected. A membership state the
+session cannot determine SHALL fail toward refusal.
+
+#### Scenario: a withdrawal stops the open session {#accounts/FR-053/S1}
+- **WHEN** a membership is withdrawn while the user's session in that organization is open
+- **THEN** the session stops within five seconds with no action from the user
+
+#### Scenario: a session bound elsewhere keeps serving {#accounts/FR-053/S2}
+- **WHEN** a membership in organization A is withdrawn
+- **THEN** the same user's session bound to organization B keeps serving
+
+#### Scenario: a withdrawal and a suspension give distinct reasons {#accounts/FR-053/S3}
+- **WHEN** a session stops because of a withdrawal, and another because its organization left `active`
+- **THEN** the two reasons differ
+
+#### Scenario: an indeterminate state refuses {#accounts/FR-053/S4}
+- **WHEN** a session has no scope to decide its membership by
+- **THEN** it is halted
+
+### Requirement: `accounts/FR-054` — membership decides only whether a scope may be built
+
+Membership SHALL decide whether a scope may be built and SHALL filter no
+data. Identity resources (users, memberships) SHALL never be tenant-scoped.
+
+#### Scenario: identity resources are not tenant-scoped {#accounts/FR-054/S1}
+- **WHEN** the multitenancy strategy of `Axonn.Accounts.User` and `Axonn.Accounts.Membership` is read
+- **THEN** neither is tenant-scoped
+
+### Requirement: `accounts/FR-055` — the unavailable page offers organization creation
+
+The 503 page shown to an account whose only organization is provisioning
+SHALL carry the creation form, so the person is never left without a way
+forward.
+
+#### Scenario: the 503 carries the creation form {#accounts/FR-055/S1}
+- **WHEN** an account with one provisioning organization is refused with a 503
+- **THEN** the page holds the organization creation form
+
 ## Declared contract
 
 The declared contract is in [`contract.md`](contract.md), generated by `mix openspec.ash.sync` from the Ash DSL.

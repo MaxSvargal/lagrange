@@ -13,7 +13,9 @@ defmodule Axonn.ModelAccess do
   `tenant_ref` is an opaque string, not a foreign key, so the row outlives
   the tenant.
   """
-  use Ash.Domain
+
+  use Axonn.Domain,
+    boundary: [check: [in: false, out: false]]
 
   defmodule CredentialProblem do
     @moduledoc """

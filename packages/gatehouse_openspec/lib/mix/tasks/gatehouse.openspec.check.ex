@@ -1,4 +1,5 @@
 defmodule Mix.Tasks.Gatehouse.Openspec.Check do
+  use Boundary, classify_to: Gatehouse.OpenSpec
   @shortdoc "Runs every OpenSpec process check"
   @moduledoc """
   Runs each check of `Gatehouse.OpenSpec.checks/0` over the `openspec:` tree

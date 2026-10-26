@@ -51,7 +51,7 @@ A lower context offers an extension point and a higher one fills it from
 `config/config.exs`: a tenant's lifecycle (`Axonn.Tenancy.Lifecycle`), Routing's view of environments
 (`Axonn.Routing.Targets`, implemented by `Axonn.Hosting.RoutingTargets`), and
 the destinations of upward `belongs_to`s (`environment_resource:`,
-`project_resource:`, `member_resource:`). `Ops.DomainGraph.upward/2` reports
+`project_resource:`, `member_resource:`). `Gatehouse.Graph.Contexts.upward/2` reports
 an upward edge; the baseline test fails on one outside its allowance.
 
 Mix tasks: operator tasks (seeds, db roles, operators) are in `lib/mix/tasks/`; process tasks (`openspec.*`, `mutants.*`, `verify.change`, `axonn.run.trace`, `axonn.run.timeline`, diff scoping for `precommit`) in `dev/mix_tasks/`; test infrastructure (`axonn.test.container`, `axonn.test.db`) in `test/mix_tasks/`.
@@ -94,7 +94,7 @@ It may not depend on `axonn_web`. Capability: `admin-console`.
 | `packages/axonn_web_kit/` | The web framework (`AxonnWeb.*` base and `AxonnWebKit.*`): `axonn_web.ex`, the studio shell `lib/axonn_web/shell/` (`studio/FR-401`; UI kit in `shell/ui/`, names no product module), sign-in and passkeys (`auth/`, `auth_controller.ex`, `live/passkeys_live.ex`), organization and invitation controllers, `plugs/`, live hooks, `interaction.ex` (interaction tiers), layouts, the internal endpoint, `gettext.ex` (reads `apps/axonn_web/priv/gettext`); downloads, security headers, origins, live revocation, passkey JS. `~p` paths verify against the router `config :axonn_web, AxonnWeb, router:` names (`AxonnWebKit.Routes`) |
 | `openspec/specs/<capability>/` | How the system behaves today |
 | `openspec/changes/` | Work in flight; `archive/` is frozen history, hidden from `rg`/`Grep` by `.ignore` (`rg --no-ignore-dot` reaches it; `archive/INDEX.tsv` maps an id to its change; `git grep … ':!openspec/changes/archive'`) |
-| `ops/scripts/` | The git merge driver `bookkeeping_merge.exs`, `shellcheck.sh` |
+| `ops/scripts/` | The git merge driver `bookkeeping_merge.exs`, `shellcheck.sh`, `ansible-lint.sh` |
 | `ops/` | `axonn_ops`: Axonn's gates (`Ops.Gates`), planner, source rules and graph sources; the `mix ops.*` tasks (`ops.domain_graph`, `ops.context_exports`, `ops.layers`, `ops.reference_layers`, `ops.domain_inventory`) |
 | `packages/gatehouse/`, `packages/gatehouse_openspec/` | The dev tooling the root aliases call (gates, tests, mutation, `Gatehouse.Graph`) and its OpenSpec checks; configured by `.gatehouse.exs` |
 | `.loop/` | What the pawl runner reads |

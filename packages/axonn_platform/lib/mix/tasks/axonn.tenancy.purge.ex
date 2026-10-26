@@ -1,4 +1,5 @@
 defmodule Mix.Tasks.Axonn.Tenancy.Purge do
+  use Boundary, classify_to: Axonn.Tenancy
   @shortdoc "Queues the content purge for an organization already finalized"
 
   @moduledoc """

@@ -49,6 +49,15 @@ defmodule Axonn.Engine.VocabularyTest do
     end
   end
 
+  @tag subject: "Axonn.Engine.Vocabulary.cast_stored/2#listed"
+  test "every listed value, retired roles included, reads from its stored string" do
+    for type <- @vocabularies, value <- type.values() do
+      assert Ash.Type.cast_stored(type, Atom.to_string(value), []) == {:ok, value}
+    end
+
+    assert Ash.Type.cast_stored(Role, nil, []) == {:ok, nil}
+  end
+
   @tag subject: "Axonn.Engine.Vocabulary.cast_stored/2#retired"
   test "a stored word the registry no longer lists still reads, with a label" do
     assert {:ok, :ok} = Ash.Type.cast_stored(Role, "ok", [])

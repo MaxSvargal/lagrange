@@ -1,4 +1,5 @@
 defmodule Mix.Tasks.Gatehouse.Openspec.IdNext do
+  use Boundary, classify_to: Gatehouse.OpenSpec
   @shortdoc "Prints the next free requirement ids of a capability"
   @moduledoc """
   Prints the next free `CAPABILITY/FR-NNN` ids, counting every id the specs

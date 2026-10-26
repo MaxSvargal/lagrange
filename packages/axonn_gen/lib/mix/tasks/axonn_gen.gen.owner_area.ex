@@ -1,5 +1,6 @@
 if Code.ensure_loaded?(Igniter.Mix.Task) do
   defmodule Mix.Tasks.AxonnGen.Gen.OwnerArea do
+    use Boundary, classify_to: AxonnGen
     @example "mix axonn_gen.gen.owner_area"
     @moduledoc """
     Adds the owner area: `/owner` behind `ADMIN_PASSWORD`, the `:owner`

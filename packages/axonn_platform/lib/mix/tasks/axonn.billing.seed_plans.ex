@@ -1,4 +1,5 @@
 defmodule Mix.Tasks.Axonn.Billing.SeedPlans do
+  use Boundary, classify_to: Axonn.Billing
   @shortdoc "Writes the plans in priv/billing/plans.yaml into billing_plans"
 
   @moduledoc """

@@ -1,4 +1,5 @@
 defmodule Mix.Tasks.Gatehouse.Openspec.Status do
+  use Boundary, classify_to: Gatehouse.OpenSpec
   @shortdoc "Fails when a change's status is missing, unknown or contradicts its tasks"
   @moduledoc """
   Fails when a change's `status:` is missing, outside the configured

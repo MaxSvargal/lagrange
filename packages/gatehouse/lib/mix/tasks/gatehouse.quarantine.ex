@@ -1,4 +1,5 @@
 defmodule Mix.Tasks.Gatehouse.Quarantine do
+  use Boundary, classify_to: Gatehouse
   @shortdoc "Runs quarantined tests and checks their tags"
   @moduledoc """
   Runs each suite's quarantined tests and prints their outcomes; it never

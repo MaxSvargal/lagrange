@@ -3,7 +3,10 @@ defmodule Axonn.Observability do
   Telemetry derived from declarations (`observability/FR-001`..`FR-008`):
   the span door, the metric list, the alert rules and the funnel rows.
   """
-  use Ash.Domain, otp_app: :axonn
+
+  use Axonn.Domain,
+    ash: [otp_app: :axonn],
+    boundary: [check: [in: false, out: false]]
 
   require Ash.Query
 

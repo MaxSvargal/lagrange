@@ -1,4 +1,5 @@
 defmodule Axonn.Platform.Drain do
+  use Boundary, top_level?: true, check: [in: false, out: false]
   @moduledoc """
   A release slot's hand-over (`deployment/FR-070`, `deployment/FR-071`).
 

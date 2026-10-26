@@ -1,5 +1,6 @@
 if Mix.env() == :test do
   defmodule AxonnWeb.Surface.Test do
+    use Boundary, check: [in: false, out: false]
     @moduledoc """
     The derived surface suites (`verification/FR-029`): a registry of the
     generic renderers, each with the declarations it draws and the suite

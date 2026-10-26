@@ -1,0 +1,173 @@
+defmodule Axonn.Platform.BackupsContainerTest do
+  @moduledoc """
+  `deployment/FR-041`, `deployment/FR-042`: the backups role's scripts against
+  PostgreSQL 18, pgBackRest, rclone, restic and Garage in
+  `docker/Dockerfile.backups`, run once by `docker/backups-scenario.sh`.
+  """
+  use ExUnit.Case, async: true
+
+  @moduletag :integration_docker
+  @moduletag timeout: 1_800_000
+
+  @root Path.expand("../../..", __DIR__)
+  @image "axonn-backups-test"
+
+  setup_all do
+    {_built, 0} =
+      System.cmd(
+        "docker",
+        ["build", "-q", "-t", @image, "-f", "docker/Dockerfile.backups", "docker"],
+        cd: @root,
+        stderr_to_stdout: true
+      )
+
+    {out, code} =
+      System.cmd(
+        "docker",
+        [
+          "run",
+          "--rm",
+          "--network",
+          "none",
+          "--tmpfs",
+          "/drill-small:size=64m",
+          "-v",
+          "#{@root}/ops/ansible/roles:/roles:ro",
+          "-v",
+          "#{@root}/docker/backups-scenario.sh:/scenario.sh:ro",
+          @image,
+          "bash",
+          "/scenario.sh"
+        ],
+        stderr_to_stdout: true
+      )
+
+    facts =
+      for "fact " <> fact <- String.split(out, "\n"), into: %{} do
+        [key, value] = String.split(fact, "=", parts: 2)
+        {key, String.trim(value)}
+      end
+
+    assert code == 0, out
+    assert facts["done"] == "1", out
+    {:ok, facts: facts, log: out}
+  end
+
+  @tag scenario: "deployment/FR-041/S1/stanzas-and-check"
+  test "pgBackRest creates each stanza once and its check passes", %{facts: f, log: log} do
+    for stanza <- ["platform", "tenants"] do
+      assert f["stanza_created_#{stanza}"] == "1", log
+      assert f["stanza_again_#{stanza}"] == "1", log
+      assert f["check_#{stanza}"] == "0", log
+    end
+
+    assert f["full_backups"] == "0", log
+  end
+
+  @tag scenario: "deployment/FR-041/S1/point-in-time"
+  test "deployment/FR-041/S1 -- a deleted row comes back from a point in time", %{
+    facts: f,
+    log: log
+  } do
+    assert f["pitr_exit"] == "0", log
+    assert f["pitr_row"] == "1", log
+    assert f["pitr_archive_mode"] == "off", log
+  end
+
+  @tag scenario: "deployment/FR-041/S2/container"
+  test "deployment/FR-041/S2 -- the copies hold no plaintext", %{facts: f, log: log} do
+    assert String.to_integer(f["raw_files"]) > 0, log
+    assert f["plaintext_hits"] == "0", log
+  end
+
+  @tag scenario: "deployment/FR-041/S4/container"
+  test "deployment/FR-041/S4 -- a deleted asset is recovered within retention", %{
+    facts: f,
+    log: log
+  } do
+    assert f["objects_sync_exit"] == "0", log
+    assert f["objects_restore_exit"] == "0", log
+    assert f["objects_recovered"] == "1", log
+    assert f["objects_history_after_retention"] == "0", log
+  end
+
+  @tag scenario: "deployment/FR-041/S1/workspace-snapshot"
+  test "a project workspace comes back from its snapshot with git fsck clean", %{
+    facts: f,
+    log: log
+  } do
+    assert f["files_snapshot_exit"] == "0", log
+    assert f["files_restore_exit"] == "0", log
+    assert f["files_fsck"] == "0", log
+    assert f["files_head"] == "1", log
+  end
+
+  @tag scenario: "deployment/FR-041/S1/in-place-restore-refused"
+  test "an in-place restore with the platform running is refused naming the unit", %{
+    facts: f,
+    log: log
+  } do
+    for kind <- ["files", "cluster"] do
+      assert f["refusal_#{kind}_exit"] == "1", log
+      assert f["refusal_#{kind}"] =~ "axonn.service is running", log
+    end
+  end
+
+  @tag scenario: "deployment/FR-042/S1/container"
+  test "deployment/FR-042/S1 -- a healthy drill under write load passes and records its times",
+       %{facts: f, log: log} do
+    assert f["drill_exit"] == "0", log
+    last = Jason.decode!(f["drill_last"])
+    assert last["result"] == "ok"
+    assert Map.keys(last["restore_seconds"]) |> Enum.sort() == ["platform", "tenants"]
+    assert f["drill_left_running"] == "0", log
+  end
+
+  @tag scenario: "deployment/FR-042/S1/scratch-pushes-nothing"
+  test "the drill's scratch clusters push nothing into production's archive", %{
+    facts: f,
+    log: log
+  } do
+    assert f["archive_foreign_timelines"] == "0", log
+  end
+
+  @tag scenario: "deployment/FR-042/S3/container"
+  test "deployment/FR-042/S3 -- a modified or lost ledger row fails naming database, table and both checksums",
+       %{facts: f, log: log} do
+    for kind <- ["modified", "deleted"] do
+      assert f["drill_#{kind}_exit"] == "1", log
+
+      assert f["drill_#{kind}"] =~
+               ~r/platform\/axonn: ledger public\.consumption_records checksum [0-9a-f]{32} differs from production's [0-9a-f]{32}/,
+             log
+    end
+
+    assert f["drill_signal"] =~ "signal=restore-drill state=fail detail=platform/axonn: ledger",
+           log
+
+    assert f["drill_signal"] =~ "user.err", log
+  end
+
+  @tag scenario: "deployment/FR-042/S4/container"
+  test "deployment/FR-042/S4 -- a drill that does not fit reports both numbers and production answers",
+       %{facts: f, log: log} do
+    assert f["drill_small_exit"] == "1", log
+
+    assert f["drill_small"] =~ ~r/did not run: \d+ bytes free under \/drill-small, \d+ needed/,
+           log
+
+    assert f["production_answers"] == "11", log
+  end
+
+  @tag scenario: "deployment/FR-042/S2/container"
+  test "deployment/FR-042/S2 -- a hole in the WAL archive fails the drill naming the cluster and the range",
+       %{facts: f, log: log} do
+    assert f["hole_setup"] == "0", log
+    assert f["hole_segment"] =~ ~r/^[0-9A-F]{24}$/, log
+    assert f["drill_hole_exit"] == "1", log
+
+    assert f["drill_hole"] =~
+             ~r/tenants: the WAL archive has a hole: recovery stopped at \S+, missing .+ \.\. .+ \(restore point drill-\d+\)/,
+           log
+  end
+end

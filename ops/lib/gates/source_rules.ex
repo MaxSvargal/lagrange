@@ -8,32 +8,42 @@ defmodule Ops.Gates.SourceRules do
 
   @root Path.expand("../../..", __DIR__)
   @lib "{apps,packages}/*/lib/**/*.ex"
-  @modules ~w(core web ash_way adapter_readers studio_timers telemetry consumption_rows owner_lookup outside_calls smoke_files journey_waits stage_kills test_hygiene platform_mechanics shell form_recovery)
+  @seams Path.join(@root, "ops/seams.exs")
   @rules [
     Ops.Gates.SourceRules.Core,
-    Ops.Gates.SourceRules.Web,
     Ops.Gates.SourceRules.AshWay,
-    Ops.Gates.SourceRules.AdapterReaders,
-    Ops.Gates.SourceRules.StudioTimers,
     Ops.Gates.SourceRules.Telemetry,
-    Ops.Gates.SourceRules.ConsumptionRows,
     Ops.Gates.SourceRules.OwnerLookup,
     Ops.Gates.SourceRules.OutsideCalls,
-    Ops.Gates.SourceRules.SmokeFiles,
-    Ops.Gates.SourceRules.JourneyWaits,
     Ops.Gates.SourceRules.StageKills,
     Ops.Gates.SourceRules.TestHygiene,
     Ops.Gates.SourceRules.PlatformMechanics,
     Ops.Gates.SourceRules.Shell,
-    Ops.Gates.SourceRules.FormRecovery
+    Ops.Gates.ProductRules.Core,
+    Ops.Gates.ProductRules.Web,
+    Ops.Gates.ProductRules.AdapterReaders,
+    Ops.Gates.ProductRules.StudioTimers,
+    Ops.Gates.ProductRules.ConsumptionRows,
+    Ops.Gates.ProductRules.SmokeFiles,
+    Ops.Gates.ProductRules.JourneyWaits,
+    Ops.Gates.ProductRules.FormRecovery
   ]
 
   @doc "The glob of every app's and package's `lib/` modules."
   def lib, do: @lib
 
+  @doc "The files the seam rule `name` permits, from `ops/seams.exs`."
+  def seam(name) do
+    {seams, _binding} = Code.eval_file(@seams)
+    Map.fetch!(seams, name)
+  end
+
+  @doc "The rule modules, the framework's here and the product's under `Ops.Gates.ProductRules`."
+  def modules, do: @rules
+
   @doc "Loads the rule modules."
   def load do
-    for name <- @modules, do: Code.ensure_loaded!(Module.concat(__MODULE__, Macro.camelize(name)))
+    Enum.each(@rules, &Code.ensure_loaded!/1)
 
     :ok
   end

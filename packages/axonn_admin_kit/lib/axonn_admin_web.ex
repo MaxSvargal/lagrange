@@ -4,6 +4,7 @@ defmodule AxonnAdminWeb do
   `:html`, `:live_view` and so on. Keep the quoted blocks to imports, uses
   and aliases.
   """
+  use Boundary, check: [in: false, out: false]
 
   @endpoint Application.compile_env!(:axonn_admin_kit, :endpoint)
 

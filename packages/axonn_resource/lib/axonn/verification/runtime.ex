@@ -8,6 +8,8 @@ defmodule Axonn.Verification.Runtime do
   configured recorder, and the caller's work goes on.
   """
 
+  use Boundary, top_level?: true, check: [in: false, out: false]
+
   require Logger
 
   alias Axonn.Verification.Violated

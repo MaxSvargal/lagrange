@@ -9,6 +9,7 @@ defmodule AxonnCanvas.MixProject do
       version: @version,
       elixir: "~> 1.18",
       start_permanent: false,
+      compilers: [:boundary | Mix.compilers()],
       deps: deps(),
       lockfile: lockfile(),
       deps_path: deps_path(),
@@ -42,6 +43,7 @@ defmodule AxonnCanvas.MixProject do
 
   defp deps do
     [
+      {:boundary, "~> 0.10", runtime: false},
       {:gatehouse, path: "../../packages/gatehouse", only: :test},
       {:jason, "~> 1.2"},
       {:lazy_html, "~> 0.1"},

@@ -1,5 +1,6 @@
 if Code.ensure_loaded?(Igniter.Mix.Task) do
   defmodule Mix.Tasks.AxonnGen.Upgrade do
+    use Boundary, classify_to: AxonnGen
     @example "mix axonn_gen.upgrade 0.1.0 1.0.0"
     @moduledoc """
     Upgrades an application from one SDK version to another
@@ -70,7 +71,9 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
             content,
             "\\1plug Phoenix.CodeReloader, reloader: &AxonnApp.LastGoodBuild.reload/2"
           )
-        end, format?: false)
+        end,
+        format?: false
+      )
       |> edit_source(
         "config/dev.exs",
         &Regex.replace(@debug_errors, &1, "\\1debug_errors: false"),

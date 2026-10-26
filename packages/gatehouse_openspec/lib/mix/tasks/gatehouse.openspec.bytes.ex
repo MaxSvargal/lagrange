@@ -1,4 +1,5 @@
 defmodule Mix.Tasks.Gatehouse.Openspec.Bytes do
+  use Boundary, classify_to: Gatehouse.OpenSpec
   @shortdoc "Reports each living spec over its byte ceiling or with no row"
   @moduledoc """
   Reports each living `spec.md` larger than its row in the `bytes:`

@@ -1,4 +1,5 @@
 defmodule Mix.Tasks.Gatehouse.Run do
+  use Boundary, classify_to: Gatehouse
   @shortdoc "Runs a gate's steps"
   @moduledoc """
   Runs the steps of the gate `.gatehouse.exs` names under `gates:`.

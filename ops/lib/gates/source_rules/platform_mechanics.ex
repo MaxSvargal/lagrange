@@ -57,7 +57,9 @@ defmodule Ops.Gates.SourceRules.PlatformMechanics do
     read =
       for rel <- files(root, @libs),
           {:ok, side} <- [side(rel)],
-          do: {side, Gatehouse.SourceCache.fetch(__MODULE__, :lib, Path.join(root, rel), &lib_scan/1)}
+          do:
+            {side,
+             Gatehouse.SourceCache.fetch(__MODULE__, :lib, Path.join(root, rel), &lib_scan/1)}
 
     scans = for {side, %{modules: modules}} <- read, m <- modules, do: Map.put(m, :side, side)
     api = for {:product, %{calls: calls}} <- read, call <- calls, into: MapSet.new(), do: call
@@ -107,7 +109,9 @@ defmodule Ops.Gates.SourceRules.PlatformMechanics do
 
             {{:., dot, [{:__aliases__, _, _} = module, fun]}, meta, args} = node, acc
             when is_atom(fun) and is_list(args) ->
-              found = reach(node, aliases, tables) ++ api_reach(module, fun, meta, aliases, tables)
+              found =
+                reach(node, aliases, tables) ++ api_reach(module, fun, meta, aliases, tables)
+
               {{{:., dot, [:receiver, fun]}, meta, args}, found ++ acc}
 
             node, acc ->
@@ -457,9 +461,14 @@ defmodule Ops.Gates.SourceRules.PlatformMechanics do
   defp job_reaches(args, meta, aliases, tables) do
     named =
       Enum.flat_map(args, fn
-        {:__aliases__, _, _} = node -> [expand(node, aliases)]
-        opts when is_list(opts) -> if Keyword.keyword?(opts), do: worker_opt(opts, aliases), else: []
-        _ -> []
+        {:__aliases__, _, _} = node ->
+          [expand(node, aliases)]
+
+        opts when is_list(opts) ->
+          if Keyword.keyword?(opts), do: worker_opt(opts, aliases), else: []
+
+        _ ->
+          []
       end)
 
     workers =

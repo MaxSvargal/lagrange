@@ -10,6 +10,7 @@ defmodule AxonnPayments.MixProject do
       elixir: "~> 1.17",
       elixirc_paths: elixirc_paths(Mix.env()),
       start_permanent: false,
+      compilers: [:boundary | Mix.compilers()],
       deps: deps(),
       lockfile: lockfile(),
       description:
@@ -64,6 +65,7 @@ defmodule AxonnPayments.MixProject do
 
   defp deps do
     [
+      {:boundary, "~> 0.10", runtime: false},
       {:gatehouse, path: "../gatehouse", only: :test},
       {:axonn_test_kit, path: "../axonn_test_kit", only: :test},
       {:req, "~> 0.5"},

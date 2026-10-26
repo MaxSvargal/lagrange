@@ -16,14 +16,15 @@ defmodule Ops.Gates.SourceRules.TestHygiene do
   @tests [
     "apps/*/test/**/*.{ex,exs}",
     "apps/*/dev/test_kit/**/*.ex",
-    "packages/*/test/**/*.{ex,exs}"
+    "packages/*/test/**/*.{ex,exs}",
+    "ops/test/**/*.{ex,exs}"
   ]
   @product_apps ["apps/axonn", "apps/axonn_web", "apps/axonn_admin"]
   @practices "docs/agents/testing-practices.md"
   @since "hold-every-test-tree-to-one-hygiene-rule-set"
   @permitted %{
     internet_host: %{
-      "apps/axonn/test/promoted/hold_every_test_tree_to_one_hygiene_rule_set/test_hygiene_test.exs" =>
+      "ops/test/promoted/hold_every_test_tree_to_one_hygiene_rule_set/test_hygiene_test.exs" =>
         "the hygiene graders write each row's hit into the trees they check",
       "apps/axonn/test/promoted/take_payments_through_ameriabank/ameriabank_bindings_test.exs" =>
         "the bank's SOAP namespace URIs, never dialed",
@@ -31,21 +32,17 @@ defmodule Ops.Gates.SourceRules.TestHygiene do
         "the bank's SOAP namespace URIs, never dialed"
     },
     put_env: %{
-      "apps/axonn/test/promoted/stand_up_the_production_host/support/host_grader.ex" =>
-        "ExSandbox reads its Beam config from the node's env, which no per-process config reaches",
       "apps/axonn/test/promoted/take_payments_through_ameriabank/support/ameriabank_env.ex" =>
         "axonn_payments reads :providers and :fake from the node's env, which no per-process config reaches"
     },
     sleep: %{
-      "apps/axonn/test/promoted/stand_up_the_production_host/stand_up_the_production_host_test.exs" =>
-        "the memory drills wait on the kernel's reclaim, which sends no event",
       "apps/axonn/test/promoted/extract_the_dev_tooling_into_the_framework/generated_app_gates_test.exs" =>
         "the generated-app gate graders write a sleeping test for the hygiene check to find",
       "apps/axonn/test/promoted/let_the_kit_drive_stages/kit_settles_stages_test.exs" =>
         "the stage-cap graders hold slots with sleeping stages",
       "apps/axonn/test/promoted/hold_every_test_tree_to_one_hygiene_rule_set/generated_app_advice_test.exs" =>
         "the hygiene graders write each row's hit into the trees they check",
-      "apps/axonn/test/promoted/hold_every_test_tree_to_one_hygiene_rule_set/test_hygiene_test.exs" =>
+      "ops/test/promoted/hold_every_test_tree_to_one_hygiene_rule_set/test_hygiene_test.exs" =>
         "the hygiene graders write each row's hit into the trees they check"
     },
     support_require: %{
@@ -91,6 +88,10 @@ defmodule Ops.Gates.SourceRules.TestHygiene do
       "apps/axonn_admin/test/support/conn_case.ex" => "the case template that declares it",
       "apps/axonn_web/test/axonn_web/browser/studio_shell_test.exs" =>
         "a browser helper module beside the test, on no case template"
+    },
+    os_env: %{
+      "apps/axonn/test/contract/maintenance_switches_test.exs" =>
+        "reads config/runtime.exs, which reads the switches from the OS environment"
     },
     wall_clock: %{
       "packages/axonn_engine/lib/axonn/engine/clock.ex" =>

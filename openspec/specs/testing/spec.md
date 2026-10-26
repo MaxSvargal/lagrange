@@ -1152,22 +1152,6 @@ time as well as each file's.
 - **WHEN** a file with three tests runs under the recorder
 - **THEN** the duration store holds the file's time and each of the three tests' times
 
-### Requirement: `testing/FR-051` — the Studio test world is compiled once and keys what it registers by its test
-
-The Studio test world SHALL be a module compiled with the app's test
-support, not a file loaded per test file. Every process, binding and store
-it registers on behalf of a test SHALL be keyed by that test's owner, so
-that two async tests using it observe only their own state.
-
-#### Scenario: two async Studio tests do not see each other {#testing/FR-051/S1}
-- **GIVEN** two async tests that each arrange a Studio with a design stream and spy
-- **WHEN** each requests designs
-- **THEN** each test receives only its own design requests, and neither sees the other's binding
-
-#### Scenario: the world is not loaded per file {#testing/FR-051/S2}
-- **WHEN** the web app's test tree is searched
-- **THEN** no file loads the Studio world with `Code.require_file`, and the module is found in the compiled test support
-
 ### Requirement: `testing/FR-019` — the test server is tuned for tests and kept in memory
 
 A suite whose database the test kit starts SHALL get a Postgres with

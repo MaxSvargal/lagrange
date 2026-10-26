@@ -4,6 +4,8 @@ defmodule Axonn.AshOpts do
   authorization: `:scope`, `:actor` and `:authorize?`.
   """
 
+  use Boundary, top_level?: true, check: [in: false, out: false]
+
   @keys [:scope, :actor, :authorize?]
 
   @doc "Keeps only the `:scope`, `:actor` and `:authorize?` entries of `opts`."

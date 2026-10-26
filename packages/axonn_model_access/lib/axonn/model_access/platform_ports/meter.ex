@@ -1,5 +1,7 @@
 defmodule Axonn.Platform.Ports.Meter do
   @moduledoc "`Axonn.Engine.Meter` over `Axonn.Metering` and `Axonn.Billing` (`agents/FR-442`)."
+
+  use Boundary, top_level?: true, check: [in: false, out: false]
   @behaviour Axonn.Engine.Meter
 
   alias Axonn.Metering

@@ -253,10 +253,10 @@ defmodule Ops.ContextBrief do
   @doc "The `precommit` steps whose scope covers `files`, or that run whole, with their fixes."
   def gates(files, planner) do
     for step <- Ops.Gates.list(:precommit),
-        step.scope == nil or planner.(step.scope, files) != :skip do
+        Gatehouse.Planner.plan(step, files, planner) != :skip do
       %{
         step: step.name,
-        scope: if(step.scope, do: "diff", else: "whole"),
+        scope: if(Gatehouse.Planner.scoped?(step), do: "diff", else: "whole"),
         fix: Gatehouse.Gates.fix_text(step.fix)
       }
     end

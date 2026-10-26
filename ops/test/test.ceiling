@@ -1,0 +1,3 @@
+# ops/test's test-hygiene rows (testing/FR-053). A count only falls.
+hygiene_internet_host 1 # change: move-gate-machinery-into-gatehouse
+hygiene_sleep 2 # change: move-gate-machinery-into-gatehouse

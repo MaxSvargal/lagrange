@@ -1,4 +1,5 @@
 defmodule Axonn.Poll do
+  use Boundary, top_level?: true, check: [in: false, out: false]
   @moduledoc """
   Asks a question again until it is answered or a deadline passes.
 

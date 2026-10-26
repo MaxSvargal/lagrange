@@ -1,5 +1,6 @@
 defmodule KitTest do
   @moduledoc "The small product the kit's examples test: its readers are the kit's own."
+  use Boundary, top_level?: true, check: [in: false, out: false]
 
   @doc "The greeting the product is configured with."
   def greeting, do: AxonnTestKit.Config.get_env(:axonn_test_kit, :greeting)

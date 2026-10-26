@@ -40,4 +40,11 @@ defmodule Axonn.DomainTest do
 
     assert [%{opts: [check: [in: false, out: false]]}] = domain.__info__(:attributes)[Boundary]
   end
+
+  @tag scenario: "verification/FR-086/S3"
+  test "a domain with no boundary option does not compile" do
+    assert_raise ArgumentError, ~r/requires `boundary:`/, fn ->
+      compile("use Axonn.Domain, ash: [validate_config_inclusion?: false]")
+    end
+  end
 end

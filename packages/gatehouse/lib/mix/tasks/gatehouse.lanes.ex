@@ -1,4 +1,5 @@
 defmodule Mix.Tasks.Gatehouse.Lanes do
+  use Boundary, classify_to: Gatehouse
   @shortdoc "Runs the test lanes side by side"
   @moduledoc """
   Runs every lane of the `tests: [lanes:]` table side by side, partitioned.

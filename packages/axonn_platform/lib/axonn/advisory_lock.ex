@@ -1,4 +1,5 @@
 defmodule Axonn.AdvisoryLock do
+  use Boundary, top_level?: true, check: [in: false, out: false]
   @moduledoc """
   A Postgres transaction-scoped advisory lock: the one lock every node of the
   platform already shares. It belongs to no domain; each caller brings its own

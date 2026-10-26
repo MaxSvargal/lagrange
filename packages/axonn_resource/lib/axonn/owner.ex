@@ -9,6 +9,8 @@ defmodule Axonn.Owner do
   there is no owner.
   """
 
+  use Boundary, check: [in: false, out: false]
+
   if Mix.env() == :test do
     alias AxonnTestKit.Owner
 

@@ -82,7 +82,7 @@ defmodule Ops.Layers do
         fn file ->
           path = Path.join(root, file)
 
-          {file, Ops.ContextExports.defined(path), references(path),
+          {file, Gatehouse.Graph.References.defined(path), references(path),
            Gatehouse.Graph.References.tiers(path)}
         end,
         timeout: :infinity

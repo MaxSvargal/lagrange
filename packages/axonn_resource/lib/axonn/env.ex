@@ -8,6 +8,8 @@ defmodule Axonn.Env do
   `System.get_env/0`.
   """
 
+  use Boundary, top_level?: true, check: [in: false, out: false]
+
   if Mix.env() == :test do
     @doc "The value of the variable `name`, or `default`."
     @spec get(String.t(), String.t() | nil) :: String.t() | nil

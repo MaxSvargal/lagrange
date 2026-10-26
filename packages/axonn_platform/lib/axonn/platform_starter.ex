@@ -1,4 +1,5 @@
 defmodule Axonn.Platform.Starter do
+  use Boundary, top_level?: true, check: [in: false, out: false]
   @moduledoc """
   The files of a starter product (`platform/FR-065`): the product
   declaration, the platform boot, a repo, the `Note` resource and the

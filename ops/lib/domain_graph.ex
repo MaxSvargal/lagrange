@@ -6,14 +6,13 @@ defmodule Ops.DomainGraph do
   `mix ops.domain_graph` prints the matrix and, with `--check`, is
   the `domain_graph` precommit step holding the baseline and `forbidden/3`.
 
-  `boundary` cannot enforce the graph: it reports a cycle as a compile
-  warning with no allow list or baseline, it has no baseline or ranks, and
-  its membership by module-name prefix would put a context's boundary on its
-  `Ash.Domain` module, where `use Boundary` and `use Ash.Domain` both set
-  `@opts`. `check/2` is the enforcement instead
-  (`verification/FR-043`): a new edge, or an edge over its baseline count,
-  fails with the edge named; an edge under its count passes and names the
-  command that lowers the baseline.
+  `boundary` runs beside it, not instead (`verification/FR-085`): every L1
+  domain is an opt-out boundary and the compiler checks only the project it
+  compiles. It has no baseline or ranks, and it reports a cycle as a compile
+  warning (three pairs today, all among Build, Design and Studio). `check/2`
+  is the enforcement (`verification/FR-043`): a new edge, or an edge over its
+  baseline count, fails with the edge named; an edge under its count passes
+  and names the command that lowers the baseline.
 
   ## Why the AST and not the text
 
@@ -73,11 +72,12 @@ defmodule Ops.DomainGraph do
     for {name, entry} <- declaration, entry[:layer] == :l1, into: %{}, do: {name, entry[:rank]}
   end
 
-  @doc """
-  The edges of `counts` between two ranked contexts whose target ranks equal
-  to or above the source, as `[{from, to, count}]` sorted.
-  """
-  defdelegate upward(counts, ranks), to: Gatehouse.Graph.Contexts
+  @gatehouse Path.expand("../../.gatehouse.exs", __DIR__)
+  @external_resource @gatehouse
+  @namespace Gatehouse.Config.section(:graph, Path.dirname(@gatehouse))[:namespace]
+
+  @doc "The `graph: [namespace:]` of `.gatehouse.exs`, the root every measured module sits under."
+  def namespace, do: @namespace
 
   @platform_contexts ~w(Accounts Billing Hosting Metering Operators Repo Storage Tenancy)
 
@@ -108,7 +108,7 @@ defmodule Ops.DomainGraph do
           do: "#{from} -> #{to} (#{count}): a #{layers[from]} node names a #{layers[to]} node"
 
     by_rank =
-      for {from, to, count} <- upward(counts, ranks),
+      for {from, to, count} <- Gatehouse.Graph.Contexts.upward(counts, ranks),
           do: "#{from} -> #{to} (#{count}): a platform context names one of equal or higher rank"
 
     Enum.uniq(explicit ++ by_layer ++ by_rank)
@@ -157,7 +157,7 @@ defmodule Ops.DomainGraph do
         from = owner(path, root, directories) do
       {path, from}
     end
-    |> Gatehouse.Graph.measure(namespace: Axonn, nodes: segments)
+    |> Gatehouse.Graph.measure(namespace: @namespace, nodes: segments)
   end
 
   defp owner(path, root, directories) do
@@ -183,7 +183,7 @@ defmodule Ops.DomainGraph do
   `Module.concat/1` over a literal list or `~w` sigil starting with `Axonn`,
   and an atom `:"Elixir.Axonn.<Segment>..."`.
   """
-  def references(path), do: path |> walk() |> Gatehouse.Graph.References.segments(Axonn)
+  def references(path), do: path |> walk() |> Gatehouse.Graph.References.segments(@namespace)
 
   @doc """
   Every module name written in `path`, in source order, as tagged name parts:
@@ -197,7 +197,7 @@ defmodule Ops.DomainGraph do
 
   `references/1` and `Ops.ContextExports.references/1` both read this one walk.
   """
-  def walk(path), do: Gatehouse.Graph.References.walk(path, Axonn)
+  def walk(path), do: Gatehouse.Graph.References.walk(path, @namespace)
 
   @doc "Total references, edge count, and the mutually-referencing pairs."
   def summary(counts) do
@@ -238,9 +238,6 @@ defmodule Ops.DomainGraph do
 
     Gatehouse.Graph.Baseline.write(header, counts)
   end
-
-  @doc "Parse `to_baseline/1` output back into a counts map, ignoring `#` lines."
-  defdelegate from_baseline(text), to: Gatehouse.Graph.Baseline, as: :read
 
   @doc """
   `measured` against `baseline`, edge by edge, as `{over, under}` report
@@ -288,12 +285,6 @@ defmodule Ops.DomainGraph do
          """}
     end
   end
-
-  @doc """
-  The baseline `--write-baseline` writes: each edge at the lower of its
-  baseline and measured count, vanished edges dropped, new edges left out.
-  """
-  defdelegate lowered(baseline, measured), to: Gatehouse.Graph.Baseline
 
   @doc "The eighty-column matrix, as one string."
   def matrix(counts) do

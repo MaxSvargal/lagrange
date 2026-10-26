@@ -1,4 +1,5 @@
 defmodule Axonn.Storage.TenantLifecycle do
+  use Boundary, top_level?: true, check: [in: false, out: false]
   @moduledoc """
   Storage's part of a tenant's lifecycle (`platform/FR-013`): a purged
   tenant's stored objects, then its workspace, are removed

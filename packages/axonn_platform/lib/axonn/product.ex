@@ -1,4 +1,5 @@
 defmodule Axonn.Product do
+  use Boundary, check: [in: false, out: false]
   @moduledoc """
   The declaration a product makes of the facts the platform serves it by
   (`platform/FR-035`). A release names one product in

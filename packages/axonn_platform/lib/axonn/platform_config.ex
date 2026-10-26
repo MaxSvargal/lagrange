@@ -1,4 +1,5 @@
 defmodule Axonn.Platform.Config do
+  use Boundary, top_level?: true, check: [in: false, out: false]
   @moduledoc """
   The platform's processes and repo as the host names them (`platform/FR-009`):
   `config :axonn_platform, Axonn.Platform` holds `pubsub:`, `task_supervisor:`

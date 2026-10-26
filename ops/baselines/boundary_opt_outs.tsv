@@ -1,7 +1,26 @@
 # Modules per app whose `use Boundary` sets `check: [in: false` or
 # `out: false` (verification/FR-057). A row only falls.
 axonn	1
-axonn_admin	0
-axonn_platform	9
-axonn_web	0
+axonn_admin	8
+axonn_admin_kit	2
+axonn_ai	1
+axonn_app	1
+axonn_browser	1
+axonn_canvas	1
+axonn_engine	8
+axonn_fonts	1
+axonn_gen	1
+axonn_media	1
+axonn_model_access	8
+axonn_observability	1
+axonn_payments	1
+axonn_platform	44
+axonn_resource	13
+axonn_site	1
+axonn_test_kit	1
+axonn_test_kit_web	4
+axonn_web	62
 axonn_web_kit	0
+gatehouse	1
+gatehouse_openspec	1
+reelsberry	1

@@ -31,7 +31,7 @@ defmodule Mix.Tasks.Ops.DomainGraph do
 
     baseline =
       case File.read(baseline_path) do
-        {:ok, text} -> Ops.DomainGraph.from_baseline(text)
+        {:ok, text} -> Gatehouse.Graph.Baseline.read(text)
         {:error, _} -> %{}
       end
 
@@ -70,7 +70,7 @@ defmodule Mix.Tasks.Ops.DomainGraph do
       "--write-baseline" in argv ->
         File.write!(
           baseline_path,
-          Ops.DomainGraph.to_baseline(Ops.DomainGraph.lowered(baseline, counts))
+          Ops.DomainGraph.to_baseline(Gatehouse.Graph.Baseline.lowered(baseline, counts))
         )
 
         IO.puts("wrote #{relative}, lowered (#{length(under)} edges)")

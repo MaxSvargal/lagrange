@@ -10,6 +10,7 @@ defmodule AxonnFonts.MixProject do
       elixir: "~> 1.18",
       elixirc_paths: elixirc_paths(Mix.env()),
       start_permanent: false,
+      compilers: [:boundary | Mix.compilers()],
       deps: deps(),
       lockfile: lockfile(),
       deps_path: deps_path(),
@@ -46,6 +47,7 @@ defmodule AxonnFonts.MixProject do
 
   defp deps do
     [
+      {:boundary, "~> 0.10", runtime: false},
       {:gatehouse, path: "../../packages/gatehouse", only: :test},
       {:axonn_site, path: "../axonn_site", env: Mix.env()},
       {:jason, "~> 1.2"},

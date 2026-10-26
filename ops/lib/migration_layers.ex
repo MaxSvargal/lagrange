@@ -128,14 +128,10 @@ defmodule Ops.MigrationLayers do
         %{path: path, version: version, kind: :move, layer: layer, unknown: []}
 
       :error ->
-        parsed = parse(text)
+        parsed = Gatehouse.Graph.Migrations.parse(text)
         classify(%{path: path, version: version, text: text, parsed: parsed}, owners)
     end
   end
-
-  # -- parsing ----------------------------------------------------------------
-
-  defdelegate parse(text), to: Gatehouse.Graph.Migrations
 
   # -- classification ---------------------------------------------------------
 

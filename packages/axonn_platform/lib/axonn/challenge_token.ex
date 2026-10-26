@@ -1,4 +1,5 @@
 defmodule Axonn.ChallengeToken do
+  use Boundary, top_level?: true, check: [in: false, out: false]
   @moduledoc """
   A value a person publishes in DNS to prove they control a zone, and the
   comparison that reads it back.

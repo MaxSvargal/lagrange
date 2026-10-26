@@ -11,7 +11,9 @@ defmodule AxonnResource.MixProject do
       elixirc_paths: elixirc_paths(Mix.env()),
       start_permanent: false,
       consolidate_protocols: Mix.env() != :test,
+      compilers: [:boundary | Mix.compilers()],
       deps: deps(),
+      aliases: aliases(),
       lockfile: lockfile(),
       deps_path: deps_path(),
       description:
@@ -40,8 +42,13 @@ defmodule AxonnResource.MixProject do
     if File.dir?(umbrella), do: umbrella, else: "deps"
   end
 
+  defp aliases do
+    [cheat_sheets: ["spark.cheat_sheets --extensions Axonn.Resource,Axonn.Resource.Effects,Axonn.Resource.OperatorAccess,Axonn.Resource.TenantOwned,Axonn.Resource.Verification"]]
+  end
+
   defp deps do
     [
+      {:igniter, "~> 0.6", optional: true, runtime: false},
       {:gatehouse, path: "../../packages/gatehouse", only: :test},
       {:axonn_test_kit, path: "../../packages/axonn_test_kit", only: :test},
       {:ash, "~> 3.0"},

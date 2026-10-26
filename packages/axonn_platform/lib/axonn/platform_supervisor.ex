@@ -1,4 +1,5 @@
 defmodule Axonn.Platform.Supervisor do
+  use Boundary, top_level?: true, check: [in: false, out: false]
   @moduledoc """
   The platform's processes (`platform/FR-010`): its task supervisor, the
   confirmation-link handoff table, metering's period sums table and the

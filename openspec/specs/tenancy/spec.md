@@ -483,6 +483,125 @@ waiting rather than the backlog.
 - **WHEN** one tenant has jobs of priority 3 and 0 and a fetch asks for 1
 - **THEN** it takes the priority 0 job
 
+### Requirement: `tenancy/FR-024` — an organization is never reachable without its founder as a member
+
+Creating an organization SHALL provision it, grant the founder membership and
+then activate it. An organization that is not fully provisioned SHALL never
+be activated or served from.
+
+#### Scenario: creation writes both rows and the founder can bind {#tenancy/FR-024/S1}
+- **WHEN** an account creates an organization
+- **THEN** the organization and the account's membership exist, linked, and the organization is active
+
+#### Scenario: a half-provisioned organization is never served {#tenancy/FR-024/S2}
+- **WHEN** provisioning fails partway
+- **THEN** the organization is not activated
+
+### Requirement: `tenancy/FR-025` — concurrent and duplicate creation is safe
+
+A second submission by the same account SHALL return the first organization,
+and a race for one name SHALL leave exactly one organization, with every
+caller told the truth and nothing partial surviving.
+
+#### Scenario: a re-submission returns the first organization {#tenancy/FR-025/S1}
+- **WHEN** one account submits the same name twice
+- **THEN** the second submission returns the first organization
+
+#### Scenario: a same-name race leaves one organization {#tenancy/FR-025/S2}
+- **WHEN** callers race for one name
+- **THEN** one organization results and nothing partial survives
+
+### Requirement: `tenancy/FR-026` — every creation outcome emits exactly one event
+
+Each terminal outcome of an organization creation, exceptions included,
+SHALL emit exactly one event: `created`, `refused` with its reason, or
+`failed`. A re-submission SHALL not count as a second creation.
+
+#### Scenario: a founding emits created once {#tenancy/FR-026/S1}
+- **WHEN** an organization is founded and the same name is submitted again
+- **THEN** one `created` event is emitted
+
+#### Scenario: a refusal emits refused with its reason {#tenancy/FR-026/S2}
+- **WHEN** a creation is refused
+- **THEN** one `refused` event carries the reason
+
+#### Scenario: an infrastructure failure emits failed {#tenancy/FR-026/S3}
+- **WHEN** a creation fails on infrastructure
+- **THEN** one `failed` event is emitted, not a refusal
+
+### Requirement: `tenancy/FR-027` — one account founds at most five organizations
+
+An account SHALL found at most 5 organizations that occupy a slot. The bound
+SHALL hold on the provisioning action itself and not only in its callers, the
+count SHALL fail closed, and a concurrent overshoot is accepted. Organizations
+the account is invited into SHALL not count.
+
+#### Scenario: the account is refused past the bound {#tenancy/FR-027/S1}
+- **WHEN** an account at the bound creates another organization
+- **THEN** it is refused and nothing is created
+
+#### Scenario: the bound holds on the provisioning action {#tenancy/FR-027/S2}
+- **WHEN** the provisioning action is called directly for an account at the bound
+- **THEN** it is refused
+
+#### Scenario: an invitation does not consume the bound {#tenancy/FR-027/S3}
+- **WHEN** an account is invited into organizations
+- **THEN** its allowance to found organizations is unchanged
+
+### Requirement: `tenancy/FR-028` — a stranded organization is decided from recorded state
+
+A failed creation SHALL leave the name available and the row visible to a
+reconciler that runs. Stranded SHALL be decided from recorded state, not from
+elapsed time, by one predicate, and a provision still running SHALL not be
+mistaken for wreckage.
+
+#### Scenario: the name comes free for the account that stranded it {#tenancy/FR-028/S1}
+- **WHEN** an account's creation died partway and it submits the name again
+- **THEN** the name is available to it
+
+#### Scenario: a live provision is not wreckage {#tenancy/FR-028/S2}
+- **WHEN** a provision is still running
+- **THEN** it is not treated as stranded
+
+#### Scenario: reconciliation names the condition it tests {#tenancy/FR-028/S3}
+- **WHEN** reconciliation decides an organization is stranded
+- **THEN** it does so by the recorded condition, not by a proxy for it
+
+### Requirement: `tenancy/FR-029` — an organization name is bounded and printable
+
+A name SHALL be bounded in length, SHALL have no Cc, Cf, Zl or Zp characters
+and SHALL not be whitespace alone. Invalid UTF-8 SHALL be refused, not raised.
+
+#### Scenario: a name past the length bound is refused {#tenancy/FR-029/S1}
+- **WHEN** a name longer than the bound is submitted
+- **THEN** it is refused and nothing is stored
+
+#### Scenario: control and formatting characters are refused {#tenancy/FR-029/S2}
+- **WHEN** a name holds a control or formatting character
+- **THEN** it is refused before it reaches the database
+
+#### Scenario: whitespace alone is not a name {#tenancy/FR-029/S3}
+- **WHEN** a name is only whitespace
+- **THEN** it is refused
+
+#### Scenario: invalid UTF-8 is a refusal {#tenancy/FR-029/S4}
+- **WHEN** a name is not valid UTF-8
+- **THEN** it is refused rather than raised
+
+### Requirement: `tenancy/FR-030` — discarding a stranded organization never crosses accounts
+
+The action that discards a stranded organization SHALL refuse an actor from
+another account on the action itself, SHALL record who discarded it, and
+SHALL keep the platform reconciler's own actor.
+
+#### Scenario: another account's actor is refused {#tenancy/FR-030/S1}
+- **WHEN** an actor from another account discards a stranded organization
+- **THEN** the action refuses and the row stays
+
+#### Scenario: the discard records who did it {#tenancy/FR-030/S2}
+- **WHEN** a discard goes through
+- **THEN** it records the actor who caused it
+
 ## Declared contract
 
 The declared contract is in [`contract.md`](contract.md), generated by `mix openspec.ash.sync` from the Ash DSL.

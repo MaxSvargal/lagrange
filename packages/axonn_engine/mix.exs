@@ -11,7 +11,9 @@ defmodule AxonnEngine.MixProject do
       elixirc_paths: elixirc_paths(Mix.env()),
       test_ignore_filters: [~r{promoted/(.*/)?support/}],
       start_permanent: false,
+      compilers: [:boundary | Mix.compilers()],
       deps: deps(),
+      aliases: aliases(),
       lockfile: lockfile(),
       description:
         "The Axonn engine: the pipeline DSL, the behaviours a product implements " <>
@@ -36,13 +38,19 @@ defmodule AxonnEngine.MixProject do
     if File.regular?(umbrella), do: umbrella, else: "mix.lock"
   end
 
+  defp aliases do
+    [cheat_sheets: ["spark.cheat_sheets --extensions Axonn.Engine.Executors.Model.Dsl,Axonn.Engine.Flow.Dsl.Extension,Axonn.Engine.Flow.Observability,Axonn.Engine.Pipeline.Dsl.Extension"]]
+  end
+
   defp deps do
     [
+      {:igniter, "~> 0.6", optional: true, runtime: false},
       {:gatehouse, path: "../../packages/gatehouse", only: :test},
       {:axonn_test_kit, path: "../../packages/axonn_test_kit", only: :test},
       {:axonn_resource, path: "../axonn_resource", env: Mix.env()},
       {:axonn_platform, path: "../axonn_platform", env: Mix.env(), only: :test},
       {:spark, "~> 2.2"},
+      {:boundary, "~> 0.10", runtime: false},
       {:ash, "~> 3.0"},
       {:picosat_elixir, "~> 0.2"},
       {:ash_postgres, "~> 2.0"},

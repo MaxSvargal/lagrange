@@ -56,6 +56,7 @@ fails on a difference or a step with no fix.
 | `reference_layers` | no relationship points to a higher layer (`platform/FR-032`) | diff | `compile` |  | edit the relationship above: invert it, or hold the id as data |
 | `context_exports` | names only exports; a list off its ceiling is reported (`platform/FR-003`) | diff | `compile` |  | edit the reference above: name an export, or list it in ops/contexts.exs |
 | `boundary_opt_outs` | boundary opt-outs past an app's row are reported (`verification/FR-057`) | diff | `compile` |  | edit the module above: declare its Boundary `deps:` and `exports:` instead |
+| `boundary.packages` | each package compiles with warnings as errors, and every project runs the boundary compiler (`verification/FR-089`, `FR-090`) | diff | `compile` |  | edit the module above: put it in a boundary, or give the project an exemption row |
 | `package_surface` | stale API/DSL docs fail; unused exports/options, data logic, env reads, kit calls reported (`platform/FR-040`..`FR-042`, `FR-061`, `FR-063`, `testing/FR-055`) | diff |  |  | edit the export, option or read above: use, hide or delete it |
 | `rule_tests` | tests enforcing a declaration rule from outside are reported (`testing/FR-085`) | diff |  |  | edit the rule above: move it into its DSL's verifier, or its row in ops/baselines/rule_tests.tsv |
 | `effects.check` | external calls and after-commit enqueues from a resource change past the allowance (`platform/FR-023`) | whole | `compile` |  | edit each file:line above: declare it in the resource's `effects`; drop stale baseline lines |
@@ -100,6 +101,7 @@ fails on a difference or a step with no fix.
 | `context_exports` | names only exports; a list off its ceiling is reported (`platform/FR-003`) | whole | `compile` |  | edit the reference above: name an export, or list it in ops/contexts.exs |
 | `layers` | wrong-way layer refs past the ceiling fail; new compile-time edges reported (`platform/FR-025`, `FR-046`, `FR-064`) | whole | `compile` |  | edit the reference above: name a lower layer's public module |
 | `boundary_opt_outs` | boundary opt-outs past an app's row are reported (`verification/FR-057`) | whole | `compile` |  | edit the module above: declare its Boundary `deps:` and `exports:` instead |
+| `boundary.packages` | each package compiles with warnings as errors, and every project runs the boundary compiler (`verification/FR-089`, `FR-090`) | whole | `compile` |  | edit the module above: put it in a boundary, or give the project an exemption row |
 | `package_surface` | stale API/DSL docs fail; unused exports/options, data logic, env reads, kit calls reported (`platform/FR-040`..`FR-042`, `FR-061`, `FR-063`, `testing/FR-055`) | whole |  |  | edit the export, option or read above: use, hide or delete it |
 | `rule_tests` | tests enforcing a declaration rule from outside are reported (`testing/FR-085`) | whole |  |  | edit the rule above: move it into its DSL's verifier, or its row in ops/baselines/rule_tests.tsv |
 | `effects.check` | external calls and after-commit enqueues from a resource change past the allowance (`platform/FR-023`) | whole | `compile` |  | edit each file:line above: declare it in the resource's `effects`; drop stale baseline lines |
@@ -175,8 +177,9 @@ fails on a difference or a step with no fix.
 - **`mix fix` runs the mechanical fixes**: `precommit`'s steps, then each
   failed step's `run` fix, printing the ones that need a person; raising a
   ceiling never is one. `--dry-run` prints the commands.
-  (check: apps/axonn/test/mix_tasks/gates_test.exs)
-- **Steps marked `diff` are scoped to the diff** (`Ops.DiffScope`,
+  (check: ops/test/mix_tasks/gates_test.exs)
+- **Steps marked `diff` are scoped to the diff** (a step's `paths:` globs,
+  or `Ops.DiffScope` for a step that reads content or narrows its argv;
   `Gatehouse.ChangedFiles`), whole when it cannot be read. `prepush` runs
   every step whole and skips a step that passed on the same tree or one its
   scope ignores the differences of (`verification/FR-069`,
@@ -185,7 +188,7 @@ fails on a difference or a step with no fix.
   plugin's hook; `.githooks/` has `commit-msg` and `pre-push`.
 - **`test` is not in `precommit`**: it made each commit wait minutes.
 - **Every step is a check, never a mutation**: `mix format` or `mix
-  deps.unlock --unused` as a step could not fail. (check: apps/axonn/test/mix_tasks/openspec_check_wiring_test.exs)
+  deps.unlock --unused` as a step could not fail. (check: ops/test/mix_tasks/openspec_check_wiring_test.exs)
 - **No step runs twice on one path** (commit, push, trunk push, loop);
   `openspec_check_wiring_test.exs` fails on a repeat.
 

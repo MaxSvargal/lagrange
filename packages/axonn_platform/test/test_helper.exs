@@ -4,6 +4,7 @@ AxonnTestKit.start(
   storage:
     {:axonn, Axonn.Storage.Filesystem,
      Application.fetch_env!(:axonn, Axonn.Storage.Filesystem)[:root]},
+  objects: {:axonn, Axonn.Storage.Objects},
   migrations:
     Enum.map(
       ~w(packages/axonn_platform packages/axonn_model_access packages/axonn_engine apps/axonn),

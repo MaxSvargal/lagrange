@@ -11,9 +11,10 @@ defmodule AxonnAdminKit.MixProject do
       elixirc_paths: elixirc_paths(Mix.env()),
       start_permanent: false,
       deps: deps(),
+      aliases: aliases(),
       lockfile: lockfile(),
       deps_path: deps_path(),
-      compilers: [:phoenix_live_view] ++ Mix.compilers(),
+      compilers: [:boundary, :phoenix_live_view] ++ Mix.compilers(),
       description:
         "The platform's operator console: sign-in, the tenant, run, agent and billing " <>
           "pages, and the declaration a product adds its own pages with.",
@@ -46,8 +47,14 @@ defmodule AxonnAdminKit.MixProject do
     if File.dir?(umbrella), do: umbrella, else: "deps"
   end
 
+  defp aliases do
+    [cheat_sheets: ["spark.cheat_sheets --extensions AxonnAdminWeb.ProductAdmin.Dsl"]]
+  end
+
   defp deps do
     [
+      {:igniter, "~> 0.6", optional: true, runtime: false},
+      {:boundary, "~> 0.10", runtime: false},
       {:axonn_resource, path: "../axonn_resource", env: Mix.env()},
       {:axonn_platform, path: "../axonn_platform", env: Mix.env()},
       {:axonn_engine, path: "../axonn_engine", env: Mix.env()},

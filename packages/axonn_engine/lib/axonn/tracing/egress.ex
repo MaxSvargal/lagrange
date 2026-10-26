@@ -157,14 +157,11 @@ defmodule Axonn.Tracing.Egress do
   @doc "When an export last succeeded on this node, or `nil`."
   @spec last_export() :: DateTime.t() | nil
   def last_export do
-    case :persistent_term.get(@last_export, nil) do
-      nil -> nil
-      seconds -> DateTime.from_unix!(seconds)
-    end
+    :persistent_term.get(@last_export, nil)
   end
 
   defp record(:ok) do
-    :persistent_term.put(@last_export, System.os_time(:second))
+    :persistent_term.put(@last_export, Axonn.Engine.now())
     :persistent_term.put(@failing, false)
     :ok
   end

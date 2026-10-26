@@ -1,4 +1,5 @@
 defmodule Mix.Tasks.Axonn.Config.Import do
+  use Boundary, classify_to: Axonn.Engine
   @shortdoc "Publishes the agent configuration files that differ"
 
   @moduledoc """

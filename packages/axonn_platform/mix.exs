@@ -11,7 +11,9 @@ defmodule AxonnPlatform.MixProject do
       elixirc_paths: elixirc_paths(Mix.env()),
       test_ignore_filters: [~r{promoted/(.*/)?support/}],
       start_permanent: false,
+      compilers: [:boundary | Mix.compilers()],
       deps: deps(),
+      aliases: aliases(),
       lockfile: lockfile(),
       description:
         "The Axonn platform: accounts, tenancy, billing, metering, operators, " <>
@@ -76,12 +78,17 @@ defmodule AxonnPlatform.MixProject do
     if File.regular?(umbrella), do: umbrella, else: "mix.lock"
   end
 
+  defp aliases do
+    [cheat_sheets: ["spark.cheat_sheets --extensions Axonn.Passkeys.Strategy,Axonn.Product.Dsl"]]
+  end
+
   defp deps do
     [
       {:gatehouse, path: "../../packages/gatehouse", only: :test},
       {:axonn_test_kit, path: "../../packages/axonn_test_kit", only: :test},
       {:axonn_resource, path: "../axonn_resource", env: Mix.env()},
       {:axonn_payments, path: "../../packages/axonn_payments"},
+      {:boundary, "~> 0.10", runtime: false},
       {:ash, "~> 3.0"},
       {:picosat_elixir, "~> 0.2"},
       {:ash_postgres, "~> 2.0"},

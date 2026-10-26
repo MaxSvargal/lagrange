@@ -1,5 +1,6 @@
 if Code.ensure_loaded?(Igniter.Mix.Task) do
   defmodule Mix.Tasks.AxonnGen.Gen.Entity do
+    use Boundary, classify_to: AxonnGen
     @example "mix axonn_gen.gen.entity Note body:string title:string:required"
     @moduledoc """
     Adds an entity to `<App>.Content`: an Ash resource stored in Postgres whose
