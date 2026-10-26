@@ -35,9 +35,9 @@ plans:
     tier: pro
     prices: {USD: 2000}
     overage_prices: {USD: 25}
-    included_tokens: 50000000
+    included_tokens: 6250000
     features:
-      - 1,000 credits a month
+      - 125 credits a month
       - Private projects
       - Custom domains
       - Remove the Axonn badge
@@ -49,10 +49,10 @@ plans:
     tier: business
     prices: {USD: 10000}
     overage_prices: {USD: 25}
-    included_tokens: 200000000
+    included_tokens: 35000000
     features:
       - Everything in Pro
-      - 4,000 credits a month
+      - 700 credits a month
       - SSO
       - Opt out of data training
       - Roles and permissions
