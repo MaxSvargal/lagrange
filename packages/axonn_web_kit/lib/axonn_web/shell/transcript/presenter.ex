@@ -1313,8 +1313,11 @@ defmodule AxonnWeb.Shell.Transcript.Presenter do
   defp directive_sentence(%{delivered_at: %DateTime{}}), do: nil
   defp directive_sentence(%{withdrawn_at: %DateTime{}}), do: nil
 
-  defp directive_sentence(_pending),
-    do: gettext("This message is passed on at the next opportunity.")
+  defp directive_sentence(directive),
+    do:
+      gettext("%{role} gets this at its next opportunity.",
+        role: String.capitalize(word(directive, :role), :default)
+      )
 
   defp directive_tone(%{undelivered_at: %DateTime{}}), do: :refusal
   defp directive_tone(_pending_or_delivered), do: :outcome
