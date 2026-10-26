@@ -654,7 +654,31 @@ defmodule AxonnWeb.Shell.Wording do
     end
   end
 
+  defp sentence("check_judged", payload) do
+    check = payload |> get("check") |> to_string() |> humanise()
+
+    case {get(payload, "verdict"), blocking?(payload)} do
+      {"passed", _} ->
+        gettext("Check passed: %{check}", check: check)
+
+      {"failed", false} ->
+        gettext("Check found a problem, the run goes on: %{check}", check: check)
+
+      {"failed", _} ->
+        gettext("Check found a problem: %{check}", check: check)
+
+      {"not_run", _} ->
+        gettext("Check could not run: %{check}", check: check)
+
+      _other ->
+        gettext("Checked: %{check}", check: check)
+    end
+  end
+
   defp sentence(kind, _payload), do: String.capitalize(humanise(kind))
+
+  defp blocking?(payload),
+    do: false not in [Map.get(payload, "blocking"), Map.get(payload, :blocking)]
 
   defp dropped_check(%{"replaced" => true}), do: gettext("Corrected a check that was wrong")
 
