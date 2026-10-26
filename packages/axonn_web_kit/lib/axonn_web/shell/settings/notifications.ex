@@ -28,6 +28,10 @@ defmodule AxonnWeb.Shell.Settings.Notifications do
           member_joined: %{
             label: gettext("Someone joins"),
             detail: gettext("Mail me when an invitation to this organization is accepted.")
+          },
+          payment_due: %{
+            label: gettext("Payment due"),
+            detail: gettext("Mail me before a prepaid plan period ends, until it is paid.")
           }
         },
         assigns.wording

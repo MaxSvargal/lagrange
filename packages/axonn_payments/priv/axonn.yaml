@@ -61,6 +61,11 @@ settings:
       are not offered.
   - name: AMERIABANK_LANGUAGE
     describes: The language of AmeriaBank's payment page, am, ru or en. Unset, en.
+  - name: AMERIABANK_CURRENCIES
+    describes: >
+      The currencies the AmeriaBank merchant takes, as a comma list of AMD,
+      EUR, USD and RUB. Unset, AMD. A price in another currency is not
+      offered through AmeriaBank.
   - name: PAYMENTS_FAKE
     describes: >
       true lets the deployed application take test payments on its own page

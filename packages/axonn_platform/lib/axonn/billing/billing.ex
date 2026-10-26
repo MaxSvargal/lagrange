@@ -145,9 +145,18 @@ defmodule Axonn.Billing do
   defdelegate checkout_pending?(tenant_id), to: Axonn.Billing.Subscriptions, as: :pending?
   defdelegate notification(conn), to: Axonn.Billing.Subscriptions
   defdelegate pay_now(subscription, return_url, opts), to: Axonn.Billing.Subscriptions
-  defdelegate change_plan(subscription, plan), to: Axonn.Billing.Subscriptions
+
+  defdelegate change_plan(subscription, plan, now \\ DateTime.utc_now(), opts \\ []),
+    to: Axonn.Billing.Subscriptions
+
+  defdelegate upgrade_amount(subscription, plan, now), to: Axonn.Billing.Subscriptions
   defdelegate cancel(subscription), to: Axonn.Billing.Subscriptions
   defdelegate owned?(subscription), to: Axonn.Billing.Subscriptions
+  defdelegate prepaid?(subscription), to: Axonn.Billing.Subscriptions
+  defdelegate open_renewal(subscription), to: Axonn.Billing.Subscriptions
+  defdelegate next_plan(subscription), to: Axonn.Billing.Subscriptions
+  defdelegate payments_provider(), to: Axonn.Billing.Payments, as: :provider
+  defdelegate payments_providers(), to: Axonn.Billing.Payments, as: :offered
 
   @doc "Credit packs (`billing/FR-022`): `Axonn.Billing.CreditPacks`."
   defdelegate seed_credit_packs(), to: Axonn.Billing.CreditPacks, as: :seed
@@ -161,18 +170,16 @@ defmodule Axonn.Billing do
   defdelegate open_credit_purchases(tenant_id), to: Axonn.Billing.CreditPacks, as: :open_purchases
   defdelegate credit_balance(tenant_id), to: Axonn.Billing.CreditPacks, as: :balance
 
+  @doc "`tenant_id`'s unexpired, unrefunded credit grants, soonest-expiring first."
+  defdelegate spendable_credits(tenant_id), to: Axonn.Billing.CreditPacks, as: :spendable
+
   @doc "Whether a payments provider takes this release's payments."
   @spec payments?() :: boolean()
   def payments?, do: not is_nil(Axonn.Billing.Payments.provider())
 
   @doc "Whether `source` is the payments provider's notification source."
   @spec payments_source?(String.t()) :: boolean()
-  def payments_source?(source) do
-    case Axonn.Billing.Payments.provider() do
-      nil -> false
-      provider -> provider.id() == source
-    end
-  end
+  def payments_source?(source), do: Axonn.Billing.Payments.offered_provider(source) != nil
 
   @doc "Where `tenant_id` stands in its period: `Axonn.Billing.PeriodStanding`."
   @spec period_standing(Ash.UUID.t()) ::
@@ -351,7 +358,8 @@ defmodule Axonn.Billing do
 
   @doc """
   `amount` minor units of `currency` as a person reads them, in the
-  currency's own format and never converted: `$25`, `2 900 ₽`, `10.50 CHF`.
+  currency's own format and never converted: `$25`, `2 900 ₽`, `7 300 ֏`,
+  `10.50 CHF`.
   """
   @spec format_price(non_neg_integer(), String.t() | atom()) :: String.t()
   def format_price(amount, currency) when is_integer(amount) do
@@ -365,7 +373,103 @@ defmodule Axonn.Billing do
       "EUR" -> "€" <> value
       "GBP" -> "£" <> value
       "RUB" -> group(value) <> " ₽"
+      "AMD" -> group(value) <> " ֏"
       _other -> value <> " " <> code
+    end
+  end
+
+  @doc """
+  What a charge or purchase took, listed amount first when it was converted
+  (`billing/FR-020`): `$20 · 7 300 ֏`, or `7 300 ֏` alone.
+  """
+  @spec format_charge(%{
+          amount: non_neg_integer(),
+          currency: String.t(),
+          list_amount: non_neg_integer() | nil,
+          list_currency: String.t() | nil
+        }) :: String.t()
+  def format_charge(%{list_amount: list, list_currency: list_currency} = charge)
+      when is_integer(list) and is_binary(list_currency),
+      do:
+        format_price(list, list_currency) <> " · " <> format_price(charge.amount, charge.currency)
+
+  def format_charge(charge), do: format_price(charge.amount, charge.currency)
+
+  @doc """
+  `amount` of the release's `currency` as `provider` (the default one when
+  nil) charges it: `$20 · 7 300 ֏` when it converts, `$20` when it does not
+  (`billing/FR-020`).
+  """
+  @spec format_offer(non_neg_integer(), String.t(), module() | nil) :: String.t()
+  def format_offer(amount, currency \\ currency(), provider \\ nil) do
+    with provider when not is_nil(provider) <- provider || Axonn.Billing.Payments.provider(),
+         {:ok, charged} <- Axonn.Billing.Payments.price(provider, amount, currency) do
+      format_charge(charged)
+    else
+      _none -> format_price(amount, currency)
+    end
+  end
+
+  @typedoc "One row of an organization's payment history."
+  @type payment :: %{
+          at: DateTime.t(),
+          item: {:plan, String.t()} | {:credits, pos_integer()},
+          amount: String.t(),
+          provider: String.t() | nil,
+          state: :paid | :requires_action,
+          test: boolean(),
+          pay_url: String.t() | nil
+        }
+
+  @doc """
+  `tenant_id`'s payments, newest first (`billing/FR-031`): the paid
+  subscription charges and credit packs, and the period waiting on the
+  tenant with its pay link.
+  """
+  @spec payments(Ash.UUID.t()) :: [payment()]
+  def payments(tenant_id) do
+    plans = Plan |> Ash.read!(authorize?: false) |> Map.new(&{&1.id, &1.key})
+
+    charges =
+      Axonn.Billing.SubscriptionCharge
+      |> Ash.Query.filter(state in [:paid, :requires_action] and amount > 0)
+      |> Ash.Query.set_tenant(tenant_id)
+      |> Ash.read!(authorize?: false)
+      |> Enum.map(fn charge ->
+        payment(charge, charge, {:plan, plans[charge.plan_id]}, charge.state, charge.action_url)
+      end)
+
+    packs =
+      Axonn.Billing.CreditPurchase
+      |> Ash.Query.filter(state == :paid)
+      |> Ash.Query.set_tenant(tenant_id)
+      |> Ash.read!(authorize?: false)
+      |> Enum.map(fn purchase ->
+        priced = Map.put(purchase, :amount, purchase.total_cents)
+        payment(purchase, priced, {:credits, purchase.credits}, :paid, nil)
+      end)
+
+    Enum.sort_by(charges ++ packs, & &1.at, {:desc, DateTime})
+  end
+
+  defp payment(record, priced, item, state, pay_url) do
+    %{
+      at: record.paid_at || record.inserted_at,
+      item: item,
+      amount: format_charge(priced),
+      provider: provider_name(record.provider),
+      state: state,
+      test: record.test,
+      pay_url: pay_url
+    }
+  end
+
+  defp provider_name(nil), do: nil
+
+  defp provider_name(id) do
+    case Axonn.Billing.Payments.offered_provider(id) do
+      nil -> id
+      provider -> provider.name()
     end
   end
 

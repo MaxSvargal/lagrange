@@ -58,7 +58,8 @@ defmodule Axonn.Billing.CreditPacks do
   Opens an order for pack `pack_key` and starts its one-off payment on the
   provider's hosted page, returning to `return_url`: `{:ok, %{purchase,
   redirect}}`. A pack with no price in the release's currency is refused
-  with `:unpriced`. `opts`: `email` for the provider's receipt.
+  with `:unpriced`. `opts`: `email` for the provider's receipt, `provider`
+  the id of an offered provider to pay through (`billing/FR-030`).
   """
   @spec buy(Ash.UUID.t(), String.t(), String.t(), keyword()) ::
           {:ok, %{purchase: CreditPurchase.t(), redirect: String.t()}} | {:error, term()}
@@ -67,7 +68,10 @@ defmodule Axonn.Billing.CreditPacks do
 
     with {:ok, pack} <- pack(pack_key),
          amount when is_integer(amount) <- CreditPack.price(pack, currency) || {:error, :unpriced},
-         provider when not is_nil(provider) <- Payments.provider() || {:error, :payments_disabled},
+         provider when not is_nil(provider) <-
+           Payments.offered_provider(to_string(opts[:provider])) || Payments.provider() ||
+             {:error, :payments_disabled},
+         {:ok, price} <- Payments.price(provider, amount, currency),
          {:ok, purchase} <-
            Billing.open_credit_purchase(
              %{
@@ -75,14 +79,20 @@ defmodule Axonn.Billing.CreditPacks do
                pack_key: pack.key,
                credits: pack.credits,
                validity_months: pack.validity_months,
-               total_cents: amount,
-               currency: currency
+               total_cents: price.amount,
+               currency: price.currency,
+               list_amount: price.list_amount,
+               list_currency: price.list_currency,
+               rate: price.rate
              },
              tenant: tenant_id,
              authorize?: false
            ),
          {:ok, %{ref: ref, redirect: redirect}} <-
-           Payments.checkout(order(purchase, opts), return_url, save_method: false),
+           Payments.checkout(order(purchase, opts), return_url,
+             save_method: false,
+             provider: provider
+           ),
          {:ok, purchase} <-
            Billing.start_credit_purchase(purchase, %{provider: provider.id(), provider_ref: ref},
              authorize?: false

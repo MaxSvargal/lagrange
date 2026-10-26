@@ -188,7 +188,8 @@ if Code.ensure_loaded?(Igniter) do
             password: System.get_env("AMERIABANK_PASSWORD"),
             mode: System.get_env("AMERIABANK_MODE"),
             bindings: System.get_env("AMERIABANK_BINDINGS"),
-            language: System.get_env("AMERIABANK_LANGUAGE")
+            language: System.get_env("AMERIABANK_LANGUAGE"),
+            currencies: System.get_env("AMERIABANK_CURRENCIES")
           ]
       end
       """)

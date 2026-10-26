@@ -109,12 +109,32 @@ defmodule Axonn.Billing.SubscriptionCharge do
       public?(true)
     end
 
+    attribute :list_amount, :integer do
+      public?(true)
+      constraints(min: 0)
+    end
+
+    attribute :list_currency, :string do
+      public?(true)
+    end
+
+    attribute :rate, :decimal do
+      public?(true)
+    end
+
     attribute :provider, :string do
       allow_nil?(false)
       public?(true)
     end
 
     attribute :ref, :string do
+      public?(true)
+    end
+
+    attribute :test, :boolean do
+      description("Whether the provider took it in test mode, moving no money.")
+      allow_nil?(false)
+      default(false)
       public?(true)
     end
 
@@ -183,9 +203,13 @@ defmodule Axonn.Billing.SubscriptionCharge do
         :overage_credits,
         :overage_amount,
         :currency,
+        :list_amount,
+        :list_currency,
+        :rate,
         :provider
       ])
 
+      change(Axonn.Billing.Changes.MarkTest)
       upsert?(true)
       upsert_identity(:unique_key)
       upsert_fields([:updated_at])

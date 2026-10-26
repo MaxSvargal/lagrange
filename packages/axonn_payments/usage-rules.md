@@ -60,9 +60,12 @@ A provider implements `AxonnPayments.Provider`: `id/0`, `name/0`,
 - `yookassa: [shop_id:, secret_key:, vat_code:]`; with `vat_code` set,
   payments carry a receipt and need the buyer's email.
 - `ameriabank: [client_id:, username:, password:, mode:, bindings:,
-  language:]` (`AMERIABANK_*`); AmeriaBank also needs `order_numbers`, an
-  `AxonnPayments.OrderNumbers` source, and opens its description with
-  `app_name`. Test mode takes exactly 10 AMD; a ref carries its mode, so a
+  language:, currencies:]` (`AMERIABANK_*`); AmeriaBank also needs
+  `order_numbers`, an `AxonnPayments.OrderNumbers` source, and opens its
+  description with `app_name`. `currencies` (`AMERIABANK_CURRENCIES`) is a
+  comma list of AMD, EUR, USD and RUB, AMD when unset; an order in another
+  currency is refused before the bank. Test mode takes exactly 10 AMD and
+  reports the order's own amount and currency; a ref carries its mode, so a
   started payment stays on the host it began on.
 - `providers`: ids in order (`PAYMENT_PROVIDERS`); unset, Stripe, YooKassa,
   then AmeriaBank.

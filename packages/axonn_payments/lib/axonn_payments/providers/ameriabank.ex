@@ -11,7 +11,9 @@ defmodule AxonnPayments.Providers.AmeriaBank do
   a charge has no page, so its ref is `"<m>.<PaymentID>"`.
 
   Config: `config :axonn_payments, :ameriabank, client_id: ..., username: ...,
-  password: ..., mode: "test" | "live", language: "am" | "ru" | "en"`;
+  password: ..., mode: "test" | "live", language: "am" | "ru" | "en",
+  currencies: "AMD,USD"` (`design/FR-446`; any of AMD, EUR, USD and RUB,
+  AMD when unset);
   `unsettled_codes` lists the `RefundPayment` codes for a payment not yet
   settled (none until the bank names them, so they read as errors);
   `bindings: "true"` once the bank enables saved cards for the merchant
@@ -45,6 +47,7 @@ defmodule AxonnPayments.Providers.AmeriaBank do
   @test_amount 1000
   @void_window 72 * 3600
   @languages ["am", "ru", "en"]
+  @codes %{"AMD" => "051", "EUR" => "978", "USD" => "840", "RUB" => "643"}
 
   @impl true
   def id, do: "ameriabank"
@@ -67,7 +70,23 @@ defmodule AxonnPayments.Providers.AmeriaBank do
   end
 
   @impl true
-  def currencies, do: ["AMD"]
+  def currencies do
+    named =
+      case config()[:currencies] do
+        list when is_list(list) -> list
+        text when is_binary(text) -> String.split(text, ",")
+        _unset -> []
+      end
+
+    named
+    |> Enum.map(&Money.normalize(String.trim(to_string(&1))))
+    |> Enum.filter(&Map.has_key?(@codes, &1))
+    |> Enum.uniq()
+    |> case do
+      [] -> ["AMD"]
+      taken -> taken
+    end
+  end
 
   @impl true
   def secrets, do: ["AMERIABANK_CLIENT_ID", "AMERIABANK_USERNAME", "AMERIABANK_PASSWORD"]
@@ -104,7 +123,8 @@ defmodule AxonnPayments.Providers.AmeriaBank do
   defp begin(order, return_url, key, holder) do
     mode = mode()
 
-    with :ok <- payable(order),
+    with :ok <- taken(order.currency),
+         :ok <- payable(order),
          {:ok, credentials} <- credentials_or_error(),
          {:ok, number} <- order_number(key),
          {:ok, id} <- init(mode, credentials, order, return_url, number, holder) do
@@ -154,7 +174,7 @@ defmodule AxonnPayments.Providers.AmeriaBank do
       Username: username,
       Password: password,
       Amount: amount(mode, order.total_cents),
-      Currency: "051",
+      Currency: currency_code(mode, order.currency),
       Description: description(order),
       OrderID: number,
       BackURL: back_url(return_url),
@@ -234,10 +254,16 @@ defmodule AxonnPayments.Providers.AmeriaBank do
   @impl true
   def charge(method, %{amount: amount} = charge, key) do
     mode = mode()
-    order = %{id: Map.get(charge, :reference) || key, total_cents: amount, lines: []}
+
+    order = %{
+      id: Map.get(charge, :reference) || key,
+      total_cents: amount,
+      currency: charge.currency,
+      lines: []
+    }
 
     with {:ok, return_url} <- return_url(charge),
-         :ok <- amd(charge),
+         :ok <- taken(charge.currency),
          :ok <- payable(order),
          {:ok, credentials} <- credentials_or_error(),
          {:ok, number, taken} <- charge_number(key),
@@ -249,9 +275,13 @@ defmodule AxonnPayments.Providers.AmeriaBank do
   defp return_url(%{return_url: url}) when is_binary(url) and url != "", do: {:ok, url}
   defp return_url(_charge), do: {:error, :return_url_required}
 
-  defp amd(%{currency: currency}) do
-    if Money.normalize(currency) == "AMD", do: :ok, else: {:error, :currency_not_accepted}
+  defp taken(currency) do
+    currency = Money.normalize(currency)
+    if currency in currencies(), do: :ok, else: {:error, {:currency, currency}}
   end
+
+  defp currency_code(:test, _currency), do: @codes["AMD"]
+  defp currency_code(:live, currency), do: @codes[Money.normalize(currency)]
 
   defp charge_number(key) do
     case order_numbers() do
@@ -300,7 +330,7 @@ defmodule AxonnPayments.Providers.AmeriaBank do
       Password: password,
       CardHolderID: method,
       Amount: amount(mode, order.total_cents),
-      Currency: "051",
+      Currency: currency_code(mode, order.currency),
       Description: description(order, Map.get(charge, :description)),
       OrderID: number,
       BackURL: back_url(return_url),
@@ -643,7 +673,13 @@ defmodule AxonnPayments.Providers.AmeriaBank do
   end
 
   defp opaque(order),
-    do: Jason.encode!(%{v: 1, o: to_string(order.id), a: order.total_cents, c: "AMD"})
+    do:
+      Jason.encode!(%{
+        v: 1,
+        o: to_string(order.id),
+        a: order.total_cents,
+        c: Money.normalize(order.currency)
+      })
 
   defp ref(mode, id) do
     expires = DateTime.utc_now() |> DateTime.add(@timeout + @grace, :second) |> DateTime.to_unix()
@@ -697,7 +733,11 @@ defmodule AxonnPayments.Providers.AmeriaBank do
   end
 
   defp currency(code) when code in ["051", 51, "AMD", "amd"], do: "AMD"
-  defp currency(code) when is_binary(code) and code != "", do: code
+
+  defp currency(code) when is_binary(code) and code != "" do
+    Enum.find_value(@codes, code, fn {currency, numeric} -> if numeric == code, do: currency end)
+  end
+
   defp currency(_none), do: nil
 
   defp minor(_value, nil), do: nil

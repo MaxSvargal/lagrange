@@ -600,6 +600,72 @@ defmodule AxonnPayments.Providers.AmeriaBankTest do
     edges |> Enum.chunk_every(2, 1, :discard) |> Enum.map(fn [a, b] -> b - a end)
   end
 
+  describe "design/FR-446/S1" do
+    @describetag scenario: "design/FR-446/S1"
+
+    test "a USD order on a merchant taking AMD and USD is sent as 20 in currency 840" do
+      with_config(:axonn_payments, ameriabank: Keyword.put(config(), :currencies, "AMD, usd"))
+      assert AmeriaBank.currencies() == ["AMD", "USD"]
+
+      order = %{@order | currency: "USD", total_cents: 2000, lines: []}
+      assert {:ok, _started} = AmeriaBank.start(order, "https://shop.example/r", "order-c-1")
+
+      assert [%{raw: raw, body: body}] = AmeriaBankStub.calls("InitPayment")
+      assert raw =~ ~s("Amount":20.00)
+      assert body["Currency"] == "840"
+      assert Jason.decode!(body["Opaque"])["c"] == "USD"
+    end
+  end
+
+  describe "design/FR-446/S2" do
+    @describetag scenario: "design/FR-446/S2"
+
+    test "a EUR order on a merchant taking AMD alone is refused before any request" do
+      assert AmeriaBank.currencies() == ["AMD"]
+
+      order = %{@order | currency: "EUR", total_cents: 2000, lines: []}
+
+      assert {:error, {:currency, "EUR"}} =
+               AmeriaBank.start(order, "https://shop.example/r", "order-c-2")
+
+      assert AmeriaBankStub.calls() == []
+    end
+  end
+
+  describe "design/FR-446/S3" do
+    @describetag scenario: "design/FR-446/S3"
+
+    setup do
+      with_config(:axonn_payments,
+        ameriabank: config() |> Keyword.put(:mode, "test") |> Keyword.put(:currencies, "AMD,USD")
+      )
+
+      :ok
+    end
+
+    for {currency, total} <- [{"AMD", 730_000}, {"USD", 2000}] do
+      test "test mode sends 10 AMD and reports the #{currency} order's own #{total}" do
+        order = %{@order | currency: unquote(currency), total_cents: unquote(total), lines: []}
+        {:ok, %{ref: ref}} = AmeriaBank.start(order, "https://shop.example/r", "order-c-3")
+
+        assert [%{raw: raw, body: body}] = AmeriaBankStub.calls("InitPayment")
+        assert raw =~ ~s("Amount":10.00)
+        assert body["Currency"] == "051"
+
+        [_m, id, _expires] = String.split(ref, ".")
+
+        AmeriaBankStub.settle(id, %{
+          "OrderStatus" => "2",
+          "Amount" => Decimal.new("10.00"),
+          "Currency" => "051"
+        })
+
+        assert {:ok, %{status: :succeeded, amount: unquote(total), currency: unquote(currency)}} =
+                 AmeriaBank.payment(ref)
+      end
+    end
+  end
+
   defp config, do: AxonnTestKit.Config.get_env(:axonn_payments, :ameriabank)
 
   defp orders(ref, total) do

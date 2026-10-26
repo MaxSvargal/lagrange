@@ -68,6 +68,7 @@ defmodule Axonn.Product.Declaration do
 
   @doc false
   @spec default?(atom()) :: boolean()
+  def default?(:payment_due), do: true
   def default?(subject), do: Enum.any?(subjects(), &(&1.name == subject && &1.default))
 
   @doc "The subjects linking a messenger chat switches on there (`accounts/FR-045`)."

@@ -1,0 +1,21 @@
+# The credit packs the platform sells (`billing/FR-022`), written into
+# `billing_credit_packs` by `Axonn.Billing.seed_credit_packs/0` at release.
+#
+# Seeding is keyed on `key`; a pack already stored keeps the operator's
+# values. `prices` is per ISO 4217 currency in its minor unit, and
+# `validity_months` is how long a bought pack's credits last.
+packs:
+  - key: credits_50
+    credits: 50
+    prices: {USD: 1000}
+    validity_months: 12
+
+  - key: credits_150
+    credits: 150
+    prices: {USD: 3000}
+    validity_months: 12
+
+  - key: credits_600
+    credits: 600
+    prices: {USD: 10000}
+    validity_months: 12

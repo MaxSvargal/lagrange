@@ -14,17 +14,97 @@ defmodule Axonn.Billing.Payments do
 
   alias AxonnPayments.Provider
 
-  @doc "The release's payments provider, or nil when none is set up."
+  @doc "The release's payments provider, or nil when none is set up: the first `offered/1`."
   @spec provider(map()) :: module() | nil
   def provider(identity \\ Axonn.Product.Declaration.identity()) do
     case Keyword.fetch(Axonn.Config.get_env(:axonn, __MODULE__, []), :provider) do
-      {:ok, provider} ->
-        provider
+      {:ok, provider} -> provider
+      :error -> identity |> offered() |> List.first()
+    end
+  end
 
-      :error ->
-        if payments_provider?(identity.payments),
-          do: identity.payments,
-          else: identity |> Axonn.Billing.currency() |> Provider.offered() |> List.first()
+  @doc """
+  The providers a checkout offers, in order (`billing/FR-030`): each one
+  configured that takes the release's currency or has a rate for it, the
+  product's declared provider first. `config :axonn, Axonn.Billing.Payments,
+  providers:` or `provider:` sets the list outright.
+  """
+  @spec offered(map()) :: [module()]
+  def offered(identity \\ Axonn.Product.Declaration.identity()) do
+    config = Axonn.Config.get_env(:axonn, __MODULE__, [])
+    currency = Axonn.Billing.currency(identity)
+
+    cond do
+      Keyword.has_key?(config, :providers) ->
+        config[:providers]
+
+      Keyword.has_key?(config, :provider) ->
+        List.wrap(config[:provider])
+
+      true ->
+        declared =
+          if payments_provider?(identity.payments) and identity.payments.configured?(),
+            do: [identity.payments],
+            else: []
+
+        case Enum.filter(Enum.uniq(declared ++ Provider.listed()), &sold?(&1, currency)) do
+          [] -> Provider.offered(currency)
+          offered -> offered
+        end
+    end
+  end
+
+  defp sold?(provider, currency), do: provider.configured?() and sells?(provider, currency)
+
+  @doc "The offered provider whose id is `id`, or nil once it is no longer configured."
+  @spec offered_provider(String.t() | nil) :: module() | nil
+  def offered_provider(id), do: Enum.find(offered(), &(&1.id() == id))
+
+  @doc "Whether `provider` takes `currency`, or a currency the operator has a rate to (`billing/FR-020`)."
+  @spec sells?(module(), String.t()) :: boolean()
+  def sells?(provider, currency), do: match?({:ok, _price}, price(provider, 0, currency))
+
+  @doc """
+  `amount` minor units of the listed `currency` as `provider` charges them:
+  unchanged when it takes `currency`, else converted at the operator's rate
+  into the first currency it takes that has one, with the listed amount,
+  its currency and the rate kept beside it (`billing/FR-020`).
+  """
+  @spec price(module(), non_neg_integer(), String.t()) ::
+          {:ok,
+           %{
+             amount: non_neg_integer(),
+             currency: String.t(),
+             list_amount: non_neg_integer() | nil,
+             list_currency: String.t() | nil,
+             rate: Decimal.t() | nil
+           }}
+          | {:error, :no_rate}
+  def price(provider, amount, currency) do
+    currency = AxonnPayments.Money.normalize(currency)
+
+    if Provider.takes?(provider, currency) do
+      {:ok,
+       %{amount: amount, currency: currency, list_amount: nil, list_currency: nil, rate: nil}}
+    else
+      rates = Axonn.Billing.Rates.all()
+
+      Enum.find_value(provider.currencies(), {:error, :no_rate}, fn to ->
+        case Axonn.Billing.Rates.convert(amount, currency, to, rates) do
+          {:ok, charged, rate} ->
+            {:ok,
+             %{
+               amount: charged,
+               currency: to,
+               list_amount: amount,
+               list_currency: currency,
+               rate: rate
+             }}
+
+          :no_rate ->
+            nil
+        end
+      end)
     end
   end
 

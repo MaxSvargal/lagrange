@@ -115,23 +115,27 @@ period after it closed SHALL be recorded as an accounting gap, not charged.
 ### Requirement: `billing/FR-005` — a tenant pays and manages payment only at the provider
 
 The platform SHALL NOT collect, store or display card numbers or bank
-details. Starting a subscription and changing payment details SHALL send
-the tenant to the provider's hosted payment page, saving the method there,
-and bring them back to studio settings. A tenant who pays and returns
-before the provider's notification arrives SHALL see the change as
-pending, not failed. A tenant who leaves without paying SHALL be brought
-back to studio settings showing the plan they had and the way to upgrade,
-with no pending notice, and reloading that page SHALL show the same.
+details. Starting a subscription SHALL send the tenant to the provider's
+hosted payment page and bring them back to studio settings. The payment
+method SHALL be saved, at the provider and never by the platform, only when
+the provider keeps cards; otherwise the subscription is prepaid
+(`billing/FR-029`). A tenant who pays and returns before the payment is
+confirmed SHALL see the change as pending, not failed. A tenant who leaves
+without paying SHALL be brought back to studio settings showing the plan
+they had and the way to upgrade, with no pending notice, and reloading that
+page SHALL show the same.
 
 #### Scenario: returning from checkout before the webhook {#billing/FR-005/S1}
-
 - **WHEN** a tenant completes checkout and returns to studio settings before the provider's notification is applied
 - **THEN** the billing section shows the upgrade as pending
 
 #### Scenario: leaving checkout without paying {#billing/FR-005/S2}
-
 - **WHEN** a tenant on a free plan leaves the provider's checkout without paying and lands back in studio settings
 - **THEN** the billing section shows the free plan and the way to upgrade, with no pending notice, and after a reload shows the same
+
+#### Scenario: a provider that keeps no cards saves nothing {#billing/FR-005/S3}
+- **WHEN** a tenant subscribes through a provider that keeps no cards and pays on its page
+- **THEN** the subscription is active with no saved method, and nothing the platform stores names a card
 
 ### Requirement: `billing/FR-006` — a failed payment does not cut a tenant off
 
@@ -193,15 +197,21 @@ empty.
 
 ### Requirement: `billing/FR-009` — a free tenant is offered the paid plans with their price, and Enterprise by contact
 
-The organization settings page SHALL show a free tenant every paid plan of
-the price list in order, each with its monthly price and its allowance in
-credits. Enterprise SHALL be offered as "contact us", not as a checkout.
+The organization settings page SHALL show every tenant every plan of the
+price list in order, each with its monthly price and its allowance in
+credits, with the tenant's own plan marked and each other plan offered as
+an upgrade or a downgrade. The public pricing page SHALL show a visitor the
+same plans (`studio/FR-437`). Enterprise SHALL be offered as "contact us",
+not as a checkout.
 
 #### Scenario: the settings page lists the plans {#billing/FR-009/S1}
-
 - **WHEN** an owner of a free tenant opens the organization settings
 - **THEN** Pro and Business are offered with their monthly price and credits
 - **AND** Enterprise is offered as "contact us"
+
+#### Scenario: a subscribed tenant sees every plan {#billing/FR-009/S2}
+- **WHEN** an owner of a Pro tenant opens the organization settings
+- **THEN** Pro is marked as the current plan, Business is offered as an upgrade, Free as a downgrade, and Enterprise as "contact us"
 
 ### Requirement: `billing/FR-010` — image credits draw on the same allowance and the same overage as agent tokens
 
@@ -353,14 +363,28 @@ require a reason.
 ### Requirement: `billing/FR-020` — a plan is priced per currency, and the product chooses the currency and provider
 
 A plan SHALL carry its price as minor units per ISO 4217 currency. A product
-SHALL sell in the currency and through the provider its declaration names.
-A plan with no price in that currency SHALL NOT be offered, and SHALL be
-listed in the operator's admin as unpriced. Amounts SHALL be shown in the
-currency's own format and never converted.
+SHALL list its prices in the currency its declaration names. A plan with no
+price in that currency SHALL NOT be offered, and SHALL be listed in the
+operator's admin as unpriced. A provider that does not take the listed
+currency SHALL be charged the listed price converted at the operator's rate
+for that pair, rounded to the nearest whole unit the provider takes, and a
+provider with no rate for the pair SHALL NOT be offered. A converted charge
+SHALL record the listed amount, its currency and the rate beside the
+charged amount, and every place that shows it SHALL show both, each in its
+own currency's format.
 
 #### Scenario: one plan sells in two currencies {#billing/FR-020/S1}
 - **WHEN** a plan carries a USD and a RUB price, and two releases name USD/Stripe and RUB/YooKassa
 - **THEN** each release offers the plan at its own price through its own provider, and neither shows the other's amount
+
+#### Scenario: a dollar price is charged in dram {#billing/FR-020/S2}
+- **WHEN** a release lists Pro at 2000 USD cents, AmeriaBank takes only AMD, the operator's rate is 365 AMD per USD, and a tenant subscribes through AmeriaBank
+- **THEN** the charge is for 730000 AMD luma and records 2000, `USD` and the rate 365
+- **AND** the checkout and the payment history show "$20" and "7 300 ֏"
+
+#### Scenario: no rate, no provider {#billing/FR-020/S3}
+- **WHEN** a release lists in USD, AmeriaBank takes only AMD, and the operator set no USD to AMD rate
+- **THEN** AmeriaBank is not offered, and with no other provider the billing section offers no checkout and says payments are not set up
 
 ### Requirement: `billing/FR-021` — a provider-owned subscription converts at its period end, without a double charge
 
@@ -377,13 +401,15 @@ as a failed payment (`billing/FR-006`), not cancelled.
 - **THEN** the provider makes no further charge and the platform charges the next period once, under a key derived from that period
 - **AND** the tenant's plan is unchanged throughout
 
-### Requirement: `billing/FR-026` — the platform sells in dram through AmeriaBank, with order numbers it owns
+### Requirement: `billing/FR-026` — the platform sells through AmeriaBank, with order numbers it owns
 
-A release whose declaration names AmeriaBank and AMD SHALL sell its plans at
-their AMD price through AmeriaBank (`billing/FR-020`). A checkout, a renewal
-charge and a refund SHALL go through the payments package's provider
-interface (`billing/FR-001`), and the provider's rules SHALL be
-`design/FR-433`, `design/FR-434` and `design/FR-435`.
+A release whose declaration names AmeriaBank SHALL sell its plans and
+credit packs through AmeriaBank at their price in a currency AmeriaBank
+takes, converted where the listed currency is not one of them
+(`billing/FR-020`). A checkout, a renewal charge and a refund SHALL go
+through the payments package's provider interface (`billing/FR-001`), and
+the provider's rules SHALL be `design/FR-433`, `design/FR-434`,
+`design/FR-435` and `design/FR-446`.
 
 The platform SHALL hand AmeriaBank order numbers from its own table, one
 per idempotency key, unique across every tenant. Tenants share the
@@ -398,11 +424,10 @@ the opaque ids already in the idempotency key.
 
 #### Scenario: a tenant subscribes in dram {#billing/FR-026/S1}
 
-- **WHEN** a release declares AMD and AmeriaBank, a plan carries an AMD
-  price, and an owner subscribes and pays on the bank's page
-- **THEN** the bank received the plan's AMD price under a number from the
-  platform's table, and the subscription is active once the fetched
-  payment matches
+- **WHEN** a release lists in USD, AmeriaBank takes AMD at 365 AMD per USD,
+  and an owner subscribes to Pro and pays on the bank's page
+- **THEN** the bank received 7 300 AMD under a number from the platform's
+  table, and the subscription is active once the fetched payment matches
 - **AND** a second tenant's checkout in the same minute received a
   different number
 
@@ -434,3 +459,64 @@ Two checkouts of one plan started together SHALL share one charge.
 #### Scenario: a repeated checkout reuses its charge {#billing/FR-027/S2}
 - **WHEN** a tenant starts a checkout of one plan twice
 - **THEN** one pending start charge exists for it
+
+### Requirement: `billing/FR-029` — a subscription through a provider that keeps no cards is prepaid one period at a time
+
+A subscription whose provider keeps no cards SHALL be paid for each period
+in advance on the provider's hosted page. Before each period ends, the
+platform SHALL open that period's payment as a pay link and tell the
+tenant's owners 7 days before the end, 1 day before, and at the end. A
+period left unpaid SHALL follow `billing/FR-006`, and at the end of its
+grace SHALL return the tenant to the free plan with nothing deleted. An
+upgrade SHALL take effect once its prorated amount is paid on the
+provider's page, and a downgrade or cancellation SHALL take effect at the
+period's end with nothing refunded. Once the provider keeps cards, a
+subscription that saved its method at a payment SHALL renew by charging
+that method (`billing/FR-003`).
+
+#### Scenario: a prepaid period is renewed by the tenant {#billing/FR-029/S1}
+- **WHEN** a Pro subscription through AmeriaBank with saved cards off reaches 7 days before its period ends
+- **THEN** a pay link for the next period's amount is open, the owners are told, and nothing is charged
+- **AND** when an owner pays through the link, the next period starts at the old period's end
+
+#### Scenario: an unpaid prepaid period ends after its grace {#billing/FR-029/S2}
+- **WHEN** a prepaid Pro period ends unpaid and its grace passes
+- **THEN** the tenant is on the free plan, its projects are kept, and the billing section offers Pro again
+
+#### Scenario: an upgrade is paid before it applies {#billing/FR-029/S3}
+- **WHEN** a prepaid Pro tenant upgrades to Business halfway through the period
+- **THEN** the plan stays Pro until the prorated amount is paid on the provider's page, and is Business from then until the same period end
+
+#### Scenario: a saved method renews without a pay link {#billing/FR-029/S4}
+- **WHEN** a subscription started through a provider that keeps cards reaches its period end
+- **THEN** the saved method is charged and no pay link is opened
+
+### Requirement: `billing/FR-030` — the tenant chooses the provider, and a subscription stays with it
+
+Every checkout SHALL offer each provider that is configured and either takes
+the listed currency or has a rate for it, in the operator's order, and SHALL
+start the payment through the provider the tenant chose. A subscription's
+renewals and plan changes SHALL go through the provider it started with,
+for as long as that provider is configured. A tenant whose provider is no
+longer configured SHALL be offered the remaining providers at the next
+payment.
+
+#### Scenario: the chosen provider takes the payment {#billing/FR-030/S1}
+- **WHEN** Stripe and AmeriaBank are both configured and a tenant chooses AmeriaBank for Pro
+- **THEN** the payment starts at AmeriaBank, and the subscription's renewals go to AmeriaBank
+
+#### Scenario: a provider without configuration is not offered {#billing/FR-030/S2}
+- **WHEN** only AmeriaBank is configured
+- **THEN** the checkout offers AmeriaBank alone, already chosen
+
+### Requirement: `billing/FR-031` — an organization sees every payment it made
+
+The billing section SHALL list the organization's payments, newest first: each
+subscription charge and credit pack purchase that was paid, refunded or is
+waiting, with its date, what it paid for, the listed and charged amounts,
+the provider, and its state. A payment waiting on the tenant SHALL carry
+its pay link.
+
+#### Scenario: the history lists a period and a pack {#billing/FR-031/S1}
+- **WHEN** a tenant paid for a Pro period and a 1,000-credit pack through AmeriaBank
+- **THEN** the history shows both, newest first, each with "$" and "֏" amounts, AmeriaBank, and "Paid"
