@@ -5,17 +5,17 @@
 # values. `prices` is per ISO 4217 currency in its minor unit, and
 # `validity_months` is how long a bought pack's credits last.
 packs:
-  - key: credits_300
-    credits: 300
+  - key: credits_50
+    credits: 50
     prices: {USD: 1000}
     validity_months: 12
 
-  - key: credits_1000
-    credits: 1000
+  - key: credits_150
+    credits: 150
     prices: {USD: 3000}
     validity_months: 12
 
-  - key: credits_4000
-    credits: 4000
+  - key: credits_600
+    credits: 600
     prices: {USD: 10000}
     validity_months: 12
