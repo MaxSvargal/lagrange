@@ -37,6 +37,7 @@ defmodule AxonnWeb.Shell.Rail do
   alias AxonnWeb.Shell.Draft
   alias AxonnWeb.Shell.Rail.Archive
   alias AxonnWeb.Shell.Rail.Presenter
+  alias AxonnWeb.Shell.ResizeHandle
   alias AxonnWeb.Shell.Type
   alias AxonnWeb.Shell.UI.ActionMenu
   alias AxonnWeb.Shell.UI.Button
@@ -131,6 +132,22 @@ defmodule AxonnWeb.Shell.Rail do
       data-float={@float? && "true"}
       class={sidebar_class(@float?)}
     >
+      <%!-- `studio/FR-532/S1`: below the column tier the open project's rail
+            is a bottom sheet; its top edge resizes it and a swipe down
+            closes it. --%>
+      <ResizeHandle.resize_handle
+        :if={@open_project_id}
+        id="studio-rail-sheet-resize"
+        data-part="sheet-resize"
+        target="studio-sidebar"
+        property="--ax-sheet-h"
+        edge="block-start"
+        orientation="horizontal"
+        label={gettext("Resize the chat")}
+        data-collapse-attribute="data-rail"
+        data-collapse-value="closed"
+        class={["ax-sheet-grip", Tiers.at(:columns, "hidden")]}
+      />
       <%!-- `studio/FR-036`: the rail heading -- mark,
             open project, panel toggle, collapse.
 
@@ -515,7 +532,6 @@ defmodule AxonnWeb.Shell.Rail do
       >
         {render_slot(@beneath)}
       </div>
-
     </aside>
     """
   end
@@ -949,6 +965,27 @@ defmodule AxonnWeb.Shell.Rail do
     >
       <%!-- Icon-only; `aria-label` names it. --%>
       <.icon name="lucide-menu" class="size-4" />
+    </Button.button>
+    """
+  end
+
+  @doc "`studio/FR-532/S1`: opens and closes the chat sheet from the bottom bar."
+  attr :rest, :global
+
+  def rail_sheet_toggle(assigns) do
+    ~H"""
+    <Button.button
+      id="studio-rail-sheet-toggle"
+      type="button"
+      variant="ghost"
+      size="sm"
+      aria-controls="studio-sidebar"
+      phx-click={overlay_command()}
+      data-part="rail-sheet-toggle"
+      {@rest}
+    >
+      <.icon name="lucide-messages-square" class="size-4" />
+      <span>{gettext("Chat")}</span>
     </Button.button>
     """
   end

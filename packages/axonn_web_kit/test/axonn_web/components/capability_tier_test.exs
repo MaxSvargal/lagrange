@@ -7,8 +7,8 @@ defmodule AxonnWeb.Components.Studio.CapabilityTierTest do
 
   The threshold (**1024 px**) and each tier's capabilities are transcribed
   from `spec.md`, not from the module under test: below the threshold the
-  surface is for viewing; canvas manipulation and the contextual inspector
-  are offered only at or above it.
+  surface is for viewing and the contextual inspector; canvas manipulation
+  is offered only at or above it (`studio/FR-537`).
 
   Everything else is asserted as a *property*, because restating
   `width >= 1024` proves only that a line was copied. The properties rule out
@@ -32,8 +32,8 @@ defmodule AxonnWeb.Components.Studio.CapabilityTierTest do
 
   # spec.md § Clarifications and FR-008b. Transcribed, not derived.
   @spec_threshold_px 1024
-  @spec_viewing ~w(navigation projects conversations run_progress previews)a
-  @spec_editing ~w(canvas inspector)a
+  @spec_viewing ~w(navigation projects conversations run_progress previews inspector)a
+  @spec_editing ~w(canvas)a
 
   describe "the threshold" do
     @tag subject: "AxonnWeb.Shell.Live.CapabilityTier/width-spec-names"

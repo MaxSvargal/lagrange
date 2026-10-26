@@ -4,9 +4,9 @@ defmodule AxonnWeb.Shell.CapabilityTier do
   FR-008b, FR-009, SC-015, SC-016; data-model.md § Capability Tier).
 
   Below 1024 px (down to 375 px) Studio is a **viewing** surface: navigation,
-  projects, conversations, run progress, previews. At or above it adds
-  **editing**: canvas panning and zooming (FR-040) and the element inspector
-  (FR-060…FR-067).
+  projects, conversations, run progress, previews and the element inspector
+  (FR-060…FR-067, `studio/FR-170`). At or above it adds **editing**: canvas
+  panning and zooming (FR-040).
 
   Contract:
 
@@ -59,7 +59,7 @@ defmodule AxonnWeb.Shell.CapabilityTier do
     },
     %{
       id: :inspector,
-      tier: :editing,
+      tier: :viewing,
       label: "The element inspector",
       requirement: "FR-060…FR-067"
     }
@@ -172,7 +172,13 @@ defmodule AxonnWeb.Shell.CapabilityTier do
 
   def viewport_reporter(assigns) do
     ~H"""
-    <div id={@id} phx-hook=".ViewportReporter" data-tier={@tier} class={@class}>
+    <div
+      id={@id}
+      phx-hook=".ViewportReporter"
+      data-tier={@tier}
+      data-inspector={@tier && to_string(available?(:inspector, @tier))}
+      class={@class}
+    >
       {render_slot(@inner_block)}
     </div>
     <script :type={Phoenix.LiveView.ColocatedHook} name=".ViewportReporter">
