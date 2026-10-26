@@ -79,7 +79,7 @@ defmodule AxonnHost do
   @doc """
   The command `host.converge` runs: `{executable, args, opts}` for `System.cmd/3`.
 
-  `:check` adds `--check --diff`, and `:args` appends further `ansible-playbook` arguments.
+  `:check` adds `--check --diff`, `:limit` names the host (`-l`), and `:args` appends further `ansible-playbook` arguments.
   """
   @spec converge(config(), Path.t(), keyword()) :: {String.t(), [String.t()], keyword()}
   def converge(config, root, opts \\ []) do
@@ -88,7 +88,8 @@ defmodule AxonnHost do
     args =
       ["--from", "ansible-core==" <> ansible_core(config, root), "ansible-playbook", playbook] ++
         ["-i", Path.expand(config.inventory, root)] ++
-        if(opts[:check], do: ["--check", "--diff"], else: []) ++ Keyword.get(opts, :args, [])
+        if(opts[:check], do: ["--check", "--diff"], else: []) ++
+        if(opts[:limit], do: ["-l", opts[:limit]], else: []) ++ Keyword.get(opts, :args, [])
 
     env = [
       {"ANSIBLE_ROLES_PATH", roles_path(config, root)},
