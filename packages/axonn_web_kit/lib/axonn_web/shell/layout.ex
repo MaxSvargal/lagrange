@@ -12,12 +12,17 @@ defmodule AxonnWeb.Shell.Layout do
   """
   @moduledoc tier: :internal
   use Phoenix.Component
+  use Gettext, backend: AxonnWeb.Gettext
+
+  import AxonnWeb.Shell.CoreComponents, only: [icon: 1]
 
   alias AxonnWeb.Shell.CapabilityTier
   alias AxonnWeb.Shell.Live.ClientScope
   alias AxonnWeb.Shell.Rail
   alias AxonnWeb.Shell.ResizeHandle
   alias AxonnWeb.Shell.Tiers
+  alias AxonnWeb.Shell.UI.Button
+  alias Phoenix.LiveView.JS
 
   attr :locale, :atom, default: nil, doc: "The language the surface states it renders in."
 
@@ -48,8 +53,9 @@ defmodule AxonnWeb.Shell.Layout do
 
   slot :inspector,
     doc: """
-    The inspection panel, the row's third member. Its resize edge renders only
-    with it, so a handle never resizes nothing.
+    The inspection panel, floated over the card in a dock with its resize edge
+    (`studio/FR-530/S2`). The dock renders only with it, so a handle never
+    resizes nothing.
     """
 
   slot :overlays, doc: "Fixed overlays mounted outside the panned arrangement."
@@ -77,6 +83,7 @@ defmodule AxonnWeb.Shell.Layout do
         "relative flex h-dvh bg-sidebar"
       }
       data-view={@view}
+      data-arrangement={@arrangement}
     >
       <%!-- `studio/FR-170`. The only source of `"capability-tier:viewport"`;
             without it a builder who drags the window across 1024px keeps the
@@ -142,7 +149,7 @@ defmodule AxonnWeb.Shell.Layout do
 
         <%!-- ⚠️ `min-h-0` lets this column shrink, so the chrome never
               scrolls off screen; `pb` only, the header row has `py`. --%>
-        <div class="flex min-h-0 min-w-0 flex-1 flex-col pr-ax-100 pb-ax-100">
+        <div class="relative flex min-h-0 min-w-0 flex-1 flex-col pr-ax-100 pb-ax-100">
           <%!-- The card every arrangement is drawn on, keeping its own scroll.
                 No border: elevation alone (`shadow-ground`) separates it, and a
                 shadow-drawn corner needs `rounded-xl`. `bg-canvas` sits one
@@ -156,31 +163,9 @@ defmodule AxonnWeb.Shell.Layout do
           >
             {render_slot(@card)}
           </div>
+          <.inspector_dock :if={@inspector != []}>{render_slot(@inspector)}</.inspector_dock>
         </div>
       </div>
-
-      <%!-- The inspection panel's edge, the rail handle's mirror. Below the
-            `:inspector` tier the panel floats over the canvas, so there is no
-            width to take. --%>
-      <ResizeHandle.resize_handle
-        :if={@inspector != []}
-        id="studio-inspector-resize"
-        data-part="inspector-resize"
-        target="studio-panel"
-        property="--ax-inspector-w"
-        edge="inline-start"
-        label="Resize the inspection panel"
-        class={[
-          "relative z-20 hidden w-ax-200 shrink-0 cursor-col-resize touch-none select-none",
-          "-mx-ax-75 bg-transparent",
-          "after:absolute after:inset-y-0 after:left-1/2 after:w-px after:-translate-x-1/2",
-          "after:bg-transparent after:transition-colors after:content-['']",
-          "hover:after:bg-border data-[dragging]:after:bg-ring",
-          "focus-visible:after:bg-ring focus-visible:outline-none",
-          Tiers.at(:inspector, "block")
-        ]}
-      />
-      {render_slot(@inspector)}
     </div>
 
     {render_slot(@overlays)}
@@ -209,6 +194,66 @@ defmodule AxonnWeb.Shell.Layout do
       import hook from "@/js/studio/error_reporter.js";
       export default hook;
     </script>
+    """
+  end
+
+  slot :inner_block, required: true
+
+  # `studio/FR-530/S2`, `studio/FR-531/S1`: the editor floats over the card on
+  # the right and slides in; a resize released below half its minimum collapses
+  # it to the toolbar, which brings it back. Geometry and motion: `app.css`.
+  defp inspector_dock(assigns) do
+    ~H"""
+    <div
+      id="studio-inspector-dock"
+      data-part="inspector-dock"
+      data-dock="open"
+      data-client-state="inspector.dock"
+      data-client-attribute="data-dock"
+      class="ax-inspector-dock"
+    >
+      <ResizeHandle.resize_handle
+        id="studio-inspector-resize"
+        data-part="inspector-resize"
+        target="studio-panel"
+        property="--ax-inspector-w"
+        edge="inline-start"
+        label="Resize the inspection panel"
+        data-collapse-target="studio-inspector-dock"
+        data-collapse-attribute="data-dock"
+        data-collapse-value="collapsed"
+        class={[
+          "relative z-20 hidden w-ax-200 shrink-0 cursor-col-resize touch-none select-none",
+          "-me-ax-100 bg-transparent",
+          "after:absolute after:inset-y-0 after:left-1/2 after:w-px after:-translate-x-1/2",
+          "after:bg-transparent after:transition-colors after:content-['']",
+          "hover:after:bg-border data-[dragging]:after:bg-ring",
+          "focus-visible:after:bg-ring focus-visible:outline-none",
+          Tiers.at(:columns, "block")
+        ]}
+      />
+      <div data-part="inspector-dock-body" class="flex min-h-0 min-w-0 flex-1">
+        {render_slot(@inner_block)}
+      </div>
+      <div data-part="inspector-dock-toolbar" class="ax-dock-toolbar">
+        <Button.button
+          id="studio-inspector-expand"
+          type="button"
+          variant="ghost"
+          size="icon-sm"
+          aria-controls="studio-inspector-dock"
+          aria-label={gettext("Show the editor")}
+          phx-click={
+            JS.dispatch("axonn:client-state",
+              to: "#studio",
+              detail: %{target: "studio-inspector-dock", attribute: "data-dock", values: ["open"]}
+            )
+          }
+        >
+          <.icon name="lucide-sliders-horizontal" class="size-4" />
+        </Button.button>
+      </div>
+    </div>
     """
   end
 end
