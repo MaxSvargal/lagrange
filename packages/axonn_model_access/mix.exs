@@ -96,7 +96,7 @@ defmodule AxonnModelAccess.MixProject do
       {:ash_sandbox, "~> 0.2"},
       {:ex_sandbox,
        github: "FoundryStack/ex_sandbox",
-       ref: "9206591e24b010bcf5e76e4b220c40794437da69",
+       ref: "84d642f132dc9d932955b4685ce7257ee6966a0d",
        override: true},
       {:phoenix_pubsub, "~> 2.1"},
       {:jason, "~> 1.2"},
