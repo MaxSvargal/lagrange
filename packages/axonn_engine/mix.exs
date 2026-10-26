@@ -44,7 +44,7 @@ defmodule AxonnEngine.MixProject do
 
   defp deps do
     [
-      {:igniter, "~> 0.6", only: [:dev, :test], runtime: false},
+      {:igniter, "~> 0.6", optional: true, runtime: false},
       {:gatehouse, path: "../../packages/gatehouse", only: :test},
       {:axonn_test_kit, path: "../../packages/axonn_test_kit", only: :test},
       {:axonn_resource, path: "../axonn_resource", env: Mix.env()},

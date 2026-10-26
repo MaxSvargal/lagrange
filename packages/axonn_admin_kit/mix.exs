@@ -53,7 +53,7 @@ defmodule AxonnAdminKit.MixProject do
 
   defp deps do
     [
-      {:igniter, "~> 0.6", only: [:dev, :test], runtime: false},
+      {:igniter, "~> 0.6", optional: true, runtime: false},
       {:boundary, "~> 0.10", runtime: false},
       {:axonn_resource, path: "../axonn_resource", env: Mix.env()},
       {:axonn_platform, path: "../axonn_platform", env: Mix.env()},
