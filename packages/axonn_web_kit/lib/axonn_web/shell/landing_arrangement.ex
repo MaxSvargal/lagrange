@@ -15,7 +15,7 @@ defmodule AxonnWeb.Shell.LandingArrangement do
 
   attr :logo, :map,
     default: %{},
-    doc: "The mark above the greeting as `%{light:, dark:, alt:}`; empty draws none."
+    doc: "The mark above the greeting as `%{light:, dark:, alt:, href:}`; `href` links it, empty draws none."
 
   attr :greeting, :any,
     default: nil,
@@ -95,13 +95,15 @@ defmodule AxonnWeb.Shell.LandingArrangement do
 
   defp greeting(assigns) do
     ~H"""
-    <img :if={@logo[:light]} src={@logo.light} alt={@logo.alt} class="mb-ax-300 w-20 dark:hidden" />
-    <img
-      :if={@logo[:dark]}
-      src={@logo.dark}
-      alt={@logo.alt}
-      class="mb-ax-300 hidden w-20 dark:block"
-    />
+    <a
+      :if={@logo != %{}}
+      data-part="landing-logo"
+      href={@logo[:href]}
+      class="ax-focus mb-ax-300 w-20 rounded-md"
+    >
+      <img :if={@logo[:light]} src={@logo.light} alt={@logo.alt} class="w-full dark:hidden" />
+      <img :if={@logo[:dark]} src={@logo.dark} alt={@logo.alt} class="hidden w-full dark:block" />
+    </a>
     <h1
       data-part="landing-greeting"
       data-tone={elem(@greeting, 1)}
