@@ -37,7 +37,7 @@ fails on a difference or a step with no fix.
 | `design.lint` | design-system rules; the studio and kit ceilings are reported | diff | `compile` |  | edit each file:line above; a ceiling overflow is reported and needs no edit |
 | `lint.comments` | comments state what is true now, never history | diff | `compile` |  | edit each file:line above: delete the comment or say what is true now |
 | `lint.template_comments` | base-template comments speak about the application | diff | `compile` |  | edit each file:line above: rewrite as a one-line rule, or delete it |
-| `gettext` | the gettext catalogue holds every msgid (`studio/FR-189`) | diff | `compile` |  | run `cd apps/axonn_web && mix gettext.extract --merge`; `mix fix` runs it |
+| `gettext` | the gettext catalogue holds every msgid (`studio/FR-189`) | diff | `compile` |  | run `cd apps/axonn_web && MIX_ENV=dev mix gettext.extract --merge`; `mix fix` runs it |
 | `canvas_editor` | the editor engine's own node tests | diff |  |  | edit the failing test above, under packages/canvas-editor/ |
 | `source_rules` | the rules about source text (`testing/FR-026`) | diff | `compile` | security | edit each file:line above, or permit it in its rule |
 | `shellcheck` | shell scripts pass shellcheck at warning severity | diff |  |  | edit each file:line shellcheck printed above |
@@ -80,7 +80,7 @@ fails on a difference or a step with no fix.
 | `design.lint` | design-system rules; the studio and kit ceilings are reported | whole | `compile` |  | edit each file:line above; a ceiling overflow is reported and needs no edit |
 | `lint.comments` | comments state what is true now, never history | whole | `compile` |  | edit each file:line above: delete the comment or say what is true now |
 | `lint.template_comments` | base-template comments speak about the application | whole | `compile` |  | edit each file:line above: rewrite as a one-line rule, or delete it |
-| `gettext` | the gettext catalogue holds every msgid (`studio/FR-189`) | whole | `compile` |  | run `cd apps/axonn_web && mix gettext.extract --merge` |
+| `gettext` | the gettext catalogue holds every msgid (`studio/FR-189`) | whole | `compile` |  | run `cd apps/axonn_web && MIX_ENV=dev mix gettext.extract --merge` |
 | `canvas_editor` | the editor engine's own node tests | whole |  |  | edit the failing test above, under packages/canvas-editor/ |
 | `source_rules` | the rules about source text (`testing/FR-026`) | whole | `compile` | security | edit each file:line above, or permit it in its rule |
 | `shellcheck` | shell scripts pass shellcheck at warning severity | whole |  |  | edit each file:line shellcheck printed above |
