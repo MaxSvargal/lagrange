@@ -2,7 +2,7 @@ axonn_release_root: /opt/axonn/current
 axonn_release_bin: "{{ axonn_release_root }}/bin/{{ axonn_release_name }}"
 axonn_release_tmp: /var/lib/axonn/release-tmp
 axonn_slot_bin: /opt/axonn/deployed/slot-%i/bin/{{ axonn_release_name }}
-axonn_slots: [a, b]
+axonn_slots: "{{ axonn_slot_table | list }}"
 axonn_slot_stop_timeout: 720
 
 axonn_generated_env_secrets: []

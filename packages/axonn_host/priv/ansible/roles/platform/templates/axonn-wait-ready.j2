@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 set -uo pipefail
-ports="${AXONN_READY_PORTS:-4001 4101}"
+ports="${AXONN_READY_PORTS:-{% for slot, row in axonn_slot_table | dictsort %}{{ row.port_base + 1 }}{{ ' ' if not loop.last else '' }}{% endfor %}}"
 tries="${AXONN_READY_TRIES:-120}"
 for _ in $(seq 1 "$tries"); do
 	for port in $ports; do

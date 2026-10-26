@@ -6,14 +6,19 @@ defmodule Axonn.Engine.SlotNodesTest do
   """
   use ExUnit.Case, async: true
 
-  @slots Path.expand("../../../../../packages/axonn_host/priv/ansible/roles/platform/files", __DIR__)
+  @moduletag :tmp_dir
+
+  @root Path.expand("../../../../..", __DIR__)
+  @render Path.join(@root, "packages/axonn_host/priv/bin/render.sh")
+  @template Path.join(@root, "packages/axonn_host/priv/ansible/roles/platform/templates/slot.env.j2")
+  @table "@" <> Path.join(@root, "ops/ansible/inventory/group_vars/all/slots.yml")
   @pubsub Axonn.Platform.PubSub
 
-  setup do
+  setup %{tmp_dir: dir} do
     unique = System.unique_integer([:positive])
     names = %{"axonn_a" => "slot_a_#{unique}", "axonn_b" => "slot_b_#{unique}"}
-    outgoing = boot("a", names, unique)
-    incoming = boot("b", names, unique)
+    outgoing = boot("a", names, unique, render(dir, "a"))
+    incoming = boot("b", names, unique, render(dir, "b"))
     assert :peer.call(incoming, Node, :list, []) == [:peer.call(outgoing, Node, :self, [])]
     %{outgoing: outgoing, incoming: incoming}
   end
@@ -31,9 +36,38 @@ defmodule Axonn.Engine.SlotNodesTest do
     assert relayed(ctx.incoming, ctx.outgoing, topic, event) == event
   end
 
-  defp boot(slot, names, unique) do
+  @tag subject: "deployment/FR-086/S1"
+  test "a slot's port base moves that slot's ports and no other file", %{tmp_dir: dir} do
+    moved =
+      ~s({"axonn_slot_table": {"a": {"port_base": 4000, "dist_port": 4370}, "b": {"port_base": 4200, "dist_port": 4470}}})
+
+    base = Path.join(dir, "base")
+    shifted = Path.join(dir, "shifted")
+
+    assert render(shifted, "b", [moved]) =~ "PORT=4200\nINTERNAL_PORT=4201\n"
+    assert render(base, "b") =~ "PORT=4100\nINTERNAL_PORT=4101\n"
+    assert render(shifted, "a", [moved]) == render(base, "a")
+    assert render(base, "a") =~ "axonn_b@127.0.0.1"
+  end
+
+  defp render(dir, slot, extra \\ []) do
+    File.mkdir_p!(dir)
+    dest = Path.join(dir, "slot-#{slot}.env")
+
+    {out, status} =
+      System.cmd(@render, [@template, dest, @table, "axonn_slot=#{slot}" | extra],
+        stderr_to_stdout: true
+      )
+
+    assert status == 0, out
+    File.read!(dest)
+  end
+
+  defp boot(slot, names, unique, env_file) do
     flags =
-      Enum.reduce(names, zflags(slot), fn {from, to}, flags -> String.replace(flags, from, to) end)
+      Enum.reduce(names, zflags(env_file), fn {from, to}, flags ->
+        String.replace(flags, from, to)
+      end)
 
     {:ok, peer, _node} =
       :peer.start(%{
@@ -65,9 +99,8 @@ defmodule Axonn.Engine.SlotNodesTest do
     peer
   end
 
-  defp zflags(slot) do
-    [_, flags] =
-      Regex.run(~r/^ERL_ZFLAGS="(.*)"$/m, File.read!(Path.join(@slots, "slot-#{slot}.env")))
+  defp zflags(env_file) do
+    [_, flags] = Regex.run(~r/^ERL_ZFLAGS="(.*)"$/m, env_file)
 
     String.replace(flags, ~S(\"), ~S("))
   end

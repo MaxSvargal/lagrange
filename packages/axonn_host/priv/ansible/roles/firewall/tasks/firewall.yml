@@ -4,7 +4,7 @@
     state: present
 
 - name: The ruleset in the repository
-  ansible.builtin.copy:
+  ansible.builtin.template:
     src: "{{ axonn_nft_source }}"
     dest: "{{ axonn_nft_conf }}"
     owner: root
