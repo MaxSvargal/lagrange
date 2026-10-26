@@ -2,8 +2,11 @@
 # Managed by ops/ansible (role toolchain).
 #
 # Run a command as a host account under the pinned toolchain:
-#   axonn-as ACCOUNT COMMAND...      under mise
-#   axonn-as -n ACCOUNT COMMAND...   without mise, for git and the like
+#   axonn-as [-n] [-e] ACCOUNT COMMAND...
+#   axonn-as [-n] -s COMMAND...           as the caller, keeping its HOME
+#
+#   -n  without mise, for git and the like
+#   -e  keep the caller's environment instead of resetting it
 #
 # The account's groups and HOME come from the passwd database. mise's data
 # and config are shared and read-only; its state and cache live under the
@@ -12,14 +15,32 @@ set -euo pipefail
 
 die() { printf 'axonn-as: %s\n' "$*" >&2; exit 2; }
 
-plain=0
-if [ "${1:-}" = "-n" ]; then plain=1; shift; fi
-[ $# -ge 2 ] || die "usage: axonn-as [-n] ACCOUNT COMMAND..."
-account="$1"; shift
+plain=0 keep=0 same=0
+while [ $# -gt 0 ]; do
+  case "$1" in
+    -n) plain=1 ;;
+    -e) keep=1 ;;
+    -s) same=1 ;;
+    *) break ;;
+  esac
+  shift
+done
 
-entry="$(getent passwd "$account")" || die "no account $account"
-home="$(printf '%s\n' "$entry" | cut -d: -f6)"
-[ -n "$home" ] || die "account $account has no home"
+if [ "$same" -eq 1 ]; then
+  [ $# -ge 1 ] || die "usage: axonn-as [-n] -s COMMAND..."
+  account="$(id -un)"
+  home="${HOME:-}"
+else
+  [ $# -ge 2 ] || die "usage: axonn-as [-n] [-e] ACCOUNT COMMAND..."
+  account="$1"; shift
+  home=""
+fi
+
+if [ -z "$home" ]; then
+  entry="$(getent passwd "$account")" || die "no account $account"
+  home="$(printf '%s\n' "$entry" | cut -d: -f6)"
+  [ -n "$home" ] || die "account $account has no home"
+fi
 
 env_vars=(
   "MISE_DATA_DIR={{ axonn_mise_data }}"
@@ -29,10 +50,11 @@ env_vars=(
   "MISE_YES=1"
 )
 
-if [ "$(id -u)" -eq 0 ]; then
-  switch=(setpriv --reuid "$account" --regid "$account" --init-groups --reset-env)
-elif [ "$(id -un)" = "$account" ]; then
-  switch=(env "HOME=$home")
+if [ "$same" -eq 1 ] || [ "$(id -un)" = "$account" ]; then
+  switch=(env)
+elif [ "$(id -u)" -eq 0 ]; then
+  switch=(setpriv --reuid "$account" --regid "$account" --init-groups)
+  [ "$keep" -eq 1 ] || switch+=(--reset-env)
 else
   die "run as root to become $account"
 fi

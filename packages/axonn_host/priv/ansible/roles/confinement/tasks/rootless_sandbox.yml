@@ -34,7 +34,7 @@
 
 - name: Dropping to a second uid inside the serving account's own user namespace
   ansible.builtin.command: >-
-    runuser -u axonn -- unshare --user --map-auto --map-root-user
+    /usr/local/bin/axonn-as -n {{ axonn_accounts.serve.name }} unshare --user --map-auto --map-root-user
     setpriv --reuid=1000 --regid=1000 --clear-groups id -u
   register: axonn_privsep
   changed_when: false
@@ -52,7 +52,7 @@
 
 - name: Compose bwrap inside the user namespace
   ansible.builtin.command: >-
-    runuser -u axonn -- unshare --user --map-root-user bwrap --dev-bind / / -- /bin/true
+    /usr/local/bin/axonn-as -n {{ axonn_accounts.serve.name }} unshare --user --map-root-user bwrap --dev-bind / / -- /bin/true
   register: axonn_bwrap_in_userns
   changed_when: false
   failed_when: false
@@ -67,7 +67,7 @@
 - name: A user scope with a memory limit
   ansible.builtin.shell:
     cmd: >-
-      runuser -u axonn -- env XDG_RUNTIME_DIR=/run/user/{{ axonn_uid }}
+      /usr/local/bin/axonn-as -n {{ axonn_accounts.serve.name }} env XDG_RUNTIME_DIR=/run/user/{{ axonn_uid }}
       systemd-run --user --scope --quiet -p MemoryMax=64M --
       sh -c 'cat "/sys/fs/cgroup$(cut -d: -f3 </proc/self/cgroup)/memory.max"'
     executable: /bin/bash

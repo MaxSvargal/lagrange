@@ -69,6 +69,19 @@ defmodule AxonnHost.AxonnAsTest do
       assert env["MISE_GLOBAL_CONFIG_FILE"] == @config
     end
 
+    test "-s keeps the caller's HOME", ctx do
+      path = ctx.bin <> ":" <> System.get_env("PATH")
+
+      {out, 0} =
+        System.cmd(ctx.helper, ["-s", "env"],
+          env: [{"PATH", path}, {"HOME", "/inherited/home"}],
+          stderr_to_stdout: true
+        )
+
+      assert out =~ "HOME=/inherited/home\n"
+      assert out =~ "MISE_STATE_DIR=/inherited/home/.local/state/mise\n"
+    end
+
     test "-n runs the command without mise", ctx do
       script(ctx.bin, "mise", "#!/bin/sh\necho mise ran >&2\nexit 9\n")
 

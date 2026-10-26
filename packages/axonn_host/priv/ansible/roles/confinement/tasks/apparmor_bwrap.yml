@@ -2,7 +2,7 @@
   ansible.builtin.import_tasks: apparmor_profiles.yml
 
 - name: Create a user namespace with bwrap as the serving account
-  ansible.builtin.command: runuser -u axonn -- bwrap --unshare-user --ro-bind / / /bin/true
+  ansible.builtin.command: /usr/local/bin/axonn-as -n {{ axonn_accounts.serve.name }} bwrap --unshare-user --ro-bind / / /bin/true
   register: axonn_bwrap_userns
   changed_when: false
   failed_when: false
@@ -19,7 +19,7 @@
 
 - name: The netns-first launch composes as the serving account
   ansible.builtin.command: >-
-    runuser -u axonn -- unshare --user --map-root-user --net -- bwrap --dev-bind / / -- /bin/true
+    /usr/local/bin/axonn-as -n {{ axonn_accounts.serve.name }} unshare --user --map-root-user --net -- bwrap --dev-bind / / -- /bin/true
   register: axonn_netns_launch
   changed_when: false
   failed_when: false

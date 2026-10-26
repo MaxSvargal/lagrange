@@ -1,9 +1,9 @@
 axonn_service_accounts:
-  - {name: axonn, home: /opt/axonn, create_home: false, nologin_only: false}
+  - {name: "{{ axonn_accounts.serve.name }}", home: "{{ axonn_accounts.serve.home }}", create_home: false, nologin_only: false}
   - {name: postgres, home: /var/lib/postgresql, create_home: false, nologin_only: false}
   - {name: caddy, home: /var/lib/caddy, create_home: false, nologin_only: false}
 
-axonn_ci_forbidden_groups: [axonn, caddy, sudo, admin, postgres]
+axonn_ci_forbidden_groups: ["{{ axonn_accounts.serve.name }}", caddy, sudo, admin, postgres]
 
 axonn_secrets_dir: /etc/axonn/secrets
 

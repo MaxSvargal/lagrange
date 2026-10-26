@@ -3,6 +3,7 @@
   gather_facts: true
   vars_files:
     - "{{ lookup('env', 'AXONN_HOST_ANSIBLE') }}/inventory/group_vars/all/main.yml"
+    - "{{ lookup('env', 'AXONN_HOST_ANSIBLE') }}/inventory/group_vars/all/accounts.yml"
     - "{{ lookup('env', 'AXONN_HOST_ANSIBLE') }}/inventory/group_vars/all/services.yml"
     - "{{ lookup('env', 'AXONN_HOST_ANSIBLE') }}/inventory/group_vars/all/budget.yml"
     - "{{ lookup('env', 'AXONN_HOST_ANSIBLE') }}/inventory/group_vars/all/product.yml"

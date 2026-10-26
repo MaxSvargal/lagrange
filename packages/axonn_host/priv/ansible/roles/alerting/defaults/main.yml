@@ -3,7 +3,7 @@ axonn_alert_user: axonn-alert
 axonn_alert_env_file: /etc/axonn/alerting.env
 axonn_alert_state_dir: /var/lib/axonn-alert
 axonn_alert_deploy_dir: /run/axonn-deploy
-axonn_alert_deploy_user: axonn-deploy
+axonn_alert_deploy_user: "{{ axonn_accounts.cutover.name }}"
 axonn_alert_telegram_api: https://api.telegram.org
 axonn_alert_ping_base: https://hc-ping.com
 axonn_alert_hc_api: https://healthchecks.io/api/v3

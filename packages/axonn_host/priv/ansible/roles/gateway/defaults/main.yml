@@ -1,5 +1,5 @@
-axonn_gateway_account: axonn-gw
-axonn_gateway_home: /var/lib/axonn-gw
+axonn_gateway_account: "{{ axonn_accounts.gateway.name }}"
+axonn_gateway_home: "{{ axonn_accounts.gateway.home }}"
 axonn_gateway_subid_start: 200000
 axonn_gateway_subid_count: 65536
 
