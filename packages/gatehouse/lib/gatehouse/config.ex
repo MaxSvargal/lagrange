@@ -20,6 +20,7 @@ defmodule Gatehouse.Config do
     :package_surface,
     :graph,
     :mutation,
+    :shell,
     :extensions
   ]
 

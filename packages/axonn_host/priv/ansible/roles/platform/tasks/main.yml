@@ -1,0 +1,50 @@
+- name: The serving account's uid
+  ansible.builtin.command: id -u axonn
+  register: axonn_serving_id
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  tags: [always]
+
+- name: Read-back, the serving account exists
+  ansible.builtin.assert:
+    that: axonn_serving_id.rc == 0
+    fail_msg: the axonn account does not exist; run --tags service_accounts first
+    quiet: true
+  tags: [always]
+
+- name: The uid as a fact
+  ansible.builtin.set_fact:
+    axonn_uid: "{{ axonn_serving_id.stdout | trim }}"
+  tags: [always]
+
+- name: The current release environment file
+  ansible.builtin.slurp:
+    src: /etc/axonn/axonn.env
+  register: axonn_env_current
+  failed_when: false
+  check_mode: false
+  tags: [always]
+
+- name: The values already in it
+  ansible.builtin.set_fact:
+    axonn_env_existing: >-
+      {{ dict((axonn_env_current.content | default('') | b64decode).splitlines()
+      | select('match', '^[A-Za-z_][A-Za-z0-9_]*=') | map('split', '=', 1)) }}
+  tags: [always]
+
+- name: Release environment
+  ansible.builtin.import_tasks: release_env.yml
+  tags: [release_env]
+
+- name: Systemd units
+  ansible.builtin.import_tasks: units.yml
+  tags: [units]
+
+- name: Unit hardening
+  ansible.builtin.import_tasks: unit_hardening.yml
+  tags: [unit_hardening]
+
+- name: The edge
+  ansible.builtin.import_tasks: caddy.yml
+  tags: [caddy]

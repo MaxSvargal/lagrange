@@ -1,0 +1,17 @@
+# Managed by Ansible (role platform). deployment/FR-071: the port mapper both
+# release slots register with, outside either slot's cgroup.
+[Unit]
+Description=Erlang port mapper for the Axonn release slots, loopback only
+After=network-online.target
+
+[Service]
+Type=exec
+User=axonn
+Group=axonn
+Slice=axonn.slice
+ExecStart={{ axonn_mise_data }}/installs/erlang/{{ axonn_erlang_version }}/bin/epmd -address 127.0.0.1,::1
+Restart=always
+RestartSec=1
+
+[Install]
+WantedBy=multi-user.target

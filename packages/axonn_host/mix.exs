@@ -1,0 +1,52 @@
+defmodule AxonnHost.MixProject do
+  use Mix.Project
+
+  @version "0.1.0"
+
+  def project do
+    [
+      app: :axonn_host,
+      version: @version,
+      elixir: "~> 1.18",
+      start_permanent: false,
+      compilers: [:boundary | Mix.compilers()],
+      deps: deps(),
+      lockfile: lockfile(),
+      deps_path: deps_path(),
+      test_ignore_filters: [&String.starts_with?(&1, ["test/support/", "test/fixtures/"])],
+      description:
+        "Host provisioning and release tooling a product runs from its own data: " <>
+          "product-neutral Ansible roles, release and bootstrap scripts, and the mix host tasks.",
+      package: [
+        licenses: ["MIT"],
+        links: %{},
+        files: ~w(lib priv mix.exs README.md LICENSE)
+      ],
+      docs: [
+        main: "readme",
+        extras: ["README.md"],
+        filter_modules: fn _module, meta -> meta[:tier] != :internal end,
+        groups_for_modules: [Extension: &(&1[:tier] == :extension)]
+      ]
+    ]
+  end
+
+  def application, do: [extra_applications: [:logger]]
+
+  defp lockfile do
+    umbrella = Path.expand("../../mix.lock", __DIR__)
+    if File.regular?(umbrella), do: umbrella, else: "mix.lock"
+  end
+
+  defp deps_path do
+    umbrella = Path.expand("../../deps", __DIR__)
+    if File.dir?(umbrella), do: umbrella, else: "deps"
+  end
+
+  defp deps do
+    [
+      {:boundary, "~> 0.10", runtime: false},
+      {:ex_doc, "~> 0.34", only: :dev, runtime: false}
+    ]
+  end
+end

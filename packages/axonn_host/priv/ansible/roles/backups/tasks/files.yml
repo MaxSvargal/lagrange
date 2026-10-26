@@ -1,0 +1,40 @@
+- name: The restic package
+  ansible.builtin.apt:
+    name: restic
+    state: present
+
+- name: The restic environment, readable by root only
+  ansible.builtin.template:
+    src: restic.env.j2
+    dest: "{{ axonn_backup_restic_env }}"
+    owner: root
+    group: root
+    mode: "0600"
+  no_log: true
+
+- name: The snapshot and prune scripts
+  ansible.builtin.template:
+    src: "{{ item }}.j2"
+    dest: "/usr/local/sbin/{{ item }}"
+    owner: root
+    group: root
+    mode: "0755"
+  loop: [axonn-files-snapshot, axonn-files-prune]
+
+- name: Whether the restic repository exists
+  ansible.builtin.shell: set -a && . {{ axonn_backup_restic_env }} && restic cat config
+  args:
+    executable: /bin/bash
+  register: axonn_backup_restic_repo
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  no_log: true
+
+- name: Initialise the restic repository
+  ansible.builtin.shell: set -a && . {{ axonn_backup_restic_env }} && restic init
+  args:
+    executable: /bin/bash
+  when: axonn_backup_restic_repo.rc != 0
+  changed_when: true
+  no_log: true

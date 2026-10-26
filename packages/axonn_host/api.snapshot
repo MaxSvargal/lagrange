@@ -1,0 +1,10 @@
+# The API of this package (platform/FR-061): `mix gatehouse.api --write` rewrites it.
+fun AxonnHost.ansible_core/2
+fun AxonnHost.converge/2
+fun AxonnHost.converge/3
+fun AxonnHost.load/1
+fun AxonnHost.package_roles/0
+fun AxonnHost.priv/0
+fun AxonnHost.roles_path/2
+module AxonnHost
+module Mix.Tasks.Host.Converge

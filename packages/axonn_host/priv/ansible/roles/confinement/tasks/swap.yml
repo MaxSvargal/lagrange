@@ -1,0 +1,36 @@
+- name: Which swap is active
+  ansible.builtin.command: swapon --show=NAME --noheadings
+  register: axonn_swap_active
+  changed_when: axonn_swap_active.stdout | length == 0
+  check_mode: false
+
+- name: Create and enable the swap file
+  when: axonn_swap_active is changed
+  block:
+    - name: Allocate the swap file
+      ansible.builtin.command:
+        cmd: fallocate -l {{ axonn_swap_size_mb }}M {{ axonn_swapfile }}
+        creates: "{{ axonn_swapfile }}"
+
+    - name: Restrict the swap file
+      ansible.builtin.file:
+        path: "{{ axonn_swapfile }}"
+        owner: root
+        group: root
+        mode: "0600"
+
+    - name: Format the swap file
+      ansible.builtin.command: mkswap {{ axonn_swapfile }}
+      changed_when: true
+
+    - name: Turn swap on
+      ansible.builtin.command: swapon {{ axonn_swapfile }}
+      changed_when: true
+
+- name: Swap survives a reboot
+  ansible.posix.mount:
+    path: none
+    src: "{{ axonn_swapfile }}"
+    fstype: swap
+    opts: sw
+    state: present

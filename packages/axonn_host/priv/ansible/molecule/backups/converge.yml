@@ -1,0 +1,21 @@
+- name: Converge databases, objects and backups on the Lima VM
+  hosts: all
+  gather_facts: true
+  vars_files:
+    - "{{ lookup('env', 'AXONN_HOST_ANSIBLE') }}/inventory/group_vars/all/main.yml"
+    - "{{ lookup('env', 'AXONN_HOST_ANSIBLE') }}/inventory/group_vars/all/services.yml"
+    - "{{ lookup('env', 'AXONN_HOST_ANSIBLE') }}/inventory/group_vars/all/budget.yml"
+    - "{{ lookup('env', 'AXONN_HOST_ANSIBLE') }}/inventory/group_vars/all/product.yml"
+  pre_tasks:
+    - name: The repository root from the scenario directory
+      ansible.builtin.set_fact:
+        axonn_repo_root: "{{ lookup('env', 'AXONN_REPO_ROOT') }}"
+    - name: The PostgreSQL major version from the pinned services
+      ansible.builtin.set_fact:
+        axonn_pg_version: "{{ axonn_pg_version_default }}"
+  roles:
+    - base
+    - accounts
+    - databases
+    - objects
+    - backups

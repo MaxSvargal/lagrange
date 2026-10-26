@@ -1,0 +1,9 @@
+[Unit]
+Description=Compare the host with its Ansible roles and write the drift summary
+ConditionPathExists={{ axonn_drift_tree }}/{{ axonn_drift_playbook }}
+
+[Service]
+Type=oneshot
+Environment=AXONN_DRIFT_HOST={{ inventory_hostname }}
+Environment=ANSIBLE_COLLECTIONS_PATH={{ axonn_drift_collections }}
+ExecStart={{ axonn_drift_script }} {{ axonn_drift_tree }} {{ axonn_drift_playbook }} {{ axonn_drift_summary }}

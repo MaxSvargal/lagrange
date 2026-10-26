@@ -203,7 +203,7 @@ defmodule Ops.DiffScopeTest do
   test "ansible-lint runs when the Ansible tree or its script changes" do
     read = fn _ -> {:ok, ""} end
 
-    assert plan("ansible_lint", ["ops/ansible/roles/base/tasks/main.yml"], read) ==
+    assert plan("ansible_lint", ["packages/axonn_host/priv/ansible/roles/base/tasks/main.yml"], read) ==
              {:run, []}
 
     assert plan("ansible_lint", ["ops/scripts/ansible-lint.sh"], read) == {:run, []}

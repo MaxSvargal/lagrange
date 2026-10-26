@@ -6,7 +6,7 @@ defmodule Axonn.Engine.SlotNodesTest do
   """
   use ExUnit.Case, async: true
 
-  @slots Path.expand("../../../../../ops/ansible/roles/platform/files", __DIR__)
+  @slots Path.expand("../../../../../packages/axonn_host/priv/ansible/roles/platform/files", __DIR__)
   @pubsub Axonn.Platform.PubSub
 
   setup do

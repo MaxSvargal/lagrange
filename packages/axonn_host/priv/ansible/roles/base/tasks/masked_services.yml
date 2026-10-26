@@ -1,0 +1,17 @@
+- name: Desktop daemons a headless host does not run
+  ansible.builtin.systemd_service:
+    name: "{{ item }}"
+    state: stopped
+    masked: true
+  loop: "{{ axonn_masked_services }}"
+  register: axonn_masked_result
+  failed_when: axonn_masked_result.failed | default(false) and 'Could not find' not in (axonn_masked_result.msg | default(''))
+
+- name: Read-back, each is masked
+  ansible.builtin.command: systemctl is-enabled {{ item }}  # noqa command-instead-of-module
+  loop: "{{ axonn_masked_services }}"
+  register: axonn_masked_state
+  changed_when: false
+  failed_when: axonn_masked_state.stdout | trim != 'masked'
+  check_mode: false
+  when: not ansible_check_mode

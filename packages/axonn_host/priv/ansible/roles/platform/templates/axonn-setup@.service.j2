@@ -1,0 +1,13 @@
+# Managed by Ansible (role platform).
+[Unit]
+Description=Axonn platform: release setup from slot %i (migrations and hardening)
+After=network-online.target postgresql.service pgbouncer.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+{% for line in axonn_platform_hardening %}
+{{ line }}
+{% endfor %}
+EnvironmentFile=/etc/axonn/slot-%i.env
+ExecStart={{ axonn_slot_bin }} eval Axonn.Release.setup()

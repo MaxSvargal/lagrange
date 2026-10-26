@@ -1,0 +1,3 @@
+axonn_nft_conf: /etc/nftables.conf
+axonn_nft_source: "{{ role_path }}/files/nftables.conf"
+axonn_nft_deadman: axonn-nft-deadman

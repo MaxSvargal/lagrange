@@ -1,0 +1,5 @@
+#!/bin/sh
+# Managed by Ansible (role backups). Objects that change or vanish move to a dated history.
+set -eu
+exec rclone sync "garage:{{ axonn_backup_assets_bucket }}" crypt:objects \
+  --backup-dir "crypt:objects-history/$(date -u +%F)" --fast-list

@@ -1,0 +1,36 @@
+axonn_gateway_account: axonn-gw
+axonn_gateway_home: /var/lib/axonn-gw
+axonn_gateway_subid_start: 200000
+axonn_gateway_subid_count: 65536
+
+axonn_gateway_launcher: /usr/local/libexec/ex-sandbox-launcher
+axonn_gateway_launcher_src: "{{ axonn_repo_root }}/deps/ex_sandbox/priv/gateway/launcher"
+axonn_gateway_systemd_run: /usr/bin/systemd-run
+axonn_gateway_launch_key: "{{ hostvars[groups['platform'][0]].axonn_gateway_platform_key | default('') if groups['platform'] | default([]) | length > 0 else '' }}"
+
+axonn_gateway_platform_account: axonn
+axonn_gateway_platform_ssh_dir: /opt/axonn/.ssh
+
+axonn_gateway_forbidden:
+  - {path: /opt/axonn/releases, what: a platform release}
+  - {path: /opt/axonn/deployed, what: a platform release}
+  - {path: /opt/axonn/current, what: a platform release}
+  - {path: /etc/systemd/system/axonn@.service, what: a platform release unit}
+  - {path: /etc/axonn/axonn.env, what: the platform environment file}
+  - {path: /etc/axonn/secrets, what: platform secrets}
+  - {path: /etc/postgresql, what: a database cluster}
+  - {path: /var/lib/postgresql, what: a database cluster}
+
+axonn_mise_keyring: /etc/apt/keyrings/mise-archive-keyring.gpg
+axonn_mise_list: /etc/apt/sources.list.d/mise.list
+axonn_mise_config: /etc/axonn/mise.toml
+axonn_mise_data: /opt/axonn/mise
+axonn_pin_file: "{{ axonn_repo_root }}/mise.toml"
+axonn_pin_text: "{{ lookup('ansible.builtin.file', axonn_pin_file) }}"
+axonn_erlang_version: "{{ axonn_pin_text | regex_search('(?m)^\\s*erlang\\s*=\\s*\"([^\"]*)\"', '\\1') | first }}"
+axonn_elixir_version: "{{ axonn_pin_text | regex_search('(?m)^\\s*elixir\\s*=\\s*\"([^\"]*)\"', '\\1') | first }}"
+
+axonn_gateway_prewarm: {}
+
+axonn_gateway_swapfile: /swapfile
+axonn_gateway_swap_size_mb: 4096

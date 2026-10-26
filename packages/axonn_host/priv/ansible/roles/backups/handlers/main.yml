@@ -1,0 +1,9 @@
+- name: Reload systemd
+  ansible.builtin.systemd_service:
+    daemon_reload: true
+
+- name: Restart the TLS front
+  ansible.builtin.systemd_service:
+    name: axonn-backup-tls.service
+    state: restarted
+  when: not ansible_check_mode

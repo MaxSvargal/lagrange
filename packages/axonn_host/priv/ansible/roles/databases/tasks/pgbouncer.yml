@@ -1,0 +1,109 @@
+- name: The pooler package is installed
+  ansible.builtin.apt:
+    name: "pgbouncer={{ axonn_pgbouncer_apt }}"
+    state: present
+    allow_change_held_packages: true
+
+- name: Hold the pooler at the pinned version
+  ansible.builtin.dpkg_selections:
+    name: pgbouncer
+    selection: hold
+
+- name: Read the installed pooler version
+  ansible.builtin.command: dpkg-query -W -f='${Version}' pgbouncer
+  register: axonn_pgb_read
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Read-back, the pooler is at the pinned version
+  ansible.builtin.assert:
+    that: axonn_pgb_read.stdout == axonn_pgbouncer_apt
+    fail_msg: pgbouncer is {{ axonn_pgb_read.stdout | default('absent', true) }}, services.env pins {{ axonn_pgbouncer_apt }}
+    quiet: true
+
+- name: The sandbox socket directory and its default-port name
+  ansible.builtin.copy:
+    content: |
+      d {{ axonn_pgb_socket_dir }} 0711 postgres axonn -
+      L {{ axonn_pgb_socket_dir }}/.s.PGSQL.5432 - - - - .s.PGSQL.{{ axonn_pgb_port }}
+    dest: "{{ axonn_pgb_tmpfiles }}"
+    owner: root
+    group: root
+    mode: "0644"
+  register: axonn_pgb_tmpfiles_file
+
+- name: Create the socket directory now
+  ansible.builtin.command: systemd-tmpfiles --create {{ axonn_pgb_tmpfiles }}
+  when: axonn_pgb_tmpfiles_file is changed
+  changed_when: true
+
+- name: Both passwords pgbouncer presents upstream
+  ansible.builtin.slurp:
+    src: "{{ item }}"
+  loop:
+    - "{{ axonn_provisioner_secret }}"
+    - "{{ axonn_pgb_lookup_secret }}"
+  register: axonn_pgb_passwords
+  no_log: true
+  check_mode: false
+  failed_when: false
+
+- name: Read-back, a provisioner and a lookup password are on disk
+  ansible.builtin.assert:
+    that: axonn_pgb_passwords.results | rejectattr('content', 'defined') | list | length == 0
+    fail_msg: no provisioner or lookup password on disk; pgbouncer cannot authenticate
+    quiet: true
+
+- name: Routing and pooling
+  ansible.builtin.template:
+    src: pgbouncer.ini.j2
+    dest: "{{ axonn_pgb_ini }}"
+    owner: root
+    group: postgres
+    mode: "0640"
+  register: axonn_pgb_ini_file
+
+- name: The users pgbouncer authenticates upstream as
+  ansible.builtin.template:
+    src: userlist.txt.j2
+    dest: "{{ axonn_pgb_userlist }}"
+    owner: root
+    group: postgres
+    mode: "0640"
+  register: axonn_pgb_userlist_file
+  no_log: true
+
+- name: The sandbox socket
+  ansible.builtin.stat:
+    path: "{{ axonn_pgb_socket_dir }}/.s.PGSQL.{{ axonn_pgb_port }}"
+  register: axonn_pgb_socket
+
+- name: Restart pgbouncer on a changed configuration or a missing socket
+  ansible.builtin.systemd_service:
+    name: pgbouncer.service
+    state: restarted
+  when: axonn_pgb_ini_file is changed or axonn_pgb_userlist_file is changed or not (axonn_pgb_socket.stat.issock | default(false))
+
+- name: The pooler is enabled and running
+  ansible.builtin.systemd_service:
+    name: pgbouncer.service
+    enabled: true
+    state: started
+
+- name: The sockets after the service is up
+  ansible.builtin.stat:
+    path: "{{ axonn_pgb_socket_dir }}/{{ item }}"
+    follow: true
+  loop: ["{{ '.s.PGSQL.' ~ axonn_pgb_port }}", .s.PGSQL.5432]
+  register: axonn_pgb_sockets
+
+- name: Read-back, psql -h reaches pgbouncer on the default port name too
+  ansible.builtin.assert:
+    that: item.stat.issock | default(false)
+    fail_msg: "no pgbouncer socket at {{ axonn_pgb_socket_dir }}/{{ item.item }}"
+    quiet: true
+  loop: "{{ axonn_pgb_sockets.results }}"
+  loop_control:
+    label: "{{ item.item }}"
+  when: not ansible_check_mode

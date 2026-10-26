@@ -1,0 +1,12 @@
+# Managed by Ansible (role objects). Not in the repository.
+metadata_dir = "{{ axonn_garage_home }}/meta"
+data_dir = "{{ axonn_garage_home }}/data"
+db_engine = "sqlite"
+replication_factor = 1
+rpc_bind_addr = "127.0.0.1:3901"
+rpc_public_addr = "127.0.0.1:3901"
+rpc_secret = "{{ axonn_garage_secrets.rpc }}"
+
+[s3_api]
+s3_region = "{{ axonn_objects_region }}"
+api_bind_addr = "127.0.0.1:9000"

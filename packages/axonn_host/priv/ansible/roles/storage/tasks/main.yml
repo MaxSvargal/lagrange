@@ -1,0 +1,3 @@
+- name: Release layout
+  ansible.builtin.import_tasks: release_layout.yml
+  tags: [release_layout]

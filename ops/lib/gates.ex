@@ -409,7 +409,7 @@ defmodule Ops.Gates do
       ),
       step("ansible_lint", "the Ansible tree passes ansible-lint, production profile",
         command: "ops/scripts/ansible-lint.sh",
-        paths: ["ops/ansible/**", "ops/scripts/ansible-lint.sh"],
+        paths: ["ops/ansible/**", "packages/axonn_host/priv/ansible/**", "ops/scripts/ansible-lint.sh"],
         run: fn _argv -> Runs.ansible_lint() end,
         fix: {:edit, "each file:line above"}
       ),

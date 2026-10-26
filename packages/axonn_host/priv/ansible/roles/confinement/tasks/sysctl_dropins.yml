@@ -1,0 +1,9 @@
+- name: The sysctl drop-ins
+  ansible.builtin.copy:
+    src: "{{ item }}"
+    dest: "/etc/sysctl.d/{{ item }}"
+    owner: root
+    group: root
+    mode: "0644"
+  loop: "{{ axonn_sysctl_dropins }}"
+  notify: Load sysctl

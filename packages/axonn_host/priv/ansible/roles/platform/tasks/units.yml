@@ -1,0 +1,89 @@
+- name: Release setup and platform units
+  ansible.builtin.template:
+    src: "{{ item }}.j2"
+    dest: "/etc/systemd/system/{{ item }}"
+    owner: root
+    group: root
+    mode: "0644"
+  loop: [axonn-setup.service, axonn.service, axonn@.service, axonn-setup@.service, axonn-epmd.service]
+  notify: Reload systemd
+
+- name: Each slot's ports
+  ansible.builtin.copy:
+    src: "slot-{{ item }}.env"
+    dest: "/etc/axonn/slot-{{ item }}.env"
+    owner: root
+    group: root
+    mode: "0644"
+  loop: "{{ axonn_slots }}"
+
+- name: The readiness poll
+  ansible.builtin.copy:
+    src: axonn-wait-ready
+    dest: /usr/local/sbin/axonn-wait-ready
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: The readiness unit
+  ansible.builtin.copy:
+    src: axonn-ready.service
+    dest: /etc/systemd/system/axonn-ready.service
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Reload systemd
+
+- name: Apply the units before grading them
+  ansible.builtin.meta: flush_handlers
+
+- name: The installed release
+  ansible.builtin.stat:
+    path: "{{ axonn_release_bin }}"
+  register: axonn_units_release
+
+- name: Ask the release which capabilities it has inside its own unit
+  ansible.builtin.shell:
+    executable: /bin/bash
+    cmd: >-
+      set -o pipefail;
+      systemd-run --pipe --wait --quiet --collect --slice=axonn.slice
+      {% for prop in axonn_platform_hardening %}
+      -p {{ (prop | regex_replace('^EnvironmentFile=', 'EnvironmentFile=-')) | quote }}
+      {% endfor %}
+      /usr/bin/unshare --user --map-auto --map-root-user --
+      {{ axonn_release_bin | quote }} eval
+      'ExSandbox.Capability.check_all() |> Enum.each(fn c -> IO.puts("CAP #{c.name}=#{c.available?}") end)'
+      2>&1 || true
+  register: axonn_capabilities
+  changed_when: false
+  check_mode: false
+  when: axonn_units_release.stat.exists
+
+- name: Read-back, each capability is available to the release in its own unit
+  ansible.builtin.assert:
+    that: "('CAP ' ~ item ~ '=true') in axonn_capabilities.stdout_lines"
+    fail_msg: >-
+      axonn@.service: the release does not report {{ item }} available in its own unit
+      (the check said: {{ axonn_capabilities.stdout | default('nothing') }}); every sandbox provision is refused
+    quiet: true
+  loop: "{{ axonn_platform_capabilities }}"
+  when: axonn_units_release.stat.exists
+
+- name: The slots' port mapper, running and enabled at boot
+  ansible.builtin.systemd_service:
+    name: axonn-epmd.service
+    enabled: true
+    state: started
+
+- name: Enabled at boot, not started
+  ansible.builtin.systemd_service:
+    name: "{{ item }}"
+    enabled: true
+  loop: "{{ axonn_platform_units }}"
+
+- name: Read-back, a release is installed
+  ansible.builtin.assert:
+    that: axonn_units_release.stat.exists
+    fail_msg: no release at {{ axonn_release_bin }}; the units are installed but cannot start
+    quiet: true

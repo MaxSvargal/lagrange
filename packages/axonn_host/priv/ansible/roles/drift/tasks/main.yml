@@ -1,0 +1,109 @@
+- name: The escrow is current
+  ansible.builtin.import_tasks: escrow.yml
+  tags: [drift]
+
+- name: The summary directory, readable by the platform
+  ansible.builtin.file:
+    path: "{{ axonn_drift_summary | dirname }}"
+    state: directory
+    owner: root
+    group: axonn
+    mode: "0751"
+  tags: [drift]
+
+- name: The summarizer
+  ansible.builtin.copy:
+    src: axonn-drift-summarize
+    dest: "{{ axonn_drift_script }}"
+    owner: root
+    group: root
+    mode: "0755"
+  tags: [drift]
+
+- name: The drift service and timer
+  ansible.builtin.template:
+    src: "{{ item }}.j2"
+    dest: "/etc/systemd/system/{{ item }}"
+    owner: root
+    group: root
+    mode: "0644"
+  loop: [axonn-drift.service, axonn-drift.timer]
+  notify: Reload systemd
+  tags: [drift]
+
+- name: Apply the units before enabling the timer
+  ansible.builtin.meta: flush_handlers
+  tags: [drift]
+
+- name: The timer runs on schedule
+  ansible.builtin.systemd_service:
+    name: axonn-drift.timer
+    enabled: true
+    state: started
+  tags: [drift]
+
+- name: The installer for the pinned playbook runner
+  ansible.builtin.apt:
+    name: pipx
+    state: present
+  tags: [drift]
+
+- name: Read the installed playbook runner version
+  ansible.builtin.command: /usr/local/bin/ansible-playbook --version
+  register: axonn_drift_runner
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  tags: [drift]
+
+- name: The playbook runner at the version tools.pin names
+  ansible.builtin.command: pipx install --force ansible-core=={{ axonn_drift_ansible_core }}
+  environment:
+    PIPX_HOME: /opt/pipx
+    PIPX_BIN_DIR: /usr/local/bin
+  when: ("[core " ~ axonn_drift_ansible_core ~ "]") not in axonn_drift_runner.stdout | default('')
+  changed_when: true
+  tags: [drift]
+
+- name: The collection directory
+  ansible.builtin.file:
+    path: "{{ axonn_drift_collections }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  tags: [drift]
+
+- name: The collection list the runner installs from
+  ansible.builtin.copy:
+    src: "{{ axonn_repo_root }}/ops/ansible/requirements.yml"
+    dest: "{{ axonn_drift_collections }}/requirements.yml"
+    owner: root
+    group: root
+    mode: "0644"
+  register: axonn_drift_requirements
+  tags: [drift]
+
+- name: The collections the playbook needs
+  ansible.builtin.command: >-
+    /usr/local/bin/ansible-galaxy collection install --force
+    -r {{ axonn_drift_collections }}/requirements.yml -p {{ axonn_drift_collections }}
+  when: axonn_drift_requirements is changed and not ansible_check_mode
+  changed_when: true
+  tags: [drift]
+
+- name: Read the runner after install
+  ansible.builtin.command: /usr/local/bin/ansible-playbook --version
+  register: axonn_drift_runner_after
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  tags: [drift]
+
+- name: Read-back, the host can run the playbook it is graded by
+  ansible.builtin.assert:
+    that: ("[core " ~ axonn_drift_ansible_core ~ "]") in axonn_drift_runner_after.stdout | default('')
+    fail_msg: ansible-playbook is not ansible-core {{ axonn_drift_ansible_core }}; axonn-drift.service cannot compare the host with its roles
+    quiet: true
+  when: not ansible_check_mode
+  tags: [drift]

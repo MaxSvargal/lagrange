@@ -1,12 +1,18 @@
-defmodule Ops.Gates.SourceRules.Shell do
-  @moduledoc "Shell idioms shellcheck does not flag: an early-exit grep under `pipefail`, `stat -f` probed first, and bash 4 in operator scripts."
+defmodule Gatehouse.SourceRules.Shell do
+  @moduledoc """
+  Shell idioms shellcheck does not flag: an early-exit grep under `pipefail`,
+  `stat -f` probed first, and bash 4 in operator scripts (`deployment/FR-084`).
+
+  The scripts each rule covers are the project's, under `shell:` in
+  `.gatehouse.exs`: `operator:` for the scripts the bash 3.2 rule covers and
+  `scripts:` for others; the first two rules cover both. An unset list covers
+  nothing.
+  """
 
   @behaviour Gatehouse.SourceRules
 
   import Gatehouse.SourceRules
 
-  @operator ["ops/*.sh", "ops/{ansible,caddy,ci,deploy,dev,host,scripts}/**/*.sh"]
-  @scripts [".claude/hooks/*.sh", ".loop/*.sh", "docker/*.sh" | @operator]
   @pipefail ~r/^\s*set\s+-[a-z]*o\s+pipefail/m
   @early_grep ~r/\|\s*grep(?:\s+-[A-Za-z]+)*?\s+-[A-Za-z]*[qm]/
   @stat_format ~r/stat\s+-f\s+.?%/
@@ -16,25 +22,33 @@ defmodule Ops.Gates.SourceRules.Shell do
   @impl true
   def rules do
     [
-      forbids(
+      configured(
         "pipefail_early_grep",
-        @scripts,
+        [:scripts, :operator],
         &early_grep/1,
         "`| grep -q` or `-m` under pipefail fails on SIGPIPE when it matches; use `| grep PAT >/dev/null`"
       ),
-      forbids(
+      configured(
         "stat_gnu_first",
-        @scripts,
+        [:scripts, :operator],
         &stat_bsd_first/1,
         "`stat -f '%...'` on GNU prints a filesystem report; probe `stat -c` first"
       ),
-      forbids(
+      configured(
         "bash3_operator_scripts",
-        @operator,
+        [:operator],
         code_lines(&Regex.match?(@bash4, &1)),
         "bash 4 only; macOS runs /bin/bash 3.2"
       )
     ]
+  end
+
+  defp configured(name, keys, matcher, message) do
+    rule(name, fn root ->
+      section = Gatehouse.Config.section(:shell, root)
+      globs = Enum.flat_map(keys, &Keyword.get(section, &1, []))
+      forbids(name, globs, matcher, message).check.(root)
+    end)
   end
 
   defp early_grep(source) do

@@ -1,0 +1,17 @@
+axonn_service_accounts:
+  - {name: axonn, home: /opt/axonn, create_home: false, nologin_only: false}
+  - {name: postgres, home: /var/lib/postgresql, create_home: false, nologin_only: false}
+  - {name: caddy, home: /var/lib/caddy, create_home: false, nologin_only: false}
+
+axonn_ci_forbidden_groups: [axonn, caddy, sudo, admin, postgres]
+
+axonn_secrets_dir: /etc/axonn/secrets
+
+axonn_restore: false
+axonn_restore_env_file: /etc/axonn/axonn.env
+axonn_restore_escrow_file: ops/secrets/platform.sops.yaml
+axonn_hidepid_group: adm
+axonn_restore_required_secrets: []
+axonn_generated_secrets: []
+
+axonn_proc_opts: "rw,nosuid,nodev,noexec,relatime,hidepid=invisible,gid={{ ansible_facts.getent_group[axonn_hidepid_group][1] }}"

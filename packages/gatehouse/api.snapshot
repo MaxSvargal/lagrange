@@ -481,6 +481,7 @@ module Gatehouse.Result
 module Gatehouse.SkillBudget
 module Gatehouse.SourceCache
 module Gatehouse.SourceRules
+module Gatehouse.SourceRules.Shell
 module Gatehouse.Step
 module Gatehouse.Steps
 module Gatehouse.Table

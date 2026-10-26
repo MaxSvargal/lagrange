@@ -1,0 +1,27 @@
+- name: Nothing of the platform on this host
+  ansible.builtin.import_tasks: holds_nothing.yml
+  tags: [holds_nothing]
+
+- name: The gateway account
+  ansible.builtin.import_tasks: account.yml
+  tags: [gateway_account]
+
+- name: Kernel facilities and the sandbox slice
+  ansible.builtin.import_tasks: facilities.yml
+  tags: [gateway_facilities]
+
+- name: The launcher
+  ansible.builtin.import_tasks: launcher.yml
+  tags: [gateway_launcher]
+
+- name: The runtime toolchain
+  ansible.builtin.import_tasks: toolchain.yml
+  tags: [gateway_toolchain]
+
+- name: Prebuilt sandbox dependency set
+  ansible.builtin.import_tasks: prewarm.yml
+  tags: [gateway_prewarm]
+
+- name: The platform reaches the launcher over the link
+  ansible.builtin.import_tasks: link.yml
+  tags: [gateway_link]

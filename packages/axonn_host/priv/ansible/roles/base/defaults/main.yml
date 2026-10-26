@@ -1,0 +1,31 @@
+axonn_base_packages:
+  - bubblewrap
+  - passt
+  - socat
+  - uidmap
+  - needrestart
+  - acl
+  - build-essential
+  - automake
+  - autoconf
+  - m4
+  - pkg-config
+  - libncurses-dev
+  - libssl-dev
+  - libgmp-dev
+  - unzip
+  - curl
+  - git
+  - ca-certificates
+  - webp
+  - jq
+  - shellcheck
+  - systemd-oomd
+  - python3-psycopg2
+
+axonn_masked_services:
+  - fwupd.service
+  - ModemManager.service
+  - packagekit.service
+  - udisks2.service
+  - upower.service

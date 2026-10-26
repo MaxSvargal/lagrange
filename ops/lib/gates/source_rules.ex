@@ -18,7 +18,7 @@ defmodule Ops.Gates.SourceRules do
     Ops.Gates.SourceRules.StageKills,
     Ops.Gates.SourceRules.TestHygiene,
     Ops.Gates.SourceRules.PlatformMechanics,
-    Ops.Gates.SourceRules.Shell,
+    Gatehouse.SourceRules.Shell,
     Ops.Gates.SourceRules.HostPackage,
     Ops.Gates.ProductRules.Core,
     Ops.Gates.ProductRules.Web,

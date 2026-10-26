@@ -1,0 +1,61 @@
+- name: The application role, without the privileges to create anything
+  community.postgresql.postgresql_user:
+    name: "{{ axonn_platform_db_user }}"
+    password: "{{ axonn_secret_values.PLATFORM_DB_PASSWORD | default('') or omit }}"
+    no_password_changes: true
+    role_attr_flags: LOGIN,NOSUPERUSER,NOCREATEDB,NOCREATEROLE
+    login_unix_socket: "{{ axonn_db_socket }}"
+    port: "{{ axonn_platform_pg_port }}"
+    db: postgres
+  become: true
+  become_user: postgres
+  no_log: true
+  when: not ansible_check_mode
+
+- name: Does the role carry the statement timeout
+  community.postgresql.postgresql_query:
+    query: >-
+      SELECT 1 FROM pg_roles WHERE rolname = %(role)s
+      AND %(setting)s = ANY(rolconfig)
+    named_args:
+      role: "{{ axonn_platform_db_user }}"
+      setting: "statement_timeout={{ axonn_platform_statement_timeout }}"
+    login_unix_socket: "{{ axonn_db_socket }}"
+    port: "{{ axonn_platform_pg_port }}"
+    db: postgres
+  register: axonn_platform_timeout
+  changed_when: axonn_platform_timeout.rowcount | default(0) == 0
+  check_mode: false
+  become: true
+  become_user: postgres
+  when: not ansible_check_mode
+
+- name: Set the statement timeout on the role
+  community.postgresql.postgresql_query:
+    query: ALTER ROLE {{ axonn_platform_db_user }} SET statement_timeout = '{{ axonn_platform_statement_timeout }}'
+    login_unix_socket: "{{ axonn_db_socket }}"
+    port: "{{ axonn_platform_pg_port }}"
+    db: postgres
+  when: not ansible_check_mode and (axonn_platform_timeout is changed)
+  become: true
+  become_user: postgres
+
+- name: The platform database
+  community.postgresql.postgresql_db:
+    name: "{{ axonn_platform_db_name }}"
+    owner: "{{ axonn_platform_db_user }}"
+    login_unix_socket: "{{ axonn_db_socket }}"
+    port: "{{ axonn_platform_pg_port }}"
+  become: true
+  become_user: postgres
+  when: not ansible_check_mode
+
+- name: Query statistics in the platform database
+  community.postgresql.postgresql_ext:
+    name: pg_stat_statements
+    db: "{{ axonn_platform_db_name }}"
+    login_unix_socket: "{{ axonn_db_socket }}"
+    port: "{{ axonn_platform_pg_port }}"
+  become: true
+  become_user: postgres
+  when: not ansible_check_mode

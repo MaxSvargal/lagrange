@@ -1,0 +1,5 @@
+#!/bin/sh
+# Managed by Ansible (role backups).
+set -eu
+restic prune
+exec restic check

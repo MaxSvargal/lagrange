@@ -1,0 +1,40 @@
+- name: A self-signed certificate for the loopback listener
+  ansible.builtin.command:
+    cmd: >-
+      openssl req -x509 -newkey rsa:2048 -nodes -days 3650 -subj /CN=axonn-backup-tls
+      -keyout {{ axonn_backup_tls_pem }} -out {{ axonn_backup_tls_pem }}
+    creates: "{{ axonn_backup_tls_pem }}"
+
+- name: The certificate is private to root
+  ansible.builtin.file:
+    path: "{{ axonn_backup_tls_pem }}"
+    owner: root
+    group: root
+    mode: "0600"
+
+- name: The listener configuration
+  ansible.builtin.template:
+    src: axonn-backup-tls.conf.j2
+    dest: /etc/stunnel/axonn-backup-tls.conf
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart the TLS front
+
+- name: The listener unit
+  ansible.builtin.template:
+    src: axonn-backup-tls.service.j2
+    dest: /etc/systemd/system/axonn-backup-tls.service
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Reload systemd
+
+- name: Apply the unit before starting it
+  ansible.builtin.meta: flush_handlers
+
+- name: The listener is enabled and running
+  ansible.builtin.systemd_service:
+    name: axonn-backup-tls.service
+    enabled: true
+    state: started

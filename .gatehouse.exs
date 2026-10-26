@@ -70,6 +70,14 @@
   ],
   package_surface: [packages: "packages/*", consumers: ["apps/*", "packages/*"]],
   mutation: [recorder: Gatehouse.OpenSpec.MutationRecorder],
+  shell: [
+    operator: [
+      "ops/*.sh",
+      "ops/{ansible,caddy,ci,deploy,dev,host,scripts}/**/*.sh",
+      "packages/axonn_host/priv/**/*.sh"
+    ],
+    scripts: [".claude/hooks/*.sh", ".loop/*.sh", "docker/*.sh"]
+  ],
   graph: [
     layers: "ops/layers.exs",
     contexts: "ops/contexts.exs",

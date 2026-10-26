@@ -1,0 +1,60 @@
+- name: The sysctl drop-in
+  ansible.builtin.import_tasks: sysctl_dropins.yml
+  vars:
+    axonn_sysctl_dropins: [99-axonn.conf]
+
+- name: Slices that delegate controllers
+  ansible.builtin.import_tasks: slices.yml
+
+- name: Apply the sysctl and unit changes before reading them back
+  ansible.builtin.meta: flush_handlers
+
+- name: Enable and start the slices
+  ansible.builtin.systemd_service:
+    name: "{{ item }}"
+    enabled: true
+    state: started
+  loop: [axonn.slice, axonn-sandbox.slice]
+
+- name: Each sysctl value in the running kernel
+  ansible.builtin.command: sysctl -n {{ item.key }}
+  loop: "{{ axonn_sysctls | dict2items }}"
+  loop_control:
+    label: "{{ item.key }}"
+  register: axonn_sysctl_values
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Read-back, the kernel holds each value
+  ansible.builtin.assert:
+    that: item.stdout == item.item.value
+    fail_msg: >-
+      {{ item.item.key }} is {{ item.stdout | default('UNREADABLE', true) }} in the running kernel,
+      not {{ item.item.value }}{% if item.item.key == 'kernel.apparmor_restrict_unprivileged_userns' %} --
+      a 0 here lifts the userns restriction for EVERY binary on this host, which is the CI workaround and not the fix{% endif %}
+    quiet: true
+  loop: "{{ axonn_sysctl_values.results }}"
+  loop_control:
+    label: "{{ item.item.key }}"
+
+- name: The sandbox slice's control group
+  ansible.builtin.systemd_service:
+    name: axonn-sandbox.slice
+  register: axonn_sandbox_slice
+  check_mode: false
+
+- name: The controllers delegated to the sandbox slice
+  ansible.builtin.command: cat /sys/fs/cgroup{{ axonn_sandbox_slice.status.ControlGroup }}/cgroup.controllers
+  register: axonn_slice_controllers
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Read-back, the sandbox slice has the memory controller
+  ansible.builtin.assert:
+    that: "'memory' in axonn_slice_controllers.stdout"
+    fail_msg: >-
+      axonn-sandbox.slice has no memory controller (got: {{ axonn_slice_controllers.stdout }});
+      a per-sandbox limit cannot be enforced
+    quiet: true

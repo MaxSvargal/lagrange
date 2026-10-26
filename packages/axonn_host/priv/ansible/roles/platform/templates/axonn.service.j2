@@ -1,0 +1,22 @@
+# Managed by Ansible (role platform).
+[Unit]
+Description=Axonn platform
+After=axonn-setup.service garage.service user@{{ axonn_uid }}.service axonn-epmd.service
+Requires=axonn-setup.service
+Wants=garage.service axonn-epmd.service
+Wants=user@{{ axonn_uid }}.service
+
+[Service]
+Type=exec
+{% for line in axonn_platform_hardening %}
+{{ line }}
+{% endfor %}
+Environment=RELEASE_NODE=axonn@127.0.0.1
+ExecStart=/usr/bin/unshare --user --map-auto --map-root-user -- {{ axonn_release_bin }} start
+ExecStop=/bin/kill -TERM $MAINPID
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=60
+
+[Install]
+WantedBy=multi-user.target

@@ -28,6 +28,7 @@
       "packages/axonn_canvas/",
       "packages/axonn_payments/",
       "packages/axonn_test_kit/",
+      "packages/axonn_host/",
       "packages/gatehouse/",
       "packages/gatehouse_openspec/"
     ],

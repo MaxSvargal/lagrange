@@ -1,0 +1,4 @@
+// deployment/FR-018. Managed by ops/ansible (role base, unattended_updates).
+APT::Periodic::Update-Package-Lists "1";
+APT::Periodic::Unattended-Upgrade "1";
+APT::Periodic::AutocleanInterval "7";

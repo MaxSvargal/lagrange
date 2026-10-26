@@ -1,0 +1,10 @@
+[Unit]
+Description=Daily host drift check
+
+[Timer]
+OnCalendar={{ axonn_drift_schedule }}
+RandomizedDelaySec={{ axonn_drift_delay }}
+Persistent=true
+
+[Install]
+WantedBy=timers.target
