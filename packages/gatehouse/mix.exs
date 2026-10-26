@@ -9,6 +9,7 @@ defmodule Gatehouse.MixProject do
       version: @version,
       elixir: "~> 1.18",
       start_permanent: false,
+      compilers: [:boundary | Mix.compilers()],
       deps: deps(),
       test_ignore_filters: [&String.starts_with?(&1, ["test/support/", "test/fixtures/"])],
       description:
@@ -31,6 +32,6 @@ defmodule Gatehouse.MixProject do
   def application, do: [extra_applications: [:logger]]
 
   defp deps do
-    [{:ex_doc, "~> 0.34", only: :dev, runtime: false}]
+    [{:boundary, "~> 0.10", runtime: false}, {:ex_doc, "~> 0.34", only: :dev, runtime: false}]
   end
 end

@@ -1,5 +1,6 @@
 if Code.ensure_loaded?(Igniter.Mix.Task) do
   defmodule Mix.Tasks.AxonnGen.Gen.Page do
+    use Boundary, classify_to: AxonnGen
     @example "mix axonn_gen.gen.page /notes --title Notes"
     @moduledoc """
     Adds a page at a path: its template beside the others in

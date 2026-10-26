@@ -1,4 +1,5 @@
 defmodule AxonnTestKit do
+  use Boundary, check: [in: false, out: false]
   @moduledoc """
   The test kit for an application on `axonn_app` (`testing/FR-055`), whose
   public surface is `surface/0`; anything else is internal. A suite's start

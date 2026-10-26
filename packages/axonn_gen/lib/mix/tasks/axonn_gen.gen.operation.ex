@@ -1,5 +1,7 @@
 if Code.ensure_loaded?(Igniter.Mix.Task) do
   defmodule Mix.Tasks.AxonnGen.Gen.Operation do
+    use Boundary, classify_to: AxonnGen
+
     @example "mix axonn_gen.gen.operation rename_task --entity Task --kind update --inputs title --page /"
     @moduledoc """
     Adds an operation a visitor submits from a page: its clause in

@@ -1,5 +1,6 @@
 if Code.ensure_loaded?(Igniter.Mix.Task) do
   defmodule Mix.Tasks.AxonnGen.Gen.Contact do
+    use Boundary, classify_to: AxonnGen
     @example "mix axonn_gen.gen.contact"
     @moduledoc """
     Adds the contact form: the `ContactMessage` resource in `<App>.Content`,

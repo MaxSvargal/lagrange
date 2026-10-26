@@ -1,4 +1,5 @@
 defmodule Mix.Tasks.Gatehouse.Openspec.ArchiveIndex do
+  use Boundary, classify_to: Gatehouse.OpenSpec
   @shortdoc "Fails when the change archive's INDEX.tsv is stale"
   @moduledoc """
   Fails when `changes/archive/INDEX.tsv` differs from the archive

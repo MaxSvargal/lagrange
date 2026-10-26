@@ -1,4 +1,5 @@
 defmodule Mix.Tasks.Gatehouse.BoundaryCoverage do
+  use Boundary, classify_to: Gatehouse
   @shortdoc "Names Mix projects that do not run the boundary compiler"
 
   @moduledoc """

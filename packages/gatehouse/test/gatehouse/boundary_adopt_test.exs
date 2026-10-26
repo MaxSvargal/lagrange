@@ -161,6 +161,38 @@ defmodule Gatehouse.BoundaryAdoptTest do
     end
   end
 
+  describe "plan/3 against other projects' roots" do
+    @tag scenario: "verification/FR-092/S4"
+    test "a shared root is not hinted where a checked boundary already sits under it" do
+      sources = %{
+        "lib/a.ex" => "defmodule Ns.A do\nend\n",
+        "lib/b.ex" => "defmodule Ns.B do\nend\n"
+      }
+
+      found = [{"Ns.A", "lib/a.ex"}, {"Ns.B", "lib/b.ex"}]
+
+      assert BoundaryAdopt.plan(found, sources).hints == [{"Ns", 2}]
+
+      kept = "defmodule Ns.Live.Kept do\n  use Boundary, deps: []\nend\n"
+      assert BoundaryAdopt.plan(found, Map.put(sources, "lib/k.ex", kept)).hints == []
+    end
+
+    @tag scenario: "verification/FR-092/S4"
+    test "a classify_to naming no boundary of the project is listed, left unedited" do
+      sources = %{
+        "lib/root.ex" => "defmodule App do\n  use Boundary, top_level?: true\nend\n",
+        "lib/t.ex" =>
+          "defmodule Mix.Tasks.App.Run do\n  use Boundary, classify_to: Elsewhere\nend\n"
+      }
+
+      plan = BoundaryAdopt.plan([], sources)
+
+      assert [{"Mix.Tasks.App.Run", "lib/t.ex", reason}] = plan.unplaced
+      assert reason =~ "classify_to Elsewhere names no boundary"
+      assert plan.edits == []
+    end
+  end
+
   describe "apply_edits/2" do
     @tag scenario: "verification/FR-092/S1"
     test "writes each declaration under its defmodule at the module's indentation" do
@@ -187,14 +219,46 @@ defmodule Gatehouse.BoundaryAdoptTest do
       assert BoundaryAdopt.apply_edits(text, plan.edits) == """
              if Mix.env() == :test do
                defmodule Stray do
-                 use Boundary, top_level?: true, check: [in: false, out: false]
                  @moduledoc false
+                 use Boundary, top_level?: true, check: [in: false, out: false]
                end
              end
 
              defmodule Mix.Tasks.Root.Run do
                use Boundary, classify_to: Stray
                use Mix.Task
+             end
+             """
+    end
+  end
+
+  describe "apply_edits/2 after a heredoc moduledoc" do
+    @tag scenario: "verification/FR-092/S1"
+    test "writes the declaration below the whole @moduledoc" do
+      text = """
+      defmodule Stray do
+        @moduledoc \"\"\"
+        Many lines.
+
+        defmodule Shown do
+        end
+        \"\"\"
+        def f, do: 1
+      end
+      """
+
+      plan = BoundaryAdopt.plan([{"Stray", "lib/a.ex"}], %{"lib/a.ex" => text})
+
+      assert BoundaryAdopt.apply_edits(text, plan.edits) == """
+             defmodule Stray do
+               @moduledoc \"\"\"
+               Many lines.
+
+               defmodule Shown do
+               end
+               \"\"\"
+               use Boundary, top_level?: true, check: [in: false, out: false]
+               def f, do: 1
              end
              """
     end

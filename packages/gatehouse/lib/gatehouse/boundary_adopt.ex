@@ -97,9 +97,17 @@ defmodule Gatehouse.BoundaryAdopt do
         {module, file, "no `defmodule #{module} do` to edit"}
       end)
 
+    known = MapSet.new(boundaries, &elem(&1, 0))
+
+    dangling =
+      for entry <- entries,
+          target <- entry.classifies,
+          not MapSet.member?(known, target),
+          do: {entry.module, entry.file, "classify_to #{target} names no boundary in this project"}
+
     %{
       edits: Enum.sort_by(placed ++ classified, & &1.module),
-      unplaced: Enum.sort(unplaced ++ refused ++ homeless),
+      unplaced: Enum.sort(unplaced ++ refused ++ homeless ++ dangling),
       hints: hints(placed, entries)
     }
   end
@@ -155,7 +163,7 @@ defmodule Gatehouse.BoundaryAdopt do
     %{
       file: entry.file,
       module: entry.module,
-      line: entry.line,
+      line: entry.body_line,
       indent: entry.indent,
       kind: kind,
       target: target,
@@ -169,11 +177,14 @@ defmodule Gatehouse.BoundaryAdopt do
 
     placed
     |> Enum.map(&(&1.module |> String.split(".") |> Enum.drop(-1) |> Enum.join(".")))
-    |> Enum.reject(&(&1 == "" or MapSet.member?(defined, &1)))
+    |> Enum.reject(&(&1 == "" or MapSet.member?(defined, &1) or nests_boundary?(entries, &1)))
     |> Enum.frequencies()
     |> Enum.filter(fn {_, count} -> count > 1 end)
     |> Enum.sort()
   end
+
+  defp nests_boundary?(entries, namespace),
+    do: Enum.any?(entries, &(&1.boundary? and String.starts_with?(&1.module, namespace <> ".")))
 
   defp modules(text) do
     case Code.string_to_quoted(text, columns: true) do
@@ -212,12 +223,27 @@ defmodule Gatehouse.BoundaryAdopt do
     %{
       module: name,
       line: meta[:line],
+      body_line: after_moduledoc(statements, lines, meta[:line]),
       indent: meta[:column] - 1,
       editable?: Regex.match?(~r/\bdo\s*(#.*)?$/, Enum.at(lines, meta[:line] - 1)),
       boundary?: Enum.any?(statements, &boundary?/1),
+      classifies: Enum.flat_map(statements, &classifies/1),
       ash: Enum.find_value(statements, &ash(&1, lines))
     }
   end
+
+  defp after_moduledoc([{:@, meta, [{:moduledoc, _, _}]} | _], lines, _line) do
+    first = meta[:line]
+
+    Enum.find(first..length(lines), first, fn last ->
+      match?(
+        {:ok, _},
+        lines |> Enum.slice((first - 1)..(last - 1)) |> Enum.join("\n") |> Code.string_to_quoted()
+      )
+    end)
+  end
+
+  defp after_moduledoc(_statements, _lines, line), do: line
 
   defp statements({:__block__, _, statements}), do: statements
   defp statements(statement), do: [statement]
@@ -225,7 +251,19 @@ defmodule Gatehouse.BoundaryAdopt do
   defp boundary?({:use, _, [{:__aliases__, _, [:Boundary]} | opts]}),
     do: not Keyword.has_key?(List.first(opts) || [], :classify_to)
 
+  defp boundary?({:use, _, [{:__aliases__, _, _} | [opts | _]]}) when is_list(opts),
+    do: Keyword.has_key?(opts, :boundary)
+
   defp boundary?(_statement), do: false
+
+  defp classifies({:use, _, [{:__aliases__, _, [:Boundary]}, opts | _]}) when is_list(opts) do
+    case Keyword.get(opts, :classify_to) do
+      {:__aliases__, _, parts} -> [Enum.map_join(parts, ".", &to_string/1)]
+      _ -> []
+    end
+  end
+
+  defp classifies(_statement), do: []
 
   defp ash({:use, _, [{:__aliases__, _, [:Ash, :Resource]} | _]}, _lines), do: :resource
 
@@ -403,9 +441,17 @@ defmodule Gatehouse.BoundaryAdopt do
           {:cont, {:ok, Enum.uniq_by(acc ++ unclassified(out, app), &elem(&1, 0))}}
 
         {out, _} ->
-          {:halt, {:error, "mix #{Enum.join(args, " ")} (#{mix_env}) failed in #{cd}:\n" <> out}}
+          {:halt,
+           {:error,
+            "mix #{Enum.join(args, " ")} (#{mix_env}) failed in #{cd}:\n" <> out <> via_hint(out)}}
       end
     end)
+  end
+
+  defp via_hint(out) do
+    if String.contains?(out, "Unknown dependency"),
+      do: "\n--via host does not depend on the project in this env; pick a host that does\n",
+      else: ""
   end
 
   defp sources(dir, found) do
@@ -438,7 +484,7 @@ defmodule Gatehouse.BoundaryAdopt do
     hints =
       for {namespace, count} <- result.hints,
           do:
-            "  #{namespace} has no module; `defmodule #{namespace}, do: use(Boundary, #{@opt_out})` would replace #{count} opt-outs\n"
+            "  #{namespace} has no module in this project (skip it when a dependency defines it); `defmodule #{namespace}, do: use(Boundary, #{@opt_out})` would replace #{count} opt-outs\n"
 
     remaining = for {module, file} <- result.remaining, do: "  #{file}  #{module}\n"
 

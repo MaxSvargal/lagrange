@@ -1,5 +1,6 @@
 if Code.ensure_loaded?(Igniter.Mix.Task) do
   defmodule Mix.Tasks.AxonnGen.Gen.Organizations do
+    use Boundary, classify_to: AxonnGen
     @example "mix axonn_gen.gen.organizations"
     @moduledoc """
     Lets people work in organizations: a personal one at sign-up, a switcher

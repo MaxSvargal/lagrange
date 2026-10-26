@@ -1,5 +1,6 @@
 if Code.ensure_loaded?(Igniter) do
   defmodule Mix.Tasks.AxonnAi.Install.Chat do
+    use Boundary, classify_to: AxonnAi
     @example "mix axonn_ai.install.chat"
     @moduledoc """
     Adds a chat at `/chat` that answers from the owner's instructions

@@ -1,4 +1,5 @@
 defmodule Mix.Tasks.Gatehouse.Openspec.Lock do
+  use Boundary, classify_to: Gatehouse.OpenSpec
   @shortdoc "Fails when a living requirement disagrees with its obligation lock row"
   @moduledoc """
   Fails when a living requirement's normative sentences or scenarios differ

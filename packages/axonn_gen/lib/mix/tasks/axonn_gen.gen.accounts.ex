@@ -1,5 +1,6 @@
 if Code.ensure_loaded?(Igniter.Mix.Task) do
   defmodule Mix.Tasks.AxonnGen.Gen.Accounts do
+    use Boundary, classify_to: AxonnGen
     @example "mix axonn_gen.gen.accounts"
     @moduledoc """
     Lets people sign up and in with a password: `<App>.Accounts.User` and its

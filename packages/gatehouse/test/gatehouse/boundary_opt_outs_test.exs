@@ -139,13 +139,15 @@ defmodule Gatehouse.BoundaryOptOutsTest do
         "apps/web/lib/web/kept.ex" => @kept,
         "apps/web/dev/fake.ex" => String.replace(@kept, "Web.Kept", "Web.Fake"),
         "apps/web/test/support/helper.ex" => String.replace(@kept, "Web.Kept", "Web.Helper"),
+        "apps/web/test/promoted/some_change/support/case.ex" =>
+          String.replace(@kept, "Web.Kept", "Web.Promoted"),
         "apps/web/test/other_test.exs" => String.replace(@kept, "Web.Kept", "Web.NotScanned")
       })
 
     for args <- [["init", "-q"], ["add", "-A"]], do: {_, 0} = System.cmd("git", args, cd: root)
     {_, 0} = System.cmd("git", ~w(-c user.name=t -c user.email=t@t commit -q -m tree), cd: root)
 
-    expected = ["Web.Fake", "Web.Helper", "Web.Kept"]
+    expected = ["Web.Fake", "Web.Helper", "Web.Kept", "Web.Promoted"]
 
     assert root |> BoundaryOptOuts.measure() |> Enum.map(&elem(&1, 1)) |> Enum.sort() == expected
 
@@ -155,7 +157,7 @@ defmodule Gatehouse.BoundaryOptOutsTest do
            |> Enum.sort() == expected
 
     assert BoundaryOptOuts.counts(root, BoundaryOptOuts.measure(root)) == %{
-             "web" => 3,
+             "web" => 4,
              "core" => 0
            }
   end

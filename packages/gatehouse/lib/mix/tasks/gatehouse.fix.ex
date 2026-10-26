@@ -1,4 +1,5 @@
 defmodule Mix.Tasks.Gatehouse.Fix do
+  use Boundary, classify_to: Gatehouse
   @shortdoc "Runs the fixes of the precommit steps that failed"
   @moduledoc """
   Runs `precommit`'s steps scoped by the diff, then the gate module's own
