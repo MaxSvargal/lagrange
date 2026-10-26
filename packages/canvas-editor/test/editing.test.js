@@ -143,6 +143,7 @@ test("shift adds elements to the selection and takes them out again", () => {
   press(doc, find("a"), true)
   assert.deepEqual(members.at(-1), ["b", "c"])
   press(doc, find("b"))
+  doc.defaultView.fire("pointerup", { target: find("b"), preventDefault() {}, stopImmediatePropagation() {} })
   assert.deepEqual(members.at(-1), ["b"])
 })
 
