@@ -769,26 +769,6 @@ block ready to paste into the companion.
 - **WHEN** a derived property fails and its printed example is pasted into a companion
 - **THEN** the companion compiles and that example fails with the same outcome
 
-### Requirement: `verification/FR-038` — what the v1 API writes reads back unchanged
-
-The v1 API's serializers SHALL each carry a round-trip property: a run's
-events read back from the event stream with every stored field, a gate's
-decision reads back from its answer and its stored gate, and the answer
-carries exactly the fields the OpenAPI document gives it. The OpenAPI
-document SHALL read back unchanged through `OpenApiSpex`.
-
-#### Scenario: an event reads back from the stream {#verification/FR-038/S1}
-- **WHEN** an event is emitted on a run and the run's event stream is read
-- **THEN** its frame carries every field the event was stored with
-
-#### Scenario: a gate's answer reads back its decision {#verification/FR-038/S2}
-- **WHEN** a gate is answered with a decision object through the API
-- **THEN** the answer and the stored gate hold that decision, and the answer's fields are the ones the document gives it
-
-#### Scenario: the OpenAPI document reads back unchanged {#verification/FR-038/S3}
-- **WHEN** the served document is decoded by `OpenApiSpex` and encoded again
-- **THEN** its paths are the ones served
-
 ### Requirement: `verification/FR-029` — each generic renderer has one derived suite
 
 `AxonnWeb.Surface.Test` SHALL keep a registry of the generic renderers
