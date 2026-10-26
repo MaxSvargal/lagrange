@@ -99,6 +99,9 @@ defmodule Axonn.Engine.Thread do
 
     attribute(:deleted_at, :utc_datetime_usec, public?: true)
 
+    # `studio/FR-590`: archived conversations leave the rail's reads.
+    attribute(:archived_at, :utc_datetime_usec, public?: true)
+
     # The fork point (`agents/FR-443`). Plain uuids, no foreign key: a fork
     # stays readable when its source is deleted.
     attribute(:forked_from_thread_id, :uuid, public?: true)
@@ -151,7 +154,9 @@ defmodule Axonn.Engine.Thread do
         allow_nil?(false)
       end
 
-      filter(expr(project_id == ^arg(:project_id) and state == :active))
+      filter(
+        expr(project_id == ^arg(:project_id) and state == :active and is_nil(archived_at))
+      )
       prepare(build(sort: [inserted_at: :asc]))
     end
 
@@ -166,8 +171,25 @@ defmodule Axonn.Engine.Thread do
         allow_nil?(false)
       end
 
-      filter(expr(project_id in ^arg(:project_ids) and state == :active))
+      filter(
+        expr(project_id in ^arg(:project_ids) and state == :active and is_nil(archived_at))
+      )
+
       prepare(build(sort: [inserted_at: :asc]))
+    end
+
+    read :archived_for_projects do
+      description("The archived, undeleted conversations of several projects, newest archive first.")
+
+      argument :project_ids, {:array, :uuid} do
+        allow_nil?(false)
+      end
+
+      filter(
+        expr(project_id in ^arg(:project_ids) and state == :active and not is_nil(archived_at))
+      )
+
+      prepare(build(sort: [archived_at: :desc]))
     end
 
     create :open do
@@ -220,6 +242,18 @@ defmodule Axonn.Engine.Thread do
 
       accept([:title])
       validate(present(:title))
+    end
+
+    update :archive do
+      description("Takes the conversation out of the rail; nothing is deleted (`studio/FR-590`).")
+      accept([])
+      change(set_attribute(:archived_at, &Axonn.Engine.Clock.now/0))
+    end
+
+    update :unarchive do
+      description("Returns an archived conversation to the rail (`studio/FR-591`).")
+      accept([])
+      change(set_attribute(:archived_at, nil))
     end
 
     update :soft_delete do
