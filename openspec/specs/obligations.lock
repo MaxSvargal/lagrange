@@ -443,6 +443,8 @@ admin-console/FR-059	846eefdf5e3a
 	admin-console/FR-059/S3	32369afb8455
 admin-console/FR-060	04c6ce8c37cd
 	admin-console/FR-060/S1	2144a02cc908
+admin-console/FR-061	77527220eba9
+	admin-console/FR-061/S1	bf57e05f6c01
 agents-briefing: A briefing question offers answers, and still takes one it did not offer	6e2d95db776d
 	agents/briefing-options/S1	8d6285b61397
 	agents/briefing-options/S2	650bca8ffda8
@@ -1573,6 +1575,9 @@ agents/FR-543	82f90624e141
 agents/FR-544	946f62374f9e
 	agents/FR-544/S1	2a57627f7daa
 	agents/FR-544/S2	753ff2dcff13
+agents/FR-546	163120dc2a47
+	agents/FR-546/S1	ad17aabc61e5
+	agents/FR-546/S2	3a7a60ccbd8c
 api/FR-001	da50b22f5bc1
 	api/FR-001/S1	6b2ee85ffe24
 api/FR-002	ffa4c4d670f6
@@ -1762,9 +1767,15 @@ deployment/FR-015	a0410bb9deb7
 deployment/FR-016	9bca280596ee
 	deployment/FR-016/S1	31fc0d1d7802
 	deployment/FR-016/S2	da69231c189c
-deployment/FR-017	7b0de79da953
+deployment/FR-017	9521ef26da8b
 	deployment/FR-017/S1	2d4aa2453c71
-	deployment/FR-017/S2	dd3c6d5b494e
+	deployment/FR-017/S2	d771fadc01d1
+	deployment/FR-017/S3	0fe6f8aaa3c8
+	deployment/FR-017/S4	1bda3edf87a5
+	deployment/FR-017/S5	21fa1b164833
+	deployment/FR-017/S6	56dc700ba437
+	deployment/FR-017/S7	6f6db01c5225
+	deployment/FR-017/S8	ddffb8cf3e8c
 deployment/FR-018	86fda4922ea6
 	deployment/FR-018/S1	9e065db13da9
 	deployment/FR-018/S2	867064a69350
@@ -1827,6 +1838,8 @@ deployment/FR-072	2f11cef86de5
 	deployment/FR-072/S1	c6906f652a29
 	deployment/FR-072/S2	62122f9227f1
 	deployment/FR-072/S3	ebf5dc5fa922
+deployment/FR-073	acd153bcc1a0
+	deployment/FR-073/S1	c6aca4379c45
 design/FR-001	36f6f5910062
 	design/FR-001/S1	4a68dc9ec820
 	design/FR-001/S2	257706e76473
@@ -3554,6 +3567,9 @@ routing/FR-055	deed37dc3b25
 	routing/FR-055/S3	392103cea462
 	routing/FR-055/S4	9b65d9f2340b
 	routing/FR-055/S5	a8f03689deba
+routing/FR-058	989687b75ffe
+	routing/FR-058/S1	c3f059bd12e2
+	routing/FR-058/S2	4f16bf387909
 routing: A tenant-supplied hostname SHALL NOT authorize certificate issuance until the platform has evidence that the hostname is directed at that registration's own environment	4523c105431b
 	routing/custom-domain-authorized-only-when-verified/S1	3a4b17b6d102
 	routing/custom-domain-authorized-only-when-verified/S2	fc845d455b7c
@@ -3826,6 +3842,40 @@ sandbox/FR-278	0b21c080a9a0
 sandbox/FR-283	74f343f19869
 	sandbox/FR-283/S1	0e659c12d7a8
 	sandbox/FR-283/S2	0204592c5799
+sandbox/FR-284	5486031b4c54
+	sandbox/FR-284/S1	867c7b69e35b
+	sandbox/FR-284/S2	d7da96555db0
+	sandbox/FR-284/S3	9ddec59979e9
+	sandbox/FR-284/S4	b2edeb669760
+	sandbox/FR-284/S5	5a667b95cc9b
+sandbox/FR-285	4d07452a9b1f
+	sandbox/FR-285/S1	fc47f8f5bdec
+	sandbox/FR-285/S2	a9f812b781dc
+	sandbox/FR-285/S3	3cbf5338b6ab
+sandbox/FR-286	77b13b3a1b4d
+	sandbox/FR-286/S1	a057454cc62b
+sandbox/FR-287	085bf6521ce3
+	sandbox/FR-287/S1	19c59a0343e5
+	sandbox/FR-287/S2	a9f45d5db409
+sandbox/FR-288	0ec2000f2def
+	sandbox/FR-288/S1	2bb0af576e95
+	sandbox/FR-288/S2	f1c486f9e17d
+	sandbox/FR-288/S3	ae68c255b697
+	sandbox/FR-288/S4	ade8b39e6ae0
+sandbox/FR-289	27b3aa03e57a
+	sandbox/FR-289/S1	903860efda13
+	sandbox/FR-289/S2	a7f710b0e87e
+sandbox/FR-290	fb7f3ced2fb9
+	sandbox/FR-290/S1	e221c9e4700c
+	sandbox/FR-290/S2	8ab1cfe5ab86
+sandbox/FR-291	f25f1fbf68a8
+	sandbox/FR-291/S1	b735e4a5487a
+	sandbox/FR-291/S2	8164cdcdb2cf
+sandbox/FR-292	9a30361a20c5
+	sandbox/FR-292/S1	1bf317e44805
+sandbox/FR-293	0a8998576f37
+	sandbox/FR-293/S1	f04b2c7e71aa
+	sandbox/FR-293/S2	3ac69dfa9dab
 studio-composer: The briefing form draws the answers the stage offered, and never its own	8f29bb5cb309
 	studio/briefing-options/S1	d99d5af53f2c
 	studio/briefing-options/S2	76818bb6865e
@@ -5162,6 +5212,17 @@ studio/FR-424	da6d3d18af5f
 	studio/FR-424/S1	9fa047bf4814
 studio/FR-425	9ad907829a15
 	studio/FR-425/S1	f8c09f26dfdc
+studio/FR-426	68afd9a0b7b0
+	studio/FR-426/S1	4012e8de2f7c
+	studio/FR-426/S2	239f34f72c9f
+	studio/FR-426/S3	d5f34596d03d
+studio/FR-427	73096a2274ac
+	studio/FR-427/S1	b384c60467d2
+	studio/FR-427/S2	adc86e14da22
+studio/FR-428	d7bc63cb740a
+	studio/FR-428/S1	8b61e4f79ee5
+	studio/FR-428/S2	a99b617d050d
+	studio/FR-428/S3	c66c99020c7f
 tenancy/FR-001	ff7e0a596806
 	tenancy/FR-001/S1	14a65ab17f5a
 	tenancy/FR-001/S2	afc7bb6dc77e
@@ -5396,10 +5457,10 @@ testing/FR-040	296456fb75f2
 testing/FR-041	8f4d050545c0
 	testing/FR-041/S1	3ec0e9c2fde7
 	testing/FR-041/S2	427e45582c90
-testing/FR-042	2087e6cf9e38
+testing/FR-042	364ac7e7e25f
 	testing/FR-042/S1	25519811c811
 	testing/FR-042/S2	32247d7ae75e
-	testing/FR-042/S3	9d1353a3e823
+	testing/FR-042/S3	4a1bbf77d3ff
 	testing/FR-042/S4	ae1add10a565
 testing/FR-043	1cc008eded51
 	testing/FR-043/S1	00577e600e98

@@ -1189,3 +1189,15 @@ it from a timeline it builds, without naming another product.
 #### Scenario: a second product's run section draws swimlanes {#admin-console/FR-060/S1}
 - **WHEN** a product's run section renders a timeline with two lanes, one pause and one wall
 - **THEN** the run page shows three rows, the pause on the pause row, and the wall mark on its lane
+
+### Requirement: `admin-console/FR-061` — operators see each gateway's sandboxes
+
+The admin gateway page SHALL list, for each gateway, the sandboxes placed
+on it with their environment, memory reserved, recent peak memory, site
+status (`studio/FR-426`), and the time and detail of their latest restart
+and outage records, with sandboxes that are down or restarting first.
+
+#### Scenario: a restarting sandbox is listed first with its last failure {#admin-console/FR-061/S1}
+- **GIVEN** a gateway holding three serving sandboxes and one restarting
+- **WHEN** an operator opens the gateway page
+- **THEN** the restarting sandbox is listed first with its reservation, peak and last failure
