@@ -1,11 +1,12 @@
 defmodule Axonn.Billing.Changes.Renew do
   @moduledoc """
   Applies what the provider answered for the subscription's renewal charge
-  (`billing/FR-004`, `FR-006`): paid moves the period on, or ends a
-  subscription set to cancel; declined makes it past due with the next
-  attempt from `AxonnPayments.Renewal.retry_at/3`; a charge awaiting the
-  customer's confirmation keeps its link until the grace period ends; past
-  that, unpaid, it ends. Then schedules the next renewal.
+  (`billing/FR-004`, `FR-006`): paid moves the period on, onto the plan
+  the charge paid for, or ends a subscription set to cancel; declined makes
+  it past due with the next attempt from `AxonnPayments.Renewal.retry_at/3`;
+  a charge awaiting the customer's confirmation keeps its link until the
+  grace period ends; past that, unpaid, it ends. Then schedules the next
+  renewal.
   """
   @moduledoc tier: :internal
   use Ash.Resource.Change
@@ -49,7 +50,7 @@ defmodule Axonn.Billing.Changes.Renew do
     |> Ash.read_one!(authorize?: false)
   end
 
-  defp apply_charge(changeset, %SubscriptionCharge{state: :paid}, _now) do
+  defp apply_charge(changeset, %SubscriptionCharge{state: :paid} = charge, _now) do
     subscription = changeset.data
 
     if subscription.cancel_at_period_end do
@@ -64,7 +65,8 @@ defmodule Axonn.Billing.Changes.Renew do
         status: :active,
         current_period_start: period_start,
         current_period_end: Subscriptions.next_period_end(period_start),
-        renewal_attempt: 1
+        renewal_attempt: 1,
+        plan_id: charge.plan_id || subscription.plan_id
       })
       |> cleared()
     end

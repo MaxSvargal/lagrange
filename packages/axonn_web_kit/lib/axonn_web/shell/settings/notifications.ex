@@ -14,14 +14,18 @@ defmodule AxonnWeb.Shell.Settings.Notifications do
     member_joined: %{
       label: "Someone joins",
       detail: "Mail me when an invitation to this organization is accepted."
+    },
+    payment_due: %{
+      label: "Payment due",
+      detail: "Mail me before a prepaid plan period ends, until it is paid."
     }
   }
 
-  attr :preferences, :map, required: true, doc: "`enabled` by subject, for the acting member."
-  attr :except, :list, default: [], doc: "Declared subjects another surface offers."
-  attr :wording, :map, default: %{}, doc: "`%{label, detail}` by subject."
-  attr :inert_rows, :list, default: [], doc: "Marked rows with a `:control` tag and `:hint`."
-  attr :description, :string, default: "What this organization is told, and who is told."
+  attr(:preferences, :map, required: true, doc: "`enabled` by subject, for the acting member.")
+  attr(:except, :list, default: [], doc: "Declared subjects another surface offers.")
+  attr(:wording, :map, default: %{}, doc: "`%{label, detail}` by subject.")
+  attr(:inert_rows, :list, default: [], doc: "Marked rows with a `:control` tag and `:hint`.")
+  attr(:description, :string, default: "What this organization is told, and who is told.")
 
   @doc """
   The switch shows the acting member's own stored preference; it is not an

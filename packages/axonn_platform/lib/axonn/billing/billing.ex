@@ -167,12 +167,7 @@ defmodule Axonn.Billing do
 
   @doc "Whether `source` is the payments provider's notification source."
   @spec payments_source?(String.t()) :: boolean()
-  def payments_source?(source) do
-    case Axonn.Billing.Payments.provider() do
-      nil -> false
-      provider -> provider.id() == source
-    end
-  end
+  def payments_source?(source), do: Axonn.Billing.Payments.offered_provider(source) != nil
 
   @doc "Where `tenant_id` stands in its period: `Axonn.Billing.PeriodStanding`."
   @spec period_standing(Ash.UUID.t()) ::
@@ -351,7 +346,8 @@ defmodule Axonn.Billing do
 
   @doc """
   `amount` minor units of `currency` as a person reads them, in the
-  currency's own format and never converted: `$25`, `2 900 ₽`, `10.50 CHF`.
+  currency's own format and never converted: `$25`, `2 900 ₽`, `7 300 ֏`,
+  `10.50 CHF`.
   """
   @spec format_price(non_neg_integer(), String.t() | atom()) :: String.t()
   def format_price(amount, currency) when is_integer(amount) do
@@ -365,7 +361,86 @@ defmodule Axonn.Billing do
       "EUR" -> "€" <> value
       "GBP" -> "£" <> value
       "RUB" -> group(value) <> " ₽"
+      "AMD" -> group(value) <> " ֏"
       _other -> value <> " " <> code
+    end
+  end
+
+  @doc """
+  What a charge or purchase took, listed amount first when it was converted
+  (`billing/FR-020`): `$20 · 7 300 ֏`, or `7 300 ֏` alone.
+  """
+  @spec format_charge(%{
+          amount: non_neg_integer(),
+          currency: String.t(),
+          list_amount: non_neg_integer() | nil,
+          list_currency: String.t() | nil
+        }) :: String.t()
+  def format_charge(%{list_amount: list, list_currency: list_currency} = charge)
+      when is_integer(list) and is_binary(list_currency),
+      do:
+        format_price(list, list_currency) <> " · " <> format_price(charge.amount, charge.currency)
+
+  def format_charge(charge), do: format_price(charge.amount, charge.currency)
+
+  @typedoc "One row of an organization's payment history."
+  @type payment :: %{
+          at: DateTime.t(),
+          what: String.t(),
+          amount: String.t(),
+          provider: String.t() | nil,
+          state: :paid | :requires_action,
+          pay_url: String.t() | nil
+        }
+
+  @doc """
+  `tenant_id`'s payments, newest first (`billing/FR-031`): the paid
+  subscription charges and credit packs, and the period waiting on the
+  tenant with its pay link.
+  """
+  @spec payments(Ash.UUID.t()) :: [payment()]
+  def payments(tenant_id) do
+    plans = Plan |> Ash.read!(authorize?: false) |> Map.new(&{&1.id, &1.key})
+
+    charges =
+      Axonn.Billing.SubscriptionCharge
+      |> Ash.Query.filter(state in [:paid, :requires_action] and amount > 0)
+      |> Ash.Query.set_tenant(tenant_id)
+      |> Ash.read!(authorize?: false)
+      |> Enum.map(fn charge ->
+        payment(charge, charge, "#{plans[charge.plan_id]} plan", charge.state, charge.action_url)
+      end)
+
+    packs =
+      Axonn.Billing.CreditPurchase
+      |> Ash.Query.filter(state == :paid)
+      |> Ash.Query.set_tenant(tenant_id)
+      |> Ash.read!(authorize?: false)
+      |> Enum.map(fn purchase ->
+        priced = Map.put(purchase, :amount, purchase.total_cents)
+        payment(purchase, priced, "#{purchase.credits} credits", :paid, nil)
+      end)
+
+    Enum.sort_by(charges ++ packs, & &1.at, {:desc, DateTime})
+  end
+
+  defp payment(record, priced, what, state, pay_url) do
+    %{
+      at: record.paid_at || record.inserted_at,
+      what: what,
+      amount: format_charge(priced),
+      provider: provider_name(record.provider),
+      state: state,
+      pay_url: pay_url
+    }
+  end
+
+  defp provider_name(nil), do: nil
+
+  defp provider_name(id) do
+    case Axonn.Billing.Payments.offered_provider(id) do
+      nil -> id
+      provider -> provider.name()
     end
   end
 

@@ -1,5 +1,6 @@
 defmodule Axonn.Product do
   use Boundary, check: [in: false, out: false]
+
   @moduledoc """
   The declaration a product makes of the facts the platform serves it by
   (`platform/FR-035`). A release names one product in
@@ -8,7 +9,7 @@ defmodule Axonn.Product do
   @moduledoc tier: :extension
   use Spark.Dsl, default_extensions: [extensions: [Axonn.Product.Dsl]]
 
-  @platform_subjects [:member_joined]
+  @platform_subjects [:member_joined, :payment_due]
   @platform_kinds []
   @units [:token, :request, :megabyte]
 

@@ -192,12 +192,16 @@ fun Axonn.Billing.Subscriptions.confirm_checkouts/1
 fun Axonn.Billing.Subscriptions.credit/3
 fun Axonn.Billing.Subscriptions.due?/2
 fun Axonn.Billing.Subscriptions.next_period_end/1
+fun Axonn.Billing.Subscriptions.next_plan/1
 fun Axonn.Billing.Subscriptions.notification/1
+fun Axonn.Billing.Subscriptions.open_renewal/1
 fun Axonn.Billing.Subscriptions.orders/0
 fun Axonn.Billing.Subscriptions.owned?/1
+fun Axonn.Billing.Subscriptions.pay_link/1
 fun Axonn.Billing.Subscriptions.pay_now/2
 fun Axonn.Billing.Subscriptions.pay_now/3
 fun Axonn.Billing.Subscriptions.pending?/1
+fun Axonn.Billing.Subscriptions.prepaid?/1
 fun Axonn.Billing.Subscriptions.renew/1
 fun Axonn.Billing.Subscriptions.renew/2
 fun Axonn.Billing.Subscriptions.schedule/1
@@ -220,6 +224,7 @@ fun Axonn.Billing.current_periods/1
 fun Axonn.Billing.current_subscription/1
 fun Axonn.Billing.current_subscription/2
 fun Axonn.Billing.enabled?/0
+fun Axonn.Billing.format_charge/1
 fun Axonn.Billing.format_price/2
 fun Axonn.Billing.included_tokens/2
 fun Axonn.Billing.notification/1
@@ -228,6 +233,7 @@ fun Axonn.Billing.offered_credit_packs/0
 fun Axonn.Billing.open_credit_purchases/1
 fun Axonn.Billing.owned?/1
 fun Axonn.Billing.pay_now/3
+fun Axonn.Billing.payments/1
 fun Axonn.Billing.payments?/0
 fun Axonn.Billing.payments_source?/1
 fun Axonn.Billing.period_standing!/1
