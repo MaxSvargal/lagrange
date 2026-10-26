@@ -601,6 +601,8 @@ defmodule AxonnPayments.Providers.AmeriaBankTest do
   end
 
   describe "design/FR-446/S1" do
+    @describetag scenario: "design/FR-446/S1"
+
     test "a USD order on a merchant taking AMD and USD is sent as 20 in currency 840" do
       with_config(:axonn_payments, ameriabank: Keyword.put(config(), :currencies, "AMD, usd"))
       assert AmeriaBank.currencies() == ["AMD", "USD"]
@@ -616,6 +618,8 @@ defmodule AxonnPayments.Providers.AmeriaBankTest do
   end
 
   describe "design/FR-446/S2" do
+    @describetag scenario: "design/FR-446/S2"
+
     test "a EUR order on a merchant taking AMD alone is refused before any request" do
       assert AmeriaBank.currencies() == ["AMD"]
 
@@ -629,6 +633,8 @@ defmodule AxonnPayments.Providers.AmeriaBankTest do
   end
 
   describe "design/FR-446/S3" do
+    @describetag scenario: "design/FR-446/S3"
+
     setup do
       with_config(:axonn_payments,
         ameriabank: config() |> Keyword.put(:mode, "test") |> Keyword.put(:currencies, "AMD,USD")
