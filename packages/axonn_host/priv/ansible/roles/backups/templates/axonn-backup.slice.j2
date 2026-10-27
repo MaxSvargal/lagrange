@@ -1,0 +1,8 @@
+# Managed by Ansible (role backups).
+[Unit]
+Description=Backups, syncs and drills, below the platform
+
+[Slice]
+MemoryMax={{ axonn_backup_slice_memory_max }}
+CPUWeight=20
+IOWeight=20

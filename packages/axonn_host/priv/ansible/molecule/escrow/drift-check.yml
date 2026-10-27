@@ -1,0 +1,10 @@
+- name: Compare the host's secrets with the escrow
+  hosts: all
+  gather_facts: false
+  vars:
+    axonn_repo_root: "{{ playbook_dir }}/../.."
+  tasks:
+    - name: The escrow is current
+      ansible.builtin.include_role:
+        name: drift
+        tasks_from: escrow

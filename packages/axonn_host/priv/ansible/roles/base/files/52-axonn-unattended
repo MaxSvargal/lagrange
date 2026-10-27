@@ -1,0 +1,14 @@
+// deployment/FR-018. Managed by ops/ansible (role base, unattended_updates).
+//
+// Security updates install themselves. Restarts do not happen on their own: an
+// unattended reboot of this host is an unannounced outage, and an unattended
+// restart of the platform's unit drops every live LiveView session and every
+// running sandbox with it.
+//
+// The cost of that choice is that the host can be running patched binaries it
+// has not loaded. That is why the pending-restart state has to be READABLE
+// rather than merely assumed - see FR-018/S2.
+Unattended-Upgrade::Automatic-Reboot "false";
+Unattended-Upgrade::Automatic-Reboot-WithUsers "false";
+Unattended-Upgrade::Remove-Unused-Kernel-Packages "true";
+Unattended-Upgrade::Remove-New-Unused-Dependencies "true";

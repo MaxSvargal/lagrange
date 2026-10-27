@@ -278,6 +278,8 @@ defmodule Ops.Gates.Runs do
     end
   end
 
+  def prewarm_lock, do: Mix.Task.rerun("axonn_gen.prewarm.lock", [])
+
   def check(module) do
     case Gatehouse.Gates.run_check(module, @root) do
       {:ok, text} -> Mix.shell().info(text)

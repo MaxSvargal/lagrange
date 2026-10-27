@@ -1,0 +1,12 @@
+# Managed by Ansible (role backups).
+[Unit]
+Description=Loopback TLS front for the backup bucket's S3 API
+After=network.target garage.service
+
+[Service]
+ExecStart=/usr/bin/stunnel /etc/stunnel/axonn-backup-tls.conf
+Restart=on-failure
+Slice=axonn-backup.slice
+
+[Install]
+WantedBy=multi-user.target

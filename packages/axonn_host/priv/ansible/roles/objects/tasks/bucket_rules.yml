@@ -1,0 +1,85 @@
+- name: The origin the browser uploads from
+  ansible.builtin.shell:
+    executable: /bin/bash
+    cmd: >-
+      set -o pipefail;
+      sed -n 's/^PHX_HOST=//p' {{ axonn_release_env }} 2>/dev/null | head -1
+  register: axonn_objects_phx_host
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: The rules this host must hold
+  ansible.builtin.set_fact:
+    axonn_bucket_origin: "{{ axonn_objects_phx_host.stdout | default('', true) | trim or axonn_phx_host_default }}"
+    axonn_bucket_lifecycle: >-
+      <LifecycleConfiguration><Rule><ID>abort-incomplete-uploads</ID><Status>Enabled</Status><AbortIncompleteMultipartUpload><DaysAfterInitiation>1</DaysAfterInitiation></AbortIncompleteMultipartUpload></Rule></LifecycleConfiguration>
+
+- name: The CORS rule
+  ansible.builtin.set_fact:
+    axonn_bucket_cors: >-
+      <CORSConfiguration><CORSRule><MaxAgeSeconds>3600</MaxAgeSeconds><AllowedOrigin>https://{{ axonn_bucket_origin }}</AllowedOrigin><AllowedMethod>PUT</AllowedMethod><AllowedHeader>*</AllowedHeader><ExposeHeader>ETag</ExposeHeader></CORSRule></CORSConfiguration>
+
+- name: The digest of both rules
+  ansible.builtin.set_fact:
+    axonn_bucket_rules_digest: "{{ (axonn_bucket_lifecycle ~ '\n' ~ axonn_bucket_cors ~ '\n') | hash('sha256') }}"
+
+- name: The digest the last application stamped
+  ansible.builtin.slurp:
+    src: "{{ axonn_objects_rules_stamp }}"
+  register: axonn_bucket_rules_stamped
+  failed_when: false
+  check_mode: false
+
+- name: The rules differ from what was stamped
+  ansible.builtin.command: "true"
+  register: axonn_bucket_rules_probe
+  changed_when: (axonn_bucket_rules_stamped.content | default('') | b64decode | trim) != axonn_bucket_rules_digest
+  check_mode: false
+
+- name: Apply and read back the lifecycle and CORS rules
+  when: axonn_bucket_rules_probe is changed
+  block:
+    - name: Let the key administer the bucket while the rules are written
+      ansible.builtin.command: >-
+        {{ axonn_garage_bin }} -c {{ axonn_garage_conf }} bucket allow --owner
+        {{ axonn_objects_bucket }} --key {{ axonn_objects_key_name }}
+      changed_when: true
+
+    - name: Write each rule and read it back
+      ansible.builtin.shell:
+        executable: /bin/bash
+        cmd: |
+          set -o pipefail
+          url="{{ axonn_objects_endpoint }}/{{ axonn_objects_bucket }}?{{ item.name }}"
+          s3() { curl -s -m 10 --aws-sigv4 "aws:amz:{{ axonn_objects_region }}:s3" -K - "$@"; }
+          norm() { tr -d '\r\n\t' | sed -e 's/<?xml[^>]*?>//' -e 's/ xmlns="[^"]*"//g' -e 's/> *</></g'; }
+          creds="user = \"$KEY_ID:$KEY_SECRET\""
+          printf '%s\n' "$creds" | s3 -X PUT -H 'Content-Type: application/xml' --data-binary "$XML" "$url" >/dev/null
+          got="$(printf '%s\n' "$creds" | s3 -X GET "$url" | norm)"
+          [ "$got" = "$XML" ] || { echo "the {{ item.name }} rule reads back as '$got'" >&2; exit 1; }
+      environment:
+        XML: "{{ item.xml }}"
+        KEY_ID: "{{ axonn_garage_secrets.key_id }}"
+        KEY_SECRET: "{{ axonn_garage_secrets.secret }}"
+      loop:
+        - {name: lifecycle, xml: "{{ axonn_bucket_lifecycle }}"}
+        - {name: cors, xml: "{{ axonn_bucket_cors }}"}
+      loop_control:
+        label: "{{ item.name }}"
+      changed_when: true
+      no_log: true
+
+    - name: Stamp the rules as applied
+      ansible.builtin.copy:
+        content: "{{ axonn_bucket_rules_digest }}\n"
+        dest: "{{ axonn_objects_rules_stamp }}"
+        owner: root
+        group: root
+        mode: "0644"
+  always:
+    - name: Take administration back from the key
+      ansible.builtin.command: >-
+        {{ axonn_garage_bin }} -c {{ axonn_garage_conf }} bucket deny --owner
+        {{ axonn_objects_bucket }} --key {{ axonn_objects_key_name }}
+      changed_when: true

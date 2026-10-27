@@ -1,0 +1,34 @@
+# Managed by Ansible (role backups). Holds the repository's keys.
+[global]
+repo1-type=s3
+repo1-s3-endpoint={{ axonn_backup_pgbackrest_host }}
+repo1-s3-bucket={{ axonn_backup_s3_bucket }}
+repo1-s3-region={{ axonn_backup_s3_region }}
+repo1-s3-uri-style={{ axonn_backup_s3_uri_style }}
+repo1-s3-key={{ axonn_backup_secret_values.BACKUP_ACCESS_KEY_ID }}
+repo1-s3-key-secret={{ axonn_backup_secret_values.BACKUP_SECRET_ACCESS_KEY }}
+{% if axonn_backup_tls_front | bool %}
+repo1-storage-port={{ axonn_backup_tls_port }}
+repo1-storage-verify-tls=n
+{% endif %}
+repo1-path=/pgbackrest
+repo1-cipher-type=aes-256-cbc
+repo1-cipher-pass={{ axonn_backup_secret_values.PGBACKREST_CIPHER_PASS }}
+repo1-retention-full-type=time
+repo1-retention-full={{ axonn_backup_retention_days }}
+compress-type=zst
+process-max=2
+start-fast=y
+archive-async=y
+spool-path={{ axonn_backup_spool }}
+archive-push-queue-max={{ axonn_backup_archive_queue_max }}
+log-path={{ axonn_backup_log_dir }}
+log-level-console=warn
+
+{% for cluster in axonn_db_clusters %}
+[{{ cluster.name }}]
+pg1-path=/var/lib/postgresql/{{ axonn_pg_version }}/{{ cluster.name }}
+pg1-port={{ cluster.port }}
+pg1-socket-path={{ axonn_db_socket }}
+
+{% endfor %}

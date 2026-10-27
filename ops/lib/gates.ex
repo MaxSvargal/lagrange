@@ -409,9 +409,22 @@ defmodule Ops.Gates do
       ),
       step("ansible_lint", "the Ansible tree passes ansible-lint, production profile",
         command: "ops/scripts/ansible-lint.sh",
-        paths: ["ops/ansible/**", "ops/scripts/ansible-lint.sh"],
+        paths: ["ops/ansible/**", "packages/axonn_host/priv/ansible/**", "ops/scripts/ansible-lint.sh"],
         run: fn _argv -> Runs.ansible_lint() end,
         fix: {:edit, "each file:line above"}
+      ),
+      step(
+        "prewarm_lock",
+        "the prebuilt dependency lock is the one the host's build leaves unchanged (`design/FR-179`)",
+        command: "axonn_gen.prewarm.lock",
+        paths: [
+          "docker/sandbox-prewarm/**",
+          "mise.toml",
+          "ops/ansible/roles/runtime/files/prewarm-build.sh",
+          "apps/axonn/lib/axonn/design/materializer/scaffold.ex"
+        ],
+        run: fn _argv -> Runs.prewarm_lock() end,
+        fix: {:run, "mix axonn_gen.prewarm.lock --write"}
       ),
       step(
         "skill_budget",

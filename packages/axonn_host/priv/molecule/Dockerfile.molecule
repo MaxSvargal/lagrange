@@ -1,0 +1,18 @@
+# A systemd Ubuntu 24.04 host with sshd that stands in for the Lima VM of ops/ansible/molecule.
+# docker build -f packages/axonn_host/priv/molecule/Dockerfile.molecule --build-arg PUBKEY="$(cat key.pub)" -t axonn-molecule-host docker
+# docker run -d --name axonn-lima --privileged --cgroupns=host --device /dev/net/tun \
+#   -v /sys/fs/cgroup:/sys/fs/cgroup:rw --tmpfs /run --tmpfs /run/lock -p 127.0.0.1:2222:22 axonn-molecule-host
+# LIMA_SSH_PORT=2222 LIMA_SSH_USER=lima LIMA_SSH_KEY=key molecule test -s backups
+FROM ubuntu:24.04@sha256:68ee22004a9109b44973313b02ff7b1de250f1de0f5ecb628d73f579aaff33ac
+ARG PUBKEY
+RUN apt-get update -qq \
+ && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq systemd systemd-sysv openssh-server sudo python3 ca-certificates curl gnupg iproute2 dbus tzdata >/dev/null \
+ && rm -rf /var/lib/apt/lists/* \
+ && useradd -m -s /bin/bash lima \
+ && echo 'lima ALL=(ALL) NOPASSWD:ALL' > /etc/sudoers.d/lima \
+ && mkdir -p /home/lima/.ssh /run/sshd /etc/systemd/journald.conf.d \
+ && echo "$PUBKEY" > /home/lima/.ssh/authorized_keys \
+ && chown -R lima:lima /home/lima/.ssh && chmod 700 /home/lima/.ssh && chmod 600 /home/lima/.ssh/authorized_keys \
+ && systemctl enable ssh
+STOPSIGNAL SIGRTMIN+3
+CMD ["/sbin/init"]

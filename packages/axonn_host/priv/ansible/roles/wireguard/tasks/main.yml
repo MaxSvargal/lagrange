@@ -1,0 +1,15 @@
+- name: The private link between the platform host and its gateways
+  when: axonn_wireguard_enabled | bool
+  block:
+    - name: Keys
+      ansible.builtin.import_tasks: keys.yml
+      tags: [wireguard_keys]
+
+    - name: Tunnel
+      ansible.builtin.import_tasks: tunnel.yml
+      tags: [wireguard_tunnel]
+
+    - name: The tenant pooler on the tunnel
+      ansible.builtin.import_tasks: pooler.yml
+      when: axonn_wg_on_platform | bool
+      tags: [wireguard_pooler]

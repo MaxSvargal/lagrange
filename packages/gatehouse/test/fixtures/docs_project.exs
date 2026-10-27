@@ -7,7 +7,8 @@
       count: "docs/rules.count",
       bytes: "docs/bytes.ceiling",
       unenforced: "docs/unenforced.ceiling",
-      known: ["lint.comments"]
+      known: ["lint.comments"],
+      forbidden: [{"docs/how-to/*.md", "^ *ansible-playbook ", "run it through mix host.*"}]
     ]
   ]
   """,
@@ -23,6 +24,7 @@
 
   Never sleep in a test. (unenforced)
   """,
+  "docs/how-to/ok.md" => "Run `mix host.converge`.\n",
   "test/a_test.exs" => "",
   "docs/rules.count" => "# rules\n3\n",
   "docs/bytes.ceiling" => "# bytes\nAGENTS.md 200\ndocs/testing.md 200\n",

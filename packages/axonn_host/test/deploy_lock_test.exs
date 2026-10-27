@@ -1,0 +1,87 @@
+defmodule AxonnHost.DeployLockTest do
+  use ExUnit.Case, async: true
+
+  @moduletag :tmp_dir
+
+  @lock Path.join(AxonnHost.priv(), "bin/deploy-lock.sh")
+
+  @flock """
+  #!/bin/sh
+  exec python3 -c 'import fcntl, sys
+  try:
+      fcntl.flock(int(sys.argv[2]), fcntl.LOCK_EX | fcntl.LOCK_NB)
+  except BlockingIOError:
+      sys.exit(1)' "$@"
+  """
+
+  setup %{tmp_dir: dir} do
+    bin = Path.join(dir, "bin")
+    File.mkdir_p!(bin)
+    File.write!(Path.join(bin, "flock"), @flock)
+    File.chmod!(Path.join(bin, "flock"), 0o755)
+
+    env = [
+      {~c"PATH", String.to_charlist(bin <> ":" <> System.get_env("PATH"))},
+      {~c"AXONN_DEPLOY_LOCK", String.to_charlist(Path.join(dir, "run/deploy.lock"))},
+      {~c"AXONN_DEPLOY_LOG", String.to_charlist(Path.join(dir, "log/deploys.log"))},
+      {~c"AXONN_DEPLOY_OUTCOME", String.to_charlist(Path.join(dir, "run/deploy.outcome"))},
+      {~c"SUDO_USER", ~c"max"}
+    ]
+
+    {:ok, env: env, log: Path.join(dir, "log/deploys.log"), dir: dir}
+  end
+
+  defp script(sha, body) do
+    """
+    set -euo pipefail
+    . #{@lock}
+    deploy_begin #{sha} || exit 1
+    #{body}
+    """
+  end
+
+  defp deploy(ctx, sha, body) do
+    System.cmd("bash", ["-c", script(sha, body)],
+      env: Enum.map(ctx.env, fn {k, v} -> {to_string(k), to_string(v)} end),
+      stderr_to_stdout: true
+    )
+  end
+
+  defp hold(ctx, sha) do
+    Port.open({:spawn_executable, System.find_executable("bash")}, [
+      :binary,
+      :exit_status,
+      env: ctx.env,
+      args: ["-c", script(sha, "echo held; read -r _")]
+    ])
+  end
+
+  describe "deployment/FR-081: deploys run one at a time and leave a record" do
+    test "S1: a second deploy is refused naming the first, before it does any work", ctx do
+      marker = Path.join(ctx.dir, "ran")
+      first = hold(ctx, "aaa111")
+      assert_receive {^first, {:data, "held\n"}}, 10_000
+
+      assert {out, 1} = deploy(ctx, "bbb222", "touch #{marker}")
+      assert out =~ "another deploy is running: aaa111 since 20"
+      refute File.exists?(marker)
+
+      Port.command(first, "go\n")
+      assert_receive {^first, {:exit_status, 0}}, 10_000
+      assert [line] = ctx.log |> File.read!() |> String.split("\n", trim: true)
+      assert line =~ ~r/^aaa111 max 20\S+ 20\S+ ok$/
+    end
+
+    test "S2: a deploy that stops is recorded as failed", ctx do
+      assert {_, 1} = deploy(ctx, "ccc333", "echo building; exit 1")
+      assert File.read!(ctx.log) =~ ~r/^ccc333 max \S+ \S+ failed$/
+    end
+
+    test "a switch that left the degraded outcome is recorded as degraded", ctx do
+      outcome = Path.join(ctx.dir, "run/deploy.outcome")
+
+      assert {_, 0} = deploy(ctx, "ddd444", "echo degraded >#{outcome}")
+      assert File.read!(ctx.log) =~ ~r/^ddd444 max \S+ \S+ degraded$/
+    end
+  end
+end

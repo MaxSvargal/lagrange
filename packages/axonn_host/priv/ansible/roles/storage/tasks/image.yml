@@ -1,0 +1,73 @@
+- name: The image file
+  ansible.builtin.command:
+    cmd: fallocate -l {{ axonn_img.size_gb }}G {{ axonn_img.image }}
+    creates: "{{ axonn_img.image }}"
+  register: axonn_image_made
+
+- name: Restrict the image
+  ansible.builtin.file:
+    path: "{{ axonn_img.image }}"
+    owner: root
+    group: root
+    mode: "0600"
+  when: not (ansible_check_mode and axonn_image_made is changed)
+
+- name: Format a new image
+  ansible.builtin.command: mkfs.ext4 -q -F -L {{ axonn_img.label }} {{ axonn_img.image }}
+  when: axonn_image_made is changed
+  changed_when: true
+
+- name: Mounted from fstab with the options the mount must carry
+  ansible.posix.mount:
+    path: "{{ axonn_img.root }}"
+    src: "{{ axonn_img.image }}"
+    fstype: ext4
+    opts: "{{ axonn_img.opts }}"
+    passno: "2"
+    state: mounted
+
+- name: Owned by the serving account
+  ansible.builtin.file:
+    path: "{{ axonn_img.root }}"
+    state: directory
+    owner: "{{ axonn_accounts.serve.name }}"
+    group: "{{ axonn_accounts.serve.name }}"
+    mode: "{{ axonn_img.mode }}"
+
+- name: What backs the mount
+  ansible.builtin.command: findmnt -no SOURCE,FSTYPE --target {{ axonn_img.root }}
+  register: axonn_img_backing
+  changed_when: false
+  check_mode: false
+
+- name: Read-back, bounded by a loop device and not by the root filesystem
+  ansible.builtin.assert:
+    that: axonn_img_backing.stdout is match('^/dev/loop')
+    fail_msg: >-
+      {{ axonn_img.root }} resolves to {{ axonn_img_backing.stdout }}
+      -- {{ axonn_img.loss }}
+    quiet: true
+
+- name: Read-back, the filesystem carries a quota
+  ansible.builtin.assert:
+    that: axonn_img_backing.stdout.split()[-1] in ['xfs', 'ext4', 'btrfs', 'ext2', 'ext3']
+    fail_msg: >-
+      {{ axonn_img.root }} is {{ axonn_img_backing.stdout }}, which carries no quota
+      -- {{ axonn_img.quota_loss | default('writes are unbounded') }}
+    quiet: true
+  when: axonn_img.quota | default(false)
+
+- name: The dump program snapshots call
+  ansible.builtin.stat:
+    path: "/usr/lib/postgresql/{{ axonn_pg_version }}/bin/pg_dump"
+  register: axonn_pg_dump
+  when: axonn_img.pg_dump | default(false)
+
+- name: Read-back, pg_dump is present
+  ansible.builtin.assert:
+    that: axonn_pg_dump.stat.exists
+    fail_msg: >-
+      pg_dump {{ axonn_pg_version }} missing at /usr/lib/postgresql/{{ axonn_pg_version }}/bin
+      -- every publish will refuse
+    quiet: true
+  when: axonn_img.pg_dump | default(false)

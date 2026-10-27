@@ -9,7 +9,7 @@ run hangs, or before recording a speed. The run table is in
 **A test file runs when what it loads changed** (`testing/FR-001` to
 `FR-004`). `Gatehouse.Tests.Closure` gives each test file a closure: the
 test, every file defining a module it names (transitively), `mix.lock`,
-`config/`, the migrations and the test helpers. A port in `ops/ports.exs` is
+`config/`, the migrations and the test helpers. A port in `ops/engine_ports.exs` is
 crossed only to the implementation `config/test.exs` names. A pass is
 recorded under the hash of the closure in
 `$(git rev-parse --git-common-dir)/axonn-test-passes`, shared by every

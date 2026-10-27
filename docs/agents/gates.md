@@ -42,6 +42,7 @@ fails on a difference or a step with no fix.
 | `source_rules` | the rules about source text (`testing/FR-026`) | diff | `compile` | security | edit each file:line above, or permit it in its rule |
 | `shellcheck` | shell scripts pass shellcheck at warning severity | diff |  |  | edit each file:line shellcheck printed above |
 | `ansible_lint` | the Ansible tree passes ansible-lint, production profile | diff |  |  | edit each file:line above |
+| `prewarm_lock` | the prebuilt dependency lock is the one the host's build leaves unchanged (`design/FR-179`) | diff |  |  | run `mix axonn_gen.prewarm.lock --write`; `mix fix` runs it |
 | `skill_budget` | model-invoked skill descriptions stay within 560 words; the router names every typed skill | diff |  |  | edit the skill above: shorten its description, set `disable-model-invocation: true`, or route it in .claude/skills/axonn/SKILL.md |
 | `package_tests` | a framework package's tests stay standalone, keyed and unhurried; overflow is reported (`testing/FR-006` to `FR-010`) | diff |  |  | edit each file:line above; a reported ceiling overflow needs no edit |
 | `product_tests` | framework form, keyed, sync reason; a test.ceiling overflow is reported (`testing/FR-011`..`FR-015`) | diff |  |  | edit each file:line above; a reported ceiling overflow needs no edit |
@@ -86,6 +87,7 @@ fails on a difference or a step with no fix.
 | `source_rules` | the rules about source text (`testing/FR-026`) | whole | `compile` | security | edit each file:line above, or permit it in its rule |
 | `shellcheck` | shell scripts pass shellcheck at warning severity | whole |  |  | edit each file:line shellcheck printed above |
 | `ansible_lint` | the Ansible tree passes ansible-lint, production profile | whole |  |  | edit each file:line above |
+| `prewarm_lock` | the prebuilt dependency lock is the one the host's build leaves unchanged (`design/FR-179`) | whole |  |  | run `mix axonn_gen.prewarm.lock --write` |
 | `skill_budget` | model-invoked skill descriptions stay within 560 words; the router names every typed skill | whole |  |  | edit the skill above: shorten its description, set `disable-model-invocation: true`, or route it in .claude/skills/axonn/SKILL.md |
 | `package_tests` | a framework package's tests stay standalone, keyed and unhurried; overflow is reported (`testing/FR-006` to `FR-010`) | whole |  |  | edit each file:line above; a reported ceiling overflow needs no edit |
 | `product_tests` | framework form, keyed, sync reason; a test.ceiling overflow is reported (`testing/FR-011`..`FR-015`) | whole |  |  | edit each file:line above; a reported ceiling overflow needs no edit |
@@ -215,7 +217,7 @@ fails on a difference or a step with no fix.
   runs the files whose closure key has no recorded pass, beside other steps
   (`testing/FR-072`) on one key snapshot (`testing/FR-073`). `mix test.lanes
   --full` is the whole tree (`testing/FR-004`), run after a change to
-  `ops/ports.exs` or `Gatehouse.Tests.Closure`. Seed repeats then take the
+  `ops/engine_ports.exs` or `Gatehouse.Tests.Closure`. Seed repeats then take the
   files the push changed; `load-sensitive:` marks one that passed alone under
   its seed and fails nothing (`testing/FR-079`).
 - **`prepush` runs the open changes' contract graders and the CI-only tiers
@@ -230,6 +232,21 @@ fails on a difference or a step with no fix.
   141 during `prepush`: `GIT_SSH_COMMAND="ssh -o ServerAliveInterval=20 -o
   ServerAliveCountMax=200"`, then `git rev-list --count origin/main..HEAD`
   is 0.
+
+### Host build
+
+The step `prewarm_lock` fails a template, `mise.toml` or `prewarm-build.sh`
+change until `mix axonn_gen.prewarm.lock --write` regenerates the sandbox
+image's lock (`design/FR-179`). On the host, `axonn-as` runs a command as
+another account (the build account for a checkout and its release), and a
+path the build account does not own fails the rehearsal naming it.
+
+The rehearsal is `molecule test -s push_deploy`, run by hand and not in
+`precommit` (`deployment/FR-078`). Its data is the sanitized export that
+`axonn-rehearsal-export`, in the `backups` role once
+`axonn_rehearsal_recipient` is set, leaves as
+`/var/lib/axonn/rehearsal/latest.dump.age` by running
+`Axonn.Release.rehearsal_export/1` on a scratch restore (`deployment/FR-085`).
 
 ### Lanes
 

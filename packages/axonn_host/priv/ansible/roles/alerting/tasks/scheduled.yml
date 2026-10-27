@@ -1,0 +1,16 @@
+- name: "The ping drop-in directory for {{ item.unit }}"
+  ansible.builtin.file:
+    path: "/etc/systemd/system/{{ item.unit }}.d"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: "The ping drop-in for {{ item.unit }}"
+  ansible.builtin.template:
+    src: 50-alert-ping.conf.j2
+    dest: "/etc/systemd/system/{{ item.unit }}.d/50-alert-ping.conf"
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Reload systemd for alerting

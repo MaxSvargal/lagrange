@@ -1,0 +1,15 @@
+[Unit]
+Description=Check the host and alert the operator chat
+
+[Service]
+Type=oneshot
+User={{ axonn_alert_user }}
+Group={{ axonn_alert_user }}
+SupplementaryGroups=systemd-journal
+StateDirectory=axonn-alert
+SyslogIdentifier=axonn-alert
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=strict
+ExecStart={{ axonn_alert_script }} check

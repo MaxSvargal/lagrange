@@ -1,0 +1,96 @@
+- name: The Garage binary at the pinned version and digest
+  ansible.builtin.get_url:
+    url: "{{ axonn_garage_url }}"
+    dest: "{{ axonn_garage_bin }}"
+    checksum: "sha256:{{ axonn_garage_sha256 }}"
+    owner: root
+    group: root
+    mode: "0755"
+  notify: Restart garage
+
+- name: Read the Garage version
+  ansible.builtin.command: "{{ axonn_garage_bin }} --version"
+  register: axonn_garage_read
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Read-back, Garage is at the pinned version
+  ansible.builtin.assert:
+    that: (axonn_garage_read.stdout | default('')).split()[1:2] == [axonn_garage_version]
+    fail_msg: garage is {{ axonn_garage_read.stdout | default('absent', true) }}, services.env pins {{ axonn_garage_version }}
+    quiet: true
+
+- name: The garage service account
+  ansible.builtin.user:
+    name: garage
+    system: true
+    home: "{{ axonn_garage_home }}"
+    create_home: false
+    shell: /usr/sbin/nologin
+
+- name: Garage directories
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: garage
+    group: garage
+    mode: "0750"
+  loop:
+    - "{{ axonn_garage_home }}"
+    - "{{ axonn_garage_home }}/meta"
+    - "{{ axonn_garage_home }}/data"
+
+- name: The secrets Garage and the platform share
+  ansible.builtin.slurp:
+    src: "{{ axonn_secrets_dir }}/{{ item }}"
+  loop: [GARAGE_RPC_SECRET, OBJECTS_ACCESS_KEY_ID, OBJECTS_SECRET_ACCESS_KEY]
+  register: axonn_objects_secret_files
+  no_log: true
+  check_mode: false
+  failed_when: false
+
+- name: The secrets as values
+  ansible.builtin.set_fact:
+    axonn_garage_secrets:
+      rpc: "{{ axonn_objects_secret_files.results[0].content | default('') | b64decode | trim }}"
+      key_id: "{{ axonn_objects_secret_files.results[1].content | default('') | b64decode | trim }}"
+      secret: "{{ axonn_objects_secret_files.results[2].content | default('') | b64decode | trim }}"
+  no_log: true
+
+- name: The configuration, loopback only
+  ansible.builtin.template:
+    src: garage.toml.j2
+    dest: "{{ axonn_garage_conf }}"
+    owner: root
+    group: garage
+    mode: "0640"
+  notify: Restart garage
+  no_log: true
+
+- name: The unit
+  ansible.builtin.template:
+    src: garage.service.j2
+    dest: "{{ axonn_garage_unit }}"
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Reload systemd
+
+- name: Apply the unit before starting it
+  ansible.builtin.meta: flush_handlers
+
+- name: Garage is enabled and running
+  ansible.builtin.systemd_service:
+    name: garage.service
+    enabled: true
+    state: started
+
+- name: Whether this host has been given its bucket and key before
+  ansible.builtin.stat:
+    path: "{{ axonn_objects_stamp }}"
+  register: axonn_objects_stamped
+
+- name: The bucket, key and rules
+  ansible.builtin.import_tasks: bucket.yml
+  when: not ansible_check_mode or axonn_objects_stamped.stat.exists

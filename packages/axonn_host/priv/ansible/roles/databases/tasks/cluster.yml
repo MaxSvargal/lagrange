@@ -1,0 +1,44 @@
+- name: The cluster exists
+  ansible.builtin.command:
+    cmd: >-
+      pg_createcluster --port {{ axonn_dbc.port }} --start-conf auto
+      {{ axonn_pg_version }} {{ axonn_dbc.name }}
+    creates: "/etc/postgresql/{{ axonn_pg_version }}/{{ axonn_dbc.name }}/postgresql.conf"
+
+- name: Sized against this host's MemTotal
+  ansible.builtin.template:
+    src: cluster.conf.j2
+    dest: "/etc/postgresql/{{ axonn_pg_version }}/{{ axonn_dbc.name }}/conf.d/10-axonn.conf"
+    owner: root
+    group: root
+    mode: "0644"
+  register: axonn_cluster_conf
+
+- name: Restart the cluster on a changed configuration
+  ansible.builtin.command: pg_ctlcluster {{ axonn_pg_version }} {{ axonn_dbc.name }} restart
+  when: axonn_cluster_conf is changed
+  changed_when: true
+  failed_when: false
+
+- name: The cluster's state and port
+  ansible.builtin.shell:
+    cmd: >-
+      set -o pipefail;
+      pg_lsclusters -h | awk -v n={{ axonn_dbc.name }} '$2 == n {print $3, $4}'
+    executable: /bin/bash
+  register: axonn_cluster_state
+  changed_when: axonn_cluster_state.stdout.split()[-1:] != ['online']
+  check_mode: false
+
+- name: Start the cluster
+  ansible.builtin.command: pg_ctlcluster {{ axonn_pg_version }} {{ axonn_dbc.name }} start
+  when: axonn_cluster_state is changed
+  changed_when: true
+
+- name: Read-back, the cluster listens on the specified port
+  ansible.builtin.assert:
+    that: axonn_cluster_state.stdout.split()[0] | default('') == axonn_dbc.port | string
+    fail_msg: >-
+      cluster {{ axonn_pg_version }}/{{ axonn_dbc.name }} is on
+      :{{ axonn_cluster_state.stdout.split()[0] | default('absent') }}, not :{{ axonn_dbc.port }}
+    quiet: true

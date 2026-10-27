@@ -1,0 +1,10 @@
+CREATE SCHEMA IF NOT EXISTS pgbouncer AUTHORIZATION postgres;
+REVOKE ALL ON SCHEMA pgbouncer FROM PUBLIC;
+GRANT USAGE ON SCHEMA pgbouncer TO {{ axonn_pgb_lookup_role }};
+CREATE OR REPLACE FUNCTION pgbouncer.user_lookup(p_user text, OUT usename name, OUT passwd text)
+RETURNS SETOF record LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog AS $$
+  SELECT rolname, rolpassword FROM pg_authid
+  WHERE rolname = p_user AND rolname LIKE 'sandbox\_%' AND rolcanlogin AND NOT rolsuper
+$$;
+REVOKE ALL ON FUNCTION pgbouncer.user_lookup(text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION pgbouncer.user_lookup(text) TO {{ axonn_pgb_lookup_role }};

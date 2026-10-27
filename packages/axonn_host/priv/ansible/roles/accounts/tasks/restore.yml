@@ -1,0 +1,54 @@
+- name: The escrow, decrypted with the age key in SOPS_AGE_KEY_FILE
+  community.sops.load_vars:
+    file: "{{ axonn_repo_root }}/{{ axonn_restore_escrow_file }}"
+    name: axonn_escrow
+  no_log: true
+
+- name: The secrets the escrow holds
+  ansible.builtin.set_fact:
+    axonn_escrow_names: "{{ axonn_escrow.secrets.keys() | list }}"
+
+- name: Refuse to generate a secret that encrypts or keys stored data
+  ansible.builtin.assert:
+    that: item in axonn_escrow_names
+    fail_msg: >-
+      the escrow has no {{ item }}; generating one would leave the restored data
+      unreadable or decorrelated, so nothing was written
+    quiet: true
+  loop: "{{ axonn_restore_required_secrets }}"
+
+- name: The secrets directory
+  ansible.builtin.file:
+    path: "{{ axonn_secrets_dir }}"
+    state: directory
+    owner: root
+    group: "{{ axonn_accounts.serve.name }}"
+    mode: "0750"
+
+- name: Each escrowed secret file written from the escrow
+  ansible.builtin.copy:
+    content: "{{ axonn_escrow.secrets[item] }}"
+    dest: "{{ axonn_secrets_dir }}/{{ item }}"
+    owner: "{{ (axonn_generated_secrets | selectattr('name', 'equalto', item) | map(attribute='owner') | first) | default('root') }}"
+    group: "{{ (axonn_generated_secrets | selectattr('name', 'equalto', item) | map(attribute='owner') | first) | default('root') }}"
+    mode: "0600"
+  loop: "{{ axonn_escrow_names | reject('match', '^ENV[.]') | list }}"
+  no_log: true
+
+- name: The operator's environment secrets, seeded where the release environment does not exist yet
+  ansible.builtin.copy:
+    content: "{{ axonn_escrow_names | select('match', '^ENV[.]') | map('regex_replace', '^ENV[.]', '') | zip(axonn_escrow_names | select('match', '^ENV[.]') | map('extract', axonn_escrow.secrets)) | map('join', '=') | join('\n') }}\n"
+    dest: "{{ axonn_restore_env_file }}"
+    owner: "{{ axonn_accounts.serve.name }}"
+    group: "{{ axonn_accounts.serve.name }}"
+    mode: "0600"
+    force: false
+  no_log: true
+
+- name: Secrets the escrow lacks are generated, with new database role passwords
+  ansible.builtin.debug:
+    msg: "{{ item.name }} is not in the escrow; generating it and setting the role passwords for this run"
+  loop: "{{ axonn_generated_secrets }}"
+  loop_control:
+    label: "{{ item.name }}"
+  when: item.name not in axonn_escrow_names

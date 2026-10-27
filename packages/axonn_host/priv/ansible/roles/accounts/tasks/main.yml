@@ -1,0 +1,23 @@
+- name: Service accounts
+  ansible.builtin.include_tasks:
+    file: account.yml
+    apply:
+      tags: [service_accounts]
+  loop: "{{ axonn_service_accounts }}"
+  loop_control:
+    loop_var: axonn_account
+    label: "{{ axonn_account.name }}"
+  tags: [service_accounts]
+
+- name: Secrets restored from the escrow
+  ansible.builtin.import_tasks: restore.yml
+  when: axonn_restore | bool
+  tags: [secrets, release_env, databases, objects]
+
+- name: Generated secrets
+  ansible.builtin.import_tasks: secrets.yml
+  tags: [secrets, release_env, databases, objects]
+
+- name: Process visibility
+  ansible.builtin.import_tasks: proc_hidepid.yml
+  tags: [proc_hidepid]

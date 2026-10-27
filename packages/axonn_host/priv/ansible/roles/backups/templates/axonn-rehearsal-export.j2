@@ -1,0 +1,61 @@
+#!/bin/sh
+# Managed by Ansible (role backups). Writes the sanitized, age-encrypted export of the newest platform backup.
+set -eu
+
+drill={{ axonn_backup_drill_dir }}
+state={{ axonn_backup_state_dir }}
+out={{ axonn_backup_rehearsal_dir }}
+port={{ axonn_backup_rehearsal_port }}
+pgbin=/usr/lib/postgresql/{{ axonn_pg_version }}/bin
+scratch="$drill/rehearsal"
+work=""
+
+teardown() {
+  if [ -f "$scratch/postmaster.pid" ]; then
+    runuser -u postgres -- "$pgbin/pg_ctl" -D "$scratch" -m immediate stop >/dev/null 2>&1 || true
+  fi
+  rm -rf "$scratch"
+  [ -z "$work" ] || rm -rf "$work"
+}
+trap teardown EXIT
+
+fail() {
+  echo "axonn-rehearsal-export: $1" >&2
+  mkdir -p "$state"
+  printf '%s' "$1" > "$state/rehearsal-export.detail"
+  exit 1
+}
+
+[ -n "{{ axonn_rehearsal_recipient }}" ] || fail "axonn_rehearsal_recipient is not set"
+
+install -d -m 0755 "$drill" "$out"
+teardown
+
+size=$(runuser -u postgres -- "$pgbin/psql" -qtAX -p {{ axonn_db_clusters[0].port }} -h {{ axonn_db_socket }} -d postgres \
+  -c 'select coalesce(sum(pg_database_size(datname)),0) from pg_database')
+need=$((2 * size + 1073741824))
+free=$(df -B1 --output=avail "$drill" | tail -n 1)
+[ "$free" -ge "$need" ] || fail "rehearsal export did not run: $free bytes free under $drill, $need needed"
+
+axonn-restore cluster platform --latest --into "$scratch" --port "$port" >&2 \
+  || fail "the newest platform backup did not restore into $scratch"
+
+printf 'local all postgres peer map=rehearsal\n' > "$scratch/pg_hba.conf"
+printf 'rehearsal root postgres\n' > "$scratch/pg_ident.conf"
+runuser -u postgres -- "$pgbin/pg_ctl" -D "$scratch" reload >/dev/null
+
+work=$(mktemp -d)
+set -a
+. {{ axonn_backup_rehearsal_env }}
+set +a
+export DATABASE_URL="ecto://postgres@localhost/{{ axonn_backup_rehearsal_database }}?socket_dir=$scratch&port=$port"
+export SANDBOX_CREDENTIAL_KEY="{{ axonn_rehearsal_credential_key }}"
+export AXONN_REHEARSAL_RECIPIENT="{{ axonn_rehearsal_recipient }}"
+export PATH="$pgbin:$PATH"
+
+{{ axonn_backup_release_current }}/bin/axonn eval "Axonn.Release.rehearsal_export(\"$work\")" >&2 \
+  || fail "Axonn.Release.rehearsal_export refused or failed (output in the journal)"
+
+install -m 0644 "$work/latest.dump.age" "$out/latest.dump.age.new"
+mv "$out/latest.dump.age.new" "$out/latest.dump.age"
+echo "axonn-rehearsal-export: $out/latest.dump.age $(stat -c %s "$out/latest.dump.age") bytes"

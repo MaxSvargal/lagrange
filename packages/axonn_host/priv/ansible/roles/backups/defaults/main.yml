@@ -1,0 +1,62 @@
+axonn_backups_enabled: true
+
+axonn_backup_garage_local: true
+axonn_backup_garage_bin: "{{ axonn_garage_bin | default('/usr/local/bin/garage') }}"
+axonn_backup_garage_conf: "{{ axonn_garage_conf | default('/etc/garage.toml') }}"
+axonn_backup_garage_stamp: "{{ axonn_garage_home | default('/var/lib/garage') }}/.provisioned"
+axonn_backup_assets_bucket: "{{ axonn_objects_bucket | default('axonn-assets') }}"
+axonn_backup_platform_key_name: "{{ axonn_objects_key_name | default('axonn') }}"
+
+axonn_backup_s3_endpoint: http://127.0.0.1:9000
+axonn_backup_s3_region: garage
+axonn_backup_s3_bucket: axonn-backups
+axonn_backup_s3_uri_style: path
+axonn_backup_key_name: axonn-backup
+
+axonn_backup_tls_front: true
+axonn_backup_tls_port: 9443
+axonn_backup_tls_pem: /etc/stunnel/axonn-backup-tls.pem
+axonn_backup_garage_s3_hostport: 127.0.0.1:9000
+axonn_backup_pgbackrest_host: 127.0.0.1
+axonn_backup_spool: /var/spool/pgbackrest
+axonn_backup_log_dir: /var/log/pgbackrest
+axonn_backup_archive_queue_max: 4GiB
+axonn_backup_retention_days: 35
+axonn_backup_slice_memory_max: 1G
+axonn_backup_state_dir: /var/lib/axonn-backup
+axonn_backup_platform_unit: axonn.service
+axonn_backup_drill_dir: /var/lib/axonn/drill
+axonn_backup_rehearsal_dir: /var/lib/axonn/rehearsal
+axonn_backup_rehearsal_port: 5690
+axonn_backup_rehearsal_database: axonn_prod
+axonn_backup_rehearsal_env: /etc/axonn/axonn.env
+axonn_backup_release_current: /opt/axonn/deployed/current
+axonn_rehearsal_recipient: ""
+axonn_rehearsal_credential_key: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+
+axonn_backup_rclone_env: /etc/axonn/backup-rclone.env
+
+axonn_backup_restic_env: /etc/axonn/backup-restic.env
+axonn_backup_tenant_root: "{{ axonn_tenant_root | default('/var/lib/axonn/tenants') }}"
+
+axonn_backup_units:
+  - {name: files-snapshot, signal: files-snapshot, description: Snapshot the tenant project files, env_file: "{{ axonn_backup_restic_env }}", calendar: "*-*-* *:30:00 UTC", exec: /usr/local/sbin/axonn-files-snapshot}
+  - {name: files-prune, signal: files-snapshot, description: Prune and check the project files repository, env_file: "{{ axonn_backup_restic_env }}", calendar: "Sun *-*-* 04:30:00 UTC", exec: /usr/local/sbin/axonn-files-prune}
+  - {name: objects-sync, signal: objects-sync, description: Sync the assets bucket into the encrypted backup, env_file: "{{ axonn_backup_rclone_env }}", calendar: "*-*-* *:15:00 UTC", exec: /usr/local/sbin/axonn-objects-sync}
+  - {name: objects-prune, signal: objects-sync, description: Drop object history past retention, env_file: "{{ axonn_backup_rclone_env }}", calendar: "*-*-* 03:30:00 UTC", exec: /usr/local/sbin/axonn-objects-prune}
+  - {name: platform-full, signal: backup-platform, description: Full backup of the platform cluster, user: postgres, calendar: "Sun *-*-* 02:30:00 UTC", exec: "pgbackrest --stanza=platform --type=full backup && pgbackrest --stanza=platform expire"}
+  - {name: platform-diff, signal: backup-platform, description: Differential backup of the platform cluster, user: postgres, calendar: "Mon..Sat *-*-* 02:30:00 UTC", exec: "pgbackrest --stanza=platform --type=diff backup && pgbackrest --stanza=platform expire"}
+  - {name: tenants-full, signal: backup-tenants, description: Full backup of the tenants cluster, user: postgres, calendar: "Sun *-*-* 02:45:00 UTC", exec: "pgbackrest --stanza=tenants --type=full backup && pgbackrest --stanza=tenants expire"}
+  - {name: tenants-diff, signal: backup-tenants, description: Differential backup of the tenants cluster, user: postgres, calendar: "Mon..Sat *-*-* 02:45:00 UTC", exec: "pgbackrest --stanza=tenants --type=diff backup && pgbackrest --stanza=tenants expire"}
+  - {name: restore-drill, signal: restore-drill, description: Restore both clusters into scratch and compare them with production, calendar: "Sun *-*-1..7 04:00:00 UTC", exec: /usr/local/sbin/axonn-restore-drill}
+  - {name: wal-archive, signal: wal-archive, description: WAL archive health check, calendar: "*-*-* *:00/5:00 UTC", exec: /usr/local/sbin/axonn-wal-archive-check}
+
+axonn_backup_rehearsal_units: "{{ [{'name': 'rehearsal-export', 'signal': 'rehearsal-export', 'description': 'Export the newest platform backup, sanitized, for the rehearsal', 'calendar': '*-*-* 05:00:00 UTC', 'exec': '/usr/local/sbin/axonn-rehearsal-export'}] if axonn_rehearsal_recipient | length > 0 else [] }}"
+
+axonn_backup_secrets:
+  - {name: BACKUP_ACCESS_KEY_ID, gen: "printf 'GK%s' \"$(openssl rand -hex 12)\""}
+  - {name: BACKUP_SECRET_ACCESS_KEY, gen: "openssl rand -hex 32 | tr -d '\\n'"}
+  - {name: PGBACKREST_CIPHER_PASS, gen: "openssl rand -base64 48 | tr -d '\\n'"}
+  - {name: RESTIC_PASSWORD, gen: "openssl rand -base64 48 | tr -d '\\n'"}
+  - {name: RCLONE_CRYPT_PASSWORD, gen: "openssl rand -base64 48 | tr -d '\\n'"}
+  - {name: RCLONE_CRYPT_SALT, gen: "openssl rand -base64 48 | tr -d '\\n'"}

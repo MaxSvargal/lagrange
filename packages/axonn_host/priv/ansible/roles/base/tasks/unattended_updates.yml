@@ -1,0 +1,31 @@
+- name: Install unattended-upgrades
+  ansible.builtin.apt:
+    name: unattended-upgrades
+    state: present
+
+- name: Security updates install themselves, restarts do not
+  ansible.builtin.copy:
+    src: "{{ item.src }}"
+    dest: "{{ item.dest }}"
+    owner: root
+    group: root
+    mode: "0644"
+  loop:
+    - {src: 20auto-upgrades, dest: /etc/apt/apt.conf.d/20auto-upgrades}
+    - {src: 52-axonn-unattended, dest: /etc/apt/apt.conf.d/52-axonn-unattended}
+  loop_control:
+    label: "{{ item.dest }}"
+
+- name: Set needrestart to list and restart nothing
+  ansible.builtin.copy:
+    src: needrestart-50-axonn.conf
+    dest: /etc/needrestart/conf.d/50-axonn.conf
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Enable unattended-upgrades
+  ansible.builtin.systemd_service:
+    name: unattended-upgrades
+    enabled: true
+    state: started

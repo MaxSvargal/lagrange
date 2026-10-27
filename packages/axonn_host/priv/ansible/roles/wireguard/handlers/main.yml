@@ -1,0 +1,9 @@
+- name: Restart the tunnel
+  ansible.builtin.systemd_service:
+    name: "wg-quick@{{ axonn_wg_interface }}.service"
+    state: restarted
+    daemon_reload: true
+
+- name: Reload systemd
+  ansible.builtin.systemd_service:
+    daemon_reload: true

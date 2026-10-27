@@ -1,0 +1,17 @@
+- name: The CI build slice from the repository
+  ansible.builtin.copy:
+    src: "{{ axonn_build_slice_src }}"
+    dest: /etc/systemd/system/axonn-build.slice
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Reload systemd
+
+- name: Apply the unit before enabling it
+  ansible.builtin.meta: flush_handlers
+
+- name: The build slice is enabled and started
+  ansible.builtin.systemd_service:
+    name: axonn-build.slice
+    enabled: true
+    state: started

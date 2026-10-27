@@ -1,0 +1,50 @@
+- name: The platform host on the other end of the link
+  ansible.builtin.set_fact:
+    axonn_gateway_platform_host: "{{ groups['platform'] | default([]) | first | default('') }}"
+
+- name: The platform reaches this gateway's launcher over the tunnel
+  when:
+    - axonn_gateway_platform_host | length > 0
+    - hostvars[axonn_gateway_platform_host].axonn_wireguard_enabled | default(false) | bool
+    - axonn_wg_address | default('') | length > 0
+  block:
+    - name: This host's SSH host key
+      ansible.builtin.slurp:
+        src: /etc/ssh/ssh_host_ed25519_key.pub
+      register: axonn_gateway_host_key
+
+    - name: The platform account knows this host's key at its tunnel address
+      ansible.builtin.known_hosts:
+        path: "{{ axonn_gateway_platform_ssh_dir }}/known_hosts"
+        name: "{{ axonn_wg_address }}"
+        key: "{{ axonn_wg_address }} {{ (axonn_gateway_host_key.content | b64decode).split()[:2] | join(' ') }}"
+        state: present
+      delegate_to: "{{ axonn_gateway_platform_host }}"
+
+    - name: The platform account owns its known hosts
+      ansible.builtin.file:
+        path: "{{ axonn_gateway_platform_ssh_dir }}/known_hosts"
+        owner: "{{ axonn_gateway_platform_account }}"
+        group: "{{ axonn_gateway_platform_account }}"
+        mode: "0644"
+      delegate_to: "{{ axonn_gateway_platform_host }}"
+
+    - name: Ping the launcher from the platform account, as a launch connects
+      ansible.builtin.command:
+        argv: [ssh, -T, -o, BatchMode=yes, "{{ axonn_gateway_account }}@{{ axonn_wg_address }}", ping]
+      become: true
+      become_user: "{{ axonn_gateway_platform_account }}"
+      delegate_to: "{{ axonn_gateway_platform_host }}"
+      register: axonn_gateway_link_ping
+      changed_when: false
+      failed_when: false
+      check_mode: false
+
+    - name: Read-back, the launch target answers from the platform
+      ansible.builtin.assert:
+        that: axonn_gateway_link_ping.stdout == 'pong'
+        fail_msg: >-
+          {{ axonn_gateway_account }}@{{ axonn_wg_address }} did not answer ping from {{ axonn_gateway_platform_host }}
+          ({{ axonn_gateway_link_ping.stderr | default('') }}); the launch target cannot be admitted
+        quiet: true
+      when: not ansible_check_mode

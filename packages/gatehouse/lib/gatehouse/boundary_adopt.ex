@@ -103,7 +103,8 @@ defmodule Gatehouse.BoundaryAdopt do
       for entry <- entries,
           target <- entry.classifies,
           not MapSet.member?(known, target),
-          do: {entry.module, entry.file, "classify_to #{target} names no boundary in this project"}
+          do:
+            {entry.module, entry.file, "classify_to #{target} names no boundary in this project"}
 
     %{
       edits: Enum.sort_by(placed ++ classified, & &1.module),

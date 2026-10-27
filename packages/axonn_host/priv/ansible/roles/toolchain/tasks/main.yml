@@ -1,0 +1,154 @@
+- name: Keyring directory
+  ansible.builtin.file:
+    path: /etc/apt/keyrings
+    state: directory
+    mode: "0755"
+
+- name: The mise signing key
+  ansible.builtin.shell:
+    cmd: set -o pipefail && curl -fsSL https://mise.jdx.dev/gpg-key.pub | gpg --dearmor > {{ axonn_mise_keyring }} && chmod 0644 {{ axonn_mise_keyring }}
+    creates: "{{ axonn_mise_keyring }}"
+    executable: /bin/bash
+
+- name: The mise apt source
+  ansible.builtin.copy:
+    dest: "{{ axonn_mise_list }}"
+    content: "deb [signed-by={{ axonn_mise_keyring }} arch=amd64] https://mise.jdx.dev/deb stable main\n"
+    owner: root
+    group: root
+    mode: "0644"
+  register: axonn_mise_source
+
+- name: The apt index reflects the mise source
+  ansible.builtin.apt:
+    update_cache: true
+  when: axonn_mise_source is changed
+
+- name: Install mise
+  ansible.builtin.apt:
+    name: "mise={{ axonn_mise_apt }}"
+    state: present
+    allow_change_held_packages: true
+
+- name: Hold mise at the pinned version
+  ansible.builtin.dpkg_selections:
+    name: mise
+    selection: hold
+
+- name: Read the installed mise version
+  ansible.builtin.command: dpkg-query -W -f='${Version}' mise
+  register: axonn_mise_read
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Read-back, mise is at the pinned version
+  ansible.builtin.assert:
+    that: axonn_mise_read.stdout == axonn_mise_apt
+    fail_msg: mise is {{ axonn_mise_read.stdout | default('absent', true) }}, services.env pins {{ axonn_mise_apt }}
+    quiet: true
+
+- name: The toolchain pins come from the repository's mise.toml
+  ansible.builtin.assert:
+    that: axonn_toolchain_pins[item] | length > 0
+    fail_msg: no {{ item }} pin in {{ axonn_pin_file }}
+    quiet: true
+  loop: "{{ axonn_toolchain_tools }}"
+
+- name: Config directory
+  ansible.builtin.file:
+    path: "{{ axonn_mise_config | dirname }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: The toolchain config mise reads
+  ansible.builtin.template:
+    src: mise.toml.j2
+    dest: "{{ axonn_mise_config }}"
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Toolchain data directories belong to the toolchain owner
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: "{{ axonn_toolchain_owner }}"
+    group: "{{ axonn_toolchain_owner }}"
+    mode: "0755"
+  loop:
+    - "{{ axonn_toolchain_root }}"
+    - "{{ axonn_mise_data }}"
+
+- name: The pinned toolchain is installed
+  ansible.builtin.command:
+    cmd: mise install {{ item }}@{{ axonn_toolchain_pins[item] }}
+    creates: "{{ axonn_mise_data }}/installs/{{ item }}/{{ axonn_toolchain_pins[item] }}/bin"
+  environment:
+    MISE_DATA_DIR: "{{ axonn_mise_data }}"
+    MISE_GLOBAL_CONFIG_FILE: "{{ axonn_mise_config }}"
+    MISE_YES: "1"
+  loop: "{{ axonn_toolchain_tools }}"
+
+- name: Files under the toolchain directories not owned by the toolchain owner
+  ansible.builtin.command: find {{ item }} ! -user {{ axonn_toolchain_owner }} -print -quit
+  loop:
+    - "{{ axonn_mise_data }}"
+    - "{{ axonn_toolchain_root }}/.local"
+    - "{{ axonn_toolchain_root }}/.cache"
+  register: axonn_toolchain_strays
+  changed_when: axonn_toolchain_strays.stdout | length > 0
+  failed_when: false
+  check_mode: false
+
+- name: Ownership returns to the toolchain owner
+  ansible.builtin.file:
+    path: "{{ item.item }}"
+    state: directory
+    owner: "{{ axonn_toolchain_owner }}"
+    group: "{{ axonn_toolchain_owner }}"
+    recurse: true
+  loop: "{{ axonn_toolchain_strays.results }}"
+  loop_control:
+    label: "{{ item.item }}"
+  when: item is changed
+
+- name: The OTP release the installed erl reports
+  ansible.builtin.command: >-
+    {{ axonn_mise_data }}/installs/erlang/{{ axonn_toolchain_pins.erlang }}/bin/erl -noshell
+    -eval 'io:put_chars(erlang:system_info(otp_release)), halt().'
+  register: axonn_toolchain_otp
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  when: "'erlang' in axonn_toolchain_tools"
+
+- name: Read-back, erl is the pinned OTP release
+  ansible.builtin.assert:
+    that: axonn_toolchain_otp.stdout == axonn_toolchain_pins.erlang.split('.')[0]
+    fail_msg: >-
+      erl reports OTP {{ axonn_toolchain_otp.stdout | default('none', true) }}{{ axonn_toolchain_otp.stderr | default('') }},
+      the platform pins {{ axonn_toolchain_pins.erlang }}
+    quiet: true
+  when:
+    - "'erlang' in axonn_toolchain_tools"
+    - not ansible_check_mode
+
+- name: The helper that runs a command as an account under the pinned toolchain
+  ansible.builtin.template:
+    src: axonn-as.j2
+    dest: "{{ axonn_toolchain_as }}"
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: The wrapper that runs a command under the pinned toolchain
+  ansible.builtin.template:
+    src: axonn-mise.j2
+    dest: "{{ axonn_toolchain_wrapper }}"
+    owner: root
+    group: root
+    mode: "0755"
+  when: axonn_toolchain_wrapper | default('') | length > 0

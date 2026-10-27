@@ -1,0 +1,79 @@
+- name: The sudo group's members
+  ansible.builtin.getent:
+    database: group
+    key: sudo
+    fail_key: false
+  register: axonn_sudo_group
+
+- name: Sudo members keep the full process view
+  ansible.builtin.user:
+    name: "{{ item }}"
+    groups: "{{ axonn_hidepid_group }}"
+    append: true
+  loop: "{{ (axonn_sudo_group.ansible_facts.getent_group.sudo[2] | default('', true)).split(',') | select | list }}"
+
+- name: The group that keeps process visibility
+  ansible.builtin.getent:
+    database: group
+    key: "{{ axonn_hidepid_group }}"
+
+- name: The fstab line for /proc
+  ansible.builtin.command: grep -E '^proc[[:space:]]+/proc[[:space:]]' /etc/fstab
+  register: axonn_fstab_proc
+  changed_when: false
+  failed_when: axonn_fstab_proc.rc > 1
+  check_mode: false
+
+- name: An existing /proc line without hidepid is resolved by hand
+  ansible.builtin.assert:
+    that: axonn_fstab_proc.rc == 1 or 'hidepid=invisible' in axonn_fstab_proc.stdout
+    fail_msg: /etc/fstab has a /proc line without hidepid -- not editing it, resolve by hand
+    quiet: true
+
+- name: The /proc mount carries hidepid=invisible
+  ansible.builtin.lineinfile:
+    path: /etc/fstab
+    line: "proc /proc proc {{ axonn_proc_opts }} 0 0"
+    state: present
+  when: axonn_fstab_proc.rc == 1
+
+- name: How /proc is mounted now
+  ansible.builtin.command: findmnt -no OPTIONS /proc
+  register: axonn_proc_live
+  changed_when: "'hidepid=invisible' not in axonn_proc_live.stdout and 'hidepid=2' not in axonn_proc_live.stdout"
+  check_mode: false
+
+- name: Remount /proc with hidepid
+  ansible.posix.mount:
+    path: /proc
+    src: proc
+    fstype: proc
+    opts: "{{ axonn_proc_opts }}"
+    state: remounted
+  when: axonn_proc_live is changed
+
+- name: The platform's main PID
+  ansible.builtin.systemd_service:
+    name: axonn
+  register: axonn_unit
+  failed_when: false
+  check_mode: false
+
+- name: The main PID as a string
+  ansible.builtin.set_fact:
+    axonn_main_pid: "{{ (axonn_unit.status | default({})).MainPID | default('0') }}"
+
+- name: An unrelated account tries to read the platform's command line
+  ansible.builtin.command: runuser -u nobody -- test -r /proc/{{ axonn_main_pid }}/cmdline
+  register: axonn_cmdline_probe
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  when: axonn_main_pid not in ['', '0']
+
+- name: Read-back, the cookie in the command line is unreadable to other accounts
+  ansible.builtin.assert:
+    that: axonn_cmdline_probe.rc != 0
+    fail_msg: an unrelated account can still read /proc/{{ axonn_main_pid }}/cmdline -- the cookie is in it
+    quiet: true
+  when: axonn_cmdline_probe is not skipped

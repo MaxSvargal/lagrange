@@ -1,0 +1,134 @@
+- name: The release slots
+  ansible.builtin.systemd_service:
+    name: "axonn@{{ item }}.service"
+  loop: [a, b]
+  register: axonn_platform_slots
+  failed_when: false
+  check_mode: false
+
+- name: A running slot's process id
+  ansible.builtin.set_fact:
+    axonn_platform_pid: >-
+      {{ axonn_platform_slots.results | map(attribute='status') | map(attribute='MainPID', default='0')
+         | map('int') | select('gt', 0) | first | default(0) }}
+
+- name: The score a scope forked from the platform's BEAM inherits
+  ansible.builtin.slurp:
+    src: "/proc/{{ axonn_platform_pid }}/oom_score_adj"
+  register: axonn_inherited_score
+  failed_when: false
+  check_mode: false
+  when: axonn_platform_pid | int > 0
+
+- name: Start a probe scope the way the launcher does and read its score and cgroup
+  ansible.builtin.command:
+    argv:
+      - choom
+      - -n
+      - "{{ (axonn_inherited_score.content | default('MA==') | b64decode | trim) if axonn_inherited_score is not skipped else '0' }}"
+      - --
+      - runuser
+      - -u
+      - axonn
+      - --
+      - env
+      - "XDG_RUNTIME_DIR=/run/user/{{ axonn_uid }}"
+      - systemd-run
+      - --user
+      - --scope
+      - --quiet
+      - --collect
+      - "--unit={{ axonn_sandbox_probe_unit }}"
+      - --slice=axonn-sandbox.slice
+      - -p
+      - MemoryMax=64M
+      - --
+      - choom
+      - -n
+      - "{{ axonn_sandbox_oom_score_adj }}"
+      - --
+      - sh
+      - -c
+      - "cat /proc/self/oom_score_adj; cut -d: -f3 </proc/self/cgroup"
+  register: axonn_sandbox_probe
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: The sandbox slice as the axonn user manager loads it
+  ansible.builtin.command:
+    argv:
+      - runuser
+      - -u
+      - axonn
+      - --
+      - env
+      - "XDG_RUNTIME_DIR=/run/user/{{ axonn_uid }}"
+      - systemctl
+      - --user
+      - show
+      - axonn-sandbox.slice
+      - --property=LoadState
+      - --value
+  register: axonn_user_slice_load
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Read-back, the axonn user manager loads the sandbox slice
+  ansible.builtin.assert:
+    that: axonn_user_slice_load.stdout == 'loaded'
+    fail_msg: >-
+      the axonn user manager does not load axonn-sandbox.slice
+      (LoadState={{ axonn_user_slice_load.stdout }}{{ axonn_user_slice_load.stderr }}),
+      so sandboxes run without the shared cap
+    quiet: true
+
+- name: Read-back, the probe scope runs under axonn-sandbox.slice
+  ansible.builtin.assert:
+    that: "'/axonn-sandbox.slice/' in (axonn_sandbox_probe.stdout_lines[1] | default(''))"
+    fail_msg: >-
+      sandbox {{ axonn_sandbox_probe_unit }} is not under axonn-sandbox.slice
+      (read back: {{ axonn_sandbox_probe.stdout }}{{ axonn_sandbox_probe.stderr }})
+    quiet: true
+  when: not ansible_check_mode
+
+- name: Read-back, the probe reported an oom_score_adj
+  ansible.builtin.assert:
+    that: axonn_sandbox_probe.stdout_lines[0] | default('') is match('^-?[0-9]+$')
+    fail_msg: >-
+      sandbox {{ axonn_sandbox_probe_unit }} reported no oom_score_adj
+      (read back: {{ axonn_sandbox_probe.stdout }}{{ axonn_sandbox_probe.stderr }})
+    quiet: true
+  when: not ansible_check_mode
+
+- name: A platform unit
+  ansible.builtin.systemd_service:
+    name: "{{ item }}"
+  loop: [axonn@a.service, axonn@b.service, "postgresql@{{ axonn_pg_version }}-platform.service"]
+  register: axonn_oom_platform_units
+  failed_when: false
+  check_mode: false
+
+- name: That unit's score
+  ansible.builtin.slurp:
+    src: "/proc/{{ (item.status | default({})).MainPID }}/oom_score_adj"
+  loop: "{{ axonn_oom_platform_units.results }}"
+  loop_control:
+    label: "{{ item.item }}"
+  register: axonn_platform_scores
+  failed_when: false
+  check_mode: false
+  when: ((item.status | default({})).MainPID | default('0') | int) > 0
+
+- name: Read-back, the sandbox score is above every running platform unit's
+  ansible.builtin.assert:
+    that: (axonn_sandbox_probe.stdout_lines[0] | int) > (item.content | b64decode | trim | int)
+    fail_msg: >-
+      sandbox {{ axonn_sandbox_probe_unit }} oom_score_adj={{ axonn_sandbox_probe.stdout_lines[0] }}
+      is not above {{ item.item.item }}'s {{ item.content | b64decode | trim }}; it shares the platform's protection
+    quiet: true
+  loop: "{{ axonn_platform_scores.results | selectattr('content', 'defined') | list }}"
+  loop_control:
+    label: "{{ item.item.item }}"
+  when: not ansible_check_mode

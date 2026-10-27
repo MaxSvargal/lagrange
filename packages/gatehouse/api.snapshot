@@ -120,6 +120,8 @@ fun Gatehouse.DocRules.citation/1
 fun Gatehouse.DocRules.docs/0
 fun Gatehouse.DocRules.docs/1
 fun Gatehouse.DocRules.findings/2
+fun Gatehouse.DocRules.forbidden/0
+fun Gatehouse.DocRules.forbidden/1
 fun Gatehouse.DocRules.guard/2
 fun Gatehouse.DocRules.guard/3
 fun Gatehouse.DocRules.known/2
@@ -481,6 +483,7 @@ module Gatehouse.Result
 module Gatehouse.SkillBudget
 module Gatehouse.SourceCache
 module Gatehouse.SourceRules
+module Gatehouse.SourceRules.Shell
 module Gatehouse.Step
 module Gatehouse.Steps
 module Gatehouse.Table

@@ -1,0 +1,13 @@
+- name: Each role that must be absent from each production cluster
+  community.postgresql.postgresql_user:
+    name: "{{ item.1 }}"
+    state: absent
+    login_unix_socket: "{{ axonn_db_socket }}"
+    port: "{{ item.0.port }}"
+    db: postgres
+  loop: "{{ axonn_db_clusters | product(axonn_db_absent_roles) | list }}"
+  loop_control:
+    label: "{{ item.0.name }}/{{ item.1 }}"
+  become: true
+  become_user: postgres
+  when: not ansible_check_mode

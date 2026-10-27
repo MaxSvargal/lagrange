@@ -1,0 +1,50 @@
+- name: The AppArmor profiles
+  ansible.builtin.import_tasks: apparmor_profiles.yml
+
+- name: Create a user namespace with bwrap as the serving account
+  ansible.builtin.command: /usr/local/bin/axonn-as -n {{ axonn_accounts.serve.name }} bwrap --unshare-user --ro-bind / / /bin/true
+  register: axonn_bwrap_userns
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Read-back, bwrap creates a user namespace as axonn
+  ansible.builtin.assert:
+    that: axonn_bwrap_userns.rc == 0
+    fail_msg: >-
+      bwrap cannot create a user namespace as axonn -- run
+      `bwrap --unshare-user --ro-bind / / /bin/true` and read the error; setting
+      kernel.apparmor_restrict_unprivileged_userns=0 would make this pass and is the failure D9 rejects
+    quiet: true
+
+- name: The netns-first launch composes as the serving account
+  ansible.builtin.command: >-
+    /usr/local/bin/axonn-as -n {{ axonn_accounts.serve.name }} unshare --user --map-root-user --net -- bwrap --dev-bind / / -- /bin/true
+  register: axonn_netns_launch
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Read-back, unshare then bwrap composes as axonn
+  ansible.builtin.assert:
+    that: axonn_netns_launch.rc == 0
+    fail_msg: >-
+      the composed launch `unshare --user --map-root-user --net -- bwrap --dev-bind / / -- /bin/true`
+      fails as axonn; the axonn-unshare profile is what grants it, and ExSandbox reports this as
+      `a policed launch cannot be composed`
+    quiet: true
+
+- name: The host-wide userns restriction
+  ansible.builtin.command: sysctl -n kernel.apparmor_restrict_unprivileged_userns
+  register: axonn_userns_restrict
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Read-back, the host-wide restriction is intact
+  ansible.builtin.assert:
+    that: axonn_userns_restrict.stdout == '1'
+    fail_msg: >-
+      apparmor_restrict_unprivileged_userns={{ axonn_userns_restrict.stdout | default('missing', true) }}
+      - must be 1; the bwrap profile is the exemption, not the sysctl
+    quiet: true

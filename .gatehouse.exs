@@ -6,7 +6,13 @@
     paths: ["CLAUDE.md", "docs/agents/*.md"],
     count: "docs/agents/rules.count",
     bytes: "docs/agents/bytes.ceiling",
-    unenforced: "docs/agents/unenforced-rules.ceiling"
+    unenforced: "docs/agents/unenforced-rules.ceiling",
+    forbidden: [
+      {"docs/how-to/**/*.md", "^\\s*ansible-playbook ",
+       "run a host action through its `mix host.*` task, not ansible-playbook"},
+      {"docs/how-to/**/*.md", "[a-z]+@[0-9]+\\.[0-9]+\\.[0-9]+\\.[0-9]+",
+       "name no host address: `mix host.*` takes it from the inventory"}
+    ]
   ],
   tests: [
     sources: [
@@ -33,7 +39,7 @@
       AxonnWeb.ResponsivenessConformance,
       ~r/^\s*use\s+AxonnWeb\.Journey\s*,[^\n]*\bbrowser:\s*true\b/
     ],
-    ports: "ops/ports.exs",
+    ports: "ops/engine_ports.exs",
     store: "axonn-test-passes",
     lanes: Ops.Lanes,
     parts: [product: ["apps/axonn", "apps/axonn_web", "apps/axonn_admin"], platform: :rest],
@@ -56,7 +62,8 @@
       "openspec/specs/obligations.lock" => "mix gatehouse.openspec.lock --write",
       "openspec/changes/archive/INDEX.tsv" => "mix gatehouse.openspec.archive_index --write",
       "ops/baselines/domain_graph.tsv" => "mix ops.domain_graph --write-baseline",
-      "ops/baselines/compile_connected.tsv" => "mix gatehouse.compile_connected --write --allow-raise"
+      "ops/baselines/compile_connected.tsv" =>
+        "mix gatehouse.compile_connected --write --allow-raise"
     }
   ],
   compile_connected: [baseline: "ops/baselines/compile_connected.tsv"],
@@ -70,6 +77,20 @@
   ],
   package_surface: [packages: "packages/*", consumers: ["apps/*", "packages/*"]],
   mutation: [recorder: Gatehouse.OpenSpec.MutationRecorder],
+  shell: [
+    operator: [
+      "ops/*.sh",
+      "ops/{ansible,caddy,ci,deploy,dev,host,scripts}/**/*.sh",
+      "packages/axonn_host/priv/**/*.sh"
+    ],
+    scripts: [".claude/hooks/*.sh", ".loop/*.sh", "docker/*.sh"],
+    accounts: [
+      "ops/{host,deploy}/**/*.sh",
+      "packages/axonn_host/priv/bin/**/*.sh",
+      "ops/ansible/roles/*/tasks/**/*.yml",
+      "packages/axonn_host/priv/ansible/roles/*/tasks/**/*.yml"
+    ]
+  ],
   graph: [
     layers: "ops/layers.exs",
     contexts: "ops/contexts.exs",

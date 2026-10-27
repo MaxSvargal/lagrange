@@ -1,0 +1,67 @@
+- name: The creation rule names the escrow's recipients
+  ansible.builtin.stat:
+    path: "{{ axonn_repo_root }}/.sops.yaml"
+  register: axonn_escrow_rule
+  delegate_to: localhost
+  become: false
+  run_once: true
+  check_mode: false
+
+- name: Read-back, the repository carries the creation rule
+  ansible.builtin.assert:
+    that: axonn_escrow_rule.stat.exists
+    fail_msg: .sops.yaml is missing; commit the two age public keys first (back-up-and-restore-the-platform task 1.2)
+    quiet: true
+
+- name: The secrets on the host
+  ansible.builtin.import_tasks: collect.yml
+
+- name: The plaintext document, in memory only
+  ansible.builtin.set_fact:
+    axonn_escrow_document:
+      secrets: "{{ axonn_escrow_secrets }}"
+      digests: "{{ dict(axonn_escrow_secrets.keys() | zip(axonn_escrow_secrets.values() | map('hash', 'sha256'))) }}"
+  no_log: true
+
+- name: Encrypt to the recipients in .sops.yaml, which needs no private key
+  ansible.builtin.command:
+    argv:
+      - sops
+      - --encrypt
+      - --filename-override
+      - "{{ axonn_escrow_file }}"
+      - --input-type
+      - yaml
+      - --output-type
+      - yaml
+      - /dev/stdin
+    chdir: "{{ axonn_repo_root }}"
+    stdin: "{{ axonn_escrow_document | to_nice_yaml }}"
+  register: axonn_escrow_encrypted
+  delegate_to: localhost
+  become: false
+  run_once: true
+  changed_when: true
+  no_log: true
+
+- name: Write the escrow
+  ansible.builtin.copy:
+    content: "{{ axonn_escrow_encrypted.stdout }}\n"
+    dest: "{{ axonn_repo_root }}/{{ axonn_escrow_file }}"
+    mode: "0644"
+  delegate_to: localhost
+  become: false
+  run_once: true
+  no_log: true
+
+- name: Read-back, no secret value appears in the file
+  ansible.builtin.command:
+    argv: [grep, -c, -F, -f, /dev/stdin, "{{ axonn_repo_root }}/{{ axonn_escrow_file }}"]
+    stdin: "{{ axonn_escrow_secrets.values() | map('trim') | select | join('\n') }}"
+  register: axonn_escrow_leak
+  delegate_to: localhost
+  become: false
+  run_once: true
+  changed_when: false
+  failed_when: axonn_escrow_leak.rc != 1
+  no_log: true

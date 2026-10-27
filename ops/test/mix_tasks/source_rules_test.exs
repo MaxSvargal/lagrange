@@ -256,48 +256,23 @@ defmodule Axonn.SourceRulesTest do
     end
   end
 
-  describe "the shell idioms" do
-    @tag subject: "Ops.Gates.SourceRules.Shell/early-grep-under-pipefail"
+  describe "the host package" do
+    @tag subject: "Ops.Gates.SourceRules.HostPackage/names-no-product"
     @tag :tmp_dir
-    test "an early-exit grep is named under pipefail only, and its fix is not", %{tmp_dir: dir} do
-      put(dir, "ops/a.sh", "set -euo pipefail\nlist | grep -qx caddy && echo ok\n")
-      put(dir, "ops/b.sh", "set -eu\nlist | grep -q caddy\n")
+    test "a product name in the package's roles, scripts or lib is named; its tests and the product's roles are not",
+         %{tmp_dir: dir} do
+      put(dir, "packages/axonn_host/priv/ansible/roles/base/templates/a.j2", "{{ root }}/apps/x\n")
+      put(dir, "packages/axonn_host/priv/bin/release.sh", "echo reelsberry\n")
+      put(dir, "packages/axonn_host/lib/axonn_host.ex", "@tags ~w(sandbox_prewarm)\n")
+      put(dir, "packages/axonn_host/priv/ansible/roles/base/tasks/main.yml", "- name: neutral\n")
+      put(dir, "packages/axonn_host/test/stub_test.exs", "reelsberry\n")
+      put(dir, "ops/ansible/roles/ci/tasks/main.yml", "- name: tenant_storage\n")
 
-      put(
-        dir,
-        "ops/c.sh",
-        "set -o pipefail\nlist | grep -x dnsmasq >/dev/null\n# list | grep -q x\n"
-      )
-
-      put(dir, "docker/d.sh", "set -uo pipefail\nlist | tr a b | grep -Fm1 x\n")
-
-      assert files(SourceRules.findings(dir, "pipefail_early_grep")) == [
-               "docker/d.sh",
-               "ops/a.sh"
+      assert files(SourceRules.findings(dir, "host_package_names_no_product")) == [
+               "packages/axonn_host/lib/axonn_host.ex",
+               "packages/axonn_host/priv/ansible/roles/base/templates/a.j2",
+               "packages/axonn_host/priv/bin/release.sh"
              ]
-    end
-
-    @tag subject: "Ops.Gates.SourceRules.Shell/stat-gnu-probed-first"
-    @tag :tmp_dir
-    test "stat -f with a format is named unless stat -c is probed first", %{tmp_dir: dir} do
-      put(dir, "ops/bsd.sh", "mode=$(stat -f '%Lp' f 2>/dev/null || stat -c '%a' f)\n")
-      put(dir, "ops/gnu.sh", "mode=$(stat -c '%a' f 2>/dev/null || stat -f '%Lp' f)\n")
-      put(dir, "docker/fs.sh", "stat -f -c %T /sys/fs/cgroup\n")
-
-      assert files(SourceRules.findings(dir, "stat_gnu_first")) == ["ops/bsd.sh"]
-    end
-
-    @tag subject: "Ops.Gates.SourceRules.Shell/bash3-operator-scripts"
-    @tag :tmp_dir
-    test "bash 4 constructs are named in operator scripts only", %{tmp_dir: dir} do
-      put(dir, "ops/host/a.sh", "declare -A PORT=([p]=1)\n")
-      put(dir, "ops/host/b.sh", "mapfile -t rows < <(true)\n")
-      put(dir, "ops/host/c.sh", "echo \"${name,,}\"\n")
-      put(dir, "ops/host/d.sh", "# mapfile is bash 4\nname=x\n")
-      put(dir, "docker/e.sh", "declare -A PORT=([p]=1)\n")
-
-      assert files(SourceRules.findings(dir, "bash3_operator_scripts")) ==
-               ["ops/host/a.sh", "ops/host/b.sh", "ops/host/c.sh"]
     end
   end
 

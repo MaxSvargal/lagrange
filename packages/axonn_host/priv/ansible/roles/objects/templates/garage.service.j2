@@ -1,0 +1,18 @@
+# Managed by Ansible (role objects). Not in the repository.
+[Unit]
+Description=Garage object store (loopback only)
+After=network.target
+
+[Service]
+User=garage
+Group=garage
+ExecStart={{ axonn_garage_bin }} -c {{ axonn_garage_conf }} server
+Restart=on-failure
+NoNewPrivileges=true
+ProtectSystem=strict
+ReadWritePaths={{ axonn_garage_home }}
+ProtectHome=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

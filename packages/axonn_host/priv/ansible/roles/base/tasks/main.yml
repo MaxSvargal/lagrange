@@ -1,0 +1,15 @@
+- name: Base packages
+  ansible.builtin.import_tasks: base_packages.yml
+  tags: [base_packages]
+
+- name: Unattended updates
+  ansible.builtin.import_tasks: unattended_updates.yml
+  tags: [unattended_updates]
+
+- name: Journal
+  ansible.builtin.import_tasks: journal.yml
+  tags: [journal]
+
+- name: Services the host does not need
+  ansible.builtin.import_tasks: masked_services.yml
+  tags: [masked_services]

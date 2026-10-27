@@ -1,0 +1,122 @@
+#!/usr/bin/env python3
+"""Print one `ok|warn|fail <item> <detail>` line per host item and exit 1 on any fail.
+
+Reads the release links, the failed units, the backup signals in the journal, the drift
+summary and the volumes' free space. It reads no environment or secret file.
+"""
+
+import json
+import os
+import re
+import subprocess
+import sys
+from datetime import datetime, timezone
+
+ROOT = os.environ.get("AXONN_ROOT", "/opt/axonn")
+STATE = os.environ.get("AXONN_STATE", "/var/lib/axonn")
+FREE_PERCENT = int(os.environ.get("AXONN_STATUS_FREE_PERCENT", "15"))
+DRIFT_HOURS = int(os.environ.get("AXONN_STATUS_DRIFT_HOURS", "26"))
+VOLUMES = {
+    "root": "/",
+    "tenants": os.environ.get("AXONN_TENANT_ROOT", "/var/lib/axonn/tenants"),
+    "database": os.environ.get("AXONN_DATABASE_ROOT", "/var/lib/postgresql"),
+}
+SIGNAL = re.compile(r"signal=(\S+) state=(ok|fail)(?: detail=(.*))?$")
+
+
+def run(*argv):
+    done = subprocess.run(argv, capture_output=True, text=True)
+    return done.returncode, done.stdout
+
+
+def link(name):
+    try:
+        return os.path.basename(os.readlink(os.path.join(ROOT, "deployed", name)))
+    except OSError:
+        return None
+
+
+def release():
+    serving, previous = link("current"), link("previous")
+    if serving is None:
+        return [("fail", "release", "no serving release")]
+    return [("ok" if previous else "warn", "release", f"serving={serving} previous={previous or 'none'}")]
+
+
+def units():
+    code, out = run("systemctl", "--failed", "--plain", "--no-legend")
+    failed = [line.split()[0] for line in out.splitlines() if line.strip()]
+    if code != 0:
+        return [("fail", "units", "systemctl could not list the failed units")]
+    return [("fail", "units", "failed: " + " ".join(failed))] if failed else [("ok", "units", "none failed")]
+
+
+def backups():
+    code, out = run("journalctl", "-t", "axonn-backup", "-o", "cat", "--no-pager", "-n", "5000")
+    last = {}
+    for line in out.splitlines():
+        match = SIGNAL.search(line.strip())
+        if match:
+            last[match.group(1)] = (match.group(2), (match.group(3) or "").strip())
+    if code != 0 or not last:
+        return [("warn", "backup", "no backup signal in the journal")]
+    return [
+        (("ok", f"backup:{name}", "last signal ok") if state == "ok" else ("fail", f"backup:{name}", detail or "last signal failed"))
+        for name, (state, detail) in sorted(last.items())
+    ]
+
+
+def drift():
+    try:
+        with open(os.path.join(STATE, "drift.json")) as handle:
+            summary = json.load(handle)
+        checked = datetime.fromisoformat(summary["checked_at"])
+    except (OSError, ValueError, KeyError):
+        return [("warn", "drift", "no readable drift summary")]
+    age = (datetime.now(timezone.utc) - checked).total_seconds() / 3600
+    findings = int(summary.get("changed", 0)) + int(summary.get("failed", 0))
+    if age > DRIFT_HOURS:
+        return [("fail", "drift", f"summary is {age:.0f}h old")]
+    if findings:
+        return [("fail", "drift", f"{findings} findings; read {os.path.join(STATE, 'drift.json')}")]
+    return [("ok", "drift", f"{age:.0f}h old, no findings")]
+
+
+def volumes():
+    lines = []
+    for name, path in VOLUMES.items():
+        code, out = run("df", "-P", path)
+        rows = out.strip().splitlines()
+        try:
+            used = int(rows[-1].split()[4].rstrip("%"))
+        except (IndexError, ValueError):
+            lines.append(("warn", f"volume:{name}", f"cannot read the usage of {path}"))
+            continue
+        free = 100 - used
+        state = "ok" if free >= FREE_PERCENT else "fail"
+        lines.append((state, f"volume:{name}", f"{free}% free"))
+    return lines
+
+
+def sandbox():
+    try:
+        code, out = run("axonn-sandbox-launch", "state")
+    except OSError:
+        code, out = 1, ""
+    state = out.strip() if code == 0 else "unknown"
+    if state == "ok":
+        return [("ok", "sandbox-launch", "the serving release launches a sandbox")]
+    if state == "never" or state.startswith("stopped "):
+        return [("fail", "sandbox-launch", f"{state}; mix host.probe starts a probe")]
+    return [("warn", "sandbox-launch", "unknown; no probe of the serving release is recorded")]
+
+
+def main():
+    lines = release() + units() + backups() + drift() + volumes() + sandbox()
+    for state, item, detail in lines:
+        print(f"{state} {item} {detail}")
+    return 1 if any(state == "fail" for state, _, _ in lines) else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

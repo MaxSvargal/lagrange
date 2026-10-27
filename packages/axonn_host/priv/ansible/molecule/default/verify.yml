@@ -1,0 +1,6 @@
+- name: Verify the role under test
+  hosts: all
+  gather_facts: false
+  tasks:
+    - name: The VM answers
+      ansible.builtin.ping:

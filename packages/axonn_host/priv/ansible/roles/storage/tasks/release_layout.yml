@@ -1,0 +1,73 @@
+- name: The pipeline accounts
+  ansible.builtin.getent:
+    database: passwd
+    key: "{{ item }}"
+  loop: [axonn-ci, axonn-deploy]
+  register: axonn_pipeline_accounts
+  failed_when: false
+  check_mode: false
+
+- name: Read-back, the pipeline accounts exist
+  ansible.builtin.assert:
+    that: axonn_pipeline_accounts.results | rejectattr('ansible_facts', 'defined') | list | length == 0
+    fail_msg: the pipeline accounts do not exist; run --tags ci_accounts first
+    quiet: true
+  when: not ansible_check_mode
+
+- name: Release directories
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    state: directory
+    owner: "{{ item.owner }}"
+    group: "{{ item.group }}"
+    mode: "{{ item.mode }}"
+  loop: "{{ axonn_release_dirs }}"
+  loop_control:
+    label: "{{ item.path }}"
+  when: not (ansible_check_mode and (axonn_pipeline_accounts.results | rejectattr('ansible_facts', 'defined') | list | length > 0))
+
+- name: Where the serving link points
+  ansible.builtin.stat:
+    path: "{{ axonn_serving_link }}"
+  register: axonn_serving_stat
+
+- name: Whether the link already goes through the deployed directory
+  ansible.builtin.set_fact:
+    axonn_link_migrated: "{{ (axonn_serving_stat.stat.islnk | default(false)) and axonn_serving_stat.stat.lnk_source == axonn_deployed_dir ~ '/current' }}"
+
+- name: The release the host serves now
+  ansible.builtin.stat:
+    path: "{{ axonn_serving_link }}/bin/{{ axonn_release_name }}"
+  register: axonn_serving_bin
+  when: not axonn_link_migrated
+
+- name: The deployed directory's current link
+  ansible.builtin.stat:
+    path: "{{ axonn_deployed_dir }}/current"
+  register: axonn_deployed_current
+  when: not axonn_link_migrated
+
+- name: Copy the serving release under the deploy account
+  ansible.builtin.shell:
+    cmd: |
+      set -e
+      old="$(readlink -f {{ axonn_serving_link }})"
+      copy="{{ axonn_deployed_dir }}/$(basename -- "$old")"
+      [ -d "$copy" ] || cp -a -- "$old" "$copy"
+      chown -R axonn-deploy:axonn-deploy "$copy"
+      ln -sfn "$(basename -- "$copy")" "{{ axonn_deployed_dir }}/current"
+      chown -h axonn-deploy:axonn-deploy "{{ axonn_deployed_dir }}/current"
+    executable: /bin/bash
+  when:
+    - not axonn_link_migrated
+    - axonn_serving_bin.stat.exists | default(false)
+    - not (axonn_deployed_current.stat.exists | default(true))
+  changed_when: true
+
+- name: The serving link goes through the deployed directory
+  ansible.builtin.shell:
+    cmd: >-
+      ln -sfn {{ axonn_deployed_dir }}/current {{ axonn_serving_link }}.new
+      && mv -Tf {{ axonn_serving_link }}.new {{ axonn_serving_link }}
+  when: not axonn_link_migrated
+  changed_when: true

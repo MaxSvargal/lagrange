@@ -142,6 +142,10 @@
       "rewrites the raw ciphertext of every `AshSandbox.EncryptedSecret` column " <>
         "in one transaction per table; an Ash read decrypts under the current key " <>
         "only, and an update would run each resource's actions over a key rotation",
+    "apps/axonn/lib/axonn/release/rehearsal_export.ex" =>
+      "rewrites every text column of a scratch restore of the platform database " <>
+        "by catalog introspection and scans it for host secrets; no Ash action " <>
+        "can run over rows the export must not validate",
     "apps/axonn/lib/axonn/hosting/reap_storage.ex" =>
       "a counted DELETE of settled `OrphanedStore` rows; the resource " <>
         "deliberately declares no read that could own the filter (see its moduledoc)",

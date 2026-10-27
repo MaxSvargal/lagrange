@@ -1,0 +1,19 @@
+# deployment/FR-015. Managed by ops/ansible (role confinement, apparmor_bwrap).
+#
+# Grants the user-namespace capability to bwrap and to nothing else. The
+# host-wide sysctl would grant it to every binary on the system, tenant-executed
+# ones included; disabling AppArmor would make ExSandbox.Hardening.tier/0 record
+# "no LSM" into every sandbox's state.
+#
+# flags=(unconfined) means: do not otherwise confine bwrap. bwrap is the thing
+# that BUILDS the confinement - an AppArmor profile that also restricted it
+# would be two mechanisms arguing about the same boundary.
+abi <abi/4.0>,
+
+include <tunables/global>
+
+profile bwrap /usr/bin/bwrap flags=(unconfined) {
+  userns,
+
+  include if exists <local/bwrap>
+}

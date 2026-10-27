@@ -1,0 +1,16 @@
+- name: What of the platform is on this host
+  ansible.builtin.stat:
+    path: "{{ item.path }}"
+    get_checksum: false
+  loop: "{{ axonn_gateway_forbidden }}"
+  loop_control:
+    label: "{{ item.path }}"
+  register: axonn_gateway_found
+
+- name: Read-back, this host holds no platform release, database cluster or platform secret
+  ansible.builtin.assert:
+    that: axonn_gateway_found.results | selectattr('stat.exists') | list | length == 0
+    fail_msg: >-
+      a gateway host holds nothing of the platform (deployment/FR-032), and this one holds
+      {% for found in axonn_gateway_found.results | selectattr('stat.exists') %}{{ found.item.what }} at {{ found.item.path }}{{ '' if loop.last else ', ' }}{% endfor %}
+    quiet: true

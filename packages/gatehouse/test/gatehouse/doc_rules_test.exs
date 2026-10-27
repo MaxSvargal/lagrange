@@ -32,6 +32,14 @@ defmodule Gatehouse.DocRulesTest do
     assert DocRules.paths(root) == ["AGENTS.md", @testing]
   end
 
+  test "a forbidden pattern in a how-to fails, naming the file and line", %{root: root} do
+    assert DocRules.forbidden(root) == []
+
+    File.write!(Path.join(root, "docs/how-to/bad.md"), "Steps\n\n  ansible-playbook site.yml\n")
+
+    assert DocRules.forbidden(root) == ["docs/how-to/bad.md:3: run it through mix host.*"]
+  end
+
   test "an uncited rule fails, naming the file and line", %{root: root} do
     docs = DocRules.docs(root)
     known? = DocRules.repo_known(root)

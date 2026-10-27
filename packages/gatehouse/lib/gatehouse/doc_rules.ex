@@ -9,7 +9,9 @@ defmodule Gatehouse.DocRules do
   The `docs:` section of `.gatehouse.exs`: `paths:` (globs of the docs),
   `count:`, `bytes:` and `unenforced:` (the files holding the rule count,
   the byte ceilings and the `(unenforced)` ceiling; each optional) and
-  `known:` (refs that count as checks beside the gate steps).
+  `known:` (refs that count as checks beside the gate steps) and `forbidden:`
+  (`{glob, pattern, why}` tuples: a line of a file under `glob` matching the
+  regex `pattern` fails the check, naming the file and line).
 
   A rule paragraph is a paragraph or list item outside code fences, tables
   and generated regions whose text says must, never, always, do not or
@@ -23,7 +25,8 @@ defmodule Gatehouse.DocRules do
     count: nil,
     bytes: nil,
     unenforced: nil,
-    known: []
+    known: [],
+    forbidden: []
   ]
   @rule ~r/\b(?:must|never|always|do not|don't|shall)\b/i
   @citation ~r/\((?:check: (?<refs>[^()]+)|(?<unenforced>unenforced))\)\s*\z/
@@ -167,6 +170,16 @@ defmodule Gatehouse.DocRules do
       end)
 
     if lines == [], do: :ok, else: {:error, lines}
+  end
+
+  @doc "The lines naming each line of a `forbidden:` glob's files that matches its pattern."
+  @spec forbidden(Path.t()) :: [String.t()]
+  def forbidden(root \\ Config.root()) do
+    for {glob, pattern, why} <- settings(root)[:forbidden],
+        file <- root |> Path.join(glob) |> Path.wildcard() |> Enum.sort(),
+        {line, n} <- file |> File.read!() |> String.split("\n") |> Enum.with_index(1),
+        Regex.match?(Regex.compile!(pattern), line),
+        do: "#{Path.relative_to(file, root)}:#{n}: #{why}"
   end
 
   @doc "The line naming a `(unenforced)` count over `ceiling`, else `nil`; reported, never failing."
@@ -314,7 +327,7 @@ defmodule Gatehouse.DocRules do
 
     for note <- notes, do: Mix.shell().info([:yellow, "reported: doc_rules: #{note}"])
 
-    case check(docs, known?) do
+    case forbid(check(docs, known?), forbidden(root)) do
       :ok ->
         Mix.shell().info(
           "doc_rules: every rule names its check; #{recorded || rule_count(docs)} rules, " <>
@@ -329,6 +342,10 @@ defmodule Gatehouse.DocRules do
         """)
     end
   end
+
+  defp forbid(:ok, []), do: :ok
+  defp forbid(:ok, lines), do: {:error, lines}
+  defp forbid({:error, lines}, more), do: {:error, lines ++ more}
 
   defp ceiling_notes(_count, nil, _path), do: []
 

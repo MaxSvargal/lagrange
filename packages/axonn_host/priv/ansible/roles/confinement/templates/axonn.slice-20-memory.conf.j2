@@ -1,0 +1,5 @@
+# deployment/FR-017. Managed by ops/ansible (role confinement, swap_and_oom).
+# Both release slots share it (design D7). Sized against this host's MemTotal ({{ axonn_total_mb }}MB).
+[Slice]
+MemoryMin={{ axonn_platform_min_mb }}M
+MemoryLow={{ axonn_platform_low_mb }}M

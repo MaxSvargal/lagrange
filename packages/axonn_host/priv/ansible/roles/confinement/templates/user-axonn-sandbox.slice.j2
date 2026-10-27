@@ -1,0 +1,9 @@
+# deployment/FR-017. Managed by ops/ansible (role confinement, swap_and_oom).
+# Sized against this host's MemTotal ({{ axonn_total_mb }}MB).
+[Unit]
+Description=Axonn tenant sandboxes
+[Slice]
+MemoryLow={{ axonn_sandboxes_low_mb }}M
+MemoryHigh={{ axonn_sandboxes_high_mb }}M
+MemoryMax={{ axonn_sandboxes_max_mb }}M
+MemorySwapMax={{ axonn_swap_max_mb }}M
