@@ -96,7 +96,7 @@ defmodule Axonn.Engine.Test.Generators.Engine do
           ])
 
         Axonn.Platform.TestRepo.query!(
-          "UPDATE engine_runs SET state = 'completed', environment_id = NULL WHERE id = $1",
+          "UPDATE engine_runs SET state = 'completed' WHERE id = $1",
           [old]
         )
 
