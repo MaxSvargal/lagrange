@@ -44,18 +44,27 @@ defmodule Ops.Gates.Runs do
     env = [{"MIX_ENV", "test"}, {"MIX_DEPS_PATH", Path.join(root, "deps")}]
 
     results =
-      for project <- Gatehouse.BoundaryCoverage.covered(root),
-          String.starts_with?(project, "packages/"),
-          dirs == [] or project in dirs do
-        {output, status} =
-          System.cmd("mix", ["compile", "--force"],
-            cd: Path.join(root, project),
-            env: env,
-            stderr_to_stdout: true
-          )
+      for(
+        project <- Gatehouse.BoundaryCoverage.covered(root),
+        String.starts_with?(project, "packages/"),
+        dirs == [] or project in dirs,
+        do: project
+      )
+      |> Task.async_stream(
+        fn project ->
+          {output, status} =
+            System.cmd("mix", ["compile", "--force"],
+              cd: Path.join(root, project),
+              env: env,
+              stderr_to_stdout: true
+            )
 
-        {project, status, Regex.scan(@boundary_warning, output) |> Enum.map(&hd/1)}
-      end
+          {project, status, Regex.scan(@boundary_warning, output) |> Enum.map(&hd/1)}
+        end,
+        max_concurrency: max(div(System.schedulers_online(), 2), 1),
+        timeout: :infinity
+      )
+      |> Enum.map(fn {:ok, result} -> result end)
 
     for {project, status, []} <- results,
         status != 0,
@@ -344,13 +353,14 @@ defmodule Ops.Gates.Runs do
           {"TMPDIR", tmp <> "/"}
         ]
 
+        args =
+          ["test", "--max-cases", to_string(Gatehouse.Tests.Lanes.max_cases(Ops.Lanes))] ++
+            Enum.map(due, &Path.relative_to(&1, "apps/axonn"))
+
         {out, status} =
-          System.cmd("mix", ["test" | Enum.map(due, &Path.relative_to(&1, "apps/axonn"))],
-            cd: app,
-            env: env,
-            into: "",
-            stderr_to_stdout: true
-          )
+          Gatehouse.Tests.Lanes.with_slot(Ops.Lanes, fn ->
+            System.cmd("mix", args, cd: app, env: env, into: "", stderr_to_stdout: true)
+          end)
 
         File.rm_rf(tmp)
 

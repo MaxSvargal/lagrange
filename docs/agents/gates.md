@@ -254,7 +254,9 @@ The rehearsal is `molecule test -s push_deploy`, run by hand and not in
   its own `mix test`, Postgres container and `TMPDIR`, ports hashed from
   `MIX_TEST_PARTITION`. `AXONN_TEST_PARTITIONS` sets the partitions (default
   4), `AXONN_TEST_LANES` the lanes at once (default half the schedulers),
-  each at half the schedulers' `max_cases`. `mix test.lanes` runs every
+  `AXONN_TEST_CASES` the cases at once across them (default one and a half
+  times the schedulers), so the shared Postgres VM is not oversubscribed.
+  `mix test.lanes` runs every
   suite this way; a red lane's failed tests, up to ten, rerun alone, and one
   that passes prints as flaky.
 - **`:machine_global` has its own `prepush` lanes**, started first:
