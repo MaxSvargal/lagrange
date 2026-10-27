@@ -253,12 +253,9 @@ The rehearsal is `molecule test -s push_deploy`, run by hand and not in
 - **The suites run side by side, the app suites in partitions**, each lane
   its own `mix test`, Postgres container and `TMPDIR`, ports hashed from
   `MIX_TEST_PARTITION`. `AXONN_TEST_PARTITIONS` sets the partitions (default
-  4), `AXONN_TEST_LANES` the lanes at once (default half the schedulers),
-  `AXONN_TEST_CASES` the cases at once across them (default one and a half
-  times the schedulers), so the shared Postgres VM is not oversubscribed.
-  `mix test.lanes` runs every
-  suite this way; a red lane's failed tests, up to ten, rerun alone, and one
-  that passes prints as flaky.
+  4), `AXONN_TEST_LANES` and `AXONN_TEST_CASES` the lanes and their shared
+  cases at once (default 0.5 and 1.5 per scheduler). `mix test.lanes` runs
+  every suite so; up to ten failed tests rerun alone, flaky if they pass.
 - **`:machine_global` has its own `prepush` lanes**, started first:
   `apps/axonn` with and without `machine_global:true`
   (`AXONN_MACHINE_GLOBAL`), `apps/axonn_web` with `AXONN_REQUIRE_BROWSER`,
