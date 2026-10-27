@@ -34,7 +34,9 @@ defmodule LagrangeApp.Probe.Form do
       case {tag, type} do
         {"select", _type} -> :select
         {"textarea", _type} -> :textarea
-        {_input, type} when type in ~w(hidden checkbox radio) -> String.to_atom(type)
+        {_input, "hidden"} -> :hidden
+        {_input, "checkbox"} -> :checkbox
+        {_input, "radio"} -> :radio
         _text -> :text
       end
 

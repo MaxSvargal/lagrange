@@ -198,7 +198,13 @@ defmodule LagrangeApp.Probe do
   end
 
   defp required(resource, inputs),
-    do: Enum.filter(inputs, &required?(resource, String.to_atom(&1)))
+    do: Enum.filter(inputs, &required?(resource, key(&1)))
+
+  defp key(name) do
+    String.to_existing_atom(name)
+  rescue
+    ArgumentError -> name
+  end
 
   # --- navigation ----------------------------------------------------------
 
@@ -341,7 +347,7 @@ defmodule LagrangeApp.Probe do
 
   defp flipped(probe, resource, base, node, id) do
     input = base["field"]
-    name = String.to_atom(input)
+    name = key(input)
 
     with {:ok, row} <- Ash.get(resource, id, opts(resource)),
          was = Map.get(row, name) == true,
@@ -438,7 +444,7 @@ defmodule LagrangeApp.Probe do
 
   defp toggle_other(probe, resource, base, input) do
     {check, whose} = other(probe, resource)
-    name = String.to_atom(input)
+    name = key(input)
 
     case foreign_row(probe, resource) do
       {:ok, row, opts} ->
@@ -682,7 +688,7 @@ defmodule LagrangeApp.Probe do
 
   defp falses(resource, field) do
     case Ash.read(resource, opts(resource)) do
-      {:ok, rows} -> Enum.count(rows, &(Map.get(&1, String.to_atom(field)) == false))
+      {:ok, rows} -> Enum.count(rows, &(Map.get(&1, key(field)) == false))
       _unreadable -> 0
     end
   end
@@ -1130,7 +1136,7 @@ defmodule LagrangeApp.Probe do
       end
 
     Map.new(inputs, fn input ->
-      value = row && Map.get(row, String.to_atom(input))
+      value = row && Map.get(row, key(input))
       {input, form_value(value, field(resource, input))}
     end)
   end
@@ -1143,7 +1149,9 @@ defmodule LagrangeApp.Probe do
        when type in [Ash.Type.Integer, Ash.Type.Float, Ash.Type.Decimal],
        do: "1"
 
-  defp form_value(nil, %{type: Ash.Type.Date}), do: Date.to_iso8601(DateTime.to_date(LagrangeApp.Clock.now()))
+  defp form_value(nil, %{type: Ash.Type.Date}),
+    do: Date.to_iso8601(DateTime.to_date(LagrangeApp.Clock.now()))
+
   defp form_value(nil, %{type: type}) when type in @moments, do: moment(LagrangeApp.Clock.now())
 
   defp form_value(nil, %{type: Ash.Type.Atom, constraints: constraints}) do
@@ -1250,7 +1258,7 @@ defmodule LagrangeApp.Probe do
 
   defp same?(row, now, inputs) do
     Enum.all?(inputs, fn input ->
-      name = String.to_atom(input)
+      name = key(input)
       Map.get(row, name) == Map.get(now, name)
     end)
   end

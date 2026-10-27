@@ -558,15 +558,18 @@ defmodule LagrangeApp.Wiring do
   defp operations(module) do
     if Code.ensure_loaded?(module) and function_exported?(module, :operations, 0) do
       Map.new(module.operations(), fn operation ->
-        inputs =
-          if operation.kind == :delete, do: [], else: Enum.map(operation.inputs, &to_string/1)
+        inputs = if operation.kind == :delete, do: [], else: operation.inputs
 
         {to_string(operation.slug),
          %{
            kind: operation.kind,
-           inputs: inputs,
+           inputs: Enum.map(inputs, &to_string/1),
            required:
-             Enum.filter(inputs, &LagrangeApp.Probe.required?(operation.entity, String.to_atom(&1)))
+             for(
+               input <- inputs,
+               LagrangeApp.Probe.required?(operation.entity, input),
+               do: to_string(input)
+             )
          }}
       end)
     else
