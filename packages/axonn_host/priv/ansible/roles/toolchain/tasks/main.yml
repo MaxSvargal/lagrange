@@ -152,6 +152,7 @@
       - sh
       - -c
       - mix local.hex --force --if-missing && mix local.rebar --force --if-missing
+    chdir: "{{ axonn_toolchain_root }}"
     creates: "{{ axonn_mise_data }}/installs/elixir/{{ axonn_toolchain_pins.elixir }}/.mix/archives"
   when: "'elixir' in axonn_toolchain_tools"
 
