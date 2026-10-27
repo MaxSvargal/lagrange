@@ -16,17 +16,17 @@ config :lagrange_platform,
     Lagrange.Webhooks
   ]
 
-if config_env() in [:dev, :test] do
-  config :lagrange_platform, Lagrange.Tenancy.Tenant,
-    member_resource: Lagrange.Accounts.Membership,
-    period_platform_tokens: Lagrange.Billing.Calculations.PeriodPlatformTokens
+config :lagrange_platform, Lagrange.Tenancy.Tenant,
+  member_resource: Lagrange.Accounts.Membership,
+  period_platform_tokens: Lagrange.Billing.Calculations.PeriodPlatformTokens
 
-  config :lagrange_platform, Lagrange.Assets.Asset,
-    project_resource: Lagrange.Platform.Standalone.Project,
-    project_table: "hosting_projects"
+config :lagrange_platform, Lagrange.Assets.Asset,
+  project_resource: Lagrange.Platform.Standalone.Project,
+  project_table: "hosting_projects"
 
-  config :swoosh, :api_client, false
-end
+config :lagrange_resource, repo: Lagrange.Platform.TestRepo
+
+if config_env() in [:dev, :test], do: config(:swoosh, :api_client, false)
 
 if config_env() == :test do
   config :lagrange_platform, Lagrange.Storage.Filesystem,
@@ -38,7 +38,6 @@ if config_env() == :test do
   config :bcrypt_elixir, log_rounds: 1
 
   config :lagrange_resource,
-    repo: Lagrange.Platform.TestRepo,
     effects_outbox: Lagrange.Effects.Outbox,
     effects_check: [
       external: [

@@ -13,6 +13,7 @@ defmodule Ops.Gates.ProductRules.Web do
   @pane "#{@lib}/live/studio/element_pane.ex"
   @layout "#{@lib}/live/studio/layout.ex"
   @scope_hook "#{@kit_lib}/live/scope_hook.ex"
+  @shell_hooks "#{@kit_lib}/shell/hooks.ex"
   @probe "#{@web}/dev/probes/interaction_probe_live.ex"
   @axonn_application "apps/axonn/lib/axonn/application.ex"
 
@@ -235,8 +236,22 @@ defmodule Ops.Gates.ProductRules.Web do
       requires(
         "tenant_scope_wired",
         @router,
-        section("live_session :tenant_scoped", "\n  end\n", text("ScopeHook")),
-        "live_session :tenant_scoped does not run LagrangeWeb.Live.ScopeHook"
+        section(
+          "live_session :tenant_scoped",
+          "\n  end\n",
+          code(text("{LagrangeWeb.Shell.Hooks, :tenant}"))
+        ),
+        "live_session :tenant_scoped does not run LagrangeWeb.Shell.Hooks' :tenant stage"
+      ),
+      requires(
+        "tenant_scope_wired",
+        @shell_hooks,
+        section(
+          "    tenant: [",
+          "\n    ],",
+          code(text("{LagrangeWeb.Live.ScopeHook, :default}"))
+        ),
+        "LagrangeWeb.Shell.Hooks' :tenant stage does not run LagrangeWeb.Live.ScopeHook"
       ),
       requires(
         "tenant_scope_wired",

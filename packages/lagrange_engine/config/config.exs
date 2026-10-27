@@ -5,15 +5,17 @@ config :ash_oban, pro?: false
 
 config :lagrange_engine, ash_domains: [Lagrange.Engine]
 
-if config_env() in [:dev, :test] do
-  config :lagrange_engine, Lagrange.Engine,
-    resources: [
-      project: Lagrange.Engine.HostProject,
-      project_table: "hosting_projects",
-      consumption_table: "consumption_records",
-      consumption: Lagrange.Engine.Standalone.Consumption
-    ]
-end
+config :lagrange_engine, Lagrange.Engine,
+  resources: [
+    project: Lagrange.Engine.HostProject,
+    project_table: "hosting_projects",
+    consumption_table: "consumption_records",
+    consumption:
+      if(config_env() == :prod,
+        do: Lagrange.Engine.HostConsumption,
+        else: Lagrange.Engine.Standalone.Consumption
+      )
+  ]
 
 if config_env() == :test do
   config :lagrange_engine, Lagrange.Engine, pipelines: Lagrange.Engine.Test.Pipelines

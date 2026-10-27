@@ -8,7 +8,7 @@ if Mix.env() == :test do
     `journey:<module>/<name>`. A failure names the journey and its step,
     counted from 1 over the steps. `smoke: true` tags a journey `:playwright`,
     runs its steps through the app's browser case and, in a file under
-    `test/lagrange_web/journeys/`, counts it against `smoke.ceiling`. A flow that
+    `test/<app>/journeys/`, counts it against `smoke.ceiling`. A flow that
     needs `act` to drive the browser belongs in the browser tier, not there.
     Smoke journeys live in a module that says
     `use LagrangeWeb.Journey, browser: true`, and that module holds no other. Such
@@ -66,7 +66,7 @@ if Mix.env() == :test do
     `CompileError` naming it.
     """
 
-    @journeys "test/lagrange_web/journeys/**/*_test.exs"
+    @journeys "test/*/journeys/**/*_test.exs"
     @state [:given, :actor]
     @steps [:visit, :fill, :press, :answer, :expect, :act]
     @smoke_slow "a smoke journey drives a whole flow in a browser; smoke.ceiling counts it"

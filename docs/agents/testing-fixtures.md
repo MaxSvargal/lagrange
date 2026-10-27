@@ -36,8 +36,8 @@ Wait with `listen/1` and `assert_event/3` (`LagrangeTestKit.Events`), not a
 poll: the `test.ceiling` `polls` row caps those. (check: product_tests)
 
 A view's timed redraw goes through `LagrangeWeb.Shell.Redraw.schedule/3`: set
-`with_config(:axonn_web, redraw: :manual)`, wait with
-`assert_event([:axonn_web, :redraw, :scheduled], _)`, fire with
+`with_config(:lagrange_web_kit, redraw: :manual)`, wait with
+`assert_event([:lagrange, :web, :redraw, :scheduled], _)`, fire with
 `AxonnWeb.RedrawTest.fire/2`; never `:sys.get_state` or trace a view.
 (check: source_rules)
 

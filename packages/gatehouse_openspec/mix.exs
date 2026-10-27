@@ -11,6 +11,7 @@ defmodule Gatehouse.OpenSpec.MixProject do
       start_permanent: false,
       compilers: [:boundary | Mix.compilers()],
       deps: deps(),
+      lockfile: lockfile(),
       test_ignore_filters: [&String.starts_with?(&1, ["test/support/", "test/fixtures/"])],
       description:
         "OpenSpec process checks for gatehouse: change shape, validity, requirement ids, " <>
@@ -31,6 +32,11 @@ defmodule Gatehouse.OpenSpec.MixProject do
   end
 
   def application, do: [extra_applications: [:logger]]
+
+  defp lockfile do
+    umbrella = Path.expand("../../mix.lock", __DIR__)
+    if File.regular?(umbrella), do: umbrella, else: "mix.lock"
+  end
 
   defp deps do
     [

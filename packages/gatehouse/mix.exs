@@ -11,6 +11,7 @@ defmodule Gatehouse.MixProject do
       start_permanent: false,
       compilers: [:boundary | Mix.compilers()],
       deps: deps(),
+      lockfile: lockfile(),
       test_ignore_filters: [&String.starts_with?(&1, ["test/support/", "test/fixtures/"])],
       description:
         "Gates for a Mix project: named steps with needs, diff scope and fix plans, " <>
@@ -30,6 +31,11 @@ defmodule Gatehouse.MixProject do
   end
 
   def application, do: [extra_applications: [:logger]]
+
+  defp lockfile do
+    umbrella = Path.expand("../../mix.lock", __DIR__)
+    if File.regular?(umbrella), do: umbrella, else: "mix.lock"
+  end
 
   defp deps do
     [{:boundary, "~> 0.10", runtime: false}, {:ex_doc, "~> 0.34", only: :dev, runtime: false}]
