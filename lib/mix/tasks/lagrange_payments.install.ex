@@ -24,7 +24,7 @@ if Code.ensure_loaded?(Igniter) and Code.ensure_loaded?(LagrangeGen) do
 
     @impl Igniter.Mix.Task
     def info(_argv, _composing_task) do
-      %Igniter.Mix.Task.Info{group: :axonn, example: @example}
+      %Igniter.Mix.Task.Info{group: :lagrange, example: @example}
     end
 
     @impl Igniter.Mix.Task
