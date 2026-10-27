@@ -219,13 +219,9 @@ defmodule LagrangeAdminWeb.Pages do
     root = product && product |> Module.split() |> hd() |> List.wrap() |> Module.concat()
 
     for(page <- platform_live_resources(), do: Module.concat(LagrangeAdminWeb, page.live_resource)) ++
+      for(page <- product(), Map.has_key?(page, :live_resource), do: page.live_resource) ++
       if(root,
-        do:
-          for(
-            page <- product() ++ @test_screens,
-            Map.has_key?(page, :live_resource),
-            do: Module.concat(root, page.live_resource)
-          ),
+        do: for(page <- @test_screens, do: Module.concat(root, page.live_resource)),
         else: []
       )
   end

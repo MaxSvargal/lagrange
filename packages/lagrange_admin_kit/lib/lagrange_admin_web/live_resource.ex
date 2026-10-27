@@ -47,11 +47,12 @@ defmodule LagrangeAdminWeb.LiveResource do
 
   defp declaration(module) do
     case Module.split(module) do
-      [_root, "Product" | _] ->
-        "the product's admin declaration (#{inspect(LagrangeAdminWeb.ProductAdmin.Info.configured())})"
+      ["LagrangeAdminWeb" | _] ->
+        "LagrangeAdminWeb.Pages"
 
       _ ->
-        "LagrangeAdminWeb.Pages"
+        "the product's admin declaration (#{inspect(LagrangeAdminWeb.ProductAdmin.Info.configured())}) " <>
+          "or LagrangeAdminWeb.Pages"
     end
   end
 

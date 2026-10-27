@@ -167,7 +167,7 @@ defmodule LagrangeAdminWeb.PagesTest do
         pages: [page("/promos", live_resource: AxonnAdminWeb.ElsewhereLive)]
       })
 
-    assert [:missing_module, :missing_module, :outside_product] == Enum.map(errors, &elem(&1, 0))
+    assert [:missing_module, :missing_module] == Enum.map(errors, &elem(&1, 0))
     assert_raised_as_value(message, Enum.filter(errors, &(elem(&1, 1) =~ "run section")))
   end
 
