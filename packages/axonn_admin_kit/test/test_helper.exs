@@ -22,7 +22,8 @@ AxonnTestKit.start(
           {Phoenix.PubSub, name: Axonn.Platform.PubSub},
           Supervisor.child_spec({Phoenix.PubSub, name: Axonn.PubSub}, id: Axonn.PubSub),
           {Oban, repo: TestRepo, testing: :manual, queues: false, plugins: false},
-          AxonnAdminKit.TestEndpoint
+          AxonnAdminKit.TestEndpoint,
+          {AxonnTestKit.Shares, resources: [admin_port: 1]}
         ],
         strategy: :one_for_one,
         name: AxonnAdminKit.TestSupervisor

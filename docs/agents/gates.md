@@ -34,6 +34,7 @@ fails on a difference or a step with no fix.
 | `format` | the formatter would change nothing | diff |  |  | run `mix format`; `mix fix` runs it |
 | `assets.stale` | built bundles are newer than their sources | diff | `compile` |  | run `cd apps/axonn_web && mix assets.build && cd ../axonn_admin && mix assets.build`; `mix fix` runs it |
 | `vendor_tailwind` | the vendored Tailwind build matches `config :tailwind` | diff | `compile` |  | run `cd apps/axonn && mix design.vendor_tailwind`; `mix fix` runs it |
+| `app_release` | the committed platform release matches its packages | diff | `compile` |  | run `cd apps/axonn && mix axonn.app_release`; `mix fix` runs it |
 | `design.lint` | design-system rules; the studio and kit ceilings are reported | diff | `compile` |  | edit each file:line above; a ceiling overflow is reported and needs no edit |
 | `lint.comments` | comments state what is true now, never history | diff | `compile` |  | edit each file:line above: delete the comment or say what is true now |
 | `lint.template_comments` | base-template comments speak about the application | diff | `compile` |  | edit each file:line above: rewrite as a one-line rule, or delete it |
@@ -79,6 +80,7 @@ fails on a difference or a step with no fix.
 | `format` | the formatter would change nothing | whole |  |  | run `mix format` |
 | `assets.stale` | built bundles are newer than their sources | whole | `compile` |  | run `cd apps/axonn_web && mix assets.build && cd ../axonn_admin && mix assets.build` |
 | `vendor_tailwind` | the vendored Tailwind build matches `config :tailwind` | whole | `compile` |  | run `cd apps/axonn && mix design.vendor_tailwind` |
+| `app_release` | the committed platform release matches its packages | whole | `compile` |  | run `cd apps/axonn && mix axonn.app_release` |
 | `design.lint` | design-system rules; the studio and kit ceilings are reported | whole | `compile` |  | edit each file:line above; a ceiling overflow is reported and needs no edit |
 | `lint.comments` | comments state what is true now, never history | whole | `compile` |  | edit each file:line above: delete the comment or say what is true now |
 | `lint.template_comments` | base-template comments speak about the application | whole | `compile` |  | edit each file:line above: rewrite as a one-line rule, or delete it |
