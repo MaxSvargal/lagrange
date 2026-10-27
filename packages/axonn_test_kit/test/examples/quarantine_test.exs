@@ -9,4 +9,10 @@ defmodule KitTest.Examples.QuarantineTest do
   test "the suite's start excluded the quarantine tier" do
     refute AxonnTestKit.on?(:quarantine)
   end
+
+  @tag subject: "testing/FR-050/S1/kit-excludes-quarantine"
+  test "the tier registry and the kit's exclusions hold the quarantine tag" do
+    assert :quarantine in AxonnTestKit.Tiers.tags()
+    assert :quarantine in AxonnTestKit.exclusions([tiers: []], %{})
+  end
 end
