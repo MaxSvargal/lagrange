@@ -259,7 +259,7 @@ defmodule Axonn.Metering do
   """
   @spec spend_bounds() :: %{atom() => %{consulted_by: [module()]}}
   def spend_bounds do
-    consulters = Axonn.Config.get_env(:axonn, :spend_bound_consulters, %{})
+    consulters = Axonn.Config.get_env(:axonn_platform, :spend_bound_consulters, %{})
 
     for bound <- [:run_budget, :hard_limit],
         callers = Map.get(consulters, bound, []),

@@ -4,7 +4,7 @@ defmodule Axonn.Verification do
   Operators read them; no tenant does.
   """
   use Axonn.Domain,
-    ash: [otp_app: :axonn],
+    ash: [otp_app: :axonn_platform],
     boundary: [check: [in: false, out: false]]
 
   resources do

@@ -21,20 +21,20 @@ defmodule Axonn.Mailer.IdentityTest do
   describe "from/0" do
     @tag subject: "Axonn.Mailer.Identity/answers-configured-identity"
     test "🔒 answers the configured identity" do
-      AxonnTestKit.Config.with_config(:axonn, identity_from: {"Axonn", "noreply@example.test"})
+      AxonnTestKit.Config.with_config(:axonn_platform, identity_from: {"Axonn", "noreply@example.test"})
       assert Identity.from() == {"Axonn", "noreply@example.test"}
     end
 
     @tag subject: "Axonn.Mailer.Identity/raises-nothing-configured"
     test "🔒 raises when nothing is configured" do
-      AxonnTestKit.Config.without_config(:axonn, [:identity_from])
+      AxonnTestKit.Config.without_config(:axonn_platform, [:identity_from])
       assert_raise RuntimeError, ~r/identity_from` is not set/, fn -> Identity.from() end
     end
 
     @tag subject: "Axonn.Mailer.Identity/raises-rather-accepting-half-configured"
     test "🔒 raises rather than accepting a half-configured value" do
       for junk <- [nil, "", {"Axonn", ""}, {"Axonn", nil}, "Axonn <a@b.test>"] do
-        AxonnTestKit.Config.with_config(:axonn, identity_from: junk)
+        AxonnTestKit.Config.with_config(:axonn_platform, identity_from: junk)
         assert_raise RuntimeError, fn -> Identity.from() end
       end
     end

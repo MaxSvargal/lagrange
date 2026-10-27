@@ -2,7 +2,7 @@ defmodule Axonn.Effects.Run do
   @moduledoc """
   One recorded run of a declared effect (`platform/FR-021`): unique per
   effect and key, written in the transaction of the action that recorded it.
-  Done runs are pruned after `config :axonn, Axonn.Effects, retention_days:`
+  Done runs are pruned after `config :axonn_platform, Axonn.Effects, retention_days:`
   days, 30 by default (`platform/FR-026`); discarded runs stay until an
   operator acts on them.
   """
@@ -19,7 +19,7 @@ defmodule Axonn.Effects.Run do
   @doc "The completion time before which a done run is pruned."
   @spec prune_cutoff() :: DateTime.t()
   def prune_cutoff do
-    days = Axonn.Config.get_env(:axonn, Axonn.Effects, [])[:retention_days] || @retention_days
+    days = Axonn.Config.get_env(:axonn_platform, Axonn.Effects, [])[:retention_days] || @retention_days
     DateTime.add(DateTime.utc_now(), -days * 24 * 60 * 60, :second)
   end
 

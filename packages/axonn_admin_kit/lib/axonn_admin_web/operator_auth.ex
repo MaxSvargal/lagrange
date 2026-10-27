@@ -34,7 +34,7 @@ defmodule AxonnAdminWeb.OperatorAuth do
   @doc "The operator a session map authenticates, or `:error`."
   @spec operator_from_session(map()) :: {:ok, Operator.t()} | :error
   def operator_from_session(session) when is_map(session) do
-    Helpers.authenticate_resource_from_session(Operator, session, :axonn, [])
+    Helpers.authenticate_resource_from_session(Operator, session, :axonn_platform, [])
   end
 
   @doc """

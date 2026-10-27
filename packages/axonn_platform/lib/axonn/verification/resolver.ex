@@ -6,7 +6,7 @@ defmodule Axonn.Verification.Resolver do
   A behaviour, so verification runs with no network in tests. It answers
   questions and decides nothing: whether an answer proves control is the
   caller's, such as `Axonn.Accounts.VerifyEmailDomain`.
-  Configured with `config :axonn, Axonn.Verification.Resolver, implementation:`.
+  Configured with `config :axonn_platform, Axonn.Verification.Resolver, implementation:`.
   """
   @moduledoc tier: :extension
 
@@ -36,7 +36,7 @@ defmodule Axonn.Verification.Resolver do
   """
   @spec implementation() :: module()
   def implementation do
-    Axonn.Config.get_env(:axonn, __MODULE__, [])[:implementation] || @default_implementation
+    Axonn.Config.get_env(:axonn_platform, __MODULE__, [])[:implementation] || @default_implementation
   end
 
   @doc "See `c:cname_chain/1`."

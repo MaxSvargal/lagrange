@@ -7,9 +7,9 @@
   `memberships_in/2`, `organization_roster/2` and the rest.
 - A withdrawal is broadcast on `Axonn.Accounts.topic/1` for the user. A
   session that keeps a membership in memory subscribes to it.
-- Identity mail needs `config :axonn, :identity_base_url` and
-  `config :axonn, :identity_from`; the token secret is
-  `config :axonn, :token_signing_secret`. Set all three in
+- Identity mail needs `config :axonn_platform, :identity_base_url` and
+  `config :axonn_platform, :identity_from`; the token secret is
+  `config :axonn_platform, :token_signing_secret`. Set all three in
   `config/runtime.exs` from the environment.
 
 ## Notifications go to the people who asked

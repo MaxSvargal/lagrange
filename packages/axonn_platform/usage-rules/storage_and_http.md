@@ -26,14 +26,14 @@
   truncated.
 - `{:error, :object_not_found}` and an empty body are different answers.
 - The store is configured at runtime under
-  `config :axonn, Axonn.Storage.Objects` (`endpoint`, `bucket`, `region`,
+  `config :axonn_platform, Axonn.Storage.Objects` (`endpoint`, `bucket`, `region`,
   `access_key_id`, `secret_access_key`). There are no defaults; an absent
   store is a named refusal.
 
 ## A run's directory on this host
 
 - `Axonn.Storage.Filesystem` derives a run's directory under
-  `config :axonn, Axonn.Storage.Filesystem, root:`, an absolute path. Never
+  `config :axonn_platform, Axonn.Storage.Filesystem, root:`, an absolute path. Never
   join a tenant or run id onto a path yourself.
 
 ## Outbound HTTP goes through `Axonn.Http`

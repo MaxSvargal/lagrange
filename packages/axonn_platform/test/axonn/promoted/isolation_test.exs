@@ -14,7 +14,7 @@ defmodule Axonn.Promoted.GiveThePlatformATestKit.IsolationTest do
   alias Axonn.Resource.Test.Isolation
   alias Axonn.Resource.TenantIsolation
 
-  defp domains, do: Application.fetch_env!(:axonn, :ash_domains)
+  defp domains, do: Axonn.Config.ash_domains(:axonn_platform)
 
   defp first_read_case do
     domains()

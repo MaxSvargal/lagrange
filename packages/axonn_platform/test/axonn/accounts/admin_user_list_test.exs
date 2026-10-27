@@ -22,7 +22,7 @@ defmodule Axonn.Accounts.AdminUserListTest do
   @load [:organization_names, :last_signed_in_at]
 
   setup do
-    AxonnTestKit.Config.with_config(:axonn, operator_password_auth?: true)
+    AxonnTestKit.Config.with_config(:axonn_platform, operator_password_auth?: true)
     %{operator: operator!()}
   end
 

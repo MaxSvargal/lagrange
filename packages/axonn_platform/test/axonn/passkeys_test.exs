@@ -10,13 +10,13 @@ defmodule Axonn.PasskeysTest do
   alias Axonn.Test.SoftAuthenticator
 
   defp with_base_url(key, url, fun) do
-    previous = Axonn.Config.get_env(:axonn, key)
-    AxonnTestKit.Config.with_config(:axonn, %{key => url})
+    previous = Axonn.Config.get_env(:axonn_platform, key)
+    AxonnTestKit.Config.with_config(:axonn_platform, %{key => url})
 
     try do
       fun.()
     after
-      AxonnTestKit.Config.with_config(:axonn, %{key => previous})
+      AxonnTestKit.Config.with_config(:axonn_platform, %{key => previous})
     end
   end
 

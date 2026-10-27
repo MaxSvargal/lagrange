@@ -38,7 +38,7 @@ defmodule Axonn.Observability.QueueDepth do
   end
 
   defp queues do
-    case Axonn.Config.get_env(:axonn, Oban, [])[:queues] do
+    case Axonn.Config.get_env(Axonn.Config.product_app(), Oban, [])[:queues] do
       queues when is_list(queues) -> Keyword.keys(queues)
       _none -> []
     end

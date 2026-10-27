@@ -3,7 +3,7 @@ defmodule Axonn.Webhooks.Inbound do
   An inbound webhook source and the one way its events are received
   (`webhooks/FR-004`): verified, stored once per key, and handled by an
   effect after the commit. The product declares its sources and their
-  verifiers (`platform/FR-035`); `config :axonn, Axonn.Webhooks.Inbound,
+  verifiers (`platform/FR-035`); `config :axonn_platform, Axonn.Webhooks.Inbound,
   sources: %{key => [module:, secret:]}` adds secrets and further sources,
   and its keys win over the declaration's.
   """
@@ -92,7 +92,7 @@ defmodule Axonn.Webhooks.Inbound do
 
   defp config(source) do
     configured =
-      :axonn
+      :axonn_platform
       |> Axonn.Config.get_env(__MODULE__, [])
       |> Keyword.get(:sources, %{})
       |> Map.get(source)

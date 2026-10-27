@@ -5,7 +5,7 @@ defmodule Axonn.Accounts.Notification.Telegram do
   one URL button, through `Axonn.Http`. A 403 is `{:gone, :blocked}`, a 429
   `{:retry_after, seconds}`.
 
-  Configured by `config :axonn, Axonn.Accounts.Notification.Telegram,
+  Configured by `config :axonn_platform, Axonn.Accounts.Notification.Telegram,
   bot_token:, bot_username:, webhook_secret:, operator_chat_id:`; a release without a bot token
   has no Telegram channel.
   """
@@ -100,5 +100,5 @@ defmodule Axonn.Accounts.Notification.Telegram do
 
   defp retry_after(_body), do: 1
 
-  defp config(key), do: :axonn |> Axonn.Config.get_env(__MODULE__, []) |> Keyword.get(key)
+  defp config(key), do: :axonn_platform |> Axonn.Config.get_env(__MODULE__, []) |> Keyword.get(key)
 end

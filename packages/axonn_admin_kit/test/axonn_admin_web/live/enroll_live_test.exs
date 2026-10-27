@@ -108,7 +108,7 @@ defmodule AxonnAdminWeb.EnrollLiveTest do
   @tag subject: "AxonnAdminWeb.EnrollLive/with-password-sign-in-off-enrolls-with"
   test "with password sign-in off, enrolls with a passkey and spends the link",
        %{conn: conn} = ctx do
-    with_config(:axonn, operator_password_auth?: false)
+    with_config(:axonn_platform, operator_password_auth?: false)
 
     {:ok, view, _html} = live(conn, ctx.path)
     refute has_element?(view, "#enroll-form")

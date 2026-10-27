@@ -66,7 +66,7 @@ end
 ```
 
 ```elixir
-config :axonn, Axonn.Tenancy.Lifecycle,
+config :axonn_platform, Axonn.Tenancy.Lifecycle,
   participants: [
     Axonn.Billing.TenantLifecycle,
     Axonn.Accounts.TenantLifecycle,

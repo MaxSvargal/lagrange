@@ -10,7 +10,7 @@ defmodule Axonn.ModelAccess.PlanCap do
   """
   @moduledoc tier: :internal
   use Ash.Resource,
-    otp_app: :axonn,
+    otp_app: :axonn_model_access,
     domain: Axonn.ModelAccess,
     data_layer: AshPostgres.DataLayer,
     fragments: [Axonn.Resource.PlatformRepo],

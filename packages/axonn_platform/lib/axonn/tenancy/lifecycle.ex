@@ -2,7 +2,7 @@ defmodule Axonn.Tenancy.Lifecycle do
   @moduledoc """
   The steps of a tenant's lifecycle that other contexts join
   (`platform/FR-013`). Participants are listed, in order, under
-  `config :axonn, Axonn.Tenancy.Lifecycle, participants: [...]` and
+  `config :axonn_platform, Axonn.Tenancy.Lifecycle, participants: [...]` and
   implement the callbacks they need.
 
   `offboarding` and `offboarded` run inside the action's transaction and may
@@ -47,7 +47,7 @@ defmodule Axonn.Tenancy.Lifecycle do
 
   @doc "The configured participants, in order."
   @spec participants() :: [module()]
-  def participants, do: Axonn.Config.get_env(:axonn, __MODULE__, [])[:participants] || []
+  def participants, do: Axonn.Config.get_env(:axonn_platform, __MODULE__, [])[:participants] || []
 
   @doc """
   Runs `step` with `args` on every participant that implements it, in order,

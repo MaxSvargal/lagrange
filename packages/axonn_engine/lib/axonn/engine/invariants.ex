@@ -26,7 +26,7 @@ defmodule Axonn.Engine.Invariants do
   @doc """
   The rules, in the order a pass runs them: the configured pipeline's
   `lifecycle invariants`. A test may replace them with
-  `config :axonn, #{inspect(__MODULE__)}, rules: [...]`.
+  `config :axonn_engine, #{inspect(__MODULE__)}, rules: [...]`.
   """
   @spec rules() :: [module()]
   def rules,
@@ -51,7 +51,7 @@ defmodule Axonn.Engine.Invariants do
   Checks `run_id`'s rules in a task of its own, for a caller that has just
   committed a transition. Always `:ok`, whatever the task does.
 
-  Off when `config :axonn, #{inspect(__MODULE__)}, after_transition: false`:
+  Off when `config :axonn_engine, #{inspect(__MODULE__)}, after_transition: false`:
   the test config, so a test's own records are not repaired underneath it
   by a check it did not ask for. A test of the check turns it on.
   """

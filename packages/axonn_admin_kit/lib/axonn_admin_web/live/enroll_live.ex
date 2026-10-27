@@ -21,7 +21,7 @@ defmodule AxonnAdminWeb.EnrollLive do
     socket =
       socket
       |> assign(:page_title, "Set up your admin access")
-      |> assign(:password_auth?, Axonn.Config.get_env(:axonn, :operator_password_auth?) == true)
+      |> assign(:password_auth?, Axonn.Config.get_env(:axonn_platform, :operator_password_auth?) == true)
       |> assign(:token, params["token"])
       |> assign(:secret, nil)
 

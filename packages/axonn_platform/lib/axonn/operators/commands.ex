@@ -116,12 +116,12 @@ defmodule Axonn.Operators.Commands do
 
   @doc """
   The admin origin's enrollment URL for `token`. The origin is
-  `config :axonn, :admin_base_url`, which `runtime.exs` sets from
+  `config :axonn_platform, :admin_base_url`, which `runtime.exs` sets from
   `AXONN_ADMIN_HOST`.
   """
   @spec enrollment_url(String.t()) :: String.t()
   def enrollment_url(token) do
-    Axonn.Config.fetch_env!(:axonn, :admin_base_url)
+    Axonn.Config.fetch_env!(:axonn_platform, :admin_base_url)
     |> URI.parse()
     |> URI.append_path("/enroll")
     |> URI.append_query(URI.encode_query(%{"token" => token}))

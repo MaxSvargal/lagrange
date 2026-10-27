@@ -7,7 +7,7 @@ defmodule Axonn.Billing.CreditGrant do
   left and refunds the payment at the provider (`billing/FR-025`).
   """
   use Ash.Resource,
-    otp_app: :axonn,
+    otp_app: :axonn_platform,
     domain: Axonn.Billing,
     data_layer: AshPostgres.DataLayer,
     fragments: [Axonn.Resource.PlatformRepo],

@@ -25,14 +25,7 @@ defmodule Axonn.Promoted.ManageTenantsFromTheAdmin.ManageTenants.Support do
   were after it.
   """
   def operator_auth(_context) do
-    previous = Application.get_env(:axonn, :operator_password_auth?)
-    Application.put_env(:axonn, :operator_password_auth?, true)
-
-    ExUnit.Callbacks.on_exit(fn ->
-      if is_nil(previous),
-        do: Application.delete_env(:axonn, :operator_password_auth?),
-        else: Application.put_env(:axonn, :operator_password_auth?, previous)
-    end)
+    AxonnTestKit.State.global_config(:axonn_platform, operator_password_auth?: true)
 
     :ok
   end

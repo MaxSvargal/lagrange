@@ -116,7 +116,7 @@ defmodule Axonn.Billing.Conversion do
         nil -> ""
       end
 
-    req_options = :axonn |> Axonn.Config.get_env(Billing, []) |> Keyword.get(:req_options, [])
+    req_options = :axonn_platform |> Axonn.Config.get_env(Billing, []) |> Keyword.get(:req_options, [])
     Request.request(method, path, secret, Keyword.put(opts, :req_options, req_options))
   end
 end

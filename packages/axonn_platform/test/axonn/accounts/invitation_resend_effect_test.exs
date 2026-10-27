@@ -15,7 +15,7 @@ defmodule Axonn.Accounts.InvitationResendEffectTest do
   @reason %{operator_reason: "the invitee lost the mail"}
 
   setup do
-    AxonnTestKit.Config.with_config(:axonn, operator_password_auth?: true)
+    AxonnTestKit.Config.with_config(:axonn_platform, operator_password_auth?: true)
     tenant = Generators.Tenancy.active_tenant()
     email = "resent-#{System.unique_integer([:positive])}@example.test"
     %{operator: operator!(), invitation: Accounts.invite!(email, tenant.id, authorize?: false)}

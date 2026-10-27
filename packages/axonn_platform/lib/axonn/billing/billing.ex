@@ -8,7 +8,7 @@ defmodule Axonn.Billing do
   tenant keeps its plan.
   """
   use Axonn.Domain,
-    ash: [otp_app: :axonn],
+    ash: [otp_app: :axonn_platform],
     boundary: [check: [in: false, out: false]]
 
   require Ash.Query
@@ -109,7 +109,7 @@ defmodule Axonn.Billing do
   @spec secret_key() :: Axonn.Billing.Secret.t() | nil
   def secret_key, do: Keyword.get(config(), :secret_key)
 
-  defp config, do: Axonn.Config.get_env(:axonn, __MODULE__, [])
+  defp config, do: Axonn.Config.get_env(:axonn_platform, __MODULE__, [])
 
   @doc "PubSub topic a tenant's billing screens listen on."
   @spec topic(Ash.UUID.t()) :: String.t()
@@ -494,10 +494,10 @@ defmodule Axonn.Billing do
 
   @doc """
   Where a buyer of a plan sold by contact is sent (`billing/FR-009`), a URL
-  such as `mailto:`; `config :axonn, :sales_contact_url`, nil when unset.
+  such as `mailto:`; `config :axonn_platform, :sales_contact_url`, nil when unset.
   """
   @spec sales_contact() :: String.t() | nil
-  def sales_contact, do: Axonn.Config.get_env(:axonn, :sales_contact_url)
+  def sales_contact, do: Axonn.Config.get_env(:axonn_platform, :sales_contact_url)
 
   @doc "The Oban crontab of this context's sweeps."
   @spec crontab() :: [{String.t(), module()}]

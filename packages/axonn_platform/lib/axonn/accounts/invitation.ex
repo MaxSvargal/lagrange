@@ -29,7 +29,7 @@ defmodule Axonn.Accounts.Invitation do
   `tenant_id` or clear `accepted_at`.
   """
   use Ash.Resource,
-    otp_app: :axonn,
+    otp_app: :axonn_platform,
     domain: Axonn.Accounts,
     data_layer: AshPostgres.DataLayer,
     fragments: [Axonn.Resource.PlatformRepo],

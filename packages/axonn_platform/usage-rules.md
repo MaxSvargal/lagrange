@@ -34,7 +34,7 @@ Axonn.Assets.list_assets_for_project(project_id, scope: scope)
 ## The platform names no product
 
 Platform code never names a product module. Products join through
-configuration and behaviours: `config :axonn, product:`, lifecycle
+configuration and behaviours: `config :axonn_platform, product:`, lifecycle
 participants, a payment provider, inbound sources, webhook catalogues.
 
 ## No external call inside a transaction

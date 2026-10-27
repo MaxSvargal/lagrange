@@ -11,7 +11,7 @@ defmodule AxonnAdminWeb.SessionController do
 
   def new(conn, _params) do
     render(conn, :new,
-      password_auth?: Axonn.Config.get_env(:axonn, :operator_password_auth?, false) == true
+      password_auth?: Axonn.Config.get_env(:axonn_platform, :operator_password_auth?, false) == true
     )
   end
 

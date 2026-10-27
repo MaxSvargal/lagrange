@@ -93,7 +93,7 @@ defmodule Axonn.Mailer.UnisenderGo.Credential do
   end
 
   defp setting(name) do
-    :axonn
+    :axonn_platform
     |> Axonn.Config.get_env(__MODULE__, [])
     |> Keyword.get(name)
   end

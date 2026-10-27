@@ -7,7 +7,7 @@ defmodule Axonn.Operators.AuditEvent do
   console or bulk action rewrites history.
   """
   use Ash.Resource,
-    otp_app: :axonn,
+    otp_app: :axonn_platform,
     domain: Axonn.Operators,
     data_layer: AshPostgres.DataLayer,
     fragments: [Axonn.Resource.PlatformRepo],

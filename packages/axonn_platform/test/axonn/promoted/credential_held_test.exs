@@ -52,7 +52,7 @@ defmodule Axonn.Promoted.HoldMailWhileItsCredentialIsRefused.CredentialHeldTest 
   defp hours_ago(hours), do: DateTime.add(DateTime.utc_now(), -hours * @hour, :second)
 
   defp unconfigured do
-    AxonnTestKit.Config.without_config(:axonn, [Credential])
+    AxonnTestKit.Config.without_config(:axonn_platform, [Credential])
   end
 
   describe "accounts/FR-009/S4" do

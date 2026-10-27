@@ -18,7 +18,7 @@ defmodule Mix.Tasks.Ops.ReferenceLayers do
 
   @impl Mix.Task
   def run(argv) do
-    domains = Application.fetch_env!(:axonn, :ash_domains)
+    domains = Ops.Gates.Runs.ash_domains()
     references = ReferenceLayers.relationships(domains)
 
     reverse =

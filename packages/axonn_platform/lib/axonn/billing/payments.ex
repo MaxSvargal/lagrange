@@ -6,7 +6,7 @@ defmodule Axonn.Billing.Payments do
   notification. Amounts are minor units; nothing here marks anything paid
   except through `AxonnPayments.Notification`, from the fetched payment.
 
-  The provider is `config :axonn, Axonn.Billing.Payments, provider:` when
+  The provider is `config :axonn_platform, Axonn.Billing.Payments, provider:` when
   set, else the product declaration's `payments` when it is a payments
   provider, else the first one the package offers in the release's currency.
   """
@@ -17,7 +17,7 @@ defmodule Axonn.Billing.Payments do
   @doc "The release's payments provider, or nil when none is set up: the first `offered/1`."
   @spec provider(map()) :: module() | nil
   def provider(identity \\ Axonn.Product.Declaration.identity()) do
-    case Keyword.fetch(Axonn.Config.get_env(:axonn, __MODULE__, []), :provider) do
+    case Keyword.fetch(Axonn.Config.get_env(:axonn_platform, __MODULE__, []), :provider) do
       {:ok, provider} -> provider
       :error -> identity |> offered() |> List.first()
     end
@@ -26,12 +26,12 @@ defmodule Axonn.Billing.Payments do
   @doc """
   The providers a checkout offers, in order (`billing/FR-030`): each one
   configured that takes the release's currency or has a rate for it, the
-  product's declared provider first. `config :axonn, Axonn.Billing.Payments,
+  product's declared provider first. `config :axonn_platform, Axonn.Billing.Payments,
   providers:` or `provider:` sets the list outright.
   """
   @spec offered(map()) :: [module()]
   def offered(identity \\ Axonn.Product.Declaration.identity()) do
-    config = Axonn.Config.get_env(:axonn, __MODULE__, [])
+    config = Axonn.Config.get_env(:axonn_platform, __MODULE__, [])
     currency = Axonn.Billing.currency(identity)
 
     cond do

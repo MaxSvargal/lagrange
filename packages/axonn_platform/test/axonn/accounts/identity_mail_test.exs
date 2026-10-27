@@ -13,7 +13,7 @@ defmodule Axonn.Accounts.IdentityMailTest do
 
   setup do
     Stub.bind()
-    AxonnTestKit.Config.with_config(:axonn, %{Credential => [key: "stub-key"]})
+    AxonnTestKit.Config.with_config(:axonn_platform, %{Credential => [key: "stub-key"]})
     :ok
   end
 

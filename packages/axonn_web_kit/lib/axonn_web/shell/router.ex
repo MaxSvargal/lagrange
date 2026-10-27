@@ -6,7 +6,7 @@ defmodule AxonnWeb.Shell.Router do
 
       use AshAuthentication.Phoenix.Router
       import AxonnWeb.Shell.Router
-      shell_pipelines otp_app: :axonn
+      shell_pipelines otp_app: :axonn_platform
 
   Pipelines: `:browser` (`:browser_session` then `:browser_user`, split for a
   product plug between them), `:require_member` (a signed-in person),

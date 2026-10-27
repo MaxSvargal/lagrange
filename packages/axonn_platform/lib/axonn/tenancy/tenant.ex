@@ -11,7 +11,7 @@ defmodule Axonn.Tenancy.Tenant do
   action, which makes the lifecycle enforceable.
   """
   use Ash.Resource,
-    otp_app: :axonn,
+    otp_app: :axonn_platform,
     domain: Axonn.Tenancy,
     data_layer: AshPostgres.DataLayer,
     fragments: [Axonn.Resource.PlatformRepo],
@@ -187,7 +187,7 @@ defmodule Axonn.Tenancy.Tenant do
   # adds no foreign key: it only names the join. The member resource is
   # configured, so Tenancy names no higher context (`platform/FR-012`).
   relationships do
-    has_many :memberships, Application.compile_env!(:axonn, [__MODULE__, :member_resource]) do
+    has_many :memberships, Application.compile_env!(:axonn_platform, [__MODULE__, :member_resource]) do
       destination_attribute(:tenant_id)
       public?(false)
     end
@@ -562,7 +562,7 @@ defmodule Axonn.Tenancy.Tenant do
     # Platform-funded tokens in each tenant's current period.
     calculate :period_platform_tokens,
               :integer,
-              Application.compile_env!(:axonn, [__MODULE__, :period_platform_tokens]) do
+              Application.compile_env!(:axonn_platform, [__MODULE__, :period_platform_tokens]) do
       public?(true)
     end
   end

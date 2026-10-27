@@ -18,7 +18,7 @@ if config_env() == :test do
   config :axonn_engine, Axonn.Engine, pipelines: Axonn.Engine.Test.Pipelines
   config :axonn_engine, Axonn.Engine.Tenants.ActiveCache, ttl_ms: 0
 
-  config :axonn, :pipelines, [Axonn.Engine.Test.CausePipeline]
+  config :axonn_engine, :pipelines, [Axonn.Engine.Test.CausePipeline]
 end
 
 if config_env() == :test and Mix.Project.config()[:app] in [:axonn_engine, :axonn_test_kit_web, :reelsberry] do
@@ -56,7 +56,7 @@ if config_env() == :test and Mix.Project.config()[:app] in [:axonn_engine, :axon
     pubsub: Axonn.Platform.PubSub,
     task_supervisor: Axonn.Engine.TaskSupervisor
 
-  config :axonn, :spend_bound_consulters, %{
+  config :axonn_platform, :spend_bound_consulters, %{
     run_budget: [Axonn.Engine.Budget, Axonn.Engine.Roles.Model],
     hard_limit: [Axonn.Engine.Budget]
   }

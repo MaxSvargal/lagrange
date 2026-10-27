@@ -195,18 +195,18 @@ defmodule Axonn.Metering.OffboardingRetentionTest do
       #
       # ⚠️ Restored in `try/after`, not `on_exit`: the key is global app env,
       # and a deferred restore leaves sibling tests deriving under the wrong key.
-      original = Axonn.Config.get_env(:axonn, DeidentifyTenantRecords)
+      original = Axonn.Config.get_env(:axonn_platform, DeidentifyTenantRecords)
       under_first_key = DeidentifyTenantRecords.surrogate_for(ctx.ref)
 
       under_second_key =
         try do
-          AxonnTestKit.Config.with_config(:axonn, %{
+          AxonnTestKit.Config.with_config(:axonn_platform, %{
             DeidentifyTenantRecords => [key: "a-completely-different-key-of-sufficient-length!!"]
           })
 
           DeidentifyTenantRecords.surrogate_for(ctx.ref)
         after
-          AxonnTestKit.Config.with_config(:axonn, %{DeidentifyTenantRecords => original})
+          AxonnTestKit.Config.with_config(:axonn_platform, %{DeidentifyTenantRecords => original})
         end
 
       refute under_first_key == under_second_key,
@@ -262,7 +262,7 @@ defmodule Axonn.Metering.OffboardingRetentionTest do
       # stays true if the ordering, the transaction, or both are rearranged.
       consumption_record(ctx, amount: "1.00", quantity: 1)
 
-      original = Axonn.Config.get_env(:axonn, DeidentifyTenantRecords)
+      original = Axonn.Config.get_env(:axonn_platform, DeidentifyTenantRecords)
 
       {:ok, tenant} = Tenancy.offboard_tenant(ctx.tenant, actor: ctx.admin)
 
@@ -273,13 +273,13 @@ defmodule Axonn.Metering.OffboardingRetentionTest do
       # Ash wraps a raise from a `before_action` hook in `Ash.Error.Unknown`;
       # what matters is that finalizing did not succeed.
       try do
-        AxonnTestKit.Config.with_config(:axonn, %{DeidentifyTenantRecords => [key: nil]})
+        AxonnTestKit.Config.with_config(:axonn_platform, %{DeidentifyTenantRecords => [key: nil]})
 
         assert_raise Ash.Error.Unknown, fn ->
           Tenancy.finalize_offboarding(tenant, actor: ctx.admin)
         end
       after
-        AxonnTestKit.Config.with_config(:axonn, %{DeidentifyTenantRecords => original})
+        AxonnTestKit.Config.with_config(:axonn_platform, %{DeidentifyTenantRecords => original})
       end
 
       # No per-tenant schema exists, so the store cannot be

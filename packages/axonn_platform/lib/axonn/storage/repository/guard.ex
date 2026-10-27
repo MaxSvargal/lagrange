@@ -116,7 +116,7 @@ defmodule Axonn.Storage.Repository.Guard do
 
         A node that will never touch a workspace can turn this off with:
 
-            config :axonn, #{inspect(__MODULE__)}, verify_at_boot?: false
+            config :axonn_platform, #{inspect(__MODULE__)}, verify_at_boot?: false
 
         `config/test.exs` does exactly that unless AXONN_INTEGRATION_GIT=1 says \
         the run means to use git.
@@ -133,7 +133,7 @@ defmodule Axonn.Storage.Repository.Guard do
   """
   @spec verify_at_boot?() :: boolean()
   def verify_at_boot? do
-    :axonn
+    :axonn_platform
     |> Axonn.Config.get_env(__MODULE__, [])
     |> Keyword.get(:verify_at_boot?, true)
   end

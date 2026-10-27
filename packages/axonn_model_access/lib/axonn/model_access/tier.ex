@@ -12,7 +12,7 @@ defmodule Axonn.ModelAccess.Tier do
   `Axonn.Engine.Profiles.Loader` keeps the shipped binding in its place.
   """
   use Ash.Resource,
-    otp_app: :axonn,
+    otp_app: :axonn_model_access,
     domain: Axonn.ModelAccess,
     data_layer: AshPostgres.DataLayer,
     fragments: [Axonn.Resource.PlatformRepo],

@@ -44,7 +44,7 @@ and `axonn_payments`, and on no umbrella app and not on `axonn_engine`.
 
 ```elixir
 # config/config.exs
-config :axonn, product: MyApp.Product
+config :axonn_platform, product: MyApp.Product
 
 config :axonn_platform, Axonn.Platform,
   pubsub: MyApp.PubSub,
@@ -55,13 +55,13 @@ config :axonn_resource,
   tenant_source: Axonn.Tenancy,
   effects_outbox: Axonn.Effects.Outbox
 
-config :axonn, Axonn.Tenancy.Tenant,
+config :axonn_platform, Axonn.Tenancy.Tenant,
   member_resource: Axonn.Accounts.Membership,
   period_platform_tokens: Axonn.Billing.Calculations.PeriodPlatformTokens
 
-config :axonn, Axonn.Assets.Asset, project_resource: MyApp.Projects.Project
+config :axonn_platform, Axonn.Assets.Asset, project_resource: MyApp.Projects.Project
 
-config :axonn, Axonn.Tenancy.Lifecycle,
+config :axonn_platform, Axonn.Tenancy.Lifecycle,
   participants: [
     Axonn.Billing.TenantLifecycle,
     Axonn.Accounts.TenantLifecycle,

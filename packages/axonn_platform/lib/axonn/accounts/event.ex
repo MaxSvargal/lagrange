@@ -16,7 +16,7 @@ defmodule Axonn.Accounts.Event do
   bypass; members read one organization through `:for_tenant`.
   """
   use Ash.Resource,
-    otp_app: :axonn,
+    otp_app: :axonn_platform,
     domain: Axonn.Accounts,
     data_layer: AshPostgres.DataLayer,
     fragments: [Axonn.Resource.PlatformRepo],

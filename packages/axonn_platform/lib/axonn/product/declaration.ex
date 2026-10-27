@@ -1,7 +1,7 @@
 defmodule Axonn.Product.Declaration do
   @moduledoc """
   The release's product declaration, read once at boot from the module
-  `config :axonn, product:` names and held in `:persistent_term`
+  `config :axonn_platform, product:` names and held in `:persistent_term`
   (`platform/FR-035/S4`). Platform services read it here, never by naming
   the product.
   """
@@ -25,7 +25,7 @@ defmodule Axonn.Product.Declaration do
   @doc "Reads the configured product's declaration and caches it."
   @spec load!() :: t()
   def load! do
-    product = Axonn.Config.fetch_env!(:axonn, :product)
+    product = Axonn.Config.fetch_env!(:axonn_platform, :product)
 
     declaration = %{
       product: product,

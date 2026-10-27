@@ -1,7 +1,7 @@
 defmodule Axonn.Accounts do
   @moduledoc "The accounts domain: users, organizations, memberships, invitations and their tokens (`accounts`)."
   use Axonn.Domain,
-    ash: [otp_app: :axonn],
+    ash: [otp_app: :axonn_platform],
     boundary: [check: [in: false, out: false]]
 
   @doc """

@@ -9,7 +9,7 @@ defmodule Axonn.Accounts.MessengerLink do
   `offer`'s `__metadata__.token`.
   """
   use Ash.Resource,
-    otp_app: :axonn,
+    otp_app: :axonn_platform,
     domain: Axonn.Accounts,
     data_layer: AshPostgres.DataLayer,
     fragments: [Axonn.Resource.PlatformRepo],

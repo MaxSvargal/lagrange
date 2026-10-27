@@ -20,13 +20,13 @@ defmodule Axonn.Storage.ObjectsTest do
   # discards what `config/test.exs` set, so the first test to run it leaves
   # every later test in the whole suite unconfigured.
   defp with_configuration(replacement, fun) do
-    previous = Axonn.Config.get_env(:axonn, Objects)
-    AxonnTestKit.Config.with_config(:axonn, %{Objects => replacement})
+    previous = Axonn.Config.get_env(:axonn_platform, Objects)
+    AxonnTestKit.Config.with_config(:axonn_platform, %{Objects => replacement})
 
     try do
       fun.()
     after
-      AxonnTestKit.Config.with_config(:axonn, %{Objects => previous})
+      AxonnTestKit.Config.with_config(:axonn_platform, %{Objects => previous})
     end
   end
 

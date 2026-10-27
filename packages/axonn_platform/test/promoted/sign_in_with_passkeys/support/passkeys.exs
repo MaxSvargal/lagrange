@@ -163,17 +163,8 @@ defmodule Axonn.Promoted.SignInWithPasskeys.Passkeys do
   end
 
   @doc "Puts `key` in the `:axonn` env for the rest of the test."
-  def put_axonn_env(key, value) do
-    previous = Application.fetch_env(:axonn, key)
-    Application.put_env(:axonn, key, value)
-
-    ExUnit.Callbacks.on_exit(fn ->
-      case previous do
-        {:ok, value} -> Application.put_env(:axonn, key, value)
-        :error -> Application.delete_env(:axonn, key)
-      end
-    end)
-  end
+  def put_platform_env(key, value),
+    do: AxonnTestKit.State.global_config(:axonn_platform, [{key, value}])
 
   @doc "The base64url field of a JSON options map, as bytes."
   def bytes(b64) when is_binary(b64), do: Soft.unb64(b64)

@@ -25,7 +25,7 @@ config :axonn_resource, effects_outbox: Axonn.Effects.Outbox
 - Publish inside the transaction of the change that caused the event, so
   the event exists exactly when the change does.
 - An event type must be in a catalogue:
-  `config :axonn, Axonn.Webhooks, catalogues: [MyApp.WebhookEvents]`, where
+  `config :axonn_platform, Axonn.Webhooks, catalogues: [MyApp.WebhookEvents]`, where
   `MyApp.WebhookEvents.event_types/0` returns the type strings.
 - `data` is a JSON map. Never put a secret or a person's private content
   in it.
@@ -54,7 +54,7 @@ end
 ```
 
 - Declare the source in the product's `inbound` section, and add its
-  secret under `config :axonn, Axonn.Webhooks.Inbound, sources:
+  secret under `config :axonn_platform, Axonn.Webhooks.Inbound, sources:
   %{"acme" => [module: MyApp.Inbound.Acme, secret: secret]}`.
 - `verify/3` sees the raw body. Never parse before verifying.
 - `idempotency_key/1` must be the provider's event id, so a redelivery is

@@ -33,7 +33,7 @@ defmodule Axonn.Billing.KeepPaidTenantsPaidTest do
   end
 
   setup do
-    AxonnTestKit.Config.with_config(:axonn, [
+    AxonnTestKit.Config.with_config(:axonn_platform, [
       {Axonn.Billing.Payments, provider: AxonnPayments.Providers.Fake}
     ])
   end

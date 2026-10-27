@@ -182,23 +182,20 @@ defmodule Ops.Gates.Runs do
   @spec codegen_args(String.t()) :: [String.t()]
   def codegen_args(dir) do
     {^dir, app} = List.keyfind(@codegen_projects, dir, 0)
-    lower = for {_, other} <- @codegen_projects, other != :axonn, other != app, do: other
-
-    domains =
-      if app == :axonn,
-        do: Application.get_env(:axonn, :ash_domains, []) -- Enum.flat_map(lower, &domains_of/1),
-        else: domains_of(app)
 
     [
       "--check",
       "--domains",
-      Enum.map_join(domains, ",", &inspect/1),
+      Enum.map_join(domains_of(app), ",", &inspect/1),
       "--snapshot-path",
       Path.join([@root, dir, "priv/resource_snapshots"]),
       "--migration-path",
       Path.join([@root, dir, "priv/repo/migrations"])
     ]
   end
+
+  @doc "Every Ash domain the projects that own migrations name."
+  def ash_domains, do: @codegen_projects |> Enum.flat_map(&domains_of(elem(&1, 1))) |> Enum.uniq()
 
   defp domains_of(app), do: Application.get_env(app, :ash_domains, [])
 

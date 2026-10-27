@@ -66,7 +66,7 @@ defmodule Axonn.Storage.Objects do
   """
   @spec config() :: keyword()
   def config do
-    Axonn.Config.get_env(:axonn, __MODULE__, [])
+    Axonn.Config.get_env(:axonn_platform, __MODULE__, [])
   end
 
   @doc """
@@ -255,7 +255,7 @@ defmodule Axonn.Storage.Objects do
 
   @doc """
   The size ceiling for one kind of object, in bytes (`assets/FR-015`), from
-  `config :axonn, Axonn.Storage.Objects, ceilings: [kind: bytes]`. A kind with
+  `config :axonn_platform, Axonn.Storage.Objects, ceilings: [kind: bytes]`. A kind with
   none configured keeps `max_bytes/0`.
   """
   @spec ceiling(kind()) :: pos_integer()

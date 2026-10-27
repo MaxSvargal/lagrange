@@ -42,7 +42,7 @@ defmodule Axonn.Resource.StringLengthCountingTest do
   # bare letters, which a pattern refuses for its own reason, so either
   # property would pass or fail on the pattern rather than on the count.
   defp bounded_string_attributes do
-    for domain <- Application.fetch_env!(:axonn, :ash_domains),
+    for domain <- Axonn.Config.ash_domains(:axonn_platform),
         resource <- Ash.Domain.Info.resources(domain),
         attribute <- Ash.Resource.Info.attributes(resource),
         attribute.type in [Ash.Type.String, Ash.Type.CiString],

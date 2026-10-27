@@ -23,7 +23,7 @@ defmodule Axonn.Tenancy.AdminListTest do
   @load [:member_count, :period_platform_tokens]
 
   setup do
-    AxonnTestKit.Config.with_config(:axonn, operator_password_auth?: true)
+    AxonnTestKit.Config.with_config(:axonn_platform, operator_password_auth?: true)
     %{operator: operator!()}
   end
 

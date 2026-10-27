@@ -23,7 +23,7 @@ defmodule Axonn.Operators.OperatorConcurrencyTest do
   @password "operator-horse-battery-staple"
 
   setup do
-    AxonnTestKit.Config.with_config(:axonn, operator_password_auth?: true)
+    AxonnTestKit.Config.with_config(:axonn_platform, operator_password_auth?: true)
   end
 
   defp enrolled_operator do

@@ -10,7 +10,7 @@ and behaviours, and the engine that runs them.
 - `use Axonn.Engine.Flow` for a durable process of steps: `step`, `map`,
   `wait`, `branch` and child `flow`s, each step a module implementing
   `Axonn.Engine.Flow.Step`. A flow takes every pipeline section too.
-- Register the module in `config :axonn, :pipelines`; the engine runs only
+- Register the module in `config :axonn_engine, :pipelines`; the engine runs only
   registered declarations.
 
 ## Declare, never infer

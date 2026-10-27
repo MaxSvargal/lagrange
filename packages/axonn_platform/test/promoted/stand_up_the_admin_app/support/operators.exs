@@ -8,7 +8,7 @@ defmodule Axonn.Promoted.StandUpTheAdminApp.StandUpAdmin.Operators do
   hand. A fixture that wrote one would keep passing after the real path
   broke.
 
-  The password flag (`config :axonn, :operator_password_auth?`) is global, so
+  The password flag (`config :axonn_platform, :operator_password_auth?`) is global, so
   every module that uses this is `async: false`.
 
   ## TOTP codes
@@ -34,12 +34,7 @@ defmodule Axonn.Promoted.StandUpTheAdminApp.StandUpAdmin.Operators do
 
   @doc "Sets the password flag for the rest of the test, restoring it after."
   def password_auth(on?) do
-    previous = Application.get_env(:axonn, :operator_password_auth?)
-    Application.put_env(:axonn, :operator_password_auth?, on?)
-
-    ExUnit.Callbacks.on_exit(fn ->
-      Application.put_env(:axonn, :operator_password_auth?, previous)
-    end)
+    AxonnTestKit.Config.with_config(:axonn_platform, operator_password_auth?: on?)
   end
 
   @doc "Runs an operator mix task in this process; returns `{info, error}` lines."

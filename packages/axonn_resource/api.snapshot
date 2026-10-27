@@ -63,10 +63,13 @@ dsl Axonn.Resource.Verification section verification
 fun Axonn.AshOpts.take/1
 fun Axonn.AshOpts.take_or_unauthorized/1
 fun Axonn.Checksum.sha256/1
+fun Axonn.Config.ash_domains/0
+fun Axonn.Config.ash_domains/1
 fun Axonn.Config.fetch_env!/2
 fun Axonn.Config.fetch_env/2
 fun Axonn.Config.get_env/2
 fun Axonn.Config.get_env/3
+fun Axonn.Config.product_app/0
 fun Axonn.Env.all/0
 fun Axonn.Env.child/0
 fun Axonn.Env.get/1

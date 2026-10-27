@@ -51,8 +51,8 @@ defmodule Axonn.Tenancy.ContentDeclaredTest do
   end
 
   defp resources do
-    configured = Application.fetch_env!(:axonn, :ash_domains)
-    extra = Application.get_env(:axonn, :tenant_content_domains, [])
+    configured = Axonn.Config.ash_domains(:axonn_platform)
+    extra = Application.get_env(:axonn_platform, :tenant_content_domains, [])
     Enum.flat_map(configured ++ extra, &Ash.Domain.Info.resources/1)
   end
 

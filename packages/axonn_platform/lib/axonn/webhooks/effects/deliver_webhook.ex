@@ -154,5 +154,5 @@ defmodule Axonn.Webhooks.Effects.DeliverWebhook do
 
   defp disable_after, do: Keyword.get(config(), :disable_after, @disable_after)
 
-  defp config, do: Axonn.Config.get_env(:axonn, Axonn.Webhooks, [])
+  defp config, do: Axonn.Config.get_env(:axonn_platform, Axonn.Webhooks, [])
 end

@@ -3,7 +3,7 @@ import Config
 config :ash, default_string_length_count: :codepoints
 config :ash_oban, pro?: false
 
-config :axonn, product: <%= @module %>.Product
+config :axonn_platform, product: <%= @module %>.Product
 
 config :<%= @app %>,
   ecto_repos: [<%= @module %>.Repo],
@@ -70,7 +70,7 @@ config :axonn_engine, :readers, %{
   run_kind: {Axonn.Engine.Run.Kind, :expression, 2}
 }
 
-config :axonn, :spend_bound_consulters, %{
+config :axonn_platform, :spend_bound_consulters, %{
   run_budget: [Axonn.Engine.Budget, Axonn.Engine.Roles.Model],
   hard_limit: [Axonn.Engine.Budget]
 }
@@ -92,15 +92,15 @@ config :axonn_engine, Axonn.Engine.Waiting, model: "claude-haiku-4-5-20251001", 
 config :axonn_engine, Axonn.Engine.Workers.CompactRunHistoryWorker, enabled?: false, idle_days: 30
 config :axonn_engine, Axonn.Engine.Invariants, after_transition: false
 
-config :axonn, Axonn.Tenancy.Tenant,
+config :axonn_platform, Axonn.Tenancy.Tenant,
   member_resource: Axonn.Accounts.Membership,
   period_platform_tokens: Axonn.Billing.Calculations.PeriodPlatformTokens
 
-config :axonn, Axonn.Assets.Asset,
+config :axonn_platform, Axonn.Assets.Asset,
   project_resource: Axonn.Platform.Standalone.Project,
   project_table: "hosting_projects"
 
-config :axonn, Axonn.Tenancy.Lifecycle,
+config :axonn_platform, Axonn.Tenancy.Lifecycle,
   participants: [
     Axonn.Billing.TenantLifecycle,
     Axonn.Accounts.TenantLifecycle,

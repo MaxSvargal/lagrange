@@ -28,14 +28,14 @@ defmodule Axonn.Promoted.DeliverSignedWebhooks.InboundTest do
     def idempotency_key(payload), do: payload["id"]
 
     def handle(event) do
-      sources = Axonn.Config.get_env(:axonn, Axonn.Webhooks.Inbound)[:sources]
+      sources = Axonn.Config.get_env(:axonn_platform, Axonn.Webhooks.Inbound)[:sources]
       send(sources["grader"][:test], {:handled, event})
       :ok
     end
   end
 
   setup do
-    AxonnTestKit.Config.with_config(:axonn, %{
+    AxonnTestKit.Config.with_config(:axonn_platform, %{
       Axonn.Webhooks.Inbound => [
         sources: %{"grader" => [module: GraderSource, secret: @secret, test: self()]}
       ]

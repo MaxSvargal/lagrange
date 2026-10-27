@@ -158,7 +158,7 @@ defmodule Ops.ReferenceLayers do
   @impl Gatehouse.Graph.Source
   def edges(_root, _graph) do
     for {source, _name, destination} <-
-          relationships(Application.get_env(:axonn, :ash_domains, [])),
+          relationships(Ops.Gates.Runs.ash_domains()),
         from = context(source),
         to = context(destination),
         from != to do

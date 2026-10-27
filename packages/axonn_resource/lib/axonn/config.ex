@@ -60,4 +60,48 @@ defmodule Axonn.Config do
     @spec fetch_env!(atom(), term()) :: term()
     defdelegate fetch_env!(app, key), to: Application
   end
+
+  @doc """
+  The OTP application of the running product, `config :axonn_platform, :product`;
+  `nil` for a product module no application holds, such as a test's.
+  """
+  @spec product_app() :: atom() | nil
+  def product_app, do: :axonn_platform |> fetch_env!(:product) |> Application.get_application()
+
+  @doc """
+  The Ash domains the running product holds: `ash_domains(product_app())`, or
+  every loaded application's when no application holds the product.
+  """
+  @spec ash_domains() :: [module()]
+  def ash_domains do
+    case product_app() do
+      nil ->
+        Application.loaded_applications()
+        |> Enum.flat_map(&ash_domains(elem(&1, 0)))
+        |> Enum.uniq()
+
+      app ->
+        ash_domains(app)
+    end
+  end
+
+  @doc "The Ash domains `app` and every application it depends on name in their `ash_domains`."
+  @spec ash_domains(atom()) :: [module()]
+  def ash_domains(app) do
+    app
+    |> with_dependencies([])
+    |> Enum.reverse()
+    |> Enum.flat_map(&get_env(&1, :ash_domains, []))
+    |> Enum.uniq()
+  end
+
+  defp with_dependencies(app, seen) do
+    if app in seen do
+      seen
+    else
+      [:applications, :included_applications]
+      |> Enum.flat_map(&List.wrap(Application.spec(app, &1)))
+      |> Enum.reduce([app | seen], &with_dependencies/2)
+    end
+  end
 end

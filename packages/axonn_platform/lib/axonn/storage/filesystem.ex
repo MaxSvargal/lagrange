@@ -52,7 +52,7 @@ defmodule Axonn.Storage.Filesystem do
   """
   @spec root() :: String.t() | nil
   def root do
-    Axonn.Config.get_env(:axonn, __MODULE__, [])
+    Axonn.Config.get_env(:axonn_platform, __MODULE__, [])
     |> Keyword.get(:root)
   end
 

@@ -2,7 +2,7 @@ defmodule AxonnAdminWeb.OperatorEnrollment do
   @moduledoc """
   An enrolled operator, made the way a deployment makes one: the create
   command's link, spent by `:enroll`. Its TOTP secret is fixed here so a test
-  can compute codes. Needs `config :axonn, :operator_password_auth?` on.
+  can compute codes. Needs `config :axonn_platform, :operator_password_auth?` on.
   The `operator` context name (`testing/FR-024`) resolves here.
   """
   alias Axonn.Operators.Commands

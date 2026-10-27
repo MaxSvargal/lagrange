@@ -52,8 +52,8 @@ defmodule Axonn.Platform.Application do
   `domains`.
 
   Options: `:oban`, the Oban config (default `oban_config/2` over
-  `config :<otp_app>, Oban`), and `:otp_app`, the app whose resources
-  authenticate and whose Oban config is read (default the repo's).
+  `config :<otp_app>, Oban`), and `:otp_app`, the app whose Oban config is
+  read (default the repo's).
 
   Raises when a registered flow's step names a queue `:oban` does not run
   (`agents/FR-494`).
@@ -88,12 +88,12 @@ defmodule Axonn.Platform.Application do
         id: :resume_interrupted_steps,
         restart: :temporary
       ),
-      {AshAuthentication.Supervisor, [otp_app: otp_app]}
+      {AshAuthentication.Supervisor, [otp_app: :axonn_platform]}
     ]
   end
 
   defp resume_interrupted_steps do
-    if Axonn.Config.get_env(:axonn, :resume_interrupted_steps?, true),
+    if Axonn.Config.get_env(:axonn_model_access, :resume_interrupted_steps?, true),
       do: Axonn.Engine.Flow.Resume.interrupted()
   end
 end

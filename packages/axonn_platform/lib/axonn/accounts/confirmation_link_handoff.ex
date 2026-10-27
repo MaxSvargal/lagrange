@@ -17,7 +17,7 @@ defmodule Axonn.Accounts.ConfirmationLinkHandoff do
   and nothing is broadcast. Node-local: the interval is one redirect, and a
   lost link is still in the mail. Entries older than `@ttl_ms` are swept.
 
-  `config :axonn, :confirmation_link_on_screen` is on by default while the
+  `config :axonn_platform, :confirmation_link_on_screen` is on by default while the
   platform has no reliable mail service; while on, confirming an address
   proves nothing about owning it. A deployment can turn it off at runtime, so
   readers call `Application.get_env/3` at call time.

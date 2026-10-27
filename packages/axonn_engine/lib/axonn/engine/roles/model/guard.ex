@@ -293,7 +293,7 @@ defmodule Axonn.Engine.Roles.Model.Guard do
       require Logger
 
       Logger.warning(
-        "agents: config :axonn, #{inspect(Model)}, :backend is retired and ignored; " <>
+        "agents: config :axonn_engine, #{inspect(Model)}, :backend is retired and ignored; " <>
           "the delegated CLI is the only backend"
       )
     end

@@ -42,7 +42,7 @@ defmodule Axonn.Accounts.User.Senders.SendNewUserConfirmationEmail do
   # them the account.
   defp hand_to_registrant(user, url, opts) do
     if opts[:confirmation_type] != :identity_link and
-         Axonn.Config.get_env(:axonn, :confirmation_link_on_screen, false) == true do
+         Axonn.Config.get_env(:axonn_platform, :confirmation_link_on_screen, false) == true do
       ConfirmationLinkHandoff.hold(to_string(user.email), url)
     end
   end

@@ -80,12 +80,7 @@ defmodule Ops.MigrationLayers do
   defp changes(%{unknown: unknown}), do: {:unclassified, unknown}
 
   def owners do
-    domains =
-      [:axonn, :axonn_platform, :axonn_engine, :axonn_model_access, :axonn_observability]
-      |> Enum.flat_map(&Application.get_env(&1, :ash_domains, []))
-      |> Enum.uniq()
-
-    for domain <- domains,
+    for domain <- Ops.Gates.Runs.ash_domains(),
         resource <- Ash.Domain.Info.resources(domain),
         Ash.DataLayer.data_layer(resource) == AshPostgres.DataLayer,
         AshPostgres.DataLayer.Info.migrate?(resource),

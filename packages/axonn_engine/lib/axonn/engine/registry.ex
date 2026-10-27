@@ -58,7 +58,7 @@ defmodule Axonn.Engine.Registry do
   def build!(default, pipelines, retired) do
     unless default in pipelines do
       raise ArgumentError,
-            "config :axonn, :pipeline names #{inspect(default)}, which :pipelines does not list"
+            "the default pipeline #{inspect(default)} is not one of :pipelines"
     end
 
     for module <- pipelines, error <- Read.ladder_errors(module), do: raise(error)

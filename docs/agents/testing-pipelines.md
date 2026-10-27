@@ -26,7 +26,7 @@ cheapest that can see its subject:
 * **Case.** `use Axonn.Engine.Test.Case, async: true` checks out the
   sandbox, binds all six engine ports to their fakes for this test and its
   tasks, and gives `scope`, `tenant` and `project`, from the app's
-  `config :axonn, Axonn.Engine.Test, glue:`
+  `config :axonn_engine, Axonn.Engine.Test, glue:`
   (`Axonn.TestSupport.EngineTestGlue`).
 * **Decide.** `decide(:planner, reply, pass: :brief, input: %{...}, plan:
   %{...}, known: %{...})` returns the role's decision: `{:ok, output}`,
@@ -141,7 +141,7 @@ end
   example.
 - `outcome` is `:ok` (default), `:forbidden` or `{:invalid, field}`.
   `expect` matches a map as a subset and a list element by element.
-- `fakes [{Port, script}]` scripts a port's fake (`config :axonn,
+- `fakes [{Port, script}]` scripts a port's fake (`config :axonn_engine,
   Axonn.Examples, fakes:`) for that example only. A companion that
   scripts fakes runs `async: false`: each example resets every fake.
 - `{:given, name, field}` in a `given`'s attrs, `input`, `state` or

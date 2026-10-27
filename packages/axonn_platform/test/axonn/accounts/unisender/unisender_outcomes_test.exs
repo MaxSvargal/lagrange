@@ -25,7 +25,7 @@ defmodule Axonn.Accounts.Unisender.UnisenderOutcomesTest do
 
   setup do
     Axonn.Accounts.Unisender.Support.Stub.bind()
-    AxonnTestKit.Config.with_config(:axonn, %{Credential => [key: "stub-key"]})
+    AxonnTestKit.Config.with_config(:axonn_platform, %{Credential => [key: "stub-key"]})
     :ok
   end
 

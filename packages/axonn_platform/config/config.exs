@@ -17,11 +17,11 @@ config :axonn_platform,
   ]
 
 if config_env() in [:dev, :test] do
-  config :axonn, Axonn.Tenancy.Tenant,
+  config :axonn_platform, Axonn.Tenancy.Tenant,
     member_resource: Axonn.Accounts.Membership,
     period_platform_tokens: Axonn.Billing.Calculations.PeriodPlatformTokens
 
-  config :axonn, Axonn.Assets.Asset,
+  config :axonn_platform, Axonn.Assets.Asset,
     project_resource: Axonn.Platform.Standalone.Project,
     project_table: "hosting_projects"
 
@@ -29,7 +29,7 @@ if config_env() in [:dev, :test] do
 end
 
 if config_env() == :test do
-  config :axonn, Axonn.Storage.Filesystem,
+  config :axonn_platform, Axonn.Storage.Filesystem,
     root: Path.expand("../tmp/test-tenant-storage", __DIR__)
 end
 
@@ -63,7 +63,7 @@ if config_env() == :test do
   config :axonn_resource, Axonn.Verification.Runtime, mode: :assert
   config :axonn_resource, test_isolation: Axonn.Platform.TestSupport.Isolation
 
-  config :axonn, Axonn.Tenancy.Lifecycle,
+  config :axonn_platform, Axonn.Tenancy.Lifecycle,
     participants: [
       Axonn.Billing.TenantLifecycle,
       Axonn.Accounts.TenantLifecycle,
@@ -71,53 +71,40 @@ if config_env() == :test do
       Axonn.Storage.TenantLifecycle
     ]
 
-  config :axonn, Axonn.Webhooks,
+  config :axonn_platform, Axonn.Webhooks,
     catalogues: [Axonn.Platform.TestSupport.EventCatalogue],
     disable_after: 15,
     req_options: [plug: {Req.Test, Axonn.Webhooks.Delivery}, retry: false]
 
-  config :axonn, Axonn.Metering.Bounds,
+  config :axonn_platform, Axonn.Metering.Bounds,
     deduplication_window_ms: 7 * 24 * 60 * 60 * 1_000,
     retention_ms: :indefinite
 
-  config :axonn, Axonn.Metering.Changes.DeidentifyTenantRecords,
+  config :axonn_platform, Axonn.Metering.Changes.DeidentifyTenantRecords,
     key: "dev-only-metering-deidentification-key-not-for-production"
 
-  config :axonn, Axonn.Mailer, adapter: Axonn.Mailer.CaptureAdapter
+  config :axonn_platform, Axonn.Mailer, adapter: Axonn.Mailer.CaptureAdapter
 
-  config :axonn, Axonn.Mailer.UnisenderGo.Credential,
+  config :axonn_platform, Axonn.Mailer.UnisenderGo.Credential,
     key: "test-only-not-a-credential",
     endpoint: "https://go2.unisender.test/ru/transactional/api/v1"
 
-  config :axonn, :confirmation_link_on_screen, true
+  config :axonn_platform, :confirmation_link_on_screen, true
 
-  config :axonn, Axonn.Storage.Objects,
+  config :axonn_platform, Axonn.Storage.Objects,
     endpoint: System.get_env("AXONN_OBJECTS_ENDPOINT") || "http://127.0.0.1:9002",
     bucket: System.get_env("AXONN_OBJECTS_BUCKET") || "axonn-test-assets",
     region: System.get_env("AXONN_OBJECTS_REGION") || "garage",
     access_key_id: System.get_env("AXONN_OBJECTS_ACCESS_KEY_ID") || "GKaxonndev",
     secret_access_key: System.get_env("AXONN_OBJECTS_SECRET_ACCESS_KEY") || "axonndevsecretkey"
 
-  config :axonn, product: Axonn.Platform.Test.FixtureProduct
+  config :axonn_platform, product: Axonn.Platform.Test.FixtureProduct
 
-  config :axonn,
-    ash_domains: [
-      Axonn.Accounts,
-      Axonn.Tenancy,
-      Axonn.Metering,
-      Axonn.Assets,
-      Axonn.Operators,
-      Axonn.Billing,
-      Axonn.Verification,
-      Axonn.Effects,
-      Axonn.Webhooks
-    ]
-
-  config :axonn, :tenant_content_domains, [Axonn.Platform.TestSupport.Notes]
-  config :axonn, token_signing_secret: "KF0XqMgsOnsWhOqcva0dhtmwT+B9jcrT"
-  config :axonn, identity_base_url: "http://localhost:4200"
-  config :axonn, admin_base_url: "https://admin.axonn.test"
-  config :axonn, identity_from: {"Axonn (test)", "noreply@axonn.test"}
+  config :axonn_platform, :tenant_content_domains, [Axonn.Platform.TestSupport.Notes]
+  config :axonn_platform, token_signing_secret: "KF0XqMgsOnsWhOqcva0dhtmwT+B9jcrT"
+  config :axonn_platform, identity_base_url: "http://localhost:4200"
+  config :axonn_platform, admin_base_url: "https://admin.axonn.test"
+  config :axonn_platform, identity_from: {"Axonn (test)", "noreply@axonn.test"}
 
   config :axonn_platform, Axonn.Platform.TestRepo,
     username: "axonn_app",

@@ -351,16 +351,16 @@ defmodule AxonnWeb.AuthController do
     Telemetry.session_ended(user && user.id)
 
     conn
-    # ⚠️ `:axonn`, not `:axonn_web`.
+    # ⚠️ `:axonn_platform`, the app whose `ash_domains` hold `Axonn.Accounts`.
     #
     # `clear_session/2` resolves the resources whose tokens it must revoke from
-    # `Axonn.Config.get_env(otp_app, :ash_domains)`. Under `:axonn_web` that list
-    # is empty and deliberately stays empty (see `AxonnWeb.Router`), so this
+    # `Application.get_env(otp_app, :ash_domains)`. Under any other app that list
+    # names no authenticated resource (see `AxonnWeb.Router`), so this
     # call would drop the cookie and revoke **nothing**: the JWT it discarded
     # would stay valid in `Axonn.Accounts.Token` for its full lifetime. Nothing
     # fails, because the browser has already forgotten the token -- the defect
     # is only visible to someone holding a copy of it.
-    |> clear_session(:axonn)
+    |> clear_session(:axonn_platform)
     |> put_flash(:info, "You are now signed out")
     |> redirect(to: return_to)
   end

@@ -16,7 +16,7 @@ config :axonn_engine, Axonn.Engine,
   meter: Axonn.Engine.Meter.Fake
 
 config :axonn_engine, Axonn.Engine.Roles.Model, verify_at_boot?: false
-config :axonn, Axonn.Storage.Filesystem, root: Path.expand("../tmp/storage", __DIR__)
-config :axonn, Axonn.Mailer, adapter: Swoosh.Adapters.Local
-config :axonn, token_signing_secret: "dev-only-token-signing-secret-0000"
+config :axonn_platform, Axonn.Storage.Filesystem, root: Path.expand("../tmp/storage", __DIR__)
+config :axonn_platform, Axonn.Mailer, adapter: Swoosh.Adapters.Local
+config :axonn_platform, token_signing_secret: "dev-only-token-signing-secret-0000"
 config :swoosh, :api_client, false

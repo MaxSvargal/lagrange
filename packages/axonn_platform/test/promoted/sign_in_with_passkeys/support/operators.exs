@@ -25,12 +25,7 @@ defmodule Axonn.Promoted.SignInWithPasskeys.Operators do
 
   @doc "Sets the password flag for the rest of the test."
   def password_auth(on?) do
-    previous = Application.get_env(:axonn, :operator_password_auth?)
-    Application.put_env(:axonn, :operator_password_auth?, on?)
-
-    ExUnit.Callbacks.on_exit(fn ->
-      Application.put_env(:axonn, :operator_password_auth?, previous)
-    end)
+    AxonnTestKit.Config.with_config(:axonn_platform, operator_password_auth?: on?)
   end
 
   @doc "Creates an operator through the create command; returns `{operator, token}`."

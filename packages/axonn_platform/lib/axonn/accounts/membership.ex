@@ -16,7 +16,7 @@ defmodule Axonn.Accounts.Membership do
   with no policy are refused except to the platform-operator bypass.
   """
   use Ash.Resource,
-    otp_app: :axonn,
+    otp_app: :axonn_platform,
     domain: Axonn.Accounts,
     data_layer: AshPostgres.DataLayer,
     fragments: [Axonn.Resource.PlatformRepo],

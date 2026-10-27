@@ -8,7 +8,7 @@ defmodule Axonn.Operators.Totp do
 
   The secret is stored encrypted with AES-256-GCM
   (`Plug.Crypto.MessageEncryptor`), under keys derived from
-  `config :axonn, :token_signing_secret` with the salt `"operator totp"`.
+  `config :axonn_platform, :token_signing_secret` with the salt `"operator totp"`.
   Rotating that secret makes every stored secret unreadable, and every
   operator re-enrolls through the release commands.
   """
@@ -73,7 +73,7 @@ defmodule Axonn.Operators.Totp do
   end
 
   defp keys do
-    base = Axonn.Config.fetch_env!(:axonn, :token_signing_secret)
+    base = Axonn.Config.fetch_env!(:axonn_platform, :token_signing_secret)
 
     {Plug.Crypto.KeyGenerator.generate(base, "operator totp", length: 32),
      Plug.Crypto.KeyGenerator.generate(base, "operator totp signing", length: 32)}

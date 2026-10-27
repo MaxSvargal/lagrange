@@ -9,7 +9,7 @@ defmodule Axonn.ModelAccess.Media.Inbound do
         use Axonn.ModelAccess.Media.Inbound, provider: AxonnMedia.Providers.Acme
       end
 
-  Declare it with `config :axonn, Axonn.Webhooks.Inbound, sources:
+  Declare it with `config :axonn_platform, Axonn.Webhooks.Inbound, sources:
   %{"media_acme" => [module: MyApp.Media.Inbound.Acme, secret: ...]}`.
   """
   @moduledoc tier: :internal

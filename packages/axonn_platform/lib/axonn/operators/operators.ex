@@ -7,7 +7,7 @@ defmodule Axonn.Operators do
   reaches an operator.
   """
   use Axonn.Domain,
-    ash: [otp_app: :axonn],
+    ash: [otp_app: :axonn_platform],
     boundary: [check: [in: false, out: false]]
 
   require Ash.Query

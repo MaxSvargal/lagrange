@@ -24,7 +24,7 @@ defmodule Axonn.Product.DeclarationTest do
 
   @tag subject: "Axonn.Product.Declaration/cached-declaration-configured-product-s"
   test "the cached declaration is the configured product's" do
-    product = Application.fetch_env!(:axonn, :product)
+    product = Application.fetch_env!(:axonn_platform, :product)
     declaration = Declaration.get()
 
     assert declaration.product == product

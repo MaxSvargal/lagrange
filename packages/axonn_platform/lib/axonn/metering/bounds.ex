@@ -56,7 +56,7 @@ defmodule Axonn.Metering.Bounds do
   def retention_ms, do: config(:retention_ms, :indefinite)
 
   defp config(key, default) do
-    :axonn
+    :axonn_platform
     |> Axonn.Config.get_env(__MODULE__, [])
     |> Keyword.get(key, default)
   end

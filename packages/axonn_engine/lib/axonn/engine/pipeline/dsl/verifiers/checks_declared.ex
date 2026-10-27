@@ -5,7 +5,7 @@ defmodule Axonn.Engine.Pipeline.Dsl.Verifiers.ChecksDeclared do
   a cause and a gate that exist (`agents/FR-409`).
 
   A cause is known when the engine, this pipeline or a pipeline registered
-  under `config :axonn, :pipelines` declares it: those are the causes a run
+  under `config :axonn_engine, :pipelines` declares it: those are the causes a run
   can end with.
   """
   @moduledoc tier: :internal
@@ -171,7 +171,7 @@ defmodule Axonn.Engine.Pipeline.Dsl.Verifiers.ChecksDeclared do
   end
 
   defp registered_causes(module, mode) do
-    others = Enum.reject(Axonn.Config.get_env(:axonn, :pipelines, []), &(&1 == module))
+    others = Enum.reject(Axonn.Config.get_env(:axonn_engine, :pipelines, []), &(&1 == module))
 
     if Enum.all?(others, &(Support.available(&1, mode) == :yes)),
       do: Enum.flat_map(others, &causes_of/1),

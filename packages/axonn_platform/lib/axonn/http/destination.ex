@@ -16,7 +16,7 @@ defmodule Axonn.Http.Destination do
   if any is disallowed, the name is refused. The refusal names the class --
   "resolves to our own network", "unreachable", "malformed" -- so an operator
   knows which. `resolve/2` takes an injectable `:resolver`, or reads one from
-  `config :axonn, Axonn.Http.Destination, resolver:`, so a refused address can
+  `config :axonn_platform, Axonn.Http.Destination, resolver:`, so a refused address can
   be attempted directly rather than only observed as absent.
   """
 
@@ -219,7 +219,7 @@ defmodule Axonn.Http.Destination do
   end
 
   defp configured_resolver do
-    :axonn
+    :axonn_platform
     |> Axonn.Config.get_env(__MODULE__, [])
     |> Keyword.get(:resolver, &default_resolver/1)
   end

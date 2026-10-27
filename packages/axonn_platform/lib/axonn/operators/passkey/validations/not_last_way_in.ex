@@ -40,7 +40,7 @@ defmodule Axonn.Operators.Passkey.Validations.NotLastWayIn do
   end
 
   defp password_way_in?(operator_id) do
-    Axonn.Config.get_env(:axonn, :operator_password_auth?, false) == true and
+    Axonn.Config.get_env(:axonn_platform, :operator_password_auth?, false) == true and
       Operator
       |> Ash.Query.filter(id == ^operator_id and not is_nil(hashed_password))
       |> Ash.exists?(authorize?: false)

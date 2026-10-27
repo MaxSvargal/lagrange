@@ -12,7 +12,7 @@ defmodule Axonn.Promoted.DeliverSignedWebhooks.EndpointsTest do
   alias Axonn.Platform.TestSupport.Generators
 
   setup do
-    AxonnTestKit.Config.with_config(:axonn, %{
+    AxonnTestKit.Config.with_config(:axonn_platform, %{
       Axonn.Http.Destination => [
         resolver: fn
           "inside.example.test" -> {:ok, [{192, 168, 1, 20}]}

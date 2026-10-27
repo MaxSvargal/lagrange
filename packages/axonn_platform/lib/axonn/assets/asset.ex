@@ -39,7 +39,7 @@ defmodule Axonn.Assets.Asset do
   Isolation rests on the multitenancy strategy plus these policies, so the create
   policy reads the **project's** owner rather than trusting the supplied `tenant_id`.
   """
-  @project_table Application.compile_env!(:axonn, [__MODULE__, :project_table])
+  @project_table Application.compile_env!(:axonn_platform, [__MODULE__, :project_table])
 
   use Ash.Resource,
     domain: Axonn.Assets,
@@ -114,7 +114,7 @@ defmodule Axonn.Assets.Asset do
     policy action_type(:create) do
       authorize_if(
         {Axonn.Scope.Checks.OwnsParent,
-         parent: Application.compile_env!(:axonn, [__MODULE__, :project_resource]),
+         parent: Application.compile_env!(:axonn_platform, [__MODULE__, :project_resource]),
          attribute: :project_id,
          owner: :owner_ref}
       )

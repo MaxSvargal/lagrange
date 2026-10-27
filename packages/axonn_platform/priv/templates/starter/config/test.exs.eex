@@ -4,7 +4,7 @@ config :logger, level: :warning
 config :bcrypt_elixir, log_rounds: 1
 
 config :<%= @app %>, start_platform?: false
-config :axonn, resume_interrupted_steps?: false
+config :axonn_model_access, resume_interrupted_steps?: false
 
 config :<%= @app %>, <%= @module %>.Repo,
   username: "axonn_app",
@@ -17,9 +17,9 @@ config :<%= @app %>, <%= @module %>.Repo,
 
 config :<%= @app %>, Oban, testing: :manual
 
-config :axonn, Axonn.Storage.Filesystem, root: Path.expand("../tmp/storage", __DIR__)
-config :axonn, Axonn.Mailer, adapter: Axonn.Mailer.CaptureAdapter
-config :axonn, token_signing_secret: "test-only-token-signing-secret-000"
+config :axonn_platform, Axonn.Storage.Filesystem, root: Path.expand("../tmp/storage", __DIR__)
+config :axonn_platform, Axonn.Mailer, adapter: Axonn.Mailer.CaptureAdapter
+config :axonn_platform, token_signing_secret: "test-only-token-signing-secret-000"
 
 config :axonn_resource, Axonn.Verification.Runtime, mode: :assert
 

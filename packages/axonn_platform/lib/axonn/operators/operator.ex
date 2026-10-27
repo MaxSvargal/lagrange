@@ -9,7 +9,7 @@ defmodule Axonn.Operators.Operator do
   lock the row for 15 minutes.
   """
   use Ash.Resource,
-    otp_app: :axonn,
+    otp_app: :axonn_platform,
     domain: Axonn.Operators,
     data_layer: AshPostgres.DataLayer,
     fragments: [Axonn.Resource.PlatformRepo],

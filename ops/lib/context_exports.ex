@@ -128,7 +128,7 @@ defmodule Ops.ContextExports do
 
   @doc "The configured Ash domains, each with the resources it declares."
   def domains do
-    for domain <- Application.get_env(:axonn, :ash_domains, []),
+    for domain <- Ops.Gates.Runs.ash_domains(),
         do: {domain, Ash.Domain.Info.resources(domain)}
   end
 

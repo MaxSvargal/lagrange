@@ -5,7 +5,7 @@ defmodule Axonn.Webhooks do
   endpoint, and the receipt that makes an inbound event process once.
   """
   use Axonn.Domain,
-    ash: [otp_app: :axonn],
+    ash: [otp_app: :axonn_platform],
     boundary: [check: [in: false, out: false]]
 
   alias Axonn.Webhooks.Delivery
@@ -33,7 +33,7 @@ defmodule Axonn.Webhooks do
   @doc "Every event type an endpoint may subscribe to: the configured catalogues' union."
   @spec event_types() :: [String.t()]
   def event_types do
-    :axonn
+    :axonn_platform
     |> Axonn.Config.get_env(__MODULE__, [])
     |> Keyword.get(:catalogues, [])
     |> Enum.flat_map(& &1.event_types())

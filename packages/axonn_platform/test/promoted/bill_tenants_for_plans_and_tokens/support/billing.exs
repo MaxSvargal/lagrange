@@ -12,7 +12,7 @@ defmodule Axonn.Promoted.BillTenantsForPlansAndTokens.Billing.Support do
 
   @doc "Turns billing on for the test, through the SDK's fake payments provider."
   def use_payments do
-    AxonnTestKit.Config.with_config(:axonn, [
+    AxonnTestKit.Config.with_config(:axonn_platform, [
       {Axonn.Billing.Payments, provider: AxonnPayments.Providers.Fake}
     ])
   end

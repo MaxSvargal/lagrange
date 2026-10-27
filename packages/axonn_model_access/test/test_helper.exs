@@ -3,7 +3,7 @@ alias Axonn.Platform.TestRepo
 AxonnTestKit.start(
   storage:
     {:axonn, Axonn.Storage.Filesystem,
-     Application.fetch_env!(:axonn, Axonn.Storage.Filesystem)[:root]},
+     Application.fetch_env!(:axonn_platform, Axonn.Storage.Filesystem)[:root]},
   migrations:
     Enum.map(
       ~w(packages/axonn_platform packages/axonn_model_access packages/axonn_engine apps/axonn),

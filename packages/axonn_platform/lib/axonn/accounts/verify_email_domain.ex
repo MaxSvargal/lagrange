@@ -46,11 +46,11 @@ defmodule Axonn.Accounts.VerifyEmailDomain do
 
   @doc """
   How long a claim may stay unproven before the expiry sweep removes it.
-  `config :axonn, Axonn.Accounts, join_verification_window_hours: n`.
+  `config :axonn_platform, Axonn.Accounts, join_verification_window_hours: n`.
   """
   @spec verification_window_hours() :: pos_integer()
   def verification_window_hours do
-    :axonn
+    :axonn_platform
     |> Axonn.Config.get_env(Axonn.Accounts, [])
     |> Keyword.get(:join_verification_window_hours, @default_verification_window_hours)
   end

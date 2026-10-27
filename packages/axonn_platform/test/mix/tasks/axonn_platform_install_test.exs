@@ -29,7 +29,7 @@ defmodule Mix.Tasks.AxonnPlatform.InstallTest do
     """)
 
     assert_creates(igniter, "config/config.exs", file_contents("config/config.exs"))
-    assert file_contents("config/config.exs") =~ "config :axonn, product: Test.Product"
+    assert file_contents("config/config.exs") =~ "config :axonn_platform, product: Test.Product"
     assert_creates(igniter, "lib/test/summarize.ex", file_contents("lib/test/summarize.ex"))
   end
 

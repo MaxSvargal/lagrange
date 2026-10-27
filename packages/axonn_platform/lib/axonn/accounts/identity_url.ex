@@ -19,13 +19,13 @@ defmodule Axonn.Accounts.IdentityUrl do
   """
   @spec base_url() :: String.t()
   def base_url do
-    case Axonn.Config.get_env(:axonn, :identity_base_url) do
+    case Axonn.Config.get_env(:axonn_platform, :identity_base_url) do
       url when is_binary(url) and url != "" ->
         String.trim_trailing(url, "/")
 
       _missing ->
         raise """
-        `config :axonn, :identity_base_url` is not set.
+        `config :axonn_platform, :identity_base_url` is not set.
 
         Identity emails (password reset, email confirmation) embed an absolute
         URL, and `:axonn` has no Phoenix endpoint to derive one from -- it must
@@ -33,7 +33,7 @@ defmodule Axonn.Accounts.IdentityUrl do
 
         Set it in `config/runtime.exs` from the environment, e.g.
 
-            config :axonn,
+            config :axonn_platform,
               identity_base_url:
                 System.get_env("IDENTITY_BASE_URL") ||
                   raise("Missing environment variable `IDENTITY_BASE_URL`!")

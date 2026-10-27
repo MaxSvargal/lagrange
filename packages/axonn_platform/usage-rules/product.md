@@ -1,7 +1,7 @@
 # Product declaration
 
 A release serves one product, a module that `use`s `Axonn.Product` and is
-named by `config :axonn, product: MyApp.Product`.
+named by `config :axonn_platform, product: MyApp.Product`.
 
 ```elixir
 defmodule MyApp.Product do

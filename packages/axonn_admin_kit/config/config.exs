@@ -41,7 +41,7 @@ if config_env() == :test and Mix.Project.config()[:app] == :axonn_admin_kit do
     translator_function: {AxonnAdminWeb.CoreComponents, :translate_backpex},
     error_translator_function: {AxonnAdminWeb.CoreComponents, :translate_error}
 
-  config :axonn, :operator_password_auth?, true
+  config :axonn_platform, :operator_password_auth?, true
 
   config :axonn_platform, Axonn.TestKit.Context,
     names: [operator: {[], {AxonnAdminWeb.OperatorEnrollment, :context_operator}}]

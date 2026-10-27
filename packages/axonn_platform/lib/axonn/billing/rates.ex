@@ -1,7 +1,7 @@
 defmodule Axonn.Billing.Rates do
   @moduledoc """
   The operator's exchange rates (`billing/FR-020`), from
-  `config :axonn, Axonn.Billing.Rates, rates: "USD:AMD=365,USD:EUR=0.92"`,
+  `config :axonn_platform, Axonn.Billing.Rates, rates: "USD:AMD=365,USD:EUR=0.92"`,
   and the one conversion every charge and purchase uses.
   """
   @moduledoc tier: :internal
@@ -13,7 +13,7 @@ defmodule Axonn.Billing.Rates do
   @doc "The configured rates as `%{{from, to} => Decimal}`; a malformed pair is skipped."
   @spec all() :: %{{String.t(), String.t()} => Decimal.t()}
   def all do
-    :axonn
+    :axonn_platform
     |> Axonn.Config.get_env(__MODULE__, [])
     |> Keyword.get(:rates)
     |> parse()

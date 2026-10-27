@@ -30,7 +30,7 @@ defmodule Axonn.Promoted.DeliverSignedWebhooks.DeliveryTest do
   end
 
   defp resolve_to(address) do
-    AxonnTestKit.Config.with_config(:axonn, %{
+    AxonnTestKit.Config.with_config(:axonn_platform, %{
       Axonn.Http.Destination => [resolver: fn _host -> {:ok, [address]} end]
     })
   end
@@ -98,9 +98,9 @@ defmodule Axonn.Promoted.DeliverSignedWebhooks.DeliveryTest do
 
   @tag subject: "webhooks/FR-003/the-configured-run-of-failures-disables"
   test "the configured run of failures disables the endpoint and tells the tenant", ctx do
-    AxonnTestKit.Config.with_config(:axonn, %{
+    AxonnTestKit.Config.with_config(:axonn_platform, %{
       Axonn.Webhooks =>
-        Keyword.put(Axonn.Config.get_env(:axonn, Axonn.Webhooks, []), :disable_after, 3)
+        Keyword.put(Axonn.Config.get_env(:axonn_platform, Axonn.Webhooks, []), :disable_after, 3)
     })
 
     endpoint = register(ctx, "down.example.test", ["run.completed"])
@@ -120,9 +120,9 @@ defmodule Axonn.Promoted.DeliverSignedWebhooks.DeliveryTest do
 
   @tag subject: "webhooks/FR-003/success-between-failures-restarts-the-count"
   test "a success between two failures keeps the endpoint enabled", ctx do
-    AxonnTestKit.Config.with_config(:axonn, %{
+    AxonnTestKit.Config.with_config(:axonn_platform, %{
       Axonn.Webhooks =>
-        Keyword.put(Axonn.Config.get_env(:axonn, Axonn.Webhooks, []), :disable_after, 2)
+        Keyword.put(Axonn.Config.get_env(:axonn_platform, Axonn.Webhooks, []), :disable_after, 2)
     })
 
     endpoint = register(ctx, "flappy.example.test", ["run.completed"])

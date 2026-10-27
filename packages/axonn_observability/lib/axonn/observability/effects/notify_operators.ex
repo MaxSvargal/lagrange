@@ -98,7 +98,7 @@ defmodule Axonn.Observability.Effects.NotifyOperators do
   defp field(finding, key), do: to_string(finding[key] || "")
 
   defp admin_url do
-    base = Axonn.Config.get_env(:axonn, :admin_base_url) || ""
+    base = Axonn.Config.get_env(:axonn_platform, :admin_base_url) || ""
     String.trim_trailing(base, "/") <> "/observability"
   end
 

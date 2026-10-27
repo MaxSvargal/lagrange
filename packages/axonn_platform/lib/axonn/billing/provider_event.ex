@@ -7,7 +7,7 @@ defmodule Axonn.Billing.ProviderEvent do
   tenant. `tenant_id` is a column the admin filters on.
   """
   use Ash.Resource,
-    otp_app: :axonn,
+    otp_app: :axonn_platform,
     domain: Axonn.Billing,
     data_layer: AshPostgres.DataLayer,
     fragments: [Axonn.Resource.PlatformRepo],

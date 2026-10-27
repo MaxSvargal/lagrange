@@ -24,7 +24,7 @@ defmodule Axonn.Billing.CurrentPeriodsTest do
     %{tenant: tenant, plan: plan}
   end
 
-  defp bills(provider), do: with_config(:axonn, [{Billing.Payments, provider: provider}])
+  defp bills(provider), do: with_config(:axonn_platform, [{Billing.Payments, provider: provider}])
 
   defp subscribe(tenant, plan, period_end) do
     Ash.Seed.seed!(Billing.Subscription, %{

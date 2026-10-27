@@ -1,7 +1,7 @@
 defmodule Axonn.Platform.Standalone do
   @moduledoc """
   The host a build of the package alone compiles against (`platform/FR-008`):
-  the project an asset belongs to, which `config :axonn, Axonn.Assets.Asset, project_resource:`
+  the project an asset belongs to, which `config :axonn_platform, Axonn.Assets.Asset, project_resource:`
   names when no host does.
   """
   use Axonn.Domain,

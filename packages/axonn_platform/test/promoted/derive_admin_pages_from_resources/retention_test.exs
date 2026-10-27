@@ -75,7 +75,7 @@ defmodule Axonn.Promoted.DeriveAdminFromResources.RetentionTest do
 
     @tag subject: "Axonn.Effects.Run/effect-runs-retention-age-is"
     test "effect runs: the retention age is read from config" do
-      with_config(:axonn, [{Axonn.Effects, retention_days: 5}])
+      with_config(:axonn_platform, [{Axonn.Effects, retention_days: 5}])
 
       old = effect_run(:done, ago(6))
       young = effect_run(:done, ago(4))
