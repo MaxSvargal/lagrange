@@ -43,6 +43,8 @@ if config_env() == :test and Mix.Project.config()[:app] == :axonn_admin_kit do
 
   config :axonn, :operator_password_auth?, true
 
+  config :axonn_platform, Axonn.Platform, pubsub: Axonn.PubSub
+
   config :axonn_engine, Axonn.Engine,
     pubsub: Axonn.Platform.PubSub,
     store: Axonn.Platform.Ports.Store,
