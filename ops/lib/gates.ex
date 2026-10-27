@@ -71,8 +71,8 @@ defmodule Ops.Gates do
             fix: {:edit, "the advisory above: bump its lock in range"}
           ),
           step("sobelow", "security findings at medium confidence or above",
-            command: "cmd --app axonn mix sobelow --skip --exit medium",
-            run: task("cmd", ~w(--app axonn mix sobelow --skip --exit medium)),
+            command: "do --app axonn sobelow --skip --exit medium",
+            run: task("do", ~w(--app axonn sobelow --skip --exit medium)),
             guards: :security,
             fix:
               {:edit,
