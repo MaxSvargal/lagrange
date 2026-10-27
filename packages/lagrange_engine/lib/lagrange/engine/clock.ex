@@ -39,7 +39,7 @@ defmodule Lagrange.Engine.Clock do
   @spec bound?() :: boolean()
   def bound?, do: not is_nil(Binding.lookup({Binding, :clock})) or frozen?()
 
-  if Mix.env() == :test do
+  if Mix.env() == :test and Code.ensure_loaded?(LagrangeTestKit.Clock) do
     defp unbound_now, do: LagrangeTestKit.Clock.current() || DateTime.utc_now()
 
     defp unbound_monotonic(unit),

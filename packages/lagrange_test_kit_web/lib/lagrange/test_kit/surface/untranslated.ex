@@ -22,10 +22,7 @@ if Mix.env() == :test do
     """
     @spec english(String.t(), keyword()) :: [finding()]
     def english(html, opts \\ []) when is_binary(html) do
-      allowed =
-        MapSet.new(
-          [Lagrange.Platform.Config.product_name() | @allowed] ++ Keyword.get(opts, :allow, [])
-        )
+      allowed = MapSet.new(product_names() ++ @allowed ++ Keyword.get(opts, :allow, []))
 
       html
       |> LazyHTML.from_fragment()
@@ -34,6 +31,12 @@ if Mix.env() == :test do
       |> Enum.reverse()
       |> Enum.flat_map(&finding(&1, allowed))
       |> Enum.uniq()
+    end
+
+    defp product_names do
+      if Code.ensure_loaded?(Lagrange.Platform.Config),
+        do: [Lagrange.Platform.Config.product_name()],
+        else: []
     end
 
     defp runs(nodes, acc) when is_list(nodes), do: Enum.reduce(nodes, acc, &run/2)

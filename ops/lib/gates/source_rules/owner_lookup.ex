@@ -91,6 +91,7 @@ defmodule Ops.Gates.SourceRules.OwnerLookup do
   end
 
   defp test_env?({:==, _, [{{:., _, [{:__aliases__, _, [:Mix]}, :env]}, _, []}, :test]}), do: true
+  defp test_env?({:and, _, [left, _right]}), do: test_env?(left)
   defp test_env?(_condition), do: false
 
   defp mentions?(ast, needles) do

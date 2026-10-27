@@ -368,10 +368,6 @@ defmodule Lagrange.Engine.Pipelines do
   @spec invariants() :: [module()]
   def invariants, do: :invariants |> per_pipeline() |> Enum.uniq()
 
-  @doc "The worker names whose jobs a suspension leaves alone, across every pipeline."
-  @spec survivors() :: [String.t()]
-  def survivors, do: :survivors |> per_pipeline() |> Enum.uniq()
-
   @doc false
   @spec event_kinds() :: [atom()]
   def event_kinds, do: :event_kinds |> per_pipeline() |> Enum.uniq()

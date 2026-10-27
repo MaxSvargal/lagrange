@@ -50,7 +50,7 @@ defmodule LagrangeResource.MixProject do
     [
       {:igniter, "~> 0.6", optional: true, runtime: false},
       {:gatehouse, path: "../../packages/gatehouse", only: :test},
-      {:lagrange_test_kit, path: "../../packages/lagrange_test_kit", only: :test},
+      {:lagrange_test_kit, path: "../../packages/lagrange_test_kit", only: :test, optional: true},
       {:ash, "~> 3.0"},
       {:ash_postgres, "~> 2.0"},
       {:boundary, "~> 0.10", runtime: false},

@@ -5,7 +5,8 @@ defmodule LagrangeApp.Config do
   is set at compile time.
   """
 
-  if Application.compile_env(:lagrange_app, :test_kit, false) do
+  if Application.compile_env(:lagrange_app, :test_kit, false) and
+       Code.ensure_loaded?(LagrangeTestKit.Config) do
     @kit LagrangeTestKit.Config
     @doc "The value of `key` in `app`'s environment, else `default`."
     def get_env(app, key, default \\ nil), do: apply(@kit, :get_env, [app, key, default])

@@ -243,6 +243,7 @@ fun LagrangeGen.repo/1
 fun LagrangeGen.resource/2
 fun LagrangeGen.router/1
 fun LagrangeGen.sample/1
+fun LagrangeGen.spell/2
 fun LagrangeGen.web/1
 fun LagrangeGen.web_dir/1
 fun Mix.Tasks.LagrangeGen.Prewarm.Lock.lock/3

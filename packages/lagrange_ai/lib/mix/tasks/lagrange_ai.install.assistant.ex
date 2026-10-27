@@ -1,4 +1,4 @@
-if Code.ensure_loaded?(Igniter) do
+if Code.ensure_loaded?(Igniter) and Code.ensure_loaded?(LagrangeGen) do
   defmodule Mix.Tasks.LagrangeAi.Install.Assistant do
     use Boundary, classify_to: LagrangeAi
     @example "mix lagrange_ai.install.assistant"
@@ -30,7 +30,7 @@ if Code.ensure_loaded?(Igniter) do
     def igniter(igniter) do
       prefix = LagrangeGen.prefix(igniter)
       web_module = LagrangeGen.web(igniter)
-      spell = &LagrangeApp.Naming.spell(&1, inspect(prefix), to_string(LagrangeGen.app(igniter)))
+      spell = &LagrangeGen.spell(igniter, &1)
       searchable = searchable(igniter)
 
       igniter
@@ -46,7 +46,11 @@ if Code.ensure_loaded?(Igniter) do
         &Enum.reduce(searchable, &1, fn entry, igniter -> embeddable(igniter, entry, spell) end)
       )
       |> LagrangeGen.append("AGENTS.md", "\n## Assistant\n", spell.(guide()))
-      |> LagrangeGen.create_module(Module.concat(web_module, AssistantTest), spell.(test()), :test)
+      |> LagrangeGen.create_module(
+        Module.concat(web_module, AssistantTest),
+        spell.(test()),
+        :test
+      )
     end
 
     defp searchable(igniter) do

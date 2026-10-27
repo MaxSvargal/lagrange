@@ -43,7 +43,14 @@ defmodule LagrangeApp.MixProject do
       {:ash, "~> 3.0"},
       {:lazy_html, "~> 0.1", optional: true},
       {:phoenix, "~> 1.8", optional: true},
+      test_kit(),
       {:ex_doc, "~> 0.34", only: :dev, runtime: false}
     ]
+  end
+
+  defp test_kit do
+    if File.exists?(Path.expand("../lagrange_test_kit/mix.exs", __DIR__)),
+      do: {:lagrange_test_kit, path: "../lagrange_test_kit", optional: true},
+      else: {:lagrange_test_kit, "~> 0.1", organization: "axonn", optional: true}
   end
 end

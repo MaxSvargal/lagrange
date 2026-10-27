@@ -64,6 +64,11 @@ defmodule LagrangeGen do
   @spec names(Igniter.t()) :: %{web: module(), domain: module(), repo: module()}
   def names(igniter), do: %{web: web(igniter), domain: domain(igniter), repo: repo(igniter)}
 
+  @doc "`source` with the template's names spelled as the application's."
+  @spec spell(Igniter.t(), String.t()) :: String.t()
+  def spell(igniter, source),
+    do: LagrangeApp.Naming.spell(source, inspect(prefix(igniter)), to_string(app(igniter)))
+
   @doc """
   The `mix.exs` entries of a generated application: `lagrange_app` in every
   environment, `lagrange_gen` in dev and test (`platform/FR-014`) and
@@ -91,7 +96,8 @@ defmodule LagrangeGen do
   def identifier!(name) do
     identifier = name |> to_string() |> String.replace("-", "_")
 
-    if LagrangeApp.Naming.identifier(identifier) == {:ok, identifier} and identifier not in @reserved do
+    if LagrangeApp.Naming.identifier(identifier) == {:ok, identifier} and
+         identifier not in @reserved do
       identifier
     else
       Mix.raise(

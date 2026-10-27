@@ -5,7 +5,8 @@ defmodule LagrangeApp.Clock do
   at compile time.
   """
 
-  if Application.compile_env(:lagrange_app, :test_kit, false) do
+  if Application.compile_env(:lagrange_app, :test_kit, false) and
+       Code.ensure_loaded?(LagrangeTestKit.Clock) do
     @kit LagrangeTestKit.Clock
     @doc "Now, in UTC."
     def now, do: apply(@kit, :current, []) || DateTime.utc_now()

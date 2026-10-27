@@ -7,7 +7,7 @@ defmodule Lagrange.Resource.Binding do
 
   @doc "The value under `key` in the calling process's dictionary, else the nearest along its owner chain."
   @spec lookup(term()) :: term()
-  if Mix.env() == :test do
+  if Mix.env() == :test and Code.ensure_loaded?(LagrangeTestKit.Owner) do
     def lookup(key) do
       case Process.get(key) do
         nil -> LagrangeTestKit.Owner.chain() |> tl() |> Enum.find_value(&read(&1, key))

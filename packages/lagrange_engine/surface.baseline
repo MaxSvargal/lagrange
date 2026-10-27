@@ -2,7 +2,6 @@
 data lib/lagrange/engine/registry.ex Code.eval_quoted
 option invariant
 option pure
-option survivors
 unused Axonn.Agents.Experiments.GuardrailWorker.perform/1
 unused Axonn.Agents.Replays.ReplayWorker.perform/1
 unused Axonn.Agents.Workers.CompactRunHistoryWorker.perform/1
@@ -354,7 +353,6 @@ unused Lagrange.Engine.Pipelines.stage_reads_as/2
 unused Lagrange.Engine.Pipelines.stages/0
 unused Lagrange.Engine.Pipelines.stages/1
 unused Lagrange.Engine.Pipelines.subjects/1
-unused Lagrange.Engine.Pipelines.survivors/0
 unused Lagrange.Engine.Pipelines.unnamed_passes/0
 unused Lagrange.Engine.Pipelines.workspace_precondition/1
 unused Lagrange.Engine.Pipelines.written_roles/0
@@ -554,7 +552,6 @@ unused Lagrange.Engine.Teardown.release_jobs/3
 unused Lagrange.Engine.Teardown.release_sandbox/1
 unused Lagrange.Engine.Teardown.stop_agents/2
 unused Lagrange.Engine.Teardown.suspending_states/0
-unused Lagrange.Engine.Teardown.suspension_survivors/0
 unused Lagrange.Engine.TenantAdmission.cap/1
 unused Lagrange.Engine.TenantAdmission.default_cap/0
 unused Lagrange.Engine.TenantAdmission.held/1

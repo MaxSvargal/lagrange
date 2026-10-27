@@ -154,7 +154,6 @@ defmodule Lagrange.Engine.Pipelines.Read do
       lifecycle: option(Info.lifecycle_module(module)),
       restore: option(Info.lifecycle_restore(module)),
       invariants: option(Info.lifecycle_invariants(module)) || [],
-      survivors: option(Info.lifecycle_survivors(module)) || [],
       prompt: option(Info.prompt_module(module)),
       fragments: option(Info.prompt_fragments(module)) || [],
       profile: option(Info.profile_module(module)),

@@ -181,8 +181,7 @@ defmodule Lagrange.Engine.Teardown do
   `states` decides which jobs, and the two callers pass different lists for a
   reason neither can infer from the other -- see `suspending_states/0`.
 
-  `:except` is a list of worker module names to spare, for the jobs whose whole
-  purpose is to outlive the park -- see `suspension_survivors/0`.
+  `:except` is a list of worker module names to spare.
   """
   @spec release_jobs(String.t(), [String.t()], keyword()) :: :ok
   def release_jobs(run_id, states, opts \\ []) when is_binary(run_id) and is_list(states) do
@@ -208,14 +207,6 @@ defmodule Lagrange.Engine.Teardown do
       Logger.warning("agents: could not reach Oban to release run #{run_id}: #{inspect(error)}")
       :ok
   end
-
-  @doc """
-  The workers a suspension leaves running, where a cancellation takes them:
-  the configured pipeline's `lifecycle survivors`. Without them a park on a
-  gate cancels the job waiting for that gate.
-  """
-  @spec suspension_survivors() :: [String.t()]
-  def suspension_survivors, do: Pipelines.survivors()
 
   @doc """
   The job states a **suspension** cancels.
