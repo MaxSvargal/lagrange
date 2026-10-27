@@ -21,7 +21,7 @@ deploy_begin() {
 		return 1
 	fi
 	printf '%s %s\n' "$_deploy_sha" "$_deploy_start" >"$DEPLOY_LOCK"
-	rm -f "$DEPLOY_OUTCOME"
+	install -m 0666 /dev/null "$DEPLOY_OUTCOME"
 	trap deploy_end EXIT
 }
 

@@ -283,12 +283,15 @@ mark_deploy() {
 }
 
 probe_sandbox() {
-	local idle="$1" old="$2" other="$3"
+	local idle="$1" old="$2" other="$3" sha="$4"
 	say "probing a sandbox launch from slot $idle"
 	systemctl_as_deploy start "axonn-probe@$idle.service" && return 0
 	if [ -n "$old" ] && systemctl_as_deploy start "axonn-probe@$other.service"; then
-		die "slot $idle cannot launch a sandbox and $old can; not switching (journalctl -u axonn-probe@$idle.service)"
+		say "slot $idle failed the probe and $old passed; probing slot $idle again"
+		systemctl_as_deploy start "axonn-probe@$idle.service" && return 0
+		die "$sha cannot launch a sandbox and $old can; not switching (journalctl -u axonn-probe@$idle.service)"
 	fi
+	printf 'degraded\n' >"${AXONN_DEPLOY_OUTCOME:-/run/axonn/deploy.outcome}" 2>/dev/null || true
 	say "WARNING: no release launches a sandbox on this host, so tenant sandboxes are down; the host is at fault, not this release (journalctl -u axonn-probe@$idle.service); switching anyway"
 }
 
@@ -314,7 +317,7 @@ switch_to() {
 		if [ -z "$serving" ] && [ -n "$old" ]; then
 			repoint "$DEPLOYED/slot-$other" "$old"
 		fi
-		probe_sandbox "$idle" "$old" "$other"
+		probe_sandbox "$idle" "$old" "$other" "$sha"
 		say "setup from slot $idle"
 		systemctl_as_deploy start "axonn-setup@$idle.service" ||
 			die "setup of $sha failed (journalctl -u axonn-setup@$idle.service); ${old:-nothing} is still serving"
