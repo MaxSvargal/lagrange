@@ -38,7 +38,7 @@ defmodule Ops.Gates.SourceRules.TestHygiene do
         "axonn_payments reads :providers and :fake from the node's env, which no per-process config reaches"
     },
     sleep: %{
-      "apps/axonn/test/promoted/extract_the_dev_tooling_into_the_framework/generated_app_gates_test.exs" =>
+      "packages/axonn_gen/test/axonn_gen/generated_app_gates_test.exs" =>
         "the generated-app gate graders write a sleeping test for the hygiene check to find",
       "apps/axonn/test/promoted/let_the_kit_drive_stages/kit_settles_stages_test.exs" =>
         "the stage-cap graders hold slots with sleeping stages",
