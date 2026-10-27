@@ -30,6 +30,13 @@ defmodule Gatehouse.Tests.QuarantineTest do
   end
 
   describe "a quarantined flip does not block a push" do
+    @describetag subject: "testing/FR-050/S1"
+
+    test "the quarantine tag is in the blocking lanes' exclusions" do
+      assert :quarantine in Quarantine.exclude()
+    end
+
+    @tag subject: "testing/FR-050/S1/report-only-lane-runs-test-prints"
     test "the report-only lane runs the test, prints it, and never fails", %{tmp_dir: dir} do
       File.write!(Path.join(dir, "mix.exs"), """
       defmodule Flip.MixProject do
@@ -71,6 +78,8 @@ defmodule Gatehouse.Tests.QuarantineTest do
   end
 
   describe "an old or ownerless tag is refused" do
+    @describetag subject: "testing/FR-050/S2"
+
     test "each is named with what it lacks", %{tmp_dir: dir} do
       File.write!(Path.join(dir, "test.ceiling"), "quarantine 3\n")
 
@@ -100,6 +109,7 @@ defmodule Gatehouse.Tests.QuarantineTest do
       refute Enum.any?(details, &(&1 =~ "a fresh flip"))
     end
 
+    @tag subject: "testing/FR-050/S2/tag-test-push-also-changed-refused"
     test "a tag on a test the push also changed is refused", %{tmp_dir: dir} do
       File.write!(Path.join(dir, "test.ceiling"), "quarantine 1\n")
 
@@ -127,6 +137,8 @@ defmodule Gatehouse.Tests.QuarantineTest do
   end
 
   describe "the count is capped" do
+    @describetag subject: "testing/FR-050/S3"
+
     test "one more quarantined test than the row fails, naming app, row and both counts", %{
       tmp_dir: dir
     } do
@@ -144,6 +156,7 @@ defmodule Gatehouse.Tests.QuarantineTest do
              end)
     end
 
+    @tag subject: "testing/FR-050/S3/module-tag-counts-each-test-covers"
     test "a module tag counts each test it covers", %{tmp_dir: dir} do
       File.write!(Path.join(dir, "test.ceiling"), "quarantine 1\n")
 
@@ -161,6 +174,7 @@ defmodule Gatehouse.Tests.QuarantineTest do
       assert Enum.any?(findings, &(&1.detail =~ "quarantine 2 > 1"))
     end
 
+    @tag subject: "testing/FR-050/S3/no-row-at-all-ceiling-zero"
     test "no row at all is a ceiling of zero", %{tmp_dir: dir} do
       put(
         dir,
@@ -174,6 +188,8 @@ defmodule Gatehouse.Tests.QuarantineTest do
   end
 
   describe "each test has a duration" do
+    @describetag subject: "testing/FR-050/S4"
+
     test "the store holds the file's time and each of its three tests' times", %{tmp_dir: dir} do
       store = Path.join(dir, "shop-test-passes")
       run = Path.join(dir, "run.etf")
