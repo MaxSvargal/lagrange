@@ -18,7 +18,7 @@ defmodule LagrangeWeb.ConfirmationController do
   (`form[data-auto-submit]`); a fetcher running no script confirms nothing.
   The button stays only inside `<noscript>`.
   """
-  @moduledoc tier: :internal
+  @moduledoc tier: :extension
   use LagrangeWeb, :controller
 
   def show(conn, %{"token" => token}) do

@@ -33,7 +33,7 @@ defmodule LagrangeWeb.Plugs.Locale do
   @impl Plug
   def call(conn, _opts) do
     locale = resolve(conn)
-    Gettext.put_locale(LagrangeWeb.Gettext, Atom.to_string(locale))
+    Gettext.put_locale(Atom.to_string(locale))
     Locale.put_current(locale)
 
     conn

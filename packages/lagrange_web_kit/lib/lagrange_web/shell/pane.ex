@@ -16,7 +16,7 @@ defmodule LagrangeWeb.Shell.Pane do
 
   @optional_callbacks label: 1
 
-  @markers Application.compile_env(:axonn_web, :pane_markers, false)
+  @markers Application.compile_env(:lagrange_web_kit, :pane_markers, false)
 
   @doc "`module.render(assigns)`, inside a wrapper carrying `data-pane` when markers are on."
   @spec draw(module(), map()) :: Phoenix.LiveView.Rendered.t()

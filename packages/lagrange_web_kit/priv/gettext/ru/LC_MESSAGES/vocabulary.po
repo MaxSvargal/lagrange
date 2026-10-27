@@ -1,0 +1,68 @@
+## "msgid"s in this file come from POT (.pot) files.
+###
+### Do not add, change, or remove "msgid"s manually here as
+### they're tied to the ones in the corresponding POT file
+### (with the same domain).
+###
+### Use "mix gettext.extract --merge" or "mix gettext.merge"
+### to merge POT files into PO files.
+msgid ""
+msgstr ""
+"Language: ru\n"
+"Plural-Forms: nplurals=3; plural=(n%10==1 && n%100 != 11 ? 0 : n%10>=2 && n%10<=4 && (n%100<10||n%100>=20) ? 1 : 2);\n"
+
+#: lib/lagrange_web/shell/steps.ex
+#, elixir-autogen, elixir-format
+msgid "Done"
+msgstr "Готово"
+
+#: lib/lagrange_web/shell/results.ex
+#: lib/lagrange_web/shell/viewers/media.ex
+#, elixir-autogen, elixir-format
+msgid "Download"
+msgstr "Скачать"
+
+#: lib/lagrange_web/shell/results.ex
+#, elixir-autogen, elixir-format
+msgid "Download all"
+msgstr "Скачать всё"
+
+#: lib/lagrange_web/shell/steps.ex
+#, elixir-autogen, elixir-format
+msgid "Failed"
+msgstr "Не удалось"
+
+#: lib/lagrange_web/shell/steps.ex
+#, elixir-autogen, elixir-format
+msgid "Running"
+msgstr "Выполняется"
+
+#: lib/lagrange_web/shell/steps.ex
+#, elixir-autogen, elixir-format
+msgid "Stale"
+msgstr "Устарело"
+
+#: lib/lagrange_web/shell/waiting.ex
+#, elixir-autogen, elixir-format
+msgid "Thinking"
+msgstr "Думаю"
+
+#: lib/lagrange_web/shell/viewers/unreadable.ex
+#, elixir-autogen, elixir-format
+msgid "This file could not be read."
+msgstr "Этот файл не удалось прочитать."
+
+#: lib/lagrange_web/shell/viewers/image.ex
+#, elixir-autogen, elixir-format
+msgid "View full size"
+msgstr "Открыть в полном размере"
+
+#: lib/lagrange_web/shell/steps.ex
+#, elixir-autogen, elixir-format
+msgid "Waiting"
+msgstr "Ожидает"
+
+#: lib/lagrange_web/shell/vocabulary.ex
+#, elixir-autogen, elixir-format
+msgid "no reason was recorded"
+msgstr "причина не записана"

@@ -19,7 +19,7 @@ defmodule Lagrange.Promoted.OperatorLifecycleCommandsTakeEffect.DisabledOperator
   @moduletag given: [:operator]
   @moduletag signed_in: :operator
   setup do
-    with_config(LagrangeAdminWeb.endpoint().otp_app(), [{LagrangeAdminWeb.OperatorAuth, tick_ms: 50}])
+    with_config(:lagrange_admin_kit, [{LagrangeAdminWeb.OperatorAuth, tick_ms: 50}])
 
     :ok
   end
@@ -54,7 +54,7 @@ defmodule Lagrange.Promoted.OperatorLifecycleCommandsTakeEffect.DisabledOperator
     @tag given: [:tenant, :operator]
     test "an event after the disable leaves for sign-in and changes nothing",
          %{tenant: tenant} = ctx do
-      with_config(LagrangeAdminWeb.endpoint().otp_app(), [{LagrangeAdminWeb.OperatorAuth, tick_ms: 60_000}])
+      with_config(:lagrange_admin_kit, [{LagrangeAdminWeb.OperatorAuth, tick_ms: 60_000}])
       {:ok, view, _html} = live(ctx.conn, "/tenants/#{tenant.id}")
 
       assert is_binary(render_hook(view, "dialog-cancel", %{})),

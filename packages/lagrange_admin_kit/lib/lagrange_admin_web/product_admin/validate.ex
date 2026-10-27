@@ -13,7 +13,6 @@ defmodule LagrangeAdminWeb.ProductAdmin.Validate do
           | :duplicate_page
           | :unknown_group
           | :missing_module
-          | :outside_product
           | :platform_section
           | :duplicate_section
 
@@ -81,7 +80,7 @@ defmodule LagrangeAdminWeb.ProductAdmin.Validate do
     page_errors ++ section_errors
   end
 
-  @doc "The faults `Verifiers.Modules` raises: named modules that do not exist or sit outside the product."
+  @doc "The faults `Verifiers.Modules` raises: named modules that do not exist."
   @spec modules(declaration()) :: [located()]
   def modules(declaration) do
     pages = Map.get(declaration, :pages, [])
@@ -111,20 +110,9 @@ defmodule LagrangeAdminWeb.ProductAdmin.Validate do
              "prompt preview #{inspect(preview.prefix)}", preview.module}
         )
 
-    missing =
-      for {path, entity, what, module} <- named,
-          not match?({:module, _}, Code.ensure_compiled(module)) do
-        {:missing_module, path, entity, "#{what} #{inspect(module)} is no module"}
-      end
-
-    outside =
-      for page <- pages,
-          page.live_resource,
-          not match?([_root, "Product" | _], Module.split(page.live_resource)) do
-        {:outside_product, [:pages, page.path], page,
-         "page #{page.path}'s live_resource #{inspect(page.live_resource)} is not named under a root's Product namespace"}
-      end
-
-    missing ++ outside
+    for {path, entity, what, module} <- named,
+        not match?({:module, _}, Code.ensure_compiled(module)) do
+      {:missing_module, path, entity, "#{what} #{inspect(module)} is no module"}
+    end
   end
 end

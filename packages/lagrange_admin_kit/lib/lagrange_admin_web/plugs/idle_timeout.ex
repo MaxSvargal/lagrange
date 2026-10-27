@@ -21,7 +21,7 @@ defmodule LagrangeAdminWeb.Plugs.IdleTimeout do
   def session_key, do: @key
 
   @doc """
-  The idle bound, in seconds: 3 days. The product app's `#{inspect(__MODULE__)}` config
+  The idle bound, in seconds: 3 days. The `:lagrange_admin_kit` `#{inspect(__MODULE__)}` config
   takes `idle_seconds` and `tick_ms`, for tests of the live timer only.
   """
   def idle_seconds, do: setting(:idle_seconds, 3 * 24 * 60 * 60)
@@ -29,7 +29,7 @@ defmodule LagrangeAdminWeb.Plugs.IdleTimeout do
   defp tick_ms, do: setting(:tick_ms, 60_000)
 
   defp setting(key, default),
-    do: LagrangeAdminWeb.endpoint().otp_app() |> Lagrange.Config.get_env(__MODULE__, []) |> Keyword.get(key, default)
+    do: :lagrange_admin_kit |> Lagrange.Config.get_env(__MODULE__, []) |> Keyword.get(key, default)
 
   @doc "Now, as the session stores it."
   def now, do: System.os_time(:second)

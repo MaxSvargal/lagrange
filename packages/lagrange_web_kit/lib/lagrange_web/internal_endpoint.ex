@@ -24,7 +24,7 @@ defmodule LagrangeWeb.InternalEndpoint do
   not loopback. A warning would be read after an incident; this has to prevent
   one — the same reasoning as `005`'s `hardening_available` admission gate.
   """
-  use Phoenix.Endpoint, otp_app: :axonn_web
+  use Phoenix.Endpoint, otp_app: :lagrange_web_kit
 
   plug LagrangeWebKit.Serving
 

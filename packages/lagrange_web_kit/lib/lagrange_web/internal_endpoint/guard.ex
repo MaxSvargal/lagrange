@@ -7,7 +7,7 @@ defmodule LagrangeWeb.InternalEndpoint.Guard do
   still appear to work while letting anyone probe served hostnames and drive
   unbounded `AuthorizationRecord` writes, so this raises rather than warns.
   """
-  @moduledoc tier: :internal
+  @moduledoc tier: :extension
 
   @loopback_v4 {127, 0, 0, 1}
   @loopback_v6 {0, 0, 0, 0, 0, 0, 0, 1}

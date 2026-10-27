@@ -40,7 +40,7 @@ defmodule LagrangeAdminWeb.AtlasLive.Feed do
   def init(opts) do
     ttl =
       Keyword.get_lazy(opts, :ttl_ms, fn ->
-        :axonn_admin |> Lagrange.Config.get_env(__MODULE__, []) |> Keyword.get(:ttl_ms, 4_000)
+        :lagrange_admin_kit |> Lagrange.Config.get_env(__MODULE__, []) |> Keyword.get(:ttl_ms, 4_000)
       end)
 
     {:ok,

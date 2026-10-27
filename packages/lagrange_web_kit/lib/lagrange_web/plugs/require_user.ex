@@ -4,7 +4,7 @@ defmodule LagrangeWeb.Plugs.RequireUser do
 
   The controller counterpart of `LagrangeWeb.LiveUserAuth`'s
   `:live_user_required`: the same redirect target and the same
-  `[:axonn, :accounts, :access, :refused]` event, tagged with the module rather
+  `[:lagrange, :accounts, :access, :refused]` event, tagged with the module rather
   than the high-cardinality path. Needed because `/organizations` is a
   controller, since only a `Plug` can write the session.
   """

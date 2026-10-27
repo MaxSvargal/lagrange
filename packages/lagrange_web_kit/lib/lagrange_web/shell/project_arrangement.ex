@@ -3,7 +3,7 @@ defmodule LagrangeWeb.Shell.ProjectArrangement do
   The project arrangement's workspace: the region the canvas fills, with no
   inset around it. The conversation sits in the rail, not here.
   """
-  @moduledoc tier: :internal
+  @moduledoc tier: :extension
   use Phoenix.Component
 
   attr :project_id, :string, required: true, doc: "The open project's id."

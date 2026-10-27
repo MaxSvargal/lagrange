@@ -1,0 +1,190 @@
+## "msgid"s in this file come from POT (.pot) files.
+###
+### Do not add, change, or remove "msgid"s manually here as
+### they're tied to the ones in the corresponding POT file
+### (with the same domain).
+###
+### Use "mix gettext.extract --merge" or "mix gettext.merge"
+### to merge POT files into PO files.
+msgid ""
+msgstr ""
+"Language: ru\n"
+"Plural-Forms: nplurals=3; plural=(n%10==1 && n%100 != 11 ? 0 : n%10>=2 && n%10<=4 && (n%100<10||n%100>=20) ? 1 : 2);\n"
+
+#: lib/lagrange_web/shell/suggestions.ex
+#, elixir-autogen, elixir-format
+msgid "Add other pages"
+msgstr "Добавить другие страницы"
+
+#: lib/lagrange_web/shell/state.ex
+#, elixir-autogen, elixir-format
+msgid "Awaiting a decision"
+msgstr "Ждёт решения"
+
+#: lib/lagrange_web/shell/suggestions.ex
+#, elixir-autogen, elixir-format
+msgid "Build the app"
+msgstr "Собрать приложение"
+
+#: lib/lagrange_web/shell/suggestions.ex
+#, elixir-autogen, elixir-format
+msgid "Build with this page only"
+msgstr "Собрать только с этой страницей"
+
+#: lib/lagrange_web/shell/waiting/presenter.ex
+#, elixir-autogen, elixir-format
+msgid "Building dependencies"
+msgstr "Сборка зависимостей"
+
+#: lib/lagrange_web/shell/waiting/presenter.ex
+#, elixir-autogen, elixir-format
+msgid "Building dependencies, %{done} of %{total}"
+msgstr "Сборка зависимостей, %{done} из %{total}"
+
+#: lib/lagrange_web/shell/state.ex
+#, elixir-autogen, elixir-format
+msgid "Cancelled"
+msgstr "Отменено"
+
+#: lib/lagrange_web/shell/suggestions.ex
+#, elixir-autogen, elixir-format
+msgid "Choose design %{ordinal}"
+msgstr "Выбрать дизайн %{ordinal}"
+
+#: lib/lagrange_web/shell/waiting/presenter.ex
+#, elixir-autogen, elixir-format
+msgid "Compiling the app"
+msgstr "Компиляция приложения"
+
+#: lib/lagrange_web/shell/waiting/presenter.ex
+#, elixir-autogen, elixir-format
+msgid "Compiling the app, %{count} file"
+msgid_plural "Compiling the app, %{count} files"
+msgstr[0] "Компиляция приложения, %{count} файл"
+msgstr[1] "Компиляция приложения, %{count} файла"
+msgstr[2] "Компиляция приложения, %{count} файлов"
+
+#: lib/lagrange_web/shell/state.ex
+#, elixir-autogen, elixir-format
+msgid "Completed"
+msgstr "Завершено"
+
+#: lib/lagrange_web/shell/state.ex
+#, elixir-autogen, elixir-format
+msgid "Done"
+msgstr "Готово"
+
+#: lib/lagrange_web/shell/suggestions.ex
+#, elixir-autogen, elixir-format
+msgid "Edit before sending: %{label}"
+msgstr "Изменить перед отправкой: %{label}"
+
+#: lib/lagrange_web/shell/state.ex
+#, elixir-autogen, elixir-format
+msgid "Failed"
+msgstr "Не удалось"
+
+#: lib/lagrange_web/shell/state.ex
+#, elixir-autogen, elixir-format
+msgid "In progress"
+msgstr "Выполняется"
+
+#: lib/lagrange_web/shell/state.ex
+#, elixir-autogen, elixir-format
+msgid "No sandbox state has been confirmed yet."
+msgstr "Состояние песочницы ещё не подтверждено."
+
+#: lib/lagrange_web/shell/state.ex
+#, elixir-autogen, elixir-format
+msgid "No sandbox — never started"
+msgstr "Песочницы нет — ни разу не запускалась"
+
+#: lib/lagrange_web/shell/state.ex
+#, elixir-autogen, elixir-format
+msgid "Partial"
+msgstr "Частично"
+
+#: lib/lagrange_web/shell/state.ex
+#, elixir-autogen, elixir-format
+msgid "Provisioned — not started yet"
+msgstr "Подготовлена — ещё не запущена"
+
+#: lib/lagrange_web/shell/state.ex
+#, elixir-autogen, elixir-format
+msgid "Queued — not started yet"
+msgstr "В очереди — ещё не запущена"
+
+#: lib/lagrange_web/shell/state.ex
+#, elixir-autogen, elixir-format
+msgid "Running"
+msgstr "Работает"
+
+#: lib/lagrange_web/shell/state.ex
+#, elixir-autogen, elixir-format
+msgid "Starting"
+msgstr "Запускаем"
+
+#: lib/lagrange_web/shell/waiting/presenter.ex
+#, elixir-autogen, elixir-format
+msgid "Starting the app"
+msgstr "Запуск приложения"
+
+#: lib/lagrange_web/shell/state.ex
+#, elixir-autogen, elixir-format
+msgid "State could not be read"
+msgstr "Не удалось прочитать состояние"
+
+#: lib/lagrange_web/shell/state.ex
+#, elixir-autogen, elixir-format
+msgid "Status could not be read"
+msgstr "Не удалось прочитать статус"
+
+#: lib/lagrange_web/shell/state.ex
+#, elixir-autogen, elixir-format
+msgid "Stopped"
+msgstr "Остановлена"
+
+#: lib/lagrange_web/shell/state.ex
+#, elixir-autogen, elixir-format
+msgid "Stopping"
+msgstr "Останавливается"
+
+#: lib/lagrange_web/shell/state.ex
+#, elixir-autogen, elixir-format
+msgid "This environment's sandbox is not available in this organization."
+msgstr "Песочница этого окружения недоступна в этой организации."
+
+#: lib/lagrange_web/shell/state.ex
+#, elixir-autogen, elixir-format
+msgid "This may no longer be current — the last status check has not come back."
+msgstr "Возможно, это уже неактуально — последняя проверка состояния не вернулась."
+
+#: lib/lagrange_web/shell/state.ex
+#, elixir-autogen, elixir-format
+msgid "Waiting for room — starts on its own"
+msgstr "Ждёт места — запустится сама"
+
+#: lib/lagrange_web/shell/suggestions.ex
+#, elixir-autogen, elixir-format
+msgid "What you might do next"
+msgstr "Что можно сделать дальше"
+
+#: lib/lagrange_web/shell/state.ex
+#, elixir-autogen, elixir-format
+msgid "failed"
+msgstr "не удалось"
+
+#: lib/lagrange_web/shell/state.ex
+#, elixir-autogen, elixir-format
+msgid "no status was reported for this call"
+msgstr "не сообщён статус этого вызова"
+
+#: lib/lagrange_web/shell/state.ex
+#, elixir-autogen, elixir-format
+msgid "ok"
+msgstr "готово"
+
+#: lib/lagrange_web/shell/state.ex
+#, elixir-autogen, elixir-format
+msgid "running"
+msgstr "выполняется"

@@ -15,7 +15,7 @@ defmodule LagrangeWeb.OrganizationController do
   `LagrangeWeb.Plugs.LoadScope`. `create/2` is the way out of the no-membership
   outcome and lands in the new organization.
   """
-  @moduledoc tier: :internal
+  @moduledoc tier: :extension
   use LagrangeWeb, :controller
 
   alias Lagrange.Accounts.Binding

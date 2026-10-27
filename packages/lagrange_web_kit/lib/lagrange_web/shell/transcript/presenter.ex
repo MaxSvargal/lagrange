@@ -13,7 +13,7 @@ defmodule LagrangeWeb.Shell.Transcript.Presenter do
   Why a row is keyed as it is, why a merge is by `merge_key/2` and not `seq`,
   and why progressive prose accumulates are in the comments beside each function.
   """
-  @moduledoc tier: :internal
+  @moduledoc tier: :extension
 
   alias Lagrange.Engine.Role
   alias LagrangeWeb.Shell.Panes

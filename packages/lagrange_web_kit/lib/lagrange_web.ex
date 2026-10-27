@@ -17,9 +17,13 @@ defmodule LagrangeWeb do
   Do NOT define functions inside the quoted expressions
   below. Instead, define additional modules and import
   those modules here.
+
+  A module outside the kit translates with the backend `config
+  :lagrange_web_kit, gettext:` names, and the kit's own with `LagrangeWeb.Gettext`.
   """
 
-  @endpoint Application.compile_env!(:axonn_web, [LagrangeWeb, :endpoint])
+  @endpoint Application.compile_env!(:lagrange_web_kit, :endpoint)
+  @gettext Application.compile_env(:lagrange_web_kit, :gettext, LagrangeWeb.Gettext)
 
   def static_paths, do: ~w(assets fonts images favicon.ico robots.txt)
 
@@ -40,11 +44,11 @@ defmodule LagrangeWeb do
     end
   end
 
-  def controller do
+  def controller(gettext \\ LagrangeWeb.Gettext) do
     quote do
       use Phoenix.Controller, formats: [:html, :json]
 
-      use Gettext, backend: LagrangeWeb.Gettext
+      use Gettext, backend: unquote(gettext)
 
       import Plug.Conn
 
@@ -52,7 +56,7 @@ defmodule LagrangeWeb do
     end
   end
 
-  def live_view do
+  def live_view(gettext \\ LagrangeWeb.Gettext) do
     quote do
       use Phoenix.LiveView
 
@@ -60,23 +64,23 @@ defmodule LagrangeWeb do
       # sandbox allowance from here -- `live_session` hooks run first, so the
       # hook is prepended there instead (see the product's `Router`). This covers
       # every LiveView reached outside one.
-      if Application.compile_env(:axonn_web, :sql_sandbox) do
+      if Application.compile_env(:lagrange_web_kit, :sql_sandbox) do
         on_mount LagrangeWeb.Live.SandboxHook
       end
 
-      unquote(html_helpers())
+      unquote(html_helpers(gettext))
     end
   end
 
-  def live_component do
+  def live_component(gettext \\ LagrangeWeb.Gettext) do
     quote do
       use Phoenix.LiveComponent
 
-      unquote(html_helpers())
+      unquote(html_helpers(gettext))
     end
   end
 
-  def html do
+  def html(gettext \\ LagrangeWeb.Gettext) do
     quote do
       use Phoenix.Component
 
@@ -85,14 +89,13 @@ defmodule LagrangeWeb do
         only: [get_csrf_token: 0, view_module: 1, view_template: 1]
 
       # Include general helpers for rendering HTML
-      unquote(html_helpers())
+      unquote(html_helpers(gettext))
     end
   end
 
-  defp html_helpers do
+  defp html_helpers(gettext) do
     quote do
-      # Translation
-      use Gettext, backend: LagrangeWeb.Gettext
+      use Gettext, backend: unquote(gettext)
 
       # HTML escaping functionality
       import Phoenix.HTML
@@ -120,7 +123,16 @@ defmodule LagrangeWeb do
   @doc """
   When used, dispatch to the appropriate controller/view/etc.
   """
+  defmacro __using__(which) when which in [:controller, :live_view, :live_component, :html],
+    do: apply(__MODULE__, which, [gettext(__CALLER__.module)])
+
   defmacro __using__(which) when is_atom(which) do
     apply(__MODULE__, which, [])
+  end
+
+  defp gettext(module) do
+    if hd(Module.split(module)) in ~w(LagrangeWeb LagrangeWebKit),
+      do: LagrangeWeb.Gettext,
+      else: @gettext
   end
 end

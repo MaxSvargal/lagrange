@@ -18,14 +18,14 @@ defmodule LagrangeAdminWeb.ProductAdmin.Info do
   def pages(nil), do: []
   def pages(product), do: Extension.get_entities(product, [:pages])
 
-  @doc "A declared page as an `LagrangeAdminWeb.Pages` page, its LiveResource named under the product's root."
+  @doc "A declared page as an `LagrangeAdminWeb.Pages` page."
   @spec page(Page.t()) :: map()
   def page(%Page{} = declared) do
     page = Map.take(declared, [:path, :label, :icon, :group, :nav?])
 
     case declared.live_resource do
       nil -> page
-      module -> Map.merge(page, %{live_resource: relative(module), only: declared.only})
+      module -> Map.merge(page, %{live_resource: module, only: declared.only})
     end
   end
 
@@ -33,12 +33,6 @@ defmodule LagrangeAdminWeb.ProductAdmin.Info do
   @spec live_resources(module() | nil) :: [map()]
   def live_resources(product),
     do: for(%Page{live_resource: module} = page <- pages(product), module, do: page(page))
-
-  defp relative(module) do
-    case Module.split(module) do
-      [_root | rest] -> Module.concat(rest)
-    end
-  end
 
   @spec run_sections(module() | nil) :: [Section.t()]
   def run_sections(nil), do: []

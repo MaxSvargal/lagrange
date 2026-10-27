@@ -578,5 +578,5 @@ defmodule LagrangeWeb.Shell.State do
     view[:label] || translated(Map.fetch!(@canonical, state))
   end
 
-  defp translated(words), do: Gettext.dgettext(LagrangeWeb.Gettext, "studio", words)
+  defp translated(words), do: LagrangeWeb.Gettext.translate("studio", words)
 end
