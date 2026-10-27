@@ -344,6 +344,17 @@ defmodule Ops.Gates do
         needs: [@compile_step],
         fix: {:run, "cd apps/axonn && mix design.vendor_tailwind"}
       ),
+      step("app_release", "the committed platform release matches its packages",
+        command: "axonn.app_release --check",
+        paths: [
+          "packages/{axonn_app,axonn_gen,axonn_test_kit,gatehouse}/**",
+          "apps/axonn/priv/app_release/**",
+          "apps/axonn/lib/axonn/design/backend/app_release.ex"
+        ],
+        run: task("axonn.app_release", ["--check"]),
+        needs: [@compile_step],
+        fix: {:run, "cd apps/axonn && mix axonn.app_release"}
+      ),
       step("design.lint", "design-system rules; the studio and kit ceilings are reported",
         paths: ["apps/axonn_web/**"],
         run: task("design.lint"),
