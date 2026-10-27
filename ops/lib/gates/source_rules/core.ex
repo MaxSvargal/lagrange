@@ -144,6 +144,15 @@ defmodule Ops.Gates.SourceRules.Core do
         re(~r/\bAxonn\.Repo\b/),
         "the platform package names Axonn.Repo (`platform/FR-009`)"
       ),
+      only_in(
+        "no_runtime_atoms",
+        lib(),
+        &runtime_atom_lines/1,
+        seam("no_runtime_atoms"),
+        "makes an atom at run time from a value; atoms are never collected, so key by " <>
+          "string or look up a known atom with String.to_existing_atom/1",
+        exact: true
+      ),
       forbids(
         "engine_events_named",
         lib(),
@@ -317,6 +326,64 @@ defmodule Ops.Gates.SourceRules.Core do
   end
 
   defp emitter_findings(_root, _row), do: []
+
+  @doc "The lines inside a function body that make an atom from a value at run time."
+  def runtime_atom_lines(source) do
+    case Code.string_to_quoted(source, columns: false) do
+      {:ok, quoted} -> quoted |> outside_functions() |> Enum.sort() |> Enum.dedup()
+      {:error, _} -> []
+    end
+  end
+
+  @compile_time [:quote, :unquote, :defmacro, :defmacrop, :@]
+
+  defp outside_functions(quoted) do
+    {_, lines} =
+      Macro.prewalk(quoted, [], fn
+        {form, _, _}, acc when form in @compile_time -> {nil, acc}
+        {form, _, [_head, body]}, acc when form in [:def, :defp] -> {nil, in_body(body, acc)}
+        node, acc -> {node, acc}
+      end)
+
+    lines
+  end
+
+  defp in_body(body, acc) do
+    {_, lines} =
+      Macro.prewalk(body, acc, fn
+        {form, _, _}, acc when form in @compile_time ->
+          {nil, acc}
+
+        node, acc ->
+          if runtime_atom?(node), do: {node, [line(node) | acc]}, else: {node, acc}
+      end)
+
+    lines
+  end
+
+  defp line({_, meta, _}), do: meta[:line]
+
+  defp runtime_atom?({{:., _, [{:__aliases__, _, [mod]}, :to_atom]}, _, args})
+       when mod in [:String, :List],
+       do: not match?([literal] when is_binary(literal) or is_list(literal), args)
+
+  defp runtime_atom?({{:., _, [:erlang, fun]}, _, _args})
+       when fun in [:binary_to_atom, :list_to_atom],
+       do: true
+
+  defp runtime_atom?({{:., _, [{:__aliases__, _, [:Module]}, :concat]}, _, args}),
+    do: not Enum.all?(args, &literal_name?/1)
+
+  defp runtime_atom?({_call, meta, args}) when is_list(meta) and is_list(args),
+    do: Enum.any?(args, &(is_list(&1) and {:keys, :atoms} in &1))
+
+  defp runtime_atom?(_node), do: false
+
+  defp literal_name?(name) when is_atom(name) or is_binary(name), do: true
+  defp literal_name?({:__aliases__, _, parts}), do: Enum.all?(parts, &is_atom/1)
+  defp literal_name?({:__MODULE__, _, context}) when is_atom(context), do: true
+  defp literal_name?(names) when is_list(names), do: Enum.all?(names, &literal_name?/1)
+  defp literal_name?(_name), do: false
 
   @doc "Whether `source` calls an HTTP client directly."
   def speaks_http?(source), do: ast(&http_node?/1).(source) != []
