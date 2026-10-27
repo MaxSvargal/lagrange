@@ -463,17 +463,16 @@ cmd_internal_port() {
 }
 
 prune_dir() {
-	local dir="$1" keep="$2" cur prev entry
+	local dir="$1" keep="$2" pinned=" " link entry
 	[ -d "$dir" ] || return 0
-	cur="$(basename -- "$(readlink -f "$CURRENT" 2>/dev/null || echo none)")"
-	prev="$(basename -- "$(readlink -f "$PREVIOUS" 2>/dev/null || echo none)")"
+	for link in "$CURRENT" "$PREVIOUS" "$DEPLOYED"/slot-*; do
+		[ -L "$link" ] && pinned+="$(basename -- "$(readlink -f "$link")") "
+	done
 	# shellcheck disable=SC2012
 	ls -1t -- "$dir" | while IFS= read -r entry; do
 		[ -d "$dir/$entry" ] && [ ! -L "$dir/$entry" ] || continue
 		case "$entry" in .*) continue ;; esac
-		if [ "$entry" = "$cur" ] || [ "$entry" = "$prev" ]; then
-			continue
-		fi
+		case "$pinned" in *" $entry "*) continue ;; esac
 		if [ "$keep" -gt 0 ]; then
 			keep=$((keep - 1))
 			continue
