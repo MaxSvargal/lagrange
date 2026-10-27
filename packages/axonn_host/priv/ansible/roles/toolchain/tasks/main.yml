@@ -13,7 +13,7 @@
 - name: The mise apt source
   ansible.builtin.copy:
     dest: "{{ axonn_mise_list }}"
-    content: "deb [signed-by={{ axonn_mise_keyring }} arch=amd64] https://mise.jdx.dev/deb stable main\n"
+    content: "deb [signed-by={{ axonn_mise_keyring }} arch={{ 'arm64' if ansible_facts.architecture == 'aarch64' else 'amd64' }}] https://mise.jdx.dev/deb stable main\n"
     owner: root
     group: root
     mode: "0644"
