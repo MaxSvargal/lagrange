@@ -98,8 +98,21 @@ def volumes():
     return lines
 
 
+def sandbox():
+    try:
+        code, out = run("axonn-sandbox-launch", "state")
+    except OSError:
+        code, out = 1, ""
+    state = out.strip() if code == 0 else "unknown"
+    if state == "ok":
+        return [("ok", "sandbox-launch", "the serving release launches a sandbox")]
+    if state == "never" or state.startswith("stopped "):
+        return [("fail", "sandbox-launch", f"{state}; mix host.probe starts a probe")]
+    return [("warn", "sandbox-launch", "unknown; no probe of the serving release is recorded")]
+
+
 def main():
-    lines = release() + units() + backups() + drift() + volumes()
+    lines = release() + units() + backups() + drift() + volumes() + sandbox()
     for state, item, detail in lines:
         print(f"{state} {item} {detail}")
     return 1 if any(state == "fail" for state, _, _ in lines) else 0

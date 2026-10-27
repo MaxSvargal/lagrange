@@ -36,6 +36,7 @@ module AxonnHost.Tools
 module Mix.Tasks.Host.Converge
 module Mix.Tasks.Host.Deploy
 module Mix.Tasks.Host.Logs
+module Mix.Tasks.Host.Probe
 module Mix.Tasks.Host.Rehearse
 module Mix.Tasks.Host.Rollback
 module Mix.Tasks.Host.Status
