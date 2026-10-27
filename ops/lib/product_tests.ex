@@ -12,11 +12,20 @@ defmodule Ops.ProductTests do
   `machine_global_sync N` (`testing/FR-028`, when `dir/test/shares.exs`
   declares the shared resources), `polls N` (`testing/FR-047`: the lines
   `AxonnGen.TestHygiene`'s `polls` row matches), `browser_acts N` (`verification/FR-062`: the
-  journey acts that run in a browser) and `wall N` (seconds).
+  journey acts that run in a browser), `framework_ids N` (`testing/FR-022`: the
+  test files that tag a requirement a framework capability holds) and `wall N` (seconds).
   """
 
   @apps ["apps/axonn", "apps/axonn_web", "apps/axonn_admin"]
-  @counted ["hand_written", "slow", "sync", "support_lines", "polls", "browser_acts"]
+  @counted [
+    "hand_written",
+    "slow",
+    "sync",
+    "support_lines",
+    "polls",
+    "browser_acts",
+    "framework_ids"
+  ]
 
   @forms [
     companion: ~r/^[ \t]*use\s+Axonn\.Examples\b/m,
@@ -183,13 +192,41 @@ defmodule Ops.ProductTests do
 
     %{
       "hand_written" => Enum.count(forms, &(&1.form == :hand_written)),
-      "unkeyed" => length(Gatehouse.Tests.SuiteChecks.unkeyed(Gatehouse.Tests.SuiteChecks.tests(dir))),
+      "unkeyed" =>
+        length(Gatehouse.Tests.SuiteChecks.unkeyed(Gatehouse.Tests.SuiteChecks.tests(dir))),
       "slow" => length(slow_files(dir, sources)),
       "sync" => Gatehouse.Tests.SuiteChecks.sync_count(dir),
       "support_lines" => dir |> support_files() |> Enum.map(&line_total(dir, &1)) |> Enum.sum(),
       "polls" => dir |> polls() |> Map.values() |> Enum.sum(),
-      "browser_acts" => dir |> browser_acts() |> Map.values() |> Enum.sum()
+      "browser_acts" => dir |> browser_acts() |> Map.values() |> Enum.sum(),
+      "framework_ids" => length(framework_id_files(dir))
     }
+  end
+
+  @doc "The test files of `dir` that tag a requirement a capability in `ops/spec_owners.exs`' `framework` holds."
+  @spec framework_id_files(Path.t()) :: [String.t()]
+  def framework_id_files(dir) do
+    held = framework_ids()
+
+    Enum.filter(test_files(dir), fn file ->
+      ~r/"([a-z-]+\/FR-\d+)(?:\/S\d+)?"/
+      |> Regex.scan(read(dir, file))
+      |> Enum.any?(fn [_, id] -> id in held end)
+    end)
+  end
+
+  defp framework_ids do
+    {%{framework: framework}, _} =
+      Code.eval_file(Path.join(Ops.Gates.root(), "ops/spec_owners.exs"))
+
+    for capability <- framework,
+        [_, id] <-
+          Regex.scan(
+            ~r/^### Requirement: `([a-z-]+\/FR-\d+)`/m,
+            File.read!(Path.join([Ops.Gates.root(), "openspec/specs", capability, "spec.md"]))
+          ),
+        into: MapSet.new(),
+        do: id
   end
 
   @doc "Each journey file of `dir` with the number of its acts that run in a browser."
@@ -405,6 +442,9 @@ defmodule Ops.ProductTests do
         "browser_acts" ->
           dir |> browser_acts() |> Map.keys() |> Enum.sort()
 
+        "framework_ids" ->
+          framework_id_files(dir)
+
         "sync" ->
           Enum.filter(
             test_files(dir),
@@ -440,7 +480,9 @@ defmodule Ops.ProductTests do
       |> Path.join("packages/*/lib/**/*.ex")
       |> Path.wildcard()
       |> Enum.map(&Path.relative_to(&1, root))
-      |> Enum.reject(&(Ops.Layers.layer(&1, declaration) in [:library, :tenant_runtime, :platform_client]))
+      |> Enum.reject(
+        &(Ops.Layers.layer(&1, declaration) in [:library, :tenant_runtime, :platform_client])
+      )
 
     for {parts, paths} <- Gatehouse.Tests.Closure.defs(root, paths),
         package = Enum.find_value(paths, &package_of/1),
