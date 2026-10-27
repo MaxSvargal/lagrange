@@ -189,6 +189,12 @@ cmd_build() {
 	rm -rf -- "$tmp"
 
 	export MIX_ENV=prod AXONN_RELEASE_COMMIT="$sha"
+	if [ "$(cat "$staged/COMMIT" 2>/dev/null)" = "$sha" ]; then
+		say "$sha is already built at $staged"
+		build_gateway
+		tree_digest "$staged"
+		return
+	fi
 	mix deps.get --only prod >&2
 	mix compile >&2
 	prune_moved_colocated
