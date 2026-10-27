@@ -1,4 +1,4 @@
-if Code.ensure_loaded?(Igniter) do
+if Code.ensure_loaded?(Igniter) and Code.ensure_loaded?(LagrangeGen) do
   defmodule Mix.Tasks.LagrangePayments.Install do
     use Boundary, classify_to: LagrangePayments
     @example "mix igniter.install lagrange_payments"
