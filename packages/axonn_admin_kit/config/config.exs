@@ -43,6 +43,21 @@ if config_env() == :test and Mix.Project.config()[:app] == :axonn_admin_kit do
 
   config :axonn_platform, :operator_password_auth?, true
 
+  config :axonn_platform, Axonn.Platform, pubsub: Axonn.PubSub
+
+  config :axonn_engine, Axonn.Engine,
+    pubsub: Axonn.Platform.PubSub,
+    store: Axonn.Platform.Ports.Store,
+    workspace: Axonn.Platform.Ports.Workspace,
+    tenants: Axonn.Platform.Ports.Tenants,
+    meter: Axonn.Platform.Ports.Meter,
+    resources: [
+      project: Axonn.Engine.HostProject,
+      project_table: "hosting_projects",
+      consumption_table: "consumption_records",
+      consumption: Axonn.Metering.ConsumptionRecord
+    ]
+
   config :axonn_platform, Axonn.TestKit.Context,
     names: [operator: {[], {AxonnAdminWeb.OperatorEnrollment, :context_operator}}]
 end

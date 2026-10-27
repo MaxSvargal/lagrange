@@ -1,11 +1,16 @@
 defmodule Axonn.Promoted.ConfigureAgentsFromTheAdmin.TierBindingTest do
   @moduledoc """
   A tier binding names a model the catalog holds, checked before any version
-  is written (`model-access/FR-028/S1`). Driven through `Axonn.ModelAccess` as
-  an operator granted `configures_agents?`.
+  is written (`model-access/FR-028/S1`), a binding a later catalog drops
+  falls back to the shipped one (`model-access/FR-028/S2`), and a rollback is
+  a new, audited version (`admin-console/FR-023/S2`). Driven through the
+  domains' code interfaces as an operator granted `configures_agents?`.
   """
   use Axonn.Platform.DataCase, async: true
 
+  alias Axonn.Engine.Profiles.Defaults
+  alias Axonn.Engine.Profiles.Loader
+  alias Axonn.Engine.Profiles.Registry
   alias Axonn.Operators
 
   setup do
@@ -19,6 +24,9 @@ defmodule Axonn.Promoted.ConfigureAgentsFromTheAdmin.TierBindingTest do
   end
 
   defp message(%Ash.Error.Invalid{} = error), do: Exception.message(error)
+
+  defp layers(subject, actor),
+    do: Axonn.Engine.profile_layer_history!(subject, actor: actor)
 
   describe "an unknown model is refused" do
     @tag subject: "Axonn.ModelAccess/binding-balanced-to-claude-sonnet"
@@ -38,6 +46,73 @@ defmodule Axonn.Promoted.ConfigureAgentsFromTheAdmin.TierBindingTest do
 
       assert message(error) =~ "the catalog holds no model claude-sonnet-9"
       assert Axonn.ModelAccess.tier_history!(actor: op) == []
+    end
+  end
+
+
+  describe "a retired model falls back" do
+    @tag subject: "model-access/FR-028/S2"
+    test "a fast binding to a model the release dropped resolves to the shipped one", %{
+      operator: op
+    } do
+      # Published under an earlier release's catalog, which held the model.
+      Ash.Seed.seed!(Axonn.ModelAccess.Tier, %{
+        name: :fast,
+        model: "claude-haiku-3",
+        provider: :anthropic,
+        version: 1,
+        note: "cheap",
+        author_id: op.id,
+        digest: "d"
+      })
+
+      assert Loader.tiers().fast == Defaults.tiers().fast
+
+      assert [%{name: :fast, model: "claude-haiku-3", version: 1, reason: reason}] =
+               Loader.stale_tiers()
+
+      assert reason =~ "no model claude-haiku-3"
+    end
+  end
+
+  describe "a rollback is a new version" do
+    @tag subject: "admin-console/FR-023/S2"
+    test "rolling a global layer back from 3 to 1 publishes 4 with 1's settings", %{
+      operator: op
+    } do
+      for {turns, n} <- Enum.with_index([30, 50, 70], 1) do
+        Axonn.Engine.publish_profile_layer!(
+          %{
+            subject: "reader.progress",
+            scope_kind: :global,
+            settings: %{"max_turns" => turns},
+            note: "take #{n}"
+          },
+          actor: op
+        )
+      end
+
+      v1 = Enum.find(layers("reader.progress", op), &(&1.version == 1))
+
+      assert {:ok, v4} = Registry.rollback(v1, "70 ran out of budget", actor: op)
+      assert {v4.version, v4.settings, v4.rolled_back_from} == {4, %{"max_turns" => 30}, 1}
+      assert v4.digest == v1.digest
+
+      assert [current] = Axonn.Engine.current_profile_layers!(actor: op)
+      assert current.id == v4.id
+
+      require Ash.Query
+
+      assert [entry] =
+               Axonn.Operators.AuditEvent
+               |> Ash.Query.filter(target_id == ^to_string(v4.id))
+               |> Ash.read!(authorize?: false)
+
+      assert {entry.operator_id, entry.action, entry.reason} ==
+               {op.id, "publish", "70 ran out of budget"}
+
+      assert entry.metadata["rolled_back_from"] == 1
+      assert entry.metadata["version"] == 4
     end
   end
 end
