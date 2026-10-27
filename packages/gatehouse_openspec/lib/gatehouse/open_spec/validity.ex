@@ -2,7 +2,9 @@ defmodule Gatehouse.OpenSpec.Validity do
   @moduledoc """
   Every change and every capability spec still parses: the `validate:`
   command (`openspec validate --all`), shelled out to rather than
-  re-implemented. ERROR level only, no `--strict`. `tolerated_invalid:` is
+  re-implemented, with the schemas in `priv/openspec/schemas/` as the
+  CLI's user tier, so a repository's own `openspec/schemas/<name>/`
+  overrides them. ERROR level only, no `--strict`. `tolerated_invalid:` is
   a ratchet: an entry that validates again is itself a finding.
   """
 
@@ -40,7 +42,13 @@ defmodule Gatehouse.OpenSpec.Validity do
   @spec failed_items(Path.t(), [String.t()]) :: {:ok, [String.t()]} | :no_cli
   def failed_items(root, [command | args] \\ Gatehouse.OpenSpec.settings()[:validate]) do
     if System.find_executable(command) do
-      {output, _status} = System.cmd(command, args, cd: root, stderr_to_stdout: true)
+      {output, _status} =
+        System.cmd(command, args,
+          cd: root,
+          env: [{"XDG_DATA_HOME", Application.app_dir(:gatehouse_openspec, "priv")}],
+          stderr_to_stdout: true
+        )
+
       {:ok, failed(output)}
     else
       :no_cli

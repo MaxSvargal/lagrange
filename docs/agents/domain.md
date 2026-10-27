@@ -5,8 +5,8 @@ documentation already exists, under `openspec/`. It needs no second copy.
 
 ## Before exploring, read these — in this order
 
-1. **`openspec/principles.md`** — binding. Twelve principles. Where anything else
-   conflicts with it, it wins.
+1. **`openspec/principles.md`** and **`packages/gatehouse_openspec/priv/openspec/principles.md`**
+   — binding. Where anything else conflicts with them, they win.
 2. **`openspec/config.yaml`** — the injected seam. Its `context:` block is delivered
    into every artifact prompt, so it carries the rules an agent cannot afford to miss: the
    read-only set, blast radius to autonomy, the capability list, the ID namespaces.

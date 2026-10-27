@@ -32,10 +32,10 @@ Change ids are kebab-case and verb-led (`add-custom-domains`, not `domains` or `
 - **Implement**: the `openspec-apply-change` skill. One task per iteration; finish it and stop.
 - **Archive**: the `openspec-archive-change` skill. Archiving is the commit point of the spec
   and **a human act** — never archive a change whose verify has not passed. (unenforced)
-- **Open a decision**: `openspec/questions/<NNN>-<slug>.md` from `openspec/templates/question.md`.
+- **Open a decision**: `openspec/questions/<NNN>-<slug>.md` from `packages/gatehouse_openspec/priv/openspec/templates/question.md`.
   The frontmatter's `change:` field carries the association (or `backlog`), not the path.
 - **Raise a spec fault mid-implementation**: an SCR under `openspec/changes/<id>/scr/` from
-  `openspec/templates/scr.md`, then **stop**. Do not amend the contract to match what you
+  `packages/gatehouse_openspec/priv/openspec/templates/scr.md`, then **stop**. Do not amend the contract to match what you
   built — that is self-grading. (unenforced)
 
 ## When a skill says "publish to the issue tracker"

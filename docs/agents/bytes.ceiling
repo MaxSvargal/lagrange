@@ -3,13 +3,13 @@
 CLAUDE.md 6629
 docs/agents/baseline-and-collisions.md 5331
 docs/agents/codemap.md 12959
-docs/agents/conventions.md 22615
+docs/agents/conventions.md 22807
 docs/agents/debugging.md 11043
-docs/agents/domain.md 3775
+docs/agents/domain.md 3825
 docs/agents/gates.md 27638
-docs/agents/issue-tracker.md 3600
+docs/agents/issue-tracker.md 3657
 docs/agents/measurements.md 17597
-docs/agents/skills.md 7341
+docs/agents/skills.md 7372
 docs/agents/testing-evidence.md 9472
 docs/agents/testing-fixtures.md 9659
 docs/agents/testing-practices.md 5613
