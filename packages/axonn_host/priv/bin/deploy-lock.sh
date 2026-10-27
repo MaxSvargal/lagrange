@@ -1,0 +1,38 @@
+# shellcheck shell=bash
+# Sourced by a deploy's host half (deployment/FR-081): one deploy at a time per host,
+# and one line per deploy in deploys.log: SHA OPERATOR START END OUTCOME.
+DEPLOY_LOCK="${AXONN_DEPLOY_LOCK:-/run/axonn/deploy.lock}"
+DEPLOY_LOG="${AXONN_DEPLOY_LOG:-/var/log/axonn/deploys.log}"
+DEPLOY_OUTCOME="${AXONN_DEPLOY_OUTCOME:-/run/axonn/deploy.outcome}"
+
+_deploy_now() { date -u +%Y-%m-%dT%H:%M:%SZ; }
+
+# deploy_begin SHA: take the lock or name the deploy holding it; on success the exit trap
+# appends the deploy's line.
+deploy_begin() {
+	local holder_sha holder_start
+	_deploy_sha="$1"
+	_deploy_start="$(_deploy_now)"
+	mkdir -p "$(dirname "$DEPLOY_LOCK")" "$(dirname "$DEPLOY_LOG")" "$(dirname "$DEPLOY_OUTCOME")"
+	exec 9>>"$DEPLOY_LOCK"
+	if ! flock -n 9; then
+		read -r holder_sha holder_start <"$DEPLOY_LOCK" || true
+		printf 'deploy: another deploy is running: %s since %s\n' "${holder_sha:-unknown}" "${holder_start:-unknown}" >&2
+		return 1
+	fi
+	printf '%s %s\n' "$_deploy_sha" "$_deploy_start" >"$DEPLOY_LOCK"
+	rm -f "$DEPLOY_OUTCOME"
+	trap deploy_end EXIT
+}
+
+deploy_end() {
+	local status=$? outcome=ok
+	if [ "$status" -ne 0 ]; then
+		outcome=failed
+	elif [ "$(cat "$DEPLOY_OUTCOME" 2>/dev/null || true)" = degraded ]; then
+		outcome=degraded
+	fi
+	[ -e "$DEPLOY_LOG" ] || install -m 0644 /dev/null "$DEPLOY_LOG"
+	printf '%s %s %s %s %s\n' "$_deploy_sha" "${SUDO_USER:-$(id -un)}" "$_deploy_start" "$(_deploy_now)" "$outcome" >>"$DEPLOY_LOG"
+	rm -f "$DEPLOY_OUTCOME"
+}
