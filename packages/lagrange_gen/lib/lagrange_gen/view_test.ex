@@ -43,7 +43,7 @@ defmodule LagrangeGen.ViewTest do
       )
 
     literal = fn value ->
-      if atoms? and is_binary(value), do: inspect(String.to_atom(value)), else: inspect(value)
+      if atoms? and is_binary(value), do: LagrangeGen.atom_source(value), else: inspect(value)
     end
 
     ~S'''

@@ -31,7 +31,7 @@ defmodule LagrangeGen.Build do
       slug: entry["slug"],
       kind: String.to_existing_atom(entry["kind"]),
       entity: entry["entity"],
-      resource: Module.concat([Naming.module(app, entry["entity"])]),
+      resource: LagrangeGen.Source.raw(Naming.module(app, entry["entity"])),
       table: entity["table"] || Naming.table(entry["entity"]),
       inputs: inputs -- files,
       files: Enum.filter(inputs, &(&1 in files)),

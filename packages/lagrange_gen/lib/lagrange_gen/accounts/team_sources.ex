@@ -519,7 +519,7 @@ defmodule LagrangeGen.Accounts.TeamSources do
     matrix =
       Enum.map_join(roles, ",\n", fn
         {role, :all} -> ~s(    "#{role}" => :all)
-        {role, slugs} -> ~s(    "#{role}" => #{inspect(Enum.map(slugs, &String.to_atom/1))})
+        {role, slugs} -> ~s(    "#{role}" => #{LagrangeGen.atoms_source(slugs)})
       end)
 
     names = roles |> Enum.map(&elem(&1, 0)) |> inspect()
@@ -535,7 +535,7 @@ defmodule LagrangeGen.Accounts.TeamSources do
       @matrix %{
     #{matrix}
       }
-      @scoped #{inspect(Enum.map(scoped, &String.to_atom/1))}
+      @scoped #{LagrangeGen.atoms_source(scoped)}
 
       def names, do: #{names}
 

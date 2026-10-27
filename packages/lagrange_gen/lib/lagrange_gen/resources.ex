@@ -319,11 +319,11 @@ defmodule LagrangeGen.Resources do
   defp type(field), do: Map.get(@types, field["type"], field["type"] || "string")
 
   defp constraints(%{"type" => "choice", "values" => [_ | _] = values}),
-    do: "      constraints one_of: #{inspect(Enum.map(values, &String.to_atom/1))}\n"
+    do: "      constraints one_of: #{LagrangeGen.atoms_source(values)}\n"
 
   defp constraints(_field), do: ""
 
-  defp atom(value) when is_binary(value), do: String.to_atom(value)
+  defp atom(value) when is_binary(value), do: LagrangeGen.Source.raw(LagrangeGen.atom_source(value))
   defp atom(value), do: value
 
   defp default(nil), do: ""
