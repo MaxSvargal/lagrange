@@ -246,6 +246,10 @@ class Host:
         code, _ = self.run("curl", "AXONN_ALERT_CURL", ["-fsS", "-m", "10", "-o", "/dev/null", f"https://{host}/health", "--resolve", f"{host}:443:127.0.0.1"], timeout=15)
         return code == 0
 
+    def sandbox_launch(self):
+        code, out = self.run("axonn-sandbox-launch", "AXONN_ALERT_SANDBOX_LAUNCH", ["state"])
+        return out.strip() if code == 0 else None
+
     def filesystems(self):
         seen, rows = set(), []
         for path in self.config.words("AXONN_ALERT_WATCHED_PATHS"):
@@ -326,6 +330,16 @@ def check_rows(config, host, alerter, meta):
 
     if config.get("AXONN_ALERT_PHX_HOST") and not deploying:
         alerter.observe("health", not host.health(), "critical", "the platform's health request fails on the host", "journalctl -u axonn -u caddy", hold=3)
+
+    launch = host.sandbox_launch()
+    if launch is not None and (launch == "ok" or launch == "never" or launch.startswith("stopped ")):
+        alerter.observe(
+            "sandbox-launch",
+            launch != "ok",
+            "critical",
+            f"no release launches a sandbox on the host: {launch}",
+            "journalctl -u axonn-probe@a -u axonn-probe@b",
+        )
 
     for fs in host.filesystems():
         label = fs["label"]

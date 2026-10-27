@@ -17,6 +17,7 @@ from importlib import machinery, util
 HERE = os.path.dirname(os.path.abspath(__file__))
 SCRIPT = os.path.join(HERE, "..", "files", "axonn-alert")
 GIB = 1024**3
+PRODUCT = ("..",) * 6 + ("ops", "ansible")
 
 
 def load():
@@ -178,6 +179,10 @@ class FakeHost(alert.Host):
         self.pressure = None
         self.marker = None
         self.logs = {}
+        self.launch = None
+
+    def sandbox_launch(self):
+        return self.launch
 
     def unit(self, name):
         return self.units.get(name)
@@ -246,6 +251,32 @@ class Check(Base):
         texts = self.stub.texts()
         self.assertEqual(1, len(texts))
         self.assertIn("health request fails", texts[0])
+
+    def test_a_failed_sandbox_launch_alerts_once_through_a_deploy_and_resolves_once(self):
+        self.host.marker = 30.0
+        self.host.launch = "never"
+        self.tick(4)
+        texts = self.stub.texts()
+        self.assertEqual(1, len(texts), texts)
+        self.assertIn("[critical]", texts[0])
+        self.assertIn("never", texts[0])
+        self.assertIn("journalctl -u axonn-probe@a", texts[0])
+        self.host.marker = None
+        self.host.launch = "ok"
+        self.tick(4)
+        texts = self.stub.texts()
+        self.assertEqual(2, len(texts), texts)
+        self.assertIn("resolved", texts[1])
+
+    def test_an_unknown_launch_state_neither_fires_nor_resolves(self):
+        self.host.launch = "unknown"
+        self.tick(3)
+        self.assertEqual([], self.stub.texts())
+        self.host.launch = "stopped abc 2026-10-20T08:00:00Z"
+        self.tick()
+        self.host.launch = "unknown"
+        self.tick(3)
+        self.assertEqual(1, len(self.stub.texts()))
 
     def disk(self, pct):
         return [{"label": "/", "pct": pct, "free": 100 * GIB, "inode_pct": 10.0}]
@@ -354,8 +385,8 @@ class RoleTemplates(unittest.TestCase):
         self.assertIn("unique: [name]", self.read("tasks", "healthchecks.yml"))
 
     def test_the_platform_env_carries_the_operator_chat_id_from_the_escrow_secret(self):
-        template = self.read("..", "..", "templates", "axonn.env.j2")
-        loaded = self.read("..", "..", "inventory", "group_vars", "all", "product.yml")
+        template = self.read(*PRODUCT, "templates", "axonn.env.j2")
+        loaded = self.read(*PRODUCT, "inventory", "group_vars", "all", "product.yml")
         self.assertIn("AXONN_OPERATOR_TELEGRAM_CHAT_ID={{ axonn_secret_values.AXONN_ALERT_TELEGRAM_CHAT_ID }}", template)
         self.assertIn("AXONN_ALERT_TELEGRAM_CHAT_ID]", loaded)
 
