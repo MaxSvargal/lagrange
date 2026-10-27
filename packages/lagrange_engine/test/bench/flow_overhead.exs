@@ -40,9 +40,9 @@ defmodule Lagrange.Engine.Bench.FlowOverhead do
 
     :telemetry.attach_many(
       id,
-      [[:axonn, :platform, :test_repo, :query], [:oban, :job, :start]],
+      [[:lagrange, :platform, :test_repo, :query], [:oban, :job, :start]],
       fn
-        [:axonn, :platform, :test_repo, :query], _measure, %{query: "INSERT" <> _}, _config ->
+        [:lagrange, :platform, :test_repo, :query], _measure, %{query: "INSERT" <> _}, _config ->
           count(table, :inserts)
 
         [:oban, :job, :start], _measure, _meta, _config ->

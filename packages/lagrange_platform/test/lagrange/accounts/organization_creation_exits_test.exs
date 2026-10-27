@@ -57,7 +57,7 @@ defmodule Lagrange.Accounts.OrganizationCreationExitsTest do
 
       assert wreck.state == :provisioning
 
-      assert_receive {:telemetry, [:axonn, :accounts, :organization, :failed], _measurements,
+      assert_receive {:telemetry, [:lagrange, :accounts, :organization, :failed], _measurements,
                       %{stage: stage, tenant_id: tenant_id} = metadata},
                      0,
                      """
@@ -77,7 +77,7 @@ defmodule Lagrange.Accounts.OrganizationCreationExitsTest do
       # payload means per-tenant schemas are back with it.
       refute Map.has_key?(metadata, :schema_name)
 
-      refute_received {:telemetry, [:axonn, :accounts, :organization, :refused], _m, _md},
+      refute_received {:telemetry, [:lagrange, :accounts, :organization, :refused], _m, _md},
                       """
                       An infrastructure failure was reported as a refusal.
 
@@ -116,7 +116,7 @@ defmodule Lagrange.Accounts.OrganizationCreationExitsTest do
 
         attempt.()
 
-        assert [[:axonn, :accounts, :organization, unquote(event)]] == drained_events()
+        assert [[:lagrange, :accounts, :organization, unquote(event)]] == drained_events()
       end
     end
   end

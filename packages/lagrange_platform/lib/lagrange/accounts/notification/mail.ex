@@ -8,7 +8,7 @@ defmodule Lagrange.Accounts.Notification.Mail do
   to where it is changed; `because/2` is that paragraph.
 
   The settings addresses are plain paths made absolute by
-  `Lagrange.Accounts.IdentityUrl.absolute/1`, since `:axonn` has no router. A
+  `Lagrange.Accounts.IdentityUrl.absolute/1`, since `:lagrange_platform` has no router. A
   route rename does not break them at compile time. The section slugs repeat
   the studio's account and organization settings views.
 

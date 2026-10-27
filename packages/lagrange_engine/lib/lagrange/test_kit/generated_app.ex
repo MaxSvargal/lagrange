@@ -27,7 +27,7 @@ if Mix.env() == :test do
     """
 
     @app "tasks"
-    @build [:axonn, :test_kit, :generated_app, :build]
+    @build [:lagrange, :test_kit, :generated_app, :build]
     @test_deps ~w(phoenix_test lazy_html)
     @codegen ~S|mix run --no-deps-check --no-start -e 'Mix.Task.run("ash.codegen", ["contract"])' < /dev/null|
     @renders %{liveview: "live", live: "live", plain: "plain"}

@@ -87,7 +87,7 @@ defmodule Lagrange.Engine.Changes.EmitTerminalEvent do
     micros = DateTime.diff(Lagrange.Engine.Clock.now(), run.inserted_at, :microsecond)
 
     Lagrange.Resource.Span.emit(
-      [:axonn, :flow, flow, :run, :stop],
+      [:lagrange, :flow, flow, :run, :stop],
       %{duration: System.convert_time_unit(micros, :microsecond, :native)},
       Lagrange.Resource.Span.metadata(%{
         flow: flow,

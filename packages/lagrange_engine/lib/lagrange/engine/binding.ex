@@ -15,14 +15,14 @@ defmodule Lagrange.Engine.Binding do
 
   @doc """
   Calls `callback` of the implementation bound to `key` inside a
-  `[:axonn, :port, key, callback]` span (`observability/FR-001`).
+  `[:lagrange, :port, key, callback]` span (`observability/FR-001`).
   """
   @spec call(key(), atom(), list()) :: term()
   def call(key, callback, args) when is_atom(callback) and is_list(args) do
     module = impl(key)
 
     Lagrange.Resource.Span.span(
-      [:axonn, :port, key, callback],
+      [:lagrange, :port, key, callback],
       %{port: key, callback: callback},
       fn ->
         apply(module, callback, args)

@@ -11,15 +11,15 @@ defmodule Lagrange.Engine.Telemetry do
 
   | Event | When | Emitted by | Metadata |
   |---|---|---|---|
-  | `[:axonn, :engine, :artifact, :recorded]` | a declared artifact is recorded | `Lagrange.Engine.Artifacts` | `stage_id`, `gate_id`, `type`; measurements `count` |
-  | `[:axonn, :engine, :artifact, :record_failed]` | a declared artifact could not be recorded | `Lagrange.Engine.Artifacts` | `stage_id`, `gate_id`, `type`; measurements `count` |
-  | `[:axonn, :engine, :artifact, :reuse_unreadable]` | a stored artifact offered for reuse cannot be read | `Lagrange.Engine.Reuse` | `stage_id`, `artifact_id`, `type`, `reason`; measurements `count` |
-  | `[:axonn, :engine, :recording, :served]` | a replay is served an executor recording | `Lagrange.Engine.Executor.Recording` | `tenant_id`, `recording_id`, `run_id`; measurements `count` |
-  | `[:axonn, :engine, :raw_capture, :swept]` | the raw-capture retention sweep completes | `Lagrange.Engine.Workers.RawCaptureSweepWorker` | `count`, `cutoff`, `retention_days` |
-  | `[:axonn, :engine, :reconciled]` | the run-reconcile sweep completes a pass | `Lagrange.Engine.Workers.RunReconcileWorker` | `inactive`, `slots` |
-  | `[:axonn, :engine, :run_history, :compacted]` | a compaction pass over idle runs completes | `Lagrange.Engine.Workers.CompactRunHistoryWorker` | `idle_since`; measurements `count` |
-  | `[:axonn, :engine, :stage_leases, :renewed]` | a lease keeper renews the leases of the stages its node runs | `Lagrange.Engine.StageLeases` | `holder`; measurements `duration`, `running`, `renewed` |
-  | `[:axonn, :executor, :call]` | an executor call returns | `Lagrange.Engine.Executor` | `run_id`, `stage_id`, `tenant_id`, `flow`, `step`, `model` or `tool`; measurements `duration` |
+  | `[:lagrange, :engine, :artifact, :recorded]` | a declared artifact is recorded | `Lagrange.Engine.Artifacts` | `stage_id`, `gate_id`, `type`; measurements `count` |
+  | `[:lagrange, :engine, :artifact, :record_failed]` | a declared artifact could not be recorded | `Lagrange.Engine.Artifacts` | `stage_id`, `gate_id`, `type`; measurements `count` |
+  | `[:lagrange, :engine, :artifact, :reuse_unreadable]` | a stored artifact offered for reuse cannot be read | `Lagrange.Engine.Reuse` | `stage_id`, `artifact_id`, `type`, `reason`; measurements `count` |
+  | `[:lagrange, :engine, :recording, :served]` | a replay is served an executor recording | `Lagrange.Engine.Executor.Recording` | `tenant_id`, `recording_id`, `run_id`; measurements `count` |
+  | `[:lagrange, :engine, :raw_capture, :swept]` | the raw-capture retention sweep completes | `Lagrange.Engine.Workers.RawCaptureSweepWorker` | `count`, `cutoff`, `retention_days` |
+  | `[:lagrange, :engine, :reconciled]` | the run-reconcile sweep completes a pass | `Lagrange.Engine.Workers.RunReconcileWorker` | `inactive`, `slots` |
+  | `[:lagrange, :engine, :run_history, :compacted]` | a compaction pass over idle runs completes | `Lagrange.Engine.Workers.CompactRunHistoryWorker` | `idle_since`; measurements `count` |
+  | `[:lagrange, :engine, :stage_leases, :renewed]` | a lease keeper renews the leases of the stages its node runs | `Lagrange.Engine.StageLeases` | `holder`; measurements `duration`, `running`, `renewed` |
+  | `[:lagrange, :executor, :call]` | an executor call returns | `Lagrange.Engine.Executor` | `run_id`, `stage_id`, `tenant_id`, `flow`, `step`, `model` or `tool`; measurements `duration` |
   """
 
   @doc """
@@ -29,15 +29,15 @@ defmodule Lagrange.Engine.Telemetry do
   @spec events() :: [[atom()]]
   def events do
     [
-      [:axonn, :engine, :artifact, :recorded],
-      [:axonn, :engine, :artifact, :record_failed],
-      [:axonn, :engine, :artifact, :reuse_unreadable],
-      [:axonn, :engine, :raw_capture, :swept],
-      [:axonn, :engine, :recording, :served],
-      [:axonn, :engine, :reconciled],
-      [:axonn, :engine, :run_history, :compacted],
-      [:axonn, :engine, :stage_leases, :renewed],
-      [:axonn, :executor, :call]
+      [:lagrange, :engine, :artifact, :recorded],
+      [:lagrange, :engine, :artifact, :record_failed],
+      [:lagrange, :engine, :artifact, :reuse_unreadable],
+      [:lagrange, :engine, :raw_capture, :swept],
+      [:lagrange, :engine, :recording, :served],
+      [:lagrange, :engine, :reconciled],
+      [:lagrange, :engine, :run_history, :compacted],
+      [:lagrange, :engine, :stage_leases, :renewed],
+      [:lagrange, :executor, :call]
     ]
   end
 end

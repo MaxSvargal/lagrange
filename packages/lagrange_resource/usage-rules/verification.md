@@ -30,7 +30,7 @@ end
 `Lagrange.Verification.Runtime` checks each `ensures` after the action:
 
 - `mode: :record` (the default) never stops the action. A failed
-  postcondition emits `[:axonn, :verification, :violated]` telemetry and
+  postcondition emits `[:lagrange, :verification, :violated]` telemetry and
   goes to the configured recorder, an `Lagrange.Verification.Recorder`
   (`Lagrange.Verification.Recorder.Noop` when none is set).
 - `mode: :assert` raises `Lagrange.Verification.Violated`. Set it in test:

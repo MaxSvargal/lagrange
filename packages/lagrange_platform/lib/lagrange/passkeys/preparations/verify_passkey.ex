@@ -163,7 +163,7 @@ defmodule Lagrange.Passkeys.Preparations.VerifyPasskey do
     if passkey.sign_count > 0 and verified.sign_count > 0 and
          verified.sign_count <= passkey.sign_count do
       :telemetry.execute(
-        [:axonn, :passkeys, :counter_regressed],
+        [:lagrange, :passkeys, :counter_regressed],
         %{stored: passkey.sign_count, presented: verified.sign_count},
         %{passkey_id: passkey.id, resource: strategy.passkey_resource}
       )

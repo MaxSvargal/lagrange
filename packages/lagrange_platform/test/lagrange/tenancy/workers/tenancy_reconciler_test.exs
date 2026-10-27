@@ -58,7 +58,7 @@ defmodule Lagrange.Tenancy.Workers.TenancyReconcilerTest do
 
       assert :ok = TenancyReconciler.perform(%Oban.Job{args: %{}})
 
-      assert_receive {:telemetry, [:axonn, :tenancy, :tenant_stranded], _measurements,
+      assert_receive {:telemetry, [:lagrange, :tenancy, :tenant_stranded], _measurements,
                       %{tenant_id: reported_id}}
                      when reported_id == wreck.id
 
@@ -69,7 +69,7 @@ defmodule Lagrange.Tenancy.Workers.TenancyReconcilerTest do
              `FR-052`, amended a fourth time: "Either the pass that detects must
              not be the pass that destroys, or the detection must survive the
              destruction in a form an operator can find afterwards." An operator
-             who reads `[:axonn, :tenancy, :tenant_stranded]` and goes to look at
+             who reads `[:lagrange, :tenancy, :tenant_stranded]` and goes to look at
              the row finds it already gone, and the `:provision_claim_expired`
              signal that is supposed to say the grace constant has stopped being
              true is a receipt for a destruction that has already run.
@@ -115,7 +115,7 @@ defmodule Lagrange.Tenancy.Workers.TenancyReconcilerTest do
 
       assert :ok = TenancyReconciler.perform(%Oban.Job{args: %{}})
 
-      assert_receive {:telemetry, [:axonn, :tenancy, :reconciled], measurements, _metadata}
+      assert_receive {:telemetry, [:lagrange, :tenancy, :reconciled], measurements, _metadata}
 
       assert measurements.stranded_tenants >= 1
       assert measurements.discards_queued == 1
@@ -138,7 +138,7 @@ defmodule Lagrange.Tenancy.Workers.TenancyReconcilerTest do
 
       assert :ok = TenancyReconciler.perform(%Oban.Job{args: %{}})
 
-      assert_receive {:telemetry, [:axonn, :tenancy, :reconciled], measurements, _metadata}
+      assert_receive {:telemetry, [:lagrange, :tenancy, :reconciled], measurements, _metadata}
 
       assert measurements.discards_queued == 0 and measurements.queue_failures == 0,
              """

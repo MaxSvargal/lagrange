@@ -8,8 +8,8 @@ defmodule Lagrange.Tracing do
 
     * the Ash tracer, as **application env** rather than through
       `Ash.Scope.ToOpts.get_tracer/1` -- see below;
-    * `OpentelemetryEcto` on `[:axonn, :repo]`, so a query nests under the
-      action that ran it;
+    * `OpentelemetryEcto` on the repo's `telemetry_prefix`, so a query nests
+      under the action that ran it;
     * `OpentelemetryOban`'s job handler, with `span_relationship: :child`, so a
       stage's job continues the trace of the run that enqueued it.
 
@@ -40,8 +40,6 @@ defmodule Lagrange.Tracing do
 
   require OpenTelemetry.Tracer
 
-  @ecto_prefix [:axonn, :repo]
-  @ecto_handler {OpentelemetryEcto, @ecto_prefix ++ [:query]}
   @oban_handlers ~w(job_start job_stop job_exception)
                  |> Enum.map(&"Elixir.OpentelemetryOban.JobHandler.#{&1}")
   @attached {__MODULE__, :attached}
@@ -89,7 +87,7 @@ defmodule Lagrange.Tracing do
     # ⚠️ `db_statement: :disabled` is the package default, restated because
     # the text of a query is the one Ecto attribute that can carry a tenant's
     # data and it must not start doing so on a dependency bump.
-    :ok = OpentelemetryEcto.setup(@ecto_prefix, db_statement: :disabled)
+    :ok = OpentelemetryEcto.setup(ecto_prefix(), db_statement: :disabled)
     :ok = OpentelemetryOban.setup(job: [span_relationship: :child], plugin: :disabled)
 
     :persistent_term.put(@attached, true)
@@ -104,7 +102,7 @@ defmodule Lagrange.Tracing do
       rest -> Application.put_env(:ash, :tracer, rest)
     end
 
-    :telemetry.detach(@ecto_handler)
+    :telemetry.detach({OpentelemetryEcto, ecto_prefix() ++ [:query]})
     Enum.each(@oban_handlers, &:telemetry.detach/1)
     :persistent_term.put(@attached, false)
     :ok
@@ -190,6 +188,8 @@ defmodule Lagrange.Tracing do
       Oban.insert(changeset)
     end
   end
+
+  defp ecto_prefix, do: Lagrange.Resource.repo().config()[:telemetry_prefix]
 
   defp send_job(changeset, run_id, links) do
     queue = Ecto.Changeset.get_field(changeset, :queue)

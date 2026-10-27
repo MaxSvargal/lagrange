@@ -13,7 +13,7 @@ defmodule Lagrange.Observability.RollupReporterTest do
   @tag subject: "Lagrange.Observability/three-stop-events-one-minute"
   test "three stop events in one minute flush to one row with their buckets" do
     tag = System.unique_integer([:positive])
-    event = [:axonn, :test, :"rollup#{tag}", :stop]
+    event = [:lagrange, :test, :"rollup#{tag}", :stop]
     name = :"rollup_reporter_#{tag}"
     metric_name = "axonn.test.rollup#{tag}.stop.duration"
 

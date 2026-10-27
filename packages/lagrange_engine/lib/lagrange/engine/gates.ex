@@ -249,7 +249,7 @@ defmodule Lagrange.Engine.Gates do
     flow = Map.get(run, :pipeline)
 
     Lagrange.Resource.Span.emit(
-      [:axonn, :flow, flow, :gate, gate.kind, :answered],
+      [:lagrange, :flow, flow, :gate, gate.kind, :answered],
       %{
         ask:
           DateTime.diff(

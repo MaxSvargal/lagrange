@@ -49,23 +49,33 @@ defmodule Lagrange.Observability.Names do
 
   @doc "The event prefix of one declaration."
   @spec prefix(kind(), tuple() | atom()) :: [atom()]
-  def prefix(:action, {domain, resource, action}), do: [:axonn, :action, domain, resource, action]
-  def prefix(:run, flow), do: [:axonn, :flow, flow, :run]
-  def prefix(:step, {flow, step}), do: [:axonn, :flow, flow, :step, step]
-  def prefix(:check, {flow, check}), do: [:axonn, :flow, flow, :check, check]
-  def prefix(:gate, {flow, gate}), do: [:axonn, :flow, flow, :gate, gate]
-  def prefix(:edit, flow), do: [:axonn, :flow, flow, :edit]
-  def prefix(:model, {flow, step}), do: [:axonn, :model, flow, step]
-  def prefix(:tool, {flow, tool}), do: [:axonn, :tool, flow, tool]
-  def prefix(:port, {port, callback}), do: [:axonn, :port, port, callback]
-  def prefix(:effect, effect), do: [:axonn, :effect, effect]
-  def prefix(:funnel, {funnel, step}), do: [:axonn, :funnel, funnel, step]
-  def prefix(:queue, queue), do: [:axonn, :queue, queue]
-  def prefix(:health, _), do: [:axonn, :health]
+  def prefix(:action, {domain, resource, action}), do: [:lagrange, :action, domain, resource, action]
+  def prefix(:run, flow), do: [:lagrange, :flow, flow, :run]
+  def prefix(:step, {flow, step}), do: [:lagrange, :flow, flow, :step, step]
+  def prefix(:check, {flow, check}), do: [:lagrange, :flow, flow, :check, check]
+  def prefix(:gate, {flow, gate}), do: [:lagrange, :flow, flow, :gate, gate]
+  def prefix(:edit, flow), do: [:lagrange, :flow, flow, :edit]
+  def prefix(:model, {flow, step}), do: [:lagrange, :model, flow, step]
+  def prefix(:tool, {flow, tool}), do: [:lagrange, :tool, flow, tool]
+  def prefix(:port, {port, callback}), do: [:lagrange, :port, port, callback]
+  def prefix(:effect, effect), do: [:lagrange, :effect, effect]
+  def prefix(:funnel, {funnel, step}), do: [:lagrange, :funnel, funnel, step]
+  def prefix(:queue, queue), do: [:lagrange, :queue, queue]
+  def prefix(:health, _), do: [:lagrange, :health]
 
   @doc "A metric name: the prefix and the measure joined by `.`."
   @spec name([atom()], atom()) :: String.t()
+  def name([:lagrange | rest], measure),
+    do: Enum.map_join([namespace() | Enum.map(rest ++ [measure], &Atom.to_string/1)], ".", & &1)
+
   def name(prefix, measure), do: Enum.map_join(prefix ++ [measure], ".", &Atom.to_string/1)
+
+  @doc """
+  The first segment of every metric name: `config :lagrange_observability,
+  :metric_namespace`, `"lagrange"` by default. Events stay under `:lagrange`.
+  """
+  @spec namespace() :: String.t()
+  def namespace, do: Lagrange.Config.get_env(:lagrange_observability, :metric_namespace, "lagrange")
 
   @doc """
   The declaration `name` reads back to, or why it reads back to none. The
@@ -73,11 +83,17 @@ defmodule Lagrange.Observability.Names do
   """
   @spec resolve(String.t()) :: {:ok, %{kind: kind(), measure: String.t()}} | {:error, String.t()}
   def resolve(name) when is_binary(name) do
-    parts = String.split(name, ".")
+    namespace = namespace()
 
-    case parse(parts, Declarations.index()) do
-      {:ok, kind, measure} -> measured(kind, measure)
-      {:error, _reason} = error -> hand_written(parts, error)
+    case String.split(name, ".") do
+      [^namespace | rest] = parts ->
+        case parse(rest, Declarations.index()) do
+          {:ok, kind, measure} -> measured(kind, measure)
+          {:error, _reason} = error -> hand_written(parts, error)
+        end
+
+      [first | _rest] ->
+        {:error, "`#{first}` is not under `#{namespace}.`"}
     end
   end
 
@@ -90,7 +106,7 @@ defmodule Lagrange.Observability.Names do
     end
   end
 
-  defp parse(["axonn", "action", domain, resource, action, measure], index) do
+  defp parse(["action", domain, resource, action, measure], index) do
     cond do
       not MapSet.member?(index.domains, domain) ->
         {:error, "domain `#{domain}` is not declared"}
@@ -106,13 +122,13 @@ defmodule Lagrange.Observability.Names do
     end
   end
 
-  defp parse(["axonn", "flow", flow, "run", measure], index),
+  defp parse(["flow", flow, "run", measure], index),
     do: with({:ok, _flow} <- flow(index, flow), do: {:ok, :run, measure})
 
-  defp parse(["axonn", "flow", flow, "edit", measure], index),
+  defp parse(["flow", flow, "edit", measure], index),
     do: with({:ok, _flow} <- flow(index, flow), do: {:ok, :edit, measure})
 
-  defp parse(["axonn", "flow", flow, kind, name, measure], index)
+  defp parse(["flow", flow, kind, name, measure], index)
        when kind in ["step", "check", "gate"] do
     field = %{"step" => :steps, "check" => :checks, "gate" => :gates}[kind]
 
@@ -121,19 +137,19 @@ defmodule Lagrange.Observability.Names do
          do: {:ok, String.to_existing_atom(kind), measure}
   end
 
-  defp parse(["axonn", "model", flow, step, measure], index) do
+  defp parse(["model", flow, step, measure], index) do
     with {:ok, entry} <- flow(index, flow),
          :ok <- member(entry.steps, "step", step),
          do: {:ok, :model, measure}
   end
 
-  defp parse(["axonn", "tool", flow, tool, measure], index) do
+  defp parse(["tool", flow, tool, measure], index) do
     with {:ok, entry} <- flow(index, flow),
          :ok <- member(entry.tools, "tool", tool),
          do: {:ok, :tool, measure}
   end
 
-  defp parse(["axonn", "port", port, callback, measure], index) do
+  defp parse(["port", port, callback, measure], index) do
     case Map.fetch(index.ports, port) do
       {:ok, callbacks} ->
         with :ok <- member(callbacks, "callback", callback), do: {:ok, :port, measure}
@@ -143,29 +159,28 @@ defmodule Lagrange.Observability.Names do
     end
   end
 
-  defp parse(["axonn", "effect", effect, measure], index),
+  defp parse(["effect", effect, measure], index),
     do: with(:ok <- member(index.effects, "effect", effect), do: {:ok, :effect, measure})
 
-  defp parse(["axonn", "funnel", funnel, step, measure], index) do
+  defp parse(["funnel", funnel, step, measure], index) do
     with :ok <- member(index.funnel_names, "funnel", funnel),
          :ok <- member(index.funnels, "funnel step", {funnel, step}),
          do: {:ok, :funnel, measure}
   end
 
-  defp parse(["axonn", "queue", queue, measure], index),
+  defp parse(["queue", queue, measure], index),
     do: with(:ok <- member(index.queues, "queue", queue), do: {:ok, :queue, measure})
 
-  defp parse(["axonn", "health", measure], _index), do: {:ok, :health, measure}
+  defp parse(["health", measure], _index), do: {:ok, :health, measure}
 
-  defp parse(["axonn", "contract" | rest], _index) when length(rest) >= 2,
+  defp parse(["contract" | rest], _index) when length(rest) >= 2,
     do: {:ok, :contract, List.last(rest)}
 
-  defp parse(["axonn", kind | _rest], _index)
+  defp parse([kind | _rest], _index)
        when kind in ~w(action flow model tool port effect funnel queue health contract),
        do: {:error, "`#{kind}` names take a different number of segments"}
 
-  defp parse(["axonn" | _rest], _index), do: {:error, "no declared kind"}
-  defp parse([first | _rest], _index), do: {:error, "`#{first}` is not under `axonn.`"}
+  defp parse(_rest, _index), do: {:error, "no declared kind"}
 
   defp flow(index, name) do
     case Map.fetch(index.flows, name) do
@@ -190,9 +205,10 @@ defmodule Lagrange.Observability.Names do
   end
 
   defp hand_written(parts, error) do
-    {prefix, [measure]} = Enum.split(parts, -1)
+    {[_namespace | rest] = prefix, [measure]} = Enum.split(parts, -1)
+    events = Declarations.index().hand_written
 
-    if MapSet.member?(Declarations.index().hand_written, prefix),
+    if MapSet.member?(events, prefix) or MapSet.member?(events, ["lagrange" | rest]),
       do: {:ok, %{kind: :hand_written, measure: measure}},
       else: error
   end

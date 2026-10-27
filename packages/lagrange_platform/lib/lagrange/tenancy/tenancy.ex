@@ -147,7 +147,7 @@ defmodule Lagrange.Tenancy do
 
       Enum.each(stranded, fn {tenant, conditions} ->
         :telemetry.execute(
-          [:axonn, :tenancy, :tenant_stranded],
+          [:lagrange, :tenancy, :tenant_stranded],
           %{count: 1},
           %{
             tenant_id: tenant.id,

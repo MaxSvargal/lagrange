@@ -75,7 +75,7 @@ defmodule Lagrange.Promoted.DeclareArtifactTypes.ArtifactRecordingTest do
 
     ref =
       :telemetry_test.attach_event_handlers(self(), [
-        [:axonn, :engine, :artifact, :record_failed]
+        [:lagrange, :engine, :artifact, :record_failed]
       ])
 
     taker = ctx.run |> stage!(:taker, ctx.scope) |> finish!(:ok, %{}, ctx.scope)
@@ -90,7 +90,7 @@ defmodule Lagrange.Promoted.DeclareArtifactTypes.ArtifactRecordingTest do
 
     stage_id = taker.id
 
-    assert_received {[:axonn, :engine, :artifact, :record_failed], ^ref, _,
+    assert_received {[:lagrange, :engine, :artifact, :record_failed], ^ref, _,
                      %{stage_id: ^stage_id, type: :broken}}
   end
 

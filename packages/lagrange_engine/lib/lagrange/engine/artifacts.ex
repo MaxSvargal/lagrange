@@ -99,7 +99,7 @@ defmodule Lagrange.Engine.Artifacts do
   @doc """
   Records every type `source` produced that is recorded and not durable,
   after its transaction committed. A fault is logged and emitted as
-  `[:axonn, :engine, :artifact, :record_failed]`, never raised: it always
+  `[:lagrange, :engine, :artifact, :record_failed]`, never raised: it always
   answers `:ok`.
   """
   @spec record_produced(Engine.Run.t(), source(), Lagrange.Scope.t() | nil) :: :ok
@@ -417,7 +417,7 @@ defmodule Lagrange.Engine.Artifacts do
         :ok
 
       {:ok, _artifact} ->
-        :telemetry.execute([:axonn, :engine, :artifact, :recorded], %{count: 1}, metadata)
+        :telemetry.execute([:lagrange, :engine, :artifact, :recorded], %{count: 1}, metadata)
 
       {:error, reason} ->
         failed(metadata, reason)
@@ -434,7 +434,7 @@ defmodule Lagrange.Engine.Artifacts do
       Map.to_list(metadata)
     )
 
-    :telemetry.execute([:axonn, :engine, :artifact, :record_failed], %{count: 1}, metadata)
+    :telemetry.execute([:lagrange, :engine, :artifact, :record_failed], %{count: 1}, metadata)
   end
 
   defp metadata(%Engine.Stage{id: id}, type), do: %{stage_id: id, gate_id: nil, type: type}

@@ -24,7 +24,7 @@ defmodule Lagrange.Engine.Reuse do
   alias Lagrange.Engine.Roles.Context
   alias Lagrange.Engine.Stage
 
-  @unreadable [:axonn, :engine, :artifact, :reuse_unreadable]
+  @unreadable [:lagrange, :engine, :artifact, :reuse_unreadable]
 
   @type stage_like :: %{
           required(:role) => atom(),

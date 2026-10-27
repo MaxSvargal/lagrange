@@ -5,13 +5,13 @@ defmodule Lagrange.Tenancy.Telemetry do
 
   | Event | When | Emitted by | Metadata |
   |---|---|---|---|
-  | `[:axonn, :tenancy, :transitioned]` | a tenant transitions state | `Lagrange.Tenancy.Changes.EmitLifecycleTelemetry` | `event`, `tenant_id`, `state`, `actor_id` |
-  | `[:axonn, :tenancy, :scope, :built]` | `Lagrange.Scope.for_tenant/1` succeeds | `Lagrange.Scope` | `tenant_id` |
-  | `[:axonn, :tenancy, :scope, :refused]` | `Lagrange.Scope.for_tenant/1` refuses | `Lagrange.Scope` | `reason`, `tenant_id` (when known) |
-  | `[:axonn, :tenancy, :tenant_stranded]` | a stranded tenant is reported, per row | `Lagrange.Tenancy` | `tenant_id`, `state`, `inserted_at`, `conditions` |
-  | `[:axonn, :tenancy, :reconciled]` | the reconcile sweep completes a pass | `Lagrange.Tenancy.Workers.TenancyReconciler` | `stranded_tenants`, `discards_queued`, `queue_failures` |
-  | `[:axonn, :tenancy, :worker, :executed]` | a `TenantWorker`-based job runs its tenant-scoped work | `Lagrange.Tenancy.Workers.TenantWorker` | `worker`, `tenant_id` |
-  | `[:axonn, :tenancy, :worker, :refused]` | a `TenantWorker`-based job refuses to run | `Lagrange.Tenancy.Workers.TenantWorker` | `worker`, `tenant_id`, `reason` |
+  | `[:lagrange, :tenancy, :transitioned]` | a tenant transitions state | `Lagrange.Tenancy.Changes.EmitLifecycleTelemetry` | `event`, `tenant_id`, `state`, `actor_id` |
+  | `[:lagrange, :tenancy, :scope, :built]` | `Lagrange.Scope.for_tenant/1` succeeds | `Lagrange.Scope` | `tenant_id` |
+  | `[:lagrange, :tenancy, :scope, :refused]` | `Lagrange.Scope.for_tenant/1` refuses | `Lagrange.Scope` | `reason`, `tenant_id` (when known) |
+  | `[:lagrange, :tenancy, :tenant_stranded]` | a stranded tenant is reported, per row | `Lagrange.Tenancy` | `tenant_id`, `state`, `inserted_at`, `conditions` |
+  | `[:lagrange, :tenancy, :reconciled]` | the reconcile sweep completes a pass | `Lagrange.Tenancy.Workers.TenancyReconciler` | `stranded_tenants`, `discards_queued`, `queue_failures` |
+  | `[:lagrange, :tenancy, :worker, :executed]` | a `TenantWorker`-based job runs its tenant-scoped work | `Lagrange.Tenancy.Workers.TenantWorker` | `worker`, `tenant_id` |
+  | `[:lagrange, :tenancy, :worker, :refused]` | a `TenantWorker`-based job refuses to run | `Lagrange.Tenancy.Workers.TenantWorker` | `worker`, `tenant_id`, `reason` |
   """
   @moduledoc tier: :internal
 
@@ -22,13 +22,13 @@ defmodule Lagrange.Tenancy.Telemetry do
   @spec events() :: [[atom()]]
   def events do
     [
-      [:axonn, :tenancy, :transitioned],
-      [:axonn, :tenancy, :scope, :built],
-      [:axonn, :tenancy, :scope, :refused],
-      [:axonn, :tenancy, :tenant_stranded],
-      [:axonn, :tenancy, :reconciled],
-      [:axonn, :tenancy, :worker, :executed],
-      [:axonn, :tenancy, :worker, :refused]
+      [:lagrange, :tenancy, :transitioned],
+      [:lagrange, :tenancy, :scope, :built],
+      [:lagrange, :tenancy, :scope, :refused],
+      [:lagrange, :tenancy, :tenant_stranded],
+      [:lagrange, :tenancy, :reconciled],
+      [:lagrange, :tenancy, :worker, :executed],
+      [:lagrange, :tenancy, :worker, :refused]
     ]
   end
 end

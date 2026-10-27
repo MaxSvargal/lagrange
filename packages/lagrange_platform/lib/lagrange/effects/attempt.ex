@@ -48,7 +48,7 @@ defmodule Lagrange.Effects.Attempt do
       }
 
       Span.span(
-        [:axonn, :effect, effect.name],
+        [:lagrange, :effect, effect.name],
         %{effect: effect.name, attempt: context.attempt, tenant_id: run.tenant_id},
         fn ->
           try do

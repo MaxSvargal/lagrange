@@ -16,7 +16,7 @@ defmodule Lagrange.Engine.Flow.VersionResumeTest do
 
     :telemetry.attach(
       id,
-      [:axonn, :test, :flow_body],
+      [:lagrange, :test, :flow_body],
       fn _event, _measure, meta, _ -> send(test, {:hit, meta.step}) end,
       nil
     )

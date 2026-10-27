@@ -389,11 +389,6 @@ unused Lagrange.Engine.Profiles.operator_scopes/0
 unused Lagrange.Engine.Profiles.run_budget/2
 unused Lagrange.Engine.Profiles.run_scoped/0
 unused Lagrange.Engine.Profiles.scope/1
-unused Lagrange.Engine.ProjectPlan.Changes.apply_all/2
-unused Lagrange.Engine.ProjectPlan.Shape.digest/1
-unused Lagrange.Engine.ProjectPlan.Shape.empty/0
-unused Lagrange.Engine.ProjectPlan.Shape.parts/0
-unused Lagrange.Engine.ProjectPlan.Steps.normalise/2
 unused Lagrange.Engine.Prompt.Files.export/1
 unused Lagrange.Engine.Prompt.Files.import/3
 unused Lagrange.Engine.Prompt.Fragment.declaration/1

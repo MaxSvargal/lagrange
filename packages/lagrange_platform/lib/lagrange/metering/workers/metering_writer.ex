@@ -21,7 +21,7 @@ defmodule Lagrange.Metering.Workers.MeteringWriter do
   duplicating the list.
   """
   @spec events() :: [[atom()]]
-  def events, do: [[:axonn, :metering, :late_rereported], [:axonn, :metering, :priced]]
+  def events, do: [[:lagrange, :metering, :late_rereported], [:lagrange, :metering, :priced]]
 
   @impl Oban.Worker
   def perform(%Oban.Job{args: args, attempt: attempt, max_attempts: max_attempts}) do
@@ -63,7 +63,7 @@ defmodule Lagrange.Metering.Workers.MeteringWriter do
   defp note_late_rereport(record, attrs) do
     if Metering.late_rereport?(record) do
       :telemetry.execute(
-        [:axonn, :metering, :late_rereported],
+        [:lagrange, :metering, :late_rereported],
         %{window_ms: Metering.Bounds.deduplication_window_ms()},
         %{
           source: attrs[:source],
@@ -88,7 +88,7 @@ defmodule Lagrange.Metering.Workers.MeteringWriter do
        when is_binary(stage_ref) do
     if Map.get(record.__metadata__, :upsert_action) != :update do
       :telemetry.execute(
-        [:axonn, :metering, :priced],
+        [:lagrange, :metering, :priced],
         %{usd: Decimal.to_float(amount)},
         %{stage_ref: stage_ref, run_ref: record.run_ref, model_ref: record.model_ref}
       )

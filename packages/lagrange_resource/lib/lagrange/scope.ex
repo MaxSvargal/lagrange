@@ -190,7 +190,7 @@ defmodule Lagrange.Scope do
 
   # Telemetry for each success and each distinct refusal reason.
   defp emit(event, metadata) do
-    :telemetry.execute([:axonn, :tenancy, :scope, event], %{count: 1}, metadata)
+    :telemetry.execute([:lagrange, :tenancy, :scope, event], %{count: 1}, metadata)
   end
 
   defimpl Ash.Scope.ToOpts do

@@ -1,0 +1,16 @@
+# Changelog
+
+## 0.1.0
+
+### Breaking
+
+- `Lagrange.Engine.ProjectPlan`, `Lagrange.Engine.ProjectPlan.Shape` and
+  `Lagrange.Engine.ProjectPlan.Steps` are gone from the engine, with
+  `apply_changes/2`, `reasons/0`, `collected_key/1`, `contract_shape/0`,
+  `digest/1`, `dropped?/1`, `empty/0`, `items?/1`, `key_for_path/1`,
+  `normalise/1`, `parts/0`, `contract_entry/0`, `contract_entry/1`,
+  `instruction/1`, `line/1`, `normalise/2`, `put/2` and the `Lagrange.Engine`
+  code interface `revise_plan`, `latest_plan`, `plan_history` and `get_plan`:
+  a project plan is a product's resource (`platform/FR-057`).
+- `Lagrange.Engine.Roles.PromptSections.with_build/2` is `with_items/2`, and
+  `with_direction/2` is `with_choice/2`.

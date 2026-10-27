@@ -4,7 +4,7 @@ defmodule Lagrange.Verification.Runtime do
   (`verification/FR-004`, `verification/FR-005`). `config :lagrange_resource,
   Lagrange.Verification, mode:` is read on every call: `:assert` raises
   `Lagrange.Verification.Violated`; `:record` (the default) emits
-  `[:axonn, :verification, :violated]` and hands the violation to the
+  `[:lagrange, :verification, :violated]` and hands the violation to the
   configured recorder, and the caller's work goes on.
   """
 
@@ -14,7 +14,7 @@ defmodule Lagrange.Verification.Runtime do
 
   alias Lagrange.Verification.Violated
 
-  @event [:axonn, :verification, :violated]
+  @event [:lagrange, :verification, :violated]
 
   @type check :: :ensures | :invariant | :requires
 

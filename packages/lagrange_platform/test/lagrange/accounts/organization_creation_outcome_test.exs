@@ -43,7 +43,7 @@ defmodule Lagrange.Accounts.OrganizationCreation.OutcomeTest do
       assert {:ok, %{founded?: true}} =
                settle(fn -> {:ok, %{tenant: tenant, membership: :granted, founded?: true}} end)
 
-      assert [{[:axonn, :accounts, :organization, :created], metadata}] = emitted()
+      assert [{[:lagrange, :accounts, :organization, :created], metadata}] = emitted()
       assert metadata.user_id == @user_id
       assert metadata.tenant_id == tenant.id
     end
@@ -55,7 +55,7 @@ defmodule Lagrange.Accounts.OrganizationCreation.OutcomeTest do
       assert {:ok, %{founded?: false}} =
                settle(fn -> {:ok, %{tenant: tenant, membership: :granted, founded?: false}} end)
 
-      assert [{[:axonn, :accounts, :organization, :existing], _metadata}] = emitted()
+      assert [{[:lagrange, :accounts, :organization, :existing], _metadata}] = emitted()
     end
 
     @tag subject: "Lagrange.Accounts.OrganizationCreation.Outcome/refusal-emits-one-refused-returns"
@@ -64,7 +64,7 @@ defmodule Lagrange.Accounts.OrganizationCreation.OutcomeTest do
 
       assert OrganizationCreation.refusal(error) == :name_taken
 
-      assert [{[:axonn, :accounts, :organization, :refused], %{reason: :name_taken}}] = emitted()
+      assert [{[:lagrange, :accounts, :organization, :refused], %{reason: :name_taken}}] = emitted()
     end
 
     @tag subject: "Lagrange.Accounts.OrganizationCreation.Outcome/failure-emits-one-failed-stage"
@@ -74,7 +74,7 @@ defmodule Lagrange.Accounts.OrganizationCreation.OutcomeTest do
 
       assert {:error, ^cause} = settle(fn -> {:failed, :provision_failed, cause, tenant} end)
 
-      assert [{[:axonn, :accounts, :organization, :failed], metadata}] = emitted()
+      assert [{[:lagrange, :accounts, :organization, :failed], metadata}] = emitted()
       assert metadata.stage == :provision_failed
       assert metadata.tenant_id == tenant.id
 
@@ -90,7 +90,7 @@ defmodule Lagrange.Accounts.OrganizationCreation.OutcomeTest do
     test "a failure with no wreckage to name says so rather than inventing a handle" do
       assert {:error, :nope} = settle(fn -> {:failed, :bound_check_failed, :nope, nil} end)
 
-      assert [{[:axonn, :accounts, :organization, :failed], metadata}] = emitted()
+      assert [{[:lagrange, :accounts, :organization, :failed], metadata}] = emitted()
       assert is_nil(metadata.tenant_id)
       refute Map.has_key?(metadata, :schema_name)
     end
@@ -103,7 +103,7 @@ defmodule Lagrange.Accounts.OrganizationCreation.OutcomeTest do
         settle(fn -> raise "provisioning died" end)
       end
 
-      assert [{[:axonn, :accounts, :organization, :failed], metadata}] = emitted(),
+      assert [{[:lagrange, :accounts, :organization, :failed], metadata}] = emitted(),
              """
              A creation that raised emitted nothing.
 
@@ -152,7 +152,7 @@ defmodule Lagrange.Accounts.OrganizationCreation.OutcomeTest do
     test "a process exit emits one :failed and then exits" do
       assert catch_exit(settle(fn -> exit(:shutdown) end)) == :shutdown
 
-      assert [{[:axonn, :accounts, :organization, :failed], metadata}] = emitted()
+      assert [{[:lagrange, :accounts, :organization, :failed], metadata}] = emitted()
       assert metadata.stage == :exited
     end
 
@@ -162,7 +162,7 @@ defmodule Lagrange.Accounts.OrganizationCreation.OutcomeTest do
 
       assert catch_exit(settle(fn -> exit(reason) end)) == reason
 
-      assert [{[:axonn, :accounts, :organization, :failed], metadata}] = emitted()
+      assert [{[:lagrange, :accounts, :organization, :failed], metadata}] = emitted()
 
       assert metadata.stage == :timed_out,
              """
@@ -177,7 +177,7 @@ defmodule Lagrange.Accounts.OrganizationCreation.OutcomeTest do
     test "a throw emits one :failed and then re-throws" do
       assert catch_throw(settle(fn -> throw(:nope) end)) == :nope
 
-      assert [{[:axonn, :accounts, :organization, :failed], metadata}] = emitted()
+      assert [{[:lagrange, :accounts, :organization, :failed], metadata}] = emitted()
       assert metadata.stage == :thrown
     end
   end
@@ -192,7 +192,7 @@ defmodule Lagrange.Accounts.OrganizationCreation.OutcomeTest do
         settle(fn -> {:error, :a_shape_from_the_future} end)
       end
 
-      assert [{[:axonn, :accounts, :organization, :failed], metadata}] = emitted()
+      assert [{[:lagrange, :accounts, :organization, :failed], metadata}] = emitted()
       assert metadata.stage == :raised
     end
 
@@ -202,7 +202,7 @@ defmodule Lagrange.Accounts.OrganizationCreation.OutcomeTest do
         settle(fn -> :ok end)
       end
 
-      assert [{[:axonn, :accounts, :organization, :failed], _metadata}] = emitted()
+      assert [{[:lagrange, :accounts, :organization, :failed], _metadata}] = emitted()
     end
   end
 
@@ -238,7 +238,7 @@ defmodule Lagrange.Accounts.OrganizationCreation.OutcomeTest do
         Outcome.settle(@user_id, lookup, fn -> raise "provisioning died" end)
       end
 
-      assert [{[:axonn, :accounts, :organization, :failed], metadata}] = emitted()
+      assert [{[:lagrange, :accounts, :organization, :failed], metadata}] = emitted()
       assert is_nil(metadata.tenant_id)
     end
   end

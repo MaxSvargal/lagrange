@@ -6,17 +6,17 @@ defmodule Lagrange.Accounts.Telemetry do
 
   | Event | When | Metadata |
   |---|---|---|
-  | `[:axonn, :accounts, :session, :started]` | a sign-in succeeded | `user_id`, `activity` |
-  | `[:axonn, :accounts, :session, :refused]` | a sign-in did not succeed | `activity`, `reason` |
-  | `[:axonn, :accounts, :session, :ended]` | a sign-out completed | `user_id` |
-  | `[:axonn, :accounts, :access, :refused]` | a surface refused an unauthenticated request | `surface`, `reason` |
-  | `[:axonn, :accounts, :binding, :established]` | a session bound to an organization | `user_id`, `tenant_id` |
-  | `[:axonn, :accounts, :binding, :switched]` | a bound session moved to another organization | `user_id`, `from_tenant_id`, `tenant_id` |
-  | `[:axonn, :accounts, :binding, :refused]` | a binding was refused | `user_id`, `tenant_id`, `reason` |
-  | `[:axonn, :accounts, :organization, :created]` | an account **founded** an organization | `user_id`, `tenant_id` |
-  | `[:axonn, :accounts, :organization, :existing]` | a re-submission returned one already founded | `user_id`, `tenant_id` |
-  | `[:axonn, :accounts, :organization, :refused]` | a creation was refused, with a reason | `user_id`, `reason` |
-  | `[:axonn, :accounts, :organization, :failed]` | a creation failed in the infrastructure | `user_id`, `stage` |
+  | `[:lagrange, :accounts, :session, :started]` | a sign-in succeeded | `user_id`, `activity` |
+  | `[:lagrange, :accounts, :session, :refused]` | a sign-in did not succeed | `activity`, `reason` |
+  | `[:lagrange, :accounts, :session, :ended]` | a sign-out completed | `user_id` |
+  | `[:lagrange, :accounts, :access, :refused]` | a surface refused an unauthenticated request | `surface`, `reason` |
+  | `[:lagrange, :accounts, :binding, :established]` | a session bound to an organization | `user_id`, `tenant_id` |
+  | `[:lagrange, :accounts, :binding, :switched]` | a bound session moved to another organization | `user_id`, `from_tenant_id`, `tenant_id` |
+  | `[:lagrange, :accounts, :binding, :refused]` | a binding was refused | `user_id`, `tenant_id`, `reason` |
+  | `[:lagrange, :accounts, :organization, :created]` | an account **founded** an organization | `user_id`, `tenant_id` |
+  | `[:lagrange, :accounts, :organization, :existing]` | a re-submission returned one already founded | `user_id`, `tenant_id` |
+  | `[:lagrange, :accounts, :organization, :refused]` | a creation was refused, with a reason | `user_id`, `reason` |
+  | `[:lagrange, :accounts, :organization, :failed]` | a creation failed in the infrastructure | `user_id`, `stage` |
 
   Every refusal is its own event with a bare-atom reason (as in `Lagrange.Scope`),
   so "nobody was refused" is distinguishable from "nobody arrived".
@@ -31,7 +31,7 @@ defmodule Lagrange.Accounts.Telemetry do
   binding refusals do fire from `bind/2`.
   """
 
-  @prefix [:axonn, :accounts]
+  @prefix [:lagrange, :accounts]
 
   @doc """
   A sign-in succeeded and a session now exists for `user_id`.
@@ -185,7 +185,7 @@ defmodule Lagrange.Accounts.Telemetry do
       @prefix ++ [:organization, :existing],
       @prefix ++ [:organization, :refused],
       @prefix ++ [:organization, :failed],
-      [:axonn, :passkeys, :counter_regressed]
+      [:lagrange, :passkeys, :counter_regressed]
     ]
   end
 
