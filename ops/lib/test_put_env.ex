@@ -139,7 +139,7 @@ defmodule Ops.TestPutEnv do
 
       ["packages", project | _] ->
         mix = Path.join([root, "packages", project, "mix.exs"])
-        File.exists?(mix) and File.read!(mix) =~ ~r/:axonn_(resource|platform)[^a-z_]/
+        File.exists?(mix) and File.read!(mix) =~ ~r/:lagrange_(resource|platform)[^a-z_]/
 
       _ ->
         false
