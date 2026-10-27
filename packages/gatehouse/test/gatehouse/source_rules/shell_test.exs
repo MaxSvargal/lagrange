@@ -12,7 +12,7 @@ defmodule Gatehouse.SourceRules.ShellTest do
       scripts: ["docker/*.sh"],
       accounts: [
         "ops/{host,deploy}/**/*.sh",
-        "packages/axonn_host/priv/bin/*.sh",
+        "packages/lagrange_host/priv/bin/*.sh",
         "ops/ansible/roles/*/tasks/**/*.yml"
       ]
     ]
@@ -69,7 +69,7 @@ defmodule Gatehouse.SourceRules.ShellTest do
       put(dir, "ops/host/a.sh", "setpriv --reuid=\"$BUILD_USER\" --regid=x cmd\n")
       put(dir, "ops/host/b.sh", "sudo -n -u build -H git status\n")
       put(dir, "ops/deploy/release.sh", "runuser -u axonn -- cmd\n")
-      put(dir, "packages/axonn_host/priv/bin/c.sh", "runuser -u alerts -- cmd\n")
+      put(dir, "packages/lagrange_host/priv/bin/c.sh", "runuser -u alerts -- cmd\n")
       put(dir, "ops/ansible/roles/r/tasks/main.yml", "  command: runuser -u {{ acct }} -- id\n")
 
       put(
@@ -91,7 +91,7 @@ defmodule Gatehouse.SourceRules.ShellTest do
                "ops/deploy/release.sh",
                "ops/host/a.sh",
                "ops/host/b.sh",
-               "packages/axonn_host/priv/bin/c.sh"
+               "packages/lagrange_host/priv/bin/c.sh"
              ]
     end
   end

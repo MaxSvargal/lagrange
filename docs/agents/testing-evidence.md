@@ -40,7 +40,7 @@ arity (`defp` does not count). A key that is neither a subject nor a scenario
 id is an orphan. (check: product_tests)
 
 `mix openspec.scenario.skeleton <id> [--action Mod.action]` prints a keyed
-test, or an `Axonn.Examples` example, that fails with "body not written".
+test, or an `Lagrange.Examples` example, that fails with "body not written".
 
 ## Properties over examples
 
@@ -143,7 +143,7 @@ worked examples. (unenforced)
 
 **Signing an agent's browser in.** To look at a signed-in page in a browser
 you drive (the desktop app's built-in browser, Chrome), run `mix
-axonn.dev.sign_in` from the umbrella root beside the running server, open the
+lagrange.dev.sign_in` from the umbrella root beside the running server, open the
 link on the last line it prints (about 30 s), then `/workspace/studio`, which binds or founds the
 organization. No password is typed. The link signs in once and lives five
 minutes. `--email` picks the account (default `agent@example.test`, created

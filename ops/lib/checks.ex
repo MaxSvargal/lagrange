@@ -18,9 +18,9 @@ defmodule Ops.GateAnswers.Check do
   @moduledoc "Literal answers no gate declares, and raw `Gates.decide` calls (`testing/FR-034`)."
   @behaviour Gatehouse.Check
 
-  @compile {:no_warn_undefined, Axonn.Engine.GateAnswers}
+  @compile {:no_warn_undefined, Lagrange.Engine.GateAnswers}
 
-  alias Axonn.Engine.GateAnswers
+  alias Lagrange.Engine.GateAnswers
 
   @impl true
   def findings(root) do

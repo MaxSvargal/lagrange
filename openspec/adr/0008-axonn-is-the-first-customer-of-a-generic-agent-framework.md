@@ -33,9 +33,9 @@ engine, the part that changes with every product.
 | Layer | What | Today's directories |
 |---|---|---|
 | **L3 products and shell** | What a person asks for and gets: the roles, prompts, hooks, artifacts and panes of one kind of generation; and the shell that hosts them | products: `design/`, `build/` (its proof steps are `Axonn.Build.Proof.*`, OPEN-037), later `video/`; shell: `studio/`, `axonn_web`, `axonn_admin`; composition root: `release/` |
-| **L2 framework** | What every agent pipeline needs to run | `engine/` (`Axonn.Engine`), `model_access/` (with `images/`, `Axonn.ModelAccess.Images`, the image seam), `tracing/` |
+| **L2 framework** | What every agent pipeline needs to run | `engine/` (`Lagrange.Engine`), `model_access/` (with `images/`, `Lagrange.ModelAccess.Images`, the image seam), `tracing/` |
 | **L1 platform services** | What every product and the engine need to be sold, hosted and operated, with no generation in it | `accounts/`, `tenancy/` (with `fair_engine.ex` and the tenant workers in `tenancy/workers/`), `scope/` and `resource/` (the tenant-isolation extension), `repo/`, `billing/`, `metering/`, `routing/`, `operators/`, `passkeys/`, `storage/`, `assets/`, `mailer/`, `hosting/` (`Axonn.Hosting`) |
-| **L0 libraries** | Code with no platform vocabulary | `ex_sandbox`, `ash_sandbox`; the generated-app kit (`sdk/axonn_kit`, `axonn_ai`, `axonn_payments`), which names what a generated app and the platform share and nothing else; candidates: the model harness (`engine/roles/model/**`), the workspace half of `storage/` |
+| **L0 libraries** | Code with no platform vocabulary | `ex_sandbox`, `ash_sandbox`; the generated-app kit (`sdk/axonn_kit`, `lagrange_ai`, `lagrange_payments`), which names what a generated app and the platform share and nothing else; candidates: the model harness (`engine/roles/model/**`), the workspace half of `storage/` |
 
 [ADR 0010](0010-one-platform-many-products.md) amends this table: `hosting/`, `routing/` and `Sandbox` move from L1 to L3 as the app builder's `app-hosting` capability.
 
@@ -49,14 +49,14 @@ shows runs, so it names the engine, and the engine never names Studio.
 No L1 directory references an L2 or L3 module: none, enforced by
 `platform/FR-001` and graded on every `mix test` by the domain graph
 (`ops/baselines/domain_graph.tsv`; `ops/contexts.exs` assigns every directory a layer).
-`Axonn.Accounts.GuidancePreference` still lists product gate kinds as atoms
+`Lagrange.Accounts.GuidancePreference` still lists product gate kinds as atoms
 (`:design_selection`, `:page_collection`). Inside L2, `ModelAccess` and the
 engine name each other, which blocks lifting either alone. (Corrected
 2026-10-23: `ModelAccess` named the design product for image placement until
 `move-image-placement-into-design` moved it into `Design`; the domain graph
 baseline now holds no `ModelAccess` to `Design` edge, OPEN-038.) Two resources in
 the engine's domain are not engine: `ProjectPlan` belongs to the build
-product and `ClientError` to the shell; they wait in `Axonn.Engine`, under
+product and `ClientError` to the shell; they wait in `Lagrange.Engine`, under
 owner-neutral tables, until their owner has a domain. These are recorded
 debts, paid by the change that lifts the engine; no change in the roadmap
 below adds one. When the framework lifts into a package, it
@@ -74,13 +74,13 @@ change:
 
 | Today | After | Owner |
 |---|---|---|
-| the `Agents` context | `Axonn.Engine` | `name-the-engine` |
+| the `Agents` context | `Lagrange.Engine` | `name-the-engine` |
 | `AgentRun`, `RunStage`, `DecisionGate` | `Run`, `Stage`, `Gate` | `name-the-engine` |
 | tables `agent_*`, queue `:agent_runs`, events `[:axonn, :agents, ...]` | `engine_*`, `:stages`, `[:axonn, :engine, ...]` | `name-the-engine` |
 | `Axonn.TestSupport.CassetteDriver`, `test/fixtures/cassettes/` | `RecordingDriver`, `test/fixtures/recordings/` | `replay-runs-from-recordings` |
 | the `Sandbox` context | `Axonn.Hosting` | `name-the-platform-contexts` |
-| the `ImageGeneration` context | `Axonn.ModelAccess.Images` | `name-the-platform-contexts` |
-| the top-level `Workers` namespace | the owning context (`Axonn.Tenancy`) | `name-the-platform-contexts` |
+| the `ImageGeneration` context | `Lagrange.ModelAccess.Images` | `name-the-platform-contexts` |
+| the top-level `Workers` namespace | the owning context (`Lagrange.Tenancy`) | `name-the-platform-contexts` |
 
 A stored name (a worker in `oban_jobs`, a table an old node queries) gets a
 transition name for one release: a stub, a view, a drained queue. Each
@@ -99,11 +99,11 @@ and the domains are ordered by layer. Each half answers a different
 question.
 
 - **The unit is a bounded context:** one Ash domain and its namespace
-  (`Axonn.Engine`, `Axonn.Billing`, `Axonn.Design`). Inside it, code is
+  (`Lagrange.Engine`, `Lagrange.Billing`, `Axonn.Design`). Inside it, code is
   grouped by feature (a resource with its actions, changes and workers),
   never by technical kind. No top-level namespace holds one kind of module
   for every context: the top-level `Workers` namespace moved into
-  `Axonn.Tenancy`.
+  `Lagrange.Tenancy`.
 - **A context's public API is its domain's code interface,** plus the few
   plain modules its moduledoc names. Another context calls that API and
   never a resource, change or worker inside.
@@ -158,13 +158,13 @@ What a product declares:
 What a run is made of:
 
 - **Run:** one person's request, from admission to a terminal state
-  (`Axonn.Engine.Run`).
+  (`Lagrange.Engine.Run`).
 - **Stage:** one turn of a role in a run, carried out by an executor
-  (`Axonn.Engine.Stage`). A stage is never called a step.
+  (`Lagrange.Engine.Stage`). A stage is never called a step.
 - **Executor:** what carries out a stage: the model harness by default, or a
   declared tool.
 - **Gate:** a point where a run parks for a decision it cannot make itself
-  (`Axonn.Engine.Gate`).
+  (`Lagrange.Engine.Gate`).
 - **Artifact:** what a stage produces that another stage or a person
   consumes.
 - **Check:** a verdict on an artifact. A check can be a gate's input or a
@@ -215,15 +215,15 @@ build on each other, and the order they archive in; code landed out of it
 | # | Change | What the framework gains |
 |---|---|---|
 | 0 | `make-the-run-engine-product-agnostic` | The engine names no product. The pipeline is a Spark DSL, and hooks are checked when the product compiles |
-| 1 | `name-the-engine` | The engine is `Axonn.Engine`, its own namespace and Ash domain. Products declare agents; the engine runs them. Its resources, tables, queue and events take the vocabulary's words (`Run`, `Stage`, `Gate`, `engine_*`). A script does the move, so branches in flight re-run it |
+| 1 | `name-the-engine` | The engine is `Lagrange.Engine`, its own namespace and Ash domain. Products declare agents; the engine runs them. Its resources, tables, queue and events take the vocabulary's words (`Run`, `Stage`, `Gate`, `engine_*`). A script does the move, so branches in flight re-run it |
 | 2 | `let-a-run-carry-its-pipeline` | A run records which pipeline it runs, so several pipelines share one release. `config :axonn, :pipeline` becomes the default, not the only one |
 | 3 | `run-capture-as-a-second-pipeline` | Capture runs on the engine as `Axonn.Design.CapturePipeline`: a second, real product pipeline. Each pipeline declares its own capacity, so captures never wait behind builds, and a run of `origin` `house` has no conversation and no bill |
 | 4 | `make-the-engine-speak-only-declared-words` | Role-specific behaviour (the coder's tools, the verifier's walls, escalation routes) becomes declared role capabilities. The engine's list of product words, recorded by `make-the-run-engine-product-agnostic`, reaches zero |
 | 5 | `declare-artifact-types` | An artifact is a typed, stored output of a stage. A product declares its types; a stage declares what it consumes and produces |
 | 6 | `make-checks-first-class` | A check is a declared verdict on an artifact, recorded per run. A stage's `after:` and its preconditions are checks. A failing check feeds the next stage or a gate; it does not fail a person's run |
 | 7 | `run-a-stage-with-a-tool` | An executor is a declared behaviour with an identity and a version. The model harness is one executor; a tool executor runs a stage with no model (a render, a build step, a transcode) |
-| 8 | `key-artifacts-by-their-inputs` | An artifact's key is derived from the executor, the profile and the keys of its inputs (`Axonn.Engine.Key`). A type whose producer is deterministic may opt into reuse within one tenant. A model stage is produced again by default, so a retry gives the person a new result |
-| 9 | `replay-runs-from-recordings` | A recorded run's calls are recorded under their `Axonn.Engine.Key`; a recording replays only within its own tenant, plus house golden sets for operators (corrected 2026-10-23, OPEN-035). This generalises the test `CassetteDriver`, renamed `RecordingDriver`, and the golden set replay (`agents/FR-284`), so evals run offline |
+| 8 | `key-artifacts-by-their-inputs` | An artifact's key is derived from the executor, the profile and the keys of its inputs (`Lagrange.Engine.Key`). A type whose producer is deterministic may opt into reuse within one tenant. A model stage is produced again by default, so a retry gives the person a new result |
+| 9 | `replay-runs-from-recordings` | A recorded run's calls are recorded under their `Lagrange.Engine.Key`; a recording replays only within its own tenant, plus house golden sets for operators (corrected 2026-10-23, OPEN-035). This generalises the test `CassetteDriver`, renamed `RecordingDriver`, and the golden set replay (`agents/FR-284`), so evals run offline |
 | 10 | `hold-a-run-to-its-budget` | A run has a budget, estimated before each stage. Reaching it parks the run at a gate the person can lift; it does not fail the run |
 
 After those changes:
@@ -240,7 +240,7 @@ After those changes:
   - `package-the-engine-contract`: the pipeline DSL, the behaviours a
     product implements, `Key` and `Digest`, depending on `spark` alone
     (`agents/FR-440`);
-  - `extract-the-resource-kernel`: `Axonn.Resource` and `Axonn.Scope`,
+  - `extract-the-resource-kernel`: `Lagrange.Resource` and `Lagrange.Scope`,
     below both the engine and the platform, with what they name supplied
     by configuration (`platform/FR-004`);
   - `run-the-model-through-a-port`: the engine declares `Harness` and
@@ -277,7 +277,7 @@ not an OTP app per concern.
   measure.
 - **MCP.** Axonn serves MCP from one server, and it stays one server in the
   app, not a package. The protocol module is shared infrastructure, so it
-  leaves the design product for the framework: `Axonn.Engine.Mcp`
+  leaves the design product for the framework: `Lagrange.Engine.Mcp`
   (`run-a-stage-with-a-tool`). Not platform services: it serves the tools
   the pipelines declare and authorizes them with the model harness's grants,
   so an L1 home would name L2. Each scope it serves comes from a
@@ -312,7 +312,7 @@ compiles. The framework keeps that true:
 - **Every stored atom has a closed set.** A stored `:atom` attribute is an
   `Ash.Type.Enum` or carries `one_of`. Where the set is a product's words
   (role, pass, gate kind, artifact type, executor id), its values come from
-  `Axonn.Engine.Pipelines.declared/0`; where it is the engine's own (a mode,
+  `Lagrange.Engine.Pipelines.declared/0`; where it is the engine's own (a mode,
   a storage kind, who lifted a hold), it is a literal list in the engine.
   Ash casts stored strings with `String.to_existing_atom/1`, so a row whose
   word no declaration holds any more fails to load. A word leaves a

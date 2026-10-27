@@ -1,0 +1,10 @@
+axonn_storage_dir: /var/lib/axonn
+
+axonn_releases_dir: /opt/axonn/releases
+axonn_deployed_dir: /opt/axonn/deployed
+axonn_serving_link: /opt/axonn/current
+axonn_release_tmp_dir: /var/lib/lagrange/release-tmp
+axonn_release_dirs:
+  - {path: "{{ axonn_releases_dir }}", owner: axonn-ci, group: axonn-ci, mode: "0755"}
+  - {path: "{{ axonn_deployed_dir }}", owner: axonn-deploy, group: axonn-deploy, mode: "0755"}
+  - {path: "{{ axonn_release_tmp_dir }}", owner: axonn, group: axonn, mode: "0700"}

@@ -2,16 +2,16 @@ defmodule Ops.PackageTests do
   @moduledoc """
   Axonn's checks over a test tree on top of `Gatehouse.Tests.SuiteChecks`:
   what a framework package's tests may name (`testing/FR-006` to `FR-010`)
-  and the `:sleep` row of `AxonnGen.TestHygiene` (`testing/FR-053`).
+  and the `:sleep` row of `LagrangeGen.TestHygiene` (`testing/FR-053`).
   """
 
   alias Gatehouse.Tests.SuiteChecks
 
   @packages [
-    "packages/axonn_resource",
-    "packages/axonn_engine",
-    "packages/axonn_platform",
-    "packages/axonn_model_access"
+    "packages/lagrange_resource",
+    "packages/lagrange_engine",
+    "packages/lagrange_platform",
+    "packages/lagrange_model_access"
   ]
   @checks [:app_refs, :vocabulary | SuiteChecks.checks()]
   @source_exts ~w(.ex .exs)
@@ -32,7 +32,7 @@ defmodule Ops.PackageTests do
 
   def findings(dir, :sleep, _opts) do
     for file <- sources(dir),
-        hit <- AxonnGen.TestHygiene.findings(File.read!(Path.join(dir, file)), [:sleep]),
+        hit <- LagrangeGen.TestHygiene.findings(File.read!(Path.join(dir, file)), [:sleep]),
         do: %{file: file, line: hit.line, detail: "sleeps: use #{hit.instead} #{hit.hint}"}
   end
 

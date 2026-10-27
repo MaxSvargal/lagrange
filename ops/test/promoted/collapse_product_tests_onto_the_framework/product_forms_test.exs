@@ -33,9 +33,9 @@ defmodule Axonn.Promoted.CollapseProductTestsOntoTheFramework.ProductFormsTest d
 
   @tag subject: "Ops.ProductTests/product-forms-each-framework-form-is-recognised"
   test "each framework form is recognised", %{dir: dir} do
-    put(dir, "a_test.exs", "defmodule ATest do\n  use Axonn.Examples, for: Some.Resource\nend\n")
-    put(dir, "b_test.exs", "defmodule BTest do\n  use AxonnWeb.Journey\nend\n")
-    put(dir, "c_test.exs", "defmodule CTest do\n  use Axonn.Engine.Test.Case, async: true\nend\n")
+    put(dir, "a_test.exs", "defmodule ATest do\n  use Lagrange.Examples, for: Some.Resource\nend\n")
+    put(dir, "b_test.exs", "defmodule BTest do\n  use LagrangeWeb.Journey\nend\n")
+    put(dir, "c_test.exs", "defmodule CTest do\n  use Lagrange.Engine.Test.Case, async: true\nend\n")
 
     assert %{
              "test/a_test.exs" => :companion,
@@ -64,7 +64,7 @@ defmodule Axonn.Promoted.CollapseProductTestsOntoTheFramework.ProductFormsTest d
     put(dir, "e_test.exs", """
     defmodule ETest do
       use ExUnit.Case, async: true
-      @tag subject: "Axonn.Engine.Pipeline.run"
+      @tag subject: "Lagrange.Engine.Pipeline.run"
       test "runs", do: :ok
     end
     """)
@@ -72,7 +72,7 @@ defmodule Axonn.Promoted.CollapseProductTestsOntoTheFramework.ProductFormsTest d
     assert [%{file: "test/e_test.exs", detail: detail}] =
              Ops.ProductTests.findings(dir, :framework_subject)
 
-    assert detail =~ "Axonn.Engine.Pipeline.run"
+    assert detail =~ "Lagrange.Engine.Pipeline.run"
   end
 
   @tag subject: "Ops.ProductTests/product-forms-a-browser-test-outside-a-smoke-journey"
@@ -86,7 +86,7 @@ defmodule Axonn.Promoted.CollapseProductTestsOntoTheFramework.ProductFormsTest d
     put(
       dir,
       "g_test.exs",
-      "defmodule GTest do\n  use AxonnWeb.Journey, smoke: true\n  @moduletag :playwright\nend\n"
+      "defmodule GTest do\n  use LagrangeWeb.Journey, smoke: true\n  @moduletag :playwright\nend\n"
     )
 
     assert [%{file: "test/f_test.exs"}] = Ops.ProductTests.findings(dir, :browser)

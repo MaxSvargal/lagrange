@@ -1,7 +1,7 @@
 defmodule Ops.KitSurface do
   @moduledoc """
   The test kit's declared surface (`testing/FR-055`): each `@surface` row of
-  `AxonnTestKit` and of each package's `Axonn.TestKit.Test` has a doc, an
+  `LagrangeTestKit` and of each package's `Lagrange.TestKit.Test` has a doc, an
   example and a practice anchor, the hygiene rules name only surface
   entries, a product test calls nothing internal to the kit, and the kit's
   README table is generated from the rows.
@@ -10,18 +10,18 @@ defmodule Ops.KitSurface do
   alias Gatehouse.PackageSurface
 
   @root Path.expand("../..", __DIR__)
-  @kit_dir "packages/axonn_test_kit"
+  @kit_dir "packages/lagrange_test_kit"
   @practices_doc "docs/agents/testing-practices.md"
   @readme_start "<!-- surface:start -->"
   @readme_end "<!-- surface:end -->"
-  @kit_call ~r/\b(AxonnTestKit(?:\.[A-Z]\w*)*)\.([a-z_]\w*[!?]?)/
-  @kit_use ~r/\buse\s+(AxonnTestKit(?:\.[A-Z]\w*)+)/
+  @kit_call ~r/\b(LagrangeTestKit(?:\.[A-Z]\w*)*)\.([a-z_]\w*[!?]?)/
+  @kit_use ~r/\buse\s+(LagrangeTestKit(?:\.[A-Z]\w*)+)/
   @any_kit_call ~r/\b((?:[A-Z]\w*\.)*\w*TestKit(?:\.[A-Z]\w*)*)(?:\.([a-z_]\w*[!?]?))?/
 
   @doc """
   The findings of the test kit's surface check (`testing/FR-055`), each
   `%{file, line, message}`. Options: `root:`, `kit:` (the package),
-  `hygiene:` (the file of `AxonnGen.TestHygiene` rows, `nil` to skip),
+  `hygiene:` (the file of `LagrangeGen.TestHygiene` rows, `nil` to skip),
   `practices:` (the page whose `{#anchor}`s rows name, `nil` to skip) and
   `added:` (`{file, line, text}` lines a diff adds; read from git when absent).
   """
@@ -32,7 +32,7 @@ defmodule Ops.KitSurface do
     hygiene = Keyword.get_lazy(opts, :hygiene, fn -> hygiene_file(root) end)
     practices = Keyword.get(opts, :practices, Path.join(root, @practices_doc))
     added = Keyword.get_lazy(opts, :added, fn -> added_lines(root) end)
-    source = Path.join(kit, "lib/axonn_test_kit.ex")
+    source = Path.join(kit, "lib/lagrange_test_kit.ex")
 
     case surface_rows(source) do
       nil ->
@@ -90,7 +90,7 @@ defmodule Ops.KitSurface do
   def write_kit_readme(root \\ @root) do
     kit = Path.join(root, @kit_dir)
     readme = Path.join(kit, "README.md")
-    rows = surface_rows(Path.join(kit, "lib/axonn_test_kit.ex")) ++ package_kit_rows(root)
+    rows = surface_rows(Path.join(kit, "lib/lagrange_test_kit.ex")) ++ package_kit_rows(root)
     File.write!(readme, with_table(File.read!(readme), kit_table(rows)))
   end
 
@@ -98,7 +98,7 @@ defmodule Ops.KitSurface do
   defp location(%{file: file, line: line}), do: "#{file}:#{line}"
 
   defp package_kit_rows(root) do
-    for source <- Path.wildcard(Path.join(root, "packages/*/lib/axonn/test_kit/test.ex")),
+    for source <- Path.wildcard(Path.join(root, "packages/*/lib/lagrange/test_kit/test.ex")),
         kit = source |> Path.relative_to(root) |> Path.split() |> Enum.take(2) |> Path.join(),
         row <- surface_rows(source) || [],
         do: Map.put(row, :kit, kit)
@@ -396,7 +396,7 @@ defmodule Ops.KitSurface do
             file: relative(readme, root),
             line: nil,
             message:
-              "its surface table is not generated from AxonnTestKit.surface/0; " <>
+              "its surface table is not generated from LagrangeTestKit.surface/0; " <>
                 "run `mix run --no-start -e 'Ops.KitSurface.write_kit_readme()'`"
           }
         ]

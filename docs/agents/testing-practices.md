@@ -1,14 +1,14 @@
 # Testing practices
 
 One line per practice. The `write-tests` skill applies this page in
-order; "Reach for" names the `AxonnTestKit.surface/0` entry first.
+order; "Reach for" names the `LagrangeTestKit.surface/0` entry first.
 
 ## Practices
 
 | # | Rule | Reach for | Replaces | Source |
 | --- | --- | --- | --- | --- |
 | P1 {#lowest-layer} | Test at the lowest layer that holds the behaviour; a browser only for JavaScript | `ConnCase`; `Phoenix.LiveViewTest`; `demote-journey-acts-to-liveview` | Playwright journeys for server-rendered acts | https://martinfowler.com/articles/practical-test-pyramid.html |
-| P2 {#a-clock-you-move} | Read time through an injected clock; set it in the test | `Clock.freeze/1`, `Clock.advance/1`; `Axonn.Engine.Clock.Fake` | `DateTime.utc_now` in lib, `DateTime.add(DateTime.utc_now…)` in tests | https://martinfowler.com/articles/nonDeterminism.html |
+| P2 {#a-clock-you-move} | Read time through an injected clock; set it in the test | `Clock.freeze/1`, `Clock.advance/1`; `Lagrange.Engine.Clock.Fake` | `DateTime.utc_now` in lib, `DateTime.add(DateTime.utc_now…)` in tests | https://martinfowler.com/articles/nonDeterminism.html |
 | P3 {#wait-on-events} | Wait on an event, not on time | `Events.listen/1`, `assert_event/2`, `refute_event/2` | `Eventually`, `holds?`, `value!`, `wait_until`, deadline loops | https://telemetry.hexdocs.pm/telemetry_test.html |
 | P4 {#explicit-collaborators} | Pass config and collaborators explicitly; fake a port behind its behaviour | `Config.with_config/2`, `Ports.stub_port/2`, `Ports.expect_port/3` | `Application.put_env` in a test | https://dashbit.co/blog/mocks-and-explicit-contracts |
 | P5 {#explicit-environment} | Inject credentials; read the OS environment in one place | `Env.with_env/1`; `inject-credentials-not-os-env` | `System.put_env`, `System.delete_env` | https://dashbit.co/blog/mocks-and-explicit-contracts |
@@ -27,10 +27,10 @@ order; "Reach for" names the `AxonnTestKit.surface/0` entry first.
 
 ## Anti-patterns
 
-`AxonnGen.TestHygiene` holds one row per rule, read by the `source_rules`
+`LagrangeGen.TestHygiene` holds one row per rule, read by the `source_rules`
 step: a new hit is refused, old hits count under `hygiene_<rule>` in each
 `test.ceiling`. A generated app's
-`mix axonn_gen.check_tests` only advises.
+`mix lagrange_gen.check_tests` only advises.
 
 | Rule row | Pattern | Practice |
 | --- | --- | --- |

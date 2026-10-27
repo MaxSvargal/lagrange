@@ -1,0 +1,69 @@
+<Backpex.HTML.Layout.app_shell
+  socket={@socket}
+  fluid={@fluid?}
+  live_resource={@live_resource}
+  sidebar_open={@sidebar_open}
+  preferences_manifest={@preferences_manifest}
+>
+  <:topbar>
+    <div class="flex-1"></div>
+
+    <Backpex.HTML.Layout.topbar_dropdown>
+      <:label>
+        <div class="btn btn-square btn-ghost">
+          <Backpex.HTML.CoreComponents.icon name="hero-user" class="size-6" />
+        </div>
+      </:label>
+      <li>
+        <.link
+          id="admin-passkeys-link"
+          navigate="/passkeys"
+          class="flex justify-between hover:bg-base-200"
+        >
+          <p>Passkeys</p>
+          <.icon name="hero-finger-print" class="size-5" />
+        </.link>
+      </li>
+      <li>
+        <.link
+          href="/sign-out"
+          method="delete"
+          class="text-error flex justify-between hover:bg-base-200"
+        >
+          <p>Sign out</p>
+          <.icon name="hero-arrow-right-on-rectangle" class="size-5" />
+        </.link>
+      </li>
+    </Backpex.HTML.Layout.topbar_dropdown>
+  </:topbar>
+  <:sidebar_branding>
+    <Backpex.HTML.Layout.sidebar_branding />
+  </:sidebar_branding>
+  <:sidebar>
+    <%!-- Sections are open unless the screen passes Backpex section states. --%>
+    <Backpex.HTML.Layout.sidebar_item
+      :for={page <- LagrangeAdminWeb.Pages.nav().top}
+      current_url={@current_url}
+      navigate={page.path}
+    >
+      <.icon name={page.icon} class="size-5" /> {page.label}
+    </Backpex.HTML.Layout.sidebar_item>
+    <Backpex.HTML.Layout.sidebar_section
+      :for={{group, label, pages} <- LagrangeAdminWeb.Pages.nav().sections}
+      id={Atom.to_string(group)}
+      sidebar_section_states={Map.get(assigns, :sidebar_section_states, %{})}
+    >
+      <:label>{label}</:label>
+      <Backpex.HTML.Layout.sidebar_item
+        :for={page <- pages}
+        current_url={@current_url}
+        navigate={page.path}
+      >
+        <.icon name={page.icon} class="size-5" /> {page.label}
+      </Backpex.HTML.Layout.sidebar_item>
+    </Backpex.HTML.Layout.sidebar_section>
+  </:sidebar>
+  <Backpex.HTML.Layout.flash_messages flash={@flash} />
+  <.step_up_prompt :if={Map.get(assigns, :step_up)} step_up={@step_up} />
+  {render_slot(@inner_block)}
+</Backpex.HTML.Layout.app_shell>

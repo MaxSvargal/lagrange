@@ -10,7 +10,7 @@ defmodule Axonn.Promoted.SplitTheWebCompositionRoot.WebCompositionRootTest do
   use ExUnit.Case, async: true
 
   @layers Ops.Layers
-  @web ["apps/axonn_web/lib/", "packages/axonn_web_kit/lib/"]
+  @web ["apps/axonn_web/lib/", "packages/lagrange_web_kit/lib/"]
 
   defp repo_root, do: Path.expand("../../../..", __DIR__)
 
@@ -33,10 +33,10 @@ defmodule Axonn.Promoted.SplitTheWebCompositionRoot.WebCompositionRootTest do
   )
 
   @framework ~w(
-    packages/axonn_web_kit/lib/axonn_web.ex
-    packages/axonn_web_kit/lib/axonn_web/identity_announcement.ex
-    packages/axonn_web_kit/lib/axonn_web/live/sandbox_hook.ex
-    packages/axonn_web_kit/lib/axonn_web/plugs/load_scope.ex
+    packages/lagrange_web_kit/lib/lagrange_web.ex
+    packages/lagrange_web_kit/lib/lagrange_web/identity_announcement.ex
+    packages/lagrange_web_kit/lib/lagrange_web/live/sandbox_hook.ex
+    packages/lagrange_web_kit/lib/lagrange_web/plugs/load_scope.ex
   )
 
   @tag scenario: "platform/FR-049/S2"
@@ -55,7 +55,7 @@ defmodule Axonn.Promoted.SplitTheWebCompositionRoot.WebCompositionRootTest do
   @tag subject: "platform/FR-049/S2/base-s-verified-routes-use-configured"
   test "the base's verified routes use the configured endpoint and router" do
     config = Config.Reader.read!(Path.join(repo_root(), "config/config.exs"), env: :test)
-    base = config |> Keyword.fetch!(:axonn_web) |> Keyword.get(AxonnWeb, [])
+    base = config |> Keyword.fetch!(:axonn_web) |> Keyword.get(LagrangeWeb, [])
 
     assert base[:endpoint] == AxonnWeb.Endpoint
     assert base[:router] == AxonnWeb.Router

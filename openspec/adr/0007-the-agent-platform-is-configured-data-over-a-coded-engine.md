@@ -11,7 +11,7 @@
   `answer-progress-questions-from-the-plan`,
   `let-the-briefer-read-links-and-shape-the-run` and `suggest-next-messages`
 - **Applies to:** `Axonn.Agents.*`, `Axonn.Design` (lanes, selection),
-  `Axonn.ModelAccess.Cli.Args`, `apps/axonn_admin`
+  `Lagrange.ModelAccess.Cli.Args`, `apps/axonn_admin`
 
 ## Context
 

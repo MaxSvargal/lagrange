@@ -11,8 +11,8 @@ defmodule Axonn.Promoted.PortFrameworkTestsOutOfTheApp.FrameworkSubjectsTest do
 
   setup %{tmp_dir: root} do
     put(root, "packages/engine/mix.exs", "defmodule Engine.MixProject do\nend\n")
-    put(root, "packages/engine/lib/thread.ex", "defmodule Axonn.Engine.Thread do\nend\n")
-    put(root, "apps/a/lib/store.ex", "defmodule Axonn.Engine.Store.Ecto do\nend\n")
+    put(root, "packages/engine/lib/thread.ex", "defmodule Lagrange.Engine.Thread do\nend\n")
+    put(root, "apps/a/lib/store.ex", "defmodule Lagrange.Engine.Store.Ecto do\nend\n")
     put(root, "apps/a/test.ceiling", "hand_written 9\nunkeyed 0\nslow 0\nsync 0\n")
 
     %{root: root, app: Path.join(root, "apps/a")}
@@ -37,13 +37,13 @@ defmodule Axonn.Promoted.PortFrameworkTestsOutOfTheApp.FrameworkSubjectsTest do
 
   @tag subject: "Ops.ProductTests/app-test-keyed-package-s-module"
   test "an app test keyed to a package's module is refused", %{root: root, app: app} do
-    test_file(root, "thread", "Axonn.Engine.Thread/forks-at-a-run")
+    test_file(root, "thread", "Lagrange.Engine.Thread/forks-at-a-run")
 
     assert {:over, findings} = Ops.ProductTests.check(app, root: root)
 
     assert Enum.any?(findings, fn f ->
              f.file == "test/thread_test.exs" and is_integer(f.line) and
-               f.detail =~ "Axonn.Engine.Thread" and f.detail =~ "packages/engine"
+               f.detail =~ "Lagrange.Engine.Thread" and f.detail =~ "packages/engine"
            end)
   end
 
@@ -52,7 +52,7 @@ defmodule Axonn.Promoted.PortFrameworkTestsOutOfTheApp.FrameworkSubjectsTest do
     root: root,
     app: app
   } do
-    test_file(root, "store", "Axonn.Engine.Store.Ecto/writes-a-row")
+    test_file(root, "store", "Lagrange.Engine.Store.Ecto/writes-a-row")
 
     assert Ops.ProductTests.findings(app, :framework_subject, root: root) == []
     assert {:ok, []} = Ops.ProductTests.check(app, root: root)

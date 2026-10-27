@@ -23,7 +23,7 @@ defmodule Axonn.Promoted.StopFalseGreensAndRedsInTheGates.RepeatSelectionTest do
         "defmodule Axonn.OtherTest do\n  use ExUnit.Case\n  test \"y\", do: assert(Axonn.Widget.x() == 1)\nend\n",
       "apps/axonn/test/promoted/a_change/support/fixture_package/test/order_test.exs" =>
         "defmodule FixturePackage.OrderTest do\n  use ExUnit.Case\nend\n",
-      "packages/axonn_engine/test/engine_test.exs" =>
+      "packages/lagrange_engine/test/engine_test.exs" =>
         "defmodule EngineTest do\n  use ExUnit.Case\nend\n"
     }
 
@@ -38,7 +38,7 @@ defmodule Axonn.Promoted.StopFalseGreensAndRedsInTheGates.RepeatSelectionTest do
       "apps/axonn/test/axonn/gone_test.exs",
       "apps/axonn/test/support/helpers.ex",
       "apps/axonn/test/promoted/a_change/support/fixture_package/test/order_test.exs",
-      "packages/axonn_engine/test/engine_test.exs"
+      "packages/lagrange_engine/test/engine_test.exs"
     ]
 
     assert Runs.repeat_selection(changed, root) == ["apps/axonn/test/axonn/widget_test.exs"]

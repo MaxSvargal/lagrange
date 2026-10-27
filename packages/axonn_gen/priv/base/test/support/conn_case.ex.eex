@@ -1,3 +1,0 @@
-defmodule <%= @web %>.ConnCase do
-  use AxonnTestKit.ConnCase, endpoint: <%= @web %>.Endpoint
-end

@@ -14,7 +14,7 @@ defmodule Axonn.Promoted.ReachThePlatformThroughPorts.EngineReachesThePlatformTh
   defp repo_root, do: Path.expand("../../../..", __DIR__)
 
   @tag subject: "engine/FR-442/S1"
-  test "no module under Axonn.Engine references a platform context" do
+  test "no module under Lagrange.Engine references a platform context" do
     measured = Ops.TestSupport.MeasuredTree.domain_graph(repo_root())
 
     edges =

@@ -2,7 +2,7 @@ defmodule Axonn.Platform.BackupsContainerTest do
   @moduledoc """
   `deployment/FR-041`, `deployment/FR-042`: the backups role's scripts against
   PostgreSQL 18, pgBackRest, rclone, restic and Garage in
-  `packages/axonn_host/priv/molecule/Dockerfile.backups`, run once by `packages/axonn_host/priv/molecule/backups-scenario.sh`.
+  `packages/lagrange_host/priv/molecule/Dockerfile.backups`, run once by `packages/lagrange_host/priv/molecule/backups-scenario.sh`.
   """
   use ExUnit.Case, async: true
 
@@ -16,7 +16,7 @@ defmodule Axonn.Platform.BackupsContainerTest do
     {_built, 0} =
       System.cmd(
         "docker",
-        ["build", "-q", "-t", @image, "-f", "packages/axonn_host/priv/molecule/Dockerfile.backups", "docker"],
+        ["build", "-q", "-t", @image, "-f", "packages/lagrange_host/priv/molecule/Dockerfile.backups", "docker"],
         cd: @root,
         stderr_to_stdout: true
       )
@@ -32,9 +32,9 @@ defmodule Axonn.Platform.BackupsContainerTest do
           "--tmpfs",
           "/drill-small:size=64m",
           "-v",
-          "#{@root}/packages/axonn_host/priv/ansible/roles:/roles:ro",
+          "#{@root}/packages/lagrange_host/priv/ansible/roles:/roles:ro",
           "-v",
-          "#{@root}/packages/axonn_host/priv/molecule/backups-scenario.sh:/scenario.sh:ro",
+          "#{@root}/packages/lagrange_host/priv/molecule/backups-scenario.sh:/scenario.sh:ro",
           @image,
           "bash",
           "/scenario.sh"

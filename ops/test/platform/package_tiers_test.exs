@@ -15,7 +15,7 @@ defmodule Axonn.Platform.PackageTiersTest do
     ]
   }
 
-  @contexts %{"Billing" => [layer: :l1, exports: [Axonn.Billing]]}
+  @contexts %{"Billing" => [layer: :l1, exports: [Lagrange.Billing]]}
 
   defp write!(root, relative, source) do
     path = Path.join(root, relative)
@@ -25,7 +25,7 @@ defmodule Axonn.Platform.PackageTiersTest do
 
   defp package!(root) do
     write!(root, "packages/pkg/lib/billing.ex", """
-    defmodule Axonn.Billing do
+    defmodule Lagrange.Billing do
       @moduledoc "Billing."
       @moduledoc tier: :internal
     end
@@ -105,7 +105,7 @@ defmodule Axonn.Platform.PackageTiersTest do
     write!(root, "apps/app/lib/checkout.ex", """
     defmodule Axonn.App.Checkout do
       @moduledoc "Checkout."
-      def ok, do: Axonn.Billing
+      def ok, do: Lagrange.Billing
       def bad, do: Axonn.Pkg.Hidden
       def own, do: Axonn.App.Own
     end

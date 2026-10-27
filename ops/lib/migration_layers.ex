@@ -9,10 +9,10 @@ defmodule Ops.MigrationLayers do
   @compile {:no_warn_undefined, AshPostgres.DataLayer.Info}
 
   @layers [
-    platform: "packages/axonn_platform",
-    model_access: "packages/axonn_model_access",
-    engine: "packages/axonn_engine",
-    observability: "packages/axonn_observability",
+    platform: "packages/lagrange_platform",
+    model_access: "packages/lagrange_model_access",
+    engine: "packages/lagrange_engine",
+    observability: "packages/lagrange_observability",
     product: "apps/axonn"
   ]
 

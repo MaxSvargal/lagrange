@@ -1,0 +1,199 @@
+# The API of this package (platform/FR-061): `mix gatehouse.api --write` rewrites it.
+callback Lagrange.Owner.Drain.drain/1
+callback Lagrange.Resource.Effect.run/2
+callback Lagrange.Resource.Effects.Outbox.record/1
+callback Lagrange.Resource.Effects.Outbox.recorded?/2
+callback Lagrange.Resource.Effects.Outbox.run_due/0
+callback Lagrange.Scope.TenantSource.fetch/1
+callback Lagrange.Scope.TenantSource.state/1
+callback Lagrange.Verification.Recorder.record/1
+dsl Lagrange.Resource option tenant_content.from
+dsl Lagrange.Resource option tenant_content.kept
+dsl Lagrange.Resource option tenant_content.key
+dsl Lagrange.Resource option tenant_content.removed_with
+dsl Lagrange.Resource option tenant_content.unowned_rows
+dsl Lagrange.Resource option tenant_isolation.isolated?
+dsl Lagrange.Resource option tenant_isolation.reason
+dsl Lagrange.Resource section tenant_content
+dsl Lagrange.Resource section tenant_isolation
+dsl Lagrange.Resource.Effects entity effects.effect
+dsl Lagrange.Resource.Effects option effects.effect.key
+dsl Lagrange.Resource.Effects option effects.effect.name
+dsl Lagrange.Resource.Effects option effects.effect.on
+dsl Lagrange.Resource.Effects option effects.effect.payload
+dsl Lagrange.Resource.Effects option effects.effect.retry
+dsl Lagrange.Resource.Effects option effects.effect.run
+dsl Lagrange.Resource.Effects option effects.effect.when
+dsl Lagrange.Resource.Effects section effects
+dsl Lagrange.Resource.Objectives.Slo entity observability.edit_of_run
+dsl Lagrange.Resource.Objectives.Slo entity observability.funnel
+dsl Lagrange.Resource.Objectives.Slo entity observability.slo
+dsl Lagrange.Resource.Objectives.Slo option observability.edit_of_run.action
+dsl Lagrange.Resource.Objectives.Slo option observability.edit_of_run.run
+dsl Lagrange.Resource.Objectives.Slo option observability.edit_of_run.size
+dsl Lagrange.Resource.Objectives.Slo option observability.funnel.name
+dsl Lagrange.Resource.Objectives.Slo option observability.funnel.on
+dsl Lagrange.Resource.Objectives.Slo option observability.funnel.step
+dsl Lagrange.Resource.Objectives.Slo option observability.slo.p50
+dsl Lagrange.Resource.Objectives.Slo option observability.slo.p90
+dsl Lagrange.Resource.Objectives.Slo option observability.slo.p95
+dsl Lagrange.Resource.Objectives.Slo option observability.slo.p99
+dsl Lagrange.Resource.Objectives.Slo option observability.slo.success
+dsl Lagrange.Resource.Objectives.Slo option observability.slo.target
+dsl Lagrange.Resource.Objectives.Slo section observability
+dsl Lagrange.Resource.OperatorAccess option operator_access.sensitive_actions
+dsl Lagrange.Resource.OperatorAccess section operator_access
+dsl Lagrange.Resource.Verification entity verification.ensures
+dsl Lagrange.Resource.Verification entity verification.outcomes
+dsl Lagrange.Resource.Verification entity verification.state
+dsl Lagrange.Resource.Verification entity verification.transition
+dsl Lagrange.Resource.Verification entity verification.untested
+dsl Lagrange.Resource.Verification option verification.ensures.action
+dsl Lagrange.Resource.Verification option verification.ensures.check
+dsl Lagrange.Resource.Verification option verification.outcomes.action
+dsl Lagrange.Resource.Verification option verification.outcomes.outcomes
+dsl Lagrange.Resource.Verification option verification.state.attributes
+dsl Lagrange.Resource.Verification option verification.state.name
+dsl Lagrange.Resource.Verification option verification.transition.action
+dsl Lagrange.Resource.Verification option verification.transition.attribute
+dsl Lagrange.Resource.Verification option verification.transition.from
+dsl Lagrange.Resource.Verification option verification.untested.action
+dsl Lagrange.Resource.Verification option verification.untested.reason
+dsl Lagrange.Resource.Verification section verification
+fun Lagrange.AshOpts.take/1
+fun Lagrange.AshOpts.take_or_unauthorized/1
+fun Lagrange.Checksum.sha256/1
+fun Lagrange.Config.ash_domains/0
+fun Lagrange.Config.ash_domains/1
+fun Lagrange.Config.fetch_env!/2
+fun Lagrange.Config.fetch_env/2
+fun Lagrange.Config.get_env/2
+fun Lagrange.Config.get_env/3
+fun Lagrange.Config.product_app/0
+fun Lagrange.Env.all/0
+fun Lagrange.Env.child/0
+fun Lagrange.Env.get/1
+fun Lagrange.Env.get/2
+fun Lagrange.Owner.adopt/1
+fun Lagrange.Owner.adopt/2
+fun Lagrange.Owner.as/2
+fun Lagrange.Owner.carry/0
+fun Lagrange.Resource.Binding.lookup/1
+fun Lagrange.Resource.Changes.ReadParent.keep/4
+fun Lagrange.Resource.Effects.Info.declares?/1
+fun Lagrange.Resource.Effects.Info.effect/2
+fun Lagrange.Resource.Effects.Info.effects/1
+fun Lagrange.Resource.Effects.Testing.assert_effect/2
+fun Lagrange.Resource.Effects.Testing.refute_effect/2
+fun Lagrange.Resource.Effects.Testing.run_effects/0
+fun Lagrange.Resource.Effects.applies?/3
+fun Lagrange.Resource.Effects.bind/2
+fun Lagrange.Resource.Effects.enqueue/2
+fun Lagrange.Resource.Effects.enqueue/3
+fun Lagrange.Resource.Effects.enqueue/4
+fun Lagrange.Resource.Effects.entry/4
+fun Lagrange.Resource.Effects.entry/5
+fun Lagrange.Resource.Effects.outbox/0
+fun Lagrange.Resource.Effects.run/4
+fun Lagrange.Resource.Feed.absorb/2
+fun Lagrange.Resource.Feed.new/1
+fun Lagrange.Resource.Feed.new/2
+fun Lagrange.Resource.Feed.rows/1
+fun Lagrange.Resource.Objectives.edits/1
+fun Lagrange.Resource.Objectives.funnel_store/0
+fun Lagrange.Resource.Objectives.funnels/1
+fun Lagrange.Resource.Objectives.slos/1
+fun Lagrange.Resource.Span.actor_kind/1
+fun Lagrange.Resource.Span.close_action/0
+fun Lagrange.Resource.Span.emit/3
+fun Lagrange.Resource.Span.keys/0
+fun Lagrange.Resource.Span.metadata/1
+fun Lagrange.Resource.Span.open_action/0
+fun Lagrange.Resource.Span.outcome/1
+fun Lagrange.Resource.Span.report_tenant/1
+fun Lagrange.Resource.Span.span/3
+fun Lagrange.Resource.Span.span/4
+fun Lagrange.Resource.Verification.Info.ensures/1
+fun Lagrange.Resource.Verification.Info.outcomes/1
+fun Lagrange.Resource.Verification.Info.outcomes/2
+fun Lagrange.Resource.Verification.Info.state/2
+fun Lagrange.Resource.Verification.Info.states/1
+fun Lagrange.Resource.Verification.Info.transitions/1
+fun Lagrange.Resource.Verification.Info.untested/1
+fun Lagrange.Resource.Verification.Info.untested/2
+fun Lagrange.Resource.Verification.Info.verified?/1
+fun Lagrange.Resource.operator?/1
+fun Lagrange.Resource.operator_access/1
+fun Lagrange.Resource.repo/0
+fun Lagrange.Scope.Checks.agrees?/3
+fun Lagrange.Scope.Checks.owner_of/3
+fun Lagrange.Scope.Checks.parent/3
+fun Lagrange.Scope.Checks.scope_tenant/1
+fun Lagrange.Scope.for_tenant/1
+fun Lagrange.Scope.for_tenant/2
+fun Lagrange.Scope.from_conn/1
+fun Lagrange.Scope.from_conn/2
+fun Lagrange.Scope.from_job_args/1
+fun Lagrange.Scope.from_job_args/2
+fun Lagrange.Scope.from_session/1
+fun Lagrange.Scope.from_session/2
+fun Lagrange.Scope.system_opts/1
+fun Lagrange.Scope.tenant_id/1
+fun Lagrange.Scope.tenant_id_from_session/1
+fun Lagrange.TestKit.PoolSize.max_cases/0
+fun Lagrange.TestKit.PoolSize.max_cases/1
+fun Lagrange.TestKit.PoolSize.max_cases/2
+fun Lagrange.TestKit.PoolSize.reserve/0
+fun Lagrange.TestKit.PoolSize.size/0
+fun Lagrange.TestKit.PoolSize.size/1
+fun Lagrange.TestKit.PoolSize.size/2
+fun Lagrange.Verification.Runtime.check/5
+fun Lagrange.Verification.Runtime.event/0
+fun Lagrange.Verification.Runtime.holds?/2
+fun Lagrange.Verification.Runtime.mode/0
+fun Lagrange.Verification.Runtime.name/2
+fun Lagrange.Verification.Runtime.record/1
+fun Mix.Tasks.Effects.Check.message/2
+module Lagrange.AshOpts
+module Lagrange.Checksum
+module Lagrange.Config
+module Lagrange.Domain
+module Lagrange.Env
+module Lagrange.Owner
+module Lagrange.Owner.Drain
+module Lagrange.Resource
+module Lagrange.Resource.Actions.Prune
+module Lagrange.Resource.Binding
+module Lagrange.Resource.Changes.Audit
+module Lagrange.Resource.Changes.ReadParent
+module Lagrange.Resource.Changes.RequireState
+module Lagrange.Resource.Changes.TenantFromParent
+module Lagrange.Resource.Checks.ActorIsOperator
+module Lagrange.Resource.Checks.RecentSecondFactor
+module Lagrange.Resource.Effect
+module Lagrange.Resource.Effects
+module Lagrange.Resource.Effects.Info
+module Lagrange.Resource.Effects.Outbox
+module Lagrange.Resource.Effects.Testing
+module Lagrange.Resource.Feed
+module Lagrange.Resource.Info
+module Lagrange.Resource.Objectives
+module Lagrange.Resource.OperatorAccess
+module Lagrange.Resource.PlatformRepo
+module Lagrange.Resource.Span
+module Lagrange.Resource.TenantOwned
+module Lagrange.Resource.Validations.HouseWorkOnly
+module Lagrange.Resource.Verification
+module Lagrange.Resource.Verification.Info
+module Lagrange.Resource.Verifiers.TenantIsolation
+module Lagrange.Scope
+module Lagrange.Scope.Checks
+module Lagrange.Scope.Checks.Granted
+module Lagrange.Scope.Checks.OwnsParent
+module Lagrange.Scope.TenantSource
+module Lagrange.TestKit.PoolSize
+module Lagrange.Verification.Recorder
+module Lagrange.Verification.Recorder.Noop
+module Lagrange.Verification.Runtime
+module Lagrange.Verification.Violated
+module Mix.Tasks.Effects.Check

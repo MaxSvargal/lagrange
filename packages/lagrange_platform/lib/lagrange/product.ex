@@ -1,0 +1,27 @@
+defmodule Lagrange.Product do
+  use Boundary, check: [in: false, out: false]
+
+  @moduledoc """
+  The declaration a product makes of the facts the platform serves it by
+  (`platform/FR-035`). A release names one product in
+  `config :lagrange_platform, product:`; `Lagrange.Product.Info` reads it at run time.
+  """
+  @moduledoc tier: :extension
+  use Spark.Dsl, default_extensions: [extensions: [Lagrange.Product.Dsl]]
+
+  @platform_subjects [:member_joined, :payment_due]
+  @platform_kinds []
+  @units [:token, :request, :megabyte]
+
+  @doc "The notification subjects the platform owns; a product may not declare them."
+  @spec platform_subjects() :: [atom()]
+  def platform_subjects, do: @platform_subjects
+
+  @doc "The guidance kinds the platform owns; a product may not declare them."
+  @spec platform_kinds() :: [atom()]
+  def platform_kinds, do: @platform_kinds
+
+  @doc "The units a meter may count in."
+  @spec units() :: [atom()]
+  def units, do: @units
+end

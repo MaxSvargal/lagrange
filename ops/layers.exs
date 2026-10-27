@@ -20,35 +20,35 @@
   ceiling: 0,
   layers: [
     library: [
-      "packages/axonn_resource/",
-      "packages/axonn_site/",
-      "packages/axonn_fonts/",
-      "packages/axonn_media/",
-      "packages/axonn_browser/",
-      "packages/axonn_canvas/",
-      "packages/axonn_payments/",
-      "packages/axonn_test_kit/",
-      "packages/axonn_host/",
+      "packages/lagrange_resource/",
+      "packages/lagrange_site/",
+      "packages/lagrange_fonts/",
+      "packages/lagrange_media/",
+      "packages/lagrange_browser/",
+      "packages/lagrange_canvas/",
+      "packages/lagrange_payments/",
+      "packages/lagrange_test_kit/",
+      "packages/lagrange_host/",
       "packages/gatehouse/",
       "packages/gatehouse_openspec/"
     ],
     tenant_runtime: [
-      "packages/axonn_app/",
-      "packages/axonn_gen/"
+      "packages/lagrange_app/",
+      "packages/lagrange_gen/"
     ],
     platform_client: [
-      "packages/axonn_ai/"
+      "packages/lagrange_ai/"
     ],
     platform: [
-      "packages/axonn_platform/"
+      "packages/lagrange_platform/"
     ],
     framework: [
-      "packages/axonn_engine/",
-      "packages/axonn_admin_kit/",
-      "packages/axonn_model_access/",
-      "packages/axonn_observability/",
-      "packages/axonn_test_kit_web/",
-      "packages/axonn_web_kit/"
+      "packages/lagrange_engine/",
+      "packages/lagrange_admin_kit/",
+      "packages/lagrange_model_access/",
+      "packages/lagrange_observability/",
+      "packages/lagrange_test_kit_web/",
+      "packages/lagrange_web_kit/"
     ],
     capability: [],
     product: %{

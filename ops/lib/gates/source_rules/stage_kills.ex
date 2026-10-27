@@ -19,7 +19,7 @@ defmodule Ops.Gates.SourceRules.StageKills do
         "stage_kills_scoped",
         @tests,
         ast(&wholesale_kill?/1),
-        "kills every stage process on the node, including other async tests'; capture `stage_owner = self()` in the test and call Axonn.Engine.Test.stop_started_by(stage_owner) from on_exit"
+        "kills every stage process on the node, including other async tests'; capture `stage_owner = self()` in the test and call Lagrange.Engine.Test.stop_started_by(stage_owner) from on_exit"
       )
     ]
   end
@@ -36,7 +36,7 @@ defmodule Ops.Gates.SourceRules.StageKills do
     do: contains?(args, &every_stage?/1) and contains?(args, &kill?/1)
 
   defp every_stage?(
-         {{:., _, [{:__aliases__, _, [:Axonn, :Engine, :StageRunner]}, :processes]}, _, []}
+         {{:., _, [{:__aliases__, _, [:Lagrange, :Engine, :StageRunner]}, :processes]}, _, []}
        ),
        do: true
 

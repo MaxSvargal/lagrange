@@ -1,0 +1,288 @@
+defmodule Lagrange.ModelAccess.Api.Tools do
+  @moduledoc """
+  The tools an `:api` loop offers and how each call runs (`model-access/FR-050`).
+
+  The names are the delegated CLI's: the profile's `:tools` and
+  `:disallowed_tools` narrow both kinds alike, and a grant's platform tools are
+  offered as `mcp__axonn__<name>` and called through `Lagrange.Engine.Mcp`. Every
+  file and shell tool runs through `Lagrange.ModelAccess.Api.Shell`, so the
+  sandbox, not this module, decides which paths a call reaches.
+  """
+  @moduledoc tier: :internal
+
+  require Logger
+
+  alias Lagrange.ModelAccess.Api.Shell
+
+  @mcp_prefix "mcp__axonn__"
+
+  @builtin %{
+    "Bash" => %{
+      "description" => "Runs a shell command in the workspace and returns its output.",
+      "input_schema" => %{
+        "type" => "object",
+        "properties" => %{
+          "command" => %{"type" => "string"},
+          "timeout" => %{"type" => "integer", "description" => "Milliseconds, at most 600000."}
+        },
+        "required" => ["command"]
+      }
+    },
+    "Read" => %{
+      "description" => "Reads a file, numbering its lines.",
+      "input_schema" => %{
+        "type" => "object",
+        "properties" => %{
+          "file_path" => %{"type" => "string"},
+          "offset" => %{"type" => "integer"},
+          "limit" => %{"type" => "integer"}
+        },
+        "required" => ["file_path"]
+      }
+    },
+    "Write" => %{
+      "description" => "Writes a file, creating its directories.",
+      "input_schema" => %{
+        "type" => "object",
+        "properties" => %{"file_path" => %{"type" => "string"}, "content" => %{"type" => "string"}},
+        "required" => ["file_path", "content"]
+      }
+    },
+    "Edit" => %{
+      "description" => "Replaces old_string with new_string in a file; old_string must be unique unless replace_all.",
+      "input_schema" => %{
+        "type" => "object",
+        "properties" => %{
+          "file_path" => %{"type" => "string"},
+          "old_string" => %{"type" => "string"},
+          "new_string" => %{"type" => "string"},
+          "replace_all" => %{"type" => "boolean"}
+        },
+        "required" => ["file_path", "old_string", "new_string"]
+      }
+    },
+    "Glob" => %{
+      "description" => "Lists files matching a glob pattern such as **/*.ex.",
+      "input_schema" => %{
+        "type" => "object",
+        "properties" => %{"pattern" => %{"type" => "string"}, "path" => %{"type" => "string"}},
+        "required" => ["pattern"]
+      }
+    },
+    "Grep" => %{
+      "description" => "Searches files for an extended regular expression.",
+      "input_schema" => %{
+        "type" => "object",
+        "properties" => %{
+          "pattern" => %{"type" => "string"},
+          "path" => %{"type" => "string"},
+          "output_mode" => %{"type" => "string", "enum" => ["content", "files_with_matches"]}
+        },
+        "required" => ["pattern"]
+      }
+    },
+    "LS" => %{
+      "description" => "Lists a directory.",
+      "input_schema" => %{
+        "type" => "object",
+        "properties" => %{"path" => %{"type" => "string"}},
+        "required" => ["path"]
+      }
+    }
+  }
+
+  @order ~w(Bash Read Write Edit Glob Grep LS)
+
+  @doc "The built-in names this loop can run."
+  @spec builtin_names() :: [String.t()]
+  def builtin_names, do: @order
+
+  @doc """
+  The tool definitions a launch offers, for the Messages API's `tools`.
+
+  `opts[:tools]` is `"default"`, a list or absent, as the CLI's `--tools`;
+  names the loop cannot run are left out and logged. A grant `token` adds the
+  grant's platform tools.
+  """
+  @spec definitions(keyword(), String.t() | nil) :: [map()]
+  def definitions(opts, token) do
+    builtin(opts) ++ mcp(token, Keyword.get(opts, :disallowed_tools, []))
+  end
+
+  @doc "The names `definitions/2` offers."
+  @spec names([map()]) :: [String.t()]
+  def names(definitions), do: Enum.map(definitions, & &1["name"])
+
+  defp builtin(opts) do
+    wanted =
+      case Keyword.get(opts, :tools, "default") do
+        "default" -> @order
+        nil -> @order
+        names when is_list(names) -> Enum.map(names, &to_string/1)
+      end
+
+    disallowed = Enum.map(Keyword.get(opts, :disallowed_tools, []), &to_string/1)
+
+    case Enum.reject(wanted, &(&1 in @order)) do
+      [] -> :ok
+      missing -> Logger.info("the :api loop does not offer #{Enum.join(missing, ", ")}")
+    end
+
+    for name <- @order, name in wanted, name not in disallowed do
+      Map.put(@builtin[name], "name", name)
+    end
+  end
+
+  defp mcp(nil, _disallowed), do: []
+
+  defp mcp(token, disallowed) do
+    case mcp_request(token, "tools/list", %{}) do
+      {:ok, %{"tools" => tools}} ->
+        for tool <- tools,
+            name = @mcp_prefix <> tool["name"],
+            name not in Enum.map(disallowed, &to_string/1) do
+          %{
+            "name" => name,
+            "description" => tool["description"] || "",
+            "input_schema" => tool["inputSchema"] || %{"type" => "object"}
+          }
+        end
+
+      _unavailable ->
+        []
+    end
+  end
+
+  @doc """
+  Runs one tool call. Answers `{text, error?}`; a failure is a result the
+  model reads, never a raise.
+  """
+  @spec call(String.t(), map(), Shell.place(), String.t() | nil) :: {String.t(), boolean()}
+  def call(@mcp_prefix <> name, input, _place, token) when is_binary(token) do
+    case mcp_request(token, "tools/call", %{"name" => name, "arguments" => input}) do
+      {:ok, %{"content" => content} = result} ->
+        text = content |> Enum.map_join("\n", &(&1["text"] || "")) |> Shell.text()
+        {text, result["isError"] == true}
+
+      {:error, reason} ->
+        {"the platform tool #{name} failed: #{inspect(reason)}", true}
+    end
+  end
+
+  def call(name, input, place, _token) do
+    case run(name, input, place) do
+      {:ok, text} -> {Shell.text(text), false}
+      {:error, text} -> {Shell.text(text), true}
+    end
+  end
+
+  defp run("Bash", %{"command" => command} = input, place) do
+    timeout = min(input["timeout"] || 120_000, 600_000)
+    Shell.run(["/bin/bash", "-c", command], place, timeout_ms: timeout)
+  end
+
+  defp run("Read", %{"file_path" => path} = input, place) do
+    with {:ok, body} <- Shell.run(["/bin/cat", "--", path], place) do
+      offset = max((input["offset"] || 1) - 1, 0)
+
+      lines =
+        body
+        |> String.split("\n")
+        |> Enum.with_index(1)
+        |> Enum.drop(offset)
+        |> Enum.take(input["limit"] || 2000)
+
+      {:ok, Enum.map_join(lines, "\n", fn {line, n} -> "#{n}\t#{line}" end)}
+    end
+  end
+
+  defp run("Write", %{"file_path" => path, "content" => content}, place) do
+    with {:ok, _} <- write(path, content, place), do: {:ok, "wrote #{path}"}
+  end
+
+  defp run("Edit", %{"file_path" => path, "old_string" => old, "new_string" => new} = input, place) do
+    with {:ok, body} <- Shell.run(["/bin/cat", "--", path], place),
+         {:ok, edited} <- replace(body, old, new, input["replace_all"] == true),
+         {:ok, _} <- write(path, edited, place) do
+      {:ok, "edited #{path}"}
+    end
+  end
+
+  defp run("Glob", %{"pattern" => pattern} = input, place) do
+    root = input["path"] || "."
+
+    with {:ok, listing} <- Shell.run(["/usr/bin/find", root, "-type", "f"], place) do
+      regex = glob_regex(pattern)
+
+      {:ok,
+       listing
+       |> String.split("\n", trim: true)
+       |> Enum.filter(&Regex.match?(regex, relative(&1, root)))
+       |> Enum.sort()
+       |> Enum.join("\n")}
+    end
+  end
+
+  defp run("Grep", %{"pattern" => pattern} = input, place) do
+    flag = if input["output_mode"] == "files_with_matches", do: "-rlE", else: "-rnE"
+
+    case Shell.run(["/usr/bin/grep", flag, "--", pattern, input["path"] || "."], place) do
+      {:error, output} -> if output =~ "(exit status 1)", do: {:ok, "no matches"}, else: {:error, output}
+      found -> found
+    end
+  end
+
+  defp run("LS", %{"path" => path}, place), do: Shell.run(["/bin/ls", "-la", "--", path], place)
+
+  defp run(name, _input, _place), do: {:error, "there is no tool named #{name} or its input is incomplete"}
+
+  defp write(path, content, place) do
+    Shell.run(
+      ["/bin/sh", "-c", ~S{mkdir -p "$(dirname "$1")" && cat > "$1"}, "sh", path],
+      place,
+      stdin: content
+    )
+  end
+
+  defp replace(body, old, new, true), do: {:ok, String.replace(body, old, new)}
+
+  defp replace(body, old, new, false) do
+    case length(String.split(body, old)) - 1 do
+      1 -> {:ok, String.replace(body, old, new)}
+      0 -> {:error, "old_string was not found"}
+      n -> {:error, "old_string occurs #{n} times; give more context or set replace_all"}
+    end
+  end
+
+  defp relative(path, root),
+    do: path |> String.replace_prefix(String.trim_trailing(root, "/") <> "/", "")
+
+  defp glob_regex(pattern) do
+    body =
+      pattern
+      |> String.replace_prefix("./", "")
+      |> Regex.escape()
+      |> String.replace("\\*\\*/", "(?:.*/)?")
+      |> String.replace("\\*\\*", ".*")
+      |> String.replace("\\*", "[^/]*")
+      |> String.replace("\\?", "[^/]")
+
+    Regex.compile!("^" <> body <> "$")
+  end
+
+  defp mcp_request(token, method, params) do
+    body = Jason.encode!(%{"jsonrpc" => "2.0", "id" => 1, "method" => method, "params" => params})
+
+    case Lagrange.Engine.Mcp.handle("POST", token, body) do
+      {200, response} ->
+        case Jason.decode(response) do
+          {:ok, %{"result" => result}} -> {:ok, result}
+          {:ok, %{"error" => error}} -> {:error, error}
+          other -> {:error, other}
+        end
+
+      {status, _body} ->
+        {:error, {:status, status}}
+    end
+  end
+end

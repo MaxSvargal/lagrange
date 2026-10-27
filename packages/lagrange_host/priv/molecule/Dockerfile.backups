@@ -1,0 +1,15 @@
+# The production host's backup stack without systemd: Ubuntu 24.04, PGDG
+# PostgreSQL 18, pgBackRest, rclone, restic, stunnel and Garage. Used by
+# ops/test/platform/backups_container_test.exs through packages/lagrange_host/priv/molecule/backups-scenario.sh.
+FROM dxflrs/garage:v2.4.1@sha256:9c96caa2612d3411acc5b0e6701fb238dbfba33e533a6d7d3d811a4b12d0d020 AS garage
+
+FROM ubuntu:24.04@sha256:68ee22004a9109b44973313b02ff7b1de250f1de0f5ecb628d73f579aaff33ac
+RUN apt-get update -qq \
+ && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq ca-certificates curl gnupg postgresql-common >/dev/null \
+ && /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y >/dev/null \
+ && sed -i 's/^#\?create_main_cluster.*/create_main_cluster = false/' /etc/postgresql-common/createcluster.conf \
+ && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends \
+      postgresql-18 postgresql-client-18 pgbackrest rclone restic stunnel4 git openssl \
+      python3 python3-jinja2 python3-yaml util-linux procps >/dev/null \
+ && rm -rf /var/lib/apt/lists/*
+COPY --from=garage /garage /usr/local/bin/garage

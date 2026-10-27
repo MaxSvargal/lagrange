@@ -37,10 +37,10 @@ defmodule Axonn.Promoted.PortAxonnOntoTheFramework.LayerMeasureTest do
     write!(
       root,
       "apps/axonn/lib/axonn/engine/run.ex",
-      "defmodule Axonn.Engine.Run do\n  def id, do: 1\nend\n"
+      "defmodule Lagrange.Engine.Run do\n  def id, do: 1\nend\n"
     )
 
-    write!(root, "apps/axonn/lib/axonn/billing/plan.ex", "defmodule Axonn.Billing.Plan do\nend\n")
+    write!(root, "apps/axonn/lib/axonn/billing/plan.ex", "defmodule Lagrange.Billing.Plan do\nend\n")
 
     write!(
       root,

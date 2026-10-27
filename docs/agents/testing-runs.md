@@ -31,7 +31,7 @@ the hook. Nothing runs the suite at commit time or on a merge.
 **Every run clones its own database on the one tuned server**
 (`testing/FR-019`, `FR-020`, `FR-063`): `axonn-test-pg`, data on tmpfs,
 durability off, idle-stopped after 30 minutes, run for every suite by
-`AxonnTestKit.Database`. The migrations name a template, built once under
+`LagrangeTestKit.Database`. The migrations name a template, built once under
 a lock; each run clones it, runs on the clone through
 `AXONN_TEST_DB_NAME` and drops it after; dead runs' databases and templates
 unused for three days are reaped.
@@ -124,9 +124,9 @@ screenshots to `${TMPDIR}reference-parity`.
 
 `AXONN_TRACING=1` turns OpenTelemetry on (`trace-through-ash`, D45): the Ash
 tracer, the Ecto and Oban handlers, and context carried across the stage job
-and task. `config/runtime.exs` reads it once and `Axonn.Tracing.setup/0`
+and task. `config/runtime.exs` reads it once and `Lagrange.Tracing.setup/0`
 attaches everything or nothing. No test is excluded without it. The tracing
 tests (`Axonn.TracingTest`, `Axonn.Tracing.RunTraceTest`) attach tracing for
-their own module through `Axonn.Tracing.Egress` and restore the starting
+their own module through `Lagrange.Tracing.Egress` and restore the starting
 state on exit; `Axonn.TracingWiredTest` fails if the wiring is removed. All
 three are `async: false`.

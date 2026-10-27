@@ -6,7 +6,7 @@ an action's examples companion, or when recording or replaying a run.
 ## Test a pipeline with the engine's kit
 
 A test of what a pipeline does states the pipeline, the replies its roles
-give and what it expects; the kit (`Axonn.Engine.Test`,
+give and what it expects; the kit (`Lagrange.Engine.Test`,
 `engine/FR-445`–`FR-449`) builds the rest.
 
 A pipeline test sits in one of three tiers (`agents/FR-474`), the
@@ -23,10 +23,10 @@ cheapest that can see its subject:
    escalation: a full kit run, one test per path, bound with `until:`
    when its subject ends at a hand-off.
 
-* **Case.** `use Axonn.Engine.Test.Case, async: true` checks out the
+* **Case.** `use Lagrange.Engine.Test.Case, async: true` checks out the
   sandbox, binds all six engine ports to their fakes for this test and its
   tasks, and gives `scope`, `tenant` and `project`, from the app's
-  `config :axonn_engine, Axonn.Engine.Test, glue:`
+  `config :lagrange_engine, Lagrange.Engine.Test, glue:`
   (`Axonn.TestSupport.EngineTestGlue`).
 * **Decide.** `decide(:planner, reply, pass: :brief, input: %{...}, plan:
   %{...}, known: %{...})` returns the role's decision: `{:ok, output}`,
@@ -80,7 +80,7 @@ cheapest that can see its subject:
   it: drives stop at `:timer`. `real_clock: true` keeps wall time.
 * **Adapters.** `config/test.exs` names the fakes. `Axonn.DataCase`,
   `ConnCase` and `BrowserCase` bind the platform adapters by name; a plain
-  `ExUnit.Case` that drives one binds it with `Axonn.Engine.Test.bind/2`.
+  `ExUnit.Case` that drives one binds it with `Lagrange.Engine.Test.bind/2`.
 * **Coverage.** `mix engine.test.coverage --pipeline Axonn.Build.Pipeline
   [files]` lists the stages, gates, artifacts and checks no kit test
   reached.
@@ -93,7 +93,7 @@ example.
 An action states what it promises in its resource, and its tests are
 data beside it (`verification/FR-001`–`FR-011`).
 
-**Declare.** Add `Axonn.Resource.Verification` to the resource's
+**Declare.** Add `Lagrange.Resource.Verification` to the resource's
 extensions and a `verification` section:
 
 ```elixir
@@ -106,25 +106,25 @@ end
 
 `ensures` names `fun(result, changeset)` (or `(result, query_or_input)`
 for read and generic actions), a boolean on data already loaded. In test
-a broken one raises `Axonn.Verification.Violated`; in prod it is recorded
-as an `Axonn.Verification.Violation` row and the action's result stands.
+a broken one raises `Lagrange.Verification.Violated`; in prod it is recorded
+as an `Lagrange.Verification.Violation` row and the action's result stands.
 
 **Write the companion.** One `*_examples_test.exs` per action, under
 `apps/axonn/test`, one `example` per declared outcome:
 
 ```elixir
-defmodule Axonn.Billing.LedgerWithdrawExamples do
-  use Axonn.Examples, for: {Axonn.Billing.Ledger, :withdraw}
+defmodule Lagrange.Billing.LedgerWithdrawExamples do
+  use Lagrange.Examples, for: {Lagrange.Billing.Ledger, :withdraw}
 
   example :withdraws do
-    given ledger: {Axonn.Billing.Ledger, balance: 10}
+    given ledger: {Lagrange.Billing.Ledger, balance: 10}
     on :ledger
     input amount: 3
     expect %{balance: 7}
   end
 
   example :refuses_an_overdraft do
-    given ledger: {Axonn.Billing.Ledger, balance: 1}
+    given ledger: {Lagrange.Billing.Ledger, balance: 1}
     on :ledger
     input amount: 3
     outcome {:invalid, :amount}
@@ -141,8 +141,8 @@ end
   example.
 - `outcome` is `:ok` (default), `:forbidden` or `{:invalid, field}`.
   `expect` matches a map as a subset and a list element by element.
-- `fakes [{Port, script}]` scripts a port's fake (`config :axonn_engine,
-  Axonn.Examples, fakes:`) for that example only. A companion that
+- `fakes [{Port, script}]` scripts a port's fake (`config :lagrange_engine,
+  Lagrange.Examples, fakes:`) for that example only. A companion that
   scripts fakes runs `async: false`: each example resets every fake.
 - `{:given, name, field}` in a `given`'s attrs, `input`, `state` or
   `expect` stands for that field of the row `name` (or of `:tenant`,
@@ -155,7 +155,7 @@ end
 
 The build refuses a companion that misses a declared outcome or a
 required actor, naming each one. Each example is one test tagged
-`subject: "Axonn.Billing.Ledger.withdraw/withdraws"`.
+`subject: "Lagrange.Billing.Ledger.withdraw/withdraws"`.
 
 **Choose the tool.**
 
@@ -185,10 +185,10 @@ rises only by a committed edit.
 - Overlap registry: a test's key is its `subject` or `scenario` tag.
   One module's tests may share a key; under `prepush` a key two modules
   hold fails the run; merge or re-key them.
-  An unkeyed test is counted, never failed. (check: packages/axonn_engine/lib/axonn/test_kit/examples/formatter.ex)
+  An unkeyed test is counted, never failed. (check: packages/lagrange_engine/lib/lagrange/test_kit/examples/formatter.ex)
 - The suite's end lists declared outcomes no loaded companion covers.
 
-Flow steps join the same kit with `Axonn.Engine.Flow`.
+Flow steps join the same kit with `Lagrange.Engine.Flow`.
 
 ## Recording and replaying a run
 

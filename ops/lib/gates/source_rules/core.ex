@@ -6,13 +6,13 @@ defmodule Ops.Gates.SourceRules.Core do
   import Gatehouse.SourceRules
   import Ops.Gates.SourceRules, only: [lib: 0, seam: 1]
 
-  @engine "packages/axonn_engine/lib/axonn/engine/**/*.ex"
-  @session "packages/axonn_platform/lib/axonn/storage/workspace/session.ex"
-  @invoke "packages/axonn_model_access/lib/axonn/model_access/cli/invoke.ex"
-  @passkeys "packages/axonn_platform/lib/axonn/passkeys.ex"
-  @fetch "packages/axonn_site/lib/axonn_site/fetch.ex"
-  @mcp "packages/axonn_engine/lib/axonn/engine/mcp.ex"
-  @tenancy "packages/axonn_platform/lib/axonn/tenancy"
+  @engine "packages/lagrange_engine/lib/lagrange/engine/**/*.ex"
+  @session "packages/lagrange_platform/lib/lagrange/storage/workspace/session.ex"
+  @invoke "packages/lagrange_model_access/lib/lagrange/model_access/cli/invoke.ex"
+  @passkeys "packages/lagrange_platform/lib/lagrange/passkeys.ex"
+  @fetch "packages/lagrange_site/lib/lagrange_site/fetch.ex"
+  @mcp "packages/lagrange_engine/lib/lagrange/engine/mcp.ex"
+  @tenancy "packages/lagrange_platform/lib/lagrange/tenancy"
 
   @product_words ~w(planner coder verifier briefer briefing_answers acceptance_answers
                     design_selection page_collection fullstack_handoff settled_briefing
@@ -44,7 +44,7 @@ defmodule Ops.Gates.SourceRules.Core do
         code(re(writer)),
         seam("repository_writers"),
         "writes a repository outside the workspace session; route it through #{@session} (`accounts/FR-030`)",
-        skip: ["packages/axonn_platform/lib/axonn/storage/repository.ex"]
+        skip: ["packages/lagrange_platform/lib/lagrange/storage/repository.ex"]
       ),
       only_in(
         "one_metering_seam",
@@ -87,7 +87,7 @@ defmodule Ops.Gates.SourceRules.Core do
         lib(),
         ast(&http_node?/1),
         seam("http_seam"),
-        "reaches the network without Axonn.Http or AxonnSite.Fetch (`agents/FR-318`)",
+        "reaches the network without Lagrange.Http or LagrangeSite.Fetch (`agents/FR-318`)",
         exact: true
       ),
       requires(
@@ -105,42 +105,42 @@ defmodule Ops.Gates.SourceRules.Core do
       ),
       requires(
         "one_currency",
-        "packages/axonn_model_access/lib/axonn/model_access/consumption.ex",
+        "packages/lagrange_model_access/lib/lagrange/model_access/consumption.ex",
         text(~s("USD")),
         "no longer writes \"USD\" as the currency of reported cost"
       ),
       forbids(
         "one_currency",
-        "packages/axonn_model_access/lib/axonn/model_access/consumption.ex",
+        "packages/lagrange_model_access/lib/lagrange/model_access/consumption.ex",
         re(~r/"(?!USD")[A-Z]{3}"/),
         "names a currency other than USD; the denomination is closed at one member"
       ),
       requires(
         "tracing_wired",
-        "packages/axonn_model_access/lib/axonn/model_access/platform_application.ex",
-        ast(&match?({{:., _, [{:__aliases__, _, [:Axonn, :Tracing]}, :setup]}, _, []}, &1)),
-        "Axonn.Platform.Application.boot!/0 no longer calls Axonn.Tracing.setup/0"
+        "packages/lagrange_model_access/lib/lagrange/model_access/platform_application.ex",
+        ast(&match?({{:., _, [{:__aliases__, _, [:Lagrange, :Tracing]}, :setup]}, _, []}, &1)),
+        "Lagrange.Platform.Application.boot!/0 no longer calls Lagrange.Tracing.setup/0"
       ),
       requires(
         "tracing_wired",
         "apps/axonn/lib/axonn/application.ex",
         ast(
           &match?(
-            {{:., _, [{:__aliases__, _, [:Axonn, :Platform, :Application]}, :boot!]}, _, []},
+            {{:., _, [{:__aliases__, _, [:Lagrange, :Platform, :Application]}, :boot!]}, _, []},
             &1
           )
         ),
-        "Axonn.Application.start/2 no longer calls Axonn.Platform.Application.boot!/0"
+        "Axonn.Application.start/2 no longer calls Lagrange.Platform.Application.boot!/0"
       ),
       requires(
         "agent_kit_generator",
-        "packages/axonn_gen/lib/mix/tasks/axonn_gen.gen.contact.ex",
+        "packages/lagrange_gen/lib/mix/tasks/lagrange_gen.gen.contact.ex",
         text("defmodule"),
         "the contact generator is no longer in the kit (`design/FR-319`)"
       ),
       forbids(
         "no_platform_repo",
-        "packages/axonn_platform/lib/**/*.ex",
+        "packages/lagrange_platform/lib/**/*.ex",
         re(~r/\bAxonn\.Repo\b/),
         "the platform package names Axonn.Repo (`platform/FR-009`)"
       ),
@@ -179,7 +179,7 @@ defmodule Ops.Gates.SourceRules.Core do
       ),
       forbids(
         "no_direct_api_dispatch",
-        "packages/axonn_engine/lib/axonn/engine/roles/model.ex",
+        "packages/lagrange_engine/lib/lagrange/engine/roles/model.ex",
         section("defp dispatch(context", nil, text("ReqLLM")),
         "the delegated dispatch clause mentions ReqLLM, or is gone; no fallback from the CLI to direct HTTP (`model-access/FR-014`)"
       ),
@@ -216,7 +216,7 @@ defmodule Ops.Gates.SourceRules.Core do
       rule("event_kind_emitters", &event_kind_emitters/1),
       forbids(
         "engine_reads_no_verdict",
-        Enum.map(@owned, &"packages/axonn_engine/lib/axonn/engine/#{&1}"),
+        Enum.map(@owned, &"packages/lagrange_engine/lib/lagrange/engine/#{&1}"),
         ast(&(&1 in @verdicts)),
         "routing or settlement names a build verdict (`agents/FR-412`)"
       )
@@ -251,8 +251,8 @@ defmodule Ops.Gates.SourceRules.Core do
       forbids(
         "billing_names_no_provider",
         [
-          "packages/axonn_platform/lib/axonn/billing/payments.ex",
-          "packages/axonn_platform/lib/axonn/billing/billing.ex"
+          "packages/lagrange_platform/lib/lagrange/billing/payments.ex",
+          "packages/lagrange_platform/lib/lagrange/billing/billing.ex"
         ],
         text(["YooKassa", "Providers.Stripe", "Providers.Fake"]),
         "names a payment provider; the release configures one (`billing/FR-001`)"
@@ -293,7 +293,7 @@ defmodule Ops.Gates.SourceRules.Core do
   defp emitter_findings(root, %{kind: kind, emitter: emitter}) when is_binary(emitter) do
     emits = ~r/(emit[a-z_]*\([^)]*|kind:\s*|\{\s*):#{kind}\b/
 
-    case files(root, "{apps,packages}/*/lib/axonn/#{emitter}") do
+    case files(root, "{apps,packages}/*/lib/{axonn,lagrange}/#{emitter}") do
       [] ->
         [
           %{

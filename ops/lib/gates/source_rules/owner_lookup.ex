@@ -10,7 +10,7 @@ defmodule Ops.Gates.SourceRules.OwnerLookup do
   import Gatehouse.SourceRules
   import Ops.Gates.SourceRules, only: [seam: 1]
 
-  @owner "packages/axonn_resource/lib/axonn/owner.ex"
+  @owner "packages/lagrange_resource/lib/lagrange/owner.ex"
   @data_case "apps/axonn/test/support/data_case.ex"
   @scan "{apps,packages}/*/lib/**/*.ex"
   @data_case_logic ~w(Ecto.Adapters.SQL.Sandbox start_owner TRUNCATE pg_tables drain stop_children)
@@ -23,7 +23,7 @@ defmodule Ops.Gates.SourceRules.OwnerLookup do
         @scan,
         text([~s(:"$callers"), ~s(:"$ancestors")]),
         seam("owner_lookup_confined"),
-        "walks $callers or $ancestors; read the test owner through Axonn.Owner.lookup/0"
+        "walks $callers or $ancestors; read the test owner through Lagrange.Owner.lookup/0"
       ),
       rule("owner_lookup_test_only", &test_only/1),
       rule("data_case_declaration", &data_case/1)
@@ -63,7 +63,7 @@ defmodule Ops.Gates.SourceRules.OwnerLookup do
 
     missing =
       for {wanted, label} <- [
-            {~r/use AxonnTestKit\.DataCase/, "does not use AxonnTestKit.DataCase"},
+            {~r/use LagrangeTestKit\.DataCase/, "does not use LagrangeTestKit.DataCase"},
             {~r/repo: Axonn\.Repo/, "names no repo: Axonn.Repo"},
             {~r/keep_tables: ~w\(design_skills design_gallery_settings\)/,
              "keeps other tables than design_skills and design_gallery_settings"}

@@ -7,7 +7,7 @@ defmodule Ops.Gates.ProductRules.Web do
 
   @web "apps/axonn_web"
   @lib "apps/axonn_web/lib/axonn_web"
-  @kit_lib "packages/axonn_web_kit/lib/axonn_web"
+  @kit_lib "packages/lagrange_web_kit/lib/lagrange_web"
   @router "#{@lib}/router.ex"
   @endpoint "#{@lib}/endpoint.ex"
   @pane "#{@lib}/live/studio/element_pane.ex"
@@ -66,7 +66,7 @@ defmodule Ops.Gates.ProductRules.Web do
       requires(
         "one_auth_supervisor",
         @axonn_application,
-        text("Axonn.Platform.Application.children(Axonn.Repo"),
+        text("Lagrange.Platform.Application.children(Axonn.Repo"),
         "Axonn.Application no longer starts the platform list, which holds the one AshAuthentication.Supervisor"
       ),
       requires(
@@ -236,7 +236,7 @@ defmodule Ops.Gates.ProductRules.Web do
         "tenant_scope_wired",
         @router,
         section("live_session :tenant_scoped", "\n  end\n", text("ScopeHook")),
-        "live_session :tenant_scoped does not run AxonnWeb.Live.ScopeHook"
+        "live_session :tenant_scoped does not run LagrangeWeb.Live.ScopeHook"
       ),
       requires(
         "tenant_scope_wired",
@@ -253,8 +253,8 @@ defmodule Ops.Gates.ProductRules.Web do
       forbids(
         "tenant_scope_wired",
         @scope_hook,
-        re(~r/\bScope\.from_session\(|Ash\.get\(\s*Axonn\.Accounts\.User|subject_to_user/),
-        "ScopeHook builds scope or its actor without the membership check; use Axonn.Accounts.Binding.from_session/2"
+        re(~r/\bScope\.from_session\(|Ash\.get\(\s*Lagrange\.Accounts\.User|subject_to_user/),
+        "ScopeHook builds scope or its actor without the membership check; use Lagrange.Accounts.Binding.from_session/2"
       ),
       requires(
         "cold_start_before_body",

@@ -16,14 +16,14 @@ defmodule Ops.Tiers do
       [
         tag: :integration_cli,
         runs_in: "`mix test.live` on request; the `live` gate, nightly",
-        lane: {:live, ["apps/axonn", "apps/axonn_web", "packages/axonn_model_access"]}
+        lane: {:live, ["apps/axonn", "apps/axonn_web", "packages/lagrange_model_access"]}
       ],
       [
         tag: :ameriabank,
         needs: "AmeriaBank's public test merchant and its `AMERIABANK_*` credentials in `.env`",
         turned_on: "`mix test.live`",
         runs_in: "`mix test.live` on request",
-        lane: {:live, ["packages/axonn_payments"]}
+        lane: {:live, ["packages/lagrange_payments"]}
       ],
       [
         tag: :playwright,

@@ -10,7 +10,8 @@ defmodule Ops.Layers do
     "apps/*/lib/**/*.{ex,heex}",
     "packages/*/lib/**/*.{ex,heex}"
   ]
-  @roots [:Axonn, :AxonnWeb, :AxonnAdminWeb]
+  @web [:AxonnWeb, :AxonnAdminWeb, :LagrangeWeb, :LagrangeAdminWeb]
+  @roots [:Axonn, :Lagrange | @web]
   @rules [
     private: [product: [:framework, :platform, :capability]],
     upward: [
@@ -59,7 +60,7 @@ defmodule Ops.Layers do
 
     {_, found} =
       Macro.prewalk(ast, [], fn
-        {:__aliases__, _, [h | _] = parts} = node, acc when h in [:AxonnWeb, :AxonnAdminWeb] ->
+        {:__aliases__, _, [h | _] = parts} = node, acc when h in @web ->
           {node, [Module.concat(parts) | acc]}
 
         {:__aliases__, _, [h, _ | _] = parts} = node, acc when is_map_key(aliases, h) ->

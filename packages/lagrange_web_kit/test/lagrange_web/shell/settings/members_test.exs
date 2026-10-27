@@ -1,0 +1,18 @@
+defmodule LagrangeWeb.Shell.Settings.MembersTest do
+  use ExUnit.Case, async: true
+  # guards: every member is shown by address, and your own row says it removes you
+
+  alias LagrangeWeb.Shell.Settings.Members
+
+  @tag subject: "LagrangeWeb.Shell.Settings.Members/members-addresses-your-own-row"
+  test "members are addresses, and your own row says so" do
+    assert Members.member_identity(%{user: nil}) == "This account is no longer readable"
+    assert Members.member_identity(%{user: %{email: "a@b.c"}}) == "a@b.c"
+
+    entry = %{membership: %{id: "m1", user_id: "u1"}}
+    assert Members.remove_label(entry, "u1") == "Remove yourself"
+    assert Members.remove_label(entry, "u2") == "Remove"
+    assert Members.removal_confirmation(entry, "m1") =~ "Nothing you made is deleted."
+    assert Members.removal_confirmation(entry, nil) == nil
+  end
+end

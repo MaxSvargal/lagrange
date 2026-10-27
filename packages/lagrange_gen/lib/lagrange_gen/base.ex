@@ -1,0 +1,100 @@
+defmodule LagrangeGen.Base do
+  @moduledoc """
+  The base template under `priv/base/`: one Phoenix application that renders
+  as a website (`plain`) or a web app (`live`) (`design/FR-327`).
+
+  A file ending `.eex` is rendered with the assigns and written without the
+  suffix; `__app__` in a path is the application's name. `assets/` is written
+  only for `live`.
+  """
+
+  @root Path.expand("../../priv/base", __DIR__)
+  @listing @root
+           |> Path.join("**/*")
+           |> Path.wildcard(match_dot: true)
+           |> Enum.filter(&File.regular?/1)
+           |> Enum.map(&Path.relative_to(&1, @root))
+           |> Enum.sort()
+
+  @defaults [
+    port: 4000,
+    operations?: false,
+    routes: "",
+    paths: ~s(["/"]),
+    html_attrs: ~s( lang="en"),
+    body_attrs: "",
+    viewport: ~s(\n    <meta name="viewport" content="width=device-width, initial-scale=1" />),
+    head: "",
+    title: ~s("Home"),
+    body_end: "",
+    dev_config: ""
+  ]
+
+  for relative <- @listing do
+    source = Path.join(@root, relative)
+    @external_resource source
+
+    if Path.extname(relative) == ".eex" do
+      defp render_file(unquote(relative), var!(assigns)) do
+        _ = var!(assigns)
+        unquote(EEx.compile_file(source, engine: EEx.SmartEngine))
+      end
+    else
+      defp render_file(unquote(relative), _assigns), do: unquote(File.read!(source))
+    end
+  end
+
+  @doc false
+  def __mix_recompile__? do
+    @root
+    |> Path.join("**/*")
+    |> Path.wildcard(match_dot: true)
+    |> Enum.filter(&File.regular?/1)
+    |> Enum.map(&Path.relative_to(&1, @root))
+    |> Enum.sort() != @listing
+  end
+
+  @doc "The router plug that gives each visit an id in the session."
+  def visitor_plug do
+    """
+      defp visitor(conn, _opts) do
+        case get_session(conn, :visitor_id) do
+          nil ->
+            put_session(
+              conn,
+              :visitor_id,
+              Base.url_encode64(:crypto.strong_rand_bytes(16), padding: false)
+            )
+
+          _already_issued ->
+            conn
+        end
+      end
+    """
+  end
+
+  @doc "The template's directory."
+  def root, do: @root
+
+  @doc """
+  The tree for `app` on `render` (`"plain"` or `"live"`), as `path => contents`.
+  `assigns` overrides the defaults: `port`, `operations?`, `routes`, `paths`,
+  `html_attrs`, `body_attrs`, `viewport`, `head`, `title`, `body_end`,
+  `dev_config`.
+  """
+  @spec files(String.t(), String.t(), keyword()) :: %{String.t() => String.t()}
+  def files(app, render, assigns \\ []) when render in ["plain", "live"] do
+    live? = render == "live"
+    otp = Macro.camelize(app)
+
+    assigns =
+      @defaults
+      |> Keyword.merge(assigns)
+      |> Keyword.merge(app: app, otp: otp, web: otp <> "Web", live?: live?)
+
+    for relative <- @listing, live? or not String.starts_with?(relative, "assets/"), into: %{} do
+      {relative |> String.replace_suffix(".eex", "") |> String.replace("__app__", app),
+       render_file(relative, assigns)}
+    end
+  end
+end

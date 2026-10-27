@@ -1,0 +1,109 @@
+defmodule LagrangeModelAccess.MixProject do
+  use Mix.Project
+
+  @version "0.1.0"
+
+  def project do
+    [
+      app: :lagrange_model_access,
+      version: @version,
+      elixir: "~> 1.18",
+      elixirc_paths: elixirc_paths(Mix.env()),
+      start_permanent: false,
+      compilers: [:boundary | Mix.compilers()],
+      deps: deps(),
+      lockfile: lockfile(),
+      description:
+        "Axonn model access: the model CLI and its driver, tiers, pins, providers, " <>
+          "tenant keys and consumption, behind the engine's harness and models ports.",
+      package: [
+        licenses: ["MIT"],
+        links: %{},
+        files: ~w(lib mix.exs README.md usage-rules.md usage-rules LICENSE)
+      ],
+      docs: docs()
+    ]
+  end
+
+  def application, do: [extra_applications: [:logger]]
+
+  defp elixirc_paths(:test), do: ["lib", "test/support"]
+  defp elixirc_paths(_), do: ["lib"]
+
+  defp docs do
+    [
+      main: "readme",
+      filter_modules: fn _module, meta -> meta[:tier] != :internal end,
+      extras: ["README.md", "usage-rules.md" | Path.wildcard("usage-rules/*.md")],
+      groups_for_extras: ["Usage rules": ~r/usage-rules/],
+      groups_for_modules: [
+        Extension: &(&1[:tier] == :extension),
+        Domain: [
+          Lagrange.ModelAccess,
+          Lagrange.ModelAccess.CredentialProblem,
+          Lagrange.ModelAccess.Credential,
+          Lagrange.ModelAccess.Tier,
+          Lagrange.ModelAccess.PlanCap,
+          Lagrange.ModelAccess.ImageModel,
+          Lagrange.ModelAccess.Changes.Validate
+        ],
+        "Engine ports": [
+          Lagrange.ModelAccess.EngineHarness,
+          Lagrange.ModelAccess.EngineHarness.Offline,
+          Lagrange.ModelAccess.EngineModels
+        ],
+        "Delegated CLI": [~r/^Lagrange\.ModelAccess\.Cli/],
+        Backend: [
+          Lagrange.ModelAccess.Backend,
+          Lagrange.ModelAccess.Backend.Availability,
+          Lagrange.ModelAccess.Backend.Refusal
+        ],
+        Models: [
+          Lagrange.ModelAccess.Catalog,
+          Lagrange.ModelAccess.Pins,
+          Lagrange.ModelAccess.Bounds,
+          Lagrange.ModelAccess.Providers,
+          Lagrange.ModelAccess.Seed
+        ],
+        "Funding and metering": [
+          Lagrange.ModelAccess.Funding,
+          Lagrange.ModelAccess.Consumption,
+          Lagrange.ModelAccess.Usage,
+          Lagrange.ModelAccess.InvocationIdentity
+        ],
+        Images: [~r/^Lagrange\.ModelAccess\.Images/],
+        Runtime: [Lagrange.ModelAccess.Supervisor, Lagrange.ModelAccess.Config]
+      ]
+    ]
+  end
+
+  defp lockfile do
+    umbrella = Path.expand("../../mix.lock", __DIR__)
+    if File.regular?(umbrella), do: umbrella, else: "mix.lock"
+  end
+
+  defp deps do
+    [
+      {:gatehouse, path: "../../packages/gatehouse", only: :test},
+      {:lagrange_test_kit, path: "../../packages/lagrange_test_kit", only: :test},
+      {:lagrange_engine, path: "../lagrange_engine", env: Mix.env()},
+      {:lagrange_platform, path: "../lagrange_platform", env: Mix.env()},
+      {:lagrange_resource, path: "../lagrange_resource", env: Mix.env()},
+      {:lagrange_media, path: "../lagrange_media"},
+      {:boundary, "~> 0.10", runtime: false},
+      {:ash, "~> 3.0"},
+      {:picosat_elixir, "~> 0.2"},
+      {:ash_postgres, "~> 2.0"},
+      {:ash_state_machine, "~> 0.2"},
+      {:ash_sandbox, "~> 0.2"},
+      {:ex_sandbox,
+       github: "FoundryStack/ex_sandbox",
+       ref: "f9192f0120c54aef89d47f80e8bdba8864b69ecb",
+       override: true},
+      {:phoenix_pubsub, "~> 2.1"},
+      {:jason, "~> 1.2"},
+      {:muontrap, "~> 2.0"},
+      {:thousand_island, "~> 1.5"}
+    ]
+  end
+end

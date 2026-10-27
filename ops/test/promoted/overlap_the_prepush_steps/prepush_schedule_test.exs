@@ -111,9 +111,9 @@ defmodule Axonn.Promoted.OverlapThePrepushSteps.PrepushScheduleTest do
           "defmodule GlobalTest do\n  use ExUnit.Case\n  @moduletag :machine_global\n  test \"g\", do: :ok\nend\n",
         "apps/axonn_web/test/web_test.exs" =>
           "defmodule WebTest do\n  use ExUnit.Case, async: true\n  test \"w\", do: :ok\nend\n",
-        "packages/axonn_engine/test/engine_test.exs" =>
+        "packages/lagrange_engine/test/engine_test.exs" =>
           "defmodule EngineTest do\n  use ExUnit.Case, async: true\n  test \"e\", do: :ok\nend\n",
-        "packages/axonn_test_kit/test/kit_test.exs" =>
+        "packages/lagrange_test_kit/test/kit_test.exs" =>
           "defmodule KitTest do\n  use ExUnit.Case, async: true\n  test \"k\", do: :ok\nend\n"
       }
 
@@ -134,7 +134,7 @@ defmodule Axonn.Promoted.OverlapThePrepushSteps.PrepushScheduleTest do
       assert Enum.sort(repeat ++ platform) == tests
       assert "apps/axonn/test/plain_test.exs" in repeat
       assert "apps/axonn/test/global_test.exs" in platform
-      assert "packages/axonn_engine/test/engine_test.exs" in platform
+      assert "packages/lagrange_engine/test/engine_test.exs" in platform
     end
   end
 end

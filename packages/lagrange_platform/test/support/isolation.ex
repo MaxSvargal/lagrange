@@ -1,0 +1,34 @@
+defmodule Lagrange.Platform.TestSupport.Isolation do
+  @moduledoc """
+  The package's side of `Lagrange.Resource.Test.Isolation` (`platform/FR-006`,
+  `platform/FR-007`): its tenants and the platform resources it excepts, each
+  with a reason.
+  """
+
+  import Lagrange.TestKit.Context, only: [scope_for: 2]
+  @behaviour Lagrange.Resource.Test.Isolation
+
+  @impl true
+  def scope do
+    tenant = Lagrange.Platform.TestSupport.Generators.Tenancy.active_tenant()
+    actor = Lagrange.Platform.TestSupport.Generators.Accounts.normal_actor()
+    scope = scope_for(tenant, actor)
+    scope
+  end
+
+  @impl true
+  def exceptions do
+    by_membership =
+      "isolated by an organization-membership check on the actor, not a tenant column " <>
+        "the kit can seed"
+
+    [
+      {Lagrange.Accounts.User, by_membership},
+      {Lagrange.Accounts.Membership, by_membership},
+      {Lagrange.Accounts.Invitation, by_membership},
+      {Lagrange.Accounts.Event, by_membership},
+      {Lagrange.Tenancy.Tenant,
+       "the row is the tenant: its read compares the row's own id with the scope's"}
+    ]
+  end
+end

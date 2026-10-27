@@ -29,7 +29,7 @@ defmodule Gatehouse.OpenSpec.ObligationLockTest do
   - **THEN** the next charge is taken
 
   <!-- ash-derived:start billing -->
-  ### `Axonn.Billing.Charge`
+  ### `Lagrange.Billing.Charge`
   The table MUST list every attribute.
   <!-- ash-derived:end billing -->
   """

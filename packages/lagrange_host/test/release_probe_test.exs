@@ -1,0 +1,130 @@
+defmodule LagrangeHost.ReleaseProbeTest do
+  use ExUnit.Case, async: true
+
+  @moduletag :tmp_dir
+
+  @release Path.expand("../priv/bin/release.sh", __DIR__)
+  @old String.duplicate("b", 40)
+  @new String.duplicate("a", 40)
+
+  setup %{tmp_dir: dir} do
+    bin = Path.join(dir, "bin")
+    deployed = Path.join(dir, "opt/deployed")
+    File.mkdir_p!(bin)
+    File.write!(Path.join(dir, "none.env"), "")
+    File.mkdir_p!(Path.join(deployed, @new))
+    File.write!(Path.join([deployed, @new, "COMMIT"]), @new)
+
+    File.write!(Path.join(bin, "systemctl"), """
+    #!/bin/sh
+    echo "$@" >>#{dir}/calls
+    case "$1" in
+    is-active)
+      [ -f #{dir}/active-$3 ] && exit 0
+      exit 3 ;;
+    start)
+      case "$2" in
+      axonn-probe@*)
+        slot="${2#axonn-probe@}"
+        f="#{dir}/probe-${slot%.service}"
+        code="$(head -n 1 "$f")"
+        tail -n +2 "$f" >"$f.next"
+        mv "$f.next" "$f"
+        exit "${code:-0}" ;;
+      esac ;;
+    esac
+    exit 0
+    """)
+
+    File.chmod!(Path.join(bin, "systemctl"), 0o755)
+    File.write!(Path.join(bin, "health"), "#!/bin/sh\nexit 0\n")
+    File.chmod!(Path.join(bin, "health"), 0o755)
+
+    {digest, 0} = System.cmd(@release, ["digest", Path.join(deployed, @new)], env: env(dir, bin))
+
+    {:ok, dir: dir, bin: bin, deployed: deployed, digest: String.trim(digest)}
+  end
+
+  defp env(dir, bin) do
+    [
+      {"AXONN_ROOT", Path.join(dir, "opt")},
+      {"AXONN_RELEASE", "axonn"},
+      {"AXONN_PRODUCT_ENV", Path.join(dir, "none.env")},
+      {"AXONN_SYSTEMCTL", Path.join(bin, "systemctl")},
+      {"AXONN_SLOT_HEALTH", Path.join(bin, "health")},
+      {"AXONN_EDGE_SETTLE", "0"},
+      {"AXONN_DEPLOY_MARKER", Path.join(dir, "marker")},
+      {"AXONN_DEPLOY_OUTCOME", Path.join(dir, "outcome")}
+    ]
+  end
+
+  defp serve_old(ctx) do
+    File.ln_s!(@old, Path.join(ctx.deployed, "current"))
+    File.ln_s!(@old, Path.join(ctx.deployed, "slot-b"))
+    File.mkdir_p!(Path.join(ctx.deployed, @old))
+    File.write!(Path.join(ctx.dir, "active-axonn@b.service"), "")
+  end
+
+  defp probes(ctx, slot, codes) do
+    File.write!(Path.join(ctx.dir, "probe-#{slot}"), Enum.join(codes, "\n") <> "\n")
+  end
+
+  defp activate(ctx) do
+    System.cmd(@release, ["activate", @new, ctx.digest],
+      env: env(ctx.dir, ctx.bin),
+      stderr_to_stdout: true
+    )
+  end
+
+  defp calls(ctx), do: File.read!(Path.join(ctx.dir, "calls"))
+
+  defp outcome(ctx) do
+    case File.read(Path.join(ctx.dir, "outcome")) do
+      {:ok, text} -> String.trim(text)
+      _ -> ""
+    end
+  end
+
+  describe "deployment/FR-088: a failing sandbox launch and the deploy" do
+    test "S1: both slots failing switches and records degraded", ctx do
+      serve_old(ctx)
+      probes(ctx, "a", [1])
+      probes(ctx, "b", [1])
+
+      assert {_, 0} = activate(ctx)
+      assert calls(ctx) =~ "start axonn@a.service"
+      assert outcome(ctx) == "degraded"
+    end
+
+    test "S1: no serving release switches and records degraded", ctx do
+      probes(ctx, "a", [1])
+
+      assert {_, 0} = activate(ctx)
+      assert outcome(ctx) == "degraded"
+    end
+
+    test "S2: a candidate that fails every probe is refused before setup", ctx do
+      serve_old(ctx)
+      probes(ctx, "a", [1, 1])
+      probes(ctx, "b", [0])
+
+      assert {out, 1} = activate(ctx)
+      assert out =~ @new and out =~ @old
+      refute calls(ctx) =~ "axonn-setup"
+      refute calls(ctx) =~ "start axonn@a.service"
+      assert outcome(ctx) == ""
+      assert File.read_link!(Path.join(ctx.deployed, "current")) == @old
+    end
+
+    test "S3: a candidate that fails once and then passes is switched to", ctx do
+      serve_old(ctx)
+      probes(ctx, "a", [1, 0])
+      probes(ctx, "b", [0])
+
+      assert {_, 0} = activate(ctx)
+      assert calls(ctx) =~ "start axonn@a.service"
+      assert outcome(ctx) == ""
+      assert File.read_link!(Path.join(ctx.deployed, "current")) == @new
+    end
+  end
+end

@@ -1,12 +1,12 @@
 defmodule Ops.Gates.SourceRules.OutsideCalls do
-  @moduledoc "Every outside call goes through `Axonn.Http` or a listed exception (`agents/FR-318/S3`)."
+  @moduledoc "Every outside call goes through `Lagrange.Http` or a listed exception (`agents/FR-318/S3`)."
 
   @behaviour Gatehouse.SourceRules
 
   import Gatehouse.SourceRules
   import Ops.Gates.SourceRules, only: [lib: 0, seam: 1]
 
-  @http "packages/axonn_platform/lib/axonn/http.ex"
+  @http "packages/lagrange_platform/lib/lagrange/http.ex"
   @impl true
   def rules do
     calls_req =
@@ -21,9 +21,9 @@ defmodule Ops.Gates.SourceRules.OutsideCalls do
         lib(),
         calls_req,
         seam("req_through_http"),
-        "calls Req outside Axonn.Http; go through Axonn.Http or list the exception"
+        "calls Req outside Lagrange.Http; go through Lagrange.Http or list the exception"
       ),
-      requires("http_calls_req", @http, calls_req, "Axonn.Http does not call Req")
+      requires("http_calls_req", @http, calls_req, "Lagrange.Http does not call Req")
     ]
   end
 end

@@ -1,0 +1,149 @@
+# The API of this package (platform/FR-061): `mix gatehouse.api --write` rewrites it.
+callback LagrangeAdminKit.Endpoint.customer_endpoint/1
+callback LagrangeAdminKit.Endpoint.otp_app/0
+callback LagrangeAdminKit.Endpoint.product_admin/0
+callback LagrangeAdminWeb.LiveResource.offer?/2
+callback LagrangeAdminWeb.PromptPreview.render/2
+callback LagrangeAdminWeb.RunSection.load/2
+callback LagrangeAdminWeb.RunSection.render/1
+callback LagrangeAdminWeb.TenantSection.columns/0
+callback LagrangeAdminWeb.TenantSection.empty/0
+callback LagrangeAdminWeb.TenantSection.query/2
+callback LagrangeAdminWeb.TenantSection.title/0
+dsl LagrangeAdminWeb.ProductAdmin.Dsl entity pages.page
+dsl LagrangeAdminWeb.ProductAdmin.Dsl entity prompt_previews.preview
+dsl LagrangeAdminWeb.ProductAdmin.Dsl entity run_sections.section
+dsl LagrangeAdminWeb.ProductAdmin.Dsl entity tenant_sections.section
+dsl LagrangeAdminWeb.ProductAdmin.Dsl option pages.page.group
+dsl LagrangeAdminWeb.ProductAdmin.Dsl option pages.page.icon
+dsl LagrangeAdminWeb.ProductAdmin.Dsl option pages.page.label
+dsl LagrangeAdminWeb.ProductAdmin.Dsl option pages.page.live_resource
+dsl LagrangeAdminWeb.ProductAdmin.Dsl option pages.page.nav?
+dsl LagrangeAdminWeb.ProductAdmin.Dsl option pages.page.only
+dsl LagrangeAdminWeb.ProductAdmin.Dsl option pages.page.path
+dsl LagrangeAdminWeb.ProductAdmin.Dsl option prompt_previews.preview.module
+dsl LagrangeAdminWeb.ProductAdmin.Dsl option prompt_previews.preview.prefix
+dsl LagrangeAdminWeb.ProductAdmin.Dsl option run_sections.section.module
+dsl LagrangeAdminWeb.ProductAdmin.Dsl option run_sections.section.name
+dsl LagrangeAdminWeb.ProductAdmin.Dsl option tenant_sections.section.module
+dsl LagrangeAdminWeb.ProductAdmin.Dsl option tenant_sections.section.name
+dsl LagrangeAdminWeb.ProductAdmin.Dsl section pages
+dsl LagrangeAdminWeb.ProductAdmin.Dsl section prompt_previews
+dsl LagrangeAdminWeb.ProductAdmin.Dsl section run_sections
+dsl LagrangeAdminWeb.ProductAdmin.Dsl section tenant_sections
+fun LagrangeAdminWeb.AdminLayout.step_up_prompt/1
+fun LagrangeAdminWeb.AtlasLive.Feed.checkout/0
+fun LagrangeAdminWeb.AtlasLive.Feed.checkout/1
+fun LagrangeAdminWeb.AtlasLive.Feed.publish/1
+fun LagrangeAdminWeb.AtlasLive.Feed.publish/2
+fun LagrangeAdminWeb.AtlasLive.Feed.release/0
+fun LagrangeAdminWeb.AtlasLive.Feed.release/1
+fun LagrangeAdminWeb.AtlasLive.Feed.start_link/1
+fun LagrangeAdminWeb.AtlasLive.Feed.topic/0
+fun LagrangeAdminWeb.CoreComponents.button/1
+fun LagrangeAdminWeb.CoreComponents.card/1
+fun LagrangeAdminWeb.CoreComponents.flash/1
+fun LagrangeAdminWeb.CoreComponents.hide/1
+fun LagrangeAdminWeb.CoreComponents.hide/2
+fun LagrangeAdminWeb.CoreComponents.icon/1
+fun LagrangeAdminWeb.CoreComponents.input/1
+fun LagrangeAdminWeb.CoreComponents.list/1
+fun LagrangeAdminWeb.CoreComponents.modal/1
+fun LagrangeAdminWeb.CoreComponents.page_header/1
+fun LagrangeAdminWeb.CoreComponents.show/1
+fun LagrangeAdminWeb.CoreComponents.show/2
+fun LagrangeAdminWeb.CoreComponents.status_badge/1
+fun LagrangeAdminWeb.CoreComponents.table/1
+fun LagrangeAdminWeb.CoreComponents.tone_text/1
+fun LagrangeAdminWeb.CoreComponents.tone_text/2
+fun LagrangeAdminWeb.CoreComponents.translate_backpex/1
+fun LagrangeAdminWeb.CoreComponents.translate_error/1
+fun LagrangeAdminWeb.CoreComponents.translate_errors/2
+fun LagrangeAdminWeb.CustomerOrigins.adaptation_url/1
+fun LagrangeAdminWeb.CustomerOrigins.document_url/2
+fun LagrangeAdminWeb.CustomerOrigins.gallery/0
+fun LagrangeAdminWeb.CustomerOrigins.poster_url/2
+fun LagrangeAdminWeb.CustomerOrigins.studio/0
+fun LagrangeAdminWeb.ErrorHTML.render/2
+fun LagrangeAdminWeb.ErrorJSON.render/2
+fun LagrangeAdminWeb.Filters.OneOf.values/2
+fun LagrangeAdminWeb.Format.date/1
+fun LagrangeAdminWeb.Format.datetime/1
+fun LagrangeAdminWeb.Format.duration/1
+fun LagrangeAdminWeb.Format.duration/2
+fun LagrangeAdminWeb.Format.error/1
+fun LagrangeAdminWeb.Format.number/1
+fun LagrangeAdminWeb.Format.percent/1
+fun LagrangeAdminWeb.Format.percent/2
+fun LagrangeAdminWeb.Format.precise/1
+fun LagrangeAdminWeb.Format.tone/1
+fun LagrangeAdminWeb.Format.usd/1
+fun LagrangeAdminWeb.Format.usd/2
+fun LagrangeAdminWeb.ItemAction.message/1
+fun LagrangeAdminWeb.ItemAction.write/4
+fun LagrangeAdminWeb.ItemAction.write/5
+fun LagrangeAdminWeb.Links.run/1
+fun LagrangeAdminWeb.Links.short/1
+fun LagrangeAdminWeb.Links.tenant/1
+fun LagrangeAdminWeb.ProductAdmin.Info.configured/0
+fun LagrangeAdminWeb.ProductAdmin.Info.live_resources/1
+fun LagrangeAdminWeb.ProductAdmin.Info.page/1
+fun LagrangeAdminWeb.ProductAdmin.Info.pages/1
+fun LagrangeAdminWeb.ProductAdmin.Info.prompt_preview/2
+fun LagrangeAdminWeb.ProductAdmin.Info.prompt_previews/1
+fun LagrangeAdminWeb.ProductAdmin.Info.run_sections/1
+fun LagrangeAdminWeb.ProductAdmin.Info.tenant_sections/1
+fun LagrangeAdminWeb.RunSection.draw/3
+fun LagrangeAdminWeb.ScreenGuard.ask_step_up/3
+fun LagrangeAdminWeb.ScreenGuard.not_available/0
+fun LagrangeAdminWeb.ScreenGuard.on_mount/4
+fun LagrangeAdminWeb.StepUp.assume_fresh/1
+fun LagrangeAdminWeb.StepUp.fresh?/1
+fun LagrangeAdminWeb.StepUp.restore/2
+fun LagrangeAdminWeb.StepUp.sensitive?/2
+fun LagrangeAdminWeb.StepUp.session_key/0
+fun LagrangeAdminWeb.StepUp.token/1
+fun LagrangeAdminWeb.StepUp.verify/2
+fun LagrangeAdminWeb.Swimlanes.duration/1
+fun LagrangeAdminWeb.Swimlanes.swimlanes/1
+fun LagrangeAdminWeb.Telemetry.metrics/0
+fun LagrangeAdminWeb.Telemetry.start_link/1
+fun LagrangeAdminWeb.TenantSection.platform/0
+fun LagrangeAdminWeb.channel/0
+fun LagrangeAdminWeb.controller/0
+fun LagrangeAdminWeb.controller/1
+fun LagrangeAdminWeb.endpoint/0
+fun LagrangeAdminWeb.html/0
+fun LagrangeAdminWeb.html/1
+fun LagrangeAdminWeb.live_component/0
+fun LagrangeAdminWeb.live_component/1
+fun LagrangeAdminWeb.live_view/0
+fun LagrangeAdminWeb.live_view/1
+fun LagrangeAdminWeb.router/0
+fun LagrangeAdminWeb.static_paths/0
+fun LagrangeAdminWeb.verified_routes/0
+fun LagrangeAdminWeb.verified_routes/1
+module LagrangeAdminKit.Endpoint
+module LagrangeAdminWeb
+module LagrangeAdminWeb.AdminLayout
+module LagrangeAdminWeb.AtlasLive.Feed
+module LagrangeAdminWeb.CoreComponents
+module LagrangeAdminWeb.CustomerOrigins
+module LagrangeAdminWeb.ErrorHTML
+module LagrangeAdminWeb.ErrorJSON
+module LagrangeAdminWeb.Filters.OneOf
+module LagrangeAdminWeb.Format
+module LagrangeAdminWeb.ItemAction
+module LagrangeAdminWeb.Links
+module LagrangeAdminWeb.LiveResource
+module LagrangeAdminWeb.OpenAction
+module LagrangeAdminWeb.ProductAdmin
+module LagrangeAdminWeb.ProductAdmin.Info
+module LagrangeAdminWeb.PromptPreview
+module LagrangeAdminWeb.Routes
+module LagrangeAdminWeb.RunSection
+module LagrangeAdminWeb.ScreenGuard
+module LagrangeAdminWeb.StepUp
+module LagrangeAdminWeb.Swimlanes
+module LagrangeAdminWeb.Telemetry
+module LagrangeAdminWeb.TenantSection

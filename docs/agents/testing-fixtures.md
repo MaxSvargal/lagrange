@@ -3,9 +3,9 @@
 ## `async:` and the sandbox
 
 Default to `async: true`. `Axonn.DataCase.setup_sandbox/1` starts the
-sandbox owner, then the test's owner (`AxonnTestKit.Owner`,
+sandbox owner, then the test's owner (`LagrangeTestKit.Owner`,
 `testing/FR-029`). A process the test reaches, a carried Oban job or
-singleton message included, finds it through `Axonn.Owner.lookup/0` and
+singleton message included, finds it through `Lagrange.Owner.lookup/0` and
 reads the test's rows and `with_config/2` values; at the end the owner
 drains or stops it. A named store, `put_env` or FSEvents subscription still
 needs `async: false`.
@@ -28,14 +28,14 @@ Identity attributes in tests need globally unique values, not
 **A heavy module shares by declaration, not `async: false`**
 (`testing/FR-027`). `@moduletag shares: [:docker_host]` holds a resource
 for the module (`name: n`, `name: :exclusive`); an `ExUnit.Case` module
-adds `use AxonnTestKit.Shares`. Resources: `apps/axonn/test/shares.exs`.
+adds `use LagrangeTestKit.Shares`. Resources: `apps/axonn/test/shares.exs`.
 Set config with `with_config/2`, never `Application.put_env/3`; the Studio world is `AxonnWeb.TestSupport.StudioWorld`, compiled, and binds the design stream per test. A `:machine_global` module left `async: false`
 carries `# Sync: name -- cause` (`testing/FR-028`). (check: product_tests)
 
-Wait with `listen/1` and `assert_event/3` (`AxonnTestKit.Events`), not a
+Wait with `listen/1` and `assert_event/3` (`LagrangeTestKit.Events`), not a
 poll: the `test.ceiling` `polls` row caps those. (check: product_tests)
 
-A view's timed redraw goes through `AxonnWeb.Shell.Redraw.schedule/3`: set
+A view's timed redraw goes through `LagrangeWeb.Shell.Redraw.schedule/3`: set
 `with_config(:axonn_web, redraw: :manual)`, wait with
 `assert_event([:axonn_web, :redraw, :scheduled], _)`, fire with
 `AxonnWeb.RedrawTest.fire/2`; never `:sys.get_state` or trace a view.
@@ -57,8 +57,8 @@ fits, add one to `Generators`, not a `defp`. Call
 ## Tenant isolation is generated
 
 Do not write a test that seeds a row for one tenant and reads, updates or
-destroys it as another. `Axonn.Resource.Test.Isolation`
-(`packages/axonn_resource/test/support/`, `platform/FR-005`-`007`)
+destroys it as another. `Lagrange.Resource.Test.Isolation`
+(`packages/lagrange_resource/test/support/`, `platform/FR-005`-`007`)
 derives those cases from each resource's tenant policy;
 `apps/axonn/test/platform/isolation/` runs them for every domain, async. `CompletenessTest` fails when a tenant-scoped resource has no case or
 exception. (check: apps/axonn/test/platform/isolation)
@@ -103,20 +103,20 @@ A test declares what it changes, and the kit undoes it (`testing/FR-039`):
   exit; no `:telemetry.detach` in an `on_exit`.
 * A framework or third-party key the per-test override cannot reach
   (Swoosh, an endpoint, a payments SDK) uses
-  `AxonnTestKit.State.global_config/2` in a serial test, which restores it
+  `LagrangeTestKit.State.global_config/2` in a serial test, which restores it
   at exit and raises in an async module.
 * An OS environment variable is `@tag env: %{"NAME" => "value"}` or
-  `with_env/1` (`AxonnTestKit.Env`, `testing/FR-049`); `nil` reads as
-  unset. Code reads it with `Axonn.Env.get/1`, and a child process gets it
-  through `env: Axonn.Env.child()`. The node's environment is never written,
+  `with_env/1` (`LagrangeTestKit.Env`, `testing/FR-049`); `nil` reads as
+  unset. Code reads it with `Lagrange.Env.get/1`, and a child process gets it
+  through `env: Lagrange.Env.child()`. The node's environment is never written,
   so the module stays async. (check: test_put_env)
-* A model credential goes through `Axonn.ModelAccess.Credentials`; a test
-  that must hold none sets `with_config(:axonn_model_access,
-  [{Axonn.ModelAccess.Credentials, Axonn.ModelAccess.Credentials.None}])`,
+* A model credential goes through `Lagrange.ModelAccess.Credentials`; a test
+  that must hold none sets `with_config(:lagrange_model_access,
+  [{Lagrange.ModelAccess.Credentials, Lagrange.ModelAccess.Credentials.None}])`,
   whatever the shell exported. (check: apps/axonn/test/eval/golden_set_offline_test.exs)
 
 `Ops.TestPutEnv` in `precommit` fails on `Application.put_env` in a touched
-test file of an app or package that reads `Axonn.Config`, and on
+test file of an app or package that reads `Lagrange.Config`, and on
 `System.put_env` or `System.delete_env` in a touched test file or test
 support module, naming the file, the line and the declaration. The only OS
 env writes left are the run's own setup (`test_helper.exs`,
@@ -126,11 +126,11 @@ evaluated with `Config.Reader`, listed in the step. (check: test_put_env)
 ## Races are derived
 
 A resource transition guarded by `RequireState` gets its one-winner test
-from `use Axonn.Resource.Test.Transitions, resource: R, seed: {M, :f}`: one
+from `use Lagrange.Resource.Test.Transitions, resource: R, seed: {M, :f}`: one
 test per guarded action, eight callers from the guarded state, one
 success and the rest refused naming the state (`testing/FR-038`). A trigger
 raced against a decision is `race(:expire, :decide, one_winner: true, run:
-{Pipeline, prompt})` in an `Axonn.Engine.Test.Case` module. Write a race by
+{Pipeline, prompt})` in an `Lagrange.Engine.Test.Case` module. Write a race by
 hand only when it asserts more than the winner.
 
 ## Clean up what escapes the transaction
@@ -165,7 +165,7 @@ outside the transaction needs a sweep at suite start as well as an `on_exit`.
 * An `apps/axonn_web` failure naming a new module each run moves with load
   (a process outliving its test mid-query); a module red alone is a real
   defect.
-* A long-lived reader calls `Axonn.Owner.adopt(carried, drain: module)`;
+* A long-lived reader calls `Lagrange.Owner.adopt(carried, drain: module)`;
   the owner calls `module.drain(owner)` at the test's end.
 * The owner stops what registered under it or carries it in `$callers`.
   (check: apps/axonn/test/promoted/carry_the_test_owner_through_every_process/owner_test.exs)

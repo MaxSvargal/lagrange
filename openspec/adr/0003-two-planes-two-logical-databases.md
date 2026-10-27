@@ -3,10 +3,10 @@
 - **Status:** accepted
 - **Date:** 2026-09-01
 - **Produced by:** `remediate-architecture-review`, design decision D2
-- **Applies to:** `Axonn.Repo`, `Axonn.Tenancy.Tenant`, `Axonn.Tenancy.SchemaRollout`,
-  `Axonn.Tenancy.TenantRolloutState`, `Axonn.Tenancy.Changes.SetSchemaName`,
-  `Axonn.Tenancy.Changes.DropTenantSchema`, `Axonn.Workers.RolloutWorker`,
-  `Axonn.Tenancy.TenancyReconciler`, `Axonn.Sandbox.DataStore`
+- **Applies to:** `Axonn.Repo`, `Lagrange.Tenancy.Tenant`, `Lagrange.Tenancy.SchemaRollout`,
+  `Lagrange.Tenancy.TenantRolloutState`, `Lagrange.Tenancy.Changes.SetSchemaName`,
+  `Lagrange.Tenancy.Changes.DropTenantSchema`, `Axonn.Workers.RolloutWorker`,
+  `Lagrange.Tenancy.TenancyReconciler`, `Axonn.Sandbox.DataStore`
 - **Supersedes:** the placement decision in Spec Kit's `002-tenancy`
   (`FR-005`, `FR-023a`–`FR-023d`, `SC-010`) and `017-FR-052`
 
@@ -28,13 +28,13 @@ repository; the two production resources that declare multitenancy at all
 `strategy(:attribute)`.
 
 The codebase had already reached the opposite conclusion in prose without ever
-writing it down as a decision. `Axonn.Metering.ConsumptionRecord`,
-`Axonn.ModelAccess.Credential` and `Axonn.Accounts` each carry a moduledoc
+writing it down as a decision. `Lagrange.Metering.ConsumptionRecord`,
+`Lagrange.ModelAccess.Credential` and `Lagrange.Accounts` each carry a moduledoc
 explaining why *that* resource must not be schema-placed, and each has a
 `placement_test.exs` asserting it. The stated reason is the same one every time:
 offboarding drops the schema, and billing, identity and authorization evidence
-must outlive the tenant that generated it — `Axonn.Metering.Changes.DeidentifyTenantRecords`
-and `Axonn.Accounts.Changes.WithdrawTenantMemberships` exist precisely because
+must outlive the tenant that generated it — `Lagrange.Metering.Changes.DeidentifyTenantRecords`
+and `Lagrange.Accounts.Changes.WithdrawTenantMemberships` exist precisely because
 those records are kept and scrubbed rather than destroyed.
 
 So the rule was being enforced resource by resource, as an exception argued
@@ -59,7 +59,7 @@ PostgreSQL schemas to separate tenants.**
 1. **Platform plane — one logical database.** Every `Axonn.*` resource lives in
    the platform database's `public` schema. Tenant isolation there is
    **attribute multitenancy plus policies**: a `tenant_id` attribute, an
-   `Ash.Policy.Authorizer` block, and `Axonn.Scope` carrying the actor. This is
+   `Ash.Policy.Authorizer` block, and `Lagrange.Scope` carrying the actor. This is
    the Ash-recommended default and the one the codebase already converged on.
 2. **Tenant application plane — one logical database per sandbox.** Provisioned,
    credentialed and destroyed by `Axonn.Sandbox.DataStore`. The platform holds

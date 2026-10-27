@@ -1,0 +1,484 @@
+defmodule Lagrange.Engine.TerminalCauseTest do
+  @moduledoc """
+  The closed set of terminal causes, and its totality over the Edge Cases.
+
+  ## What this file asserts that the rest of the suite does not
+
+  A dozen tests already assert one cause each: `Axonn.Build.Roles.PlannerTest`
+  that a job naming a role the pipeline cannot run ends `:unexpected_fault`,
+  `GatesTest` that a rejection ends `:rejected_at_gate`, `CancellationTest`
+  that a deleted thread ends `:cancelled_thread_deleted`. Each is a claim about
+  one path.
+
+  ⚠️ That first example used to be *`PipelineTest` that an unimplemented role
+  ends `:not_implemented`*, and no test says that any more because no role is
+  unimplemented -- see `:not_implemented`'s own description, which records that
+  it is now a cause with no live producer and why it stays in the set.
+
+  `SC-012` is not a claim about a path. It says **100%** of failure causes are
+  distinguishable rather than generic, *across every failure mode in the Edge
+  Cases* -- a claim about the whole set, and one that no number of
+  single-cause tests adds up to. What they cannot see is a cause added to the
+  set that nothing ever writes, so a promise of distinguishability is made and
+  silently never kept.
+
+  So the assertions here are over the *set*: every Edge Case has a row, every
+  member is driven to an emission, and the mapping between them must stay total
+  in both directions.
+
+  ## `FR-081` is about emission, and that is where this checks
+
+  Its wording is *"distinguish failure causes **in what it emits**"*. A cause
+  written to the run row and dropped from the terminal event would satisfy every
+  assertion on `run.terminal_cause` and fail the requirement, because the thing
+  reading it is a Studio view consuming events. Every case below therefore
+  asserts the emitted payload, not just the row.
+
+  ## Four Edge Cases have no terminal cause, and must not be given one
+
+  See `@edge_cases`. Forcing them in would mean inventing causes for two things
+  that are not failures at all and two whose distinction lives somewhere a
+  terminal cause cannot reach -- one of them on a run that has already
+  terminated for a different reason. `SC-012` says *every failure mode in the
+  Edge Cases*, not every Edge Case; the table records which is which so the
+  difference is a decision on record rather than an omission.
+  """
+  use Lagrange.Engine.Test.DataCase, async: true
+  import Lagrange.Engine.Test.SharedHelpers, only: [reload: 1]
+
+  alias Lagrange.Engine
+  alias Lagrange.Engine.Run
+  alias Lagrange.Engine.Stage
+  alias Lagrange.Engine.TerminalCause
+  alias Lagrange.Engine.Test.Generators
+
+  @instruction "add a health endpoint to the gateway"
+
+  # One row per bullet in `007`'s Edge Cases, in the order that spec gave them.
+  #
+  # `cause:` -- the run ends, and this member of the closed set says why.
+  # `elsewhere:` -- the run does not end here, or ends for an unrelated reason,
+  # and this names where the distinction actually lives. A row must have exactly
+  # one of the two.
+  @edge_cases [
+    %{
+      gist: "the tenant leaves `active` mid-run",
+      cause: :cancelled_tenant_inactive
+    },
+    %{
+      gist: "two cancellations arrive for one run",
+      elsewhere:
+        "`Lagrange.Engine.Cancellation.cancel/3` returns `{:ok, run}` for the " <>
+          "second, carrying the cause the first wrote. The edge case asks for " <>
+          "idempotence, and a distinct cause here would mean the second " <>
+          "cancellation changed something -- the opposite of what it promises."
+    },
+    %{
+      gist: "teardown itself partially fails",
+      elsewhere:
+        "`{:partial_release, _}` from `Lagrange.Engine.Teardown`, and the run's " <>
+          "`released_at` staying `nil` for `Lagrange.Engine.Workers.RunReconcileWorker` " <>
+          "to find. The run already ended for its own reason; overwriting that " <>
+          "with a teardown failure would lose why it ended."
+    },
+    %{
+      gist: "a run resumes on a different platform instance",
+      elsewhere: "not a failure. Durable state, asserted in `Lagrange.Engine.ResumeTest`."
+    },
+    %{
+      gist: "the sandbox a run is attached to is destroyed mid-run",
+      cause: :sandbox_lost
+    },
+    %{
+      gist: "two runs target one project's single slot",
+      cause: :environment_conflict
+    },
+    %{
+      gist: "a gate is decided for a run that already terminated",
+      elsewhere:
+        "the decision is refused by `Lagrange.Engine.Gates`, and the run keeps " <>
+          "the cause that terminated it. The distinction belongs to the " <>
+          "decision, not to the run -- a run cannot be given a second ending."
+    },
+    %{
+      gist: "the self-check passed but execution contradicted the plan",
+      cause: :execution_failed
+    },
+    %{
+      gist: "a Studio view connects to a run already in progress",
+      elsewhere: "not a failure. Replay-then-live, asserted in `Lagrange.Engine.DurableEventsTest`."
+    },
+    %{
+      gist: "the thread is deleted before the run completes",
+      cause: :cancelled_thread_deleted
+    }
+  ]
+
+  @moduletag given: [:tenant, :scope]
+  setup %{tenant: tenant} do
+    project = Generators.Projects.project(owner_ref: tenant.id, name: "terminal-cause-test")
+
+    %{project: project}
+  end
+
+  describe "🔒 the set is closed (T070, FR-081)" do
+    @tag subject: "Lagrange.Engine/cause-outside-set-refused-not"
+    test "a cause outside the set is refused, not stored", ctx do
+      run = running(ctx)
+
+      assert {:error, error} =
+               Engine.fail_run(run, :something_went_wrong, %{}, scope: ctx.scope)
+
+      assert %Ash.Error.Invalid{} = error
+
+      # ⚠️ And the row is untouched. A constraint that refused the write but
+      # left the run terminated would be worse than none: the run would be over
+      # with no cause at all, which is the generic error `FR-081` rules out
+      # wearing a different disguise.
+      assert reload(run).state == :running
+      assert reload(run).terminal_cause == nil
+    end
+
+    @tag subject: "Lagrange.Engine/ok-refused-failure-cause"
+    test "`:ok` is refused as a *failure* cause", ctx do
+      run = running(ctx)
+
+      assert {:error, %Ash.Error.Invalid{}} = Engine.fail_run(run, :ok, %{}, scope: ctx.scope)
+    end
+
+    @tag subject: "Lagrange.Engine/cancel-takes-three-cancellations-nothing"
+    test "`:cancel` takes the three cancellations and nothing else", ctx do
+      run = running(ctx)
+
+      # A cancellation is not a way to record an arbitrary ending. `:cancel`'s
+      # set is narrower than `:fail`'s on purpose, and this is what keeps a
+      # caller from routing a failure through it to skip `failed_stage`.
+      assert {:error, %Ash.Error.Invalid{}} =
+               Engine.cancel_run(run, :execution_failed, %{}, scope: ctx.scope)
+
+      assert {:error, %Ash.Error.Invalid{}} =
+               Engine.cancel_run(run, :gate_expired, %{}, scope: ctx.scope)
+    end
+
+    @tag subject: "Lagrange.Engine.Run/stage-s-outcome-run-s"
+    test "a stage's outcome and a run's cause are one list, not two" do
+      # ⚠️ Asserted as identity rather than by restating the members. Two lists
+      # that happen to agree today are the drift `FR-081` cares about: a stage
+      # finishing `:execution_failed` and a run ending `:execution_error` are
+      # the same event described twice, and no test comparing each to its own
+      # literal would notice.
+      #
+      # ⚠️ Both attributes name the same *type module*, so the two cannot be
+      # equal-today-different-tomorrow: there is one list and both name it.
+      stage_outcome = Ash.Resource.Info.attribute(Stage, :outcome)
+      run_cause = Ash.Resource.Info.attribute(Run, :terminal_cause)
+
+      assert stage_outcome.type == Lagrange.Engine.TerminalCause
+      assert run_cause.type == stage_outcome.type
+      assert Lagrange.Engine.TerminalCause.values() == Lagrange.Engine.TerminalCause.values()
+    end
+  end
+
+  describe "🔒 every cause reaches what is emitted (T070, FR-081, SC-012)" do
+    # The generic-error failure mode is not "the cause is wrong" -- it is the
+    # cause being absent from the thing a reader reads. `EmitTerminalEvent`
+    # copies it into the payload, and nothing else asserts that copy happens for
+    # more than one member.
+    for cause <- Lagrange.Engine.TerminalCause.values() do
+      @cause cause
+
+      @tag subject: "Lagrange.Engine/#{cause}-written-emitted"
+      test "#{cause} is written and emitted", ctx do
+        run = terminate(ctx, @cause)
+
+        assert run.state in Run.terminal_states()
+        assert run.terminal_cause == @cause
+
+        assert [event] = ctx |> events(run) |> Enum.filter(&(&1.kind == :terminal))
+
+        assert event.payload["terminal_cause"] == to_string(@cause),
+               "#{@cause} reached the run row but not the terminal event, so a " <>
+                 "reader consuming events cannot distinguish it"
+
+        assert event.payload["state"] == to_string(run.state)
+      end
+    end
+
+    @tag subject: "Lagrange.Engine/causes-emitted-cover-whole-set"
+    test "the causes emitted cover the whole set, and collapse nowhere", ctx do
+      emitted =
+        for cause <- Lagrange.Engine.TerminalCause.values(), into: %{} do
+          run = terminate(ctx, cause)
+          [event] = ctx |> events(run) |> Enum.filter(&(&1.kind == :terminal))
+          {cause, event.payload["terminal_cause"]}
+        end
+
+      # Totality in both directions: nothing in the set went unemitted, and no
+      # two members arrived at a reader as the same string.
+      assert Map.keys(emitted) |> Enum.sort() == Enum.sort(Lagrange.Engine.TerminalCause.values())
+
+      assert emitted |> Map.values() |> Enum.uniq() |> length() ==
+               length(Lagrange.Engine.TerminalCause.values()),
+             "two causes emit the same value, which is the collapse FR-081 forbids"
+
+      refute Enum.any?(Map.values(emitted), &is_nil/1)
+    end
+  end
+
+  describe "🔒 the Edge Cases are covered, and stay covered (T070, SC-012)" do
+    @tag subject: "Lagrange.Engine.TerminalCause/each-row-names-cause-names"
+    test "each row names a cause or names where the distinction lives, never both" do
+      for row <- @edge_cases do
+        assert Map.has_key?(row, :cause) != Map.has_key?(row, :elsewhere),
+               "#{row.gist}: exactly one of :cause / :elsewhere"
+      end
+    end
+
+    @tag subject: "Lagrange.Engine.TerminalCause/every-cause-named-member-closed"
+    test "every cause named is a member of the closed set" do
+      for %{cause: cause, gist: gist} <- run_ending() do
+        assert cause in Lagrange.Engine.TerminalCause.values(),
+               "#{gist} names #{cause}, which is not in the set"
+      end
+    end
+
+    @tag subject: "Lagrange.Engine.TerminalCause/no-two-run-ending-edge"
+    test "no two run-ending Edge Cases share a cause" do
+      causes = Enum.map(run_ending(), & &1.cause)
+
+      assert causes == Enum.uniq(causes),
+             "two Edge Cases collapse into one cause, which is SC-012's failure exactly"
+    end
+
+    # ⚠️ The converse is deliberately **not** asserted, and MEASURED: nine of
+    # the fourteen causes have no Edge Case, which is correct and not a gap.
+    # Requiring a bijection would force either a fake Edge Case or the deletion
+    # of a cause a real path writes. What is asserted instead is that the
+    # surplus is exactly this list -- so a cause added with no home in either
+    # place is a failure here.
+    @tag subject: "Lagrange.Engine.TerminalCause/set-superset-every-one-surplus"
+    test "the set is a superset, and every one of the surplus is accounted for" do
+      surplus = Lagrange.Engine.TerminalCause.values() -- Enum.map(run_ending(), & &1.cause)
+
+      assert Enum.sort(surplus) == [
+               # `agents`: a worker that gives up records the ending first.
+               :attempts_exhausted,
+               :cancelled_by_user,
+               # A child flow stopped with its parent (`agents/FR-468`).
+               :cancelled_with_parent,
+               # `agents-runs/FR-091`: a count ran out, not a clock.
+               :continuations_exhausted,
+               :escalated,
+               # A new flow version left a run's step unresolved (`agents/FR-543`).
+               :flow_changed,
+               :gate_expired,
+               :not_implemented,
+               :ok,
+               # `agents-runs/FR-095`: a person spent the allowance.
+               :pauses_exhausted,
+               # A tool stage's own endings (`agents/FR-415/S3`, `S4`).
+               :product_missing,
+               :recording_missing,
+               :rejected_at_gate,
+               :rerouted,
+               :self_check_failed,
+               # `agents-runs/FR-090`: a working stage ran out of allowance.
+               :stage_ceiling,
+               # `agents`: nothing was left to advance the run.
+               :stranded,
+               :timeout,
+               :tool_failed,
+               :unexpected_fault,
+               :verification_exhausted
+             ]
+    end
+  end
+
+  # The two causes a stranded run
+  # would otherwise have been filed under, asserted apart rather than assumed
+  # apart: the whole reason for a new member is that neither of these says the
+  # right thing to the person reading it.
+  describe "🔒 a swept run's cause is its own (agents: nothing was left to advance it)" do
+    @tag subject: "Lagrange.Engine.TerminalCause/stranded-member-neither-timeout-nor"
+    test "🔒 :stranded is a member, and is neither :timeout nor :unexpected_fault" do
+      assert :stranded in Lagrange.Engine.TerminalCause.values()
+
+      refute :stranded == :timeout
+      refute :stranded == :unexpected_fault
+    end
+
+    @tag subject: "Lagrange.Engine/says-something-neither-those-says"
+    test "🔒 and it says something neither of those says", ctx do
+      sentences =
+        Map.new([:stranded, :timeout, :unexpected_fault], fn cause ->
+          {cause, TerminalCause.description(cause)}
+        end)
+
+      assert Enum.uniq(Map.values(sentences)) == Map.values(sentences),
+             """
+             A cause a person cannot tell apart from another in words is a
+             cause that collapsed, whatever the atom says:
+
+               #{inspect(sentences)}
+             """
+
+      # A description that is missing or blank would make the uniqueness above
+      # hold for the wrong reason.
+      for {cause, sentence} <- sentences do
+        assert is_binary(sentence) and String.trim(sentence) != "",
+               "#{cause} has no sentence"
+      end
+
+      # It is writable, not merely declared. A member no action accepts is a
+      # vocabulary entry with no ending behind it.
+      assert {:ok, run} =
+               Engine.fail_run(running(ctx), :stranded, %{failed_stage: :shout}, scope: ctx.scope)
+
+      assert run.terminal_cause == :stranded
+    end
+  end
+
+  # `agents/FR-090`. The two bounds a stage is held to end it under two causes,
+  # and this is the file that says they did not collapse back into one.
+  describe "🔒 silence and the ceiling are two endings (agents/FR-090)" do
+    @tag subject: "Lagrange.Engine.Stage/stage-ceiling-member-not-timeout"
+    test "🔒 :stage_ceiling is a member, and is not :timeout" do
+      causes = Lagrange.Engine.TerminalCause.values()
+
+      # Both members, and two of them -- the whole content of the change is
+      # that one bound stopped answering for two facts.
+      assert :stage_ceiling in causes
+      assert :timeout in causes
+
+      # The two consumers still read one vocabulary. A stage outcome typed
+      # against a second enum is the drift this module exists to prevent, and
+      # it would show up here as a cause the run can end with and the stage
+      # cannot.
+      outcome = Ash.Resource.Info.attribute(Lagrange.Engine.Stage, :outcome)
+      assert outcome.type == TerminalCause
+      assert :stage_ceiling in TerminalCause.values()
+    end
+
+    @tag subject: "Lagrange.Engine.TerminalCause/words-send-reader-two-different"
+    test "🔒 and the words send a reader to two different places" do
+      ceiling = TerminalCause.description(:stage_ceiling)
+      silence = TerminalCause.description(:timeout)
+
+      refute ceiling == silence
+
+      # And the actual content of the distinction: one names the setting to
+      # raise, the other names the invocation that went quiet.
+      assert ceiling =~ "stage_ceiling_ms"
+      assert silence =~ "no_output_deadline_ms"
+      assert silence =~ "silent"
+    end
+
+    @tag subject: "Lagrange.Engine/both-writable-through-same-action"
+    test "🔒 both are writable, through the same action", ctx do
+      for cause <- [:timeout, :stage_ceiling] do
+        assert {:ok, run} =
+                 Engine.fail_run(running(ctx), cause, %{failed_stage: :say}, scope: ctx.scope)
+
+        assert run.terminal_cause == cause
+      end
+    end
+  end
+
+  describe "the harness account is optional" do
+    # The argument exists so an ending driven by the CLI can carry what the
+    # harness said about it. Every other ending -- a gate, a timeout, a
+    # cancellation -- has no harness account to give, and those callers pass
+    # nothing at all. Both actions must keep working for them, which is what
+    # these two assert: the argument is additive, not a new requirement on
+    # every terminal path.
+    @tag subject: "Lagrange.Engine/complete-takes-no-harness-explicit"
+    test "complete takes no harness, or an explicit nil", ctx do
+      assert %Run{terminal_cause: :ok} =
+               ctx |> running() |> Engine.complete_run!(%{}, scope: ctx.scope)
+
+      assert %Run{terminal_cause: :ok} =
+               ctx |> running() |> Engine.complete_run!(%{harness: nil}, scope: ctx.scope)
+    end
+
+    @tag subject: "Lagrange.Engine/fail-takes-no-harness-explicit"
+    test "fail takes no harness, or an explicit nil", ctx do
+      assert %Run{terminal_cause: :execution_failed} =
+               ctx
+               |> running()
+               |> Engine.fail_run!(:execution_failed, %{failed_stage: :shout}, scope: ctx.scope)
+
+      assert %Run{terminal_cause: :execution_failed} =
+               ctx
+               |> running()
+               |> Engine.fail_run!(
+                 :execution_failed,
+                 %{failed_stage: :shout, harness: nil},
+                 scope: ctx.scope
+               )
+    end
+  end
+
+  # --- helpers ---------------------------------------------------------------
+
+  defp run_ending, do: Enum.filter(@edge_cases, &Map.has_key?(&1, :cause))
+
+  # Drives a run to the ending `cause` names, through the action that owns it --
+  # `:complete` for `:ok`, `:expire` for `:gate_expired`, `:cancel` for the
+  # three cancellations, `:fail` for the rest. Routing them all through `:fail`
+  # would assert the attribute constraint and nothing about which action can
+  # write which cause.
+  defp terminate(ctx, :ok) do
+    ctx |> running() |> Engine.complete_run!(%{}, scope: ctx.scope)
+  end
+
+  defp terminate(ctx, :gate_expired) do
+    ctx
+    |> running()
+    |> Engine.park_run!(%{}, scope: ctx.scope)
+    |> Engine.expire_run!(%{}, scope: ctx.scope)
+  end
+
+  defp terminate(ctx, cause)
+       when cause in [
+              :cancelled_by_user,
+              :cancelled_tenant_inactive,
+              :cancelled_thread_deleted,
+              :cancelled_with_parent
+            ] do
+    ctx |> running() |> Engine.cancel_run!(cause, %{}, scope: ctx.scope)
+  end
+
+  defp terminate(ctx, cause) do
+    ctx |> running() |> Engine.fail_run!(cause, %{failed_stage: :shout}, scope: ctx.scope)
+  end
+
+  defp running(ctx) do
+    ctx
+    |> admitted()
+    |> Engine.start_run!(%{current_stage: :shout}, scope: ctx.scope)
+  end
+
+  defp admitted(ctx) do
+    thread =
+      Engine.open_thread!(
+        ctx.tenant.id,
+        ctx.project.id,
+        %{title: "terminal-cause-#{System.unique_integer([:positive])}"},
+        scope: ctx.scope
+      )
+
+    Engine.admit_run!(
+      %{
+        tenant_id: ctx.tenant.id,
+        thread_id: thread.id,
+        project_id: ctx.project.id,
+        starting_stage: :shout,
+        instruction: @instruction,
+        scope_snapshot: %{"tenant_id" => ctx.tenant.id}
+      },
+      scope: ctx.scope
+    )
+  end
+
+  defp events(ctx, run), do: Engine.list_events_for_run!(run.id, scope: ctx.scope)
+end

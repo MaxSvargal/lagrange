@@ -4,7 +4,7 @@ defmodule Ops.DeployRollbackTest do
   @moduletag :tmp_dir
 
   @deploy Path.expand("../host/deploy.sh", __DIR__)
-  @package_bin Path.expand("../../packages/axonn_host/priv/bin", __DIR__)
+  @package_bin Path.expand("../../packages/lagrange_host/priv/bin", __DIR__)
 
   @flock """
   #!/bin/sh
@@ -17,7 +17,7 @@ defmodule Ops.DeployRollbackTest do
 
   setup %{tmp_dir: dir} do
     bin = Path.join(dir, "bin")
-    build_bin = Path.join(dir, "build/packages/axonn_host/priv/bin")
+    build_bin = Path.join(dir, "build/packages/lagrange_host/priv/bin")
     deployed = Path.join(dir, "deployed")
     File.mkdir_p!(bin)
     File.mkdir_p!(build_bin)

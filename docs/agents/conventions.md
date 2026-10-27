@@ -113,7 +113,7 @@ needs what a first one already runs. A missing package is made, so it is
 no reason to copy code or narrow a change. The home is the first that fits:
 
 1. an existing package of the code's layer (`ops/layers.exs`);
-2. a new `packages/axonn_<name>` copied from `packages/axonn_media`, its
+2. a new `packages/lagrange_<name>` copied from `packages/lagrange_media`, its
    path listed under its layer in `ops/layers.exs`;
 3. a new package in a `library`, `tenant_runtime` or `platform_client`
    role, for code a tenant application installs.
@@ -141,17 +141,17 @@ Two checks hold it:
 
   | Capability | Domain | Notes |
   |---|---|---|
-  | `accounts` | `Axonn.Accounts` | Token, User, Membership, Invitation, Event |
-  | `agents` | `Axonn.Engine` | Thread, Run, TenantAdmission, RunEvent, Gate, Stage |
+  | `accounts` | `Lagrange.Accounts` | Token, User, Membership, Invitation, Event |
+  | `agents` | `Lagrange.Engine` | Thread, Run, TenantAdmission, RunEvent, Gate, Stage |
   | `sandbox` | `Axonn.Hosting` | includes `Project` — there is no `projects` capability |
-  | `tenancy` | `Axonn.Tenancy` | Tenant |
-  | `metering` | `Axonn.Metering` | ConsumptionRecord, AccountingGap, OffboardedTenant; `period_totals` is what billing's overage and the settings usage read (`bill-tenants-for-plans-and-tokens`) |
+  | `tenancy` | `Lagrange.Tenancy` | Tenant |
+  | `metering` | `Lagrange.Metering` | ConsumptionRecord, AccountingGap, OffboardedTenant; `period_totals` is what billing's overage and the settings usage read (`bill-tenants-for-plans-and-tokens`) |
   | `routing` | `Axonn.Routing` | DomainRegistration, AuthorizationRecord |
-  | `model-access` | `Axonn.ModelAccess` | Credential, plus domain-module escape hatches |
+  | `model-access` | `Lagrange.ModelAccess` | Credential, plus domain-module escape hatches |
   | `design` | `Axonn.Design` | Variant |
-  | `assets` | `Axonn.Assets` | Asset, Tag, AssetTag (`store-project-assets` 3.1) |
-  | `billing` | `Axonn.Billing` | Plan, Subscription, SubscriptionCharge, CreditPack; ProviderEvent, UsageReport: history; paid via `AxonnPayments` (`own-subscriptions-through-payments`) |
-  | `operators` | `Axonn.Operators` | Operator, Token, AuditEvent: the platform's own staff, not customers (`stand-up-the-admin-app`) |
+  | `assets` | `Lagrange.Assets` | Asset, Tag, AssetTag (`store-project-assets` 3.1) |
+  | `billing` | `Lagrange.Billing` | Plan, Subscription, SubscriptionCharge, CreditPack; ProviderEvent, UsageReport: history; paid via `LagrangePayments` (`own-subscriptions-through-payments`) |
+  | `operators` | `Lagrange.Operators` | Operator, Token, AuditEvent: the platform's own staff, not customers (`stand-up-the-admin-app`) |
 
   Domain-less capabilities are prose-primary, graded by their scenarios
   alone (`mix openspec.ash.sync` sees only `ash_domains`). The studio
@@ -204,12 +204,12 @@ Two checks hold it:
 - One package tree, `packages/`; a package's role is the `ops/layers.exs`
   layer that names its directory (`platform/FR-011`):
   - `framework` and `platform` packages are Axonn's own, layered as ADR 0008.
-    A `library` package takes its own root (`AxonnMedia`); the rest live
+    A `library` package takes its own root (`LagrangeMedia`); the rest live
     under `Axonn.*`. Products stay in `apps/`.
   - `library`, `tenant_runtime` and `platform_client` packages are what a
-    tenant application installs. Generated code names only `AxonnApp`
+    tenant application installs. Generated code names only `LagrangeApp`
     modules (`platform/FR-014`), and an application depends on them by
-    `AxonnGen.dependencies/0`. Their names are written into tenant source:
+    `LagrangeGen.dependencies/0`. Their names are written into tenant source:
     treat them as public API and change them only additively.
   - An installable package depends on no framework or platform package and
     no app, and names no `Axonn.*` module. It meets the platform over HTTP
@@ -252,8 +252,8 @@ Two checks hold it:
   called from a change, a validation or an `after_transaction` hook through
   `after_commit`. The outbox records it in the write's transaction and runs
   it after the commit, with retries and one idempotency key per run. A
-  generic action records it with `Axonn.Resource.Effects.enqueue/4`. Tests
-  call `Axonn.Resource.Effects.Testing.run_effects/0` to make it happen.
+  generic action records it with `Lagrange.Resource.Effects.enqueue/4`. Tests
+  call `Lagrange.Resource.Effects.Testing.run_effects/0` to make it happen.
   `mix effects.check` fails on a new call site (`platform/FR-023`). (check: effects.check)
 - A context is reached from outside only through its exports
   (`platform/FR-003`). `ops/contexts.exs` lists, per directory under
@@ -289,7 +289,7 @@ only. The reasons are in
   the parent forwards its messages with `send_update/3`. A pane that shares
   the run or the canvas stays a parent module. Under `components/studio/` the
   only LiveComponent is `TranscriptRow`'s measured diff isolation.
-- A live view follows a run or a resource through `AxonnWeb.Shell.Live.RunFeed`
+- A live view follows a run or a resource through `LagrangeWeb.Shell.Live.RunFeed`
   (`follow/2`, `follow_topic/3`) and reads `@feed` with no read per event
   (`studio/FR-400`); nothing under `live/` subscribes itself.
   (check: apps/axonn_web/test/axonn_web/feed_rule_test.exs)
@@ -336,7 +336,7 @@ Styling and assets:
   `assets/js` against the pinned set.
   Passing `class` to `<.input>` replaces its default classes, so style it
   fully.
-- `flash_group/1` lives in `AxonnWeb.Layouts`. Studio renders its own shell and
+- `flash_group/1` lives in `LagrangeWeb.Layouts`. Studio renders its own shell and
   does not use `Layouts.app/1`.
 
 Gates:
@@ -358,7 +358,7 @@ Browser errors and the frame origin:
 - The frame origin (`AxonnWeb.FrameEndpoint`) stays write-free: no session, no
   parsers, no route that accepts a report (`studio/FR-152`). A preview's errors leave
   by `postMessage` to the Studio page that frames it, and Studio sends them over its
-  own LiveView socket as `client_error` (`AxonnWeb.Shell.Live.ErrorPane`). Never add
+  own LiveView socket as `client_error` (`LagrangeWeb.Shell.Live.ErrorPane`). Never add
   an intake route to the frame origin: agent-authored script runs there.
   (check: apps/axonn_web/test/axonn_web/controllers/frame_controller_test.exs:21)
 - The reporters: `assets/js/inspector/frame.js` in a design's frame (`fault`,
@@ -375,12 +375,12 @@ Browser errors and the frame origin:
 Components in the admin app (`apps/axonn_admin`):
 
 - An admin page is built from `<.page_header>`, `<.card>`, `<.table>`,
-  `<.status_badge>` and `<.modal>` in `AxonnAdminWeb.CoreComponents`. A
+  `<.status_badge>` and `<.modal>` in `LagrangeAdminWeb.CoreComponents`. A
   state's colour comes from `Format.tone/1` through `<.status_badge>` or
   `tone_text/2`, and every money, duration, percent, time or empty value is
-  formatted by `AxonnAdminWeb.Format`. A page adds no formatter or tone map
+  formatted by `LagrangeAdminWeb.Format`. A page adds no formatter or tone map
   of its own; a missing case goes into `Format`.
-- A page that changes agent configuration mounts `AxonnAdminWeb.AgentWriter`
+- A page that changes agent configuration mounts `LagrangeAdminWeb.AgentWriter`
   rather than guarding its own events.
 ## Gates
 

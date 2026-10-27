@@ -347,7 +347,7 @@ defmodule Ops.Gates do
       step("app_release", "the committed platform release matches its packages",
         command: "axonn.app_release --check",
         paths: [
-          "packages/{axonn_app,axonn_gen,axonn_test_kit,gatehouse}/**",
+          "packages/{lagrange_app,lagrange_gen,lagrange_test_kit,gatehouse}/**",
           "apps/axonn/priv/app_release/**",
           "apps/axonn/lib/axonn/design/backend/app_release.ex"
         ],
@@ -369,7 +369,7 @@ defmodule Ops.Gates do
       ),
       step("lint.template_comments", "base-template comments speak about the application",
         paths: [
-          "packages/axonn_gen/priv/base/**",
+          "packages/lagrange_gen/priv/base/**",
           "apps/axonn/priv/scaffold/AGENTS.md.eex",
           "apps/axonn/dev/mix_tasks/lint.template_comments.ex"
         ],
@@ -424,7 +424,7 @@ defmodule Ops.Gates do
         command: "ops/scripts/ansible-lint.sh",
         paths: [
           "ops/ansible/**",
-          "packages/axonn_host/priv/ansible/**",
+          "packages/lagrange_host/priv/ansible/**",
           "ops/scripts/ansible-lint.sh"
         ],
         run: fn _argv -> Runs.ansible_lint() end,
@@ -434,7 +434,7 @@ defmodule Ops.Gates do
       step(
         "prewarm_lock",
         "the prebuilt dependency lock is the one the host's build leaves unchanged (`design/FR-179`)",
-        command: "axonn_gen.prewarm.lock",
+        command: "lagrange_gen.prewarm.lock",
         paths: [
           "docker/sandbox-prewarm/**",
           "mise.toml",
@@ -442,7 +442,7 @@ defmodule Ops.Gates do
           "apps/axonn/lib/axonn/design/materializer/scaffold.ex"
         ],
         run: fn _argv -> Runs.prewarm_lock() end,
-        fix: {:run, "mix axonn_gen.prewarm.lock --write"}
+        fix: {:run, "mix lagrange_gen.prewarm.lock --write"}
       ),
       step(
         "skill_budget",
@@ -480,7 +480,7 @@ defmodule Ops.Gates do
       step(
         "flow_steps",
         "every step name a flow held still resolves (`agents/FR-544`)",
-        run: fn argv -> Mix.Task.rerun("axonn.engine.flow_steps", argv) end,
+        run: fn argv -> Mix.Task.rerun("lagrange.engine.flow_steps", argv) end,
         fix: {:edit, "add the `was:` or `retire` the report names"}
       ),
       step(
@@ -506,7 +506,7 @@ defmodule Ops.Gates do
           "apps/axonn_web/test/axonn_web/{browser,journeys}/**/*_test.exs",
           "apps/axonn_web/test/journey_hooks.uncovered",
           "apps/axonn_web/lib/**/*.ex",
-          "packages/axonn_test_kit_web/lib/**/*.ex",
+          "packages/lagrange_test_kit_web/lib/**/*.ex",
           "ops/lib/journey_acts.ex"
         ],
         run: fn argv -> Runs.journey_acts(argv) end,

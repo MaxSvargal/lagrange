@@ -55,7 +55,7 @@ context: |
       drift.
 
   Prose carries only the residue: behavior the DSL cannot express. In practice
-  that is domain-module functions (e.g. Axonn.ModelAccess.credential_problem/2),
+  that is domain-module functions (e.g. Lagrange.ModelAccess.credential_problem/2),
   escape hatches, cross-resource behavior, and the reasons behind declarations.
 
   THE ASH WAY, NOT THE ECTO WAY. Load the `ash-framework` skill before touching

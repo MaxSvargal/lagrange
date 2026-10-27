@@ -21,7 +21,7 @@ defmodule Axonn.Promoted.MakeTheFrameworkTestsOpenSourceReady.PackageTestsTest d
 
   defp packages do
     packages = Ops.PackageTests.packages(@root)
-    assert "packages/axonn_resource" in packages
+    assert "packages/lagrange_resource" in packages
     packages
   end
 

@@ -1,7 +1,7 @@
-defmodule AxonnGen.GenTest do
+defmodule LagrangeGen.GenTest do
   use ExUnit.Case, async: true
 
   test "generates" do
-    assert is_atom(AxonnGen)
+    assert is_atom(LagrangeGen)
   end
 end

@@ -24,7 +24,7 @@ MEASURED 2026-09-17: another checkout's recompile rewrote all 514 `axonn` beams 
 
 ### A test that did not earn `:soak` ("Tiers")
 
-⚠️ The worked example is a test that did NOT earn it. MEASURED 2026-09-11, `Axonn.Storage.Workspace.RepositoryGrowthTest` was 68.7s of a 360.5s `apps/axonn` run — 19% of the suite in one test — priming a thousand checkpoint commits against a total disk bound, and tagging it looked obvious because its own docstring refused to measure 250 and report on 1000. Measuring what git actually did was what settled it: four loose objects and 16.23 KiB per checkpoint, dead linear, and zero packs at any sample, because a thousand checkpoints write 4000 loose objects against `gc.auto`'s default threshold of 6700. The total was the per-commit rate times the count. The module now reads that rate twice — an early window and a late one with a gap between — which asserts what the total only stood for (a checkpoint cost growing with its history) and costs 10.3s.
+⚠️ The worked example is a test that did NOT earn it. MEASURED 2026-09-11, `Lagrange.Storage.Workspace.RepositoryGrowthTest` was 68.7s of a 360.5s `apps/axonn` run — 19% of the suite in one test — priming a thousand checkpoint commits against a total disk bound, and tagging it looked obvious because its own docstring refused to measure 250 and report on 1000. Measuring what git actually did was what settled it: four loose objects and 16.23 KiB per checkpoint, dead linear, and zero packs at any sample, because a thousand checkpoints write 4000 loose objects against `gc.auto`'s default threshold of 6700. The total was the per-commit rate times the count. The module now reads that rate twice — an early window and a late one with a gap between — which asserts what the total only stood for (a checkpoint cost growing with its history) and costs 10.3s.
 
 ### The browser the driver asked for ("Tiers")
 
@@ -62,7 +62,7 @@ out. The instruction won.
 
 ### The overlap registry ("Examples and contracts")
 
-MEASURED 2026-10-16, loading every `*_test.exs` of `apps/*/test` and `packages/axonn_gen/test`: 12073 tests, 10951 unkeyed, 217 keys held twice: 208 within one module, 9 across modules. The cross-module keys were merged or re-keyed by 2026-10-17 and the baseline dropped. MEASURED 2026-10-19, the same load: `apps/axonn` 7479 tests, 83 unkeyed, 67 keys shared within one module (mostly a `for` loop's cases), none across modules; `apps/axonn_web` 3382 tests, 33 unkeyed, none shared. So only a key two modules hold fails `prepush` (SCR-001).
+MEASURED 2026-10-16, loading every `*_test.exs` of `apps/*/test` and `packages/lagrange_gen/test`: 12073 tests, 10951 unkeyed, 217 keys held twice: 208 within one module, 9 across modules. The cross-module keys were merged or re-keyed by 2026-10-17 and the baseline dropped. MEASURED 2026-10-19, the same load: `apps/axonn` 7479 tests, 83 unkeyed, 67 keys shared within one module (mostly a `for` loop's cases), none across modules; `apps/axonn_web` 3382 tests, 33 unkeyed, none shared. So only a key two modules hold fails `prepush` (SCR-001).
 
 ### Routing's suite before its companions ("Examples and contracts")
 
@@ -89,7 +89,7 @@ The pilot removed 15 hand-made tests and 322 lines, and added 855 lines of compa
 
 The 9b rows add the derived properties: 12 against 4, at one line less of companions. One hand-made file and 17 lines came in from other changes since 9a. Both together are 154 lines below the pilot's base, and the companions leave no declared outcome uncovered. The mutation score for `lib/axonn/routing` is not measured: `mix mutate --dry-run` over its 19 modules with functions plans 624 mutants, and each file's test closure is 605 to 1,814 test files, so every mutant runs most of the suite.
 
-Hand-made test lines per context: `ops/baselines/hand_made_test_lines.tsv`, written by `Axonn.Examples.HandMade.write!/1`. `test/axonn/verification/hand_made_lines_test.exs` prints each context that grew past it, and fails nothing until M7.
+Hand-made test lines per context: `ops/baselines/hand_made_test_lines.tsv`, written by `Lagrange.Examples.HandMade.write!/1`. `test/axonn/verification/hand_made_lines_test.exs` prints each context that grew past it, and fails nothing until M7.
 
 ### Surfaces before derived suites ("Surfaces and journeys")
 
@@ -103,14 +103,14 @@ Hand-made test lines per context: `ops/baselines/hand_made_test_lines.tsv`, writ
 | After, 2026-10-17 | `apps/axonn_admin` | 88 | 11,667 | 347 |
 | After, 2026-10-17 | gate subset | 9 | 1,340 | 40 |
 
-`802f7c2fa` is the pilot's base, the merge base with `main`; the after rows are the change's branch. For a revision `R` and an app `A`: files are `git ls-tree -r --name-only R -- apps/A/test | grep '_test\.exs$' | wc -l`, lines are the same list through `sed "s|^|R:|" | xargs git show | wc -l`, and tests are that output through `grep -cE '^\s*(test|property) "'`. The gate subset is `git grep -l -E "gate_kind|GateKind|Studio.Gate|Shell.Gate|gate_pane|:review|:pick_design" R -- 'apps/axonn_web/test/**/*_test.exs' 'apps/axonn_admin/test/**/*_test.exs'`, counted the same way. Derived files are `test/axonn_web/surfaces/` (one `use AxonnWeb.Surface.Test` line each) and `test/axonn_web/journeys/`; their tests are registered at compile time, so the count is what `mix test` runs.
+`802f7c2fa` is the pilot's base, the merge base with `main`; the after rows are the change's branch. For a revision `R` and an app `A`: files are `git ls-tree -r --name-only R -- apps/A/test | grep '_test\.exs$' | wc -l`, lines are the same list through `sed "s|^|R:|" | xargs git show | wc -l`, and tests are that output through `grep -cE '^\s*(test|property) "'`. The gate subset is `git grep -l -E "gate_kind|GateKind|Studio.Gate|Shell.Gate|gate_pane|:review|:pick_design" R -- 'apps/axonn_web/test/**/*_test.exs' 'apps/axonn_admin/test/**/*_test.exs'`, counted the same way. Derived files are `test/axonn_web/surfaces/` (one `use LagrangeWeb.Surface.Test` line each) and `test/axonn_web/journeys/`; their tests are registered at compile time, so the count is what `mix test` runs.
 
 The proposal counted 596 and 82 files and a 65-file, 16,339-line gate subset. At the base the subset's pattern matches 3 files: the gate tests no longer name `gate_kind`, `GateKind` or `gate_pane`. The after subset's six other files are ones the branch added, or changed to name a gate, since the base.
 
 The pilot deleted no hand-written test. Each gate-related test was read for the behaviours it asserts:
 
-- `apps/axonn_web/test/axonn_web/live/studio/gate_pane_test.exs`: a refused answer is drawn beside its field with the typed value kept, then a valid one closes the gate, through `GatePane`'s submit. The derived `refusals` check draws `AxonnWeb.Shell.Gate` with the refusal already in hand, and the `:approves_the_draft` journey submits only a valid answer, so `GatePane`'s refusal wiring has no derived key. Kept.
-- `apps/axonn_web/test/promoted/gate_wording_test.exs`: every `GateKind` has its own second-person sentence through `AxonnWeb.Shell.Wording`, none shared. No derived check reads `Wording`; the file grades promoted scenarios. Kept.
+- `apps/axonn_web/test/axonn_web/live/studio/gate_pane_test.exs`: a refused answer is drawn beside its field with the typed value kept, then a valid one closes the gate, through `GatePane`'s submit. The derived `refusals` check draws `LagrangeWeb.Shell.Gate` with the refusal already in hand, and the `:approves_the_draft` journey submits only a valid answer, so `GatePane`'s refusal wiring has no derived key. Kept.
+- `apps/axonn_web/test/promoted/gate_wording_test.exs`: every `GateKind` has its own second-person sentence through `LagrangeWeb.Shell.Wording`, none shared. No derived check reads `Wording`; the file grades promoted scenarios. Kept.
 - `apps/axonn_web/test/promoted/the_chrome_reads_in_one_language_test.exs`: the chrome in one locale. The derived `translated` checks cover declared labels only. Kept.
 - `apps/axonn_web/test/axonn_web/live/studio_page_collection_journey_test.exs`: the studio canvas's control opens the page question, the answer survives a reload, and naming nothing is refused with the question still open (`studio/FR-177`, `studio/FR-305`). The derived checks draw the `page_collection` ask alone, not the canvas around it. Kept.
 - `apps/axonn_web/test/axonn_web/live/studio/routes_test.exs` (every studio press is routed once), `shell/pane_test.exs` (a kind's registered pane wraps its gate), `shell/live/panes_callback_test.exs` (a `panes/0` module without `render/1` does not compile) and `apps/axonn_admin/test/promoted/map_the_agent_system_in_the_admin/admin_atlas_test.exs` (a `:reviewer` stage role) match the pattern by name, and assert nothing a gate check derives. Kept.
@@ -131,13 +131,13 @@ Making them visible immediately surfaced three real defects in `remediate-archit
 
 ### The sync report cannot see a domain-less capability ("Naming")
 
-MEASURED 2026-09-10, the sync report names nine capabilities -- accounts, agents, assets, design, metering, model-access, routing, sandbox, tenancy -- and no `studio-*` sibling is among them. ⚠️ It said eight until `Axonn.Assets` was added to `ash_domains` and this table was not, which is the drift the count is here to make visible: the sync report is derived and this page is not.
+MEASURED 2026-09-10, the sync report names nine capabilities -- accounts, agents, assets, design, metering, model-access, routing, sandbox, tenancy -- and no `studio-*` sibling is among them. ⚠️ It said eight until `Lagrange.Assets` was added to `ash_domains` and this table was not, which is the drift the count is here to make visible: the sync report is derived and this page is not.
 
 ## From the engine (`agents/FR-469`)
 
 ### Per-step overhead
 
-MEASURED 2026-10-16 with `packages/axonn_engine/test/bench/flow_overhead.exs` (from `packages/axonn_engine`: `mix test test/bench/flow_overhead.exs`), 200 runs per case, medians divided by five steps. Inserts and jobs count the admission too (thread, run row).
+MEASURED 2026-10-16 with `packages/lagrange_engine/test/bench/flow_overhead.exs` (from `packages/lagrange_engine`: `mix test test/bench/flow_overhead.exs`), 200 runs per case, medians divided by five steps. Inserts and jobs count the admission too (thread, run row).
 
 | Case | Engine | ms per step | Inserts per step | Oban jobs per step |
 | --- | --- | --- | --- | --- |
@@ -153,7 +153,7 @@ The four flows rows were taken back to back in one run on 2026-10-16. Pure steps
 
 ## The Ash tracer's overhead (`observability/FR-001`)
 
-MEASURED 2026-10-17 with `apps/axonn/test/bench/tracer_overhead.exs` (from `apps/axonn`: `mix test test/bench/tracer_overhead.exs`): the median of 10,000 `Ash.read!` calls of one `FunnelEvent` row, with and without `Axonn.Observability.AshTracer`, interleaved in blocks of 1,000.
+MEASURED 2026-10-17 with `apps/axonn/test/bench/tracer_overhead.exs` (from `apps/axonn`: `mix test test/bench/tracer_overhead.exs`): the median of 10,000 `Ash.read!` calls of one `FunnelEvent` row, with and without `Lagrange.Observability.AshTracer`, interleaved in blocks of 1,000.
 
 | Run | With | Without | Overhead |
 | --- | --- | --- | --- |
@@ -166,4 +166,4 @@ Both runs are under 5%, and their medians agree within 2%. The read is a databas
 
 ### What `test.affected` selects on an unchanged tree
 
-MEASURED 2026-10-17 (load average 23.70) at `db29174cf`, a clean worktree, with `mix test.affected --explain --dry-run`: 1815 of 2201 test files selected. 1727 have no recorded pass in the shared store, 88 hold a file changed since their pass (`packages/axonn_engine/dev/fakes/engine/harness/fake.ex` 66, `apps/axonn/mix.exs` 12, apps/axonn/lib/axonn/repo/pool_size.ex 9, `packages/axonn_platform/lib/axonn/storage/author.ex` 1), and none is selected for any other reason. The store under the git common directory held passes for 386 files, so the second `prepush` selects nothing only after a full run has recorded the rest.
+MEASURED 2026-10-17 (load average 23.70) at `db29174cf`, a clean worktree, with `mix test.affected --explain --dry-run`: 1815 of 2201 test files selected. 1727 have no recorded pass in the shared store, 88 hold a file changed since their pass (`packages/lagrange_engine/dev/fakes/engine/harness/fake.ex` 66, `apps/axonn/mix.exs` 12, apps/axonn/lib/axonn/repo/pool_size.ex 9, `packages/lagrange_platform/lib/lagrange/storage/author.ex` 1), and none is selected for any other reason. The store under the git common directory held passes for 386 files, so the second `prepush` selects nothing only after a full run has recorded the rest.

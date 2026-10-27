@@ -13,8 +13,8 @@ defmodule Ops.ContextBrief do
   @tests "apps/axonn/test/axonn"
   @trees [
     {"apps/axonn", "apps/axonn/lib/axonn"},
-    {"packages/axonn_platform", "packages/axonn_platform/lib/axonn"},
-    {"packages/axonn_model_access", "packages/axonn_model_access/lib/axonn"}
+    {"packages/lagrange_platform", "packages/lagrange_platform/lib/lagrange"},
+    {"packages/lagrange_model_access", "packages/lagrange_model_access/lib/lagrange"}
   ]
 
   @type t :: %{
@@ -36,7 +36,7 @@ defmodule Ops.ContextBrief do
   def declaration, do: Ops.ContextExports.contexts(@root)
 
   @doc """
-  The brief of `name` (`Webhooks` or `Axonn.Webhooks`), or `{:error, names}`
+  The brief of `name` (`Webhooks` or `Lagrange.Webhooks`), or `{:error, names}`
   with the declared names. `opts`: `declaration:`, `modules:` (the compiled
   modules to read domains from; `:axonn`'s by default), `root:`, `specs:`
   (`[{capability, text}]`) and `planner:` (`(scope, paths -> :skip | {:run, argv})`).
@@ -44,7 +44,7 @@ defmodule Ops.ContextBrief do
   @spec brief(String.t(), keyword()) :: {:ok, t()} | {:error, [String.t()]}
   def brief(name, opts \\ []) do
     declaration = Keyword.get_lazy(opts, :declaration, &declaration/0)
-    context = String.replace_prefix(name, "Axonn.", "")
+    context = name |> String.replace_prefix("Axonn.", "") |> String.replace_prefix("Lagrange.", "")
 
     case declaration do
       %{^context => entry} -> {:ok, build(context, entry, declaration, opts)}
@@ -111,7 +111,7 @@ defmodule Ops.ContextBrief do
   end
 
   defp app_modules do
-    for app <- [:axonn, :axonn_platform, :axonn_model_access],
+    for app <- [:axonn, :lagrange_platform, :lagrange_model_access],
         :ok == Application.ensure_loaded(app),
         {:ok, modules} = :application.get_key(app, :modules),
         module <- modules,
@@ -282,7 +282,7 @@ defmodule Ops.ContextBrief do
     #{domains_text(brief.domains)}
     Requirements naming its modules: #{list(brief.requirements)}
 
-    Tests: #{brief.test_command || "none under #{@tests} or packages/*/test/axonn"}
+    Tests: #{brief.test_command || "none under #{@tests} or packages/*/test/lagrange"}
 
     precommit steps on its files:
     #{Enum.map_join(brief.gates, "\n", &"  #{&1.step} (#{&1.scope}): #{&1.fix}")}

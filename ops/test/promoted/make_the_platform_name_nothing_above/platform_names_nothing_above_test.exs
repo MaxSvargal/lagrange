@@ -51,7 +51,7 @@ defmodule Axonn.Promoted.MakeThePlatformNameNothingAbove.PlatformNamesNothingAbo
   test "Module.concat over a name and an Elixir. atom count as references", %{tmp_dir: tmp_dir} do
     source = """
     defmodule Probe do
-      @a Module.concat(~w(Axonn Engine Role))
+      @a Module.concat(~w(Lagrange Engine Role))
       @b Module.concat([Axonn, Design, Reference])
       @c :"Elixir.Axonn.Studio.Telemetry"
       def all, do: [@a, @b, @c]

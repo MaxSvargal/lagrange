@@ -1,6 +1,6 @@
 defmodule Ops.Gates.SourceRules.TestHygiene do
   @moduledoc """
-  `AxonnGen.TestHygiene`'s rows over every test tree (`testing/FR-053`): a hit
+  `LagrangeGen.TestHygiene`'s rows over every test tree (`testing/FR-053`): a hit
   on a line the diff adds is refused with its replacement, and the hits
   already in a tree count against its `test.ceiling` row, whose overflow is
   reported (`testing/FR-059`). A root that is not its own git repository
@@ -11,7 +11,7 @@ defmodule Ops.Gates.SourceRules.TestHygiene do
 
   import Gatehouse.SourceRules, only: [files: 2, lines: 4, rule: 2]
 
-  alias AxonnGen.TestHygiene, as: Rows
+  alias LagrangeGen.TestHygiene, as: Rows
 
   @tests [
     "apps/*/test/**/*.{ex,exs}",
@@ -20,7 +20,7 @@ defmodule Ops.Gates.SourceRules.TestHygiene do
     "ops/test/**/*.{ex,exs}"
   ]
   @projects "{apps,packages}/*"
-  @engine_lib "packages/axonn_engine/lib/**/*.ex"
+  @engine_lib "packages/lagrange_engine/lib/**/*.ex"
   @product_apps ["apps/axonn", "apps/axonn_web", "apps/axonn_admin"]
   @practices "docs/agents/testing-practices.md"
   @since "hold-every-test-tree-to-one-hygiene-rule-set"
@@ -34,11 +34,13 @@ defmodule Ops.Gates.SourceRules.TestHygiene do
         "the bank's SOAP namespace URIs, never dialed"
     },
     put_env: %{
+      "packages/lagrange_ai/test/test_helper.exs" =>
+        "points the node-wide Req options at the fake before any test starts",
       "apps/axonn/test/promoted/take_payments_through_ameriabank/support/ameriabank_env.ex" =>
-        "axonn_payments reads :providers and :fake from the node's env, which no per-process config reaches"
+        "lagrange_payments reads :providers and :fake from the node's env, which no per-process config reaches"
     },
     sleep: %{
-      "packages/axonn_gen/test/axonn_gen/generated_app_gates_test.exs" =>
+      "packages/lagrange_gen/test/lagrange_gen/generated_app_gates_test.exs" =>
         "the generated-app gate graders write a sleeping test for the hygiene check to find",
       "apps/axonn/test/promoted/let_the_kit_drive_stages/kit_settles_stages_test.exs" =>
         "the stage-cap graders hold slots with sleeping stages",
@@ -48,18 +50,22 @@ defmodule Ops.Gates.SourceRules.TestHygiene do
         "the hygiene graders write each row's hit into the trees they check"
     },
     support_require: %{
-      "packages/axonn_browser/test/test_helper.exs" =>
+      "packages/lagrange_browser/test/test_helper.exs" =>
         "loads the mutant `GATEHOUSE_MUTANT` names",
-      "packages/axonn_media/test/test_helper.exs" => "loads the mutant `GATEHOUSE_MUTANT` names",
-      "packages/axonn_canvas/test/test_helper.exs" => "loads the mutant `GATEHOUSE_MUTANT` names",
-      "packages/axonn_fonts/test/test_helper.exs" => "loads the mutant `GATEHOUSE_MUTANT` names",
-      "packages/axonn_site/test/test_helper.exs" => "loads the mutant `GATEHOUSE_MUTANT` names",
-      "packages/axonn_web_kit/test/test_helper.exs" =>
+      "packages/lagrange_media/test/test_helper.exs" =>
         "loads the mutant `GATEHOUSE_MUTANT` names",
-      "packages/axonn_ai/test/test_helper.exs" => "loads the mutant `GATEHOUSE_MUTANT` names",
-      "packages/axonn_app/test/test_helper.exs" => "loads the mutant `GATEHOUSE_MUTANT` names",
-      "packages/axonn_gen/test/test_helper.exs" => "loads the mutant `GATEHOUSE_MUTANT` names",
-      "packages/axonn_payments/test/test_helper.exs" =>
+      "packages/lagrange_canvas/test/test_helper.exs" =>
+        "loads the mutant `GATEHOUSE_MUTANT` names",
+      "packages/lagrange_fonts/test/test_helper.exs" =>
+        "loads the mutant `GATEHOUSE_MUTANT` names",
+      "packages/lagrange_site/test/test_helper.exs" =>
+        "loads the mutant `GATEHOUSE_MUTANT` names",
+      "packages/lagrange_web_kit/test/test_helper.exs" =>
+        "loads the mutant `GATEHOUSE_MUTANT` names",
+      "packages/lagrange_ai/test/test_helper.exs" => "loads the mutant `GATEHOUSE_MUTANT` names",
+      "packages/lagrange_app/test/test_helper.exs" => "loads the mutant `GATEHOUSE_MUTANT` names",
+      "packages/lagrange_gen/test/test_helper.exs" => "loads the mutant `GATEHOUSE_MUTANT` names",
+      "packages/lagrange_payments/test/test_helper.exs" =>
         "loads the mutant `GATEHOUSE_MUTANT` names",
       "apps/axonn/test/axonn/engine/drop_the_old_engine_names_migration_test.exs" =>
         "loads the migration module, which a migrated database has not compiled",
@@ -77,7 +83,7 @@ defmodule Ops.Gates.SourceRules.TestHygiene do
         "a reseed detaches the design frame with no event to wait on, so the lookup retries",
       "apps/axonn_web/test/axonn_web/frame_probe_test.exs" =>
         "the frame recorder is a bare process with no reply to wait on",
-      "packages/axonn_model_access/test/support/eventually.ex" =>
+      "packages/lagrange_model_access/test/support/eventually.ex" =>
         "the package's wait primitive, which the subprocess tests use where no event is emitted"
     },
     process_internals: %{
@@ -96,7 +102,7 @@ defmodule Ops.Gates.SourceRules.TestHygiene do
         "reads config/runtime.exs, which reads the switches from the OS environment"
     },
     wall_clock: %{
-      "packages/axonn_engine/lib/axonn/engine/clock.ex" =>
+      "packages/lagrange_engine/lib/lagrange/engine/clock.ex" =>
         "the engine clock is the one reader of the wall clock"
     }
   }
@@ -162,11 +168,13 @@ defmodule Ops.Gates.SourceRules.TestHygiene do
   end
 
   defp refused(root, row, memo) do
-    %{hits: hits, added: added} = scan(root, memo)
+    %{hits: hits, added: added, origins: origins} = scan(root, memo)
+    own = Enum.filter(hits, fn {_rel, rule, _line} -> rule == row.name end)
+    counts = Enum.frequencies_by(own, &elem(&1, 0))
 
-    for {rel, rule, line} <- hits,
-        rule == row.name,
+    for {rel, _rule, line} <- own,
         added?(added, rel, line),
+        counts[rel] > before(root, origins, rel, row.name),
         do: %{
           file: rel,
           line: line,
@@ -275,7 +283,8 @@ defmodule Ops.Gates.SourceRules.TestHygiene do
           Map.has_key?(Map.get(@permitted, rule, %{}), rel)
         end),
       matched: MapSet.new(all, fn {rel, rule, _} -> {rel, rule} end),
-      added: added(root)
+      added: added(root),
+      origins: origins(root)
     }
   end
 
@@ -303,6 +312,28 @@ defmodule Ops.Gates.SourceRules.TestHygiene do
       |> Map.merge(Rows.added_lines(diff))
     else
       _ -> :all
+    end
+  end
+
+  defp origins(root) do
+    case git(root, ["diff", "--name-status", "-M", "HEAD"]) do
+      {status, 0} ->
+        for line <- String.split(status, "\n", trim: true),
+            [kind, from | rest] = String.split(line, "\t"),
+            into: %{},
+            do: if(String.starts_with?(kind, "R"), do: {hd(rest), from}, else: {from, from})
+
+      _ ->
+        %{}
+    end
+  end
+
+  defp before(root, origins, rel, rule) do
+    with {:ok, origin} <- Map.fetch(origins, rel),
+         {source, 0} <- git(root, ["show", "HEAD:" <> origin]) do
+      source |> Rows.findings([rule]) |> length()
+    else
+      _ -> 0
     end
   end
 

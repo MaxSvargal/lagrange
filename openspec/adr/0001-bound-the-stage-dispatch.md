@@ -23,7 +23,7 @@ the worker passed no timeout of its own.
 
 MEASURED on run `01a032e4-4059-73c4-b2ed-7872da68007a`, Oban job 2363: a
 designer stage makes two CLI model calls and takes about 20 s, while
-`Axonn.ModelAccess.Backend.DelegatedCli.no_output_deadline_ms/0` puts the
+`Lagrange.ModelAccess.Backend.DelegatedCli.no_output_deadline_ms/0` puts the
 platform's own tolerance for silence at 600 000 ms. The job exited on
 `GenServer.call`, the invocation behind it kept running, and the retry that
 followed collided with the orphan and killed a run whose work was succeeding.

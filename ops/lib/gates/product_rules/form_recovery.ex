@@ -2,7 +2,7 @@ defmodule Ops.Gates.ProductRules.FormRecovery do
   @moduledoc """
   A LiveView form a person types into survives a reconnect
   (`deployment/FR-070/S2`): its text inputs are under the `.Draft` hook
-  (`AxonnWeb.Shell.Draft`), or it carries an `id` and a `phx-change`, or it
+  (`LagrangeWeb.Shell.Draft`), or it carries an `id` and a `phx-change`, or it
   says `phx-auto-recover` itself.
   """
 
@@ -25,7 +25,7 @@ defmodule Ops.Gates.ProductRules.FormRecovery do
         "form_recovery",
         @sources,
         &unrecoverable/1,
-        "a LiveView form with a text input loses what was typed on a reconnect; put the input under AxonnWeb.Shell.Draft, give the form an `id` and a `phx-change`, or mark it `phx-auto-recover`"
+        "a LiveView form with a text input loses what was typed on a reconnect; put the input under LagrangeWeb.Shell.Draft, give the form an `id` and a `phx-change`, or mark it `phx-auto-recover`"
       )
     ]
   end

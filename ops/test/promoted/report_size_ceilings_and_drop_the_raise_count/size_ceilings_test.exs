@@ -83,7 +83,7 @@ defmodule Axonn.Promoted.ReportSizeCeilingsAndDropTheRaiseCount.SizeCeilingsTest
 
       assert {:ok, report} = apply(Ops.DomainGraph, :verdict, [baseline, measured])
       assert report =~ "reported, not failing"
-      assert report =~ "Axonn.Accounts -> Axonn.Repo"
+      assert report =~ "Lagrange.Accounts -> Axonn.Repo"
     end
   end
 

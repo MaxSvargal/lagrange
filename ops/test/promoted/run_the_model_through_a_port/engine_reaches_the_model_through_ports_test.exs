@@ -2,7 +2,7 @@ defmodule Axonn.Promoted.RunTheModelThroughAPort.EngineReachesTheModelThroughPor
   @moduledoc """
   Promoted out of the archived change run-the-model-through-a-port.
 
-  `engine/FR-441/S1` -- the engine names no `Axonn.ModelAccess` module.
+  `engine/FR-441/S1` -- the engine names no `Lagrange.ModelAccess` module.
   `engine/FR-441/S2` -- the configured adapters implement the two ports.
   `engine/FR-441/S3` -- an invocation runs on the fake harness with no OS process.
   """
@@ -11,7 +11,7 @@ defmodule Axonn.Promoted.RunTheModelThroughAPort.EngineReachesTheModelThroughPor
   defp repo_root, do: Path.expand("../../../..", __DIR__)
 
   @tag subject: "engine/FR-441/no-module-under-axonn-engine"
-  test "no module under Axonn.Engine references ModelAccess" do
+  test "no module under Lagrange.Engine references ModelAccess" do
     measured = Ops.DomainGraph.measure(repo_root())
     assert Map.get(measured, {"Engine", "ModelAccess"}, 0) == 0
   end

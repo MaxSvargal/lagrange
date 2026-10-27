@@ -145,7 +145,7 @@ defmodule Gatehouse.Graph do
     named =
       MapSet.new(
         Enum.map(owned, &elem(&1, 1)) ++
-          Enum.map(between, fn {{_from, to}, _} -> Contexts.module(to, namespace) end)
+          for({{_from, to}, _} <- between, ns <- List.wrap(namespace || [nil]), do: Contexts.module(to, ns))
       )
 
     for module <- Contexts.unused(contexts, named),

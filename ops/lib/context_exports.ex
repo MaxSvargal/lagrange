@@ -18,7 +18,7 @@ defmodule Ops.ContextExports do
   defines is not a reference from that file.
   """
 
-  @callers ~w(apps/axonn/lib apps/axonn_web/lib apps/axonn_admin/lib packages/axonn_admin_kit/lib packages/axonn_engine/lib packages/axonn_platform/lib packages/axonn_model_access/lib packages/axonn_web_kit/lib)
+  @callers ~w(apps/axonn/lib apps/axonn_web/lib apps/axonn_admin/lib packages/lagrange_admin_kit/lib packages/lagrange_engine/lib packages/lagrange_platform/lib packages/lagrange_model_access/lib packages/lagrange_web_kit/lib)
   @source_root "apps/axonn/lib/axonn"
   @declaration "ops/contexts.exs"
   @ceilings "ops/baselines/context_exports.tsv"
@@ -37,18 +37,21 @@ defmodule Ops.ContextExports do
     declaration
   end
 
-  @doc "The full module name of every `Axonn` module named in `path`."
+  @doc "The full module name of every `Axonn` or `Lagrange` module named in `path`."
   def references(path),
     do: path |> Ops.DomainGraph.walk() |> Gatehouse.Graph.References.full_names(Ops.DomainGraph.namespace())
 
   @doc "The context of the real tree that `module` belongs to, or nil."
   def owner(module), do: owner(module, ["Axonn" | Ops.DomainGraph.nodes()] -- ["Application"])
 
-  @doc "The context among `names` that `module` belongs to, or nil outside `Axonn`."
+  @doc "The context among `names` that `module` belongs to, or nil outside `Axonn` and `Lagrange`."
   def owner(module, names) do
     case Module.split(module) do
-      ["Axonn", segment | _] -> if segment in names, do: segment, else: "Axonn"
-      ["Axonn"] -> "Axonn"
+      [root, segment | _] when root in ~w(Axonn Lagrange) ->
+        if segment in names, do: segment, else: "Axonn"
+
+      [root] when root in ~w(Axonn Lagrange) ->
+        "Axonn"
       _ -> nil
     end
   end

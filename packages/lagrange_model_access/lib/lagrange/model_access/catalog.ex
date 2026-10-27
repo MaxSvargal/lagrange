@@ -1,0 +1,223 @@
+defmodule Lagrange.ModelAccess.Catalog do
+  @moduledoc """
+  The Claude models the platform may bind a tier to (`model-access/FR-028`).
+  Adding a model is a reviewed change to `@models`.
+
+  For each model it records:
+
+    * `providers` -- the model's full id at each provider that carries it;
+    * `efforts` -- the effort levels it accepts, a subset of `efforts/0`;
+    * `tools?` -- whether it supports tool use. A model that does not can
+      never run a stage, every one of which calls tools;
+    * `usd_per_mtok` -- its list price per million input and output tokens,
+      which prices each call the `:api` kind makes (`model-access/FR-050`).
+
+  Tiers are ordered `fast < balanced < reasoning` and efforts by `efforts/0`;
+  the resolver's plan caps clamp by these two orders (`model-access/FR-029`).
+  """
+
+  alias Lagrange.ModelAccess.Providers
+
+  @efforts ~w(low medium high xhigh max)
+  @tiers [:fast, :balanced, :reasoning]
+  @providers [:anthropic, :bedrock, :vertex]
+
+  @models %{
+    "claude-opus-5-5" => %{
+      providers: %{
+        anthropic: "claude-opus-5-5",
+        bedrock: "anthropic.claude-opus-5-5-v1:0",
+        vertex: "claude-opus-5-5"
+      },
+      efforts: ~w(low medium high xhigh max),
+      tools?: true,
+      usd_per_mtok: %{input: 4, output: 20}
+    },
+    "claude-sonnet-5-5" => %{
+      providers: %{
+        anthropic: "claude-sonnet-5-5",
+        bedrock: "anthropic.claude-sonnet-5-5-v1:0",
+        vertex: "claude-sonnet-5-5"
+      },
+      efforts: ~w(low medium high xhigh max),
+      tools?: true,
+      usd_per_mtok: %{input: 2, output: 10}
+    },
+    "claude-sonnet-5" => %{
+      providers: %{
+        anthropic: "claude-sonnet-5",
+        bedrock: "anthropic.claude-sonnet-5-v1:0",
+        vertex: "claude-sonnet-5"
+      },
+      efforts: ~w(low medium high),
+      tools?: true,
+      usd_per_mtok: %{input: 2, output: 10}
+    },
+    "claude-haiku-4-5-20251001" => %{
+      providers: %{
+        anthropic: "claude-haiku-4-5-20251001",
+        bedrock: "anthropic.claude-haiku-4-5-20251001-v1:0",
+        vertex: "claude-haiku-4-5@20251001"
+      },
+      efforts: ~w(low medium high),
+      tools?: true,
+      usd_per_mtok: %{input: 1, output: 5}
+    }
+  }
+
+  # The CLI's built-in tools a profile may name. `--tools default` is not one
+  # of them: it survives only as a role's shipped default
+  # (`model-access/FR-027`).
+  @builtin_tools ~w(Bash Edit Glob Grep LS MultiEdit NotebookEdit NotebookRead Read
+                    Task TodoWrite WebFetch WebSearch Write)
+
+  @type model :: String.t()
+  @type provider :: :anthropic | :bedrock | :vertex
+  @type tier :: :fast | :balanced | :reasoning
+  @type refusal ::
+          :unknown_model | :provider_does_not_carry | :no_tools | :provider_not_configured
+
+  # Output tokens one turn may produce, and the list price per token of the
+  # tier's dearest model; together they bound what one turn can cost.
+  @max_tokens_per_turn 64_000
+  @usd_per_mtok %{fast: 5, balanced: 15, reasoning: 25}
+
+  @doc "The most tokens one turn of a `tier` model may produce (`agents/FR-424`)."
+  @spec max_tokens_per_turn(tier()) :: pos_integer()
+  def max_tokens_per_turn(tier) when tier in @tiers, do: @max_tokens_per_turn
+
+  @doc "The price of one token on `tier`, in USD, priced at its dearest model."
+  @spec usd_per_token(tier()) :: Decimal.t()
+  def usd_per_token(tier) when tier in @tiers,
+    do: Decimal.div(Decimal.new(Map.fetch!(@usd_per_mtok, tier)), 1_000_000)
+
+  @doc """
+  The list price in USD of one call to `model` that consumed `usage`, or
+  `nil` for a model the catalog does not price. Cache reads cost a tenth of
+  an input token and cache writes a quarter more.
+  """
+  @spec price(model(), map()) :: Decimal.t() | nil
+  def price(model, usage) do
+    case Enum.find(@models, fn {id, entry} -> model in [id | Map.values(entry.providers)] end) do
+      {_id, %{usd_per_mtok: %{input: input, output: output}}} ->
+        [
+          {usage[:input_tokens], input, "1"},
+          {usage[:output_tokens], output, "1"},
+          {usage[:cache_read_input_tokens], input, "0.1"},
+          {usage[:cache_creation_input_tokens], input, "1.25"}
+        ]
+        |> Enum.reduce(Decimal.new(0), fn {tokens, rate, factor}, total ->
+          tokens = tokens || 0
+          Decimal.add(total, Decimal.mult(Decimal.new(tokens * rate), Decimal.new(factor)))
+        end)
+        |> Decimal.div(1_000_000)
+
+      _unpriced ->
+        nil
+    end
+  end
+
+  @doc "Every model the catalog holds, by its canonical id."
+  @spec models() :: %{model() => map()}
+  def models, do: @models
+
+  @doc "The effort levels, lowest first."
+  @spec efforts() :: [String.t()]
+  def efforts, do: @efforts
+
+  @doc "The tiers, lowest first."
+  @spec tiers() :: [tier()]
+  def tiers, do: @tiers
+
+  @doc "The providers a tier may be bound on."
+  @spec providers() :: [provider()]
+  def providers, do: @providers
+
+  @doc "The built-in tools a profile may allow."
+  @spec builtin_tools() :: [String.t()]
+  def builtin_tools, do: @builtin_tools
+
+  @doc "One model's entry, or `:error`. `:models` replaces the catalog (tests)."
+  @spec fetch(model(), keyword()) :: {:ok, map()} | :error
+  def fetch(model, opts \\ []), do: Map.fetch(Keyword.get(opts, :models, @models), model)
+
+  @doc """
+  Whether `model` on `provider` can run a stage: `:ok`, or the first reason
+  it cannot, in the order the spec lists them.
+
+  Options: `:models` replaces the catalog (tests), `:configured?` replaces
+  `Providers.configured?/1`.
+  """
+  @spec check(model(), provider(), keyword()) :: :ok | {:error, refusal()}
+  def check(model, provider, opts \\ []) do
+    configured? = Keyword.get(opts, :configured?, &Providers.configured?/1)
+
+    with {:ok, entry} <- fetch_or(model, opts),
+         :ok <- carried(entry, provider),
+         :ok <- tools(entry) do
+      if configured?.(provider), do: :ok, else: {:error, :provider_not_configured}
+    end
+  end
+
+  defp fetch_or(model, opts) do
+    case fetch(model, opts) do
+      {:ok, entry} -> {:ok, entry}
+      :error -> {:error, :unknown_model}
+    end
+  end
+
+  defp carried(%{providers: providers}, provider) do
+    if Map.has_key?(providers, provider), do: :ok, else: {:error, :provider_does_not_carry}
+  end
+
+  defp tools(%{tools?: true}), do: :ok
+  defp tools(_entry), do: {:error, :no_tools}
+
+  @doc "Every id a provider knows a catalog model by, each one pinned."
+  @spec provider_ids() :: [String.t()]
+  def provider_ids,
+    do: @models |> Map.values() |> Enum.flat_map(&Map.values(&1.providers)) |> Enum.uniq()
+
+  @doc "The id `provider` knows `model` by, or `nil` when it does not carry it."
+  @spec provider_id(model(), provider()) :: String.t() | nil
+  def provider_id(model, provider) do
+    case fetch(model) do
+      {:ok, %{providers: providers}} -> Map.get(providers, provider)
+      :error -> nil
+    end
+  end
+
+  @doc "Whether `model` accepts `effort`. An unknown model accepts nothing."
+  @spec accepts_effort?(model(), String.t()) :: boolean()
+  def accepts_effort?(model, effort) do
+    case fetch(model) do
+      {:ok, %{efforts: efforts}} -> to_string(effort) in efforts
+      :error -> false
+    end
+  end
+
+  @doc "The rank of an effort, `nil` for one the catalog does not know."
+  @spec effort_rank(String.t() | nil) :: non_neg_integer() | nil
+  def effort_rank(nil), do: nil
+  def effort_rank(effort), do: Enum.find_index(@efforts, &(&1 == to_string(effort)))
+
+  @doc "The rank of a tier, `nil` for one the catalog does not know."
+  @spec tier_rank(tier() | nil) :: non_neg_integer() | nil
+  def tier_rank(nil), do: nil
+  def tier_rank(tier), do: Enum.find_index(@tiers, &(&1 == tier))
+
+  @doc "A tier from its string or atom form, or `nil`."
+  @spec tier(String.t() | atom() | nil) :: tier() | nil
+  def tier(tier) when tier in @tiers, do: tier
+  def tier(name) when is_binary(name), do: Enum.find(@tiers, &(Atom.to_string(&1) == name))
+  def tier(_other), do: nil
+
+  @doc "A provider from its string or atom form, or `nil`."
+  @spec provider(String.t() | atom() | nil) :: provider() | nil
+  def provider(provider) when provider in @providers, do: provider
+
+  def provider(name) when is_binary(name),
+    do: Enum.find(@providers, &(Atom.to_string(&1) == name))
+
+  def provider(_other), do: nil
+end

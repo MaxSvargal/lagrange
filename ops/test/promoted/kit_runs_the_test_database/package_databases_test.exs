@@ -3,7 +3,7 @@ defmodule Axonn.Promoted.KitRunsTheTestDatabase.PackageDatabasesTest do
   use ExUnit.Case, async: true
 
   @root Path.expand("../../../..", __DIR__)
-  @packages ~w(axonn_resource axonn_platform axonn_engine axonn_model_access)
+  @packages ~w(lagrange_resource lagrange_platform lagrange_engine lagrange_model_access)
 
   defp read(path), do: File.read!(Path.join(@root, path))
 
@@ -11,7 +11,7 @@ defmodule Axonn.Promoted.KitRunsTheTestDatabase.PackageDatabasesTest do
   test "each framework package starts its database through the kit and names no app path" do
     for package <- @packages do
       helper = read("packages/#{package}/test/test_helper.exs")
-      assert helper =~ ~r/AxonnTestKit\.start\(.*migrations:/s, package
+      assert helper =~ ~r/LagrangeTestKit\.start\(.*migrations:/s, package
       refute read("packages/#{package}/mix.exs") =~ ~r{\.\./\.\./apps/|"apps/}, package
     end
   end
@@ -26,7 +26,7 @@ defmodule Axonn.Promoted.KitRunsTheTestDatabase.PackageDatabasesTest do
 
     {out, status} =
       System.cmd("mix", ["test"],
-        cd: Path.join(@root, "packages/axonn_resource"),
+        cd: Path.join(@root, "packages/lagrange_resource"),
         env: [{"MIX_ENV", "test"}, {"MIX_DEPS_PATH", Path.join(@root, "deps")} | env],
         stderr_to_stdout: true
       )

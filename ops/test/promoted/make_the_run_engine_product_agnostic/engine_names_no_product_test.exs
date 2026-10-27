@@ -14,7 +14,7 @@ defmodule Axonn.Promoted.MakeTheRunEngineProductAgnostic.EngineNamesNoProductTes
   defp repo_root, do: Path.expand("../../../..", __DIR__)
 
   @tag subject: "engine/FR-391/no-module-under-axonn-engine-references"
-  test "no module under Axonn.Engine references a product" do
+  test "no module under Lagrange.Engine references a product" do
     measured = Ops.TestSupport.MeasuredTree.domain_graph(repo_root())
 
     edges =
@@ -23,7 +23,7 @@ defmodule Axonn.Promoted.MakeTheRunEngineProductAgnostic.EngineNamesNoProductTes
           count > 0,
           do: {product, count}
 
-    assert edges == [], "Axonn.Engine references products: #{inspect(edges)}"
+    assert edges == [], "Lagrange.Engine references products: #{inspect(edges)}"
   end
 
   @tag subject: "engine/FR-391/the-product-namespace-is-a-measured"

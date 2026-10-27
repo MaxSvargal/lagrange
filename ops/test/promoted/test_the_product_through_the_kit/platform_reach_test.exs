@@ -14,15 +14,15 @@ defmodule Axonn.Promoted.TestTheProductThroughTheKit.PlatformReachTest do
   @moduletag :tmp_dir
 
   setup %{tmp_dir: dir} do
-    put(dir, "packages/axonn_platform/lib/axonn/metering/writer.ex", """
-    defmodule Axonn.Metering.Writer do
+    put(dir, "packages/lagrange_platform/lib/lagrange/metering/writer.ex", """
+    defmodule Lagrange.Metering.Writer do
       use Oban.Worker, queue: :meter_write
       def perform(_job), do: :ok
     end
     """)
 
-    put(dir, "packages/axonn_engine/lib/axonn/engine/stage_worker.ex", """
-    defmodule Axonn.Engine.StageWorker do
+    put(dir, "packages/lagrange_engine/lib/lagrange/engine/stage_worker.ex", """
+    defmodule Lagrange.Engine.StageWorker do
       use Oban.Worker, queue: :stages
       def perform(_job), do: :ok
     end
@@ -60,8 +60,8 @@ defmodule Axonn.Promoted.TestTheProductThroughTheKit.PlatformReachTest do
 
       assert [%{file: ^rel, line: 5, message: message}] = rules.findings(dir, @rule)
       assert message =~ ":meter_write"
-      assert message =~ "axonn_platform"
-      assert message =~ "Axonn.Platform.Test.settle/1"
+      assert message =~ "lagrange_platform"
+      assert message =~ "Lagrange.Platform.Test.settle/1"
 
       assert [%{file: "apps/a/test.ceiling", message: over}] =
                rules.findings(dir, @rule <> "_ceiling")
@@ -101,8 +101,8 @@ defmodule Axonn.Promoted.TestTheProductThroughTheKit.PlatformReachTest do
         use ExUnit.Case, async: true
 
         test "settles", %{run: run, scope: scope} do
-          Axonn.Engine.Test.settle(run, scope)
-          Axonn.Platform.Test.settle(deadline_ms: 1_000)
+          Lagrange.Engine.Test.settle(run, scope)
+          Lagrange.Platform.Test.settle(deadline_ms: 1_000)
         end
       end
       """)

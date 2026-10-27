@@ -1,0 +1,12 @@
+# Surface rows of this package (platform/FR-040, FR-041, FR-042); they only shrink.
+unused LagrangeFonts.FontCatalog.families/0
+unused LagrangeFonts.FontCatalog.hostable?/2
+unused LagrangeFonts.FontCatalog.id/1
+unused LagrangeFonts.FontFaces.read/2
+unused LagrangeFonts.FontHosting.max_faces/0
+unused LagrangeFonts.FontHosting.max_families/0
+unused LagrangeFonts.FontHosting.max_reference_bytes/0
+unused LagrangeFonts.FontSlug.key/1
+unused LagrangeFonts.Fonts.fallback_family/0
+unused LagrangeFonts.Fonts.hosting_candidates/2
+unused LagrangeFonts.Fonts.requested/1
