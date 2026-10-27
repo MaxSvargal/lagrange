@@ -10,8 +10,11 @@ defmodule AxonnWeb.Shell.BudgetGate do
   use Phoenix.Component
   use Gettext, backend: AxonnWeb.Gettext
 
+  import AxonnWeb.Shell.CoreComponents, only: [icon: 1]
+
   alias AxonnWeb.Shell.Type
   alias AxonnWeb.Shell.UI.Button
+  alias Phoenix.LiveView.JS
 
   attr :facts, :map, default: nil
   attr :error, :map, default: nil
@@ -31,8 +34,18 @@ defmodule AxonnWeb.Shell.BudgetGate do
       data-kind="budget_reached"
       data-limit={@facts.limit}
       role="status"
-      class={"mt-ax-100 flex flex-col gap-ax-100 rounded-md border border-border bg-muted/40 px-ax-125 py-ax-100 #{Type.at(:prose)}"}
+      class={"relative mt-ax-100 flex flex-col gap-ax-100 rounded-md border border-border bg-muted/40 py-ax-100 pr-ax-400 pl-ax-125 #{Type.at(:prose)}"}
     >
+      <button
+        :if={@facts.limit == :plan_allowance}
+        type="button"
+        data-part="gate-close"
+        aria-label={gettext("Close")}
+        phx-click={JS.hide(to: {:closest, "[data-part=gate]"})}
+        class="ax-transition absolute top-ax-50 right-ax-50 inline-flex size-7 items-center justify-center rounded-md text-muted-foreground ax-wash-hover hover:text-accent-foreground ax-focus"
+      >
+        <.icon name="lucide-x" class="size-4" />
+      </button>
       <%= if @facts.limit != :plan_allowance do %>
         <p :if={@facts.limit == :run_budget}>
           {gettext("This run has used %{used} of its %{total} credits.",

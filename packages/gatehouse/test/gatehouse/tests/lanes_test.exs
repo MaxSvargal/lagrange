@@ -33,6 +33,16 @@ defmodule Gatehouse.Tests.LanesTest do
     def named_lanes("first", _args), do: [hd(base_lanes())]
   end
 
+  defmodule Budget do
+    def at_once, do: 4
+    def cases, do: 12
+  end
+
+  defmodule Tight do
+    def at_once, do: 8
+    def cases, do: 4
+  end
+
   setup do
     Mix.shell(Mix.Shell.Process)
     on_exit(fn -> Mix.shell(Mix.Shell.IO) end)
@@ -48,6 +58,16 @@ defmodule Gatehouse.Tests.LanesTest do
 
     assert [{"one", "one", ["--trace"], _}, {"two", "two", ["--trace"], _}] =
              Lanes.side_by_side_lanes(Table, ["--trace"])
+  end
+
+  test "the case budget is shared by the lanes that run at once, two cases each at least" do
+    assert Lanes.max_cases(Budget) == 3
+    assert Lanes.max_cases(Tight) == 2
+  end
+
+  test "a run outside the lanes holds a shared slot and gives it back" do
+    held = for _ <- 1..(Lanes.at_once(Table) * 3), do: Lanes.with_slot(Table, fn -> :ran end)
+    assert Enum.uniq(held) == [:ran]
   end
 
   test "--dry-run prints each lane with its env and runs nothing", %{root: root} do

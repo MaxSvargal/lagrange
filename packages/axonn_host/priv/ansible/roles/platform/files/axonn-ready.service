@@ -1,0 +1,12 @@
+# Managed by Ansible (role platform).
+[Unit]
+Description=Axonn platform: wait for a slot's on-demand-TLS ask endpoint
+After=axonn@a.service axonn@b.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/sbin/axonn-wait-ready
+
+[Install]
+WantedBy=multi-user.target

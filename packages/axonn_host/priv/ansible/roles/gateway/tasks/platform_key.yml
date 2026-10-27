@@ -1,0 +1,26 @@
+- name: The serving account's SSH directory
+  ansible.builtin.file:
+    path: "{{ axonn_gateway_platform_ssh_dir }}"
+    state: directory
+    owner: "{{ axonn_gateway_platform_account }}"
+    group: "{{ axonn_gateway_platform_account }}"
+    mode: "0700"
+
+- name: The key the platform launches gateway sandboxes with, generated on this host
+  ansible.builtin.command:
+    cmd: ssh-keygen -q -t ed25519 -N "" -C axonn-gateway-launch -f {{ axonn_gateway_platform_ssh_dir }}/id_ed25519
+    creates: "{{ axonn_gateway_platform_ssh_dir }}/id_ed25519"
+  become: true
+  become_user: "{{ axonn_gateway_platform_account }}"
+
+- name: The launch key's public half
+  ansible.builtin.slurp:
+    src: "{{ axonn_gateway_platform_ssh_dir }}/id_ed25519.pub"
+  register: axonn_gateway_platform_pub
+  failed_when: false
+  check_mode: false
+
+- name: The launch key the gateways accept
+  ansible.builtin.set_fact:
+    axonn_gateway_platform_key: "{{ (axonn_gateway_platform_pub.content | b64decode).split()[:2] | join(' ') }}"
+  when: axonn_gateway_platform_pub.content is defined

@@ -75,6 +75,36 @@ defmodule Gatehouse.GatesTest do
     assert Enum.map(results, & &1.status) == [:failed, :blocked, :blocked]
   end
 
+  @tag subject: "Gatehouse.Gates/step-after-nothing-holds-back-nothing"
+  test "a step that starts after nothing leaves the next step after the one before it" do
+    seen = self()
+
+    held =
+      pass("a",
+        run: fn _ ->
+          send(seen, {:held, self()})
+          assert_receive :go
+        end
+      )
+
+    beside = pass("beside", after: [])
+    next = pass("b")
+
+    run =
+      Task.async(fn ->
+        Gates.run([held, beside, next], on_result: &send(seen, {:result, &1.step.name}))
+      end)
+
+    assert_receive {:held, step}
+    assert_receive {:result, "beside"}
+    refute_receive {:result, "b"}, 100
+    send(step, :go)
+
+    assert [_, _, _] = Task.await(run)
+    assert_received {:result, "a"}
+    assert_received {:result, "b"}
+  end
+
   @tag subject: "Gatehouse.Gates/compile-exits-failure-not-end"
   test "a compile that exits is a failure, not the end of the run" do
     exiting = struct!(Step, name: "compile", run: fn _ -> exit({:shutdown, 1}) end, fix: nil)

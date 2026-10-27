@@ -26,7 +26,7 @@ export function createEditor({ document: doc, adapter, notify = null }) {
   let selectedAddress = null
   let group = []
   let frame = null
-  const pendings = new Set()
+  const pendings = new Map()
   const drafts = new Map()
   let prompting = null
 
@@ -108,9 +108,9 @@ export function createEditor({ document: doc, adapter, notify = null }) {
     overlay.select(selected ? rectOf(selected) : null, selected ? label(selected) : null, selectedAddress,
       { resizable: Boolean(selected) && group.length === 0 && selected !== doc.body && !text.active() })
     overlay.group(group.map(rectOf))
-    overlay.pending([...pendings].flatMap((address) => {
+    overlay.pending([...pendings].flatMap(([address, label]) => {
       const el = adapter.resolve(address)[0]
-      return el && el.isConnected ? [{ address, rect: rectOf(el) }] : []
+      return el && el.isConnected ? [{ address, label, rect: rectOf(el) }] : []
     }))
   }
 
@@ -186,7 +186,10 @@ export function createEditor({ document: doc, adapter, notify = null }) {
     try { answer = await promise } catch (error) { answer = { instruction: String(error && error.message ? error.message : error) } }
     if (answer && answer.instruction) {
       say(answer.instruction)
-      if (undoable) { history.discard(entry) }
+      if (undoable) {
+        history.discard(entry)
+        emit({ kind: "discard", of: entry.op.kind })
+      }
       return answer
     }
     if (answer && answer.head !== undefined) { entry.head = answer.head }
@@ -197,7 +200,7 @@ export function createEditor({ document: doc, adapter, notify = null }) {
   }
 
   // Applies `op` (unless `applied`), records it as one step and sends it.
-  const perform = (op, { before, applied = false, element } = {}) => {
+  const perform = (op, { before, applied = false, element, group: step } = {}) => {
     const captured = before !== undefined ? before : ops.capture(op, host)
     let made
     let node
@@ -209,7 +212,7 @@ export function createEditor({ document: doc, adapter, notify = null }) {
     } else if (ops.SHARED.includes(op.kind)) {
       ops.apply(op, host)
     }
-    const entry = { op: ops.plain(op), before: captured, made }
+    const entry = { op: ops.plain(op), before: captured, made, group: step }
     history.record(entry)
     const plainOp = ops.plain(op)
     emit(plainOp)
@@ -226,18 +229,14 @@ export function createEditor({ document: doc, adapter, notify = null }) {
     return entry.pending
   }
 
-  const undo = () => {
-    const entry = history.undo()
-    if (!entry) { return null }
+  const undoOne = (entry) => {
     if (entry.before) { ops.apply(ops.invert(entry.op, entry.before, entry.made), host) }
     emit({ kind: "undo", of: entry.op.kind })
     schedule()
     return after(entry, () => (entry.head === undefined ? null : adapter.revert(entry)))
   }
 
-  const redo = () => {
-    const entry = history.redo()
-    if (!entry) { return null }
+  const redoOne = (entry) => {
     entry.before = ops.capture(entry.op, host) || entry.before
     const result = ops.apply(entry.op, host)
     if ((entry.op.kind === "duplicate" || entry.op.kind === "image") && result.node && adapter.copied) {
@@ -246,6 +245,29 @@ export function createEditor({ document: doc, adapter, notify = null }) {
     emit({ kind: "redo", of: entry.op.kind })
     schedule()
     return after(entry, () => adapter.reapply ? adapter.reapply(entry) : adapter.commit(entry.op, { entry }))
+  }
+
+  // The steps one gesture made: `first` and every step under it in `stack`
+  // that carries the same group.
+  const run = (first, stack, pop) => {
+    const steps = [first]
+    const top = () => stack()[stack().length - 1]
+    while (first.group && top() && top().group === first.group) { steps.push(pop()) }
+    return steps
+  }
+
+  const undo = () => {
+    const entry = history.undo()
+    if (!entry) { return null }
+    const answers = run(entry, history.past, history.undo).map(undoOne)
+    return answers[answers.length - 1]
+  }
+
+  const redo = () => {
+    const entry = history.redo()
+    if (!entry) { return null }
+    const answers = run(entry, history.future, history.redo).map(redoOne)
+    return answers[answers.length - 1]
   }
 
   const removeSelected = () => {
@@ -276,14 +298,25 @@ export function createEditor({ document: doc, adapter, notify = null }) {
     if (done && done.node) { select(done.node) }
   }
 
-  const moved = (el, slot) => {
-    const address = adapter.address(el)
-    if (address == null) { return }
-    perform(ops.move(address, slot.address, slot.index), { element: el })
+  // Every mover goes before the first sibling that was at or after the slot,
+  // in the order they stand in the document, as one step.
+  const moved = (els, slot) => {
+    const movers = els.filter((el) => adapter.address(el) != null)
+    if (movers.length === 0) { return }
+    const step = movers.length > 1 ? {} : undefined
+    const before = Array.from(slot.el.children).filter((c) => !movers.includes(c))[slot.index] || null
+    for (const el of movers) {
+      const rest = Array.from(slot.el.children).filter((c) => c !== el)
+      const index = movers.length === 1 ? slot.index : before ? rest.indexOf(before) : rest.length
+      perform(ops.move(adapter.address(el), slot.address, index), { element: el, group: step })
+    }
   }
 
-  const offset = (el, position, before) => {
-    perform(ops.resize(adapter.address(el), position), { before: { size: before }, applied: true, element: el })
+  const offset = (entries) => {
+    const step = entries.length > 1 ? {} : undefined
+    for (const { el, position, before } of entries) {
+      perform(ops.resize(adapter.address(el), position), { before: { size: before }, applied: true, element: el, group: step })
+    }
   }
 
   const resizedBy = (el, size, before) => {
@@ -397,6 +430,8 @@ export function createEditor({ document: doc, adapter, notify = null }) {
       text: draft.text,
       notice: draft.notice,
       unavailable: prompt.unavailable,
+      send: prompt.send,
+      hint: prompt.hint,
       input: (value, choice) => { draft.text = value; draft.choice = choice },
       close: (value, choice) => {
         draft.text = value
@@ -429,10 +464,10 @@ export function createEditor({ document: doc, adapter, notify = null }) {
 
   // Veils `target` (an element or an address) as pending until cleared; it
   // stays selectable.
-  const setPending = (target, on) => {
+  const setPending = (target, on, label) => {
     const address = typeof target === "string" ? target : target ? adapter.address(target) : null
     if (address == null) { return }
-    if (on) { pendings.add(address) } else { pendings.delete(address) }
+    if (on) { pendings.set(address, label || null) } else { pendings.delete(address) }
     schedule()
   }
 
@@ -486,8 +521,12 @@ export function createEditor({ document: doc, adapter, notify = null }) {
     if (!el) { return }
     hovered = el
     if (event.shiftKey) { toggle(el); return }
-    if (el !== selected || group.length > 0) { select(el) }
-    if (el !== doc.body && allowed(adapter.canMove, el)) { drag.arm(el, event) }
+    const held = group.length > 0 ? members().find((m) => m === el || m.contains(el)) : null
+    if (!held && (el !== selected || group.length > 0)) { select(el) }
+    const grabbed = held || el
+    if (grabbed === doc.body || !allowed(adapter.canMove, grabbed)) { return }
+    const carried = held ? members().filter((m) => m !== doc.body && quiet(adapter.canMove, m)) : [grabbed]
+    drag.arm(grabbed, event, carried, held ? () => select(el) : null)
   }
 
   const blocked = (event) => {
@@ -617,11 +656,12 @@ export function createEditor({ document: doc, adapter, notify = null }) {
     refresh: () => schedule(),
     undo,
     redo,
+    editing: () => text.active(),
     // Applies an already recorded op to the page, with no write and no step.
     replay: (op) => ops.apply(op, host),
     perform: (op) => perform(op, { element: host.resolve(op.address) }),
     editText,
     setPending,
-    pending: () => [...pendings]
+    pending: () => [...pendings.keys()]
   }
 }

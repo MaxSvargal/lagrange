@@ -1,0 +1,94 @@
+- name: Verify the gateway role
+  hosts: all
+  gather_facts: false
+  become: true
+  vars:
+    axonn_ssh: [ssh, -T, -i, /root/molecule-launch-key, -o, BatchMode=yes, -o, StrictHostKeyChecking=accept-new, axonn-gw@127.0.0.1]
+  tasks:
+    - name: The launch key answers ping
+      ansible.builtin.command:
+        argv: "{{ axonn_ssh + ['ping'] }}"
+      register: axonn_verify_ping
+      changed_when: false
+
+    - name: Read-back, pong
+      ansible.builtin.assert:
+        that: axonn_verify_ping.stdout == 'pong'
+        quiet: true
+
+    - name: The launch key asks for conformance
+      ansible.builtin.command:
+        argv: "{{ axonn_ssh + ['conform'] }}"
+      register: axonn_verify_conform
+      changed_when: false
+
+    - name: Read-back, no capability group fails
+      ansible.builtin.assert:
+        that: axonn_verify_conform.stdout | trim | length == 0
+        fail_msg: "failed groups: {{ axonn_verify_conform.stdout_lines | join(', ') }}"
+        quiet: true
+
+    - name: The launch key asks for a shell
+      ansible.builtin.command:
+        argv: "{{ axonn_ssh + ['id'] }}"
+      register: axonn_verify_shell
+      failed_when: false
+      changed_when: false
+
+    - name: The launch key asks to launch an argv not of the hardened shape
+      ansible.builtin.command:
+        argv: "{{ axonn_ssh + ['launch', 'c2gKLWMKaWQ='] }}"
+      register: axonn_verify_launch
+      failed_when: false
+      changed_when: false
+
+    - name: Read-back, the key runs the launcher and nothing else
+      ansible.builtin.assert:
+        that:
+          - axonn_verify_shell.rc != 0
+          - "'uid=' not in axonn_verify_shell.stdout"
+          - axonn_verify_launch.rc != 0
+          - "'refused' in axonn_verify_launch.stderr"
+        quiet: true
+
+    - name: The tunnel's address
+      ansible.builtin.command: ip -4 -o addr show dev wg0
+      register: axonn_verify_wg
+      changed_when: false
+
+    - name: Read-back, wg0 carries the gateway's tunnel address
+      ansible.builtin.assert:
+        that: "' 10.77.0.2/' in axonn_verify_wg.stdout"
+        quiet: true
+
+    - name: A platform environment file on the gateway fails the check, named (deployment/FR-032/S2)
+      block:
+        - name: Plant a platform environment file
+          ansible.builtin.copy:
+            dest: /etc/axonn/axonn.env
+            content: "SECRET_KEY_BASE=planted\n"
+            mode: "0600"
+
+        - name: The check
+          ansible.builtin.include_role:
+            name: gateway
+            tasks_from: holds_nothing
+
+        - name: The check passed
+          ansible.builtin.set_fact:
+            axonn_verify_s2_passed: true
+      rescue:
+        - name: Read-back, the failure names the file
+          ansible.builtin.assert:
+            that: "'/etc/axonn/axonn.env' in ansible_failed_result.msg"
+            quiet: true
+      always:
+        - name: Remove the planted file
+          ansible.builtin.file:
+            path: /etc/axonn/axonn.env
+            state: absent
+
+    - name: Read-back, the check did not pass with the file present
+      ansible.builtin.assert:
+        that: not (axonn_verify_s2_passed | default(false))
+        quiet: true

@@ -54,13 +54,13 @@ defmodule AxonnWeb.Shell.UI.Checkbox do
     # `<input>` is still the real checkbox. `size-checkbox` is 16px (20px at
     # touch).
     ~H"""
-    <span class="relative inline-flex size-checkbox shrink-0 items-center justify-center text-primary-foreground">
+    <span class="relative inline-flex size-checkbox shrink-0 items-center justify-center text-background">
       <input type="hidden" name={@name} value="false" />
       <input
         type="checkbox"
         class={
           classes([
-            "peer absolute inset-0 size-full m-0 cursor-pointer appearance-none rounded-sm border border-primary bg-background transition-colors ax-focus checked:border-primary checked:bg-primary disabled:cursor-not-allowed disabled:opacity-50",
+            "peer absolute inset-0 size-full m-0 cursor-pointer appearance-none rounded-[0.3125rem] bg-card shadow-surface-xl transition-colors ax-focus checked:bg-foreground checked:shadow-none disabled:cursor-not-allowed disabled:opacity-50",
             @class
           ])
         }
@@ -72,7 +72,7 @@ defmodule AxonnWeb.Shell.UI.Checkbox do
       <.icon
         name="lucide-check"
         data-part="check"
-        class="pointer-events-none relative hidden size-full peer-checked:block"
+        class="pointer-events-none relative hidden size-3 peer-checked:block"
       />
     </span>
     """

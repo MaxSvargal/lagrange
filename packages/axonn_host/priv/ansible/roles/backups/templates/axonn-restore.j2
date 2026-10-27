@@ -1,0 +1,160 @@
+#!/bin/sh
+# Managed by Ansible (role backups).
+set -eu
+
+unit={{ axonn_backup_platform_unit }}
+data_root={{ axonn_backup_tenant_root }}
+rclone_env={{ axonn_backup_rclone_env }}
+restic_env={{ axonn_backup_restic_env }}
+
+usage() {
+  cat >&2 <<USAGE
+usage: axonn-restore cluster <name> [--time <t> | --point <restore point> | --latest] [--set <backup label>] [--into <dir> --port <p>] [--in-place]
+       axonn-restore objects [--at <date>] [--to <dir>]
+       axonn-restore files [--snapshot <id>] [--path <tenant>] [--in-place] [--to <dir>]
+USAGE
+  exit 2
+}
+
+refuse() {
+  echo "axonn-restore: $1" >&2
+  exit 1
+}
+
+need_stopped() {
+  if systemctl is-active --quiet "$unit"; then
+    refuse "$unit is running; stop it before --in-place"
+  fi
+}
+
+scratch_config() {
+  cat > "$1/postgresql.conf" <<CONF
+port = $2
+listen_addresses = ''
+unix_socket_directories = '$1'
+archive_mode = off
+hot_standby = off
+shared_buffers = 128MB
+max_connections = {{ axonn_restore_max_connections }}
+logging_collector = off
+CONF
+  echo 'local all all peer' > "$1/pg_hba.conf"
+  : > "$1/pg_ident.conf"
+  chown postgres:postgres "$1/postgresql.conf" "$1/pg_hba.conf" "$1/pg_ident.conf"
+  chmod 0600 "$1/postgresql.conf" "$1/pg_hba.conf" "$1/pg_ident.conf"
+}
+
+[ $# -ge 1 ] || usage
+cmd=$1
+shift
+
+case "$cmd" in
+cluster)
+  [ $# -ge 1 ] || usage
+  name=$1
+  shift
+  case "$name" in
+{% for cluster in axonn_db_clusters %}
+  {{ cluster.name }}) cluster_unit=postgresql@{{ axonn_pg_version }}-{{ cluster.name }}.service; cluster_dir=/var/lib/postgresql/{{ axonn_pg_version }}/{{ cluster.name }} ;;
+{% endfor %}
+  *) refuse "unknown cluster $name" ;;
+  esac
+  target="" point="" label="" into="" port="" in_place=0
+  while [ $# -gt 0 ]; do
+    case "$1" in
+    --latest) target="" point="" ;;
+    --time) target=$2; shift ;;
+    --point) point=$2; shift ;;
+    --set) label=$2; shift ;;
+    --into) into=$2; shift ;;
+    --port) port=$2; shift ;;
+    --in-place) in_place=1 ;;
+    *) usage ;;
+    esac
+    shift
+  done
+  set -- --stanza="$name" --delta
+  if [ -n "$target" ]; then
+    set -- "$@" --type=time "--target=$target" --target-action=promote
+  elif [ -n "$point" ]; then
+    set -- "$@" --type=name "--target=$point" --target-action=promote
+  fi
+  if [ -n "$label" ]; then
+    set -- "$@" "--set=$label"
+  fi
+  if [ "$in_place" = 1 ]; then
+    [ -z "$into" ] || usage
+    need_stopped
+    if systemctl is-active --quiet "$cluster_unit"; then
+      refuse "$cluster_unit is running; stop it before --in-place"
+    fi
+    exec runuser -u postgres -- pgbackrest "$@" restore
+  fi
+  [ -n "$into" ] && [ -n "$port" ] || usage
+  [ "$into" != "$cluster_dir" ] || refuse "$into is the production cluster; use --in-place"
+  install -d -o postgres -g postgres -m 0700 "$into"
+  runuser -u postgres -- pgbackrest "$@" --archive-mode=off "--pg1-path=$into" restore >&2
+  scratch_config "$into" "$port"
+  pg_ctl=/usr/lib/postgresql/{{ axonn_pg_version }}/bin/pg_ctl
+  runuser -u postgres -- "$pg_ctl" -D "$into" -l "$into/startup.log" -w -t 3600 start >/dev/null || true
+  waited=0
+  until [ "$(runuser -u postgres -- psql -qtAX -h "$into" -p "$port" -d postgres -c 'select pg_is_in_recovery()' 2>/dev/null)" = f ]; do
+    if ! runuser -u postgres -- "$pg_ctl" -D "$into" status >/dev/null 2>&1 || [ "$waited" -ge 3600 ]; then
+      tail -n 40 "$into/startup.log" >&2
+      refuse "cluster $name did not start from the restore in $into"
+    fi
+    sleep 1
+    waited=$((waited + 1))
+  done
+  ;;
+objects)
+  at="" to=""
+  while [ $# -gt 0 ]; do
+    case "$1" in
+    --at) at=$2; shift ;;
+    --to) to=$2; shift ;;
+    *) usage ;;
+    esac
+    shift
+  done
+  [ -n "$to" ] || to=/var/lib/axonn-restore/objects
+  install -d "$to"
+  set -a
+  . "$rclone_env"
+  set +a
+  if [ -n "$at" ]; then
+    exec rclone copy "crypt:objects-history/$at" "$to"
+  fi
+  exec rclone copy crypt:objects "$to"
+  ;;
+files)
+  snapshot=latest path="" to="" in_place=0
+  while [ $# -gt 0 ]; do
+    case "$1" in
+    --snapshot) snapshot=$2; shift ;;
+    --path) path=$2; shift ;;
+    --to) to=$2; shift ;;
+    --in-place) in_place=1 ;;
+    *) usage ;;
+    esac
+    shift
+  done
+  set -a
+  . "$restic_env"
+  set +a
+  if [ "$in_place" = 1 ]; then
+    [ -z "$to" ] || usage
+    need_stopped
+    to=/
+  else
+    [ -n "$to" ] || to=/var/lib/axonn-restore/files
+    [ "$to" != "$data_root" ] || refuse "$to is the live tenant root; use --in-place"
+    install -d "$to"
+  fi
+  if [ -n "$path" ]; then
+    exec restic restore "$snapshot" --target "$to" --include "$data_root/$path"
+  fi
+  exec restic restore "$snapshot" --target "$to"
+  ;;
+*) usage ;;
+esac

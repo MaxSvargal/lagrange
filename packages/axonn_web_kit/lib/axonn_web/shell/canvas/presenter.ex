@@ -153,14 +153,22 @@ defmodule AxonnWeb.Shell.Canvas.Presenter do
   reported. The height bound is one window plus a gap either side, so a card
   in "Fit to window" shows whole with room for its header.
 
+  A size's `inset` is the width a floating panel covers at its left edge; the
+  fit fills the rest.
+
   With nothing placed, the canvas origin at 1:1.
   """
-  @spec default_viewport([item()], %{width: number(), height: number()}) :: viewport()
+  @spec default_viewport([item()], %{
+          required(:width) => number(),
+          required(:height) => number(),
+          optional(:inset) => number()
+        }) :: viewport()
   def default_viewport(items, size \\ nominal_viewport_size())
 
   def default_viewport([], _size), do: %{x: 0.0, y: 0.0, zoom: 1.0}
 
-  def default_viewport(items, %{width: canvas_width, height: canvas_height}) do
+  def default_viewport(items, %{width: canvas_width, height: canvas_height} = size) do
+    inset = size |> Map.get(:inset, 0) |> min(canvas_width / 2)
     left = items |> Enum.map(& &1.position.x) |> Enum.min()
     top = items |> Enum.map(& &1.position.y) |> Enum.min()
     right = items |> Enum.map(&(&1.position.x + &1.position.width)) |> Enum.max()
@@ -168,20 +176,22 @@ defmodule AxonnWeb.Shell.Canvas.Presenter do
     width = max(right - left, 1)
 
     zoom =
-      clamp_zoom(
-        Enum.min([
-          1.0,
-          canvas_width / (width + @item_gap * 2),
-          canvas_height / (@item_height + @item_gap * 2)
-        ])
-      )
+      Enum.min([
+        1.0,
+        (canvas_width - inset) / (width + @item_gap * 2),
+        canvas_height / (@item_height + @item_gap * 2)
+      ])
+      |> clamp_zoom()
+      |> Kernel.*(1.0)
+      |> Float.floor(4)
+      |> max(@min_zoom)
 
     # At the address's precision so the fit round-trips unchanged. Zoom rounds
     # down so the fit never comes out wider than the region it fills.
     %{
-      x: address_precision(left - @item_gap),
+      x: address_precision(left - @item_gap - inset / zoom),
       y: address_precision(top - @item_gap),
-      zoom: zoom |> Kernel.*(1.0) |> Float.floor(4) |> max(@min_zoom)
+      zoom: zoom
     }
   end
 

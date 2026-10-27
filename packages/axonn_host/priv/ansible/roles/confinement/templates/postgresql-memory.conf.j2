@@ -1,0 +1,10 @@
+# deployment/FR-017. Managed by ops/ansible (role confinement, swap_and_oom).
+# Sized against this host's MemTotal ({{ axonn_total_mb }}MB).
+[Service]
+MemoryHigh={{ axonn_cluster.memory_high }}M
+MemoryMax={{ axonn_cluster.memory_max }}M
+MemorySwapMax={{ axonn_swap_max_mb }}M
+{% if axonn_cluster.name == 'platform' %}
+MemoryMin={{ axonn_platform_db_min_mb }}M
+MemoryLow={{ axonn_platform_db_low_mb }}M
+{% endif %}

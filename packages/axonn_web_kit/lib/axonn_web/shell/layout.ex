@@ -12,47 +12,65 @@ defmodule AxonnWeb.Shell.Layout do
   """
   @moduledoc tier: :internal
   use Phoenix.Component
+  use Gettext, backend: AxonnWeb.Gettext
+
+  import AxonnWeb.Shell.CoreComponents, only: [icon: 1]
 
   alias AxonnWeb.Shell.CapabilityTier
   alias AxonnWeb.Shell.Live.ClientScope
   alias AxonnWeb.Shell.Rail
   alias AxonnWeb.Shell.ResizeHandle
   alias AxonnWeb.Shell.Tiers
+  alias AxonnWeb.Shell.UI.Button
+  alias Phoenix.LiveView.JS
 
-  attr :locale, :atom, default: nil, doc: "The language the surface states it renders in."
+  attr(:locale, :atom, default: nil, doc: "The language the surface states it renders in.")
 
-  attr :view, :atom,
+  attr(:view, :atom,
     default: nil,
     doc: "The open workspace view, stated on the root and the card."
+  )
 
-  attr :arrangement, :atom, required: true, doc: "Which arrangement the card holds."
-  attr :busy?, :boolean, default: false, doc: "Whether the card's content is still being read."
+  attr(:arrangement, :atom, required: true, doc: "Which arrangement the card holds.")
+  attr(:busy?, :boolean, default: false, doc: "Whether the card's content is still being read.")
 
-  attr :capability_tier, :any,
+  attr(:capability_tier, :any,
     default: nil,
     doc: "The session's tier, kept current by its reporter."
+  )
 
-  attr :client_scope, :map,
+  attr(:client_scope, :map,
     default: nil,
     doc: "The person and workspace the browser keys its display choices by."
+  )
 
-  attr :client_project, :string,
+  attr(:client_project, :string,
     default: nil,
     doc: "The open project's id, which scopes the code tree's folds."
+  )
 
-  slot :before, doc: "Hidden machinery at the surface root, such as an upload form."
-  slot :rail, required: true, doc: "The rail, the row's first member."
-  slot :notice, doc: "A notice above the header."
-  slot :header, doc: "The header, flash and connection indication."
-  slot :card, doc: "The arrangement drawn on the card."
+  slot(:before, doc: "Hidden machinery at the surface root, such as an upload form.")
+  slot(:rail, required: true, doc: "The rail, the row's first member.")
+  slot(:notice, doc: "A notice above the header.")
+  slot(:header, doc: "The header, flash and connection indication.")
+  slot(:card, doc: "The arrangement drawn on the card.")
 
-  slot :inspector,
+  slot(:inspector,
     doc: """
-    The inspection panel, the row's third member. Its resize edge renders only
-    with it, so a handle never resizes nothing.
+    The inspection panel, floated over the card in a dock with its resize edge
+    (`studio/FR-530/S2`). The dock renders only with it, so a handle never
+    resizes nothing.
     """
+  )
 
-  slot :overlays, doc: "Fixed overlays mounted outside the panned arrangement."
+  slot(:overlays, doc: "Fixed overlays mounted outside the panned arrangement.")
+
+  slot(:menu,
+    doc: """
+    The product's items in the phone menu bar, after Chat, History and Edits.
+    Its argument is the bar's item class.
+    """
+  )
 
   def layout(assigns) do
     ~H"""
@@ -74,9 +92,12 @@ defmodule AxonnWeb.Shell.Layout do
         # ⚠️ `h-dvh`, not `h-screen`: `100vh` on mobile is the viewport with
         # its toolbars retracted, so the document would scroll by the toolbar's
         # height.
-        "relative flex h-dvh bg-sidebar"
+        # `overflow-clip`: a sheet or dock moved out of view by `translate`
+        # must not widen or lengthen the page.
+        "relative flex h-dvh overflow-clip bg-sidebar"
       }
       data-view={@view}
+      data-arrangement={@arrangement}
     >
       <%!-- `studio/FR-170`. The only source of `"capability-tier:viewport"`;
             without it a builder who drags the window across 1024px keeps the
@@ -100,7 +121,7 @@ defmodule AxonnWeb.Shell.Layout do
         target="studio-sidebar"
         property="--ax-rail-w"
         edge="inline-end"
-        label="Resize the navigation column"
+        label={gettext("Resize the navigation column")}
         class={
           [
             # ⚠️ **The hit area is not the line.** The element is `w-ax-200`, a
@@ -130,10 +151,13 @@ defmodule AxonnWeb.Shell.Layout do
         <%!-- The one control drawn outside the rail. Below the column tier the
               rail is a dismissed overlay, so its opener cannot be inside it;
               not in the header, because the landing draws no header bar. --%>
-        <div class={[
-          "flex shrink-0 items-center px-ax-300 pt-ax-100",
-          Tiers.at(:columns, "hidden")
-        ]}>
+        <div
+          :if={@arrangement != :project}
+          class={[
+            "flex shrink-0 items-center px-ax-300 pt-ax-100",
+            Tiers.at(:columns, "hidden")
+          ]}
+        >
           <Rail.rail_overlay_trigger />
         </div>
 
@@ -142,7 +166,7 @@ defmodule AxonnWeb.Shell.Layout do
 
         <%!-- ⚠️ `min-h-0` lets this column shrink, so the chrome never
               scrolls off screen; `pb` only, the header row has `py`. --%>
-        <div class="flex min-h-0 min-w-0 flex-1 flex-col pr-ax-100 pb-ax-100">
+        <div class="relative flex min-h-0 min-w-0 flex-1 flex-col pr-ax-100 pb-ax-100">
           <%!-- The card every arrangement is drawn on, keeping its own scroll.
                 No border: elevation alone (`shadow-ground`) separates it, and a
                 shadow-drawn corner needs `rounded-xl`. `bg-canvas` sits one
@@ -156,31 +180,37 @@ defmodule AxonnWeb.Shell.Layout do
           >
             {render_slot(@card)}
           </div>
+          <.inspector_dock :if={@arrangement == :project or @inspector != []} filled={@inspector != []}>
+            {render_slot(@inspector)}
+          </.inspector_dock>
         </div>
+        <%!-- `studio/FR-532/S1`: below the column tier the open project's
+              chat, history and editor are sheets over the canvas, each opened
+              from this menu bar and closed by a swipe down. --%>
+        <nav
+          :if={@arrangement == :project}
+          data-part="bottom-bar"
+          aria-label={gettext("Workspace")}
+          class={[
+            "ax-bottom-bar flex shrink-0 items-start justify-around",
+            Tiers.at(:columns, "hidden")
+          ]}
+        >
+          <Rail.rail_sheet_toggles item_class={menu_item_class()} />
+          <button
+            id="studio-inspector-sheet-toggle"
+            type="button"
+            aria-controls="studio-inspector-dock"
+            phx-click={show_editor()}
+            data-part="inspector-sheet-toggle"
+            class={menu_item_class()}
+          >
+            <.icon name="lucide-sliders-horizontal" class="size-5" />
+            <span>{gettext("Edits")}</span>
+          </button>
+          {render_slot(@menu, menu_item_class())}
+        </nav>
       </div>
-
-      <%!-- The inspection panel's edge, the rail handle's mirror. Below the
-            `:inspector` tier the panel floats over the canvas, so there is no
-            width to take. --%>
-      <ResizeHandle.resize_handle
-        :if={@inspector != []}
-        id="studio-inspector-resize"
-        data-part="inspector-resize"
-        target="studio-panel"
-        property="--ax-inspector-w"
-        edge="inline-start"
-        label="Resize the inspection panel"
-        class={[
-          "relative z-20 hidden w-ax-200 shrink-0 cursor-col-resize touch-none select-none",
-          "-mx-ax-75 bg-transparent",
-          "after:absolute after:inset-y-0 after:left-1/2 after:w-px after:-translate-x-1/2",
-          "after:bg-transparent after:transition-colors after:content-['']",
-          "hover:after:bg-border data-[dragging]:after:bg-ring",
-          "focus-visible:after:bg-ring focus-visible:outline-none",
-          Tiers.at(:inspector, "block")
-        ]}
-      />
-      {render_slot(@inspector)}
     </div>
 
     {render_slot(@overlays)}
@@ -209,6 +239,103 @@ defmodule AxonnWeb.Shell.Layout do
       import hook from "@/js/studio/error_reporter.js";
       export default hook;
     </script>
+    """
+  end
+
+  defp menu_item_class do
+    "ax-menu-item flex min-w-0 flex-1 flex-col items-center gap-ax-25 rounded-lg py-ax-75 text-muted-foreground ax-focus"
+  end
+
+  defp show_editor do
+    [{"studio-sidebar", "data-rail", "closed"}, {"studio-inspector-dock", "data-dock", "open"}]
+    |> Enum.reduce(%JS{}, fn {target, attribute, value}, js ->
+      JS.dispatch(js, "axonn:client-state",
+        to: "#studio",
+        detail: %{target: target, attribute: attribute, values: [value]}
+      )
+    end)
+  end
+
+  attr(:filled, :boolean, required: true)
+  slot(:inner_block, required: true)
+
+  # `studio/FR-530/S2`, `studio/FR-531/S1`: the editor floats over the card on
+  # the right and slides in; a resize released below half its minimum collapses
+  # it to the toolbar, which brings it back. Empty, it is out of view; a canvas
+  # selection marks it `data-pending` so it slides in before the server
+  # answers. Geometry and motion: `app.css`.
+  defp inspector_dock(assigns) do
+    ~H"""
+    <div
+      id="studio-inspector-dock"
+      data-part="inspector-dock"
+      data-dock="open"
+      data-client-state="inspector.dock"
+      data-client-attribute="data-dock"
+      data-filled={to_string(@filled)}
+      class="ax-inspector-dock"
+    >
+      <ResizeHandle.resize_handle
+        id="studio-inspector-resize"
+        data-part="inspector-resize"
+        target="studio-panel"
+        property="--ax-inspector-w"
+        edge="inline-start"
+        label={gettext("Resize the inspection panel")}
+        data-collapse-target="studio-inspector-dock"
+        data-collapse-attribute="data-dock"
+        data-collapse-value="collapsed"
+        class={[
+          "relative z-20 hidden w-ax-200 shrink-0 cursor-col-resize touch-none select-none",
+          "-me-ax-100 bg-transparent",
+          "after:absolute after:inset-y-0 after:left-1/2 after:w-px after:-translate-x-1/2",
+          "after:bg-transparent after:transition-colors after:content-['']",
+          "hover:after:bg-border data-[dragging]:after:bg-ring",
+          "focus-visible:after:bg-ring focus-visible:outline-none",
+          Tiers.at(:columns, "block")
+        ]}
+      />
+      <%!-- `studio/FR-537/S1`: below the column tier the dock is a bottom
+            sheet; its top edge resizes it and a swipe down collapses it. --%>
+      <ResizeHandle.resize_handle
+        id="studio-inspector-sheet-resize"
+        data-part="sheet-resize"
+        target="studio-inspector-dock"
+        property="--ax-dock-h"
+        edge="block-start"
+        orientation="horizontal"
+        label={gettext("Resize the editor")}
+        data-collapse-attribute="data-dock"
+        data-collapse-value="collapsed"
+        class={["ax-sheet-grip", Tiers.at(:columns, "hidden")]}
+      />
+      <div data-part="inspector-dock-body" class="flex min-h-0 min-w-0 flex-1">
+        {render_slot(@inner_block)}
+        <div
+          data-part="inspector-placeholder"
+          aria-hidden="true"
+          class="flex-1 rounded-xl bg-card shadow-floating"
+        />
+      </div>
+      <div data-part="inspector-dock-toolbar" class="ax-dock-toolbar">
+        <Button.button
+          id="studio-inspector-expand"
+          type="button"
+          variant="ghost"
+          size="icon-sm"
+          aria-controls="studio-inspector-dock"
+          aria-label={gettext("Show the editor")}
+          phx-click={
+            JS.dispatch("axonn:client-state",
+              to: "#studio",
+              detail: %{target: "studio-inspector-dock", attribute: "data-dock", values: ["open"]}
+            )
+          }
+        >
+          <.icon name="lucide-sliders-horizontal" class="size-4" />
+        </Button.button>
+      </div>
+    </div>
     """
   end
 end

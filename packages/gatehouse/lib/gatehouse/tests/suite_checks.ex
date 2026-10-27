@@ -645,7 +645,12 @@ defmodule Gatehouse.Tests.SuiteChecks do
     do: "async: false with no `# Sync:` reason above: #{line}"
 
   defp sync_detail(_line, reason, accepted) do
-    names = reason |> String.split("--", parts: 2) |> hd() |> String.split(",") |> Enum.map(&String.trim/1)
+    names =
+      reason
+      |> String.split("--", parts: 2)
+      |> hd()
+      |> String.split(",")
+      |> Enum.map(&String.trim/1)
 
     unless Enum.all?(names, &(&1 in accepted)),
       do: "a `# Sync:` reason must begin with #{Enum.join(accepted, ", ")}: #{reason}"

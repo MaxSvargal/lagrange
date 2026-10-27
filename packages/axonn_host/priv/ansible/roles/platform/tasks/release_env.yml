@@ -1,0 +1,153 @@
+- name: The generated secrets and the provisioner password
+  ansible.builtin.slurp:
+    src: "{{ axonn_secrets_dir }}/{{ item }}"
+  loop: "{{ axonn_generated_env_secrets + axonn_env_extra_secrets }}"
+  register: axonn_env_secret_files
+  no_log: true
+  check_mode: false
+  failed_when: false
+
+- name: The secrets as values
+  ansible.builtin.set_fact:
+    axonn_secret_values: >-
+      {{ dict(axonn_env_secret_files.results | map(attribute='item')
+      | zip(axonn_env_secret_files.results | map(attribute='content', default='')
+      | map('b64decode') | map('trim'))) }}
+  no_log: true
+
+- name: Which optional components this host has
+  ansible.builtin.stat:
+    path: "{{ item }}"
+  loop: "{{ axonn_env_stamp_paths }}"
+  register: axonn_env_stamps
+
+- name: The release environment
+  ansible.builtin.template:
+    src: "{{ axonn_release_env_template }}"
+    dest: /etc/axonn/axonn.env
+    owner: "{{ axonn_accounts.serve.name }}"
+    group: "{{ axonn_accounts.serve.name }}"
+    mode: "0600"
+  no_log: true
+
+- name: Operator-supplied secrets still missing
+  ansible.builtin.debug:
+    msg: >-
+      {{ item }} is not set in /etc/axonn/axonn.env;
+      {{ 'the release will refuse to boot' if item in axonn_operator_secrets_fatal
+      else degraded_consequences[item] }}
+  vars:
+    degraded_consequences:
+      CLAUDE_CODE_OAUTH_TOKEN: the platform boots, and every agent run fails to authenticate
+      OTEL_EXPORTER_OTLP_ENDPOINT: the platform boots with tracing off, and no trace leaves the host
+      OTEL_EXPORTER_OTLP_HEADERS: the platform boots, and a collector that needs credentials rejects every export
+  loop: "{{ axonn_operator_secrets_fatal + axonn_operator_secrets_degraded }}"
+  when: not (axonn_env_existing[item] | default(''))
+
+- name: Names declared in the file, and names bash sources from it
+  ansible.builtin.shell:
+    executable: /bin/bash
+    cmd: |
+      set -o pipefail
+      declared="$(grep -oE '^[A-Za-z_][A-Za-z0-9_]*=' /etc/axonn/axonn.env | tr -d '=' | sort -u)"
+      sourced="$(env -i bash -c "set -a; . /etc/axonn/axonn.env 2>/dev/null; set +a; compgen -e" | sort -u)"
+      comm -23 <(printf '%s\n' "$declared") <(printf '%s\n' "$sourced")
+  register: axonn_env_unsourceable
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Read-back, the file parses the same for systemd and for bash
+  ansible.builtin.assert:
+    that: axonn_env_unsourceable.stdout | trim | length == 0
+    fail_msg: >-
+      /etc/axonn/axonn.env does not source in bash; these names never get set:
+      {{ axonn_env_unsourceable.stdout_lines | join(' ') }}
+    quiet: true
+
+- name: The maintenance sweeps production runs (deployment/FR-074)
+  ansible.builtin.command:
+    cmd: grep -cxE 'AXONN_(SANDBOX_REAP_RECLAIM|RUN_HISTORY_COMPACTION_ENABLED)=true' /etc/axonn/axonn.env
+  register: axonn_env_maintenance
+  changed_when: false
+  failed_when: axonn_env_maintenance.stdout | trim != '2'
+  check_mode: false
+
+- name: The installed release
+  ansible.builtin.stat:
+    path: "{{ axonn_release_bin }}"
+  register: axonn_release_installed
+
+- name: Boot the installed release against the file
+  ansible.builtin.shell:
+    executable: /bin/bash
+    cmd: |
+      set -a
+      . /etc/axonn/axonn.env
+      set +a
+      cd "$(mktemp -d)" || exit 70
+      {{ axonn_release_bin }} eval ":ok"
+  become: true
+  become_user: "{{ axonn_accounts.serve.name }}"
+  register: axonn_env_boot
+  changed_when: false
+  failed_when: false
+  when: axonn_release_installed.stat.exists and not ansible_check_mode
+
+- name: Read-back, the file boots the installed release
+  ansible.builtin.assert:
+    that: axonn_env_boot.rc == 0
+    fail_msg: >-
+      /etc/axonn/axonn.env does NOT boot the installed release (rc={{ axonn_env_boot.rc }}):
+      {{ (axonn_env_boot.stdout ~ axonn_env_boot.stderr).splitlines()[-5:] | join(' | ') }}
+    quiet: true
+  when: axonn_env_boot is not skipped
+
+- name: The platform database role, database and extension
+  ansible.builtin.import_tasks: platform_db.yml
+
+- name: Listeners on the epmd port
+  ansible.builtin.command: ss -Hltnp 'sport = :4369'
+  register: axonn_epmd_before
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: A running epmd that is not bound to loopback stops
+  ansible.builtin.command: pkill -x epmd
+  register: axonn_epmd_kill
+  changed_when: axonn_epmd_kill.rc == 0
+  failed_when: axonn_epmd_kill.rc > 1
+  when: >-
+    not ansible_check_mode and
+    (axonn_epmd_before.stdout_lines
+    | reject('search', '(127\\.0\\.0\\.1|\\[::1\\]):4369')
+    | list | length) > 0
+
+- name: Listeners on the epmd port after
+  ansible.builtin.command: ss -Hltnp 'sport = :4369'
+  register: axonn_epmd
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Read-back, no epmd off loopback
+  ansible.builtin.assert:
+    that: >-
+      axonn_epmd.stdout_lines | reject('search', '(127\\.0\\.0\\.1|\\[::1\\]):4369') | list | length == 0
+    fail_msg: "an epmd listens on 4369 off loopback; trace its start in the journal, then kill it: {{ axonn_epmd.stdout }}"
+    quiet: true
+
+- name: Read the idle-stop switch from the file
+  ansible.builtin.command: grep -c '^AXONN_IDLE_STOP_ENABLED=true$' /etc/axonn/axonn.env
+  register: axonn_idle_stop_line
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Read-back, the idle sweep is switched on
+  ansible.builtin.assert:
+    that: axonn_idle_stop_line.stdout | trim == '1'
+    fail_msg: "/etc/axonn/axonn.env does not set AXONN_IDLE_STOP_ENABLED=true; idle sandboxes would never stop"
+    quiet: true
+  when: not ansible_check_mode

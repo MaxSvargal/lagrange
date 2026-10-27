@@ -1,0 +1,81 @@
+- name: The PGDG signing key
+  ansible.builtin.shell:
+    cmd: >-
+      set -o pipefail;
+      install -d -m 0755 /etc/apt/keyrings
+      && curl -fsSL {{ axonn_pgdg_key_url }} | gpg --dearmor > {{ axonn_pgdg_keyring }}
+      && chmod 0644 {{ axonn_pgdg_keyring }}
+    creates: "{{ axonn_pgdg_keyring }}"
+    executable: /bin/bash
+
+- name: The PGDG apt source
+  ansible.builtin.copy:
+    content: >-
+      deb [signed-by={{ axonn_pgdg_keyring }}] https://apt.postgresql.org/pub/repos/apt
+      {{ ansible_facts.distribution_release }}-pgdg main
+    dest: "{{ axonn_pgdg_list }}"
+    owner: root
+    group: root
+    mode: "0644"
+  register: axonn_pgdg_source
+
+- name: Refresh the package index after the source changed
+  ansible.builtin.apt:
+    update_cache: true
+  when: axonn_pgdg_source is changed
+
+- name: PostgreSQL and its client
+  ansible.builtin.apt:
+    name:
+      - "postgresql-{{ axonn_pg_version }}={{ axonn_postgres_apt }}"
+      - "postgresql-client-{{ axonn_pg_version }}={{ axonn_postgres_apt }}"
+    state: present
+    allow_change_held_packages: true
+  register: axonn_pg_installed
+
+- name: The cluster the package creates on its own
+  ansible.builtin.stat:
+    path: "/etc/postgresql/{{ axonn_pg_version }}/main/postgresql.conf"
+  register: axonn_pg_main
+
+- name: Drop the default cluster, only the named ones are used
+  ansible.builtin.command: pg_dropcluster --stop {{ axonn_pg_version }} main
+  when: axonn_pg_installed is changed and axonn_pg_main.stat.exists
+  changed_when: true
+
+- name: The vector extension package
+  ansible.builtin.apt:
+    name: "postgresql-{{ axonn_pg_version }}-pgvector={{ axonn_pgvector_apt }}"
+    state: present
+    allow_change_held_packages: true
+
+- name: Hold the database packages at the pinned versions
+  ansible.builtin.dpkg_selections:
+    name: "{{ item }}"
+    selection: hold
+  loop:
+    - "postgresql-{{ axonn_pg_version }}"
+    - "postgresql-client-{{ axonn_pg_version }}"
+    - "postgresql-{{ axonn_pg_version }}-pgvector"
+
+- name: Read the installed database package versions
+  ansible.builtin.command: dpkg-query -W -f='${Version}' {{ item.name }}
+  loop:
+    - {name: "postgresql-{{ axonn_pg_version }}", want: "{{ axonn_postgres_apt }}"}
+    - {name: "postgresql-client-{{ axonn_pg_version }}", want: "{{ axonn_postgres_apt }}"}
+    - {name: "postgresql-{{ axonn_pg_version }}-pgvector", want: "{{ axonn_pgvector_apt }}"}
+  loop_control:
+    label: "{{ item.name }}"
+  register: axonn_pg_read
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Read-back, each database package is at the pinned version
+  ansible.builtin.assert:
+    that: item.stdout == item.item.want
+    fail_msg: "{{ item.item.name }} is {{ item.stdout | default('absent', true) }}, services.env pins {{ item.item.want }}"
+    quiet: true
+  loop: "{{ axonn_pg_read.results }}"
+  loop_control:
+    label: "{{ item.item.name }}"

@@ -1,0 +1,8 @@
+axonn_admin_verified: false
+axonn_sshd_dropin: /etc/ssh/sshd_config.d/00-axonn-hardening.conf
+axonn_sshd_effective:
+  permitrootlogin: "no"
+  passwordauthentication: "no"
+  kbdinteractiveauthentication: "no"
+  permitemptypasswords: "no"
+  pubkeyauthentication: "yes"

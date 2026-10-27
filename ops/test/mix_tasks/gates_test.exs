@@ -35,7 +35,7 @@ defmodule Ops.GatesTest do
 
     assert precommit ==
              ~w(compile deps.unlock format assets.stale vendor_tailwind design.lint lint.comments lint.template_comments
-                  gettext canvas_editor source_rules shellcheck ansible_lint skill_budget package_tests product_tests quarantine flow_steps gate_answers test_put_env journey_acts lint.examples lint.tautology domain_graph reference_layers context_exports boundary_opt_outs package_surface rule_tests effects.check
+                  gettext canvas_editor source_rules shellcheck ansible_lint prewarm_lock skill_budget package_tests product_tests quarantine flow_steps gate_answers test_put_env journey_acts lint.examples lint.tautology domain_graph reference_layers context_exports boundary_opt_outs boundary.packages package_surface rule_tests effects.check
                   axonn.observability.check lint.max_runs lint.untested_actions usage_rules ash_codegen migrations.check openspec.ash.sync)
 
     prepush = Gates.list(:prepush)

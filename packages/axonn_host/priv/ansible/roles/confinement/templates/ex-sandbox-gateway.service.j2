@@ -1,0 +1,23 @@
+# deployment/FR-091. Managed by ops/ansible (role confinement, gateway).
+[Unit]
+Description=ex_sandbox gateway for axonn's sandboxes
+Wants=user@{{ axonn_uid }}.service
+After=user@{{ axonn_uid }}.service network-online.target
+ConditionPathExists={{ axonn_gateway_root }}/current/bin/ex_sandbox_gateway
+
+[Service]
+User=axonn
+Group=axonn
+Slice=axonn-gateway.slice
+Environment=XDG_RUNTIME_DIR=/run/user/{{ axonn_uid }}
+Environment=DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/{{ axonn_uid }}/bus
+Environment=EX_SANDBOX_GATEWAY_UIDS={{ axonn_uid }}
+AmbientCapabilities=CAP_SYS_ADMIN CAP_NET_ADMIN
+CapabilityBoundingSet=CAP_SYS_ADMIN CAP_NET_ADMIN
+ExecStart={{ axonn_gateway_root }}/current/bin/ex_sandbox_gateway start
+KillSignal=SIGTERM
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

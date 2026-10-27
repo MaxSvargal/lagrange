@@ -85,6 +85,12 @@ defmodule Ops.Gates.ProductRules.Core do
         text("Lifecycle.stop_sandbox("),
         "the sweep calls Lifecycle.stop_sandbox/2 other than exactly once",
         1
+      ),
+      forbids(
+        "stack_agnostic",
+        lib(),
+        code(re(~r/\b(mechanism|target_stack|stack)(:\s*|\s*(==|!=|in)\s*\[?\s*):[a-z]/)),
+        "branches on a stack's name; read what the sandbox holds (`sandbox/FR-284`)"
       )
     ]
   end

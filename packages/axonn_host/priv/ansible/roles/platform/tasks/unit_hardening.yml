@@ -1,0 +1,26 @@
+- name: Drop-in directories
+  ansible.builtin.file:
+    path: "/etc/systemd/system/{{ item }}.service.d"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  loop: [caddy, pgbouncer, "postgresql@"]
+
+- name: Hardening drop-ins for the edge, the pooler and the databases
+  ansible.builtin.copy:
+    src: "{{ item.src }}"
+    dest: "/etc/systemd/system/{{ item.unit }}.service.d/axonn-hardening.conf"
+    owner: root
+    group: root
+    mode: "0644"
+  loop:
+    - {src: caddy-hardening.conf, unit: caddy}
+    - {src: pgbouncer-hardening.conf, unit: pgbouncer}
+    - {src: postgresql-hardening.conf, unit: "postgresql@"}
+  loop_control:
+    label: "{{ item.unit }}"
+  notify: Reload systemd
+
+- name: Apply the drop-ins
+  ansible.builtin.meta: flush_handlers

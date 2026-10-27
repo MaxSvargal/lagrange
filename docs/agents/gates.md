@@ -37,11 +37,12 @@ fails on a difference or a step with no fix.
 | `design.lint` | design-system rules; the studio and kit ceilings are reported | diff | `compile` |  | edit each file:line above; a ceiling overflow is reported and needs no edit |
 | `lint.comments` | comments state what is true now, never history | diff | `compile` |  | edit each file:line above: delete the comment or say what is true now |
 | `lint.template_comments` | base-template comments speak about the application | diff | `compile` |  | edit each file:line above: rewrite as a one-line rule, or delete it |
-| `gettext` | the gettext catalogue holds every msgid (`studio/FR-189`) | diff | `compile` |  | run `cd apps/axonn_web && mix gettext.extract --merge`; `mix fix` runs it |
+| `gettext` | the gettext catalogue holds every msgid (`studio/FR-189`) | diff | `compile` |  | run `cd apps/axonn_web && MIX_ENV=dev mix gettext.extract --merge`; `mix fix` runs it |
 | `canvas_editor` | the editor engine's own node tests | diff |  |  | edit the failing test above, under packages/canvas-editor/ |
 | `source_rules` | the rules about source text (`testing/FR-026`) | diff | `compile` | security | edit each file:line above, or permit it in its rule |
 | `shellcheck` | shell scripts pass shellcheck at warning severity | diff |  |  | edit each file:line shellcheck printed above |
 | `ansible_lint` | the Ansible tree passes ansible-lint, production profile | diff |  |  | edit each file:line above |
+| `prewarm_lock` | the prebuilt dependency lock is the one the host's build leaves unchanged (`design/FR-179`) | diff |  |  | run `mix axonn_gen.prewarm.lock --write`; `mix fix` runs it |
 | `skill_budget` | model-invoked skill descriptions stay within 560 words; the router names every typed skill | diff |  |  | edit the skill above: shorten its description, set `disable-model-invocation: true`, or route it in .claude/skills/axonn/SKILL.md |
 | `package_tests` | a framework package's tests stay standalone, keyed and unhurried; overflow is reported (`testing/FR-006` to `FR-010`) | diff |  |  | edit each file:line above; a reported ceiling overflow needs no edit |
 | `product_tests` | framework form, keyed, sync reason; a test.ceiling overflow is reported (`testing/FR-011`..`FR-015`) | diff |  |  | edit each file:line above; a reported ceiling overflow needs no edit |
@@ -81,11 +82,12 @@ fails on a difference or a step with no fix.
 | `design.lint` | design-system rules; the studio and kit ceilings are reported | whole | `compile` |  | edit each file:line above; a ceiling overflow is reported and needs no edit |
 | `lint.comments` | comments state what is true now, never history | whole | `compile` |  | edit each file:line above: delete the comment or say what is true now |
 | `lint.template_comments` | base-template comments speak about the application | whole | `compile` |  | edit each file:line above: rewrite as a one-line rule, or delete it |
-| `gettext` | the gettext catalogue holds every msgid (`studio/FR-189`) | whole | `compile` |  | run `cd apps/axonn_web && mix gettext.extract --merge` |
+| `gettext` | the gettext catalogue holds every msgid (`studio/FR-189`) | whole | `compile` |  | run `cd apps/axonn_web && MIX_ENV=dev mix gettext.extract --merge` |
 | `canvas_editor` | the editor engine's own node tests | whole |  |  | edit the failing test above, under packages/canvas-editor/ |
 | `source_rules` | the rules about source text (`testing/FR-026`) | whole | `compile` | security | edit each file:line above, or permit it in its rule |
 | `shellcheck` | shell scripts pass shellcheck at warning severity | whole |  |  | edit each file:line shellcheck printed above |
 | `ansible_lint` | the Ansible tree passes ansible-lint, production profile | whole |  |  | edit each file:line above |
+| `prewarm_lock` | the prebuilt dependency lock is the one the host's build leaves unchanged (`design/FR-179`) | whole |  |  | run `mix axonn_gen.prewarm.lock --write` |
 | `skill_budget` | model-invoked skill descriptions stay within 560 words; the router names every typed skill | whole |  |  | edit the skill above: shorten its description, set `disable-model-invocation: true`, or route it in .claude/skills/axonn/SKILL.md |
 | `package_tests` | a framework package's tests stay standalone, keyed and unhurried; overflow is reported (`testing/FR-006` to `FR-010`) | whole |  |  | edit each file:line above; a reported ceiling overflow needs no edit |
 | `product_tests` | framework form, keyed, sync reason; a test.ceiling overflow is reported (`testing/FR-011`..`FR-015`) | whole |  |  | edit each file:line above; a reported ceiling overflow needs no edit |
@@ -215,7 +217,7 @@ fails on a difference or a step with no fix.
   runs the files whose closure key has no recorded pass, beside other steps
   (`testing/FR-072`) on one key snapshot (`testing/FR-073`). `mix test.lanes
   --full` is the whole tree (`testing/FR-004`), run after a change to
-  `ops/ports.exs` or `Gatehouse.Tests.Closure`. Seed repeats then take the
+  `ops/engine_ports.exs` or `Gatehouse.Tests.Closure`. Seed repeats then take the
   files the push changed; `load-sensitive:` marks one that passed alone under
   its seed and fails nothing (`testing/FR-079`).
 - **`prepush` runs the open changes' contract graders and the CI-only tiers
@@ -231,15 +233,29 @@ fails on a difference or a step with no fix.
   ServerAliveCountMax=200"`, then `git rev-list --count origin/main..HEAD`
   is 0.
 
+### Host build
+
+The step `prewarm_lock` fails a template, `mise.toml` or `prewarm-build.sh`
+change until `mix axonn_gen.prewarm.lock --write` regenerates the sandbox
+image's lock (`design/FR-179`). On the host, `axonn-as` runs a command as
+another account (the build account for a checkout and its release), and a
+path the build account does not own fails the rehearsal naming it.
+
+The rehearsal is `molecule test -s push_deploy`, run by hand and not in
+`precommit` (`deployment/FR-078`). Its data is the sanitized export that
+`axonn-rehearsal-export`, in the `backups` role once
+`axonn_rehearsal_recipient` is set, leaves as
+`/var/lib/axonn/rehearsal/latest.dump.age` by running
+`Axonn.Release.rehearsal_export/1` on a scratch restore (`deployment/FR-085`).
+
 ### Lanes
 
 - **The suites run side by side, the app suites in partitions**, each lane
   its own `mix test`, Postgres container and `TMPDIR`, ports hashed from
   `MIX_TEST_PARTITION`. `AXONN_TEST_PARTITIONS` sets the partitions (default
-  4), `AXONN_TEST_LANES` the lanes at once (default half the schedulers),
-  each at half the schedulers' `max_cases`. `mix test.lanes` runs every
-  suite this way; a red lane's failed tests, up to ten, rerun alone, and one
-  that passes prints as flaky.
+  4), `AXONN_TEST_LANES` and `AXONN_TEST_CASES` the lanes and their shared
+  cases at once (default 0.5 and 1.5 per scheduler). `mix test.lanes` runs
+  every suite so; up to ten failed tests rerun alone, flaky if they pass.
 - **`:machine_global` has its own `prepush` lanes**, started first:
   `apps/axonn` with and without `machine_global:true`
   (`AXONN_MACHINE_GLOBAL`), `apps/axonn_web` with `AXONN_REQUIRE_BROWSER`,

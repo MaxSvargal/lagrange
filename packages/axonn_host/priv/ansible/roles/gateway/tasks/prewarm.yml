@@ -1,0 +1,26 @@
+- name: The staging directory for the prebuilt set's inputs
+  ansible.builtin.file:
+    path: "{{ axonn_gateway_prewarm.staging }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  when: axonn_gateway_prewarm | length > 0
+
+- name: The prebuilt set's inputs, copied from the repository
+  ansible.builtin.copy:
+    src: "{{ axonn_gateway_prewarm.inputs }}/{{ item }}"
+    dest: "{{ axonn_gateway_prewarm.staging }}/{{ item }}"
+    owner: root
+    group: root
+    mode: "0644"
+  loop: [mix.exs, mix.lock]
+  when: axonn_gateway_prewarm | length > 0
+
+- name: The prebuilt set, built as the platform host builds it
+  ansible.builtin.include_role:
+    name: "{{ axonn_gateway_prewarm.role }}"
+    tasks_from: "{{ axonn_gateway_prewarm.tasks_from }}"
+  vars:
+    axonn_prewarm_sources: ["{{ axonn_gateway_prewarm.staging }}"]
+  when: axonn_gateway_prewarm | length > 0

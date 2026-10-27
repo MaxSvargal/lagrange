@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Lint ops/ansible at the production profile, under the pins in ops/ansible/tools.pin.
+# Lint ops/ansible and the host package's roles at the production profile, under the pins in ops/ansible/tools.pin.
 set -uo pipefail
 
 cd "$(dirname "$0")/../ansible" || exit 1
@@ -9,8 +9,9 @@ if ! command -v uv >/dev/null 2>&1; then
   exit 2
 fi
 
-# shellcheck source=../ansible/tools.pin
-. ./tools.pin
+REPO_ROOT="$(cd ../.. && pwd)"
+# shellcheck source=../../packages/axonn_host/priv/bin/pins.sh
+. "$REPO_ROOT/packages/axonn_host/priv/bin/pins.sh" || exit 2
 
 if [ ! -d .collections/ansible_collections ]; then
   uv tool run --from "ansible-core==${ANSIBLE_CORE}" \
@@ -18,4 +19,7 @@ if [ ! -d .collections/ansible_collections ]; then
 fi
 
 export ANSIBLE_COLLECTIONS_PATH="$PWD/.collections"
-uv tool run --from "ansible-lint==${ANSIBLE_LINT}" ansible-lint
+status=0
+uv tool run --from "ansible-lint==${ANSIBLE_LINT}" ansible-lint || status=1
+(cd ../../packages/axonn_host/priv/ansible && uv tool run --from "ansible-lint==${ANSIBLE_LINT}" ansible-lint) || status=1
+exit "$status"

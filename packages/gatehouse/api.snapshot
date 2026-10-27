@@ -15,6 +15,7 @@ callback Gatehouse.Planner.plan/2
 callback Gatehouse.SourceRules.rules/0
 callback Gatehouse.Tests.Lanes.Table.at_once/0
 callback Gatehouse.Tests.Lanes.Table.base_lanes/0
+callback Gatehouse.Tests.Lanes.Table.cases/0
 callback Gatehouse.Tests.Lanes.Table.compiled/1
 callback Gatehouse.Tests.Lanes.Table.gate_lanes/1
 callback Gatehouse.Tests.Lanes.Table.held/2
@@ -120,6 +121,8 @@ fun Gatehouse.DocRules.citation/1
 fun Gatehouse.DocRules.docs/0
 fun Gatehouse.DocRules.docs/1
 fun Gatehouse.DocRules.findings/2
+fun Gatehouse.DocRules.forbidden/0
+fun Gatehouse.DocRules.forbidden/1
 fun Gatehouse.DocRules.guard/2
 fun Gatehouse.DocRules.guard/3
 fun Gatehouse.DocRules.known/2
@@ -352,7 +355,7 @@ fun Gatehouse.Tests.Lanes.affected_lanes/3
 fun Gatehouse.Tests.Lanes.at_once/1
 fun Gatehouse.Tests.Lanes.main/1
 fun Gatehouse.Tests.Lanes.main/2
-fun Gatehouse.Tests.Lanes.partitioned/2
+fun Gatehouse.Tests.Lanes.max_cases/1
 fun Gatehouse.Tests.Lanes.partitions/1
 fun Gatehouse.Tests.Lanes.print/1
 fun Gatehouse.Tests.Lanes.recorded/2
@@ -361,6 +364,7 @@ fun Gatehouse.Tests.Lanes.run/3
 fun Gatehouse.Tests.Lanes.side_by_side_lanes/2
 fun Gatehouse.Tests.Lanes.table/0
 fun Gatehouse.Tests.Lanes.table/1
+fun Gatehouse.Tests.Lanes.with_slot/2
 fun Gatehouse.Tests.Quarantine.changed_lines/2
 fun Gatehouse.Tests.Quarantine.check/1
 fun Gatehouse.Tests.Quarantine.check/2
@@ -481,6 +485,7 @@ module Gatehouse.Result
 module Gatehouse.SkillBudget
 module Gatehouse.SourceCache
 module Gatehouse.SourceRules
+module Gatehouse.SourceRules.Shell
 module Gatehouse.Step
 module Gatehouse.Steps
 module Gatehouse.Table

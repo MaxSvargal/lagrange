@@ -7,3 +7,8 @@
   package surface checks, extracted from the Axonn repository's `ops/` tools.
 - `mix gatehouse.boundary.adopt` puts every module of a Mix project in a
   boundary.
+
+### Breaking
+
+- `Gatehouse.Tests.Lanes.partitioned/2` is private; a lane's cases come
+  from `max_cases/1`, the table's `cases/0` shared by the lanes at once.

@@ -1,0 +1,119 @@
+- name: The confinement tools a launch execs are executables on PATH
+  ansible.builtin.command: "sh -c 'command -v {{ item }}'"
+  loop: [bwrap, setpriv, pasta, unshare, systemd-run]
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  register: axonn_gateway_tools
+
+- name: Read-back, every confinement tool resolved
+  ansible.builtin.assert:
+    that: axonn_gateway_tools.results | selectattr('rc', 'ne', 0) | list | length == 0
+    fail_msg: >-
+      not on PATH: {{ axonn_gateway_tools.results | selectattr('rc', 'ne', 0) | map(attribute='item') | join(', ') }}
+    quiet: true
+
+- name: The kernel and memory sysctls the platform host runs with
+  ansible.builtin.import_role:
+    name: confinement
+    tasks_from: sysctl_dropins
+
+- name: The AppArmor profiles that grant user namespaces to bwrap and unshare alone
+  ansible.builtin.import_role:
+    name: confinement
+    tasks_from: apparmor_profiles
+
+- name: Slices that delegate controllers
+  ansible.builtin.import_role:
+    name: confinement
+    tasks_from: slices
+
+- name: Directory for the user-level sandbox slice
+  ansible.builtin.file:
+    path: /etc/systemd/user
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Runtime directory of the gateway user manager
+  ansible.builtin.stat:
+    path: "/run/user/{{ axonn_gateway_uid | default('none') }}"
+  register: axonn_gateway_runtime
+
+- name: Refuse a sandbox slice the gateway user manager cannot load
+  ansible.builtin.import_role:
+    name: confinement
+    tasks_from: check_user_slice
+  vars:
+    axonn_slice_account: "{{ axonn_gateway_account }}"
+    axonn_slice_uid: "{{ axonn_gateway_uid | default('none') }}"
+    axonn_slice_runtime: "{{ axonn_gateway_runtime }}"
+
+- name: The cap on all sandboxes together, a unit of the gateway account's user manager
+  ansible.builtin.import_role:
+    name: confinement
+    tasks_from: user_slice
+  vars:
+    axonn_user_manager_handler: Reload the gateway user manager
+
+- name: Apply the sysctl and unit changes before reading them back
+  ansible.builtin.meta: flush_handlers
+
+- name: Enable and start the slices
+  ansible.builtin.systemd_service:
+    name: "{{ item }}"
+    enabled: true
+    state: started
+  loop: [axonn.slice, axonn-sandbox.slice]
+
+- name: Enable systemd-oomd for memory pressure
+  ansible.builtin.systemd_service:
+    name: systemd-oomd
+    enabled: true
+    state: started
+
+- name: The host-wide userns restriction
+  ansible.builtin.command: sysctl -n kernel.apparmor_restrict_unprivileged_userns
+  register: axonn_gateway_userns_restrict
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Read-back, the host-wide restriction is intact
+  ansible.builtin.assert:
+    that: axonn_gateway_userns_restrict.stdout == '1'
+    fail_msg: >-
+      apparmor_restrict_unprivileged_userns={{ axonn_gateway_userns_restrict.stdout | default('missing', true) }}
+      - must be 1; the bwrap and unshare profiles are the exemption, not the sysctl
+    quiet: true
+
+- name: A user scope with a memory limit, as the gateway account
+  ansible.builtin.shell:
+    cmd: >-
+      /usr/local/bin/axonn-as -n {{ axonn_gateway_account }} env XDG_RUNTIME_DIR=/run/user/{{ axonn_gateway_uid }}
+      systemd-run --user --scope --quiet -p MemoryMax=64M --
+      sh -c 'cat "/sys/fs/cgroup$(cut -d: -f3 </proc/self/cgroup)/memory.max"'
+    executable: /bin/bash
+  register: axonn_gateway_scope_memory
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Read-back, the scope reports the limit from inside itself
+  ansible.builtin.assert:
+    that: axonn_gateway_scope_memory.stdout == '67108864'
+    fail_msg: >-
+      a --user scope did not apply MemoryMax for {{ axonn_gateway_account }} (read back:
+      {{ axonn_gateway_scope_memory.stdout }}{{ axonn_gateway_scope_memory.stderr }}); a per-sandbox
+      memory bound would be accepted and not enforced
+    quiet: true
+  when: not ansible_check_mode
+
+- name: Swap
+  ansible.builtin.import_role:
+    name: confinement
+    tasks_from: swap
+  vars:
+    axonn_swapfile: "{{ axonn_gateway_swapfile }}"
+    axonn_swap_size_mb: "{{ axonn_gateway_swap_size_mb }}"

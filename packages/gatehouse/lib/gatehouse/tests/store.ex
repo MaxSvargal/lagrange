@@ -8,6 +8,8 @@ defmodule Gatehouse.Tests.Store do
 
   alias Gatehouse.Tests.Settings
 
+  @samples 5
+
   def default(root, settings \\ nil) do
     settings = settings || Settings.get(root)
     {dir, 0} = System.cmd("git", ["rev-parse", "--git-common-dir"], cd: root)
@@ -39,20 +41,41 @@ defmodule Gatehouse.Tests.Store do
   def skipped_dir(store), do: beside(store, "skipped")
 
   @doc """
-  Records `test`'s last wall time under `tier` (`:machine_global`, `:lane`
-  or `:plain`), one file per test and tier beside `store`, so lanes finishing
-  together never overwrite each other.
+  Records `test`'s wall time under `tier` (`:machine_global`, `:lane` or
+  `:plain`), keeping its last #{@samples}, one file per test and tier beside
+  `store`, so lanes finishing together never overwrite each other.
   """
   def record_duration(store, test, tier, ms) do
     dir = durations_dir(store)
     File.mkdir_p!(dir)
     name = :sha256 |> :crypto.hash("#{tier}:#{test}") |> Base.encode16(case: :lower)
+    path = Path.join(dir, name)
+    kept = if is_integer(ms), do: Enum.take([ms | samples(path)], @samples), else: ms
     tmp = Path.join(dir, ".#{name}.#{System.unique_integer([:positive])}")
-    File.write!(tmp, :erlang.term_to_binary({test, tier, ms}))
-    File.rename!(tmp, Path.join(dir, name))
+    File.write!(tmp, :erlang.term_to_binary({test, tier, kept}))
+    File.rename!(tmp, path)
   end
 
-  @doc "`%{test => ms}`, the last recorded wall time of each file under `tier`."
+  defp samples(path) do
+    case File.read(path) do
+      {:ok, binary} ->
+        case :erlang.binary_to_term(binary) do
+          {_test, _tier, kept} when is_list(kept) -> kept
+          {_test, _tier, kept} when is_integer(kept) -> [kept]
+          _other -> []
+        end
+
+      {:error, _} ->
+        []
+    end
+  end
+
+  defp typical(kept) when is_list(kept),
+    do: kept |> Enum.sort() |> Enum.at(div(length(kept), 2))
+
+  defp typical(kept), do: kept
+
+  @doc "`%{test => ms}`, the median of each file's recorded wall times under `tier`."
   def durations(store, tier) do
     dir = durations_dir(store)
 
@@ -61,9 +84,9 @@ defmodule Gatehouse.Tests.Store do
         for name <- names,
             not String.starts_with?(name, "."),
             {:ok, binary} <- [File.read(Path.join(dir, name))],
-            {test, ^tier, ms} <- [:erlang.binary_to_term(binary)],
+            {test, ^tier, kept} <- [:erlang.binary_to_term(binary)],
             into: %{},
-            do: {test, ms}
+            do: {test, typical(kept)}
 
       {:error, _} ->
         %{}

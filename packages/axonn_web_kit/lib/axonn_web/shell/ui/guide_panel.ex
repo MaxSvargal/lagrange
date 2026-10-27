@@ -20,6 +20,7 @@ defmodule AxonnWeb.Shell.UI.GuidePanel do
   """
   @moduledoc tier: :internal, facade: AxonnWeb.Shell.UI
   use AxonnWeb.Shell.UI, :component
+  use Gettext, backend: AxonnWeb.Gettext
 
   # `--ax-motion-guide`, in milliseconds: how long `phx-remove` holds the element.
   @exit_ms 560
@@ -87,7 +88,7 @@ defmodule AxonnWeb.Shell.UI.GuidePanel do
             <button
               type="button"
               data-part="guide-close"
-              aria-label="Close"
+              aria-label={gettext("Close")}
               phx-click={assigns[:"on-close"]}
               class="-m-1 inline-flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground ax-focus hover:bg-accent hover:text-accent-foreground"
             >
@@ -119,7 +120,7 @@ defmodule AxonnWeb.Shell.UI.GuidePanel do
                   class="pointer-events-none relative hidden size-3 text-background peer-checked:block"
                 />
               </span>
-              Don't show again
+              {gettext("Don't show again")}
             </label>
             <div
               :if={@actions != []}

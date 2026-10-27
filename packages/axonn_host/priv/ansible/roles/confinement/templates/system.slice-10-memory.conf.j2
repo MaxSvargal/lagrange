@@ -1,0 +1,5 @@
+# deployment/FR-017. Managed by ops/ansible (role confinement, swap_and_oom).
+# The platform cluster's floor; the release slots' floor is on axonn.slice.
+[Slice]
+MemoryMin={{ axonn_platform_db_min_mb }}M
+MemoryLow={{ axonn_platform_db_low_mb }}M

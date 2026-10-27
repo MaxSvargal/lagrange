@@ -458,6 +458,12 @@ dsl Axonn.Engine.Pipeline.Dsl.Extension section prompt
 dsl Axonn.Engine.Pipeline.Dsl.Extension section roles
 dsl Axonn.Engine.Pipeline.Dsl.Extension section routes
 dsl Axonn.Engine.Pipeline.Dsl.Extension section tools
+fun Axonn.Deliverables.Naming.builtins/0
+fun Axonn.Deliverables.Naming.name/3
+fun Axonn.Deliverables.Naming.placeholders/1
+fun Axonn.Deliverables.Naming.unique/1
+fun Axonn.Deliverables.Naming.unique/2
+fun Axonn.Deliverables.verify!/3
 fun Axonn.Engine.Admission.claim/2
 fun Axonn.Engine.Admission.occupy/2
 fun Axonn.Engine.Admission.open/2
@@ -1453,6 +1459,8 @@ fun Axonn.Tracing.set_attributes/1
 fun Axonn.Tracing.setup/0
 fun Axonn.Tracing.start_child/2
 fun Axonn.Tracing.with_span/3
+module Axonn.Deliverables
+module Axonn.Deliverables.Naming
 module Axonn.Engine
 module Axonn.Engine.Admission
 module Axonn.Engine.Artifact

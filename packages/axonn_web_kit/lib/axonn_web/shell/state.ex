@@ -50,15 +50,16 @@ defmodule AxonnWeb.Shell.State do
 
   alias AxonnWeb.Shell.Rhythm
   import AxonnWeb.Shell.CoreComponents, only: [icon: 1]
+  use Gettext, backend: AxonnWeb.Gettext
   alias AxonnWeb.Shell.UI.Tooltip
 
   @states [:in_progress, :terminal_success, :terminal_failure, :partial, :unavailable]
 
   @canonical %{
-    in_progress: "In progress",
-    terminal_success: "Done",
-    terminal_failure: "Failed",
-    partial: "Partial"
+    in_progress: dgettext_noop("studio", "In progress"),
+    terminal_success: dgettext_noop("studio", "Done"),
+    terminal_failure: dgettext_noop("studio", "Failed"),
+    partial: dgettext_noop("studio", "Partial")
   }
 
   # One glyph per state, beside the words and never instead of them.
@@ -106,10 +107,10 @@ defmodule AxonnWeb.Shell.State do
   }
 
   @tool_call %{
-    "invoked" => {:in_progress, "running"},
-    "ok" => {:terminal_success, "ok"},
-    "error" => {:terminal_failure, "failed"},
-    nil => {:unavailable, "no status was reported for this call"}
+    "invoked" => {:in_progress, dgettext_noop("studio", "running")},
+    "ok" => {:terminal_success, dgettext_noop("studio", "ok")},
+    "error" => {:terminal_failure, dgettext_noop("studio", "failed")},
+    nil => {:unavailable, dgettext_noop("studio", "no status was reported for this call")}
   }
 
   # The sandbox vocabulary: one label per state and no two alike. `:absent`
@@ -119,36 +120,48 @@ defmodule AxonnWeb.Shell.State do
   # about it". Both are `:unavailable`, and the reason is what
   # keeps them apart.
   @sandbox %{
-    absent: {:unavailable, "No sandbox — never started"},
-    provisioned: {:partial, "Provisioned — not started yet"},
-    starting: {:in_progress, "Starting"},
-    waiting_for_capacity: {:partial, "Waiting for room — starts on its own"},
-    running: {:terminal_success, "Running"},
-    stopping: {:in_progress, "Stopping"},
-    stopped: {:terminal_success, "Stopped"},
-    unknown: {:unavailable, "State could not be read"}
+    absent: {:unavailable, dgettext_noop("studio", "No sandbox — never started")},
+    provisioned: {:partial, dgettext_noop("studio", "Provisioned — not started yet")},
+    starting: {:in_progress, dgettext_noop("studio", "Starting")},
+    waiting_for_capacity:
+      {:partial, dgettext_noop("studio", "Waiting for room — starts on its own")},
+    running: {:terminal_success, dgettext_noop("studio", "Running")},
+    stopping: {:in_progress, dgettext_noop("studio", "Stopping")},
+    stopped: {:terminal_success, dgettext_noop("studio", "Stopped")},
+    unknown: {:unavailable, dgettext_noop("studio", "State could not be read")}
   }
 
   @conversation %{
     # ⚠️ `:queued` is `:partial`, not `:in_progress`: an admitted run is not a
     # running one, and the dot a person watches for movement must not claim
     # there is any.
-    queued: {:partial, "Queued — not started yet"},
-    in_progress: {:in_progress, "In progress"},
-    awaiting_decision: {:partial, "Awaiting a decision"},
-    completed: {:terminal_success, "Completed"},
-    failed: {:terminal_failure, "Failed"},
-    cancelled: {:terminal_failure, "Cancelled"},
-    unknown: {:unavailable, "Status could not be read"}
+    queued: {:partial, dgettext_noop("studio", "Queued — not started yet")},
+    in_progress: {:in_progress, dgettext_noop("studio", "In progress")},
+    awaiting_decision: {:partial, dgettext_noop("studio", "Awaiting a decision")},
+    completed: {:terminal_success, dgettext_noop("studio", "Completed")},
+    failed: {:terminal_failure, dgettext_noop("studio", "Failed")},
+    cancelled: {:terminal_failure, dgettext_noop("studio", "Cancelled")},
+    unknown: {:unavailable, dgettext_noop("studio", "Status could not be read")}
   }
 
   # ⚠️ No "checking" state on purpose: announcing every poll cycle in a
   # `role="status"` region is noise. A person is told the state, and told
   # when it changed, never that a read is in flight.
   @preview_poll %{
-    unconfirmed: {:unavailable, "No sandbox state has been confirmed yet."},
-    refused: {:unavailable, "This environment's sandbox is not available in this organization."},
-    stale: {:partial, "This may no longer be current — the last status check has not come back."}
+    unconfirmed:
+      {:unavailable, dgettext_noop("studio", "No sandbox state has been confirmed yet.")},
+    refused:
+      {:unavailable,
+       dgettext_noop(
+         "studio",
+         "This environment's sandbox is not available in this organization."
+       )},
+    stale:
+      {:partial,
+       dgettext_noop(
+         "studio",
+         "This may no longer be current — the last status check has not come back."
+       )}
   }
 
   @surfaces %{
@@ -198,10 +211,10 @@ defmodule AxonnWeb.Shell.State do
   defp view(table, value, surface) do
     case Map.fetch(table, value) do
       {:ok, {:unavailable, reason}} ->
-        %{state: :unavailable, label: nil, reason: reason}
+        %{state: :unavailable, label: nil, reason: translated(reason)}
 
       {:ok, {state, label}} ->
-        %{state: state, label: label, reason: nil}
+        %{state: state, label: translated(label), reason: nil}
 
       :error ->
         raise ArgumentError, """
@@ -266,7 +279,7 @@ defmodule AxonnWeb.Shell.State do
   def determinate(state, label \\ nil) when state != :unavailable,
     do: %{state: state, label: label, reason: nil}
 
-  attr :view, :map,
+  attr(:view, :map,
     required: true,
     doc: """
     `%{state:, label:, reason:}` -- built by `view/2` from a surface's table, or
@@ -277,12 +290,14 @@ defmodule AxonnWeb.Shell.State do
     separately and drift: a `label` that outlived the `state` it described is
     exactly the confident wrong answer this component exists to prevent.
     """
+  )
 
-  attr :tag, :string,
+  attr(:tag, :string,
     default: "span",
     doc: "The element to render. `span` unless the caller needs a block."
+  )
 
-  attr :words, :string,
+  attr(:words, :string,
     values: ~w(visible hidden),
     default: "visible",
     doc: """
@@ -291,10 +306,11 @@ defmodule AxonnWeb.Shell.State do
     removes them, because `:running` and `:stopped` are one colour and two
     meanings. `state_compact/1` is the caller that wants this.
     """
+  )
 
-  attr :class, :any, default: nil
+  attr(:class, :any, default: nil)
 
-  attr :rest, :global, doc: "The caller's own hooks -- `data-part`, `role`, `id`, and so on."
+  attr(:rest, :global, doc: "The caller's own hooks -- `data-part`, `role`, `id`, and so on.")
 
   @doc """
   One state, rendered as words and as `data-state`.
@@ -390,18 +406,20 @@ defmodule AxonnWeb.Shell.State do
     """
   end
 
-  attr :view, :map,
+  attr(:view, :map,
     required: true,
     doc: "As `state_indicator/1`'s -- the same view, rendered in less room."
+  )
 
-  attr :class, :any, default: nil, doc: "Classes for the wrapper, not for the mark."
+  attr(:class, :any, default: nil, doc: "Classes for the wrapper, not for the mark.")
 
-  attr :rest, :global,
+  attr(:rest, :global,
     doc: """
     The caller's own hooks. They land on the **indicator**, not on the wrapper,
     so `data-part` continues to name the element that carries `data-state` --
     the same element it named before this presentation existed.
     """
+  )
 
   @doc """
   One state as a small filled mark and its own words.
@@ -441,24 +459,27 @@ defmodule AxonnWeb.Shell.State do
     """
   end
 
-  attr :id, :string,
+  attr(:id, :string,
     required: true,
     doc: "The tooltip's id. A list of these needs one per row, not one per list."
+  )
 
-  attr :view, :map, required: true, doc: "As `state_indicator/1`'s."
+  attr(:view, :map, required: true, doc: "As `state_indicator/1`'s.")
 
-  attr :side, :string,
+  attr(:side, :string,
     values: ~w(top right bottom left),
     default: "top",
     doc: "Where the words appear relative to the mark."
+  )
 
-  attr :class, :string, default: nil, doc: "Classes for the wrapper, not for the indicator."
+  attr(:class, :string, default: nil, doc: "Classes for the wrapper, not for the indicator.")
 
-  attr :rest, :global,
+  attr(:rest, :global,
     doc: """
     The caller's own hooks. They land on the **indicator**, as `state_dot/1`'s
     do, so `data-part` continues to name the element carrying `data-state`.
     """
+  )
 
   @doc """
   One state in a row that has no room for a sentence.
@@ -554,6 +575,8 @@ defmodule AxonnWeb.Shell.State do
     # `tone!/1` is what rejects a sixth state; reaching for it here keeps the
     # rejection in one place rather than restating the list of five.
     tone!(state)
-    view[:label] || Map.fetch!(@canonical, state)
+    view[:label] || translated(Map.fetch!(@canonical, state))
   end
+
+  defp translated(words), do: Gettext.dgettext(AxonnWeb.Gettext, "studio", words)
 end

@@ -8,7 +8,7 @@ registry for the tiers, `mix.exs`'s aliases for the gates. Where these pages dis
 | --- | --- |
 | [`testing-runs.md`](testing-runs.md) | choosing what reruns, two runs colliding, a hung test, recording a speed |
 | [`testing-tiers.md`](testing-tiers.md) | a test needs Docker, a browser, the agent CLI, the network or time; adding a tier |
-| [`testing-evidence.md`](testing-evidence.md) | pinning a test to a requirement, linking a scenario to its test, the fault-injection record in `tasks.md`, browser tests, a gate that blocks you |
+| [`testing-evidence.md`](testing-evidence.md) | pinning a test to a requirement, linking a scenario to its test, the fault-injection record in `tasks.md`, browser tests, signing your browser in, a gate that blocks you |
 | [`testing-fixtures.md`](testing-fixtures.md) | `async:`, `Generators`, tenant isolation, cleanup, one spawn per subject, an unrelated failure |
 | [`testing-pipelines.md`](testing-pipelines.md) | a pipeline, role or flow (the engine kit and its three tiers), an action's examples, recorded runs |
 | [`testing-practices.md`](testing-practices.md) | writing or fixing a test: what replaces a sleep, a poll, global state or a browser |
@@ -22,7 +22,7 @@ registry for the tiers, `mix.exs`'s aliases for the gates. Where these pages dis
 | about to commit | `mix precommit` | 2.07s on a clean tree, MEASURED 2026-09-26 |
 | checking what a diff can break | `mix test.affected --since main` | the tests whose closure holds a changed file; `--dry-run --explain` says why |
 | about to push to `main` | `mix prepush` | steps in [`gates.md`](gates.md). The whole tree took 1678s, MEASURED 2026-09-26 |
-| after changing `ops/ports.exs` or `Gatehouse.Tests.Closure` | `mix test.lanes --full` | every suite; records passes and fails on a closure miss |
+| after changing `ops/engine_ports.exs` or `Gatehouse.Tests.Closure` | `mix test.lanes --full` | every suite; records passes and fails on a closure miss |
 | touching the sandbox or generation | `mix test --only machine_global:true` | ~250s, needs Docker |
 
 Do not run all tests while you iterate: run your own; the git hooks run the

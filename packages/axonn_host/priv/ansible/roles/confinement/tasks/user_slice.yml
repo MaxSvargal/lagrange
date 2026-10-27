@@ -1,0 +1,8 @@
+- name: The cap on all sandboxes together, a unit of a user manager
+  ansible.builtin.template:
+    src: user-axonn-sandbox.slice.j2
+    dest: /etc/systemd/user/axonn-sandbox.slice
+    owner: root
+    group: root
+    mode: "0644"
+  notify: ["Reload systemd", "{{ axonn_user_manager_handler }}"]

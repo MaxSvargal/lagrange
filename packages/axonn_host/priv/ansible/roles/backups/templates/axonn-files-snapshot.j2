@@ -1,0 +1,5 @@
+#!/bin/sh
+# Managed by Ansible (role backups).
+set -eu
+restic backup --one-file-system {{ axonn_backup_tenant_root }}
+exec restic forget --keep-hourly 48 --keep-daily {{ axonn_backup_retention_days }}

@@ -371,12 +371,13 @@ defmodule Ops.Gates do
         scope: "gettext",
         run: fn _argv -> Runs.gettext_extracted() end,
         needs: [@compile_step],
-        fix: {:run, "cd apps/axonn_web && mix gettext.extract --merge"}
+        fix: {:run, "cd apps/axonn_web && MIX_ENV=dev mix gettext.extract --merge"}
       ),
       step("canvas_editor", "the editor engine's own node tests",
         command: "node --test",
         paths: ["packages/canvas-editor/**"],
         run: fn _argv -> Runs.canvas_editor_tests() end,
+        after: [],
         fix: {:edit, "the failing test above, under packages/canvas-editor/"}
       ),
       step(
@@ -405,13 +406,32 @@ defmodule Ops.Gates do
         command: "ops/scripts/shellcheck.sh",
         scope: "shellcheck",
         run: fn argv -> Runs.shellcheck(argv) end,
+        after: [],
         fix: {:edit, "each file:line shellcheck printed above"}
       ),
       step("ansible_lint", "the Ansible tree passes ansible-lint, production profile",
         command: "ops/scripts/ansible-lint.sh",
-        paths: ["ops/ansible/**", "ops/scripts/ansible-lint.sh"],
+        paths: [
+          "ops/ansible/**",
+          "packages/axonn_host/priv/ansible/**",
+          "ops/scripts/ansible-lint.sh"
+        ],
         run: fn _argv -> Runs.ansible_lint() end,
+        after: [],
         fix: {:edit, "each file:line above"}
+      ),
+      step(
+        "prewarm_lock",
+        "the prebuilt dependency lock is the one the host's build leaves unchanged (`design/FR-179`)",
+        command: "axonn_gen.prewarm.lock",
+        paths: [
+          "docker/sandbox-prewarm/**",
+          "mise.toml",
+          "ops/ansible/roles/runtime/files/prewarm-build.sh",
+          "apps/axonn/lib/axonn/design/materializer/scaffold.ex"
+        ],
+        run: fn _argv -> Runs.prewarm_lock() end,
+        fix: {:run, "mix axonn_gen.prewarm.lock --write"}
       ),
       step(
         "skill_budget",
@@ -586,7 +606,9 @@ defmodule Ops.Gates do
         scope: "boundary.packages",
         run: &Runs.boundary_packages/1,
         needs: [@compile_step],
-        fix: {:edit, "the module above: put it in a boundary, or give the project an exemption row"}
+        after: [],
+        fix:
+          {:edit, "the module above: put it in a boundary, or give the project an exemption row"}
       ),
       step(
         "package_surface",

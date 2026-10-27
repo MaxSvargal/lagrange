@@ -1,0 +1,69 @@
+- name: The launcher ex_sandbox ships
+  ansible.builtin.stat:
+    path: "{{ axonn_gateway_launcher_src }}"
+  delegate_to: localhost
+  become: false
+  run_once: true
+  register: axonn_gateway_launcher_source
+
+- name: Read-back, the ex_sandbox in deps ships the gateway launcher
+  ansible.builtin.assert:
+    that: axonn_gateway_launcher_source.stat.exists
+    fail_msg: >-
+      no {{ axonn_gateway_launcher_src }}: the ex_sandbox in deps predates the gateway launcher
+      (branch remote-launch); release it and bump axonn's ex_sandbox ref, or pass
+      -e axonn_gateway_launcher_src=<path>
+    quiet: true
+
+- name: The launcher's directory
+  ansible.builtin.file:
+    path: "{{ axonn_gateway_launcher | dirname }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: The launcher, the forced command of the launch key
+  ansible.builtin.copy:
+    src: "{{ axonn_gateway_launcher_src }}"
+    dest: "{{ axonn_gateway_launcher }}"
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Each verb the platform calls, run as the launch key runs it
+  ansible.builtin.command:
+    argv:
+      - runuser
+      - -u
+      - "{{ axonn_gateway_account }}"
+      - --
+      - env
+      - "XDG_RUNTIME_DIR=/run/user/{{ axonn_gateway_uid }}"
+      - "SSH_ORIGINAL_COMMAND={{ item }}"
+      - "{{ axonn_gateway_launcher }}"
+      - "{{ axonn_gateway_slice_dir }}"
+      - "{{ axonn_gateway_systemd_run }}"
+  loop: [ping, conform]
+  register: axonn_gateway_verbs
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Read-back, the launcher answers ping
+  ansible.builtin.assert:
+    that: axonn_gateway_verbs.results[0].stdout == 'pong'
+    fail_msg: "the launcher did not answer ping: {{ axonn_gateway_verbs.results[0].stdout }}{{ axonn_gateway_verbs.results[0].stderr }}"
+    quiet: true
+  when: not ansible_check_mode
+
+- name: Read-back, conformance names no failed group
+  ansible.builtin.assert:
+    that:
+      - axonn_gateway_verbs.results[1].rc == 0
+      - axonn_gateway_verbs.results[1].stdout | trim | length == 0
+    fail_msg: >-
+      this host fails the capability groups {{ axonn_gateway_verbs.results[1].stdout_lines | join(', ') }}
+      {{ axonn_gateway_verbs.results[1].stderr }}; admission would refuse it the same way
+    quiet: true
+  when: not ansible_check_mode

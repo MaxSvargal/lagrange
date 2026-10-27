@@ -1,0 +1,37 @@
+- name: The escrow in the tree
+  ansible.builtin.slurp:
+    src: "{{ axonn_repo_root }}/{{ axonn_drift_escrow_file }}"
+  register: axonn_drift_escrow
+  failed_when: false
+  check_mode: false
+
+- name: The secrets on the host, to compare
+  ansible.builtin.include_role:
+    name: escrow
+    tasks_from: collect
+  when: axonn_drift_escrow.content is defined
+
+- name: The names whose digest differs, or that only one side holds
+  ansible.builtin.set_fact:
+    axonn_drift_escrow_stale: >-
+      {{ host_pairs | symmetric_difference(recorded_pairs)
+      | map('regex_replace', '=.*$', '') | unique | sort | list }}
+  vars:
+    recorded: "{{ (axonn_drift_escrow.content | b64decode | from_yaml).digests | default({}) }}"
+    recorded_pairs: "{{ recorded.keys() | zip(recorded.values()) | map('join', '=') | list }}"
+    host_pairs: >-
+      {{ axonn_escrow_secrets.keys() | zip(axonn_escrow_secrets.values() | map('hash', 'sha256'))
+      | map('join', '=') | list }}
+  when: axonn_drift_escrow.content is defined
+  no_log: true
+
+- name: The escrow matches every secret on the host
+  when: axonn_drift_escrow_stale | default([]) | length > 0
+  block:
+    - name: The escrow is stale
+      ansible.builtin.fail:
+        msg: "the escrow is stale for: {{ axonn_drift_escrow_stale | join(', ') }}"
+  rescue:
+    - name: Stale names reported, the run continues
+      ansible.builtin.debug:
+        msg: "re-capture the escrow (--tags escrow): {{ axonn_drift_escrow_stale | join(', ') }}"

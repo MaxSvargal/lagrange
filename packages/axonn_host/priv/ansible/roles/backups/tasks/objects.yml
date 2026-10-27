@@ -1,0 +1,46 @@
+- name: The rclone package
+  ansible.builtin.apt:
+    name: rclone
+    state: present
+
+- name: The crypt passwords obscured for rclone, keeping the written form while it still reveals the secret
+  ansible.builtin.shell:
+    executable: /bin/bash
+    cmd: |
+      set -o pipefail
+      secret=$(cat)
+      written=$(sed -n 's/^RCLONE_CONFIG_CRYPT_{{ item.var }}=//p' {{ axonn_backup_rclone_env }} 2>/dev/null)
+      if [ -n "$written" ] && [ "$(rclone reveal "$written" 2>/dev/null)" = "$secret" ]; then
+        printf '%s\n' "$written"
+      else
+        printf '%s' "$secret" | rclone obscure -
+      fi
+    stdin: "{{ axonn_backup_secret_values[item.secret] }}"
+  loop:
+    - {secret: RCLONE_CRYPT_PASSWORD, var: PASSWORD}
+    - {secret: RCLONE_CRYPT_SALT, var: PASSWORD2}
+  register: axonn_backup_obscured
+  changed_when: false
+  check_mode: false
+  no_log: true
+
+- name: The rclone environment, readable by root only
+  ansible.builtin.template:
+    src: rclone.env.j2
+    dest: "{{ axonn_backup_rclone_env }}"
+    owner: root
+    group: root
+    mode: "0600"
+  vars:
+    axonn_backup_obscured_password: "{{ axonn_backup_obscured.results[0].stdout | default('') }}"
+    axonn_backup_obscured_salt: "{{ axonn_backup_obscured.results[1].stdout | default('') }}"
+  no_log: true
+
+- name: The sync and prune scripts
+  ansible.builtin.template:
+    src: "{{ item }}.j2"
+    dest: "/usr/local/sbin/{{ item }}"
+    owner: root
+    group: root
+    mode: "0755"
+  loop: [axonn-objects-sync, axonn-objects-prune]

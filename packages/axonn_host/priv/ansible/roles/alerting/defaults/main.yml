@@ -1,0 +1,42 @@
+axonn_alert_script: /usr/local/sbin/axonn-alert
+axonn_alert_user: axonn-alert
+axonn_alert_env_file: /etc/axonn/alerting.env
+axonn_alert_state_dir: /var/lib/axonn-alert
+axonn_alert_deploy_dir: /run/axonn-deploy
+axonn_alert_deploy_user: "{{ axonn_accounts.cutover.name }}"
+axonn_alert_telegram_api: https://api.telegram.org
+axonn_alert_ping_base: https://hc-ping.com
+axonn_alert_hc_api: https://healthchecks.io/api/v3
+axonn_alert_host: "{{ axonn_phx_host_default | default('') }}"
+axonn_alert_pg: "{{ axonn_pg_version | default(axonn_pg_version_default | default(18)) }}"
+
+axonn_alert_secret_names:
+  - AXONN_ALERT_TELEGRAM_TOKEN
+  - AXONN_ALERT_TELEGRAM_CHAT_ID
+  - AXONN_HEALTHCHECKS_PING_KEY
+
+axonn_alert_watched_units:
+  - axonn.service
+  - axonn-setup.service
+  - axonn-ready.service
+  - caddy.service
+  - "postgresql@{{ axonn_alert_pg }}-platform.service"
+  - "postgresql@{{ axonn_alert_pg }}-tenants.service"
+  - pgbouncer.service
+  - garage.service
+  - systemd-oomd.service
+
+axonn_alert_watched_paths:
+  - /
+  - /var/lib/postgresql
+  - "{{ axonn_storage_dir | default('/var/lib/axonn') }}"
+  - "{{ axonn_storage_dir | default('/var/lib/axonn') }}/tenants"
+  - "{{ axonn_storage_dir | default('/var/lib/axonn') }}/snapshots"
+  - "{{ axonn_garage_home | default('/var/lib/garage') }}"
+
+axonn_alert_scheduled_units:
+  - {unit: axonn-drift.service, signal: axonn-drift, period: 86400, grace: 10800}
+
+axonn_alert_fixed_checks:
+  - {signal: host-minute, period: 60, grace: 300}
+  - {signal: axonn-heartbeat, period: 604800, grace: 86400}

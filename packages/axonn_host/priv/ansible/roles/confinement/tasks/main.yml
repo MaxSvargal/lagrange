@@ -1,0 +1,34 @@
+- name: The serving account
+  ansible.builtin.getent:
+    database: passwd
+    key: axonn
+  tags: [always]
+
+- name: The serving account's uid
+  ansible.builtin.set_fact:
+    axonn_uid: "{{ ansible_facts.getent_passwd.axonn[1] }}"
+  tags: [always]
+
+- name: Kernel facilities
+  ansible.builtin.import_tasks: kernel_facilities.yml
+  tags: [kernel_facilities]
+
+- name: AppArmor profiles for bwrap and unshare
+  ansible.builtin.import_tasks: apparmor_bwrap.yml
+  tags: [apparmor_bwrap]
+
+- name: Rootless sandbox
+  ansible.builtin.import_tasks: rootless_sandbox.yml
+  tags: [rootless_sandbox]
+
+- name: Build slice
+  ansible.builtin.import_tasks: build_slice.yml
+  tags: [build_slice]
+
+- name: Swap and the memory budget
+  ansible.builtin.import_tasks: swap_and_oom.yml
+  tags: [swap_and_oom]
+
+- name: The ex_sandbox gateway
+  ansible.builtin.import_tasks: gateway.yml
+  tags: [gateway]

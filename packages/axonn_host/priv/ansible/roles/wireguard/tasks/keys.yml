@@ -1,0 +1,45 @@
+- name: Read-back, this host has a tunnel address
+  ansible.builtin.assert:
+    that: axonn_wg_address | default('') | length > 0
+    fail_msg: no axonn_wg_address for {{ inventory_hostname }} in the inventory
+    quiet: true
+
+- name: WireGuard tools are installed
+  ansible.builtin.apt:
+    name: wireguard-tools
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: The key directory
+  ansible.builtin.file:
+    path: "{{ axonn_wg_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0700"
+
+- name: The private key, generated on this host and never copied off it
+  ansible.builtin.shell:
+    cmd: umask 077 && wg genkey > {{ axonn_wg_key }}
+    creates: "{{ axonn_wg_key }}"
+
+- name: The public key
+  ansible.builtin.shell:
+    cmd: wg pubkey < {{ axonn_wg_key }}
+  register: axonn_wg_pubkey
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Read-back, the public key derives from the private key
+  ansible.builtin.assert:
+    that: axonn_wg_pubkey.stdout | default('') | length == 44
+    fail_msg: "no public key from {{ axonn_wg_key }} ({{ axonn_wg_pubkey.stderr | default('') }})"
+    quiet: true
+  when: not ansible_check_mode
+
+- name: The public key its peers name
+  ansible.builtin.set_fact:
+    axonn_wg_public_key: "{{ axonn_wg_pubkey.stdout }}"
+  when: axonn_wg_pubkey.stdout | default('') | length == 44

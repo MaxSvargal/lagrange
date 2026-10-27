@@ -1,0 +1,10 @@
+# deployment/FR-006. Written by ops/ansible/site.yml.
+#
+# The presence of this file is the single documented switch that turns the
+# contract production-host capability on. It means: the Ansible playbook
+# has converged this host. It does not mean the host is serving, and it is not
+# a claim about any other host.
+#
+# Remove it and "mix openspec.ash.verify" stops grading the host graders and
+# says so (exit 3, "cannot grade on this host").
+provisioned_by=ops/ansible/site.yml

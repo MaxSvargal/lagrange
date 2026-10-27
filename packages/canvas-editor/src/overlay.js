@@ -51,7 +51,15 @@ const ACTIONS = [
 const BAR_HEIGHT = 40
 
 const CSS = `
-:host { all: initial; }
+:host { all: initial; color-scheme: light; --surface: #fff; --ink: #37352f; --ink-muted: rgba(55,53,47,.65);
+  --ink-faint: rgba(55,53,47,.5); --wash: rgba(55,53,47,.08); --wash-strong: rgba(55,53,47,.16); --well: rgba(55,53,47,.06);
+  --shadow: 0 0 0 1px rgba(15,15,15,.06), 0 3px 6px rgba(15,15,15,.1), 0 9px 24px rgba(15,15,15,.18); }
+@media (prefers-color-scheme: dark) {
+  :host { color-scheme: dark; --surface: #2f2f2f; --ink: rgba(255,255,255,.88); --ink-muted: rgba(255,255,255,.6);
+    --ink-faint: rgba(255,255,255,.45); --wash: rgba(255,255,255,.08); --wash-strong: rgba(255,255,255,.14);
+    --well: rgba(255,255,255,.06);
+    --shadow: 0 0 0 1px rgba(255,255,255,.08), 0 3px 6px rgba(0,0,0,.3), 0 9px 24px rgba(0,0,0,.45); }
+}
 .layer { position: fixed; inset: 0; pointer-events: none; }
 .box { position: fixed; box-sizing: border-box; pointer-events: none; display: none; }
 .hover { outline: 1px dashed #3b82f6; outline-offset: -1px; }
@@ -65,41 +73,48 @@ const CSS = `
   background: #fff; border: 1.5px solid #2563eb; border-radius: 2px; pointer-events: auto; display: none; }
 .bar { position: fixed; display: none; align-items: center; gap: 2px; padding: 4px; box-sizing: border-box;
   height: 40px; max-width: calc(100vw - 8px); overflow-x: auto; scrollbar-width: none;
-  background: #fff; color: #37352f; border-radius: 8px; pointer-events: auto; white-space: nowrap;
+  background: var(--surface); color: var(--ink); border-radius: 8px; pointer-events: auto; white-space: nowrap;
   font: 500 13px/20px system-ui, sans-serif;
-  box-shadow: 0 0 0 1px rgba(15,15,15,.06), 0 3px 6px rgba(15,15,15,.1), 0 9px 24px rgba(15,15,15,.18); }
+  box-shadow: var(--shadow); }
 .bar button { all: unset; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
   box-sizing: border-box; height: 32px; min-width: 32px; padding: 0 8px; border-radius: 6px; cursor: pointer;
   color: inherit; font: inherit; }
-.bar button:hover { background: rgba(55,53,47,.08); }
-.bar button:active { background: rgba(55,53,47,.16); }
+.bar button:hover { background: var(--wash); }
+.bar button:active { background: var(--wash-strong); }
 .bar button:focus-visible { outline: 2px solid #2383e2; outline-offset: -2px; }
 .bar button[aria-pressed="true"] { color: #2383e2; background: rgba(35,131,226,.12); }
 .bar button[disabled] { opacity: .35; cursor: default; background: none; }
 .bar [hidden] { display: none !important; }
 .bar svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2;
   stroke-linecap: round; stroke-linejoin: round; flex: none; }
-.bar .sep { width: 1px; height: 20px; margin: 0 4px; background: rgba(55,53,47,.16); flex: none; }
-.bar .tag { padding: 0 8px; color: rgba(55,53,47,.65); font: 500 12px/20px ui-monospace, SFMono-Regular, Menlo, monospace; }
+.bar .sep { width: 1px; height: 20px; margin: 0 4px; background: var(--wash-strong); flex: none; }
+.bar .tag { padding: 0 8px; color: var(--ink-muted); font: 500 12px/20px ui-monospace, SFMono-Regular, Menlo, monospace; }
 .bar .danger:hover { color: #eb5757; background: rgba(235,87,87,.1); }
 .bar form { display: flex; align-items: center; gap: 4px; margin: 0; }
 .bar input { all: unset; box-sizing: border-box; height: 32px; width: 240px; padding: 0 8px; border-radius: 6px;
-  background: rgba(55,53,47,.06); color: inherit; font: 400 13px/20px system-ui, sans-serif; }
+  background: var(--well); color: inherit; font: 400 13px/20px system-ui, sans-serif; }
 .bar input:focus { outline: 2px solid #2383e2; outline-offset: -2px; }
 .menu { position: fixed; display: none; flex-direction: column; gap: 8px; width: 320px; max-width: calc(100vw - 8px);
-  padding: 8px; box-sizing: border-box; background: #fff; color: #37352f; border-radius: 8px; pointer-events: auto;
+  padding: 8px; box-sizing: border-box; background: var(--surface); color: var(--ink); border-radius: 8px; pointer-events: auto;
   font: 400 13px/20px system-ui, sans-serif;
-  box-shadow: 0 0 0 1px rgba(15,15,15,.06), 0 3px 6px rgba(15,15,15,.1), 0 9px 24px rgba(15,15,15,.18); }
+  box-shadow: var(--shadow); }
 .menu textarea { all: unset; box-sizing: border-box; width: 100%; min-height: 64px; padding: 6px 8px; border-radius: 6px;
-  background: rgba(55,53,47,.06); white-space: pre-wrap; font: inherit; }
+  background: var(--well); white-space: pre-wrap; font: inherit; }
 .menu textarea:focus { outline: 2px solid #2383e2; outline-offset: -2px; }
 .menu .choices { display: flex; gap: 4px; }
 .menu .choices button { all: unset; box-sizing: border-box; height: 28px; padding: 0 10px; border-radius: 6px; cursor: pointer; }
-.menu .choices button:hover { background: rgba(55,53,47,.08); }
+.menu .choices button:hover { background: var(--wash); }
 .menu .choices button[aria-pressed="true"] { color: #2383e2; background: rgba(35,131,226,.12); }
 .menu .said { color: #eb5757; }
-.menu .hint { color: rgba(55,53,47,.5); font-size: 12px; }
+.menu .hint { color: var(--ink-faint); font-size: 12px; }
+.menu .send { all: unset; box-sizing: border-box; align-self: flex-end; height: 28px; padding: 0 12px; border-radius: 6px;
+  cursor: pointer; color: #fff; background: #2383e2; font-weight: 500; }
+.menu .send:hover { background: #1b6ec2; }
 .menu [hidden] { display: none !important; }
+.veil::after { content: attr(data-label); position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+  max-width: 90%; padding: 2px 8px; border-radius: 999px; background: #111827; color: #fff;
+  font: 500 12px/18px system-ui, sans-serif; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.veil:not([data-label])::after { content: none; }
 .veil { background: rgba(255,255,255,.45); outline: 2px dashed #2383e2; outline-offset: -2px;
   background-image: linear-gradient(90deg, transparent, rgba(35,131,226,.18), transparent);
   background-size: 200% 100%; animation: veil 1.2s linear infinite; }
@@ -110,6 +125,34 @@ const CSS = `
 `
 
 export const HANDLES = ["nw", "n", "ne", "e", "se", "s", "sw", "w"]
+
+export const HANDLE_SIZE = 8
+const SMALL = 32
+const MIN_HANDLE = 5
+
+// Where the handles of a selection's rect go: the size shrinks with the
+// element, below `SMALL` they stand outside the box, and an edge handle is left
+// out when its side cannot hold one.
+export function handleLayout(rect) {
+  const { left, top, width, height } = rect
+  const smaller = Math.min(width, height)
+  const size = Math.max(MIN_HANDLE, Math.min(HANDLE_SIZE, Math.round(smaller / 4)))
+  const outside = smaller < SMALL
+  const gap = outside ? size / 2 + 1 : 0
+  const right = left + width
+  const bottom = top + height
+  const middleX = left + width / 2
+  const middleY = top + height / 2
+  const wide = width >= size * 4
+  const tall = height >= size * 4
+  const points = {
+    nw: [left - gap, top - gap], ne: [right + gap, top - gap],
+    se: [right + gap, bottom + gap], sw: [left - gap, bottom + gap]
+  }
+  if (wide) { points.n = [middleX, top - gap]; points.s = [middleX, bottom + gap] }
+  if (tall) { points.e = [right + gap, middleY]; points.w = [left - gap, middleY] }
+  return { size, outside, points }
+}
 
 const CURSORS = { nw: "nwse-resize", se: "nwse-resize", ne: "nesw-resize", sw: "nesw-resize", n: "ns-resize", s: "ns-resize", e: "ew-resize", w: "ew-resize" }
 
@@ -257,8 +300,19 @@ export function createOverlay(doc, { onHandle } = {}) {
   menu.appendChild(choiceRow)
   const hint = doc.createElement("div")
   hint.className = "hint"
-  hint.textContent = "⌘↵ to send · Esc to close"
+  hint.textContent = "↵ to send · Shift+↵ for a new line · Esc to close"
   menu.appendChild(hint)
+  const send = doc.createElement("button")
+  send.type = "button"
+  send.className = "send"
+  send.textContent = "Send"
+  send.addEventListener("mousedown", (event) => { event.preventDefault(); event.stopPropagation() })
+  send.addEventListener("click", (event) => {
+    event.preventDefault()
+    event.stopPropagation()
+    closePrompt("submit")
+  })
+  menu.appendChild(send)
   let promptState = null
   const shield = (event) => { event.stopPropagation() }
   menu.addEventListener("pointerdown", shield)
@@ -311,9 +365,9 @@ export function createOverlay(doc, { onHandle } = {}) {
   field.addEventListener("keydown", (event) => {
     event.stopPropagation()
     if (event.key === "Escape") { event.preventDefault(); closePrompt("close"); return }
-    if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) {
+    if (event.key === "Enter" && !event.shiftKey && !event.isComposing) {
       event.preventDefault()
-      if (field.value.trim() !== "") { closePrompt("submit") }
+      closePrompt("submit")
     }
   })
 
@@ -467,20 +521,21 @@ export function createOverlay(doc, { onHandle } = {}) {
       mirror("selected", rect ? address ?? "" : null)
       mirror("selected-label", rect ? text : null)
       mirror("selected-box", box(rect))
-      const points = rect && resizable ? {
-        nw: [rect.left, rect.top], n: [rect.left + rect.width / 2, rect.top], ne: [rect.left + rect.width, rect.top],
-        e: [rect.left + rect.width, rect.top + rect.height / 2], se: [rect.left + rect.width, rect.top + rect.height],
-        s: [rect.left + rect.width / 2, rect.top + rect.height], sw: [rect.left, rect.top + rect.height],
-        w: [rect.left, rect.top + rect.height / 2]
-      } : null
+      const layout = rect && resizable ? handleLayout(rect) : null
+      const shown = layout ? HANDLES.filter((name) => layout.points[name]) : []
       handles.forEach((handle, i) => {
-        if (!points) { handle.style.display = "none"; return }
-        const [x, y] = points[HANDLES[i]]
+        const at = layout && layout.points[HANDLES[i]]
+        if (!at) { handle.style.display = "none"; return }
         handle.style.display = "block"
-        handle.style.left = `${x}px`
-        handle.style.top = `${y}px`
+        handle.style.left = `${at[0]}px`
+        handle.style.top = `${at[1]}px`
+        handle.style.width = `${layout.size}px`
+        handle.style.height = `${layout.size}px`
+        handle.style.margin = `${-layout.size / 2}px 0 0 ${-layout.size / 2}px`
       })
-      mirror("handles", points ? HANDLES.length : null)
+      mirror("handles", layout ? shown.length : null)
+      mirror("handle-size", layout ? layout.size : null)
+      mirror("handles-outside", layout && layout.outside ? "" : null)
     },
 
     group(rects) {
@@ -522,6 +577,9 @@ export function createOverlay(doc, { onHandle } = {}) {
       said.hidden = !(spec.unavailable || spec.notice)
       field.hidden = Boolean(spec.unavailable)
       hint.hidden = Boolean(spec.unavailable)
+      send.hidden = Boolean(spec.unavailable)
+      send.textContent = spec.send || "Send"
+      hint.textContent = spec.hint || "↵ to send · Shift+↵ for a new line · Esc to close"
       field.placeholder = spec.placeholder || ""
       field.setAttribute("aria-label", spec.placeholder || spec.id)
       field.value = spec.text || ""
@@ -539,7 +597,10 @@ export function createOverlay(doc, { onHandle } = {}) {
     // `entries` are `{address, rect}` of the elements the host marked pending.
     pending(entries) {
       while (veils.length < entries.length) { veils.push(part("box veil")) }
-      veils.forEach((el, i) => place(el, entries[i] ? entries[i].rect : null))
+      veils.forEach((el, i) => {
+        place(el, entries[i] ? entries[i].rect : null)
+        if (entries[i] && entries[i].label) { el.setAttribute("data-label", entries[i].label) } else { el.removeAttribute("data-label") }
+      })
       mirror("pending", entries.length > 0 ? entries.map((e) => e.address).join(" ") : null)
     },
 

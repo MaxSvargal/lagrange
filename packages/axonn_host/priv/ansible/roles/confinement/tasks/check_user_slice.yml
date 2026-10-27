@@ -1,0 +1,32 @@
+- name: A scratch directory for the sandbox slice under check
+  ansible.builtin.file:
+    path: /run/axonn-slice-check
+    state: directory
+    mode: "0755"
+  changed_when: false
+  check_mode: false
+
+- name: The sandbox slice rendered for the check
+  ansible.builtin.template:
+    src: "user-axonn-sandbox.slice.j2"
+    dest: /run/axonn-slice-check/axonn-sandbox.slice
+    mode: "0644"
+  changed_when: false
+  check_mode: false
+
+- name: Refuse a sandbox slice the user manager cannot load for {{ axonn_slice_account }}
+  ansible.builtin.command: systemd-analyze --user verify /run/axonn-slice-check/axonn-sandbox.slice
+  become: true
+  become_user: "{{ axonn_slice_account }}"
+  environment:
+    XDG_RUNTIME_DIR: "/run/user/{{ axonn_slice_uid }}"
+  changed_when: false
+  check_mode: false
+  when: axonn_slice_runtime.stat.exists
+
+- name: Remove the scratch directory
+  ansible.builtin.file:
+    path: /run/axonn-slice-check
+    state: absent
+  changed_when: false
+  check_mode: false

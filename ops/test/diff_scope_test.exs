@@ -203,11 +203,23 @@ defmodule Ops.DiffScopeTest do
   test "ansible-lint runs when the Ansible tree or its script changes" do
     read = fn _ -> {:ok, ""} end
 
-    assert plan("ansible_lint", ["ops/ansible/roles/base/tasks/main.yml"], read) ==
+    assert plan("ansible_lint", ["packages/axonn_host/priv/ansible/roles/base/tasks/main.yml"], read) ==
              {:run, []}
 
     assert plan("ansible_lint", ["ops/scripts/ansible-lint.sh"], read) == {:run, []}
     assert plan("ansible_lint", ["ops/host/deploy.sh", "mix.exs"], read) == :skip
+  end
+
+  @tag subject: "Ops.DiffScope/prewarm-lock-runs-on-its-inputs"
+  test "the prewarm lock check runs when the prebuilt inputs, the pin or the build script change" do
+    read = fn _ -> {:ok, ""} end
+
+    for path <- ~w(docker/sandbox-prewarm/mix.exs docker/sandbox-prewarm/mix.lock mise.toml
+                   ops/ansible/roles/runtime/files/prewarm-build.sh) do
+      assert plan("prewarm_lock", [path], read) == {:run, []}
+    end
+
+    assert plan("prewarm_lock", ["ops/host/deploy.sh"], read) == :skip
   end
 
   @tag subject: "Ops.DiffScope/skill-budget-runs-on-skills"

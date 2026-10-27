@@ -1,0 +1,86 @@
+- name: The subordinate id range for the serving account
+  ansible.builtin.lineinfile:
+    path: "{{ item }}"
+    regexp: "^axonn:"
+    line: "axonn:{{ axonn_subid_start }}:{{ axonn_subid_count }}"
+    create: true
+    owner: root
+    group: root
+    mode: "0644"
+  loop: [/etc/subuid, /etc/subgid]
+
+- name: The serving account lingers, so its user manager and /run/user exist without a login
+  ansible.builtin.command:
+    cmd: loginctl enable-linger axonn
+    creates: /var/lib/systemd/linger/axonn
+
+- name: The user manager runs
+  ansible.builtin.systemd_service:
+    name: "user@{{ axonn_uid }}.service"
+    state: started
+
+- name: The runtime directory the unit's XDG_RUNTIME_DIR names
+  ansible.builtin.stat:
+    path: "/run/user/{{ axonn_uid }}"
+  register: axonn_user_runtime
+
+- name: Read-back, /run/user/uid is present
+  ansible.builtin.assert:
+    that: axonn_user_runtime.stat.exists
+    fail_msg: >-
+      /run/user/{{ axonn_uid }} is absent, so XDG_RUNTIME_DIR names nothing
+      and systemd-run --user has no bus
+    quiet: true
+
+- name: Dropping to a second uid inside the serving account's own user namespace
+  ansible.builtin.command: >-
+    /usr/local/bin/axonn-as -n {{ axonn_accounts.serve.name }} unshare --user --map-auto --map-root-user
+    setpriv --reuid=1000 --regid=1000 --clear-groups id -u
+  register: axonn_privsep
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Read-back, setpriv --reuid=1000 inside the namespace reports 1000
+  ansible.builtin.assert:
+    that: axonn_privsep.stdout == '1000'
+    fail_msg: >-
+      axonn cannot drop to a second uid inside its own user namespace
+      (got: {{ axonn_privsep.stdout }}{{ axonn_privsep.stderr }}); this is exactly the call
+      the sandbox launcher makes per sandbox
+    quiet: true
+
+- name: Compose bwrap inside the user namespace
+  ansible.builtin.command: >-
+    /usr/local/bin/axonn-as -n {{ axonn_accounts.serve.name }} unshare --user --map-root-user bwrap --dev-bind / / -- /bin/true
+  register: axonn_bwrap_in_userns
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Read-back, bwrap composes inside the user namespace
+  ansible.builtin.assert:
+    that: axonn_bwrap_in_userns.rc == 0
+    fail_msg: "bwrap does not compose inside axonn's user namespace (got: {{ axonn_bwrap_in_userns.stderr }})"
+    quiet: true
+
+- name: A user scope with a memory limit
+  ansible.builtin.shell:
+    cmd: >-
+      /usr/local/bin/axonn-as -n {{ axonn_accounts.serve.name }} env XDG_RUNTIME_DIR=/run/user/{{ axonn_uid }}
+      systemd-run --user --scope --quiet -p MemoryMax=64M --
+      sh -c 'cat "/sys/fs/cgroup$(cut -d: -f3 </proc/self/cgroup)/memory.max"'
+    executable: /bin/bash
+  register: axonn_user_scope_memory
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Read-back, the scope reports the limit from inside itself
+  ansible.builtin.assert:
+    that: axonn_user_scope_memory.stdout == '67108864'
+    fail_msg: >-
+      a --user scope did not apply MemoryMax for axonn (read back:
+      {{ axonn_user_scope_memory.stdout }}{{ axonn_user_scope_memory.stderr }}); a per-sandbox
+      memory bound would be accepted and not enforced
+    quiet: true

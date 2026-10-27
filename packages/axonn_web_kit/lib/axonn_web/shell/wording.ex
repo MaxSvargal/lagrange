@@ -649,12 +649,82 @@ defmodule AxonnWeb.Shell.Wording do
     case get(payload, "state") do
       "approved" -> gettext("Approved")
       "rejected" -> gettext("Sent back for changes")
+      "decided" -> gettext("Decided")
+      "expired" -> gettext("No answer came in time")
+      "cancelled" -> gettext("The question was withdrawn")
       nil -> gettext("Decided")
       state -> gettext("Decision: %{state}", state: humanise(state))
     end
   end
 
+  defp sentence("check_judged", payload) do
+    check = payload |> get("check") |> to_string() |> humanise()
+
+    case {get(payload, "verdict"), blocking?(payload)} do
+      {"passed", _} ->
+        gettext("Check passed: %{check}", check: check)
+
+      {"failed", false} ->
+        gettext("Check found a problem, the run goes on: %{check}", check: check)
+
+      {"failed", _} ->
+        gettext("Check found a problem: %{check}", check: check)
+
+      {"not_run", _} ->
+        gettext("Check could not run: %{check}", check: check)
+
+      _other ->
+        gettext("Checked: %{check}", check: check)
+    end
+  end
+
+  defp sentence("phase_changed", payload) do
+    case get(payload, "to") do
+      "planning" -> gettext("Planning the designs")
+      "producing" -> gettext("Making the designs")
+      "choosable" -> gettext("The designs are ready to choose from")
+      "chosen" -> gettext("A design was chosen")
+      "exhausted" -> gettext("No more designs can be made")
+      _ended -> gettext("The design step ended")
+    end
+  end
+
+  defp sentence("stage_skipped", payload),
+    do: gettext("%{stage} was skipped", stage: stage(payload))
+
+  defp sentence("artifact_recorded", _payload), do: gettext("Recorded a result")
+
+  defp sentence("tool_withheld", payload) do
+    case get(payload, "tool") do
+      "WebFetch" -> gettext("Reading web pages is not available to this run")
+      _other -> gettext("A tool is not available to this run")
+    end
+  end
+
+  defp sentence("page_set_bound_raised", payload),
+    do:
+      gettext("Asked for more pages than one request makes (%{bound} at most)",
+        bound: get(payload, "bound")
+      )
+
+  defp sentence("declaration_read_as", _payload),
+    do: gettext("Carried on at the step that replaced a retired one")
+
+  defp sentence("step_compensated", payload),
+    do: gettext("Undid a step (%{step})", step: humanise(get(payload, "step") || ""))
+
+  defp sentence("compensation_failed", payload),
+    do:
+      gettext("Could not undo a step (%{step}); it needs a person",
+        step: humanise(get(payload, "step") || "")
+      )
+
+  defp sentence("signal_received", _payload), do: gettext("Received a signal")
+
   defp sentence(kind, _payload), do: String.capitalize(humanise(kind))
+
+  defp blocking?(payload),
+    do: false not in [Map.get(payload, "blocking"), Map.get(payload, :blocking)]
 
   defp dropped_check(%{"replaced" => true}), do: gettext("Corrected a check that was wrong")
 
@@ -670,6 +740,9 @@ defmodule AxonnWeb.Shell.Wording do
 
       "api_retry" ->
         retry(payload)
+
+      "init" ->
+        gettext("Agent session started")
 
       "compact_boundary" ->
         gettext("Condensed the earlier conversation to keep going")
@@ -699,6 +772,9 @@ defmodule AxonnWeb.Shell.Wording do
 
       "failed" ->
         gettext("Run stopped%{why}", why: failure(payload)) <> carry_on(payload, panes)
+
+      "expired" ->
+        gettext("Run expired") <> failure(payload)
 
       state ->
         gettext("Run %{how}", how: humanise(state || "ended")) <> failure(payload)

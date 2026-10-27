@@ -1,0 +1,11 @@
+# Managed by Ansible (role backups).
+[Unit]
+Description=Schedule: {{ item.0.description }}
+
+[Timer]
+OnCalendar={{ item.0.calendar }}
+Persistent=true
+RandomizedDelaySec=0
+
+[Install]
+WantedBy=timers.target

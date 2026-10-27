@@ -1,0 +1,29 @@
+- name: The journal is persistent and capped
+  ansible.builtin.copy:
+    src: journald-10-axonn.conf
+    dest: /etc/systemd/journald.conf.d/10-axonn.conf
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart journald
+
+- name: The journal directory
+  ansible.builtin.file:
+    path: /var/log/journal
+    state: directory
+    mode: "2755"
+    group: systemd-journal
+
+- name: Flush pending handlers before the read-back
+  ansible.builtin.meta: flush_handlers
+
+- name: Read-back, the journal is on disk
+  ansible.builtin.stat:
+    path: /var/log/journal
+  register: axonn_journal_dir
+
+- name: Read-back, /var/log/journal exists
+  ansible.builtin.assert:
+    that: axonn_journal_dir.stat.isdir
+    fail_msg: journal is not persistent (still in /run)
+    quiet: true

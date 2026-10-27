@@ -1,0 +1,8 @@
+profile: production
+exclude_paths:
+  - .collections/
+  - molecule/
+skip_list:
+  - yaml[line-length]
+  - var-naming[no-role-prefix]
+  - no-handler

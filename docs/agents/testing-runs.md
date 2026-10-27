@@ -9,7 +9,7 @@ run hangs, or before recording a speed. The run table is in
 **A test file runs when what it loads changed** (`testing/FR-001` to
 `FR-004`). `Gatehouse.Tests.Closure` gives each test file a closure: the
 test, every file defining a module it names (transitively), `mix.lock`,
-`config/`, the migrations and the test helpers. A port in `ops/ports.exs` is
+`config/`, the migrations and the test helpers. A port in `ops/engine_ports.exs` is
 crossed only to the implementation `config/test.exs` names. A pass is
 recorded under the hash of the closure in
 `$(git rev-parse --git-common-dir)/axonn-test-passes`, shared by every
@@ -97,6 +97,28 @@ false` would run in no shard at all.
   started and halts. Its ceiling is 900 000 ms, or 1 800 000 ms under
   `AXONN_INTEGRATION_CLI=1`; `AXONN_TEST_SILENCE_MS` overrides it for one
   run, and `0` turns it off.
+
+## A browser step that failed
+
+* **Read the server errors under the message first.** Every
+  `AxonnWeb.BrowserCase` failure lists the error reports logged since its
+  test began (`AxonnWeb.TestSupport.ServerCrashes`): a LiveView that
+  crash-loops on mount looks, from the page, like a predicate that never
+  comes true. (check: apps/axonn_web/test/support/server_crashes.ex)
+* **A nested LiveView gets its parent's assigns on the dead render only.**
+  `assign_new` shares them once; the connected mount sees only `:session`,
+  and a page reached by live navigation never had a dead render. Pass what
+  the child rebinds in `:session`, as
+  `OrganizationSettingsLive.Embedded.session/1` does.
+  (check: apps/axonn_web/test/axonn_web/live/organization_settings_test.exs)
+* **`document.documentElement.lang` does not follow live navigation**;
+  assert on the control's own state, such as `aria-checked`.
+  (check: apps/axonn_web/test/axonn_web/browser/keyboard_test.exs)
+
+A browser log holds NUL bytes: send it to a file and read it with
+`LC_ALL=C grep -a`. The browser serves `priv/static`, so `mix assets.build`
+follows a CSS or JS change. The reference-parity step writes its
+screenshots to `${TMPDIR}reference-parity`.
 
 ## Tracing is a switch, not a tier
 

@@ -1,0 +1,104 @@
+#!/usr/bin/env python3
+"""Run the playbook in check mode and write the drift summary as JSON."""
+
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+from datetime import datetime, timezone
+
+
+def findings(result):
+    found = []
+    for play in result.get("plays", []):
+        for task in play.get("tasks", []):
+            name = task.get("task", {}).get("name", "")
+            role, _, title = name.partition(" : ")
+            if not title:
+                role, title = "", name
+            for host in task.get("hosts", {}).values():
+                if host.get("changed") or host.get("failed"):
+                    found.append(
+                        {
+                            "role": role,
+                            "task": title,
+                            "status": "failed" if host.get("failed") else "changed",
+                            "diff": diff_text(host),
+                            "msg": str(host.get("msg", "")),
+                        }
+                    )
+    return found
+
+
+def diff_text(host):
+    diffs = host.get("diff", [])
+    if isinstance(diffs, dict):
+        diffs = [diffs]
+    return "\n".join(
+        d.get("prepared") or str(d.get("before", "")) + str(d.get("after", ""))
+        for d in diffs
+        if isinstance(d, dict)
+    )
+
+
+def summary(result, tree_error=None):
+    found = findings(result)
+    if tree_error:
+        found.append({"role": "", "task": "ansible-playbook", "status": "failed", "diff": "", "msg": tree_error})
+    return {
+        "checked_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "changed": sum(1 for f in found if f["status"] == "changed"),
+        "failed": sum(1 for f in found if f["status"] == "failed"),
+        "findings": found,
+    }
+
+
+def run(tree, playbook):
+    env = dict(
+        os.environ,
+        ANSIBLE_STDOUT_CALLBACK="ansible.posix.json",
+        ANSIBLE_LOAD_CALLBACK_PLUGINS="1",
+        ANSIBLE_CALLBACKS_ENABLED="",
+    )
+    path = os.path.join(tree, playbook)
+    proc = subprocess.run(
+        [
+            "ansible-playbook",
+            "--limit",
+            os.environ["AXONN_DRIFT_HOST"],
+            "--connection=local",
+            "--check",
+            "--diff",
+            os.path.basename(path),
+        ],
+        cwd=os.path.dirname(path),
+        env=env,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    try:
+        return json.loads(proc.stdout), None
+    except json.JSONDecodeError:
+        return {}, (proc.stderr or proc.stdout)[-2000:] or "ansible-playbook produced no result"
+
+
+def main():
+    tree, playbook, out = sys.argv[1:4]
+    result, error = (json.load(open(sys.argv[4])), None) if len(sys.argv) > 4 else run(tree, playbook)
+    body = json.dumps(summary(result, error), indent=2)
+    fd, tmp = tempfile.mkstemp(dir=os.path.dirname(out))
+    with os.fdopen(fd, "w") as handle:
+        handle.write(body)
+    os.chmod(tmp, 0o640)
+    try:
+        shutil.chown(tmp, group="axonn")
+    except LookupError:
+        pass
+    os.replace(tmp, out)
+
+
+if __name__ == "__main__":
+    main()

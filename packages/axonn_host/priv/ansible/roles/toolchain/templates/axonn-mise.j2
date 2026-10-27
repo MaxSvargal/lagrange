@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+# Managed by ops/ansible (role toolchain).
+#
+# Run a command under the pinned toolchain as the calling account:  axonn-mise mix release
+exec {{ axonn_toolchain_as }} -s "$@"

@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+set -uo pipefail
+ports="${AXONN_READY_PORTS:-{% for slot, row in axonn_slot_table | dictsort %}{{ row.port_base + 1 }}{{ ' ' if not loop.last else '' }}{% endfor %}}"
+tries="${AXONN_READY_TRIES:-120}"
+for _ in $(seq 1 "$tries"); do
+	for port in $ports; do
+		code="$(curl -sS --max-time 2 -o /dev/null -w "%{http_code}" \
+			"http://127.0.0.1:${port}/internal/tls/authorize?domain=readiness.invalid" 2>/dev/null)"
+		if [[ "$code" =~ ^[2345] ]]; then
+			echo "ask endpoint answering on ${port}"
+			exit 0
+		fi
+	done
+	sleep 1
+done
+echo "no slot's ask endpoint (127.0.0.1: ${ports}) answered within ${tries}s" >&2
+exit 1
