@@ -59,6 +59,29 @@ defmodule KitTest.Notes do
 
   resources do
     resource KitTest.Note
+    resource KitTest.Label
+  end
+end
+
+defmodule KitTest.Label do
+  @moduledoc false
+  use Ash.Resource, domain: KitTest.Notes, data_layer: Ash.DataLayer.Ets
+
+  ets do
+    private? true
+  end
+
+  actions do
+    defaults [:read]
+  end
+
+  attributes do
+    uuid_primary_key :id
+    attribute :name, :string, allow_nil?: false, public?: true
+  end
+
+  identities do
+    identity :unique_name, [:name], pre_check_with: KitTest.Notes
   end
 end
 
