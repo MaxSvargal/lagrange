@@ -13,7 +13,7 @@
 - name: The mise apt source
   ansible.builtin.copy:
     dest: "{{ axonn_mise_list }}"
-    content: "deb [signed-by={{ axonn_mise_keyring }} arch=amd64] https://mise.jdx.dev/deb stable main\n"
+    content: "deb [signed-by={{ axonn_mise_keyring }} arch={{ 'arm64' if ansible_facts.architecture == 'aarch64' else 'amd64' }}] https://mise.jdx.dev/deb stable main\n"
     owner: root
     group: root
     mode: "0644"
@@ -143,6 +143,18 @@
     owner: root
     group: root
     mode: "0755"
+
+- name: Hex and rebar in the pinned Elixir's MIX_HOME, which every account's mix reads
+  ansible.builtin.command:
+    argv:
+      - "{{ axonn_toolchain_as }}"
+      - "{{ axonn_toolchain_owner }}"
+      - sh
+      - -c
+      - mix local.hex --force --if-missing && mix local.rebar --force --if-missing
+    chdir: "{{ axonn_toolchain_root }}"
+    creates: "{{ axonn_mise_data }}/installs/elixir/{{ axonn_toolchain_pins.elixir }}/.mix/archives"
+  when: "'elixir' in axonn_toolchain_tools"
 
 - name: The wrapper that runs a command under the pinned toolchain
   ansible.builtin.template:

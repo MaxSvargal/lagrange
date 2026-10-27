@@ -10,8 +10,8 @@ defmodule Gatehouse.Tests.Recorder do
   passes in two lanes, each excluding the other's part, and is recorded once
   both parts have passed. A file every test
   of which was excluded or skipped is recorded as a skip, which `mix
-  gatehouse.affected` does not select again and which is never a closure miss. Every file a test
-  ran in, `machine_global` ones too, has its modules' wall time recorded
+  gatehouse.affected` does not select again and which is never a closure miss. Every file whose
+  tests ran and none failed, `machine_global` ones too, has its modules' wall time recorded
   (`Gatehouse.Tests.Store.record_duration/4`); each test that passed or failed has its own
   (`Gatehouse.Tests.Store.record_test_durations/3`).
   """
@@ -133,7 +133,7 @@ defmodule Gatehouse.Tests.Recorder do
     end
 
     for {file, entry} <- files,
-        entry.passed + entry.failed > 0,
+        entry.passed > 0 and entry.failed == 0,
         ms = times[file] do
       tier = if "global" in entry.parts, do: :machine_global, else: :plain
       Gatehouse.Tests.Store.record_duration(store, Path.relative_to(file, run.root), tier, ms)

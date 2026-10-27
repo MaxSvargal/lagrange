@@ -5,7 +5,8 @@
 #
 #   build SHA            as axonn-ci, in a checkout of SHA: assemble the
 #                        release, with its own ops/ansible, into releases/SHA
-#                        and print its digest
+#                        and print its digest; build the locked ex_sandbox's
+#                        gateway release when the gateway root has none
 #   activate SHA DIGEST  as axonn-deploy: seal releases/SHA into deployed/SHA,
 #                        refuse a copy whose digest differs, probe a sandbox
 #                        launch, run setup from it in the idle slot, start the
@@ -60,6 +61,9 @@ SLOTS=(a b)
 SLOT_ENV="${AXONN_SLOT_ENV:-/etc/axonn}"
 HEALTH_WINDOW="${AXONN_HEALTH_WINDOW:-120}"
 EDGE_SETTLE="${AXONN_EDGE_SETTLE:-2}"
+
+# shellcheck source=packages/axonn_host/priv/bin/gateway.sh
+. "$(dirname -- "${BASH_SOURCE[0]}")/gateway.sh"
 
 say() { printf 'release: %s\n' "$*" >&2; }
 die() {
@@ -155,6 +159,23 @@ in_build_slice() {
 	grep -q '/axonn-build\.slice/' "${AXONN_SELF_CGROUP:-/proc/self/cgroup}"
 }
 
+build_gateway() {
+	local id work
+	id="$(gateway_id .)" || return 0
+	[ ! -x "$GATEWAY_ROOT/$id/bin/ex_sandbox_gateway" ] || return 0
+	if [ ! -w "$GATEWAY_ROOT" ]; then
+		say "$GATEWAY_ROOT is not writable; gateway release $id not built (converge the host with --tags gateway)"
+		return 0
+	fi
+	work="$(mktemp -d)"
+	cp -a deps/ex_sandbox/. "$work/"
+	rm -rf -- "$GATEWAY_ROOT/.$id.tmp"
+	(cd "$work" && mix deps.get --only prod >&2 && mix release ex_sandbox_gateway --overwrite --path "$GATEWAY_ROOT/.$id.tmp" >&2)
+	rm -rf -- "$work"
+	mv -- "$GATEWAY_ROOT/.$id.tmp" "$GATEWAY_ROOT/$id"
+	say "gateway release $id built"
+}
+
 cmd_build() {
 	local sha="$1" staged tmp commit
 	valid_sha "$sha" || die "not a full commit id: $sha"
@@ -168,6 +189,12 @@ cmd_build() {
 	rm -rf -- "$tmp"
 
 	export MIX_ENV=prod AXONN_RELEASE_COMMIT="$sha"
+	if [ "$(cat "$staged/COMMIT" 2>/dev/null)" = "$sha" ]; then
+		say "$sha is already built at $staged"
+		build_gateway
+		tree_digest "$staged"
+		return
+	fi
 	mix deps.get --only prod >&2
 	mix compile >&2
 	prune_moved_colocated
@@ -187,6 +214,7 @@ cmd_build() {
 
 	rm -rf -- "$staged"
 	mv -- "$tmp" "$staged"
+	build_gateway
 	cmd_prune_staged
 	tree_digest "$staged"
 }

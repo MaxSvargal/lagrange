@@ -13,7 +13,8 @@ defmodule Gatehouse.Gates do
 
   @doc """
   Runs `steps` and returns a result per step, in list order. A step starts
-  once every step it `needs` or starts `after` has finished, and runs unless
+  once every step it `needs` or starts `after` has finished (a step with
+  `after: []` starts at once and holds back no later step), and runs unless
   a step it `needs` did not pass; steps ready together run side by side, each
   output line prefixed with the step's name (`testing/FR-072`). `opts`:
   `changed:` the changed paths (a scoped step whose scope they cannot affect
@@ -42,7 +43,8 @@ defmodule Gatehouse.Gates do
     steps
     |> Enum.map_reduce(nil, fn step, previous ->
       waits = step.needs ++ (step.after || List.wrap(previous))
-      {{step.name, Enum.filter(waits, &MapSet.member?(names, &1))}, step.name}
+      anchor = if step.after == [], do: previous, else: step.name
+      {{step.name, Enum.filter(waits, &MapSet.member?(names, &1))}, anchor}
     end)
     |> elem(0)
     |> Map.new()

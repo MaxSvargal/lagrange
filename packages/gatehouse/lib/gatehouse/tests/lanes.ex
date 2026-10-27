@@ -58,6 +58,9 @@ defmodule Gatehouse.Tests.Lanes do
     @doc "How many partitions a partitioned lane splits into."
     @callback partitions() :: pos_integer()
 
+    @doc "How many test cases run at once across every lane."
+    @callback cases() :: pos_integer()
+
     @optional_callbacks prepare: 2,
                         compiled: 1,
                         suite_env: 1,
@@ -66,7 +69,8 @@ defmodule Gatehouse.Tests.Lanes do
                         gate_lanes: 1,
                         named_lanes: 2,
                         at_once: 0,
-                        partitions: 0
+                        partitions: 0,
+                        cases: 0
   end
 
   @doc "The lane table module of the project at `root`."
@@ -319,6 +323,22 @@ defmodule Gatehouse.Tests.Lanes do
     end)
   end
 
+  @doc "Runs `fun` holding one of the slots the lanes share, so a suite run beside them counts toward `at_once/1`."
+  def with_slot(table, fun) do
+    slots = lane_slots(at_once(table))
+    send(slots, {:take, self()})
+
+    receive do
+      :slot -> :ok
+    end
+
+    try do
+      fun.()
+    after
+      send(slots, {:give, self()})
+    end
+  end
+
   defp lane_slots(at_once) do
     case Process.whereis(:gatehouse_lane_slots) do
       nil ->
@@ -379,6 +399,20 @@ defmodule Gatehouse.Tests.Lanes do
     if table && function_exported?(table, :partitions, 0),
       do: table.partitions(),
       else: env_count("GATEHOUSE_TEST_PARTITIONS", 4)
+  end
+
+  @doc """
+  The `--max-cases` of one lane: the table's case count, else
+  `GATEHOUSE_TEST_CASES`, else one and a half times the schedulers, shared
+  by the lanes that run at once.
+  """
+  def max_cases(table) do
+    cases =
+      if table && function_exported?(table, :cases, 0),
+        do: table.cases(),
+        else: env_count("GATEHOUSE_TEST_CASES", div(System.schedulers_online() * 3, 2))
+
+    max(div(cases, at_once(table)), 2)
   end
 
   defp env_count(name, default) do
@@ -455,7 +489,7 @@ defmodule Gatehouse.Tests.Lanes do
       if count == 0 do
         []
       else
-        groups = split(files, root, app_dir, durations[tier], count)
+        groups = split(files, root, app_dir, durations[tier], count, max_cases(table))
 
         for {{predicted, files}, index} <- Enum.with_index(groups, 1) do
           lane = if count == 1, do: name, else: "#{name}-#{index}of#{count}"
@@ -467,7 +501,7 @@ defmodule Gatehouse.Tests.Lanes do
           lane_args =
             if count == 1,
               do: args ++ files,
-              else: args ++ ["--max-cases", "#{lane_max_cases()}" | files]
+              else: args ++ ["--max-cases", "#{max_cases(table)}" | files]
 
           lane_env = if count == 1, do: env, else: [{"MIX_TEST_PARTITION", "#{index}"} | env]
 
@@ -478,12 +512,12 @@ defmodule Gatehouse.Tests.Lanes do
     |> Affected.longest_first(Store.durations(store, :lane))
   end
 
-  defp split(files, root, app_dir, durations, count) do
+  defp split(files, root, app_dir, durations, count, max_cases) do
     durations =
       for {test, ms} <- durations, into: %{}, do: {Path.relative_to(test, app_dir), ms}
 
     weighted =
-      Affected.async_weighted(durations, files, Path.expand(app_dir, root), lane_max_cases())
+      Affected.async_weighted(durations, files, Path.expand(app_dir, root), max_cases)
 
     Affected.balanced(files, weighted, count)
   end
@@ -501,8 +535,8 @@ defmodule Gatehouse.Tests.Lanes do
       lanes
       |> Enum.flat_map(fn {name, _app_dir, _args, _env} = lane ->
         case table.split(name) do
-          :serial -> partitioned(lane, serial_partitions(partitions))
-          :partitioned -> partitioned(lane, partitions)
+          :serial -> partitioned(lane, serial_partitions(partitions), max_cases(table))
+          :partitioned -> partitioned(lane, partitions, max_cases(table))
           :single -> [lane]
         end
       end)
@@ -520,18 +554,15 @@ defmodule Gatehouse.Tests.Lanes do
     end)
   end
 
-  @doc "One lane per ExUnit partition, each with its own `MIX_TEST_PARTITION`."
-  def partitioned(lane, 1), do: [lane]
+  defp partitioned(lane, 1, _max_cases), do: [lane]
 
-  def partitioned({name, app_dir, args, env}, count) do
+  defp partitioned({name, app_dir, args, env}, count, max_cases) do
     for index <- 1..count do
       {"#{name}-#{index}of#{count}", app_dir,
-       args ++ ["--partitions", "#{count}", "--max-cases", "#{lane_max_cases()}"],
+       args ++ ["--partitions", "#{count}", "--max-cases", "#{max_cases}"],
        [{"MIX_TEST_PARTITION", "#{index}"} | env]}
     end
   end
-
-  defp lane_max_cases, do: max(div(System.schedulers_online(), 2), 2)
 
   defp serial_partitions(1), do: 1
   defp serial_partitions(partitions), do: div(partitions * 3, 2)

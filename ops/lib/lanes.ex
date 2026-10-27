@@ -76,6 +76,9 @@ defmodule Ops.Lanes do
   def partitions, do: env_count("AXONN_TEST_PARTITIONS", 4)
 
   @impl true
+  def cases, do: env_count("AXONN_TEST_CASES", div(System.schedulers_online() * 3, 2))
+
+  @impl true
   def suite_env("apps/axonn_web"), do: web_env(lane_env())
   def suite_env("packages/" <> _), do: [{"MIX_DEPS_PATH", deps()} | lane_env()]
   def suite_env(_suite), do: lane_env()
