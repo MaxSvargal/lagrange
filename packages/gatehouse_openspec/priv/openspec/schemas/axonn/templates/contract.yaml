@@ -16,7 +16,7 @@
 #   2. THIS FILE IS READ-ONLY TO THE IMPLEMENTING AGENT (Principle X). It
 #      declares intent; the agent supplies implementation. An agent that can
 #      edit its own grading criteria is not being graded. Changing it requires
-#      a Spec Change Request (openspec/templates/scr.md).
+#      a Spec Change Request (gatehouse_openspec's templates/scr.md).
 #
 # Criterion IDs are DERIVED, never authored. verify computes them from
 # structure -- `resource:Axonn.Design.Variant/attribute:label`,

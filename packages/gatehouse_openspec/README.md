@@ -41,3 +41,24 @@ The package claims `openspec:` in `.gatehouse.exs`:
 | `mix gatehouse.openspec.ids` | lists requirement id collisions |
 | `mix gatehouse.openspec.status` | lists, or fixes, change statuses |
 | `mix gatehouse.openspec.id_next CAPABILITY` | prints the next free requirement id |
+
+## Process defaults
+
+`priv/openspec/` holds the process the checks grade: the `axonn` and
+`axonn-minimal` schemas, the `scr.md` and `question.md` templates, and the
+process principles (`principles.md`). A repository states its own principles
+in `openspec/principles.md` and selects a schema in `openspec/config.yaml`.
+
+The `openspec` CLI finds a schema by name only, in `openspec/schemas/<name>/`,
+then `$XDG_DATA_HOME/openspec/schemas/<name>/`, then its own package. It reads
+no path from `config.yaml`. Link the shipped schemas into the project, which
+the CLI accepts as a symlinked directory:
+
+```sh
+ln -s ../deps/gatehouse_openspec/priv/openspec/schemas openspec/schemas
+```
+
+or set `XDG_DATA_HOME` to the package's `priv/` for one invocation, as
+`Gatehouse.OpenSpec.Validity` does. A real
+`openspec/schemas/<name>/` directory overrides the shipped schema of that name.
+

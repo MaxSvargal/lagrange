@@ -73,8 +73,8 @@ artifacts:
       2. THIS FILE IS READ-ONLY TO THE IMPLEMENTING AGENT (Principle X). It
          declares intent; the agent supplies implementation. Amending it during
          implementation requires a Spec Change Request
-         (openspec/templates/scr.md), written by the agent and decided by a
-         human. An agent that can edit its own grading criteria is not graded.
+         (the `templates/scr.md` gatehouse_openspec ships), written by the
+         agent and decided by a human. An agent that can edit its own grading criteria is not graded.
 
       Cover, for each touched resource: module and its domain (the domain is
       required - domain-level policies are invisible without it), the operation

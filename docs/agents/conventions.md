@@ -38,7 +38,7 @@ provision once to confirm the host.
 ```
 openspec/
   config.yaml              # the injected seam: context + per-artifact rules
-  principles.md            # thirteen principles; read-only to an implementing agent
+  principles.md            # product principles; read-only to an implementing agent
   specs/<capability>/      # SOURCE OF TRUTH — current behavior
   changes/<change-id>/     # proposals in flight
     proposal.md            #   why, scope, non-goals, assumptions
@@ -48,10 +48,13 @@ openspec/
     tasks.md               #   generated from contract.yaml
     scr/                   #   Spec Change Requests
   changes/archive/         # completed; the record of what shipped
-  schemas/                 # artifact chains: axonn, axonn-minimal
+  schemas -> ../packages/gatehouse_openspec/priv/openspec/schemas
   adr/                     # decisions that outlive their change
   questions/               # open clarifications
+packages/gatehouse_openspec/priv/openspec/
+  schemas/                 # artifact chains: axonn, axonn-minimal
   templates/               # scr.md, question.md
+  principles.md            # process principles; read-only to an implementing agent
 docs/agents/conventions.md # this file
 ```
 

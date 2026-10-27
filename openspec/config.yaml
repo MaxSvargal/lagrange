@@ -27,8 +27,10 @@ context: |
   3.x with AshPostgres. Confinement is two libraries outside the platform,
   ex_sandbox and ash_sandbox, both from hex. Neither may reference Axonn.
 
-  Read openspec/principles.md for the thirteen principles and the reasoning behind
-  them, and docs/agents/conventions.md for the gates, the naming rules and the
+  Read openspec/principles.md (the product's principles) and
+  packages/gatehouse_openspec/priv/openspec/principles.md (the process
+  principles) for the thirteen principles and the reasoning behind them,
+  and docs/agents/conventions.md for the gates, the naming rules and the
   capability-to-domain table. Neither is injected; the rules below are.
 
   THE USER'S EXPERIENCE COMES FIRST, in every proposal, design, option list
@@ -68,9 +70,11 @@ context: |
   `Application` env in its Config module only (`mix package_surface`).
 
   READ-ONLY TO AN IMPLEMENTING AGENT: openspec/specs/**,
-  openspec/changes/*/contract.yaml, and openspec/principles.md. These state what
+  openspec/changes/*/contract.yaml, openspec/principles.md and
+  packages/gatehouse_openspec/priv/openspec/principles.md. These state what
   you are graded against (Principle X). If a task cannot be satisfied as written,
-  write a Spec Change Request from openspec/templates/scr.md and STOP. Never
+  write a Spec Change Request from
+  packages/gatehouse_openspec/priv/openspec/templates/scr.md and STOP. Never
   weaken a check to pass it: no deleted tests, no loosened assertions, no widened
   policies, no regenerated snapshots, no `--no-verify`.
 
@@ -194,8 +198,8 @@ operations:
         turn, so do not run `mix openspec.ash.sync` there).
       - contract.yaml is read-only during implementation. If the contract is
         wrong or cannot be satisfied as written, write a Spec Change Request
-        from openspec/templates/scr.md. Never amend the contract to match what
-        you built; that is self-grading.
+        from packages/gatehouse_openspec/priv/openspec/templates/scr.md.
+        Never amend the contract to match what you built; that is self-grading.
       - A test that fails intermittently is not done. Never buy green with a
         sleep, a retry, a longer timeout or a loosened selector. Wait on the
         state predicate, or delete the assertion and say why in tasks.md.

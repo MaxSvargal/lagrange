@@ -35,7 +35,7 @@ and a gate say the same thing, the gate is the source. (unenforced)
 | Plan needs stress-testing before it is written down | `mattpocock:grilling` |
 | Answer is observable, not arguable | `pstack` playbook `prototype.md`: build the throwaway |
 | Decision outlives the session | `openspec/questions/`: named arbiter, options, a recommendation |
-| The spec itself is at fault, found mid-build | `openspec/templates/scr.md`: name the fault layer and stop |
+| The spec itself is at fault, found mid-build | `packages/gatehouse_openspec/priv/openspec/templates/scr.md`: name the fault layer and stop |
 | Implement an approved change | `openspec-apply-change` |
 | A bug you cannot yet reproduce | the **Diagnosis** route in [`METHODOLOGY.md`](../METHODOLOGY.md#when-it-is-stuck), then `mattpocock:diagnosing-bugs` |
 | A bug you can reproduce, want it pinned | `pstack:tdd` |
