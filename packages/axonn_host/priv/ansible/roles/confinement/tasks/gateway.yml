@@ -1,0 +1,39 @@
+- name: The gateway release root, written by the build account
+  ansible.builtin.file:
+    path: "{{ axonn_gateway_root }}"
+    state: directory
+    owner: "{{ axonn_accounts.build.name }}"
+    group: "{{ axonn_accounts.build.name }}"
+    mode: "0755"
+
+- name: The gateway slice
+  ansible.builtin.template:
+    src: axonn-gateway.slice.j2
+    dest: /etc/systemd/system/axonn-gateway.slice
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Reload systemd
+
+- name: The gateway unit
+  ansible.builtin.template:
+    src: ex-sandbox-gateway.service.j2
+    dest: /etc/systemd/system/ex-sandbox-gateway.service
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Reload systemd
+
+- name: Apply the units before enabling them
+  ansible.builtin.meta: flush_handlers
+
+- name: Refuse a gateway unit systemd cannot load
+  ansible.builtin.command: systemd-analyze verify /etc/systemd/system/ex-sandbox-gateway.service
+  changed_when: false
+  check_mode: false
+  when: (axonn_gateway_root + '/current/bin/ex_sandbox_gateway') is exists
+
+- name: The gateway starts at boot; deploy.sh --gateway starts and switches it
+  ansible.builtin.systemd_service:
+    name: ex-sandbox-gateway.service
+    enabled: true
