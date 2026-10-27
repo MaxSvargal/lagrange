@@ -65,6 +65,8 @@ defmodule LagrangeGen.MixProject do
       {:boundary, "~> 0.10", runtime: false},
       gatehouse(),
       app(),
+      {:lagrange_test_kit, path: "../lagrange_test_kit", only: :test},
+      {:ash_postgres, "~> 2.0", only: :test},
       {:igniter, "~> 0.6", optional: true},
       {:ash, "~> 3.0"},
       {:ex_doc, "~> 0.34", only: :dev, runtime: false}

@@ -29,10 +29,7 @@ defmodule Ops.Gates.SourceRules.PlatformMechanics do
   }
   @process_instead "a public read or LagrangeTestKit.Events.assert_event/2"
 
-  @permitted %{
-    "apps/axonn/test/promoted/let_the_kit_drive_stages/kit_settles_stages_test.exs" =>
-      "the stage-cap graders hold the stage runner's slots themselves"
-  }
+  @permitted %{}
 
   @type reach :: %{
           line: pos_integer(),
