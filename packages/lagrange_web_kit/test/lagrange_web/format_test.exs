@@ -22,7 +22,7 @@ defmodule LagrangeWeb.FormatTest do
 
   @tag subject: "LagrangeWeb.Format/month-names-go-through-gettext"
   test "month names go through gettext" do
-    Gettext.with_locale(LagrangeWeb.Gettext, "en", fn ->
+    Gettext.with_locale("en", fn ->
       assert Format.date(~D[2026-01-02]) == "2 January 2026"
     end)
   end

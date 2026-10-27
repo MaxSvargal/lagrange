@@ -6,7 +6,7 @@ defmodule LagrangeWeb.AuthController do
   file also decides where it goes, and it decided wrong twice — see
   `apps/axonn_web/mix.exs` for the measurement. The contents below are the
   installer's, transplanted; only the module's location and the resource it
-  names (`Lagrange.Accounts.User`, owned by `:axonn`) are ours.
+  names (`Lagrange.Accounts.User`, owned by `:lagrange_platform`) are ours.
   """
   use LagrangeWeb, :controller
   use AshAuthentication.Phoenix.Controller

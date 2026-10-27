@@ -97,17 +97,7 @@ if Mix.env() == :test do
 
     defp in_locale(nil, fun), do: fun.()
 
-    defp in_locale(locale, fun) do
-      gettext = LagrangeWeb.Surface.Test.gettext()
-      previous = Gettext.get_locale(gettext)
-      Gettext.put_locale(gettext, locale)
-
-      try do
-        fun.()
-      after
-        Gettext.put_locale(gettext, previous)
-      end
-    end
+    defp in_locale(locale, fun), do: Gettext.with_locale(locale, fun)
 
     defp run_check(:renders, key, _module, ask, opts) do
       html = draw(opts, %{ask: ask})
@@ -131,7 +121,7 @@ if Mix.env() == :test do
     end
 
     defp run_check(:refusals, key, module, ask, opts) do
-      locale = opts[:locale] || Gettext.get_locale(LagrangeWeb.Surface.Test.gettext())
+      locale = opts[:locale] || Gettext.get_locale()
 
       ask
       |> refusal_cases()

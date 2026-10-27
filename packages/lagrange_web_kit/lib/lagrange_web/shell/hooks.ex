@@ -19,7 +19,7 @@ defmodule LagrangeWeb.Shell.Hooks do
   `session:` option.
   """
 
-  @sandbox? Application.compile_env(:axonn_web, :sql_sandbox, false)
+  @sandbox? Application.compile_env(:lagrange_web_kit, :sql_sandbox, false)
 
   @stages %{
     sandbox: if(@sandbox?, do: [{LagrangeWeb.Live.SandboxHook, :default}], else: []),

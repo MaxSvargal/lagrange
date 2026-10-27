@@ -26,10 +26,11 @@ defmodule LagrangeWeb.Shell.Live.ClientScope do
   def project_id(%{project: %{project: %{id: id}}}), do: id
   def project_id(_assigns), do: nil
 
-  @doc "The built first-paint script, or `\"\"` before the assets are built."
+  @doc "The first-paint script the endpoint's application built, or `\"\"` before the assets are built."
   @spec boot_script() :: String.t()
   def boot_script do
-    path = Application.app_dir(:axonn_web, @boot)
+    endpoint = Application.fetch_env!(:lagrange_web_kit, :endpoint)
+    path = Application.app_dir(endpoint.config(:otp_app), @boot)
 
     case File.stat(path) do
       {:ok, %{mtime: mtime, size: size}} -> cached(path, {mtime, size})

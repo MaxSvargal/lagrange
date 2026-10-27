@@ -20,7 +20,7 @@ defmodule LagrangeWeb.Shell.Vocabulary do
   def label(vocabulary, value)
 
   def label(vocabulary, value) when vocabulary in @vocabularies and is_atom(value),
-    do: Gettext.dgettext(LagrangeWeb.Gettext, "vocabulary", vocabulary.label(value))
+    do: LagrangeWeb.Gettext.translate("vocabulary", vocabulary.label(value))
 
   def label(vocabulary, value) when vocabulary in @vocabularies and is_binary(value) do
     {:ok, value} = vocabulary.match(value)

@@ -57,7 +57,7 @@ defmodule LagrangeWeb.Live.LocaleHook do
         _ -> LocalePlug.parse(session[LocalePlug.session_key()])
       end
 
-    Gettext.put_locale(LagrangeWeb.Gettext, Atom.to_string(locale))
+    Gettext.put_locale(Atom.to_string(locale))
     Locale.put_current(locale)
 
     {:cont,

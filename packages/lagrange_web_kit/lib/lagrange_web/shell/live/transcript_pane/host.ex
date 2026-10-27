@@ -3,7 +3,7 @@ defmodule LagrangeWeb.Shell.Live.TranscriptPane.Host do
   What the transcript reads from the product that hosts it: the
   conversation's template, its steers and revisions, the words for an
   addressee, a progress answer's words and what follows a run. The host is the `:transcript_host` key
-  of `config :axonn_web, LagrangeWeb.Shell`, read at runtime; without one,
+  of `config :lagrange_web_kit, LagrangeWeb.Shell`, read at runtime; without one,
   `LagrangeWeb.Shell.Live.TranscriptPane.Host.Bare` answers.
   """
   @moduledoc tier: :extension
@@ -28,7 +28,7 @@ defmodule LagrangeWeb.Shell.Live.TranscriptPane.Host do
   @doc "The configured host module."
   @spec configured() :: module()
   def configured do
-    :axonn_web
+    :lagrange_web_kit
     |> Lagrange.Config.get_env(LagrangeWeb.Shell, [])
     |> Keyword.get(:transcript_host, LagrangeWeb.Shell.Live.TranscriptPane.Host.Bare)
   end

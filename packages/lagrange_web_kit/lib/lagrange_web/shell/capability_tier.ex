@@ -138,8 +138,8 @@ defmodule LagrangeWeb.Shell.CapabilityTier do
   @spec events() :: [[atom()]]
   def events do
     [
-      [:axonn, :studio, :capability_tier, :established],
-      [:axonn, :studio, :capability_tier, :changed]
+      [:lagrange, :web, :capability_tier, :established],
+      [:lagrange, :web, :capability_tier, :changed]
     ]
   end
 

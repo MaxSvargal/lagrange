@@ -32,10 +32,10 @@ defmodule LagrangeWeb.Shell.Transcript do
 
   # The `code_editor` esbuild bundle as a URL, not an import, so CodeMirror
   # stays out of `app.js` and loads only when a call is opened. Through `~p`
-  # so the URL is digested, through the endpoint `config :axonn_web,
+  # so the URL is digested, through the endpoint `config :lagrange_web_kit,
   # LagrangeWeb.Shell` names.
   defp editor_bundle do
-    case Lagrange.Config.get_env(:axonn_web, LagrangeWeb.Shell, [])[:endpoint] do
+    case Lagrange.Config.get_env(:lagrange_web_kit, LagrangeWeb.Shell, [])[:endpoint] do
       nil -> "/assets/js/code-editor.js"
       endpoint -> Phoenix.VerifiedRoutes.static_path(endpoint, "/assets/js/code-editor.js")
     end

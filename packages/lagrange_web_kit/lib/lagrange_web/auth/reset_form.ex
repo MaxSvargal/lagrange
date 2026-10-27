@@ -115,7 +115,7 @@ defmodule LagrangeWeb.Auth.ResetForm do
   defp params(params), do: Map.get(params, "user", %{})
 
   defp locale do
-    case Locale.match(Gettext.get_locale(LagrangeWeb.Gettext)) do
+    case Locale.match(Gettext.get_locale()) do
       {:ok, locale} -> locale
       _unknown -> Locale.default()
     end

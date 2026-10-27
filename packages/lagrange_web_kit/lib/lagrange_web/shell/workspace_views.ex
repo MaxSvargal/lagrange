@@ -27,7 +27,7 @@ defmodule LagrangeWeb.Shell.WorkspaceViews do
   re-read on every render, so no client-side selection can be reverted by
   the navigation that changed it.
   """
-  @moduledoc tier: :internal
+  @moduledoc tier: :extension
   use Phoenix.Component
   use Gettext, backend: LagrangeWeb.Gettext
 

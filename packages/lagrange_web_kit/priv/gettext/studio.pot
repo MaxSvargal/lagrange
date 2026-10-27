@@ -1,0 +1,189 @@
+## This file is a PO Template file.
+##
+## "msgid"s here are often extracted from source code.
+## Add new messages manually only if they're dynamic
+## messages that can't be statically extracted.
+##
+## Run "mix gettext.extract" to bring this file up to
+## date. Leave "msgstr"s empty as changing them here has no
+## effect: edit them in PO (.po) files instead.
+#
+msgid ""
+msgstr ""
+
+#: lib/lagrange_web/shell/suggestions.ex
+#, elixir-autogen, elixir-format
+msgid "Add other pages"
+msgstr ""
+
+#: lib/lagrange_web/shell/state.ex
+#, elixir-autogen, elixir-format
+msgid "Awaiting a decision"
+msgstr ""
+
+#: lib/lagrange_web/shell/suggestions.ex
+#, elixir-autogen, elixir-format
+msgid "Build the app"
+msgstr ""
+
+#: lib/lagrange_web/shell/suggestions.ex
+#, elixir-autogen, elixir-format
+msgid "Build with this page only"
+msgstr ""
+
+#: lib/lagrange_web/shell/waiting/presenter.ex
+#, elixir-autogen, elixir-format
+msgid "Building dependencies"
+msgstr ""
+
+#: lib/lagrange_web/shell/waiting/presenter.ex
+#, elixir-autogen, elixir-format
+msgid "Building dependencies, %{done} of %{total}"
+msgstr ""
+
+#: lib/lagrange_web/shell/state.ex
+#, elixir-autogen, elixir-format
+msgid "Cancelled"
+msgstr ""
+
+#: lib/lagrange_web/shell/suggestions.ex
+#, elixir-autogen, elixir-format
+msgid "Choose design %{ordinal}"
+msgstr ""
+
+#: lib/lagrange_web/shell/waiting/presenter.ex
+#, elixir-autogen, elixir-format
+msgid "Compiling the app"
+msgstr ""
+
+#: lib/lagrange_web/shell/waiting/presenter.ex
+#, elixir-autogen, elixir-format
+msgid "Compiling the app, %{count} file"
+msgid_plural "Compiling the app, %{count} files"
+msgstr[0] ""
+msgstr[1] ""
+
+#: lib/lagrange_web/shell/state.ex
+#, elixir-autogen, elixir-format
+msgid "Completed"
+msgstr ""
+
+#: lib/lagrange_web/shell/state.ex
+#, elixir-autogen, elixir-format
+msgid "Done"
+msgstr ""
+
+#: lib/lagrange_web/shell/suggestions.ex
+#, elixir-autogen, elixir-format
+msgid "Edit before sending: %{label}"
+msgstr ""
+
+#: lib/lagrange_web/shell/state.ex
+#, elixir-autogen, elixir-format
+msgid "Failed"
+msgstr ""
+
+#: lib/lagrange_web/shell/state.ex
+#, elixir-autogen, elixir-format
+msgid "In progress"
+msgstr ""
+
+#: lib/lagrange_web/shell/state.ex
+#, elixir-autogen, elixir-format
+msgid "No sandbox state has been confirmed yet."
+msgstr ""
+
+#: lib/lagrange_web/shell/state.ex
+#, elixir-autogen, elixir-format
+msgid "No sandbox — never started"
+msgstr ""
+
+#: lib/lagrange_web/shell/state.ex
+#, elixir-autogen, elixir-format
+msgid "Partial"
+msgstr ""
+
+#: lib/lagrange_web/shell/state.ex
+#, elixir-autogen, elixir-format
+msgid "Provisioned — not started yet"
+msgstr ""
+
+#: lib/lagrange_web/shell/state.ex
+#, elixir-autogen, elixir-format
+msgid "Queued — not started yet"
+msgstr ""
+
+#: lib/lagrange_web/shell/state.ex
+#, elixir-autogen, elixir-format
+msgid "Running"
+msgstr ""
+
+#: lib/lagrange_web/shell/state.ex
+#, elixir-autogen, elixir-format
+msgid "Starting"
+msgstr ""
+
+#: lib/lagrange_web/shell/waiting/presenter.ex
+#, elixir-autogen, elixir-format
+msgid "Starting the app"
+msgstr ""
+
+#: lib/lagrange_web/shell/state.ex
+#, elixir-autogen, elixir-format
+msgid "State could not be read"
+msgstr ""
+
+#: lib/lagrange_web/shell/state.ex
+#, elixir-autogen, elixir-format
+msgid "Status could not be read"
+msgstr ""
+
+#: lib/lagrange_web/shell/state.ex
+#, elixir-autogen, elixir-format
+msgid "Stopped"
+msgstr ""
+
+#: lib/lagrange_web/shell/state.ex
+#, elixir-autogen, elixir-format
+msgid "Stopping"
+msgstr ""
+
+#: lib/lagrange_web/shell/state.ex
+#, elixir-autogen, elixir-format
+msgid "This environment's sandbox is not available in this organization."
+msgstr ""
+
+#: lib/lagrange_web/shell/state.ex
+#, elixir-autogen, elixir-format
+msgid "This may no longer be current — the last status check has not come back."
+msgstr ""
+
+#: lib/lagrange_web/shell/state.ex
+#, elixir-autogen, elixir-format
+msgid "Waiting for room — starts on its own"
+msgstr ""
+
+#: lib/lagrange_web/shell/suggestions.ex
+#, elixir-autogen, elixir-format
+msgid "What you might do next"
+msgstr ""
+
+#: lib/lagrange_web/shell/state.ex
+#, elixir-autogen, elixir-format
+msgid "failed"
+msgstr ""
+
+#: lib/lagrange_web/shell/state.ex
+#, elixir-autogen, elixir-format
+msgid "no status was reported for this call"
+msgstr ""
+
+#: lib/lagrange_web/shell/state.ex
+#, elixir-autogen, elixir-format
+msgid "ok"
+msgstr ""
+
+#: lib/lagrange_web/shell/state.ex
+#, elixir-autogen, elixir-format
+msgid "running"
+msgstr ""

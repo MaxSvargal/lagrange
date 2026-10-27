@@ -71,17 +71,8 @@ if Mix.env() == :test do
     defp run(_kind, key, _value, check, _opts),
       do: {:error, "#{key}: #{inspect(check)} is not a word check"}
 
-    defp drawn(kind, value, locale, opts) do
-      gettext = LagrangeWeb.Surface.Test.gettext()
-      previous = Gettext.get_locale(gettext)
-      Gettext.put_locale(gettext, locale)
-
-      try do
-        draw(kind, value, opts[:renderer])
-      after
-        Gettext.put_locale(gettext, previous)
-      end
-    end
+    defp drawn(kind, value, locale, opts),
+      do: Gettext.with_locale(locale, fn -> draw(kind, value, opts[:renderer]) end)
 
     defp draw(kind, value, renderer) when is_function(renderer, 1) and kind != :refusal,
       do: renderer.(value)

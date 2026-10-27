@@ -13,7 +13,7 @@ defmodule Lagrange.Promoted.ConfigureEachAgentInOnePlace.OperatorPermissionsTest
   alias Lagrange.Operators.AuditEvent
   alias Lagrange.Operators.Operator
 
-  @moduletag app: :axonn_admin
+  @moduletag app: :lagrange_admin_kit
 
   setup %{conn: conn} do
     holder = Lagrange.Operators.grant_agent_configuration!(enrolled_operator(), authorize?: false)

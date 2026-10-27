@@ -167,7 +167,7 @@ defmodule LagrangeWeb.Shell.UI.Helpers do
 
             Hint: you can set up the `error_translator_function` to route all errors to your application helpers:
 
-              config :axonn_web, :error_translator_function, {LagrangeWeb.Shell.CoreComponents, :translate_error}
+              config :lagrange_web_kit, :error_translator_function, {LagrangeWeb.Shell.CoreComponents, :translate_error}
 
             Given value: #{inspect(value)}
 
@@ -182,7 +182,7 @@ defmodule LagrangeWeb.Shell.UI.Helpers do
   end
 
   defp get_translator_from_config do
-    case Lagrange.Config.get_env(:axonn_web, :error_translator_function) do
+    case Lagrange.Config.get_env(:lagrange_web_kit, :error_translator_function) do
       {module, function} -> &apply(module, function, [&1])
       nil -> nil
     end

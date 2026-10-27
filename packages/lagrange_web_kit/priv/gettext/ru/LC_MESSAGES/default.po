@@ -1,0 +1,1976 @@
+## "msgid"s in this file come from POT (.pot) files.
+###
+### Do not add, change, or remove "msgid"s manually here as
+### they're tied to the ones in the corresponding POT file
+### (with the same domain).
+###
+### Use "mix gettext.extract --merge" or "mix gettext.merge"
+### to merge POT files into PO files.
+msgid ""
+msgstr ""
+"Language: ru\n"
+"Plural-Forms: nplurals=3; plural=(n%10==1 && n%100 != 11 ? 0 : n%10>=2 && n%10<=4 && (n%100<10||n%100>=20) ? 1 : 2);\n"
+
+#: lib/lagrange_web/shell/wording.ex
+#, elixir-autogen, elixir-format
+msgid " (%{cause})"
+msgstr " (%{cause})"
+
+#: lib/lagrange_web/shell/wording.ex
+#, elixir-autogen, elixir-format
+msgid " during %{stage}"
+msgstr " на этапе «%{stage}»"
+
+#: lib/lagrange_web/shell/settings_card.ex
+#, elixir-autogen, elixir-format
+msgid "%{first} and %{last}"
+msgstr "%{first} и %{last}"
+
+#: lib/lagrange_web/controllers/invitation_html/show.html.heex
+#, elixir-autogen, elixir-format
+msgid "%{inviter} invited you to this organization."
+msgstr "%{inviter} приглашает вас в эту организацию."
+
+#: lib/lagrange_web/shell/transcript/presenter.ex
+#, elixir-autogen, elixir-format
+msgid "%{role} gets this at its next opportunity."
+msgstr "%{role}: сообщение будет передано при первой возможности."
+
+#: lib/lagrange_web/shell/wording.ex
+#, elixir-autogen, elixir-format
+msgid "%{stage} finished"
+msgstr "%{stage}: готово"
+
+#: lib/lagrange_web/shell/wording.ex
+#, elixir-autogen, elixir-format
+msgid "%{stage} ran into a problem (%{cause})"
+msgstr "%{stage}: возникла проблема (%{cause})"
+
+#: lib/lagrange_web/shell/wording.ex
+#, elixir-autogen, elixir-format
+msgid "%{stage} started"
+msgstr "%{stage}: начало"
+
+#: lib/lagrange_web/shell/wording.ex
+#, elixir-autogen, elixir-format
+msgid "%{stage} was skipped"
+msgstr "Шаг «%{stage}» пропущен"
+
+#: lib/lagrange_web/shell/settings_card.ex
+#, elixir-autogen, elixir-format
+msgid "%{subjects} is connected: what you choose there is stored against your own account, and %{product} acts on it."
+msgid_plural "%{subjects} are connected: what you choose there is stored against your own account, and %{product} acts on it."
+msgstr[0] "%{subjects}: подключено — выбранное там сохраняется в вашей учётной записи, и %{product} действует согласно ему."
+msgstr[1] "%{subjects}: подключено — выбранное там сохраняется в вашей учётной записи, и %{product} действует согласно ему."
+msgstr[2] "%{subjects}: подключено — выбранное там сохраняется в вашей учётной записи, и %{product} действует согласно ему."
+
+#: lib/lagrange_web/shell/settings_card.ex
+#, elixir-autogen, elixir-format
+msgid "%{subjects} is not connected, and every control marked below is inoperable."
+msgid_plural "%{subjects} are not connected, and every control marked below is inoperable."
+msgstr[0] "%{subjects}: не подключено, и все отмеченные ниже элементы управления не работают."
+msgstr[1] "%{subjects}: не подключено, и все отмеченные ниже элементы управления не работают."
+msgstr[2] "%{subjects}: не подключено, и все отмеченные ниже элементы управления не работают."
+
+#: lib/lagrange_web/shell/budget_gate.ex
+#, elixir-autogen, elixir-format
+msgid ", and this run continues then."
+msgstr ", и тогда запуск продолжится."
+
+#: lib/lagrange_web/shell/wording.ex
+#, elixir-autogen, elixir-format
+msgid ". Choosing a finished result carries it on"
+msgstr ". Выберите готовый результат, чтобы продолжить с него"
+
+#: lib/lagrange_web/shell/wording.ex
+#, elixir-autogen, elixir-format
+msgid "A candidate stopped before it finished"
+msgstr "Вариант остановился, не закончив работу"
+
+#: lib/lagrange_web/shell/wording.ex
+#, elixir-autogen, elixir-format
+msgid "A design was chosen"
+msgstr "Дизайн выбран"
+
+#: lib/lagrange_web/live/new_version_hook.ex
+#, elixir-autogen, elixir-format
+msgid "A new version is ready."
+msgstr "Готова новая версия."
+
+#: lib/lagrange_web/controllers/invitation_html.ex
+#, elixir-autogen, elixir-format
+msgid "A newer invitation replaced this one. Open the link in the latest email."
+msgstr "Это приглашение заменено более новым. Откройте ссылку из последнего письма."
+
+#: lib/lagrange_web/live/passkeys_live.ex
+#, elixir-autogen, elixir-format
+msgid "A passkey signs you in from the email field, without a password."
+msgstr "Ключ доступа позволяет войти из поля электронной почты, без пароля."
+
+#: lib/lagrange_web/shell/wording.ex
+#, elixir-autogen, elixir-format
+msgid "A tool is not available to this run"
+msgstr "Инструмент недоступен этому запуску"
+
+#: lib/lagrange_web/shell/settings_layout.ex
+#, elixir-autogen, elixir-format
+msgid "API tokens"
+msgstr "API-токены"
+
+#: lib/lagrange_web/controllers/invitation_html/show.html.heex
+#, elixir-autogen, elixir-format
+msgid "Accept and open %{organization}"
+msgstr "Принять и открыть %{organization}"
+
+#: lib/lagrange_web/shell/settings/members.ex
+#, elixir-autogen, elixir-format
+msgid "Access to this organization"
+msgstr "Доступ к организации"
+
+#: lib/lagrange_web/shell/rail/archive.ex
+#, elixir-autogen, elixir-format
+msgid "Actions for %{name}"
+msgstr "Действия с «%{name}»"
+
+#: lib/lagrange_web/shell/settings_layout.ex
+#, elixir-autogen, elixir-format
+msgid "Activity"
+msgstr "Активность"
+
+#: lib/lagrange_web/live/passkey_offer.ex
+#: lib/lagrange_web/live/passkeys_live.ex
+#, elixir-autogen, elixir-format
+msgid "Add a passkey"
+msgstr "Добавить ключ доступа"
+
+#: lib/lagrange_web/live/passkey_offer.ex
+#, elixir-autogen, elixir-format
+msgid "Add a passkey?"
+msgstr "Добавить ключ доступа?"
+
+#: lib/lagrange_web/shell/slash_command_menu.ex
+#, elixir-autogen, elixir-format
+msgid "Add one more design to this run."
+msgstr "Добавить ещё один дизайн в этот запуск."
+
+#: lib/lagrange_web/live/passkeys_live.ex
+#, elixir-autogen, elixir-format
+msgid "Added %{added} · last used %{used}"
+msgstr "Добавлен %{added} · последний вход %{used}"
+
+#: lib/lagrange_web/live/passkeys_live.ex
+#, elixir-autogen, elixir-format
+msgid "Added %{name}."
+msgstr "Добавлено: %{name}."
+
+#: lib/lagrange_web/shell/ui/avatar.ex
+#, elixir-autogen, elixir-format
+msgid "Admin"
+msgstr "Администратор"
+
+#: lib/lagrange_web/shell/rail.ex
+#: lib/lagrange_web/shell/transcript/presenter.ex
+#, elixir-autogen, elixir-format
+msgid "Agent"
+msgstr "Агент"
+
+#: lib/lagrange_web/shell/wording.ex
+#, elixir-autogen, elixir-format
+msgid "Agent session started"
+msgstr "Сеанс агента начат"
+
+#: lib/lagrange_web/shell/wording.ex
+#, elixir-autogen, elixir-format
+msgid "Agent session update"
+msgstr "Обновление сессии агента"
+
+#: lib/lagrange_web/shell/wording.ex
+#, elixir-autogen, elixir-format
+msgid "Agent session: %{subtype}"
+msgstr "Сессия агента: %{subtype}"
+
+#: lib/lagrange_web/auth/refusal.ex
+#, elixir-autogen, elixir-format
+msgid "An account with this email already exists. Sign in instead."
+msgstr "Аккаунт с этой почтой уже есть. Войдите в него."
+
+#: lib/lagrange_web/controllers/auth_controller.ex
+#, elixir-autogen, elixir-format
+msgid "An account with this email already exists. We have sent a link to that address: confirm it to finish linking this provider to your account."
+msgstr "Аккаунт с этой почтой уже есть. Мы отправили на неё ссылку: подтвердите её, чтобы привязать этот способ входа к аккаунту."
+
+#: lib/lagrange_web/shell/settings_layout.ex
+#, elixir-autogen, elixir-format
+msgid "Application secrets"
+msgstr "Секреты приложения"
+
+#: lib/lagrange_web/shell/wording.ex
+#, elixir-autogen, elixir-format
+msgid "Approved"
+msgstr "Одобрено"
+
+#: lib/lagrange_web/format.ex
+#, elixir-autogen, elixir-format
+msgid "April"
+msgstr "апреля"
+
+#: lib/lagrange_web/shell/rail/archive.ex
+#, elixir-autogen, elixir-format
+msgid "Archive"
+msgstr "Архивировать"
+
+#: lib/lagrange_web/shell/rail/archive.ex
+#, elixir-autogen, elixir-format
+msgid "Archive instead"
+msgstr "Архивировать вместо этого"
+
+#: lib/lagrange_web/shell/rail/archive.ex
+#, elixir-autogen, elixir-format
+msgid "Archived"
+msgstr "Архив"
+
+#: lib/lagrange_web/shell/composer.ex
+#, elixir-autogen, elixir-format
+msgid "Ask %{product}"
+msgstr "Попросите %{product}"
+
+#: lib/lagrange_web/shell/wording.ex
+#, elixir-autogen, elixir-format
+msgid "Asked for more pages than one request makes (%{bound} at most)"
+msgstr "Запрошено больше страниц, чем даёт один запрос (не больше %{bound})"
+
+#: lib/lagrange_web/shell/composer.ex
+#, elixir-autogen, elixir-format
+msgid "Attach a file"
+msgstr "Прикрепить файл"
+
+#: lib/lagrange_web/shell/composer.ex
+#, elixir-autogen, elixir-format
+msgid "Attachment preview"
+msgstr "Просмотр вложения"
+
+#: lib/lagrange_web/components/layouts.ex
+#, elixir-autogen, elixir-format
+msgid "Attempting to reconnect"
+msgstr "Пытаемся переподключиться"
+
+#: lib/lagrange_web/format.ex
+#, elixir-autogen, elixir-format
+msgid "August"
+msgstr "августа"
+
+#: lib/lagrange_web/live/passkeys_live.ex
+#, elixir-autogen, elixir-format
+msgid "Back to the studio"
+msgstr "Вернуться в студию"
+
+#: lib/lagrange_web/shell/settings_layout.ex
+#, elixir-autogen, elixir-format
+msgid "Billing and plan"
+msgstr "Оплата и тариф"
+
+#: lib/lagrange_web/shell/capability_tier.ex
+#, elixir-autogen, elixir-format
+msgid "Canvas panning and zooming"
+msgstr "Перемещение и масштабирование холста"
+
+#: lib/lagrange_web/shell/wording.ex
+#, elixir-autogen, elixir-format
+msgid "Carried on at the step that replaced a retired one"
+msgstr "Продолжено с шага, заменившего выведенный из употребления"
+
+#: lib/lagrange_web/shell/rail.ex
+#, elixir-autogen, elixir-format
+msgid "Chat"
+msgstr "Чат"
+
+#: lib/lagrange_web/shell/wording.ex
+#, elixir-autogen, elixir-format
+msgid "Check %{x}"
+msgstr "Проверить %{x}"
+
+#: lib/lagrange_web/shell/wording.ex
+#, elixir-autogen, elixir-format
+msgid "Check a project file"
+msgstr "Проверить файл проекта"
+
+#: lib/lagrange_web/shell/wording.ex
+#, elixir-autogen, elixir-format
+msgid "Check could not run: %{check}"
+msgstr "Проверку не удалось выполнить: %{check}"
+
+#: lib/lagrange_web/shell/wording.ex
+#, elixir-autogen, elixir-format
+msgid "Check found a problem, the run goes on: %{check}"
+msgstr "Проверка нашла проблему, работа продолжается: %{check}"
+
+#: lib/lagrange_web/shell/wording.ex
+#, elixir-autogen, elixir-format
+msgid "Check found a problem: %{check}"
+msgstr "Проверка нашла проблему: %{check}"
+
+#: lib/lagrange_web/shell/wording.ex
+#, elixir-autogen, elixir-format
+msgid "Check passed: %{check}"
+msgstr "Проверка пройдена: %{check}"
+
+#: lib/lagrange_web/shell/wording.ex
+#, elixir-autogen, elixir-format
+msgid "Check that the app builds"
+msgstr "Проверить, что приложение собирается"
+
+#: lib/lagrange_web/shell/wording.ex
+#, elixir-autogen, elixir-format
+msgid "Check that the app responds"
+msgstr "Проверить, что приложение отвечает"
+
+#: lib/lagrange_web/shell/wording.ex
+#, elixir-autogen, elixir-format
+msgid "Check the project files"
+msgstr "Проверить файлы проекта"
+
+#: lib/lagrange_web/shell/wording.ex
+#, elixir-autogen, elixir-format
+msgid "Check the work"
+msgstr "Проверить работу"
+
+#: lib/lagrange_web/shell/wording.ex
+#, elixir-autogen, elixir-format
+msgid "Checked its plan before starting"
+msgstr "Проверил план перед началом"
+
+#: lib/lagrange_web/shell/wording.ex
+#, elixir-autogen, elixir-format
+msgid "Checked its plan before starting and found a problem"
+msgstr "Проверил план перед началом и нашёл проблему"
+
+#: lib/lagrange_web/shell/wording.ex
+#, elixir-autogen, elixir-format
+msgid "Checked that every page opens"
+msgstr "Проверил, что все страницы открываются"
+
+#: lib/lagrange_web/shell/wording.ex
+#, elixir-autogen, elixir-format
+msgid "Checked the result"
+msgstr "Проверил результат"
+
+#: lib/lagrange_web/shell/wording.ex
+#, elixir-autogen, elixir-format
+msgid "Checked: %{check}"
+msgstr "Проверено: %{check}"
+
+#: lib/lagrange_web/shell/budget_gate.ex
+#: lib/lagrange_web/shell/core_components.ex
+#: lib/lagrange_web/shell/rail.ex
+#: lib/lagrange_web/shell/ui/dialog.ex
+#: lib/lagrange_web/shell/ui/guide_panel.ex
+#, elixir-autogen, elixir-format
+msgid "Close"
+msgstr "Закрыть"
+
+#: lib/lagrange_web/shell/composer.ex
+#, elixir-autogen, elixir-format
+msgid "Close preview"
+msgstr "Закрыть просмотр"
+
+#: lib/lagrange_web/shell/slash_command_menu.ex
+#, elixir-autogen, elixir-format
+msgid "Commands"
+msgstr "Команды"
+
+#: lib/lagrange_web/shell/wording.ex
+#, elixir-autogen, elixir-format
+msgid "Condensed the earlier conversation to keep going"
+msgstr "Сжали предыдущую часть разговора, чтобы продолжить"
+
+#: lib/lagrange_web/auth/identity_form.ex
+#, elixir-autogen, elixir-format
+msgid "Confirm password"
+msgstr "Повторите пароль"
+
+#: lib/lagrange_web/shell/settings_layout.ex
+#, elixir-autogen, elixir-format
+msgid "Connected"
+msgstr "Подключённое"
+
+#: lib/lagrange_web/shell/budget_gate.ex
+#, elixir-autogen, elixir-format
+msgid "Continue now"
+msgstr "Продолжить сейчас"
+
+#: lib/lagrange_web/shell/budget_gate.ex
+#, elixir-autogen, elixir-format
+msgid "Continue — up to %{more} more"
+msgstr "Продолжить — ещё до %{more} кредитов"
+
+#: lib/lagrange_web/shell/rail.ex
+#, elixir-autogen, elixir-format
+msgid "Conversation title"
+msgstr "Название разговора"
+
+#: lib/lagrange_web/shell/capability_tier.ex
+#, elixir-autogen, elixir-format
+msgid "Conversations"
+msgstr "Разговоры"
+
+#: lib/lagrange_web/shell/wording.ex
+#, elixir-autogen, elixir-format
+msgid "Copy files"
+msgstr "Скопировать файлы"
+
+#: lib/lagrange_web/shell/wording.ex
+#, elixir-autogen, elixir-format
+msgid "Corrected a check that was wrong"
+msgstr "Исправлена неверная проверка"
+
+#: lib/lagrange_web/shell/wording.ex
+#, elixir-autogen, elixir-format
+msgid "Could not open the pages to check them"
+msgstr "Не удалось открыть страницы для проверки"
+
+#: lib/lagrange_web/shell/wording.ex
+#, elixir-autogen, elixir-format
+msgid "Could not undo a step (%{step}); it needs a person"
+msgstr "Не удалось отменить шаг (%{step}); нужен человек"
+
+#: lib/lagrange_web/shell/wording.ex
+#, elixir-autogen, elixir-format
+msgid "Create %{x}"
+msgstr "Создать %{x}"
+
+#: lib/lagrange_web/shell/wording.ex
+#, elixir-autogen, elixir-format
+msgid "Create a file"
+msgstr "Создать файл"
+
+#: lib/lagrange_web/shell/wording.ex
+#, elixir-autogen, elixir-format
+msgid "Create a folder"
+msgstr "Создать папку"
+
+#: lib/lagrange_web/shell/budget_gate.ex
+#, elixir-autogen, elixir-format
+msgid "Credits reset on"
+msgstr "Кредиты обновятся"
+
+#: lib/lagrange_web/format.ex
+#, elixir-autogen, elixir-format
+msgid "December"
+msgstr "декабря"
+
+#: lib/lagrange_web/shell/wording.ex
+#, elixir-autogen, elixir-format
+msgid "Decided"
+msgstr "Решено"
+
+#: lib/lagrange_web/shell/wording.ex
+#, elixir-autogen, elixir-format
+msgid "Decision: %{state}"
+msgstr "Решение: %{state}"
+
+#: lib/lagrange_web/shell/rail/archive.ex
+#, elixir-autogen, elixir-format
+msgid "Delete"
+msgstr "Удалить"
+
+#: lib/lagrange_web/shell/rail/archive.ex
+#, elixir-autogen, elixir-format
+msgid "Delete %{name}"
+msgstr "Удалить «%{name}»"
+
+#: lib/lagrange_web/shell/rail.ex
+#, elixir-autogen, elixir-format
+msgid "Delete session"
+msgstr "Удалить сессию"
+
+#: lib/lagrange_web/shell/rail/archive.ex
+#, elixir-autogen, elixir-format
+msgid "Delete the chat “%{name}”?"
+msgstr "Удалить чат «%{name}»?"
+
+#: lib/lagrange_web/shell/rail/archive.ex
+#, elixir-autogen, elixir-format
+msgid "Delete the project “%{name}”?"
+msgstr "Удалить проект «%{name}»?"
+
+#: lib/lagrange_web/shell/settings_layout.ex
+#, elixir-autogen, elixir-format
+msgid "Domains"
+msgstr "Домены"
+
+#: lib/lagrange_web/shell/ui/guide_panel.ex
+#, elixir-autogen, elixir-format
+msgid "Don't show again"
+msgstr "Больше не показывать"
+
+#: lib/lagrange_web/shell/composer.ex
+#, elixir-autogen, elixir-format
+msgid "Drop the file to attach it to the message"
+msgstr "Отпустите файл, чтобы прикрепить к сообщению"
+
+#: lib/lagrange_web/shell/wording.ex
+#, elixir-autogen, elixir-format
+msgid "Dropped a check that was wrong"
+msgstr "Убрана неверная проверка"
+
+#: lib/lagrange_web/shell/composer.ex
+#, elixir-autogen, elixir-format
+msgid "Edit this brief"
+msgstr "Изменить это задание"
+
+#: lib/lagrange_web/shell/layout.ex
+#, elixir-autogen, elixir-format
+msgid "Edits"
+msgstr "Правки"
+
+#: lib/lagrange_web/auth/identity_form.ex
+#: lib/lagrange_web/auth/reset_form.ex
+#: lib/lagrange_web/shell/settings/notifications.ex
+#, elixir-autogen, elixir-format
+msgid "Email"
+msgstr "Почта"
+
+#: lib/lagrange_web/auth/refusal.ex
+#, elixir-autogen, elixir-format
+msgid "Email %{problem}"
+msgstr "Почта: %{problem}"
+
+#: lib/lagrange_web/shell/settings/members.ex
+#, elixir-autogen, elixir-format
+msgid "End my access"
+msgstr "Прекратить мой доступ"
+
+#: lib/lagrange_web/auth/refusal.ex
+#, elixir-autogen, elixir-format
+msgid "Enter a password."
+msgstr "Введите пароль."
+
+#: lib/lagrange_web/auth/refusal.ex
+#, elixir-autogen, elixir-format
+msgid "Enter your email address."
+msgstr "Введите адрес почты."
+
+#: lib/lagrange_web/shell/settings_layout.ex
+#, elixir-autogen, elixir-format
+msgid "Environments"
+msgstr "Окружения"
+
+#: lib/lagrange_web/shell/core_components.ex
+#, elixir-autogen, elixir-format
+msgid "Error"
+msgstr "Ошибка"
+
+#: lib/lagrange_web/shell/settings/members.ex
+#, elixir-autogen, elixir-format
+msgid "Everyone in this organization has the same access to it. There are no roles and no permission levels."
+msgstr "У всех участников организации одинаковый доступ. Ролей и уровней прав нет."
+
+#: lib/lagrange_web/format.ex
+#, elixir-autogen, elixir-format
+msgid "February"
+msgstr "февраля"
+
+#: lib/lagrange_web/shell/message_attachments.ex
+#, elixir-autogen, elixir-format
+msgid "File removed"
+msgstr "Файл удалён"
+
+#: lib/lagrange_web/shell/transcript.ex
+#, elixir-autogen, elixir-format
+msgid "Fork from here"
+msgstr "Ответвить отсюда"
+
+#: lib/lagrange_web/shell/chat.ex
+#: lib/lagrange_web/shell/rail.ex
+#, elixir-autogen, elixir-format
+msgid "Fork of %{title}"
+msgstr "Ответвление от «%{title}»"
+
+#: lib/lagrange_web/shell/wording.ex
+#, elixir-autogen, elixir-format
+msgid "Gave the preview back its last version; the attempt is kept at %{ref}"
+msgstr "Вернул превью к последней версии; попытка сохранена в %{ref}"
+
+#: lib/lagrange_web/shell/settings_layout.ex
+#, elixir-autogen, elixir-format
+msgid "General"
+msgstr "Общие"
+
+#: lib/lagrange_web/shell/wording.ex
+#, elixir-autogen, elixir-format
+msgid "Generate a starting point"
+msgstr "Создать заготовку"
+
+#: lib/lagrange_web/controllers/invitation_html/show.html.heex
+#: lib/lagrange_web/controllers/invitation_html/unavailable.html.heex
+#, elixir-autogen, elixir-format
+msgid "Go to your organizations"
+msgstr "Перейти к вашим организациям"
+
+#: lib/lagrange_web/shell/settings_layout.ex
+#, elixir-autogen, elixir-format
+msgid "Guidance"
+msgstr "Указания"
+
+#: lib/lagrange_web/shell/wording.ex
+#, elixir-autogen, elixir-format
+msgid "Hand off a task"
+msgstr "Передать задачу"
+
+#: lib/lagrange_web/shell/wording.ex
+#, elixir-autogen, elixir-format
+msgid "Handed over to %{stage}"
+msgstr "Передано на этап «%{stage}»"
+
+#: lib/lagrange_web/shell/rail.ex
+#, elixir-autogen, elixir-format
+msgid "History"
+msgstr "История"
+
+#: lib/lagrange_web/auth/reset_form.ex
+#, elixir-autogen, elixir-format
+msgid "If an account exists for that address, password reset instructions are on their way. Check your inbox."
+msgstr "Если для этого адреса есть аккаунт, инструкции по сбросу пароля уже отправлены. Проверьте почту."
+
+#: lib/lagrange_web/auth/refusal.ex
+#, elixir-autogen, elixir-format
+msgid "Incorrect email or password."
+msgstr "Неверная почта или пароль."
+
+#: lib/lagrange_web/shell/wording.ex
+#, elixir-autogen, elixir-format
+msgid "Install what the app needs"
+msgstr "Установить всё нужное приложению"
+
+#: lib/lagrange_web/shell/settings_layout.ex
+#, elixir-autogen, elixir-format
+msgid "Integrations"
+msgstr "Интеграции"
+
+#: lib/lagrange_web/shell/transcript/presenter.ex
+#, elixir-autogen, elixir-format
+msgid "Interrupt and send now"
+msgstr "Прервать и отправить сейчас"
+
+#: lib/lagrange_web/shell/composer.ex
+#, elixir-autogen, elixir-format
+msgid "Interrupt the build and send this now"
+msgstr "Прервать сборку и отправить сейчас"
+
+#: lib/lagrange_web/shell/settings/members.ex
+#, elixir-autogen, elixir-format
+msgid "Invitations sent"
+msgstr "Отправленные приглашения"
+
+#: lib/lagrange_web/shell/settings/members.ex
+#, elixir-autogen, elixir-format
+msgid "Invite by email address"
+msgstr "Пригласить по адресу почты"
+
+#: lib/lagrange_web/shell/rail/archive.ex
+#, elixir-autogen, elixir-format
+msgid "Its chats, designs and running environments are deleted with it. This cannot be undone. An archived project can be restored."
+msgstr "Вместе с ним удаляются его чаты, дизайны и запущенные окружения. Это нельзя отменить. Архивированный проект можно восстановить."
+
+#: lib/lagrange_web/format.ex
+#, elixir-autogen, elixir-format
+msgid "January"
+msgstr "января"
+
+#: lib/lagrange_web/controllers/invitation_html/show.html.heex
+#, elixir-autogen, elixir-format
+msgid "Join %{organization}"
+msgstr "Вступить в %{organization}"
+
+#: lib/lagrange_web/shell/settings_layout.ex
+#, elixir-autogen, elixir-format
+msgid "Joining by email domain"
+msgstr "Вступление по домену почты"
+
+#: lib/lagrange_web/format.ex
+#, elixir-autogen, elixir-format
+msgid "July"
+msgstr "июля"
+
+#: lib/lagrange_web/shell/chat.ex
+#, elixir-autogen, elixir-format
+msgid "Jump to latest"
+msgstr "К последнему"
+
+#: lib/lagrange_web/format.ex
+#, elixir-autogen, elixir-format
+msgid "June"
+msgstr "июня"
+
+#: lib/lagrange_web/live/passkeys_live.ex
+#, elixir-autogen, elixir-format
+msgid "Keep it"
+msgstr "Оставить"
+
+#: lib/lagrange_web/shell/settings/members.ex
+#, elixir-autogen, elixir-format
+msgid "Keep my access"
+msgstr "Оставить мой доступ"
+
+#: lib/lagrange_web/shell/wording.ex
+#, elixir-autogen, elixir-format
+msgid "Left a check out, so it was not tested: %{reason}"
+msgstr "Проверка убрана и не выполнялась: %{reason}"
+
+#: lib/lagrange_web/shell/wording.ex
+#, elixir-autogen, elixir-format
+msgid "Left the preview as the run left it (%{reason}); the attempt is kept at %{ref}"
+msgstr "Оставил превью как есть (%{reason}); попытка сохранена в %{ref}"
+
+#: lib/lagrange_web/shell/wording.ex
+#, elixir-autogen, elixir-format
+msgid "Look for “%{x}” in the project"
+msgstr "Найти «%{x}» в проекте"
+
+#: lib/lagrange_web/shell/wording.ex
+#, elixir-autogen, elixir-format
+msgid "Look through the project files"
+msgstr "Просмотреть файлы проекта"
+
+#: lib/lagrange_web/shell/settings/notifications.ex
+#, elixir-autogen, elixir-format
+msgid "Mail me before a prepaid plan period ends, until it is paid."
+msgstr "Напоминать письмом перед концом оплаченного периода тарифа, пока он не оплачен."
+
+#: lib/lagrange_web/shell/settings/notifications.ex
+#, elixir-autogen, elixir-format
+msgid "Mail me when an invitation to this organization is accepted."
+msgstr "Сообщать мне по почте, когда приглашение в эту организацию принято."
+
+#: lib/lagrange_web/shell/wording.ex
+#, elixir-autogen, elixir-format
+msgid "Making the designs"
+msgstr "Создаются дизайны"
+
+#: lib/lagrange_web/shell/wording.ex
+#, elixir-autogen, elixir-format
+msgid "Manage the change history"
+msgstr "Работа с историей изменений"
+
+#: lib/lagrange_web/format.ex
+#, elixir-autogen, elixir-format
+msgid "March"
+msgstr "марта"
+
+#: lib/lagrange_web/format.ex
+#, elixir-autogen, elixir-format
+msgid "May"
+msgstr "мая"
+
+#: lib/lagrange_web/shell/settings/members.ex
+#: lib/lagrange_web/shell/settings_layout.ex
+#, elixir-autogen, elixir-format
+msgid "Members"
+msgstr "Участники"
+
+#: lib/lagrange_web/shell/settings_layout.ex
+#, elixir-autogen, elixir-format
+msgid "Model access"
+msgstr "Доступ к моделям"
+
+#: lib/lagrange_web/shell/wording.ex
+#, elixir-autogen, elixir-format
+msgid "Move files"
+msgstr "Переместить файлы"
+
+#: lib/lagrange_web/live/passkeys_live.ex
+#: lib/lagrange_web/shell/settings_layout.ex
+#, elixir-autogen, elixir-format
+msgid "Name"
+msgstr "Название"
+
+#: lib/lagrange_web/shell/capability_tier.ex
+#, elixir-autogen, elixir-format
+msgid "Navigation"
+msgstr "Навигация"
+
+#: lib/lagrange_web/shell/settings_layout.ex
+#, elixir-autogen, elixir-format
+msgid "Network access"
+msgstr "Доступ к сети"
+
+#: lib/lagrange_web/shell/rail.ex
+#, elixir-autogen, elixir-format
+msgid "New"
+msgstr "Создать"
+
+#: lib/lagrange_web/shell/rail.ex
+#, elixir-autogen, elixir-format
+msgid "New conversation"
+msgstr "Новый разговор"
+
+#: lib/lagrange_web/shell/rail.ex
+#, elixir-autogen, elixir-format
+msgid "New project"
+msgstr "Новый проект"
+
+#: lib/lagrange_web/shell/rail.ex
+#, elixir-autogen, elixir-format
+msgid "New session"
+msgstr "Новая сессия"
+
+#: lib/lagrange_web/shell/composer.ex
+#, elixir-autogen, elixir-format
+msgid "Next attachment"
+msgstr "Следующее вложение"
+
+#: lib/lagrange_web/shell/wording.ex
+#, elixir-autogen, elixir-format
+msgid "No answer came in time"
+msgstr "Ответ не пришёл вовремя"
+
+#: lib/lagrange_web/shell/slash_command_menu.ex
+#, elixir-autogen, elixir-format
+msgid "No command matches. Send it and it goes as a sentence."
+msgstr "Такой команды нет. Отправьте текст, и он уйдёт как обычное сообщение."
+
+#: lib/lagrange_web/shell/chat.ex
+#, elixir-autogen, elixir-format
+msgid "No conversation selected."
+msgstr "Разговор не выбран."
+
+#: lib/lagrange_web/shell/settings/members.ex
+#, elixir-autogen, elixir-format
+msgid "No invitation is outstanding. Everyone invited has either accepted or their invitation has expired."
+msgstr "Ожидающих приглашений нет. Все приглашённые либо приняли приглашение, либо срок его действия истёк."
+
+#: lib/lagrange_web/shell/wording.ex
+#, elixir-autogen, elixir-format
+msgid "No more designs can be made"
+msgstr "Больше дизайнов создать нельзя"
+
+#: lib/lagrange_web/live/passkeys_live.ex
+#, elixir-autogen, elixir-format
+msgid "No passkey was added: the browser could not finish."
+msgstr "Ключ доступа не добавлен: браузер не смог завершить."
+
+#: lib/lagrange_web/live/passkeys_live.ex
+#, elixir-autogen, elixir-format
+msgid "No passkey was added: the prompt was closed."
+msgstr "Ключ доступа не добавлен: окно подтверждения было закрыто."
+
+#: lib/lagrange_web/live/passkeys_live.ex
+#, elixir-autogen, elixir-format
+msgid "No passkey was added: this browser cannot create one."
+msgstr "Ключ доступа не добавлен: этот браузер не может его создать."
+
+#: lib/lagrange_web/live/passkeys_live.ex
+#, elixir-autogen, elixir-format
+msgid "No passkey was added: this device already has one here."
+msgstr "Ключ доступа не добавлен: на этом устройстве он уже есть."
+
+#: lib/lagrange_web/shell/plan.ex
+#, elixir-autogen, elixir-format
+msgid "No per-item completion was reported. Progress is derived from the run's own stage progression."
+msgstr "Выполнение по пунктам не сообщалось. Ход работы выведен из смены этапов самого запуска."
+
+#: lib/lagrange_web/shell/rail/presenter.ex
+#, elixir-autogen, elixir-format
+msgid "No project open"
+msgstr "Проект не открыт"
+
+#: lib/lagrange_web/shell/rail.ex
+#, elixir-autogen, elixir-format
+msgid "No projects yet."
+msgstr "Проектов пока нет."
+
+#: lib/lagrange_web/shell/rail.ex
+#, elixir-autogen, elixir-format
+msgid "No sessions yet."
+msgstr "Сессий пока нет."
+
+#: lib/lagrange_web/shell/mention_menu.ex
+#, elixir-autogen, elixir-format
+msgid "Nobody here goes by that name. Send it and it goes as written."
+msgstr "Здесь никого так не зовут. Отправьте текст, и он уйдёт как написано."
+
+#: lib/lagrange_web/shell/transcript.ex
+#, elixir-autogen, elixir-format
+msgid "None."
+msgstr "Нет."
+
+#: lib/lagrange_web/shell/settings_card.ex
+#, elixir-autogen, elixir-format
+msgid "Not built"
+msgstr "Не создано"
+
+#: lib/lagrange_web/shell/settings_layout.ex
+#, elixir-autogen, elixir-format
+msgid "Not built yet"
+msgstr "Ещё не собрано"
+
+#: lib/lagrange_web/shell/header.ex
+#, elixir-autogen, elixir-format
+msgid "Not connected. Changes cannot be sent."
+msgstr "Нет соединения. Изменения не отправить."
+
+#: lib/lagrange_web/live/passkey_offer.ex
+#, elixir-autogen, elixir-format
+msgid "Not now"
+msgstr "Не сейчас"
+
+#: lib/lagrange_web/shell/transcript/presenter.ex
+#, elixir-autogen, elixir-format
+msgid "Not this"
+msgstr "Не то"
+
+#: lib/lagrange_web/shell/rail/archive.ex
+#, elixir-autogen, elixir-format
+msgid "Nothing archived."
+msgstr "В архиве пусто."
+
+#: lib/lagrange_web/shell/transcript.ex
+#, elixir-autogen, elixir-format
+msgid "Nothing from the agent yet."
+msgstr "От агента пока ничего нет."
+
+#: lib/lagrange_web/shell/core_components.ex
+#, elixir-autogen, elixir-format
+msgid "Notification"
+msgstr "Уведомление"
+
+#: lib/lagrange_web/components/layouts.ex
+#: lib/lagrange_web/shell/settings/notifications.ex
+#: lib/lagrange_web/shell/settings_layout.ex
+#, elixir-autogen, elixir-format
+msgid "Notifications"
+msgstr "Уведомления"
+
+#: lib/lagrange_web/format.ex
+#, elixir-autogen, elixir-format
+msgid "November"
+msgstr "ноября"
+
+#: lib/lagrange_web/format.ex
+#, elixir-autogen, elixir-format
+msgid "October"
+msgstr "октября"
+
+#: lib/lagrange_web/shell/composer.ex
+#, elixir-autogen, elixir-format
+msgid "Open the file"
+msgstr "Открыть файл"
+
+#: lib/lagrange_web/shell/capability_tier.ex
+#, elixir-autogen, elixir-format
+msgid "Page previews"
+msgstr "Предпросмотр страниц"
+
+#: lib/lagrange_web/live/passkey_offer.ex
+#, elixir-autogen, elixir-format
+msgid "Passkey added. Next time, pick it from the email field."
+msgstr "Ключ доступа добавлен. В следующий раз выберите его в поле электронной почты."
+
+#: lib/lagrange_web/live/passkeys_live.ex
+#, elixir-autogen, elixir-format
+msgid "Passkeys"
+msgstr "Ключи доступа"
+
+#: lib/lagrange_web/live/passkeys_live.ex
+#, elixir-autogen, elixir-format
+msgid "Passkeys are not available on this site right now."
+msgstr "Ключи доступа сейчас недоступны на этом сайте."
+
+#: lib/lagrange_web/live/passkey_offer.ex
+#, elixir-autogen, elixir-format
+msgid "Passkeys are not available right now."
+msgstr "Ключи доступа сейчас недоступны."
+
+#: lib/lagrange_web/auth/identity_form.ex
+#, elixir-autogen, elixir-format
+msgid "Password"
+msgstr "Пароль"
+
+#: lib/lagrange_web/auth/refusal.ex
+#, elixir-autogen, elixir-format
+msgid "Password %{problem}"
+msgstr "Пароль: %{problem}"
+
+#: lib/lagrange_web/shell/composer.ex
+#, elixir-autogen, elixir-format
+msgid "Pause the build"
+msgstr "Приостановить сборку"
+
+#: lib/lagrange_web/shell/composer.ex
+#, elixir-autogen, elixir-format
+msgid "Pause the run"
+msgstr "Приостановить запуск"
+
+#: lib/lagrange_web/shell/chat.ex
+#, elixir-autogen, elixir-format
+msgid "Paused. Resume it, or send a message and this build carries on from here."
+msgstr "Приостановлено. Возобновите или отправьте сообщение, и сборка продолжится отсюда."
+
+#: lib/lagrange_web/shell/settings/notifications.ex
+#, elixir-autogen, elixir-format
+msgid "Payment due"
+msgstr "Платёж к оплате"
+
+#: lib/lagrange_web/shell/rail.ex
+#, elixir-autogen, elixir-format
+msgid "Pin %{name}"
+msgstr "Закрепить «%{name}»"
+
+#: lib/lagrange_web/shell/plan.ex
+#, elixir-autogen, elixir-format
+msgid "Plan"
+msgstr "План"
+
+#: lib/lagrange_web/shell/plan.ex
+#, elixir-autogen, elixir-format
+msgid "Plan progress"
+msgstr "Ход плана"
+
+#: lib/lagrange_web/shell/wording.ex
+#, elixir-autogen, elixir-format
+msgid "Planned the work"
+msgstr "Спланировал работу"
+
+#: lib/lagrange_web/shell/wording.ex
+#, elixir-autogen, elixir-format
+msgid "Planning the designs"
+msgstr "Планируются дизайны"
+
+#: lib/lagrange_web/shell/message_attachments.ex
+#, elixir-autogen, elixir-format
+msgid "Preview %{name}"
+msgstr "Просмотреть %{name}"
+
+#: lib/lagrange_web/shell/composer.ex
+#, elixir-autogen, elixir-format
+msgid "Previous attachment"
+msgstr "Предыдущее вложение"
+
+#: lib/lagrange_web/shell/capability_tier.ex
+#: lib/lagrange_web/shell/rail.ex
+#, elixir-autogen, elixir-format
+msgid "Projects"
+msgstr "Проекты"
+
+#: lib/lagrange_web/shell/rail.ex
+#, elixir-autogen, elixir-format
+msgid "Projects: %{project}"
+msgstr "Проекты: %{project}"
+
+#: lib/lagrange_web/shell/composer.ex
+#, elixir-autogen, elixir-format
+msgid "Prompt"
+msgstr "Запрос"
+
+#: lib/lagrange_web/shell/wording.ex
+#, elixir-autogen, elixir-format
+msgid "Ran %{count} command"
+msgid_plural "Ran %{count} commands"
+msgstr[0] "Выполнил %{count} команду"
+msgstr[1] "Выполнил %{count} команды"
+msgstr[2] "Выполнил %{count} команд"
+
+#: lib/lagrange_web/shell/wording.ex
+#, elixir-autogen, elixir-format
+msgid "Read a page on the web"
+msgstr "Прочитать страницу в интернете"
+
+#: lib/lagrange_web/shell/wording.ex
+#, elixir-autogen, elixir-format
+msgid "Reading web pages is not available to this run"
+msgstr "Чтение веб-страниц недоступно этому запуску"
+
+#: lib/lagrange_web/shell/wording.ex
+#, elixir-autogen, elixir-format
+msgid "Received a signal"
+msgstr "Получен сигнал"
+
+#: lib/lagrange_web/shell/wording.ex
+#, elixir-autogen, elixir-format
+msgid "Recorded a result"
+msgstr "Записан результат"
+
+#: lib/lagrange_web/live/new_version_hook.ex
+#, elixir-autogen, elixir-format
+msgid "Reload"
+msgstr "Обновить"
+
+#: lib/lagrange_web/live/passkeys_live.ex
+#: lib/lagrange_web/shell/composer.ex
+#: lib/lagrange_web/shell/settings/members.ex
+#, elixir-autogen, elixir-format
+msgid "Remove"
+msgstr "Удалить"
+
+#: lib/lagrange_web/live/passkeys_live.ex
+#, elixir-autogen, elixir-format
+msgid "Remove %{name}"
+msgstr "Убрать %{name}"
+
+#: lib/lagrange_web/live/passkeys_live.ex
+#, elixir-autogen, elixir-format
+msgid "Remove %{name}? It will no longer sign you in."
+msgstr "Удалить «%{name}»? Вход с его помощью станет невозможен."
+
+#: lib/lagrange_web/shell/wording.ex
+#, elixir-autogen, elixir-format
+msgid "Remove files"
+msgstr "Удалить файлы"
+
+#: lib/lagrange_web/shell/composer.ex
+#, elixir-autogen, elixir-format
+msgid "Remove this brief from the queue"
+msgstr "Убрать это задание из очереди"
+
+#: lib/lagrange_web/shell/settings/members.ex
+#, elixir-autogen, elixir-format
+msgid "Remove yourself"
+msgstr "Выйти из организации"
+
+#: lib/lagrange_web/live/passkeys_live.ex
+#, elixir-autogen, elixir-format
+msgid "Removed %{name}."
+msgstr "Удалено: %{name}."
+
+#: lib/lagrange_web/live/passkeys_live.ex
+#: lib/lagrange_web/shell/rail.ex
+#, elixir-autogen, elixir-format
+msgid "Rename"
+msgstr "Переименовать"
+
+#: lib/lagrange_web/shell/rail.ex
+#, elixir-autogen, elixir-format
+msgid "Rename session"
+msgstr "Переименовать сессию"
+
+#: lib/lagrange_web/live/passkeys_live.ex
+#, elixir-autogen, elixir-format
+msgid "Renamed to %{name}."
+msgstr "Переименовано: %{name}."
+
+#: lib/lagrange_web/auth/refusal.ex
+#, elixir-autogen, elixir-format
+msgid "Repeat the password."
+msgstr "Повторите пароль."
+
+#: lib/lagrange_web/shell/rail.ex
+#, elixir-autogen, elixir-format
+msgid "Resize the chat"
+msgstr "Изменить высоту чата"
+
+#: lib/lagrange_web/shell/layout.ex
+#, elixir-autogen, elixir-format
+msgid "Resize the editor"
+msgstr "Изменить высоту редактора"
+
+#: lib/lagrange_web/shell/layout.ex
+#, elixir-autogen, elixir-format
+msgid "Resize the inspection panel"
+msgstr "Изменить размер панели осмотра"
+
+#: lib/lagrange_web/shell/layout.ex
+#, elixir-autogen, elixir-format
+msgid "Resize the navigation column"
+msgstr "Изменить размер колонки навигации"
+
+#: lib/lagrange_web/shell/plan.ex
+#, elixir-autogen, elixir-format
+msgid "Resize the plan"
+msgstr "Изменить высоту плана"
+
+#: lib/lagrange_web/shell/rail/archive.ex
+#, elixir-autogen, elixir-format
+msgid "Restore"
+msgstr "Восстановить"
+
+#: lib/lagrange_web/shell/rail/archive.ex
+#, elixir-autogen, elixir-format
+msgid "Restore %{name}"
+msgstr "Восстановить «%{name}»"
+
+#: lib/lagrange_web/shell/composer.ex
+#, elixir-autogen, elixir-format
+msgid "Resume the build"
+msgstr "Продолжить сборку"
+
+#: lib/lagrange_web/shell/wording.ex
+#, elixir-autogen, elixir-format
+msgid "Review the changes"
+msgstr "Просмотреть изменения"
+
+#: lib/lagrange_web/shell/transcript/presenter.ex
+#, elixir-autogen, elixir-format
+msgid "Revising."
+msgstr "Переработка."
+
+#: lib/lagrange_web/shell/transcript/presenter.ex
+#, elixir-autogen, elixir-format
+msgid "Run"
+msgstr "Запуск"
+
+#: lib/lagrange_web/shell/wording.ex
+#, elixir-autogen, elixir-format
+msgid "Run %{how}"
+msgstr "Запуск: %{how}"
+
+#: lib/lagrange_web/shell/wording.ex
+#, elixir-autogen, elixir-format
+msgid "Run a command"
+msgstr "Выполнить команду"
+
+#: lib/lagrange_web/shell/wording.ex
+#, elixir-autogen, elixir-format
+msgid "Run a project task"
+msgstr "Выполнить задачу проекта"
+
+#: lib/lagrange_web/shell/wording.ex
+#, elixir-autogen, elixir-format
+msgid "Run expired"
+msgstr "Запуск истёк"
+
+#: lib/lagrange_web/shell/wording.ex
+#, elixir-autogen, elixir-format
+msgid "Run finished"
+msgstr "Запуск завершён"
+
+#: lib/lagrange_web/shell/capability_tier.ex
+#, elixir-autogen, elixir-format
+msgid "Run progress and status"
+msgstr "Ход и состояние запуска"
+
+#: lib/lagrange_web/shell/wording.ex
+#, elixir-autogen, elixir-format
+msgid "Run stopped%{why}"
+msgstr "Запуск остановлен%{why}"
+
+#: lib/lagrange_web/shell/wording.ex
+#, elixir-autogen, elixir-format
+msgid "Run the tests"
+msgstr "Запустить тесты"
+
+#: lib/lagrange_web/shell/wording.ex
+#, elixir-autogen, elixir-format
+msgid "Save the changes"
+msgstr "Сохранить изменения"
+
+#: lib/lagrange_web/shell/slash_command_menu.ex
+#, elixir-autogen, elixir-format
+msgid "Save these pages into the template this conversation edits."
+msgstr "Сохранить эти страницы в шаблон, который правит этот разговор."
+
+#: lib/lagrange_web/shell/rail.ex
+#, elixir-autogen, elixir-format
+msgid "Saving…"
+msgstr "Сохраняем…"
+
+#: lib/lagrange_web/shell/settings_layout.ex
+#, elixir-autogen, elixir-format
+msgid "Schedules"
+msgstr "Расписания"
+
+#: lib/lagrange_web/shell/settings_layout.ex
+#, elixir-autogen, elixir-format
+msgid "Search engine metadata"
+msgstr "Метаданные для поисковых систем"
+
+#: lib/lagrange_web/shell/wording.ex
+#, elixir-autogen, elixir-format
+msgid "Search the project"
+msgstr "Поиск по проекту"
+
+#: lib/lagrange_web/shell/wording.ex
+#, elixir-autogen, elixir-format
+msgid "Search the web for %{x}"
+msgstr "Найти в интернете %{x}"
+
+#: lib/lagrange_web/shell/budget_gate.ex
+#, elixir-autogen, elixir-format
+msgid "See what used the credits"
+msgstr "Посмотреть, на что ушли кредиты"
+
+#: lib/lagrange_web/shell/composer.ex
+#, elixir-autogen, elixir-format
+msgid "Send"
+msgstr "Отправить"
+
+#: lib/lagrange_web/shell/settings/members.ex
+#, elixir-autogen, elixir-format
+msgid "Send invitation"
+msgstr "Отправить приглашение"
+
+#: lib/lagrange_web/shell/composer.ex
+#, elixir-autogen, elixir-format
+msgid "Send to the running role"
+msgstr "Отправить работающей роли"
+
+#: lib/lagrange_web/shell/composer.ex
+#, elixir-autogen, elixir-format
+msgid "Sending..."
+msgstr "Отправляем..."
+
+#: lib/lagrange_web/shell/settings/members.ex
+#, elixir-autogen, elixir-format
+msgid "Sending…"
+msgstr "Отправляем…"
+
+#: lib/lagrange_web/shell/wording.ex
+#, elixir-autogen, elixir-format
+msgid "Sent back for changes"
+msgstr "Отправлено на доработку"
+
+#: lib/lagrange_web/shell/transcript.ex
+#, elixir-autogen, elixir-format
+msgid "Sent to %{addressee}"
+msgstr "Отправлено: %{addressee}"
+
+#: lib/lagrange_web/format.ex
+#, elixir-autogen, elixir-format
+msgid "September"
+msgstr "сентября"
+
+#: lib/lagrange_web/shell/rail.ex
+#, elixir-autogen, elixir-format
+msgid "Session actions"
+msgstr "Действия с сессией"
+
+#: lib/lagrange_web/shell/rail.ex
+#, elixir-autogen, elixir-format
+msgid "Sessions"
+msgstr "Сессии"
+
+#: lib/lagrange_web/shell/chat.ex
+#, elixir-autogen, elixir-format
+msgid "Show earlier replies"
+msgstr "Показать более ранние ответы"
+
+#: lib/lagrange_web/shell/rail.ex
+#, elixir-autogen, elixir-format
+msgid "Show sidebar"
+msgstr "Показать боковую панель"
+
+#: lib/lagrange_web/shell/layout.ex
+#, elixir-autogen, elixir-format
+msgid "Show the editor"
+msgstr "Показать редактор"
+
+#: lib/lagrange_web/live/passkey_offer.ex
+#, elixir-autogen, elixir-format
+msgid "Sign in from the email field, without a password."
+msgstr "Войдите из поля электронной почты, без пароля."
+
+#: lib/lagrange_web/shell/capability_tier.ex
+#, elixir-autogen, elixir-format
+msgid "Some capabilities need a wider window"
+msgstr "Некоторым возможностям нужно окно пошире"
+
+#: lib/lagrange_web/shell/settings/notifications.ex
+#, elixir-autogen, elixir-format
+msgid "Someone joins"
+msgstr "Кто-то вступает"
+
+#: lib/lagrange_web/shell/wording.ex
+#, elixir-autogen, elixir-format
+msgid "Something went wrong while this step ran. Sending the request again may help."
+msgstr "Что-то пошло не так на этом шаге. Повторная отправка запроса может помочь."
+
+#: lib/lagrange_web/components/layouts.ex
+#, elixir-autogen, elixir-format
+msgid "Something went wrong!"
+msgstr "Что-то пошло не так!"
+
+#: lib/lagrange_web/shell/slash_command_menu.ex
+#, elixir-autogen, elixir-format
+msgid "Start a new brief, or hold it behind this run."
+msgstr "Начать новое задание или поставить его в очередь за этим запуском."
+
+#: lib/lagrange_web/shell/wording.ex
+#, elixir-autogen, elixir-format
+msgid "Start the app"
+msgstr "Запустить приложение"
+
+#: lib/lagrange_web/shell/transcript.ex
+#, elixir-autogen, elixir-format
+msgid "Started from the template"
+msgstr "Начато с шаблона"
+
+#: lib/lagrange_web/shell/rail.ex
+#, elixir-autogen, elixir-format
+msgid "Starting…"
+msgstr "Запуск…"
+
+#: lib/lagrange_web/shell/transcript.ex
+#, elixir-autogen, elixir-format
+msgid "Still writing…"
+msgstr "Ещё пишется…"
+
+#: lib/lagrange_web/shell/composer.ex
+#, elixir-autogen, elixir-format
+msgid "Stop"
+msgstr "Остановить"
+
+#: lib/lagrange_web/shell/wording.ex
+#, elixir-autogen, elixir-format
+msgid "Stopped (%{cause})"
+msgstr "Остановлено (%{cause})"
+
+#: lib/lagrange_web/shell/rail.ex
+#, elixir-autogen, elixir-format
+msgid "Switch between the agent and the sessions"
+msgstr "Переключение между агентом и сессиями"
+
+#: lib/lagrange_web/shell/budget_gate.ex
+#, elixir-autogen, elixir-format
+msgid "That limit paused this run, not the run's own budget."
+msgstr "Запуск остановил этот лимит, а не собственный бюджет запуска."
+
+#: lib/lagrange_web/live/passkeys_live.ex
+#, elixir-autogen, elixir-format
+msgid "That name could not be saved."
+msgstr "Не удалось сохранить это название."
+
+#: lib/lagrange_web/live/passkeys_live.ex
+#, elixir-autogen, elixir-format
+msgid "That passkey could not be added. Nothing changed."
+msgstr "Не удалось добавить ключ доступа. Ничего не изменилось."
+
+#: lib/lagrange_web/live/passkey_offer.ex
+#, elixir-autogen, elixir-format
+msgid "That passkey could not be added. You can try again from Passkeys."
+msgstr "Не удалось добавить ключ доступа. Можно повторить в разделе «Ключи доступа»."
+
+#: lib/lagrange_web/live/passkeys_live.ex
+#, elixir-autogen, elixir-format
+msgid "That passkey could not be removed."
+msgstr "Не удалось удалить ключ доступа."
+
+#: lib/lagrange_web/controllers/auth_controller.ex
+#, elixir-autogen, elixir-format
+msgid "That passkey could not sign you in."
+msgstr "Не удалось войти с этим ключом доступа."
+
+#: lib/lagrange_web/shell/wording.ex
+#, elixir-autogen, elixir-format
+msgid "The connection to the model was lost. Sending the request again may help."
+msgstr "Связь с моделью прервалась. Повторная отправка запроса может помочь."
+
+#: lib/lagrange_web/shell/wording.ex
+#, elixir-autogen, elixir-format
+msgid "The design step ended"
+msgstr "Этап дизайна завершён"
+
+#: lib/lagrange_web/shell/wording.ex
+#, elixir-autogen, elixir-format
+msgid "The designs are ready to choose from"
+msgstr "Дизайны готовы, можно выбирать"
+
+#: lib/lagrange_web/shell/capability_tier.ex
+#, elixir-autogen, elixir-format
+msgid "The element inspector"
+msgstr "Инспектор элементов"
+
+#: lib/lagrange_web/controllers/invitation_html/show.html.heex
+#, elixir-autogen, elixir-format
+msgid "The invitation expires on %{date}."
+msgstr "Приглашение действует до %{date}."
+
+#: lib/lagrange_web/controllers/invitation_html.ex
+#, elixir-autogen, elixir-format
+msgid "The invitation was not accepted, and nothing was changed. Try again in a moment."
+msgstr "Приглашение не принято, ничего не изменилось. Попробуйте ещё раз чуть позже."
+
+#: lib/lagrange_web/shell/wording.ex
+#, elixir-autogen, elixir-format
+msgid "The model did not answer; trying again"
+msgstr "Модель не ответила; пробуем ещё раз"
+
+#: lib/lagrange_web/shell/wording.ex
+#, elixir-autogen, elixir-format
+msgid "The model did not answer; trying again (attempt %{attempt} of %{max})"
+msgstr "Модель не ответила; пробуем ещё раз (попытка %{attempt} из %{max})"
+
+#: lib/lagrange_web/shell/wording.ex
+#, elixir-autogen, elixir-format
+msgid "The model's reply could not be read. Sending the request again may help."
+msgstr "Ответ модели не удалось прочитать. Повторная отправка запроса может помочь."
+
+#: lib/lagrange_web/shell/wording.ex
+#, elixir-autogen, elixir-format
+msgid "The model's session ended before it answered. Sending the request again may help."
+msgstr "Сессия с моделью завершилась до ответа. Повторная отправка запроса может помочь."
+
+#: lib/lagrange_web/auth/refusal.ex
+#, elixir-autogen, elixir-format
+msgid "The password must be at least %{min} characters long."
+msgstr "Пароль должен быть не короче %{min} символов."
+
+#: lib/lagrange_web/auth/refusal.ex
+#, elixir-autogen, elixir-format
+msgid "The passwords do not match."
+msgstr "Пароли не совпадают."
+
+#: lib/lagrange_web/shell/wording.ex
+#, elixir-autogen, elixir-format
+msgid "The question was withdrawn"
+msgstr "Вопрос снят"
+
+#: lib/lagrange_web/shell/wording.ex
+#, elixir-autogen, elixir-format
+msgid "The reply"
+msgstr "Ответ"
+
+#: lib/lagrange_web/shell/transcript/presenter.ex
+#, elixir-autogen, elixir-format
+msgid "The revision failed. Nothing changed."
+msgstr "Переработка не удалась. Ничего не изменилось."
+
+#: lib/lagrange_web/shell/transcript/presenter.ex
+#, elixir-autogen, elixir-format
+msgid "The revision is done."
+msgstr "Переработка готова."
+
+#: lib/lagrange_web/shell/transcript/presenter.ex
+#, elixir-autogen, elixir-format
+msgid "The revision is done. A later revision shows instead."
+msgstr "Переработка готова. Вместо неё показана более поздняя переработка."
+
+#: lib/lagrange_web/shell/wording.ex
+#, elixir-autogen, elixir-format
+msgid "The run"
+msgstr "Запуск"
+
+#: lib/lagrange_web/shell/budget_gate.ex
+#, elixir-autogen, elixir-format
+msgid "The run could not continue. Try again."
+msgstr "Запуск не удалось продолжить. Попробуйте ещё раз."
+
+#: lib/lagrange_web/shell/transcript/presenter.ex
+#, elixir-autogen, elixir-format
+msgid "The run ended before this message could be passed on."
+msgstr "Запуск завершился раньше, чем сообщение удалось передать."
+
+#: lib/lagrange_web/shell/capability_tier.ex
+#, elixir-autogen, elixir-format
+msgid "These need a window at least %{threshold} pixels wide:"
+msgstr "Этим возможностям нужно окно шириной не меньше %{threshold} пикселей:"
+
+#: lib/lagrange_web/shell/wording.ex
+#, elixir-autogen, elixir-format
+msgid "Thinking"
+msgstr "Размышляет"
+
+#: lib/lagrange_web/shell/settings/members.ex
+#, elixir-autogen, elixir-format
+msgid "This account is no longer readable"
+msgstr "Эта учётная запись больше недоступна"
+
+#: lib/lagrange_web/controllers/auth_controller.ex
+#, elixir-autogen, elixir-format
+msgid "This address has not been confirmed yet. Follow the link we sent to it, or reset your password to confirm it that way."
+msgstr "Этот адрес ещё не подтверждён. Перейдите по ссылке из письма или сбросьте пароль — это тоже подтвердит адрес."
+
+#: lib/lagrange_web/live/passkeys_live.ex
+#, elixir-autogen, elixir-format
+msgid "This browser cannot create passkeys. You can still rename and remove them here."
+msgstr "Этот браузер не может создавать ключи доступа. Переименовывать и удалять их здесь всё равно можно."
+
+#: lib/lagrange_web/shell/rail/archive.ex
+#, elixir-autogen, elixir-format
+msgid "This cannot be undone. An archived chat can be restored."
+msgstr "Это нельзя отменить. Архивированный чат можно восстановить."
+
+#: lib/lagrange_web/controllers/invitation_html.ex
+#, elixir-autogen, elixir-format
+msgid "This invitation has already been accepted."
+msgstr "Это приглашение уже принято."
+
+#: lib/lagrange_web/controllers/invitation_html.ex
+#, elixir-autogen, elixir-format
+msgid "This invitation has expired. Ask whoever invited you to send a new one."
+msgstr "Срок приглашения истёк. Попросите пригласившего отправить новое."
+
+#: lib/lagrange_web/controllers/invitation_html/unavailable.html.heex
+#, elixir-autogen, elixir-format
+msgid "This invitation is not available"
+msgstr "Это приглашение недоступно"
+
+#: lib/lagrange_web/auth/refusal.ex
+#, elixir-autogen, elixir-format
+msgid "This is not an email address. Check it for a typo, like a missing @."
+msgstr "Это не адрес почты. Проверьте, нет ли опечатки, например пропущенного @."
+
+#: lib/lagrange_web/controllers/auth_controller.ex
+#, elixir-autogen, elixir-format
+msgid "This link has already been used or has expired. Sign in to continue."
+msgstr "Эта ссылка уже использована или устарела. Войдите, чтобы продолжить."
+
+#: lib/lagrange_web/shell/budget_gate.ex
+#, elixir-autogen, elixir-format
+msgid "This organization has credits again, so this run can continue now."
+msgstr "У организации снова есть кредиты, поэтому запуск можно продолжить сейчас."
+
+#: lib/lagrange_web/shell/settings/members.ex
+#, elixir-autogen, elixir-format
+msgid "This organization has no members, which should not be possible from here."
+msgstr "В организации нет участников; отсюда такого быть не должно."
+
+#: lib/lagrange_web/shell/budget_gate.ex
+#, elixir-autogen, elixir-format
+msgid "This organization has used %{used} of the %{included} credits its plan includes this period."
+msgstr "Организация израсходовала %{used} из %{included} кредитов, включённых в план на этот период."
+
+#: lib/lagrange_web/shell/budget_gate.ex
+#, elixir-autogen, elixir-format
+msgid "This organization has used the credits its plan includes this period."
+msgstr "Организация израсходовала кредиты, включённые в план на этот период."
+
+#: lib/lagrange_web/controllers/invitation_html.ex
+#, elixir-autogen, elixir-format
+msgid "This organization is not accepting members right now."
+msgstr "Сейчас эта организация не принимает новых участников."
+
+#: lib/lagrange_web/shell/transcript.ex
+#, elixir-autogen, elixir-format
+msgid "This reply did not parse — show what the model sent"
+msgstr "Этот ответ не разобрался — показать, что прислала модель"
+
+#: lib/lagrange_web/auth/refusal.ex
+#, elixir-autogen, elixir-format
+msgid "This reset link has expired or was already used. Ask for a new one."
+msgstr "Ссылка для сброса устарела или уже использована. Запросите новую."
+
+#: lib/lagrange_web/shell/budget_gate.ex
+#, elixir-autogen, elixir-format
+msgid "This run has used %{used} of its %{total} credits."
+msgstr "Этот запуск потратил %{used} из %{total} кредитов."
+
+#: lib/lagrange_web/shell/plan.ex
+#, elixir-autogen, elixir-format
+msgid "This run made a plan in a shape we could not lay out."
+msgstr "Этот запуск составил план в виде, который мы не смогли разложить."
+
+#: lib/lagrange_web/shell/capability_tier.ex
+#, elixir-autogen, elixir-format
+msgid "This window is %{width} pixels wide. These need at least %{threshold} pixels:"
+msgstr "Ширина этого окна — %{width} пикселей. Этим возможностям нужно не меньше %{threshold} пикселей:"
+
+#: lib/lagrange_web/shell/wording.ex
+#, elixir-autogen, elixir-format
+msgid "Tidy the code"
+msgstr "Привести код в порядок"
+
+#: lib/lagrange_web/shell/rail.ex
+#, elixir-autogen, elixir-format
+msgid "Toggle sidebar"
+msgstr "Свернуть или развернуть боковую панель"
+
+#: lib/lagrange_web/auth/throttle.ex
+#, elixir-autogen, elixir-format
+msgid "Too many attempts. Try again in %{count} minute."
+msgid_plural "Too many attempts. Try again in %{count} minutes."
+msgstr[0] "Слишком много попыток. Попробуйте снова через %{count} минуту."
+msgstr[1] "Слишком много попыток. Попробуйте снова через %{count} минуты."
+msgstr[2] "Слишком много попыток. Попробуйте снова через %{count} минут."
+
+#: lib/lagrange_web/auth/throttle.ex
+#, elixir-autogen, elixir-format
+msgid "Too many attempts. Try again in %{count} second."
+msgid_plural "Too many attempts. Try again in %{count} seconds."
+msgstr[0] "Слишком много попыток. Попробуйте снова через %{count} секунду."
+msgstr[1] "Слишком много попыток. Попробуйте снова через %{count} секунды."
+msgstr[2] "Слишком много попыток. Попробуйте снова через %{count} секунд."
+
+#: lib/lagrange_web/shell/wording.ex
+#, elixir-autogen, elixir-format
+msgid "Undid a step (%{step})"
+msgstr "Шаг отменён (%{step})"
+
+#: lib/lagrange_web/shell/rail/presenter.ex
+#, elixir-autogen, elixir-format
+msgid "Untitled conversation"
+msgstr "Разговор без названия"
+
+#: lib/lagrange_web/shell/wording.ex
+#, elixir-autogen, elixir-format
+msgid "Update %{x}"
+msgstr "Обновить %{x}"
+
+#: lib/lagrange_web/shell/wording.ex
+#, elixir-autogen, elixir-format
+msgid "Update the database"
+msgstr "Обновить базу данных"
+
+#: lib/lagrange_web/shell/budget_gate.ex
+#, elixir-autogen, elixir-format
+msgid "Upgrade or buy credits"
+msgstr "Смените план или купите кредиты"
+
+#: lib/lagrange_web/shell/budget_gate.ex
+#, elixir-autogen, elixir-format
+msgid "Upgrading is not available on this deployment: %{product} sets this organization's plan, so there is nothing to buy here."
+msgstr "Смена плана в этой установке недоступна: план организации задаёт %{product}, поэтому купить здесь нечего."
+
+#: lib/lagrange_web/shell/settings_layout.ex
+#, elixir-autogen, elixir-format
+msgid "Usage"
+msgstr "Потребление"
+
+#: lib/lagrange_web/shell/wording.ex
+#, elixir-autogen, elixir-format
+msgid "Use %{x}"
+msgstr "Использовать %{x}"
+
+#: lib/lagrange_web/shell/wording.ex
+#, elixir-autogen, elixir-format
+msgid "Used a tool"
+msgstr "Использовал инструмент"
+
+#: lib/lagrange_web/shell/composer.ex
+#, elixir-autogen, elixir-format
+msgid "Voice mode"
+msgstr "Голосовой режим"
+
+#: lib/lagrange_web/shell/composer.ex
+#, elixir-autogen, elixir-format
+msgid "Voice mode is coming"
+msgstr "Голосовой режим скоро появится"
+
+#: lib/lagrange_web/shell/wording.ex
+#, elixir-autogen, elixir-format
+msgid "Wait a moment"
+msgstr "Немного подождать"
+
+#: lib/lagrange_web/shell/wording.ex
+#, elixir-autogen, elixir-format
+msgid "Waiting for a decision"
+msgstr "Ждёт решения"
+
+#: lib/lagrange_web/components/layouts.ex
+#, elixir-autogen, elixir-format
+msgid "We can't find the internet"
+msgstr "Нет подключения к интернету"
+
+#: lib/lagrange_web/auth/reset_form.ex
+#, elixir-autogen, elixir-format
+msgid "We could not send the email just now. Please try again in a few minutes."
+msgstr "Сейчас не удалось отправить письмо. Попробуйте ещё раз через несколько минут."
+
+#: lib/lagrange_web/shell/settings/notifications.ex
+#, elixir-autogen, elixir-format
+msgid "What this organization is told, and who is told."
+msgstr "Что сообщается этой организации и кому."
+
+#: lib/lagrange_web/shell/landing_arrangement.ex
+#, elixir-autogen, elixir-format
+msgid "What's on your mind?"
+msgstr "Что задумали?"
+
+#: lib/lagrange_web/shell/mention_menu.ex
+#, elixir-autogen, elixir-format
+msgid "Who to send it to"
+msgstr "Кому отправить"
+
+#: lib/lagrange_web/shell/layout.ex
+#, elixir-autogen, elixir-format
+msgid "Workspace"
+msgstr "Рабочее пространство"
+
+#: lib/lagrange_web/shell/workspace_views.ex
+#, elixir-autogen, elixir-format
+msgid "Workspace views"
+msgstr "Разделы рабочего пространства"
+
+#: lib/lagrange_web/shell/wording.ex
+#, elixir-autogen, elixir-format
+msgid "Write a file"
+msgstr "Записать файл"
+
+#: lib/lagrange_web/shell/transcript.ex
+#, elixir-autogen, elixir-format
+msgid "Writing…"
+msgstr "Пишется…"
+
+#: lib/lagrange_web/shell/transcript/presenter.ex
+#, elixir-autogen, elixir-format
+msgid "You"
+msgstr "Вы"
+
+#: lib/lagrange_web/controllers/invitation_html/unavailable.html.heex
+#, elixir-autogen, elixir-format
+msgid "You are signed in as %{email}. If the invitation was sent to another address, sign in with that one."
+msgstr "Вы вошли как %{email}. Если приглашение отправлено на другой адрес, войдите с ним."
+
+#: lib/lagrange_web/controllers/auth_controller.ex
+#, elixir-autogen, elixir-format
+msgid "You have already signed in another way, but have not confirmed your account. Confirm it with the link we sent you, or by resetting your password."
+msgstr "Вы уже входили другим способом, но не подтвердили аккаунт. Подтвердите его по ссылке из письма или сбросом пароля."
+
+#: lib/lagrange_web/live/passkeys_live.ex
+#, elixir-autogen, elixir-format
+msgid "You have no passkeys yet."
+msgstr "У вас пока нет ключей доступа."
+
+#: lib/lagrange_web/shell/transcript.ex
+#, elixir-autogen, elixir-format
+msgid "You sent this to %{addressee}"
+msgstr "Вы отправили это: %{addressee}"
+
+#: lib/lagrange_web/shell/transcript/presenter.ex
+#, elixir-autogen, elixir-format
+msgid "You took this back."
+msgstr "Вы отменили это."
+
+#: lib/lagrange_web/live/locale_hook.ex
+#, elixir-autogen, elixir-format
+msgid "Your language could not be saved."
+msgstr "Не удалось сохранить язык."
+
+#: lib/lagrange_web/shell/settings/members.ex
+#, elixir-autogen, elixir-format
+msgid "Your own access to this organization ends, and this page stops being reachable to you. Nothing you made is deleted."
+msgstr "Ваш доступ к организации прекратится, и эта страница станет недоступна. Ничего из созданного вами не удаляется."
+
+#: lib/lagrange_web/shell/rail/presenter.ex
+#, elixir-autogen, elixir-format
+msgid "a conversation"
+msgstr "другого разговора"
+
+#: lib/lagrange_web/shell/wording.ex
+#, elixir-autogen, elixir-format
+msgid "a project file"
+msgstr "файл проекта"
+
+#: lib/lagrange_web/shell/wording.ex
+#, elixir-autogen, elixir-format
+msgid "a query"
+msgstr "запрос"
+
+#: lib/lagrange_web/shell/wording.ex
+#, elixir-autogen, elixir-format
+msgid "an image"
+msgstr "изображение"
+
+#: lib/lagrange_web/shell/transcript.ex
+#, elixir-autogen, elixir-format
+msgid "answered"
+msgstr "ответил"
+
+#: lib/lagrange_web/shell/plan.ex
+#, elixir-autogen, elixir-format
+msgid "derived"
+msgstr "выведено"
+
+#: lib/lagrange_web/shell/composer.ex
+#, elixir-autogen, elixir-format
+msgid "for three takes on this layout"
+msgstr "предложить три варианта этого макета"
+
+#: lib/lagrange_web/live/passkeys_live.ex
+#, elixir-autogen, elixir-format
+msgid "never"
+msgstr "никогда"
+
+#: lib/lagrange_web/shell/transcript.ex
+#, elixir-autogen, elixir-format
+msgid "sub-agent"
+msgstr "вспомогательный агент"
+
+#: lib/lagrange_web/shell/wording.ex
+#, elixir-autogen, elixir-format
+msgid "the %{x} logic"
+msgstr "логику «%{x}»"
+
+#: lib/lagrange_web/shell/wording.ex
+#, elixir-autogen, elixir-format
+msgid "the %{x} page"
+msgstr "страницу «%{x}»"
+
+#: lib/lagrange_web/shell/wording.ex
+#, elixir-autogen, elixir-format
+msgid "the app's pages list"
+msgstr "список страниц приложения"
+
+#: lib/lagrange_web/shell/wording.ex
+#, elixir-autogen, elixir-format
+msgid "the content files"
+msgstr "файлы с текстами"
+
+#: lib/lagrange_web/shell/wording.ex
+#, elixir-autogen, elixir-format
+msgid "the database setup"
+msgstr "структуру базы данных"
+
+#: lib/lagrange_web/shell/wording.ex
+#, elixir-autogen, elixir-format
+msgid "the design search"
+msgstr "поиск дизайнов"
+
+#: lib/lagrange_web/shell/wording.ex
+#, elixir-autogen, elixir-format
+msgid "the main page"
+msgstr "главную страницу"
+
+#: lib/lagrange_web/shell/wording.ex
+#, elixir-autogen, elixir-format
+msgid "the page building blocks"
+msgstr "блоки страниц"
+
+#: lib/lagrange_web/shell/wording.ex
+#, elixir-autogen, elixir-format
+msgid "the page scripts"
+msgstr "скрипты страниц"
+
+#: lib/lagrange_web/shell/wording.ex
+#, elixir-autogen, elixir-format
+msgid "the project notes"
+msgstr "заметки проекта"
+
+#: lib/lagrange_web/shell/wording.ex
+#, elixir-autogen, elixir-format
+msgid "the project setup"
+msgstr "настройку проекта"
+
+#: lib/lagrange_web/shell/wording.ex
+#, elixir-autogen, elixir-format
+msgid "the settings"
+msgstr "настройки"
+
+#: lib/lagrange_web/shell/wording.ex
+#, elixir-autogen, elixir-format
+msgid "the styles"
+msgstr "стили"
+
+#: lib/lagrange_web/shell/wording.ex
+#, elixir-autogen, elixir-format
+msgid "the tests"
+msgstr "тесты"
+
+#: lib/lagrange_web/shell/composer.ex
+#: lib/lagrange_web/shell/transcript.ex
+#, elixir-autogen, elixir-format
+msgid "to %{addressee}"
+msgstr "кому: %{addressee}"
+
+#: lib/lagrange_web/shell/budget_gate.ex
+#, elixir-autogen, elixir-format
+msgid "to keep going now."
+msgstr "— и продолжайте сразу."
+
+#: lib/lagrange_web/shell/composer.ex
+#, elixir-autogen, elixir-format
+msgid "to make the header feel calmer"
+msgstr "сделать шапку спокойнее"
+
+#: lib/lagrange_web/shell/composer.ex
+#, elixir-autogen, elixir-format
+msgid "to sketch a pricing page"
+msgstr "набросать страницу с ценами"
+
+#: lib/lagrange_web/shell/composer.ex
+#, elixir-autogen, elixir-format
+msgid "to try a warmer palette"
+msgstr "попробовать палитру потеплее"
+
+#: lib/lagrange_web/shell/composer.ex
+#, elixir-autogen, elixir-format
+msgid "what this flow is missing"
+msgstr "подсказать, чего не хватает этому сценарию"

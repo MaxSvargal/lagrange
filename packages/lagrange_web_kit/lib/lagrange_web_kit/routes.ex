@@ -1,7 +1,7 @@
 defmodule LagrangeWebKit.Routes do
   @moduledoc """
   The router the kit's `~p` paths verify against: the product's router, named
-  by `config :axonn_web, LagrangeWeb, router: ...`. The kit compiles before the
+  by `config :lagrange_web_kit, router: ...`. The kit compiles before the
   product, so a path is checked only once that router is loaded;
   `verify!/1` checks a kit module's paths against it then.
   """
@@ -24,7 +24,7 @@ defmodule LagrangeWebKit.Routes do
   end
 
   defp router do
-    router = Application.get_env(:axonn_web, LagrangeWeb, [])[:router]
+    router = Application.get_env(:lagrange_web_kit, :router)
     if router && Code.ensure_loaded?(router), do: router
   end
 end

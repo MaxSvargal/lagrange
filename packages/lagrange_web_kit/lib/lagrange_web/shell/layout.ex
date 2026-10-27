@@ -10,7 +10,7 @@ defmodule LagrangeWeb.Shell.Layout do
 
   Press-drawn controls name `LagrangeWeb.Shell.Layout.Optimistic`; draft fields `.Draft`.
   """
-  @moduledoc tier: :internal
+  @moduledoc tier: :extension
   use Phoenix.Component
   use Gettext, backend: LagrangeWeb.Gettext
 

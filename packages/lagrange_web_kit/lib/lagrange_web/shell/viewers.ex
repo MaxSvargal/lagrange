@@ -23,7 +23,7 @@ defmodule LagrangeWeb.Shell.Viewers do
     {"text/", {"text", &Text.plain/1}}
   ]
 
-  @markers Application.compile_env(:axonn_web, :pane_markers, false)
+  @markers Application.compile_env(:lagrange_web_kit, :pane_markers, false)
 
   @doc "`{name, render}` for a media type, or `nil` when no viewer draws it."
   @spec for(String.t() | nil) :: {String.t(), (map() -> Phoenix.LiveView.Rendered.t())} | nil

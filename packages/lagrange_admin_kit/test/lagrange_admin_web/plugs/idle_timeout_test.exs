@@ -16,7 +16,7 @@ defmodule LagrangeAdminWeb.Plugs.IdleTimeoutTest do
   test "an idle live page is closed on the tick and its token revoked", %{conn: conn} do
     conn = sign_in(conn, enrolled_operator())
 
-    with_config(LagrangeAdminWeb.endpoint().otp_app(), %{
+    with_config(:lagrange_admin_kit, %{
       IdleTimeout => [idle_seconds: 1, tick_ms: 100]
     })
 
@@ -26,7 +26,7 @@ defmodule LagrangeAdminWeb.Plugs.IdleTimeoutTest do
     assert_receive {:DOWN, ^ref, :process, _pid, _reason}, 4_000
     # Past the bound the plug would refuse the cookie anyway; restore it so the
     # redirect below is the revoked token's.
-    LagrangeTestKit.Config.without_config(LagrangeAdminWeb.endpoint().otp_app(), [IdleTimeout])
+    LagrangeTestKit.Config.without_config(:lagrange_admin_kit, [IdleTimeout])
     conn = conn |> recycle() |> get("/")
     assert redirected_to(conn) == "/sign-in"
   end
@@ -35,7 +35,7 @@ defmodule LagrangeAdminWeb.Plugs.IdleTimeoutTest do
   test "a page inside the bound stays open across ticks", %{conn: conn} do
     conn = sign_in(conn, enrolled_operator())
 
-    with_config(LagrangeAdminWeb.endpoint().otp_app(), %{
+    with_config(:lagrange_admin_kit, %{
       IdleTimeout => [idle_seconds: 60, tick_ms: 60_000]
     })
 

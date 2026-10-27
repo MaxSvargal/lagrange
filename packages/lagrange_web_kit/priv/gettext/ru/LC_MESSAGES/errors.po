@@ -1,0 +1,178 @@
+## "msgid"s in this file come from POT (.pot) files.
+###
+### Do not add, change, or remove "msgid"s manually here as
+### they're tied to the ones in the corresponding POT file
+### (with the same domain).
+###
+### Use "mix gettext.extract --merge" or "mix gettext.merge"
+### to merge POT files into PO files.
+msgid ""
+msgstr ""
+"Language: ru\n"
+"Plural-Forms: nplurals=3; plural=(n%10==1 && n%100 != 11 ? 0 : n%10>=2 && n%10<=4 && (n%100<10||n%100>=20) ? 1 : 2);\n"
+
+msgid "are still associated with this entry"
+msgstr "всё ещё связаны с этой записью"
+
+msgid "can't be blank"
+msgstr "не может быть пустым"
+
+msgid "does not match confirmation"
+msgstr "не совпадает с подтверждением"
+
+#: lib/lagrange_web/shell/declarations.ex
+#, elixir-autogen, elixir-format
+msgid "has %{ids}, which is not among the options"
+msgstr "содержит %{ids}, чего нет среди вариантов"
+
+msgid "has already been taken"
+msgstr "уже занято"
+
+msgid "has an invalid entry"
+msgstr "содержит недопустимый элемент"
+
+msgid "has invalid format"
+msgstr "имеет неверный формат"
+
+#: lib/lagrange_web/shell/declarations.ex
+#, elixir-autogen
+msgid "is invalid"
+msgstr "недопустимое значение"
+
+#: lib/lagrange_web/shell/declarations.ex
+#, elixir-autogen, elixir-format
+msgid "is not an answer this question takes"
+msgstr "не подходит как ответ на этот вопрос"
+
+#: lib/lagrange_web/shell/declarations.ex
+#, elixir-autogen, elixir-format
+msgid "is not one of the options"
+msgstr "нет среди вариантов"
+
+#: lib/lagrange_web/shell/declarations.ex
+#, elixir-autogen, elixir-format
+msgid "is required"
+msgstr "обязательно для заполнения"
+
+msgid "is reserved"
+msgstr "зарезервировано"
+
+msgid "is still associated with this entry"
+msgstr "всё ещё связано с этой записью"
+
+#: lib/lagrange_web/shell/declarations.ex
+#, elixir-autogen, elixir-format
+msgid "length must be greater than or equal to %{min}"
+msgstr "длина должна быть не меньше %{min}"
+
+#: lib/lagrange_web/shell/declarations.ex
+#, elixir-autogen, elixir-format
+msgid "length must be less than or equal to %{max}"
+msgstr "длина должна быть не больше %{max}"
+
+#: lib/lagrange_web/shell/declarations.ex
+#, elixir-autogen, elixir-format
+msgid "must be a float"
+msgstr "должно быть числом"
+
+msgid "must be accepted"
+msgstr "нужно принять"
+
+#: lib/lagrange_web/shell/declarations.ex
+#, elixir-autogen, elixir-format
+msgid "must be an integer"
+msgstr "должно быть целым числом"
+
+msgid "must be equal to %{number}"
+msgstr "должно быть равно %{number}"
+
+#: lib/lagrange_web/shell/declarations.ex
+#, elixir-autogen, elixir-format
+msgid "must be greater than %{greater_than}"
+msgstr "должно быть больше %{greater_than}"
+
+msgid "must be greater than %{number}"
+msgstr "должно быть больше %{number}"
+
+#: lib/lagrange_web/shell/declarations.ex
+#, elixir-autogen, elixir-format
+msgid "must be greater than or equal to %{min}"
+msgstr "должно быть не меньше %{min}"
+
+msgid "must be greater than or equal to %{number}"
+msgstr "должно быть не меньше %{number}"
+
+#: lib/lagrange_web/shell/declarations.ex
+#, elixir-autogen, elixir-format
+msgid "must be less than %{less_than}"
+msgstr "должно быть меньше %{less_than}"
+
+msgid "must be less than %{number}"
+msgstr "должно быть меньше %{number}"
+
+#: lib/lagrange_web/shell/declarations.ex
+#, elixir-autogen, elixir-format
+msgid "must be less than or equal to %{max}"
+msgstr "должно быть не больше %{max}"
+
+msgid "must be less than or equal to %{number}"
+msgstr "должно быть не больше %{number}"
+
+msgid "should be %{count} byte(s)"
+msgid_plural "should be %{count} byte(s)"
+msgstr[0] "должно быть %{count} байт"
+msgstr[1] "должно быть %{count} байта"
+msgstr[2] "должно быть %{count} байт"
+
+msgid "should be %{count} character(s)"
+msgid_plural "should be %{count} character(s)"
+msgstr[0] "должно быть %{count} символ"
+msgstr[1] "должно быть %{count} символа"
+msgstr[2] "должно быть %{count} символов"
+
+msgid "should be at least %{count} byte(s)"
+msgid_plural "should be at least %{count} byte(s)"
+msgstr[0] "должно быть не меньше %{count} байт"
+msgstr[1] "должно быть не меньше %{count} байта"
+msgstr[2] "должно быть не меньше %{count} байт"
+
+msgid "should be at least %{count} character(s)"
+msgid_plural "should be at least %{count} character(s)"
+msgstr[0] "должно быть не меньше %{count} символ"
+msgstr[1] "должно быть не меньше %{count} символа"
+msgstr[2] "должно быть не меньше %{count} символов"
+
+msgid "should be at most %{count} byte(s)"
+msgid_plural "should be at most %{count} byte(s)"
+msgstr[0] "должно быть не больше %{count} байт"
+msgstr[1] "должно быть не больше %{count} байта"
+msgstr[2] "должно быть не больше %{count} байт"
+
+msgid "should be at most %{count} character(s)"
+msgid_plural "should be at most %{count} character(s)"
+msgstr[0] "должно быть не больше %{count} символ"
+msgstr[1] "должно быть не больше %{count} символа"
+msgstr[2] "должно быть не больше %{count} символов"
+
+msgid "should have %{count} item(s)"
+msgid_plural "should have %{count} item(s)"
+msgstr[0] "должно содержать %{count} элемент"
+msgstr[1] "должно содержать %{count} элемента"
+msgstr[2] "должно содержать %{count} элементов"
+
+msgid "should have at least %{count} item(s)"
+msgid_plural "should have at least %{count} item(s)"
+msgstr[0] "должно содержать не меньше %{count} элемент"
+msgstr[1] "должно содержать не меньше %{count} элемента"
+msgstr[2] "должно содержать не меньше %{count} элементов"
+
+msgid "should have at most %{count} item(s)"
+msgid_plural "should have at most %{count} item(s)"
+msgstr[0] "должно содержать не больше %{count} элемент"
+msgstr[1] "должно содержать не больше %{count} элемента"
+msgstr[2] "должно содержать не больше %{count} элементов"
+
+#: lib/lagrange_web/shell/declarations.ex
+#, elixir-autogen, elixir-format
+msgid "takes one option"
+msgstr "можно выбрать только один вариант"

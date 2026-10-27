@@ -4,7 +4,7 @@ defmodule LagrangeWeb.Shell.LandingArrangement do
   and the composer in the middle (`studio/FR-550`: no index; the rail lists
   projects and sessions). `#studio-empty-state` renders only when `@empty?`.
   """
-  @moduledoc tier: :internal
+  @moduledoc tier: :extension
   use Phoenix.Component
   use Gettext, backend: LagrangeWeb.Gettext
 

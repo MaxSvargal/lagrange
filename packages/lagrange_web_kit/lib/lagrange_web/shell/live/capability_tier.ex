@@ -129,7 +129,7 @@ defmodule LagrangeWeb.Shell.Live.CapabilityTier do
 
   defp emit(event, socket, tier, width_px, previous \\ nil) do
     :telemetry.execute(
-      [:axonn, :studio, :capability_tier, event],
+      [:lagrange, :web, :capability_tier, event],
       %{count: 1, width_px: width_px || 0},
       Map.merge(attribution(socket), %{
         tier: tier,

@@ -19,7 +19,7 @@ defmodule LagrangeWeb.InteractionTelemetryTest do
     # Sampled events are not flaky events. The local tier is sampled in
     # production and emitted in full here, so a test that drives a `:local`
     # interaction gets a deterministic result rather than one in a hundred.
-    LagrangeTestKit.Config.with_config(:axonn_web, interaction_telemetry_sample_rate: 1.0)
+    LagrangeTestKit.Config.with_config(:lagrange_web_kit, interaction_telemetry_sample_rate: 1.0)
     ref = make_ref()
     parent = self()
 
@@ -227,14 +227,14 @@ defmodule LagrangeWeb.InteractionTelemetryTest do
       # FR-010 still holds. Emitting everything drowns the signal on every
       # disclosure toggle. The rate is recorded next to the reasoning in the
       # module rather than buried in config.
-      LagrangeTestKit.Config.with_config(:axonn_web, interaction_telemetry_sample_rate: 0.0)
+      LagrangeTestKit.Config.with_config(:lagrange_web_kit, interaction_telemetry_sample_rate: 0.0)
       assert Telemetry.responded(:collapsible_collapse, 1) == :sampled_out
       refute_received {:telemetry, _, _, _}
 
-      LagrangeTestKit.Config.with_config(:axonn_web, interaction_telemetry_sample_rate: 1.0)
+      LagrangeTestKit.Config.with_config(:lagrange_web_kit, interaction_telemetry_sample_rate: 1.0)
       assert Telemetry.responded(:collapsible_collapse, 1) == :emitted
       # And the rate is a real number in a real range, not a placeholder.
-      LagrangeTestKit.Config.without_config(:axonn_web, [:interaction_telemetry_sample_rate])
+      LagrangeTestKit.Config.without_config(:lagrange_web_kit, [:interaction_telemetry_sample_rate])
       rate = Telemetry.sample_rate()
 
       assert is_number(rate) and rate > 0 and rate <= 1,
@@ -243,7 +243,7 @@ defmodule LagrangeWeb.InteractionTelemetryTest do
 
     @tag subject: "LagrangeWeb.Interaction.Telemetry/tier-reaches-server-never-sampled"
     test "a tier that reaches the server is never sampled out" do
-      LagrangeTestKit.Config.with_config(:axonn_web, interaction_telemetry_sample_rate: 0.0)
+      LagrangeTestKit.Config.with_config(:lagrange_web_kit, interaction_telemetry_sample_rate: 0.0)
 
       for entry <- Interaction.all(), entry.tier != :local do
         assert Telemetry.responded(entry.key, 1) == :emitted,

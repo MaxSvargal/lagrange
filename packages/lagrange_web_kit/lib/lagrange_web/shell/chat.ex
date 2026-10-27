@@ -5,7 +5,7 @@ defmodule LagrangeWeb.Shell.Chat do
   requests and the composer dock. `data-part="selected-conversation"` and its
   `data-conversation-id` say which conversation is on screen.
   """
-  @moduledoc tier: :internal
+  @moduledoc tier: :extension
   use Phoenix.Component
   use Gettext, backend: LagrangeWeb.Gettext
 

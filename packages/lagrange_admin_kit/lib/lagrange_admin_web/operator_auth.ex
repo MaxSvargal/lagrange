@@ -139,7 +139,7 @@ defmodule LagrangeAdminWeb.OperatorAuth do
 
   defp schedule_tick do
     interval =
-      LagrangeAdminWeb.endpoint().otp_app() |> Lagrange.Config.get_env(__MODULE__, []) |> Keyword.get(:tick_ms, 15_000)
+      :lagrange_admin_kit |> Lagrange.Config.get_env(__MODULE__, []) |> Keyword.get(:tick_ms, 15_000)
 
     Process.send_after(self(), @tick, interval)
   end

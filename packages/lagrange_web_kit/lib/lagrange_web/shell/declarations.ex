@@ -52,7 +52,7 @@ defmodule LagrangeWeb.Shell.Declarations do
   @doc "`label` in the current locale; a label with no translation as declared."
   @spec label(String.t() | nil) :: String.t() | nil
   def label(label) when is_binary(label),
-    do: Gettext.dgettext(LagrangeWeb.Gettext, "declarations", label)
+    do: LagrangeWeb.Gettext.translate("declarations", label)
 
   def label(label), do: label
 

@@ -9,9 +9,9 @@ defmodule LagrangeWeb.Interaction.Telemetry do
 
   | Event | Measurements | Metadata |
   |---|---|---|
-  | `[:axonn_web, :interaction, :responded]` | `duration` | `key`, `tier`, `surface`, and the context |
-  | `[:axonn_web, :interaction, :resolved]` | `duration` | above, plus `outcome` |
-  | `[:axonn_web, :interaction, :declined]` | — | above, plus `reason` |
+  | `[:lagrange, :web, :interaction, :responded]` | `duration` | `key`, `tier`, `surface`, and the context |
+  | `[:lagrange, :web, :interaction, :resolved]` | `duration` | above, plus `outcome` |
+  | `[:lagrange, :web, :interaction, :declined]` | — | above, plus `reason` |
 
   `tier` comes from the `LagrangeWeb.Interaction` registry: callers pass a key,
   never a tier.
@@ -25,7 +25,7 @@ defmodule LagrangeWeb.Interaction.Telemetry do
   ## Sampling the local tier
 
   A `:local` interaction fires on every disclosure toggle, so it is sampled at
-  `#{inspect(Application.compile_env(:axonn_web, :interaction_telemetry_sample_rate, 0.01))}`
+  `#{inspect(Application.compile_env(:lagrange_web_kit, :interaction_telemetry_sample_rate, 0.01))}`
   by default. Configure with `:interaction_telemetry_sample_rate`; the suite
   sets it to `1.0`.
 
@@ -38,7 +38,7 @@ defmodule LagrangeWeb.Interaction.Telemetry do
 
   alias LagrangeWeb.Interaction
 
-  @prefix [:axonn_web, :interaction]
+  @prefix [:lagrange, :web, :interaction]
 
   # The four resolution cases, and nothing finer. A fifth value, or a string,
   # is where the refused value would eventually leak in.
@@ -71,11 +71,11 @@ defmodule LagrangeWeb.Interaction.Telemetry do
   volume. See the moduledoc.
   """
   def sample_rate do
-    Lagrange.Config.get_env(:axonn_web, :interaction_telemetry_sample_rate, @default_sample_rate)
+    Lagrange.Config.get_env(:lagrange_web_kit, :interaction_telemetry_sample_rate, @default_sample_rate)
   end
 
   @doc """
-  Emits `[:axonn_web, :interaction, :responded]` for `key`.
+  Emits `[:lagrange, :web, :interaction, :responded]` for `key`.
 
   `duration` is in native time units. `context` is a scope, or `nil` outside a
   tenant context.
@@ -85,7 +85,7 @@ defmodule LagrangeWeb.Interaction.Telemetry do
   end
 
   @doc """
-  Emits `[:axonn_web, :interaction, :resolved]` for `key`, with one of
+  Emits `[:lagrange, :web, :interaction, :resolved]` for `key`, with one of
   `outcomes/0`.
   """
   def resolved(key, duration, outcome, context \\ nil) when outcome in @outcomes do
@@ -93,7 +93,7 @@ defmodule LagrangeWeb.Interaction.Telemetry do
   end
 
   @doc """
-  Emits `[:axonn_web, :interaction, :declined]` for `key`, with one of
+  Emits `[:lagrange, :web, :interaction, :declined]` for `key`, with one of
   `decline_reasons/0`.
   """
   def declined(key, reason, context \\ nil) when reason in @decline_reasons do

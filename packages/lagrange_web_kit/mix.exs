@@ -14,6 +14,7 @@ defmodule LagrangeWebKit.MixProject do
       deps: deps(),
       lockfile: lockfile(),
       deps_path: deps_path(),
+      gettext: [write_reference_line_numbers: false, sort_by_msgid: :case_sensitive],
       description:
         "The web framework an Axonn product mounts: the studio shell, sign-in, " <>
           "organizations and invitations, plugs and live hooks, the internal endpoint, " <>
@@ -21,7 +22,7 @@ defmodule LagrangeWebKit.MixProject do
       package: [
         licenses: ["MIT"],
         links: %{},
-        files: ~w(lib assets/js mix.exs README.md LICENSE)
+        files: ~w(lib priv assets/js mix.exs README.md LICENSE)
       ],
       docs: [
         main: "readme",
