@@ -82,7 +82,7 @@ defmodule Mix.Tasks.Openspec.CheckWiringTest do
     "openspec.ash.sync",
     "openspec.ash.sync --check",
     "openspec.check",
-    "do --app axonn sobelow --skip --exit medium",
+    "sobelow --root apps/axonn --skip --exit medium",
     "test.affected",
     "verify.change"
   ]
