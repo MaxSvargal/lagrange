@@ -177,11 +177,12 @@ defmodule AxonnWeb.Shell.Chat do
               id="studio-transcript-jump"
               data-part="transcript-jump"
               variant="secondary"
-              size="sm"
+              size="icon-sm"
               hidden
-              class="pointer-events-auto shadow-floating"
+              aria-label={gettext("Jump to latest")}
+              class="ax-transcript-jump pointer-events-auto shadow-floating"
             >
-              {gettext("Jump to latest")}
+              <.icon name="lucide-arrow-down" class="size-4" />
             </Button.button>
           </div>
         </div>

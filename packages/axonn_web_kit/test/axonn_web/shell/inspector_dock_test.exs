@@ -41,8 +41,9 @@ defmodule AxonnWeb.Shell.InspectorDockTest do
     assert attribute(doc, "#studio-inspector-dock", "class") =~ "ax-inspector-dock"
     assert attribute(doc, "#studio", "data-arrangement") == "project"
 
-    assert render_layout(false) |> LazyHTML.query("#studio-inspector-dock") |> Enum.to_list() ==
-             []
+    assert attribute(doc, "#studio-inspector-dock", "data-filled") == "true"
+
+    assert render_layout(false) |> attribute("#studio-inspector-dock", "data-filled") == "false"
   end
 
   @tag subject: ["AxonnWeb.Shell.Layout/inspector-collapses", "studio/FR-531/S1"]
@@ -72,13 +73,18 @@ defmodule AxonnWeb.Shell.InspectorDockTest do
   end
 
   @tag subject: ["AxonnWeb.Shell.Layout/bottom-bar", "studio/FR-532/S1"]
-  test "the project arrangement has a bottom bar that toggles the chat sheet (studio/FR-532/S1, BUG-045)" do
+  test "the project arrangement has a menu bar that opens the chat and editor sheets (studio/FR-532/S1, BUG-045)" do
     doc = render_layout(false)
 
     assert attribute(doc, "[data-part=bottom-bar]", "class") =~ "md:hidden"
-    click = attribute(doc, "[data-part=bottom-bar] #studio-rail-sheet-toggle", "phx-click")
-    assert click =~ "data-rail"
-    assert click =~ ~s(["closed","open"])
+    chat = attribute(doc, "[data-part=bottom-bar] #studio-rail-sheet-toggle", "phx-click")
+    assert chat =~ "data-rail"
+    assert chat =~ ~s(["open"])
+    assert chat =~ ~s(["collapsed"])
+
+    edits = attribute(doc, "[data-part=bottom-bar] #studio-inspector-sheet-toggle", "phx-click")
+    assert edits =~ ~s(["closed"])
+    assert edits =~ ~s(["open"])
     assert doc |> LazyHTML.query("#studio-rail-overlay-trigger") |> Enum.to_list() == []
   end
 end
