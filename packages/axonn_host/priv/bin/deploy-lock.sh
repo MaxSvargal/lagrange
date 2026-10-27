@@ -26,7 +26,7 @@ deploy_begin() {
 }
 
 deploy_end() {
-	local status=$? outcome=ok
+	local status=$? outcome="${DEPLOY_OK_OUTCOME:-ok}"
 	if [ "$status" -ne 0 ]; then
 		outcome=failed
 	elif [ "$(cat "$DEPLOY_OUTCOME" 2>/dev/null || true)" = degraded ]; then
