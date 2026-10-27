@@ -61,6 +61,7 @@ SLOTS=(a b)
 SLOT_ENV="${AXONN_SLOT_ENV:-/etc/axonn}"
 HEALTH_WINDOW="${AXONN_HEALTH_WINDOW:-120}"
 EDGE_SETTLE="${AXONN_EDGE_SETTLE:-2}"
+EDGE_ASK="${AXONN_EDGE_ASK:-http://127.0.0.1:4009}"
 
 # shellcheck source=packages/axonn_host/priv/bin/gateway.sh
 . "$(dirname -- "${BASH_SOURCE[0]}")/gateway.sh"
@@ -286,6 +287,14 @@ slot_answers() {
 	return 1
 }
 
+edge_asks() {
+	local code
+	code="$(curl -s -o /dev/null --max-time 2 -w '%{http_code}' \
+		"$EDGE_ASK/internal/tls/authorize?domain=readiness.invalid")" || return 1
+	case "$code" in [234]??) return 0 ;; esac
+	return 1
+}
+
 wait_healthy() {
 	local slot="$1" waited=0
 	until slot_answers "$slot"; do
@@ -366,6 +375,8 @@ switch_to() {
 		say "slot $idle answers; loading the edge's slot upstreams"
 		systemctl_as_deploy reload caddy.service
 		sleep "$EDGE_SETTLE"
+		edge_asks ||
+			say "WARNING: the edge's ask site ($EDGE_ASK) does not answer after the reload, so no new hostname gets a certificate; check AXONN_ASK_UPSTREAM in /etc/caddy/caddy.env and reload caddy"
 		say "draining $LEGACY"
 		systemctl_as_deploy stop --no-block "$LEGACY"
 		systemctl_as_deploy disable "$LEGACY"
