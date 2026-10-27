@@ -464,11 +464,6 @@ defmodule Lagrange.Engine.Pipeline.Dsl.Extension do
         type: {:list, :atom},
         default: [],
         doc: "Modules implementing `Lagrange.Engine.Invariant`, in the order a pass runs them."
-      ],
-      survivors: [
-        type: {:list, :string},
-        default: [],
-        doc: "Worker names whose jobs outlive a run's teardown."
       ]
     ]
   }

@@ -389,7 +389,6 @@ dsl Lagrange.Engine.Pipeline.Dsl.Extension option identity.pipeline_name
 dsl Lagrange.Engine.Pipeline.Dsl.Extension option lifecycle.invariants
 dsl Lagrange.Engine.Pipeline.Dsl.Extension option lifecycle.module
 dsl Lagrange.Engine.Pipeline.Dsl.Extension option lifecycle.restore
-dsl Lagrange.Engine.Pipeline.Dsl.Extension option lifecycle.survivors
 dsl Lagrange.Engine.Pipeline.Dsl.Extension option observe.module
 dsl Lagrange.Engine.Pipeline.Dsl.Extension option pipeline.preflight
 dsl Lagrange.Engine.Pipeline.Dsl.Extension option pipeline.retired_stage.description
@@ -928,7 +927,6 @@ fun Lagrange.Engine.Pipelines.stages/0
 fun Lagrange.Engine.Pipelines.stages/1
 fun Lagrange.Engine.Pipelines.stored_names/0
 fun Lagrange.Engine.Pipelines.subjects/1
-fun Lagrange.Engine.Pipelines.survivors/0
 fun Lagrange.Engine.Pipelines.union!/2
 fun Lagrange.Engine.Pipelines.unnamed_passes/0
 fun Lagrange.Engine.Pipelines.workspace_precondition/0

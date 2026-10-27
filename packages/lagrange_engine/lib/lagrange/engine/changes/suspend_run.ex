@@ -78,12 +78,6 @@ defmodule Lagrange.Engine.Changes.SuspendRun do
 
   # ⚠️ `Teardown.suspending_states/0` **excludes** `executing`: the stage opening the
   # gate is the executing job, and cancelling it would kill it mid-call.
-  #
-  # ⚠️ `Teardown.suspension_survivors/0` spares a job snoozing *because* this gate is
-  # open. See both functions for the other half of each asymmetry.
-  defp release_jobs(run_id) do
-    Teardown.release_jobs(run_id, Teardown.suspending_states(),
-      except: Teardown.suspension_survivors()
-    )
-  end
+  defp release_jobs(run_id),
+    do: Teardown.release_jobs(run_id, Teardown.suspending_states())
 end

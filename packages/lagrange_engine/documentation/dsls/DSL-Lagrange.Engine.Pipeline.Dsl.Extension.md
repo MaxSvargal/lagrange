@@ -718,7 +718,6 @@ What the product does when the engine pauses, ends or restores a run.
 | [`module`](#lifecycle-module){: #lifecycle-module } | `atom` |  | Implements `Lagrange.Engine.Lifecycle`. |
 | [`restore`](#lifecycle-restore){: #lifecycle-restore } | `atom` |  | Implements `Lagrange.Engine.Restorable`. |
 | [`invariants`](#lifecycle-invariants){: #lifecycle-invariants } | `list(atom)` | `[]` | Modules implementing `Lagrange.Engine.Invariant`, in the order a pass runs them. |
-| [`survivors`](#lifecycle-survivors){: #lifecycle-survivors } | `list(String.t)` | `[]` | Worker names whose jobs outlive a run's teardown. |
 
 
 
