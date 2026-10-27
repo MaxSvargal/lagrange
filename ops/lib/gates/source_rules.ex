@@ -27,7 +27,8 @@ defmodule Ops.Gates.SourceRules do
     Ops.Gates.ProductRules.ConsumptionRows,
     Ops.Gates.ProductRules.SmokeFiles,
     Ops.Gates.ProductRules.JourneyWaits,
-    Ops.Gates.ProductRules.FormRecovery
+    Ops.Gates.ProductRules.FormRecovery,
+    Ops.Gates.ProductRules.HostEnvironment
   ]
 
   @doc "The glob of every app's and package's `lib/` modules."
