@@ -34,7 +34,8 @@ defmodule AxonnWebKit.MixProject do
 
   def application, do: [extra_applications: [:logger]]
 
-  defp elixirc_paths(:test), do: ["lib", "test/support"]
+  defp elixirc_paths(:test), do: ["lib", "test/support", "dev/mix_tasks"]
+  defp elixirc_paths(:dev), do: ["lib", "dev/mix_tasks"]
   defp elixirc_paths(_env), do: ["lib"]
 
   defp lockfile do

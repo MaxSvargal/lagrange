@@ -141,6 +141,16 @@ stated, delete the assertion and say so.
 and `apps/axonn/test/axonn/design/variant_selectability_test.exs` carry
 worked examples. (unenforced)
 
+**Signing an agent's browser in.** To look at a signed-in page in a browser
+you drive (the desktop app's built-in browser, Chrome), run `mix
+axonn.dev.sign_in` from the umbrella root beside the running server, open the
+link on the last line it prints (about 30 s), then `/workspace/studio`, which binds or founds the
+organization. No password is typed. The link signs in once and lives five
+minutes. `--email` picks the account (default `agent@example.test`, created
+and confirmed when absent); `--url http://localhost:4000` sets the origin
+when the browser is not on `https://axonn.local`. The task exists in `:dev`
+and `:test` only (`testing/FR-087`).
+
 ## A guard is a guard once you have watched it fail
 
 * **Run it against a deliberately wrong implementation.** Prose cannot
