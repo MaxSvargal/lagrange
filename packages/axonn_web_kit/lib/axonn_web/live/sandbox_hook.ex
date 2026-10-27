@@ -33,7 +33,7 @@ defmodule AxonnWeb.Live.SandboxHook do
 
   @doc """
   Allows `pid` on `owner`'s connection and runs it as `owner`, so the engine
-  ports `owner` bound reach it (`agents/FR-445`).
+  ports `owner` bound reach it (`engine/FR-445`).
   """
   def allow(repo, owner, pid) do
     Ecto.Adapters.SQL.Sandbox.allow(repo, owner, pid)

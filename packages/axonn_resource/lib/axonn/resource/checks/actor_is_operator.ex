@@ -2,7 +2,7 @@ defmodule Axonn.Resource.Checks.ActorIsOperator do
   @moduledoc """
   Asks the `operator_check` of `config :axonn_resource, :operator_access`
   whether the actor is an operator, read when the policy runs
-  (`platform/FR-004`, `agents/FR-442`).
+  (`platform/FR-004`, `engine/FR-442`).
   """
   use Ash.Policy.SimpleCheck
 

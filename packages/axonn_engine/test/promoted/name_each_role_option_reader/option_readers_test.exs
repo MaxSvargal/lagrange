@@ -2,9 +2,9 @@ defmodule Axonn.Promoted.NameEachRoleOptionReader.OptionReadersTest do
   @moduledoc """
   Promoted out of the archived change name-each-role-option-reader.
 
-  `agents/FR-470/S1` -- every option names a reader that reads it.
-  `agents/FR-470/S2` -- the coder's escalation is explained with its reader.
-  `agents/FR-470/S3` -- a stale listing is caught.
+  `engine/FR-470/S1` -- every option names a reader that reads it.
+  `engine/FR-470/S2` -- the coder's escalation is explained with its reader.
+  `engine/FR-470/S3` -- a stale listing is caught.
   """
   use ExUnit.Case, async: true
 

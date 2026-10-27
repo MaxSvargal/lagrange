@@ -1,5 +1,5 @@
 defmodule Axonn.Engine.Profiles.LayerOrderTest do
-  @moduledoc "The resolver's layer order and run-scoped layers (`agents/FR-275`, `agents/FR-428`)."
+  @moduledoc "The resolver's layer order and run-scoped layers (`agents/FR-275`, `engine/FR-428`)."
   use ExUnit.Case, async: true
 
   alias Axonn.Engine.Pipeline.Dsl.Layer

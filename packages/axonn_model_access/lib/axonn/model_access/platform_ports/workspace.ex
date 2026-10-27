@@ -1,6 +1,6 @@
 defmodule Axonn.Platform.Ports.Workspace do
   @moduledoc """
-  `Axonn.Engine.Workspace` over `Axonn.Storage` (`agents/FR-442`,
+  `Axonn.Engine.Workspace` over `Axonn.Storage` (`engine/FR-442`,
   `platform/FR-053`). The project is read from the engine's `resources:
   [project: ...]`; sandboxes, environments and network grants go to the
   product's `hooks: [hosting: module]`, an `Axonn.Platform.Ports.Hosting`,

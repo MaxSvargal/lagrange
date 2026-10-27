@@ -1,7 +1,7 @@
 defmodule Axonn.Engine.Run.Preparations.CreatedBefore do
   @moduledoc """
   Narrows a read to the runs created before the time in the `argument:`
-  option, as an id range on the primary key (`agents/FR-435`).
+  option, as an id range on the primary key (`engine/FR-435`).
   """
   @moduledoc tier: :internal
 

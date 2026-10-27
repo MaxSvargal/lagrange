@@ -66,7 +66,7 @@ defmodule Axonn.Engine.Pipeline.Dsl.Extension do
 
   @artifact %Spark.Dsl.Entity{
     name: :artifact,
-    describe: "A type of output a stage or gate produces (`agents/FR-399`).",
+    describe: "A type of output a stage or gate produces (`engine/FR-399`).",
     target: Dsl.Artifact,
     args: [:name],
     schema: [
@@ -406,7 +406,7 @@ defmodule Axonn.Engine.Pipeline.Dsl.Extension do
 
   @tool %Spark.Dsl.Entity{
     name: :tool,
-    describe: "A tool a stage runs or a model call is served over MCP (`agents/FR-414`).",
+    describe: "A tool a stage runs or a model call is served over MCP (`engine/FR-414`).",
     target: Dsl.Tool,
     args: [:name],
     schema: [

@@ -578,7 +578,7 @@ defmodule Axonn.Engine.Pipeline do
 
   defp direction(%Engine.Stage{}), do: %{}
 
-  # `agents/FR-401/S4`: the ids of what the successor consumes, absent when none.
+  # `engine/FR-401/S4`: the ids of what the successor consumes, absent when none.
   defp consumed_artifacts(run, stage) do
     successor =
       case stage_at(run, stage) do

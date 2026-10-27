@@ -1,7 +1,7 @@
 defmodule Axonn.Engine.Invocation do
   @moduledoc """
   One dispatched executor call and its own share of the stage's account
-  (`agents/FR-438`), written by `Axonn.Engine.Changes.RecordInvocation` in the
+  (`engine/FR-438`), written by `Axonn.Engine.Changes.RecordInvocation` in the
   stage's `:record_account` transaction. Never updated.
   """
   @moduledoc tier: :internal
@@ -122,7 +122,7 @@ defmodule Axonn.Engine.Invocation do
     end
 
     read :for_run do
-      description("Every executor call of one run, oldest first (`agents/FR-419`).")
+      description("Every executor call of one run, oldest first (`engine/FR-419`).")
       argument(:run_id, :uuid, allow_nil?: false)
       filter(expr(run_id == ^arg(:run_id)))
       prepare(build(sort: [started_at: :asc, id: :asc]))

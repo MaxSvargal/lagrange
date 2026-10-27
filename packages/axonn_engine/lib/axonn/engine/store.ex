@@ -1,6 +1,6 @@
 defmodule Axonn.Engine.Store do
   @moduledoc """
-  The engine's blob store (`agents/FR-442`): artifacts, tool transcripts and
+  The engine's blob store (`engine/FR-442`): artifacts, tool transcripts and
   run archives, each under a key the platform derives from what it holds.
   `config :axonn_engine, Axonn.Engine, store:` names the implementation.
   """

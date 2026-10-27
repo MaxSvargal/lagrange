@@ -1,7 +1,7 @@
 defmodule Axonn.Engine.Store.Fake do
   @moduledoc """
   `Axonn.Engine.Store` in memory, for tests and a credential-less dev
-  (`agents/FR-442`). Blobs live in a public ETS table for the node's life.
+  (`engine/FR-442`). Blobs live in a public ETS table for the node's life.
   """
   @behaviour Axonn.Engine.Store
 

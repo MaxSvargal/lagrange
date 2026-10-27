@@ -1,7 +1,7 @@
 defmodule Axonn.Engine.Gate.Ask do
   @moduledoc """
   What an open gate asks, read from its declaration with every default and
-  option resolved against the run (`agents/FR-455`).
+  option resolved against the run (`engine/FR-455`).
   """
 
   alias Axonn.Engine.Pipeline.Dsl

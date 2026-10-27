@@ -1,7 +1,7 @@
 defmodule Axonn.Resource.Changes.Audit do
   @moduledoc """
   Runs the `audit_change` of `config :axonn_resource, :operator_access`
-  (`platform/FR-004`, `agents/FR-442`).
+  (`platform/FR-004`, `engine/FR-442`).
   """
   use Ash.Resource.Change
 

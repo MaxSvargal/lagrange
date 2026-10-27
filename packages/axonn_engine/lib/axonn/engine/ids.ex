@@ -1,7 +1,7 @@
 defmodule Axonn.Engine.Ids do
   @moduledoc """
   The smallest and largest UUIDv7 of a time range, so a creation-time window
-  over a UUIDv7-keyed table is an id range on its primary key (`agents/FR-435`).
+  over a UUIDv7-keyed table is an id range on its primary key (`engine/FR-435`).
   Exact to the millisecond.
   """
   @moduledoc tier: :internal

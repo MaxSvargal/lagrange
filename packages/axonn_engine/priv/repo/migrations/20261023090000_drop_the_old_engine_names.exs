@@ -1,7 +1,7 @@
 defmodule Axonn.Repo.Migrations.DropTheOldEngineNames do
   @moduledoc """
   Moves the jobs an old node stored after `MoveEngineJobs` ran, then drops the
-  views under the old engine table names (`agents/FR-427`).
+  views under the old engine table names (`engine/FR-427`).
   """
 
   use Ecto.Migration

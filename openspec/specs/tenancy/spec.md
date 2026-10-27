@@ -121,7 +121,7 @@ Tenant isolation for customer users SHALL be unchanged: a customer user SHALL st
 
 ### Requirement: `tenancy/FR-009` — there is exactly one house tenant, and it exists before any operator work
 
-The platform SHALL hold at most one house tenant. It SHALL be created by the first operator command that needs it, and creating it again SHALL return the existing one rather than create a second. No database migration or deploy step SHALL create it, so a freshly migrated database still holds no organization (`deployment/FR-005`).
+The platform SHALL hold at most one house tenant. It SHALL be created by the first operator command that needs it, and creating it again SHALL return the existing one rather than create a second. No database migration or deploy step SHALL create it, so a freshly migrated database still holds no organization (`axonn-deployment/FR-005`).
 
 #### Scenario: a second creation returns the first {#tenancy/FR-009/S1}
 

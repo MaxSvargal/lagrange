@@ -53,7 +53,7 @@ Every admin page except sign-in and enrollment SHALL require a signed-in, enable
 
 ### Requirement: `admin-console/FR-003` — nothing in the admin app hard-deletes, except a template an operator deletes on purpose
 
-No admin screen, item action, resource action, bulk action or crafted event SHALL destroy a record, with one exception: a template's Delete (`admin-console/FR-019`), a named action on the template's own page that asks for a fresh code and a reason, says what it removes before it runs, and leaves an audit entry. Every other removal SHALL be a named state change on the record (retire, disable, offboard, archive), and the record SHALL remain readable afterwards.
+No admin screen, item action, resource action, bulk action or crafted event SHALL destroy a record, with one exception: a template's Delete (`axonn-admin/FR-019`), a named action on the template's own page that asks for a fresh code and a reason, says what it removes before it runs, and leaves an audit entry. Every other removal SHALL be a named state change on the record (retire, disable, offboard, archive), and the record SHALL remain readable afterwards.
 
 #### Scenario: a crafted delete event does nothing {#admin-console/FR-003/S1}
 

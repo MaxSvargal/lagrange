@@ -2,7 +2,7 @@ defmodule Axonn.Promoted.LetTheDesignerFindPicturesAndSeeItsPage.BrowserHostTest
   @moduledoc """
   Promoted out of the archived change `let-the-designer-find-pictures-and-see-its-page`.
 
-  `deployment/FR-027/S1`, `deployment/FR-027/S2` -- the production
+  `axonn-deployment/FR-027/S1`, `axonn-deployment/FR-027/S2` -- the production
   host's browser, and a release that renders on it.
 
   S1 reads the `runtime` role's `browser-build.sh`: its proof is a run as root on a Linux
@@ -49,7 +49,7 @@ defmodule Axonn.Promoted.LetTheDesignerFindPicturesAndSeeItsPage.BrowserHostTest
     end
   end
 
-  describe "deployment/FR-027/S2" do
+  describe "axonn-deployment/FR-027/S2" do
     setup %{tmp_dir: root} do
       File.mkdir_p!(Path.join([root, "node_modules", "playwright"]))
 

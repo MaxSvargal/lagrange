@@ -79,7 +79,7 @@ defmodule Axonn.Engine.Test.Generators.Engine do
   Moves `run`'s creation to `at`, as if it had been admitted then: its id
   becomes a UUIDv7 of `at`'s millisecond and its `inserted_at` `at`, and
   every row whose foreign key names the run follows it. A run's creation
-  time is its id (`agents/FR-435`), so aging only `inserted_at` would not
+  time is its id (`engine/FR-435`), so aging only `inserted_at` would not
   move it in a window. Answers the run reloaded.
   """
   @spec created_at(Axonn.Engine.Run.t(), DateTime.t()) :: Axonn.Engine.Run.t()

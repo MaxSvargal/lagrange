@@ -4,8 +4,8 @@ defmodule Axonn.Promoted.ReachThePlatformThroughPorts.EngineReachesThePlatformTh
   @moduledoc """
   Promoted out of the archived change reach-the-platform-through-ports.
 
-  `agents/FR-442/S1` -- the engine names no platform context and no `Axonn.Repo`.
-  `agents/FR-442/S2` -- each of the four ports has a configured implementation.
+  `engine/FR-442/S1` -- the engine names no platform context and no `Axonn.Repo`.
+  `engine/FR-442/S2` -- each of the four ports has a configured implementation.
   """
   use ExUnit.Case, async: true
 
@@ -13,7 +13,7 @@ defmodule Axonn.Promoted.ReachThePlatformThroughPorts.EngineReachesThePlatformTh
 
   defp repo_root, do: Path.expand("../../../..", __DIR__)
 
-  @tag subject: "agents/FR-442/S1"
+  @tag subject: "engine/FR-442/S1"
   test "no module under Axonn.Engine references a platform context" do
     measured = Ops.TestSupport.MeasuredTree.domain_graph(repo_root())
 

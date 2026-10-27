@@ -1,7 +1,7 @@
 if Mix.env() == :test do
   defmodule Axonn.Engine.Test.Case do
     @moduledoc """
-    The case template of a test of a pipeline (`agents/FR-445`): the app's
+    The case template of a test of a pipeline (`engine/FR-445`): the app's
     sandbox through `Axonn.Engine.Test.Glue`, every engine port bound to its
     fake for the test, and a `tenant`, its `scope` and a `project` in the
     context.

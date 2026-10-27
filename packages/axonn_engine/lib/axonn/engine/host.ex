@@ -1,5 +1,5 @@
 defmodule Axonn.Engine.Host do
-  @moduledoc "The host rows the engine's relationships point at (`agents/FR-450`)."
+  @moduledoc "The host rows the engine's relationships point at (`engine/FR-450`)."
   @moduledoc tier: :internal
   use Ash.Domain, validate_config_inclusion?: false
 

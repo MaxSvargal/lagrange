@@ -1,6 +1,6 @@
 defmodule AxonnWeb.Shell.Pane do
   @moduledoc """
-  A module a product registers in its panes (`studio/FR-402`, `studio/FR-406`):
+  A module a product registers in its panes (`web-shell/FR-402`, `web-shell/FR-406`):
   `render/1` draws the artifact or ask, and the optional `label/1` gives the
   product's words for a transcript row the shell would otherwise word
   generically, or `nil`. `draw/2` wraps a pane's output, naming the module in

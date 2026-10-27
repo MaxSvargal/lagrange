@@ -41,7 +41,7 @@ defmodule AxonnWeb.Shell.PaneTest do
   defp draw(ask, panes),
     do: (&Gate.gate/1) |> render_component(ask: ask, panes: panes) |> LazyHTML.from_fragment()
 
-  @tag scenario: "studio/FR-406/S1"
+  @tag scenario: "web-shell/FR-406/S1"
   test "a gate drawn by its kind's registered pane names that pane on its wrapper" do
     html = draw(ask(:review), Panes.new!(asks: %{review: ReviewPane}))
 
@@ -51,7 +51,7 @@ defmodule AxonnWeb.Shell.PaneTest do
     assert html |> LazyHTML.query("[data-pane] [data-part='review-pane']") |> Enum.count() == 1
   end
 
-  @tag scenario: "studio/FR-406/S2"
+  @tag scenario: "web-shell/FR-406/S2"
   test "two gates of a kind with no pane draw the generic view and log the kind once" do
     kind = :"unregistered_#{System.unique_integer([:positive])}"
 

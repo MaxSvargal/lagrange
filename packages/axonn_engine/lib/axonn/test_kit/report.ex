@@ -1,9 +1,9 @@
 if Mix.env() == :test do
   defmodule Axonn.Engine.Test.Report do
     @moduledoc """
-    What a driven run reached (`agents/FR-447`): the run, its stages in order,
+    What a driven run reached (`engine/FR-447`): the run, its stages in order,
     its check verdicts, its open gate if any, its declared artifacts, its
-    events, each flow step's state and answers (`agents/FR-481`), and why the kit stopped driving it: the run `:ended`, parked at a
+    events, each flow step's state and answers (`engine/FR-481`), and why the kit stopped driving it: the run `:ended`, parked at a
     `:gate`, waits on a `:signal` or a `:timer`, or reached the bound role of
     `{:until, role}` (nil when it was not driven).
     """

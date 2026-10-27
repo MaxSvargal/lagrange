@@ -173,7 +173,7 @@ defmodule Axonn.Engine.GatesTest do
     end
   end
 
-  describe "an engine gate's declared actions (agents/FR-454)" do
+  describe "an engine gate's declared actions (engine/FR-454)" do
     @tag subject: "Axonn.Engine/plan-approval-s-revise-runs"
     test "plan_approval's revise runs the stage that opened it again, as a new attempt", ctx do
       {:ok, gate} = Gates.open(ctx.stage, :plan_approval, scope: ctx.scope)

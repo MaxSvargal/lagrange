@@ -1,7 +1,7 @@
 defmodule Axonn.Engine.Config do
   @moduledoc """
   The engine's configuration, `config :axonn_engine, Axonn.Engine`
-  (`agents/FR-451`): its ports, pipeline registry, PubSub, task supervisor and
+  (`engine/FR-451`): its ports, pipeline registry, PubSub, task supervisor and
   Oban instance. A module's own settings are `config :axonn_engine, <module>`.
   """
 
@@ -40,7 +40,7 @@ defmodule Axonn.Engine.Config do
   @spec port(atom()) :: module()
   def port(key), do: fetch!(key)
 
-  @doc "The host's pipeline registry (`agents/FR-475`)."
+  @doc "The host's pipeline registry (`engine/FR-475`)."
   @spec pipelines() :: module()
   def pipelines, do: fetch!(:pipelines)
 

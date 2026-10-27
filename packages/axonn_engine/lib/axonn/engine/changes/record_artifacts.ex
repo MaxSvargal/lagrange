@@ -1,6 +1,6 @@
 defmodule Axonn.Engine.Changes.RecordArtifacts do
   @moduledoc """
-  Records a finishing stage's artifacts (`agents/FR-401`, `agents/FR-439`):
+  Records a finishing stage's artifacts (`engine/FR-401`, `agents/FR-439`):
   its durable types inside the finish transaction, failing the finish on a
   fault, and the rest after it commits, never failing it. A reused stage
   (`reused?: true`) records the engine's types only: its own are the reuse

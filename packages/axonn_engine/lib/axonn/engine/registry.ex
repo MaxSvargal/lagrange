@@ -1,6 +1,6 @@
 defmodule Axonn.Engine.Registry do
   @moduledoc """
-  Builds a host's pipeline registry while the host compiles (`agents/FR-475`):
+  Builds a host's pipeline registry while the host compiles (`engine/FR-475`):
   `use Axonn.Engine.Registry, default: ..., pipelines: [...], retired: [...]`
   reads every pipeline beside `Axonn.Engine.Declaration`, raises on a registry
   error so the host's build stops, and defines one zero-arity function per

@@ -1,6 +1,6 @@
 defmodule Axonn.Engine.Test.ReusePipeline do
   @moduledoc """
-  A pipeline whose stages reuse by key or not (`agents/FR-405`,
+  A pipeline whose stages reuse by key or not (`engine/FR-405`,
   `agents/FR-406`): `render` runs `CountingTool` into `:render` (inline,
   `reuse :by_key`), `render_object` the same into an object-stored type,
   `draft` runs `CountingModel` into `:draft_copy` (never reused), and `snap` runs

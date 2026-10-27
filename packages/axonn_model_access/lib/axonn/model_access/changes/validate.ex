@@ -1,7 +1,7 @@
 defmodule Axonn.ModelAccess.Changes.Validate do
   @moduledoc """
   The models port's judgement of a tier binding or plan cap, before any
-  version is written (`model-access/FR-028`, `agents/FR-441`):
+  version is written (`model-access/FR-028`, `engine/FR-441`):
 
     * `Axonn.ModelAccess.Tier` -- `Catalog.check/2` for the model and
       provider;

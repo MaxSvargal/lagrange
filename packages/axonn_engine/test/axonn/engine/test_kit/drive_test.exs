@@ -1,6 +1,6 @@
 defmodule Axonn.Engine.Test.DriveTest do
   @moduledoc """
-  `agents/FR-447`, `agents/FR-464`: the kit says why it stopped driving a run,
+  `engine/FR-447`, `agents/FR-464`: the kit says why it stopped driving a run,
   raises on a run it could not settle, and moves a stage snoozed at the
   stage cap by the engine's clock.
   """
@@ -56,7 +56,7 @@ defmodule Axonn.Engine.Test.DriveTest do
     assert error.message =~ "stages/shout scheduled"
   end
 
-  @tag subject: "agents/FR-447/stage-processes"
+  @tag subject: "engine/FR-447/stage-processes"
   test "a stage running is a stage process, and a parked run leaves none",
        %{scope: scope, supervisor: supervisor} do
     fill(supervisor)

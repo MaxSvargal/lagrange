@@ -1,6 +1,6 @@
 defmodule Axonn.Engine.Meter do
   @moduledoc """
-  May a run spend, and the record that it did (`agents/FR-442`): a run's
+  May a run spend, and the record that it did (`engine/FR-442`): a run's
   spend, its tenant's standing in the period, the budget lifts recorded
   against it, the plans a profile layer may name, and what a credit is worth.
 

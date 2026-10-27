@@ -1,5 +1,5 @@
 defmodule Axonn.Engine.Tools do
-  @moduledoc "The tools a pipeline exposes over MCP to its runs (`agents/FR-414/S6`)."
+  @moduledoc "The tools a pipeline exposes over MCP to its runs (`engine/FR-414/S6`)."
   @moduledoc tier: :internal
 
   alias Axonn.Engine.Pipeline.Info

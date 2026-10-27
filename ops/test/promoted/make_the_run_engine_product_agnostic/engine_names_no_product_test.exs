@@ -2,9 +2,9 @@ Ops.TestSupport.MeasuredTree.warm(:domain_graph, Path.expand("../../../..", __DI
 
 defmodule Axonn.Promoted.MakeTheRunEngineProductAgnostic.EngineNamesNoProductTest do
   @moduledoc """
-  `agents/FR-391/S1` -- the engine's source names no product.
-  `agents/FR-391/S2` -- a product's source is measured, and it names the engine.
-  `agents/FR-391/S3` -- the engine's source holds no atom naming a product's role, gate or
+  `engine/FR-391/S1` -- the engine's source names no product.
+  `engine/FR-391/S2` -- a product's source is measured, and it names the engine.
+  `engine/FR-391/S3` -- the engine's source holds no atom naming a product's role, gate or
   precondition: the `engine_names_no_product_word` source rule.
   """
   use ExUnit.Case, async: true
@@ -13,7 +13,7 @@ defmodule Axonn.Promoted.MakeTheRunEngineProductAgnostic.EngineNamesNoProductTes
 
   defp repo_root, do: Path.expand("../../../..", __DIR__)
 
-  @tag subject: "agents/FR-391/no-module-under-axonn-engine-references"
+  @tag subject: "engine/FR-391/no-module-under-axonn-engine-references"
   test "no module under Axonn.Engine references a product" do
     measured = Ops.TestSupport.MeasuredTree.domain_graph(repo_root())
 
@@ -26,7 +26,7 @@ defmodule Axonn.Promoted.MakeTheRunEngineProductAgnostic.EngineNamesNoProductTes
     assert edges == [], "Axonn.Engine references products: #{inspect(edges)}"
   end
 
-  @tag subject: "agents/FR-391/the-product-namespace-is-a-measured"
+  @tag subject: "engine/FR-391/the-product-namespace-is-a-measured"
   test "the product namespace is a measured node that depends on the engine" do
     assert "Build" in Ops.DomainGraph.nodes()
 

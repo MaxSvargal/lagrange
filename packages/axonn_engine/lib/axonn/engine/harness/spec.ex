@@ -1,6 +1,6 @@
 defmodule Axonn.Engine.Harness.Spec do
   @moduledoc """
-  What one harness invocation runs, as the engine states it (`agents/FR-441`).
+  What one harness invocation runs, as the engine states it (`engine/FR-441`).
 
   `workspace` is where the child starts (`nil` for none); `storage_path` is the
   invocation's own directory; `attribution` names who the invocation is

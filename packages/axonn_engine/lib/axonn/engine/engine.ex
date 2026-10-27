@@ -392,7 +392,7 @@ defmodule Axonn.Engine do
 
   @doc """
   What a run holds as product facts, read from its newest `settled_brief`,
-  `shape`, `design_request` and `product_plan` artifacts (`agents/FR-435`);
+  `shape`, `design_request` and `product_plan` artifacts (`engine/FR-435`);
   a fact with no artifact reads `nil`, and `clients` and `items` read empty.
   `briefed_at` is when the brief settled.
   """
@@ -416,31 +416,31 @@ defmodule Axonn.Engine do
     }
   end
 
-  @doc "The plan revision a run works against, from its `product_plan` artifact (`agents/FR-435`)."
+  @doc "The plan revision a run works against, from its `product_plan` artifact (`engine/FR-435`)."
   @spec run_plan_id(Axonn.Engine.Run.t(), keyword()) :: Ecto.UUID.t() | nil
   def run_plan_id(run, opts \\ [authorize?: false]),
     do: run |> Axonn.Engine.Artifacts.latest(:product_plan, opts) |> ref_of()
 
-  @doc "The design request a run holds, from its `design_request` artifact (`agents/FR-435`)."
+  @doc "The design request a run holds, from its `design_request` artifact (`engine/FR-435`)."
   @spec run_design_request(Axonn.Engine.Run.t(), keyword()) :: map() | nil
   def run_design_request(run, opts \\ [authorize?: false]),
     do: run |> content(:design_request, opts) |> nil_if_empty()
 
-  @doc "A stage's `output`, `plan`, `self_check_detail` or `size`, from its artifacts (`agents/FR-436`)."
+  @doc "A stage's `output`, `plan`, `self_check_detail` or `size`, from its artifacts (`engine/FR-436`)."
   @spec stage_product(Axonn.Engine.Stage.t(), Axonn.Engine.StageProducts.field()) :: map() | nil
   defdelegate stage_product(stage, field), to: Axonn.Engine.StageProducts, as: :get
 
-  @doc "The stages with their products read in one query (`agents/FR-436`)."
+  @doc "The stages with their products read in one query (`engine/FR-436`)."
   @spec load_stage_products([Axonn.Engine.Stage.t()]) :: [Axonn.Engine.Stage.t()]
   defdelegate load_stage_products(stages), to: Axonn.Engine.StageProducts, as: :load
 
-  @doc "Each stage's `field` product by stage id, read for that field only (`agents/FR-436`)."
+  @doc "Each stage's `field` product by stage id, read for that field only (`engine/FR-436`)."
   @spec stage_products_of([Ecto.UUID.t()], Axonn.Engine.StageProducts.field()) :: %{
           Ecto.UUID.t() => map()
         }
   defdelegate stage_products_of(ids, field), to: Axonn.Engine.StageProducts, as: :of
 
-  @doc "The environment a run works in, from its hosting attachment (`agents/FR-435`)."
+  @doc "The environment a run works in, from its hosting attachment (`engine/FR-435`)."
   @spec run_environment_id(Axonn.Engine.Run.t()) :: Ecto.UUID.t() | nil
   defdelegate run_environment_id(run), to: Axonn.Engine.RunWorkspace, as: :environment_id
 

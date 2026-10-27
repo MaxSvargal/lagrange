@@ -1,8 +1,8 @@
 defmodule AxonnWeb.Shell.Viewers do
   @moduledoc """
-  The shell's viewers for standard media (`studio/FR-408`): `for/1` picks one
+  The shell's viewers for standard media (`web-shell/FR-408`): `for/1` picks one
   by media type, exact types before families, and `draw/2` renders it inside
-  a wrapper carrying `data-viewer` when markers are on (`studio/FR-406`).
+  a wrapper carrying `data-viewer` when markers are on (`web-shell/FR-406`).
   """
   @moduledoc tier: :internal
   use Phoenix.Component

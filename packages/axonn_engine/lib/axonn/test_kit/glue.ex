@@ -1,7 +1,7 @@
 if Mix.env() == :test do
   defmodule Axonn.Engine.Test.Glue do
     @moduledoc """
-    What the app supplies to the engine's test kit (`agents/FR-445`): the
+    What the app supplies to the engine's test kit (`engine/FR-445`): the
     database sandbox, a tenant with its scope, and a project. The app names
     its implementation under `config :axonn_engine, Axonn.Engine.Test, glue:`.
     """

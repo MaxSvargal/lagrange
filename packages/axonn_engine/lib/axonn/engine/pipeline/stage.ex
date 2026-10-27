@@ -115,7 +115,7 @@ defmodule Axonn.Engine.Pipeline.Stage do
   """
   @type reply :: :text | :schema
 
-  @typedoc "What runs the stage's body (`agents/FR-414`): the model harness or a declared tool."
+  @typedoc "What runs the stage's body (`engine/FR-414`): the model harness or a declared tool."
   @type executor :: :model | {:tool, atom()}
 
   # `pass:` tells two rows of one role apart (`agents/FR-268`); `nil` for a

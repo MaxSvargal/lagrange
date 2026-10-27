@@ -1,7 +1,7 @@
 defmodule Axonn.Platform.Ports.Tenants do
   @moduledoc """
   `Axonn.Engine.Tenants` over `Axonn.Tenancy`, `Axonn.Operators` and
-  `Axonn.Accounts` (`agents/FR-442`, `platform/FR-053`). A run failure goes
+  `Axonn.Accounts` (`engine/FR-442`, `platform/FR-053`). A run failure goes
   to the product's `hooks: [run_failure: module]`, whose `notify/1` queues
   the message; with none it is logged.
   """

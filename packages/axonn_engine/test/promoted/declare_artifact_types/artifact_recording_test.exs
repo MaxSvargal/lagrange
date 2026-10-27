@@ -1,9 +1,9 @@
 defmodule Axonn.Promoted.DeclareArtifactTypes.ArtifactRecordingTest do
   @moduledoc """
-  `agents/FR-401/S1` -- a completed stage records its produced types.
-  `agents/FR-401/S2` -- a failing extract leaves the stage finished.
-  `agents/FR-401/S3` -- a failed stage records nothing.
-  `agents/FR-401/S4` -- the successor's input names what it consumed.
+  `engine/FR-401/S1` -- a completed stage records its produced types.
+  `engine/FR-401/S2` -- a failing extract leaves the stage finished.
+  `engine/FR-401/S3` -- a failed stage records nothing.
+  `engine/FR-401/S4` -- the successor's input names what it consumed.
 
   Runs the test-support pipeline `Axonn.Engine.Test.ArtifactPipeline`
   (declared name `:artifact_probe`): stage `:maker` produces `:plan` and
@@ -53,7 +53,7 @@ defmodule Axonn.Promoted.DeclareArtifactTypes.ArtifactRecordingTest do
   end
 
   @tag subject: "Axonn.Engine.Artifacts/stage-finishing-ok-records-one"
-  test "agents/FR-401/S1 -- a stage finishing :ok records one artifact per produced type", ctx do
+  test "engine/FR-401/S1 -- a stage finishing :ok records one artifact per produced type", ctx do
     stage = ctx.run |> stage!(:maker, ctx.scope) |> finish!(:ok, %{"goal" => "g"}, ctx.scope)
 
     artifacts = declared_artifacts(ctx.run, ctx.scope)
@@ -68,7 +68,7 @@ defmodule Axonn.Promoted.DeclareArtifactTypes.ArtifactRecordingTest do
   end
 
   @tag subject: "Axonn.Engine.Artifacts/extract-hook-that-raises-leaves"
-  test "agents/FR-401/S2 -- an extract hook that raises leaves the stage :ok and the run as it was",
+  test "engine/FR-401/S2 -- an extract hook that raises leaves the stage :ok and the run as it was",
        ctx do
     ctx.run |> stage!(:maker, ctx.scope) |> finish!(:ok, %{"goal" => "g"}, ctx.scope)
     before = Engine.get_run!(ctx.run.id, scope: ctx.scope)
@@ -95,7 +95,7 @@ defmodule Axonn.Promoted.DeclareArtifactTypes.ArtifactRecordingTest do
   end
 
   @tag subject: "Axonn.Engine.Artifacts/stage-finishing-with-failure-outcome"
-  test "agents/FR-401/S3 -- a stage finishing with a failure outcome records nothing", ctx do
+  test "engine/FR-401/S3 -- a stage finishing with a failure outcome records nothing", ctx do
     ctx.run
     |> stage!(:maker, ctx.scope)
     |> finish!(:unexpected_fault, %{"goal" => "g"}, ctx.scope)
@@ -104,7 +104,7 @@ defmodule Axonn.Promoted.DeclareArtifactTypes.ArtifactRecordingTest do
   end
 
   @tag subject: "Axonn.Engine.Pipeline/successor-input-names-artifact-it"
-  test "agents/FR-401/S4 -- the successor's input names the artifact it consumes", ctx do
+  test "engine/FR-401/S4 -- the successor's input names the artifact it consumes", ctx do
     maker = ctx.run |> stage!(:maker, ctx.scope) |> finish!(:ok, %{"goal" => "g"}, ctx.scope)
     plan = Engine.latest_artifact!(ctx.run.id, :plan, scope: ctx.scope)
 

@@ -1,5 +1,5 @@
 defmodule Axonn.Engine.Grants do
-  @moduledoc "A role's grant of platform tools, through the harness port (`agents/FR-429`, `agents/FR-441`)."
+  @moduledoc "A role's grant of platform tools, through the harness port (`agents/FR-429`, `engine/FR-441`)."
   @moduledoc tier: :internal
 
   alias Axonn.Engine.Harness

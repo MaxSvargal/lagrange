@@ -1,6 +1,6 @@
 defmodule Axonn.Engine.Fields do
   @moduledoc """
-  Casts and checks a set of declared inputs and choices (`agents/FR-454`,
+  Casts and checks a set of declared inputs and choices (`engine/FR-454`,
   `agents/FR-482`): each field is cast and constrained by its Ash type, or
   checked against its options, and a missing one takes its resolved default.
   Gate answers and start forms read their fields through it.

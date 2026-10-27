@@ -1,6 +1,6 @@
 if Mix.env() == :test do
   defmodule Axonn.Engine.Tool.Conformance do
-    @moduledoc "Conformance assertions for an `Axonn.Engine.Tool` (`agents/FR-414/S5`)."
+    @moduledoc "Conformance assertions for an `Axonn.Engine.Tool` (`engine/FR-414/S5`)."
     @moduledoc tier: :internal
 
     import ExUnit.Assertions

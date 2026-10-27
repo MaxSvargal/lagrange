@@ -2,7 +2,7 @@ defmodule Axonn.Resource.Validations.HouseWorkOnly do
   @moduledoc """
   Runs the `house_work_validation` of `config :axonn_resource,
   :operator_access`: an operator admits work in its house tenant only
-  (`platform/FR-004`, `agents/FR-442`). `field:` names the tenant attribute.
+  (`platform/FR-004`, `engine/FR-442`). `field:` names the tenant attribute.
   """
   use Ash.Resource.Validation
 

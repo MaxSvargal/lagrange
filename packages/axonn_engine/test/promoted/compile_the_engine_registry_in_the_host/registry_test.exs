@@ -2,9 +2,9 @@ defmodule Axonn.Promoted.CompileTheEngineRegistryInTheHost.RegistryTest do
   @moduledoc """
   Promoted out of the archived change compile-the-engine-registry-in-the-host.
 
-  `agents/FR-475/S1` -- a registry error refuses the host's build.
-  `agents/FR-475/S2` -- the engine reads no pipeline at compile time.
-  `agents/FR-475/S3` -- the vocabularies are the configured registry's.
+  `engine/FR-475/S1` -- a registry error refuses the host's build.
+  `engine/FR-475/S2` -- the engine reads no pipeline at compile time.
+  `engine/FR-475/S3` -- the vocabularies are the configured registry's.
   """
   use ExUnit.Case, async: true
 

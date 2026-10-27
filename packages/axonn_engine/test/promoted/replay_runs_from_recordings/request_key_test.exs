@@ -2,9 +2,9 @@ defmodule Axonn.Promoted.ReplayRunsFromRecordings.RequestKeyTest do
   @moduledoc """
   Promoted out of the archived change replay-runs-from-recordings.
 
-  `agents/FR-419/S1` -- the same request in two runs has one key.
-  `agents/FR-419/S2` -- each component changes the key.
-  `agents/FR-419/S3` -- run-scoped values are normalised out.
+  `engine/FR-419/S1` -- the same request in two runs has one key.
+  `engine/FR-419/S2` -- each component changes the key.
+  `engine/FR-419/S3` -- run-scoped values are normalised out.
   """
   use ExUnit.Case, async: true
   use ExUnitProperties

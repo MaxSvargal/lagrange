@@ -1,7 +1,7 @@
 defmodule Axonn.Engine.Changes.ResolveAddressee do
   @moduledoc """
   Writes a sentence's addressee as its kind and opaque reference
-  (`agents/FR-437`), from the `addressee` argument or from the
+  (`engine/FR-437`), from the `addressee` argument or from the
   `variant_id` and `environment_id` a caller supplied, and fills the
   tenant from the thread when the caller gave none.
   """

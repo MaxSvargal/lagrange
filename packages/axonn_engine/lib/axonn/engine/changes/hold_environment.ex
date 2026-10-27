@@ -1,7 +1,7 @@
 defmodule Axonn.Engine.Changes.HoldEnvironment do
   @moduledoc """
   Attaches a starting run to the environment its admission reserved, in the
-  start's transaction (`agents/FR-435`), so a second start on an occupied
+  start's transaction (`engine/FR-435`), so a second start on an occupied
   environment is refused there and leaves its run `admitted`.
   """
   @moduledoc tier: :internal

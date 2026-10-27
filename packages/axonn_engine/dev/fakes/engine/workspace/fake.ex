@@ -1,7 +1,7 @@
 defmodule Axonn.Engine.Workspace.Fake do
   @moduledoc """
   `Axonn.Engine.Workspace` without a platform, for tests and a
-  credential-less dev (`agents/FR-442`): working trees are plain git
+  credential-less dev (`engine/FR-442`): working trees are plain git
   repositories under the system temp directory, projects and environments
   live in a public ETS table, and no sandbox ever runs.
   """

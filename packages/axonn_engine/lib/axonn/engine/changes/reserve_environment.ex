@@ -2,7 +2,7 @@ defmodule Axonn.Engine.Changes.ReserveEnvironment do
   @moduledoc """
   Records the environment and sandbox an admission names on the run's
   hosting attachment as a reservation, in the admission's transaction
-  (`agents/FR-435`): the run keeps them while it waits to start, without
+  (`engine/FR-435`): the run keeps them while it waits to start, without
   holding the environment.
   """
   @moduledoc tier: :internal

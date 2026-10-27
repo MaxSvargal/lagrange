@@ -2,13 +2,13 @@ defmodule Axonn.Engine.Models.NoCredentialCrossesTest do
   @moduledoc """
   No credential crosses the engine's model port: the engine names a launch's
   provider, and the harness adapter turns it into the provider's env vars
-  (`agents/FR-441`).
+  (`engine/FR-441`).
   """
   use ExUnit.Case, async: true
 
   alias Axonn.ModelAccess.Cli.Invoke
 
-  describe "agents/FR-441 no credential crosses the model port" do
+  describe "engine/FR-441 no credential crosses the model port" do
     @tag subject: "Axonn.ModelAccess.Cli.Invoke/adapter-puts-provider-s-env-vars"
     test "the adapter puts the provider's env vars before the caller's, which wins" do
       getenv = fn

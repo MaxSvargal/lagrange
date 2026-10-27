@@ -1,6 +1,6 @@
 defmodule Axonn.Engine.Models.Fake do
   @moduledoc """
-  An in-memory `Axonn.Engine.Models` for `:dev` and `:test` (`agents/FR-441`):
+  An in-memory `Axonn.Engine.Models` for `:dev` and `:test` (`engine/FR-441`):
   one model per tier, fixed bounds, no published bindings and no database.
   """
   @behaviour Axonn.Engine.Models

@@ -1,7 +1,7 @@
 defmodule Axonn.Engine.Artifact do
   @moduledoc """
   One output a stage or gate produced, of a type its pipeline declares
-  (`agents/FR-401`, `agents/FR-402`). The row is an envelope: what a type
+  (`engine/FR-401`, `engine/FR-402`). The row is an envelope: what a type
   means is the pipeline's, never a column here.
   """
   use Ash.Resource,

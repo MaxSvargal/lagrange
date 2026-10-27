@@ -361,7 +361,7 @@ defmodule Axonn.Engine.Workers.StageWorker do
 
   # The stage's declared preconditions, judged and recorded ahead of its row
   # (`agents/FR-411`). A finished stage was judged when it began, so a second
-  # job for it judges nothing (`agents/FR-427`). A refusing check that names a
+  # job for it judges nothing (`engine/FR-427`). A refusing check that names a
   # harm ends the run with its cause and cancels the job; a blocking one that
   # names a gate parks the run there, quietly: the person's answer is what
   # moves it on.

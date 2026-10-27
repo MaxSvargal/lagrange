@@ -1,6 +1,6 @@
 defmodule Axonn.Engine.Models do
   @moduledoc """
-  The engine's per-run port to the model catalogue (`agents/FR-441`):
+  The engine's per-run port to the model catalogue (`engine/FR-441`):
   resolve a model from a tier and the environment's pins, read the
   catalogue entries a profile may name, give a stage's bounds and a plan's
   cap, and publish or roll back a tier binding or a plan cap.

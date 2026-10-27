@@ -1,5 +1,5 @@
 defmodule Axonn.Engine.ArtifactsTest do
-  @moduledoc "Artifact types and recording (`agents/FR-399`, `agents/FR-401`, `agents/FR-439`)."
+  @moduledoc "Artifact types and recording (`engine/FR-399`, `engine/FR-401`, `agents/FR-439`)."
   use ExUnit.Case, async: true
 
   alias Axonn.Engine

@@ -171,7 +171,7 @@ defmodule Axonn.Resource do
       Axonn.Resource.Verifiers.TimeOrderedKey
     ]
 
-  @doc "The repo `config :axonn_resource, :repo` names (`agents/FR-442`)."
+  @doc "The repo `config :axonn_resource, :repo` names (`engine/FR-442`)."
   @spec repo() :: module()
   def repo, do: Axonn.Config.fetch_env!(:axonn_resource, :repo)
 

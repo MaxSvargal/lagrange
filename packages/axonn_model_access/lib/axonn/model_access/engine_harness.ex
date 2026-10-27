@@ -1,6 +1,6 @@
 defmodule Axonn.ModelAccess.EngineHarness do
   @moduledoc """
-  `Axonn.Engine.Harness` over the agent CLI (`agents/FR-441`): each callback
+  `Axonn.Engine.Harness` over the agent CLI (`engine/FR-441`): each callback
   translates between the engine's values and `Axonn.ModelAccess.Cli`'s.
   Credentials stay on this side, read by `Cli.Invoke` at launch.
   """

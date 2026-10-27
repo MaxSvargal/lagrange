@@ -1,6 +1,6 @@
 defmodule Axonn.Engine.Tenants do
   @moduledoc """
-  Who a run is for, and how to reach them (`agents/FR-442`): the tenant's
+  Who a run is for, and how to reach them (`engine/FR-442`): the tenant's
   settings, the active tenants, the house tenant, the operators who author
   evals and profiles, and the person told when a run fails.
 
@@ -50,7 +50,7 @@ defmodule Axonn.Engine.Tenants do
   defmodule ListActive do
     @moduledoc """
     `AshOban.ListTenants` over `Axonn.Engine.Tenants.active/0`, kept per node
-    by `Axonn.Engine.Tenants.ActiveCache` (`agents/FR-442`, `tenancy/FR-018`).
+    by `Axonn.Engine.Tenants.ActiveCache` (`engine/FR-442`, `tenancy/FR-018`).
     """
     @moduledoc tier: :internal
     @behaviour AshOban.ListTenants

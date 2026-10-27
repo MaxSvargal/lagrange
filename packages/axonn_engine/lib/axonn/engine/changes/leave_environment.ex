@@ -1,7 +1,7 @@
 defmodule Axonn.Engine.Changes.LeaveEnvironment do
   @moduledoc """
   Detaches an ending run from its environment in the transaction that ends
-  it (`agents/FR-435`). A cancelled, rerouted or stranded run leaves its
+  it (`engine/FR-435`). A cancelled, rerouted or stranded run leaves its
   sandbox to hosting's release sweep; a run that ends otherwise keeps it for
   the person to look at. A failed detach is logged and never fails the end.
   """

@@ -1,7 +1,7 @@
 defmodule Axonn.Engine.Executor.Request do
   @moduledoc """
   One executor call as `Axonn.Engine.Executor.dispatch/2` sees it
-  (`agents/FR-418`, `agents/FR-419`): who is called, at which version, for
+  (`agents/FR-418`, `engine/FR-419`): who is called, at which version, for
   which operation, on which inputs, and in which executor mode. `run_scoped`
   names the input fields that identify this run rather than the call, and
   `run_values` the run's own values, replaced by placeholder wherever they
@@ -89,7 +89,7 @@ defmodule Axonn.Engine.Executor.Request do
   @spec digest(t() | map()) :: String.t()
   def digest(request), do: request |> canonical() |> jsonable() |> Digest.canonical()
 
-  @doc "The call's request key (`agents/FR-419`)."
+  @doc "The call's request key (`engine/FR-419`)."
   @spec key(t()) :: Key.t()
   def key(%__MODULE__{} = request) do
     Key.derive(%{

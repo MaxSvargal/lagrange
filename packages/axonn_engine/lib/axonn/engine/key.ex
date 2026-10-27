@@ -1,6 +1,6 @@
 defmodule Axonn.Engine.Key do
   @moduledoc """
-  The one derivation of a stage's or an artifact's key (`agents/FR-404`): a
+  The one derivation of a stage's or an artifact's key (`engine/FR-404`): a
   digest over named components, kept beside them so two keys can say which
   components they differ in.
   """

@@ -1,6 +1,6 @@
 defmodule Axonn.Engine.Binding do
   @moduledoc """
-  The engine's port lookup (`agents/FR-445`): a port's implementation is the
+  The engine's port lookup (`engine/FR-445`): a port's implementation is the
   one bound in the calling process, else in the nearest process along its
   `Axonn.Owner.chain/0`, else `config :axonn_engine, Axonn.Engine`.
   """

@@ -1,6 +1,6 @@
 defmodule Axonn.Engine.Gate.Answer do
   @moduledoc """
-  Reads an answer to a gate by action (`agents/FR-454`): the fields the
+  Reads an answer to a gate by action (`engine/FR-454`): the fields the
   action takes are cast by `Axonn.Engine.Fields`. A key the gate does not
   declare is dropped and logged, never refused.
   """

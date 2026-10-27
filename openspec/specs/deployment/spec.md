@@ -704,7 +704,7 @@ Every piece of host state the platform depends on (packages, accounts,
 units and slices, kernel settings, firewall, edge, database clusters and
 their roles, storage, release layout) SHALL be declared in one Ansible tree
 in the repository, applied idempotently, and SHALL end with read-backs that
-probe the running system (`deployment/FR-002`, `deployment/FR-006`). A check
+probe the running system (`axonn-deployment/FR-002`, `deployment/FR-006`). A check
 run SHALL report drift without changing anything, and SHALL run on the host
 at least daily; drift SHALL reach the operator as an alert naming the role
 and the task. A second converge on a converged host SHALL change nothing.

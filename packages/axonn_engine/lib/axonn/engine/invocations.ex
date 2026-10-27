@@ -1,7 +1,7 @@
 defmodule Axonn.Engine.Invocations do
   @moduledoc """
   A stage's account read from its `Axonn.Engine.Invocation` rows
-  (`agents/FR-438/S3`).
+  (`engine/FR-438/S3`).
   """
 
   require Ash.Query

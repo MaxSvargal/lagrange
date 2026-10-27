@@ -1,6 +1,6 @@
 defmodule Axonn.Engine.Workers.StageWorkerQueuedTest do
   @moduledoc """
-  `agents/FR-427`: `StageWorker.queued?/2` finds a waiting start job under its
+  `engine/FR-427`: `StageWorker.queued?/2` finds a waiting start job under its
   own name.
   """
   use Axonn.Engine.Test.DataCase, async: true

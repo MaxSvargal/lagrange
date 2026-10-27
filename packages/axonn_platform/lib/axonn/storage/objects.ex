@@ -147,7 +147,7 @@ defmodule Axonn.Storage.Objects do
   end
 
   @doc """
-  Where an `:object` artifact's bytes live (`agents/FR-402`):
+  Where an `:object` artifact's bytes live (`engine/FR-402`):
   `<tenant_id>/artifacts/<id>`. Raises on an unsafe segment.
   """
   @spec artifact_key(%{tenant_id: term(), id: term()}) :: String.t()

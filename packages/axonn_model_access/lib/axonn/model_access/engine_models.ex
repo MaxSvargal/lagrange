@@ -1,7 +1,7 @@
 defmodule Axonn.ModelAccess.EngineModels do
   @moduledoc """
   `Axonn.Engine.Models` over the model catalogue, the environment's pins and
-  the published tier bindings and plan caps (`agents/FR-441`).
+  the published tier bindings and plan caps (`engine/FR-441`).
   """
   @behaviour Axonn.Engine.Models
 

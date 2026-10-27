@@ -268,7 +268,7 @@ defmodule Axonn.Engine.Profiles do
   fallback, effort, turns, tools, off anthropic the provider by name, and
   `backend: :api` when the tier binds that kind (`model-access/FR-051`).
   The harness adapter turns the provider into its environment, so no
-  credential crosses the port (`agents/FR-441`). A `nil` is kept, never
+  credential crosses the port (`engine/FR-441`). A `nil` is kept, never
   dropped: `Axonn.ModelAccess.Pins.selection/1` reads a present `nil` as
   "no flag", which is how a resolved "none" stays none.
   """

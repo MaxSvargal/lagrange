@@ -15,7 +15,7 @@ defmodule Axonn.Engine.Performance.Stages do
   Everything is computed in the database, filtered on
   `engine_stages.started_at` (indexed), in statements grouped by role (and
   digest): each stage's account summed from its invocations once, a replayed
-  call left out (`agents/FR-436`), walls from `RunWall` and tool calls from
+  call left out (`engine/FR-436`), walls from `RunWall` and tool calls from
   the counts each stage recorded with its account (`StageToolCount`), with no
   join to consumption. A figure of an empty group is `nil`, never `0`. Only
   the platform admin reaches the action, so the reads apply no row policy.
@@ -79,7 +79,7 @@ defmodule Axonn.Engine.Performance.Stages do
   @doc """
   Per role, the summed account of the stages started in `[from, to)`
   (default the last #{@summary_days} days), read from their invocations: a
-  replayed call spent nothing and is left out (`agents/FR-436`). Takes
+  replayed call spent nothing and is left out (`engine/FR-436`). Takes
   `roles:` (default every role), `from:`, `to:` and the read's options.
   """
   @spec summary(keyword()) :: [map()]

@@ -87,7 +87,7 @@ defmodule Axonn.Platform.Release.Database do
          {:revoke_ineffective,
           "REVOKE CONNECT ON DATABASE #{inspect(database)} FROM PUBLIC reported success " <>
             "but PUBLIC still holds CONNECT: #{inspect(owner[:username])} does not own " <>
-            "#{inspect(database)} (deployment/FR-002)"}}
+            "#{inspect(database)} (axonn-deployment/FR-002)"}}
       else
         {:ok, "database #{database}: CONNECT revoked from PUBLIC (013-FR-009)"}
       end
@@ -218,11 +218,11 @@ defmodule Axonn.Platform.Release.Database do
     user = repo[:username]
 
     [
-      facts.super && "#{user} is a SUPERUSER (deployment/FR-003)",
-      facts.createdb && "#{user} holds CREATEDB (deployment/FR-003)",
-      facts.createrole && "#{user} holds CREATEROLE (deployment/FR-003)",
+      facts.super && "#{user} is a SUPERUSER (axonn-deployment/FR-003)",
+      facts.createdb && "#{user} holds CREATEDB (axonn-deployment/FR-003)",
+      facts.createrole && "#{user} holds CREATEROLE (axonn-deployment/FR-003)",
       facts.public_connect &&
-        "PUBLIC still holds CONNECT on #{repo[:database]} (deployment/FR-002)",
+        "PUBLIC still holds CONNECT on #{repo[:database]} (axonn-deployment/FR-002)",
       facts.foreign != [] && foreign_line(facts.foreign, user)
     ]
     |> Enum.filter(&is_binary/1)

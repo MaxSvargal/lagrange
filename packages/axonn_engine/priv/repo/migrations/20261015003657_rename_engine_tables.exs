@@ -2,7 +2,7 @@ defmodule Axonn.Repo.Migrations.RenameEngineTables do
   @moduledoc """
   Renames the engine's tables with their indexes, constraints and sequences,
   and leaves an updatable view under each old name that also exposes
-  `xmax`, which an `AshPostgres` upsert returns (`agents/FR-427`).
+  `xmax`, which an `AshPostgres` upsert returns (`engine/FR-427`).
   """
 
   use Ecto.Migration

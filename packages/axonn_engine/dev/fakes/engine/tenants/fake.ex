@@ -1,7 +1,7 @@
 defmodule Axonn.Engine.Tenants.Fake do
   @moduledoc """
   `Axonn.Engine.Tenants` without a platform, for tests and a credential-less
-  dev (`agents/FR-442`). `put_tenant/1` and `put_operator/1` add rows to a
+  dev (`engine/FR-442`). `put_tenant/1` and `put_operator/1` add rows to a
   public ETS table; `notify_run_failure/1` keeps the failure for
   `notified/0`.
   """

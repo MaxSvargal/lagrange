@@ -1,7 +1,7 @@
 defmodule Axonn.Engine.StageProducts do
   @moduledoc """
   A stage's products -- its `output`, `plan`, `self_check_detail` and
-  `size` -- read from its engine artifacts (`agents/FR-436`). A stage an
+  `size` -- read from its engine artifacts (`engine/FR-436`). A stage an
   action returned carries the products it recorded; any other is read once
   and the answer kept on the stage it was read for.
   """

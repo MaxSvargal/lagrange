@@ -1,4 +1,4 @@
-# The engine's ports (`agents/FR-441`, `agents/FR-442`): `{port, app, config path}`.
+# The engine's ports (`engine/FR-441`, `engine/FR-442`): `{port, app, config path}`.
 # `Gatehouse.Tests.Closure` crosses each only to the implementation `config/test.exs`
 # names at that path (`testing/FR-001`). A port missing here is walked as an
 # ordinary module: correct, only wider.

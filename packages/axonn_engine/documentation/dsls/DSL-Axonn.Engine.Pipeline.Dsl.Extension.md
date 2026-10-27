@@ -177,7 +177,7 @@ artifact name
 ```
 
 
-A type of output a stage or gate produces (`agents/FR-399`).
+A type of output a stage or gate produces (`engine/FR-399`).
 
 
 
@@ -264,7 +264,7 @@ tool name
 ```
 
 
-A tool a stage runs or a model call is served over MCP (`agents/FR-414`).
+A tool a stage runs or a model call is served over MCP (`engine/FR-414`).
 
 
 

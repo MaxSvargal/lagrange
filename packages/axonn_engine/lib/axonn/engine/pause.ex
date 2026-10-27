@@ -155,7 +155,7 @@ defmodule Axonn.Engine.Pause do
   end
 
   @doc """
-  `:paused`'s answer (`agents/FR-454`): `resume` continues the stopped stage
+  `:paused`'s answer (`engine/FR-454`): `resume` continues the stopped stage
   as `resume/3` does with no sentence; any other action is left to its
   declared effect. A resume past the allowance ends the run and answers with
   it, so the ending commits.

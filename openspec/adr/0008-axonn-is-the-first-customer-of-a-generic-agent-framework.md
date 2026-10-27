@@ -92,7 +92,7 @@ is called legacy, old or v2. Capability names and requirement ids
 A layer may name the layers below it and never the ones above. Products may
 name each other: the build product names design hooks, because today's
 product designs first. The domain-graph test enforces each step of this as
-it lands. The first step is `agents/FR-391`: the engine names no product.
+it lands. The first step is `engine/FR-391`: the engine names no product.
 
 **Shape: bounded contexts, ordered in tiers.** The code is cut by domain,
 and the domains are ordered by layer. Each half answers a different
@@ -244,10 +244,10 @@ After those changes:
     below both the engine and the platform, with what they name supplied
     by configuration (`platform/FR-004`);
   - `run-the-model-through-a-port`: the engine declares `Harness` and
-    `Models`, and `ModelAccess` implements them (`agents/FR-441`);
+    `Models`, and `ModelAccess` implements them (`engine/FR-441`);
   - `reach-the-platform-through-ports`: `Store`, `Workspace`, `Tenants`
     and `Meter`, implemented by the contexts that own them
-    (`agents/FR-442`);
+    (`engine/FR-442`);
   - then, after 4 and those, the engine itself becomes a package. No
     change owns that step until they land.
 

@@ -5,7 +5,7 @@ TBD - created by archiving change split-the-agents-specs-by-owner. Update Purpos
 
 ## Requirements
 
-### Requirement: `agents/FR-391` — the run engine names no product
+### Requirement: `engine/FR-391` — the run engine names no product
 
 The run engine — the modules under `Axonn.Engine` — SHALL NOT reference a
 product's modules: `Axonn.Build`, `Axonn.Design` or `Axonn.Studio`. A product
@@ -35,23 +35,23 @@ This is what lets a second product run on the engine without the engine
 learning its name. The engine still depends on platform domains (model
 access, sandbox, storage, tenancy, metering); those edges are allowed.
 
-#### Scenario: the engine's source references no product {#agents/FR-391/S1}
+#### Scenario: the engine's source references no product {#engine/FR-391/S1}
 - **WHEN** the domain reference graph of `apps/axonn/lib/axonn` is measured
 - **THEN** the engine has no outbound reference to `Build`, `Design` or `Studio`
 - **AND** a reference added to any of them fails the build with the edge named, even after the baseline is regenerated
 
-#### Scenario: a product is measured and depends on the engine {#agents/FR-391/S2}
+#### Scenario: a product is measured and depends on the engine {#engine/FR-391/S2}
 - **WHEN** the domain reference graph is measured
 - **THEN** `Build` is one of its nodes, so a reference from or to the product namespace cannot go unmeasured
 - **AND** `Build` and `Design` each reference the engine
 
-#### Scenario: the engine's product words only shrink {#agents/FR-391/S3}
+#### Scenario: the engine's product words only shrink {#engine/FR-391/S3}
 - **WHEN** the atom literals in the engine's source are collected and matched against the role, gate and precondition names that the configured pipeline declares, or that today's product declared
 - **THEN** every match is one the recorded list names for that file
 - **AND** a product word added to an engine module fails the build, naming the file and the word
 - **AND** a recorded word that no longer appears fails the build until its entry is deleted
 
-### Requirement: `agents/FR-399` — a pipeline declares the artifact types its stages exchange
+### Requirement: `engine/FR-399` — a pipeline declares the artifact types its stages exchange
 
 A pipeline SHALL declare every artifact type its stages consume or produce,
 in the `artifacts` section of `Axonn.Engine.Pipeline.Dsl`. A declaration
@@ -66,20 +66,20 @@ itself records, such as an executor recording, is declared by the engine in
 its own declaration, as its own gate kinds are, and a pipeline declaring a
 type of the same name SHALL fail to compile.
 
-#### Scenario: a well-formed declaration compiles and is readable {#agents/FR-399/S1}
+#### Scenario: a well-formed declaration compiles and is readable {#engine/FR-399/S1}
 - **WHEN** a pipeline declares `artifact :plan, stored: :inline, extract: {M, :plan}` with `M.plan/2` defined
 - **THEN** the pipeline compiles
 - **AND** `Axonn.Engine.Pipeline.Info.artifacts/1` returns the declaration with its storage and hooks
 
-#### Scenario: an unrecorded type without a reason is refused {#agents/FR-399/S2}
+#### Scenario: an unrecorded type without a reason is refused {#engine/FR-399/S2}
 - **WHEN** a pipeline declares `artifact :code, stored: :unrecorded` with no reason, or a blank one
 - **THEN** compilation fails with a `Spark.Error.DslError` naming `code`
 
-#### Scenario: a hook missing at its arity is refused {#agents/FR-399/S3}
+#### Scenario: a hook missing at its arity is refused {#engine/FR-399/S3}
 - **WHEN** a type declares `extract: {M, :plan}` and `M` exports `plan/1` but not `plan/2`
 - **THEN** compilation fails naming the type and `M.plan/2`
 
-### Requirement: `agents/FR-401` — the engine records an artifact for each type a completed stage produces
+### Requirement: `engine/FR-401` — the engine records an artifact for each type a completed stage produces
 
 When a stage finishes with outcome `:ok`, the engine SHALL record one
 `Axonn.Engine.Artifact` per recorded type the stage produces, holding the
@@ -93,24 +93,24 @@ would without artifacts. Recording the same stage twice SHALL leave one
 artifact per type. A stage's recorded input SHALL name, under `"artifacts"`,
 the newest artifact id of each type it consumes.
 
-#### Scenario: a completed stage records its produced types {#agents/FR-401/S1}
+#### Scenario: a completed stage records its produced types {#engine/FR-401/S1}
 - **WHEN** a stage producing `:plan` and `:steps` finishes `:ok`
 - **THEN** the run has exactly one artifact of each type, linked to that stage, with a non-blank digest
 
-#### Scenario: a failing extract leaves the stage finished {#agents/FR-401/S2}
+#### Scenario: a failing extract leaves the stage finished {#engine/FR-401/S2}
 - **WHEN** a stage's `extract` hook raises
 - **THEN** the stage's outcome is `:ok`, the run's status is the one it had before, the run has no artifact of that type
 - **AND** `[:axonn, :engine, :artifact, :record_failed]` is emitted naming the stage and the type
 
-#### Scenario: a failed stage records nothing {#agents/FR-401/S3}
+#### Scenario: a failed stage records nothing {#engine/FR-401/S3}
 - **WHEN** a stage producing `:plan` finishes with outcome `:unexpected_fault`
 - **THEN** the run has no artifact of type `:plan`
 
-#### Scenario: the successor's input names what it consumed {#agents/FR-401/S4}
+#### Scenario: the successor's input names what it consumed {#engine/FR-401/S4}
 - **WHEN** a stage consuming `:plan` begins after a stage that recorded one
 - **THEN** its recorded input holds `"artifacts" => %{"plan" => id}` with that artifact's id
 
-### Requirement: `agents/FR-402` — an artifact belongs to its run's tenant and no other
+### Requirement: `engine/FR-402` — an artifact belongs to its run's tenant and no other
 
 `Axonn.Engine.Artifact` SHALL use attribute multitenancy on `tenant_id`,
 set from its run. A read in one tenant SHALL NOT return another tenant's
@@ -118,19 +118,19 @@ artifact. Recording an artifact for a run of another tenant SHALL be
 refused. An `:object` artifact's bytes SHALL be stored under its tenant's
 storage prefix, at a key the engine derives and no caller supplies.
 
-#### Scenario: another tenant's artifact is not visible {#agents/FR-402/S1}
+#### Scenario: another tenant's artifact is not visible {#engine/FR-402/S1}
 - **WHEN** tenant B reads artifacts for tenant A's run, by run or by id
 - **THEN** it receives none
 
-#### Scenario: recording against another tenant's run is refused {#agents/FR-402/S2}
+#### Scenario: recording against another tenant's run is refused {#engine/FR-402/S2}
 - **WHEN** an actor scoped to tenant B records an artifact naming tenant A's run
 - **THEN** the action is forbidden and no row is written
 
-#### Scenario: an object artifact's key sits under its tenant {#agents/FR-402/S3}
+#### Scenario: an object artifact's key sits under its tenant {#engine/FR-402/S3}
 - **WHEN** `Axonn.Storage.Objects.artifact_key/1` derives a key for any artifact
 - **THEN** the key starts with `<tenant_id>/artifacts/` and contains no `..` or empty segment
 
-### Requirement: `agents/FR-404` — a stage's key is derived from what would produce its artifacts, by one module
+### Requirement: `engine/FR-404` — a stage's key is derived from what would produce its artifacts, by one module
 
 `Axonn.Engine.Key` SHALL be the only derivation of content keys in the
 engine; executor request keys and artifact keys SHALL be derived by it. A
@@ -151,25 +151,25 @@ type. For a type whose producer may answer differently to the same request
 (`reuse: :never`), the key SHALL also include the artifact's content digest,
 so that a regenerated upstream artifact changes every downstream key.
 
-#### Scenario: the same components give the same key in two runs {#agents/FR-404/S1}
+#### Scenario: the same components give the same key in two runs {#engine/FR-404/S1}
 - **WHEN** two runs in one tenant derive a stage key from equal components, with different run ids, stage ids, attempts and timestamps
 - **THEN** the two keys are equal
 
-#### Scenario: each component changes the key {#agents/FR-404/S2}
+#### Scenario: each component changes the key {#engine/FR-404/S2}
 - **WHEN** one component of a stage key differs and the others are equal
 - **THEN** the key differs
 - **AND** `Axonn.Engine.Key.diff/2` names exactly that component
 
-#### Scenario: a regenerated model artifact changes its key {#agents/FR-404/S3}
+#### Scenario: a regenerated model artifact changes its key {#engine/FR-404/S3}
 - **WHEN** two artifacts of a `reuse: :never` type share a stage key and differ in content
 - **THEN** their artifact keys differ
 - **AND** two artifacts of a `reuse: :by_key` type with the same stage key have the same artifact key whatever their content
 
-#### Scenario: an underivable component is a miss {#agents/FR-404/S4}
+#### Scenario: an underivable component is a miss {#engine/FR-404/S4}
 - **WHEN** a consumed unrecorded type's fingerprint hook returns an error
 - **THEN** the stage key is `:underivable` and the stage runs its executor
 
-### Requirement: `agents/FR-405` — reuse is opt-in per artifact type and only for deterministic producers
+### Requirement: `engine/FR-405` — reuse is opt-in per artifact type and only for deterministic producers
 
 An artifact type SHALL declare `reuse: :never` (the default) or
 `reuse: :by_key`. The build SHALL refuse a `reuse: :by_key` type whose
@@ -180,19 +180,19 @@ or declares an opener or after hook, and one produced alongside a
 `reuse: :never` type. A stage SHALL be eligible for reuse only when every
 recorded type it produces is `reuse: :by_key`.
 
-#### Scenario: a model-produced type cannot opt in {#agents/FR-405/S1}
+#### Scenario: a model-produced type cannot opt in {#engine/FR-405/S1}
 - **WHEN** a type declares `reuse :by_key` and its producing stage runs a model executor
 - **THEN** compilation fails with a `Spark.Error.DslError` naming the type and the stage
 
-#### Scenario: types default to never reused {#agents/FR-405/S2}
+#### Scenario: types default to never reused {#engine/FR-405/S2}
 - **WHEN** a type declares no `reuse`
 - **THEN** `Axonn.Engine.Pipeline.Info.artifact/2` reports `reuse: :never`
 
-#### Scenario: a record-stored or gated type cannot opt in {#agents/FR-405/S3}
+#### Scenario: a record-stored or gated type cannot opt in {#engine/FR-405/S3}
 - **WHEN** a `reuse :by_key` type is stored `{:record, _}`, or produced by a stage that opens a gate
 - **THEN** compilation fails naming the type
 
-### Requirement: `agents/FR-414` — a stage declares its executor, and every executor exposes its identity, version and determinism
+### Requirement: `engine/FR-414` — a stage declares its executor, and every executor exposes its identity, version and determinism
 
 Every stage SHALL run through exactly one executor. The executor is the model
 harness unless the stage names a tool the pipeline declares. Every executor
@@ -214,36 +214,36 @@ product: every scope it serves comes from a declaration, the run scope from
 the run's pipeline and any other scope from a module a product configures.
 What a grant lists and may call SHALL be what it lists and may call today.
 
-#### Scenario: a stage with no executor runs the model harness {#agents/FR-414/S1}
+#### Scenario: a stage with no executor runs the model harness {#engine/FR-414/S1}
 - **WHEN** a stage declares no executor
 - **THEN** its executor is the model harness, with identity `model_harness`, a non-empty version, and not deterministic
 
-#### Scenario: a tool stage exposes the tool's identity and version {#agents/FR-414/S2}
+#### Scenario: a tool stage exposes the tool's identity and version {#engine/FR-414/S2}
 - **WHEN** a stage declares a tool executor naming a declared tool
 - **THEN** its executor's identity is the tool's, its version is the tool's, and it is deterministic unless the tool declares otherwise
 
-#### Scenario: an undeclared tool refuses the build {#agents/FR-414/S3}
+#### Scenario: an undeclared tool refuses the build {#engine/FR-414/S3}
 - **WHEN** a stage names a tool the pipeline does not declare
 - **THEN** compilation fails with an error naming the stage and the tool
 
-#### Scenario: a module that is not a tool refuses the build {#agents/FR-414/S4}
+#### Scenario: a module that is not a tool refuses the build {#engine/FR-414/S4}
 - **WHEN** a declared tool names a module that does not implement the tool behaviour
 - **THEN** compilation fails with an error naming the tool and the module
 
-#### Scenario: a tool stage with a model-only option refuses the build {#agents/FR-414/S5}
+#### Scenario: a tool stage with a model-only option refuses the build {#engine/FR-414/S5}
 - **WHEN** a tool stage declares a reply schema
 - **THEN** compilation fails with an error naming the stage and the option
 
-#### Scenario: the run scope of the MCP server is the declared tools {#agents/FR-414/S6}
+#### Scenario: the run scope of the MCP server is the declared tools {#engine/FR-414/S6}
 - **WHEN** the tools the configured pipeline exposes over MCP are read
 - **THEN** they are the tools a run's grant sees today, in today's order, and the platform's MCP server reads its run scope from them
 
-#### Scenario: the MCP server names no product {#agents/FR-414/S7}
+#### Scenario: the MCP server names no product {#engine/FR-414/S7}
 - **WHEN** the MCP server's source and its variant-scoped `tools/list` answer are read
 - **THEN** the source references no module of `Axonn.Build`, `Axonn.Design` or `Axonn.Studio`
 - **AND** a variant-scoped grant lists today's seven tools in today's order, each still subject to its `available?/1`
 
-### Requirement: `agents/FR-427` — the run engine is `Axonn.Engine`
+### Requirement: `engine/FR-427` — the run engine is `Axonn.Engine`
 
 The run engine of ADR 0008's framework layer SHALL be the `Axonn.Engine`
 namespace, in `packages/axonn_engine/lib/axonn/engine/`, and the Ash domain
@@ -254,7 +254,7 @@ The rule is measured on the compiled application, not on a list kept by
 hand. A new module under `Axonn.Agents` fails the build.
 
 The domain reference graph SHALL name the engine `Engine`. The rules that
-the graph enforces for the engine, `agents/FR-391` among them, apply to that
+the graph enforces for the engine, `engine/FR-391` among them, apply to that
 node.
 
 The engine's resources, tables, queue and telemetry events SHALL use the
@@ -271,23 +271,23 @@ with the old word.
 Capability names and requirement ids are keys, not names, and keep the
 `agents` word.
 
-#### Scenario: no module is named under the old namespace {#agents/FR-427/S1}
+#### Scenario: no module is named under the old namespace {#engine/FR-427/S1}
 - **WHEN** the modules of the compiled `:axonn` application are listed
 - **THEN** none is named under `Axonn.Agents`
 - **AND** the engine's Ash domain is `Axonn.Engine`, and it holds the resources `Axonn.Agents` held
 
-#### Scenario: a job queued under the old name still runs {#agents/FR-427/S2}
+#### Scenario: a job queued under the old name still runs {#engine/FR-427/S2}
 - **WHEN** the migration runs over jobs enqueued before the rename, such as one for `Axonn.Agents.Workers.RunStageWorker` on queue `agent_runs`
 - **THEN** each is rewritten to the renamed worker under `Axonn.Engine` and its queue, and runs from there
 - **AND** afterwards no relation is named after a table `name-the-engine` renamed
 - **AND** no job, in any state, has a worker named under `Axonn.Agents` or the queue `agent_runs`
 
-#### Scenario: the measured graph names the engine `Engine` {#agents/FR-427/S3}
+#### Scenario: the measured graph names the engine `Engine` {#engine/FR-427/S3}
 - **WHEN** the domain reference graph of `apps/axonn/lib/axonn` is measured
 - **THEN** it has an `Engine` node and no `Agents` node
 - **AND** the engine has no outbound reference to `Build`, `Design` or `Studio`
 
-#### Scenario: storage and signals use the engine's words {#agents/FR-427/S4}
+#### Scenario: storage and signals use the engine's words {#engine/FR-427/S4}
 - **WHEN** the engine's resources, the Oban queue configuration and the engine's emitted telemetry events are listed
 - **THEN** `Axonn.Engine.Run`, `Axonn.Engine.Stage` and `Axonn.Engine.Gate` exist, and no resource is named `AgentRun`, `RunStage` or `DecisionGate`
 - **AND** every engine resource's table starts with `engine_`, except `project_plans` and `client_errors`
@@ -295,7 +295,7 @@ Capability names and requirement ids are keys, not names, and keep the
 - **AND** the stage workers run on queue `:stages`, and no queue named `:agent_runs` is configured
 - **AND** no emitted event starts with `[:axonn, :agents]`
 
-### Requirement: `agents/FR-428` — the engine treats a role by what it declares
+### Requirement: `engine/FR-428` — the engine treats a role by what it declares
 
 What the run engine does for a role, a pass or a gate, beyond running it,
 SHALL come from the pipeline's declaration of that role, pass or gate: which
@@ -319,21 +319,21 @@ product word in engine source, with the file and the word named.
 A capability that names another role, pass or profile layer SHALL name one
 the pipeline declares. The build refuses one that does not.
 
-#### Scenario: the engine's source holds no product word {#agents/FR-428/S1}
+#### Scenario: the engine's source holds no product word {#engine/FR-428/S1}
 - **WHEN** every atom literal in `packages/axonn_engine/lib/axonn/engine` is compared with the words every declared pipeline uses for its roles, passes, gates and preconditions
 - **THEN** none matches
 - **AND** `ops/baselines/engine_product_words.tsv` does not exist
 
-#### Scenario: the build pipeline declares today's role behaviour {#agents/FR-428/S2}
+#### Scenario: the build pipeline declares today's role behaviour {#engine/FR-428/S2}
 - **WHEN** the capabilities `Axonn.Build.Pipeline` declares are read
 - **THEN** the coder has the run's tool ceilings, writes the workspace, is measured by size, escalates to the planner's accept pass, continues the plan, suggests a profile, has droughts watched and makes the run an application
 - **AND** the verifier judges and suggests a profile, the planner and coder receive the project-items sections, the planner's brief and settle passes climb the brief ladder, and the briefing answers gate joins the conversation
 
-#### Scenario: a capability naming an undeclared role refuses the build {#agents/FR-428/S3}
+#### Scenario: a capability naming an undeclared role refuses the build {#engine/FR-428/S3}
 - **WHEN** a pipeline declares a role whose `escalates_to` names a role no stage declares
 - **THEN** compiling the pipeline fails with an error naming that role
 
-### Requirement: `agents/FR-438` — every executor call leaves one invocation row
+### Requirement: `engine/FR-438` — every executor call leaves one invocation row
 
 Every call that passes the engine dispatch SHALL leave one
 `Axonn.Engine.Invocation` row, written in the same transaction as the
@@ -348,27 +348,27 @@ invocations of that session in the run, so the invocations of a run sum to
 what was spent. The stage's account SHALL equal the sum of its invocations.
 A call that raises or fails SHALL still leave its row, with what it saw.
 
-#### Scenario: a model call leaves one row with its identity and figures {#agents/FR-438/S1}
+#### Scenario: a model call leaves one row with its identity and figures {#engine/FR-438/S1}
 - **WHEN** a model stage makes one harness invocation that reports 100 tokens in, 10 out and a cost of 0.10
 - **THEN** one invocation row names the run, the stage, `model_harness`, its version and the phase as its operation
 - **AND** it carries 100, 10 and 0.10 and `reported?` true
 
-#### Scenario: a resumed session's row carries only its own share {#agents/FR-438/S2}
+#### Scenario: a resumed session's row carries only its own share {#engine/FR-438/S2}
 - **WHEN** a session reports a cumulative cost of 0.30 on its first invocation and 0.45 on its resumed one, in a later stage of the same run
 - **THEN** the first row carries 0.30 and the second 0.15
 - **AND** the run's invocations sum to 0.45
 
-#### Scenario: the stage's account is the sum of its rows {#agents/FR-438/S3}
+#### Scenario: the stage's account is the sum of its rows {#engine/FR-438/S3}
 - **WHEN** a stage's invocations are summed
 - **THEN** each of the stage's eight account figures equals the sum
 - **AND** the stage is `unreported` exactly when one of its rows is not `reported?`
 
-#### Scenario: a failed call still leaves its row {#agents/FR-438/S4}
+#### Scenario: a failed call still leaves its row {#engine/FR-438/S4}
 - **WHEN** a tool raises during its run
 - **THEN** one invocation row with outcome `failed`, its duration and one tool call is written
 - **AND** the stage fails with `tool_failed` as before
 
-### Requirement: `agents/FR-442` — the engine reaches the platform only through its ports
+### Requirement: `engine/FR-442` — the engine reaches the platform only through its ports
 
 The engine SHALL declare what it needs from the platform as four
 behaviours, `Axonn.Engine.Store`, `Axonn.Engine.Workspace`,
@@ -381,15 +381,15 @@ No module under `Axonn.Engine` SHALL name a module of `Accounts`,
 `Axonn.Repo`. An operator-only policy SHALL name the kernel's check, which
 asks the configured operator check.
 
-#### Scenario: the engine names no platform context {#agents/FR-442/S1}
+#### Scenario: the engine names no platform context {#engine/FR-442/S1}
 - **WHEN** the domain reference graph is measured
 - **THEN** every edge from `Engine` to `Accounts`, `Billing`, `Hosting`, `Metering`, `Operators`, `Repo`, `Storage` and `Tenancy` is 0
 
-#### Scenario: each port has a configured implementation {#agents/FR-442/S2}
+#### Scenario: each port has a configured implementation {#engine/FR-442/S2}
 - **WHEN** the `store`, `workspace`, `tenants` and `meter` keys of `config :axonn, Axonn.Engine` are read
 - **THEN** each names a module implementing the matching port
 
-### Requirement: `agents/FR-454` — a gate is decided by an action and typed inputs
+### Requirement: `engine/FR-454` — a gate is decided by an action and typed inputs
 
 `Axonn.Engine.Gates.decide/4` SHALL take the gate's id, the action's name,
 the inputs and `scope:`. It SHALL cast each input the action takes to its
@@ -414,35 +414,35 @@ the action's effect:
 `decide/3`, which takes an untyped map, SHALL keep working for a gate that
 declares no action, until no gate is left without one.
 
-#### Scenario: an input outside its constraint is refused with its field {#agents/FR-454/S1}
+#### Scenario: an input outside its constraint is refused with its field {#engine/FR-454/S1}
 - **WHEN** a parked run's gate declares `copies` as an integer from 1 to 5, and it is decided with `copies` 9
 - **THEN** the answer is refused with an error on `copies` naming the bound, and the gate is still open
 
-#### Scenario: an undeclared action is refused {#agents/FR-454/S2}
+#### Scenario: an undeclared action is refused {#engine/FR-454/S2}
 - **WHEN** the gate is decided with an action it does not declare
 - **THEN** the answer is refused with an error on `:action`, and the gate is still open
 
-#### Scenario: a choice outside its options is refused with its field {#agents/FR-454/S3}
+#### Scenario: a choice outside its options is refused with its field {#engine/FR-454/S3}
 - **WHEN** the gate is decided with a `tone` none of its options carries
 - **THEN** the answer is refused with an error on `tone`, and the gate is still open
 
-#### Scenario: an accepted answer records the action and the cast inputs {#agents/FR-454/S4}
+#### Scenario: an accepted answer records the action and the cast inputs {#engine/FR-454/S4}
 - **WHEN** the gate is decided with `approve`, `copies` given as the string "2", a valid `tone`, and no `note`
 - **THEN** the gate is decided with `"action" => "approve"`, `copies` 2, that tone, and `note` holding its default, and the run goes on to the next stage
 
-#### Scenario: `skip_to` resumes at the named stage {#agents/FR-454/S5}
+#### Scenario: `skip_to` resumes at the named stage {#engine/FR-454/S5}
 - **WHEN** the gate is decided with an action whose effect is `{:skip_to, :hand_over}`
 - **THEN** the run's stages are `draft` then `hand_over`, and it completes without running `polish`
 
-#### Scenario: `reruns` runs the named role again {#agents/FR-454/S6}
+#### Scenario: `reruns` runs the named role again {#engine/FR-454/S6}
 - **WHEN** the gate is decided with an action whose effect is `{:reruns, :draft}`
 - **THEN** `draft` runs a second time and the run parks again at a new gate of the same kind
 
-#### Scenario: `cancel` ends the run {#agents/FR-454/S7}
+#### Scenario: `cancel` ends the run {#engine/FR-454/S7}
 - **WHEN** the gate is decided with an action whose effect is `:cancel`
 - **THEN** the run is cancelled and no further stage runs
 
-### Requirement: `agents/FR-455` — an open gate's ask is one value the UI and the test kit read
+### Requirement: `engine/FR-455` — an open gate's ask is one value the UI and the test kit read
 
 `Axonn.Engine.Gates.ask/2` SHALL return, for an open gate with a declared
 ask, an `%Axonn.Engine.Gate.Ask{}` carrying the gate's id, kind, `as`,
@@ -460,19 +460,19 @@ a secondary one that takes no input and designs none.
 name and inputs and drive the run on, and SHALL raise the
 `InvalidAnswer` a refused answer returns.
 
-#### Scenario: the Ask of an open gate holds resolved values {#agents/FR-455/S1}
+#### Scenario: the Ask of an open gate holds resolved values {#engine/FR-455/S1}
 - **WHEN** a run of instruction "hello" parks at a gate declaring `copies` (default 1), `note` (default from the run's instruction), a `tone` choice and four actions
 - **THEN** its Ask is a modal listing `copies` with default 1, `note` with default "hello", `tone` with the options `plain` and `loud`, and the four actions in declared order with their styles
 
-#### Scenario: the page question is a modal choice of pages with two actions {#agents/FR-455/S2}
+#### Scenario: the page question is a modal choice of pages with two actions {#engine/FR-455/S2}
 - **WHEN** the build pipeline's `page_collection` gate is read
 - **THEN** it is a modal with one choice, `pages`, of several, sourced from `Axonn.Design.PageCollection.offered/1` and defaulting to all, and two actions: `generate` (primary, resumes) and `skip` (secondary, resumes, takes no input)
 
-#### Scenario: the test kit answers by action name {#agents/FR-455/S3}
+#### Scenario: the test kit answers by action name {#engine/FR-455/S3}
 - **WHEN** a test answers a parked run with `Axonn.Engine.Test.answer(report, :skip_polish, inputs)`
 - **THEN** the returned report shows the run completed through `draft` and `hand_over`, and answering with an input outside its constraint raises `Axonn.Engine.Gate.InvalidAnswer`
 
-### Requirement: `agents/FR-470` — every role option names the engine code that reads it
+### Requirement: `engine/FR-470` — every role option names the engine code that reads it
 
 Every option a pipeline may declare for a role SHALL be listed once, with
 its type, its default, what it makes the engine do, and the engine function
@@ -487,19 +487,19 @@ each. The same text SHALL be kept as a page under
 `docs/reference/pipelines/`, and the tests SHALL fail when a page differs
 from what the declarations print.
 
-#### Scenario: every option names a reader that reads it {#agents/FR-470/S1}
+#### Scenario: every option names a reader that reads it {#engine/FR-470/S1}
 - **WHEN** the list of role options is read
 - **THEN** each option names an exported engine function, and that function's source reads the option through `Axonn.Engine.Pipelines.capability/3` or `roles_with/2`
 
-#### Scenario: the coder's escalation is explained with its reader {#agents/FR-470/S2}
+#### Scenario: the coder's escalation is explained with its reader {#engine/FR-470/S2}
 - **WHEN** `Axonn.Build.Pipeline` is explained
 - **THEN** the coder's entry lists `escalates_to` as `{:planner, :accept}` and names `Axonn.Engine.Escalation` as its reader, with a file and line
 
-#### Scenario: a stale page is caught {#agents/FR-470/S3}
+#### Scenario: a stale page is caught {#engine/FR-470/S3}
 - **WHEN** a pipeline's page under `docs/reference/pipelines/` differs from what its declarations print
 - **THEN** the page check fails and names the pipeline
 
-### Requirement: `agents/FR-472` — role options are declared by concern, and their number has a ceiling
+### Requirement: `engine/FR-472` — role options are declared by concern, and their number has a ceiling
 
 A pipeline SHALL declare a role's model options grouped by the concern they
 serve: `tools`, `escalation`, `prompt` or `watch`. Each option SHALL belong
@@ -511,23 +511,23 @@ The number of role options SHALL NOT exceed the ceiling recorded in
 `ops/baselines/role_options.ceiling`. A test SHALL fail, naming that file,
 when the list grows past it.
 
-#### Scenario: the build pipeline declares by concern and reads the same {#agents/FR-472/S1}
+#### Scenario: the build pipeline declares by concern and reads the same {#engine/FR-472/S1}
 - **WHEN** the capabilities `Axonn.Build.Pipeline` declares are read
-- **THEN** each role's options equal those `agents/FR-428/S2` names
+- **THEN** each role's options equal those `engine/FR-428/S2` names
 
-#### Scenario: a flat option refuses the build {#agents/FR-472/S2}
+#### Scenario: a flat option refuses the build {#engine/FR-472/S2}
 - **WHEN** a pipeline declares `role_options(:worker, judges: true)`
 - **THEN** compiling it fails with an error naming `judges` and the `escalation` concern
 
-#### Scenario: an option under the wrong concern refuses the build {#agents/FR-472/S3}
+#### Scenario: an option under the wrong concern refuses the build {#engine/FR-472/S3}
 - **WHEN** a pipeline declares `role_options(:worker, prompt: [judges: true])`
 - **THEN** compiling it fails with an error naming `judges` and the `escalation` concern
 
-#### Scenario: an option past the ceiling is caught {#agents/FR-472/S4}
+#### Scenario: an option past the ceiling is caught {#engine/FR-472/S4}
 - **WHEN** the option list holds more options than the ceiling records
 - **THEN** the ceiling check fails and names `ops/baselines/role_options.ceiling`
 
-### Requirement: `agents/FR-475` — the registry is the host's, read at run time
+### Requirement: `engine/FR-475` — the registry is the host's, read at run time
 
 The pipeline registry SHALL be compiled by the host application that
 registers the pipelines, not by the engine. A registry error (two
@@ -540,26 +540,26 @@ registry its configuration names, and no engine module SHALL read a
 pipeline from configuration at compile time. A value stored before this
 requirement SHALL read and cast as it did.
 
-#### Scenario: a registry error refuses the host's build {#agents/FR-475/S1}
+#### Scenario: a registry error refuses the host's build {#engine/FR-475/S1}
 
 - **WHEN** a host module registers two pipelines that declare one
   `pipeline_name`
 - **THEN** compiling that module raises, naming the duplicate
 
-#### Scenario: the engine reads no pipeline at compile time {#agents/FR-475/S2}
+#### Scenario: the engine reads no pipeline at compile time {#engine/FR-475/S2}
 
 - **WHEN** the engine's source under `packages/axonn_engine/lib/axonn/engine` is read
 - **THEN** no file reads `:pipeline`, `:pipelines` or
   `:retired_pipelines` through `Application.compile_env`
 
-#### Scenario: the vocabularies are the configured registry's {#agents/FR-475/S3}
+#### Scenario: the vocabularies are the configured registry's {#engine/FR-475/S3}
 
 - **WHEN** the role, pass, gate kind, terminal cause, artifact type and pipeline
   name types list their values
 - **THEN** each list equals the configured registry's, and a stored string
   value such as `"coder"` casts to the same atom it cast to before
 
-### Requirement: `agents/FR-481` — a step's state is one value, with the history of its answers
+### Requirement: `engine/FR-481` — a step's state is one value, with the history of its answers
 
 Each step of a run SHALL report exactly one of: `pending`, `running`,
 `waiting`, `asking`, `approved`, `stale`, `skipped` or `failed`. A map
@@ -568,11 +568,11 @@ recorded with its action, its inputs, its actor and its time, in order.
 The live feed, the shell and `Axonn.Engine.Test` SHALL read the state and
 the history from the same function.
 
-#### Scenario: a rerun's history reads in order {#agents/FR-481/S1}
+#### Scenario: a rerun's history reads in order {#engine/FR-481/S1}
 - **WHEN** a step is regenerated twice and then approved
 - **THEN** its history lists two reruns and one approval with their actors and times, and its state is `approved`
 
-### Requirement: `agents/FR-419` — every executor call has a request key that changes when, and only when, the request does
+### Requirement: `engine/FR-419` — every executor call has a request key that changes when, and only when, the request does
 
 Every call a stage makes to its executor SHALL have a request key, derived by
 `Axonn.Engine.Key` from these components and no others:
@@ -593,21 +593,21 @@ component SHALL change the key.
 The key SHALL be computed for every call in every mode. It names the call; it
 does not decide whether the call is made.
 
-#### Scenario: the same request in two runs has one key {#agents/FR-419/S1}
+#### Scenario: the same request in two runs has one key {#engine/FR-419/S1}
 - **WHEN** two runs of the same pipeline make a call with the same input key, call, executor, version and request, in different workspaces and sessions
 - **THEN** both calls have the same request key
 
-#### Scenario: each component changes the key {#agents/FR-419/S2}
+#### Scenario: each component changes the key {#engine/FR-419/S2}
 - **WHEN** one component of a call's request key differs, the others equal
 - **THEN** the key differs
 - **AND** comparing the two keys' components names the one that differs
 
-#### Scenario: run-scoped values are normalised out {#agents/FR-419/S3}
+#### Scenario: run-scoped values are normalised out {#engine/FR-419/S3}
 - **WHEN** a rendered request names its run's id, its workspace path and its session id
 - **THEN** the canonical request holds none of the three
 - **AND** replacing them with another run's values leaves the digest unchanged
 
-### Requirement: `agents/FR-435` — a run row holds only the engine's state
+### Requirement: `engine/FR-435` — a run row holds only the engine's state
 
 `Axonn.Engine.Run` SHALL hold only what the engine reads to admit, run,
 pause, resume and end a run. A fact a product produces about a run SHALL be
@@ -622,27 +622,27 @@ run SHALL NOT carry `brief`, `briefed_at`, `render`, `clients`, `items`,
 requirement SHALL read the same brief, shape, design request, plan,
 environment and release as before.
 
-#### Scenario: the run carries none of the moved columns {#agents/FR-435/S1}
+#### Scenario: the run carries none of the moved columns {#engine/FR-435/S1}
 - **WHEN** the attributes of `Axonn.Engine.Run` and the columns of `engine_runs` are listed
 - **THEN** none of the eighteen moved names is among them
 
-#### Scenario: a settled brief is an artifact the next stage can rely on {#agents/FR-435/S2}
+#### Scenario: a settled brief is an artifact the next stage can rely on {#engine/FR-435/S2}
 - **WHEN** a build run's briefing settles with a render, clients and items
 - **THEN** the run has a `settled_brief` artifact holding them
 - **AND** the planner stage starts only after that artifact's `inserted_at`
 - **AND** the briefing precondition is unmet for a run with no `settled_brief` artifact
 
-#### Scenario: a run's sandbox is released after it stops, by hosting {#agents/FR-435/S3}
+#### Scenario: a run's sandbox is released after it stops, by hosting {#engine/FR-435/S3}
 - **WHEN** a run that provisioned its sandbox is cancelled
 - **THEN** its attachment is detached in the same transaction as the cancel
 - **AND** hosting's sweep releases the sandbox and sets the attachment's `released_at`
 - **AND** the run row is not written by the release
 
-#### Scenario: a run from before the move reads as it did {#agents/FR-435/S4}
+#### Scenario: a run from before the move reads as it did {#engine/FR-435/S4}
 - **WHEN** a run's columns were backfilled into artifacts and an attachment
 - **THEN** the run page shows the same brief, shape, design request, plan, environment and release state as from the columns
 
-### Requirement: `agents/FR-436` — a stage row holds the stage
+### Requirement: `engine/FR-436` — a stage row holds the stage
 
 `Axonn.Engine.Stage` SHALL hold the stage's role, pass, attempt, session
 state, input handoff, self-check outcome, outcome, manifest and times. Its
@@ -655,21 +655,21 @@ session is resumed. The stage SHALL NOT carry `output`, `plan`,
 `cache_read_tokens`, `cache_write_tokens`, `cost_usd`, `turns`,
 `tool_calls`, `duration_ms`, `unreported` or `account_sessions`.
 
-#### Scenario: the stage carries none of the moved columns {#agents/FR-436/S1}
+#### Scenario: the stage carries none of the moved columns {#engine/FR-436/S1}
 - **WHEN** the attributes of `Axonn.Engine.Stage` and the columns of `engine_stages` are listed
 - **THEN** none of the fourteen moved names is among them
 
-#### Scenario: a stage's account is the sum of its calls {#agents/FR-436/S2}
+#### Scenario: a stage's account is the sum of its calls {#engine/FR-436/S2}
 - **WHEN** a stage makes two model calls in one session, the session is resumed, and a third call is made
 - **THEN** the stage's account equals the sum of the three invocations
 - **AND** `Axonn.Engine.Performance.Stages` reports the same totals for the stage's role
 
-#### Scenario: a stage's reply and plan are its artifacts {#agents/FR-436/S3}
+#### Scenario: a stage's reply and plan are its artifacts {#engine/FR-436/S3}
 - **WHEN** a coder stage finishes with a plan, a reply and size facts
 - **THEN** the stage has one artifact each of the engine's `stage_plan` and `stage_output` types and the build pipeline's `size` type
 - **AND** the stage view shows them as it showed the columns
 
-### Requirement: `agents/FR-437` — a message names its addressee by kind and reference
+### Requirement: `engine/FR-437` — a message names its addressee by kind and reference
 
 `Axonn.Engine.Message` SHALL name what a sentence was addressed to by its
 `addressee_kind` and an opaque `addressee_ref`, a uuid the owner of the
@@ -677,16 +677,16 @@ kind writes and reads. The engine SHALL NOT interpret a reference of a
 kind it does not own. The message SHALL NOT carry `variant_id` or
 `environment_id`.
 
-#### Scenario: a sentence to one design keeps its design {#agents/FR-437/S1}
+#### Scenario: a sentence to one design keeps its design {#engine/FR-437/S1}
 - **WHEN** a person addresses one finished design
 - **THEN** the message has kind `design` and the design's id as its `addressee_ref`
 - **AND** the design's revision history lists the message
 
-#### Scenario: the message carries no product or hosting id {#agents/FR-437/S2}
+#### Scenario: the message carries no product or hosting id {#engine/FR-437/S2}
 - **WHEN** the attributes of `Axonn.Engine.Message` are listed
 - **THEN** neither `variant_id` nor `environment_id` is among them
 
-### Requirement: `agents/FR-441` — the engine reaches the model harness only through its ports
+### Requirement: `engine/FR-441` — the engine reaches the model harness only through its ports
 
 The engine SHALL declare what it needs from a model harness as two
 behaviours, `Axonn.Engine.Harness` and `Axonn.Engine.Models`, and SHALL
@@ -698,20 +698,20 @@ The values that cross a port SHALL be the engine's own structs or plain
 data. A credential SHALL NOT cross a port: the implementation reads it on
 its own side.
 
-#### Scenario: the engine names no model access module {#agents/FR-441/S1}
+#### Scenario: the engine names no model access module {#engine/FR-441/S1}
 - **WHEN** the domain reference graph is measured
 - **THEN** the edge from `Engine` to `ModelAccess` is 0
 
-#### Scenario: the configured adapters implement the ports {#agents/FR-441/S2}
+#### Scenario: the configured adapters implement the ports {#engine/FR-441/S2}
 - **WHEN** the `harness` and `models` keys of `config :axonn, Axonn.Engine` are read
 - **THEN** the first implements `Axonn.Engine.Harness` and the second `Axonn.Engine.Models`
 
-#### Scenario: an invocation runs on a fake harness {#agents/FR-441/S3}
+#### Scenario: an invocation runs on a fake harness {#engine/FR-441/S3}
 - **WHEN** the harness port is configured to `Axonn.Engine.Harness.Fake` and the engine starts an invocation through `Axonn.Engine.Harness.start/1`
 - **THEN** the invocation's events are the fake's, as `Axonn.Engine.Harness.Event` structs
 - **AND** no operating-system process is started
 
-### Requirement: `agents/FR-445` — a test binds the engine's ports for itself
+### Requirement: `engine/FR-445` — a test binds the engine's ports for itself
 
 The engine SHALL provide `Axonn.Engine.Test.Case`, a case template whose
 tests run `async: true` with every engine port bound to its fake.
@@ -720,30 +720,30 @@ calling process and every process it starts; a process outside that tree
 SHALL see the configured implementation. The harness fake SHALL start no
 operating-system process.
 
-#### Scenario: a binding is the test's own {#agents/FR-445/S1}
+#### Scenario: a binding is the test's own {#engine/FR-445/S1}
 - **WHEN** a test binds the harness to an implementation
 - **THEN** the test's process and a task it starts resolve that implementation, and an unrelated process resolves the configured one
 
-#### Scenario: the fake harness starts no process {#agents/FR-445/S2}
+#### Scenario: the fake harness starts no process {#engine/FR-445/S2}
 - **WHEN** a test under the case starts a harness invocation
 - **THEN** no operating-system port is opened
 
-### Requirement: `agents/FR-446` — a test scripts the model's replies
+### Requirement: `engine/FR-446` — a test scripts the model's replies
 
 `Axonn.Engine.Test.script(role, replies)` SHALL make the harness fake
 answer the role's invocations in the calling test with the replies in
 order. An invocation of a scripted role with no reply left SHALL raise,
 naming the role and the turn.
 
-#### Scenario: replies come in order {#agents/FR-446/S1}
+#### Scenario: replies come in order {#engine/FR-446/S1}
 - **WHEN** a role is scripted with two replies and invoked twice
 - **THEN** the first invocation's result is the first reply and the second's is the second
 
-#### Scenario: an unforeseen turn is refused {#agents/FR-446/S2}
+#### Scenario: an unforeseen turn is refused {#engine/FR-446/S2}
 - **WHEN** a role scripted with one reply is invoked twice
 - **THEN** the second invocation raises, naming the role and turn 2
 
-### Requirement: `agents/FR-447` — a test drives a run and reads its report
+### Requirement: `engine/FR-447` — a test drives a run and reads its report
 
 `Axonn.Engine.Test.run(pipeline, instruction, opts)` SHALL admit and run
 a run of any registered pipeline in the calling test's process until it
@@ -752,15 +752,15 @@ stages in order, its verdicts, its open gate if any, its artifacts and its
 events. `Axonn.Engine.Test.answer(report, decision)` SHALL decide the open
 gate and continue the run the same way.
 
-#### Scenario: a run parks and the report says where {#agents/FR-447/S1}
+#### Scenario: a run parks and the report says where {#engine/FR-447/S1}
 - **WHEN** the echo pipeline is run
 - **THEN** the report holds a finished `shout` stage, a passed `heard` verdict, the `shouted` artifact and an open `echo_ack` gate
 
-#### Scenario: answering finishes the run {#agents/FR-447/S2}
+#### Scenario: answering finishes the run {#engine/FR-447/S2}
 - **WHEN** the parked report's gate is answered
 - **THEN** the report's run is completed with stages `shout` then `say` and no open gate
 
-### Requirement: `agents/FR-448` — the suite knows which declarations it never reached
+### Requirement: `engine/FR-448` — the suite knows which declarations it never reached
 
 `Axonn.Engine.Test.Coverage.unreached(pipeline, reports)` SHALL return
 the stages, checks, gates and artifact types the pipeline declares that
@@ -768,15 +768,15 @@ no report reached: no stage of the role ran, no verdict of the check was
 recorded, no gate of the kind opened, no artifact of the type was
 recorded.
 
-#### Scenario: a parked run leaves the next stage unreached {#agents/FR-448/S1}
+#### Scenario: a parked run leaves the next stage unreached {#engine/FR-448/S1}
 - **WHEN** the only report is the echo pipeline parked at `echo_ack`
 - **THEN** the unreached stages are `say` alone, and no check, gate or artifact type is unreached
 
-#### Scenario: a finished run reaches everything {#agents/FR-448/S2}
+#### Scenario: a finished run reaches everything {#engine/FR-448/S2}
 - **WHEN** the reports include the echo run answered to its end
 - **THEN** nothing is unreached
 
-### Requirement: `agents/FR-450` — the engine is a package that depends on no app
+### Requirement: `engine/FR-450` — the engine is a package that depends on no app
 
 The engine (`Axonn.Engine` and every module under it, the pipeline DSL and
 the behaviours a product implements included) and `Axonn.Tracing` SHALL be
@@ -785,39 +785,39 @@ the framework's one package. That application SHALL list neither `:axonn` nor an
 other umbrella app among its dependencies, and `apps/axonn/lib/axonn`
 SHALL hold no engine module.
 
-#### Scenario: the engine's modules belong to its package {#agents/FR-450/S1}
+#### Scenario: the engine's modules belong to its package {#engine/FR-450/S1}
 - **WHEN** the modules of the application `:axonn_engine` are listed
 - **THEN** they include `Axonn.Engine.Run`, `Axonn.Engine.Harness` and `Axonn.Tracing`, and the application `:axonn` lists none of them
 
-#### Scenario: the package depends on no app {#agents/FR-450/S2}
+#### Scenario: the package depends on no app {#engine/FR-450/S2}
 - **WHEN** the applications `:axonn_engine` depends on are read
 - **THEN** none of `:axonn`, `:axonn_web` or `:axonn_admin` is among them
 
-#### Scenario: the framework is one package {#agents/FR-450/S3}
+#### Scenario: the framework is one package {#engine/FR-450/S3}
 - **WHEN** the application of the pipeline DSL is looked up
 - **THEN** `Axonn.Engine.Pipeline` belongs to `:axonn_engine`, and no application `:axonn_engine_contract` is loaded
 
-### Requirement: `agents/FR-451` — the engine reads its own configuration
+### Requirement: `engine/FR-451` — the engine reads its own configuration
 
 The engine SHALL read its ports, pipelines, PubSub name, task supervisor
 and Oban instance from `config :axonn_engine, Axonn.Engine`, and SHALL
 read nothing from the `:axonn` application environment.
 
-#### Scenario: the engine's keys live under its application {#agents/FR-451/S1}
+#### Scenario: the engine's keys live under its application {#engine/FR-451/S1}
 - **WHEN** the running configuration is read
 - **THEN** `:axonn_engine` holds `Axonn.Engine` with the keys `harness`, `models`, `store`, `workspace`, `tenants`, `meter`, `pipelines` and `pubsub`, and `:axonn` holds no `Axonn.Engine` key
 
-### Requirement: `agents/FR-452` — the host starts the engine as one child
+### Requirement: `engine/FR-452` — the host starts the engine as one child
 
 The package SHALL provide `Axonn.Engine.Supervisor`, which starts the
 engine's processes; a host SHALL start the engine by putting that one
 child in its supervision tree.
 
-#### Scenario: one child runs the engine {#agents/FR-452/S1}
+#### Scenario: one child runs the engine {#engine/FR-452/S1}
 - **WHEN** the host application is running
 - **THEN** `Axonn.Engine.Supervisor` is a live, registered process
 
-### Requirement: `agents/FR-545` — each engine event kind has a stated meaning and ordering
+### Requirement: `engine/FR-545` — each engine event kind has a stated meaning and ordering
 
 The engine's event kinds (`Axonn.Engine.RunEvent.kinds/0`) SHALL each mean
 and guarantee the following, and no kind SHALL be emitted that this table
@@ -848,10 +848,10 @@ does not list:
 | `signal_received` | A signal a flow run was sent: `name` and `payload`. |
 | `artifact_recorded` | An artifact's row committed: `artifact_id` and `type`, on the producing stage. |
 
-#### Scenario: the code's kinds and the table agree {#agents/FR-545/S1}
+#### Scenario: the code's kinds and the table agree {#engine/FR-545/S1}
 - **WHEN** the set `Axonn.Engine.RunEvent.kinds/0` returns for the engine is compared with this table
 - **THEN** every kind is in both
 
-#### Scenario: a run has exactly one terminal event {#agents/FR-545/S2}
+#### Scenario: a run has exactly one terminal event {#engine/FR-545/S2}
 - **WHEN** a run ends, by success, failure or cancellation
 - **THEN** its event log holds exactly one `terminal` event

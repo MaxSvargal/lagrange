@@ -1,7 +1,7 @@
 defmodule Axonn.Engine.Run.Kind do
   @moduledoc """
   A run's kind: the `run_kind` of the first role declaring one that ran a
-  stage, else its pipeline's `default_run_kind` (`agents/FR-428`).
+  stage, else its pipeline's `default_run_kind` (`engine/FR-428`).
   """
   use Ash.Resource.Calculation
 

@@ -2,7 +2,7 @@ defmodule Axonn.Engine.Vocabulary do
   @moduledoc """
   A type over Ash's `:atom` whose words the configured pipeline registry
   holds, read when called rather than when the type compiles
-  (`agents/FR-475`). `use Axonn.Engine.Vocabulary, read: :role_values` names
+  (`engine/FR-475`). `use Axonn.Engine.Vocabulary, read: :role_values` names
   the registry table. A write is checked: input the registry does not list is
   refused. A read is tolerant: a listed word reads through the registry, so
   before the module that declares it loads, and any other stored atom reads

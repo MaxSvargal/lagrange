@@ -2,14 +2,14 @@ defmodule Axonn.Engine.Models.NoCredentialCrossesTest do
   @moduledoc """
   No credential crosses the engine's model port: the engine names a launch's
   provider, and the harness adapter turns it into the provider's variables
-  (`agents/FR-441`).
+  (`engine/FR-441`).
   """
   use ExUnit.Case, async: true
 
   alias Axonn.Engine.Profiles
   alias Axonn.Engine.Profiles.Resolved
 
-  describe "agents/FR-441 no credential crosses the model port" do
+  describe "engine/FR-441 no credential crosses the model port" do
     @tag subject: "Axonn.Engine.Models/models-port-declares-no-provider"
     test "the models port declares no provider variables" do
       callbacks = Axonn.Engine.Models.behaviour_info(:callbacks)

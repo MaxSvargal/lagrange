@@ -1,7 +1,7 @@
 defmodule AxonnWeb.Shell.Live do
   @moduledoc """
-  A product's studio LiveView is a use of the shell (`studio/FR-402`,
-  `studio/FR-405`). The view declares its panes in `c:panes/0`; the shell
+  A product's studio LiveView is a use of the shell (`web-shell/FR-402`,
+  `web-shell/FR-405`). The view declares its panes in `c:panes/0`; the shell
   checks them once the view compiles, `__panes__/0` builds the registry, and
   `on_mount` puts it on the socket as the `panes` assign.
   `use AxonnWeb.Shell.Live, panes: [...]` defines `panes/0` from the list.

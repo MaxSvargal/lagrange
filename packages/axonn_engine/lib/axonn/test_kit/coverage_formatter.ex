@@ -3,7 +3,7 @@ if Mix.env() == :test do
     @moduledoc """
     An ExUnit formatter that collects every `Axonn.Engine.Test.Report` the
     suite reads and prints, when the suite finishes, what each pipeline
-    declares that no report reached (`agents/FR-448`).
+    declares that no report reached (`engine/FR-448`).
     """
     @moduledoc tier: :internal
     use GenServer

@@ -1,5 +1,5 @@
 defmodule Axonn.Engine.RegistryTest do
-  @moduledoc "`agents/FR-475`: a registry error refuses the module that registers the pipelines."
+  @moduledoc "`engine/FR-475`: a registry error refuses the module that registers the pipelines."
   use ExUnit.Case, async: true
 
   alias Axonn.Engine.Test.{AskPipeline, EchoPipeline}

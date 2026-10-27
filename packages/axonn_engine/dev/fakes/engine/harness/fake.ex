@@ -1,9 +1,9 @@
 defmodule Axonn.Engine.Harness.Fake do
   @moduledoc """
-  An in-memory `Axonn.Engine.Harness` for `:dev` and `:test` (`agents/FR-441`):
+  An in-memory `Axonn.Engine.Harness` for `:dev` and `:test` (`engine/FR-441`):
   an invocation answers a fixed turn of `Axonn.Engine.Harness.Event` structs,
   starts no process and reads no credential. A role given a script
-  (`script/2`, `agents/FR-446`) answers its replies in order instead and
+  (`script/2`, `engine/FR-446`) answers its replies in order instead and
   raises on a turn past them; a function script answers every turn from
   its prompt. Each prompt is logged for `calls/1` (`Axonn.Fake`).
   """

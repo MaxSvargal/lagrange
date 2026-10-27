@@ -1,7 +1,7 @@
 defmodule AxonnWeb.Shell.Gate do
   @moduledoc """
-  Draws any gate's Ask (`studio/FR-393`): a dialog, inline form, cards or
-  buttons, or the pane registered for its kind (`studio/FR-402`).
+  Draws any gate's Ask (`web-shell/FR-393`): a dialog, inline form, cards or
+  buttons, or the pane registered for its kind (`web-shell/FR-402`).
   """
   use Phoenix.Component
   use Gettext, backend: AxonnWeb.Gettext

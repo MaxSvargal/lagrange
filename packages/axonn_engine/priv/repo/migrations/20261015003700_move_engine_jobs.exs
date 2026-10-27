@@ -2,7 +2,7 @@ defmodule Axonn.Repo.Migrations.MoveEngineJobs do
   @moduledoc """
   Moves every stored Oban job, in every state, from its `Axonn.Agents` worker
   name to its `Axonn.Engine` one and from queue `agent_runs` to `stages`
-  (`agents/FR-427`).
+  (`engine/FR-427`).
   """
 
   use Ecto.Migration

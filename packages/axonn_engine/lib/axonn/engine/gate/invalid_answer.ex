@@ -1,6 +1,6 @@
 defmodule Axonn.Engine.Gate.InvalidAnswer do
   @moduledoc """
-  A gate's answer refused field by field (`agents/FR-454`): `errors` is a
+  A gate's answer refused field by field (`engine/FR-454`): `errors` is a
   keyword list of field to message, in declared order.
   """
   defexception [:gate_id, :action, errors: []]

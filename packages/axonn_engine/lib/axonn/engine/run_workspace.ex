@@ -45,7 +45,7 @@ defmodule Axonn.Engine.RunWorkspace do
   end
 
   @doc """
-  The hosting attachment the run holds or reserved (`agents/FR-435`), or
+  The hosting attachment the run holds or reserved (`engine/FR-435`), or
   `nil` for a run with no environment.
   """
   @spec attachment(map()) :: map() | nil

@@ -2,7 +2,7 @@ defmodule Axonn.Engine.Profiles.Layers do
   @moduledoc """
   The profile layers, lowest first: the engine's own and every layer a
   registered pipeline declares after the one it names (`agents/FR-275`,
-  `agents/FR-428`).
+  `engine/FR-428`).
   """
   @moduledoc tier: :internal
 

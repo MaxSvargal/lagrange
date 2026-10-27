@@ -75,7 +75,7 @@ defmodule AxonnBrowser.BrowserSandboxTest do
   defp install(root), do: File.mkdir_p!(Path.join([root, "node_modules", "playwright"]))
 
   @tag subject: "AxonnBrowser.BrowserSandbox.node/2"
-  test "without a browser root the Docker image's scripts are named (deployment/FR-027/S2)" do
+  test "without a browser root the Docker image's scripts are named (axonn-deployment/FR-027/S2)" do
     Application.delete_env(:axonn_browser, BrowserSandbox)
 
     assert BrowserSandbox.node("render.mjs", ["/workspace"]) ==
@@ -83,7 +83,7 @@ defmodule AxonnBrowser.BrowserSandboxTest do
   end
 
   @tag subject: "AxonnBrowser.BrowserSandbox.available?/0"
-  test "a root with no Playwright in it is not a browser (deployment/FR-027/S2)", %{root: root} do
+  test "a root with no Playwright in it is not a browser (axonn-deployment/FR-027/S2)", %{root: root} do
     host(root)
 
     refute BrowserSandbox.available?()
@@ -95,7 +95,7 @@ defmodule AxonnBrowser.BrowserSandboxTest do
   end
 
   @tag subject: "AxonnBrowser.BrowserSandbox.workspace/1/run-browser-root-carries-this"
-  test "a run on a browser root carries this release's scripts and finds the browser (deployment/FR-027/S2)",
+  test "a run on a browser root carries this release's scripts and finds the browser (axonn-deployment/FR-027/S2)",
        %{root: root} do
     host(root)
     install(root)

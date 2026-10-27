@@ -84,7 +84,7 @@ defmodule Ops.DomainGraph do
   @doc """
   The edges of `counts` no baseline may admit, each as a line naming the edge and the
   rule: an email domain proven through the platform resolver (`platform/FR-034`), an
-  engine that names no product, model access or platform context (`agents/FR-391`,
+  engine that names no product, model access or platform context (`engine/FR-391`,
   `FR-441`, `FR-442`), a platform node that names nothing above it or nothing of
   equal or higher rank (`platform/FR-001`, `FR-012`), and a framework node that names
   no product (`model-access/FR-042`).

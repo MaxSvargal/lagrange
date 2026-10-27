@@ -1,7 +1,7 @@
 defmodule Axonn.Engine.Reuse do
   @moduledoc """
   A stage's key from what it is about to run on, and the stored artifacts
-  that key finds (`agents/FR-404`, `agents/FR-406`, `agents/FR-407`,
+  that key finds (`engine/FR-404`, `agents/FR-406`, `agents/FR-407`,
   `agents/FR-408`). A hit finishes the stage with them and its executor is
   never called; anything doubtful is a miss and the stage runs.
   """

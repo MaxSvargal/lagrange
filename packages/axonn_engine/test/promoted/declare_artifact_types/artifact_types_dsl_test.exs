@@ -6,9 +6,9 @@ end
 
 defmodule Axonn.Promoted.DeclareArtifactTypes.ArtifactTypesDslTest do
   @moduledoc """
-  `agents/FR-399/S1` -- a well-formed artifact declaration compiles and is readable.
-  `agents/FR-399/S2` -- an unrecorded type without a reason is refused.
-  `agents/FR-399/S3` -- a hook missing at its arity is refused.
+  `engine/FR-399/S1` -- a well-formed artifact declaration compiles and is readable.
+  `engine/FR-399/S2` -- an unrecorded type without a reason is refused.
+  `engine/FR-399/S3` -- a hook missing at its arity is refused.
   `agents/FR-400/S1` -- consuming a type no earlier stage produces fails compile.
   `agents/FR-400/S2` -- a type with two producing roles fails compile.
   `agents/FR-400/S3` -- an undeclared type fails compile.
@@ -36,7 +36,7 @@ defmodule Axonn.Promoted.DeclareArtifactTypes.ArtifactTypesDslTest do
   end
 
   @tag subject: "Axonn.Engine.Pipeline.Info/well-formed-declaration-compiles-and"
-  test "agents/FR-399/S1 -- a well-formed declaration compiles and is readable" do
+  test "engine/FR-399/S1 -- a well-formed declaration compiles and is readable" do
     module =
       compile("""
       artifacts do
@@ -62,7 +62,7 @@ defmodule Axonn.Promoted.DeclareArtifactTypes.ArtifactTypesDslTest do
   end
 
   @tag subject: "Axonn.Engine.Pipeline.Info/unrecorded-type-without-reason-is"
-  test "agents/FR-399/S2 -- an unrecorded type without a reason is refused" do
+  test "engine/FR-399/S2 -- an unrecorded type without a reason is refused" do
     for reason <- ["", nil] do
       reason_line = if reason, do: ~s(reason "#{reason}"), else: ""
 
@@ -87,7 +87,7 @@ defmodule Axonn.Promoted.DeclareArtifactTypes.ArtifactTypesDslTest do
   end
 
   @tag subject: "Axonn.Engine.Pipeline.Info/extract-hook-missing-at-arity"
-  test "agents/FR-399/S3 -- an extract hook missing at arity 2 is refused" do
+  test "engine/FR-399/S3 -- an extract hook missing at arity 2 is refused" do
     assert_raise Spark.Error.DslError, ~r/arity_one\/2/, fn ->
       compile("""
       artifacts do

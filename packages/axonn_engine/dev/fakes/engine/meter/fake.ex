@@ -1,7 +1,7 @@
 defmodule Axonn.Engine.Meter.Fake do
   @moduledoc """
   `Axonn.Engine.Meter` without a platform, for tests and a credential-less
-  dev (`agents/FR-442`). A run's spend is its `spent_usd`; `put_standing/2`
+  dev (`engine/FR-442`). A run's spend is its `spent_usd`; `put_standing/2`
   sets a tenant's standing (none set: within its limit); lifts are kept in a
   public ETS table.
   """

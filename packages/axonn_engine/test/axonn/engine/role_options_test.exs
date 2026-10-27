@@ -1,5 +1,5 @@
 defmodule Axonn.Engine.RoleOptionsTest do
-  @moduledoc "`agents/FR-470`, `agents/FR-472`: every role option names the engine function that reads it; the count against its ceiling is reported."
+  @moduledoc "`engine/FR-470`, `engine/FR-472`: every role option names the engine function that reads it; the count against its ceiling is reported."
   use ExUnit.Case, async: true
 
   alias Axonn.Engine.Explain
@@ -7,7 +7,7 @@ defmodule Axonn.Engine.RoleOptionsTest do
 
   @ceiling Path.expand("../../../../../ops/baselines/role_options.ceiling", __DIR__)
 
-  @tag scenario: "agents/FR-472/S4"
+  @tag scenario: "engine/FR-472/S4"
   test "a list off the number its ceiling records is reported, never failed" do
     ceiling = @ceiling |> File.read!() |> String.trim() |> String.to_integer()
 

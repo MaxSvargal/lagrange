@@ -2,7 +2,7 @@ defmodule Axonn.Engine.VocabularyTest do
   @moduledoc """
   A vocabulary refuses an unlisted word on write, reads any stored one, folds
   case, and gives every value its own label and a longer description
-  (`agents/FR-475`, `agents/give-the-vocabularies-a-type/S2`, `S5`).
+  (`engine/FR-475`, `agents/give-the-vocabularies-a-type/S2`, `S5`).
   """
   use ExUnit.Case, async: true
 

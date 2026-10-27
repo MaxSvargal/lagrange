@@ -1,5 +1,5 @@
 defmodule Axonn.Engine.Test.Pipelines do
-  @moduledoc "The registry a standalone package test run names (`agents/FR-475`)."
+  @moduledoc "The registry a standalone package test run names (`engine/FR-475`)."
   use Axonn.Engine.Registry,
     default: Axonn.Engine.Test.EchoPipeline,
     pipelines: [

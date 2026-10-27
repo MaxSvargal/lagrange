@@ -1,7 +1,7 @@
 defmodule Axonn.Engine.Explain do
   @moduledoc """
-  Explains a pipeline's roles (`agents/FR-470`): each option a role
-  declares, under its concern (`agents/FR-472`), its value, what it makes the engine do and the engine function
+  Explains a pipeline's roles (`engine/FR-470`): each option a role
+  declares, under its concern (`engine/FR-472`), its value, what it makes the engine do and the engine function
   that reads it, with every other place that reads it. `reads/0` finds the
   reads by walking the engine's source for `Pipelines.capability/3`,
   `roles_with/2` and `role_where/3` calls naming an option literally. A read
@@ -75,7 +75,7 @@ defmodule Axonn.Engine.Explain do
     [
       "# Pipeline `#{Info.pipeline_name(module)}`\n\n",
       "The role options `#{inspect(module)}` declares and the engine code that reads ",
-      "each (`agents/FR-470`). Written by `mix engine.explain --write`.\n",
+      "each (`engine/FR-470`). Written by `mix engine.explain --write`.\n",
       Enum.map(roles, &role(module, &1, reads))
     ]
     |> IO.iodata_to_binary()

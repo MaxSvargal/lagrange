@@ -1,7 +1,7 @@
 defmodule Axonn.Engine.Changes.RecordSupplied do
   @moduledoc """
   Records an admitted run's `supplied` artifact types after admission
-  commits, never failing it (`agents/FR-401`).
+  commits, never failing it (`engine/FR-401`).
   """
   @moduledoc tier: :internal
   use Ash.Resource.Change

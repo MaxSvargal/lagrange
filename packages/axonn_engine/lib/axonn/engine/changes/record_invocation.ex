@@ -1,7 +1,7 @@
 defmodule Axonn.Engine.Changes.RecordInvocation do
   @moduledoc """
   Records one executor call as an `Axonn.Engine.Invocation` row, the
-  stage's account (`agents/FR-290`, `agents/FR-438`), on
+  stage's account (`agents/FR-290`, `engine/FR-438`), on
   `Stage.:record_account`.
 
   ## A call's share

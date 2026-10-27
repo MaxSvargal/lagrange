@@ -1,8 +1,8 @@
 defmodule Axonn.Promoted.DeclareArtifactTypes.ArtifactTenancyTest do
   @moduledoc """
-  `agents/FR-402/S1` -- another tenant's artifact is not visible.
-  `agents/FR-402/S2` -- recording against another tenant's run is refused.
-  `agents/FR-402/S3` -- an object artifact's key sits under its tenant.
+  `engine/FR-402/S1` -- another tenant's artifact is not visible.
+  `engine/FR-402/S2` -- recording against another tenant's run is refused.
+  `engine/FR-402/S3` -- an object artifact's key sits under its tenant.
 
   Promoted out of the archived change declare-artifact-types.
   """
@@ -41,7 +41,7 @@ defmodule Axonn.Promoted.DeclareArtifactTypes.ArtifactTenancyTest do
   end
 
   @tag subject: "Axonn.Engine/tenant-b-reads-none-of"
-  test "agents/FR-402/S1 -- tenant B reads none of tenant A's artifacts", ctx do
+  test "engine/FR-402/S1 -- tenant B reads none of tenant A's artifacts", ctx do
     artifact = record!(ctx.run_a, ctx.scope_a)
 
     assert Engine.list_run_artifacts!(ctx.run_a.id, scope: ctx.scope_b) == []
@@ -50,7 +50,7 @@ defmodule Axonn.Promoted.DeclareArtifactTypes.ArtifactTenancyTest do
   end
 
   @tag subject: "Axonn.Engine/recording-artifact-for-another-tenant"
-  test "agents/FR-402/S2 -- recording an artifact for another tenant's run is refused", ctx do
+  test "engine/FR-402/S2 -- recording an artifact for another tenant's run is refused", ctx do
     assert {:error, %Ash.Error.Forbidden{}} =
              Engine.record_artifact(
                %{

@@ -2,7 +2,7 @@ defmodule Axonn.Engine.Pipeline.Dsl.Verifiers.ArtifactStorage do
   @moduledoc """
   Every declared artifact type is stored in a way the engine can record:
   `:unrecorded` carries a reason, `{:record, resource}` names an Ash resource,
-  and a durable type is never an object (`agents/FR-399`, `agents/FR-439`).
+  and a durable type is never an object (`engine/FR-399`, `agents/FR-439`).
   """
   @moduledoc tier: :internal
   use Spark.Dsl.Verifier

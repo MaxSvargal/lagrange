@@ -159,7 +159,7 @@ defmodule Axonn.Engine.Test.AskFlows.Scripts do
 end
 
 defmodule Axonn.Engine.Test.AskFlows.Write do
-  @moduledoc "One step that asks, then one that does not (`agents/FR-477`, `agents/FR-481`)."
+  @moduledoc "One step that asks, then one that does not (`agents/FR-477`, `engine/FR-481`)."
   use Axonn.Engine.Flow
   use Axonn.Engine.Test.AskFlows.Gates
 

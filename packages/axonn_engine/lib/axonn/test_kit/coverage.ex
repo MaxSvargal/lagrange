@@ -1,7 +1,7 @@
 if Mix.env() == :test do
   defmodule Axonn.Engine.Test.Coverage do
     @moduledoc """
-    The declarations of a pipeline no driven run reached (`agents/FR-448`):
+    The declarations of a pipeline no driven run reached (`engine/FR-448`):
     stages by role, checks by verdict, gates by kind, artifacts by type.
     """
     @moduledoc tier: :internal

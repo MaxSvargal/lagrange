@@ -89,7 +89,7 @@ defmodule Axonn.Engine.Gates do
   end
 
   @doc """
-  Answers a gate by one of its declared actions (`agents/FR-454`). Each input
+  Answers a gate by one of its declared actions (`engine/FR-454`). Each input
   and choice the action takes is cast, constrained and checked, a missing one
   takes its default, and the action's effect picks where the run goes. A
   refusal is `{:error, %InvalidAnswer{}}` and leaves the gate open. A `nil`

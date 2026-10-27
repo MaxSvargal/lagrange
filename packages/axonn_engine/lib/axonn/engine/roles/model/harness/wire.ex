@@ -8,7 +8,7 @@ defmodule Axonn.Engine.Roles.Model.Harness.Wire do
   place.
 
   A seam, not a second decoder: the harness port decodes a line and
-  translates it to an `Axonn.Engine.Harness.Event` (`agents/FR-441`).
+  translates it to an `Axonn.Engine.Harness.Event` (`engine/FR-441`).
 
   The child's version is not read here: only the driver may read the adapter's
   binary version, so the version floor stays behind the port.

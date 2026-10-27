@@ -24,7 +24,7 @@ defmodule Axonn.Engine.Pipeline.ExecutorsDeclaredTest.Probes do
 end
 
 defmodule Axonn.Engine.Pipeline.ExecutorsDeclaredTest do
-  @moduledoc "`agents/FR-414`: the refusals of `Verifiers.ExecutorsDeclared`."
+  @moduledoc "`engine/FR-414`: the refusals of `Verifiers.ExecutorsDeclared`."
   use ExUnit.Case, async: true
 
   alias Axonn.Engine.Pipeline.ExecutorsDeclaredTest.Probes

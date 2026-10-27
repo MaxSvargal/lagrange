@@ -173,7 +173,7 @@ defmodule Axonn.Engine.Message do
 
     attribute :addressee_ref, :uuid do
       public?(true)
-      description("The addressee's referent, read by its kind's owner (`agents/FR-437`).")
+      description("The addressee's referent, read by its kind's owner (`engine/FR-437`).")
     end
 
     attribute :fate, MessageFate do

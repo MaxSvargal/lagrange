@@ -1,11 +1,11 @@
 defmodule Axonn.ModelAccess.EngineHarnessTest do
   @moduledoc """
   The harness adapter's translation loses nothing the transcript reads
-  (`agents/FR-441`): folding the translated `Harness.Event`s answers every
+  (`engine/FR-441`): folding the translated `Harness.Event`s answers every
   transcript read the same as the original decoded lines.
   """
   use ExUnit.Case, async: true
-  # guards: agents/FR-441 -- the harness port's events carry every field the transcript folds
+  # guards: engine/FR-441 -- the harness port's events carry every field the transcript folds
   use ExUnitProperties
 
   setup do

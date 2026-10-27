@@ -1,5 +1,5 @@
 defmodule Axonn.Engine.KeyTest do
-  @moduledoc "`agents/FR-404`: one hash in the engine, `Axonn.Engine.Digest`."
+  @moduledoc "`engine/FR-404`: one hash in the engine, `Axonn.Engine.Digest`."
   use ExUnit.Case, async: true
 
   @engine Path.expand("../../../lib/axonn/engine", __DIR__)

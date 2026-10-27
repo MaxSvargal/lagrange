@@ -1,6 +1,6 @@
 defmodule Axonn.Engine.Harness do
   @moduledoc """
-  The engine's per-invocation port to a model harness (`agents/FR-441`):
+  The engine's per-invocation port to a model harness (`engine/FR-441`):
   start an invocation, decode and read its lines, the version it runs, the
   platform tools a grant allows and its egress confinement.
 

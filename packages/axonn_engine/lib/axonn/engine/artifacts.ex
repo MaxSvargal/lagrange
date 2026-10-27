@@ -1,7 +1,7 @@
 defmodule Axonn.Engine.Artifacts do
   @moduledoc """
   Records the artifacts a stage or gate produced, as its pipeline declares
-  them, and names the ones a successor consumes (`agents/FR-401`,
+  them, and names the ones a successor consumes (`engine/FR-401`,
   `agents/FR-439`).
   """
   require Logger
@@ -202,7 +202,7 @@ defmodule Axonn.Engine.Artifacts do
   @spec record_engine(Engine.Run.t(), Engine.Stage.t()) :: :ok | {:error, term()}
   def record_engine(run, %Engine.Stage{} = stage), do: record_types(run, stage, engine_types())
 
-  @doc "The run's newest artifact of `type`, or `nil` when it has none (`agents/FR-435`)."
+  @doc "The run's newest artifact of `type`, or `nil` when it has none (`engine/FR-435`)."
   @spec latest(Engine.Run.t(), atom(), keyword()) :: Artifact.t() | nil
   def latest(%Engine.Run{id: run_id}, type, opts \\ []) do
     case Engine.latest_artifact(run_id, type, opts) do

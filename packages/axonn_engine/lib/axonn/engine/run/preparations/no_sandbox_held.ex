@@ -1,7 +1,7 @@
 defmodule Axonn.Engine.Run.Preparations.NoSandboxHeld do
   @moduledoc """
   Leaves out of a read the runs whose hosting attachment holds a sandbox
-  (`agents/FR-435`): a sandbox is a holder, so such a run is not stranded.
+  (`engine/FR-435`): a sandbox is a holder, so such a run is not stranded.
   """
   @moduledoc tier: :internal
 

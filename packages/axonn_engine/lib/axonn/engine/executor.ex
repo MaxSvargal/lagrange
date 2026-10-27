@@ -1,6 +1,6 @@
 defmodule Axonn.Engine.Executor do
   @moduledoc """
-  What runs a stage's body (`agents/FR-414`, `agents/FR-416`, `agents/FR-418`):
+  What runs a stage's body (`engine/FR-414`, `agents/FR-416`, `agents/FR-418`):
   the model harness or a declared tool, resolved from the stage's `executor`
   option. The stage path asks this module and never the executor's kind.
   """
@@ -139,7 +139,7 @@ defmodule Axonn.Engine.Executor do
   end
 
   @doc """
-  `dispatch/2` in the request's executor mode (`agents/FR-419`,
+  `dispatch/2` in the request's executor mode (`engine/FR-419`,
   `agents/FR-420`, `agents/FR-421`), answering the result and the call's
   identity for its invocation. `:live` calls `fun`; `:record` calls it and
   keeps the reply `codec` encodes, never failing the call over the store;

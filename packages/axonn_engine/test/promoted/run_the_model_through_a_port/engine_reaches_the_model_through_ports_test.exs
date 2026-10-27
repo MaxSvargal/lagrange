@@ -2,9 +2,9 @@ defmodule Axonn.Promoted.RunTheModelThroughAPort.EngineReachesTheModelThroughPor
   @moduledoc """
   Promoted out of the archived change run-the-model-through-a-port.
 
-  `agents/FR-441/S1` -- the engine names no `Axonn.ModelAccess` module.
-  `agents/FR-441/S2` -- the configured adapters implement the two ports.
-  `agents/FR-441/S3` -- an invocation runs on the fake harness with no OS process.
+  `engine/FR-441/S1` -- the engine names no `Axonn.ModelAccess` module.
+  `engine/FR-441/S2` -- the configured adapters implement the two ports.
+  `engine/FR-441/S3` -- an invocation runs on the fake harness with no OS process.
   """
   use ExUnit.Case, async: true
 

@@ -1,7 +1,7 @@
 defmodule Axonn.Engine.Harness.FakeConformanceTest do
   @moduledoc """
   The harness fake and the ModelAccess adapter answer the same contract, in
-  the same run (`agents/FR-441`).
+  the same run (`engine/FR-441`).
   """
   use ExUnit.Case, async: true
   use Axonn.Ports.Conformance, port: :harness, adapter: Axonn.Engine.Harness.Fake
@@ -11,7 +11,7 @@ defmodule Axonn.Engine.Harness.FakeConformanceTest do
     adapter: Axonn.ModelAccess.EngineHarness,
     tier: :every_push
 
-  # guards: agents/FR-441 -- the harness fake passes the contract the real adapter does
+  # guards: engine/FR-441 -- the harness fake passes the contract the real adapter does
 
   alias Axonn.Engine.Harness.Event
   alias Axonn.Engine.Harness.Fake

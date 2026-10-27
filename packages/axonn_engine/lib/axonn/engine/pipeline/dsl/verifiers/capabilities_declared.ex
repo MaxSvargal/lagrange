@@ -2,9 +2,9 @@ defmodule Axonn.Engine.Pipeline.Dsl.Verifiers.CapabilitiesDeclared do
   @moduledoc """
   A role's `escalates_to` names a declared stage and its prompt `sections`
   are sections the engine renders or modules implementing
-  `Axonn.Engine.Roles.PromptSections` (`agents/FR-428`); a model option is
+  `Axonn.Engine.Roles.PromptSections` (`engine/FR-428`); a model option is
   declared in `model`'s `role_options`, never on the role (`agents/FR-461`),
-  and under its concern (`agents/FR-472`).
+  and under its concern (`engine/FR-472`).
   Whether a stage's `ladder` is configured is the engine's to check, against
   its own configuration.
   """

@@ -4,7 +4,7 @@ defmodule Axonn.Engine.Mcp do
   request body to a response.
 
   A token's grant has a scope, and the scope is the whole of what it can list
-  and call (`agents/FR-414/S6`): a run's grant sees the tools its pipeline
+  and call (`engine/FR-414/S6`): a run's grant sees the tools its pipeline
   declares `mcp true` (`Axonn.Engine.Tools`), in declared order; any
   other scope sees what its configured `Axonn.Engine.Mcp.Scope` answers
   (`config :axonn_engine, Axonn.Engine.Mcp, scopes: [...]`). A name outside the

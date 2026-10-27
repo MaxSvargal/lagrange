@@ -7,7 +7,7 @@ an action's examples companion, or when recording or replaying a run.
 
 A test of what a pipeline does states the pipeline, the replies its roles
 give and what it expects; the kit (`Axonn.Engine.Test`,
-`agents/FR-445`–`FR-449`) builds the rest.
+`engine/FR-445`–`FR-449`) builds the rest.
 
 A pipeline test sits in one of three tiers (`agents/FR-474`), the
 cheapest that can see its subject:
@@ -192,7 +192,7 @@ Flow steps join the same kit with `Axonn.Engine.Flow`.
 
 ## Recording and replaying a run
 
-A run's `executor_mode` (`agents/FR-419`–`FR-423`) is `:live` by default.
+A run's `executor_mode` (`engine/FR-419`–`FR-423`) is `:live` by default.
 `:record` keeps each executor call's reply and workspace effects as an
 `:executor_recording` artifact under the call's request key; `:replay`
 (admitted only with `origin: :replay`) serves them instead of the executor.

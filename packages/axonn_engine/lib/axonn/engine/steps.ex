@@ -1,7 +1,7 @@
 defmodule Axonn.Engine.Steps do
   @moduledoc """
   Each step of a flow run as one state, and the answers given to its ask
-  (`agents/FR-481`): a fold over the run's stages and gates, read by the
+  (`engine/FR-481`): a fold over the run's stages and gates, read by the
   live feed, the shell and `Axonn.Engine.Test.Report`.
   """
   @moduledoc tier: :internal

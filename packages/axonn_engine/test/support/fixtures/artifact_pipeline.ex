@@ -1,6 +1,6 @@
 defmodule Axonn.Engine.Test.ArtifactPipeline do
   @moduledoc """
-  A pipeline whose stages produce and consume artifacts (`agents/FR-401`):
+  A pipeline whose stages produce and consume artifacts (`engine/FR-401`):
   `maker` produces `:plan` and `:steps`, `taker` consumes `:plan` and produces
   `:broken`, whose extract raises; `:draft` is retired. Registered in
   `config/test.exs` only.

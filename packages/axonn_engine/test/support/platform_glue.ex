@@ -1,5 +1,5 @@
 defmodule Axonn.Engine.Test.PlatformGlue do
-  @moduledoc "The package's own side of `Axonn.Engine.Test.Glue`: the platform's test database, tenants and projects (`agents/FR-445`)."
+  @moduledoc "The package's own side of `Axonn.Engine.Test.Glue`: the platform's test database, tenants and projects (`engine/FR-445`)."
   @behaviour Axonn.Engine.Test.Glue
 
   alias Axonn.Platform.TestSupport.Generators.Tenancy

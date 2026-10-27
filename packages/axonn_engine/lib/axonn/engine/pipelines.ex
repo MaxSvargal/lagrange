@@ -2,7 +2,7 @@ defmodule Axonn.Engine.Pipelines do
   @moduledoc """
   The registry of pipelines a run can take (`agents/FR-392`, `agents/FR-393`),
   read at run time from the host's registry that
-  `config :axonn_engine, Axonn.Engine, pipelines:` names (`agents/FR-475`).
+  `config :axonn_engine, Axonn.Engine, pipelines:` names (`engine/FR-475`).
   Every reader of a declared vocabulary or seam goes through here.
   """
 
@@ -275,7 +275,7 @@ defmodule Axonn.Engine.Pipelines do
   def gate_answer(kind), do: Map.get(registry().gate_answers(), kind)
 
   @doc """
-  The value `role` declares for `option` in `pipeline` (`agents/FR-428`), a
+  The value `role` declares for `option` in `pipeline` (`engine/FR-428`), a
   retired role read as the role it reads as, the option's default for a role
   declaring none. An unregistered pipeline module is read directly.
   """
@@ -348,7 +348,7 @@ defmodule Axonn.Engine.Pipelines do
   @spec layers() :: [Axonn.Engine.Pipeline.Dsl.Layer.t()]
   def layers, do: :layers |> per_pipeline() |> Enum.uniq_by(& &1.name)
 
-  @doc "Every profile layer with its scope, lowest first (`agents/FR-428`)."
+  @doc "Every profile layer with its scope, lowest first (`engine/FR-428`)."
   @spec layer_order() :: keyword(atom())
   def layer_order, do: registry().layer_order()
 

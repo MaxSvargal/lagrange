@@ -1,7 +1,7 @@
 defmodule Axonn.Engine.Run.Preparations.IdleThread do
   @moduledoc """
   Narrows a read to the runs whose thread has no other run going, created or
-  ended since `idle_since` (`agents/FR-435`); a creation time is an id range.
+  ended since `idle_since` (`engine/FR-435`); a creation time is an id range.
   """
   @moduledoc tier: :internal
 

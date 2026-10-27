@@ -1,6 +1,6 @@
 defmodule Axonn.Engine.ASecondJobForAHandedOffStageTest do
   @moduledoc """
-  `agents/FR-427`: a start job for a stage already finished and handed off,
+  `engine/FR-427`: a start job for a stage already finished and handed off,
   such as one an old node enqueues under the old worker name during a rolling restart,
   ends before it takes the run's lease, runs nothing and writes nothing.
   """

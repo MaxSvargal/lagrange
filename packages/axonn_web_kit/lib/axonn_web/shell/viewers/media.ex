@@ -1,5 +1,5 @@
 defmodule AxonnWeb.Shell.Viewers.Media do
-  @moduledoc "The video and audio viewers (`studio/FR-408`): native controls, metadata only until played, no autoplay."
+  @moduledoc "The video and audio viewers (`web-shell/FR-408`): native controls, metadata only until played, no autoplay."
   @moduledoc tier: :internal
   use Phoenix.Component
   use Gettext, backend: AxonnWeb.Gettext

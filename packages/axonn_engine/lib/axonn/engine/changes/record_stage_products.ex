@@ -2,7 +2,7 @@ defmodule Axonn.Engine.Changes.RecordStageProducts do
   @moduledoc """
   Records the products a stage action is given -- `output`, `plan`,
   `self_check_detail`, `size` -- as the stage's engine artifacts, inside the
-  write's transaction, failing it on a fault (`agents/FR-436`).
+  write's transaction, failing it on a fault (`engine/FR-436`).
   """
   @moduledoc tier: :internal
   use Ash.Resource.Change

@@ -1,6 +1,6 @@
 defmodule Axonn.Engine.IdsTest do
   @moduledoc """
-  `agents/FR-435`: `Ids.bounds/2` brackets every UUIDv7 created
+  `engine/FR-435`: `Ids.bounds/2` brackets every UUIDv7 created
   inside its range and none created outside it.
   """
   use ExUnit.Case, async: true

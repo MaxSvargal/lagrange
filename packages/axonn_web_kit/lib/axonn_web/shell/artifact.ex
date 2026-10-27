@@ -1,6 +1,6 @@
 defmodule AxonnWeb.Shell.Artifact do
   @moduledoc """
-  One artifact of a run (`studio/FR-402`, `studio/FR-408`): the pane
+  One artifact of a run (`web-shell/FR-402`, `web-shell/FR-408`): the pane
   registered for its type draws it, else the shell's viewer for its media type,
   else a row carrying its type.
   """

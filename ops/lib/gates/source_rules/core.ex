@@ -169,7 +169,7 @@ defmodule Ops.Gates.SourceRules.Core do
         "no_provider_env",
         @engine,
         text(["provider_env", "Providers.env", "ModelAccess.Providers"]),
-        "the engine names the provider environment (`agents/FR-441`)"
+        "the engine names the provider environment (`engine/FR-441`)"
       ),
       forbids(
         "no_pipeline_compile_env",
@@ -187,25 +187,25 @@ defmodule Ops.Gates.SourceRules.Core do
         "mcp_run_scope",
         @mcp,
         text("Tools.exposed"),
-        "the MCP server's run scope is no longer the pipeline's exposed tools (`agents/FR-414`)"
+        "the MCP server's run scope is no longer the pipeline's exposed tools (`engine/FR-414`)"
       ),
       forbids(
         "mcp_run_scope",
         @mcp,
         re(~r/run:\s*\[\s*GenerateImage/),
-        "the MCP server lists a run scope of its own (`agents/FR-414`)"
+        "the MCP server lists a run scope of its own (`engine/FR-414`)"
       ),
       forbids(
         "mcp_names_no_product",
         @mcp,
         ast(&match?({:__aliases__, _, [:Axonn, p | _]} when p in [:Build, :Design, :Studio], &1)),
-        "the MCP server names a product (`agents/FR-414`)"
+        "the MCP server names a product (`engine/FR-414`)"
       ),
       forbids(
         "engine_names_no_product_word",
         @engine,
         ast(&(&1 in @product_words)),
-        "holds a word a product declares (`agents/FR-391`, `agents/FR-428`)"
+        "holds a word a product declares (`engine/FR-391`, `engine/FR-428`)"
       ),
       forbids(
         "engine_names_no_product_word",

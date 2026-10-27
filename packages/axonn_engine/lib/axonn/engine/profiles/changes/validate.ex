@@ -10,7 +10,7 @@ defmodule Axonn.Engine.Profiles.Changes.Validate do
   ceilings. A prompt subject carries only `prompt`; `image.generate` carries
   only `image`, naming an enabled image model, and no other subject carries
   `image`. Any other row, a tier binding or a plan cap, is the models
-  port's to judge (`Axonn.Engine.Models.problems/1`, `agents/FR-441`).
+  port's to judge (`Axonn.Engine.Models.problems/1`, `engine/FR-441`).
 
   A retired layer carries no settings, so only its key is checked.
   """

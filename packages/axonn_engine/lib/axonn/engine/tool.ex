@@ -1,7 +1,7 @@
 defmodule Axonn.Engine.Tool do
   @moduledoc """
   A product's tool: a stage body that turns consumed artifacts into produced
-  ones with no model (`agents/FR-414`, `agents/FR-415`). The optional
+  ones with no model (`engine/FR-414`, `agents/FR-415`). The optional
   `definition/1` and `call/3` are its MCP half, served to a model call by
   the engine's MCP server.
   """

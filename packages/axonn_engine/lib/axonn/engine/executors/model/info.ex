@@ -1,7 +1,7 @@
 defmodule Axonn.Engine.Executors.Model.Info do
   @moduledoc """
   Reads the model executor's options of a role (`agents/FR-461`), flattened
-  from their concerns to the names the engine reads (`agents/FR-472`).
+  from their concerns to the names the engine reads (`engine/FR-472`).
   """
 
   alias Axonn.Engine.Executors.Model.RoleOptions

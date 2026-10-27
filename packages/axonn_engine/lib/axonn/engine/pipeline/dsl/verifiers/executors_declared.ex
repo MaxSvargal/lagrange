@@ -1,7 +1,7 @@
 defmodule Axonn.Engine.Pipeline.Dsl.Verifiers.ExecutorsDeclared do
   @moduledoc """
   Every stage's executor resolves and every declared tool is a tool
-  (`agents/FR-414`): a stage names a declared tool, the tool's module
+  (`engine/FR-414`): a stage names a declared tool, the tool's module
   implements `Axonn.Engine.Tool` with `run/2`, a tool stage carries no
   model-only option, and an `mcp true` tool has its MCP half.
   """

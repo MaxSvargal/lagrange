@@ -1,7 +1,7 @@
 defmodule Axonn.Engine.Pipeline.Dsl.Verifiers.ReuseEligible do
   @moduledoc """
   A type declares `reuse :by_key` only where a repeat cannot differ
-  (`agents/FR-405`): stored inline or as an object, produced by a
+  (`engine/FR-405`): stored inline or as an object, produced by a
   deterministic executor, from a stage with no gate, ask, opener or after
   check that produces no recorded type that is never reused.
   """

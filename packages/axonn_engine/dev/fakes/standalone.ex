@@ -1,6 +1,6 @@
 defmodule Axonn.Engine.Standalone do
   @moduledoc """
-  The host a build of the package alone compiles against (`agents/FR-450`):
+  The host a build of the package alone compiles against (`engine/FR-450`):
   its consumption record, which `config :axonn_engine, Axonn.Engine, resources:` names
   when no host does.
   """

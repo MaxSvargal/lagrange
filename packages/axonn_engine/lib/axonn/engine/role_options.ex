@@ -1,9 +1,9 @@
 defmodule Axonn.Engine.RoleOptions do
   @moduledoc """
-  Every option a pipeline may declare for a role (`agents/FR-470`): its
+  Every option a pipeline may declare for a role (`engine/FR-470`): its
   type, default, meaning, its concern and the requirement that introduced
-  it (`agents/FR-472`), with the engine function that reads it as the host
-  configures it under `:readers` (`agents/FR-470`). The model DSL's
+  it (`engine/FR-472`), with the engine function that reads it as the host
+  configures it under `:readers` (`engine/FR-470`). The model DSL's
   schema, `Axonn.Engine.Flow.Step.model_options/0` and the engine's
   defaults are built from this list.
 
@@ -40,7 +40,7 @@ defmodule Axonn.Engine.RoleOptions do
     %{
       name: :grants,
       concern: :tools,
-      requirement: "agents/FR-428",
+      requirement: "engine/FR-428",
       type: {:in, [:run, :none]},
       default: :none,
       doc: "`:run` grants the role's stages every platform tool, run tools included."
@@ -48,7 +48,7 @@ defmodule Axonn.Engine.RoleOptions do
     %{
       name: :measured_by,
       concern: :escalation,
-      requirement: "agents/FR-428",
+      requirement: "engine/FR-428",
       type: {:in, [:size, nil]},
       default: nil,
       doc: "`:size` measures the role's plan against the escalation bounds."
@@ -56,7 +56,7 @@ defmodule Axonn.Engine.RoleOptions do
     %{
       name: :judges,
       concern: :escalation,
-      requirement: "agents/FR-428",
+      requirement: "engine/FR-428",
       type: :boolean,
       default: false,
       doc: "The role returns verdicts; its second send-back brings the escalation target in."
@@ -64,7 +64,7 @@ defmodule Axonn.Engine.RoleOptions do
     %{
       name: :escalates_to,
       concern: :escalation,
-      requirement: "agents/FR-428",
+      requirement: "engine/FR-428",
       type: :any,
       default: nil,
       doc: "The `{role, pass}` an escalation of this role's stage hands the run to."
@@ -72,7 +72,7 @@ defmodule Axonn.Engine.RoleOptions do
     %{
       name: :draft_keys,
       concern: :prompt,
-      requirement: "agents/FR-428",
+      requirement: "engine/FR-428",
       type: {:list, :string},
       default: [],
       doc: "The plan keys an escalation hands to its target as the draft."
@@ -80,7 +80,7 @@ defmodule Axonn.Engine.RoleOptions do
     %{
       name: :continues_plan,
       concern: :prompt,
-      requirement: "agents/FR-428",
+      requirement: "engine/FR-428",
       type: :boolean,
       default: false,
       doc: "The execute call continues the session its plan call opened."
@@ -88,7 +88,7 @@ defmodule Axonn.Engine.RoleOptions do
     %{
       name: :prompt_sections,
       concern: :prompt,
-      requirement: "agents/FR-428",
+      requirement: "engine/FR-428",
       key: :sections,
       type: {:list, :atom},
       default: [],
@@ -99,7 +99,7 @@ defmodule Axonn.Engine.RoleOptions do
     %{
       name: :suggests_profile,
       concern: :watch,
-      requirement: "agents/FR-428",
+      requirement: "engine/FR-428",
       type: :boolean,
       default: false,
       doc: "The role's stages may suggest profile changes."
@@ -107,7 +107,7 @@ defmodule Axonn.Engine.RoleOptions do
     %{
       name: :droughts,
       concern: :watch,
-      requirement: "agents/FR-428",
+      requirement: "engine/FR-428",
       type: :boolean,
       default: false,
       doc: "The role's stages are watched for tool droughts."
@@ -115,7 +115,7 @@ defmodule Axonn.Engine.RoleOptions do
     %{
       name: :workspace,
       concern: :role,
-      requirement: "agents/FR-428",
+      requirement: "engine/FR-428",
       type: {:in, [:writes, :reads]},
       default: :reads,
       doc: "`:writes` marks the role that edits the run's workspace."
@@ -123,7 +123,7 @@ defmodule Axonn.Engine.RoleOptions do
     %{
       name: :run_kind,
       concern: :role,
-      requirement: "agents/FR-428",
+      requirement: "engine/FR-428",
       type: :atom,
       default: nil,
       doc: "The kind of a run that reached a stage of this role."
@@ -217,7 +217,7 @@ defmodule Axonn.Engine.RoleOptions do
 
   @doc """
   `:ok` when the list holds exactly `ceiling` options, the number recorded
-  in `ops/baselines/role_options.ceiling` (`agents/FR-472`).
+  in `ops/baselines/role_options.ceiling` (`engine/FR-472`).
   """
   @spec within_ceiling(non_neg_integer()) :: :ok | {:error, String.t()}
   def within_ceiling(ceiling) do

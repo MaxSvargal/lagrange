@@ -73,7 +73,7 @@ defmodule Axonn.Engine.Pipelines.Read do
 
   @doc """
   One error per stage of `module` whose `ladder` is neither a configured
-  effort ladder nor a declared role (`agents/FR-428`).
+  effort ladder nor a declared role (`engine/FR-428`).
   """
   @spec ladder_errors(module()) :: [Spark.Error.DslError.t()]
   def ladder_errors(module) do
@@ -164,7 +164,7 @@ defmodule Axonn.Engine.Pipelines.Read do
 
   @capabilities Axonn.Engine.RoleOptions.defaults()
 
-  @doc "The role options of `agents/FR-428` and their defaults (`agents/FR-470`)."
+  @doc "The role options of `engine/FR-428` and their defaults (`engine/FR-470`)."
   @spec capability_defaults() :: keyword()
   def capability_defaults, do: @capabilities
 

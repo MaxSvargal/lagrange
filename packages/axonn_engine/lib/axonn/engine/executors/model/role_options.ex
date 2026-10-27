@@ -1,7 +1,7 @@
 defmodule Axonn.Engine.Executors.Model.RoleOptions do
   @moduledoc """
   The model executor's options for one role (`agents/FR-461`), grouped by
-  concern (`agents/FR-472`). A flat option's field is set only to be
+  concern (`engine/FR-472`). A flat option's field is set only to be
   refused; `Axonn.Engine.Executors.Model.Info` reads the grouped ones.
   """
   @moduledoc tier: :internal

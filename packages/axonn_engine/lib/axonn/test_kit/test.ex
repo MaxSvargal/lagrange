@@ -1,7 +1,7 @@
 if Mix.env() == :test do
   defmodule Axonn.Engine.Test do
     @moduledoc """
-    The engine's test kit (`agents/FR-445`-`FR-447`, `testing/FR-040`): binds
+    The engine's test kit (`engine/FR-445`-`FR-447`, `testing/FR-040`): binds
     a port for the test, scripts a role's model replies, and drives a run of
     any pipeline in the test's process to its end or its first open gate, on a
     fake engine clock unless the test owns the clock or asks for the real one.

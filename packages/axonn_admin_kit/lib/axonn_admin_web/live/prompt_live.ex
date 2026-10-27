@@ -14,7 +14,7 @@ defmodule AxonnAdminWeb.PromptLive do
   (`operators/FR-004`). For a subject a product's declared preview claims
   (`AxonnAdminWeb.PromptPreview`), a lane method in Axonn, the page shows
   everything a call of it is sent as the draft would send it, part by part, with where each
-  part is edited (`admin-console/FR-051`). An operator granted `configures_agents?` publishes
+  part is edited (`axonn-admin/FR-051`). An operator granted `configures_agents?` publishes
   the draft with a note, through `Axonn.Engine.publish_prompt_version/2`,
   whose policy refuses anyone else and whose audit records the note.
   """

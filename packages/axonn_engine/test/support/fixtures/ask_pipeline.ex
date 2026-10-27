@@ -1,7 +1,7 @@
 defmodule Axonn.Engine.Test.AskPipeline do
   @moduledoc """
-  A pipeline whose gate declares what it asks (`agents/FR-454`,
-  `agents/FR-455`): `draft` parks on `:review`, then `polish`, then
+  A pipeline whose gate declares what it asks (`engine/FR-454`,
+  `engine/FR-455`): `draft` parks on `:review`, then `polish`, then
   `hand_over`. `draft` is shared with `ReusePipeline`'s. Registered in
   `config/test.exs` only.
   """
@@ -80,7 +80,7 @@ defmodule Axonn.Engine.Test.AskRoles do
 end
 
 defmodule Axonn.Engine.Test.AskRoles.Polish do
-  @moduledoc "Polishes the run's instruction (`agents/FR-454`)."
+  @moduledoc "Polishes the run's instruction (`engine/FR-454`)."
   use Axonn.Engine.Roles.Base, role: :polish
 
   @impl true
@@ -100,7 +100,7 @@ defmodule Axonn.Engine.Test.AskRoles.Polish do
 end
 
 defmodule Axonn.Engine.Test.AskRoles.HandOver do
-  @moduledoc "Hands the run's instruction over (`agents/FR-454`)."
+  @moduledoc "Hands the run's instruction over (`engine/FR-454`)."
   use Axonn.Engine.Roles.Base, role: :hand_over
 
   @impl true

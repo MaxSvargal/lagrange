@@ -1,6 +1,6 @@
 defmodule Axonn.Engine.Workspace do
   @moduledoc """
-  Somewhere for a run to work (`agents/FR-442`): the environment's working
+  Somewhere for a run to work (`engine/FR-442`): the environment's working
   tree and its git history, the run's own scratch directory, the project and
   sandbox it lives in, and the network the sandbox may reach.
 

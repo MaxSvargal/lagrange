@@ -1,5 +1,5 @@
 defmodule AxonnWeb.Shell.Viewers.Unreadable do
-  @moduledoc "What a viewer draws when the artifact's bytes cannot be read (`studio/FR-408`)."
+  @moduledoc "What a viewer draws when the artifact's bytes cannot be read (`web-shell/FR-408`)."
   @moduledoc tier: :internal
   use Phoenix.Component
   use Gettext, backend: AxonnWeb.Gettext

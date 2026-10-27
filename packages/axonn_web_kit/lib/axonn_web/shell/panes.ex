@@ -1,6 +1,6 @@
 defmodule AxonnWeb.Shell.Panes do
   @moduledoc """
-  The registry of a product's panes (`studio/FR-402`): a module per artifact
+  The registry of a product's panes (`web-shell/FR-402`): a module per artifact
   type and per ask kind, each drawing what the shell would otherwise draw
   generically.
   """

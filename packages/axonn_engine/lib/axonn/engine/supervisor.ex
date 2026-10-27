@@ -1,6 +1,6 @@
 defmodule Axonn.Engine.Supervisor do
   @moduledoc """
-  The engine's processes (`agents/FR-452`): its task supervisor, the prompt
+  The engine's processes (`engine/FR-452`): its task supervisor, the prompt
   version cache, the active tenants' cache, the run and stage registries, the stage leases and runner,
   and the role supervisor. The host starts it after its PubSub and Oban.
   """
