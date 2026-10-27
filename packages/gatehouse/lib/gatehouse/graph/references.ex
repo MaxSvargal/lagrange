@@ -1,6 +1,6 @@
 defmodule Gatehouse.Graph.References do
   @moduledoc """
-  The module names a source file writes under one namespace, read off the
+  The module names a source file writes under a namespace, or a list of them, read off the
   AST so docs, comments and strings never count (`verification/FR-067`),
   and the modules a file defines.
   """
@@ -18,28 +18,28 @@ defmodule Gatehouse.Graph.References do
     * `{:atom, parts}` -- an `:"Elixir.Namespace..."` atom;
     * `{:via, parts}` -- `A.B` where `A` is a local alias of a `namespace` module.
   """
+  def walk(path, namespaces) when is_list(namespaces),
+    do: Enum.flat_map(namespaces, &walk(path, &1))
+
   def walk(path, namespace) do
     namespace = head(namespace)
     SourceCache.fetch(__MODULE__, {:walk, namespace}, path, &walk_source(&1, namespace))
   end
 
   @doc "The full module name of every `walk/2` item, as `Module.concat/1` gives it."
-  def full_names(items, namespace), do: Enum.flat_map(items, &full_name(&1, head(namespace)))
+  def full_names(items, _namespace), do: Enum.flat_map(items, &full_name/1)
 
-  defp full_name({:alias, parts}, _namespace), do: [Module.concat(parts)]
-  defp full_name({:via, parts}, _namespace), do: [Module.concat(parts)]
-  defp full_name({:atom, parts}, _namespace), do: [Module.concat(parts)]
-  defp full_name({:concat, parts, true}, _namespace), do: [Module.concat(parts)]
-  defp full_name({:concat, _parts, false}, _namespace), do: []
+  defp full_name({:alias, parts}), do: [Module.concat(parts)]
+  defp full_name({:via, parts}), do: [Module.concat(parts)]
+  defp full_name({:atom, parts}), do: [Module.concat(parts)]
+  defp full_name({:concat, parts, true}), do: [Module.concat(parts)]
+  defp full_name({:concat, _parts, false}), do: []
+  defp full_name({:multi, base, suffixes}), do: Enum.map(suffixes, &Module.concat(base ++ &1))
 
-  defp full_name({:multi, base, suffixes}, namespace) do
-    case base do
-      [^namespace] -> Enum.map(suffixes, &Module.concat([namespace | &1]))
-      _ -> Enum.map(suffixes, &Module.concat(base ++ &1))
-    end
-  end
+  @doc "The segment after `namespace`, or any of a list of them, of every `walk/2` item that has one."
+  def segments(items, namespaces) when is_list(namespaces),
+    do: Enum.flat_map(items, fn item -> Enum.flat_map(namespaces, &segment(item, head(&1))) end)
 
-  @doc "The segment after `namespace` of every `walk/2` item that has one."
   def segments(items, namespace), do: Enum.flat_map(items, &segment(&1, head(namespace)))
 
   defp head(namespace) do

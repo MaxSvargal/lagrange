@@ -293,13 +293,13 @@ defmodule Axonn.Umbrella.MixProject do
             description:
               "Use this skill building on the Axonn framework: pipelines and flows, checks, tools, seams, tenant-isolated Ash resources, the tenant scope, the platform services (tenancy, accounts, billing, metering, storage, effects, webhooks), model access, the generators, payments and the test kit.",
             usage_rules: [
-              :axonn_engine,
-              :axonn_resource,
-              :axonn_platform,
-              :axonn_model_access,
-              :axonn_gen,
-              :axonn_payments,
-              :axonn_test_kit
+              :lagrange_engine,
+              :lagrange_resource,
+              :lagrange_platform,
+              :lagrange_model_access,
+              :lagrange_gen,
+              :lagrange_payments,
+              :lagrange_test_kit
             ]
           ]
         ]

@@ -54,8 +54,8 @@ defmodule Axonn.SourceRulesTest do
 
     @tag subject: "agents/FR-318/S3"
     @tag :tmp_dir
-    test "a Req call outside Axonn.Http and its exceptions is named", %{tmp_dir: dir} do
-      put(dir, "packages/axonn_platform/lib/axonn/http.ex", "Req.request(opts)")
+    test "a Req call outside Lagrange.Http and its exceptions is named", %{tmp_dir: dir} do
+      put(dir, "packages/lagrange_platform/lib/lagrange/http.ex", "Req.request(opts)")
 
       put(
         dir,
@@ -104,12 +104,12 @@ defmodule Axonn.SourceRulesTest do
       assert AshWay.raw?("import Ecto.Query, only: [from: 2]")
       assert AshWay.raw?("Ecto.Query.exclude(q, :select)")
       assert AshWay.raw?("Ecto.Adapters.SQL.query(Axonn.Repo, \"UPDATE t\", [])")
-      assert AshWay.raw?("Axonn.Resource.repo().all(from(r in \"t\", select: r.id))")
-      assert AshWay.raw?("q |> Axonn.Resource.repo().delete_all()")
+      assert AshWay.raw?("Lagrange.Resource.repo().all(from(r in \"t\", select: r.id))")
+      assert AshWay.raw?("q |> Lagrange.Resource.repo().delete_all()")
 
       refute AshWay.raw?("Axonn.Repo.config() |> Keyword.fetch!(:database)")
       refute AshWay.raw?("if Axonn.Repo.in_transaction?(), do: :nested")
-      refute AshWay.raw?("if Axonn.Resource.repo().in_transaction?(), do: :nested")
+      refute AshWay.raw?("if Lagrange.Resource.repo().in_transaction?(), do: :nested")
       refute AshWay.raw?("@moduledoc \"use `Repo.all/1` and `import Ecto.Query`\"")
       refute AshWay.raw?("# Axonn.Repo.delete_all(q)\n:ok")
       refute AshWay.raw?("Ash.read!(Resource)")
@@ -125,7 +125,7 @@ defmodule Axonn.SourceRulesTest do
       assert AshWay.read_then_filter?("Enum.reject(Ash.read!(R), &is_nil(&1.ref))")
 
       assert AshWay.read_then_filter?(
-               "Axonn.Engine.list_threads!(scope: s) |> Enum.find(&(&1.id == id))"
+               "Lagrange.Engine.list_threads!(scope: s) |> Enum.find(&(&1.id == id))"
              )
 
       assert AshWay.read_then_filter?("Enum.count(Tenancy.list_tenants!(opts), & &1.active)")
@@ -173,12 +173,12 @@ defmodule Axonn.SourceRulesTest do
 
     @tag subject: "Ops.Gates.SourceRules/adapter-s-readers-through-alias-as"
     test "the adapter's readers: through an alias, an as:, the full path and a capture; prose not" do
-      aliased = "alias Axonn.ModelAccess.Cli.Provenance\ndef run, do: Provenance.command()"
-      renamed = "alias Axonn.ModelAccess.Cli.Provenance, as: Cli\ndef run, do: Cli.command()"
-      full = "def run, do: Axonn.ModelAccess.Cli.Provenance.command()"
+      aliased = "alias Lagrange.ModelAccess.Cli.Provenance\ndef run, do: Provenance.command()"
+      renamed = "alias Lagrange.ModelAccess.Cli.Provenance, as: Cli\ndef run, do: Cli.command()"
+      full = "def run, do: Lagrange.ModelAccess.Cli.Provenance.command()"
 
       captured =
-        "alias Axonn.ModelAccess.Cli.Launch\ndef run, do: Enum.map([], &Launch.terminate/1)"
+        "alias Lagrange.ModelAccess.Cli.Launch\ndef run, do: Enum.map([], &Launch.terminate/1)"
 
       for source <- [aliased, renamed, full],
           do: assert(AdapterReaders.calls(source) == [{:command, 0}])
@@ -261,17 +261,17 @@ defmodule Axonn.SourceRulesTest do
     @tag :tmp_dir
     test "a product name in the package's roles, scripts or lib is named; its tests and the product's roles are not",
          %{tmp_dir: dir} do
-      put(dir, "packages/axonn_host/priv/ansible/roles/base/templates/a.j2", "{{ root }}/apps/x\n")
-      put(dir, "packages/axonn_host/priv/bin/release.sh", "echo reelsberry\n")
-      put(dir, "packages/axonn_host/lib/axonn_host.ex", "@tags ~w(sandbox_prewarm)\n")
-      put(dir, "packages/axonn_host/priv/ansible/roles/base/tasks/main.yml", "- name: neutral\n")
-      put(dir, "packages/axonn_host/test/stub_test.exs", "reelsberry\n")
+      put(dir, "packages/lagrange_host/priv/ansible/roles/base/templates/a.j2", "{{ root }}/apps/x\n")
+      put(dir, "packages/lagrange_host/priv/bin/release.sh", "echo reelsberry\n")
+      put(dir, "packages/lagrange_host/lib/lagrange_host.ex", "@tags ~w(sandbox_prewarm)\n")
+      put(dir, "packages/lagrange_host/priv/ansible/roles/base/tasks/main.yml", "- name: neutral\n")
+      put(dir, "packages/lagrange_host/test/stub_test.exs", "reelsberry\n")
       put(dir, "ops/ansible/roles/ci/tasks/main.yml", "- name: tenant_storage\n")
 
       assert files(SourceRules.findings(dir, "host_package_names_no_product")) == [
-               "packages/axonn_host/lib/axonn_host.ex",
-               "packages/axonn_host/priv/ansible/roles/base/templates/a.j2",
-               "packages/axonn_host/priv/bin/release.sh"
+               "packages/lagrange_host/lib/lagrange_host.ex",
+               "packages/lagrange_host/priv/ansible/roles/base/templates/a.j2",
+               "packages/lagrange_host/priv/bin/release.sh"
              ]
     end
   end

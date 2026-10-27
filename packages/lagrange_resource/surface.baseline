@@ -1,0 +1,19 @@
+# Surface rows of this package (platform/FR-040, FR-041, FR-042); they only shrink.
+unused Lagrange.Resource.Effects.Info.declares?/1
+unused Lagrange.Resource.Effects.applies?/3
+unused Lagrange.Resource.Effects.entry/5
+unused Lagrange.Resource.Effects.outbox/0
+unused Lagrange.Resource.Objectives.edits/1
+unused Lagrange.Resource.Objectives.funnel_store/0
+unused Lagrange.Resource.Span.keys/0
+unused Lagrange.Resource.Span.outcome/1
+unused Lagrange.Resource.Span.report_tenant/1
+unused Lagrange.Resource.TenantIsolation.module/1
+unused Lagrange.Resource.Verification.Ensure.verify/4
+unused Lagrange.Resource.Verification.Info.ensures/1
+unused Lagrange.Scope.from_session/2
+unused Lagrange.Verification.Runtime.mode/0
+unused Lagrange.Verification.Runtime.record/1
+env lib/lagrange/config.ex 3
+env lib/lagrange/resource/platform_repo.ex 1
+dslerror lib/lagrange/resource/tenant_owned/transformers/add_tenancy.ex 1

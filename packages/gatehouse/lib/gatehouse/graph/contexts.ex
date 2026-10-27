@@ -2,14 +2,15 @@ defmodule Gatehouse.Graph.Contexts do
   @moduledoc """
   The context declaration: each context's layer, `rank`, `exports` and
   directory, as `{name, opts}` pairs or a map of them. A name is a module or
-  a segment under the graph's namespace.
+  a segment under the graph's namespace, or under each of a list of them.
   """
 
   @doc "`contexts` as a map of name to a map of its options."
   def normalize(contexts), do: Map.new(contexts, fn {name, opts} -> {name, Map.new(opts)} end)
 
-  @doc "The module a context `name` stands for: itself, or `namespace.name`."
+  @doc "The module a context `name` stands for: itself, or `namespace.name`, the first namespace of a list."
   def module(name, _namespace) when is_atom(name), do: name
+  def module(name, [namespace | _]), do: module(name, namespace)
   def module(name, nil), do: Module.concat([name])
   def module(name, namespace), do: Module.concat(namespace, name)
 
@@ -39,10 +40,13 @@ defmodule Gatehouse.Graph.Contexts do
   def owner(module, contexts, namespace) do
     parts = Module.split(module)
 
-    contexts
-    |> Enum.map(&elem(&1, 0))
-    |> Enum.filter(&List.starts_with?(parts, Module.split(module(&1, namespace))))
-    |> Enum.max_by(&length(Module.split(module(&1, namespace))), fn -> nil end)
+    for {name, _} <- contexts,
+        prefix <- Enum.map(List.wrap(namespace || [nil]), &Module.split(module(name, &1))),
+        List.starts_with?(parts, prefix) do
+      {name, length(prefix)}
+    end
+    |> Enum.max_by(&elem(&1, 1), fn -> {nil, 0} end)
+    |> elem(0)
   end
 
   @doc "Each listed export of `contexts` that is not in `named`, sorted."

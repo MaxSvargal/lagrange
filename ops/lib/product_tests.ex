@@ -11,7 +11,7 @@ defmodule Ops.ProductTests do
   against `dir/_build/test/idle_db.tsv` when a full run wrote it),
   `machine_global_sync N` (`testing/FR-028`, when `dir/test/shares.exs`
   declares the shared resources), `polls N` (`testing/FR-047`: the lines
-  `AxonnGen.TestHygiene`'s `polls` row matches), `browser_acts N` (`verification/FR-062`: the
+  `LagrangeGen.TestHygiene`'s `polls` row matches), `browser_acts N` (`verification/FR-062`: the
   journey acts that run in a browser), `framework_ids N` (`testing/FR-022`: the
   test files that tag a requirement a framework capability holds) and `wall N` (seconds).
   """
@@ -28,19 +28,19 @@ defmodule Ops.ProductTests do
   ]
 
   @forms [
-    companion: ~r/^[ \t]*use\s+Axonn\.Examples\b/m,
-    derived: ~r/^[ \t]*use\s+AxonnWeb\.Surface\.Test\b/m,
-    journey: ~r/^[ \t]*use\s+AxonnWeb\.Journey\b/m,
-    engine_kit: ~r/^[ \t]*use\s+Axonn\.Engine\.Test\.Case\b/m,
+    companion: ~r/^[ \t]*use\s+Lagrange\.Examples\b/m,
+    derived: ~r/^[ \t]*use\s+LagrangeWeb\.Surface\.Test\b/m,
+    journey: ~r/^[ \t]*use\s+LagrangeWeb\.Journey\b/m,
+    engine_kit: ~r/^[ \t]*use\s+Lagrange\.Engine\.Test\.Case\b/m,
     conformance: ~r/^[ \t]*use\s+[\w.]*Conformance\b/m
   ]
-  @smoke ~r/^[ \t]*use\s+AxonnWeb\.Journey\s*,[^\n]*\bsmoke:\s*true/m
+  @smoke ~r/^[ \t]*use\s+LagrangeWeb\.Journey\s*,[^\n]*\bsmoke:\s*true/m
   @browser ~r/^[ \t]*(@moduletag\s+(:playwright\b|\[?[^\n]*\bplaywright:\s*true)|use\s+AxonnWeb\.BrowserCase\b)/m
   @slow_tag ~r/^[ \t]*@moduletag\s+[^\n]*\bslow:\s*"[^"]*\S[^"]*"/m
   @grader ~r{(^|/)openspec/changes/[^/]+/contract/}
   @source_reads %{
     "test/promoted/split_the_kit_into_generator_and_runtime/split_the_kit_into_generator_and_runtime_test.exs" =>
-      "`platform/FR-014` reads `axonn_app` and `axonn_gen` source; it was outside this check while they lived under `packages/`"
+      "`platform/FR-014` reads `lagrange_app` and `lagrange_gen` source; it was outside this check while they lived under `packages/`"
   }
   @source_read ~r/\b(File\.(read!?|stream!|ls!?|exists\?|regular\?)|Path\.wildcard)\(/
   @tree ~S{(lib|test|dev)(/|"|\b)}
@@ -59,7 +59,7 @@ defmodule Ops.ProductTests do
   @top_sync ~r/^ {0,2}use\s+[\w.]+.*\basync:\s*false/
   @sync_reason ~r/^\s*#\s*Sync:\s*(.*)$/
   @shares_tag ~r/^[ \t]*@moduletag\s+[^\n]*\bshares:/m
-  @claim_reach ~r/^[ \t]*use\s+(Axonn\.DataCase|AxonnTestKit\.Shares|AxonnWeb\.ConnCase|AxonnAdminWeb\.ConnCase)\b/m
+  @claim_reach ~r/^[ \t]*use\s+(Axonn\.DataCase|LagrangeTestKit\.Shares|AxonnWeb\.ConnCase|AxonnAdminWeb\.ConnCase)\b/m
 
   @case_templates [:ConnCase, :DataCase]
 
@@ -96,7 +96,7 @@ defmodule Ops.ProductTests do
   module a product app's `lib` or test support defines other than its
   `ConnCase` or `DataCase`.
   `:browser`: a module that drives a browser outside a
-  `use AxonnWeb.Journey, smoke: true`. `:source_read`: a line that reads, or binds for a read, a
+  `use LagrangeWeb.Journey, smoke: true`. `:source_read`: a line that reads, or binds for a read, a
   path under an app's or package's `lib/`, `test/` or `dev/` (`testing/FR-026`).
   `root:` is the repository root, found from this file when absent.
   """
@@ -253,7 +253,7 @@ defmodule Ops.ProductTests do
         do: {file, count}
   end
 
-  defp poll_count(source), do: length(AxonnGen.TestHygiene.findings(source, [:polls]))
+  defp poll_count(source), do: length(LagrangeGen.TestHygiene.findings(source, [:polls]))
 
   @doc """
   Every finding over `dir`: each count over its row in `dir/test.ceiling`,
@@ -351,7 +351,7 @@ defmodule Ops.ProductTests do
                 file: file,
                 line: line_of(source, hd(hit)),
                 detail:
-                  "declares `shares:` but uses no claiming case template nor AxonnTestKit.Shares, " <>
+                  "declares `shares:` but uses no claiming case template nor LagrangeTestKit.Shares, " <>
                     "so nothing claims them"
               }
 

@@ -1,0 +1,23 @@
+# The API of this package (platform/FR-061): `mix gatehouse.api --write` rewrites it.
+fun LagrangeCanvas.Fold.ClassExpression.express/4
+fun LagrangeCanvas.Fold.Scanner.mark/1
+fun LagrangeCanvas.Fold.Scanner.marker/0
+fun LagrangeCanvas.Fold.Scanner.starts/1
+fun LagrangeCanvas.Fold.fold/3
+fun LagrangeCanvas.Fold.missed/3
+fun LagrangeCanvas.Vocabulary.admissible?/1
+fun LagrangeCanvas.Vocabulary.asset_id/1
+fun LagrangeCanvas.Vocabulary.check/2
+fun LagrangeCanvas.Vocabulary.content/0
+fun LagrangeCanvas.Vocabulary.insert/1
+fun LagrangeCanvas.Vocabulary.move/1
+fun LagrangeCanvas.Vocabulary.placed_asset/2
+fun LagrangeCanvas.Vocabulary.properties/0
+fun LagrangeCanvas.Vocabulary.reduce/2
+fun LagrangeCanvas.Vocabulary.rich_text/1
+fun LagrangeCanvas.Vocabulary.token/1
+fun LagrangeCanvas.Vocabulary.writes/0
+module LagrangeCanvas.Fold
+module LagrangeCanvas.Fold.ClassExpression
+module LagrangeCanvas.Fold.Scanner
+module LagrangeCanvas.Vocabulary

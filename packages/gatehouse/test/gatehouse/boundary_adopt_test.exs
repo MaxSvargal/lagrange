@@ -135,12 +135,12 @@ defmodule Gatehouse.BoundaryAdoptTest do
       sources = %{"lib/engine.ex" => text, "lib/x.ex" => "defmodule App.Engine.X do\nend\n"}
       found = [{"App.Engine", "lib/engine.ex"}, {"App.Engine.X", "lib/x.ex"}]
 
-      plan = BoundaryAdopt.plan(found, sources, wrapper: "Axonn.Domain")
+      plan = BoundaryAdopt.plan(found, sources, wrapper: "Lagrange.Domain")
 
       assert BoundaryAdopt.apply_edits(text, plan.edits) == """
              defmodule App.Engine do
                @moduledoc "x"
-               use Axonn.Domain,
+               use Lagrange.Domain,
                  ash: [extensions: [AshJsonApi.Domain]],
                  boundary: [check: [in: false, out: false]]
 
@@ -157,7 +157,7 @@ defmodule Gatehouse.BoundaryAdoptTest do
       resource = %{"lib/r.ex" => "defmodule R do\n  use Ash.Resource\nend\n"}
 
       assert %{edits: [], unplaced: [{"R", "lib/r.ex", _}]} =
-               BoundaryAdopt.plan([{"R", "lib/r.ex"}], resource, wrapper: "Axonn.Domain")
+               BoundaryAdopt.plan([{"R", "lib/r.ex"}], resource, wrapper: "Lagrange.Domain")
     end
   end
 

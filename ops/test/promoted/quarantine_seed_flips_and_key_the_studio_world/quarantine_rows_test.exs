@@ -4,7 +4,7 @@ defmodule Axonn.Promoted.QuarantineSeedFlipsAndKeyTheStudioWorld.QuarantineRowsT
 
   @root Path.expand("../../../..", __DIR__)
   @dirs ["apps/axonn", "apps/axonn_web", "apps/axonn_admin"] ++
-          ~w(packages/axonn_engine packages/axonn_model_access packages/axonn_platform packages/axonn_resource)
+          ~w(packages/lagrange_engine packages/lagrange_model_access packages/lagrange_platform packages/lagrange_resource)
 
   @tag subject: "testing/FR-050/S3/every-app-package-holds-quarantine-row"
   test "every app and package holds a quarantine row and is within it" do

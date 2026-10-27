@@ -33,8 +33,8 @@ defmodule Axonn.Promoted.PortAxonnOntoTheFramework.LayerBoundaryTest do
   end
 
   @contexts %{
-    "Billing" => [layer: :l1, exports: [Axonn.Billing]],
-    "Engine" => [layer: :l2, exports: [Axonn.Engine]],
+    "Billing" => [layer: :l1, exports: [Lagrange.Billing]],
+    "Engine" => [layer: :l2, exports: [Lagrange.Engine]],
     "Design" => [layer: :l3, exports: [Axonn.Design.Page]]
   }
 
@@ -48,12 +48,12 @@ defmodule Axonn.Promoted.PortAxonnOntoTheFramework.LayerBoundaryTest do
     write!(
       root,
       "apps/axonn/lib/axonn/billing.ex",
-      "defmodule Axonn.Billing do\n  def charge, do: :ok\nend\n"
+      "defmodule Lagrange.Billing do\n  def charge, do: :ok\nend\n"
     )
 
     write!(root, "apps/axonn/lib/axonn/billing/ledger.ex", """
-    defmodule Axonn.Billing.Ledger do
-      def write, do: Axonn.Billing.charge()
+    defmodule Lagrange.Billing.Ledger do
+      def write, do: Lagrange.Billing.charge()
     end
     """)
 
@@ -65,8 +65,8 @@ defmodule Axonn.Promoted.PortAxonnOntoTheFramework.LayerBoundaryTest do
 
     write!(root, "apps/axonn/lib/axonn/design/checkout.ex", """
     defmodule Axonn.Design.Checkout do
-      def ok, do: Axonn.Billing.charge()
-      def bad, do: Axonn.Billing.Ledger.write()
+      def ok, do: Lagrange.Billing.charge()
+      def bad, do: Lagrange.Billing.Ledger.write()
       def own, do: Axonn.Design.Page
     end
     """)
@@ -77,7 +77,7 @@ defmodule Axonn.Promoted.PortAxonnOntoTheFramework.LayerBoundaryTest do
 
     write!(root, "apps/axonn/lib/axonn/design/checkout.ex", """
     defmodule Axonn.Design.Checkout do
-      def ok, do: Axonn.Billing.charge()
+      def ok, do: Lagrange.Billing.charge()
     end
     """)
   end
@@ -97,7 +97,7 @@ defmodule Axonn.Promoted.PortAxonnOntoTheFramework.LayerBoundaryTest do
     violating!(root)
 
     assert @layers.violations(root, declaration(:report), @contexts) == [
-             {:private, "apps/axonn/lib/axonn/design/checkout.ex", Axonn.Billing.Ledger}
+             {:private, "apps/axonn/lib/axonn/design/checkout.ex", Lagrange.Billing.Ledger}
            ]
   end
 
@@ -108,10 +108,10 @@ defmodule Axonn.Promoted.PortAxonnOntoTheFramework.LayerBoundaryTest do
     platform!(root)
 
     write!(root, "apps/axonn/lib/axonn/engine/runner.ex", """
-    defmodule Axonn.Engine.Runner do
+    defmodule Lagrange.Engine.Runner do
       alias Axonn.Design.Page
       def page, do: Page
-      def ledger, do: Axonn.Billing.Ledger.write()
+      def ledger, do: Lagrange.Billing.Ledger.write()
     end
     """)
 
@@ -142,7 +142,7 @@ defmodule Axonn.Promoted.PortAxonnOntoTheFramework.LayerBoundaryTest do
     {output, status} = run_check(root, :report)
 
     assert status == 0, output
-    assert output =~ "Axonn.Billing.Ledger"
+    assert output =~ "Lagrange.Billing.Ledger"
     assert output =~ ~r/^layer violations: 1$/m, output
   end
 

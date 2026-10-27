@@ -3,8 +3,8 @@
 - **Status:** accepted
 - **Date:** 2026-09-04
 - **Produced by:** `move-what-is-not-the-cli-out-of-the-cli`, design decision D6
-- **Applies to:** `Axonn.ModelAccess.Backend.DelegatedCli` and its submodules,
-  `Axonn.ModelAccess`, and every module outside
+- **Applies to:** `Lagrange.ModelAccess.Backend.DelegatedCli` and its submodules,
+  `Lagrange.ModelAccess`, and every module outside
   `Axonn.Agents.Roles.Model.Delegated.Cli` that reads them
 - **Replaces:** the "Model provider access" Technology Constraint in
   `openspec/principles.md`
@@ -47,7 +47,7 @@ were not its own**: the platform's no-output deadline, the funding-source
 vocabulary, the usage-accounting shape, the invocation-identity origins, and the
 parser for the CLI's event stream. Nine modules that are not the driver reached
 *through a backend adapter* to get concepts that belong to the platform —
-`Axonn.Metering` asked a CLI adapter what a funding source is; `Axonn.Design`'s
+`Lagrange.Metering` asked a CLI adapter what a funding source is; `Axonn.Design`'s
 port asked it how to read a text delta.
 
 That is a different failure from the one the constraint describes, and the

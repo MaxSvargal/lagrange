@@ -1,0 +1,26 @@
+# lagrange_test_kit usage rules
+
+- Reach for the kit's surface only: the entries in `LagrangeTestKit.surface/0`,
+  tabled in the README. Any other `LagrangeTestKit.*` function is internal, and
+  the framework's `package_surface` step refuses a new call to one in a test.
+- Use the product's case: `use MyApp.DataCase, async: true` built on
+  `use LagrangeTestKit.DataCase, repo: MyApp.Repo`, and `ConnCase` on
+  `use LagrangeTestKit.ConnCase, endpoint: ...`. Every test is `async: true`.
+- Configuration: `with_config(app, key: value)` or the `config:` tag, never
+  `Application.put_env`. Lib code reads it through `LagrangeApp.Config.get_env/3`.
+- OS variables: `with_env(%{"NAME" => "value"})` or the `env:` tag, never
+  `System.put_env`. Lib code reads them through `LagrangeApp.Env.get/2`.
+- Time: `freeze/1` and `advance/1`, never `Process.sleep` or
+  `DateTime.add(DateTime.utc_now(), ...)`. Lib code reads `LagrangeApp.Clock.now/0`.
+- Waiting: `listen/1` before the action, then `assert_event/2` or
+  `refute_event/2` on the telemetry event the code emits. Never poll.
+- Ports: name each port's behaviour in `config :lagrange_test_kit, ports: [...]`,
+  read it through `LagrangeApp.Port.impl/2`, and fake it with `stub_port/2`
+  (a module) or `expect_port/3` (a function and a call count, checked when
+  the test ends).
+- Rows: `seed!(Resource, attrs)` writes a row through `Ash.Seed` with a sample
+  for every required attribute; walk an action only when it is under test.
+- A flaky test: `@tag quarantine: {"owner", ~D[YYYY-MM-DD]}`, never a retry
+  or a deleted test.
+- `test/test_helper.exs` calls `LagrangeTestKit.start/1` instead of
+  `ExUnit.start/1`, naming the suite's tiers with `tiers:`.

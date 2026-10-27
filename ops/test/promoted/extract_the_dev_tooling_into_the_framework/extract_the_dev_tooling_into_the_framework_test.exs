@@ -325,14 +325,14 @@ defmodule Axonn.Promoted.ExtractTheDevToolingIntoTheFramework.TestSelectionTest 
   @tag scenario: "testing/FR-064/S2"
   test "the kit attaches the recorder from its optional dependency, and no helper path-loads it" do
     helpers = tracked(["packages/*/test/test_helper.exs"])
-    kit = tracked(["packages/axonn_test_kit/lib"])
+    kit = tracked(["packages/lagrange_test_kit/lib"])
 
     for file <- helpers ++ kit do
       refute read(file) =~ ~r{ops/lib/test_closure/recorder\.ex|Ops\.TestClosure\.Recorder}, file
     end
 
-    assert read("packages/axonn_test_kit/lib/axonn_test_kit.ex") =~ "Gatehouse.Tests.Recorder"
-    assert read("packages/axonn_test_kit/mix.exs") =~ ~r/\{:gatehouse,[^}]*optional:\s*true/
+    assert read("packages/lagrange_test_kit/lib/lagrange_test_kit.ex") =~ "Gatehouse.Tests.Recorder"
+    assert read("packages/lagrange_test_kit/mix.exs") =~ ~r/\{:gatehouse,[^}]*optional:\s*true/
   end
 
   @tag scenario: "testing/FR-064/S3"

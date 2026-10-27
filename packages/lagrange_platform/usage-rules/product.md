@@ -1,0 +1,62 @@
+# Product declaration
+
+A release serves one product, a module that `use`s `Lagrange.Product` and is
+named by `config :lagrange_platform, product: MyApp.Product`.
+
+```elixir
+defmodule MyApp.Product do
+  use Lagrange.Product
+
+  identity do
+    name("My App")
+    theme(:my_app)
+    currency(:usd)
+    payments(LagrangePayments.Providers.Stripe)
+  end
+
+  notifications do
+    subject(:report_ready, sender: MyApp.Senders.ReportReady, default: true)
+  end
+
+  guidance do
+    kind(:onboarding)
+  end
+
+  meters do
+    meter(:input_tokens, unit: :token)
+    meter(:storage, unit: :megabyte)
+  end
+
+  inbound do
+    source(:telegram, verifier: MyApp.Inbound.Telegram)
+  end
+
+  capabilities do
+    capability(:app_hosting)
+  end
+end
+```
+
+- `identity` needs `name` and `currency`. `payments` names an
+  `LagrangePayments.Provider`; left out, billing takes the first provider offered in the currency. `home` is where a person lands after picking,
+  joining or creating an organization (default `"/"`).
+- A meter's unit is one of `Lagrange.Product.units/0` (`:token`, `:request`,
+  `:megabyte`).
+- Never declare a subject or guidance kind the platform owns
+  (`Lagrange.Product.platform_subjects/0`, such as `:member_joined`).
+- Declare each subject, kind, meter and source once. A duplicate, an
+  unknown unit, a platform-owned name or a module that does not exist fails
+  the product's compilation.
+- A source's `verifier` implements `Lagrange.Webhooks.Inbound`.
+
+## Read it through `Declaration`
+
+```elixir
+Lagrange.Product.Declaration.meters()
+Lagrange.Product.Declaration.sender(:report_ready)
+```
+
+- Platform code reads the declaration through `Lagrange.Product.Declaration`,
+  cached at boot. Never name the product module in platform code.
+- `Lagrange.Product.Info` reads a given product module; use it in tooling and
+  tests, not in a request path.

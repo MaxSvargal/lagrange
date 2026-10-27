@@ -6,7 +6,7 @@ defmodule Ops.TierLanes do
 
   @root Path.expand("../..", __DIR__)
   @sources [
-    {AxonnTestKit.Tiers.Generic, "packages/axonn_test_kit/lib/axonn_test_kit/tiers.exs"},
+    {LagrangeTestKit.Tiers.Generic, "packages/lagrange_test_kit/lib/lagrange_test_kit/tiers.exs"},
     {Ops.Tiers, "ops/tiers.exs"}
   ]
 

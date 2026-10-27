@@ -29,7 +29,7 @@ engine speaks the builder's vocabulary.
    builder's L3 capability. If a second product ever needs it, it moves to
    a package both depend on, not back into the core.
 3. **A product extends the platform only through its declaration.** The
-   product declares, in one Spark DSL (`use Axonn.Product`), its identity
+   product declares, in one Spark DSL (`use Lagrange.Product`), its identity
    (name, theme, currency, payment provider), notification subjects,
    guidance kinds, meters and inbound webhook sources. A platform service
    never enumerates one product's facts. The declaration is checked when

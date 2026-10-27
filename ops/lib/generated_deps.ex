@@ -5,7 +5,7 @@ defmodule Ops.GeneratedDeps do
   """
 
   @var "AXONN_GENERATED_DEPS"
-  @fill ~S[Axonn.TestKit.GeneratedApp.fill_cache!() |> Enum.each(&IO.puts("generated deps: " <> &1))]
+  @fill ~S[Lagrange.TestKit.GeneratedApp.fill_cache!() |> Enum.each(&IO.puts("generated deps: " <> &1))]
 
   @doc "The variable that names the run's cache to a lane."
   def var, do: @var

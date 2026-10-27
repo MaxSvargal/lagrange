@@ -112,29 +112,29 @@ defmodule Ops.DiffScopeTest do
     assert plan(
              "ash_codegen",
              [
-               "packages/axonn_engine/lib/axonn/engine/run_event.ex",
+               "packages/lagrange_engine/lib/lagrange/engine/run_event.ex",
                "apps/axonn/priv/resource_snapshots/repo/x/1.json",
-               "packages/axonn_engine/priv/repo/migrations/1_a.exs",
+               "packages/lagrange_engine/priv/repo/migrations/1_a.exs",
                "apps/axonn_web/lib/b.ex"
              ],
              read
-           ) == {:run, ["apps/axonn", "packages/axonn_engine"]}
+           ) == {:run, ["apps/axonn", "packages/lagrange_engine"]}
 
     assert plan("ash_codegen", ["config/config.exs"], read) == {:run, []}
-    assert plan("ash_codegen", ["packages/axonn_resource/lib/a.ex"], read) == :skip
+    assert plan("ash_codegen", ["packages/lagrange_resource/lib/a.ex"], read) == :skip
   end
 
   @tag subject: "Ops.DiffScope/migrations-check-runs-on-migrations"
   test "migrations.check runs when a migration or the task changed" do
     read = fn _ -> {:ok, ""} end
-    migration = "packages/axonn_platform/priv/repo/migrations/1_a.exs"
+    migration = "packages/lagrange_platform/priv/repo/migrations/1_a.exs"
 
     assert plan("migrations.check", [migration], read) == {:run, []}
 
     assert plan("migrations.check", ["apps/axonn/dev/mix_tasks/migrations.check.ex"], read) ==
              {:run, []}
 
-    assert plan("migrations.check", ["packages/axonn_platform/lib/a.ex"], read) == :skip
+    assert plan("migrations.check", ["packages/lagrange_platform/lib/a.ex"], read) == :skip
   end
 
   @tag subject: "Ops.DiffScope/lint-template-comments-runs-base"
@@ -142,7 +142,7 @@ defmodule Ops.DiffScopeTest do
     read = fn _ -> {:ok, ""} end
 
     for path <- [
-          "packages/axonn_gen/priv/base/lib/__app___web/router.ex.eex",
+          "packages/lagrange_gen/priv/base/lib/__app___web/router.ex.eex",
           "apps/axonn/priv/scaffold/AGENTS.md.eex",
           "apps/axonn/dev/mix_tasks/lint.template_comments.ex"
         ] do
@@ -203,7 +203,7 @@ defmodule Ops.DiffScopeTest do
   test "ansible-lint runs when the Ansible tree or its script changes" do
     read = fn _ -> {:ok, ""} end
 
-    assert plan("ansible_lint", ["packages/axonn_host/priv/ansible/roles/base/tasks/main.yml"], read) ==
+    assert plan("ansible_lint", ["packages/lagrange_host/priv/ansible/roles/base/tasks/main.yml"], read) ==
              {:run, []}
 
     assert plan("ansible_lint", ["ops/scripts/ansible-lint.sh"], read) == {:run, []}
@@ -285,7 +285,7 @@ defmodule Ops.DiffScopeTest do
 
     assert plan("lint.max_runs", ["apps/axonn/test/a_test.exs"], read) == {:run, []}
 
-    assert plan("lint.max_runs", ["packages/axonn_resource/test/b_test.exs"], read) ==
+    assert plan("lint.max_runs", ["packages/lagrange_resource/test/b_test.exs"], read) ==
              {:run, []}
 
     assert plan("lint.max_runs", ["apps/axonn/max_runs.ceiling"], read) == {:run, []}
@@ -299,9 +299,9 @@ defmodule Ops.DiffScopeTest do
     for path <- [
           "mix.exs",
           "mix.lock",
-          "packages/axonn_resource/usage-rules.md",
-          "packages/axonn_resource/usage-rules/examples.md",
-          "packages/axonn_gen/lib/mix/tasks/axonn.gen.app.ex",
+          "packages/lagrange_resource/usage-rules.md",
+          "packages/lagrange_resource/usage-rules/examples.md",
+          "packages/lagrange_gen/lib/mix/tasks/lagrange.gen.app.ex",
           ".claude/skills/axonn-framework/SKILL.md"
         ] do
       assert plan("usage_rules", [path], read) == {:run, []}, path
@@ -319,7 +319,7 @@ defmodule Ops.DiffScopeTest do
 
     for path <- [
           "apps/axonn/lib/axonn/hosting/project.ex",
-          "packages/axonn_resource/lib/axonn_resource.ex",
+          "packages/lagrange_resource/lib/lagrange_resource.ex",
           "ops/contexts.exs",
           "ops/lib/reference_layers.ex",
           "ops/lib/mix/tasks/ops.reference_layers.ex"
@@ -356,10 +356,10 @@ defmodule Ops.DiffScopeTest do
     read = fn _ -> {:ok, ""} end
 
     for path <- [
-          "packages/axonn_engine/lib/axonn/engine/run.ex",
-          "packages/axonn_engine/surface.baseline",
+          "packages/lagrange_engine/lib/lagrange/engine/run.ex",
+          "packages/lagrange_engine/surface.baseline",
           "apps/axonn_web/test/axonn_web/page_test.exs",
-          "packages/axonn_gen/lib/axonn_gen.ex",
+          "packages/lagrange_gen/lib/lagrange_gen.ex",
           "packages/gatehouse/lib/gatehouse/package_surface.ex",
           "ops/lib/kit_surface.ex"
         ] do

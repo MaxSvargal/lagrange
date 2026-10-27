@@ -13,7 +13,7 @@ defmodule Ops.JourneyActs do
   @tests "apps/axonn_web/test/axonn_web/{browser,journeys}/**/*_test.exs"
   @baseline "apps/axonn_web/test/journey_hooks.uncovered"
   @manifests (for env <- ~w(test dev) do
-                for app <- ~w(axonn_web axonn_web_kit),
+                for app <- ~w(axonn_web lagrange_web_kit),
                     do: "_build/#{env}/phoenix-colocated/#{app}/index.js"
               end)
   @verbs [:given, :actor, :visit, :fill, :press, :answer, :expect, :act]

@@ -37,7 +37,7 @@
     machine_shared: [
       AxonnWeb.BrowserCase,
       AxonnWeb.ResponsivenessConformance,
-      ~r/^\s*use\s+AxonnWeb\.Journey\s*,[^\n]*\bbrowser:\s*true\b/
+      ~r/^\s*use\s+LagrangeWeb\.Journey\s*,[^\n]*\bbrowser:\s*true\b/
     ],
     ports: "ops/engine_ports.exs",
     store: "axonn-test-passes",
@@ -71,7 +71,7 @@
   boundary: [
     baseline: "ops/baselines/boundary_opt_outs.tsv",
     apps: "{apps,packages}/*",
-    uses: ["Boundary", "Axonn.Domain"],
+    uses: ["Boundary", "Lagrange.Domain"],
     exemptions: "ops/baselines/boundary_exemptions.tsv",
     roots: "{apps,packages}/*"
   ],
@@ -81,21 +81,21 @@
     operator: [
       "ops/*.sh",
       "ops/{ansible,caddy,ci,deploy,dev,host,scripts}/**/*.sh",
-      "packages/axonn_host/priv/**/*.sh"
+      "packages/lagrange_host/priv/**/*.sh"
     ],
     scripts: [".claude/hooks/*.sh", ".loop/*.sh", "docker/*.sh"],
     accounts: [
       "ops/{host,deploy}/**/*.sh",
-      "packages/axonn_host/priv/bin/**/*.sh",
+      "packages/lagrange_host/priv/bin/**/*.sh",
       "ops/ansible/roles/*/tasks/**/*.yml",
-      "packages/axonn_host/priv/ansible/roles/*/tasks/**/*.yml"
+      "packages/lagrange_host/priv/ansible/roles/*/tasks/**/*.yml"
     ]
   ],
   graph: [
     layers: "ops/layers.exs",
     contexts: "ops/contexts.exs",
     baseline: "ops/baselines/domain_graph.tsv",
-    namespace: Axonn,
+    namespace: [Axonn, Lagrange],
     sources: [Ops.DomainGraph, Ops.ContextExports, Ops.ReferenceLayers]
   ],
   extensions: [Gatehouse.OpenSpec],

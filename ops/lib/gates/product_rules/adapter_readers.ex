@@ -7,22 +7,22 @@ defmodule Ops.Gates.ProductRules.AdapterReaders do
   import Ops.Gates.SourceRules, only: [lib: 0]
 
   @adapter_parts [
-    [:Axonn, :ModelAccess, :Cli, :Args],
-    [:Axonn, :ModelAccess, :Cli, :Env],
-    [:Axonn, :ModelAccess, :Cli, :Launch],
-    [:Axonn, :ModelAccess, :Cli, :Provenance]
+    [:Lagrange, :ModelAccess, :Cli, :Args],
+    [:Lagrange, :ModelAccess, :Cli, :Env],
+    [:Lagrange, :ModelAccess, :Cli, :Launch],
+    [:Lagrange, :ModelAccess, :Cli, :Provenance]
   ]
 
   @driver_paths [
-    "packages/axonn_model_access/lib/axonn/model_access/cli.ex",
-    "packages/axonn_model_access/lib/axonn/model_access/cli/stream.ex",
-    "packages/axonn_model_access/lib/axonn/model_access/backend.ex"
+    "packages/lagrange_model_access/lib/lagrange/model_access/cli.ex",
+    "packages/lagrange_model_access/lib/lagrange/model_access/cli/stream.ex",
+    "packages/lagrange_model_access/lib/lagrange/model_access/backend.ex"
   ]
 
-  @adapter_tree "packages/axonn_model_access/lib/axonn/model_access/cli/"
-  @engine_harness "packages/axonn_model_access/lib/axonn/model_access/engine_harness.ex"
+  @adapter_tree "packages/lagrange_model_access/lib/lagrange/model_access/cli/"
+  @engine_harness "packages/lagrange_model_access/lib/lagrange/model_access/engine_harness.ex"
   @permitted [
-    {"packages/axonn_model_access/lib/axonn/model_access/supervisor.ex", :warm, 0},
+    {"packages/lagrange_model_access/lib/lagrange/model_access/supervisor.ex", :warm, 0},
     {@engine_harness, :host_cli_version_meets_floor?, 0},
     {@engine_harness, :host_cli_version, 0},
     {@engine_harness, :minimum_version, 0},

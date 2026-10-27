@@ -1,0 +1,1643 @@
+# The API of this package (platform/FR-061): `mix gatehouse.api --write` rewrites it.
+callback Lagrange.Engine.Check.carried/1
+callback Lagrange.Engine.Check.escalation/2
+callback Lagrange.Engine.Check.failures/1
+callback Lagrange.Engine.Check.judge/2
+callback Lagrange.Engine.Check.recorded/1
+callback Lagrange.Engine.Flow.Step.cancel/2
+callback Lagrange.Engine.Flow.Step.compensate/2
+callback Lagrange.Engine.Flow.Step.estimate/2
+callback Lagrange.Engine.Flow.Step.run/2
+callback Lagrange.Engine.Flow.Step.status/2
+callback Lagrange.Engine.Flow.Step.version/0
+callback Lagrange.Engine.Harness.allow/3
+callback Lagrange.Engine.Harness.allows?/2
+callback Lagrange.Engine.Harness.block_deltas/1
+callback Lagrange.Engine.Harness.blocks/0
+callback Lagrange.Engine.Harness.classify_result/1
+callback Lagrange.Engine.Harness.command/0
+callback Lagrange.Engine.Harness.confine_egress/1
+callback Lagrange.Engine.Harness.decode/1
+callback Lagrange.Engine.Harness.driver/0
+callback Lagrange.Engine.Harness.escalation_ms/0
+callback Lagrange.Engine.Harness.event/1
+callback Lagrange.Engine.Harness.executable_evidence/0
+callback Lagrange.Engine.Harness.flush_interrupts/0
+callback Lagrange.Engine.Harness.fold/1
+callback Lagrange.Engine.Harness.grant/1
+callback Lagrange.Engine.Harness.grant_ceilings/1
+callback Lagrange.Engine.Harness.grants_held/0
+callback Lagrange.Engine.Harness.interrupt/1
+callback Lagrange.Engine.Harness.invoke_metered/5
+callback Lagrange.Engine.Harness.lifecycle/1
+callback Lagrange.Engine.Harness.lookup/1
+callback Lagrange.Engine.Harness.meets_version_floor?/0
+callback Lagrange.Engine.Harness.offline_driver/0
+callback Lagrange.Engine.Harness.put_stage/2
+callback Lagrange.Engine.Harness.reported_version/1
+callback Lagrange.Engine.Harness.result_line?/1
+callback Lagrange.Engine.Harness.revoke/1
+callback Lagrange.Engine.Harness.revoke_run/1
+callback Lagrange.Engine.Harness.spawning_tools/0
+callback Lagrange.Engine.Harness.spend/2
+callback Lagrange.Engine.Harness.start/1
+callback Lagrange.Engine.Harness.sub_agent_turns/1
+callback Lagrange.Engine.Harness.tenant_funded?/1
+callback Lagrange.Engine.Harness.tool_events/1
+callback Lagrange.Engine.Harness.tool_label/1
+callback Lagrange.Engine.Harness.version/0
+callback Lagrange.Engine.Harness.version_floor/0
+callback Lagrange.Engine.Invariant.check/1
+callback Lagrange.Engine.Invariant.code/0
+callback Lagrange.Engine.Invariant.repair/2
+callback Lagrange.Engine.Invariant.subjects/1
+callback Lagrange.Engine.Lifecycle.on_decision_expired/1
+callback Lagrange.Engine.Lifecycle.on_fork/3
+callback Lagrange.Engine.Lifecycle.on_pause/2
+callback Lagrange.Engine.Lifecycle.on_run_ended/2
+callback Lagrange.Engine.Lifecycle.pausable/3
+callback Lagrange.Engine.Lifecycle.paused_items/2
+callback Lagrange.Engine.Lifecycle.queue_held_brief/2
+callback Lagrange.Engine.Lifecycle.resume_item/3
+callback Lagrange.Engine.Lifecycle.resumed_input/3
+callback Lagrange.Engine.Lifecycle.send_held_brief_now/5
+callback Lagrange.Engine.Lifecycle.start_held_brief/2
+callback Lagrange.Engine.Mcp.Scope.tools/1
+callback Lagrange.Engine.Meter.paid_plan?/1
+callback Lagrange.Engine.Meter.period_standing/1
+callback Lagrange.Engine.Meter.plan/1
+callback Lagrange.Engine.Meter.plans/0
+callback Lagrange.Engine.Meter.record_spend_authorization/1
+callback Lagrange.Engine.Meter.run_spend/1
+callback Lagrange.Engine.Meter.spend_authorizations!/1
+callback Lagrange.Engine.Meter.token_units/0
+callback Lagrange.Engine.Meter.usd_per_credit/0
+callback Lagrange.Engine.Models.accepts_effort?/2
+callback Lagrange.Engine.Models.bounds/1
+callback Lagrange.Engine.Models.builtin_tools/0
+callback Lagrange.Engine.Models.check/2
+callback Lagrange.Engine.Models.current_image_models/1
+callback Lagrange.Engine.Models.current_plan_caps!/1
+callback Lagrange.Engine.Models.current_tiers/1
+callback Lagrange.Engine.Models.effort_rank/1
+callback Lagrange.Engine.Models.efforts/0
+callback Lagrange.Engine.Models.image_aspects/0
+callback Lagrange.Engine.Models.image_sizes/0
+callback Lagrange.Engine.Models.launch_defaults/0
+callback Lagrange.Engine.Models.max_tokens_per_turn/1
+callback Lagrange.Engine.Models.pinned/0
+callback Lagrange.Engine.Models.problems/1
+callback Lagrange.Engine.Models.provider_id/2
+callback Lagrange.Engine.Models.rollback/3
+callback Lagrange.Engine.Models.selection/1
+callback Lagrange.Engine.Models.tier/1
+callback Lagrange.Engine.Models.tier_rank/1
+callback Lagrange.Engine.Models.tiers/0
+callback Lagrange.Engine.Models.usd_per_token/1
+callback Lagrange.Engine.Observer.live_registries/0
+callback Lagrange.Engine.Observer.live_states/2
+callback Lagrange.Engine.Observer.map_node/0
+callback Lagrange.Engine.Observer.method_worker/0
+callback Lagrange.Engine.Observer.methods/0
+callback Lagrange.Engine.Port.AgentRuns.cancel_run/2
+callback Lagrange.Engine.Port.AgentRuns.decode_message/2
+callback Lagrange.Engine.Port.AgentRuns.delete_thread/2
+callback Lagrange.Engine.Port.AgentRuns.latest_run/2
+callback Lagrange.Engine.Port.AgentRuns.latest_runs/2
+callback Lagrange.Engine.Port.AgentRuns.start_run/3
+callback Lagrange.Engine.Port.AgentRuns.subscribe/2
+callback Lagrange.Engine.Port.AgentRuns.supply_decision/3
+callback Lagrange.Engine.Port.AgentRuns.thread_history/2
+callback Lagrange.Engine.Port.AgentRuns.unsubscribe/1
+callback Lagrange.Engine.ProfileSource.effort/1
+callback Lagrange.Engine.ProfileSource.max_turns/0
+callback Lagrange.Engine.ProfileSource.tools/0
+callback Lagrange.Engine.Prompt.Fragments.fragments/0
+callback Lagrange.Engine.PromptSource.declared/1
+callback Lagrange.Engine.PromptSource.fields/0
+callback Lagrange.Engine.PromptSource.inputs/2
+callback Lagrange.Engine.PromptSource.links/1
+callback Lagrange.Engine.PromptSource.measures/2
+callback Lagrange.Engine.PromptSource.method_subjects/0
+callback Lagrange.Engine.PromptSource.methods/0
+callback Lagrange.Engine.PromptSource.partials/0
+callback Lagrange.Engine.PromptSource.preamble_assigns/0
+callback Lagrange.Engine.PromptSource.said/1
+callback Lagrange.Engine.Restorable.applied/1
+callback Lagrange.Engine.Restorable.failures/1
+callback Lagrange.Engine.Restorable.unwind/2
+callback Lagrange.Engine.Roles.PromptSections.section/2
+callback Lagrange.Engine.Roles.PromptSections.sections/0
+callback Lagrange.Engine.Roles.Role.decide/2
+callback Lagrange.Engine.Roles.Role.execute/3
+callback Lagrange.Engine.Roles.Role.job/0
+callback Lagrange.Engine.Roles.Role.plan/2
+callback Lagrange.Engine.Roles.Role.reads/0
+callback Lagrange.Engine.Roles.Role.role/0
+callback Lagrange.Engine.Roles.Role.self_check/3
+callback Lagrange.Engine.Store.artifact_key/1
+callback Lagrange.Engine.Store.get/2
+callback Lagrange.Engine.Store.head/2
+callback Lagrange.Engine.Store.put/4
+callback Lagrange.Engine.Store.put_stream/4
+callback Lagrange.Engine.Store.run_archive_key/2
+callback Lagrange.Engine.Store.stream_to/3
+callback Lagrange.Engine.Store.transcript_key/3
+callback Lagrange.Engine.Tenants.active/0
+callback Lagrange.Engine.Tenants.active?/1
+callback Lagrange.Engine.Tenants.ensure/2
+callback Lagrange.Engine.Tenants.fetch!/2
+callback Lagrange.Engine.Tenants.fetch/1
+callback Lagrange.Engine.Tenants.house_tenant_id/0
+callback Lagrange.Engine.Tenants.notify_run_failure/1
+callback Lagrange.Engine.Tenants.operator/1
+callback Lagrange.Engine.Tenants.operator_by_email/1
+callback Lagrange.Engine.Tool.call/3
+callback Lagrange.Engine.Tool.definition/1
+callback Lagrange.Engine.Tool.deterministic?/0
+callback Lagrange.Engine.Tool.estimate/2
+callback Lagrange.Engine.Tool.executor_id/0
+callback Lagrange.Engine.Tool.run/2
+callback Lagrange.Engine.Tool.run_scoped/0
+callback Lagrange.Engine.Tool.timeout/0
+callback Lagrange.Engine.Tool.version/0
+callback Lagrange.Engine.Workspace.attach_holder/3
+callback Lagrange.Engine.Workspace.backfill_holders/2
+callback Lagrange.Engine.Workspace.changed_since/3
+callback Lagrange.Engine.Workspace.checkpoint/2
+callback Lagrange.Engine.Workspace.create_environment/2
+callback Lagrange.Engine.Workspace.create_project/3
+callback Lagrange.Engine.Workspace.decide_host/2
+callback Lagrange.Engine.Workspace.destroy_sandbox/1
+callback Lagrange.Engine.Workspace.detach_holder/2
+callback Lagrange.Engine.Workspace.ensure_workspace_for/2
+callback Lagrange.Engine.Workspace.execute_in_sandbox/3
+callback Lagrange.Engine.Workspace.fetch_commit/3
+callback Lagrange.Engine.Workspace.git/3
+callback Lagrange.Engine.Workspace.grant_network/2
+callback Lagrange.Engine.Workspace.head/1
+callback Lagrange.Engine.Workspace.holder_attachment/2
+callback Lagrange.Engine.Workspace.keep/5
+callback Lagrange.Engine.Workspace.list_environments/1
+callback Lagrange.Engine.Workspace.list_installations/2
+callback Lagrange.Engine.Workspace.live_sandboxes/0
+callback Lagrange.Engine.Workspace.migration_version/1
+callback Lagrange.Engine.Workspace.open_host_requests/2
+callback Lagrange.Engine.Workspace.person_paths/1
+callback Lagrange.Engine.Workspace.person_ranges/2
+callback Lagrange.Engine.Workspace.pinned/1
+callback Lagrange.Engine.Workspace.platform_author/0
+callback Lagrange.Engine.Workspace.project/1
+callback Lagrange.Engine.Workspace.publish_ref/3
+callback Lagrange.Engine.Workspace.record_holder_restore/3
+callback Lagrange.Engine.Workspace.record_holder_sandbox/3
+callback Lagrange.Engine.Workspace.record_holder_start/3
+callback Lagrange.Engine.Workspace.record_host_request/2
+callback Lagrange.Engine.Workspace.registries/0
+callback Lagrange.Engine.Workspace.reserve_holder/3
+callback Lagrange.Engine.Workspace.restart_preview/1
+callback Lagrange.Engine.Workspace.restore/4
+callback Lagrange.Engine.Workspace.restore_holder/2
+callback Lagrange.Engine.Workspace.run_path/1
+callback Lagrange.Engine.Workspace.status/1
+callback Lagrange.Engine.Workspace.workspace_for/2
+callback Lagrange.Engine.Workspace.workspace_path/1
+dsl Lagrange.Engine.Executors.Model.Dsl entity model.role_options
+dsl Lagrange.Engine.Executors.Model.Dsl option model.role_options.role
+dsl Lagrange.Engine.Executors.Model.Dsl section model
+dsl Lagrange.Engine.Flow.Dsl.Extension entity flow.branch
+dsl Lagrange.Engine.Flow.Dsl.Extension entity flow.flow
+dsl Lagrange.Engine.Flow.Dsl.Extension entity flow.map
+dsl Lagrange.Engine.Flow.Dsl.Extension entity flow.map.step
+dsl Lagrange.Engine.Flow.Dsl.Extension entity flow.retire
+dsl Lagrange.Engine.Flow.Dsl.Extension entity flow.step
+dsl Lagrange.Engine.Flow.Dsl.Extension entity flow.wait
+dsl Lagrange.Engine.Flow.Dsl.Extension option flow.branch.description
+dsl Lagrange.Engine.Flow.Dsl.Extension option flow.branch.else
+dsl Lagrange.Engine.Flow.Dsl.Extension option flow.branch.label
+dsl Lagrange.Engine.Flow.Dsl.Extension option flow.branch.name
+dsl Lagrange.Engine.Flow.Dsl.Extension option flow.branch.shared?
+dsl Lagrange.Engine.Flow.Dsl.Extension option flow.branch.was
+dsl Lagrange.Engine.Flow.Dsl.Extension option flow.branch.when
+dsl Lagrange.Engine.Flow.Dsl.Extension option flow.flow.attempts
+dsl Lagrange.Engine.Flow.Dsl.Extension option flow.flow.description
+dsl Lagrange.Engine.Flow.Dsl.Extension option flow.flow.flow
+dsl Lagrange.Engine.Flow.Dsl.Extension option flow.flow.label
+dsl Lagrange.Engine.Flow.Dsl.Extension option flow.flow.name
+dsl Lagrange.Engine.Flow.Dsl.Extension option flow.flow.next
+dsl Lagrange.Engine.Flow.Dsl.Extension option flow.flow.parent
+dsl Lagrange.Engine.Flow.Dsl.Extension option flow.flow.shared?
+dsl Lagrange.Engine.Flow.Dsl.Extension option flow.flow.was
+dsl Lagrange.Engine.Flow.Dsl.Extension option flow.map.ask
+dsl Lagrange.Engine.Flow.Dsl.Extension option flow.map.attempts
+dsl Lagrange.Engine.Flow.Dsl.Extension option flow.map.description
+dsl Lagrange.Engine.Flow.Dsl.Extension option flow.map.inputs
+dsl Lagrange.Engine.Flow.Dsl.Extension option flow.map.label
+dsl Lagrange.Engine.Flow.Dsl.Extension option flow.map.max
+dsl Lagrange.Engine.Flow.Dsl.Extension option flow.map.max_concurrency
+dsl Lagrange.Engine.Flow.Dsl.Extension option flow.map.name
+dsl Lagrange.Engine.Flow.Dsl.Extension option flow.map.next
+dsl Lagrange.Engine.Flow.Dsl.Extension option flow.map.over
+dsl Lagrange.Engine.Flow.Dsl.Extension option flow.map.shared?
+dsl Lagrange.Engine.Flow.Dsl.Extension option flow.map.step.ask
+dsl Lagrange.Engine.Flow.Dsl.Extension option flow.map.step.attempts
+dsl Lagrange.Engine.Flow.Dsl.Extension option flow.map.step.compensate
+dsl Lagrange.Engine.Flow.Dsl.Extension option flow.map.step.deadline
+dsl Lagrange.Engine.Flow.Dsl.Extension option flow.map.step.description
+dsl Lagrange.Engine.Flow.Dsl.Extension option flow.map.step.ensures
+dsl Lagrange.Engine.Flow.Dsl.Extension option flow.map.step.every
+dsl Lagrange.Engine.Flow.Dsl.Extension option flow.map.step.executor
+dsl Lagrange.Engine.Flow.Dsl.Extension option flow.map.step.inputs
+dsl Lagrange.Engine.Flow.Dsl.Extension option flow.map.step.invariant
+dsl Lagrange.Engine.Flow.Dsl.Extension option flow.map.step.label
+dsl Lagrange.Engine.Flow.Dsl.Extension option flow.map.step.name
+dsl Lagrange.Engine.Flow.Dsl.Extension option flow.map.step.next
+dsl Lagrange.Engine.Flow.Dsl.Extension option flow.map.step.outcomes
+dsl Lagrange.Engine.Flow.Dsl.Extension option flow.map.step.pure
+dsl Lagrange.Engine.Flow.Dsl.Extension option flow.map.step.queue
+dsl Lagrange.Engine.Flow.Dsl.Extension option flow.map.step.requires
+dsl Lagrange.Engine.Flow.Dsl.Extension option flow.map.step.run
+dsl Lagrange.Engine.Flow.Dsl.Extension option flow.map.step.shared?
+dsl Lagrange.Engine.Flow.Dsl.Extension option flow.map.step.untested
+dsl Lagrange.Engine.Flow.Dsl.Extension option flow.map.step.variants
+dsl Lagrange.Engine.Flow.Dsl.Extension option flow.map.step.was
+dsl Lagrange.Engine.Flow.Dsl.Extension option flow.map.was
+dsl Lagrange.Engine.Flow.Dsl.Extension option flow.retire.name
+dsl Lagrange.Engine.Flow.Dsl.Extension option flow.retire.resume_at
+dsl Lagrange.Engine.Flow.Dsl.Extension option flow.step.ask
+dsl Lagrange.Engine.Flow.Dsl.Extension option flow.step.attempts
+dsl Lagrange.Engine.Flow.Dsl.Extension option flow.step.compensate
+dsl Lagrange.Engine.Flow.Dsl.Extension option flow.step.deadline
+dsl Lagrange.Engine.Flow.Dsl.Extension option flow.step.description
+dsl Lagrange.Engine.Flow.Dsl.Extension option flow.step.ensures
+dsl Lagrange.Engine.Flow.Dsl.Extension option flow.step.every
+dsl Lagrange.Engine.Flow.Dsl.Extension option flow.step.executor
+dsl Lagrange.Engine.Flow.Dsl.Extension option flow.step.inputs
+dsl Lagrange.Engine.Flow.Dsl.Extension option flow.step.invariant
+dsl Lagrange.Engine.Flow.Dsl.Extension option flow.step.label
+dsl Lagrange.Engine.Flow.Dsl.Extension option flow.step.name
+dsl Lagrange.Engine.Flow.Dsl.Extension option flow.step.next
+dsl Lagrange.Engine.Flow.Dsl.Extension option flow.step.outcomes
+dsl Lagrange.Engine.Flow.Dsl.Extension option flow.step.pure
+dsl Lagrange.Engine.Flow.Dsl.Extension option flow.step.queue
+dsl Lagrange.Engine.Flow.Dsl.Extension option flow.step.requires
+dsl Lagrange.Engine.Flow.Dsl.Extension option flow.step.run
+dsl Lagrange.Engine.Flow.Dsl.Extension option flow.step.shared?
+dsl Lagrange.Engine.Flow.Dsl.Extension option flow.step.untested
+dsl Lagrange.Engine.Flow.Dsl.Extension option flow.step.variants
+dsl Lagrange.Engine.Flow.Dsl.Extension option flow.step.was
+dsl Lagrange.Engine.Flow.Dsl.Extension option flow.wait.attempts
+dsl Lagrange.Engine.Flow.Dsl.Extension option flow.wait.deadline
+dsl Lagrange.Engine.Flow.Dsl.Extension option flow.wait.description
+dsl Lagrange.Engine.Flow.Dsl.Extension option flow.wait.every
+dsl Lagrange.Engine.Flow.Dsl.Extension option flow.wait.label
+dsl Lagrange.Engine.Flow.Dsl.Extension option flow.wait.name
+dsl Lagrange.Engine.Flow.Dsl.Extension option flow.wait.next
+dsl Lagrange.Engine.Flow.Dsl.Extension option flow.wait.on
+dsl Lagrange.Engine.Flow.Dsl.Extension option flow.wait.on_deadline
+dsl Lagrange.Engine.Flow.Dsl.Extension option flow.wait.shared?
+dsl Lagrange.Engine.Flow.Dsl.Extension option flow.wait.until
+dsl Lagrange.Engine.Flow.Dsl.Extension option flow.wait.was
+dsl Lagrange.Engine.Flow.Dsl.Extension option start_form.description
+dsl Lagrange.Engine.Flow.Dsl.Extension option start_form.title
+dsl Lagrange.Engine.Flow.Dsl.Extension section flow
+dsl Lagrange.Engine.Flow.Dsl.Extension section start_form
+dsl Lagrange.Engine.Flow.Observability entity observability.slo
+dsl Lagrange.Engine.Flow.Observability option observability.slo.p50
+dsl Lagrange.Engine.Flow.Observability option observability.slo.p90
+dsl Lagrange.Engine.Flow.Observability option observability.slo.p95
+dsl Lagrange.Engine.Flow.Observability option observability.slo.p99
+dsl Lagrange.Engine.Flow.Observability option observability.slo.success
+dsl Lagrange.Engine.Flow.Observability option observability.slo.target
+dsl Lagrange.Engine.Flow.Observability section observability
+dsl Lagrange.Engine.Pipeline.Dsl.Extension entity artifacts.artifact
+dsl Lagrange.Engine.Pipeline.Dsl.Extension entity artifacts.retired_artifact
+dsl Lagrange.Engine.Pipeline.Dsl.Extension entity causes.cause
+dsl Lagrange.Engine.Pipeline.Dsl.Extension entity checks.check
+dsl Lagrange.Engine.Pipeline.Dsl.Extension entity gates.gate
+dsl Lagrange.Engine.Pipeline.Dsl.Extension entity gates.gate.action
+dsl Lagrange.Engine.Pipeline.Dsl.Extension entity gates.gate.choose
+dsl Lagrange.Engine.Pipeline.Dsl.Extension entity gates.gate.input
+dsl Lagrange.Engine.Pipeline.Dsl.Extension entity pipeline.retired_stage
+dsl Lagrange.Engine.Pipeline.Dsl.Extension entity pipeline.stage
+dsl Lagrange.Engine.Pipeline.Dsl.Extension entity profile.layer
+dsl Lagrange.Engine.Pipeline.Dsl.Extension entity roles.pass
+dsl Lagrange.Engine.Pipeline.Dsl.Extension entity roles.retired_role
+dsl Lagrange.Engine.Pipeline.Dsl.Extension entity roles.role
+dsl Lagrange.Engine.Pipeline.Dsl.Extension entity routes.route
+dsl Lagrange.Engine.Pipeline.Dsl.Extension entity tools.tool
+dsl Lagrange.Engine.Pipeline.Dsl.Extension option artifacts.artifact.cast
+dsl Lagrange.Engine.Pipeline.Dsl.Extension option artifacts.artifact.description
+dsl Lagrange.Engine.Pipeline.Dsl.Extension option artifacts.artifact.diff
+dsl Lagrange.Engine.Pipeline.Dsl.Extension option artifacts.artifact.durable
+dsl Lagrange.Engine.Pipeline.Dsl.Extension option artifacts.artifact.extract
+dsl Lagrange.Engine.Pipeline.Dsl.Extension option artifacts.artifact.fingerprint
+dsl Lagrange.Engine.Pipeline.Dsl.Extension option artifacts.artifact.label
+dsl Lagrange.Engine.Pipeline.Dsl.Extension option artifacts.artifact.name
+dsl Lagrange.Engine.Pipeline.Dsl.Extension option artifacts.artifact.preview
+dsl Lagrange.Engine.Pipeline.Dsl.Extension option artifacts.artifact.reason
+dsl Lagrange.Engine.Pipeline.Dsl.Extension option artifacts.artifact.reuse
+dsl Lagrange.Engine.Pipeline.Dsl.Extension option artifacts.artifact.stored
+dsl Lagrange.Engine.Pipeline.Dsl.Extension option artifacts.artifact.supplied
+dsl Lagrange.Engine.Pipeline.Dsl.Extension option artifacts.retired_artifact.description
+dsl Lagrange.Engine.Pipeline.Dsl.Extension option artifacts.retired_artifact.label
+dsl Lagrange.Engine.Pipeline.Dsl.Extension option artifacts.retired_artifact.name
+dsl Lagrange.Engine.Pipeline.Dsl.Extension option causes.cause.description
+dsl Lagrange.Engine.Pipeline.Dsl.Extension option causes.cause.label
+dsl Lagrange.Engine.Pipeline.Dsl.Extension option causes.cause.name
+dsl Lagrange.Engine.Pipeline.Dsl.Extension option causes.cause.shared?
+dsl Lagrange.Engine.Pipeline.Dsl.Extension option checks.check.blocking
+dsl Lagrange.Engine.Pipeline.Dsl.Extension option checks.check.hold_at
+dsl Lagrange.Engine.Pipeline.Dsl.Extension option checks.check.implementation
+dsl Lagrange.Engine.Pipeline.Dsl.Extension option checks.check.judges
+dsl Lagrange.Engine.Pipeline.Dsl.Extension option checks.check.name
+dsl Lagrange.Engine.Pipeline.Dsl.Extension option checks.check.records
+dsl Lagrange.Engine.Pipeline.Dsl.Extension option checks.check.refuses_on
+dsl Lagrange.Engine.Pipeline.Dsl.Extension option checks.check.send_back
+dsl Lagrange.Engine.Pipeline.Dsl.Extension option gates.gate.action.effect
+dsl Lagrange.Engine.Pipeline.Dsl.Extension option gates.gate.action.inputs
+dsl Lagrange.Engine.Pipeline.Dsl.Extension option gates.gate.action.label
+dsl Lagrange.Engine.Pipeline.Dsl.Extension option gates.gate.action.name
+dsl Lagrange.Engine.Pipeline.Dsl.Extension option gates.gate.action.style
+dsl Lagrange.Engine.Pipeline.Dsl.Extension option gates.gate.answer
+dsl Lagrange.Engine.Pipeline.Dsl.Extension option gates.gate.as
+dsl Lagrange.Engine.Pipeline.Dsl.Extension option gates.gate.choose.default
+dsl Lagrange.Engine.Pipeline.Dsl.Extension option gates.gate.choose.from
+dsl Lagrange.Engine.Pipeline.Dsl.Extension option gates.gate.choose.label
+dsl Lagrange.Engine.Pipeline.Dsl.Extension option gates.gate.choose.many?
+dsl Lagrange.Engine.Pipeline.Dsl.Extension option gates.gate.choose.name
+dsl Lagrange.Engine.Pipeline.Dsl.Extension option gates.gate.choose.optional?
+dsl Lagrange.Engine.Pipeline.Dsl.Extension option gates.gate.conversation
+dsl Lagrange.Engine.Pipeline.Dsl.Extension option gates.gate.description
+dsl Lagrange.Engine.Pipeline.Dsl.Extension option gates.gate.expires?
+dsl Lagrange.Engine.Pipeline.Dsl.Extension option gates.gate.input.constraints
+dsl Lagrange.Engine.Pipeline.Dsl.Extension option gates.gate.input.default
+dsl Lagrange.Engine.Pipeline.Dsl.Extension option gates.gate.input.label
+dsl Lagrange.Engine.Pipeline.Dsl.Extension option gates.gate.input.name
+dsl Lagrange.Engine.Pipeline.Dsl.Extension option gates.gate.input.optional?
+dsl Lagrange.Engine.Pipeline.Dsl.Extension option gates.gate.input.type
+dsl Lagrange.Engine.Pipeline.Dsl.Extension option gates.gate.label
+dsl Lagrange.Engine.Pipeline.Dsl.Extension option gates.gate.map
+dsl Lagrange.Engine.Pipeline.Dsl.Extension option gates.gate.name
+dsl Lagrange.Engine.Pipeline.Dsl.Extension option gates.gate.produces
+dsl Lagrange.Engine.Pipeline.Dsl.Extension option gates.gate.render
+dsl Lagrange.Engine.Pipeline.Dsl.Extension option gates.gate.shared?
+dsl Lagrange.Engine.Pipeline.Dsl.Extension option identity.capacity
+dsl Lagrange.Engine.Pipeline.Dsl.Extension option identity.conversation
+dsl Lagrange.Engine.Pipeline.Dsl.Extension option identity.default_run_kind
+dsl Lagrange.Engine.Pipeline.Dsl.Extension option identity.pipeline_name
+dsl Lagrange.Engine.Pipeline.Dsl.Extension option lifecycle.invariants
+dsl Lagrange.Engine.Pipeline.Dsl.Extension option lifecycle.module
+dsl Lagrange.Engine.Pipeline.Dsl.Extension option lifecycle.restore
+dsl Lagrange.Engine.Pipeline.Dsl.Extension option lifecycle.survivors
+dsl Lagrange.Engine.Pipeline.Dsl.Extension option observe.module
+dsl Lagrange.Engine.Pipeline.Dsl.Extension option pipeline.preflight
+dsl Lagrange.Engine.Pipeline.Dsl.Extension option pipeline.retired_stage.description
+dsl Lagrange.Engine.Pipeline.Dsl.Extension option pipeline.retired_stage.label
+dsl Lagrange.Engine.Pipeline.Dsl.Extension option pipeline.retired_stage.name
+dsl Lagrange.Engine.Pipeline.Dsl.Extension option pipeline.retired_stage.reads_as
+dsl Lagrange.Engine.Pipeline.Dsl.Extension option pipeline.stage.after
+dsl Lagrange.Engine.Pipeline.Dsl.Extension option pipeline.stage.asks
+dsl Lagrange.Engine.Pipeline.Dsl.Extension option pipeline.stage.consumes
+dsl Lagrange.Engine.Pipeline.Dsl.Extension option pipeline.stage.effects
+dsl Lagrange.Engine.Pipeline.Dsl.Extension option pipeline.stage.executor
+dsl Lagrange.Engine.Pipeline.Dsl.Extension option pipeline.stage.gate
+dsl Lagrange.Engine.Pipeline.Dsl.Extension option pipeline.stage.guard
+dsl Lagrange.Engine.Pipeline.Dsl.Extension option pipeline.stage.implementation
+dsl Lagrange.Engine.Pipeline.Dsl.Extension option pipeline.stage.ladder
+dsl Lagrange.Engine.Pipeline.Dsl.Extension option pipeline.stage.next
+dsl Lagrange.Engine.Pipeline.Dsl.Extension option pipeline.stage.opener
+dsl Lagrange.Engine.Pipeline.Dsl.Extension option pipeline.stage.pass
+dsl Lagrange.Engine.Pipeline.Dsl.Extension option pipeline.stage.preconditions
+dsl Lagrange.Engine.Pipeline.Dsl.Extension option pipeline.stage.preflight
+dsl Lagrange.Engine.Pipeline.Dsl.Extension option pipeline.stage.produces
+dsl Lagrange.Engine.Pipeline.Dsl.Extension option pipeline.stage.proposes
+dsl Lagrange.Engine.Pipeline.Dsl.Extension option pipeline.stage.reply
+dsl Lagrange.Engine.Pipeline.Dsl.Extension option pipeline.stage.role
+dsl Lagrange.Engine.Pipeline.Dsl.Extension option pipeline.stage.salvage
+dsl Lagrange.Engine.Pipeline.Dsl.Extension option pipeline.workspace_precondition
+dsl Lagrange.Engine.Pipeline.Dsl.Extension option profile.layer.after
+dsl Lagrange.Engine.Pipeline.Dsl.Extension option profile.layer.name
+dsl Lagrange.Engine.Pipeline.Dsl.Extension option profile.layer.scope
+dsl Lagrange.Engine.Pipeline.Dsl.Extension option profile.module
+dsl Lagrange.Engine.Pipeline.Dsl.Extension option prompt.fragments
+dsl Lagrange.Engine.Pipeline.Dsl.Extension option prompt.module
+dsl Lagrange.Engine.Pipeline.Dsl.Extension option roles.pass.description
+dsl Lagrange.Engine.Pipeline.Dsl.Extension option roles.pass.label
+dsl Lagrange.Engine.Pipeline.Dsl.Extension option roles.pass.name
+dsl Lagrange.Engine.Pipeline.Dsl.Extension option roles.pass.shared?
+dsl Lagrange.Engine.Pipeline.Dsl.Extension option roles.retired_role.description
+dsl Lagrange.Engine.Pipeline.Dsl.Extension option roles.retired_role.label
+dsl Lagrange.Engine.Pipeline.Dsl.Extension option roles.retired_role.name
+dsl Lagrange.Engine.Pipeline.Dsl.Extension option roles.retired_role.pass
+dsl Lagrange.Engine.Pipeline.Dsl.Extension option roles.retired_role.reads_as
+dsl Lagrange.Engine.Pipeline.Dsl.Extension option roles.role.description
+dsl Lagrange.Engine.Pipeline.Dsl.Extension option roles.role.label
+dsl Lagrange.Engine.Pipeline.Dsl.Extension option roles.role.module
+dsl Lagrange.Engine.Pipeline.Dsl.Extension option roles.role.name
+dsl Lagrange.Engine.Pipeline.Dsl.Extension option roles.role.not_implemented
+dsl Lagrange.Engine.Pipeline.Dsl.Extension option roles.role.shared?
+dsl Lagrange.Engine.Pipeline.Dsl.Extension option roles.role.unnamed_pass
+dsl Lagrange.Engine.Pipeline.Dsl.Extension option routes.route.name
+dsl Lagrange.Engine.Pipeline.Dsl.Extension option routes.route.parked
+dsl Lagrange.Engine.Pipeline.Dsl.Extension option routes.route.shared?
+dsl Lagrange.Engine.Pipeline.Dsl.Extension option routes.route.start
+dsl Lagrange.Engine.Pipeline.Dsl.Extension option tools.tool.implementation
+dsl Lagrange.Engine.Pipeline.Dsl.Extension option tools.tool.mcp
+dsl Lagrange.Engine.Pipeline.Dsl.Extension option tools.tool.name
+dsl Lagrange.Engine.Pipeline.Dsl.Extension section artifacts
+dsl Lagrange.Engine.Pipeline.Dsl.Extension section causes
+dsl Lagrange.Engine.Pipeline.Dsl.Extension section checks
+dsl Lagrange.Engine.Pipeline.Dsl.Extension section gates
+dsl Lagrange.Engine.Pipeline.Dsl.Extension section identity
+dsl Lagrange.Engine.Pipeline.Dsl.Extension section lifecycle
+dsl Lagrange.Engine.Pipeline.Dsl.Extension section observe
+dsl Lagrange.Engine.Pipeline.Dsl.Extension section pipeline
+dsl Lagrange.Engine.Pipeline.Dsl.Extension section profile
+dsl Lagrange.Engine.Pipeline.Dsl.Extension section prompt
+dsl Lagrange.Engine.Pipeline.Dsl.Extension section roles
+dsl Lagrange.Engine.Pipeline.Dsl.Extension section routes
+dsl Lagrange.Engine.Pipeline.Dsl.Extension section tools
+fun Lagrange.Deliverables.Naming.builtins/0
+fun Lagrange.Deliverables.Naming.name/3
+fun Lagrange.Deliverables.Naming.placeholders/1
+fun Lagrange.Deliverables.Naming.unique/1
+fun Lagrange.Deliverables.Naming.unique/2
+fun Lagrange.Deliverables.verify!/3
+fun Lagrange.Engine.Admission.claim/2
+fun Lagrange.Engine.Admission.occupy/2
+fun Lagrange.Engine.Admission.open/2
+fun Lagrange.Engine.Admission.reconcile/2
+fun Lagrange.Engine.Admission.release/1
+fun Lagrange.Engine.Artifacts.consumed/2
+fun Lagrange.Engine.Artifacts.declaration/2
+fun Lagrange.Engine.Artifacts.declared_types/1
+fun Lagrange.Engine.Artifacts.diff/2
+fun Lagrange.Engine.Artifacts.diff/3
+fun Lagrange.Engine.Artifacts.engine_types/0
+fun Lagrange.Engine.Artifacts.held/1
+fun Lagrange.Engine.Artifacts.key/3
+fun Lagrange.Engine.Artifacts.label/1
+fun Lagrange.Engine.Artifacts.label/2
+fun Lagrange.Engine.Artifacts.latest/2
+fun Lagrange.Engine.Artifacts.latest/3
+fun Lagrange.Engine.Artifacts.preview/1
+fun Lagrange.Engine.Artifacts.preview/2
+fun Lagrange.Engine.Artifacts.produced/2
+fun Lagrange.Engine.Artifacts.put_object/2
+fun Lagrange.Engine.Artifacts.read/1
+fun Lagrange.Engine.Artifacts.record!/3
+fun Lagrange.Engine.Artifacts.record_content/3
+fun Lagrange.Engine.Artifacts.record_durable/3
+fun Lagrange.Engine.Artifacts.record_engine/2
+fun Lagrange.Engine.Artifacts.record_finished/2
+fun Lagrange.Engine.Artifacts.record_produced/3
+fun Lagrange.Engine.Artifacts.record_supplied/2
+fun Lagrange.Engine.Artifacts.recorded?/1
+fun Lagrange.Engine.Artifacts.stream_object/2
+fun Lagrange.Engine.Artifacts.stream_object/3
+fun Lagrange.Engine.Atlas.Context.layers/1
+fun Lagrange.Engine.Atlas.Context.layers/2
+fun Lagrange.Engine.Atlas.Context.layers/3
+fun Lagrange.Engine.Atlas.Context.view/3
+fun Lagrange.Engine.Atlas.Live.late_after/1
+fun Lagrange.Engine.Atlas.Live.snapshot/0
+fun Lagrange.Engine.Atlas.Live.snapshot/1
+fun Lagrange.Engine.Atlas.Mermaid.default_layers/0
+fun Lagrange.Engine.Atlas.Mermaid.layers/0
+fun Lagrange.Engine.Atlas.Mermaid.render/1
+fun Lagrange.Engine.Atlas.Mermaid.render/2
+fun Lagrange.Engine.Atlas.build/0
+fun Lagrange.Engine.Atlas.build/1
+fun Lagrange.Engine.Atlas.node/2
+fun Lagrange.Engine.Atlas.to_json/1
+fun Lagrange.Engine.Attachments.of_messages/1
+fun Lagrange.Engine.Attachments.put/2
+fun Lagrange.Engine.Attachments.put/3
+fun Lagrange.Engine.Binding.bind/2
+fun Lagrange.Engine.Binding.call/3
+fun Lagrange.Engine.Binding.impl/1
+fun Lagrange.Engine.Binding.lookup/1
+fun Lagrange.Engine.Binding.ports/0
+fun Lagrange.Engine.Binding.share/2
+fun Lagrange.Engine.Budget.answer/3
+fun Lagrange.Engine.Budget.continue_amount/1
+fun Lagrange.Engine.Budget.hard_limit?/1
+fun Lagrange.Engine.Budget.lift/2
+fun Lagrange.Engine.Budget.lift_parked/2
+fun Lagrange.Engine.Budget.open_call/2
+fun Lagrange.Engine.Budget.park/2
+fun Lagrange.Engine.Budget.reserve/3
+fun Lagrange.Engine.Budget.settle/4
+fun Lagrange.Engine.Budget.settle_run/4
+fun Lagrange.Engine.Budget.tenants_at_limit/0
+fun Lagrange.Engine.Cancellation.cancel/2
+fun Lagrange.Engine.Cancellation.cancel/3
+fun Lagrange.Engine.Cancellation.cancel_child_runs/1
+fun Lagrange.Engine.Cancellation.cancel_flow_runs/1
+fun Lagrange.Engine.Cancellation.cancel_thread_runs/1
+fun Lagrange.Engine.Cancellation.cancel_thread_runs/2
+fun Lagrange.Engine.ClientError.sources/0
+fun Lagrange.Engine.Config.all/0
+fun Lagrange.Engine.Config.fetch!/1
+fun Lagrange.Engine.Config.get/1
+fun Lagrange.Engine.Config.get/2
+fun Lagrange.Engine.Config.jobs/0
+fun Lagrange.Engine.Config.oban/0
+fun Lagrange.Engine.Config.of/1
+fun Lagrange.Engine.Config.pipelines/0
+fun Lagrange.Engine.Config.port/1
+fun Lagrange.Engine.Config.pubsub/0
+fun Lagrange.Engine.Config.put/2
+fun Lagrange.Engine.Config.queues/0
+fun Lagrange.Engine.Config.task_supervisor/0
+fun Lagrange.Engine.Continuation.continuable?/2
+fun Lagrange.Engine.Continuation.continue/2
+fun Lagrange.Engine.Conversation.confirmed_brief/1
+fun Lagrange.Engine.Conversation.for_thread/3
+fun Lagrange.Engine.Conversation.prompt/1
+fun Lagrange.Engine.Conversation.prompt/2
+fun Lagrange.Engine.Conversation.said/1
+fun Lagrange.Engine.Conversation.same_brief?/2
+fun Lagrange.Engine.Conversation.turn/1
+fun Lagrange.Engine.Digest.bytes/1
+fun Lagrange.Engine.Digest.bytes_final/1
+fun Lagrange.Engine.Digest.bytes_init/0
+fun Lagrange.Engine.Digest.bytes_update/2
+fun Lagrange.Engine.Digest.canonical/1
+fun Lagrange.Engine.Directives.abandon_pending/2
+fun Lagrange.Engine.Directives.address/4
+fun Lagrange.Engine.Directives.deliver/3
+fun Lagrange.Engine.Directives.fold/2
+fun Lagrange.Engine.Directives.take_pending/2
+fun Lagrange.Engine.Directives.withdraw/2
+fun Lagrange.Engine.Escalation.at_send_back/2
+fun Lagrange.Engine.Escalation.at_send_back/3
+fun Lagrange.Engine.Escalation.at_send_back/4
+fun Lagrange.Engine.Escalation.bounds/1
+fun Lagrange.Engine.Escalation.check/2
+fun Lagrange.Engine.Escalation.record/3
+fun Lagrange.Engine.Escalation.words/1
+fun Lagrange.Engine.Evals.Experiments.GuardrailWorker.act/2
+fun Lagrange.Engine.Evals.Experiments.GuardrailWorker.check/1
+fun Lagrange.Engine.Evals.Experiments.Results.for_experiment/1
+fun Lagrange.Engine.Evals.Experiments.arm_for/1
+fun Lagrange.Engine.Evals.Experiments.arm_for/2
+fun Lagrange.Engine.Evals.Experiments.pick/3
+fun Lagrange.Engine.Evals.Experiments.resolving_arm/1
+fun Lagrange.Engine.Evals.Experiments.topic/0
+fun Lagrange.Engine.Evals.Replays.Command.run/3
+fun Lagrange.Engine.Evals.Replays.Items.check/2
+fun Lagrange.Engine.Evals.Replays.Items.house_tenant_id/0
+fun Lagrange.Engine.Evals.Replays.Results.for_replay/1
+fun Lagrange.Engine.Evals.Replays.describe/1
+fun Lagrange.Engine.Evals.Replays.estimate/2
+fun Lagrange.Engine.Evals.Replays.estimate/4
+fun Lagrange.Engine.Evals.Replays.outcome/1
+fun Lagrange.Engine.Evals.Replays.pair_figures/2
+fun Lagrange.Engine.Evals.Replays.prepare/3
+fun Lagrange.Engine.Evals.Replays.prepare/4
+fun Lagrange.Engine.Evals.Replays.route_lines/1
+fun Lagrange.Engine.Evals.Replays.start_and_await/2
+fun Lagrange.Engine.Evals.Replays.start_and_await/3
+fun Lagrange.Engine.EventCatalogue.event_types/0
+fun Lagrange.Engine.EventCatalogue.outward/1
+fun Lagrange.Engine.EventCatalogue.publish/1
+fun Lagrange.Engine.Events.after_commit/1
+fun Lagrange.Engine.Events.join/1
+fun Lagrange.Engine.Events.subscribe/1
+fun Lagrange.Engine.Events.topic/1
+fun Lagrange.Engine.Events.transact/2
+fun Lagrange.Engine.Events.unsubscribe/1
+fun Lagrange.Engine.Executor.Recording.apply_effects/2
+fun Lagrange.Engine.Executor.Recording.export/2
+fun Lagrange.Engine.Executor.Recording.fail_next_put/1
+fun Lagrange.Engine.Executor.Recording.fetch/2
+fun Lagrange.Engine.Executor.Recording.for_run/2
+fun Lagrange.Engine.Executor.Recording.import/2
+fun Lagrange.Engine.Executor.Recording.miss/2
+fun Lagrange.Engine.Executor.Recording.patch/3
+fun Lagrange.Engine.Executor.Recording.play/1
+fun Lagrange.Engine.Executor.Recording.play/2
+fun Lagrange.Engine.Executor.Recording.put/4
+fun Lagrange.Engine.Executor.Recording.reads_by_tenant/2
+fun Lagrange.Engine.Executor.Recording.replay_fixtures/1
+fun Lagrange.Engine.Executor.Recording.replay_fixtures/2
+fun Lagrange.Engine.Executor.Recording.serve/3
+fun Lagrange.Engine.Executor.Recording.snapshot/1
+fun Lagrange.Engine.Executors.Model.Info.flatten/1
+fun Lagrange.Engine.Executors.Model.Info.role_options/2
+fun Lagrange.Engine.Explain.pages/0
+fun Lagrange.Engine.Explain.pipeline/1
+fun Lagrange.Engine.Explain.reads/0
+fun Lagrange.Engine.Explain.reads?/2
+fun Lagrange.Engine.Explain.root/0
+fun Lagrange.Engine.Explain.stale/1
+fun Lagrange.Engine.Explain.write/0
+fun Lagrange.Engine.Feed.absorb/2
+fun Lagrange.Engine.Feed.cursor/1
+fun Lagrange.Engine.Feed.decided?/2
+fun Lagrange.Engine.Feed.ended?/1
+fun Lagrange.Engine.Feed.init/1
+fun Lagrange.Engine.Feed.replay/2
+fun Lagrange.Engine.Feed.stage_role/1
+fun Lagrange.Engine.Flow.Info.all_steps/1
+fun Lagrange.Engine.Flow.Info.form/1
+fun Lagrange.Engine.Flow.Info.map_of/2
+fun Lagrange.Engine.Flow.Info.native?/1
+fun Lagrange.Engine.Flow.Info.resolve/2
+fun Lagrange.Engine.Flow.Info.retired/1
+fun Lagrange.Engine.Flow.Info.steps/1
+fun Lagrange.Engine.Flow.Resume.interrupted/0
+fun Lagrange.Engine.Flow.Resume.interrupted/1
+fun Lagrange.Engine.Flow.Runner.enqueue/2
+fun Lagrange.Engine.Flow.Runner.enqueue/3
+fun Lagrange.Engine.Flow.Runner.perform/1
+fun Lagrange.Engine.Flow.Runner.start/3
+fun Lagrange.Engine.Flow.Runner.verify_queues!/1
+fun Lagrange.Engine.Flow.Runner.verify_queues!/2
+fun Lagrange.Engine.Flow.Step.model_options/0
+fun Lagrange.Engine.Flow.StepRegister.check/3
+fun Lagrange.Engine.Flow.StepRegister.flows/1
+fun Lagrange.Engine.Flow.StepRegister.read/1
+fun Lagrange.Engine.Flow.StepRegister.write/2
+fun Lagrange.Engine.Flow.Stranded.finish/1
+fun Lagrange.Engine.Flow.Stranded.list/0
+fun Lagrange.Engine.Flow.Stranded.report/1
+fun Lagrange.Engine.Gate.Answer.cast/4
+fun Lagrange.Engine.Gate.Answer.cast/5
+fun Lagrange.Engine.Gate.Ask.of/3
+fun Lagrange.Engine.Gate.Ask.of/4
+fun Lagrange.Engine.Gate.Ask.options/3
+fun Lagrange.Engine.Gate.Ask.resolve/2
+fun Lagrange.Engine.Gate.dispositions/0
+fun Lagrange.Engine.Gate.kinds/0
+fun Lagrange.Engine.GateAnswers.decide_allowed?/1
+fun Lagrange.Engine.GateAnswers.decide_calls/0
+fun Lagrange.Engine.GateAnswers.decide_calls/1
+fun Lagrange.Engine.GateAnswers.decide_calls/2
+fun Lagrange.Engine.GateAnswers.findings/1
+fun Lagrange.Engine.GateAnswers.findings/2
+fun Lagrange.Engine.GateAnswers.index/1
+fun Lagrange.Engine.GateAnswers.index_root/0
+fun Lagrange.Engine.GateAnswers.index_root/1
+fun Lagrange.Engine.GateAnswers.index_root/2
+fun Lagrange.Engine.GateAnswers.main/1
+fun Lagrange.Engine.GateAnswers.main/2
+fun Lagrange.Engine.GateAnswers.main/3
+fun Lagrange.Engine.GateAnswers.test_files/0
+fun Lagrange.Engine.GateAnswers.test_files/1
+fun Lagrange.Engine.GateAnswers.test_files/2
+fun Lagrange.Engine.Gates.ask/1
+fun Lagrange.Engine.Gates.ask/2
+fun Lagrange.Engine.Gates.carry_on/1
+fun Lagrange.Engine.Gates.carry_on/2
+fun Lagrange.Engine.Gates.decide/4
+fun Lagrange.Engine.Gates.expire/1
+fun Lagrange.Engine.Gates.expire/2
+fun Lagrange.Engine.Gates.open/2
+fun Lagrange.Engine.Gates.open/3
+fun Lagrange.Engine.Gates.open_for_run/3
+fun Lagrange.Engine.Gates.open_for_run/4
+fun Lagrange.Engine.Gates.reject/2
+fun Lagrange.Engine.Gates.reject/3
+fun Lagrange.Engine.Gates.role_after/1
+fun Lagrange.Engine.Gates.wait_seconds/0
+fun Lagrange.Engine.Harness.allow/3
+fun Lagrange.Engine.Harness.allows?/2
+fun Lagrange.Engine.Harness.block_deltas/1
+fun Lagrange.Engine.Harness.blocks/0
+fun Lagrange.Engine.Harness.classify_result/1
+fun Lagrange.Engine.Harness.command/0
+fun Lagrange.Engine.Harness.confine_egress/1
+fun Lagrange.Engine.Harness.decode/1
+fun Lagrange.Engine.Harness.driver/0
+fun Lagrange.Engine.Harness.escalation_ms/0
+fun Lagrange.Engine.Harness.event/1
+fun Lagrange.Engine.Harness.executable_evidence/0
+fun Lagrange.Engine.Harness.flush_interrupts/0
+fun Lagrange.Engine.Harness.fold/1
+fun Lagrange.Engine.Harness.grant/1
+fun Lagrange.Engine.Harness.grant_ceilings/1
+fun Lagrange.Engine.Harness.grants_held/0
+fun Lagrange.Engine.Harness.interrupt/1
+fun Lagrange.Engine.Harness.invoke_metered/5
+fun Lagrange.Engine.Harness.lifecycle/1
+fun Lagrange.Engine.Harness.lookup/1
+fun Lagrange.Engine.Harness.meets_version_floor?/0
+fun Lagrange.Engine.Harness.offline_driver/0
+fun Lagrange.Engine.Harness.put_stage/2
+fun Lagrange.Engine.Harness.reported_version/1
+fun Lagrange.Engine.Harness.result_line?/1
+fun Lagrange.Engine.Harness.revoke/1
+fun Lagrange.Engine.Harness.revoke_run/1
+fun Lagrange.Engine.Harness.spawning_tools/0
+fun Lagrange.Engine.Harness.spend/2
+fun Lagrange.Engine.Harness.start/1
+fun Lagrange.Engine.Harness.sub_agent_turns/1
+fun Lagrange.Engine.Harness.tenant_funded?/1
+fun Lagrange.Engine.Harness.tool_events/1
+fun Lagrange.Engine.Harness.tool_label/1
+fun Lagrange.Engine.Harness.version/0
+fun Lagrange.Engine.Harness.version_floor/0
+fun Lagrange.Engine.Invariants.after_transition/1
+fun Lagrange.Engine.Invariants.apply_rule/2
+fun Lagrange.Engine.Invariants.check_run/1
+fun Lagrange.Engine.Invariants.codes/0
+fun Lagrange.Engine.Invariants.rules/0
+fun Lagrange.Engine.Invariants.sweep/1
+fun Lagrange.Engine.Invocations.account/2
+fun Lagrange.Engine.Invocations.tenant_spend/2
+fun Lagrange.Engine.Mcp.failure/1
+fun Lagrange.Engine.Mcp.handle/3
+fun Lagrange.Engine.Mcp.handle/4
+fun Lagrange.Engine.Mcp.image/2
+fun Lagrange.Engine.Mcp.run_tool/3
+fun Lagrange.Engine.Mcp.text/1
+fun Lagrange.Engine.Message.announcement/1
+fun Lagrange.Engine.Meter.consumption/0
+fun Lagrange.Engine.Meter.paid_plan?/1
+fun Lagrange.Engine.Meter.period_standing/1
+fun Lagrange.Engine.Meter.plan/1
+fun Lagrange.Engine.Meter.plans/0
+fun Lagrange.Engine.Meter.record_spend_authorization/1
+fun Lagrange.Engine.Meter.run_spend/1
+fun Lagrange.Engine.Meter.spend_authorizations!/1
+fun Lagrange.Engine.Meter.token_units/0
+fun Lagrange.Engine.Meter.usd_per_credit/0
+fun Lagrange.Engine.Models.accepts_effort?/2
+fun Lagrange.Engine.Models.bounds/1
+fun Lagrange.Engine.Models.builtin_tools/0
+fun Lagrange.Engine.Models.check/2
+fun Lagrange.Engine.Models.current_image_models/1
+fun Lagrange.Engine.Models.current_plan_caps!/1
+fun Lagrange.Engine.Models.current_tiers/1
+fun Lagrange.Engine.Models.effort_rank/1
+fun Lagrange.Engine.Models.efforts/0
+fun Lagrange.Engine.Models.image_aspects/0
+fun Lagrange.Engine.Models.image_sizes/0
+fun Lagrange.Engine.Models.launch_defaults/0
+fun Lagrange.Engine.Models.max_tokens_per_turn/1
+fun Lagrange.Engine.Models.pinned/0
+fun Lagrange.Engine.Models.problems/1
+fun Lagrange.Engine.Models.provider_id/2
+fun Lagrange.Engine.Models.rollback/3
+fun Lagrange.Engine.Models.selection/1
+fun Lagrange.Engine.Models.silence_ms/0
+fun Lagrange.Engine.Models.tier/1
+fun Lagrange.Engine.Models.tier_rank/1
+fun Lagrange.Engine.Models.tiers/0
+fun Lagrange.Engine.Models.usd_per_token/1
+fun Lagrange.Engine.Pause.answer/3
+fun Lagrange.Engine.Pause.deliver_now/1
+fun Lagrange.Engine.Pause.deliver_now/2
+fun Lagrange.Engine.Pause.last_delivery!/1
+fun Lagrange.Engine.Pause.last_delivery!/2
+fun Lagrange.Engine.Pause.paused?/2
+fun Lagrange.Engine.Pause.refusal_message/1
+fun Lagrange.Engine.Pause.relaunch_gate/2
+fun Lagrange.Engine.Pause.request/1
+fun Lagrange.Engine.Pause.request/2
+fun Lagrange.Engine.Pause.resume/2
+fun Lagrange.Engine.Pause.resume/3
+fun Lagrange.Engine.Pause.send_now/2
+fun Lagrange.Engine.Pause.send_now/3
+fun Lagrange.Engine.Pipeline.Info.all_artifacts/1
+fun Lagrange.Engine.Pipeline.Info.all_roles/1
+fun Lagrange.Engine.Pipeline.Info.artifact/2
+fun Lagrange.Engine.Pipeline.Info.artifacts/1
+fun Lagrange.Engine.Pipeline.Info.capacity/1
+fun Lagrange.Engine.Pipeline.Info.conversation?/1
+fun Lagrange.Engine.Pipeline.Info.passes/1
+fun Lagrange.Engine.Pipeline.Info.pipeline_name/1
+fun Lagrange.Engine.Pipeline.Info.retired_artifacts/1
+fun Lagrange.Engine.Pipeline.Info.retired_stages/1
+fun Lagrange.Engine.Pipeline.Info.stage_entities/1
+fun Lagrange.Engine.Pipeline.Info.stages/1
+fun Lagrange.Engine.Pipeline.Info.tool/2
+fun Lagrange.Engine.Pipeline.Info.tools/1
+fun Lagrange.Engine.Pipeline.after_stage/2
+fun Lagrange.Engine.Pipeline.after_stage/3
+fun Lagrange.Engine.Pipeline.asks/2
+fun Lagrange.Engine.Pipeline.asks/3
+fun Lagrange.Engine.Pipeline.capacity/1
+fun Lagrange.Engine.Pipeline.carried/0
+fun Lagrange.Engine.Pipeline.continuation_bound/0
+fun Lagrange.Engine.Pipeline.conversation?/1
+fun Lagrange.Engine.Pipeline.design_phase/0
+fun Lagrange.Engine.Pipeline.design_phase?/1
+fun Lagrange.Engine.Pipeline.effects/1
+fun Lagrange.Engine.Pipeline.engine_reads/1
+fun Lagrange.Engine.Pipeline.escalate/2
+fun Lagrange.Engine.Pipeline.first_pass/1
+fun Lagrange.Engine.Pipeline.follow/4
+fun Lagrange.Engine.Pipeline.gate_kinds/1
+fun Lagrange.Engine.Pipeline.guard/1
+fun Lagrange.Engine.Pipeline.handoff_input/2
+fun Lagrange.Engine.Pipeline.head/0
+fun Lagrange.Engine.Pipeline.head/1
+fun Lagrange.Engine.Pipeline.name/1
+fun Lagrange.Engine.Pipeline.next_stage/2
+fun Lagrange.Engine.Pipeline.open_gate/3
+fun Lagrange.Engine.Pipeline.preconditions/1
+fun Lagrange.Engine.Pipeline.preconditions/2
+fun Lagrange.Engine.Pipeline.preflight/1
+fun Lagrange.Engine.Pipeline.preflight/2
+fun Lagrange.Engine.Pipeline.repair/5
+fun Lagrange.Engine.Pipeline.repairs_to/0
+fun Lagrange.Engine.Pipeline.repairs_to/1
+fun Lagrange.Engine.Pipeline.reply/1
+fun Lagrange.Engine.Pipeline.retired_stages/1
+fun Lagrange.Engine.Pipeline.role_after/1
+fun Lagrange.Engine.Pipeline.role_after/2
+fun Lagrange.Engine.Pipeline.role_names/1
+fun Lagrange.Engine.Pipeline.roles_requiring/1
+fun Lagrange.Engine.Pipeline.route_names/1
+fun Lagrange.Engine.Pipeline.salvage/1
+fun Lagrange.Engine.Pipeline.stage_at/2
+fun Lagrange.Engine.Pipeline.stage_for/1
+fun Lagrange.Engine.Pipeline.stage_for/2
+fun Lagrange.Engine.Pipeline.stages/0
+fun Lagrange.Engine.Pipeline.stages/1
+fun Lagrange.Engine.Pipeline.starting_stage/2
+fun Lagrange.Engine.Pipeline.step_after/1
+fun Lagrange.Engine.Pipeline.step_after/2
+fun Lagrange.Engine.Pipeline.steps_requiring/1
+fun Lagrange.Engine.Pipeline.subjects/1
+fun Lagrange.Engine.Pipeline.verification_bound/0
+fun Lagrange.Engine.Pipelines.artifact_values/0
+fun Lagrange.Engine.Pipelines.call/4
+fun Lagrange.Engine.Pipelines.capability/3
+fun Lagrange.Engine.Pipelines.capacity/1
+fun Lagrange.Engine.Pipelines.cause_values/0
+fun Lagrange.Engine.Pipelines.check_stage_baseline/1
+fun Lagrange.Engine.Pipelines.configured/0
+fun Lagrange.Engine.Pipelines.conversation?/1
+fun Lagrange.Engine.Pipelines.conversation_gates/0
+fun Lagrange.Engine.Pipelines.declarations/0
+fun Lagrange.Engine.Pipelines.declared/0
+fun Lagrange.Engine.Pipelines.declared_inputs/3
+fun Lagrange.Engine.Pipelines.declared_subjects/0
+fun Lagrange.Engine.Pipelines.declares?/3
+fun Lagrange.Engine.Pipelines.default/0
+fun Lagrange.Engine.Pipelines.default_route/0
+fun Lagrange.Engine.Pipelines.default_route/1
+fun Lagrange.Engine.Pipelines.default_run_kind/0
+fun Lagrange.Engine.Pipelines.default_run_kind/1
+fun Lagrange.Engine.Pipelines.entities/2
+fun Lagrange.Engine.Pipelines.fetch/1
+fun Lagrange.Engine.Pipelines.for_run/1
+fun Lagrange.Engine.Pipelines.gate_answer/1
+fun Lagrange.Engine.Pipelines.gate_declaration/2
+fun Lagrange.Engine.Pipelines.gate_expires?/1
+fun Lagrange.Engine.Pipelines.gate_values/0
+fun Lagrange.Engine.Pipelines.holds_tenant_slot?/1
+fun Lagrange.Engine.Pipelines.invariants/0
+fun Lagrange.Engine.Pipelines.layer_order/0
+fun Lagrange.Engine.Pipelines.layers/0
+fun Lagrange.Engine.Pipelines.lifecycle/0
+fun Lagrange.Engine.Pipelines.lifecycle/1
+fun Lagrange.Engine.Pipelines.map_gates/0
+fun Lagrange.Engine.Pipelines.map_gates/1
+fun Lagrange.Engine.Pipelines.name/1
+fun Lagrange.Engine.Pipelines.names/0
+fun Lagrange.Engine.Pipelines.not_implemented/0
+fun Lagrange.Engine.Pipelines.observer/0
+fun Lagrange.Engine.Pipelines.observer/1
+fun Lagrange.Engine.Pipelines.owner/1
+fun Lagrange.Engine.Pipelines.pass_values/0
+fun Lagrange.Engine.Pipelines.profile_source/0
+fun Lagrange.Engine.Pipelines.profile_source/1
+fun Lagrange.Engine.Pipelines.prompt_source/0
+fun Lagrange.Engine.Pipelines.prompt_source/1
+fun Lagrange.Engine.Pipelines.reads_as/1
+fun Lagrange.Engine.Pipelines.registry/0
+fun Lagrange.Engine.Pipelines.restore/0
+fun Lagrange.Engine.Pipelines.restore/1
+fun Lagrange.Engine.Pipelines.retired/0
+fun Lagrange.Engine.Pipelines.retired_stages/1
+fun Lagrange.Engine.Pipelines.role_modules/0
+fun Lagrange.Engine.Pipelines.role_values/0
+fun Lagrange.Engine.Pipelines.role_where/3
+fun Lagrange.Engine.Pipelines.roles_with/2
+fun Lagrange.Engine.Pipelines.route_names/0
+fun Lagrange.Engine.Pipelines.route_owner/1
+fun Lagrange.Engine.Pipelines.routes/1
+fun Lagrange.Engine.Pipelines.stage_reads_as/2
+fun Lagrange.Engine.Pipelines.stages/0
+fun Lagrange.Engine.Pipelines.stages/1
+fun Lagrange.Engine.Pipelines.stored_names/0
+fun Lagrange.Engine.Pipelines.subjects/1
+fun Lagrange.Engine.Pipelines.survivors/0
+fun Lagrange.Engine.Pipelines.union!/2
+fun Lagrange.Engine.Pipelines.unnamed_passes/0
+fun Lagrange.Engine.Pipelines.workspace_precondition/0
+fun Lagrange.Engine.Pipelines.workspace_precondition/1
+fun Lagrange.Engine.Pipelines.written_roles/0
+fun Lagrange.Engine.Port.AgentRuns.absorb/2
+fun Lagrange.Engine.Port.AgentRuns.cancel_run/1
+fun Lagrange.Engine.Port.AgentRuns.cancel_run/2
+fun Lagrange.Engine.Port.AgentRuns.delete_thread/1
+fun Lagrange.Engine.Port.AgentRuns.delete_thread/2
+fun Lagrange.Engine.Port.AgentRuns.impl/0
+fun Lagrange.Engine.Port.AgentRuns.latest_run/1
+fun Lagrange.Engine.Port.AgentRuns.latest_run/2
+fun Lagrange.Engine.Port.AgentRuns.latest_runs/1
+fun Lagrange.Engine.Port.AgentRuns.latest_runs/2
+fun Lagrange.Engine.Port.AgentRuns.start_run/2
+fun Lagrange.Engine.Port.AgentRuns.start_run/3
+fun Lagrange.Engine.Port.AgentRuns.subscribe/1
+fun Lagrange.Engine.Port.AgentRuns.subscribe/2
+fun Lagrange.Engine.Port.AgentRuns.thread_history/1
+fun Lagrange.Engine.Port.AgentRuns.thread_history/2
+fun Lagrange.Engine.Port.AgentRuns.unsubscribe/1
+fun Lagrange.Engine.Port.EventView.from_data/1
+fun Lagrange.Engine.Port.EventView.from_event/1
+fun Lagrange.Engine.Port.RunView.fields/0
+fun Lagrange.Engine.Port.RunView.from_run/1
+fun Lagrange.Engine.Port.RunView.terminal?/1
+fun Lagrange.Engine.Port.RunView.terminal_states/0
+fun Lagrange.Engine.Profiles.Changes.Validate.platform_tools/0
+fun Lagrange.Engine.Profiles.Changes.Validate.problems/1
+fun Lagrange.Engine.Profiles.Changes.Validate.refusal/3
+fun Lagrange.Engine.Profiles.Changes.Validate.settings_problems/3
+fun Lagrange.Engine.Profiles.Context.unavailable/0
+fun Lagrange.Engine.Profiles.Context.unavailable/1
+fun Lagrange.Engine.Profiles.Defaults.ceiling/1
+fun Lagrange.Engine.Profiles.Defaults.fallback_model/0
+fun Lagrange.Engine.Profiles.Defaults.for/1
+fun Lagrange.Engine.Profiles.Defaults.run_budget_usd/0
+fun Lagrange.Engine.Profiles.Defaults.tiers/0
+fun Lagrange.Engine.Profiles.Explain.describe/1
+fun Lagrange.Engine.Profiles.Explain.lines/1
+fun Lagrange.Engine.Profiles.Explain.value/1
+fun Lagrange.Engine.Profiles.Files.export/1
+fun Lagrange.Engine.Profiles.Files.import/3
+fun Lagrange.Engine.Profiles.Files.resolve/2
+fun Lagrange.Engine.Profiles.Loader.context/2
+fun Lagrange.Engine.Profiles.Loader.layer/1
+fun Lagrange.Engine.Profiles.Loader.stale_tiers/0
+fun Lagrange.Engine.Profiles.Loader.tiers/0
+fun Lagrange.Engine.Profiles.Registry.retire/5
+fun Lagrange.Engine.Profiles.Registry.rollback/3
+fun Lagrange.Engine.Profiles.Subjects.all/0
+fun Lagrange.Engine.Profiles.Subjects.chain/1
+fun Lagrange.Engine.Profiles.Subjects.depth/1
+fun Lagrange.Engine.Profiles.Subjects.for_call/3
+fun Lagrange.Engine.Profiles.Subjects.for_item/1
+fun Lagrange.Engine.Profiles.Subjects.items/0
+fun Lagrange.Engine.Profiles.Subjects.kind/1
+fun Lagrange.Engine.Profiles.Subjects.prompt_subjects/0
+fun Lagrange.Engine.Profiles.Subjects.readers/0
+fun Lagrange.Engine.Profiles.Subjects.role/1
+fun Lagrange.Engine.Profiles.Subjects.roles/0
+fun Lagrange.Engine.Profiles.Subjects.step/1
+fun Lagrange.Engine.Profiles.Subjects.valid?/1
+fun Lagrange.Engine.Profiles.ToolCatalog.builtin/0
+fun Lagrange.Engine.Profiles.ToolCatalog.grantable_platform_tools/1
+fun Lagrange.Engine.Profiles.ToolCatalog.harness_default/0
+fun Lagrange.Engine.Profiles.ToolCatalog.harness_label/1
+fun Lagrange.Engine.Profiles.ToolCatalog.platform/0
+fun Lagrange.Engine.Profiles.ToolCatalog.refusal/2
+fun Lagrange.Engine.Profiles.applicable/3
+fun Lagrange.Engine.Profiles.launch_opts/1
+fun Lagrange.Engine.Profiles.operator_scopes/0
+fun Lagrange.Engine.Profiles.provenance_json/1
+fun Lagrange.Engine.Profiles.resolve/2
+fun Lagrange.Engine.Profiles.run_budget/2
+fun Lagrange.Engine.Profiles.run_scoped/0
+fun Lagrange.Engine.Profiles.scope/1
+fun Lagrange.Engine.Profiles.scope_ranks/0
+fun Lagrange.Engine.Profiles.values_json/1
+fun Lagrange.Engine.ProjectPlan.Shape.collected_key/1
+fun Lagrange.Engine.ProjectPlan.Shape.contract_shape/0
+fun Lagrange.Engine.ProjectPlan.Shape.digest/1
+fun Lagrange.Engine.ProjectPlan.Shape.dropped?/1
+fun Lagrange.Engine.ProjectPlan.Shape.empty/0
+fun Lagrange.Engine.ProjectPlan.Shape.items?/1
+fun Lagrange.Engine.ProjectPlan.Shape.key_for_path/1
+fun Lagrange.Engine.ProjectPlan.Shape.normalise/1
+fun Lagrange.Engine.ProjectPlan.Shape.parts/0
+fun Lagrange.Engine.ProjectPlan.Steps.contract_entry/0
+fun Lagrange.Engine.ProjectPlan.Steps.contract_entry/1
+fun Lagrange.Engine.ProjectPlan.Steps.instruction/1
+fun Lagrange.Engine.ProjectPlan.Steps.line/1
+fun Lagrange.Engine.ProjectPlan.Steps.normalise/2
+fun Lagrange.Engine.ProjectPlan.Steps.put/2
+fun Lagrange.Engine.ProjectPlan.apply_changes/2
+fun Lagrange.Engine.ProjectPlan.reasons/0
+fun Lagrange.Engine.Prompt.Boundary.statement/0
+fun Lagrange.Engine.Prompt.Fragment.declaration/1
+fun Lagrange.Engine.Prompt.Fragment.render/1
+fun Lagrange.Engine.Prompt.Fragment.render/2
+fun Lagrange.Engine.Prompt.Fragment.render/3
+fun Lagrange.Engine.Prompt.Fragment.render/4
+fun Lagrange.Engine.Prompt.Fragment.shipped/1
+fun Lagrange.Engine.Prompt.Fragment.subjects/0
+fun Lagrange.Engine.Prompt.Preview.diff/2
+fun Lagrange.Engine.Prompt.Preview.render/4
+fun Lagrange.Engine.Prompt.Preview.source/2
+fun Lagrange.Engine.Prompt.Preview.stage_context/2
+fun Lagrange.Engine.Prompt.Preview.tokens/1
+fun Lagrange.Engine.Prompt.Selected.manifest/1
+fun Lagrange.Engine.Prompt.Subject.all/0
+fun Lagrange.Engine.Prompt.Subject.declaration/1
+fun Lagrange.Engine.Prompt.Subject.partials/0
+fun Lagrange.Engine.Prompt.Subject.prompt_only/0
+fun Lagrange.Engine.Prompt.Subject.shipped/1
+fun Lagrange.Engine.Prompt.Template.loops/1
+fun Lagrange.Engine.Prompt.Template.parse!/2
+fun Lagrange.Engine.Prompt.Template.parse/1
+fun Lagrange.Engine.Prompt.Template.placements/2
+fun Lagrange.Engine.Prompt.Template.render!/3
+fun Lagrange.Engine.Prompt.Template.render/2
+fun Lagrange.Engine.Prompt.Template.split_calls/1
+fun Lagrange.Engine.Prompt.Template.tags/0
+fun Lagrange.Engine.Prompt.Template.undeclared/2
+fun Lagrange.Engine.Prompt.Template.variables/1
+fun Lagrange.Engine.Prompt.Versions.fetch/2
+fun Lagrange.Engine.Prompt.Versions.parse/1
+fun Lagrange.Engine.Prompt.Versions.put/1
+fun Lagrange.Engine.Prompt.assemble/4
+fun Lagrange.Engine.Prompt.digest/2
+fun Lagrange.Engine.Prompt.digest/3
+fun Lagrange.Engine.Prompt.message/3
+fun Lagrange.Engine.Prompt.message/4
+fun Lagrange.Engine.Prompt.preamble/0
+fun Lagrange.Engine.Prompt.preamble/1
+fun Lagrange.Engine.Prompt.resolved_tier_warning/2
+fun Lagrange.Engine.Prompt.roles/0
+fun Lagrange.Engine.Prompt.select/2
+fun Lagrange.Engine.Prompt.system/1
+fun Lagrange.Engine.Prompt.system/2
+fun Lagrange.Engine.Prompt.tier_warning/2
+fun Lagrange.Engine.Registry.build!/3
+fun Lagrange.Engine.Restore.kept_attempt/1
+fun Lagrange.Engine.Restore.record_start/1
+fun Lagrange.Engine.Restore.run/1
+fun Lagrange.Engine.Restore.run/2
+fun Lagrange.Engine.Role.current/1
+fun Lagrange.Engine.Role.written/0
+fun Lagrange.Engine.RoleOptions.all/0
+fun Lagrange.Engine.RoleOptions.concerns/0
+fun Lagrange.Engine.RoleOptions.defaults/0
+fun Lagrange.Engine.RoleOptions.key/1
+fun Lagrange.Engine.RoleOptions.model/0
+fun Lagrange.Engine.RoleOptions.of/1
+fun Lagrange.Engine.RoleOptions.schema/1
+fun Lagrange.Engine.RoleOptions.validate/2
+fun Lagrange.Engine.RoleOptions.within_ceiling/1
+fun Lagrange.Engine.Roles.Base.advance/1
+fun Lagrange.Engine.Roles.Base.ask/4
+fun Lagrange.Engine.Roles.Base.ask/5
+fun Lagrange.Engine.Roles.Base.completion/4
+fun Lagrange.Engine.Roles.Base.completion/5
+fun Lagrange.Engine.Roles.Base.decide/3
+fun Lagrange.Engine.Roles.Base.decide/4
+fun Lagrange.Engine.Roles.Base.decision_input/1
+fun Lagrange.Engine.Roles.Base.execute_stage/1
+fun Lagrange.Engine.Roles.Base.implemented/0
+fun Lagrange.Engine.Roles.Base.injection/1
+fun Lagrange.Engine.Roles.Base.module_for/1
+fun Lagrange.Engine.Roles.Base.not_implemented/0
+fun Lagrange.Engine.Roles.Base.planned/4
+fun Lagrange.Engine.Roles.Base.run/1
+fun Lagrange.Engine.Roles.Context.halted/1
+fun Lagrange.Engine.Roles.Context.locale/1
+fun Lagrange.Engine.Roles.Context.new/3
+fun Lagrange.Engine.Roles.Context.put_run/2
+fun Lagrange.Engine.Roles.Context.put_stage/2
+fun Lagrange.Engine.Roles.Context.reply/1
+fun Lagrange.Engine.Roles.Context.scope_for/1
+fun Lagrange.Engine.Roles.Context.with_profiles/1
+fun Lagrange.Engine.Roles.Method.check/3
+fun Lagrange.Engine.Roles.Method.compile!/2
+fun Lagrange.Engine.Roles.Method.compile!/3
+fun Lagrange.Engine.Roles.Method.default_slots/0
+fun Lagrange.Engine.Roles.Method.digest/2
+fun Lagrange.Engine.Roles.Method.digests/1
+fun Lagrange.Engine.Roles.Method.passes/1
+fun Lagrange.Engine.Roles.Model.Guard.problems/0
+fun Lagrange.Engine.Roles.Model.Guard.verify!/0
+fun Lagrange.Engine.Roles.Model.Guard.verify_at_boot!/0
+fun Lagrange.Engine.Roles.Model.Guard.verify_at_boot?/0
+fun Lagrange.Engine.Roles.Model.Guard.version_problems/0
+fun Lagrange.Engine.Roles.Model.Harness.Wire.account/1
+fun Lagrange.Engine.Roles.Model.Harness.Wire.decode/1
+fun Lagrange.Engine.Roles.Model.Harness.Wire.event/1
+fun Lagrange.Engine.Roles.Model.Harness.Wire.failed?/1
+fun Lagrange.Engine.Roles.Model.Harness.Wire.init/1
+fun Lagrange.Engine.Roles.Model.Harness.Wire.init?/1
+fun Lagrange.Engine.Roles.Model.Harness.Wire.model_ref/2
+fun Lagrange.Engine.Roles.Model.Harness.Wire.permission_denials/1
+fun Lagrange.Engine.Roles.Model.Harness.Wire.raw/1
+fun Lagrange.Engine.Roles.Model.Harness.Wire.raw_result/1
+fun Lagrange.Engine.Roles.Model.Harness.Wire.reply_text/1
+fun Lagrange.Engine.Roles.Model.Harness.Wire.result/1
+fun Lagrange.Engine.Roles.Model.Harness.Wire.session_id/1
+fun Lagrange.Engine.Roles.Model.Harness.Wire.subtype/1
+fun Lagrange.Engine.Roles.Model.Harness.absorb/3
+fun Lagrange.Engine.Roles.Model.Harness.deliberation_interval_ms/0
+fun Lagrange.Engine.Roles.Model.Harness.note/2
+fun Lagrange.Engine.Roles.Model.Harness.payload/2
+fun Lagrange.Engine.Roles.Model.Identity.decorate/2
+fun Lagrange.Engine.Roles.Model.Identity.emit/4
+fun Lagrange.Engine.Roles.Model.Identity.from_context/1
+fun Lagrange.Engine.Roles.Model.Identity.new/2
+fun Lagrange.Engine.Roles.Model.Identity.new/3
+fun Lagrange.Engine.Roles.Model.Identity.wrap/1
+fun Lagrange.Engine.Roles.Model.Transcript.stream/3
+fun Lagrange.Engine.Roles.Model.Transcript.stream/4
+fun Lagrange.Engine.Roles.Model.Transcript.streaming/3
+fun Lagrange.Engine.Roles.Model.Transcript.streaming/4
+fun Lagrange.Engine.Roles.Model.complete/3
+fun Lagrange.Engine.Roles.Model.complete/4
+fun Lagrange.Engine.Roles.Model.continues_plan?/1
+fun Lagrange.Engine.Roles.Model.delegated_attribution/2
+fun Lagrange.Engine.Roles.Model.interaction_ref/2
+fun Lagrange.Engine.Roles.Model.reply_contracts/0
+fun Lagrange.Engine.Roles.OutputContract.form/1
+fun Lagrange.Engine.Roles.OutputContract.form/2
+fun Lagrange.Engine.Roles.OutputContract.form/3
+fun Lagrange.Engine.Roles.OutputContract.form/4
+fun Lagrange.Engine.Roles.OutputContract.json_schema/1
+fun Lagrange.Engine.Roles.OutputContract.keys/1
+fun Lagrange.Engine.Roles.OutputContract.names/1
+fun Lagrange.Engine.Roles.OutputContract.new/1
+fun Lagrange.Engine.Roles.OutputContract.person_language/1
+fun Lagrange.Engine.Roles.OutputContract.person_language/2
+fun Lagrange.Engine.Roles.OutputContract.preamble/0
+fun Lagrange.Engine.Roles.OutputContract.read/2
+fun Lagrange.Engine.Roles.PromptSections.build/3
+fun Lagrange.Engine.Roles.PromptSections.held?/3
+fun Lagrange.Engine.Roles.PromptSections.sections/1
+fun Lagrange.Engine.Roles.PromptSections.sent_message_ids/2
+fun Lagrange.Engine.Roles.PromptSections.tool_labels/0
+fun Lagrange.Engine.Roles.PromptSections.tool_labels/1
+fun Lagrange.Engine.Roles.Reply.decode/1
+fun Lagrange.Engine.Roles.Reply.stated?/2
+fun Lagrange.Engine.Roles.Reply.stated?/3
+fun Lagrange.Engine.Roles.Reply.summary/1
+fun Lagrange.Engine.Routes.cast/1
+fun Lagrange.Engine.Routes.deciders/0
+fun Lagrange.Engine.Routes.declares?/2
+fun Lagrange.Engine.Routes.escalated?/1
+fun Lagrange.Engine.Routes.for_size/1
+fun Lagrange.Engine.Routes.for_starting_stage/1
+fun Lagrange.Engine.Routes.names/0
+fun Lagrange.Engine.Routes.not_run/2
+fun Lagrange.Engine.Routes.origins/0
+fun Lagrange.Engine.Routes.reasons/0
+fun Lagrange.Engine.Routes.start/1
+fun Lagrange.Engine.Routes.start/2
+fun Lagrange.Engine.Run.Kind.kinds/0
+fun Lagrange.Engine.Run.Request.Refused.message/1
+fun Lagrange.Engine.Run.default_stale_before/0
+fun Lagrange.Engine.Run.executing_states/0
+fun Lagrange.Engine.Run.stage_lease_expiry/0
+fun Lagrange.Engine.Run.terminal_states/0
+fun Lagrange.Engine.Run.thread_slot_states/0
+fun Lagrange.Engine.RunArchive.compact/1
+fun Lagrange.Engine.RunArchive.compact/2
+fun Lagrange.Engine.RunArchive.read/1
+fun Lagrange.Engine.RunArchive.read/2
+fun Lagrange.Engine.RunArchive.write/1
+fun Lagrange.Engine.RunArchive.write/2
+fun Lagrange.Engine.RunEvent.kinds/0
+fun Lagrange.Engine.RunFactsMove.move/0
+fun Lagrange.Engine.RunFactsMove.move/1
+fun Lagrange.Engine.RunFactsMove.report/0
+fun Lagrange.Engine.RunFactsMove.report/1
+fun Lagrange.Engine.RunFactsMove.unmoved/0
+fun Lagrange.Engine.RunFactsMove.unmoved/1
+fun Lagrange.Engine.RunStatus.derive/1
+fun Lagrange.Engine.RunStatus.equivalent_states/0
+fun Lagrange.Engine.RunWall.kinds/0
+fun Lagrange.Engine.RunWorkspace.attachment/1
+fun Lagrange.Engine.RunWorkspace.environment_id/1
+fun Lagrange.Engine.RunWorkspace.needed?/1
+fun Lagrange.Engine.RunWorkspace.needed?/2
+fun Lagrange.Engine.RunWorkspace.path/1
+fun Lagrange.Engine.RunWorkspace.restore/1
+fun Lagrange.Engine.RunWorkspace.sandbox_ref/1
+fun Lagrange.Engine.RunWorkspace.start_commit_sha/1
+fun Lagrange.Engine.RunWorkspace.workspace/1
+fun Lagrange.Engine.Runtime.Watcher.interrupt/1
+fun Lagrange.Engine.Runtime.Watcher.stopped?/0
+fun Lagrange.Engine.Runtime.Watcher.unwatch/1
+fun Lagrange.Engine.Runtime.Watcher.watch/1
+fun Lagrange.Engine.Runtime.Watcher.watch/2
+fun Lagrange.Engine.Runtime.invocation/1
+fun Lagrange.Engine.Runtime.last_output_at/1
+fun Lagrange.Engine.Runtime.note_output/1
+fun Lagrange.Engine.Runtime.register_invocation/1
+fun Lagrange.Engine.Runtime.stop/1
+fun Lagrange.Engine.Runtime.stop_grace_ms/0
+fun Lagrange.Engine.Runtime.stop_topic/1
+fun Lagrange.Engine.Runtime.unregister_invocation/1
+fun Lagrange.Engine.Runtime.verify_stop_grace!/0
+fun Lagrange.Engine.StageRunner.child_spec/1
+fun Lagrange.Engine.StageRunner.claim/1
+fun Lagrange.Engine.StageRunner.claim/2
+fun Lagrange.Engine.StageRunner.config/1
+fun Lagrange.Engine.StageRunner.holder/0
+fun Lagrange.Engine.StageRunner.leased_elsewhere?/1
+fun Lagrange.Engine.StageRunner.processes/0
+fun Lagrange.Engine.StageRunner.registry/0
+fun Lagrange.Engine.StageRunner.run/3
+fun Lagrange.Engine.StageRunner.running/0
+fun Lagrange.Engine.StageRunner.running/1
+fun Lagrange.Engine.StageRunner.running/2
+fun Lagrange.Engine.StageRunner.start/1
+fun Lagrange.Engine.StageRunner.start_stage/3
+fun Lagrange.Engine.StageRunner.stop/1
+fun Lagrange.Engine.StageRunner.stop/2
+fun Lagrange.Engine.StageRunner.supervisor/1
+fun Lagrange.Engine.StageRunner.supervisor/2
+fun Lagrange.Engine.StageTools.fetch_turns/1
+fun Lagrange.Engine.StageTools.first_reader?/1
+fun Lagrange.Engine.StageTools.granted/1
+fun Lagrange.Engine.StageTools.granted/2
+fun Lagrange.Engine.StageTools.holding/2
+fun Lagrange.Engine.StageTools.web_fetch?/2
+fun Lagrange.Engine.Store.artifact_key/1
+fun Lagrange.Engine.Store.get/1
+fun Lagrange.Engine.Store.get/2
+fun Lagrange.Engine.Store.head/1
+fun Lagrange.Engine.Store.head/2
+fun Lagrange.Engine.Store.put/3
+fun Lagrange.Engine.Store.put/4
+fun Lagrange.Engine.Store.put_stream/3
+fun Lagrange.Engine.Store.put_stream/4
+fun Lagrange.Engine.Store.run_archive_key/2
+fun Lagrange.Engine.Store.stream_to/2
+fun Lagrange.Engine.Store.stream_to/3
+fun Lagrange.Engine.Store.transcript_key/3
+fun Lagrange.Engine.Suggestions.contract/2
+fun Lagrange.Engine.Suggestions.keep/1
+fun Lagrange.Engine.Suggestions.key/0
+fun Lagrange.Engine.Suggestions.on?/1
+fun Lagrange.Engine.Suggestions.record/2
+fun Lagrange.Engine.Suggestions.take_rates/2
+fun Lagrange.Engine.Supervisor.start_link/0
+fun Lagrange.Engine.Supervisor.start_link/1
+fun Lagrange.Engine.Telemetry.events/0
+fun Lagrange.Engine.TenantAdmission.cap/1
+fun Lagrange.Engine.TenantAdmission.default_cap/0
+fun Lagrange.Engine.TenantAdmission.held/1
+fun Lagrange.Engine.Tenants.ActiveCache.active/0
+fun Lagrange.Engine.Tenants.ActiveCache.active/1
+fun Lagrange.Engine.Tenants.active/0
+fun Lagrange.Engine.Tenants.active?/1
+fun Lagrange.Engine.Tenants.ensure/2
+fun Lagrange.Engine.Tenants.fetch!/2
+fun Lagrange.Engine.Tenants.fetch/1
+fun Lagrange.Engine.Tenants.house_tenant_id/0
+fun Lagrange.Engine.Tenants.notify_run_failure/1
+fun Lagrange.Engine.Tenants.operator/1
+fun Lagrange.Engine.Tenants.operator_by_email/1
+fun Lagrange.Engine.TerminalCause.cancellations/0
+fun Lagrange.Engine.TerminalCause.phrase/1
+fun Lagrange.Engine.TerminalCause.recoverable?/1
+fun Lagrange.Engine.TerminalCause.recoverable_causes/0
+fun Lagrange.Engine.Test.Report.read/2
+fun Lagrange.Engine.Test.actions/1
+fun Lagrange.Engine.Test.answer/2
+fun Lagrange.Engine.Test.answer/3
+fun Lagrange.Engine.Test.bind/2
+fun Lagrange.Engine.Test.bind_fakes/0
+fun Lagrange.Engine.Test.decide/2
+fun Lagrange.Engine.Test.decide/3
+fun Lagrange.Engine.Test.prompts/1
+fun Lagrange.Engine.Test.resume/1
+fun Lagrange.Engine.Test.run/3
+fun Lagrange.Engine.Test.script/2
+fun Lagrange.Engine.Test.settle/2
+fun Lagrange.Engine.Test.signal/3
+fun Lagrange.Engine.Test.stage_processes/0
+fun Lagrange.Engine.Test.start/3
+fun Lagrange.Engine.Test.stop_started_by/1
+fun Lagrange.Engine.Test.surface/0
+fun Lagrange.Engine.Test.tick/2
+fun Lagrange.Engine.Test.until/1
+fun Lagrange.Engine.Tool.deterministic?/1
+fun Lagrange.Engine.Tool.run_scoped/1
+fun Lagrange.Engine.Tool.tool?/1
+fun Lagrange.Engine.Transitions.refused?/1
+fun Lagrange.Engine.Waiting.announce/2
+fun Lagrange.Engine.Waiting.start/2
+fun Lagrange.Engine.Waiting.stop/1
+fun Lagrange.Engine.Walls.Detect.failure_set/1
+fun Lagrange.Engine.Walls.Detect.new/1
+fun Lagrange.Engine.Walls.Detect.step/2
+fun Lagrange.Engine.Walls.Detect.thresholds/0
+fun Lagrange.Engine.Walls.Detect.walls/1
+fun Lagrange.Engine.Walls.Detect.writing_tools/0
+fun Lagrange.Engine.Walls.code?/1
+fun Lagrange.Engine.Walls.codes/0
+fun Lagrange.Engine.Walls.directive_mid_run/2
+fun Lagrange.Engine.Walls.record/1
+fun Lagrange.Engine.Walls.rerun_after_end/1
+fun Lagrange.Engine.Workers.CompactRunHistoryWorker.idle_days/0
+fun Lagrange.Engine.Workers.CompactRunHistoryWorker.idle_since/0
+fun Lagrange.Engine.Workers.CompactRunHistoryWorker.idle_since/1
+fun Lagrange.Engine.Workers.CompactRunHistoryWorker.idle_since/2
+fun Lagrange.Engine.Workers.RawCaptureSweepWorker.captured_before/0
+fun Lagrange.Engine.Workers.RawCaptureSweepWorker.captured_before/1
+fun Lagrange.Engine.Workers.RawCaptureSweepWorker.captured_before/2
+fun Lagrange.Engine.Workers.RawCaptureSweepWorker.retention_days/0
+fun Lagrange.Engine.Workers.RawCaptureSweepWorker.sweep_recordings/1
+fun Lagrange.Engine.Workers.StageWorker.enqueue/2
+fun Lagrange.Engine.Workers.StageWorker.enqueue/3
+fun Lagrange.Engine.Workers.StageWorker.enqueue/4
+fun Lagrange.Engine.Workers.StageWorker.queued?/2
+fun Lagrange.Engine.Workers.StageWorker.quiet_cancel?/1
+fun Lagrange.Engine.Workers.StageWorker.settle/2
+fun Lagrange.Engine.Workspace.attach_holder/3
+fun Lagrange.Engine.Workspace.backfill_holders/2
+fun Lagrange.Engine.Workspace.changed_since/2
+fun Lagrange.Engine.Workspace.changed_since/3
+fun Lagrange.Engine.Workspace.checkpoint/2
+fun Lagrange.Engine.Workspace.create_environment/2
+fun Lagrange.Engine.Workspace.create_project/3
+fun Lagrange.Engine.Workspace.decide_host/2
+fun Lagrange.Engine.Workspace.destroy_sandbox/1
+fun Lagrange.Engine.Workspace.detach_holder/2
+fun Lagrange.Engine.Workspace.ensure_workspace_for/2
+fun Lagrange.Engine.Workspace.execute_in_sandbox/2
+fun Lagrange.Engine.Workspace.execute_in_sandbox/3
+fun Lagrange.Engine.Workspace.fetch_commit/3
+fun Lagrange.Engine.Workspace.get_project/1
+fun Lagrange.Engine.Workspace.git/2
+fun Lagrange.Engine.Workspace.git/3
+fun Lagrange.Engine.Workspace.grant_network/2
+fun Lagrange.Engine.Workspace.head/1
+fun Lagrange.Engine.Workspace.holder_attachment/2
+fun Lagrange.Engine.Workspace.keep/5
+fun Lagrange.Engine.Workspace.list_environments/1
+fun Lagrange.Engine.Workspace.list_installations/2
+fun Lagrange.Engine.Workspace.live_sandboxes/0
+fun Lagrange.Engine.Workspace.migration_version/1
+fun Lagrange.Engine.Workspace.open_host_requests/2
+fun Lagrange.Engine.Workspace.person_paths/1
+fun Lagrange.Engine.Workspace.person_ranges/2
+fun Lagrange.Engine.Workspace.pinned/1
+fun Lagrange.Engine.Workspace.platform_author/0
+fun Lagrange.Engine.Workspace.project/0
+fun Lagrange.Engine.Workspace.publish_ref/3
+fun Lagrange.Engine.Workspace.record_holder_restore/3
+fun Lagrange.Engine.Workspace.record_holder_sandbox/3
+fun Lagrange.Engine.Workspace.record_holder_start/3
+fun Lagrange.Engine.Workspace.record_host_request/2
+fun Lagrange.Engine.Workspace.registries/0
+fun Lagrange.Engine.Workspace.reserve_holder/3
+fun Lagrange.Engine.Workspace.restart_preview/1
+fun Lagrange.Engine.Workspace.restore/4
+fun Lagrange.Engine.Workspace.restore_holder/2
+fun Lagrange.Engine.Workspace.run_path/1
+fun Lagrange.Engine.Workspace.status/1
+fun Lagrange.Engine.Workspace.workspace_for/2
+fun Lagrange.Engine.Workspace.workspace_path/1
+fun Lagrange.Engine.fork_thread/2
+fun Lagrange.Engine.load_stage_products/1
+fun Lagrange.Engine.now/0
+fun Lagrange.Engine.run_design_request/1
+fun Lagrange.Engine.run_design_request/2
+fun Lagrange.Engine.run_environment_id/1
+fun Lagrange.Engine.run_facts/1
+fun Lagrange.Engine.run_facts/2
+fun Lagrange.Engine.run_performance!/3
+fun Lagrange.Engine.run_performance!/4
+fun Lagrange.Engine.run_performance/3
+fun Lagrange.Engine.run_performance/4
+fun Lagrange.Engine.run_plan_id/1
+fun Lagrange.Engine.run_plan_id/2
+fun Lagrange.Engine.signal/4
+fun Lagrange.Engine.stage_product/2
+fun Lagrange.Engine.stage_products_of/2
+fun Lagrange.Examples.build_given/2
+fun Lagrange.TestKit.GeneratedApp.app/0
+fun Lagrange.TestKit.GeneratedApp.assert_passed!/1
+fun Lagrange.TestKit.GeneratedApp.cache!/1
+fun Lagrange.TestKit.GeneratedApp.codegen/2
+fun Lagrange.TestKit.GeneratedApp.count!/2
+fun Lagrange.TestKit.GeneratedApp.dependencies!/1
+fun Lagrange.TestKit.GeneratedApp.dependencies!/2
+fun Lagrange.TestKit.GeneratedApp.esbuild_path/0
+fun Lagrange.TestKit.GeneratedApp.files!/2
+fun Lagrange.TestKit.GeneratedApp.files!/3
+fun Lagrange.TestKit.GeneratedApp.fill_cache!/0
+fun Lagrange.TestKit.GeneratedApp.findings/1
+fun Lagrange.TestKit.GeneratedApp.hold_workspace!/2
+fun Lagrange.TestKit.GeneratedApp.hold_workspace!/3
+fun Lagrange.TestKit.GeneratedApp.outcome/2
+fun Lagrange.TestKit.GeneratedApp.plan/1
+fun Lagrange.TestKit.GeneratedApp.probe!/2
+fun Lagrange.TestKit.GeneratedApp.probe!/3
+fun Lagrange.TestKit.GeneratedApp.run!/1
+fun Lagrange.TestKit.GeneratedApp.run!/2
+fun Lagrange.TestKit.GeneratedApp.run!/3
+fun Lagrange.TestKit.GeneratedApp.run!/4
+fun Lagrange.TestKit.GeneratedApp.tail/1
+fun Lagrange.TestKit.GeneratedApp.tail/2
+fun Lagrange.TestKit.GeneratedApp.tree/1
+fun Lagrange.TestKit.GeneratedApp.workspace!/2
+fun Lagrange.TestKit.GeneratedApp.workspace!/3
+fun Lagrange.TestKit.GeneratedApp.workspace!/4
+fun Lagrange.Tracing.Egress.allowed_attributes/0
+fun Lagrange.Tracing.Egress.allowed_events/0
+fun Lagrange.Tracing.Egress.last_export/0
+fun Lagrange.Tracing.Egress.scrub/1
+fun Lagrange.Tracing.RunIds.ids/1
+fun Lagrange.Tracing.RunIds.with_root/2
+fun Lagrange.Tracing.active?/0
+fun Lagrange.Tracing.add_event/2
+fun Lagrange.Tracing.async_nolink/2
+fun Lagrange.Tracing.attach/0
+fun Lagrange.Tracing.detach/0
+fun Lagrange.Tracing.enabled?/0
+fun Lagrange.Tracing.insert_job/1
+fun Lagrange.Tracing.last_export/0
+fun Lagrange.Tracing.run_root/1
+fun Lagrange.Tracing.set_attributes/1
+fun Lagrange.Tracing.setup/0
+fun Lagrange.Tracing.start_child/2
+fun Lagrange.Tracing.with_span/3
+module Lagrange.Deliverables
+module Lagrange.Deliverables.Naming
+module Lagrange.Engine
+module Lagrange.Engine.Admission
+module Lagrange.Engine.Artifact
+module Lagrange.Engine.Artifacts
+module Lagrange.Engine.Atlas
+module Lagrange.Engine.Atlas.Context
+module Lagrange.Engine.Atlas.Live
+module Lagrange.Engine.Atlas.Mermaid
+module Lagrange.Engine.Attachments
+module Lagrange.Engine.Binding
+module Lagrange.Engine.Budget
+module Lagrange.Engine.Cancellation
+module Lagrange.Engine.Check
+module Lagrange.Engine.Check.Context
+module Lagrange.Engine.ClientError
+module Lagrange.Engine.Config
+module Lagrange.Engine.Continuation
+module Lagrange.Engine.Conversation
+module Lagrange.Engine.Declaration
+module Lagrange.Engine.Digest
+module Lagrange.Engine.Directives
+module Lagrange.Engine.Escalation
+module Lagrange.Engine.Evals.ExperimentArm
+module Lagrange.Engine.Evals.Experiments
+module Lagrange.Engine.Evals.Experiments.GuardrailWorker
+module Lagrange.Engine.Evals.Experiments.Results
+module Lagrange.Engine.Evals.Replays
+module Lagrange.Engine.Evals.Replays.Command
+module Lagrange.Engine.Evals.Replays.Items
+module Lagrange.Engine.Evals.Replays.Results
+module Lagrange.Engine.EventCatalogue
+module Lagrange.Engine.Events
+module Lagrange.Engine.Executor.Recording
+module Lagrange.Engine.Executors.Model.Info
+module Lagrange.Engine.Explain
+module Lagrange.Engine.Feed
+module Lagrange.Engine.Flow
+module Lagrange.Engine.Flow.Context
+module Lagrange.Engine.Flow.Info
+module Lagrange.Engine.Flow.Resume
+module Lagrange.Engine.Flow.Runner
+module Lagrange.Engine.Flow.Step
+module Lagrange.Engine.Flow.StepRegister
+module Lagrange.Engine.Flow.Stranded
+module Lagrange.Engine.Gate
+module Lagrange.Engine.Gate.Answer
+module Lagrange.Engine.Gate.Ask
+module Lagrange.Engine.Gate.Ask.Action
+module Lagrange.Engine.Gate.Ask.Choice
+module Lagrange.Engine.Gate.Ask.Input
+module Lagrange.Engine.Gate.InvalidAnswer
+module Lagrange.Engine.GateAnswers
+module Lagrange.Engine.GateKind
+module Lagrange.Engine.Gates
+module Lagrange.Engine.Harness
+module Lagrange.Engine.Harness.Event
+module Lagrange.Engine.Harness.Spec
+module Lagrange.Engine.HostProject
+module Lagrange.Engine.Invariant
+module Lagrange.Engine.Invariants
+module Lagrange.Engine.Invocations
+module Lagrange.Engine.Lifecycle
+module Lagrange.Engine.Mcp
+module Lagrange.Engine.Mcp.Scope
+module Lagrange.Engine.Message
+module Lagrange.Engine.Meter
+module Lagrange.Engine.Models
+module Lagrange.Engine.Observation
+module Lagrange.Engine.Observer
+module Lagrange.Engine.Pause
+module Lagrange.Engine.Pipeline
+module Lagrange.Engine.Pipeline.Dsl
+module Lagrange.Engine.Pipeline.Info
+module Lagrange.Engine.Pipeline.Stage
+module Lagrange.Engine.Pipelines
+module Lagrange.Engine.Port.AgentRuns
+module Lagrange.Engine.Port.EventView
+module Lagrange.Engine.Port.RunView
+module Lagrange.Engine.ProfileSource
+module Lagrange.Engine.Profiles
+module Lagrange.Engine.Profiles.Changes.Validate
+module Lagrange.Engine.Profiles.Changes.Version
+module Lagrange.Engine.Profiles.Context
+module Lagrange.Engine.Profiles.Defaults
+module Lagrange.Engine.Profiles.Explain
+module Lagrange.Engine.Profiles.Files
+module Lagrange.Engine.Profiles.Layer
+module Lagrange.Engine.Profiles.Loader
+module Lagrange.Engine.Profiles.Registry
+module Lagrange.Engine.Profiles.Source
+module Lagrange.Engine.Profiles.Subjects
+module Lagrange.Engine.Profiles.ToolCatalog
+module Lagrange.Engine.ProjectPlan
+module Lagrange.Engine.ProjectPlan.Shape
+module Lagrange.Engine.ProjectPlan.Steps
+module Lagrange.Engine.Prompt
+module Lagrange.Engine.Prompt.Boundary
+module Lagrange.Engine.Prompt.Fragment
+module Lagrange.Engine.Prompt.Fragments
+module Lagrange.Engine.Prompt.Preview
+module Lagrange.Engine.Prompt.Selected
+module Lagrange.Engine.Prompt.Subject
+module Lagrange.Engine.Prompt.Template
+module Lagrange.Engine.Prompt.Versions
+module Lagrange.Engine.PromptSource
+module Lagrange.Engine.Registry
+module Lagrange.Engine.ReplySuggestion
+module Lagrange.Engine.Restorable
+module Lagrange.Engine.Restore
+module Lagrange.Engine.Role
+module Lagrange.Engine.RoleOptions
+module Lagrange.Engine.Roles.Base
+module Lagrange.Engine.Roles.Context
+module Lagrange.Engine.Roles.Method
+module Lagrange.Engine.Roles.Model
+module Lagrange.Engine.Roles.Model.Guard
+module Lagrange.Engine.Roles.Model.Harness
+module Lagrange.Engine.Roles.Model.Harness.Wire
+module Lagrange.Engine.Roles.Model.Identity
+module Lagrange.Engine.Roles.Model.Transcript
+module Lagrange.Engine.Roles.OutputContract
+module Lagrange.Engine.Roles.PromptSections
+module Lagrange.Engine.Roles.Reply
+module Lagrange.Engine.Roles.Role
+module Lagrange.Engine.Routes
+module Lagrange.Engine.Run
+module Lagrange.Engine.Run.Kind
+module Lagrange.Engine.Run.Request.Refused
+module Lagrange.Engine.RunArchive
+module Lagrange.Engine.RunDirective
+module Lagrange.Engine.RunEvent
+module Lagrange.Engine.RunFactsMove
+module Lagrange.Engine.RunStatus
+module Lagrange.Engine.RunWall
+module Lagrange.Engine.RunWorkspace
+module Lagrange.Engine.Runtime
+module Lagrange.Engine.Runtime.Watcher
+module Lagrange.Engine.Stage
+module Lagrange.Engine.StageExecution
+module Lagrange.Engine.StageRunner
+module Lagrange.Engine.StageTools
+module Lagrange.Engine.Store
+module Lagrange.Engine.Suggestions
+module Lagrange.Engine.Supervisor
+module Lagrange.Engine.Telemetry
+module Lagrange.Engine.TenantAdmission
+module Lagrange.Engine.Tenants
+module Lagrange.Engine.Tenants.ActiveCache
+module Lagrange.Engine.Tenants.OnlyWhileActive
+module Lagrange.Engine.TerminalCause
+module Lagrange.Engine.Test
+module Lagrange.Engine.Test.Glue
+module Lagrange.Engine.Test.Report
+module Lagrange.Engine.Thread
+module Lagrange.Engine.Tool
+module Lagrange.Engine.Tool.Context
+module Lagrange.Engine.Transitions
+module Lagrange.Engine.Waiting
+module Lagrange.Engine.Walls
+module Lagrange.Engine.Walls.Detect
+module Lagrange.Engine.Workers.BudgetLiftWorker
+module Lagrange.Engine.Workers.CompactRunHistoryWorker
+module Lagrange.Engine.Workers.RawCaptureSweepWorker
+module Lagrange.Engine.Workers.RunReconcileWorker
+module Lagrange.Engine.Workers.StageWorker
+module Lagrange.Engine.Workspace
+module Lagrange.Examples
+module Lagrange.TestKit.GeneratedApp
+module Lagrange.Tracing
+module Lagrange.Tracing.Egress
+module Lagrange.Tracing.RunIds
+module Mix.Tasks.Lagrange.Config.Export
+module Mix.Tasks.Lagrange.Config.Import
+module Mix.Tasks.Lagrange.Config.Resolve
+module Mix.Tasks.Lagrange.Engine.FlowSteps
+module Mix.Tasks.Lagrange.Engine.GateAnswers

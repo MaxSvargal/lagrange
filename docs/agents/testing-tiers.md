@@ -6,7 +6,7 @@ moving a tier. The tier table is in [`testing.md`](testing.md).
 
 A tier is one registry entry with one switch or probe: the kit's
 `tiers.exs`, or `ops/tiers.exs` for this product's tiers and where each
-runs. A suite names its tiers in `AxonnTestKit.start(tiers: ...)`.
+runs. A suite names its tiers in `LagrangeTestKit.start(tiers: ...)`.
 
 `:soak` holds `AxonnWeb.Browser.StudioPreviewCanvasTest`'s two 36-stream
 cases (`SC-010`, `FR-021`), 25.1 s of a 285.2 s `apps/axonn_web` run. It is
@@ -30,11 +30,11 @@ holds only the journey kit's verbs, no `def` (`verification/FR-061`), and
 passes both under LiveViewTest and in the browser; `smoke.ceiling` counts
 them. A flow the verbs cannot express, such as a canvas drag, a frame or a
 live reload, is not a smoke journey. A core one goes to the browser tier,
-`apps/axonn_web/test/axonn_web/browser/`, as a `use AxonnWeb.Journey,
+`apps/axonn_web/test/axonn_web/browser/`, as a `use LagrangeWeb.Journey,
 browser: true` module whose acts drive the page. Any other goes to a module
 test of its context.
 
-A generated app's tests (`Axonn.TestKit.GeneratedApp`) resolve their
+A generated app's tests (`Lagrange.TestKit.GeneratedApp`) resolve their
 dependencies offline from the run's cache (`testing/FR-042`): one directory
 per lockfile hash under `$AXONN_GENERATED_DEPS` (default
 `$TMPDIR/axonn-generated-deps`), copied into each app with `HEX_OFFLINE=1`.

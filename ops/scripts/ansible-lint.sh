@@ -10,8 +10,8 @@ if ! command -v uv >/dev/null 2>&1; then
 fi
 
 REPO_ROOT="$(cd ../.. && pwd)"
-# shellcheck source=../../packages/axonn_host/priv/bin/pins.sh
-. "$REPO_ROOT/packages/axonn_host/priv/bin/pins.sh" || exit 2
+# shellcheck source=../../packages/lagrange_host/priv/bin/pins.sh
+. "$REPO_ROOT/packages/lagrange_host/priv/bin/pins.sh" || exit 2
 
 if [ ! -d .collections/ansible_collections ]; then
   uv tool run --from "ansible-core==${ANSIBLE_CORE}" \
@@ -21,5 +21,5 @@ fi
 export ANSIBLE_COLLECTIONS_PATH="$PWD/.collections"
 status=0
 uv tool run --from "ansible-lint==${ANSIBLE_LINT}" ansible-lint || status=1
-(cd ../../packages/axonn_host/priv/ansible && uv tool run --from "ansible-lint==${ANSIBLE_LINT}" ansible-lint) || status=1
+(cd ../../packages/lagrange_host/priv/ansible && uv tool run --from "ansible-lint==${ANSIBLE_LINT}" ansible-lint) || status=1
 exit "$status"

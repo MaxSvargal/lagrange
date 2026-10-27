@@ -5,10 +5,10 @@ defmodule Ops.TestPutEnv do
   support (`testing/FR-049`), each named with its file, its line and the
   declaration that replaces it. A call on an application no project or
   dependency defines is a fake application's own environment and is not
-  reported; neither is a file of a project that cannot read `Axonn.Config`
-  (a package that depends on neither `axonn_resource` nor `axonn_platform`), nor an OS
+  reported; neither is a file of a project that cannot read `Lagrange.Config`
+  (a package that depends on neither `lagrange_resource` nor `lagrange_platform`), nor an OS
   env write in one of `@os_env_sites`. Reads source.
-  The calls are the `put_env` and `os_env` rows of `AxonnGen.TestHygiene`.
+  The calls are the `put_env` and `os_env` rows of `LagrangeGen.TestHygiene`.
   """
 
   @root Path.expand("../..", __DIR__)
@@ -41,12 +41,12 @@ defmodule Ops.TestPutEnv do
     :axonn,
     :axonn_web,
     :axonn_admin,
-    :axonn_engine,
-    :axonn_platform,
-    :axonn_resource,
-    :axonn_model_access
+    :lagrange_engine,
+    :lagrange_platform,
+    :lagrange_resource,
+    :lagrange_model_access
   ]
-  @writes for %{name: name, match: {:call, mfas}} <- AxonnGen.TestHygiene.rules(),
+  @writes for %{name: name, match: {:call, mfas}} <- LagrangeGen.TestHygiene.rules(),
               name in [:put_env, :os_env],
               mfa <- mfas,
               into: %{},
@@ -74,7 +74,7 @@ defmodule Ops.TestPutEnv do
         do: %{file: file, line: line, detail: detail(call, args, attributes)}
   end
 
-  @doc "The test files and test support under `root` whose project can read `Axonn.Config`."
+  @doc "The test files and test support under `root` whose project can read `Lagrange.Config`."
   @spec test_files(Path.t()) :: [Path.t()]
   def test_files(root \\ @root) do
     @tests
@@ -134,7 +134,7 @@ defmodule Ops.TestPutEnv do
       ["apps" | _] ->
         true
 
-      ["packages", "axonn_resource" | _] ->
+      ["packages", "lagrange_resource" | _] ->
         true
 
       ["packages", project | _] ->
@@ -175,27 +175,27 @@ defmodule Ops.TestPutEnv do
   defp detail(:shell, _args, _attributes),
     do:
       "calls Mix.shell/1, which every async test shares; " <>
-        "call AxonnTestKit.Shell.capture/0 for this test's messages"
+        "call LagrangeTestKit.Shell.capture/0 for this test's messages"
 
   defp detail({:system, fun}, _args, _attributes) do
     "calls System.#{fun}; declare the variable with with_env/1 or an `env:` tag " <>
-      "(read through Axonn.Env), and pass it to a child process as `env:`"
+      "(read through Lagrange.Env), and pass it to a child process as `env:`"
   end
 
   defp detail({:application, _fun}, args, attributes), do: detail(app(args, attributes), args)
 
   defp detail(app, [_app, key | _]) when app in @ours and is_atom(key) do
     "calls Application.put_env; declare it as `@tag config: [#{app}: [#{key}: ...]]` " <>
-      "(read through Axonn.Config), or with_config/2 for a value built in the test"
+      "(read through Lagrange.Config), or with_config/2 for a value built in the test"
   end
 
   defp detail(app, _args) when app in @ours do
     "calls Application.put_env; declare it as a `config:` tag " <>
-      "(read through Axonn.Config), or with_config/2 for a value built in the test"
+      "(read through Lagrange.Config), or with_config/2 for a value built in the test"
   end
 
   defp detail(_app, _args) do
     "calls Application.put_env; in a serial test declare it as a `global_config:` tag, " <>
-      "or AxonnTestKit.State.global_config/2 for a value built in the test"
+      "or LagrangeTestKit.State.global_config/2 for a value built in the test"
   end
 end

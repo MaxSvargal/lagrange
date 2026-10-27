@@ -46,7 +46,7 @@ resources: []
 #       attribute: tenant_id
 #       # `strategy: none` is a claim that needs a reason, because the default
 #       # invariant is that every resource declares one. See
-#       # Axonn.ModelAccess.Credential for the worked example.
+#       # Lagrange.ModelAccess.Credential for the worked example.
 #       reason: >
 #         Only set this alongside `strategy: none`.
 #
@@ -82,7 +82,7 @@ resources: []
 #                  changes that bother to declare it; a verifier fires for every
 #                  resource on every compile, including the ones nobody is
 #                  touching. `every_resource_declares_multitenancy` and the
-#                  Axonn.ModelAccess.Credential exception to it are argued in
+#                  Lagrange.ModelAccess.Credential exception to it are argued in
 #                  that resource's own moduledoc.
 #   policies:      authorization is the one area where "wrong" means
 #                  unauthorized access, and this task can only count policies,

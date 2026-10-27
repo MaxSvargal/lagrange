@@ -23,8 +23,8 @@ defmodule Axonn.Ops.MixProject do
     [
       {:gatehouse, path: "../packages/gatehouse", only: [:dev, :test], runtime: false},
       {:gatehouse_openspec, path: "../packages/gatehouse_openspec", only: [:dev, :test], runtime: false},
-      {:axonn_gen, path: "../packages/axonn_gen", only: [:dev, :test], runtime: false},
-      {:axonn_host, path: "../packages/axonn_host", only: [:dev, :test], runtime: false},
+      {:lagrange_gen, path: "../packages/lagrange_gen", only: [:dev, :test], runtime: false},
+      {:lagrange_host, path: "../packages/lagrange_host", only: [:dev, :test], runtime: false},
       {:igniter, "~> 0.6", optional: true}
     ]
   end

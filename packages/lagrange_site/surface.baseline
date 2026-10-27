@@ -1,0 +1,10 @@
+# Surface rows of this package (platform/FR-040, FR-041, FR-042); they only shrink.
+unused LagrangeSite.Digest.text/1
+unused LagrangeSite.Discovery.choose/2
+unused LagrangeSite.Discovery.query/1
+unused LagrangeSite.Fetch.collector/1
+unused LagrangeSite.Fetch.max_bytes/0
+unused LagrangeSite.Fetch.max_hops/0
+unused LagrangeSite.Fetch.post/3
+unused LagrangeSite.Links.file_name/2
+unused LagrangeSite.Nav.path_for/1

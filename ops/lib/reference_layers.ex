@@ -25,7 +25,7 @@ defmodule Ops.ReferenceLayers do
   @spec module_layer(module()) :: layer() | nil
   def module_layer(module) when is_atom(module) do
     case inspect(module) |> String.split(".") do
-      ["Axonn", context | _] -> Map.get(@layers, context)
+      [root, context | _] when root in ~w(Axonn Lagrange) -> Map.get(@layers, context)
       _ -> nil
     end
   end
@@ -170,7 +170,7 @@ defmodule Ops.ReferenceLayers do
 
   defp context(module) do
     case Module.split(module) do
-      ["Axonn", context | _] -> context
+      [root, context | _] when root in ~w(Axonn Lagrange) -> context
       _ -> "Axonn"
     end
   end

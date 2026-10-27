@@ -1,6 +1,6 @@
 defmodule Ops.Starter do
   @moduledoc """
-  The starter product of `axonn_platform.install` (`platform/FR-065`),
+  The starter product of `lagrange_platform.install` (`platform/FR-065`),
   generated into `tmp/starter` against `packages/*`: it compiles with
   warnings as errors, its tests pass, and it names no module tiered
   internal.
@@ -22,7 +22,7 @@ defmodule Ops.Starter do
     {"AXONN_TEST_DB_NAME", nil}
   ]
 
-  @packages ~w(axonn_platform axonn_engine axonn_model_access axonn_resource axonn_test_kit)
+  @packages ~w(lagrange_platform lagrange_engine lagrange_model_access lagrange_resource lagrange_test_kit)
 
   @doc "Generates the starter into `dir` and raises naming whatever fails."
   @spec check(Path.t(), Path.t()) :: :ok
@@ -49,7 +49,7 @@ defmodule Ops.Starter do
   @spec generate(Path.t(), Path.t()) :: %{String.t() => String.t()}
   def generate(root, dir) do
     packages = Path.relative_to(Path.join(root, "packages"), dir, force: true)
-    files = apply(Axonn.Platform.Starter, :files, ["my_product", [packages: packages]])
+    files = apply(Lagrange.Platform.Starter, :files, ["my_product", [packages: packages]])
 
     for {path, contents} <- files do
       target = Path.join(dir, path)

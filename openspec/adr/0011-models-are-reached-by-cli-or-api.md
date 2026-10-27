@@ -3,8 +3,8 @@
 - **Status:** accepted
 - **Date:** 2026-10-18
 - **Produced by:** `reach-models-over-api`
-- **Applies to:** `packages/axonn_model_access`, `Axonn.Hosting.AiGateway`,
-  every caller of `Axonn.ModelAccess.Backend`
+- **Applies to:** `packages/lagrange_model_access`, `Axonn.Hosting.AiGateway`,
+  every caller of `Lagrange.ModelAccess.Backend`
 - **Supersedes:** D106 (2026-08-23), "calling an LLM over an HTTP API is
   banned". D106's text is in git history with the Spec Kit corpus; this
   record is where its status is read.
@@ -18,7 +18,7 @@ guarantees below `:provided` with no way back: `per_call_tracing`,
 `consumption_measurement`, `cost_basis` and `prompt_version`. The ban was
 not the whole truth. `Axonn.Hosting.AiGateway` called the Messages API for
 generated apps and recorded `backend_kind: :direct_api`, a kind
-`Backend.kinds/0` denied. `Axonn.ModelAccess.Images` called Gemini over
+`Backend.kinds/0` denied. `Lagrange.ModelAccess.Images` called Gemini over
 HTTP, and `model-access/FR-036` argued that this was a platform tool rather
 than a backend. Three ways out to a provider sat under three vocabularies.
 
@@ -32,7 +32,7 @@ API, chosen per tier binding.**
 1. `Backend.kinds/0` is `[:delegated_cli, :api]`. In `:delegated_cli` the
    harness runs the tool loop. In `:api` the platform runs it over the
    provider's messages API, with the same tools, and observes every model
-   call. Both implement `Axonn.Engine.Harness`, so the engine cannot tell
+   call. Both implement `Lagrange.Engine.Harness`, so the engine cannot tell
    which kind ran.
 2. **The credential decides what the CLI may hold.** The delegated CLI runs
    only on the platform's OAuth token. An API key, the platform's or an

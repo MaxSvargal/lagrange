@@ -24,10 +24,10 @@ defmodule Ops.Gates.SourceRules.PlatformMechanics do
   @job_calls [:perform_job, :all_enqueued, :assert_enqueued, :refute_enqueued]
   @drain_calls [:drain_queue, :drain_jobs]
   @kits %{
-    "axonn_engine" => "Axonn.Engine.Test.settle/2",
-    "axonn_platform" => "Axonn.Platform.Test.settle/1"
+    "lagrange_engine" => "Lagrange.Engine.Test.settle/2",
+    "lagrange_platform" => "Lagrange.Platform.Test.settle/1"
   }
-  @process_instead "a public read or AxonnTestKit.Events.assert_event/2"
+  @process_instead "a public read or LagrangeTestKit.Events.assert_event/2"
 
   @permitted %{
     "apps/axonn/test/promoted/let_the_kit_drive_stages/kit_settles_stages_test.exs" =>
@@ -510,7 +510,7 @@ defmodule Ops.Gates.SourceRules.PlatformMechanics do
       untracked
       |> String.split("\n", trim: true)
       |> Map.new(&{&1, :all})
-      |> Map.merge(AxonnGen.TestHygiene.added_lines(diff))
+      |> Map.merge(LagrangeGen.TestHygiene.added_lines(diff))
     else
       _ -> :all
     end

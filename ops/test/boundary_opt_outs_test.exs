@@ -82,16 +82,16 @@ defmodule Axonn.BoundaryOptOutsTest do
       repo_root()
       |> BoundaryOptOuts.measure()
       |> Enum.filter(fn {_app, _module, file} ->
-        String.starts_with?(file, "packages/axonn_web_kit/lib/axonn_web/shell/")
+        String.starts_with?(file, "packages/lagrange_web_kit/lib/lagrange_web/shell/")
       end)
 
     assert shell == []
-    assert BoundaryOptOuts.scan("packages/axonn_web_kit/lib/axonn_web/shell/x.ex", @kept) != []
+    assert BoundaryOptOuts.scan("packages/lagrange_web_kit/lib/lagrange_web/shell/x.ex", @kept) != []
   end
 
   @domain_kept """
   defmodule Axonn.Kept do
-    use Axonn.Domain,
+    use Lagrange.Domain,
       ash: [otp_app: :axonn],
       boundary: [check: [in: false, out: false]]
   end
@@ -99,15 +99,15 @@ defmodule Axonn.BoundaryOptOutsTest do
 
   @domain_fresh """
   defmodule Axonn.Fresh do
-    use Axonn.Domain,
+    use Lagrange.Domain,
       ash: [otp_app: :axonn],
       boundary: [check: [in: false, out: false]]
   end
   """
 
   defp platform(dir, files) do
-    File.mkdir_p!(Path.join(dir, "packages/axonn_platform"))
-    File.write!(Path.join(dir, "packages/axonn_platform/mix.exs"), "")
+    File.mkdir_p!(Path.join(dir, "packages/lagrange_platform"))
+    File.write!(Path.join(dir, "packages/lagrange_platform/mix.exs"), "")
     tree(dir, files)
   end
 
@@ -115,8 +115,8 @@ defmodule Axonn.BoundaryOptOutsTest do
   test "an L1 domain gaining an opt-out is reported, naming it and the row", %{tmp_dir: dir} do
     root =
       platform(dir, %{
-        "packages/axonn_platform/lib/axonn/kept.ex" => @domain_kept,
-        "packages/axonn_platform/lib/axonn/fresh.ex" => @domain_fresh
+        "packages/lagrange_platform/lib/lagrange/kept.ex" => @domain_kept,
+        "packages/lagrange_platform/lib/lagrange/fresh.ex" => @domain_fresh
       })
 
     opt_outs = BoundaryOptOuts.measure(root)
@@ -124,29 +124,29 @@ defmodule Axonn.BoundaryOptOutsTest do
 
     assert {:error, report} =
              BoundaryOptOuts.verdict(
-               %{"axonn_platform" => 1},
+               %{"lagrange_platform" => 1},
                opt_outs,
                [],
                counts,
                path(root)
              )
 
-    assert report =~ "ops/baselines/boundary_opt_outs.tsv\taxonn_platform\t1"
+    assert report =~ "ops/baselines/boundary_opt_outs.tsv\tlagrange_platform\t1"
     assert report =~ "Axonn.Fresh"
   end
 
   @tag scenario: "verification/FR-087/S2"
   test "an L1 domain dropping its opt-out lowers its row on write", %{tmp_dir: dir} do
-    root = platform(dir, %{"packages/axonn_platform/lib/axonn/kept.ex" => @domain_kept})
+    root = platform(dir, %{"packages/lagrange_platform/lib/lagrange/kept.ex" => @domain_kept})
     counts = BoundaryOptOuts.counts(root, BoundaryOptOuts.measure(root))
 
     written =
-      %{"axonn_platform" => 2}
+      %{"lagrange_platform" => 2}
       |> BoundaryOptOuts.lowered(counts)
       |> BoundaryOptOuts.render()
       |> BoundaryOptOuts.read()
 
-    assert written == %{"axonn_platform" => 1}
+    assert written == %{"lagrange_platform" => 1}
   end
 
   @tag subject: "Gatehouse.BoundaryOptOuts/committed-baseline-holds-every-app"

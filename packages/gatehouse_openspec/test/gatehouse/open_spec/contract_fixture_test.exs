@@ -12,7 +12,7 @@ defmodule Gatehouse.OpenSpec.ContractFixtureTest do
     files = [Path.join(package, "mix.exs") | Path.wildcard(Path.join(package, "lib/**/*.ex"))]
 
     for file <- files do
-      refute File.read!(file) =~ ~r/\b(?:Axonn|AxonnWeb)\b|\bOps\.|\b(?:apps|packages|ops)\//,
+      refute File.read!(file) =~ ~r/\b(?:Axonn|LagrangeWeb)\b|\bOps\.|\b(?:apps|packages|ops)\//,
              file
     end
 

@@ -1,0 +1,62 @@
+defmodule LagrangeObservability.MixProject do
+  use Mix.Project
+
+  @version "0.1.0"
+
+  def project do
+    [
+      app: :lagrange_observability,
+      version: @version,
+      elixir: "~> 1.18",
+      elixirc_paths: elixirc_paths(Mix.env()),
+      start_permanent: false,
+      compilers: [:boundary | Mix.compilers()],
+      deps: deps(),
+      lockfile: lockfile(),
+      description:
+        "Axonn observability: telemetry derived from declarations, metrics, rollups, " <>
+          "alert rules and objectives, the Ash tracer, the health sweep and funnel events.",
+      package: [
+        licenses: ["MIT"],
+        links: %{},
+        files: ~w(lib mix.exs README.md LICENSE)
+      ],
+      docs: [
+        main: "readme",
+        extras: ["README.md"],
+        filter_modules: fn _module, meta -> meta[:tier] != :internal end,
+        groups_for_modules: [Extension: &(&1[:tier] == :extension)]
+      ]
+    ]
+  end
+
+  def application, do: [extra_applications: [:logger]]
+
+  defp elixirc_paths(:test), do: ["lib", "test/support"]
+  defp elixirc_paths(_), do: ["lib"]
+
+  defp lockfile do
+    umbrella = Path.expand("../../mix.lock", __DIR__)
+    if File.regular?(umbrella), do: umbrella, else: "mix.lock"
+  end
+
+  defp deps do
+    [
+      {:gatehouse, path: "../../packages/gatehouse", only: :test},
+      {:lagrange_test_kit, path: "../../packages/lagrange_test_kit", only: :test},
+      {:lagrange_resource, path: "../lagrange_resource", env: Mix.env()},
+      {:lagrange_engine, path: "../lagrange_engine", env: Mix.env()},
+      {:lagrange_platform, path: "../lagrange_platform", env: Mix.env()},
+      {:boundary, "~> 0.10", runtime: false},
+      {:ash, "~> 3.0"},
+      {:picosat_elixir, "~> 0.2"},
+      {:ash_postgres, "~> 2.0"},
+      {:ash_oban, "~> 0.8"},
+      {:oban, "~> 2.19"},
+      {:swoosh, "~> 1.16"},
+      {:telemetry, "~> 1.0"},
+      {:telemetry_metrics, "~> 1.0"},
+      {:telemetry_poller, "~> 1.0"}
+    ]
+  end
+end

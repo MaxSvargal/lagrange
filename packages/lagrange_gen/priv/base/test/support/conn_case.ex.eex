@@ -1,0 +1,3 @@
+defmodule <%= @web %>.ConnCase do
+  use LagrangeTestKit.ConnCase, endpoint: <%= @web %>.Endpoint
+end

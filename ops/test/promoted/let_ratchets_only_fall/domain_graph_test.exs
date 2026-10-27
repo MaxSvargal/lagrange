@@ -19,7 +19,7 @@ defmodule Axonn.Promoted.LetRatchetsOnlyFall.DomainGraphTest do
 
     assert {:ok, report} = Ops.DomainGraph.verdict(@baseline, measured)
     assert report =~ "mix ops.domain_graph --write-baseline"
-    assert report =~ "Axonn.Accounts -> Axonn.Repo  4 -> 0"
+    assert report =~ "Lagrange.Accounts -> Axonn.Repo  4 -> 0"
 
     assert Gatehouse.Graph.Baseline.lowered(@baseline, measured) == measured
   end
@@ -29,7 +29,7 @@ defmodule Axonn.Promoted.LetRatchetsOnlyFall.DomainGraphTest do
     measured = Map.put(@baseline, {"Design", "Engine"}, 150)
 
     assert {:ok, report} = Ops.DomainGraph.verdict(@baseline, measured)
-    assert report =~ "Axonn.Design -> Axonn.Engine  162 -> 150"
+    assert report =~ "Axonn.Design -> Lagrange.Engine  162 -> 150"
     assert Gatehouse.Graph.Baseline.lowered(@baseline, measured)[{"Design", "Engine"}] == 150
   end
 
@@ -38,7 +38,7 @@ defmodule Axonn.Promoted.LetRatchetsOnlyFall.DomainGraphTest do
     measured = Map.put(@baseline, {"Accounts", "Routing"}, 1)
 
     assert {:ok, report} = Ops.DomainGraph.verdict(@baseline, measured)
-    assert report =~ "NEW   Axonn.Accounts -> Axonn.Routing  (1)"
+    assert report =~ "NEW   Lagrange.Accounts -> Axonn.Routing  (1)"
     refute report =~ "Build"
     assert Gatehouse.Graph.Baseline.lowered(@baseline, measured) == @baseline
   end
@@ -49,7 +49,7 @@ defmodule Axonn.Promoted.LetRatchetsOnlyFall.DomainGraphTest do
     plan = &Gatehouse.Planner.plan(step, [&1], nil)
 
     assert plan.("apps/axonn/lib/axonn/accounts.ex") == {:run, []}
-    assert plan.("packages/axonn_gen/lib/kit.ex") == {:run, []}
+    assert plan.("packages/lagrange_gen/lib/kit.ex") == {:run, []}
     assert plan.("docs/agents/gates.md") == :skip
   end
 end

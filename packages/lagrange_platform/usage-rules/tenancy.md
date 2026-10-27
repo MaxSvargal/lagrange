@@ -1,0 +1,92 @@
+# Tenancy
+
+`Lagrange.Tenancy` owns tenants and is the `Lagrange.Scope.TenantSource`. Every
+tenant-scoped call carries a scope built from it.
+
+## Build a scope per unit of work
+
+```elixir
+case Lagrange.Scope.for_tenant(tenant_id, actor: user) do
+  {:ok, scope} -> MyApp.Projects.list_projects(scope: scope)
+  {:error, :tenant_suspended} -> {:error, :suspended}
+  {:error, reason} -> {:error, reason}
+end
+```
+
+- A scope always names an `active` tenant. `:tenant_suspended`,
+  `:tenant_provisioning`, `:tenant_offboarding`, `:tenant_not_found` and
+  `:tenant_not_determinable` are distinct answers; show each its own way.
+- Rebuild the scope on every LiveView mount and reconnect
+  (`Lagrange.Scope.from_session/2`). Subscribe to `Lagrange.Tenancy.topic/1` to
+  hear about a suspension while connected.
+
+## Tenant jobs use `TenantWorker`
+
+```elixir
+defmodule MyApp.Workers.Reindex do
+  use Lagrange.Tenancy.Workers.TenantWorker, queue: :tenant_work
+
+  @impl true
+  def perform_scoped(%Oban.Job{args: %{"project_id" => project_id}}, scope) do
+    MyApp.Search.reindex(project_id, scope: scope)
+  end
+end
+
+MyApp.Workers.Reindex.new(%{tenant_id: tenant.id, project_id: project.id})
+|> Oban.insert()
+```
+
+- Put `tenant_id` in the job's args, and ids, never structs or addresses.
+- The scope is rebuilt on every attempt. A job for a missing or suspended
+  tenant is cancelled, not retried.
+- Never write a plain `Oban.Worker` that touches tenant data.
+- A job that keeps or reports work a person already has (storing their
+  design, a failure mail) takes `mode: :system`: it still runs for a
+  suspended tenant and gets `Lagrange.Scope.system_opts/1` instead of a scope.
+- A job a suspension cancelled runs again when the tenant resumes, once,
+  unless an offboarding came first. A periodic sweep whose next pass covers
+  the tenant takes `resume: false`; `:system` jobs default to it.
+
+## Join the lifecycle through configuration
+
+```elixir
+defmodule MyApp.Projects.TenantLifecycle do
+  @behaviour Lagrange.Tenancy.Lifecycle
+
+  @impl true
+  def offboarding(tenant) do
+    if MyApp.Projects.deploying?(tenant.id),
+      do: {:refuse, "a deploy is still running"},
+      else: :ok
+  end
+
+  @impl true
+  def purge(tenant_id), do: MyApp.Projects.purge(tenant_id)
+end
+```
+
+```elixir
+config :lagrange_platform, Lagrange.Tenancy.Lifecycle,
+  participants: [
+    Lagrange.Billing.TenantLifecycle,
+    Lagrange.Accounts.TenantLifecycle,
+    Lagrange.Metering.TenantLifecycle,
+    Lagrange.Storage.TenantLifecycle,
+    MyApp.Projects.TenantLifecycle
+  ]
+```
+
+- Implement only the callbacks you need: `plan/1`, `plan_changed/3`,
+  `offboarding/1,2`, `offboarded/1,2`, `offboarding_committed/1`,
+  `purge/1`. The two-argument forms receive the action's `:actor`.
+- `offboarding` and `offboarded` run inside the action's transaction.
+  Return `{:refuse, reason}` to stop it; the reason reaches the caller. Make
+  no external call there; enqueue it as an effect.
+- Participants run in the listed order. Never name a participant in
+  Tenancy's code.
+
+## Change state through the domain
+
+Use `Lagrange.Tenancy.suspend_tenant/3`, `resume_tenant/2`,
+`offboard_tenant/2`, `set_tenant_plan/3` and their siblings. Never write a
+tenant's `state` or `plan` directly.

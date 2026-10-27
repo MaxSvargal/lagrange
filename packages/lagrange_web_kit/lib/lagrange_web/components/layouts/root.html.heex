@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html
+  lang={Gettext.get_locale(LagrangeWeb.Gettext)}
+  {LagrangeWeb.Shell.Live.ClientScope.attributes(assigns)}
+>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="csrf-token" content={get_csrf_token()} />
+    <%!-- No ` · Phoenix Framework` suffix: it would advertise the framework. --%>
+    <.live_title default={Lagrange.Platform.Config.product_name()} phx-no-format>{assigns[:page_title]}</.live_title>
+    <%!-- Applies the stored theme to `data-theme` before first paint; the
+          rest is `js/app/theme.js`. It sits above the stylesheet, since an
+          inline script after one waits for it to load. --%>
+    <script>
+      try { const t = localStorage.getItem("phx:theme"); if (t) document.documentElement.setAttribute("data-theme", t) } catch (_) {}
+    </script>
+    <script :if={assigns[:client_scope]} data-part="client-state-boot">
+      <%= Phoenix.HTML.raw(LagrangeWeb.Shell.Live.ClientScope.boot_script()) %>
+    </script>
+    <link
+      rel="preload"
+      href={~p"/fonts/Geist[wght].woff2"}
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <link rel="icon" type="image/svg+xml" href={~p"/images/logo.svg"} />
+    <link phx-track-static rel="stylesheet" href={~p"/assets/css/app.css"} />
+    <script defer phx-track-static type="text/javascript" src={~p"/assets/js/app.js"}>
+    </script>
+  </head>
+  <body>
+    {@inner_content}
+  </body>
+</html>

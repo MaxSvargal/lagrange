@@ -1,18 +1,18 @@
 defmodule Ops.Gates.ProductRules.ConsumptionRows do
   @moduledoc """
   Every module under `lib/` that writes a consumption record names its
-  `backend_kind:` as a row of `Axonn.ModelAccess.Backend`'s table, either
+  `backend_kind:` as a row of `Lagrange.ModelAccess.Backend`'s table, either
   `Backend.recorded_as(:row)` or a literal backend some row records as
   (`model-access/FR-052`). The table is loaded from the compiled build.
   """
 
-  @compile {:no_warn_undefined, Axonn.ModelAccess.Backend}
+  @compile {:no_warn_undefined, Lagrange.ModelAccess.Backend}
 
   @behaviour Gatehouse.SourceRules
 
   import Gatehouse.SourceRules, only: [files: 2, rule: 2]
 
-  @backend Axonn.ModelAccess.Backend
+  @backend Lagrange.ModelAccess.Backend
 
   @impl true
   def rules, do: [rule("consumption_rows", &consumption_rows/1)]

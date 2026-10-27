@@ -31,7 +31,7 @@ defmodule Axonn.Promoted.HoldEveryTestTreeToOneHygieneRuleSet.TestHygieneTest do
     :ok
   end
 
-  defp hygiene, do: Module.concat([AxonnGen, TestHygiene])
+  defp hygiene, do: Module.concat([LagrangeGen, TestHygiene])
   defp ops_rows, do: Module.concat([Ops.Gates.SourceRules, TestHygiene])
 
   defp tree(dir) do
@@ -139,10 +139,10 @@ defmodule Axonn.Promoted.HoldEveryTestTreeToOneHygieneRuleSet.TestHygieneTest do
     test "is refused naming the file, the line, the rule, the replacement and the anchor",
          %{tmp_dir: dir} do
       tree(dir)
-      rel = "packages/axonn_engine/test/peek_test.exs"
+      rel = "packages/lagrange_engine/test/peek_test.exs"
 
       put(dir, rel, """
-      defmodule Axonn.Engine.PeekTest do
+      defmodule Lagrange.Engine.PeekTest do
         use ExUnit.Case, async: true
         test "peeks", %{pid: pid}, do: assert(:sys.get_state(pid))
       end
@@ -209,10 +209,10 @@ defmodule Axonn.Promoted.HoldEveryTestTreeToOneHygieneRuleSet.TestHygieneTest do
     @tag :tmp_dir
     test "is read, and a new sleep names the event assertion", %{tmp_dir: dir} do
       tree(dir)
-      rel = "packages/axonn_gen/test/wait_test.exs"
+      rel = "packages/lagrange_gen/test/wait_test.exs"
 
       put(dir, rel, """
-      defmodule AxonnGen.WaitTest do
+      defmodule LagrangeGen.WaitTest do
         use ExUnit.Case, async: true
         test "waits", do: Process.sleep(10)
       end
@@ -229,8 +229,8 @@ defmodule Axonn.Promoted.HoldEveryTestTreeToOneHygieneRuleSet.TestHygieneTest do
     @tag :tmp_dir
     test "is refused only in a declared clock tree", %{tmp_dir: dir} do
       tree(dir)
-      engine = "packages/axonn_engine/lib/axonn/engine/late.ex"
-      put(dir, engine, "defmodule Axonn.Engine.Late do\n  def at, do: DateTime.utc_now()\nend\n")
+      engine = "packages/lagrange_engine/lib/lagrange/engine/late.ex"
+      put(dir, engine, "defmodule Lagrange.Engine.Late do\n  def at, do: DateTime.utc_now()\nend\n")
 
       put(
         dir,

@@ -16,7 +16,7 @@ apps/axonn/lib/axonn/gone.ex
 apps/axonn/lib/axonn/webhooks
 apps/axonn/lib/axonn/webhooks/
 docs/agents/new-topic.md
-packages/axonn_engine/lib/axonn/engine/x.ex
+packages/lagrange_engine/lib/lagrange/engine/x.ex
 
 # Absent by requirement: the spec says it must not exist.
 Axonn.Agents

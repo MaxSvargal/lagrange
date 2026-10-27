@@ -21,8 +21,8 @@ defmodule Ops.DomainGraph do
   that regex pairs heredoc delimiters positionally, so a single heredoc
   containing a nested delimiter -- a fenced code block inside a moduledoc,
   which this codebase writes often -- shifts every subsequent pair in the file
-  and leaks prose into the count. It credited `Axonn.ModelAccess` with 9
-  outbound references to `Axonn.Engine`, every one of them a module name
+  and leaks prose into the count. It credited `Lagrange.ModelAccess` with 9
+  outbound references to `Lagrange.Engine`, every one of them a module name
   mentioned in a `@doc`. `ModelAccess` in fact calls nothing: it is one of the
   two leaves.
 
@@ -46,10 +46,10 @@ defmodule Ops.DomainGraph do
 
   @source_root "apps/axonn/lib/axonn"
   @package_roots [
-    "packages/axonn_engine/lib/axonn",
-    "packages/axonn_platform/lib/axonn",
-    "packages/axonn_model_access/lib/axonn",
-    "packages/axonn_observability/lib/axonn"
+    "packages/lagrange_engine/lib/lagrange",
+    "packages/lagrange_platform/lib/lagrange",
+    "packages/lagrange_model_access/lib/lagrange",
+    "packages/lagrange_observability/lib/lagrange"
   ]
 
   @doc """
@@ -76,7 +76,7 @@ defmodule Ops.DomainGraph do
   @external_resource @gatehouse
   @namespace Gatehouse.Config.section(:graph, Path.dirname(@gatehouse))[:namespace]
 
-  @doc "The `graph: [namespace:]` of `.gatehouse.exs`, the root every measured module sits under."
+  @doc "The `graph: [namespace:]` of `.gatehouse.exs`, the roots every measured module sits under."
   def namespace, do: @namespace
 
   @platform_contexts ~w(Accounts Billing Hosting Metering Operators Repo Storage Tenancy)
@@ -93,7 +93,7 @@ defmodule Ops.DomainGraph do
     named =
       [{"Accounts", "Routing", "pass the lookup in instead"}] ++
         for(p <- ~w(Build Design Studio), do: {"Engine", p, "declare a seam in the pipeline"}) ++
-        [{"Engine", "ModelAccess", "call Axonn.Engine.Harness or Axonn.Engine.Models"}] ++
+        [{"Engine", "ModelAccess", "call Lagrange.Engine.Harness or Lagrange.Engine.Models"}] ++
         for(p <- @platform_contexts, do: {"Engine", p, "reach the platform through a port"})
 
     explicit =

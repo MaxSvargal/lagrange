@@ -116,7 +116,7 @@ defmodule Mix.Tasks.Openspec.CheckWiringTest do
         {"usage_rules", "usage_rules.sync --check"},
         {"shellcheck", "ops/scripts/shellcheck.sh"},
         {"ansible_lint", "ops/scripts/ansible-lint.sh"},
-        {"prewarm_lock", "axonn_gen.prewarm.lock"},
+        {"prewarm_lock", "lagrange_gen.prewarm.lock"},
         {"skill_budget", "skill_budget"}
       ] do
     @tag subject: "Mix.Tasks.Openspec.Check/#{scoped}-runs-diff-precommit-whole"

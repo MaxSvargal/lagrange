@@ -1,0 +1,145 @@
+defmodule LagrangeTestKit.DataCase do
+  @moduledoc """
+  The one data case core (`testing/FR-030`): sandbox taken on the first query
+  (`testing/FR-061`), owner record (`testing/FR-029`),
+  `:real_schemas` sweep, `:committing` connection outside the sandbox
+  (`testing/FR-083`), idle-database count and shares claim. `use` takes `repo:` (without it, the case opens only the owner record),
+  `keep_tables:`, `prepare:` (before the sandbox), `bind:` (after it) and
+  `context:` (a `{module, function}` whose map the test receives). With
+  `imports: true`, the default, the case imports the kit's surface into each
+  test module; a case with its own `using` block passes `imports: false`.
+  A test needing a scratch directory tags itself `@tag :tmp_dir` and reads the
+  `tmp_dir` key of its context.
+  """
+  @moduledoc tier: :extension
+
+  alias Ecto.Adapters.SQL
+
+  @tables "SELECT tablename FROM pg_tables WHERE schemaname = 'public'"
+  @schemas "SELECT nspname FROM pg_namespace WHERE nspname LIKE 'tenant\\_%'"
+
+  defmacro __using__(opts) do
+    LagrangeTestKit.Switch.check!()
+
+    quote bind_quoted: [opts: opts] do
+      use ExUnit.CaseTemplate
+      alias LagrangeTestKit.DataCase, as: Core
+      @data_case [core: Core] ++ opts
+      def __data_case__, do: @data_case
+      setup_all tags, do: LagrangeTestKit.Shares.claim_tags(tags)
+
+      if Keyword.get(opts, :imports, true) do
+        using do
+          LagrangeTestKit.DataCase.imports()
+        end
+      end
+
+      setup tags do
+        if @data_case[:repo] do
+          setup_sandbox(tags)
+          LagrangeTestKit.IdleDb.track(tags)
+        else
+          Core.start_owner(tags)
+        end
+
+        Core.call(@data_case[:bind], tags)
+        {:ok, Core.context(@data_case[:context], tags)}
+      end
+
+      def setup_sandbox(tags), do: Core.setup_sandbox(tags, @data_case)
+      def sweep!, do: Core.sweep!(@data_case)
+      def errors_on(changeset), do: Core.errors_on(changeset)
+    end
+  end
+
+  @doc false
+  def imports do
+    quote do
+      import LagrangeTestKit.Config, only: [with_config: 2, without_config: 2]
+      import LagrangeTestKit.Env, only: [with_env: 1]
+      import LagrangeTestKit.Clock, only: [freeze: 0, freeze: 1, advance: 1]
+      import LagrangeTestKit.Events
+      import LagrangeTestKit.Ports, only: [stub_port: 2, expect_port: 3]
+      import LagrangeTestKit.Seed, only: [seed!: 1, seed!: 2]
+    end
+  end
+
+  @doc false
+  def call(nil, _tags), do: :ok
+  def call({module, function}, tags), do: apply(module, function, [tags])
+
+  @doc false
+  def context(nil, _tags), do: %{}
+  def context({module, function}, tags), do: apply(module, function, [tags])
+
+  @doc "The sandbox for one test under a using module's `__data_case__/0`."
+  def setup_sandbox(tags, config) do
+    repo = config[:repo]
+    call(config[:prepare], tags)
+
+    cond do
+      tags[:real_schemas] ->
+        if tags[:async], do: raise("`:real_schemas` needs `async: false`")
+        SQL.Sandbox.mode(repo, :auto)
+        if !:persistent_term.get({__MODULE__, repo}, false), do: sweep!(config)
+
+        ExUnit.Callbacks.on_exit(fn ->
+          sweep!(config)
+          SQL.Sandbox.mode(repo, :manual)
+        end)
+
+      tags[:committing] ->
+        :ok = SQL.Sandbox.checkout(repo, sandbox: false)
+
+      true ->
+        pid = LagrangeTestKit.LazyOwner.start!(repo, shared: not tags[:async])
+
+        ExUnit.Callbacks.on_exit(fn ->
+          unless tags[:async], do: SQL.Sandbox.mode(repo, :manual)
+          SQL.Sandbox.stop_owner(pid)
+        end)
+    end
+
+    start_owner(tags)
+  end
+
+  defdelegate start_owner(tags), to: LagrangeTestKit.Owner, as: :start
+
+  @doc "Truncates every public table that holds a row, but `schema_migrations` and the kept ones."
+  def sweep!(config) do
+    repo = config[:repo]
+    keep = ["schema_migrations" | config[:keep_tables] || []]
+
+    dirty =
+      for [table] <- SQL.query!(repo, @tables, []).rows,
+          table not in keep,
+          SQL.query!(repo, ~s|SELECT EXISTS (SELECT 1 FROM "#{table}")|, []).rows == [[true]],
+          do: ~s("#{table}")
+
+    truncate = "TRUNCATE TABLE #{Enum.join(dirty, ", ")} RESTART IDENTITY CASCADE"
+    if dirty != [], do: SQL.query!(repo, truncate, [])
+
+    :persistent_term.put({__MODULE__, repo}, true)
+    refute_tenant_schemas!(repo)
+  rescue
+    error in Postgrex.Error ->
+      unless error.postgres[:code] == :undefined_table, do: reraise(error, __STACKTRACE__)
+      sweep!(config)
+  end
+
+  @doc "Fails the run if any `tenant_*` schema exists on `repo` (`tenancy/FR-001`)."
+  def refute_tenant_schemas!(repo) do
+    rows = SQL.query!(repo, @schemas, []).rows
+    rows == [] or raise "a `:real_schemas` test left tenant schemas: #{inspect(rows)}"
+    :ok
+  end
+
+  @doc "Changeset errors as a map of messages."
+  def errors_on(changeset) do
+    Ecto.Changeset.traverse_errors(changeset, fn {message, opts} ->
+      Regex.replace(~r"%{(\w+)}", message, fn _, key ->
+        opts |> Keyword.get(String.to_existing_atom(key), key) |> to_string()
+      end)
+    end)
+  end
+end

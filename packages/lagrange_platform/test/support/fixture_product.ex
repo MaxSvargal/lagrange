@@ -1,0 +1,47 @@
+defmodule Lagrange.Platform.Test.FixtureProduct do
+  @moduledoc "The product the platform's tests serve (`platform/FR-035`)."
+  use Lagrange.Product
+
+  identity do
+    name("Fixture")
+    theme(:fixture)
+    currency(:usd)
+  end
+
+  notifications do
+    subject(:report_failed, sender: Lagrange.Platform.Test.FixtureProduct.Sender)
+    subject(:report_ready, sender: Lagrange.Platform.Test.FixtureProduct.Sender)
+  end
+
+  guidance do
+    kind(:outline)
+    kind(:draft)
+    kind(:review)
+    kind(:sign_off)
+    kind(:handover)
+  end
+
+  meters do
+    meter(:input_tokens, unit: :token)
+    meter(:output_tokens, unit: :token)
+    meter(:cached_input_tokens, unit: :token)
+    meter(:cache_creation_tokens, unit: :token)
+    meter(:reasoning_tokens, unit: :token)
+    meter(:image_output_tokens, unit: :token)
+    meter(:requests, unit: :request)
+    meter(:embedding_tokens, unit: :token)
+    meter(:reserved_memory, unit: :megabyte)
+  end
+
+  inbound do
+    source(:telegram, verifier: Lagrange.Accounts.Notification.Telegram.Updates)
+  end
+
+  capabilities do
+    capability(:report_hosting)
+  end
+end
+
+defmodule Lagrange.Platform.Test.FixtureProduct.Sender do
+  @moduledoc "The sender of the fixture product's notification subjects."
+end

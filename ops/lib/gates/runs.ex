@@ -89,7 +89,7 @@ defmodule Ops.Gates.Runs do
   def packages_compile_alone do
     env = [{"MIX_ENV", "test"}, {"MIX_DEPS_PATH", Path.join(@root, "deps")}]
 
-    for package <- ["axonn_engine", "axonn_platform", "axonn_model_access", "axonn_resource"] do
+    for package <- ["lagrange_engine", "lagrange_platform", "lagrange_model_access", "lagrange_resource"] do
       case System.cmd("mix", ["compile", "--warnings-as-errors"],
              cd: Path.join(@root, "packages/" <> package),
              env: env,
@@ -168,10 +168,10 @@ defmodule Ops.Gates.Runs do
 
   # In the app: from the umbrella root, `priv/gettext` resolves against the root.
   @codegen_projects [
-    {"packages/axonn_platform", :axonn_platform},
-    {"packages/axonn_model_access", :axonn_model_access},
-    {"packages/axonn_engine", :axonn_engine},
-    {"packages/axonn_observability", :axonn_observability},
+    {"packages/lagrange_platform", :lagrange_platform},
+    {"packages/lagrange_model_access", :lagrange_model_access},
+    {"packages/lagrange_engine", :lagrange_engine},
+    {"packages/lagrange_observability", :lagrange_observability},
     {"apps/axonn", :axonn}
   ]
 
@@ -287,7 +287,7 @@ defmodule Ops.Gates.Runs do
     end
   end
 
-  def prewarm_lock, do: Mix.Task.rerun("axonn_gen.prewarm.lock", [])
+  def prewarm_lock, do: Mix.Task.rerun("lagrange_gen.prewarm.lock", [])
 
   def check(module) do
     case Gatehouse.Gates.run_check(module, @root) do
@@ -526,7 +526,7 @@ defmodule Ops.Gates.Runs do
 
   def gate_answers(argv) do
     roots = Gatehouse.Config.section(:boundary)[:roots]
-    Mix.Task.rerun("axonn.engine.gate_answers", ["--projects", roots | argv])
+    Mix.Task.rerun("lagrange.engine.gate_answers", ["--projects", roots | argv])
   end
 
   def test_put_env(argv) do

@@ -32,7 +32,7 @@ A `test.ceiling` overflow is reported. (check: product_tests)
 
 A test never writes the OS environment: it declares a variable with
 `with_env/1` or an `env:` tag, and a model credential through
-`Axonn.ModelAccess.Credentials`
+`Lagrange.ModelAccess.Credentials`
 ([`testing-fixtures.md`](testing-fixtures.md#declared-test-state)).
 (check: test_put_env)
 
@@ -74,10 +74,10 @@ Its "Runs in" must name the job that runs it. (check: tier table)
 A declaration that reaches a person is tested from the declaration, not by
 hand (`verification/FR-029` to `FR-037`).
 
-- **The registry.** `AxonnWeb.Surface.Test` lists each generic renderer by
+- **The registry.** `LagrangeWeb.Surface.Test` lists each generic renderer by
   kind (`:gate_ask`, `:run_progress`, `:role_word`, `:terminal_cause`,
   `:refusal`, `:action_form`, `:wall`) with its
-  suite or the reason it has none. A suite is one line, `use AxonnWeb.Surface.Test, kind: kind`, in
+  suite or the reason it has none. A suite is one line, `use LagrangeWeb.Surface.Test, kind: kind`, in
   `apps/axonn_web/test/axonn_web/surfaces/`; it registers one test per
   declaration and check, keyed `surface:<renderer>:<declaration>/<check>`,
   so a new declaration is tested on the next compile.
@@ -91,7 +91,7 @@ hand (`verification/FR-029` to `FR-037`).
   the test with the derived key it repeats, and the examples formatter
   reports the key held twice; then delete it. A behaviour no derived check
   holds keeps its test.
-- **Journeys.** `use AxonnWeb.Journey` in `test/axonn_web/journeys/` writes
+- **Journeys.** `use LagrangeWeb.Journey` in `test/axonn_web/journeys/` writes
   a person's path as `given`, `actor`, `visit`, `fill`, `press`, `answer`
   and `expect`, keyed `journey:<module>/<name>`; a failure names the step.
   `lint/1` refuses a `press` no reachable gate declares. `smoke: true` tags
@@ -113,7 +113,7 @@ hand (`verification/FR-029` to `FR-037`).
 - **Visual targets.** `AxonnWeb.Surface.Targets` lists every gate
   presentation in its default, refused and preview states; `lint/1` judges
   them by `mix design.lint`'s token rules; `/dev/surfaces` draws them.
-- **Ports.** `Axonn.Ports.Conformance` registers each port's fake suite and
+- **Ports.** `Lagrange.Ports.Conformance` registers each port's fake suite and
   its real adapter's suite with a tier, or why it has none;
   `apps/axonn/test/axonn/verification/ports_conformance_test.exs` fails on a
   bound port with no entry.

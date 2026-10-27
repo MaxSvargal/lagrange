@@ -58,9 +58,9 @@ defmodule Ops.BoundaryPackagesTest do
     assert DiffScope.plan("boundary.packages", ["README.md", "apps/axonn/lib/axonn.ex"]) == :skip
 
     assert DiffScope.plan("boundary.packages", [
-             "packages/axonn_engine/lib/axonn/engine.ex",
-             "packages/axonn_engine/mix.exs"
-           ]) == {:run, ["packages/axonn_engine"]}
+             "packages/lagrange_engine/lib/lagrange/engine.ex",
+             "packages/lagrange_engine/mix.exs"
+           ]) == {:run, ["packages/lagrange_engine"]}
 
     assert DiffScope.plan("boundary.packages", ["ops/baselines/boundary_exemptions.tsv"]) ==
              {:run, []}
