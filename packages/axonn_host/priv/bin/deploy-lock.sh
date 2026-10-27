@@ -21,7 +21,8 @@ deploy_begin() {
 		return 1
 	fi
 	printf '%s %s\n' "$_deploy_sha" "$_deploy_start" >"$DEPLOY_LOCK"
-	install -m 0666 /dev/null "$DEPLOY_OUTCOME"
+	install -m 0600 /dev/null "$DEPLOY_OUTCOME"
+	[ -z "${AXONN_CUTOVER_USER:-}" ] || chown "$AXONN_CUTOVER_USER" "$DEPLOY_OUTCOME" 2>/dev/null || true
 	trap deploy_end EXIT
 }
 
