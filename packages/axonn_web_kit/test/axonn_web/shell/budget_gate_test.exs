@@ -47,4 +47,17 @@ defmodule AxonnWeb.Shell.BudgetGateTest do
     assert doc |> LazyHTML.query("#studio-budget-continue") |> Enum.to_list() == []
     assert text(doc, ~s|[data-part="ways-on"]|) =~ "Upgrade or buy credits"
   end
+
+  @tag subject: ["AxonnWeb.Shell.BudgetGate/closes", "studio/FR-536/S1"]
+  test "only the notice with no continue closes, so Continue stays reachable (studio/FR-536/S1, S2)" do
+    close = &(render_gate(&1) |> LazyHTML.query(~s|[data-part="gate-close"]|) |> Enum.to_list())
+
+    [button] = close.(:plan_allowance)
+    assert LazyHTML.attribute(button, "aria-label") == ["Close"]
+    assert [click] = LazyHTML.attribute(button, "phx-click")
+    assert click =~ "hide"
+
+    assert close.(:run_budget) == []
+    assert close.(:limit_left) == []
+  end
 end

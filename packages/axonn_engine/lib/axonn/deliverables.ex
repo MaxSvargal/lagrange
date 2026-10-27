@@ -19,7 +19,7 @@ defmodule Axonn.Deliverables do
   """
 
   use Boundary, check: [in: false, out: false]
-  @moduledoc tier: :internal
+  @moduledoc tier: :extension
 
   alias Axonn.Deliverables.Naming
 

@@ -35,7 +35,9 @@ defmodule AxonnWeb.Shell.Rail do
   import AxonnWeb.Shell.UI.Input
 
   alias AxonnWeb.Shell.Draft
+  alias AxonnWeb.Shell.Rail.Archive
   alias AxonnWeb.Shell.Rail.Presenter
+  alias AxonnWeb.Shell.ResizeHandle
   alias AxonnWeb.Shell.Type
   alias AxonnWeb.Shell.UI.ActionMenu
   alias AxonnWeb.Shell.UI.Button
@@ -48,35 +50,39 @@ defmodule AxonnWeb.Shell.Rail do
   alias AxonnWeb.Shell.Tiers
   alias Phoenix.LiveView.JS
 
-  attr :loading?, :boolean,
+  attr(:loading?, :boolean,
     default: false,
     doc: "`studio/FR-298`: the first response's frame, before the projects are read."
+  )
 
-  attr :projects, :list, required: true, doc: "The org's projects, as the product lists them."
-  attr :open_project_id, :string, default: nil
-  attr :selected_conversation_id, :string, default: nil
+  attr(:projects, :list, required: true, doc: "The org's projects, as the product lists them.")
+  attr(:open_project_id, :string, default: nil)
+  attr(:selected_conversation_id, :string, default: nil)
 
-  attr :create_conversation_form, :any,
+  attr(:create_conversation_form, :any,
     default: nil,
     doc: "`Axonn.Engine.Thread` `:open` form (`studio-chat-first-surface` 2.3)."
+  )
 
-  attr :create_conversation_error, :string, default: nil
+  attr(:create_conversation_error, :string, default: nil)
 
-  attr :home_path, :string, default: "/", doc: "Where the logo leads."
+  attr(:home_path, :string, default: "/", doc: "Where the logo leads.")
 
-  attr :new_project_path, :string,
+  attr(:new_project_path, :string,
     default: "/workspace/studio",
     doc: "Where New project patches to."
+  )
 
-  attr :logo, :map,
+  attr(:logo, :map,
     default: %{
       mark: "/images/logo.svg",
       light: "/images/logo_on_light.svg",
       dark: "/images/logo_on_dark.svg"
     },
     doc: "The mark beside an open project, and the full logo on light and dark grounds."
+  )
 
-  attr :rail_state, :string,
+  attr(:rail_state, :string,
     values: ~w(expanded collapsed),
     default: "expanded",
     doc: """
@@ -86,26 +92,28 @@ defmodule AxonnWeb.Shell.Rail do
     ⚠️ A default, not a memory: after first render the client owns it
     (`studio-surface-system` 4.1, `.ClientState`).
     """
+  )
 
-  attr :rename_conversation_form, :any,
+  attr(:rename_conversation_form, :any,
     default: nil,
     doc: """
     The selected conversation's `:rename` form (`studio-chat-first-surface`
     2.3/4.2); `nil` with none selected, which hides rename.
     """
+  )
 
-  attr :float?, :boolean,
+  attr(:float?, :boolean,
     default: false,
     doc:
       "`studio/FR-420`: drawn over the arrangement at every tier, so a toggle never resizes it."
+  )
 
-  slot :beneath, doc: "D96: the agent chat, beneath the project tree."
+  attr(:archived, :map, default: nil, doc: "`studio/FR-591`: the opened archive, or `nil`.")
+  attr(:rail_delete, :map, default: nil, doc: "`studio/FR-592`: the item a delete asks about.")
 
-  slot :footer,
-    doc: """
-    Bottom of the column: the account cluster (`FR-002`..`FR-006`, `FR-004`)
-    on the header-less landing arrangement only, so its ids stay unique.
-    """
+  slot(:beneath, doc: "D96: the agent chat, beneath the project tree.")
+
+  slot(:account, doc: "`studio/FR-552`: the account control, beside the logo in the heading.")
 
   def rail(assigns) do
     ~H"""
@@ -131,6 +139,22 @@ defmodule AxonnWeb.Shell.Rail do
       data-float={@float? && "true"}
       class={sidebar_class(@float?)}
     >
+      <%!-- `studio/FR-532/S1`: below the column tier the open project's rail
+            is a bottom sheet; its top edge resizes it and a swipe down
+            closes it. --%>
+      <ResizeHandle.resize_handle
+        :if={@open_project_id}
+        id="studio-rail-sheet-resize"
+        data-part="sheet-resize"
+        target="studio-sidebar"
+        property="--ax-sheet-h"
+        edge="block-start"
+        orientation="horizontal"
+        label={gettext("Resize the chat")}
+        data-collapse-attribute="data-rail"
+        data-collapse-value="closed"
+        class={["ax-sheet-grip", Tiers.at(:columns, "hidden")]}
+      />
       <%!-- `studio/FR-036`: the rail heading -- mark,
             open project, panel toggle, collapse.
 
@@ -138,7 +162,7 @@ defmodule AxonnWeb.Shell.Rail do
            --%>
       <header
         data-part="rail-heading"
-        class="flex shrink-0 items-center gap-ax-50 py-ax-100 pe-ax-75 ps-ax-200"
+        class="flex shrink-0 items-center gap-ax-100 py-ax-200 pe-ax-75 ps-ax-200"
       >
         <%!-- `studio/FR-036/S1`: the logo, a link home. With no project open
               (`studio/FR-009`, `studio/FR-010/S3`) the full logo names the
@@ -150,7 +174,7 @@ defmodule AxonnWeb.Shell.Rail do
           aria-label="Axonn"
           class={[
             "flex shrink-0 items-center rounded-md",
-            if(@open_project_id, do: "size-5 justify-center", else: "me-auto")
+            if(@open_project_id, do: "size-5 justify-center", else: @account == [] && "me-auto")
           ]}
         >
           <img :if={@open_project_id} src={@logo.mark} alt="" class="size-5" />
@@ -167,6 +191,9 @@ defmodule AxonnWeb.Shell.Rail do
             class="hidden w-20 dark:block"
           />
         </.link>
+        <div :if={@account != []} class={["flex shrink-0", !@open_project_id && "me-auto"]}>
+          {render_slot(@account)}
+        </div>
 
         <DropdownMenu.dropdown_menu
           :if={@open_project_id}
@@ -268,6 +295,24 @@ defmodule AxonnWeb.Shell.Rail do
         <%!-- `studio/FR-036/S1`, `studio/FR-036/S4`: last in the row. `ms-auto`
               is on the panel toggle so the pair sits together at the end. --%>
         <.rail_collapse_trigger />
+        <Button.button
+          id="studio-rail-overlay-close"
+          type="button"
+          variant="ghost"
+          size="icon-sm"
+          aria-controls="studio-sidebar"
+          phx-click={
+            JS.dispatch("axonn:client-state",
+              to: "#studio",
+              detail: %{target: "studio-sidebar", attribute: "data-rail", values: ["closed"]}
+            )
+          }
+          data-part="rail-overlay-close"
+          aria-label={gettext("Close")}
+          class={["inline-flex", Tiers.at(:columns, "hidden")]}
+        >
+          <.icon name="lucide-x" class="size-4" />
+        </Button.button>
       </header>
 
       <%!-- `studio/FR-164`, `studio/FR-164/S4`:
@@ -351,7 +396,10 @@ defmodule AxonnWeb.Shell.Rail do
             open_project_id={@open_project_id}
             selected_conversation_id={@selected_conversation_id}
           />
+          <Archive.archived_entry :if={@projects != [] or @archived} archived={@archived} />
         </ScrollArea.scroll_area>
+
+        <Archive.delete_dialog target={@rail_delete} />
 
         <%!-- ⚠️ Each dialog is a closed `<dialog>` until a menu item opens it;
               the forms stay in the DOM for `Phoenix.LiveViewTest`. --%>
@@ -392,7 +440,7 @@ defmodule AxonnWeb.Shell.Rail do
                   type="submit"
                   variant="outline"
                   size="sm"
-                  phx-disable-with="Starting…"
+                  phx-disable-with={gettext("Starting…")}
                   id="studio-create-conversation-submit"
                   class="w-full"
                 >
@@ -455,7 +503,7 @@ defmodule AxonnWeb.Shell.Rail do
                   type="submit"
                   variant="outline"
                   size="sm"
-                  phx-disable-with="Saving…"
+                  phx-disable-with={gettext("Saving…")}
                   id="studio-rename-conversation-submit"
                   class="w-full"
                 >
@@ -491,25 +539,13 @@ defmodule AxonnWeb.Shell.Rail do
       >
         {render_slot(@beneath)}
       </div>
-
-      <%!-- No separator above the footer.
-
-            ⚠️ `mt-auto` on the footer pins it to the bottom; removing it floats
-            the avatar up against the list. --%>
-      <div
-        :if={@footer != []}
-        data-part="rail-footer"
-        class="mt-auto flex shrink-0 items-center p-ax-100"
-      >
-        {render_slot(@footer)}
-      </div>
     </aside>
     """
   end
 
-  attr :projects, :list, required: true, doc: "As `rail/1`'s."
-  attr :open_project_id, :string, default: nil
-  attr :selected_conversation_id, :string, default: nil
+  attr(:projects, :list, required: true, doc: "As `rail/1`'s.")
+  attr(:open_project_id, :string, default: nil)
+  attr(:selected_conversation_id, :string, default: nil)
 
   @doc """
   Every project with its sessions, as one navigation rendered in both
@@ -570,9 +606,9 @@ defmodule AxonnWeb.Shell.Rail do
     """
   end
 
-  attr :view, :map, required: true
-  attr :open_project_id, :string, default: nil
-  attr :selected_conversation_id, :string, default: nil
+  attr(:view, :map, required: true)
+  attr(:open_project_id, :string, default: nil)
+  attr(:selected_conversation_id, :string, default: nil)
 
   defp project_group(assigns) do
     assigns =
@@ -605,14 +641,22 @@ defmodule AxonnWeb.Shell.Rail do
             ]}
           >
             <.icon name="lucide-folder" class="size-4 shrink-0" />
-            <span class="min-w-0 flex-1 truncate pe-ax-400">{@view.project.name}</span>
+            <span class="min-w-0 flex-1 truncate pe-ax-400 group-hover/side-nav-heading:pe-ax-700">
+              {@view.project.name}
+            </span>
           </button>
           <span class="absolute inset-y-0 end-ax-50 flex items-center">
+            <Archive.row_menu
+              kind="project"
+              id={@view.project.id}
+              label={@view.project.name}
+              reveal="group-hover/side-nav-heading:opacity-100 group-hover/side-nav-heading:pointer-events-auto"
+            />
             <.pin_toggle
               kind="project"
               id={@view.project.id}
               label={@view.project.name}
-              reveal="group-hover/side-nav-heading:opacity-100"
+              reveal="group-hover/side-nav-heading:opacity-100 group-hover/side-nav-heading:pointer-events-auto"
             />
           </span>
         </span>
@@ -642,9 +686,9 @@ defmodule AxonnWeb.Shell.Rail do
     """
   end
 
-  attr :conversation, :map, required: true
-  attr :source, :map, default: nil, doc: "The conversation this one was forked from, or `nil`."
-  attr :selected_conversation_id, :string, default: nil
+  attr(:conversation, :map, required: true)
+  attr(:source, :map, default: nil, doc: "The conversation this one was forked from, or `nil`.")
+  attr(:selected_conversation_id, :string, default: nil)
 
   defp session_row(assigns) do
     ~H"""
@@ -667,7 +711,7 @@ defmodule AxonnWeb.Shell.Rail do
         "text-muted-foreground"
       ]}
     >
-      <span class="block truncate pe-ax-400">
+      <span class="block truncate pe-ax-400 group-hover/side-nav-item:pe-ax-700">
         {Presenter.session_label(@conversation)}
       </span>
       <span
@@ -678,11 +722,17 @@ defmodule AxonnWeb.Shell.Rail do
         {gettext("Fork of %{title}", title: @source.title)}
       </span>
       <:action>
+        <Archive.row_menu
+          kind="conversation"
+          id={@conversation.thread.id}
+          label={Presenter.session_label(@conversation)}
+          reveal="group-hover/side-nav-item:opacity-100 group-hover/side-nav-item:pointer-events-auto"
+        />
         <.pin_toggle
           kind="session"
           id={@conversation.thread.id}
           label={Presenter.session_label(@conversation)}
-          reveal="group-hover/side-nav-item:opacity-100"
+          reveal="group-hover/side-nav-item:opacity-100 group-hover/side-nav-item:pointer-events-auto"
         />
       </:action>
     </SideNav.side_nav_item>
@@ -702,12 +752,12 @@ defmodule AxonnWeb.Shell.Rail do
       "[&:is([data-pinned]~*):is([data-client-member]:not([data-pinned])~*)]:block"
     ]
 
-  attr :kind, :string, required: true, values: ~w(project session)
-  attr :id, :string, required: true
-  attr :label, :string, required: true
-  attr :reveal, :string, required: true, doc: "The group-hover class that shows it at rest."
+  attr(:kind, :string, required: true, values: ~w(project session))
+  attr(:id, :string, required: true)
+  attr(:label, :string, required: true)
+  attr(:reveal, :string, required: true, doc: "The group-hover class that shows it at rest.")
 
-  # The pin: hidden at rest, shown on hover, focus, or when pinned.
+  # The pin: hidden and inert at rest with a pointer, shown on hover, focus, when pinned, or on touch.
   defp pin_toggle(assigns) do
     ~H"""
     <button
@@ -721,8 +771,9 @@ defmodule AxonnWeb.Shell.Rail do
       aria-label={gettext("Pin %{name}", name: @label)}
       class={[
         "group/pin ax-transition ax-focus inline-flex size-6 items-center justify-center rounded-sm",
-        "text-muted-foreground opacity-0 ax-wash-hover hover:text-foreground",
-        "focus-visible:opacity-100 aria-pressed:opacity-100",
+        "text-muted-foreground opacity-0 pointer-events-none ax-wash-hover hover:text-foreground",
+        "focus-visible:opacity-100 aria-pressed:opacity-100 aria-pressed:pointer-events-auto",
+        "[@media(hover:none)]:opacity-100 [@media(hover:none)]:pointer-events-auto",
         @reveal
       ]}
     >
@@ -743,8 +794,9 @@ defmodule AxonnWeb.Shell.Rail do
     [
       "group peer ax-rail-float absolute inset-y-0 left-0 z-30 flex min-h-0 shrink-0 flex-col",
       "border-r border-border bg-card shadow-floating",
-      "data-[rail=closed]:hidden data-[state=collapsed]:hidden data-[state=collapsed]:opacity-0",
+      "data-[rail=closed]:invisible data-[state=collapsed]:hidden data-[state=collapsed]:opacity-0",
       Tiers.at(:columns, [
+        "data-[rail=closed]:visible",
         "data-[state=expanded]:flex",
         "data-[state=collapsed]:flex",
         "data-[state=collapsed]:-translate-x-full"
@@ -759,8 +811,9 @@ defmodule AxonnWeb.Shell.Rail do
       # the layout. See `app.css`.
       "group peer ax-rail-reveal absolute inset-y-0 left-0 z-30 flex min-h-0 w-64 shrink-0 flex-col",
       "border-r border-border bg-card shadow-floating",
-      "data-[rail=closed]:hidden data-[state=collapsed]:hidden data-[state=collapsed]:opacity-0",
+      "data-[rail=closed]:invisible data-[state=collapsed]:hidden data-[state=collapsed]:opacity-0",
       Tiers.at(:columns, [
+        "data-[rail=closed]:visible",
         "static",
         "z-auto",
         # On the pasteboard at the tier; below it an overlay, so it keeps
@@ -833,8 +886,8 @@ defmodule AxonnWeb.Shell.Rail do
   Collapses and restores the rail column. Present only at and above
   `Tiers.min_width(:columns)`; below it `rail_overlay_trigger/1` applies.
   """
-  attr :class, :any, default: nil, doc: "Placement, from the row that holds it."
-  attr :rest, :global
+  attr(:class, :any, default: nil, doc: "Placement, from the row that holds it.")
+  attr(:rest, :global)
 
   def rail_collapse_trigger(assigns) do
     ~H"""
@@ -865,7 +918,7 @@ defmodule AxonnWeb.Shell.Rail do
   ⚠️ Must be a direct sibling of the `<aside>`: `peer-data-[state=…]` is a
   sibling combinator.
   """
-  attr :rest, :global
+  attr(:rest, :global)
 
   def rail_expand_trigger(assigns) do
     ~H"""
@@ -901,7 +954,7 @@ defmodule AxonnWeb.Shell.Rail do
   Rendered by the shell, since the closed rail
   cannot hold its own opener.
   """
-  attr :rest, :global
+  attr(:rest, :global)
 
   def rail_overlay_trigger(assigns) do
     ~H"""
@@ -919,6 +972,27 @@ defmodule AxonnWeb.Shell.Rail do
     >
       <%!-- Icon-only; `aria-label` names it. --%>
       <.icon name="lucide-menu" class="size-4" />
+    </Button.button>
+    """
+  end
+
+  @doc "`studio/FR-532/S1`: opens and closes the chat sheet from the bottom bar."
+  attr(:rest, :global)
+
+  def rail_sheet_toggle(assigns) do
+    ~H"""
+    <Button.button
+      id="studio-rail-sheet-toggle"
+      type="button"
+      variant="ghost"
+      size="sm"
+      aria-controls="studio-sidebar"
+      phx-click={overlay_command()}
+      data-part="rail-sheet-toggle"
+      {@rest}
+    >
+      <.icon name="lucide-messages-square" class="size-4" />
+      <span>{gettext("Chat")}</span>
     </Button.button>
     """
   end

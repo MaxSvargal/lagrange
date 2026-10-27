@@ -14,7 +14,7 @@
   changed_when: false
   check_mode: false
 
-- name: Refuse a sandbox slice the user manager cannot load, for {{ axonn_slice_account }}
+- name: Refuse a sandbox slice the user manager cannot load for {{ axonn_slice_account }}
   ansible.builtin.command: systemd-analyze --user verify /run/axonn-slice-check/axonn-sandbox.slice
   become: true
   become_user: "{{ axonn_slice_account }}"

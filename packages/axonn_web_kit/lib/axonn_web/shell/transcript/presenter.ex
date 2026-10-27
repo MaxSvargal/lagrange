@@ -1155,7 +1155,7 @@ defmodule AxonnWeb.Shell.Transcript.Presenter do
         "part" => "reading-not-this",
         "event" => "reading_not_this",
         "id" => to_string(id),
-        "label" => "Not this"
+        "label" => gettext("Not this")
       }
     ]
 
@@ -1175,12 +1175,12 @@ defmodule AxonnWeb.Shell.Transcript.Presenter do
   defp revision_state(_still_streaming), do: :streaming
 
   defp generic_revision(:complete, true),
-    do: "The revision is done. A later revision shows instead."
+    do: gettext("The revision is done. A later revision shows instead.")
 
-  defp generic_revision(:complete, false), do: "The revision is done."
-  defp generic_revision(:withdrawn, _replaced), do: "You took this back."
-  defp generic_revision(:failed, _replaced), do: "The revision failed. Nothing changed."
-  defp generic_revision(:streaming, _replaced), do: "Revising."
+  defp generic_revision(:complete, false), do: gettext("The revision is done.")
+  defp generic_revision(:withdrawn, _replaced), do: gettext("You took this back.")
+  defp generic_revision(:failed, _replaced), do: gettext("The revision failed. Nothing changed.")
+  defp generic_revision(:streaming, _replaced), do: gettext("Revising.")
 
   defp failure_detail(%{reason: %{} = reason}) do
     case Map.get(reason, "detail") do
@@ -1301,25 +1301,26 @@ defmodule AxonnWeb.Shell.Transcript.Presenter do
            "part" => "send-now",
            "event" => "send_pending_now",
            "id" => run_id,
-           "label" => "Interrupt and send now"
+           "label" => gettext("Interrupt and send now")
          }
        ]
 
   defp send_now(_settled), do: []
 
-  defp directive_sentence(%{undelivered_at: %DateTime{}} = directive),
-    do: "The run ended before #{role_word(directive)} could be given this."
+  defp directive_sentence(%{undelivered_at: %DateTime{}}),
+    do: gettext("The run ended before this message could be passed on.")
 
   defp directive_sentence(%{delivered_at: %DateTime{}}), do: nil
   defp directive_sentence(%{withdrawn_at: %DateTime{}}), do: nil
 
   defp directive_sentence(directive),
-    do: String.capitalize(role_word(directive), :default) <> " gets this at its next opportunity."
+    do:
+      gettext("%{role} gets this at its next opportunity.",
+        role: String.capitalize(word(directive, :role), :default)
+      )
 
   defp directive_tone(%{undelivered_at: %DateTime{}}), do: :refusal
   defp directive_tone(_pending_or_delivered), do: :outcome
-
-  defp role_word(directive), do: word(directive, :role)
 
   defp word(directive, key) do
     case directive |> Map.get(:__metadata__, %{}) |> Map.get(:words, %{}) |> Map.get(key) do

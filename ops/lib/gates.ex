@@ -371,7 +371,7 @@ defmodule Ops.Gates do
         scope: "gettext",
         run: fn _argv -> Runs.gettext_extracted() end,
         needs: [@compile_step],
-        fix: {:run, "cd apps/axonn_web && mix gettext.extract --merge"}
+        fix: {:run, "cd apps/axonn_web && MIX_ENV=dev mix gettext.extract --merge"}
       ),
       step("canvas_editor", "the editor engine's own node tests",
         command: "node --test",

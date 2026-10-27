@@ -14,6 +14,8 @@ fun AxonnWeb.Surface.Test.Gate.translated_in/1
 fun AxonnWeb.Surface.Test.Generators.ask/0
 fun AxonnWeb.Surface.Test.Generators.effects/0
 fun AxonnWeb.Surface.Test.Generators.input_types/0
+fun AxonnWeb.Surface.Test.Untranslated.english/1
+fun AxonnWeb.Surface.Test.Untranslated.english/2
 module Axonn.Examples.Routes
 module AxonnWeb.Journey
 module AxonnWeb.Journey.RunHost
@@ -21,4 +23,5 @@ module AxonnWeb.Journey.Runner
 module AxonnWeb.Surface.Test
 module AxonnWeb.Surface.Test.Gate
 module AxonnWeb.Surface.Test.Generators
+module AxonnWeb.Surface.Test.Untranslated
 module AxonnWeb.Surface.Test.Words

@@ -103,7 +103,10 @@ defmodule AxonnWeb.Shell.Header do
         Tiers.at(:columns, "flex-nowrap")
       ]}
     >
-      {render_slot(@views)}
+      <%!-- `studio/FR-530/S1`: moves with the floating rail; `app.css`. --%>
+      <div :if={@views != []} data-part="studio-header-views" class="ax-follow-rail flex min-w-0">
+        {render_slot(@views)}
+      </div>
 
       <%!-- Only the first of the publish control and the account menu carries
             `ml-auto`: two auto margins open a gap. --%>

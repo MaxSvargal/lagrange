@@ -88,6 +88,7 @@ defmodule AxonnWeb.Shell.UI.Popover do
   * `:side-offset` - The gap to the trigger, in pixels. Defaults to `8`.
   * `:open` - Open as soon as it mounts. Defaults to `false`.
   * `:on-open`, `:on-close` - An event name or a `Phoenix.LiveView.JS`.
+  * `:sheet` - Below the column tier, open as a bottom sheet. Defaults to `false`.
   * `:class` - Additional CSS classes.
   """
   attr :id, :string, required: true
@@ -96,6 +97,7 @@ defmodule AxonnWeb.Shell.UI.Popover do
   attr :align, :string, values: ~w(start center end), default: "center"
   attr :"side-offset", :integer, default: 8, doc: "Distance from the trigger in pixels"
   attr :open, :boolean, default: false, doc: "Open as soon as it mounts"
+  attr :sheet, :boolean, default: false, doc: "A bottom sheet below the column tier"
   attr :"on-open", :any, default: nil, doc: "Run when the content opens"
   attr :"on-close", :any, default: nil, doc: "Run when the content closes"
   attr :rest, :global
@@ -125,6 +127,7 @@ defmodule AxonnWeb.Shell.UI.Popover do
       role="dialog"
       data-part="content"
       data-anchored
+      data-sheet={@sheet}
       data-side={@side}
       data-align={@align}
       data-state="closed"

@@ -215,9 +215,11 @@ defmodule Ops.Gates.Runs do
     :exit, _ -> false
   end
 
+  # In dev: the test env registers fixture pipelines whose step labels would enter `vocabulary`.
   def gettext_extracted do
     case System.cmd("mix", ["gettext.extract", "--check-up-to-date"],
            cd: Path.join(@root, "apps/axonn_web"),
+           env: [{"MIX_ENV", "dev"}],
            stderr_to_stdout: true
          ) do
       {_, 0} ->
@@ -226,7 +228,7 @@ defmodule Ops.Gates.Runs do
       {output, _} ->
         Mix.raise("""
         #{output}
-        Fix: run `mix gettext.extract --merge` in apps/axonn_web, then translate
+        Fix: run `MIX_ENV=dev mix gettext.extract --merge` in apps/axonn_web, then translate
         the new msgids in priv/gettext/ru/LC_MESSAGES.
         """)
     end

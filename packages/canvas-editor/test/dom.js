@@ -70,6 +70,17 @@ class Element extends Listeners {
     for (let at = node; at; at = at.parentNode) { if (at === this) { return true } }
     return false
   }
+  compareDocumentPosition(other) {
+    if (other === this) { return 0 }
+    const order = []
+    const walk = (node) => { order.push(node); (node.childNodes || []).forEach(walk) }
+    let root = this
+    while (root.parentNode) { root = root.parentNode }
+    walk(root)
+    if (this.contains(other)) { return 20 }
+    if (other.contains(this)) { return 10 }
+    return order.indexOf(other) > order.indexOf(this) ? 4 : 2
+  }
   cloneNode(deep) {
     const copy = new Element(this.ownerDocument, this.localName)
     for (const [k, v] of this.attrs) { copy.attrs.set(k, v) }

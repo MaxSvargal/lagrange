@@ -25,14 +25,13 @@ many tenants. Further stacks arrive behind adapters (Principle VI).
 Pin exact versions in `mix.lock` and re-verify compatibility before bumping
 anything the project has flagged as fragile.
 
-Service versions (Postgres, pgvector, pgbouncer, Caddy, mise, Garage and every
-compose or Dockerfile image) are pinned once, in `services.env`; Ansible,
-compose, the Dockerfiles and the test kit read it. Bump with the operator's
-cadence: a security fix within 7 days, other patches monthly in one batch.
-The weekly `services-outdated` GitLab schedule (`SERVICES_OUTDATED=1`) runs
-`mix services.outdated`; red means a pin is behind and the job prints the
-lines to paste. Paste them, run `mix test` on `service_pin_test.exs`, and
-provision once so the read-backs confirm the host.
+Service versions (Postgres, pgvector, pgbouncer, Caddy, mise, Garage, every
+compose and Dockerfile image) are pinned once, in `services.env`, which
+Ansible, compose, the Dockerfiles and the test kit read. A security fix
+ships within 7 days, other patches monthly in one batch. The weekly
+`services-outdated` GitLab job runs `mix services.outdated` and prints the
+lines to paste when a pin is behind; then run `service_pin_test.exs` and
+provision once to confirm the host.
 
 ## Where things live
 
@@ -192,15 +191,12 @@ Two checks hold it:
   `@tag criterion: "..."` so coverage is computable and repeat failures are
   fingerprintable.
 - Migrations: `mix ash.codegen <descriptive_lower_snake_case>`.
-- A platform migration expands; it never removes what the serving release
-  still reads (`deployment/FR-072`). During a deploy the old release serves
-  on the new schema. A column's removal ships in two deploys: the first
-  stops reading and writing it (drop it from the resource with
-  `migration_ignore_attributes`, or keep the attribute unused), the second
-  adds the migration that removes it, with `@contraction true` in the
-  module. A rename is add, backfill, switch reads, then that contraction. A
-  type change is a contraction too. An index on an existing table is created
-  `concurrently: true`, with `@disable_ddl_transaction true` and
+- A platform migration never removes what the serving release reads
+  (`deployment/FR-072`): the old release serves on the new schema. A column's removal takes two
+  deploys: stop using it (`migration_ignore_attributes`), then drop it in a
+  migration marked `@contraction true`. A rename is add, backfill, switch
+  reads, contract; a type change is a contraction. An index on an existing
+  table is `concurrently: true` with `@disable_ddl_transaction true` and
   `@disable_migration_lock true`. (check: migrations.check)
 - One package tree, `packages/`; a package's role is the `ops/layers.exs`
   layer that names its directory (`platform/FR-011`):

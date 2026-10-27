@@ -7,6 +7,8 @@ test env only:
   steps, each journey one test; `smoke: true` runs it in a browser.
 - `AxonnWeb.Surface.Test`: one suite per generic renderer, derived from the
   declarations it draws.
+- `AxonnWeb.Surface.Test.Untranslated.english/2`: the English text runs left
+  in a page rendered in another locale.
 - `Axonn.Examples.Routes`: a signed-out visit to every live route.
 
 Depend on it from the app's web layer for tests only:

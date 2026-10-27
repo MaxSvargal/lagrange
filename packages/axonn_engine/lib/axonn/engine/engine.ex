@@ -44,6 +44,14 @@ defmodule Axonn.Engine do
       # Mirrors `list_events_for_run`'s entry shape.
       define(:list_threads_for_project, action: :for_project, args: [:project_id])
       define(:list_threads_for_projects, action: :for_projects, args: [:project_ids])
+
+      define(:list_archived_threads_for_projects,
+        action: :archived_for_projects,
+        args: [:project_ids]
+      )
+
+      define(:archive_thread, action: :archive)
+      define(:unarchive_thread, action: :unarchive)
       define(:rename_thread, action: :rename, args: [:title])
       define(:delete_thread, action: :soft_delete)
     end

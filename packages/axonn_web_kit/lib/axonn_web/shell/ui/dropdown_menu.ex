@@ -96,10 +96,12 @@ defmodule AxonnWeb.Shell.UI.DropdownMenu do
   * `:align` - How it lines up with the trigger (start, center, end). Defaults to `"start"`.
   * `:side-offset` - The gap to the trigger, in pixels. Defaults to `4`.
   * `:on-open`, `:on-close` - An event name or a `Phoenix.LiveView.JS`.
+  * `:sheet` - Below the column tier, open as a bottom sheet. Defaults to `true`.
   * `:class` - Additional CSS classes.
   """
   attr :id, :string, required: true
   attr :class, :string, default: nil
+  attr :sheet, :boolean, default: true, doc: "A bottom sheet below the column tier"
   attr :side, :string, values: ~w(top right bottom left), default: "bottom"
   attr :align, :string, values: ~w(start center end), default: "start"
   attr :"side-offset", :integer, default: 4, doc: "Distance from the trigger in pixels"
@@ -125,6 +127,7 @@ defmodule AxonnWeb.Shell.UI.DropdownMenu do
       tabindex="-1"
       data-part="content"
       data-anchored
+      data-sheet={@sheet}
       data-side={@side}
       data-align={@align}
       data-state="closed"

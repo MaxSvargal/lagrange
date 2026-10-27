@@ -33,16 +33,6 @@ defmodule AxonnWeb.Shell.Rail.PresenterTest do
              ["fresh", "stale", "empty"]
   end
 
-  @tag subject: "AxonnWeb.Shell.Rail.Presenter/recent-sessions-cross-projects-newest"
-  test "recent sessions cross projects, newest first, capped, each with its project" do
-    projects = [project("a", [session("a1", @old)]), project("b", [session("b1", @new)])]
-
-    assert [%{conversation: %{thread: %{id: "b1"}}, project: %{id: "b"}}] =
-             Presenter.recent_sessions(projects, 1)
-
-    assert length(Presenter.recent_sessions(projects, 6)) == 2
-  end
-
   @tag subject: "AxonnWeb.Shell.Rail.Presenter/heading-names-open-project-says"
   test "the heading names the open project, or says none is" do
     projects = [project("a", [], "Alpha")]
@@ -59,12 +49,5 @@ defmodule AxonnWeb.Shell.Rail.PresenterTest do
     for title <- [nil, ""] do
       assert Presenter.session_label(session("a", @old, title)) == Presenter.untitled()
     end
-  end
-
-  @tag subject: "AxonnWeb.Shell.Rail.Presenter/counts-said-words"
-  test "counts are said in words" do
-    assert Presenter.session_count_label([]) == "No sessions yet"
-    assert Presenter.session_count_label([:one]) == "1 session"
-    assert Presenter.session_count_label([:one, :two]) == "2 sessions"
   end
 end

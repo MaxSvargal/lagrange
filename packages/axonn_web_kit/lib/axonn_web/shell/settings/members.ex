@@ -9,6 +9,7 @@ defmodule AxonnWeb.Shell.Settings.Members do
     removed.
   """
   use Phoenix.Component
+  use Gettext, backend: AxonnWeb.Gettext
 
   alias AxonnWeb.Shell.SettingsCard
   alias AxonnWeb.Shell.Type
@@ -28,8 +29,12 @@ defmodule AxonnWeb.Shell.Settings.Members do
     ~H"""
     <SettingsCard.settings_section
       slug="members"
-      title="Members"
-      statement="Everyone in this organization has the same access to it. There are no roles and no permission levels."
+      title={gettext("Members")}
+      statement={
+        gettext(
+          "Everyone in this organization has the same access to it. There are no roles and no permission levels."
+        )
+      }
     >
       <ul data-part="member-list" class="flex flex-col gap-ax-300">
         <%!-- Keep the card inside the `li` and the identity out of the row
@@ -47,7 +52,7 @@ defmodule AxonnWeb.Shell.Settings.Members do
           <%!-- Label names what the button ends. --%>
           <SettingsCard.settings_card>
             <:row
-              label="Access to this organization"
+              label={gettext("Access to this organization")}
               detail={removal_confirmation(entry, @confirming_removal_of)}
               unbuilt={false}
             >
@@ -65,7 +70,7 @@ defmodule AxonnWeb.Shell.Settings.Members do
                   phx-click="confirm_remove_member"
                   phx-value-membership-id={entry.membership.id}
                 >
-                  End my access
+                  {gettext("End my access")}
                 </Button.button>
                 <Button.button
                   type="button"
@@ -73,7 +78,7 @@ defmodule AxonnWeb.Shell.Settings.Members do
                   size="sm"
                   phx-click="cancel_remove_member"
                 >
-                  Keep my access
+                  {gettext("Keep my access")}
                 </Button.button>
               </div>
 
@@ -98,13 +103,12 @@ defmodule AxonnWeb.Shell.Settings.Members do
         data-part="member-list-empty"
         class={"#{Type.at(:body)} text-muted-foreground"}
       >
-        This organization has no members, which should not be possible from
-        here.
+        {gettext("This organization has no members, which should not be possible from here.")}
       </p>
 
       <%!-- Own heading, not the card `title`, to carry its `data-part`. --%>
       <h3 data-part="invitations-heading" class={"#{Type.at(:label)} text-muted-foreground"}>
-        Invitations sent
+        {gettext("Invitations sent")}
       </h3>
 
       <SettingsCard.settings_card :if={@invitations != []}>
@@ -129,8 +133,9 @@ defmodule AxonnWeb.Shell.Settings.Members do
         data-part="invitation-list-empty"
         class={"#{Type.at(:body)} text-muted-foreground"}
       >
-        No invitation is outstanding. Everyone invited has either accepted or
-        their invitation has expired.
+        {gettext(
+          "No invitation is outstanding. Everyone invited has either accepted or their invitation has expired."
+        )}
       </p>
 
       <SettingsCard.settings_card>
@@ -138,7 +143,7 @@ defmodule AxonnWeb.Shell.Settings.Members do
         <.form for={@invite_form} phx-submit="invite_member" id="organization-invite-form">
           <%!-- `label_for` makes the row label the field's `<label>`. --%>
           <SettingsCard.settings_row
-            label="Invite by email address"
+            label={gettext("Invite by email address")}
             label_for="organization-invite-email"
           >
             <:control>
@@ -148,8 +153,8 @@ defmodule AxonnWeb.Shell.Settings.Members do
                 type="email"
                 class={"h-auto w-64 min-w-0 max-w-full rounded-md border border-border px-ax-100 py-ax-75 #{Type.at(:body)}"}
               />
-              <Button.button type="submit" size="sm" phx-disable-with="Sending…">
-                Send invitation
+              <Button.button type="submit" size="sm" phx-disable-with={gettext("Sending…")}>
+                {gettext("Send invitation")}
               </Button.button>
             </:control>
           </SettingsCard.settings_row>
@@ -172,19 +177,20 @@ defmodule AxonnWeb.Shell.Settings.Members do
 
   @doc "A member as other members see them: an address, never a UUID."
   @spec member_identity(map()) :: String.t()
-  def member_identity(%{user: nil}), do: "This account is no longer readable"
+  def member_identity(%{user: nil}), do: gettext("This account is no longer readable")
   def member_identity(%{user: user}), do: to_string(user.email)
 
   @doc "The remove button's word; your own row says it removes you."
   @spec remove_label(map(), term()) :: String.t()
-  def remove_label(%{membership: %{user_id: id}}, id), do: "Remove yourself"
-  def remove_label(_entry, _current_user_id), do: "Remove"
+  def remove_label(%{membership: %{user_id: id}}, id), do: gettext("Remove yourself")
+  def remove_label(_entry, _current_user_id), do: gettext("Remove")
 
   @doc "What removing this row costs, only while its confirmation is open."
   @spec removal_confirmation(map(), term()) :: String.t() | nil
   def removal_confirmation(%{membership: %{id: id}}, id) do
-    "Your own access to this organization ends, and this page stops being " <>
-      "reachable to you. Nothing you made is deleted."
+    gettext(
+      "Your own access to this organization ends, and this page stops being reachable to you. Nothing you made is deleted."
+    )
   end
 
   def removal_confirmation(_entry, _confirming_removal_of), do: nil

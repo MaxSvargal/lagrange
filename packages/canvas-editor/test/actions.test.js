@@ -34,11 +34,12 @@ const over = (act = () => ({ ok: true })) => {
   editor.attach()
   const host = editor.overlay.host
   const button = (id) => made.find((el) => el.dataset && el.dataset.hostAction === id)
+  const send = () => made.find((el) => el.className === "send")
   const field = () => made.find((el) => el.localName === "textarea")
   const press = (el) => el.fire("click", { preventDefault() {}, stopPropagation() {} })
   const key = (el, key, mods = {}) => el.fire("keydown", { key, ...mods, preventDefault() {}, stopPropagation() {} })
   const type = (text) => { field().value = text; field().fire("input", {}) }
-  return { doc, editor, host, find, acted, button, field, press, key, type }
+  return { doc, editor, host, find, acted, button, send, field, press, key, type }
 }
 
 const tick = () => new Promise((resolve) => setTimeout(resolve, 0))
@@ -55,7 +56,7 @@ test("an image offers the host's action and a paragraph does not", async () => {
   assert.equal(host.getAttribute("data-action-regenerate"), null)
 })
 
-test("Cmd+Enter hands the host the element, the text and the choice", async () => {
+test("Enter hands the host the element, the text and the choice", async () => {
   const { editor, host, find, acted, button, field, press, key, type } = over()
   editor.select(find("hero"))
   await tick()
@@ -63,13 +64,36 @@ test("Cmd+Enter hands the host the element, the text and the choice", async () =
   assert.equal(host.getAttribute("data-prompt"), "regenerate")
   assert.equal(host.getAttribute("data-prompt-choice"), "edit")
   type("warmer, golden hour")
-  key(field(), "Enter", { metaKey: true })
+  key(field(), "Enter")
   assert.equal(acted.length, 1)
   const [id, el, input] = acted[0]
   assert.equal(id, "regenerate")
   assert.equal(el, find("hero"))
   assert.deepEqual(input, { text: "warmer, golden hour", choice: "edit" })
   assert.equal(host.getAttribute("data-prompt"), null)
+})
+
+test("Enter with no sentence still sends, and Shift+Enter does not", async () => {
+  const { editor, host, find, acted, button, field, press, key } = over()
+  editor.select(find("hero"))
+  await tick()
+  press(button("regenerate"))
+  key(field(), "Enter", { shiftKey: true })
+  assert.equal(acted.length, 0)
+  assert.equal(host.getAttribute("data-prompt"), "regenerate")
+  key(field(), "Enter")
+  assert.equal(acted.length, 1)
+  assert.deepEqual(acted[0][2], { text: "", choice: "edit" })
+})
+
+test("the Send button sends the sentence", async () => {
+  const { editor, find, acted, button, send, press, type } = over()
+  editor.select(find("hero"))
+  await tick()
+  press(button("regenerate"))
+  type("cooler light")
+  press(send())
+  assert.deepEqual(acted[0][2], { text: "cooler light", choice: "edit" })
 })
 
 test("Escape closes the dropdown and keeps the typed text for that element", async () => {

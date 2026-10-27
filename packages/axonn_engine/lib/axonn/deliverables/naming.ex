@@ -5,7 +5,7 @@ defmodule Axonn.Deliverables.Naming do
   to 120 bytes before the extension and made unique within the run by a
   numeric suffix. No path separator or control character survives.
   """
-  @moduledoc tier: :internal
+  @moduledoc tier: :extension
 
   @max_stem 120
   @builtins ~w(index key variant)

@@ -231,6 +231,7 @@ fun Axonn.Billing.format_offer/1
 fun Axonn.Billing.format_offer/2
 fun Axonn.Billing.format_offer/3
 fun Axonn.Billing.format_price/2
+fun Axonn.Billing.get_charge/2
 fun Axonn.Billing.included_tokens/2
 fun Axonn.Billing.next_plan/1
 fun Axonn.Billing.notification/1
