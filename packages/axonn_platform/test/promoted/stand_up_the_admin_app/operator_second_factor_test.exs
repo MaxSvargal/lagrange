@@ -1,5 +1,3 @@
-Code.require_file("support/operators.exs", __DIR__)
-
 defmodule Axonn.Promoted.StandUpTheAdminApp.OperatorSecondFactorTest do
   @moduledoc """
   `operators/FR-006/S1`-`S3` -- a password alone signs nobody in, a code works
@@ -9,7 +7,7 @@ defmodule Axonn.Promoted.StandUpTheAdminApp.OperatorSecondFactorTest do
   `operators/FR-008/S1` -- the step-up check passes only an operator who
   confirmed a code in the last 10 minutes.
 
-  Codes come from `Axonn.Promoted.StandUpTheAdminApp.StandUpAdmin.Operators`, which derives each
+  Codes come from `Axonn.Platform.TestSupport.AdminOperators`, which derives each
   operator's secret from its email. A code "from elsewhere" is one five steps
   ahead: outside the accepted window, so it is wrong for this secret now.
 
@@ -19,7 +17,7 @@ defmodule Axonn.Promoted.StandUpTheAdminApp.OperatorSecondFactorTest do
   use Axonn.Platform.DataCase, async: true
 
   alias Axonn.Operators.Checks.RecentSecondFactor
-  alias Axonn.Promoted.StandUpTheAdminApp.StandUpAdmin.Operators
+  alias Axonn.Platform.TestSupport.AdminOperators, as: Operators
 
   setup do
     Operators.password_auth(true)

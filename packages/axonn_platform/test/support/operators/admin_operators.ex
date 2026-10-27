@@ -1,4 +1,4 @@
-defmodule Axonn.Promoted.StandUpTheAdminApp.StandUpAdmin.Operators do
+defmodule Axonn.Platform.TestSupport.AdminOperators do
   @moduledoc """
   The operator fixtures every grader in this change shares.
 

@@ -1,4 +1,4 @@
-defmodule Axonn.Promoted.SignInWithPasskeys.Passkeys do
+defmodule Axonn.Platform.TestSupport.Passkeys do
   @moduledoc """
   Ceremony fixtures for the passkey graders, through the product's own
   interfaces: `Axonn.Passkeys.relying_party/1`, each

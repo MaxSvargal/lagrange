@@ -1,6 +1,5 @@
 # A scenario test stops running the day its change is archived.
 
-Code.require_file("support/passkeys.exs", __DIR__)
 
 defmodule Axonn.Promoted.SignInWithPasskeys.CustomerPasskeysTest do
   @moduledoc """
@@ -13,7 +12,7 @@ defmodule Axonn.Promoted.SignInWithPasskeys.CustomerPasskeysTest do
   @moduletag app: :axonn
 
   alias Axonn.Platform.TestSupport.Generators
-  alias Axonn.Promoted.SignInWithPasskeys.Passkeys
+  alias Axonn.Platform.TestSupport.Passkeys
 
   @fields [:id, :user_id, :credential_id, :public_key, :sign_count, :name]
 

@@ -1,6 +1,4 @@
-Code.require_file("passkeys.exs", __DIR__)
-
-defmodule Axonn.Promoted.SignInWithPasskeys.Operators do
+defmodule Axonn.Platform.TestSupport.PasskeyOperators do
   @moduledoc """
   Operators made the way a deployment makes them: `Axonn.Operators.Commands`
   prints the enrollment link, and the link's token is spent by `:enroll` (a
@@ -15,7 +13,7 @@ defmodule Axonn.Promoted.SignInWithPasskeys.Operators do
 
   require Ash.Query
 
-  alias Axonn.Promoted.SignInWithPasskeys.Passkeys
+  alias Axonn.Platform.TestSupport.Passkeys
 
   @password "operator-horse-battery-staple"
 

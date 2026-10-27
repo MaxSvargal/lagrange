@@ -1,6 +1,5 @@
 # A scenario test stops running the day its change is archived.
 
-Code.require_file("support/operators.exs", __DIR__)
 
 defmodule Axonn.Promoted.SignInWithPasskeys.OperatorPasskeyStepUpTest do
   @moduledoc """
@@ -15,7 +14,8 @@ defmodule Axonn.Promoted.SignInWithPasskeys.OperatorPasskeyStepUpTest do
   @moduletag app: :axonn
 
   alias Axonn.Platform.TestSupport.Generators
-  alias Axonn.Promoted.SignInWithPasskeys.{Operators, Passkeys}
+  alias Axonn.Platform.TestSupport.Passkeys
+  alias Axonn.Platform.TestSupport.PasskeyOperators, as: Operators
 
   defp operator_with_passkey! do
     operator = Operators.password_enrolled!()
