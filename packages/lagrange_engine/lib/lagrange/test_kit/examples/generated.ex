@@ -1,4 +1,5 @@
-if Mix.env() == :test do
+if Mix.env() == :test and
+     Code.ensure_loaded?(Lagrange.Platform.TestSupport.Generators.Accounts) do
   defmodule Lagrange.Examples.Generated do
     @moduledoc """
     The base `:ok` example of an action no companion writes one for: inputs

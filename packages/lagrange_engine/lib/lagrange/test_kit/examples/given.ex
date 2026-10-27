@@ -1,4 +1,5 @@
-if Mix.env() == :test do
+if Mix.env() == :test and
+     Code.ensure_loaded?(Lagrange.Platform.TestSupport.Generators.Accounts) do
   defmodule Lagrange.Examples.Given do
     @moduledoc """
     Builds an example's state: a fresh tenant, the run scope for the

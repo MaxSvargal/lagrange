@@ -20,11 +20,6 @@ if Mix.env() == :test do
     @presentations [:modal, :inline, :choice, :buttons]
     @sample_instruction "hello"
 
-    @parks %{
-      "Lagrange.Engine.Test.AskPipeline.review" => Lagrange.Engine.Test.AskPipeline,
-      "Lagrange.Engine.Test.EchoPipeline.echo_ack" => Lagrange.Engine.Test.EchoPipeline
-    }
-
     @doc false
     @spec label_sources() :: [{String.t(), Ask.t()}]
     def label_sources, do: declarations()
@@ -49,7 +44,7 @@ if Mix.env() == :test do
     defp planned?(:refusals, _key, gate),
       do: Enum.any?(gate.inputs, &(breaks(&1) != [])) or gate.choices != []
 
-    defp planned?(:answers, key, _gate), do: Map.has_key?(@parks, key)
+    defp planned?(:answers, key, _gate), do: Map.has_key?(parks(), key)
     defp planned?(_check, _key, _gate), do: true
 
     defp gates do
@@ -387,8 +382,10 @@ if Mix.env() == :test do
       end
     end
 
+    defp parks, do: LagrangeWeb.Surface.Test.options()[:parks] || %{}
+
     defp parkable(key) do
-      case Map.fetch(@parks, key) do
+      case Map.fetch(parks(), key) do
         {:ok, pipeline} -> {:ok, pipeline}
         :error -> {:error, "#{key}: the kit cannot park a run at this gate"}
       end

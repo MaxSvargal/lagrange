@@ -951,6 +951,21 @@ fun Lagrange.Engine.Port.AgentRuns.thread_history/2
 fun Lagrange.Engine.Port.AgentRuns.unsubscribe/1
 fun Lagrange.Engine.Port.EventView.from_data/1
 fun Lagrange.Engine.Port.EventView.from_event/1
+fun Lagrange.Engine.Port.Fake.default_starting_stage/0
+fun Lagrange.Engine.Port.Fake.emit/2
+fun Lagrange.Engine.Port.Fake.emit/3
+fun Lagrange.Engine.Port.Fake.emit/4
+fun Lagrange.Engine.Port.Fake.enabled?/0
+fun Lagrange.Engine.Port.Fake.expire_gate/1
+fun Lagrange.Engine.Port.Fake.open_gate/1
+fun Lagrange.Engine.Port.Fake.open_gate/2
+fun Lagrange.Engine.Port.Fake.replay/2
+fun Lagrange.Engine.Port.Fake.reset/0
+fun Lagrange.Engine.Port.Fake.start_link/0
+fun Lagrange.Engine.Port.Fake.start_link/1
+fun Lagrange.Engine.Port.Fake.terminate/1
+fun Lagrange.Engine.Port.Fake.terminate/2
+fun Lagrange.Engine.Port.Fake.terminate/3
 fun Lagrange.Engine.Port.RunView.fields/0
 fun Lagrange.Engine.Port.RunView.from_run/1
 fun Lagrange.Engine.Port.RunView.terminal?/1
@@ -1540,6 +1555,7 @@ module Lagrange.Engine.Pipeline.Stage
 module Lagrange.Engine.Pipelines
 module Lagrange.Engine.Port.AgentRuns
 module Lagrange.Engine.Port.EventView
+module Lagrange.Engine.Port.Fake
 module Lagrange.Engine.Port.RunView
 module Lagrange.Engine.ProfileSource
 module Lagrange.Engine.Profiles
@@ -1630,6 +1646,7 @@ module Lagrange.Engine.Workers.RunReconcileWorker
 module Lagrange.Engine.Workers.StageWorker
 module Lagrange.Engine.Workspace
 module Lagrange.Examples
+module Lagrange.Examples.Literal
 module Lagrange.TestKit.GeneratedApp
 module Lagrange.Tracing
 module Lagrange.Tracing.Egress
