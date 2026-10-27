@@ -1,27 +1,8 @@
 #!/usr/bin/env bash
 #
-# Take a freshly delivered host to the point where the Ansible playbook can run.
-#
-# This runs on the WORKSTATION, not on the host. It exists as a separate script
-# from the playbook for one reason, and it is not tidiness:
-#
-#   deployment/FR-013 requires that the replacement way in be proven to work
-#   BEFORE the existing way in is removed. Proving it means performing a real
-#   authentication - a fresh SSH session, as the new account, running sudo. A
-#   script executing on the host cannot do that. It can only read back the
-#   config file it just wrote, and that check passes just as happily on a host
-#   nobody can reach any more.
-#
-# So the order below is load-bearing, not stylistic:
-#
-#   1. reach the host as root (the only way in that exists on delivery)
-#   2. create the admin account, its key, its sudo rule
-#   3. DISCONNECT, reconnect as the admin account, run `sudo -n true`
-#   4. only if step 3 succeeded, run the playbook with axonn_admin_verified=true,
-#      which is the only condition under which it will touch sshd_config
-#
-# Steps 3 and 4 are what make this safe to run against a host whose console you
-# do not have. This host has no console.
+# Take a freshly delivered host to the point where the playbook can run. Runs on
+# the workstation: the new admin account is proven over a fresh SSH session
+# before the playbook may touch sshd_config (deployment/FR-013).
 #
 # Usage:
 #   packages/axonn_host/priv/bin/bootstrap.sh 130.17.18.224
@@ -52,8 +33,7 @@ case "$(cat -- "$ADMIN_KEY")" in
 ssh-* | ecdsa-* | sk-*) : ;;
 *) die "$ADMIN_KEY does not look like a public key" ;;
 esac
-# A private key here would be copied to the host's authorized_keys and published
-# to anyone who can read it. Cheap check, catastrophic miss.
+# A private key here would be published to the host's authorized_keys.
 if grep -q 'PRIVATE KEY' -- "$ADMIN_KEY"; then
 	die "$ADMIN_KEY is a PRIVATE key - pass the .pub"
 fi
@@ -75,9 +55,7 @@ else
 fi
 
 # ---------------------------------------------------------------------------
-# 2. Admin account. Idempotent: an existing account keeps its key and its rule
-#    is rewritten rather than appended to, so a re-run cannot accumulate
-#    duplicate sudoers lines.
+# 2. Admin account; a re-run rewrites its sudo rule rather than appending.
 # ---------------------------------------------------------------------------
 
 if [ "$ROOT_OK" -eq 1 ]; then
@@ -104,12 +82,8 @@ fi
 chown "$ADMIN_USER:$ADMIN_USER" "/home/$ADMIN_USER/.ssh/authorized_keys"
 chmod 0600 "/home/$ADMIN_USER/.ssh/authorized_keys"
 
-# NOPASSWD, deliberately: the account has no password to type. A sudo rule that
-# prompts for one on a passwordless account is a rule that can never be used,
-# and the recovery from that is a console this host does not have.
-#
-# Written via a temp file and visudo -c: a syntactically invalid file in
-# /etc/sudoers.d breaks sudo for EVERY user, including this one.
+# NOPASSWD: the account has no password. Checked with visudo -c, since an
+# invalid file in /etc/sudoers.d breaks sudo for every user.
 tmp="$(mktemp)"
 printf '%s ALL=(ALL) NOPASSWD:ALL\n' "$ADMIN_USER" >"$tmp"
 chmod 0440 "$tmp"
@@ -123,10 +97,7 @@ else
 fi
 
 # ---------------------------------------------------------------------------
-# 3. THE PROOF. A new connection, as the admin account, exercising sudo.
-#
-#    Not a config read. Not a reuse of the root session. This is the only
-#    evidence that removing root SSH leaves a way back in.
+# 3. A new connection as the admin account, running sudo.
 # ---------------------------------------------------------------------------
 
 step "proving $ADMIN_USER can log in and escalate"
@@ -162,9 +133,7 @@ step "running the playbook (apply)"
 ssh -o BatchMode=yes -t "$ADMIN_USER@$HOST" \
 	"$PLAY -e axonn_admin_verified=true -e axonn_restart_services=false"
 
-# FR-033/S2: a second run must report no change. Running it here rather than
-# leaving it to an operator means a role that is accidentally non-idempotent
-# is caught on the run that introduced it, not months later.
+# A second run must report no change (FR-033/S2).
 step "re-running the playbook in check mode (FR-033/S2: twice is the same as once)"
 ssh -o BatchMode=yes -t "$ADMIN_USER@$HOST" \
 	"$PLAY -e axonn_admin_verified=true --check --diff"
