@@ -82,13 +82,19 @@ defmodule Gatehouse.OpenSpec.Ids do
   """
   def collisions(%Tree{} = tree) do
     held = held_ids(tree)
+    replaced = replaced_ids(tree)
 
     claimed =
       Enum.flat_map(claimed_ids(tree), fn {id, claimants} ->
         cond do
-          length(claimants) > 1 -> [{id, :two_changes, Enum.sort(claimants)}]
-          Map.has_key?(held, id) -> [{id, :also_in_spec, claimants}]
-          true -> []
+          length(claimants) > 1 ->
+            [{id, :two_changes, Enum.sort(claimants)}]
+
+          Map.has_key?(held, id) and {id, hd(claimants)} not in replaced ->
+            [{id, :also_in_spec, claimants}]
+
+          true ->
+            []
         end
       end)
 
@@ -137,6 +143,15 @@ defmodule Gatehouse.OpenSpec.Ids do
       |> Enum.map(&{&1, :misfiled, [change]})
     end)
     |> Enum.uniq()
+  end
+
+  defp replaced_ids(tree) do
+    tree
+    |> deltas()
+    |> Enum.flat_map(fn {change, _capability, body} ->
+      body |> titles_under(["REMOVED"]) |> Enum.flat_map(&ids/1) |> Enum.map(&{&1, change})
+    end)
+    |> MapSet.new()
   end
 
   defp claimed_ids(tree) do

@@ -77,6 +77,33 @@ defmodule Gatehouse.OpenSpec.IdsTest do
 
       assert Ids.collisions(Tree.load(root())) == []
     end
+
+    test "is not a collision when the same change REMOVES and re-ADDs it" do
+      spec("studio", "### Requirement: `studio/FR-058` Draw the rail\n")
+
+      change(
+        "first",
+        "studio",
+        "## REMOVED Requirements\n\n### Requirement: `studio/FR-058` Draw the rail\n\n" <>
+          added("`studio/FR-058` Fold the tool row")
+      )
+
+      assert Ids.collisions(Tree.load(root())) == []
+    end
+
+    test "is a collision when another change REMOVES it" do
+      spec("studio", "### Requirement: `studio/FR-058` Draw the rail\n")
+
+      change(
+        "first",
+        "studio",
+        "## REMOVED Requirements\n\n### Requirement: `studio/FR-058` Draw the rail\n"
+      )
+
+      change("second", "studio", added("`studio/FR-058` Fold the tool row"))
+
+      assert Ids.collisions(Tree.load(root())) == [{"studio/FR-058", :also_in_spec, ["second"]}]
+    end
   end
 
   describe "a MODIFIED or REMOVED delta filed under a capability" do
