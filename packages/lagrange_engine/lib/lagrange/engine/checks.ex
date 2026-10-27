@@ -70,7 +70,7 @@ defmodule Lagrange.Engine.Checks do
     flow = Map.get(run, :pipeline)
 
     Lagrange.Resource.Span.emit(
-      [:axonn, :flow, flow, :check, check.name, :verdict],
+      [:lagrange, :flow, flow, :check, check.name, :verdict],
       %{count: 1},
       Lagrange.Resource.Span.metadata(%{
         flow: flow,

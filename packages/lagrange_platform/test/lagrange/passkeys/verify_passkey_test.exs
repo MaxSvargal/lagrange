@@ -73,13 +73,13 @@ defmodule Lagrange.Passkeys.Preparations.VerifyPasskeyTest do
   @tag subject: "Lagrange.Accounts.User/counter-goes-backwards-reported-kept"
   test "a counter that goes backwards is reported, kept at its high mark, and admitted" do
     {user, soft, _passkey} = with_passkey()
-    ref = :telemetry_test.attach_event_handlers(self(), [[:axonn, :passkeys, :counter_regressed]])
+    ref = :telemetry_test.attach_event_handlers(self(), [[:lagrange, :passkeys, :counter_regressed]])
 
     assert {:ok, %User{}} = sign_in(soft, [sign_count: 9], &bound/1)
     assert {:ok, %User{id: id}} = sign_in(soft, [sign_count: 3], &bound/1)
     assert id == user.id
 
-    assert_received {[:axonn, :passkeys, :counter_regressed], ^ref, %{stored: 9, presented: 3},
+    assert_received {[:lagrange, :passkeys, :counter_regressed], ^ref, %{stored: 9, presented: 3},
                      _meta}
   end
 end

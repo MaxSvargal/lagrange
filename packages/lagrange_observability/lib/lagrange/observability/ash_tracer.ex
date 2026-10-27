@@ -1,6 +1,6 @@
 defmodule Lagrange.Observability.AshTracer do
   @moduledoc """
-  Emits `[:axonn, :action, domain, resource, action]` spans for every Ash
+  Emits `[:lagrange, :action, domain, resource, action]` spans for every Ash
   action (`observability/FR-001`). Always on, beside
   `OpentelemetryAsh`.
   """
@@ -34,7 +34,7 @@ defmodule Lagrange.Observability.AshTracer do
           actor_kind: Span.actor_kind(metadata[:actor])
         })
 
-      prefix = [:axonn, :action, domain, resource, action]
+      prefix = [:lagrange, :action, domain, resource, action]
       Span.emit(prefix ++ [:start], %{system_time: System.system_time()}, meta)
       %{frame | prefix: prefix, meta: meta}
     end)

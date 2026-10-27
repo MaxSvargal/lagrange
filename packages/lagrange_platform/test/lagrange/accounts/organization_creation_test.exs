@@ -962,13 +962,13 @@ defmodule Lagrange.Accounts.OrganizationCreationTest do
       # is in `config/config.exs`; this is the code it names.
       assert :ok = Lagrange.Tenancy.Workers.TenancyReconciler.perform(%Oban.Job{args: %{}})
 
-      assert_receive {:telemetry, [:axonn, :tenancy, :tenant_stranded], _measurements,
+      assert_receive {:telemetry, [:lagrange, :tenancy, :tenant_stranded], _measurements,
                       %{tenant_id: reported, conditions: conditions}}
                      when reported == wreck.id
 
       assert :provisioning_did_not_finish in conditions
 
-      assert_receive {:telemetry, [:axonn, :tenancy, :reconciled], %{stranded_tenants: count},
+      assert_receive {:telemetry, [:lagrange, :tenancy, :reconciled], %{stranded_tenants: count},
                       _md}
 
       assert count >= 1,
@@ -1312,7 +1312,7 @@ defmodule Lagrange.Accounts.OrganizationCreationTest do
 
       assert {:ok, %{tenant: tenant, founded?: true}} = OrganizationCreation.create(user, name)
 
-      assert_receive {:telemetry, [:axonn, :accounts, :organization, :created],
+      assert_receive {:telemetry, [:lagrange, :accounts, :organization, :created],
                       %{user_id: user_id, tenant_id: tenant_id}}
 
       assert user_id == user.id
@@ -1323,10 +1323,10 @@ defmodule Lagrange.Accounts.OrganizationCreationTest do
       assert {:ok, %{founded?: false}} = OrganizationCreation.create(user, name)
       assert {:ok, %{founded?: false}} = OrganizationCreation.create(user, name)
 
-      assert_receive {:telemetry, [:axonn, :accounts, :organization, :existing], %{}}
-      assert_receive {:telemetry, [:axonn, :accounts, :organization, :existing], %{}}
+      assert_receive {:telemetry, [:lagrange, :accounts, :organization, :existing], %{}}
+      assert_receive {:telemetry, [:lagrange, :accounts, :organization, :existing], %{}}
 
-      refute_received {:telemetry, [:axonn, :accounts, :organization, :created], %{}},
+      refute_received {:telemetry, [:lagrange, :accounts, :organization, :created], %{}},
                       "a re-submission that founded nothing emitted a creation event"
     end
 
@@ -1339,7 +1339,7 @@ defmodule Lagrange.Accounts.OrganizationCreationTest do
 
       assert {:error, _error} = OrganizationCreation.create(user, "   ")
 
-      assert_receive {:telemetry, [:axonn, :accounts, :organization, :refused],
+      assert_receive {:telemetry, [:lagrange, :accounts, :organization, :refused],
                       %{user_id: user_id, reason: :name_required}}
 
       assert user_id == user.id
@@ -1358,7 +1358,7 @@ defmodule Lagrange.Accounts.OrganizationCreationTest do
 
       assert {:error, error} = OrganizationCreation.create(ghost, name)
 
-      assert_receive {:telemetry, [:axonn, :accounts, :organization, :failed],
+      assert_receive {:telemetry, [:lagrange, :accounts, :organization, :failed],
                       %{stage: stage, user_id: user_id} = metadata}
 
       assert stage == :adoption_failed
@@ -1411,7 +1411,7 @@ defmodule Lagrange.Accounts.OrganizationCreationTest do
              answer about the person's own input.
              """
 
-      refute_received {:telemetry, [:axonn, :accounts, :organization, :refused], %{}}
+      refute_received {:telemetry, [:lagrange, :accounts, :organization, :refused], %{}}
     end
   end
 

@@ -47,7 +47,7 @@ defmodule Lagrange.Observability.Catalog do
       Enum.map(all.effects, &entry(:effect, &1)) ++
       Enum.map(all.funnels, &entry(:funnel, &1)) ++
       Enum.map(all.queues, &entry(:queue, &1)) ++
-      [%{kind: :health, prefix: [:axonn, :health, :swept], target: :swept, flow: nil}]
+      [%{kind: :health, prefix: [:lagrange, :health, :swept], target: :swept, flow: nil}]
   end
 
   defp entry(kind, target, flow \\ nil),
@@ -73,21 +73,21 @@ defmodule Lagrange.Observability.Catalog do
   @spec events() :: [[atom()]]
   def events do
     derived = Enum.flat_map(entries(), &events/1)
-    Enum.uniq(derived ++ [[:axonn, :contract, :violated] | hand_written()])
+    Enum.uniq(derived ++ [[:lagrange, :contract, :violated] | hand_written()])
   end
 
   @doc """
   The hand-written events: each `config :lagrange_observability, :telemetry_modules` module's
-  `events/0`, and the studio's tier events.
+  `events/0`, when the module is loaded, and the reporter's own.
   """
   @spec hand_written() :: [[atom()]]
   def hand_written do
-    Enum.flat_map(Lagrange.Config.get_env(:lagrange_observability, :telemetry_modules, []), & &1.events()) ++
-      [
-        [:axonn, :studio, :capability_tier, :established],
-        [:axonn, :studio, :capability_tier, :changed],
-        [:axonn, :observability, :reporter]
-      ]
+    for(
+      module <- Lagrange.Config.get_env(:lagrange_observability, :telemetry_modules, []),
+      Code.ensure_loaded?(module),
+      event <- module.events(),
+      do: event
+    ) ++ [[:lagrange, :observability, :reporter]]
   end
 
   @doc """
@@ -96,5 +96,5 @@ defmodule Lagrange.Observability.Catalog do
   parameters.
   """
   @spec external() :: [[atom()]]
-  def external, do: [[:axonn, :repo, :query]]
+  def external, do: [Lagrange.Resource.repo().config()[:telemetry_prefix] ++ [:query]]
 end

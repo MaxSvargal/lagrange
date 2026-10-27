@@ -3,7 +3,7 @@ defmodule Lagrange.Observability.QueueDepth do
   The queue-depth measurement `telemetry_poller` runs
   (`observability/FR-001`): one grouped count of Oban jobs, emitted per
   configured queue as
-  `[:axonn, :queue, queue]` with `available`, `scheduled` and `retryable`.
+  `[:lagrange, :queue, queue]` with `available`, `scheduled` and `retryable`.
   """
   @moduledoc tier: :internal
 
@@ -22,7 +22,7 @@ defmodule Lagrange.Observability.QueueDepth do
           {String.to_existing_atom(state), Map.get(counts, {Atom.to_string(queue), state}, 0)}
         end)
 
-      :telemetry.execute([:axonn, :queue, queue], figures, %{})
+      :telemetry.execute([:lagrange, :queue, queue], figures, %{})
       {queue, figures}
     end
   end

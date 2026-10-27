@@ -69,7 +69,7 @@ defmodule Lagrange.Engine.ArtifactsTest do
 
       :telemetry.attach_many(
         handler,
-        [[:axonn, :engine, :artifact, :recorded], [:axonn, :engine, :artifact, :record_failed]],
+        [[:lagrange, :engine, :artifact, :recorded], [:lagrange, :engine, :artifact, :record_failed]],
         fn event, _measurements, metadata, _config ->
           if metadata.stage_id == stage_id, do: send(parent, {event, metadata.type})
         end,
@@ -96,8 +96,8 @@ defmodule Lagrange.Engine.ArtifactsTest do
 
       assert :ok = Artifacts.record_produced(run, stage, nil)
 
-      refute_received {[:axonn, :engine, :artifact, :recorded], :kept}
-      refute_received {[:axonn, :engine, :artifact, :record_failed], :kept}
+      refute_received {[:lagrange, :engine, :artifact, :recorded], :kept}
+      refute_received {[:lagrange, :engine, :artifact, :record_failed], :kept}
     end
   end
 end

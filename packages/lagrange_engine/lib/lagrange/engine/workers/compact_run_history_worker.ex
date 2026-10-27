@@ -40,7 +40,7 @@ defmodule Lagrange.Engine.Workers.CompactRunHistoryWorker do
         compacted = runs |> Enum.map(&compact_run/1) |> Enum.count(& &1)
 
         :telemetry.execute(
-          [:axonn, :engine, :run_history, :compacted],
+          [:lagrange, :engine, :run_history, :compacted],
           %{count: compacted},
           %{idle_since: cutoff}
         )

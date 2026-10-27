@@ -36,7 +36,7 @@ if config_env() == :test and
     escalates_to: {Lagrange.Engine.Escalation, :at_send_back, 4},
     draft_keys: {Lagrange.Engine.Pipeline, :escalate, 2},
     continues_plan: {Lagrange.Engine.Roles.Model, :continues_plan?, 1},
-    prompt_sections: {Lagrange.Engine.Roles.PromptSections, :with_build, 2},
+    prompt_sections: {Lagrange.Engine.Roles.PromptSections, :with_items, 2},
     suggests_profile: {Lagrange.Engine.Profiles.Defaults, :for, 1},
     droughts: {Lagrange.Engine.Walls.Detect, :new, 1},
     workspace: {Lagrange.Engine.StageExecution, :execute, 2},

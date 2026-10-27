@@ -40,7 +40,7 @@ defmodule Lagrange.Tenancy.TelemetryTest do
       {:ok, tenant} =
         Tenancy.provision_tenant("tel-#{System.unique_integer([:positive])}", actor: admin)
 
-      assert_receive {:telemetry, [:axonn, :tenancy, :transitioned], _,
+      assert_receive {:telemetry, [:lagrange, :tenancy, :transitioned], _,
                       %{event: :provisioned, tenant_id: tenant_id}}
 
       assert tenant_id == tenant.id
@@ -50,16 +50,16 @@ defmodule Lagrange.Tenancy.TelemetryTest do
     test "each transition emits its own event", %{admin: admin} do
       tenant = Ash.Generator.generate(Generators.Tenancy.tenant())
       {:ok, tenant} = Tenancy.activate_tenant(tenant, actor: admin)
-      assert_receive {:telemetry, [:axonn, :tenancy, :transitioned], _, %{event: :activated}}
+      assert_receive {:telemetry, [:lagrange, :tenancy, :transitioned], _, %{event: :activated}}
 
       {:ok, tenant} = Tenancy.suspend_tenant(tenant, "reason", actor: admin)
-      assert_receive {:telemetry, [:axonn, :tenancy, :transitioned], _, %{event: :suspended}}
+      assert_receive {:telemetry, [:lagrange, :tenancy, :transitioned], _, %{event: :suspended}}
 
       {:ok, tenant} = Tenancy.resume_tenant(tenant, actor: admin)
-      assert_receive {:telemetry, [:axonn, :tenancy, :transitioned], _, %{event: :resumed}}
+      assert_receive {:telemetry, [:lagrange, :tenancy, :transitioned], _, %{event: :resumed}}
 
       {:ok, _} = Tenancy.offboard_tenant(tenant, actor: admin)
-      assert_receive {:telemetry, [:axonn, :tenancy, :transitioned], _, %{event: :offboarding}}
+      assert_receive {:telemetry, [:lagrange, :tenancy, :transitioned], _, %{event: :offboarding}}
     end
   end
 
@@ -69,7 +69,7 @@ defmodule Lagrange.Tenancy.TelemetryTest do
       tenant = Generators.Tenancy.active_tenant()
       {:ok, _scope} = Scope.for_tenant(tenant)
 
-      assert_receive {:telemetry, [:axonn, :tenancy, :scope, :built], _, %{tenant_id: tenant_id}}
+      assert_receive {:telemetry, [:lagrange, :tenancy, :scope, :built], _, %{tenant_id: tenant_id}}
 
       assert tenant_id == tenant.id
     end
@@ -81,7 +81,7 @@ defmodule Lagrange.Tenancy.TelemetryTest do
 
       {:error, :tenant_suspended} = Scope.for_tenant(tenant)
 
-      assert_receive {:telemetry, [:axonn, :tenancy, :scope, :refused], _,
+      assert_receive {:telemetry, [:lagrange, :tenancy, :scope, :refused], _,
                       %{reason: :tenant_suspended, tenant_id: tenant_id}}
 
       assert tenant_id == tenant.id
@@ -89,7 +89,7 @@ defmodule Lagrange.Tenancy.TelemetryTest do
       unknown = Ash.UUID.generate()
       {:error, :tenant_not_found} = Scope.for_tenant(unknown)
 
-      assert_receive {:telemetry, [:axonn, :tenancy, :scope, :refused], _,
+      assert_receive {:telemetry, [:lagrange, :tenancy, :scope, :refused], _,
                       %{reason: :tenant_not_found}}
     end
   end

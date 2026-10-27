@@ -62,7 +62,7 @@ defmodule Lagrange.Accounts.Binding do
   The membership check runs before `Lagrange.Scope` is asked for anything, so a
   non-membered organization never produces a scope by any path.
 
-  Emits `[:axonn, :accounts, :binding, :refused]` on every refusal, but nothing
+  Emits `[:lagrange, :accounts, :binding, :refused]` on every refusal, but nothing
   on success: this runs on every mount and reconnect, which would count
   reconnections as bindings.
   """

@@ -42,7 +42,7 @@ defmodule Lagrange.Engine.Executor do
           origin: :live | :replayed
         }
 
-  @event [:axonn, :executor, :call]
+  @event [:lagrange, :executor, :call]
 
   @doc "The executor, its id and version, and whether its products are reusable by key."
   @spec identity(module(), step()) :: identity()
@@ -74,7 +74,7 @@ defmodule Lagrange.Engine.Executor do
     flow = Map.get(run, :pipeline)
 
     Lagrange.Resource.Span.span(
-      [:axonn, :flow, flow, :step, stage.role],
+      [:lagrange, :flow, flow, :step, stage.role],
       %{
         flow: flow,
         step: stage.role,
@@ -105,8 +105,8 @@ defmodule Lagrange.Engine.Executor do
 
   @doc """
   The one door every executor call passes (`agents/FR-418`): emits
-  `[:axonn, :executor, :call]` with the call's identifiers and duration, inside
-  the `[:axonn, :model | :tool, flow, step]` span (`observability/FR-001`), and
+  `[:lagrange, :executor, :call]` with the call's identifiers and duration, inside
+  the `[:lagrange, :model | :tool, flow, step]` span (`observability/FR-001`), and
   answers `fun.()` unchanged.
   """
   @spec dispatch(Request.t(), (-> result)) :: result when result: term()
@@ -131,10 +131,10 @@ defmodule Lagrange.Engine.Executor do
 
     if request.executor_id == Executors.Model.executor_id(),
       do:
-        {[:axonn, :model, flow, request.step || :unknown],
+        {[:lagrange, :model, flow, request.step || :unknown],
          Map.merge(meta, %{flow: flow, step: request.step, model: request.executor_id})},
       else:
-        {[:axonn, :tool, flow, request.executor_id],
+        {[:lagrange, :tool, flow, request.executor_id],
          Map.merge(meta, %{flow: flow, tool: request.executor_id})}
   end
 

@@ -667,7 +667,7 @@ defmodule Lagrange.Engine.Flow.Runner do
     flow = Map.get(ctx.run, :pipeline)
 
     Span.span(
-      [:axonn, :flow, flow, :step, step.name],
+      [:lagrange, :flow, flow, :step, step.name],
       %{
         flow: flow,
         step: step.name,
@@ -979,7 +979,7 @@ defmodule Lagrange.Engine.Flow.Runner do
     flow = Map.get(ctx.run, :pipeline)
 
     Span.emit(
-      [:axonn, :flow, flow, :step, step.name, :waited],
+      [:lagrange, :flow, flow, :step, step.name, :waited],
       %{wait: DateTime.diff(now, started, :millisecond)},
       Span.metadata(%{
         flow: flow,

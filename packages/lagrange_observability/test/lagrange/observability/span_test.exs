@@ -4,7 +4,7 @@ defmodule Lagrange.Observability.SpanTest do
 
   alias Lagrange.Observability.Metadata
 
-  @prefix [:axonn, :test, :span]
+  @prefix [:lagrange, :test, :span]
 
   @tag subject: "Lagrange.Observability.Metadata/prompt-string-struct-never-survive"
   test "a prompt string and a struct never survive as metadata" do
@@ -43,7 +43,7 @@ defmodule Lagrange.Observability.SpanTest do
       Lagrange.Observability.span(@prefix, %{step: :plan}, fn -> raise ArgumentError end)
     end
 
-    assert_received {[:axonn, :test, :span, :stop], %{outcome: :error, error_kind: ArgumentError}}
-    assert_received {[:axonn, :test, :span, :exception], %{error_kind: ArgumentError}}
+    assert_received {[:lagrange, :test, :span, :stop], %{outcome: :error, error_kind: ArgumentError}}
+    assert_received {[:lagrange, :test, :span, :exception], %{error_kind: ArgumentError}}
   end
 end

@@ -202,7 +202,6 @@ packages/lagrange_engine	lib/axonn/engine/engine.ex	lib/axonn/engine/evals/repla
 packages/lagrange_engine	lib/axonn/engine/engine.ex	lib/axonn/engine/gate.ex
 packages/lagrange_engine	lib/axonn/engine/engine.ex	lib/axonn/engine/message.ex
 packages/lagrange_engine	lib/axonn/engine/engine.ex	lib/axonn/engine/profiles/layer.ex
-packages/lagrange_engine	lib/axonn/engine/engine.ex	lib/axonn/engine/project_plan.ex
 packages/lagrange_engine	lib/axonn/engine/engine.ex	lib/axonn/engine/prompt/version.ex
 packages/lagrange_engine	lib/axonn/engine/engine.ex	lib/axonn/engine/reply_suggestion.ex
 packages/lagrange_engine	lib/axonn/engine/engine.ex	lib/axonn/engine/run.ex
@@ -254,7 +253,6 @@ packages/lagrange_engine	lib/axonn/engine/pipeline/dsl/role.ex	lib/axonn/engine/
 packages/lagrange_engine	lib/axonn/engine/pipeline/info.ex	lib/axonn/engine/pipeline/dsl/extension.ex
 packages/lagrange_engine	lib/axonn/engine/port/live.ex	lib/axonn/engine/port/run_view.ex
 packages/lagrange_engine	lib/axonn/engine/profiles/layer.ex	lib/axonn/engine/profiles/layer_kind.ex
-packages/lagrange_engine	lib/axonn/engine/project_plan.ex	lib/axonn/engine/workspace.ex
 packages/lagrange_engine	lib/axonn/engine/prompt/fragment.ex	lib/axonn/engine/prompt/fragments.ex
 packages/lagrange_engine	lib/axonn/engine/reply_suggestion.ex	lib/axonn/engine/role.ex
 packages/lagrange_engine	lib/axonn/engine/run.ex	lib/axonn/engine/pipeline_name.ex

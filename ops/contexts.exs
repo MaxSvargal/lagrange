@@ -287,8 +287,6 @@
       Lagrange.Engine.Profiles.Source,
       Lagrange.Engine.Profiles.Subjects,
       Lagrange.Engine.Profiles.ToolCatalog,
-      Lagrange.Engine.ProjectPlan.Shape,
-      Lagrange.Engine.ProjectPlan.Steps,
       Lagrange.Engine.Prompt,
       Lagrange.Engine.Prompt.Boundary,
       Lagrange.Engine.Prompt.Fragment,

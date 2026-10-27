@@ -23,7 +23,7 @@ if Code.ensure_loaded?(Igniter) do
 
     @impl Igniter.Mix.Task
     def info(_argv, _composing_task) do
-      %Igniter.Mix.Task.Info{group: :axonn, example: @example, schema: [packages: :string]}
+      %Igniter.Mix.Task.Info{group: :lagrange, example: @example, schema: [packages: :string]}
     end
 
     @impl Igniter.Mix.Task

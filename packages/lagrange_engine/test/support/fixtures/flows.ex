@@ -24,10 +24,10 @@ end
 defmodule Lagrange.Engine.Test.Flows.Trace do
   @moduledoc "Reports a fixture flow's body running to the test (`agents/FR-461`)."
 
-  @doc "Emits `[:axonn, :test, :flow_body]` naming the step and what it saw."
+  @doc "Emits `[:lagrange, :test, :flow_body]` naming the step and what it saw."
   @spec hit(atom(), term()) :: :ok
   def hit(step, data),
-    do: :telemetry.execute([:axonn, :test, :flow_body], %{count: 1}, %{step: step, data: data})
+    do: :telemetry.execute([:lagrange, :test, :flow_body], %{count: 1}, %{step: step, data: data})
 end
 
 defmodule Lagrange.Engine.Test.Flows.Bodies.Items do

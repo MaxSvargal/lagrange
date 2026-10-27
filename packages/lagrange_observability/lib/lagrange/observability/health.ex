@@ -2,7 +2,7 @@ defmodule Lagrange.Observability.Health do
   @moduledoc """
   The health sweep (`observability/FR-006`): measures stuck
   runs, failed compensations and effect delivery lag, and emits them on
-  `[:axonn, :health, :swept]`. It repairs nothing.
+  `[:lagrange, :health, :swept]`. It repairs nothing.
   """
   @moduledoc tier: :internal
 
@@ -19,7 +19,7 @@ defmodule Lagrange.Observability.Health do
 
   @doc "The telemetry events the sweep emits."
   @spec events() :: [[atom()]]
-  def events, do: [[:axonn, :health, :swept]]
+  def events, do: [[:lagrange, :health, :swept]]
 
   @doc "Measures the figures at `now` (default: the current time) and emits them."
   @spec sweep(keyword()) :: figures()
@@ -32,7 +32,7 @@ defmodule Lagrange.Observability.Health do
       effect_delivery_lag_ms: effect_delivery_lag_ms(now)
     }
 
-    :telemetry.execute([:axonn, :health, :swept], figures, %{})
+    :telemetry.execute([:lagrange, :health, :swept], figures, %{})
     figures
   end
 

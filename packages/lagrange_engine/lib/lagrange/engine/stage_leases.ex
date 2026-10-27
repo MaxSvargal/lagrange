@@ -12,7 +12,7 @@ defmodule Lagrange.Engine.StageLeases do
     runs on two nodes.
   - **Expires its holder's leases on shutdown** (it traps exits), so the stages
     resume at once. A crash does not: the stages still run here.
-  - **Reports each renewal** as `[:axonn, :engine, :stage_leases, :renewed]`:
+  - **Reports each renewal** as `[:lagrange, :engine, :stage_leases, :renewed]`:
     its `duration` (native units), the `running` and `renewed` counts, and the
     `holder`.
   - **Tolerates the database.** An unreachable tick is logged and skipped; a
@@ -88,7 +88,7 @@ defmodule Lagrange.Engine.StageLeases do
           renewed = StageLease.renew_all(running, state.holder)
 
           :telemetry.execute(
-            [:axonn, :engine, :stage_leases, :renewed],
+            [:lagrange, :engine, :stage_leases, :renewed],
             %{
               duration: Lagrange.Engine.Clock.monotonic_time() - started,
               running: length(running),

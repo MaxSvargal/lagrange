@@ -18,7 +18,7 @@ defmodule Lagrange.Engine.Executor.Recording do
   alias Lagrange.Engine.Workspace
 
   @type_name :executor_recording
-  @served [:axonn, :engine, :recording, :served]
+  @served [:lagrange, :engine, :recording, :served]
   @nearest_window 500
 
   defstruct [:id, :tenant_id, :run_id, :key, header: %{}, reply_lines: [], effects: %{}]

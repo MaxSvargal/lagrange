@@ -118,13 +118,6 @@ defmodule Lagrange.Engine do
       define(:record_run_escalation, action: :record_escalation, args: [:route_facts])
     end
 
-    resource Lagrange.Engine.ProjectPlan do
-      define(:revise_plan, action: :revise)
-      define(:latest_plan, action: :latest, args: [:project_id], not_found_error?: false)
-      define(:plan_history, action: :history, args: [:project_id])
-      define(:get_plan, action: :read, get_by: [:id])
-    end
-
     resource Lagrange.Engine.Profiles.Layer do
       define(:publish_profile_layer, action: :publish)
       define(:current_profile_layers, action: :current)

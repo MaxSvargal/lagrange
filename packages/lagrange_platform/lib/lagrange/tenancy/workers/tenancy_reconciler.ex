@@ -12,8 +12,8 @@ defmodule Lagrange.Tenancy.Workers.TenancyReconciler do
   `Lagrange.Tenancy.Stranded.stranded?/1` (never `abandoned_provision?/1`), and
   `:discard_stranded` re-checks them plus an actor.
 
-      [:axonn, :tenancy, :tenant_stranded]   one per row, with its conditions
-      [:axonn, :tenancy, :reconciled]        one per sweep, with the counts
+      [:lagrange, :tenancy, :tenant_stranded]   one per row, with its conditions
+      [:lagrange, :tenancy, :reconciled]        one per sweep, with the counts
 
   The per-sweep event tells "nothing stranded" from "never ran". Its counts are
   of queued discards, not of destroyed rows.
@@ -32,7 +32,7 @@ defmodule Lagrange.Tenancy.Workers.TenancyReconciler do
       {queued, failures} = queue_discards(reports)
 
       :telemetry.execute(
-        [:axonn, :tenancy, :reconciled],
+        [:lagrange, :tenancy, :reconciled],
         %{
           stranded_tenants: length(reports),
           discards_queued: length(queued),

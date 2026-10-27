@@ -47,7 +47,7 @@ defmodule Lagrange.Engine.Workers.RawCaptureSweepWorker do
         recordings = sweep_recordings(cutoff)
 
         :telemetry.execute(
-          [:axonn, :engine, :raw_capture, :swept],
+          [:lagrange, :engine, :raw_capture, :swept],
           %{count: swept, recordings: recordings},
           %{cutoff: cutoff, retention_days: days}
         )

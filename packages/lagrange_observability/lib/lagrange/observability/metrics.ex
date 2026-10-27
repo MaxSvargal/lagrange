@@ -25,8 +25,8 @@ defmodule Lagrange.Observability.Metrics do
 
     Enum.flat_map(Catalog.entries(), &for_entry(&1, thresholds)) ++
       [
-        counter("axonn.observability.reporter.errors",
-          event_name: [:axonn, :observability, :reporter],
+        counter(Names.name([:lagrange, :observability, :reporter], :errors),
+          event_name: [:lagrange, :observability, :reporter],
           reporter_options: [nav: "observability"]
         )
       ]
@@ -93,12 +93,12 @@ defmodule Lagrange.Observability.Metrics do
 
   defp for_entry(%{kind: :health, prefix: prefix}, _thresholds),
     do: [
-      last_value("axonn.health.stuck_runs", event_name: prefix, measurement: :stuck_runs),
-      last_value("axonn.health.failed_compensations",
+      last_value(Names.name([:lagrange, :health], :stuck_runs), event_name: prefix, measurement: :stuck_runs),
+      last_value(Names.name([:lagrange, :health], :failed_compensations),
         event_name: prefix,
         measurement: :failed_compensations
       ),
-      last_value("axonn.health.effect_delivery_lag",
+      last_value(Names.name([:lagrange, :health], :effect_delivery_lag),
         event_name: prefix,
         measurement: :effect_delivery_lag_ms,
         unit: :millisecond

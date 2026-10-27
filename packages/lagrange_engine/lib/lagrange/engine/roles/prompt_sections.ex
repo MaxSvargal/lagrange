@@ -58,8 +58,8 @@ defmodule Lagrange.Engine.Roles.PromptSections do
   # In the order they are appended; the directives come last, so the
   # person's own words close the prompt.
   @sections [
-    build: &__MODULE__.with_build/2,
-    direction: &__MODULE__.with_direction/2,
+    build: &__MODULE__.with_items/2,
+    direction: &__MODULE__.with_choice/2,
     conversation: &__MODULE__.with_conversation/2,
     tool_labels: &__MODULE__.with_tool_labels/2
   ]
@@ -241,7 +241,7 @@ defmodule Lagrange.Engine.Roles.PromptSections do
   # build roles. The other directions are never sent: a model that has read
   # three directions can mix in one the person rejected.
   @doc false
-  def with_direction(
+  def with_choice(
         prompt,
         %Context{stage: %{input: %{"direction" => %{} = direction}}} = context
       ) do
@@ -257,7 +257,7 @@ defmodule Lagrange.Engine.Roles.PromptSections do
     end
   end
 
-  def with_direction(prompt, _context), do: prompt
+  def with_choice(prompt, _context), do: prompt
 
   defp direction_lines(direction) do
     [direction["label"], direction["detail"]]
@@ -266,22 +266,22 @@ defmodule Lagrange.Engine.Roles.PromptSections do
   end
 
   @doc false
-  def with_build(prompt, %Context{run: run} = context) when is_map(run) do
+  def with_items(prompt, %Context{run: run} = context) when is_map(run) do
     case build_facts(run) do
       %{render: render} = facts when render in [:plain, :live] ->
-        with_build(prompt, context, render, facts[:items] || [])
+        with_items(prompt, context, render, facts[:items] || [])
 
       _no_render ->
         prompt
     end
   end
 
-  def with_build(prompt, _context), do: prompt
+  def with_items(prompt, _context), do: prompt
 
-  defp with_build(prompt, %Context{run: run} = context, render, items) do
+  defp with_items(prompt, %Context{run: run} = context, render, items) do
     if project_items?(context) do
       prompt <>
-        "\n\n" <> build_section(render, items, context) <> missing_items(run, items, context)
+        "\n\n" <> items_section(render, items, context) <> missing_items(run, items, context)
     else
       prompt
     end
@@ -291,7 +291,7 @@ defmodule Lagrange.Engine.Roles.PromptSections do
   defp build_facts(run), do: run
 
   @doc false
-  def build_section(render, items, context \\ nil) do
+  def items_section(render, items, context \\ nil) do
     assigns = %{
       render: render_line(render),
       items: if(items == [], do: "none", else: Enum.map_join(items, ", ", &"`#{&1}`"))

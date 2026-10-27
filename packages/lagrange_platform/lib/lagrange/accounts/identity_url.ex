@@ -2,8 +2,8 @@ defmodule Lagrange.Accounts.IdentityUrl do
   @moduledoc """
   Builds the absolute URLs identity emails carry.
 
-  Not `url(~p"...")`: identity resources live in `:axonn`, which has no
-  Phoenix endpoint and must not depend on `:axonn_web`. The base URL is
+  Not `url(~p"...")`: identity resources live in `:lagrange_platform`, which has
+  no Phoenix endpoint and must not depend on a web app. The base URL is
   configuration, read at send time so a release can set it without a rebuild.
 
   It raises rather than defaulting: a password-reset link carries a
@@ -28,8 +28,8 @@ defmodule Lagrange.Accounts.IdentityUrl do
         `config :lagrange_platform, :identity_base_url` is not set.
 
         Identity emails (password reset, email confirmation) embed an absolute
-        URL, and `:axonn` has no Phoenix endpoint to derive one from -- it must
-        not depend on `:axonn_web` (see this module's moduledoc).
+        URL, and `:lagrange_platform` has no Phoenix endpoint to derive one from --
+        it must not depend on a web app (see this module's moduledoc).
 
         Set it in `config/runtime.exs` from the environment, e.g.
 

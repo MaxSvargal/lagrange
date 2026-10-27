@@ -1,8 +1,8 @@
 defmodule Lagrange.Observability.StepCost do
   @moduledoc """
   Step cost (`observability/FR-001`): turns the metering ledger's
-  `[:axonn, :metering, :priced]` into
-  `[:axonn, :flow, flow, :step, step, :cost]` with `usd`. The flow and step
+  `[:lagrange, :metering, :priced]` into
+  `[:lagrange, :flow, flow, :step, step, :cost]` with `usd`. The flow and step
   come from the record's `stage_ref` through one cached read of the stage.
   """
   @moduledoc tier: :internal
@@ -25,7 +25,7 @@ defmodule Lagrange.Observability.StepCost do
   @doc "Attaches the handler to the ledger's priced event."
   @spec attach() :: :ok | {:error, :already_exists}
   def attach,
-    do: :telemetry.attach(@handler, [:axonn, :metering, :priced], &__MODULE__.handle_event/4, nil)
+    do: :telemetry.attach(@handler, [:lagrange, :metering, :priced], &__MODULE__.handle_event/4, nil)
 
   @doc false
   def handle_event(_event, %{usd: usd}, %{stage_ref: stage_ref} = metadata, _config)
@@ -33,7 +33,7 @@ defmodule Lagrange.Observability.StepCost do
     case step(stage_ref) do
       {flow, step} ->
         :telemetry.execute(
-          [:axonn, :flow, flow, :step, step, :cost],
+          [:lagrange, :flow, flow, :step, step, :cost],
           %{usd: usd},
           Lagrange.Resource.Span.metadata(%{
             flow: flow,

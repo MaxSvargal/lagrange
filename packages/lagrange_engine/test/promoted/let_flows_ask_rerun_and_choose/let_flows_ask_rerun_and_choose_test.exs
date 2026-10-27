@@ -19,7 +19,7 @@ defmodule Lagrange.Promoted.LetFlowsAskRerunAndChoose.FlowAsksTest do
 
     :telemetry.attach(
       id,
-      [:axonn, :test, :flow_body],
+      [:lagrange, :test, :flow_body],
       fn _event, _measure, meta, _ -> send(test, {:hit, meta.step, meta.data}) end,
       nil
     )
@@ -143,7 +143,7 @@ defmodule Lagrange.Promoted.LetFlowsAskRerunAndChoose.FlowJobsTest do
 
     :telemetry.attach(
       id,
-      [:axonn, :test, :flow_body],
+      [:lagrange, :test, :flow_body],
       fn _event, _measure, meta, _ -> send(test, {:hit, meta.step, meta.data}) end,
       nil
     )
@@ -243,7 +243,7 @@ defmodule Lagrange.Promoted.LetFlowsAskRerunAndChoose.FlowRollbackTest do
 
     :telemetry.attach(
       id,
-      [:axonn, :test, :flow_body],
+      [:lagrange, :test, :flow_body],
       fn _event, _measure, meta, _ -> send(test, {:hit, meta.step, meta.data}) end,
       nil
     )
@@ -352,7 +352,7 @@ defmodule Lagrange.Promoted.LetFlowsAskRerunAndChoose.FlowVariantsTest do
 
     :telemetry.attach(
       id,
-      [:axonn, :test, :flow_body],
+      [:lagrange, :test, :flow_body],
       fn _event, _measure, meta, _ -> send(test, {:hit, meta.step, meta.data}) end,
       nil
     )

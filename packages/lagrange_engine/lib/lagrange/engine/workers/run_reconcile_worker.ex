@@ -50,7 +50,7 @@ defmodule Lagrange.Engine.Workers.RunReconcileWorker do
     # The event counts these two passes only: abandoned runs are converged by
     # `Run.:abandoned`'s own `AshOban` trigger, which reports nothing back here.
     :telemetry.execute(
-      [:axonn, :engine, :reconciled],
+      [:lagrange, :engine, :reconciled],
       %{inactive: inactive, slots: slots},
       %{}
     )

@@ -3,7 +3,7 @@ defmodule Lagrange.Observability.RollupReporter do
   The `Telemetry.Metrics` reporter that aggregates every metric per minute
   in ETS and writes each finished minute as `Lagrange.Observability.Rollup`
   rows (`observability/FR-005`). Funnel rows are counted into
-  `axonn.funnel.*.count` at the same flush.
+  `<namespace>.funnel.*.count` at the same flush.
   """
   @moduledoc tier: :internal
   use GenServer
@@ -108,8 +108,8 @@ defmodule Lagrange.Observability.RollupReporter do
     Enum.each(metrics, &record(table, &1, minute, measurements, metadata))
   rescue
     _error ->
-      if event != [:axonn, :observability, :reporter],
-        do: :telemetry.execute([:axonn, :observability, :reporter], %{count: 1}, %{})
+      if event != [:lagrange, :observability, :reporter],
+        do: :telemetry.execute([:lagrange, :observability, :reporter], %{count: 1}, %{})
   end
 
   defp record(table, metric, minute, measurements, metadata) do
@@ -242,7 +242,7 @@ defmodule Lagrange.Observability.RollupReporter do
       |> Enum.group_by(&{&1.funnel, &1.step, minute(DateTime.to_unix(&1.inserted_at))})
       |> Enum.map(fn {{funnel, step, minute}, events} ->
         %{
-          metric: "axonn.funnel.#{funnel}.#{step}.count",
+          metric: "#{Lagrange.Observability.Names.namespace()}.funnel.#{funnel}.#{step}.count",
           minute: DateTime.from_unix!(minute),
           node: @funnel_node,
           tags: %{},
@@ -263,7 +263,7 @@ defmodule Lagrange.Observability.RollupReporter do
         :ok
 
       {:error, error} ->
-        :telemetry.execute([:axonn, :observability, :reporter], %{count: 1}, %{})
+        :telemetry.execute([:lagrange, :observability, :reporter], %{count: 1}, %{})
         Logger.warning("rollup #{row.metric} was not written: #{Exception.message(error)}")
     end
   end

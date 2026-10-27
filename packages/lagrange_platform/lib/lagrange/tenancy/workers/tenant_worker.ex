@@ -125,6 +125,6 @@ defmodule Lagrange.Tenancy.Workers.TenantWorker do
   # Every job's tenant attribution is observable, as is the reason a job was
   # refused before executing.
   defp emit(event, metadata) do
-    :telemetry.execute([:axonn, :tenancy, :worker, event], %{count: 1}, metadata)
+    :telemetry.execute([:lagrange, :tenancy, :worker, event], %{count: 1}, metadata)
   end
 end

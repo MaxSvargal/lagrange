@@ -14,7 +14,7 @@ if Mix.env() == :test do
     alias Lagrange.Examples.{Coverage, Overlap, Report}
 
     @impl true
-    def init(opts), do: {:ok, {Keyword.get(opts, :app, :axonn), MapSet.new()}}
+    def init(opts), do: {:ok, {Keyword.get_lazy(opts, :app, &app/0), MapSet.new()}}
 
     @impl true
     def handle_cast({:module_finished, %ExUnit.TestModule{name: module}}, {app, ran}),
@@ -73,6 +73,11 @@ if Mix.env() == :test do
       lines = for {key, reason} <- entries, do: "  #{key}: #{reason}"
       Enum.join(["#{title}: #{length(entries)}" | lines], "\n")
     end
+
+    defp app,
+      do:
+        Lagrange.Config.get_env(:lagrange_engine, Lagrange.Examples, [])[:app] ||
+          Mix.Project.config()[:app]
 
     defp domain_suites do
       for {module, _} <- :code.all_loaded(),

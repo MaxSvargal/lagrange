@@ -19,7 +19,7 @@ defmodule Lagrange.Tenancy.Changes.EmitLifecycleTelemetry do
 
     Ash.Changeset.after_action(changeset, fn _changeset, tenant ->
       :telemetry.execute(
-        [:axonn, :tenancy, :transitioned],
+        [:lagrange, :tenancy, :transitioned],
         %{count: 1},
         %{
           event: event,

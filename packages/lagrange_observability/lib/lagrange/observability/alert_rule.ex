@@ -61,7 +61,7 @@ defmodule Lagrange.Observability.AlertRule do
 
   defp rules(prefix, slo) do
     target = Names.name(prefix, :x) |> String.trim_trailing(".x")
-    base = String.replace_prefix(target, "axonn.", "axonn.slo.")
+    base = String.replace_prefix(target, Names.namespace() <> ".", Names.namespace() <> ".slo.")
 
     latency =
       for p <- @percentiles,
@@ -96,9 +96,9 @@ defmodule Lagrange.Observability.AlertRule do
   defp health,
     do: [
       %__MODULE__{
-        name: "axonn.health.effect_delivery_lag",
-        target: "axonn.health",
-        metric: "axonn.health.effect_delivery_lag",
+        name: Names.name([:lagrange, :health], :effect_delivery_lag),
+        target: Names.name([:lagrange], :health),
+        metric: Names.name([:lagrange, :health], :effect_delivery_lag),
         objective: {:below, @health_lag_ms},
         budget: 0.0,
         windows: [%{burn: 1.0, long: 15 * @minute, short: 5 * @minute}]

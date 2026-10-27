@@ -13,8 +13,6 @@ defmodule LagrangeTestKit.Queries do
   event of every repo `LagrangeTestKit.start/1` was given.
   """
 
-  @event [:axonn, :repo, :query]
-
   @type from :: :self | :callers | :any | pid()
   @type query :: %{
           pid: pid(),
@@ -30,8 +28,8 @@ defmodule LagrangeTestKit.Queries do
   started; a pid is that process, such as a LiveView's; `:any` is every
   process), `settle:` (milliseconds to wait for a query still in flight when
   `fun` returns; 0 for `:self`, 50 otherwise) and `event:` (a repo's query
-  event, or a list of them; by default the suite's repos', else
-  `[:axonn, :repo, :query]`).
+  event, or a list of them; by default the suite's repos', else every
+  loaded application's `:ecto_repos`).
   """
   @spec capture_queries((-> term()), keyword()) :: [String.t()]
   def capture_queries(fun, opts \\ []) do
@@ -65,14 +63,20 @@ defmodule LagrangeTestKit.Queries do
 
   @doc false
   @spec listen([module()]) :: :ok
-  def listen(repos),
+  def listen(repos), do: :persistent_term.put(__MODULE__, query_events(repos))
+
+  defp events, do: :persistent_term.get(__MODULE__, nil) || query_events(loaded_repos())
+
+  defp loaded_repos,
     do:
-      :persistent_term.put(
-        __MODULE__,
-        Enum.map(repos, &(&1.config()[:telemetry_prefix] ++ [:query]))
+      for(
+        {app, _description, _vsn} <- Application.loaded_applications(),
+        repo <- Application.get_env(app, :ecto_repos, []),
+        uniq: true,
+        do: repo
       )
 
-  defp events, do: :persistent_term.get(__MODULE__, [@event])
+  defp query_events(repos), do: Enum.map(repos, &(&1.config()[:telemetry_prefix] ++ [:query]))
 
   defp events([name | _] = event) when is_atom(name), do: [event]
   defp events(events), do: events
