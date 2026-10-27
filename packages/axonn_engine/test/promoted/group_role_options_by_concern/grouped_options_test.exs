@@ -40,6 +40,27 @@ defmodule Axonn.Promoted.GroupRoleOptionsByConcern.GroupedOptionsTest do
     """)
   end
 
+  @tag subject: "engine/FR-472/S1"
+  test "a pipeline declares by concern and reads the same" do
+    [{pipeline, _}] =
+      compile("""
+      tools: [grants: :run],
+      escalation: [measured_by: :size, judges: true],
+      prompt: [sections: [:project_items], continues_plan: true],
+      watch: [suggests_profile: true, droughts: true]
+      """)
+
+    read = &Axonn.Engine.Pipelines.capability(pipeline, :worker, &1)
+
+    assert read.(:grants) == :run
+    assert read.(:measured_by) == :size
+    assert read.(:judges) == true
+    assert read.(:prompt_sections) == [:project_items]
+    assert read.(:continues_plan) == true
+    assert read.(:suggests_profile) == true
+    assert read.(:droughts) == true
+  end
+
   @tag subject: "Axonn.Engine.RoleOptions/flat-option-refuses-build"
   test "a flat option refuses the build" do
     error = assert_raise Spark.Error.DslError, fn -> compile("judges: true") end

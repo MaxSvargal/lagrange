@@ -12,6 +12,34 @@ defmodule Axonn.ModelAccess.TestSupport.Eventually do
     poll(fun, deadline, Keyword.get(opts, :interval, @default_interval_ms))
   end
 
+  @doc """
+  Polls `read` until `done?` accepts its value and returns that value; raises
+  naming `:label` and the last value read once `:timeout` (ms) elapses.
+  """
+  def value!(read, done?, opts \\ []) when is_function(read, 0) and is_function(done?, 1) do
+    timeout = Keyword.get(opts, :timeout, @default_timeout_ms)
+    last = make_ref()
+
+    found =
+      holds?(
+        fn ->
+          value = read.()
+          Process.put(last, value)
+          done?.(value)
+        end,
+        opts
+      )
+
+    value = Process.delete(last)
+
+    if found do
+      value
+    else
+      raise "waited #{timeout}ms for #{Keyword.get(opts, :label, "a condition to hold")}; " <>
+              "the last value read was #{inspect(value, pretty: true, limit: :infinity)}"
+    end
+  end
+
   defp poll(fun, deadline, interval) do
     cond do
       fun.() ->

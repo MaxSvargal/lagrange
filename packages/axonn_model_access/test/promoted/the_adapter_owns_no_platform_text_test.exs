@@ -8,8 +8,28 @@ defmodule Axonn.ModelAccess.TheAdapterOwnsNoPlatformTextTest do
 
   use ExUnit.Case, async: true
 
+  alias Axonn.Engine.Prompt.Boundary
   alias Axonn.ModelAccess.Cli.Args
   alias Axonn.ModelAccess.Pins
+
+  @locked "Your writable scratch directory is the one `$TMPDIR` names. Write " <>
+            "temporary files there, not to /tmp or any other absolute path. " <>
+            "This run is confined: a path outside your working directory and " <>
+            "that scratch directory is refused by the operating system, and " <>
+            "retrying it or moving it elsewhere will be refused the same way."
+
+  @tag subject: "model-access/FR-021/S4"
+  @tag :tmp_dir
+  test "the confinement note is the locked text, and a confined launch ends with it", %{
+    tmp_dir: tmp_dir
+  } do
+    assert Boundary.statement() == @locked
+
+    args = Args.pinned_config_args(home: tmp_dir, system: ["preamble"])
+    [_flag, prompt] = Enum.drop_while(args, &(&1 != "--append-system-prompt")) |> Enum.take(2)
+
+    assert prompt == "preamble\n\n" <> @locked
+  end
 
   @tag subject: "Axonn.ModelAccess.Cli.Args/unconfined-launch-carries-no-note"
   test "an unconfined launch carries no note" do

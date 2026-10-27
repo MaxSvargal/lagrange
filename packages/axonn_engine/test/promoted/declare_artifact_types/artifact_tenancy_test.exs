@@ -11,6 +11,7 @@ defmodule Axonn.Promoted.DeclareArtifactTypes.ArtifactTenancyTest do
 
   alias Axonn.Engine
   alias Axonn.Engine.Test.Generators
+  alias Axonn.Storage.Objects
 
   defp record!(run, scope) do
     Engine.record_artifact!(
@@ -66,5 +67,17 @@ defmodule Axonn.Promoted.DeclareArtifactTypes.ArtifactTenancyTest do
     refute ctx.run_a.id
            |> Engine.list_run_artifacts!(scope: ctx.scope_a)
            |> Enum.any?(&(&1.type == :plan))
+  end
+
+  @tag subject: "engine/FR-402/S3"
+  property "engine/FR-402/S3 -- an artifact's object key is under its tenant's prefix" do
+    uuid = StreamData.repeatedly(&Ash.UUID.generate/0)
+
+    check all(tenant_id <- uuid, id <- uuid) do
+      key = Objects.artifact_key(%{tenant_id: tenant_id, id: id})
+
+      assert String.starts_with?(key, "#{tenant_id}/artifacts/")
+      refute key |> String.split("/") |> Enum.any?(&(&1 in ["", ".", ".."]))
+    end
   end
 end

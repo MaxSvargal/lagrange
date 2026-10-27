@@ -1,0 +1,112 @@
+defmodule Axonn.Observability.NotifyOperatorsTest do
+  @moduledoc """
+  The operator chat beside the mail (`observability/FR-005/S2`,
+  `deployment/FR-033/S1`).
+  """
+  use Axonn.Observability.DataCase, async: true
+
+  import AxonnTestKit.Config, only: [with_config: 2]
+  import Swoosh.TestAssertions
+
+  alias Axonn.Accounts.Notification.Telegram
+  alias Axonn.Observability.Alert
+  alias Axonn.Observability.Effects.NotifyOperators
+
+  @chat "-1001"
+  @telegram [
+    bot_token: "test-bot-token",
+    bot_username: "axonn_test_bot",
+    req_options: [plug: {Req.Test, Telegram}, retry: false]
+  ]
+
+  setup do
+    {:ok, _operator} = Axonn.Operators.create_operator("ops@example.com", authorize?: false)
+    test = self()
+    Req.Test.set_req_test_to_shared()
+    with_config(:axonn_platform, [{Telegram, @telegram}])
+
+    Req.Test.stub(Telegram, fn conn ->
+      {:ok, raw, conn} = Plug.Conn.read_body(conn)
+      send(test, {:telegram, Jason.decode!(raw)})
+      Req.Test.json(conn, %{ok: true, result: %{}})
+    end)
+
+    :ok
+  end
+
+  defp chat, do: with_config(:axonn_platform, [{Telegram, Keyword.put(@telegram, :operator_chat_id, @chat)}])
+
+  defp fire(rule) do
+    Alert
+    |> Ash.Changeset.for_create(:fire, %{rule: rule, burn: 14.4, fired_at: DateTime.utc_now()},
+      authorize?: false
+    )
+    |> Ash.create!()
+  end
+
+  @tag scenario: "observability/FR-005/S2"
+  test "a firing alert mails every operator and posts its rule to the operator chat" do
+    chat()
+    alert = fire("axonn.slo.test.chat")
+
+    assert :ok = NotifyOperators.run(%{"id" => alert.id}, %{})
+
+    assert_email_sent(to: "ops@example.com")
+    assert_received {:telegram, %{"chat_id" => @chat, "text" => text}}
+    assert text =~ "axonn.slo.test.chat"
+    assert text =~ "14.4"
+  end
+
+  @tag scenario: "observability/FR-005/S2"
+  test "a chat that refuses the post still leaves every operator mailed" do
+    chat()
+
+    Req.Test.stub(Telegram, fn conn ->
+      conn |> Plug.Conn.put_status(403) |> Req.Test.json(%{ok: false})
+    end)
+
+    alert = fire("axonn.slo.test.refused")
+
+    log =
+      ExUnit.CaptureLog.capture_log(fn ->
+        assert :ok = NotifyOperators.run(%{"id" => alert.id}, %{})
+      end)
+
+    assert_email_sent(to: "ops@example.com")
+    assert log =~ "operator chat"
+  end
+
+  @tag scenario: "observability/FR-005/S2"
+  test "no operator chat configured posts nothing" do
+    alert = fire("axonn.slo.test.nochat")
+
+    assert :ok = NotifyOperators.run(%{"id" => alert.id}, %{})
+
+    assert_email_sent(to: "ops@example.com")
+    refute_received {:telegram, _body}
+  end
+
+  @tag scenario: "deployment/FR-033/S1"
+  @tag :tmp_dir
+  test "a drift alert names the role and task, never the diff", %{tmp_dir: dir} do
+    path = Path.join(dir, "drift.json")
+
+    File.write!(path, """
+    {"checked_at": "2026-10-25T03:00:00Z", "changed": 1, "failed": 0,
+     "findings": [{"role": "access", "task": "sshd drop-in", "status": "changed",
+                   "diff": "-PermitRootLogin no\\n+PermitRootLogin yes"}]}
+    """)
+
+    chat()
+    with_config(:axonn_observability, drift_path: path)
+    with_config(:axonn_platform, admin_base_url: "https://admin.example.com")
+    alert = fire("host.drift")
+
+    assert :ok = NotifyOperators.run(%{"id" => alert.id}, %{})
+
+    assert_received {:telegram, %{"text" => text}}
+    assert text =~ "access : sshd drop-in (changed)"
+    assert text =~ "https://admin.example.com/observability"
+    refute text =~ "PermitRootLogin"
+  end
+end

@@ -30,6 +30,7 @@ defmodule Promoted.ADeniedPathIsReportedAsADenialTest do
 
   use ExUnit.Case, async: true
 
+  alias Axonn.Engine.Roles.Model.ToolCalls
   alias Axonn.ModelAccess.Cli.Events, as: Events
 
   @zsh "(eval):1: operation not permitted: /tmp/check1.txt"
@@ -52,6 +53,17 @@ defmodule Promoted.ADeniedPathIsReportedAsADenialTest do
   end
 
   describe "a denied path is reported as a denial (`model-access/FR-022/S6`)" do
+    @tag subject: "model-access/FR-022/S6"
+    test "the transcript row carries the denial, string-keyed like the rest of the payload" do
+      assert [event] = Events.tool_events(result_event(@zsh))
+      payload = ToolCalls.payload(event, "Bash")
+
+      assert payload["status"] == "error"
+      assert payload["result"] == @zsh
+      assert payload["denial"]["denied_path"] == "/tmp/check1.txt"
+      assert is_binary(payload["denial"]["remedy"])
+    end
+
     @tag subject: "Axonn.ModelAccess.Cli.Events/owner-own-zsh-refusal-is"
     test "the owner's own zsh refusal is classified, and names the path" do
       assert [event] = Events.tool_events(result_event(@zsh))

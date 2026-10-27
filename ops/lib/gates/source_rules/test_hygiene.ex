@@ -78,7 +78,9 @@ defmodule Ops.Gates.SourceRules.TestHygiene do
       "apps/axonn_web/test/support/frame_probe.ex" =>
         "a reseed detaches the design frame with no event to wait on, so the lookup retries",
       "apps/axonn_web/test/axonn_web/frame_probe_test.exs" =>
-        "the frame recorder is a bare process with no reply to wait on"
+        "the frame recorder is a bare process with no reply to wait on",
+      "packages/axonn_model_access/test/support/eventually.ex" =>
+        "the package's wait primitive, which the subprocess tests use where no event is emitted"
     },
     process_internals: %{
       "apps/axonn_web/test/support/browser_merge.ex" =>
