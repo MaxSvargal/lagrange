@@ -197,6 +197,66 @@ defmodule Axonn.SourceRulesTest do
     end
   end
 
+  describe "no_runtime_atoms" do
+    @tag subject: "Ops.Gates.SourceRules/runtime-atom-in-function-body"
+    test "each way a function body makes an atom from a value is named" do
+      for call <- [
+            "String.to_atom(params[\"x\"])",
+            "x |> String.to_atom()",
+            "Enum.map(xs, &String.to_atom/1)",
+            "List.to_atom(chars)",
+            ":erlang.binary_to_atom(x, :utf8)",
+            ":erlang.list_to_atom(x)",
+            ~S(:"field_#{x}"),
+            "Module.concat(web, Router)",
+            "Module.concat([prefix, \"Repo\"])",
+            "Jason.decode!(body, keys: :atoms)"
+          ] do
+        source = "defmodule Stray do\n  defp go(x) do\n    #{call}\n  end\nend\n"
+        assert Core.runtime_atom_lines(source) == [3], call
+      end
+    end
+
+    @tag subject: "Ops.Gates.SourceRules/compile-time-atom-allowed"
+    test "an atom made at compile time, or from literals, is not named" do
+      source = """
+      defmodule Fine do
+        @kinds Enum.map(~w(a b), &String.to_atom/1)
+        @module Module.concat(__MODULE__, Child)
+        for kind <- ~w(c d) do
+          def unquote(String.to_atom(kind))(), do: unquote(:"is_\#{kind}")
+        end
+
+        defmacro name(x), do: String.to_atom(x)
+
+        def go(x) do
+          quote do: String.to_atom(unquote(x))
+          {String.to_atom("lit"), Module.concat([Foo, "Bar"]), Module.concat(__MODULE__, Baz)}
+          String.to_existing_atom(x)
+          Jason.decode!(x, keys: :atoms!)
+        end
+      end
+      """
+
+      assert Core.runtime_atom_lines(source) == []
+    end
+
+    @tag subject: "Ops.Gates.SourceRules/runtime-atom-in-new-lib-file"
+    @tag :tmp_dir
+    test "a package lib file making an atom from a param is named", %{tmp_dir: dir} do
+      rel = "packages/lagrange_gen/lib/stray.ex"
+
+      put(
+        dir,
+        rel,
+        "defmodule Stray do\n  def go(params), do: String.to_atom(params[\"x\"])\nend\n"
+      )
+
+      assert %{line: 2} =
+               Enum.find(SourceRules.findings(dir, "no_runtime_atoms"), &(&1.file == rel))
+    end
+  end
+
   describe "the studio timer analyzer" do
     @reintroduced """
     defmodule Reintroduced do
@@ -261,10 +321,21 @@ defmodule Axonn.SourceRulesTest do
     @tag :tmp_dir
     test "a product name in the package's roles, scripts or lib is named; its tests and the product's roles are not",
          %{tmp_dir: dir} do
-      put(dir, "packages/lagrange_host/priv/ansible/roles/base/templates/a.j2", "{{ root }}/apps/x\n")
+      put(
+        dir,
+        "packages/lagrange_host/priv/ansible/roles/base/templates/a.j2",
+        "{{ root }}/apps/x\n"
+      )
+
       put(dir, "packages/lagrange_host/priv/bin/release.sh", "echo reelsberry\n")
       put(dir, "packages/lagrange_host/lib/lagrange_host.ex", "@tags ~w(sandbox_prewarm)\n")
-      put(dir, "packages/lagrange_host/priv/ansible/roles/base/tasks/main.yml", "- name: neutral\n")
+
+      put(
+        dir,
+        "packages/lagrange_host/priv/ansible/roles/base/tasks/main.yml",
+        "- name: neutral\n"
+      )
+
       put(dir, "packages/lagrange_host/test/stub_test.exs", "reelsberry\n")
       put(dir, "ops/ansible/roles/ci/tasks/main.yml", "- name: tenant_storage\n")
 

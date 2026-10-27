@@ -170,16 +170,19 @@ defmodule LagrangeGen.PageData do
   end
 
   defp view_filter(_entity, %{"field" => field, "value" => value}) when is_boolean(value),
-    do: [{String.to_atom(field), value}]
+    do: filter_source(field, inspect(value))
 
   defp view_filter(entity, %{"field" => field, "value" => value}) do
     listed? =
       Enum.any?(entity["fields"] || [], &(&1["name"] == field and &1["values"] not in [nil, []]))
 
-    [{String.to_atom(field), if(listed?, do: String.to_atom(value), else: value)}]
+    filter_source(field, if(listed?, do: LagrangeGen.atom_source(value), else: inspect(value)))
   end
 
   defp view_filter(_entity, _all), do: []
+
+  defp filter_source(field, value),
+    do: LagrangeGen.Source.raw(LagrangeGen.atom_keys_source([{field, value}], :keyword))
 
   defp filtered(read, _table, views) when views == %{}, do: read
 

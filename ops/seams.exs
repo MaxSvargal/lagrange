@@ -240,6 +240,114 @@
     "packages/lagrange_ai/lib/lagrange_ai/gateway.ex",
     "packages/lagrange_payments/lib/lagrange_payments/http.ex"
   ],
+  "no_runtime_atoms" => %{
+    "apps/axonn/lib/axonn/design/catalog.ex" =>
+      "the package names come from the compiled catalog, a closed set",
+    "apps/axonn/lib/axonn/design/materializer.ex" =>
+      "the web module is named from the one fixed app name",
+    "apps/axonn/lib/axonn/design/materializer/bind.ex" =>
+      "the web module is named from the one fixed app name",
+    "apps/axonn/lib/axonn/studio/conversation/destination/application.ex" =>
+      "the size is one of the compiled routes' keys",
+    "apps/axonn/lib/axonn/studio/organization.ex" =>
+      "names a query's columns by their position, a small bounded set",
+    "apps/axonn/lib/axonn/studio/source_edit/canvas_op.ex" =>
+      "the guard admits two literal kinds",
+    "apps/axonn_admin/lib/axonn_admin_web/product/template_live/version.ex" =>
+      "every caller passes a literal key",
+    "apps/axonn_web/lib/axonn_web/application.ex" =>
+      "names the endpoint's guard module once at boot",
+    "apps/axonn_web/lib/axonn_web/live/studio/composer_pane.ex" =>
+      "every caller passes a literal setting name",
+    "packages/gatehouse/lib/gatehouse/compile_connected.ex" =>
+      "a gate tool: names apps of the checked-out tree, in a mix run",
+    "packages/gatehouse/lib/gatehouse/graph/contexts.ex" =>
+      "a gate tool: names modules the scanned source declares, in a mix run",
+    "packages/gatehouse/lib/gatehouse/graph/references.ex" =>
+      "a gate tool: names modules the scanned source references, in a mix run",
+    "packages/gatehouse/lib/gatehouse/mutation/scope.ex" =>
+      "a gate tool: names functions an operator lists, in a mix run",
+    "packages/gatehouse/lib/gatehouse/package_surface.ex" =>
+      "a gate tool: names modules the scanned packages declare, in a mix run",
+    "packages/gatehouse/lib/gatehouse/package_surface/api.ex" =>
+      "a gate tool: names modules the scanned packages declare, in a mix run",
+    "packages/gatehouse/lib/gatehouse/tests/affected.ex" =>
+      "a gate tool: names test partitions of the tree, in a mix run",
+    "packages/gatehouse/lib/gatehouse/tests/closure.ex" =>
+      "a gate tool: names modules the scanned tests reference, in a mix run",
+    "packages/gatehouse/lib/gatehouse/tests/quarantine.ex" =>
+      "a gate tool: names test kinds of the tree, in a mix run",
+    "packages/gatehouse/lib/mix/tasks/gatehouse.run.ex" =>
+      "a mix task: the gate name an operator types, once per run",
+    "packages/gatehouse_openspec/lib/gatehouse/open_spec/spec_refs.ex" =>
+      "a gate tool: names modules the specs cite, in a mix run",
+    "packages/lagrange_admin_kit/lib/lagrange_admin_web/pages.ex" =>
+      "names the admin's compiled live resources, a closed set",
+    "packages/lagrange_ai/lib/mix/tasks/lagrange_ai.install.assistant.ex" =>
+      "a generator: names the app's own modules, in a mix run",
+    "packages/lagrange_ai/lib/mix/tasks/lagrange_ai.install.chat.ex" =>
+      "a generator: names the app's own modules, in a mix run",
+    "packages/lagrange_app/lib/lagrange_app/naming.ex" =>
+      "names the generated app's own modules from its one app name",
+    "packages/lagrange_app/lib/lagrange_app/probe.ex" =>
+      "names the generated app's own modules from its one app name",
+    "packages/lagrange_app/lib/lagrange_app/wiring.ex" =>
+      "names the generated app's own modules from its one app name",
+    "packages/lagrange_engine/lib/lagrange/engine/explain.ex" =>
+      "names the compiled contexts' modules, a closed set",
+    "packages/lagrange_engine/lib/lagrange/engine/performance/runs.ex" =>
+      "names a metric per compiled cause, a closed set",
+    "packages/lagrange_engine/lib/lagrange/engine/performance/stages.ex" =>
+      "names a metric per compiled role and figure, a closed set",
+    "packages/lagrange_engine/lib/lagrange/engine/performance/walls.ex" =>
+      "names a metric per compiled role, code and figure, a closed set",
+    "packages/lagrange_engine/lib/lagrange/engine/roles/method.ex" =>
+      "names the sections of a role's checked-in method file",
+    "packages/lagrange_engine/lib/lagrange/engine/run_facts_move.ex" =>
+      "names the compiled fact columns, a closed set",
+    "packages/lagrange_engine/lib/lagrange/engine/stage_runner.ex" =>
+      "names a supervisor per configured pipeline and stage, a closed set",
+    "packages/lagrange_gen/lib/lagrange_gen.ex" =>
+      "a generator: names the app's own modules, in a mix run",
+    "packages/lagrange_gen/lib/lagrange_gen/forms.ex" =>
+      "a generator: names the app's own form modules, in a mix run",
+    "packages/lagrange_gen/lib/lagrange_gen/samples.ex" =>
+      "a generator: names the app's own modules, in a mix run",
+    "packages/lagrange_gen/lib/lagrange_gen/test_hygiene.ex" =>
+      "a generator check: names modules the scanned tests alias, in a mix run",
+    "packages/lagrange_gen/lib/mix/tasks/lagrange_gen.gen.acceptance.ex" =>
+      "a generator: the names an operator types, in a mix run",
+    "packages/lagrange_gen/lib/mix/tasks/lagrange_gen.gen.cart.ex" =>
+      "a generator: the names an operator types, in a mix run",
+    "packages/lagrange_gen/lib/mix/tasks/lagrange_gen.gen.contact.ex" =>
+      "a generator: the names an operator types, in a mix run",
+    "packages/lagrange_gen/lib/mix/tasks/lagrange_gen.gen.entity.ex" =>
+      "a generator: the names an operator types, in a mix run",
+    "packages/lagrange_gen/lib/mix/tasks/lagrange_gen.gen.field.ex" =>
+      "a generator: the names an operator types, in a mix run",
+    "packages/lagrange_gen/lib/mix/tasks/lagrange_gen.gen.operation.ex" =>
+      "a generator: the names an operator types, in a mix run",
+    "packages/lagrange_gen/lib/mix/tasks/lagrange_gen.gen.owner_area.ex" =>
+      "a generator: the names an operator types, in a mix run",
+    "packages/lagrange_gen/lib/mix/tasks/lagrange_gen.gen.page.ex" =>
+      "a generator: the names an operator types, in a mix run",
+    "packages/lagrange_gen/lib/mix/tasks/lagrange_gen.gen.relation.ex" =>
+      "a generator: the names an operator types, in a mix run",
+    "packages/lagrange_model_access/lib/lagrange/model_access/backend.ex" =>
+      "names a backend per compiled provider, a closed set",
+    "packages/lagrange_model_access/lib/lagrange/model_access/media.ex" =>
+      "names a backend per compiled provider, a closed set",
+    "packages/lagrange_payments/lib/mix/tasks/lagrange_payments.install.ex" =>
+      "a generator: names the app's own modules, in a mix run",
+    "packages/lagrange_platform/lib/lagrange/accounts/organization_creation.ex" =>
+      "names a refusal per tenant state, a closed enum",
+    "packages/lagrange_platform/lib/lagrange/passkeys/strategy/transformer.ex" =>
+      "a Spark transformer: names an action per declared strategy, at compile time",
+    "packages/lagrange_resource/lib/lagrange/resource/effects/check.ex" =>
+      "a compile-time check: names modules the resource's source aliases",
+    "packages/lagrange_web_kit/lib/lagrange_web/shell/wording.ex" =>
+      "every caller passes literal keys"
+  },
   "owner_lookup_confined" => [
     "packages/lagrange_resource/lib/lagrange/owner.ex"
   ],

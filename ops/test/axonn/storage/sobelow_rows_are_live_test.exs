@@ -56,7 +56,6 @@ defmodule Axonn.Storage.SobelowRowsAreLiveTest do
 
   @root Path.join(__DIR__, "../../../..") |> Path.expand()
   @app "apps/axonn"
-  @fingerprints Path.join(@root, "#{@app}/.sobelow-skips")
   @rows Path.join(@root, "#{@app}/SOBELOW-SKIPS.md")
 
   # Sobelow names the flagged call in a `Traversal.FileModule` description and
@@ -68,14 +67,18 @@ defmodule Axonn.Storage.SobelowRowsAreLiveTest do
   @token_for_marker %{
     "DOS.BinToAtom" => "\#{",
     "Misc.BinToTerm" => "binary_to_term",
-    "SQL.Query" => "Repo.query!"
+    "SQL.Query" => "Repo.query!",
+    "Config.CSP" => "put_secure_browser_headers",
+    "Config.Secrets" => "secret",
+    "XSS.SendResp" => "send_resp",
+    "XSS.ContentType" => "put_resp_content_type"
   }
 
   describe "the fingerprints in .sobelow-skips" do
     @tag subject: "Ops.Gates/each-still-sits-expression-entry"
     test "each still sits on the expression its entry names" do
       for {marker, description, path, line} <- fingerprints() do
-        source = read_line!(located(path), line)
+        source = read_line!(path, line)
         token = token_for(marker, description)
 
         assert source =~ token,
@@ -93,7 +96,9 @@ defmodule Axonn.Storage.SobelowRowsAreLiveTest do
       documented = File.read!(@rows)
 
       for {_marker, _description, path, line} <- fingerprints() do
-        assert documented =~ "#{path}:#{line}",
+        site = String.replace_prefix(path, "#{@app}/", "")
+
+        assert documented =~ "#{site}:#{line}",
                """
                #{path}:#{line} is marked in .sobelow-skips and named nowhere in
                SOBELOW-SKIPS.md. A fingerprint without its row is a suppression.
@@ -132,16 +137,18 @@ defmodule Axonn.Storage.SobelowRowsAreLiveTest do
   end
 
   defp fingerprints do
-    @fingerprints
-    |> File.read!()
-    |> String.split("\n", trim: true)
-    |> Enum.map(fn entry ->
+    for file <- [Path.join(@root, "#{@app}/.sobelow-skips") | package_skips()],
+        project = Path.relative_to(Path.dirname(file), @root),
+        entry <- String.split(File.read!(file), "\n", trim: true) do
       [reading, site, _hash] = String.split(entry, ",")
       [marker, description] = String.split(reading, ": ", parts: 2)
       [path, line] = String.split(site, ":")
-      {marker, description, path, String.to_integer(line)}
-    end)
+      {marker, description, Path.join(project, path), String.to_integer(line)}
+    end
   end
+
+  defp package_skips,
+    do: Path.wildcard(Path.join(@root, "packages/*/.sobelow-skips"), match_dot: true)
 
   defp token_for("Traversal.FileModule", description) do
     [_before, call, _after] = String.split(description, "`", parts: 3)
@@ -160,12 +167,14 @@ defmodule Axonn.Storage.SobelowRowsAreLiveTest do
     |> File.read!()
     |> String.split("\n")
     |> Enum.filter(&String.starts_with?(&1, "|"))
-    |> Enum.flat_map(&Regex.scan(~r{(lib/[\w./-]+\.exs?):(\d+)}, &1))
+    |> Enum.flat_map(&Regex.scan(~r{((?:packages/[\w-]+/)?lib/[\w./-]+\.exs?):(\d+)}, &1))
     |> Enum.map(fn [_match, path, line] ->
       {located(path), String.to_integer(line)}
     end)
     |> Enum.uniq()
   end
+
+  defp located("packages/" <> _ = path), do: path
 
   defp located(path) do
     Enum.find(

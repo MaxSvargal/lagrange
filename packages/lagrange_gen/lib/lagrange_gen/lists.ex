@@ -20,9 +20,9 @@ defmodule LagrangeGen.Lists do
       Map.new(lists, fn {table, list} ->
         {table,
          %{
-           key: String.to_atom(table),
-           search: Enum.map(list.search, &String.to_atom/1),
-           sort: Enum.map(list.sort, &String.to_atom/1),
+           key: LagrangeGen.Source.raw(LagrangeGen.atom_source(table)),
+           search: LagrangeGen.Source.raw(LagrangeGen.atoms_source(list.search)),
+           sort: LagrangeGen.Source.raw(LagrangeGen.atoms_source(list.sort)),
            per_page: list.per_page
          }}
       end)

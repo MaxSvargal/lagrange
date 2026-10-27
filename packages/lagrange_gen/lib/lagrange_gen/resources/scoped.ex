@@ -111,7 +111,7 @@ defmodule LagrangeGen.Resources.Scoped do
 
   defp description(%{"slug" => slug}), do: "The operation #{slug}."
 
-  defp accepted(operation), do: inspect(Enum.map(operation["inputs"] || [], &String.to_atom/1))
+  defp accepted(operation), do: LagrangeGen.atoms_source(operation["inputs"] || [])
 
   defp policies(_app, _operations, :account) do
     """

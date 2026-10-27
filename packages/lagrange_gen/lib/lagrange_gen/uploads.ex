@@ -14,20 +14,21 @@ defmodule LagrangeGen.Uploads do
       |> Enum.flat_map(fn entity ->
         case Traits.files(entity) do
           %{fields: fields, max_bytes: max} ->
-            for field <- fields, do: {String.to_atom(field), max}
+            for field <- fields, do: {field, max}
 
           nil ->
             []
         end
       end)
       |> Enum.group_by(&elem(&1, 0), &elem(&1, 1))
-      |> Map.new(fn {field, limits} -> {field, Enum.max(limits)} end)
+      |> Enum.map(fn {field, limits} -> {field, inspect(Enum.max(limits))} end)
+      |> LagrangeGen.atom_keys_source(:map)
 
     """
     defmodule #{inspect(web)}.Uploads do
       @moduledoc "The files a page's forms send, as LiveView uploads: allowed on mount, taken on submit."
 
-      @uploads #{inspect(uploads)}
+      @uploads #{uploads}
 
       def allow(socket) do
         Enum.reduce(@uploads, socket, fn {name, max}, socket ->

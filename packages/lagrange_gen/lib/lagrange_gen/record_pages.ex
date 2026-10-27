@@ -667,7 +667,7 @@ defmodule LagrangeGen.RecordPages do
       for %{kind: :delete, entity: name, slug: slug, page: page} <- operations,
           name == entity["name"],
           into: %{},
-          do: {String.to_atom(slug), page}
+          do: {slug, inspect(page)}
 
     {who, assign, actor} =
       if accounts?,
@@ -719,7 +719,9 @@ defmodule LagrangeGen.RecordPages do
   end
 
   defp left_for(empty) when empty == %{}, do: ""
-  defp left_for(pages), do: "\n  @left_for #{inspect(pages)}\n"
+
+  defp left_for(pages),
+    do: "\n  @left_for #{LagrangeGen.atom_keys_source(Map.to_list(pages), :map)}\n"
 
   # --- testing ----------------------------------------------------------------
 

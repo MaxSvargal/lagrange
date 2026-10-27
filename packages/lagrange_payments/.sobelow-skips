@@ -1,0 +1,1 @@
+XSS.SendResp: XSS in `send_resp`,lib/lagrange_payments/fake/checkout.ex:72,3E27C43

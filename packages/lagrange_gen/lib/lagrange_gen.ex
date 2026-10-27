@@ -107,6 +107,87 @@ defmodule LagrangeGen do
     end
   end
 
+  @doc """
+  The source `inspect(String.to_atom(name))` writes, built without creating
+  the atom: a plan's names are model output, and the atom table is never
+  collected.
+  """
+  @spec atom_source(String.t()) :: String.t()
+  def atom_source(name) when is_binary(name) do
+    case atom_kind(name) do
+      {:atom, atom} -> inspect(atom)
+      :alias when name in ["Elixir", "Elixir.Elixir"] -> name
+      :alias -> alias_source(name)
+      :unquoted -> ":" <> name
+      :quoted -> ~s(:") <> escape(name) <> ~s(")
+    end
+  end
+
+  @doc "The source `inspect/1` writes for the list of the atoms `names` name."
+  @spec atoms_source([String.t()]) :: String.t()
+  def atoms_source(names), do: "[" <> Enum.map_join(names, ", ", &atom_source/1) <> "]"
+
+  @doc """
+  The source `inspect/1` writes for a map (`:map`, keys sorted) or keyword
+  list (`:keyword`) whose keys are the atoms named by `pairs`' first
+  elements and whose values are the source in their second.
+  """
+  @spec atom_keys_source([{String.t(), String.t()}], :map | :keyword) :: String.t()
+  def atom_keys_source(pairs, kind) do
+    pairs = if kind == :map, do: Enum.sort(pairs), else: pairs
+    keyword? = not Enum.any?(pairs, fn {name, _value} -> String.starts_with?(name, "Elixir.") end)
+
+    inner =
+      Enum.map_join(pairs, ", ", fn
+        {name, value} when keyword? -> key_source(name) <> " " <> value
+        {name, value} when kind == :map -> atom_source(name) <> " => " <> value
+        {name, value} -> "{" <> atom_source(name) <> ", " <> value <> "}"
+      end)
+
+    if kind == :map, do: "%{" <> inner <> "}", else: "[" <> inner <> "]"
+  end
+
+  defp key_source(name) do
+    case atom_kind(name) do
+      {:atom, atom} -> Macro.inspect_atom(:key, atom)
+      :alias -> ~s(") <> name <> ~s(":)
+      :unquoted -> name <> ":"
+      :quoted -> ~s(") <> escape(name) <> ~s(":)
+    end
+  end
+
+  defp atom_kind(name) do
+    {:module, _} = Code.ensure_loaded(Code.Identifier)
+    {:atom, String.to_existing_atom(name)}
+  rescue
+    ArgumentError -> new_atom_kind(name)
+  end
+
+  defp new_atom_kind(name) do
+    if name =~ ~r/\AElixir(\.[A-Z][a-zA-Z0-9_]*)*\z/ do
+      :alias
+    else
+      case :elixir_config.identifier_tokenizer().tokenize(String.to_charlist(name)) do
+        {:identifier, _acc, [], _, _, special} ->
+          if :nfkc in special and :at not in special, do: :quoted, else: :unquoted
+
+        {_kind, _acc, [], _, _, _special} ->
+          :unquoted
+
+        _other ->
+          :quoted
+      end
+    end
+  end
+
+  defp alias_source("Elixir.Elixir." <> _ = name), do: name
+  defp alias_source("Elixir." <> rest), do: rest
+
+  defp escape(name) do
+    {escaped, _rest} = Code.Identifier.escape(name, ?")
+    escaped
+  end
+
   @doc "`name` as words: `due_date` reads `Due date`."
   @spec humanize(String.t() | atom()) :: String.t()
   def humanize(name),

@@ -162,6 +162,7 @@ fun LagrangeGen.Seeds.loader/0
 fun LagrangeGen.Seeds.part/1
 fun LagrangeGen.Seeds.path/0
 fun LagrangeGen.Seeds.put/3
+fun LagrangeGen.Source.raw/1
 fun LagrangeGen.Subscriptions.Sources.charge/0
 fun LagrangeGen.Subscriptions.Sources.domain/0
 fun LagrangeGen.Subscriptions.Sources.entitled/0
@@ -222,6 +223,9 @@ fun LagrangeGen.ViewTest.path/2
 fun LagrangeGen.ViewTest.source/3
 fun LagrangeGen.app/1
 fun LagrangeGen.append/4
+fun LagrangeGen.atom_keys_source/2
+fun LagrangeGen.atom_source/1
+fun LagrangeGen.atoms_source/1
 fun LagrangeGen.base/1
 fun LagrangeGen.browser_routes/3
 fun LagrangeGen.camelize/1
@@ -277,6 +281,7 @@ module LagrangeGen.Resources
 module LagrangeGen.Resources.Scoped
 module LagrangeGen.Samples
 module LagrangeGen.Seeds
+module LagrangeGen.Source
 module LagrangeGen.Subscriptions
 module LagrangeGen.Subscriptions.Sources
 module LagrangeGen.Subscriptions.WebSources

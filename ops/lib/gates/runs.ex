@@ -89,7 +89,12 @@ defmodule Ops.Gates.Runs do
   def packages_compile_alone do
     env = [{"MIX_ENV", "test"}, {"MIX_DEPS_PATH", Path.join(@root, "deps")}]
 
-    for package <- ["lagrange_engine", "lagrange_platform", "lagrange_model_access", "lagrange_resource"] do
+    for package <- [
+          "lagrange_engine",
+          "lagrange_platform",
+          "lagrange_model_access",
+          "lagrange_resource"
+        ] do
       case System.cmd("mix", ["compile", "--warnings-as-errors"],
              cd: Path.join(@root, "packages/" <> package),
              env: env,
@@ -274,6 +279,45 @@ defmodule Ops.Gates.Runs do
         true ->
           Mix.shell().info("npm audit #{Path.relative_to(dir, @root)}: not checked; passing")
       end
+    end
+  end
+
+  @doc "Scans `apps/axonn` and every package, each against its own `.sobelow-skips`."
+  def sobelow(argv) do
+    app = Path.join(@root, "apps/axonn")
+
+    packages =
+      for mix <- Path.wildcard(Path.join(@root, "packages/*/mix.exs")), do: Path.dirname(mix)
+
+    failures =
+      [
+        {"apps/axonn", []}
+        | Enum.map(
+            packages,
+            &{Path.relative_to(&1, @root), ["--root", &1, "--threshold", "medium"]}
+          )
+      ]
+      |> Task.async_stream(
+        fn {project, args} ->
+          {output, status} =
+            System.cmd("mix", ["sobelow", "--skip", "--exit", "medium"] ++ args ++ argv,
+              cd: app,
+              stderr_to_stdout: true
+            )
+
+          {project, status, output}
+        end,
+        max_concurrency: max(div(System.schedulers_online(), 2), 1),
+        timeout: :infinity
+      )
+      |> Enum.flat_map(fn
+        {:ok, {_project, 0, _output}} -> []
+        {:ok, {project, _status, output}} -> ["#{project}:\n#{output}"]
+      end)
+
+    case failures do
+      [] -> Mix.shell().info("sobelow: apps/axonn and #{length(packages)} packages clean")
+      reports -> Mix.raise("sobelow report:\n" <> Enum.join(reports, "\n"))
     end
   end
 

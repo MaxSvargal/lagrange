@@ -71,12 +71,12 @@ defmodule Ops.Gates do
             fix: {:edit, "the advisory above: bump its lock in range"}
           ),
           step("sobelow", "security findings at medium confidence or above",
-            command: "cmd --app axonn mix sobelow --skip --exit medium",
-            run: task("cmd", ~w(--app axonn mix sobelow --skip --exit medium)),
+            command: "mix sobelow --skip --exit medium, in apps/axonn and each package",
+            run: &Runs.sobelow/1,
             guards: :security,
             fix:
               {:edit,
-               "the finding above; a reviewed false positive gets a row in apps/axonn/SOBELOW-SKIPS.md and its fingerprint in apps/axonn/.sobelow-skips"}
+               "the finding above; a reviewed false positive gets a row in apps/axonn/SOBELOW-SKIPS.md and its fingerprint in its project's .sobelow-skips"}
           )
         ]
 
