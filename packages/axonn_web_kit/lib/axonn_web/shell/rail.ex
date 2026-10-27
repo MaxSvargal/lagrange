@@ -278,7 +278,7 @@ defmodule AxonnWeb.Shell.Rail do
           data-part="rail-panel-toggle"
           aria-label={gettext("Switch between the agent and the sessions")}
           phx-click={rail_tab_command()}
-          class="ms-auto w-control-85 shrink-0 p-0"
+          class={"ms-auto hidden w-control-85 shrink-0 p-0 #{Tiers.at(:columns, "inline-flex")}"}
         >
           <.icon
             name="lucide-clock"
@@ -295,7 +295,10 @@ defmodule AxonnWeb.Shell.Rail do
         <%!-- `studio/FR-036/S1`, `studio/FR-036/S4`: last in the row. `ms-auto`
               is on the panel toggle so the pair sits together at the end. --%>
         <.rail_collapse_trigger />
+        <%!-- With a project open the phone rail is a sheet, closed by a swipe
+              down its grip. --%>
         <Button.button
+          :if={is_nil(@open_project_id)}
           id="studio-rail-overlay-close"
           type="button"
           variant="ghost"
@@ -976,25 +979,53 @@ defmodule AxonnWeb.Shell.Rail do
     """
   end
 
-  @doc "`studio/FR-532/S1`: opens and closes the chat sheet from the bottom bar."
-  attr(:rest, :global)
+  @doc """
+  `studio/FR-532/S1`: the menu bar's Chat and History, each opening the rail
+  sheet on its panel and setting the editor's sheet aside.
+  """
+  attr(:item_class, :any, required: true, doc: "The menu bar's item face.")
 
-  def rail_sheet_toggle(assigns) do
+  def rail_sheet_toggles(assigns) do
     ~H"""
-    <Button.button
+    <button
       id="studio-rail-sheet-toggle"
       type="button"
-      variant="ghost"
-      size="sm"
       aria-controls="studio-sidebar"
-      phx-click={overlay_command()}
+      phx-click={show_sheet("agent")}
       data-part="rail-sheet-toggle"
-      {@rest}
+      data-shows="agent"
+      class={@item_class}
     >
-      <.icon name="lucide-messages-square" class="size-4" />
+      <.icon name="lucide-messages-square" class="size-5" />
       <span>{gettext("Chat")}</span>
-    </Button.button>
+    </button>
+    <button
+      id="studio-rail-history-toggle"
+      type="button"
+      aria-controls="studio-sidebar"
+      phx-click={show_sheet("sessions")}
+      data-part="rail-history-toggle"
+      data-shows="sessions"
+      class={@item_class}
+    >
+      <.icon name="lucide-clock" class="size-5" />
+      <span>{gettext("History")}</span>
+    </button>
     """
+  end
+
+  defp show_sheet(tab) do
+    [
+      {"studio-sidebar", "data-rail-tab", tab},
+      {"studio-sidebar", "data-rail", "open"},
+      {"studio-inspector-dock", "data-dock", "collapsed"}
+    ]
+    |> Enum.reduce(%JS{}, fn {target, attribute, value}, js ->
+      JS.dispatch(js, "axonn:client-state",
+        to: "#studio",
+        detail: %{target: target, attribute: attribute, values: [value]}
+      )
+    end)
   end
 
   # As `collapse_command/0`. ⚠️ `closed` first: the rendered default.

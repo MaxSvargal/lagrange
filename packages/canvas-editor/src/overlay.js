@@ -51,7 +51,15 @@ const ACTIONS = [
 const BAR_HEIGHT = 40
 
 const CSS = `
-:host { all: initial; }
+:host { all: initial; color-scheme: light; --surface: #fff; --ink: #37352f; --ink-muted: rgba(55,53,47,.65);
+  --ink-faint: rgba(55,53,47,.5); --wash: rgba(55,53,47,.08); --wash-strong: rgba(55,53,47,.16); --well: rgba(55,53,47,.06);
+  --shadow: 0 0 0 1px rgba(15,15,15,.06), 0 3px 6px rgba(15,15,15,.1), 0 9px 24px rgba(15,15,15,.18); }
+@media (prefers-color-scheme: dark) {
+  :host { color-scheme: dark; --surface: #2f2f2f; --ink: rgba(255,255,255,.88); --ink-muted: rgba(255,255,255,.6);
+    --ink-faint: rgba(255,255,255,.45); --wash: rgba(255,255,255,.08); --wash-strong: rgba(255,255,255,.14);
+    --well: rgba(255,255,255,.06);
+    --shadow: 0 0 0 1px rgba(255,255,255,.08), 0 3px 6px rgba(0,0,0,.3), 0 9px 24px rgba(0,0,0,.45); }
+}
 .layer { position: fixed; inset: 0; pointer-events: none; }
 .box { position: fixed; box-sizing: border-box; pointer-events: none; display: none; }
 .hover { outline: 1px dashed #3b82f6; outline-offset: -1px; }
@@ -65,40 +73,40 @@ const CSS = `
   background: #fff; border: 1.5px solid #2563eb; border-radius: 2px; pointer-events: auto; display: none; }
 .bar { position: fixed; display: none; align-items: center; gap: 2px; padding: 4px; box-sizing: border-box;
   height: 40px; max-width: calc(100vw - 8px); overflow-x: auto; scrollbar-width: none;
-  background: #fff; color: #37352f; border-radius: 8px; pointer-events: auto; white-space: nowrap;
+  background: var(--surface); color: var(--ink); border-radius: 8px; pointer-events: auto; white-space: nowrap;
   font: 500 13px/20px system-ui, sans-serif;
-  box-shadow: 0 0 0 1px rgba(15,15,15,.06), 0 3px 6px rgba(15,15,15,.1), 0 9px 24px rgba(15,15,15,.18); }
+  box-shadow: var(--shadow); }
 .bar button { all: unset; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
   box-sizing: border-box; height: 32px; min-width: 32px; padding: 0 8px; border-radius: 6px; cursor: pointer;
   color: inherit; font: inherit; }
-.bar button:hover { background: rgba(55,53,47,.08); }
-.bar button:active { background: rgba(55,53,47,.16); }
+.bar button:hover { background: var(--wash); }
+.bar button:active { background: var(--wash-strong); }
 .bar button:focus-visible { outline: 2px solid #2383e2; outline-offset: -2px; }
 .bar button[aria-pressed="true"] { color: #2383e2; background: rgba(35,131,226,.12); }
 .bar button[disabled] { opacity: .35; cursor: default; background: none; }
 .bar [hidden] { display: none !important; }
 .bar svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2;
   stroke-linecap: round; stroke-linejoin: round; flex: none; }
-.bar .sep { width: 1px; height: 20px; margin: 0 4px; background: rgba(55,53,47,.16); flex: none; }
-.bar .tag { padding: 0 8px; color: rgba(55,53,47,.65); font: 500 12px/20px ui-monospace, SFMono-Regular, Menlo, monospace; }
+.bar .sep { width: 1px; height: 20px; margin: 0 4px; background: var(--wash-strong); flex: none; }
+.bar .tag { padding: 0 8px; color: var(--ink-muted); font: 500 12px/20px ui-monospace, SFMono-Regular, Menlo, monospace; }
 .bar .danger:hover { color: #eb5757; background: rgba(235,87,87,.1); }
 .bar form { display: flex; align-items: center; gap: 4px; margin: 0; }
 .bar input { all: unset; box-sizing: border-box; height: 32px; width: 240px; padding: 0 8px; border-radius: 6px;
-  background: rgba(55,53,47,.06); color: inherit; font: 400 13px/20px system-ui, sans-serif; }
+  background: var(--well); color: inherit; font: 400 13px/20px system-ui, sans-serif; }
 .bar input:focus { outline: 2px solid #2383e2; outline-offset: -2px; }
 .menu { position: fixed; display: none; flex-direction: column; gap: 8px; width: 320px; max-width: calc(100vw - 8px);
-  padding: 8px; box-sizing: border-box; background: #fff; color: #37352f; border-radius: 8px; pointer-events: auto;
+  padding: 8px; box-sizing: border-box; background: var(--surface); color: var(--ink); border-radius: 8px; pointer-events: auto;
   font: 400 13px/20px system-ui, sans-serif;
-  box-shadow: 0 0 0 1px rgba(15,15,15,.06), 0 3px 6px rgba(15,15,15,.1), 0 9px 24px rgba(15,15,15,.18); }
+  box-shadow: var(--shadow); }
 .menu textarea { all: unset; box-sizing: border-box; width: 100%; min-height: 64px; padding: 6px 8px; border-radius: 6px;
-  background: rgba(55,53,47,.06); white-space: pre-wrap; font: inherit; }
+  background: var(--well); white-space: pre-wrap; font: inherit; }
 .menu textarea:focus { outline: 2px solid #2383e2; outline-offset: -2px; }
 .menu .choices { display: flex; gap: 4px; }
 .menu .choices button { all: unset; box-sizing: border-box; height: 28px; padding: 0 10px; border-radius: 6px; cursor: pointer; }
-.menu .choices button:hover { background: rgba(55,53,47,.08); }
+.menu .choices button:hover { background: var(--wash); }
 .menu .choices button[aria-pressed="true"] { color: #2383e2; background: rgba(35,131,226,.12); }
 .menu .said { color: #eb5757; }
-.menu .hint { color: rgba(55,53,47,.5); font-size: 12px; }
+.menu .hint { color: var(--ink-faint); font-size: 12px; }
 .menu .send { all: unset; box-sizing: border-box; align-self: flex-end; height: 28px; padding: 0 12px; border-radius: 6px;
   cursor: pointer; color: #fff; background: #2383e2; font-weight: 500; }
 .menu .send:hover { background: #1b6ec2; }
