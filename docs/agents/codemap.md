@@ -24,7 +24,7 @@ Rows marked (P) are in `packages/axonn_platform/lib/axonn`, the rest in
 | `storage/` (P) | 12 | The only module that runs `git` (`repository.ex`), workspaces, object storage, content sniffing | none |
 | `verification/` (P) | 3 | Recorded check violations (`Axonn.Verification.Violation`) and the platform recorder | `verification` |
 | `effects/` + `effects.ex` (P) | 6 | The transactional outbox of declared side effects (`platform/FR-021`): `Run` rows, their `RunEffect` job, retention (`:prune`); the `effects` section is in `packages/axonn_resource` | `platform` |
-| `observability/` | — | Not here: `packages/axonn_observability` (below), with its tables' migrations and snapshots in its `priv` | `observability` |
+| `observability/` | — | Not here: `packages/axonn_observability` (below) | `observability` |
 | `webhooks/` + `webhooks.ex` (P) | 15 | Signed outbound webhooks and verified inbound ones (`webhooks/FR-001`..`FR-004`): endpoints, deliveries and their `:deliver_webhook` effect, signing, inbound sources and receipts; the engine's outward events are `engine/event_catalogue.ex` | `webhooks` |
 | `http/` + `http.ex` (P) | 2 | The capped HTTP client (`Axonn.Http`) and where an outbound request may go (`http/destination.ex`) | none |
 | `assets/` (P) | 9 | Project assets and tags | `assets` |
@@ -67,7 +67,7 @@ Mix tasks: operator tasks (seeds, db roles, operators) are in `lib/mix/tasks/`; 
 | `vocabulary_messages.ex`, `declaration_messages.ex` | The msgids of the kit's vocabulary and declaration labels, so `gettext.extract` keeps them |
 | `api/` | The v1 HTTP API at `/api/v1` (`api`): AshJsonApi routes and the OpenAPI document (`router.ex`, `open_api.ex`, `actions.ex`), the bearer, request bound and `Idempotency-Key` plugs, JSON:API errors (`errors.ex`, `refusal.ex`, `body_parser.ex`), the run event stream and gate answers (`run_events_controller.ex`, `gate_answer_controller.ex`). Baseline: `priv/api/v1/open_api.json` |
 | `live/home_live.ex` | The front door and sign-in |
-| `assets/` | JS. Hooks are colocated with their components; `assets/canvas-editor/` is the editor engine, with no runtime dependency, bundled into `inspector.js` (`studio/FR-309`) |
+| `assets/` | JS. Hooks are colocated with their components; `assets/canvas-editor/` is the editor engine (`studio/FR-309`) |
 | `dev/` | Probe LiveViews for browser tests, plus `design.lint`, `lint.comments`, `docs.refs`, `docs.links` |
 
 ## `apps/axonn_admin` — Axonn's operator console (`AxonnAdminWeb.*`)
