@@ -68,7 +68,13 @@ defmodule Axonn.Umbrella.MixProject do
   defp releases do
     [
       axonn: [
-        applications: [axonn: :permanent, axonn_web: :permanent, axonn_admin: :permanent],
+        applications: [
+          opentelemetry_exporter: :permanent,
+          opentelemetry: :temporary,
+          axonn: :permanent,
+          axonn_web: :permanent,
+          axonn_admin: :permanent
+        ],
         include_executables_for: [:unix],
         steps: [:assemble, &strip_dev_seeds/1, &write_sandbox_boot/1, &write_commit/1]
       ]
