@@ -144,6 +144,17 @@
     group: root
     mode: "0755"
 
+- name: Hex and rebar in the pinned Elixir's MIX_HOME, which every account's mix reads
+  ansible.builtin.command:
+    argv:
+      - "{{ axonn_toolchain_as }}"
+      - "{{ axonn_toolchain_owner }}"
+      - sh
+      - -c
+      - mix local.hex --force --if-missing && mix local.rebar --force --if-missing
+    creates: "{{ axonn_mise_data }}/installs/elixir/{{ axonn_toolchain_pins.elixir }}/.mix/archives"
+  when: "'elixir' in axonn_toolchain_tools"
+
 - name: The wrapper that runs a command under the pinned toolchain
   ansible.builtin.template:
     src: axonn-mise.j2
