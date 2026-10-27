@@ -2,7 +2,7 @@ defmodule Axonn.Observability.Supervisor do
   @moduledoc """
   The node's observability processes (`observability/FR-001`, `FR-005`):
   the rollup reporter, the queue-depth poller and the step-cost handler.
-  `config :axonn, Axonn.Observability.Supervisor` turns each off.
+  `config :axonn_observability, Axonn.Observability.Supervisor` turns each off.
   """
   use Supervisor
 
@@ -11,7 +11,7 @@ defmodule Axonn.Observability.Supervisor do
 
   @impl Supervisor
   def init(_opts) do
-    config = Axonn.Config.get_env(:axonn, __MODULE__, [])
+    config = Axonn.Config.get_env(:axonn_observability, __MODULE__, [])
 
     Axonn.Observability.StepCost.init_cache()
     if Keyword.get(config, :step_cost?, true), do: Axonn.Observability.StepCost.attach()

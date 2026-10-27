@@ -1,5 +1,0 @@
-export { createEditor, OP_EVENT } from "./core.js"
-export { createHistory } from "./history.js"
-export { resolveDrop, resolveFileDrop } from "./drop.js"
-export * as ops from "./ops.js"
-export * as segments from "./segments.js"

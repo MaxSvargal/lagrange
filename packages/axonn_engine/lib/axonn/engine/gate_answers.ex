@@ -7,23 +7,14 @@ defmodule Axonn.Engine.GateAnswers do
   """
 
   @declaration "Axonn.Engine.Declaration"
-  @sources [
-    "apps/*/lib/**/*.ex",
-    "apps/*/dev/**/*.ex",
-    "apps/*/test/support/**/*.ex",
-    "packages/*/lib/**/*.ex",
-    "packages/*/test/support/**/*.ex"
-  ]
-  @tests [
-    "apps/*/test/**/*_test.exs",
-    "packages/*/test/**/*_test.exs"
-  ]
+  @sources ["lib/**/*.ex", "dev/**/*.ex", "test/support/**/*.ex"]
+  @tests ["test/**/*_test.exs"]
   @test_code [
-    "apps/*/test/**/*.{ex,exs}",
-    "packages/*/test/**/*.{ex,exs}",
-    "apps/*/dev/test_kit/**/*.ex",
-    "packages/*/lib/axonn/test_kit/**/*.ex",
-    "packages/axonn_test_kit/lib/**/*.ex"
+    "test/**/*.{ex,exs}",
+    "dev/test_kit/**/*.ex",
+    "lib/axonn/test_kit/**/*.ex",
+    "lib/axonn_test_kit.ex",
+    "lib/axonn_test_kit/**/*.ex"
   ]
   @kits [
     "/dev/test_kit/",
@@ -58,13 +49,14 @@ defmodule Axonn.Engine.GateAnswers do
         do: {module, entry}
   end
 
-  @doc "The index of every pipeline under `root`."
-  @spec index_root(Path.t()) :: index()
-  def index_root(root \\ File.cwd!()), do: root |> glob(@sources) |> index()
+  @doc "The index of every pipeline in the projects the `projects` glob names under `root`."
+  @spec index_root(Path.t(), String.t()) :: index()
+  def index_root(root \\ File.cwd!(), projects \\ "."),
+    do: root |> glob(projects, @sources) |> index()
 
-  @doc "The `*_test.exs` files under `root`."
-  @spec test_files(Path.t()) :: [Path.t()]
-  def test_files(root \\ File.cwd!()), do: glob(root, @tests)
+  @doc "The `*_test.exs` files of the projects the `projects` glob names under `root`."
+  @spec test_files(Path.t(), String.t()) :: [Path.t()]
+  def test_files(root \\ File.cwd!(), projects \\ "."), do: glob(root, projects, @tests)
 
   @doc """
   Each literal answer in `files` no gate of the bound pipeline declares.
@@ -81,10 +73,10 @@ defmodule Axonn.Engine.GateAnswers do
         do: finding
   end
 
-  @doc "Each `Gates.decide` call in test code under `root`, its file relative to `root`."
-  @spec decide_calls(Path.t()) :: [%{file: String.t(), line: pos_integer()}]
-  def decide_calls(root \\ File.cwd!()) do
-    for path <- glob(root, @test_code),
+  @doc "Each `Gates.decide` call in the projects' test code under `root`, its file relative to `root`."
+  @spec decide_calls(Path.t(), String.t()) :: [%{file: String.t(), line: pos_integer()}]
+  def decide_calls(root \\ File.cwd!(), projects \\ ".") do
+    for path <- glob(root, projects, @test_code),
         String.contains?(File.read!(path), ".decide("),
         {:ok, ast} <- [parse(path)],
         line <- decide_lines(ast),
@@ -100,14 +92,18 @@ defmodule Axonn.Engine.GateAnswers do
 
   @doc """
   The precommit step: `argv` is the changed test files, or empty for every
-  test file under `root`. Returns the findings as lines, raw `Gates.decide`
-  calls included.
+  test file of the projects the `projects` glob names under `root`. Returns
+  the findings as lines, raw `Gates.decide` calls included.
   """
-  @spec main([String.t()], Path.t()) :: [String.t()]
-  def main(argv, root \\ File.cwd!()) do
-    files = if argv == [], do: test_files(root), else: Enum.map(argv, &Path.expand(&1, root))
+  @spec main([String.t()], Path.t(), String.t()) :: [String.t()]
+  def main(argv, root \\ File.cwd!(), projects \\ ".") do
+    files =
+      if argv == [],
+        do: test_files(root, projects),
+        else: Enum.map(argv, &Path.expand(&1, root))
+
     files = Enum.filter(files, &File.exists?/1)
-    index = index_root(root)
+    index = index_root(root, projects)
 
     answers =
       for finding <- findings(files, index: index),
@@ -125,9 +121,9 @@ defmodule Axonn.Engine.GateAnswers do
     answers ++ raw
   end
 
-  defp glob(root, patterns) do
+  defp glob(root, projects, patterns) do
     patterns
-    |> Enum.flat_map(&Path.wildcard(Path.join(root, &1)))
+    |> Enum.flat_map(&Path.wildcard(Path.join([root, projects, &1])))
     |> Enum.uniq()
     |> Enum.sort()
   end

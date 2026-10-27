@@ -92,7 +92,8 @@ defmodule Axonn.Promoted.CheckGateAnswersAndRegisterTheStack.GateAnswersTest do
   describe "testing/FR-034/S4" do
     @tag subject: "Axonn.Engine.GateAnswers/gate-answers-every-gates-decide-in-test-code-is"
     test "every Gates.decide in test code is in the engine's gate tests or a kit" do
-      calls = Axonn.Engine.GateAnswers.decide_calls(@root)
+      roots = "{apps,packages}/*"
+      calls = Axonn.Engine.GateAnswers.decide_calls(@root, roots)
       assert Enum.any?(calls, &String.ends_with?(&1.file, "engine/gates_test.exs"))
 
       strays = Enum.reject(calls, &Axonn.Engine.GateAnswers.decide_allowed?(&1.file))

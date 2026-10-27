@@ -239,7 +239,7 @@ defmodule Ops.DiffScopeTest do
   test "the editor engine's tests run only when its package changed" do
     read = fn _ -> {:ok, ""} end
 
-    assert plan("canvas_editor", ["packages/canvas-editor/src/drop.js"], read) ==
+    assert plan("canvas_editor", ["apps/axonn_web/assets/canvas-editor/src/drop.js"], read) ==
              {:run, []}
 
     assert plan("canvas_editor", ["apps/axonn_web/assets/js/app.js", "README.md"], read) ==

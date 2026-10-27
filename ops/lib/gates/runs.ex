@@ -171,6 +171,7 @@ defmodule Ops.Gates.Runs do
     {"packages/axonn_platform", :axonn_platform},
     {"packages/axonn_model_access", :axonn_model_access},
     {"packages/axonn_engine", :axonn_engine},
+    {"packages/axonn_observability", :axonn_observability},
     {"apps/axonn", :axonn}
   ]
 
@@ -526,7 +527,10 @@ defmodule Ops.Gates.Runs do
     end
   end
 
-  def gate_answers(argv), do: Mix.Task.rerun("axonn.engine.gate_answers", argv)
+  def gate_answers(argv) do
+    roots = Gatehouse.Config.section(:boundary)[:roots]
+    Mix.Task.rerun("axonn.engine.gate_answers", ["--projects", roots | argv])
+  end
 
   def test_put_env(argv) do
     case Ops.TestPutEnv.main(argv) do
@@ -543,7 +547,7 @@ defmodule Ops.Gates.Runs do
   end
 
   def canvas_editor_tests do
-    package = Path.join(@root, "packages/canvas-editor")
+    package = Path.join(@root, "apps/axonn_web/assets/canvas-editor")
     tests = Path.wildcard(Path.join(package, "test/*.test.js"))
 
     case System.cmd("node", ["--test" | tests], cd: package, stderr_to_stdout: true) do

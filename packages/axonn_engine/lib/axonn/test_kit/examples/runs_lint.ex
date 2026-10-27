@@ -22,10 +22,10 @@ if Mix.env() == :test do
           do: number
     end
 
-    @doc "Each `{path, line}` of a bare `max_runs:` in the test sources under `root`."
-    @spec findings(String.t()) :: [{String.t(), pos_integer()}]
-    def findings(root) do
-      for pattern <- ["apps/*/test/**/*.exs", "packages/*/test/**/*.exs"],
+    @doc "Each `{path, line}` of a bare `max_runs:` in the test sources `patterns` glob under `root`."
+    @spec findings(String.t(), [String.t()]) :: [{String.t(), pos_integer()}]
+    def findings(root, patterns \\ ["test/**/*.exs"]) do
+      for pattern <- patterns,
           path <- root |> Path.join(pattern) |> Path.wildcard() |> Enum.sort(),
           line <- path |> File.read!() |> bare(),
           do: {Path.relative_to(path, root), line}

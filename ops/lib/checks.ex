@@ -24,11 +24,12 @@ defmodule Ops.GateAnswers.Check do
 
   @impl true
   def findings(root) do
-    files = root |> GateAnswers.test_files() |> Enum.filter(&File.exists?/1)
-    answers = GateAnswers.findings(files, index: GateAnswers.index_root(root))
+    projects = Gatehouse.Config.section(:boundary, root)[:roots]
+    files = root |> GateAnswers.test_files(projects) |> Enum.filter(&File.exists?/1)
+    answers = GateAnswers.findings(files, index: GateAnswers.index_root(root, projects))
 
     raw =
-      for call <- GateAnswers.decide_calls(root),
+      for call <- GateAnswers.decide_calls(root, projects),
           not GateAnswers.decide_allowed?(call.file),
           do:
             Map.put(
