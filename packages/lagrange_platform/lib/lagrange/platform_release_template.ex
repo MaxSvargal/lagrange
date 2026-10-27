@@ -14,7 +14,7 @@ defmodule Lagrange.Platform.Release.Template do
   def files do
     Enum.map(
       ~w(lib/lagrange/platform_release_database.ex lib/lagrange/platform_release_template.ex
-         lib/mix/tasks/axonn.db.roles.ex lib/mix/tasks/axonn.db.own.ex lib/mix/tasks/axonn.migrate.ex),
+         lib/mix/tasks/lagrange.db.roles.ex lib/mix/tasks/lagrange.db.own.ex lib/mix/tasks/lagrange.migrate.ex),
       &Path.join(@package, &1)
     )
   end

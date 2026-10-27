@@ -11,7 +11,6 @@ apps/axonn/test/promoted/derive_races_and_declare_test_state/test_state_test.exs
 apps/axonn/test/promoted/give_each_context_a_public_surface/context_surface_test.exs	10
 apps/axonn/test/promoted/hold_every_test_tree_to_one_hygiene_rule_set/generated_app_advice_test.exs	2
 apps/axonn/test/promoted/keep_table_references_one_way/reference_layers_test.exs	1
-apps/axonn/test/promoted/let_the_kit_drive_stages/kit_settles_stages_test.exs	2
 apps/axonn/test/promoted/name_the_engine/engine_is_named_test.exs	3
 apps/axonn/test/promoted/overlap_the_prepush_steps/overlap_the_prepush_steps_test.exs	2
 apps/axonn/test/promoted/publish_the_test_kit_as_one_surface/kit_surface_test.exs	3

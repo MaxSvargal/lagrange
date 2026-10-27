@@ -4,4 +4,4 @@ ops	build and gate tooling, not shipped code
 docker/sandbox-prewarm	image build helper, no lib of its own
 spikes/native-clients/*	throwaway spikes, not part of the product
 spikes/native-clients/server/vendor/axonn_kit	vendored copy inside a spike
-apps/axonn/test_fixtures/second_product	test fixture product, compiled only by the tests that use it
+packages/lagrange_app/test_fixtures/second_product	test fixture product, compiled only by the tests that use it
