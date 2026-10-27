@@ -11,17 +11,13 @@ defmodule AxonnGen.TestHygiene do
   count; `with_arg` keeps calls given that keyword argument), `{:regex, sources}` or
   `{:regex, sources, except: source}`, or `{:host, []}` (a URL whose host is
   public, outside a module, `describe` or test tagged `:integration_reference`).
-  `trees` is `:tests` or `{:clock, globs}`.
+  `trees` is `:tests` or `{:clock, globs}`, each glob relative to a project.
   """
 
   @poll ~S/\bEventually\.\w+[!?]?\(|(?<![.\w:])(?:holds\?|value!|eventually|wait_until)\(/
   @poll_definition ~S/\bdefp?\s+(?:holds\?|value!|eventually|wait_until)\(/
   @deadline ~S/System\.monotonic_time\([^)]*\)\s*[-+<>]|[-<>]\s*System\.monotonic_time\(/
-  @clock_trees [
-    "packages/axonn_engine/lib/**/*.ex",
-    "apps/axonn/lib/axonn/engine/**/*.ex",
-    "apps/axonn/lib/axonn/build/**/*.ex"
-  ]
+  @clock_trees ["lib/axonn/engine/**/*.ex", "lib/axonn/build/**/*.ex"]
 
   @rules [
     %{

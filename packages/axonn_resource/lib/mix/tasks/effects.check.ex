@@ -3,12 +3,13 @@ defmodule Mix.Tasks.Effects.Check do
   @shortdoc "Reports external calls and after-commit enqueues made from a resource change"
 
   @moduledoc """
-  Runs `Axonn.Resource.Effects.Check` over every `apps/*/lib` (`platform/FR-023`).
+  Runs `Axonn.Resource.Effects.Check` over every `lib` the given globs name
+  under the project root, `lib` by default (`platform/FR-023`).
   Reports (exit 0) a finding the allowance in `ops/baselines/effects_check.tsv` does
   not hold, and an allowance line no finding matches, so the allowance
   only shrinks.
 
-      mix effects.check
+      mix effects.check [LIB_GLOB...]
   """
   use Mix.Task
 
@@ -17,14 +18,14 @@ defmodule Mix.Tasks.Effects.Check do
   @allowance "ops/baselines/effects_check.tsv"
 
   @impl Mix.Task
-  def run(_argv) do
+  def run(argv) do
     Mix.Task.run("loadconfig")
     root = root()
+    globs = if argv == [], do: ["lib"], else: argv
 
     findings =
-      root
-      |> Path.join("apps/*/lib")
-      |> Path.wildcard()
+      globs
+      |> Enum.flat_map(&Path.wildcard(Path.join(root, &1)))
       |> Enum.sort()
       |> Enum.flat_map(fn lib ->
         lib

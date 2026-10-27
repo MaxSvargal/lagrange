@@ -325,7 +325,7 @@ defmodule Ops.Gates do
           "apps/axonn_web/assets/**",
           "apps/axonn_web/priv/static/**",
           "config/**",
-          "packages/canvas-editor/**"
+          "apps/axonn_web/assets/canvas-editor/**"
         ],
         run: task("axonn_web.assets.stale"),
         needs: [@compile_step],
@@ -375,10 +375,10 @@ defmodule Ops.Gates do
       ),
       step("canvas_editor", "the editor engine's own node tests",
         command: "node --test",
-        paths: ["packages/canvas-editor/**"],
+        paths: ["apps/axonn_web/assets/canvas-editor/**"],
         run: fn _argv -> Runs.canvas_editor_tests() end,
         after: [],
-        fix: {:edit, "the failing test above, under packages/canvas-editor/"}
+        fix: {:edit, "the failing test above, under apps/axonn_web/assets/canvas-editor/"}
       ),
       step(
         "source_rules",
@@ -635,7 +635,7 @@ defmodule Ops.Gates do
       step(
         "effects.check",
         "external calls and after-commit enqueues from a resource change past the allowance (`platform/FR-023`)",
-        run: task("effects.check"),
+        run: task("effects.check", ["apps/*/lib"]),
         needs: [@compile_step],
         fix:
           {:edit,

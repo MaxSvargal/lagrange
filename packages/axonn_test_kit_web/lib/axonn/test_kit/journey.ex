@@ -60,7 +60,7 @@ if Mix.env() == :test do
           browser_case: MyAppWeb.BrowserCase,
           gate_pane: MyAppWeb.GatePane,
           gate_path: "/workspace/test/gates",
-          root: Path.expand("../apps/my_app_web", __DIR__)
+          root: Path.expand("..", __DIR__)
 
     A missing `endpoint:`, or the case module a journey runs in, is a
     `CompileError` naming it.

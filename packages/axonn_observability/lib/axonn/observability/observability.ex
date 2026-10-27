@@ -5,7 +5,7 @@ defmodule Axonn.Observability do
   """
 
   use Axonn.Domain,
-    ash: [otp_app: :axonn],
+    ash: [otp_app: :axonn_observability],
     boundary: [check: [in: false, out: false]]
 
   require Ash.Query
@@ -33,12 +33,12 @@ defmodule Axonn.Observability do
 
   @doc """
   Calls `function` with `args` on the engine's observed side, the module
-  `config :axonn, Axonn.Observability, engine:` names; `default` when none
+  `config :axonn_observability, Axonn.Observability, engine:` names; `default` when none
   is configured.
   """
   @spec engine(atom(), list(), term()) :: term()
   def engine(function, args, default) do
-    case Axonn.Config.get_env(:axonn, __MODULE__, [])[:engine] do
+    case Axonn.Config.get_env(:axonn_observability, __MODULE__, [])[:engine] do
       nil -> default
       module -> apply(module, function, args)
     end

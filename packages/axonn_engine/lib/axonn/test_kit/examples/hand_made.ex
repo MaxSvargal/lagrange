@@ -1,24 +1,23 @@
 if Mix.env() == :test do
   defmodule Axonn.Examples.HandMade do
     @moduledoc """
-    Hand-made test lines per context: the lines of `apps/axonn/test/axonn/<context>`'s
+    Hand-made test lines per context: the lines of `<tests>/<context>`'s
     `*_test.exs` files, which are not `Axonn.Examples` companions, against
     the committed baseline `ops/baselines/hand_made_test_lines.tsv`.
     """
     @moduledoc tier: :internal
 
     @baseline "ops/baselines/hand_made_test_lines.tsv"
-    @tests "apps/axonn/test/axonn"
     @top "(top)"
 
     @doc "The baseline's path under `root`."
     @spec baseline_path(Path.t()) :: Path.t()
     def baseline_path(root), do: Path.join(root, @baseline)
 
-    @doc "Each context's hand-made test lines under `root`."
-    @spec measure(Path.t()) :: %{String.t() => non_neg_integer()}
-    def measure(root) do
-      tests = Path.join(root, @tests)
+    @doc "Each context's hand-made test lines in the `tests` directory under `root`."
+    @spec measure(Path.t(), Path.t()) :: %{String.t() => non_neg_integer()}
+    def measure(root, tests) do
+      tests = Path.join(root, tests)
 
       tests
       |> Path.join("**/*_test.exs")
@@ -60,8 +59,9 @@ if Mix.env() == :test do
     end
 
     @doc false
-    @spec write!(Path.t()) :: :ok
-    def write!(root), do: File.write!(baseline_path(root), root |> measure() |> to_tsv())
+    @spec write!(Path.t(), Path.t()) :: :ok
+    def write!(root, tests),
+      do: File.write!(baseline_path(root), root |> measure(tests) |> to_tsv())
 
     defp context(path, tests) do
       case path |> Path.relative_to(tests) |> Path.split() do

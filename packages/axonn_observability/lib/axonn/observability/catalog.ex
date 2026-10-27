@@ -77,12 +77,12 @@ defmodule Axonn.Observability.Catalog do
   end
 
   @doc """
-  The hand-written events: each `config :axonn, :telemetry_modules` module's
+  The hand-written events: each `config :axonn_observability, :telemetry_modules` module's
   `events/0`, and the studio's tier events.
   """
   @spec hand_written() :: [[atom()]]
   def hand_written do
-    Enum.flat_map(Axonn.Config.get_env(:axonn, :telemetry_modules, []), & &1.events()) ++
+    Enum.flat_map(Axonn.Config.get_env(:axonn_observability, :telemetry_modules, []), & &1.events()) ++
       [
         [:axonn, :studio, :capability_tier, :established],
         [:axonn, :studio, :capability_tier, :changed],

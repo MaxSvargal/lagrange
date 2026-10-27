@@ -19,6 +19,8 @@ defmodule Ops.Gates.SourceRules.TestHygiene do
     "packages/*/test/**/*.{ex,exs}",
     "ops/test/**/*.{ex,exs}"
   ]
+  @projects "{apps,packages}/*"
+  @engine_lib "packages/axonn_engine/lib/**/*.ex"
   @product_apps ["apps/axonn", "apps/axonn_web", "apps/axonn_admin"]
   @practices "docs/agents/testing-practices.md"
   @since "hold-every-test-tree-to-one-hygiene-rule-set"
@@ -261,7 +263,7 @@ defmodule Ops.Gates.SourceRules.TestHygiene do
 
     clocks =
       for %{trees: {:clock, globs}} = row <- Rows.rules(),
-          rel <- files(root, globs),
+          rel <- files(root, [@engine_lib | Enum.map(globs, &Path.join(@projects, &1))]),
           line <- lines(root, rel, {:hygiene, row.name, md5}, &clock_lines(&1, row.name)),
           do: {rel, row.name, line}
 

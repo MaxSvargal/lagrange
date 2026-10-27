@@ -40,12 +40,12 @@
       "packages/axonn_ai/"
     ],
     platform: [
-      "packages/axonn_platform/",
-      "packages/axonn_model_access/"
+      "packages/axonn_platform/"
     ],
     framework: [
       "packages/axonn_engine/",
       "packages/axonn_admin_kit/",
+      "packages/axonn_model_access/",
       "packages/axonn_observability/",
       "packages/axonn_test_kit_web/",
       "packages/axonn_web_kit/"

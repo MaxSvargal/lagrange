@@ -12,10 +12,9 @@ defmodule Ops.MigrationLayers do
     platform: "packages/axonn_platform",
     model_access: "packages/axonn_model_access",
     engine: "packages/axonn_engine",
+    observability: "packages/axonn_observability",
     product: "apps/axonn"
   ]
-
-  @migrated_by [{:product, "packages/axonn_observability"}]
 
   @infrastructure %{
     "oban_jobs" => :platform,
@@ -82,7 +81,7 @@ defmodule Ops.MigrationLayers do
 
   def owners do
     domains =
-      [:axonn, :axonn_platform, :axonn_engine, :axonn_model_access]
+      [:axonn, :axonn_platform, :axonn_engine, :axonn_model_access, :axonn_observability]
       |> Enum.flat_map(&Application.get_env(&1, :ash_domains, []))
       |> Enum.uniq()
 
@@ -113,7 +112,7 @@ defmodule Ops.MigrationLayers do
   defp layer_of(resource) do
     source = to_string(resource.__info__(:compile)[:source])
 
-    Enum.find_value(@layers ++ @migrated_by, fn {layer, dir} ->
+    Enum.find_value(@layers, fn {layer, dir} ->
       if String.contains?(source, "/" <> dir <> "/"), do: layer
     end) || raise "no layer for #{inspect(resource)} at #{source}"
   end

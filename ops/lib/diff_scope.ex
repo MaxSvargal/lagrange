@@ -58,7 +58,7 @@ defmodule Ops.DiffScope do
   @boundary_package ~r{\A(packages/[^/]+)/(?:lib/|mix\.exs\z)}
   @boundary_whole ~r{\A(?:ops/baselines/boundary_exemptions\.tsv|packages/gatehouse/lib/gatehouse/boundary_coverage\.ex)\z}
 
-  @codegen_source ~r{\A(packages/(?:axonn_platform|axonn_model_access|axonn_engine)|apps/axonn)/(?:lib/|priv/resource_snapshots/|priv/repo/migrations/)}
+  @codegen_source ~r{\A(packages/(?:axonn_platform|axonn_model_access|axonn_engine|axonn_observability)|apps/axonn)/(?:lib/|priv/resource_snapshots/|priv/repo/migrations/)}
 
   @gate_answer_test ~r{\A(?:apps|packages)/[^/]+/test/.+_test\.exs\z}
   @test_support ~r{\A(?:apps|packages)/[^/]+/test/support/.+\.ex\z}

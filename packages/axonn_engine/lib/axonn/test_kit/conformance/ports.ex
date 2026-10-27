@@ -29,7 +29,7 @@ if Mix.env() == :test do
             reason: String.t() | nil
           }
 
-    @suites ["apps/*/test/**/*_test.exs", "packages/*/test/**/*_test.exs"]
+    @suites ["test/**/*_test.exs"]
 
     defmacro __using__(opts) do
       quote bind_quoted: [opts: opts] do
@@ -91,10 +91,10 @@ if Mix.env() == :test do
       Enum.reject(keys, &MapSet.member?(registered, &1))
     end
 
-    @doc "The port keys `Axonn.Engine.Binding` is called with under the app's and the engine package's `lib`."
-    @spec bound(Path.t()) :: [atom()]
-    def bound(root) do
-      for lib <- ["apps/axonn/lib", "packages/axonn_engine/lib"],
+    @doc "The port keys `Axonn.Engine.Binding` is called with under the `libs` of `root`."
+    @spec bound(Path.t(), [Path.t()]) :: [atom()]
+    def bound(root, libs) do
+      for lib <- libs,
           path <- Path.wildcard(Path.join([root, lib, "**/*.ex"])),
           [_, key] <- Regex.scan(~r/Binding\.(?:impl|call)\(:(\w+)/, File.read!(path)),
           uniq: true,
@@ -104,7 +104,7 @@ if Mix.env() == :test do
     @doc false
     @spec declarations(Path.t()) :: [declaration()]
     def declarations(root) do
-      for pattern <- @suites,
+      for pattern <- config()[:suites] || @suites,
           path <- Path.wildcard(Path.join(root, pattern)),
           source = File.read!(path),
           String.contains?(source, "Axonn.Ports.Conformance"),
@@ -152,11 +152,13 @@ if Mix.env() == :test do
       do: adapter |> Module.split() |> List.last() |> String.starts_with?("Fake")
 
     defp root do
-      case Axonn.Config.get_env(:axonn_engine, __MODULE__, [])[:root] do
+      case config()[:root] do
         nil -> project_root(File.cwd!(), File.cwd!())
         root -> root
       end
     end
+
+    defp config, do: Axonn.Config.get_env(:axonn_engine, __MODULE__, [])
 
     defp project_root(dir, found) do
       found = if File.regular?(Path.join(dir, "mix.exs")), do: dir, else: found
