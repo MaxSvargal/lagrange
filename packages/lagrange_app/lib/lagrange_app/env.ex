@@ -5,7 +5,8 @@ defmodule LagrangeApp.Env do
   is set at compile time.
   """
 
-  if Application.compile_env(:lagrange_app, :test_kit, false) do
+  if Application.compile_env(:lagrange_app, :test_kit, false) and
+       Code.ensure_loaded?(LagrangeTestKit.Env) do
     @kit LagrangeTestKit.Env
     @doc "The OS variable `name`, else `default`."
     def get(name, default \\ nil), do: apply(@kit, :get, [name, default])

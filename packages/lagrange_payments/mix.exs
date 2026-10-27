@@ -67,7 +67,7 @@ defmodule LagrangePayments.MixProject do
     [
       {:boundary, "~> 0.10", runtime: false},
       {:gatehouse, path: "../gatehouse", only: :test},
-      {:lagrange_test_kit, path: "../lagrange_test_kit", only: :test},
+      {:lagrange_test_kit, path: "../lagrange_test_kit", only: :test, optional: true},
       {:req, "~> 0.5"},
       {:plug, "~> 1.15"},
       {:jason, "~> 1.4"},

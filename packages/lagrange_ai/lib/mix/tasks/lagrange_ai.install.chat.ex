@@ -1,4 +1,4 @@
-if Code.ensure_loaded?(Igniter) do
+if Code.ensure_loaded?(Igniter) and Code.ensure_loaded?(LagrangeGen) do
   defmodule Mix.Tasks.LagrangeAi.Install.Chat do
     use Boundary, classify_to: LagrangeAi
     @example "mix lagrange_ai.install.chat"
@@ -31,7 +31,7 @@ if Code.ensure_loaded?(Igniter) do
       {who?, igniter} =
         Igniter.Project.Module.module_exists(igniter, Module.concat(web_module, Who))
 
-      spell = &LagrangeApp.Naming.spell(&1, inspect(prefix), to_string(LagrangeGen.app(igniter)))
+      spell = &LagrangeGen.spell(igniter, &1)
       conversation = LagrangeGen.resource(igniter, ChatConversation)
       message = LagrangeGen.resource(igniter, ChatMessage)
 

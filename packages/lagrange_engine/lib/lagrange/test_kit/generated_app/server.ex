@@ -1,4 +1,4 @@
-if Mix.env() == :test do
+if Mix.env() == :test and Code.ensure_loaded?(LagrangeTestKit.Owner) do
   defmodule Lagrange.TestKit.GeneratedApp.Server do
     @moduledoc """
     A generated app served on its test port, registered under the test that

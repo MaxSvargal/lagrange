@@ -1,4 +1,4 @@
-if Mix.env() == :test do
+if Mix.env() == :test and Code.ensure_loaded?(LagrangeTestKit.Shares) do
   defmodule Lagrange.TestKit.GeneratedApp do
     @moduledoc """
     The one harness for a test of a generated app (`testing/FR-037`): it

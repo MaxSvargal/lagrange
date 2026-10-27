@@ -39,16 +39,21 @@ defmodule LagrangeEngine.MixProject do
   end
 
   defp aliases do
-    [cheat_sheets: ["spark.cheat_sheets --extensions Lagrange.Engine.Executors.Model.Dsl,Lagrange.Engine.Flow.Dsl.Extension,Lagrange.Engine.Flow.Observability,Lagrange.Engine.Pipeline.Dsl.Extension"]]
+    [
+      cheat_sheets: [
+        "spark.cheat_sheets --extensions Lagrange.Engine.Executors.Model.Dsl,Lagrange.Engine.Flow.Dsl.Extension,Lagrange.Engine.Flow.Observability,Lagrange.Engine.Pipeline.Dsl.Extension"
+      ]
+    ]
   end
 
   defp deps do
     [
       {:igniter, "~> 0.6", optional: true, runtime: false},
       {:gatehouse, path: "../../packages/gatehouse", only: :test},
-      {:lagrange_test_kit, path: "../../packages/lagrange_test_kit", only: :test},
+      {:lagrange_test_kit, path: "../../packages/lagrange_test_kit", only: :test, optional: true},
       {:lagrange_resource, path: "../lagrange_resource", env: Mix.env()},
-      {:lagrange_platform, path: "../lagrange_platform", env: Mix.env(), only: :test},
+      {:lagrange_platform,
+       path: "../lagrange_platform", env: Mix.env(), only: :test, optional: true},
       {:spark, "~> 2.2"},
       {:boundary, "~> 0.10", runtime: false},
       {:ash, "~> 3.0"},
@@ -119,7 +124,8 @@ defmodule LagrangeEngine.MixProject do
           Lagrange.Engine.Observer,
           Lagrange.Engine.Observed
         ],
-        "DSL entities": ~r/^Lagrange\.Engine\.Pipeline\.Dsl\.(?!Verifiers|Transformers|Extension)/,
+        "DSL entities":
+          ~r/^Lagrange\.Engine\.Pipeline\.Dsl\.(?!Verifiers|Transformers|Extension)/,
         "Compile-time checks": ~r/\.Dsl\.(Verifiers|Transformers|Extension)/
       ]
     ]

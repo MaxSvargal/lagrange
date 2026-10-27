@@ -9,7 +9,7 @@ defmodule LagrangeTestKit.Switch do
   @doc false
   @spec check!() :: :ok
   def check! do
-    if test?() and Code.ensure_loaded?(LagrangeApp.Config) and
+    if test?() and Application.spec(:lagrange_app) != nil and
          Application.get_env(:lagrange_app, :test_kit) != true do
       raise ArgumentError, """
       the kit's cases need the readers' test switch, which is off.

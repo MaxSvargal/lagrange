@@ -1,4 +1,4 @@
-if Mix.env() == :test do
+if Mix.env() == :test and Code.ensure_loaded?(LagrangeTestKit.Config) do
   defmodule Lagrange.Engine.Flow.Conformance do
     @moduledoc """
     Conformance of a flow's next version to the runs its last version left

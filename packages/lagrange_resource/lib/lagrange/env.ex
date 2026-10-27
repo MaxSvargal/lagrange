@@ -10,7 +10,7 @@ defmodule Lagrange.Env do
 
   use Boundary, top_level?: true, check: [in: false, out: false]
 
-  if Mix.env() == :test do
+  if Mix.env() == :test and Code.ensure_loaded?(LagrangeTestKit.Env) do
     @doc "The value of the variable `name`, or `default`."
     @spec get(String.t(), String.t() | nil) :: String.t() | nil
     def get(name, default \\ nil) when is_binary(name) do

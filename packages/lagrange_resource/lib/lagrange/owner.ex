@@ -11,7 +11,7 @@ defmodule Lagrange.Owner do
 
   use Boundary, check: [in: false, out: false]
 
-  if Mix.env() == :test do
+  if Mix.env() == :test and Code.ensure_loaded?(LagrangeTestKit.Owner) do
     alias LagrangeTestKit.Owner
 
     @doc "The test the calling process runs as, or `nil`; registers the caller under it."

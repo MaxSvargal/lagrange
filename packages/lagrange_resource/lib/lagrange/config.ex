@@ -10,7 +10,7 @@ defmodule Lagrange.Config do
 
   use Boundary, top_level?: true, check: [in: false, out: false]
 
-  if Mix.env() == :test do
+  if Mix.env() == :test and Code.ensure_loaded?(LagrangeTestKit.Config) do
     @doc "The value of `key` under `app`, or `default`."
     @spec get_env(atom(), term(), term()) :: term()
     def get_env(app, key, default \\ nil) do

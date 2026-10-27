@@ -6,7 +6,8 @@ defmodule LagrangeApp.Port do
   at compile time.
   """
 
-  if Application.compile_env(:lagrange_app, :test_kit, false) do
+  if Application.compile_env(:lagrange_app, :test_kit, false) and
+       Code.ensure_loaded?(LagrangeTestKit.Ports) do
     @kit LagrangeTestKit.Ports
     @doc "The module serving `port`."
     def impl(port, default), do: apply(@kit, :impl, [port]) || default
