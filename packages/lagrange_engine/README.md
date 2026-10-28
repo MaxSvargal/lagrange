@@ -1,6 +1,6 @@
 # lagrange_engine
 
-The Axonn engine, the framework's one package: the pipeline DSL
+The Lagrange engine, the framework's one package: the pipeline DSL
 (`Lagrange.Engine.Pipeline.Dsl`, read through `Lagrange.Engine.Pipeline.Info`),
 the engine's own declaration, the behaviours a product's seam modules
 implement (`Lifecycle`, `Restorable`, `PromptSource`, `ProfileSource`,

@@ -1,6 +1,6 @@
 # LagrangeTestKitWeb
 
-The web test kits of an Axonn product (`testing/FR-036`), compiled under the
+The web test kits of a Lagrange product (`testing/FR-036`), compiled under the
 test env only:
 
 - `LagrangeWeb.Journey`: a person's path through a page as `given`, `actor` and

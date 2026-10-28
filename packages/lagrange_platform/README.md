@@ -1,6 +1,6 @@
 # lagrange_platform
 
-The services every Axonn product runs on: accounts, tenancy, billing,
+The services every Lagrange product runs on: accounts, tenancy, billing,
 metering, operators, passkeys, storage, assets, mail, effects and webhooks.
 A product declares what it is with `Lagrange.Product`; the platform serves it
 by that declaration.

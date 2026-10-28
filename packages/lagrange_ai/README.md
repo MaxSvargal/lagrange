@@ -1,6 +1,6 @@
 # LagrangeAi
 
-A chat and an assistant for an Axonn application. Every model call goes
+A chat and an assistant for a Lagrange application. Every model call goes
 through the platform's AI gateway with the application's own
 `AXONN_AI_TOKEN`; the gateway holds the provider's key, meters the tokens
 to the owner and stops at the monthly cap. The application never holds a

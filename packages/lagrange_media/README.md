@@ -1,6 +1,6 @@
 # LagrangeMedia
 
-Media generation providers behind one behaviour, with no Axonn dependency:
+Media generation providers behind one behaviour, with no Lagrange dependency:
 
 - `LagrangeMedia.Provider`: the behaviour every provider implements, for
   image, video, speech, avatar and transcription jobs, and the operations

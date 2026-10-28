@@ -1,6 +1,6 @@
 # lagrange_resource
 
-The Ash resource kernel of an Axonn platform:
+The Ash resource kernel of a Lagrange platform:
 
 - `Lagrange.Resource`: the `tenant_isolation` and `tenant_content`
   declarations, checked at compile time, and the `StateGuard` verifier.

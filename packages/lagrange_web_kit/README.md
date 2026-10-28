@@ -1,6 +1,6 @@
 # LagrangeWebKit
 
-The web framework an Axonn product mounts:
+The web framework a Lagrange product mounts:
 
 - `LagrangeWeb`: `use LagrangeWeb, :live_view` and its siblings, layouts, the
   error views and the `LagrangeWeb.Gettext` backend, which translates the

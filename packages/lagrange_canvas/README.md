@@ -17,7 +17,7 @@ A design document with a person's canvas edits applied, without a DOM:
 The edits are written by `packages/canvas-editor`, the in-frame editor: the
 fold reads the operations it records (move, remove, duplicate, content,
 insert, reverse), addressed by the identities the frame stamped. The
-inspector's `properties.js` and `stack.js` in `apps/axonn_web` hold the
+inspector's `properties.js` and `stack.js` in the host product hold the
 other half of the vocabulary and of the identity count. A change on either
 side has to be made on both.
 

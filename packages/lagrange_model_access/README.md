@@ -1,6 +1,6 @@
 # lagrange_model_access
 
-How an Axonn platform reaches a model provider, and on whose credential.
+How a Lagrange platform reaches a model provider, and on whose credential.
 It implements the engine's two model ports over two backend kinds, and
 holds the one part that needs durable, policy-guarded storage: a tenant's
 provider credential.
