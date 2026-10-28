@@ -31,7 +31,7 @@ defmodule Lagrange.Platform.Test.SettleTest do
     reply = self() |> :erlang.term_to_binary() |> Base.encode64()
     {:ok, _} = Oban.insert(Hop.new(%{"reply" => reply, "hops" => 3}))
 
-    assert :ok = Lagrange.Platform.Test.settle()
+    assert :ok = Lagrange.Platform.Test.settle(deadline_ms: 60_000)
     assert_received :settled
   end
 

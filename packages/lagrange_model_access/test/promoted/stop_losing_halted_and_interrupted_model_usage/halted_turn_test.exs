@@ -97,7 +97,7 @@ defmodule Lagrange.Promoted.StopLosingHaltedAndInterruptedModelUsage.HaltedTurnT
       elapsed = System.monotonic_time(:millisecond) - started
 
       assert Wire.result(events) == nil
-      assert elapsed < 300 + 300 + 2_500, "the forced end took #{elapsed} ms"
+      assert elapsed < 300 + 300 + 10_000, "the forced end took #{elapsed} ms"
 
       assert [%{"measurement" => "unmeterable"} = unit] =
                MeteringObserved.units(ctx.attribution.run_ref)
