@@ -20,10 +20,20 @@ defmodule Gatehouse.SourceRules do
   def findings(modules, root, opts \\ []) do
     prepare(modules, opts)
 
-    for module <- modules,
-        rule <- module.rules(),
-        finding <- rule.check.(root),
-        do: Map.put(finding, :rule, rule.name)
+    Gatehouse.SourceCache.memoized(fn memo ->
+      modules
+      |> Task.async_stream(
+        fn module ->
+          Gatehouse.SourceCache.memoized(memo, fn ->
+            for rule <- module.rules(),
+                finding <- rule.check.(root),
+                do: Map.put(finding, :rule, rule.name)
+          end)
+        end,
+        timeout: :infinity
+      )
+      |> Enum.flat_map(fn {:ok, found} -> found end)
+    end)
   end
 
   @doc "The findings of the rule named `name` among `modules` over `root`."
@@ -74,7 +84,11 @@ defmodule Gatehouse.SourceRules do
   def files(root, globs) do
     globs
     |> List.wrap()
-    |> Enum.flat_map(&Path.wildcard(Path.join(root, &1)))
+    |> Enum.flat_map(
+      &Gatehouse.SourceCache.once({:wildcard, Path.join(root, &1)}, fn {_, glob} ->
+        Path.wildcard(glob)
+      end)
+    )
     |> Enum.map(&Path.relative_to(&1, root, force: true))
     |> Enum.reject(&excluded?/1)
     |> Enum.uniq()

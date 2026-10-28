@@ -106,47 +106,29 @@ defmodule Ops.Gates.Runs do
 
   defp cheat_sheets do
     for mix <- Path.wildcard(Path.join(@root, "packages/*/mix.exs")),
-        File.read!(mix) =~ "cheat_sheets:" do
+        [_, list] <- [Regex.run(~r/spark\.cheat_sheets --extensions ([\w.,]+)/, File.read!(mix))] do
       dir = Path.dirname(mix)
       package = Path.basename(dir)
 
-      case cheat_sheets_check(dir) do
-        {_output, 0} ->
+      case Enum.reject(String.split(list, ","), &cheat_sheet_matches?(dir, &1)) do
+        [] ->
           Mix.shell().info("#{package}: cheat sheets match")
 
-        {output, _status} ->
+        stale ->
           Mix.raise(
-            "#{package}: a DSL cheat sheet is stale; run `mix cheat_sheets` in packages/#{package}\n" <>
-              output
+            "#{package}: a DSL cheat sheet is stale (#{Enum.join(stale, ", ")}); " <>
+              "run `mix cheat_sheets` in packages/#{package}"
           )
       end
     end
   end
 
-  defp cheat_sheets_check(dir) do
-    env = [{"MIX_ENV", "test"}, {"MIX_DEPS_PATH", Path.join(@root, "deps")}]
+  defp cheat_sheet_matches?(dir, extension) do
+    module = Module.concat([extension])
+    name = Spark.Mix.Helpers.extension_name(module, [])
+    path = Path.join(dir, "documentation/dsls/DSL-#{name}.md")
 
-    check = fn ->
-      System.cmd("mix", ["cheat_sheets", "--check"], cd: dir, env: env, stderr_to_stdout: true)
-    end
-
-    case check.() do
-      {output, status} when status != 0 ->
-        if output =~ "requires igniter" do
-          System.cmd("mix", ["deps.compile", "spark", "--force"],
-            cd: dir,
-            env: env,
-            stderr_to_stdout: true
-          )
-
-          check.()
-        else
-          {output, status}
-        end
-
-      ok ->
-        ok
-    end
+    Code.ensure_loaded?(module) and File.read(path) == {:ok, Spark.CheatSheet.cheat_sheet(module)}
   end
 
   @codegen_projects [

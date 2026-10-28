@@ -9,13 +9,13 @@ defmodule Gatehouse.SourceCache do
 
   @table __MODULE__
   @unread_s 7 * 24 * 3600
+  @memo {__MODULE__, :memo}
 
   @doc "`fun.(source)` for `path`, from the cache when `module`'s scan already read this content."
   def fetch(module, name, path, fun) do
-    source = File.read!(path)
+    {source, hash} = once({:read, path}, &read_hashed/1)
     scan = {module, name, module.module_info(:md5)}
     key = {scan, path}
-    hash = :crypto.hash(:sha256, source)
     table = table()
     load(table, scan)
 
@@ -28,6 +28,59 @@ defmodule Gatehouse.SourceCache do
         :ets.insert(table, [{key, hash, value}, {{:dirty, scan}, nil, nil}])
         value
     end
+  end
+
+  @doc """
+  Runs `fun.(memo)` with `once/2` computing each key at most once: files read
+  and paths globbed once per run. A process `fun` starts joins with
+  `memoized(memo, fun)`. Files must not change while `fun` runs.
+  """
+  def memoized(fun) do
+    case Process.get(@memo) do
+      nil ->
+        memo = :ets.new(__MODULE__, [:public, :set, read_concurrency: true])
+
+        try do
+          memoized(memo, fn -> fun.(memo) end)
+        after
+          :ets.delete(memo)
+        end
+
+      memo ->
+        fun.(memo)
+    end
+  end
+
+  @doc "Runs `fun` within the run whose `memo` `memoized/1` made."
+  def memoized(memo, fun) do
+    previous = Process.put(@memo, memo)
+
+    try do
+      fun.()
+    after
+      if previous, do: Process.put(@memo, previous), else: Process.delete(@memo)
+    end
+  end
+
+  @doc "`fun.(key)`, once per run within `memoized/1`, else on every call."
+  def once(key, fun) do
+    with memo when memo != nil <- Process.get(@memo),
+         [{^key, value}] <- :ets.lookup(memo, key) do
+      value
+    else
+      nil ->
+        fun.(key)
+
+      [] ->
+        value = fun.(key)
+        :ets.insert(Process.get(@memo), {key, value})
+        value
+    end
+  end
+
+  defp read_hashed({:read, path}) do
+    source = File.read!(path)
+    {source, :crypto.hash(:sha256, source)}
   end
 
   @doc "Writes each scan a fetch added to, and removes the files unread for a week."

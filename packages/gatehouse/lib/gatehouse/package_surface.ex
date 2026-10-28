@@ -400,19 +400,24 @@ defmodule Gatehouse.PackageSurface do
   not read.
   """
   def uses(consumer_roots, exclude \\ nil) do
-    files = consumer_files(consumer_roots, exclude)
+    files = consumer_files(consumer_roots, exclude, globbed(consumer_roots))
     merge_uses(files, by_file(files))
   end
 
-  defp consumer_files(consumer_roots, exclude) do
+  defp globbed(consumer_roots) do
+    Map.new(consumer_roots, fn root ->
+      {root, root |> Path.join("**/*.{ex,exs}") |> Path.wildcard() |> Enum.map(&Path.expand/1)}
+    end)
+  end
+
+  defp consumer_files(consumer_roots, exclude, globbed) do
     own =
       if exclude,
         do: Enum.map(~w(lib test), &(Path.join(Path.expand(exclude), &1) <> "/")),
         else: []
 
     consumer_roots
-    |> Enum.flat_map(&Path.wildcard(Path.join(&1, "**/*.{ex,exs}")))
-    |> Enum.map(&Path.expand/1)
+    |> Enum.flat_map(&Map.fetch!(globbed, &1))
     |> Enum.uniq()
     |> Enum.reject(fn path -> Enum.any?(own, &String.starts_with?(path, &1)) end)
   end
@@ -423,11 +428,25 @@ defmodule Gatehouse.PackageSurface do
     |> Map.new(fn {:ok, pair} -> pair end)
   end
 
-  defp merge_uses(files, by_file) do
-    Enum.reduce(files, %{calls: MapSet.new(), names: MapSet.new()}, fn path, acc ->
-      uses = Map.fetch!(by_file, path)
+  defp merge_uses(files, by_file),
+    do: files |> Enum.map(&Map.fetch!(by_file, &1)) |> union()
+
+  defp union(uses) do
+    Enum.reduce(uses, %{calls: MapSet.new(), names: MapSet.new()}, fn uses, acc ->
       %{calls: MapSet.union(acc.calls, uses.calls), names: MapSet.union(acc.names, uses.names)}
     end)
+  end
+
+  defp package_uses(package, consumer_roots, globbed, by_file, by_root) do
+    consumer_roots
+    |> Enum.map(fn root ->
+      files = consumer_files([root], package, globbed)
+
+      if length(files) == length(globbed[root]),
+        do: by_root[root],
+        else: merge_uses(files, by_file)
+    end)
+    |> union()
   end
 
   defp file_uses(path) do
@@ -686,12 +705,21 @@ defmodule Gatehouse.PackageSurface do
   @doc "`mix package_surface [--write]`: checks every package under `root`, or writes its baseline and ceiling."
   def main(argv, root \\ File.cwd!()) do
     packages = packages(root)
-    files = Map.new(packages, &{&1, consumer_files(consumer_roots(&1, root), &1)})
-    parsed = files |> Map.values() |> List.flatten() |> Enum.uniq() |> by_file()
+    roots = Map.new(packages, &{&1, consumer_roots(&1, root)})
+    globbed = roots |> Map.values() |> List.flatten() |> Enum.uniq() |> globbed()
+    parsed = globbed |> Map.values() |> List.flatten() |> Enum.uniq() |> by_file()
+
+    by_root =
+      globbed
+      |> Task.async_stream(fn {dir, files} -> {dir, merge_uses(files, parsed)} end,
+        timeout: :infinity
+      )
+      |> Map.new(fn {:ok, pair} -> pair end)
 
     results =
       packages
-      |> Task.async_stream(&run_package(&1, merge_uses(files[&1], parsed), argv, root),
+      |> Task.async_stream(
+        &run_package(&1, package_uses(&1, roots[&1], globbed, parsed, by_root), argv, root),
         timeout: :infinity
       )
       |> Enum.map(fn {:ok, result} -> result end)

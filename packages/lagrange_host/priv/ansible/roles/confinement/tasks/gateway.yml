@@ -33,7 +33,13 @@
   check_mode: false
   when: (axonn_gateway_root + '/current/bin/ex_sandbox_gateway') is exists
 
-- name: The gateway starts at boot; deploy.sh --gateway starts and switches it
+- name: The gateway starts at boot only when enabled; deploy.sh --gateway starts and switches it
   ansible.builtin.systemd_service:
     name: ex-sandbox-gateway.service
-    enabled: true
+    enabled: "{{ axonn_gateway_enabled }}"
+
+- name: A disabled gateway is stopped, so the platform launches sandboxes itself
+  ansible.builtin.systemd_service:
+    name: ex-sandbox-gateway.service
+    state: stopped
+  when: not axonn_gateway_enabled

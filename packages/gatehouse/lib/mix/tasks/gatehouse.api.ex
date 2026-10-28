@@ -29,8 +29,9 @@ defmodule Mix.Tasks.Gatehouse.Api do
       end
     else
       case for(
-             package <- packages,
-             problem <- Api.problems(package),
+             {:ok, {package, problems}} <-
+               Task.async_stream(packages, &{&1, Api.problems(&1)}, timeout: :infinity),
+             problem <- problems,
              do: "#{Path.relative_to(package, root)}: #{problem}"
            ) do
         [] -> Mix.shell().info("gatehouse.api: #{length(packages)} snapshot(s) match")
