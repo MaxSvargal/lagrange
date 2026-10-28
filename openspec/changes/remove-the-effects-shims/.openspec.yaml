@@ -1,0 +1,8 @@
+schema: axonn-minimal
+created: 2026-10-29
+status: in-progress
+level: platform
+skip_specs: true
+depends_on: []
+blast_radius: contained
+autonomy: attended

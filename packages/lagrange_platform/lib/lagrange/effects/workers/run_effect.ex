@@ -1,20 +1,13 @@
 defmodule Lagrange.Effects.Workers.RunEffect do
   @moduledoc """
-  Attempts one effect run (`platform/FR-021`); Oban's backoff paces the
-  attempts and the run row records them.
+  Runs a job stored under this old worker name, which an older node enqueues
+  during a rolling deploy, as `Lagrange.Outbox.Workers.RunEffect` does
+  (`platform/FR-021`).
   """
   @moduledoc tier: :internal
   use Oban.Worker, queue: :effects
 
-  alias Lagrange.Effects.Attempt
-  alias Lagrange.Effects.Run
-
   @impl Oban.Worker
-  def perform(%Oban.Job{args: %{"run_id" => id}, attempt: attempt, max_attempts: max}) do
-    case Ash.get(Run, id, authorize?: false) do
-      {:ok, %Run{state: state}} when state in [:done, :discarded] -> :ok
-      {:ok, run} -> Attempt.run(run, final?: attempt >= max)
-      {:error, reason} -> {:cancel, {:run_not_found, id, reason}}
-    end
-  end
+  @deprecated "Use Lagrange.Outbox.Workers.RunEffect. Removed after 2026-12-31."
+  defdelegate perform(job), to: Lagrange.Outbox.Workers.RunEffect
 end

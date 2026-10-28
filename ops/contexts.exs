@@ -71,10 +71,11 @@
     exports: [Lagrange.Billing.Providers.Stripe.Request]
   ],
   "Deliverables" => [layer: :l2, exports: []],
-  "Effects" => [
+  "Effects" => [layer: :l1, rank: 1, exports: []],
+  "Outbox" => [
     layer: :l1,
     rank: 0,
-    exports: []
+    exports: [Lagrange.Outbox.Workers.RunEffect]
   ],
   "Engine" => [
     layer: :l2,

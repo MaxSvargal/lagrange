@@ -28,7 +28,7 @@ and `lagrange_payments`, and on no umbrella app and not on `lagrange_engine`.
   the spend bounds.
 - `Lagrange.Assets` and `Lagrange.Storage`: a project's files in the object
   store, and a run's directory on this host.
-- `Lagrange.Effects`: the outbox behind `Lagrange.Resource.Effects`.
+- `Lagrange.Outbox`: the transactional outbox behind `Lagrange.Resource.Effects`.
 - `Lagrange.Webhooks`: signed outbound webhooks and verified inbound ones.
 - `Lagrange.Verification`: DNS ownership checks.
 - `Lagrange.Mailer`, `Lagrange.Http`: the one way out for mail and for HTTP calls.
@@ -53,7 +53,7 @@ config :lagrange_platform, Lagrange.Platform,
 config :lagrange_resource,
   repo: MyApp.Repo,
   tenant_source: Lagrange.Tenancy,
-  effects_outbox: Lagrange.Effects.Outbox
+  effects_outbox: Lagrange.Outbox
 
 config :lagrange_platform, Lagrange.Tenancy.Tenant,
   member_resource: Lagrange.Accounts.Membership,

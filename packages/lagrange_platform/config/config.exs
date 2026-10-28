@@ -12,7 +12,7 @@ config :lagrange_platform,
     Lagrange.Operators,
     Lagrange.Billing,
     Lagrange.Verification,
-    Lagrange.Effects,
+    Lagrange.Outbox,
     Lagrange.Webhooks
   ]
 
@@ -38,7 +38,7 @@ if config_env() == :test do
   config :bcrypt_elixir, log_rounds: 1
 
   config :lagrange_resource,
-    effects_outbox: Lagrange.Effects.Outbox,
+    effects_outbox: Lagrange.Outbox,
     effects_check: [
       external: [
         {Lagrange.Storage.Objects, :put},

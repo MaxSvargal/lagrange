@@ -49,7 +49,7 @@ defmodule Lagrange.Observability.Health do
   end
 
   defp effect_delivery_lag_ms(now) do
-    Lagrange.Effects.Run
+    Lagrange.Outbox.Run
     |> Ash.Query.filter(state in [:pending, :retrying])
     |> Ash.Query.sort(inserted_at: :asc)
     |> Ash.Query.select([:inserted_at])

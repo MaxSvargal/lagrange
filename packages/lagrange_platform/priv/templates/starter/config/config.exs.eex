@@ -18,7 +18,7 @@ config :lagrange_platform,
     Lagrange.Operators,
     Lagrange.Billing,
     Lagrange.Verification,
-    Lagrange.Effects,
+    Lagrange.Outbox,
     Lagrange.Webhooks
   ]
 
@@ -31,7 +31,7 @@ config :<%= @app %>, <%= @module %>.Repo,
 config :lagrange_resource,
   repo: <%= @module %>.Repo,
   tenant_source: Lagrange.Tenancy,
-  effects_outbox: Lagrange.Effects.Outbox,
+  effects_outbox: Lagrange.Outbox,
   operator_access: [
     operator_check: Lagrange.Operators.Checks.ActorIsOperator,
     step_up_check: Lagrange.Operators.Checks.RecentSecondFactor,

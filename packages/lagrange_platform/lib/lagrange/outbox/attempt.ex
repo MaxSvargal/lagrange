@@ -1,4 +1,4 @@
-defmodule Lagrange.Effects.Attempt do
+defmodule Lagrange.Outbox.Attempt do
   @moduledoc """
   One attempt at a run (`platform/FR-021`): resolves the declared target,
   runs it or its bound fake, and records the outcome on the run.
@@ -6,7 +6,7 @@ defmodule Lagrange.Effects.Attempt do
   @moduledoc tier: :internal
   require Logger
 
-  alias Lagrange.Effects.Run
+  alias Lagrange.Outbox.Run
   alias Lagrange.Resource.Effects
   alias Lagrange.Resource.Effects.Info
   alias Lagrange.Resource.Span

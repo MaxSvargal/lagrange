@@ -32,6 +32,8 @@ defmodule Ops.Gates.SourceRules.TestHygiene do
         "the generated-app gate graders write a sleeping test for the hygiene check to find"
     },
     support_require: %{
+      "packages/lagrange_platform/test/lagrange/outbox/worker_name_migrations_test.exs" =>
+        "loads the migration templates a product copies, which nothing compiles",
       "packages/lagrange_browser/test/test_helper.exs" =>
         "loads the mutant `GATEHOUSE_MUTANT` names",
       "packages/lagrange_media/test/test_helper.exs" =>

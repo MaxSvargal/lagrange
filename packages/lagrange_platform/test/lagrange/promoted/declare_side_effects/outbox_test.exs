@@ -25,7 +25,7 @@ defmodule Lagrange.Promoted.DeclareSideEffects.OutboxTest do
   end
 
   defp runs(effect, key) do
-    Lagrange.Effects.Run
+    Lagrange.Outbox.Run
     |> Ash.Query.filter(effect == ^effect and key == ^to_string(key))
     |> Ash.read!(authorize?: false)
   end

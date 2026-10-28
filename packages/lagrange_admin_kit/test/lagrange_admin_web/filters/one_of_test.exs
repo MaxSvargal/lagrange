@@ -33,7 +33,7 @@ defmodule LagrangeAdminWeb.Filters.OneOfTest do
   @moduletag signed_in: :operator
 
   defp run(state) do
-    Ash.Seed.seed!(Lagrange.Effects.Run, %{
+    Ash.Seed.seed!(Lagrange.Outbox.Run, %{
       effect: "one_of_#{state}",
       key: "k-#{System.unique_integer([:positive])}",
       resource: "Lagrange.Test",
@@ -63,7 +63,7 @@ defmodule LagrangeAdminWeb.Filters.OneOfTest do
     {:ok, view, html} = live(ctx.conn, "/effects")
 
     assert [{"Any state", ""} | offered] = offered_options(html, :state)
-    assert Enum.map(offered, &elem(&1, 1)) == declared(Lagrange.Effects.Run, :state)
+    assert Enum.map(offered, &elem(&1, 1)) == declared(Lagrange.Outbox.Run, :state)
 
     view
     |> form("#filter-form", %{filters: %{state: "retrying"}})
