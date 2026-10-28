@@ -16,7 +16,7 @@ defmodule Lagrange.Promoted.CheckGateAnswersAndRegisterTheStack.GateAnswersTest 
 
   @pipeline """
   defmodule Contract.ReviewPipeline do
-    use Lagrange.Engine.Pipeline.Dsl
+    use Lagrange.Engine.Flow
 
     pipeline_name(:review)
 

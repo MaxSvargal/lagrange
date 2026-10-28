@@ -5,7 +5,7 @@ defmodule Lagrange.Engine.Declaration do
   product's (`agents/FR-392`, `agents/FR-439`). It declares no stage.
   """
   @moduledoc tier: :extension
-  use Lagrange.Engine.Pipeline.Dsl
+  use Lagrange.Engine.Flow
 
   artifacts do
     artifact :stage_output do

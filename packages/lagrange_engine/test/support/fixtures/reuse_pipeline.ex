@@ -8,7 +8,7 @@ defmodule Lagrange.Engine.Test.ReusePipeline do
   instruction says "broken", into `:snap` (`reuse :by_key`). Registered in
   `config/test.exs` only.
   """
-  use Lagrange.Engine.Pipeline.Dsl
+  use Lagrange.Engine.Flow
 
   alias Lagrange.Engine.Test.ReuseHooks
 

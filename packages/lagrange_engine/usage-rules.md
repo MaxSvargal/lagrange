@@ -3,13 +3,14 @@
 What a product writes against to run on the Lagrange engine: the declarations
 and behaviours, and the engine that runs them.
 
-## Pick the DSL
+## The DSL
 
-- `use Lagrange.Engine.Pipeline.Dsl` for a pipeline of roles: model or tool
-  stages, gates a person answers, checks between stages.
-- `use Lagrange.Engine.Flow` for a durable process of steps: `step`, `map`,
-  `wait`, `branch` and child `flow`s, each step a module implementing
-  `Lagrange.Engine.Flow.Step`. A flow takes every pipeline section too.
+- `use Lagrange.Engine.Flow`, the one entry point. It holds every section:
+  a pipeline of roles (model or tool stages, gates a person answers, checks
+  between stages), a durable process of steps (`step`, `map`, `wait`,
+  `branch` and child `flow`s, each step a module implementing
+  `Lagrange.Engine.Flow.Step`), and the optional `observability` section.
+  `Lagrange.Engine.Pipeline.Dsl` is its deprecated former name.
 - Register the module in `config :lagrange_engine, :pipelines`; the engine runs only
   registered declarations.
 

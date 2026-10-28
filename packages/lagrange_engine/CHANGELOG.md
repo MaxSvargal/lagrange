@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- `Lagrange.Engine.Test.Case` is public API, in `api.snapshot`.
+- `Lagrange.Deliverables` is a Spark DSL with the same syntax. A declaration
+  that names a flow twice, a deliverable twice, or a `Lagrange.Engine.Flow`
+  module whose artifacts or start form lack a declared type or placeholder
+  fails to compile.
+- `Lagrange.Engine.Flow` is the one DSL entry point. `use
+  Lagrange.Engine.Pipeline.Dsl` still compiles, through `Flow`, with a
+  deprecation warning; it is removed in the next release.
 - The examples formatter fails a run on a test key two modules hold under
   `LAGRANGE_PREPUSH` as well as `AXONN_PREPUSH`.
 

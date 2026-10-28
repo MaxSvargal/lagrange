@@ -4,7 +4,7 @@ defmodule Lagrange.Engine.Test.CausePipeline do
   `:pipelines` so a check elsewhere may refuse with a registered pipeline's
   cause (`agents/FR-392`). No host registers it.
   """
-  use Lagrange.Engine.Pipeline.Dsl
+  use Lagrange.Engine.Flow
 
   pipeline_name(:cause_probe)
 

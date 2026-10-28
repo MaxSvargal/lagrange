@@ -6,7 +6,7 @@ defmodule Lagrange.Engine.Test.EchoPipeline do
   judges before the gate opens (`agents/FR-411`). Registered in
   `config/test.exs` only.
   """
-  use Lagrange.Engine.Pipeline.Dsl
+  use Lagrange.Engine.Flow
 
   pipeline_name(:echo)
 

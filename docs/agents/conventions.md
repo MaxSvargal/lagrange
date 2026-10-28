@@ -149,7 +149,8 @@ package on `plug`.
 
   Domain-less capabilities are prose-primary, graded by their scenarios
   alone (`mix openspec.ash.sync` sees only `ash_domains`): `deployment`,
-  `admin-console` (`packages/lagrange_admin_kit`) and `web-shell`.
+  `admin-console` (`packages/lagrange_admin_kit`), `web-shell` and `agents`
+  (`Lagrange.Deliverables`).
 
   Read a requirement with `mix gatehouse.openspec.show <id|capability>`.
 

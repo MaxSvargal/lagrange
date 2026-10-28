@@ -23,7 +23,7 @@ defmodule Lagrange.Promoted.GroupRoleOptionsByConcern.GroupedOptionsTest do
 
     Code.compile_string("""
     defmodule #{name} do
-      use Lagrange.Engine.Pipeline.Dsl
+      use Lagrange.Engine.Flow
 
       roles do
         role :worker, label: "Work", not_implemented: "a probe"

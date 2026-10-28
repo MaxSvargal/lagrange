@@ -54,7 +54,7 @@ access, sandbox, storage, tenancy, metering); those edges are allowed.
 ### Requirement: `engine/FR-399` — a pipeline declares the artifact types its stages exchange
 
 A pipeline SHALL declare every artifact type its stages consume or produce,
-in the `artifacts` section of `Lagrange.Engine.Pipeline.Dsl`. A declaration
+in the `artifacts` section of its flow declaration (`Lagrange.Engine.Flow`). A declaration
 SHALL name the type and where its bytes live: `:inline` (a map in the
 artifact row), `:object` (bytes in tenant storage), `{:record, Resource}`
 (a row the product already keeps), or `:unrecorded` with a non-blank reason.
@@ -78,6 +78,11 @@ type of the same name SHALL fail to compile.
 #### Scenario: a hook missing at its arity is refused {#engine/FR-399/S3}
 - **WHEN** a type declares `extract: {M, :plan}` and `M` exports `plan/1` but not `plan/2`
 - **THEN** compilation fails naming the type and `M.plan/2`
+
+#### Scenario: a declaration through the old name {#engine/FR-399/S4}
+- **WHEN** a module uses `Lagrange.Engine.Pipeline.Dsl` and declares the same artifacts as through `Lagrange.Engine.Flow`
+- **THEN** it compiles with one deprecation warning naming `Lagrange.Engine.Flow`
+- **AND** `Lagrange.Engine.Pipeline.Info.artifacts/1` returns the same declarations for both
 
 ### Requirement: `engine/FR-401` — the engine records an artifact for each type a completed stage produces
 

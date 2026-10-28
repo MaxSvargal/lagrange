@@ -5,7 +5,7 @@ defmodule Lagrange.Engine.Test.AskPipeline do
   `hand_over`. `draft` is shared with `ReusePipeline`'s. Registered in
   `config/test.exs` only.
   """
-  use Lagrange.Engine.Pipeline.Dsl
+  use Lagrange.Engine.Flow
 
   alias Lagrange.Engine.Test.AskRoles
 

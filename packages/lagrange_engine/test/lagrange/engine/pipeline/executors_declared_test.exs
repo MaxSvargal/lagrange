@@ -35,7 +35,7 @@ defmodule Lagrange.Engine.Pipeline.ExecutorsDeclaredTest do
 
     Code.compile_string("""
     defmodule #{name} do
-      use Lagrange.Engine.Pipeline.Dsl
+      use Lagrange.Engine.Flow
 
       roles do
         role :solo, label: "Solo", not_implemented: "a probe: its stage runs a tool"

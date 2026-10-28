@@ -202,6 +202,12 @@ callback Lagrange.Engine.Workspace.run_path/1
 callback Lagrange.Engine.Workspace.status/1
 callback Lagrange.Engine.Workspace.workspace_for/2
 callback Lagrange.Engine.Workspace.workspace_path/1
+dsl Lagrange.Deliverables.Dsl entity deliverables.flow
+dsl Lagrange.Deliverables.Dsl entity deliverables.flow.deliver
+dsl Lagrange.Deliverables.Dsl option deliverables.flow.deliver.name
+dsl Lagrange.Deliverables.Dsl option deliverables.flow.deliver.type
+dsl Lagrange.Deliverables.Dsl option deliverables.flow.name
+dsl Lagrange.Deliverables.Dsl section deliverables
 dsl Lagrange.Engine.Executors.Model.Dsl entity model.role_options
 dsl Lagrange.Engine.Executors.Model.Dsl option model.role_options.role
 dsl Lagrange.Engine.Executors.Model.Dsl section model
@@ -1612,6 +1618,7 @@ module Lagrange.Engine.Tenants.ActiveCache
 module Lagrange.Engine.Tenants.OnlyWhileActive
 module Lagrange.Engine.TerminalCause
 module Lagrange.Engine.Test
+module Lagrange.Engine.Test.Case
 module Lagrange.Engine.Test.Glue
 module Lagrange.Engine.Test.Report
 module Lagrange.Engine.Thread
