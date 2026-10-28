@@ -18,6 +18,22 @@ defmodule Gatehouse.GithooksTest do
     assert File.exists?(Path.join(Githooks.dir(), "pre-push"))
   end
 
+  test "hooks inside the checkout are written relative to its top level", %{tmp_dir: root} do
+    git!(root, ["init", "-q"])
+    hooks = Path.join(root, "deps/lagrange/packages/gatehouse/priv/githooks")
+    File.mkdir_p!(hooks)
+    app = Path.join(root, "apps/shop")
+    File.mkdir_p!(app)
+
+    assert Githooks.install(app, hooks) == :ok
+    assert git!(root, ["config", "core.hooksPath"]) == "deps/lagrange/packages/gatehouse/priv/githooks"
+    assert Githooks.install(root, hooks) == :ok
+  end
+
+  test "the hooks directory is the resolved package's, read at run time" do
+    assert Githooks.dir() == Path.join(File.cwd!(), "priv/githooks")
+  end
+
   test "another checkout's gatehouse hooks are replaced", %{tmp_dir: root} do
     git!(root, ["init", "-q"])
     git!(root, ["config", "core.hooksPath", "/elsewhere/gatehouse/priv/githooks"])

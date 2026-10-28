@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- `mix gatehouse.openspec.schemas` links `openspec/schemas` to the shipped
+  schemas of the `gatehouse_openspec` the project resolved, read at run
+  time, and `mix gatehouse.openspec.check` repairs that link first. A file
+  or directory already at that path is refused and named for what it is.
+
 - Ships the process defaults under `priv/openspec/`: the `axonn` and
   `axonn-minimal` schemas, the `scr.md` and `question.md` templates and the
   process principles.

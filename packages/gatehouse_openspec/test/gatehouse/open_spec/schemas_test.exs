@@ -37,8 +37,21 @@ defmodule Gatehouse.OpenSpec.SchemasTest do
   test "a real directory is refused, not replaced", %{root: root, path: path} do
     File.mkdir_p!(path)
 
-    assert {:error, _reason} = Schemas.link(root)
+    assert {:error, reason} = Schemas.link(root)
+    assert reason =~ "is a directory, not a link"
     assert File.dir?(path)
+  end
+
+  test "a regular file is refused and named as one", %{root: root, path: path} do
+    File.write!(path, "")
+
+    assert {:error, reason} = Schemas.link(root)
+    assert reason =~ "is a file, not a link"
+    assert File.regular?(path)
+  end
+
+  test "the schemas directory is the resolved package's, read at run time" do
+    assert Schemas.dir() == Path.join(File.cwd!(), "priv/openspec/schemas")
   end
 
   test "a repository with no openspec tree gets no link", %{tmp_dir: root} do

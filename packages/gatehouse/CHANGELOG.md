@@ -7,6 +7,9 @@
 - `mix gatehouse.githooks` points `core.hooksPath` at the hooks this
   package ships: a `pre-push` that runs `mix prepush` for the trunk and
   `mix openspec.check` otherwise. A repository's own hooks path is kept.
+  The hooks directory is the one the current project resolved, read at run
+  time, and is written relative to the checkout's top level when it lies
+  under it, so each linked worktree runs its own.
 - A project whose `.gatehouse.exs` names no `tests: [lanes:]` table runs
   its one suite at its root, so the default `prepush` gate's
   `test.affected` works without a table.

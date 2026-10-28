@@ -172,6 +172,7 @@ fun Gatehouse.Gates.tree_hash/0
 fun Gatehouse.Gates.tree_hash/1
 fun Gatehouse.Githooks.dir/0
 fun Gatehouse.Githooks.install/1
+fun Gatehouse.Githooks.install/2
 fun Gatehouse.Glob.match?/2
 fun Gatehouse.Glob.to_regex/1
 fun Gatehouse.Graph.Baseline.compare/2

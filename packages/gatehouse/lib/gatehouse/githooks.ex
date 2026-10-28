@@ -4,27 +4,30 @@ defmodule Gatehouse.Githooks do
   at them wherever the dependency resolved to.
   """
 
-  @hooks Path.expand("../../priv/githooks", __DIR__)
-
-  @doc "The hooks directory of the resolved `gatehouse`."
-  def dir, do: @hooks
+  @doc "The hooks directory of the `gatehouse` the current Mix project resolved."
+  def dir do
+    package = Mix.Project.deps_paths()[:gatehouse] || Path.dirname(Mix.Project.project_file())
+    Path.join(package, "priv/githooks")
+  end
 
   @doc """
-  Sets `root`'s `core.hooksPath` to `dir/0` unless it names a directory that
-  is not a gatehouse's `priv/githooks`.
+  Sets `root`'s `core.hooksPath` to `hooks` unless it names a directory that
+  is not a gatehouse's `priv/githooks`. The path is written relative to the
+  checkout's top level when `hooks` lies under it, so each linked worktree
+  resolves it to its own.
   """
-  @spec install(String.t()) :: :ok | {:kept, String.t()} | :no_checkout
-  def install(root) do
-    case git(root, ["rev-parse", "--is-inside-work-tree"]) do
-      {"true", 0} ->
+  @spec install(String.t(), String.t()) :: :ok | {:kept, String.t()} | :no_checkout
+  def install(root, hooks \\ dir()) do
+    case git(root, ["rev-parse", "--show-prefix"]) do
+      {prefix, 0} ->
         case git(root, ["config", "core.hooksPath"]) do
           {current, 0} when current != "" ->
-            if current == @hooks or String.ends_with?(current, "/gatehouse/priv/githooks"),
-              do: set(root),
+            if gatehouse_hooks?(current),
+              do: set(root, prefix, hooks),
               else: {:kept, current}
 
           _unset ->
-            set(root)
+            set(root, prefix, hooks)
         end
 
       _not_a_checkout ->
@@ -32,8 +35,15 @@ defmodule Gatehouse.Githooks do
     end
   end
 
-  defp set(root) do
-    {_, 0} = git(root, ["config", "core.hooksPath", @hooks])
+  defp gatehouse_hooks?(path), do: Enum.take(Path.split(path), -3) == ~w(gatehouse priv githooks)
+
+  defp set(root, prefix, hooks) do
+    top = Enum.reduce(Path.split(prefix), Path.expand(root), fn _, dir -> Path.dirname(dir) end)
+    hooks = Path.expand(hooks)
+    relative = Path.relative_to(hooks, top)
+    path = if relative == hooks, do: hooks, else: relative
+
+    {_, 0} = git(root, ["config", "core.hooksPath", path])
     :ok
   end
 
