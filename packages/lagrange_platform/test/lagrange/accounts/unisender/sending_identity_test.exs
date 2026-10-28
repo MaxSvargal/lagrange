@@ -24,7 +24,7 @@ defmodule Lagrange.Accounts.Unisender.SendingIdentityTest do
   alias Lagrange.Accounts.User
   alias Lagrange.Mailer.Identity
 
-  @senders_glob "axonn/lib/lagrange/accounts/**/senders/*.ex"
+  @senders_glob "packages/lagrange_platform/lib/lagrange/accounts/**/senders/*.ex"
 
   # Matches an addr-spec written as a literal. Deliberately loose on the local
   # part and anchored on the `@` plus a dotted domain, because what must not
@@ -37,8 +37,11 @@ defmodule Lagrange.Accounts.Unisender.SendingIdentityTest do
   # found" and as "no reader found" -- one vacuous pass and one unsatisfiable
   # failure. Assert the root before scanning through it.
   defp apps_root do
-    root = Path.join(repo_root(), "apps")
-    assert File.dir?(root), "repo_root/0 does not resolve to the repository: #{repo_root()}"
+    root = repo_root()
+
+    assert File.dir?(Path.join(root, "packages")),
+           "repo_root/0 does not resolve to the repository: #{repo_root()}"
+
     root
   end
 
