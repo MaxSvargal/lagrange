@@ -601,7 +601,7 @@ defmodule LagrangePayments.Providers.AmeriaBankTest do
   end
 
   describe "design/FR-446/S1" do
-    @describetag scenario: "design/FR-446/S1"
+    @describetag subject: "LagrangePayments.Providers.AmeriaBank.start/taken-currency-sent"
 
     test "a USD order on a merchant taking AMD and USD is sent as 20 in currency 840" do
       with_config(:lagrange_payments, ameriabank: Keyword.put(config(), :currencies, "AMD, usd"))
@@ -618,7 +618,7 @@ defmodule LagrangePayments.Providers.AmeriaBankTest do
   end
 
   describe "design/FR-446/S2" do
-    @describetag scenario: "design/FR-446/S2"
+    @describetag subject: "LagrangePayments.Providers.AmeriaBank.start/currency-not-taken-refused"
 
     test "a EUR order on a merchant taking AMD alone is refused before any request" do
       assert AmeriaBank.currencies() == ["AMD"]
@@ -633,7 +633,7 @@ defmodule LagrangePayments.Providers.AmeriaBankTest do
   end
 
   describe "design/FR-446/S3" do
-    @describetag scenario: "design/FR-446/S3"
+    @describetag subject: "LagrangePayments.Providers.AmeriaBank.start/test-mode-sends-ten-amd"
 
     setup do
       with_config(:lagrange_payments,
