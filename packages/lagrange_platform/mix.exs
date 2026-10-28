@@ -54,7 +54,7 @@ defmodule LagrangePlatform.MixProject do
         Metering: ~r/^Lagrange\.Metering(\.|$)/,
         Assets: ~r/^Lagrange\.Assets(\.|$)/,
         Storage: ~r/^Lagrange\.Storage\./,
-        Effects: ~r/^Lagrange\.Effects(\.|$)/,
+        Outbox: ~r/^Lagrange\.(Outbox|Effects)(\.|$)/,
         Webhooks: ~r/^Lagrange\.Webhooks(\.|$)/,
         Verification: ~r/^Lagrange\.Verification(\.|$)/,
         Mail: ~r/^Lagrange\.Mailer(\.|$)/,

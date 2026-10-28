@@ -12,7 +12,7 @@ defmodule LagrangeAdminWeb.EffectRunLive do
   alias LagrangeAdminWeb.Filters.OneOf
 
   backpex do
-    resource Lagrange.Effects.Run
+    resource Lagrange.Outbox.Run
     layout {LagrangeAdminWeb.AdminLayout, :admin}
     singular_name "Effect run"
     plural_name "Effect runs"

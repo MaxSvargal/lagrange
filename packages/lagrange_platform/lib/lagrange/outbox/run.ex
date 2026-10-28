@@ -1,13 +1,13 @@
-defmodule Lagrange.Effects.Run do
+defmodule Lagrange.Outbox.Run do
   @moduledoc """
   One recorded run of a declared effect (`platform/FR-021`): unique per
   effect and key, written in the transaction of the action that recorded it.
-  Done runs are pruned after `config :lagrange_platform, Lagrange.Effects, retention_days:`
+  Done runs are pruned after `config :lagrange_platform, Lagrange.Outbox, retention_days:`
   days, 30 by default (`platform/FR-026`); discarded runs stay until an
   operator acts on them.
   """
   use Ash.Resource,
-    domain: Lagrange.Effects,
+    domain: Lagrange.Outbox,
     data_layer: AshPostgres.DataLayer,
     fragments: [Lagrange.Resource.PlatformRepo],
     authorizers: [Ash.Policy.Authorizer],
@@ -19,7 +19,7 @@ defmodule Lagrange.Effects.Run do
   @doc "The completion time before which a done run is pruned."
   @spec prune_cutoff() :: DateTime.t()
   def prune_cutoff do
-    days = Lagrange.Config.get_env(:lagrange_platform, Lagrange.Effects, [])[:retention_days] || @retention_days
+    days = Lagrange.Config.get_env(:lagrange_platform, Lagrange.Outbox, [])[:retention_days] || @retention_days
     DateTime.add(DateTime.utc_now(), -days * 24 * 60 * 60, :second)
   end
 
@@ -167,7 +167,7 @@ defmodule Lagrange.Effects.Run do
       accept([])
       require_atomic?(false)
       change(set_attribute(:state, :pending))
-      change(Lagrange.Effects.Changes.EnqueueAttempt)
+      change(Lagrange.Outbox.Changes.EnqueueAttempt)
     end
 
     update :discard do

@@ -3,14 +3,14 @@
 ## The platform is the effects outbox
 
 ```elixir
-config :lagrange_resource, effects_outbox: Lagrange.Effects.Outbox
+config :lagrange_resource, effects_outbox: Lagrange.Outbox
 ```
 
 - Declare a side effect on the resource (`lagrange_resource:effects`).
-  `Lagrange.Effects.Outbox` records it in the action's transaction and its
+  `Lagrange.Outbox` records it in the action's transaction and its
   worker runs it on the `:effects` queue after the commit.
 - A failed run is retried up to its `retry:` count and then stays for an
-  operator: `Lagrange.Effects.retry_run/2` or `Lagrange.Effects.discard_run/2`.
+  operator: `Lagrange.Outbox.retry_run/2` or `Lagrange.Outbox.discard_run/2`.
   Never delete a run.
 - List the external calls the check must find under
   `config :lagrange_resource, effects_check: [external: [...]]`.

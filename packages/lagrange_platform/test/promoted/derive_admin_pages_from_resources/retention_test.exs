@@ -17,7 +17,7 @@ defmodule Lagrange.Promoted.DeriveAdminFromResources.RetentionTest do
   require Ash.Query
 
   alias Lagrange.Accounts.ApiIdempotencyKey
-  alias Lagrange.Effects.Run
+  alias Lagrange.Outbox.Run
 
   @day 24 * 60 * 60
 
@@ -60,7 +60,7 @@ defmodule Lagrange.Promoted.DeriveAdminFromResources.RetentionTest do
   end
 
   describe "platform/FR-026/S1" do
-    @tag subject: "Lagrange.Effects.Run/effect-runs-done-run-past"
+    @tag subject: "Lagrange.Outbox.Run/effect-runs-done-run-past"
     test "effect runs: a done run past 30 days is pruned, a younger one and a discarded one kept" do
       old = effect_run(:done, ago(31))
       young = effect_run(:done, ago(29))
@@ -73,9 +73,9 @@ defmodule Lagrange.Promoted.DeriveAdminFromResources.RetentionTest do
       assert present?(Run, discarded.id)
     end
 
-    @tag subject: "Lagrange.Effects.Run/effect-runs-retention-age-is"
+    @tag subject: "Lagrange.Outbox.Run/effect-runs-retention-age-is"
     test "effect runs: the retention age is read from config" do
-      with_config(:lagrange_platform, [{Lagrange.Effects, retention_days: 5}])
+      with_config(:lagrange_platform, [{Lagrange.Outbox, retention_days: 5}])
 
       old = effect_run(:done, ago(6))
       young = effect_run(:done, ago(4))

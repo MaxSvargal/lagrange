@@ -268,7 +268,6 @@ fun Lagrange.Billing.upgrade_plans/1
 fun Lagrange.ChallengeToken.matches?/2
 fun Lagrange.ChallengeToken.mint/0
 fun Lagrange.Effects.Outbox.enqueue/2
-fun Lagrange.Effects.Run.prune_cutoff/0
 fun Lagrange.Host.uid/0
 fun Lagrange.Http.Destination.describe/1
 fun Lagrange.Http.Destination.refused_class/1
@@ -350,6 +349,8 @@ fun Lagrange.Operators.scope/1
 fun Lagrange.Operators.socket_topic/1
 fun Lagrange.Operators.studio_account/1
 fun Lagrange.Operators.studio_handoff/2
+fun Lagrange.Outbox.Run.prune_cutoff/0
+fun Lagrange.Outbox.enqueue/2
 fun Lagrange.Passkeys.Challenges.expunge/1
 fun Lagrange.Passkeys.Challenges.issue/2
 fun Lagrange.Passkeys.Challenges.issue/3
@@ -689,7 +690,6 @@ module Lagrange.Billing.Workers.RenewalSweep
 module Lagrange.ChallengeToken
 module Lagrange.Effects
 module Lagrange.Effects.Outbox
-module Lagrange.Effects.Run
 module Lagrange.Host
 module Lagrange.Http
 module Lagrange.Http.Destination
@@ -719,6 +719,8 @@ module Lagrange.Operators.Token
 module Lagrange.Operators.Totp
 module Lagrange.Operators.Validations.HouseWorkOnly
 module Lagrange.Operators.Workers.PasskeyChallengeExpiryWorker
+module Lagrange.Outbox
+module Lagrange.Outbox.Run
 module Lagrange.Passkeys
 module Lagrange.Passkeys.Challenges
 module Lagrange.Passkeys.Changes.IssueChallenge

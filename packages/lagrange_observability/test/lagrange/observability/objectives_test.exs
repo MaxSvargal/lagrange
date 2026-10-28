@@ -8,7 +8,7 @@ defmodule Lagrange.Observability.ObjectivesTest do
 
   require Ash.Query
 
-  alias Lagrange.Effects.Run
+  alias Lagrange.Outbox.Run
   alias Lagrange.Observability.Alert
   alias Lagrange.Observability.AlertRule
 

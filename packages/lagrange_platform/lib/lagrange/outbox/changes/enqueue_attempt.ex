@@ -1,4 +1,4 @@
-defmodule Lagrange.Effects.Changes.EnqueueAttempt do
+defmodule Lagrange.Outbox.Changes.EnqueueAttempt do
   @moduledoc """
   Inserts a fresh attempt job for a retried run, in the retry's transaction,
   with the effect's full attempt budget (`platform/FR-021`).
@@ -6,9 +6,9 @@ defmodule Lagrange.Effects.Changes.EnqueueAttempt do
   @moduledoc tier: :internal
   use Ash.Resource.Change
 
-  alias Lagrange.Effects.Attempt
-  alias Lagrange.Effects.Outbox
-  alias Lagrange.Effects.Run
+  alias Lagrange.Outbox
+  alias Lagrange.Outbox.Attempt
+  alias Lagrange.Outbox.Run
 
   @impl true
   def change(changeset, _opts, _context) do
