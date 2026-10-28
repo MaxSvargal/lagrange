@@ -51,14 +51,11 @@ in `openspec/principles.md` and selects a schema in `openspec/config.yaml`.
 
 The `openspec` CLI finds a schema by name only, in `openspec/schemas/<name>/`,
 then `$XDG_DATA_HOME/openspec/schemas/<name>/`, then its own package. It reads
-no path from `config.yaml`. Link the shipped schemas into the project, which
-the CLI accepts as a symlinked directory:
-
-```sh
-ln -s ../deps/gatehouse_openspec/priv/openspec/schemas openspec/schemas
-```
-
-or set `XDG_DATA_HOME` to the package's `priv/` for one invocation, as
+no path from `config.yaml`. `mix gatehouse.openspec.schemas` links
+`openspec/schemas` to the shipped schemas of whichever `gatehouse_openspec`
+the project resolved (a sibling checkout, `LAGRANGE_PATH` or `deps/`), and
+`mix gatehouse.openspec.check` repairs that link before it checks. Keep the
+link out of git and run the task from `mix setup`; or set `XDG_DATA_HOME` to the package's `priv/` for one invocation, as
 `Gatehouse.OpenSpec.Validity` does. A real
 `openspec/schemas/<name>/` directory overrides the shipped schema of that name.
 

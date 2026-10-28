@@ -42,6 +42,8 @@ fun Gatehouse.OpenSpec.ScenarioLinks.definitions/2
 fun Gatehouse.OpenSpec.ScenarioLinks.definitions/3
 fun Gatehouse.OpenSpec.ScenarioLinks.for_diff/2
 fun Gatehouse.OpenSpec.ScenarioLinks.linking_tests/2
+fun Gatehouse.OpenSpec.Schemas.dir/0
+fun Gatehouse.OpenSpec.Schemas.link/1
 fun Gatehouse.OpenSpec.Show.render/2
 fun Gatehouse.OpenSpec.SpecBytes.sizes/1
 fun Gatehouse.OpenSpec.SpecBytes.write/1
@@ -84,6 +86,7 @@ module Gatehouse.OpenSpec.ObligationLock
 module Gatehouse.OpenSpec.PendingGraders
 module Gatehouse.OpenSpec.PromotedPointers
 module Gatehouse.OpenSpec.ScenarioLinks
+module Gatehouse.OpenSpec.Schemas
 module Gatehouse.OpenSpec.Show
 module Gatehouse.OpenSpec.SpecBytes
 module Gatehouse.OpenSpec.SpecRefs
@@ -96,5 +99,6 @@ module Mix.Tasks.Gatehouse.Openspec.Check
 module Mix.Tasks.Gatehouse.Openspec.IdNext
 module Mix.Tasks.Gatehouse.Openspec.Ids
 module Mix.Tasks.Gatehouse.Openspec.Lock
+module Mix.Tasks.Gatehouse.Openspec.Schemas
 module Mix.Tasks.Gatehouse.Openspec.Show
 module Mix.Tasks.Gatehouse.Openspec.Status

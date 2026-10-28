@@ -13,6 +13,7 @@ defmodule Mix.Tasks.Gatehouse.Openspec.Check do
   @impl Mix.Task
   def run(_args) do
     root = Gatehouse.Config.root()
+    Mix.Task.run("gatehouse.openspec.schemas")
 
     failed =
       for check <- Gatehouse.OpenSpec.checks(),
