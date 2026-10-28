@@ -1,5 +1,5 @@
 // Compares an adapted page with its source's screenshots
-// (`capture-a-site-as-a-template` D8, `Axonn.Design.Capture.Comparison`,
+// (`capture-a-site-as-a-template` D8,
 // `design/FR-280`, `design/FR-281`).
 //
 //   node /opt/recorder/compare.mjs [workspace]
@@ -16,7 +16,7 @@
 //
 //   * `rendered/<width>.png` and `diff/<width>.png`, for review;
 //   * `facts/<width>.json`, the rendering's facts (`collectFacts`), read at
-//     the moment the rendering shows, which `Axonn.Design.Capture.Causes`
+//     the moment the rendering shows, which the caller
 //     matches with the source's, with `canvases`: `[{source_i, verdict,
 //     share, moving}]`, each source canvas (a `canvas` element of the
 //     source's facts, in order) judged against the rendering's canvas in

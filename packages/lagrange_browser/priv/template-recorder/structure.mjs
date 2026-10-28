@@ -10,7 +10,7 @@
 //     see marked `hid`, those hidden from assistive tech `ah`, each one's
 //     stacking `layer`, and the page's sections, bounded. It must stay
 //     self-contained, since Playwright sends its source text.
-//     `Axonn.Design.Capture.Causes` matches two pages' facts and names their
+//     The caller matches two pages' facts and names their
 //     differences.
 //   * `alignedDiff(source, rendered, options)` compares two RGBA images band
 //     by band, each band at the vertical offset that fits it best within

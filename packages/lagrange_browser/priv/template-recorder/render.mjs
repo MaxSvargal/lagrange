@@ -1,4 +1,4 @@
-// Renders one design document as viewport slices (`Axonn.Design.Render`).
+// Renders one design document as viewport slices.
 //
 //   node /opt/recorder/render.mjs [workspace]
 //
@@ -41,7 +41,7 @@ const egressAt = process.argv.indexOf("--egress");
 const egress = egressAt > 0 ? process.argv[egressAt + 1] : null;
 const DOC_URL = "https://document.axonn.invalid/";
 
-// Options the platform validated (`Axonn.Design.Port.Tools.RenderPage`);
+// Options the caller validated;
 // checked again here only so a malformed file cannot name a strange shot.
 const options = JSON.parse(await readFile(join(workspace, "options.json"), "utf8").catch(() => "null"));
 const WIDTHS = [320, 360, 390, 768, 1024, 1280, 1440, 1920, 3840];

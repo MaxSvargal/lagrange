@@ -22,7 +22,7 @@ LagrangeTestKit.start(
       Supervisor.start_link(
         [
           {Phoenix.PubSub, name: Lagrange.Platform.PubSub},
-          Supervisor.child_spec({Phoenix.PubSub, name: Axonn.PubSub}, id: Axonn.PubSub),
+          Supervisor.child_spec({Phoenix.PubSub, name: LagrangeAdminKit.TestPubSub}, id: LagrangeAdminKit.TestPubSub),
           {Oban, repo: TestRepo, testing: :manual, queues: false, plugins: false},
           LagrangeAdminKit.TestEndpoint,
           {LagrangeTestKit.Shares, resources: [admin_port: 1]}

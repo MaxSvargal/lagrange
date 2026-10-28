@@ -25,7 +25,7 @@ defmodule LagrangeAdminWeb.ContentSecurityPolicyTest do
 
   @tag subject: "LagrangeAdminWeb.ContentSecurityPolicy/the-socket-s-origin-is-the-only"
   test "the socket's origin is the only one besides 'self' the page may connect to" do
-    assert ContentSecurityPolicy.policy() =~ "connect-src 'self' wss://admin.axonn.test;"
+    assert ContentSecurityPolicy.policy() =~ "connect-src 'self' wss://admin.lagrange.test;"
   end
 
   @tag subject: "LagrangeAdminWeb.ContentSecurityPolicy/a-form-may-be-redirected-to-studio"

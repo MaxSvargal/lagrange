@@ -1,5 +1,5 @@
 // Numbered marks on a capture step's crops (`make-capture-fixes-converge`
-// D3, `Axonn.Design.Capture.Marks`).
+// D3).
 //
 //   node /opt/recorder/mark.mjs [workspace]
 //

@@ -9,7 +9,7 @@ defmodule Lagrange.Promoted.OperatorLifecycleCommandsTakeEffect.DisabledOperator
 
   The disable is made the way the release makes it from another node: the
   row and the stored tokens change, and nothing is broadcast, because
-  `Axonn.PubSub` does not cross nodes. A page that only waited for that
+  `LagrangeAdminKit.TestPubSub` does not cross nodes. A page that only waited for that
   message would never hear of it.
   """
   use LagrangeAdminKit.ConnCase, async: true

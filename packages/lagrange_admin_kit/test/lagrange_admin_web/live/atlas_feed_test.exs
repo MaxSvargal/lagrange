@@ -10,7 +10,7 @@ defmodule LagrangeAdminWeb.AtlasLive.FeedTest do
   setup do
     topic = "atlas-feed-test-#{System.unique_integer([:positive])}"
     feed = start_supervised!({Feed, name: nil, ttl_ms: 60_000, topic: topic})
-    Phoenix.PubSub.subscribe(Axonn.PubSub, topic)
+    Phoenix.PubSub.subscribe(LagrangeAdminKit.TestPubSub, topic)
     %{feed: feed}
   end
 
