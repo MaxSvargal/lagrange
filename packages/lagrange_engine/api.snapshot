@@ -1446,12 +1446,15 @@ fun Lagrange.Tracing.Egress.last_export/0
 fun Lagrange.Tracing.Egress.scrub/1
 fun Lagrange.Tracing.RunIds.ids/1
 fun Lagrange.Tracing.RunIds.with_root/2
+fun Lagrange.Tracing.Sampler.periodic_workers/1
 fun Lagrange.Tracing.active?/0
 fun Lagrange.Tracing.add_event/2
 fun Lagrange.Tracing.async_nolink/2
 fun Lagrange.Tracing.attach/0
 fun Lagrange.Tracing.detach/0
 fun Lagrange.Tracing.enabled?/0
+fun Lagrange.Tracing.handle_oban_init/4
+fun Lagrange.Tracing.handle_query/4
 fun Lagrange.Tracing.insert_job/1
 fun Lagrange.Tracing.last_export/0
 fun Lagrange.Tracing.run_root/1
@@ -1631,6 +1634,7 @@ module Lagrange.TestKit.GeneratedApp
 module Lagrange.Tracing
 module Lagrange.Tracing.Egress
 module Lagrange.Tracing.RunIds
+module Lagrange.Tracing.Sampler
 module Mix.Tasks.Lagrange.Config.Export
 module Mix.Tasks.Lagrange.Config.Import
 module Mix.Tasks.Lagrange.Config.Resolve

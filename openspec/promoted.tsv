@@ -1,4 +1,5 @@
 # change	test	live
+2026-10-28-reduce-idle-trace-volume	contract/sampler_test.exs	packages/lagrange_engine/test/promoted/reduce_idle_trace_volume/sampler_test.exs
 2026-10-28-split-the-framework-into-its-own-repo	contract/framework_name_test.exs	ops/test/promoted/split_the_framework_into_its_own_repo/framework_name_test.exs
 2026-10-28-split-the-framework-into-its-own-repo	contract/framework_out_of_apps_test.exs	ops/test/promoted/split_the_framework_into_its_own_repo/framework_out_of_apps_test.exs
 2026-10-28-split-the-framework-into-its-own-repo	contract/package_dependency_roles_test.exs	ops/test/promoted/split_the_framework_into_its_own_repo/package_dependency_roles_test.exs

@@ -42,6 +42,7 @@ defmodule Lagrange.Tracing do
 
   @oban_handlers ~w(job_start job_stop job_exception)
                  |> Enum.map(&"Elixir.OpentelemetryOban.JobHandler.#{&1}")
+  @oban_init {Lagrange.Tracing.Sampler, :oban_init}
   @attached {__MODULE__, :attached}
 
   @doc "Whether the configuration asks for tracing on this node."
@@ -87,8 +88,20 @@ defmodule Lagrange.Tracing do
     # ⚠️ `db_statement: :disabled` is the package default, restated because
     # the text of a query is the one Ecto attribute that can carry a tenant's
     # data and it must not start doing so on a dependency bump.
-    :ok = OpentelemetryEcto.setup(ecto_prefix(), db_statement: :disabled)
+    :ok =
+      :telemetry.attach(
+        {OpentelemetryEcto, ecto_prefix() ++ [:query]},
+        ecto_prefix() ++ [:query],
+        &__MODULE__.handle_query/4,
+        db_statement: :disabled
+      )
+
     :ok = OpentelemetryOban.setup(job: [span_relationship: :child], plugin: :disabled)
+
+    :ok =
+      :telemetry.attach(@oban_init, [:oban, :supervisor, :init], &__MODULE__.handle_oban_init/4,
+        nil
+      )
 
     :persistent_term.put(@attached, true)
     :ok
@@ -104,6 +117,7 @@ defmodule Lagrange.Tracing do
 
     :telemetry.detach({OpentelemetryEcto, ecto_prefix() ++ [:query]})
     Enum.each(@oban_handlers, &:telemetry.detach/1)
+    :telemetry.detach(@oban_init)
     :persistent_term.put(@attached, false)
     :ok
   end
@@ -187,6 +201,35 @@ defmodule Lagrange.Tracing do
     else
       Oban.insert(changeset)
     end
+  end
+
+  @doc """
+  `OpentelemetryEcto`'s query handler, with the attributes
+  `Lagrange.Tracing.Sampler` decides on: `error.type` on a failed query and
+  `db.operation.name` on a `begin` or `commit`.
+  """
+  @spec handle_query([atom()], map(), map(), keyword()) :: :ok
+  def handle_query(event, measurements, metadata, config) do
+    extra =
+      case metadata do
+        %{result: {:error, %struct{}}} -> %{"error.type": inspect(struct)}
+        %{result: {:error, _}} -> %{"error.type": "error"}
+        %{query: query} when query in ["begin", "commit"] -> %{"db.operation.name": query}
+        _ -> %{}
+      end
+
+    OpentelemetryEcto.handle_event(
+      event,
+      measurements,
+      metadata,
+      Keyword.put(config, :additional_attributes, extra)
+    )
+  end
+
+  @doc "Hands a starting Oban instance's crontab to `Lagrange.Tracing.Sampler`."
+  @spec handle_oban_init([atom()], map(), map(), term()) :: :ok
+  def handle_oban_init(_event, _measurements, %{conf: conf}, _config) do
+    Lagrange.Tracing.Sampler.periodic_workers(conf)
   end
 
   defp ecto_prefix, do: Lagrange.Resource.repo().config()[:telemetry_prefix]

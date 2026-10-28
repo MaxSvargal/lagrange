@@ -957,6 +957,11 @@ observability/FR-008	4d1d4e8add14
 	observability/FR-008/S2	e5bf6e5b2231
 observability/FR-009	82069a449a5b
 	observability/FR-009/S1	b82859e8c632
+observability/FR-010	610f5b47cf18
+	observability/FR-010/S1	c6b72a3296a3
+	observability/FR-010/S2	343345f2639d
+	observability/FR-010/S3	c3ba5fb90548
+	observability/FR-010/S4	ba2720c204da
 operators/FR-001	2f6400841129
 	operators/FR-001/S1	3813fddfea51
 	operators/FR-001/S2	eff8fc5e0387
