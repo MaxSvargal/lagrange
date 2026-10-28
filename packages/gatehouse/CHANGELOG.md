@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- `mix gatehouse.brief <Context> [--json]` prints a context's layer, rank,
+  callees, exports, Ash domains with their resources and actions, the
+  requirements naming its modules, its test command and the `precommit`
+  steps on its files (`Gatehouse.Brief`). `.gatehouse.exs` takes a
+  `brief: [trees:, tests:, contexts:, namespace:]` section.
 - A keyword `gates:` names `:graph`, which runs `mix gatehouse.graph --check`
   after `compile`.
 - `mix gatehouse.githooks` points `core.hooksPath` at the hooks this

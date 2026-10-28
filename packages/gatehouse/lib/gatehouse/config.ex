@@ -21,6 +21,7 @@ defmodule Gatehouse.Config do
     :graph,
     :mutation,
     :shell,
+    :brief,
     :extensions
   ]
 

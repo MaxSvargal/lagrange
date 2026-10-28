@@ -10,3 +10,6 @@
   prints it.
 - `mix gatehouse.affected` selects tests by the modules they load; a test
   that reads a file at runtime names it in `globals:`.
+- `mix gatehouse.brief <Context>` prints what to know before editing a
+  context; `brief: [trees: [{app, lib}], tests: dir]` says where contexts
+  live, and `contexts:` and `namespace:` default to `graph:`'s.

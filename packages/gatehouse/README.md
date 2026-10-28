@@ -37,3 +37,4 @@ The project's `.gatehouse.exs` holds its config, read like `.credo.exs`:
 | `mix gatehouse.doc_rules` | checks that each rule in the agent docs cites a check |
 | `mix gatehouse.githooks` | points `core.hooksPath` at the hooks this package ships |
 | `mix gatehouse.graph` | checks the graph's edges against layers, contexts and baseline |
+| `mix gatehouse.brief` | prints what an agent needs to edit one context |

@@ -1810,10 +1810,11 @@ verification/FR-045	2776ba8dc509
 verification/FR-046	826be6d8bc9b
 	verification/FR-046/S1	c9f703236c21
 	verification/FR-046/S2	6e1d4efceec8
-verification/FR-047	d2f0e778e151
-	verification/FR-047/S1	d446976ff2c5
+verification/FR-047	a5f68a8ac875
+	verification/FR-047/S1	d371911874cb
 	verification/FR-047/S2	9e6538b6fadf
-	verification/FR-047/S3	132706c7adae
+	verification/FR-047/S3	4646c89b9df8
+	verification/FR-047/S4	b24f8cf22299
 verification/FR-048	b20741038481
 	verification/FR-048/S1	875409816ec5
 	verification/FR-048/S2	71500e6e9620

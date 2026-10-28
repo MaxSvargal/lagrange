@@ -80,6 +80,20 @@ fun Gatehouse.BoundaryOptOuts.settings/0
 fun Gatehouse.BoundaryOptOuts.settings/1
 fun Gatehouse.BoundaryOptOuts.verdict/4
 fun Gatehouse.BoundaryOptOuts.verdict/5
+fun Gatehouse.Brief.brief/2
+fun Gatehouse.Brief.callees/2
+fun Gatehouse.Brief.declaration/1
+fun Gatehouse.Brief.domains/1
+fun Gatehouse.Brief.files/3
+fun Gatehouse.Brief.gates/3
+fun Gatehouse.Brief.main/1
+fun Gatehouse.Brief.main/2
+fun Gatehouse.Brief.owner/3
+fun Gatehouse.Brief.requirements/2
+fun Gatehouse.Brief.settings/0
+fun Gatehouse.Brief.settings/1
+fun Gatehouse.Brief.to_json/1
+fun Gatehouse.Brief.to_text/2
 fun Gatehouse.Catches.path/1
 fun Gatehouse.Catches.record/3
 fun Gatehouse.ChangedFiles.list/0
@@ -468,6 +482,7 @@ module Gatehouse.Bookkeeping.CLI
 module Gatehouse.BoundaryAdopt
 module Gatehouse.BoundaryCoverage
 module Gatehouse.BoundaryOptOuts
+module Gatehouse.Brief
 module Gatehouse.Catches
 module Gatehouse.ChangedFiles
 module Gatehouse.Check
@@ -531,6 +546,7 @@ module Mix.Tasks.Gatehouse.Api
 module Mix.Tasks.Gatehouse.Boundary.Adopt
 module Mix.Tasks.Gatehouse.BoundaryCoverage
 module Mix.Tasks.Gatehouse.BoundaryOptOuts
+module Mix.Tasks.Gatehouse.Brief
 module Mix.Tasks.Gatehouse.CompileConnected
 module Mix.Tasks.Gatehouse.DocRules
 module Mix.Tasks.Gatehouse.Durations
