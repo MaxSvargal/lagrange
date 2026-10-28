@@ -13,14 +13,6 @@
 - A project whose `.gatehouse.exs` names no `tests: [lanes:]` table runs
   its one suite at its root, so the default `prepush` gate's
   `test.affected` works without a table.
-
-## 0.1.0
-
-- First release: gates, source rules, test selection and lanes, mutation
-  runs, bookkeeping merges, doc rules, Boundary opt-out counts and
-  package surface checks, extracted from the Axonn repository's `ops/` tools.
-- `mix gatehouse.boundary.adopt` puts every module of a Mix project in a
-  boundary.
 - `Gatehouse.Planner.run_on/1`, `narrow/2`, `captures/2`, `existing/2` and
   `reader/0` build a planner's `plan/2`; `Gatehouse.Gates.check!/2` and
   `script!/3` are the step bodies around a check and a script.
@@ -31,6 +23,14 @@
   adds the `listed export`, `ceiling` and `surface` rules;
   `mix gatehouse.graph --check` fails on all but `baseline` and `ceiling`,
   and `--write-baseline [--allow-raise]` re-measures the baseline.
+
+## 0.1.0
+
+- First release: gates, source rules, test selection and lanes, mutation
+  runs, bookkeeping merges, doc rules, Boundary opt-out counts and
+  package surface checks, extracted from the Axonn repository's `ops/` tools.
+- `mix gatehouse.boundary.adopt` puts every module of a Mix project in a
+  boundary.
 
 ### Breaking
 
