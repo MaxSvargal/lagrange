@@ -2,7 +2,7 @@ defmodule Gatehouse.Steps do
   @moduledoc """
   The built-in steps a keyword `gates:` names: `:compile`, `:"deps.unlock"`,
   `:format`, `:quarantine`, `:graph`, `:"test.affected"`, `:doc_rules` and
-  `:complexity` and `:"deps.audit"`, plus
+  `:complexity`, `:"deps.audit"` and `:registries`, plus
   `{name, check_module}` for a `Gatehouse.Check`.
   """
 
@@ -115,6 +115,18 @@ defmodule Gatehouse.Steps do
       fix:
         {:edit,
          "bump the package above in range (`mix deps.update <package>`), or accept its advisory in deps.accepted with a reason"}
+    }
+  end
+
+  def step(:registries) do
+    %Step{
+      name: "registries",
+      checks: "every declared queue, config key, env var and test subject is used, and every used one declared",
+      command: "gatehouse.registries",
+      run: task("gatehouse.registries"),
+      fix:
+        {:edit,
+         "the declaration or use above: delete the dead one or declare the missing one; `mix gatehouse.registries --write` drops stale baseline rows"}
     }
   end
 

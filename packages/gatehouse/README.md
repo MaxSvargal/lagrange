@@ -38,4 +38,5 @@ The project's `.gatehouse.exs` holds its config, read like `.credo.exs`:
 | `mix gatehouse.githooks` | points `core.hooksPath` at the hooks this package ships |
 | `mix gatehouse.complexity` | reports each package measure above its `complexity.ceiling` row |
 | `mix gatehouse.deps_audit` | fails on a retired package or advisory that `deps.accepted` does not name |
+| `mix gatehouse.registries` | fails on a queue, config key, env var or test subject declared and unused, or used and undeclared |
 | `mix gatehouse.graph` | checks the graph's edges against layers, contexts and baseline |

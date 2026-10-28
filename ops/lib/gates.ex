@@ -333,6 +333,15 @@ defmodule Ops.Gates do
         Gatehouse.Steps.step(:complexity)
         | paths: ["packages/*/{lib,test}/**", "packages/*/complexity.ceiling"]
       },
+      %{
+        Gatehouse.Steps.step(:registries)
+        | paths: [
+            "packages/*/{lib,dev,test,config,priv}/**",
+            "config/**",
+            "ops/baselines/registries.baseline",
+            ".gatehouse.exs"
+          ]
+      },
       step(
         "rule_tests",
         "tests enforcing a declaration rule from outside are reported (`testing/FR-085`)",

@@ -1691,6 +1691,11 @@ testing/FR-297	738da915d6c0
 testing/FR-299	928c1ec35172
 	testing/FR-299/S1	7804f75e3237
 	testing/FR-299/S2	83328529e072
+testing/FR-307	b400e983473b
+	testing/FR-307/S1	160e895bb55b
+	testing/FR-307/S2	c3c873e6fef6
+	testing/FR-307/S3	6cbae37b3b99
+	testing/FR-307/S4	e3ffd64c3425
 verification/FR-001	80421b0b491d
 	verification/FR-001/S1	57d3ac6ea7b5
 	verification/FR-001/S2	6f14e231d5d5

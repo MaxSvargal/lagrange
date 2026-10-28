@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- A keyword `gates:` names `:registries`, which runs `mix
+  gatehouse.registries`: Oban queues, config keys, env vars and test
+  subjects declared against used, a worker on another extension's queue,
+  each against `registries.baseline`. `--write` baselines the first run
+  and afterwards only drops stale rows.
 - A keyword `gates:` names `:"deps.audit"`, which runs `mix
   gatehouse.deps_audit`: `mix hex.audit` and `mix deps.audit` against the
   committed `deps.accepted`. An unaccepted retired package or advisory
