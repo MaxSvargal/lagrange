@@ -11,10 +11,7 @@ Group=axonn
 Slice=axonn-gateway.slice
 Environment=XDG_RUNTIME_DIR=/run/user/{{ axonn_uid }}
 Environment=DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/{{ axonn_uid }}/bus
-Environment=EX_SANDBOX_GATEWAY_UIDS={{ axonn_uid }}
-AmbientCapabilities=CAP_SYS_ADMIN CAP_NET_ADMIN
-CapabilityBoundingSet=CAP_SYS_ADMIN CAP_NET_ADMIN
-ExecStart={{ axonn_gateway_root }}/current/bin/ex_sandbox_gateway start
+ExecStart=/usr/bin/unshare --user --map-auto --map-root-user -- {{ axonn_gateway_root }}/current/bin/ex_sandbox_gateway start
 KillSignal=SIGTERM
 Restart=on-failure
 RestartSec=5

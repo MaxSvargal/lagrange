@@ -1,5 +1,6 @@
 defmodule Lagrange.AdvisoryLock do
   use Boundary, top_level?: true, check: [in: false, out: false]
+
   @moduledoc """
   A Postgres transaction-scoped advisory lock: the one lock every node of the
   platform already shares. It belongs to no domain; each caller brings its own
@@ -107,28 +108,32 @@ defmodule Lagrange.AdvisoryLock do
 
   @doc """
   `with_session_lock/3` that does not wait: `{:error, :locked}` when another
-  session holds `lock`.
+  session holds `lock`. `opts`: `timeout`, how long `fun` may hold the
+  connection, in milliseconds (15 s).
   """
-  @spec try_with_session_lock(lock(), (-> result)) :: result | {:error, :locked}
+  @spec try_with_session_lock(lock(), (-> result), keyword()) :: result | {:error, :locked}
         when result: term()
-  def try_with_session_lock({namespace, id}, fun)
+  def try_with_session_lock({namespace, id}, fun, opts \\ [])
       when is_integer(namespace) and is_binary(id) and is_function(fun, 0) do
     repo = Lagrange.Resource.repo()
     args = [namespace, key(id)]
 
-    repo.checkout(fn ->
-      case repo.query!("SELECT pg_try_advisory_lock($1, $2)", args) do
-        %{rows: [[true]]} ->
-          try do
-            fun.()
-          after
-            repo.query("SELECT pg_advisory_unlock($1, $2)", args)
-          end
+    repo.checkout(
+      fn ->
+        case repo.query!("SELECT pg_try_advisory_lock($1, $2)", args) do
+          %{rows: [[true]]} ->
+            try do
+              fun.()
+            after
+              repo.query("SELECT pg_advisory_unlock($1, $2)", args)
+            end
 
-        %{rows: [[false]]} ->
-          {:error, :locked}
-      end
-    end)
+          %{rows: [[false]]} ->
+            {:error, :locked}
+        end
+      end,
+      timeout: Keyword.get(opts, :timeout, 15_000)
+    )
   end
 
   @doc """

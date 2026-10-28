@@ -145,6 +145,7 @@ fun Lagrange.Accounts.topic/1
 fun Lagrange.AdvisoryLock.key/1
 fun Lagrange.AdvisoryLock.lock!/2
 fun Lagrange.AdvisoryLock.try_with_session_lock/2
+fun Lagrange.AdvisoryLock.try_with_session_lock/3
 fun Lagrange.AdvisoryLock.with_lock/3
 fun Lagrange.AdvisoryLock.with_lock/4
 fun Lagrange.AdvisoryLock.with_session_lock/2

@@ -27,19 +27,13 @@
 - name: Apply the units before enabling them
   ansible.builtin.meta: flush_handlers
 
+- name: Read whether a gateway release is installed
+  ansible.builtin.stat:
+    path: "{{ axonn_gateway_root }}/current/bin/ex_sandbox_gateway"
+  register: axonn_gateway_installed
+
 - name: Refuse a gateway unit systemd cannot load
   ansible.builtin.command: systemd-analyze verify /etc/systemd/system/ex-sandbox-gateway.service
   changed_when: false
   check_mode: false
-  when: (axonn_gateway_root + '/current/bin/ex_sandbox_gateway') is exists
-
-- name: The gateway starts at boot only when enabled; deploy.sh --gateway starts and switches it
-  ansible.builtin.systemd_service:
-    name: ex-sandbox-gateway.service
-    enabled: "{{ axonn_gateway_enabled }}"
-
-- name: A disabled gateway is stopped, so the platform launches sandboxes itself
-  ansible.builtin.systemd_service:
-    name: ex-sandbox-gateway.service
-    state: stopped
-  when: not axonn_gateway_enabled
+  when: axonn_gateway_installed.stat.exists

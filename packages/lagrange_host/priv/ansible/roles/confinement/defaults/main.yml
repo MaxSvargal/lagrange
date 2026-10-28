@@ -20,5 +20,3 @@ axonn_pg_clusters:
   - {name: platform, memory_high: "{{ axonn_platform_memory_high_mb }}", memory_max: "{{ axonn_platform_memory_max_mb }}"}
   - {name: tenants, memory_high: "{{ axonn_tenants_memory_high_mb }}", memory_max: "{{ axonn_tenants_memory_max_mb }}"}
 axonn_gateway_root: /opt/axonn/gateway
-# let-sandboxes-outlive-a-deploy 5.1: the unit's ambient caps break every launch.
-axonn_gateway_enabled: false

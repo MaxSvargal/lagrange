@@ -19,10 +19,18 @@
     mode: "0644"
   register: axonn_mise_source
 
-- name: The apt index reflects the mise source
+- name: Read the mise version before install
+  ansible.builtin.command: dpkg-query -W -f='${Version}' mise
+  register: axonn_mise_before
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: The apt index serves the pinned mise
   ansible.builtin.apt:
     update_cache: true
-  when: axonn_mise_source is changed
+  check_mode: false
+  when: axonn_mise_source is changed or axonn_mise_before.stdout != axonn_mise_apt
 
 - name: Install mise
   ansible.builtin.apt:
@@ -47,6 +55,7 @@
     that: axonn_mise_read.stdout == axonn_mise_apt
     fail_msg: mise is {{ axonn_mise_read.stdout | default('absent', true) }}, services.env pins {{ axonn_mise_apt }}
     quiet: true
+  when: not ansible_check_mode
 
 - name: The toolchain pins come from the repository's mise.toml
   ansible.builtin.assert:
