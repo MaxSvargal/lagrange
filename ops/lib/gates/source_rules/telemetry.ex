@@ -1,11 +1,15 @@
 defmodule Ops.Gates.SourceRules.Telemetry do
   @moduledoc """
-  Every `:telemetry.execute` call site under the apps' `lib/` names an event
+  Every `:telemetry.execute` call site under the packages' `lib/` names an event
   its emitting module's `events/0` declares (`testing/FR-026`). Four shapes of
   event name are read: a literal list; a list ending in a variable, checked on
   its literal prefix and length; `@prefix ++ [...]`, resolving the file's own
   `@prefix [...]`; and `@prefix ++ suffix` or a bare 0-arity call, which state
   no length and are skipped.
+
+  The files under `telemetry_derived` emit the families
+  `Lagrange.Observability.Catalog` derives from a product's declarations,
+  which the framework alone has none of, and are skipped.
 
   The declaring modules are listed by hand in `ops/seams.exs`: discovery
   would pass by construction for a new emitter that forgot to declare. The
@@ -16,8 +20,6 @@ defmodule Ops.Gates.SourceRules.Telemetry do
 
   import Gatehouse.SourceRules, only: [files: 2, rule: 2]
   import Ops.Gates.SourceRules, only: [seam: 1]
-
-  @apps ~w(axonn axonn_web)
 
   @impl true
   def rules, do: [rule("telemetry_declared", &telemetry_declared/1)]
@@ -60,10 +62,12 @@ defmodule Ops.Gates.SourceRules.Telemetry do
     end)
   end
 
-  @doc "Every `:telemetry.execute` call site in the apps' `lib/` as `{file, line, name}`."
+  @doc "Every `:telemetry.execute` call site in the packages' `lib/` as `{file, line, name}`."
   def call_sites(root) do
-    for app <- @apps,
-        rel <- files(root, "apps/#{app}/lib/**/*.ex"),
+    derived = seam("telemetry_derived")
+
+    for rel <- files(root, "packages/*/lib/**/*.ex"),
+        rel not in derived,
         site <- scan(rel, File.read!(Path.join(root, rel))),
         do: site
   end

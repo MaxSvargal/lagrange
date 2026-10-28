@@ -7,9 +7,7 @@ defmodule Ops.Gates.Runs do
   def lower_hygiene do
     Ops.Gates.SourceRules.load()
 
-    for path <-
-          Ops.Gates.SourceRules.TestHygiene.lower(@root) ++
-            Ops.Gates.SourceRules.PlatformMechanics.lower(@root),
+    for path <- Ops.Gates.SourceRules.TestHygiene.lower(@root),
         do: Mix.shell().info("lowered: #{path}")
   end
 

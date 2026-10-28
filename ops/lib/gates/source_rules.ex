@@ -7,7 +7,7 @@ defmodule Ops.Gates.SourceRules do
   """
 
   @root Path.expand("../../..", __DIR__)
-  @lib "{apps,packages}/*/lib/**/*.ex"
+  @lib "packages/*/lib/**/*.ex"
   @seams Path.join(@root, "ops/seams.exs")
   @rules [
     Ops.Gates.SourceRules.Core,
@@ -17,12 +17,11 @@ defmodule Ops.Gates.SourceRules do
     Ops.Gates.SourceRules.OutsideCalls,
     Ops.Gates.SourceRules.StageKills,
     Ops.Gates.SourceRules.TestHygiene,
-    Ops.Gates.SourceRules.PlatformMechanics,
     Gatehouse.SourceRules.Shell,
     Ops.Gates.SourceRules.HostPackage
   ]
 
-  @doc "The glob of every app's and package's `lib/` modules."
+  @doc "The glob of every package's `lib/` modules."
   def lib, do: @lib
 
   @doc "The files the seam rule `name` permits, from `ops/seams.exs`."

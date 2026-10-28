@@ -18,8 +18,6 @@ defmodule Ops.Gates.SourceRules.Core do
                     design_selection page_collection fullstack_handoff settled_briefing
                     materialized_application)a
   @verdicts [:verifier, :settled_briefing, :materialized_application, "verified"]
-  @event_kinds "apps/axonn/test/axonn/engine/event_kind_test.exs"
-  @not_emitters ["run_event.ex", "transcript_payload.ex", "fake.ex"]
   @owned ~w(pipeline.ex pipeline/**/*.ex stage_settlement.ex roles/role.ex
             check.ex check/**/*.ex checks.ex executors/**/*.ex)
 
@@ -40,7 +38,7 @@ defmodule Ops.Gates.SourceRules.Core do
     [
       only_in(
         "repository_writers",
-        ["apps/axonn/lib/**/*.ex", "apps/axonn_web/lib/**/*.ex", "packages/*/lib/**/*.ex"],
+        lib(),
         code(re(writer)),
         seam("repository_writers"),
         "writes a repository outside the workspace session; route it through #{@session} (`accounts/FR-030`)",
@@ -211,7 +209,6 @@ defmodule Ops.Gates.SourceRules.Core do
         fn _ -> [1] end,
         "the product-word baseline is back; the engine holds no product word"
       ),
-      rule("event_kind_emitters", &event_kind_emitters/1),
       forbids(
         "engine_reads_no_verdict",
         Enum.map(@owned, &"packages/lagrange_engine/lib/lagrange/engine/#{&1}"),
@@ -260,69 +257,6 @@ defmodule Ops.Gates.SourceRules.Core do
       )
     ]
   end
-
-  @doc "Each `@kinds` row of the event-kind test against the engine: a named emitter emits its kind, and a kind with none is unmentioned (SC-008)."
-  def event_kind_emitters(root) do
-    for row <- event_kind_rows(root), finding <- emitter_findings(root, row), do: finding
-  end
-
-  defp event_kind_rows(root) do
-    case File.read(Path.join(root, @event_kinds)) do
-      {:ok, source} -> kinds(source)
-      {:error, :enoent} -> []
-    end
-  end
-
-  defp kinds(source) do
-    {_, rows} =
-      source
-      |> Code.string_to_quoted!()
-      |> Macro.prewalk(nil, fn
-        {:@, _, [{:kinds, _, [rows]}]} = node, nil when is_list(rows) -> {node, rows}
-        node, acc -> {node, acc}
-      end)
-
-    for {:%{}, _, fields} <- rows || [], do: Map.new(fields)
-  end
-
-  defp emitter_findings(root, %{kind: kind, emitter: :none}) do
-    for rel <- files(root, @engine),
-        Path.basename(rel) not in @not_emitters,
-        File.read!(Path.join(root, rel)) =~ ~r/:#{kind}\b/,
-        do: %{
-          file: rel,
-          line: nil,
-          message: "mentions #{kind}, which #{@event_kinds} records as having no emitter"
-        }
-  end
-
-  defp emitter_findings(root, %{kind: kind, emitter: emitter}) when is_binary(emitter) do
-    emits = ~r/(emit[a-z_]*\([^)]*|kind:\s*|\{\s*):#{kind}\b/
-
-    case files(root, "{apps,packages}/*/lib/{axonn,lagrange}/#{emitter}") do
-      [] ->
-        [
-          %{
-            file: @event_kinds,
-            line: nil,
-            message: "#{kind} names #{emitter}, which no app or package holds"
-          }
-        ]
-
-      rels ->
-        if Enum.any?(rels, &(File.read!(Path.join(root, &1)) =~ emits)),
-          do: [],
-          else: [
-            %{
-              file: hd(rels),
-              line: nil,
-              message: "does not emit #{kind}, which #{@event_kinds} names it as emitting"
-            }
-          ]
-    end
-  end
-
-  defp emitter_findings(_root, _row), do: []
 
   @doc "The lines inside a function body that make an atom from a value at run time."
   def runtime_atom_lines(source) do

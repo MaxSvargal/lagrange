@@ -110,9 +110,6 @@ defmodule Ops.TestPutEnv do
 
   defp reads_config?(file, root) do
     case file |> Path.relative_to(root) |> Path.split() do
-      ["apps" | _] ->
-        true
-
       ["packages", "lagrange_resource" | _] ->
         true
 

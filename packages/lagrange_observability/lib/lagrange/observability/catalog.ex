@@ -73,7 +73,7 @@ defmodule Lagrange.Observability.Catalog do
   @spec events() :: [[atom()]]
   def events do
     derived = Enum.flat_map(entries(), &events/1)
-    Enum.uniq(derived ++ [[:lagrange, :contract, :violated] | hand_written()])
+    Enum.uniq(derived ++ [Lagrange.Verification.Runtime.event() | hand_written()])
   end
 
   @doc """

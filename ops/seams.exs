@@ -260,5 +260,9 @@
     LagrangeWeb.Shell.CapabilityTier,
     LagrangeWeb.Interaction.Telemetry,
     LagrangeWeb.Shell.Redraw
+  ],
+  "telemetry_derived" => [
+    "packages/lagrange_observability/lib/lagrange/observability/queue_depth.ex",
+    "packages/lagrange_observability/lib/lagrange/observability/step_cost.ex"
   ]
 }

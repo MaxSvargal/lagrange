@@ -17,9 +17,8 @@ defmodule Ops.Gates.SourceRules.TestHygiene do
     "packages/*/test/**/*.{ex,exs}",
     "ops/test/**/*.{ex,exs}"
   ]
-  @projects "{apps,packages}/*"
+  @projects "packages/*"
   @engine_lib "packages/lagrange_engine/lib/**/*.ex"
-  @product_apps ["apps/axonn", "apps/axonn_web", "apps/axonn_admin"]
   @practices "docs/agents/testing-practices.md"
   @since "hold-every-test-tree-to-one-hygiene-rule-set"
   @permitted %{
@@ -102,7 +101,6 @@ defmodule Ops.Gates.SourceRules.TestHygiene do
       |> Enum.map(fn line ->
         with [key, n | _] <- String.split(line),
              {:ok, rule} <- rule_of(key),
-             false <- rule == :polls and tree in @product_apps,
              count = Map.get(counts, {tree, rule}, 0),
              true <- count < String.to_integer(n) do
           String.replace(line, ~r/^(\S+\s+)\d+/, "\\g{1}#{count}")
@@ -172,7 +170,6 @@ defmodule Ops.Gates.SourceRules.TestHygiene do
   defp counts(_root, hits) do
     hits
     |> Enum.map(fn {rel, rule, _line} -> {tree(rel), rule} end)
-    |> Enum.reject(fn {tree, rule} -> rule == :polls and tree in @product_apps end)
     |> Enum.frequencies()
   end
 

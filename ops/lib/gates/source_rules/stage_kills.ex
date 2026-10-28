@@ -6,8 +6,6 @@ defmodule Ops.Gates.SourceRules.StageKills do
   import Gatehouse.SourceRules
 
   @tests [
-    "apps/*/test/**/*.ex",
-    "apps/*/test/**/*.exs",
     "packages/*/test/**/*.ex",
     "packages/*/test/**/*.exs"
   ]

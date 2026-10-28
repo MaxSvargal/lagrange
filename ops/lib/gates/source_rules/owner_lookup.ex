@@ -10,7 +10,7 @@ defmodule Ops.Gates.SourceRules.OwnerLookup do
   import Ops.Gates.SourceRules, only: [seam: 1]
 
   @owner "packages/lagrange_resource/lib/lagrange/owner.ex"
-  @scan "{apps,packages}/*/lib/**/*.ex"
+  @scan "packages/*/lib/**/*.ex"
 
   @impl true
   def rules do

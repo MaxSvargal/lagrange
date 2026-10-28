@@ -7,8 +7,8 @@ defmodule Mix.Tasks.Ops.ReferenceLayers do
 
       mix ops.reference_layers [--check]
 
-  Foreign keys need the migrated database and are the axonn suite's
-  (`apps/axonn/test/platform/reference_layers_test.exs`, `platform/FR-033`).
+  Foreign keys need the migrated database and are checked by a product's
+  suite (`platform/FR-033`).
   """
   use Mix.Task
 

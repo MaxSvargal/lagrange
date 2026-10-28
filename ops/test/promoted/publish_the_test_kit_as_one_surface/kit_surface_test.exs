@@ -2,7 +2,7 @@ defmodule Axonn.Promoted.PublishTheTestKitAsOneSurface.KitSurfaceTest do
   @moduledoc """
   Promoted out of the archived change publish-the-test-kit-as-one-surface.
   """
-  # guards: unstated -- the kit-surface check fails an undocumented entry or an off-surface kit call
+  # guards: unstated -- the kit-surface check fails an undocumented entry
   use ExUnit.Case, async: true
 
   @root Path.expand("../../../..", __DIR__)
@@ -161,7 +161,7 @@ defmodule Axonn.Promoted.PublishTheTestKitAsOneSurface.KitSurfaceTest do
 
     @tag subject: "Ops.KitSurface/real-kit-passes-own-check"
     test "the real kit passes its own check" do
-      assert kit(root: @root, added: []) == []
+      assert kit(root: @root) == []
     end
   end
 
@@ -170,7 +170,7 @@ defmodule Axonn.Promoted.PublishTheTestKitAsOneSurface.KitSurfaceTest do
 
     test "the step names the entry without a doc and the one without an example", %{tmp_dir: tmp} do
       root = examples(fake_kit(tmp, @rows, [{"lib/lagrange_test_kit/thing.ex", @thing}]))
-      opts = [root: tmp, kit: root, hygiene: nil, practices: nil, added: []]
+      opts = [root: tmp, kit: root, hygiene: nil, practices: nil]
       findings = kit(opts)
       messages = Enum.map(findings, & &1.message)
 
@@ -211,8 +211,7 @@ defmodule Axonn.Promoted.PublishTheTestKitAsOneSurface.KitSurfaceTest do
         root: tmp,
         kit: root,
         hygiene: Path.join(tmp, "hygiene.ex"),
-        practices: nil,
-        added: []
+        practices: nil
       ]
 
       messages = Enum.map(kit(opts), & &1.message)
@@ -222,31 +221,6 @@ defmodule Axonn.Promoted.PublishTheTestKitAsOneSurface.KitSurfaceTest do
 
       refute Enum.any?(messages, &(&1 =~ "polls")), inspect(messages)
       assert_raise Mix.Error, ~r/Eventually\.value!\/3/, fn -> check_kit!(opts) end
-    end
-  end
-
-  describe "an off-surface kit call in a product test is reported" do
-    @describetag subject: "Ops.KitSurface"
-
-    test "the step names the file, the line and the entry to use", %{tmp_dir: tmp} do
-      rows = Enum.reject(@rows, &(elem(&1.entry, 1) in [:undocumented, :unexampled]))
-      root = examples(fake_kit(tmp, rows, [{"lib/lagrange_test_kit/thing.ex", @thing}]))
-      file = "apps/axonn/test/axonn/some_test.exs"
-
-      added = [
-        {file, 12, "    LagrangeTestKit.Owner.open(self(), \"x\")"},
-        {file, 13, "    LagrangeTestKit.Thing.documented(1)"},
-        {file, 14, "    documented(1)"}
-      ]
-
-      opts = [root: tmp, kit: root, hygiene: nil, practices: nil, added: added]
-      findings = kit(opts)
-
-      assert [finding] = Enum.filter(findings, &(&1.file == file)), inspect(findings)
-      assert finding.line == 12
-      assert finding.message =~ "LagrangeTestKit.Owner"
-      assert finding.message =~ ~r/LagrangeTestKit\.Thing\.(documented\/1|assert_event\/2)/
-      assert_raise Mix.Error, ~r/some_test\.exs:12/, fn -> check_kit!(opts) end
     end
   end
 end

@@ -45,8 +45,8 @@ step: a new hit is refused, old hits count under `hygiene_<rule>` in each
 | `oban_testing_use` | `use Oban.Testing` | P6 |
 | `tmp_dir` | `System.tmp_dir!`, `System.tmp_dir` | P10 |
 
-Source rule `platform_mechanics` counts reaches into a package's
-queues, workers, processes past its kit (P7).
+A product's source rule `platform_mechanics` counts its tests' reaches
+into a package's queues, workers, processes past its kit (P7).
 
 ## Enforced today
 
